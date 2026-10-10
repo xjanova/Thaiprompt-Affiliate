@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\Admin\Fortune\FortuneDashboardController;
 use App\Http\Controllers\Api\Admin\Fortune\FortuneReadingsController;
 use App\Http\Controllers\Api\Admin\Fortune\FortuneServicesController;
 use App\Http\Controllers\Api\Admin\Fortune\TakeoverInboxController;
+use App\Http\Controllers\Api\Admin\LiveOps\LiveOpsController;
 use App\Http\Controllers\Api\Admin\Marketplace\MarketplaceDashboardController;
 use App\Http\Controllers\Api\Admin\Marketplace\MarketplaceOrdersController;
 use App\Http\Controllers\Api\Admin\ModerationController;
@@ -83,6 +84,13 @@ Route::middleware(['auth:sanctum', 'admin.api'])->group(function () {
 
     // ── หน้าแรกแอปแอดมิน: งานที่ต้องทำตอนนี้ + สุขภาพระบบ + รายได้วันนี้ (docs/ADMIN_APP_API.md) ──
     Route::get('ops/summary', [OpsSummaryController::class, 'index'])->name('api.admin.ops.summary');
+
+    // ── 🛰️ ศูนย์ปฏิบัติการสด (Warroom /live + แอปแอดมิน) — อ่านอย่างเดียว (docs/ADMIN_APP_API.md หัวข้อ 10) ──
+    Route::prefix('live-ops')->name('api.admin.live-ops.')->group(function () {
+        Route::get('/snapshot', [LiveOpsController::class, 'snapshot'])->name('snapshot');
+        Route::get('/jobs/{job}', [LiveOpsController::class, 'job'])->whereNumber('job')->name('jobs.show');
+        Route::get('/riders/{rider}', [LiveOpsController::class, 'rider'])->whereNumber('rider')->name('riders.show');
+    });
 
     // ── 🔔 (v3) ลงทะเบียน/ถอน FCM token ของเครื่องแอดมิน (แจ้งเตือนคิวงานจาก admin-app:push-alerts) ──
     Route::post('devices/push-token', [DevicesController::class, 'storePushToken'])->name('api.admin.devices.push-token.store');
