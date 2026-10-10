@@ -425,6 +425,9 @@
         </div>
     @endif
 
+    {{-- ===== 💸 คืนเงินบางรายการ (2026-10-10) ===== --}}
+    @include('admin.refunds.partials.order-panel', ['refundOrder' => $order])
+
     {{-- ===== ข้อมูลการยกเลิก/คืนเงิน ===== --}}
     @if(in_array($order->status, ['cancelled', 'refunded'], true) || $order->refunded_at || $order->cancelled_at)
         <div class="tp-card" style="border-left:4px solid {{ $c['bad'] }};">

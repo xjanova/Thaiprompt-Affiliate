@@ -4563,3 +4563,6 @@ Route::prefix('fresh-market')->name('fresh-market.')->group(function () {
     Route::post('/test-line', [FreshMarketController::class, 'sendTestLine'])->name('test-line.send');
     Route::post('/verify-line', [FreshMarketController::class, 'verifyLineConnection'])->name('verify-line');
 });
+
+// 💸 คืนเงินบางส่วน (ตลาดสด + ร้านค้า) — 2026-10-10
+require __DIR__.'/admin_refunds.php';

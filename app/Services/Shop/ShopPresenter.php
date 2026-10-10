@@ -265,6 +265,9 @@ class ShopPresenter
             'subtotal' => round((float) $item->subtotal, 2),
             'discount' => round((float) $item->discount_amount, 2),
             'total' => round((float) $item->total, 2),
+            // 💸 คืนเงินบางส่วน (2026-10-10)
+            'refunded_quantity' => (int) ($item->getAttribute('refunded_quantity') ?? 0),
+            'refunded_amount' => round((float) ($item->getAttribute('refunded_amount') ?? 0), 2),
             'status' => (string) $item->status,
             'can_review' => in_array($item->status, ['delivered', 'completed'], true)
                 ? ($item->relationLoaded('reviews') ? $item->reviews->isEmpty() : ! $item->hasReview())
@@ -336,6 +339,10 @@ class ShopPresenter
             'shipping_fee' => round((float) $order->shipping_fee, 2),
             'discount' => round((float) $order->discount_amount, 2),
             'total_amount' => round((float) $order->total_amount, 2),
+            // 💸 คืนเงินบางส่วน (2026-10-10): ยอดคืนรวม + สถานะ (null|partial|full)
+            'refunded_amount' => round((float) ($order->getAttribute('refunded_amount') ?? 0), 2),
+            'refund_status' => $order->getAttribute('refund_status'),
+            'partially_refunded' => $order->getAttribute('refund_status') === 'partial',
             'currency' => 'THB',
             'shipping' => self::shipping($order),
             'items' => $order->items->map(fn (OrderItem $item) => self::orderItem($item))->values()->all(),
@@ -374,6 +381,8 @@ class ShopPresenter
             'payment_method' => $order->payment_method,
             'delivery_method' => $order->delivery_method ?? Order::DELIVERY_PARCEL,
             'total_amount' => round((float) $order->total_amount, 2),
+            'refunded_amount' => round((float) ($order->getAttribute('refunded_amount') ?? 0), 2),
+            'refund_status' => $order->getAttribute('refund_status'),
             'items_count' => (int) ($order->items_count ?? $order->items()->count()),
             'first_item' => $first ? [
                 'product_name' => (string) $first->product_name,

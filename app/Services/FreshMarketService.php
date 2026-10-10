@@ -1362,6 +1362,9 @@ class FreshMarketService
             // ไรเดอร์รอบ 2 (money-review L1): ไรเดอร์ส่งสำเร็จและได้ค่าส่ง + โบนัสไปแล้ว → ต้นทุนที่ร้านเลือกจ่ายเรียกคืนจากร้าน
             $riderCostClawback = $this->clawbackRiderCosts($locked, $reason, $actor);
 
+            // คืนเงินบางส่วน (2026-10-10): ไรเดอร์ยังไม่ส่งสำเร็จ → คืนเงินที่เคยหักร้านไว้เป็นค่าไรเดอร์ตอนคืนบางรายการ
+            app(\App\Services\Refunds\FreshMarketRefundService::class)->returnRiderCostShortfallOnCancel($locked);
+
             $locked->appendHistory([
                 'action' => 'cancel',
                 'from' => $from,
@@ -1479,7 +1482,9 @@ class FreshMarketService
 
         $locked->payment_status = 'refunded';
         $locked->escrow_status = 'refunded';
-        $locked->refunded_amount = round($alreadyRefunded + $refund, 2);
+        // คืนเงินบางส่วน (2026-10-10): ค่าส่งที่แพลตฟอร์มคืนไปก่อนหน้า (อ้างอิงแยก) ต้องยังนับอยู่ในยอดคืนรวม
+        $deliveryRefunded = $this->walletTxSum(\App\Services\Refunds\FreshMarketRefundService::REF_REFUND_DELIVERY, (int) $locked->id, (int) $locked->buyer_id);
+        $locked->refunded_amount = round($alreadyRefunded + $refund + $deliveryRefunded, 2);
 
         return $refund;
     }
@@ -1710,6 +1715,12 @@ class FreshMarketService
         if (! $sellerUser) {
             Log::error('FreshMarket: ไม่พบบัญชีร้าน เรียกคืนต้นทุนไรเดอร์ไม่ได้', ['order_id' => $locked->id, 'amount' => $amount]);
 
+            return $result;
+        }
+
+        // คืนเงินบางส่วน (2026-10-10): ส่วนที่หักร้านไปแล้วตอนคืนบางรายการ (เงินพักไม่พอค่าไรเดอร์) ไม่หักซ้ำ
+        $amount = round(max(0.0, $amount - \App\Services\Refunds\FreshMarketRefundService::riderCostAlreadyCollected($locked, (int) $sellerUser->id)), 2);
+        if ($amount <= 0) {
             return $result;
         }
 

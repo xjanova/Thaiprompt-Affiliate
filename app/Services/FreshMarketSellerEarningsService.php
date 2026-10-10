@@ -71,14 +71,17 @@ class FreshMarketSellerEarningsService
         $sum = function ($from) use ($completed) {
             $row = $completed()
                 ->when($from, fn ($q) => $q->where('completed_at', '>=', $from))
-                ->selectRaw('COUNT(*) as orders, COALESCE(SUM(total_amount), 0) as gross, COALESCE(SUM(platform_fee), 0) as gp, COALESCE(SUM(seller_earning), 0) as net')
+                ->selectRaw('COUNT(*) as orders, COALESCE(SUM(total_amount), 0) as gross, COALESCE(SUM(platform_fee), 0) as gp, COALESCE(SUM(seller_earning), 0) as net,
+                    COALESCE(SUM(refunded_amount - refunded_delivery_amount), 0) as refunded')
                 ->first();
 
+            // 💸 คืนเงินบางส่วน (2026-10-10): gp/net หักส่วนที่คืนลูกค้าแล้ว (คอลัมน์ออเดอร์ถูกปรับตอนคืน) · refunded = ค่าสินค้าที่คืน
             return [
                 'orders' => (int) ($row->orders ?? 0),
                 'gross' => round((float) ($row->gross ?? 0), 2),
                 'gp' => round((float) ($row->gp ?? 0), 2),
                 'net' => round((float) ($row->net ?? 0), 2),
+                'refunded' => round((float) ($row->refunded ?? 0), 2),
             ];
         };
 

@@ -727,6 +727,11 @@ class FreshMarketOrder extends Model implements RiderDeliverable
             'cancelled_at' => $this->cancelled_at?->toIso8601String(),
         ];
 
+        // 💸 คืนเงินบางส่วน (2026-10-10): สถานะการคืน (null|partial|full) + ค่าส่งที่คืน — ยอดต่อบรรทัดอยู่ใน items[]
+        $data['refund_status'] = $this->getAttribute('refund_status');
+        $data['partially_refunded'] = $this->getAttribute('refund_status') === 'partial';
+        $data['refunded_delivery_amount'] = round((float) ($this->getAttribute('refunded_delivery_amount') ?? 0), 2);
+
         // ฝั่งผู้ขาย/แอดมิน: เห็นส่วนแบ่ง GP + ข้อมูลผู้ซื้อสำหรับติดต่อ
         if (in_array($viewerRole, ['seller', 'admin'], true)) {
             $data['gp_rate'] = $this->gp_rate !== null ? (float) $this->gp_rate : null;
