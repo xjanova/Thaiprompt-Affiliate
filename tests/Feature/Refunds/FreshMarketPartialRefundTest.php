@@ -331,6 +331,22 @@ class FreshMarketPartialRefundTest extends TestCase
         $this->assertBooks();
     }
 
+    public function test_unpaid_cod_order_cannot_be_refunded_and_is_not_cancelled_by_a_refund_attempt(): void
+    {
+        $listing = $this->makeListing(25);
+        $order = $this->placeOrder([[$listing, 2]], 'cod');
+
+        try {
+            $this->refundLines($order, [[$this->itemId($order, 0), 2]], [], 'seller');
+            $this->fail('COD ที่ยังไม่จ่ายต้องคืนเงินไม่ได้');
+        } catch (RefundException $e) {
+            $this->assertSame('PAYMENT_NOT_COLLECTED', $e->errorCode());
+        }
+
+        $this->assertSame(FreshMarketOrder::STATUS_PENDING, $order->fresh()->order_status);
+        $this->assertSame(0, OrderRefund::count());
+    }
+
     public function test_seller_of_another_shop_and_seller_after_release_are_refused(): void
     {
         $listing = $this->makeListing(50);

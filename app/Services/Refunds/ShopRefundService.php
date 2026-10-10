@@ -185,10 +185,22 @@ class ShopRefundService
 
         if ($role === 'seller') {
             $this->assertSellerLines($order, $lines, $actor);
+
+            // ตรวจหน้าต่างเวลาก่อนทุกทาง (รวมทางคืนเต็มจำนวน) — ร้านจะคืนครบทุกรายการเพื่อข้ามการอนุมัติของแอดมินไม่ได้
+            $own = EarningsLedger::where('source_type', 'Order')->where('source_id', $order->id)
+                ->where('earning_type', EarningsLedger::TYPE_SELLER_SALE)->where('user_id', $actor->id)->first();
+            if (! $this->sellerMayRefund($own)) {
+                throw RefundException::make('SELLER_NEEDS_APPROVAL', 'รายได้ของออเดอร์นี้โอนให้ร้านแล้ว การคืนเงินต้องให้แอดมินอนุมัติ — ระบบจะส่งคำขอให้แอดมิน', 403);
+            }
         }
 
         // คืนครบทุกรายการ (ทุกร้านในออเดอร์) → คืนเต็มจำนวนทางเดิม (ยกเลิก+คืนสต็อกถ้ายังไม่ส่ง) ที่หักยอดคืนบางส่วนออกให้แล้ว
-        if ($extra <= 0 && ! $refundDelivery && $lines !== [] && $this->coversAllRemaining($order, $lines)) {
+        if ($lines !== [] && $this->coversAllRemaining($order, $lines)) {
+            // ทางคืนเต็มจำนวนต้องเรียกคอม MLM คืน + ปิดสถานะออเดอร์ → ค่าส่ง/เงินชดเชยให้คืนแยกก่อน (ยอดที่คืนแล้วถูกหักออกให้อัตโนมัติ)
+            if ($extra > 0 || $refundDelivery) {
+                throw RefundException::make('USE_FULL_REFUND', 'คืนครบทุกรายการ: กรุณาคืนค่าส่ง/เงินชดเชยแยกก่อน แล้วจึงคืนทุกรายการที่เหลือ', 422);
+            }
+
             return $this->refundRemainingInFull($order, $role, $actor, $reason, $key, $requestId);
         }
 

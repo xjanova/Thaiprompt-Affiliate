@@ -57,6 +57,7 @@ class FreshMarketSellerEarningsService
      *     periods: array<string, array{label: string, data: array{orders: int, gross: float, gp: float, net: float}}>,
      *     daily: array<int, array{date: string, label: string, orders: int, net: float}>,
      *     pending: array{orders: int, held_net: float, cod_to_collect: float},
+     *     refunds: array{orders: int, refunded_all: float, refunded_this_month: float, refund_debt: float},
      *     gp_debt: float, gp_rate: float, gp_free: bool, gp_free_until: ?\Carbon\CarbonInterface,
      *     wallet_balance: float,
      *     payouts: \Illuminate\Support\Collection<int, WalletTransaction>,
@@ -71,17 +72,15 @@ class FreshMarketSellerEarningsService
         $sum = function ($from) use ($completed) {
             $row = $completed()
                 ->when($from, fn ($q) => $q->where('completed_at', '>=', $from))
-                ->selectRaw('COUNT(*) as orders, COALESCE(SUM(total_amount), 0) as gross, COALESCE(SUM(platform_fee), 0) as gp, COALESCE(SUM(seller_earning), 0) as net,
-                    COALESCE(SUM(refunded_amount - refunded_delivery_amount), 0) as refunded')
+                ->selectRaw('COUNT(*) as orders, COALESCE(SUM(total_amount), 0) as gross, COALESCE(SUM(platform_fee), 0) as gp, COALESCE(SUM(seller_earning), 0) as net')
                 ->first();
 
-            // 💸 คืนเงินบางส่วน (2026-10-10): gp/net หักส่วนที่คืนลูกค้าแล้ว (คอลัมน์ออเดอร์ถูกปรับตอนคืน) · refunded = ค่าสินค้าที่คืน
+            // 💸 คืนเงินบางส่วน (2026-10-10): gp/net หักส่วนที่คืนลูกค้าแล้ว (คอลัมน์ออเดอร์ถูกปรับตอนคืน) — ยอดคืนแยกอยู่ที่ summary['refunds']
             return [
                 'orders' => (int) ($row->orders ?? 0),
                 'gross' => round((float) ($row->gross ?? 0), 2),
                 'gp' => round((float) ($row->gp ?? 0), 2),
                 'net' => round((float) ($row->net ?? 0), 2),
-                'refunded' => round((float) ($row->refunded ?? 0), 2),
             ];
         };
 
@@ -140,10 +139,26 @@ class FreshMarketSellerEarningsService
         // เงินเข้ากระเป๋า = กระเป๋าของเจ้าของร้าน (ไม่ใช่ผู้ใช้ที่ล็อกอิน — แต่ทุกทางเข้าเป็นเจ้าของร้านเองอยู่แล้ว)
         $ownerId = (int) $seller->user_id;
 
+        // 💸 คืนเงินบางส่วน (2026-10-10): ค่าสินค้าที่คืนลูกค้า (ทุกออเดอร์ของร้าน · ไม่รวมค่าส่งที่แพลตฟอร์มคืน) + ยอดที่ยังค้างเป็นหนี้คืนเงิน
+        $refundRow = FreshMarketOrder::where('seller_id', $seller->id)
+            ->whereNotNull('refund_status')
+            ->selectRaw('COUNT(*) as orders, COALESCE(SUM(refunded_amount - refunded_delivery_amount), 0) as refunded,
+                COALESCE(SUM(CASE WHEN last_refunded_at >= ? THEN refunded_amount - refunded_delivery_amount ELSE 0 END), 0) as month', [now()->startOfMonth()])
+            ->first();
+        $refunds = [
+            'orders' => (int) ($refundRow->orders ?? 0),
+            'refunded_all' => round((float) ($refundRow->refunded ?? 0), 2),
+            'refunded_this_month' => round((float) ($refundRow->month ?? 0), 2),
+            'refund_debt' => round((float) \App\Models\WalletDebt::active()->forUser((int) $seller->user_id)
+                ->whereIn('source_type', [\App\Services\Refunds\FreshMarketRefundService::DEBT_SOURCE_REFUND, \App\Services\Refunds\FreshMarketRefundService::DEBT_SOURCE_RIDER_COST])
+                ->sum('remaining_amount'), 2),
+        ];
+
         return [
             'periods' => $periods,
             'daily' => $daily,
             'pending' => $pending,
+            'refunds' => $refunds,
             'gp_debt' => $seller->outstandingGpDebt(),
             'gp_rate' => $this->currentGpRate($seller),
             'gp_free' => $gpFree,

@@ -282,8 +282,13 @@ class FreshMarketRefundService
         }
 
         // คืนครบทุกรายการก่อนร้านส่งมอบของ → ยกเลิกออเดอร์ทั้งใบ (คืนสต็อก + ยกเลิกไรเดอร์) ผ่านทางยกเลิกเดิม
+        // (ต้องมีเงินเข้าระบบแล้วเท่านั้น — COD ที่ยังไม่จ่าย = ปฏิเสธ ไม่ยกเลิกออเดอร์แทนผู้ใช้)
         if ($extra <= 0 && ! $refundDelivery && $lines !== [] && $this->coversAllRemaining($order, $lines)
             && in_array($order->order_status, self::BEFORE_HANDOVER_STATUSES, true)) {
+            if (! $this->findByKey($order, $key)) {
+                $this->phaseOf($order);
+            }
+
             return $this->refundByCancel($order, $lines, $role, $actor, $reason, $key, $requestId);
         }
 

@@ -51,6 +51,8 @@ class FreshMarketSellerAppApiController extends FreshMarketApiController
             'periods' => $periods,
             'daily' => $summary['daily'],
             'pending' => $summary['pending'],
+            // 💸 คืนเงินบางส่วน (2026-10-10): ค่าสินค้าที่คืนลูกค้า + หนี้คืนเงินที่ยังค้าง
+            'refunds' => $summary['refunds'],
             'gp_debt' => round((float) $summary['gp_debt'], 2),
             'gp_rate' => (float) $summary['gp_rate'],
             'gp_free' => (bool) $summary['gp_free'],

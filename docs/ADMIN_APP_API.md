@@ -1248,3 +1248,124 @@ body `{"token": "..."}` — ถอนได้เฉพาะ token ของต
 
 - 🚫 ไม่มีการ `lockForUpdate` แบบค้นหาบน `mlm_commissions` เพิ่ม (กติกาโปรเจกต์: gap lock ชนกับ insert ของการแบ่งเงิน = deadlock) — ใช้เส้นทางเดียวกับหน้าเว็บทุกตัวอักษร
 - สิทธิ์: แอดมิน (หน้าเว็บ `role:admin,super_admin` — ไม่มีสิทธิ์ย่อย)
+
+---
+
+## 10. Refunds — คืนเงินบางรายการ / ส่วนที่เหลือ / หลังออเดอร์เสร็จ (💸 เคลื่อนเงิน · 2026-10-10)
+
+> ไฟล์ route: `routes/admin_api_refunds.php` · controller: `Api\Admin\Refunds\OrderRefundsController`
+> เงินขยับผ่าน `App\Services\Refunds\FreshMarketRefundService` (ตลาดสด) / `ShopRefundService` (ร้านค้า) / `RefundRequestService` (คำขอ) — ตัวเดียวกับกล่อง "คืนเงิน" ในหน้ารายละเอียดออเดอร์บนเว็บแอดมิน
+> `{channel}` = `fresh_market` (ตาราง `fresh_market_orders`) | `shop` (ตาราง `orders`) · สิทธิ์: แอดมิน (`admin.api`)
+
+### กติกาเงิน (ทุกช่องทาง)
+
+- ยอดต่อบรรทัดมาจาก **snapshot ตอนสั่ง/ตอนแบ่งเงิน** (ตลาดสด: `fresh_market_order_items.line_total/platform_fee/cashback_amount` · ร้านค้า: `earnings_ledger.breakdown.items[]`) — อัตรา GP ปัจจุบันไม่มีผล
+- คืนครั้งที่ทำให้จำนวนของบรรทัดครบ = ได้ **ส่วนที่เหลือพอดี** (ไม่มีเศษสตางค์ตกค้าง) · ยอดคืนรวม **ไม่เกินที่ผู้ซื้อจ่าย − ที่คืนไปแล้ว** (`OVER_CAP`)
+- ก่อนปล่อยเงินให้ร้าน: ลดเงินพักของร้าน + GP ที่จะเก็บ · หลังปล่อยเงิน: กระเป๋า fee คืน GP ของบรรทัด + หักกระเป๋าร้าน (ไม่พอ = หนี้ `wallet_debts`)
+- แคชแบ็คที่จ่ายแล้วของบรรทัด → เรียกคืนจากผู้ซื้อ (หักจากเงินคืนที่เพิ่งได้ · ไม่พอ = หนี้)
+- **ค่าส่ง/ค่าไรเดอร์ไม่คืน** ตามรายการสินค้า — `refund_delivery: true` (แอดมินเท่านั้น · ไรเดอร์ส่งสำเร็จแล้วเท่านั้น) = **แพลตฟอร์มรับภาระ** ไม่เรียกคืนจากไรเดอร์
+- `extra_amount` = เงินชดเชยเพิ่ม **ร้านรับภาระ** (ไม่ย้อน GP)
+- คืนครบทั้งออเดอร์: ตลาดสด = เรียกค่าแนะนำเพื่อนคืน (ถ้าออเดอร์นี้เป็นออเดอร์แรกที่จ่ายค่าแนะนำ) · ร้านค้า = ส่งต่อ `RefundService::processFullRefund` (หักยอดที่คืนบางส่วนไปแล้ว + เรียกคอม MLM คืนตามเดิม)
+- คืนครบทุกรายการ **ก่อนร้านส่งมอบของ** (ตลาดสด) / ก่อนจัดส่ง (ร้านค้า) = **ยกเลิกออเดอร์** ทางเดิม (คืนสต็อก + ยกเลิกไรเดอร์)
+- ร้านค้าจ่ายด้วยเหรียญ (`coins`) = `refund_method: "manual"` · `payout_status: "pending_manual"` → แอดมินโอนเองแล้วกด `mark-paid`
+- `idempotency_key` (A–Z a–z 0–9 `_-:.` ≤ 100) ซ้ำในออเดอร์เดียวกัน = ได้ผลเดิม `replayed: true` (ไม่คืนซ้ำ) — **แอปควรสร้าง UUID ต่อการกดหนึ่งครั้ง**
+
+### `GET refunds/orders/{channel}/{orderId}` — รายการที่คืนได้
+
+```json
+{
+  "success": true,
+  "data": {
+    "channel": "fresh_market", "order_id": 501, "order_number": "TSD261010ABCDE",
+    "phase": "before_release", "phase_label": "ก่อนปล่อยเงินให้ร้าน",
+    "refundable": true, "blocked_reason": null, "refund_status": "partial",
+    "goods_paid": 130.0, "goods_refunded": 50.0, "goods_remaining": 80.0,
+    "delivery": {"fee": 40.0, "refunded": 0.0, "remaining": 40.0, "refundable": true, "admin_only": true},
+    "seller_direct_allowed": true,
+    "lines": [
+      {"item_id": 9001, "title": "ผักบุ้งจีน", "quantity": 2, "refunded_quantity": 1, "remaining_quantity": 1,
+       "unit_price": 50.0, "line_total": 100.0, "refunded_amount": 50.0}
+    ],
+    "refunds": [{"id": 12, "total_amount": 50.0, "phase": "before_release", "is_full": false, "money": {"gp_reversed": 5.0, "...": 0.0}}]
+  }
+}
+```
+
+`phase`: `before_release` (ระบบพักเงิน) · `seller_cash` (COD นัดรับ ร้านถือเงินสด) · `after_release` (ปล่อยเงินแล้ว) · `mixed` (ร้านค้าหลายร้าน บางร้านโอนแล้ว)
+ร้านค้ามี `refund_method` (`wallet`|`manual`) และ `lines[].seller_id` เพิ่ม
+
+### `POST refunds/orders/{channel}/{orderId}` — คืนเงิน
+
+```json
+{
+  "lines": [{"item_id": 9001, "quantity": 1}],
+  "all_remaining": false,
+  "extra_amount": 0,
+  "refund_delivery": false,
+  "reason": "ผักเน่า 1 กำ",
+  "idempotency_key": "6f0c3b9e-1f2a-4c55-9a77-0b1c2d3e4f50"
+}
+```
+
+ตอบ `201` (คำขอซ้ำ = `200` + `replayed: true`):
+
+```json
+{
+  "success": true, "message": "คืนเงินแล้ว",
+  "data": {
+    "replayed": false,
+    "refund": {
+      "id": 13, "channel": "fresh_market", "order_id": 501, "order_number": "TSD261010ABCDE",
+      "phase": "before_release", "phase_label": "ก่อนปล่อยเงินให้ร้าน", "is_full": false,
+      "items_amount": 50.0, "extra_amount": 0.0, "delivery_amount": 0.0, "total_amount": 50.0,
+      "refund_method": "wallet", "payout_status": "completed", "reason": "ผักเน่า 1 กำ", "initiated_role": "admin",
+      "lines": [{"item_id": 9001, "title": "ผักบุ้งจีน", "quantity": 1, "amount": 50.0}],
+      "money": {"gp_reversed": 5.0, "vat_reversed": 0.0, "pool_reversed": 0.0, "cashback_clawback": 0.0,
+                "seller_held_reduced": 45.0, "seller_wallet_clawback": 0.0, "seller_debt": 0.0,
+                "referral_clawback": 0.0, "platform_borne": 0.0},
+      "created_at": "2026-10-10T10:00:00+07:00"
+    }
+  }
+}
+```
+
+| `error_code` | HTTP | ความหมาย |
+|---|---|---|
+| `OVER_QUANTITY` / `ITEM_NOT_FOUND` / `INVALID_LINES` | 422 | จำนวนเกินที่เหลือ / ไม่ใช่รายการของออเดอร์นี้ |
+| `OVER_CAP` | 422 | ยอดรวมเกินที่ผู้ซื้อจ่าย − ที่คืนไปแล้ว (หรือเงินชดเชยเกินรายได้ที่ร้านรอรับ) |
+| `NOTHING_TO_REFUND` | 422 | ไม่ได้เลือกรายการ/ยอด |
+| `PAYMENT_NOT_COLLECTED` | 409 | ยังไม่มีเงินเข้าระบบ (COD ยังไม่จ่าย/ไรเดอร์ยังไม่นำส่ง) |
+| `ALREADY_REFUNDED` / `ORDER_CANCELLED` | 409 | คืนครบแล้ว / ยกเลิกแล้ว |
+| `DELIVERY_NOT_REFUNDABLE` / `DELIVERY_ALREADY_REFUNDED` | 422 / 409 | ไรเดอร์ยังไม่ส่งสำเร็จ / คืนค่าส่งไปแล้ว |
+| `NOT_DISTRIBUTED` | 409 | ร้านค้าส่งด้วยไรเดอร์ที่ยังรอส่งมอบ (เงินพักยังไม่แบ่ง) — ยกเลิกทั้งใบแทน |
+| `USE_FULL_REFUND` | 422 | ร้านค้า: คืนครบทุกรายการพร้อมค่าส่ง/เงินชดเชยในครั้งเดียวไม่ได้ — คืนค่าส่ง/ชดเชยแยกก่อน แล้วค่อย `all_remaining` |
+| `SELLER_NEEDS_APPROVAL` | 403 | (ฝั่งร้าน) ปล่อยเงินให้ร้านแล้ว → แอป v1 แปลงเป็นคำขอให้แอดมินอัตโนมัติ (`202`) |
+| `WALLET_INACTIVE` | 409 | กระเป๋าผู้ซื้อถูกระงับ (ไม่มีเงินขยับ) |
+| `HANDOVER_PENDING` | 409 | (คืนครบก่อนส่งมอบ = ยกเลิก) งานไรเดอร์รอตัดสินการส่งมอบ |
+
+### คิวคำขอคืนเงิน
+
+| Endpoint | ทำอะไร |
+|---|---|
+| `GET refunds/requests?status=open\|pending\|escalated\|approved\|rejected\|all&channel=` | คิว (ค่าเริ่มต้น `open` = pending + escalated · เก่าสุดก่อน) · แต่ละแถวมี `buyer`, `photo_url`, `waiting_minutes` |
+| `GET refunds/requests/{id}` | รายละเอียด + `order` (= ผลของ preview ด้านบน) |
+| `GET refunds/requests/{id}/photo` | รูปประกอบ (private disk · ต้องแนบ token) |
+| `POST refunds/requests/{id}/approve` body `{lines?, all_remaining?, extra_amount?, refund_delivery?, note?}` | คืนเงินจริง (ไม่ระบุ = ตามคำขอ · คำขอไม่ระบุรายการ/ยอด = คืนทุกรายการที่เหลือ) · idempotency key = `request-{id}` · อนุมัติแล้ว = ผลเดิม · **แอดมินที่เป็นผู้ซื้อของคำขอเอง = 403 `SELF_APPROVAL`** |
+| `POST refunds/requests/{id}/reject` body `{note}` | ไม่อนุมัติ · ตัดสินแล้ว = 409 `REQUEST_CLOSED` |
+| `POST refunds/{refundId}/mark-paid` body `{reference}` | บันทึกว่าโอนคืนเอง (manual) แล้ว · ไม่ใช่ manual = 409 `NOT_MANUAL` |
+
+```json
+{"success": true, "data": {"request": {"id": 7, "status": "approved", "status_label": "อนุมัติคืนเงินแล้ว", "refund_id": 14, "...": "..."}, "refund": {"id": 14, "total_amount": 40.0, "...": "..."}}, "message": "อนุมัติและคืนเงินแล้ว"}
+```
+
+### ฝั่งผู้ซื้อ/ร้าน (แอปลูกค้า `/api/v1/*` — อ้างอิง)
+
+| Endpoint | ใคร | หมายเหตุ |
+|---|---|---|
+| `POST refunds/requests` multipart `{channel, order_id, reason(≥5), photo? (jpg/png/webp ≤ 5MB), lines[]?, amount?}` | ผู้ซื้อ | ทีละคำขอต่อออเดอร์ (`REQUEST_EXISTS` 409) · ภายใน `refunds.buyer_request_days` วัน (ค่าเริ่มต้น 7) หลังได้รับของ |
+| `GET refunds/requests` · `GET refunds/requests/{id}/photo` | ผู้ซื้อ (+ร้านของออเดอร์ สำหรับรูป) | คนอื่น = 404 |
+| `GET seller/refunds/requests?status=open` | ร้าน | คำขอของออเดอร์ร้านตัวเอง |
+| `POST seller/refunds/requests/{id}/approve\|reject` | ร้าน | ปล่อยเงินแล้ว (นอกหน้าต่าง `refunds.seller_direct_window_hours`, ค่าเริ่มต้น 0) → `202 {escalated: true}` ส่งต่อแอดมิน |
+| `GET\|POST seller/refunds/{channel}/{orderId}` | ร้าน | คืนเงินเอง (ไม่ใช่ร้านของออเดอร์ = 403) · หลังปล่อยเงิน = สร้างคำขอให้แอดมิน `202` · คืนค่าส่งไม่ได้ |
+
+แจ้งเตือน: ผู้ซื้อ/ร้านได้แจ้งเตือนในแอป (ภาษาไทย ผ่าน `NotificationService` → Expo push) — **ไม่มี LINE push** (โควต้า 300/เดือน)
