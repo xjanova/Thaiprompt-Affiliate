@@ -413,8 +413,18 @@ class FacebookWebhookService implements \App\Contracts\FortuneMessengerSender, M
      * ⚠️ qr/slip/stripe ใช้ lookaround แทน \b — /u ของ PHP เปิด UCP ทำให้อักษรไทยนับเป็น \w
      *    ("QRนี้" จะไม่มี \b ระหว่าง R กับ น)
      * ⚠️ จงใจไม่ใส่ "จ่ายเงิน" เปล่า ๆ — AI คุยเล่นใช้บ่อย ("ระวังการจ่ายเงินช่วงนี้") บล็อกแล้วลูกค้าเงียบหาย
+     *
+     * 💎 (2026-11-14 เจ้าของสั่ง "บอกราคาได้ จ่ายที่ไลน์/เว็บ") ปลดคำเรื่องราคาออก
+     *    (ตัวเลข+บาท · ฿ · ค่าครู · ค่าบูชา · ค่ายกครู · ค่าดูดวง · ราคา+ตัวเลข) — บอกราคาในแชทได้แล้ว
+     *    ที่ยังบล็อก = ทางจ่ายเงินในแชท (โอน สลิป QR พร้อมเพย์ เลขบัญชี บัตร stripe) ซึ่งเป็นต้นเหตุเพจโดนแบน
      */
-    public const FB_WEB_ONLY_MONEY_PATTERN = '/(?:\d[\d,.]*\s*(?:บาท|฿|baht|thb|ກີບ)|฿\s*\d|ค่าครู|ค่าบูชา|ค่ายกครู|ค่าดูดวง|โอนเงิน|โอนมา|โอนแล้ว|โอนเข้า|โอนผ่าน|โอนได้ที่|ยอดโอน|สลิป|(?<![a-z])slips?(?![a-z])|(?<![a-z])qr(?![a-z])|คิวอาร์|พร้อมเพย์|prompt\s*pay|เลขบัญชี|เลขที่บัญชี|ชื่อบัญชี|บัญชีธนาคาร|ชำระเงิน|ยอดชำระ|แจ้งชำระ|วิธีจ่าย|ช่องทางจ่าย|ช่องทางชำระ|บัตรเครดิต|(?<![a-z])stripe(?![a-z])|ราคา\s*\d)/iu';
+    public const FB_WEB_ONLY_MONEY_PATTERN = '/(?:โอนเงิน|โอนมา|โอนแล้ว|โอนเข้า|โอนผ่าน|โอนได้ที่|ยอดโอน|สลิป|(?<![a-z])slips?(?![a-z])|(?<![a-z])qr(?![a-z])|คิวอาร์|พร้อมเพย์|prompt\s*pay|เลขบัญชี|เลขที่บัญชี|ชื่อบัญชี|บัญชีธนาคาร|ชำระเงิน|ยอดชำระ|แจ้งชำระ|วิธีจ่าย|ช่องทางจ่าย|ช่องทางชำระ|บัตรเครดิต|(?<![a-z])stripe(?![a-z]))/iu';
+
+    /**
+     * 💎 (2026-11-14) คำเรื่องราคา (ที่ปลดออกจาก FB_WEB_ONLY_MONEY_PATTERN) — ใช้ผ่าน containsPriceText
+     * ⚠️ "บาท" ต้องมีตัวเลขนำหน้า — "บทบาท" ห้ามโดน
+     */
+    public const FB_WEB_ONLY_PRICE_PATTERN = '/(?:\d[\d,.]*\s*(?:บาท|฿|baht|thb|ກີບ)|฿\s*\d|ค่าครู|ค่าบูชา|ค่ายกครู|ค่าดูดวง|ราคา\s*\d)/iu';
 
     /**
      * 🔐 (รีวิว) คำที่เป็น "การขาย/ทางจ่าย" ชัด ๆ — ระดับ A (legacy paid in-flight) ไม่ปลดล็อกคำเหล่านี้
@@ -451,6 +461,18 @@ class FacebookWebhookService implements \App\Contracts\FortuneMessengerSender, M
         $text = (string) $text;
 
         return $text !== '' && preg_match(self::FB_WEB_ONLY_MONEY_PATTERN, $text) === 1;
+    }
+
+    /**
+     * 💎 (2026-11-14) ข้อความมีราคาไหม — ใช้กับที่ที่ยังห้ามราคา:
+     * คอมเมนต์สาธารณะ · ป้ายปุ่มสั่งซื้อของโฟลเดิม · CTA ขายท้ายคำทำนาย
+     * (แชท DM บอกราคาได้แล้ว — ใช้ containsMoneyText ซึ่งดูแค่ทางจ่ายเงิน)
+     */
+    public static function containsPriceText(?string $text): bool
+    {
+        $text = (string) $text;
+
+        return $text !== '' && preg_match(self::FB_WEB_ONLY_PRICE_PATTERN, $text) === 1;
     }
 
     /**
@@ -530,9 +552,12 @@ class FacebookWebhookService implements \App\Contracts\FortuneMessengerSender, M
      */
     protected function blockedByWebOnlyMoneyGuard(string $method, string $recipientId, array $texts, array $options = []): bool
     {
+        // 💎 (2026-11-14) ที่สาธารณะ (คอมเมนต์ใต้โพสต์) ยังห้ามราคา — คนทั้งเพจเห็น · แชท DM บอกราคาได้
+        $includePrices = (bool) ($options['include_prices'] ?? false);
+
         $hit = null;
         foreach ($texts as $text) {
-            if (self::containsMoneyText($text)) {
+            if (self::containsMoneyText($text) || ($includePrices && self::containsPriceText($text))) {
                 $hit = (string) $text;
                 break;
             }
@@ -557,7 +582,7 @@ class FacebookWebhookService implements \App\Contracts\FortuneMessengerSender, M
             return false;
         }
 
-        preg_match(self::FB_WEB_ONLY_MONEY_PATTERN, $hit, $m);
+        preg_match(self::FB_WEB_ONLY_MONEY_PATTERN, $hit, $m) || preg_match(self::FB_WEB_ONLY_PRICE_PATTERN, $hit, $m);
 
         Log::critical('🌐 FB web-only: บล็อกข้อความเรื่องเงินที่ชั้นส่ง (ต้นทางมีรู — ต้องไปปิดที่ต้นทาง)', [
             'method' => $method,
@@ -575,7 +600,9 @@ class FacebookWebhookService implements \App\Contracts\FortuneMessengerSender, M
     protected function isMoneyButton(array $button): bool
     {
         $label = (string) ($button['title'] ?? $button['label'] ?? $button['question'] ?? '');
-        if (self::containsMoneyText($label)) {
+        // 💎 ปุ่มที่มีราคาในป้าย ("🔹 ดูดวง 39฿") = ปุ่มสั่งซื้อในแชทของโฟลเดิม → ยังตัดทิ้ง
+        //    ปุ่มของกล่องราคาใหม่ไม่มีตัวเลขราคา (🌙 เข้าห้องดูดวง / 💚 ดูแบบเดิมทางไลน์)
+        if (self::containsMoneyText($label) || self::containsPriceText($label)) {
             return true;
         }
 
@@ -2466,7 +2493,7 @@ class FacebookWebhookService implements \App\Contracts\FortuneMessengerSender, M
     public function replyToComment(string $commentId, string $message): bool
     {
         // 🌐 (2026-11-03) FB web-only — คอมเมนต์สาธารณะห้ามมีราคา/เลขบัญชีเด็ดขาด (คนทั้งเพจเห็น)
-        if ($this->blockedByWebOnlyMoneyGuard(__FUNCTION__, $commentId, [$message])) {
+        if ($this->blockedByWebOnlyMoneyGuard(__FUNCTION__, $commentId, [$message], ['include_prices' => true])) {
             return false;
         }
 
@@ -4189,7 +4216,7 @@ class FacebookWebhookService implements \App\Contracts\FortuneMessengerSender, M
         foreach (preg_split('/\R/u', $message) ?: [] as $line) {
             $t = trim($line);
             if ($t !== '' && ! isset($aiLines[$t])
-                && (preg_match($ctaPattern, $t) === 1 || self::containsMoneyText($t))) {
+                && (preg_match($ctaPattern, $t) === 1 || self::containsMoneyText($t) || self::containsPriceText($t))) {
                 continue;
             }
             $kept[] = $line;

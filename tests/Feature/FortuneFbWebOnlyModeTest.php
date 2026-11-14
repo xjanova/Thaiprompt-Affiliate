@@ -148,13 +148,20 @@ class FortuneFbWebOnlyModeTest extends TestCase
         );
     }
 
-    private function assertHandoff(array $result, string $label): void
+    /**
+     * @param  bool  $salesCopy  💚💎 (2026-11-14) การ์ดไลน์/กล่องราคา พูดราคาและไลน์ได้ — แต่ยังห้ามทางจ่ายในแชท
+     */
+    private function assertHandoff(array $result, string $label, bool $salesCopy = false): void
     {
         $this->assertSame('transfer_box', $result['action'] ?? null, "{$label}: ต้องได้กล่องพาไปห้องแม่หมอ");
         $this->assertTrue((bool) ($result['web_handoff'] ?? false), "{$label}: ต้องเป็น web handoff");
         $this->assertTrue((bool) ($result['web_only_gate'] ?? false), "{$label}: ต้องมาจากด่าน web-only");
         $this->assertNull($result['reading'] ?? null);
-        $this->assertDoesNotMatchRegularExpression(WebHandoffCopy::REPLY_FORBIDDEN_REGEX, (string) $result['message'], "{$label}: ข้อความห้ามพูดเรื่องเงิน");
+        if ($salesCopy) {
+            $this->assertFalse(\App\Services\FacebookWebhookService::containsMoneyText((string) $result['message']), "{$label}: ห้ามพูดทางจ่ายในแชท");
+        } else {
+            $this->assertDoesNotMatchRegularExpression(WebHandoffCopy::REPLY_FORBIDDEN_REGEX, (string) $result['message'], "{$label}: ข้อความห้ามพูดเรื่องเงิน");
+        }
     }
 
     // ============================================================
@@ -198,9 +205,18 @@ class FortuneFbWebOnlyModeTest extends TestCase
             $res = $this->fcs($settings, $platform)->processMessage(self::PSID, $text, ['name' => 'สมศรี']);
 
             $label = "{$text} [".($platform ?? 'no-setPlatform').']';
-            $this->assertHandoff($res, $label);
+            // 💎 (2026-11-14) ถามราคา/ขอเลขบัญชี = กล่องราคาจริง + ทางจ่าย (ห้อง/ไลน์) — ไม่มีเลขบัญชีในแชท
+            //    ป้ายปุ่มราคาเก่า ("ดูดวง 99 บาท" / "ยืนยันจ่ายเงิน") ก็ได้กล่องราคาได้
+            $isPrice = str_starts_with((string) $res['message'], WebHandoffCopy::PRICE_HEADER);
+            if ($kind === WebHandoffCopy::KIND_PRICE) {
+                $this->assertTrue($isPrice, "{$label}: ต้องได้กล่องราคา");
+            }
+            $this->assertHandoff($res, $label, $isPrice);
             $this->assertNoBillingHappened($res, $before, $label);
-            if ($kind !== null) {
+            if ($isPrice) {
+                $this->assertStringStartsWith(WebHandoffCopy::PRICE_HEADER, $res['message'], "{$label}: ต้องได้กล่องราคา");
+                $this->assertStringContainsString('บาท', $res['message']);
+            } elseif ($kind !== null) {
                 $this->assertSame(WebHandoffCopy::boxText($kind, 'สมศรี'), $res['message'], "{$label}: ชนิดกล่องต้องตรงเจตนา");
             }
             $this->assertNotNull($res['handoff_nonce'], "{$label}: ต้องออก handoff ให้เว็บคุยต่อ");
@@ -452,7 +468,9 @@ class FortuneFbWebOnlyModeTest extends TestCase
 
         $res = $this->fcs($settings)->processMessage(self::PSID, 'ขอเลขบัญชีอีกทีค่ะ');
 
-        $this->assertHandoff($res, 'tier B bank');
+        // 💎 (2026-11-14) ขอเลขบัญชี = กล่องราคา + ทางจ่ายห้อง/ไลน์ (ไม่มีเลขบัญชีในแชท)
+        $this->assertHandoff($res, 'tier B bank', true);
+        $this->assertStringNotContainsString('เลขบัญชี', (string) $res['message']);
         $this->assertSame(1, FortuneReading::count());
         $this->assertSame(FortuneReading::STATUS_CELTIC_PENDING_PAYMENT, $bill->fresh()->conversation_status, 'ไม่แตะบิลค้าง (ปล่อยหมดอายุเอง)');
     }
@@ -583,19 +601,64 @@ class FortuneFbWebOnlyModeTest extends TestCase
         $this->assertStringContainsString('ห้องแม่หมอ', $fb);
         $this->assertStringContainsString('ไม่ทำนาย', $fb);
         $this->assertStringContainsString('[OFFER_FORTUNE]', $fb);
-        $this->assertDoesNotMatchRegularExpression('/\d+\s*(บาท|฿)/u', $fb, 'directive ห้ามมีราคา');
+        // 💎 (2026-11-14 เจ้าของสั่ง) บอกราคาได้ — แต่ตัวเลขต้องมาจากบรรทัด [ข้อมูลจริง] เท่านั้น
+        foreach (explode("\n", $fb) as $line) {
+            if (preg_match('/\d+\s*(บาท|฿)/u', $line)) {
+                $this->assertStringStartsWith(WebHandoffCopy::FACT_MARKER, $line, 'ราคาอยู่ได้เฉพาะบรรทัดข้อมูลจริง');
+            }
+        }
+        $this->assertStringContainsString('ห้ามพูดเรื่องการโอน สลิป เลขบัญชี', $fb, 'ยังห้ามทางจ่ายในแชท');
+        $this->assertStringNotContainsString('ไม่มีไลน์', str_replace('ห้ามตอบว่าไม่มีไลน์', '', $fb));
 
         // LINE ไม่ได้ directive web-only (โหมด daily ไม่ฉีดอะไรเลยเหมือนเดิม)
         $this->assertSame('', $call($this->fcs($settings, 'line'), 'line', self::LINE_UID));
 
-        // ลูกค้าที่จ่ายแล้วกำลังส่งของ → ห้ามสั่ง "ไม่ทำนาย" ทับ แต่ยังห้ามพูดเงิน
+        // ลูกค้าที่จ่ายแล้วกำลังส่งของ → ห้ามสั่ง "ไม่ทำนาย" ทับ แต่ยังห้ามพูดทางจ่าย
         $this->reading(self::PSID, FortuneReading::STATUS_CELTIC_AWAITING_QUESTION, true);
         $legacy = $call($this->fcs($settings), 'facebook', self::PSID);
         $this->assertStringNotContainsString('ไม่ทำนาย', $legacy);
-        $this->assertStringContainsString('ห้ามพูดเรื่องราคา', $legacy);
+        $this->assertStringContainsString('ห้ามพูดเรื่องการโอน สลิป เลขบัญชี', $legacy);
 
         $off = $this->settings(['facebook_web_only' => false]);
         $this->assertSame('', $call($this->fcs($off), 'facebook', '61550000000099'));
+    }
+
+    /**
+     * 💚 (2026-11-14 เจ้าของสั่ง) เคสจริง: "ทำไม่เป็นค่ะ" → "ขอไอดี LINE ค่ะ" → AI ตอบว่าไม่มีไลน์
+     * ตอนนี้: ขอไลน์ = การ์ดไลน์ (มีไอดี + ปุ่มเพิ่มเพื่อน) ไม่ผ่าน AI · ไม่มีบิล
+     */
+    public function test_ขอไลน์บน_fb_ได้การ์ดไลน์_directive_มีไอดีไลน์(): void
+    {
+        $settings = $this->settings(['facebook_web_only' => true, 'line_bot_basic_id' => '@002dqcls']);
+
+        foreach (['ขอไอดี LINE ค่ะ', 'มีไลน์ไหมคะ', 'แอดไลน์ได้มั้ยครับ'] as $text) {
+            Cache::flush();
+            $before = FortuneReading::count();
+            $res = $this->fcs($settings)->processMessage(self::PSID, $text, ['name' => 'สมศรี']);
+
+            $this->assertHandoff($res, $text, true);
+            $this->assertNoBillingHappened($res, $before, $text);
+            $this->assertStringContainsString(WebHandoffCopy::lineCardSubtitle(WebHandoffCopy::KIND_LINE), $res['message'], $text);
+            $this->assertStringContainsString('@002dqcls', $res['message'], $text);
+            $this->assertStringContainsString('line.me/R/ti/p/@002dqcls', json_encode($res['fb_template'], JSON_UNESCAPED_SLASHES), $text);
+        }
+
+        // แจ้งโอน + ไลน์ในข้อความเดียว → ยังเป็นแจ้งโอน (ต้องแจ้งทีม) ไม่ใช่การ์ดไลน์
+        Cache::flush();
+        $res = $this->fcs($settings)->processMessage(self::PSID, 'โอนแล้วค่ะ ขอไลน์ด้วย', ['name' => 'สมศรี']);
+        $this->assertStringNotContainsString(WebHandoffCopy::lineCardSubtitle(WebHandoffCopy::KIND_LINE), (string) $res['message']);
+
+        $m = new \ReflectionMethod($this->fcs($settings), 'buildTransferChatDirective');
+        $m->setAccessible(true);
+        $directive = (string) $m->invoke($this->fcs($settings), 'facebook', self::PSID);
+        $this->assertStringContainsString(WebHandoffCopy::FACT_MARKER.' ไอดีไลน์แม่หมอ: @002dqcls', $directive);
+
+        // บรรทัดข้อมูลจริงรอดด่านกรองพรอมต์ ส่วนราคาอื่นในพรอมต์ยังโดนตัด
+        $scrubbed = \App\Services\FortuneAIService::scrubFbWebOnlyPrompt("persona ยอดบิล 250 บาท\n".$directive);
+        $this->assertStringNotContainsString('250 บาท', $scrubbed);
+        $this->assertStringContainsString('@002dqcls', $scrubbed);
+        $this->assertStringContainsString(WebHandoffCopy::FACT_MARKER.' ราคาค่าครู', $scrubbed);
+        $this->assertStringNotContainsString('ห้ามพูดถึง LINE', $scrubbed);
     }
 
     public function test_จัดกลุ่มเจตนา(): void

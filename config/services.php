@@ -332,6 +332,9 @@ return [
         // 🧾 (2026-11-10) สลิปที่ส่งในแชทเพจ (โหมด web-only ไม่มีบิลค้าง) → ตรวจ SlipOK แล้วส่งต่อให้เว็บจันทราเติมกระเป๋า
         //    false = กลับไปแบบเดิม: เก็บรูปเป็นหลักฐาน + แจ้งแอดมิน (ไม่ยิง SlipOK)
         'chat_slip_relay' => (bool) env('JUNTRA_CHAT_SLIP_RELAY', true),
+        // 🧭 (2026-11-14) โหมดง่าย — หน้าวิซาร์ดทีละขั้นพร้อมเสียงบนเว็บจันทรา (path ล้วน เช่น /easy)
+        //    ว่าง = ไม่แสดงปุ่ม "ให้แม่หมอพาทำ" ในแชท FB · เปิดหลังเว็บจันทรา deploy หน้า /easy แล้วเท่านั้น
+        'easy_mode_path' => (string) env('JUNTRA_EASY_MODE_PATH', ''),
         'server_client_ids' => array_values(array_filter(array_map(
             'trim',
             explode(',', (string) env('JUNTRA_SERVER_CLIENT_IDS', ''))

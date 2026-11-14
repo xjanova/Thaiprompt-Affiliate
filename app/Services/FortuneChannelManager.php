@@ -2803,6 +2803,11 @@ class FortuneChannelManager
             return \App\Services\Fortune\WebHandoffCopy::KIND_READING;
         }
 
+        // 💚 (2026-11-14) โฟลเดิมอยากชวนเพิ่มไลน์ → การ์ดไลน์แม่หมอ (ไม่ใช่กล่องห้องเฉยๆ)
+        if ($action === 'line_add_friend') {
+            return \App\Services\Fortune\WebHandoffCopy::KIND_LINE;
+        }
+
         return in_array($action, [
             'tier_choice', 'tier_choice_invalid', 'tier_choice_chitchat', 'pricing_menu',
             'prepay_package_choice', 'deep_promo_ended', 'consent_gate',

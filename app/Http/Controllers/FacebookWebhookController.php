@@ -6431,6 +6431,12 @@ class FacebookWebhookController extends Controller
             return $copy::KIND_ROOM;
         }
 
+        // 💚 (2026-11-14 เจ้าของสั่ง) ปุ่ม "ดูแบบเดิมทางไลน์" / ปุ่มไลน์เก่า → การ์ดไลน์แม่หมอ
+        //    คนไม่คุ้นระบบใหม่ต้องมีทางออก — ส่งไอดีไลน์ทันที (ผ่านกล่อง web-only ให้ egress ยอม)
+        if (in_array($payload, [$copy::PAYLOAD_LINE_CLASSIC, 'LINE_ADD_FRIEND', 'LINE_INVITE'], true)) {
+            return $copy::KIND_LINE;
+        }
+
         // ทางถอย "ทำไม่เป็น / ขอดูในแชทนี้" → ข้อความช่วยเข้าห้อง (ไม่มีทางถอยแล้ว)
         if (str_starts_with($payload, 'TRANSFER_STAY')) {
             return $copy::KIND_CANNOT;
@@ -7654,6 +7660,8 @@ class FacebookWebhookController extends Controller
             // ✅ LINE Invite + Affiliate Share (จาก Rich Templates)
             'LINE_ADD_FRIEND' => $this->handleLineAddFriend($senderId),
             'LINE_INVITE' => $this->handleLineAddFriend($senderId),
+            // 💚 (2026-11-14) ปุ่ม "ดูแบบเดิมทางไลน์" ที่ค้างในประวัติแชทหลังปิดธง web-only → ชวนเพิ่มไลน์เหมือนเดิม
+            \App\Services\Fortune\WebHandoffCopy::PAYLOAD_LINE_CLASSIC => $this->handleLineAddFriend($senderId),
             'AFFILIATE_SHARE' => $this->processConversationalMessage($senderId, 'แชร์'),
 
             // 💰 Affiliate Recruitment — Quick Replies จาก comment engagement pitch

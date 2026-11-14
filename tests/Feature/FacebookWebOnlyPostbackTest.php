@@ -113,12 +113,20 @@ class FacebookWebOnlyPostbackTest extends TestCase
         $box = $this->sender->templates[0]['payload'];
         $expectType = WebHandoffCopy::usesCard($kind) ? 'generic' : 'button';
         $this->assertSame($expectType, $box['attachment']['payload']['template_type'] ?? null, "{$label}: ชนิดกล่องไม่ตรง");
-        $this->assertSame(WebHandoffCopy::boxText($kind), WebHandoffCopy::textOf($box), "{$label}: ชนิดข้อความไม่ตรง");
-        $this->assertSame('web_url', WebHandoffCopy::buttonsOf($box)[0]['type'] ?? null);
-
         $json = json_encode($box, JSON_UNESCAPED_UNICODE);
+        $this->assertSame('web_url', WebHandoffCopy::buttonsOf($box)[0]['type'] ?? null);
         $this->assertStringNotContainsString('TRANSFER_STAY_FB', $json);
         $this->assertStringNotContainsString('line.me', $json);
+
+        if ($kind === WebHandoffCopy::KIND_PRICE) {
+            // 💎 (2026-11-14 เจ้าของสั่ง) ปุ่มราคา/จ่ายเงิน = กล่องราคาจริง + ทางจ่าย (ห้อง/ไลน์) — ไม่มีทางจ่ายในแชท
+            $this->assertStringStartsWith(WebHandoffCopy::PRICE_HEADER, (string) WebHandoffCopy::textOf($box), "{$label}: ต้องได้กล่องราคา");
+            $this->assertDoesNotMatchRegularExpression('/โอน|สลิป|บัญชี|QR|คิวอาร์/u', $json, "{$label}: กล่องราคาห้ามมีทางจ่ายในแชท");
+
+            return;
+        }
+
+        $this->assertSame(WebHandoffCopy::boxText($kind), WebHandoffCopy::textOf($box), "{$label}: ชนิดข้อความไม่ตรง");
         $this->assertDoesNotMatchRegularExpression('/บาท|฿|โอน|สลิป|บัญชี|ค่าครู/u', $json, "{$label}: กล่องห้ามมีคำเรื่องเงิน");
     }
 
@@ -164,7 +172,7 @@ class FacebookWebOnlyPostbackTest extends TestCase
             'MENU_OPEN' => $reading, 'MENU_HELP' => $reading, 'MENU_REFERRAL' => $reading,
             'ICEBREAKER_REGISTER' => $reading, 'ICEBREAKER_REFERRAL' => $reading,
             // อื่น ๆ ที่เคยไปทำงานเอง
-            'LINE_ADD_FRIEND' => $reading, 'FORTUNE_EARN_INFO' => $reading, 'SHARE_PAGE' => $reading,
+            'LINE_ADD_FRIEND' => WebHandoffCopy::KIND_LINE, 'FORTUNE_EARN_INFO' => $reading, 'SHARE_PAGE' => $reading,
             'CANCEL_PAYMENT' => $reading, 'FREE_CARD_DECLINE' => $reading, 'TALK_ADMIN' => $reading,
             // ปุ่มในโฟลจ่ายแล้ว แต่ลูกค้าไม่มีของจ่ายแล้ว = ปุ่มเก่าในประวัติแชท
             'CELTIC_READY' => $reading, 'READ_PREDICTION' => $reading, 'QUESTION_LOVE' => $reading,
@@ -271,6 +279,38 @@ class FacebookWebOnlyPostbackTest extends TestCase
         $this->resetProbe($c);
         $c->callProtected('transferGrantStayOnFb', self::PSID);
         $this->assertHandoff($c, WebHandoffCopy::KIND_CANNOT, 'transferGrantStayOnFb');
+    }
+
+    /**
+     * 💚 (2026-11-14 เจ้าของสั่ง) ปุ่ม "ดูแบบเดิมทางไลน์" / ปุ่มไลน์เก่า → การ์ดไลน์แม่หมอ (ไอดี + เพิ่มเพื่อน)
+     */
+    public function test_ปุ่มดูแบบเดิมทางไลน์_ได้การ์ดไลน์_ธงปิดชวนเพิ่มไลน์เหมือนเดิม(): void
+    {
+        $this->webOnly(['line_bot_basic_id' => '@002dqcls']);
+        $c = $this->controller();
+
+        foreach ([WebHandoffCopy::PAYLOAD_LINE_CLASSIC, 'LINE_ADD_FRIEND', 'LINE_INVITE'] as $payload) {
+            foreach (['postback', 'quick'] as $via) {
+                $this->resetProbe($c);
+                $via === 'postback' ? $c->postback(self::PSID, $payload) : $c->quick(self::PSID, $payload);
+                $label = "{$via}:{$payload}";
+
+                $this->assertSame([], $c->legacy, "{$label}: ธงเปิดต้องไปทางกล่อง web-only");
+                $this->assertCount(1, $this->sender->templates, $label);
+                $box = $this->sender->templates[0]['payload'];
+                $this->assertSame('generic', $box['attachment']['payload']['template_type'], $label);
+                $this->assertStringContainsString('@002dqcls', $box['attachment']['payload']['elements'][0]['title'], $label);
+                $this->assertSame('https://line.me/R/ti/p/@002dqcls', WebHandoffCopy::buttonsOf($box)[0]['url'] ?? null, $label);
+            }
+        }
+
+        // ธงปิด: ปุ่มที่ค้างในประวัติแชท → ชวนเพิ่มไลน์แบบเดิม (ไม่ตก default ส่ง payload ดิบเข้า AI)
+        $this->settings(['facebook_web_only' => false]);
+        $c = $this->controller();
+        $this->resetProbe($c);
+        $c->postback(self::PSID, WebHandoffCopy::PAYLOAD_LINE_CLASSIC);
+        $this->assertSame(['handleLineAddFriend'], $c->legacy);
+        $this->assertSame([], $c->conversational);
     }
 
     public function test_invite_free_web_สร้างลิงก์ไม่ได้ก็ไม่ตกไป_read_now_แต่ส่ง_fail_closed(): void
