@@ -165,7 +165,11 @@ class FbWebOnlyChannelEgressTest extends TestCase
         $this->assertContains($buttons[0]['title'] ?? null, [WebHandoffCopy::LABEL_WEB_ROOM, WebHandoffCopy::LABEL_ENTER_READING, WebHandoffCopy::LABEL_FIRST_VISIT]);
 
         $json = json_encode($payload, JSON_UNESCAPED_UNICODE);
-        $this->assertDoesNotMatchRegularExpression('/TIER_|PAY_METHOD|STRIPE|บาท|฿|ค่าครู|โอน/u', $json, "{$why}: ห้ามมีปุ่ม/คำเรื่องเงิน");
+        $this->assertDoesNotMatchRegularExpression('/TIER_|PAY_METHOD|STRIPE|โอน|สลิป|บัญชี|QR|คิวอาร์/u', $json, "{$why}: ห้ามมีปุ่มสั่งซื้อ/ทางจ่าย");
+        // 💎 (2026-11-14) ราคาอยู่ได้เฉพาะกล่องราคา (ราคาจริงจากหลังบ้าน + ทางจ่ายห้อง/ไลน์)
+        if (! str_starts_with((string) WebHandoffCopy::textOf($payload), WebHandoffCopy::PRICE_HEADER)) {
+            $this->assertDoesNotMatchRegularExpression('/บาท|฿|ค่าครู/u', $json, "{$why}: ห้ามมีคำเรื่องเงิน");
+        }
         $this->assertNoImages($sender, $why);
     }
 
@@ -212,11 +216,31 @@ class FbWebOnlyChannelEgressTest extends TestCase
         $this->assertTrue($this->manager($settings)->fb($sender, self::PSID, $this->tierResult()));
         $this->assertWebHandoffOnly($sender, 'tier_choice');
 
-        // ข้อความในกล่องคือชุด "ราคา" (ไม่มีตัวเลขเงิน)
-        $this->assertSame(
-            WebHandoffCopy::boxText(WebHandoffCopy::KIND_PRICE),
-            WebHandoffCopy::textOf($sender->sent[0][2])
-        );
+        // 💎 (2026-11-14) ข้อความในกล่องคือ "กล่องราคา" — ราคาจริงจากหลังบ้าน + ทางจ่ายห้อง/ไลน์ (ไม่ใช่ราคาในข้อความเดิม)
+        $text = (string) WebHandoffCopy::textOf($sender->sent[0][2]);
+        $this->assertStringStartsWith(WebHandoffCopy::PRICE_HEADER, $text);
+        $this->assertFalse(\App\Services\FacebookWebhookService::containsMoneyText($text));
+    }
+
+    /**
+     * 💚 (2026-11-14) โฟลเดิมอยากชวนเพิ่มไลน์ (line_add_friend) → การ์ดไลน์แม่หมอ ไม่ใช่กล่องห้องเฉย ๆ
+     */
+    public function test_ธงเปิด_line_add_friend_ได้การ์ดไลน์(): void
+    {
+        $settings = $this->settings(true, ['line_bot_basic_id' => '@002dqcls']);
+        $sender = $this->recordingSender();
+        \App\Models\User::factory()->create()->forceFill(['facebook_psid' => self::PSID])->save();
+
+        $this->assertTrue($this->manager($settings)->fb($sender, self::PSID, [
+            'action' => 'line_add_friend',
+            'message' => 'เพิ่มเพื่อนไลน์แม่หมอได้เลยค่ะ',
+        ]));
+
+        $this->assertCount(1, $sender->sent);
+        $payload = $sender->sent[0][2];
+        $this->assertSame('generic', $payload['attachment']['payload']['template_type']);
+        $this->assertStringContainsString('@002dqcls', $payload['attachment']['payload']['elements'][0]['title']);
+        $this->assertSame('https://line.me/R/ti/p/@002dqcls', WebHandoffCopy::buttonsOf($payload)[0]['url'] ?? null);
     }
 
     public function test_action_ขาย_บล็อกแม้ลูกค้าเป็น_legacy_paid(): void

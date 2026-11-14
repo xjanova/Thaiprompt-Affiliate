@@ -25,6 +25,8 @@ use Tests\TestCase;
  *
  * ล็อกกติกา:
  *  1. ถ้อยคำทุกบรรทัดไม่มีคำเรื่องเงิน/LINE/ฟรี (FB แบนเพจที่มีสลิป — ห้ามชวนคุยเรื่องเงิน)
+ *     💚💎 ยกเว้น (2026-11-14 เจ้าของสั่ง) การ์ดไลน์ + กล่องราคา ที่ส่งเมื่อลูกค้าขอไลน์/ถามราคาเอง
+ *     — ยังห้ามทางจ่ายในแชท (โอน สลิป เลขบัญชี QR) ล็อกด้วย containsMoneyText
  *  2. กล่องมีปุ่ม web_url ปุ่มเดียว ลิงก์ไป /chat/continue/{nonce} พร้อม h/pg ใน token
  *  3. ธง web-only เปิด = มีลิงก์แม้ enable_web_fortune_button ปิด
  *  4. sendWebHandoff สร้าง handoff + บันทึกบทสนทนา + ไม่สร้างบิล
@@ -188,7 +190,8 @@ class FortuneWebHandoffTest extends TestCase
         $rich = new FacebookRichMessageService($this->webOnly());
         $nonce = '0f8fad5b-d9cb-469f-a165-70867728950e';
 
-        $box = $rich->buildWebHandoffBox(self::PSID, WebHandoffCopy::KIND_PRICE, strtoupper($nonce), 7);
+        // 💎 (2026-11-14) ถามราคา = กล่องราคาแล้ว → การ์ดรูปใช้กับชนิด "พาเข้าห้อง"
+        $box = $rich->buildWebHandoffBox(self::PSID, WebHandoffCopy::KIND_ROOM, strtoupper($nonce), 7);
 
         $this->assertIsArray($box, 'ธง web-only เปิด ต้องมีลิงก์แม้ enable_web_fortune_button ปิด');
         $payload = $box['attachment']['payload'];
@@ -196,7 +199,7 @@ class FortuneWebHandoffTest extends TestCase
         $this->assertCount(1, $payload['elements'], 'ใช้รูปเดียว');
         $card = $payload['elements'][0];
         $this->assertSame(WebHandoffCopy::CARD_TITLE, $card['title']);
-        $this->assertSame(WebHandoffCopy::CARD_SUBTITLES[WebHandoffCopy::KIND_PRICE], $card['subtitle']);
+        $this->assertSame(WebHandoffCopy::CARD_SUBTITLES[WebHandoffCopy::KIND_ROOM], $card['subtitle']);
         $this->assertStringContainsString('แตะที่รูป', $card['subtitle'], 'ต้องบอกให้แตะที่การ์ดรูป');
         $this->assertLessThanOrEqual(80, mb_strlen($card['subtitle']));
         $this->assertStringContainsString('images/fortune/web-enter-reading.jpg', $card['image_url']);
@@ -234,6 +237,113 @@ class FortuneWebHandoffTest extends TestCase
         $this->assertSame('/chat', $token['to']);
         $this->assertArrayNotHasKey('h', $token);
         $this->assertArrayNotHasKey('pg', $token);
+    }
+
+    // ============================================================
+    // 💚💎 (2026-11-14 เจ้าของสั่ง) ส่งไลน์ / บอกราคา / ทางออกของคนไม่คุ้นระบบใหม่
+    // ============================================================
+
+    private function webOnlyWithLine(array $override = []): FortuneTellingSetting
+    {
+        return $this->settings(array_merge([
+            'facebook_web_only' => true,
+            'enable_web_fortune_button' => false,
+            'line_bot_basic_id' => '@002dqcls',
+        ], $override));
+    }
+
+    public function test_ขอไลน์และทำไม่เป็น_ได้การ์ดไลน์_ไอดี_รูปสแกน_ปุ่มเพิ่มเพื่อน_และปุ่มเข้าห้อง(): void
+    {
+        $rich = new FacebookRichMessageService($this->webOnlyWithLine());
+
+        foreach ([WebHandoffCopy::KIND_LINE, WebHandoffCopy::KIND_CANNOT, WebHandoffCopy::KIND_CANNOT_ESCALATED] as $kind) {
+            $payload = $rich->buildWebHandoffBox(self::PSID, $kind)['attachment']['payload'];
+            $this->assertSame('generic', $payload['template_type'], $kind);
+            $card = $payload['elements'][0];
+
+            $this->assertStringContainsString('@002dqcls', $card['title'], $kind);
+            $this->assertSame(WebHandoffCopy::LINE_CARD_SUBTITLES[$kind], $card['subtitle']);
+            $this->assertLessThanOrEqual(WebHandoffCopy::CARD_TEXT_MAX, mb_strlen($card['title']));
+            $this->assertLessThanOrEqual(WebHandoffCopy::CARD_TEXT_MAX, mb_strlen($card['subtitle']));
+            $this->assertSame('https://qr-official.line.me/gs/M_002dqcls_GW.png', $card['image_url']);
+            $this->assertSame('https://line.me/R/ti/p/@002dqcls', $card['default_action']['url']);
+
+            $this->assertSame(WebHandoffCopy::LABEL_LINE_ADD, $card['buttons'][0]['title']);
+            $this->assertSame('https://line.me/R/ti/p/@002dqcls', $card['buttons'][0]['url']);
+            $last = end($card['buttons']);
+            $this->assertSame(WebHandoffCopy::LABEL_WEB_ROOM, $last['title'], 'ยังมีทางเข้าห้องดูดวง');
+            $this->assertStringContainsString('/web-fortune/go?tk=', $last['url']);
+            $this->assertCount(2, $card['buttons'], 'โหมดง่ายยังปิด = 2 ปุ่ม');
+
+            // ด่านชั้นส่งต้องไม่บล็อกการ์ดนี้ (ไม่มีคำเรื่องทางจ่าย)
+            $this->assertFalse(\App\Services\FacebookWebhookService::containsMoneyText($card['title'].' '.$card['subtitle']), $kind);
+        }
+    }
+
+    public function test_ไม่มีไอดีไลน์ในหลังบ้าน_ตกไปกล่องเดิม_ไม่มีปุ่มไลน์(): void
+    {
+        $rich = new FacebookRichMessageService($this->webOnly());
+
+        $box = $rich->buildWebHandoffBox(self::PSID, WebHandoffCopy::KIND_LINE);
+        $this->assertSame('button', $box['attachment']['payload']['template_type']);
+        $this->assertStringNotContainsString('line.me', json_encode($box));
+        $this->assertStringNotContainsString(WebHandoffCopy::PAYLOAD_LINE_CLASSIC, json_encode($box));
+
+        $card = $rich->buildWebHandoffBox(self::PSID, WebHandoffCopy::KIND_ROOM)['attachment']['payload']['elements'][0];
+        $this->assertCount(1, $card['buttons'], 'ไม่มีไลน์ = ไม่มีปุ่มดูแบบเดิมทางไลน์');
+    }
+
+    public function test_ถามราคา_ได้กล่องราคาจริง_ปุ่มเข้าห้องและดูแบบเดิมทางไลน์(): void
+    {
+        $rich = new FacebookRichMessageService($this->webOnlyWithLine([
+            'deep_reading_price' => 39,
+            'enable_celtic_cross' => true,
+            'celtic_cross_price' => 99,
+        ]));
+
+        $payload = $rich->buildWebHandoffBox(self::PSID, WebHandoffCopy::KIND_PRICE)['attachment']['payload'];
+
+        $this->assertSame('button', $payload['template_type']);
+        $this->assertStringStartsWith(WebHandoffCopy::PRICE_HEADER, $payload['text']);
+        $this->assertStringContainsString('39 บาท', $payload['text']);
+        $this->assertStringContainsString('99 บาท', $payload['text']);
+        $this->assertLessThanOrEqual(WebHandoffCopy::BOX_TEXT_MAX, mb_strlen($payload['text']));
+        $this->assertFalse(\App\Services\FacebookWebhookService::containsMoneyText($payload['text']), 'ราคาอย่างเดียวต้องส่งผ่านด่านชั้นส่ง');
+
+        $this->assertSame(WebHandoffCopy::LABEL_WEB_ROOM, $payload['buttons'][0]['title']);
+        $this->assertSame('web_url', $payload['buttons'][0]['type']);
+        $this->assertSame('postback', $payload['buttons'][1]['type']);
+        $this->assertSame(WebHandoffCopy::PAYLOAD_LINE_CLASSIC, $payload['buttons'][1]['payload']);
+        $this->assertSame(WebHandoffCopy::LABEL_LINE_CLASSIC, $payload['buttons'][1]['title']);
+    }
+
+    public function test_การ์ดเข้าห้องมีปุ่มดูแบบเดิมทางไลน์_และโหมดง่ายเมื่อเปิด(): void
+    {
+        $rich = new FacebookRichMessageService($this->webOnlyWithLine());
+
+        $card = $rich->buildWebHandoffBox(self::PSID, WebHandoffCopy::KIND_ROOM)['attachment']['payload']['elements'][0];
+        $this->assertSame([WebHandoffCopy::LABEL_ENTER_READING, WebHandoffCopy::LABEL_LINE_CLASSIC], array_column($card['buttons'], 'title'));
+
+        config(['services.juntra.easy_mode_path' => '/easy']);
+        $card = $rich->buildWebHandoffBox(self::PSID, WebHandoffCopy::KIND_ROOM)['attachment']['payload']['elements'][0];
+        $this->assertSame(
+            [WebHandoffCopy::LABEL_ENTER_READING, WebHandoffCopy::LABEL_LINE_CLASSIC, WebHandoffCopy::LABEL_EASY_MODE],
+            array_column($card['buttons'], 'title')
+        );
+        $this->assertSame('/easy', $this->tokenFromUrl($card['buttons'][2]['url'])['to']);
+
+        // path แปลก (ลิงก์ออกนอกเว็บ) → ไม่แสดงปุ่ม
+        config(['services.juntra.easy_mode_path' => '//evil.example']);
+        $this->assertNull(WebHandoffCopy::easyModePath());
+        $card = $rich->buildWebHandoffBox(self::PSID, WebHandoffCopy::KIND_ROOM)['attachment']['payload']['elements'][0];
+        $this->assertNotContains(WebHandoffCopy::LABEL_EASY_MODE, array_column($card['buttons'], 'title'));
+    }
+
+    public function test_ป้ายปุ่มใหม่ไม่เกิน_20_ตัว(): void
+    {
+        foreach ([WebHandoffCopy::LABEL_LINE_CLASSIC, WebHandoffCopy::LABEL_LINE_ADD, WebHandoffCopy::LABEL_EASY_MODE] as $label) {
+            $this->assertLessThanOrEqual(20, mb_strlen($label), $label);
+        }
     }
 
     /**
