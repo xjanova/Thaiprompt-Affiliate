@@ -1,7 +1,7 @@
 {{--
  | หน้าแรกตลาดสดไทยพร้อม (taladsod.home) — ธีม V4 (frontend-v4)
  | Controller: FreshMarket\HomeController@index
- | ตัวแปร: $settings, $categories, $featuredListings, $latestListings, $topSellers, $serviceProviders,
+ | ตัวแปร: $settings, $categories, $featuredListings, $latestListings, $topSellers,
  |         $banners (MobileBanner::toAppApi + href), $openShops (shopCard + url), $gpFree (bool), $nearbyShopsUrl
  | "เปิดอยู่ใกล้คุณ": GET taladsod.api.nearby-shops?lat&lng&radius → {data:{shops[], count, radius_km}}
  --}}
@@ -155,9 +155,10 @@
                                 @include('taladsod.partials.shop-card', ['shop' => $shop])
                             @empty
                                 <div class="ts-empty tp-inset" style="border-radius:18px;">
-                                    <span class="em" aria-hidden="true">🌙</span>
+                                    <span class="em tp-tile" aria-hidden="true"><i class="fas fa-moon"></i></span>
                                     <b>ยังไม่มีร้านเปิดตอนนี้</b>
                                     <span class="ts-muted ts-small">ติดตามร้านที่ชอบ แล้วเราจะแจ้งเตือนเมื่อร้านเปิด</span>
+                                    <a href="{{ route('taladsod.search') }}" class="tp-btn tp-btn-sm"><i class="fas fa-utensils" aria-hidden="true"></i> ดูเมนูทั้งหมด</a>
                                 </div>
                             @endforelse
                         </div>
@@ -195,7 +196,7 @@
                                 </a>
                             </template>
                             <div class="ts-empty tp-inset" style="border-radius:18px;" x-show="shops.length === 0">
-                                <span class="em" aria-hidden="true">🧭</span>
+                                <span class="em tp-tile" aria-hidden="true"><i class="fas fa-compass"></i></span>
                                 <b>ยังไม่มีร้านเปิดใกล้คุณ</b>
                                 <span class="ts-muted ts-small">ลองขยายรัศมีค้นหา หรือดูสินค้าทั้งหมดด้านล่าง</span>
                             </div>
@@ -279,7 +280,7 @@
                 </div>
             @else
                 <div class="tp-card ts-empty">
-                    <span class="em" aria-hidden="true">🧺</span>
+                    <span class="em tp-tile" aria-hidden="true"><i class="fas fa-basket-shopping"></i></span>
                     <b style="font-size:16px;">ร้านค้ากำลังทยอยลงสินค้า</b>
                     <span class="ts-muted">อยากขายของในตลาดสด? เปิดร้านฟรีได้เลยวันนี้</span>
                     <a href="{{ route('taladsod.landing.seller') }}" class="ts-btn3d ts-tone-gold sm"><i class="fas fa-store" aria-hidden="true"></i> เปิดร้านฟรี</a>
@@ -310,29 +311,6 @@
                             'presence' => $seller->presencePayload(),
                             'url' => route('taladsod.seller', $seller->id),
                         ]])
-                    @endforeach
-                </div>
-            </section>
-        @endif
-
-        {{-- ════════ ช่างบริการ ════════ --}}
-        @if(isset($serviceProviders) && $serviceProviders->count() > 0)
-            <section class="sf-section" aria-labelledby="ts-svc-h">
-                <div class="sf-section-h">
-                    <div>
-                        <div class="sf-kicker">ช่างใกล้บ้าน</div>
-                        <h2 id="ts-svc-h" class="sf-title">ช่างบริการพร้อมรับงาน</h2>
-                    </div>
-                </div>
-                <div class="ts-grid" style="--ts-min:230px;">
-                    @foreach($serviceProviders as $provider)
-                        <div class="tp-card" style="display:flex; gap:12px; align-items:center; padding:14px;">
-                            <span class="ts-avatar" style="width:46px; height:46px; font-size:17px;">{{ $ui::initial(data_get($provider, 'display_name') ?: data_get($provider, 'name'), 'ช') }}</span>
-                            <span style="min-width:0;">
-                                <b style="display:block; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ data_get($provider, 'display_name') ?: data_get($provider, 'name', 'ช่างบริการ') }}</b>
-                                <span class="ts-muted ts-small"><span class="ts-star-view">★</span> {{ number_format((float) data_get($provider, 'rating', 0), 1) }} · งานสำเร็จ {{ number_format((int) data_get($provider, 'total_bookings', 0)) }} งาน</span>
-                            </span>
-                        </div>
                     @endforeach
                 </div>
             </section>

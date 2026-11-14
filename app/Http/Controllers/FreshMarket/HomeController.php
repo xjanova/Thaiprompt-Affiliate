@@ -10,7 +10,6 @@ use App\Models\FreshMarketOrder;
 use App\Models\FreshMarketReferral;
 use App\Models\FreshMarketSeller;
 use App\Models\FreshMarketSetting;
-use App\Models\ServiceProvider;
 use App\Models\Setting;
 use App\Services\AppBannerService;
 use App\Services\Ekyc\EkycGate;
@@ -121,12 +120,8 @@ class HomeController extends Controller
             ->limit(6)
             ->get();
 
-        // ช่างบริการ (ตลาดช่าง)
-        $serviceProviders = ServiceProvider::where('is_active', true)
-            ->where('status', 'available')
-            ->orderByDesc('rating')
-            ->limit(8)
-            ->get();
+        // ช่างบริการไม่แสดงในหน้าตลาดสดแล้ว — ข้อมูลในตาราง service_providers ตอนนี้เป็นข้อมูลตัวอย่างจาก seeder
+        // (ยอดงาน/ดาวที่ตั้งขึ้นเอง) โชว์ให้ลูกค้าเห็นบนหน้าจริงไม่ได้
 
         return view('taladsod.home', compact(
             'settings',
@@ -134,7 +129,6 @@ class HomeController extends Controller
             'featuredListings',
             'latestListings',
             'topSellers',
-            'serviceProviders',
             'banners',
             'openShops',
             'gpFree',
