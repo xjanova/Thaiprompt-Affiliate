@@ -30,7 +30,14 @@
     .ts-stack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
     .ts-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--ts-min, 220px)), 1fr)); }
     .ts-muted { color: var(--ink2); }
-    .ts-small { font-size: 12px; }
+    .ts-small { font-size: 12.5px; }
+
+    /* หัวข้อเล็กเหนือชื่อส่วน — ธีมโนวาตั้งไว้เป็นตัวละติน uppercase + ยืดระยะ .28em
+       ซึ่งทำให้ภาษาไทยสระ/วรรณยุกต์แตกห่างกัน อ่านยาก → ในตลาดสดใช้ฟอนต์ไทยปกติ */
+    .ts-scope .sf-kicker, .nv-body .ts-scope .sf-kicker {
+        font-family: inherit; font-size: 13px; font-weight: 700; letter-spacing: .02em; text-transform: none;
+    }
+    .ts-scope .sf-meta { font-size: 12px; }
     .ts-h1 { margin: 0; font-size: clamp(22px, 4.6vw, 30px); font-weight: 800; line-height: 1.25; color: var(--ink); overflow-wrap: anywhere; }
     .ts-h2 { margin: 0; font-size: 16.5px; font-weight: 800; color: var(--ink); display: flex; align-items: center; gap: 9px; }
     .ts-num { font-family: var(--tp-font-num); font-weight: 800; letter-spacing: -.3px; }
@@ -94,13 +101,23 @@
     @media (min-width: 900px) { .ts-hero, .ts-hero-in { min-height: 320px; } }
 
     /* หมวดหมู่ */
-    .ts-cat { flex: none; display: flex; flex-direction: column; align-items: center; gap: 7px; width: 86px; padding: 12px 6px; border-radius: 18px; text-decoration: none; color: var(--ink);
-        background: var(--card-bg); box-shadow: var(--card-shadow-sm); text-align: center; transition: transform .15s ease; }
-    .ts-cat:hover { transform: translateY(-2px); }
-    .ts-cat.is-on { box-shadow: var(--inset-sm); color: var(--deep1); }
-    .ts-cat-ic { width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; font-size: 22px; background: var(--a1soft); box-shadow: var(--inset-sm); overflow: hidden; }
-    .ts-cat-ic img { width: 100%; height: 100%; object-fit: cover; }
-    .ts-cat span { font-size: 11.5px; font-weight: 700; line-height: 1.3; }
+    /* หมวดหมู่ — การ์ดรูปถ่ายประจำหมวด (public/images/taladsod/categories/*.webp) อีโมจิเป็นตัวสำรองเมื่อไม่มีรูป */
+    .ts-cat { flex: none; display: flex; flex-direction: column; align-items: center; gap: 8px; width: 104px; padding: 7px 7px 11px; border-radius: 20px; text-decoration: none; color: var(--ink);
+        background: var(--card-bg); box-shadow: var(--card-shadow-sm); text-align: center; transition: transform .15s ease, box-shadow .15s ease; }
+    .ts-cat:hover { transform: translateY(-3px); box-shadow: var(--card-shadow); }
+    .ts-cat.is-on { box-shadow: 0 0 0 2px var(--accent1), var(--card-shadow-sm); color: var(--deep1); }
+    .ts-cat-ic { width: 90px; height: 90px; border-radius: 15px; display: grid; place-items: center; font-size: 40px; line-height: 1; background: var(--a1soft); box-shadow: var(--inset-sm); overflow: hidden; }
+    .ts-cat-ic img { width: 100%; height: 100%; object-fit: cover; transition: transform .3s ease; }
+    .ts-cat:hover .ts-cat-ic img { transform: scale(1.06); }
+    .ts-cat-ic.tp-tile { background: linear-gradient(135deg, var(--accent1), var(--accent2)); font-size: 30px; }
+    .nv-body .ts-cat-ic.tp-tile { background: var(--nv-btn-gold); }
+    .ts-cat > span:last-child { font-size: 13px; font-weight: 700; line-height: 1.3; }
+    @media (max-width: 520px) {
+        .ts-cat { width: 84px; padding: 6px 6px 9px; border-radius: 17px; gap: 6px; }
+        .ts-cat-ic { width: 72px; height: 72px; border-radius: 12px; font-size: 32px; }
+        .ts-cat > span:last-child { font-size: 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) { .ts-cat, .ts-cat-ic img { transition: none; } .ts-cat:hover, .ts-cat:hover .ts-cat-ic img { transform: none; } }
 
     /* การ์ดร้าน */
     .ts-shop { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: 20px; background: var(--card-bg); box-shadow: var(--card-shadow); border: var(--card-border);
@@ -185,7 +202,8 @@
 
     /* สถานะว่าง */
     .ts-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 38px 18px; }
-    .ts-empty .em { font-size: 46px; line-height: 1; }
+    /* ไอค่อนกล่องว่าง — กล่องทองแบบเดียวกับ tp-tile ทุกหน้า (เดิมเป็นอีโมจิ ขนาด/สไตล์ไม่เข้าชุด) */
+    .ts-empty .em { width: 64px; height: 64px; border-radius: 22px; font-size: 26px; line-height: 1; display: grid; place-items: center; }
 
     /* หน้าสินค้า: จอกว้าง = รูป+ข้อมูลซ้าย / สั่งซื้อขวา · มือถือ = รูป → สั่งซื้อ → ข้อมูลร้าน/รีวิว */
     .ts-pdp { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr) 380px; grid-template-areas: "gallery buy" "info buy"; align-items: start; }

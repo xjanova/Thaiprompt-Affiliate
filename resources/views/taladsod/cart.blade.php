@@ -44,7 +44,7 @@
 
         @if(count($shops) === 0)
             <div class="tp-card ts-empty" style="padding:48px 18px;">
-                <span class="em" aria-hidden="true">🧺</span>
+                <span class="em tp-tile" aria-hidden="true"><i class="fas fa-basket-shopping"></i></span>
                 <b style="font-size:17px;">ตะกร้ายังว่างอยู่</b>
                 <span class="ts-muted">ไปดูร้านที่เปิดอยู่ใกล้คุณ แล้วหยิบเมนูโปรดใส่ตะกร้าได้เลย</span>
                 <a href="{{ route('taladsod.home') }}#near-me" class="ts-btn3d ts-tone-gold"><i class="fas fa-map-location-dot" aria-hidden="true"></i> ดูร้านใกล้ฉัน</a>
@@ -144,7 +144,7 @@
                     @endforeach
 
                     <div class="tp-card ts-empty" x-show="(cart.shops || []).length === 0" x-cloak>
-                        <span class="em" aria-hidden="true">🧺</span>
+                        <span class="em tp-tile" aria-hidden="true"><i class="fas fa-basket-shopping"></i></span>
                         <b>ตะกร้าว่างแล้ว</b>
                         <a href="{{ route('taladsod.home') }}" class="ts-btn3d ts-tone-gold sm">เลือกซื้อต่อ</a>
                     </div>

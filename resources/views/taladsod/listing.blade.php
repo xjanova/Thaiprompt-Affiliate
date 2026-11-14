@@ -221,7 +221,7 @@
                         </div>
                     @empty
                         <div class="ts-empty" style="padding:18px;">
-                            <span class="em" aria-hidden="true">💬</span>
+                            <span class="em tp-tile" aria-hidden="true"><i class="fas fa-comments"></i></span>
                             <span class="ts-muted">ยังไม่มีรีวิว — สั่งแล้วมาเล่าให้เพื่อนๆ ฟังนะ</span>
                         </div>
                     @endforelse
