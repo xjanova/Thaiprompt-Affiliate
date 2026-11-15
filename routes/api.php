@@ -1740,6 +1740,9 @@ Route::prefix('v1/juntra/server')
             // 📈 (2026-11-04) กราฟชีวิตมหาทักษาให้โรงละครคำทำนาย — ไม่ใช้ AI ไม่คิดเงิน (ตัวเลขชุดเดียวกับรูปกราฟใน LINE)
             Route::post('/lifegraph', \App\Http\Controllers\Api\Juntra\Server\LifeGraphController::class)
                 ->name('lifegraph');
+            // 🎂 (2026-11-15) ข้อมูลเกิดที่ลูกค้าเคยให้ไว้ในแชทเพจ/LINE — เว็บเติมในช่องกรอกวันเกิดให้ลูกค้าตรวจ (อ่านอย่างเดียว ไม่ใช้ AI)
+            Route::post('/birth-profile', \App\Http\Controllers\Api\Juntra\Server\BirthProfileController::class)
+                ->name('birth-profile');
             // 🪐 (2026-11-07) ดาวจริง — controller ตัวเดียวกับทาง token ของลูกค้า (ดูกลุ่ม v1/juntra/fortune)
             Route::post('/horoscope/daily', \App\Http\Controllers\Api\Juntra\HoroscopeDailyController::class)
                 ->name('horoscope.daily');
