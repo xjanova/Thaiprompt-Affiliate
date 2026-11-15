@@ -334,6 +334,55 @@ class JuntraChatSlipRelayTest extends TestCase
         $this->server('chat-slips/fetch', ['trans_ref' => 'NOPE123'])->assertNotFound();
     }
 
+    public function test_fetch_gives_the_web_the_same_account_the_room_button_logs_into(): void
+    {
+        $this->fakeHttp();
+        $this->relay();
+        $this->actingAsJuntraServer();
+
+        // ตัวเดียวกับ /web-fortune/go — หาเจอคืนบัญชีเดิม ไม่เจอสร้างบัญชีบอท
+        $customer = (new \App\Models\User)->forceFill(['id' => 4321, 'email' => 'fb_'.self::PSID.'@thaiprompt.local', 'name' => 'คุณลูกค้า']);
+        $this->mock(\App\Services\FortuneAffiliateService::class, function ($m) use ($customer) {
+            $m->shouldReceive('resolveOrCreateWebUser')->once()->with('facebook', self::PSID)->andReturn($customer);
+        });
+
+        $this->server('chat-slips/fetch', ['trans_ref' => self::REF])
+            ->assertOk()
+            ->assertJsonPath('data.account.thaiprompt_user_id', '4321')
+            ->assertJsonPath('data.account.email', 'fb_'.self::PSID.'@thaiprompt.local')
+            ->assertJsonPath('data.account.name', 'คุณลูกค้า');
+    }
+
+    public function test_fetch_never_hands_out_a_staff_account_and_survives_a_failed_lookup(): void
+    {
+        $this->fakeHttp();
+        $this->relay();
+        $this->actingAsJuntraServer();
+
+        $staff = (new \App\Models\User)->forceFill(['id' => 1, 'email' => 'boss@example.com', 'name' => 'แอดมิน', 'role' => 'admin']);
+        $this->mock(\App\Services\FortuneAffiliateService::class, function ($m) use ($staff) {
+            $m->shouldReceive('resolveOrCreateWebUser')->twice()->andReturn($staff, null);
+        });
+
+        $this->server('chat-slips/fetch', ['trans_ref' => self::REF])->assertOk()->assertJsonPath('data.account', null);
+        $this->server('chat-slips/fetch', ['trans_ref' => self::REF])->assertOk()->assertJsonPath('data.account', null);
+    }
+
+    public function test_fetch_of_a_resolved_slip_creates_no_account(): void
+    {
+        $this->fakeHttp();
+        $this->relay();
+        $this->actingAsJuntraServer();
+        $this->server('chat-slips/resolve', ['trans_ref' => self::REF, 'outcome' => 'no_user'])->assertOk();
+
+        $this->mock(\App\Services\FortuneAffiliateService::class, fn ($m) => $m->shouldNotReceive('resolveOrCreateWebUser'));
+
+        $this->server('chat-slips/fetch', ['trans_ref' => self::REF])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'no_user')
+            ->assertJsonMissingPath('data.account');
+    }
+
     public function test_resolve_is_once_only_and_review_holds_the_slip_for_that_bill(): void
     {
         $this->fakeHttp();
