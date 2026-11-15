@@ -138,7 +138,9 @@ class LifeGraphController extends Controller
         foreach ($rows as $row) {
             $num = (int) $row['planet'];
             $p = $natal[$num] ?? [];
-            $sure = ($p['dignity'] ?? null) !== null;
+            // แน่ใจราศี = ดาวไม่ย้ายราศีในวันเกิด (กรณีไม่ทราบเวลา) และมีมาตรฐานดาว — ไม่แน่ = ไม่ส่งราศี/องศา ฉากจะไม่วางดาวบนจักรราศี
+            $sure = ($p['dignity'] ?? null) !== null && ($p['sign_sure'] ?? false) === true;
+            $signIndex = $sure ? array_search($p['sign'] ?? null, LifeGraphTables::SIGNS, true) : false;
             $thaksa[] = [
                 'bhava' => (string) $row['bhava'],
                 'meaning' => $meaning[(string) $row['bhava']] ?? '',
@@ -148,6 +150,10 @@ class LifeGraphController extends Controller
                 'sign' => $sure ? ($p['sign'] ?? null) : null,
                 'dignity' => $sure ? $p['dignity'] : null,
                 'house_name' => $sure ? ($p['house_name'] ?? null) : null,
+                // ตำแหน่งบนจักรราศีนิรายนะ (0 = ต้นราศีเมษ) — กลางองศาที่คำนวณได้ · ไม่ทราบเวลาเกิด = ตำแหน่งตอนเที่ยงวัน
+                'deg' => $signIndex !== false ? (int) ($p['deg'] ?? 0) : null,
+                'lon' => $signIndex !== false ? $signIndex * 30 + (int) ($p['deg'] ?? 0) + 0.5 : null,
+                'retro' => $signIndex !== false ? (bool) ($p['retro'] ?? false) : null,
             ];
         }
 
@@ -161,6 +167,8 @@ class LifeGraphController extends Controller
                 'period_years' => LifeGraphTables::PERIOD_YEARS[$lord] ?? null,
             ],
             'thaksa' => $thaksa,
+            // false = องศาดาวเป็นค่าตอนเที่ยงวัน (ฉากไม่เขียนเลของศา)
+            'time_known' => ($g['profile']['birth_time'] ?? null) !== null,
         ];
     }
 }

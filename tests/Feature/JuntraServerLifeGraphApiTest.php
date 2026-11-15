@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Services\Fortune\LifeGraphService;
+use App\Services\Fortune\LifeGraphTables;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Laravel\Passport\ClientRepository;
@@ -104,7 +105,17 @@ class JuntraServerLifeGraphApiTest extends TestCase
             $this->assertMatchesRegularExpression('/^#[0-9a-f]{6}$/i', (string) $row['hex']);
             // ราศีกับมาตรฐานดาวมาคู่กันเสมอ — ไม่แน่ใจราศี (ไม่ทราบเวลา) = ไม่ส่งทั้งคู่
             $this->assertSame($row['sign'] === null, $row['dignity'] === null, $row['planet_th']);
+            // ไม่แน่ใจราศี = ไม่มีตำแหน่งบนจักรราศี · แน่ใจ = องศาอยู่ในราศีที่บอก
+            $this->assertSame($row['sign'] === null, $row['lon'] === null, $row['planet_th']);
+            if ($row['lon'] !== null) {
+                $this->assertSame($row['sign'], LifeGraphTables::SIGNS[(int) floor($row['lon'] / 30)], $row['planet_th']);
+            }
         }
+        $this->assertFalse($sun->json('data.star.time_known'));
+        // วันนั้นพุธย้ายราศี (พิจิก → ธนู) จึงไม่มีทั้งราศีและองศา
+        $mercury = collect($sun->json('data.star.thaksa'))->firstWhere('planet_th', 'พุธ');
+        $this->assertNull($mercury['sign']);
+        $this->assertNull($mercury['lon']);
         // ไม่ส่งของที่ยังไม่ผ่านตำรา/กติกา: ดาวมิตร-ศัตรู สีมงคล เลขนำโชค
         $this->assertSame(['planet', 'planet_th', 'hex', 'element', 'trait', 'period_years'], array_keys($sun->json('data.star.lord')));
 
@@ -121,7 +132,11 @@ class JuntraServerLifeGraphApiTest extends TestCase
         foreach ($rahu->json('data.star.thaksa') as $row) {
             $this->assertNotNull($row['sign'], $row['planet_th']);
             $this->assertContains($row['dignity'], ['เกษตร', 'อุจ', 'นิจ', 'ประ', 'กลาง'], $row['planet_th']);
+            $this->assertSame($row['sign'], LifeGraphTables::SIGNS[(int) floor($row['lon'] / 30)], $row['planet_th']);
+            $this->assertSame($row['deg'] + 0.5, fmod($row['lon'], 30.0), $row['planet_th']);
+            $this->assertIsBool($row['retro']);
         }
+        $this->assertTrue($rahu->json('data.star.time_known'));
         // ราศีตรงกับผังที่ LifeGraph คำนวณ (ชุดเดียวกับรูปกราฟใน LINE)
         $g = LifeGraphService::forInputs('1990-05-16', 21.5, 'กรุงเทพมหานคร');
         // (เทียบค่ารายดาว — ลำดับต่างกันได้: ทักษาเวียนจากดาวเจ้าวันเกิด ส่วนผังเรียงตามลำดับทักษาตายตัว)

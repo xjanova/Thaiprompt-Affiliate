@@ -249,6 +249,11 @@ final class LifeGraph
                 'planet' => $p,
                 'planet_th' => LifeGraphTables::planetTh($p),
                 'sign' => $pl['sign'],
+                // องศาในราศี (0-29) + พักร์ — ฉาก 3 มิติของโรงละครวางดาวตามองศาจริง
+                'deg' => (int) $pl['deg'],
+                'retro' => (bool) $pl['retro'],
+                // ไม่ทราบเวลาเกิด: ราศีแน่ก็ต่อเมื่อต้นวันกับปลายวันอยู่ราศีเดียวกัน (มาตรฐานเท่ากันแต่ย้ายราศีก็มี เช่น กลาง → กลาง)
+                'sign_sure' => $edges === null || ! isset($edges[0][$p], $edges[1][$p]) || $edges[0][$p]['sign'] === $edges[1][$p]['sign'],
                 'dignity' => $sure ? $dig($p, $pl) : null,
                 'house' => $house,
                 'house_name' => $house !== null ? LifeGraphTables::HOUSE_NAMES[$house] : null,
