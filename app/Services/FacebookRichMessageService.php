@@ -1272,6 +1272,50 @@ class FacebookRichMessageService
     }
 
     /**
+     * 🧭 (2026-11-15) กล่องทางลัด — ปุ่มลิงก์เข้าระบบไปหน้าเว็บที่ลูกค้าขอ (ย้อนหลัง / ทีม / เติมเครดิต ฯลฯ)
+     *
+     * ปุ่มแรก = หน้าที่ขอ · ปุ่มสอง = เข้าห้องดูดวง (/chat) เผื่ออยากดูดวงต่อ
+     * ลิงก์แต่ละปุ่มเป็น token ของตัวเอง (ใช้ครั้งเดียว) — ไม่ผูก handoff nonce
+     *
+     * @param  array{path:string, label:string, intro:string}  $dest  จาก WebShortcut::match()
+     * @return array|null null = สร้างลิงก์หน้าที่ขอไม่ได้ → ผู้เรียกต้อง fail-closed
+     */
+    public function buildWebShortcutBox(?string $psid, array $dest, ?int $pageId = null): ?array
+    {
+        $page = ($pageId !== null && $pageId > 0) ? $pageId : null;
+        $url = $this->getWebFortuneUrl($psid, (string) ($dest['path'] ?? ''), null, $page);
+        if (empty($url)) {
+            return null;
+        }
+
+        $buttons = [[
+            'type' => 'web_url',
+            'title' => mb_substr((string) $dest['label'], 0, \App\Services\Fortune\WebShortcut::LABEL_MAX),
+            'url' => $url,
+        ]];
+
+        $roomUrl = $this->getWebFortuneUrl($psid, '/chat', null, $page);
+        if (! empty($roomUrl)) {
+            $buttons[] = [
+                'type' => 'web_url',
+                'title' => \App\Services\Fortune\WebHandoffCopy::LABEL_WEB_ROOM,
+                'url' => $roomUrl,
+            ];
+        }
+
+        return [
+            'attachment' => [
+                'type' => 'template',
+                'payload' => [
+                    'template_type' => 'button',
+                    'text' => \App\Services\Fortune\WebShortcut::boxText($dest),
+                    'buttons' => $buttons,
+                ],
+            ],
+        ];
+    }
+
+    /**
      * 🧭 (2026-11-14) ปุ่ม "ให้แม่หมอพาทำ" → หน้าวิซาร์ดโหมดง่ายบนเว็บจันทรา (ลิงก์เข้าระบบให้เอง)
      *
      * null = ยังไม่เปิดโหมดง่าย (services.juntra.easy_mode_path ว่าง) หรือสร้างลิงก์ไม่ได้

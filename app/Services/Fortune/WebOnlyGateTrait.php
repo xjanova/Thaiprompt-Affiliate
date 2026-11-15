@@ -54,6 +54,9 @@ trait WebOnlyGateTrait
     /** 💚 (2026-11-14) ขอไลน์ / ขอไอดีไลน์ → การ์ดไลน์ */
     protected const WEB_ONLY_INTENT_LINE = 'line';
 
+    /** 🧭 (2026-11-15) ขอไปหน้าเว็บเฉพาะ (ย้อนหลัง / ทีม / เติมเครดิต ฯลฯ) → กล่องทางลัด (WebShortcut) */
+    protected const WEB_ONLY_INTENT_SHORTCUT = 'shortcut';
+
     /**
      * คำเรื่องเงินฝั่ง "ข้อความลูกค้า" (กว้าง — พลาดไปทางพาไปเว็บดีกว่าพลาดไปออกบิล)
      */
@@ -191,7 +194,9 @@ trait WebOnlyGateTrait
             // 💚 (2026-11-14 เจ้าของสั่ง) ขอไลน์ → ส่งการ์ดไลน์ (เดิมตกไป AI แล้ว AI ตอบว่า "ไม่มีไอดีไลน์")
             //    เคสจริง PSID 29729766033287495: "ทำไม่เป็นค่ะ" → "ขอไอดี LINE ค่ะ" → AI ปฏิเสธ
             //    แจ้งโอน/ส่งสลิปมาก่อนเสมอ (ต้องแจ้งทีม) — ตัวจับ looksLikeAskLine กันคำ "ออนไลน์/เดดไลน์" อยู่แล้ว
-            if ($intent !== self::WEB_ONLY_INTENT_PAYMENT_CLAIM && $this->webOnlyDetect('looksLikeAskLine', $text)) {
+            //    🧭 ทางลัดมาก่อน — "ดาวน์ไลน์/อัพไลน์" มีคำว่า "ไลน์" แต่ลูกค้าหมายถึงทีม
+            if (! in_array($intent, [self::WEB_ONLY_INTENT_PAYMENT_CLAIM, self::WEB_ONLY_INTENT_SHORTCUT], true)
+                && $this->webOnlyDetect('looksLikeAskLine', $text)) {
                 $intent = self::WEB_ONLY_INTENT_LINE;
             }
 
@@ -218,6 +223,7 @@ trait WebOnlyGateTrait
                 self::WEB_ONLY_INTENT_READING => $this->webOnlyHandoff($platformUserId, $messageText, WebHandoffCopy::KIND_READING, $userProfile),
                 self::WEB_ONLY_INTENT_CANNOT => $this->webOnlyCannotRoute($platformUserId, $messageText, $userProfile),
                 self::WEB_ONLY_INTENT_LINE => $this->webOnlyHandoff($platformUserId, $messageText, WebHandoffCopy::KIND_LINE, $userProfile, 'web_only_ask_line'),
+                self::WEB_ONLY_INTENT_SHORTCUT => $this->webOnlyShortcut($platformUserId, $messageText, $text, $userProfile),
                 default => $this->webOnlyChatRoute($platformUserId, $messageText, $userProfile),
             };
         } catch (\Throwable $e) {
@@ -255,6 +261,11 @@ trait WebOnlyGateTrait
             || preg_match('/(โอน|จ่าย|ชำระ)(เงิน)?(ให้)?(แล้ว|ไปแล้ว)|ส่งสลิป|แนบสลิป|สลิป/u', $lower)
         )) {
             return self::WEB_ONLY_INTENT_PAYMENT_CLAIM;
+        }
+
+        // 1.5) 🧭 ขอไปหน้าเว็บเฉพาะ — "ย้อนหลัง", "สายงาน", "เติมเงิน", "ค่าคอม" ฯลฯ (ข้อความสั้นเท่านั้น)
+        if (! $isLongStory && WebShortcut::match($text) !== null) {
+            return self::WEB_ONLY_INTENT_SHORTCUT;
         }
 
         // 2) ทำไม่เป็น / ขอดูในแชท — คำกว้าง ("งง", "ไม่เป็น") ใช้เฉพาะหลังเพิ่งส่งกล่องไป
@@ -571,6 +582,59 @@ trait WebOnlyGateTrait
             'fail_closed' => true,
             'sent' => null,
             'web_only_gate' => true,
+        ];
+    }
+
+    /**
+     * 🧭 (2026-11-15) ส่งกล่องทางลัดไปหน้าเว็บที่ลูกค้าขอ (WebShortcut)
+     *
+     * ไม่ออกแถว handoff (ไม่ใช่การพาไปห้องดูดวง) · บันทึกบทสนทนาให้แม่หมอบนเว็บเห็นเหมือนกล่องอื่น
+     * สร้างลิงก์ไม่ได้ → ตกไปกล่องพาไปห้องตามปกติ (ซึ่ง fail-closed เองอยู่แล้ว)
+     */
+    protected function webOnlyShortcut(string $platformUserId, string $messageText, string $text, ?array $userProfile): array
+    {
+        $dest = WebShortcut::match($text);
+        $box = null;
+
+        if ($dest !== null) {
+            try {
+                $box = (new \App\Services\FacebookRichMessageService($this->settings))
+                    ->buildWebShortcutBox($platformUserId, $dest, $this->webHandoffPageId([]));
+            } catch (\Throwable $e) {
+                Log::error('🧭 WebOnlyGate: ประกอบกล่องทางลัดไม่สำเร็จ — พาไปห้องแทน', [
+                    'platform_user_id' => $platformUserId,
+                    'shortcut' => $dest['key'],
+                    'error' => mb_substr($e->getMessage(), 0, 200),
+                ]);
+                $box = null;
+            }
+        }
+
+        if ($dest === null || ! is_array($box) || $box === []) {
+            return $this->webOnlyHandoff($platformUserId, $messageText, WebHandoffCopy::KIND_ROOM, $userProfile, 'web_only_shortcut_fallback');
+        }
+
+        $reply = WebShortcut::boxText($dest);
+        $this->saveConversationMessage($platformUserId, 'user', trim($messageText), FortuneBotMode::FB_WEB_ONLY_PLATFORM);
+        $this->saveConversationMessage($platformUserId, 'assistant', $reply, FortuneBotMode::FB_WEB_ONLY_PLATFORM);
+
+        Log::info('🧭 WebOnlyGate: พาลูกค้าไปหน้าเว็บตามที่ขอ', [
+            'platform_user_id' => $platformUserId,
+            'shortcut' => $dest['key'],
+            'path' => $dest['path'],
+        ]);
+
+        return [
+            'action' => 'transfer_box',
+            'message' => $reply,
+            'fb_template' => $box,
+            'reading' => null,
+            'web_handoff' => true,
+            'handoff_nonce' => null,
+            'fail_closed' => false,
+            'sent' => null,
+            'web_only_gate' => true,
+            'web_shortcut' => $dest['key'],
         ];
     }
 
