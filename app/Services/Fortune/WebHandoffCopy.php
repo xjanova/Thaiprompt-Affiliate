@@ -28,7 +28,7 @@ final class WebHandoffCopy
     // payload ของปุ่ม (ฝั่ง webhook ต้องรู้จักทุกตัว — T6)
     // ------------------------------------------------------------
 
-    /** ปุ่มหลัก "เข้าห้องแม่หมอ" (postback / quick reply) → ตอบด้วยกล่องลิงก์ใหม่ทุกครั้ง */
+    /** ปุ่มหลัก "เข้าห้องดูดวง" (postback / quick reply) → ตอบด้วยกล่องลิงก์ใหม่ทุกครั้ง */
     public const PAYLOAD_WEB_ROOM = 'WEB_ROOM';
 
     /** ปุ่ม "เข้ายังไงคะ" → ส่งคำอธิบาย 2 บรรทัด + กล่องลิงก์ใหม่ */
@@ -40,11 +40,17 @@ final class WebHandoffCopy
     /** ปุ่มไม่ต้องส่งอีก (มีอยู่แล้วในระบบ) */
     public const PAYLOAD_OPTOUT = 'INVITE_OPTOUT';
 
+    /**
+     * 💚 (2026-11-14 เจ้าของสั่ง) ปุ่ม "ดูแบบเดิมทางไลน์" → ตอบด้วยการ์ดไลน์ (ไอดี + รูปสแกน + ปุ่มเพิ่มเพื่อน)
+     * ⚠️ ห้ามขึ้นต้นด้วย LINE_ — FortuneChannelManager::FB_WEB_ONLY_SALE_PAYLOAD_PATTERN ตัด LINE_INVITE ทิ้ง
+     */
+    public const PAYLOAD_LINE_CLASSIC = 'WEB_LINE_CLASSIC';
+
     // ------------------------------------------------------------
     // ป้ายปุ่ม (≤ 20 ตัวอักษร)
     // ------------------------------------------------------------
 
-    public const LABEL_WEB_ROOM = '🌙 เข้าห้องแม่หมอ';
+    public const LABEL_WEB_ROOM = '🌙 เข้าห้องดูดวง';
 
     public const LABEL_WEB_ROOM_ALT = '🕯️ ไปนั่งคุยกัน';
 
@@ -53,6 +59,15 @@ final class WebHandoffCopy
     public const LABEL_SNOOZE = '🔕 พัก 7 วัน';
 
     public const LABEL_OPTOUT = '🚫 ไม่ต้องส่งอีก';
+
+    /** 💚 ปุ่มทางเลือกแบบเดิม (ดู 39/99 ทางไลน์) — postback PAYLOAD_LINE_CLASSIC */
+    public const LABEL_LINE_CLASSIC = '💚 ดูแบบเดิมทางไลน์';
+
+    /** 💚 ปุ่มเปิดแอปไลน์เพิ่มเพื่อน (web_url line.me) */
+    public const LABEL_LINE_ADD = '💚 เพิ่มเพื่อนไลน์';
+
+    /** 🧭 ปุ่มโหมดง่าย — หน้าวิซาร์ดทีละขั้นพร้อมเสียงบนเว็บจันทรา (เปิดเมื่อ fortune_web.easy_mode_enabled) */
+    public const LABEL_EASY_MODE = '🧭 ให้แม่หมอพาทำ';
 
     // ------------------------------------------------------------
     // ชนิดข้อความตอบในแชท (หัวกล่อง button template)
@@ -82,6 +97,9 @@ final class WebHandoffCopy
     /** 🔐 (รีวิว) บอกว่าเข้าไม่ได้ซ้ำภายใน 24 ชม. — แจ้งทีมให้ช่วยแล้ว (ไม่ส่งกล่องเดิมวนไม่จบ) */
     public const KIND_CANNOT_ESCALATED = 'cannot_escalated';
 
+    /** 💚 (2026-11-14) ลูกค้าขอไลน์ / กดปุ่ม "ดูแบบเดิมทางไลน์" — การ์ดไลน์ */
+    public const KIND_LINE = 'line';
+
     public const KINDS = [
         self::KIND_READING,
         self::KIND_PRICE,
@@ -91,18 +109,65 @@ final class WebHandoffCopy
         self::KIND_SLIP_FORWARDED,
         self::KIND_PAID_CTA,
         self::KIND_CANNOT_ESCALATED,
+        self::KIND_LINE,
     ];
+
+    // ------------------------------------------------------------
+    // 💚 (2026-11-14 เจ้าของสั่ง) ทางออกของคนที่ใช้เว็บไม่เป็น — ส่งไลน์ให้ทันที
+    //    "คือถ้าทำไม่เป็นต้องพาลูกค้าไปไลน์ หรือใครไม่คุ้นระบบใหม่ ต้องมีทางออกให้ลูกค้า"
+    //    ไลน์แม่หมอยังดูดวงแบบเดิมได้ครบ (39/99 + จ่ายในไลน์) — ในไลน์ไม่มีปัญหาแบนเรื่องสลิป
+    //    การ์ดไลน์ = รูปสแกนเพิ่มเพื่อน (คนแชทบนคอม) + ไอดีเป็นตัวหนังสือ (ให้ลูกหลานพิมพ์ช่วย)
+    //    + ปุ่มเพิ่มเพื่อน + ปุ่มเข้าห้องดูดวงสำรอง
+    //    ⚠️ ห้ามมีคำว่า QR ในการ์ด — ด่านเงินชั้นส่ง (FB_WEB_ONLY_MONEY_PATTERN) บล็อก "qr" ทั้งข้อความ
+    // ------------------------------------------------------------
+
+    /** ชนิดที่ตอบด้วยการ์ดไลน์ */
+    public const LINE_KINDS = [
+        self::KIND_LINE,
+        self::KIND_CANNOT,
+        self::KIND_CANNOT_ESCALATED,
+    ];
+
+    /** หัวการ์ดไลน์ ({id} = ไอดีไลน์ เช่น @002dqcls) */
+    public const LINE_CARD_TITLE = '💚 ไลน์แม่หมอจันทรา {id}';
+
+    /** คำโปรยการ์ดไลน์ตามชนิด (≤ 80 ตัวอักษร) */
+    public const LINE_CARD_SUBTITLES = [
+        self::KIND_LINE => 'ดูดวงแบบเดิมทางไลน์ได้เลยค่ะ กดเพิ่มเพื่อน หรือสแกนรูปนี้ แล้วทักแม่หมอนะคะ',
+        self::KIND_CANNOT => 'ไม่เป็นไรค่ะ ดูแบบเดิมทางไลน์ได้เลย กดเพิ่มเพื่อน หรือสแกนรูปนี้นะคะ',
+        self::KIND_CANNOT_ESCALATED => 'แม่หมอแจ้งทีมให้ทักมาช่วยแล้วค่ะ ระหว่างนี้ทักไลน์ได้เลย กดเพิ่มเพื่อนได้ค่ะ',
+    ];
+
+    // ------------------------------------------------------------
+    // 💎 (2026-11-14 เจ้าของสั่ง) ถามราคา → บอกราคาจริง แล้วให้เลือกทางจ่าย (ห้อง / ไลน์)
+    //    "บอกราคาได้ จ่ายที่ไลน์/เว็บ" — ยังห้าม QR เลขบัญชี สลิป ในแชท FB
+    // ------------------------------------------------------------
+
+    /**
+     * 🧾 บรรทัดข้อมูลจริง (ราคา/ไอดีไลน์จากหลังบ้าน) ใน directive ของ AI แชท FB web-only
+     * FortuneAIService::scrubFbWebOnlyPrompt ไม่ตัดบรรทัดที่ขึ้นต้นด้วยคำนี้
+     * (อยู่ในคลาสนี้ ไม่ใช่ใน WebOnlyGateTrait — PHP ห้ามอ่านค่าคงที่ผ่านชื่อ trait)
+     */
+    public const FACT_MARKER = '[ข้อมูลจริง]';
+
+    /** หัวกล่องราคา */
+    public const PRICE_HEADER = '💎 ค่าครูดูดวงกับแม่หมอจันทรา';
+
+    /** ท้ายกล่องราคา — ทางจ่าย 2 ทาง */
+    public const PRICE_FOOTER = "สะดวกทางไหนเลือกได้เลยค่ะ\n🌙 เข้าห้องดูดวง — เลือกแพ็กเกจแล้วเปิดไพ่ได้ทันที\n💚 แบบเดิมทางไลน์ — ทักแม่หมอในไลน์";
 
     /** ข้อความตอบในแชทตามชนิด (หัวกล่อง) */
     public const REPLIES = [
         self::KIND_READING => 'เรื่องนี้แม่หมออยากเปิดไพ่ให้ละเอียดค่ะ 🌙 ห้องแม่หมอเปิดรอไว้แล้ว แตะปุ่มด้านล่างได้เลยนะคะ',
         self::KIND_PRICE => 'รายละเอียดแพ็กเกจทั้งหมดแม่หมอวางไว้ในห้องแล้วค่ะ เข้าไปดูได้สบาย ๆ เลยนะคะ 🌙',
         self::KIND_CANNOT => 'ไม่ยากเลยค่ะ{name} แตะปุ่มด้านล่าง ระบบพาเข้าห้องให้เองเลย ถ้าติดตรงไหน พิมพ์บอกแม่หมอตรงนี้ได้ เดี๋ยวช่วยค่ะ',
-        self::KIND_ROOM => 'อยากคุยกับแม่หมอ หรือเปิดไพ่ฟรี แตะปุ่มด้านล่างเข้าห้องแม่หมอได้เลยค่ะ 🌙 ระบบพาเข้าให้เอง ไม่ต้องสมัครอะไรเลยนะคะ',
-        self::KIND_HOWTO => "1) แตะปุ่ม 🌙 เข้าห้องแม่หมอ ด้านล่างนี้\n2) รอแป๊บเดียว ระบบพาเข้าห้องให้เอง ไม่ต้องตั้งรหัส ไม่ต้องกรอกอะไรเลยค่ะ",
+        self::KIND_ROOM => 'อยากคุยกับแม่หมอ หรือเปิดไพ่ฟรี แตะปุ่มด้านล่างเข้าห้องดูดวงได้เลยค่ะ 🌙 ระบบพาเข้าให้เอง ไม่ต้องสมัครอะไรเลยนะคะ',
+        self::KIND_HOWTO => "1) แตะปุ่ม 🌙 เข้าห้องดูดวง ด้านล่างนี้\n2) รอแป๊บเดียว ระบบพาเข้าห้องให้เอง ไม่ต้องตั้งรหัส ไม่ต้องกรอกอะไรเลยค่ะ",
         self::KIND_SLIP_FORWARDED => 'แม่หมอส่งเรื่องให้ทีมดูให้แล้วค่ะ 🙏 ระหว่างนี้ห้องแม่หมอเปิดรอไว้นะคะ',
         self::KIND_PAID_CTA => 'ถ้าอยากให้แม่หมอเปิดไพ่เรื่องอื่นอีก แม่หมอรออยู่ในห้องนะคะ 🌙',
         self::KIND_CANNOT_ESCALATED => 'แม่หมอแจ้งทีมให้ช่วยดูแล้วนะคะ 🙏 เดี๋ยวมีคนทักกลับมาช่วยตรงนี้ค่ะ ระหว่างนี้ลองแตะปุ่มด้านล่างอีกครั้งได้นะคะ',
+        // ใช้เมื่อสร้างการ์ดไลน์ไม่ได้ (ไม่มีไอดีไลน์ในหลังบ้าน) — กล่องธรรมดาพาเข้าห้องแทน
+        self::KIND_LINE => 'แม่หมอเปิดห้องรอไว้แล้วค่ะ 🌙 แตะปุ่มด้านล่าง ระบบพาเข้าให้เอง ไม่ต้องสมัครอะไรเลยนะคะ',
     ];
 
     // ------------------------------------------------------------
@@ -119,10 +184,12 @@ final class WebHandoffCopy
     /** ป้ายปุ่มใต้การ์ด (≤ 20 ตัวอักษร) */
     public const LABEL_ENTER_READING = '🔮 เข้าสู่ระบบดูดวง';
 
-    /** ชนิดที่ส่งเป็นการ์ดรูป (ชนิดอื่นยังเป็นกล่องข้อความ+ปุ่ม เพราะข้อความต้องอธิบายเรื่องเฉพาะ) */
+    /**
+     * ชนิดที่ส่งเป็นการ์ดรูป (ชนิดอื่นยังเป็นกล่องข้อความ+ปุ่ม เพราะข้อความต้องอธิบายเรื่องเฉพาะ)
+     * 💎 (2026-11-14) KIND_PRICE ย้ายไปเป็นกล่องราคา (button template บอกราคาจริง) — ไม่ใช่การ์ดแล้ว
+     */
     public const CARD_KINDS = [
         self::KIND_READING,
-        self::KIND_PRICE,
         self::KIND_ROOM,
         self::KIND_PAID_CTA,
     ];
@@ -135,11 +202,26 @@ final class WebHandoffCopy
         self::KIND_PAID_CTA => 'อยากเปิดไพ่เรื่องอื่นอีก 👆 แตะที่รูปนี้ เลือกห้องดูดวงได้เลยค่ะ',
     ];
 
+    // ------------------------------------------------------------
+    // 🎁 (2026-11-14 เจ้าของสั่ง) คนมาครั้งแรก — "วันนี้มีสิทธิ์ดูดวงฟรี กดได้เลย"
+    //    คนมาครั้งแรก = PSID นี้ยังไม่มีบัญชีในระบบ (ตัวค้นเดียวกับตอนแตะลิงก์ ⇒ แตะแล้วได้บัญชีใหม่)
+    //    เว็บจันทราแจกไพ่ฟรี 1 ใบต่อบัญชีจริง (juntraweb FreeReadingPolicy) และหน้าเลือกห้อง
+    //    ของคนมาครั้งแรกมีปุ่ม "ดูดวงฟรีเลย" รออยู่ — ถ้อยคำนี้จึงเป็นเรื่องจริง ไม่ใช่คำโฆษณาลอย ๆ
+    //    ใช้เฉพาะกล่องที่ตอบลูกค้า (ลูกค้าทัก/กดก่อน) — DM ชวนที่บอทส่งเองยังห้ามคำว่า "ฟรี" ตามเดิม
+    // ------------------------------------------------------------
+
+    public const CARD_TITLE_FIRST_VISIT = '🎁 วันนี้คุณมีสิทธิ์ดูดวงฟรี!';
+
+    public const CARD_SUBTITLE_FIRST_VISIT = '👆 กดได้เลยค่ะ แตะที่รูปนี้ เปิดไพ่ฟรีได้ทันที ไม่ต้องสมัคร';
+
+    /** ป้ายปุ่มลิงก์ของคนมาครั้งแรก (≤ 20 ตัวอักษร) */
+    public const LABEL_FIRST_VISIT = '🎁 ดูดวงฟรี กดเลย';
+
     /** หัว/คำโปรยของ generic template สูงสุด */
     public const CARD_TEXT_MAX = 80;
 
     /** สร้างลิงก์ไม่ได้ (fail-closed) — ส่งพร้อม quick reply WEB_ROOM และแจ้งแอดมิน */
-    public const FAIL_CLOSED = 'ห้องแม่หมอกำลังจัดเตรียมอยู่สักครู่นะคะ 🙏 อีกเดี๋ยวลองแตะ 🌙 เข้าห้องแม่หมอ อีกครั้งได้เลยค่ะ';
+    public const FAIL_CLOSED = 'ห้องแม่หมอกำลังจัดเตรียมอยู่สักครู่นะคะ 🙏 อีกเดี๋ยวลองแตะ 🌙 เข้าห้องดูดวง อีกครั้งได้เลยค่ะ';
 
     /** รับสลิประดับ B (บิลค้างก่อน T0) — สั้น ไม่ขาย */
     public const SLIP_RECEIVED = 'แม่หมอได้รับแล้วนะคะ กำลังเช็คให้อยู่ค่ะ 🙏';
@@ -192,7 +274,7 @@ final class WebHandoffCopy
         5 => ['text' => 'คืนนี้แม่หมอเปิดห้องรับเจ้าชะตาอยู่ค่ะ 🕯️ ถ้าใจยังค้างเรื่องไหน เข้ามานั่งคุยกันได้นะคะ', 'window' => self::WINDOW_EVENING, 'continuity' => false, 'topic' => null],
         // 🔐 (รีวิว) เดิมสัญญา "ไพ่ประจำวันวางรอในห้อง" แต่ห้องแม่หมอไม่มีไพ่ประจำวัน — ดู RETIRED_INVITES
         6 => ['text' => 'อรุณสวัสดิ์ค่ะ{name} ☀️ เช้านี้ใจเป็นยังไงบ้างคะ แม่หมอเปิดห้องรอแล้ว แวะมาคุยกันได้นะคะ', 'window' => self::WINDOW_MORNING, 'continuity' => false, 'topic' => null],
-        7 => ['text' => 'แตะทีเดียวก็เข้าห้องแม่หมอได้เลยค่ะ ไม่ต้องตั้งรหัส ไม่ต้องกรอกอะไรเลย 🌙', 'window' => self::WINDOW_ANY, 'continuity' => false, 'topic' => null],
+        7 => ['text' => 'แตะทีเดียวก็เข้าห้องดูดวงได้เลยค่ะ ไม่ต้องตั้งรหัส ไม่ต้องกรอกอะไรเลย 🌙', 'window' => self::WINDOW_ANY, 'continuity' => false, 'topic' => null],
         8 => ['text' => 'แม่หมอไม่ได้หายไปไหนนะคะ{name} แค่ย้ายมานั่งห้องที่สงบกว่า 🌙 เรื่องที่เราคุยกันไว้ แม่หมอเก็บไว้ให้ครบ เข้ามาคุยต่อได้เลยค่ะ', 'window' => self::WINDOW_ANY, 'continuity' => true, 'topic' => null],
         9 => ['text' => 'เมื่อกี้ที่{name}เล่ามา แม่หมอฟังอยู่นะคะ ขอไปนั่งคุยต่อในห้องแม่หมอได้ไหมคะ จะได้ดูให้ละเอียด ✨', 'window' => self::WINDOW_ANY, 'continuity' => true, 'topic' => null],
     ];
@@ -272,18 +354,109 @@ final class WebHandoffCopy
         return in_array($kind, self::CARD_KINDS, true);
     }
 
+    /**
+     * 🧭 path หน้าโหมดง่ายบนเว็บจันทรา (null = ยังไม่เปิด ไม่แสดงปุ่ม)
+     * ต้องผ่าน FortuneWebLinkService::TO_PATH_REGEX (path ภายในล้วน) ไม่งั้นถือว่าไม่เปิด
+     */
+    public static function easyModePath(): ?string
+    {
+        $path = trim((string) config('services.juntra.easy_mode_path', ''));
+
+        return ($path !== '' && preg_match(\App\Services\FortuneWebLinkService::TO_PATH_REGEX, $path) === 1) ? $path : null;
+    }
+
+    /** ชนิดนี้ตอบด้วยการ์ดไลน์ไหม */
+    public static function usesLineCard(string $kind): bool
+    {
+        return in_array($kind, self::LINE_KINDS, true);
+    }
+
+    /**
+     * ไอดีไลน์ที่ใช้แสดง (ใส่ @ ให้ · ล้างอักขระแปลก) — null = ไม่มี/ผิดรูป
+     */
+    public static function lineId(?string $basicId): ?string
+    {
+        $slug = preg_replace('/[^A-Za-z0-9_.\-]/', '', ltrim(trim((string) $basicId), '@')) ?? '';
+
+        return $slug === '' ? null : '@'.$slug;
+    }
+
+    /** ลิงก์เพิ่มเพื่อนไลน์ (null = ไม่มีไอดี) */
+    public static function lineAddFriendUrl(?string $basicId): ?string
+    {
+        $id = self::lineId($basicId);
+
+        return $id === null ? null : 'https://line.me/R/ti/p/'.$id;
+    }
+
+    /** รูปสแกนเพิ่มเพื่อนไลน์แบบทางการ (null = ไม่มีไอดี) */
+    public static function lineQrImageUrl(?string $basicId): ?string
+    {
+        $id = self::lineId($basicId);
+        $slug = $id === null ? '' : (preg_replace('/[^A-Za-z0-9_-]/', '', ltrim($id, '@')) ?? '');
+
+        return $slug === '' ? null : 'https://qr-official.line.me/gs/M_'.$slug.'_GW.png';
+    }
+
+    /** หัวการ์ดไลน์ */
+    public static function lineCardTitle(string $lineId): string
+    {
+        return mb_substr(str_replace('{id}', $lineId, self::LINE_CARD_TITLE), 0, self::CARD_TEXT_MAX);
+    }
+
+    /** คำโปรยการ์ดไลน์ตามชนิด (ไม่รู้จัก → ของ KIND_LINE) */
+    public static function lineCardSubtitle(string $kind): string
+    {
+        return mb_substr(self::LINE_CARD_SUBTITLES[$kind] ?? self::LINE_CARD_SUBTITLES[self::KIND_LINE], 0, self::CARD_TEXT_MAX);
+    }
+
+    /**
+     * 💎 กล่องราคา — ราคาจริงจากหลังบ้าน (ห้ามเขียนตายตัว) ≤ 640 ตัว
+     *
+     * @param  array<int, array{price:int|float, label:string}>  $packages  แพ็กเกจที่เปิดขาย เรียงตามที่จะแสดง
+     *
+     * @example
+     * WebHandoffCopy::priceText([['price' => 39, 'label' => 'เปิดไพ่ 1 ใบ ถามได้ไม่อั้น 7 นาที']]);
+     */
+    public static function priceText(array $packages): string
+    {
+        $lines = [self::PRICE_HEADER, ''];
+        foreach ($packages as $i => $pkg) {
+            $price = (float) ($pkg['price'] ?? 0);
+            if ($price <= 0) {
+                continue;
+            }
+            $priceText = fmod($price, 1.0) === 0.0 ? number_format($price, 0) : number_format($price, 2);
+            $lines[] = ($i === 0 ? '🔹 ' : '💎 ').$priceText.' บาท — '.trim((string) ($pkg['label'] ?? ''));
+        }
+        $lines[] = '';
+        $lines[] = self::PRICE_FOOTER;
+
+        return mb_substr(implode("\n", $lines), 0, self::BOX_TEXT_MAX);
+    }
+
     /** คำโปรยการ์ดตามชนิด (ไม่รู้จัก → ของ KIND_READING) */
     public static function cardSubtitle(string $kind): string
     {
         return self::CARD_SUBTITLES[$kind] ?? self::CARD_SUBTITLES[self::KIND_READING];
     }
 
-    /** ข้อความของกล่อง/การ์ดตามชนิด (การ์ด = หัว — คำโปรย) — ใช้บันทึกบทสนทนา */
-    public static function boxText(string $kind, ?string $name = null): string
+    /**
+     * ข้อความของกล่อง/การ์ดตามชนิด (การ์ด = หัว — คำโปรย) — ใช้บันทึกบทสนทนา
+     *
+     * @param  bool  $firstVisit  🎁 คนมาครั้งแรก — การ์ดเป็นชุด "วันนี้มีสิทธิ์ดูดวงฟรี" (กล่องข้อความไม่เปลี่ยน มีแต่ป้ายปุ่ม)
+     */
+    public static function boxText(string $kind, ?string $name = null, bool $firstVisit = false): string
     {
-        return self::usesCard($kind)
-            ? self::CARD_TITLE.' — '.self::cardSubtitle($kind)
-            : self::reply($kind, $name);
+        // 💚 การ์ดไลน์/กล่องราคา ขึ้นกับหลังบ้าน (มีไอดีไลน์ไหม / แพ็กเกจไหนเปิด) → ผู้เรียกใช้ textOf(กล่องจริง) ก่อน
+        //    ตรงนี้คืนข้อความกล่องข้อความปกติ (ตรงกับกล่องที่ส่งจริงเมื่อไม่มีไอดีไลน์)
+        if (! self::usesCard($kind)) {
+            return self::reply($kind, $name);
+        }
+
+        return $firstVisit
+            ? self::CARD_TITLE_FIRST_VISIT.' — '.self::CARD_SUBTITLE_FIRST_VISIT
+            : self::CARD_TITLE.' — '.self::cardSubtitle($kind);
     }
 
     /**
@@ -381,7 +554,7 @@ final class WebHandoffCopy
     }
 
     /**
-     * quick reply ของ DM ชวน: [🌙 เข้าห้องแม่หมอ] [🔕 พัก 7 วัน] [🚫 ไม่ต้องส่งอีก]
+     * quick reply ของ DM ชวน: [🌙 เข้าห้องดูดวง] [🔕 พัก 7 วัน] [🚫 ไม่ต้องส่งอีก]
      *
      * @return array<int, array{content_type:string,title:string,payload:string}>
      */
@@ -395,7 +568,7 @@ final class WebHandoffCopy
     }
 
     /**
-     * quick reply ปุ่มเดียว "🌙 เข้าห้องแม่หมอ" (ใช้กับข้อความ fail-closed)
+     * quick reply ปุ่มเดียว "🌙 เข้าห้องดูดวง" (ใช้กับข้อความ fail-closed)
      *
      * @return array<int, array{content_type:string,title:string,payload:string}>
      */
@@ -482,6 +655,10 @@ final class WebHandoffCopy
         foreach ([self::LABEL_WEB_ROOM, self::LABEL_WEB_ROOM_ALT, self::LABEL_HOWTO, self::LABEL_SNOOZE, self::LABEL_OPTOUT, self::LABEL_ENTER_READING] as $i => $label) {
             $lines['label_'.$i] = $label;
         }
+        // กล่องของคนมาครั้งแรกเป็น "คำตอบ" (ลูกค้ากด/ทักก่อน) ⇒ ใช้กฎ reply_ ที่พูด "ฟรี" ได้
+        $lines['reply_first_visit_title'] = self::CARD_TITLE_FIRST_VISIT;
+        $lines['reply_first_visit_subtitle'] = self::CARD_SUBTITLE_FIRST_VISIT;
+        $lines['reply_first_visit_label'] = self::LABEL_FIRST_VISIT;
 
         return $lines;
     }

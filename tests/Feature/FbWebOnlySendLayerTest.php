@@ -96,12 +96,24 @@ class FbWebOnlySendLayerTest extends TestCase
         $fb = $this->fb(true);
         Log::spy();
 
-        $this->assertFalse($fb->sendMessage(self::PSID, 'ดูดวงละเอียดค่าครู 99 บาทค่ะ'));
+        // 💎 (2026-11-14 เจ้าของสั่ง) บอกราคาในแชทได้ — ที่ยังบล็อกคือทางจ่ายเงินในแชท
+        $this->assertFalse($fb->sendMessage(self::PSID, 'ดูดวงละเอียดค่าครู 99 บาท โอนเข้าเลขบัญชีนี้ได้เลยค่ะ'));
 
         Http::assertNothingSent();
         Log::shouldHaveReceived('critical')
             ->withArgs(fn ($msg, $ctx = []) => str_contains($msg, 'บล็อกข้อความเรื่องเงิน') && ($ctx['method'] ?? null) === 'sendMessage')
             ->once();
+    }
+
+    public function test_ธงเปิด_ราคาอย่างเดียวในแชทส่งได้_แต่คอมเมนต์สาธารณะยังห้าม(): void
+    {
+        $fb = $this->fb(true);
+
+        $this->assertTrue($fb->sendMessage(self::PSID, 'ดูดวงละเอียดค่าครู 99 บาทค่ะ จ่ายในห้องดูดวงหรือทางไลน์ได้เลยนะคะ'));
+        Http::assertSentCount(1);
+
+        $this->assertFalse($fb->replyToComment('123_456', 'ค่าครู 99 บาทค่ะ'));
+        Http::assertSentCount(1);
     }
 
     public function test_ธงเปิด_paid_delivery_ปล่อยผ่าน(): void

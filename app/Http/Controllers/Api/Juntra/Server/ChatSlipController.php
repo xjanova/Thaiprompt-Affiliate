@@ -40,7 +40,51 @@ class ChatSlipController extends Controller
             return response()->json(['message' => 'ไม่พบสลิปนี้', 'reason_code' => 'not_found'], 404);
         }
 
-        return response()->json(['data' => $row->toJuntraPayload()]);
+        $data = $row->toJuntraPayload();
+        if ($row->status === JuntraChatSlip::PARKED) {
+            $data['account'] = $this->accountFor($row);
+        }
+
+        return response()->json(['data' => $data]);
+    }
+
+    /**
+     * 🧾 (2026-11-15) บัญชี Thaiprompt ของลูกค้าแชทนี้ — ให้เว็บสร้าง/หาบัญชีที่ "ตรงกับปุ่มเข้าห้อง"
+     *
+     * เจ้าของ: ลูกค้าส่งสลิปในแชท แต่ยังไม่เคยเข้าเว็บ (ไม่มีบัญชีบนเว็บ) → เดิมได้ no_user รอแอดมินเติมมือ
+     * ใช้ resolveOrCreateWebUser ตัวเดียวกับ /web-fortune/go (หาเจอ = คืนบัญชีเดิม ไม่สร้างซ้ำ)
+     *   → เว็บผูกบัญชีด้วย thaiprompt_user_id ตัวเดียวกับที่ SSO ใช้ พอลูกค้ากดปุ่มเข้าห้องก็เข้าบัญชีที่มีเครดิตรออยู่
+     * บัญชีทีมงาน / หาไม่ได้ / พัง = null (เว็บใช้ทางเดิม: no_user ให้แอดมินดู)
+     *
+     * @return array{thaiprompt_user_id:string,email:?string,name:?string}|null
+     */
+    protected function accountFor(JuntraChatSlip $row): ?array
+    {
+        if (! in_array($row->platform, ['facebook', 'line'], true) || trim((string) $row->platform_user_id) === '') {
+            return null;
+        }
+
+        try {
+            $user = app(\App\Services\FortuneAffiliateService::class)
+                ->resolveOrCreateWebUser((string) $row->platform, (string) $row->platform_user_id);
+        } catch (\Throwable $e) {
+            Log::warning('Juntra chat slip: หา/สร้างบัญชีลูกค้าแชทไม่ได้', [
+                'trans_ref' => $row->trans_ref,
+                'error' => $e->getMessage(),
+            ]);
+
+            return null;
+        }
+
+        if (! $user instanceof \App\Models\User || \App\Support\FortuneBackOfficeAccount::is($user)) {
+            return null;
+        }
+
+        return [
+            'thaiprompt_user_id' => (string) $user->id,
+            'email' => $user->email,
+            'name' => $user->name,
+        ];
     }
 
     /**

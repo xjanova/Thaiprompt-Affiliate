@@ -176,6 +176,65 @@ class TaladsodWebV4PagesTest extends TestCase
         $this->assertV4Page($this->get(route('taladsod.listing', $this->krapao->slug)), ['ผัดกะเพราราดข้าว', 'ครัวป้าแดง', 'ติดตามร้าน']);
     }
 
+    public function test_category_tiles_show_photos_and_home_hides_demo_service_providers(): void
+    {
+        $this->category->update(['image_url' => '/images/taladsod/categories/ready-meals.webp']);
+
+        // ช่างบริการในตารางตอนนี้เป็นข้อมูลตัวอย่าง (ยอดงานตั้งขึ้นเอง) — หน้าตลาดสดต้องไม่โชว์
+        \Illuminate\Support\Facades\DB::table('service_providers')->insert([
+            'user_id' => $this->buyer->id,
+            'owner_id' => $this->buyer->id,
+            'name' => 'ช่างเดโมห้ามโชว์',
+            'phone' => '0800000000',
+            'is_active' => 1,
+            'status' => 'available',
+            'rating' => 4.9,
+            'total_bookings' => 8900,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $home = $this->get(route('taladsod.home'));
+        $this->assertV4Page($home, ['/images/taladsod/categories/ready-meals.webp']);
+        $home->assertDontSee('ช่างเดโมห้ามโชว์');
+        $home->assertDontSee('ช่างบริการพร้อมรับงาน');
+
+        // หน้าหมวด: เลือกหมวดจากแถวรูป ไม่มีช่องเลือกหมวดซ้ำ แต่ค้นหาคำต่อในหมวดเดิมได้
+        $category = $this->get(route('taladsod.category', $this->category->slug));
+        $this->assertV4Page($category, ['/images/taladsod/categories/ready-meals.webp']);
+        $category->assertDontSee('id="ts-cat"', false);
+        $category->assertSee('name="category" value="'.$this->category->slug.'"', false);
+
+        // หน้าค้นหาไม่มีหมวด → ไม่มีช่องซ่อนหมวด
+        $this->get(route('taladsod.search'))->assertDontSee('type="hidden" name="category"', false);
+    }
+
+    public function test_category_photo_migration_fills_only_categories_without_their_own_photo(): void
+    {
+        $launchPhoto = '/images/taladsod/krapao-hero.webp';
+        // แถว ready-meals มีอยู่แล้วจาก migration เปิดตัวกะเพรา → ตั้งสถานะก่อนรันด้วย updateOrCreate
+        $vegetables = FreshMarketCategory::updateOrCreate(['slug' => 'vegetables'], ['name' => 'ผักสด', 'icon' => '🥬', 'is_active' => true, 'image_url' => null]);
+        $fruits = FreshMarketCategory::updateOrCreate(['slug' => 'fruits'], ['name' => 'ผลไม้', 'icon' => '🍎', 'is_active' => true, 'image_url' => '/storage/fresh-market/admin-upload.jpg']);
+        $readyMeals = FreshMarketCategory::updateOrCreate(['slug' => 'ready-meals'], ['name' => 'อาหารพร้อมทาน', 'icon' => '🍛', 'is_active' => true, 'image_url' => $launchPhoto]);
+
+        $migration = require database_path('migrations/2026_11_14_120000_set_fresh_market_category_photos.php');
+        $migration->up();
+
+        $this->assertSame('/images/taladsod/categories/vegetables.webp', $vegetables->fresh()->image_url);
+        $this->assertSame('/storage/fresh-market/admin-upload.jpg', $fruits->fresh()->image_url, 'รูปที่แอดมินอัปโหลดเองต้องไม่ถูกทับ');
+        $this->assertSame('/images/taladsod/categories/ready-meals.webp', $readyMeals->fresh()->image_url);
+
+        foreach (['vegetables', 'fruits', 'meat', 'seafood', 'dried-goods', 'snacks-bakery', 'beverages', 'ready-to-eat', 'ready-meals'] as $slug) {
+            $this->assertFileExists(public_path("images/taladsod/categories/{$slug}.webp"));
+        }
+
+        $migration->down();
+
+        $this->assertNull($vegetables->fresh()->image_url);
+        $this->assertSame('/storage/fresh-market/admin-upload.jpg', $fruits->fresh()->image_url);
+        $this->assertSame($launchPhoto, $readyMeals->fresh()->image_url);
+    }
+
     public function test_shop_pages_render_for_fixed_mobile_and_closed_shops(): void
     {
         $this->assertV4Page($this->get(route('taladsod.seller', $this->shop->id)), ['ครัวป้าแดง', 'ผัดกะเพราราดข้าว', 'ร้านประจำที่']);

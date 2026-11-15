@@ -54,16 +54,12 @@
                     <button type="submit" class="ts-btn3d ts-tone-gold" style="min-height:50px;"><i class="fas fa-magnifying-glass" aria-hidden="true"></i><span class="sf-hide-sm"> ค้นหา</span></button>
                 </div>
 
-                <div class="ts-grid" style="--ts-min:180px; gap:10px;">
-                    <div>
-                        <label class="ts-label" for="ts-cat">หมวดหมู่</label>
-                        <select id="ts-cat" name="category" class="tp-input" x-on:change="$refs.form.submit()">
-                            <option value="">ทุกหมวด</option>
-                            @foreach($categories as $cat)
-                                <option value="{{ $cat->slug }}" @selected($catParam === $cat->slug || $catParam === (string) $cat->id)>{{ $cat->icon }} {{ $cat->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
+                {{-- เลือกหมวดจากแถวรูปหมวดด้านล่าง (เดิมมีช่องเลือกหมวดซ้ำกันอีกที่) — ค้นหาคำในหมวดเดิมต่อได้ด้วยช่องซ่อนนี้ --}}
+                @if($catParam !== '')
+                    <input type="hidden" name="category" value="{{ $catParam }}">
+                @endif
+
+                <div class="ts-grid" style="--ts-min:180px; gap:10px;" x-show="lat !== null" x-cloak>
                     <template x-if="lat !== null">
                         <div>
                             <label class="ts-label" for="ts-radius">รัศมีจากตำแหน่งฉัน</label>
@@ -109,7 +105,7 @@
         @if($categories->count() > 0)
             <div class="sf-scroll" style="margin-top:16px;">
                 <a href="{{ route('taladsod.search', array_filter(['q' => $q ?: null])) }}" class="ts-cat {{ ! $currentCategory ? 'is-on' : '' }}">
-                    <span class="ts-cat-ic">🧺</span><span>ทั้งหมด</span>
+                    <span class="ts-cat-ic tp-tile"><i class="fas fa-basket-shopping" aria-hidden="true"></i></span><span>ทั้งหมด</span>
                 </a>
                 @foreach($categories as $cat)
                     <a href="{{ route('taladsod.category', $cat->slug) }}" class="ts-cat {{ $currentCategory && (int) $currentCategory->id === (int) $cat->id ? 'is-on' : '' }}">
@@ -143,14 +139,14 @@
 
             @if(! $searched)
                 <div class="tp-card ts-empty">
-                    <span class="em" aria-hidden="true">🔎</span>
+                    <span class="em tp-tile" aria-hidden="true"><i class="fas fa-magnifying-glass"></i></span>
                     <b style="font-size:16px;">อยากกินอะไร หาอะไรดี?</b>
                     <span class="ts-muted">พิมพ์ชื่อเมนูหรือของสด เลือกหมวด หรือกด "ค้นหาใกล้ฉัน" เพื่อดูร้านรอบตัว</span>
                     <a href="{{ route('taladsod.home') }}#near-me" class="ts-btn3d ts-tone-gold sm"><i class="fas fa-map-location-dot" aria-hidden="true"></i> ดูร้านที่เปิดอยู่ใกล้ฉัน</a>
                 </div>
             @elseif($listings->count() === 0)
                 <div class="tp-card ts-empty">
-                    <span class="em" aria-hidden="true">🥲</span>
+                    <span class="em tp-tile" aria-hidden="true"><i class="fas fa-box-open"></i></span>
                     <b style="font-size:16px;">ยังไม่พบสินค้าที่ตรงกับการค้นหา</b>
                     <span class="ts-muted">ลองคำอื่น เลือกหมวดอื่น{{ $hasLocation ? ' หรือขยายรัศมีค้นหา' : '' }} — ร้านรถเข็นจะโผล่เมื่อเปิดร้านอยู่เท่านั้น</span>
                     <a href="{{ route('taladsod.search') }}" class="tp-btn"><i class="fas fa-rotate-left" aria-hidden="true"></i> ล้างการค้นหา</a>

@@ -130,7 +130,7 @@
                 </div>
 
                 <div x-show="!open" @if($open) x-cloak @endif class="ts-empty tp-inset" style="border-radius:18px; padding:26px 16px;">
-                    <span class="em" aria-hidden="true">🌙</span>
+                    <span class="em tp-tile" aria-hidden="true"><i class="fas fa-moon"></i></span>
                     <b style="font-size:15px;">ร้านปิดอยู่</b>
                     <span class="ts-muted ts-small">{{ \App\Models\FreshMarketSeller::CLOSED_MESSAGE }}</span>
                     @unless($isOwner)
@@ -183,7 +183,7 @@
                 @endif
             @else
                 <div class="tp-card ts-empty">
-                    <span class="em" aria-hidden="true">📦</span>
+                    <span class="em tp-tile" aria-hidden="true"><i class="fas fa-box-open"></i></span>
                     <b>ร้านยังไม่มีสินค้าที่เปิดขาย</b>
                     <span class="ts-muted ts-small">ติดตามร้านไว้ เดี๋ยวมีเมนูใหม่จะเห็นก่อนใคร</span>
                 </div>
