@@ -3785,6 +3785,8 @@ class FortuneConversationService
                 'message' => "📚 ยังไม่มีบิลคำทำนายในประวัติของคุณค่ะ\n\n"
                     ."ถ้าต้องการดูดวง พิมพ์ 'ดูดวง' ได้เลย ✨",
                 'reading' => null,
+                // 📚 (2026-11-15) ลูกค้าที่ดูดวงบนเว็บจันทรา บิลอยู่ฝั่งเว็บ — ให้ปุ่มพาไปดู
+                'web_bills_url' => $this->webBillsHistoryUrl($facebookUserId),
             ];
         }
 
@@ -3849,7 +3851,41 @@ class FortuneConversationService
             'show_quick_replies' => true,
             'quick_replies' => $quickReplies,
             'bills_data' => $billsData,
+            // 📚 (2026-11-15) บิลฝั่งเว็บจันทราไม่อยู่ในรายการนี้ — ให้ปุ่มพาไปดูที่เว็บ
+            'web_bills_url' => $this->webBillsHistoryUrl($facebookUserId),
         ];
+    }
+
+    /**
+     * 📚 (2026-11-15) ลิงก์หน้าประวัติคำทำนายบนเว็บจันทรา สำหรับกล่อง "บิลของฉัน"
+     *
+     * บอทค้นบิลได้เฉพาะตาราง fortune_readings (บิลที่ออกในแชท) — บิลที่ลูกค้าซื้อบนเว็บจันทรา
+     * อยู่อีกฐานข้อมูล จึงไม่ขึ้นในรายการ เคสจริง 2026-11-15: ลูกค้า LINE ขอบิล ได้บิลเก่าเดือน ก.ค.
+     * แล้วบอกว่า "อันนี้ไม่ใช่ของวันนี้"
+     *
+     * @return string|null null = สร้างลิงก์ไม่ได้ (กล่องบิลส่งแบบเดิม ไม่มีปุ่มเว็บ)
+     */
+    protected function webBillsHistoryUrl(string $platformUserId): ?string
+    {
+        try {
+            // ดูช่องทางจากรูปทรง id ก่อน — $currentPlatform default เป็น 'line' ถ้า caller ลืม setPlatform
+            //   (Magic Link ผูก platform + id ถ้าจับคู่ผิดจะพาไปล็อกอินผิดบัญชี)
+            $platform = match (true) {
+                preg_match('/^U[0-9a-f]{32}$/', $platformUserId) === 1 => 'line',
+                ctype_digit($platformUserId) => 'facebook',
+                default => (string) $this->currentPlatform,
+            };
+
+            $url = (new \App\Services\FortuneWebLinkService($this->settings))
+                ->billsHistoryUrl($platform, $platformUserId);
+
+            return $url !== '' ? $url : null;
+        } catch (\Throwable $e) {
+            // ปุ่มเว็บเป็นของแถม — พังแล้วห้ามทำให้ลูกค้าไม่ได้รายการบิล
+            Log::debug('Fortune: สร้างลิงก์ประวัติบนเว็บไม่ได้ (non-blocking)', ['error' => $e->getMessage()]);
+
+            return null;
+        }
     }
 
     /**

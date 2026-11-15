@@ -1887,6 +1887,9 @@ class FortuneChannelManager
                 // 📚 (2026-05-09) ประวัติบิล — ส่งข้อความ list + Quick Reply ปุ่มเลือกบิล
                 //   handleMyBills คืน quick_replies = [['title','text','payload']] (FB format)
                 'my_bills_list' => (function () use ($fbService, $userId, $message, $result, $extra) {
+                    // 📚 (2026-11-15) ปุ่มไปดูประวัติบนเว็บจันทรา — ส่งก่อนรายการ ให้ปุ่มเลือกบิลยังเป็นข้อความสุดท้าย
+                    $this->sendFacebookWebHistoryButton($fbService, $userId, $result['web_bills_url'] ?? null, null, $extra);
+
                     $quickReplies = $result['quick_replies'] ?? [];
                     if (empty($quickReplies)) {
                         return $fbService->sendMessage($userId, $message, $extra);
@@ -1896,9 +1899,11 @@ class FortuneChannelManager
                 })(),
 
                 // ประวัติบิลว่าง — ส่งข้อความ + ปุ่ม "ดูดวง"
-                'my_bills_empty' => $fbService->sendQuickReplies($userId, $message, [
-                    ['title' => '🔮 ดูดวงเลย', 'payload' => 'ดูดวง'],
-                ], $extra),
+                // 📚 (2026-11-15) มีลิงก์เว็บ → การ์ดข้อความเดิม + ปุ่มไปดูประวัติบนเว็บจันทรา · ส่งไม่ได้ค่อยตกแบบเดิม
+                'my_bills_empty' => $this->sendFacebookWebHistoryButton($fbService, $userId, $result['web_bills_url'] ?? null, $message, $extra)
+                    || $fbService->sendQuickReplies($userId, $message, [
+                        ['title' => '🔮 ดูดวงเลย', 'payload' => 'ดูดวง'],
+                    ], $extra),
 
                 // อื่นๆ → ส่ง text ธรรมดา
                 // 🌍 (2026-06-03) ลูกค้าต่างชาติ — ถามยืนยัน + ปุ่ม "แน่ใจ จ่ายเงินไทยได้"
@@ -4425,7 +4430,8 @@ class FortuneChannelManager
                     if (! empty($billsData)) {
                         try {
                             $billsFlex = $lineService->buildFlexObject(
-                                $lineService->buildMyBillsFlexMessage($billsData),
+                                // 📚 (2026-11-15) + ปุ่มท้ายกล่องไปดูประวัติบนเว็บจันทรา (บิลฝั่งเว็บไม่อยู่ในรายการนี้)
+                                $lineService->buildMyBillsFlexMessage($billsData, $result['web_bills_url'] ?? null),
                                 '📚 คำทำนายย้อนหลังของคุณ',
                                 [['label' => '🔮 ดูดวงใหม่', 'text' => 'ดูดวง']]
                             );
@@ -4455,9 +4461,11 @@ class FortuneChannelManager
                 })(),
 
                 // ประวัติบิลว่าง — ส่งข้อความ + Quick Reply "ดูดวง"
-                'my_bills_empty' => $this->sendLineMessageWithQuickReply($lineService, $userId, $message, $replyToken, [
-                    ['label' => '🔮 ดูดวงเลย', 'text' => 'ดูดวง'],
-                ]),
+                // 📚 (2026-11-15) มีลิงก์เว็บ → Flex ข้อความเดิม + ปุ่มไปดูประวัติบนเว็บจันทรา · ส่งไม่ได้ค่อยตกแบบเดิม
+                'my_bills_empty' => $this->sendLineMyBillsEmptyWithWebButton($lineService, $userId, $message, $replyToken, $result['web_bills_url'] ?? null)
+                    || $this->sendLineMessageWithQuickReply($lineService, $userId, $message, $replyToken, [
+                        ['label' => '🔮 ดูดวงเลย', 'text' => 'ดูดวง'],
+                    ]),
 
                 // อื่นๆ → Flex ข้อผิดพลาด (fallback สวยกว่า text ธรรมดา)
                 // 🌍 (2026-06-03) ลูกค้าต่างชาติ — ถามยืนยัน + ปุ่ม "แน่ใจ จ่ายเงินไทยได้"
@@ -6409,6 +6417,83 @@ class FortuneChannelManager
             $replyToken,
             $this->getDefaultQuickReplies($offerFortune)
         );
+    }
+
+    /**
+     * 📚 (2026-11-15) LINE: กล่อง "ยังไม่มีบิล" พร้อมปุ่มไปดูประวัติบนเว็บจันทรา
+     *
+     * ส่งด้วย reply ก่อนเสมอ (ฟรี) — ตกไป push เฉพาะเมื่อ reply ไม่ได้ เหมือนเส้นเดิม
+     *
+     * @return bool true = ส่งถึงลูกค้าแล้ว · false = ไม่มีลิงก์/ส่งไม่ได้ ให้ caller ส่งแบบเดิม
+     */
+    protected function sendLineMyBillsEmptyWithWebButton(LineFortuneService $lineService, string $userId, string $message, ?string $replyToken, ?string $webHistoryUrl): bool
+    {
+        if (empty($webHistoryUrl)) {
+            return false;
+        }
+
+        try {
+            $bubble = $lineService->buildMyBillsEmptyFlexMessage($message, $webHistoryUrl);
+            // ลิงก์ใช้ไม่ได้ → ไม่มี footer → ไม่มีอะไรดีกว่าข้อความเดิม
+            if (empty($bubble['footer'])) {
+                return false;
+            }
+
+            return $lineService->sendMessagesWithReplyFallback(
+                $userId,
+                [$lineService->buildFlexObject($bubble, mb_substr($message, 0, 300))],
+                $replyToken
+            );
+        } catch (\Throwable $e) {
+            \Log::warning('LINE my_bills_empty: Flex ปุ่มเว็บล้มเหลว — fallback text', [
+                'user_id' => $userId,
+                'error' => $e->getMessage(),
+            ]);
+
+            return false;
+        }
+    }
+
+    /**
+     * 📚 (2026-11-15) Facebook: การ์ดปุ่มไปดูประวัติคำทำนายบนเว็บจันทรา
+     *
+     * ⚠️ ข้อความ/ป้ายปุ่มห้ามมีคำเรื่องเงิน (คำสั่งดูบิล, ราคา) — ด่าน FB web-only จะบล็อกทั้งการ์ด
+     *
+     * @param  mixed  $fbService  FacebookWebhookService
+     * @param  string|null  $message  ข้อความหลักที่จะขึ้นบนการ์ด · null = ใช้คำอธิบายสั้นอย่างเดียว
+     * @return bool true = ส่งการ์ดสำเร็จ
+     */
+    protected function sendFacebookWebHistoryButton($fbService, string $userId, ?string $webHistoryUrl, ?string $message = null, array $extra = []): bool
+    {
+        if (empty($webHistoryUrl) || ! preg_match('#^https?://#i', $webHistoryUrl)) {
+            return false;
+        }
+
+        $hint = '🌙 ถ้าเคยดูดวงบนเว็บจันทรา รายการฝั่งเว็บดูได้ที่ปุ่มด้านล่างค่ะ';
+        $text = $message !== null && trim($message) !== '' ? trim($message)."\n\n".$hint : $hint;
+
+        try {
+            return (bool) $fbService->sendButtonTemplate($userId, [
+                'attachment' => [
+                    'type' => 'template',
+                    'payload' => [
+                        'template_type' => 'button',
+                        // Facebook จำกัดข้อความการ์ดปุ่ม 640 ตัว
+                        'text' => mb_substr($text, 0, 640),
+                        'buttons' => [
+                            ['type' => 'web_url', 'title' => '🌙 ประวัติบนเว็บ', 'url' => $webHistoryUrl],
+                        ],
+                    ],
+                ],
+            ], $extra);
+        } catch (\Throwable $e) {
+            \Log::warning('FB my_bills: การ์ดปุ่มเว็บล้มเหลว (non-blocking)', [
+                'user_id' => $userId,
+                'error' => $e->getMessage(),
+            ]);
+
+            return false;
+        }
     }
 
     protected function sendLineMessageWithQuickReply(LineFortuneService $lineService, string $userId, string $message, ?string $replyToken, array $quickReplies): bool
