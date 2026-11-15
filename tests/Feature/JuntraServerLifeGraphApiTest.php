@@ -77,4 +77,57 @@ class JuntraServerLifeGraphApiTest extends TestCase
             'birth_date' => '16/05/1990',
         ])->assertStatus(422);
     }
+
+    /**
+     * 🌟 (2026-11-15) ฉากดาวเจ้าชนะของโรงละคร — ทักษา 8 ภูมิเวียนจากดาวเจ้าวันเกิดตามตำรา
+     *
+     * ตรึงสองเคสที่รู้คำตอบจากตำรา: เกิดวันอาทิตย์ (ศรี = พุธ · กาลกิณี = ศุกร์)
+     * และพุธกลางคืน = ราหู (ศรี = จันทร์ · กาลกิณี = พฤหัสบดี)
+     */
+    public function test_the_birth_star_block_follows_the_thaksa_wheel(): void
+    {
+        // 6 ม.ค. 1985 = วันอาทิตย์ · ไม่ทราบเวลา
+        $sun = $this->withToken('server-token')->postJson('/api/v1/juntra/server/fortune/lifegraph', [
+            'birth_date' => '1985-01-06',
+        ])->assertOk();
+        $this->assertSame('อาทิตย์', \Carbon\Carbon::parse('1985-01-06')->locale('th')->dayName);
+        $sun->assertJsonPath('data.star.lord.planet', 1)
+            ->assertJsonPath('data.star.lord.planet_th', 'อาทิตย์')
+            ->assertJsonPath('data.star.lord.element', 'ไฟ')
+            ->assertJsonPath('data.star.lord.period_years', 6);
+        $this->assertSame(
+            ['บริวาร' => 'อาทิตย์', 'อายุ' => 'จันทร์', 'เดช' => 'อังคาร', 'ศรี' => 'พุธ', 'มูละ' => 'เสาร์', 'อุตสาหะ' => 'พฤหัสบดี', 'มนตรี' => 'ราหู', 'กาลกิณี' => 'ศุกร์'],
+            array_column($sun->json('data.star.thaksa'), 'planet_th', 'bhava'),
+        );
+        foreach ($sun->json('data.star.thaksa') as $row) {
+            $this->assertNotSame('', $row['meaning'], $row['bhava']);
+            $this->assertMatchesRegularExpression('/^#[0-9a-f]{6}$/i', (string) $row['hex']);
+            // ราศีกับมาตรฐานดาวมาคู่กันเสมอ — ไม่แน่ใจราศี (ไม่ทราบเวลา) = ไม่ส่งทั้งคู่
+            $this->assertSame($row['sign'] === null, $row['dignity'] === null, $row['planet_th']);
+        }
+        // ไม่ส่งของที่ยังไม่ผ่านตำรา/กติกา: ดาวมิตร-ศัตรู สีมงคล เลขนำโชค
+        $this->assertSame(['planet', 'planet_th', 'hex', 'element', 'trait', 'period_years'], array_keys($sun->json('data.star.lord')));
+
+        // 16 พ.ค. 1990 = วันพุธ 21:30 → พุธกลางคืน ดาวเจ้าวันเกิดคือราหู
+        $rahu = $this->withToken('server-token')->postJson('/api/v1/juntra/server/fortune/lifegraph', [
+            'birth_date' => '1990-05-16', 'birth_time' => '21:30', 'birth_place' => 'กรุงเทพมหานคร',
+        ])->assertOk();
+        $rahu->assertJsonPath('data.star.lord.planet', 8)->assertJsonPath('data.star.lord.planet_th', 'ราหู');
+        $this->assertSame(
+            ['บริวาร' => 'ราหู', 'อายุ' => 'ศุกร์', 'เดช' => 'อาทิตย์', 'ศรี' => 'จันทร์', 'มูละ' => 'อังคาร', 'อุตสาหะ' => 'พุธ', 'มนตรี' => 'เสาร์', 'กาลกิณี' => 'พฤหัสบดี'],
+            array_column($rahu->json('data.star.thaksa'), 'planet_th', 'bhava'),
+        );
+        // ทราบเวลาเกิด = รู้ราศีของดาวทุกดวง
+        foreach ($rahu->json('data.star.thaksa') as $row) {
+            $this->assertNotNull($row['sign'], $row['planet_th']);
+            $this->assertContains($row['dignity'], ['เกษตร', 'อุจ', 'นิจ', 'ประ', 'กลาง'], $row['planet_th']);
+        }
+        // ราศีตรงกับผังที่ LifeGraph คำนวณ (ชุดเดียวกับรูปกราฟใน LINE)
+        $g = LifeGraphService::forInputs('1990-05-16', 21.5, 'กรุงเทพมหานคร');
+        // (เทียบค่ารายดาว — ลำดับต่างกันได้: ทักษาเวียนจากดาวเจ้าวันเกิด ส่วนผังเรียงตามลำดับทักษาตายตัว)
+        $this->assertEquals(
+            array_column($g['natal']['planets'], 'sign', 'planet_th'),
+            array_column($rahu->json('data.star.thaksa'), 'sign', 'planet_th'),
+        );
+    }
 }
