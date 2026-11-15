@@ -46,15 +46,25 @@ class FortuneChartService
         12 => ['name' => 'วินาศ',     'meaning' => 'อุปสรรค',      'color' => '#9E9E9E'],
     ];
 
-    // ตารางเจ้าชนะตามวันเกิด
+    /**
+     * ตารางเจ้าชนะตามวันเกิด — ดาวมิตร/ศัตรูตาม "ดาวคู่" ของตำราไทย
+     *
+     * 🔯 (2026-11-16) แก้ทั้งตารางให้ตรงตำรา — เดิมเป็นตารางวาดรูปที่ไม่ตรงตำราใด
+     *    (เช่น อาทิตย์ถืออังคารเป็นมิตร ทั้งที่ ๑-๓ เป็นคู่ศัตรู · อังคารถืออาทิตย์เป็นมิตร)
+     *    ยึด `LifeGraphTables` (= GenLotto `ThaiTables` อ้างอิง wanghora · mathhoro · baankhunyai · goodtime.horo):
+     *      มิตร  = คู่มิตร (๑-๕ ๒-๔ ๓-๖ ๗-๘) + คู่สมพล (๑-๖ ๒-๘ ๓-๕ ๔-๗)
+     *      ศัตรู = คู่ศัตรู (๑-๓ ๒-๕ ๔-๘ ๖-๗)
+     *    ลำดับในช่อง friends = [คู่มิตร, คู่สมพล] · ทุกคู่สมมาตร ⇒ ไม่มีวันขัดกันเองอีก
+     *    ⚠️ แก้ตรงนี้ต้องแก้ `LifeGraphTables` + GenLotto ด้วย — ChaochanaConsistencyTest เทียบให้
+     */
     public const CHAOCHANA = [
-        0 => ['planet' => 'sun',     'friends' => ['jupiter', 'mars'],    'enemies' => ['saturn', 'rahu'],    'element' => 'ไฟ',  'lucky_color' => 'แดง'],
-        1 => ['planet' => 'moon',    'friends' => ['mercury', 'venus'],   'enemies' => ['rahu', 'saturn'],    'element' => 'น้ำ', 'lucky_color' => 'เหลือง'],
-        2 => ['planet' => 'mars',    'friends' => ['sun', 'jupiter'],     'enemies' => ['mercury', 'saturn'], 'element' => 'ไฟ',  'lucky_color' => 'ชมพู'],
-        3 => ['planet' => 'mercury', 'friends' => ['moon', 'venus'],      'enemies' => ['rahu', 'mars'],      'element' => 'ดิน', 'lucky_color' => 'เขียว'],
-        4 => ['planet' => 'jupiter', 'friends' => ['sun', 'mars'],        'enemies' => ['rahu', 'saturn'],    'element' => 'ลม',  'lucky_color' => 'ส้ม'],
-        5 => ['planet' => 'venus',   'friends' => ['mercury', 'moon'],    'enemies' => ['sun', 'mars'],       'element' => 'น้ำ', 'lucky_color' => 'ฟ้า'],
-        6 => ['planet' => 'saturn',  'friends' => ['rahu', 'venus'],      'enemies' => ['sun', 'mars'],       'element' => 'ดิน', 'lucky_color' => 'ม่วง'],
+        0 => ['planet' => 'sun',     'friends' => ['jupiter', 'venus'],   'enemies' => ['mars'],    'element' => 'ไฟ',  'lucky_color' => 'แดง'],
+        1 => ['planet' => 'moon',    'friends' => ['mercury', 'rahu'],    'enemies' => ['jupiter'], 'element' => 'น้ำ', 'lucky_color' => 'เหลือง'],
+        2 => ['planet' => 'mars',    'friends' => ['venus', 'jupiter'],   'enemies' => ['sun'],     'element' => 'ไฟ',  'lucky_color' => 'ชมพู'],
+        3 => ['planet' => 'mercury', 'friends' => ['moon', 'saturn'],     'enemies' => ['rahu'],    'element' => 'ดิน', 'lucky_color' => 'เขียว'],
+        4 => ['planet' => 'jupiter', 'friends' => ['sun', 'mars'],        'enemies' => ['moon'],    'element' => 'ลม',  'lucky_color' => 'ส้ม'],
+        5 => ['planet' => 'venus',   'friends' => ['mars', 'sun'],        'enemies' => ['saturn'],  'element' => 'น้ำ', 'lucky_color' => 'ฟ้า'],
+        6 => ['planet' => 'saturn',  'friends' => ['rahu', 'mercury'],    'enemies' => ['venus'],   'element' => 'ดิน', 'lucky_color' => 'ม่วง'],
     ];
 
     /**
@@ -74,8 +84,8 @@ class FortuneChartService
      *
      * ✅ กติกาที่ต้องรักษาไว้ (มีเทสต์ล็อกที่ ChaochanaConsistencyTest):
      *   1. ห้ามมีคู่ไหนที่ฝั่งหนึ่งว่า "มิตร" อีกฝั่งว่า "ศัตรู"
-     *   2. ไม่สมมาตรได้ ถ้าอีกฝั่ง**เงียบ** (= เป็นกลาง) — ตรงกับตำราที่มิตรภาพ
-     *      ไม่จำเป็นต้องตอบแทนกันเสมอ เช่น เสาร์ถือศุกร์เป็นมิตร แต่ศุกร์เป็นกลางกับเสาร์
+     *   2. (2026-11-16) ทุกแถวมาจากดาวคู่ตามตำรา ⇒ สมมาตรเสมอ (A มิตร B ⇔ B มิตร A)
+     *      ข้อยกเว้น "อีกฝั่งเงียบ" ของเดิมไม่มีแล้ว — มันคือรอยของตารางวาดรูปที่ไม่ตรงตำรา
      *   3. แก้ที่นี่แล้วต้องรันเทสต์ — ห้ามแก้แถวเดียวแล้วจบ
      */
     public const CHAOCHANA_PAIR_RULE = 'ห้ามมีคู่ดาวที่ฝั่งหนึ่งว่ามิตร อีกฝั่งว่าศัตรู';
@@ -100,17 +110,16 @@ class FortuneChartService
     /**
      * 🌙 แถวเจ้าชนะของคนเกิด "พุธกลางคืน" (ราหู)
      *
-     * 🚫 ไม่แต่งตำราขึ้นใหม่แม้แต่ช่องเดียว — **อนุมานย้อนจาก CHAOCHANA ที่มีอยู่**:
-     *   - วันเสาร์ระบุ `rahu` เป็นมิตร ⇒ ราหูถือเสาร์เป็นมิตร
-     *   - วันอาทิตย์/จันทร์/พุธ/พฤหัสบดี ระบุ `rahu` เป็นศัตรู ⇒ ราหูถือ 4 ดวงนั้นเป็นศัตรู
-     *   - อังคาร/ศุกร์ เงียบทั้งคู่ ⇒ เป็นกลาง (ตำราไม่บังคับให้มิตรภาพตอบแทนกันเสมอ
-     *     ดูกติกาข้อ 2 ของ CHAOCHANA_PAIR_RULE)
+     * 🚫 ไม่แต่งตำราขึ้นใหม่แม้แต่ช่องเดียว — ดาวคู่ตำราเดียวกับ CHAOCHANA (2026-11-16):
+     *   - มิตร = เสาร์ (คู่มิตร ๗-๘) + จันทร์ (คู่สมพล ๒-๘)
+     *   - ศัตรู = พุธ (คู่ศัตรู ๔-๘)
+     *   (เดิมอนุมานย้อนจากตารางวาดรูปเก่า ได้ศัตรู 4 ดวงรวมจันทร์ที่เป็นคู่สมพล)
      *   - ธาตุ/สี ← `config/thai_astrology_knowledge.php` ช่อง `planet_meta.ราหู`
      */
     public const CHAOCHANA_WEDNESDAY_NIGHT = [
         'planet' => 'rahu',
-        'friends' => ['saturn'],
-        'enemies' => ['sun', 'moon', 'mercury', 'jupiter'],
+        'friends' => ['saturn', 'moon'],
+        'enemies' => ['mercury'],
         'element' => 'ลม',
         'lucky_color' => 'เทา-ตุ่น-รุ้ง-ทอง',
     ];
@@ -152,6 +161,46 @@ class FortuneChartService
         }
 
         return self::CHAOCHANA[$dayIndex] ?? null;
+    }
+
+    /**
+     * ดาวมิตร/ศัตรู + วันมงคล/อัปมงคลของดัชนีวันเกิด เป็นข้อความไทยพร้อมพิมพ์
+     *
+     * แหล่งเดียวของ `getPlanetByDayOfWeek()` ทั้งสองชุด (ThaiAstrologyService + FortuneAIService)
+     * และแถวราหู — เดิมแต่ละชุดพิมพ์รายชื่อเองจนขัดกับตำรา (2026-11-16)
+     * วันมงคล = วันของดาวมิตร · วันอัปมงคล = วันของดาวศัตรู (ความหมายเดิมของช่องนี้)
+     * พุธแยกกลางวัน (พุธ) / กลางคืน (ราหู) — ได้ทั้งคู่รวมเป็น "วันพุธ (ทั้งกลางวันและกลางคืน)"
+     *
+     * @param  int  $dayIndex  0=อาทิตย์ … 6=เสาร์ · 7=พุธกลางคืน
+     * @return array{friends:string, enemies:string, lucky_days:string, unlucky_days:string}|null
+     */
+    public static function chaochanaText(int $dayIndex): ?array
+    {
+        $row = self::chaochanaFor($dayIndex);
+        if ($row === null) {
+            return null;
+        }
+
+        $name = fn (string $k): string => $k === 'rahu' ? 'ราหู' : 'ดาว'.self::PLANETS[$k]['name'];
+        $days = function (array $keys): string {
+            $out = [];
+            foreach ($keys as $k) {
+                $out[] = match ($k) {
+                    'mercury' => in_array('rahu', $keys, true) ? 'วันพุธ (ทั้งกลางวันและกลางคืน)' : 'วันพุธ (กลางวัน)',
+                    'rahu' => in_array('mercury', $keys, true) ? 'วันพุธ (ทั้งกลางวันและกลางคืน)' : 'วันพุธ (กลางคืน)',
+                    default => 'วัน'.self::PLANETS[$k]['name'],
+                };
+            }
+
+            return implode(', ', array_values(array_unique($out)));
+        };
+
+        return [
+            'friends' => implode(', ', array_map($name, $row['friends'])),
+            'enemies' => implode(', ', array_map($name, $row['enemies'])),
+            'lucky_days' => $days($row['friends']),
+            'unlucky_days' => $days($row['enemies']),
+        ];
     }
 
     /**
