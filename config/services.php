@@ -324,6 +324,18 @@ return [
     |
     */
 
+    /*
+    | TPIX TRADE — แจ้งทันทีเมื่อผล KYC ของสมาชิกที่เคยอนุญาตให้ TPIX อ่านผล (OAuth scope kyc) เปลี่ยน
+    | ส่งแค่ sub (users.id) — TPIX ถามผลจริงกลับมาที่ /api/oauth/kyc ด้วย token ของสมาชิกคนนั้นเอง
+    | secret ต้องตรงกับ THAIPROMPT_WEBHOOK_SECRET ฝั่ง TPIX · ว่าง = ปิด (TPIX ยังถามเองทุก 10 นาทีเหมือนเดิม)
+    */
+    'tpix_kyc_webhook' => [
+        'url' => env('TPIX_KYC_WEBHOOK_URL', 'https://tpix.online/api/v1/kyc/thaiprompt/webhook'),
+        'secret' => env('TPIX_KYC_WEBHOOK_SECRET'),
+        // Passport client id ของ TPIX TRADE (prod = 3) — แจ้งเฉพาะสมาชิกที่มี token ของ client นี้
+        'client_id' => env('TPIX_OAUTH_CLIENT_ID', '3'),
+    ],
+
     'juntra' => [
         // เว็บแม่หมอจันทรา (โดเมนไทย จันทรา.online ในรูป punycode) — ปุ่ม/เมนู "ดูดวง" ทุกหน้าสาธารณะพาไปที่นี่
         'url' => rtrim((string) env('JUNTRA_URL', 'https://xn--82c4af5bzdj.online'), '/'),

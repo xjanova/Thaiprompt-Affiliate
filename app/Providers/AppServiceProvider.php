@@ -257,6 +257,9 @@ class AppServiceProvider extends ServiceProvider
         // Register KYC Verification Observer for Admin Notifications
         \App\Models\KycVerification::observe(\App\Observers\KycVerificationObserver::class);
 
+        // ผล KYC เปลี่ยน → แจ้ง TPIX TRADE ทันที (เฉพาะสมาชิกที่เคยอนุญาตให้ TPIX อ่านผล)
+        \App\Models\User::observe(\App\Observers\UserKycStatusObserver::class);
+
         // Register Ticket Observer for Admin Notifications
         \App\Models\Ticket::observe(\App\Observers\TicketObserver::class);
 
