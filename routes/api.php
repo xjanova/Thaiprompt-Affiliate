@@ -1702,6 +1702,11 @@ Route::prefix('v1/juntra/server')
         Route::middleware('throttle:jwchat')->get('/stats/live', [\App\Http\Controllers\Api\Juntra\Server\StatsController::class, 'live'])
             ->name('stats.live');
 
+        // - bills/fb-nudge : 🧾 (2026-11-17) บิลเว็บที่ยังไม่จ่าย → แม่หมอทักตามใน Messenger ของเพจที่ลูกค้ามา
+        //   เว็บตัดสินจังหวะ (1|2) · ที่นี่ส่งเฉพาะลูกค้าที่ยังอยู่ในกรอบ 24 ชม. · ไม่มีคำเรื่องเงินในข้อความ
+        Route::post('/bills/fb-nudge', \App\Http\Controllers\Api\Juntra\Server\BillNudgeController::class)
+            ->name('bills.fb-nudge');
+
         // - voice/*   : 🎭 (2026-11-03) เสียงพากย์ข้อความแม่หมอ/บุษบา (ElevenLabs V3 ผ่าน X-DREAMER)
         //   on-demand + แคช — เว็บขอเฉพาะตอนลูกค้ากดฟัง ข้อความเดิม = ไฟล์เดิม · เพดานตัวอักษรต่อวันอยู่ใน service
         Route::middleware('throttle:jwvoice')->prefix('voice')->name('voice.')->group(function () {
