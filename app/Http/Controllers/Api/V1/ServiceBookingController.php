@@ -171,13 +171,29 @@ class ServiceBookingController extends Controller
                     ]),
                 ], 201);
             }
-            $this->bookingService->processPayment($booking, $validated['payment_method']);
-            $this->bookingService->assignProvider($booking);
+            try {
+                $this->bookingService->processPayment($booking, $validated['payment_method']);
+            } catch (\Exception $e) {
+                // ตัดเงินไม่ผ่าน (เงินไม่พอ ฯลฯ) → ปิดการจองที่ยังไม่จ่ายทิ้ง ไม่ให้ค้างเป็นขยะทุกครั้งที่ลูกค้ากดลองใหม่
+                try {
+                    $booking->fresh()?->cancel('ชำระเงินไม่สำเร็จ: '.$e->getMessage(), 'system');
+                } catch (\Throwable) {
+                    // ปิดไม่ได้ (สถานะเปลี่ยนไปแล้ว) → ปล่อยไว้ให้แอดมินดู
+                }
+
+                throw $e;
+            }
+
+            // 🐛 เดิม assignProvider() โยน exception เมื่อยังไม่มีช่างว่าง → ตอบ 400 ทั้งที่ตัดเงินแล้ว (ลูกค้ากดซ้ำ = จ่ายซ้ำ)
+            //    ตอนนี้จองสำเร็จเสมอ หาช่างไม่ได้ทันที → ระบบหาซ้ำทุกนาที หาไม่ได้ในเวลาที่กำหนดคืนเงินอัตโนมัติ
+            $assigned = $this->bookingService->tryAssignProvider($booking);
 
             return response()->json([
                 'success' => true,
-                'message' => 'จองบริการสำเร็จ',
-                'data' => $booking->load(['service', 'provider']),
+                'message' => $assigned
+                    ? 'จองบริการสำเร็จ กำลังรอผู้ให้บริการยืนยัน'
+                    : 'จองบริการสำเร็จ กำลังหาผู้ให้บริการที่ว่างใกล้คุณ (ถ้าไม่มีผู้รับงาน ระบบคืนเงินให้อัตโนมัติ)',
+                'data' => $booking->fresh()->load(['service', 'provider']),
             ], 201);
         } catch (\Exception $e) {
             return response()->json([
@@ -320,6 +336,65 @@ class ServiceBookingController extends Controller
                 'message' => $e->getMessage(),
             ], 400);
         }
+    }
+
+    /**
+     * ลูกค้าให้คะแนน/รีวิวช่างหลังจบงาน (ครั้งเดียวต่อการจอง)
+     *
+     * POST /api/v1/bookings/{booking}/review {rating: 1-5, review?}
+     *
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function reviewBooking(Request $request, ServiceBooking $booking)
+    {
+        if ((int) $booking->user_id !== (int) auth()->id()) {
+            return response()->json(['success' => false, 'message' => 'ไม่มีสิทธิ์เข้าถึง'], 403);
+        }
+
+        $validated = $request->validate([
+            'rating' => 'required|integer|min:1|max:5',
+            'review' => 'nullable|string|max:1000',
+        ], [
+            'rating.required' => 'กรุณาให้คะแนน',
+            'rating.min' => 'คะแนนต้องอยู่ระหว่าง 1-5',
+            'rating.max' => 'คะแนนต้องอยู่ระหว่าง 1-5',
+        ]);
+
+        // ล็อกแถว → กดส่งรีวิวซ้ำพร้อมกัน บันทึกครั้งเดียว
+        $result = \Illuminate\Support\Facades\DB::transaction(function () use ($booking, $validated) {
+            $locked = ServiceBooking::whereKey($booking->id)->lockForUpdate()->first();
+
+            if (! $locked || $locked->status !== 'completed') {
+                return 'not_completed';
+            }
+            if ($locked->rating !== null) {
+                return 'already';
+            }
+
+            // rating/review/rated_at ไม่อยู่ใน $fillable → forceFill เฉพาะ 3 ช่อง (ผ่าน validate แล้ว)
+            $locked->forceFill([
+                'rating' => $validated['rating'],
+                'review' => $validated['review'] ?? null,
+                'rated_at' => now(),
+            ])->save();
+
+            if ($locked->provider_id) {
+                $avg = ServiceBooking::where('provider_id', $locked->provider_id)->whereNotNull('rating')->avg('rating');
+                $count = ServiceBooking::where('provider_id', $locked->provider_id)->whereNotNull('rating')->count();
+                ServiceProvider::whereKey($locked->provider_id)->update([
+                    'rating' => round((float) ($avg ?? 0), 1),
+                    'total_reviews' => $count,
+                ]);
+            }
+
+            return 'ok';
+        });
+
+        return match ($result) {
+            'not_completed' => response()->json(['success' => false, 'message' => 'รีวิวได้หลังงานเสร็จสิ้นแล้วเท่านั้น'], 422),
+            'already' => response()->json(['success' => false, 'message' => 'คุณรีวิวการจองนี้ไปแล้ว'], 422),
+            default => response()->json(['success' => true, 'message' => 'ขอบคุณสำหรับรีวิว!']),
+        };
     }
 
     // ===========================================

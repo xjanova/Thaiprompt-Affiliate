@@ -106,7 +106,7 @@ class RegistrationController extends Controller
         try {
             return DB::transaction(function () use ($request, $validated, $user) {
                 // อัพโหลดรูปบัตรประชาชน
-                $idCardPath = $request->file('id_card_photo')->store('providers/id-cards', 'private');
+                $idCardPath = $request->file('id_card_photo')->store('providers/id-cards', 'local'); // ดิสก์ส่วนตัว (เดิม 'private' ไม่มีอยู่จริง → สมัครพังทุกครั้ง)
 
                 // อัพโหลดรูปโปรไฟล์ (ถ้ามี)
                 $profilePhotoPath = null;
@@ -128,7 +128,6 @@ class RegistrationController extends Controller
                     'bank_name' => $validated['bank_name'],
                     'bank_account_number' => $validated['bank_account_number'],
                     'bank_account_name' => $validated['bank_account_name'],
-                    'auto_accept' => $validated['auto_accept'] ?? false,
                     'auto_accept_bookings' => $validated['auto_accept'] ?? false,
                     'status' => 'offline',
                     'verification_status' => 'pending',
@@ -251,7 +250,7 @@ class RegistrationController extends Controller
                     'description' => $validated['description'] ?? null,
                     'phone' => $validated['phone'],
                     'profile_photo' => $validated['profile_photo'] ?? $provider->profile_photo,
-                    'auto_accept' => $validated['auto_accept'] ?? false,
+                    'auto_accept_bookings' => $validated['auto_accept'] ?? false, // คอลัมน์ auto_accept ไม่มีจริง
                 ]);
 
                 // อัพเดทหมวดหมู่
@@ -397,7 +396,7 @@ class RegistrationController extends Controller
             return DB::transaction(function () use ($validated, $provider) {
                 // อัพเดทการตั้งค่าพื้นฐาน
                 $provider->update([
-                    'auto_accept' => $validated['auto_accept'] ?? false,
+                    'auto_accept_bookings' => $validated['auto_accept'] ?? false, // คอลัมน์ auto_accept ไม่มีจริง
                     'notification_email' => $validated['notification_email'] ?? true,
                     'notification_line' => $validated['notification_line'] ?? true,
                     'notification_sms' => $validated['notification_sms'] ?? false,

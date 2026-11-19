@@ -171,6 +171,41 @@ class MobileShopController extends Controller
     }
 
     /**
+     * GET /api/v1/mobile/stores?search=&page=&per_page= — ร้านทั้งหมดที่เปิดอยู่
+     *
+     * ร้านที่เพิ่งเปิด (ยังไม่ยืนยัน/ไม่ได้ถูกแนะนำ) ต้องหาเจอได้ — เรียงร้านที่มีสินค้าขายก่อน แล้วตามเรตติ้ง
+     * ร้านที่ยังไม่มีสินค้าเผยแพร่ไม่แสดง (กดเข้าไปแล้วว่างเปล่า)
+     */
+    public function allStores(Request $request): JsonResponse
+    {
+        $perPage = min(50, max(1, (int) $request->input('per_page', 20)));
+        $search = is_string($request->input('search')) ? trim(mb_substr($request->input('search'), 0, 100)) : '';
+
+        $query = $this->storeQuery()->whereHas('products', fn ($q) => $q->publicVisible());
+
+        if ($search !== '') {
+            $like = '%'.addcslashes($search, '%_\\').'%';
+            $query->where(fn (Builder $q) => $q->where('store_name', 'like', $like)
+                ->orWhere('store_description', 'like', $like));
+        }
+
+        $page = $query->orderByDesc('is_verified')
+            ->orderByDesc('rating_average')
+            ->orderByDesc('id')
+            ->paginate($perPage);
+
+        return response()->json([
+            'success' => true,
+            'data' => collect($page->items())->map(fn (VendorStore $s) => $this->storeListItem($s, (bool) $s->is_verified))->values(),
+            'meta' => [
+                'current_page' => $page->currentPage(),
+                'last_page' => $page->lastPage(),
+                'total' => $page->total(),
+            ],
+        ]);
+    }
+
+    /**
      * GET /api/v1/mobile/stores/featured — ร้านแนะนำที่แอดมินเลือก
      */
     public function featuredStores(): JsonResponse
@@ -550,6 +585,7 @@ class MobileShopController extends Controller
             'isOfficial' => $official,
             'isFeatured' => (bool) $store->is_featured_home,
             'productCount' => (int) ($store->public_products_count ?? 0),
+            'is_open' => $store->orderBlockReason() === null,
             'rider_delivery' => $store->canUseRiderDelivery(),
         ];
     }
@@ -565,7 +601,9 @@ class MobileShopController extends Controller
         $query->where(function (Builder $q) use ($like) {
             $q->where('name', 'like', $like)
                 ->orWhere('short_description', 'like', $like)
-                ->orWhere('brand', 'like', $like);
+                ->orWhere('brand', 'like', $like)
+                // ค้นด้วยชื่อร้านก็เจอสินค้าของร้านนั้น
+                ->orWhereHas('store', fn (Builder $s) => $s->where('store_name', 'like', $like));
         });
     }
 

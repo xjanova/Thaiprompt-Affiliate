@@ -61,6 +61,9 @@ class ShopException extends RuntimeException
 
     public const STORE_SUSPENDED = 'STORE_SUSPENDED';
 
+    /** 🕘 ร้านพักรับออเดอร์ หรือ นอกเวลาเปิด (vendor_stores.accepting_orders / opening_hours) */
+    public const STORE_CLOSED = 'STORE_CLOSED';
+
     /** ไรเดอร์รอบ 2: เงินพักรอแอดมินตัดสินการส่งมอบ — ยกเลิก/คืนเงินทางปกติไม่ได้ */
     public const HANDOVER_PENDING = 'HANDOVER_PENDING';
 
