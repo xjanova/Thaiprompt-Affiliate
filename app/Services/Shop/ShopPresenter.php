@@ -184,6 +184,10 @@ class ShopPresenter
             'followerCount' => (int) ($store->followers_count ?? 0),
             'follower_count' => (int) ($store->followers_count ?? 0),
             'joinedAt' => $store->created_at?->format('Y-m-d'),
+            // 🕘 (2026-11-19) ร้านพัก/นอกเวลา → แอปขึ้นป้าย "ร้านปิดอยู่" ก่อนลูกค้าหยิบใส่ตะกร้า
+            'is_open' => $store->orderBlockReason() === null,
+            'closed_reason' => $store->orderBlockReason(),
+            'opening_hours' => \App\Support\Shop\StoreHours::normalize($store->opening_hours),
             'rider_delivery' => $store->canUseRiderDelivery(),
             // เก็บเงินปลายทาง = ส่งด้วยไรเดอร์ได้ + แอดมินเปิด rider.allow_cod + วงเงิน COD > 0
             // (กติกาเดียวกับ ShopCartService::codFor — ไม่โฆษณา COD บนหน้าร้านแล้วไม่มีให้เลือกตอนชำระเงิน)

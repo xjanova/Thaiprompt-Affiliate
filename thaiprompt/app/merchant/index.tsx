@@ -16,7 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/ui/Text';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
@@ -45,7 +45,13 @@ import {
 import { ORDER_STATUS_TONE, formatThaiDateTime, toNumber } from '@/components/shop';
 import { HeroCard, IconTile, MerchantModeSwitch } from '@/components/merchant';
 import { checkIsFreshMarketSeller } from '@/services/api/taladsodSellerApi';
-import { getSellerApplication, type SellerApplicationStatus } from '@/services/api/sellerStoreApi';
+import {
+  getSellerApplication,
+  getSellerStore,
+  updateSellerStore,
+  type SellerApplicationStatus,
+} from '@/services/api/sellerStoreApi';
+import { ToggleRow } from '@/components/seller';
 import { DARK_THEME, useTheme, radii, spacing, typography } from '@/theme';
 import { TrainingSeal } from '@/components/badges/TrustSeals';
 import { parseTrainingBadges } from '@/components/badges/trainingBadge';
@@ -131,6 +137,14 @@ export default function MerchantScreen() {
   const sellerTraining = parseTrainingBadges(rawTrainingBadges)?.seller ?? null;
   const mountedRef = useRef(true);
   const busyRef = useRef(false);
+  /** ทางลัดพักร้าน — null = ยังไม่รู้สถานะ (ซ่อนสวิตช์) */
+  const [orderSwitch, setOrderSwitch] = useState<{
+    accepting: boolean;
+    blockReason: string | null;
+    hasHours: boolean;
+  } | null>(null);
+  const [togglingOrders, setTogglingOrders] = useState(false);
+  const toggleBusyRef = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -210,9 +224,62 @@ export default function MerchantScreen() {
     };
   }, [state.kind]);
 
+  // สถานะรับออเดอร์ (สวิตช์พักร้าน) — โหลดเมื่อเปิดหน้าและร้านพร้อมขาย
+  const loadOrderSwitch = useCallback(async () => {
+    if (toggleBusyRef.current) return;
+    const res = await getSellerStore();
+    if (!mountedRef.current || toggleBusyRef.current || !res.success) return;
+    setOrderSwitch({
+      accepting: res.data.accepting_orders,
+      blockReason: res.data.order_block_reason,
+      hasHours: res.data.opening_hours !== null,
+    });
+  }, []);
+
+  const isReady = state.kind === 'ready';
+  useFocusEffect(
+    useCallback(() => {
+      if (isReady) loadOrderSwitch();
+    }, [isReady, loadOrderSwitch])
+  );
+
+  const applyAccepting = async (next: boolean) => {
+    if (toggleBusyRef.current) return;
+    toggleBusyRef.current = true;
+    setTogglingOrders(true);
+    // แสดงผลทันที แล้วย้อนกลับถ้า server ไม่รับ
+    setOrderSwitch((prev) => (prev ? { ...prev, accepting: next } : prev));
+    const res = await updateSellerStore({ accepting_orders: next });
+    toggleBusyRef.current = false;
+    if (!mountedRef.current) return;
+    setTogglingOrders(false);
+    if (res.success) {
+      setOrderSwitch({
+        accepting: res.data.accepting_orders,
+        blockReason: res.data.order_block_reason,
+        hasHours: res.data.opening_hours !== null,
+      });
+    } else {
+      setOrderSwitch((prev) => (prev ? { ...prev, accepting: !next } : prev));
+      Alert.alert(next ? 'เปิดรับออเดอร์ไม่สำเร็จ' : 'พักร้านไม่สำเร็จ', res.message);
+    }
+  };
+
+  const onToggleAccepting = (next: boolean) => {
+    if (toggleBusyRef.current) return;
+    if (next) {
+      applyAccepting(true);
+      return;
+    }
+    Alert.alert('พักรับออเดอร์?', 'ลูกค้าจะยังเห็นร้าน แต่สั่งซื้อไม่ได้จนกว่าจะเปิดอีกครั้ง', [
+      { text: 'ยกเลิก', style: 'cancel' },
+      { text: 'พักร้าน', style: 'destructive', onPress: () => applyAccepting(false) },
+    ]);
+  };
+
   const onRefresh = async () => {
     setRefreshing(true);
-    await load();
+    await Promise.all([load(), state.kind === 'ready' ? loadOrderSwitch() : Promise.resolve()]);
     if (mountedRef.current) setRefreshing(false);
   };
 
@@ -402,6 +469,38 @@ export default function MerchantScreen() {
               </View>
             </HeroCard>
 
+            {/* ทางลัดพักร้าน / เปิดรับออเดอร์ */}
+            {!!orderSwitch && (
+              <Card3D padding={spacing.md} shadow="sm" style={styles.warning}>
+                <ToggleRow
+                  icon={orderSwitch.accepting ? 'storefront' : 'pause'}
+                  title={orderSwitch.accepting ? 'เปิดรับออเดอร์อยู่' : 'พักร้านอยู่'}
+                  description={
+                    orderSwitch.blockReason
+                      ? `ตอนนี้ลูกค้ายังสั่งไม่ได้: ${orderSwitch.blockReason}`
+                      : orderSwitch.accepting
+                        ? orderSwitch.hasHours
+                          ? 'รับออเดอร์ตามเวลาเปิด-ปิดที่ตั้งไว้'
+                          : 'รับออเดอร์ตลอด 24 ชม.'
+                        : 'ลูกค้าเห็นร้านแต่สั่งซื้อไม่ได้'
+                  }
+                  value={orderSwitch.accepting}
+                  onValueChange={onToggleAccepting}
+                  disabled={togglingOrders}
+                  tone={orderSwitch.accepting ? 'success' : 'danger'}
+                  style={styles.switchRow}
+                />
+                <Button3D
+                  title="ตั้งเวลาเปิด-ปิด"
+                  icon="clock"
+                  size="sm"
+                  variant="ghost"
+                  style={styles.warningCta}
+                  onPress={() => router.push('/merchant/store-settings' as never)}
+                />
+              </Card3D>
+            )}
+
             {store?.rider_delivery_enabled && !store.has_pickup_location && (
               <Card3D padding={spacing.md} shadow="sm" style={styles.warning}>
                 <View style={styles.warningRow}>
@@ -554,6 +653,10 @@ export default function MerchantScreen() {
 }
 
 const styles = StyleSheet.create({
+  switchRow: {
+    borderTopWidth: 0,
+    paddingTop: 0,
+  },
   flex: {
     flex: 1,
   },

@@ -291,15 +291,26 @@ class ServiceBookingController extends Controller
                 return redirect()->route('tpix-pay.show', $quote->reference);
             }
 
-            // ชำระเงิน
-            $this->bookingService->processPayment($booking, $validated['payment_method']);
+            // ชำระเงิน — ไม่ผ่าน = ปิดการจองที่ยังไม่จ่ายทิ้ง (ไม่ให้ค้างทุกครั้งที่ลูกค้าลองใหม่)
+            try {
+                $this->bookingService->processPayment($booking, $validated['payment_method']);
+            } catch (\Exception $e) {
+                try {
+                    $booking->fresh()?->cancel('ชำระเงินไม่สำเร็จ: '.$e->getMessage(), 'system');
+                } catch (\Throwable) {
+                }
 
-            // มอบหมาย provider อัตโนมัติ
-            $this->bookingService->assignProvider($booking);
+                throw $e;
+            }
+
+            // มอบหมาย provider อัตโนมัติ — ตัดเงินแล้ว ห้ามตอบว่าผิดพลาด (เดิมหาช่างไม่เจอ = error → ลูกค้าจองซ้ำ จ่ายซ้ำ)
+            $assigned = $this->bookingService->tryAssignProvider($booking);
 
             return redirect()
                 ->route('user.bookings.show', $booking)
-                ->with('success', 'จองบริการสำเร็จ! กำลังแจ้งเตือนผู้ให้บริการ');
+                ->with('success', $assigned
+                    ? 'จองบริการสำเร็จ! กำลังแจ้งเตือนผู้ให้บริการ'
+                    : 'จองบริการสำเร็จ! กำลังหาผู้ให้บริการที่ว่างใกล้คุณ ถ้าไม่มีผู้รับงาน ระบบคืนเงินให้อัตโนมัติ');
         } catch (\Exception $e) {
             return redirect()
                 ->back()

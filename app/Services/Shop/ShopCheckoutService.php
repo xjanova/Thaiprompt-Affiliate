@@ -211,7 +211,21 @@ class ShopCheckoutService
         // 4) แบ่งตามร้าน + ค่าส่ง
         $groups = $this->carts->buildGroups($lines, $address, $deliveryMethod);
 
+        // 🕘 (2026-11-19) ร้านพัก/นอกเวลาเปิด → สั่งไม่ได้ (บอกชื่อร้าน + เวลาเปิดครั้งถัดไป)
+        $storeIds = collect($groups)->pluck('store_id')->filter()->unique()->all();
+        $storesById = $storeIds ? \App\Models\VendorStore::whereIn('id', $storeIds)->get()->keyBy('id') : collect();
+
         foreach ($groups as $group) {
+            $groupStore = $storesById->get($group['store_id'] ?? null);
+            if ($groupStore && ($reason = $groupStore->orderBlockReason())) {
+                throw ShopException::make(
+                    ShopException::STORE_CLOSED,
+                    "ร้าน {$group['store_name']}: {$reason}",
+                    422,
+                    ['store_id' => $group['store_id']]
+                );
+            }
+
             if ($deliveryMethod === 'rider' && $group['has_physical'] && ! $group['rider']['available']) {
                 throw ShopException::make(
                     ShopException::RIDER_NOT_AVAILABLE,

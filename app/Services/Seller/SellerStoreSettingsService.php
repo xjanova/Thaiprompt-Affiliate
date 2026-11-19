@@ -38,6 +38,8 @@ class SellerStoreSettingsService
         'enable_cod', 'enable_reviews',
         'rider_delivery_enabled', 'pickup_address', 'pickup_latitude', 'pickup_longitude',
         'vat_registered',
+        // 🕘 (2026-11-19) พักร้าน + เวลาเปิด-ปิด
+        'accepting_orders', 'opening_hours', 'closed_message',
     ];
 
     /**
@@ -74,6 +76,14 @@ class SellerStoreSettingsService
             'pickup_latitude' => 'sometimes|nullable|numeric|between:-90,90|required_with:pickup_longitude',
             'pickup_longitude' => 'sometimes|nullable|numeric|between:-180,180|required_with:pickup_latitude',
             'vat_registered' => 'sometimes|boolean',
+            'accepting_orders' => 'sometimes|boolean',
+            'closed_message' => 'sometimes|nullable|string|max:255',
+            // null = เปิดตลอด · {mon:{open,from,to}, ...}
+            'opening_hours' => 'sometimes|nullable|array',
+            'opening_hours.*' => 'array',
+            'opening_hours.*.open' => 'sometimes|boolean',
+            'opening_hours.*.from' => ['sometimes', 'nullable', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
+            'opening_hours.*.to' => ['sometimes', 'nullable', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
         ];
     }
 
@@ -116,6 +126,10 @@ class SellerStoreSettingsService
             'pickup_longitude.numeric' => 'พิกัดจุดรับของไม่ถูกต้อง',
             'pickup_address.max' => 'รายละเอียดจุดรับของต้องไม่เกิน 500 ตัวอักษร',
             '*.boolean' => 'ค่าสวิตช์ไม่ถูกต้อง',
+            'opening_hours.array' => 'รูปแบบเวลาเปิด-ปิดไม่ถูกต้อง',
+            'opening_hours.*.from.regex' => 'เวลาเปิดต้องเป็นรูปแบบ ชั่วโมง:นาที เช่น 08:00',
+            'opening_hours.*.to.regex' => 'เวลาปิดต้องเป็นรูปแบบ ชั่วโมง:นาที เช่น 20:00',
+            'closed_message.max' => 'ข้อความแจ้งลูกค้าต้องไม่เกิน 255 ตัวอักษร',
             'store_logo.required' => 'กรุณาเลือกรูปโลโก้',
             'store_logo.image' => 'โลโก้ต้องเป็นไฟล์รูปภาพ',
             'store_logo.mimes' => 'โลโก้ต้องเป็น JPG, PNG, WebP หรือ GIF',
@@ -173,7 +187,14 @@ class SellerStoreSettingsService
     {
         $data = array_intersect_key($data, array_flip(self::EDITABLE));
 
-        foreach (['enable_cod', 'enable_reviews', 'rider_delivery_enabled', 'vat_registered'] as $flag) {
+        if (array_key_exists('opening_hours', $data)) {
+            $data['opening_hours'] = \App\Support\Shop\StoreHours::normalize($data['opening_hours']);
+        }
+        if (array_key_exists('closed_message', $data) && is_string($data['closed_message'])) {
+            $data['closed_message'] = trim($data['closed_message']) === '' ? null : trim($data['closed_message']);
+        }
+
+        foreach (['enable_cod', 'enable_reviews', 'rider_delivery_enabled', 'vat_registered', 'accepting_orders'] as $flag) {
             if (array_key_exists($flag, $data)) {
                 $data[$flag] = (bool) $data[$flag];
             }
@@ -294,6 +315,10 @@ class SellerStoreSettingsService
             'pickup_longitude' => $store->pickup_longitude !== null ? (float) $store->pickup_longitude : null,
             'has_pickup_location' => $store->hasPickupLocation(),
             'vat_registered' => (bool) $store->vat_registered,
+            'accepting_orders' => $store->accepting_orders !== false,
+            'opening_hours' => \App\Support\Shop\StoreHours::normalize($store->opening_hours),
+            'closed_message' => $store->closed_message,
+            'order_block_reason' => $store->orderBlockReason(),
             'logo_url' => ShopPresenter::imageUrl($store->getRawOriginal('store_logo')),
             'banner_url' => ShopPresenter::imageUrl($store->getRawOriginal('store_banner')),
             'status' => $store->status,

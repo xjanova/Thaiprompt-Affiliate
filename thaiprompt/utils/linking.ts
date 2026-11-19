@@ -105,6 +105,8 @@ export const INTERNAL_ROUTE_PREFIXES = [
   '/ekyc',
   '/taladsod',
   '/merchant',
+  '/services',
+  '/provider',
   '/tarot',
   '/privacy',
   '/terms',

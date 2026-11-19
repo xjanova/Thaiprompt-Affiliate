@@ -15,6 +15,7 @@ import { Text } from '@/components/ui/Text';
 import { router, useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuthStore } from '@/stores/authStore';
+import { isFeatureEnabled } from '@/config/appConfig';
 import { useTheme, spacing, radii, typography, toneColors, type Tone } from '@/theme';
 import {
   BannerSlider,
@@ -729,6 +730,14 @@ export default function RiderScreen() {
             title="ตั้งค่าไรเดอร์"
             caption="ยานพาหนะ งานที่อยากรับ"
             onPress={() => router.push('/rider-settings' as never)}
+          />
+        )}
+        {isFeatureEnabled('SERVICES_ENABLED') && (
+          <ActionTile
+            icon="gear-six"
+            title="รับงานช่าง/บริการด้วย"
+            caption="ซ่อมแอร์ ไฟ ประปา แม่บ้าน นวด"
+            onPress={() => router.push('/provider' as never)}
           />
         )}
       </View>

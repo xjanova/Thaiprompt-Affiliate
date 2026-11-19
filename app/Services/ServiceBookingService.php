@@ -293,168 +293,206 @@ class ServiceBookingService
     }
 
     /**
-     * มอบหมายผู้ให้บริการ
+     * มอบหมายผู้ให้บริการ (ล็อกแถว · เช็คสถานะ · รับงานอัตโนมัติถ้าช่างเปิดไว้)
      *
-     * @throws \Exception
+     * ระบุ $provider = admin เลือกเอง (ย้ายงานที่ยังรอช่างตอบไปให้คนอื่นได้ด้วย)
+     *
+     * @throws \Exception หาช่างไม่ได้ / งานไม่อยู่ในสถานะที่มอบหมายได้
      */
     public function assignProvider(
         ServiceBooking $booking,
         ?ServiceProvider $provider = null,
         int $responseMinutes = 15
     ): bool {
-        return DB::transaction(function () use ($booking, $provider, $responseMinutes) {
-            // ถ้าไม่ระบุ provider ให้หาอัตโนมัติ
+        $manual = $provider !== null;
+
+        [$locked, $provider] = DB::transaction(function () use ($booking, $provider, $responseMinutes, $manual) {
+            $locked = ServiceBooking::whereKey($booking->id)->lockForUpdate()->first();
+
+            // 🛡️ มอบหมายได้เฉพาะงานที่จ่ายแล้วและยังหาช่างอยู่ (กันมอบงานที่ยกเลิก/มีช่างรับแล้ว)
+            $allowed = $manual
+                ? array_merge(ServiceBooking::SEARCHING_PROVIDER_STATUSES, ServiceBooking::AWAITING_PROVIDER_STATUSES)
+                : ServiceBooking::SEARCHING_PROVIDER_STATUSES;
+            if (! $locked || $locked->payment_status !== 'paid' || ! in_array($locked->status, $allowed, true)) {
+                throw new \Exception('งานนี้ไม่อยู่ในสถานะที่มอบหมายช่างได้');
+            }
+
             if (! $provider) {
-                $provider = $this->findAvailableProvider($booking);
+                $provider = $this->findAvailableProvider($locked, 10, $this->providersWhoDeclined($locked));
 
                 if (! $provider) {
                     throw new \Exception('ไม่พบผู้ให้บริการที่พร้อมรับงาน');
                 }
             }
 
-            // ตรวจสอบว่า provider พร้อมรับงานหรือไม่
-            if (! $provider->isAvailable()) {
+            // ล็อกช่างด้วย กัน 2 งานได้ช่างคนเดียวกันพร้อมกัน
+            $provider = ServiceProvider::whereKey($provider->id)->lockForUpdate()->first();
+            if (! $provider || ! $provider->isAvailable()) {
                 throw new \Exception('ผู้ให้บริการไม่พร้อมรับงานในขณะนี้');
             }
 
-            // มอบหมายและแจ้งเตือน
-            $booking->notifyProvider($provider, $responseMinutes);
+            // admin ย้ายงานที่ยังรอช่างเดิมตอบ → ปล่อยช่างเดิมให้ว่าง
+            if ($locked->provider_id && (int) $locked->provider_id !== (int) $provider->id
+                && in_array($locked->status, ServiceBooking::AWAITING_PROVIDER_STATUSES, true)) {
+                $locked->provider?->setAvailable();
+            }
 
-            // ส่ง notification
-            $results = $this->notificationService->notifyNewBooking($booking, $provider);
-
-            // ตั้งเวลา provider เป็น busy
+            $locked->notifyProvider($provider, $responseMinutes);
             $provider->setBusy();
 
             Log::info('Provider assigned', [
-                'booking_id' => $booking->id,
+                'booking_id' => $locked->id,
                 'provider_id' => $provider->id,
-                'notification_results' => $results,
+                'manual' => $manual,
             ]);
 
-            return true;
+            return [$locked, $provider];
         });
+
+        $booking->refresh();
+
+        // แจ้งเตือนนอกธุรกรรม — ส่งไม่ออกต้องไม่ย้อนการมอบหมาย
+        try {
+            $this->notificationService->notifyNewBooking($locked, $provider);
+        } catch (\Throwable $e) {
+            Log::warning('Service booking: notify provider failed', ['booking_id' => $locked->id, 'error' => $e->getMessage()]);
+        }
+
+        // ช่างเปิดรับงานอัตโนมัติ → รับเลย
+        if ($provider->auto_accept_bookings) {
+            try {
+                $this->acceptBooking($booking, 'รับงานอัตโนมัติ');
+                $booking->refresh();
+            } catch (\Throwable $e) {
+                Log::warning('Service booking: auto-accept failed', ['booking_id' => $booking->id, 'error' => $e->getMessage()]);
+            }
+        }
+
+        return true;
     }
 
     /**
-     * หาผู้ให้บริการที่พร้อมรับงาน
+     * มอบหมายช่างแบบไม่โยน exception — ใช้หลังตัดเงินแล้ว
      *
-     * Algorithm:
-     * 1. กรองเฉพาะ Provider ที่ active และ available
-     * 2. กรองตาม Service Category (Provider ต้องให้บริการในหมวดหมู่นั้น)
-     * 3. กรองตามพื้นที่ให้บริการ (Service Area)
-     * 4. คำนวณคะแนนจาก:
-     *    - ระยะทาง (ยิ่งใกล้ยิ่งดี) - weight 40%
-     *    - Rating (ยิ่งสูงยิ่งดี) - weight 30%
-     *    - Response Rate (ยิ่งสูงยิ่งดี) - weight 20%
-     *    - Auto-accept enabled (bonus) - weight 10%
-     * 5. เรียงตามคะแนนสูงสุด
-     *
-     * @param  int  $maxProviders  จำนวน providers สูงสุดที่จะค้นหา
+     * 🐛 เดิมจองสำเร็จ+ตัดเงินแล้ว แต่หาช่างไม่เจอ → API ตอบ 400 "ผิดพลาด" ลูกค้ากดจองซ้ำ = ตัดเงินซ้ำ
+     *    ตอนนี้งานค้างที่สถานะ paid ให้ service-bookings:dispatch หาช่างซ้ำทุกนาที (หาไม่ได้ในเวลาที่กำหนด = ยกเลิก+คืนเงิน)
      */
-    protected function findAvailableProvider(ServiceBooking $booking, int $maxProviders = 10): ?ServiceProvider
+    public function tryAssignProvider(ServiceBooking $booking): bool
     {
-        // ดึงตำแหน่งลูกค้า
-        $customerLocation = $booking->locations()->where('type', 'service_location')->first();
-        $service = $booking->service;
+        try {
+            return $this->assignProvider($booking);
+        } catch (\Throwable $e) {
+            Log::info('Service booking: no provider yet, will retry', [
+                'booking_id' => $booking->id,
+                'reason' => $e->getMessage(),
+            ]);
 
-        // Query providers พื้นฐาน
-        $query = ServiceProvider::query()
-            ->where('status', 'available')
-            ->where('is_active', true)
-            ->where('verification_status', 'approved');
+            return false;
+        }
+    }
 
-        // กรองตาม Service Category (ถ้ามี)
-        if ($service && $service->category_id) {
-            $query->whereHas('categories', function ($q) use ($service) {
-                $q->where('service_categories.id', $service->category_id);
-            });
+    /**
+     * ช่างที่ปฏิเสธ/ไม่ตอบงานนี้ไปแล้ว → ไม่ส่งงานซ้ำให้คนเดิม
+     *
+     * @return array<int>
+     */
+    public function providersWhoDeclined(ServiceBooking $booking): array
+    {
+        return \App\Models\ServiceBookingAction::where('booking_id', $booking->id)
+            ->where('action', 'rejected')
+            ->whereNotNull('provider_id')
+            ->pluck('provider_id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * รอบหาช่าง (เรียกทุกนาทีจาก service-bookings:dispatch)
+     *
+     * 1. งานที่ช่างไม่ตอบเกินกำหนด → นับเป็นปฏิเสธ คืนสถานะช่าง แล้วหาช่างคนถัดไป
+     * 2. งานที่จ่ายแล้ว/ช่างปฏิเสธ → หาช่างใหม่
+     * 3. หาช่างไม่ได้นานเกิน $giveUpMinutes (หรือเลยเวลานัด) → ยกเลิกโดยระบบ + คืนเงิน + แจ้งลูกค้า
+     *
+     * @return array{expired: int, assigned: int, cancelled: int}
+     */
+    public function dispatchPendingBookings(int $giveUpMinutes = 30): array
+    {
+        $stats = ['expired' => 0, 'assigned' => 0, 'cancelled' => 0];
+
+        $expired = ServiceBooking::whereIn('status', ServiceBooking::AWAITING_PROVIDER_STATUSES)
+            ->whereNotNull('provider_response_deadline')
+            ->where('provider_response_deadline', '<', now())
+            ->limit(100)
+            ->get();
+
+        foreach ($expired as $booking) {
+            try {
+                $timedOut = DB::transaction(function () use ($booking) {
+                    $locked = ServiceBooking::whereKey($booking->id)->lockForUpdate()->first();
+                    if (! $locked || ! $locked->isAwaitingProvider()) {
+                        return false;
+                    }
+                    $locked->rejectByProvider('ไม่ตอบรับงานภายในเวลาที่กำหนด');
+                    $locked->provider?->setAvailable();
+
+                    return true;
+                });
+                $stats['expired'] += $timedOut ? 1 : 0;
+            } catch (\Throwable $e) {
+                Log::warning('Service dispatch: expire failed', ['booking_id' => $booking->id, 'error' => $e->getMessage()]);
+            }
         }
 
-        // กรองตามพื้นที่ให้บริการ (ถ้ามีตำแหน่งลูกค้า)
-        if ($customerLocation) {
-            // หา providers ที่ให้บริการในพื้นที่นั้น
-            $query->where(function ($q) use ($customerLocation) {
-                $q->whereHas('areas', function ($areaQuery) use ($customerLocation) {
-                    // ตรวจสอบว่าอยู่ในรัศมีของ service area
-                    $areaQuery->whereRaw(
-                        'ST_Distance_Sphere(
-                            POINT(longitude, latitude),
-                            POINT(?, ?)
-                        ) <= radius_km * 1000',
-                        [$customerLocation->longitude, $customerLocation->latitude]
-                    );
-                })
-                // หรือ provider ที่ให้บริการทุกพื้นที่
-                    ->orWhere('service_all_areas', true);
-            });
+        $searching = ServiceBooking::whereIn('status', ServiceBooking::SEARCHING_PROVIDER_STATUSES)
+            ->where('payment_status', 'paid')
+            ->oldest()
+            ->limit(100)
+            ->get();
+
+        foreach ($searching as $booking) {
+            if ($this->tryAssignProvider($booking)) {
+                $stats['assigned']++;
+
+                continue;
+            }
+
+            // นัดล่วงหน้าหลายชั่วโมง → หาต่อไปจนใกล้เวลานัด (ช่างอาจออนไลน์ทีหลัง) · นัดใกล้/ทันที → เลิกหาเมื่อครบ $giveUpMinutes
+            $soon = ! $booking->scheduled_at || $booking->scheduled_at->lt(now()->addMinutes(60));
+            $tooLong = $soon && $booking->created_at && $booking->created_at->lt(now()->subMinutes($giveUpMinutes));
+            $pastSchedule = $booking->scheduled_at && $booking->scheduled_at->lt(now());
+
+            if ($tooLong || $pastSchedule) {
+                try {
+                    $this->cancelBooking($booking, 'ขออภัย ยังไม่มีผู้ให้บริการว่างในพื้นที่ ระบบคืนเงินให้แล้ว', 'system');
+                    $stats['cancelled']++;
+                } catch (\Throwable $e) {
+                    Log::warning('Service dispatch: auto-cancel failed', ['booking_id' => $booking->id, 'error' => $e->getMessage()]);
+                }
+            }
         }
 
-        // ดึง providers ที่ผ่านเกณฑ์
-        $providers = $query->limit($maxProviders)->get();
+        return $stats;
+    }
 
-        if ($providers->isEmpty()) {
+    /**
+     * หาผู้ให้บริการที่ดีที่สุด 1 คนสำหรับงานนี้
+     *
+     * @param  array<int>  $excludeIds  ช่างที่ปฏิเสธ/ไม่ตอบงานนี้ไปแล้ว
+     */
+    protected function findAvailableProvider(ServiceBooking $booking, int $maxProviders = 10, array $excludeIds = []): ?ServiceProvider
+    {
+        $best = $this->rankProviders($booking, $maxProviders, $excludeIds)->first();
+
+        if (! $best) {
             Log::info('No available providers found', [
                 'booking_id' => $booking->id,
                 'service_id' => $booking->service_id,
             ]);
-
-            return null;
         }
 
-        // คำนวณคะแนนและเรียงลำดับ
-        $scoredProviders = $providers->map(function ($provider) use ($customerLocation) {
-            $score = 0;
-
-            // 1. Distance Score (40%) - ยิ่งใกล้ยิ่งดี
-            if ($customerLocation && $provider->current_latitude && $provider->current_longitude) {
-                $distance = $this->calculateDistanceHaversine(
-                    $provider->current_latitude,
-                    $provider->current_longitude,
-                    $customerLocation->latitude,
-                    $customerLocation->longitude
-                );
-
-                // แปลงระยะทางเป็นคะแนน (0-10 km = 100-0 คะแนน)
-                $distanceScore = max(0, 100 - ($distance * 10));
-                $score += $distanceScore * 0.4;
-            } else {
-                // ไม่มีตำแหน่ง ให้คะแนนกลาง
-                $score += 50 * 0.4;
-            }
-
-            // 2. Rating Score (30%)
-            $rating = $provider->average_rating ?? 3.0;
-            $ratingScore = ($rating / 5) * 100;
-            $score += $ratingScore * 0.3;
-
-            // 3. Response Rate Score (20%)
-            $responseRate = $provider->response_rate ?? 50;
-            $score += $responseRate * 0.2;
-
-            // 4. Auto-accept Bonus (10%)
-            if ($provider->auto_accept_bookings) {
-                $score += 100 * 0.1;
-            }
-
-            return [
-                'provider' => $provider,
-                'score' => $score,
-                'distance' => $distance ?? null,
-            ];
-        });
-
-        // เรียงตามคะแนนสูงสุด
-        $sorted = $scoredProviders->sortByDesc('score');
-
-        Log::info('Found available providers', [
-            'booking_id' => $booking->id,
-            'providers_count' => $sorted->count(),
-            'top_provider_id' => $sorted->first()['provider']->id ?? null,
-            'top_score' => $sorted->first()['score'] ?? null,
-        ]);
-
-        return $sorted->first()['provider'] ?? null;
+        return $best['provider'] ?? null;
     }
 
     /**
@@ -462,116 +500,173 @@ class ServiceBookingService
      */
     public function findAvailableProviders(ServiceBooking $booking, int $limit = 5): \Illuminate\Support\Collection
     {
-        // ใช้ logic เดียวกับ findAvailableProvider แต่คืนหลายคน
+        return $this->rankProviders($booking, $limit)->pluck('provider');
+    }
+
+    /**
+     * จัดอันดับช่างที่รับงานนี้ได้
+     *
+     * 🐛 เดิมใช้ SQL ST_Distance_Sphere กับคอลัมน์ที่ไม่มีจริง (service_areas.latitude/longitude/radius_km,
+     *    service_providers.service_all_areas) → ทุกการจองที่มีพิกัดลูกค้า SQL พัง หาช่างไม่เคยได้
+     *    ตอนนี้กรองพื้นที่ด้วย PHP (haversine) จากคอลัมน์จริง center_latitude/center_longitude
+     *
+     * เกณฑ์:
+     * 1. active + available + อนุมัติแล้ว + ให้บริการหมวดของงาน
+     * 2. อยู่ในพื้นที่: พื้นที่ที่ช่างเลือก (จุดศูนย์กลาง + radius_km) หรือ service_all_areas
+     *    (นับจากตำแหน่งล่าสุดของช่างภายใน max_distance_km) — ช่างที่ไม่มีพิกัดเลยแต่เลือกพื้นที่ไว้ ถือว่าผ่านตามพื้นที่
+     * 3. คะแนน: ระยะทาง 40% · คะแนนรีวิว 30% · อัตรารับงาน 20% · รับงานอัตโนมัติ 10%
+     *
+     * @param  array<int>  $excludeIds
+     * @return \Illuminate\Support\Collection<int, array{provider: ServiceProvider, score: float, distance: float|null}>
+     */
+    protected function rankProviders(ServiceBooking $booking, int $limit = 10, array $excludeIds = []): \Illuminate\Support\Collection
+    {
         $customerLocation = $booking->locations()->where('type', 'service_location')->first();
         $service = $booking->service;
+        $custLat = $customerLocation ? (float) $customerLocation->latitude : null;
+        $custLng = $customerLocation ? (float) $customerLocation->longitude : null;
+        $hasCustomer = $customerLocation && ($custLat != 0.0 || $custLng != 0.0);
 
         $query = ServiceProvider::query()
             ->where('status', 'available')
             ->where('is_active', true)
-            ->where('verification_status', 'approved');
+            ->where('verification_status', 'approved')
+            // ลูกค้าจองงานกับตัวเองไม่ได้
+            ->where('user_id', '!=', $booking->user_id)
+            ->with('areas');
 
-        // กรองตาม Service Category
+        if ($excludeIds !== []) {
+            $query->whereNotIn('id', $excludeIds);
+        }
+
         if ($service && $service->category_id) {
-            $query->whereHas('categories', function ($q) use ($service) {
-                $q->where('service_categories.id', $service->category_id);
-            });
+            $query->whereHas('categories', fn ($q) => $q->where('service_categories.id', $service->category_id));
         }
 
-        // กรองตามพื้นที่ให้บริการ
-        if ($customerLocation) {
-            $query->where(function ($q) use ($customerLocation) {
-                $q->whereHas('areas', function ($areaQuery) use ($customerLocation) {
-                    $areaQuery->whereRaw(
-                        'ST_Distance_Sphere(
-                            POINT(longitude, latitude),
-                            POINT(?, ?)
-                        ) <= radius_km * 1000',
-                        [$customerLocation->longitude, $customerLocation->latitude]
+        // ดึงมาเผื่อกรองพื้นที่ใน PHP (ช่างต่อหมวดมีไม่มาก)
+        $providers = $query->limit(max($limit * 20, 200))->get();
+
+        return $providers
+            ->map(function (ServiceProvider $provider) use ($hasCustomer, $custLat, $custLng) {
+                $distance = null;
+                if ($hasCustomer && $provider->current_latitude && $provider->current_longitude) {
+                    $distance = $this->calculateDistanceHaversine(
+                        (float) $provider->current_latitude,
+                        (float) $provider->current_longitude,
+                        $custLat,
+                        $custLng
                     );
-                })->orWhere('service_all_areas', true);
-            });
-        }
+                }
 
-        $providers = $query->limit($limit * 2)->get();
+                if ($hasCustomer && ! $this->providerCoversLocation($provider, $custLat, $custLng, $distance)) {
+                    return null;
+                }
 
-        // คำนวณคะแนนและเรียงลำดับ
-        return $providers->map(function ($provider) use ($customerLocation) {
-            $distance = null;
-            $score = 0;
+                $score = $distance !== null ? max(0, 100 - ($distance * 10)) * 0.4 : 50 * 0.4;
+                $rating = (float) ($provider->rating ?: 3.0);
+                $score += (($rating / 5) * 100) * 0.3;
+                $score += (float) ($provider->acceptance_rate ?? 50) * 0.2;
+                if ($provider->auto_accept_bookings) {
+                    $score += 100 * 0.1;
+                }
 
-            if ($customerLocation && $provider->current_latitude && $provider->current_longitude) {
-                $distance = $this->calculateDistanceHaversine(
-                    $provider->current_latitude,
-                    $provider->current_longitude,
-                    $customerLocation->latitude,
-                    $customerLocation->longitude
-                );
-                $distanceScore = max(0, 100 - ($distance * 10));
-                $score += $distanceScore * 0.4;
-            } else {
-                $score += 50 * 0.4;
-            }
-
-            $rating = $provider->average_rating ?? 3.0;
-            $score += (($rating / 5) * 100) * 0.3;
-            $score += ($provider->response_rate ?? 50) * 0.2;
-
-            if ($provider->auto_accept_bookings) {
-                $score += 100 * 0.1;
-            }
-
-            return [
-                'provider' => $provider,
-                'score' => $score,
-                'distance' => $distance,
-            ];
-        })
+                return ['provider' => $provider, 'score' => $score, 'distance' => $distance];
+            })
+            ->filter()
             ->sortByDesc('score')
             ->take($limit)
-            ->pluck('provider');
+            ->values();
+    }
+
+    /**
+     * ช่างคนนี้ครอบคลุมพิกัดลูกค้าไหม
+     */
+    protected function providerCoversLocation(ServiceProvider $provider, float $lat, float $lng, ?float $providerDistance): bool
+    {
+        $maxKm = (float) ($provider->max_distance_km ?: 20);
+
+        // รับงานทุกพื้นที่ → วัดจากตำแหน่งช่าง (ไม่มีพิกัดช่าง = ให้ผ่าน เพราะเลือกรับทุกที่เอง)
+        if ($provider->service_all_areas) {
+            return $providerDistance === null || $providerDistance <= $maxKm;
+        }
+
+        // พื้นที่ที่ช่างเลือก: อยู่ในรัศมีของพื้นที่ใดพื้นที่หนึ่ง
+        foreach ($provider->areas as $area) {
+            if ($area->center_latitude === null || $area->center_longitude === null) {
+                continue;
+            }
+            $radius = (float) ($area->radius_km ?? 15) ?: 15;
+            $d = $this->calculateDistanceHaversine((float) $area->center_latitude, (float) $area->center_longitude, $lat, $lng);
+            if ($d <= $radius) {
+                return true;
+            }
+        }
+
+        // ไม่ได้เลือกพื้นที่ที่มีพิกัดไว้เลย → ใช้ระยะจากตำแหน่งช่างแทน
+        $hasGeoArea = $provider->areas->contains(fn ($a) => $a->center_latitude !== null && $a->center_longitude !== null);
+
+        if ($hasGeoArea) {
+            return false;
+        }
+
+        // มีพิกัดช่าง → ต้องอยู่ในระยะ · ไม่มีพิกัดช่าง → ผ่านเฉพาะช่างที่เลือกพื้นที่ไว้ (พื้นที่นั้นไม่มีจุดศูนย์กลาง)
+        return $providerDistance !== null
+            ? $providerDistance <= $maxKm
+            : $provider->areas->isNotEmpty();
     }
 
     /**
      * Provider รับงาน
      */
-    public function acceptBooking(ServiceBooking $booking, ?string $notes = null): bool
+    public function acceptBooking(ServiceBooking $booking, ?string $notes = null, ?int $providerId = null): bool
     {
-        return DB::transaction(function () use ($booking, $notes) {
-            // รับงาน
-            $booking->acceptByProvider($notes);
-
-            // ส่ง notification ให้ลูกค้า
-            // 🔔 แจ้งลูกค้า + push (เดิมเรียก sendInAppNotification ที่เป็น protected + รับ ServiceProvider → Error ทุกครั้ง)
-            $this->notificationService->pushToCustomer($booking, 'booking_accepted');
-
-            return true;
+        DB::transaction(function () use ($booking, $notes, $providerId) {
+            // 🛡️ ล็อกแถว → กดรับซ้ำ/ลูกค้ายกเลิกพร้อมกัน ไม่ทำให้สถานะเพี้ยน (state guard อยู่ใน model)
+            $locked = ServiceBooking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
+            $this->assertOwnedBy($locked, $providerId);
+            $locked->acceptByProvider($notes);
         });
+
+        $booking->refresh();
+
+        // 🔔 แจ้งลูกค้า + push นอกธุรกรรม (ส่งไม่ออกต้องไม่ย้อนการรับงาน)
+        $this->notificationService->pushToCustomer($booking, 'booking_accepted');
+
+        return true;
     }
 
     /**
      * Provider ปฏิเสธงาน
      */
-    public function rejectBooking(ServiceBooking $booking, string $reason): bool
+    public function rejectBooking(ServiceBooking $booking, string $reason, ?int $providerId = null): bool
     {
-        return DB::transaction(function () use ($booking, $reason) {
-            // ปฏิเสธงาน
-            $booking->rejectByProvider($reason);
+        DB::transaction(function () use ($booking, $reason, $providerId) {
+            $locked = ServiceBooking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
+            $this->assertOwnedBy($locked, $providerId);
+            $locked->rejectByProvider($reason);
 
             // ปลดล็อค provider
-            if ($booking->provider) {
-                $booking->provider->setAvailable();
-            }
-
-            // ส่ง notification ให้ลูกค้า
-            // 🔔 แจ้งลูกค้า + push (เดิมเรียก sendInAppNotification ที่เป็น protected + รับ ServiceProvider → Error ทุกครั้ง)
-            $this->notificationService->pushToCustomer($booking, 'booking_rejected');
-
-            // TODO: หา provider ใหม่อัตโนมัติ
-            // $this->assignProvider($booking);
-
-            return true;
+            $locked->provider?->setAvailable();
         });
+
+        $booking->refresh();
+
+        // 🔔 แจ้งลูกค้า ("กำลังหาผู้ให้บริการใหม่") แล้วหาช่างคนถัดไปทันที (ตัดช่างคนนี้ออกแล้ว)
+        // หาไม่ได้ตอนนี้ → service-bookings:dispatch ลองซ้ำทุกนาที จนครบเวลาแล้วคืนเงิน
+        $this->notificationService->pushToCustomer($booking, 'booking_rejected');
+        $this->tryAssignProvider($booking);
+
+        return true;
+    }
+
+    /**
+     * 🛡️ ตรวจใต้ lock ว่างานยังเป็นของช่างคนที่กด (แอดมินอาจโยกงานให้ช่างอื่นระหว่างทาง)
+     */
+    protected function assertOwnedBy(ServiceBooking $locked, ?int $providerId): void
+    {
+        if ($providerId !== null && (int) $locked->provider_id !== $providerId) {
+            throw new \Exception('งานนี้ถูกมอบให้ผู้ให้บริการคนอื่นแล้ว');
+        }
     }
 
     /**
@@ -579,15 +674,16 @@ class ServiceBookingService
      */
     public function startJourney(ServiceBooking $booking): bool
     {
-        return DB::transaction(function () use ($booking) {
-            $booking->startJourney();
-
-            // ส่ง notification
-            // 🔔 แจ้งลูกค้า + push (เดิมเรียก sendInAppNotification ที่เป็น protected + รับ ServiceProvider → Error ทุกครั้ง)
-            $this->notificationService->pushToCustomer($booking, 'provider_on_way');
-
-            return true;
+        DB::transaction(function () use ($booking) {
+            ServiceBooking::whereKey($booking->id)->lockForUpdate()->firstOrFail()->startJourney();
         });
+
+        $booking->refresh();
+
+        // 🔔 แจ้งลูกค้า + push
+        $this->notificationService->pushToCustomer($booking, 'provider_on_way');
+
+        return true;
     }
 
     /**
@@ -595,11 +691,13 @@ class ServiceBookingService
      */
     public function startService(ServiceBooking $booking): bool
     {
-        return DB::transaction(function () use ($booking) {
-            $booking->startService();
-
-            return true;
+        DB::transaction(function () use ($booking) {
+            ServiceBooking::whereKey($booking->id)->lockForUpdate()->firstOrFail()->startService();
         });
+
+        $booking->refresh();
+
+        return true;
     }
 
     /**
@@ -673,6 +771,13 @@ class ServiceBookingService
             // ล็อกแถวการจอง → ยกเลิกซ้ำ/พร้อมกันคืนเงินครั้งเดียว
             $locked = ServiceBooking::whereKey($booking->id)->lockForUpdate()->first() ?? $booking;
 
+            // จำสถานะก่อนยกเลิก: ปลดช่างเฉพาะตอนที่ช่างยังผูกกับงานนี้อยู่จริง
+            // (provider_rejected = ช่างปฏิเสธไปแล้ว อาจกำลังทำงานอื่น ห้ามตั้งว่าง)
+            $holdsProvider = in_array($locked->status, array_merge(
+                ServiceBooking::AWAITING_PROVIDER_STATUSES,
+                ServiceBooking::COMPLETABLE_STATUSES
+            ), true);
+
             // ยกเลิก
             $locked->cancel($reason, $cancelledBy);
 
@@ -682,7 +787,7 @@ class ServiceBookingService
             }
 
             // ปลดล็อค provider
-            if ($locked->provider) {
+            if ($holdsProvider && $locked->provider) {
                 $locked->provider->setAvailable();
             }
 
