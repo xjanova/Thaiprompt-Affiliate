@@ -203,8 +203,12 @@ export default function ProviderHomeScreen() {
       if (!mountedRef.current) return;
       if (res.success) {
         resultHaptic('success');
+        // ใช้สถานะจาก server (มีงานค้าง = busy แม้กดเปิดรับงาน)
+        const serverStatus = (res.data as { status?: string } | undefined)?.status;
         setMe((prev) =>
-          prev && prev.provider ? { ...prev, provider: { ...prev.provider, status: next ? 'available' : 'offline' } } : prev
+          prev && prev.provider
+            ? { ...prev, provider: { ...prev.provider, status: (serverStatus ?? (next ? 'available' : 'offline')) as typeof prev.provider.status } }
+            : prev
         );
         if (next && coords) sendProviderLocation(coords).catch(() => {});
         load('silent');

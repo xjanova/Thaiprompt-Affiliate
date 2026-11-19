@@ -605,17 +605,26 @@ class ServiceBookingService
         // ไม่ได้เลือกพื้นที่ที่มีพิกัดไว้เลย → ใช้ระยะจากตำแหน่งช่างแทน
         $hasGeoArea = $provider->areas->contains(fn ($a) => $a->center_latitude !== null && $a->center_longitude !== null);
 
-        return ! $hasGeoArea && $providerDistance !== null && $providerDistance <= $maxKm;
+        if ($hasGeoArea) {
+            return false;
+        }
+
+        // มีพิกัดช่าง → ต้องอยู่ในระยะ · ไม่มีพิกัดช่าง → ผ่านเฉพาะช่างที่เลือกพื้นที่ไว้ (พื้นที่นั้นไม่มีจุดศูนย์กลาง)
+        return $providerDistance !== null
+            ? $providerDistance <= $maxKm
+            : $provider->areas->isNotEmpty();
     }
 
     /**
      * Provider รับงาน
      */
-    public function acceptBooking(ServiceBooking $booking, ?string $notes = null): bool
+    public function acceptBooking(ServiceBooking $booking, ?string $notes = null, ?int $providerId = null): bool
     {
-        DB::transaction(function () use ($booking, $notes) {
+        DB::transaction(function () use ($booking, $notes, $providerId) {
             // 🛡️ ล็อกแถว → กดรับซ้ำ/ลูกค้ายกเลิกพร้อมกัน ไม่ทำให้สถานะเพี้ยน (state guard อยู่ใน model)
-            ServiceBooking::whereKey($booking->id)->lockForUpdate()->firstOrFail()->acceptByProvider($notes);
+            $locked = ServiceBooking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
+            $this->assertOwnedBy($locked, $providerId);
+            $locked->acceptByProvider($notes);
         });
 
         $booking->refresh();
@@ -629,10 +638,11 @@ class ServiceBookingService
     /**
      * Provider ปฏิเสธงาน
      */
-    public function rejectBooking(ServiceBooking $booking, string $reason): bool
+    public function rejectBooking(ServiceBooking $booking, string $reason, ?int $providerId = null): bool
     {
-        DB::transaction(function () use ($booking, $reason) {
+        DB::transaction(function () use ($booking, $reason, $providerId) {
             $locked = ServiceBooking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
+            $this->assertOwnedBy($locked, $providerId);
             $locked->rejectByProvider($reason);
 
             // ปลดล็อค provider
@@ -647,6 +657,16 @@ class ServiceBookingService
         $this->tryAssignProvider($booking);
 
         return true;
+    }
+
+    /**
+     * 🛡️ ตรวจใต้ lock ว่างานยังเป็นของช่างคนที่กด (แอดมินอาจโยกงานให้ช่างอื่นระหว่างทาง)
+     */
+    protected function assertOwnedBy(ServiceBooking $locked, ?int $providerId): void
+    {
+        if ($providerId !== null && (int) $locked->provider_id !== $providerId) {
+            throw new \Exception('งานนี้ถูกมอบให้ผู้ให้บริการคนอื่นแล้ว');
+        }
     }
 
     /**
@@ -751,6 +771,13 @@ class ServiceBookingService
             // ล็อกแถวการจอง → ยกเลิกซ้ำ/พร้อมกันคืนเงินครั้งเดียว
             $locked = ServiceBooking::whereKey($booking->id)->lockForUpdate()->first() ?? $booking;
 
+            // จำสถานะก่อนยกเลิก: ปลดช่างเฉพาะตอนที่ช่างยังผูกกับงานนี้อยู่จริง
+            // (provider_rejected = ช่างปฏิเสธไปแล้ว อาจกำลังทำงานอื่น ห้ามตั้งว่าง)
+            $holdsProvider = in_array($locked->status, array_merge(
+                ServiceBooking::AWAITING_PROVIDER_STATUSES,
+                ServiceBooking::COMPLETABLE_STATUSES
+            ), true);
+
             // ยกเลิก
             $locked->cancel($reason, $cancelledBy);
 
@@ -760,7 +787,7 @@ class ServiceBookingService
             }
 
             // ปลดล็อค provider
-            if ($locked->provider) {
+            if ($holdsProvider && $locked->provider) {
                 $locked->provider->setAvailable();
             }
 

@@ -21,6 +21,7 @@ import { getAddresses, type Address } from '@/services/api/shopApi';
 import { getWallet } from '@/services/api';
 import { normalizeTpixPayment, rememberTpixPayment } from '@/services/api/tpixApi';
 import { useTpixSpot } from '@/stores/tpixPriceStore';
+import { newIdempotencyKey } from '@/services/api/client';
 import {
   calculateServicePrice,
   createServiceBooking,
@@ -88,6 +89,7 @@ export default function BookServiceScreen() {
 
   const mountedRef = useRef(true);
   const submittingRef = useRef(false);
+  const idemRef = useRef<{ sig: string; key: string } | null>(null);
   const contactTouchedRef = useRef(false);
 
   useEffect(() => {
@@ -210,7 +212,7 @@ export default function BookServiceScreen() {
     if (submittingRef.current || !service || !selectedAddress) return;
     submittingRef.current = true;
     try {
-      const res = await createServiceBooking({
+      const body = {
         service_id: service.id,
         scheduled_at: scheduledIso,
         customer_latitude: Number(selectedAddress.latitude),
@@ -224,9 +226,16 @@ export default function BookServiceScreen() {
         contact_phone: onlyDigits(contactPhone),
         ...(notes.trim() ? { customer_notes: notes.trim().slice(0, 1000) } : {}),
         payment_method: payment,
-      });
+      };
+      // คีย์เดิมต่อข้อมูลชุดเดิม → กดซ้ำหลังเน็ตหลุด server ตอบการจองเดิม ไม่ตัดเงินสองรอบ
+      const sig = JSON.stringify(body);
+      if (!idemRef.current || idemRef.current.sig !== sig) {
+        idemRef.current = { sig, key: newIdempotencyKey() };
+      }
+      const res = await createServiceBooking(body, idemRef.current.key);
       if (!mountedRef.current) return;
       if (res.success) {
+        idemRef.current = null;
         resultHaptic('success');
         const bookingId = res.data?.id;
         if (payment === 'tpix') {
@@ -262,15 +271,8 @@ export default function BookServiceScreen() {
         promptTopUp(res.message);
         return;
       }
-      // จองแล้วแต่ออกยอด TPIX ไม่สำเร็จ (422 + data.booking) → ไปดูการจองที่สร้างไว้
-      const created = (res.data as { booking?: { id?: number } } | undefined)?.booking?.id;
-      if (payment === 'tpix' && created) {
-        Alert.alert('ออกยอด TPIX ไม่สำเร็จ', res.message, [
-          { text: 'ดูการจอง', onPress: () => router.replace(`/services/bookings/${created}` as never) },
-        ]);
-        return;
-      }
-      Alert.alert('จองไม่สำเร็จ', res.message);
+      // ออกยอด TPIX ไม่สำเร็จ → server ปิดการจองนั้นให้แล้ว (ยังไม่ตัดเงิน) ลองใหม่หรือเปลี่ยนวิธีจ่ายได้
+      Alert.alert(payment === 'tpix' ? 'ออกยอด TPIX ไม่สำเร็จ' : 'จองไม่สำเร็จ', res.message);
     } finally {
       submittingRef.current = false;
     }

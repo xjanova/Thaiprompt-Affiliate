@@ -73,7 +73,8 @@ class StoreHours
         $t = $hours[$today];
         if ($t['open']) {
             [$from, $to] = [self::minutes($t['from']), self::minutes($t['to'])];
-            if ($to > $from && $minute >= $from && $minute <= $to) {
+            // นาทีที่ปิดร้าน = ปิดแล้ว (ยกเว้น 23:59 = เปิดถึงเที่ยงคืน)
+            if ($to > $from && $minute >= $from && ($minute < $to || $to === 1439)) {
                 return true;
             }
             if ($to < $from && $minute >= $from) {
@@ -85,7 +86,7 @@ class StoreHours
         $y = $hours[$yesterday];
         if ($y['open']) {
             [$from, $to] = [self::minutes($y['from']), self::minutes($y['to'])];
-            if ($to < $from && $minute <= $to) {
+            if ($to < $from && $minute < $to) {
                 return true;
             }
         }

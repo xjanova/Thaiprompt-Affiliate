@@ -243,9 +243,15 @@ export const calculateServicePrice = (
 // การจอง
 // =====================================================
 
-/** POST /bookings — message บอกว่าเจอช่างแล้วหรือยังกำลังหา */
-export const createServiceBooking = (body: CreateBookingBody): Promise<ApiResult<ServiceBooking>> =>
-  apiPost<ServiceBooking>('/bookings', body, { fallbackMessage: 'จองบริการไม่สำเร็จ ลองใหม่อีกครั้งนะ' });
+/**
+ * POST /bookings — message บอกว่าเจอช่างแล้วหรือยังกำลังหา
+ * @param idempotencyKey ใช้คีย์เดิมเมื่อกดซ้ำด้วยข้อมูลชุดเดิม (เน็ตหลุดแล้วลองใหม่) → server ตอบการจองเดิม ไม่ตัดเงินซ้ำ
+ */
+export const createServiceBooking = (body: CreateBookingBody, idempotencyKey: string): Promise<ApiResult<ServiceBooking>> =>
+  apiPost<ServiceBooking>('/bookings', body, {
+    fallbackMessage: 'จองบริการไม่สำเร็จ ลองใหม่อีกครั้งนะ',
+    headers: { 'Idempotency-Key': idempotencyKey },
+  });
 
 /** GET /bookings?status=&page= */
 export const getMyBookings = async (

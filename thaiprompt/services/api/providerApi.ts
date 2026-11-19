@@ -311,7 +311,11 @@ const appendCommon = (form: FormData, input: ProviderProfileInput) => {
   if (input.profile_photo?.uri) form.append('profile_photo', fileFromUri(input.profile_photo.uri, 'profile') as unknown as Blob);
   if (input.categories) input.categories.forEach((id) => form.append('categories[]', String(id)));
   if (input.service_all_areas !== undefined) form.append('service_all_areas', input.service_all_areas ? '1' : '0');
-  if (input.service_areas && !input.service_all_areas) input.service_areas.forEach((id) => form.append('service_areas[]', String(id)));
+  if (input.service_areas && !input.service_all_areas) {
+    // รายการว่าง: ส่ง service_areas='' (server แปลงเป็น null → ล้างพื้นที่) ไม่งั้น multipart ไม่ส่ง key เลย = ไม่บันทึก
+    if (input.service_areas.length === 0) form.append('service_areas', '');
+    else input.service_areas.forEach((id) => form.append('service_areas[]', String(id)));
+  }
   if (input.max_distance_km !== undefined && input.max_distance_km !== null) form.append('max_distance_km', String(input.max_distance_km));
   if (input.working_hours_start) form.append('working_hours_start', input.working_hours_start);
   if (input.working_hours_end) form.append('working_hours_end', input.working_hours_end);

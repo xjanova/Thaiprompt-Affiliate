@@ -110,7 +110,7 @@ class ServiceBookingController extends Controller
         }
 
         // ตรวจสอบว่าเป็นงานของ provider นี้
-        if ($booking->provider_id !== $provider->id) {
+        if ((int) $booking->provider_id !== (int) $provider->id) {
             abort(403);
         }
 
@@ -148,7 +148,7 @@ class ServiceBookingController extends Controller
         }
 
         // ตรวจสอบว่าเป็นงานของ provider นี้
-        if ($booking->provider_id !== $provider->id) {
+        if ((int) $booking->provider_id !== (int) $provider->id) {
             abort(403);
         }
 
@@ -157,7 +157,7 @@ class ServiceBookingController extends Controller
         ]);
 
         try {
-            $this->bookingService->acceptBooking($booking, $validated['notes'] ?? null);
+            $this->bookingService->acceptBooking($booking, $validated['notes'] ?? null, (int) $provider->id);
 
             return redirect()
                 ->route('provider.bookings.show', $booking)
@@ -184,7 +184,7 @@ class ServiceBookingController extends Controller
         }
 
         // ตรวจสอบว่าเป็นงานของ provider นี้
-        if ($booking->provider_id !== $provider->id) {
+        if ((int) $booking->provider_id !== (int) $provider->id) {
             abort(403);
         }
 
@@ -193,7 +193,7 @@ class ServiceBookingController extends Controller
         ]);
 
         try {
-            $this->bookingService->rejectBooking($booking, $validated['reason']);
+            $this->bookingService->rejectBooking($booking, $validated['reason'], (int) $provider->id);
 
             return redirect()
                 ->route('provider.bookings.index')
@@ -219,7 +219,7 @@ class ServiceBookingController extends Controller
                 ->with('error', 'กรุณาลงทะเบียนเป็นผู้ให้บริการก่อน');
         }
 
-        if ($booking->provider_id !== $provider->id) {
+        if ((int) $booking->provider_id !== (int) $provider->id) {
             abort(403);
         }
 
@@ -250,7 +250,7 @@ class ServiceBookingController extends Controller
                 ->with('error', 'กรุณาลงทะเบียนเป็นผู้ให้บริการก่อน');
         }
 
-        if ($booking->provider_id !== $provider->id) {
+        if ((int) $booking->provider_id !== (int) $provider->id) {
             abort(403);
         }
 
@@ -281,7 +281,7 @@ class ServiceBookingController extends Controller
                 ->with('error', 'กรุณาลงทะเบียนเป็นผู้ให้บริการก่อน');
         }
 
-        if ($booking->provider_id !== $provider->id) {
+        if ((int) $booking->provider_id !== (int) $provider->id) {
             abort(403);
         }
 
@@ -316,7 +316,7 @@ class ServiceBookingController extends Controller
             ], 403);
         }
 
-        if ($booking->provider_id !== $provider->id) {
+        if ((int) $booking->provider_id !== (int) $provider->id) {
             abort(403);
         }
 
@@ -534,7 +534,7 @@ class ServiceBookingController extends Controller
         }
 
         // ตรวจสอบว่าเป็นงานของ provider นี้
-        if ($booking->provider_id !== $provider->id) {
+        if ((int) $booking->provider_id !== (int) $provider->id) {
             abort(403);
         }
 

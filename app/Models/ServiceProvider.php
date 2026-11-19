@@ -135,6 +135,8 @@ class ServiceProvider extends Model
         'line_user_id',
         'line_notify_token',
         'notification_settings',
+        // อีเมลช่างไม่ต้องไปถึงลูกค้า (การจองคืน relation provider ทั้งก้อน)
+        'email',
         'deleted_at',
     ];
 

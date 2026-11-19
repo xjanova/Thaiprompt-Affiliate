@@ -228,7 +228,8 @@ class ServiceProviderApiController extends Controller
             'profile_photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:3072',
             'categories' => 'sometimes|array|min:1|max:10',
             'categories.*' => 'integer|exists:service_categories,id',
-            'service_areas' => 'sometimes|array|max:20',
+            // nullable: แอปส่ง '' (→ null) เพื่อล้างพื้นที่ทั้งหมดผ่าน multipart
+            'service_areas' => 'sometimes|nullable|array|max:20',
             'service_areas.*' => 'integer|exists:service_areas,id',
             'service_all_areas' => 'sometimes|boolean',
             'max_distance_km' => 'sometimes|numeric|min:1|max:100',
@@ -247,35 +248,43 @@ class ServiceProviderApiController extends Controller
         $oldPhoto = $provider->profile_photo;
         $newPhoto = null;
 
-        DB::transaction(function () use ($request, $validated, $provider, &$newPhoto) {
-            $fields = collect($validated)->only([
-                'display_name', 'description', 'phone', 'service_all_areas', 'max_distance_km',
-                'working_hours_start', 'working_hours_end', 'bank_name', 'bank_account_name',
-            ])->all();
+        try {
+            DB::transaction(function () use ($request, $validated, $provider, &$newPhoto) {
+                $fields = collect($validated)->only([
+                    'display_name', 'description', 'phone', 'service_all_areas', 'max_distance_km',
+                    'working_hours_start', 'working_hours_end', 'bank_name', 'bank_account_name',
+                ])->all();
 
-            if (isset($validated['display_name'])) {
-                $fields['name'] = $validated['display_name'];
-            }
-            if (isset($validated['bank_account_number'])) {
-                $fields['bank_account_number'] = preg_replace('/\D/', '', $validated['bank_account_number']);
-            }
-            if (array_key_exists('auto_accept', $validated)) {
-                $fields['auto_accept_bookings'] = (bool) $validated['auto_accept'];
-            }
-            if ($request->hasFile('profile_photo')) {
-                $newPhoto = $request->file('profile_photo')->store('providers/profiles', 'public');
-                $fields['profile_photo'] = $newPhoto;
-            }
+                if (isset($validated['display_name'])) {
+                    $fields['name'] = $validated['display_name'];
+                }
+                if (isset($validated['bank_account_number'])) {
+                    $fields['bank_account_number'] = preg_replace('/\D/', '', $validated['bank_account_number']);
+                }
+                if (array_key_exists('auto_accept', $validated)) {
+                    $fields['auto_accept_bookings'] = (bool) $validated['auto_accept'];
+                }
+                if ($request->hasFile('profile_photo')) {
+                    $newPhoto = $request->file('profile_photo')->store('providers/profiles', 'public');
+                    $fields['profile_photo'] = $newPhoto;
+                }
 
-            $provider->update($fields);
+                $provider->update($fields);
 
-            if (isset($validated['categories'])) {
-                $provider->categories()->sync(array_unique($validated['categories']));
+                if (isset($validated['categories'])) {
+                    $provider->categories()->sync(array_unique($validated['categories']));
+                }
+                if (array_key_exists('service_areas', $validated)) {
+                    $provider->areas()->sync(array_unique($validated['service_areas'] ?? []));
+                }
+            });
+        } catch (\Throwable $e) {
+            // บันทึกไม่สำเร็จ → ลบรูปใหม่ที่อัปไปแล้ว ไม่ให้ค้างในดิสก์
+            if ($newPhoto) {
+                Storage::disk('public')->delete($newPhoto);
             }
-            if (array_key_exists('service_areas', $validated)) {
-                $provider->areas()->sync(array_unique($validated['service_areas'] ?? []));
-            }
-        });
+            throw $e;
+        }
 
         if ($newPhoto && $oldPhoto && $oldPhoto !== $newPhoto) {
             Storage::disk('public')->delete($oldPhoto);
@@ -530,11 +539,15 @@ class ServiceProviderApiController extends Controller
         try {
             $action();
         } catch (\Throwable $e) {
+            // state guard ของระบบโยน \Exception ข้อความไทย — อย่างอื่นไม่ส่งข้อความดิบให้แอป
+            $domain = get_class($e) === \Exception::class;
+            if (! $domain) {
+                report($e);
+            }
+
             return response()->json([
                 'success' => false,
-                'message' => $e instanceof \Illuminate\Database\QueryException
-                    ? 'ระบบขัดข้อง กรุณาลองใหม่อีกครั้ง'
-                    : $e->getMessage(),
+                'message' => $domain ? $e->getMessage() : 'ระบบขัดข้อง กรุณาลองใหม่อีกครั้ง',
             ], 422);
         }
 
@@ -581,6 +594,8 @@ class ServiceProviderApiController extends Controller
             'phone' => $provider->phone,
             'profile_photo_url' => $provider->profile_photo ? Storage::disk('public')->url($provider->profile_photo) : null,
             'verification_status' => $provider->verification_status,
+            // เหตุผลที่ทีมงานไม่อนุมัติ — แอปแสดงให้ช่างแก้แล้วสมัครใหม่
+            'rejection_reason' => $provider->verification_status === 'rejected' ? $provider->rejection_reason : null,
             'is_active' => (bool) $provider->is_active,
             'status' => $provider->status,
             'rating' => round((float) $provider->rating, 1),
@@ -645,8 +660,9 @@ class ServiceProviderApiController extends Controller
                 ] : null,
             ] : null,
             'location' => $location ? [
-                'latitude' => (float) $location->latitude,
-                'longitude' => (float) $location->longitude,
+                // ก่อนรับงาน ปัดพิกัดเหลือ 2 ตำแหน่ง (~1 กม.) พอให้รู้ย่าน ไม่ชี้บ้านลูกค้า
+                'latitude' => $accepted ? (float) $location->latitude : round((float) $location->latitude, 2),
+                'longitude' => $accepted ? (float) $location->longitude : round((float) $location->longitude, 2),
                 'address' => $accepted ? $location->address : $this->roughArea((string) $location->address),
                 'building_name' => $accepted ? $location->building_name : null,
                 'floor_number' => $accepted ? $location->floor_number : null,
@@ -663,7 +679,8 @@ class ServiceProviderApiController extends Controller
         ];
 
         if ($detail) {
-            $data['customer_notes'] = $booking->customer_notes;
+            // โน้ตลูกค้ามักมีเบอร์/ทางเข้าบ้าน — เปิดหลังรับงานเท่านั้น
+            $data['customer_notes'] = $accepted ? $booking->customer_notes : null;
             $data['provider_notes'] = $booking->provider_notes;
             $data['items'] = $booking->items->map(fn ($i) => [
                 'name' => $i->name,
