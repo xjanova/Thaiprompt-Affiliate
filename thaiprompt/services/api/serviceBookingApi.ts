@@ -1,0 +1,311 @@
+/**
+ * เรียกช่าง/บริการ (ฝั่งลูกค้า) — /api/v1/service-categories · /services · /bookings (ServiceBookingController)
+ *
+ * - ทุกฟังก์ชันคืน ApiResult<T> (ไม่ throw) ข้อความ error เป็นภาษาไทยแล้ว (client.ts)
+ * - ตัวเลขเงินจาก Laravel decimal มาเป็น string → ใช้ toNum()/num() ก่อนแสดงเสมอ
+ * - รูปแบบ response บางตัว (pricing / live-tracking / cancellation-fee) อ่านแบบ defensive ทุก key เป็น optional
+ */
+
+import { apiGet, apiPost, type ApiResult } from './client';
+
+// =====================================================
+// Types
+// =====================================================
+
+export interface ServiceCategory {
+  id: number;
+  name: string;
+  slug?: string | null;
+  description?: string | null;
+  icon?: string | null;
+  image?: string | null;
+  color?: string | null;
+  active_services_count?: number | null;
+}
+
+export interface ServiceItem {
+  id: number;
+  name: string;
+  short_description?: string | null;
+  description?: string | null;
+  /** array หรือ JSON string ของ url/path */
+  images?: unknown;
+  base_price?: number | string | null;
+  duration_minutes?: number | string | null;
+  options?: unknown;
+  category?: ServiceCategory | null;
+  reviews_count?: number | null;
+  pricing_rules?: unknown;
+  pricingRules?: unknown;
+}
+
+/** ผล POST /services/calculate-price (ServicePricingService::calculateTotalPrice) */
+export interface ServicePricing {
+  base_price?: number | string;
+  distance_km?: number | string;
+  distance_price?: number | string;
+  options_price?: number | string;
+  subtotal?: number | string;
+  tax_rate?: number | string;
+  tax_amount?: number | string;
+  discount_amount?: number | string;
+  total_amount?: number | string;
+  [key: string]: unknown;
+}
+
+/**
+ * วิธีชำระที่ server รองรับจริง (ServiceBookingService::processPayment รับแค่ wallet)
+ * tpix = POST /bookings ตอบ 201 พร้อม data.tpix (ใบเสนอยอด) → ไปหน้า /tpix-pay/{reference}
+ */
+export type ServicePaymentMethod = 'wallet' | 'tpix';
+
+/** ข้อความ "ยอดเงินในกระเป๋าไม่เพียงพอ" (server ตอบ 400 ไม่มี code) */
+export const isInsufficientBalance = (res: { code?: string; message?: string }): boolean =>
+  res.code === 'INSUFFICIENT_BALANCE' || /ไม่เพียงพอ|ไม่พอ/.test(res.message || '');
+
+export interface CreateBookingBody {
+  service_id: number;
+  /** ISO 8601 ต้องเป็นอนาคต */
+  scheduled_at: string;
+  customer_latitude: number;
+  customer_longitude: number;
+  customer_address: string;
+  building_name?: string;
+  floor_number?: string;
+  room_number?: string;
+  landmark?: string;
+  contact_name?: string;
+  contact_phone?: string;
+  customer_notes?: string;
+  payment_method: ServicePaymentMethod;
+}
+
+export interface BookingProvider {
+  id: number;
+  name?: string | null;
+  display_name?: string | null;
+  profile_photo?: string | null;
+  profile_photo_url?: string | null;
+  rating?: number | string | null;
+  total_reviews?: number | null;
+  phone?: string | null;
+}
+
+export interface BookingLocation {
+  id?: number;
+  type?: string | null;
+  latitude?: number | string | null;
+  longitude?: number | string | null;
+  address?: string | null;
+  building_name?: string | null;
+  floor_number?: string | null;
+  room_number?: string | null;
+  landmark?: string | null;
+}
+
+export interface ServiceBooking {
+  id: number;
+  booking_number: string;
+  status: string;
+  status_label?: string | null;
+  scheduled_at: string | null;
+  service_duration_minutes?: number | null;
+  base_price?: number | string | null;
+  distance_km?: number | string | null;
+  distance_price?: number | string | null;
+  options_price?: number | string | null;
+  subtotal?: number | string | null;
+  tax_amount?: number | string | null;
+  discount_amount?: number | string | null;
+  total_amount?: number | string | null;
+  payment_method?: string | null;
+  payment_status?: string | null;
+  customer_notes?: string | null;
+  provider_notes?: string | null;
+  cancellation_reason?: string | null;
+  cancelled_at?: string | null;
+  confirmed_at?: string | null;
+  started_at?: string | null;
+  completed_at?: string | null;
+  provider_response_deadline?: string | null;
+  rating?: number | string | null;
+  review?: string | null;
+  rated_at?: string | null;
+  created_at?: string | null;
+  service?: ServiceItem | null;
+  provider?: BookingProvider | null;
+  items?: Array<{ id?: number; name?: string; item_name?: string; quantity?: number | string; price?: number | string; total_price?: number | string }>;
+  locations?: BookingLocation[];
+  trackings?: Array<{ id?: number; status?: string; notes?: string | null; created_at?: string | null }>;
+}
+
+export interface Paginated<T> {
+  data: T[];
+  current_page?: number;
+  last_page?: number;
+  total?: number;
+}
+
+export interface LivePoint {
+  latitude: number;
+  longitude: number;
+  updated_at?: string | null;
+  name?: string | null;
+  phone?: string | null;
+  address?: string | null;
+}
+
+export interface LiveTracking {
+  status: string | null;
+  service: LivePoint | null;
+  provider: LivePoint | null;
+}
+
+export interface CancellationFee {
+  fee: number;
+  percentage: number;
+  reason: string | null;
+  is_late: boolean;
+  total_amount: number;
+}
+
+// =====================================================
+// ตัวช่วยแปลง
+// =====================================================
+
+const n = (v: unknown): number => {
+  const x = typeof v === 'number' ? v : Number(v);
+  return Number.isFinite(x) ? x : NaN;
+};
+
+/** จุดพิกัดจาก object ใดๆ (ไม่มีพิกัดที่ใช้ได้ = null) */
+export const toLivePoint = (raw: any): LivePoint | null => {
+  if (!raw || typeof raw !== 'object') return null;
+  const lat = n(raw.latitude ?? raw.lat);
+  const lng = n(raw.longitude ?? raw.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return null;
+  return {
+    latitude: lat,
+    longitude: lng,
+    updated_at: typeof raw.updated_at === 'string' ? raw.updated_at : null,
+    name: typeof raw.name === 'string' ? raw.name : null,
+    phone: typeof raw.phone === 'string' ? raw.phone : null,
+    address: typeof raw.address === 'string' ? raw.address : null,
+  };
+};
+
+/** data ของ GET /bookings อาจเป็น paginator ของ Laravel หรือ array ตรงๆ */
+const toPaginated = <T>(raw: any): Paginated<T> => {
+  if (Array.isArray(raw)) return { data: raw, current_page: 1, last_page: 1, total: raw.length };
+  if (raw && Array.isArray(raw.data)) {
+    return { data: raw.data, current_page: raw.current_page, last_page: raw.last_page, total: raw.total };
+  }
+  return { data: [], current_page: 1, last_page: 1, total: 0 };
+};
+
+const asArray = <T>(raw: any): T[] => (Array.isArray(raw) ? raw : Array.isArray(raw?.data) ? raw.data : []);
+
+// =====================================================
+// หมวด / บริการ
+// =====================================================
+
+/** GET /service-categories */
+export const getServiceCategories = async (): Promise<ApiResult<ServiceCategory[]>> => {
+  const res = await apiGet<any>('/service-categories', undefined, { fallbackMessage: 'โหลดหมวดบริการไม่สำเร็จ ลองใหม่นะ' });
+  return res.success ? { ...res, data: asArray<ServiceCategory>(res.data) } : res;
+};
+
+/** GET /service-categories/{id}/services */
+export const getCategoryServices = async (categoryId: number): Promise<ApiResult<ServiceItem[]>> => {
+  const res = await apiGet<any>(`/service-categories/${categoryId}/services`, undefined, {
+    fallbackMessage: 'โหลดรายการบริการไม่สำเร็จ ลองใหม่นะ',
+  });
+  return res.success ? { ...res, data: asArray<ServiceItem>(res.data) } : res;
+};
+
+/** GET /services/{id} */
+export const getService = (serviceId: number): Promise<ApiResult<ServiceItem>> =>
+  apiGet<ServiceItem>(`/services/${serviceId}`, undefined, { fallbackMessage: 'โหลดรายละเอียดบริการไม่สำเร็จ' });
+
+/** POST /services/calculate-price — distance_km = 0 ตอนยังไม่รู้ว่าช่างคนไหน (ราคาประเมิน) */
+export const calculateServicePrice = (
+  serviceId: number,
+  distanceKm: number = 0,
+  selectedOptions?: unknown[]
+): Promise<ApiResult<ServicePricing>> =>
+  apiPost<ServicePricing>(
+    '/services/calculate-price',
+    { service_id: serviceId, distance_km: Math.max(0, distanceKm), ...(selectedOptions?.length ? { selected_options: selectedOptions } : {}) },
+    { fallbackMessage: 'คำนวณราคาไม่สำเร็จ' }
+  );
+
+// =====================================================
+// การจอง
+// =====================================================
+
+/** POST /bookings — message บอกว่าเจอช่างแล้วหรือยังกำลังหา */
+export const createServiceBooking = (body: CreateBookingBody): Promise<ApiResult<ServiceBooking>> =>
+  apiPost<ServiceBooking>('/bookings', body, { fallbackMessage: 'จองบริการไม่สำเร็จ ลองใหม่อีกครั้งนะ' });
+
+/** GET /bookings?status=&page= */
+export const getMyBookings = async (
+  params: { status?: string; page?: number } = {}
+): Promise<ApiResult<Paginated<ServiceBooking>>> => {
+  const res = await apiGet<any>('/bookings', params, { fallbackMessage: 'โหลดรายการจองไม่สำเร็จ' });
+  return res.success ? { ...res, data: toPaginated<ServiceBooking>(res.data) } : res;
+};
+
+/** GET /bookings/{id} */
+export const getBooking = (bookingId: number): Promise<ApiResult<ServiceBooking>> =>
+  apiGet<ServiceBooking>(`/bookings/${bookingId}`, undefined, { fallbackMessage: 'โหลดรายละเอียดการจองไม่สำเร็จ' });
+
+/** GET /bookings/{id}/live-tracking → ตำแหน่งที่ให้บริการ + ช่าง */
+export const getBookingLiveTracking = async (bookingId: number): Promise<ApiResult<LiveTracking>> => {
+  const res = await apiGet<any>(`/bookings/${bookingId}/live-tracking`);
+  if (!res.success) return res;
+  const d = res.data || {};
+  return {
+    ...res,
+    data: {
+      status: typeof d?.booking?.status === 'string' ? d.booking.status : null,
+      service: toLivePoint(d.service_location),
+      provider: toLivePoint(d.provider_location),
+    },
+  };
+};
+
+/** GET /bookings/{id}/cancellation-fee */
+export const getCancellationFee = async (bookingId: number): Promise<ApiResult<CancellationFee>> => {
+  const res = await apiGet<any>(`/bookings/${bookingId}/cancellation-fee`, undefined, {
+    fallbackMessage: 'ตรวจค่ายกเลิกไม่สำเร็จ ลองใหม่นะ',
+  });
+  if (!res.success) return res;
+  const d = res.data || {};
+  const fee = n(d.fee);
+  const pct = n(d.percentage);
+  const total = n(d.total_amount);
+  return {
+    ...res,
+    data: {
+      fee: Number.isFinite(fee) ? fee : 0,
+      percentage: Number.isFinite(pct) ? pct : 0,
+      reason: typeof d.reason === 'string' && d.reason.trim() ? d.reason : null,
+      is_late: !!d.is_late,
+      total_amount: Number.isFinite(total) ? total : 0,
+    },
+  };
+};
+
+/** POST /bookings/{id}/cancel {reason} */
+export const cancelServiceBooking = (bookingId: number, reason: string): Promise<ApiResult<unknown>> =>
+  apiPost<unknown>(`/bookings/${bookingId}/cancel`, { reason: reason.trim().slice(0, 500) }, {
+    fallbackMessage: 'ยกเลิกการจองไม่สำเร็จ ลองใหม่นะ',
+  });
+
+/** POST /bookings/{id}/review {rating, review?} */
+export const reviewServiceBooking = (bookingId: number, rating: number, review?: string): Promise<ApiResult<unknown>> =>
+  apiPost<unknown>(
+    `/bookings/${bookingId}/review`,
+    { rating: Math.min(5, Math.max(1, Math.round(rating))), ...(review?.trim() ? { review: review.trim().slice(0, 1000) } : {}) },
+    { fallbackMessage: 'ส่งรีวิวไม่สำเร็จ ลองใหม่นะ' }
+  );
