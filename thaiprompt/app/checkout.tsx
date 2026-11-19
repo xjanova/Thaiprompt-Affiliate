@@ -567,6 +567,13 @@ export default function CheckoutScreen() {
           `${res.message}\nเปลี่ยนเป็นจับคู่อัตโนมัติให้แล้ว กดยืนยันสั่งซื้ออีกครั้งได้เลย`
         );
         return;
+      case 'STORE_CLOSED':
+        // ร้านพักรับออเดอร์ / นอกเวลาเปิด — ข้อความไทยจาก server บอกเหตุผล (เช่น เปิดอีกครั้งกี่โมง)
+        Alert.alert('ร้านปิดอยู่', res.message || 'ร้านนี้ยังไม่รับออเดอร์ตอนนี้ ลองใหม่ตอนร้านเปิดนะ', [
+          { text: 'ตกลง', style: 'cancel' },
+          { text: 'ไปที่ตะกร้า', onPress: () => router.replace('/cart') },
+        ]);
+        return;
       case 'PROFILE_PHOTO_REQUIRED':
         promptProfilePhoto('checkout');
         return;

@@ -123,7 +123,12 @@ export interface StoreListItem {
   isFeatured: boolean;
   productCount: number;
   rider_delivery: boolean;
+  /** ร้านเปิดรับออเดอร์อยู่ไหม (server รุ่นเก่าไม่ส่ง = ถือว่าเปิด) */
+  is_open?: boolean;
 }
+
+/** เวลาเปิด-ปิดรายวัน (to < from = ข้ามเที่ยงคืน) · null = เปิด 24 ชม. */
+export type StoreOpeningHours = Partial<Record<'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun', { open: boolean; from: string; to: string }>> | null;
 
 export interface StoreDetail {
   id: number | string;
@@ -147,7 +152,34 @@ export interface StoreDetail {
   owner_verified?: boolean;
   /** ตรา "ผ่านการอบรม" ของร้าน (ห้องเรียน · role seller) ค่าดิบ — แปลงด้วย parseTrainingBadge ก่อนแสดง */
   training_badge?: unknown;
+  /** ร้านเปิดรับออเดอร์อยู่ไหม (server รุ่นเก่าไม่ส่ง = ถือว่าเปิด) */
+  is_open?: boolean;
+  /** เหตุผลที่ร้านปิด (ข้อความไทยจาก server) */
+  closed_reason?: string | null;
+  opening_hours?: StoreOpeningHours;
 }
+
+/** ร้านปิดอยู่จริงไหม (ไม่มีค่า = เปิด) */
+export const isStoreClosed = (store: { is_open?: unknown } | null | undefined): boolean =>
+  !!store && (store.is_open === false || store.is_open === 0 || store.is_open === '0');
+
+/**
+ * GET /mobile/stores?search=&page=&per_page= — ร้านที่เปิดอยู่และมีสินค้าทั้งหมด
+ * data = StoreListItem[] · meta {current_page,last_page,total} (อาจอยู่ใน meta.meta หรือ meta.pagination)
+ */
+export const getStores = async (
+  params: { search?: string; page?: number; per_page?: number } = {}
+): Promise<ApiResult<{ stores: StoreListItem[]; page: number; lastPage: number; total: number }>> => {
+  const clean: Record<string, unknown> = { page: params.page ?? 1, per_page: params.per_page ?? 20 };
+  if (params.search?.trim()) clean.search = params.search.trim().slice(0, 100);
+  const result = await apiGet<any>('/mobile/stores', clean, { fallbackMessage: 'โหลดรายชื่อร้านไม่สำเร็จ ลองใหม่นะ' });
+  if (!result.success) return result;
+  const list: StoreListItem[] = Array.isArray(result.data) ? result.data : Array.isArray(result.data?.data) ? result.data.data : [];
+  const m: any = (result.meta as any)?.meta ?? (result.meta as any)?.pagination ?? result.meta ?? {};
+  const page = Number(m.current_page) || clean.page as number;
+  const lastPage = Number(m.last_page) || page;
+  return { ...result, data: { stores: list, page, lastPage, total: Number(m.total) || list.length } };
+};
 
 /** รายการสินค้า — data = ShopProduct[], meta.pagination */
 export const getProducts = async (

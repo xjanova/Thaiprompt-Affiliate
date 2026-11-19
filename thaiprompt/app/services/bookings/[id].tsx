@@ -360,7 +360,7 @@ export default function ServiceBookingDetailScreen() {
         <InfoRow
           icon="credit-card"
           label="ชำระเงิน"
-          value={`${booking.payment_method === 'promptpay' ? 'พร้อมเพย์' : booking.payment_method === 'wallet' ? 'กระเป๋าเงิน' : booking.payment_method || '-'}${
+          value={`${booking.payment_method === 'tpix' ? 'เหรียญ TPIX' : booking.payment_method === 'promptpay' ? 'พร้อมเพย์' : booking.payment_method === 'wallet' ? 'กระเป๋าเงิน' : booking.payment_method || '-'}${
             booking.payment_status === 'paid' ? ' · ชำระแล้ว' : booking.payment_status === 'refunded' ? ' · คืนเงินแล้ว' : ''
           }`}
           last

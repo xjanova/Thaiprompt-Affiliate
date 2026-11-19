@@ -53,7 +53,15 @@ export interface ServicePricing {
   [key: string]: unknown;
 }
 
-export type ServicePaymentMethod = 'wallet' | 'promptpay';
+/**
+ * วิธีชำระที่ server รองรับจริง (ServiceBookingService::processPayment รับแค่ wallet)
+ * tpix = POST /bookings ตอบ 201 พร้อม data.tpix (ใบเสนอยอด) → ไปหน้า /tpix-pay/{reference}
+ */
+export type ServicePaymentMethod = 'wallet' | 'tpix';
+
+/** ข้อความ "ยอดเงินในกระเป๋าไม่เพียงพอ" (server ตอบ 400 ไม่มี code) */
+export const isInsufficientBalance = (res: { code?: string; message?: string }): boolean =>
+  res.code === 'INSUFFICIENT_BALANCE' || /ไม่เพียงพอ|ไม่พอ/.test(res.message || '');
 
 export interface CreateBookingBody {
   service_id: number;

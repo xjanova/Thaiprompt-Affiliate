@@ -3,6 +3,8 @@
  *
  * - ราคา: POST /services/calculate-price (distance_km = 0 → ราคาก่อนค่าเดินทาง ยอดจริงคำนวณตอนจองโดย server)
  * - POST /bookings → แสดง message จาก server (เจอช่างแล้ว / กำลังหา + คืนเงินอัตโนมัติ) แล้วไปหน้ารายละเอียดการจอง
+ * - วิธีชำระ: กระเป๋าเงิน (server รองรับแค่นี้) + เหรียญ TPIX เมื่อ server เปิดรับ → data.tpix → /tpix-pay/{reference}
+ * - แสดงยอดกระเป๋า · ไม่พอ → ชวนเติมเงิน (server ตอบ 400 "ยอดเงินในกระเป๋าไม่เพียงพอ ...")
  * - กันกดซ้ำ: submittingRef + ปุ่ม Button3D (usePressGuard) · ถอดหน้าระหว่างรอ → ไม่ setState
  */
 
@@ -11,15 +13,19 @@ import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/ui/Text';
-import { Button3D, Card3D, Chip, EmptyState, Icon, PriceText, Screen, SectionHeader, resultHaptic } from '@/components/ui';
+import { Button3D, Card3D, Chip, EmptyState, Icon, PriceText, Screen, SectionHeader, formatBaht, resultHaptic } from '@/components/ui';
 import { FormField, NoticeBar } from '@/components/services/ServiceKit';
 import { useAuthStore } from '@/stores/authStore';
 import { useTheme, spacing, radii, typography } from '@/theme';
 import { getAddresses, type Address } from '@/services/api/shopApi';
+import { getWallet } from '@/services/api';
+import { normalizeTpixPayment, rememberTpixPayment } from '@/services/api/tpixApi';
+import { useTpixSpot } from '@/stores/tpixPriceStore';
 import {
   calculateServicePrice,
   createServiceBooking,
   getService,
+  isInsufficientBalance,
   type ServiceItem,
   type ServicePaymentMethod,
   type ServicePricing,
@@ -28,10 +34,10 @@ import { guardKycRequired } from '@/services/ekyc/kycGate';
 import { buildDayOptions, buildTimeSlots, combineDayTime, formatThaiDateTimeShort, toNum } from '@/utils/serviceBooking';
 import { isValidThaiMobile, onlyDigits } from '@/utils/thaiId';
 
-const PAYMENT_OPTIONS: Array<{ value: ServicePaymentMethod; label: string; icon: string; caption: string }> = [
-  { value: 'wallet', label: 'กระเป๋าเงิน', icon: 'wallet', caption: 'ตัดยอดทันที คืนเงินอัตโนมัติถ้าไม่มีผู้รับงาน' },
-  { value: 'promptpay', label: 'พร้อมเพย์', icon: 'qr-code', caption: 'สแกนจ่ายด้วยแอปธนาคาร' },
-];
+const PAYMENT_LABEL: Record<ServicePaymentMethod, string> = {
+  wallet: 'กระเป๋าเงิน',
+  tpix: 'เหรียญ TPIX',
+};
 
 /** แถวยอดในกล่องราคา */
 const PriceLine: React.FC<{ label: string; amount: number; strong?: boolean }> = ({ label, amount, strong }) => {
@@ -48,6 +54,10 @@ export default function BookServiceScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const user = useAuthStore((s) => s.user);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const { paymentsEnabled: tpixPaymentsEnabled } = useTpixSpot(isAuthenticated);
+  const tpixAvailable = tpixPaymentsEnabled === true;
+  const [walletBalance, setWalletBalance] = useState<number | null>(null);
   const params = useLocalSearchParams<{ id?: string }>();
   const serviceId = Number(params.id);
 
@@ -132,11 +142,25 @@ export default function BookServiceScreen() {
     setAddressesLoaded(true);
   }, []);
 
+  // ยอดกระเป๋า (กลับจากหน้าเติมเงิน → โหลดใหม่)
+  const loadWallet = useCallback(async () => {
+    const res = await getWallet();
+    if (!mountedRef.current) return;
+    const balance = Number(res?.data?.balance);
+    if (res?.success && Number.isFinite(balance)) setWalletBalance(balance);
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
       loadAddresses();
-    }, [loadAddresses])
+      loadWallet();
+    }, [loadAddresses, loadWallet])
   );
+
+  // server ปิดรับ TPIX ระหว่างอยู่หน้านี้ → กลับไปกระเป๋าเงิน
+  useEffect(() => {
+    if (payment === 'tpix' && !tpixAvailable) setPayment('wallet');
+  }, [payment, tpixAvailable]);
 
   const selectedAddress = addresses.find((a) => a.id === addressId) || null;
 
@@ -156,6 +180,18 @@ export default function BookServiceScreen() {
   }, [slots, time]);
 
   const total = toNum(pricing?.total_amount, toNum(service?.base_price));
+  const walletShort = payment === 'wallet' && walletBalance !== null && walletBalance < total;
+
+  const promptTopUp = (message?: string) =>
+    Alert.alert(
+      'ยอดเงินในกระเป๋าไม่พอ',
+      message || `ต้องจ่ายประมาณ ${formatBaht(total, { decimals: 2 })} แต่มี ${formatBaht(walletBalance ?? 0, { decimals: 2 })}`,
+      [
+        { text: 'ไว้ก่อน', style: 'cancel' },
+        ...(tpixAvailable ? [{ text: 'จ่ายด้วย TPIX', onPress: () => setPayment('tpix') }] : []),
+        { text: 'เติมเงิน', onPress: () => router.push('/wallet-topup' as never) },
+      ]
+    );
 
   // ---------- ตรวจ + ส่ง ----------
   const validate = (): Record<string, string> => {
@@ -193,6 +229,18 @@ export default function BookServiceScreen() {
       if (res.success) {
         resultHaptic('success');
         const bookingId = res.data?.id;
+        if (payment === 'tpix') {
+          const tpix = normalizeTpixPayment((res.data as unknown as Record<string, unknown> | undefined)?.tpix);
+          if (tpix?.reference) {
+            rememberTpixPayment(tpix);
+            router.replace(`/tpix-pay/${tpix.reference}?from=booking` as never);
+            return;
+          }
+          Alert.alert('สร้างการจองแล้ว', 'แต่ยังออกยอดเหรียญ TPIX ไม่ได้ ดูสถานะได้ที่หน้าการจอง', [
+            { text: 'ดูการจอง', onPress: () => router.replace((bookingId ? `/services/bookings/${bookingId}` : '/services/bookings') as never) },
+          ]);
+          return;
+        }
         Alert.alert('จองบริการแล้ว', res.message || 'ระบบกำลังหาช่างให้คุณ ถ้าไม่มีผู้รับงาน ระบบคืนเงินให้อัตโนมัติ', [
           {
             text: 'ดูการจอง',
@@ -209,10 +257,16 @@ export default function BookServiceScreen() {
         for (const [k, v] of Object.entries(res.errors)) if (Array.isArray(v) && v[0]) mapped[k] = String(v[0]);
         setErrors(mapped);
       }
-      if (res.code === 'INSUFFICIENT_BALANCE') {
-        Alert.alert('ยอดเงินในกระเป๋าไม่พอ', res.message, [
-          { text: 'ไว้ก่อน', style: 'cancel' },
-          { text: 'เติมเงิน', onPress: () => router.push('/wallet-topup' as never) },
+      if (payment === 'wallet' && isInsufficientBalance(res)) {
+        loadWallet();
+        promptTopUp(res.message);
+        return;
+      }
+      // จองแล้วแต่ออกยอด TPIX ไม่สำเร็จ (422 + data.booking) → ไปดูการจองที่สร้างไว้
+      const created = (res.data as { booking?: { id?: number } } | undefined)?.booking?.id;
+      if (payment === 'tpix' && created) {
+        Alert.alert('ออกยอด TPIX ไม่สำเร็จ', res.message, [
+          { text: 'ดูการจอง', onPress: () => router.replace(`/services/bookings/${created}` as never) },
         ]);
         return;
       }
@@ -230,6 +284,11 @@ export default function BookServiceScreen() {
       resultHaptic('warning');
       return;
     }
+    if (walletShort) {
+      resultHaptic('warning');
+      promptTopUp();
+      return;
+    }
     const iso = combineDayTime(day.date, time);
     if (!iso || Date.parse(iso) <= Date.now()) {
       setErrors({ time: 'เวลานี้ผ่านไปแล้ว เลือกเวลาใหม่นะ' });
@@ -239,7 +298,7 @@ export default function BookServiceScreen() {
       `บริการ: ${service.name}`,
       `วันเวลา: ${formatThaiDateTimeShort(iso)}`,
       `ที่อยู่: ${selectedAddress.full_address || selectedAddress.address_line_1}`,
-      `ชำระด้วย: ${PAYMENT_OPTIONS.find((p) => p.value === payment)?.label}`,
+      `ชำระด้วย: ${PAYMENT_LABEL[payment]}`,
       `ยอดประเมิน: ฿${total.toLocaleString('th-TH', { maximumFractionDigits: 2 })}`,
     ].join('\n');
     // คืน Promise ให้ปุ่มล็อกจนกว่าผู้ใช้ตอบ/ส่งเสร็จ
@@ -267,6 +326,22 @@ export default function BookServiceScreen() {
       </Screen>
     );
   }
+
+  const paymentOptions: Array<{ value: ServicePaymentMethod; label: string; icon: 'wallet' | 'coins'; caption: string; warn?: boolean }> = [
+    {
+      value: 'wallet',
+      label: PAYMENT_LABEL.wallet,
+      icon: 'wallet',
+      caption:
+        walletBalance !== null
+          ? `ยอดคงเหลือ ${formatBaht(walletBalance, { decimals: 2 })}${walletShort ? ' · ไม่พอ' : ''}`
+          : 'ตัดยอดทันที คืนเงินอัตโนมัติถ้าไม่มีผู้รับงาน',
+      warn: walletShort,
+    },
+    ...(tpixAvailable
+      ? [{ value: 'tpix' as const, label: PAYMENT_LABEL.tpix, icon: 'coins' as const, caption: 'โอนเหรียญหลังกดจอง ระบบยืนยันการจองเมื่อได้รับเหรียญ' }]
+      : []),
+  ];
 
   return (
     <View style={styles.root}>
@@ -428,7 +503,7 @@ export default function BookServiceScreen() {
         {/* ---------- ชำระเงิน ---------- */}
         <SectionHeader title="วิธีชำระเงิน" />
         <Card3D padding={0} style={styles.block}>
-          {PAYMENT_OPTIONS.map((p, i) => {
+          {paymentOptions.map((p, i) => {
             const active = p.value === payment;
             return (
               <Pressable
@@ -440,17 +515,25 @@ export default function BookServiceScreen() {
                 style={[styles.addrRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider }]}
               >
                 <View style={[styles.payIcon, { backgroundColor: active ? colors.goldSoft : colors.navySoft }]}>
-                  <Icon name={p.icon as never} size={20} color={active ? colors.goldDeep : colors.navy} />
+                  <Icon name={p.icon} size={20} color={active ? colors.goldDeep : colors.navy} />
                 </View>
                 <View style={styles.flex}>
                   <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>{p.label}</Text>
-                  <Text style={[typography.caption, { color: colors.textMuted }]}>{p.caption}</Text>
+                  <Text style={[typography.caption, { color: p.warn ? colors.danger : colors.textMuted }]}>{p.caption}</Text>
                 </View>
                 <Icon name={active ? 'check-circle' : 'x'} size={20} color={active ? colors.goldDeep : 'transparent'} weight="fill" />
               </Pressable>
             );
           })}
         </Card3D>
+        {walletShort && (
+          <Card3D padding={spacing.md} style={styles.block}>
+            <Text style={[typography.bodySm, { color: colors.danger }]}>
+              ยอดในกระเป๋าไม่พอ ขาดอีก {formatBaht(total - (walletBalance ?? 0), { decimals: 2 })}
+            </Text>
+            <Button3D title="เติมเงิน" icon="plus" variant="secondary" size="sm" onPress={() => router.push('/wallet-topup' as never)} style={styles.gapTop} />
+          </Card3D>
+        )}
       </Screen>
 
       <View style={[styles.footer, { backgroundColor: colors.card, borderTopColor: colors.divider, paddingBottom: insets.bottom + spacing.md }]}>
