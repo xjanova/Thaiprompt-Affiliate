@@ -16,9 +16,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Modal, Pressable, ScrollView, StatusBar, StyleSheet, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
-import Animated, { SlideInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/ui/Text';
+import { SheetEntrance, useBackdropGuard } from '@/components/ui/SheetEntrance';
 import { Button3D, Icon, OnHeaderProvider, RoyalHeader } from '@/components/ui';
 import {
   APP_UPDATE_ROUTE,
@@ -49,19 +49,19 @@ const UpdatePromptSheet: React.FC<{
 }> = ({ latest, onUpdate, onLater }) => {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  // หน้าต่างเด้งขึ้นเองหลังเปิดแอป — แตะที่ตั้งใจกดหน้าเดิมแล้วไปโดนพื้นหลัง ต้องไม่นับเป็น "ไว้ทีหลัง"
+  const guardBackdrop = useBackdropGuard(true);
 
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onLater}>
       <View style={styles.sheetRoot}>
         <Pressable
           style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay }]}
-          onPress={onLater}
+          onPress={guardBackdrop(onLater)}
           accessibilityRole="button"
           accessibilityLabel="ไว้ทีหลัง"
         />
-        <Animated.View
-          entering={SlideInDown.springify().damping(18)}
-          accessibilityViewIsModal
+        <SheetEntrance
           style={[
             styles.sheet,
             { backgroundColor: colors.card, paddingBottom: Math.max(insets.bottom, spacing.lg) + spacing.sm },
@@ -97,7 +97,7 @@ const UpdatePromptSheet: React.FC<{
             <Button3D title="ไว้ทีหลัง" variant="ghost" size="md" fullWidth onPress={onLater} />
             <TrustLine style={styles.trustGap} />
           </View>
-        </Animated.View>
+        </SheetEntrance>
       </View>
     </Modal>
   );
@@ -212,13 +212,15 @@ export const AppUpdateHost: React.FC = () => {
     const t = Date.now();
     if (t - navAtRef.current < 1200) return;
     navAtRef.current = t;
-    const state = useAppUpdateStore.getState();
-    if (!state.info?.required) state.dismissPrompt('update').catch(() => {});
     try {
       router.push(APP_UPDATE_ROUTE as never);
     } catch {
-      // router ยังไม่พร้อม — กดใหม่ได้
+      // router ยังไม่พร้อม — ปลดล็อกให้กดใหม่ได้ทันที และยังไม่ปิดหน้าต่าง (เดิมปิดก่อน → หน้าต่างหายแต่ไม่ไปไหน)
+      navAtRef.current = 0;
+      return;
     }
+    const state = useAppUpdateStore.getState();
+    if (!state.info?.required) state.dismissPrompt('update').catch(() => {});
   }, []);
 
   const later = useCallback(() => {
