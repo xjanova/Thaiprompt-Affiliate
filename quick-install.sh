@@ -6,10 +6,12 @@
 # โคลนโปรเจคและติดตั้งอัตโนมัติในโฟลเดอร์ปัจจุบัน
 #
 # การใช้งาน:
-#   curl -fsSL https://raw.githubusercontent.com/xjanova/Thaiprompt-Affiliate/claude/Main/quick-install.sh | bash
+#   (repo เป็น private ตั้งแต่ 2026-11-21 — ต้องมี GITHUB_TOKEN แบบอ่านอย่างเดียว)
+#   export GITHUB_TOKEN=...
+#   curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" https://raw.githubusercontent.com/xjanova/Thaiprompt-Affiliate/claude/Main/quick-install.sh | bash
 #
 # หรือ:
-#   wget -qO- https://raw.githubusercontent.com/xjanova/Thaiprompt-Affiliate/claude/Main/quick-install.sh | bash
+#   wget -qO- --header="Authorization: Bearer $GITHUB_TOKEN" https://raw.githubusercontent.com/xjanova/Thaiprompt-Affiliate/claude/Main/quick-install.sh | bash
 #
 # หรือ clone มาแล้ว:
 #   bash quick-install.sh
@@ -77,6 +79,17 @@ echo ""
 
 # Configuration
 REPO_URL="https://github.com/xjanova/Thaiprompt-Affiliate.git"
+
+# The repository is private (2026-11-21): anonymous clone, fetch and download answer 404/401.
+# Export GITHUB_TOKEN (a read-only token) before running. git gets it from this one-shot
+# credential helper, so it is never written into .git/config or shown in the process list.
+git_private() {
+    if [ -n "${GITHUB_TOKEN:-}" ]; then
+        GIT_TERMINAL_PROMPT=0 git -c credential.helper='!f() { test "$1" = get && printf "username=x-access-token\npassword=%s\n" "$GITHUB_TOKEN"; }; f' "$@"
+    else
+        GIT_TERMINAL_PROMPT=0 git "$@"
+    fi
+}
 BRANCH="claude/Main"
 DEFAULT_DIR="thaiprompt-affiliate"
 
@@ -184,7 +197,7 @@ if [ "$INSTALL_METHOD" = "1" ]; then
 
     TEMP_DIR="/tmp/thaiprompt-install-$$"
 
-    if git clone -b "$BRANCH" "$REPO_URL" "$TEMP_DIR"; then
+    if git_private clone -b "$BRANCH" "$REPO_URL" "$TEMP_DIR"; then
         print_success "Repository cloned successfully!"
     else
         error_exit "Failed to clone repository. Please check your internet connection."
@@ -242,7 +255,7 @@ else
     print_info "Branch: $BRANCH"
     echo ""
 
-    if git clone -b "$BRANCH" "$REPO_URL" "$INSTALL_DIR"; then
+    if git_private clone -b "$BRANCH" "$REPO_URL" "$INSTALL_DIR"; then
         print_success "Repository cloned successfully!"
     else
         error_exit "Failed to clone repository. Please check your internet connection."

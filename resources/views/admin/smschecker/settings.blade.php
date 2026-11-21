@@ -472,8 +472,8 @@
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">URL ดาวน์โหลดแอป</label>
                     <input type="url" name="smschecker_app_download_url" x-model="downloadUrl"
                         class="w-full px-4 py-3 bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-xl text-sm font-mono text-gray-900 dark:text-white focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
-                        placeholder="https://github.com/xjanova/SmsChecker/releases/latest">
-                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">URL ที่ร้านค้า Enterprise ใช้ดาวน์โหลดแอป (เว้นว่างเพื่อใช้ค่าเริ่มต้น GitHub)</p>
+                        placeholder="{{ \App\Models\SiteSetting::SMSCHECKER_APP_DOWNLOAD_URL }}">
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">URL ที่ร้านค้า Enterprise ใช้ดาวน์โหลดแอป (เว้นว่างเพื่อใช้ค่าเริ่มต้น xman4289.com · ลิงก์ GitHub ใช้ไม่ได้แล้วเพราะ repo เป็น private)</p>
                 </div>
 
                 {{-- Status Message --}}
