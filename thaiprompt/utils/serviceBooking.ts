@@ -298,7 +298,8 @@ export const groupAreasByProvince = <T extends { province?: string | null }>(are
 /** ไอคอนตามชื่อหมวดบริการ (server ส่ง icon เป็นอีโมจิ/ชื่อ FontAwesome — ไม่ใช้) */
 export const serviceCategoryIcon = (name: string | null | undefined): string => {
   const n = String(name || '');
-  if (/แอร์|air/i.test(n)) return 'fire';
+  // ชุดไอคอนเส้นไม่มีเกล็ดหิมะ — ใช้เฟือง (เดิม 'fire' = ไฟลุก สื่อผิดสำหรับแอร์)
+  if (/แอร์|air/i.test(n)) return 'gear-six';
   if (/ไฟ|electric/i.test(n)) return 'lightning';
   if (/ประปา|น้ำ|plumb/i.test(n)) return 'arrows-clockwise';
   if (/นวด|สปา|massage|spa/i.test(n)) return 'hand-heart';

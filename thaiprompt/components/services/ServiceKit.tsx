@@ -12,6 +12,7 @@ import { Card3D, Icon, Pill, isIconName, type IconName } from '@/components/ui';
 import { FocusInput } from '@/components/rider/RiderVisuals';
 import { useTheme, spacing, radii, typography, toneColors } from '@/theme';
 import { APP_INFO } from '@/config/appConfig';
+import { serviceArtFor } from '@/constants/serviceArt';
 import {
   BOOKING_STEPS,
   bookingStatusInfo,
@@ -35,9 +36,12 @@ export const categoryIconName = (name: string | null | undefined, icon?: string 
 // กล่องไอคอนหมวด
 // =====================================================
 
+/**
+ * กล่องภาพหมวด — ภาพ 3D ชุดแบรนด์ (constants/serviceArt) เลือกจากชื่อหมวด
+ * icon จาก server ไม่ใช้แล้ว (คง prop ไว้ให้จุดที่เรียกเดิมไม่ต้องแก้)
+ */
 export const CategoryBadge: React.FC<{ name: string; icon?: string | null; color?: string | null; size?: number }> = ({
   name,
-  icon,
   color,
   size = 48,
 }) => {
@@ -45,19 +49,21 @@ export const CategoryBadge: React.FC<{ name: string; icon?: string | null; color
   const accent = safeHexColor(color);
   return (
     <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
       style={[
         styles.center,
         {
           width: size,
           height: size,
           borderRadius: Math.round(size * 0.34),
-          backgroundColor: colors.navySoft,
+          backgroundColor: colors.goldSoft,
           borderWidth: accent ? 1.5 : 0,
           borderColor: accent ?? 'transparent',
         },
       ]}
     >
-      <Icon name={categoryIconName(name, icon)} size={Math.round(size * 0.5)} color={colors.navy} weight="fill" />
+      <Image source={serviceArtFor(name)} style={{ width: size * 0.9, height: size * 0.9 }} contentFit="contain" />
     </View>
   );
 };

@@ -11,11 +11,12 @@ import type { ImageSourcePropType } from 'react-native';
 
 export type HubArtKey = 'food' | 'shop' | 'market' | 'service' | 'provider' | 'openShop';
 
+// 2026-11-21: shop / service / provider เปลี่ยนจากป้ายนีออนเดิม เป็นภาพ 3D ชุดแบรนด์ (ChatGPT, พื้นโปร่ง)
 export const HUB_ART: Record<HubArtKey, ImageSourcePropType> = {
   food: require('@/assets/images/taladsod/krapao-hero.webp'),
-  shop: require('@/assets/images/shopping.png'),
+  shop: require('@/assets/images/hub/shop.webp'),
   market: require('@/assets/images/brand/icons/basket.webp'),
-  service: require('@/assets/images/service.png'),
-  provider: require('@/assets/images/service.png'),
+  service: require('@/assets/images/hub/service.webp'),
+  provider: require('@/assets/images/hub/provider.webp'),
   openShop: require('@/assets/images/brand/icons/store.webp'),
 };
