@@ -965,6 +965,16 @@ Schedule::command('rider:handover-release --limit=100')
     ->name('rider-handover-release')
     ->runInBackground();
 
+// 🔧 งานช่าง/บริการ (2026-11-21): งานที่จ่ายแล้วแต่ยังไม่มีช่างรับ → หาช่างใหม่ (ข้ามคนที่ปฏิเสธ),
+//    ตัดช่างที่เงียบเกินเวลา, หาไม่ได้เกิน --give-up นาที/ใกล้เวลานัด → ยกเลิก + คืนเงินอัตโนมัติ
+//    ถ้าไม่ตั้งเวลาไว้ เงินลูกค้าจะค้างในงานที่ไม่มีใครรับ (รันซ้ำได้ ไม่คืนเงินซ้ำ)
+Schedule::command('service-bookings:dispatch')
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->onOneServer()
+    ->name('service-bookings-dispatch')
+    ->runInBackground();
+
 // ════════════════════════════════════════════════════════════════
 // 🔔 (2026-09-25) แจ้งเตือนตั้งเวลา (notifications.is_scheduled) — CC-07
 // ════════════════════════════════════════════════════════════════
