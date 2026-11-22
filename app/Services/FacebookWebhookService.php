@@ -2547,6 +2547,12 @@ class FacebookWebhookService implements \App\Contracts\FortuneMessengerSender, M
             return false;
         }
 
+        // 🔕 (2026-11-22) เจ้าของสั่งปิดการกดไลค์อัตโนมัติไว้ก่อน — ด่านเดียวครอบทุกเส้น
+        //    (webhook processComment / template engagement / ProcessCommentEngagement)
+        if (! ($this->settings?->isAutoLikeCommentsEnabled() ?? false)) {
+            return false;
+        }
+
         $likedKey = "fb_liked_comment_{$commentId}";
         if (Cache::has($likedKey)) {
             return true;
@@ -4123,7 +4129,10 @@ class FacebookWebhookService implements \App\Contracts\FortuneMessengerSender, M
         }
 
         // 3. ส่งข้อความคำทำนาย
-        if ($this->settings->respond_in_comment && $reading->facebook_comment_id) {
+        // 🔕 (2026-11-22) ตอบใต้คอมเมนต์ปิดอยู่ → ส่งทาง DM แทน (ไม่ให้คำทำนายหายไปกับ call ที่ถูกปิด)
+        if ($this->settings->respond_in_comment
+            && $this->settings->isPublicCommentReplyEnabled()
+            && $reading->facebook_comment_id) {
             $this->replyToComment($reading->facebook_comment_id, $message);
         } else {
             $this->sendMessage($recipientId, $message);

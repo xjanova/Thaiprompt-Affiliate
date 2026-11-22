@@ -327,6 +327,8 @@ class FortuneSettingsController extends Controller
             'comment_engagement_mode' => 'nullable|in:ai,template',
             // 🚫 (2026-05-24) Sub-toggle: ตอบคอมเม้นต์สาธารณะ (ปิด default — กัน AI quota เผาเปล่าตอน pages_manage_engagement ยังไม่ approved)
             'enable_public_comment_reply' => 'boolean',
+            // 👍 (2026-11-22) สวิตช์กดถูกใจคอมเมนต์อัตโนมัติ (default ปิด)
+            'enable_auto_like_comments' => 'boolean',
             // 🔢 (2026-08-27) เพดานตอบคอมเมนต์/คน/24ชม. — 0 = ไม่จำกัด (ปิดใช้สวิตช์ด้านบนแทน)
             'comment_public_reply_daily_cap' => 'nullable|integer|min:0|max:50',
             // 🖼️ (2026-05-24) Master toggle: image vision ครอบทุก provider (OpenAI + Gemini)
@@ -552,6 +554,7 @@ class FortuneSettingsController extends Controller
             'use_global_ai_settings', 'comment_engagement_enabled',
             // 🚫 (2026-05-24) Sub-toggle public comment reply (default false)
             'enable_public_comment_reply',
+            'enable_auto_like_comments',
             // 🖼️ (2026-05-24) Master toggle image vision (default false) — ครอบทุก provider
             'enable_image_vision',
             'fortune_affiliate_enabled', 'fortune_auto_register_enabled',
