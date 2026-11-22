@@ -146,7 +146,62 @@ class MlmCommissionClawbackService
 
             Log::info('MLM Commission clawback completed', $results);
 
+            // 🔔 แจ้งผู้แนะนำที่คอมถูกยกเลิก/ดึงคืน (เดิมเงียบ) — ส่งหลัง commit เท่านั้น
+            $this->notifyAffectedAffiliates($results, (string) ($order->order_number ?? $order->id));
+
             return $results;
+        });
+    }
+
+    /**
+     * แจ้งสมาชิกที่คอมมิชชันจากออเดอร์นี้ถูกยกเลิก (ยังไม่จ่าย) หรือถูกเรียกคืน (จ่ายแล้ว)
+     *
+     * DB::afterCommit → ส่งหลังธุรกรรมนอกสุด commit (rollback = ไม่ส่ง) · ส่งไม่สำเร็จห้ามกระทบการคืนเงิน
+     */
+    protected function notifyAffectedAffiliates(array $results, string $orderNumber): void
+    {
+        $perUser = [];
+        foreach ($results['affected_users'] ?? [] as $row) {
+            $amount = round((float) ($row['clawback_amount'] ?? 0), 2);
+            if ($amount > 0 && ! empty($row['user_id'])) {
+                $perUser[(int) $row['user_id']] = ($perUser[(int) $row['user_id']] ?? 0) + $amount;
+            }
+        }
+        // หักจากกระเป๋าเพิ่มเติม (คู่ binary ข้ามออเดอร์ / Pool Bonus) ของคนที่ไม่อยู่ในรายการคอมของออเดอร์
+        foreach ($results['deducted_from_wallets'] ?? [] as $row) {
+            $userId = (int) ($row['user_id'] ?? 0);
+            if ($userId > 0 && ! isset($perUser[$userId]) && (float) ($row['amount'] ?? 0) > 0) {
+                $perUser[$userId] = round((float) $row['amount'], 2);
+            }
+        }
+
+        if ($perUser === []) {
+            return;
+        }
+
+        DB::afterCommit(function () use ($perUser, $orderNumber) {
+            foreach ($perUser as $userId => $amount) {
+                try {
+                    $user = User::find($userId);
+                    if (! $user) {
+                        continue;
+                    }
+
+                    app(NotificationService::class)->create(
+                        $user,
+                        'mlm_commission_reversed',
+                        'คอมมิชชันจากคำสั่งซื้อ #'.$orderNumber.' ถูกยกเลิก',
+                        'คำสั่งซื้อ #'.$orderNumber.' ถูกคืนเงินให้ลูกค้า คอมมิชชัน '.number_format($amount, 2)
+                            .' บาทที่เกี่ยวข้องจึงถูกยกเลิก/เรียกคืน (ที่จ่ายไปแล้วหักจากกระเป๋าเงิน ส่วนที่ไม่พอบันทึกเป็นยอดค้างชำระ)',
+                        ['order_number' => $orderNumber, 'amount' => $amount],
+                        '/user/wallet',
+                        'ดูกระเป๋าเงิน',
+                        'high'
+                    );
+                } catch (\Throwable $e) {
+                    Log::warning('MLM clawback: notify affiliate failed', ['user_id' => $userId, 'error' => $e->getMessage()]);
+                }
+            }
         });
     }
 

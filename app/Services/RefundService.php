@@ -178,6 +178,11 @@ class RefundService
             $this->notifyCustomerRefunded(...$notifyCustomer);
         }
 
+        // 🔔 แจ้งผู้ขายที่รายได้ถูกยกเลิก/หักคืน (เดิมเงียบ) — หลัง commit · แจ้งไม่สำเร็จห้ามกระทบการคืนเงิน
+        if (empty($report['already_refunded'])) {
+            $this->notifySellersOfReversal($report['seller_clawback'] ?? [], (string) $order->order_number, $reason);
+        }
+
         return $report;
     }
 
@@ -821,6 +826,69 @@ class RefundService
         } catch (\Throwable $e) {
             Log::warning('Refund: notify customer failed', ['user_id' => $userId, 'error' => $e->getMessage()]);
         }
+    }
+
+    /**
+     * แจ้งผู้ขายว่ารายได้ของออเดอร์ถูกยกเลิก (ยังไม่จ่าย) หรือถูกหักคืน (จ่ายแล้ว) เพราะลูกค้าได้รับเงินคืน
+     *
+     * เรียกหลังธุรกรรมคืนเงิน commit แล้ว (DB::afterCommit — ถ้าผู้เรียกครอบธุรกรรมไว้ จะส่งหลังธุรกรรมนอกสุด)
+     *
+     * @param  array<int, array<string, mixed>>  $rows  report['seller_clawback']
+     */
+    protected function notifySellersOfReversal(array $rows, string $orderNumber, string $reason): void
+    {
+        $perSeller = [];
+        foreach ($rows as $row) {
+            if (($row['action'] ?? 'none') === 'none' || empty($row['user_id'])) {
+                continue;
+            }
+            $userId = (int) $row['user_id'];
+            $perSeller[$userId] ??= ['cancelled' => 0.0, 'clawed' => 0.0];
+            if ((float) ($row['clawback_amount'] ?? 0) > 0) {
+                $perSeller[$userId]['clawed'] += (float) $row['clawback_amount'];
+            } else {
+                $perSeller[$userId]['cancelled'] += (float) ($row['net_amount'] ?? 0);
+            }
+        }
+
+        if ($perSeller === []) {
+            return;
+        }
+
+        DB::afterCommit(function () use ($perSeller, $orderNumber, $reason) {
+            foreach ($perSeller as $userId => $sums) {
+                try {
+                    $user = User::find($userId);
+                    if (! $user) {
+                        continue;
+                    }
+
+                    $parts = [];
+                    if ($sums['cancelled'] > 0) {
+                        $parts[] = 'ยกเลิกรายได้ที่ยังไม่จ่าย '.number_format($sums['cancelled'], 2).' บาท';
+                    }
+                    if ($sums['clawed'] > 0) {
+                        $parts[] = 'หักคืนรายได้ที่จ่ายไปแล้ว '.number_format($sums['clawed'], 2).' บาท (หักจากกระเป๋าเงิน ส่วนที่ไม่พอบันทึกเป็นยอดค้างชำระ)';
+                    }
+                    if ($parts === []) {
+                        $parts[] = 'ยกเลิกรายได้ของคำสั่งซื้อนี้แล้ว';
+                    }
+
+                    app(NotificationService::class)->create(
+                        $user,
+                        'seller_earning_reversed',
+                        'รายได้จากคำสั่งซื้อ #'.$orderNumber.' ถูกยกเลิก',
+                        'ลูกค้าได้รับเงินคืนคำสั่งซื้อ #'.$orderNumber.' — '.implode(' · ', $parts).' · เหตุผล: '.mb_substr($reason, 0, 200),
+                        ['order_number' => $orderNumber, 'cancelled_amount' => round($sums['cancelled'], 2), 'clawback_amount' => round($sums['clawed'], 2)],
+                        '/seller/dashboard',
+                        'ดูหลังร้าน',
+                        'high'
+                    );
+                } catch (\Throwable $e) {
+                    Log::warning('Refund: notify seller of earning reversal failed', ['user_id' => $userId, 'error' => $e->getMessage()]);
+                }
+            }
+        });
     }
 
     protected function notifyDebtCreated(int $userId, WalletDebt $debt): void
