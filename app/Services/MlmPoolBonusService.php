@@ -464,17 +464,22 @@ class MlmPoolBonusService
      */
     public function approveAndPay(MlmPoolBonusPeriod $period): array
     {
-        if ($period->status !== 'pending') {
-            return [
-                'success' => false,
-                'message' => 'Period status ไม่ถูกต้อง: '.$period->status,
-            ];
-        }
-
         DB::beginTransaction();
 
         try {
-            $shares = $period->shares()->where('status', 'pending')->get();
+            // 🔒 ล็อกแถว period แล้วเช็กสถานะซ้ำในธุรกรรม → เรียกพร้อมกันจ่ายได้ครั้งเดียว
+            $locked = MlmPoolBonusPeriod::whereKey($period->id)->lockForUpdate()->first();
+            if (! $locked || $locked->status !== 'pending') {
+                DB::rollBack();
+
+                return [
+                    'success' => false,
+                    'message' => 'Period status ไม่ถูกต้อง: '.($locked->status ?? 'ไม่พบ period'),
+                ];
+            }
+            $period->setRawAttributes($locked->getAttributes(), true);
+
+            $shares = $period->shares()->where('status', 'pending')->lockForUpdate()->get();
             $paidCount = 0;
             $totalPaid = 0;
 

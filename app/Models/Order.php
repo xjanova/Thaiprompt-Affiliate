@@ -659,10 +659,13 @@ class Order extends Model implements RiderDeliverable
             try {
                 app(\App\Services\RiderDispatchService::class)->cancelJobsForSource($order, $cancelledBy, $reason);
             } catch (\Throwable $e) {
-                Log::warning('Order cancel: cancel rider jobs failed', [
+                Log::error('Order cancel: cancel rider jobs failed — cancel aborted', [
                     'order_id' => $order->id,
                     'error' => $e->getMessage(),
                 ]);
+
+                // 🔒 ยกเลิกงานไรเดอร์ไม่สำเร็จ → ห้ามยกเลิก/คืนเงินต่อ (ธุรกรรมย้อนกลับ)
+                throw $e;
             }
 
             // 2) คืนสต็อกเฉพาะที่ตัดไปแล้วจริง

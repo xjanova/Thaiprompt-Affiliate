@@ -550,7 +550,7 @@ class MlmCommissionClawbackService
      */
     protected function cancelRelatedEarnings(int $userId, Order $order): void
     {
-        // ยกเลิก earnings ที่ยัง pending หรือ available
+        // ยกเลิก earnings ที่ยัง pending / available / held (held = ถูกพักไว้ ยังไม่จ่าย ต้องยกเลิกด้วย ไม่งั้นถูกปล่อยจ่ายทีหลัง)
         EarningsLedger::where('user_id', $userId)
             ->where('source_type', 'Order')
             ->where('source_id', $order->id)
@@ -558,6 +558,7 @@ class MlmCommissionClawbackService
             ->whereIn('status', [
                 EarningsLedger::STATUS_PENDING,
                 EarningsLedger::STATUS_AVAILABLE,
+                EarningsLedger::STATUS_HELD,
             ])
             ->update([
                 'status' => EarningsLedger::STATUS_CANCELLED,

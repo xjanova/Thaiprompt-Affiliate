@@ -134,6 +134,12 @@ class MlmPvService
         DB::beginTransaction();
 
         try {
+            // 🔒 ล็อกแถวสมาชิกแล้วอ่านยอดล่าสุด → ปรับ PV พร้อมกันไม่ทำให้ previous/new_balance เพี้ยน
+            $locked = MlmMember::whereKey($member->id)->lockForUpdate()->first();
+            if ($locked) {
+                $member->setRawAttributes($locked->getAttributes(), true);
+            }
+
             $previousBalance = $member->total_pv;
             $newBalance = $previousBalance + $pvAmount;
 

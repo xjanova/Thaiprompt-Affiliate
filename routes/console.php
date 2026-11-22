@@ -1016,6 +1016,20 @@ Schedule::command('admin-app:push-alerts')
 // ════════════════════════════════════════════════════════════════
 
 // ════════════════════════════════════════════════════════════════
+// 📋 (2026-11-22) คำสั่ง mlm:* ที่ "ยังไม่ได้ตั้งเวลา" โดยตั้งใจ — ต้องให้เจ้าของตัดสินใจก่อนเปิด
+// ════════════════════════════════════════════════════════════════
+// • mlm:pool-bonus auto  → ใช้ period "ปัจจุบัน" (createPeriod) แล้วคำนวณ+จ่ายตามค่า setting
+//     pool_bonus_enabled / pool_bonus_auto_distribute / pool_bonus_auto_pay (ปิดเป็นค่าเริ่มต้น)
+//     ต้องรันตอนท้ายรอบ (weekly = อาทิตย์ 23:55 / monthly = วันสุดท้ายของเดือน) ไม่ใช่ทุกวัน — เป็นการจ่ายเงินจริง
+//     ตัวอย่างเมื่อพร้อมเปิด:
+//       Schedule::command('mlm:pool-bonus auto')->weeklyOn(0, '23:55')->withoutOverlapping(30)->onOneServer()
+//           ->name('mlm-pool-bonus-auto')->runInBackground();
+// • mlm:binary-flush-inactive --execute → ล้าง PV ขา binary ของสมาชิกที่ไม่รักษายอด (ทำลายข้อมูล, ย้อนไม่ได้)
+//     ค่าเริ่มต้นเป็น dry-run · เปิดตั้งเวลาได้เมื่อเจ้าของยืนยันกติกา retention แล้วเท่านั้น
+//       Schedule::command('mlm:binary-flush-inactive --execute')->dailyAt('03:30')->withoutOverlapping(30)->onOneServer()
+//           ->name('mlm-binary-flush-inactive');
+
+// ════════════════════════════════════════════════════════════════
 // 🛠️ (2026-09-26) ทุก task ยังรันระหว่างเว็บปิดซ่อม (deploy.sh STEP 3→20 ~60-90 วิ)
 // ════════════════════════════════════════════════════════════════
 // scheduler ข้ามทุก task ที่ไม่ได้ตั้ง evenInMaintenanceMode() ระหว่าง `artisan down`

@@ -126,7 +126,9 @@ class RiderEarningService
             }
 
             // สถิติไรเดอร์ นับครั้งเดียวต่องาน
-            if ($locked->earnings_settled_at === null) {
+            // 🔒 COD ที่หักเงินไรเดอร์ยังไม่สำเร็จ ($moneyDone = false) ยังไม่นับรายได้ — เดิมบวกเต็มจำนวนทั้งที่ไม่ได้เครดิต
+            //    sweep จะเรียกซ้ำเมื่อเคลียร์ COD สำเร็จ แล้วค่อยนับ (earnings_settled_at กันนับซ้ำ)
+            if ($locked->earnings_settled_at === null && $moneyDone) {
                 $rider->increment('completed_jobs');
                 $rider->increment('total_earnings', $earnings);
                 $locked->earnings_settled_at = now();

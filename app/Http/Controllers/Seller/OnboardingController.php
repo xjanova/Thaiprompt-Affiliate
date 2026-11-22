@@ -97,6 +97,30 @@ class OnboardingController extends Controller
     /**
      * ตรวจสอบว่า KYC ได้รับการอนุมัติแล้วหรือไม่
      */
+    private const DELETED_STORE_MESSAGE = 'ร้านค้าเดิมของคุณถูกลบโดยทีมงาน ไม่สามารถเปิดร้านใหม่เองได้ กรุณาติดต่อทีมงานเพื่อขออนุมัติ';
+
+    /**
+     * ผู้ใช้เคยมีร้านที่ถูก soft delete (โดยแอดมิน) และตอนนี้ไม่มีร้านที่ใช้งานอยู่หรือไม่
+     */
+    private function hasAdminDeletedStore($user): bool
+    {
+        return VendorStore::onlyTrashed()->where('user_id', $user->id)->exists();
+    }
+
+    /**
+     * ร้านนี้เคยใช้สิทธิ์ทดลองแล้วหรือไม่ (trial_ends_at เคยถูกตั้ง หรือมีแถว trial subscription)
+     */
+    private function hasUsedTrial(VendorStore $store): bool
+    {
+        if ($store->trial_ends_at !== null) {
+            return true;
+        }
+
+        return VendorSubscription::where('store_id', $store->id)
+            ->where('subscription_type', 'trial')
+            ->exists();
+    }
+
     private function isKycApproved($user): bool
     {
         return $user->kyc_status === 'approved';
@@ -168,6 +192,12 @@ class OnboardingController extends Controller
             return redirect()->back()->with('error', 'แพ็คเกจที่เลือกไม่เปิดให้สมัครแล้ว')->withInput();
         }
 
+        // 🔒 ร้านที่แอดมินลบไว้ (soft delete) → ห้ามเปิดร้านใหม่เอง ต้องให้ทีมงานอนุมัติ
+        if ($this->hasAdminDeletedStore($user)) {
+            return redirect()->route('seller.onboarding.index')
+                ->with('error', self::DELETED_STORE_MESSAGE);
+        }
+
         $subscriptions = app(VendorSubscriptionService::class);
         if ($subscriptions->isCustomPricing($package)) {
             return redirect()->back()
@@ -189,7 +219,9 @@ class OnboardingController extends Controller
 
                 $store = VendorStore::where('user_id', $user->id)->orderBy('id')->first();
                 $isPaid = ! $subscriptions->isFree($package);
-                $withTrial = $isPaid && (int) $package->trial_days > 0;
+                // 🔒 ทดลองใช้ได้ครั้งเดียวต่อร้าน — กดสร้างร้านซ้ำห้ามเริ่มทดลองใหม่
+                $trialUsed = $store && $this->hasUsedTrial($store);
+                $withTrial = $isPaid && (int) $package->trial_days > 0 && ! $trialUsed;
 
                 // แพ็กเกจที่ร้านใช้ได้ทันที: ฟรี/ทดลองใช้ = แพ็กเกจที่เลือก, เสียเงินไม่มีทดลอง = แพ็กเกจฟรี
                 $activePackage = (! $isPaid || $withTrial) ? $package : $freePackage;
@@ -214,7 +246,9 @@ class OnboardingController extends Controller
                     ];
                 }
 
-                if ($store) {
+                if ($store && $trialUsed && $isPaid) {
+                    // เคยทดลองแล้ว → ไม่แตะแพ็กเกจ/สถานะร้านเดิม ให้ไปชำระเงินตามปกติ
+                } elseif ($store) {
                     // มีร้านอยู่แล้ว (เช่น กดส่งฟอร์มซ้ำ) → อัปเดตร้านเดิม ไม่สร้างใหม่
                     $store->update($storeData);
                 } else {
@@ -237,7 +271,8 @@ class OnboardingController extends Controller
                         'amount' => 0,
                         'currency' => $package->currency ?: 'THB',
                         'status' => 'active',
-                        'payment_status' => 'pending',
+                        // ทดลองใช้ไม่มียอดต้องชำระ → ไม่ปล่อยเป็น pending ค้างในรายการรอชำระ
+                        'payment_status' => 'paid',
                         'started_at' => now(),
                         'expires_at' => now()->addDays((int) $package->trial_days),
                         'auto_renew' => false,
@@ -358,6 +393,12 @@ class OnboardingController extends Controller
         if (! $freePackage) {
             return redirect()->route('seller.onboarding.index')
                 ->with('error', 'ไม่พบแพ็คเกจฟรี');
+        }
+
+        // 🔒 ร้านที่แอดมินลบไว้ → ห้ามเปิดร้านใหม่เอง
+        if ($this->hasAdminDeletedStore($user)) {
+            return redirect()->route('seller.onboarding.index')
+                ->with('error', self::DELETED_STORE_MESSAGE);
         }
 
         // ตรวจสอบว่ามี store อยู่แล้วหรือไม่

@@ -332,7 +332,7 @@ class RiderAccountService
             throw new RiderJobException('UPLOAD_FAILED', 'บันทึกไฟล์ไม่สำเร็จ กรุณาลองใหม่', 500);
         }
 
-        $needsReview = $rider->status === 'approved' && in_array($type, self::REVIEW_SENSITIVE_TYPES, true);
+        $needsReview = $this->wasEverApproved($rider) && in_array($type, self::REVIEW_SENSITIVE_TYPES, true);
 
         try {
             $rider->forceFill(array_filter([
@@ -500,7 +500,7 @@ class RiderAccountService
             $rider->forceFill(['show_on_nearby' => filter_var($data['show_on_nearby'], FILTER_VALIDATE_BOOLEAN)]);
         }
 
-        if ($vehicleChanged && $rider->status === 'approved') {
+        if ($vehicleChanged && $this->wasEverApproved($rider)) {
             // รอแอดมินตรวจเอกสารชุดใหม่ → ปิดรับงานทันที (Rider::onlineBlockReason = DOCUMENTS_REVIEW_PENDING)
             $rider->forceFill(['documents_changed_at' => now(), 'availability' => 'offline']);
         }
@@ -510,7 +510,7 @@ class RiderAccountService
 
         $missing = $this->missingDocuments($rider);
 
-        if ($vehicleChanged && $rider->status === 'approved') {
+        if ($vehicleChanged && $this->wasEverApproved($rider)) {
             Log::info('Rider: vehicle changed after approval', ['rider_id' => $rider->id, 'vehicle_type' => $rider->vehicle_type]);
 
             $this->notifier->notifyAdmins(
@@ -750,5 +750,17 @@ class RiderAccountService
         } catch (\Throwable) {
             return null;
         }
+    }
+
+    /**
+     * ไรเดอร์เคยผ่านการอนุมัติแล้วหรือไม่ (รวมที่ถูกระงับอยู่)
+     *
+     * 🔒 เดิมเช็คแค่ status === 'approved' → ไรเดอร์ที่ถูกระงับเปลี่ยนบัตร/ยานพาหนะได้โดยไม่ถูกตรวจ
+     *    แล้ว Rider::unsuspend() เปิดออนไลน์ทั้งที่เอกสารใหม่ยังไม่ผ่านการตรวจ
+     */
+    private function wasEverApproved(Rider $rider): bool
+    {
+        return $rider->status === 'approved'
+            || ($rider->status === 'suspended' && $rider->approved_at !== null);
     }
 }

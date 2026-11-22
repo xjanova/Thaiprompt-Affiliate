@@ -154,6 +154,7 @@ class VendorSubscriptionService
         $paidBefore = $setupFee > 0 && VendorSubscription::where('store_id', $subscription->store_id)
             ->where('package_id', $subscription->package_id)
             ->where('payment_status', 'paid')
+            ->where('subscription_type', '!=', 'trial') // แถวทดลองใช้ (ยอด 0) ไม่นับว่าจ่ายค่าแรกเข้าแล้ว
             ->where('id', '!=', $subscription->id)
             ->exists();
 
@@ -250,6 +251,8 @@ class VendorSubscriptionService
             [$start, $end] = $this->periodFrom($base, $locked->subscription_type);
 
             $locked->update([
+                // บันทึกยอดที่หักจริง (ค่าแพ็กเกจ + ค่าแรกเข้า) ให้ตรงกับกระเป๋า/รายได้แพลตฟอร์ม
+                'amount' => $total,
                 'payment_status' => 'paid',
                 'paid_at' => now(),
                 'payment_method' => 'wallet',

@@ -349,35 +349,33 @@ class TarotCommissionService
     protected function addCommissionToWallet(User $user, float $amount, TarotReading $reading, int $level): void
     {
         try {
-            $wallet = $user->wallet;
+            // ใช้ getOrCreateWallet เพื่อให้ wallet ใหม่มีสถานะ active ครบ (เดิม Wallet::create ไม่ตั้ง status → deposit ปฏิเสธ)
+            $wallet = $this->walletService->getOrCreateWallet($user);
 
-            if (! $wallet) {
-                // สร้าง wallet ใหม่ถ้ายังไม่มี
-                $wallet = Wallet::create([
-                    'user_id' => $user->id,
-                    'balance' => 0,
-                    'currency' => 'THB',
-                ]);
-            }
-
+            // ลำดับพารามิเตอร์ตาม WalletService::deposit(wallet, amount, description, referenceType, referenceId, metadata)
             $this->walletService->deposit(
                 $wallet,
                 $amount,
-                'tarot_commission',
                 "คอมมิชชั่นไพ่ทาโร่ต์ Level {$level} จากการทำนาย #{$reading->id}",
+                'tarot_commission',
+                (int) $reading->id,
                 [
                     'reading_id' => $reading->id,
                     'level' => $level,
                     'buyer_user_id' => $reading->user_id,
                 ]
             );
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::error('Failed to add tarot commission to wallet', [
                 'user_id' => $user->id,
                 'amount' => $amount,
                 'reading_id' => $reading->id,
                 'error' => $e->getMessage(),
             ]);
+
+            // 🔒 เดิมกลืน error แล้วธุรกรรมยัง commit → แถวคอมมิชชั่น "approved" แต่เงินไม่เข้ากระเป๋า (หายถาวร)
+            //    ให้ล้มทั้งธุรกรรม (processReadingPayment คืน success=false) เพื่อ retry ได้
+            throw new \RuntimeException('เพิ่มคอมมิชชั่นเข้ากระเป๋าไม่สำเร็จ: '.$e->getMessage(), 0, $e);
         }
     }
 

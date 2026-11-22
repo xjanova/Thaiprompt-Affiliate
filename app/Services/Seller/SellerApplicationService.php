@@ -235,15 +235,24 @@ class SellerApplicationService
 
             $freePackage = VendorPackage::where('package_slug', 'free')->where('is_active', true)->first();
 
-            $locked->update([
+            // 🔒 แอดมินอาจตั้งแพ็กเกจ/ค่าคอมไว้แล้วก่อนอนุมัติ → ห้ามทับ · ใช้ค่าของแพ็กเกจฟรีเฉพาะร้านที่ยังไม่มีแพ็กเกจ
+            //    และตั้ง subscription_status = active เฉพาะเมื่อร้านมีแพ็กเกจจริง (ไม่มีแพ็กเกจฟรีในระบบ → คงสถานะเดิม)
+            $effectivePackageId = $locked->package_id ?? $freePackage?->id;
+            $updates = [
                 'status' => 'active',
                 'is_active' => true,
                 'suspension_reason' => null,
-                'package_id' => $locked->package_id ?? $freePackage?->id,
-                'commission_rate' => $freePackage?->commission_rate ?? $locked->commission_rate,
-                'subscription_status' => 'active',
-                'subscription_started_at' => $locked->subscription_started_at ?? now(),
-            ]);
+                'package_id' => $effectivePackageId,
+            ];
+            // ค่าคอมที่ยังเป็นค่าเริ่มต้นของตาราง (10.00) = แอดมินยังไม่ได้แก้ → ใช้ของแพ็กเกจฟรี · ค่าอื่น = แอดมินตั้งเอง คงไว้
+            if ($locked->package_id === null && $freePackage && abs((float) $locked->commission_rate - 10.0) < 0.001) {
+                $updates['commission_rate'] = $freePackage->commission_rate;
+            }
+            if ($effectivePackageId !== null) {
+                $updates['subscription_status'] = 'active';
+                $updates['subscription_started_at'] = $locked->subscription_started_at ?? now();
+            }
+            $locked->update($updates);
 
             // role อยู่ใน $guarded → ตั้งผ่าน forceFill (แอดมินคงบทบาทเดิม)
             if (! $isAdmin && $owner->role !== 'seller') {

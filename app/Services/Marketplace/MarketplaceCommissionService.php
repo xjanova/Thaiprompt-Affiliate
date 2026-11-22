@@ -19,14 +19,6 @@ class MarketplaceCommissionService
      */
     public function calculateCommissions(MarketplaceOrder $order): array
     {
-        if ($order->commission_status !== 'pending') {
-            Log::warning("Order {$order->id} is not pending commission calculation", [
-                'current_status' => $order->commission_status,
-            ]);
-
-            return [];
-        }
-
         if (! $order->affiliateUser) {
             Log::warning("Order {$order->id} has no affiliate user");
 
@@ -36,6 +28,18 @@ class MarketplaceCommissionService
         DB::beginTransaction();
 
         try {
+            // 🔒 ล็อกแถวออเดอร์แล้วเช็กสถานะซ้ำในธุรกรรม → คำนวณซ้ำ/พร้อมกันไม่สร้างคอมมิชชั่นซ้ำ
+            $lockedOrder = MarketplaceOrder::whereKey($order->id)->lockForUpdate()->first();
+            if (! $lockedOrder || $lockedOrder->commission_status !== 'pending') {
+                DB::rollBack();
+                Log::warning("Order {$order->id} is not pending commission calculation", [
+                    'current_status' => $lockedOrder->commission_status ?? null,
+                ]);
+
+                return [];
+            }
+            $order->setRawAttributes($lockedOrder->getAttributes(), true);
+
             $commissions = [];
 
             // 1. Calculate Direct Commission (for the user who shared the link)
@@ -260,13 +264,29 @@ class MarketplaceCommissionService
      */
     public function payCommission(MarketplaceCommission $commission): bool
     {
-        if ($commission->status !== 'approved') {
-            return false;
-        }
-
         DB::beginTransaction();
 
         try {
+            // 🔒 ล็อกแถวคอมมิชชั่นแล้วเช็กสถานะซ้ำในธุรกรรม → จ่ายซ้ำ/พร้อมกันไม่เครดิตสองรอบ
+            $locked = MarketplaceCommission::whereKey($commission->id)->lockForUpdate()->first();
+            if (! $locked || $locked->status !== 'approved') {
+                DB::rollBack();
+
+                return false;
+            }
+            $commission->setRawAttributes($locked->getAttributes(), true);
+
+            // กันซ้ำอีกชั้น: เคยมีธุรกรรมกระเป๋าของคอมมิชชั่นนี้แล้ว → ไม่เครดิตซ้ำ
+            $alreadyCredited = \App\Models\WalletTransaction::where('reference_type', MarketplaceCommission::class)
+                ->where('reference_id', $commission->id)
+                ->exists();
+            if ($alreadyCredited) {
+                DB::rollBack();
+                Log::warning("Commission {$commission->id} already has a wallet transaction — skip");
+
+                return false;
+            }
+
             $user = $commission->user;
             $wallet = $user->wallet;
 
@@ -274,10 +294,13 @@ class MarketplaceCommissionService
                 throw new \Exception("User {$user->id} has no wallet");
             }
 
+            // 🔒 ล็อกกระเป๋าแล้วอ่านยอดล่าสุด (balance_before/after ต้องไม่เพี้ยนเมื่อมีรายการพร้อมกัน)
+            $wallet = \App\Models\Wallet::whereKey($wallet->id)->lockForUpdate()->first();
+
             // Create wallet transaction
             $transaction = $wallet->transactions()->create([
                 'user_id' => $user->id,
-                'type' => 'credit',
+                'type' => 'commission', // enum wallet_transactions.type ไม่มีค่า 'credit' (เดิม insert ล้มทุกครั้งใน strict mode)
                 'amount' => $commission->net_commission,
                 'balance_before' => $wallet->balance,
                 'balance_after' => $wallet->balance + $commission->net_commission,

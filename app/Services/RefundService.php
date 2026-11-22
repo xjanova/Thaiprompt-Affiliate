@@ -194,13 +194,16 @@ class RefundService
         try {
             app(RiderDispatchService::class)->cancelJobsForSource($order, 'admin', mb_substr('คืนเงินคำสั่งซื้อ: '.$reason, 0, 500));
         } catch (\Throwable $e) {
-            Log::warning('Refund: cancel rider jobs failed', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+            // 🔒 ยกเลิกงานไรเดอร์ไม่สำเร็จ → ห้ามคืนเงินต่อ (ไรเดอร์อาจยังวิ่งส่งของที่คืนเงินไปแล้ว) ให้ธุรกรรมย้อนกลับ
+            Log::error('Refund: cancel rider jobs failed — refund aborted', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+
+            throw $e;
         }
 
+        // รวมค่าส่งของ "ทุก" งานที่ส่งสำเร็จ (ออเดอร์ที่ส่งซ้ำ/หลายงานเดิมหักแค่งานล่าสุด)
         $completedFee = (float) RiderJob::forSource($order)
             ->where('status', 'completed')
-            ->latest('id')
-            ->value('total_fee');
+            ->sum('total_fee');
 
         // ไรเดอร์รอบ 2: ร้านออกค่าส่งให้ (ส่งฟรี) → หักจากยอดคืนได้ไม่เกินค่าส่งที่ผู้ซื้อจ่ายเอง
         // (งานส่งไม่สำเร็จ/ยังไม่ส่งมอบ = ไม่มีงาน completed → คืนเต็มจำนวน)
