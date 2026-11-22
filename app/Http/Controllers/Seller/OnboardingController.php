@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\VendorPackage;
 use App\Models\VendorStore;
 use App\Models\VendorSubscription;
+use App\Services\Seller\SellerApplicationService;
 use App\Services\VendorSubscriptionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -33,7 +34,7 @@ class OnboardingController extends Controller
 
         // ดึงข้อมูลที่ต้องใช้
         $kycStatus = $this->getKycStatus($user);
-        $store = VendorStore::where('user_id', $user->id)->first();
+        $store = VendorStore::currentFor($user);
         $packages = VendorPackage::where('is_active', true)
             ->orderBy('sort_order')
             ->get();
@@ -64,7 +65,7 @@ class OnboardingController extends Controller
         }
 
         // ขั้นตอน 2: ตรวจสอบว่ามี store และ subscription หรือยัง
-        $store = VendorStore::where('user_id', $user->id)->first();
+        $store = VendorStore::currentFor($user);
         if (! $store || ! $this->hasActiveSubscription($store)) {
             return 2;
         }
@@ -213,11 +214,12 @@ class OnboardingController extends Controller
             ->first(fn (VendorPackage $p) => $subscriptions->isFree($p));
 
         try {
-            $outcome = DB::transaction(function () use ($user, $validated, $package, $freePackage, $subscriptions) {
+            $created = false;
+            $outcome = DB::transaction(function () use ($user, $validated, $package, $freePackage, $subscriptions, &$created) {
                 // lock แถวผู้ใช้ → กดสร้างร้านซ้ำ/พร้อมกันได้ร้านเดียว
                 User::whereKey($user->id)->lockForUpdate()->first();
 
-                $store = VendorStore::where('user_id', $user->id)->orderBy('id')->first();
+                $store = VendorStore::currentFor($user);
                 $isPaid = ! $subscriptions->isFree($package);
                 // 🔒 ทดลองใช้ได้ครั้งเดียวต่อร้าน — กดสร้างร้านซ้ำห้ามเริ่มทดลองใหม่
                 $trialUsed = $store && $this->hasUsedTrial($store);
@@ -252,15 +254,17 @@ class OnboardingController extends Controller
                     // มีร้านอยู่แล้ว (เช่น กดส่งฟอร์มซ้ำ) → อัปเดตร้านเดิม ไม่สร้างใหม่
                     $store->update($storeData);
                 } else {
+                    // 🔒 ร้านใหม่ทุกร้านต้องรอทีมงานอนุมัติ (admin.seller-applications) ก่อนเปิดขาย
                     $store = VendorStore::create(array_merge([
                         'user_id' => $user->id,
                         'store_name' => $validated['store_name'],
                         'store_slug' => Str::slug($validated['store_name'].'-'.$user->id) ?: 'store-'.$user->id,
-                        'is_active' => true,
-                        'status' => 'active',
+                        'is_active' => false,
+                        'status' => 'pending',
                         'store_email' => $user->email,
                         'store_phone' => $user->phone,
                     ], $storeData));
+                    $created = true;
                 }
 
                 if ($withTrial) {
@@ -307,6 +311,17 @@ class OnboardingController extends Controller
                 ->withInput();
         }
 
+        if ($created) {
+            app(SellerApplicationService::class)->notifyAdmins($user, $outcome['store']);
+        }
+
+        // ร้านรออนุมัติ → หลังร้านแสดงหน้า "รอทีมงานอนุมัติ" (ชำระค่าแพ็กเกจได้หลังอนุมัติ)
+        if ($outcome['store']->isPendingApproval()) {
+            return redirect()->route('seller.dashboard')
+                ->with('success', 'ส่งคำขอเปิดร้านเรียบร้อย ร้านของคุณกำลังรอทีมงานอนุมัติ'
+                    .($outcome['subscription'] ? ' — ชำระค่าแพ็กเกจได้หลังร้านได้รับการอนุมัติ' : ''));
+        }
+
         if ($outcome['subscription']) {
             return redirect()->route('seller.packages.payment', $outcome['subscription']->id)
                 ->with('success', 'สร้างร้านค้าสำเร็จ! กรุณาชำระเงินเพื่อเปิดใช้งานแพ็คเกจ '.$package->display_name);
@@ -322,7 +337,10 @@ class OnboardingController extends Controller
     public function changePackage(Request $request)
     {
         $user = Auth::user();
-        $store = VendorStore::where('user_id', $user->id)->firstOrFail();
+        $store = VendorStore::currentFor($user);
+        if (! $store) {
+            return redirect()->route('seller.onboarding.index')->with('error', 'กรุณาตั้งค่าร้านค้าของคุณก่อน');
+        }
 
         $validated = $request->validate([
             'package_id' => 'required|exists:vendor_packages,id',
@@ -402,24 +420,26 @@ class OnboardingController extends Controller
         }
 
         // ตรวจสอบว่ามี store อยู่แล้วหรือไม่
-        $store = VendorStore::where('user_id', $user->id)->first();
+        $store = VendorStore::currentFor($user);
 
+        $created = false;
         DB::beginTransaction();
         try {
             if (! $store) {
-                // สร้าง store ใหม่
+                // สร้าง store ใหม่ — 🔒 รอทีมงานอนุมัติก่อนเปิดขาย (เหมือน createStore)
                 $store = VendorStore::create([
                     'user_id' => $user->id,
                     'package_id' => $freePackage->id,
                     'store_name' => $user->name.' Store',
                     'store_slug' => Str::slug($user->name.'-store-'.$user->id),
-                    'is_active' => true,
-                    'status' => 'active',
+                    'is_active' => false,
+                    'status' => 'pending',
                     'subscription_status' => 'active',
                     'subscription_started_at' => now(),
                     'store_email' => $user->email,
                     'commission_rate' => $freePackage->commission_rate,
                 ]);
+                $created = true;
             } else {
                 // อัปเดต store ที่มีอยู่
                 $store->update([
@@ -431,6 +451,15 @@ class OnboardingController extends Controller
             }
 
             DB::commit();
+
+            if ($created) {
+                app(SellerApplicationService::class)->notifyAdmins($user, $store);
+            }
+
+            if ($store->isPendingApproval()) {
+                return redirect()->route('seller.dashboard')
+                    ->with('success', 'ส่งคำขอเปิดร้านด้วยแพ็คเกจฟรีเรียบร้อย ร้านของคุณกำลังรอทีมงานอนุมัติ');
+            }
 
             return redirect()->route('seller.dashboard')
                 ->with('success', 'ยินดีต้อนรับสู่ระบบร้านค้า! คุณใช้แพ็คเกจฟรี');

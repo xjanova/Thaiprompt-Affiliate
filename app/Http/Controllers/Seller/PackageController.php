@@ -150,12 +150,21 @@ class PackageController extends Controller
     public function cancel(Request $request)
     {
         $user = Auth::user();
-        $store = VendorStore::where('user_id', $user->id)->firstOrFail();
+        $store = VendorStore::currentFor($user);
+        if (! $store) {
+            return redirect()->route('seller.onboarding.index')->with('error', 'กรุณาตั้งค่าร้านค้าของคุณก่อน');
+        }
 
         $subscription = VendorSubscription::where('store_id', $store->id)
             ->where('status', 'active')
             ->latest()
-            ->firstOrFail();
+            ->first();
+
+        // ร้านที่ใช้แพ็กเกจฟรี (activateFree) ไม่มีแถว subscription → เดิมตอบ 404
+        if (! $subscription) {
+            return redirect()->back()
+                ->with('error', 'ร้านของคุณไม่มีแพ็กเกจแบบชำระเงินที่ใช้งานอยู่ จึงไม่มีแพ็กเกจให้ยกเลิก');
+        }
 
         $subscription->update([
             'status' => 'cancelled',
