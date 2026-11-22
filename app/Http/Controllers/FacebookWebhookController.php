@@ -2610,7 +2610,9 @@ class FacebookWebhookController extends Controller
         ];
 
         // 1. ตอบคอมเม้นต์ (403 ล้มเหลวได้ถ้าไม่มี pages_manage_engagement)
-        $this->facebookService->replyToComment($commentId, $commentReply);
+        //    🔕 (2026-11-22) เส้นนี้เดิมไม่เช็กสวิตช์เลย — ปิดที่หลังบ้าน = ต้องไม่ตอบ (DM ยังส่ง)
+        $publicReplySent = $this->commentReplyAllowedForCurrentPage()
+            && $this->facebookService->replyToComment($commentId, $commentReply);
 
         // 2. ส่ง DM + Quick Replies ผ่าน Private Replies (bypass 24hr window)
         $this->facebookService->sendQuickReplies($fromId, $dmMessage, $quickReplies, [
@@ -2624,7 +2626,8 @@ class FacebookWebhookController extends Controller
             'facebook_post_id' => $postId,
             'facebook_comment_id' => $commentId,
             'comment_text' => $commentText,
-            'comment_reply' => $commentReply,
+            // ไม่ได้ตอบจริง = ไม่บันทึก (ตัวนับเพดานตอบสาธารณะอ่านคอลัมน์นี้)
+            'comment_reply' => $publicReplySent ? $commentReply : null,
             'dm_message' => $dmMessage,
             'user_profile' => $userProfile,
             'engaged_at' => now(),

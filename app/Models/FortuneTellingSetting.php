@@ -113,6 +113,8 @@ class FortuneTellingSetting extends Model
         //    เพื่อกัน AI quota เผาเปล่าตอนพยายาม replyToComment แล้ว fail 403
         'enable_public_comment_reply',
         'comment_public_reply_daily_cap',
+        // 👍 (2026-11-22) สวิตช์กดถูกใจคอมเมนต์อัตโนมัติ — default=false
+        'enable_auto_like_comments',
         // 💬 (2026-06-06) เปิดระบบสุ่มข้อความชวนแทนรูป เมื่อลูกค้าได้รูปในสัปดาห์นี้แล้ว
         'enable_invite_rotation',
         // 🌍 (2026-06-07) ตัวกรองกลุ่มเป้าหมายของ DM กลับ (คอมเมนต์/ไลก์) — สัญชาติ + อายุ
@@ -556,6 +558,7 @@ class FortuneTellingSetting extends Model
         'comment_engagement_enabled' => 'boolean',
         // 🚫 (2026-05-24) Sub-toggle public comment reply (default false)
         'enable_public_comment_reply' => 'boolean',
+        'enable_auto_like_comments' => 'boolean',
         // 🔢 (2026-08-27) เพดานตอบคอมเมนต์/คน/วัน — ตั้งได้จากหลังบ้าน (0 = ไม่จำกัด)
         'comment_public_reply_daily_cap' => 'integer',
         // 💬 (2026-06-06) Toggle invite-message rotation (default true)
@@ -853,6 +856,7 @@ class FortuneTellingSetting extends Model
         'comment_engagement_mode' => 'ai',
         // 🚫 (2026-05-24) Default false — รอ App Review อนุมัติ pages_manage_engagement
         'enable_public_comment_reply' => false,
+        'enable_auto_like_comments' => false,
         'comment_public_reply_daily_cap' => 5,
         // 💬 (2026-06-06) Default true — เปิดสุ่มข้อความชวนแทนรูปเมื่อได้รูปสัปดาห์นี้แล้ว
         'enable_invite_rotation' => true,
@@ -2193,6 +2197,18 @@ EOT;
     public function isPublicCommentReplyEnabled(): bool
     {
         return (bool) ($this->enable_public_comment_reply ?? false);
+    }
+
+    /**
+     * 👍 (2026-11-22) เปิดให้เพจกด "ถูกใจ" คอมเมนต์ของลูกค้าอัตโนมัติหรือไม่
+     *
+     * Default: false — เจ้าของสั่ง "ปิดการกดไลค์และคอมเมนต์อัตโนมัติไว้ก่อน เหลือแค่ DM"
+     * ตรวจที่ FacebookWebhookService::likeComment() จุดเดียว ⇒ ทุกเส้นที่กดไลค์ถูกปิดพร้อมกัน
+     * ไม่กระทบ DM อัตโนมัติจากคอมเมนต์ (Private Reply) เลย
+     */
+    public function isAutoLikeCommentsEnabled(): bool
+    {
+        return (bool) ($this->enable_auto_like_comments ?? false);
     }
 
     /**
