@@ -147,6 +147,18 @@ class MarketplaceCommissionService
     /**
      * Calculate unilevel commissions
      * ใช้ค่าจาก Global Settings แทน per-plan settings
+     *
+     * ⚠️ (2026-11-22 audit) ตั้งใจไม่เรียก MlmUnilevelService::calculateUnilevelCommissions — กติกาต่างกันจริง:
+     *   - ที่นี่: ฐาน = ยอดออเดอร์ marketplace (total_amount, บาท) × % ของชั้น · เขียนแถว marketplace_commissions
+     *     (status pending รอแอดมินอนุมัติ/จ่ายผ่าน approveCommission/payCommission) · สายแนะนำหยุดที่ผู้แนะนำที่ไม่ active
+     *   - MlmUnilevelService: ฐาน = PV × commission_per_pv · rank multiplier · compression · เช็กรักษายอด (retention)
+     *     · เขียนแถว mlm_commissions ของ Order ภายใน
+     *   ส่งต่อไปใช้ engine กลางจะเปลี่ยนยอดจ่ายของคอมนอกระบบ (Lazada/Shopee) — ต้องให้เจ้าของตัดสินก่อน
+     *   พฤติกรรมปัจจุบันถูกตรึงด้วย tests/Feature/AuditFixes/MarketplaceUnilevelRulesTest
+     *
+     * ⚠️ ข้อสังเกต: calculateMlmCommissions อ่าน $mlmMember->mlmPlan ซึ่งไม่ใช่ relation ของ MlmMember (ชื่อจริงคือ plan())
+     *   → ได้ null เสมอ → ขั้น unilevel นี้ "ไม่เคยถูกเรียก" บน prod (ไม่มีคอม mlm_unilevel ของ marketplace เลย)
+     *   ตั้งใจยังไม่แก้ชื่อ relation: แก้แล้ว = เริ่มสร้างคอมที่ไม่เคยจ่ายมาก่อน (เปลี่ยนยอดจ่าย) ต้องให้เจ้าของตัดสิน
      */
     private function calculateUnilevelCommissions(MarketplaceOrder $order, MlmMember $member, MlmPlan $plan): array
     {

@@ -54,6 +54,24 @@ class TarotCommissionService
 
         try {
             return DB::transaction(function () use ($reading, $paymentMethod, $paymentTransactionId) {
+                // 🔒 ล็อกแถวการทำนาย + เช็กว่าแบ่งคอมไปแล้วหรือยัง → เรียกซ้ำ/พร้อมกันไม่หักเงิน/จ่ายคอมซ้ำ
+                //    (unique tc_reading_user_level_unique เป็น backstop อีกชั้นที่ DB)
+                $locked = TarotReading::whereKey($reading->id)->lockForUpdate()->first();
+                if ($locked && $locked->commission_status === 'processed') {
+                    return [
+                        'success' => true,
+                        'message' => 'ประมวลผลการชำระเงินของการทำนายนี้ไปแล้ว',
+                        'already_processed' => true,
+                        'data' => [
+                            'amount' => (float) $locked->amount_paid,
+                            'platform_fee' => (float) $locked->platform_fee,
+                            'pv_amount' => (float) $locked->pv_amount,
+                            'total_commission' => (float) $locked->total_commission,
+                            'commissions' => [],
+                        ],
+                    ];
+                }
+
                 $category = $reading->category;
                 $user = $reading->user;
                 $amount = $reading->amount_paid;
@@ -181,12 +199,15 @@ class TarotCommissionService
         }
 
         try {
-            // หักเงินผ่าน WalletService
-            $this->walletService->deduct(
+            // หักเงินผ่าน WalletService (ล็อกกระเป๋า + balance_before/after)
+            // 🐛 (2026-11-22) เดิมเรียก WalletService::deduct() ที่ไม่มีอยู่จริง → Error (ไม่ใช่ Exception) หลุด catch
+            //    ทุกครั้ง = ชำระไพ่ทาโร่ต์ด้วย wallet ล้มทั้งหมด
+            $this->walletService->deductForService(
                 $wallet,
-                $amount,
-                'tarot_reading',
+                (float) $amount,
                 'ค่าบริการทำนายไพ่ทาโร่ต์ #'.$reading->id,
+                'tarot_reading',
+                (int) $reading->id,
                 [
                     'reading_id' => $reading->id,
                     'category' => $reading->category->name_th ?? 'ไม่ระบุ',
@@ -246,6 +267,7 @@ class TarotCommissionService
         $level = 1;
         $maxLevels = count($unilevelLevels);
 
+        // sponsor_id = accessor ของ unilevel_sponsor_id (MlmMember::getSponsorIdAttribute)
         while ($level <= $maxLevels && $currentMember->sponsor_id) {
             $sponsor = MlmMember::find($currentMember->sponsor_id);
 
