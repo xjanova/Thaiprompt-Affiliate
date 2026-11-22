@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Models\EarningsLedger;
 use App\Models\MlmCommission;
 use App\Models\MlmMember;
+use App\Models\MlmPoolBonusPeriod;
+use App\Models\MlmPoolBonusShare;
 use App\Models\MlmPvTransaction;
 use App\Models\Order;
 use App\Models\User;
@@ -56,6 +58,7 @@ class MlmCommissionClawbackService
                 'own_unrecovered_amount' => 0.0,
                 'binary_pair_clawbacks' => [],
                 'pv_reversal' => null,
+                'pool_bonus_reversal' => [],
             ];
 
             // ค้นหา Commission ทั้งหมดที่เกี่ยวข้องกับ Order นี้
@@ -137,6 +140,9 @@ class MlmCommissionClawbackService
             // 🛡️ F11/M6: ย้อน PV — คู่ binary ของออเดอร์นี้ที่เพิ่งถูกดึงคืน ให้คืน PV ที่ใช้กลับเข้าขาก่อนหัก
             $ownPairs = $commissions->whereIn('id', $reversedIds)->where('type', 'binary_pair')->values();
             $results['pv_reversal'] = $this->reverseOrderPv($order, $ownPairs, $adminId, $results);
+
+            // 🛡️ audit: Pool Bonus (All Sale Bonus) ที่นับยอดออเดอร์นี้ไปแล้ว → ย้อนส่วนของออเดอร์นี้ตามสัดส่วน
+            $results['pool_bonus_reversal'] = $this->reversePoolBonusShare($order, $adminId, $results);
 
             Log::info('MLM Commission clawback completed', $results);
 
@@ -272,6 +278,183 @@ class MlmCommissionClawbackService
             $report['status'] = 'pairs_restored_only';
         } elseif ($purchases->isEmpty()) {
             $report['status'] = 'no_pv';
+        }
+
+        return $report;
+    }
+
+    /**
+     * ย้อนส่วนแบ่ง Pool Bonus (All Sale Bonus) ที่มาจากออเดอร์ที่คืนเงิน (audit: เดิมไม่เคยย้อน)
+     *
+     * กติกา:
+     * 1. รอบที่เกี่ยวข้อง = รอบที่ "นับยอดออเดอร์นี้ไปแล้ว": paid_at อยู่ในช่วง [period_start, period_end]
+     *    (เงื่อนไขเดียวกับ MlmPoolBonusService::calculatePeriodSales) + คำนวณแล้ว (calculated_at, total_sales > 0)
+     *    รอบ cancelled ข้าม · รอบที่ยังไม่คำนวณไม่ต้องทำอะไร — ออเดอร์ที่ refunded แล้วจะไม่ถูกนับตอนคำนวณอยู่แล้ว
+     * 2. pool = total_sales × % แล้วแบ่งตาม shares → ส่วนของออเดอร์นี้ = ยอดออเดอร์ / ยอดขายของรอบ
+     *    ทุกส่วนแบ่งในรอบถูกลดด้วยสัดส่วนเดียวกัน
+     *    สัดส่วน = ยอดออเดอร์ / (total_sales − ยอดออเดอร์ที่ถูกคืนก่อนหน้า) ใช้กับยอดที่ "เหลืออยู่"
+     *    → ตัดจริงเท่ากับ ยอดตั้งต้น × ยอดออเดอร์ / total_sales เดิม ไม่ว่าจะคืนกี่ออเดอร์ในรอบเดียวกัน
+     * 3. ยังไม่จ่าย (share pending/approved, คอม pending/approved): ลดยอด เหลือ 0 = ยกเลิก
+     * 4. จ่ายแล้ว (คอม paid): หักกระเป๋าเท่าที่มี ส่วนที่ขาดเป็นหนี้ MlmClawback (processClawback — ทางเดียวกับคอมของออเดอร์)
+     *    + จดยอดดึงคืนสะสมใน calculation_details (original_commission_amount / clawback_amount) ให้
+     *    remainingClawableAmount() ถูก ดึงคืนแบบแมนนวลภายหลังจะไม่ดึงซ้ำ · ดึงครบ = สถานะ clawback
+     *    เงินที่หักได้กลับกองทุน MLM (RefundService::returnMlmClawbackToPool รวมจาก deducted_from_wallets)
+     *    ส่วนที่เป็นหนี้ไม่นับใน own_unrecovered_amount — โบนัสกองจ่ายจากกองทุนรวม ไม่ใช่เงินกองของออเดอร์นี้
+     *    (แบบเดียวกับคู่ binary ข้ามออเดอร์ใน clawBinaryPairPortion)
+     * 5. ทำครั้งเดียวต่อ (รอบ, ออเดอร์): จดใน calculation_details.refunded_orders ภายใต้ lock แถวรอบ
+     *    ลำดับล็อก รอบ → shares → แถวคอม (เดียวกับ MlmPoolBonusService::approveAndPay)
+     */
+    protected function reversePoolBonusShare(Order $order, ?int $adminId, array &$results): array
+    {
+        $paidAt = $order->paid_at ? \Carbon\Carbon::parse($order->paid_at) : null;
+        $orderSales = round((float) $order->total_amount, 2);
+        if (! $paidAt || $orderSales <= 0) {
+            return [];
+        }
+
+        $candidateIds = MlmPoolBonusPeriod::query()
+            ->where('status', '!=', 'cancelled')
+            ->whereNotNull('calculated_at')
+            ->where('total_sales', '>', 0)
+            ->whereDate('period_start', '<=', $paidAt->toDateString())
+            ->whereDate('period_end', '>=', $paidAt->toDateString())
+            ->orderBy('id')
+            ->pluck('id');
+
+        $report = [];
+
+        foreach ($candidateIds as $periodId) {
+            /** @var MlmPoolBonusPeriod|null $period */
+            $period = MlmPoolBonusPeriod::whereKey($periodId)->lockForUpdate()->first();
+            if (! $period || $period->status === 'cancelled') {
+                continue;
+            }
+
+            // ช่วงเดียวกับ whereBetween('paid_at', [period_start, period_end]) ตอนคำนวณยอด
+            if (! $paidAt->between($period->period_start, $period->period_end)) {
+                continue;
+            }
+
+            $details = is_array($period->calculation_details) ? $period->calculation_details : [];
+            $refundedOrders = (array) ($details['refunded_orders'] ?? []);
+            if (isset($refundedOrders[(string) $order->id])) {
+                $report[] = ['period_id' => $period->id, 'status' => 'already_reversed'];
+
+                continue;
+            }
+
+            $baseSales = round((float) $period->total_sales - (float) ($details['refunded_sales'] ?? 0), 2);
+            if ($baseSales <= 0) {
+                continue;
+            }
+            $ratio = min(1.0, $orderSales / $baseSales);
+            $fully = $ratio >= 1.0;
+
+            $row = [
+                'period_id' => $period->id,
+                'status' => 'reversed',
+                'order_sales' => $orderSales,
+                'base_sales' => $baseSales,
+                'ratio' => round($ratio, 6),
+                'reduced_unpaid' => 0.0,
+                'clawed_paid' => 0.0,
+                'deducted_from_wallet' => 0.0,
+                'debt_ids' => [],
+            ];
+
+            // ยังไม่จ่าย (รอบยังไม่แจก) → ลดส่วนแบ่ง
+            $shares = MlmPoolBonusShare::where('pool_period_id', $period->id)
+                ->whereIn('status', ['pending', 'approved'])
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+            foreach ($shares as $share) {
+                $current = round((float) $share->total_amount, 2);
+                $cut = $fully ? $current : round($current * $ratio, 2);
+                $left = round($current - $cut, 2);
+                $share->update($left <= 0
+                    ? ['total_amount' => 0, 'status' => 'cancelled']
+                    : ['total_amount' => $left]);
+                $row['reduced_unpaid'] = round($row['reduced_unpaid'] + $cut, 2);
+            }
+
+            // แจกแล้ว → แถวคอม pool_bonus ของรอบ
+            $commissions = MlmCommission::whereIn('source_type', [MlmPoolBonusPeriod::class, 'MlmPoolBonusPeriod'])
+                ->where('source_id', $period->id)
+                ->where('type', 'pool_bonus')
+                ->whereIn('status', ['pending', 'approved', 'paid'])
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+            foreach ($commissions as $commission) {
+                if ($commission->status !== 'paid') {
+                    $current = round((float) $commission->commission_amount, 2);
+                    $cut = $fully ? $current : round($current * $ratio, 2);
+                    $left = round($current - $cut, 2);
+                    if ($left <= 0) {
+                        $commission->update([
+                            'status' => 'cancelled',
+                            'rejection_reason' => "Refund - pool bonus share of Order #{$order->id}",
+                            'rejected_at' => now(),
+                        ]);
+                        $results['cancelled_pending'][] = $commission->id;
+                    } else {
+                        $commission->update(['commission_amount' => $left]);
+                    }
+                    $row['reduced_unpaid'] = round($row['reduced_unpaid'] + $cut, 2);
+
+                    continue;
+                }
+
+                if (! $commission->user_id) {
+                    continue;
+                }
+
+                $remaining = $commission->remainingClawableAmount();
+                $cut = $fully ? $remaining : round($remaining * $ratio, 2);
+                if ($cut <= 0) {
+                    continue;
+                }
+
+                $cDetails = is_array($commission->calculation_details) ? $commission->calculation_details : [];
+                $original = isset($cDetails['original_commission_amount'])
+                    ? (float) $cDetails['original_commission_amount']
+                    : (float) $commission->commission_amount;
+                $cDetails['original_commission_amount'] = round($original, 2);
+                $cDetails['clawback_amount'] = round((float) ($cDetails['clawback_amount'] ?? 0) + $cut, 2);
+                $fullyClawed = $cDetails['clawback_amount'] >= round($original, 2) - 0.001;
+
+                $commission->forceFill([
+                    'calculation_details' => $cDetails,
+                    'status' => $fullyClawed ? 'clawback' : 'paid',
+                    'notes' => trim((string) $commission->notes.' | Pool bonus clawback '.number_format($cut, 2)." (ออเดอร์ #{$order->id} ถูกคืนเงิน)"),
+                ])->save();
+
+                $money = $this->processClawback((int) $commission->user_id, $cut, $order, $adminId);
+                if ($money['deducted_from_wallet'] > 0) {
+                    $results['deducted_from_wallets'][] = ['user_id' => (int) $commission->user_id, 'amount' => $money['deducted_from_wallet']];
+                    $row['deducted_from_wallet'] = round($row['deducted_from_wallet'] + $money['deducted_from_wallet'], 2);
+                }
+                if ($money['debt_id']) {
+                    $results['debts_created'][] = $money['debt_id'];
+                    $row['debt_ids'][] = $money['debt_id'];
+                }
+                $row['clawed_paid'] = round($row['clawed_paid'] + $cut, 2);
+            }
+
+            $refundedOrders[(string) $order->id] = [
+                'sales' => $orderSales,
+                'ratio' => $row['ratio'],
+                'reduced_unpaid' => $row['reduced_unpaid'],
+                'clawed_paid' => $row['clawed_paid'],
+                'at' => now()->toIso8601String(),
+            ];
+            $details['refunded_orders'] = $refundedOrders;
+            $details['refunded_sales'] = round((float) ($details['refunded_sales'] ?? 0) + $orderSales, 2);
+            $period->forceFill(['calculation_details' => $details])->save();
+
+            $results['total_clawback_amount'] += $row['reduced_unpaid'] + $row['clawed_paid'];
+            $report[] = $row;
         }
 
         return $report;

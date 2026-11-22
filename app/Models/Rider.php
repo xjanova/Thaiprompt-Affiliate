@@ -48,6 +48,13 @@ class Rider extends Model
     protected $table = 'riders';
 
     /**
+     * id_card_number_active = คอลัมน์ virtual ไว้ทำ unique index (MySQL) — เป็นสำเนาเลขบัตร ไม่ต้องส่งออก
+     *
+     * @var array<string>
+     */
+    protected $hidden = ['id_card_number_active'];
+
+    /**
      * Fields ที่สามารถ mass assign ได้
      *
      * @var array<string>

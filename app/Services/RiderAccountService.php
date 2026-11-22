@@ -127,13 +127,41 @@ class RiderAccountService
                 // กดส่งซ้ำพร้อมกัน → อีกคำขอสร้างไปแล้ว ใช้แถวนั้นต่อ
                 $existing = Rider::withTrashed()->where('user_id', $user->id)->first();
 
+                // ไม่ได้ชน user_id → ชน unique เลขบัตร (สมัครเลขเดียวกันพร้อมกันจากอีกบัญชี) — บอกเหตุผลจริง
                 if (! $existing) {
-                    throw new RiderJobException('REGISTER_FAILED', 'สมัครไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 409);
+                    throw $this->idCardTaken();
                 }
             }
         }
 
-        [$rider, $outcome] = DB::transaction(function () use ($existing, $data) {
+        try {
+            [$rider, $outcome] = $this->updateExistingApplication($existing, $data);
+        } catch (UniqueConstraintViolationException) {
+            // คืนใบสมัครที่ถูกลบ / แก้เลขบัตร เป็นเลขที่ไรเดอร์อื่นใช้อยู่ (unique index เลขบัตรที่ยังไม่ถูกลบ)
+            throw $this->idCardTaken();
+        }
+
+        if ($outcome === 'reapplied') {
+            Log::info('Rider: re-applied', ['rider_id' => $rider->id]);
+            $this->afterApplicationSubmitted($rider, 'reapplied');
+        }
+
+        return ['rider' => $rider->fresh(), 'outcome' => $outcome];
+    }
+
+    /** ข้อความเดียวกับ RiderRegistrationRequest (id_card_number.unique) */
+    private function idCardTaken(): RiderJobException
+    {
+        return new RiderJobException('ID_CARD_TAKEN', 'เลขบัตรประชาชนนี้ถูกใช้สมัครไรเดอร์แล้ว', 422);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{0: Rider, 1: string}
+     */
+    private function updateExistingApplication(Rider $existing, array $data): array
+    {
+        return DB::transaction(function () use ($existing, $data) {
             /** @var Rider $locked */
             $locked = Rider::withTrashed()->whereKey($existing->id)->lockForUpdate()->firstOrFail();
 
@@ -158,13 +186,6 @@ class RiderAccountService
                 default => [$locked, 'exists'],
             };
         });
-
-        if ($outcome === 'reapplied') {
-            Log::info('Rider: re-applied', ['rider_id' => $rider->id]);
-            $this->afterApplicationSubmitted($rider, 'reapplied');
-        }
-
-        return ['rider' => $rider->fresh(), 'outcome' => $outcome];
     }
 
     /**
