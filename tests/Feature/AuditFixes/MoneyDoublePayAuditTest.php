@@ -42,7 +42,7 @@ class MoneyDoublePayAuditTest extends TestCase
         ]);
         $period = MlmPoolBonusPeriod::create([
             'period_type' => 'weekly', 'period_start' => now()->startOfWeek(), 'period_end' => now()->endOfWeek(),
-            'pool_percentage' => 5, 'status' => 'pending',
+            'pool_percentage' => 5, 'status' => 'pending', 'calculated_at' => now(),
         ]);
         MlmPoolBonusShare::create([
             'pool_period_id' => $period->id, 'mlm_member_id' => $member->id, 'user_id' => $user->id,

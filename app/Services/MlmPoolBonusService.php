@@ -130,7 +130,8 @@ class MlmPoolBonusService
         $requireActive = MlmGlobalSetting::get('pool_bonus_require_active', true);
 
         // Query สมาชิกที่ qualify
-        $query = MlmMember::with(['user', 'user.rank'])
+        // User ไม่มี relation 'rank' (eager load เดิมทำให้คำนวณล้มทุกครั้ง) — ใช้ currentRank
+        $query = MlmMember::with(['user', 'user.currentRank'])
             ->where('status', 'active');
 
         if ($requireActive) {
@@ -295,6 +296,36 @@ class MlmPoolBonusService
         DB::beginTransaction();
 
         try {
+            // 🔒 ล็อกแถว period แล้วเช็กสถานะในธุรกรรม — คำนวณได้เฉพาะรอบ pending (ยังไม่จ่าย)
+            // คำนวณซ้ำได้ (รอบ pending ที่คำนวณแล้ว) แต่ต้องไม่สร้าง shares ซ้ำ
+            $locked = MlmPoolBonusPeriod::whereKey($period->id)->lockForUpdate()->first();
+            if (! $locked || $locked->status !== 'pending') {
+                DB::rollBack();
+
+                return [
+                    'success' => false,
+                    'message' => 'Period status ไม่ถูกต้อง: '.($locked->status ?? 'ไม่พบ period'),
+                ];
+            }
+            $period->setRawAttributes($locked->getAttributes(), true);
+
+            // ส่วนแบ่งที่จ่ายไปแล้ว = ห้ามคำนวณทับ
+            $alreadyPaid = $period->shares()->withTrashed()->where('status', 'paid')->exists()
+                || MlmCommission::whereIn('source_type', [MlmPoolBonusPeriod::class, 'MlmPoolBonusPeriod'])
+                    ->where('source_id', $period->id)
+                    ->exists();
+            if ($alreadyPaid) {
+                DB::rollBack();
+
+                return [
+                    'success' => false,
+                    'message' => 'Period นี้มีการจ่าย Pool Bonus ไปแล้ว คำนวณซ้ำไม่ได้',
+                ];
+            }
+
+            // คำนวณซ้ำ: ล้าง shares เดิม (ยังไม่จ่าย) ก่อนสร้างใหม่ → ไม่มีส่วนแบ่งซ้ำ
+            $period->shares()->withTrashed()->forceDelete();
+
             $period->startCalculation();
 
             // 1. คำนวณยอดขายรวม
@@ -312,7 +343,11 @@ class MlmPoolBonusService
                     'total_pv' => $salesData['total_pv'],
                     'pool_amount' => $poolAmount,
                     'qualified_members_count' => 0,
+                    'amount_per_share' => 0,
+                    'total_shares' => 0,
                     'status' => 'pending',
+                    'calculated_at' => now(),
+                    'calculation_details' => null,
                     'notes' => $qualifiedCount === 0 ? 'ไม่มีสมาชิกที่ qualify' : 'ยอด pool = 0',
                 ]);
 
@@ -349,8 +384,11 @@ class MlmPoolBonusService
                     'total_pv' => $salesData['total_pv'],
                     'pool_amount' => $poolAmount,
                     'qualified_members_count' => $qualifiedCount,
+                    'amount_per_share' => 0,
                     'total_shares' => 0,
                     'status' => 'pending',
+                    'calculated_at' => now(),
+                    'calculation_details' => null,
                     'notes' => 'สมาชิก qualify แต่ total shares = 0',
                 ]);
 
@@ -375,6 +413,7 @@ class MlmPoolBonusService
                 'qualified_members_count' => $qualifiedCount,
                 'amount_per_share' => $amountPerShare,
                 'total_shares' => $totalShares,
+                'notes' => null,
             ]);
 
             // 6. สร้าง shares สำหรับแต่ละสมาชิก (แก้ rounding: สมาชิกคนสุดท้ายรับส่วนต่าง)
@@ -443,8 +482,14 @@ class MlmPoolBonusService
                 'shares_created' => count($createdShares),
             ];
 
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             DB::rollBack();
+
+            // rollback คืนสถานะใน DB แล้ว — คืนค่าใน instance ด้วย (ไม่ค้าง 'calculating' ในหน่วยความจำ)
+            $restored = MlmPoolBonusPeriod::find($period->id);
+            if ($restored) {
+                $period->setRawAttributes($restored->getAttributes(), true);
+            }
 
             Log::error('Pool Bonus calculation failed', [
                 'period_id' => $period->id,
@@ -475,6 +520,15 @@ class MlmPoolBonusService
                 return [
                     'success' => false,
                     'message' => 'Period status ไม่ถูกต้อง: '.($locked->status ?? 'ไม่พบ period'),
+                ];
+            }
+            // รอบที่ยังไม่เคยคำนวณ (calculated_at ว่าง) ห้ามปิดเป็น distributed — ไม่งั้นจะคำนวณ/จ่ายไม่ได้อีกเลย
+            if ($locked->calculated_at === null) {
+                DB::rollBack();
+
+                return [
+                    'success' => false,
+                    'message' => 'Period นี้ยังไม่ได้คำนวณ Pool Bonus',
                 ];
             }
             $period->setRawAttributes($locked->getAttributes(), true);
@@ -538,7 +592,7 @@ class MlmPoolBonusService
                 'total_paid' => $totalPaid,
             ];
 
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             DB::rollBack();
 
             Log::error('Pool Bonus distribution failed', [
