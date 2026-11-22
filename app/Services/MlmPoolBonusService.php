@@ -33,12 +33,12 @@ class MlmPoolBonusService
      *
      * @param  string  $periodType  daily/weekly/monthly
      */
-    public function createPeriod(?string $periodType = null): MlmPoolBonusPeriod
+    public function createPeriod(?string $periodType = null, ?Carbon $at = null): MlmPoolBonusPeriod
     {
         $periodType = $periodType ?? MlmGlobalSetting::get('pool_bonus_period_type', 'weekly');
 
-        // คำนวณ start/end ตาม period type
-        $dates = $this->calculatePeriodDates($periodType);
+        // คำนวณ start/end ตาม period type (รอบที่มีเวลา $at อยู่ข้างใน — ไม่ส่ง = รอบปัจจุบัน)
+        $dates = $this->calculatePeriodDates($periodType, $at);
 
         // ตรวจสอบว่ามี period นี้อยู่แล้วหรือไม่
         $existing = MlmPoolBonusPeriod::where('period_type', $periodType)
@@ -65,9 +65,9 @@ class MlmPoolBonusService
      *
      * @return array ['start' => Carbon, 'end' => Carbon]
      */
-    protected function calculatePeriodDates(string $periodType): array
+    protected function calculatePeriodDates(string $periodType, ?Carbon $at = null): array
     {
-        $now = Carbon::now();
+        $now = $at ? $at->copy() : Carbon::now();
 
         return match ($periodType) {
             'daily' => [
@@ -639,6 +639,11 @@ class MlmPoolBonusService
 
     /**
      * รัน Pool Bonus อัตโนมัติ (สำหรับ cron job)
+     *
+     * 🛡️ audit: เดิมสร้างรอบ "ปัจจุบัน" (ยังขายอยู่) แล้วคำนวณ+จ่ายจากยอดขายครึ่งรอบ → ปิดรอบเป็น distributed
+     *    ยอดที่เข้ามาหลังจากนั้นจึงไม่ได้แบ่งเลย ตอนนี้ทำเฉพาะ "รอบล่าสุดที่จบแล้ว" (period_end < now)
+     *    - เรียกซ้ำได้ทุกวัน: รอบที่คำนวณแล้วไม่คำนวณใหม่ · รอบที่จ่ายแล้ว (ไม่ใช่ pending) ข้าม
+     *    - approveAndPay ล็อกแถวรอบ + เช็ก pending ในธุรกรรม → จ่ายรอบเดียวได้ครั้งเดียว
      */
     public function runAutoPoolBonus(): array
     {
@@ -650,21 +655,56 @@ class MlmPoolBonusService
             return ['success' => false, 'message' => 'Auto distribute is disabled'];
         }
 
-        // สร้าง period ใหม่
-        $period = $this->createPeriod();
+        $periodType = (string) MlmGlobalSetting::get('pool_bonus_period_type', 'weekly');
+        $period = $this->createPeriod($periodType, $this->previousPeriodMoment($periodType));
 
-        // คำนวณ
-        $calcResult = $this->calculateAndDistribute($period);
-
-        if (! $calcResult['success']) {
-            return $calcResult;
+        // กันพลาดอีกชั้น: รอบที่ยังไม่จบห้ามคำนวณ/จ่ายอัตโนมัติ
+        if (! $period->period_end || $period->period_end->greaterThanOrEqualTo(now())) {
+            return ['success' => false, 'message' => 'รอบนี้ยังไม่สิ้นสุด — ยังไม่คำนวณ Pool Bonus'];
         }
 
-        // จ่ายอัตโนมัติถ้าเปิดไว้
+        if ($period->status !== 'pending') {
+            return [
+                'success' => true,
+                'skipped' => true,
+                'period_id' => $period->id,
+                'message' => "รอบ #{$period->id} ประมวลผลแล้ว (สถานะ {$period->status}) — ไม่ทำซ้ำ",
+            ];
+        }
+
+        $calcResult = null;
+        if ($period->calculated_at === null) {
+            $calcResult = $this->calculateAndDistribute($period);
+
+            if (! $calcResult['success']) {
+                return $calcResult;
+            }
+            $period->refresh();
+        }
+
+        // จ่ายอัตโนมัติถ้าเปิดไว้ (approveAndPay กันจ่ายซ้ำด้วย lock + สถานะ pending)
         if (MlmGlobalSetting::get('pool_bonus_auto_pay', false)) {
             return $this->approveAndPay($period);
         }
 
-        return $calcResult;
+        return $calcResult ?? [
+            'success' => true,
+            'period_id' => $period->id,
+            'message' => "รอบ #{$period->id} คำนวณแล้ว รอแอดมินอนุมัติจ่าย",
+        ];
+    }
+
+    /**
+     * เวลาหนึ่งจุดที่อยู่ใน "รอบก่อนหน้า" (รอบล่าสุดที่จบแล้ว) ของประเภทรอบนั้น
+     */
+    protected function previousPeriodMoment(string $periodType): Carbon
+    {
+        $now = Carbon::now();
+
+        return match ($periodType) {
+            'daily' => $now->copy()->startOfDay()->subDay(),
+            'monthly' => $now->copy()->startOfMonth()->subMonthNoOverflow(),
+            default => $now->copy()->startOfWeek()->subWeek(),
+        };
     }
 }
