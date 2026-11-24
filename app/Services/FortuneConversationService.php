@@ -18083,6 +18083,254 @@ class FortuneConversationService
     }
 
     /**
+     * 🧾 (2026-11-24) ลูกค้าส่งรหัสสิทธิ์จากแชทเพจ (FB-XXXXXXXX) มาในไลน์ → เปิดดวงตามยอดสลิปที่ตรวจไว้แล้ว
+     *
+     * เจ้าของ: "บอทเช็คสลิปไว้เพื่อจะพาไปใช้บริการที่ถูกต้อง (ใช้ได้ครั้งเดียว ถ้าใช้ไลน์สลิปนั้นก็ถือว่า
+     *          ถูกใช้แล้ว ไปใช้ที่เว็บไม่ได้)"
+     *
+     * ทาง: สร้างบิลชั่วคราว (เหมือน "โอนก่อนบิล") + ย้ายเจ้าของเลขอ้างอิงในทะเบียนมาที่บิลนี้ ใน transaction เดียว
+     *      (JuntraChatSlipRelay::claimForLine) แล้วส่งผลตรวจเดิมเข้าท่อตัดบิลเดิม (respondWithEvaluatedSlip)
+     *      → ≈39 เปิดดวง 39 · 40.01–98 ถามแพคเกจ · ≥99 เปิดไพ่ · ต่ำกว่า = เครดิต+ให้เติม
+     *   - ไม่ยิง SlipOK ซ้ำ (prod เปิด log ไว้ ยิงซ้ำ = 1012 "ซ้ำ")
+     *   - ไม่เรียก evaluateForReading (เลขอ้างอิงจองในทะเบียนแล้ว = ตีเป็นซ้ำเสมอ) — ตัดสินยอดด้วยกฎเดียวกันเอง
+     *
+     * ไม่รับสิทธิ์ (สิทธิ์ยังเก็บไว้ครบ) เมื่อ: กำลังดูดวงที่จ่ายแล้วอยู่ · มีบิลรอจ่ายค้าง · ยอดตรงบิลเก่าเป๊ะ
+     *   (สองอย่างหลัง = ท่อตัดบิลจะไปเลี้ยวเข้าบิลอื่นที่ทะเบียนไม่ได้ผูกไว้ → ให้แอดมินดูแทน)
+     *
+     * @return array{action: string, message: string|null, reading?: FortuneReading|null, not_found?: bool}
+     */
+    public function redeemFbChatSlipOnLine(string $lineUserId, string $code): array
+    {
+        $choice = \App\Services\Juntra\FbChatSlipChoice::class;
+        $relay = app(\App\Services\Juntra\JuntraChatSlipRelay::class);
+
+        $code = (string) \App\Models\JuntraChatSlip::normalizeClaimCode($code);
+        $say = fn (string $action, string $template, array $extra = []) => array_merge([
+            'action' => $action,
+            'message' => $choice::withCode($template, $code),
+            'reading' => null,
+        ], $extra);
+
+        if ($code === '' || $lineUserId === '') {
+            return $say('fb_chat_slip_not_found', $choice::LINE_NOT_FOUND_TEXT, ['not_found' => true]);
+        }
+
+        // 🔒 ล็อกเดียวกับการสร้างบิลจากสลิป — กันสองข้อความ/สลิปพร้อมกันสร้างบิลซ้อน
+        $lockKey = 'fortune:celtic_create_lock:'.$lineUserId;
+        if (! \Illuminate\Support\Facades\Cache::add($lockKey, 1, 90)) {
+            return $say('fb_chat_slip_inflight', $choice::LINE_INFLIGHT_TEXT);
+        }
+
+        try {
+            $row = \App\Models\JuntraChatSlip::where('claim_code', $code)->first();
+            if ($row === null) {
+                return $say('fb_chat_slip_not_found', $choice::LINE_NOT_FOUND_TEXT, ['not_found' => true]);
+            }
+
+            if ($row->status === \App\Models\JuntraChatSlip::USED_LINE) {
+                if ((string) $row->claimed_by === $lineUserId) {
+                    return $this->retryFbChatSlipDelivery($row, $lineUserId, $code)
+                        ?? $say('fb_chat_slip_already_here', $choice::LINE_ALREADY_HERE_TEXT);
+                }
+
+                return $say('fb_chat_slip_used_elsewhere', $choice::LINE_USED_ELSEWHERE_TEXT);
+            }
+            if ($row->status !== \App\Models\JuntraChatSlip::HELD) {
+                return $say('fb_chat_slip_used_on_web', $choice::LINE_USED_ON_WEB_TEXT);
+            }
+
+            // ── ด่านก่อนรับสิทธิ์ (ไม่ผ่าน = สิทธิ์ยังเก็บไว้ครบ) ──
+            if ($this->hasPaidActiveReading($lineUserId)) {
+                return $say('fb_chat_slip_busy', $choice::LINE_BUSY_TEXT);
+            }
+
+            $verify = $row->toVerifyResult();
+            $hasBillAwaitingPayment = FortuneReading::activeConversation($lineUserId)
+                ->whereIn('conversation_status', array_merge(
+                    FortuneReading::PENDING_PAYMENT_STATUSES,
+                    [FortuneReading::STATUS_PENDING_STRIPE_PAYMENT]
+                ))
+                ->exists();
+            $exactBill = $this->findUnpaidBillByExactSlipAmount($lineUserId, (float) $verify['amount'], $verify['trans_timestamp'] ?? null);
+            if ($hasBillAwaitingPayment || $exactBill !== null) {
+                $this->alertAdminFbChatSlipClaim($row, $lineUserId, 'ลูกค้ามีบิลรอจ่ายค้างในไลน์ — สิทธิ์ยังเก็บไว้ ให้แอดมินตัดสินว่าจะใช้กับบิลไหน'
+                    .($exactBill ? ' (ยอดตรงบิล '.$exactBill->bill_reference.')' : ''));
+
+                return $say('fb_chat_slip_bill_waiting', $choice::LINE_BILL_WAITING_TEXT);
+            }
+
+            $svc = new \App\Services\Fortune\SlipOkService($this->settings);
+            if ($svc->slipMatchesUsedSmsPayment($verify, null, includeExternal: true)) {
+                $this->alertAdminFbChatSlipClaim($row, $lineUserId, 'ยอด+เวลาตรง SMS ที่ตัดบิลอื่นไปแล้ว — ไม่ให้ใช้สิทธิ์ (สิทธิ์ยังเก็บไว้)');
+
+                return $say('fb_chat_slip_used_elsewhere', $choice::LINE_USED_ELSEWHERE_TEXT);
+            }
+
+            // ── รับสิทธิ์: held → used_line + บิลชั่วคราว + ย้ายเจ้าของเลขอ้างอิง (ครั้งเดียว) ──
+            try {
+                $claim = $relay->claimForLine($code, $lineUserId, fn () => $this->createProvisionalCelticReading('line', $lineUserId));
+            } catch (\Throwable $e) {
+                Log::critical('🧾 FB→LINE: รับสิทธิ์สลิปจากเพจไม่สำเร็จ (ย้อนทั้งหมด สิทธิ์ยังอยู่)', [
+                    'user_id' => $lineUserId,
+                    'trans_ref' => $row->trans_ref,
+                    'error' => $e->getMessage(),
+                ]);
+
+                return $say('fb_chat_slip_error', $choice::LINE_ERROR_TEXT);
+            }
+
+            switch ($claim['outcome']) {
+                case $relay::CLAIMED_LINE:
+                    break;
+                case $relay::USED_LINE:
+                    return $say('fb_chat_slip_used_elsewhere', $choice::LINE_USED_ELSEWHERE_TEXT);
+                case $relay::USED_WEB:
+                    return $say('fb_chat_slip_used_on_web', $choice::LINE_USED_ON_WEB_TEXT);
+                case $relay::NOT_FOUND:
+                    return $say('fb_chat_slip_not_found', $choice::LINE_NOT_FOUND_TEXT, ['not_found' => true]);
+                default:
+                    $this->alertAdminFbChatSlipClaim($row, $lineUserId, 'เลขอ้างอิงในทะเบียนไม่ใช่ของตัวตนแชทแล้ว — ไม่ให้ใช้สิทธิ์');
+
+                    return $say('fb_chat_slip_used_elsewhere', $choice::LINE_USED_ELSEWHERE_TEXT);
+            }
+
+            return $this->deliverFbChatSlipClaim($claim['row'], $claim['reading'], $lineUserId, $code);
+        } finally {
+            \Illuminate\Support\Facades\Cache::forget($lockKey);
+        }
+    }
+
+    /**
+     * 🧾 (2026-11-24) ส่งผลตรวจเดิมเข้าท่อตัดบิล — หลังรับสิทธิ์แล้ว (บิลชั่วคราวผูกกับเลขอ้างอิงในทะเบียนแล้ว)
+     */
+    protected function deliverFbChatSlipClaim(\App\Models\JuntraChatSlip $row, FortuneReading $reading, string $lineUserId, string $code): array
+    {
+        $choice = \App\Services\Juntra\FbChatSlipChoice::class;
+        $S = \App\Services\Fortune\SlipOkService::class;
+
+        $verify = $row->toVerifyResult();
+        $amount = (float) $verify['amount'];
+        $min = (new $S($this->settings))->minimumAmountFor($reading);
+        $eval = $amount + 0.001 >= $min
+            ? ['decision' => $S::DECISION_APPROVE, 'reason' => 'สิทธิ์จากสลิปในแชทเพจ (ตรวจแล้ว)', 'verify' => $verify]
+            : [
+                'decision' => $S::DECISION_REJECT_AMOUNT,
+                'reason' => 'ยอด ฿'.number_format($amount, 2).' ต่ำกว่าขั้นต่ำ ฿'.number_format($min, 2).' (สิทธิ์จากแชทเพจ)',
+                'verify' => $verify,
+            ];
+
+        $this->recordSlipCheckLog([
+            'reading_id' => $reading->id,
+            'platform' => 'line',
+            'user_id' => $lineUserId,
+            'context' => 'fb_chat_slip_claim',
+            'sent_to_slipok' => false,
+            'decision' => $eval['decision'],
+            'is_duplicate' => false,
+            'to_our_account' => true,
+            'trans_ref' => $verify['transRef'],
+            'amount' => $amount,
+            'sender_name' => $verify['sender_name'] ?? null,
+            'receiver_account' => $verify['receiver_account'] ?? null,
+            'slip_image_path' => $row->slip_path,
+            'note' => $eval['reason'],
+        ]);
+
+        try {
+            $resp = $this->respondWithEvaluatedSlip($reading, $verify, $eval, 'line', $lineUserId);
+        } catch (\Throwable $e) {
+            Log::critical('🧾 FB→LINE: รับสิทธิ์แล้วแต่เปิดดวงพัง — ส่งรหัสเดิมซ้ำเพื่อลองใหม่ได้', [
+                'reading_id' => $reading->id,
+                'trans_ref' => $row->trans_ref,
+                'error' => $e->getMessage(),
+            ]);
+            $this->alertAdminFbChatSlipClaim($row, $lineUserId, 'รับสิทธิ์แล้ว (บิล '.$reading->bill_reference.') แต่เปิดดวงพัง: '.mb_substr($e->getMessage(), 0, 120));
+
+            return ['action' => 'fb_chat_slip_error', 'message' => $choice::withCode($choice::LINE_ERROR_TEXT, $code), 'reading' => $reading];
+        }
+
+        // บิลที่ไม่ได้จ่าย + ไม่ได้โอนขาด + ไม่ได้รอเลือกแพคเกจ = ท่อตัดบิลไม่ได้ทำอะไร (ไม่ควรเกิด)
+        //   ⚠️ ต่างจาก autoProvision: "ไม่ปิดบิลทิ้ง" — บิลนี้ถือสิทธิ์ของลูกค้าอยู่ ส่งรหัสเดิมซ้ำ = ลองใหม่บนบิลนี้
+        $fresh = $reading->fresh();
+        $delivered = $fresh && ($fresh->is_paid
+            || (int) ($fresh->partial_rounds ?? 0) > 0
+            || $fresh->getConversationState('prepay_choice_pending', false)
+            || ($resp['action'] ?? null) === 'prepay_package_choice');
+        if (! $delivered) {
+            Log::critical('🧾 FB→LINE: รับสิทธิ์แล้วแต่ท่อตัดบิลไม่ได้ตัด/เครดิต', [
+                'reading_id' => $reading->id,
+                'action' => $resp['action'] ?? null,
+            ]);
+            $this->alertAdminFbChatSlipClaim($row, $lineUserId, 'รับสิทธิ์แล้ว (บิล '.$reading->bill_reference.') แต่ยังไม่ได้เปิดดวง: '.($resp['action'] ?? '-'));
+        }
+
+        Log::info('🧾 FB→LINE: ใช้สิทธิ์สลิปจากเพจในไลน์', [
+            'reading_id' => $reading->id,
+            'trans_ref' => $row->trans_ref,
+            'decision' => $eval['decision'],
+            'action' => $resp['action'] ?? null,
+        ]);
+
+        $message = $resp['message'] ?? null;
+        if (is_string($message) && $message !== '') {
+            $resp['message'] = $choice::lineClaimedPrefix($amount)."\n\n".$message;
+        } elseif ($message === null || $message === '') {
+            $resp['message'] = $delivered
+                ? $choice::lineClaimedPrefix($amount)
+                : $choice::withCode($choice::LINE_ERROR_TEXT, $code);
+        }
+
+        return $resp;
+    }
+
+    /**
+     * 🧾 (2026-11-24) ลูกค้าคนเดิมส่งรหัสที่ใช้ไปแล้วซ้ำ — ถ้าบิลยังไม่ได้ทำอะไรเลย (ครั้งแรกพังกลางทาง) ลองเปิดดวงใหม่
+     *
+     * @return array|null null = ครั้งแรกสำเร็จไปแล้ว (ผู้เรียกตอบ "ใช้สิทธิ์ที่นี่แล้ว")
+     */
+    protected function retryFbChatSlipDelivery(\App\Models\JuntraChatSlip $row, string $lineUserId, string $code): ?array
+    {
+        $reading = $row->claimed_reading_id ? FortuneReading::find($row->claimed_reading_id) : null;
+        if ($reading === null
+            || $reading->is_paid
+            || (int) ($reading->partial_rounds ?? 0) > 0
+            || $reading->getConversationState('prepay_choice_pending', false)
+            || $reading->conversation_status !== FortuneReading::STATUS_CELTIC_PENDING_PAYMENT) {
+            return null;
+        }
+
+        Log::warning('🧾 FB→LINE: ส่งรหัสเดิมซ้ำ + บิลยังไม่ได้เปิดดวง → ลองท่อตัดบิลใหม่', [
+            'reading_id' => $reading->id,
+            'trans_ref' => $row->trans_ref,
+        ]);
+
+        return $this->deliverFbChatSlipClaim($row, $reading, $lineUserId, $code);
+    }
+
+    /** 🧾 (2026-11-24) แจ้งแอดมินเรื่องสิทธิ์สลิปจากเพจในไลน์ (ช่องเตือนระบบเดียวกับสลิปน่าสงสัย) */
+    protected function alertAdminFbChatSlipClaim(\App\Models\JuntraChatSlip $row, string $lineUserId, string $reason): void
+    {
+        Log::warning('🧾 FB→LINE: สิทธิ์สลิปจากเพจต้องให้แอดมินดู', [
+            'trans_ref' => $row->trans_ref,
+            'line_user_id' => $lineUserId,
+            'reason' => $reason,
+        ]);
+
+        try {
+            app(\App\Services\LineAlertService::class)->alertSystemError('🧾 สิทธิ์สลิปจากแชทเพจ (ใช้ในไลน์)', [
+                'detail' => 'ยอด: ฿'.number_format((float) $row->amount, 2)."\n"
+                    .'ผู้โอน: '.($row->sender_name ?: '-')."\n"
+                    .'เลขอ้างอิง: '.$row->trans_ref."\n"
+                    .'สถานะสิทธิ์: '.$row->status."\n"
+                    .'ไลน์: '.$lineUserId."\n"
+                    .'เหตุ: '.$reason,
+            ]);
+        } catch (\Throwable $e) {
+            Log::debug('🧾 FB→LINE: แจ้งแอดมินไม่สำเร็จ (non-blocking)', ['error' => $e->getMessage()]);
+        }
+    }
+
+    /**
      * 🧾 (2026-06-01, user) ลูกค้า paid-claim แต่ไม่มีบิลค้าง — ส่งรูปสลิป → ตรวจจริงผ่าน SlipOK
      *   user: "รับรูปแล้วแต่ไม่ได้ส่งไปเช็ค เลยไม่รู้" → verify ให้รู้ผล (จริงไหม/ยอด/บัญชีปลายทาง) + รายงาน + log แอดมิน
      *   ไม่ recover บิล (ไม่มีบิลให้กู้) — แค่ตรวจ+แจ้งผล ให้แอดมินจัดการต่อ (ดู log 🧾 ADMIN_REVIEW)

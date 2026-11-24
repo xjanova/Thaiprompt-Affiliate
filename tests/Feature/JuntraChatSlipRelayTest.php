@@ -49,6 +49,8 @@ class JuntraChatSlipRelayTest extends TestCase
 
         $this->buildJuntraServerSchema();
         (require database_path('migrations/2026_11_10_000000_create_juntra_chat_slips_table.php'))->up();
+        // 🧾 (2026-11-24) คอลัมน์สิทธิ์ (pending นับอายุจาก claimed_at เมื่อมี)
+        (require database_path('migrations/2026_11_24_000000_add_claim_columns_to_juntra_chat_slips_table.php'))->up();
 
         if (self::$passportKeys === null) {
             $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);

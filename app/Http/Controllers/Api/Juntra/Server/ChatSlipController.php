@@ -92,9 +92,13 @@ class ChatSlipController extends Controller
      */
     public function pending(): JsonResponse
     {
+        // 🧾 (2026-11-24) สลิปที่ "เก็บสิทธิ์" ไว้ก่อนแล้วลูกค้าเพิ่งกดใช้ที่เว็บ — นับอายุจากเวลาที่กดเลือก
+        //    (claimed_at) ไม่ใช่เวลาที่ส่งสลิป ไม่งั้นคนที่เลือกช้าเกิน 3 วันจะหลุดจากตัวกวาด
+        $since = 'COALESCE(claimed_at, created_at)';
+
         $rows = JuntraChatSlip::where('status', JuntraChatSlip::PARKED)
-            ->where('created_at', '<=', now()->subMinute())
-            ->where('created_at', '>=', now()->subDays(self::PENDING_MAX_AGE_DAYS))
+            ->whereRaw($since.' <= ?', [now()->subMinute()])
+            ->whereRaw($since.' >= ?', [now()->subDays(self::PENDING_MAX_AGE_DAYS)])
             ->orderBy('id')
             ->limit(20)
             ->get();
