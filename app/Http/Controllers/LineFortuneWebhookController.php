@@ -631,6 +631,17 @@ class LineFortuneWebhookController extends Controller
         }
 
         // ========================================
+        // 🧾 (2026-11-24) รหัสสิทธิ์จากสลิปที่ส่งในแชทเพจเฟซบุ๊ค (FB-XXXXXXXX) — ใช้ได้ครั้งเดียว
+        //   ลูกค้าแตะปุ่ม "ใช้ที่ไลน์" ในแชทเพจ → ข้อความรหัสขึ้นในช่องพิมพ์ → ส่ง → เปิดดวงตามยอด
+        //   ต้องอยู่ก่อนด่าน /aistop (เป็นเรื่องเงินที่ลูกค้าจ่ายแล้ว ห้ามเงียบ)
+        // ========================================
+        if (($fbSlipCode = \App\Services\Juntra\FbChatSlipChoice::codeFromText($messageText)) !== null) {
+            $this->handleFbChatSlipClaim($userId, $fbSlipCode, $replyToken);
+
+            return;
+        }
+
+        // ========================================
         // 🌙 (2026-08-21) ป้ายปุ่มเลนดวงรายวันไหลกลับมาเป็น "ข้อความ"
         //
         // LINE quick reply เป็น `type=message` เสมอ (FortuneChannelManager::sendLineMessageWithQuickReply)
@@ -1087,6 +1098,51 @@ class LineFortuneWebhookController extends Controller
             ."ดูคลิปนี้ 5 นาที เข้าใจครบ เริ่มได้เลย\n\n"
             .$url."\n\n"
             .'(พิมพ์ "บรรยายแผน" เมื่อไหร่ก็ได้ เพื่อดูอีกครั้งค่ะ)';
+    }
+
+    /** 🧾 (2026-11-24) เพดานส่งรหัสสิทธิ์ที่ไม่มีอยู่จริงต่อคน (กันสุ่มเดารหัส) */
+    protected const FB_SLIP_CLAIM_MAX_MISSES = 10;
+
+    /**
+     * 🧾 (2026-11-24) ลูกค้าส่งรหัสสิทธิ์สลิปจากแชทเพจ → ใช้สิทธิ์ในไลน์ (ครั้งเดียว ใช้ที่เว็บไม่ได้อีก)
+     *
+     * ตอบด้วย reply token เสมอ (ฟรี) — push มีโควตา 300/เดือน
+     */
+    protected function handleFbChatSlipClaim(string $lineUserId, string $code, ?string $replyToken): void
+    {
+        $choice = \App\Services\Juntra\FbChatSlipChoice::class;
+        $missKey = 'fortune:fbslip_claim_miss:'.$lineUserId;
+
+        if ((int) \Illuminate\Support\Facades\Cache::get($missKey, 0) >= self::FB_SLIP_CLAIM_MAX_MISSES) {
+            Log::warning('🧾 LINE: ส่งรหัสสิทธิ์ผิดเกินเพดาน → ไม่ตรวจ', ['user_id' => $lineUserId]);
+            $resp = ['action' => 'fb_chat_slip_too_many_tries', 'message' => $choice::LINE_TOO_MANY_TRIES_TEXT, 'reading' => null];
+        } else {
+            try {
+                $resp = $this->conversationService->redeemFbChatSlipOnLine($lineUserId, $code);
+            } catch (\Throwable $e) {
+                Log::critical('🧾 LINE: ใช้สิทธิ์สลิปจากเพจพัง', ['user_id' => $lineUserId, 'error' => $e->getMessage()]);
+                $resp = ['action' => 'fb_chat_slip_error', 'message' => $choice::withCode($choice::LINE_ERROR_TEXT, $code), 'reading' => null];
+            }
+
+            if (! empty($resp['not_found'])) {
+                // นับเฉพาะรหัสที่ไม่มีอยู่จริง — เพดานรีเซ็ตเองใน 1 ชม.
+                \Illuminate\Support\Facades\Cache::add($missKey, 0, now()->addHour());
+                \Illuminate\Support\Facades\Cache::increment($missKey);
+            }
+        }
+
+        Log::info('🧾 LINE: รหัสสิทธิ์สลิปจากเพจ', [
+            'user_id' => $lineUserId,
+            'code' => mb_substr($code, 0, 5).'***',
+            'action' => $resp['action'] ?? null,
+        ]);
+
+        $this->channelManager->sendResponse(
+            FortuneChannelManager::PLATFORM_LINE,
+            $lineUserId,
+            $resp,
+            ['reply_token' => $replyToken, 'from_admin' => true, 'message_tag' => 'POST_PURCHASE_UPDATE']
+        );
     }
 
     /**

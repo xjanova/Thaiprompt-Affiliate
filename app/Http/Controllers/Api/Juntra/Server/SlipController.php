@@ -206,7 +206,14 @@ class SlipController extends Controller
     {
         // 🧾 (2026-11-10) สลิปที่บอทพักไว้ให้ลูกค้าแชทคนนี้ → ผูกเข้าบิลของเว็บ (ครั้งเดียว)
         //    update แบบมีเงื่อนไข "ยังเป็นของตัวตนแชทอยู่" — สองคำขอพร้อมกัน ผูกได้คำขอเดียว
-        if ($chatOwner !== '' && str_starts_with($chatOwner, 'chat:')) {
+        // 🧾 (2026-11-24) สิทธิ์ที่ยังรอลูกค้าเลือก (held) หรือใช้ที่ไลน์ไปแล้ว (used_line) — เว็บผูกไม่ได้
+        //    (ปกติเว็บมองไม่เห็นแถว held อยู่แล้ว ชั้นนี้กันไว้อีกด่าน)
+        $chatSlipStatus = $chatOwner !== ''
+            ? \App\Models\JuntraChatSlip::where('trans_ref', $transRef)->value('status')
+            : null;
+        $chatSlipLocked = in_array($chatSlipStatus, [\App\Models\JuntraChatSlip::HELD, \App\Models\JuntraChatSlip::USED_LINE], true);
+
+        if ($chatOwner !== '' && str_starts_with($chatOwner, 'chat:') && ! $chatSlipLocked) {
             $row = $registry->findByRef($transRef);
             if ($row !== null
                 && $row->consumed_by_platform === self::PLATFORM
