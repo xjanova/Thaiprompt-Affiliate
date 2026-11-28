@@ -475,7 +475,7 @@ class FreshMarketApiController extends Controller
             ['channel' => 'api', 'client_app_build' => \App\Support\Rider\ClientAppBuild::fromRequest($request)]
         );
 
-        // เดิมด่าน PRICE_CHANGED ใช้กับ TPIX เท่านั้น (ตะกร้า/กระเป๋าเงินไม่เคยส่งยอดเข้ามา)
+        // ด่าน PRICE_CHANGED ใช้ทุกแบบ (ตะกร้า / หลายรายการ / ซื้อชิ้นเดียว) เมื่อแอปส่ง expected_total มา — ไม่ส่ง = ไม่ตรวจ (แอปรุ่นเก่า)
         $maxGrandTotal = isset($data['expected_total']) && is_numeric($data['expected_total'])
             ? round((float) $data['expected_total'] + 0.004, 2)
             : null;
@@ -499,7 +499,7 @@ class FreshMarketApiController extends Controller
                     // ไม่ส่ง option_ids = null → สินค้าที่มีกลุ่มบังคับจะตอบ OPTION_REQUIRED
                     'option_ids' => $data['option_ids'] ?? null,
                     'item_note' => $data['item_note'] ?? null,
-                ]));
+                ]), $maxGrandTotal); // 💰 ด่านยอดเปลี่ยนเหมือนตะกร้า — ยอดจริงเกินยอดที่เห็น = 409 PRICE_CHANGED ไม่ตัดเงิน
             } elseif ($mode === 'items') {
                 $firstListing = FreshMarketListing::find((int) $data['items'][0]['listing_id']);
 
