@@ -15,7 +15,7 @@ on:
 jobs:
   tests:
     name: Tests & Build (PHP 8.3)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, cluadex]  # cluadex-runner: was ubuntu-latest
 
     services:
       mysql:
@@ -157,7 +157,7 @@ jobs:
 
   code-quality:
     name: Code Quality Checks
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, cluadex]  # cluadex-runner: was ubuntu-latest
 
     steps:
       - name: Checkout code
@@ -212,7 +212,7 @@ jobs:
   # Bumps patch version, commits, creates tag and GitHub Release
   auto-release:
     name: Auto Release
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, cluadex]  # cluadex-runner: was ubuntu-latest
     needs: [tests, code-quality]
     if: (github.ref == 'refs/heads/claude/Main' || github.ref == 'refs/heads/main') && github.event_name == 'push'
     # Prevent race conditions - only one release at a time
