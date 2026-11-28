@@ -36,6 +36,8 @@ class WalletTopupReuseTest extends TestCase
         config([
             'smschecker.enabled' => true,
             'smschecker.unique_amount_expiry' => 1440,
+            // ต้องมีพร้อมเพย์ ID ไม่งั้น PromptPayProvider คืน QR ว่าง → บิลไม่มีอะไรให้สแกน ระบบจึงไม่คืนบิลเดิม (ถูกต้อง)
+            'payment.promptpay.id' => '0812345678',
         ]);
 
         // มือถือรับ SMS ของแพลตฟอร์ม → บิลพร้อมเพย์ได้ยอดเศษสตางค์ (metadata.original_amount)
@@ -59,7 +61,7 @@ class WalletTopupReuseTest extends TestCase
             ->assertJsonPath('success', true);
         $transactionId = $first->json('data.transaction_id');
         $this->assertNotNull($transactionId);
-        $this->assertNotNull($first->json('data.qr_code'));
+        $this->assertNotEmpty($first->json('data.qr_code'), 'บิลแรกต้องได้ QR จริง (ค่าว่างแปลว่าไม่ได้ตั้งพร้อมเพย์ ID)');
 
         // คำตอบแรกหาย → แอปส่งคำขอเดิมซ้ำ
         $second = $this->postJson('/api/v1/wallet/topup', ['amount' => 100, 'payment_method' => 'promptpay'])
