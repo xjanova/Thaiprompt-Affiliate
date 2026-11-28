@@ -410,8 +410,7 @@ class SmsCheckerAdminController extends Controller
 
         // URL ดาวน์โหลดแอป SmsChecker (ตั้งค่าได้จาก admin)
         $siteSettings = SiteSetting::getSetting();
-        $appDownloadUrl = $siteSettings->smschecker_app_download_url
-            ?: 'https://github.com/xjanova/SmsChecker/releases/latest';
+        $appDownloadUrl = $siteSettings->smsCheckerAppDownloadUrl();
 
         return view('admin.smschecker.settings', compact(
             'settings', 'supportedBanks',
