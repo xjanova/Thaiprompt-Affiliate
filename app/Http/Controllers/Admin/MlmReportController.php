@@ -31,7 +31,7 @@ class MlmReportController extends Controller
             'total_pv' => (clone $query)->sum('total_pv'),
             'total_earnings' => (clone $query)->sum('total_earnings'),
             'new_members_today' => (clone $query)->whereDate('created_at', today())->count(),
-            'new_members_this_month' => (clone $query)->whereMonth('created_at', now()->month)->count(),
+            'new_members_this_month' => (clone $query)->whereBetween('created_at', [now()->startOfMonth(), now()->endOfMonth()])->count(),
         ];
 
         $commissionQuery = MlmCommission::query();
@@ -47,7 +47,8 @@ class MlmReportController extends Controller
             'paid_count' => (clone $commissionQuery)->where('status', 'paid')->count(),
             'paid_amount' => (clone $commissionQuery)->where('status', 'paid')->sum('commission_amount'),
             'paid_this_month' => (clone $commissionQuery)->where('status', 'paid')
-                ->whereMonth('paid_at', now()->month)
+                // ระบุปีด้วย ไม่งั้นจะรวมเดือนเดียวกันของปีก่อนๆ
+                ->whereBetween('paid_at', [now()->startOfMonth(), now()->endOfMonth()])
                 ->sum('commission_amount'),
         ];
 

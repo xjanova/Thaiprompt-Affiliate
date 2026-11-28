@@ -32,6 +32,11 @@ class ECommerceController extends Controller
      */
     public function dashboard()
     {
+        // ช่วงเดือนนี้/เดือนก่อนแบบระบุปีด้วย (whereMonth อย่างเดียวจะรวมเดือนเดียวกันของทุกปี)
+        // ใช้ subMonthNoOverflow กันวันที่ 31 เลื่อนข้ามไปเดือนเดิม
+        $thisMonthRange = [now()->startOfMonth(), now()->endOfMonth()];
+        $lastMonthRange = [now()->subMonthNoOverflow()->startOfMonth(), now()->subMonthNoOverflow()->endOfMonth()];
+
         // Main statistics
         $stats = [
             'total_products' => Product::count(),
@@ -48,7 +53,7 @@ class ECommerceController extends Controller
 
             'total_revenue' => Order::where('payment_status', 'paid')->sum('total_amount'),
             'monthly_revenue' => Order::where('payment_status', 'paid')
-                ->whereMonth('created_at', now()->month)
+                ->whereBetween('created_at', $thisMonthRange)
                 ->sum('total_amount'),
             'total_customers' => Order::distinct('user_id')->count('user_id'),
 
@@ -58,14 +63,14 @@ class ECommerceController extends Controller
         ];
 
         // Growth statistics
-        $thisMonthOrders = Order::whereMonth('created_at', now()->month)->count();
-        $lastMonthOrders = Order::whereMonth('created_at', now()->subMonth()->month)->count();
+        $thisMonthOrders = Order::whereBetween('created_at', $thisMonthRange)->count();
+        $lastMonthOrders = Order::whereBetween('created_at', $lastMonthRange)->count();
         $orderGrowth = $lastMonthOrders > 0 ? (($thisMonthOrders - $lastMonthOrders) / $lastMonthOrders) * 100 : 0;
 
         $thisMonthRevenue = Order::where('payment_status', 'paid')
-            ->whereMonth('created_at', now()->month)->sum('total_amount');
+            ->whereBetween('created_at', $thisMonthRange)->sum('total_amount');
         $lastMonthRevenue = Order::where('payment_status', 'paid')
-            ->whereMonth('created_at', now()->subMonth()->month)->sum('total_amount');
+            ->whereBetween('created_at', $lastMonthRange)->sum('total_amount');
         $revenueGrowth = $lastMonthRevenue > 0 ? (($thisMonthRevenue - $lastMonthRevenue) / $lastMonthRevenue) * 100 : 0;
 
         // Monthly revenue chart (last 12 months)
