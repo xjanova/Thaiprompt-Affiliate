@@ -194,7 +194,10 @@ class RefundService
         try {
             app(RiderDispatchService::class)->cancelJobsForSource($order, 'admin', mb_substr('คืนเงินคำสั่งซื้อ: '.$reason, 0, 500));
         } catch (\Throwable $e) {
-            Log::warning('Refund: cancel rider jobs failed', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+            // deadlock ใน transaction ของผู้เรียก = ถูกย้อนทั้งก้อนแล้ว → ห้ามคืนเงินต่อแบบไม่มีล็อก
+            RiderDispatchService::rethrowIfTransactionAborted($e);
+
+            Log::warning('Refund: cancel rider jobs failed',['order_id' => $order->id, 'error' => $e->getMessage()]);
         }
 
         $completedFee = (float) RiderJob::forSource($order)

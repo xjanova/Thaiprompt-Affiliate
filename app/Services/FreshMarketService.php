@@ -2305,6 +2305,9 @@ class FreshMarketService
         try {
             app(RiderDispatchService::class)->cancelJobsForSource($order, $role, $reason);
         } catch (\Throwable $e) {
+            // deadlock ใน transaction ของผู้เรียก = ถูกย้อนทั้งก้อนแล้ว → ห้ามยกเลิกต่อแบบไม่มีล็อก
+            RiderDispatchService::rethrowIfTransactionAborted($e);
+
             Log::error('FreshMarket: ยกเลิกงานไรเดอร์ล้มเหลว', ['order_id' => $order->id, 'error' => $e->getMessage()]);
         }
     }

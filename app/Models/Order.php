@@ -659,6 +659,9 @@ class Order extends Model implements RiderDeliverable
             try {
                 app(\App\Services\RiderDispatchService::class)->cancelJobsForSource($order, $cancelledBy, $reason);
             } catch (\Throwable $e) {
+                // deadlock = MySQL ย้อน transaction นี้ทั้งก้อนแล้ว (ล็อกออเดอร์หลุด) → ห้ามยกเลิกต่อแบบไม่มีล็อก โยนให้ล้มทั้งก้อน
+                \App\Services\RiderDispatchService::rethrowIfTransactionAborted($e);
+
                 Log::warning('Order cancel: cancel rider jobs failed', [
                     'order_id' => $order->id,
                     'error' => $e->getMessage(),

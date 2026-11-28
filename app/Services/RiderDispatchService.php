@@ -11,8 +11,10 @@ use App\Models\RiderJob;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Services\Marketplace\MarketTimeouts;
+use Illuminate\Database\DetectsConcurrencyErrors;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -258,7 +260,45 @@ class RiderDispatchService
                     'job_id' => $job->id,
                     'code' => $e->errorCode,
                 ]);
+            } catch (QueryException $e) {
+                // deadlock/lock wait timeout ระหว่างอยู่ใน transaction ของผู้เรียก (เช่น Order::cancel ที่ล็อกออเดอร์ไว้)
+                // = MySQL ย้อน transaction ทั้งก้อนไปแล้ว ล็อกออเดอร์หลุด → ห้ามกลืน ต้องโยนต่อให้ยกเลิกออเดอร์ล้มทั้งก้อน
+                static::rethrowIfTransactionAborted($e);
+
+                // error อื่น: transaction ย่อยของงานนี้ย้อนแค่ savepoint ของตัวเอง → ข้ามงานนี้ ยกเลิกงานที่เหลือต่อได้
+                Log::error('RiderDispatch: cancel job for source failed (query)', [
+                    'job_id' => $job->id,
+                    'error' => $e->getMessage(),
+                ]);
             }
+        }
+    }
+
+    /**
+     * โยน exception ต่อ ถ้าเป็น deadlock/lock wait timeout ขณะอยู่ใน transaction ที่เปิดค้างไว้
+     *
+     * MySQL ย้อน transaction ทั้งก้อนเมื่อ deadlock (Laravel ไม่ย้อน savepoint ให้ในกรณีนี้)
+     * → ถ้าผู้เรียกกลืน exception แล้วทำงานต่อ คำสั่งที่เหลือจะวิ่งแบบ autocommit นอกล็อก (ข้อมูลครึ่งๆ กลางๆ)
+     * ใช้ใน catch ของผู้เรียก cancelJobsForSource ทุกที่ก่อน log แล้วไปต่อ
+     */
+    public static function rethrowIfTransactionAborted(\Throwable $e): void
+    {
+        if (DB::transactionLevel() === 0) {
+            return; // ไม่มี transaction ของผู้เรียก → transaction ของงานนั้นย้อนเองแล้ว ข้ามได้ปลอดภัย
+        }
+
+        $detector = new class
+        {
+            use DetectsConcurrencyErrors;
+
+            public function check(\Throwable $e): bool
+            {
+                return $this->causedByConcurrencyError($e);
+            }
+        };
+
+        if ($detector->check($e)) {
+            throw $e;
         }
     }
 

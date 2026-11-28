@@ -84,6 +84,17 @@ class RiderJobService
         $this->assertWithinPickupRadius($job, $rider);
 
         $accepted = DB::transaction(function () use ($job, $rider) {
+            // ล็อกออเดอร์ต้นทางเป็นอันดับแรก (ออเดอร์ → ไรเดอร์ → วอลเลต → งาน) ให้ลำดับตรงกับทางยกเลิกออเดอร์
+            // (Order::cancel ล็อกออเดอร์ → cancelJobsForSource ล็อกงาน → refreshAvailabilityAfterJob เขียนแถวไรเดอร์)
+            // ล็อกไรเดอร์ก่อนแล้วค่อยรอออเดอร์ = ล็อกไขว้กัน → deadlock
+            // ออเดอร์ต้นทางถูกยกเลิก/คืนเงินไปแล้ว (เช่น ยกเลิกพร้อมกับที่ไรเดอร์กดรับ หรือปิดงานค้างไม่สำเร็จ)
+            // → ห้ามรับงาน ไม่งั้นไรเดอร์วิ่งไปรับของของออเดอร์ที่คืนเงินผู้ซื้อแล้ว
+            if ($this->sourceClosedLocked($job)) {
+                Log::warning('RiderJob: accept refused, source order closed', ['job_id' => $job->id, 'rider_id' => $rider->id]);
+
+                throw RiderJobException::sourceClosed();
+            }
+
             /** @var Rider $lockedRider */
             $lockedRider = Rider::whereKey($rider->id)->lockForUpdate()->firstOrFail();
 
@@ -106,14 +117,6 @@ class RiderJobService
             }
 
             $this->assertCodCredit($job, $lockedRider);
-
-            // ออเดอร์ต้นทางถูกยกเลิก/คืนเงินไปแล้ว (เช่น ยกเลิกพร้อมกับที่ไรเดอร์กดรับ หรือปิดงานค้างไม่สำเร็จ)
-            // → ห้ามรับงาน ไม่งั้นไรเดอร์วิ่งไปรับของของออเดอร์ที่คืนเงินผู้ซื้อแล้ว
-            if ($this->sourceClosedLocked($job)) {
-                Log::warning('RiderJob: accept refused, source order closed', ['job_id' => $job->id, 'rider_id' => $lockedRider->id]);
-
-                throw RiderJobException::sourceClosed();
-            }
 
             $attempts = $job->dispatch_attempts ?? [];
             $marked = false;
@@ -1280,8 +1283,10 @@ class RiderJobService
     /**
      * ออเดอร์ต้นทางถูกยกเลิก/คืนเงินแล้วหรือไม่ (อ่านแบบล็อกแถวออเดอร์ — เรียกภายใน DB::transaction)
      *
-     * ลำดับล็อก ออเดอร์ → งาน เดียวกับทางยกเลิกออเดอร์ (ล็อกออเดอร์แล้ว cancelJobsForSource)
+     * accept() เรียกเมธอดนี้เป็นล็อกแรกของ transaction (ก่อนล็อกไรเดอร์/วอลเลต/อัปเดตงาน)
+     * → ลำดับ ออเดอร์ → ไรเดอร์ → งาน ตรงกับทางยกเลิกออเดอร์ (ล็อกออเดอร์ → cancelJobsForSource ล็อกงาน → เขียนแถวไรเดอร์)
      * → ยกเลิกที่ commit ก่อน = รับงานไม่ได้ · รับงานก่อน = ทางยกเลิกเห็นงาน accepted แล้วยกเลิกตามปกติ
+     * (ห้ามย้ายไปเรียกหลังล็อกไรเดอร์ — ล็อกไขว้กับทางยกเลิกออเดอร์ = deadlock)
      *
      * ออเดอร์กำหนด hook เสริม riderSourceClosed(): bool ได้ · ไม่มี hook → ดู status/order_status = cancelled|refunded
      * หรือ payment_status = refunded · หาแถวออเดอร์ไม่เจอ (ถูกลบ) = ปิดแล้ว
