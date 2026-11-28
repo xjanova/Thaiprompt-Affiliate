@@ -41,7 +41,7 @@ class MobileAppController extends Controller
         // สถิติ Push Notification
         $pushStats = [
             'total_sent' => MobilePushNotification::count(),
-            'this_month' => MobilePushNotification::whereMonth('created_at', now()->month)->count(),
+            'this_month' => MobilePushNotification::whereBetween('created_at', [now()->startOfMonth(), now()->endOfMonth()])->count(), // ระบุปีด้วย
             'success_rate' => $this->calculatePushSuccessRate(),
         ];
 

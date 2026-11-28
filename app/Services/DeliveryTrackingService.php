@@ -108,7 +108,7 @@ class DeliveryTrackingService
             ];
         }
 
-        $job->loadMissing('rider');
+        $job->loadMissing('rider.user');
         $active = $job->isTrackable();
         $gps = new RiderGpsTrackingService;
         $riderLocation = null;
@@ -160,6 +160,10 @@ class DeliveryTrackingService
                 'vehicle_plate' => $rider->vehicle_plate,
                 'phone' => $rider->phone,
                 'rating' => round((float) $rider->rating, 2),
+                // 🪪 ป้ายทอง "ยืนยันตัวตนแล้ว" (สร้างแบบเดียวกับ ShopPresenter)
+                'verified' => \App\Services\Ekyc\EkycService::badge($rider->user),
+                // 🎓 ป้าย "ผ่านการอบรมไรเดอร์" (ยังไม่ผ่าน = null)
+                'training_badge' => \App\Services\Classroom\TrainingBadge::for((int) $rider->user_id, 'rider'),
             ] : null,
             'rider_location' => $riderLocation,
             'location_available' => $riderLocation !== null && ! $riderLocation['is_stale'],

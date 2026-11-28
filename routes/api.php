@@ -21,6 +21,9 @@ use App\Http\Controllers\Api\VideoWatchController;
 use App\Http\Controllers\LineWebhookController;
 use Illuminate\Support\Facades\Route;
 
+Route::get('/oauth/social/providers', [\App\Http\Controllers\Auth\SocialOAuthController::class, 'providers'])
+    ->middleware('throttle:60,1')->name('api.oauth.social.providers');
+
 /*
 |--------------------------------------------------------------------------
 | API Routes
@@ -454,6 +457,8 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
 
         // Store Listing (Mobile App) - รายการร้านค้า (ตัวเลขจริง ไม่มีเรตติ้ง/อัตราตอบกลับสมมติ — SHOP-17/18)
         Route::prefix('mobile/stores')->group(function () {
+            // 🏪 (2026-11-19) ร้านทั้งหมดที่เปิดอยู่ + ค้นหาชื่อร้าน (เดิมผู้ซื้อเห็นแค่ร้านยืนยัน/ร้านแนะนำ → ร้านใหม่ไม่มีใครหาเจอ)
+            Route::get('/', [\App\Http\Controllers\Api\V1\MobileShopController::class, 'allStores']);
             Route::get('/official', [\App\Http\Controllers\Api\V1\MobileShopController::class, 'officialStores']);
             Route::get('/featured', [\App\Http\Controllers\Api\V1\MobileShopController::class, 'featuredStores']);
             Route::get('/{storeId}', [\App\Http\Controllers\Api\V1\MobileShopController::class, 'store'])->whereNumber('storeId');
@@ -1374,7 +1379,6 @@ Route::prefix('v1/food-passport')->middleware(['auth:sanctum', 'food-passport.ra
     });
 });
 
-
 // ============================================
 // Google Maps API (V1)
 // ============================================
@@ -1444,11 +1448,30 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'throttle:api'])->group(functio
         Route::post('/{booking}/report', [\App\Http\Controllers\Api\V1\ServiceBookingController::class, 'reportIssue']);
         // ดูประวัติตำแหน่ง (หลักฐาน)
         Route::get('/{booking}/location-history', [\App\Http\Controllers\Api\V1\ServiceBookingController::class, 'getLocationHistory']);
+        // ⭐ (2026-11-19) ลูกค้าให้คะแนนช่างหลังจบงาน
+        Route::post('/{booking}/review', [\App\Http\Controllers\Api\V1\ServiceBookingController::class, 'reviewBooking'])
+            ->middleware('throttle:10,1,api-booking-review');
     });
 
     // User Trust Score & Protection
     Route::get('/user/trust-score', [\App\Http\Controllers\Api\V1\ServiceBookingController::class, 'getUserTrustScore']);
     Route::post('/providers/{provider}/block', [\App\Http\Controllers\Api\V1\ServiceBookingController::class, 'blockProvider']);
+
+    // 🛠️ (2026-11-19) ช่าง/ผู้ให้บริการในแอป: สมัคร · โปรไฟล์ · เปิดรับงาน · งาน · รายได้
+    Route::prefix('provider')->controller(\App\Http\Controllers\Api\V1\ServiceProviderApiController::class)->group(function () {
+        Route::get('/registration-options', 'registrationOptions');
+        Route::get('/me', 'me');
+        Route::post('/register', 'register')->middleware(['throttle:5,1,api-provider-register', 'ekyc.verified']);
+        Route::post('/profile', 'updateProfile')->middleware('throttle:20,1,api-provider-profile');
+        Route::post('/availability', 'availability')->middleware('throttle:30,1,api-provider-availability');
+        Route::post('/location', 'location')->middleware('throttle:30,1,api-provider-location');
+        Route::get('/earnings', 'earnings');
+        Route::get('/bookings', 'bookings');
+        Route::get('/bookings/{booking}', 'showBooking');
+        Route::post('/bookings/{booking}/start-journey', 'startJourney');
+        Route::post('/bookings/{booking}/start-service', 'startService');
+        Route::post('/bookings/{booking}/complete', 'complete');
+    });
 
     // Provider APIs
     Route::prefix('provider/bookings')->group(function () {
@@ -1700,6 +1723,11 @@ Route::prefix('v1/juntra/server')
         Route::middleware('throttle:jwchat')->get('/stats/live', [\App\Http\Controllers\Api\Juntra\Server\StatsController::class, 'live'])
             ->name('stats.live');
 
+        // - bills/fb-nudge : 🧾 (2026-11-17) บิลเว็บที่ยังไม่จ่าย → แม่หมอทักตามใน Messenger ของเพจที่ลูกค้ามา
+        //   เว็บตัดสินจังหวะ (1|2) · ที่นี่ส่งเฉพาะลูกค้าที่ยังอยู่ในกรอบ 24 ชม. · ไม่มีคำเรื่องเงินในข้อความ
+        Route::post('/bills/fb-nudge', \App\Http\Controllers\Api\Juntra\Server\BillNudgeController::class)
+            ->name('bills.fb-nudge');
+
         // - voice/*   : 🎭 (2026-11-03) เสียงพากย์ข้อความแม่หมอ/บุษบา (ElevenLabs V3 ผ่าน X-DREAMER)
         //   on-demand + แคช — เว็บขอเฉพาะตอนลูกค้ากดฟัง ข้อความเดิม = ไฟล์เดิม · เพดานตัวอักษรต่อวันอยู่ใน service
         Route::middleware('throttle:jwvoice')->prefix('voice')->name('voice.')->group(function () {
@@ -1738,6 +1766,9 @@ Route::prefix('v1/juntra/server')
             // 📈 (2026-11-04) กราฟชีวิตมหาทักษาให้โรงละครคำทำนาย — ไม่ใช้ AI ไม่คิดเงิน (ตัวเลขชุดเดียวกับรูปกราฟใน LINE)
             Route::post('/lifegraph', \App\Http\Controllers\Api\Juntra\Server\LifeGraphController::class)
                 ->name('lifegraph');
+            // 🎂 (2026-11-15) ข้อมูลเกิดที่ลูกค้าเคยให้ไว้ในแชทเพจ/LINE — เว็บเติมในช่องกรอกวันเกิดให้ลูกค้าตรวจ (อ่านอย่างเดียว ไม่ใช้ AI)
+            Route::post('/birth-profile', \App\Http\Controllers\Api\Juntra\Server\BirthProfileController::class)
+                ->name('birth-profile');
             // 🪐 (2026-11-07) ดาวจริง — controller ตัวเดียวกับทาง token ของลูกค้า (ดูกลุ่ม v1/juntra/fortune)
             Route::post('/horoscope/daily', \App\Http\Controllers\Api\Juntra\HoroscopeDailyController::class)
                 ->name('horoscope.daily');

@@ -2102,6 +2102,32 @@ Format 2 — JSON array:
                         - เรื่องเผา quota แก้แล้วด้วยคลังสำเร็จรูป 100 ชุด + จำกัด AI ที่คีย์ Gemini ฟรีเท่านั้น
 
                      ⚠️ เงื่อนไขหมดไป ≠ สวิตช์เปิดเอง — ต้องมีคนมากดเปิด (เคยลืมมาแล้ว 3 รอบ) --}}
+
+                {{-- 👍 (2026-11-22) สวิตช์กดถูกใจคอมเมนต์อัตโนมัติ — เดิมกดทุกคอมเมนต์โดยไม่มีสวิตช์
+                     เจ้าของสั่งปิดไว้ก่อน (เหลือแค่ DM จากคอมเมนต์) — ไม่กระทบ DM --}}
+                <div class="mb-4 p-4 rounded-lg border-2 bg-gray-50 dark:bg-gray-800/60 border-gray-300 dark:border-gray-600">
+                    <div class="flex items-center justify-between gap-3">
+                        <div>
+                            <div class="font-semibold text-gray-900 dark:text-white">
+                                👍 กดถูกใจคอมเมนต์อัตโนมัติ (Auto-like)
+                                <span class="ml-1 align-middle text-xs font-bold px-2 py-0.5 rounded bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300">
+                                    ปิดตัวนี้ได้ ไม่กระทบ DM
+                                </span>
+                            </div>
+                            <p class="text-xs text-gray-600 dark:text-gray-300 mt-1">
+                                เปิด = เพจกดถูกใจทุกคอมเมนต์ของลูกค้าทันทีที่เข้ามา · ปิด = ไม่กดถูกใจ แต่ยังทัก DM ตามปกติ
+                            </p>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                            <input type="hidden" name="enable_auto_like_comments" value="0">
+                            <input type="checkbox" name="enable_auto_like_comments" value="1"
+                                   {{ old('enable_auto_like_comments', $settings->enable_auto_like_comments ?? false) ? 'checked' : '' }}
+                                   class="sr-only peer">
+                            <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-amber-300 dark:peer-focus:ring-amber-800 rounded-full peer dark:bg-gray-600 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:after:border-gray-500 peer-checked:bg-amber-600"></div>
+                        </label>
+                    </div>
+                </div>
+
                 <div class="mb-4 p-4 rounded-lg border-2"
                      :class="enablePublicCommentReply
                         ? 'bg-amber-50 dark:bg-amber-900/20 border-amber-300 dark:border-amber-700'

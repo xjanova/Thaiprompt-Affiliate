@@ -96,9 +96,15 @@ class VendorStore extends Model
         'subscription_expires_at',
         'subscription_status',
         'trial_ends_at',
+        // 🕘 (2026-11-19) เวลาเปิด-ปิด + พักร้าน
+        'accepting_orders',
+        'opening_hours',
+        'closed_message',
     ];
 
     protected $casts = [
+        'accepting_orders' => 'boolean',
+        'opening_hours' => 'array',
         'rider_bonus' => 'decimal:2',  // ไรเดอร์รอบ 2
         'rider_bonus_peak' => 'decimal:2',  // ไรเดอร์รอบ 2
         'rider_free_delivery' => 'boolean',  // ไรเดอร์รอบ 2
@@ -257,6 +263,27 @@ class VendorStore extends Model
     public function isBlockedFromSelling(): bool
     {
         return ! (bool) $this->is_active || in_array($this->status, ['suspended', 'closed'], true);
+    }
+
+    /**
+     * เหตุผลที่ร้านรับออเดอร์ไม่ได้ตอนนี้ (null = รับได้)
+     *
+     * พักร้าน (accepting_orders=false) หรือ นอกเวลาเปิด (opening_hours) — ใช้ทั้งหน้าร้านและตอนชำระเงิน
+     * accepting_orders ยังไม่มีค่า (ก่อน migrate) = ถือว่าเปิด
+     */
+    public function orderBlockReason(): ?string
+    {
+        if ($this->accepting_orders === false) {
+            return $this->closed_message ?: 'ร้านปิดรับออเดอร์ชั่วคราว';
+        }
+
+        if (! \App\Support\Shop\StoreHours::isOpenAt($this->opening_hours)) {
+            $next = \App\Support\Shop\StoreHours::nextOpenText($this->opening_hours);
+
+            return 'ร้านปิดอยู่'.($next ? ' '.$next : '');
+        }
+
+        return null;
     }
 
     /**

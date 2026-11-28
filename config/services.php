@@ -324,6 +324,18 @@ return [
     |
     */
 
+    /*
+    | TPIX TRADE — แจ้งทันทีเมื่อผล KYC ของสมาชิกที่เคยอนุญาตให้ TPIX อ่านผล (OAuth scope kyc) เปลี่ยน
+    | ส่งแค่ sub (users.id) — TPIX ถามผลจริงกลับมาที่ /api/oauth/kyc ด้วย token ของสมาชิกคนนั้นเอง
+    | secret ต้องตรงกับ THAIPROMPT_WEBHOOK_SECRET ฝั่ง TPIX · ว่าง = ปิด (TPIX ยังถามเองทุก 10 นาทีเหมือนเดิม)
+    */
+    'tpix_kyc_webhook' => [
+        'url' => env('TPIX_KYC_WEBHOOK_URL', 'https://tpix.online/api/v1/kyc/thaiprompt/webhook'),
+        'secret' => env('TPIX_KYC_WEBHOOK_SECRET'),
+        // Passport client id ของ TPIX TRADE (prod = 3) — แจ้งเฉพาะสมาชิกที่มี token ของ client นี้
+        'client_id' => env('TPIX_OAUTH_CLIENT_ID', '3'),
+    ],
+
     'juntra' => [
         // เว็บแม่หมอจันทรา (โดเมนไทย จันทรา.online ในรูป punycode) — ปุ่ม/เมนู "ดูดวง" ทุกหน้าสาธารณะพาไปที่นี่
         'url' => rtrim((string) env('JUNTRA_URL', 'https://xn--82c4af5bzdj.online'), '/'),
@@ -332,6 +344,14 @@ return [
         // 🧾 (2026-11-10) สลิปที่ส่งในแชทเพจ (โหมด web-only ไม่มีบิลค้าง) → ตรวจ SlipOK แล้วส่งต่อให้เว็บจันทราเติมกระเป๋า
         //    false = กลับไปแบบเดิม: เก็บรูปเป็นหลักฐาน + แจ้งแอดมิน (ไม่ยิง SlipOK)
         'chat_slip_relay' => (bool) env('JUNTRA_CHAT_SLIP_RELAY', true),
+        // 🧾 (2026-11-24) ตรวจสลิปแล้ว "เก็บสิทธิ์" ให้ลูกค้าเลือกใช้ที่ไลน์หรือเว็บ (ใช้ได้ที่เดียว)
+        //    false = เติมกระเป๋าเว็บอัตโนมัติแบบเดิม (สลิปที่เก็บสิทธิ์ไว้แล้วยังกดเลือกได้ตามปกติ)
+        'chat_slip_choice' => (bool) env('JUNTRA_CHAT_SLIP_CHOICE', true),
+        // token กดกริ่งเฉพาะทาง ต้องตรงกับ THAIPROMPT_CHAT_SLIP_PING_TOKEN ฝั่ง juntraweb (อย่างน้อย 32 ตัว)
+        'chat_slip_ping_token' => env('JUNTRA_CHAT_SLIP_PING_TOKEN'),
+        // 🧭 (2026-11-14) โหมดง่าย — หน้าวิซาร์ดทีละขั้นพร้อมเสียงบนเว็บจันทรา (path ล้วน เช่น /easy)
+        //    ว่าง = ไม่แสดงปุ่ม "ให้แม่หมอพาทำ" ในแชท FB · เปิดหลังเว็บจันทรา deploy หน้า /easy แล้วเท่านั้น
+        'easy_mode_path' => (string) env('JUNTRA_EASY_MODE_PATH', ''),
         'server_client_ids' => array_values(array_filter(array_map(
             'trim',
             explode(',', (string) env('JUNTRA_SERVER_CLIENT_IDS', ''))

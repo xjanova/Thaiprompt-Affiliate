@@ -50,6 +50,7 @@ use App\Http\Controllers\Admin\FortuneRichMenuEditorController;
 use App\Http\Controllers\Admin\FortuneSavedQuestionsController;
 use App\Http\Controllers\Admin\FortuneSettingsController;
 use App\Http\Controllers\Admin\FortuneSlipLogController;
+use App\Http\Controllers\Admin\FortuneWebFunnelController;
 use App\Http\Controllers\Admin\FortuneTakeoverController;
 use App\Http\Controllers\Admin\FortuneUserCreditController;
 use App\Http\Controllers\Admin\FortuneUsersController;
@@ -2906,6 +2907,9 @@ Route::prefix('fortune')->name('fortune.')->group(function () {
     // SLIP VERIFICATION LOGS — ประวัติการตรวจสลิป (SlipOK) audit
     // ========================================
     Route::get('slip-logs', [FortuneSlipLogController::class, 'index'])->name('slip-logs.index');
+
+    // 📈 (2026-11-14) ยอดเข้าห้องแม่หมอ — แชทเพจ FB → เว็บจันทรา ทีละขั้น (อ่านอย่างเดียว)
+    Route::get('web-funnel', [FortuneWebFunnelController::class, 'index'])->name('web-funnel.index');
     // 🖼️ (2026-06-03) สตรีมรูปสลิปที่ส่งไปตรวจ (auth admin เท่านั้น — PDPA) เพื่อ debug no_qr
     Route::get('slip-logs/{log}/image', [FortuneSlipLogController::class, 'image'])->name('slip-logs.image');
 
@@ -3127,3 +3131,18 @@ Route::prefix('fresh-market')->name('fresh-market.')->group(function () {
 // 🎓 ห้องเรียน (2026-10-13) — คอร์ส/บทเรียน/คลังข้อสอบ/สถิติ (admin.classroom.*)
 // ========================================
 require __DIR__.'/admin_classroom.php';
+
+// ========================================
+// 📘 (2026-11-11) โพสต์เฟซบุ๊กส่วนตัว — เตรียมบทความ+ภาพวันละ 4 โพสต์ เจ้าของกดโพสต์เอง (admin.personal-posts.*)
+// ========================================
+Route::prefix('personal-posts')->name('personal-posts.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Admin\PersonalPostController::class, 'index'])->name('index');
+    Route::get('/status', [\App\Http\Controllers\Admin\PersonalPostController::class, 'status'])->name('status');
+    Route::post('/settings', [\App\Http\Controllers\Admin\PersonalPostController::class, 'saveSettings'])->name('settings');
+    Route::post('/prepare', [\App\Http\Controllers\Admin\PersonalPostController::class, 'prepare'])->name('prepare');
+    Route::post('/{draft}/regenerate', [\App\Http\Controllers\Admin\PersonalPostController::class, 'regenerate'])->name('regenerate');
+    Route::post('/{draft}/caption', [\App\Http\Controllers\Admin\PersonalPostController::class, 'updateCaption'])->name('caption');
+    Route::post('/{draft}/posted', [\App\Http\Controllers\Admin\PersonalPostController::class, 'markPosted'])->name('posted');
+    Route::post('/{draft}/skip', [\App\Http\Controllers\Admin\PersonalPostController::class, 'skip'])->name('skip');
+    Route::get('/{draft}/image', [\App\Http\Controllers\Admin\PersonalPostController::class, 'downloadImage'])->name('image');
+});

@@ -7,6 +7,31 @@
 import { describe, expect, it } from '@jest/globals';
 import { riderFlowPath, routeForNotification } from '../notificationRouting';
 
+describe('routeForNotification — เรียกช่าง/บริการ + คำขอเปิดร้าน', () => {
+  it('ช่าง (service_booking_provider_*) → หน้างานช่าง', () => {
+    expect(routeForNotification({ type: 'service_booking_provider_new_booking', booking_id: 12, booking_number: 'SB-1' })).toBe(
+      '/provider/job/12'
+    );
+    expect(routeForNotification({ type: 'service_booking_provider_booking_cancelled', booking_id: '7' })).toBe('/provider/job/7');
+    expect(routeForNotification({ type: 'service_booking_provider_new_booking' })).toBe('/provider');
+  });
+
+  it('ลูกค้า (service_booking_*) → หน้าการจอง', () => {
+    expect(routeForNotification({ type: 'service_booking_booking_accepted', booking_id: 12 })).toBe('/services/bookings/12');
+    expect(routeForNotification({ type: 'service_booking_service_completed', booking_id: 3 })).toBe('/services/bookings/3');
+    expect(routeForNotification({ type: 'service_booking_booking_cancelled' })).toBe('/services/bookings');
+  });
+
+  it('ผลสมัครเป็นช่าง → /provider', () => {
+    expect(routeForNotification({ type: 'service_provider_approved', provider_id: 4 })).toBe('/provider');
+    expect(routeForNotification({ type: 'service_provider_rejected', provider_id: 4 })).toBe('/provider');
+  });
+
+  it('ผลคำขอเปิดร้าน → /merchant', () => {
+    expect(routeForNotification({ type: 'seller_application' })).toBe('/merchant');
+  });
+});
+
 describe('routeForNotification — ร้านตลาดสด', () => {
   it('ออเดอร์ใหม่ของร้าน → หน้าออเดอร์ร้านพร้อมไฮไลต์', () => {
     expect(routeForNotification({ type: 'fresh_market_order', role: 'seller', order_id: 42, event: 'new_order' })).toBe(

@@ -1124,6 +1124,7 @@ class FacebookRichMessageService
      * @param  string|null  $handoffNonce  nonce ของ handoff — มี = ปลายทาง /chat/continue/{nonce}, ไม่มี = /chat
      * @param  int|null  $pageId  fortune_page_id สาขาต้นทาง
      * @param  string|null  $name  ชื่อลูกค้า (ใส่ในข้อความเฉพาะชนิดที่มี {name})
+     * @param  bool  $firstVisit  🎁 คนมาครั้งแรก (ยังไม่มีบัญชี) — การ์ด/ปุ่มบอก "วันนี้มีสิทธิ์ดูดวงฟรี กดได้เลย"
      * @return array|null payload ของ message (ส่งผ่าน sendButtonTemplate)
      *
      * @example
@@ -1135,7 +1136,8 @@ class FacebookRichMessageService
         string $kind = \App\Services\Fortune\WebHandoffCopy::KIND_READING,
         ?string $handoffNonce = null,
         ?int $pageId = null,
-        ?string $name = null
+        ?string $name = null,
+        bool $firstVisit = false
     ): ?array {
         $copy = \App\Services\Fortune\WebHandoffCopy::class;
 
@@ -1145,12 +1147,69 @@ class FacebookRichMessageService
             : null;
         $to = $nonce !== null ? '/chat/continue/'.$nonce : '/chat';
 
-        $url = $this->getWebFortuneUrl($psid, $to, $nonce, ($pageId !== null && $pageId > 0) ? $pageId : null);
+        $page = ($pageId !== null && $pageId > 0) ? $pageId : null;
+        $url = $this->getWebFortuneUrl($psid, $to, $nonce, $page);
         if (empty($url)) {
             return null;
         }
 
+        // 💚 (2026-11-14 เจ้าของสั่ง) ทางออกของคนไม่คุ้นระบบใหม่ — ไลน์แบบเดิม + โหมดง่าย (วิซาร์ดพร้อมเสียงบนเว็บ)
+        $lineUrl = $copy::lineAddFriendUrl($this->settings->line_bot_basic_id ?? null);
+        $lineClassicButton = $lineUrl !== null
+            ? ['type' => 'postback', 'title' => $copy::LABEL_LINE_CLASSIC, 'payload' => $copy::PAYLOAD_LINE_CLASSIC]
+            : null;
+        $easyButton = $this->webEasyModeButton($psid, $page);
+
+        // 💚 ขอไลน์ / ใช้เว็บไม่เป็น → การ์ดไลน์ (รูปสแกนเพิ่มเพื่อน + ปุ่มเพิ่มเพื่อน + ทางสำรอง)
+        //    ไม่มีไอดีไลน์ในหลังบ้าน → ตกไปกล่องเดิม (ชนิด cannot ยังมีปุ่ม "เข้ายังไงคะ")
+        if ($copy::usesLineCard($kind) && $lineUrl !== null) {
+            $lineId = (string) $copy::lineId($this->settings->line_bot_basic_id ?? null);
+
+            return [
+                'attachment' => [
+                    'type' => 'template',
+                    'payload' => [
+                        'template_type' => 'generic',
+                        'image_aspect_ratio' => 'square',
+                        'elements' => [[
+                            'title' => $copy::lineCardTitle($lineId),
+                            'subtitle' => $copy::lineCardSubtitle($kind),
+                            'image_url' => $copy::lineQrImageUrl($lineId) ?? asset($copy::CARD_IMAGE_PATH),
+                            'default_action' => ['type' => 'web_url', 'url' => $lineUrl],
+                            'buttons' => array_values(array_filter([
+                                ['type' => 'web_url', 'title' => $copy::LABEL_LINE_ADD, 'url' => $lineUrl],
+                                $easyButton,
+                                ['type' => 'web_url', 'title' => $copy::LABEL_WEB_ROOM, 'url' => $url],
+                            ])),
+                        ]],
+                    ],
+                ],
+            ];
+        }
+
+        // 💎 ถามราคา → ราคาจริง + เลือกทางจ่าย (ห้อง / ไลน์) — ไม่มี QR/เลขบัญชีในแชท
+        if ($kind === $copy::KIND_PRICE) {
+            $packages = $this->webOnlyPricePackages();
+            if ($packages !== []) {
+                return [
+                    'attachment' => [
+                        'type' => 'template',
+                        'payload' => [
+                            'template_type' => 'button',
+                            'text' => $copy::priceText($packages),
+                            'buttons' => array_values(array_filter([
+                                ['type' => 'web_url', 'title' => $copy::LABEL_WEB_ROOM, 'url' => $url],
+                                $lineClassicButton,
+                                $easyButton,
+                            ])),
+                        ],
+                    ],
+                ];
+            }
+        }
+
         // 🔮 (2026-11-04) พาไปดูดวง = การ์ดรูป "เข้าสู่ระบบดูดวง" รูปเดียว — แตะรูปหรือแตะปุ่มก็เข้าหน้าเลือกห้อง
+        //    💚 (2026-11-14) + ปุ่ม "ดูแบบเดิมทางไลน์" และ "ให้แม่หมอพาทำ" (ถ้าเปิด) — การ์ดใส่ปุ่มได้ 3 ปุ่ม
         if ($copy::usesCard($kind)) {
             return [
                 'attachment' => [
@@ -1159,18 +1218,22 @@ class FacebookRichMessageService
                         'template_type' => 'generic',
                         'image_aspect_ratio' => 'horizontal',
                         'elements' => [[
-                            'title' => mb_substr($copy::CARD_TITLE, 0, $copy::CARD_TEXT_MAX),
-                            'subtitle' => mb_substr($copy::cardSubtitle($kind), 0, $copy::CARD_TEXT_MAX),
+                            'title' => mb_substr($firstVisit ? $copy::CARD_TITLE_FIRST_VISIT : $copy::CARD_TITLE, 0, $copy::CARD_TEXT_MAX),
+                            'subtitle' => mb_substr($firstVisit ? $copy::CARD_SUBTITLE_FIRST_VISIT : $copy::cardSubtitle($kind), 0, $copy::CARD_TEXT_MAX),
                             'image_url' => asset($copy::CARD_IMAGE_PATH),
                             'default_action' => [
                                 'type' => 'web_url',
                                 'url' => $url,
                             ],
-                            'buttons' => [[
-                                'type' => 'web_url',
-                                'title' => $copy::LABEL_ENTER_READING,
-                                'url' => $url,
-                            ]],
+                            'buttons' => array_values(array_filter([
+                                [
+                                    'type' => 'web_url',
+                                    'title' => $firstVisit ? $copy::LABEL_FIRST_VISIT : $copy::LABEL_ENTER_READING,
+                                    'url' => $url,
+                                ],
+                                $lineClassicButton,
+                                $easyButton,
+                            ])),
                         ]],
                     ],
                 ],
@@ -1179,7 +1242,7 @@ class FacebookRichMessageService
 
         $buttons = [[
             'type' => 'web_url',
-            'title' => $copy::LABEL_WEB_ROOM,
+            'title' => $firstVisit ? $copy::LABEL_FIRST_VISIT : $copy::LABEL_WEB_ROOM,
             'url' => $url,
         ]];
 
@@ -1189,6 +1252,11 @@ class FacebookRichMessageService
                 'title' => $copy::LABEL_HOWTO,
                 'payload' => $copy::PAYLOAD_WEB_ROOM_HOWTO,
             ];
+        }
+
+        // 💚 วิธีเข้าห้อง / ราคา (กรณีไม่มีแพ็กเกจเปิด) — ยังมีทางออกไปไลน์แบบเดิม + โหมดง่าย
+        if (in_array($kind, [$copy::KIND_HOWTO, $copy::KIND_PRICE], true)) {
+            $buttons = array_values(array_filter([...$buttons, $lineClassicButton, $easyButton]));
         }
 
         return [
@@ -1201,6 +1269,116 @@ class FacebookRichMessageService
                 ],
             ],
         ];
+    }
+
+    /**
+     * 🧭 (2026-11-15) กล่องทางลัด — ปุ่มลิงก์เข้าระบบไปหน้าเว็บที่ลูกค้าขอ (ย้อนหลัง / ทีม / เติมเครดิต ฯลฯ)
+     *
+     * ปุ่มแรก = หน้าที่ขอ · ปุ่มสอง = เข้าห้องดูดวง (/chat) เผื่ออยากดูดวงต่อ
+     * ลิงก์แต่ละปุ่มเป็น token ของตัวเอง (ใช้ครั้งเดียว) — ไม่ผูก handoff nonce
+     *
+     * @param  array{path:string, label:string, intro:string}  $dest  จาก WebShortcut::match()
+     * @return array|null null = สร้างลิงก์หน้าที่ขอไม่ได้ → ผู้เรียกต้อง fail-closed
+     */
+    public function buildWebShortcutBox(?string $psid, array $dest, ?int $pageId = null): ?array
+    {
+        $page = ($pageId !== null && $pageId > 0) ? $pageId : null;
+        $url = $this->getWebFortuneUrl($psid, (string) ($dest['path'] ?? ''), null, $page);
+        if (empty($url)) {
+            return null;
+        }
+
+        $buttons = [[
+            'type' => 'web_url',
+            'title' => mb_substr((string) $dest['label'], 0, \App\Services\Fortune\WebShortcut::LABEL_MAX),
+            'url' => $url,
+        ]];
+
+        $roomUrl = $this->getWebFortuneUrl($psid, '/chat', null, $page);
+        if (! empty($roomUrl)) {
+            $buttons[] = [
+                'type' => 'web_url',
+                'title' => \App\Services\Fortune\WebHandoffCopy::LABEL_WEB_ROOM,
+                'url' => $roomUrl,
+            ];
+        }
+
+        return [
+            'attachment' => [
+                'type' => 'template',
+                'payload' => [
+                    'template_type' => 'button',
+                    'text' => \App\Services\Fortune\WebShortcut::boxText($dest),
+                    'buttons' => $buttons,
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * 🧭 (2026-11-14) ปุ่ม "ให้แม่หมอพาทำ" → หน้าวิซาร์ดโหมดง่ายบนเว็บจันทรา (ลิงก์เข้าระบบให้เอง)
+     *
+     * null = ยังไม่เปิดโหมดง่าย (services.juntra.easy_mode_path ว่าง) หรือสร้างลิงก์ไม่ได้
+     * ลิงก์ไม่ผูก handoff nonce — token ใช้ได้ครั้งเดียว ห้ามแชร์ nonce กับปุ่มเข้าห้อง
+     */
+    protected function webEasyModeButton(?string $psid, ?int $pageId): ?array
+    {
+        $path = \App\Services\Fortune\WebHandoffCopy::easyModePath();
+        if ($path === null) {
+            return null;
+        }
+
+        $url = $this->getWebFortuneUrl($psid, $path, null, $pageId);
+
+        return empty($url) ? null : [
+            'type' => 'web_url',
+            'title' => \App\Services\Fortune\WebHandoffCopy::LABEL_EASY_MODE,
+            'url' => $url,
+        ];
+    }
+
+    /**
+     * 💎 (2026-11-14) แพ็กเกจที่เปิดขายพร้อมราคาจริงจากหลังบ้าน — ใช้ในกล่องราคาของ FB web-only
+     *
+     * ลำดับราคาไพ่ 1 ใบเหมือน FortuneConversationService::getDeepReadingPrice
+     * (deep_reading_price → reading_price → ค่าเริ่มต้น) · Celtic = celtic_cross_price
+     *
+     * @return array<int, array{price:float, label:string}>
+     */
+    protected function webOnlyPricePackages(): array
+    {
+        $s = $this->settings;
+        $packages = [];
+
+        try {
+            if ($s->isDeepReadingEnabled()) {
+                $deep = (float) ($s->deep_reading_price ?? 0);
+                if ($deep <= 0) {
+                    $deep = (float) ($s->reading_price ?? 0);
+                }
+                if ($deep <= 0) {
+                    $deep = (float) \App\Services\FortuneConversationService::DEEP_READING_PRICE;
+                }
+                $minutes = (int) ($s->deep_reading_qa_window_minutes ?? 7);
+                $packages[] = ['price' => $deep, 'label' => "เปิดไพ่ 1 ใบ ทำนายจากวันเกิด ถามได้ไม่อั้น {$minutes} นาที"];
+            }
+
+            if (! empty($s->enable_celtic_cross)) {
+                $celtic = (float) ($s->celtic_cross_price ?? 99);
+                $maxQ = (int) ($s->celtic_cross_max_questions ?? 5);
+                $minutes = (int) ($s->celtic_cross_qa_window_minutes ?? 15);
+                $ask = $maxQ > 0 ? "ถามได้ {$maxQ} คำถาม" : 'ถามได้ไม่อั้น';
+                if ($celtic > 0) {
+                    $packages[] = ['price' => $celtic, 'label' => "ไพ่ Celtic Cross 10 ใบ ทำนายละเอียด {$ask} ใน {$minutes} นาที"];
+                }
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('🌐 FB web-only: อ่านราคาแพ็กเกจไม่ได้ — ใช้กล่องราคาแบบไม่มีตัวเลข', ['error' => $e->getMessage()]);
+
+            return [];
+        }
+
+        return $packages;
     }
 
     public function getLineAddFriendUrl(): ?string

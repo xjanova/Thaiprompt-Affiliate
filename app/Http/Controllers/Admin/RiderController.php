@@ -198,7 +198,12 @@ class RiderController extends Controller
             'completed' => $rider->jobs()->where('status', 'completed')->count(),
             'cancelled' => $rider->jobs()->where('status', 'cancelled')->count(),
             'failed' => $rider->jobs()->where('status', 'failed')->count(),
-            'earnings' => round((float) $rider->jobs()->where('status', 'completed')->sum('rider_earnings'), 2),
+            // รวมโบนัสร้านให้ตรงกับยอดรายได้สะสมของไรเดอร์ (total_earnings)
+            'earnings' => round(
+                (float) $rider->jobs()->where('status', 'completed')->sum('rider_earnings')
+                + (float) $rider->jobs()->where('status', 'completed')->sum('shop_bonus'),
+                2
+            ),
         ];
 
         $recentJobs = $rider->jobs()

@@ -15,7 +15,7 @@ on:
 jobs:
   tests:
     name: Tests & Build (PHP 8.3)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, cluadex]  # cluadex-runner: was ubuntu-latest
 
     services:
       mysql:
@@ -123,7 +123,11 @@ jobs:
           ls -la database/schema/
           echo "tables in dump: $(grep -c 'CREATE TABLE' database/schema/mysql-schema.sql)"
 
+      # 📦 (2026-11-22) อัปโหลดไม่ได้ต้องไม่ล้มทั้ง job — ไฟล์นี้เป็นแค่ของให้โหลดดู
+      #    โควตา artifact ของบัญชีเต็ม ("Artifact storage quota has been hit") ⇒ สเต็ปเทสถูกข้ามทุก PR
+      #    continue-on-error เฉพาะสเต็ปนี้ — "Run all tests" ข้างล่างยังเป็นประตูจริงเหมือนเดิม
       - name: Upload schema dump
+        continue-on-error: true
         uses: actions/upload-artifact@v4.6.2
         with:
           name: mysql-schema
@@ -157,7 +161,7 @@ jobs:
 
   code-quality:
     name: Code Quality Checks
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, cluadex]  # cluadex-runner: was ubuntu-latest
 
     steps:
       - name: Checkout code
@@ -212,7 +216,7 @@ jobs:
   # Bumps patch version, commits, creates tag and GitHub Release
   auto-release:
     name: Auto Release
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, cluadex]  # cluadex-runner: was ubuntu-latest
     needs: [tests, code-quality]
     if: (github.ref == 'refs/heads/claude/Main' || github.ref == 'refs/heads/main') && github.event_name == 'push'
     # Prevent race conditions - only one release at a time

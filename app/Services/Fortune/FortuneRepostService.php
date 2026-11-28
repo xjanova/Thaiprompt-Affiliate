@@ -4,6 +4,7 @@ namespace App\Services\Fortune;
 
 use App\Models\FortunePage;
 use App\Models\FortunePageRepost;
+use App\Support\FacebookGraphApi;
 use App\Support\SafeLog;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
@@ -32,7 +33,7 @@ use RuntimeException;
  */
 class FortuneRepostService
 {
-    public const GRAPH = 'https://graph.facebook.com/v21.0/';
+    public const GRAPH = FacebookGraphApi::BASE_URL.'/';
 
     public const TZ = 'Asia/Bangkok';
 
@@ -65,6 +66,12 @@ class FortuneRepostService
     {
         $now = ($now ?? CarbonImmutable::now())->setTimezone(self::TZ);
         $report = ['ok' => false, 'message' => '', 'planned' => [], 'skipped' => []];
+
+        // 🛑 (2026-11-13) เพจที่เจ้าของสั่งหยุดโพสต์ — หยุดก่อนแตะ Graph แม้ $target ที่ส่งมาจะเป็น object เก่า
+        //    ที่ยังเห็นสวิตช์เปิดอยู่ (ดูแผนแบบ dry-run ยังทำได้ เพราะไม่โพสต์จริง)
+        if (! $dryRun) {
+            (new \App\Support\FacebookPagePostingGuard)->assertAllowed((string) $target->external_page_id);
+        }
 
         // ── 1. ตรวจความพร้อม ──────────────────────────────────────────
         if (! $force && ! $target->repost_enabled) {

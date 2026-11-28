@@ -331,6 +331,28 @@ Schedule::command('fortune:content:publish')
     });
 
 // ════════════════════════════════════════════════════════════════
+// 📘 (2026-11-11) เตรียมโพสต์เฟซบุ๊กส่วนตัวของเจ้าของ วันละ 4 โพสต์
+// ════════════════════════════════════════════════════════════════
+// ดึงเทรนด์ Google TH + ข่าวเทค → AI เขียนบทความ + สร้างภาพ (OpenAI gpt-image)
+// ระบบไม่โพสต์ให้ — เจ้าของเปิดหน้า admin.personal-posts.index แล้วกดโพสต์เอง
+// 05:30 = เทรนด์ของเช้าวันนั้นสดแล้ว และพร้อมก่อนเจ้าของตื่น · รอบ 12:30 เติมช่องที่ล้มตอนเช้า
+Schedule::command('personal-posts:prepare')
+    ->dailyAt('05:30')
+    ->timezone('Asia/Bangkok')
+    ->withoutOverlapping(60)
+    ->onOneServer()
+    ->name('personal-posts-prepare')
+    ->runInBackground();
+
+Schedule::command('personal-posts:prepare')
+    ->dailyAt('12:30')
+    ->timezone('Asia/Bangkok')
+    ->withoutOverlapping(60)
+    ->onOneServer()
+    ->name('personal-posts-prepare-retry')
+    ->runInBackground();
+
+// ════════════════════════════════════════════════════════════════
 // 🔁 (2026-11-07) รีโพสจากเพจหลักลงเพจสาขา — ตารางเหลื่อมเวลา (เช่น +30 นาที)
 // ════════════════════════════════════════════════════════════════
 // แต่ละรอบเติมช่องที่ยังว่างในอีก N ชม.ข้างหน้า (ตั้งเวลาใน Facebook ไว้ล่วงหน้า)
@@ -571,6 +593,14 @@ Schedule::command('fortune:prune-saved-questions --failed-hours=48 --replied-day
     ->withoutOverlapping(30)
     ->onOneServer()
     ->name('fortune-prune-saved-questions')
+    ->runInBackground();
+
+// 6.3) (2026-11-14) ตัวนับเส้นทาง FB → เว็บจันทรา — ลบแถวเก่ากว่า 400 วัน (FortuneWebFunnelEvent::prunable)
+Schedule::command('model:prune', ['--model' => [\App\Models\FortuneWebFunnelEvent::class]])
+    ->dailyAt('03:50')
+    ->withoutOverlapping(30)
+    ->onOneServer()
+    ->name('fortune-prune-web-funnel')
     ->runInBackground();
 
 // 7) Crypto Scan Deposits — สแกน blockchain หา deposits ใหม่ (TPIX)
@@ -933,6 +963,16 @@ Schedule::command('rider:handover-release --limit=100')
     ->withoutOverlapping(5)
     ->onOneServer()
     ->name('rider-handover-release')
+    ->runInBackground();
+
+// 🔧 งานช่าง/บริการ (2026-11-21): งานที่จ่ายแล้วแต่ยังไม่มีช่างรับ → หาช่างใหม่ (ข้ามคนที่ปฏิเสธ),
+//    ตัดช่างที่เงียบเกินเวลา, หาไม่ได้เกิน --give-up นาที/ใกล้เวลานัด → ยกเลิก + คืนเงินอัตโนมัติ
+//    ถ้าไม่ตั้งเวลาไว้ เงินลูกค้าจะค้างในงานที่ไม่มีใครรับ (รันซ้ำได้ ไม่คืนเงินซ้ำ)
+Schedule::command('service-bookings:dispatch')
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->onOneServer()
+    ->name('service-bookings-dispatch')
     ->runInBackground();
 
 // ════════════════════════════════════════════════════════════════

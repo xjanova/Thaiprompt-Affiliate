@@ -199,7 +199,7 @@ class RefundService
         try {
             app(RiderDispatchService::class)->cancelJobsForSource($order, 'admin', mb_substr('คืนเงินคำสั่งซื้อ: '.$reason, 0, 500));
         } catch (\Throwable $e) {
-            // 🔒 ยกเลิกงานไรเดอร์ไม่สำเร็จ → ห้ามคืนเงินต่อ (ไรเดอร์อาจยังวิ่งส่งของที่คืนเงินไปแล้ว) ให้ธุรกรรมย้อนกลับ
+            // 🔒 ยกเลิกงานไรเดอร์ไม่สำเร็จ (รวม deadlock) → ห้ามคืนเงินต่อ (ไรเดอร์อาจยังวิ่งส่งของที่คืนเงินไปแล้ว) ให้ธุรกรรมย้อนกลับ
             Log::error('Refund: cancel rider jobs failed — refund aborted', ['order_id' => $order->id, 'error' => $e->getMessage()]);
 
             throw $e;

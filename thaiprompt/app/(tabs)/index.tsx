@@ -11,7 +11,18 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, View, useWindowDimensions } from 'react-native';
+import {
+  FlatList,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type ImageSourcePropType,
+} from 'react-native';
+import { HUB_ART } from '@/constants/hubArt';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -69,6 +80,18 @@ interface ServiceTile {
   id: string;
   title: string;
   art: BrandArtName;
+  /** ภาพแทน BrandArt (จาก constants/hubArt.ts) */
+  image?: ImageSourcePropType;
+  route: string;
+  requiresLogin: boolean;
+}
+
+/** การ์ดใหญ่ "วันนี้ต้องการอะไร?" */
+interface IntentCard {
+  id: string;
+  title: string;
+  caption: string;
+  image: ImageSourcePropType;
   route: string;
   requiresLogin: boolean;
 }
@@ -107,11 +130,39 @@ const ServiceTileView = ({ tile, onPress }: { tile: ServiceTile; onPress: () => 
       style={({ pressed }) => [styles.tile, { transform: [{ scale: pressed ? 0.95 : 1 }] }]}
     >
       <View style={[styles.tileCard, { backgroundColor: colors.card }, shadowStyle('md', colors.shadowDark)]}>
-        <BrandArt name={tile.art} size={74} style={styles.tileArt} />
+        {tile.image ? (
+          <Image source={tile.image} style={styles.tileImage} contentFit="contain" />
+        ) : (
+          <BrandArt name={tile.art} size={74} style={styles.tileArt} />
+        )}
       </View>
       <Text numberOfLines={1} style={[styles.tileLabel, { color: colors.textStrong }]}>
         {tile.title}
       </Text>
+    </Pressable>
+  );
+};
+
+/** การ์ดใหญ่ "วันนี้ต้องการอะไร?" — ภาพลอยมุมขวา ตัวหนังสือซ้าย */
+const IntentCardView = ({ card, onPress }: { card: IntentCard; onPress: () => void }) => {
+  const { colors } = useTheme();
+  const { run } = usePressGuard(onPress);
+  return (
+    <Pressable
+      onPress={run}
+      accessibilityRole="button"
+      accessibilityLabel={`${card.title} ${card.caption}`}
+      style={({ pressed }) => [styles.intent, { transform: [{ scale: pressed ? 0.97 : 1 }] }]}
+    >
+      <View style={[styles.intentCard, { backgroundColor: colors.card, borderColor: colors.border }, shadowStyle('md', colors.shadowDark)]}>
+        <Image source={card.image} style={styles.intentImage} contentFit="contain" />
+        <Text numberOfLines={1} style={[typography.h3, { color: colors.textStrong }]}>
+          {card.title}
+        </Text>
+        <Text numberOfLines={2} style={[typography.caption, { color: colors.textMuted }]}>
+          {card.caption}
+        </Text>
+      </View>
     </Pressable>
   );
 };
@@ -321,6 +372,17 @@ export default function HomeScreen() {
         isFeatureEnabled('MERCHANT_ENABLED') && isSeller
           ? { id: 'merchant', title: 'ร้านของฉัน', art: 'store', route: merchantRoute, requiresLogin: true }
           : { id: 'stores', title: 'ร้านค้า', art: 'store', route: '/stores', requiresLogin: false },
+        // ยังไม่มีร้าน → ทางลัดเปิดร้าน (หน้า /merchant พาไปสมัครเอง)
+        isFeatureEnabled('MERCHANT_ENABLED') &&
+          !isSeller && { id: 'open-shop', title: 'เปิดร้าน', art: 'store', image: HUB_ART.openShop, route: '/merchant', requiresLogin: true },
+        isFeatureEnabled('SERVICES_ENABLED') && {
+          id: 'provider',
+          title: 'รับงานช่าง',
+          art: 'scooter',
+          image: HUB_ART.provider,
+          route: '/provider',
+          requiresLogin: true,
+        },
         // ไทล์นี้หาตำแหน่งให้ทันทีแล้วโชว์ร้าน/รถเข็นที่เปิดอยู่ใกล้ๆ (ต่างจากไทล์ตลาดสดที่เปิดหน้ารวม)
         taladsodOn && { id: 'carts', title: 'รถเข็นใกล้ฉัน', art: 'cart', route: '/taladsod?nearby=1', requiresLogin: false },
         isFeatureEnabled('WALLET_ENABLED') && { id: 'wallet', title: 'กระเป๋าเงิน', art: 'wallet', route: '/(tabs)/wallet', requiresLogin: true },
@@ -329,6 +391,35 @@ export default function HomeScreen() {
       ].filter(Boolean) as ServiceTile[],
     [isSeller, merchantRoute, taladsodOn]
   );
+
+  // ---------- วันนี้ต้องการอะไร? (อาหารอยู่ในตลาดสด) ----------
+  const intents = useMemo(
+    () =>
+      [
+        taladsodOn && { id: 'food', title: 'สั่งอาหาร', caption: 'ร้านอร่อยใกล้บ้าน ส่งถึงมือ', image: HUB_ART.food, route: '/taladsod', requiresLogin: false },
+        isFeatureEnabled('SHOPPING_ENABLED') && {
+          id: 'shop',
+          title: 'สั่งของ/ช้อปปิ้ง',
+          caption: 'สินค้าจากร้านทั่วไทย',
+          image: HUB_ART.shop,
+          route: '/(tabs)/shop',
+          requiresLogin: false,
+        },
+        taladsodOn && { id: 'market', title: 'ตลาดสด', caption: 'ของสดจากตลาดใกล้คุณ', image: HUB_ART.market, route: '/taladsod', requiresLogin: false },
+        isFeatureEnabled('SERVICES_ENABLED') && {
+          id: 'services',
+          title: 'เรียกช่าง/บริการ',
+          caption: 'ช่างแอร์ ไฟ ประปา แม่บ้าน นวด',
+          image: HUB_ART.service,
+          route: '/services',
+          requiresLogin: true,
+        },
+      ].filter(Boolean) as IntentCard[],
+    [taladsodOn]
+  );
+
+  // ช่องว่างท้ายแถว ให้กริด 4 คอลัมน์ (space-between) ไม่ถ่างไอเทมแถวสุดท้าย
+  const tileFillers = (4 - (tiles.length % 4)) % 4;
 
   const quickLinks: QuickLink[] = [
     { id: 'support', title: 'ช่วยเหลือ', icon: 'headset', route: '/support' },
@@ -555,10 +646,25 @@ export default function HomeScreen() {
               </View>
             </Pressable>
 
+            {/* ---------- วันนี้ต้องการอะไร? ---------- */}
+            {intents.length > 0 && (
+              <View style={styles.intentWrap}>
+                <SectionHeader title="วันนี้ต้องการอะไร?" />
+                <View style={styles.intentGrid}>
+                  {intents.map((card) => (
+                    <IntentCardView key={card.id} card={card} onPress={() => go(card.route, card.requiresLogin)} />
+                  ))}
+                </View>
+              </View>
+            )}
+
             {/* ---------- บริการ ---------- */}
-            <View style={styles.grid}>
+            <View style={[styles.grid, intents.length > 0 && styles.gridAfterIntent]}>
               {tiles.map((tile) => (
                 <ServiceTileView key={tile.id} tile={tile} onPress={() => go(tile.route, tile.requiresLogin)} />
+              ))}
+              {Array.from({ length: tileFillers }).map((_, i) => (
+                <View key={`filler-${i}`} style={styles.tile} />
               ))}
             </View>
 
@@ -884,6 +990,40 @@ const styles = StyleSheet.create({
   },
   tileArt: {
     marginTop: -14,
+  },
+  tileImage: {
+    width: 62,
+    height: 62,
+    marginTop: -8,
+  },
+  intentWrap: {
+    marginTop: spacing.xxl + 6,
+  },
+  intentGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: spacing.md,
+  },
+  intent: {
+    width: '48.5%',
+  },
+  intentCard: {
+    borderRadius: radii.xl,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: spacing.md,
+    paddingTop: spacing.sm,
+    minHeight: 150,
+    gap: 2,
+  },
+  intentImage: {
+    width: 84,
+    height: 84,
+    alignSelf: 'flex-end',
+    marginBottom: spacing.xs,
+  },
+  gridAfterIntent: {
+    marginTop: spacing.xl,
   },
   tileLabel: {
     fontSize: 12.5,

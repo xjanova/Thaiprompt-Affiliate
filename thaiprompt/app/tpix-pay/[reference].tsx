@@ -278,11 +278,13 @@ export default function TpixPayScreen() {
     if (payment?.purpose === 'fresh_market') {
       return payment.fresh_market_order_id ? `/taladsod/order/${payment.fresh_market_order_id}` : '/taladsod/orders';
     }
-    if (payment?.purpose === 'service_booking') return '/(tabs)/wallet';
+    if (payment?.purpose === 'service_booking') {
+      return payment.service_booking_id ? `/services/bookings/${payment.service_booking_id}` : '/services/bookings';
+    }
     if (group.length > 1) return '/(tabs)/orders';
     if (payment?.order_id) return `/order/${payment.order_id}`;
     return '/(tabs)/orders';
-  }, [payment?.purpose, payment?.order_id, payment?.fresh_market_order_id, from, group.length]);
+  }, [payment?.purpose, payment?.order_id, payment?.fresh_market_order_id, payment?.service_booking_id, from, group.length]);
 
   const goExit = useCallback(() => {
     leavingRef.current = true;
@@ -423,7 +425,16 @@ export default function TpixPayScreen() {
       return;
     }
     if (payment.purpose === 'service_booking') {
-      Alert.alert('ยอดนี้หมดเวลาแล้ว', 'เปิดการจองอีกครั้งจากหน้าเว็บเพื่อออกยอดใหม่ หรือชำระด้วยกระเป๋าเงิน');
+      Alert.alert('ยอดนี้หมดเวลาแล้ว', 'จองบริการใหม่อีกครั้งเพื่อออกยอดใหม่ หรือชำระด้วยกระเป๋าเงิน', [
+        { text: 'ปิด', style: 'cancel' },
+        {
+          text: 'ดูการจอง',
+          onPress: () => {
+            leavingRef.current = true;
+            router.replace((payment.service_booking_id ? `/services/bookings/${payment.service_booking_id}` : '/services/bookings') as never);
+          },
+        },
+      ]);
       return;
     }
     if (payment.purpose === 'wallet_topup' || !payment.order_id) {

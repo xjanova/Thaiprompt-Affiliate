@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Juntra\Server;
 
 use App\Http\Controllers\Controller;
 use App\Services\Fortune\LifeGraphService;
+use App\Services\Fortune\LifeGraphTables;
 use App\Support\ThaiProvinces;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -94,6 +95,80 @@ class LifeGraphController extends Controller
             'lows' => $pick($g['lows']),
             'card' => array_values((array) ($g['reading']['card'] ?? [])),
             'notes' => array_values($g['notes']),
+            // 🌟 (2026-11-15) ดาวเจ้าชนะ + ทักษา 8 ภูมิ — ฉาก "พื้นดวง" ของโรงละครคำทำนายบนเว็บ
+            'star' => self::star($g),
+        ];
+    }
+
+    /**
+     * 🌟 (2026-11-15) ดาวเจ้าชนะ (ดาวเจ้าวันเกิด) + ทักษา 8 ภูมิ ให้ฉากพื้นดวงของโรงละครคำทำนาย
+     *
+     * เจ้าของสั่ง: "การทำนายด้วยหลักดวงดาว เจ้าชนะ ควรมีอธิบายในโรงละครพยากรณ์ด้วย กราฟฟิคอนิเมชั่นสวยๆ อธิบายดวงถูกต้อง"
+     *
+     * 🚫 ไม่แต่งข้อมูลโหรเพิ่มแม้แต่ช่องเดียว — ทุกค่ามาจากผังที่ LifeGraph คำนวณแล้ว ($g) กับตารางตำราที่มีอยู่:
+     *   - ดาวเจ้าวันเกิด / ทักษา 8 ภูมิ / ราศีและมาตรฐานของดาวกำเนิด ← $g (LifeGraph + LifeGraphTables ตำราเดียวกับ GenLotto)
+     *   - ธาตุ / จุดเด่น ← config thai_astrology_knowledge.planet_meta · ความหมายภูมิ ← thaksa_bhava
+     *   - ดาวที่ "ไม่แน่ใจราศี" (ไม่ทราบเวลาเกิด และดาวย้ายราศีในวันนั้น — dignity = null) ไม่ส่งราศี: หน้าเว็บจะไม่วาดสิ่งที่เราไม่รู้
+     *   - ไม่ส่งดาวมิตร/ศัตรู: รายการใน getPlanetByDayOfWeek ยังขัดกับตารางดาวคู่ของตำรา (อาทิตย์–อังคาร) รอเจ้าของตัดสิน
+     *   - ไม่ส่งสีมงคล/เลขนำโชค (กติกา 2026-08-02)
+     *
+     * @return array{lord:array<string,mixed>,thaksa:list<array<string,mixed>>}|null null = ผังไม่ครบ (หน้าเว็บไม่มีฉากนี้)
+     */
+    public static function star(array $g): ?array
+    {
+        $lord = (int) ($g['profile']['birth_lord'] ?? 0);
+        $rows = (array) ($g['natal']['thaksa'] ?? []);
+        if (! isset(LifeGraphTables::NUM_TH[$lord]) || count($rows) !== 8) {
+            return null;
+        }
+
+        $lordTh = LifeGraphTables::planetTh($lord);
+        $meta = (array) config('thai_astrology_knowledge.planet_meta.'.$lordTh, []);
+
+        $meaning = [];
+        foreach ((array) config('thai_astrology_knowledge.thaksa_bhava', []) as $b) {
+            $meaning[(string) ($b['name'] ?? '')] = (string) ($b['meaning'] ?? '');
+        }
+        $natal = [];
+        foreach ((array) ($g['natal']['planets'] ?? []) as $p) {
+            $natal[(int) $p['planet']] = $p;
+        }
+
+        $thaksa = [];
+        foreach ($rows as $row) {
+            $num = (int) $row['planet'];
+            $p = $natal[$num] ?? [];
+            // แน่ใจราศี = ดาวไม่ย้ายราศีในวันเกิด (กรณีไม่ทราบเวลา) และมีมาตรฐานดาว — ไม่แน่ = ไม่ส่งราศี/องศา ฉากจะไม่วางดาวบนจักรราศี
+            $sure = ($p['dignity'] ?? null) !== null && ($p['sign_sure'] ?? false) === true;
+            $signIndex = $sure ? array_search($p['sign'] ?? null, LifeGraphTables::SIGNS, true) : false;
+            $thaksa[] = [
+                'bhava' => (string) $row['bhava'],
+                'meaning' => $meaning[(string) $row['bhava']] ?? '',
+                'planet' => $num,
+                'planet_th' => (string) $row['planet_th'],
+                'hex' => LifeGraphTables::THAKSA_HEX[$num] ?? null,
+                'sign' => $sure ? ($p['sign'] ?? null) : null,
+                'dignity' => $sure ? $p['dignity'] : null,
+                'house_name' => $sure ? ($p['house_name'] ?? null) : null,
+                // ตำแหน่งบนจักรราศีนิรายนะ (0 = ต้นราศีเมษ) — กลางองศาที่คำนวณได้ · ไม่ทราบเวลาเกิด = ตำแหน่งตอนเที่ยงวัน
+                'deg' => $signIndex !== false ? (int) ($p['deg'] ?? 0) : null,
+                'lon' => $signIndex !== false ? $signIndex * 30 + (int) ($p['deg'] ?? 0) + 0.5 : null,
+                'retro' => $signIndex !== false ? (bool) ($p['retro'] ?? false) : null,
+            ];
+        }
+
+        return [
+            'lord' => [
+                'planet' => $lord,
+                'planet_th' => $lordTh,
+                'hex' => LifeGraphTables::THAKSA_HEX[$lord] ?? null,
+                'element' => isset($meta['element']) ? (string) $meta['element'] : null,
+                'trait' => isset($meta['trait']) ? (string) $meta['trait'] : null,
+                'period_years' => LifeGraphTables::PERIOD_YEARS[$lord] ?? null,
+            ],
+            'thaksa' => $thaksa,
+            // false = องศาดาวเป็นค่าตอนเที่ยงวัน (ฉากไม่เขียนเลของศา)
+            'time_known' => ($g['profile']['birth_time'] ?? null) !== null,
         ];
     }
 }

@@ -210,7 +210,7 @@ class NotificationManagementController extends Controller
                 ->get(),
             'today' => Notification::whereDate('created_at', today())->count(),
             'this_week' => Notification::whereBetween('created_at', [now()->startOfWeek(), now()->endOfWeek()])->count(),
-            'this_month' => Notification::whereMonth('created_at', now()->month)->count(),
+            'this_month' => Notification::whereBetween('created_at', [now()->startOfMonth(), now()->endOfMonth()])->count(), // ระบุปีด้วย
             'read_rate' => Notification::count() > 0
                 ? round((Notification::read()->count() / Notification::count()) * 100, 2)
                 : 0,

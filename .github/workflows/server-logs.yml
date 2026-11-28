@@ -30,7 +30,7 @@ on:
 jobs:
   read-logs:
     name: Read Server Logs
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, cluadex]  # cluadex-runner: was ubuntu-latest
 
     steps:
       - name: Read logs via SSH

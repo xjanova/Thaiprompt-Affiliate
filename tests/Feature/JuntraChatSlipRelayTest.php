@@ -11,6 +11,7 @@ use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Passport\ClientRepository;
 use Laravel\Passport\Passport;
@@ -48,6 +49,8 @@ class JuntraChatSlipRelayTest extends TestCase
 
         $this->buildJuntraServerSchema();
         (require database_path('migrations/2026_11_10_000000_create_juntra_chat_slips_table.php'))->up();
+        // 🧾 (2026-11-24) คอลัมน์สิทธิ์ (pending นับอายุจาก claimed_at เมื่อมี)
+        (require database_path('migrations/2026_11_24_000000_add_claim_columns_to_juntra_chat_slips_table.php'))->up();
 
         if (self::$passportKeys === null) {
             $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
@@ -61,6 +64,7 @@ class JuntraChatSlipRelayTest extends TestCase
             'services.juntra.server_client_ids' => [],
             'services.juntra.url' => self::JUNTRA,
             'services.juntra.chat_slip_relay' => true,
+            'services.juntra.chat_slip_ping_token' => str_repeat('t', 32),
         ]);
 
         Storage::fake('local');
@@ -157,7 +161,54 @@ class JuntraChatSlipRelayTest extends TestCase
         $this->assertSame(1, $row->ping_attempts);
 
         Http::assertSent(fn (HttpRequest $r) => $r->url() === self::JUNTRA.'/api/server/chat-slips/ping'
+            && $r->hasHeader('Authorization', 'Bearer '.str_repeat('t', 32))
             && $r->data() === ['trans_ref' => self::REF]);
+    }
+
+    public function test_token_ว่างหรือสั้นไม่ยิงกริ่งและไม่นับความพยายาม_แต่ยังพักสลิป(): void
+    {
+        $this->fakeHttp();
+        foreach ([null, '', str_repeat('s', 31)] as $token) {
+            config(['services.juntra.chat_slip_ping_token' => $token]);
+
+            $this->assertSame(JuntraChatSlipRelay::PARKED, $this->relay()['outcome']);
+            $row = JuntraChatSlip::where('trans_ref', self::REF)->firstOrFail();
+            $this->assertSame(JuntraChatSlip::PARKED, $row->status);
+            $this->assertSame(0, $row->ping_attempts);
+        }
+
+        Http::assertNotSent(fn (HttpRequest $r) => str_starts_with($r->url(), self::JUNTRA));
+        $this->assertSame(1, SlipVerification::where('trans_ref', self::REF)->count());
+    }
+
+    public function test_กริ่งโดนปฏิเสธยังพักสลิปและเก็บเลขอ้างอิงให้ตัวกวาด(): void
+    {
+        $this->fakeHttp(pingStatus: 401);
+
+        $this->assertSame(JuntraChatSlipRelay::PARKED, $this->relay()['outcome']);
+        $row = JuntraChatSlip::where('trans_ref', self::REF)->firstOrFail();
+        $this->assertSame(JuntraChatSlip::PARKED, $row->status);
+        $this->assertSame(1, $row->ping_attempts);
+        $this->assertSame('juntraweb', SlipVerification::where('trans_ref', self::REF)->value('consumed_by_platform'));
+    }
+
+    public function test_กริ่งล่มไม่เผย_token_ใน_log_และลองใหม่กับแถวเดิมได้(): void
+    {
+        $token = config('services.juntra.chat_slip_ping_token');
+        $this->fakeHttp(onPing: fn () => throw new \Illuminate\Http\Client\ConnectionException('Authorization: Bearer '.$token));
+        Log::spy();
+
+        $this->assertSame(JuntraChatSlipRelay::PARKED, $this->relay()['outcome']);
+        $row = JuntraChatSlip::firstOrFail();
+        $this->assertSame(1, $row->ping_attempts);
+        $this->assertSame(JuntraChatSlipRelay::PARKED, $this->relay()['outcome']);
+        $this->assertSame(JuntraChatSlip::PARKED, $row->fresh()->status);
+        $this->assertSame(2, $row->fresh()->ping_attempts);
+        $this->assertSame(1, JuntraChatSlip::count());
+        Log::shouldHaveReceived('warning')->twice()->withArgs(
+            fn (string $message, array $context) => ! str_contains($message.json_encode($context), $token)
+                && $context['exception'] === \Illuminate\Http\Client\ConnectionException::class
+        );
     }
 
     public function test_the_outcome_comes_from_what_the_web_reported_back(): void
@@ -334,6 +385,55 @@ class JuntraChatSlipRelayTest extends TestCase
         $this->server('chat-slips/fetch', ['trans_ref' => 'NOPE123'])->assertNotFound();
     }
 
+    public function test_fetch_gives_the_web_the_same_account_the_room_button_logs_into(): void
+    {
+        $this->fakeHttp();
+        $this->relay();
+        $this->actingAsJuntraServer();
+
+        // ตัวเดียวกับ /web-fortune/go — หาเจอคืนบัญชีเดิม ไม่เจอสร้างบัญชีบอท
+        $customer = (new \App\Models\User)->forceFill(['id' => 4321, 'email' => 'fb_'.self::PSID.'@thaiprompt.local', 'name' => 'คุณลูกค้า']);
+        $this->mock(\App\Services\FortuneAffiliateService::class, function ($m) use ($customer) {
+            $m->shouldReceive('resolveOrCreateWebUser')->once()->with('facebook', self::PSID)->andReturn($customer);
+        });
+
+        $this->server('chat-slips/fetch', ['trans_ref' => self::REF])
+            ->assertOk()
+            ->assertJsonPath('data.account.thaiprompt_user_id', '4321')
+            ->assertJsonPath('data.account.email', 'fb_'.self::PSID.'@thaiprompt.local')
+            ->assertJsonPath('data.account.name', 'คุณลูกค้า');
+    }
+
+    public function test_fetch_never_hands_out_a_staff_account_and_survives_a_failed_lookup(): void
+    {
+        $this->fakeHttp();
+        $this->relay();
+        $this->actingAsJuntraServer();
+
+        $staff = (new \App\Models\User)->forceFill(['id' => 1, 'email' => 'boss@example.com', 'name' => 'แอดมิน', 'role' => 'admin']);
+        $this->mock(\App\Services\FortuneAffiliateService::class, function ($m) use ($staff) {
+            $m->shouldReceive('resolveOrCreateWebUser')->twice()->andReturn($staff, null);
+        });
+
+        $this->server('chat-slips/fetch', ['trans_ref' => self::REF])->assertOk()->assertJsonPath('data.account', null);
+        $this->server('chat-slips/fetch', ['trans_ref' => self::REF])->assertOk()->assertJsonPath('data.account', null);
+    }
+
+    public function test_fetch_of_a_resolved_slip_creates_no_account(): void
+    {
+        $this->fakeHttp();
+        $this->relay();
+        $this->actingAsJuntraServer();
+        $this->server('chat-slips/resolve', ['trans_ref' => self::REF, 'outcome' => 'no_user'])->assertOk();
+
+        $this->mock(\App\Services\FortuneAffiliateService::class, fn ($m) => $m->shouldNotReceive('resolveOrCreateWebUser'));
+
+        $this->server('chat-slips/fetch', ['trans_ref' => self::REF])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'no_user')
+            ->assertJsonMissingPath('data.account');
+    }
+
     public function test_resolve_is_once_only_and_review_holds_the_slip_for_that_bill(): void
     {
         $this->fakeHttp();
@@ -377,11 +477,45 @@ class JuntraChatSlipRelayTest extends TestCase
         ];
 
         foreach ($outcomes as $r) {
-            $text = JuntraChatSlipRelay::customerMessage($r);
-            $this->assertNotNull($text, $r['outcome']);
-            $this->assertFalse(FacebookWebhookService::containsMoneyText($text), $r['outcome'].': '.$text);
+            foreach ([false, true] as $withGuide) {
+                $text = JuntraChatSlipRelay::customerMessage($r, $withGuide);
+                $this->assertNotNull($text, $r['outcome']);
+                $this->assertFalse(FacebookWebhookService::containsMoneyText($text), $r['outcome'].': '.$text);
+            }
         }
 
         $this->assertNull(JuntraChatSlipRelay::customerMessage(['outcome' => 'unverified']));
+        $this->assertNull(JuntraChatSlipRelay::customerMessage(['outcome' => 'unverified'], true));
+    }
+
+    /**
+     * 🧾 (2026-11-11) เคสจริง: ข้อความ "ทีมงานกำลังเติมให้" อย่างเดียว → ลูกค้าคิดว่ายังไม่เข้า แล้วจ่ายซ้ำบนเว็บ
+     */
+    public function test_waiting_messages_tell_the_customer_not_to_repeat_and_how_to_use_the_web(): void
+    {
+        foreach (['review', 'parked', 'no_user'] as $outcome) {
+            $text = JuntraChatSlipRelay::customerMessage(['outcome' => $outcome, 'amount' => 39.92]);
+            $this->assertStringContainsString('ไม่ต้องทำรายการซ้ำ', $text, $outcome);
+            $this->assertStringContainsString('ได้รับหลักฐานจากแชทเพจแล้ว', $text, $outcome.': ตรงกับข้อความบนหน้าเว็บ');
+        }
+
+        foreach (JuntraChatSlipRelay::GUIDE_OUTCOMES as $outcome) {
+            $plain = JuntraChatSlipRelay::customerMessage(['outcome' => $outcome, 'amount' => 39.92, 'credited' => 39.92]);
+            $guided = JuntraChatSlipRelay::customerMessage(['outcome' => $outcome, 'amount' => 39.92, 'credited' => 39.92], true);
+            $this->assertStringContainsString('ครั้งหน้าไม่ต้องส่งรูปมาที่แชทนี้', $plain, $outcome);
+            $this->assertStringNotContainsString('ส่งรูปวิธีทำไว้ให้ด้านล่าง', $plain, $outcome.': ไม่ส่งรูป = ห้ามอ้างถึงรูป');
+            $this->assertStringContainsString('ส่งรูปวิธีทำไว้ให้ด้านล่าง', $guided, $outcome);
+        }
+
+        // ผิดบัญชี/เก่าเกิน ไม่ใช่เรื่องใช้เว็บผิด — ไม่สอน ไม่อ้างรูป
+        $this->assertNotContains('wrong_account', JuntraChatSlipRelay::GUIDE_OUTCOMES);
+        $this->assertStringNotContainsString('ด้านล่างแล้ว', JuntraChatSlipRelay::customerMessage(['outcome' => 'wrong_account'], true));
+    }
+
+    public function test_the_guide_image_exists_and_is_never_taken_for_a_payment_image(): void
+    {
+        $path = strtok(JuntraChatSlipRelay::GUIDE_IMAGE_PATH, '?');
+        $this->assertFileExists(public_path($path));
+        $this->assertSame(0, preg_match(FacebookWebhookService::FB_WEB_ONLY_MONEY_URL_PATTERN, asset(JuntraChatSlipRelay::GUIDE_IMAGE_PATH)));
     }
 }

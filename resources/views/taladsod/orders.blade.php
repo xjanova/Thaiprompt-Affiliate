@@ -99,7 +99,7 @@
                 </article>
             @empty
                 <div class="tp-card ts-empty" style="padding:44px 18px;">
-                    <span class="em" aria-hidden="true">🧾</span>
+                    <span class="em tp-tile" aria-hidden="true"><i class="fas fa-receipt"></i></span>
                     <b style="font-size:16px;">{{ $statusFilter ? 'ไม่มีออเดอร์ในสถานะนี้' : 'ยังไม่มีออเดอร์ตลาดสด' }}</b>
                     <span class="ts-muted">ร้านอร่อยใกล้บ้านรออยู่ สั่งครั้งแรกได้เลย</span>
                     <a href="{{ route('taladsod.home') }}" class="ts-btn3d ts-tone-gold"><i class="fas fa-carrot" aria-hidden="true"></i> ไปตลาดสด</a>

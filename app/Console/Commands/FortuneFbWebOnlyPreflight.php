@@ -817,7 +817,8 @@ class FortuneFbWebOnlyPreflight extends Command
             if (in_array($payload, self::PRICE_MENU_PAYLOADS, true)
                 || preg_match('/^TIER_/', $payload) === 1
                 || str_contains($url, '/auth/facebook')
-                || FacebookWebhookService::containsMoneyText($title)) {
+                || FacebookWebhookService::containsMoneyText($title)
+                || FacebookWebhookService::containsPriceText($title)) {
                 $bad[] = $title !== '' ? $title : ($payload !== '' ? $payload : $url);
             }
         }

@@ -2610,7 +2610,9 @@ class FacebookWebhookController extends Controller
         ];
 
         // 1. ตอบคอมเม้นต์ (403 ล้มเหลวได้ถ้าไม่มี pages_manage_engagement)
-        $this->facebookService->replyToComment($commentId, $commentReply);
+        //    🔕 (2026-11-22) เส้นนี้เดิมไม่เช็กสวิตช์เลย — ปิดที่หลังบ้าน = ต้องไม่ตอบ (DM ยังส่ง)
+        $publicReplySent = $this->commentReplyAllowedForCurrentPage()
+            && $this->facebookService->replyToComment($commentId, $commentReply);
 
         // 2. ส่ง DM + Quick Replies ผ่าน Private Replies (bypass 24hr window)
         $this->facebookService->sendQuickReplies($fromId, $dmMessage, $quickReplies, [
@@ -2624,7 +2626,8 @@ class FacebookWebhookController extends Controller
             'facebook_post_id' => $postId,
             'facebook_comment_id' => $commentId,
             'comment_text' => $commentText,
-            'comment_reply' => $commentReply,
+            // ไม่ได้ตอบจริง = ไม่บันทึก (ตัวนับเพดานตอบสาธารณะอ่านคอลัมน์นี้)
+            'comment_reply' => $publicReplySent ? $commentReply : null,
             'dm_message' => $dmMessage,
             'user_profile' => $userProfile,
             'engaged_at' => now(),
@@ -5003,6 +5006,11 @@ class FacebookWebhookController extends Controller
             return;
         }
 
+        // 🧾 (2026-11-24) ปุ่ม "ใช้ที่เว็บไซต์" ของกล่องเลือกสิทธิ์สลิป — ต้องมาก่อนด่าน whitelist
+        if ($this->handleFbChatSlipWebChoice($senderId, (string) $payload)) {
+            return;
+        }
+
         // 🌐 (2026-11-03) FB web-only — whitelist ปุ่มที่หัวเส้น postback
         //    ปุ่มที่ไม่อยู่ใน whitelist (รวมปุ่มเก่าในประวัติแชท) → กล่องพาไปห้องแม่หมอ
         //    ⚠️ ทำงานเฉพาะลูกค้า FB และธงเปิดเท่านั้น — ธงปิด = พฤติกรรมเดิมทุกปุ่ม
@@ -6431,6 +6439,12 @@ class FacebookWebhookController extends Controller
             return $copy::KIND_ROOM;
         }
 
+        // 💚 (2026-11-14 เจ้าของสั่ง) ปุ่ม "ดูแบบเดิมทางไลน์" / ปุ่มไลน์เก่า → การ์ดไลน์แม่หมอ
+        //    คนไม่คุ้นระบบใหม่ต้องมีทางออก — ส่งไอดีไลน์ทันที (ผ่านกล่อง web-only ให้ egress ยอม)
+        if (in_array($payload, [$copy::PAYLOAD_LINE_CLASSIC, 'LINE_ADD_FRIEND', 'LINE_INVITE'], true)) {
+            return $copy::KIND_LINE;
+        }
+
         // ทางถอย "ทำไม่เป็น / ขอดูในแชทนี้" → ข้อความช่วยเข้าห้อง (ไม่มีทางถอยแล้ว)
         if (str_starts_with($payload, 'TRANSFER_STAY')) {
             return $copy::KIND_CANNOT;
@@ -6763,27 +6777,151 @@ class FacebookWebhookController extends Controller
      */
     protected function relayFbWebOnlyChatSlip(string $senderId, string $path): bool
     {
-        $copy = \App\Services\Fortune\WebHandoffCopy::class;
         $relay = \App\Services\Juntra\JuntraChatSlipRelay::class;
 
+        // 🧾 (2026-11-24) เจ้าของ: "บอกว่าเราไม่ดูในแชทเฟซบุ๊คแล้วเพราะเฟซบุ๊คแบน ให้ไปใช้บริการที่ไลน์หรือเว็บไซต์
+        //    แต่บอทเช็คสลิปไว้ (ใช้ได้ครั้งเดียว ถ้าใช้ไลน์ สลิปนั้นถือว่าถูกใช้แล้ว ไปใช้ที่เว็บไม่ได้)"
+        //    → เก็บสิทธิ์ (held) แล้วให้ลูกค้าเลือกเอง · ไม่มีไอดีไลน์ในหลังบ้าน/ปิดสวิตช์ = เติมเว็บแบบเดิม
+        $hold = $relay::choiceEnabled() && $this->fbChatSlipLineId() !== null;
+
         try {
-            $result = app($relay)->handle('facebook', $senderId, $path);
+            $result = app($relay)->handle('facebook', $senderId, $path, $hold);
         } catch (\Throwable $e) {
             Log::warning('🌐 FB web-only: ส่งต่อสลิปให้เว็บจันทราพัง → ทางเดิม', ['error' => $e->getMessage()]);
 
             return false;
         }
 
-        $outcome = $result['outcome'] ?? $relay::UNVERIFIED;
-        $message = $relay::customerMessage($result);
-        if ($outcome === $relay::UNVERIFIED || $message === null) {
+        return $this->replyFbChatSlipResult($senderId, $result, $path);
+    }
+
+    /**
+     * 🧾 (2026-11-24) ไอดีไลน์แม่หมอแบบมี @ (null = หลังบ้านไม่ได้ตั้ง → ทำกล่องเลือกไม่ได้)
+     */
+    protected function fbChatSlipLineId(): ?string
+    {
+        return \App\Services\Fortune\WebHandoffCopy::lineId($this->settings->line_bot_basic_id ?? null);
+    }
+
+    /**
+     * 🧾 (2026-11-24) ลูกค้ากดปุ่ม "🌙 ใช้ที่เว็บไซต์" ในกล่องเลือก (payload FBSLIP_WEB_{รหัส})
+     *
+     * ต้องอยู่ก่อนด่าน whitelist ปุ่มของ web-only (ไม่งั้นกลายเป็นกล่องห้องแม่หมอเฉย ๆ)
+     * ปล่อยได้เฉพาะเจ้าของสลิป (PSID เดียวกับคนส่ง) — กดซ้ำได้ผลเดิม · ใช้ที่ไลน์แล้ว = บอกว่าใช้ไปแล้ว
+     *
+     * @return bool true = เป็นปุ่มนี้และจัดการแล้ว
+     */
+    protected function handleFbChatSlipWebChoice(string $senderId, string $payload): bool
+    {
+        $code = \App\Services\Juntra\FbChatSlipChoice::codeFromPayload($payload);
+        if ($code === null) {
+            if (str_starts_with($payload, \App\Services\Juntra\FbChatSlipChoice::PAYLOAD_WEB_PREFIX)) {
+                // ขึ้นต้นถูกแต่รหัสผิดรูป (ปุ่มปลอม/ตัดทอน) — ไม่ปล่อยให้ตกไปเป็นปุ่มอื่น
+                $this->sendFbWebHandoff($senderId, \App\Services\Fortune\WebHandoffCopy::KIND_ROOM, 'fbslip_web_bad');
+
+                return true;
+            }
+
             return false;
         }
+
+        $relay = \App\Services\Juntra\JuntraChatSlipRelay::class;
+
+        try {
+            $result = app($relay)->releaseToWeb('facebook', $senderId, $code);
+        } catch (\Throwable $e) {
+            Log::critical('🧾 FB: ปล่อยสิทธิ์สลิปให้เว็บพัง', ['user_id' => $senderId, 'error' => $e->getMessage()]);
+            $this->sendFbWebHandoff($senderId, \App\Services\Fortune\WebHandoffCopy::KIND_SLIP_FORWARDED, 'fbslip_web_error');
+
+            return true;
+        }
+
+        if (($result['outcome'] ?? null) === $relay::NOT_FOUND) {
+            Log::warning('🧾 FB: กดใช้สิทธิ์ที่เว็บแต่ไม่พบสิทธิ์ของคนนี้', ['user_id' => $senderId, 'code' => mb_substr($code, 0, 5).'***']);
+            try {
+                $this->facebookService->sendMessage($senderId, \App\Services\Juntra\FbChatSlipChoice::NOT_FOUND_TEXT);
+            } catch (\Throwable $e) {
+                // ส่งไม่ได้ก็ไม่เป็นไร — ยังมีกล่องห้องแม่หมอตามหลัง
+            }
+            $this->sendFbWebHandoff($senderId, \App\Services\Fortune\WebHandoffCopy::KIND_ROOM, 'fbslip_web_not_found');
+
+            return true;
+        }
+
+        if (! $this->replyFbChatSlipResult($senderId, $result, null)) {
+            $this->sendFbWebHandoff($senderId, \App\Services\Fortune\WebHandoffCopy::KIND_SLIP_FORWARDED, 'fbslip_web_unknown');
+        }
+
+        return true;
+    }
+
+    /**
+     * 🧾 ตอบลูกค้าตามผลของสลิป (ตรวจใหม่ / ส่งรูปเดิมซ้ำ / กดเลือกใช้ที่เว็บ)
+     *
+     * @param  string|null  $path  ไฟล์หลักฐาน (null = มาจากปุ่ม ไม่มีรูปใหม่)
+     * @return bool true = ตอบลูกค้าแล้ว · false = ผู้เรียกใช้ทางเดิม
+     */
+    protected function replyFbChatSlipResult(string $senderId, array $result, ?string $path): bool
+    {
+        $copy = \App\Services\Fortune\WebHandoffCopy::class;
+        $relay = \App\Services\Juntra\JuntraChatSlipRelay::class;
+        $choice = \App\Services\Juntra\FbChatSlipChoice::class;
+
+        $outcome = $result['outcome'] ?? $relay::UNVERIFIED;
+
+        // 🧾 (2026-11-24) เก็บสิทธิ์แล้ว → กล่องเลือก "ใช้ที่ไลน์ / ใช้ที่เว็บไซต์" (ไม่รบกวนแอดมิน — ยังไม่มีอะไรต้องทำ)
+        if ($outcome === $relay::HELD) {
+            if ($this->sendFbChatSlipChoice($senderId, $result)) {
+                return true;
+            }
+
+            // ส่งกล่องไม่ได้ (ไอดีไลน์หาย/Graph ปฏิเสธ) — ไม่ปล่อยให้ลูกค้าค้างโดยไม่รู้รหัส → เติมเว็บแบบเดิม
+            try {
+                $result = app($relay)->releaseToWeb('facebook', $senderId, (string) ($result['claim_code'] ?? ''));
+            } catch (\Throwable $e) {
+                Log::critical('🧾 FB: ส่งกล่องเลือกไม่ได้ และปล่อยให้เว็บก็พัง', ['user_id' => $senderId, 'error' => $e->getMessage()]);
+
+                return false;
+            }
+            $outcome = $result['outcome'] ?? $relay::UNVERIFIED;
+        }
+
+        // 🧾 (2026-11-24) ใช้สิทธิ์ที่ไลน์ไปแล้ว → บอกให้ชัด + การ์ดไลน์แม่หมอ (ไม่ใช่กล่องเว็บ)
+        if ($outcome === $relay::USED_LINE) {
+            try {
+                $this->facebookService->sendMessage($senderId, $choice::USED_ON_LINE_TEXT);
+            } catch (\Throwable $e) {
+                Log::warning('🧾 FB: ส่งข้อความ "ใช้ที่ไลน์แล้ว" ไม่สำเร็จ', ['error' => $e->getMessage()]);
+            }
+            $this->sendFbWebHandoff($senderId, $copy::KIND_LINE, 'slip_used_line');
+
+            return true;
+        }
+
+        if ($outcome === $relay::UNVERIFIED || $relay::customerMessage($result) === null) {
+            return false;
+        }
+
+        // 🧾 (2026-11-11) สอนใช้เว็บให้ถูก: ส่งรูปวิธีเติมเครดิตบนเว็บตามหลังผลตรวจ — สัปดาห์ละครั้งต่อคน (กันรำคาญ)
+        $withGuide = in_array($outcome, $relay::GUIDE_OUTCOMES, true)
+            && Cache::add('fbweb:topup_guide:'.$senderId, 1, now()->addDays($relay::GUIDE_COOLDOWN_DAYS));
+        $message = $relay::customerMessage($result, $withGuide);
 
         try {
             $this->facebookService->sendMessage($senderId, $message);
         } catch (\Throwable $e) {
             Log::warning('🌐 FB web-only: ส่งผลตรวจสลิปให้ลูกค้าไม่สำเร็จ', ['error' => $e->getMessage()]);
+        }
+
+        if ($withGuide) {
+            try {
+                if (! $this->facebookService->sendImage($senderId, asset($relay::GUIDE_IMAGE_PATH))) {
+                    Cache::forget('fbweb:topup_guide:'.$senderId); // ส่งไม่ถึง = รอบหน้าลองใหม่
+                }
+            } catch (\Throwable $e) {
+                Cache::forget('fbweb:topup_guide:'.$senderId);
+                Log::warning('🌐 FB web-only: ส่งรูปสอนเติมเครดิตไม่สำเร็จ', ['error' => $e->getMessage()]);
+            }
         }
 
         // เติมแล้ว = ไม่ต้องรบกวนแอดมิน · ที่เหลือ (รอตรวจ/ซ้ำ/ไม่เจอบัญชี/ผิดบัญชี/เก่า) = เข้าคิว + แจ้งแอดมิน
@@ -6811,6 +6949,39 @@ class FacebookWebhookController extends Controller
         ]);
 
         return true;
+    }
+
+    /**
+     * 🧾 (2026-11-24) กล่องเลือกที่ใช้สิทธิ์: 💚 ใช้ที่ไลน์ (ลิงก์เปิดแชทไลน์พร้อมรหัส) · 🌙 ใช้ที่เว็บไซต์ (postback)
+     *
+     * @return bool false = ส่งไม่ได้ (ผู้เรียกถอยไปเติมเว็บแบบเดิม)
+     */
+    protected function sendFbChatSlipChoice(string $senderId, array $result): bool
+    {
+        $code = (string) ($result['claim_code'] ?? '');
+        $box = $code !== ''
+            ? \App\Services\Juntra\FbChatSlipChoice::choiceBox((float) ($result['amount'] ?? 0), $code, $this->settings->line_bot_basic_id ?? null)
+            : null;
+        if ($box === null) {
+            return false;
+        }
+
+        try {
+            $sent = $this->facebookService->sendButtonTemplate($senderId, $box);
+        } catch (\Throwable $e) {
+            Log::warning('🧾 FB: ส่งกล่องเลือกไลน์/เว็บไม่สำเร็จ', ['user_id' => $senderId, 'error' => $e->getMessage()]);
+            $sent = false;
+        }
+
+        Log::info('🧾 FB: เก็บสิทธิ์สลิปจากแชท รอลูกค้าเลือกไลน์/เว็บ', [
+            'user_id' => $senderId,
+            'trans_ref' => $result['trans_ref'] ?? null,
+            // รหัสสิทธิ์ = ของมีค่า (ใครถือก็ใช้ในไลน์ได้) → log แค่หัว
+            'claim_code' => mb_substr($code, 0, 5).'***',
+            'sent' => $sent,
+        ]);
+
+        return $sent;
     }
 
     /**
@@ -7583,6 +7754,11 @@ class FacebookWebhookController extends Controller
         // 🌐 (2026-11-03) FB web-only — whitelist ที่หัวเส้น quick reply
         //    ครอบ quick_reply.payload, ป้ายปุ่มที่ลูกค้าพิมพ์เอง (resolveQuickReplyPayloadFromTitle)
         //    และ postback ที่ตกมาทาง default ของ processPostback
+        // 🧾 (2026-11-24) ปุ่ม "ใช้ที่เว็บไซต์" ของกล่องเลือกสิทธิ์สลิป (เผื่อ FB ส่งมาเป็น quick reply)
+        if ($this->handleFbChatSlipWebChoice($senderId, $payload)) {
+            return;
+        }
+
         if ($this->fbWebOnlyButtonGate($senderId, $payload)) {
             return;
         }
@@ -7639,6 +7815,8 @@ class FacebookWebhookController extends Controller
             // ✅ LINE Invite + Affiliate Share (จาก Rich Templates)
             'LINE_ADD_FRIEND' => $this->handleLineAddFriend($senderId),
             'LINE_INVITE' => $this->handleLineAddFriend($senderId),
+            // 💚 (2026-11-14) ปุ่ม "ดูแบบเดิมทางไลน์" ที่ค้างในประวัติแชทหลังปิดธง web-only → ชวนเพิ่มไลน์เหมือนเดิม
+            \App\Services\Fortune\WebHandoffCopy::PAYLOAD_LINE_CLASSIC => $this->handleLineAddFriend($senderId),
             'AFFILIATE_SHARE' => $this->processConversationalMessage($senderId, 'แชร์'),
 
             // 💰 Affiliate Recruitment — Quick Replies จาก comment engagement pitch

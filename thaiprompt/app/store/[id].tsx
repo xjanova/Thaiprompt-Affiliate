@@ -23,7 +23,8 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useAuthStore } from '@/stores/authStore';
-import { getStore, getStoreProducts, type ShopProduct, type StoreDetail } from '@/services/api/shopApi';
+import { getStore, getStoreProducts, isStoreClosed, type ShopProduct, type StoreDetail } from '@/services/api/shopApi';
+import { todayHoursLabel } from '@/utils/storeHours';
 import { Card3D, Chip, EmptyState, Icon, Pill, RoyalHeader, Screen, SectionHeader } from '@/components/ui';
 import { CartButton, MetaItem, ProductCard, SearchField, StoreLogo, formatThaiDateTime } from '@/components/shop';
 import { VerifiedBadge, isVerifiedFlag } from '@/components/people/VerifiedBadge';
@@ -185,6 +186,7 @@ export default function StoreDetailScreen() {
 
   const rating = Number(store?.rating) || 0;
   const ratingCount = Number(store?.rating_count) || 0;
+  const todayLabel = todayHoursLabel(store?.opening_hours);
 
   const header = (
     <View>
@@ -239,6 +241,29 @@ export default function StoreDetailScreen() {
               {store?.cod_available && <Pill label="เก็บเงินปลายทาง" tone="info" icon="money" />}
             </View>
           )}
+
+          {isStoreClosed(store) ? (
+            <View
+              style={[styles.closedBanner, { backgroundColor: colors.dangerSoft }]}
+              accessible
+              accessibilityRole="alert"
+              accessibilityLabel={`ร้านปิดอยู่ ${store?.closed_reason ?? ''}`}
+            >
+              <Icon name="clock" size={18} color={colors.danger} />
+              <View style={styles.flexOne}>
+                <Text style={[typography.bodyStrong, { color: colors.danger }]}>ร้านปิดอยู่</Text>
+                <Text style={[typography.caption, { color: colors.text }]}>
+                  {store?.closed_reason || 'ตอนนี้ร้านยังไม่รับออเดอร์ ดูสินค้าไว้ก่อนได้ แล้วกลับมาสั่งตอนร้านเปิดนะ'}
+                </Text>
+                {!!todayLabel && <Text style={[typography.micro, { color: colors.textMuted }]}>{todayLabel}</Text>}
+              </View>
+            </View>
+          ) : todayLabel ? (
+            <View style={styles.hoursLine}>
+              <Icon name="clock" size={14} color={colors.success} />
+              <Text style={[typography.caption, { color: colors.textMuted }]}>{todayLabel}</Text>
+            </View>
+          ) : null}
 
           {!!store?.description && (
             <Text numberOfLines={4} style={[typography.bodySm, styles.description, { color: colors.textMuted }]}>
@@ -343,6 +368,23 @@ export default function StoreDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  closedBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: 14,
+    marginTop: spacing.md,
+  },
+  hoursLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: spacing.sm,
+  },
+  flexOne: {
+    flex: 1,
+  },
   list: {
     paddingHorizontal: spacing.screen,
     paddingTop: spacing.md,

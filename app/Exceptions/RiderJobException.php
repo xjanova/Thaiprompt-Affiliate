@@ -119,6 +119,31 @@ class RiderJobException extends RuntimeException
         );
     }
 
+    /**
+     * ยังมีเงินเก็บปลายทางจากงานก่อนที่นำส่งเข้าระบบไม่ได้ → รับงาน COD ใหม่ไม่ได้
+     */
+    public static function unsettledCod(): self
+    {
+        return new self(
+            self::INSUFFICIENT_COD_CREDIT,
+            'คุณยังมีเงินเก็บปลายทางจากงานก่อนที่ยังไม่ได้นำส่งเข้าระบบ กรุณาเติมเงินเข้าวอลเลตให้พอก่อนรับงานเก็บเงินปลายทางใหม่',
+            403,
+            ['unsettled_cod' => true]
+        );
+    }
+
+    /**
+     * ออเดอร์ต้นทางถูกยกเลิก/คืนเงินแล้ว → รับงานนี้ไม่ได้
+     */
+    public static function sourceClosed(): self
+    {
+        return new self(
+            self::SOURCE_NOT_DISPATCHABLE,
+            'ออเดอร์ของงานนี้ถูกยกเลิกหรือคืนเงินแล้ว รับงานนี้ไม่ได้',
+            409
+        );
+    }
+
     public static function selfOrder(): self
     {
         return new self(self::SELF_ORDER, 'ไม่สามารถรับงานส่งออเดอร์ของตัวเองหรือร้านของตัวเองได้', 403);

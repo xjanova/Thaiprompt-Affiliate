@@ -713,10 +713,12 @@ class FreshMarketService
      * @param  array  $data  quantity, option_ids (ตัวเลือกที่เลือก), item_note, delivery_type (pickup|rider),
      *                       payment_method (wallet|cod|null), default_payment_method, buyer_latitude, buyer_longitude,
      *                       delivery_address, delivery_notes, channel
+     * @param  float|null  $maxGrandTotal  ยอดสูงสุดที่ผู้ซื้อเห็นตอนกดยืนยัน (สินค้า + ค่าส่ง) — เกิน = 409 PRICE_CHANGED
+     *                                     ไม่สร้างออเดอร์ ไม่ตัดเงิน (null = ไม่ตรวจ เช่น LINE ที่ยังไม่มีหน้ายืนยันยอด)
      *
      * @throws FreshMarketException
      */
-    public function createOrder(User $buyer, FreshMarketListing $listing, array $data): FreshMarketOrder
+    public function createOrder(User $buyer, FreshMarketListing $listing, array $data, ?float $maxGrandTotal = null): FreshMarketOrder
     {
         $quantity = (int) ($data['quantity'] ?? 1);
 
@@ -736,7 +738,7 @@ class FreshMarketService
             'quantity' => $quantity,
             'option_ids' => $hasOptions ? $data['option_ids'] : [],
             'note' => $data['item_note'] ?? null,
-        ]], $data);
+        ]], $data, $maxGrandTotal);
     }
 
     /**
@@ -2303,6 +2305,9 @@ class FreshMarketService
         try {
             app(RiderDispatchService::class)->cancelJobsForSource($order, $role, $reason);
         } catch (\Throwable $e) {
+            // deadlock ใน transaction ของผู้เรียก = ถูกย้อนทั้งก้อนแล้ว → ห้ามยกเลิกต่อแบบไม่มีล็อก
+            RiderDispatchService::rethrowIfTransactionAborted($e);
+
             Log::error('FreshMarket: ยกเลิกงานไรเดอร์ล้มเหลว', ['order_id' => $order->id, 'error' => $e->getMessage()]);
         }
     }

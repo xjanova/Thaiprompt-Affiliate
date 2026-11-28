@@ -568,8 +568,125 @@ class JuntraServerChatApiTest extends TestCase
         $this->assertStringContainsString('ห้ามเปิดไพ่ใบใหม่', $last['system']);
         // คุยต่อจากคำพยากรณ์ที่จ่ายแล้ว = ไม่ชวนซื้อแพ็กเกจ แม้เว็บไม่ได้ส่ง grounded มา
         $this->assertStringNotContainsString('[[OFFER:', $last['system']);
-        $this->assertSame(600, $last['config']['max_tokens']);
+        // 🌟 (2026-11-16) 600 ตัดคำอธิบายกลางประโยค — เท่ากับ Pro Session ของแชทเพจ
+        $this->assertSame(1200, $last['config']['max_tokens']);
         $this->assertLessThan(0.85, $last['config']['temperature']);
+    }
+
+    /* ───────────── 🌟 (2026-11-16) ห้องถามต่อหลังจ่ายเงิน: โมเดลเลน Deep + กฎตอบตรง + กราฟชีวิต ───────────── */
+
+    /** สำรวจ prod 2026-11-15: ห้องที่จ่ายแล้ววิ่ง gemini flash-lite ฟรี ขณะที่แชทเพจถามต่อด้วย luna/sol */
+    public function test_a_paid_reading_room_asks_luna_first_with_room_for_a_full_answer(): void
+    {
+        $this->geminiChatKeys(2);
+        $session = $this->startWith($this->readingContext())->json('data.session_id');
+
+        $this->send($session, 'เดือนมีนาที่ไพ่บอกให้ระวัง หมายถึงอะไรคะ')->assertOk()->assertJsonPath('data.reply', $this->aiReply);
+
+        $this->assertCount(1, $this->aiCalls, 'luna ตอบได้ ไม่ต้องไปทาง Gemini ฟรี');
+        $call = $this->aiCalls[0];
+        $this->assertSame('openai', $call['provider']);
+        $this->assertSame('gpt-6-luna', $call['model']);
+        $this->assertSame(20, $call['config']['timeout']);
+        $this->assertSame(1200, $call['config']['max_tokens']);
+    }
+
+    public function test_the_paid_room_takes_model_and_key_from_the_same_deep_prediction_key(): void
+    {
+        $this->geminiChatKeys(1);
+        DB::table('ai_api_keys')->insert([
+            'name' => 'deep', 'provider' => 'openai', 'model' => 'gpt-6-luna-deep', 'api_key' => 'sk-deep-lane',
+            'is_active' => true, 'priority' => 80, 'purpose' => 'prediction_deep', 'last_test_passed_at' => now(),
+        ]);
+        $session = $this->startWith($this->readingContext())->json('data.session_id');
+
+        $this->send($session, 'งานเดือนหน้าเป็นยังไงคะ')->assertOk();
+
+        $this->assertSame('gpt-6-luna-deep', $this->aiCalls[0]['model']);
+        $this->assertSame('sk-deep-lane', $this->aiCalls[0]['key'], 'โมเดลกับคีย์มาจากคีย์ตัวเดียวกัน กัน model_not_found ข้ามบัญชี');
+    }
+
+    public function test_when_luna_drops_in_a_paid_room_the_free_gemini_keys_still_answer(): void
+    {
+        $this->geminiChatKeys(2);
+        $session = $this->startWith($this->readingContext())->json('data.session_id');
+        $this->aiScript = [new \RuntimeException('cURL error 28 (luna)')];
+
+        $this->send($session, 'ความรักจากไพ่ชุดนี้เป็นยังไงคะ')->assertOk()->assertJsonPath('data.reply', $this->aiReply);
+
+        $this->assertSame(['openai', 'gemini'], array_column($this->aiCalls, 'provider'));
+    }
+
+    public function test_a_paid_room_luna_that_answers_empty_falls_through_instead_of_sending_nothing(): void
+    {
+        $this->geminiChatKeys(1);
+        $session = $this->startWith($this->readingContext())->json('data.session_id');
+        $this->aiScript = [['response' => '   ', 'provider' => 'openai']];
+
+        $this->send($session, 'ไพ่ใบสุดท้ายหมายถึงอะไรคะ')->assertOk()->assertJsonPath('data.reply', $this->aiReply);
+
+        $this->assertSame(['openai', 'gemini'], array_column($this->aiCalls, 'provider'));
+    }
+
+    public function test_a_paid_room_where_every_lane_fails_tries_luna_once_more_then_503s(): void
+    {
+        $this->geminiChatKeys(1);
+        $session = $this->startWith($this->readingContext())->json('data.session_id');
+        $this->aiScript = [
+            new \RuntimeException('luna down'),
+            new \RuntimeException('429 RESOURCE_EXHAUSTED'),
+            new \RuntimeException('luna still down'),
+        ];
+
+        $this->send($session, 'เดือนเมษาเป็นยังไงคะ')->assertStatus(503);
+
+        $this->assertSame(['openai', 'gemini', 'openai'], array_column($this->aiCalls, 'provider'));
+        $this->assertLessThanOrEqual(20, $this->aiCalls[2]['config']['timeout']);
+    }
+
+    public function test_a_free_room_still_tries_the_free_gemini_keys_first(): void
+    {
+        $this->geminiChatKeys(1);
+        $session = $this->start();
+
+        $this->send($session, 'สวัสดีค่ะ')->assertOk();
+
+        $this->assertSame(['gemini'], array_column($this->aiCalls, 'provider'));
+        $this->assertSame(8, $this->aiCalls[0]['config']['timeout']);
+    }
+
+    /** ลูกค้าจริงบน prod: ถามต่อ 6 ข้อ โดนตอบ "ไพ่ชุดนี้ไม่ได้มีตำแหน่ง…" 4 ข้อ */
+    public function test_the_paid_room_answers_from_the_spread_instead_of_refusing_off_position_questions(): void
+    {
+        $session = $this->startWith($this->readingContext())->json('data.session_id');
+
+        $this->send($session, 'แล้วเรื่องสุขภาพของแม่ล่ะคะ')->assertOk();
+
+        $system = end($this->aiCalls)['system'];
+        $this->assertStringNotContainsString('ให้บอกตรง ๆ ว่าไพ่ชุดนี้ไม่ได้ตอบเรื่องนั้น ห้ามแต่งคำทำนายใหม่ขึ้นเอง', $system);
+        $this->assertStringContainsString('ประโยคแรกตอบคำถามของลูกค้าตรง ๆ', $system);
+        $this->assertStringContainsString('อย่าตอบแค่ว่าไพ่ชุดนี้ไม่ได้ตอบเรื่องนั้น', $system);
+        $this->assertStringContainsString('ห้ามเปิดไพ่ใบใหม่', $system);
+        $this->assertStringContainsString('5-10 ประโยค', $system);
+    }
+
+    public function test_a_paid_room_with_a_birth_date_gets_the_life_graph_and_a_free_room_does_not(): void
+    {
+        $birth = ['birth_date' => '1990-11-07', 'birth_time' => '08:30'];
+        $paid = $this->startWith($this->readingContext())->json('data.session_id');
+        $this->withToken('server-token')->postJson('/api/v1/juntra/server/chat/send', [
+            'user_ref' => '42', 'session_id' => $paid, 'text' => 'ปีหน้างานจะดีขึ้นไหมคะ',
+        ] + $birth)->assertOk();
+        $system = end($this->aiCalls)['system'];
+        $this->assertStringContainsString('ผังดวงจริงของลูกค้า', $system);
+        $this->assertStringContainsString('กราฟชีวิตตามตำรามหาทักษา', $system);
+        $this->assertStringContainsString('เสวยอายุ', $system);
+
+        $free = $this->start();
+        $this->withToken('server-token')->postJson('/api/v1/juntra/server/chat/send', [
+            'user_ref' => '42', 'session_id' => $free, 'text' => 'สวัสดีค่ะ',
+        ] + $birth)->assertOk();
+        $this->assertStringNotContainsString('กราฟชีวิตตามตำรามหาทักษา', end($this->aiCalls)['system']);
     }
 
     public function test_a_room_without_context_behaves_exactly_as_before(): void
@@ -629,6 +746,42 @@ class JuntraServerChatApiTest extends TestCase
     /* ───────────── 🌙 (2026-11-03 FB web-only) ความต่อเนื่องจากแชท FB + ตัวละคร ───────────── */
 
     /** ตารางที่ WebChatContinuityService อ่าน — สร้างขั้นต่ำบน sqlite (ตารางจริงบน MySQL มีคอลัมน์มากกว่านี้) */
+    /**
+     * 📈 (2026-11-14) ตัวนับ FB → เว็บ ขั้น 3 — ลูกค้าที่มาจากลิงก์ในแชทเพจพิมพ์คุย = 1 แถวต่อคนต่อวัน
+     *   ลูกค้าเว็บทั่วไปไม่นับ · AI ล่ม (503) ไม่นับ
+     */
+    public function test_chat_from_a_customer_who_came_from_the_fb_link_is_counted_once_a_day(): void
+    {
+        (require database_path('migrations/2026_11_14_000001_create_fortune_web_funnel_events_table.php'))->up();
+        DB::table('fortune_web_funnel_events')->insert([
+            'event' => 'link_opened', 'platform_user_id' => '7001', 'thaiprompt_user_id' => 77,
+            'fortune_page_id' => 2, 'source' => 'new_account', 'created_at' => now(),
+        ]);
+        $sendAs = fn (string $ref, ?int $tp, string $session) => $this->withToken('server-token')->postJson('/api/v1/juntra/server/chat/send', array_filter([
+            'user_ref' => $ref, 'session_id' => $session, 'text' => 'สวัสดีค่ะแม่หมอ', 'thaiprompt_user_id' => $tp,
+        ]));
+
+        // ลูกค้าเว็บทั่วไป (tp 88 ไม่เคยแตะลิงก์จากเพจ) → ไม่นับ
+        $sendAs('51', 88, $this->start('51'))->assertOk();
+        // AI ล่ม → ไม่นับ
+        $this->aiScript = [new \RuntimeException('down'), new \RuntimeException('down'), new \RuntimeException('down')];
+        $session = $this->start('50');
+        $failed = $sendAs('50', 77, $session);
+        if ($failed->status() === 503) {
+            $this->assertSame(0, DB::table('fortune_web_funnel_events')->where('event', 'chatted')->count());
+        }
+        $this->aiScript = [];
+
+        $sendAs('50', 77, $session)->assertOk();
+        $sendAs('50', 77, $session)->assertOk();
+
+        $rows = DB::table('fortune_web_funnel_events')->where('event', 'chatted')->get();
+        $this->assertCount(1, $rows);
+        $this->assertSame(77, (int) $rows[0]->thaiprompt_user_id);
+        $this->assertSame('50', $rows[0]->juntra_user_ref);
+        $this->assertSame(2, (int) $rows[0]->fortune_page_id, 'สาขาตามที่แตะลิงก์ล่าสุด');
+    }
+
     private function buildContinuitySchema(): void
     {
         Schema::table('users', function (Blueprint $table) {

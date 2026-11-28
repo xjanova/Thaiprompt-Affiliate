@@ -23,8 +23,8 @@ import React from 'react';
 import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/ui/Text';
 import { Icon, IconSlot } from './Icon';
-import Animated, { SlideInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SheetEntrance, useBackdropGuard } from './SheetEntrance';
 import { useTheme, spacing, radii, typography, shadowStyle } from '@/theme';
 import { Button3D, type Button3DVariant } from './Button3D';
 
@@ -74,6 +74,8 @@ export const ConsentSheet: React.FC<ConsentSheetProps> = ({
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
 
+  const guardBackdrop = useBackdropGuard(visible);
+
   const close = () => {
     if (dismissible) onDecline();
   };
@@ -89,14 +91,12 @@ export const ConsentSheet: React.FC<ConsentSheetProps> = ({
       <KeyboardAvoidingView style={styles.root} behavior="padding">
         <Pressable
           style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay }]}
-          onPress={close}
+          onPress={guardBackdrop(close)}
           accessibilityRole="button"
           accessibilityLabel="ปิด"
         />
 
-        <Animated.View
-          entering={SlideInDown.springify().damping(18)}
-          accessibilityViewIsModal
+        <SheetEntrance
           style={[
             styles.sheet,
             {
@@ -168,7 +168,7 @@ export const ConsentSheet: React.FC<ConsentSheetProps> = ({
             />
             <Button3D title={declineLabel} onPress={onDecline} variant="ghost" size="md" fullWidth />
           </View>
-        </Animated.View>
+        </SheetEntrance>
       </KeyboardAvoidingView>
     </Modal>
   );

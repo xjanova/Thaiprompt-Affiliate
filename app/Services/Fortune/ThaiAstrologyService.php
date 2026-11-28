@@ -2045,8 +2045,8 @@ class ThaiAstrologyService
      *   - ธาตุ / สี / จุดเด่น / กำลังพระเคราะห์ ← `config/thai_astrology_knowledge.php`
      *     ช่อง `planet_meta.ราหู` (คอมเมนต์ในไฟล์เขียนกำกับไว้เองว่าเป็น "ดาวที่ 8
      *     ที่ getPlanetByDayOfWeek ไม่มี" — คือเตรียมไว้รอจุดนี้พอดี)
-     *   - ดาวมิตร/ศัตรู ← **อนุมานย้อนจาก `FortuneChartService::CHAOCHANA`**
-     *     (วันไหนระบุราหูเป็นมิตร ⇒ ราหูก็มีวันนั้นเป็นมิตร) ไม่ใช่การเดา
+     *   - ดาวมิตร/ศัตรู/วันมงคล ← `FortuneChartService::chaochanaText(7)` (ดาวคู่ตามตำรา
+     *     มิตร เสาร์ + จันทร์ · ศัตรู พุธ) — ก่อน 2026-11-16 อนุมานย้อนจากตารางวาดรูปเก่า
      *   - เลขมงคล ← เลขดาวราหู = 8 ตามเลขศาสตร์ไทย (อาทิตย์ 1 … ราหู 8)
      *
      * @param  array  $fallback  ชุดของ "พุธกลางวัน" ใช้เป็นค่าตั้งต้นเผื่อ config หาย
@@ -2058,31 +2058,18 @@ class ThaiAstrologyService
             return $fallback;   // config หาย → อย่าเดา ใช้ของเดิมไปก่อน
         }
 
-        $friends = [];
-        $enemies = [];
-        foreach (FortuneChartService::CHAOCHANA as $row) {
-            $self = FortuneChartService::PLANETS[$row['planet']]['name'] ?? null;
-            if ($self === null) {
-                continue;
-            }
-            if (in_array('rahu', $row['friends'] ?? [], true)) {
-                $friends[] = $self;
-            }
-            if (in_array('rahu', $row['enemies'] ?? [], true)) {
-                $enemies[] = $self;
-            }
-        }
+        $rel = FortuneChartService::chaochanaText(FortuneChartService::WEDNESDAY_NIGHT);
 
         return [
             'planet' => 'ราหู (☊) — เกิดวันพุธกลางคืน',
             'element' => 'ธาตุ'.($meta['element'] ?? 'ลม'),
-            'friends' => $friends === [] ? ($fallback['friends'] ?? '-') : implode(', ', array_unique($friends)),
-            'enemies' => $enemies === [] ? ($fallback['enemies'] ?? '-') : implode(', ', array_unique($enemies)),
+            'friends' => $rel['friends'],
+            'enemies' => $rel['enemies'],
             'lucky_color' => (string) ($meta['color'] ?? ''),
             'unlucky_color' => $fallback['unlucky_color'] ?? '',
             'lucky_number' => '8',
-            'lucky_days' => $fallback['lucky_days'] ?? '',
-            'unlucky_days' => $fallback['unlucky_days'] ?? '',
+            'lucky_days' => $rel['lucky_days'],
+            'unlucky_days' => $rel['unlucky_days'],
             'personality' => (string) ($meta['trait'] ?? ''),
         ];
     }
@@ -2815,94 +2802,65 @@ class ThaiAstrologyService
             0 => [ // อาทิตย์
                 'planet' => 'ดาวอาทิตย์ (☉)',
                 'element' => 'ธาตุไฟ',
-                'friends' => 'ดาวพฤหัสบดี, ดาวอังคาร',
-                'enemies' => 'ดาวเสาร์, ราหู',
                 'lucky_color' => 'แดง, ส้ม, ทอง',
                 'unlucky_color' => 'ดำ, ม่วงเข้ม',
                 'lucky_number' => '1, 6, 9',
-                'lucky_days' => 'วันพฤหัสบดี, วันอังคาร',
-                'unlucky_days' => 'วันเสาร์',
                 'personality' => 'มีอำนาจ เป็นผู้นำ มีศักดิ์ศรี มั่นใจ กล้าตัดสินใจ',
             ],
             1 => [ // จันทร์
                 'planet' => 'ดาวจันทร์ (☽)',
                 'element' => 'ธาตุน้ำ',
-                'friends' => 'ดาวพุธ, ดาวศุกร์',
-                'enemies' => 'ราหู, ดาวเสาร์',
                 'lucky_color' => 'เหลือง, ครีม, ขาว',
                 'unlucky_color' => 'ดำ, น้ำเงินเข้ม',
                 'lucky_number' => '2, 5, 7',
-                'lucky_days' => 'วันพุธ, วันศุกร์',
-                'unlucky_days' => 'วันเสาร์',
                 'personality' => 'อ่อนโยน มีเมตตา จิตใจดี อารมณ์อ่อนไหว รักครอบครัว',
             ],
             2 => [ // อังคาร
                 'planet' => 'ดาวอังคาร (♂)',
                 'element' => 'ธาตุไฟ',
-                'friends' => 'ดาวอาทิตย์, ดาวพฤหัสบดี',
-                'enemies' => 'ดาวพุธ, ดาวเสาร์',
                 'lucky_color' => 'ชมพู, แดงอ่อน, ส้ม',
                 'unlucky_color' => 'เขียว, ดำ',
                 'lucky_number' => '3, 6, 9',
-                'lucky_days' => 'วันอาทิตย์, วันพฤหัสบดี',
-                'unlucky_days' => 'วันเสาร์, วันพุธ',
                 'personality' => 'กล้าหาญ ร้อนแรง ทะเยอทะยาน มีพลัง ไม่ยอมแพ้',
             ],
             3 => [ // พุธ
                 'planet' => 'ดาวพุธ (☿)',
                 'element' => 'ธาตุดิน',
-                'friends' => 'ดาวจันทร์, ดาวศุกร์',
-                'enemies' => 'ราหู, ดาวอังคาร',
                 'lucky_color' => 'เขียว, เขียวอ่อน',
                 'unlucky_color' => 'แดง, ชมพูเข้ม',
                 'lucky_number' => '4, 2, 7',
-                'lucky_days' => 'วันจันทร์, วันศุกร์',
-                'unlucky_days' => 'วันอังคาร',
                 'personality' => 'ฉลาด มีไหวพริบ พูดเก่ง ค้าขายเก่ง ปรับตัวเก่ง',
             ],
             4 => [ // พฤหัสบดี
                 'planet' => 'ดาวพฤหัสบดี (♃)',
                 'element' => 'ธาตุลม',
-                'friends' => 'ดาวอาทิตย์, ดาวอังคาร',
-                'enemies' => 'ราหู, ดาวเสาร์',
                 'lucky_color' => 'ส้ม, เหลือง, ทอง',
                 'unlucky_color' => 'ดำ, ม่วงเข้ม',
                 'lucky_number' => '5, 1, 3',
-                'lucky_days' => 'วันอาทิตย์, วันอังคาร',
-                'unlucky_days' => 'วันเสาร์',
                 'personality' => 'มีปัญญา ใจกว้าง โชคดี ศรัทธา รักความยุติธรรม ผู้ทรงคุณธรรม',
             ],
             5 => [ // ศุกร์
                 'planet' => 'ดาวศุกร์ (♀)',
                 'element' => 'ธาตุน้ำ',
-                'friends' => 'ดาวพุธ, ดาวจันทร์',
-                'enemies' => 'ดาวอาทิตย์, ดาวอังคาร',
                 'lucky_color' => 'ฟ้า, ฟ้าอ่อน, ขาว',
                 'unlucky_color' => 'แดง, ส้มเข้ม',
                 'lucky_number' => '6, 2, 4',
-                'lucky_days' => 'วันพุธ, วันจันทร์',
-                'unlucky_days' => 'วันอาทิตย์, วันอังคาร',
                 'personality' => 'รักสวยรักงาม มีเสน่ห์ มีศิลปะ รักความหรูหรา โรแมนติก',
             ],
             6 => [ // เสาร์
                 'planet' => 'ดาวเสาร์ (♄)',
                 'element' => 'ธาตุดิน',
-                // 🔯 (2026-09-03) เดิม 'ราหู, ดาวพฤหัสบดี' → ขัดกับแถววันพฤหัสบดีที่ระบุ
-                //    เสาร์เป็น "ศัตรู" · คู่เดียวในตารางที่ฝั่งหนึ่งว่ามิตร อีกฝั่งว่าศัตรู
-                //    แก้เป็นศุกร์ (ศุกร์เป็นกลางกับเสาร์อยู่แล้ว จึงไม่สร้างข้อขัดแย้งใหม่)
-                //    ⚠️ ตารางนี้มี 3 ชุดในระบบ ต้องแก้พร้อมกันเสมอ — ดู ChaochanaConsistencyTest
-                'friends' => 'ราหู, ดาวศุกร์',
-                'enemies' => 'ดาวอาทิตย์, ดาวอังคาร',
                 'lucky_color' => 'ม่วง, ดำ, น้ำเงินเข้ม',
                 'unlucky_color' => 'แดง, ส้ม',
                 'lucky_number' => '7, 5, 8',
-                'lucky_days' => 'วันพฤหัสบดี',
-                'unlucky_days' => 'วันอาทิตย์, วันอังคาร',
                 'personality' => 'อดทน มุ่งมั่น รอบคอบ มีวินัย จริงจัง ทำอะไรทำจริง',
             ],
         ];
 
-        return $planets[$dayOfWeek] ?? $planets[0];
+        // 🔯 (2026-11-16) มิตร/ศัตรู/วันมงคล ดึงจากตารางเจ้าชนะตามดาวคู่ จุดเดียว — เดิมพิมพ์เองทุกชุดจนผิดตำรา
+        $dow = isset($planets[$dayOfWeek]) ? $dayOfWeek : 0;
+
+        return $planets[$dow] + FortuneChartService::chaochanaText($dow);
     }
 
     /**

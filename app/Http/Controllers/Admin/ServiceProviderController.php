@@ -184,7 +184,12 @@ class ServiceProviderController extends Controller
             'is_active' => true,
         ]);
 
-        // TODO: ส่ง notification ไปยังผู้ให้บริการ
+        $this->notifyProvider(
+            $serviceProvider,
+            'service_provider_approved',
+            '🎉 อนุมัติบัญชีช่างแล้ว',
+            'เปิดแอปแล้วกด "เปิดรับงาน" เพื่อเริ่มรับงานบริการได้เลย'
+        );
 
         return redirect()
             ->back()
@@ -207,11 +212,39 @@ class ServiceProviderController extends Controller
             'rejection_reason' => $validated['reason'],
         ]);
 
-        // TODO: ส่ง notification ไปยังผู้ให้บริการ
+        $this->notifyProvider(
+            $serviceProvider,
+            'service_provider_rejected',
+            'ใบสมัครช่างยังไม่ผ่าน',
+            'เหตุผล: '.$validated['reason']
+        );
 
         return redirect()
             ->back()
             ->with('success', 'ปฏิเสธผู้ให้บริการสำเร็จ');
+    }
+
+    /**
+     * แจ้งผลการสมัครถึงช่าง (กล่องแจ้งเตือนแอป + push) — ส่งไม่ออกต้องไม่ทำให้การอนุมัติล้ม
+     */
+    private function notifyProvider(ServiceProvider $provider, string $type, string $title, string $message): void
+    {
+        try {
+            if ($provider->user) {
+                app(\App\Services\NotificationService::class)->create(
+                    $provider->user,
+                    $type,
+                    $title,
+                    $message,
+                    ['provider_id' => $provider->id, 'channel' => 'important'],
+                    null,
+                    'ดูสถานะ',
+                    'high'
+                );
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Provider approval notify failed', ['provider_id' => $provider->id, 'error' => $e->getMessage()]);
+        }
     }
 
     /**

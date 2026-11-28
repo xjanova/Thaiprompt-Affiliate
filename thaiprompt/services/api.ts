@@ -73,10 +73,12 @@ export const saveAuthToken = async (token: string): Promise<void> => {
  * ลบ token จาก SecureStore
  */
 export const clearAuthToken = async (): Promise<void> => {
+  delete apiClient.defaults.headers.common['Authorization'];
   try {
-    await SecureStore.deleteItemAsync(STORAGE_KEYS.AUTH_TOKEN);
-    await SecureStore.deleteItemAsync(STORAGE_KEYS.USER_DATA);
-    delete apiClient.defaults.headers.common['Authorization'];
+    await Promise.all([
+      SecureStore.deleteItemAsync(STORAGE_KEYS.AUTH_TOKEN),
+      SecureStore.deleteItemAsync(STORAGE_KEYS.USER_DATA),
+    ]);
   } catch (error) {
     console.error('Error clearing auth token:', error);
   }
@@ -87,6 +89,12 @@ export const clearAuthToken = async (): Promise<void> => {
  */
 export const setAuthHeader = (token: string): void => {
   apiClient.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+};
+
+let authExpiredHandler: (() => void | Promise<void>) | null = null;
+
+export const setAuthExpiredHandler = (handler: (() => void | Promise<void>) | null): void => {
+  authExpiredHandler = handler;
 };
 
 // =====================================================
@@ -108,6 +116,7 @@ apiClient.interceptors.request.use(
     if (!config.headers['Authorization']) {
       const token = await loadAuthToken();
       if (token) {
+        setAuthHeader(token);
         config.headers['Authorization'] = `Bearer ${token}`;
       }
     }
@@ -152,9 +161,18 @@ apiClient.interceptors.response.use(
       }, 3000);
     }
 
-    if (error.response?.status === 401) {
-      // Token หมดอายุ - ล้างข้อมูล
-      await clearAuthToken();
+    const rejectedAuthorization = error.config?.headers?.Authorization;
+    if (
+      error.response?.status === 401 &&
+      typeof rejectedAuthorization === 'string' &&
+      rejectedAuthorization.startsWith('Bearer ') &&
+      rejectedAuthorization === apiClient.defaults.headers.common['Authorization']
+    ) {
+      if (authExpiredHandler) {
+        await authExpiredHandler();
+      } else {
+        await clearAuthToken();
+      }
     }
     return Promise.reject(error);
   }
@@ -163,6 +181,37 @@ apiClient.interceptors.response.use(
 // =====================================================
 // Authentication APIs
 // =====================================================
+
+const THAI_CHARS = /[฀-๿]/;
+
+/**
+ * ข้อความไทยเมื่อเข้าสู่ระบบไม่สำเร็จ
+ * - ใช้ข้อความจาก server เฉพาะเมื่อเป็นภาษาไทย (server บางทางตอบอังกฤษ เช่น ล็อกเพราะลองผิดหลายครั้ง / "Server Error")
+ * - ไม่งั้นแปลจาก HTTP status — ห้ามแสดงข้อความอังกฤษดิบให้ผู้ใช้
+ */
+const loginFailureMessage = (status: number, body: any): string => {
+  const serverMessage = body && typeof body === 'object' ? body.message : undefined;
+  if (
+    status < 500 &&
+    typeof serverMessage === 'string' &&
+    serverMessage.length <= 300 &&
+    THAI_CHARS.test(serverMessage)
+  ) {
+    return serverMessage;
+  }
+  if (status === 429) {
+    const retryAfter = Number(body?.retry_after);
+    if (Number.isFinite(retryAfter) && retryAfter > 0) {
+      const minutes = Math.max(1, Math.ceil(retryAfter / 60));
+      return `ลองเข้าสู่ระบบผิดหลายครั้งเกินไป กรุณารออีก ${minutes} นาทีแล้วลองใหม่`;
+    }
+    return 'ลองเข้าสู่ระบบถี่เกินไป กรุณารอสักครู่แล้วลองใหม่';
+  }
+  if (status === 401 || status === 422) return 'อีเมลหรือรหัสผ่านไม่ถูกต้อง';
+  if (status === 403) return 'บัญชีนี้เข้าสู่ระบบไม่ได้ ติดต่อทีมงานได้ที่หน้าช่วยเหลือ';
+  if (status === 419) return 'หมดเวลาการเชื่อมต่อ กรุณาลองใหม่อีกครั้ง';
+  return ERROR_MESSAGES.SERVER_MESSAGE;
+};
 
 /**
  * เข้าสู่ระบบ
@@ -203,7 +252,7 @@ export const login = async (
       }
       return {
         success: false,
-        message: error.response.data?.message || ERROR_MESSAGES.SERVER_MESSAGE,
+        message: loginFailureMessage(error.response.status, error.response.data),
         errors: error.response.data?.errors,
       };
     }
@@ -377,46 +426,6 @@ interface Store {
 }
 
 /**
- * ดึงรายละเอียดร้านค้า
- */
-export const getStoreDetail = async (
-  storeId: string
-): Promise<{
-  success: boolean;
-  data?: {
-    id: string;
-    name: string;
-    description?: string;
-    logo?: string;
-    banner?: string;
-    rating: number;
-    isOfficial: boolean;
-    isFeatured: boolean;
-    productCount: number;
-    followerCount: number;
-    responseRate?: number;
-    joinedAt?: string;
-  };
-  message?: string;
-} | null> => {
-  try {
-    const response = await apiClient.get<ApiResponse<any>>(
-      `/mobile/stores/${storeId}`
-    );
-    return {
-      success: true,
-      data: response.data.data,
-    };
-  } catch (error) {
-    console.error('Get store detail error:', error);
-    return {
-      success: false,
-      message: 'ไม่สามารถโหลดข้อมูลร้านค้าได้',
-    };
-  }
-};
-
-/**
  * ดึงสินค้าของร้านค้า
  */
 export const getStoreProducts = async (
@@ -503,69 +512,6 @@ interface PremiumStore {
 }
 
 /**
- * ดึงข้อมูลร้านพรีเมี่ยม (Official Shop)
- * มีร้านเดียวในระบบ - เชื่อมต่อกับ admin/official-shop
- */
-export const getPremiumStore = async (): Promise<PremiumStore | null> => {
-  try {
-    const response = await apiClient.get<ApiResponse<PremiumStore>>(
-      '/mobile/premium-store'
-    );
-    return response.data.data || null;
-  } catch (error) {
-    console.error('Get premium store error:', error);
-    return null;
-  }
-};
-
-/**
- * ดึงสินค้าจากร้านพรีเมี่ยม
- */
-export const getPremiumStoreProducts = async (
-  params?: {
-    category?: string | null;
-    featured?: boolean;
-    search?: string;
-    page?: number;
-    limit?: number;
-  }
-): Promise<{
-  products: Product[];
-  pagination: {
-    total: number;
-    currentPage: number;
-    lastPage: number;
-    hasMore: boolean;
-  };
-} | null> => {
-  try {
-    const queryParams = new URLSearchParams();
-    if (params?.category) queryParams.append('category', params.category);
-    if (params?.featured) queryParams.append('featured', 'true');
-    if (params?.search) queryParams.append('search', params.search);
-    if (params?.page) queryParams.append('page', params.page.toString());
-    if (params?.limit) queryParams.append('limit', params.limit.toString());
-
-    const response = await apiClient.get<ApiResponse<Product[]>>(
-      `/mobile/premium-store/products?${queryParams.toString()}`
-    );
-
-    return {
-      products: response.data.data || [],
-      pagination: (response.data as any).pagination || {
-        total: 0,
-        currentPage: 1,
-        lastPage: 1,
-        hasMore: false,
-      },
-    };
-  } catch (error) {
-    console.error('Get premium store products error:', error);
-    return null;
-  }
-};
-
-/**
  * ดึงรายการหมวดหมู่สินค้า
  */
 export const getProductCategories = async (): Promise<ProductCategory[] | null> => {
@@ -576,21 +522,6 @@ export const getProductCategories = async (): Promise<ProductCategory[] | null> 
     return response.data.data || null;
   } catch (error) {
     console.error('Get product categories error:', error);
-    return null;
-  }
-};
-
-/**
- * ดึงรายละเอียดสินค้า
- */
-export const getProductDetail = async (id: string): Promise<Product | null> => {
-  try {
-    const response = await apiClient.get<ApiResponse<Product>>(
-      `${API_ENDPOINTS.PRODUCTS}/${id}`
-    );
-    return response.data.data || null;
-  } catch (error) {
-    console.error('Get product detail error:', error);
     return null;
   }
 };
@@ -879,60 +810,6 @@ export const exchangeWebAuthCode = async (
   }
 };
 
-/**
- * ตรวจสอบสถานะการ login (สำหรับ polling)
- */
-export const checkWebAuthStatus = async (
-  loginToken: string,
-  state: string
-): Promise<{
-  success: boolean;
-  status?: 'pending' | 'authenticated' | 'expired';
-  message?: string;
-}> => {
-  try {
-    const response = await apiClient.get(API_ENDPOINTS.WEB_AUTH_STATUS, {
-      params: { login_token: loginToken, state },
-    });
-    return response.data;
-  } catch (error) {
-    if (axios.isAxiosError(error)) {
-      return {
-        success: false,
-        message: error.response?.data?.message || 'ไม่สามารถตรวจสอบสถานะได้',
-      };
-    }
-    return {
-      success: false,
-      message: 'เกิดข้อผิดพลาด',
-    };
-  }
-};
-
-/**
- * ยกเลิกการ login
- */
-export const cancelWebAuth = async (
-  loginToken: string,
-  state: string
-): Promise<{
-  success: boolean;
-  message?: string;
-}> => {
-  try {
-    const response = await apiClient.post(API_ENDPOINTS.WEB_AUTH_CANCEL, {
-      login_token: loginToken,
-      state: state,
-    });
-    return response.data;
-  } catch (error) {
-    return {
-      success: false,
-      message: 'เกิดข้อผิดพลาด',
-    };
-  }
-};
-
 // =====================================================
 // Wallet APIs
 // =====================================================
@@ -1199,35 +1076,6 @@ export const uploadKycImage = async (
   }
 };
 
-/**
- * ยืนยันส่ง KYC
- */
-export const confirmKycSubmission = async (): Promise<{
-  success: boolean;
-  data?: {
-    kycId: number;
-    status: string;
-    submittedAt: string;
-  };
-  message?: string;
-}> => {
-  try {
-    const response = await apiClient.post(API_ENDPOINTS.KYC_CONFIRM);
-    return response.data;
-  } catch (error) {
-    if (axios.isAxiosError(error)) {
-      return {
-        success: false,
-        message: error.response?.data?.message || 'ส่งเอกสารไม่สำเร็จ',
-      };
-    }
-    return {
-      success: false,
-      message: 'เกิดข้อผิดพลาด กรุณาลองใหม่',
-    };
-  }
-};
-
 // =====================================================
 // Rider APIs
 // =====================================================
@@ -1471,32 +1319,6 @@ export const updateRiderLocation = async (location: {
 // =====================================================
 
 /**
- * แชร์ตำแหน่ง GPS ไปยัง Admin GPS Monitor
- */
-export const shareGpsLocation = async (location: {
-  latitude: number;
-  longitude: number;
-  altitude?: number;
-  accuracy?: number;
-  speed?: number;
-  heading?: number;
-  battery_level?: number;
-  device_model?: string;
-  os_version?: string;
-}): Promise<{
-  success: boolean;
-  message?: string;
-} | null> => {
-  try {
-    const response = await apiClient.post(API_ENDPOINTS.GPS_SHARE, location);
-    return response.data;
-  } catch (error) {
-    console.error('Share GPS location error:', error);
-    return null;
-  }
-};
-
-/**
  * หยุดแชร์ตำแหน่ง GPS
  */
 export const stopGpsSharing = async (): Promise<{
@@ -1603,132 +1425,6 @@ export const getCurrentJob = async (): Promise<{
   } catch (error) {
     console.error('Get current job error:', error);
     return null;
-  }
-};
-
-/**
- * รับงาน
- */
-export const acceptJob = async (jobId: number): Promise<{
-  success: boolean;
-  data?: {
-    job: {
-      id: number;
-      jobNumber: string;
-      status: string;
-      statusText: string;
-      pickup: {
-        address: string;
-        latitude: number;
-        longitude: number;
-        contactName?: string;
-        contactPhone?: string;
-        notes?: string;
-      };
-      delivery: {
-        address: string;
-        latitude: number;
-        longitude: number;
-        contactName?: string;
-        contactPhone?: string;
-        notes?: string;
-      };
-    };
-    trackingEnabled: boolean;
-    message: string;
-  };
-  message?: string;
-}> => {
-  try {
-    const response = await apiClient.post(`${API_ENDPOINTS.RIDER_JOB_ACCEPT}/${jobId}/accept`);
-    return response.data;
-  } catch (error) {
-    if (axios.isAxiosError(error)) {
-      return {
-        success: false,
-        message: error.response?.data?.message || 'รับงานไม่สำเร็จ',
-      };
-    }
-    return {
-      success: false,
-      message: 'เกิดข้อผิดพลาด กรุณาลองใหม่',
-    };
-  }
-};
-
-/**
- * อัพเดทสถานะงาน
- */
-export const updateJobStatus = async (
-  jobId: number,
-  status: 'picking_up' | 'picked_up' | 'delivering' | 'delivered' | 'completed' | 'cancelled',
-  options?: {
-    proofImage?: string;
-    signatureImage?: string;
-    cancellationReason?: string;
-  }
-): Promise<{
-  success: boolean;
-  data?: {
-    jobId: number;
-    status: string;
-    statusText: string;
-    isTracking: boolean;
-  };
-  message?: string;
-}> => {
-  try {
-    const formData = new FormData();
-    formData.append('status', status);
-
-    if (options?.proofImage) {
-      const filename = options.proofImage.split('/').pop() || 'proof.jpg';
-      const match = /\.(\w+)$/.exec(filename);
-      const fileType = match ? `image/${match[1]}` : 'image/jpeg';
-      formData.append('proof_image', {
-        uri: options.proofImage,
-        name: filename,
-        type: fileType,
-      } as unknown as Blob);
-    }
-
-    if (options?.signatureImage) {
-      const filename = options.signatureImage.split('/').pop() || 'signature.jpg';
-      const match = /\.(\w+)$/.exec(filename);
-      const fileType = match ? `image/${match[1]}` : 'image/jpeg';
-      formData.append('signature_image', {
-        uri: options.signatureImage,
-        name: filename,
-        type: fileType,
-      } as unknown as Blob);
-    }
-
-    if (options?.cancellationReason) {
-      formData.append('cancellation_reason', options.cancellationReason);
-    }
-
-    const response = await apiClient.post(
-      `${API_ENDPOINTS.RIDER_JOB_STATUS}/${jobId}/status`,
-      formData,
-      {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      }
-    );
-
-    return response.data;
-  } catch (error) {
-    if (axios.isAxiosError(error)) {
-      return {
-        success: false,
-        message: error.response?.data?.message || 'อัพเดทสถานะไม่สำเร็จ',
-      };
-    }
-    return {
-      success: false,
-      message: 'เกิดข้อผิดพลาด กรุณาลองใหม่',
-    };
   }
 };
 
@@ -2166,40 +1862,6 @@ export const trackBannerClick = async (bannerId: number): Promise<void> => {
 };
 
 /**
- * 2. ลงทะเบียน Push Token (สำหรับรับ Push จาก Admin)
- *
- * Admin สามารถ:
- * - ส่ง push notification ไปยังผู้ใช้ทั้งหมดหรือเฉพาะกลุ่ม
- * - ส่งข้อความโปรโมชั่น, ข่าวสาร, แจ้งเตือนพิเศษ
- */
-export const registerAdminPushToken = async (
-  token: string,
-  platform: 'ios' | 'android'
-): Promise<{
-  success: boolean;
-  message?: string;
-}> => {
-  try {
-    const response = await apiClient.post(API_ENDPOINTS.REGISTER_PUSH_TOKEN, {
-      token,
-      platform,
-    });
-    return response.data;
-  } catch (error) {
-    if (axios.isAxiosError(error)) {
-      return {
-        success: false,
-        message: error.response?.data?.message || 'ลงทะเบียน push token ไม่สำเร็จ',
-      };
-    }
-    return {
-      success: false,
-      message: 'เกิดข้อผิดพลาด',
-    };
-  }
-};
-
-/**
  * 3. ลงทะเบียนเครื่อง (สำหรับ Admin Analytics Dashboard)
  *
  * Admin สามารถดู:
@@ -2437,30 +2099,6 @@ export const uploadAvatar = async (imageUri: string): Promise<{
 };
 
 /**
- * ลบรูปโปรไฟล์
- */
-export const deleteAvatar = async (): Promise<{
-  success: boolean;
-  message?: string;
-}> => {
-  try {
-    const response = await apiClient.delete(API_ENDPOINTS.AVATAR_DELETE);
-    return response.data;
-  } catch (error) {
-    if (axios.isAxiosError(error)) {
-      return {
-        success: false,
-        message: error.response?.data?.message || 'ลบรูปภาพไม่สำเร็จ',
-      };
-    }
-    return {
-      success: false,
-      message: 'เกิดข้อผิดพลาด กรุณาลองใหม่',
-    };
-  }
-};
-
-/**
  * เปลี่ยนรหัสผ่าน
  */
 export const changePassword = async (data: {
@@ -2603,22 +2241,6 @@ export const updateCartItem = async (
 };
 
 /**
- * ลบสินค้าออกจากตะกร้า
- */
-export const removeFromCart = async (itemId: number): Promise<CartResponse | null> => {
-  try {
-    const response = await apiClient.delete(`/cart/items/${itemId}`);
-    return response.data;
-  } catch (error: any) {
-    console.error('Remove from cart error:', error);
-    if (error?.response?.data) {
-      return error.response.data;
-    }
-    return null;
-  }
-};
-
-/**
  * ล้างตะกร้าทั้งหมด
  */
 export const clearCartApi = async (): Promise<CartResponse | null> => {
@@ -2646,22 +2268,6 @@ export interface PromoCodeResponse {
     grandTotal: number;
   };
 }
-
-/**
- * ใช้โค้ดส่วนลด
- */
-export const applyPromoCode = async (code: string): Promise<PromoCodeResponse | null> => {
-  try {
-    const response = await apiClient.post('/cart/promo', { code });
-    return response.data;
-  } catch (error: any) {
-    console.error('Apply promo code error:', error);
-    if (error?.response?.data) {
-      return error.response.data;
-    }
-    return null;
-  }
-};
 
 /**
  * Checkout Request
@@ -2831,61 +2437,6 @@ export interface OrderMessage {
 }
 
 /**
- * ดึงรายการคำสั่งซื้อ
- */
-export const getOrders = async (
-  page: number = 1,
-  perPage: number = 15,
-  status?: string
-): Promise<{ orders: OrderSummary[]; pagination: any } | null> => {
-  try {
-    const params: any = { page, per_page: perPage };
-    if (status) params.status = status;
-
-    const response = await apiClient.get('/orders', { params });
-    if (response.data?.success) {
-      return response.data.data;
-    }
-    return null;
-  } catch (error) {
-    console.error('Get orders error:', error);
-    return null;
-  }
-};
-
-/**
- * ดึงรายละเอียดคำสั่งซื้อ
- */
-export const getOrderDetail = async (orderId: number): Promise<OrderDetail | null> => {
-  try {
-    const response = await apiClient.get(`/orders/${orderId}`);
-    if (response.data?.success) {
-      return response.data.data;
-    }
-    return null;
-  } catch (error) {
-    console.error('Get order detail error:', error);
-    return null;
-  }
-};
-
-/**
- * ยกเลิกคำสั่งซื้อ
- */
-export const cancelOrder = async (orderId: number): Promise<{ success: boolean; message?: string }> => {
-  try {
-    const response = await apiClient.post(`/orders/${orderId}/cancel`);
-    return response.data;
-  } catch (error: any) {
-    console.error('Cancel order error:', error);
-    return {
-      success: false,
-      message: error?.response?.data?.message || 'ไม่สามารถยกเลิกคำสั่งซื้อได้',
-    };
-  }
-};
-
-/**
  * ดึงข้อมูล Tracking ของคำสั่งซื้อ
  */
 export const getOrderTracking = async (orderId: number): Promise<OrderTracking | null> => {
@@ -2967,68 +2518,9 @@ export const sendOrderMessage = async (
   }
 };
 
-/**
- * ดึงจำนวนข้อความที่ยังไม่ได้อ่าน
- */
-export const getUnreadMessageCount = async (): Promise<number> => {
-  try {
-    const response = await apiClient.get('/orders/unread-messages');
-    if (response.data?.success) {
-      return response.data.data?.unread_count || 0;
-    }
-    return 0;
-  } catch (error) {
-    console.error('Get unread message count error:', error);
-    return 0;
-  }
-};
-
 // =====================================================
 // ⭐ Web Session - เปิดหน้าเว็บพร้อม authentication
 // =====================================================
-
-/**
- * สร้าง URL สำหรับเปิดหน้าเว็บพร้อม authentication
- * ใช้สำหรับ: Wallet topup, Payment pages, Profile settings
- *
- * @param redirectPath - path ที่ต้องการ redirect ไป (เช่น /user/wallet/topup)
- * @param queryParams - query params เพิ่มเติม (เช่น { amount: 1000 })
- */
-export const getWebSessionUrl = async (
-  redirectPath: string,
-  queryParams?: Record<string, string | number>
-): Promise<{
-  success: boolean;
-  url?: string;
-  expiresIn?: number;
-  message?: string;
-}> => {
-  try {
-    const response = await apiClient.post('/web-session', {
-      redirect_path: redirectPath,
-      query_params: queryParams,
-    });
-
-    if (response.data?.success) {
-      return {
-        success: true,
-        url: response.data.data?.url,
-        expiresIn: response.data.data?.expires_in,
-      };
-    }
-
-    return {
-      success: false,
-      message: response.data?.message || 'ไม่สามารถสร้าง session ได้',
-    };
-  } catch (error: any) {
-    console.error('Get web session URL error:', error);
-    return {
-      success: false,
-      message: error?.response?.data?.message || 'ไม่สามารถสร้าง session ได้',
-    };
-  }
-};
 
 // =====================================================
 // ⭐ Payment API - ชำระเงินและเติมเงินในแอพ
@@ -3085,8 +2577,11 @@ export interface PaymentTransaction {
   };
   // Stripe
   client_secret?: string;
-  // Expiry
+  // Expiry (server ส่ง expired_at · บางเส้นใช้ expires_at)
   expired_at?: string;
+  expires_at?: string;
+  /** /payment/{id}/status บอกว่าหมดอายุแล้ว */
+  is_expired?: boolean;
   // 🪙 เหรียญ TPIX — ใบเสนอยอดดิบจาก server (ใช้ normalizeTpixPayment จาก services/api/tpixApi ก่อนใช้)
   tpix?: unknown;
 }
@@ -3230,48 +2725,6 @@ export const checkPaymentStatus = async (
   }
 };
 
-/**
- * ดึงประวัติการชำระเงิน
- */
-export const getPaymentHistory = async (params?: {
-  type?: 'order_payment' | 'wallet_topup';
-  page?: number;
-  per_page?: number;
-}): Promise<{
-  success: boolean;
-  transactions?: PaymentTransaction[];
-  pagination?: {
-    current_page: number;
-    last_page: number;
-    per_page: number;
-    total: number;
-  };
-  message?: string;
-}> => {
-  try {
-    const response = await apiClient.get('/payment/history', { params });
-
-    if (response.data?.success) {
-      return {
-        success: true,
-        transactions: response.data.data?.transactions || [],
-        pagination: response.data.data?.pagination,
-      };
-    }
-
-    return {
-      success: false,
-      message: response.data?.message || 'ไม่สามารถดึงประวัติได้',
-    };
-  } catch (error: any) {
-    console.error('Get payment history error:', error);
-    return {
-      success: false,
-      message: error?.response?.data?.message || 'ไม่สามารถดึงประวัติได้',
-    };
-  }
-};
-
 // =====================================================
 // Seller Order Management API
 // =====================================================
@@ -3411,104 +2864,6 @@ export const getSellerOrders = async (params?: {
       success: false,
       message: error?.response?.data?.message || 'ไม่สามารถดึงรายการ Orders ได้',
     };
-  }
-};
-
-/**
- * ดึงรายละเอียด Order ของผู้ขาย
- */
-export const getSellerOrderDetail = async (orderId: number): Promise<SellerOrderDetail | null> => {
-  try {
-    const response = await apiClient.get(`/seller/orders/${orderId}`);
-    if (response.data?.success) {
-      return response.data.data;
-    }
-    return null;
-  } catch (error) {
-    console.error('Get seller order detail error:', error);
-    return null;
-  }
-};
-
-/**
- * อัพเดท Tracking Number
- */
-export const updateOrderTracking = async (
-  orderId: number,
-  data: {
-    shipping_provider_id: number;
-    tracking_number: string;
-    estimated_delivery_at?: string;
-  }
-): Promise<{
-  success: boolean;
-  data?: {
-    tracking_number: string;
-    shipping_provider: string;
-    tracking_url: string | null;
-    status: string;
-  };
-  message?: string;
-}> => {
-  try {
-    const response = await apiClient.post(`/seller/orders/${orderId}/tracking`, data);
-    return response.data;
-  } catch (error: any) {
-    console.error('Update order tracking error:', error);
-    return {
-      success: false,
-      message: error?.response?.data?.message || 'ไม่สามารถบันทึกข้อมูลได้',
-    };
-  }
-};
-
-/**
- * เพิ่มประวัติ Tracking
- */
-export const addTrackingHistory = async (
-  orderId: number,
-  data: {
-    status: 'processing' | 'shipped' | 'in_transit' | 'out_for_delivery' | 'delivered';
-    description: string;
-    location?: string;
-  }
-): Promise<{
-  success: boolean;
-  data?: {
-    id: number;
-    status: string;
-    title: string;
-    description: string;
-    location: string | null;
-    tracked_at: string;
-  };
-  message?: string;
-}> => {
-  try {
-    const response = await apiClient.post(`/seller/orders/${orderId}/tracking-history`, data);
-    return response.data;
-  } catch (error: any) {
-    console.error('Add tracking history error:', error);
-    return {
-      success: false,
-      message: error?.response?.data?.message || 'ไม่สามารถบันทึกข้อมูลได้',
-    };
-  }
-};
-
-/**
- * ดึงรายการบริษัทขนส่ง (สำหรับ Seller)
- */
-export const getSellerShippingProviders = async (): Promise<ShippingProvider[]> => {
-  try {
-    const response = await apiClient.get('/seller/shipping-providers');
-    if (response.data?.success) {
-      return response.data.data || [];
-    }
-    return [];
-  } catch (error) {
-    console.error('Get seller shipping providers error:', error);
-    return [];
   }
 };
 

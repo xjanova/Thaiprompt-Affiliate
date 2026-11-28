@@ -18,6 +18,10 @@
  *       — แอปรุ่นเก่าไม่รู้จัก type นี้ จึงตกไปหน้าแจ้งเตือนแทน
  *   - ticket                                  → /support
  *   - kyc_result {decision?}                  → /ekyc/result (ผลยืนยันตัวตนด้วย AI / เจ้าหน้าที่ตรวจเสร็จ — หน้าผลโหลดสถานะล่าสุดเอง)
+ *   - service_booking_provider_* {booking_id} → ช่าง /provider/job/{id}
+ *   - service_booking_* {booking_id}          → ลูกค้า /services/bookings/{id}
+ *   - service_provider_approved / _rejected {provider_id} → /provider
+ *   - seller_application                      → /merchant
  *
  * ไรเดอร์รอบ 2 (2026-10-04) — ผู้รับบอกด้วย data.role (หรือ recipient / audience) = buyer | rider | seller
  *   push ส่งมอบของ (handover_*) และสถานะไรเดอร์ (delivery_update) ตัดสินตามลำดับ (FIXES §A5 / L2):
@@ -211,6 +215,16 @@ export const routeForNotification = (data: PushData | null | undefined): string 
 
   let path: string | null = null;
 
+  // เรียกช่าง/บริการ (ServiceBookingNotificationService::pushTo — data.booking_id)
+  //   service_booking_provider_* → ช่าง: หน้างาน · service_booking_* → ลูกค้า: หน้าการจอง
+  if (type.startsWith('service_booking_')) {
+    const bookingId = toId(data.booking_id ?? data.bookingId);
+    path = type.startsWith('service_booking_provider_')
+      ? bookingId ? `/provider/job/${bookingId}` : '/provider'
+      : bookingId ? `/services/bookings/${bookingId}` : '/services/bookings';
+    return isAllowedInternalRoute(path) ? path : '/notifications';
+  }
+
   if (RIDER_FLOW_TYPES.has(type)) {
     path = riderFlowPath(type, data, recipient);
     if (path && isAllowedInternalRoute(path)) return path;
@@ -287,6 +301,15 @@ export const routeForNotification = (data: PushData | null | undefined): string 
       break;
     case 'ticket':
       path = '/support';
+      break;
+    case 'service_provider_approved':
+    case 'service_provider_rejected':
+      // ผลสมัครเป็นช่าง (data.provider_id) → หน้าหลักช่าง (โหลดสถานะล่าสุดเอง)
+      path = '/provider';
+      break;
+    case 'seller_application':
+      // ผลคำขอเปิดร้าน → หน้าร้านของฉัน (หน้านี้พาไปสมัคร/ดูสถานะเอง)
+      path = '/merchant';
       break;
     case 'kyc_result':
       // ผลยืนยันตัวตน (อนุมัติ/ไม่ผ่าน/ให้ถ่ายใหม่) — หน้าผลดึง GET /ekyc/status เอง ไม่เชื่อค่าจาก payload

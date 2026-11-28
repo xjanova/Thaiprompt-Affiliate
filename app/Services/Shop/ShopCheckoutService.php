@@ -8,8 +8,10 @@ use App\Models\Cart;
 use App\Models\CartItem;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\PaymentTransaction;
 use App\Models\Product;
 use App\Models\ShippingAddress;
+use App\Models\ShopCheckoutIdempotencyKey;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
@@ -20,6 +22,7 @@ use App\Services\Pricing\PricingEngine;
 use App\Services\Rider\RiderSocialService;
 use App\Services\WalletService;
 use App\Support\Shop\PaymentMethod;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -94,9 +97,16 @@ class ShopCheckoutService
             throw ShopException::make(ShopException::COD_NOT_AVAILABLE, 'ส่งด้วยไรเดอร์ต้องชำระก่อน เงินพักไว้ปลอดภัยจนคุณได้รับของ', 422);
         }
 
-        $idemKey = $this->idempotencyCacheKey($user, $idempotencyKey);
+        // 🔁 (2026-11-28) Idempotency-Key: cache = ทางลัด · ตาราง shop_checkout_idempotency_keys = ตัวจริง
+        //    (แถวถูกเขียนใน transaction เดียวกับออเดอร์ — cache หาย/หมดอายุ ส่งซ้ำก็ได้ออเดอร์เดิม ไม่ตัดเงินซ้ำ)
+        $keyHash = $this->idempotencyHash($idempotencyKey);
+        $idemKey = $keyHash !== null ? 'shop:checkout:idem:'.$user->id.':'.$keyHash : null;
         if ($idemKey !== null && ($cached = Cache::get($idemKey)) !== null) {
             return $cached;
+        }
+        // ก่อนได้ล็อก: ตอบเฉพาะผลที่บันทึกครบแล้ว (คำขอแรกอาจยังสร้าง QR อยู่ — ประกอบใหม่ตอนนี้จะได้ผลไม่ครบ)
+        if ($keyHash !== null && ($replay = $this->replayFromDatabase($user, $keyHash, false)) !== null) {
+            return $replay;
         }
 
         if ($paymentMethod === PaymentMethod::PROMPTPAY && ! $this->isPromptPayAvailable()) {
@@ -119,7 +129,36 @@ class ShopCheckoutService
         }
 
         try {
-            $orders = DB::transaction(fn () => $this->createOrders($user, $input, $paymentMethod, $deliveryMethod, $lineSource));
+            // ตรวจซ้ำหลังได้ล็อก — คำขอแรกอาจเพิ่ง commit ระหว่างที่คำขอนี้รอ
+            if ($keyHash !== null && ($replay = $this->replayFromDatabase($user, $keyHash)) !== null) {
+                return $replay;
+            }
+
+            $checkoutGroup = (string) Str::uuid();
+
+            try {
+                $orders = DB::transaction(function () use ($user, $input, $paymentMethod, $deliveryMethod, $lineSource, $keyHash, $checkoutGroup) {
+                    // จองคีย์เป็นอย่างแรกใน transaction: คำขอซ้ำที่หลุดล็อกมาจะรอ unique index จนคำขอแรก commit แล้วชน
+                    // (ล้มทีหลัง = rollback แถวนี้ไปด้วย ลองใหม่ด้วยคีย์เดิมได้)
+                    if ($keyHash !== null) {
+                        ShopCheckoutIdempotencyKey::create([
+                            'user_id' => $user->id,
+                            'key_hash' => $keyHash,
+                            'checkout_group' => $checkoutGroup,
+                        ]);
+                    }
+
+                    return $this->createOrders($user, $input, $paymentMethod, $deliveryMethod, $checkoutGroup, $lineSource);
+                });
+            } catch (UniqueConstraintViolationException $e) {
+                // คีย์นี้ถูกใช้สร้างออเดอร์ไปแล้ว → ตอบผลเดิม
+                $replay = $keyHash !== null ? $this->replayFromDatabase($user, $keyHash) : null;
+                if ($replay === null) {
+                    throw $e;
+                }
+
+                return $replay;
+            }
 
             $payments = [];
             if ($paymentMethod === PaymentMethod::PROMPTPAY) {
@@ -140,6 +179,7 @@ class ShopCheckoutService
 
             if ($idemKey !== null) {
                 Cache::put($idemKey, $result, self::IDEMPOTENCY_TTL);
+                $this->rememberResponse($user, (string) $keyHash, $result);
             }
 
             return $result;
@@ -153,7 +193,7 @@ class ShopCheckoutService
      *
      * @return array<int, Order>
      */
-    private function createOrders(User $user, array $input, string $paymentMethod, string $deliveryMethod, ?callable $lineSource = null): array
+    private function createOrders(User $user, array $input, string $paymentMethod, string $deliveryMethod, string $checkoutGroup, ?callable $lineSource = null): array
     {
         // 1) ล็อกตะกร้า + รายการ + สินค้า (กดสั่งพร้อมกัน 2 ครั้ง → ครั้งที่สองเห็นตะกร้าว่าง)
         if ($lineSource !== null) {
@@ -211,7 +251,21 @@ class ShopCheckoutService
         // 4) แบ่งตามร้าน + ค่าส่ง
         $groups = $this->carts->buildGroups($lines, $address, $deliveryMethod);
 
+        // 🕘 (2026-11-19) ร้านพัก/นอกเวลาเปิด → สั่งไม่ได้ (บอกชื่อร้าน + เวลาเปิดครั้งถัดไป)
+        $storeIds = collect($groups)->pluck('store_id')->filter()->unique()->all();
+        $storesById = $storeIds ? \App\Models\VendorStore::whereIn('id', $storeIds)->get()->keyBy('id') : collect();
+
         foreach ($groups as $group) {
+            $groupStore = $storesById->get($group['store_id'] ?? null);
+            if ($groupStore && ($reason = $groupStore->orderBlockReason())) {
+                throw ShopException::make(
+                    ShopException::STORE_CLOSED,
+                    "ร้าน {$group['store_name']}: {$reason}",
+                    422,
+                    ['store_id' => $group['store_id']]
+                );
+            }
+
             if ($deliveryMethod === 'rider' && $group['has_physical'] && ! $group['rider']['available']) {
                 throw ShopException::make(
                     ShopException::RIDER_NOT_AVAILABLE,
@@ -263,6 +317,21 @@ class ShopCheckoutService
         }
         $grandTotal = round($grandTotal, 2);
 
+        // 💰 (2026-11-13) ยอดที่ผู้ซื้อเห็นตอนกดยืนยัน (แอปส่ง expected_total) — คิดได้มากกว่านั้น = ไม่สั่ง ไม่ตัดเงิน
+        //    เดิมเปิดหน้าชำระค้างข้ามชั่วโมงเร่งด่วน / ร้านปิดส่งฟรี / ร้านแก้ราคา แล้วกดยืนยัน = กระเป๋าถูกตัดยอดใหม่ที่ไม่เคยเห็น
+        //    ถูกลงไม่ขวาง (ผู้ซื้อได้ประโยชน์) · ไม่ส่งมา (แอปรุ่นเก่า/เว็บ) = ไม่ตรวจ
+        if (isset($input['expected_total']) && is_numeric($input['expected_total'])) {
+            $expected = round(max(0.0, (float) $input['expected_total']), 2);
+            if ($grandTotal > $expected + 0.004) {
+                throw ShopException::make(
+                    ShopException::PRICE_CHANGED,
+                    'ยอดชำระเปลี่ยนเป็น ฿'.number_format($grandTotal, 2).' (ยอดที่ยืนยันไว้ ฿'.number_format($expected, 2).')',
+                    409,
+                    ['total' => $grandTotal, 'expected_total' => $expected]
+                );
+            }
+        }
+
         // 🪙 TPIX: เพดานต่อรายการ/ต่อวัน ตรวจก่อนสร้างออเดอร์ (ออเดอร์แยกตามร้าน = ใบเสนอยอดละร้าน)
         if ($paymentMethod === PaymentMethod::TPIX) {
             // สินค้า Lazada ต้องใช้เงินบาทซื้อจาก Lazada มาส่ง → จ่ายด้วย TPIX ไม่ได้ (เจ้าของสั่ง 2026-10-13)
@@ -301,8 +370,7 @@ class ShopCheckoutService
             }
         }
 
-        // 8) สร้างออเดอร์ทีละร้าน
-        $checkoutGroup = (string) Str::uuid();
+        // 8) สร้างออเดอร์ทีละร้าน (checkout_group มาจากผู้เรียก — ผูกกับ Idempotency-Key ที่จองไว้)
         $orders = [];
 
         foreach ($plans as $plan) {
@@ -747,7 +815,10 @@ class ShopCheckoutService
         $order->forceFill(['preferred_rider_id' => $riderId])->saveQuietly();
     }
 
-    private function idempotencyCacheKey(User $user, ?string $key): ?string
+    /**
+     * sha256 ของ Idempotency-Key (null = ไม่ได้ส่ง/ว่าง/ยาวเกิน 100 → ไม่ใช้ idempotency)
+     */
+    private function idempotencyHash(?string $key): ?string
     {
         if ($key === null) {
             return null;
@@ -758,6 +829,103 @@ class ShopCheckoutService
             return null;
         }
 
-        return 'shop:checkout:idem:'.$user->id.':'.hash('sha256', $key);
+        return hash('sha256', $key);
+    }
+
+    /**
+     * ผลของการสั่งซื้อเดิมที่ใช้คีย์นี้ (จากตาราง) — null = คีย์นี้ยังไม่เคยสร้างออเดอร์
+     *
+     * มีผลตอบกลับที่บันทึกไว้ → คืนตามนั้น
+     * ไม่มี (เช่นโปรเซสตายหลัง commit ก่อนบันทึก) → ประกอบใหม่จากออเดอร์ของ checkout_group เดิม
+     *
+     * @return array<string, mixed>|null
+     *
+     * @throws ShopException ORDER_NOT_FOUND เมื่อคีย์ถูกใช้แล้วแต่ไม่พบออเดอร์ (ห้ามสร้างใหม่ทับ)
+     */
+    private function replayFromDatabase(User $user, string $keyHash, bool $allowRebuild = true): ?array
+    {
+        $row = ShopCheckoutIdempotencyKey::where('user_id', $user->id)->where('key_hash', $keyHash)->first();
+        if (! $row) {
+            return null;
+        }
+
+        if (($saved = $row->decodedResponse()) !== null) {
+            return $saved;
+        }
+
+        if (! $allowRebuild) {
+            return null;
+        }
+
+        $orders = Order::withTrashed()
+            ->where('user_id', $user->id)
+            ->where('checkout_group', $row->checkout_group)
+            ->orderBy('id')
+            ->get()
+            ->all();
+
+        if ($orders === []) {
+            throw ShopException::make(
+                ShopException::ORDER_NOT_FOUND,
+                'คำสั่งซื้อนี้ถูกส่งไปแล้ว กรุณาตรวจสอบที่หน้าคำสั่งซื้อของฉัน',
+                409
+            );
+        }
+
+        $paymentMethod = PaymentMethod::normalize((string) $orders[0]->payment_method);
+        $payments = [];
+        if (in_array($paymentMethod, [PaymentMethod::PROMPTPAY, PaymentMethod::TPIX], true)) {
+            foreach ($orders as $order) {
+                $payments[] = $this->existingPayment($order, $paymentMethod);
+            }
+        }
+
+        // ไม่บันทึกผลที่ประกอบใหม่ — ครั้งหน้าประกอบจากสถานะล่าสุดอีกรอบ (เช่น ผู้ซื้อกดชำระใหม่แล้ว)
+        return $this->presentResult($user, $orders, $paymentMethod, $payments);
+    }
+
+    /**
+     * รายการชำระที่ยังรอจ่ายของออเดอร์ (ใช้ตอบคำขอซ้ำ — ไม่สร้าง QR ใหม่)
+     *
+     * @return array<string, mixed>
+     */
+    private function existingPayment(Order $order, string $paymentMethod): array
+    {
+        $transaction = PaymentTransaction::where('type', 'order_payment')
+            ->where('order_id', $order->id)
+            ->whereIn('status', ['pending', 'processing', 'completed'])
+            ->latest('id')
+            ->first();
+
+        if ($transaction) {
+            return ShopPresenter::payment($transaction);
+        }
+
+        return [
+            'order_id' => (int) $order->id,
+            'payment_method' => $paymentMethod,
+            'status' => 'error',
+            'message' => 'ยังไม่มีรายการชำระเงิน กรุณากดชำระเงินอีกครั้งจากหน้าคำสั่งซื้อ',
+        ];
+    }
+
+    /**
+     * บันทึกผลตอบกลับลงแถวของคีย์ (หลัง commit) — บันทึกไม่ได้ไม่ทำให้การสั่งซื้อล้ม (ประกอบใหม่จากออเดอร์ได้)
+     *
+     * @param  array<string, mixed>  $result
+     */
+    private function rememberResponse(User $user, string $keyHash, array $result): void
+    {
+        try {
+            ShopCheckoutIdempotencyKey::where('user_id', $user->id)
+                ->where('key_hash', $keyHash)
+                ->whereNull('response')
+                ->update(['response' => json_encode($result, JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION)]);
+        } catch (\Throwable $e) {
+            Log::warning('Shop checkout: save idempotent response failed', [
+                'user_id' => $user->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 }

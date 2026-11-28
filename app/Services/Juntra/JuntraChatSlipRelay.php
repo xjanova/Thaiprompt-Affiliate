@@ -29,10 +29,31 @@ use Illuminate\Support\Facades\Storage;
  *      กริ่งพัง = สลิปยังพักอยู่ เว็บมีตัวกวาดทุกนาทีมารับไปเอง (ไม่หาย ไม่เติมซ้ำ)
  *
  * คลาสนี้ไม่เคยเติมเงินเอง — คนเติมคือเว็บจันทรา (ด่านจับคู่ยอด/สวิตช์อนุมัติอัตโนมัติอยู่ที่นั่น)
+ *
+ * 🧾 (2026-11-24) โหมด "เก็บสิทธิ์ให้ลูกค้าเลือก" ($hold = true, ดู FbChatSlipChoice):
+ *   ข้อ 3 พักเป็นสถานะ held + รหัสสิทธิ์ และ "ไม่" กดกริ่ง — เว็บมองไม่เห็นจนกว่าลูกค้าจะเลือก
+ *   - เลือกเว็บ  → releaseToWeb(): held → parked แล้วกดกริ่ง (ทางเดิมทุกอย่าง)
+ *   - เลือกไลน์ → claimForLine(): held → used_line + ย้ายเจ้าของเลขอ้างอิงในทะเบียนไปที่บิลไลน์
+ *   ทั้งสองทางเป็น conditional update บนแถวที่ล็อกไว้ — ใครมาก่อนได้ อีกทางใช้ไม่ได้ (ใช้ได้ครั้งเดียว)
  */
 class JuntraChatSlipRelay
 {
     // ผลลัพธ์ที่ผู้เรียกใช้ตัดสินใจว่าจะตอบลูกค้าอย่างไร
+    /** 🧾 (2026-11-24) ตรวจแล้ว เก็บสิทธิ์ไว้ รอลูกค้าเลือกไลน์/เว็บ */
+    public const HELD = JuntraChatSlip::HELD;
+
+    /** 🧾 (2026-11-24) ลูกค้าใช้สิทธิ์ในไลน์ไปแล้ว */
+    public const USED_LINE = JuntraChatSlip::USED_LINE;
+
+    /** 🧾 (2026-11-24) ไม่พบรหัสสิทธิ์ (หรือไม่ใช่ของลูกค้าคนนี้) */
+    public const NOT_FOUND = 'not_found';
+
+    /** 🧾 (2026-11-24) รับสิทธิ์ในไลน์สำเร็จ (claimForLine) */
+    public const CLAIMED_LINE = 'claimed_line';
+
+    /** 🧾 (2026-11-24) ลูกค้าเลือกใช้ที่เว็บไปแล้ว (claimForLine ใช้ไม่ได้) */
+    public const USED_WEB = 'used_web';
+
     public const CREDITED = JuntraChatSlip::CREDITED;
 
     public const REVIEW = JuntraChatSlip::REVIEW;
@@ -51,6 +72,27 @@ class JuntraChatSlipRelay
     /** ตรวจไม่ได้/ไม่ใช่สลิป/ปิดอยู่ — ผู้เรียกถอยไปทางเดิม (เก็บหลักฐาน + แจ้งแอดมิน) */
     public const UNVERIFIED = 'unverified';
 
+    /**
+     * 🧾 (2026-11-11) รูปสอนเติมเครดิตบนเว็บ ส่งตามข้อความผลตรวจ (ไม่เกินครั้งละ GUIDE_COOLDOWN_DAYS ต่อคน)
+     * ในรูปจงใจไม่มี QR และไม่มีคำเรื่องเงินที่ FB แบน — ต้นฉบับ HTML: resources/design/web-topup-guide/
+     * (เปลี่ยนรูป = เปลี่ยน ?v= เพราะ FB แคชรูปตาม URL)
+     */
+    public const GUIDE_IMAGE_PATH = 'images/fortune/web-topup-guide.jpg?v=1';
+
+    public const GUIDE_COOLDOWN_DAYS = 7;
+
+    /** ผลที่สอนวิธีใช้เว็บต่อได้ (ผิดบัญชี/เก่าเกิน = ไม่ใช่เรื่องใช้เว็บผิด ไม่ส่งรูปสอน) */
+    public const GUIDE_OUTCOMES = [self::CREDITED, self::REVIEW, self::PARKED, self::NO_USER, self::DUPLICATE];
+
+    /** ⚠️ ข้อความทั้งหมดต้องไม่มีคำในด่าน FB_WEB_ONLY_MONEY_PATTERN (ล็อกด้วยเทสต์) */
+    public const DO_NOT_REPEAT = '⚠️ ไม่ต้องทำรายการซ้ำ และไม่ต้องส่งรูปเดิมมาอีกนะคะ เครดิตจะเข้าเองเมื่อทีมงานยืนยันเสร็จ'
+        .' (บนเว็บจะขึ้นว่า "ได้รับหลักฐานจากแชทเพจแล้ว")';
+
+    public const NEXT_TIME_TIP = '💡 ครั้งหน้าไม่ต้องส่งรูปมาที่แชทนี้นะคะ เลือกไพ่ในห้องแม่หมอบนเว็บ แล้วใช้ยอดตามการ์ดให้ตรงทุกหลัก (รวมเศษสตางค์)'
+        .' เครดิตเข้าเองภายในไม่กี่นาทีค่ะ';
+
+    public const GUIDE_SUFFIX = ' — แม่หมอส่งรูปวิธีทำไว้ให้ด้านล่างแล้ว';
+
     public function __construct(
         protected SlipOkService $slipok,
         protected SlipUsageRegistry $registry,
@@ -62,10 +104,19 @@ class JuntraChatSlipRelay
     }
 
     /**
-     * @param  string  $relPath  ไฟล์สลิปบน disk local (เก็บไว้แล้วเป็นหลักฐาน)
-     * @return array{outcome: string, amount?: float|null, credited?: float|null, topup_ref?: string|null, trans_ref?: string|null}
+     * 🧾 (2026-11-24) เก็บสิทธิ์ให้ลูกค้าเลือกไลน์/เว็บไหม (ปิด = เติมเว็บอัตโนมัติแบบเดิม)
      */
-    public function handle(string $platform, string $platformUserId, string $relPath): array
+    public static function choiceEnabled(): bool
+    {
+        return (bool) config('services.juntra.chat_slip_choice', true);
+    }
+
+    /**
+     * @param  string  $relPath  ไฟล์สลิปบน disk local (เก็บไว้แล้วเป็นหลักฐาน)
+     * @param  bool  $hold  🧾 (2026-11-24) true = พักเป็น held + รหัสสิทธิ์ ไม่กดกริ่ง (รอลูกค้าเลือก)
+     * @return array{outcome: string, amount?: float|null, credited?: float|null, topup_ref?: string|null, trans_ref?: string|null, claim_code?: string|null}
+     */
+    public function handle(string $platform, string $platformUserId, string $relPath, bool $hold = false): array
     {
         if (! self::enabled() || ! $this->slipok->isEnabled()) {
             return ['outcome' => self::UNVERIFIED];
@@ -127,7 +178,7 @@ class JuntraChatSlipRelay
             return ['outcome' => self::TOO_OLD, 'amount' => $amount, 'trans_ref' => $ref];
         }
 
-        $row = $this->park($platform, $platformUserId, $owner, $d, $relPath);
+        $row = $this->park($platform, $platformUserId, $owner, $d, $relPath, $hold);
         if ($row === null) {
             // แพ้การจอง — มีระบบอื่นใช้เลขนี้ไปก่อนเสี้ยววินาที
             return ['outcome' => self::DUPLICATE, 'amount' => $amount, 'trans_ref' => $ref];
@@ -138,13 +189,16 @@ class JuntraChatSlipRelay
 
     /**
      * จองเลขอ้างอิง + บันทึกแถวพัก ใน transaction เดียว — unique ของ trans_ref ตัดสิน (ไม่ check-then-insert)
+     *
+     * @param  bool  $hold  🧾 (2026-11-24) true = สถานะ held + รหัสสิทธิ์ (เว็บยังมองไม่เห็น)
      */
-    protected function park(string $platform, string $platformUserId, string $owner, array $d, string $relPath): ?JuntraChatSlip
+    protected function park(string $platform, string $platformUserId, string $owner, array $d, string $relPath, bool $hold = false): ?JuntraChatSlip
     {
         $ref = trim((string) $d['trans_ref']);
+        $claimCode = $hold ? $this->freshClaimCode() : null;
 
         try {
-            return DB::transaction(function () use ($platform, $platformUserId, $owner, $d, $relPath, $ref) {
+            return DB::transaction(function () use ($platform, $platformUserId, $owner, $d, $relPath, $ref, $claimCode) {
                 SlipVerification::create([
                     'trans_ref' => $ref,
                     'fortune_reading_id' => null,
@@ -166,7 +220,7 @@ class JuntraChatSlipRelay
                     'verified_at' => now(),
                 ]);
 
-                return JuntraChatSlip::create([
+                $attrs = [
                     'trans_ref' => $ref,
                     'platform' => $platform,
                     'platform_user_id' => $platformUserId,
@@ -178,7 +232,14 @@ class JuntraChatSlipRelay
                     'trans_timestamp' => isset($d['trans_timestamp']) ? (string) $d['trans_timestamp'] : null,
                     'slip_path' => $relPath,
                     'status' => JuntraChatSlip::PARKED,
-                ]);
+                ];
+                // เขียนคอลัมน์สิทธิ์เฉพาะตอนเก็บสิทธิ์ — ทางเดิม (เติมเว็บทันที) ไม่พึ่งคอลัมน์ใหม่
+                if ($claimCode !== null) {
+                    $attrs['status'] = JuntraChatSlip::HELD;
+                    $attrs['claim_code'] = $claimCode;
+                }
+
+                return JuntraChatSlip::create($attrs);
             });
         } catch (UniqueConstraintViolationException $e) {
             return $this->parkedForSameOwner($ref, $owner);
@@ -199,8 +260,145 @@ class JuntraChatSlipRelay
         return ($row && $row->owner() === $owner) ? $row : null;
     }
 
+    /** รหัสสิทธิ์ที่ยังไม่มีใครใช้ (สุ่มซ้ำได้ยากมาก — เช็คกันไว้อีกชั้น unique index เป็นด่านสุดท้าย) */
+    protected function freshClaimCode(): string
+    {
+        for ($i = 0; $i < 5; $i++) {
+            $code = JuntraChatSlip::newClaimCode();
+            if (! JuntraChatSlip::where('claim_code', $code)->exists()) {
+                return $code;
+            }
+        }
+
+        return JuntraChatSlip::newClaimCode();
+    }
+
+    /**
+     * 🧾 (2026-11-24) ลูกค้ากด "ใช้ที่เว็บไซต์" ในแชทเพจ → held → parked แล้วเดินทางเติมเว็บเดิม
+     *
+     * เปลี่ยนได้เฉพาะเจ้าของสลิป (PSID เดียวกับที่ส่งสลิป) และเฉพาะตอนยังเป็น held
+     * กดซ้ำ = ได้ผลเดิม · ใช้ที่ไลน์ไปแล้ว = USED_LINE · ไม่พบ/ไม่ใช่ของคนนี้ = NOT_FOUND
+     */
+    public function releaseToWeb(string $platform, string $platformUserId, string $code): array
+    {
+        $code = JuntraChatSlip::normalizeClaimCode($code);
+        if ($code === null) {
+            return ['outcome' => self::NOT_FOUND];
+        }
+
+        $row = DB::transaction(function () use ($platform, $platformUserId, $code) {
+            $row = JuntraChatSlip::where('claim_code', $code)->lockForUpdate()->first();
+            if ($row === null || $row->platform !== $platform || $row->platform_user_id !== $platformUserId) {
+                return null;
+            }
+
+            if ($row->status === JuntraChatSlip::HELD) {
+                $row->forceFill([
+                    'status' => JuntraChatSlip::PARKED,
+                    'claimed_via' => JuntraChatSlip::VIA_WEB,
+                    'claimed_at' => now(),
+                ])->save();
+            }
+
+            return $row;
+        });
+
+        if ($row === null) {
+            return ['outcome' => self::NOT_FOUND];
+        }
+
+        Log::info('JuntraChatSlipRelay: ลูกค้าเลือกใช้สิทธิ์ที่เว็บ', [
+            'trans_ref' => $row->trans_ref,
+            'status' => $row->status,
+        ]);
+
+        return $this->continueWith($row);
+    }
+
+    /**
+     * 🧾 (2026-11-24) ลูกค้าส่งรหัสสิทธิ์ในไลน์ → held → used_line (ใช้ที่เว็บไม่ได้อีก)
+     *
+     * ทำใน transaction เดียวบนแถวที่ล็อกไว้:
+     *   1. แถวต้องยังเป็น held (เลือกเว็บไปแล้ว = USED_WEB · ใช้ไลน์แล้ว = USED_LINE)
+     *   2. สร้างบิลไลน์ผ่าน $makeReading (ผู้เรียกสร้างบิลชั่วคราวของไลน์) — สร้างไม่ได้ = ยกเลิกทั้งหมด
+     *   3. ย้ายเจ้าของเลขอ้างอิงในทะเบียน (slip_verifications) จากตัวตนแชท → บิลไลน์
+     *      เฉพาะตอนที่ยังเป็นของตัวตนแชทอยู่ (ไม่ใช่ = มีคนใช้ไปแล้ว → ยกเลิก) · แถวไม่เคยถูกลบ
+     *      = เลขอ้างอิงมีเจ้าของตลอดเวลา ไม่มีช่องว่างให้ระบบอื่นแทรกใช้
+     *
+     * @param  callable(JuntraChatSlip): (\App\Models\FortuneReading|null)  $makeReading
+     * @return array{outcome: string, row?: JuntraChatSlip, reading?: \App\Models\FortuneReading|null}
+     */
+    public function claimForLine(string $code, string $lineUserId, callable $makeReading): array
+    {
+        $code = JuntraChatSlip::normalizeClaimCode($code);
+        if ($code === null || trim($lineUserId) === '') {
+            return ['outcome' => self::NOT_FOUND];
+        }
+
+        return DB::transaction(function () use ($code, $lineUserId, $makeReading) {
+            $row = JuntraChatSlip::where('claim_code', $code)->lockForUpdate()->first();
+            if ($row === null) {
+                return ['outcome' => self::NOT_FOUND];
+            }
+
+            if ($row->status === JuntraChatSlip::USED_LINE) {
+                return ['outcome' => self::USED_LINE, 'row' => $row];
+            }
+            if ($row->status !== JuntraChatSlip::HELD) {
+                return ['outcome' => self::USED_WEB, 'row' => $row];
+            }
+
+            $sv = SlipVerification::where('trans_ref', $row->trans_ref)->lockForUpdate()->first();
+            if ($sv === null
+                || $sv->consumed_by_platform !== 'juntraweb'
+                || (string) $sv->consumed_by_user_id !== $row->owner()) {
+                Log::critical('JuntraChatSlipRelay: สิทธิ์ held แต่เลขอ้างอิงในทะเบียนไม่ใช่ของตัวตนแชทแล้ว — ไม่ให้ใช้ในไลน์', [
+                    'trans_ref' => $row->trans_ref,
+                    'registry_platform' => $sv?->consumed_by_platform,
+                ]);
+
+                return ['outcome' => self::DUPLICATE, 'row' => $row];
+            }
+
+            $reading = $makeReading($row);
+            if ($reading === null) {
+                // โยนให้ transaction ย้อนทุกอย่าง (บิลที่สร้างไปครึ่งทางด้วย)
+                throw new \RuntimeException('สร้างบิลไลน์จากสิทธิ์ไม่ได้');
+            }
+
+            $raw = is_array($sv->raw) ? $sv->raw : [];
+            $sv->forceFill([
+                'fortune_reading_id' => $reading->id,
+                'consumed_by_platform' => 'line',
+                'consumed_by_user_id' => $lineUserId,
+                'raw' => array_merge($raw, [
+                    'claimed_from' => $row->owner(),
+                    'claim_code' => $row->claim_code,
+                    'claimed_at' => now()->toIso8601String(),
+                ]),
+            ])->save();
+
+            $row->forceFill([
+                'status' => JuntraChatSlip::USED_LINE,
+                'claimed_via' => JuntraChatSlip::VIA_LINE,
+                'claimed_by' => $lineUserId,
+                'claimed_at' => now(),
+                'claimed_reading_id' => $reading->id,
+                'resolved_at' => now(),
+            ])->save();
+
+            Log::info('JuntraChatSlipRelay: ลูกค้าใช้สิทธิ์สลิปจากเพจในไลน์', [
+                'trans_ref' => $row->trans_ref,
+                'reading_id' => $reading->id,
+            ]);
+
+            return ['outcome' => self::CLAIMED_LINE, 'row' => $row, 'reading' => $reading];
+        });
+    }
+
     /**
      * แถวที่พักแล้ว: ถ้ายังไม่มีผล → กดกริ่งเว็บ แล้วอ่านผลจากแถว (เว็บรายงานผ่าน /resolve ก่อนตอบกริ่ง)
+     * held / used_line = ไม่กดกริ่ง (เว็บยังไม่มีสิทธิ์ / ใช้ที่ไลน์ไปแล้ว)
      */
     protected function continueWith(JuntraChatSlip $row): array
     {
@@ -215,6 +413,7 @@ class JuntraChatSlipRelay
             'credited' => $row->credited_amount !== null ? (float) $row->credited_amount : null,
             'topup_ref' => $row->topup_ref,
             'trans_ref' => $row->trans_ref,
+            'claim_code' => $row->claim_code,
         ];
     }
 
@@ -225,7 +424,9 @@ class JuntraChatSlipRelay
     public function ring(JuntraChatSlip $row): bool
     {
         $base = rtrim((string) config('services.juntra.url'), '/');
-        if ($base === '') {
+        $token = config('services.juntra.chat_slip_ping_token');
+        // ไม่มี token เฉพาะทางที่พร้อมใช้ = รอตัวกวาดทุกนาที ไม่นับเป็นการกดกริ่ง
+        if ($base === '' || ! is_string($token) || strlen($token) < 32) {
             return false;
         }
 
@@ -237,6 +438,7 @@ class JuntraChatSlipRelay
             $resp = Http::connectTimeout(3)
                 ->timeout(8)
                 ->acceptJson()
+                ->withToken($token)
                 ->post($base.'/api/server/chat-slips/ping', ['trans_ref' => $row->trans_ref]);
 
             if (! $resp->successful()) {
@@ -252,7 +454,8 @@ class JuntraChatSlipRelay
         } catch (\Throwable $e) {
             Log::warning('JuntraChatSlipRelay: กดกริ่งเว็บจันทราไม่ติด (สลิปยังพักอยู่)', [
                 'trans_ref' => $row->trans_ref,
-                'err' => $e->getMessage(),
+                // exception จาก HTTP อาจมี header จึงเก็บเฉพาะชนิด ไม่บันทึก token
+                'exception' => get_class($e),
             ]);
 
             return false;
@@ -266,9 +469,20 @@ class JuntraChatSlipRelay
      *    บล็อกทั้งข้อความที่มีคำอย่าง "บาท/฿/สลิป/โอนแล้ว" → ข้อความทุกอันที่นี่ต้องไม่มีคำเหล่านั้น
      *    (ล็อกด้วยเทสต์ JuntraChatSlipRelayTest)
      *
+     * @param  bool  $withGuide  ผู้เรียกจะส่งรูปสอน (GUIDE_IMAGE_PATH) ตามหลังข้อความนี้
      * @return string|null null = ใช้ทางเดิมของผู้เรียก
      */
-    public static function customerMessage(array $result): ?string
+    public static function customerMessage(array $result, bool $withGuide = false): ?string
+    {
+        $text = self::outcomeMessage($result);
+        if ($text !== null && $withGuide && str_contains($text, self::NEXT_TIME_TIP)) {
+            $text = str_replace(self::NEXT_TIME_TIP, self::NEXT_TIME_TIP.self::GUIDE_SUFFIX, $text);
+        }
+
+        return $text;
+    }
+
+    private static function outcomeMessage(array $result): ?string
     {
         $fmt = fn ($v) => number_format((float) $v, 2);
 
@@ -282,23 +496,42 @@ class JuntraChatSlipRelay
                     $text .= ' · ส่วนที่เกินมา '.$fmt($over).' ทีมงานจะเติมให้หรือคืนให้นะคะ';
                 }
 
-                return $text.' แตะปุ่มด้านล่างเข้าห้องแม่หมอได้เลยค่ะ 🌙';
+                return $text.' แตะปุ่มด้านล่างเข้าห้องดูดวงได้เลยค่ะ 🌙'
+                    ."\n\n".self::NEXT_TIME_TIP;
 
+                // 🧾 (2026-11-11) เคสจริง: ข้อความเดิมบอกแค่ "ทีมงานกำลังเติมให้" → ลูกค้าคิดว่ายังไม่เข้า
+                //    เปิดเว็บเห็นรายการค้างแล้วจ่ายซ้ำอีกรอบ — ต้องบอกให้ชัดว่า "ไม่ต้องทำซ้ำ" และรออะไรอยู่
             case self::REVIEW:
             case self::PARKED:
-                return 'แม่หมอได้รับแล้วนะคะ 🙏 เช็คแล้วเป็นรายการจริง ทีมงานกำลังเติมเครดิตเข้ากระเป๋าบนเว็บให้ค่ะ';
+                return 'แม่หมอได้รับแล้วนะคะ 🙏 เช็คแล้วเป็นรายการจริง ทีมงานกำลังยืนยันและเติมเครดิตเข้ากระเป๋าบนเว็บให้ค่ะ'
+                    ."\n\n".self::DO_NOT_REPEAT
+                    ."\n\n".self::NEXT_TIME_TIP;
 
             case self::NO_USER:
-                return 'แม่หมอได้รับแล้วนะคะ 🙏 แต่ยังหาบัญชีบนเว็บที่ผูกกับเฟซบุ๊กนี้ไม่เจอ ทีมงานจะเติมเครดิตให้เองค่ะ';
+                return 'แม่หมอได้รับแล้วนะคะ 🙏 แต่ยังหาบัญชีบนเว็บที่ผูกกับเฟซบุ๊กนี้ไม่เจอ ทีมงานจะเติมเครดิตให้เองค่ะ'
+                    ."\n\n".self::DO_NOT_REPEAT
+                    ."\n\nครั้งหน้าเข้าเว็บจากปุ่มด้านล่างนะคะ บัญชีบนเว็บจะผูกกับเฟซบุ๊กนี้ให้เอง"
+                    ."\n\n".self::NEXT_TIME_TIP;
 
             case self::DUPLICATE:
-                return 'รายการนี้เคยใช้เติมเครดิตไปแล้วค่ะ 🙏 ถ้าเป็นรายการใหม่ ส่งรูปใบใหม่มาได้เลยนะคะ';
+                return 'รายการนี้เคยใช้เติมเครดิตไปแล้วค่ะ 🙏 ลองเปิดดูยอดในกระเป๋าบนเว็บก่อนนะคะ'
+                    .' ถ้ายอดยังไม่ขึ้น แม่หมอแจ้งทีมงานให้เช็คแล้วค่ะ · ถ้าเป็นรายการใหม่อีกครั้ง ส่งรูปใบใหม่มาได้เลยนะคะ'
+                    ."\n\n".self::NEXT_TIME_TIP;
 
             case self::WRONG_ACCOUNT:
                 return 'รายการนี้ไม่ได้เข้าบัญชีของแม่หมอค่ะ 🙏 แม่หมอส่งให้ทีมงานดูอีกครั้งแล้วนะคะ';
 
             case self::TOO_OLD:
                 return 'รายการนี้เก่าเกินกว่าที่ระบบเช็คเองได้ค่ะ 🙏 แม่หมอส่งให้ทีมงานดูให้แล้วนะคะ';
+
+                // 🧾 (2026-11-24) สิทธิ์ที่เก็บไว้ถูกใช้ที่ไลน์ไปแล้ว — ใช้ที่เว็บไม่ได้
+            case self::USED_LINE:
+                return FbChatSlipChoice::USED_ON_LINE_TEXT;
+
+            case self::NOT_FOUND:
+                return FbChatSlipChoice::NOT_FOUND_TEXT;
+
+                // HELD = ผู้เรียกส่งกล่องเลือกไลน์/เว็บเอง (FbChatSlipChoice::choiceBox)
         }
 
         return null;
