@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Contracts\RiderDeliverable;
+use App\Exceptions\RiderJobException;
 use App\Services\DeliveryFeeCalculator;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -362,9 +363,10 @@ class RiderJob extends Model
     /**
      * ยอดที่ต้องกันไว้ในวอลเลตของผู้ใช้ (ในฐานะไรเดอร์) สำหรับนำส่งเงิน COD
      *
-     * = Σ (cod_amount − rider_earnings) ของงาน COD ที่ยังไม่เคลียร์เงิน ทั้งงานที่ยังวิ่งอยู่ (accepted → delivered)
+     * = Σ codCreditRequired() ของงาน COD ที่ยังไม่เคลียร์เงิน ทั้งงานที่ยังวิ่งอยู่ (accepted → delivered)
      *   และงานที่ส่งเสร็จแล้วแต่หักวอลเลตไม่ได้ (completed, cod_settled_at IS NULL)
      * ใช้กันถอน/โอนเงินออกระหว่างที่ไรเดอร์ถือเงินสดของลูกค้า — 0 = ไม่มีภาระ (ผู้ใช้ทั่วไปได้ 0 เสมอ)
+     * สูตรต่องานเดียวกับตอนรับงาน/เสนองาน/รายการงาน และตอนหักเงินจริง (RiderEarningService::settle)
      */
     public static function codReserveForUser(int $userId): float
     {
@@ -379,11 +381,9 @@ class RiderJob extends Model
             ->where('cod_amount', '>', 0)
             ->whereNull('cod_settled_at')
             ->whereIn('status', array_merge(self::ACTIVE_STATUSES, ['delivered', 'completed']))
-            ->get(['cod_amount', 'rider_earnings']);
+            ->get(['id', 'cod_amount', 'rider_earnings', 'shop_bonus', 'source_type', 'source_id']);
 
-        return round((float) $rows->sum(
-            fn (self $job) => max(0.0, (float) $job->cod_amount - (float) $job->rider_earnings)
-        ), 2);
+        return round((float) $rows->sum(fn (self $job) => $job->codCreditRequired()), 2);
     }
 
     /**
@@ -391,12 +391,105 @@ class RiderJob extends Model
      */
     public static function riderHasUnsettledCod(int $riderId): bool
     {
+        return static::ridersWithUnsettledCod([$riderId]) !== [];
+    }
+
+    /**
+     * ไรเดอร์ในรายการที่มีงาน COD ส่งเสร็จแล้วแต่ยังนำส่งเงินไม่ได้ (ค้นครั้งเดียวสำหรับหลายคน — ใช้ตอนเสนองาน)
+     *
+     * @param  array<int, int>  $riderIds
+     * @return array<int, int> rider_id ที่ติดค้าง
+     */
+    public static function ridersWithUnsettledCod(array $riderIds): array
+    {
+        $riderIds = array_values(array_unique(array_map('intval', $riderIds)));
+        if ($riderIds === []) {
+            return [];
+        }
+
         return static::query()
-            ->where('rider_id', $riderId)
+            ->whereIn('rider_id', $riderIds)
             ->where('status', 'completed')
             ->where('cod_amount', '>', 0)
             ->whereNull('cod_settled_at')
-            ->exists();
+            ->distinct()
+            ->pluck('rider_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
+    /**
+     * โบนัสจากร้านของงานนี้ที่ไรเดอร์ได้ (ไรเดอร์รอบ 2)
+     *
+     * ใช้ rider_jobs.shop_bonus ที่คัดลอกจากออเดอร์ตอนสร้างงาน — ถ้างานไม่มีค่า (สร้างก่อนเลน pricing คัดลอก)
+     * ใช้ rider_bonus_amount ที่ล็อกไว้บนออเดอร์แบบเงินพัก (ยอดเดียวกับที่หักจากรายได้ร้านตอนแบ่งเงิน)
+     * RiderEarningService::bonusFor() เรียกตัวนี้ → ยอดเดียวกับที่จ่ายจริงตอนเคลียร์เงิน
+     */
+    public function riderShopBonus(): float
+    {
+        $bonus = round(max(0.0, (float) $this->shop_bonus), 2);
+        if ($bonus > 0) {
+            return $bonus;
+        }
+
+        try {
+            $source = $this->deliverableSource();
+        } catch (\Throwable) {
+            return 0.0;
+        }
+
+        if ($source instanceof Model && (bool) $source->getAttribute('settlement_deferred')) {
+            return round(max(0.0, (float) $source->getAttribute('rider_bonus_amount')), 2);
+        }
+
+        return 0.0;
+    }
+
+    /**
+     * วงเงินในวอลเลตที่ไรเดอร์ต้องมีเพื่อถืองาน COD นี้ = เงินที่ต้องนำส่งคืนระบบตอนเคลียร์เงิน
+     *
+     * = cod_amount − rider_earnings − โบนัสร้าน (ไม่ต่ำกว่า 0) · งานที่ไม่เก็บเงินปลายทาง = 0
+     * (ตรงกับ $net ใน RiderEarningService::settle)
+     */
+    public function codCreditRequired(): float
+    {
+        $cod = round((float) $this->cod_amount, 2);
+        if ($cod <= 0) {
+            return 0.0;
+        }
+
+        return round(max(0.0, $cod - (float) $this->rider_earnings - $this->riderShopBonus()), 2);
+    }
+
+    /**
+     * ตรวจวงเงิน COD ของไรเดอร์สำหรับงานนี้ — ฟังก์ชันเดียวที่ใช้ทั้งตอนรับงาน/แอดมินมอบหมาย (RiderJobService),
+     * ตอนเสนองาน/ล็อกเรียก และรายการงานที่รอรับ (RiderDispatchService)
+     *
+     * กติกา: งานไม่เก็บเงินปลายทาง = ผ่านเสมอ · ยังมีเงิน COD งานก่อนที่นำส่งไม่ได้ = ไม่ผ่าน ·
+     * ยอดวอลเลตต้อง ≥ codCreditRequired()
+     *
+     * @param  float  $walletBalance  ยอดวอลเลตไรเดอร์ (ตอนรับงานต้องอ่านแบบล็อกแถววอลเลต)
+     * @param  bool  $hasUnsettledCod  ผลของ riderHasUnsettledCod()/ridersWithUnsettledCod()
+     * @return RiderJobException|null null = ผ่าน · ไม่ผ่าน = exception ที่ผู้เรียก throw ได้ทันที
+     */
+    public function codCreditProblem(float $walletBalance, bool $hasUnsettledCod): ?RiderJobException
+    {
+        if (round((float) $this->cod_amount, 2) <= 0) {
+            return null;
+        }
+
+        if ($hasUnsettledCod) {
+            return RiderJobException::unsettledCod();
+        }
+
+        $required = $this->codCreditRequired();
+        if ($required <= 0) {
+            return null;
+        }
+
+        $available = round($walletBalance, 2);
+
+        return $available < $required ? RiderJobException::insufficientCodCredit($required, $available) : null;
     }
 
     // =====================================================

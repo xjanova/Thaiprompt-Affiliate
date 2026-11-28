@@ -47,7 +47,9 @@ class RiderJobService
      * (2026-10-13) ไรเดอร์รับงานได้ผ่านแอปเท่านั้น — หน้าเว็บ/LINE ถูกปิดที่ช่องทางของตัวเอง, API บังคับ X-App-Build ≥ rider.min_app_build
      * ด่าน eKYC อยู่ใน Rider::onlineBlockReason → ยังไม่ยืนยันตัวตน = 422 KYC_REQUIRED ทุกช่องทาง
      *
-     * @throws RiderJobException JOB_TAKEN|NOT_ELIGIBLE|KYC_REQUIRED|HAS_ACTIVE_JOB|INSUFFICIENT_COD_CREDIT|SELF_ORDER
+     * ออเดอร์ต้นทางถูกยกเลิก/คืนเงินแล้ว → 409 SOURCE_NOT_DISPATCHABLE (ตรวจหลังล็อกแถวออเดอร์)
+     *
+     * @throws RiderJobException JOB_TAKEN|NOT_ELIGIBLE|KYC_REQUIRED|HAS_ACTIVE_JOB|INSUFFICIENT_COD_CREDIT|SELF_ORDER|SOURCE_NOT_DISPATCHABLE
      */
     public function accept(RiderJob $job, Rider $rider): RiderJob
     {
@@ -104,6 +106,14 @@ class RiderJobService
             }
 
             $this->assertCodCredit($job, $lockedRider);
+
+            // ออเดอร์ต้นทางถูกยกเลิก/คืนเงินไปแล้ว (เช่น ยกเลิกพร้อมกับที่ไรเดอร์กดรับ หรือปิดงานค้างไม่สำเร็จ)
+            // → ห้ามรับงาน ไม่งั้นไรเดอร์วิ่งไปรับของของออเดอร์ที่คืนเงินผู้ซื้อแล้ว
+            if ($this->sourceClosedLocked($job)) {
+                Log::warning('RiderJob: accept refused, source order closed', ['job_id' => $job->id, 'rider_id' => $lockedRider->id]);
+
+                throw RiderJobException::sourceClosed();
+            }
 
             $attempts = $job->dispatch_attempts ?? [];
             $marked = false;
@@ -1243,38 +1253,62 @@ class RiderJobService
     }
 
     /**
-     * งาน COD: วอลเลตไรเดอร์ต้องมี ≥ cod_amount − rider_earnings (เงินที่ต้องนำส่งคืนระบบ)
+     * งาน COD: ตรวจวงเงินด้วยกติกาชุดเดียว RiderJob::codCreditProblem() (ใช้ร่วมกับการเสนองาน/รายการงาน)
      *
-     * และต้องไม่มีงาน COD เก่าที่ส่งแล้วแต่ยังนำส่งเงินไม่ได้ (cod_settled_at ว่าง) —
-     * กันไรเดอร์ที่ถอน/ใช้เงินจนหักไม่ได้ รับงานเก็บเงินสดเพิ่มไปเรื่อยๆ
+     * - ต้องไม่มีงาน COD เก่าที่ส่งแล้วแต่ยังนำส่งเงินไม่ได้ (cod_settled_at ว่าง)
+     * - วอลเลต ≥ cod_amount − rider_earnings − โบนัสร้าน (ตรงกับสูตรตอนเคลียร์เงินจริง)
+     * ตรงนี้อ่านยอดวอลเลตแบบล็อกแถว กันไรเดอร์ถอนเงินระหว่างเช็ค (เรียกภายใน DB::transaction เสมอ)
      */
     private function assertCodCredit(RiderJob $job, Rider $rider): void
     {
-        $cod = round((float) $job->cod_amount, 2);
-        if ($cod <= 0) {
+        if (round((float) $job->cod_amount, 2) <= 0) {
             return;
         }
 
-        if (RiderJob::riderHasUnsettledCod((int) $rider->id)) {
-            throw new RiderJobException(
-                RiderJobException::INSUFFICIENT_COD_CREDIT,
-                'คุณยังมีเงินเก็บปลายทางจากงานก่อนที่ยังไม่ได้นำส่งเข้าระบบ กรุณาเติมเงินเข้าวอลเลตให้พอก่อนรับงานเก็บเงินปลายทางใหม่',
-                403,
-                ['unsettled_cod' => true]
-            );
+        $hasUnsettled = RiderJob::riderHasUnsettledCod((int) $rider->id);
+
+        // ล็อกแถววอลเลตเฉพาะเมื่อต้องใช้ยอด (งาน COD ที่ต้องนำส่งเงินคืนระบบ)
+        $available = ! $hasUnsettled && $job->codCreditRequired() > 0
+            ? round((float) (Wallet::where('user_id', $rider->user_id)->lockForUpdate()->value('balance') ?? 0), 2)
+            : 0.0;
+
+        if ($problem = $job->codCreditProblem($available, $hasUnsettled)) {
+            throw $problem;
+        }
+    }
+
+    /**
+     * ออเดอร์ต้นทางถูกยกเลิก/คืนเงินแล้วหรือไม่ (อ่านแบบล็อกแถวออเดอร์ — เรียกภายใน DB::transaction)
+     *
+     * ลำดับล็อก ออเดอร์ → งาน เดียวกับทางยกเลิกออเดอร์ (ล็อกออเดอร์แล้ว cancelJobsForSource)
+     * → ยกเลิกที่ commit ก่อน = รับงานไม่ได้ · รับงานก่อน = ทางยกเลิกเห็นงาน accepted แล้วยกเลิกตามปกติ
+     *
+     * ออเดอร์กำหนด hook เสริม riderSourceClosed(): bool ได้ · ไม่มี hook → ดู status/order_status = cancelled|refunded
+     * หรือ payment_status = refunded · หาแถวออเดอร์ไม่เจอ (ถูกลบ) = ปิดแล้ว
+     */
+    private function sourceClosedLocked(RiderJob $job): bool
+    {
+        $source = $job->deliverableSource();
+        if (! $source instanceof \Illuminate\Database\Eloquent\Model) {
+            return false; // งานที่ไม่มีออเดอร์ต้นทาง (เช่น แอดมินสร้างเอง)
         }
 
-        // หักทั้งค่าส่งและโบนัสร้าน ให้ตรงกับสูตรตอนเคลียร์เงินจริง (settle)
-        $required = round($cod - (float) $job->rider_earnings - $this->earnings->bonusFor($job), 2);
-        if ($required <= 0) {
-            return;
+        $locked = $source->newQuery()->whereKey($source->getKey())->lockForUpdate()->first();
+        if (! $locked) {
+            return true;
         }
 
-        // ล็อกแถววอลเล็ตกันไรเดอร์ถอนเงินระหว่างเช็ค (เรียกภายใน DB::transaction เสมอ)
-        $available = round((float) (Wallet::where('user_id', $rider->user_id)->lockForUpdate()->value('balance') ?? 0), 2);
-        if ($available < $required) {
-            throw RiderJobException::insufficientCodCredit($required, $available);
+        if (method_exists($locked, 'riderSourceClosed')) {
+            return (bool) $locked->riderSourceClosed();
         }
+
+        foreach (['status', 'order_status'] as $column) {
+            if (in_array($locked->getAttribute($column), ['cancelled', 'refunded'], true)) {
+                return true;
+            }
+        }
+
+        return $locked->getAttribute('payment_status') === 'refunded';
     }
 
     /**
