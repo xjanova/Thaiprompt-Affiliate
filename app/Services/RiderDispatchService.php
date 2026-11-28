@@ -11,8 +11,10 @@ use App\Models\RiderJob;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Services\Marketplace\MarketTimeouts;
+use Illuminate\Database\DetectsConcurrencyErrors;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -258,7 +260,45 @@ class RiderDispatchService
                     'job_id' => $job->id,
                     'code' => $e->errorCode,
                 ]);
+            } catch (QueryException $e) {
+                // deadlock/lock wait timeout ระหว่างอยู่ใน transaction ของผู้เรียก (เช่น Order::cancel ที่ล็อกออเดอร์ไว้)
+                // = MySQL ย้อน transaction ทั้งก้อนไปแล้ว ล็อกออเดอร์หลุด → ห้ามกลืน ต้องโยนต่อให้ยกเลิกออเดอร์ล้มทั้งก้อน
+                static::rethrowIfTransactionAborted($e);
+
+                // error อื่น: transaction ย่อยของงานนี้ย้อนแค่ savepoint ของตัวเอง → ข้ามงานนี้ ยกเลิกงานที่เหลือต่อได้
+                Log::error('RiderDispatch: cancel job for source failed (query)', [
+                    'job_id' => $job->id,
+                    'error' => $e->getMessage(),
+                ]);
             }
+        }
+    }
+
+    /**
+     * โยน exception ต่อ ถ้าเป็น deadlock/lock wait timeout ขณะอยู่ใน transaction ที่เปิดค้างไว้
+     *
+     * MySQL ย้อน transaction ทั้งก้อนเมื่อ deadlock (Laravel ไม่ย้อน savepoint ให้ในกรณีนี้)
+     * → ถ้าผู้เรียกกลืน exception แล้วทำงานต่อ คำสั่งที่เหลือจะวิ่งแบบ autocommit นอกล็อก (ข้อมูลครึ่งๆ กลางๆ)
+     * ใช้ใน catch ของผู้เรียก cancelJobsForSource ทุกที่ก่อน log แล้วไปต่อ
+     */
+    public static function rethrowIfTransactionAborted(\Throwable $e): void
+    {
+        if (DB::transactionLevel() === 0) {
+            return; // ไม่มี transaction ของผู้เรียก → transaction ของงานนั้นย้อนเองแล้ว ข้ามได้ปลอดภัย
+        }
+
+        $detector = new class
+        {
+            use DetectsConcurrencyErrors;
+
+            public function check(\Throwable $e): bool
+            {
+                return $this->causedByConcurrencyError($e);
+            }
+        };
+
+        if ($detector->check($e)) {
+            throw $e;
         }
     }
 
@@ -354,16 +394,24 @@ class RiderDispatchService
         $radiusKm ??= (float) ($job->dispatch_radius_km ?: $this->config->floatSetting('rider.offer_radius_km'));
         $timeout = max(30, $this->config->intSetting('rider.offer_timeout_seconds'));
 
-        $attempted = $job->notifiedRiderIds();
-        $next = $this->findEligibleRiders($job, $radiusKm)
-            ->first(fn (Rider $r) => ! in_array((int) $r->id, $attempted, true));
+        /** @var Rider|null $next */
+        $next = null;
 
-        $offered = DB::transaction(function () use ($job, $next, $radiusKm, $timeout) {
+        $offered = DB::transaction(function () use ($job, &$next, $radiusKm, $timeout) {
             /** @var RiderJob|null $locked */
             $locked = RiderJob::whereKey($job->id)->lockForUpdate()->first();
             if (! $locked || ! $locked->isOpen()) {
                 return false;
             }
+
+            // มีข้อเสนอที่ยังไม่หมดเวลาอยู่ (อีกคำขอเพิ่งเสนอไป) → ไม่ทับข้อเสนอของไรเดอร์คนนั้น
+            if ($locked->hasPendingOffer()) {
+                return false;
+            }
+
+            // เลือกไรเดอร์คนถัดไปจากประวัติที่อ่านแบบล็อก (คืนงาน/ปฏิเสธ/หมดเวลา/เคยเสนอแล้ว)
+            // → 2 คำขอพร้อมกัน (ปฏิเสธ + หมดเวลา + sweep) ไม่เสนอไรเดอร์คนเดิมซ้ำ หรือเสนอทับกัน
+            $next = $this->findEligibleRiders($locked, $radiusKm, 1, $locked->notifiedRiderIds())->first();
 
             $locked->fill([
                 'dispatch_type' => $locked->dispatch_type === 'manual_needed' ? 'manual_needed' : 'cascade',
@@ -423,15 +471,29 @@ class RiderDispatchService
             return;
         }
 
-        if ($job->current_offer_rider_id) {
-            $job->recordOfferResponse((int) $job->current_offer_rider_id, 'expired');
-        }
+        // ตรวจซ้ำ + บันทึก "หมดเวลา" ใต้ล็อกแถวงาน (ไรเดอร์อาจเพิ่งกดรับ/ปฏิเสธ หรือมีข้อเสนอใหม่พอดี)
+        $expired = DB::transaction(function () use ($job) {
+            /** @var RiderJob|null $locked */
+            $locked = RiderJob::whereKey($job->id)->lockForUpdate()->first();
+            if (! $locked || ! $locked->isOpen() || $locked->dispatch_type !== 'cascade' || ! $locked->isOfferExpired()) {
+                return false;
+            }
 
-        $this->cascadeOffer($job->fresh());
+            $this->markOfferResponseLocked($locked, $locked->current_offer_rider_id ? (int) $locked->current_offer_rider_id : null, 'expired');
+
+            return true;
+        });
+
+        if ($expired) {
+            $this->cascadeOffer($job->fresh());
+        }
     }
 
     /**
      * ไรเดอร์ปฏิเสธงาน (จากปุ่มในแอปหรือ LINE postback)
+     *
+     * อ่าน/เขียนประวัติข้อเสนอ (dispatch_attempts) ใต้ล็อกแถวงาน — ปฏิเสธพร้อมกันหลายคนไม่ทับประวัติกัน
+     * แล้วเลือกไรเดอร์คนถัดไปใน cascadeOffer (ใต้ล็อกอีกรอบ)
      */
     public function handleRiderReject(RiderJob $job, Rider $rider): void
     {
@@ -440,7 +502,7 @@ class RiderDispatchService
             return;
         }
 
-        // ไรเดอร์รอบ 2 (social): ไรเดอร์ที่ผู้ซื้อล็อกเรียกปฏิเสธ → เลิกล็อกแล้วกระจายปกติทันที
+        // ไรเดอร์รอบ 2 (social): ไรเดอร์ที่ผู้ซื้อล็อกเรียกปฏิเสธ → เลิกล็อกแถวงานแล้วกระจายปกติทันที (endBuyerLock ล็อกแถวเอง)
         if ($job->dispatch_type === 'locked' && (int) $job->preferred_rider_id === (int) $rider->id) {
             $this->endBuyerLock($job, 'rejected');
             $this->dispatch($job->fresh());
@@ -448,19 +510,68 @@ class RiderDispatchService
             return;
         }
 
-        if ($job->dispatch_type === 'cascade' && (int) $job->current_offer_rider_id === (int) $rider->id) {
-            $job->recordOfferResponse((int) $rider->id, 'rejected');
-            $this->cascadeOffer($job->fresh());
+        $outcome = DB::transaction(function () use ($job, $rider) {
+            /** @var RiderJob|null $locked */
+            $locked = RiderJob::whereKey($job->id)->lockForUpdate()->first();
+            if (! $locked || ! $locked->isOpen()) {
+                return null;
+            }
 
-            return;
+            // cascade: ข้อเสนอปัจจุบันเป็นของไรเดอร์คนนี้ → ปิดข้อเสนอ แล้วเสนอคนถัดไป
+            if ($locked->dispatch_type === 'cascade' && (int) $locked->current_offer_rider_id === (int) $rider->id) {
+                $this->markOfferResponseLocked($locked, (int) $rider->id, 'rejected');
+
+                return 'cascade';
+            }
+
+            // broadcast: จดไว้ว่าไม่สนใจ (ไม่แจ้งซ้ำรอบขยายรัศมี + ไม่แสดงในรายการงานที่รอรับ) — กดซ้ำไม่จดซ้ำ
+            $attempts = $locked->dispatch_attempts ?? [];
+            foreach ($attempts as $attempt) {
+                if ((int) ($attempt['rider_id'] ?? 0) === (int) $rider->id && ($attempt['status'] ?? null) === 'rejected') {
+                    return 'noted';
+                }
+            }
+
+            $attempts[] = ['rider_id' => (int) $rider->id, 'status' => 'rejected', 'responded_at' => now()->toIso8601String()];
+            $locked->forceFill(['dispatch_attempts' => $attempts])->save();
+
+            return 'noted';
+        });
+
+        if ($outcome === 'cascade') {
+            $this->cascadeOffer($job->fresh());
         }
 
-        // broadcast: จดไว้ว่าไม่สนใจ (ไม่แจ้งซ้ำรอบขยายรัศมี)
-        $attempts = $job->dispatch_attempts ?? [];
-        $attempts[] = ['rider_id' => (int) $rider->id, 'status' => 'rejected', 'responded_at' => now()->toIso8601String()];
-        RiderJob::whereKey($job->id)->open()->update(['dispatch_attempts' => json_encode($attempts)]);
+        if ($outcome !== null) {
+            Log::info('RiderDispatch: rider rejected job', ['job_id' => $job->id, 'rider_id' => $rider->id]);
+        }
+    }
 
-        Log::info('RiderDispatch: rider rejected job', ['job_id' => $job->id, 'rider_id' => $rider->id]);
+    /**
+     * บันทึกผลข้อเสนอ (rejected/expired) ของไรเดอร์ + ปิดข้อเสนอปัจจุบัน — ต้องเรียกกับแถวที่ล็อกแล้วเท่านั้น
+     *
+     * @param  int|null  $riderId  ไรเดอร์เจ้าของข้อเสนอ (null = ปิดข้อเสนออย่างเดียว)
+     */
+    private function markOfferResponseLocked(RiderJob $locked, ?int $riderId, string $status): void
+    {
+        $attempts = $locked->dispatch_attempts ?? [];
+
+        if ($riderId !== null) {
+            foreach ($attempts as &$attempt) {
+                if ((int) ($attempt['rider_id'] ?? 0) === $riderId && ($attempt['status'] ?? null) === 'pending') {
+                    $attempt['status'] = $status;
+                    $attempt['responded_at'] = now()->toIso8601String();
+                    break;
+                }
+            }
+            unset($attempt);
+        }
+
+        $locked->forceFill([
+            'dispatch_attempts' => $attempts,
+            'current_offer_rider_id' => null,
+            'offer_expires_at' => null,
+        ])->save();
     }
 
     /**
@@ -485,8 +596,10 @@ class RiderDispatchService
         $lngDelta = $maxRadius / (111.0 * max(0.1, cos(deg2rad($lat))));
 
         $walletBalance = $rider->walletBalance();
+        $hasUnsettledCod = RiderJob::riderHasUnsettledCod((int) $rider->id);
+        $riderId = (int) $rider->id;
 
-        $jobs = RiderJob::query()
+        $query = RiderJob::query()
             ->open()
             ->whereBetween('pickup_latitude', [$lat - $latDelta, $lat + $latDelta])
             ->whereBetween('pickup_longitude', [$lng - $lngDelta, $lng + $lngDelta])
@@ -498,11 +611,24 @@ class RiderDispatchService
             })
             // ไรเดอร์รอบ 2 (social): งานที่ผู้ซื้อล็อกเรียกไรเดอร์คนอื่น → ไม่เห็นจนหมดเวลาสิทธิ์
             ->where(fn ($q) => $q->whereNull('preferred_until')->orWhere('preferred_until', '<=', now())->orWhere('preferred_rider_id', $rider->id))
-            ->orderBy('created_at')
-            ->limit(200)
-            ->get();
+            // งานที่ไรเดอร์คนนี้เคยคืน/กดปฏิเสธ → กรองใน SQL ก่อน limit (เดิมกรองใน PHP หลังตัด 200 แถว
+            // → ไรเดอร์ที่ปฏิเสธงานใกล้ๆ ไว้เยอะ เห็นรายการว่างทั้งที่ยังมีงานอื่นในรัศมี)
+            ->where(fn ($q) => $q->whereNull('dispatch_attempts')->orWhere(fn ($q2) => $q2
+                ->whereJsonDoesntContain('dispatch_attempts', ['rider_id' => $riderId, 'status' => 'released'])
+                ->whereJsonDoesntContain('dispatch_attempts', ['rider_id' => $riderId, 'status' => 'rejected'])));
 
-        $filtered = $jobs->filter(function (RiderJob $job) use ($rider, $lat, $lng, $walletBalance) {
+        // งาน COD ที่วงเงินไม่พอแน่นอน (ยังค้างนำส่งเงินงานก่อน) → ไม่ต้องดึงมา
+        if ($hasUnsettledCod) {
+            $query->where(fn ($q) => $q->whereNull('cod_amount')->orWhere('cod_amount', '<=', 0));
+        }
+
+        // เรียงจากใกล้ไรเดอร์ที่สุดใน SQL ก่อน limit (ระยะประมาณแบบระนาบ — ระยะจริงคำนวณด้านล่าง)
+        $this->orderByApproxDistance($query, 'pickup_latitude', 'pickup_longitude', $lat, $lng);
+
+        $jobs = $query->orderBy('id')->limit(200)->get();
+
+        $filtered = $jobs->filter(function (RiderJob $job) use ($rider, $lat, $lng, $walletBalance, $hasUnsettledCod) {
+            // ชั้นกันซ้ำ: ข้อมูลเก่าที่ rider_id ใน JSON เป็นข้อความ (SQL ด้านบนเทียบเป็นตัวเลข)
             if (in_array((int) $rider->id, $job->releasedRiderIds(), true)) {
                 return false;
             }
@@ -517,8 +643,8 @@ class RiderDispatchService
                 return false;
             }
 
-            $required = round((float) $job->cod_amount - (float) $job->rider_earnings, 2);
-            if ((float) $job->cod_amount > 0 && $required > 0 && $walletBalance < $required) {
+            // กติกาวงเงิน COD ชุดเดียวกับตอนกดรับงาน (RiderJob::codCreditProblem)
+            if ($job->codCreditProblem($walletBalance, $hasUnsettledCod) !== null) {
                 return false;
             }
 
@@ -747,9 +873,14 @@ class RiderDispatchService
     /**
      * ไรเดอร์ที่เข้าเงื่อนไขรับงานนี้ เรียงจากใกล้จุดรับของที่สุด
      *
+     * ไรเดอร์ที่คืน/ปฏิเสธ/ปล่อยข้อเสนอหมดเวลา + $excludeRiderIds กรองใน SQL และเรียงตามระยะใน SQL ก่อนตัด 300 แถว
+     * (เดิมเรียงใน PHP หลังตัด → ไรเดอร์หนาแน่นเกิน 300 คนในกรอบ คนที่ใกล้ที่สุดอาจหลุด)
+     * ส่งงานที่ล็อกแถวแล้วมา = ประวัติการปฏิเสธเป็นค่าล่าสุด (cascadeOffer)
+     *
+     * @param  array<int, int>  $excludeRiderIds  ไรเดอร์ที่ไม่ต้องการเพิ่ม (เช่น เคยเสนอแล้ว)
      * @return \Illuminate\Support\Collection<int, Rider>
      */
-    public function findEligibleRiders(RiderJob $job, float $radiusKm, int $limit = 30)
+    public function findEligibleRiders(RiderJob $job, float $radiusKm, int $limit = 30, array $excludeRiderIds = [])
     {
         if ($job->pickup_latitude === null || $job->pickup_longitude === null) {
             return collect();
@@ -763,13 +894,14 @@ class RiderDispatchService
         $latDelta = $radiusKm / 111.0;
         $lngDelta = $radiusKm / (111.0 * max(0.1, cos(deg2rad($lat))));
 
-        $excludeRiderIds = array_values(array_unique(array_merge(
+        $excludeRiderIds = array_values(array_unique(array_map('intval', array_merge(
+            $excludeRiderIds,
             $job->releasedRiderIds(),
             $this->rejectedRiderIds($job)
-        )));
+        ))));
         $partyUserIds = $job->partyUserIds();
 
-        $riders = Rider::query()
+        $riderQuery = Rider::query()
             ->availableForDelivery($this->config)
             ->whereBetween('last_latitude', [$lat - $latDelta, $lat + $latDelta])
             ->whereBetween('last_longitude', [$lng - $lngDelta, $lng + $lngDelta])
@@ -782,22 +914,29 @@ class RiderDispatchService
                     ->whereColumn('active_jobs.rider_id', 'riders.id')
                     ->whereIn('active_jobs.status', RiderJob::ACTIVE_STATUSES)
                     ->whereNull('active_jobs.deleted_at');
-            })
-            ->limit(300)
-            ->get();
+            });
+
+        $this->orderByApproxDistance($riderQuery, 'last_latitude', 'last_longitude', $lat, $lng);
+
+        $riders = $riderQuery->orderBy('riders.id')->limit(300)->get();
 
         if ($riders->isEmpty()) {
             return collect();
         }
 
-        // วงเงิน COD
-        $codRequired = round((float) $job->cod_amount - (float) $job->rider_earnings, 2);
+        // วงเงิน COD — กติกาเดียวกับตอนกดรับงาน (RiderJob::codCreditProblem) ดึงยอดวอลเลต/งานค้างนำส่งครั้งเดียวทั้งชุด
+        $isCod = round((float) $job->cod_amount, 2) > 0;
         $balances = [];
-        if ((float) $job->cod_amount > 0 && $codRequired > 0) {
-            $balances = Wallet::whereIn('user_id', $riders->pluck('user_id')->all())
-                ->pluck('balance', 'user_id')
-                ->map(fn ($b) => (float) $b)
-                ->all();
+        $unsettled = [];
+        if ($isCod) {
+            $unsettled = array_flip(RiderJob::ridersWithUnsettledCod($riders->pluck('id')->all()));
+
+            if ($job->codCreditRequired() > 0) {
+                $balances = Wallet::whereIn('user_id', $riders->pluck('user_id')->all())
+                    ->pluck('balance', 'user_id')
+                    ->map(fn ($b) => (float) $b)
+                    ->all();
+            }
         }
 
         return $riders
@@ -811,7 +950,7 @@ class RiderDispatchService
 
                 return $rider;
             })
-            ->filter(function (Rider $rider) use ($radiusKm, $job, $codRequired, $balances) {
+            ->filter(function (Rider $rider) use ($radiusKm, $job, $isCod, $balances, $unsettled) {
                 if ($rider->getAttribute('distance_to_pickup_km') > $radiusKm) {
                     return false;
                 }
@@ -825,7 +964,7 @@ class RiderDispatchService
                     return false;
                 }
 
-                if ((float) $job->cod_amount > 0 && $codRequired > 0 && ($balances[$rider->user_id] ?? 0.0) < $codRequired) {
+                if ($isCod && $job->codCreditProblem($balances[$rider->user_id] ?? 0.0, isset($unsettled[(int) $rider->id])) !== null) {
                     return false;
                 }
 
@@ -1067,12 +1206,29 @@ class RiderDispatchService
             return null;
         }
 
-        $codRequired = round((float) $job->cod_amount - (float) $job->rider_earnings, 2);
-        if ((float) $job->cod_amount > 0 && $codRequired > 0 && $rider->walletBalance() < $codRequired) {
+        // วงเงิน COD — กติกาเดียวกับตอนกดรับงาน
+        if (round((float) $job->cod_amount, 2) > 0
+            && $job->codCreditProblem($rider->walletBalance(), RiderJob::riderHasUnsettledCod((int) $rider->id)) !== null) {
             return null;
         }
 
         return $rider;
+    }
+
+    /**
+     * เรียงผลค้นตามระยะประมาณจากจุด ($lat, $lng) ใน SQL (ระยะระนาบยกกำลังสอง ปรับลองจิจูดด้วย cos ของละติจูด)
+     *
+     * ใช้แค่จัดลำดับก่อน limit ให้ได้แถวที่ใกล้ที่สุด — ระยะจริง (haversine) ยังคำนวณใน PHP เหมือนเดิม
+     * ใช้แค่ + − × จึงไม่ผูกกับฟังก์ชันเฉพาะของ MySQL
+     */
+    private function orderByApproxDistance($query, string $latColumn, string $lngColumn, float $lat, float $lng): void
+    {
+        $lngScale = round(cos(deg2rad($lat)) ** 2, 8);
+
+        $query->orderByRaw(
+            "(({$latColumn} - ?) * ({$latColumn} - ?)) + (({$lngColumn} - ?) * ({$lngColumn} - ?) * ?)",
+            [$lat, $lat, $lng, $lng, $lngScale]
+        );
     }
 
     /**

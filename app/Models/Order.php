@@ -659,6 +659,9 @@ class Order extends Model implements RiderDeliverable
             try {
                 app(\App\Services\RiderDispatchService::class)->cancelJobsForSource($order, $cancelledBy, $reason);
             } catch (\Throwable $e) {
+                // deadlock = MySQL ย้อน transaction นี้ทั้งก้อนแล้ว (ล็อกออเดอร์หลุด) → ห้ามยกเลิกต่อแบบไม่มีล็อก โยนให้ล้มทั้งก้อน
+                \App\Services\RiderDispatchService::rethrowIfTransactionAborted($e);
+
                 Log::warning('Order cancel: cancel rider jobs failed', [
                     'order_id' => $order->id,
                     'error' => $e->getMessage(),
@@ -932,7 +935,7 @@ class Order extends Model implements RiderDeliverable
             }
 
             if ($fresh->stock_deducted_at !== null) {
-                $this->syncStockDeductedAt($fresh->stock_deducted_at);
+                $this->syncStockDeductedAt($fresh->stock_deducted_at, $fresh->stockDeductionsMap());
 
                 return false;
             }
@@ -950,6 +953,10 @@ class Order extends Model implements RiderDeliverable
                 ->get()
                 ->keyBy('id');
 
+            // 🧮 (2026-11-28) จดจำนวนที่ตัดจริงต่อสินค้า → คืนสต็อกตามนี้ (ไม่ใช่ตามจำนวนที่สั่ง)
+            //    stock = ลบออกจาก stock_quantity จริง · sales = บวกเข้า sales_count
+            $deductions = [];
+
             foreach ($quantities as $productId => $row) {
                 $qty = max(0, (int) $row['qty']);
                 $product = $products->get($productId);
@@ -959,9 +966,14 @@ class Order extends Model implements RiderDeliverable
 
                 if (! $product->track_inventory) {
                     Product::whereKey($productId)->update(['sales_count' => DB::raw('sales_count + '.$qty)]);
+                    $deductions[(string) $productId] = ['stock' => 0, 'sales' => $qty];
 
                     continue;
                 }
+
+                // แถวสินค้าล็อกอยู่ → ค่าที่อ่านได้คือค่าจริง ณ ตอนตัด
+                $stockBefore = (int) $product->stock_quantity;
+                $deductions[(string) $productId] = ['stock' => $qty, 'sales' => $qty];
 
                 $affected = Product::whereKey($productId)
                     ->where('stock_quantity', '>=', $qty)
@@ -985,11 +997,13 @@ class Order extends Model implements RiderDeliverable
                         'stock_quantity' => DB::raw('GREATEST(stock_quantity - '.$qty.', 0)'),
                         'sales_count' => DB::raw('sales_count + '.$qty),
                     ]);
+                    // ตัดได้จริงเท่าที่มี (เหลือ 0) — คืนทีหลังต้องคืนเท่านี้ ไม่ใช่เท่าที่สั่ง
+                    $deductions[(string) $productId]['stock'] = max(0, min($qty, $stockBefore));
                     Log::warning('Order stock oversold after payment', [
                         'order_id' => $fresh->id,
                         'product_id' => $productId,
                         'ordered_qty' => $qty,
-                        'stock_before' => (int) $product->stock_quantity,
+                        'stock_before' => $stockBefore,
                     ]);
                 }
 
@@ -1001,8 +1015,11 @@ class Order extends Model implements RiderDeliverable
 
             $now = now();
             // update ระดับ query: ไม่ยิง model event (ไม่ต้องแจ้งเตือนใคร)
-            static::whereKey($fresh->id)->update(['stock_deducted_at' => $now]);
-            $this->syncStockDeductedAt($now);
+            static::whereKey($fresh->id)->update([
+                'stock_deducted_at' => $now,
+                'stock_deductions' => json_encode((object) $deductions),
+            ]);
+            $this->syncStockDeductedAt($now, $deductions);
 
             return true;
         });
@@ -1021,54 +1038,113 @@ class Order extends Model implements RiderDeliverable
                 return false;
             }
 
-            $quantities = OrderItem::where('order_id', $fresh->id)
-                ->get(['product_id', 'quantity'])
-                ->groupBy('product_id')
-                ->map(fn ($rows) => (int) $rows->sum('quantity'));
+            // 🧮 (2026-11-28) คืนเท่าที่ตัดไปจริง (stock_deductions) — เดิมคืนตามจำนวนที่สั่งทุกรายการ
+            //    → ขายเกินแล้วตัดเหลือ 0 / รายการที่ยกเลิกก่อนตัด / ร้านเปลี่ยนการนับสต็อกระหว่างทาง = สต็อกบวมเกินของจริง
+            $recorded = $fresh->stockDeductionsMap();
+            if ($recorded !== null) {
+                $plan = $recorded;
+            } else {
+                // ออเดอร์ที่ตัดก่อนมีคอลัมน์นี้: ใช้เงื่อนไขเดียวกับตอนตัด (ข้ามรายการที่ยกเลิก/คืนเงิน)
+                // และคืนสต็อกเฉพาะสินค้าที่นับสต็อก — ไม่รู้ยอดขายเกินย้อนหลัง จึงคืนตามจำนวนสั่ง
+                $plan = OrderItem::where('order_id', $fresh->id)
+                    ->whereNotIn('status', ['cancelled', 'refunded'])
+                    ->get(['product_id', 'quantity'])
+                    ->groupBy('product_id')
+                    ->map(fn ($rows) => ['stock' => null, 'sales' => (int) $rows->sum('quantity')])
+                    ->all();
+            }
 
             $products = Product::withTrashed()
-                ->whereIn('id', $quantities->keys()->all())
+                ->whereIn('id', array_keys($plan))
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->get()
                 ->keyBy('id');
 
-            foreach ($quantities as $productId => $qty) {
-                $qty = max(0, (int) $qty);
-                $product = $products->get($productId);
-                if (! $product || $qty === 0) {
+            foreach ($plan as $productId => $row) {
+                $product = $products->get((int) $productId);
+                if (! $product) {
                     continue;
                 }
 
-                $update = ['sales_count' => DB::raw('GREATEST(sales_count - '.$qty.', 0)')];
-                if ($product->track_inventory) {
-                    $update['stock_quantity'] = DB::raw('stock_quantity + '.$qty);
+                $sales = max(0, (int) ($row['sales'] ?? 0));
+                // null = ออเดอร์เก่า → คืนตามจำนวนสั่งเฉพาะสินค้าที่นับสต็อก
+                $stock = $row['stock'] === null
+                    ? ($product->track_inventory ? $sales : 0)
+                    : max(0, (int) $row['stock']);
+
+                if ($sales === 0 && $stock === 0) {
+                    continue;
                 }
 
-                Product::whereKey($productId)->update($update);
+                $update = [];
+                if ($sales > 0) {
+                    $update['sales_count'] = DB::raw('GREATEST(sales_count - '.$sales.', 0)');
+                }
+                if ($stock > 0) {
+                    $update['stock_quantity'] = DB::raw('stock_quantity + '.$stock);
+                }
 
-                if ($product->track_inventory) {
-                    Product::whereKey($productId)
+                Product::whereKey($product->id)->update($update);
+
+                if ($stock > 0) {
+                    Product::whereKey($product->id)
                         ->where('stock_quantity', '>', 0)
                         ->where('stock_status', 'out_of_stock')
                         ->update(['stock_status' => 'in_stock']);
                 }
             }
 
-            static::whereKey($fresh->id)->update(['stock_deducted_at' => null]);
-            $this->syncStockDeductedAt(null);
+            static::whereKey($fresh->id)->update(['stock_deducted_at' => null, 'stock_deductions' => null]);
+            $this->syncStockDeductedAt(null, null);
 
             return true;
         });
     }
 
     /**
-     * ซิงค์ค่า stock_deducted_at ของ instance นี้โดยไม่ทำให้ model คิดว่ามีการแก้ (dirty)
+     * จำนวนที่ตัดสต็อกไปจริงต่อสินค้า (จาก stock_deductions)
+     *
+     * @return array<int|string, array{stock: int, sales: int}>|null null = ไม่มีบันทึก (ออเดอร์ก่อนมีคอลัมน์ / ยังไม่ตัด)
      */
-    private function syncStockDeductedAt($value): void
+    public function stockDeductionsMap(): ?array
+    {
+        $raw = $this->getAttributes()['stock_deductions'] ?? null;
+        if ($raw === null || $raw === '') {
+            return null;
+        }
+
+        $decoded = is_array($raw) ? $raw : json_decode((string) $raw, true);
+        if (! is_array($decoded)) {
+            return null;
+        }
+
+        $map = [];
+        foreach ($decoded as $productId => $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $map[$productId] = [
+                'stock' => max(0, (int) ($row['stock'] ?? 0)),
+                'sales' => max(0, (int) ($row['sales'] ?? 0)),
+            ];
+        }
+
+        return $map;
+    }
+
+    /**
+     * ซิงค์ค่า stock_deducted_at / stock_deductions ของ instance นี้โดยไม่ทำให้ model คิดว่ามีการแก้ (dirty)
+     *
+     * @param  array<int|string, array{stock: int, sales: int}>|null  $deductions
+     */
+    private function syncStockDeductedAt($value, ?array $deductions = null): void
     {
         $this->stock_deducted_at = $value;
         $this->syncOriginalAttribute('stock_deducted_at');
+
+        $this->attributes['stock_deductions'] = $deductions === null ? null : json_encode((object) $deductions);
+        $this->syncOriginalAttribute('stock_deductions');
     }
 
     // =====================================================

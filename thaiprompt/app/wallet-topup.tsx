@@ -73,6 +73,39 @@ const QUICK_AMOUNTS = [100, 300, 500, 1000, 2000, 5000, 10000];
 const MIN_AMOUNT = 100;
 const MAX_AMOUNT = 100000;
 
+// เช็คสถานะการชำระเงิน
+const POLL_INTERVAL_MS = 3000;
+/** server ไม่บอกเวลาหมดอายุ → รอได้นานสุดเท่านี้ */
+const DEFAULT_EXPIRY_MS = 15 * 60 * 1000;
+/** กันค่าแปลกจาก server / นาฬิกาเครื่องเพี้ยน */
+const MIN_EXPIRY_MS = 60 * 1000;
+const MAX_EXPIRY_MS = 60 * 60 * 1000;
+/** เช็คไม่ได้ติดกันครบเท่านี้ (~15 วินาที) → หยุดแล้วแสดงปุ่มลองใหม่ */
+const MAX_POLL_FAILURES = 5;
+const TERMINAL_STATUSES: string[] = ['completed', 'failed', 'cancelled', 'expired'];
+
+const parseTime = (value: unknown): number | null => {
+  if (typeof value !== 'string' || !value) return null;
+  const t = Date.parse(value);
+  return Number.isFinite(t) ? t : null;
+};
+
+/**
+ * เวลาหมดอายุของรายการ (ms): expired_at / expires_at จาก server ถ้ามี ไม่งั้น 15 นาทีจากตอนนี้
+ * บีบให้อยู่ในช่วง 1–60 นาทีจากตอนนี้ (นาฬิกาเครื่องอาจไม่ตรงกับ server — server ตัดสินสถานะจริงอยู่แล้ว)
+ */
+const resolveDeadline = (tx: PaymentTransaction, now: number = Date.now()): number => {
+  const server = parseTime(tx.expired_at) ?? parseTime(tx.expires_at);
+  if (server === null) return now + DEFAULT_EXPIRY_MS;
+  return Math.min(Math.max(server, now + MIN_EXPIRY_MS), now + MAX_EXPIRY_MS);
+};
+
+/** เวลาแบบ 24 ชม. "14:05" (ไม่พึ่ง Intl) */
+const formatClock = (ms: number): string => {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
 // Payment Steps
 type PaymentStep = 'amount' | 'method' | 'processing' | 'result';
 
@@ -228,8 +261,21 @@ export default function WalletTopupScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [loadingMethods, setLoadingMethods] = useState(false);
 
-  // Polling interval ref
-  const pollingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // สร้างรายการไม่สำเร็จ (แสดงการ์ดพร้อมปุ่มลองใหม่ในขั้นเลือกวิธีชำระ)
+  const [createError, setCreateError] = useState<string | null>(null);
+  // เช็คสถานะไม่ได้ติดกันหลายครั้ง (แสดงการ์ดพร้อมปุ่มลองใหม่ในขั้นชำระเงิน)
+  const [pollError, setPollError] = useState<string | null>(null);
+  // เวลาที่รายการ/QR หมดอายุ (ms) — จาก server ถ้ามี ไม่งั้น 15 นาทีหลังสร้าง
+  const [expiresAtMs, setExpiresAtMs] = useState<number | null>(null);
+
+  // ตัวจับเวลา polling (setTimeout ต่อกันทีละรอบ — ไม่ยิงซ้อนกันตอนเน็ตช้า)
+  const pollingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const deepLinkTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // รอบ polling ปัจจุบัน — ผลที่กลับมาจากรอบเก่า (ยกเลิก/เริ่มใหม่แล้ว) ต้องทิ้ง
+  const pollSessionRef = useRef(0);
+  const pollFailuresRef = useRef(0);
+  const deadlineRef = useRef(0);
+  const mountedRef = useRef(true);
 
   // 🪙 เติมเงินด้วยเหรียญ TPIX (แสดงเมื่อ server เปิดรับ) — ยอดเหรียญจริงออกให้ในหน้าจ่าย TPIX
   const { spot: tpixSpot, paymentsEnabled: tpixEnabled } = useTpixSpot(isAuthenticated);
@@ -241,13 +287,14 @@ export default function WalletTopupScreen() {
     setIsLoading(true);
     try {
       const response = await getWallet();
+      if (!mountedRef.current) return;
       if (response?.success && response.data) {
         setWalletBalance(response.data.balance || 0);
       }
     } catch (error) {
       console.error('Load wallet error:', error);
     } finally {
-      setIsLoading(false);
+      if (mountedRef.current) setIsLoading(false);
     }
   }, [isAuthenticated]);
 
@@ -257,6 +304,7 @@ export default function WalletTopupScreen() {
     try {
       console.log('📋 Loading deposit methods...');
       const response = await getDepositMethods();
+      if (!mountedRef.current) return;
       if (response?.success && response.methods) {
         // กรอง wallet/balance ออก - ไม่ให้ใช้ wallet เติม wallet (ป้องกัน pump เงิน)
         // PLAY-18: เติมเงินในแอปใช้ PromptPay (QR) เท่านั้น — กระเป๋าเงินแบบใช้ในระบบสำหรับสินค้า/ค่าส่ง
@@ -272,9 +320,9 @@ export default function WalletTopupScreen() {
       }
     } catch (error) {
       console.error('Load payment methods error:', error);
-      Alert.alert('เกิดข้อผิดพลาด', 'ไม่สามารถโหลดวิธีชำระเงินได้');
+      if (mountedRef.current) Alert.alert('เกิดข้อผิดพลาด', 'ไม่สามารถโหลดวิธีชำระเงินได้');
     } finally {
-      setLoadingMethods(false);
+      if (mountedRef.current) setLoadingMethods(false);
     }
   }, []);
 
@@ -282,12 +330,16 @@ export default function WalletTopupScreen() {
     loadWallet();
   }, [loadWallet]);
 
-  // Cleanup polling on unmount
+  // ออกจากหน้า → หยุด polling + ตัวจับเวลาทั้งหมด
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
-      if (pollingIntervalRef.current) {
-        clearInterval(pollingIntervalRef.current);
-      }
+      mountedRef.current = false;
+      pollSessionRef.current += 1;
+      if (pollingTimerRef.current) clearTimeout(pollingTimerRef.current);
+      if (deepLinkTimerRef.current) clearTimeout(deepLinkTimerRef.current);
+      pollingTimerRef.current = null;
+      deepLinkTimerRef.current = null;
     };
   }, []);
 
@@ -332,41 +384,48 @@ export default function WalletTopupScreen() {
 
   // เลือกวิธีชำระเงินและเริ่มทำรายการ
   const handleSelectPaymentMethod = async (method: PaymentMethod) => {
+    if (isSubmitting) return;
     setSelectedMethod(method);
     setIsSubmitting(true);
+    setCreateError(null);
 
     try {
       console.log('💳 Starting payment with method:', method.id);
       const amount = getAmount();
 
       const response = await initializeWalletTopup(amount, method.id);
+      if (!mountedRef.current) return;
 
       if (response.success && response.transaction) {
         setTransaction(response.transaction);
         setCurrentStep('processing');
 
-        // เริ่ม polling สำหรับ QR / Bank Transfer
+        // เริ่ม polling สำหรับ QR / Bank Transfer (หมดเวลาตาม expired_at จาก server หรือ 15 นาที)
         if (method.category === 'qr' || method.category === 'bank') {
-          startStatusPolling(response.transaction.transaction_id);
+          startStatusPolling(response.transaction.transaction_id, resolveDeadline(response.transaction));
         }
 
         // เปิด Deep Link สำหรับ TrueMoney หรือ wallet อื่น
         const deepLink = response.transaction.deep_link;
         if (deepLink) {
-          setTimeout(() => {
+          if (deepLinkTimerRef.current) clearTimeout(deepLinkTimerRef.current);
+          deepLinkTimerRef.current = setTimeout(() => {
+            deepLinkTimerRef.current = null;
             Linking.openURL(deepLink).catch(() => {
               console.log('Cannot open deep link');
             });
           }, 500);
         }
       } else {
-        Alert.alert('เกิดข้อผิดพลาด', response.message || 'ไม่สามารถสร้างรายการได้');
+        setCreateError(
+          isThaiText(response.message) ? response.message : 'สร้างรายการเติมเงินไม่สำเร็จ ลองใหม่อีกครั้งนะ'
+        );
       }
     } catch (error) {
       console.error('Payment error:', error);
-      Alert.alert('เกิดข้อผิดพลาด', 'ไม่สามารถทำรายการได้ กรุณาลองใหม่');
+      if (mountedRef.current) setCreateError('เชื่อมต่อไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่นะ');
     } finally {
-      setIsSubmitting(false);
+      if (mountedRef.current) setIsSubmitting(false);
     }
   };
 
@@ -381,6 +440,7 @@ export default function WalletTopupScreen() {
     setIsSubmitting(true);
     try {
       const response = await initializeWalletTopup(getAmount(), 'tpix');
+      if (!mountedRef.current) return;
       const tpix = response.success ? normalizeTpixPayment(response.transaction?.tpix) : null;
       if (tpix) {
         rememberTpixPayment(tpix);
@@ -392,62 +452,132 @@ export default function WalletTopupScreen() {
         );
       }
     } catch {
-      Alert.alert('เติมเงินด้วย TPIX ไม่สำเร็จ', 'เชื่อมต่อไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่นะ');
+      if (mountedRef.current) Alert.alert('เติมเงินด้วย TPIX ไม่สำเร็จ', 'เชื่อมต่อไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่นะ');
     } finally {
-      setIsSubmitting(false);
-      setSelectedMethod(null);
+      if (mountedRef.current) {
+        setIsSubmitting(false);
+        setSelectedMethod(null);
+      }
     }
   };
 
-  // เริ่ม polling เช็คสถานะ
-  const startStatusPolling = (transactionId: string) => {
-    console.log('🔄 Starting status polling for:', transactionId);
-
-    // Clear existing interval
-    if (pollingIntervalRef.current) {
-      clearInterval(pollingIntervalRef.current);
+  // หยุด polling (ผลของรอบที่ยังค้างอยู่จะถูกทิ้ง)
+  const stopPolling = () => {
+    pollSessionRef.current += 1;
+    if (pollingTimerRef.current) {
+      clearTimeout(pollingTimerRef.current);
+      pollingTimerRef.current = null;
     }
+  };
 
-    // Poll every 3 seconds
-    pollingIntervalRef.current = setInterval(async () => {
+  // หมดเวลาชำระ → หยุดเช็ค แล้วแสดงผล "หมดเวลา"
+  const markExpired = () => {
+    stopPolling();
+    setPollError(null);
+    setTransaction((prev) => (prev ? { ...prev, status: 'expired' } : prev));
+    setCurrentStep('result');
+  };
+
+  /**
+   * เริ่ม polling เช็คสถานะทุก 3 วินาที จนกว่าจะจบ / หมดเวลา (deadline) / เช็คไม่ได้ติดกันหลายครั้ง
+   * @param deadline เวลาหมดอายุ (ms) — ถึงเวลาแล้วเช็คอีกรอบสุดท้ายก่อนตัดสินว่าหมดเวลา
+   * @param immediate เช็ครอบแรกทันที (ใช้ตอนกด "ลองใหม่")
+   */
+  const startStatusPolling = (transactionId: string, deadline: number, immediate = false) => {
+    console.log('🔄 Starting status polling for:', transactionId);
+    stopPolling();
+    const session = pollSessionRef.current;
+    deadlineRef.current = deadline;
+    pollFailuresRef.current = 0;
+    setExpiresAtMs(deadline);
+    setPollError(null);
+
+    const isStale = () => !mountedRef.current || session !== pollSessionRef.current;
+
+    const schedule = () => {
+      pollingTimerRef.current = setTimeout(tick, POLL_INTERVAL_MS);
+    };
+
+    const tick = async () => {
+      pollingTimerRef.current = null;
+      if (isStale()) return;
+      const expiredLocally = Date.now() >= deadlineRef.current;
+
+      let response: Awaited<ReturnType<typeof checkPaymentStatus>>;
       try {
-        const response = await checkPaymentStatus(transactionId);
-        console.log('🔄 Status check:', response.data?.status);
-
-        if (response.success && response.data) {
-          // /payment/{id}/status ไม่ส่ง qr_code/bank_info กลับมา → รวมกับค่าเดิม ไม่ทับทั้งก้อน (QR ไม่หายหลัง 3 วินาที)
-          const fresh = Object.fromEntries(
-            Object.entries(response.data).filter(([, v]) => v !== null && v !== undefined)
-          ) as Partial<PaymentTransaction>;
-          const latest = response.data;
-          setTransaction((prev) => (prev ? { ...prev, ...fresh } : latest));
-
-          // Stop polling if completed or failed
-          if (['completed', 'failed', 'cancelled', 'expired'].includes(response.data.status)) {
-            if (pollingIntervalRef.current) {
-              clearInterval(pollingIntervalRef.current);
-              pollingIntervalRef.current = null;
-            }
-            setCurrentStep('result');
-
-            // Reload wallet balance if completed
-            if (response.data.status === 'completed') {
-              loadWallet();
-            }
-          }
-        }
+        response = await checkPaymentStatus(transactionId);
       } catch (error) {
         console.error('Status poll error:', error);
+        response = { success: false };
       }
-    }, 3000);
+      if (isStale()) return;
+
+      if (response.success && response.data) {
+        pollFailuresRef.current = 0;
+        console.log('🔄 Status check:', response.data.status);
+        // /payment/{id}/status ไม่ส่ง qr_code/bank_info กลับมา → รวมกับค่าเดิม ไม่ทับทั้งก้อน (QR ไม่หายหลัง 3 วินาที)
+        const fresh = Object.fromEntries(
+          Object.entries(response.data).filter(([, v]) => v !== null && v !== undefined)
+        ) as Partial<PaymentTransaction>;
+        const latest = response.data;
+        setTransaction((prev) => (prev ? { ...prev, ...fresh } : latest));
+
+        if (TERMINAL_STATUSES.includes(response.data.status)) {
+          stopPolling();
+          setCurrentStep('result');
+          if (response.data.status === 'completed') loadWallet();
+          return;
+        }
+        if (expiredLocally || response.data.is_expired === true) {
+          markExpired();
+          return;
+        }
+        schedule();
+        return;
+      }
+
+      // เช็คไม่สำเร็จ
+      if (expiredLocally) {
+        markExpired();
+        return;
+      }
+      pollFailuresRef.current += 1;
+      if (pollFailuresRef.current >= MAX_POLL_FAILURES) {
+        stopPolling();
+        setPollError(
+          isThaiText(response.message)
+            ? response.message
+            : 'เช็คสถานะการชำระเงินไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วกดลองใหม่นะ'
+        );
+        return;
+      }
+      schedule();
+    };
+
+    if (immediate) tick();
+    else schedule();
   };
 
-  // หยุด polling
-  const stopPolling = () => {
-    if (pollingIntervalRef.current) {
-      clearInterval(pollingIntervalRef.current);
-      pollingIntervalRef.current = null;
-    }
+  // กด "ลองใหม่" หลังเช็คสถานะไม่ได้ (หมดเวลาแล้วก็ยังเช็คอีกรอบสุดท้ายให้)
+  const handleRetryPolling = () => {
+    if (!transaction) return;
+    startStatusPolling(transaction.transaction_id, deadlineRef.current || resolveDeadline(transaction), true);
+  };
+
+  // กด "ลองใหม่" หลังสร้างรายการไม่สำเร็จ
+  const handleRetryCreate = () => {
+    if (selectedMethod && selectedMethod.id !== 'tpix') handleSelectPaymentMethod(selectedMethod);
+    else setCreateError(null);
+  };
+
+  // ล้างสถานะของรายการที่จบ/ยกเลิกแล้ว
+  const resetPaymentState = () => {
+    stopPolling();
+    setTransaction(null);
+    setSelectedMethod(null);
+    setPollError(null);
+    setCreateError(null);
+    setExpiresAtMs(null);
   };
 
   // Copy to clipboard
@@ -464,8 +594,11 @@ export default function WalletTopupScreen() {
     }
 
     if (currentStep === 'method') {
+      // กำลังสร้างรายการ — ย้อนตอนนี้แล้วรายการจะเด้งกลับมาหน้าชำระเงินเอง
+      if (isSubmitting) return;
       setCurrentStep('amount');
       setSelectedMethod(null);
+      setCreateError(null);
     } else if (currentStep === 'processing') {
       Alert.alert(
         'ยกเลิกการชำระเงิน?',
@@ -476,19 +609,16 @@ export default function WalletTopupScreen() {
             text: 'ยกเลิก',
             style: 'destructive',
             onPress: () => {
-              stopPolling();
+              resetPaymentState();
               setCurrentStep('amount');
-              setTransaction(null);
-              setSelectedMethod(null);
             },
           },
         ]
       );
     } else if (currentStep === 'result') {
       // Reset all
+      resetPaymentState();
       setCurrentStep('amount');
-      setTransaction(null);
-      setSelectedMethod(null);
       setSelectedAmount(null);
       setCustomAmount('');
     } else {
@@ -498,9 +628,8 @@ export default function WalletTopupScreen() {
 
   // ทำรายการใหม่
   const handleNewTransaction = () => {
+    resetPaymentState();
     setCurrentStep('amount');
-    setTransaction(null);
-    setSelectedMethod(null);
     setSelectedAmount(null);
     setCustomAmount('');
     loadWallet();
@@ -649,6 +778,31 @@ export default function WalletTopupScreen() {
 
       <SectionHeader title="เลือกวิธีชำระเงิน" style={styles.sectionHeader} />
 
+      {/* สร้างรายการไม่สำเร็จ → การ์ดแจ้งพร้อมปุ่มลองใหม่ */}
+      {!!createError && (
+        <Card3D style={styles.block} padding={spacing.lg}>
+          <View style={styles.statusRow}>
+            <View style={[styles.statusSpinner, { backgroundColor: colors.dangerSoft }]}>
+              <Icon name="warning-circle" size={20} color={colors.danger} />
+            </View>
+            <View style={styles.flex}>
+              <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>สร้างรายการไม่สำเร็จ</Text>
+              <Text style={[typography.caption, { color: colors.textMuted }]}>{createError}</Text>
+            </View>
+          </View>
+          <Button3D
+            title="ลองใหม่"
+            icon="arrows-clockwise"
+            size="md"
+            fullWidth
+            style={styles.retryBtn}
+            loading={isSubmitting}
+            disabled={isSubmitting}
+            onPress={handleRetryCreate}
+          />
+        </Card3D>
+      )}
+
       {loadingMethods ? (
         <View style={styles.centerBox}>
           <ActivityIndicator size="large" color={colors.gold} />
@@ -792,20 +946,44 @@ export default function WalletTopupScreen() {
         </Card3D>
       )}
 
-      {/* Status */}
-      <Card3D style={styles.block} padding={spacing.lg}>
-        <View style={styles.statusRow}>
-          <View style={[styles.statusSpinner, { backgroundColor: colors.goldSoft }]}>
-            <ActivityIndicator size="small" color={colors.goldDeep} />
+      {/* Status — เช็คสถานะไม่ได้ = การ์ดแจ้งพร้อมปุ่มลองใหม่ */}
+      {pollError ? (
+        <Card3D style={styles.block} padding={spacing.lg}>
+          <View style={styles.statusRow}>
+            <View style={[styles.statusSpinner, { backgroundColor: colors.dangerSoft }]}>
+              <Icon name="warning-circle" size={20} color={colors.danger} />
+            </View>
+            <View style={styles.flex}>
+              <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>เช็คสถานะการชำระเงินไม่ได้</Text>
+              <Text style={[typography.caption, { color: colors.textMuted }]}>{pollError}</Text>
+            </View>
           </View>
-          <View style={styles.flex}>
-            <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>รอการชำระเงิน...</Text>
-            <Text style={[typography.caption, { color: colors.textMuted }]}>
-              ระบบจะอัพเดทอัตโนมัติเมื่อชำระสำเร็จ
-            </Text>
+          <Button3D
+            title="ลองใหม่"
+            icon="arrows-clockwise"
+            size="md"
+            fullWidth
+            style={styles.retryBtn}
+            onPress={handleRetryPolling}
+          />
+        </Card3D>
+      ) : (
+        <Card3D style={styles.block} padding={spacing.lg}>
+          <View style={styles.statusRow}>
+            <View style={[styles.statusSpinner, { backgroundColor: colors.goldSoft }]}>
+              <ActivityIndicator size="small" color={colors.goldDeep} />
+            </View>
+            <View style={styles.flex}>
+              <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>รอการชำระเงิน...</Text>
+              <Text style={[typography.caption, { color: colors.textMuted }]}>
+                {expiresAtMs
+                  ? `ชำระภายใน ${formatClock(expiresAtMs)} น. · ระบบจะอัปเดตอัตโนมัติเมื่อชำระสำเร็จ`
+                  : 'ระบบจะอัปเดตอัตโนมัติเมื่อชำระสำเร็จ'}
+              </Text>
+            </View>
           </View>
-        </View>
-      </Card3D>
+        </Card3D>
+      )}
 
       {/* Transaction ID */}
       <View style={styles.txIdRow}>
@@ -849,7 +1027,7 @@ export default function WalletTopupScreen() {
             </>
           ) : (
             <Text style={[typography.body, styles.centerText, { color: colors.textMuted }]}>
-              {transaction?.status === 'expired' ? 'รายการหมดเวลา' :
+              {transaction?.status === 'expired' ? 'QR หมดอายุแล้ว สร้างรายการใหม่เพื่อเติมเงินอีกครั้งนะ' :
                 transaction?.status === 'cancelled' ? 'รายการถูกยกเลิก' :
                   'กรุณาลองใหม่อีกครั้ง'}
             </Text>
@@ -1178,6 +1356,9 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  retryBtn: {
+    marginTop: spacing.md,
   },
   txIdRow: {
     flexDirection: 'row',

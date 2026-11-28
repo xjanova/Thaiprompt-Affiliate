@@ -73,14 +73,19 @@ class DashboardController extends Controller
             ->get();
 
         // Growth statistics
-        $thisMonthUsers = User::whereMonth('created_at', now()->month)->count();
-        $lastMonthUsers = User::whereMonth('created_at', now()->subMonth()->month)->count();
+        // ช่วงเดือนนี้/เดือนก่อนแบบระบุปีด้วย (whereMonth อย่างเดียวจะรวมเดือนเดียวกันของทุกปี)
+        // ใช้ subMonthNoOverflow กันวันที่ 31 เลื่อนข้ามไปเดือนเดิม
+        $thisMonthRange = [now()->startOfMonth(), now()->endOfMonth()];
+        $lastMonthRange = [now()->subMonthNoOverflow()->startOfMonth(), now()->subMonthNoOverflow()->endOfMonth()];
+
+        $thisMonthUsers = User::whereBetween('created_at', $thisMonthRange)->count();
+        $lastMonthUsers = User::whereBetween('created_at', $lastMonthRange)->count();
         $userGrowth = $lastMonthUsers > 0 ? (($thisMonthUsers - $lastMonthUsers) / $lastMonthUsers) * 100 : 0;
 
         $thisMonthRevenue = MlmCommission::where('status', 'paid')
-            ->whereMonth('created_at', now()->month)->sum('commission_amount');
+            ->whereBetween('created_at', $thisMonthRange)->sum('commission_amount');
         $lastMonthRevenue = MlmCommission::where('status', 'paid')
-            ->whereMonth('created_at', now()->subMonth()->month)->sum('commission_amount');
+            ->whereBetween('created_at', $lastMonthRange)->sum('commission_amount');
         $revenueGrowth = $lastMonthRevenue > 0 ? (($thisMonthRevenue - $lastMonthRevenue) / $lastMonthRevenue) * 100 : 0;
 
         // Crypto data

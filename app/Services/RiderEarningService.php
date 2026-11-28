@@ -380,22 +380,8 @@ class RiderEarningService
      */
     public function bonusFor(RiderJob $job): float
     {
-        $bonus = round(max(0.0, (float) $job->shop_bonus), 2);
-        if ($bonus > 0) {
-            return $bonus;
-        }
-
-        try {
-            $source = $job->deliverableSource();
-        } catch (\Throwable) {
-            return 0.0;
-        }
-
-        if ($source instanceof \Illuminate\Database\Eloquent\Model && (bool) $source->getAttribute('settlement_deferred')) {
-            return round(max(0.0, (float) $source->getAttribute('rider_bonus_amount')), 2);
-        }
-
-        return 0.0;
+        // สูตรอยู่ที่โมเดลที่เดียว (ใช้ร่วมกับการตรวจวงเงิน COD — RiderJob::codCreditRequired)
+        return $job->riderShopBonus();
     }
 
     /**

@@ -127,6 +127,8 @@ export const THAI_ERROR_MESSAGES: Record<string, string> = {
   UNSETTLED_COD: 'ยังมียอดเก็บเงินปลายทางที่ยังไม่นำส่ง',
   INVALID_REDIRECT_PATH: 'เปิดหน้านี้บนเว็บไซต์ไม่ได้',
   STORE_CLOSED: 'ร้านนี้ปิดรับออเดอร์อยู่ ลองใหม่ตอนร้านเปิดนะ',
+  // 426 จาก middleware EnsureRiderAppBuild (ปกติใช้ข้อความไทยจาก server)
+  APP_UPDATE_REQUIRED: 'กรุณาอัปเดตแอปเป็นรุ่นล่าสุดก่อนใช้งานส่วนนี้',
 
   // กระเป๋าเงิน / ถอนเงิน / ยืนยันตัวตน (ด่าน eKYC ใช้ code เดียวกันตอนสั่งซื้อ/ไรเดอร์ออนไลน์/เปิดร้าน)
   KYC_REQUIRED: 'กรุณายืนยันตัวตนก่อนใช้งานส่วนนี้ ใช้เวลาประมาณ 1 นาที',
@@ -245,6 +247,7 @@ const STATUS_CODE: Record<number, string> = {
   409: 'CONFLICT',
   419: 'UNAUTHENTICATED',
   422: 'VALIDATION_ERROR',
+  426: 'APP_UPDATE_REQUIRED',
   429: 'TOO_MANY_REQUESTS',
 };
 
@@ -357,6 +360,43 @@ if (!suspendedInterceptorInstalled) {
             ? error.response.data.message
             : THAI_ERROR_MESSAGES.ACCOUNT_SUSPENDED;
           suspendedHandler?.(message);
+        }
+      } catch {
+        // ห้ามให้ตัวจัดการนี้ทำ request ล้มซ้ำ
+      }
+      return Promise.reject(error);
+    }
+  );
+}
+
+// =====================================================
+// แอปรุ่นเก่าเกินไป (426 APP_UPDATE_REQUIRED) → พาไปหน้าอัปเดต (ลงทะเบียนครั้งเดียว)
+// ใช้กับทุก endpoint — ตอนนี้ server ตอบ 426 จาก EnsureRiderAppBuild (เปิดรับงาน/รับงาน/ส่งงาน/ส่งมอบ)
+// =====================================================
+
+type AppUpdateRequiredHandler = (info: { message: string; minBuild?: number }) => void;
+let appUpdateRequiredHandler: AppUpdateRequiredHandler | null = null;
+let appUpdateInterceptorInstalled = false;
+
+/** AppUpdateHost ลงทะเบียนตัวจัดการตอน server ตอบ 426 (ต้องอัปเดตแอป) */
+export const setAppUpdateRequiredHandler = (handler: AppUpdateRequiredHandler | null): void => {
+  appUpdateRequiredHandler = handler;
+};
+
+if (!appUpdateInterceptorInstalled) {
+  appUpdateInterceptorInstalled = true;
+  apiClient.interceptors.response.use(
+    (response) => response,
+    (error) => {
+      try {
+        if (error?.response?.status === 426) {
+          const body = error.response.data;
+          const message = isThaiText(body?.message) ? body.message : THAI_ERROR_MESSAGES.APP_UPDATE_REQUIRED;
+          const minBuild = Number(body?.data?.min_build);
+          appUpdateRequiredHandler?.({
+            message,
+            minBuild: Number.isFinite(minBuild) && minBuild > 0 ? minBuild : undefined,
+          });
         }
       } catch {
         // ห้ามให้ตัวจัดการนี้ทำ request ล้มซ้ำ
