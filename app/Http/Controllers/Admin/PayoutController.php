@@ -94,17 +94,21 @@ class PayoutController extends Controller
             $query->whereDate('created_at', '<=', $request->date_to);
         }
 
-        $earnings = $query->latest()->paginate(30);
+        // สถิติ — ใช้ตัวกรองชุดเดียวกับรายการ (clone ก่อน paginate)
+        // ยอดเงินรวมไม่นับรายการที่ยกเลิกแล้ว เพราะเงินก้อนนั้นไม่ได้จ่ายจริง
+        $statsQuery = (clone $query)->setEagerLoads([]);
+        $moneyQuery = (clone $statsQuery)->where('status', '!=', EarningsLedger::STATUS_CANCELLED);
 
-        // สถิติ
         $stats = [
-            'total_gross' => EarningsLedger::sum('gross_amount'),
-            'total_net' => EarningsLedger::sum('net_amount'),
-            'total_fees' => EarningsLedger::sum('platform_fee'),
-            'pending_count' => EarningsLedger::where('status', EarningsLedger::STATUS_PENDING)->count(),
-            'available_count' => EarningsLedger::where('status', EarningsLedger::STATUS_AVAILABLE)->count(),
-            'paid_count' => EarningsLedger::where('status', EarningsLedger::STATUS_PAID)->count(),
+            'total_gross' => (clone $moneyQuery)->sum('gross_amount'),
+            'total_net' => (clone $moneyQuery)->sum('net_amount'),
+            'total_fees' => (clone $moneyQuery)->sum('platform_fee'),
+            'pending_count' => (clone $statsQuery)->where('status', EarningsLedger::STATUS_PENDING)->count(),
+            'available_count' => (clone $statsQuery)->where('status', EarningsLedger::STATUS_AVAILABLE)->count(),
+            'paid_count' => (clone $statsQuery)->where('status', EarningsLedger::STATUS_PAID)->count(),
         ];
+
+        $earnings = $query->latest()->paginate(30);
 
         return view('admin.platform-revenue.earnings.index', [
             'earnings' => $earnings,
