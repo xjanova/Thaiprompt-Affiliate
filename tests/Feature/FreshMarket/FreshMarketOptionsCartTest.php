@@ -490,6 +490,41 @@ class FreshMarketOptionsCartTest extends TestCase
         $this->assertEqualsWithDelta($before - $now, $this->balanceOf($this->buyer), 0.001);
     }
 
+    public function test_single_item_order_is_rejected_when_total_rose_above_what_the_buyer_confirmed(): void
+    {
+        Sanctum::actingAs($this->buyer);
+        $before = $this->balanceOf($this->buyer);
+        $seen = round((float) $this->vegetable->price * 2, 2);
+
+        // ร้านขึ้นราคาระหว่างผู้ซื้อเปิดหน้ายืนยันค้าง (ซื้อชิ้นเดียว ไม่ผ่านตะกร้า)
+        $this->vegetable->forceFill(['price' => (float) $this->vegetable->price + 15])->save();
+
+        $this->postJson('/api/v1/fresh-market/orders', [
+            'listing_id' => $this->vegetable->id,
+            'quantity' => 2,
+            'delivery_type' => 'pickup',
+            'payment_method' => 'wallet',
+            'expected_total' => $seen,
+        ])->assertStatus(409)->assertJsonPath('code', 'PRICE_CHANGED');
+
+        // ไม่สร้างออเดอร์ ไม่ตัดเงิน
+        $this->assertSame(0, FreshMarketOrder::count());
+        $this->assertSame($before, $this->balanceOf($this->buyer));
+
+        // ยืนยันยอดใหม่ → สั่งได้ ตัดตามยอดใหม่
+        $now = $seen + 30;
+        $this->postJson('/api/v1/fresh-market/orders', [
+            'listing_id' => $this->vegetable->id,
+            'quantity' => 2,
+            'delivery_type' => 'pickup',
+            'payment_method' => 'wallet',
+            'expected_total' => $now,
+        ])->assertCreated();
+
+        $this->assertSame(1, FreshMarketOrder::count());
+        $this->assertEqualsWithDelta($before - $now, $this->balanceOf($this->buyer), 0.001);
+    }
+
     public function test_cart_update_merge_and_clear(): void
     {
         $cart = app(FreshMarketCartService::class);
