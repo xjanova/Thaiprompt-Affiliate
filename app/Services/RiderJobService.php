@@ -1264,12 +1264,14 @@ class RiderJobService
             );
         }
 
-        $required = round($cod - (float) $job->rider_earnings, 2);
+        // หักทั้งค่าส่งและโบนัสร้าน ให้ตรงกับสูตรตอนเคลียร์เงินจริง (settle)
+        $required = round($cod - (float) $job->rider_earnings - $this->earnings->bonusFor($job), 2);
         if ($required <= 0) {
             return;
         }
 
-        $available = round((float) (Wallet::where('user_id', $rider->user_id)->value('balance') ?? 0), 2);
+        // ล็อกแถววอลเล็ตกันไรเดอร์ถอนเงินระหว่างเช็ค (เรียกภายใน DB::transaction เสมอ)
+        $available = round((float) (Wallet::where('user_id', $rider->user_id)->lockForUpdate()->value('balance') ?? 0), 2);
         if ($available < $required) {
             throw RiderJobException::insufficientCodCredit($required, $available);
         }
