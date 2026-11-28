@@ -258,12 +258,23 @@ class SellerProductApiController extends Controller
             return $denied;
         }
 
-        $data = $this->validateOrFail($request, ['stock_quantity' => 'required|integer|min:0|max:1000000'], $this->products->messages());
+        // expected_stock_quantity (ไม่บังคับ) = สต็อกที่ผู้ขายเห็นก่อนแก้ → เปลี่ยนไปแล้วตอบ 409 STOCK_CHANGED ไม่เขียนทับ
+        $data = $this->validateOrFail($request, [
+            'stock_quantity' => 'required|integer|min:0|max:1000000',
+            'expected_stock_quantity' => 'nullable|integer',
+        ], $this->products->messages());
         if ($data instanceof JsonResponse) {
             return $data;
         }
 
-        $this->products->setStock($product, (int) $data['stock_quantity']);
+        $expected = isset($data['expected_stock_quantity']) ? (int) $data['expected_stock_quantity'] : null;
+        $result = $this->products->setStock($product, (int) $data['stock_quantity'], $expected);
+
+        if (! $result['ok']) {
+            return $this->fail($result['code'], $result['message'], 409, [
+                'stock_quantity' => $result['current'],
+            ]);
+        }
 
         return $this->ok($this->presentFresh($user, $product), 'อัปเดตสต็อกเรียบร้อยแล้ว');
     }

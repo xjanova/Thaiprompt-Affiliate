@@ -160,7 +160,7 @@ class SellerProductService
             'stock_quantity.integer' => 'จำนวนในสต็อกต้องเป็นจำนวนเต็ม',
             'stock_quantity.min' => 'จำนวนในสต็อกต้องไม่ติดลบ',
             'stock_quantity.max' => 'จำนวนในสต็อกมากเกินไป',
-            'short_description.max' => 'คำอธิบายสั้นต้องไม่เกิน 500 ตัวอักษร',
+            'expected_stock_quantity.integer' => 'สต็อกเดิมต้องเป็นจำนวนเต็ม',            'short_description.max' => 'คำอธิบายสั้นต้องไม่เกิน 500 ตัวอักษร',
             'brand.max' => 'ชื่อแบรนด์ต้องไม่เกิน 100 ตัวอักษร',
             'weight.numeric' => 'น้ำหนักต้องเป็นตัวเลข',
             'weight.min' => 'น้ำหนักต้องไม่ติดลบ',
@@ -516,16 +516,41 @@ class SellerProductService
     }
 
     /**
-     * ปรับจำนวนสต็อก (ตรงกับ ProductController::updateStock)
+     * ตั้งจำนวนสต็อก (ตรงกับ ProductController::updateStock)
+     *
+     * 🔒 (2026-11-28) ล็อกแถวสินค้าใน transaction + ตรวจค่าก่อนหน้า
+     *    เดิมเขียนทับจาก instance ที่อ่านไว้ก่อน → ระหว่างผู้ขายเปิดหน้าแก้สต็อก มีคนซื้อ (ตัดสต็อก) แล้วผู้ขายกดบันทึก
+     *    = ยอดที่ขายไปหายกลับมา (ขายเกินของจริง)
+     *
+     * @param  int|null  $expectedQuantity  สต็อกที่ผู้ขายเห็นก่อนแก้ (null = แอปรุ่นเก่าไม่ส่ง → ตั้งค่าใต้ล็อกโดยไม่ตรวจ)
+     * @return array{ok: bool, product: Product, code?: string, message?: string, current?: int}
      */
-    public function setStock(Product $product, int $quantity): Product
+    public function setStock(Product $product, int $quantity, ?int $expectedQuantity = null): array
     {
-        $product->forceFill([
-            'stock_quantity' => $quantity,
-            'stock_status' => $quantity > 0 ? 'in_stock' : 'out_of_stock',
-        ])->save();
+        return DB::transaction(function () use ($product, $quantity, $expectedQuantity) {
+            $locked = Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
+            $current = (int) $locked->stock_quantity;
 
-        return $product;
+            // สต็อกเปลี่ยนไปหลังผู้ขายเปิดหน้า (มีคนซื้อ/คืนสต็อก/แก้จากอีกเครื่อง) → ไม่เขียนทับ ให้ดูค่าใหม่ก่อน
+            if ($expectedQuantity !== null && $current !== $expectedQuantity) {
+                return [
+                    'ok' => false,
+                    'product' => $locked,
+                    'code' => 'STOCK_CHANGED',
+                    'message' => 'สต็อกเปลี่ยนไปแล้ว (ตอนนี้เหลือ '.number_format($current).' ชิ้น) กรุณาตรวจสอบแล้วบันทึกอีกครั้ง',
+                    'current' => $current,
+                ];
+            }
+
+            $locked->forceFill([
+                'stock_quantity' => $quantity,
+                'stock_status' => $quantity > 0 ? 'in_stock' : 'out_of_stock',
+            ])->save();
+
+            $product->setRawAttributes($locked->getAttributes(), true);
+
+            return ['ok' => true, 'product' => $locked];
+        });
     }
 
     /**

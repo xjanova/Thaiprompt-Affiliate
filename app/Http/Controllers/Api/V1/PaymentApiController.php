@@ -13,6 +13,7 @@ use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
@@ -27,6 +28,12 @@ class PaymentApiController extends Controller
 {
     /** วิธีชำระที่แอปใช้กับออเดอร์ร้านค้าที่ค้างจ่ายได้ */
     private const APP_PAYMENT_METHODS = [PaymentMethod::WALLET, PaymentMethod::PROMPTPAY, PaymentMethod::BANK_TRANSFER, PaymentMethod::TPIX];
+
+    /** วิธีเติมเงินที่บิลเก็บข้อมูลจ่ายครบในแถว (QR / บัญชีธนาคาร) → คืนบิลเดิมได้ */
+    private const REUSABLE_TOPUP_METHODS = ['promptpay', 'bank_transfer'];
+
+    /** บิลเดิมต้องเหลือเวลาจ่ายอย่างน้อยเท่านี้ (นาที) ถึงจะคืนให้ — ใกล้หมดอายุ = สร้างใหม่ */
+    private const REUSABLE_TOPUP_MIN_MINUTES_LEFT = 5;
 
     protected PaymentService $paymentService;
 
@@ -338,6 +345,8 @@ class PaymentApiController extends Controller
             ], 422);
         }
 
+        $lock = null;
+
         try {
             $user = Auth::user();
 
@@ -347,6 +356,35 @@ class PaymentApiController extends Controller
                     'success' => false,
                     'message' => 'วิธีการชำระเงินไม่พร้อมใช้งาน',
                 ], 400);
+            }
+
+            // 🔁 (2026-11-28) กันสร้าง QR ซ้ำ: เน็ตหลุดหลังสร้าง QR แล้วแอปกดใหม่ → เดิมได้บิลที่ 2 (ยอดเศษสตางค์คนละตัว)
+            //    ผู้ใช้โอนตาม QR แรกที่เห็นไปแล้วก็ยังจับคู่ได้ แต่บิลค้างซ้อนกันจนสับสน/โอนซ้ำ
+            //    ตอนนี้: ล็อกต่อผู้ใช้ + มีบิลเติมเงินที่รอจ่ายยอดเดียวกัน วิธีเดียวกัน ยังไม่หมดอายุ → คืนบิลเดิม
+            $lock = Cache::lock('wallet:topup:user:'.$user->id, 20);
+            if (! $lock->get()) {
+                $lock = null;
+
+                return response()->json([
+                    'success' => false,
+                    'code' => 'TOPUP_IN_PROGRESS',
+                    'message' => 'กำลังสร้างรายการเติมเงินอยู่ กรุณารอสักครู่',
+                ], 409);
+            }
+
+            $existing = $this->reusableTopup($user->id, (float) $request->amount, (string) $request->payment_method);
+            if ($existing) {
+                $responseData = $this->buildPaymentResponse($existing, [
+                    'qr_code' => $existing->promptpay_qr_code,
+                    'response' => is_array($existing->gateway_response) ? $existing->gateway_response : [],
+                ]);
+                $responseData['reused'] = true;
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'มีรายการเติมเงินยอดนี้รอชำระอยู่แล้ว ใช้รายการเดิมได้เลย',
+                    'data' => $responseData,
+                ]);
             }
 
             // สร้าง payment transaction
@@ -390,7 +428,52 @@ class PaymentApiController extends Controller
                 'success' => false,
                 'message' => 'เกิดข้อผิดพลาดในการเริ่มต้นการเติมเงิน',
             ], 500);
+        } finally {
+            $lock?->release();
         }
+    }
+
+    /**
+     * บิลเติมเงินที่รอจ่ายของผู้ใช้ ยอดเดียวกัน วิธีเดียวกัน ยังไม่หมดอายุ และสร้าง QR สำเร็จแล้ว (null = ไม่มี)
+     *
+     * ยอดเทียบกับ metadata.original_amount (ยอดก่อนเติมเศษสตางค์ของ SMS Checker) หรือ amount ถ้าไม่มี
+     */
+    private function reusableTopup(int $userId, float $amount, string $method): ?PaymentTransaction
+    {
+        if (! in_array($method, self::REUSABLE_TOPUP_METHODS, true)) {
+            return null;
+        }
+
+        $candidates = PaymentTransaction::where('type', 'wallet_topup')
+            ->where('user_id', $userId)
+            ->where('payment_method', $method)
+            ->whereIn('status', ['pending', 'processing'])
+            ->where('expired_at', '>', now()->addMinutes(self::REUSABLE_TOPUP_MIN_MINUTES_LEFT))
+            ->latest('id')
+            ->limit(10)
+            ->get();
+
+        $wanted = round($amount, 2);
+
+        foreach ($candidates as $transaction) {
+            $metadata = is_array($transaction->metadata) ? $transaction->metadata : [];
+            $base = round((float) ($metadata['original_amount'] ?? $transaction->amount), 2);
+            if (abs($base - $wanted) > 0.004) {
+                continue;
+            }
+
+            // ต้องมีข้อมูลให้จ่ายจริง (QR ของพร้อมเพย์ / ข้อมูลบัญชีของโอนธนาคาร) — ไม่งั้นแอปไม่มีอะไรให้ผู้ใช้สแกน
+            $hasPayInfo = $method === 'promptpay'
+                ? filled($transaction->promptpay_qr_code)
+                : ! empty($transaction->gateway_response);
+            if (! $hasPayInfo) {
+                continue;
+            }
+
+            return $transaction;
+        }
+
+        return null;
     }
 
     // =====================================================
