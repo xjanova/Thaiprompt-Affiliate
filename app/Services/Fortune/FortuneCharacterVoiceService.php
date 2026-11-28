@@ -37,7 +37,7 @@ class FortuneCharacterVoiceService
             'label' => 'แม่หมอจันทรา',
             'brief' => 'หญิงวัย 50+ น้ำเสียงนุ่ม อบอุ่น ขลัง น่าเชื่อถือ',
             'default_voice' => 'hpp4J3VqNfWAUOO0d1Us', // Bella — หญิง สุภาพ อบอุ่น
-            'sample_text' => '[softly] สวัสดีจ้ะลูก แม่หมอจันทรารออยู่ตรงนี้แล้วนะ... [calm] ตั้งจิตให้สงบ นึกถึงเรื่องที่ค้างอยู่ในใจ แล้วค่อย ๆ เล่าให้แม่หมอฟัง ไพ่จะบอกทางให้เราเองจ้ะ',
+            'sample_text' => '[softly] สวัสดีค่ะ แม่หมอจันทรารออยู่ตรงนี้แล้วนะคะ... [calm] ตั้งจิตให้สงบ นึกถึงเรื่องที่ค้างอยู่ในใจ แล้วค่อย ๆ เล่าให้แม่หมอฟัง ไพ่จะบอกทางให้คุณเองค่ะ',
         ],
         'busaba' => [
             'label' => 'น้องบุษบา',
@@ -50,7 +50,7 @@ class FortuneCharacterVoiceService
             'label' => 'แม่หมอโหมดคุณไสย',
             'brief' => 'หญิงวัย 50+ เสียงต่ำ ลึกลับ ขลัง เยือกเย็น จริงจัง',
             'default_voice' => 'Z3R5wn05IrDiVCyEkUrK', // Arabella — หญิง ลึกลับ มีอารมณ์
-            'sample_text' => '[whispers] ลูกเอ๋ย... สิ่งที่ตามลูกมา มันไม่ใช่เรื่องบังเอิญ [softly] ตั้งสติไว้ แม่หมอจะเปิดไพ่ดูให้ ว่าใครทำ ทำด้วยอะไร และจะแก้อย่างไร [sighs] อย่าเพิ่งกลัวนะลูก',
+            'sample_text' => '[whispers] ฟังแม่หมอนะคะ... สิ่งที่ตามคุณมา มันไม่ใช่เรื่องบังเอิญ [softly] ตั้งสติไว้ แม่หมอจะเปิดไพ่ดูให้ ว่าใครทำ ทำด้วยอะไร และจะแก้อย่างไร [sighs] อย่าเพิ่งกลัวนะคะ',
         ],
     ];
 
@@ -78,15 +78,20 @@ class FortuneCharacterVoiceService
 
     protected FortuneVoiceStorageService $storage;
 
+    /** 🔊 (2026-11-10) ปรับความดังทุกคลิปให้เท่ากัน (ไม่มี ffmpeg = ข้ามเงียบ ๆ) */
+    protected VoiceLoudnessNormalizer $normalizer;
+
     public function __construct(
         ?FortuneTellingSetting $settings = null,
         ?ElevenLabsTtsProvider $provider = null,
         ?FortuneVoiceStorageService $storage = null,
+        ?VoiceLoudnessNormalizer $normalizer = null,
     ) {
         // ค่ากลางเสมอ — เสียงตัวละครไม่ผูกกับเพจสาขา
         $this->settings = $settings ?? FortuneTellingSetting::getGlobalSettings();
         $this->provider = $provider ?? new ElevenLabsTtsProvider($this->settings);
         $this->storage = $storage ?? new FortuneVoiceStorageService($this->settings);
+        $this->normalizer = $normalizer ?? new VoiceLoudnessNormalizer;
     }
 
     public function provider(): ElevenLabsTtsProvider
@@ -196,6 +201,61 @@ class FortuneCharacterVoiceService
     public function charsUsedToday(): int
     {
         return (int) Cache::get($this->budgetKey(), 0);
+    }
+
+    /**
+     * 🔈 (2026-11-07) เสียงพร้อมขายจริงไหม — เจ้าของสั่ง "ปุ่มพรีเมี่ยมจะไม่โชว์ถ้าเสียงไม่พร้อม"
+     *
+     * เดิมเช็คแค่ว่ามี key — key ผิด/เครดิตบัญชี ElevenLabs หมด/ElevenLabs ล่ม ปุ่มก็ยังโชว์ ลูกค้าจ่ายแล้วไม่ได้เสียง
+     * ตอนนี้เช็ค 3 ชั้น:
+     *   1) มี key
+     *   2) บัญชีตอบ /v1/user/subscription ได้ (ไม่เสียโควต้า · แคช 5 นาที, ล้มแคช 1 นาที) และเครดิตเหลือ
+     *   3) งานของลูกค้า 3 ชิ้นล่าสุดใน 15 นาทีไม่ได้ล้มทั้งหมด (ล้มติดกัน = ปิดขายชั่วคราว พ้น 15 นาทีเปิดเอง)
+     *
+     * @return array{ready: bool, reason: ?string, account_chars_left: ?int}
+     *                                                                       reason: no_key | account | no_credits | failing
+     */
+    public function readiness(): array
+    {
+        $fp = $this->provider->keyFingerprint();
+        if ($fp === null) {
+            return ['ready' => false, 'reason' => 'no_key', 'account_chars_left' => null];
+        }
+
+        $cacheKey = 'fortune:charvoice:account:'.$fp;
+        $acct = Cache::get($cacheKey);
+        if (! is_array($acct)) {
+            $acct = $this->provider->credits();
+            Cache::put($cacheKey, $acct, now()->addSeconds($acct['success'] ? 300 : 60));
+        }
+
+        if (! $acct['success']) {
+            return ['ready' => false, 'reason' => 'account', 'account_chars_left' => null];
+        }
+        $balance = $acct['balance'];   // null = key จำกัดสิทธิ์ อ่านเครดิตไม่ได้ แต่สร้างเสียงได้
+        if ($balance !== null && $balance <= 0) {
+            return ['ready' => false, 'reason' => 'no_credits', 'account_chars_left' => 0];
+        }
+        if ($this->isFailingLately()) {
+            return ['ready' => false, 'reason' => 'failing', 'account_chars_left' => $balance];
+        }
+
+        return ['ready' => true, 'reason' => null, 'account_chars_left' => $balance];
+    }
+
+    /** งานของลูกค้า 3 ชิ้นล่าสุดใน 15 นาทีล้มหมด (ไม่นับเสียงตัวอย่างของแอดมิน — แอดมินลองเสียงผิดต้องไม่ปิดขาย) */
+    protected function isFailingLately(): bool
+    {
+        $recent = FortuneVoiceUsage::query()
+            ->where('kind', 'tts')
+            ->where('provider', 'elevenlabs')
+            ->whereIn('purpose', self::METERED_PURPOSES)
+            ->where('created_at', '>=', now()->subMinutes(15))
+            ->orderByDesc('id')
+            ->limit(3)
+            ->pluck('success');
+
+        return $recent->count() >= 3 && $recent->every(fn ($ok) => ! $ok);
     }
 
     /**
@@ -381,6 +441,13 @@ class FortuneCharacterVoiceService
                 $clip->update(['status' => FortuneCharacterVoiceClip::STATUS_FAILED, 'error' => $this->short($result['error'])]);
 
                 return $clip;
+            }
+
+            // 🔊 ปรับความดังให้เท่าคลิปห้อง (-19 LUFS) ก่อนเก็บ — ล้ม/ไม่มี ffmpeg = เก็บไฟล์เดิม ไม่ทำให้คลิปล้ม
+            try {
+                $this->normalizer->normalizeFile($tempPath, false);
+            } catch (\Throwable $e) {
+                Log::warning('🔊 ข้ามการปรับความดังเสียงตัวละคร', ['clip_id' => $clip->id, 'error' => mb_substr($e->getMessage(), 0, 200)]);
             }
 
             $relative = 'fortune-voice/characters/'.$clip->persona.'/'.$clip->text_hash.'.mp3';

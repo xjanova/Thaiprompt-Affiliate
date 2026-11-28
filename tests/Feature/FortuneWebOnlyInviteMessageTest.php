@@ -49,6 +49,15 @@ class FortuneWebOnlyInviteMessageTest extends TestCase
         // CI โหลด schema dump ที่ไม่มีข้อมูล → ชุดข้อความชวน web ที่ migration seed ไว้หายไป ต้องรันซ้ำเอง
         $this->runDataMigration('2026_11_03_151100_seed_fortune_web_only_invite_messages.php');
         $this->runDataMigration('2026_11_03_160100_retire_old_web_only_invite_copy.php');
+
+        // 🎉 (2026-11-11) เทสต์นี้ล็อกชุด web 9 ข้อเดิม — ตัดหมวด "เชิญมาเว็บ" + การปิดหมวดของ
+        //    migration 2026_11_11_120000 ออก (เครื่องที่ dump เก่ากว่าจะรัน migration นั้นจริง แต่ CI ไม่มีข้อมูลนี้)
+        //    หมวดเชิญมาเว็บมีเทสต์ของตัวเอง: FortuneWebInviteCampaignTest
+        FortuneInviteMessage::withTrashed()
+            ->where('category', FortuneInviteMessage::CATEGORY_WEB_INVITE)
+            ->forceDelete();
+        FortuneTellingSetting::getSettings()->update(['invite_disabled_categories' => []]);
+        FortuneTellingSetting::clearSettingsCache();
     }
 
     protected function tearDown(): void
@@ -170,8 +179,8 @@ class FortuneWebOnlyInviteMessageTest extends TestCase
             $this->assertStringStartsWith('web-', $row['category']);
         }
 
-        // คำตอบใต้คอมเมนต์ของ job (ตอน DM ติด cooldown) ต้องผ่าน lint เดียวกัน
-        $publicReplies = (new \ReflectionClassConstant(ProcessCommentEngagement::class, 'WEB_ONLY_PUBLIC_REPLIES'))->getValue();
+        // คำตอบใต้คอมเมนต์ของโหมด web-only (คลังของ CommentReplyComposer) ต้องผ่าน lint เดียวกัน
+        $publicReplies = \App\Services\Fortune\CommentReplyComposer::allLines();
         foreach (array_merge($publicReplies, [WebHandoffCopy::COMMENT_REPLY]) as $line) {
             $this->assertTrue(FortuneInviteMessage::isWebSafeText($line), $line);
             $this->assertDoesNotMatchRegularExpression('/(ดูดวงในแชท|ทักมา)/u', $line);
@@ -360,6 +369,12 @@ class FortuneWebOnlyInviteMessageTest extends TestCase
             'user_name' => 'สมศรี ใจดี',
         ], $data);
 
+        // งานเสริมที่ job เรียกทุกครั้ง — ไม่ใช่สิ่งที่เทสต์นี้วัด (mock ของเทสต์ยัง override ได้)
+        if ($fb instanceof \Mockery\MockInterface) {
+            $fb->shouldReceive('rememberCommentAuthor')->byDefault();
+            $fb->shouldReceive('likeComment')->andReturn(true)->byDefault();
+        }
+
         return new class($data, $fb) extends ProcessCommentEngagement
         {
             public function __construct(array $data, private FacebookWebhookService $fakeFb)
@@ -447,16 +462,19 @@ class FortuneWebOnlyInviteMessageTest extends TestCase
 
                 return true;
             });
-        $fb->shouldReceive('reactToComment')->andReturn(true);
+        $fb->shouldReceive('likeComment')->andReturn(true);
         $fb->shouldReceive('sendQuickReplies')->once()->andReturn(true);
         $fb->shouldNotReceive('sendPrivateReplyTemplate');
         $fb->shouldNotReceive('sendMessage');
 
         $this->makeJob($fb)->handle();
 
-        $this->assertSame(WebHandoffCopy::COMMENT_REPLY, $reply);
+        // 🗨️ (2026-11-09) ไม่ใช่ประโยคตายตัวแล้ว — แต่งตามเรื่องที่คอมเมนต์ + บอกว่าทักไปแล้ว (DM ได้รอบนี้)
+        $this->assertIsString($reply);
+        $this->assertTrue(FortuneInviteMessage::isWebSafeText($reply), (string) $reply);
+        $this->assertMatchesRegularExpression('/(inbox|แชท|Messenger|กล่องข้อความ|ข้อความ)/u', (string) $reply);
         $this->assertSame(
-            WebHandoffCopy::COMMENT_REPLY,
+            $reply,
             FortuneCommentEngagement::where('facebook_user_id', self::PSID)->value('comment_reply')
         );
     }

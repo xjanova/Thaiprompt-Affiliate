@@ -155,7 +155,66 @@ export interface SellerStoreSettings {
   is_active: boolean;
   is_verified: boolean;
   updated_at: string | null;
+  /** เปิดรับออเดอร์ (false = พักร้าน) — server รุ่นเก่าไม่ส่ง = true */
+  accepting_orders: boolean;
+  /** ข้อความแจ้งลูกค้าตอนพักร้าน (≤255) */
+  closed_message: string | null;
+  /** null = เปิด 24 ชม. */
+  opening_hours: StoreWeekHours | null;
+  /** เหตุผลที่ตอนนี้รับออเดอร์ไม่ได้ (อ่านอย่างเดียว) */
+  order_block_reason: string | null;
 }
+
+export type StoreDayKey = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+export interface StoreDayHours {
+  open: boolean;
+  /** HH:mm */
+  from: string;
+  /** HH:mm (น้อยกว่า from = ปิดหลังเที่ยงคืน) */
+  to: string;
+}
+export type StoreWeekHours = Record<StoreDayKey, StoreDayHours>;
+
+export const STORE_DAYS: Array<{ key: StoreDayKey; label: string }> = [
+  { key: 'mon', label: 'จันทร์' },
+  { key: 'tue', label: 'อังคาร' },
+  { key: 'wed', label: 'พุธ' },
+  { key: 'thu', label: 'พฤหัสบดี' },
+  { key: 'fri', label: 'ศุกร์' },
+  { key: 'sat', label: 'เสาร์' },
+  { key: 'sun', label: 'อาทิตย์' },
+];
+
+const hhmm = (value: unknown, fallback: string): string => {
+  const m = /^(\d{1,2}):(\d{2})/.exec(typeof value === 'string' ? value : '');
+  if (!m) return fallback;
+  const h = Number(m[1]);
+  const mi = Number(m[2]);
+  return h >= 0 && h <= 23 && mi >= 0 && mi <= 59 ? `${String(h).padStart(2, '0')}:${m[2]}` : fallback;
+};
+
+/** แปลงเวลาเปิด-ปิดจาก server (ไม่ใช่ object = null = เปิด 24 ชม.) */
+export const normalizeOpeningHours = (raw: unknown): StoreWeekHours | null => {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const src = raw as Record<string, any>;
+  const out = {} as StoreWeekHours;
+  for (const { key } of STORE_DAYS) {
+    const d = src[key];
+    out[key] = {
+      open: d ? d.open === true || d.open === 1 || d.open === '1' : false,
+      from: hhmm(d?.from, '09:00'),
+      to: hhmm(d?.to, '18:00'),
+    };
+  }
+  return out;
+};
+
+/** ค่าเริ่มต้นเมื่อเปิดใช้ "กำหนดเวลาเปิด-ปิด" ครั้งแรก */
+export const defaultOpeningHours = (): StoreWeekHours => {
+  const out = {} as StoreWeekHours;
+  for (const { key } of STORE_DAYS) out[key] = { open: true, from: '09:00', to: '18:00' };
+  return out;
+};
 
 /** ช่องที่แก้ได้จากแอป (ส่งเฉพาะที่เปลี่ยน) */
 export type SellerStorePatch = Partial<
@@ -184,10 +243,14 @@ export type SellerStorePatch = Partial<
     | 'pickup_latitude'
     | 'pickup_longitude'
     | 'vat_registered'
+    | 'accepting_orders'
+    | 'closed_message'
   >
 > & {
   minimum_order_amount?: number | null;
   shipping_fee?: number | null;
+  /** null = เปิด 24 ชม. */
+  opening_hours?: StoreWeekHours | null;
 };
 
 const coord = (value: unknown, limit: number): number | null => {
@@ -235,6 +298,10 @@ export const normalizeStoreSettings = (raw: any): SellerStoreSettings => ({
   is_active: raw?.is_active === true,
   is_verified: raw?.is_verified === true,
   updated_at: text(raw?.updated_at),
+  accepting_orders: !(raw?.accepting_orders === false || raw?.accepting_orders === 0 || raw?.accepting_orders === '0'),
+  closed_message: text(raw?.closed_message),
+  opening_hours: normalizeOpeningHours(raw?.opening_hours),
+  order_block_reason: text(raw?.order_block_reason),
 });
 
 const mapStore = (result: ApiResult<any>): ApiResult<SellerStoreSettings> =>

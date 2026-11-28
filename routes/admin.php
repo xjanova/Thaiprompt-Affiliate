@@ -50,6 +50,7 @@ use App\Http\Controllers\Admin\FortuneRichMenuEditorController;
 use App\Http\Controllers\Admin\FortuneSavedQuestionsController;
 use App\Http\Controllers\Admin\FortuneSettingsController;
 use App\Http\Controllers\Admin\FortuneSlipLogController;
+use App\Http\Controllers\Admin\FortuneWebFunnelController;
 use App\Http\Controllers\Admin\FortuneTakeoverController;
 use App\Http\Controllers\Admin\FortuneUserCreditController;
 use App\Http\Controllers\Admin\FortuneUsersController;
@@ -370,6 +371,8 @@ Route::prefix('wallet')->name('wallet.')->group(function () {
     Route::get('/wallets-dropdown', [WalletController::class, 'getWalletsDropdown'])->name('wallets-dropdown');
     Route::get('/export-transactions', [WalletController::class, 'exportTransactions'])->name('export-transactions');
     Route::post('/admin-transfer', [WalletController::class, 'adminTransfer'])->name('admin-transfer');
+    // ประวัติการปรับยอดโดยแอดมิน (audit trail) — ต้องอยู่ก่อน /{id}/show
+    Route::get('/adjustments', [WalletController::class, 'adjustments'])->name('adjustments');
     Route::get('/{id}/show', [WalletController::class, 'showWallet'])->name('show');
     Route::post('/{id}/adjust-balance', [WalletController::class, 'adjustBalance'])->name('adjust-balance');
     Route::post('/{id}/refund', [WalletController::class, 'refund'])->name('refund');
@@ -2077,34 +2080,22 @@ Route::prefix('platform-revenue')->name('platform-revenue.')->group(function () 
     Route::get('/wallets/{wallet}', [PlatformRevenueController::class, 'showWallet'])
         ->name('wallets.show');
 
-    // Payouts
+    // Payout settings — holding_days ของผู้ขายที่ SellerPayoutService อ่านจริง
+    // (หน้าจอ payout_requests ถอดออกแล้ว 2026-11-06 ไม่มีอะไรสร้างแถวในตารางนั้น
+    //  คำขอถอนเงินของจริงอยู่ที่ /admin/withdrawals)
     Route::prefix('payouts')->name('payouts.')->group(function () {
-        Route::get('/', [PayoutController::class, 'index'])
-            ->name('index');
         Route::get('/settings', [PayoutController::class, 'settings'])
             ->name('settings');
         Route::put('/settings/{setting}', [PayoutController::class, 'updateSetting'])
             ->name('settings.update');
-        Route::post('/bulk-approve', [PayoutController::class, 'bulkApprove'])
-            ->name('bulk-approve');
-        Route::get('/api/pending', [PayoutController::class, 'apiPendingPayouts'])
-            ->name('api.pending');
-        Route::get('/{payout}', [PayoutController::class, 'show'])
-            ->name('show');
-        Route::post('/{payout}/approve', [PayoutController::class, 'approve'])
-            ->name('approve');
-        Route::post('/{payout}/reject', [PayoutController::class, 'reject'])
-            ->name('reject');
-        Route::post('/{payout}/process', [PayoutController::class, 'process'])
-            ->name('process');
     });
 
     // Earnings
     Route::prefix('earnings')->name('earnings.')->group(function () {
         Route::get('/', [PayoutController::class, 'earnings'])
             ->name('index');
-        Route::get('/{earning}', [PayoutController::class, 'showEarning'])
-            ->name('show');
+        // (ถอด earnings.show 2026-11-06 — ไม่เคยมี view admin.platform-revenue.earnings.show
+        //  เปิดแล้ว 500 ทุกครั้ง และไม่มีหน้าไหนลิงก์มา)
     });
 
     // Debts
@@ -2645,6 +2636,14 @@ Route::prefix('fortune')->name('fortune.')->group(function () {
     //    ปุ่มนี้ไว้ใช้กับสาขาที่เพิ่มไว้ก่อนมีระบบนี้ หรือตอนต่อสายพลาดเพราะ Graph ล่ม
     Route::post('/pages/{fortunePage}/subscribe', [\App\Http\Controllers\Admin\FortunePagesController::class, 'subscribe'])->name('pages.subscribe');
 
+    // 🔁 (2026-11-07) รีโพสจากเพจหลักลงเพจสาขา — เปิด/ปิด ตั้งค่า ดูแผน ประวัติ (รายสาขา)
+    Route::get('/reposts', [\App\Http\Controllers\Admin\FortuneRepostController::class, 'index'])->name('reposts.index');
+    Route::put('/reposts/{fortunePage}', [\App\Http\Controllers\Admin\FortuneRepostController::class, 'update'])->name('reposts.update');
+    Route::patch('/reposts/{fortunePage}/toggle', [\App\Http\Controllers\Admin\FortuneRepostController::class, 'toggle'])->name('reposts.toggle');
+    Route::get('/reposts/{fortunePage}/preview', [\App\Http\Controllers\Admin\FortuneRepostController::class, 'preview'])->name('reposts.preview');
+    Route::post('/reposts/{fortunePage}/run', [\App\Http\Controllers\Admin\FortuneRepostController::class, 'runNow'])->name('reposts.run');
+    Route::delete('/reposts/history/{repost}', [\App\Http\Controllers\Admin\FortuneRepostController::class, 'cancel'])->name('reposts.cancel');
+
     // Cloudflare Workers AI (สำหรับเจนภาพดวงประจำวัน)
     Route::put('/channels/cloudflare-ai', [FortuneChannelController::class, 'updateCloudflareAi'])->name('channels.cloudflare-ai.update');
     Route::post('/channels/test-cloudflare-ai', [FortuneChannelController::class, 'testCloudflareAi'])->name('channels.test-cloudflare-ai');
@@ -2908,6 +2907,9 @@ Route::prefix('fortune')->name('fortune.')->group(function () {
     // SLIP VERIFICATION LOGS — ประวัติการตรวจสลิป (SlipOK) audit
     // ========================================
     Route::get('slip-logs', [FortuneSlipLogController::class, 'index'])->name('slip-logs.index');
+
+    // 📈 (2026-11-14) ยอดเข้าห้องแม่หมอ — แชทเพจ FB → เว็บจันทรา ทีละขั้น (อ่านอย่างเดียว)
+    Route::get('web-funnel', [FortuneWebFunnelController::class, 'index'])->name('web-funnel.index');
     // 🖼️ (2026-06-03) สตรีมรูปสลิปที่ส่งไปตรวจ (auth admin เท่านั้น — PDPA) เพื่อ debug no_qr
     Route::get('slip-logs/{log}/image', [FortuneSlipLogController::class, 'image'])->name('slip-logs.image');
 
@@ -3129,3 +3131,18 @@ Route::prefix('fresh-market')->name('fresh-market.')->group(function () {
 // 🎓 ห้องเรียน (2026-10-13) — คอร์ส/บทเรียน/คลังข้อสอบ/สถิติ (admin.classroom.*)
 // ========================================
 require __DIR__.'/admin_classroom.php';
+
+// ========================================
+// 📘 (2026-11-11) โพสต์เฟซบุ๊กส่วนตัว — เตรียมบทความ+ภาพวันละ 4 โพสต์ เจ้าของกดโพสต์เอง (admin.personal-posts.*)
+// ========================================
+Route::prefix('personal-posts')->name('personal-posts.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Admin\PersonalPostController::class, 'index'])->name('index');
+    Route::get('/status', [\App\Http\Controllers\Admin\PersonalPostController::class, 'status'])->name('status');
+    Route::post('/settings', [\App\Http\Controllers\Admin\PersonalPostController::class, 'saveSettings'])->name('settings');
+    Route::post('/prepare', [\App\Http\Controllers\Admin\PersonalPostController::class, 'prepare'])->name('prepare');
+    Route::post('/{draft}/regenerate', [\App\Http\Controllers\Admin\PersonalPostController::class, 'regenerate'])->name('regenerate');
+    Route::post('/{draft}/caption', [\App\Http\Controllers\Admin\PersonalPostController::class, 'updateCaption'])->name('caption');
+    Route::post('/{draft}/posted', [\App\Http\Controllers\Admin\PersonalPostController::class, 'markPosted'])->name('posted');
+    Route::post('/{draft}/skip', [\App\Http\Controllers\Admin\PersonalPostController::class, 'skip'])->name('skip');
+    Route::get('/{draft}/image', [\App\Http\Controllers\Admin\PersonalPostController::class, 'downloadImage'])->name('image');
+});

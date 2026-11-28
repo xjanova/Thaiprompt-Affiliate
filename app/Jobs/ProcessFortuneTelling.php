@@ -332,7 +332,10 @@ class ProcessFortuneTelling implements ShouldQueue
         try {
             $isComment = $this->data['is_comment'] ?? ($this->data['reply_type'] === 'comment');
 
-            if ($isComment && isset($this->data['comment_id'])) {
+            // 🔕 (2026-11-22) ตอบใต้คอมเมนต์ปิดอยู่ → ไม่โพสต์ error ใต้โพสต์ ส่งทาง DM แทน (ถ้ามี user id)
+            $publicReplyOn = FortuneTellingSetting::getSettings()->isPublicCommentReplyEnabled();
+
+            if ($isComment && $publicReplyOn && isset($this->data['comment_id'])) {
                 $facebookService->replyToComment($this->data['comment_id'], $message);
             } elseif (isset($this->data['facebook_user_id'])) {
                 $facebookService->sendMessage($this->data['facebook_user_id'], $message);

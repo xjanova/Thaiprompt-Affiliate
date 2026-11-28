@@ -6,9 +6,10 @@ use App\Models\AiGenProvider;
 use App\Models\FortuneMysticPost;
 use App\Models\FortuneMysticTopic;
 use App\Models\FortuneTellingSetting;
-use App\Services\Fortune\FortunePageContext;
 use App\Services\AiGen\CloudflareAiProvider;
 use App\Services\Fortune\FacebookContentPolicy;
+use App\Services\Fortune\FortunePageContext;
+use App\Support\FacebookGraphApi;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Support\Facades\Http;
@@ -51,6 +52,14 @@ class MysticContentAutoPostService
      */
     public function generateAndPublish(int $slotHour, ?Carbon $date = null, bool $force = false): array
     {
+        // 🛑 (2026-11-13) เพจที่เจ้าของสั่งหยุดโพสต์ ต้องหยุดตั้งแต่ก่อนสร้าง/ลบคอนเทนต์เดิม (รวม --force)
+        //    ⚠️ ห้ามใช้ $this->settings — โหลดไว้ตอนสร้าง service จึงอาจเป็นแถวกลาง (เพจหลัก)
+        //       ต้องอ่านสดผ่าน FortunePageContext เหมือน publishToFacebook() จึงได้ไอดีของสาขาที่กำลังทำ
+        FortunePageContext::flushMemo();
+        (new \App\Support\FacebookPagePostingGuard)->assertAllowed(
+            (string) (FortuneTellingSetting::getSettings()?->facebook_page_id ?? '')
+        );
+
         $date = $date ?? now('Asia/Bangkok');
 
         // Idempotent — เช็ค unique (fortune_page_id, post_date, slot_hour)
@@ -577,14 +586,14 @@ class MysticContentAutoPostService
         $caption = $post->caption ?: 'คอนเทนต์สายมูประจำวัน';
 
         if (! empty($post->image_url)) {
-            $endpoint = "https://graph.facebook.com/v21.0/{$pageId}/photos";
+            $endpoint = FacebookGraphApi::url("/{$pageId}/photos");
             $response = Http::timeout(60)->post($endpoint, [
                 'url' => $post->image_url,
                 'caption' => $caption,
                 'access_token' => $pageToken,
             ]);
         } else {
-            $endpoint = "https://graph.facebook.com/v21.0/{$pageId}/feed";
+            $endpoint = FacebookGraphApi::url("/{$pageId}/feed");
             $response = Http::timeout(60)->post($endpoint, [
                 'message' => $caption,
                 'access_token' => $pageToken,
@@ -626,7 +635,7 @@ class MysticContentAutoPostService
             }
 
             $response = Http::timeout(30)->delete(
-                "https://graph.facebook.com/v21.0/{$fbPostId}",
+                FacebookGraphApi::url("/{$fbPostId}"),
                 ['access_token' => $pageToken]
             );
 

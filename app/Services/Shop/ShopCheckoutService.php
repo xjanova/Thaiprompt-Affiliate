@@ -211,7 +211,21 @@ class ShopCheckoutService
         // 4) แบ่งตามร้าน + ค่าส่ง
         $groups = $this->carts->buildGroups($lines, $address, $deliveryMethod);
 
+        // 🕘 (2026-11-19) ร้านพัก/นอกเวลาเปิด → สั่งไม่ได้ (บอกชื่อร้าน + เวลาเปิดครั้งถัดไป)
+        $storeIds = collect($groups)->pluck('store_id')->filter()->unique()->all();
+        $storesById = $storeIds ? \App\Models\VendorStore::whereIn('id', $storeIds)->get()->keyBy('id') : collect();
+
         foreach ($groups as $group) {
+            $groupStore = $storesById->get($group['store_id'] ?? null);
+            if ($groupStore && ($reason = $groupStore->orderBlockReason())) {
+                throw ShopException::make(
+                    ShopException::STORE_CLOSED,
+                    "ร้าน {$group['store_name']}: {$reason}",
+                    422,
+                    ['store_id' => $group['store_id']]
+                );
+            }
+
             if ($deliveryMethod === 'rider' && $group['has_physical'] && ! $group['rider']['available']) {
                 throw ShopException::make(
                     ShopException::RIDER_NOT_AVAILABLE,
@@ -262,6 +276,21 @@ class ShopCheckoutService
             $grandTotal += $total;
         }
         $grandTotal = round($grandTotal, 2);
+
+        // 💰 (2026-11-13) ยอดที่ผู้ซื้อเห็นตอนกดยืนยัน (แอปส่ง expected_total) — คิดได้มากกว่านั้น = ไม่สั่ง ไม่ตัดเงิน
+        //    เดิมเปิดหน้าชำระค้างข้ามชั่วโมงเร่งด่วน / ร้านปิดส่งฟรี / ร้านแก้ราคา แล้วกดยืนยัน = กระเป๋าถูกตัดยอดใหม่ที่ไม่เคยเห็น
+        //    ถูกลงไม่ขวาง (ผู้ซื้อได้ประโยชน์) · ไม่ส่งมา (แอปรุ่นเก่า/เว็บ) = ไม่ตรวจ
+        if (isset($input['expected_total']) && is_numeric($input['expected_total'])) {
+            $expected = round(max(0.0, (float) $input['expected_total']), 2);
+            if ($grandTotal > $expected + 0.004) {
+                throw ShopException::make(
+                    ShopException::PRICE_CHANGED,
+                    'ยอดชำระเปลี่ยนเป็น ฿'.number_format($grandTotal, 2).' (ยอดที่ยืนยันไว้ ฿'.number_format($expected, 2).')',
+                    409,
+                    ['total' => $grandTotal, 'expected_total' => $expected]
+                );
+            }
+        }
 
         // 🪙 TPIX: เพดานต่อรายการ/ต่อวัน ตรวจก่อนสร้างออเดอร์ (ออเดอร์แยกตามร้าน = ใบเสนอยอดละร้าน)
         if ($paymentMethod === PaymentMethod::TPIX) {

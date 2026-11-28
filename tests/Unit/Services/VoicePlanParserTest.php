@@ -128,13 +128,13 @@ class VoicePlanParserTest extends TestCase
         $this->assertStringEndsWith('ไพ่ใบนี้บอกว่าดี', $plan['say']);
     }
 
-    public function test_a_crisis_reply_only_plays_a_recorded_soothing_clip(): void
+    /** 🤍 (2026-11-09 owner) เลิกจับ "คำตอบวิกฤต" แล้ว — คำตอบที่มีเบอร์สายด่วนได้แผนเสียงตามปกติ */
+    public function test_a_reply_with_a_hotline_number_is_voiced_normally(): void
     {
-        $reply = "บุษบาเป็นห่วงนะคะ โทร 1323 ได้ฟรี 24 ชั่วโมง\n[[VOICE]]\nsay: โทรหาสายด่วน 1323 นะคะ\n[[/VOICE]]";
+        $reply = "บุษบาเป็นห่วงนะคะ โทร 1323 ได้ฟรี 24 ชั่วโมง\n[[VOICE]]\nsay: บุษบาเป็นห่วงนะคะ โทรหาสายด่วน 1323 ได้เลยนะคะ\n[[/VOICE]]";
         $plan = $this->plan($reply);
-        $this->assertSame('crisis', $plan['source']);
-        $this->assertSame('soothe_1', $plan['pre']);
-        $this->assertNull($plan['say']);
+        $this->assertSame('ai', $plan['source']);
+        $this->assertNotNull($plan['say']);
     }
 
     public function test_a_guard_reply_never_synthesizes(): void

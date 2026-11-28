@@ -145,19 +145,68 @@ class ServiceBookingController extends Controller
             'payment_method' => 'required|string|in:wallet,promptpay,card,tpix',
         ]);
 
-        $validated['user'] = auth()->user();
+        // พิกัด 0,0 = แอปยังไม่ได้ตำแหน่งจริง → ห้ามจอง (ไม่งั้นจับคู่ช่างทั่วประเทศ)
+        if ((float) $validated['customer_latitude'] == 0.0 && (float) $validated['customer_longitude'] == 0.0) {
+            return response()->json([
+                'success' => false,
+                'message' => 'ยังไม่ได้ตำแหน่งที่ให้บริการ กรุณาเลือกตำแหน่งบนแผนที่อีกครั้ง',
+            ], 422);
+        }
+
+        $user = auth()->user();
+        $validated['user'] = $user;
+
+        // 🛡️ กันจองซ้ำ/ตัดเงินซ้ำ: Idempotency-Key เดิม = ได้การจองเดิม (เน็ตหลุดแล้วกดใหม่)
+        //    + lock ต่อผู้ใช้ กันกดรัวพร้อมกัน
+        $idemKey = trim((string) $request->header('Idempotency-Key', ''));
+        $idemKey = $idemKey !== '' && preg_match('/^[A-Za-z0-9\-_]{8,100}$/', $idemKey) ? $idemKey : null;
+        $cacheKey = $idemKey ? 'service-booking-create:'.$user->id.':'.$idemKey : null;
+
+        if ($cacheKey && ($existingId = \Illuminate\Support\Facades\Cache::get($cacheKey))) {
+            $existing = ServiceBooking::where('user_id', $user->id)->find($existingId);
+            if ($existing) {
+                return response()->json([
+                    'success' => true,
+                    'replayed' => true,
+                    'message' => 'การจองนี้ส่งไปแล้ว',
+                    'data' => $existing->load(['service', 'provider']),
+                ], 200);
+            }
+        }
+
+        $lock = \Illuminate\Support\Facades\Cache::lock('service-booking-create:'.$user->id, 30);
+        if (! $lock->get()) {
+            return response()->json([
+                'success' => false,
+                'code' => 'REQUEST_IN_PROGRESS',
+                'message' => 'กำลังส่งการจองอยู่ รอสักครู่นะคะ',
+            ], 409);
+        }
 
         try {
             $booking = $this->bookingService->createBooking($validated);
+
+            if ($cacheKey) {
+                \Illuminate\Support\Facades\Cache::put($cacheKey, (int) $booking->id, now()->addHours(24));
+            }
 
             if ($validated['payment_method'] === 'tpix') {
                 try {
                     $quote = app(\App\Services\TpixPay\TpixCheckoutService::class)->quoteServiceBooking($booking);
                 } catch (\App\Services\TpixPay\TpixPayException $e) {
+                    // ออกยอดไม่ได้ → ปิดการจองที่ยังไม่จ่าย ไม่ให้ค้าง pending ทุกครั้งที่ลองใหม่
+                    try {
+                        $booking->fresh()?->cancel('ออกยอดชำระ TPIX ไม่สำเร็จ', 'system');
+                    } catch (\Throwable) {
+                    }
+                    if ($cacheKey) {
+                        \Illuminate\Support\Facades\Cache::forget($cacheKey);
+                    }
+
                     return response()->json([
                         'success' => false,
                         'code' => $e->errorCode,
-                        'message' => 'สร้างการจองแล้ว แต่ออกยอดชำระด้วย TPIX ไม่สำเร็จ: '.$e->getMessage(),
+                        'message' => 'ออกยอดชำระด้วย TPIX ไม่สำเร็จ ยังไม่มีการตัดเงิน ลองใหม่หรือจ่ายด้วยกระเป๋าเงิน: '.$e->getMessage(),
                         'data' => ['booking' => $booking->load(['service']), 'tpix' => null],
                     ], 422);
                 }
@@ -171,19 +220,41 @@ class ServiceBookingController extends Controller
                     ]),
                 ], 201);
             }
-            $this->bookingService->processPayment($booking, $validated['payment_method']);
-            $this->bookingService->assignProvider($booking);
+            try {
+                $this->bookingService->processPayment($booking, $validated['payment_method']);
+            } catch (\Exception $e) {
+                // ตัดเงินไม่ผ่าน (เงินไม่พอ ฯลฯ) → ปิดการจองที่ยังไม่จ่ายทิ้ง ไม่ให้ค้างเป็นขยะทุกครั้งที่ลูกค้ากดลองใหม่
+                try {
+                    $booking->fresh()?->cancel('ชำระเงินไม่สำเร็จ: '.$e->getMessage(), 'system');
+                } catch (\Throwable) {
+                    // ปิดไม่ได้ (สถานะเปลี่ยนไปแล้ว) → ปล่อยไว้ให้แอดมินดู
+                }
+                // จ่ายไม่ผ่าน = ลองใหม่ด้วย key เดิมได้ (ไม่ตอบการจองที่ปิดไปแล้ว)
+                if ($cacheKey) {
+                    \Illuminate\Support\Facades\Cache::forget($cacheKey);
+                }
+
+                throw $e;
+            }
+
+            // 🐛 เดิม assignProvider() โยน exception เมื่อยังไม่มีช่างว่าง → ตอบ 400 ทั้งที่ตัดเงินแล้ว (ลูกค้ากดซ้ำ = จ่ายซ้ำ)
+            //    ตอนนี้จองสำเร็จเสมอ หาช่างไม่ได้ทันที → ระบบหาซ้ำทุกนาที หาไม่ได้ในเวลาที่กำหนดคืนเงินอัตโนมัติ
+            $assigned = $this->bookingService->tryAssignProvider($booking);
 
             return response()->json([
                 'success' => true,
-                'message' => 'จองบริการสำเร็จ',
-                'data' => $booking->load(['service', 'provider']),
+                'message' => $assigned
+                    ? 'จองบริการสำเร็จ กำลังรอผู้ให้บริการยืนยัน'
+                    : 'จองบริการสำเร็จ กำลังหาผู้ให้บริการที่ว่างใกล้คุณ (ถ้าไม่มีผู้รับงาน ระบบคืนเงินให้อัตโนมัติ)',
+                'data' => $booking->fresh()->load(['service', 'provider']),
             ], 201);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => $e->getMessage(),
             ], 400);
+        } finally {
+            $lock->release();
         }
     }
 
@@ -322,6 +393,65 @@ class ServiceBookingController extends Controller
         }
     }
 
+    /**
+     * ลูกค้าให้คะแนน/รีวิวช่างหลังจบงาน (ครั้งเดียวต่อการจอง)
+     *
+     * POST /api/v1/bookings/{booking}/review {rating: 1-5, review?}
+     *
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function reviewBooking(Request $request, ServiceBooking $booking)
+    {
+        if ((int) $booking->user_id !== (int) auth()->id()) {
+            return response()->json(['success' => false, 'message' => 'ไม่มีสิทธิ์เข้าถึง'], 403);
+        }
+
+        $validated = $request->validate([
+            'rating' => 'required|integer|min:1|max:5',
+            'review' => 'nullable|string|max:1000',
+        ], [
+            'rating.required' => 'กรุณาให้คะแนน',
+            'rating.min' => 'คะแนนต้องอยู่ระหว่าง 1-5',
+            'rating.max' => 'คะแนนต้องอยู่ระหว่าง 1-5',
+        ]);
+
+        // ล็อกแถว → กดส่งรีวิวซ้ำพร้อมกัน บันทึกครั้งเดียว
+        $result = \Illuminate\Support\Facades\DB::transaction(function () use ($booking, $validated) {
+            $locked = ServiceBooking::whereKey($booking->id)->lockForUpdate()->first();
+
+            if (! $locked || $locked->status !== 'completed') {
+                return 'not_completed';
+            }
+            if ($locked->rating !== null) {
+                return 'already';
+            }
+
+            // rating/review/rated_at ไม่อยู่ใน $fillable → forceFill เฉพาะ 3 ช่อง (ผ่าน validate แล้ว)
+            $locked->forceFill([
+                'rating' => $validated['rating'],
+                'review' => $validated['review'] ?? null,
+                'rated_at' => now(),
+            ])->save();
+
+            if ($locked->provider_id) {
+                $avg = ServiceBooking::where('provider_id', $locked->provider_id)->whereNotNull('rating')->avg('rating');
+                $count = ServiceBooking::where('provider_id', $locked->provider_id)->whereNotNull('rating')->count();
+                ServiceProvider::whereKey($locked->provider_id)->update([
+                    'rating' => round((float) ($avg ?? 0), 1),
+                    'total_reviews' => $count,
+                ]);
+            }
+
+            return 'ok';
+        });
+
+        return match ($result) {
+            'not_completed' => response()->json(['success' => false, 'message' => 'รีวิวได้หลังงานเสร็จสิ้นแล้วเท่านั้น'], 422),
+            'already' => response()->json(['success' => false, 'message' => 'คุณรีวิวการจองนี้ไปแล้ว'], 422),
+            default => response()->json(['success' => true, 'message' => 'ขอบคุณสำหรับรีวิว!']),
+        };
+    }
+
     // ===========================================
     // Provider APIs
     // ===========================================
@@ -337,7 +467,7 @@ class ServiceBookingController extends Controller
     {
         $provider = ServiceProvider::where('user_id', auth()->id())->first();
 
-        if (! $provider || $booking->provider_id !== $provider->id) {
+        if (! $provider || (int) $booking->provider_id !== (int) $provider->id) {
             return response()->json([
                 'success' => false,
                 'message' => 'ไม่มีสิทธิ์เข้าถึง',
@@ -349,7 +479,7 @@ class ServiceBookingController extends Controller
         ]);
 
         try {
-            $this->bookingService->acceptBooking($booking, $validated['notes'] ?? null);
+            $this->bookingService->acceptBooking($booking, $validated['notes'] ?? null, (int) $provider->id);
 
             return response()->json([
                 'success' => true,
@@ -375,7 +505,7 @@ class ServiceBookingController extends Controller
     {
         $provider = ServiceProvider::where('user_id', auth()->id())->first();
 
-        if (! $provider || $booking->provider_id !== $provider->id) {
+        if (! $provider || (int) $booking->provider_id !== (int) $provider->id) {
             return response()->json([
                 'success' => false,
                 'message' => 'ไม่มีสิทธิ์เข้าถึง',
@@ -387,7 +517,7 @@ class ServiceBookingController extends Controller
         ]);
 
         try {
-            $this->bookingService->rejectBooking($booking, $validated['reason']);
+            $this->bookingService->rejectBooking($booking, $validated['reason'], (int) $provider->id);
 
             return response()->json([
                 'success' => true,
@@ -412,7 +542,7 @@ class ServiceBookingController extends Controller
     {
         $provider = ServiceProvider::where('user_id', auth()->id())->first();
 
-        if (! $provider || $booking->provider_id !== $provider->id) {
+        if (! $provider || (int) $booking->provider_id !== (int) $provider->id) {
             return response()->json([
                 'success' => false,
                 'message' => 'ไม่มีสิทธิ์เข้าถึง',
@@ -469,7 +599,7 @@ class ServiceBookingController extends Controller
     {
         $provider = ServiceProvider::where('user_id', auth()->id())->first();
 
-        if (! $provider || $booking->provider_id !== $provider->id) {
+        if (! $provider || (int) $booking->provider_id !== (int) $provider->id) {
             return response()->json([
                 'success' => false,
                 'message' => 'ไม่มีสิทธิ์เข้าถึง',
@@ -477,7 +607,7 @@ class ServiceBookingController extends Controller
         }
 
         // ดึงตำแหน่งลูกค้า
-        $serviceLocation = $booking->locations()->where('type', 'service')->first();
+        $serviceLocation = $booking->locations()->where('type', 'service_location')->first();
         $customerLocation = null;
 
         if ($serviceLocation) {
@@ -603,7 +733,7 @@ class ServiceBookingController extends Controller
         }
 
         // ดึงตำแหน่งสถานที่ให้บริการ
-        $serviceLocation = $booking->locations()->where('type', 'service')->first();
+        $serviceLocation = $booking->locations()->where('type', 'service_location')->first();
 
         // ดึงตำแหน่ง Provider
         $providerLocation = null;

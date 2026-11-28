@@ -19,7 +19,6 @@ namespace App\Services\Fortune;
  *   - วลีราคา/ยอดเงิน → ลอกออก (ราคาอยู่ในแชท/การ์ดเท่านั้น)
  *   - แท็กอารมณ์เกิน 1 / แท็กที่ไม่ได้ทดสอบ → ลอกออก · ยาวเกิน 220 → ตัดที่ขอบประโยค
  *   - ไม่มีบล็อก = ทางถอย: ตัดจากคำตอบเต็มที่ขอบประโยค ≤ 260 ตัว (ไม่ยิง AI ซ้ำ)
- *   - คำตอบวิกฤต (มีสายด่วน 1323/1669) → คลิปปลอบที่อัดไว้เท่านั้น เบอร์อยู่ในแชท
  */
 final class VoicePlanParser
 {
@@ -31,9 +30,6 @@ final class VoicePlanParser
     public const SPLIT_OVER_CHARS = 140;
 
     public const MIN_SAY_CHARS = 8;
-
-    /** เบอร์สายด่วนที่บอกว่าคำตอบนี้เป็นการดูแลวิกฤต */
-    private const CRISIS_PATTERN = '/(?<!\d)(?:1323|1669)(?!\d)/u';
 
     /** วลีราคา/ยอดเงิน — ตัวเลขคู่กับ บาท/฿/เครดิต (คำนำ "ราคา/เพียง/แค่" ไปด้วย) */
     public const PRICE_PATTERN = '/(?:(?:ราคา|เพียง|แค่|ค่า\S{0,10})\s*)?(?:฿\s*\d[\d,\.]*|\d[\d,\.]*\s*(?:บาท|฿|เครดิต))/u';
@@ -71,9 +67,6 @@ final class VoicePlanParser
         if ($kind === 'guard') {
             // ข้อความปฏิเสธอยู่ในแชทแล้ว — เสียงแค่ชวนถามเรื่องดวงต่อ ไม่สร้างเสียงใหม่
             return self::result('guard', null, null, JuntraVoiceLibrary::first($persona, $available, 'ask_more'));
-        }
-        if (preg_match(self::CRISIS_PATTERN, $display)) {
-            return self::result('crisis', JuntraVoiceLibrary::first($persona, $available, 'soothe'), null, null);
         }
 
         if ($block !== null) {
@@ -182,6 +175,8 @@ final class VoicePlanParser
 
             return ' ';
         }, $text);
+        // แท็กแปลก ๆ ที่ไม่รู้จัก ({-sighs} {ถอนใจ}) ห้ามถึง TTS — ElevenLabs อ่านออกเสียงตรง ๆ
+        $text = (string) preg_replace('/[\[\{][^\[\]\{\}]{1,24}[\]\}]/u', ' ', $text);
 
         $text = (string) preg_replace(self::PRICE_PATTERN, ' ', $text);
         $text = trim((string) preg_replace('/\s+/u', ' ', $text));

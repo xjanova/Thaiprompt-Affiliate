@@ -3,6 +3,9 @@
 namespace App\Providers;
 
 use App\Events\NewTransactionCreated;
+use App\Http\Controllers\Auth\SocialAccessTokenController;
+use App\Http\Controllers\Auth\SocialOAuthController;
+use App\Http\Middleware\BindFreshSocialAuthorization;
 use App\Listeners\SendNewTransactionFcmNotification;
 use Carbon\Carbon;
 use Illuminate\Pagination\Paginator;
@@ -12,7 +15,6 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
-use Laravel\Passport\Http\Controllers\AccessTokenController;
 use Laravel\Passport\Http\Controllers\ApproveAuthorizationController;
 use Laravel\Passport\Http\Controllers\AuthorizationController;
 use Laravel\Passport\Http\Controllers\DenyAuthorizationController;
@@ -111,6 +113,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // 🛑 (2026-11-13) ด่านกันโพสต์ลงเพจ Facebook ที่เจ้าของสั่งหยุด — เช็คทุกคำขอก่อนออกจากเครื่อง
+        //    (รวมรอบ retry และ worker ที่ถือค่าเก่า) ดู App\Support\FacebookPagePostingGuard
+        \Illuminate\Support\Facades\Http::globalRequestMiddleware(new \App\Support\FacebookPagePostingGuard);
+
         // ✅ ตรวจสอบและสร้าง storage directories ที่จำเป็น
         // แก้ปัญหา session storage error เมื่อ directory ไม่มีอยู่
         $this->ensureStorageDirectoriesExist();
@@ -251,6 +257,9 @@ class AppServiceProvider extends ServiceProvider
         // Register KYC Verification Observer for Admin Notifications
         \App\Models\KycVerification::observe(\App\Observers\KycVerificationObserver::class);
 
+        // ผล KYC เปลี่ยน → แจ้ง TPIX TRADE ทันที (เฉพาะสมาชิกที่เคยอนุญาตให้ TPIX อ่านผล)
+        \App\Models\User::observe(\App\Observers\UserKycStatusObserver::class);
+
         // Register Ticket Observer for Admin Notifications
         \App\Models\Ticket::observe(\App\Observers\TicketObserver::class);
 
@@ -331,20 +340,24 @@ class AppServiceProvider extends ServiceProvider
             'prefix' => config('passport.path', 'oauth'),
             'as' => 'passport.',
         ], function () {
-            Route::post('/token', [AccessTokenController::class, 'issueToken'])
+            Route::post('/token', [SocialAccessTokenController::class, 'issueToken'])
                 ->middleware('throttle')
                 ->name('token');
 
             Route::get('/authorize', [AuthorizationController::class, 'authorize'])
-                ->middleware('web')
+                ->middleware(['web', BindFreshSocialAuthorization::class])
                 ->name('authorizations.authorize');
+
+            Route::get('/social/authorize', [SocialOAuthController::class, 'start'])
+                ->middleware(['web', 'throttle:30,1'])
+                ->name('social.authorize');
 
             // ลอกนิพจน์นี้จาก vendor ตรงๆ ห้ามย่อ — โปรเจกต์ไม่มี config/passport.php
             // แต่ PassportServiceProvider mergeConfigFrom config ของตัวเองที่ตั้ง
             // 'guard' => 'web' ไว้ → ผลลัพธ์จริงคือ 'auth:web' (ไม่ใช่ 'auth' เฉยๆ)
             $guard = config('passport.guard');
 
-            Route::middleware(['web', $guard ? 'auth:'.$guard : 'auth'])->group(function () {
+            Route::middleware(['web', $guard ? 'auth:'.$guard : 'auth', BindFreshSocialAuthorization::class])->group(function () {
                 Route::post('/authorize', [ApproveAuthorizationController::class, 'approve'])
                     ->name('authorizations.approve');
 

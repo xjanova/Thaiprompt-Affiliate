@@ -80,6 +80,8 @@ export const FEATURES = {
   REFERRAL_ENABLED: true,
   /** ดูดวงไพ่ทาโรต์ — ฟรีในแอปเท่านั้น */
   TAROT_ENABLED: true,
+  /** เรียกช่าง/บริการ (ลูกค้า) + รับงานช่าง (ผู้ให้บริการ) */
+  SERVICES_ENABLED: true,
   SUPPORT_TICKETS_ENABLED: true,
   PUSH_NOTIFICATIONS_ENABLED: true,
 

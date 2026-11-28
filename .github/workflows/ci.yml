@@ -123,7 +123,11 @@ jobs:
           ls -la database/schema/
           echo "tables in dump: $(grep -c 'CREATE TABLE' database/schema/mysql-schema.sql)"
 
+      # 📦 (2026-11-22) อัปโหลดไม่ได้ต้องไม่ล้มทั้ง job — ไฟล์นี้เป็นแค่ของให้โหลดดู
+      #    โควตา artifact ของบัญชีเต็ม ("Artifact storage quota has been hit") ⇒ สเต็ปเทสถูกข้ามทุก PR
+      #    continue-on-error เฉพาะสเต็ปนี้ — "Run all tests" ข้างล่างยังเป็นประตูจริงเหมือนเดิม
       - name: Upload schema dump
+        continue-on-error: true
         uses: actions/upload-artifact@v4.6.2
         with:
           name: mysql-schema

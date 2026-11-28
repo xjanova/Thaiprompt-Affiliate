@@ -139,7 +139,7 @@
         {{-- ════════ แผนที่ / สถานะแทนแผนที่ ════════ --}}
         <section class="tp-card ts-stack" style="margin-top:16px; padding:14px;">
             <div x-show="expired" x-cloak class="ts-empty">
-                <span class="em" aria-hidden="true">⌛</span>
+                <span class="em tp-tile" aria-hidden="true"><i class="fas fa-hourglass-half"></i></span>
                 <b>ลิงก์ติดตามนี้หมดอายุแล้ว</b>
                 <span class="ts-muted ts-small">การจัดส่งจบไปแล้ว ขอบคุณที่ใช้บริการค่ะ</span>
             </div>
@@ -192,7 +192,7 @@
                     @endif
                 @else
                     <div class="ts-empty" style="padding:14px;">
-                        <span class="em" aria-hidden="true">🔍</span>
+                        <span class="em tp-tile" aria-hidden="true"><i class="fas fa-magnifying-glass-location"></i></span>
                         <b>กำลังหาไรเดอร์ใกล้ร้าน</b>
                         <span class="ts-muted ts-small">ระบบกำลังส่งงานให้ไรเดอร์ที่อยู่ใกล้ที่สุด</span>
                     </div>

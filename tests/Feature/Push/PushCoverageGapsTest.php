@@ -50,7 +50,8 @@ class PushCoverageGapsTest extends TestCase
 
     public function test_new_booking_pushes_provider_and_lifecycle_pushes_customer(): void
     {
-        [$booking, $provider, $customer] = $this->booking();
+        // มอบงานได้เฉพาะการจองที่ลูกค้าจ่ายแล้ว (state guard 2026-11-19 — กระเป๋า/TPIX ตัดเงินก่อนหาช่างเสมอ)
+        [$booking, $provider, $customer] = $this->booking(['status' => 'paid', 'payment_status' => 'paid', 'provider_id' => null]);
         $customerToken = $this->device($customer);
         $providerToken = $this->device($provider->user);
 

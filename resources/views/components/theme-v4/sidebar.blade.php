@@ -158,6 +158,8 @@
     // กลุ่มที่มีเมนูย่อย → ไฮไลต์เมื่อ "ผู้ชนะ" อยู่ในกลุ่มนี้ / เมนูเดี่ยว → ต้องเป็นผู้ชนะเอง
     $gIsWinner = ($activeKey === "g{$gi}");
     $gActive   = $hasSubs ? ($gid === $activeGroupId) : $gIsWinner;
+    // 🎨 เมนูระบายสี (key 'accent' ใน config/menus.php) — รับเฉพาะ hex กันค่าแปลกเข้า style
+    $gAccent = (is_string($group['accent'] ?? null) && preg_match('/^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/', $group['accent'])) ? $group['accent'] : null;
     // หัวกลุ่ม (ไอคอน + ชื่อไทย + ชื่ออังกฤษ + ป้าย) — ใช้ทั้งปุ่ม accordion และลิงก์เดี่ยว
     $gHead = '<span class="tp-tile tp-grp-tile">'.(str_contains($gicon, 'fa-') ? '<i class="'.e($gicon).'"></i>' : $gicon).'</span>'
         .'<span class="tp-grp-txt"><span class="tp-grp-name" data-name>'.e($group['label'] ?? '').'</span><span class="tp-grp-en">'.e(\Illuminate\Support\Str::headline($gid)).'</span></span>'
@@ -186,7 +188,7 @@
 </div>
 @else
 {{-- เมนูเดี่ยว (ลิงก์ตรง) + ปุ่มปักหมุด --}}
-<div class="tp-mrow"><a href="{{ $gurl ?? '#' }}" class="tp-card tp-grp tp-grp-link{{ $gActive ? ' is-active' : '' }}"@if($gActive) data-tpactive @endif @if(! empty($group['external'])) target="_blank" rel="noopener" @endif>{!! $gHead !!}</a>@if($gurl && $gurl !== '#')<button type="button" title="ปักหมุด" class="tp-pin-btn tp-pin-btn-grp" data-pin><i class="fas fa-thumbtack"></i></button>@endif</div>
+<div class="tp-mrow"><a href="{{ $gurl ?? '#' }}" class="tp-card tp-grp tp-grp-link{{ $gActive ? ' is-active' : '' }}"@if($gAccent) style="background:{{ $gAccent }}; color:#fff; --ink2:rgba(255,255,255,.8); --accent1:rgba(255,255,255,.18); --accent2:rgba(255,255,255,.18);" @endif @if($gActive) data-tpactive @endif @if(! empty($group['external'])) target="_blank" rel="noopener" @endif>{!! $gHead !!}</a>@if($gurl && $gurl !== '#')<button type="button" title="ปักหมุด" class="tp-pin-btn tp-pin-btn-grp" data-pin><i class="fas fa-thumbtack"></i></button>@endif</div>
 @endif
 </div>
         @endforeach

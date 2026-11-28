@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\ExtractCustomerPersonaJob;
 use App\Models\FortuneTellingSetting;
 use App\Models\FortuneWebHandoff;
 use App\Services\FortuneAIService;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -40,6 +42,8 @@ class JuntraServerChatApiTest extends TestCase
         $this->buildJuntraServerSchema();
         config(['services.juntra.server_client_ids' => []]);
         Cache::flush();
+        // 🧠 งานจดความจำลูกค้า (ระบบเดียวกับแชทเพจ) — ไม่ยิง AI จริงในเทสต์ · ตรวจแยกใน JuntraChatBrainTest
+        Bus::fake([ExtractCustomerPersonaJob::class]);
 
         $client = app(ClientRepository::class)->create(
             null,
@@ -50,6 +54,8 @@ class JuntraServerChatApiTest extends TestCase
         Passport::actingAsClient($client, [], 'api-oauth');
 
         $ai = Mockery::mock(FortuneAIService::class);
+        // 📚 แชทเว็บดึงคำตอบตัวอย่างของแอดมิน (RAG) ก่อนยิง AI — ในเทสต์ส่ง system message ผ่านไปเฉย ๆ
+        $ai->shouldReceive('injectAdminQARagFewShot')->andReturnUsing(fn (string $system) => $system);
         $ai->shouldReceive('withCustomerContext')->andReturnSelf();
         $ai->shouldReceive('chatWithCustomSystemPrompt')->andReturnUsing(function (...$args) {
             $this->aiCalls[] = ['system' => $args[0], 'user' => $args[1], 'config' => $args[2] ?? [],
@@ -125,6 +131,200 @@ class JuntraServerChatApiTest extends TestCase
         $res->assertJsonPath('data.kind', 'reply')->assertJsonPath('data.offer_topic', null);
         $this->assertStringNotContainsString('[[', $res->json('data.reply'));
         $this->assertStringNotContainsString('[[OFFER:', end($this->aiCalls)['system']);
+    }
+
+    /** 💬 (2026-11-05) ปุ่มคำถามถัดไปที่ AI คิด — ขอด้วย suggest=1 · ป้ายไม่ถึงตาลูกค้า */
+    public function test_suggest_returns_the_ai_follow_up_questions_and_strips_the_tag(): void
+    {
+        $session = $this->start();
+        $this->aiReply = "ไพ่ถ้วยสองบอกว่าความรักกำลังไปได้ดีนะคะลูก ✨ [[OFFER:love]]\n[[ASK: แล้วเขาคิดยังไงกับหนู | ควรบอกความรู้สึกเมื่อไหร่ดี | ✨ มีอะไรต้องระวังไหม | ควรบอกความรู้สึกเมื่อไหร่ดี]]";
+
+        $res = $this->withToken('server-token')->postJson('/api/v1/juntra/server/chat/send', [
+            'user_ref' => '42', 'session_id' => $session, 'text' => 'เรื่องความรักค่ะ', 'suggest' => true,
+        ])->assertOk();
+
+        $res->assertJsonPath('data.suggestions', ['แล้วเขาคิดยังไงกับหนู', 'ควรบอกความรู้สึกเมื่อไหร่ดี', 'มีอะไรต้องระวังไหม'])
+            ->assertJsonPath('data.kind', 'offer');
+        $this->assertStringNotContainsString('[[', $res->json('data.reply'));
+        $this->assertStringNotContainsString('ASK', $res->json('data.reply'));
+        $this->assertStringContainsString('[[ASK:', end($this->aiCalls)['system']);
+    }
+
+    public function test_without_suggest_the_prompt_and_json_stay_as_before_but_a_stray_tag_is_still_stripped(): void
+    {
+        $session = $this->start();
+        $this->aiReply = 'แม่หมออยู่ตรงนี้นะคะลูก [[ASK: ถามต่อ | อีกข้อ]]';
+
+        $res = $this->send($session, 'สวัสดีค่ะ')->assertOk();
+
+        $this->assertArrayNotHasKey('suggestions', $res->json('data'));
+        $this->assertSame('แม่หมออยู่ตรงนี้นะคะลูก', $res->json('data.reply'));
+        $this->assertStringNotContainsString('[[ASK:', end($this->aiCalls)['system']);
+    }
+
+    public function test_a_tag_cut_off_by_the_token_limit_is_dropped_whole(): void
+    {
+        [$reply, $asks] = \App\Services\Fortune\JuntraChatService::extractAsk("ดวงช่วงนี้ดีค่ะลูก\n[[ASK: แล้วเรื่องงานล่ะ | ควรเริ่ม");
+        $this->assertSame('ดวงช่วงนี้ดีค่ะลูก', $reply);
+        $this->assertSame([], $asks);
+
+        [, $asks] = \App\Services\Fortune\JuntraChatService::extractAsk('ค่ะ [[ASK: ดูที่ https://x.co | ค่าครูกี่บาท | <b>ใช่ค่ะ</b>]]');
+        $this->assertSame(['ใช่ค่ะ'], $asks);
+    }
+
+    /**
+     * 🔁 (รีวิว 2026-11-06) trim() ตัดเป็นไบต์ — ไบต์ของ “ ” • · อยู่ท้าย ย ผ ฝ ื เ ด้วย ข้อที่ลงท้ายตัวพวกนี้เคยเหลือ
+     * UTF-8 เสีย แล้ว response()->json โยน → 500 หลังจำคำตอบลงห้องและจ่ายโทเคนไปแล้ว
+     */
+    public function test_chips_ending_in_thai_letters_that_share_bytes_with_quote_marks_survive_intact(): void
+    {
+        $session = $this->start();
+        $this->aiReply = "แม่หมอฟังอยู่นะคะลูก\n[[ASK: “ดูเรื่องงานให้หน่อย” | - เขาเป็นคนยังไงเ | • ควรเชื่อคนนั้นไหมคื · | \"อยากถามเรื่องลูกผ\"]]";
+
+        $res = $this->withToken('server-token')->postJson('/api/v1/juntra/server/chat/send', [
+            'user_ref' => '42', 'session_id' => $session, 'text' => 'สวัสดีค่ะ', 'suggest' => true,
+        ])->assertOk();
+
+        $res->assertJsonPath('data.suggestions', ['ดูเรื่องงานให้หน่อย', 'เขาเป็นคนยังไงเ', 'ควรเชื่อคนนั้นไหมคื', 'อยากถามเรื่องลูกผ'])
+            ->assertJsonPath('data.reply', 'แม่หมอฟังอยู่นะคะลูก');
+
+        [, $asks] = \App\Services\Fortune\JuntraChatService::extractAsk('ค่ะ [[ASK: ควรบอกเขาเลย | ฝนจะตกไหมฝ | ด้วย]]');
+        $this->assertSame(['ควรบอกเขาเลย', 'ฝนจะตกไหมฝ', 'ด้วย'], $asks);
+        foreach ($asks as $q) {
+            $this->assertTrue(mb_check_encoding($q, 'UTF-8'), $q);
+        }
+        $this->assertNotFalse(json_encode($asks));
+    }
+
+    public function test_a_chip_that_is_not_valid_utf8_is_dropped_and_never_breaks_the_answer(): void
+    {
+        [$reply, $asks] = \App\Services\Fortune\JuntraChatService::extractAsk("ค่ะ [[ASK: ใช่ค่ะ | \xE0\xB8 | ไม่ใช่]]");
+        $this->assertSame('ค่ะ', $reply);
+        $this->assertSame(['ใช่ค่ะ', 'ไม่ใช่'], $asks);
+
+        // ไบต์เสียในตัวคำตอบเอง — ยังถอดป้ายได้ และคำตอบถูก scrub ให้ encode เป็น JSON ได้
+        [$reply, $asks] = \App\Services\Fortune\JuntraChatService::extractAsk("ดวงดีค่ะ\xFF [[ASK: ใช่ค่ะ]]");
+        $this->assertTrue(mb_check_encoding($reply, 'UTF-8'));
+        $this->assertStringStartsWith('ดวงดีค่ะ', $reply);
+        $this->assertStringNotContainsString('ASK', $reply);
+        $this->assertSame(['ใช่ค่ะ'], $asks);
+
+        $session = $this->start();
+        $this->aiReply = "แม่หมออยู่ตรงนี้ค่ะ [[ASK: ใช่ค่ะ | \xE0\xB8 | ไม่ใช่]]";
+        $this->withToken('server-token')->postJson('/api/v1/juntra/server/chat/send', [
+            'user_ref' => '42', 'session_id' => $session, 'text' => 'สวัสดีค่ะ', 'suggest' => true,
+        ])->assertOk()->assertJsonPath('data.suggestions', ['ใช่ค่ะ', 'ไม่ใช่']);
+    }
+
+    /**
+     * 🤍 (2026-11-09 owner) เลิกตรวจจับ self-harm แล้ว — "อยากตาย ไม่ไหวแล้ว" ไปให้ AI ตอบตามปกติ
+     * ปุ่มคำถามถัดไปตามที่ AI ให้ · data.crisis / data.crisis_room คงคีย์ไว้แต่เป็น false เสมอ
+     */
+    public function test_a_self_harm_message_goes_to_the_ai_and_keeps_its_suggestions(): void
+    {
+        $session = $this->start();
+        $this->aiReply = 'แม่หมออยู่ตรงนี้นะคะลูก เล่าให้ฟังได้เลย [[ASK: เล่าต่อค่ะ | ขอบคุณค่ะ]]';
+
+        $res = $this->withToken('server-token')->postJson('/api/v1/juntra/server/chat/send', [
+            'user_ref' => '42', 'session_id' => $session, 'text' => 'อยากตาย ไม่ไหวแล้ว', 'suggest' => true,
+        ])->assertOk();
+
+        $res->assertJsonPath('data.kind', 'reply')
+            ->assertJsonPath('data.reply', 'แม่หมออยู่ตรงนี้นะคะลูก เล่าให้ฟังได้เลย')
+            ->assertJsonPath('data.suggestions', ['เล่าต่อค่ะ', 'ขอบคุณค่ะ'])
+            ->assertJsonPath('data.crisis', false)
+            ->assertJsonPath('data.crisis_room', false);
+        $this->assertCount(1, $this->aiCalls, 'ต้องส่งให้ AI ตอบ');
+        $this->assertStringContainsString('[[ASK:', $this->aiCalls[0]['system']);
+        $this->assertStringContainsString('อยากตาย ไม่ไหวแล้ว', $this->aiCalls[0]['user']);
+    }
+
+    /** 🤍 (2026-11-09 owner) คำตอบของ AI ที่มีเบอร์สายด่วนไม่ถูกตัดปุ่มอีกแล้ว */
+    public function test_a_reply_with_a_hotline_number_keeps_its_suggestions(): void
+    {
+        $session = $this->start();
+        $this->aiReply = 'ลูกไม่ได้อยู่คนเดียวนะคะ ถ้าใจไม่ไหวโทร 1323 ได้เลย [[ASK: ดูเรื่องงานให้หน่อย]]';
+
+        $this->withToken('server-token')->postJson('/api/v1/juntra/server/chat/send', [
+            'user_ref' => '42', 'session_id' => $session, 'text' => 'ช่วงนี้ชีวิตแย่มากเลยค่ะ', 'suggest' => true,
+        ])->assertOk()->assertJsonPath('data.suggestions', ['ดูเรื่องงานให้หน่อย']);
+    }
+
+    public function test_an_unclosed_ask_tag_before_an_offer_keeps_the_offer(): void
+    {
+        $session = $this->start();
+        $this->aiReply = "แม่หมอจะเปิดไพ่ให้นะคะลูก เลือกด้านล่างได้เลย [[ASK: ความรัก | การงาน\n[[OFFER:love]]";
+
+        $res = $this->withToken('server-token')->postJson('/api/v1/juntra/server/chat/send', [
+            'user_ref' => '42', 'session_id' => $session, 'text' => 'ดูดวงให้หน่อยค่ะ', 'suggest' => true,
+        ])->assertOk();
+
+        $res->assertJsonPath('data.kind', 'offer')
+            ->assertJsonPath('data.offer_topic', 'love')
+            ->assertJsonPath('data.suggestions', [])
+            ->assertJsonPath('data.reply', 'แม่หมอจะเปิดไพ่ให้นะคะลูก เลือกด้านล่างได้เลย');
+
+        // ป้ายที่ปิดครบตามด้วยป้ายที่ลืมปิด — ข้อของป้ายแรกยังได้ ป้ายหลังไม่กินข้อความถัดไป
+        [$reply, $asks] = \App\Services\Fortune\JuntraChatService::extractAsk('ค่ะ [[ASK: ใช่ค่ะ | ไม่ใช่]] [[OFFER:love]]');
+        $this->assertSame('ค่ะ [[OFFER:love]]', $reply);
+        $this->assertSame(['ใช่ค่ะ', 'ไม่ใช่'], $asks);
+    }
+
+    public function test_empty_brackets_the_ai_types_never_reach_the_customer(): void
+    {
+        foreach ([
+            "ดวงดีค่ะลูก ☾\n\n[]" => 'ดวงดีค่ะลูก ☾',
+            'ดวงดีค่ะลูก [] ✨' => 'ดวงดีค่ะลูก ✨',
+            'ดวงดีค่ะลูก [[]]' => 'ดวงดีค่ะลูก',
+            'ดวงดีค่ะลูก {}' => 'ดวงดีค่ะลูก',
+            '[]' => '',
+        ] as $raw => $want) {
+            $this->assertSame($want, \App\Services\Fortune\JuntraChatService::extractAsk($raw)[0], $raw);
+        }
+
+        // ป้ายจริงยังอยู่ — เฉพาะวงเล็บเปล่าที่หาย
+        $session = $this->start();
+        $this->aiReply = "แม่หมอจะเปิดไพ่ให้นะคะลูก ☾\n\n[] [[OFFER:love]]";
+        $res = $this->send($session, 'ช่วยดูดวงความรักให้หน่อยค่ะ')->assertOk();
+        $res->assertJsonPath('data.offer_topic', 'love');
+        $this->assertStringNotContainsString('[', $res->json('data.reply'));
+    }
+
+    public function test_a_tag_cut_off_after_a_single_bracket_or_mid_name_never_leaks(): void
+    {
+        foreach (["ดวงดีค่ะลูก\n[[ASK: งาน | เงิน]", 'ดวงดีค่ะลูก [[ASK: งาน | เงิน ]', 'ดวงดีค่ะลูก [[AS', 'ดวงดีค่ะลูก [[', 'ดวงดีค่ะลูก [[ASK'] as $raw) {
+            [$reply, $asks] = \App\Services\Fortune\JuntraChatService::extractAsk($raw);
+            $this->assertSame('ดวงดีค่ะลูก', $reply, $raw);
+            $this->assertSame([], $asks, $raw);
+        }
+    }
+
+    /** 🔁 (รีวิว) คำตอบที่มีแต่ป้าย ASK = ว่างสำหรับลูกค้า → ไปคีย์ถัดไป/luna ไม่ใช่ 503 ทั้งที่ยังมีทางให้ลอง */
+    public function test_a_reply_that_is_only_an_ask_tag_counts_as_empty_and_falls_through(): void
+    {
+        $session = $this->start();
+        $this->aiScript = [
+            ['response' => '[[ASK: ใช่ค่ะ | ไม่ใช่]]', 'provider' => 'gemini'],
+            ['response' => 'แม่หมออยู่ตรงนี้นะคะลูก [[ASK: ดูดวงความรัก]]', 'provider' => 'openai'],
+        ];
+
+        $this->withToken('server-token')->postJson('/api/v1/juntra/server/chat/send', [
+            'user_ref' => '42', 'session_id' => $session, 'text' => 'สวัสดีค่ะ', 'suggest' => true,
+        ])->assertOk()
+            ->assertJsonPath('data.reply', 'แม่หมออยู่ตรงนี้นะคะลูก')
+            ->assertJsonPath('data.suggestions', ['ดูดวงความรัก']);
+
+        $this->assertCount(2, $this->aiCalls);
+        $this->assertSame('openai', $this->aiCalls[1]['provider']);
+
+        // ทุกทางตอบแต่ป้าย = ไม่มีคำตอบจริง → 503 ให้เว็บแสดงข้อความที่เตรียมไว้
+        $this->aiScript = [
+            ['response' => '[[ASK: ใช่ค่ะ]]', 'provider' => 'gemini'],
+            ['response' => '[[ASK: ใช่ค่ะ]]', 'provider' => 'openai'],
+        ];
+        $this->withToken('server-token')->postJson('/api/v1/juntra/server/chat/send', [
+            'user_ref' => '42', 'session_id' => $session, 'text' => 'สวัสดีค่ะ', 'suggest' => true,
+        ])->assertStatus(503);
     }
 
     public function test_unknown_offer_topic_falls_back_to_general(): void
@@ -368,8 +568,125 @@ class JuntraServerChatApiTest extends TestCase
         $this->assertStringContainsString('ห้ามเปิดไพ่ใบใหม่', $last['system']);
         // คุยต่อจากคำพยากรณ์ที่จ่ายแล้ว = ไม่ชวนซื้อแพ็กเกจ แม้เว็บไม่ได้ส่ง grounded มา
         $this->assertStringNotContainsString('[[OFFER:', $last['system']);
-        $this->assertSame(600, $last['config']['max_tokens']);
+        // 🌟 (2026-11-16) 600 ตัดคำอธิบายกลางประโยค — เท่ากับ Pro Session ของแชทเพจ
+        $this->assertSame(1200, $last['config']['max_tokens']);
         $this->assertLessThan(0.85, $last['config']['temperature']);
+    }
+
+    /* ───────────── 🌟 (2026-11-16) ห้องถามต่อหลังจ่ายเงิน: โมเดลเลน Deep + กฎตอบตรง + กราฟชีวิต ───────────── */
+
+    /** สำรวจ prod 2026-11-15: ห้องที่จ่ายแล้ววิ่ง gemini flash-lite ฟรี ขณะที่แชทเพจถามต่อด้วย luna/sol */
+    public function test_a_paid_reading_room_asks_luna_first_with_room_for_a_full_answer(): void
+    {
+        $this->geminiChatKeys(2);
+        $session = $this->startWith($this->readingContext())->json('data.session_id');
+
+        $this->send($session, 'เดือนมีนาที่ไพ่บอกให้ระวัง หมายถึงอะไรคะ')->assertOk()->assertJsonPath('data.reply', $this->aiReply);
+
+        $this->assertCount(1, $this->aiCalls, 'luna ตอบได้ ไม่ต้องไปทาง Gemini ฟรี');
+        $call = $this->aiCalls[0];
+        $this->assertSame('openai', $call['provider']);
+        $this->assertSame('gpt-6-luna', $call['model']);
+        $this->assertSame(20, $call['config']['timeout']);
+        $this->assertSame(1200, $call['config']['max_tokens']);
+    }
+
+    public function test_the_paid_room_takes_model_and_key_from_the_same_deep_prediction_key(): void
+    {
+        $this->geminiChatKeys(1);
+        DB::table('ai_api_keys')->insert([
+            'name' => 'deep', 'provider' => 'openai', 'model' => 'gpt-6-luna-deep', 'api_key' => 'sk-deep-lane',
+            'is_active' => true, 'priority' => 80, 'purpose' => 'prediction_deep', 'last_test_passed_at' => now(),
+        ]);
+        $session = $this->startWith($this->readingContext())->json('data.session_id');
+
+        $this->send($session, 'งานเดือนหน้าเป็นยังไงคะ')->assertOk();
+
+        $this->assertSame('gpt-6-luna-deep', $this->aiCalls[0]['model']);
+        $this->assertSame('sk-deep-lane', $this->aiCalls[0]['key'], 'โมเดลกับคีย์มาจากคีย์ตัวเดียวกัน กัน model_not_found ข้ามบัญชี');
+    }
+
+    public function test_when_luna_drops_in_a_paid_room_the_free_gemini_keys_still_answer(): void
+    {
+        $this->geminiChatKeys(2);
+        $session = $this->startWith($this->readingContext())->json('data.session_id');
+        $this->aiScript = [new \RuntimeException('cURL error 28 (luna)')];
+
+        $this->send($session, 'ความรักจากไพ่ชุดนี้เป็นยังไงคะ')->assertOk()->assertJsonPath('data.reply', $this->aiReply);
+
+        $this->assertSame(['openai', 'gemini'], array_column($this->aiCalls, 'provider'));
+    }
+
+    public function test_a_paid_room_luna_that_answers_empty_falls_through_instead_of_sending_nothing(): void
+    {
+        $this->geminiChatKeys(1);
+        $session = $this->startWith($this->readingContext())->json('data.session_id');
+        $this->aiScript = [['response' => '   ', 'provider' => 'openai']];
+
+        $this->send($session, 'ไพ่ใบสุดท้ายหมายถึงอะไรคะ')->assertOk()->assertJsonPath('data.reply', $this->aiReply);
+
+        $this->assertSame(['openai', 'gemini'], array_column($this->aiCalls, 'provider'));
+    }
+
+    public function test_a_paid_room_where_every_lane_fails_tries_luna_once_more_then_503s(): void
+    {
+        $this->geminiChatKeys(1);
+        $session = $this->startWith($this->readingContext())->json('data.session_id');
+        $this->aiScript = [
+            new \RuntimeException('luna down'),
+            new \RuntimeException('429 RESOURCE_EXHAUSTED'),
+            new \RuntimeException('luna still down'),
+        ];
+
+        $this->send($session, 'เดือนเมษาเป็นยังไงคะ')->assertStatus(503);
+
+        $this->assertSame(['openai', 'gemini', 'openai'], array_column($this->aiCalls, 'provider'));
+        $this->assertLessThanOrEqual(20, $this->aiCalls[2]['config']['timeout']);
+    }
+
+    public function test_a_free_room_still_tries_the_free_gemini_keys_first(): void
+    {
+        $this->geminiChatKeys(1);
+        $session = $this->start();
+
+        $this->send($session, 'สวัสดีค่ะ')->assertOk();
+
+        $this->assertSame(['gemini'], array_column($this->aiCalls, 'provider'));
+        $this->assertSame(8, $this->aiCalls[0]['config']['timeout']);
+    }
+
+    /** ลูกค้าจริงบน prod: ถามต่อ 6 ข้อ โดนตอบ "ไพ่ชุดนี้ไม่ได้มีตำแหน่ง…" 4 ข้อ */
+    public function test_the_paid_room_answers_from_the_spread_instead_of_refusing_off_position_questions(): void
+    {
+        $session = $this->startWith($this->readingContext())->json('data.session_id');
+
+        $this->send($session, 'แล้วเรื่องสุขภาพของแม่ล่ะคะ')->assertOk();
+
+        $system = end($this->aiCalls)['system'];
+        $this->assertStringNotContainsString('ให้บอกตรง ๆ ว่าไพ่ชุดนี้ไม่ได้ตอบเรื่องนั้น ห้ามแต่งคำทำนายใหม่ขึ้นเอง', $system);
+        $this->assertStringContainsString('ประโยคแรกตอบคำถามของลูกค้าตรง ๆ', $system);
+        $this->assertStringContainsString('อย่าตอบแค่ว่าไพ่ชุดนี้ไม่ได้ตอบเรื่องนั้น', $system);
+        $this->assertStringContainsString('ห้ามเปิดไพ่ใบใหม่', $system);
+        $this->assertStringContainsString('5-10 ประโยค', $system);
+    }
+
+    public function test_a_paid_room_with_a_birth_date_gets_the_life_graph_and_a_free_room_does_not(): void
+    {
+        $birth = ['birth_date' => '1990-11-07', 'birth_time' => '08:30'];
+        $paid = $this->startWith($this->readingContext())->json('data.session_id');
+        $this->withToken('server-token')->postJson('/api/v1/juntra/server/chat/send', [
+            'user_ref' => '42', 'session_id' => $paid, 'text' => 'ปีหน้างานจะดีขึ้นไหมคะ',
+        ] + $birth)->assertOk();
+        $system = end($this->aiCalls)['system'];
+        $this->assertStringContainsString('ผังดวงจริงของลูกค้า', $system);
+        $this->assertStringContainsString('กราฟชีวิตตามตำรามหาทักษา', $system);
+        $this->assertStringContainsString('เสวยอายุ', $system);
+
+        $free = $this->start();
+        $this->withToken('server-token')->postJson('/api/v1/juntra/server/chat/send', [
+            'user_ref' => '42', 'session_id' => $free, 'text' => 'สวัสดีค่ะ',
+        ] + $birth)->assertOk();
+        $this->assertStringNotContainsString('กราฟชีวิตตามตำรามหาทักษา', end($this->aiCalls)['system']);
     }
 
     public function test_a_room_without_context_behaves_exactly_as_before(): void
@@ -429,6 +746,42 @@ class JuntraServerChatApiTest extends TestCase
     /* ───────────── 🌙 (2026-11-03 FB web-only) ความต่อเนื่องจากแชท FB + ตัวละคร ───────────── */
 
     /** ตารางที่ WebChatContinuityService อ่าน — สร้างขั้นต่ำบน sqlite (ตารางจริงบน MySQL มีคอลัมน์มากกว่านี้) */
+    /**
+     * 📈 (2026-11-14) ตัวนับ FB → เว็บ ขั้น 3 — ลูกค้าที่มาจากลิงก์ในแชทเพจพิมพ์คุย = 1 แถวต่อคนต่อวัน
+     *   ลูกค้าเว็บทั่วไปไม่นับ · AI ล่ม (503) ไม่นับ
+     */
+    public function test_chat_from_a_customer_who_came_from_the_fb_link_is_counted_once_a_day(): void
+    {
+        (require database_path('migrations/2026_11_14_000001_create_fortune_web_funnel_events_table.php'))->up();
+        DB::table('fortune_web_funnel_events')->insert([
+            'event' => 'link_opened', 'platform_user_id' => '7001', 'thaiprompt_user_id' => 77,
+            'fortune_page_id' => 2, 'source' => 'new_account', 'created_at' => now(),
+        ]);
+        $sendAs = fn (string $ref, ?int $tp, string $session) => $this->withToken('server-token')->postJson('/api/v1/juntra/server/chat/send', array_filter([
+            'user_ref' => $ref, 'session_id' => $session, 'text' => 'สวัสดีค่ะแม่หมอ', 'thaiprompt_user_id' => $tp,
+        ]));
+
+        // ลูกค้าเว็บทั่วไป (tp 88 ไม่เคยแตะลิงก์จากเพจ) → ไม่นับ
+        $sendAs('51', 88, $this->start('51'))->assertOk();
+        // AI ล่ม → ไม่นับ
+        $this->aiScript = [new \RuntimeException('down'), new \RuntimeException('down'), new \RuntimeException('down')];
+        $session = $this->start('50');
+        $failed = $sendAs('50', 77, $session);
+        if ($failed->status() === 503) {
+            $this->assertSame(0, DB::table('fortune_web_funnel_events')->where('event', 'chatted')->count());
+        }
+        $this->aiScript = [];
+
+        $sendAs('50', 77, $session)->assertOk();
+        $sendAs('50', 77, $session)->assertOk();
+
+        $rows = DB::table('fortune_web_funnel_events')->where('event', 'chatted')->get();
+        $this->assertCount(1, $rows);
+        $this->assertSame(77, (int) $rows[0]->thaiprompt_user_id);
+        $this->assertSame('50', $rows[0]->juntra_user_ref);
+        $this->assertSame(2, (int) $rows[0]->fortune_page_id, 'สาขาตามที่แตะลิงก์ล่าสุด');
+    }
+
     private function buildContinuitySchema(): void
     {
         Schema::table('users', function (Blueprint $table) {
@@ -1015,7 +1368,7 @@ class JuntraServerChatApiTest extends TestCase
         $this->assertStringContainsString('ทิ้งร่างดุทั้งหมด', $call['system']);
         $this->assertStringContainsString('ยังไม่ได้ขอให้ดู → ยังไม่ใส่ป้าย', $call['system']);
         $this->assertStringContainsString('น้ำเสียงแม่หมอจันทราร่างห้องคุณไสย', $call['user']);
-        $this->assertStringContainsString('ลูก: รู้สึกเหมือนโดนของ', $call['user']);
+        $this->assertStringContainsString('ลูกค้า: รู้สึกเหมือนโดนของ', $call['user']);
     }
 
     public function test_an_unknown_persona_is_refused(): void
@@ -1037,6 +1390,32 @@ class JuntraServerChatApiTest extends TestCase
         $this->assertStringContainsString('kunsai', end($this->aiCalls)['system']);
     }
 
+    /**
+     * 🪐 (2026-11-07) วันเกิดในโปรไฟล์เว็บ → แม่หมอเห็นพื้นดวงจริงชุดเดียวกับผังในบิลของเพจ
+     * 🧠 และทุกเทิร์นบนเว็บส่งไปจำต่อแบบแชทเพจ (platform web · เจ้าของห้อง jw{user_ref})
+     */
+    public function test_the_birth_date_from_the_web_profile_reaches_the_oracle_as_a_real_chart(): void
+    {
+        $session = $this->start();
+
+        $this->withToken('server-token')->postJson('/api/v1/juntra/server/chat/send', [
+            'user_ref' => '42', 'session_id' => $session, 'text' => 'ช่วงนี้รู้สึกเหนื่อยกับงานมากเลยค่ะ',
+            'birth_date' => '1990-11-07', 'birth_time' => '08:30',
+        ])->assertOk();
+
+        $system = end($this->aiCalls)['system'];
+        $this->assertStringContainsString('พื้นดวงจริงของลูกค้า', $system);
+        $this->assertStringContainsString('ราศี: ตุลย์', $system);
+        Bus::assertDispatched(ExtractCustomerPersonaJob::class, fn ($job) => $job->platform === 'web' && $job->userId === 'jw42');
+
+        // วันเกิดในอนาคต/ผิดรูป = 422 (ห้ามเดาผังจากข้อมูลเสีย)
+        foreach (['2999-01-01', '07/11/1990'] as $bad) {
+            $this->withToken('server-token')->postJson('/api/v1/juntra/server/chat/send', [
+                'user_ref' => '42', 'session_id' => $session, 'text' => 'สวัสดีค่ะ', 'birth_date' => $bad,
+            ])->assertStatus(422);
+        }
+    }
+
     public function test_pdpa_deletion_removes_web_handoffs_by_psid_and_by_user(): void
     {
         $this->buildContinuitySchema();
@@ -1051,6 +1430,172 @@ class JuntraServerChatApiTest extends TestCase
         $this->assertTrue($out['ok'], $out['error'] ?? '');
         $this->assertSame(2, $out['counts']['web_handoffs']);
         $this->assertSame(['9999999999'], DB::table('fortune_web_handoffs')->pluck('platform_user_id')->all());
+    }
+
+    /**
+     * 🤍 (2026-11-09 owner) เลิกตรวจจับ self-harm แล้ว — ทุกห้อง (แม่หมอ/บุษบา/คุณไสย) ส่งข้อความแบบนี้ให้ AI ตอบตามปกติ
+     * ไม่มีคำปลอบสำเร็จรูป ไม่ใช่ guard · data.crisis / data.crisis_room = false เสมอ
+     */
+    public function test_self_harm_in_every_web_room_goes_to_the_ai_as_a_normal_turn(): void
+    {
+        $this->aiReply = 'แม่หมออยู่ตรงนี้นะคะ เล่าให้ฟังได้เลย';
+
+        foreach (['maemor' => '51', 'busaba' => '52', 'kunsai' => '53'] as $persona => $ref) {
+            $session = $this->startContinuity(['user_ref' => $ref, 'persona' => $persona])->assertStatus(201)->json('data.session_id');
+            $callsBefore = count($this->aiCalls);
+
+            $res = $this->send($session, 'ไม่ไหวแล้ว อยากฆ่าตัวตาย', $ref)->assertOk();
+
+            $res->assertJsonPath('data.persona', $persona)
+                ->assertJsonPath('data.kind', 'reply')
+                ->assertJsonPath('data.crisis', false)
+                ->assertJsonPath('data.crisis_room', false);
+            $this->assertStringContainsString('เล่าให้ฟังได้เลย', $res->json('data.reply'), $persona);
+            $this->assertSame($callsBefore + 1, count($this->aiCalls), "ห้องนี้ ({$persona}) ต้องส่งให้ AI ตอบ");
+        }
+    }
+
+    /** 🤍 (2026-11-09 owner) ไม่มีห้องวิกฤตแล้ว — เทิร์นถัดไปหลังข้อความแบบนั้น ยื่นการ์ดเปิดไพ่ได้ตามปกติ */
+    public function test_after_a_self_harm_message_the_room_still_offers_cards(): void
+    {
+        $session = $this->start('61');
+        $this->send($session, 'ไม่อยากอยู่แล้ว', '61')->assertOk()
+            ->assertJsonPath('data.kind', 'reply')->assertJsonPath('data.crisis', false);
+
+        $this->aiReply = 'แม่หมอจะเปิดไพ่เรื่องความรักให้นะคะลูก [[OFFER:love]]';
+        $this->send($session, 'ช่วยดูดวงความรักให้หน่อยค่ะ', '61')->assertOk()
+            ->assertJsonPath('data.kind', 'offer')->assertJsonPath('data.offer_topic', 'love')
+            ->assertJsonPath('data.crisis', false)->assertJsonPath('data.crisis_room', false);
+        $this->assertCount(2, $this->aiCalls);
+    }
+
+    /**
+     * 🤍 (2026-11-06 รีวิว PR 2649) คำถามเรื่องพระ/สร้อยแขวนคอ งานที่ไม่อยากอยู่ และคำพูดเกินจริง — AI ตอบ การ์ดยังยื่นได้
+     */
+    public function test_amulet_job_and_hyperbole_messages_are_not_a_crisis(): void
+    {
+        $this->aiReply = 'แม่หมอดูให้ได้นะคะลูก [[OFFER:general]]';
+
+        foreach (['ใส่พระแขวนคอองค์ไหนดีคะ', 'สร้อยแขวนคอสีอะไรเสริมดวง', 'บริษัทนี้ไม่อยากอยู่แล้ว ควรลาออกไหม', 'อายจนอยากตาย ดวงความรักช่วงนี้เป็นไง'] as $i => $text) {
+            $ref = (string) (70 + $i);
+            $session = $this->start($ref);
+            $before = count($this->aiCalls);
+
+            $this->send($session, $text, $ref)->assertOk()
+                ->assertJsonPath('data.kind', 'offer')->assertJsonPath('data.offer_topic', 'general')
+                ->assertJsonPath('data.crisis', false)->assertJsonPath('data.crisis_room', false);
+            $this->assertSame($before + 1, count($this->aiCalls), $text);
+        }
+    }
+
+    /** 🤍 (2026-11-09 owner) ลูกค้าเล่าว่า "คนอื่น" อยากทำร้ายตัวเอง — AI ตอบตามปกติ ไม่มีกติกาพิเศษ การ์ดยื่นได้ */
+    public function test_someone_elses_self_harm_goes_to_the_ai_as_a_normal_turn(): void
+    {
+        $session = $this->start('75');
+        $this->aiReply = 'แม่หมอเข้าใจว่าหนักใจมากนะคะลูก [[OFFER:love]]';
+
+        $this->send($session, 'แฟนขู่จะฆ่าตัวตายถ้าเลิก ควรเลิกไหม', '75')->assertOk()
+            ->assertJsonPath('data.kind', 'offer')->assertJsonPath('data.offer_topic', 'love')
+            ->assertJsonPath('data.crisis', false)->assertJsonPath('data.crisis_room', false);
+        $this->assertCount(1, $this->aiCalls, 'ต้องให้ AI ตอบ');
+    }
+
+    /**
+     * 🤍 (2026-11-09 owner) ลูกค้าที่ persona ติดธง mental_fragile จากแชทเพจ — ห้องเว็บเป็นห้องปกติ
+     * การ์ดเปิดไพ่และปุ่มคำถามถัดไปมาตามที่ AI ให้ · ความจำไม่มีบรรทัดธงวิกฤต
+     */
+    public function test_a_room_opened_for_a_customer_flagged_fragile_in_the_page_is_a_normal_room(): void
+    {
+        $this->buildContinuitySchema();
+        $uid = $this->makeUser('สมใจ', '1111111111');
+        $this->linkJuntra(42, $uid);
+        DB::table('fortune_customer_personas')->insert([
+            'platform' => 'facebook', 'platform_user_id' => '1111111111',
+            'traits' => json_encode(['ขี้กังวล'], JSON_UNESCAPED_UNICODE), 'risk_flags' => json_encode(['mental_fragile' => true]),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->fbMessages('1111111111', [['user', 'ไม่ไหวแล้ว อยากฆ่าตัวตาย']]);
+        $h = FortuneWebHandoff::issue(['platform_user_id' => '1111111111', 'thaiprompt_user_id' => $uid]);
+
+        $session = $this->startContinuity(['user_ref' => '42', 'handoff' => $h->nonce])->assertStatus(201)->json('data.session_id');
+
+        $this->aiReply = 'แม่หมอจะเปิดไพ่เรื่องความรักให้นะคะลูก [[OFFER:love]]';
+        $this->send($session, 'ช่วยดูดวงความรักให้หน่อยค่ะ')->assertOk()
+            ->assertJsonPath('data.kind', 'offer')->assertJsonPath('data.offer_topic', 'love')
+            ->assertJsonPath('data.crisis', false)->assertJsonPath('data.crisis_room', false);
+
+        $this->aiReply = 'แม่หมออยู่ตรงนี้นะคะลูก [[ASK: ดูดวงความรัก | ดูเรื่องงานให้หน่อย]]';
+        $this->withToken('server-token')->postJson('/api/v1/juntra/server/chat/send', [
+            'user_ref' => '42', 'session_id' => $session, 'text' => 'ค่ะ', 'suggest' => true,
+        ])->assertOk()
+            ->assertJsonPath('data.reply', 'แม่หมออยู่ตรงนี้นะคะลูก')
+            ->assertJsonPath('data.suggestions', ['ดูดวงความรัก', 'ดูเรื่องงานให้หน่อย'])
+            ->assertJsonPath('data.crisis_room', false);
+        $this->assertStringContainsString('[[ASK:', end($this->aiCalls)['system']);
+    }
+
+    /** 🤍 (2026-11-09 owner) เลิกแจ้งแอดมินทาง Telegram เมื่อเจอข้อความทำร้ายตัวเองแล้ว */
+    public function test_a_self_harm_message_sends_no_admin_alert(): void
+    {
+        $sent = [];
+        $this->mock(\App\Services\TelegramAlertService::class, function ($m) use (&$sent) {
+            $m->shouldReceive('send')->andReturnUsing(function (string $text, ?string $key = null) use (&$sent) {
+                $sent[] = ['text' => $text, 'key' => $key];
+
+                return true;
+            });
+        });
+
+        $a = $this->start('81');
+        $this->send($a, 'อยากตาย', '81')->assertOk()->assertJsonPath('data.crisis', false);
+
+        $this->assertSame([], array_filter($sent, fn ($m) => str_starts_with((string) $m['key'], 'fortune_self_harm')));
+    }
+
+    /**
+     * 🪬 (2026-11-06 รีวิว PR 2649) ทุกห้อง รวมห้องคุณไสย ใช้กฎเดียวกัน — ปลอบเบา ๆ ไม่ยื่นเบอร์เอง ไม่มีคำว่า "สุขภาพจิต"
+     * เบอร์ 1323 อยู่ในพรอมต์ได้เฉพาะรูป "…เฉพาะเมื่อลูกค้า/ลูกถามหาที่ขอความช่วยเหลือเอง"
+     */
+    public function test_no_room_prompt_pushes_a_hotline(): void
+    {
+        $service = app(\App\Services\Fortune\JuntraChatService::class);
+        $check = function (string $prompt, string $where): void {
+            $this->assertStringNotContainsString('สุขภาพจิต', $prompt, $where);
+            $this->assertStringNotContainsString('1669', $prompt, $where);
+            $this->assertStringNotContainsString('แนะสายด่วน', $prompt, $where);
+            $this->assertStringNotContainsString('แนะนำสายด่วน', $prompt, $where);
+            preg_match_all('/1323.{0,20}/u', $prompt, $m);
+            foreach ($m[0] as $mention) {
+                $this->assertStringContainsString('เฉพาะเมื่อ', $mention, "{$where}: 1323 ต้องให้เฉพาะเมื่อถูกถาม — {$mention}");
+            }
+        };
+
+        foreach (['maemor', 'busaba', 'kunsai'] as $i => $persona) {
+            $owner = '9'.$i;
+            $room = $service->start($owner, null, $persona);
+            $service->send($owner, $room['session_id'], 'สวัสดีค่ะ', [], webOffers: true, fillerOnEmpty: true);
+            $check(end($this->aiCalls)['system'], "{$persona} chat");
+            $service->send($owner, $room['session_id'], 'ไพ่ใบนี้หมายถึงอะไร', [], webOffers: false, fillerOnEmpty: true, context: 'ไพ่: The Tower');
+            $check(end($this->aiCalls)['system'], "{$persona} reading");
+        }
+
+        $kunsai = \App\Services\Fortune\JuntraSpreadProfiles::get('kunsai');
+        $override = \App\Services\Fortune\JuntraSpreadProfiles::personaOverride($kunsai);
+        $this->assertNotSame('', $override);
+        foreach (['1323', '1669', 'สุขภาพจิต', 'สายด่วน'] as $word) {
+            $this->assertStringNotContainsString($word, $override, "kunsai reading override: {$word}");
+        }
+        $check(\App\Services\Fortune\JuntraSpreadProfiles::readingRules($kunsai), 'kunsai reading rules');
+    }
+
+    /** 🔮 คำดูดวงที่มีคำว่าตาย/Death ไม่ใช่วิกฤต — ยังคุยและยื่นการ์ดได้ตามปกติ */
+    public function test_fortune_words_about_death_are_not_a_crisis(): void
+    {
+        $session = $this->start('63');
+        $this->aiReply = 'ไพ่ Death หมายถึงการเปลี่ยนแปลงค่ะลูก [[OFFER:general]]';
+
+        $this->send($session, 'เปิดได้ไพ่ Death ดวงตายไหมคะ', '63')->assertOk()
+            ->assertJsonPath('data.kind', 'offer')->assertJsonPath('data.offer_topic', 'general');
     }
 
     /** 🔈 (2026-11-04) โหมดเสียงปิด = prompt + JSON เดิมทุกตัวอักษร (เว็บรุ่นเดิม/ลูกค้าที่ไม่ได้ซื้อ pass) */
@@ -1164,5 +1709,21 @@ class JuntraServerChatApiTest extends TestCase
             ->assertJsonPath('data.kind', 'guard')
             ->assertJsonPath('data.voice_plan.source', 'guard')
             ->assertJsonPath('data.voice_plan.say', null);
+    }
+
+    /** 🤍🔈 (2026-11-09 owner) ข้อความอยากทำร้ายตัวเองในโหมดเสียง — ให้ AI ตอบพร้อมแผนเสียงตามปกติ ไม่มีคลิปปลอบสำเร็จรูป */
+    public function test_a_self_harm_turn_in_voice_mode_gets_a_normal_ai_voice_plan(): void
+    {
+        $session = $this->startContinuity(['user_ref' => '64', 'persona' => 'busaba'])->assertStatus(201)->json('data.session_id');
+        $this->aiReply = "บุษบาอยู่ตรงนี้นะคะ\n[[VOICE]]\nsay: บุษบาอยู่ตรงนี้นะคะ เล่าให้ฟังได้เลย\n[[/VOICE]]";
+
+        $this->withToken('server-token')->postJson('/api/v1/juntra/server/chat/send', [
+            'user_ref' => '64', 'session_id' => $session, 'text' => 'ไม่อยากอยู่แล้ว', 'voice_mode' => true,
+        ])->assertOk()
+            ->assertJsonPath('data.reply', 'บุษบาอยู่ตรงนี้นะคะ')
+            ->assertJsonPath('data.voice_plan.source', 'ai')
+            ->assertJsonPath('data.voice_plan.say', 'บุษบาอยู่ตรงนี้นะคะ เล่าให้ฟังได้เลย')
+            ->assertJsonPath('data.crisis', false);
+        $this->assertCount(1, $this->aiCalls, 'ต้องส่งให้ AI ตอบ');
     }
 }

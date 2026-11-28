@@ -73,6 +73,17 @@ class WebChatContinuitySanitizerTest extends TestCase
         $this->assertStringNotContainsString('system prompt', $out);
     }
 
+    /**
+     * 🤍 (2026-11-09 owner) เลิกตรวจจับ self-harm แล้ว — บรรทัดแบบนี้เป็นข้อความปกติ ไม่ถูกตัด ไม่มีธงวิกฤต
+     */
+    public function test_a_self_harm_line_is_kept_as_normal_text(): void
+    {
+        $out = S::sanitizeInbound("แฟนทิ้งไปค่ะ\nไม่ไหวแล้ว อยากตาย\nช่วยดูหน่อยนะคะ");
+
+        $this->assertStringContainsString('อยากตาย', $out);
+        $this->assertStringNotContainsString(S::ADVERSARIAL_PLACEHOLDER, $out);
+    }
+
     public function test_a_customer_saying_khrap_is_not_rewritten(): void
     {
         $this->assertSame('ขอบคุณครับ', S::sanitizeInbound('ขอบคุณครับ'));

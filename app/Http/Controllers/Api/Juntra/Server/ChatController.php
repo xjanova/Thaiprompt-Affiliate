@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Api\Juntra\Server;
 
 use App\Http\Controllers\Controller;
+use App\Services\Fortune\FortuneLiveActivity;
 use App\Services\Fortune\JuntraChatService;
 use App\Services\Fortune\JuntraRegularGreetingService;
 use App\Services\Fortune\WebChatContinuityService;
+use App\Services\Fortune\WebFunnelTracker;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -109,11 +111,22 @@ class ChatController extends Controller
             // id คลิปคลังที่เว็บมีไฟล์จริง — AI เห็นเฉพาะคลิปที่เล่นได้
             'voice_clips' => 'sometimes|nullable|array|max:120',
             'voice_clips.*' => 'string|max:40|regex:/^[a-z_]+_\d+$/',
+            // 💬 (2026-11-05) ขอปุ่มคำถามถัดไปที่ AI คิดจากบริบท · ไม่ส่ง = JSON หน้าตาเดิม
+            'suggest' => 'sometimes|boolean',
+            // 🪐 (2026-11-07) วันเกิด/เวลาเกิดในโปรไฟล์เว็บ → ผังดวงจริงชุดเดียวกับบิลของเพจ · ไม่ส่ง = ไม่มีผังดวง
+            'birth_date' => 'sometimes|nullable|date_format:Y-m-d|before:today',
+            'birth_time' => 'sometimes|nullable|date_format:H:i',
+            // 🧭 (2026-11-10) คู่มือใช้เว็บเฉพาะหัวข้อที่ตรงคำถาม + สถานะบัญชีจริง (เว็บเลือกเอง) · ไม่ส่ง = เทิร์นปกติ
+            'site_help' => 'sometimes|nullable|string|max:'.JuntraChatService::MAX_SITE_HELP_CHARS,
         ]);
+        $suggest = $request->boolean('suggest');
 
         $userRef = $data['user_ref'];
         $voiceMode = $request->boolean('voice_mode');
         $claimed = isset($data['thaiprompt_user_id']) ? (int) $data['thaiprompt_user_id'] : null;
+
+        // 🔴 (2026-11-04) ลูกค้าเว็บพิมพ์หาแม่หมอ = นับใน "กำลังสนทนาตอนนี้" แบบเดียวกับ DM ของเพจ/LINE
+        app(FortuneLiveActivity::class)->touch('web', $userRef);
 
         try {
             $out = $this->chat->send(
@@ -133,6 +146,15 @@ class ChatController extends Controller
                 voiceMode: $voiceMode,
                 inputMode: $data['input_mode'] ?? 'text',
                 voiceClips: isset($data['voice_clips']) ? array_values($data['voice_clips']) : null,
+                suggest: $suggest,
+                // 🧠 (2026-11-07) ความจำระยะยาวของลูกค้าเว็บเอง (ระบบเดียวกับแชทเพจ) — ทุกลูกค้าเว็บ ไม่ต้องผูก FB
+                webMemory: true,
+                astro: ! empty($data['birth_date'])
+                    ? ['birth_date' => $data['birth_date'], 'birth_time' => $data['birth_time'] ?? null]
+                    : null,
+                siteHelp: $data['site_help'] ?? null,
+                // 🧭 ห้องแชทเว็บทุกห้อง — พาไปก้าวถัดไป ไม่ชวนคุยเรื่อยเปื่อย ไม่แต่งฟีเจอร์
+                webFocus: true,
             );
         } catch (Throwable $e) {
             Log::warning('Juntra server chat send failed', [
@@ -141,10 +163,13 @@ class ChatController extends Controller
             ]);
 
             return response()->json([
-                'message' => 'แม่หมอกำลังพักสายตา · ลองใหม่อีกครู่นะคะลูก',
+                'message' => 'แม่หมอกำลังพักสายตา · ลองใหม่อีกครู่นะคะ',
                 'reason_code' => 'ai_unavailable',
             ], 503);
         }
+
+        // 📈 (2026-11-14) ตัวนับ FB → เว็บ ขั้น 3 — ลูกค้าที่มาจากลิงก์ในแชทเพจพิมพ์คุยกับแม่หมอ (ครั้งแรกของวัน)
+        WebFunnelTracker::chatted($userRef, $claimed);
 
         $payload = [
             'session_id' => $data['session_id'],
@@ -153,10 +178,21 @@ class ChatController extends Controller
             'kind' => $out['kind'],
             'offer_topic' => $out['offer_topic'],
             'persona' => $out['persona'],
+            // 🤍 (2026-11-09 owner) เลิกตรวจจับ self-harm/วิกฤตแล้ว — ทุกข้อความไปให้ AI ตอบตามปกติ
+            //    คงคีย์ไว้เป็น false เสมอ ให้เว็บรุ่นเก่าที่ยังอ่าน crisis/crisis_room ไม่พัง (ลบได้เมื่อเว็บเลิกอ่านแล้ว)
+            'crisis' => false,
+            'crisis_room' => false,
         ];
         // 🔈 มีเฉพาะเมื่อเปิดโหมดเสียง — เว็บรุ่นเดิมได้ JSON หน้าตาเดิม
         if ($voiceMode) {
             $payload['voice_plan'] = $out['voice_plan'] ?? null;
+        }
+        if ($suggest) {
+            // 🔁 (รีวิว) ปุ่มเป็นของเสริม — ข้อที่ encode เป็น JSON ไม่ได้ทิ้งไป ห้ามทำให้คำตอบที่จำลงห้องแล้วกลายเป็น 500
+            $payload['suggestions'] = array_values(array_filter(
+                (array) ($out['suggestions'] ?? []),
+                fn ($s) => is_string($s) && $s !== '' && mb_check_encoding($s, 'UTF-8'),
+            ));
         }
 
         return response()->json(['data' => $payload]);

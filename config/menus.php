@@ -42,6 +42,17 @@ return [
     */
 
     'admin' => [
+        // 📘 (2026-11-11) เจ้าของสั่ง: แยกเมนูไว้บนสุด ระบายสีฟ้า FB — โพสต์ส่วนตัวที่ระบบเตรียมไว้วันละ 4 โพสต์
+        [
+            'id' => 'personal-posts',
+            'label' => 'โพสต์เฟซบุ๊กส่วนตัว',
+            'icon' => 'fab fa-facebook',
+            'route' => 'admin.personal-posts.index',
+            'order' => -1,
+            'permissions' => [],
+            'accent' => '#1877F2',
+        ],
+
         [
             'id' => 'dashboard',
             'label' => 'แดชบอร์ด',
@@ -320,7 +331,10 @@ return [
             'order' => 20,
             'permissions' => [],
             'submenu' => [
-                ['label' => 'กระเป๋าเงินทั้งหมด', 'route' => 'admin.wallet.index', 'icon' => 'fas fa-wallet'],
+                // (2026-11-04) เดิมป้าย "กระเป๋าเงินทั้งหมด" ชี้ไปกระเป๋าของแอดมินเอง — แก้ป้ายให้ตรง + เพิ่มทางเข้าหน้าจัดการกระเป๋าผู้ใช้
+                ['label' => 'จัดการกระเป๋าผู้ใช้', 'route' => 'admin.wallet.all', 'icon' => 'fas fa-users-cog', 'description' => 'ค้นหากระเป๋า · เติม/หัก/คืนเงิน/ย้อนรายการ/โอนโดยแอดมิน'],
+                ['label' => 'ประวัติปรับยอดโดยแอดมิน', 'route' => 'admin.wallet.adjustments', 'icon' => 'fas fa-clipboard-list', 'description' => 'ใครทำ · เมื่อไร · ยอดก่อน/หลัง · เหตุผล'],
+                ['label' => 'กระเป๋าของฉัน (แอดมิน)', 'route' => 'admin.wallet.index', 'icon' => 'fas fa-wallet'],
                 ['label' => 'ประวัติธุรกรรม', 'route' => 'admin.wallet.transactions', 'icon' => 'fas fa-history'],
                 ['label' => 'คำขอถอนเงิน', 'route' => 'admin.withdrawals.pending', 'icon' => 'fas fa-clock'],
                 ['label' => 'ประวัติการถอน', 'route' => 'admin.withdrawals.index', 'icon' => 'fas fa-money-bill-wave'],
@@ -370,7 +384,7 @@ return [
                 ['label' => '📝 ธุรกรรมแพลตฟอร์ม', 'route' => 'admin.platform-revenue.transactions', 'description' => 'ประวัติการเงินเข้า-ออก'],
                 ['label' => '📈 รายงานการเงิน', 'route' => 'admin.platform-revenue.reports', 'description' => 'รายงานรายได้รายวัน/เดือน'],
                 ['label' => '---', 'route' => null],
-                ['label' => '💸 จ่ายเงินออก (Payouts)', 'route' => 'admin.platform-revenue.payouts.index', 'description' => 'จัดการคำขอถอนเงิน Seller'],
+                ['label' => '⚙️ ตั้งค่าพักเงินผู้ขาย', 'route' => 'admin.platform-revenue.payouts.settings', 'description' => 'ระยะพักเงิน (holding days) ก่อนรายได้ผู้ขายเข้ากระเป๋า · คำขอถอนเงินอยู่ที่เมนูประวัติการถอน'],
                 ['label' => '📝 จัดการหนี้สิน', 'route' => 'admin.platform-revenue.debts.index', 'description' => 'ติดตามหนี้ที่ต้องเรียกคืน'],
                 ['label' => '🔑 HD Wallets', 'route' => 'admin.crypto.hd-wallets.index', 'description' => 'Hierarchical Deterministic'],
             ],
@@ -525,6 +539,7 @@ return [
                 // ═══ งานประจำวัน — สิ่งที่แอดมินเปิดทุกวัน ═══
                 ['label' => '🧾 ศูนย์รวมบิลดูดวง', 'route' => 'admin.fortune.bills.index', 'description' => 'บิลทุกแพคเกจ ทุกช่องทาง ที่เดียว — Deep 39 / Celtic 99 / ฟรี · กรอง Facebook-LINE · ยืนยัน/ยกเลิก/อนุมัติ/คืนเงิน ครบในหน้าเดียว'],
                 ['label' => '📊 Dashboard', 'route' => 'admin.fortune.dashboard', 'description' => 'สถิติภาพรวม กราฟ รายได้'],
+                ['label' => '🌙 ยอดเข้าห้องแม่หมอ (FB → เว็บ)', 'route' => 'admin.fortune.web-funnel.index', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-indigo-500 to-purple-600', 'description' => 'ลูกค้าจากแชทเพจ ได้กล่องลิงก์ → แตะเข้าเว็บ → คุยกับแม่หมอ → ซื้อคำทำนาย นับทีละขั้น รายวัน แยกสาขา'],
                 ['label' => '🎯 เทคโอเวอร์ (แม่หมอคุยเอง)', 'route' => 'admin.fortune.takeover.index', 'description' => 'หยุด AI ให้แม่หมอ/แอดมินคุยเอง — LINE + Facebook'],
                 ['label' => '❓ คำถามรอตอบ', 'route' => 'admin.fortune.saved-questions.index', 'description' => 'คำถามที่ AI ตอบไม่ได้ รอแอดมินตอบกลับ'],
                 ['label' => '👥 ผู้ใช้ดูดวง', 'route' => 'admin.fortune.users.index', 'description' => 'จัดการผู้ใช้ที่เคยดูดวง ส่งข้อความ เพิ่มเครดิต'],
@@ -554,6 +569,8 @@ return [
                 ['label' => '⚙️ ตั้งค่าระบบดูดวง', 'route' => 'admin.fortune.settings.index', 'description' => 'ตั้งค่า Facebook, AI, ระบบ Freemium'],
                 ['label' => '⚙️ ตั้งค่า Celtic Cross (99฿)', 'route' => 'admin.fortune.celtic-cross.index', 'description' => 'toggle, ราคา, prompt, กติกา/รหัสเสียง — รายการบิลย้ายไปศูนย์รวมบิลแล้ว'],
                 ['label' => '🏬 สาขา / เพจแม่หมอ', 'route' => 'admin.fortune.pages.index', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-amber-500 to-orange-500', 'description' => 'เพิ่มเพจแม่หมอหลายเพจแบบระบบสาขา — แต่ละเพจมี token/แบรนด์/ราคาของตัวเอง และบิลจะรู้ว่ามาจากเพจไหน'],
+                // 🔁 (2026-11-07) รีโพสจากเพจหลักลงเพจสาขาอัตโนมัติ — ตารางเหลื่อมเวลา
+                ['label' => '🔁 รีโพสลงเพจสาขา', 'route' => 'admin.fortune.reposts.index', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-amber-500 to-orange-500', 'description' => 'เอาโพสของเพจหลักไปลงเพจสาขาอัตโนมัติ เวลาเหลื่อมกัน (เช่น +30 นาที) ไม่ซ้ำกับเพจหลักในวันเดียวกัน — เปิด/ปิดรายสาขา'],
                 // 🔎 (2026-09-19) เจ้าของหาหน้าตั้งค่า Telegram ไม่เจอ — หน้ามีมาตั้งแต่ v4.0.486
                 //    แต่ป้าย/คำอธิบายยังเขียนแค่ FB+LINE ⇒ กวาดสายตาหาเท่าไหร่ก็ไม่เจอ
                 //    บทเรียน: เพิ่มช่องทางใหม่ในหน้าเดิม ต้องแก้ป้ายเมนูด้วย ไม่งั้นของที่ทำเสร็จแล้วเหมือนไม่มี

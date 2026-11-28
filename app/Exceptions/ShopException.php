@@ -17,6 +17,9 @@ class ShopException extends RuntimeException
 {
     public const CART_EMPTY = 'CART_EMPTY';
 
+    /** ยอดที่ server คิดได้มากกว่ายอดที่ผู้ซื้อกดยืนยัน (ราคา/ค่าส่งเปลี่ยนระหว่างเปิดหน้าชำระค้าง) — ไม่สร้างออเดอร์ ไม่ตัดเงิน */
+    public const PRICE_CHANGED = 'PRICE_CHANGED';
+
     public const CART_ITEM_NOT_FOUND = 'CART_ITEM_NOT_FOUND';
 
     public const PRODUCT_NOT_FOUND = 'PRODUCT_NOT_FOUND';
@@ -60,6 +63,9 @@ class ShopException extends RuntimeException
     public const REFUND_FAILED = 'REFUND_FAILED';
 
     public const STORE_SUSPENDED = 'STORE_SUSPENDED';
+
+    /** 🕘 ร้านพักรับออเดอร์ หรือ นอกเวลาเปิด (vendor_stores.accepting_orders / opening_hours) */
+    public const STORE_CLOSED = 'STORE_CLOSED';
 
     /** ไรเดอร์รอบ 2: เงินพักรอแอดมินตัดสินการส่งมอบ — ยกเลิก/คืนเงินทางปกติไม่ได้ */
     public const HANDOVER_PENDING = 'HANDOVER_PENDING';

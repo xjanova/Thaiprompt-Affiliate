@@ -43,6 +43,9 @@ class FortuneConversationService
 
     // 👂 (2026-09-15) ฟังลูกค้าระหว่างรอโอน — ใช้ร่วมกันทั้งบิล 39 และ Celtic 99
     use \App\Services\Fortune\PendingPaymentListenerTrait;
+
+    // 🕊️ (2026-11-07) ถามต่อหลังช่วงคุยต่อ Deep 39 ปิด — เปิดต่อสั้น ๆ / ตอบสุภาพ แทนความเงียบ
+    use \App\Services\Fortune\ProSessionGraceTrait;
     use \App\Services\Fortune\ProSessionTrait;
 
     // ⏳ (2026-09-02) รอลูกค้าเล่าจบก่อนรวบตอบ — ต้องอยู่หลัง Celtic/ProSession (ทั้งคู่เรียกใช้)
@@ -52,11 +55,11 @@ class FortuneConversationService
     // 🌙 (2026-11-03) FB web-only — sendWebHandoff() พาลูกค้า FB ไปห้องแม่หมอบนเว็บ (fail-closed)
     use \App\Services\Fortune\WebHandoffTrait;
 
-    // 🌐 (2026-11-03) FB web-only — ด่านขาเข้า maybeWebOnlyGate() (เรียกหัว processMessage หลัง takeover)
-    use \App\Services\Fortune\WebOnlyGateTrait;
-
     // 🌐 (2026-11-03) FB web-only — hard guard ที่จุดสร้างบิลทุกจุด (T5) ใช้ FbBillingGuard ตัดสิน
     use \App\Services\Fortune\WebOnlyBillingGuardTrait;
+
+    // 🌐 (2026-11-03) FB web-only — ด่านขาเข้า maybeWebOnlyGate() (เรียกหัว processMessage หลัง takeover)
+    use \App\Services\Fortune\WebOnlyGateTrait;
 
     /**
      * 🔔 Per-request warning prefix — set by payFirstGate, applied by FortuneChannelManager
@@ -119,6 +122,11 @@ class FortuneConversationService
      *    (จะดึงจาก settings ก่อน — admin ตั้งราคาได้จากหน้า Admin → Fortune → Settings)
      */
     public const DEEP_READING_PRICE = 39;
+
+    /**
+     * ⏱️ (2026-11-07) เหลือเวลาน้อยกว่านี้ (วิ) = ไม่ลองคำทำนายข้อเดิมซ้ำ (ใช้เฉพาะ caller ที่ส่ง budgetSec มา — เว็บจันทรา)
+     */
+    public const DEEP_MIN_RETRY_SEC = 20;
 
     /**
      * จำนวนคำถามที่ต้องการ — ลดเหลือ 1 ข้อ เพื่อโฟกัสคำทำนายให้แม่นยำ
@@ -658,6 +666,11 @@ class FortuneConversationService
             } catch (\Throwable $logErr) {
                 // ignore — chat log is best-effort
             }
+
+            // 🔴 (2026-11-04) ตัวนับ "กำลังสนทนากับแม่หมอตอนนี้" ของป้ายหน้าห้องเว็บจันทรา (เลขจริงทุกช่องทาง)
+            //    touch() กลืน error เอง + เขียน DB ไม่เกินนาทีละครั้งต่อคน — ไม่กระทบ flow บอท
+            app(\App\Services\Fortune\FortuneLiveActivity::class)
+                ->touch($this->currentPlatform ?? 'facebook', $facebookUserId);
 
             // ═══════════════════════════════════════════════════════════════
             // 🤖 (2026-07-09) ลบ mention "@Meta AI" ที่ Facebook เด้งแนะนำ แล้วลูกค้าเผลอกดติดมา
@@ -2545,35 +2558,8 @@ class FortuneConversationService
 
                     // ✅ ตรวจสอบคำขอยกเลิกก่อน — ทุกสถานะ (ปิดทุก conversation ค้าง)
                     if ($this->isCancelRequest($messageText)) {
-                        // 🛑 (2026-05-15) "ถามก่อนยกเลิก" สำหรับ pending_payment (กันลูกค้าหาย)
-                        //   user spec: "กดยกเลิก สอบถามยูสเซ่อร์ก่อนว่าติดปัญหาอะไร"
-                        //   เฉพาะ pending_payment + celtic_pending_payment เท่านั้น
-                        //   (สถานะอื่น เช่น collecting_birthdate → ยกเลิกได้เลย ไม่มีบิลเสียหาย)
-                        // 39฿ QR / 99฿ Celtic QR / Stripe Checkout (ทุกบิลที่รอจ่าย)
-                        $pendingPaymentStatuses = [
-                            FortuneReading::STATUS_PENDING_PAYMENT,
-                            FortuneReading::STATUS_CELTIC_PENDING_PAYMENT,
-                            FortuneReading::STATUS_PENDING_STRIPE_PAYMENT,
-                        ];
-                        if (in_array($activeReading->conversation_status, $pendingPaymentStatuses, true)) {
-                            $platformKey = $this->currentPlatform ?? $this->detectPlatformFromUserId($facebookUserId);
-                            $cancelCacheKey = "fortune:cancel_pending:{$platformKey}:{$facebookUserId}";
-                            $hasAsked = Cache::has($cancelCacheKey);
-
-                            // explicit confirm phrases → bypass prompt
-                            $explicitConfirm = $this->matchesExactKeyword($messageText, [
-                                'ยืนยันยกเลิก', 'ยกเลิกจริง', 'ยกเลิกจริงๆ', 'ยกเลิกแน่นอน',
-                                'cancel confirm', 'confirm cancel',
-                            ]);
-
-                            if (! $hasAsked && ! $explicitConfirm) {
-                                // เข้า cancel dialogue (AI-driven)
-                                return $this->enterCancelDialogue($activeReading);
-                            }
-
-                            // มี cache flag หรือ explicit confirm → ดำเนินการ cancel ปกติ
-                            Cache::forget($cancelCacheKey);
-                        }
+                        // 🙏 (2026-11-09 owner) "ยกเลิกก็ยกเลิกแค่นั้น" — เลิก "ถามก่อนยกเลิก" (cancel dialogue) แล้ว
+                        //   บิลที่รอจ่ายก็ยกเลิกทันทีเหมือนสถานะอื่น ไม่ถามเหตุผล ไม่โน้มน้าว ไม่โชว์ของขาย
 
                         // 🩹 (2026-05-08 audit fix UX-6) — paid Celtic picking/QA "ยกเลิก" → admin alert
                         //   ลูกค้าจ่าย 99฿ + กำลังเปิดไพ่/ถามอยู่ → "ยกเลิก" → silently exit ไม่ได้
@@ -2629,12 +2615,13 @@ class FortuneConversationService
                             return $hold;
                         }
 
-                        // 📜 (2026-06-06) ส่ง messageText → sendCancelConsentOrWakeup แยกเจตนา (เบี้ยว vs สุดวิสัย)
+                        // ส่ง messageText = ลูกค้าพิมพ์ยกเลิกเอง → sendCancelNotice ไม่ส่งซ้ำ (คำตอบด้านล่างพอแล้ว)
                         $this->closeAllActiveConversations($facebookUserId, $messageText);
 
+                        // 🙏 (2026-11-09 owner) "ยกเลิกก็ยกเลิกแค่นั้น" — ไม่ชวนพิมพ์ดูดวง
                         return [
                             'action' => 'cancelled',
-                            'message' => "ยกเลิกแล้ว หากต้องการดูดวงใหม่ พิมพ์ 'ดูดวง' ได้เลย 🔮",
+                            'message' => FortuneReading::CANCEL_NOTICE,
                             'reading' => $activeReading,
                         ];
                     }
@@ -2889,6 +2876,17 @@ class FortuneConversationService
                 //
                 // เก็บ findRecentCompletedDeepReading + handlePostReadingDiscussion ไว้เป็น
                 //   internal helpers สำหรับ unit tests / admin tools — แต่ไม่เรียกใน main flow แล้ว
+
+                // 🕊️ (2026-11-07 FTU-261105-Y7178) ลูกค้า Deep 39 ถามต่อ "หลัง" ช่วงคุยต่อปิด
+                //   เดิม: ไหลลงแชทฟรี → buffer บน cache → deploy ล้าง → เงียบใส่คนที่เพิ่งจ่ายเงิน
+                //   ใหม่: ใน 15 นาที → เปิดต่อสั้น ๆ ให้ตอบผ่านเส้น Pro Session (จด DB ก่อน buffer)
+                //         เลยจากนั้น (≤24 ชม.) → ตอบสุภาพทันทีว่าช่วงถามต่อปิดแล้ว + อ่านคำทำนายเดิมได้
+                //   ⚠️ ต้องอยู่ **ก่อน** transfer/ไพ่ฟรีอัตโนมัติ — ไม่งั้นคนที่เพิ่งจ่ายจะได้กล่องย้ายช่องทาง/ไพ่ฟรีแทนคำตอบ
+                //   ขอบคุณ/ลา/ฟิลเลอร์/ดูดวงใหม่/ถามราคา → คืน null = พฤติกรรมเดิมทุกอย่าง (ดู ProSessionGraceTrait)
+                $postSession = $this->maybeHandlePostProSessionFollowup($facebookUserId, $messageText, $userProfile);
+                if ($postSession !== null) {
+                    return $postSession;
+                }
 
                 // 🔀 (2026-07-26) โหมด transfer — ประตูที่ 1: ลูกค้าที่ไม่มีบิล/ไม่มีโฟลค้าง
                 //    ต้องอยู่ **ก่อน** บันไดคัดคำทั้งหมด (ฟรี/39/99/ราคา/generic) ไม่งั้น
@@ -4686,6 +4684,8 @@ class FortuneConversationService
      * ป้องกัน orphan conversations ที่ทำให้ findActiveConversation() สับสน
      * เรียกก่อนสร้าง conversation ใหม่เสมอ
      *
+     * @param  string|null  $cancelReasonText  ไม่ null = ลูกค้าขอยกเลิกเอง และ caller ตอบ "ยกเลิกให้แล้ว" ในเทิร์นนี้เอง
+     *                                           → ไม่ส่งข้อความแจ้งยกเลิกบิลแยกอีก (กันข้อความซ้ำ) · null = แจ้งบรรทัดเดียว
      * @param  int|null  $exceptReadingId  แถวที่ห้ามปิด — แถวเมนูที่กำลังจะใช้ต่อเป็นบิล (ดู findTierMenuReadingToReuse)
      */
     protected function closeAllActiveConversations(string $facebookUserId, ?string $cancelReasonText = null, ?int $exceptReadingId = null): int
@@ -4786,18 +4786,15 @@ class FortuneConversationService
                 ]);
             }
 
-            // 💭 ส่งคำเตือนสติให้ลูกค้าที่กดยกเลิกบิลเอง (เฉพาะกรณีมีบิล PENDING_PAYMENT)
-            //   เหตุผล: ลูกค้าตัดสินใจไม่จ่ายค่าครู ก็เหมือนกับ auto-expire — ใช้โอกาสได้ educate
-            //   header แตกต่างจาก auto: "✋ รับทราบ — ยกเลิกตามคำขอ" แทน "🚫 ยกเลิกอัตโนมัติ"
+            // 🙏 (2026-11-09 owner) แจ้งยกเลิกบิลแบบกลาง ๆ (เฉพาะกรณีมีบิล PENDING_PAYMENT)
+            //   ลูกค้าพิมพ์ยกเลิกเอง → ไม่ส่งเพิ่ม (caller ตอบแล้ว) · ระบบปิดบิลเดิมระหว่าง flow → แจ้งบรรทัดเดียว
             if ($pendingReadings->isNotEmpty()) {
                 try {
                     foreach ($pendingReadings as $cancelledReading) {
-                        // 📜 (2026-06-06) แยกเจตนา: ฝืนกติกา/เบี้ยว → รูป + เตือนแรง /
-                        //   เหตุสุดวิสัย (โอนไม่ได้) หรือ flow-internal ($cancelReasonText=null) → wakeup เดิม
-                        $this->sendCancelConsentOrWakeup($cancelledReading, $cancelReasonText);
+                        $this->sendCancelNotice($cancelledReading, $cancelReasonText);
                     }
                 } catch (\Throwable $wakeupErr) {
-                    Log::warning('Fortune: ส่งคำเตือนสติ user_cancelled ล้มเหลว (best-effort)', [
+                    Log::warning('Fortune: ส่งข้อความแจ้งยกเลิกบิลล้มเหลว (best-effort)', [
                         'facebook_user_id' => $facebookUserId,
                         'error' => $wakeupErr->getMessage(),
                     ]);
@@ -6024,36 +6021,10 @@ class FortuneConversationService
 
         // ตรวจสอบว่าต้องการยกเลิกหรือไม่
         // 🩹 (2026-05-08 audit fix CRIT-1) — route ผ่าน closeAllActiveConversations
-        //   เพื่อให้ UPA cancel + FCM push + wisdom DM ทำงาน
+        //   เพื่อให้ UPA cancel + FCM push + แจ้งยกเลิกบิล ทำงาน
         //   เดิม: update status ตรงๆ → SMS app ยังเห็นบิลค้าง → user เห็น "บิลกลับมา"
-        // 🛑 (2026-05-15) "ถามก่อนยกเลิก" สำหรับ pending_payment — ตรงกับ guard ด้านบน
+        // 🙏 (2026-11-09 owner) "ยกเลิกก็ยกเลิกแค่นั้น" — บิลที่รอจ่ายยกเลิกทันที (เลิก "ถามก่อนยกเลิก" แล้ว)
         if ($this->isCancelRequest($messageText)) {
-            // 39฿ QR / 99฿ Celtic QR / Stripe Checkout (ทุกบิลที่รอจ่าย)
-            $pendingPaymentStatuses = [
-                FortuneReading::STATUS_PENDING_PAYMENT,
-                FortuneReading::STATUS_CELTIC_PENDING_PAYMENT,
-                FortuneReading::STATUS_PENDING_STRIPE_PAYMENT,
-            ];
-            if (in_array($status, $pendingPaymentStatuses, true)) {
-                $platformKey = $reading->platform ?? ($this->currentPlatform ?? 'facebook');
-                $userKey = $reading->facebook_user_id ?? $reading->line_user_id ?? $reading->platform_user_id ?? '';
-                $cancelCacheKey = "fortune:cancel_pending:{$platformKey}:{$userKey}";
-                $hasAsked = ! empty($userKey) && Cache::has($cancelCacheKey);
-
-                $explicitConfirm = $this->matchesExactKeyword($messageText, [
-                    'ยืนยันยกเลิก', 'ยกเลิกจริง', 'ยกเลิกจริงๆ', 'ยกเลิกแน่นอน',
-                    'cancel confirm', 'confirm cancel',
-                ]);
-
-                if (! $hasAsked && ! $explicitConfirm) {
-                    return $this->enterCancelDialogue($reading);
-                }
-
-                if (! empty($userKey)) {
-                    Cache::forget($cancelCacheKey);
-                }
-            }
-
             // 🔒 (2026-09-16 FTU-260916-C5482) ดูดวง 39 จ่ายแล้วกลางขั้นตอน — "ยกเลิก" ไม่มีผล (คู่กับด่านใน processMessage)
             if (($hold = $this->paidDeepStepHoldReply($reading)) !== null) {
                 Log::info('Fortune continueConversation: ขอยกเลิกระหว่างทำนาย (จ่ายแล้ว) → คงบิล พากลับขั้นเดิม', [
@@ -6066,7 +6037,8 @@ class FortuneConversationService
 
             $userId = $reading->facebook_user_id ?: ($reading->line_user_id ?: $reading->platform_user_id);
             if (! empty($userId)) {
-                $this->closeAllActiveConversations($userId);
+                // ส่ง messageText = ลูกค้าพิมพ์ยกเลิกเอง → ไม่ส่งแจ้งยกเลิกบิลซ้ำกับคำตอบด้านล่าง
+                $this->closeAllActiveConversations($userId, $messageText);
             } else {
                 // fallback ถ้า userId หาย — update status ตรงๆ
                 $reading->update(['conversation_status' => FortuneReading::STATUS_COMPLETED]);
@@ -6074,7 +6046,7 @@ class FortuneConversationService
 
             return [
                 'action' => 'cancelled',
-                'message' => "ยกเลิกแล้ว หากต้องการดูดวงใหม่ พิมพ์ 'ดูดวง' ได้เลย 🔮",
+                'message' => FortuneReading::CANCEL_NOTICE,
                 'reading' => $reading,
             ];
         }
@@ -7512,7 +7484,7 @@ class FortuneConversationService
 
         if ($askTime && $askPlace) {
             return [
-                'block' => "🕛 *ลูกเกิดกี่โมง และเกิดที่จังหวัดอะไรคะ?*\n"
+                'block' => "🕛 *คุณเกิดกี่โมง และเกิดที่จังหวัดอะไรคะ?*\n"
                     ."   สองอย่างนี้คือตัวกำหนด *ลัคนา* กับ *เรือนชะตา* — แม่หมอจะอ่านให้อีกหนึ่งหัวข้อเต็ม ๆ\n"
                     ."   พิมพ์รวดเดียวได้เลย เช่น *ตี 5 เชียงใหม่* / *06:30 กรุงเทพ* / *บ่าย 2 โคราช*\n"
                     ."   (จำไม่ได้ก็ข้ามได้ — แม่หมอมีวิธีของตำราไว้ใช้แทน)\n\n",
@@ -7522,7 +7494,7 @@ class FortuneConversationService
 
         if ($askTime) {
             return [
-                'block' => "🕛 *ลูกเกิดกี่โมงคะ?* (ถ้าจำได้ พิมพ์มาก่อนเปิดไพ่ได้เลย)\n"
+                'block' => "🕛 *คุณเกิดกี่โมงคะ?* (ถ้าจำได้ พิมพ์มาก่อนเปิดไพ่ได้เลย)\n"
                     ."   เวลาเกิดเป็นตัวกำหนด *ลัคนา* กับ *เรือนชะตา* — แม่หมอจะอ่านให้อีกหนึ่งหัวข้อเต็ม ๆ\n"
                     ."   ตัวอย่าง: *ตี 5* / *06:30* / *บ่าย 2*\n"
                     ."   (จำไม่ได้ก็ข้ามได้ — แม่หมอมีวิธีของตำราไว้ใช้แทน)\n\n",
@@ -7531,7 +7503,7 @@ class FortuneConversationService
         }
 
         return [
-            'block' => "🗺️ *ลูกเกิดที่จังหวัดอะไรคะ?*\n"
+            'block' => "🗺️ *คุณเกิดที่จังหวัดอะไรคะ?*\n"
                 ."   จังหวัดเกิดทำให้ *ลัคนา* แม่นขึ้น (คนละจังหวัด ลัคนาเลื่อนได้ถึงคนละราศี)\n"
                 ."   พิมพ์ชื่อจังหวัดมาได้เลย เช่น *เชียงใหม่* / *กรุงเทพ* / *อุบล*\n\n",
             'quick_reply' => ['title' => '🗺️ ไม่ทราบจังหวัด', 'text' => 'ไม่ทราบ'],
@@ -7588,7 +7560,7 @@ class FortuneConversationService
                 ."🧘 *ตั้งจิตก่อนเปิดไพ่*\n"
                 ."═══════════════════════\n\n"
                 ."หลับตา หายใจลึก ๆ 3 ครั้ง นึกถึงเรื่องที่อยากรู้ในใจ\n\n"
-                ."🃏 แม่หมอจะเปิดไพ่ให้ แล้ว*อ่านพื้นดวงรวม*จากวันเกิด + ไพ่ของลูกให้ทันที\n"
+                ."🃏 แม่หมอจะเปิดไพ่ให้ แล้ว*อ่านพื้นดวงรวม*จากวันเกิด + ไพ่ของคุณให้ทันที\n"
                 ."จากนั้นถามแม่หมอต่อได้เลยค่ะ ✨\n\n"
                 ."เมื่อพร้อม → พิมพ์ *\"พร้อม\"* หรือ *\"เปิดไพ่\"*\n"
                 .'หรือกดปุ่มด้านล่าง 👇',
@@ -8518,7 +8490,7 @@ class FortuneConversationService
 
             return [
                 'action' => 'cancelled',
-                'message' => "ยกเลิกแล้ว หากต้องการดูดวงใหม่ พิมพ์ 'ดูดวง' ได้เลย 🔮",
+                'message' => FortuneReading::CANCEL_NOTICE,
                 'reading' => $reading,
             ];
         }
@@ -8661,7 +8633,7 @@ class FortuneConversationService
                 // ตั้งจิตยังไม่จบ — ลูกค้าเพิ่งตอบเรื่องข้อมูลผูกดวง ไม่ใช่คำว่า "พร้อม"
                 //   ⇒ ทวนให้เห็นว่าเก็บแล้วจริง (ห้ามรับปากลอย ๆ) แล้วชวนกดพร้อมต่อ
                 $note = $gotTime
-                    ? ' — แม่หมอจะผูก *ลัคนา* กับ *เรือนชะตา* ให้ลูกด้วย ✨'
+                    ? ' — แม่หมอจะผูก *ลัคนา* กับ *เรือนชะตา* ให้คุณด้วย ✨'
                     : ' — แม่หมอจดไว้ใช้ผูกดวงแล้วค่ะ ✨';
 
                 return [
@@ -11263,176 +11235,25 @@ class FortuneConversationService
                     break; // หยุดถามข้อต่อไป ส่งผลลัพธ์ที่ได้แล้ว
                 }
 
-                // 🌟 (2026-05-07) Sensitive AI Mode — สแกนคำถามก่อน generate
-                //   ถ้าเข้าข่ายละเอียดอ่อน (ตาย/ป่วย/หย่า/ฆ่าตัวตาย/อารมณ์รุนแรง)
-                //   → ใช้ purpose='sensitive' เลือก Pro key (Gemini Pro/GPT-5+)
-                // 🎯 (2026-05-13) Default = 'prediction_deep' (เจาะจง Deep 39฿)
-                //   scope `forPurpose('prediction_deep')` fallback chain:
-                //     prediction_deep → prediction → any → null
-                //   → ถ้า admin มาร์ค key 'prediction_deep' จะใช้ก่อน,
-                //     ไม่งั้น fallback ไป 'prediction' หรือ 'any' (backward compat)
-                $deepPurpose = 'prediction_deep';
-                $deepPlatform = $platform ?? ($this->currentPlatform ?? 'facebook');
-                $deepUserId = $reading->facebook_user_id ?? $reading->line_user_id ?? '';
-                $deepDecision = $this->resolveSensitiveDecision(
+                // 🔮 (2026-11-07) ส่วนเรียก AI ต่อข้อย้ายไป generateDeepAnswer() — เว็บจันทรา (Api\Juntra\DeepReadingController)
+                //   เรียกตัวเดียวกัน ลูกค้าเว็บที่จ่าย 39฿ จึงได้เลน/ด่าน/retry ชุดเดียวกับบอท ไม่ใช่ตรรกะก๊อป
+                $deepGen = $this->generateDeepAnswer(
                     (string) $question,
-                    (string) $deepUserId,
-                    $deepPlatform,
-                    'paid_prediction',
-                    [],
-                    []
-                );
-                if ($deepDecision['use_pro']) {
-                    $deepPurpose = 'sensitive';
-                    Log::info('Fortune Deep: คำถามข้อ '.$questionNum.' เข้าข่ายละเอียดอ่อน → ใช้ Pro model', [
-                        'reading_id' => $reading->id ?? null,
-                        'reasons' => $deepDecision['detection']['reasons'] ?? [],
-                        'mood' => $deepDecision['detection']['mood_level'] ?? null,
-                        'complexity' => $deepDecision['detection']['complexity'] ?? null,
-                    ]);
-                }
-
-                // 🪪 (2026-08-17) ผูก usage log กับใบดูดวงนี้ (Deep ยิงทีละคำถาม
-                //   → ต้องเรียกในลูปทุกข้อ ไม่ใช่ครั้งเดียวก่อนลูป)
-                // 🗺️ (2026-09-11) จังหวัดเกิดของผังท้ายพรอมต์ — one-shot เหมือนกัน ต้องเป็นค่าเดียวกับ {transit_info}
-                $this->aiService->forReading($reading)->withBirthProvince($birthProvince);
-                // 🕛 (2026-09-12) ล็อกเวลา+จังหวัด "ต่อบิล" — ผังท้ายพรอมต์ต้องไม่อ่านจากข้อความข้อนี้เอง
-                if ($chartInputs !== null) {
-                    $this->aiService->withChartInputs($chartInputs);
-                }
-
-                $aiResult = $this->aiService->generateWithRetryAndFallback(
-                    [$question],
-                    $userProfile,
-                    null,
+                    $questionNum,
                     $perQuestionPrompt,
-                    'deep',
+                    $userProfile,
                     $birthDate,
-                    null,
-                    $deepPurpose
+                    $birthProvince,
+                    $chartInputs,
+                    $platform ?? ($this->currentPlatform ?? 'facebook'),
+                    (string) ($reading->facebook_user_id ?? $reading->line_user_id ?? ''),
+                    $reading
                 );
-
-                // ✅ Gatekeeper: บันทึกว่าเรียก AI สำเร็จ (fortune deep)
-                LineGatekeeperService::recordAICall('fortune');
-
-                // 🌟 Log + budget tracking ถ้าใช้ Pro
-                if ($deepPurpose === 'sensitive') {
-                    $deepCostThb = \App\Services\Fortune\FortuneSensitiveBudgetGuard::estimateCostThb(
-                        (int) ($aiResult['tokens_used'] ?? 0),
-                        $aiResult['model'] ?? ''
-                    );
-                    app(\App\Services\Fortune\FortuneSensitiveBudgetGuard::class)
-                        ->recordUse($deepPlatform, (string) $deepUserId, $deepCostThb);
-                    $this->logSensitiveEvent(
-                        $deepPlatform,
-                        (string) $deepUserId,
-                        'deep_question',
-                        (string) $question,
-                        $deepDecision['detection'],
-                        [
-                            'used_pro_model' => true,
-                            'pro_provider' => $aiResult['provider'] ?? null,
-                            'pro_model' => $aiResult['model'] ?? null,
-                            'tokens_used' => (int) ($aiResult['tokens_used'] ?? 0),
-                            'cost_thb' => $deepCostThb,
-                        ]
-                    );
-                } elseif ($deepDecision['detection']['is_sensitive'] ?? false) {
-                    // detection trigger แต่ไม่ใช้ Pro (ไม่มี key / mode='off') → log
-                    $this->logSensitiveEvent(
-                        $deepPlatform,
-                        (string) $deepUserId,
-                        'deep_question',
-                        (string) $question,
-                        $deepDecision['detection'],
-                        ['used_pro_model' => false]
-                    );
-                }
-
-                $totalTokens += $aiResult['tokens_used'] ?? 0;
+                $aiResult = $deepGen['ai'];
+                $answerText = $deepGen['text'];
+                $totalTokens += $deepGen['tokens'];
                 $lastProvider = $aiResult['provider'] ?? '';
                 $lastModel = $aiResult['model'] ?? '';
-
-                // 🛡️ (2026-06-17) Completeness gate — กัน "ทำนายไม่ครบ" (เคสจริง FTU-260617-M4983 / reading 7053)
-                //   อาการ: gemini-3.5-flash หลุด scaffold อังกฤษ "Block 2: Mars (Winas/Patni)" แล้วตัดจบ
-                //     → คำทำนายเหลือ ~30 ตัวอักษร แต่ระบบเดิมรับเป็น valid → ส่งของไม่ครบให้ลูกค้าที่จ่ายเงินแล้ว
-                //   แก้ 3 ชั้น: (1) sanitize scaffold ที่หลุด (2) validate ยาวพอ+เป็นไทย (3) retry 1 ครั้ง
-                $answerText = \App\Services\FortuneAIService::stripInternalContextTags(
-                    (string) ($aiResult['response'] ?? '')
-                );
-                // retry สูงสุด 1 ครั้ง — cap ไว้กัน gen เกิน gen-lock TTL → check-pending (ทุกนาที) dispatch ซ้ำ/AI ซ้ำซ้อน
-                $deepRetry = 0;
-                while (! $this->isCompleteDeepAnswer($answerText)
-                    && $deepRetry < 1
-                    && LineGatekeeperService::canCallAI('fortune')) {
-                    $deepRetry++;
-                    Log::warning('Fortune Deep: คำทำนายข้อ '.$questionNum.' ไม่ครบ — retry ครั้งที่ '.$deepRetry, [
-                        'reading_id' => $reading->id ?? null,
-                        'length' => mb_strlen($answerText),
-                        'preview' => mb_substr($answerText, 0, 80),
-                        'prev_model' => $lastModel,
-                    ]);
-
-                    // retry: ใช้ purpose เดิม ($deepPurpose) ที่มี fallback chain ปกติ
-                    //   ⚠️ ห้าม force 'sensitive' — scope นั้น strict ไม่ fallback: ถ้า prod ไม่มี key purpose=sensitive
-                    //   จะ downgrade เงียบ ๆ (เปลือง) หรือ throw → abort ทั้ง reading ทิ้งข้อที่ดีไปด้วย (regression)
-                    //   pool หมุน key/โมเดลใหม่ให้เองตอน generate รอบใหม่ (โอกาส sample ใหม่ไม่ตัดจบ)
-                    //   try/catch กัน key pool หมด → ไม่ abort ทั้ง reading, ใช้ candidate ที่ดีที่สุดเท่าที่มี
-                    try {
-                        // 🪪 (2026-08-17) retry = อีก 1 call จริง มีต้นทุน token ของตัวเอง
-                        //   ต้องผูก reading_id ซ้ำ ไม่งั้น token ของ retry ตกหล่นจากบิลใบนี้
-                        // 🗺️ จังหวัดเกิดก็ถูกล้างหลัง call แรกแล้ว — ไม่ตั้งซ้ำ = retry ได้ลัคนากรุงเทพ ขัดกับ {transit_info}
-                        $this->aiService->forReading($reading)->withBirthProvince($birthProvince);
-                        // 🕛 ค่า "ต่อบิล" ก็ one-shot — ไม่ตั้งซ้ำ = retry กลับไปอ่านเวลาจากข้อความข้อนี้
-                        if ($chartInputs !== null) {
-                            $this->aiService->withChartInputs($chartInputs);
-                        }
-
-                        $retryResult = $this->aiService->generateWithRetryAndFallback(
-                            [$question],
-                            $userProfile,
-                            null,
-                            $perQuestionPrompt,
-                            'deep',
-                            $birthDate,
-                            null,
-                            $deepPurpose
-                        );
-                    } catch (\Throwable $deepRetryErr) {
-                        Log::warning('Fortune Deep: retry คำทำนายข้อ '.$questionNum.' ล้มเหลว — ใช้ candidate ที่ดีที่สุด', [
-                            'reading_id' => $reading->id ?? null,
-                            'error' => $deepRetryErr->getMessage(),
-                        ]);
-                        break;
-                    }
-                    LineGatekeeperService::recordAICall('fortune');
-                    $totalTokens += $retryResult['tokens_used'] ?? 0;
-
-                    // budget guard: ถ้า purpose=sensitive (Pro) ต้องบันทึกค่าใช้จ่าย retry ด้วย (กัน budget tally drift)
-                    if ($deepPurpose === 'sensitive') {
-                        try {
-                            $retryCostThb = \App\Services\Fortune\FortuneSensitiveBudgetGuard::estimateCostThb(
-                                (int) ($retryResult['tokens_used'] ?? 0),
-                                $retryResult['model'] ?? ''
-                            );
-                            app(\App\Services\Fortune\FortuneSensitiveBudgetGuard::class)
-                                ->recordUse($deepPlatform, (string) $deepUserId, $retryCostThb);
-                        } catch (\Throwable $retryBudgetErr) {
-                            // non-blocking — ห้ามให้การบันทึก budget ขวาง flow ทำนาย
-                        }
-                    }
-
-                    $retryText = \App\Services\FortuneAIService::stripInternalContextTags(
-                        (string) ($retryResult['response'] ?? '')
-                    );
-                    // เก็บ candidate ที่ดีกว่า (ยาวกว่า = ครบกว่า)
-                    if (mb_strlen($retryText) > mb_strlen($answerText)) {
-                        $answerText = $retryText;
-                        $aiResult = $retryResult;
-                        $lastProvider = $retryResult['provider'] ?? $lastProvider;
-                        $lastModel = $retryResult['model'] ?? $lastModel;
-                    }
-                }
 
                 // ใช้ข้อความที่ sanitize+best-candidate แล้วเป็นคำตอบจริง (กัน scaffold หลุดถึงลูกค้า)
                 $aiResult['response'] = $answerText;
@@ -18262,6 +18083,254 @@ class FortuneConversationService
     }
 
     /**
+     * 🧾 (2026-11-24) ลูกค้าส่งรหัสสิทธิ์จากแชทเพจ (FB-XXXXXXXX) มาในไลน์ → เปิดดวงตามยอดสลิปที่ตรวจไว้แล้ว
+     *
+     * เจ้าของ: "บอทเช็คสลิปไว้เพื่อจะพาไปใช้บริการที่ถูกต้อง (ใช้ได้ครั้งเดียว ถ้าใช้ไลน์สลิปนั้นก็ถือว่า
+     *          ถูกใช้แล้ว ไปใช้ที่เว็บไม่ได้)"
+     *
+     * ทาง: สร้างบิลชั่วคราว (เหมือน "โอนก่อนบิล") + ย้ายเจ้าของเลขอ้างอิงในทะเบียนมาที่บิลนี้ ใน transaction เดียว
+     *      (JuntraChatSlipRelay::claimForLine) แล้วส่งผลตรวจเดิมเข้าท่อตัดบิลเดิม (respondWithEvaluatedSlip)
+     *      → ≈39 เปิดดวง 39 · 40.01–98 ถามแพคเกจ · ≥99 เปิดไพ่ · ต่ำกว่า = เครดิต+ให้เติม
+     *   - ไม่ยิง SlipOK ซ้ำ (prod เปิด log ไว้ ยิงซ้ำ = 1012 "ซ้ำ")
+     *   - ไม่เรียก evaluateForReading (เลขอ้างอิงจองในทะเบียนแล้ว = ตีเป็นซ้ำเสมอ) — ตัดสินยอดด้วยกฎเดียวกันเอง
+     *
+     * ไม่รับสิทธิ์ (สิทธิ์ยังเก็บไว้ครบ) เมื่อ: กำลังดูดวงที่จ่ายแล้วอยู่ · มีบิลรอจ่ายค้าง · ยอดตรงบิลเก่าเป๊ะ
+     *   (สองอย่างหลัง = ท่อตัดบิลจะไปเลี้ยวเข้าบิลอื่นที่ทะเบียนไม่ได้ผูกไว้ → ให้แอดมินดูแทน)
+     *
+     * @return array{action: string, message: string|null, reading?: FortuneReading|null, not_found?: bool}
+     */
+    public function redeemFbChatSlipOnLine(string $lineUserId, string $code): array
+    {
+        $choice = \App\Services\Juntra\FbChatSlipChoice::class;
+        $relay = app(\App\Services\Juntra\JuntraChatSlipRelay::class);
+
+        $code = (string) \App\Models\JuntraChatSlip::normalizeClaimCode($code);
+        $say = fn (string $action, string $template, array $extra = []) => array_merge([
+            'action' => $action,
+            'message' => $choice::withCode($template, $code),
+            'reading' => null,
+        ], $extra);
+
+        if ($code === '' || $lineUserId === '') {
+            return $say('fb_chat_slip_not_found', $choice::LINE_NOT_FOUND_TEXT, ['not_found' => true]);
+        }
+
+        // 🔒 ล็อกเดียวกับการสร้างบิลจากสลิป — กันสองข้อความ/สลิปพร้อมกันสร้างบิลซ้อน
+        $lockKey = 'fortune:celtic_create_lock:'.$lineUserId;
+        if (! \Illuminate\Support\Facades\Cache::add($lockKey, 1, 90)) {
+            return $say('fb_chat_slip_inflight', $choice::LINE_INFLIGHT_TEXT);
+        }
+
+        try {
+            $row = \App\Models\JuntraChatSlip::where('claim_code', $code)->first();
+            if ($row === null) {
+                return $say('fb_chat_slip_not_found', $choice::LINE_NOT_FOUND_TEXT, ['not_found' => true]);
+            }
+
+            if ($row->status === \App\Models\JuntraChatSlip::USED_LINE) {
+                if ((string) $row->claimed_by === $lineUserId) {
+                    return $this->retryFbChatSlipDelivery($row, $lineUserId, $code)
+                        ?? $say('fb_chat_slip_already_here', $choice::LINE_ALREADY_HERE_TEXT);
+                }
+
+                return $say('fb_chat_slip_used_elsewhere', $choice::LINE_USED_ELSEWHERE_TEXT);
+            }
+            if ($row->status !== \App\Models\JuntraChatSlip::HELD) {
+                return $say('fb_chat_slip_used_on_web', $choice::LINE_USED_ON_WEB_TEXT);
+            }
+
+            // ── ด่านก่อนรับสิทธิ์ (ไม่ผ่าน = สิทธิ์ยังเก็บไว้ครบ) ──
+            if ($this->hasPaidActiveReading($lineUserId)) {
+                return $say('fb_chat_slip_busy', $choice::LINE_BUSY_TEXT);
+            }
+
+            $verify = $row->toVerifyResult();
+            $hasBillAwaitingPayment = FortuneReading::activeConversation($lineUserId)
+                ->whereIn('conversation_status', array_merge(
+                    FortuneReading::PENDING_PAYMENT_STATUSES,
+                    [FortuneReading::STATUS_PENDING_STRIPE_PAYMENT]
+                ))
+                ->exists();
+            $exactBill = $this->findUnpaidBillByExactSlipAmount($lineUserId, (float) $verify['amount'], $verify['trans_timestamp'] ?? null);
+            if ($hasBillAwaitingPayment || $exactBill !== null) {
+                $this->alertAdminFbChatSlipClaim($row, $lineUserId, 'ลูกค้ามีบิลรอจ่ายค้างในไลน์ — สิทธิ์ยังเก็บไว้ ให้แอดมินตัดสินว่าจะใช้กับบิลไหน'
+                    .($exactBill ? ' (ยอดตรงบิล '.$exactBill->bill_reference.')' : ''));
+
+                return $say('fb_chat_slip_bill_waiting', $choice::LINE_BILL_WAITING_TEXT);
+            }
+
+            $svc = new \App\Services\Fortune\SlipOkService($this->settings);
+            if ($svc->slipMatchesUsedSmsPayment($verify, null, includeExternal: true)) {
+                $this->alertAdminFbChatSlipClaim($row, $lineUserId, 'ยอด+เวลาตรง SMS ที่ตัดบิลอื่นไปแล้ว — ไม่ให้ใช้สิทธิ์ (สิทธิ์ยังเก็บไว้)');
+
+                return $say('fb_chat_slip_used_elsewhere', $choice::LINE_USED_ELSEWHERE_TEXT);
+            }
+
+            // ── รับสิทธิ์: held → used_line + บิลชั่วคราว + ย้ายเจ้าของเลขอ้างอิง (ครั้งเดียว) ──
+            try {
+                $claim = $relay->claimForLine($code, $lineUserId, fn () => $this->createProvisionalCelticReading('line', $lineUserId));
+            } catch (\Throwable $e) {
+                Log::critical('🧾 FB→LINE: รับสิทธิ์สลิปจากเพจไม่สำเร็จ (ย้อนทั้งหมด สิทธิ์ยังอยู่)', [
+                    'user_id' => $lineUserId,
+                    'trans_ref' => $row->trans_ref,
+                    'error' => $e->getMessage(),
+                ]);
+
+                return $say('fb_chat_slip_error', $choice::LINE_ERROR_TEXT);
+            }
+
+            switch ($claim['outcome']) {
+                case $relay::CLAIMED_LINE:
+                    break;
+                case $relay::USED_LINE:
+                    return $say('fb_chat_slip_used_elsewhere', $choice::LINE_USED_ELSEWHERE_TEXT);
+                case $relay::USED_WEB:
+                    return $say('fb_chat_slip_used_on_web', $choice::LINE_USED_ON_WEB_TEXT);
+                case $relay::NOT_FOUND:
+                    return $say('fb_chat_slip_not_found', $choice::LINE_NOT_FOUND_TEXT, ['not_found' => true]);
+                default:
+                    $this->alertAdminFbChatSlipClaim($row, $lineUserId, 'เลขอ้างอิงในทะเบียนไม่ใช่ของตัวตนแชทแล้ว — ไม่ให้ใช้สิทธิ์');
+
+                    return $say('fb_chat_slip_used_elsewhere', $choice::LINE_USED_ELSEWHERE_TEXT);
+            }
+
+            return $this->deliverFbChatSlipClaim($claim['row'], $claim['reading'], $lineUserId, $code);
+        } finally {
+            \Illuminate\Support\Facades\Cache::forget($lockKey);
+        }
+    }
+
+    /**
+     * 🧾 (2026-11-24) ส่งผลตรวจเดิมเข้าท่อตัดบิล — หลังรับสิทธิ์แล้ว (บิลชั่วคราวผูกกับเลขอ้างอิงในทะเบียนแล้ว)
+     */
+    protected function deliverFbChatSlipClaim(\App\Models\JuntraChatSlip $row, FortuneReading $reading, string $lineUserId, string $code): array
+    {
+        $choice = \App\Services\Juntra\FbChatSlipChoice::class;
+        $S = \App\Services\Fortune\SlipOkService::class;
+
+        $verify = $row->toVerifyResult();
+        $amount = (float) $verify['amount'];
+        $min = (new $S($this->settings))->minimumAmountFor($reading);
+        $eval = $amount + 0.001 >= $min
+            ? ['decision' => $S::DECISION_APPROVE, 'reason' => 'สิทธิ์จากสลิปในแชทเพจ (ตรวจแล้ว)', 'verify' => $verify]
+            : [
+                'decision' => $S::DECISION_REJECT_AMOUNT,
+                'reason' => 'ยอด ฿'.number_format($amount, 2).' ต่ำกว่าขั้นต่ำ ฿'.number_format($min, 2).' (สิทธิ์จากแชทเพจ)',
+                'verify' => $verify,
+            ];
+
+        $this->recordSlipCheckLog([
+            'reading_id' => $reading->id,
+            'platform' => 'line',
+            'user_id' => $lineUserId,
+            'context' => 'fb_chat_slip_claim',
+            'sent_to_slipok' => false,
+            'decision' => $eval['decision'],
+            'is_duplicate' => false,
+            'to_our_account' => true,
+            'trans_ref' => $verify['transRef'],
+            'amount' => $amount,
+            'sender_name' => $verify['sender_name'] ?? null,
+            'receiver_account' => $verify['receiver_account'] ?? null,
+            'slip_image_path' => $row->slip_path,
+            'note' => $eval['reason'],
+        ]);
+
+        try {
+            $resp = $this->respondWithEvaluatedSlip($reading, $verify, $eval, 'line', $lineUserId);
+        } catch (\Throwable $e) {
+            Log::critical('🧾 FB→LINE: รับสิทธิ์แล้วแต่เปิดดวงพัง — ส่งรหัสเดิมซ้ำเพื่อลองใหม่ได้', [
+                'reading_id' => $reading->id,
+                'trans_ref' => $row->trans_ref,
+                'error' => $e->getMessage(),
+            ]);
+            $this->alertAdminFbChatSlipClaim($row, $lineUserId, 'รับสิทธิ์แล้ว (บิล '.$reading->bill_reference.') แต่เปิดดวงพัง: '.mb_substr($e->getMessage(), 0, 120));
+
+            return ['action' => 'fb_chat_slip_error', 'message' => $choice::withCode($choice::LINE_ERROR_TEXT, $code), 'reading' => $reading];
+        }
+
+        // บิลที่ไม่ได้จ่าย + ไม่ได้โอนขาด + ไม่ได้รอเลือกแพคเกจ = ท่อตัดบิลไม่ได้ทำอะไร (ไม่ควรเกิด)
+        //   ⚠️ ต่างจาก autoProvision: "ไม่ปิดบิลทิ้ง" — บิลนี้ถือสิทธิ์ของลูกค้าอยู่ ส่งรหัสเดิมซ้ำ = ลองใหม่บนบิลนี้
+        $fresh = $reading->fresh();
+        $delivered = $fresh && ($fresh->is_paid
+            || (int) ($fresh->partial_rounds ?? 0) > 0
+            || $fresh->getConversationState('prepay_choice_pending', false)
+            || ($resp['action'] ?? null) === 'prepay_package_choice');
+        if (! $delivered) {
+            Log::critical('🧾 FB→LINE: รับสิทธิ์แล้วแต่ท่อตัดบิลไม่ได้ตัด/เครดิต', [
+                'reading_id' => $reading->id,
+                'action' => $resp['action'] ?? null,
+            ]);
+            $this->alertAdminFbChatSlipClaim($row, $lineUserId, 'รับสิทธิ์แล้ว (บิล '.$reading->bill_reference.') แต่ยังไม่ได้เปิดดวง: '.($resp['action'] ?? '-'));
+        }
+
+        Log::info('🧾 FB→LINE: ใช้สิทธิ์สลิปจากเพจในไลน์', [
+            'reading_id' => $reading->id,
+            'trans_ref' => $row->trans_ref,
+            'decision' => $eval['decision'],
+            'action' => $resp['action'] ?? null,
+        ]);
+
+        $message = $resp['message'] ?? null;
+        if (is_string($message) && $message !== '') {
+            $resp['message'] = $choice::lineClaimedPrefix($amount)."\n\n".$message;
+        } elseif ($message === null || $message === '') {
+            $resp['message'] = $delivered
+                ? $choice::lineClaimedPrefix($amount)
+                : $choice::withCode($choice::LINE_ERROR_TEXT, $code);
+        }
+
+        return $resp;
+    }
+
+    /**
+     * 🧾 (2026-11-24) ลูกค้าคนเดิมส่งรหัสที่ใช้ไปแล้วซ้ำ — ถ้าบิลยังไม่ได้ทำอะไรเลย (ครั้งแรกพังกลางทาง) ลองเปิดดวงใหม่
+     *
+     * @return array|null null = ครั้งแรกสำเร็จไปแล้ว (ผู้เรียกตอบ "ใช้สิทธิ์ที่นี่แล้ว")
+     */
+    protected function retryFbChatSlipDelivery(\App\Models\JuntraChatSlip $row, string $lineUserId, string $code): ?array
+    {
+        $reading = $row->claimed_reading_id ? FortuneReading::find($row->claimed_reading_id) : null;
+        if ($reading === null
+            || $reading->is_paid
+            || (int) ($reading->partial_rounds ?? 0) > 0
+            || $reading->getConversationState('prepay_choice_pending', false)
+            || $reading->conversation_status !== FortuneReading::STATUS_CELTIC_PENDING_PAYMENT) {
+            return null;
+        }
+
+        Log::warning('🧾 FB→LINE: ส่งรหัสเดิมซ้ำ + บิลยังไม่ได้เปิดดวง → ลองท่อตัดบิลใหม่', [
+            'reading_id' => $reading->id,
+            'trans_ref' => $row->trans_ref,
+        ]);
+
+        return $this->deliverFbChatSlipClaim($row, $reading, $lineUserId, $code);
+    }
+
+    /** 🧾 (2026-11-24) แจ้งแอดมินเรื่องสิทธิ์สลิปจากเพจในไลน์ (ช่องเตือนระบบเดียวกับสลิปน่าสงสัย) */
+    protected function alertAdminFbChatSlipClaim(\App\Models\JuntraChatSlip $row, string $lineUserId, string $reason): void
+    {
+        Log::warning('🧾 FB→LINE: สิทธิ์สลิปจากเพจต้องให้แอดมินดู', [
+            'trans_ref' => $row->trans_ref,
+            'line_user_id' => $lineUserId,
+            'reason' => $reason,
+        ]);
+
+        try {
+            app(\App\Services\LineAlertService::class)->alertSystemError('🧾 สิทธิ์สลิปจากแชทเพจ (ใช้ในไลน์)', [
+                'detail' => 'ยอด: ฿'.number_format((float) $row->amount, 2)."\n"
+                    .'ผู้โอน: '.($row->sender_name ?: '-')."\n"
+                    .'เลขอ้างอิง: '.$row->trans_ref."\n"
+                    .'สถานะสิทธิ์: '.$row->status."\n"
+                    .'ไลน์: '.$lineUserId."\n"
+                    .'เหตุ: '.$reason,
+            ]);
+        } catch (\Throwable $e) {
+            Log::debug('🧾 FB→LINE: แจ้งแอดมินไม่สำเร็จ (non-blocking)', ['error' => $e->getMessage()]);
+        }
+    }
+
+    /**
      * 🧾 (2026-06-01, user) ลูกค้า paid-claim แต่ไม่มีบิลค้าง — ส่งรูปสลิป → ตรวจจริงผ่าน SlipOK
      *   user: "รับรูปแล้วแต่ไม่ได้ส่งไปเช็ค เลยไม่รู้" → verify ให้รู้ผล (จริงไหม/ยอด/บัญชีปลายทาง) + รายงาน + log แอดมิน
      *   ไม่ recover บิล (ไม่มีบิลให้กู้) — แค่ตรวจ+แจ้งผล ให้แอดมินจัดการต่อ (ดู log 🧾 ADMIN_REVIEW)
@@ -20705,7 +20774,7 @@ class FortuneConversationService
         }
 
         $message = \App\Services\FortuneLocaleService::lo(
-            "🌙 *แม่หมอเข้าใจค่ะ ลูกพ่อ*\n\n"
+            "🌙 *แม่หมอเข้าใจค่ะ*\n\n"
                 ."📲 ระบบ *พร้อมเพย์ (PromptPay ของไทย)* รับเงินจากธนาคารต่างประเทศได้\n"
                 ."   ✦ ลาว / กัมพูชา / สิงคโปร์ / มาเลเซีย — ใช้ mobile banking ของท่านได้\n"
                 ."   ✦ ค้นหาเมนู *\"ส่งเงินไทย / Thai PromptPay\"* หรือ *\"Cross-border QR\"*\n"
@@ -20799,68 +20868,6 @@ class FortuneConversationService
      * Match: "ขอเลขบัญชี", "เลขบัญชี", "พร้อมเพย์", "qr code", "ขอ qr"
      * เคสที่เจอ: ลูกค้าเก่าโอน slip หาย / สแกน QR ไม่ได้ / ต้องการบัญชีไว้โอนเอง
      */
-    /**
-     * 🛑 (2026-05-15 v2) AI-driven Cancel Dialogue — ถามลูกค้าก่อนยกเลิกแบบสนทนาจริง
-     *
-     * user spec:
-     *   "ถามเหตุผล ทำไมยกเลิก แล้วให้เอไอเข้ามาถามคุยเพื่อหาปัญหา ตามจริง ไม่ใช่แพทเทิร์น
-     *    แล้วบอทต้องเข้าใจว่าลูกต้องการให้ช่วยอะไร บอทก็จะพาไปแก้ปัญหา
-     *    แต่ถ้าโน้มน้าวแล้ว ลูกค้าเหมือนจะเริ่มรำคาญจะยกเลิก ให้ได้ ก็ให้ยืนยันแล้วยกเลิก
-     *    ตัดเข้าการสนทนาปกติ"
-     *
-     * Flow:
-     *   1. enterCancelDialogue() — set cache + AI ส่งคำถามเปิด (รอบ 1)
-     *   2. tryHandleCancelDialogue() — early-route ถัดมา → AI ฟัง + decide
-     *   3. AI tags ที่ parse:
-     *      - [HELP_TRANSFER] → presentPaymentInfo
-     *      - [ROUTE_ADMIN]   → AI message + guide ให้พิมพ์ "คุยกับแม่หมอ"
-     *      - [ACCEPT_CANCEL] → executeCancelAndReturnToChat
-     *      - [KEEP_BILL]     → ลูกค้าเปลี่ยนใจ → clear cache + กลับ flow ปกติ
-     *      - (no tag)        → keep asking (max 3 rounds, then force ACCEPT_CANCEL)
-     *   4. Annoyance detection:
-     *      - keyword: "พอแล้ว"/"ปล่อย"/"รำคาญ"/"!!" → force ACCEPT_CANCEL
-     *      - round ≥ 3 → force ACCEPT_CANCEL (ไม่กดดัน)
-     *
-     * Cache: fortune:cancel_dialog:{platform}:{userId} TTL 15 min
-     */
-    protected function enterCancelDialogue(FortuneReading $reading): array
-    {
-        $platform = $reading->platform ?? ($this->currentPlatform ?? 'facebook');
-        $userId = $reading->facebook_user_id ?? $reading->line_user_id ?? $reading->platform_user_id ?? '';
-
-        if (! empty($userId)) {
-            Cache::put(
-                "fortune:cancel_dialog:{$platform}:{$userId}",
-                [
-                    'reading_id' => $reading->id,
-                    'rounds' => 1,
-                    'reasons' => [],
-                    'started_at' => now()->toIso8601String(),
-                    'bill_ref' => $reading->bill_reference,
-                ],
-                now()->addMinutes(15)
-            );
-        }
-
-        $name = $reading->facebook_user_name ?? 'เจ้าชะตา';
-
-        Log::info('Fortune: เข้า cancel dialogue (AI-driven)', [
-            'reading_id' => $reading->id,
-            'platform' => $platform,
-            'user_id' => $userId,
-            'bill_reference' => $reading->bill_reference,
-        ]);
-
-        return [
-            'action' => 'cancel_dialog_ask',
-            'message' => "🙏 รอสักครู่นะคะ คุณ{$name}\n\n"
-                ."ก่อนยกเลิก — แม่หมอขอถามได้ไหมคะ เกิดอะไรขึ้น?\n"
-                ."ลูกค้าหลายคนติดปัญหานิดเดียว แต่แม่หมอช่วยได้นะ ✨\n\n"
-                .'_(พิมพ์ "ยืนยันยกเลิก" ถ้าต้องการยกเลิกแน่นอน)_',
-            'reading' => $reading,
-        ];
-    }
-
     /**
      * 🔒 (2026-05-24) ตรวจว่าลูกค้าถามต่อยอด fortune หลังจบ Celtic 5Q
      *
@@ -21343,6 +21350,9 @@ class FortuneConversationService
 
     /**
      * 🛑 (2026-05-15 v2) Handle cancel dialogue — AI listens, parses tags, decides action
+     *
+     * 🙏 (2026-11-09 owner) เลิกเปิด cancel dialogue แล้ว (ลบ enterCancelDialogue) — เส้นนี้ทำงานเฉพาะห้องที่เปิดค้างไว้
+     *   ก่อน deploy (cache fortune:cancel_dialog:* TTL 15 นาที) ให้ปิดจบเรียบร้อย · ลบทั้งชุดได้ในรอบถัดไป
      */
     protected function tryHandleCancelDialogue(string $platform, string $userId, string $messageText, ?array $userProfile = null): ?array
     {
@@ -21803,7 +21813,8 @@ PROMPT;
     {
         $userId = $reading->facebook_user_id ?: ($reading->line_user_id ?: $reading->platform_user_id);
         if (! empty($userId)) {
-            $this->closeAllActiveConversations($userId);
+            // ส่ง reason (ไม่ null) → ไม่ส่งแจ้งยกเลิกบิลซ้ำ — คำตอบด้านล่างบอกแล้วว่ายกเลิก
+            $this->closeAllActiveConversations($userId, $reason);
         } else {
             $reading->update(['conversation_status' => FortuneReading::STATUS_COMPLETED]);
         }
@@ -21815,10 +21826,9 @@ PROMPT;
         ]);
 
         return [
+            // 🙏 (2026-11-09 owner) "ยกเลิกก็ยกเลิกแค่นั้น" — ไม่ชวนพิมพ์ดูดวง
             'action' => 'cancelled_to_chat',
-            'message' => "🙏 ยกเลิกบิลให้แล้วค่ะ\n\n"
-                ."ถ้าเจ้าชะตามีอะไรอยากปรึกษา แม่หมออยู่ตรงนี้นะคะ ✨\n"
-                .'_พิมพ์ "ดูดวง" เมื่อพร้อมเริ่มใหม่_',
+            'message' => FortuneReading::CANCEL_NOTICE,
             'reading' => $reading,
         ];
     }
@@ -23683,7 +23693,7 @@ PROMPT;
             //   ตรวจก่อน AI call → ประหยัด token + ตัดเร็ว
             // 💬 (2026-05-28) ขยาย gate — นับ "ระบายวนไม่ดูดวง" (venting) ด้วย ไม่ใช่แค่ chitchat/meta
             //   เคส สุบิน สาวันดี 68 turns: venting ไม่เคยถูกนับ → ไม่ silence
-            //   🛡️ bypass คนวิกฤต (hasCriticalKeyword) — ห้าม silence คนที่อยากตาย/หมดหวัง (ต้อง empathy + 1323)
+            //   🛡️ bypass คนวิกฤต (hasCriticalKeyword) — ห้าม silence คนที่อยากตาย/หมดหวัง (ต้องปลอบเบา ๆ)
             //   🌙 (2026-10-30) chat_retry = ข้อความเดิมที่นับไปแล้วตอนลองรอบแรก — ห้ามนับซ้ำ
             $isChatRetry = ! empty($dmContext['chat_retry']);
             if (! $isChatRetry
@@ -27685,6 +27695,290 @@ PROMPT;
         }
 
         return $combined;
+    }
+
+    /**
+     * 🔮 (2026-11-07) ทำนายดูดวง 39฿ "หนึ่งข้อ" — เลนเดียวกันทั้งบอท (FB/LINE/Telegram) และเว็บจันทรา
+     *
+     * ย้ายมาจากลูปใน processPaymentConfirmed ทั้งก้อน (ไม่แก้ตรรกะ):
+     *   - Sensitive AI Mode: คำถามละเอียดอ่อน → purpose 'sensitive' (Pro) ไม่งั้น 'prediction_deep'
+     *     ทั้งคู่อยู่ใน FortuneAIService::PAID_PURPOSES = กู้ได้แค่ด้วย OpenAI ห้ามตกไป key แชท
+     *   - คีย์พูล + ด่านหลุดบท (PersonaBreakDetector) ใน generateWithRetryAndFallback
+     *   - ล้าง scaffold ที่หลุด (stripInternalContextTags) + ด่านความครบ (isCompleteDeepAnswer) + retry 1 ครั้ง
+     *   - บันทึกงบ Pro + log เหตุการณ์ sensitive
+     *
+     * ทำไมแยก: เว็บจันทราเคยเรียก generateFortuneTelling ครั้งเดียว (ไม่มี purpose/พูล/ด่าน) → key แชท Haiku
+     *   ตอบคำปฏิเสธแทนคำทำนายที่ลูกค้าจ่ายเงิน (เหตุ 5-7 พ.ย. 2569) ตอนนี้เว็บเรียก method นี้แทน
+     *
+     * ⚠️ throw ได้ (พูลหมด/ทุกโมเดลหลุดบท) — ผู้เรียกตัดสินเองว่าจะคืนเงิน/แจ้งแอดมินอย่างไร
+     *
+     * @param  string  $platform  ช่องทางของลูกค้า (facebook/line/telegram/juntra) ใช้กับงบ Pro + log
+     * @param  string  $userId  id ลูกค้าในช่องทางนั้น
+     * @param  float|null  $budgetSec  เพดานเวลารวมของข้อนี้ (วิ) — null = งบเดิมของบอท (DEEP_TOTAL_BUDGET_SEC)
+     *                                  เว็บส่งมาเพราะคำขอ HTTP หนึ่งรอได้ไม่ถึงนาที
+     * @return array{ai: array, text: string, complete: bool, tokens: int, purpose: string}
+     *                                                                                     (text = คำทำนายที่ล้างแล้ว · complete = ผ่านด่านความครบ)
+     */
+    public function generateDeepAnswer(
+        string $question,
+        int $questionNum,
+        string $perQuestionPrompt,
+        ?array $userProfile,
+        ?string $birthDate,
+        ?string $birthProvince,
+        ?array $chartInputs,
+        string $platform,
+        string $userId,
+        ?FortuneReading $reading = null,
+        ?float $budgetSec = null
+    ): array {
+        $startedAt = microtime(true);
+        $totalTokens = 0;
+        $lastProvider = '';
+        $lastModel = '';
+
+        // 🌟 (2026-05-07) Sensitive AI Mode — สแกนคำถามก่อน generate
+        //   ถ้าเข้าข่ายละเอียดอ่อน (ตาย/ป่วย/หย่า/ฆ่าตัวตาย/อารมณ์รุนแรง)
+        //   → ใช้ purpose='sensitive' เลือก Pro key (Gemini Pro/GPT-5+)
+        // 🎯 (2026-05-13) Default = 'prediction_deep' (เจาะจง Deep 39฿)
+        //   scope `forPurpose('prediction_deep')` fallback chain:
+        //     prediction_deep → prediction → any → null
+        //   → ถ้า admin มาร์ค key 'prediction_deep' จะใช้ก่อน,
+        //     ไม่งั้น fallback ไป 'prediction' หรือ 'any' (backward compat)
+        $deepPurpose = 'prediction_deep';
+        $deepPlatform = $platform;
+        $deepUserId = $userId;
+        $deepDecision = $this->resolveSensitiveDecision(
+            (string) $question,
+            (string) $deepUserId,
+            $deepPlatform,
+            'paid_prediction',
+            [],
+            []
+        );
+        if ($deepDecision['use_pro']) {
+            $deepPurpose = 'sensitive';
+            Log::info('Fortune Deep: คำถามข้อ '.$questionNum.' เข้าข่ายละเอียดอ่อน → ใช้ Pro model', [
+                'reading_id' => $reading->id ?? null,
+                'reasons' => $deepDecision['detection']['reasons'] ?? [],
+                'mood' => $deepDecision['detection']['mood_level'] ?? null,
+                'complexity' => $deepDecision['detection']['complexity'] ?? null,
+            ]);
+        }
+
+        // 🪪 (2026-08-17) ผูก usage log กับใบดูดวงนี้ (Deep ยิงทีละคำถาม
+        //   → ต้องเรียกในลูปทุกข้อ ไม่ใช่ครั้งเดียวก่อนลูป)
+        // 🗺️ (2026-09-11) จังหวัดเกิดของผังท้ายพรอมต์ — one-shot เหมือนกัน ต้องเป็นค่าเดียวกับ {transit_info}
+        $this->aiService->forReading($reading)->withBirthProvince($birthProvince);
+        // 🕛 (2026-09-12) ล็อกเวลา+จังหวัด "ต่อบิล" — ผังท้ายพรอมต์ต้องไม่อ่านจากข้อความข้อนี้เอง
+        if ($chartInputs !== null) {
+            $this->aiService->withChartInputs($chartInputs);
+        }
+
+        if ($budgetSec !== null) {
+            $this->aiService->withConfigOverride(['budget_sec' => $budgetSec]);
+        }
+
+        $aiResult = $this->aiService->generateWithRetryAndFallback(
+            [$question],
+            $userProfile,
+            null,
+            $perQuestionPrompt,
+            'deep',
+            $birthDate,
+            null,
+            $deepPurpose
+        );
+
+        // ✅ Gatekeeper: บันทึกว่าเรียก AI สำเร็จ (fortune deep)
+        LineGatekeeperService::recordAICall('fortune');
+
+        // 🌟 Log + budget tracking ถ้าใช้ Pro
+        if ($deepPurpose === 'sensitive') {
+            $deepCostThb = \App\Services\Fortune\FortuneSensitiveBudgetGuard::estimateCostThb(
+                (int) ($aiResult['tokens_used'] ?? 0),
+                $aiResult['model'] ?? ''
+            );
+            app(\App\Services\Fortune\FortuneSensitiveBudgetGuard::class)
+                ->recordUse($deepPlatform, (string) $deepUserId, $deepCostThb);
+            $this->logSensitiveEvent(
+                $deepPlatform,
+                (string) $deepUserId,
+                'deep_question',
+                (string) $question,
+                $deepDecision['detection'],
+                [
+                    'used_pro_model' => true,
+                    'pro_provider' => $aiResult['provider'] ?? null,
+                    'pro_model' => $aiResult['model'] ?? null,
+                    'tokens_used' => (int) ($aiResult['tokens_used'] ?? 0),
+                    'cost_thb' => $deepCostThb,
+                ]
+            );
+        } elseif ($deepDecision['detection']['is_sensitive'] ?? false) {
+            // detection trigger แต่ไม่ใช้ Pro (ไม่มี key / mode='off') → log
+            $this->logSensitiveEvent(
+                $deepPlatform,
+                (string) $deepUserId,
+                'deep_question',
+                (string) $question,
+                $deepDecision['detection'],
+                ['used_pro_model' => false]
+            );
+        }
+
+        $totalTokens += $aiResult['tokens_used'] ?? 0;
+        $lastProvider = $aiResult['provider'] ?? '';
+        $lastModel = $aiResult['model'] ?? '';
+
+        // 🛡️ (2026-06-17) Completeness gate — กัน "ทำนายไม่ครบ" (เคสจริง FTU-260617-M4983 / reading 7053)
+        //   อาการ: gemini-3.5-flash หลุด scaffold อังกฤษ "Block 2: Mars (Winas/Patni)" แล้วตัดจบ
+        //     → คำทำนายเหลือ ~30 ตัวอักษร แต่ระบบเดิมรับเป็น valid → ส่งของไม่ครบให้ลูกค้าที่จ่ายเงินแล้ว
+        //   แก้ 3 ชั้น: (1) sanitize scaffold ที่หลุด (2) validate ยาวพอ+เป็นไทย (3) retry 1 ครั้ง
+        $answerText = \App\Services\FortuneAIService::stripInternalContextTags(
+            (string) ($aiResult['response'] ?? '')
+        );
+        // retry สูงสุด 1 ครั้ง — cap ไว้กัน gen เกิน gen-lock TTL → check-pending (ทุกนาที) dispatch ซ้ำ/AI ซ้ำซ้อน
+        $deepRetry = 0;
+        while (! $this->isCompleteDeepAnswer($answerText)
+            && $deepRetry < 1
+            && LineGatekeeperService::canCallAI('fortune')
+            // ⏱️ เว็บมีเพดานเวลาต่อคำขอ — เหลือเวลาไม่พอรอบใหม่ = ส่ง candidate เดิมให้ผู้เรียกตัดสิน
+            && ($budgetSec === null || $budgetSec - (microtime(true) - $startedAt) >= self::DEEP_MIN_RETRY_SEC)) {
+            $deepRetry++;
+            Log::warning('Fortune Deep: คำทำนายข้อ '.$questionNum.' ไม่ครบ — retry ครั้งที่ '.$deepRetry, [
+                'reading_id' => $reading->id ?? null,
+                'length' => mb_strlen($answerText),
+                'preview' => mb_substr($answerText, 0, 80),
+                'prev_model' => $lastModel,
+            ]);
+
+            // retry: ใช้ purpose เดิม ($deepPurpose) ที่มี fallback chain ปกติ
+            //   ⚠️ ห้าม force 'sensitive' — scope นั้น strict ไม่ fallback: ถ้า prod ไม่มี key purpose=sensitive
+            //   จะ downgrade เงียบ ๆ (เปลือง) หรือ throw → abort ทั้ง reading ทิ้งข้อที่ดีไปด้วย (regression)
+            //   pool หมุน key/โมเดลใหม่ให้เองตอน generate รอบใหม่ (โอกาส sample ใหม่ไม่ตัดจบ)
+            //   try/catch กัน key pool หมด → ไม่ abort ทั้ง reading, ใช้ candidate ที่ดีที่สุดเท่าที่มี
+            try {
+                // 🪪 (2026-08-17) retry = อีก 1 call จริง มีต้นทุน token ของตัวเอง
+                //   ต้องผูก reading_id ซ้ำ ไม่งั้น token ของ retry ตกหล่นจากบิลใบนี้
+                // 🗺️ จังหวัดเกิดก็ถูกล้างหลัง call แรกแล้ว — ไม่ตั้งซ้ำ = retry ได้ลัคนากรุงเทพ ขัดกับ {transit_info}
+                $this->aiService->forReading($reading)->withBirthProvince($birthProvince);
+                // 🕛 ค่า "ต่อบิล" ก็ one-shot — ไม่ตั้งซ้ำ = retry กลับไปอ่านเวลาจากข้อความข้อนี้
+                if ($chartInputs !== null) {
+                    $this->aiService->withChartInputs($chartInputs);
+                }
+
+                if ($budgetSec !== null) {
+                    $this->aiService->withConfigOverride(['budget_sec' => max(5.0, $budgetSec - (microtime(true) - $startedAt))]);
+                }
+
+                $retryResult = $this->aiService->generateWithRetryAndFallback(
+                    [$question],
+                    $userProfile,
+                    null,
+                    $perQuestionPrompt,
+                    'deep',
+                    $birthDate,
+                    null,
+                    $deepPurpose
+                );
+            } catch (\Throwable $deepRetryErr) {
+                Log::warning('Fortune Deep: retry คำทำนายข้อ '.$questionNum.' ล้มเหลว — ใช้ candidate ที่ดีที่สุด', [
+                    'reading_id' => $reading->id ?? null,
+                    'error' => $deepRetryErr->getMessage(),
+                ]);
+                break;
+            }
+            LineGatekeeperService::recordAICall('fortune');
+            $totalTokens += $retryResult['tokens_used'] ?? 0;
+
+            // budget guard: ถ้า purpose=sensitive (Pro) ต้องบันทึกค่าใช้จ่าย retry ด้วย (กัน budget tally drift)
+            if ($deepPurpose === 'sensitive') {
+                try {
+                    $retryCostThb = \App\Services\Fortune\FortuneSensitiveBudgetGuard::estimateCostThb(
+                        (int) ($retryResult['tokens_used'] ?? 0),
+                        $retryResult['model'] ?? ''
+                    );
+                    app(\App\Services\Fortune\FortuneSensitiveBudgetGuard::class)
+                        ->recordUse($deepPlatform, (string) $deepUserId, $retryCostThb);
+                } catch (\Throwable $retryBudgetErr) {
+                    // non-blocking — ห้ามให้การบันทึก budget ขวาง flow ทำนาย
+                }
+            }
+
+            $retryText = \App\Services\FortuneAIService::stripInternalContextTags(
+                (string) ($retryResult['response'] ?? '')
+            );
+            // เก็บ candidate ที่ดีกว่า (ยาวกว่า = ครบกว่า)
+            if (mb_strlen($retryText) > mb_strlen($answerText)) {
+                $answerText = $retryText;
+                $aiResult = $retryResult;
+                $lastProvider = $retryResult['provider'] ?? $lastProvider;
+                $lastModel = $retryResult['model'] ?? $lastModel;
+            }
+        }
+
+        $aiResult['response'] = $answerText;
+
+        return [
+            'ai' => $aiResult,
+            'text' => $answerText,
+            'complete' => $this->isCompleteDeepAnswer($answerText),
+            'tokens' => (int) $totalTokens,
+            'purpose' => $deepPurpose,
+        ];
+    }
+
+    /**
+     * 🌐 (2026-11-07) ดูดวง 39฿ ของเว็บจันทรา "ทีละข้อ" — พรอมต์ + เลน AI ชุดเดียวกับบิลในแชท
+     *
+     * เว็บเรียกทีละข้อ (คำขอ HTTP หนึ่งรอได้ไม่ถึงนาที แต่ 3 ข้อของบอทใช้หลายนาที)
+     *   ส่งคำถามทั้งชุดมาทุกครั้ง (เลขข้อ/ผังต่อบิลอ่านจากข้อ 1 เหมือนบอท) + คำตอบข้อก่อน ๆ (ให้ timeline สอดคล้อง)
+     *
+     * ได้ของเหมือนบอท: ผังดวงกำเนิดจริง · ดาวจรจริง · กราฟชีวิต (ข้อ 1) · ฤกษ์เมื่อถามฤกษ์ · Section A (ข้อ 1)
+     *   · บทสรุปปิดท้าย (ข้อสุดท้าย) · template ที่แอดมินแก้ในหลังบ้าน · Sensitive → Pro · PAID_PURPOSES
+     * ไม่มีของบอท: ไพ่ยิปซีต่อข้อ (เว็บแพ็กนี้ไม่ได้เปิดไพ่) · เวลา/จังหวัดเกิดจาก DB (เว็บอ่านจากคำถามข้อ 1)
+     *
+     * @param  array<int,string>  $questions  คำถามทั้งบิล (ลำดับเดิม)
+     * @param  int  $index  ข้อที่จะทำนาย (เริ่ม 0)
+     * @param  array<int,array{question:string,answer:string}>  $previous  คำตอบข้อก่อนหน้าในบิลเดียวกัน
+     * @param  string  $userRef  รหัสลูกค้าฝั่งเว็บ (งบ Pro + log) — ว่าง = นับรวมเป็นลูกค้าเว็บไม่ระบุตัว
+     * @return array{ai: array, text: string, complete: bool, tokens: int, purpose: string}
+     */
+    public function answerDeepQuestionForWeb(
+        array $questions,
+        int $index,
+        array $previous,
+        ?array $userProfile,
+        ?string $birthDate,
+        string $userRef = '',
+        ?float $budgetSec = null
+    ): array {
+        $questions = array_values(array_map(fn ($q) => (string) $q, $questions));
+        if (! isset($questions[$index])) {
+            throw new \InvalidArgumentException('question index out of range');
+        }
+
+        // ค่า "ต่อบิล" แบบเดียวกับบอท — อ่านเวลา/จังหวัดเกิดจากข้อ 1 ทุกครั้ง จึงได้ผังเดียวกันทุกคำขอ
+        $chartInputs = $birthDate ? $this->deepChartImageInputs($questions, null, false) : null;
+
+        $prev = [];
+        foreach (array_values($previous) as $i => $p) {
+            $prev[] = [
+                'question_number' => $i + 1,
+                'question' => (string) ($p['question'] ?? ''),
+                'answer' => (string) ($p['answer'] ?? ''),
+            ];
+        }
+
+        $prompt = $this->buildPerQuestionDeepPrompt(
+            $userProfile, $questions[$index], $index + 1, count($questions), $birthDate, $prev, null, null, $chartInputs
+        );
+
+        return $this->generateDeepAnswer(
+            $questions[$index], $index + 1, $prompt, $userProfile, $birthDate, null, $chartInputs,
+            'juntra', $userRef !== '' ? $userRef : 'juntra-web', null, $budgetSec
+        );
     }
 
     /**

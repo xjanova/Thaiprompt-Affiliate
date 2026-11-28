@@ -23,7 +23,7 @@ import {
 } from 'react-native';
 import { Text, TextInput } from '@/components/ui/Text';
 import { LinearGradient } from 'expo-linear-gradient';
-import Animated, { SlideInDown } from 'react-native-reanimated';
+import { SheetEntrance } from '@/components/ui/SheetEntrance';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
@@ -794,9 +794,7 @@ export default function ProfileScreen() {
       >
         <KeyboardAvoidingView style={styles.modalRoot} behavior="padding">
           <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay }]} />
-          <Animated.View
-            entering={SlideInDown.springify().damping(18)}
-            accessibilityViewIsModal
+          <SheetEntrance
             style={[
               styles.modalSheet,
               {
@@ -855,7 +853,7 @@ export default function ProfileScreen() {
               loading={isChangingPassword}
               onPress={handleChangePassword}
             />
-          </Animated.View>
+          </SheetEntrance>
         </KeyboardAvoidingView>
       </Modal>
     </View>

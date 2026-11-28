@@ -391,15 +391,49 @@ class ServiceBooking extends Model
     /**
      * ตรวจสอบว่าสามารถยกเลิกได้หรือไม่
      */
+    /**
+     * สถานะที่ผู้ให้บริการกด "เสร็จสิ้นบริการ" ได้ (audit F20)
+     */
+    public const COMPLETABLE_STATUSES = ['provider_accepted', 'provider_on_way', 'in_progress'];
+
+    /**
+     * จบงานได้ไหม: ต้องจ่ายเงินแล้ว และอยู่ระหว่างให้บริการ (ไม่ใช่ completed/cancelled/ยังไม่จ่าย)
+     */
+    public function canComplete(): bool
+    {
+        return $this->payment_status === 'paid'
+            && in_array($this->status, self::COMPLETABLE_STATUSES, true);
+    }
+
+    /**
+     * สถานะที่รอช่างตอบรับ (รับ/ปฏิเสธได้)
+     */
+    public const AWAITING_PROVIDER_STATUSES = ['notifying_provider', 'waiting_provider'];
+
+    /**
+     * สถานะที่ยังหาช่างอยู่ (จ่ายแล้วแต่ยังไม่มีช่างรับ) → ตัวหาช่างซ้ำทำงานกับสถานะเหล่านี้
+     */
+    public const SEARCHING_PROVIDER_STATUSES = ['paid', 'provider_rejected'];
+
     public function canCancel(): bool
     {
+        // 🐛 เดิมไม่มี provider_rejected → ช่างปฏิเสธแล้วลูกค้ายกเลิกเองไม่ได้ เงินค้างในระบบ
         return in_array($this->status, [
             'pending',
             'paid',
             'notifying_provider',
             'waiting_provider',
             'provider_accepted',
-        ]);
+            'provider_rejected',
+        ], true);
+    }
+
+    /**
+     * ช่างกดรับ/ปฏิเสธงานนี้ได้ไหม
+     */
+    public function isAwaitingProvider(): bool
+    {
+        return in_array($this->status, self::AWAITING_PROVIDER_STATUSES, true);
     }
 
     /**
@@ -451,7 +485,8 @@ class ServiceBooking extends Model
      */
     public function markAsViewed(): void
     {
-        if (! $this->provider_viewed_at) {
+        // 🐛 เดิมไม่เช็คสถานะ → ช่างที่รับงานผ่านแอป (ยังไม่เคยเปิดหน้า) เปิดดูทีหลัง สถานะถอยกลับเป็น waiting_provider
+        if (! $this->provider_viewed_at && $this->status === 'notifying_provider') {
             $this->update([
                 'provider_viewed_at' => now(),
                 'status' => 'waiting_provider',
@@ -466,6 +501,11 @@ class ServiceBooking extends Model
      */
     public function acceptByProvider(?string $notes = null): void
     {
+        // 🛡️ state guard: รับได้เฉพาะงานที่รอช่างตอบ (เดิมรับงานที่ยกเลิก/จบไปแล้วได้ → สถานะงานย้อนกลับมาเปิด)
+        if (! $this->isAwaitingProvider()) {
+            throw new \Exception('งานนี้ไม่อยู่ในสถานะที่รับได้แล้ว ('.$this->status_text.')');
+        }
+
         $responseMinutes = $this->provider_notified_at
             ? now()->diffInMinutes($this->provider_notified_at)
             : 0;
@@ -494,6 +534,10 @@ class ServiceBooking extends Model
      */
     public function rejectByProvider(string $reason): void
     {
+        if (! $this->isAwaitingProvider()) {
+            throw new \Exception('งานนี้ไม่อยู่ในสถานะที่ปฏิเสธได้แล้ว ('.$this->status_text.')');
+        }
+
         $responseMinutes = $this->provider_notified_at
             ? now()->diffInMinutes($this->provider_notified_at)
             : 0;
@@ -543,6 +587,10 @@ class ServiceBooking extends Model
      */
     public function startJourney(): void
     {
+        if ($this->status !== 'provider_accepted' || $this->payment_status !== 'paid') {
+            throw new \Exception('เริ่มเดินทางได้เฉพาะงานที่รับแล้วและลูกค้าชำระเงินแล้ว');
+        }
+
         $this->updateStatus('provider_on_way');
         $this->logAction('journey_started');
     }
@@ -552,6 +600,10 @@ class ServiceBooking extends Model
      */
     public function startService(): void
     {
+        if (! in_array($this->status, ['provider_accepted', 'provider_on_way'], true) || $this->payment_status !== 'paid') {
+            throw new \Exception('เริ่มงานได้เฉพาะงานที่รับแล้วและลูกค้าชำระเงินแล้ว');
+        }
+
         $this->update([
             'status' => 'in_progress',
             'started_at' => now(),
@@ -565,6 +617,13 @@ class ServiceBooking extends Model
      */
     public function completeService(): void
     {
+        // 🛡️ F20: state guard — จบงานได้เฉพาะงานที่จ่ายเงินแล้วและยังทำอยู่ (เดิมไม่เช็ค → จบงานซ้ำจ่ายเงิน 2 รอบ)
+        if (! $this->canComplete()) {
+            throw new \Exception($this->payment_status !== 'paid'
+                ? 'การจองนี้ยังไม่ได้ชำระเงิน จบงานไม่ได้'
+                : 'การจองนี้อยู่ในสถานะที่จบงานไม่ได้ ('.$this->status.')');
+        }
+
         $this->update([
             'status' => 'completed',
             'completed_at' => now(),
@@ -714,6 +773,8 @@ class ServiceBooking extends Model
                 'to_status' => $this->status,
                 'metadata' => array_merge(['action' => $action], $data),
                 'user_id' => auth()->id(),
+                // ใช้ตัดช่างที่ปฏิเสธ/ไม่ตอบงานนี้ออกจากรอบหาช่างถัดไป
+                'provider_id' => $data['provider_id'] ?? $this->provider_id,
                 'ip_address' => request()->ip(),
                 'user_agent' => request()->userAgent(),
             ]);

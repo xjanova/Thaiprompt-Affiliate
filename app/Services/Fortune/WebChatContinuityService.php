@@ -89,7 +89,7 @@ class WebChatContinuityService
             $memory = $this->buildMemory($user, $psids);
 
             $out['memory'] = $memory;
-            $out['returning'] = $memory !== null;
+            $out['returning'] = $memory !== null && trim($memory) !== '';
             $out['customer_name'] = $this->customerName($user, $psids);
 
             if ($handoff || $memory !== null) {
@@ -158,6 +158,35 @@ class WebChatContinuityService
     public function resolveThaipromptUserId(string $userRef, ?int $claimedUserId = null): ?int
     {
         return $this->resolveUser($userRef, $claimedUserId)?->id;
+    }
+
+    /**
+     * 🎂 (2026-11-15) id แชททั้งหมดของลูกค้าเว็บ (PSID ของ FB + LINE userId) — ใช้หาข้อมูลเกิดที่เคยให้ไว้ในแชท
+     *
+     * ใช้กติกาตัวตนชุดเดียวกับความจำแชท (resolveUser): JuntraAccount เป็นหลัก · ค่าที่เว็บอ้างมา
+     * เชื่อเฉพาะเมื่อ user นั้นมี PSID จริง · ทีมงาน/บัญชีถูกระงับ = null
+     *
+     * @return array{user_id:int,date_of_birth:?string,ids:array<int,string>}|null null = ไม่รู้ว่าลูกค้าเว็บคนนี้คือใครฝั่งเรา
+     */
+    public function chatIdentity(string $userRef, ?int $claimedUserId = null): ?array
+    {
+        $user = $this->resolveUser($userRef, $claimedUserId);
+        if (! $user) {
+            return null;
+        }
+
+        $ids = $this->collectPsids($user, $this->userPsids($user), null);
+        $attrs = $user->getAttributes();
+        $line = trim((string) ($attrs['line_user_id'] ?? ''));
+        if ($line !== '' && ! in_array($line, $ids, true)) {
+            $ids[] = $line;
+        }
+
+        return [
+            'user_id' => (int) $user->id,
+            'date_of_birth' => ! empty($attrs['date_of_birth']) ? (string) $attrs['date_of_birth'] : null,
+            'ids' => $ids,
+        ];
     }
 
     /** ค่าว่างของผลลัพธ์ begin() */

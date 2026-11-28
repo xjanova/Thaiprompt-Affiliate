@@ -2,6 +2,7 @@
  * ตั้งค่าร้าน — GET/PUT /seller/store · POST /seller/store/logo|banner
  * (กติกาเดียวกับหน้าเว็บ /seller/store/settings — server ตรวจซ้ำทุกช่อง)
  *
+ * - สถานะร้าน: พักรับออเดอร์ (+ข้อความแจ้งลูกค้า) · เวลาเปิด-ปิดรายวัน (ปิดสวิตช์ = เปิด 24 ชม. → ส่ง null)
  * - โลโก้/แบนเนอร์: แตะเพื่อเปลี่ยน อัปโหลดทันที (โลโก้ ≤2MB · แบนเนอร์ ≤4MB) ออกจากหน้า = ยกเลิกการอัปโหลด
  * - ข้อมูลร้าน / ที่อยู่ / ธุรกิจและภาษี (VAT ต้องมีเลขผู้เสียภาษี 13 หลัก) / การจัดส่งและชำระเงิน / ช่องทางติดต่อ
  * - ส่งด้วยไรเดอร์: ต้องปักหมุดจุดรับของก่อน — แตะแผนที่/ลากหมุด หรือใช้ตำแหน่งปัจจุบัน (อธิบายเหตุผลก่อนขอสิทธิ์)
@@ -12,9 +13,10 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Image } from 'expo-image';
 import * as Location from 'expo-location';
+import { FRESH_FIX_MAX_AGE_MS, getCurrentCoords, isCoarseFix } from '@/services/location';
 import { router, useNavigation } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { Text } from '@/components/ui/Text';
@@ -28,7 +30,12 @@ import {
   type SellerBusinessType,
   type SellerStorePatch,
   type SellerStoreSettings,
+  STORE_DAYS,
+  defaultOpeningHours,
+  type StoreDayKey,
+  type StoreWeekHours,
 } from '@/services/api/sellerStoreApi';
+import { applySameHoursToAll, crossesMidnight, firstOpenDay, formatTimeInput, openingHoursError } from '@/utils/storeHours';
 import {
   BrandArt,
   Button3D,
@@ -81,9 +88,14 @@ type TextKey =
   | 'facebook_url'
   | 'line_oa_id'
   | 'instagram_url'
-  | 'tiktok_url';
+  | 'tiktok_url'
+  | 'closed_message';
 
 interface FormState extends Record<TextKey, string> {
+  accepting_orders: boolean;
+  /** false = เปิด 24 ชม. (ส่ง opening_hours: null) */
+  hours_enabled: boolean;
+  opening_hours: StoreWeekHours;
   business_type: SellerBusinessType;
   vat_registered: boolean;
   enable_cod: boolean;
@@ -93,7 +105,9 @@ interface FormState extends Record<TextKey, string> {
   pickup_longitude: number | null;
 }
 
-type Errors = Partial<Record<TextKey | 'pickup_latitude', string>>;
+type Errors = Partial<Record<TextKey | 'pickup_latitude' | 'opening_hours', string>>;
+
+const DAY_LABELS = Object.fromEntries(STORE_DAYS.map((d) => [d.key, d.label])) as Record<StoreDayKey, string>;
 
 const THAI = /[฀-๿]/;
 const LOCATION_TIMEOUT_MS = 15000;
@@ -120,6 +134,10 @@ const formFromStore = (s: SellerStoreSettings): FormState => ({
   line_oa_id: s.line_oa_id ?? '',
   instagram_url: s.instagram_url ?? '',
   tiktok_url: s.tiktok_url ?? '',
+  closed_message: s.closed_message ?? '',
+  accepting_orders: s.accepting_orders,
+  hours_enabled: s.opening_hours !== null,
+  opening_hours: s.opening_hours ?? defaultOpeningHours(),
   business_type: s.business_type,
   vat_registered: s.vat_registered,
   enable_cod: s.enable_cod,
@@ -157,6 +175,11 @@ const validate = (f: FormState): Errors => {
   url('facebook_url', 'Facebook');
   url('instagram_url', 'Instagram');
   url('tiktok_url', 'TikTok');
+  if (f.closed_message.trim().length > 255) e.closed_message = 'ข้อความแจ้งลูกค้าต้องไม่เกิน 255 ตัวอักษร';
+  if (f.hours_enabled) {
+    const hoursError = openingHoursError(f.opening_hours, DAY_LABELS);
+    if (hoursError) e.opening_hours = hoursError;
+  }
   return e;
 };
 
@@ -169,6 +192,7 @@ const buildPatch = (f: FormState, base: FormState): SellerStorePatch => {
     return n === null || Number.isNaN(n) ? null : n;
   };
   (Object.keys(f) as (keyof FormState)[]).forEach((key) => {
+    if (key === 'hours_enabled' || key === 'opening_hours') return;
     if (f[key] === base[key]) return;
     const value = f[key];
     if (key === 'shipping_fee' || key === 'free_shipping_threshold' || key === 'minimum_order_amount') {
@@ -184,6 +208,10 @@ const buildPatch = (f: FormState, base: FormState): SellerStorePatch => {
     patch.pickup_latitude = f.pickup_latitude;
     patch.pickup_longitude = f.pickup_longitude;
   }
+  // เวลาเปิด-ปิด: ปิดสวิตช์ = null (เปิด 24 ชม.) · เทียบทั้งก้อนเพราะเป็น object
+  const hoursNow = f.hours_enabled ? f.opening_hours : null;
+  const hoursBase = base.hours_enabled ? base.opening_hours : null;
+  if (JSON.stringify(hoursNow) !== JSON.stringify(hoursBase)) patch.opening_hours = hoursNow;
   // เปิด VAT หรือแก้เลขภาษี → ส่งทั้งคู่ให้ server ตรวจร่วมกัน
   if ('vat_registered' in patch || 'tax_id' in patch) {
     patch.vat_registered = f.vat_registered;
@@ -297,11 +325,35 @@ export default function StoreSettingsScreen() {
     setSaveError(null);
   };
   const setMoneyText = (key: TextKey) => (value: string) => setText(key, value.replace(/[^0-9.]/g, '').slice(0, 12));
-  const setFlag = (key: 'vat_registered' | 'enable_cod' | 'enable_reviews' | 'rider_delivery_enabled', value: boolean) => {
+  const setFlag = (
+    key: 'vat_registered' | 'enable_cod' | 'enable_reviews' | 'rider_delivery_enabled' | 'accepting_orders' | 'hours_enabled',
+    value: boolean
+  ) => {
     setForm((prev) => (prev ? { ...prev, [key]: value } : prev));
+    if (key === 'hours_enabled') setErrors((prev) => ({ ...prev, opening_hours: undefined }));
     if (key === 'vat_registered') setErrors((prev) => ({ ...prev, tax_id: undefined }));
     if (key === 'rider_delivery_enabled') setErrors((prev) => ({ ...prev, pickup_latitude: undefined }));
     setSaveError(null);
+  };
+  /** แก้เวลาของวันเดียว */
+  const setDay = (day: StoreDayKey, change: Partial<StoreWeekHours[StoreDayKey]>) => {
+    setForm((prev) =>
+      prev ? { ...prev, opening_hours: { ...prev.opening_hours, [day]: { ...prev.opening_hours[day], ...change } } } : prev
+    );
+    setErrors((prev) => (prev.opening_hours ? { ...prev, opening_hours: undefined } : prev));
+    setSaveError(null);
+  };
+  /** ใช้เวลาของวันแรกที่เปิดกับทุกวัน */
+  const copyHoursToAllDays = () => {
+    if (!form) return;
+    const source = firstOpenDay(form.opening_hours);
+    if (!source) {
+      Alert.alert('ยังไม่มีวันที่เปิด', 'เปิดอย่างน้อย 1 วันและกรอกเวลาก่อน แล้วค่อยกดใช้เวลาเดียวกันทุกวัน');
+      return;
+    }
+    setForm((prev) => (prev ? { ...prev, opening_hours: applySameHoursToAll(prev.opening_hours, source) } : prev));
+    setErrors((prev) => ({ ...prev, opening_hours: undefined }));
+    flash(`ใช้เวลาของวัน${DAY_LABELS[source]}กับทุกวันแล้ว`);
   };
   const setPin = (coords: { latitude: number; longitude: number } | null) => {
     setForm((prev) =>
@@ -357,16 +409,26 @@ export default function StoreSettingsScreen() {
         Alert.alert('ยังไม่ได้อนุญาตตำแหน่ง', 'แตะบนแผนที่เพื่อปักหมุดเองได้เลย หรือเปิดสิทธิ์ตำแหน่งในการตั้งค่าเครื่องแล้วลองใหม่');
         return;
       }
-      const position =
-        (await withTimeout(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }), LOCATION_TIMEOUT_MS)) ||
-        (await Location.getLastKnownPositionAsync().catch(() => null));
+      // หมุดร้าน = จุดตั้งต้นคิดค่าส่งของทุกออเดอร์ และจุดที่ไรเดอร์มารับของ → ต้องเป็นตำแหน่งตอนนี้จริง
+      // (เดิมถอยไปใช้ตำแหน่งล่าสุดของเครื่องแบบไม่จำกัดอายุ)
+      const position = await getCurrentCoords({
+        accuracy: 'high',
+        timeoutMs: LOCATION_TIMEOUT_MS,
+        maxAgeMs: FRESH_FIX_MAX_AGE_MS,
+      });
       if (!mountedRef.current) return;
       if (!position) {
-        Alert.alert('หาตำแหน่งไม่เจอ', 'ออกไปที่โล่งหรือเปิด GPS แล้วลองใหม่ หรือแตะบนแผนที่เพื่อปักหมุดเอง');
+        Alert.alert('ยังจับตำแหน่งตอนนี้ไม่ได้', 'ออกไปที่โล่งหรือเปิด GPS รอสักครู่แล้วลองใหม่ หรือแตะบนแผนที่เพื่อปักหมุดเอง');
         return;
       }
-      setPin({ latitude: position.coords.latitude, longitude: position.coords.longitude });
-      resultHaptic('success');
+      setPin({ latitude: position.latitude, longitude: position.longitude });
+      resultHaptic(isCoarseFix(position.accuracy) ? 'warning' : 'success');
+      if (isCoarseFix(position.accuracy)) {
+        Alert.alert(
+          'สัญญาณ GPS ยังไม่แม่น',
+          `ตำแหน่งที่ได้คลาดเคลื่อนได้ราว ${Math.round(position.accuracy ?? 0)} เมตร ค่าส่งของทุกออเดอร์และจุดที่ไรเดอร์มารับของจะอิงหมุดนี้ ซูมแผนที่แล้วแตะปักหมุดให้ตรงหน้าร้านก่อนบันทึกนะ`
+        );
+      }
     } catch {
       if (mountedRef.current) Alert.alert('หาตำแหน่งไม่สำเร็จ', 'เปิด GPS แล้วลองใหม่อีกครั้งนะ');
     } finally {
@@ -424,7 +486,7 @@ export default function StoreSettingsScreen() {
       Object.entries(res.errors).forEach(([key, list]) => {
         const msg = Array.isArray(list) ? list[0] : null;
         if (typeof msg !== 'string' || !THAI.test(msg)) return;
-        (fieldErrors as Record<string, string>)[key === 'pickup_longitude' ? 'pickup_latitude' : key] = msg;
+        (fieldErrors as Record<string, string>)[key === 'pickup_longitude' ? 'pickup_latitude' : key.startsWith('opening_hours') ? 'opening_hours' : key] = msg;
       });
       setErrors(fieldErrors);
     }
@@ -531,6 +593,100 @@ export default function StoreSettingsScreen() {
             โลโก้ไม่เกิน 2MB · แบนเนอร์ไม่เกิน 4MB · JPG PNG WebP
           </Text>
         </Card3D>
+
+        {/* ---------- สถานะร้าน & เวลาเปิด-ปิด ---------- */}
+        <FormCard
+          icon="clock"
+          title="สถานะร้าน & เวลาเปิด-ปิด"
+          tone={form.accepting_orders ? 'success' : 'danger'}
+          subtitle="ลูกค้าสั่งได้เฉพาะตอนร้านเปิด · ตะกร้าที่ค้างจะสั่งไม่ผ่านตอนร้านปิด"
+        >
+          {!!store.order_block_reason && (
+            <NoticeBanner tone="warning" text={`ตอนนี้ลูกค้ายังสั่งไม่ได้: ${store.order_block_reason}`} style={styles.gapSm} />
+          )}
+          <ToggleRow
+            icon={form.accepting_orders ? 'storefront' : 'pause'}
+            title="เปิดรับออเดอร์"
+            description={form.accepting_orders ? 'ลูกค้าสั่งซื้อได้ตามเวลาเปิดร้าน' : 'พักร้านอยู่ — ลูกค้าเห็นร้านแต่สั่งไม่ได้'}
+            value={form.accepting_orders}
+            onValueChange={(v) => setFlag('accepting_orders', v)}
+            tone={form.accepting_orders ? 'success' : 'danger'}
+          />
+          {!form.accepting_orders && (
+            <Field
+              label="ข้อความแจ้งลูกค้า (ไม่บังคับ)"
+              value={form.closed_message}
+              onChangeText={(v) => setText('closed_message', v)}
+              error={errors.closed_message}
+              placeholder="เช่น ร้านหยุดปีใหม่ เปิดอีกครั้ง 3 ม.ค."
+              maxLength={255}
+              containerStyle={styles.gapSm}
+            />
+          )}
+          <ToggleRow
+            icon="calendar"
+            title="กำหนดเวลาเปิด-ปิด"
+            description={form.hours_enabled ? 'รับออเดอร์เฉพาะช่วงเวลาที่ตั้งไว้' : 'ปิดอยู่ = รับออเดอร์ตลอด 24 ชม.'}
+            value={form.hours_enabled}
+            onValueChange={(v) => setFlag('hours_enabled', v)}
+            tone={form.hours_enabled ? 'gold' : 'neutral'}
+          />
+          {form.hours_enabled && (
+            <View style={styles.gapSm}>
+              {STORE_DAYS.map(({ key, label }) => {
+                const day = form.opening_hours[key];
+                return (
+                  <View key={key} style={[styles.dayRow, { borderTopColor: colors.divider }]}>
+                    <View style={styles.dayHead}>
+                      <Text style={[typography.bodyStrong, styles.dayLabel, { color: day.open ? colors.textStrong : colors.textMuted }]}>{label}</Text>
+                      <Switch
+                        value={day.open}
+                        onValueChange={(v) => setDay(key, { open: v })}
+                        trackColor={{ false: colors.border, true: colors.success }}
+                        accessibilityLabel={`วัน${label} ${day.open ? 'เปิด' : 'ปิด'}`}
+                      />
+                    </View>
+                    {day.open ? (
+                      <View style={styles.dayTimes}>
+                        <Field
+                          label="เปิด"
+                          value={day.from}
+                          onChangeText={(v) => setDay(key, { from: formatTimeInput(v) })}
+                          keyboardType="number-pad"
+                          placeholder="09:00"
+                          maxLength={5}
+                          accessibilityLabel={`วัน${label} เวลาเปิด`}
+                          containerStyle={styles.flex}
+                        />
+                        <Field
+                          label={crossesMidnight(day) ? 'ปิด (วันถัดไป)' : 'ปิด'}
+                          value={day.to}
+                          onChangeText={(v) => setDay(key, { to: formatTimeInput(v) })}
+                          keyboardType="number-pad"
+                          placeholder="18:00"
+                          maxLength={5}
+                          accessibilityLabel={`วัน${label} เวลาปิด`}
+                          containerStyle={styles.flex}
+                        />
+                      </View>
+                    ) : (
+                      <Text style={[typography.caption, { color: colors.textMuted }]}>ร้านหยุดวันนี้</Text>
+                    )}
+                  </View>
+                );
+              })}
+              {!!errors.opening_hours && (
+                <Text style={[typography.caption, styles.gapXs, { color: colors.danger }]} accessibilityRole="alert">
+                  {errors.opening_hours}
+                </Text>
+              )}
+              <Button3D title="ใช้เวลาเดียวกันทุกวัน" icon="copy" variant="secondary" size="sm" onPress={copyHoursToAllDays} style={styles.gapMd} />
+              <Text style={[typography.micro, styles.gapXs, { color: colors.textMuted }]}>
+                ใช้เวลาของวันแรกที่เปิดกับทุกวัน · เวลาปิดน้อยกว่าเวลาเปิด = ปิดหลังเที่ยงคืน
+              </Text>
+            </View>
+          )}
+        </FormCard>
 
         {/* ---------- ข้อมูลร้าน ---------- */}
         <FormCard icon="storefront" title="ข้อมูลร้าน">
@@ -888,6 +1044,23 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.md,
   },
   fieldRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  dayRow: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingVertical: spacing.sm,
+    gap: spacing.xs,
+  },
+  dayHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  dayLabel: {
+    flex: 1,
+  },
+  dayTimes: {
     flexDirection: 'row',
     gap: spacing.sm,
   },

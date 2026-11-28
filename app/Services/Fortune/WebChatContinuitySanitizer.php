@@ -87,7 +87,8 @@ final class WebChatContinuitySanitizer
         // 5) บรรทัดที่ด่านกันเจลเบรคจับได้ → แทนทั้งบรรทัด
         $lines = preg_split('/\R/u', $text) ?: [];
         foreach ($lines as $i => $line) {
-            if (trim($line) !== '' && FortuneAIService::detectAdversarialInput(trim($line)) !== null) {
+            $attack = trim($line) !== '' ? FortuneAIService::detectAdversarialInput(trim($line)) : null;
+            if ($attack !== null) {
                 $lines[$i] = self::ADVERSARIAL_PLACEHOLDER;
             }
         }

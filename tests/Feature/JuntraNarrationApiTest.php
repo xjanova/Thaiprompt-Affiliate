@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\FortuneVoiceUsage;
+use App\Services\Fortune\VoicePlanParser;
 use App\Services\FortuneAIService;
 use Illuminate\Support\Facades\Cache;
 use Laravel\Passport\ClientRepository;
@@ -67,10 +68,10 @@ class JuntraNarrationApiTest extends TestCase
     private function goodThree(): array
     {
         return [
-            ['anchor' => 'birth', 'tone' => null, 'energy' => null, 'say' => '{calm} ลูกเกิดวันพุธ ราศีมีน ธาตุน้ำ ใจอ่อนโยนนะ'],
-            ['anchor' => 'graph', 'tone' => null, 'energy' => null, 'say' => 'ดวงลูกช่วงนี้ขึ้นลงนิดหน่อย แต่ปลายทางสว่าง'],
-            ['anchor' => 'card:1', 'tone' => 'good', 'energy' => 4, 'say' => 'ใบแรกคู่รัก ลูกเคยมีความสัมพันธ์ที่ดีมาก่อน'],
-            ['anchor' => 'card:2', 'tone' => 'caution', 'energy' => 2, 'say' => '{softly} หอคอยกลับหัว ช่วงวันที่ 15 ระวังคำพูดนะลูก'],
+            ['anchor' => 'birth', 'tone' => null, 'energy' => null, 'say' => '{calm} คุณเกิดวันพุธ ราศีมีน ธาตุน้ำ ใจอ่อนโยนนะ'],
+            ['anchor' => 'graph', 'tone' => null, 'energy' => null, 'say' => 'ดวงคุณช่วงนี้ขึ้นลงนิดหน่อย แต่ปลายทางสว่าง'],
+            ['anchor' => 'card:1', 'tone' => 'good', 'energy' => 4, 'say' => 'ใบแรกคู่รัก คุณเคยมีความสัมพันธ์ที่ดีมาก่อน'],
+            ['anchor' => 'card:2', 'tone' => 'caution', 'energy' => 2, 'say' => '{softly} หอคอยกลับหัว ช่วงวันที่ 15 ระวังคำพูดนะคะ'],
             ['anchor' => 'card:3', 'tone' => 'good', 'energy' => 5, 'say' => 'ดวงดาวพาความหวังกลับมา ใส่สีชมพูไว้นะ'],
             ['anchor' => 'summary', 'tone' => 'good', 'energy' => 4, 'say' => '{warmly} คำตอบคือใช่ ความรักครั้งนี้ไปต่อได้ ใจเย็นไว้'],
         ];
@@ -99,7 +100,7 @@ class JuntraNarrationApiTest extends TestCase
 
         $card2 = $res->json('data.chapters.3');
         // แท็ก {softly} ของ AI รอดตัวกรองขาออก แล้วกลายเป็น [softly] ของ ElevenLabs
-        $this->assertSame('[softly] หอคอยกลับหัว ช่วงวันที่ 15 ระวังคำพูดนะลูก', $card2['say']);
+        $this->assertSame('[softly] หอคอยกลับหัว ช่วงวันที่ 15 ระวังคำพูดนะคะ', $card2['say']);
         $this->assertSame(['caution', 2], [$card2['tone'], $card2['energy']]);
         // ฟันธง "ใช่" → โทนสรุปเป็น good เสมอ ไม่ว่า AI ส่งอะไร
         $this->assertSame('good', $res->json('data.chapters.5.tone'));
@@ -125,15 +126,15 @@ class JuntraNarrationApiTest extends TestCase
     public function test_a_wrong_chapter_is_rewritten_once_with_the_reason(): void
     {
         $bad = $this->goodThree();
-        $bad[2]['say'] = 'ใบแรกคือหอคอย ลูกเคยผ่านเรื่องหนักมา';
+        $bad[2]['say'] = 'ใบแรกคือหอคอย คุณเคยผ่านเรื่องหนักมา';
         $this->aiScript = [
             $this->aiJson($bad),
-            $this->aiJson([['anchor' => 'card:1', 'tone' => 'good', 'energy' => 4, 'say' => 'คู่รักตั้งตรง ลูกเคยมีความสัมพันธ์ที่ดี']]),
+            $this->aiJson([['anchor' => 'card:1', 'tone' => 'good', 'energy' => 4, 'say' => 'คู่รักตั้งตรง คุณเคยมีความสัมพันธ์ที่ดี']]),
         ];
 
         $res = $this->narrate()->assertOk();
         $this->assertSame(['passed' => 6, 'rewritten' => 1, 'extractive' => 0], $res->json('data.fidelity'));
-        $this->assertSame('คู่รักตั้งตรง ลูกเคยมีความสัมพันธ์ที่ดี', $res->json('data.chapters.2.say'));
+        $this->assertSame('คู่รักตั้งตรง คุณเคยมีความสัมพันธ์ที่ดี', $res->json('data.chapters.2.say'));
 
         $this->assertCount(2, $this->aiCalls);
         $this->assertStringContainsString('card:1', $this->aiCalls[1]['user']);
@@ -165,7 +166,7 @@ class JuntraNarrationApiTest extends TestCase
 
         $res = $this->narrate()->assertOk();
         $this->assertSame(['passed' => 0, 'rewritten' => 0, 'extractive' => 6], $res->json('data.fidelity'));
-        $this->assertSame('[calm] มาดูภาพรวมของดวงลูกช่วงนี้กันก่อนนะ ว่าขึ้นลงอย่างไร', $res->json('data.chapters.1.say'));
+        $this->assertSame('[calm] มาดูภาพรวมของดวงคุณช่วงนี้กันก่อนนะ ว่าขึ้นลงอย่างไร', $res->json('data.chapters.1.say'));
         $this->assertStringContainsString('หอคอยกลับหัว', $res->json('data.chapters.3.say'));
         $this->assertSame('extractive', FortuneVoiceUsage::sole()->provider);
     }
@@ -212,8 +213,57 @@ class JuntraNarrationApiTest extends TestCase
         $this->assertLessThanOrEqual(950, array_sum(array_map(fn ($c) => mb_strlen($c['say']), $chapters)));
     }
 
+    /**
+     * 🎙️ (2026-11-07, owner) "ตั้งเพดาน เสียงพากย์ พรีเมี่ยมไว้ ไม่อั้น"
+     * budget_chars = 0 → ไม่แบ่งงบรวม แต่ละบทเล่าได้ครบเท่าเนื้อหาหัวข้อ ไม่โดนตัดกลางประโยค
+     */
+    public function test_an_unlimited_budget_keeps_every_chapter_whole(): void
+    {
+        $months = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+        $reading = "## 🎯 ฟันธง\nผล: ปีนี้ดีกว่าปีก่อน\n";
+        $ai = [['anchor' => 'graph', 'say' => 'ปีนี้ขึ้น ๆ ลง ๆ แต่ปลายปีสว่าง']];
+        foreach ($months as $i => $m) {
+            $reading .= "## 📅 {$m} · ดี\nธีม: ".str_repeat('เดือนนี้มีเรื่องให้ทำมากมาย ', 4)."\n";
+            // ยาวเกิน cap ที่บอก AI (250) — prod: AI เขียนเกินนิดเดียวแล้ววลีท้ายหลุด
+            $ai[] = ['anchor' => 'month:'.($i + 1), 'tone' => 'good', 'energy' => 3, 'say' => $m.' '.str_repeat('มีเรื่องให้ทำมากมาย ', 15).'จบเดือน'];
+        }
+        $reading .= "## 🧭 คำแนะนำ\nวางแผนการเงินให้ดี";
+        $ai[] = ['anchor' => 'summary', 'say' => 'ปีนี้ดีกว่าปีก่อน วางแผนการเงินให้ดี'];
+        $this->aiScript = [$this->aiJson($ai)];
+
+        $res = $this->narrate(['spread' => 'year', 'reading_text' => $reading, 'cards' => [], 'birth_known' => false, 'budget_chars' => 0])->assertOk();
+        $chapters = $res->json('data.chapters');
+        $this->assertCount(15, $chapters);
+        foreach (array_slice($chapters, 1, 12) as $c) {
+            // ครบทั้งบท จนถึงคำสุดท้าย — งบเดิม 950 ตัวแบ่ง 14 บทจะเหลือบทละ ~60 ตัว
+            $this->assertGreaterThan(250, mb_strlen($c['say']), $c['anchor']);
+            $this->assertStringEndsWith('จบเดือน', $c['say'], $c['anchor']);
+        }
+        $this->assertGreaterThan(950, array_sum(array_map(fn ($c) => mb_strlen($c['say']), $chapters)));
+
+        // AI ถูกบอกให้เล่าครบ + มี token พอสำหรับบทยาว
+        $this->assertStringContainsString('เล่าให้ครบทุกใจความ', $this->aiCalls[0]['system']);
+        $this->assertStringContainsString('month:1: มกราคม เท่านั้น · ไม่เกิน 250 ตัวอักษร', $this->aiCalls[0]['user']);
+        $this->assertGreaterThan(3000, $this->aiCalls[0]['config']['max_tokens']);
+
+        // งบเดิมยังเป็นค่าตั้งต้นของคนที่ไม่ส่ง budget_chars (เสียงฟรี)
+        Cache::flush();
+        $this->aiScript = [$this->aiJson($ai)];
+        $capped = $this->narrate(['spread' => 'year', 'reading_text' => $reading, 'cards' => [], 'birth_known' => false])->assertOk();
+        $this->assertLessThanOrEqual(950, array_sum(array_map(fn ($c) => mb_strlen($c['say']), $capped->json('data.chapters'))));
+        $this->assertStringContainsString('เล่าใจความสำคัญที่สุด', $this->aiCalls[1]['system']);
+    }
+
+    public function test_unknown_or_tag_only_chapters_never_reach_the_voice(): void
+    {
+        $this->assertSame('', VoicePlanParser::cleanSay('{-sighs}', 300));
+        $this->assertSame('[sighs] ดวงดี', VoicePlanParser::cleanSay('{sighs} {ถอนใจ} ดวงดี', 300));
+    }
+
     public function test_bad_input_is_rejected(): void
     {
+        $this->narrate(['budget_chars' => 50])->assertStatus(422);
+        $this->narrate(['budget_chars' => 5000])->assertStatus(422);
         $this->narrate(['persona' => 'stranger'])->assertStatus(422);
         $this->narrate(['spread' => '../etc'])->assertStatus(422);
         $this->narrate(['user_ref' => 'a b'])->assertStatus(422);

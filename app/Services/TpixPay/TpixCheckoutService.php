@@ -255,7 +255,8 @@ class TpixCheckoutService
             try {
                 $booking = ServiceBooking::find($claimed->payable_id);
                 if ($booking) {
-                    app(ServiceBookingService::class)->assignProvider($booking);
+                    // หาช่างไม่เจอตอนนี้ = ปกติ (service-bookings:dispatch หาซ้ำ/คืนเงินเอง)
+                    app(ServiceBookingService::class)->tryAssignProvider($booking);
                 }
             } catch (\Throwable $e) {
                 Log::warning('TpixPay checkout: assign provider after payment failed', ['booking_id' => $claimed->payable_id, 'error' => $e->getMessage()]);
