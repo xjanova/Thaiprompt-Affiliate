@@ -175,6 +175,8 @@ class JuntraFinaleService
             if ($answer === null || trim((string) $answer) === '') {
                 $pending[] = $row;
             } else {
+                // เหมือนแถวของบอทที่ตอบแล้ว — ตัวตรวจหัวข้อของบอทเลือก "ข้อที่ตอบแล้ว" ด้วย answered_at
+                $row->answered_at = now();
                 $answered[] = $row;
             }
         }

@@ -5049,11 +5049,16 @@ class CelticCrossService
 
         $priorQuestions = '';
         try {
-            $priorQuestions = $reading->celticQuestions()
-                ->whereNotNull('answered_at')
-                ->orderByDesc('sequence')
-                ->limit(3)
-                ->pluck('question')
+            // 🌟 (2026-11-30) บิลชั่วคราวของเว็บจันทรา (ไม่บันทึก DB) ถือคำถามไว้ในหน่วยความจำ — อ่านชุดนั้นแทน query
+            //   บิลจริงของบอท ($reading->exists) ยัง query ตามเดิมทุกตัวอักษร
+            $held = $this->heldCelticQuestions($reading);
+            $priorQuestions = ($held !== null
+                ? $held->whereNotNull('answered_at')->sortByDesc('sequence')->take(3)->pluck('question')
+                : $reading->celticQuestions()
+                    ->whereNotNull('answered_at')
+                    ->orderByDesc('sequence')
+                    ->limit(3)
+                    ->pluck('question'))
                 ->map(function ($q) {
                     // ตัดคำถามสังเคราะห์ (พื้นดวงเปิดตัว) + __PREDICT_ALL__ ออกจาก topic context
                     //   มันพูดทุกด้าน (รัก/งาน/เงิน/สุขภาพ) → ถ้าค้างใน window จะ detect over-fire ทุกหมวด
@@ -5086,6 +5091,24 @@ class CelticCrossService
     protected array $topicContextMemo = [];
 
     /**
+     * 🌟 (2026-11-30) คำถามของบิลชั่วคราว (เว็บจันทรา) ที่ถือไว้ในหน่วยความจำ — บิลจริงคืน null (ให้ query ตามเดิม)
+     *
+     * บิลเว็บไม่มีแถวใน fortune_celtic_questions → ถ้า query จะได้ว่างเสมอ แล้วตัวตรวจหัวข้อ
+     *   (สัตว์เลี้ยง/สุขภาพ/มู/คุณไสย ฯลฯ) จะเห็นบริบทไม่เท่าบอท = prompt บทสรุปไม่ตรงกับบอท
+     *   ⇒ primeWebFinaleReading() ใส่คำถามไว้ด้วย setRelation('celticQuestions') แล้วจุดที่ query อ่านจากตรงนี้แทน
+     */
+    protected function heldCelticQuestions(FortuneReading $reading): ?Collection
+    {
+        if ($reading->exists || ! $reading->relationLoaded('celticQuestions')) {
+            return null;
+        }
+
+        $held = $reading->getRelation('celticQuestions');
+
+        return $held instanceof Collection ? $held : null;
+    }
+
+    /**
      * 🪬 (2026-09-04) "บิลนี้เคยคุยเรื่องของ/คุณไสย์ไปแล้วไหม" — อ่านจากคำถาม *ทั้งบิล*
      *
      * แทนกลไกเดิมที่ lock ด้วยการสแกน $previousContext (คำตอบ AI) ซึ่งพังเพราะคำว่า "เสน่ห์"
@@ -5111,8 +5134,10 @@ class CelticCrossService
 
         $hit = false;
         try {
+            // 🌟 (2026-11-30) บิลชั่วคราวของเว็บจันทรา = คำถามในหน่วยความจำ (ดู heldCelticQuestions)
+            $held = $this->heldCelticQuestions($reading);
             $all = mb_strtolower(
-                (string) $reading->celticQuestions()->pluck('question')->implode(' ')
+                (string) ($held ?? $reading->celticQuestions())->pluck('question')->implode(' ')
             );
             foreach ($keywords as $kw) {
                 if (mb_strpos($all, $kw) !== false) {
@@ -6358,6 +6383,8 @@ class CelticCrossService
             return ['success' => false, 'summary' => '', 'reason' => 'no_questions'];
         }
 
+        $this->primeWebFinaleReading($reading, $answeredQuestions, $pendingQuestions);
+
         $prompt = $this->buildGrandFinalePrompt($reading, $cards, $answeredQuestions, null, $pendingQuestions);
 
         try {
@@ -6386,6 +6413,59 @@ class CelticCrossService
         ]);
 
         return ['success' => true] + $generated;
+    }
+
+    /**
+     * 🌟 (2026-11-30) ให้บิลชั่วคราวของเว็บ "มีประวัติ" เท่ากับบิลบอทตอนถึงบทสรุป
+     *
+     * บิลบอทถึงบทสรุปพร้อม 2 อย่างที่บิลเว็บไม่มี:
+     *   1. คำถามในตาราง → celticTopicContext() ดึง 3 ข้อล่าสุดไปให้ตัวตรวจหัวข้อ
+     *   2. ธงสัตว์เลี้ยง sticky (subject_kind/species/breed) ที่ resolveSubjectSpecies() ปักไว้ระหว่างถามตอบ
+     *      → บล็อก 🐾 ในบทสรุปอ่านจากธงนี้ (เรียกด้วยคำถามว่าง) — เคส FTU-260904-S9843 "น้อง" = น้องหมา
+     *   ถ้าขาด บทสรุปเว็บจะตีความน้องหมาเป็นคน เมื่อคำถามเรื่องหมาเลื่อนหลุด 3 ข้อล่าสุดไปแล้ว
+     *
+     * ข้อ 2 จำลองทีละข้อตามลำดับ: ตอนบอทตอบข้อที่ i ในตารางมีแค่ข้อก่อนหน้าที่ตอบแล้ว
+     *   (กติการวมชนิด/พันธุ์เดียวกับ resolveSubjectSpecies — ค่าใหม่ทับ ค่าว่างไม่ลบของเดิม)
+     * ธงเขียนลง attribute ตรง ๆ — setConversationState() เรียก update() ซึ่งไม่ทำอะไรกับบิลที่ไม่บันทึก
+     */
+    protected function primeWebFinaleReading(FortuneReading $reading, Collection $answeredQuestions, Collection $pendingQuestions): void
+    {
+        $detector = \App\Services\Fortune\SubjectSpeciesDetector::class;
+        $answered = $answeredQuestions->sortBy('sequence')->values();
+
+        $kind = null;
+        $species = null;
+        $breed = null;
+        foreach ($answered as $i => $question) {
+            $reading->setRelation('celticQuestions', new Collection($answered->slice(0, $i)->all()));
+            $this->topicContextMemo = [];
+
+            $fresh = $detector::analyze($this->celticTopicContext($reading, (string) $question->question));
+            if ($fresh['kind'] === $detector::KIND_PET) {
+                $kind = $detector::KIND_PET;
+                $species = $fresh['species'] ?: $species;
+                $breed = $fresh['breed'] ?: $breed;
+            }
+        }
+
+        if ($kind !== null) {
+            $state = is_array($reading->conversation_state) ? $reading->conversation_state : [];
+            $state['subject_kind'] = $kind;
+            if ($species !== null) {
+                $state['subject_species'] = $species;
+            }
+            if ($breed !== null) {
+                $state['subject_breed'] = $breed;
+            }
+            $reading->conversation_state = $state;
+        }
+
+        // ตอนบทสรุป: คำถามครบทั้งบิล (ตอบแล้ว + ค้าง) เหมือนแถวในตารางของบอท · memo ของรอบจำลองทิ้ง
+        $reading->setRelation('celticQuestions', new Collection(
+            $answeredQuestions->concat($pendingQuestions->all())->sortBy('sequence')->values()->all()
+        ));
+        $this->topicContextMemo = [];
+        $this->subjectSpeciesMemo = [];
     }
 
     /**

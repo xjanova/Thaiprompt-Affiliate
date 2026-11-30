@@ -249,6 +249,29 @@ class JuntraFinaleApiTest extends TestCase
         $this->assertSame('stale', JuntraFinale::query()->first()->error_code);
     }
 
+    public function test_a_queue_outage_leaves_a_failed_row_the_web_can_retry_at_once(): void
+    {
+        // คิวใช้ไม่ได้ (เช่น redis ล่ม) — ส่งงานไม่ออก
+        config(['queue.default' => 'broken', 'queue.connections.broken' => ['driver' => 'no-such-driver']]);
+
+        $id = $this->withToken('server-token')->postJson(self::URL, $this->payload())
+            ->assertOk()
+            ->assertJsonPath('data.status', 'failed')
+            ->json('data.finale_id');
+        $row = JuntraFinale::query()->first();
+        $this->assertSame('queue_unavailable', $row->error_code);
+        $this->assertSame(0, (int) $row->attempts);
+
+        // คิวกลับมา → ยิงซ้ำได้แถวเดิมเข้าคิวทันที (ไม่ต้องรอ stale 15 นาที)
+        Queue::fake();
+        $this->withToken('server-token')->postJson(self::URL, $this->payload())
+            ->assertStatus(202)
+            ->assertJsonPath('data.finale_id', $id)
+            ->assertJsonPath('data.status', 'pending');
+        Queue::assertPushedOn('tpix-default', GenerateJuntraFinaleJob::class);
+        $this->assertCount(0, $this->aiCalls);
+    }
+
     public function test_another_client_cannot_read_the_finale(): void
     {
         Queue::fake();
@@ -372,6 +395,59 @@ class JuntraFinaleApiTest extends TestCase
         $this->assertSame(array_replace($botCall, [6 => null]), array_replace($webCall, [6 => null]));
         $this->assertSame("celtic_finale:{$bot->id}", $botCall[6]);
         $this->assertSame('jw_finale:celtic', $webCall[6]);
+    }
+
+    /**
+     * เคส FTU-260904-S9843: ลูกค้าเรียกน้องหมาว่า "น้อง" — คำถามเรื่องหมาอยู่ข้อแรก แล้วคุยต่ออีก 3 ข้อ
+     * บอทถึงบทสรุปพร้อมธงสัตว์เลี้ยง sticky ที่ปักไว้ระหว่างถามตอบ → บทสรุปมีบล็อก 🐾
+     * เว็บไม่มีบิล/ตาราง แต่ prompt ต้องได้บล็อกเดียวกัน (ตรงกันทุกตัวอักษร) ไม่งั้น AI อ่านน้องหมาเป็นคน
+     */
+    public function test_the_web_finale_keeps_the_pet_subject_the_bot_locked_during_the_session(): void
+    {
+        $qa = [
+            ['q' => 'น้องหมาหายออกจากบ้าน 3 วัน จะกลับมาไหม', 'a' => "คำทำนายเต็มของเว็บ\n\nน้องยังปลอดภัยดี"],
+            ['q' => 'น้องจะปลอดภัยไหม', 'a' => 'ปลอดภัยค่ะ'],
+            ['q' => 'ควรตามหาทางทิศไหน', 'a' => 'ทิศตะวันออกค่ะ'],
+            ['q' => 'ต้องรออีกกี่วัน', 'a' => 'ราวเจ็ดวันค่ะ'],
+            ['q' => 'น้องจะกลับมาเองไหม', 'a' => null],
+        ];
+        $payload = $this->payload(['qa' => $qa]);
+
+        $cards = app(JuntraFinaleService::class)->resolveCelticCards($payload['cards'])['cards'];
+        $bot = new FortuneReading([
+            'bill_reference' => 'FTU-PET',
+            'reading_type' => FortuneReading::READING_TYPE_CELTIC_CROSS,
+            'platform' => 'facebook',
+            'facebook_user_name' => $payload['customer_name'],
+            'birth_date' => $payload['birth_date'],
+            'conversation_state' => ['celtic_cards' => $cards],
+        ]);
+        $bot->save();
+
+        // ระหว่างถามตอบ: บอทประกอบพรอมต์ของแต่ละข้อ (ปักธงลงบิลด้วยโค้ดจริง) แล้วค่อยบันทึกคำตอบ
+        foreach ($qa as $i => $pair) {
+            if ($pair['a'] !== null) {
+                (new FinaleTestCelticCrossService)->botTurnSubjectBlock($bot->fresh(), $pair['q']);
+            }
+            DB::table('fortune_celtic_questions')->insert([
+                'fortune_reading_id' => $bot->id,
+                'sequence' => $i + 1,
+                'question' => $pair['q'],
+                'response' => $pair['a'],
+                'answered_at' => $pair['a'] === null ? null : now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+        $this->assertSame('pet', $bot->fresh()->getConversationState('subject_kind'));
+
+        $this->assertTrue(app(CelticCrossService::class)->generateGrandFinaleSummary($bot->fresh())['success']);
+        $this->withToken('server-token')->postJson(self::URL, $payload)->assertOk()->assertJsonPath('data.status', 'ready');
+
+        $this->assertCount(2, $this->aiCalls);
+        [$botCall, $webCall] = $this->aiCalls;
+        $this->assertStringContainsString('🐾 ตัวละครในคำถามนี้คือ *', $botCall[0][0]);
+        $this->assertSame($botCall[0], $webCall[0]);
     }
 
     // ───────────────────────── หมุด: บอท FB/LINE ไม่เปลี่ยน ─────────────────────────
@@ -533,5 +609,11 @@ class FinaleTestCelticCrossService extends CelticCrossService
     protected function makeFinaleAiService(): FortuneAIService
     {
         return self::$fakeAi ?? parent::makeFinaleAiService();
+    }
+
+    /** สิ่งที่บอททำกับบิลตอนประกอบพรอมต์ของแต่ละข้อ (ปักธงสัตว์เลี้ยง sticky ลงบิลจริง) */
+    public function botTurnSubjectBlock(FortuneReading $reading, string $question): string
+    {
+        return $this->buildSubjectSpeciesDirective($reading, $question);
     }
 }

@@ -9,6 +9,7 @@ use App\Services\Fortune\JuntraFinaleService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -128,7 +129,7 @@ class FinaleController extends Controller
             throw $e;
         }
 
-        GenerateJuntraFinaleJob::dispatch($finale->id);
+        $this->enqueue($finale);
 
         return $this->respond($finale->fresh() ?? $finale);
     }
@@ -172,13 +173,43 @@ class FinaleController extends Controller
                 ]);
 
             if ($requeued === 1) {
-                GenerateJuntraFinaleJob::dispatch($finale->id);
+                $this->enqueue($finale);
             }
 
             $finale = $finale->fresh() ?? $finale;
         }
 
         return $this->respond($finale);
+    }
+
+    /**
+     * ส่งงานเข้าคิว — ส่งไม่ได้ (redis/คิวสะดุด) = แถวเป็น failed ทันที (queue_unavailable)
+     *
+     * ไม่ปล่อยแถวค้าง pending ที่ไม่มีงานในคิว (เว็บจะรอเปล่าจนกว่าจะ stale 15 นาที)
+     * attempts ไม่เพิ่ม (ยังไม่ได้เรียก AI) → เว็บยิงซ้ำ = respondExisting ส่งเข้าคิวใหม่ได้ทันที
+     * เงื่อนไข pending + started_at null: คิว sync หยิบไปทำเสร็จแล้วค่อยล้มทีหลัง = ห้ามทับผล
+     */
+    private function enqueue(JuntraFinale $finale): void
+    {
+        try {
+            Bus::dispatch(new GenerateJuntraFinaleJob($finale->id));
+        } catch (\Throwable $e) {
+            JuntraFinale::query()
+                ->whereKey($finale->id)
+                ->where('status', JuntraFinale::STATUS_PENDING)
+                ->whereNull('started_at')
+                ->update([
+                    'status' => JuntraFinale::STATUS_FAILED,
+                    'error_code' => 'queue_unavailable',
+                    'finished_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+            Log::error('JuntraFinale: ส่งงานเข้าคิวไม่ได้ — ทำแถวเป็น failed ให้เว็บยิงซ้ำได้', [
+                'finale_id' => $finale->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     /** ค้าง pending นานเกิน = คิวตาย → ถือว่าล้ม (เว็บยิงใหม่ได้) */
