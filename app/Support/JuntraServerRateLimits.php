@@ -43,6 +43,9 @@ class JuntraServerRateLimits
     /** เสียงพากย์ผู้พยากรณ์ — ส่วนใหญ่ได้จาก cache คลิป แต่คลิปใหม่ต้องเรียก TTS จึงแยกถัง */
     public const VOICE = 'jwvoice';
 
+    /** 🌟 (2026-11-30) บทสรุปสุดท้าย — เว็บถามผลซ้ำระหว่างรอคิว จึงแยกถังจากคำทำนาย (jwread) */
+    public const FINALE = 'jwfinale';
+
     /** รูปแบบ user_ref เดียวกับที่ ChatController validate — นอกเหนือจากนี้ไปถังเดียวกัน (คำขอจะโดน 422 อยู่แล้ว) */
     private const USER_REF_PATTERN = '/^[A-Za-z0-9_-]{1,64}$/';
 
@@ -92,6 +95,10 @@ class JuntraServerRateLimits
                 ->by('all')
                 ->response(self::responder('voice')),
         ]);
+
+        RateLimiter::for(self::FINALE, fn (Request $request) => Limit::perMinute(self::setting('finale', 240))
+            ->by('all')
+            ->response(self::responder('finale')));
     }
 
     /** เพดานคำขอเสียงต่อลูกค้า 1 คนต่อนาที (ถอดเสียง + ขอเสียงรวมกัน) */
@@ -119,7 +126,7 @@ class JuntraServerRateLimits
     public static function serverTotal(): int
     {
         $inner = self::chatTotal() + self::setting('pay', 120) + self::setting('read', 60) + self::setting('affiliate', 300)
-            + self::setting('voice', 120);
+            + self::setting('voice', 120) + self::setting('finale', 240);
 
         return max(self::setting('total', 2400), $inner);
     }

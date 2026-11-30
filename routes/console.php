@@ -603,6 +603,14 @@ Schedule::command('model:prune', ['--model' => [\App\Models\FortuneWebFunnelEven
     ->name('fortune-prune-web-funnel')
     ->runInBackground();
 
+// 6.4) (2026-11-30) บทสรุปสุดท้ายที่เว็บจันทราขอ — ลบแถวเก่ากว่า 30 วัน (JuntraFinale::prunable · สัญญากับเว็บ ≥ 7 วัน)
+Schedule::command('model:prune', ['--model' => [\App\Models\JuntraFinale::class]])
+    ->dailyAt('03:55')
+    ->withoutOverlapping(30)
+    ->onOneServer()
+    ->name('fortune-prune-juntra-finales')
+    ->runInBackground();
+
 // 7) Crypto Scan Deposits — สแกน blockchain หา deposits ใหม่ (TPIX)
 Schedule::command('crypto:scan-deposits')
     ->everyMinute()
