@@ -22,6 +22,11 @@ use Illuminate\Support\Facades\Log;
  *   202 {data:{finale_id, status:'pending'}} → สร้างในคิว (GenerateJuntraFinaleJob)
  *   ยิงซ้ำ (client, user_ref, reading_ref) เดิม = แถวเดิม ไม่เรียก AI ซ้ำ:
  *     pending → 202 · ready → 200 พร้อมผล · failed → สร้างใหม่ได้อีก (รวมไม่เกิน JuntraFinale::MAX_ATTEMPTS รอบ)
+ *     200 + status failed = จบถาวร (AI ล้ม/สั้นเกิน/ครบรอบแล้ว) — เว็บขอโทษลูกค้าได้เลย
+ *   503 {message, reason_code:'queue_unavailable'} = ส่งงานเข้าคิวไม่ได้ชั่วคราว (redis/คิวสะดุด)
+ *     ยังไม่ได้เรียก AI (attempts ไม่เพิ่ม) → เว็บยิง POST ห้องเดิมซ้ำ = ได้ finale_id เดิมเข้าคิวใหม่ (202)
+ *     เกิดได้ทั้งตอนสร้างแถวใหม่และตอนยิงซ้ำแถวที่ล้มแล้วส่งเข้าคิวใหม่ไม่ได้อีก
+ *   422 finale_unsupported (ชุดไพ่ยังไม่อนุมัติ) · 422 card_unknown (ไพ่ไม่อยู่ในคลังของบอท) · 422 validation
  * GET  /api/v1/juntra/server/fortune/finale/{finale_id}
  *   200 {data:{finale_id, status:'pending'|'ready'|'failed', summary, message, ai_provider, ai_model, tokens_used}}
  *   finale_id สุ่ม 128 บิต · อ่านได้เฉพาะ client ที่สร้าง (client อื่น = 404 เหมือนไม่มี)
@@ -129,7 +134,9 @@ class FinaleController extends Controller
             throw $e;
         }
 
-        $this->enqueue($finale);
+        if (! $this->enqueue($finale)) {
+            return $this->queueUnavailable();
+        }
 
         return $this->respond($finale->fresh() ?? $finale);
     }
@@ -172,8 +179,8 @@ class FinaleController extends Controller
                     'updated_at' => now(),
                 ]);
 
-            if ($requeued === 1) {
-                $this->enqueue($finale);
+            if ($requeued === 1 && ! $this->enqueue($finale)) {
+                return $this->queueUnavailable();
             }
 
             $finale = $finale->fresh() ?? $finale;
@@ -183,18 +190,25 @@ class FinaleController extends Controller
     }
 
     /**
-     * ส่งงานเข้าคิว — ส่งไม่ได้ (redis/คิวสะดุด) = แถวเป็น failed ทันที (queue_unavailable)
+     * ส่งงานเข้าคิว — ส่งไม่ได้ (redis/คิวสะดุด) = แถวเป็น failed ทันที (queue_unavailable) แล้วคืน false
      *
      * ไม่ปล่อยแถวค้าง pending ที่ไม่มีงานในคิว (เว็บจะรอเปล่าจนกว่าจะ stale 15 นาที)
-     * attempts ไม่เพิ่ม (ยังไม่ได้เรียก AI) → เว็บยิงซ้ำ = respondExisting ส่งเข้าคิวใหม่ได้ทันที
-     * เงื่อนไข pending + started_at null: คิว sync หยิบไปทำเสร็จแล้วค่อยล้มทีหลัง = ห้ามทับผล
+     * attempts ไม่เพิ่ม (ยังไม่ได้เรียก AI) → ผู้เรียกตอบ 503 · เว็บนับ 5xx เป็น "ลองใหม่"
+     *   (failed ใน 200 เว็บถือว่าจบถาวรแล้วขอโทษลูกค้าทันที — ห้ามใช้กับกรณีที่ยังลองใหม่ได้)
+     *   ยิงซ้ำ = respondExisting ส่งเข้าคิวใหม่ได้ทันที (แถวเดิม finale_id เดิม)
+     * เงื่อนไข pending + started_at null: คิว sync หยิบไปทำแล้วค่อยล้มทีหลัง = ห้ามทับผล
+     *   → กรณีนั้นงานถึงมือ worker แล้ว คืน true ให้ตอบตามสถานะจริงของแถว
+     *
+     * @return bool งานถึงคิว/worker แล้ว (false = แถวเป็น failed/queue_unavailable ต้องตอบ 503)
      */
-    private function enqueue(JuntraFinale $finale): void
+    private function enqueue(JuntraFinale $finale): bool
     {
         try {
             Bus::dispatch(new GenerateJuntraFinaleJob($finale->id));
+
+            return true;
         } catch (\Throwable $e) {
-            JuntraFinale::query()
+            $marked = JuntraFinale::query()
                 ->whereKey($finale->id)
                 ->where('status', JuntraFinale::STATUS_PENDING)
                 ->whereNull('started_at')
@@ -205,11 +219,23 @@ class FinaleController extends Controller
                     'updated_at' => now(),
                 ]);
 
-            Log::error('JuntraFinale: ส่งงานเข้าคิวไม่ได้ — ทำแถวเป็น failed ให้เว็บยิงซ้ำได้', [
+            Log::error('JuntraFinale: ส่งงานเข้าคิวไม่ได้', [
                 'finale_id' => $finale->id,
+                'marked_queue_unavailable' => $marked === 1,
                 'error' => $e->getMessage(),
             ]);
+
+            return $marked === 0;
         }
+    }
+
+    /** คิวใช้ไม่ได้ชั่วคราว — 503 ให้เว็บยิง POST ห้องเดิมซ้ำ (แถว failed/queue_unavailable ถูกส่งเข้าคิวใหม่) */
+    private function queueUnavailable(): JsonResponse
+    {
+        return response()->json([
+            'message' => 'ระบบคิวบทสรุปไม่ว่างชั่วคราว กรุณาลองใหม่อีกครั้ง',
+            'reason_code' => 'queue_unavailable',
+        ], 503);
     }
 
     /** ค้าง pending นานเกิน = คิวตาย → ถือว่าล้ม (เว็บยิงใหม่ได้) */

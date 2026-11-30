@@ -249,16 +249,28 @@ class JuntraFinaleApiTest extends TestCase
         $this->assertSame('stale', JuntraFinale::query()->first()->error_code);
     }
 
-    public function test_a_queue_outage_leaves_a_failed_row_the_web_can_retry_at_once(): void
+    public function test_a_queue_outage_answers_503_so_the_web_retries_the_same_finale(): void
     {
-        // คิวใช้ไม่ได้ (เช่น redis ล่ม) — ส่งงานไม่ออก
+        // คิวใช้ไม่ได้ (เช่น redis ล่ม) — Bus::dispatch โยน exception
         config(['queue.default' => 'broken', 'queue.connections.broken' => ['driver' => 'no-such-driver']]);
 
-        $id = $this->withToken('server-token')->postJson(self::URL, $this->payload())
-            ->assertOk()
-            ->assertJsonPath('data.status', 'failed')
-            ->json('data.finale_id');
-        $row = JuntraFinale::query()->first();
+        // 503 (ไม่ใช่ 200 failed) — เว็บถือ 200 failed เป็นจบถาวรแล้วขอโทษลูกค้า แต่ 5xx = ยิงใหม่
+        $this->withToken('server-token')->postJson(self::URL, $this->payload())
+            ->assertStatus(503)
+            ->assertJsonPath('reason_code', 'queue_unavailable')
+            ->assertJsonMissingPath('data');
+        $row = JuntraFinale::query()->sole();
+        $this->assertSame(JuntraFinale::STATUS_FAILED, $row->status);
+        $this->assertSame('queue_unavailable', $row->error_code);
+        $this->assertSame(0, (int) $row->attempts);
+        $id = $row->public_id;
+
+        // ยิงซ้ำตอนคิวยังล่ม — ส่งเข้าคิวใหม่ไม่ได้อีก = 503 อีก (ไม่ใช่ 200 failed) · แถวเดิม attempts ยัง 0
+        $this->withToken('server-token')->postJson(self::URL, $this->payload())
+            ->assertStatus(503)
+            ->assertJsonPath('reason_code', 'queue_unavailable');
+        $row = JuntraFinale::query()->sole();
+        $this->assertSame(JuntraFinale::STATUS_FAILED, $row->status);
         $this->assertSame('queue_unavailable', $row->error_code);
         $this->assertSame(0, (int) $row->attempts);
 
@@ -269,7 +281,15 @@ class JuntraFinaleApiTest extends TestCase
             ->assertJsonPath('data.finale_id', $id)
             ->assertJsonPath('data.status', 'pending');
         Queue::assertPushedOn('tpix-default', GenerateJuntraFinaleJob::class);
+        $this->assertSame(1, JuntraFinale::query()->count());
         $this->assertCount(0, $this->aiCalls);
+
+        // งานในคิวเดินต่อจนได้ผลตามปกติ
+        $this->runQueuedFinale();
+        $this->withToken('server-token')->getJson(self::URL.'/'.$id)
+            ->assertOk()
+            ->assertJsonPath('data.status', 'ready');
+        $this->assertSame(1, (int) JuntraFinale::query()->sole()->attempts);
     }
 
     public function test_another_client_cannot_read_the_finale(): void
