@@ -4607,21 +4607,11 @@ trait CelticCrossConversationTrait
 
             // 🌙 (2026-05-23 v3) เหตุผลการจบ — บอกชัดว่าครบกติกาแล้ว (5 คำถาม / 15 นาที)
             //   🌙 (2026-05-24) เพิ่ม customer_said_done — บอกชัดว่าลูกค้าขอจบเอง
-            $reasonNotice = match ($reason) {
-                'max_questions_reached' => '✅ *ครบ '.max(1, $maxQ)." คำถามตามกติกาแล้ว* — แม่หมอส่งบทสรุปท้ายให้ค่ะ\n\n",
-                'time_expired' => "⏰ *ครบ {$qaWindow} นาทีตามกติกาแล้ว* — แม่หมอส่งบทสรุปท้ายให้ค่ะ\n\n",
-                'customer_said_done' => "💝 *เจ้าชะตาขอจบรอบนี้* — แม่หมอส่งบทสรุปท้ายให้ค่ะ\n\n",
-                default => '',
-            };
-
+            // 🌟 (2026-11-30) กรอบ "เหตุผลการจบ + หัว VIP + เส้นคั่น + บทสรุป + คำขอบคุณ" ย้ายไป
+            //   CelticFinaleMessage ให้เว็บจันทราใช้ชุดเดียวกัน (ข้อความทุกไบต์เท่าเดิม — มีเทสต์หมุด)
+            //   บรรทัดชวนกลับมาดูใหม่ (closingInviteLine) เป็นของ FB — ยังต่อท้ายที่นี่ตามเดิม
             $closingMessage = $finalAnswerSection
-                .$reasonNotice
-                ."🌟✨ *บทสรุปสุดท้ายจากแม่หมอจันทรา* ✨🌟\n"
-                ."👑 *VIP Master Reading*\n\n"
-                .str_repeat('━', 17)."\n\n"
-                .$grandFinale."\n\n"
-                .str_repeat('━', 17)."\n\n"
-                ."💎 *ขอบคุณที่ไว้วางใจแม่หมอนะคะ*\n"
+                .\App\Support\CelticFinaleMessage::wrap($grandFinale, $reason, $maxQ, $qaWindow)
                 .$this->closingInviteLine($reading);
         } else {
             // Default closings (เดิม) — ใช้เมื่อ Grand Finale skip หรือ fail
