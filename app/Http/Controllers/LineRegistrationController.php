@@ -61,6 +61,12 @@ class LineRegistrationController extends Controller
         // รางวัลสมัครสมาชิก (ระบบเดิมถูกลบแล้ว)
         $signupRewards = collect();
 
+        // 🔗 (2026-12-16) ลิงก์ "สมัครด้วย LINE" — ทางเดียวที่สมัครได้จนจบ
+        // เดิมหน้านี้ให้แค่เพิ่มเพื่อน LINE OA แล้วรอ polling แต่ไม่มีโค้ดไหนสร้างบัญชีให้
+        // ผู้สมัครจึงค้างอยู่หน้านี้และผู้แนะนำหาย ตอนนี้ส่งไป LINE Login พร้อมรหัสผู้แนะนำ
+        // → LINE ส่งกลับมาที่ /register?ref=... แล้วกรอกฟอร์มสมัครต่อได้
+        $lineLoginUrl = $this->buildLineLoginUrl($session, $lineSettings);
+
         Log::info('LINE Registration: Session created', [
             'session_token' => $session->session_token,
             'referral_code' => $referralCode,
@@ -76,7 +82,39 @@ class LineRegistrationController extends Controller
             'qrCodeUrl' => $this->getLineOaQrCodeUrl($lineSettings),
             'addFriendUrl' => $this->getLineOaAddFriendUrl($lineSettings),
             'signupRewards' => $signupRewards,
+            'lineLoginUrl' => $lineLoginUrl,
         ]);
+    }
+
+    /**
+     * สร้างลิงก์ LINE Login พร้อมรหัสผู้แนะนำ สำหรับปุ่ม "สมัครด้วย LINE"
+     *
+     * - ใช้ member_code ของผู้แนะนำที่หาเจอจริง (แปลงรหัสแบบเก่าให้เป็นรหัส MLM)
+     *   เพราะหน้า /register ตรวจว่ารหัสต้องมีอยู่ใน mlm_members.member_code
+     * - ถ้ารหัสที่ส่งมาหาเจ้าของไม่เจอ → ไม่แนบ ref ให้ระบบใช้ผู้แนะนำค่าเริ่มต้นเอง
+     * - ถ้ายังไม่ได้ตั้งค่า LINE Login → คืน null (หน้าเว็บจะไม่แสดงปุ่ม)
+     *
+     * @param  LineRegistrationSession  $session  session ที่เพิ่งสร้างของผู้สมัครคนนี้
+     * @param  LineOaSetting|null  $settings  การตั้งค่า LINE OA ที่ใช้งานอยู่
+     * @return string|null URL ของ route line.login หรือ null
+     */
+    private function buildLineLoginUrl(LineRegistrationSession $session, ?LineOaSetting $settings): ?string
+    {
+        if (! $settings || empty($settings->login_channel_id) || empty($settings->channel_secret)) {
+            return null;
+        }
+
+        $params = [];
+        $referralFound = $session->referral_code && ! ($session->metadata['referral_not_found'] ?? false);
+
+        if ($referralFound && $session->sponsor_mlm_member_id) {
+            $memberCode = $session->sponsorMember?->member_code;
+            if ($memberCode) {
+                $params['ref'] = $memberCode;
+            }
+        }
+
+        return route('line.login', $params);
     }
 
     /**

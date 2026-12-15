@@ -321,6 +321,20 @@
                 <div class="mb-8">
                     {{-- Status: Pending - รอเพิ่มเพื่อน --}}
                     <div x-show="status === 'pending'" class="space-y-6">
+                        {{-- ทางหลัก: สมัครด้วย LINE (LINE Login พร้อมรหัสผู้แนะนำ → ไปกรอกฟอร์มสมัครต่อ) --}}
+                        @if($lineLoginUrl)
+                        <div class="bg-gradient-to-r from-green-500/20 to-emerald-500/20 border border-green-500/30 rounded-2xl p-6 text-center">
+                            <a href="{{ $lineLoginUrl }}"
+                               class="inline-flex items-center justify-center w-full sm:w-auto px-8 py-4 bg-[#06C755] hover:bg-[#05B34D] text-white font-bold text-lg rounded-xl transition-all shadow-lg hover:shadow-xl transform hover:-translate-y-0.5">
+                                <i class="fab fa-line text-2xl mr-2"></i>
+                                <span>สมัครด้วย LINE</span>
+                            </a>
+                            <p class="text-slate-300 text-sm mt-3">
+                                เข้าสู่ระบบด้วย LINE แล้วกรอกข้อมูลอีกเล็กน้อย ระบบจะบันทึกผู้แนะนำให้อัตโนมัติ
+                            </p>
+                        </div>
+                        @endif
+
                         {{-- Step 1: QR Code --}}
                         <div class="bg-white/5 rounded-2xl p-6 text-center">
                             <div class="mb-4">
@@ -368,19 +382,15 @@
                             <ol class="space-y-3 text-slate-300 text-sm">
                                 <li class="flex items-start gap-3">
                                     <span class="flex-shrink-0 w-6 h-6 bg-blue-500 text-white rounded-full flex items-center justify-center text-xs font-bold">1</span>
-                                    <span>สแกน QR Code หรือกดปุ่ม "เพิ่มเพื่อน LINE OA"</span>
+                                    <span>กดปุ่ม "สมัครด้วย LINE" แล้วอนุญาตให้เข้าสู่ระบบ</span>
                                 </li>
                                 <li class="flex items-start gap-3">
                                     <span class="flex-shrink-0 w-6 h-6 bg-blue-500 text-white rounded-full flex items-center justify-center text-xs font-bold">2</span>
-                                    <span>กด "เพิ่มเพื่อน" ในแอพ LINE</span>
+                                    <span>กด "เพิ่มเพื่อน" LINE OA เมื่อ LINE ถาม (หรือสแกน QR Code ด้านบน)</span>
                                 </li>
                                 <li class="flex items-start gap-3">
                                     <span class="flex-shrink-0 w-6 h-6 bg-blue-500 text-white rounded-full flex items-center justify-center text-xs font-bold">3</span>
-                                    <span>ทำตามคำแนะนำจากบอท LINE</span>
-                                </li>
-                                <li class="flex items-start gap-3">
-                                    <span class="flex-shrink-0 w-6 h-6 bg-blue-500 text-white rounded-full flex items-center justify-center text-xs font-bold">4</span>
-                                    <span>หน้านี้จะอัพเดทอัตโนมัติเมื่อสมัครเสร็จ</span>
+                                    <span>กรอกข้อมูลสมัครสมาชิกให้ครบแล้วกดยืนยัน</span>
                                 </li>
                             </ol>
                         </div>
