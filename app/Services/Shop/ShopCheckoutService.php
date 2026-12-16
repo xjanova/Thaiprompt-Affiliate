@@ -304,12 +304,16 @@ class ShopCheckoutService
             $isCouponGroup = $coupon !== null && $coupon['group_key'] === $group['key'];
             $productDiscount = $isCouponGroup ? (float) $coupon['product_discount'] : 0.0;
             $shippingDiscount = $isCouponGroup ? min((float) $coupon['shipping_discount'], (float) $group['shipping_fee']) : 0.0;
-            $total = round(max(0.0, $group['subtotal'] + $group['shipping_fee'] - $productDiscount - $shippingDiscount), 2);
+            // VAT ผู้ซื้อ (เจ้าของสั่ง 2026-12-16): บวกบนยอดหลังส่วนลด + ค่าส่ง — สูตรเดียวกับ ShopCartService::quoteLines
+            $taxable = round(max(0.0, $group['subtotal'] + $group['shipping_fee'] - $productDiscount - $shippingDiscount), 2);
+            $vat = $this->pricing->buyerVat($taxable);
+            $total = round($taxable + $vat, 2);
 
             $plans[] = [
                 'group' => $group,
                 'product_discount' => round($productDiscount, 2),
                 'shipping_discount' => round($shippingDiscount, 2),
+                'vat' => $vat,
                 'total' => $total,
                 'line_discounts' => $isCouponGroup ? $coupon['line_discounts'] : [],
             ];
@@ -479,6 +483,9 @@ class ShopCheckoutService
             // ไรเดอร์รอบ 2: ล็อกโบนัสไรเดอร์ที่ร้านจ่าย + ค่าส่งที่ร้านออกแทน (ส่งฟรี) ณ ตอนสั่ง — ค่าที่จำกัดเพดานแล้ว (C1)
             'rider_bonus_amount' => $group['delivery_method'] === 'rider' ? round((float) ($group['rider']['shop_bonus'] ?? 0), 2) : 0,
             'delivery_subsidy_amount' => $group['delivery_method'] === 'rider' ? round((float) ($group['rider']['shop_subsidy'] ?? 0), 2) : 0,
+            // VAT ที่ผู้ซื้อจ่ายเพิ่ม (รวมอยู่ใน total_amount แล้ว) — ระบบแบ่งเงินส่งเข้ากระเป๋า vat
+            'tax_amount' => round((float) ($plan['vat'] ?? 0), 2),
+            'vat_percentage' => $this->pricing->buyerVatRate(),
             'total_amount' => round((float) $plan['total'], 2),
             'customer_notes' => $note !== null && trim($note) !== '' ? mb_substr(trim($note), 0, 500) : null,
             'cashback_amount' => 0,

@@ -90,6 +90,31 @@ class OrderObserver
             // ส่งพัสดุแล้ว: ตั้งวันที่คาดว่าจะปล่อยเงิน (ถ้าลูกค้าไม่กดยืนยันรับของภายในกำหนด)
             $this->startHoldingClock($order);
         }
+
+        // แบ่ง GP (แพลตฟอร์ม/CEO/ฝ่ายบริหาร/ค่าบริหารสายงาน) เมื่อออเดอร์สำเร็จและชำระแล้ว — หลังแบ่งเงินออเดอร์
+        // COD ส่งด้วยไรเดอร์: จ่ายเงินหลังส่งของ → จับตอน becamePaid ด้วย · ล้ม = log แล้วให้ cron gp:split-pending ตามเก็บ
+        if (($becamePaid || $becameDelivered) && $deliveredNow && $order->payment_status === 'paid') {
+            $this->processGpSplit($order);
+        }
+    }
+
+    /**
+     * แบ่ง GP ของออเดอร์ที่ส่งสำเร็จ (idempotent ใน service)
+     */
+    protected function processGpSplit(Order $order): void
+    {
+        try {
+            $result = app(\App\Services\GpSplitService::class)->splitOrder($order);
+
+            if (($result['status'] ?? '') === 'split') {
+                Log::info('GP split processed (observer)', ['order_id' => $order->id, 'gp' => $result['gp'] ?? null]);
+            }
+        } catch (\Throwable $e) {
+            Log::error('Failed to split GP', [
+                'order_id' => $order->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     protected function processCashback(Order $order): void

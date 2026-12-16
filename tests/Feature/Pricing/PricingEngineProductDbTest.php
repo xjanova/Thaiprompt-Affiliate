@@ -206,6 +206,9 @@ class PricingEngineProductDbTest extends TestCase
             $this->markTestSkipped('vendor_stores.vat_registered ยังไม่มี (เพิ่มโดยงานฝั่งร้านค้า)');
         }
 
+        // โหมดเดิม (ปิด VAT ผู้ซื้อ) — ถอด VAT จากเงินร้านตามการจด VAT ของร้าน
+        \App\Models\Setting::set(PricingEngine::KEY_BUYER_VAT_ENABLED, '0', 'boolean', 'pricing');
+
         $seller = $this->sellerWithPackageStore(10);
         $product = $this->product($seller, ['price' => 107]);
 
@@ -214,6 +217,10 @@ class PricingEngineProductDbTest extends TestCase
         DB::table('vendor_stores')->where('user_id', $seller->id)->update(['vat_registered' => true]);
 
         $this->assertSame(7.0, (new PricingEngine)->quoteProduct($product->fresh())->vat_amount);
+
+        // เปิด VAT ผู้ซื้อ (ค่าเริ่มต้น) → ไม่ถอด VAT จากเงินร้านซ้ำ
+        \App\Models\Setting::set(PricingEngine::KEY_BUYER_VAT_ENABLED, '1', 'boolean', 'pricing');
+        $this->assertSame(0.0, (new PricingEngine)->quoteProduct($product->fresh())->vat_amount);
     }
 
     public function test_item_snapshot_fills_order_item(): void

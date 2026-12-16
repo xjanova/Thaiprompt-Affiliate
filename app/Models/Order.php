@@ -64,6 +64,7 @@ class Order extends Model implements RiderDeliverable
         'delivery_method',
         'shipping_provider_id',
         'tax_amount',
+        'vat_percentage',
         'total_amount',
         'platform_commission',
         'seller_earning',
