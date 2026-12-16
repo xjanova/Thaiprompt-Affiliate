@@ -108,8 +108,8 @@ class GoogleLoginController extends Controller
 
         // รหัสผู้แนะนำ (สมัครใหม่ผ่านลิงก์เชิญ)
         Session::forget('google_login_referral');
-        $ref = MobileAppLogin::text($request->query('ref'));
-        if ($ref !== '' && strlen($ref) <= 64) {
+        $ref = (string) MobileAppLogin::referralCode($request->query('ref'));
+        if ($ref !== '') {
             Session::put('google_login_referral', $ref);
         }
 
@@ -394,7 +394,8 @@ class GoogleLoginController extends Controller
     {
         $ref = Session::get('google_login_referral');
         if (is_string($ref) && $ref !== '') {
-            $member = MlmMember::where('member_code', $ref)->first();
+            // 🎁 (2026-12-16) รับทั้งรหัสสมาชิกและรหัสชวนเพื่อนของผู้ใช้ — เหมือนสมัครด้วยอีเมลในแอป
+            $member = app(\App\Services\ReferralShareService::class)->sponsorFromCode($ref);
             if ($member) {
                 return $member;
             }

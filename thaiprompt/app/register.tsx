@@ -248,7 +248,15 @@ export default function RegisterScreen() {
             subtitle={`สมัครฟรี ช้อป สั่งตลาดสด และรับงานส่งกับ ${APP_INFO.NAME}`}
             onBack={back}
             iconSize={64}
-            right={<Button3D title="มีบัญชีแล้ว" variant="ghost" size="sm" onPress={() => router.replace('/login')} />}
+            right={
+              <Button3D
+                title="มีบัญชีแล้ว"
+                variant="ghost"
+                size="sm"
+                // พารหัสชวนเพื่อนไปด้วย — หน้าเข้าสู่ระบบมีปุ่มสมัครด้วย LINE / Facebook / Google
+                onPress={() => router.replace(referral.trim() ? { pathname: '/login', params: { ref: referral.trim() } } : '/login')}
+              />
+            }
           >
             {/* ---------- ขั้นตอน ---------- */}
             <StepProgress step={step} />
