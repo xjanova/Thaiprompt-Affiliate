@@ -91,6 +91,20 @@ class ReferralShareService
     }
 
     /**
+     * ผลตรวจรหัสที่ผู้ใช้พิมพ์เอง (ฟอร์มแอปอีเมล + ช่องรหัสใต้ปุ่ม LINE / Facebook / Google ในแอป)
+     * กติกาเดียวกับฟอร์มสมัครด้วยอีเมลในแอป — 'ok' | 'blocked' (สมาชิกถูกระงับ) | 'not_found'
+     * (2026-12-16) แยกเป็นเมธอดเดียวให้ฟอร์มสมัครกับ /api/v1/referral-codes/check ตอบตรงกันเสมอ
+     */
+    public function typedCodeStatus(?string $code): string
+    {
+        if ($this->isBlockedCode($code)) {
+            return 'blocked';
+        }
+
+        return $this->sponsorUserIdFromCode($code) !== null ? 'ok' : 'not_found';
+    }
+
+    /**
      * user id ของผู้ชวนจากรหัส (บันทึกที่ users.sponsor_id) — รวมรหัสเก่าของบัญชีที่ยังไม่เป็นสมาชิกสายงาน
      * รหัสของสมาชิกที่ถูกระงับคืน null
      */

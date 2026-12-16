@@ -116,6 +116,11 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
     Route::post('/register', [\App\Http\Controllers\Api\V1\MobileApiController::class, 'register'])
         ->middleware('throttle:6,1,api-register');
 
+    // ตรวจรหัสชวนเพื่อนก่อนสมัครด้วย LINE / Facebook / Google ในแอป (2026-12-16)
+    Route::post('/referral-codes/check', [\App\Http\Controllers\Api\V1\MobileApiController::class, 'checkReferralCode'])
+        ->middleware('throttle:20,1,api-referral-check')
+        ->name('api.v1.referral-codes.check');
+
     // LINE Login สำหรับ Mobile App (public)
     Route::prefix('auth/line')->group(function () {
         Route::get('/status', [\App\Http\Controllers\Api\V1\MobileApiController::class, 'lineStatus']);
