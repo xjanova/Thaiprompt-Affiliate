@@ -173,6 +173,35 @@ Route::middleware(['kyc.verified', 'has.vendor.store'])->group(function () {
     });
 
     // ========================================
+    // LIVE SELLING - ไลฟ์สดขายของ (เว็บ: เตรียมไลฟ์/ดูผล · เริ่มออกอากาศทำจากแอปเท่านั้น)
+    // ========================================
+    Route::prefix('live')->name('live.')->group(function () {
+        $live = \App\Http\Controllers\Seller\LiveController::class;
+
+        Route::get('/', [$live, 'index'])->name('index');
+        Route::get('/create', [$live, 'create'])->name('create');
+        Route::post('/', [$live, 'store'])->middleware('throttle:20,1')->name('store');
+
+        // ปลายทางส่งต่อ (Facebook / YouTube / TikTok) + แพ็กส่งต่อ — ต้องอยู่ก่อน /{session}
+        Route::get('/restream', [$live, 'restream'])->name('restream');
+        Route::post('/restream/destinations', [$live, 'saveDestination'])->middleware('throttle:30,1')->name('destinations.store');
+        Route::put('/restream/destinations/{destination}', [$live, 'saveDestination'])->whereNumber('destination')->middleware('throttle:30,1')->name('destinations.update');
+        Route::delete('/restream/destinations/{destination}', [$live, 'deleteDestination'])->whereNumber('destination')->name('destinations.destroy');
+        Route::post('/restream/pass', [$live, 'buyPass'])->middleware('throttle:6,1')->name('pass.buy');
+
+        Route::delete('/bans/{user}', [$live, 'unban'])->whereNumber('user')->name('bans.destroy');
+
+        Route::get('/{session}', [$live, 'show'])->whereNumber('session')->name('show');
+        Route::put('/{session}', [$live, 'update'])->whereNumber('session')->name('update');
+        Route::post('/{session}/products', [$live, 'saveProduct'])->whereNumber('session')->middleware('throttle:60,1')->name('products.save');
+        Route::delete('/{session}/products/{product}', [$live, 'removeProduct'])->whereNumber(['session', 'product'])->name('products.destroy');
+        Route::post('/{session}/pin', [$live, 'pin'])->whereNumber('session')->name('pin');
+        Route::post('/{session}/end', [$live, 'end'])->whereNumber('session')->name('end');
+        Route::post('/{session}/comments/{comment}/hide', [$live, 'hideComment'])->whereNumber(['session', 'comment'])->name('comments.hide');
+        Route::post('/{session}/bans', [$live, 'ban'])->whereNumber('session')->name('bans.store');
+    });
+
+    // ========================================
     // AI SALES ASSISTANT
     // ========================================
     Route::prefix('ai-assistant')->name('ai-assistant.')->group(function () {

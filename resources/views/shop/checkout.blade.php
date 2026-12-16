@@ -96,6 +96,9 @@
     <form method="POST" action="{{ route('checkout.process') }}" id="checkoutForm" @submit="submit($event)" novalidate>
         @csrf
         <input type="hidden" name="idempotency_key" value="{{ $coIdempotency }}">
+        {{-- ยอดที่ผู้ซื้อเห็นตอนกดยืนยัน (จากใบเสนอราคาที่โหลดล่าสุดเท่านั้น — ห้ามเติมจาก old()) · เซิร์ฟเวอร์คิดได้มากกว่านี้ = ไม่สั่ง ไม่ตัดเงิน
+             ใบเสนอราคายังไม่มา = ค่าว่าง (ไม่ตรวจ) --}}
+        <input type="hidden" name="expected_total" :value="quote && quote.summary ? quote.summary.grand_total : ''">
         <input type="hidden" name="delivery_method" :value="delivery">
         <input type="hidden" name="coupon_code" :value="couponApplied">
 

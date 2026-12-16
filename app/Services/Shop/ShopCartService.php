@@ -11,6 +11,7 @@ use App\Models\ShippingAddress;
 use App\Models\User;
 use App\Models\VendorStore;
 use App\Services\DeliveryFeeCalculator;
+use App\Services\Live\LiveOfferService;
 use App\Services\Pricing\PricingEngine;
 use App\Services\ShippingService;
 use App\Services\TpixPay\TpixPriceService;
@@ -256,14 +257,36 @@ class ShopCartService
     }
 
     /**
+     * แปลงแถวตะกร้าเป็นรูปที่ตัวจัดสรรราคาไลฟ์รับ (คีย์ = id ของแถวตะกร้า)
+     *
+     * @param  Collection<int, CartItem>  $lines
+     * @return array<int, array{key: int, product: Product, quantity: int}>
+     */
+    private function liveLines(Collection $lines): array
+    {
+        $out = [];
+        foreach ($lines as $item) {
+            if ($item->product) {
+                $out[] = ['key' => (int) $item->id, 'product' => $item->product, 'quantity' => (int) $item->quantity];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * แบ่งรายการที่สั่งได้เป็นกลุ่มตามร้าน พร้อมค่าส่งตามวิธีจัดส่ง
      *
      * @param  Collection<int, CartItem>  $lines  เฉพาะรายการที่สั่งได้
+     * @param  User|null  $buyer  ผู้ซื้อ (ใช้นับสิทธิ์ราคาไลฟ์ต่อคน — ไม่ส่ง = ไม่หักที่เคยซื้อ)
      * @return array<int, array<string, mixed>>
      */
-    public function buildGroups(Collection $lines, ?ShippingAddress $address, string $deliveryMethod): array
+    public function buildGroups(Collection $lines, ?ShippingAddress $address, string $deliveryMethod, ?User $buyer = null): array
     {
         $groups = [];
+
+        // 🔴 ไลฟ์สด (2026-12-17): สินค้าในไลฟ์ที่ขายได้อยู่ ได้ราคาไลฟ์ตามสิทธิ์ (โควตา + จำกัดต่อคน คิดรวมทั้งตะกร้า)
+        $livePrices = app(LiveOfferService::class)->priceLines($this->liveLines($lines), $buyer);
 
         foreach ($lines as $item) {
             $product = $item->product;
@@ -283,8 +306,9 @@ class ShopCartService
                 ];
             }
 
-            $unitPrice = round((float) $product->price, 2);
             $qty = (int) $item->quantity;
+            $live = $livePrices[(int) $item->id];
+            $unitPrice = $live['unit_price'];
 
             $groups[$key]['lines'][] = [
                 'line_key' => (int) $item->id,
@@ -293,6 +317,8 @@ class ShopCartService
                 'quantity' => $qty,
                 'unit_price' => $unitPrice,
                 'line_total' => round($unitPrice * $qty, 2),
+                'live_listing' => $live['listing'],
+                'is_live_price' => $live['is_live_price'],
             ];
             $groups[$key]['subtotal'] = round($groups[$key]['subtotal'] + $unitPrice * $qty, 2);
             $groups[$key]['has_physical'] = $groups[$key]['has_physical'] || ! $product->is_virtual;
@@ -560,19 +586,36 @@ class ShopCartService
 
         $qtyByProduct = $lines->groupBy('product_id')->map(fn ($rows) => (int) $rows->sum('quantity'));
 
-        $itemsOut = [];
+        // รายการที่สั่งได้ (รู้ก่อนคิดราคา — สิทธิ์ราคาไลฟ์จัดสรรให้เฉพาะแถวที่สั่งได้ เหมือนที่ buildGroups คิด)
+        $reasons = [];
         $available = collect();
         foreach ($lines as $item) {
-            $reason = $this->lineBlockReason($item, (int) ($qtyByProduct[$item->product_id] ?? 0));
-            $product = $item->product;
-
-            if ($reason === null) {
+            $reasons[(int) $item->id] = $this->lineBlockReason($item, (int) ($qtyByProduct[$item->product_id] ?? 0));
+            if ($reasons[(int) $item->id] === null) {
                 $available->push($item);
             }
+        }
+
+        // 🔴 ไลฟ์สด: ราคาที่แสดงในตะกร้าต้องตรงกับที่ buildGroups คิด (ตัวจัดสรรเดียวกัน ชุดแถวเดียวกัน)
+        $livePrices = app(LiveOfferService::class)->priceLines($this->liveLines($available), $user);
+
+        $itemsOut = [];
+        foreach ($lines as $item) {
+            $reason = $reasons[(int) $item->id];
+            $product = $item->product;
 
             $store = $product?->resolveStore();
             $unitPrice = $product ? round((float) $product->price, 2) : round((float) $item->price, 2);
             $compare = $product && $product->compare_at_price !== null ? round((float) $product->compare_at_price, 2) : null;
+            $isLivePrice = false;
+            $live = $livePrices[(int) $item->id] ?? null;
+            if ($live !== null) {
+                if ($live['is_live_price']) {
+                    $isLivePrice = true;
+                    $compare = max((float) $compare, $live['normal_price']);
+                    $unitPrice = $live['unit_price'];
+                }
+            }
 
             $itemsOut[] = [
                 'id' => (int) $item->id,
@@ -591,12 +634,13 @@ class ShopCartService
                 'is_available' => $reason === null,
                 'unavailable_reason' => $reason,
                 'store' => $store ? ['id' => (int) $store->id, 'name' => (string) $store->store_name] : null,
+                'is_live_price' => $isLivePrice,
                 // 🪙 ยอดบรรทัดเป็นเหรียญ TPIX (โดยประมาณ ณ ราคาตลาดตอนนี้ — ยอดจริงออกตอนชำระเงิน) · คีย์เพิ่มต่อท้าย
                 ...$this->lineTpix($product, (float) $unitPrice, (int) $item->quantity),
             ];
         }
 
-        $groups = $this->buildGroups($available, $address, $deliveryMethod);
+        $groups = $this->buildGroups($available, $address, $deliveryMethod, $user);
 
         $coupon = null;
         $couponError = null;

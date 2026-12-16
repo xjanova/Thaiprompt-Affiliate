@@ -249,7 +249,7 @@ class ShopCheckoutService
         }
 
         // 4) แบ่งตามร้าน + ค่าส่ง
-        $groups = $this->carts->buildGroups($lines, $address, $deliveryMethod);
+        $groups = $this->carts->buildGroups($lines, $address, $deliveryMethod, $user);
 
         // 🕘 (2026-11-19) ร้านพัก/นอกเวลาเปิด → สั่งไม่ได้ (บอกชื่อร้าน + เวลาเปิดครั้งถัดไป)
         $storeIds = collect($groups)->pluck('store_id')->filter()->unique()->all();
@@ -334,6 +334,13 @@ class ShopCheckoutService
                     ['total' => $grandTotal, 'expected_total' => $expected]
                 );
             }
+        }
+
+        // 🔴 ไลฟ์สด (2026-12-17): จองโควตาราคาไลฟ์ (ล็อกแถว + ตรวจซ้ำ) — ราคาไลฟ์ใช้ไม่ได้แล้ว = ไม่สั่ง ไม่ตัดเงิน
+        //    ล้มทีหลัง = transaction rollback โควตากลับเอง
+        $liveMap = app(\App\Services\Live\LiveOfferService::class)->reserve($groups, $user);
+        foreach ($plans as $i => $plan) {
+            $plans[$i]['live'] = $liveMap;
         }
 
         // 🪙 TPIX: เพดานต่อรายการ/ต่อวัน ตรวจก่อนสร้างออเดอร์ (ออเดอร์แยกตามร้าน = ใบเสนอยอดละร้าน)
@@ -495,6 +502,7 @@ class ShopCheckoutService
         $platformCommission = 0.0;
         $sellerEarning = 0.0;
         $officialSellerId = null;
+        $liveSessionId = null;
 
         foreach ($group['lines'] as $line) {
             /** @var Product $product */
@@ -537,7 +545,11 @@ class ShopCheckoutService
                 'product_image' => $product->main_image_url,
                 'product_attributes' => $line['cart_item']->getAttribute('attributes'),
                 'status' => 'pending',
+                // 🔴 ไลฟ์สด: บรรทัดที่ได้ราคาไลฟ์ (ยกเลิกออเดอร์ → คืนโควตา)
+                'live_session_product_id' => $plan['live']['items'][$line['line_key']] ?? null,
             ]));
+
+            $liveSessionId ??= $plan['live']['sessions'][$line['line_key']] ?? null;
 
             $platformCommission += (float) $snapshot['commission_amount'];
             $sellerEarning += (float) $snapshot['seller_earning'];
@@ -547,6 +559,10 @@ class ShopCheckoutService
             'platform_commission' => round($platformCommission, 2),
             'seller_earning' => round($sellerEarning, 2),
         ]);
+        if ($liveSessionId !== null) {
+            // 🔴 ไลฟ์สด: ออเดอร์นี้เกิดระหว่างไลฟ์ของร้าน (นับยอดขายต่อไลฟ์)
+            $order->forceFill(['live_session_id' => $liveSessionId]);
+        }
         $order->suppressStatusNotification = true;
         $order->save();
 

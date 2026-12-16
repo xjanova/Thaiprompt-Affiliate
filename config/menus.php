@@ -237,6 +237,8 @@ return [
                 ['label' => 'สินค้าที่ถูกบล็อก', 'route' => 'admin.ecommerce.products.blocked', 'icon' => 'fas fa-ban', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-red-500 to-orange-500'],
                 ['label' => 'คำสั่งซื้อ', 'route' => 'admin.ecommerce.orders.index', 'icon' => 'fas fa-shopping-cart'],
                 ['label' => 'รายงานยอดขาย', 'route' => 'admin.ecommerce.reports', 'icon' => 'fas fa-chart-column'],
+                // 🎥 (2026-12-16) ไลฟ์สดขายของ — สวิตช์เปิด/ปิด, Cloudflare Stream, ค่าบริการส่งต่อ, สั่งจบไลฟ์
+                ['label' => 'ไลฟ์สดขายของ', 'route' => 'admin.live.index', 'icon' => 'fas fa-video', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-red-500 to-orange-500', 'description' => 'เปิด/ปิดระบบ · Cloudflare Stream · ค่าบริการส่งต่อ · ไลฟ์ที่กำลังออกอากาศ'],
                 ['label' => 'หมวดหมู่', 'route' => 'admin.ecommerce.categories.index', 'icon' => 'fas fa-tags'],
                 ['label' => 'รีวิวสินค้า', 'route' => 'admin.ecommerce.reviews.index', 'icon' => 'fas fa-star'],
                 // 🏪 (2026-09-25) GAP-12: ร้านค้า vendor / คำขอเปิดร้าน / ร้านแนะนำ / ตั้งค่าหน้าร้าน (เดิมเข้าได้แค่พิมพ์ URL)
@@ -667,6 +669,21 @@ return [
                 ['label' => 'โปรโมทสินค้าใหม่', 'route' => 'seller.marketing.select-product'],
                 ['label' => 'คะแนนและรีวิวร้าน', 'route' => 'seller.store-rating.index'],
                 ['label' => 'รางวัลร้าน / Premium', 'route' => 'seller.achievements.index'],
+            ],
+        ],
+
+        // 🎥 (2026-12-16) ไลฟ์สดขายของ — เว็บใช้เตรียมไลฟ์/ดูผล · เริ่มออกอากาศจากแอป
+        [
+            'id' => 'live',
+            'label' => 'ไลฟ์สด',
+            'icon' => '🎥',
+            'route' => null,
+            'order' => 0.6,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'ไลฟ์ของร้าน', 'route' => 'seller.live.index'],
+                ['label' => 'สร้างไลฟ์', 'route' => 'seller.live.create'],
+                ['label' => 'ส่งต่อไป Facebook / YouTube / TikTok', 'route' => 'seller.live.restream'],
             ],
         ],
 
