@@ -100,7 +100,7 @@ class MobileLineAuthController extends Controller
             }
 
             // ตรวจสอบ access_token กับ LINE API
-            $lineProfile = $this->verifyLineAccessToken($request->access_token);
+            $lineProfile = $this->verifyLineAccessToken($request->access_token, (string) $settings->mobile_login_channel_id);
 
             if (! $lineProfile) {
                 return response()->json([
@@ -132,28 +132,77 @@ class MobileLineAuthController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาดในการตรวจสอบ: '.$e->getMessage(),
+                // 🔒 ไม่ส่งข้อความ exception กลับไปหาแอป (อาจมีรายละเอียดภายในระบบ) — ดูรายละเอียดใน log แทน
+                'message' => 'เกิดข้อผิดพลาดในการตรวจสอบ กรุณาลองใหม่อีกครั้ง',
             ], 500);
         }
     }
 
     /**
      * ตรวจสอบ LINE Access Token กับ LINE API
+     *
+     * 🔒 (2026-12-16) ต้องเช็คก่อนว่า token นี้ออกให้ channel ของเราจริง
+     *    เดิมเรียกแค่ /v2/profile ซึ่งตอบได้กับ token ของ "ทุก" LINE channel
+     *    → ใครมี access token ของเหยื่อจากแอป/เว็บอื่นที่ใช้ LINE Login
+     *      ก็เอามายิง /auth/line-native/verify แล้วได้ Bearer token ของบัญชีเหยื่อ (ยึดบัญชี)
+     *    ตอนนี้: เรียก /oauth2/v2.1/verify ก่อน → client_id ต้องตรง mobile_login_channel_id
+     *    และ token ต้องยังไม่หมดอายุ จึงค่อยดึง profile
+     *
+     * @param  string  $accessToken  access token ที่แอปได้จาก LINE SDK
+     * @param  string  $channelId  Channel ID ของ Mobile LINE Login ที่ตั้งค่าไว้
+     * @return array|null ข้อมูล profile (userId, displayName, pictureUrl) หรือ null ถ้าไม่ผ่าน
      */
-    protected function verifyLineAccessToken(string $accessToken): ?array
+    protected function verifyLineAccessToken(string $accessToken, string $channelId): ?array
     {
         try {
-            // ดึงข้อมูล profile จาก LINE API
-            $response = Http::withToken($accessToken)
+            // ไม่มี channel id ให้เทียบ = เทียบไม่ได้ → ไม่ยอมรับ token (fail closed)
+            if (trim($channelId) === '') {
+                Log::warning('Mobile LINE verify: ยังไม่ได้ตั้ง mobile_login_channel_id');
+
+                return null;
+            }
+
+            // ขั้นที่ 1: ถาม LINE ว่า token นี้ออกให้ channel ไหน และยังใช้ได้อยู่ไหม
+            $verify = Http::timeout(10)->get('https://api.line.me/oauth2/v2.1/verify', [
+                'access_token' => $accessToken,
+            ]);
+
+            if (! $verify->successful()) {
+                Log::warning('LINE token verify failed', [
+                    'status' => $verify->status(),
+                ]);
+
+                return null;
+            }
+
+            $tokenClientId = (string) ($verify->json('client_id') ?? '');
+            $expiresIn = (int) ($verify->json('expires_in') ?? 0);
+
+            if (! hash_equals(trim($channelId), $tokenClientId)) {
+                // token ของ channel อื่น — ห้ามใช้ล็อกอินเด็ดขาด
+                Log::warning('LINE token ออกให้ channel อื่น — ปฏิเสธ', [
+                    'token_client_id' => $tokenClientId,
+                ]);
+
+                return null;
+            }
+
+            if ($expiresIn <= 0) {
+                Log::warning('LINE token หมดอายุแล้ว');
+
+                return null;
+            }
+
+            // ขั้นที่ 2: token เป็นของเราแน่แล้ว → ดึงข้อมูล profile
+            $response = Http::timeout(10)->withToken($accessToken)
                 ->get('https://api.line.me/v2/profile');
 
-            if ($response->successful()) {
+            if ($response->successful() && ! empty($response->json('userId'))) {
                 return $response->json();
             }
 
             Log::warning('LINE profile API failed', [
                 'status' => $response->status(),
-                'body' => $response->body(),
             ]);
 
             return null;

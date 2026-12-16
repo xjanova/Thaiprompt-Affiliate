@@ -35,8 +35,11 @@ class EmbeddingService
 
         $this->provider = $provider;
         // 🩹 fallback empty string ถ้า DB ค่าว่าง — caller ต้องเช็คก่อนใช้
-        $this->endpoint = (string) ($provider->api_endpoint ?? '');
-        $this->apiKey = (string) ($provider->api_key ?? '');
+        // 🩹 (2026-12-16) เดิมอ่าน $provider->api_key ซึ่งไม่มีคอลัมน์นี้ (key อยู่ใน config['api_key'])
+        //   → ส่ง key ว่างทุกครั้ง embedding ล้ม คลังความรู้ค้นไม่เจออะไร
+        //   ใช้ ProviderCredentials ให้ตรงกับฝั่งแชท
+        $this->endpoint = ProviderCredentials::endpoint($provider);
+        $this->apiKey = ProviderCredentials::apiKey($provider);
 
         // Get embedding model.
         // 🩹 (2026-06-04) Resolve into a LOCAL first, fall back, THEN assign the
@@ -133,6 +136,10 @@ class EmbeddingService
      */
     private function createOpenAiEmbedding(string $text): array
     {
+        if ($this->apiKey === '') {
+            throw new \Exception('ไม่พบ API key ของ OpenAI สำหรับสร้าง embedding');
+        }
+
         $response = Http::withHeaders([
             'Authorization' => 'Bearer '.$this->apiKey,
             'Content-Type' => 'application/json',

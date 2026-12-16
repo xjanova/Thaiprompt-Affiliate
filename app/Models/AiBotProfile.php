@@ -59,6 +59,37 @@ class AiBotProfile extends Model
     ];
 
     /**
+     * บอท AI ที่ใช้ตอบแชทใน LINE OA หลักของไทยพร้อม (webhook /api/webhook/line)
+     *
+     * 🩹 (2026-12-16) เดิมใช้ where('is_active', true)->first() ซึ่งได้บอทของใครก็ได้
+     *   รวมถึงบอทที่สมาชิกสร้างเองผ่าน /api/v1/chatbot (สร้างแล้ว is_active = true ทันที)
+     *   → system prompt ของสมาชิกอาจไปตอบลูกค้าใน OA หลักได้
+     *
+     * ลำดับการเลือก:
+     *   1. id ที่ตั้งไว้ใน config services.line.main_ai_bot_id (LINE_MAIN_AI_BOT_ID ใน .env) ถ้าบอทนั้นเปิดอยู่
+     *   2. บอทที่เปิดอยู่และเจ้าของเป็นแอดมิน (is_super_admin หรือ role = admin) — id น้อยสุดก่อน
+     *   ไม่มีเลย → null (webhook จะแจ้งลูกค้าว่า AI ยังไม่พร้อม) — ไม่ตกไปใช้บอทของสมาชิก
+     */
+    public static function mainLineOaBot(): ?self
+    {
+        $configuredId = config('services.line.main_ai_bot_id');
+        if (! empty($configuredId)) {
+            $bot = self::where('is_active', true)->find((int) $configuredId);
+            if ($bot) {
+                return $bot;
+            }
+        }
+
+        return self::where('is_active', true)
+            ->whereHas('owner', function ($query) {
+                $query->where('is_super_admin', true)
+                    ->orWhere('role', 'admin');
+            })
+            ->orderBy('id')
+            ->first();
+    }
+
+    /**
      * Get the owner of this bot
      */
     public function owner(): BelongsTo

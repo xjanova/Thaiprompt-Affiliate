@@ -270,10 +270,10 @@ class LineLoginController extends Controller
 
             // Get referral code from session if exists
             $referralCode = Session::get('line_login_referral');
-            $redirectUrl = route('register');
-            if ($referralCode) {
-                $redirectUrl .= '?ref='.$referralCode;
-            }
+            // ใช้ route() สร้าง query string ให้ (encode ให้ถูกต้อง และรับเฉพาะ string)
+            $redirectUrl = is_string($referralCode) && $referralCode !== ''
+                ? route('register', ['ref' => $referralCode])
+                : route('register');
 
             return redirect($redirectUrl)
                 ->with('info', 'กรุณากรอกข้อมูลเพื่อสมัครสมาชิก');

@@ -88,10 +88,12 @@ class CheckoutController extends Controller
             $shippingResult = $shippingService->calculateForCart($cartItems);
             $shippingFee = $shippingResult['total_shipping'];
         }
-        $total = $subtotal + $shippingFee;
+        // ยอดสำรองก่อนได้ใบเสนอราคา (หน้าเว็บโหลด quote จริงทับอีกที) — รวม VAT ผู้ซื้อแล้ว
+        $vatBase = round((float) $subtotal + (float) $shippingFee, 2);
+        $total = round($vatBase + app(PricingEngine::class)->buyerVat($vatBase), 2);
 
-        // Calculate cashback preview
-        $cashbackPreview = $this->cashbackService->getCashbackPreview($cartItems, $total);
+        // Calculate cashback preview (ฐานก่อน VAT — VAT เป็นภาษีนำส่ง ไม่ใช่ยอดซื้อ)
+        $cashbackPreview = $this->cashbackService->getCashbackPreview($cartItems, $vatBase);
 
         // Calculate PV and earnings preview
         $pvPreview = $this->calculatePvPreview($cartItems);
@@ -425,13 +427,16 @@ class CheckoutController extends Controller
                 $shippingResult = $shippingService->calculateForCart($cartItems);
                 $shippingFee = $shippingResult['total_shipping'];
             }
-            $total = $subtotal + $shippingFee;
+            // VAT ผู้ซื้อ (เจ้าของสั่ง 2026-12-16): สูตรเดียวกับ ShopCheckoutService — บวกบนยอดสินค้า + ค่าส่ง
+            $pricingEngine = app(PricingEngine::class);
+            $buyerVat = $pricingEngine->buyerVat(round((float) $subtotal + (float) $shippingFee, 2));
+            $total = round((float) $subtotal + (float) $shippingFee + $buyerVat, 2);
             $platformCommission = 0;
             $sellerEarning = 0;
 
             // Calculate cashback (ใช้ getCashbackPreview เพราะยังไม่มี Order)
             // ⚠️ แก้ไข: calculateOrderCashback รับ Order object ไม่ใช่ cartItems
-            $cashbackPreview = $this->cashbackService->getCashbackPreview($cartItems, $total);
+            $cashbackPreview = $this->cashbackService->getCashbackPreview($cartItems, round($total - $buyerVat, 2));
             $cashbackAmount = $cashbackPreview['total_cashback'];
 
             // Create order (don't decrease stock yet - will be done after payment)
@@ -446,6 +451,8 @@ class CheckoutController extends Controller
                 'delivery_method' => Order::DELIVERY_PARCEL,
                 'subtotal' => $subtotal,
                 'shipping_fee' => $shippingFee,
+                'tax_amount' => $buyerVat,
+                'vat_percentage' => $pricingEngine->buyerVatRate(),
                 'total_amount' => $total,
                 'cashback_amount' => $cashbackAmount,
                 'cashback_processed' => false,

@@ -555,6 +555,8 @@ class ProductController extends Controller
             'gpInfo' => $gpInfo,
             'gpPromoActive' => $engine->gpPromoActive(),
             'vatRegistered' => $engine->storeVatRegistered($store),
+            // VAT ผู้ซื้อ (> 0 = ลูกค้าจ่าย VAT เพิ่มตอนชำระ ไม่หักจากเงินร้าน)
+            'buyerVatRate' => $engine->buyerVatRate(),
             'mlmEnabled' => $engine->mlmEnabled(),
             'pvValue' => $product !== null ? $engine->pvInfoForProduct($product)['pv'] : 0.0,
         ];

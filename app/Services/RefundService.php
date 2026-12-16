@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Log;
  *  3. รายได้ผู้ขาย: ยังไม่จ่าย = ยกเลิก + ดึงเงินพักออกจาก seller_escrow / จ่ายแล้ว = หักคืนจาก wallet ผู้ขาย ไม่พอ = หนี้
  *     + ไรเดอร์รอบ 2: ไรเดอร์ส่งสำเร็จแล้ว → ต้นทุนไรเดอร์ที่ร้านเลือกจ่าย (โบนัส/ส่งฟรี) หักคืนจากร้าน ไม่พอ = หนี้
  *  4. คอม MLM: ยังไม่จ่าย = ยกเลิก / จ่ายแล้ว = หักคืน (เงินที่หักคืนกลับเข้ากองทุน MLM)
+ *     4b. ส่วนแบ่ง GP (CEO/ฝ่ายบริหาร/ค่าบริหารสายงาน/กระเป๋ากลาง) หักคืนกลับเข้ากระเป๋า fee ไม่พอ = หนี้
  *  5. ย้อนรายการเงินเข้ากระเป๋าแพลตฟอร์มของออเดอร์ (GP, VAT, กองทุน MLM, ร้านทางการ, ส่วนลดคูปอง)
  *  6. ออเดอร์ → status = refunded, payment_status = refunded
  *
@@ -39,8 +40,11 @@ class RefundService
     /** reference_type ของรายการหักคืนต้นทุนไรเดอร์จาก wallet ร้าน */
     public const WALLET_REF_RIDER_COST = 'OrderRiderCostClawback';
 
+    /** source_type ของหนี้ส่วนแบ่ง GP ที่หักคืนจากผู้รับไม่พอ (GpSplitService) */
+    public const DEBT_SOURCE_GP_SPLIT = 'GpSplitClawback';
+
     /** หนี้ทุกชนิดที่เกิดจากการคืนเงินออเดอร์ (รายงาน/สถิติ) */
-    public const DEBT_SOURCE_TYPES = ['SellerClawback', 'MlmClawback', 'CashbackClawback', self::DEBT_SOURCE_RIDER_COST];
+    public const DEBT_SOURCE_TYPES = ['SellerClawback', 'MlmClawback', 'CashbackClawback', self::DEBT_SOURCE_RIDER_COST, self::DEBT_SOURCE_GP_SPLIT];
 
     protected MlmCommissionClawbackService $mlmClawbackService;
 
@@ -123,6 +127,34 @@ class RefundService
             $report['summary']['total_mlm_clawback'] = (float) ($report['mlm_clawback']['total_clawback_amount'] ?? 0);
             $this->returnMlmClawbackToPool($locked, $report['mlm_clawback']);
 
+            // 4b. ส่วนแบ่ง GP (CEO/ฝ่ายบริหาร/ค่าบริหารสายงาน/กระเป๋ากลาง) → ดึงคืนเข้ากระเป๋า fee ก่อนย้อน order_fee
+            //     ผู้รับเงินไม่พอ = หนี้ (หักจากรายได้ครั้งต่อไป) — แพลตฟอร์มรับส่วนที่ดึงไม่ได้ในขั้นที่ 5
+            $gpSplitDebts = [];
+            $report['gp_split_clawback'] = app(GpSplitService::class)->reverseOrder(
+                $locked,
+                function (int $userId, float $amount, \App\Models\GpSplitPayout $row) use ($locked, $reason, $adminId, &$gpSplitDebts) {
+                    $res = $this->deductOrDebt(
+                        $userId,
+                        $amount,
+                        'GpSplitClawback',
+                        (int) $row->id,
+                        "หักคืนส่วนแบ่ง GP — คืนเงินออเดอร์ #{$locked->order_number}",
+                        self::DEBT_SOURCE_GP_SPLIT,
+                        (int) $locked->id,
+                        "หักคืนส่วนแบ่ง GP จากออเดอร์ #{$locked->order_number}: {$reason}",
+                        $adminId,
+                        2,
+                        ['order_number' => $locked->order_number, 'gp_split_payout_id' => $row->id, 'role' => $row->role]
+                    );
+                    if (! empty($res['debt_id'])) {
+                        $gpSplitDebts[] = $res['debt_id'];
+                    }
+
+                    return $res['deducted'];
+                }
+            );
+            $report['gp_split_clawback']['debts_created'] = $gpSplitDebts;
+
             // 5. ย้อนรายการเงินเข้ากระเป๋าแพลตฟอร์ม + คืนรายจ่ายส่วนลดคูปอง
             //    คืนรายจ่ายเท่าที่เคยลงไว้จริงเท่านั้น (คูปองของร้านไม่เคยเป็นรายจ่ายแพลตฟอร์ม → ไม่มีอะไรให้คืน)
             //    F32: กองทุน MLM ย้อนได้ไม่เกิน "เงินของออเดอร์นี้ที่ยังอยู่ในกอง" (เก็บ − จ่ายที่ดึงคืนไม่ได้)
@@ -147,7 +179,7 @@ class RefundService
                     $debts[] = $row['debt_id'];
                 }
             }
-            $debts = array_merge($debts, $report['mlm_clawback']['debts_created'] ?? []);
+            $debts = array_merge($debts, $report['mlm_clawback']['debts_created'] ?? [], $report['gp_split_clawback']['debts_created'] ?? []);
             $report['debts_created'] = array_values(array_unique($debts));
             $report['summary']['total_debts_created'] = count($report['debts_created']);
 

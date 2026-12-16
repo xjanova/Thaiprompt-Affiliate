@@ -375,6 +375,9 @@ class ShopPresenter
             'subtotal' => round((float) $order->subtotal, 2),
             'shipping_fee' => round((float) $order->shipping_fee, 2),
             'discount' => round((float) $order->discount_amount, 2),
+            // VAT ที่ผู้ซื้อจ่ายเพิ่ม (รวมใน total_amount แล้ว)
+            'vat' => round((float) $order->tax_amount, 2),
+            'vat_rate' => round((float) $order->vat_percentage, 2),
             'total_amount' => round((float) $order->total_amount, 2),
             'currency' => 'THB',
             'shipping' => self::shipping($order),

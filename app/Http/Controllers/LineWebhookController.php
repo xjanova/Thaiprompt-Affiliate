@@ -214,8 +214,8 @@ class LineWebhookController extends Controller
 
         // Step 2: Use Hybrid Bot (Keyword matching + AI fallback)
         $hybridBot = app(LineHybridBotService::class);
-        $aiBot = AiBotProfile::where('is_active', true)
-            ->first(); // ใช้ bot แรกที่ active
+        // 🩹 (2026-12-16) ใช้เฉพาะบอทของระบบหลัก (แอดมิน/ที่ตั้งใน config) ไม่หยิบบอทของสมาชิก
+        $aiBot = AiBotProfile::mainLineOaBot();
 
         $result = $hybridBot->processMessage($lineUserId, $messageText, $user, $aiBot);
 
@@ -350,8 +350,12 @@ class LineWebhookController extends Controller
     /**
      * อัพเดท LineRegistrationSession เมื่อผู้ใช้ follow LINE OA
      *
-     * ค้นหา session ที่ pending อยู่และยังไม่มี line_user_id
-     * จากนั้น link กับ LINE User ID ที่ follow มา
+     * 🔐 (2026-12-16) ผูกเฉพาะ session ที่รู้อยู่แล้วว่าเป็นของ LINE User คนนี้
+     * เดิมถ้าไม่เจอ จะหยิบ session pending ล่าสุด "ของใครก็ได้" ที่ยังไม่มี line_user_id มาผูก
+     * → คนที่กดเพิ่มเพื่อน OA (จากที่ไหนก็ได้) ถูกผูกกับหน้าสมัครของคนอื่นที่เปิดค้างไว้
+     *   ผู้แนะนำผิดคน และหน้าของอีกคนขึ้นว่า "เพิ่มเพื่อนแล้ว" ทั้งที่เขายังไม่ได้ทำ
+     * follow event ไม่มีข้อมูลอะไรบอกได้ว่ามาจากหน้าสมัครไหน จึงห้ามเดา
+     * (การสมัครจริงให้ไปทางปุ่ม "สมัครด้วย LINE" ที่ส่งรหัสผู้แนะนำไปกับ LINE Login แทน)
      */
     private function updateRegistrationSessionOnFollow(string $lineUserId): void
     {
@@ -361,28 +365,15 @@ class LineWebhookController extends Controller
                 return;
             }
 
-            // ค้นหา session ที่รออยู่ โดยดูจาก LINE User ID
-            // (อาจจะ match จาก IP address หรือ metadata ในอนาคต)
-            $session = LineRegistrationSession::where('status', LineRegistrationSession::STATUS_PENDING)
-                ->whereNull('line_user_id')
+            // หาเฉพาะ session ที่ผูกกับ LINE User ID นี้ไว้แล้วเท่านั้น
+            $session = LineRegistrationSession::where('line_user_id', $lineUserId)
+                ->where('status', LineRegistrationSession::STATUS_PENDING)
                 ->where(function ($query) {
                     $query->whereNull('expires_at')
                         ->orWhere('expires_at', '>', now());
                 })
                 ->orderBy('created_at', 'desc')
                 ->first();
-
-            // ถ้าไม่มี session ที่รออยู่ ลองค้นหา session ที่มี line_user_id แล้ว
-            if (! $session) {
-                $session = LineRegistrationSession::where('line_user_id', $lineUserId)
-                    ->where('status', LineRegistrationSession::STATUS_PENDING)
-                    ->where(function ($query) {
-                        $query->whereNull('expires_at')
-                            ->orWhere('expires_at', '>', now());
-                    })
-                    ->orderBy('created_at', 'desc')
-                    ->first();
-            }
 
             if ($session) {
                 // อัพเดทสถานะเป็น followed

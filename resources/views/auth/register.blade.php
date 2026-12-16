@@ -191,6 +191,52 @@
                                 ฟรี! ไม่มีค่าใช้จ่าย
                             </div>
 
+                            {{-- คลิปแนะนำการสมัครและการสร้างสายงาน (น้องพร้อม 2 นาที)
+                                 ไฟล์อยู่ใน storage/app/public/videos/signup/ บนเซิร์ฟเวอร์ (ไม่อยู่ใน git)
+                                 เปลี่ยนคลิปได้จาก settings: signup_video_url / signup_video_poster
+                                 วิดีโอโหลดเฉพาะตอนกดดู (preload="none") หน้าสมัครจึงไม่ช้าลง --}}
+                            @php
+                                $signupVideo = (string) (\App\Models\Setting::get('signup_video_url') ?: asset('storage/videos/signup/thaiprompt-signup-team-v1.mp4'));
+                                $signupPoster = (string) (\App\Models\Setting::get('signup_video_poster') ?: asset('storage/videos/signup/signup_poster.jpg'));
+                            @endphp
+                            <div x-data="{ open: false,
+                                           show() { this.open = true; this.$nextTick(() => { const v = this.$refs.vid; if (v) { v.play().catch(() => {}); } }); },
+                                           hide() { const v = this.$refs.vid; if (v) { v.pause(); } this.open = false; } }"
+                                 @keydown.escape.window="open && hide()">
+                                <button type="button" @click="show()"
+                                        class="mt-4 w-full flex items-center gap-3 p-2 pr-4 rounded-2xl bg-white/5 hover:bg-white/10 border border-amber-400/40 hover:border-amber-400 transition text-left group">
+                                    <span class="relative shrink-0 w-14 h-20 rounded-xl overflow-hidden bg-slate-800">
+                                        <img src="{{ $signupPoster }}" alt="" loading="lazy" class="w-full h-full object-cover">
+                                        <span class="absolute inset-0 flex items-center justify-center bg-black/40 group-hover:bg-black/20 transition">
+                                            <i class="fas fa-play text-white text-lg drop-shadow"></i>
+                                        </span>
+                                    </span>
+                                    <span class="flex-1 min-w-0">
+                                        <span class="block text-amber-300 font-semibold text-sm sm:text-base">ดูคลิปแนะนำการสมัคร</span>
+                                        <span class="block text-slate-300 text-xs sm:text-sm">สมัครแล้วสร้างสายงานยังไง · รายได้มาจากไหน (2 นาที)</span>
+                                    </span>
+                                </button>
+
+                                <template x-teleport="body">
+                                    <div x-show="open" x-transition.opacity
+                                         class="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-3"
+                                         @click.self="hide()" role="dialog" aria-modal="true" aria-label="คลิปแนะนำการสมัครสมาชิก">
+                                        <div class="relative">
+                                            <video x-ref="vid" src="{{ $signupVideo }}" poster="{{ $signupPoster }}"
+                                                   preload="none" playsinline controls controlslist="nodownload"
+                                                   class="block rounded-2xl shadow-2xl bg-black w-auto"
+                                                   {{-- ใช้ style ตรงนี้เพราะ public/build ถูก commit ไว้ คลาส arbitrary ใหม่จะไม่ถูก build --}}
+                                                   style="height: min(85vh, 163vw); max-width: 92vw; aspect-ratio: 9 / 16;"></video>
+                                            <button type="button" @click="hide()"
+                                                    class="absolute -top-3 -right-3 w-11 h-11 rounded-full bg-white text-slate-900 shadow-lg flex items-center justify-center hover:bg-amber-400 transition"
+                                                    aria-label="ปิดคลิป">
+                                                <i class="fas fa-times text-lg"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+
                             {{-- Default Sponsor Info --}}
                             @if(!empty($defaultSponsorName) && empty($referralCode))
                             <div class="mt-4 bg-indigo-500/20 border border-indigo-500/30 rounded-xl p-3">
@@ -250,7 +296,9 @@
                             $showLineRegister = $lineSettings && $lineSettings->login_channel_id && $lineSettings->channel_secret;
                         @endphp
 
-                        @if($lineRequired && $showLineRegister)
+                        {{-- 🔐 (2026-12-16) ถ้าเพิ่งล็อกอิน LINE มาแล้ว (มี line_temp_profile) ต้องเห็นฟอร์มสมัคร
+                             เดิมแสดงแต่ปุ่ม LINE ซ้ำ → กดแล้ววนกลับมาหน้าเดิมไม่จบ --}}
+                        @if($lineRequired && $showLineRegister && ! session()->has('line_temp_profile'))
                             {{-- LINE Required Registration Mode --}}
                             <div class="text-center space-y-5">
                                 <div class="bg-green-500/20 border border-green-500/30 rounded-xl p-5">
@@ -297,7 +345,7 @@
                                 </div>
 
                                 {{-- LINE Register Button --}}
-                                <a href="{{ route('line.login') }}{{ request('ref') ? '?ref=' . request('ref') : '' }}"
+                                <a href="{{ is_string(request('ref')) && request('ref') !== '' ? route('line.login', ['ref' => request('ref')]) : route('line.login') }}"
                                    class="btn-shine block w-full px-6 py-4 bg-[#06C755] hover:bg-[#05B34D] text-white font-bold text-lg rounded-xl shadow-lg hover:shadow-green-500/25 transition-all">
                                     <svg class="w-6 h-6 inline-block mr-2" viewBox="0 0 24 24" fill="currentColor">
                                         <path d="M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63H17.61v1.125h1.755c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.386c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63h2.386c.346 0 .627.285.627.63 0 .349-.281.63-.63.63H17.61v1.125h1.755zm-3.855 3.016c0 .27-.174.51-.432.596-.064.021-.133.031-.199.031-.211 0-.391-.09-.51-.25l-2.443-3.317v2.94c0 .344-.279.629-.631.629-.346 0-.626-.285-.626-.629V8.108c0-.27.173-.51.43-.595.06-.023.136-.033.194-.033.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63.345 0 .63.285.63.63v4.771zm-5.741 0c0 .344-.282.629-.631.629-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63.346 0 .628.285.628.63v4.771zm-2.466.629H4.917c-.345 0-.63-.285-.63-.629V8.108c0-.345.285-.63.63-.63.348 0 .63.285.63.63v4.141h1.756c.348 0 .629.283.629.63 0 .344-.282.629-.629.629M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608.391.082.923.258 1.058.59.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645 1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314"/>
@@ -522,7 +570,7 @@
                                     <span class="bg-transparent px-4 text-slate-500 text-sm absolute">หรือ</span>
                                 </div>
 
-                                <a href="{{ route('line.login') }}{{ request('ref') ? '?ref=' . request('ref') : '' }}"
+                                <a href="{{ is_string(request('ref')) && request('ref') !== '' ? route('line.login', ['ref' => request('ref')]) : route('line.login') }}"
                                    class="w-full flex items-center justify-center gap-3 px-4 py-3 bg-[#06C755] hover:bg-[#05B34D] text-white font-semibold rounded-xl shadow-lg hover:shadow-green-500/25 hover:-translate-y-0.5 transition-all duration-300">
                                     <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
                                         <path d="M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63H17.61v1.125h1.755c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.386c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63h2.386c.346 0 .627.285.627.63 0 .349-.281.63-.63.63H17.61v1.125h1.755zm-3.855 3.016c0 .27-.174.51-.432.596-.064.021-.133.031-.199.031-.211 0-.391-.09-.51-.25l-2.443-3.317v2.94c0 .344-.279.629-.631.629-.346 0-.626-.285-.626-.629V8.108c0-.27.173-.51.43-.595.06-.023.136-.033.194-.033.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63.345 0 .63.285.63.63v4.771zm-5.741 0c0 .344-.282.629-.631.629-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63.346 0 .628.285.628.63v4.771zm-2.466.629H4.917c-.345 0-.63-.285-.63-.629V8.108c0-.345.285-.63.63-.63.348 0 .63.285.63.63v4.141h1.756c.348 0 .629.283.629.63 0 .344-.282.629-.629.629M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608.391.082.923.258 1.058.59.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645 1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314"/>

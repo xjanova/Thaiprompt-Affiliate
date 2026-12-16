@@ -54,8 +54,12 @@ abstract class BaseAiService
 
     /**
      * บันทึก usage log
+     *
+     * 🩹 (2026-12-16) เปลี่ยนเป็น public — ConversationManager เรียกเมธอดนี้จากภายนอก
+     *   ตอนเป็น protected PHP โยน Error (ไม่ใช่ Exception) ทุกครั้งหลัง AI ตอบเสร็จ
+     *   → catch (\Exception) ไม่ดัก → webhook LINE ตอบ 500 และลูกค้าไม่ได้รับคำตอบเลย
      */
-    protected function logUsage(
+    public function logUsage(
         AiConversation $conversation,
         array $request,
         array $response,
@@ -123,7 +127,7 @@ abstract class BaseAiService
      */
     protected function hasApiKey(): bool
     {
-        return ! empty($this->config['api_key']);
+        return $this->getApiKey() !== null;
     }
 
     /**
@@ -131,7 +135,10 @@ abstract class BaseAiService
      */
     protected function getApiKey(): ?string
     {
-        return $this->config['api_key'] ?? null;
+        // อ่านจาก config ของ provider → pool คีย์ → .env (ดู ProviderCredentials)
+        $key = ProviderCredentials::apiKey($this->provider);
+
+        return $key !== '' ? $key : null;
     }
 
     /**
@@ -139,7 +146,7 @@ abstract class BaseAiService
      */
     protected function getEndpoint(): string
     {
-        return $this->provider->api_endpoint;
+        return ProviderCredentials::endpoint($this->provider);
     }
 
     /**
