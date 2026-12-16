@@ -201,7 +201,7 @@ class OrderBudgetTest extends MoneyTestCase
         $this->assertEqualsWithDelta(0.00, $this->platformBalance('mlm_pool'), 0.001);
     }
 
-    /** GP สูงทำให้กองเก็บได้ 334.58 ต่ำกว่า budget จาก PV (500) → budget ต้องเป็นเงินที่เก็บได้จริง */
+    /** GP สูงทำให้กองเก็บได้ 400 ต่ำกว่า budget จาก PV (500) → budget ต้องเป็นเงินที่เก็บได้จริง */
     public function test_budget_is_the_money_the_order_put_into_the_pool_not_pv(): void
     {
         $this->settings(['direct_referral_bonus_amount' => ['300.00', 'decimal']]);
@@ -210,11 +210,12 @@ class OrderBudgetTest extends MoneyTestCase
 
         $this->distribute($order);
 
-        // กอง = min(PV 1000, 50% × 1000, 1000 − GP 600 − VAT 65.42) = 334.58
-        $this->assertEqualsWithDelta(334.58, $this->platformBalance('mlm_pool'), 0.001);
+        // กอง = min(PV 1000, 50% × 1000, 1000 − GP 600) = 400
+        // (VAT ผู้ซื้อบวกเพิ่มบนยอดชำระแล้ว ไม่หักจากรายได้ร้านอีก — เจ้าของสั่ง 2026-12-16)
+        $this->assertEqualsWithDelta(400.00, $this->platformBalance('mlm_pool'), 0.001);
         $this->assertEqualsWithDelta(120.00, $this->unilevelTotal($order), 0.001);
-        $this->assertEqualsWithDelta(214.58, (float) $this->referral($order)->commission_amount, 0.001);
-        $this->assertEqualsWithDelta(334.58, $this->liveTotal($order), 0.001);
+        $this->assertEqualsWithDelta(280.00, (float) $this->referral($order)->commission_amount, 0.001, 'ค่าแนะนำ 300 ถูกจำกัดที่ budget ที่เหลือ 280');
+        $this->assertEqualsWithDelta(400.00, $this->liveTotal($order), 0.001);
     }
 
     // ------------------------------------------------------------------ F5
@@ -264,14 +265,14 @@ class OrderBudgetTest extends MoneyTestCase
 
     // ------------------------------------------------------------------ F7 + binary (2a)
 
-    /** binary ใช้ได้เฉพาะเงินที่ออเดอร์เก็บเข้ากองจริง: กอง 33.46 < ค่าคู่ 40 → ไม่จ่ายคู่จากออเดอร์นี้ */
+    /** binary ใช้ได้เฉพาะเงินที่ออเดอร์เก็บเข้ากองจริง: กอง 40 < ค่าคู่ 45 → ไม่จ่ายคู่จากออเดอร์นี้ */
     public function test_binary_pair_is_limited_by_the_pool_collected(): void
     {
         $this->settings([
             'unilevel_enabled' => ['0', 'boolean'],
             'direct_referral_bonus_enabled' => ['0', 'boolean'],
             'binary_enabled' => ['1', 'boolean'],
-            'binary_pair_commission' => ['40.00', 'decimal'],
+            'binary_pair_commission' => ['45.00', 'decimal'],
             'binary_pair_unit_pv' => ['100', 'decimal'],
             'binary_pairing_type' => ['1:1', 'string'],
             'binary_max_pairs_per_day' => ['10', 'integer'],
@@ -288,10 +289,10 @@ class OrderBudgetTest extends MoneyTestCase
         $this->buyAs($left, $this->product($seller, 100, 100));
         $orderR = $this->buyAs($right, $this->product($seller, 100, 100));
 
-        // กองของออเดอร์ขวา = min(100, 50, 100 − 60 − 6.54) = 33.46
-        $this->assertEqualsWithDelta(33.46, (float) $orderR->fresh()->mlm_commission_total, 0.001);
-        $this->assertSame(0, $this->rows($orderR)->where('type', 'binary_pair')->count(), 'ค่าคู่ 40 เกินกอง 33.46');
-        $this->assertLessThanOrEqual(33.461, $this->liveTotal($orderR));
+        // กองของออเดอร์ขวา = min(100, 50, 100 − GP 60) = 40 (VAT ผู้ซื้อบวกเพิ่ม ไม่หักจากร้าน)
+        $this->assertEqualsWithDelta(40.00, (float) $orderR->fresh()->mlm_commission_total, 0.001);
+        $this->assertSame(0, $this->rows($orderR)->where('type', 'binary_pair')->count(), 'ค่าคู่ 45 เกินกอง 40');
+        $this->assertLessThanOrEqual(40.001, $this->liveTotal($orderR));
     }
 
     protected function binaryChild(MlmMember $parent, string $side): MlmMember
