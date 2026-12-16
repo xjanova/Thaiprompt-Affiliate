@@ -339,6 +339,13 @@ class MobileLineAuthController extends Controller
         $referralShare = app(\App\Services\ReferralShareService::class);
         $sponsor = $referralShare->sponsorFromCode($referralCode);
 
+        // 🐛 Fix 2026-12-16: จดผู้ชวนไว้ที่ users.sponsor_id ก่อนต่อสาย แบบเดียวกับสมัครด้วยอีเมลในแอป
+        // (MobileApiController::register) — ถ้าต่อสายรอบนี้ไม่สำเร็จ หน้า "ชวนเพื่อน" จะต่อสายใต้คนที่ชวนจริง
+        // ไม่ใช่ผู้แนะนำตั้งต้น
+        if ($sponsor && $sponsor->user_id && ! $user->sponsor_id && (int) $sponsor->user_id !== (int) $user->id) {
+            $user->forceFill(['sponsor_id' => $sponsor->user_id])->save();
+        }
+
         $member = $referralShare->enroll($user, $sponsor);
 
         if (! $member) {

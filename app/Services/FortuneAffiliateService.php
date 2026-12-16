@@ -728,52 +728,66 @@ class FortuneAffiliateService
                 return null;
             }
 
-            // สร้าง MLM member ก่อน (ยังไม่วาง binary — placeNewMember จะจัดการ)
-            // 🐛 Fix 2026-06-12 + 2026-07-24: placement ย้ายไปรวมศูนย์ที่
-            // MlmBinaryService::placeNewMember (fallback BFS หา slot ว่างจริง + retry กัน race)
-            // — เดิม fallback วางใต้ sponsor ตรงๆ ซึ่ง slot อาจเต็ม → ตำแหน่งซ้ำในผัง
-            // 🐛 Fix 2026-12-16: ใช้กติกาความกว้าง/ล้นผังเดียวกับการสมัครหน้าเว็บ
-            // เดิมช่องทางนี้ (แอป, LINE OA, Google, Facebook) วางเป็นลูกตรงเสมอ แม้ตั้งความกว้างไว้
-            // → สมัครช่องทางต่างกันได้ตำแหน่งต่างกัน ทั้งที่ใช้รหัสผู้แนะนำเดียวกัน
-            $placement = $this->unilevelPlacementFor($sponsor);
-
-            $member = MlmMember::create([
-                'user_id' => $user->id,
-                'mlm_plan_id' => $defaultPlan->id,
-                // Unilevel structure (ตำแหน่งในผัง — อาจล้นลงไปใต้คนในสายของผู้แนะนำ)
-                'unilevel_sponsor_id' => $placement['sponsor_id'],
-                'unilevel_level' => $placement['level'],
-                'unilevel_path' => $placement['path'],
-                'original_sponsor_id' => $sponsor->id,
-                // Binary sponsor (ตำแหน่ง parent/position จะถูกวางโดย placeNewMember)
-                'binary_sponsor_id' => $sponsor->id,
-                // Status
-                'status' => 'active',
-                'joined_at' => now(),
-                'member_code' => MlmMember::generateMemberCode(),
-                'is_qualified' => true,
-            ]);
-
-            // Update sponsor stats
-            $sponsor->increment('total_direct_referrals');
-
             // ผู้ใช้ยังไม่มีผู้แนะนำ → จดผู้แนะนำ (user id) แบบเดียวกับการสมัครหน้าเว็บ
-            if (! $user->sponsor_id && $sponsor->user_id) {
+            // 🐛 Fix 2026-12-16: จดไว้ก่อนเปิด transaction — ถ้าการสร้างสมาชิกล้มแล้วย้อนกลับ
+            // การต่อสายรอบหลัง (ReferralShareService::ensureCodeFor) ยังรู้ว่าใครชวนมา ไม่ตกไปผู้แนะนำตั้งต้น
+            if (! $user->sponsor_id && $sponsor->user_id && (int) $sponsor->user_id !== (int) $user->id) {
                 $user->forceFill(['sponsor_id' => $sponsor->user_id])->save();
             }
 
-            // วาง binary ผ่านศูนย์กลาง (อัพเดทสถิติ parent/upline ให้ครบในตัว)
-            $placementResult = app(MlmBinaryService::class)->placeNewMember($member, $sponsor);
+            // 🐛 Fix 2026-12-16: สร้างสมาชิก + สถิติผู้แนะนำ + วางผังไบนารี + กระเป๋าเงิน ใน transaction เดียว
+            // เดิมสร้างแถวสมาชิกก่อนแล้วค่อยทำส่วนที่เหลือ ถ้าล้มกลางทางจะเหลือสมาชิกครึ่งๆ กลางๆ
+            // (ไม่อยู่ในผังไบนารี / ผู้แนะนำไม่ได้นับ) และเรียกซ้ำก็ไม่ซ่อม เพราะเจอแถวเดิมแล้วคืนเลย
+            [$member, $placementResult] = DB::transaction(function () use ($user, $sponsor, $defaultPlan) {
+                // สร้าง MLM member ก่อน (ยังไม่วาง binary — placeNewMember จะจัดการ)
+                // 🐛 Fix 2026-06-12 + 2026-07-24: placement ย้ายไปรวมศูนย์ที่
+                // MlmBinaryService::placeNewMember (fallback BFS หา slot ว่างจริง + retry กัน race)
+                // — เดิม fallback วางใต้ sponsor ตรงๆ ซึ่ง slot อาจเต็ม → ตำแหน่งซ้ำในผัง
+                // 🐛 Fix 2026-12-16: ใช้กติกาความกว้าง/ล้นผังเดียวกับการสมัครหน้าเว็บ
+                // เดิมช่องทางนี้ (แอป, LINE OA, Google, Facebook) วางเป็นลูกตรงเสมอ แม้ตั้งความกว้างไว้
+                // → สมัครช่องทางต่างกันได้ตำแหน่งต่างกัน ทั้งที่ใช้รหัสผู้แนะนำเดียวกัน
+                $placement = $this->unilevelPlacementFor($sponsor);
 
-            if (! $placementResult) {
-                Log::warning('Fortune Affiliate: วาง binary ไม่สำเร็จ (member ยังอยู่ใน unilevel ปกติ)', [
-                    'member_id' => $member->id,
-                    'sponsor_id' => $sponsor->id,
+                $member = MlmMember::create([
+                    'user_id' => $user->id,
+                    'mlm_plan_id' => $defaultPlan->id,
+                    // Unilevel structure (ตำแหน่งในผัง — อาจล้นลงไปใต้คนในสายของผู้แนะนำ)
+                    'unilevel_sponsor_id' => $placement['sponsor_id'],
+                    'unilevel_level' => $placement['level'],
+                    'unilevel_path' => $placement['path'],
+                    'original_sponsor_id' => $sponsor->id,
+                    // Binary sponsor (ตำแหน่ง parent/position จะถูกวางโดย placeNewMember)
+                    'binary_sponsor_id' => $sponsor->id,
+                    // Status
+                    'status' => 'active',
+                    'joined_at' => now(),
+                    'member_code' => MlmMember::generateMemberCode(),
+                    'is_qualified' => true,
                 ]);
-            }
 
-            // สร้าง Wallet รอไว้รับคอมมิชชั่นทันที
-            $this->ensureWalletExists($user);
+                // Update sponsor stats
+                $sponsor->increment('total_direct_referrals');
+
+                // วาง binary ผ่านศูนย์กลาง (อัพเดทสถิติ parent/upline ให้ครบในตัว)
+                // 🐛 Fix 2026-12-16: เคารพค่า binary_auto_place_on_register แบบเดียวกับการสมัครหน้าเว็บ
+                // เดิมหน้าเว็บอ่านค่านี้ แต่ช่องทางแอป/LINE/Google/Facebook วางผังไบนารีเสมอ
+                $placementResult = null;
+                if (\App\Models\MlmGlobalSetting::get('binary_auto_place_on_register', true)) {
+                    $placementResult = app(MlmBinaryService::class)->placeNewMember($member, $sponsor);
+
+                    if (! $placementResult) {
+                        Log::warning('Fortune Affiliate: วาง binary ไม่สำเร็จ (member ยังอยู่ใน unilevel ปกติ)', [
+                            'member_id' => $member->id,
+                            'sponsor_id' => $sponsor->id,
+                        ]);
+                    }
+                }
+
+                // สร้าง Wallet รอไว้รับคอมมิชชั่นทันที
+                $this->ensureWalletExists($user);
+
+                return [$member, $placementResult];
+            });
 
             Log::info('Fortune Affiliate: enroll ใต้ sponsor สำเร็จ', [
                 'member_id' => $member->id,
@@ -783,6 +797,21 @@ class FortuneAffiliateService
             ]);
 
             return $member;
+
+        } catch (UniqueConstraintViolationException $e) {
+            // อีกคำขอของ user เดียวกัน (กดซ้ำ / เปิดสองเครื่อง) สร้างสมาชิกไปก่อนแล้ว → คืนแถวนั้น ไม่ใช่ล้มเหลว
+            $existing = MlmMember::where('user_id', $user->id)->first();
+            if ($existing) {
+                return $existing;
+            }
+
+            Log::error('Fortune Affiliate: enroll ใต้ sponsor ล้มเหลว', [
+                'user_id' => $user->id,
+                'sponsor_id' => $sponsor->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return null;
 
         } catch (\Exception $e) {
             Log::error('Fortune Affiliate: enroll ใต้ sponsor ล้มเหลว', [
