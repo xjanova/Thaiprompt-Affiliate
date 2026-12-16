@@ -799,8 +799,10 @@ class StrategyAdvisor
             }
         }
 
-        // 11) VAT
-        if (! $in['vat_registered']) {
+        // 11) VAT — เปิด VAT ผู้ซื้อ (ค่าเริ่มต้น): ลูกค้าจ่ายเพิ่มตอนชำระ ไม่หักจากเงินร้าน → ไม่ต้องเผื่อ VAT ในราคา
+        if ($this->engine->buyerVatEnabled()) {
+            $rec[] = 'VAT '.$this->fmt($this->engine->buyerVatRate()).'% ลูกค้าจ่ายเพิ่มตอนชำระเงิน และแพลตฟอร์มเป็นผู้นำส่ง ไม่หักจากเงินร้าน ไม่ว่าร้านจะจด VAT หรือไม่ — ตั้งราคาสินค้าโดยไม่ต้องบวก VAT เอง';
+        } elseif (! $in['vat_registered']) {
             $rec[] = 'ร้านยังไม่ได้จดทะเบียน VAT จึงไม่ถูกหัก VAT — ถ้ารายได้ทั้งปีเกิน '.number_format(self::VAT_REGISTRATION_THRESHOLD).' บาท ต้องจด VAT และระบบจะถอด VAT 7/107 ออกจากราคา ควรเผื่อราคาไว้ล่วงหน้า';
         }
 

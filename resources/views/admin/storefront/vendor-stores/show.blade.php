@@ -168,7 +168,7 @@
             @endif
             <div style="{{ $row }}"><span style="color:var(--ink2);">ประเภทธุรกิจ</span><span>{{ $store->business_type === 'company' ? 'นิติบุคคล' : 'บุคคลธรรมดา' }}{{ $store->company_name ? ' · '.$store->company_name : '' }}</span></div>
             @if($store->tax_id)<div style="{{ $row }}"><span style="color:var(--ink2);">เลขผู้เสียภาษี</span><span class="tp-num">{{ $store->tax_id }}</span></div>@endif
-            <div style="{{ $row }}"><span style="color:var(--ink2);">จด VAT</span><span>{{ $store->vat_registered ? 'จดแล้ว (หัก VAT 7/107)' : 'ไม่ได้จด' }}</span></div>
+            <div style="{{ $row }}"><span style="color:var(--ink2);">จด VAT</span><span>{{ $store->vat_registered ? (app(\App\Services\Pricing\PricingEngine::class)->buyerVatEnabled() ? 'จดแล้ว (VAT เก็บจากลูกค้า ไม่หักจากร้าน)' : 'จดแล้ว (หัก VAT 7/107)') : 'ไม่ได้จด' }}</span></div>
             <div style="{{ $row }}"><span style="color:var(--ink2);">แพ็กเกจ</span><span>{{ $store->package?->display_name ?? $store->package?->package_name ?? 'ไม่มี' }}{{ $store->subscription_status ? ' · '.$store->subscription_status : '' }}</span></div>
             @if($store->subscription_expires_at)<div style="{{ $row }}"><span style="color:var(--ink2);">หมดอายุแพ็กเกจ</span><span class="tp-num">{{ $store->subscription_expires_at->format('d/m/Y') }}</span></div>@endif
             <div style="{{ $row }}"><span style="color:var(--ink2);">ติดต่อ</span><span style="text-align:right;">{{ $store->store_phone ?: '-' }}<div style="font-size:11.5px; color:var(--ink2);">{{ $store->store_email }}</div></span></div>

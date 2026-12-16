@@ -74,6 +74,8 @@ class PricingPlannerController extends Controller
             'packages' => $this->safePackages($advisor),
             'formulaSteps' => PricingEngine::formulaStepsTh(),
             'vatRegistered' => $engine->storeVatRegistered($store),
+            // VAT ผู้ซื้อ (> 0 = ลูกค้าจ่าย VAT เพิ่มตอนชำระ ไม่หักจากเงินร้าน)
+            'buyerVatRate' => $engine->buyerVatRate(),
             'mlmEnabled' => $engine->mlmEnabled(),
             'maxPrice' => self::MAX_PRICE,
         ]);
@@ -191,7 +193,8 @@ class PricingPlannerController extends Controller
                 'gp_rate' => (float) $gpInfo['rate'],
                 'pv' => (float) $pvInfo['pv'],
                 'mlm_enabled' => $referralPool,
-                'vat_registered' => $engine->storeVatRegistered($store),
+                // หัก VAT จากเงินร้านเฉพาะโหมดเดิม (ปิด VAT ผู้ซื้อ) — ตรงกับเงินที่แบ่งจริง (OrderDistributionService)
+                'vat_registered' => $engine->sellerVatDeducted($store),
                 'compare_gp_rates' => $this->safePackages($advisor),
             ];
             if (! empty($pvInfo['commission_per_pv'])) {

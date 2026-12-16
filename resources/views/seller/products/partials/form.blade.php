@@ -129,9 +129,11 @@
                     </div>
                     <div class="sv4-well">
                         <span style="font-size:12px; font-weight:700; color:var(--ink2);">🧾 ภาษีมูลค่าเพิ่ม (VAT)</span>
-                        <div style="font-size:15px; font-weight:800; margin-top:6px;">{{ ($vatRegistered ?? false) ? 'ร้านจดทะเบียน VAT' : 'ร้านไม่ได้จด VAT' }}</div>
+                        {{-- เปิด VAT ผู้ซื้อ (ค่าเริ่มต้น) = ลูกค้าจ่าย VAT เพิ่มตอนชำระ ไม่หักจากเงินร้าน --}}
+                        @php($buyerVatPct = rtrim(rtrim(number_format((float) ($buyerVatRate ?? 0), 2), '0'), '.'))
+                        <div style="font-size:15px; font-weight:800; margin-top:6px;">{{ ($buyerVatRate ?? 0) > 0 ? 'ลูกค้าจ่าย VAT เพิ่มตอนชำระ' : (($vatRegistered ?? false) ? 'ร้านจดทะเบียน VAT' : 'ร้านไม่ได้จด VAT') }}</div>
                         <div class="sv4-hint" style="margin-top:2px;">
-                            {{ ($vatRegistered ?? false) ? 'ระบบถอด VAT 7/107 ออกจากยอดขายก่อนโอนให้ร้าน' : 'ไม่หัก VAT จากยอดขาย' }}
+                            {{ ($buyerVatRate ?? 0) > 0 ? 'VAT '.$buyerVatPct.'% บวกบนยอดชำระของลูกค้า แพลตฟอร์มนำส่ง ไม่หักจากเงินที่โอนให้ร้าน' : (($vatRegistered ?? false) ? 'ระบบถอด VAT 7/107 ออกจากยอดขายก่อนโอนให้ร้าน' : 'ไม่หัก VAT จากยอดขาย') }}
                             · <a href="{{ route('seller.store.settings') }}#tax" class="sv4-link">ตั้งค่า</a>
                         </div>
                     </div>

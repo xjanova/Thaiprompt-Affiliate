@@ -56,8 +56,10 @@
         </div>
         <div class="tp-card" style="padding:16px 17px;">
             <span style="font-size:12px; color:var(--ink2); font-weight:700;">🧾 VAT ของร้าน</span>
-            <div style="font-size:17px; font-weight:800; margin-top:8px;">{{ $vatRegistered ? 'จดทะเบียน VAT' : 'ไม่ได้จด VAT' }}</div>
-            <div class="sv4-hint">{{ $vatRegistered ? 'ถอด VAT 7/107 ออกจากยอดขาย' : 'ไม่หัก VAT' }} · <a href="{{ route('seller.store.settings') }}#tax" class="sv4-link">ตั้งค่า</a></div>
+            {{-- เปิด VAT ผู้ซื้อ (ค่าเริ่มต้น) = ลูกค้าจ่าย VAT เพิ่มตอนชำระ ไม่หักจากเงินร้าน ไม่ว่าร้านจะจด VAT หรือไม่ --}}
+            @php($buyerVatPct = rtrim(rtrim(number_format((float) ($buyerVatRate ?? 0), 2), '0'), '.'))
+            <div style="font-size:17px; font-weight:800; margin-top:8px;">{{ ($buyerVatRate ?? 0) > 0 ? 'ลูกค้าจ่าย VAT เพิ่ม' : ($vatRegistered ? 'จดทะเบียน VAT' : 'ไม่ได้จด VAT') }}</div>
+            <div class="sv4-hint">{{ ($buyerVatRate ?? 0) > 0 ? 'VAT '.$buyerVatPct.'% บวกบนยอดชำระของลูกค้า แพลตฟอร์มนำส่ง ไม่หักจากเงินร้าน' : ($vatRegistered ? 'ถอด VAT 7/107 ออกจากยอดขาย' : 'ไม่หัก VAT') }} · <a href="{{ route('seller.store.settings') }}#tax" class="sv4-link">ตั้งค่า</a></div>
         </div>
         <div class="tp-card" style="padding:16px 17px;">
             <span style="font-size:12px; color:var(--ink2); font-weight:700;">⚖️ ราคาคุ้มทุน</span>
