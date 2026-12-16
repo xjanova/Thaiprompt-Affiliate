@@ -196,6 +196,19 @@ class OrderDistributionService
                 $summary['seller_net'] += (float) ($groupResult['net_amount'] ?? 0);
             }
 
+            // VAT ที่ผู้ซื้อจ่ายเพิ่มบนยอดชำระ (orders.tax_amount) → กระเป๋า vat ครั้งเดียวต่อออเดอร์
+            // sub_type vat_collection อยู่ใน DISTRIBUTION_SUB_TYPES → คืนเงินแล้ว RefundService ดึงกลับให้เอง
+            $buyerVat = round(max(0.0, (float) $locked->tax_amount), 2);
+            if ($buyerVat > 0) {
+                $this->revenueService->collectVat($buyerVat, 'Order', (int) $locked->id, [
+                    'order_number' => $locked->order_number,
+                    'source' => 'buyer_vat',
+                    'vat_rate' => (float) $locked->vat_percentage,
+                ]);
+                $summary['vat'] += $buyerVat;
+                $results['platform_collections'][] = ['type' => 'buyer_vat', 'amount' => $buyerVat];
+            }
+
             // ส่วนลดที่แพลตฟอร์มออกเงินจริง (คูปองแพลตฟอร์มเท่านั้น) → รายจ่ายโปรฯ กระเป๋า fee
             // คูปองของร้าน: ร้านรับภาระแล้ว (หักใน order_items.total / ค่าส่งส่วนของร้าน) → ไม่ลงรายจ่ายแพลตฟอร์ม
             $platformDiscount = $discount['platform_expense'];
@@ -265,7 +278,9 @@ class OrderDistributionService
             $opts = [
                 'gp_rate' => $official ? 0.0 : max($engine->minGpRate(), (float) $item->commission_rate),
                 'pv' => 0,
-                'vat_registered' => $official ? $engine->officialShopVatRegistered() : $engine->storeVatRegistered($store),
+                'vat_registered' => $engine->buyerVatEnabled()
+                    ? false
+                    : ($official ? $engine->officialShopVatRegistered() : $engine->storeVatRegistered($store)),
             ];
             $gpSource = 'order_item_snapshot';
         }

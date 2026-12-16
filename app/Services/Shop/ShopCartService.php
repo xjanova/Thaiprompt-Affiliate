@@ -409,7 +409,9 @@ class ShopCartService
     {
         $rider = $group['rider'];
         $codLimit = $this->deliveryFees->maxCodAmount();
-        $riderTotal = $group['subtotal'] + (float) ($rider['fee'] ?? 0);
+        // ไรเดอร์เก็บ total_amount ของออเดอร์ (รวม VAT ผู้ซื้อแล้ว) → เทียบวงเงินด้วยยอดรวม VAT
+        $riderBase = round($group['subtotal'] + (float) ($rider['fee'] ?? 0), 2);
+        $riderTotal = $riderBase + app(PricingEngine::class)->buyerVat($riderBase);
         $cod = ['available' => false, 'reason' => null, 'limit' => round($codLimit, 2)];
 
         if (! $rider['available']) {
@@ -609,17 +611,25 @@ class ShopCartService
             }
         }
 
+        // VAT ผู้ซื้อ: สูตรเดียวกับตอนสั่งซื้อ (ShopCheckoutService) — คิดต่อร้าน เพราะ 1 ร้าน = 1 ออเดอร์
+        $pricing = app(PricingEngine::class);
+        $vatRate = $pricing->buyerVatRate();
+
         $storesOut = [];
         $subtotal = 0.0;
         $shippingTotal = 0.0;
         $discountTotal = 0.0;
+        $vatTotal = 0.0;
         foreach ($groups as $group) {
             $discount = ($coupon && $coupon['group_key'] === $group['key']) ? (float) $coupon['total_discount'] : 0.0;
-            $total = round(max(0.0, $group['subtotal'] + $group['shipping_fee'] - $discount), 2);
+            $taxable = round(max(0.0, $group['subtotal'] + $group['shipping_fee'] - $discount), 2);
+            $vat = $pricing->buyerVat($taxable);
+            $total = round($taxable + $vat, 2);
 
             $subtotal += $group['subtotal'];
             $shippingTotal += $group['shipping_fee'];
             $discountTotal += $discount;
+            $vatTotal += $vat;
 
             $storesOut[] = [
                 'key' => $group['key'],
@@ -631,6 +641,7 @@ class ShopCartService
                 'shipping_fee' => round($group['shipping_fee'], 2),
                 'parcel_fee' => round($group['parcel_fee'], 2),
                 'discount' => round($discount, 2),
+                'vat' => $vat,
                 'total' => $total,
                 'rider' => $group['rider'],
                 'cod' => $group['cod'],
@@ -641,7 +652,9 @@ class ShopCartService
 
         $subtotal = round($subtotal, 2);
         $threshold = (float) ShippingService::DEFAULT_FREE_SHIPPING_THRESHOLD;
-        $grandTotal = round(max(0.0, $subtotal + $shippingTotal - $discountTotal), 2);
+        $vatTotal = round($vatTotal, 2);
+        // รวมจากยอดต่อร้าน (VAT ปัดต่อร้าน) → ตรงกับผลรวม total_amount ของออเดอร์ที่จะสร้างทุกสตางค์
+        $grandTotal = round(array_sum(array_column($storesOut, 'total')), 2);
         // 🪙 ยอดรวมเป็นเหรียญ TPIX โดยประมาณ (แปลงจากยอดบาท) — ยอดเหรียญจริงออกตอนเลือกจ่ายด้วย TPIX
         // ตะกร้าที่มีสินค้า Lazada จ่ายด้วย TPIX ไม่ได้ → ไม่แสดงยอดรวม TPIX
         $hasExternal = $lines->contains(fn ($item) => TpixPriceService::isExternalProduct($item->product ?? null));
@@ -673,6 +686,9 @@ class ShopCartService
                 'subtotal' => $subtotal,
                 'shipping_fee' => round($shippingTotal, 2),
                 'discount' => round($discountTotal, 2),
+                // VAT บวกเพิ่ม (ลูกค้าจ่าย แพลตฟอร์มนำส่ง) — คีย์ใหม่ต่อท้าย แอปรุ่นเก่าที่ไม่อ่านยังได้ grand_total ที่ถูก
+                'vat_rate' => $vatRate,
+                'vat' => $vatTotal,
                 'grand_total' => $grandTotal,
                 'grand_total_tpix' => $grandTotalTpix['price_tpix'],
                 'tpix' => $grandTotalTpix['tpix'],

@@ -412,7 +412,8 @@ class PricingEngineTest extends TestCase
     public function test_product_quote_uses_store_vat_flag_and_product_pv(): void
     {
         $product = $this->product(['price' => 107, 'pv_value' => 5, 'cost_price' => 50], $this->store(['vat_registered' => 1], $this->package(10)));
-        $engine = $this->engine(['mlm:mlm_enabled' => '1', 'mlm:commission_per_pv' => '1']);
+        // โหมดเดิม (ปิด VAT ผู้ซื้อ): ร้านจด VAT → ถอด 7/107 จากเงินร้าน
+        $engine = $this->engine(['mlm:mlm_enabled' => '1', 'mlm:commission_per_pv' => '1', PricingEngine::KEY_BUYER_VAT_ENABLED => '0']);
 
         $b = $engine->quoteProduct($product);
 
@@ -421,6 +422,23 @@ class PricingEngineTest extends TestCase
         $this->assertSame(5.0, $b->referral_pool_amount);
         $this->assertSame(84.3, $b->seller_net);
         $this->assertSame(34.3, $b->profit);
+    }
+
+    public function test_buyer_vat_on_top_does_not_deduct_vat_from_seller(): void
+    {
+        // ค่าเริ่มต้น (เจ้าของสั่ง 2026-12-16): VAT บวกบนยอดผู้ซื้อ → ไม่ถอด VAT จากเงินร้านซ้ำ แม้ร้านจด VAT
+        $product = $this->product(['price' => 107, 'pv_value' => 0], $this->store(['vat_registered' => 1], $this->package(10)));
+        $engine = $this->engine(['mlm:mlm_enabled' => '0']);
+
+        $b = $engine->quoteProduct($product);
+
+        $this->assertTrue($engine->buyerVatEnabled());
+        $this->assertSame(0.0, $b->vat_amount);
+        $this->assertSame(96.3, $b->seller_net);
+        $this->assertSame(7.0, $engine->buyerVatRate());
+        $this->assertSame(8.4, $engine->buyerVat(120.0));
+        $this->assertSame(0.0, $engine->buyerVat(0.0));
+        $this->assertSame(0.0, $this->engine([PricingEngine::KEY_BUYER_VAT_ENABLED => '0'])->buyerVat(120.0));
     }
 
     public function test_formula_steps_are_thai(): void

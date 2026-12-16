@@ -63,6 +63,13 @@ class PricingEngine
 
     public const KEY_OFFICIAL_SHOP_VAT_REGISTERED = 'pricing.official_shop_vat_registered';
 
+    /**
+     * VAT บวกเพิ่มจากยอดของผู้ซื้อ (boolean, ค่าเริ่มต้นเปิด) — เจ้าของสั่ง 2026-12-16
+     * ยอดชำระ = ราคาสินค้า − ส่วนลด + ค่าส่ง + VAT ของยอดนั้น (แพลตฟอร์มเป็นผู้นำส่ง VAT)
+     * เปิดอยู่ = ไม่ถอด VAT 7/107 ออกจากเงินร้านอีก (กันคิด VAT ซ้ำสองรอบ)
+     */
+    public const KEY_BUYER_VAT_ENABLED = 'pricing.buyer_vat_enabled';
+
     /** โปรฯ "GP ฟรีช่วงเปิดตัว" (boolean) — เปิดอยู่ = GP 0% ทุกสินค้า ยกเว้นสินค้าที่แอดมินตั้ง admin_gp_rate ไว้ */
     public const KEY_GP_FREE = 'pricing.gp_free';
 
@@ -421,7 +428,10 @@ class PricingEngine
             'commission_per_pv' => $pvInfo['commission_per_pv'] ?? $this->commissionPerPv(),
             'referral_pool_percent' => $this->referralPoolPercent(),
             'referral_pool_cap_percent' => $this->referralPoolCapPercent(),
-            'vat_registered' => $official ? $this->officialShopVatRegistered() : $this->storeVatRegistered($store),
+            // VAT ผู้ซื้อเปิด → VAT เก็บบนยอดชำระแล้ว ไม่ถอดจากเงินร้านซ้ำ
+            'vat_registered' => $this->buyerVatEnabled()
+                ? false
+                : ($official ? $this->officialShopVatRegistered() : $this->storeVatRegistered($store)),
             'vat_rate' => $this->vatRate(),
             'cost_per_unit' => (is_numeric($cost) && (float) $cost > 0) ? (float) $cost : null,
         ];
@@ -649,6 +659,37 @@ class PricingEngine
         return $this->pct($this->numericSetting(self::KEY_VAT_RATE, self::DEFAULT_VAT_RATE));
     }
 
+    /**
+     * เก็บ VAT บวกเพิ่มจากยอดของผู้ซื้อหรือไม่ (ค่าเริ่มต้น = เปิด)
+     */
+    public function buyerVatEnabled(): bool
+    {
+        return filter_var($this->setting(self::KEY_BUYER_VAT_ENABLED, true), FILTER_VALIDATE_BOOLEAN);
+    }
+
+    /**
+     * อัตรา VAT (%) ที่บวกบนยอดของผู้ซื้อ (ปิดระบบ = 0)
+     */
+    public function buyerVatRate(): float
+    {
+        return $this->buyerVatEnabled() ? $this->vatRate() : 0.0;
+    }
+
+    /**
+     * VAT ที่ผู้ซื้อจ่ายเพิ่ม จากยอดที่ต้องเสียภาษี (ราคาสินค้า − ส่วนลด + ค่าส่ง) ปัดสตางค์
+     *
+     * @example buyerVat(120.0) → 8.40 (VAT 7%)
+     */
+    public function buyerVat(float $taxableAmount): float
+    {
+        $rate = $this->buyerVatRate();
+        if ($rate <= 0 || ! is_finite($taxableAmount) || $taxableAmount <= 0) {
+            return 0.0;
+        }
+
+        return $this->money($taxableAmount * $rate / 100);
+    }
+
     public function referralPoolPercent(): float
     {
         return $this->pct($this->numericSetting(self::KEY_REFERRAL_POOL_PERCENT, self::DEFAULT_REFERRAL_POOL_PERCENT));
@@ -715,7 +756,7 @@ class PricingEngine
         return [
             '1) ยอดขาย = ราคาต่อชิ้น × จำนวน (ราคาที่ลูกค้าเห็น รวม VAT แล้ว)',
             '2) ค่า GP = ยอดขาย × อัตรา GP% (ลำดับ: อัตราที่แอดมินตั้งให้สินค้า → อัตราตามแพ็กเกจร้าน → อัตรามาตรฐาน และไม่ต่ำกว่าอัตราขั้นต่ำ)',
-            '3) VAT = ยอดขาย × 7 ÷ 107 เฉพาะร้านที่จดทะเบียน VAT (ร้านที่ไม่ได้จด ไม่หัก VAT)',
+            '3) VAT 7% ลูกค้าจ่ายเพิ่มบนยอดชำระ (ราคาสินค้า − ส่วนลด + ค่าส่ง) แพลตฟอร์มเป็นผู้นำส่ง ไม่หักจากเงินร้าน',
             '4) ค่าแนะนำ = PV ต่อชิ้น × จำนวน × บาทต่อ PV เฉพาะเมื่อเปิดระบบแนะนำ (ไม่ได้ตั้ง PV = ไม่หัก) และไม่เกินเพดาน % ของยอดขาย',
             '5) ค่าธรรมเนียมรับชำระเงิน = ยอดขาย × อัตรา% (ถ้ามี)',
             '6) ร้านได้รับสุทธิ = ยอดขาย − GP − VAT − ค่าแนะนำ − ค่าธรรมเนียม − เงินคืน/ค่าส่งที่ร้านออกเอง',

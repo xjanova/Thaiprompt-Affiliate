@@ -132,6 +132,9 @@ class OrderDistributionTest extends MoneyTestCase
 
     public function test_vat_is_deducted_only_for_vat_registered_store(): void
     {
+        // โหมดเดิม: ปิด VAT บนยอดลูกค้า → หัก VAT จากร้านที่จด VAT
+        \App\Models\Setting::set(\App\Services\Pricing\PricingEngine::KEY_BUYER_VAT_ENABLED, '0', 'boolean', 'pricing');
+
         $vatSeller = $this->makeSeller(10.0, true);
         $plainSeller = $this->makeSeller(10.0, false);
         $buyer = $this->makeUser('ผู้ซื้อ');
