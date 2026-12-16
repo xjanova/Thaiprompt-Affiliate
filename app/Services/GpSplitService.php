@@ -207,8 +207,9 @@ class GpSplitService
             if ($locked->payment_status !== 'paid' || ! in_array($locked->status, SellerPayoutService::DELIVERED_STATUSES, true)) {
                 return $result + ['reason' => 'not_completed'];
             }
-            // lockForUpdate: อ่านค่าล่าสุดจริง แม้ถูกเรียกใน transaction ของผู้เรียกที่ snapshot เก่า (cron แบ่งไปแล้ว)
-            if (GpSplitPayout::where('order_id', $locked->id)->lockForUpdate()->exists()) {
+            // แถวออเดอร์ถูกล็อกแล้ว → การแบ่งออเดอร์เดียวกันเข้าคิวที่ล็อกนี้ · ไม่ล็อกแถวแบ่ง GP ตรงนี้
+            //    (ไม่เจอแถว = InnoDB ล็อกช่องว่างท้าย index → สองออเดอร์ใหม่พร้อมกัน insert ชนกันเป็น deadlock)
+            if (GpSplitPayout::where('order_id', $locked->id)->exists()) {
                 return $result + ['reason' => 'already_split'];
             }
 
@@ -268,7 +269,8 @@ class GpSplitService
         // ฝ่ายบริหาร/คีย์แมน — แบ่งเท่ากัน เศษสตางค์ตกแพลตฟอร์ม
         $keymen = $config['keymen_user_ids'] === []
             ? collect()
-            : User::whereIn('id', $config['keymen_user_ids'])->orderBy('id')->get(['id']);
+            // withTrashed: คีย์แมนที่ถูกลบยังนับเป็นตัวหาร (ส่วนของเขาไปกระเป๋ากลางผ่าน canReceive) — คนอื่นได้เท่าเดิม
+            : User::withTrashed()->whereIn('id', $config['keymen_user_ids'])->orderBy('id')->get(['id']);
         if ($keymenCents > 0) {
             if ($keymen->isEmpty()) {
                 $central += $keymenCents;

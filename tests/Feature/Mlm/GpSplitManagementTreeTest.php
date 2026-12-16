@@ -125,7 +125,13 @@ class GpSplitManagementTreeTest extends TestCase
         $ceo = User::factory()->create();
         Wallet::create(['user_id' => $ceo->id, 'balance' => 0, 'currency' => 'THB', 'status' => 'locked']);
 
-        $rows = app(GpSplitService::class)->plan($this->buyerOrder(), 100.0, $this->config(['ceo_user_id' => $ceo->id]));
+        $keyman = User::factory()->create();
+
+        // ตั้งคีย์แมนที่รับเงินได้ → แถวกระเป๋ากลางมีเฉพาะส่วนของ CEO
+        $rows = app(GpSplitService::class)->plan($this->buyerOrder(), 100.0, $this->config([
+            'ceo_user_id' => $ceo->id,
+            'keymen_user_ids' => [$keyman->id],
+        ]));
 
         $this->assertEmpty(array_filter($rows, fn ($r) => $r['role'] === GpSplitPayout::ROLE_CEO));
         $central = array_values(array_filter($rows, fn ($r) => $r['role'] === GpSplitPayout::ROLE_CENTRAL));
@@ -139,8 +145,14 @@ class GpSplitManagementTreeTest extends TestCase
     public function test_deleted_upline_user_share_goes_to_central_and_others_still_get_paid(): void
     {
         User::whereKey($this->chain[1]->user_id)->first()->delete(); // soft delete ผู้ใช้ของ upline1
+        $ceo = User::factory()->create();
+        $keyman = User::factory()->create();
 
-        $rows = app(GpSplitService::class)->plan($this->buyerOrder(), 100.0, $this->config());
+        // ตั้ง CEO + คีย์แมนที่รับเงินได้ → แถวกระเป๋ากลางมีเฉพาะส่วนของ upline1
+        $rows = app(GpSplitService::class)->plan($this->buyerOrder(), 100.0, $this->config([
+            'ceo_user_id' => $ceo->id,
+            'keymen_user_ids' => [$keyman->id],
+        ]));
         $mgmt = $this->managementRows($rows);
 
         $this->assertCount(1, $mgmt);
@@ -163,6 +175,21 @@ class GpSplitManagementTreeTest extends TestCase
         $this->assertCount(1, $keymen);
         $this->assertSame($k1->id, $keymen[0]['user_id']);
         $this->assertEqualsWithDelta(10.0, $keymen[0]['amount'], 0.001);
+        $this->assertSumsToGp($rows, 100.0);
+    }
+
+    public function test_deleted_keyman_still_counts_so_the_others_keep_their_equal_share(): void
+    {
+        $k1 = User::factory()->create();
+        $k2 = User::factory()->create();
+        $k2->delete(); // soft delete
+
+        $rows = app(GpSplitService::class)->plan($this->buyerOrder(), 100.0, $this->config(['keymen_user_ids' => [$k1->id, $k2->id]]));
+
+        $keymen = array_values(array_filter($rows, fn ($r) => $r['role'] === GpSplitPayout::ROLE_KEYMAN));
+        $this->assertCount(1, $keymen);
+        $this->assertSame($k1->id, $keymen[0]['user_id']);
+        $this->assertEqualsWithDelta(10.0, $keymen[0]['amount'], 0.001, 'ไม่ใช่ 20.00 จากการหารใหม่');
         $this->assertSumsToGp($rows, 100.0);
     }
 }
