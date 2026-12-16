@@ -191,6 +191,52 @@
                                 ฟรี! ไม่มีค่าใช้จ่าย
                             </div>
 
+                            {{-- คลิปแนะนำการสมัครและการสร้างสายงาน (น้องพร้อม 2 นาที)
+                                 ไฟล์อยู่ใน storage/app/public/videos/signup/ บนเซิร์ฟเวอร์ (ไม่อยู่ใน git)
+                                 เปลี่ยนคลิปได้จาก settings: signup_video_url / signup_video_poster
+                                 วิดีโอโหลดเฉพาะตอนกดดู (preload="none") หน้าสมัครจึงไม่ช้าลง --}}
+                            @php
+                                $signupVideo = (string) (\App\Models\Setting::get('signup_video_url') ?: asset('storage/videos/signup/thaiprompt-signup-team-v1.mp4'));
+                                $signupPoster = (string) (\App\Models\Setting::get('signup_video_poster') ?: asset('storage/videos/signup/signup_poster.jpg'));
+                            @endphp
+                            <div x-data="{ open: false,
+                                           show() { this.open = true; this.$nextTick(() => { const v = this.$refs.vid; if (v) { v.play().catch(() => {}); } }); },
+                                           hide() { const v = this.$refs.vid; if (v) { v.pause(); } this.open = false; } }"
+                                 @keydown.escape.window="open && hide()">
+                                <button type="button" @click="show()"
+                                        class="mt-4 w-full flex items-center gap-3 p-2 pr-4 rounded-2xl bg-white/5 hover:bg-white/10 border border-amber-400/40 hover:border-amber-400 transition text-left group">
+                                    <span class="relative shrink-0 w-14 h-20 rounded-xl overflow-hidden bg-slate-800">
+                                        <img src="{{ $signupPoster }}" alt="" loading="lazy" class="w-full h-full object-cover">
+                                        <span class="absolute inset-0 flex items-center justify-center bg-black/40 group-hover:bg-black/20 transition">
+                                            <i class="fas fa-play text-white text-lg drop-shadow"></i>
+                                        </span>
+                                    </span>
+                                    <span class="flex-1 min-w-0">
+                                        <span class="block text-amber-300 font-semibold text-sm sm:text-base">ดูคลิปแนะนำการสมัคร</span>
+                                        <span class="block text-slate-300 text-xs sm:text-sm">สมัครแล้วสร้างสายงานยังไง · รายได้มาจากไหน (2 นาที)</span>
+                                    </span>
+                                </button>
+
+                                <template x-teleport="body">
+                                    <div x-show="open" x-transition.opacity
+                                         class="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-3"
+                                         @click.self="hide()" role="dialog" aria-modal="true" aria-label="คลิปแนะนำการสมัครสมาชิก">
+                                        <div class="relative">
+                                            <video x-ref="vid" src="{{ $signupVideo }}" poster="{{ $signupPoster }}"
+                                                   preload="none" playsinline controls controlslist="nodownload"
+                                                   class="block rounded-2xl shadow-2xl bg-black w-auto"
+                                                   {{-- ใช้ style ตรงนี้เพราะ public/build ถูก commit ไว้ คลาส arbitrary ใหม่จะไม่ถูก build --}}
+                                                   style="height: min(85vh, 163vw); max-width: 92vw; aspect-ratio: 9 / 16;"></video>
+                                            <button type="button" @click="hide()"
+                                                    class="absolute -top-3 -right-3 w-11 h-11 rounded-full bg-white text-slate-900 shadow-lg flex items-center justify-center hover:bg-amber-400 transition"
+                                                    aria-label="ปิดคลิป">
+                                                <i class="fas fa-times text-lg"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+
                             {{-- Default Sponsor Info --}}
                             @if(!empty($defaultSponsorName) && empty($referralCode))
                             <div class="mt-4 bg-indigo-500/20 border border-indigo-500/30 rounded-xl p-3">
