@@ -23,8 +23,12 @@ jobs:
         env:
           MYSQL_ROOT_PASSWORD: password
           MYSQL_DATABASE: testing
+        # 🐳 (2026-12-16) ไม่ผูกพอร์ต host ตายตัว — runner cluadex ทุก repo ใช้ Docker ตัวเดียวกัน
+        #    `3306:3306` ชนกับ MySQL ของ repo อื่น (run 46166152609: Connection refused 2,767 เคส
+        #    เพราะ container ถูกอีก job ลบกลางทาง) ⇒ ให้ Docker สุ่มพอร์ต host แล้วทุกสเต็ปอ่าน
+        #    `job.services.mysql.ports['3306']` (ใช้ได้เฉพาะ env ระดับสเต็ป ห้ามย้ายไป jobs.<id>.env)
         ports:
-          - 3306:3306
+          - 3306
         options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=3
 
     steps:
@@ -76,13 +80,15 @@ jobs:
         env:
           DB_CONNECTION: mysql
           DB_HOST: 127.0.0.1
-          DB_PORT: 3306
+          DB_PORT: ${{ job.services.mysql.ports['3306'] }}
           DB_DATABASE: testing
           DB_USERNAME: root
           DB_PASSWORD: password
         run: |
           cp .env.testing .env
           sed -i 's/DB_PASSWORD=$/DB_PASSWORD=password/' .env
+          sed -i "s/^DB_PORT=.*/DB_PORT=${DB_PORT}/" .env
+          echo "MySQL service on 127.0.0.1:${DB_PORT}"
           php artisan key:generate
           php artisan config:clear
           php artisan cache:clear
@@ -94,7 +100,7 @@ jobs:
         env:
           DB_CONNECTION: mysql
           DB_HOST: 127.0.0.1
-          DB_PORT: 3306
+          DB_PORT: ${{ job.services.mysql.ports['3306'] }}
           DB_DATABASE: testing
           DB_USERNAME: root
           DB_PASSWORD: password
@@ -114,7 +120,7 @@ jobs:
         env:
           DB_CONNECTION: mysql
           DB_HOST: 127.0.0.1
-          DB_PORT: 3306
+          DB_PORT: ${{ job.services.mysql.ports['3306'] }}
           DB_DATABASE: testing
           DB_USERNAME: root
           DB_PASSWORD: password
@@ -153,7 +159,7 @@ jobs:
           APP_KEY: base64:YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=
           DB_CONNECTION: mysql
           DB_HOST: 127.0.0.1
-          DB_PORT: 3306
+          DB_PORT: ${{ job.services.mysql.ports['3306'] }}
           DB_DATABASE: testing
           DB_USERNAME: root
           DB_PASSWORD: password
