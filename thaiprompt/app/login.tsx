@@ -429,22 +429,6 @@ export default function LoginScreen() {
                       style={styles.referral}
                     />
                   ))}
-                        placeholder="ใส่ถ้ามีเพื่อนชวนมา"
-                        hint="ใช้ตอนสมัครใหม่ด้วย LINE, Facebook หรือ Google"
-                        autoCapitalize="characters"
-                        autoCorrect={false}
-                        />
-                    </View>
-                  ) : (
-                    <Button3D
-                      title="มีรหัสชวนเพื่อน?"
-                      icon="gift"
-                      variant="ghost"
-                      size="sm"
-                      onPress={() => setShowReferral(true)}
-                      style={styles.referral}
-                    />
-                  ))}
               </Card3D>
             </Animated.View>
 
