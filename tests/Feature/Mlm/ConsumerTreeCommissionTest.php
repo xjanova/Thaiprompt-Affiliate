@@ -252,6 +252,36 @@ class ConsumerTreeCommissionTest extends MoneyTestCase
             'ลองใหม่ต้องไม่ลงแถว PV ของผู้ซื้อซ้ำ');
     }
 
+    /**
+     * PV 200 → budget 100 · รอบแรก unilevel ล้ม ค่าแนะนำได้เต็ม 100 (เทียบกับ unilevel 0)
+     * ลองใหม่ต้องเหลือให้ unilevel 0 บาท — รวมแล้วไม่เกิน 100 (เดิม unilevel ได้อีก 24 รวม 124)
+     */
+    public function test_retry_does_not_pay_unilevel_past_what_the_referral_left(): void
+    {
+        $this->settings([
+            'direct_referral_bonus_enabled' => ['1', 'boolean'],
+            'direct_referral_bonus_type' => ['fixed', 'string'],
+            'direct_referral_bonus_amount' => ['100.00', 'decimal'],
+            'direct_referral_bonus_min_order' => ['0', 'decimal'],
+            'direct_referral_bonus_max_per_order' => [null, 'decimal'],
+            'direct_referral_bonus_first_order_only' => ['1', 'boolean'],
+        ]);
+
+        self::$failUnilevelInserts = true;
+        $order = $this->paidOrder(200, 200);
+        self::$failUnilevelInserts = false;
+
+        $this->assertEqualsWithDelta(100.00, $this->amountTo($order, 'S', 'direct_referral'), 0.001);
+
+        $this->artisan('mlm:retry-order-commissions')->assertSuccessful();
+
+        $live = $this->rows($order)->whereNotIn('status', ['cancelled', 'rejected']);
+        $this->assertLessThanOrEqual(100.00 + 0.0001, round((float) $live->sum('commission_amount'), 2));
+        $this->assertEqualsWithDelta(0.0, round((float) $live
+            ->filter(fn ($c) => str_starts_with((string) $c->type, 'unilevel'))->sum('commission_amount'), 2), 0.001);
+        $this->assertSame('retried', MlmCommissionFailure::where('order_id', $order->id)->value('resolution'));
+    }
+
     /** ออเดอร์ที่ถูกยกเลิกก่อนลองใหม่ → ปิดรายการโดยไม่จ่ายคอม */
     public function test_retry_skips_orders_cancelled_meanwhile(): void
     {

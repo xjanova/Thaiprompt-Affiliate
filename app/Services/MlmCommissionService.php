@@ -7,11 +7,14 @@ use App\Models\MlmCommission;
 use App\Models\MlmGlobalSetting;
 use App\Models\MlmMember;
 use App\Models\Order;
+use Illuminate\Database\DetectsConcurrencyErrors;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class MlmCommissionService
 {
+    use DetectsConcurrencyErrors;
+
     /**
      * Track rollup count per member ในแต่ละ transaction
      * เพื่อป้องกันคนเดียวได้ rollup มากเกินไป
@@ -32,8 +35,9 @@ class MlmCommissionService
      * 3. ส่ง excess ไป Pool Bonus แทน admin (rollup_to_pool_enabled)
      *
      * @param  float|null  $poolCollected  เงินที่ออเดอร์เก็บเข้า mlm_pool จริง (audit F7) — null = ใช้ budget จาก PV อย่างเดียว
+     * @param  float|null  $unilevelBudget  เพดาน unilevel ที่ผู้เรียกคิดให้แล้ว (เช่น ลองใหม่หลังค่าแนะนำจ่ายไปแล้ว) — null = คิดจาก PV/เงินเข้ากอง
      */
-    public function calculateCommissionsWithRollup(MlmMember $member, float $pv, string $transactionType = 'purchase', $transactionId = null, bool $disableRollup = false, ?float $poolCollected = null)
+    public function calculateCommissionsWithRollup(MlmMember $member, float $pv, string $transactionType = 'purchase', $transactionId = null, bool $disableRollup = false, ?float $poolCollected = null, ?float $unilevelBudget = null)
     {
         DB::beginTransaction();
 
@@ -75,15 +79,17 @@ class MlmCommissionService
                 $totalCommission = array_sum(array_column($commissions, 'commission_amount'));
 
                 // 🛡️ F7: ออเดอร์ที่รู้ยอดเงินเข้ากองจริง → เพดาน = min(budget จาก PV, เงินที่เก็บได้จริง)
-                $overpayCheck = $poolCollected === null
-                    ? OverpayProtectionService::checkRuntimeOverpay($pv, $totalCommission)
-                    : $this->checkAgainstOrderBudget(OverpayProtectionService::orderBudget($pv, $poolCollected), $totalCommission);
+                $overpayCheck = match (true) {
+                    $unilevelBudget !== null => $this->checkAgainstOrderBudget($unilevelBudget, $totalCommission),
+                    $poolCollected === null => OverpayProtectionService::checkRuntimeOverpay($pv, $totalCommission),
+                    default => $this->checkAgainstOrderBudget(OverpayProtectionService::orderBudget($pv, $poolCollected), $totalCommission),
+                };
 
                 if (! $overpayCheck['allowed']) {
                     // ลดสัดส่วนทุก commission ให้รวมแล้วไม่เกิน cap
                     $ratio = $overpayCheck['ratio'];
                     // ทางเดิม (ไม่รู้เงินเข้ากอง) ratio ถูกปัดปกติ 4 ตำแหน่ง อาจปัดขึ้น → คิดใหม่แบบปัดลง
-                    if ($poolCollected === null && $totalCommission > 0) {
+                    if ($unilevelBudget === null && $poolCollected === null && $totalCommission > 0) {
                         $ratio = floor(min(1.0, (float) $overpayCheck['max_allowed'] / $totalCommission) * 10000) / 10000;
                     }
 
@@ -144,7 +150,17 @@ class MlmCommissionService
             ];
 
         } catch (\Throwable $e) {
-            DB::rollBack();
+            try {
+                DB::rollBack();
+            } catch (\Throwable $rollbackError) {
+                // deadlock: InnoDB ย้อนทั้ง transaction ไปแล้ว savepoint ไม่มีให้ย้อน
+            }
+
+            // deadlock / lock wait → ให้ทั้งการแบ่งเงินของออเดอร์ล้มแล้วลองใหม่ทั้งก้อน (ไม่บันทึกครึ่งๆ กลางๆ)
+            if ($this->causedByConcurrencyError($e)) {
+                throw $e;
+            }
+
             Log::error('Commission calculation error', [
                 'member_id' => $member->id,
                 'error' => $e->getMessage(),
@@ -813,13 +829,29 @@ class MlmCommissionService
 
             // 2. คำนวณ Unilevel + Binary Commission (ถ้ามี PV)
             if ($totalPv > 0) {
+                // ลองใหม่หลังรอบแรกล้ม: ค่าแนะนำของออเดอร์บันทึก (อาจจ่ายไปแล้ว) ตั้งแต่รอบแรกโดยคิดว่า unilevel = 0
+                //    รอบนี้ calculateReferralBonus คืน null (มีแถวแล้ว) จึงไม่ผ่านการเทียบรวมด้านล่าง
+                //    → เพดาน unilevel = budget − ค่าแนะนำที่มีอยู่ ไม่ให้รวมกันเกินเงินของออเดอร์
+                $unilevelBudget = null;
+                if ($result['direct_referral'] === null) {
+                    $existingReferral = (float) MlmCommission::where('source_type', Order::class)
+                        ->where('source_id', $order->id)
+                        ->where('type', 'direct_referral')
+                        ->whereNotIn('status', ['cancelled', 'rejected'])
+                        ->sum('commission_amount');
+                    if ($existingReferral > 0) {
+                        $unilevelBudget = floor(round(max(0.0, $orderBudget - $existingReferral) * 100, 6)) / 100;
+                    }
+                }
+
                 $pvCommissions = $this->calculateCommissionsWithRollup(
                     $buyerMember,
                     $totalPv,
                     'order',
                     $order->id,
                     false,
-                    $poolCollected
+                    $poolCollected,
+                    $unilevelBudget
                 );
 
                 if (! $pvCommissions['success']) {
@@ -892,6 +924,10 @@ class MlmCommissionService
             ]);
 
         } catch (\Throwable $e) {
+            if ($this->causedByConcurrencyError($e)) {
+                throw $e;
+            }
+
             Log::error('Failed to process order commissions', [
                 'order_id' => $order->id,
                 'error' => $e->getMessage(),
@@ -901,6 +937,14 @@ class MlmCommissionService
         }
 
         return $result;
+    }
+
+    /**
+     * deadlock / lock wait timeout — ผู้เรียกควรให้ทั้ง transaction ล้มแล้วลองใหม่ ไม่ใช่บันทึกต่อ
+     */
+    public function isConcurrencyError(\Throwable $e): bool
+    {
+        return $this->causedByConcurrencyError($e);
     }
 
     /**

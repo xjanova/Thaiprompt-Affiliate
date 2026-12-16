@@ -561,6 +561,11 @@ class OrderDistributionService
                 'pv_amount_thb' => $pvData['pv_amount_thb'],
             ];
         } catch (\Throwable $e) {
+            // deadlock: InnoDB ย้อนทั้ง transaction แล้ว → ให้การแบ่งเงินทั้งออเดอร์ล้ม cron ลองใหม่ทั้งก้อน
+            if ($this->mlmCommissionService->isConcurrencyError($e)) {
+                throw $e;
+            }
+
             // คอม MLM ล้มต้องไม่ทำให้เงินผู้ขายไม่ถูกแบ่ง — log ไว้ให้แอดมินตรวจ + จำไว้ลองใหม่
             Log::error('MLM Commission processing failed', [
                 'order_id' => $order->id,
