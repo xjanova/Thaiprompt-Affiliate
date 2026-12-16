@@ -6,6 +6,7 @@ use App\Models\AiBotProfile;
 use App\Models\AiConversation;
 use App\Models\AiMessage;
 use App\Models\User;
+use Illuminate\Support\Facades\Log;
 
 class ConversationManager
 {
@@ -21,8 +22,28 @@ class ConversationManager
         $this->aiService = AiServiceFactory::createFromBot($bot);
 
         // Initialize RAG service if knowledge base is enabled
-        $this->ragService = $bot->enable_knowledge_base ? new RagService : null;
+        // 🩹 (2026-12-16) สร้าง RagService ไม่ได้ (เช่น ไม่มี provider OpenAI สำหรับ embedding)
+        //   ต้องไม่ทำให้แชททั้งหมดล้ม → ตอบต่อแบบไม่มีคลังความรู้ และเขียน log ไว้
+        $this->ragService = null;
+        if ($bot->enable_knowledge_base) {
+            try {
+                $this->ragService = new RagService;
+            } catch (\Throwable $e) {
+                Log::warning('ConversationManager: เปิดคลังความรู้ไม่ได้ ตอบต่อโดยไม่ใช้คลังความรู้', [
+                    'bot_id' => $bot->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
     }
+
+    /**
+     * จำนวนข้อความย้อนหลังสูงสุดที่ส่งให้ AI ต่อครั้ง
+     *
+     * 🩹 (2026-12-16) เดิมคิดจาก context window ของโมเดล (70% / 200 tokens)
+     *   โมเดลใหม่ context 1M tokens → ส่งย้อนหลังได้ ~3,600 ข้อความ ค่าใช้จ่ายโตไม่หยุด
+     */
+    private const MAX_CONTEXT_MESSAGES = 20;
 
     /**
      * เริ่มบทสนทนาใหม่
@@ -78,7 +99,7 @@ class ConversationManager
 
         if (! $response['success']) {
             // บันทึก error
-            $this->aiService->logUsage(
+            $this->safeLogUsage(
                 $conversation,
                 ['messages' => $messages],
                 $response,
@@ -102,7 +123,7 @@ class ConversationManager
         ]);
 
         // บันทึก usage log
-        $this->aiService->logUsage(
+        $this->safeLogUsage(
             $conversation,
             ['messages' => $messages],
             $response,
@@ -112,12 +133,19 @@ class ConversationManager
 
         // Log RAG usage if applicable
         if ($ragResult && ! empty($ragResult['chunks_used']) && $ragResult['chunks_used']->isNotEmpty()) {
-            $this->ragService->logUsage(
-                $conversation,
-                $assistantMessage,
-                $userMessage,
-                $ragResult
-            );
+            try {
+                $this->ragService->logUsage(
+                    $conversation,
+                    $assistantMessage,
+                    $userMessage,
+                    $ragResult
+                );
+            } catch (\Throwable $e) {
+                Log::warning('ConversationManager: บันทึกการใช้คลังความรู้ไม่สำเร็จ', [
+                    'conversation_id' => $conversation->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
         }
 
         return [
@@ -128,6 +156,29 @@ class ConversationManager
             'rag_used' => $ragResult && ! empty($ragResult['context']),
             'rag_chunks' => $ragResult ? $ragResult['stats']['chunks_retrieved'] : 0,
         ];
+    }
+
+    /**
+     * บันทึก usage log โดยไม่ให้ความผิดพลาดของการบันทึกไปขวางการส่งคำตอบให้ลูกค้า
+     *
+     * 🩹 (2026-12-16) การบันทึกเป็นงานเสริม ถ้าพัง (DB/คอลัมน์/สิทธิ์เมธอด) ต้องเขียน log แล้วไปต่อ
+     */
+    private function safeLogUsage(
+        AiConversation $conversation,
+        array $request,
+        array $response,
+        float $responseTimeMs,
+        string $status = 'success',
+        ?string $errorMessage = null
+    ): void {
+        try {
+            $this->aiService->logUsage($conversation, $request, $response, $responseTimeMs, $status, $errorMessage);
+        } catch (\Throwable $e) {
+            Log::warning('ConversationManager: บันทึก AI usage log ไม่สำเร็จ', [
+                'conversation_id' => $conversation->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     /**
@@ -147,6 +198,7 @@ class ConversationManager
 
         // ดึงข้อความล่าสุด (จำกัดจำนวนตาม context_size)
         $contextSize = $options['context_size'] ?? $this->getOptimalContextSize();
+        $contextSize = max(1, min((int) $contextSize, self::MAX_CONTEXT_MESSAGES));
 
         $recentMessages = $conversation->messages()
             ->orderBy('created_at', 'desc')
