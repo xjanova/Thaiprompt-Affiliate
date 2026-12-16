@@ -3,7 +3,13 @@
  */
 
 import { describe, expect, it } from '@jest/globals';
-import { normalizeReferralCode, setPendingReferral, takePendingReferral } from '../referralCode';
+import {
+  normalizeReferralCode,
+  referralBlockMessage,
+  referralFormatError,
+  setPendingReferral,
+  takePendingReferral,
+} from '../referralCode';
 
 describe('normalizeReferralCode', () => {
   it('รับรหัสปกติ และตัดช่องว่างที่ติดมาตอนวาง', () => {
@@ -32,5 +38,41 @@ describe('pending referral', () => {
     setPendingReferral('TP-OLD');
     setPendingReferral('');
     expect(takePendingReferral()).toBeUndefined();
+  });
+});
+
+describe('referralFormatError', () => {
+  it('ไม่ได้ใส่รหัส / รูปแบบถูก = ไม่มีข้อความ', () => {
+    expect(referralFormatError('')).toBeNull();
+    expect(referralFormatError('   ')).toBeNull();
+    expect(referralFormatError(undefined)).toBeNull();
+    expect(referralFormatError('MLM-0001')).toBeNull();
+  });
+
+  it('อักขระที่ใช้ไม่ได้ = บอกให้แก้ (เดิมถูกตัดทิ้งเงียบๆ)', () => {
+    expect(referralFormatError('รหัสไทย')).toContain('ตัวอักษรอังกฤษ');
+    expect(referralFormatError('A'.repeat(31))).not.toBeNull();
+  });
+});
+
+describe('referralBlockMessage', () => {
+  it('รหัสใช้ได้ / ตรวจไม่ได้ (เน็ตหลุด, เซิร์ฟเวอร์รุ่นเก่า) = ไปต่อ', () => {
+    expect(referralBlockMessage({ success: true, data: { valid: true } })).toBeNull();
+    expect(referralBlockMessage({ success: false })).toBeNull();
+    expect(referralBlockMessage(null)).toBeNull();
+  });
+
+  it('สมาชิกถูกระงับ / ไม่พบรหัส = ข้อความจากเซิร์ฟเวอร์', () => {
+    expect(
+      referralBlockMessage({
+        success: true,
+        data: { valid: false, reason: 'blocked', message: 'รหัสแนะนำนี้ใช้สมัครไม่ได้แล้ว ใช้รหัสอื่นหรือเว้นว่างไว้นะ' },
+      })
+    ).toBe('รหัสแนะนำนี้ใช้สมัครไม่ได้แล้ว ใช้รหัสอื่นหรือเว้นว่างไว้นะ');
+  });
+
+  it('ข้อความไม่ใช่ภาษาไทย = ใช้ข้อความในแอปตามเหตุผล', () => {
+    expect(referralBlockMessage({ success: true, data: { valid: false, reason: 'blocked', message: 'blocked' } })).toContain('ใช้สมัครไม่ได้แล้ว');
+    expect(referralBlockMessage({ success: true, data: { valid: false, reason: 'not_found' } })).toContain('ไม่พบรหัส');
   });
 });

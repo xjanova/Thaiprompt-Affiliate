@@ -4,6 +4,7 @@
  */
 
 import { apiDelete, apiGet, apiPost, newIdempotencyKey, type ApiResult, type Pagination } from './client';
+import type { ReferralCheck } from '@/utils/referralCode';
 
 // =====================================================
 // ลบบัญชี (Google Play บังคับ)
@@ -79,6 +80,13 @@ export interface ReferralInfo {
 
 /** GET /profile/referral-code */
 export const getReferralInfo = (): Promise<ApiResult<ReferralInfo>> => apiGet<ReferralInfo>('/profile/referral-code');
+
+/**
+ * POST /referral-codes/check (public) — ตรวจรหัสชวนเพื่อนก่อนสมัครด้วย LINE / Facebook / Google (2026-12-16)
+ * กติกาเดียวกับฟอร์มสมัครด้วยอีเมล · ตอบแค่ใช้ได้หรือไม่ ไม่มีข้อมูลเจ้าของรหัส
+ */
+export const checkReferralCode = (code: string): Promise<ApiResult<ReferralCheck>> =>
+  apiPost<ReferralCheck>('/referral-codes/check', { code }, { fallbackMessage: 'ตรวจรหัสชวนเพื่อนไม่ได้ตอนนี้' });
 
 // =====================================================
 // Push token
