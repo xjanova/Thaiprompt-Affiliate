@@ -9,6 +9,7 @@ use App\Models\PlatformTransaction;
 use App\Models\PlatformWallet;
 use App\Models\Setting;
 use App\Models\User;
+use App\Models\Wallet;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -206,7 +207,8 @@ class GpSplitService
             if ($locked->payment_status !== 'paid' || ! in_array($locked->status, SellerPayoutService::DELIVERED_STATUSES, true)) {
                 return $result + ['reason' => 'not_completed'];
             }
-            if (GpSplitPayout::where('order_id', $locked->id)->exists()) {
+            // lockForUpdate: อ่านค่าล่าสุดจริง แม้ถูกเรียกใน transaction ของผู้เรียกที่ snapshot เก่า (cron แบ่งไปแล้ว)
+            if (GpSplitPayout::where('order_id', $locked->id)->lockForUpdate()->exists()) {
                 return $result + ['reason' => 'already_split'];
             }
 
@@ -255,11 +257,11 @@ class GpSplitService
         // CEO
         $ceo = $config['ceo_user_id'] !== null ? User::find($config['ceo_user_id']) : null;
         if ($ceoCents > 0) {
-            if ($ceo) {
+            if ($ceo && $this->canReceive((int) $ceo->id)) {
                 $rows[] = $this->row(GpSplitPayout::ROLE_CEO, 0, (int) $ceo->id, null, $config['ceo_percent'], $ceoCents);
             } else {
                 $central += $ceoCents;
-                $centralNotes[] = 'ยังไม่ได้ตั้ง CEO';
+                $centralNotes[] = $ceo ? 'กระเป๋า CEO ถูกระงับ' : 'ยังไม่ได้ตั้ง CEO';
             }
         }
 
@@ -276,8 +278,15 @@ class GpSplitService
                 $platformCents += $keymenCents - $each * $keymen->count();
                 $eachPct = round($config['keymen_percent'] / $keymen->count(), 4);
                 foreach ($keymen as $user) {
-                    if ($each > 0) {
+                    if ($each <= 0) {
+                        continue;
+                    }
+                    if ($this->canReceive((int) $user->id)) {
                         $rows[] = $this->row(GpSplitPayout::ROLE_KEYMAN, 0, (int) $user->id, null, $eachPct, $each);
+                    } else {
+                        // ส่วนของคนที่รับเงินไม่ได้ → กระเป๋ากลาง (คนอื่นได้เท่าเดิม ไม่ใช่หารใหม่)
+                        $central += $each;
+                        $centralNotes[] = 'กระเป๋าฝ่ายบริหารถูกระงับ';
                     }
                 }
             }
@@ -287,27 +296,33 @@ class GpSplitService
         if ($mgmtCents > 0) {
             $paidMgmt = 0;
             $member = MlmMember::where('user_id', $order->user_id)->first();
+            // ชั้นที่ N = upline คนที่ N ของผู้ซื้อ (ชั้น 1 = ผู้แนะนำตรงในผัง) — นับตามเลขชั้น ไม่ใช่ลำดับในตาราง
+            // 🐛 Fix 2026-12-16: เดิมเลื่อนขึ้นหนึ่งคนต่อแถว → ตารางที่ข้ามชั้น (เช่น [1, 3]) จ่ายชั้น 3 ให้ upline คนที่ 2
             $sponsor = $member?->sponsor;
+            $depth = 1;
             // % ต่อชั้นคือ "สัดส่วน" ของก้อนค่าบริหารสายงาน (หารด้วยผลรวม) → ทุกชั้นมีคน = จ่ายครบก้อน
             // เข้ากระเป๋ากลางเฉพาะชั้นที่ไม่มีคน + เศษสตางค์ (เจ้าของสั่ง ข้อ 3)
             $weightSum = array_sum(array_column($config['management_levels'], 'percentage'));
 
             foreach ($config['management_levels'] as $levelRow) {
+                $level = (int) $levelRow['level'];
+                while ($sponsor && $depth < $level) {
+                    $sponsor = $sponsor->sponsor;
+                    $depth++;
+                }
+                $upline = $depth === $level ? $sponsor : null;
+
                 $levelCents = $weightSum > 0
                     ? (int) floor($mgmtCents * (float) $levelRow['percentage'] / $weightSum + 1e-9)
                     : 0;
                 if ($levelCents <= 0) {
-                    $sponsor = $sponsor?->sponsor;
-
                     continue;
                 }
 
-                if ($sponsor && $sponsor->status === 'active' && $sponsor->user_id) {
-                    $rows[] = $this->row(GpSplitPayout::ROLE_MANAGEMENT, (int) $levelRow['level'], (int) $sponsor->user_id, (int) $sponsor->id, (float) $levelRow['percentage'], $levelCents);
+                if ($upline && $upline->status === 'active' && $upline->user_id && $this->canReceive((int) $upline->user_id)) {
+                    $rows[] = $this->row(GpSplitPayout::ROLE_MANAGEMENT, $level, (int) $upline->user_id, (int) $upline->id, (float) $levelRow['percentage'], $levelCents);
                     $paidMgmt += $levelCents;
                 }
-
-                $sponsor = $sponsor?->sponsor;
             }
 
             $mgmtLeft = $mgmtCents - $paidMgmt;
@@ -323,6 +338,24 @@ class GpSplitService
         }
 
         return $rows;
+    }
+
+    /**
+     * ผู้รับเงินได้จริงไหม — ผู้ใช้ยังอยู่ (ไม่ถูกลบ) และกระเป๋าไม่ถูกระงับ
+     *
+     * 🐛 Fix 2026-12-16: เดิมเช็คแค่ว่ามี user → ผู้รับที่ถูกลบ/กระเป๋าถูกระงับทำ deposit ล้ม
+     * ทั้งออเดอร์ rollback แล้ว cron ลองซ้ำทุก 10 นาทีไม่จบ (ทั้งผังบริหารของสายนั้นไม่ได้เงินเลย)
+     * ล็อกชั่วคราว (locked_until) ไม่นับ — เดี๋ยวก็ปลด รอ cron แบ่งรอบถัดไป
+     */
+    private function canReceive(int $userId): bool
+    {
+        if (! User::whereKey($userId)->exists()) {
+            return false;
+        }
+
+        $walletStatus = Wallet::where('user_id', $userId)->value('status');
+
+        return $walletStatus === null || $walletStatus === 'active';
     }
 
     /**
