@@ -200,6 +200,20 @@ class SignupPlacementTest extends TestCase
         $this->assertSame($kid1->id, (int) $web->unilevel_sponsor_id, 'เติมคนแรกในชั้นก่อน (BFS)');
     }
 
+    public function test_app_signup_enrolls_without_a_default_plan_flag_and_records_the_sponsor(): void
+    {
+        $this->plan->forceFill(['is_default' => false])->save();
+        $sponsor = $this->makeMember('MLMSPON0006');
+
+        $appUser = User::factory()->create(['sponsor_id' => null]);
+        $member = app(ReferralShareService::class)->enroll($appUser, $sponsor->fresh());
+
+        $this->assertNotNull($member, 'แผนที่เปิดอยู่ใช้แทนแผน default ได้ เหมือนหน้าเว็บ');
+        $this->assertSame($this->plan->id, (int) $member->mlm_plan_id);
+        $this->assertSame($sponsor->id, (int) $member->original_sponsor_id);
+        $this->assertSame($sponsor->user_id, (int) $appUser->fresh()->sponsor_id);
+    }
+
     public function test_line_login_drops_a_stale_referral_code_from_an_earlier_link(): void
     {
         LineOaSetting::create([

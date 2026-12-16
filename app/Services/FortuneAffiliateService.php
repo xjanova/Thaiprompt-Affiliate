@@ -717,10 +717,13 @@ class FortuneAffiliateService
                 return $existing;
             }
 
-            // หา default MLM plan
-            $defaultPlan = MlmPlan::where('is_default', true)->first();
+            // หา default MLM plan → ไม่มีให้ใช้แผนที่เปิดอยู่ → แผนแรก (เดียวกับการสมัครหน้าเว็บ)
+            // 🐛 Fix 2026-12-16: เดิมไม่มีแผนที่ติด is_default → ข้ามการต่อสายเงียบๆ ทั้งที่เว็บต่อสายได้
+            $defaultPlan = MlmPlan::where('is_default', true)->first()
+                ?? MlmPlan::where('is_active', true)->orderBy('id')->first()
+                ?? MlmPlan::orderBy('id')->first();
             if (! $defaultPlan) {
-                Log::warning('Fortune Affiliate: ไม่พบ default MLM plan — ข้าม MLM enrollment');
+                Log::warning('Fortune Affiliate: ไม่พบ MLM plan — ข้าม MLM enrollment');
 
                 return null;
             }
@@ -753,6 +756,11 @@ class FortuneAffiliateService
 
             // Update sponsor stats
             $sponsor->increment('total_direct_referrals');
+
+            // ผู้ใช้ยังไม่มีผู้แนะนำ → จดผู้แนะนำ (user id) แบบเดียวกับการสมัครหน้าเว็บ
+            if (! $user->sponsor_id && $sponsor->user_id) {
+                $user->forceFill(['sponsor_id' => $sponsor->user_id])->save();
+            }
 
             // วาง binary ผ่านศูนย์กลาง (อัพเดทสถิติ parent/upline ให้ครบในตัว)
             $placementResult = app(MlmBinaryService::class)->placeNewMember($member, $sponsor);
