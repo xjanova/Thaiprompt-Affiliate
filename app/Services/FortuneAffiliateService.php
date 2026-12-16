@@ -674,6 +674,33 @@ class FortuneAffiliateService
     }
 
     /**
+     * ตำแหน่งในผัง unilevel ใต้ผู้แนะนำ ตามกติกาความกว้าง/ล้นผัง (MlmUnilevelService)
+     * หาไม่ได้ (ปิดการล้นผังและผู้แนะนำเต็ม) → เป็นลูกตรงของผู้แนะนำ เหมือนหน้าเว็บ
+     *
+     * @return array{sponsor_id: int, level: int, path: string}
+     */
+    protected function unilevelPlacementFor(MlmMember $sponsor): array
+    {
+        try {
+            $placement = app(MlmUnilevelService::class)->findUnilevelPlacement($sponsor);
+            if (is_array($placement) && isset($placement['sponsor_id'])) {
+                return $placement;
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Fortune Affiliate: หาตำแหน่ง unilevel ไม่สำเร็จ — วางเป็นลูกตรงของผู้แนะนำ', [
+                'sponsor_id' => $sponsor->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
+        return [
+            'sponsor_id' => $sponsor->id,
+            'level' => $sponsor->unilevel_level + 1,
+            'path' => $sponsor->unilevel_path.'/'.$sponsor->id,
+        ];
+    }
+
+    /**
      * ต่อสายงาน: สร้าง MlmMember ให้ $user ใต้ $sponsor ที่ระบุ
      *
      * แกนกลางที่ใช้ร่วมกันระหว่าง auto-register (LINE/FB flow ด้านบน) และ
@@ -702,13 +729,18 @@ class FortuneAffiliateService
             // 🐛 Fix 2026-06-12 + 2026-07-24: placement ย้ายไปรวมศูนย์ที่
             // MlmBinaryService::placeNewMember (fallback BFS หา slot ว่างจริง + retry กัน race)
             // — เดิม fallback วางใต้ sponsor ตรงๆ ซึ่ง slot อาจเต็ม → ตำแหน่งซ้ำในผัง
+            // 🐛 Fix 2026-12-16: ใช้กติกาความกว้าง/ล้นผังเดียวกับการสมัครหน้าเว็บ
+            // เดิมช่องทางนี้ (แอป, LINE OA, Google, Facebook) วางเป็นลูกตรงเสมอ แม้ตั้งความกว้างไว้
+            // → สมัครช่องทางต่างกันได้ตำแหน่งต่างกัน ทั้งที่ใช้รหัสผู้แนะนำเดียวกัน
+            $placement = $this->unilevelPlacementFor($sponsor);
+
             $member = MlmMember::create([
                 'user_id' => $user->id,
                 'mlm_plan_id' => $defaultPlan->id,
-                // Unilevel structure
-                'unilevel_sponsor_id' => $sponsor->id,
-                'unilevel_level' => $sponsor->unilevel_level + 1,
-                'unilevel_path' => $sponsor->unilevel_path.'/'.$sponsor->id,
+                // Unilevel structure (ตำแหน่งในผัง — อาจล้นลงไปใต้คนในสายของผู้แนะนำ)
+                'unilevel_sponsor_id' => $placement['sponsor_id'],
+                'unilevel_level' => $placement['level'],
+                'unilevel_path' => $placement['path'],
                 'original_sponsor_id' => $sponsor->id,
                 // Binary sponsor (ตำแหน่ง parent/position จะถูกวางโดย placeNewMember)
                 'binary_sponsor_id' => $sponsor->id,
