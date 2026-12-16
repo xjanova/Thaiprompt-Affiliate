@@ -21,8 +21,9 @@ use Illuminate\Support\Facades\Log;
  *  - CEO 10% → กระเป๋าเงินของผู้ใช้ที่ตั้งไว้ (gp_split.ceo_user_id)
  *  - ฝ่ายบริหาร/คีย์แมน 20% → แบ่งเท่ากันทุกคนใน gp_split.keymen_user_ids
  *  - ค่าบริหารสายงาน 50% → ผังบริหารสายงาน (unilevel ตามสายผู้แนะนำของผู้ซื้อ ไม่เกิน 20 ชั้น)
- *    % ต่อชั้นตั้งที่ gp_split.management_levels (เป็น % ของก้อน 50% — แยกจากผังบริโภคที่คิดจาก PV)
- * เงินที่ไม่มีผู้รับ (ไม่ได้ตั้ง CEO/คีย์แมน, ชั้นไม่มีคน, % ชั้นรวมไม่ถึง 100) → คืนแพลตฟอร์มโดยย้ายไปกระเป๋ากลาง (gp_central)
+ *    สัดส่วนต่อชั้นตั้งที่ gp_split.management_levels (หารด้วยผลรวม → ทุกชั้นมีคน = จ่ายครบก้อน 50%
+ *    แยกจากผังบริโภคที่คิดจาก PV)
+ * เงินที่ไม่มีผู้รับ (ไม่ได้ตั้ง CEO/คีย์แมน, ชั้นไม่มีคน) → คืนแพลตฟอร์มโดยย้ายไปกระเป๋ากลาง (gp_central)
  *
  * กันจ่ายเกิน: คิดเป็นสตางค์ (จำนวนเต็ม) ทุกส่วนปัดลง เศษตกแพลตฟอร์ม → ผลรวมทุกก้อน = GP พอดีเสมอ
  * กันจ่ายซ้ำ: lock แถวออเดอร์ + มีแถว gp_split_payouts ของออเดอร์แล้ว = ข้าม
@@ -112,9 +113,9 @@ class GpSplitService
         if (count($levels) > self::MAX_LEVELS) {
             $errors[] = 'ผังบริหารสายงานตั้งได้ไม่เกิน '.self::MAX_LEVELS.' ชั้น';
         }
-        $levelSum = round(array_sum(array_column($levels, 'percentage')), 4);
-        if ($levelSum > 100.0001) {
-            $errors[] = '% ของทุกชั้นในผังบริหารสายงานรวมกันต้องไม่เกิน 100% (ตอนนี้ '.self::fmt($levelSum).'%) เพื่อไม่ให้จ่ายเกิน';
+        // % ต่อชั้นเป็นสัดส่วน (ระบบหารด้วยผลรวมเอง) จึงไม่จ่ายเกินก้อนไม่ว่ารวมเท่าไร
+        if ($levels !== [] && array_sum(array_column($levels, 'percentage')) <= 0) {
+            $errors[] = 'ผังบริหารสายงานต้องมีอย่างน้อย 1 ชั้นที่มากกว่า 0';
         }
 
         return $errors;
@@ -287,9 +288,14 @@ class GpSplitService
             $paidMgmt = 0;
             $member = MlmMember::where('user_id', $order->user_id)->first();
             $sponsor = $member?->sponsor;
+            // % ต่อชั้นคือ "สัดส่วน" ของก้อนค่าบริหารสายงาน (หารด้วยผลรวม) → ทุกชั้นมีคน = จ่ายครบก้อน
+            // เข้ากระเป๋ากลางเฉพาะชั้นที่ไม่มีคน + เศษสตางค์ (เจ้าของสั่ง ข้อ 3)
+            $weightSum = array_sum(array_column($config['management_levels'], 'percentage'));
 
             foreach ($config['management_levels'] as $levelRow) {
-                $levelCents = $share((float) $levelRow['percentage'], $mgmtCents);
+                $levelCents = $weightSum > 0
+                    ? (int) floor($mgmtCents * (float) $levelRow['percentage'] / $weightSum + 1e-9)
+                    : 0;
                 if ($levelCents <= 0) {
                     $sponsor = $sponsor?->sponsor;
 
@@ -451,12 +457,19 @@ class GpSplitService
             ->whereNotExists(function ($q) {
                 $q->select(DB::raw(1))->from('gp_split_payouts')->whereColumn('gp_split_payouts.order_id', 'platform_transactions.source_id');
             })
+            // กรองออเดอร์ที่ส่งสำเร็จ + ชำระแล้วก่อน limit — ไม่ให้ออเดอร์ที่ยังไม่ส่ง/คืนเงินแล้ว กินโควตาทุกรอบ
+            ->whereExists(function ($q) {
+                $q->select(DB::raw(1))->from('orders')
+                    ->whereColumn('orders.id', 'platform_transactions.source_id')
+                    ->whereIn('orders.status', SellerPayoutService::DELIVERED_STATUSES)
+                    ->where('orders.payment_status', 'paid');
+            })
             ->distinct()
             ->orderBy('source_id')
             ->limit($limit)
             ->pluck('source_id');
 
-        foreach (Order::whereIn('id', $orderIds)->whereIn('status', SellerPayoutService::DELIVERED_STATUSES)->where('payment_status', 'paid')->get() as $order) {
+        foreach (Order::whereIn('id', $orderIds)->get() as $order) {
             try {
                 if (($this->splitOrder($order)['status'] ?? '') === 'split') {
                     $done++;

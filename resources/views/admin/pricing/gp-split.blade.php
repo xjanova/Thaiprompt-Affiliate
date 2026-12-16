@@ -135,9 +135,9 @@
 
         {{-- ผังบริหารสายงาน --}}
         <div class="tp-card" style="padding:20px;">
-            <div class="tp-section-h" style="margin-bottom:6px;"><i class="fas fa-sitemap" style="color:var(--accent2);"></i> ผังบริหารสายงาน (% ของก้อนค่าบริหารสายงาน ต่อชั้น)</div>
+            <div class="tp-section-h" style="margin-bottom:6px;"><i class="fas fa-sitemap" style="color:var(--accent2);"></i> ผังบริหารสายงาน (สัดส่วนต่อชั้น)</div>
             <div style="font-size:12px; color:var(--ink2); margin-bottom:14px;">
-                ไล่จากผู้แนะนำของผู้ซื้อขึ้นไปทีละชั้น ไม่เกิน {{ $maxLevels }} ชั้น · รวมทุกชั้นต้องไม่เกิน 100% · ชั้นที่ไม่มีคน หรือ % ที่เหลือ → กระเป๋ากลาง
+                ไล่จากผู้แนะนำของผู้ซื้อขึ้นไปทีละชั้น ไม่เกิน {{ $maxLevels }} ชั้น · ระบบแบ่งก้อนค่าบริหารสายงานตามสัดส่วนนี้ (หารด้วยผลรวม) ทุกชั้นมีคน = จ่ายครบก้อน · ชั้นที่ไม่มีคน → กระเป๋ากลาง
             </div>
             <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(120px, 1fr)); gap:10px;">
                 <template x-for="(v, i) in levels" :key="i">
@@ -147,16 +147,16 @@
                     </div>
                 </template>
             </div>
-            <div style="margin-top:10px; font-size:13px; font-weight:700;" :style="levelsSum() <= 100.0001 ? 'color:var(--tp-ok, #4f9e7e)' : 'color:var(--tp-bad, #d9534f)'">
-                รวมทุกชั้น <span x-text="fmt(levelsSum())"></span>% · เข้ากระเป๋ากลางอย่างน้อย <span x-text="fmt(Math.max(0, 100 - levelsSum()))"></span>%
+            <div style="margin-top:10px; font-size:13px; font-weight:700;" :style="levelsSum() > 0 ? 'color:var(--tp-ok, #4f9e7e)' : 'color:var(--tp-bad, #d9534f)'">
+                ผลรวมสัดส่วน <span x-text="fmt(levelsSum())"></span> · ชั้น 1 ได้ <span x-text="fmt(levelsSum() > 0 ? (levels[0] || 0) * 100 / levelsSum() : 0)"></span>% ของก้อน
             </div>
             <div style="margin-top:6px; font-size:12px; color:var(--ink2);">
-                ตัวอย่าง GP 100 บาท: ค่าบริหารสายงาน <span x-text="fmt(parts.management_percent || 0)"></span> บาท → ชั้น 1 ได้ <span x-text="fmt((parts.management_percent || 0) * (levels[0] || 0) / 100)"></span> บาท
+                ตัวอย่าง GP 100 บาท: ค่าบริหารสายงาน <span x-text="fmt(parts.management_percent || 0)"></span> บาท → ชั้น 1 ได้ <span x-text="fmt(levelsSum() > 0 ? (parts.management_percent || 0) * (levels[0] || 0) / levelsSum() : 0)"></span> บาท
             </div>
         </div>
 
         <div style="position:sticky; bottom:12px; z-index:20;">
-            <button type="submit" class="tp-btn tp-btn-primary" style="min-height:48px; width:100%;" :disabled="Math.abs(partsSum() - 100) >= 0.001 || levelsSum() > 100.0001">
+            <button type="submit" class="tp-btn tp-btn-primary" style="min-height:48px; width:100%;" :disabled="Math.abs(partsSum() - 100) >= 0.001 || levelsSum() <= 0">
                 <i class="fas fa-save"></i> บันทึกการแบ่งค่า GP
             </button>
         </div>

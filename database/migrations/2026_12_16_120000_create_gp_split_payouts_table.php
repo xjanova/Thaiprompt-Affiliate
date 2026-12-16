@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\FortuneTellingSetting;
 use App\Models\MlmGlobalSetting;
 use App\Models\Setting;
 use Illuminate\Database\Migrations\Migration;
@@ -48,11 +49,16 @@ return new class extends Migration
         if (Schema::hasTable('settings') && Setting::where('key', 'gp_split.management_levels')->doesntExist()) {
             $levels = [];
             try {
+                // ผังบริโภคเก็บ unilevel_levels เป็น [{level, percentage}] (array หรือ JSON string)
                 $current = MlmGlobalSetting::get('unilevel_levels', []);
-                foreach ((array) $current as $row) {
-                    if (is_array($row) && isset($row['level'], $row['percentage'])) {
-                        $levels[] = ['level' => (int) $row['level'], 'percentage' => (float) $row['percentage']];
-                    }
+                if (is_string($current)) {
+                    $current = json_decode($current, true);
+                }
+                $levels = $this->rowsToLevels(is_array($current) ? $current : []);
+
+                // ไม่ใช่รูปแบบนั้น (เช่นเก็บเป็นจำนวนชั้น) → ใช้ตัวอ่านกลาง ซึ่งอ่าน unilevel_percentages ด้วย
+                if ($levels === [] && method_exists(FortuneTellingSetting::class, 'resolveUnilevelLevels')) {
+                    $levels = $this->rowsToLevels((array) FortuneTellingSetting::resolveUnilevelLevels());
                 }
             } catch (\Throwable) {
                 $levels = [];
@@ -70,6 +76,24 @@ return new class extends Migration
 
             Setting::set('gp_split.management_levels', json_encode(array_slice($levels, 0, 20)), 'json', 'gp_split');
         }
+    }
+
+    /**
+     * แปลงแถว [{level, percentage}] เป็นรายการชั้นที่ใช้ได้ (ข้ามแถวผิดรูป/ชั้นนอก 1..20)
+     *
+     * @return array<int, array{level: int, percentage: float}>
+     */
+    private function rowsToLevels(array $rows): array
+    {
+        $levels = [];
+        foreach ($rows as $row) {
+            if (is_array($row) && isset($row['level'], $row['percentage']) && is_numeric($row['percentage'])
+                && (int) $row['level'] >= 1 && (int) $row['level'] <= 20) {
+                $levels[] = ['level' => (int) $row['level'], 'percentage' => (float) $row['percentage']];
+            }
+        }
+
+        return $levels;
     }
 
     /**
