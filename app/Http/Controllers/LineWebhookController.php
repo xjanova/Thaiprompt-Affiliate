@@ -214,8 +214,8 @@ class LineWebhookController extends Controller
 
         // Step 2: Use Hybrid Bot (Keyword matching + AI fallback)
         $hybridBot = app(LineHybridBotService::class);
-        $aiBot = AiBotProfile::where('is_active', true)
-            ->first(); // ใช้ bot แรกที่ active
+        // 🩹 (2026-12-16) ใช้เฉพาะบอทของระบบหลัก (แอดมิน/ที่ตั้งใน config) ไม่หยิบบอทของสมาชิก
+        $aiBot = AiBotProfile::mainLineOaBot();
 
         $result = $hybridBot->processMessage($lineUserId, $messageText, $user, $aiBot);
 

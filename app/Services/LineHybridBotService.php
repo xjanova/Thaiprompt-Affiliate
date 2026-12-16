@@ -354,7 +354,9 @@ HELP;
                 throw new \Exception($result['error'] ?? 'AI error');
             }
 
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            // 🩹 (2026-12-16) ดัก \Throwable (ไม่ใช่แค่ \Exception) — Error ของ PHP เคยหลุดออกไป
+            //   ทำให้ webhook ตอบ 500 และลูกค้าไม่ได้แม้แต่ข้อความขออภัย
             Log::error('Hybrid Bot: AI error', [
                 'error' => $e->getMessage(),
                 'line_user_id' => $lineUserId,

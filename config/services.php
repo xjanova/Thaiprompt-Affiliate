@@ -92,6 +92,8 @@ return [
         'channel_access_token' => env('LINE_CHANNEL_ACCESS_TOKEN'),
         'fresh_market_add_friend_url' => env('LINE_FRESH_MARKET_ADD_FRIEND_URL'),
         'thaiprompt_add_friend_url' => env('LINE_THAIPROMPT_ADD_FRIEND_URL'),
+        // บอท AI (ai_bot_profiles.id) ที่ตอบแชทใน LINE OA หลัก — ว่าง = ใช้บอทของแอดมินตัวแรกที่เปิดอยู่
+        'main_ai_bot_id' => env('LINE_MAIN_AI_BOT_ID'),
     ],
 
     /*
