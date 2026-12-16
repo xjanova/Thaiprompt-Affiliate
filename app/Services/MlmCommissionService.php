@@ -143,7 +143,7 @@ class MlmCommissionService
                 'total_amount' => array_sum(array_column($commissions, 'commission_amount')),
             ];
 
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             DB::rollBack();
             Log::error('Commission calculation error', [
                 'member_id' => $member->id,
@@ -241,23 +241,10 @@ class MlmCommissionService
             }
 
             // คำนวณคอมมิชชั่น: PV × เปอร์เซ็นต์ × อัตราแปลง PV→บาท
-            $commissionAmount = ($pv * $percentage) / 100 * $commissionPerPv;
-
-            // แก้ Bug: เพิ่ม rank bonus_multiplier (ถ้า sponsor มี rank ที่มี multiplier)
-            // ตรงกับ logic ใน MlmUnilevelService ที่ใช้ currentRank->bonus_multiplier
-            // แก้ Warning: เพิ่ม cap สำหรับ bonus_multiplier ป้องกันค่าผิดปกติ
-            if ($sponsor->user && $sponsor->user->current_rank_id) {
-                $rank = $sponsor->user->currentRank;
-                if ($rank && $rank->bonus_multiplier) {
-                    $maxMultiplier = (float) MlmGlobalSetting::get('max_rank_bonus_multiplier', 5.0);
-                    $multiplier = min($rank->bonus_multiplier, $maxMultiplier);
-                    $commissionAmount *= $multiplier;
-                }
-            }
-
-            if ($maxPerLevel !== null && $commissionAmount > $maxPerLevel) {
-                $commissionAmount = $maxPerLevel;
-            }
+            // ตัวคูณยศ + เพดานต่อชั้น + ปัดลงเป็นสตางค์ คิดตาม "ผู้รับจริง" (ดู levelAmountFor)
+            //    เดิมคิดตัวคูณจากคนที่ไม่ active ก่อนม้วนขึ้น → ผู้รับ rollup ได้ตัวคูณของคนอื่น และแถวเงินกองถูกคูณด้วย
+            $baseAmount = ($pv * $percentage) / 100 * $commissionPerPv;
+            $commissionAmount = $this->levelAmountFor($baseAmount, $sponsor, $maxPerLevel);
 
             // ตรวจสอบสถานะ active ก่อนจ่าย commission
             // แก้ ROLLUP-1: คนไม่รักษายอดต้องถูกข้ามเสมอ ไม่ว่า rollup จะเปิดหรือปิด
@@ -294,7 +281,8 @@ class MlmCommissionService
                     $toPool = $rollupResult['to_pool'] ?? false;
 
                     if ($toPool) {
-                        // เงินชั้นนี้ไม่มีผู้รับ → อยู่ใน mlm_pool
+                        // เงินชั้นนี้ไม่มีผู้รับ → อยู่ใน mlm_pool (ไม่มีผู้รับ = ไม่มีตัวคูณยศ)
+                        $commissionAmount = $this->levelAmountFor($baseAmount, null, $maxPerLevel);
                         $this->pooledRollupAmount += $commissionAmount;
 
                         // 🛡️ F8 / M4: บันทึกเป็น ledger ของกอง — ไม่มีเจ้าของ (null) และสถานะ pooled อนุมัติ/จ่ายไม่ได้
@@ -346,6 +334,8 @@ class MlmCommissionService
                     } elseif ($rollupSponsor) {
                         // Mark this upline as having received roll-up
                         $rollupTracker[$rollupSponsor->id] = true;
+                        // ตัวคูณยศของผู้รับ rollup เอง ไม่ใช่ของคนที่ถูกข้าม
+                        $commissionAmount = $this->levelAmountFor($baseAmount, $rollupSponsor, $maxPerLevel);
 
                         $commissions[] = [
                             'mlm_member_id' => $rollupSponsor->id,
@@ -438,6 +428,31 @@ class MlmCommissionService
         }
 
         return $commissions;
+    }
+
+    /**
+     * ยอดของ 1 ชั้นสำหรับผู้รับคนหนึ่ง: ฐาน × ตัวคูณยศของผู้รับ (ถ้ามี) → เพดานต่อชั้น → ปัดลงเป็นสตางค์
+     *
+     * $recipient = null คือแถวเงินกอง (ไม่มีเจ้าของ) → ไม่มีตัวคูณยศ
+     * ปัดลงเสมอ: ปัดปกติทำให้ผลรวมหลายชั้นเกินงบของออเดอร์ได้ทีละสตางค์
+     */
+    protected function levelAmountFor(float $baseAmount, ?MlmMember $recipient, ?float $maxPerLevel): float
+    {
+        $amount = $baseAmount;
+
+        if ($recipient && $recipient->user && $recipient->user->current_rank_id) {
+            $rank = $recipient->user->currentRank;
+            if ($rank && $rank->bonus_multiplier) {
+                $maxMultiplier = (float) MlmGlobalSetting::get('max_rank_bonus_multiplier', 5.0);
+                $amount *= min((float) $rank->bonus_multiplier, $maxMultiplier);
+            }
+        }
+
+        if ($maxPerLevel !== null && $amount > $maxPerLevel) {
+            $amount = $maxPerLevel;
+        }
+
+        return max(0.0, floor(round($amount * 100, 6)) / 100);
     }
 
     /**
@@ -722,6 +737,9 @@ class MlmCommissionService
             'direct_referral' => null,
             'unilevel' => [],
             'binary' => [],
+            // true = unilevel/binary คำนวณไม่สำเร็จ (ถูก rollback) — ผู้เรียกต้องจำไว้ลองใหม่ ไม่งั้นคอมหายถาวร
+            'failed' => false,
+            'error' => null,
         ];
 
         // 🪙 M15: ซื้อด้วย Coins ไม่ได้ PV/คอม — กันที่ engine ด้วย (ผู้เรียกบางรายส่ง PV ที่คิดเองมา)
@@ -804,6 +822,11 @@ class MlmCommissionService
                     $poolCollected
                 );
 
+                if (! $pvCommissions['success']) {
+                    $result['failed'] = true;
+                    $result['error'] = (string) ($pvCommissions['error'] ?? 'commission calculation failed');
+                }
+
                 if ($pvCommissions['success']) {
                     // แยก commissions ตามประเภท
                     foreach ($pvCommissions['commissions'] as $commission) {
@@ -873,6 +896,8 @@ class MlmCommissionService
                 'order_id' => $order->id,
                 'error' => $e->getMessage(),
             ]);
+            $result['failed'] = true;
+            $result['error'] = $e->getMessage();
         }
 
         return $result;

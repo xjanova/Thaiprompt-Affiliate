@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\EarningsLedger;
+use App\Models\MlmCommissionFailure;
 use App\Models\MlmMember;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -532,9 +533,10 @@ class OrderDistributionService
     {
         try {
             if ($pvData['total_pv'] > 0) {
-                $buyerMember = MlmMember::where('user_id', $order->user_id)
-                    ->where('status', 'active')
-                    ->first();
+                // ใช้เงื่อนไขเดียวกับ engine (สมาชิกทุกสถานะ) — เดิมกรองเฉพาะ active แต่ engine ยังลง PV ขา binary
+                // ให้ upline ของผู้ซื้อที่ไม่ active → ไม่มีแถว PV ให้จดว่าลงขาให้ใคร คืนเงินแล้วย้อน PV ขาไม่ได้
+                // และไม่มีตัวกันลง PV ขาซ้ำ · สถานะไม่ active ยังทำให้ตัวเองไม่ได้รับคอม (MlmRetentionHelper)
+                $buyerMember = MlmMember::where('user_id', $order->user_id)->first();
 
                 if ($buyerMember) {
                     (new MlmPvService)->recordPvTransaction($buyerMember, $order, $pvData);
@@ -545,8 +547,13 @@ class OrderDistributionService
 
             $result = $this->mlmCommissionService->processOrderCommissions($order, $pvData);
 
+            if (! empty($result['failed'])) {
+                // เงินผู้ขายแบ่งต่อได้ แต่คอมสายงานต้องลองใหม่ (mlm:retry-order-commissions) — ไม่ใช่หายเงียบ
+                MlmCommissionFailure::record($order, $pvData, (string) ($result['error'] ?? 'unknown'));
+            }
+
             return [
-                'success' => true,
+                'success' => empty($result['failed']),
                 'direct_referral' => $result['direct_referral'],
                 'unilevel' => $result['unilevel'],
                 'binary' => $result['binary'],
@@ -554,11 +561,19 @@ class OrderDistributionService
                 'pv_amount_thb' => $pvData['pv_amount_thb'],
             ];
         } catch (\Throwable $e) {
-            // คอม MLM ล้มต้องไม่ทำให้เงินผู้ขายไม่ถูกแบ่ง — log ไว้ให้แอดมินตรวจ
+            // คอม MLM ล้มต้องไม่ทำให้เงินผู้ขายไม่ถูกแบ่ง — log ไว้ให้แอดมินตรวจ + จำไว้ลองใหม่
             Log::error('MLM Commission processing failed', [
                 'order_id' => $order->id,
                 'error' => $e->getMessage(),
             ]);
+            try {
+                MlmCommissionFailure::record($order, $pvData, $e->getMessage());
+            } catch (\Throwable $recordError) {
+                Log::critical('Could not record MLM commission failure for retry', [
+                    'order_id' => $order->id,
+                    'error' => $recordError->getMessage(),
+                ]);
+            }
 
             return [
                 'success' => false,

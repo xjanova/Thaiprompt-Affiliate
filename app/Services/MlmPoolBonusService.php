@@ -364,8 +364,11 @@ class MlmPoolBonusService
                 ];
             }
 
-            // 4. คำนวณ amount per share (ปัดเศษ 2 ตำแหน่ง)
-            $amountPerShare = round($poolAmount / $totalShares, 2);
+            // 4. คำนวณ amount per share (แสดงผล — ปัดลง ไม่ให้ดูเหมือนจ่ายเกินกอง)
+            //    ยอดจริงต่อคนมาจาก allocateBySatang: เดิมปัดปกติต่อหุ้นแล้วคูณ → คนก่อนหน้ารวมกันเกินกองได้
+            //    และคนสุดท้ายรับ "ส่วนที่เหลือ" ซึ่งอาจน้อยกว่าสิทธิ์มากหรือติดลบ
+            $amountPerShare = floor(round($poolAmount / $totalShares * 100, 6)) / 100;
+            $allocations = self::allocateBySatang($poolAmount, array_column($memberSharesData, 'shares'));
 
             // 5. อัพเดท period
             $period->update([
@@ -377,22 +380,13 @@ class MlmPoolBonusService
                 'total_shares' => $totalShares,
             ]);
 
-            // 6. สร้าง shares สำหรับแต่ละสมาชิก (แก้ rounding: สมาชิกคนสุดท้ายรับส่วนต่าง)
+            // 6. สร้าง shares สำหรับแต่ละสมาชิก (ยอดต่อคนตามสัดส่วนหุ้น ปัดลงเป็นสตางค์ + เศษสตางค์ตามเศษที่มากสุด)
             $createdShares = [];
-            $totalDistributed = 0;
-            $memberCount = count($memberSharesData);
 
             foreach ($memberSharesData as $index => $data) {
                 $member = $data['member'];
                 $shares = $data['shares'];
-                $totalAmount = round($shares * $amountPerShare, 2);
-
-                // สมาชิกคนสุดท้าย: ปรับส่วนต่างให้ยอดรวมตรงกับ poolAmount
-                if ($index === $memberCount - 1) {
-                    $totalAmount = round($poolAmount - $totalDistributed, 2);
-                }
-
-                $totalDistributed += $totalAmount;
+                $totalAmount = $allocations[$index];
 
                 $share = MlmPoolBonusShare::create([
                     'pool_period_id' => $period->id,
@@ -607,5 +601,50 @@ class MlmPoolBonusService
         }
 
         return $calcResult;
+    }
+
+    /**
+     * แบ่งเงินกองตามน้ำหนัก (หุ้น) เป็นสตางค์: ทุกคนได้ส่วนที่ปัดลง แล้วเศษสตางค์ที่เหลือไปให้คนที่มีเศษมากสุดก่อน
+     *
+     * ผลรวมเท่ากับกองพอดี ไม่มีใครได้เกินสัดส่วนเกิน 1 สตางค์ และไม่มีใครติดลบ (largest remainder)
+     *
+     * @param  array<int, int|float>  $weights
+     * @return array<int, float> ยอดเป็นบาท เรียงตาม $weights
+     */
+    public static function allocateBySatang(float $pool, array $weights): array
+    {
+        $weights = array_values($weights);
+        $poolSatang = (int) round(max(0.0, $pool) * 100);
+        $totalWeight = array_sum(array_map(fn ($w) => max(0, (float) $w), $weights));
+
+        if ($weights === [] || $totalWeight <= 0 || $poolSatang === 0) {
+            return array_fill(0, count($weights), 0.0);
+        }
+
+        $base = [];
+        $fractions = [];
+        foreach ($weights as $i => $w) {
+            $exact = $poolSatang * max(0, (float) $w) / $totalWeight;
+            $base[$i] = (int) floor(round($exact, 6));
+            $fractions[$i] = $exact - $base[$i];
+        }
+
+        $left = $poolSatang - array_sum($base);
+        if ($left > 0) {
+            $order = array_keys($fractions);
+            usort($order, fn ($a, $b) => $fractions[$b] <=> $fractions[$a] ?: $a <=> $b);
+            foreach ($order as $i) {
+                if ($left <= 0) {
+                    break;
+                }
+                if ((float) $weights[$i] <= 0) {
+                    continue;
+                }
+                $base[$i]++;
+                $left--;
+            }
+        }
+
+        return array_map(fn (int $satang) => $satang / 100.0, $base);
     }
 }
