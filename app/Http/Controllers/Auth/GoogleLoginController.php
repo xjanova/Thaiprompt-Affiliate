@@ -6,7 +6,6 @@ use App\Exceptions\SocialLoginRefusedException;
 use App\Http\Controllers\Controller;
 use App\Models\GoogleOAuthSetting;
 use App\Models\MlmMember;
-use App\Models\Setting;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Rules\NotReservedEmailDomain;
@@ -392,23 +391,11 @@ class GoogleLoginController extends Controller
      */
     protected function resolveSponsor(): ?MlmMember
     {
+        // 2026-12-16: ใช้แกนเดียวกับทุกช่องทาง — รับรหัสเก่า, รหัสของสมาชิกที่ถูกระงับใช้ไม่ได้ (ตกไปผู้แนะนำตั้งต้น)
         $ref = Session::get('google_login_referral');
-        if (is_string($ref) && $ref !== '') {
-            $member = MlmMember::where('member_code', $ref)->first();
-            if ($member) {
-                return $member;
-            }
-        }
+        $sponsor = is_string($ref) ? app(\App\Services\ReferralShareService::class)->sponsorFromCode($ref) : null;
 
-        $defaultCode = Setting::get('default_sponsor_member_code');
-        if (! empty($defaultCode)) {
-            $member = MlmMember::where('member_code', $defaultCode)->first();
-            if ($member) {
-                return $member;
-            }
-        }
-
-        return app(FortuneAffiliateService::class)->defaultSponsor();
+        return $sponsor ?? app(FortuneAffiliateService::class)->signupDefaultSponsor();
     }
 
     /**

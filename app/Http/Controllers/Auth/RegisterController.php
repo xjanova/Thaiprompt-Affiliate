@@ -111,7 +111,9 @@ class RegisterController extends Controller
             $parentMember = $referralShare->sponsorFromCode($referralCode);
             if (! $parentMember) {
                 throw ValidationException::withMessages([
-                    'referral_code' => 'ไม่พบรหัสผู้แนะนำนี้ในระบบ กรุณาตรวจสอบรหัสอีกครั้ง',
+                    'referral_code' => $referralShare->isBlockedCode($referralCode)
+                        ? 'รหัสผู้แนะนำนี้ใช้สมัครไม่ได้แล้ว กรุณาใช้รหัสอื่น หรือเว้นว่างไว้'
+                        : 'ไม่พบรหัสผู้แนะนำนี้ในระบบ กรุณาตรวจสอบรหัสอีกครั้ง',
                 ]);
             }
         }

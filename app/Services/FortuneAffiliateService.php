@@ -613,7 +613,8 @@ class FortuneAffiliateService
             $sponsor = null;
             $referral = FortuneReferral::findActiveByPlatformUserId($platformUserId);
 
-            if ($referral && $referral->referrerMlmMember) {
+            // 2026-12-16: ผู้เชิญที่ถูกระงับรับสมาชิกใหม่ไม่ได้ → ตกไปผู้แนะนำตั้งต้น
+            if ($referral && $referral->referrerMlmMember && $referral->referrerMlmMember->canSponsorNewMembers()) {
                 $sponsor = $referral->referrerMlmMember;
                 Log::info('Fortune Affiliate: พบ sponsor จากลิงก์เชิญ', [
                     'referral_id' => $referral->id,
@@ -621,9 +622,11 @@ class FortuneAffiliateService
                 ]);
             }
 
-            // Fallback: Super Admin (user_id = 1)
+            // Fallback: ผู้แนะนำตั้งต้นในหน้าตั้งค่า → Super Admin (user_id = 1)
+            // 2026-12-16 (เจ้าของสั่ง): เดิม LINE OA / Facebook ที่ไม่มีรหัสไปใต้ Super Admin ตรงๆ
+            // ข้ามค่าตั้งค่า ขณะที่เว็บ/แอป/Google ใช้ค่าตั้งค่าก่อน — ตอนนี้ใช้ลำดับเดียวกันทุกช่องทาง
             if (! $sponsor) {
-                $sponsor = $this->defaultSponsor();
+                $sponsor = $this->signupDefaultSponsor();
 
                 if (! $sponsor) {
                     Log::warning('Fortune Affiliate: ไม่พบ Super Admin MlmMember — ข้าม MLM enrollment');
@@ -674,6 +677,23 @@ class FortuneAffiliateService
     }
 
     /**
+     * ผู้แนะนำตั้งต้นของคนที่สมัครโดยไม่มีรหัส — ลำดับเดียวกันทุกช่องทาง (เว็บ/LINE/LINE OA/แอป/Google/Facebook)
+     * ค่าตั้งค่า default_sponsor_member_code (ถ้าไม่ถูกระงับ) → สมาชิกของ Super Admin
+     */
+    public function signupDefaultSponsor(): ?MlmMember
+    {
+        $code = \App\Models\Setting::get('default_sponsor_member_code');
+        if (is_string($code) && trim($code) !== '') {
+            $member = MlmMember::where('member_code', trim($code))->first();
+            if ($member && $member->canSponsorNewMembers()) {
+                return $member;
+            }
+        }
+
+        return $this->defaultSponsor();
+    }
+
+    /**
      * ตำแหน่งในผัง unilevel ใต้ผู้แนะนำ ตามกติกาความกว้าง/ล้นผัง (MlmUnilevelService)
      * หาไม่ได้ (ปิดการล้นผังและผู้แนะนำเต็ม) → เป็นลูกตรงของผู้แนะนำ เหมือนหน้าเว็บ
      *
@@ -715,6 +735,24 @@ class FortuneAffiliateService
             $existing = MlmMember::where('user_id', $user->id)->first();
             if ($existing) {
                 return $existing;
+            }
+
+            // 2026-12-16 (เจ้าของสั่ง): ผู้แนะนำที่ถูกระงับรับสมาชิกใหม่ไม่ได้ทุกช่องทาง → ผู้แนะนำตั้งต้น
+            // (กันทางที่ส่งผู้แนะนำมาตรงๆ เช่น users.sponsor_id เดิม, ลิงก์เชิญ LINE OA)
+            if (! $sponsor->canSponsorNewMembers()) {
+                $blockedSponsorId = $sponsor->id;
+                $sponsor = $this->signupDefaultSponsor();
+                if (! $sponsor || (int) $sponsor->user_id === (int) $user->id) {
+                    Log::warning('Fortune Affiliate: ผู้แนะนำถูกระงับและไม่มีผู้แนะนำตั้งต้น — ข้ามการต่อสาย', [
+                        'user_id' => $user->id,
+                        'blocked_sponsor_id' => $blockedSponsorId,
+                    ]);
+
+                    return null;
+                }
+                if ((int) $user->sponsor_id === (int) MlmMember::whereKey($blockedSponsorId)->value('user_id')) {
+                    $user->forceFill(['sponsor_id' => null])->save();
+                }
             }
 
             // หา default MLM plan → ไม่มีให้ใช้แผนที่เปิดอยู่ → แผนแรก (เดียวกับการสมัครหน้าเว็บ)

@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\MlmMember;
-use App\Models\Setting;
 use App\Models\User;
 use App\Support\FortuneBackOfficeAccount;
 use Illuminate\Support\Facades\Cache;
@@ -75,6 +74,48 @@ class ReferralShareService
      */
     public function sponsorFromCode(?string $code): ?MlmMember
     {
+        $member = $this->memberFromCode($code);
+
+        // 2026-12-16: รหัสของสมาชิกที่ถูกระงับใช้สมัครไม่ได้ทุกช่องทาง (เจ้าของสั่ง)
+        return $member && $member->canSponsorNewMembers() ? $member : null;
+    }
+
+    /**
+     * รหัสนี้เป็นของสมาชิกที่ถูกระงับ — ใช้แยกข้อความ "ใช้ไม่ได้แล้ว" ออกจาก "ไม่พบรหัส" ในฟอร์มที่กรอกเอง
+     */
+    public function isBlockedCode(?string $code): bool
+    {
+        $member = $this->memberFromCode($code);
+
+        return $member !== null && ! $member->canSponsorNewMembers();
+    }
+
+    /**
+     * user id ของผู้ชวนจากรหัส (บันทึกที่ users.sponsor_id) — รวมรหัสเก่าของบัญชีที่ยังไม่เป็นสมาชิกสายงาน
+     * รหัสของสมาชิกที่ถูกระงับคืน null
+     */
+    public function sponsorUserIdFromCode(?string $code): ?int
+    {
+        $sponsor = $this->sponsorFromCode($code);
+        if ($sponsor) {
+            return (int) $sponsor->user_id;
+        }
+
+        if ($this->isBlockedCode($code)) {
+            return null;
+        }
+
+        $code = trim((string) $code);
+        $userId = $code === '' ? null : User::where('referral_code', $code)->value('id');
+
+        return $userId ? (int) $userId : null;
+    }
+
+    /**
+     * สมาชิกเจ้าของรหัส (member_code หรือ users.referral_code รหัสเก่า) ไม่สนสถานะ
+     */
+    private function memberFromCode(?string $code): ?MlmMember
+    {
         $code = trim((string) $code);
         if ($code === '') {
             return null;
@@ -130,19 +171,12 @@ class ReferralShareService
     {
         if ($user?->sponsor_id) {
             $member = MlmMember::where('user_id', $user->sponsor_id)->first();
-            if ($member) {
+            if ($member && $member->canSponsorNewMembers()) {
                 return $member;
             }
         }
 
-        $code = Setting::get('default_sponsor_member_code');
-        if ($code) {
-            $member = MlmMember::where('member_code', $code)->first();
-            if ($member) {
-                return $member;
-            }
-        }
-
-        return $this->affiliate->defaultSponsor();
+        // ค่าตั้งค่า default_sponsor_member_code → Super Admin (ตัวเดียวกับ LINE OA / Facebook)
+        return $this->affiliate->signupDefaultSponsor();
     }
 }
