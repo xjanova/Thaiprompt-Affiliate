@@ -66,6 +66,12 @@ class RiderJobException extends RuntimeException
     /** (2026-10-13) ยังไม่ยืนยันตัวตน (eKYC) — รูปแบบเดียวกับด่าน middleware ekyc.verified */
     public const KYC_REQUIRED = 'KYC_REQUIRED';
 
+    /** (2026-12-16) ร้านเพิ่มโบนัส/เปลี่ยนขนาดของไม่ได้ (ไม่ใช่ผู้ส่ง / มีไรเดอร์รับแล้ว / ออเดอร์ไม่ใช่แบบเงินพัก) */
+    public const BOOST_NOT_ALLOWED = 'BOOST_NOT_ALLOWED';
+
+    /** (2026-12-16) โบนัสเกินเพดาน (เพดานต่อออเดอร์ หรือเกินรายได้สุทธิของร้านจากออเดอร์นี้) */
+    public const BONUS_OVER_LIMIT = 'BONUS_OVER_LIMIT';
+
     /** ข้อความ "ใช้แอปเท่านั้น" ชุดเดียวทุกช่องทาง (เว็บ / LINE) */
     public const APP_ONLY_MESSAGE = 'รับงานและทำงานส่งได้ผ่านแอป Thai Prompt APP เท่านั้น';
 
@@ -229,6 +235,27 @@ class RiderJobException extends RuntimeException
             self::SOURCE_NOT_DISPATCHABLE,
             'ออเดอร์นี้ไม่อยู่ในสถานะที่เรียกไรเดอร์ได้ (อาจถูกยกเลิก คืนเงิน หรือส่งถึงแล้ว)',
             409
+        );
+    }
+
+    /**
+     * ร้านเพิ่มโบนัส/เปลี่ยนขนาดของให้งานนี้ไม่ได้ (เหตุผลภาษาไทยจากผู้เรียก)
+     */
+    public static function boostNotAllowed(string $reason, int $status = 409): self
+    {
+        return new self(self::BOOST_NOT_ALLOWED, $reason, $status);
+    }
+
+    /**
+     * โบนัสที่ขอเกินเพดาน — แจ้งยอดสูงสุดที่ตั้งได้
+     */
+    public static function bonusOverLimit(float $max): self
+    {
+        return new self(
+            self::BONUS_OVER_LIMIT,
+            'ตั้งโบนัสได้สูงสุด ฿'.number_format($max, 0).' สำหรับออเดอร์นี้ (ไม่เกินเพดานต่อออเดอร์และรายได้สุทธิของร้าน)',
+            422,
+            ['max_bonus' => $max]
         );
     }
 

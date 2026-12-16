@@ -27,6 +27,7 @@ use App\Services\Ekyc\EkycGate;
 use App\Services\Marketplace\MarketTimeouts;
 use App\Services\Pricing\PricingEngine;
 use App\Services\Rider\HandoverService;
+use App\Services\Rider\RiderSenderBoostService;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -1303,8 +1304,19 @@ class FreshMarketService
             throw FreshMarketException::make('FORBIDDEN', 'ไม่มีสิทธิ์ทำรายการนี้', 403);
         }
 
+        // ขนาดของ + โบนัสร้าน (2026-12-16): ร้านเลือกตอนกด "พร้อมส่ง" (ก่อนสร้างงานไรเดอร์) — กดซ้ำหลังพร้อมแล้วไม่แก้ค่า
+        //   เฉพาะเมื่อกดพร้อมส่งได้จริงจากสถานะนี้ (ไม่ให้โบนัสค้างบนออเดอร์ที่เปลี่ยนสถานะไม่ได้)
+        if ($action === 'ready' && $role === 'seller' && $order->delivery_type === 'rider' && ! $order->rider_job_id
+            && in_array($order->order_status, FreshMarketOrder::ACTIONS['ready']['from']['seller'], true)) {
+            [$size, $bonus] = RiderSenderBoostService::inputFrom($payload);
+            $this->wrapRiderError(fn () => app(RiderSenderBoostService::class)->prepareSource($order, $size, $bonus));
+        }
+
         return match ($action) {
             'accept', 'prepare', 'ready', 'handover' => $this->stepTransition($order, $action, $role, $actor),
+            'boost_rider' => $role === 'seller'
+                ? $this->boostRider($order, $actor, $payload)
+                : throw FreshMarketException::make('FORBIDDEN', 'เฉพาะร้านผู้ส่งที่เพิ่มโบนัสได้', 403),
             'cancel' => $this->cancelOrder($order, (string) ($payload['reason'] ?? ''), $role, $actor),
             // ยืนยันรับของ = ผู้ซื้อเท่านั้น / ปิดออเดอร์แทน = แอดมินหรือระบบเท่านั้น
             'confirm' => $role === 'buyer'
@@ -1315,6 +1327,49 @@ class FreshMarketService
                 : throw FreshMarketException::make('FORBIDDEN', 'ไม่มีสิทธิ์ปิดออเดอร์', 403),
             default => throw FreshMarketException::make('INVALID_ACTION', 'ไม่รู้จักคำสั่งนี้', 422),
         };
+    }
+
+    /**
+     * ร้านเพิ่มโบนัสไรเดอร์/เปลี่ยนขนาดของ ระหว่างที่งานยังรอไรเดอร์ (2026-12-16)
+     *
+     * @param  array<string, mixed>  $payload  package_size?, rider_bonus? (โบนัสรวมที่ต้องการ)
+     *
+     * @throws FreshMarketException
+     */
+    public function boostRider(FreshMarketOrder $order, ?User $actor, array $payload): FreshMarketOrder
+    {
+        if (! $actor) {
+            throw FreshMarketException::make('FORBIDDEN', 'ไม่มีสิทธิ์ทำรายการนี้', 403);
+        }
+
+        $job = $order->rider_job_id ? RiderJob::find($order->rider_job_id) : null;
+        if (! $job || ! $job->isOpen()) {
+            throw FreshMarketException::make('BOOST_NOT_ALLOWED', 'ออเดอร์นี้ยังไม่มีงานไรเดอร์ที่รอคนรับ', 409);
+        }
+
+        [$size, $bonus] = RiderSenderBoostService::inputFrom($payload);
+        $this->wrapRiderError(fn () => app(RiderSenderBoostService::class)->boost($job, $actor, $size, $bonus));
+
+        return $order->fresh() ?? $order;
+    }
+
+    /**
+     * แปลงข้อผิดพลาดของระบบไรเดอร์ → FreshMarketException (ข้อความไทยเดิม)
+     *
+     * @template T
+     *
+     * @param  callable(): T  $fn
+     * @return T
+     *
+     * @throws FreshMarketException
+     */
+    private function wrapRiderError(callable $fn): mixed
+    {
+        try {
+            return $fn();
+        } catch (\App\Exceptions\RiderJobException $e) {
+            throw FreshMarketException::make($e->errorCode, $e->getMessage(), $e->httpStatus);
+        }
     }
 
     /**

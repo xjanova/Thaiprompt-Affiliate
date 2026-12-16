@@ -1074,7 +1074,12 @@ export default function RiderJobDetailScreen() {
             {shopBonus > 0 && (
               <Text style={[typography.caption, { color: colors.onHeaderMuted }]}>
                 รวมโบนัสจากร้าน {formatBaht(shopBonus)}
+                {job.bonus_raised ? ' (ร้านเพิ่มให้ระหว่างรอ)' : ''}
               </Text>
+            )}
+            {/* ขนาดของ (2026-12-16): ร้านบอกว่าของใหญ่/หนัก → เตรียมกล่อง/ที่วางก่อนไปรับ */}
+            {(job.package_size === 'medium' || job.package_size === 'large') && (
+              <Pill label={job.package_size_text || 'ของชิ้นใหญ่'} tone="warning" icon="package" />
             )}
             {heroStats.length > 0 && (
               <View style={[styles.heroStats, { borderTopColor: colors.headerGlassBorder }]}>

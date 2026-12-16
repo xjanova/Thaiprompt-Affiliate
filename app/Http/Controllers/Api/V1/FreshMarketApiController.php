@@ -1125,10 +1125,16 @@ class FreshMarketApiController extends Controller
         }
 
         $data = $this->validateRequest($request, [
-            'action' => 'required|in:accept,prepare,ready,handover,cancel',
+            'action' => 'required|in:accept,prepare,ready,handover,cancel,boost_rider',
             'reason' => 'required_if:action,cancel|nullable|string|max:500',
+            // ขนาดของ + โบนัสร้าน (2026-12-16): ใช้กับ ready / boost_rider
+            'package_size' => 'nullable|in:small,medium,large',
+            'rider_bonus' => 'nullable|numeric|min:0|max:100000',
         ], [
             'reason.required_if' => 'กรุณาระบุเหตุผลที่ยกเลิก',
+            'package_size.in' => 'ขนาดของไม่ถูกต้อง',
+            'rider_bonus.numeric' => 'โบนัสต้องเป็นตัวเลข',
+            'rider_bonus.min' => 'โบนัสต้องไม่ติดลบ',
         ]);
 
         $order = FreshMarketOrder::where('id', $id)->where('seller_id', $seller->id)->first();
@@ -1140,6 +1146,8 @@ class FreshMarketApiController extends Controller
         return $this->handle(function () use ($order, $data, $request) {
             $updated = $this->marketService->applyAction($order, $data['action'], 'seller', $request->user(), [
                 'reason' => $data['reason'] ?? '',
+                'package_size' => $data['package_size'] ?? null,
+                'rider_bonus' => $data['rider_bonus'] ?? null,
             ]);
 
             return $this->ok($updated->toApiArray('seller'), FreshMarketOrder::actionLabel($data['action']).'เรียบร้อยแล้ว');

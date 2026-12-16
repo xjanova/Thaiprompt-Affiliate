@@ -14,6 +14,7 @@
  */
 
 import { APP_INFO } from '@/config/appConfig';
+import type { RiderBoostOptions } from './merchantApi';
 import {
   THAI_ERROR_MESSAGES,
   apiGet,
@@ -212,7 +213,7 @@ export type FmOrderStatus =
 export type FmOrderFilter = FmOrderStatus | 'all';
 
 /** ปุ่มที่ร้านกดได้ — แสดงตาม allowed_actions ของออเดอร์เท่านั้น */
-export type FmSellerAction = 'accept' | 'prepare' | 'ready' | 'handover' | 'cancel';
+export type FmSellerAction = 'accept' | 'prepare' | 'ready' | 'handover' | 'cancel' | 'boost_rider';
 
 export interface FmSelectedOption {
   group_id: number;
@@ -282,6 +283,8 @@ export interface FmSellerOrder {
   /** โบนัสที่ร้านเติมให้ไรเดอร์ / ค่าส่งที่ร้านออกแทนลูกค้า (ล็อกไว้ตอนสั่ง) */
   rider_bonus_amount: number;
   delivery_subsidy_amount: number;
+  /** ขนาดของ + โบนัสไรเดอร์ (2026-12-16) — null = รับเองที่ร้าน · server รุ่นเก่าไม่ส่งมา */
+  rider_boost?: RiderBoostOptions | null;
   created_at: string | null;
   accepted_at: string | null;
   ready_at: string | null;
@@ -655,14 +658,22 @@ export const getFmSellerOrder = async (orderId: number): Promise<ApiResult<FmSel
   return result.success ? { ...result, data: normalizeOrder(result.data) } : result;
 };
 
-/** POST /fresh-market/seller/orders/{id}/action — cancel ต้องมีเหตุผล · คืนออเดอร์ล่าสุด */
+/**
+ * POST /fresh-market/seller/orders/{id}/action — cancel ต้องมีเหตุผล · คืนออเดอร์ล่าสุด
+ * ready / boost_rider: ส่งขนาดของ + โบนัสไรเดอร์ได้ (2026-12-16)
+ */
 export const fmSellerOrderAction = async (
   orderId: number,
   action: FmSellerAction,
-  reason?: string
+  reason?: string,
+  rider?: { package_size?: string; rider_bonus?: number }
 ): Promise<ApiResult<FmSellerOrder>> => {
   const body: Record<string, unknown> = { action };
   if (action === 'cancel') body.reason = (reason || '').trim();
+  if ((action === 'ready' || action === 'boost_rider') && rider) {
+    if (rider.package_size) body.package_size = rider.package_size;
+    if (typeof rider.rider_bonus === 'number') body.rider_bonus = rider.rider_bonus;
+  }
   const result = await withSellerMessage(apiPost<any>(`/fresh-market/seller/orders/${orderId}/action`, body));
   return result.success ? { ...result, data: normalizeOrder(result.data) } : result;
 };

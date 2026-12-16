@@ -143,6 +143,9 @@ const LegRow: React.FC<{
   );
 };
 
+/** ของขนาดกลาง/ใหญ่ = แสดงป้ายบนการ์ด (ชิ้นเล็ก/server รุ่นเก่า = ไม่แสดง) */
+const isBigPackage = (size?: string | null): boolean => size === 'medium' || size === 'large';
+
 // =====================================================
 // การ์ด
 // =====================================================
@@ -164,6 +167,11 @@ export const JobOfferCard: React.FC<JobOfferCardProps> = ({ job, accepting, disa
       <MapTag icon={jobTypeIcon(job.job_type)} label={job.job_type_text || 'งานส่ง'} />
       <View style={styles.tagsRight}>
         {locked && <Pill label="ล็อกเรียก" tone="danger" icon="heart" />}
+        {/* ขนาดของ + โบนัสร้าน (2026-12-16): ของใหญ่ให้เห็นก่อนกดรับ · ร้านเพิ่มโบนัสระหว่างรอ */}
+        {!!job.bonus_raised && <Pill label="ร้านเพิ่มโบนัส" tone="success" icon="coins" />}
+        {isBigPackage(job.package_size) && (
+          <Pill label={job.package_size_text || 'ของชิ้นใหญ่'} tone="warning" icon="package" />
+        )}
         {!!job.created_at && <MapTag icon="clock" label={formatTime(job.created_at)} iconColor={colors.textMuted} />}
       </View>
     </View>
@@ -176,7 +184,7 @@ export const JobOfferCard: React.FC<JobOfferCardProps> = ({ job, accepting, disa
       padding={0}
       radius={radii.xl}
       gradientBorder={highlight}
-      accessibilityLabel={`${locked ? 'ลูกค้าล็อกเรียกคุณ ' : ''}งาน ${job.title} ได้รับ ${total} บาท`}
+      accessibilityLabel={`${locked ? 'ลูกค้าล็อกเรียกคุณ ' : ''}งาน ${job.title}${isBigPackage(job.package_size) ? ` ${job.package_size_text || 'ของชิ้นใหญ่'}` : ''} ได้รับ ${total} บาท`}
       accessibilityHint="แตะเพื่อดูรายละเอียดงาน"
     >
       {hasRoute && (
@@ -285,6 +293,9 @@ const styles = StyleSheet.create({
   tagsRight: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    flexShrink: 1,
     gap: spacing.xs,
   },
   locked: {

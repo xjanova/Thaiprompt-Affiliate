@@ -128,7 +128,8 @@ class SellerOrderApiController extends Controller
 
     /**
      * POST /api/v1/seller/orders/{id}/action
-     * body: {action: confirm|request_rider|ship|deliver|cancel, tracking_number?, shipping_provider_id?, provider?, estimated_delivery_at?, reason?}
+     * body: {action: confirm|request_rider|boost_rider|ship|deliver|cancel, tracking_number?, shipping_provider_id?, provider?, estimated_delivery_at?, reason?,
+     *        package_size? (small|medium|large), rider_bonus? (โบนัสรวมที่ต้องการ — request_rider/boost_rider)}
      */
     public function action(Request $request, int $id): JsonResponse
     {
@@ -144,7 +145,13 @@ class SellerOrderApiController extends Controller
             'provider' => 'nullable|string|max:100',
             'estimated_delivery_at' => 'nullable|date|after_or_equal:today',
             'reason' => 'required_if:action,cancel|nullable|string|max:500',
+            // ขนาดของ + โบนัสร้าน (2026-12-16): ใช้กับ request_rider / boost_rider
+            'package_size' => 'nullable|in:small,medium,large',
+            'rider_bonus' => 'nullable|numeric|min:0|max:100000',
         ], [
+            'package_size.in' => 'ขนาดของไม่ถูกต้อง',
+            'rider_bonus.numeric' => 'โบนัสต้องเป็นตัวเลข',
+            'rider_bonus.min' => 'โบนัสต้องไม่ติดลบ',
             'action.required' => 'กรุณาระบุคำสั่ง',
             'action.in' => 'คำสั่งไม่ถูกต้อง',
             'tracking_number.required_if' => 'กรุณากรอกหมายเลขพัสดุ',
@@ -169,6 +176,7 @@ class SellerOrderApiController extends Controller
         try {
             $updated = $this->service->perform($order, $seller, (string) $request->input('action'), $request->only([
                 'tracking_number', 'shipping_provider_id', 'provider', 'estimated_delivery_at', 'reason',
+                'package_size', 'rider_bonus',
             ]));
 
             $fresh = $this->findForSeller((int) $seller->id, $updated->id) ?? $updated;
@@ -178,6 +186,7 @@ class SellerOrderApiController extends Controller
                 'message' => match ((string) $request->input('action')) {
                     'confirm' => 'ยืนยันคำสั่งซื้อแล้ว',
                     'request_rider' => 'เรียกไรเดอร์แล้ว ระบบกำลังหาไรเดอร์ใกล้ร้าน',
+                    'boost_rider' => 'อัปเดตโบนัสแล้ว ระบบแจ้งไรเดอร์ใกล้ร้านอีกรอบ',
                     'ship' => 'บันทึกการจัดส่งแล้ว',
                     'deliver' => 'ยืนยันส่งถึงแล้ว',
                     'cancel' => 'ยกเลิกคำสั่งซื้อแล้ว',
@@ -757,6 +766,10 @@ class SellerOrderApiController extends Controller
                 ])
                 ->values(),
             'allowed_actions' => $this->service->allowedActions($order, $sellerId),
+            // ขนาดของ + โบนัสร้าน (2026-12-16): ตัวเลือกให้แอปตอนกดเรียกไรเดอร์ / เพิ่มโบนัสระหว่างรอ · null = ไม่ได้ส่งด้วยไรเดอร์
+            'rider_boost' => $order->isRiderDelivery() && $single
+                ? $this->service->riderBoostOptions($order)
+                : null,
             'chat' => [
                 'unread' => $this->unreadCustomerMessages($order),
                 'can_send' => $this->chatOpen($order),

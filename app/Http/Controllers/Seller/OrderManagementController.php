@@ -109,7 +109,7 @@ class OrderManagementController extends Controller
     }
 
     /**
-     * ทำตามปุ่มของร้าน: confirm | request_rider | ship | deliver | cancel
+     * ทำตามปุ่มของร้าน: confirm | request_rider | boost_rider | ship | deliver | cancel
      * (POST /seller/orders/{orderId}/action — ตรรกะเดียวกับ API แอป)
      */
     public function action(Request $request, $orderId)
@@ -120,7 +120,13 @@ class OrderManagementController extends Controller
             'shipping_provider_id' => 'nullable|integer|exists:shipping_providers,id',
             'estimated_delivery_at' => 'nullable|date|after_or_equal:today',
             'reason' => 'required_if:action,cancel|nullable|string|max:500',
+            // ขนาดของ + โบนัสร้าน (2026-12-16): ใช้กับ request_rider / boost_rider
+            'package_size' => 'nullable|in:small,medium,large',
+            'rider_bonus' => 'nullable|numeric|min:0|max:100000',
         ], [
+            'package_size.in' => 'ขนาดของไม่ถูกต้อง',
+            'rider_bonus.numeric' => 'โบนัสต้องเป็นตัวเลข',
+            'rider_bonus.min' => 'โบนัสต้องไม่ติดลบ',
             'action.in' => 'คำสั่งไม่ถูกต้อง',
             'tracking_number.required_if' => 'กรุณากรอกหมายเลขพัสดุ',
             'shipping_provider_id.exists' => 'ไม่พบบริษัทขนส่งที่เลือก',
@@ -132,6 +138,7 @@ class OrderManagementController extends Controller
         try {
             $this->sellerOrders->perform($order, $request->user(), (string) $request->input('action'), $request->only([
                 'tracking_number', 'shipping_provider_id', 'estimated_delivery_at', 'reason',
+                'package_size', 'rider_bonus',
             ]));
         } catch (ShopException $e) {
             return back()->with('error', $e->getMessage());
@@ -148,6 +155,7 @@ class OrderManagementController extends Controller
         return back()->with('success', match ((string) $request->input('action')) {
             'confirm' => 'ยืนยันคำสั่งซื้อแล้ว',
             'request_rider' => 'เรียกไรเดอร์แล้ว ระบบกำลังหาไรเดอร์ใกล้ร้าน',
+            'boost_rider' => 'อัปเดตโบนัสแล้ว ระบบแจ้งไรเดอร์ใกล้ร้านอีกรอบ',
             'ship' => 'บันทึกเลขพัสดุและเปลี่ยนสถานะเป็นจัดส่งแล้ว',
             'deliver' => 'ยืนยันส่งถึงแล้ว',
             'cancel' => 'ยกเลิกคำสั่งซื้อแล้ว',

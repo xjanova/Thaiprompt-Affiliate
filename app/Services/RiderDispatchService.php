@@ -11,6 +11,7 @@ use App\Models\RiderJob;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Services\Marketplace\MarketTimeouts;
+use App\Services\Rider\RiderSenderBoostService;
 use Illuminate\Database\DetectsConcurrencyErrors;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -716,6 +717,13 @@ class RiderDispatchService
                     continue;
                 }
 
+                // รอนานแล้วยังไม่มีคนรับ → แจ้งร้านให้เพิ่มโบนัส (ครั้งเดียวต่องาน · ไม่ข้ามกติกาด้านล่าง)
+                try {
+                    app(RiderSenderBoostService::class)->nudgeIfWaiting($job);
+                } catch (\Throwable $e) {
+                    Log::warning('RiderDispatch: boost nudge failed', ['job_id' => $job->id, 'error' => $e->getMessage()]);
+                }
+
                 $searchStartedAt = $job->searchStartedAt();
                 if ($searchStartedAt && $searchStartedAt->lte(now()->subMinutes($timeout))) {
                     if ($this->escalateNoRider($job)) {
@@ -1404,7 +1412,7 @@ class RiderDispatchService
      * ไรเดอร์รอบ 2: โบนัสที่ร้านจ่าย (ล็อกไว้บนออเดอร์ rider_bonus_amount) + ที่มาของระยะ + เส้นทางถนน → คอลัมน์ของงานใหม่
      *
      * @param  array<string, mixed>  $quote  ผลจาก DeliveryFeeCalculator::quote()
-     * @return array{shop_bonus: float, distance_source: ?string, route_polyline: ?string}
+     * @return array{shop_bonus: float, package_size: string, distance_source: ?string, route_polyline: ?string}
      */
     private function routePricingAttributes(Model $source, array $quote): array
     {
@@ -1412,6 +1420,8 @@ class RiderDispatchService
 
         return [
             'shop_bonus' => is_numeric($bonus) ? round(max(0.0, (float) $bonus), 2) : 0.0,
+            // ขนาดของที่ร้านเลือกตอนเรียกไรเดอร์ (2026-12-16) — ไรเดอร์เห็นก่อนกดรับ
+            'package_size' => DeliveryFeeCalculator::normalizePackageSize($source->getAttribute('rider_package_size')),
             'distance_source' => isset($quote['distance_source']) ? mb_substr((string) $quote['distance_source'], 0, 20) : null,
             'route_polyline' => isset($quote['route_polyline']) && is_string($quote['route_polyline']) && $quote['route_polyline'] !== ''
                 ? $quote['route_polyline']

@@ -94,6 +94,8 @@ export const fmActionLook = (action: FmSellerAction, deliveryType: 'pickup' | 'r
         : { label: 'พร้อมให้มารับ', icon: 'check-circle', variant: 'primary', done: 'แจ้งลูกค้าแล้วว่าของพร้อมรับ' };
     case 'handover':
       return { label: 'ส่งมอบให้ลูกค้าแล้ว', icon: 'handshake', variant: 'primary', done: 'บันทึกการส่งมอบแล้ว' };
+    case 'boost_rider':
+      return { label: 'ยังไม่มีคนรับ? เพิ่มโบนัส', icon: 'coins', variant: 'secondary', done: 'อัปเดตโบนัสแล้ว ระบบแจ้งไรเดอร์อีกรอบ' };
     case 'cancel':
     default:
       return { label: 'ยกเลิก', icon: 'x-circle', variant: 'danger', done: 'ยกเลิกออเดอร์แล้ว' };

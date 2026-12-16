@@ -113,8 +113,15 @@
                                                   message="ระบบจะแจ้งไรเดอร์ใกล้ร้านให้มารับสินค้า กรุณาเตรียมสินค้าให้พร้อมก่อนกด"
                                                   confirm-label="🛵 เรียกไรเดอร์">
                             <input type="hidden" name="action" value="request_rider">
+                            @include('seller.orders.partials.rider-boost-fields', [
+                                'boost' => app(\App\Services\Shop\SellerOrderService::class)->riderBoostOptions($order),
+                                'compact' => true,
+                            ])
                             <button type="submit" class="tp-btn sv4-btn-ok sv4-btn-block">🛵 {{ $riderAgain ? 'เรียกไรเดอร์อีกครั้ง' : 'เรียกไรเดอร์' }}</button>
                         </x-seller-v4.confirm-form>
+                    @elseif(in_array('boost_rider', $actions, true))
+                        {{-- ขนาดของ + โบนัสร้าน (2026-12-16): ยังรอไรเดอร์ → เพิ่มโบนัสได้ --}}
+                        <a href="{{ route('seller.orders.show', $order) }}" class="tp-btn tp-btn-sm sv4-btn-block">💰 ยังไม่มีคนรับ? เพิ่มโบนัส</a>
                     @elseif($riderStatus === 'not_requested' || in_array($riderStatus, \App\Models\RiderJob::TERMINAL_STATUSES, true))
                         {{-- ยังไม่มีงานที่วิ่งอยู่แต่ร้านเรียกไม่ได้ (ยังไม่เปิดส่งด้วยไรเดอร์/ยังไม่ปักหมุดจุดรับของ) --}}
                         <div class="sv4-well" style="font-size:12px; line-height:1.55; color:var(--ink2);">

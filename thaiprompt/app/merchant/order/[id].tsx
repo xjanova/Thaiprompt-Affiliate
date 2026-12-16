@@ -55,7 +55,7 @@ import {
   toNumber,
 } from '@/components/shop';
 import { OrderChatPanel } from '@/components/shop/OrderChatPanel';
-import { IconTile } from '@/components/merchant';
+import { IconTile, RiderBoostSheet, type RiderBoostChoice } from '@/components/merchant';
 import { VerifiedBadge, isVerifiedFlag } from '@/components/people/VerifiedBadge';
 import { TrainingBadgeSeal } from '@/components/badges/TrustSeals';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
@@ -68,6 +68,7 @@ const POLL_MS = 30000;
 const ACTION_SUCCESS: Record<SellerOrderAction, string> = {
   confirm: 'ยืนยันรับออเดอร์แล้ว เริ่มเตรียมสินค้าได้เลย',
   request_rider: 'เรียกไรเดอร์แล้ว ระบบกำลังหาไรเดอร์ใกล้ร้าน',
+  boost_rider: 'อัปเดตโบนัสแล้ว ระบบแจ้งไรเดอร์ใกล้ร้านอีกรอบ',
   ship: 'บันทึกการจัดส่งแล้ว ลูกค้าจะได้รับเลขพัสดุ',
   deliver: 'ยืนยันส่งถึงแล้ว',
   cancel: 'ยกเลิกออเดอร์แล้ว',
@@ -152,6 +153,8 @@ export default function MerchantOrderDetailScreen() {
   const [trackingNo, setTrackingNo] = useState('');
 
   const [cancelOpen, setCancelOpen] = useState(false);
+  /** แผ่นขนาดของ/โบนัส: request = ตอนเรียกไรเดอร์ · boost = เพิ่มโบนัสระหว่างรอ */
+  const [boostSheet, setBoostSheet] = useState<'request' | 'boost' | null>(null);
   const [cancelReason, setCancelReason] = useState<string | null>(null);
   const [cancelOther, setCancelOther] = useState('');
 
@@ -249,11 +252,21 @@ export default function MerchantOrderDetailScreen() {
 
   const confirmOrder = () => perform({ action: 'confirm' });
 
+  // ขนาดของ + โบนัส (2026-12-16): server ใหม่ส่ง rider_boost → เลือกขนาด/โบนัสในแผ่นก่อนเรียก · server เก่า = ถามยืนยันแบบเดิม
   const requestRider = () => {
+    if (detail?.rider_boost) {
+      setBoostSheet('request');
+      return;
+    }
     Alert.alert('เรียกไรเดอร์?', 'ระบบจะส่งงานให้ไรเดอร์ใกล้ร้านทันที เตรียมของให้พร้อมก่อนไรเดอร์มาถึงนะ', [
       { text: 'ยังก่อน', style: 'cancel' },
       { text: 'เรียกไรเดอร์', onPress: () => perform({ action: 'request_rider' }) },
     ]);
+  };
+
+  const submitBoost = async (choice: RiderBoostChoice) => {
+    const ok = await perform({ action: boostSheet === 'boost' ? 'boost_rider' : 'request_rider', ...choice });
+    if (ok && mountedRef.current) setBoostSheet(null);
   };
 
   const markDelivered = () => {
@@ -527,6 +540,27 @@ export default function MerchantOrderDetailScreen() {
               <Text style={[typography.bodySm, { color: colors.textMuted }]}>กำลังหาไรเดอร์ใกล้ร้าน…</Text>
             </View>
           )}
+          {/* ขนาดของ + โบนัส (2026-12-16): ยังไม่มีคนรับ → ร้านเพิ่มโบนัสได้ ระบบแจ้งไรเดอร์อีกรอบ */}
+          {allowed.has('boost_rider') && !!detail.rider_boost && (
+            <View style={styles.gapTop}>
+              {detail.rider_boost.current_bonus > 0 && (
+                <Text style={[typography.caption, { color: colors.textMuted }]}>
+                  {detail.rider_boost.package_size_text} · โบนัสตอนนี้ {formatBaht(detail.rider_boost.current_bonus)}
+                </Text>
+              )}
+              <Button3D
+                title="ยังไม่มีคนรับ? เพิ่มโบนัส"
+                icon="coins"
+                size="md"
+                variant="secondary"
+                fullWidth
+                loading={acting === 'boost_rider'}
+                disabled={!!acting}
+                onPress={() => setBoostSheet('boost')}
+                style={styles.gapTopSm}
+              />
+            </View>
+          )}
           {!!rider.rider && (
             <View style={[styles.riderRow, { backgroundColor: colors.inset }]}>
               <IconTile icon="user" size={40} />
@@ -774,6 +808,15 @@ export default function MerchantOrderDetailScreen() {
       </FormSheet>
 
       {/* ---------- ยกเลิก ---------- */}
+      <RiderBoostSheet
+        visible={boostSheet !== null}
+        mode={boostSheet === 'boost' ? 'boost' : 'request'}
+        options={detail.rider_boost}
+        busy={acting === 'request_rider' || acting === 'boost_rider'}
+        onSubmit={submitBoost}
+        onClose={() => setBoostSheet(null)}
+      />
+
       <FormSheet
         visible={cancelOpen}
         icon="x-circle"

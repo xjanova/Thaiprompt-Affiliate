@@ -15,6 +15,10 @@
     $isRider = $order->isRiderDelivery();
     $actions = $allowedActions ?? [];
     $riderStatus = $riderSummary['status'] ?? null;
+    // ขนาดของ + โบนัสร้าน (2026-12-16)
+    $boost = $isRider && (in_array('request_rider', $actions, true) || in_array('boost_rider', $actions, true))
+        ? app(\App\Services\Shop\SellerOrderService::class)->riderBoostOptions($order)
+        : null;
 @endphp
 
 @section('content')
@@ -57,6 +61,9 @@
                                                       message="ระบบจะแจ้งไรเดอร์ที่อยู่ใกล้ร้านให้มารับสินค้าที่จุดรับของ กรุณาเตรียมสินค้าให้พร้อมก่อนกด"
                                                       confirm-label="🛵 เรียกไรเดอร์">
                                 <input type="hidden" name="action" value="request_rider">
+                                @if($boost)
+                                    @include('seller.orders.partials.rider-boost-fields', ['boost' => $boost])
+                                @endif
                                 <button type="submit" class="tp-btn sv4-btn-ok">🛵 เรียกไรเดอร์มารับของ</button>
                             </x-seller-v4.confirm-form>
                         @endif
@@ -146,6 +153,24 @@
                     @endif
                     @if(! empty($riderSummary['job_number']))
                         <div class="sv4-kv" style="margin-top:10px;"><span>เลขงาน</span><span class="tp-num">{{ $riderSummary['job_number'] }}</span></div>
+                    @endif
+                    {{-- ขนาดของ + โบนัสร้าน (2026-12-16): ยังไม่มีไรเดอร์รับ → ร้านเพิ่มโบนัสได้ ระบบแจ้งไรเดอร์ใหม่ทันที --}}
+                    @if($boost && in_array('boost_rider', $actions, true))
+                        <div class="sv4-well" style="margin-top:12px;">
+                            <div style="font-weight:800; margin-bottom:6px;">⏳ ยังไม่มีไรเดอร์รับงาน?</div>
+                            <div style="font-size:12px; color:var(--ink2); margin-bottom:10px;">
+                                ของชิ้นใหญ่/หนัก หรือรอนาน ลองเพิ่มโบนัส ระบบจะแจ้งไรเดอร์ใกล้ร้านอีกรอบด้วยรายได้ใหม่
+                                @if(($boost['bonus_raise_count'] ?? 0) > 0) · เพิ่มไปแล้ว {{ $boost['bonus_raise_count'] }} ครั้ง @endif
+                            </div>
+                            <x-seller-v4.confirm-form :action="route('seller.orders.action', $order->id)"
+                                                      title="เพิ่มโบนัสไรเดอร์?"
+                                                      message="โบนัสจะหักจากรายได้ร้านของออเดอร์นี้ตอนแบ่งเงิน และระบบจะแจ้งไรเดอร์ใกล้ร้านอีกรอบ"
+                                                      confirm-label="💰 เพิ่มโบนัส">
+                                <input type="hidden" name="action" value="boost_rider">
+                                @include('seller.orders.partials.rider-boost-fields', ['boost' => $boost])
+                                <button type="submit" class="tp-btn sv4-btn-ok" @disabled(! $boost['can_boost'])>💰 เพิ่มโบนัส / อัปเดตขนาดของ</button>
+                            </x-seller-v4.confirm-form>
+                        </div>
                     @endif
                     @if(! empty($riderSummary['rider']))
                         <div class="sv4-well" style="margin-top:10px; display:flex; align-items:center; gap:12px;">

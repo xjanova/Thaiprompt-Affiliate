@@ -48,6 +48,7 @@ class Order extends Model implements RiderDeliverable
         'preferred_rider_id',  // ไรเดอร์รอบ 2
         'rider_bonus_amount',  // ไรเดอร์รอบ 2
         'delivery_subsidy_amount',  // ไรเดอร์รอบ 2
+        'rider_package_size',  // ขนาดของ + โบนัสร้าน 2026-12-16
         'settlement_deferred',  // ไรเดอร์รอบ 2
         'order_number',
         'checkout_group',

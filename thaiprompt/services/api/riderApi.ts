@@ -309,11 +309,21 @@ export interface RiderJobSummary {
   route_polyline?: string | null;
   /** ลูกค้าประจำล็อกเรียกไรเดอร์คนนี้โดยตรง (ได้ข้อเสนอก่อนคนอื่นช่วงสั้นๆ) */
   locked_by_buyer?: boolean;
+  // ---------- ขนาดของ + โบนัสร้าน (2026-12-16 · optional — server รุ่นเก่าไม่ส่งมา) ----------
+  /** ขนาดของที่ร้านเลือก: small = ชิ้นเล็ก · medium = ขนาดกลาง · large = ชิ้นใหญ่/หนัก */
+  package_size?: RiderPackageSize | string | null;
+  /** ชื่อขนาดภาษาไทยจาก server (แสดงตามนี้) */
+  package_size_text?: string | null;
+  /** ร้านกดเพิ่มโบนัสระหว่างรอไรเดอร์ (โชว์ป้าย "ร้านเพิ่มโบนัส") */
+  bonus_raised?: boolean;
   /** ข้อมูลผู้ซื้อ (เฉพาะไรเดอร์ที่ได้รับข้อเสนอ/รับงานแล้ว) */
   buyer?: RiderJobBuyer | null;
 }
 
 export type RiderDistanceSource = 'valhalla' | 'google' | 'haversine';
+
+/** ขนาดของที่ร้านเลือกตอนเรียกไรเดอร์ (2026-12-16) */
+export type RiderPackageSize = 'small' | 'medium' | 'large';
 
 export interface RiderJobHandoverSummary {
   required: boolean;

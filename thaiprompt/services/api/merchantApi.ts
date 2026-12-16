@@ -21,7 +21,7 @@ export type SellerOrderFilter =
   /** มีข้อความจากลูกค้าที่ร้านยังไม่อ่าน */
   | 'unread_chat';
 
-export type SellerOrderAction = 'confirm' | 'request_rider' | 'ship' | 'deliver' | 'cancel';
+export type SellerOrderAction = 'confirm' | 'request_rider' | 'boost_rider' | 'ship' | 'deliver' | 'cancel';
 
 export interface SellerSummary {
   /** null = บัญชีแอดมินที่ยังไม่มีร้าน */
@@ -194,8 +194,30 @@ export interface SellerOrderDetail {
     tracked_at: string;
   }>;
   allowed_actions: SellerOrderAction[];
+  /** ขนาดของ + โบนัสไรเดอร์ (2026-12-16) — null = ไม่ได้ส่งด้วยไรเดอร์ · server รุ่นเก่าไม่ส่งมา */
+  rider_boost?: RiderBoostOptions | null;
   /** แชทกับลูกค้า — unread = ข้อความลูกค้าที่ร้านยังไม่อ่าน · can_send=false เมื่อออเดอร์ยกเลิก/คืนเงิน */
   chat?: { unread: number; can_send: boolean; last_message_at: string | null };
+}
+
+/** ขนาดของที่ร้านเลือกตอนเรียกไรเดอร์ (2026-12-16) */
+export type RiderPackageSize = 'small' | 'medium' | 'large';
+
+/**
+ * ตัวเลือกขนาดของ + โบนัสไรเดอร์จาก server (ร้านค้า: rider_boost ในรายละเอียดออเดอร์ · ตลาดสด: rider_boost ในออเดอร์ฝั่งร้าน)
+ * ตัวเลขเงินทั้งหมดมาจาก server — แอปไม่คำนวณเอง
+ */
+export interface RiderBoostOptions {
+  package_size: RiderPackageSize | string;
+  package_size_text: string;
+  current_bonus: number;
+  max_bonus: number;
+  can_boost: boolean;
+  boost_reason: string | null;
+  /** มีงานรอไรเดอร์อยู่ → แสดงปุ่ม "เพิ่มโบนัส" */
+  job_open: boolean;
+  bonus_raise_count: number;
+  sizes: Array<{ value: RiderPackageSize | string; label: string; suggested_bonus: number }>;
 }
 
 export interface SellerOrderActionBody {
@@ -209,6 +231,10 @@ export interface SellerOrderActionBody {
   estimated_delivery_at?: string;
   /** cancel (บังคับ) */
   reason?: string;
+  /** request_rider / boost_rider — ขนาดของ (small|medium|large) */
+  package_size?: string;
+  /** request_rider / boost_rider — โบนัสรวมที่ต้องการ (บาท · ลดจากเดิมไม่ได้) */
+  rider_bonus?: number;
 }
 
 export interface ShippingProvider {
