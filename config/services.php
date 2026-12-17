@@ -92,6 +92,11 @@ return [
         'channel_access_token' => env('LINE_CHANNEL_ACCESS_TOKEN'),
         'fresh_market_add_friend_url' => env('LINE_FRESH_MARKET_ADD_FRIEND_URL'),
         'thaiprompt_add_friend_url' => env('LINE_THAIPROMPT_ADD_FRIEND_URL'),
+        // ให้หน้ายินยอม LINE Login ชวนเพิ่มเพื่อน OA (bot_prompt) หรือไม่
+        // LINE จะชวน OA ที่ "ผูกกับ Login channel" ใน LINE Developers ไม่ใช่ OA ของ Messaging token
+        // prod (2026-12-17): Login channel อยู่ provider จันทรา → ชวนเพิ่ม OA จันทรา จึงปิดไว้ก่อน
+        // เปิด (true) ได้เมื่อผูก Login channel กับ OA Thaiprompt แล้วเท่านั้น
+        'login_bot_prompt' => (bool) env('LINE_LOGIN_BOT_PROMPT', false),
     ],
 
     /*

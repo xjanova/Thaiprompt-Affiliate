@@ -295,8 +295,17 @@ class RegisterController extends Controller
                 ->with('success', 'ลงทะเบียนสำเร็จ! กดเพิ่มเพื่อน LINE เพื่อเริ่มใช้งาน');
         }
 
-        return redirect()->route('user.home')
+        // เข้าแดชบอร์ดทันที + แนบปุ่มเพิ่มเพื่อน LINE OA ของ Thaiprompt (หน้า home แสดงการ์ดให้กด)
+        // ใช้ basicId จริงจาก Messaging token — ไม่ใช่ OA ที่ผูกกับ Login channel (ซึ่งตอนนี้เป็นของจันทรา)
+        $redirect = redirect()->route('user.home')
             ->with('success', 'ลงทะเบียนสำเร็จ! ยินดีต้อนรับสู่ระบบ MLM');
+
+        $oaAddFriendUrl = app(LineService::class)->getOaAddFriendUrl();
+        if ($oaAddFriendUrl) {
+            $redirect->with('line_add_friend_url', $oaAddFriendUrl);
+        }
+
+        return $redirect;
     }
 
     /**
