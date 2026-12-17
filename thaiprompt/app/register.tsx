@@ -5,6 +5,9 @@
  * - POST /register ผ่าน client กลาง → ข้อความผิดพลาดภาษาไทยเสมอ (validation จาก server แสดงข้อแรก)
  * - ตรวจทีละขั้นก่อนไปต่อ · ยอมรับเงื่อนไขก่อนสมัคร (แตะอ่านเงื่อนไข/นโยบายได้) · ปุ่มกันกดซ้ำในตัว
  * - ?ref=<รหัส> จากลิงก์ชวนเพื่อน → เติมรหัสให้เอง
+ * - รหัสชวนเพื่อนใช้ไม่ได้ (ไม่พบ / สมาชิกเจ้าของรหัสถูกระงับ) → ข้อความจาก server ขึ้นใต้ช่องรหัสในขั้น 3 (2026-12-16)
+ *   เดิมขึ้นแค่ "ข้อมูลไม่ถูกต้อง" ไม่บอกว่าผิดที่รหัส
+ * - สมัครสำเร็จ → เข้าสู่ระบบให้เลย (2026-12-16) เข้าไม่ได้ค่อยพาไปหน้าเข้าสู่ระบบแบบเดิม
  */
 
 import React, { useRef, useState } from 'react';
@@ -24,6 +27,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { APP_INFO } from '@/config/appConfig';
 import { apiPost, isThaiText } from '@/services/api/client';
+import { useAuthStore } from '@/stores/authStore';
 import { openUrl } from '@/utils/navigation';
 import { Button3D, Card3D, Icon, Pill, resultHaptic, selectionHaptic } from '@/components/ui';
 import { AuthField } from '@/components/auth/AuthField';
@@ -110,6 +114,7 @@ export default function RegisterScreen() {
   const { colors, gradients } = useTheme();
   const insets = useSafeAreaInsets();
   const { ref } = useLocalSearchParams<{ ref?: string }>();
+  const loginAfterSignup = useAuthStore((s) => s.login);
 
   const [step, setStep] = useState<Step>(1);
   const [name, setName] = useState('');
@@ -191,6 +196,15 @@ export default function RegisterScreen() {
 
     if (result.success) {
       resultHaptic('success');
+      // เข้าสู่ระบบให้เลยด้วยอีเมล/รหัสผ่านที่เพิ่งตั้ง (ผ่าน store เดียวกับหน้าเข้าสู่ระบบ — เก็บ token/ข้อมูลผู้ใช้ครบ)
+      submittingRef.current = true;
+      const loggedIn = await loginAfterSignup(email.trim().toLowerCase(), password).catch(() => false);
+      submittingRef.current = false;
+      if (loggedIn) {
+        Alert.alert('สมัครสำเร็จ!', `ยินดีต้อนรับสู่ ${APP_INFO.NAME}`);
+        router.replace('/(tabs)');
+        return;
+      }
       Alert.alert('สมัครสำเร็จ!', 'เข้าสู่ระบบด้วยอีเมลและรหัสผ่านที่เพิ่งตั้งได้เลย', [
         { text: 'เข้าสู่ระบบ', onPress: () => router.replace('/login') },
       ]);
@@ -214,6 +228,12 @@ export default function RegisterScreen() {
     } else if (fieldErrors.password) {
       setErrors({ password: msgFor('password') });
       setStep(2);
+    } else if (fieldErrors.referral_code) {
+      // รหัสชวนเพื่อนใช้ไม่ได้ (ไม่พบ / สมาชิกเจ้าของรหัสถูกระงับ) → บอกใต้ช่องรหัสในขั้นนี้
+      const message = msgFor('referral_code');
+      setErrors({ referral: message });
+      setServerError(message);
+      return;
     }
     setServerError(result.message);
   };
@@ -248,7 +268,15 @@ export default function RegisterScreen() {
             subtitle={`สมัครฟรี ช้อป สั่งตลาดสด และรับงานส่งกับ ${APP_INFO.NAME}`}
             onBack={back}
             iconSize={64}
-            right={<Button3D title="มีบัญชีแล้ว" variant="ghost" size="sm" onPress={() => router.replace('/login')} />}
+            right={
+              <Button3D
+                title="มีบัญชีแล้ว"
+                variant="ghost"
+                size="sm"
+                // พารหัสชวนเพื่อนไปด้วย — หน้าเข้าสู่ระบบมีปุ่มสมัครด้วย LINE / Facebook / Google
+                onPress={() => router.replace(referral.trim() ? { pathname: '/login', params: { ref: referral.trim() } } : '/login')}
+              />
+            }
           >
             {/* ---------- ขั้นตอน ---------- */}
             <StepProgress step={step} />
@@ -411,8 +439,12 @@ export default function RegisterScreen() {
                         label="รหัสชวนเพื่อน (ไม่บังคับ)"
                         icon="gift"
                         value={referral}
-                        onChangeText={(t) => setReferral(t.replace(/\s/g, '').slice(0, 30))}
+                        onChangeText={(t) => {
+                          setReferral(t.replace(/\s/g, '').slice(0, 30));
+                          clearError('referral');
+                        }}
                         placeholder="ใส่ถ้ามีเพื่อนชวนมา"
+                        error={errors.referral}
                         autoCapitalize="characters"
                         autoCorrect={false}
                       />

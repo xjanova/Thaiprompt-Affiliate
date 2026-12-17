@@ -107,8 +107,8 @@ class GoogleLoginController extends Controller
 
         // รหัสผู้แนะนำ (สมัครใหม่ผ่านลิงก์เชิญ)
         Session::forget('google_login_referral');
-        $ref = MobileAppLogin::text($request->query('ref'));
-        if ($ref !== '' && strlen($ref) <= 64) {
+        $ref = (string) MobileAppLogin::referralCode($request->query('ref'));
+        if ($ref !== '') {
             Session::put('google_login_referral', $ref);
         }
 
@@ -393,7 +393,7 @@ class GoogleLoginController extends Controller
     {
         // 2026-12-16: ใช้แกนเดียวกับทุกช่องทาง — รับรหัสเก่า, รหัสของสมาชิกที่ถูกระงับใช้ไม่ได้ (ตกไปผู้แนะนำตั้งต้น)
         $ref = Session::get('google_login_referral');
-        $sponsor = is_string($ref) ? app(\App\Services\ReferralShareService::class)->sponsorFromCode($ref) : null;
+        $sponsor = is_string($ref) && $ref !== '' ? app(\App\Services\ReferralShareService::class)->sponsorFromCode($ref) : null;
 
         return $sponsor ?? app(FortuneAffiliateService::class)->signupDefaultSponsor();
     }

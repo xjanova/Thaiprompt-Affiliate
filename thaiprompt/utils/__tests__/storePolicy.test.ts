@@ -41,6 +41,11 @@ describe('walletTransactionTitle', () => {
     expect(walletTransactionTitle('หักคืนคอมมิชชั่น', 'mlm_commission_clawback', false)).toBe('ปรับยอดค่าแนะนำ');
   });
 
+  it('ค่าบริหารสายงานจากส่วนแบ่ง GP (จดเป็นรายการของออเดอร์) → ค่าแนะนำ', () => {
+    expect(walletTransactionTitle('ค่าบริหารสายงาน ชั้น 2 ออเดอร์ #TP123', 'App\\Models\\Order', true)).toBe('ค่าแนะนำ');
+    expect(walletTransactionTitle('ส่วนแบ่ง GP (CEO) ออเดอร์ #TP123', 'App\\Models\\Order', true)).toBe('ส่วนแบ่ง GP (CEO) ออเดอร์ #TP123');
+  });
+
   it('รายการปกติไม่เปลี่ยน', () => {
     expect(walletTransactionTitle('ค่าส่งงาน #123', 'rider_job', true)).toBe('ค่าส่งงาน #123');
     expect(walletTransactionTitle('ชำระคำสั่งซื้อ #A1', 'order', false)).toBe('ชำระคำสั่งซื้อ #A1');

@@ -103,6 +103,9 @@ class MobileAuthController extends Controller
                 'token' => $loginToken,
                 'state' => $state,
                 'provider' => MobileAppLogin::isSupportedProvider($provider) ? $provider : null,
+                // 🎁 (2026-12-16) รหัสชวนเพื่อนที่ผู้ใช้กรอกในแอป → ส่งต่อไปปุ่ม Facebook/Google (?ref=)
+                //    ใช้เฉพาะตอนสร้างบัญชีใหม่ · รูปแบบผิด = ตัดทิ้งเงียบๆ (แอปรุ่นเก่าไม่ส่งมา = เหมือนเดิม)
+                'ref' => MobileAppLogin::referralCode($request->input('referral_code')),
             ]));
 
             Log::info('Mobile auth init', [

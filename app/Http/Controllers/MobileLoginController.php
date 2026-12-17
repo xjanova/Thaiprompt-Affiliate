@@ -83,10 +83,12 @@ class MobileLoginController extends Controller
                 // เบราว์เซอร์ฝังในแอป → Google ตอบ 403 disallowed_useragent (แอป Thai Prompt ใช้ Custom Tab จึงไม่เข้าเคสนี้)
                 session()->now('error', InAppBrowser::GOOGLE_HINT);
             } elseif (app(MobileAppLogin::class)->isProviderReady($provider)) {
-                return redirect()->route($provider.'.login', [
+                // 🎁 (2026-12-16) ส่งรหัสชวนเพื่อนต่อให้ผู้ให้บริการ (ใช้ตอนสร้างบัญชีใหม่เท่านั้น)
+                return redirect()->route($provider.'.login', array_filter([
                     'mobile_token' => $loginToken,
                     'state' => $state,
-                ]);
+                    'ref' => MobileAppLogin::referralCode($request->query('ref')),
+                ]));
             } else {
                 session()->now('error', 'ยังไม่เปิดให้เข้าสู่ระบบด้วยช่องทางนี้ — กรุณาเลือกวิธีอื่น');
             }
