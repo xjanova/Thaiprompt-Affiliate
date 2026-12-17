@@ -224,9 +224,11 @@ class DeferredSettlementTest extends HandoverTestCase
         $job = $this->makeFreshMarketJob($order, $rider);
 
         $buyerToken = $this->buyerGet($buyer, $order->id, 'fresh-market')->assertOk()->json('data.handover.qr_token');
-        $this->riderScan($rider, $job, ['token' => $buyerToken] + self::NEAR)->assertOk();
-        $riderToken = $this->riderGet($rider, $job)->json('data.handover.qr_token');
-        $data = $this->buyerScan($buyer, $order->id, $riderToken, 'fresh-market')->assertOk()
+        // ไรเดอร์สแกน QR ผู้ซื้อ = ปิดงานทันที (2026-12-17)
+        $this->riderScan($rider, $job, ['token' => $buyerToken] + self::NEAR)
+            ->assertOk()
+            ->assertJsonPath('data.handover.status', 'completed');
+        $data = $this->buyerGet($buyer, $order->id, 'fresh-market')->assertOk()
             ->assertJsonPath('data.handover.status', 'completed')
             ->json('data');
 
