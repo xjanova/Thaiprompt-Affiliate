@@ -5,8 +5,6 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\LineLoginLog;
 use App\Models\LineOaSetting;
-use App\Models\MlmMember;
-use App\Models\MlmPlan;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -100,7 +98,7 @@ class MobileLineAuthController extends Controller
             }
 
             // ตรวจสอบ access_token กับ LINE API
-            $lineProfile = $this->verifyLineAccessToken($request->access_token);
+            $lineProfile = $this->verifyLineAccessToken($request->access_token, (string) $settings->mobile_login_channel_id);
 
             if (! $lineProfile) {
                 return response()->json([
@@ -132,28 +130,77 @@ class MobileLineAuthController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาดในการตรวจสอบ: '.$e->getMessage(),
+                // 🔒 ไม่ส่งข้อความ exception กลับไปหาแอป (อาจมีรายละเอียดภายในระบบ) — ดูรายละเอียดใน log แทน
+                'message' => 'เกิดข้อผิดพลาดในการตรวจสอบ กรุณาลองใหม่อีกครั้ง',
             ], 500);
         }
     }
 
     /**
      * ตรวจสอบ LINE Access Token กับ LINE API
+     *
+     * 🔒 (2026-12-16) ต้องเช็คก่อนว่า token นี้ออกให้ channel ของเราจริง
+     *    เดิมเรียกแค่ /v2/profile ซึ่งตอบได้กับ token ของ "ทุก" LINE channel
+     *    → ใครมี access token ของเหยื่อจากแอป/เว็บอื่นที่ใช้ LINE Login
+     *      ก็เอามายิง /auth/line-native/verify แล้วได้ Bearer token ของบัญชีเหยื่อ (ยึดบัญชี)
+     *    ตอนนี้: เรียก /oauth2/v2.1/verify ก่อน → client_id ต้องตรง mobile_login_channel_id
+     *    และ token ต้องยังไม่หมดอายุ จึงค่อยดึง profile
+     *
+     * @param  string  $accessToken  access token ที่แอปได้จาก LINE SDK
+     * @param  string  $channelId  Channel ID ของ Mobile LINE Login ที่ตั้งค่าไว้
+     * @return array|null ข้อมูล profile (userId, displayName, pictureUrl) หรือ null ถ้าไม่ผ่าน
      */
-    protected function verifyLineAccessToken(string $accessToken): ?array
+    protected function verifyLineAccessToken(string $accessToken, string $channelId): ?array
     {
         try {
-            // ดึงข้อมูล profile จาก LINE API
-            $response = Http::withToken($accessToken)
+            // ไม่มี channel id ให้เทียบ = เทียบไม่ได้ → ไม่ยอมรับ token (fail closed)
+            if (trim($channelId) === '') {
+                Log::warning('Mobile LINE verify: ยังไม่ได้ตั้ง mobile_login_channel_id');
+
+                return null;
+            }
+
+            // ขั้นที่ 1: ถาม LINE ว่า token นี้ออกให้ channel ไหน และยังใช้ได้อยู่ไหม
+            $verify = Http::timeout(10)->get('https://api.line.me/oauth2/v2.1/verify', [
+                'access_token' => $accessToken,
+            ]);
+
+            if (! $verify->successful()) {
+                Log::warning('LINE token verify failed', [
+                    'status' => $verify->status(),
+                ]);
+
+                return null;
+            }
+
+            $tokenClientId = (string) ($verify->json('client_id') ?? '');
+            $expiresIn = (int) ($verify->json('expires_in') ?? 0);
+
+            if (! hash_equals(trim($channelId), $tokenClientId)) {
+                // token ของ channel อื่น — ห้ามใช้ล็อกอินเด็ดขาด
+                Log::warning('LINE token ออกให้ channel อื่น — ปฏิเสธ', [
+                    'token_client_id' => $tokenClientId,
+                ]);
+
+                return null;
+            }
+
+            if ($expiresIn <= 0) {
+                Log::warning('LINE token หมดอายุแล้ว');
+
+                return null;
+            }
+
+            // ขั้นที่ 2: token เป็นของเราแน่แล้ว → ดึงข้อมูล profile
+            $response = Http::timeout(10)->withToken($accessToken)
                 ->get('https://api.line.me/v2/profile');
 
-            if ($response->successful()) {
+            if ($response->successful() && ! empty($response->json('userId'))) {
                 return $response->json();
             }
 
             Log::warning('LINE profile API failed', [
                 'status' => $response->status(),
-                'body' => $response->body(),
             ]);
 
             return null;
@@ -283,91 +330,29 @@ class MobileLineAuthController extends Controller
     /**
      * สร้าง MLM Member สำหรับ user ใหม่
      *
-     * 🐛 Fix 2026-07-24: เดิม path นี้ตั้งแค่ unilevel_sponsor_id แต่ไม่จัดวาง binary tree เลย
-     * → สมาชิกจากแอปมือถือหายจากผัง binary + PV ไม่ไหลขึ้น leg ของ upline
-     * (อาการเดียวกับ incident มิ.ย. 2026 ฝั่งดูดวง) — ตอนนี้จัดวาง binary พร้อม fallback
-     * วางใต้ sponsor ตรง แบบเดียวกับ FortuneAffiliateService::enrollUserUnderSponsor
+     * 🐛 Fix 2026-12-16: ใช้แกนเดียวกับแอป/Google/Facebook (ReferralShareService)
+     * เดิม path นี้หา sponsor เอง ไม่ใช้กติกาล้นผัง ไม่มีผู้แนะนำสำรองเป็น Super Admin (ได้รากไม่มีสายบน)
+     * และไม่ล็อกกันกดซ้ำ — ตอนนี้: รหัส (member_code หรือรหัสเก่า) → ผู้แนะนำตั้งต้นตัวเดียวกับทุกช่องทาง
      */
     protected function createMlmMember(User $user, ?string $referralCode): void
     {
-        try {
-            // Idempotent: ถ้ามี member อยู่แล้ว ห้ามสร้างซ้ำ/ห้าม re-parent
-            if (MlmMember::where('user_id', $user->id)->exists()) {
-                return;
-            }
+        $referralShare = app(\App\Services\ReferralShareService::class);
+        $sponsor = $referralShare->sponsorFromCode($referralCode);
 
-            $parentMember = null;
+        // 🐛 Fix 2026-12-16: จดผู้ชวนไว้ที่ users.sponsor_id ก่อนต่อสาย แบบเดียวกับสมัครด้วยอีเมลในแอป
+        // (MobileApiController::register) — ถ้าต่อสายรอบนี้ไม่สำเร็จ หน้า "ชวนเพื่อน" จะต่อสายใต้คนที่ชวนจริง
+        // ไม่ใช่ผู้แนะนำตั้งต้น
+        if ($sponsor && $sponsor->user_id && ! $user->sponsor_id && (int) $sponsor->user_id !== (int) $user->id) {
+            $user->forceFill(['sponsor_id' => $sponsor->user_id])->save();
+        }
 
-            // หา sponsor จาก referral code
-            if (! empty($referralCode)) {
-                $parentMember = MlmMember::where('member_code', $referralCode)->first();
-            }
+        $member = $referralShare->enroll($user, $sponsor);
 
-            // ถ้าไม่มี referral code ใช้ default sponsor
-            if (! $parentMember) {
-                $defaultSponsorCode = \App\Models\Setting::get('default_sponsor_member_code');
-                if (! empty($defaultSponsorCode)) {
-                    $parentMember = MlmMember::where('member_code', $defaultSponsorCode)->first();
-                }
-            }
-
-            // หา default plan
-            $defaultPlan = MlmPlan::where('is_default', true)->first()
-                ?? MlmPlan::first();
-
-            if (! $defaultPlan) {
-                $defaultPlan = MlmPlan::create([
-                    'name' => 'Default Plan',
-                    'name_th' => 'แผนมาตรฐาน',
-                    'slug' => 'default-plan',
-                    'type' => 'hybrid',
-                    'is_active' => true,
-                    'is_default' => true,
-                ]);
-            }
-
-            // สร้าง MLM Member (ยังไม่วาง binary — placeNewMember จะจัดการ)
-            $member = MlmMember::create([
+        if (! $member) {
+            Log::error('Mobile LINE: สร้าง MLM member ไม่สำเร็จ', [
                 'user_id' => $user->id,
-                'mlm_plan_id' => $defaultPlan->id,
-                'original_sponsor_id' => $parentMember?->id,
-                'unilevel_sponsor_id' => $parentMember?->id,
-                'unilevel_level' => $parentMember ? $parentMember->unilevel_level + 1 : 1,
-                'unilevel_path' => $parentMember
-                    ? $parentMember->unilevel_path.'/'.$parentMember->id
-                    : null,
-                'binary_sponsor_id' => $parentMember?->id,
-                'member_code' => MlmMember::generateMemberCode(),
-                'status' => 'active',
-                'is_qualified' => true,
-                'joined_at' => now(),
-            ]);
-
-            // root member (ไม่มี sponsor) — path ต้องอ้าง member id ของตัวเอง ไม่ใช่ user id
-            if (! $parentMember) {
-                $member->update(['unilevel_path' => '/'.$member->id]);
-            }
-
-            // อัพเดท direct referral count
-            if ($parentMember) {
-                $parentMember->increment('total_direct_referrals');
-
-                // วาง binary ผ่านศูนย์กลาง (fallback BFS + retry กัน race + อัพเดทสถิติครบ)
-                $placementResult = app(\App\Services\MlmBinaryService::class)
-                    ->placeNewMember($member, $parentMember);
-
-                if (! $placementResult) {
-                    Log::warning('Mobile LINE: วาง binary ไม่สำเร็จ (member ยังอยู่ใน unilevel ปกติ)', [
-                        'member_id' => $member->id,
-                        'sponsor_member_id' => $parentMember->id,
-                    ]);
-                }
-            }
-
-        } catch (\Exception $e) {
-            Log::error('Failed to create MLM member for LINE user', [
-                'user_id' => $user->id,
-                'error' => $e->getMessage(),
+                'referral_code' => $referralCode,
+                'sponsor_id' => $sponsor?->id,
             ]);
         }
     }

@@ -97,6 +97,8 @@ return [
         // prod (2026-12-17): Login channel อยู่ provider จันทรา → ชวนเพิ่ม OA จันทรา จึงปิดไว้ก่อน
         // เปิด (true) ได้เมื่อผูก Login channel กับ OA Thaiprompt แล้วเท่านั้น
         'login_bot_prompt' => (bool) env('LINE_LOGIN_BOT_PROMPT', false),
+        // บอท AI (ai_bot_profiles.id) ที่ตอบแชทใน LINE OA หลัก — ว่าง = ใช้บอทของแอดมินตัวแรกที่เปิดอยู่
+        'main_ai_bot_id' => env('LINE_MAIN_AI_BOT_ID'),
     ],
 
     /*

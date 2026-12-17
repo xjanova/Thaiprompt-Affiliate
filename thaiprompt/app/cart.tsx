@@ -19,7 +19,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useCartStore, type CartItem } from '@/stores/cartStore';
 import { Button3D, Card3D, EmptyState, Icon, Pill, PriceText, Screen, TpixPrice, TpixTotal, resultHaptic } from '@/components/ui';
 import { useTpixSpot } from '@/stores/tpixPriceStore';
-import { IconTile, MetaItem, QuantityStepper, StickyBar, ThumbImage } from '@/components/shop';
+import { IconTile, MetaItem, QuantityStepper, StickyBar, ThumbImage, vatLabel } from '@/components/shop';
 import { useTheme, spacing, typography } from '@/theme';
 
 const QTY_DEBOUNCE_MS = 450;
@@ -436,6 +436,13 @@ export default function CartScreen() {
             <View style={styles.summaryRow}>
               <Text style={[typography.body, { color: colors.text }]}>ส่วนลด</Text>
               <PriceText amount={-summary.discount} size="sm" tone="success" />
+            </View>
+          )}
+          {/* VAT ผู้ซื้อ (บวกเพิ่มจากราคาสินค้า · รวมในยอดแล้ว) */}
+          {summary.vat > 0 && (
+            <View style={styles.summaryRow}>
+              <Text style={[typography.body, { color: colors.text }]}>{vatLabel(summary.vat_rate)}</Text>
+              <PriceText amount={summary.vat} decimals={2} size="sm" tone="strong" />
             </View>
           )}
           <View style={[styles.summaryNote, { borderTopColor: colors.divider }]}>

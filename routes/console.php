@@ -603,6 +603,14 @@ Schedule::command('model:prune', ['--model' => [\App\Models\FortuneWebFunnelEven
     ->name('fortune-prune-web-funnel')
     ->runInBackground();
 
+// 6.4) (2026-11-30) บทสรุปสุดท้ายที่เว็บจันทราขอ — ลบแถวเก่ากว่า 30 วัน (JuntraFinale::prunable · สัญญากับเว็บ ≥ 7 วัน)
+Schedule::command('model:prune', ['--model' => [\App\Models\JuntraFinale::class]])
+    ->dailyAt('03:55')
+    ->withoutOverlapping(30)
+    ->onOneServer()
+    ->name('fortune-prune-juntra-finales')
+    ->runInBackground();
+
 // 7) Crypto Scan Deposits — สแกน blockchain หา deposits ใหม่ (TPIX)
 Schedule::command('crypto:scan-deposits')
     ->everyMinute()
@@ -756,6 +764,38 @@ Schedule::command('orders:process-distribution --limit=50')
     ->withoutOverlapping(10)
     ->onOneServer()
     ->name('orders-process-distribution')
+    ->runInBackground();
+
+// 15a) MLM commission retry — ออเดอร์ที่คอมสายงานคำนวณไม่สำเร็จตอนแบ่งเงิน (ทุก 30 นาที)
+Schedule::command('mlm:retry-order-commissions --limit=50')
+    ->everyThirtyMinutes()
+    ->withoutOverlapping(30)
+    ->onOneServer()
+    ->name('mlm-retry-order-commissions')
+    ->runInBackground();
+
+// 15b) GP Split Pending — ออเดอร์ส่งสำเร็จที่ยังไม่ได้แบ่ง GP (แพลตฟอร์ม/CEO/ฝ่ายบริหาร/ค่าบริหารสายงาน) ทุก 10 นาที
+Schedule::command('gp:split-pending --limit=100')
+    ->everyTenMinutes()
+    ->withoutOverlapping(15)
+    ->onOneServer()
+    ->name('gp-split-pending')
+    ->runInBackground();
+
+// 15c) 🎥 (2026-12-16) ไลฟ์สด — ทุกนาที: จบไลฟ์เกินเวลา/ผู้ไลฟ์หลุด, คิดค่าส่งต่อรายนาที, นับคนดู
+Schedule::command('live:tick')
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->onOneServer()
+    ->name('live-tick')
+    ->runInBackground();
+
+// 15d) 🎥 ไลฟ์สด — รายวัน: ลบไฟล์อัดเกินกำหนดออกจาก Cloudflare Stream, ยกเลิกไลฟ์ที่ค้างไม่ได้เริ่ม
+Schedule::command('live:purge-recordings --limit=200')
+    ->dailyAt('04:20')
+    ->withoutOverlapping(60)
+    ->onOneServer()
+    ->name('live-purge-recordings')
     ->runInBackground();
 
 // 16) Earnings Release Pending — ปล่อย earnings ที่ถึงเวลา available (ทุก 10 นาที)

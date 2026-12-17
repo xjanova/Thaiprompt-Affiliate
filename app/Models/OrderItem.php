@@ -25,6 +25,8 @@ class OrderItem extends Model
         'commission_amount',
         'seller_earning',
         'status',
+        // สินค้าในไลฟ์ที่บรรทัดนี้ถูกขาย (ใช้คืนโควตาราคาไลฟ์เมื่อยกเลิก)
+        'live_session_product_id',
     ];
 
     protected $casts = [

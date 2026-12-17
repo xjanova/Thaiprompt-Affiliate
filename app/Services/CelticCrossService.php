@@ -5049,11 +5049,16 @@ class CelticCrossService
 
         $priorQuestions = '';
         try {
-            $priorQuestions = $reading->celticQuestions()
-                ->whereNotNull('answered_at')
-                ->orderByDesc('sequence')
-                ->limit(3)
-                ->pluck('question')
+            // 🌟 (2026-11-30) บิลชั่วคราวของเว็บจันทรา (ไม่บันทึก DB) ถือคำถามไว้ในหน่วยความจำ — อ่านชุดนั้นแทน query
+            //   บิลจริงของบอท ($reading->exists) ยัง query ตามเดิมทุกตัวอักษร
+            $held = $this->heldCelticQuestions($reading);
+            $priorQuestions = ($held !== null
+                ? $held->whereNotNull('answered_at')->sortByDesc('sequence')->take(3)->pluck('question')
+                : $reading->celticQuestions()
+                    ->whereNotNull('answered_at')
+                    ->orderByDesc('sequence')
+                    ->limit(3)
+                    ->pluck('question'))
                 ->map(function ($q) {
                     // ตัดคำถามสังเคราะห์ (พื้นดวงเปิดตัว) + __PREDICT_ALL__ ออกจาก topic context
                     //   มันพูดทุกด้าน (รัก/งาน/เงิน/สุขภาพ) → ถ้าค้างใน window จะ detect over-fire ทุกหมวด
@@ -5086,6 +5091,24 @@ class CelticCrossService
     protected array $topicContextMemo = [];
 
     /**
+     * 🌟 (2026-11-30) คำถามของบิลชั่วคราว (เว็บจันทรา) ที่ถือไว้ในหน่วยความจำ — บิลจริงคืน null (ให้ query ตามเดิม)
+     *
+     * บิลเว็บไม่มีแถวใน fortune_celtic_questions → ถ้า query จะได้ว่างเสมอ แล้วตัวตรวจหัวข้อ
+     *   (สัตว์เลี้ยง/สุขภาพ/มู/คุณไสย ฯลฯ) จะเห็นบริบทไม่เท่าบอท = prompt บทสรุปไม่ตรงกับบอท
+     *   ⇒ primeWebFinaleReading() ใส่คำถามไว้ด้วย setRelation('celticQuestions') แล้วจุดที่ query อ่านจากตรงนี้แทน
+     */
+    protected function heldCelticQuestions(FortuneReading $reading): ?Collection
+    {
+        if ($reading->exists || ! $reading->relationLoaded('celticQuestions')) {
+            return null;
+        }
+
+        $held = $reading->getRelation('celticQuestions');
+
+        return $held instanceof Collection ? $held : null;
+    }
+
+    /**
      * 🪬 (2026-09-04) "บิลนี้เคยคุยเรื่องของ/คุณไสย์ไปแล้วไหม" — อ่านจากคำถาม *ทั้งบิล*
      *
      * แทนกลไกเดิมที่ lock ด้วยการสแกน $previousContext (คำตอบ AI) ซึ่งพังเพราะคำว่า "เสน่ห์"
@@ -5111,8 +5134,10 @@ class CelticCrossService
 
         $hit = false;
         try {
+            // 🌟 (2026-11-30) บิลชั่วคราวของเว็บจันทรา = คำถามในหน่วยความจำ (ดู heldCelticQuestions)
+            $held = $this->heldCelticQuestions($reading);
             $all = mb_strtolower(
-                (string) $reading->celticQuestions()->pluck('question')->implode(' ')
+                (string) ($held ?? $reading->celticQuestions())->pluck('question')->implode(' ')
             );
             foreach ($keywords as $kw) {
                 if (mb_strpos($all, $kw) !== false) {
@@ -6183,53 +6208,12 @@ class CelticCrossService
         $prompt = $this->buildGrandFinalePrompt($reading, $cards, $answeredQuestions, $deepReading, $pendingQuestions);
 
         try {
-            $startTime = microtime(true);
-            // 🆕 (2026-05-07) Grand Finale = Celtic paid summary → request 'prediction' purpose
-            $aiService = new FortuneAIService($this->settings, 'prediction');
-
-            // 🔮 (2026-05-04 fix B1) ใส่ {birth_date_section} ใน template เมื่อมี Deep linked
-            //    เพื่อให้ formatBirthDateSection inject ข้อมูล:
-            //      - ดาวเจ้าชนะ (planet by day-of-week)
-            //      - ธาตุ + ราศี + อายุ
-            //      - ดาวมิตร / ดาวศัตรู / สีมงคล / เลขมงคล
-            //    เดิม template = '{questions}' → birthDate ส่งไปแต่ไม่ใส่ใน prompt
-            $template = $deepReading?->birth_date
-                ? "{questions}\n\n{birth_date_section}"
-                : '{questions}';
-
-            // 🪪 (2026-08-17) ผูกกับใบ Celtic ($reading) ไม่ใช่ใบ Deep ที่ลิงก์มา
-            //   — ต้นทุนบทสรุปนี้เป็นของบิล Celtic 99฿ ใบนี้
-            $aiService->forReading($reading);
-
-            $result = $aiService->generateWithRetryAndFallback(
-                questions: [$prompt],
-                userProfile: null,
-                userPosts: null,
-                promptTemplate: $template,
-                readingType: 'deep',
-                birthDate: $deepReading?->birth_date?->format('Y-m-d'),
-                userContext: "celtic_finale:{$reading->id}",
-                // บทสรุปรวบทุกคำถาม — ไม่มีคำถามเดี่ยวให้ตรวจ → ดูแค่ธงคุณไสย์
-                modelOverrides: $this->resolveCelticModelOverrides($reading),
-            );
-
-            $summary = trim($result['response'] ?? '');
-            $tokensUsed = (int) ($result['tokens_used'] ?? 0);
-            $responseTimeMs = (int) round((microtime(true) - $startTime) * 1000);
-
-            // ลบ token [END_SESSION] ถ้า AI ติดมา
-            $summary = trim(preg_replace('/\[\s*(END[_\s]?SESSION|จบ|END)\s*\]/iu', '', $summary));
-
-            // 🧹 (2026-09-04) ตัดอักษรต่างภาษา — บทสรุป VIP คือบทที่ลูกค้าเก็บไว้อ่านซ้ำ + เอาไปทำเสียงอ่าน
-            //    (ของหลุดในนี้จะติดไปทั้งข้อความ ทั้งไฟล์เสียง และรูปสรุป)
-            $summary = ThaiOutputSanitizer::stripForeignScript($summary, [
-                'lane' => 'celtic_grand_finale',
-                'reading_id' => $reading->id,
-            ]);
-
-            if ($summary === '' || mb_strlen($summary) < 200) {
-                throw new Exception('AI Grand Finale ตอบสั้นเกินไป ('.mb_strlen($summary).' chars)');
-            }
+            // 🌟 (2026-11-30) เรียก AI + ทำความสะอาด + เช็คความยาว แยกไปเมธอดเดียวที่เว็บจันทราใช้ร่วม
+            //   (ลำดับขั้นและค่าที่ส่งให้ AI เหมือนเดิมทุกตัว — ดู requestGrandFinaleText)
+            $generated = $this->requestGrandFinaleText($reading, $prompt, $deepReading, "celtic_finale:{$reading->id}");
+            $summary = $generated['summary'];
+            $tokensUsed = $generated['tokens_used'];
+            $responseTimeMs = $generated['response_time_ms'];
 
             // 🗑️ (2026-08-07 owner: "ตัดออกเลยเพราะมีภาพแล้ว") ถอด "รายการไพ่ 10 ใบ" ต่อท้ายบทสรุป
             //   เดิม (2026-06-07) ต่อท้าย เลข+ชื่อไพ่+ตั้งตรง/กลับหัว ตาม spec "บางคนต้องการ"
@@ -6274,6 +6258,214 @@ class CelticCrossService
                 'error' => $e->getMessage(),
             ];
         }
+    }
+
+    /**
+     * 🌟 ตัวเรียก AI ของบทสรุปสุดท้าย — เลน 'prediction' (บทสรุปจ่ายเงินของ Celtic)
+     *
+     * แยกเป็นเมธอดเพื่อให้เทสต์สลับเป็น AI ปลอมได้ (เดิมเขียน new ตรงในเมธอดสร้างบทสรุป)
+     */
+    protected function makeFinaleAiService(): FortuneAIService
+    {
+        return new FortuneAIService($this->settings, 'prediction');
+    }
+
+    /** รหัส exception เมื่อ AI ตอบบทสรุปสั้นกว่าเกณฑ์ (ใช้แยก too_short ออกจาก ai_failed ฝั่งเว็บ) */
+    public const FINALE_TOO_SHORT_CODE = 4220;
+
+    /** บทสรุปที่สั้นกว่านี้ (ตัวอักษร) = ล้ม */
+    public const FINALE_MIN_CHARS = 200;
+
+    /**
+     * 🌟 เรียก AI เขียนบทสรุปสุดท้าย + ทำความสะอาด — จุดเดียวของบอท FB/LINE และเว็บจันทรา
+     *
+     * แยกออกมาจาก generateGrandFinaleSummary (2026-11-30) ให้เว็บใช้ prompt/เลน AI/ตัวทำความสะอาด
+     * ชุดเดียวกับบอท — ลำดับขั้นและค่าที่ส่งให้ AI ยกมาจากเดิมทุกตัว
+     *
+     * @param  string  $userContext  ป้ายงานใน log ของ AI (บอท "celtic_finale:{id}" · เว็บ "jw_finale:celtic")
+     * @return array{summary:string, tokens_used:int, response_time_ms:int, provider:?string, model:?string}
+     *
+     * @throws \Throwable AI ล้ม หรือบทสรุปสั้นกว่า FINALE_MIN_CHARS (code FINALE_TOO_SHORT_CODE)
+     */
+    protected function requestGrandFinaleText(
+        FortuneReading $reading,
+        string $prompt,
+        ?FortuneReading $deepReading,
+        string $userContext
+    ): array {
+        $startTime = microtime(true);
+        // 🆕 (2026-05-07) Grand Finale = Celtic paid summary → request 'prediction' purpose
+        $aiService = $this->makeFinaleAiService();
+
+        // 🔮 (2026-05-04 fix B1) ใส่ {birth_date_section} ใน template เมื่อมี Deep linked
+        //    เพื่อให้ formatBirthDateSection inject ข้อมูล:
+        //      - ดาวเจ้าชนะ (planet by day-of-week)
+        //      - ธาตุ + ราศี + อายุ
+        //      - ดาวมิตร / ดาวศัตรู / สีมงคล / เลขมงคล
+        //    เดิม template = '{questions}' → birthDate ส่งไปแต่ไม่ใส่ใน prompt
+        $template = $deepReading?->birth_date
+            ? "{questions}\n\n{birth_date_section}"
+            : '{questions}';
+
+        // 🪪 (2026-08-17) ผูกกับใบ Celtic ($reading) ไม่ใช่ใบ Deep ที่ลิงก์มา
+        //   — ต้นทุนบทสรุปนี้เป็นของบิล Celtic 99฿ ใบนี้
+        $aiService->forReading($reading);
+
+        $result = $aiService->generateWithRetryAndFallback(
+            questions: [$prompt],
+            userProfile: null,
+            userPosts: null,
+            promptTemplate: $template,
+            readingType: 'deep',
+            birthDate: $deepReading?->birth_date?->format('Y-m-d'),
+            userContext: $userContext,
+            // บทสรุปรวบทุกคำถาม — ไม่มีคำถามเดี่ยวให้ตรวจ → ดูแค่ธงคุณไสย์
+            modelOverrides: $this->resolveCelticModelOverrides($reading),
+        );
+
+        $summary = trim($result['response'] ?? '');
+        $tokensUsed = (int) ($result['tokens_used'] ?? 0);
+        $responseTimeMs = (int) round((microtime(true) - $startTime) * 1000);
+
+        // ลบ token [END_SESSION] ถ้า AI ติดมา
+        $summary = trim(preg_replace('/\[\s*(END[_\s]?SESSION|จบ|END)\s*\]/iu', '', $summary));
+
+        // 🧹 (2026-09-04) ตัดอักษรต่างภาษา — บทสรุป VIP คือบทที่ลูกค้าเก็บไว้อ่านซ้ำ + เอาไปทำเสียงอ่าน
+        //    (ของหลุดในนี้จะติดไปทั้งข้อความ ทั้งไฟล์เสียง และรูปสรุป)
+        $summary = ThaiOutputSanitizer::stripForeignScript($summary, [
+            'lane' => 'celtic_grand_finale',
+            'reading_id' => $reading->id,
+        ]);
+
+        if ($summary === '' || mb_strlen($summary) < self::FINALE_MIN_CHARS) {
+            throw new Exception('AI Grand Finale ตอบสั้นเกินไป ('.mb_strlen($summary).' chars)', self::FINALE_TOO_SHORT_CODE);
+        }
+
+        return [
+            'summary' => $summary,
+            'tokens_used' => $tokensUsed,
+            'response_time_ms' => $responseTimeMs,
+            'provider' => isset($result['provider']) ? (string) $result['provider'] : null,
+            'model' => isset($result['model']) ? (string) $result['model'] : null,
+        ];
+    }
+
+    /**
+     * 🌟 (2026-11-30) บทสรุปสุดท้ายให้ห้องดูดวงเว็บจันทรา — prompt ชุดเดียวกับบอท FB (บอสอนุมัติ)
+     *
+     * ต่างจาก generateGrandFinaleSummary ของบอทแค่ "ที่มาของข้อมูล" กับ "ไม่บันทึกอะไรลงบิล":
+     *   - $reading = FortuneReading ชั่วคราวที่ไม่เคยบันทึก (JuntraFinaleService::transientReading)
+     *   - คำถาม-คำตอบมาจากเว็บ ไม่ใช่ตาราง fortune_celtic_questions
+     *   - ไม่มีบิล 39 ที่ลิงก์ → deepReading = null เสมอ (ห้ามค้นบิลของคนอื่นด้วย id ว่าง)
+     *   - ไม่แตะ tokens_used / conversation_state (ผู้เรียกเก็บผลลงตาราง juntra_finales เอง)
+     *
+     * @param  Collection  $answeredQuestions  แถวที่มี question + response
+     * @param  Collection  $pendingQuestions  แถวที่ยังไม่ได้คำตอบ (question)
+     * @return array{success:bool, summary:string, reason?:string, error?:string, tokens_used?:int, provider?:?string, model?:?string}
+     */
+    public function generateGrandFinaleForWeb(
+        FortuneReading $reading,
+        Collection $answeredQuestions,
+        Collection $pendingQuestions,
+        string $userContext
+    ): array {
+        if ($reading->exists) {
+            // กันพลาดส่งบิลจริงของบอทเข้ามา — บิลจริงต้องไปทาง generateGrandFinaleSummary (มีบันทึก state ครบ)
+            throw new \LogicException('generateGrandFinaleForWeb รับเฉพาะ FortuneReading ชั่วคราวที่ไม่บันทึก DB');
+        }
+
+        $cards = $reading->getCelticCards();
+        if (count($cards) < 10) {
+            return ['success' => false, 'summary' => '', 'reason' => 'cards_incomplete'];
+        }
+
+        if ($answeredQuestions->isEmpty() && $pendingQuestions->isEmpty()) {
+            return ['success' => false, 'summary' => '', 'reason' => 'no_questions'];
+        }
+
+        $this->primeWebFinaleReading($reading, $answeredQuestions, $pendingQuestions);
+
+        $prompt = $this->buildGrandFinalePrompt($reading, $cards, $answeredQuestions, null, $pendingQuestions);
+
+        try {
+            $generated = $this->requestGrandFinaleText($reading, $prompt, null, $userContext);
+        } catch (\Throwable $e) {
+            Log::warning('CelticCross: Grand Finale (เว็บจันทรา) ล้มเหลว', [
+                'context' => $userContext,
+                'error' => $e->getMessage(),
+            ]);
+
+            return [
+                'success' => false,
+                'summary' => '',
+                'reason' => $e->getCode() === self::FINALE_TOO_SHORT_CODE ? 'too_short' : 'ai_failed',
+                'error' => $e->getMessage(),
+            ];
+        }
+
+        Log::info('CelticCross: Grand Finale (เว็บจันทรา) สำเร็จ', [
+            'context' => $userContext,
+            'questions_count' => $answeredQuestions->count(),
+            'pending_count' => $pendingQuestions->count(),
+            'summary_len' => mb_strlen($generated['summary']),
+            'tokens' => $generated['tokens_used'],
+            'response_time_ms' => $generated['response_time_ms'],
+        ]);
+
+        return ['success' => true] + $generated;
+    }
+
+    /**
+     * 🌟 (2026-11-30) ให้บิลชั่วคราวของเว็บ "มีประวัติ" เท่ากับบิลบอทตอนถึงบทสรุป
+     *
+     * บิลบอทถึงบทสรุปพร้อม 2 อย่างที่บิลเว็บไม่มี:
+     *   1. คำถามในตาราง → celticTopicContext() ดึง 3 ข้อล่าสุดไปให้ตัวตรวจหัวข้อ
+     *   2. ธงสัตว์เลี้ยง sticky (subject_kind/species/breed) ที่ resolveSubjectSpecies() ปักไว้ระหว่างถามตอบ
+     *      → บล็อก 🐾 ในบทสรุปอ่านจากธงนี้ (เรียกด้วยคำถามว่าง) — เคส FTU-260904-S9843 "น้อง" = น้องหมา
+     *   ถ้าขาด บทสรุปเว็บจะตีความน้องหมาเป็นคน เมื่อคำถามเรื่องหมาเลื่อนหลุด 3 ข้อล่าสุดไปแล้ว
+     *
+     * ข้อ 2 จำลองทีละข้อตามลำดับ: ตอนบอทตอบข้อที่ i ในตารางมีแค่ข้อก่อนหน้าที่ตอบแล้ว
+     *   (กติการวมชนิด/พันธุ์เดียวกับ resolveSubjectSpecies — ค่าใหม่ทับ ค่าว่างไม่ลบของเดิม)
+     * ธงเขียนลง attribute ตรง ๆ — setConversationState() เรียก update() ซึ่งไม่ทำอะไรกับบิลที่ไม่บันทึก
+     */
+    protected function primeWebFinaleReading(FortuneReading $reading, Collection $answeredQuestions, Collection $pendingQuestions): void
+    {
+        $detector = \App\Services\Fortune\SubjectSpeciesDetector::class;
+        $answered = $answeredQuestions->sortBy('sequence')->values();
+
+        $kind = null;
+        $species = null;
+        $breed = null;
+        foreach ($answered as $i => $question) {
+            $reading->setRelation('celticQuestions', new Collection($answered->slice(0, $i)->all()));
+            $this->topicContextMemo = [];
+
+            $fresh = $detector::analyze($this->celticTopicContext($reading, (string) $question->question));
+            if ($fresh['kind'] === $detector::KIND_PET) {
+                $kind = $detector::KIND_PET;
+                $species = $fresh['species'] ?: $species;
+                $breed = $fresh['breed'] ?: $breed;
+            }
+        }
+
+        if ($kind !== null) {
+            $state = is_array($reading->conversation_state) ? $reading->conversation_state : [];
+            $state['subject_kind'] = $kind;
+            if ($species !== null) {
+                $state['subject_species'] = $species;
+            }
+            if ($breed !== null) {
+                $state['subject_breed'] = $breed;
+            }
+            $reading->conversation_state = $state;
+        }
+
+        // ตอนบทสรุป: คำถามครบทั้งบิล (ตอบแล้ว + ค้าง) เหมือนแถวในตารางของบอท · memo ของรอบจำลองทิ้ง
+        $reading->setRelation('celticQuestions', new Collection(
+            $answeredQuestions->concat($pendingQuestions->all())->sortBy('sequence')->values()->all()
+        ));
+        $this->topicContextMemo = [];
+        $this->subjectSpeciesMemo = [];
     }
 
     /**

@@ -15,6 +15,7 @@ export default defineConfig({
                 'resources/js/echo.js', // Laravel Echo ของจอลูกค้า POS
                 'resources/js/workflow-diagram.js', // n8n-style Workflow Diagram
                 'resources/js/mlm-genealogy-v3.js', // MLM Genealogy V3 - ผังสายงานยกเครื่องใหม่
+                'resources/js/zone-map.js', // แผนที่เขตผู้จัดการสายงาน (D3)
                 'resources/js/pos/app.js', // POS PWA App
                 'resources/js/taladsod/app.js', // ตลาดสดไทยพร๊อม - Fresh Market
             ],

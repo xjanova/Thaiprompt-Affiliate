@@ -31,6 +31,14 @@ class MobileApiController extends Controller
     // =====================================================
 
     /**
+     * ข้อความรหัสชวนเพื่อนที่ใช้ไม่ได้ — ฟอร์มสมัครกับ checkReferralCode ใช้ชุดเดียวกัน
+     */
+    private const REFERRAL_CODE_MESSAGES = [
+        'blocked' => 'รหัสแนะนำนี้ใช้สมัครไม่ได้แล้ว ใช้รหัสอื่นหรือเว้นว่างไว้นะ',
+        'not_found' => 'ไม่พบรหัสแนะนำนี้ ตรวจสอบอีกครั้งนะ',
+    ];
+
+    /**
      * สมัครสมาชิกใหม่
      */
     public function register(Request $request): JsonResponse
@@ -42,9 +50,9 @@ class MobileApiController extends Controller
             'phone' => 'nullable|string|max:20',
             // รับทั้ง member_code (รหัสที่หน้า "ชวนเพื่อน" แชร์) และ users.referral_code รหัสเก่า
             'referral_code' => ['nullable', 'string', 'max:50', function ($attribute, $value, $fail) {
-                if (! app(ReferralShareService::class)->sponsorFromCode($value)
-                    && ! User::where('referral_code', trim((string) $value))->exists()) {
-                    $fail('ไม่พบรหัสแนะนำนี้ ตรวจสอบอีกครั้งนะ');
+                $status = app(ReferralShareService::class)->typedCodeStatus($value);
+                if ($status !== 'ok') {
+                    $fail(self::REFERRAL_CODE_MESSAGES[$status]);
                 }
             }],
         ], [
@@ -72,8 +80,8 @@ class MobileApiController extends Controller
             $sponsorMember = null;
             if ($request->referral_code) {
                 $sponsorMember = app(ReferralShareService::class)->sponsorFromCode($request->referral_code);
-                $sponsorId = $sponsorMember?->user_id
-                    ?? User::where('referral_code', trim((string) $request->referral_code))->value('id');
+                // รหัสของสมาชิกที่ถูกระงับไม่ถูกจดเป็นผู้ชวน (2026-12-16)
+                $sponsorId = app(ReferralShareService::class)->sponsorUserIdFromCode($request->referral_code);
             }
 
             // สร้าง referral code ใหม่
@@ -414,6 +422,42 @@ class MobileApiController extends Controller
     }
 
     /**
+     * ตรวจรหัสชวนเพื่อนก่อนสมัคร (public) — แอปเรียกก่อนพาไปหน้า LINE / Facebook / Google
+     *
+     * ทางปุ่มเหล่านั้นรหัสที่ใช้ไม่ได้จะถูกข้ามเงียบๆ (ไปใต้ผู้แนะนำตั้งต้น) แอปจึงตรวจก่อน
+     * ให้ผู้ใช้แก้รหัสได้ เหมือนฟอร์มสมัครด้วยอีเมล (2026-12-16)
+     * ไม่บอกชื่อ/ข้อมูลเจ้าของรหัส — บอกแค่ใช้ได้หรือไม่ (เท่ากับที่ฟอร์มสมัครบอกอยู่แล้ว)
+     */
+    public function checkReferralCode(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'code' => 'required|string|max:50',
+        ], [
+            'code.required' => 'กรุณาใส่รหัสชวนเพื่อน',
+            'code.max' => 'รหัสชวนเพื่อนยาวเกินไป',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $status = app(ReferralShareService::class)->typedCodeStatus((string) $request->input('code'));
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'valid' => $status === 'ok',
+                'reason' => $status === 'ok' ? null : $status,
+                'message' => $status === 'ok' ? null : self::REFERRAL_CODE_MESSAGES[$status],
+            ],
+        ]);
+    }
+
+    /**
      * ดึง Referral Code
      */
     public function getReferralCode(): JsonResponse
@@ -681,8 +725,8 @@ class MobileApiController extends Controller
             $sponsorMember = null;
             if ($request->referral_code) {
                 $sponsorMember = app(ReferralShareService::class)->sponsorFromCode($request->referral_code);
-                $sponsorId = $sponsorMember?->user_id
-                    ?? User::where('referral_code', trim((string) $request->referral_code))->value('id');
+                // รหัสของสมาชิกที่ถูกระงับไม่ถูกจดเป็นผู้ชวน (2026-12-16)
+                $sponsorId = app(ReferralShareService::class)->sponsorUserIdFromCode($request->referral_code);
             }
 
             // สร้าง referral code

@@ -237,6 +237,8 @@ return [
                 ['label' => 'สินค้าที่ถูกบล็อก', 'route' => 'admin.ecommerce.products.blocked', 'icon' => 'fas fa-ban', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-red-500 to-orange-500'],
                 ['label' => 'คำสั่งซื้อ', 'route' => 'admin.ecommerce.orders.index', 'icon' => 'fas fa-shopping-cart'],
                 ['label' => 'รายงานยอดขาย', 'route' => 'admin.ecommerce.reports', 'icon' => 'fas fa-chart-column'],
+                // 🎥 (2026-12-16) ไลฟ์สดขายของ — สวิตช์เปิด/ปิด, Cloudflare Stream, ค่าบริการส่งต่อ, สั่งจบไลฟ์
+                ['label' => 'ไลฟ์สดขายของ', 'route' => 'admin.live.index', 'icon' => 'fas fa-video', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-red-500 to-orange-500', 'description' => 'เปิด/ปิดระบบ · Cloudflare Stream · ค่าบริการส่งต่อ · ไลฟ์ที่กำลังออกอากาศ'],
                 ['label' => 'หมวดหมู่', 'route' => 'admin.ecommerce.categories.index', 'icon' => 'fas fa-tags'],
                 ['label' => 'รีวิวสินค้า', 'route' => 'admin.ecommerce.reviews.index', 'icon' => 'fas fa-star'],
                 // 🏪 (2026-09-25) GAP-12: ร้านค้า vendor / คำขอเปิดร้าน / ร้านแนะนำ / ตั้งค่าหน้าร้าน (เดิมเข้าได้แค่พิมพ์ URL)
@@ -379,6 +381,7 @@ return [
             'badge_color' => 'bg-gradient-to-r from-emerald-500 to-teal-500',
             'submenu' => [
                 ['label' => 'ส่วนแบ่งรายได้ & GP', 'route' => 'admin.pricing.settings', 'icon' => 'fas fa-percent', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-amber-500 to-yellow-500', 'description' => 'โปรฯ GP ฟรี · GP ร้านค้า/ตลาดสด · ส่วนแบ่งไรเดอร์ · VAT · ตัวจำลองการแบ่งเงิน'],
+                ['label' => 'แบ่งค่า GP (CEO · ฝ่ายบริหาร · สายงาน)', 'route' => 'admin.pricing.gp-split', 'icon' => 'fas fa-sitemap', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-amber-500 to-yellow-500', 'description' => 'แพลตฟอร์ม 20% · CEO 10% · ฝ่ายบริหาร 20% · ค่าบริหารสายงาน 50% (20 ชั้น) · กระเป๋ากลาง'],
                 ['label' => '📊 รายได้แพลตฟอร์ม', 'route' => 'admin.platform-revenue.index', 'description' => 'ดูรายได้ Platform Fee, VAT, MLM Pool'],
                 ['label' => '💰 กระเป๋าเงินแพลตฟอร์ม', 'route' => 'admin.platform-revenue.wallets.index', 'description' => 'ดูยอดเงินใน Platform Wallets'],
                 ['label' => '📝 ธุรกรรมแพลตฟอร์ม', 'route' => 'admin.platform-revenue.transactions', 'description' => 'ประวัติการเงินเข้า-ออก'],
@@ -666,6 +669,21 @@ return [
                 ['label' => 'โปรโมทสินค้าใหม่', 'route' => 'seller.marketing.select-product'],
                 ['label' => 'คะแนนและรีวิวร้าน', 'route' => 'seller.store-rating.index'],
                 ['label' => 'รางวัลร้าน / Premium', 'route' => 'seller.achievements.index'],
+            ],
+        ],
+
+        // 🎥 (2026-12-16) ไลฟ์สดขายของ — เว็บใช้เตรียมไลฟ์/ดูผล · เริ่มออกอากาศจากแอป
+        [
+            'id' => 'live',
+            'label' => 'ไลฟ์สด',
+            'icon' => '🎥',
+            'route' => null,
+            'order' => 0.6,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'ไลฟ์ของร้าน', 'route' => 'seller.live.index'],
+                ['label' => 'สร้างไลฟ์', 'route' => 'seller.live.create'],
+                ['label' => 'ส่งต่อไป Facebook / YouTube / TikTok', 'route' => 'seller.live.restream'],
             ],
         ],
 
@@ -986,6 +1004,16 @@ return [
                 ['label' => '📝 รับสมัครสมาชิก', 'route' => 'user.marketing.recruit.index', 'description' => 'ชวนเพื่อนสมัคร'],
                 ['label' => '🔄 โอนย้ายทีม', 'route' => 'user.team-transfer.index', 'description' => 'จัดการสายงาน'],
             ],
+        ],
+
+        // 🗺️ ผู้จัดการเขต (2026-12-17) — แผนที่ประเทศไทยระดับภาค/จังหวัด/อำเภอ จองพื้นที่ดูแล ปักหมุดออฟฟิศ แชทหากัน
+        [
+            'id' => 'zone-managers',
+            'label' => 'ผู้จัดการเขต',
+            'icon' => '🗺️',
+            'route' => 'user.zone-map.index',
+            'order' => 12,
+            'permissions' => [],
         ],
 
         [

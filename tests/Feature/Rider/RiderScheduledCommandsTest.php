@@ -163,7 +163,9 @@ class RiderScheduledCommandsTest extends TestCase
         $job->refresh();
         $this->assertSame('completed', $job->status);
         $this->assertNull($job->cod_settled_at);
-        $this->assertNotNull($job->earnings_settled_at);
+        // ยังหัก COD ไม่สำเร็จ → ยังไม่นับรายได้/งานสำเร็จ (นับตอน sweep เคลียร์ COD ได้ ด้านล่าง)
+        $this->assertNull($job->earnings_settled_at);
+        $this->assertSame(0, (int) $rider->fresh()->completed_jobs);
 
         // เติมเงินแล้ว sweep → เคลียร์ได้ครั้งเดียว
         Wallet::where('user_id', $rider->user_id)->update(['balance' => 1000]);
@@ -172,6 +174,7 @@ class RiderScheduledCommandsTest extends TestCase
 
         $job->refresh();
         $this->assertNotNull($job->cod_settled_at);
+        $this->assertNotNull($job->earnings_settled_at);
         $net = round(300 - (float) $job->rider_earnings, 2);
         $this->assertEqualsWithDelta(1000 - $net, (float) Wallet::where('user_id', $rider->user_id)->value('balance'), 0.001);
         $this->assertSame(1, (int) $rider->fresh()->completed_jobs);

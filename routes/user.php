@@ -87,6 +87,20 @@ Route::prefix('prospects')->name('prospects.')->group(function () {
     Route::post('/{id}/resend', [\App\Http\Controllers\User\MlmProspectController::class, 'resend'])->name('resend');
 });
 
+// 🗺️ แผนที่เขตผู้จัดการสายงาน (2026-12-17) — จองอำเภอ ปักหมุดออฟฟิศ แชทหากัน
+Route::prefix('zone-map')->name('zone-map.')->controller(\App\Http\Controllers\User\ZoneMapController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/data', 'data')->name('data');
+    Route::post('/profile', 'saveProfile')->middleware('throttle:20,1')->name('profile');
+    Route::post('/claims', 'claim')->middleware('throttle:30,1')->name('claim');
+    Route::delete('/claims', 'release')->middleware('throttle:30,1')->name('release');
+    Route::post('/office', 'saveOffice')->middleware('throttle:20,1')->name('office');
+    Route::delete('/office', 'removeOffice')->middleware('throttle:20,1')->name('office.remove');
+    Route::get('/chat', 'threads')->name('chat.threads');
+    Route::get('/chat/{user}', 'messages')->whereNumber('user')->name('chat.messages');
+    Route::post('/chat/{user}', 'send')->whereNumber('user')->middleware('throttle:30,1')->name('chat.send');
+});
+
 // KYC Verification
 Route::prefix('kyc')->name('kyc.')->group(function () {
     Route::get('/', [KycController::class, 'index'])->name('index');

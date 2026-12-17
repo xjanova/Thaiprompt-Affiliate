@@ -11,6 +11,7 @@ use App\Models\ShippingAddress;
 use App\Models\User;
 use App\Models\VendorStore;
 use App\Services\DeliveryFeeCalculator;
+use App\Services\Live\LiveOfferService;
 use App\Services\Pricing\PricingEngine;
 use App\Services\ShippingService;
 use App\Services\TpixPay\TpixPriceService;
@@ -256,14 +257,36 @@ class ShopCartService
     }
 
     /**
+     * แปลงแถวตะกร้าเป็นรูปที่ตัวจัดสรรราคาไลฟ์รับ (คีย์ = id ของแถวตะกร้า)
+     *
+     * @param  Collection<int, CartItem>  $lines
+     * @return array<int, array{key: int, product: Product, quantity: int}>
+     */
+    private function liveLines(Collection $lines): array
+    {
+        $out = [];
+        foreach ($lines as $item) {
+            if ($item->product) {
+                $out[] = ['key' => (int) $item->id, 'product' => $item->product, 'quantity' => (int) $item->quantity];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * แบ่งรายการที่สั่งได้เป็นกลุ่มตามร้าน พร้อมค่าส่งตามวิธีจัดส่ง
      *
      * @param  Collection<int, CartItem>  $lines  เฉพาะรายการที่สั่งได้
+     * @param  User|null  $buyer  ผู้ซื้อ (ใช้นับสิทธิ์ราคาไลฟ์ต่อคน — ไม่ส่ง = ไม่หักที่เคยซื้อ)
      * @return array<int, array<string, mixed>>
      */
-    public function buildGroups(Collection $lines, ?ShippingAddress $address, string $deliveryMethod): array
+    public function buildGroups(Collection $lines, ?ShippingAddress $address, string $deliveryMethod, ?User $buyer = null): array
     {
         $groups = [];
+
+        // 🔴 ไลฟ์สด (2026-12-17): สินค้าในไลฟ์ที่ขายได้อยู่ ได้ราคาไลฟ์ตามสิทธิ์ (โควตา + จำกัดต่อคน คิดรวมทั้งตะกร้า)
+        $livePrices = app(LiveOfferService::class)->priceLines($this->liveLines($lines), $buyer);
 
         foreach ($lines as $item) {
             $product = $item->product;
@@ -283,8 +306,9 @@ class ShopCartService
                 ];
             }
 
-            $unitPrice = round((float) $product->price, 2);
             $qty = (int) $item->quantity;
+            $live = $livePrices[(int) $item->id];
+            $unitPrice = $live['unit_price'];
 
             $groups[$key]['lines'][] = [
                 'line_key' => (int) $item->id,
@@ -293,6 +317,8 @@ class ShopCartService
                 'quantity' => $qty,
                 'unit_price' => $unitPrice,
                 'line_total' => round($unitPrice * $qty, 2),
+                'live_listing' => $live['listing'],
+                'is_live_price' => $live['is_live_price'],
             ];
             $groups[$key]['subtotal'] = round($groups[$key]['subtotal'] + $unitPrice * $qty, 2);
             $groups[$key]['has_physical'] = $groups[$key]['has_physical'] || ! $product->is_virtual;
@@ -409,7 +435,9 @@ class ShopCartService
     {
         $rider = $group['rider'];
         $codLimit = $this->deliveryFees->maxCodAmount();
-        $riderTotal = $group['subtotal'] + (float) ($rider['fee'] ?? 0);
+        // ไรเดอร์เก็บ total_amount ของออเดอร์ (รวม VAT ผู้ซื้อแล้ว) → เทียบวงเงินด้วยยอดรวม VAT
+        $riderBase = round($group['subtotal'] + (float) ($rider['fee'] ?? 0), 2);
+        $riderTotal = $riderBase + app(PricingEngine::class)->buyerVat($riderBase);
         $cod = ['available' => false, 'reason' => null, 'limit' => round($codLimit, 2)];
 
         if (! $rider['available']) {
@@ -558,19 +586,36 @@ class ShopCartService
 
         $qtyByProduct = $lines->groupBy('product_id')->map(fn ($rows) => (int) $rows->sum('quantity'));
 
-        $itemsOut = [];
+        // รายการที่สั่งได้ (รู้ก่อนคิดราคา — สิทธิ์ราคาไลฟ์จัดสรรให้เฉพาะแถวที่สั่งได้ เหมือนที่ buildGroups คิด)
+        $reasons = [];
         $available = collect();
         foreach ($lines as $item) {
-            $reason = $this->lineBlockReason($item, (int) ($qtyByProduct[$item->product_id] ?? 0));
-            $product = $item->product;
-
-            if ($reason === null) {
+            $reasons[(int) $item->id] = $this->lineBlockReason($item, (int) ($qtyByProduct[$item->product_id] ?? 0));
+            if ($reasons[(int) $item->id] === null) {
                 $available->push($item);
             }
+        }
+
+        // 🔴 ไลฟ์สด: ราคาที่แสดงในตะกร้าต้องตรงกับที่ buildGroups คิด (ตัวจัดสรรเดียวกัน ชุดแถวเดียวกัน)
+        $livePrices = app(LiveOfferService::class)->priceLines($this->liveLines($available), $user);
+
+        $itemsOut = [];
+        foreach ($lines as $item) {
+            $reason = $reasons[(int) $item->id];
+            $product = $item->product;
 
             $store = $product?->resolveStore();
             $unitPrice = $product ? round((float) $product->price, 2) : round((float) $item->price, 2);
             $compare = $product && $product->compare_at_price !== null ? round((float) $product->compare_at_price, 2) : null;
+            $isLivePrice = false;
+            $live = $livePrices[(int) $item->id] ?? null;
+            if ($live !== null) {
+                if ($live['is_live_price']) {
+                    $isLivePrice = true;
+                    $compare = max((float) $compare, $live['normal_price']);
+                    $unitPrice = $live['unit_price'];
+                }
+            }
 
             $itemsOut[] = [
                 'id' => (int) $item->id,
@@ -589,12 +634,13 @@ class ShopCartService
                 'is_available' => $reason === null,
                 'unavailable_reason' => $reason,
                 'store' => $store ? ['id' => (int) $store->id, 'name' => (string) $store->store_name] : null,
+                'is_live_price' => $isLivePrice,
                 // 🪙 ยอดบรรทัดเป็นเหรียญ TPIX (โดยประมาณ ณ ราคาตลาดตอนนี้ — ยอดจริงออกตอนชำระเงิน) · คีย์เพิ่มต่อท้าย
                 ...$this->lineTpix($product, (float) $unitPrice, (int) $item->quantity),
             ];
         }
 
-        $groups = $this->buildGroups($available, $address, $deliveryMethod);
+        $groups = $this->buildGroups($available, $address, $deliveryMethod, $user);
 
         $coupon = null;
         $couponError = null;
@@ -609,17 +655,25 @@ class ShopCartService
             }
         }
 
+        // VAT ผู้ซื้อ: สูตรเดียวกับตอนสั่งซื้อ (ShopCheckoutService) — คิดต่อร้าน เพราะ 1 ร้าน = 1 ออเดอร์
+        $pricing = app(PricingEngine::class);
+        $vatRate = $pricing->buyerVatRate();
+
         $storesOut = [];
         $subtotal = 0.0;
         $shippingTotal = 0.0;
         $discountTotal = 0.0;
+        $vatTotal = 0.0;
         foreach ($groups as $group) {
             $discount = ($coupon && $coupon['group_key'] === $group['key']) ? (float) $coupon['total_discount'] : 0.0;
-            $total = round(max(0.0, $group['subtotal'] + $group['shipping_fee'] - $discount), 2);
+            $taxable = round(max(0.0, $group['subtotal'] + $group['shipping_fee'] - $discount), 2);
+            $vat = $pricing->buyerVat($taxable);
+            $total = round($taxable + $vat, 2);
 
             $subtotal += $group['subtotal'];
             $shippingTotal += $group['shipping_fee'];
             $discountTotal += $discount;
+            $vatTotal += $vat;
 
             $storesOut[] = [
                 'key' => $group['key'],
@@ -631,6 +685,7 @@ class ShopCartService
                 'shipping_fee' => round($group['shipping_fee'], 2),
                 'parcel_fee' => round($group['parcel_fee'], 2),
                 'discount' => round($discount, 2),
+                'vat' => $vat,
                 'total' => $total,
                 'rider' => $group['rider'],
                 'cod' => $group['cod'],
@@ -641,7 +696,9 @@ class ShopCartService
 
         $subtotal = round($subtotal, 2);
         $threshold = (float) ShippingService::DEFAULT_FREE_SHIPPING_THRESHOLD;
-        $grandTotal = round(max(0.0, $subtotal + $shippingTotal - $discountTotal), 2);
+        $vatTotal = round($vatTotal, 2);
+        // รวมจากยอดต่อร้าน (VAT ปัดต่อร้าน) → ตรงกับผลรวม total_amount ของออเดอร์ที่จะสร้างทุกสตางค์
+        $grandTotal = round(array_sum(array_column($storesOut, 'total')), 2);
         // 🪙 ยอดรวมเป็นเหรียญ TPIX โดยประมาณ (แปลงจากยอดบาท) — ยอดเหรียญจริงออกตอนเลือกจ่ายด้วย TPIX
         // ตะกร้าที่มีสินค้า Lazada จ่ายด้วย TPIX ไม่ได้ → ไม่แสดงยอดรวม TPIX
         $hasExternal = $lines->contains(fn ($item) => TpixPriceService::isExternalProduct($item->product ?? null));
@@ -673,6 +730,9 @@ class ShopCartService
                 'subtotal' => $subtotal,
                 'shipping_fee' => round($shippingTotal, 2),
                 'discount' => round($discountTotal, 2),
+                // VAT บวกเพิ่ม (ลูกค้าจ่าย แพลตฟอร์มนำส่ง) — คีย์ใหม่ต่อท้าย แอปรุ่นเก่าที่ไม่อ่านยังได้ grand_total ที่ถูก
+                'vat_rate' => $vatRate,
+                'vat' => $vatTotal,
                 'grand_total' => $grandTotal,
                 'grand_total_tpix' => $grandTotalTpix['price_tpix'],
                 'tpix' => $grandTotalTpix['tpix'],

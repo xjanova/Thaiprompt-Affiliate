@@ -485,6 +485,25 @@ Route::prefix('admin-store')->name('admin-store.')->group(function () {
     })->name('show');
 });
 
+// =====================================================
+// 🔴 ไลฟ์สดขายของ (2026-12-17) — เว็บ "ดูและสั่งซื้อ" เท่านั้น (เริ่มไลฟ์จากแอป: routes/api_v1/live.php)
+//    หน้าดูถามสถานะทุก 3 วินาที → throttle ของ state เผื่อ 60 ครั้ง/นาทีต่อคน
+// =====================================================
+Route::prefix('live')->name('live.')->controller(\App\Http\Controllers\LiveController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/{session}', 'show')->whereNumber('session')->name('show');
+    Route::get('/{session}/state', 'state')->whereNumber('session')->middleware('throttle:60,1,web-live-state')->name('state');
+    Route::post('/{session}/like', 'like')->whereNumber('session')->middleware('throttle:60,1,web-live-like')->name('like');
+    // หน้าส่งภาพใน WebView ของแอป — ลิงก์มีลายเซ็น หมดอายุเอง
+    Route::get('/broadcast/{session}', 'broadcast')->whereNumber('session')->middleware(['signed', 'throttle:20,1,web-live-broadcast'])->name('broadcast');
+    Route::get('/broadcast/{session}/ping', 'broadcastPing')->whereNumber('session')->middleware(['signed', 'throttle:10,1,web-live-broadcast-ping'])->name('broadcast.ping');
+
+    Route::middleware('auth')->group(function () {
+        Route::post('/{session}/comments', 'comment')->whereNumber('session')->middleware('throttle:40,1,web-live-comment')->name('comments.store');
+        Route::post('/stores/{store}/notify', 'notify')->whereNumber('store')->middleware('throttle:20,1,web-live-notify')->name('notify');
+    });
+});
+
 // Cart Routes (Authenticated)
 Route::middleware('auth')->prefix('cart')->name('cart.')->group(function () {
     Route::get('/', [\App\Http\Controllers\CartController::class, 'index'])->name('index');
@@ -1252,4 +1271,3 @@ Route::get('/fortune/track/fb-group/{psid}', [\App\Http\Controllers\Frontend\For
     ->middleware('signed')
     ->name('fortune.track.fb-group')
     ->where('psid', '[A-Za-z0-9_-]+');
-

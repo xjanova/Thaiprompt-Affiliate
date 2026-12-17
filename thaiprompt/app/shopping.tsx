@@ -34,6 +34,7 @@ import {
   type StoreListItem,
 } from '@/services/api/shopApi';
 import { isFeatureEnabled } from '@/config/appConfig';
+import { LiveStrip } from '@/components/live/LiveKit';
 import { BannerCard, Chip, EmptyState, Icon, Screen, SectionHeader, tapHaptic, usePressGuard } from '@/components/ui';
 import { CartButton, ProductCard, SearchField, StoreLogo } from '@/components/shop';
 import { useTheme, shadowStyle, spacing, typography } from '@/theme';
@@ -243,6 +244,9 @@ export default function ShoppingScreen({ embedded = false }: { embedded?: boolea
           style={styles.banner}
         />
       )}
+
+      {/* ไลฟ์สดขายของ — ซ่อนเองเมื่อไม่มีไลฟ์ (ระบบไลฟ์ปิด = ไม่เห็น) */}
+      {!search && <LiveStrip style={styles.section} bleedStyle={styles.bleed} />}
 
       {!search && stores.length > 0 && (
         <>

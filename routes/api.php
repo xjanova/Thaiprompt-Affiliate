@@ -116,6 +116,11 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
     Route::post('/register', [\App\Http\Controllers\Api\V1\MobileApiController::class, 'register'])
         ->middleware('throttle:6,1,api-register');
 
+    // ตรวจรหัสชวนเพื่อนก่อนสมัครด้วย LINE / Facebook / Google ในแอป (2026-12-16)
+    Route::post('/referral-codes/check', [\App\Http\Controllers\Api\V1\MobileApiController::class, 'checkReferralCode'])
+        ->middleware('throttle:20,1,api-referral-check')
+        ->name('api.v1.referral-codes.check');
+
     // LINE Login สำหรับ Mobile App (public)
     Route::prefix('auth/line')->group(function () {
         Route::get('/status', [\App\Http\Controllers\Api\V1\MobileApiController::class, 'lineStatus']);
@@ -891,6 +896,8 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         require __DIR__.'/api_v1/ekyc.php';
         // 🎓 ห้องเรียน (2026-10-13) — อบรมผู้ขาย/ไรเดอร์/ผู้ซื้อ → ป้าย "ผ่านการอบรม"
         require __DIR__.'/api_v1/classroom.php';
+        // 🔴 ไลฟ์สดขายของ (2026-12-17) — ผู้ขายไลฟ์จากแอป · คนดูดู/คอมเมนต์/สั่งซื้อ
+        require __DIR__.'/api_v1/live.php';
     });
 });
 
@@ -1776,7 +1783,19 @@ Route::prefix('v1/juntra/server')
                 ->name('auspicious');
             Route::post('/palm', \App\Http\Controllers\Api\Juntra\PalmReadingController::class)
                 ->name('palm');
+            // 🌟 (2026-11-30) บทสรุปสุดท้าย (Grand Finale) ของห้องดูดวงเว็บ — prompt ชุดเดียวกับบอท FB
+            //   บอสอนุมัติเฉพาะ Celtic 10 ใบ (ชุดอื่น = 422 finale_unsupported) · 202 แล้วสร้างในคิว
+            //   นับในถัง jwread เหมือนคำทำนายอื่น (งานนี้เรียก AI หนัก)
+            Route::post('/finale', [\App\Http\Controllers\Api\Juntra\Server\FinaleController::class, 'store'])
+                ->name('finale.store');
         });
+
+        // - fortune/finale/{id} : 🌟 (2026-11-30) เว็บถามผลบทสรุประหว่างรอคิว (ไม่เรียก AI)
+        //   ถังแยก (jwfinale) — การถามผลซ้ำต้องไม่กินโควต้าคำทำนายที่จ่ายเงิน (jwread)
+        Route::middleware('throttle:jwfinale')
+            ->get('/fortune/finale/{finale}', [\App\Http\Controllers\Api\Juntra\Server\FinaleController::class, 'show'])
+            ->where('finale', '[a-f0-9]{32}')
+            ->name('fortune.finale.show');
 
         // - affiliate/* : 🌙 (2026-09-21) ผังแม่หมอของลูกค้าจันทราทุกคน — จันทราไม่คำนวณค่าแนะนำเอง
         //   บิลเว็บ+แอพจันทราส่งมาที่นี่ แจกค่าแนะนำ % ของยอดบิล · คืนเงินที่จันทรา = ดึงค่าแนะนำคืน

@@ -1,0 +1,650 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\GpSplitPayout;
+use App\Models\MlmMember;
+use App\Models\Order;
+use App\Models\PlatformTransaction;
+use App\Models\PlatformWallet;
+use App\Models\Setting;
+use App\Models\User;
+use App\Models\Wallet;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+
+/**
+ * แบ่งค่า GP ของออเดอร์ที่ส่งสำเร็จ (เจ้าของสั่ง 2026-12-16)
+ *
+ * GP คือเงินที่ร้านจ่าย (ซ่อนอยู่ในราคาสินค้า ลูกค้าไม่เห็น) — ตอนแบ่งเงินออเดอร์ GP ทั้งก้อนเข้ากระเป๋า fee
+ * เมื่อออเดอร์ส่งสำเร็จ (ลูกค้ารับของ / ไรเดอร์สแกนปิดงาน → orders.status = delivered|completed) แบ่ง GP เป็น:
+ *  - แพลตฟอร์ม 20% → อยู่ในกระเป๋า fee ต่อ
+ *  - CEO 10% → กระเป๋าเงินของผู้ใช้ที่ตั้งไว้ (gp_split.ceo_user_id)
+ *  - ฝ่ายบริหาร/คีย์แมน 20% → แบ่งเท่ากันทุกคนใน gp_split.keymen_user_ids
+ *  - ค่าบริหารสายงาน 50% → ผังบริหารสายงาน (unilevel ตามสายผู้แนะนำของผู้ซื้อ ไม่เกิน 20 ชั้น)
+ *    สัดส่วนต่อชั้นตั้งที่ gp_split.management_levels (หารด้วยผลรวม → ทุกชั้นมีคน = จ่ายครบก้อน 50%
+ *    แยกจากผังบริโภคที่คิดจาก PV)
+ * เงินที่ไม่มีผู้รับ (ไม่ได้ตั้ง CEO/คีย์แมน, ชั้นไม่มีคน) → คืนแพลตฟอร์มโดยย้ายไปกระเป๋ากลาง (gp_central)
+ *
+ * กันจ่ายเกิน: คิดเป็นสตางค์ (จำนวนเต็ม) ทุกส่วนปัดลง เศษตกแพลตฟอร์ม → ผลรวมทุกก้อน = GP พอดีเสมอ
+ * กันจ่ายซ้ำ: lock แถวออเดอร์ + มีแถว gp_split_payouts ของออเดอร์แล้ว = ข้าม
+ */
+class GpSplitService
+{
+    public const KEY_ENABLED = 'gp_split.enabled';
+
+    public const KEY_PLATFORM_PERCENT = 'gp_split.platform_percent';
+
+    public const KEY_CEO_PERCENT = 'gp_split.ceo_percent';
+
+    public const KEY_CEO_USER_ID = 'gp_split.ceo_user_id';
+
+    public const KEY_KEYMEN_PERCENT = 'gp_split.keymen_percent';
+
+    public const KEY_KEYMEN_USER_IDS = 'gp_split.keymen_user_ids';
+
+    public const KEY_MANAGEMENT_PERCENT = 'gp_split.management_percent';
+
+    public const KEY_MANAGEMENT_LEVELS = 'gp_split.management_levels';
+
+    public const DEFAULT_PLATFORM_PERCENT = 20.0;
+
+    public const DEFAULT_CEO_PERCENT = 10.0;
+
+    public const DEFAULT_KEYMEN_PERCENT = 20.0;
+
+    public const DEFAULT_MANAGEMENT_PERCENT = 50.0;
+
+    /** ผังบริหารสายงานลึกได้ไม่เกิน 20 ชั้น */
+    public const MAX_LEVELS = 20;
+
+    /**
+     * สัดส่วนต่อชั้นค่าเริ่มต้น 20 ชั้น (เจ้าของสั่ง 2026-12-17 "ปรับผังผู้บริหาร ลึก 20 ชั้น")
+     *
+     * รวมกัน = 100 จึงอ่านตรง ๆ ได้ว่าเป็น "% ของก้อนค่าบริหารสายงาน" · ชั้นละ % ของ GP = ค่านี้ × 50%
+     * ชั้น 1 = 16 · 2 = 11 · 3 = 8 · 4 = 7 · 5 = 6 · 6–7 = 5 · 8–10 = 4 · 11–20 = 3
+     * ไม่จ่ายเกิน: ระบบหารด้วยผลรวมเสมอ ทั้ง 20 ชั้นมีคน = จ่ายครบก้อนพอดี · ชั้นที่ไม่มีคน → กระเป๋ากลาง
+     */
+    public const DEFAULT_MANAGEMENT_WEIGHTS = [16, 11, 8, 7, 6, 5, 5, 4, 4, 4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3];
+
+    /** ตารางชั้นเก่า 5 ชั้น (5/3/2/1/1) ที่ migration แรกตั้งไว้ — ใช้ตรวจว่ายังไม่มีใครแก้เองก่อนอัปเป็น 20 ชั้น */
+    public const LEGACY_MANAGEMENT_WEIGHTS = [5, 3, 2, 1, 1];
+
+    public const CENTRAL_WALLET_SLUG = 'gp_central';
+
+    /** sub_type ของรายการในกระเป๋าแพลตฟอร์ม */
+    public const SUB_PAYOUT = 'gp_split_payout';
+
+    public const SUB_TO_CENTRAL = 'gp_split_to_central';
+
+    public const SUB_CENTRAL_IN = 'gp_split_unallocated';
+
+    public const SUB_CLAWBACK = 'gp_split_clawback';
+
+    public function __construct(private readonly WalletService $wallets) {}
+
+    // =====================================================================
+    // ค่าตั้ง
+    // =====================================================================
+
+    /**
+     * ค่าตั้งปัจจุบันที่ทำความสะอาดแล้ว
+     *
+     * @return array{enabled: bool, platform_percent: float, ceo_percent: float, ceo_user_id: ?int, keymen_percent: float, keymen_user_ids: array<int, int>, management_percent: float, management_levels: array<int, array{level: int, percentage: float}>}
+     */
+    public function config(): array
+    {
+        $ceo = Setting::get(self::KEY_CEO_USER_ID);
+
+        return [
+            'enabled' => filter_var(Setting::get(self::KEY_ENABLED, true), FILTER_VALIDATE_BOOLEAN),
+            'platform_percent' => $this->pct(Setting::get(self::KEY_PLATFORM_PERCENT, self::DEFAULT_PLATFORM_PERCENT)),
+            'ceo_percent' => $this->pct(Setting::get(self::KEY_CEO_PERCENT, self::DEFAULT_CEO_PERCENT)),
+            'ceo_user_id' => is_numeric($ceo) && (int) $ceo > 0 ? (int) $ceo : null,
+            'keymen_percent' => $this->pct(Setting::get(self::KEY_KEYMEN_PERCENT, self::DEFAULT_KEYMEN_PERCENT)),
+            'keymen_user_ids' => self::normalizeUserIds(Setting::get(self::KEY_KEYMEN_USER_IDS, [])),
+            'management_percent' => $this->pct(Setting::get(self::KEY_MANAGEMENT_PERCENT, self::DEFAULT_MANAGEMENT_PERCENT)),
+            // ยังไม่เคยตั้ง → ใช้ค่าเริ่มต้น 20 ชั้น (ตั้งเป็นตารางว่างเอง = ทั้งก้อนเข้ากระเป๋ากลาง)
+            'management_levels' => self::normalizeLevels(Setting::get(self::KEY_MANAGEMENT_LEVELS, self::defaultLevels())),
+        ];
+    }
+
+    /**
+     * ตรวจค่าตั้ง — คืนรายการข้อความผิดพลาดภาษาไทย (ว่าง = ใช้ได้)
+     *
+     * @param  array<string, mixed>  $c  รูปแบบเดียวกับ config()
+     * @return array<int, string>
+     */
+    public static function validateConfig(array $c): array
+    {
+        $errors = [];
+        $sum = round((float) $c['platform_percent'] + (float) $c['ceo_percent'] + (float) $c['keymen_percent'] + (float) $c['management_percent'], 4);
+        if (abs($sum - 100.0) > 0.0001) {
+            $errors[] = 'ส่วนแบ่ง แพลตฟอร์ม + CEO + ฝ่ายบริหาร + ค่าบริหารสายงาน ต้องรวมกันได้ 100% (ตอนนี้ '.self::fmt($sum).'%)';
+        }
+
+        $levels = (array) $c['management_levels'];
+        if (count($levels) > self::MAX_LEVELS) {
+            $errors[] = 'ผังบริหารสายงานตั้งได้ไม่เกิน '.self::MAX_LEVELS.' ชั้น';
+        }
+        // % ต่อชั้นเป็นสัดส่วน (ระบบหารด้วยผลรวมเอง) จึงไม่จ่ายเกินก้อนไม่ว่ารวมเท่าไร
+        if ($levels !== [] && array_sum(array_column($levels, 'percentage')) <= 0) {
+            $errors[] = 'ผังบริหารสายงานต้องมีอย่างน้อย 1 ชั้นที่มากกว่า 0';
+        }
+
+        return $errors;
+    }
+
+    /**
+     * ทำความสะอาดรายการ user id (ตัดซ้ำ/ค่าผิด)
+     *
+     * @return array<int, int>
+     */
+    public static function normalizeUserIds(mixed $raw): array
+    {
+        if (is_string($raw)) {
+            $decoded = json_decode($raw, true);
+            $raw = is_array($decoded) ? $decoded : preg_split('/[\s,]+/', $raw);
+        }
+
+        $ids = [];
+        foreach ((array) $raw as $id) {
+            if (is_numeric($id) && (int) $id > 0) {
+                $ids[(int) $id] = (int) $id;
+            }
+        }
+
+        return array_values($ids);
+    }
+
+    /**
+     * ตารางชั้นค่าเริ่มต้น 20 ชั้นในรูป [{level, percentage}]
+     *
+     * @return array<int, array{level: int, percentage: float}>
+     */
+    public static function defaultLevels(): array
+    {
+        return self::weightsToLevels(self::DEFAULT_MANAGEMENT_WEIGHTS);
+    }
+
+    /**
+     * แปลงรายการสัดส่วน [w1, w2, …] เป็น [{level, percentage}]
+     *
+     * @param  array<int, int|float>  $weights
+     * @return array<int, array{level: int, percentage: float}>
+     */
+    public static function weightsToLevels(array $weights): array
+    {
+        $out = [];
+        foreach (array_values($weights) as $i => $w) {
+            $out[] = ['level' => $i + 1, 'percentage' => (float) $w];
+        }
+
+        return $out;
+    }
+
+    /**
+     * ทำความสะอาดตาราง % ต่อชั้น: เรียงชั้น 1..N ต่อเนื่อง ไม่เกิน 20 ชั้น ค่าติดลบ = 0
+     *
+     * @return array<int, array{level: int, percentage: float}>
+     */
+    public static function normalizeLevels(mixed $raw): array
+    {
+        if (is_string($raw)) {
+            $raw = json_decode($raw, true);
+        }
+
+        $byLevel = [];
+        foreach ((array) $raw as $i => $row) {
+            if (is_array($row)) {
+                $level = isset($row['level']) && is_numeric($row['level']) ? (int) $row['level'] : ((int) $i + 1);
+                $pct = $row['percentage'] ?? 0;
+            } else {
+                $level = (int) $i + 1;
+                $pct = $row;
+            }
+            if ($level < 1 || $level > self::MAX_LEVELS) {
+                continue;
+            }
+            $byLevel[$level] = round(max(0.0, min(100.0, is_numeric($pct) ? (float) $pct : 0.0)), 4);
+        }
+
+        ksort($byLevel);
+        $out = [];
+        foreach ($byLevel as $level => $pct) {
+            $out[] = ['level' => $level, 'percentage' => $pct];
+        }
+
+        return $out;
+    }
+
+    // =====================================================================
+    // แบ่งเงิน
+    // =====================================================================
+
+    /**
+     * แบ่ง GP ของออเดอร์ (idempotent) — เรียกได้ซ้ำ/พร้อมกัน แบ่งครั้งเดียว
+     *
+     * @return array{order_id: int, status: string, gp?: float, shares?: array<int, array<string, mixed>>}
+     */
+    public function splitOrder(Order $order): array
+    {
+        $result = ['order_id' => (int) $order->id, 'status' => 'skipped'];
+
+        $config = $this->config();
+        if (! $config['enabled']) {
+            return $result + ['reason' => 'disabled'];
+        }
+
+        return DB::transaction(function () use ($order, $config, $result) {
+            /** @var Order|null $locked */
+            $locked = Order::whereKey($order->id)->lockForUpdate()->first();
+
+            if (! $locked) {
+                return $result + ['reason' => 'order_missing'];
+            }
+            if ($locked->payment_status !== 'paid' || ! in_array($locked->status, SellerPayoutService::DELIVERED_STATUSES, true)) {
+                return $result + ['reason' => 'not_completed'];
+            }
+            // แถวออเดอร์ถูกล็อกแล้ว → การแบ่งออเดอร์เดียวกันเข้าคิวที่ล็อกนี้ · ไม่ล็อกแถวแบ่ง GP ตรงนี้
+            //    (ไม่เจอแถว = InnoDB ล็อกช่องว่างท้าย index → สองออเดอร์ใหม่พร้อมกัน insert ชนกันเป็น deadlock)
+            if (GpSplitPayout::where('order_id', $locked->id)->exists()) {
+                return $result + ['reason' => 'already_split'];
+            }
+
+            $gp = $this->collectedGp((int) $locked->id);
+            if ($gp <= 0) {
+                // ยังไม่ได้แบ่งเงินออเดอร์ (ไม่มี GP เข้ากระเป๋า) หรือ GP 0% (โปรฯ GP ฟรี/ร้านทางการ) — ไม่บันทึก ให้ลองใหม่ได้
+                return $result + ['reason' => 'no_gp'];
+            }
+
+            $errors = self::validateConfig($config);
+            if ($errors !== []) {
+                Log::warning('GpSplit: invalid config, order not split', ['order_id' => $locked->id, 'errors' => $errors]);
+
+                return $result + ['reason' => 'invalid_config', 'errors' => $errors];
+            }
+
+            $plan = $this->plan($locked, $gp, $config);
+            $this->execute($locked, $gp, $plan);
+
+            Log::info('GpSplit: order split', ['order_id' => $locked->id, 'gp' => $gp]);
+
+            return ['order_id' => (int) $locked->id, 'status' => 'split', 'gp' => $gp, 'shares' => $plan];
+        });
+    }
+
+    /**
+     * แผนการแบ่ง (ยังไม่ย้ายเงิน) — คิดเป็นสตางค์ ปัดลง เศษตกแพลตฟอร์ม
+     *
+     * @param  array<string, mixed>  $config
+     * @return array<int, array{role: string, level: int, user_id: ?int, mlm_member_id: ?int, percentage: float, amount: float, status: string, note: ?string}>
+     */
+    public function plan(Order $order, float $gp, array $config): array
+    {
+        $cents = (int) round($gp * 100);
+        $share = fn (float $pct, int $base) => (int) floor($base * $pct / 100 + 1e-9);
+
+        $ceoCents = $share($config['ceo_percent'], $cents);
+        $keymenCents = $share($config['keymen_percent'], $cents);
+        $mgmtCents = $share($config['management_percent'], $cents);
+        $platformCents = $cents - $ceoCents - $keymenCents - $mgmtCents;
+
+        $rows = [];
+        $central = 0;
+        $centralNotes = [];
+
+        // CEO
+        $ceo = $config['ceo_user_id'] !== null ? User::find($config['ceo_user_id']) : null;
+        if ($ceoCents > 0) {
+            if ($ceo && $this->canReceive((int) $ceo->id)) {
+                $rows[] = $this->row(GpSplitPayout::ROLE_CEO, 0, (int) $ceo->id, null, $config['ceo_percent'], $ceoCents);
+            } else {
+                $central += $ceoCents;
+                $centralNotes[] = $ceo ? 'กระเป๋า CEO ถูกระงับ' : 'ยังไม่ได้ตั้ง CEO';
+            }
+        }
+
+        // ฝ่ายบริหาร/คีย์แมน — แบ่งเท่ากัน เศษสตางค์ตกแพลตฟอร์ม
+        $keymen = $config['keymen_user_ids'] === []
+            ? collect()
+            // withTrashed: คีย์แมนที่ถูกลบยังนับเป็นตัวหาร (ส่วนของเขาไปกระเป๋ากลางผ่าน canReceive) — คนอื่นได้เท่าเดิม
+            : User::withTrashed()->whereIn('id', $config['keymen_user_ids'])->orderBy('id')->get(['id']);
+        if ($keymenCents > 0) {
+            if ($keymen->isEmpty()) {
+                $central += $keymenCents;
+                $centralNotes[] = 'ยังไม่ได้ตั้งฝ่ายบริหาร';
+            } else {
+                $each = intdiv($keymenCents, $keymen->count());
+                $platformCents += $keymenCents - $each * $keymen->count();
+                $eachPct = round($config['keymen_percent'] / $keymen->count(), 4);
+                foreach ($keymen as $user) {
+                    if ($each <= 0) {
+                        continue;
+                    }
+                    if ($this->canReceive((int) $user->id)) {
+                        $rows[] = $this->row(GpSplitPayout::ROLE_KEYMAN, 0, (int) $user->id, null, $eachPct, $each);
+                    } else {
+                        // ส่วนของคนที่รับเงินไม่ได้ → กระเป๋ากลาง (คนอื่นได้เท่าเดิม ไม่ใช่หารใหม่)
+                        $central += $each;
+                        $centralNotes[] = 'กระเป๋าฝ่ายบริหารถูกระงับ';
+                    }
+                }
+            }
+        }
+
+        // ค่าบริหารสายงาน — ไล่สายผู้แนะนำของผู้ซื้อขึ้นไปตามชั้นที่ตั้งไว้
+        if ($mgmtCents > 0) {
+            $paidMgmt = 0;
+            $member = MlmMember::where('user_id', $order->user_id)->first();
+            // ชั้นที่ N = upline คนที่ N ของผู้ซื้อ (ชั้น 1 = ผู้แนะนำตรงในผัง) — นับตามเลขชั้น ไม่ใช่ลำดับในตาราง
+            // 🐛 Fix 2026-12-16: เดิมเลื่อนขึ้นหนึ่งคนต่อแถว → ตารางที่ข้ามชั้น (เช่น [1, 3]) จ่ายชั้น 3 ให้ upline คนที่ 2
+            // กันจ่ายซ้ำคนเดิม (2026-12-17 ผังลึก 20 ชั้น): สายผู้แนะนำที่วนกลับ (A แนะนำ B, B แนะนำ A)
+            //    หรือวนกลับมาที่ผู้ซื้อ → หยุดไล่ที่จุดวน ชั้นที่เหลือถือว่าไม่มีคน เงินเข้ากระเป๋ากลาง
+            //    และผู้ใช้คนเดียวรับได้ชั้นเดียวต่อออเดอร์ (กันสมาชิกสองแถวที่เป็นผู้ใช้คนเดียวกัน)
+            $seenMembers = $member ? [(int) $member->id => true] : [];
+            $paidUsers = $order->user_id ? [(int) $order->user_id => true] : [];
+            $nextUpline = function (?MlmMember $from) use (&$seenMembers): ?MlmMember {
+                $next = $from?->sponsor;
+                if (! $next || isset($seenMembers[(int) $next->id])) {
+                    return null;
+                }
+                $seenMembers[(int) $next->id] = true;
+
+                return $next;
+            };
+            $sponsor = $nextUpline($member);
+            $depth = 1;
+            // % ต่อชั้นคือ "สัดส่วน" ของก้อนค่าบริหารสายงาน (หารด้วยผลรวม) → ทุกชั้นมีคน = จ่ายครบก้อน
+            // เข้ากระเป๋ากลางเฉพาะชั้นที่ไม่มีคน + เศษสตางค์ (เจ้าของสั่ง ข้อ 3)
+            $weightSum = array_sum(array_column($config['management_levels'], 'percentage'));
+
+            foreach ($config['management_levels'] as $levelRow) {
+                $level = (int) $levelRow['level'];
+                while ($sponsor && $depth < $level) {
+                    $sponsor = $nextUpline($sponsor);
+                    $depth++;
+                }
+                $upline = $depth === $level ? $sponsor : null;
+                if ($upline && isset($paidUsers[(int) $upline->user_id])) {
+                    $upline = null; // ผู้ใช้คนนี้ได้ไปแล้วในออเดอร์นี้ (หรือเป็นผู้ซื้อเอง) → ส่วนนี้เข้ากระเป๋ากลาง
+                }
+
+                $levelCents = $weightSum > 0
+                    ? (int) floor($mgmtCents * (float) $levelRow['percentage'] / $weightSum + 1e-9)
+                    : 0;
+                if ($levelCents <= 0) {
+                    continue;
+                }
+
+                if ($upline && $upline->status === 'active' && $upline->user_id && $this->canReceive((int) $upline->user_id)) {
+                    $rows[] = $this->row(GpSplitPayout::ROLE_MANAGEMENT, $level, (int) $upline->user_id, (int) $upline->id, (float) $levelRow['percentage'], $levelCents);
+                    $paidMgmt += $levelCents;
+                    $paidUsers[(int) $upline->user_id] = true;
+                }
+            }
+
+            $mgmtLeft = $mgmtCents - $paidMgmt;
+            if ($mgmtLeft > 0) {
+                $central += $mgmtLeft;
+                $centralNotes[] = 'ค่าบริหารสายงานที่ไม่มีผู้รับ';
+            }
+        }
+
+        array_unshift($rows, $this->row(GpSplitPayout::ROLE_PLATFORM, 0, null, null, $config['platform_percent'], $platformCents, GpSplitPayout::STATUS_RETAINED));
+        if ($central > 0) {
+            $rows[] = $this->row(GpSplitPayout::ROLE_CENTRAL, 0, null, null, 0.0, $central, GpSplitPayout::STATUS_CENTRAL, implode(' · ', $centralNotes));
+        }
+
+        return $rows;
+    }
+
+    /**
+     * ผู้รับเงินได้จริงไหม — ผู้ใช้ยังอยู่ (ไม่ถูกลบ) และกระเป๋าไม่ถูกระงับ
+     *
+     * 🐛 Fix 2026-12-16: เดิมเช็คแค่ว่ามี user → ผู้รับที่ถูกลบ/กระเป๋าถูกระงับทำ deposit ล้ม
+     * ทั้งออเดอร์ rollback แล้ว cron ลองซ้ำทุก 10 นาทีไม่จบ (ทั้งผังบริหารของสายนั้นไม่ได้เงินเลย)
+     * ล็อกชั่วคราว (locked_until) ไม่นับ — เดี๋ยวก็ปลด รอ cron แบ่งรอบถัดไป
+     */
+    private function canReceive(int $userId): bool
+    {
+        if (! User::whereKey($userId)->exists()) {
+            return false;
+        }
+
+        $walletStatus = Wallet::where('user_id', $userId)->value('status');
+
+        return $walletStatus === null || $walletStatus === 'active';
+    }
+
+    /**
+     * ย้ายเงินตามแผน + บันทึกแถว (อยู่ใน transaction ของ splitOrder)
+     *
+     * @param  array<int, array<string, mixed>>  $plan
+     */
+    private function execute(Order $order, float $gp, array $plan): void
+    {
+        $fee = PlatformWallet::getFeeWallet();
+        $meta = ['order_number' => $order->order_number, 'gp_amount' => $gp];
+
+        foreach ($plan as $share) {
+            $amount = (float) $share['amount'];
+            $walletTxId = null;
+
+            if ($share['status'] === GpSplitPayout::STATUS_PAID && $amount > 0) {
+                $user = User::find($share['user_id']);
+                $fee->deductFunds($amount, self::SUB_PAYOUT, 'Order', (int) $order->id, $meta + ['role' => $share['role'], 'level' => $share['level'], 'user_id' => $share['user_id']]);
+
+                $wallet = $this->wallets->getOrCreateWallet($user);
+                $tx = $this->wallets->deposit(
+                    $wallet,
+                    $amount,
+                    $this->walletDescription($share, (string) $order->order_number),
+                    Order::class,
+                    (int) $order->id,
+                    $meta + ['gp_split_role' => $share['role'], 'level' => $share['level']],
+                    'commission'
+                );
+                $walletTxId = $tx->id;
+
+                // มีหนี้ค้าง → หักจากเงินที่เพิ่งเข้า (เหมือนคอม MLM)
+                try {
+                    (new DebtCollectionService)->collectFromWalletIncome((int) $user->id, $amount, Order::class, (int) $order->id, 'ส่วนแบ่ง GP ออเดอร์ #'.$order->order_number);
+                } catch (\Throwable $e) {
+                    Log::warning('GpSplit: debt collection failed', ['order_id' => $order->id, 'user_id' => $user->id, 'error' => $e->getMessage()]);
+                }
+            } elseif ($share['status'] === GpSplitPayout::STATUS_CENTRAL && $amount > 0) {
+                $fee->deductFunds($amount, self::SUB_TO_CENTRAL, 'Order', (int) $order->id, $meta);
+                self::centralWallet()->addFunds($amount, self::SUB_CENTRAL_IN, 'Order', (int) $order->id, $meta + ['note' => $share['note']]);
+            }
+
+            GpSplitPayout::create([
+                'order_id' => $order->id,
+                'role' => $share['role'],
+                'level' => $share['level'],
+                'user_id' => $share['user_id'],
+                'mlm_member_id' => $share['mlm_member_id'],
+                'percentage' => $share['percentage'],
+                'gp_amount' => $gp,
+                'amount' => $amount,
+                'status' => $share['status'],
+                'note' => $share['note'] !== null ? mb_substr($share['note'], 0, 255) : null,
+                'wallet_transaction_id' => $walletTxId,
+            ]);
+        }
+    }
+
+    /**
+     * ดึงส่วนแบ่ง GP คืนเมื่อออเดอร์ถูกคืนเงิน (เรียกจาก RefundService ก่อนย้อนกระเป๋า fee)
+     *
+     * เงินผู้รับ → หักจากกระเป๋า (ไม่พอ = หนี้) แล้วคืนเข้ากระเป๋า fee · กระเป๋ากลาง → ย้ายกลับกระเป๋า fee
+     * หลังจากนั้น RefundService ย้อน order_fee ทั้งก้อนออกจากกระเป๋า fee ตามปกติ
+     *
+     * @param  callable(int $userId, float $amount, GpSplitPayout $row): float  $recover  หักเงินผู้ใช้ คืนยอดที่หักได้จริง
+     * @return array{recovered: float, central_returned: float, rows: int}
+     */
+    public function reverseOrder(Order $order, callable $recover): array
+    {
+        $report = ['recovered' => 0.0, 'central_returned' => 0.0, 'rows' => 0];
+        $rows = GpSplitPayout::where('order_id', $order->id)
+            ->whereIn('status', [GpSplitPayout::STATUS_PAID, GpSplitPayout::STATUS_CENTRAL])
+            ->lockForUpdate()
+            ->get();
+
+        if ($rows->isEmpty()) {
+            return $report;
+        }
+
+        $fee = PlatformWallet::getFeeWallet();
+        $meta = ['order_number' => $order->order_number];
+
+        foreach ($rows as $row) {
+            $amount = round((float) $row->amount, 2);
+
+            if ($row->status === GpSplitPayout::STATUS_CENTRAL && $amount > 0) {
+                $central = self::centralWallet();
+                $take = round(min($amount, (float) $central->fresh()->balance), 2);
+                if ($take > 0) {
+                    $central->deductFunds($take, self::SUB_CLAWBACK, 'Order', (int) $order->id, $meta);
+                    $fee->addFunds($take, self::SUB_CLAWBACK, 'Order', (int) $order->id, $meta + ['from' => 'central']);
+                    $report['central_returned'] += $take;
+                }
+            } elseif ($row->status === GpSplitPayout::STATUS_PAID && $amount > 0 && $row->user_id) {
+                $got = round(max(0.0, (float) $recover((int) $row->user_id, $amount, $row)), 2);
+                if ($got > 0) {
+                    $fee->addFunds($got, self::SUB_CLAWBACK, 'Order', (int) $order->id, $meta + ['from_user_id' => $row->user_id, 'role' => $row->role]);
+                    $report['recovered'] += $got;
+                }
+            }
+
+            $row->update(['status' => GpSplitPayout::STATUS_REVERSED, 'reversed_at' => now()]);
+            $report['rows']++;
+        }
+
+        // แถวแพลตฟอร์ม (retained) → ปิดเป็น reversed ด้วย (เงินออกไปพร้อม order_fee ตอน RefundService ย้อน)
+        GpSplitPayout::where('order_id', $order->id)
+            ->where('status', GpSplitPayout::STATUS_RETAINED)
+            ->update(['status' => GpSplitPayout::STATUS_REVERSED, 'reversed_at' => now()]);
+
+        $report['recovered'] = round($report['recovered'], 2);
+        $report['central_returned'] = round($report['central_returned'], 2);
+
+        return $report;
+    }
+
+    /**
+     * ออเดอร์ที่ส่งสำเร็จแต่ยังไม่ได้แบ่ง GP (ให้ cron ตามเก็บ)
+     *
+     * @return int จำนวนออเดอร์ที่แบ่งสำเร็จ
+     */
+    public function processPending(int $limit = 100, int $days = 30): int
+    {
+        $done = 0;
+
+        $orderIds = PlatformTransaction::query()
+            ->where('source_type', 'Order')
+            ->where('sub_type', 'order_fee')
+            ->where('type', 'income')
+            ->where('created_at', '>=', now()->subDays($days))
+            ->whereNotExists(function ($q) {
+                $q->select(DB::raw(1))->from('gp_split_payouts')->whereColumn('gp_split_payouts.order_id', 'platform_transactions.source_id');
+            })
+            // กรองออเดอร์ที่ส่งสำเร็จ + ชำระแล้วก่อน limit — ไม่ให้ออเดอร์ที่ยังไม่ส่ง/คืนเงินแล้ว กินโควตาทุกรอบ
+            ->whereExists(function ($q) {
+                $q->select(DB::raw(1))->from('orders')
+                    ->whereColumn('orders.id', 'platform_transactions.source_id')
+                    ->whereIn('orders.status', SellerPayoutService::DELIVERED_STATUSES)
+                    ->where('orders.payment_status', 'paid');
+            })
+            ->distinct()
+            ->orderBy('source_id')
+            ->limit($limit)
+            ->pluck('source_id');
+
+        foreach (Order::whereIn('id', $orderIds)->get() as $order) {
+            try {
+                if (($this->splitOrder($order)['status'] ?? '') === 'split') {
+                    $done++;
+                }
+            } catch (\Throwable $e) {
+                Log::error('GpSplit: pending split failed', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+            }
+        }
+
+        return $done;
+    }
+
+    /**
+     * GP ของออเดอร์ที่อยู่ในกระเป๋า fee (รายการ order_fee ที่สำเร็จ)
+     */
+    public function collectedGp(int $orderId): float
+    {
+        return round((float) PlatformTransaction::query()
+            ->where('source_type', 'Order')
+            ->where('source_id', $orderId)
+            ->where('sub_type', 'order_fee')
+            ->where('type', 'income')
+            ->where('status', 'completed')
+            ->sum('amount'), 2);
+    }
+
+    /**
+     * กระเป๋ากลาง — เงิน GP ที่ไม่มีผู้รับ (เป็นของแพลตฟอร์ม แยกยอดไว้ให้เห็น)
+     */
+    public static function centralWallet(): PlatformWallet
+    {
+        return PlatformWallet::firstOrCreate(
+            ['slug' => self::CENTRAL_WALLET_SLUG],
+            [
+                'name' => 'กระเป๋ากลาง (GP ไม่มีผู้รับ)',
+                'type' => PlatformWallet::TYPE_RESERVE,
+                'description' => 'ส่วนแบ่ง GP ที่ไม่มีผู้รับ เช่น ชั้นในผังบริหารสายงานที่ไม่มีคน — เป็นของแพลตฟอร์ม',
+            ]
+        );
+    }
+
+    // =====================================================================
+    // ภายใน
+    // =====================================================================
+
+    /**
+     * @return array{role: string, level: int, user_id: ?int, mlm_member_id: ?int, percentage: float, amount: float, status: string, note: ?string}
+     */
+    private function row(string $role, int $level, ?int $userId, ?int $memberId, float $pct, int $cents, string $status = GpSplitPayout::STATUS_PAID, ?string $note = null): array
+    {
+        return [
+            'role' => $role,
+            'level' => $level,
+            'user_id' => $userId,
+            'mlm_member_id' => $memberId,
+            'percentage' => round($pct, 4),
+            'amount' => round($cents / 100, 2),
+            'status' => $status,
+            'note' => $note,
+        ];
+    }
+
+    private function walletDescription(array $share, string $orderNumber): string
+    {
+        $label = match ($share['role']) {
+            GpSplitPayout::ROLE_CEO => 'ส่วนแบ่ง GP (CEO)',
+            GpSplitPayout::ROLE_KEYMAN => 'ส่วนแบ่ง GP (ฝ่ายบริหาร)',
+            GpSplitPayout::ROLE_MANAGEMENT => 'ค่าบริหารสายงาน ชั้น '.$share['level'],
+            default => 'ส่วนแบ่ง GP',
+        };
+
+        return $label.' ออเดอร์ #'.$orderNumber;
+    }
+
+    private function pct(mixed $value): float
+    {
+        $n = is_numeric($value) ? (float) $value : 0.0;
+
+        return round(max(0.0, min(100.0, $n)), 4);
+    }
+
+    private static function fmt(float $v): string
+    {
+        return rtrim(rtrim(number_format($v, 2, '.', ''), '0'), '.') ?: '0';
+    }
+}

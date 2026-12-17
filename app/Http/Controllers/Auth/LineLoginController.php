@@ -83,8 +83,12 @@ class LineLoginController extends Controller
         }
 
         // Store referral code if present
-        if ($request->has('ref')) {
-            Session::put('line_login_referral', $request->get('ref'));
+        // 🐛 Fix 2026-12-16: ล้างรหัสเก่าก่อนทุกครั้ง — เดิมรหัสจากลิงก์ก่อนหน้า (เครื่องที่ใช้ร่วมกัน /
+        // คนเปิดลิงก์ชวนแล้วล็อกอินบัญชีเดิม) ค้างใน session แล้วไปติดคนถัดไปที่กดปุ่ม LINE เปล่าๆ
+        Session::forget('line_login_referral');
+        $ref = $request->query('ref');
+        if (is_string($ref) && trim($ref) !== '') {
+            Session::put('line_login_referral', trim($ref));
         }
 
         // เก็บ origin page เพื่อ redirect กลับเมื่อเกิด error
@@ -283,10 +287,10 @@ class LineLoginController extends Controller
 
             // Get referral code from session if exists
             $referralCode = Session::get('line_login_referral');
-            $redirectUrl = route('register');
-            if ($referralCode) {
-                $redirectUrl .= '?ref='.$referralCode;
-            }
+            // ใช้ route() สร้าง query string ให้ (encode ให้ถูกต้อง และรับเฉพาะ string)
+            $redirectUrl = is_string($referralCode) && $referralCode !== ''
+                ? route('register', ['ref' => $referralCode])
+                : route('register');
 
             return redirect($redirectUrl)
                 ->with('info', 'กรุณากรอกข้อมูลเพื่อสมัครสมาชิก');
