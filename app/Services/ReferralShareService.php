@@ -21,7 +21,7 @@ class ReferralShareService
     /**
      * คำนำหน้ารหัสจาก MlmMember::generateMemberCode() ("MLM" + hex 8 ตัว)
      * แอปบน Google Play ห้ามขึ้นคำนี้ (2026-12-18) ⇒ รหัสที่ส่งให้แอปตัดคำนำหน้าออก (displayCode)
-     * และทุกช่องทางที่รับรหัสแนะนำ รับรหัสแบบตัดแล้วได้ด้วย (memberFromCode / LineRegistrationSession)
+     * และทุกช่องทางที่รับรหัสแนะนำ รับรหัสแบบตัดแล้วได้ด้วย (memberFromCode / LineRegistrationSession / fullMemberCode)
      */
     public const MEMBER_CODE_PREFIX = 'MLM';
 
@@ -37,6 +37,25 @@ class ReferralShareService
         }
 
         return substr($code, strlen(self::MEMBER_CODE_PREFIX));
+    }
+
+    /**
+     * รหัสที่ผู้ใช้กรอก/ส่งมา → member_code จริง สำหรับจุดที่ค้น member_code แบบตรงตัว
+     * (ย้ายทีม, ป้ายผู้แนะนำหน้า /register, ผังในแอป, ต่อสายจันทรา)
+     *
+     * ตรงตัวก่อนเสมอ (รหัสเดิมทุกตัวได้ผลเหมือนเดิม) → ไม่ตรง แต่เติม "MLM" แล้วตรง = รหัสแบบสั้นที่แอปแสดง ⇒ เติมกลับ
+     * ไม่ตรงทั้งคู่ = คืนรหัสที่ส่งมา (ตัดช่องว่างหัวท้าย) ผู้เรียกตอบ "ไม่พบรหัส" ตามเดิม
+     */
+    public static function fullMemberCode(?string $code): string
+    {
+        $code = trim((string) $code);
+        if ($code === '' || MlmMember::where('member_code', $code)->exists()) {
+            return $code;
+        }
+
+        $full = self::MEMBER_CODE_PREFIX.strtoupper($code);
+
+        return MlmMember::where('member_code', $full)->exists() ? $full : $code;
     }
 
     /**
