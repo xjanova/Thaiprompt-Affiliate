@@ -766,6 +766,14 @@ Schedule::command('orders:process-distribution --limit=50')
     ->name('orders-process-distribution')
     ->runInBackground();
 
+// 15a) MLM commission retry — ออเดอร์ที่คอมสายงานคำนวณไม่สำเร็จตอนแบ่งเงิน (ทุก 30 นาที)
+Schedule::command('mlm:retry-order-commissions --limit=50')
+    ->everyThirtyMinutes()
+    ->withoutOverlapping(30)
+    ->onOneServer()
+    ->name('mlm-retry-order-commissions')
+    ->runInBackground();
+
 // 15b) GP Split Pending — ออเดอร์ส่งสำเร็จที่ยังไม่ได้แบ่ง GP (แพลตฟอร์ม/CEO/ฝ่ายบริหาร/ค่าบริหารสายงาน) ทุก 10 นาที
 Schedule::command('gp:split-pending --limit=100')
     ->everyTenMinutes()
