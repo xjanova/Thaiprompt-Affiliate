@@ -321,6 +321,19 @@ export default function MerchantOrderDetailScreen() {
 
   if (!detail || !order) {
     const notFound = error?.code === 'ORDER_NOT_FOUND' || error?.code === 'NOT_FOUND';
+    if (error?.code === 'STORE_PENDING') {
+      return (
+        <Screen title="ออเดอร์" scroll={false}>
+          <EmptyState
+            icon="hourglass"
+            title="คำขอเปิดร้านรอตรวจสอบ"
+            message={error.message}
+            actionLabel="ดูสถานะคำขอ"
+            onAction={() => router.push('/merchant/apply' as never)}
+          />
+        </Screen>
+      );
+    }
     return (
       <Screen title="ออเดอร์" scroll={false}>
         <EmptyState

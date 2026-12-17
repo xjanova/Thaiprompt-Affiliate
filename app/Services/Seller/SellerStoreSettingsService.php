@@ -280,12 +280,25 @@ class SellerStoreSettingsService
     }
 
     /**
+     * เปิด VAT ผู้ซื้ออยู่หรือไม่ (อ่านพลาด = ถือว่าปิด ไม่ให้หน้าตั้งค่าร้านล้ม)
+     */
+    private function buyerVatEnabled(): bool
+    {
+        try {
+            return app(\App\Services\Pricing\PricingEngine::class)->buyerVatEnabled();
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    /**
      * ข้อมูลร้านสำหรับหน้าตั้งค่าในแอป
      *
      * @return array<string, mixed>
      */
     public function present(VendorStore $store): array
     {
+
         return [
             'id' => (int) $store->id,
             'store_name' => (string) $store->store_name,
@@ -315,6 +328,8 @@ class SellerStoreSettingsService
             'pickup_longitude' => $store->pickup_longitude !== null ? (float) $store->pickup_longitude : null,
             'has_pickup_location' => $store->hasPickupLocation(),
             'vat_registered' => (bool) $store->vat_registered,
+            // VAT ผู้ซื้อเปิด = ลูกค้าจ่าย VAT บวกเพิ่ม ไม่ถอดจากเงินร้าน (แอปใช้เลือกข้อความอธิบายสวิตช์ VAT)
+            'buyer_vat_enabled' => $this->buyerVatEnabled(),
             'accepting_orders' => $store->accepting_orders !== false,
             'opening_hours' => \App\Support\Shop\StoreHours::normalize($store->opening_hours),
             'closed_message' => $store->closed_message,

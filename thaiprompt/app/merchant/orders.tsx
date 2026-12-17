@@ -113,7 +113,7 @@ const OrderRow: React.FC<{ order: SellerOrderListItem; openChat?: boolean }> = (
   );
 };
 
-type Blocked = { kind: 'not_seller' } | { kind: 'suspended'; message: string } | null;
+type Blocked = { kind: 'not_seller' } | { kind: 'pending' } | { kind: 'suspended'; message: string } | null;
 
 export default function MerchantOrdersScreen() {
   const { colors } = useTheme();
@@ -174,6 +174,9 @@ export default function MerchantOrdersScreen() {
         setBlocked(null);
       } else if (res.code === 'NOT_A_SELLER') {
         setBlocked({ kind: 'not_seller' });
+      } else if (res.code === 'STORE_PENDING') {
+        // ร้านใหม่รอทีมงานอนุมัติ (server ใหม่บอก STORE_PENDING แทน "ถูกระงับ")
+        setBlocked({ kind: 'pending' });
       } else if (res.code === 'STORE_SUSPENDED') {
         setBlocked({ kind: 'suspended', message: res.message });
       } else if (mode === 'initial' || mode === 'refresh') {
@@ -242,6 +245,17 @@ export default function MerchantOrdersScreen() {
           message="เปิดร้านบนเว็บไซต์ก่อน แล้วจัดการออเดอร์ในแอปได้เลย"
           actionLabel="ไปหน้าร้านของฉัน"
           onAction={() => router.replace('/merchant' as never)}
+        />
+      );
+    }
+    if (blocked?.kind === 'pending') {
+      return (
+        <EmptyState
+          icon="hourglass"
+          title="คำขอเปิดร้านรอตรวจสอบ"
+          message="ทีมงานจะแจ้งผลผ่านการแจ้งเตือน เมื่อร้านได้รับอนุมัติจะจัดการออเดอร์ที่นี่ได้ทันที"
+          actionLabel="ดูสถานะคำขอ"
+          onAction={() => router.push('/merchant/apply' as never)}
         />
       );
     }

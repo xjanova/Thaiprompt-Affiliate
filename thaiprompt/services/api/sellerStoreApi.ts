@@ -149,6 +149,8 @@ export interface SellerStoreSettings {
   pickup_longitude: number | null;
   has_pickup_location: boolean;
   vat_registered: boolean;
+  /** VAT ผู้ซื้อเปิด = ลูกค้าจ่าย VAT บวกเพิ่ม ไม่ถอด 7/107 จากเงินร้าน · server รุ่นเก่าไม่ส่ง = false */
+  buyer_vat_enabled: boolean;
   logo_url: string | null;
   banner_url: string | null;
   status: string;
@@ -292,6 +294,7 @@ export const normalizeStoreSettings = (raw: any): SellerStoreSettings => ({
   pickup_longitude: coord(raw?.pickup_longitude, 180),
   has_pickup_location: raw?.has_pickup_location === true,
   vat_registered: raw?.vat_registered === true,
+  buyer_vat_enabled: raw?.buyer_vat_enabled === true,
   logo_url: httpUrl(raw?.logo_url),
   banner_url: httpUrl(raw?.banner_url),
   status: typeof raw?.status === 'string' ? raw.status : '',

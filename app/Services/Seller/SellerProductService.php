@@ -303,6 +303,8 @@ class SellerProductService
                 'promo_active' => $this->safe(fn () => $this->pricing->gpPromoActive(), false),
             ],
             'vat_registered' => $this->safe(fn () => $this->pricing->storeVatRegistered($store), false),
+            // VAT ผู้ซื้อเปิด = ลูกค้าจ่าย VAT บวกเพิ่ม ร้านไม่ถูกถอด 7/107 (แอปใช้เลือกข้อความอธิบาย)
+            'buyer_vat_enabled' => $this->safe(fn () => $this->pricing->buyerVatEnabled(), false),
             'shipping_methods' => collect(self::SHIPPING_METHODS)
                 ->map(fn (string $label, string $value) => ['value' => $value, 'label' => $label])
                 ->values(),

@@ -174,7 +174,8 @@ export default function MerchantScreen() {
     if (!result.success) {
       if (result.code === 'NOT_A_SELLER') {
         setState({ kind: 'not_seller' });
-      } else if (result.code === 'STORE_SUSPENDED') {
+      } else if (result.code === 'STORE_SUSPENDED' || result.code === 'STORE_PENDING') {
+        // STORE_PENDING (server ใหม่) → การ์ดสถานะคำขอด้านล่างจะแสดงแทนข้อความระงับ
         const reason = typeof result.data?.reason === 'string' && result.data.reason ? result.data.reason : null;
         setState({ kind: 'suspended', message: result.message, reason });
       } else {
@@ -620,9 +621,11 @@ export default function MerchantScreen() {
             </Card3D>
 
             {/* งานบนเว็บ */}
-            <SectionHeader title="เครื่องมือบนเว็บไซต์" subtitle="วางแผนราคาและกลยุทธ์ GP อยู่บนเว็บ" style={styles.sectionHeader} />
+            <SectionHeader title="เครื่องมือบนเว็บไซต์" subtitle="วางแผนราคา กลยุทธ์ GP และไลฟ์สดขายของอยู่บนเว็บ" style={styles.sectionHeader} />
             <Card3D padding={spacing.lg}>
               <WebsiteButton path="/seller/pricing/planner" label="วางแผนราคา & กลยุทธ์ GP" icon="chart-bar" variant="navy" fullWidth />
+              {/* ไลฟ์สดขายของ: ตั้งไลฟ์ ใส่สินค้าราคาไลฟ์ ปักหมุด และเปิดกล้องส่งภาพ ทำบนหน้าเว็บ (ลูกค้าดูและซื้อในแอปได้) */}
+              <WebsiteButton path="/seller/live" label="ไลฟ์สดขายของ" icon="broadcast" variant="secondary" fullWidth style={styles.webBtnGap} />
               <View style={styles.webNoteRow}>
                 <Icon name="lock" size={13} color={colors.textFaint} />
                 <Text style={[typography.caption, { color: colors.textMuted }]}>
@@ -801,6 +804,9 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     paddingTop: spacing.md,
     minHeight: 56,
+  },
+  webBtnGap: {
+    marginTop: spacing.sm,
   },
   webNoteRow: {
     flexDirection: 'row',

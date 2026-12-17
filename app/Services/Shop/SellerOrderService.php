@@ -95,7 +95,8 @@ class SellerOrderService
 
         // ร้านที่ถูกระงับ/ปิด ทำรายการกับออเดอร์ไม่ได้ (ส่งของ/ยืนยันส่งถึง = เริ่มนับวันปล่อยเงิน)
         // ด่านเดียวกันทั้งเว็บและแอป — กันช่องทางที่ข้าม middleware
-        $store = VendorStore::where('user_id', $sellerId)->orderBy('id')->first();
+        // ร้านปัจจุบันตัวเดียวกับ SellerPanelGate (ร้านล่าสุด)
+        $store = VendorStore::currentFor($sellerId);
         if ($store && $store->isBlockedFromSelling()) {
             throw ShopException::make(ShopException::STORE_SUSPENDED, 'ร้านค้าของคุณถูกระงับการใช้งาน จึงจัดการคำสั่งซื้อไม่ได้ กรุณาติดต่อเจ้าหน้าที่', 403);
         }
