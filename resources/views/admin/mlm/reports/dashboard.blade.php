@@ -32,7 +32,7 @@
     $split = [
         ['platform', 'แพลตฟอร์ม', (float) $config['platform_percent'], '#3b6ea5', 'fa-building-columns', 'แพลตฟอร์มเก็บ'],
         ['ceo', 'CEO', (float) $config['ceo_percent'], '#14b8a6', 'fa-star',
-            $ceo ? (($ceo['name'] ?? 'ไอดี #'.$ceo['id']).(($ceo['missing'] || $ceo['deleted']) ? ' (บัญชีใช้ไม่ได้ → กระเป๋ากลาง)' : '')) : 'ยังไม่ได้ตั้ง → กระเป๋ากลาง'],
+            $ceo ? (($ceo['name'] ?? 'ไอดี #'.$ceo['id']).(! $ceo['usable'] ? ' ('.$ceo['problem'].' → กระเป๋ากลาง)' : '')) : 'ยังไม่ได้ตั้ง → กระเป๋ากลาง'],
         ['keyman', 'คีย์แมน (โบนัสผู้บริหาร)', (float) $config['keymen_percent'], '#8a6cff', 'fa-user-tie',
             count($keymen) ? count($keymen).' คน · คนละ '.$pct($appointees['keymen_each_percent']) : 'ยังไม่ได้ตั้ง → กระเป๋ากลาง'],
         ['management', 'ค่าบริหารสายงาน', (float) $config['management_percent'], '#d4a64a', 'fa-crown',
@@ -287,7 +287,7 @@
                 <span class="mld-tier__desc">
                     @if($ceo)
                         รับ {{ $pct($appointees['ceo_percent']) }} ของ GP
-                        @if($ceo['missing'] || $ceo['deleted']) · <span style="color:var(--mld-bad);">บัญชีใช้ไม่ได้</span> @endif
+                        @if(! $ceo['usable']) · <span style="color:var(--mld-bad);">{{ $ceo['problem'] }}</span> @endif
                     @else
                         ส่วน {{ $pct($appointees['ceo_percent']) }} ของ GP เข้ากระเป๋ากลาง
                     @endif
@@ -351,11 +351,11 @@
             <div class="mld-people">
                 <p class="mld-sublbl">CEO</p>
                 @if($ceo)
-                    <div class="mld-person {{ ($ceo['missing'] || $ceo['deleted']) ? 'is-bad' : '' }}" style="--ac:#14b8a6">
+                    <div class="mld-person {{ ! $ceo['usable'] ? 'is-bad' : '' }}" style="--ac:#14b8a6">
                         <span class="mld-av">{{ $initial($ceo['name']) }}</span>
                         <div class="mld-person__txt">
                             <b>{{ $ceo['name'] ?? 'ไม่พบผู้ใช้' }}</b>
-                            <small>ไอดี #{{ $ceo['id'] }}{{ $ceo['member_code'] ? ' · '.$ceo['member_code'] : '' }}{{ $ceo['email'] ? ' · '.$ceo['email'] : '' }}{{ $ceo['deleted'] ? ' · ถูกลบแล้ว' : '' }}</small>
+                            <small>ไอดี #{{ $ceo['id'] }}{{ $ceo['member_code'] ? ' · '.$ceo['member_code'] : '' }}{{ $ceo['email'] ? ' · '.$ceo['email'] : '' }}{{ $ceo['problem'] && ! $ceo['missing'] ? ' · '.$ceo['problem'] : '' }}</small>
                         </div>
                         <div class="mld-person__amt">{{ $baht($ceo['received_month']) }}<small>สะสม {{ $baht($ceo['received_all']) }}</small></div>
                     </div>
@@ -365,11 +365,11 @@
 
                 <p class="mld-sublbl">คีย์แมน ({{ count($keymen) }} คน)</p>
                 @forelse($keymen as $k)
-                    <div class="mld-person {{ ($k['missing'] || $k['deleted']) ? 'is-bad' : '' }}" style="--ac:#8a6cff">
+                    <div class="mld-person {{ ! $k['usable'] ? 'is-bad' : '' }}" style="--ac:#8a6cff">
                         <span class="mld-av">{{ $initial($k['name']) }}</span>
                         <div class="mld-person__txt">
                             <b>{{ $k['name'] ?? 'ไม่พบผู้ใช้' }}</b>
-                            <small>ไอดี #{{ $k['id'] }}{{ $k['member_code'] ? ' · '.$k['member_code'] : '' }}{{ $k['deleted'] ? ' · ถูกลบแล้ว' : '' }}</small>
+                            <small>ไอดี #{{ $k['id'] }}{{ $k['member_code'] ? ' · '.$k['member_code'] : '' }}{{ $k['problem'] && ! $k['missing'] ? ' · '.$k['problem'] : '' }}</small>
                         </div>
                         <div class="mld-person__amt">{{ $baht($k['received_month']) }}<small>สะสม {{ $baht($k['received_all']) }}</small></div>
                     </div>
@@ -689,9 +689,9 @@
                                x-text="data && data.owner ? 'คนนี้ยังไม่มีลูกทีมนักธุรกิจ' : 'ไม่พบนักธุรกิจบนสุดของผัง'"></p>
 
                             <div class="mld-pager" x-show="data && data.last_page > 1">
-                                <button type="button" class="tp-btn tp-btn-sm" :disabled="loading || data.page <= 1" @click="load(cur, data.page - 1)">ก่อนหน้า</button>
+                                <button type="button" class="tp-btn tp-btn-sm" :disabled="loading || !data || data.page <= 1" @click="data && load(cur, data.page - 1)">ก่อนหน้า</button>
                                 <span x-text="data ? ('หน้า ' + data.page + ' / ' + data.last_page + ' · ' + data.total + ' คน') : ''"></span>
-                                <button type="button" class="tp-btn tp-btn-sm" :disabled="loading || data.page >= data.last_page" @click="load(cur, data.page + 1)">ถัดไป</button>
+                                <button type="button" class="tp-btn tp-btn-sm" :disabled="loading || !data || data.page >= data.last_page" @click="data && load(cur, data.page + 1)">ถัดไป</button>
                             </div>
                         </div>
                     </div>

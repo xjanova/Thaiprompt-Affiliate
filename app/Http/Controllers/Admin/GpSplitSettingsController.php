@@ -17,6 +17,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 /**
  * หน้าแอดมิน "แบ่งค่า GP" (admin.pricing.gp-split)
@@ -207,7 +208,8 @@ class GpSplitSettingsController extends Controller
             'ceo_percent' => ['required', 'numeric', 'between:0,100'],
             'keymen_percent' => ['required', 'numeric', 'between:0,100'],
             'management_percent' => ['required', 'numeric', 'between:0,100'],
-            'ceo_user_id' => ['nullable', 'integer', 'exists:users,id'],
+            // ผู้ใช้ที่ถูกลบรับเงินไม่ได้ (ตอนแบ่งใช้ User::find → ส่วน CEO ตกกระเป๋ากลางเงียบๆ) — กติกาเดียวกับคีย์แมนด้านล่าง
+            'ceo_user_id' => ['nullable', 'integer', Rule::exists('users', 'id')->whereNull('deleted_at')],
             'keymen_user_ids' => ['nullable', 'string', 'max:2000'],
             'levels' => ['nullable', 'array', 'max:'.GpSplitService::MAX_LEVELS],
             'levels.*' => ['nullable', 'numeric', 'between:0,100'],

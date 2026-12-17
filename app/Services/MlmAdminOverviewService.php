@@ -9,6 +9,7 @@ use App\Models\MlmMember;
 use App\Models\MlmPvTransaction;
 use App\Models\PlatformWallet;
 use App\Models\User;
+use App\Models\Wallet;
 use App\Services\Pricing\PricingEngine;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -34,16 +35,25 @@ class MlmAdminOverviewService
     /** ผลค้นหาในผังผู้บริหารสูงสุดกี่คน */
     public const SEARCH_LIMIT = 20;
 
+    /** breadcrumb ไล่สายบนได้ลึกสุดกี่แถว (กันข้อมูลเสียทำ query ไม่จบ) */
+    private const PATH_WALK_LIMIT = 500;
+
     /** ชื่อประเภทคอม PV ที่ระบบเขียนจริง → ข้อความไทยบนแดชบอร์ด */
     public const COMMISSION_TYPE_LABELS = [
         'unilevel' => 'คอม PV รายชั้น',
         'unilevel_direct' => 'คอม PV ชั้นตรง',
+        'unilevel_indirect' => 'คอม PV ชั้นลึก',
         'unilevel_rollup' => 'คอม PV โรลอัพ',
         'direct_referral' => 'โบนัสแนะนำตรง',
         'referral_bonus' => 'โบนัสแนะนำ',
+        'sponsor_bonus' => 'โบนัสผู้แนะนำ',
+        'rank_bonus' => 'โบนัสยศ',
+        'leadership_bonus' => 'โบนัสผู้นำ',
+        'matching_bonus' => 'โบนัสแมตชิ่ง',
         'pool_bonus' => 'โบนัสกองกลาง (Pool)',
         'binary' => 'Binary',
         'binary_pair' => 'Binary (จับคู่)',
+        'binary_matching' => 'Binary (แมตชิ่ง)',
     ];
 
     public function __construct(
@@ -142,6 +152,11 @@ class MlmAdminOverviewService
             ->whereIn('user_id', $ids)
             ->pluck('member_code', 'user_id');
 
+        // กระเป๋าที่ไม่ใช่ active = รับเงินไม่ได้ (กติกาเดียวกับ GpSplitService::canReceive ตอนแบ่งจริง)
+        $walletStatus = $ids === [] ? collect() : Wallet::query()
+            ->whereIn('user_id', $ids)
+            ->pluck('status', 'user_id');
+
         // ยอดที่ได้รับแล้ว (โอนแล้ว ไม่รวมที่ดึงคืน) แยกบทบาท + ผู้รับ
         $monthStart = Carbon::now()->startOfMonth();
         $received = [];
@@ -158,22 +173,31 @@ class MlmAdminOverviewService
             }
         }
 
-        $person = function (int $id, string $role) use ($users, $codes, $received): array {
+        $person = function (int $id, string $role) use ($users, $codes, $received, $walletStatus): array {
             $u = $users->get($id);
+            $missing = $u === null;
+            $deleted = $u !== null && $u->trashed();
+            $wallet = $walletStatus[$id] ?? null;
+            $frozen = ! $missing && ! $deleted && $wallet !== null && $wallet !== 'active';
 
             return [
                 'id' => $id,
                 'name' => $u?->name,
                 'email' => $u?->email,
                 'member_code' => $codes[$id] ?? null,
-                'missing' => $u === null,
-                'deleted' => $u !== null && $u->trashed(),
+                'missing' => $missing,
+                'deleted' => $deleted,
+                'frozen' => $frozen,
+                // รับเงินได้จริงไหม + เหตุผลที่รับไม่ได้ (แสดงบนการ์ด/เช็คลิสต์)
+                'usable' => ! $missing && ! $deleted && ! $frozen,
+                'problem' => $missing ? 'ไม่พบในระบบ' : ($deleted ? 'ถูกลบแล้ว' : ($frozen ? 'กระเป๋าถูกระงับ' : null)),
                 'received_all' => $received[$role.':'.$id]['all'] ?? 0.0,
                 'received_month' => $received[$role.':'.$id]['month'] ?? 0.0,
             ];
         };
 
-        $count = count($keymenIds);
+        // ตัวหารเหมือนตอนแบ่งจริง: นับเฉพาะไอดีที่ยังมีแถวผู้ใช้ (รวมที่ถูกลบแบบ soft) — ไอดีที่ไม่มีเลยไม่นับ
+        $count = count(array_filter($keymenIds, fn ($id) => $users->has((int) $id)));
 
         return [
             'ceo' => $ceoId ? $person((int) $ceoId, GpSplitPayout::ROLE_CEO) : null,
@@ -521,18 +545,19 @@ class MlmAdminOverviewService
         $ceo = $appointees['ceo'];
         if (! $ceo) {
             $items[] = ['state' => 'warn', 'title' => 'ยังไม่ได้ตั้ง CEO', 'detail' => 'ส่วน CEO '.$pct($appointees['ceo_percent']).' ของ GP เข้ากระเป๋ากลาง', 'route' => 'admin.pricing.gp-split'];
-        } elseif ($ceo['missing'] || $ceo['deleted']) {
-            $items[] = ['state' => 'bad', 'title' => 'บัญชี CEO ใช้ไม่ได้', 'detail' => 'ไอดี #'.$ceo['id'].($ceo['missing'] ? ' ไม่พบในระบบ' : ' ถูกลบแล้ว').' — ส่วน CEO เข้ากระเป๋ากลาง', 'route' => 'admin.pricing.gp-split'];
+        } elseif (! $ceo['usable']) {
+            $items[] = ['state' => 'bad', 'title' => 'บัญชี CEO รับเงินไม่ได้', 'detail' => 'ไอดี #'.$ceo['id'].' '.$ceo['problem'].' — ส่วน CEO เข้ากระเป๋ากลาง', 'route' => 'admin.pricing.gp-split'];
         } else {
             $items[] = ['state' => 'ok', 'title' => 'CEO: '.($ceo['name'] ?? '#'.$ceo['id']), 'detail' => 'รับ '.$pct($appointees['ceo_percent']).' ของ GP', 'route' => 'admin.pricing.gp-split'];
         }
 
         $keymen = $appointees['keymen'];
-        $badKeymen = array_filter($keymen, fn ($k) => $k['missing'] || $k['deleted']);
+        $badKeymen = array_filter($keymen, fn ($k) => ! $k['usable']);
         if ($keymen === []) {
             $items[] = ['state' => 'warn', 'title' => 'ยังไม่ได้ตั้งคีย์แมน', 'detail' => 'ส่วนคีย์แมน '.$pct($appointees['keymen_percent']).' ของ GP เข้ากระเป๋ากลาง', 'route' => 'admin.pricing.gp-split'];
         } elseif ($badKeymen !== []) {
-            $items[] = ['state' => 'bad', 'title' => 'มีคีย์แมนที่บัญชีใช้ไม่ได้ '.count($badKeymen).' คน', 'detail' => 'ส่วนของคนนั้นเข้ากระเป๋ากลาง (คนอื่นได้เท่าเดิม)', 'route' => 'admin.pricing.gp-split'];
+            $who = implode(', ', array_map(fn ($k) => '#'.$k['id'].' '.$k['problem'], $badKeymen));
+            $items[] = ['state' => 'bad', 'title' => 'มีคีย์แมนที่รับเงินไม่ได้ '.count($badKeymen).' คน', 'detail' => $who.' — ไอดีที่ไม่พบไม่ถูกนับเป็นตัวหาร · ที่ถูกลบ/กระเป๋าถูกระงับ ส่วนของคนนั้นเข้ากระเป๋ากลาง', 'route' => 'admin.pricing.gp-split'];
         } else {
             $items[] = ['state' => 'ok', 'title' => 'คีย์แมน '.count($keymen).' คน', 'detail' => 'แบ่งเท่ากันคนละ '.$pct($appointees['keymen_each_percent']).' ของ GP', 'route' => 'admin.pricing.gp-split'];
         }
@@ -560,30 +585,75 @@ class MlmAdminOverviewService
     // =====================================================================
 
     /**
-     * id นักธุรกิจที่อยู่บนสุดของผัง: ไม่มีแม่ · แม่หายไปแล้ว · หรือแม่เป็นแถวที่ทะลุผ่าน (ถูกลบ/ไม่ใช่นักธุรกิจ) ที่ไม่มีแม่ต่อ
+     * id นักธุรกิจที่อยู่บนสุดของผัง = ไล่แม่ขึ้นไปแล้วไม่เจอนักธุรกิจที่ใช้งานได้เลย
+     * (ไม่มีแม่ · แม่หายไป · หรือทะลุแถวที่ถูกลบ/ไม่ใช่นักธุรกิจ กี่ชั้นก็ได้จนหมดสาย / วน / เกิน 20 แถว)
+     *
+     * กติกาเดียวกับ ManagementTreeService::nextBusinessViaManagement ตอนจ่ายจริง — คนที่จ่ายถือว่าไม่มีแม่
+     * ต้องโผล่เป็นบนสุดในตัวดูผัง ไม่อย่างนั้นทั้งสายของเขาจะหายจากหน้าจอ
      *
      * @return array<int, int>
      */
     private function topIds(): array
     {
-        return DB::table('mlm_members as m')
+        // ผู้มีสิทธิ์เป็นบนสุด: แม่ไม่ใช่นักธุรกิจที่ใช้งานได้ (นักธุรกิจที่มีแม่ใช้งานได้ไม่มีทางเป็นบนสุด)
+        $rows = DB::table('mlm_members as m')
             ->leftJoin('mlm_members as p', 'p.id', '=', 'm.management_sponsor_id')
             ->where('m.member_type', MlmMember::TYPE_BUSINESS)
             ->whereNull('m.deleted_at')
             ->where(function ($w) {
                 $w->whereNull('m.management_sponsor_id')
                     ->orWhereNull('p.id')
-                    ->orWhere(function ($x) {
-                        $x->whereNull('p.management_sponsor_id')
-                            ->where(fn ($y) => $y->whereNotNull('p.deleted_at')
-                                ->orWhereNull('p.member_type')
-                                ->orWhere('p.member_type', '!=', MlmMember::TYPE_BUSINESS));
-                    });
+                    ->orWhereNotNull('p.deleted_at')
+                    ->orWhereNull('p.member_type')
+                    ->orWhere('p.member_type', '!=', MlmMember::TYPE_BUSINESS);
             })
             ->orderBy('m.id')
-            ->pluck('m.id')
-            ->map(fn ($id) => (int) $id)
-            ->all();
+            ->get(['m.id', 'p.id as pid', 'p.management_sponsor_id as pnext']);
+
+        $tops = [];
+        $walk = []; // id ผู้มีสิทธิ์ => id แถวถัดไปที่ต้องดู (เหนือแม่ที่ทะลุผ่าน)
+        $visited = [];
+        foreach ($rows as $r) {
+            $id = (int) $r->id;
+            if ($r->pid === null || $r->pnext === null) {
+                $tops[$id] = true; // ไม่มีแม่ / แม่หายไป / แม่ทะลุผ่านแล้วหมดสาย
+            } else {
+                $walk[$id] = (int) $r->pnext;
+                $visited[$id] = [$id => true, (int) $r->pid => true];
+            }
+        }
+
+        // ไล่ขึ้นพร้อมกันทีละชั้น (1 query ต่อชั้น) — แม่ทะลุผ่านไปแล้ว 1 แถว จึงเหลือได้อีก MAX_LEVELS - 1 แถว
+        for ($hop = 1; $walk !== [] && $hop < ManagementTreeService::MAX_LEVELS; $hop++) {
+            $nodes = MlmMember::withTrashed()
+                ->whereIn('id', array_values(array_unique($walk)))
+                ->get(['id', 'member_type', 'management_sponsor_id', 'deleted_at'])
+                ->keyBy('id');
+
+            $next = [];
+            foreach ($walk as $id => $nodeId) {
+                $node = $nodes->get($nodeId);
+                if (! $node || isset($visited[$id][$nodeId])) {
+                    $tops[$id] = true; // แถวหายไป หรือสายวน → ตอนจ่ายถือว่าไม่มีแม่
+                } elseif (! $node->trashed() && $node->member_type === MlmMember::TYPE_BUSINESS) {
+                    // เจอนักธุรกิจใช้งานได้ → มีแม่ ไม่ใช่บนสุด
+                } elseif (! $node->management_sponsor_id) {
+                    $tops[$id] = true; // ทะลุผ่านจนหมดสาย
+                } else {
+                    $visited[$id][$nodeId] = true;
+                    $next[$id] = (int) $node->management_sponsor_id;
+                }
+            }
+            $walk = $next;
+        }
+        foreach (array_keys($walk) as $id) {
+            $tops[$id] = true; // ทะลุเกิน 20 แถว → ตอนจ่ายหยุดไล่ = ไม่มีแม่
+        }
+
+        $ids = array_keys($tops);
+        sort($ids);
+
+        return $ids;
     }
 
     /**
@@ -639,8 +709,30 @@ class MlmAdminOverviewService
      */
     private function pathTo(MlmMember $m): array
     {
-        // uplineChain คืนโมเดลที่มีแต่คอลัมน์ไล่สาย → ดึงชื่อ/รหัสใหม่ตาม id
-        $ids = array_reverse(array_map(fn ($x) => (int) $x->id, $this->tree->uplineChain($m, ManagementTreeService::MAX_LEVELS)));
+        // ไม่ใช้ uplineChain เพราะตัดที่ 20 ชั้น (เพดานจ่ายเงิน) — ตัวดูผังเดินลึกได้ไม่จำกัด
+        // breadcrumb จึงต้องไล่ถึงบนสุดจริง · ทะลุแถวที่ถูกลบ/ไม่ใช่นักธุรกิจด้วยกติกาเดียวกับตอนจ่าย
+        $ids = [];
+        $visited = [(int) $m->id => true];
+        $nextId = $m->management_sponsor_id ? (int) $m->management_sponsor_id : null;
+        $skipped = 0;
+        for ($i = 0; $nextId && $i < self::PATH_WALK_LIMIT; $i++) {
+            if (isset($visited[$nextId])) {
+                break; // สายวน
+            }
+            $visited[$nextId] = true;
+            $node = MlmMember::withTrashed()->find($nextId, ['id', 'member_type', 'management_sponsor_id', 'deleted_at']);
+            if (! $node) {
+                break;
+            }
+            if (! $node->trashed() && $node->member_type === MlmMember::TYPE_BUSINESS) {
+                $ids[] = (int) $node->id;
+                $skipped = 0;
+            } elseif (++$skipped >= ManagementTreeService::MAX_LEVELS) {
+                break; // ทะลุติดกันเกิน 20 แถว — ตอนจ่ายก็หยุดตรงนี้
+            }
+            $nextId = $node->management_sponsor_id ? (int) $node->management_sponsor_id : null;
+        }
+        $ids = array_reverse($ids);
         if ($ids === []) {
             return [];
         }

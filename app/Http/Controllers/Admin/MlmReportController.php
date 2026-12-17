@@ -274,7 +274,7 @@ class MlmReportController extends Controller
                             $m->user?->name,
                             $m->user?->email,
                             $m->isBusiness() ? 'นักธุรกิจ' : 'ผู้บริโภค',
-                            $m->status,
+                            self::CSV_STATUS_LABELS[$m->status] ?? $m->status,
                             $m->unilevelSponsor?->member_code,
                             $m->isBusiness() ? ($m->managementSponsor?->member_code ?? 'บนสุดของผัง') : '',
                             $m->business_since?->format('Y-m-d H:i'),
@@ -311,13 +311,29 @@ class MlmReportController extends Controller
                             MlmAdminOverviewService::COMMISSION_TYPE_LABELS[$c->type] ?? $c->type,
                             $c->level,
                             $c->commission_amount,
-                            $c->status,
+                            self::CSV_STATUS_LABELS[$c->status] ?? $c->status,
                             $c->paid_at?->format('Y-m-d H:i'),
                         ]));
                     }
                 });
         });
     }
+
+    /**
+     * ป้ายสถานะภาษาไทยในไฟล์ CSV (สมาชิก: active/inactive/suspended · คอม: pending…clawback/pooled)
+     */
+    private const CSV_STATUS_LABELS = [
+        'active' => 'ใช้งาน',
+        'inactive' => 'ไม่ใช้งาน',
+        'suspended' => 'ระงับ',
+        'pending' => 'รออนุมัติ',
+        'approved' => 'อนุมัติแล้ว',
+        'paid' => 'จ่ายแล้ว',
+        'rejected' => 'ปฏิเสธ',
+        'cancelled' => 'ยกเลิก',
+        'clawback' => 'เรียกคืน',
+        'pooled' => 'เข้ากองกลาง',
+    ];
 
     /**
      * ส่งไฟล์ CSV แบบสตรีม (BOM UTF-8 นำหน้าให้ Excel อ่านไทยได้)
