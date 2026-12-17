@@ -6,7 +6,7 @@
  |   $quote (รูปแบบเดียวกับ GET /api/v1/cart — stores[].rider / stores[].cod / summary), $promptpayEnabled
  |
  | ฟอร์ม POST checkout.process:
- |   shipping_address_id, delivery_method (parcel|rider), payment_method (wallet|promptpay|tpix|credit_card|bank_transfer),
+ |   shipping_address_id, delivery_method (parcel|rider|pickup), payment_method (wallet|promptpay|tpix|credit_card|bank_transfer),
  |   coupon_code, customer_notes, idempotency_key (+ turnstile ถ้าเปิด)
  |   - wallet/promptpay/tpix = กฎเดียวกับแอป (ShopCheckoutService) · ไรเดอร์ต้องปักหมุดที่อยู่
  |   - 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางแล้ว — เซิร์ฟเวอร์ปฏิเสธ cod / cash_on_delivery
@@ -50,7 +50,7 @@
         'pinUrl' => route('checkout.address-location'),
         'addresses' => $coAddresses,
         'addressId' => $coDefaultAddressId ? (int) $coDefaultAddressId : null,
-        'delivery' => old('delivery_method', 'parcel') === 'rider' ? 'rider' : 'parcel',
+        'delivery' => \App\Models\Order::normalizeDeliveryMethod(old('delivery_method', 'parcel')),
         'payment' => $coPayment,
         'coupon' => (string) old('coupon_code', ''),
         'quote' => $quote ?: null,
@@ -187,6 +187,35 @@
                                                 <template x-if="s.rider && s.rider.distance_km"><span x-text="' · ' + Number(s.rider.distance_km).toFixed(1) + ' กม. · ~' + (s.rider.estimated_minutes || '-') + ' นาที'"></span></template>
                                             </span>
                                             <strong class="tp-num" x-text="money(s.shipping_fee)"></strong>
+                                        </div>
+                                    </template>
+                                </div>
+                            </template>
+
+                            {{-- 🏪 รับที่ร้าน: ไม่มีค่าส่ง ไปรับเองแล้วยื่นรหัส/QR ในหน้าคำสั่งซื้อให้ร้านสแกน --}}
+                            <button type="button" class="sf-opt" :class="{ 'is-on': delivery === 'pickup', 'is-disabled': !pickupAvailable() || legacyPayment() }" @click="setDelivery('pickup')" :aria-disabled="(!pickupAvailable() || legacyPayment()).toString()">
+                                <span class="sf-radio"></span>
+                                <span class="tp-tile" style="width:40px; height:40px; font-size:17px;"><i class="fas fa-store"></i></span>
+                                <span style="flex:1; min-width:0;">
+                                    <strong style="display:block;">รับที่ร้าน</strong>
+                                    <span class="tp-muted block" style="font-size:12.5px;" x-show="pickupAvailable() && !legacyPayment()">ไม่มีค่าส่ง ร้านแจ้งเมื่อของพร้อม แล้วยื่นรหัสรับของให้ร้านสแกน</span>
+                                    <span class="block" style="font-size:12.5px; color:var(--deep2); font-weight:600;" x-show="legacyPayment()" x-cloak>ใช้ได้เมื่อชำระด้วยกระเป๋าเงิน พร้อมเพย์ หรือ TPIX</span>
+                                    <template x-for="r in pickupReasons()" :key="r">
+                                        <span class="block" style="font-size:12.5px; color:var(--deep2); font-weight:600;" x-show="!legacyPayment()" x-text="r"></span>
+                                    </template>
+                                </span>
+                                <span class="tp-num" style="font-weight:800; color:var(--deep1);" x-show="pickupAvailable()">ฟรี</span>
+                            </button>
+
+                            <template x-if="delivery === 'pickup' && quote && quote.stores">
+                                <div style="display:flex; flex-direction:column; gap:6px;">
+                                    <template x-for="s in quote.stores.filter(x => x.pickup && x.pickup.point)" :key="'pk' + s.key">
+                                        <div class="sf-row" style="font-size:12.5px; align-items:flex-start;">
+                                            <span style="overflow-wrap:anywhere;"><i class="fas fa-location-dot"></i> <strong x-text="s.pickup.point.store_name"></strong> · <span x-text="s.pickup.point.address"></span></span>
+                                            <a class="tp-btn tp-btn-sm" style="text-decoration:none; white-space:nowrap;" target="_blank" rel="noopener"
+                                               :href="'https://www.google.com/maps/search/?api=1&query=' + s.pickup.point.latitude + ',' + s.pickup.point.longitude">
+                                                <i class="fas fa-map"></i> แผนที่
+                                            </a>
                                         </div>
                                     </template>
                                 </div>
@@ -447,6 +476,19 @@
             riderAvailable() { return !!(this.quote && this.quote.summary && this.quote.summary.rider_available); },
             riderFee() { return this.stores().reduce((t, s) => t + Number((s.rider && s.rider.fee) || 0), 0); },
             parcelFee() { return this.stores().reduce((t, s) => t + Number(s.parcel_fee || 0), 0); },
+            // 🏪 รับที่ร้าน
+            pickupAvailable() { return !!(this.quote && this.quote.summary && this.quote.summary.pickup_available); },
+            pickupReasons() {
+                if (this.pickupAvailable()) { return []; }
+                const out = [];
+                this.physicalStores().forEach(s => {
+                    if (s.pickup && !s.pickup.available && s.pickup.reason) {
+                        const msg = this.stores().length > 1 ? (s.store_name + ': ' + s.pickup.reason) : s.pickup.reason;
+                        if (!out.includes(msg)) { out.push(msg); }
+                    }
+                });
+                return out.length ? out : (this.quote ? ['ร้านนี้ยังไม่เปิดให้รับสินค้าที่ร้าน'] : ['กำลังตรวจสอบ...']);
+            },
             riderReasons() {
                 if (this.riderAvailable()) { return []; }
                 const out = [];
@@ -466,9 +508,10 @@
             walletShort() { return this.payment === 'wallet' && Number(cfg.walletBalance) + 0.0001 < this.grand(); },
 
             blockReason() {
-                if (cfg.hasPhysical && !this.addressId) { return 'กรุณาเลือกหรือเพิ่มที่อยู่จัดส่ง'; }
+                if (cfg.hasPhysical && !this.addressId && this.delivery !== 'pickup') { return 'กรุณาเลือกหรือเพิ่มที่อยู่จัดส่ง'; }
                 if (!this.payment) { return 'กรุณาเลือกวิธีชำระเงิน'; }
                 if (this.delivery === 'rider' && !this.riderAvailable()) { return 'ส่งด้วยไรเดอร์ไม่ได้ กรุณาเลือกส่งพัสดุ'; }
+                if (this.delivery === 'pickup' && !this.pickupAvailable()) { return 'รับที่ร้านไม่ได้ กรุณาเลือกวิธีจัดส่งอื่น'; }
                 if (this.payment === 'promptpay' && !cfg.promptpayEnabled) { return 'พร้อมเพย์ยังไม่เปิดให้บริการ'; }
                 if (this.payment === 'tpix' && !cfg.tpixEnabled) { return 'ยังชำระด้วยเหรียญ TPIX ไม่ได้ในขณะนี้'; }
                 if (this.walletShort()) { return 'ยอดเงินในกระเป๋าไม่พอ กรุณาเติมเงินหรือเลือกวิธีอื่น'; }
@@ -497,6 +540,13 @@
                         const reasons = this.riderReasons();
                         if (this.addressId && !this.hasPin(this.addressId)) { this.openPin(this.addressId); }
                         window.tpShop.notify(reasons[0] || 'ส่งด้วยไรเดอร์ไม่ได้', 'info');
+                        return;
+                    }
+                }
+                if (m === 'pickup') {
+                    if (this.legacyPayment()) { window.tpShop.notify('รับที่ร้านใช้ได้เมื่อชำระด้วยกระเป๋าเงิน พร้อมเพย์ หรือ TPIX', 'info'); return; }
+                    if (!this.pickupAvailable()) {
+                        window.tpShop.notify(this.pickupReasons()[0] || 'รับที่ร้านไม่ได้', 'info');
                         return;
                     }
                 }
@@ -548,6 +598,11 @@
                     if (this.delivery === 'rider' && !this.riderAvailable()) {
                         this.delivery = 'parcel';
                         window.tpShop.notify('ที่อยู่นี้ส่งด้วยไรเดอร์ไม่ได้ เปลี่ยนเป็นส่งพัสดุให้แล้ว', 'info');
+                        this.requote();
+                    } else if (this.delivery === 'pickup' && !this.pickupAvailable()) {
+                        // 🏪 ร้านปิดรับที่ร้านระหว่างเปิดหน้านี้ → กลับไปส่งพัสดุ
+                        this.delivery = 'parcel';
+                        window.tpShop.notify('ร้านไม่เปิดให้รับที่ร้านแล้ว เปลี่ยนเป็นส่งพัสดุให้แล้ว', 'info');
                         this.requote();
                     }
                 } catch (e) {

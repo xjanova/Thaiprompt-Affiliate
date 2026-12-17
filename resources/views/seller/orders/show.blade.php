@@ -39,7 +39,11 @@
             @if(! empty($actions))
                 <div class="tp-card" style="padding:20px;">
                     <div class="sv4-h2">⚡ จัดการคำสั่งซื้อ</div>
-                    <div class="sv4-sub">ทำตามขั้นตอน: ยืนยันรับออเดอร์ → {{ $isRider ? 'เรียกไรเดอร์มารับของ' : 'กรอกเลขพัสดุ' }} → ส่งถึงลูกค้า</div>
+                    @if($order->isStorePickup())
+                        <div class="sv4-sub">🏪 ลูกค้ามารับที่ร้าน: เตรียมของ → กด "พร้อมให้รับ" → ลูกค้ามาถึงให้กรอกรหัสรับของ 6 หลักจากแอปของลูกค้า → เงินเข้ากระเป๋าร้านทันที</div>
+                    @else
+                        <div class="sv4-sub">ทำตามขั้นตอน: ยืนยันรับออเดอร์ → {{ $isRider ? 'เรียกไรเดอร์มารับของ' : 'กรอกเลขพัสดุ' }} → ส่งถึงลูกค้า</div>
+                    @endif
 
                     <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:14px;">
                         @if(in_array('confirm', $actions, true))
@@ -70,7 +74,36 @@
                                 <button type="submit" class="tp-btn">📦 ยืนยันส่งถึงแล้ว</button>
                             </x-seller-v4.confirm-form>
                         @endif
+
+                        @if(in_array('pickup_ready', $actions, true))
+                            <form action="{{ route('seller.orders.action', $order->id) }}" method="POST"
+                                  x-data="{ busy: false }" @submit="busy = true">
+                                @csrf
+                                <input type="hidden" name="action" value="pickup_ready">
+                                <button type="submit" class="tp-btn sv4-btn-ok" :disabled="busy">🏪 แจ้งลูกค้าว่าพร้อมให้รับแล้ว</button>
+                            </form>
+                        @endif
                     </div>
+
+                    @if(in_array('pickup_complete', $actions, true))
+                        <hr class="sv4-divider" style="margin:18px 0;">
+                        <form action="{{ route('seller.orders.action', $order->id) }}" method="POST"
+                              x-data="{ busy: false }" @submit="busy = true" style="display:flex; flex-direction:column; gap:10px;">
+                            @csrf
+                            <input type="hidden" name="action" value="pickup_complete">
+                            <label for="pickup_code" class="sv4-label" style="margin:0;">🔑 ลูกค้ามาถึงแล้ว — กรอกรหัสรับของ 6 หลักจากแอปของลูกค้า</label>
+                            <input type="text" name="code" id="pickup_code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6"
+                                   autocomplete="off" class="tp-input tp-num" style="max-width:200px; letter-spacing:4px; font-size:20px;" placeholder="000000">
+                            @error('code')<div class="sv4-err">{{ $message }}</div>@enderror
+                            <div class="sv4-hint">รหัสถูก = ส่งมอบสำเร็จ คำสั่งซื้อจบ และเงินเข้ากระเป๋าร้านทันที · กรอกผิด 5 ครั้งระบบล็อก 10 นาที</div>
+                            <div>
+                                <button type="submit" class="tp-btn tp-btn-primary" :disabled="busy">
+                                    <span x-show="!busy">✅ ยืนยันส่งมอบที่ร้าน</span>
+                                    <span x-show="busy" x-cloak>กำลังตรวจรหัส…</span>
+                                </button>
+                            </div>
+                        </form>
+                    @endif
 
                     @if(in_array('ship', $actions, true))
                         <hr class="sv4-divider" style="margin:18px 0;">
