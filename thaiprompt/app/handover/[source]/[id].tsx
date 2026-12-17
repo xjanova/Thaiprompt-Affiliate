@@ -3,10 +3,10 @@
  * ตามแบบ BuyerHandshake.png (ระหว่างส่งมอบ) + Complete.png (รับของเรียบร้อย) ที่เจ้าของอนุมัติ
  *
  * ขั้นตอน
- *   1. ไรเดอร์สแกน QR บนจอนี้ (QR หมุนเวียน อายุสั้น — กล้องไรเดอร์เสีย = บอกรหัส 6 หลักแทน)
- *   2. ผู้ซื้อสแกน QR บนจอไรเดอร์ (POST .../handover/scan {token})
- *      กล้องผู้ซื้อใช้ไม่ได้ → กรอกรหัส 6 หลักของไรเดอร์ (POST .../handover/scan {code}) §A3
- *   ครบสองฝ่าย → server ปลดเงินพักให้ร้าน/ไรเดอร์ทันที → หน้าสำเร็จ + การแบ่งเงิน + ให้หัวใจไรเดอร์
+ *   ไรเดอร์สแกน QR บนจอนี้ (QR หมุนเวียน อายุสั้น — กล้องไรเดอร์เสีย = บอกรหัส 6 หลักแทน)
+ *   → server ปิดงานทันที ปลดเงินพักให้ร้าน/ไรเดอร์ + คำนวณคอม → หน้าสำเร็จ + การแบ่งเงิน + ให้หัวใจไรเดอร์
+ *   (2026-12-17 — เดิมต้องสแกนใส่กันครบสองฝ่าย)
+ *   ทางเลือก: ผู้ซื้อสแกน QR บนจอไรเดอร์ / กรอกรหัสของไรเดอร์ (POST .../handover/scan) — ไม่บังคับ §A3
  * ทางสำรอง: ไรเดอร์ถ่ายรูปที่จุดส่ง → รอ 3 นาที → วางของ → ปลดเงินอัตโนมัติใน 24 ชม. ถ้าไม่แจ้งปัญหา
  *   ระหว่างนั้นผู้ซื้อกด "ได้รับของแล้ว" ได้ทันที (can_confirm_received → POST .../confirm-received) §A4
  *
@@ -600,7 +600,7 @@ export default function BuyerHandoverScreen() {
               ? 'ยืนยันด้วยรหัส 6 หลัก'
               : h.status === 'released'
                 ? 'ปลดเงินให้ร้านและไรเดอร์แล้ว'
-                : 'สแกนครบทั้งสองฝ่าย';
+                : 'ไรเดอร์สแกน QR ของคุณแล้ว';
     const doneLine = success
       ? [methodText, h.completed_at ? `${timeText(h.completed_at)} น.` : null].filter(Boolean).join(' · ')
       : 'ทีมงานตรวจสอบแล้ว คืนเงินเข้ากระเป๋าของคุณ';
@@ -754,10 +754,9 @@ export default function BuyerHandoverScreen() {
           </Card3D>
 
           {/* ---------- ขั้นตอน ---------- */}
+          {/* (2026-12-17) ไรเดอร์สแกน QR ของคุณครั้งเดียว = รับของเรียบร้อย ไม่ต้องสแกนกลับ */}
           <View style={styles.stepper}>
-            {step(1, 'ไรเดอร์สแกน QR ของคุณ', h.rider_confirmed, !h.rider_confirmed)}
-            <View style={[styles.stepLine, { backgroundColor: colors.border }]} />
-            {step(2, 'คุณสแกน QR ของไรเดอร์', h.buyer_confirmed, h.rider_confirmed && !h.buyer_confirmed)}
+            {step(1, 'ได้รับของครบแล้ว ยื่น QR นี้ให้ไรเดอร์สแกน', h.rider_confirmed, !h.rider_confirmed)}
           </View>
 
           {/* ---------- ทางสำรอง / ร้องเรียน ---------- */}
@@ -862,7 +861,7 @@ export default function BuyerHandoverScreen() {
               {bothScanned ? (
                 <View style={styles.centerBox}>
                   <ActivityIndicator color={colors.gold} />
-                  <Text style={[typography.h3, styles.centerText, { color: colors.textStrong }]}>สแกนครบทั้งสองฝ่ายแล้ว</Text>
+                  <Text style={[typography.h3, styles.centerText, { color: colors.textStrong }]}>ยืนยันรับของแล้ว</Text>
                   <Text style={[typography.caption, styles.centerText, { color: colors.textMuted }]}>กำลังโอนเงินให้ร้านและไรเดอร์…</Text>
                 </View>
               ) : h.rider_confirmed ? (
@@ -874,6 +873,12 @@ export default function BuyerHandoverScreen() {
                   <Text style={[typography.bodySm, styles.centerText, { color: colors.textMuted }]}>
                     ขั้นสุดท้าย: สแกน QR บนจอของไรเดอร์ เพื่อยืนยันว่าได้รับของแล้ว
                   </Text>
+                  {/* ไรเดอร์ยืนยันฝั่งเดียว → server ปลดเงินอัตโนมัติเมื่อครบเวลา ถ้าไม่ร้องเรียน (2026-12-17) */}
+                  {!!h.auto_release_at && (
+                    <Text style={[typography.caption, styles.centerText, { color: colors.textMuted }]}>
+                      ถ้าไม่ได้สแกน ระบบจะโอนเงินให้ร้านและไรเดอร์อัตโนมัติ {formatThaiDateTime(h.auto_release_at)} ถ้าไม่ได้รับของ กดแจ้งปัญหาก่อนเวลานั้น
+                    </Text>
+                  )}
                 </View>
               ) : (
                 <>
@@ -921,7 +926,7 @@ export default function BuyerHandoverScreen() {
           <View style={[styles.note, { borderColor: colors.border }]}>
             <Icon name="info" size={18} color={colors.goldDeep} />
             <Text style={[typography.caption, styles.flex, { color: colors.textMuted }]}>
-              สแกนครบทั้งสองฝ่ายแล้ว เงินที่พักไว้จะถูกแบ่งให้ร้านและไรเดอร์ทันที ถ้าไม่ได้รับของ ห้ามให้ไรเดอร์สแกน แล้วกด "แจ้งปัญหา"
+              ไรเดอร์สแกน QR นี้ = คุณยืนยันว่าได้รับของครบแล้ว เงินที่พักไว้จะโอนให้ร้านและไรเดอร์ทันที ยกเลิกไม่ได้ ถ้ายังไม่ได้รับของครบ ห้ามให้ไรเดอร์สแกน แล้วกด "แจ้งปัญหา"
             </Text>
           </View>
         </>,
@@ -932,9 +937,9 @@ export default function BuyerHandoverScreen() {
               <StickyBar style={styles.bottomRow}>
                 {canScan ? (
                   <Button3D
-                    title={h.rider_confirmed ? 'สแกน QR ของไรเดอร์' : 'ถัดไป: สแกน QR ของไรเดอร์'}
+                    title={h.rider_confirmed ? 'สแกน QR ของไรเดอร์' : 'หรือสแกน QR ของไรเดอร์แทน'}
                     icon="scan"
-                    variant="navy"
+                    variant={h.rider_confirmed ? 'navy' : 'secondary'}
                     size="lg"
                     onPress={() => openScanner('camera')}
                     style={styles.flex}

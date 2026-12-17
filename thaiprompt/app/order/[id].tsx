@@ -74,6 +74,7 @@ import {
   openHttpsLink,
   type PromptPayState,
   type TimelineStep,
+  vatLabel,
 } from '@/components/shop';
 import { OrderChatPanel } from '@/components/shop/OrderChatPanel';
 import { RiderTracker } from '@/components/taladsod';
@@ -919,6 +920,13 @@ export default function OrderDetailScreen() {
           <View style={[styles.rowBetween, styles.gapTopSm]}>
             <Text style={[typography.body, { color: colors.text }]}>ส่วนลด</Text>
             <PriceText amount={-order.discount} size="sm" tone="success" />
+          </View>
+        )}
+        {/* VAT ผู้ซื้อ (รวมใน total_amount แล้ว) — server รุ่นเก่าไม่ส่ง = ไม่แสดง */}
+        {Number(order.vat) > 0 && (
+          <View style={[styles.rowBetween, styles.gapTopSm]}>
+            <Text style={[typography.body, { color: colors.text }]}>{vatLabel(order.vat_rate)}</Text>
+            <PriceText amount={Number(order.vat)} decimals={2} size="sm" tone="strong" />
           </View>
         )}
         <View style={[styles.rowBetween, styles.total, { borderTopColor: colors.divider }]}>

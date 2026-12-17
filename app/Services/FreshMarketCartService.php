@@ -244,18 +244,7 @@ class FreshMarketCartService
         // ไรเดอร์รอบ 2: ผู้ซื้อจ่าย fee (= buyer_fee — ร้านเลือกส่งฟรีได้) ไม่ใช่ total_fee (ค่าส่งเต็ม)
         $buyerFee = $quote['available'] ? (float) ($quote['fee'] ?? $quote['total_fee']) : 0.0;
 
-        // COD ต่อตะกร้า: ยอดที่ไรเดอร์ต้องเก็บต้องไม่เกินวงเงิน (กติกาเดียวกับตอนสร้างออเดอร์)
-        if ($quote['available'] && ! empty($quote['cod']['available'])) {
-            $codLimit = app(\App\Services\DeliveryFeeCalculator::class)->maxCodAmount();
-            if (round($subtotal + $buyerFee, 2) > $codLimit) {
-                $quote['cod'] = [
-                    'available' => false,
-                    'reason' => $codLimit > 0
-                        ? 'ยอดเกินวงเงินเก็บเงินปลายทาง '.number_format($codLimit, 2).' บาท'
-                        : 'ขณะนี้ปิดรับเก็บเงินปลายทาง',
-                ];
-            }
-        }
+        // 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางแล้ว — quote['cod'] จาก quoteDelivery ปิดอยู่เสมอ ไม่ต้องเทียบวงเงิน COD
 
         return array_merge($quote, [
             'subtotal' => $subtotal,

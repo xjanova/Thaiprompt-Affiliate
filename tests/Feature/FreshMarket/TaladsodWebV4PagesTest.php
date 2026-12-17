@@ -303,13 +303,13 @@ class TaladsodWebV4PagesTest extends TestCase
         $this->actingAs($this->buyer);
 
         $this->assertV4Page($this->get(route('taladsod.cart')), ['ตะกร้าตลาดสด', 'ครัวป้าแดง', 'รถเข็นลุงหนวด', 'ผัดกะเพราราดข้าว', 'กุ้ง, ไข่ดาว', 'เผ็ดน้อย', 'สั่งซื้อจากร้านนี้']);
-        $this->assertV4Page($this->get(route('taladsod.checkout', ['seller' => $this->shop->id])), ['ยืนยันสั่งซื้อ', 'รับเองที่ร้าน', 'ไรเดอร์ส่งถึงบ้าน', 'เก็บเงินปลายทาง', 'กุ้ง, ไข่ดาว']);
+        $this->assertV4Page($this->get(route('taladsod.checkout', ['seller' => $this->shop->id])), ['ยืนยันสั่งซื้อ', 'รับเองที่ร้าน', 'ไรเดอร์ส่งถึงบ้าน', 'กระเป๋าเงิน', 'กุ้ง, ไข่ดาว']);
 
-        // สั่งแบบรับเอง + เก็บเงินปลายทาง
+        // สั่งแบบรับเอง + จ่ายด้วยกระเป๋าเงิน (🚫 ไม่มีเก็บเงินปลายทางแล้ว 2026-12-17)
         $this->post(route('taladsod.checkout.store'), [
             'seller_id' => $this->shop->id,
             'delivery_type' => 'pickup',
-            'payment_method' => 'cod',
+            'payment_method' => 'wallet',
         ])->assertRedirect();
 
         $order = FreshMarketOrder::where('buyer_id', $this->buyer->id)->latest('id')->firstOrFail();
@@ -503,7 +503,7 @@ class TaladsodWebV4PagesTest extends TestCase
     // =====================================================
 
     /**
-     * ผู้ซื้อสั่งผัดกะเพรา (กุ้ง + ไข่ดาว) แบบรับเอง เก็บเงินปลายทาง → ออเดอร์รอร้านรับ
+     * ผู้ซื้อสั่งผัดกะเพรา (กุ้ง + ไข่ดาว) แบบรับเอง จ่ายด้วยกระเป๋าเงิน → ออเดอร์รอร้านรับ
      */
     private function pendingPickupOrder(): FreshMarketOrder
     {
@@ -512,7 +512,7 @@ class TaladsodWebV4PagesTest extends TestCase
 
         return $cart->checkout($this->buyer, $this->shop->id, [
             'delivery_type' => 'pickup',
-            'payment_method' => 'cod',
+            'payment_method' => 'wallet',
             'channel' => 'web',
         ]);
     }

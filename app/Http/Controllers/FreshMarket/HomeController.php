@@ -635,8 +635,8 @@ class HomeController extends Controller
             $order = $this->marketService->createOrder(auth()->user(), $listing, array_merge($validated, [
                 // ไม่ได้เลือกตัวเลือกมา = [] → สินค้าที่มีกลุ่มบังคับจะแจ้งให้เลือกก่อน
                 'option_ids' => $validated['option_ids'] ?? [],
-                // เว็บที่ยังไม่มีตัวเลือกวิธีจ่าย → เก็บเงินปลายทางก่อน (ถ้าเปิดอยู่)
-                'default_payment_method' => 'cod',
+                // 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางแล้ว — ไม่ได้เลือกวิธีจ่าย = กระเป๋าเงิน (ส่ง cod มา → service ปฏิเสธ)
+                'default_payment_method' => 'wallet',
                 'channel' => 'web',
             ]));
 

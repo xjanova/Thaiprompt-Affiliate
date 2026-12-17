@@ -1,10 +1,10 @@
 {{--
  | ยืนยันสั่งซื้อตลาดสด (taladsod.checkout) — ตะกร้าของร้านเดียว → 1 ออเดอร์ — ธีม V4 (frontend-v4)
  | Controller: FreshMarket\CartController@checkout
- | ตัวแปร: $shopCart (ตะกร้าร้านเดียว), $shop (FreshMarketSeller|null), $settings, $paymentMethods [wallet|cod], $riderEnabled, $pickupAvailable,
- |         $deliveryBaseRate, $deliveryPerKm, $maxCodAmount, $walletBalance, $savedAddresses [{id, recipient_name, full_address, latitude, longitude, is_default}]
- | ไรเดอร์รอบ 2: rider.allow_cod = false → ส่งด้วยไรเดอร์ซ่อนเก็บเงินปลายทาง + เลือกกระเป๋าเงินให้ (เซิร์ฟเวอร์ปฏิเสธ COD + ไรเดอร์)
- | ส่งฟอร์ม POST taladsod.checkout.store: seller_id, delivery_type (pickup|rider), payment_method (wallet|cod),
+ | ตัวแปร: $shopCart (ตะกร้าร้านเดียว), $shop (FreshMarketSeller|null), $settings, $paymentMethods [wallet], $riderEnabled, $pickupAvailable,
+ |         $deliveryBaseRate, $deliveryPerKm, $walletBalance, $savedAddresses [{id, recipient_name, full_address, latitude, longitude, is_default}]
+ | 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางแล้ว — ผู้ซื้อต้องเติมเงินเข้ากระเป๋าแล้วจ่ายด้วยกระเป๋าเงิน (เซิร์ฟเวอร์ปฏิเสธ cod)
+ | ส่งฟอร์ม POST taladsod.checkout.store: seller_id, delivery_type (pickup|rider), payment_method (wallet|tpix),
  |   buyer_latitude + buyer_longitude + delivery_address (บังคับเมื่อ rider), delivery_notes
  | ค่าส่ง: GET taladsod.cart.quote?seller_id&latitude&longitude → {data:{available, code, message, distance_km, total_fee, estimated_duration_minutes, subtotal, grand_total}}
  --}}
@@ -23,7 +23,6 @@
     $subtotal = (float) $shopCart['subtotal'];
     $canCheckout = (bool) $shopCart['can_checkout'];
     $walletOn = in_array('wallet', $paymentMethods, true);
-    $codOn = in_array('cod', $paymentMethods, true);
     // 🪙 เหรียญ TPIX: เปิดรับ + รู้ราคา + เปิดกระเป๋าเงิน (เหรียญเข้ากระเป๋าก่อนแล้วจ่ายด้วยเส้นกระเป๋าเงิน) — เซิร์ฟเวอร์ตรวจเพดานซ้ำเสมอ
     $tpixSettings = app(\App\Services\TpixPay\TpixPaySettings::class);
     $tpixSpot = ($walletOn && $tpixSettings->paymentsEnabled()) ? app(\App\Services\TpixPay\TpixPriceService::class)->spot() : null;
@@ -41,13 +40,7 @@
     $oldPay = old('payment_method');
     $defaultPay = (in_array($oldPay, $paymentMethods, true) || ($oldPay === 'tpix' && $tpixOn))
         ? $oldPay
-        : (($walletOn && $walletBalance >= $subtotal) || ! $codOn ? ($walletOn ? 'wallet' : 'cod') : 'cod');
-
-    // ไรเดอร์รอบ 2 (F5): ส่งด้วยไรเดอร์ต้องจ่ายก่อน (rider.allow_cod = false) → ซ่อนเก็บเงินปลายทาง + เลือกกระเป๋าเงินให้
-    $riderCodAllowed = app(\App\Services\DeliveryFeeCalculator::class)->boolSetting('rider.allow_cod');
-    if ($defaultDelivery === 'rider' && ! $riderCodAllowed && $defaultPay === 'cod' && $walletOn) {
-        $defaultPay = 'wallet';
-    }
+        : ($walletOn ? 'wallet' : null);
 
     $coCfg = [
         'sellerId' => $sellerId,
@@ -56,14 +49,11 @@
         'payment' => $defaultPay,
         'riderEnabled' => (bool) $riderEnabled,
         'walletOn' => $walletOn,
-        'codOn' => $codOn,
-        'riderCod' => (bool) $riderCodAllowed,
         'walletBalance' => round((float) $walletBalance, 2),
         'tpixOn' => $tpixOn,
         'tpixRate' => $tpixOn ? (float) $tpixSpot['price_thb'] : null,
         'tpixRateText' => $tpixOn ? \App\Services\TpixPay\TpixPriceService::formatRate((string) $tpixSpot['price_thb']) : null,
         'tpixMax' => round($tpixSettings->maxPerPaymentThb(), 2),
-        'maxCod' => round((float) $maxCodAmount, 2),
         'canCheckout' => $canCheckout,
         'quoteUrl' => route('taladsod.cart.quote'),
         'lat' => old('buyer_latitude', $defaultAddress['latitude'] ?? null),
@@ -208,7 +198,7 @@
                     {{-- ════════ วิธีชำระเงิน ════════ --}}
                     <section class="tp-card ts-stack" aria-labelledby="co-pay-h">
                         <h2 id="co-pay-h" class="ts-h2"><span class="tp-tile" style="width:32px; height:32px; border-radius:10px; font-size:14px;">2</span> วิธีชำระเงิน</h2>
-                        @if(! $walletOn && ! $codOn)
+                        @if(! $walletOn)
                             <div class="sf-note sf-note-err">ขณะนี้ตลาดสดยังไม่เปิดรับชำระเงิน กรุณาลองใหม่ภายหลัง</div>
                         @endif
                         <div class="ts-grid" style="--ts-min:220px; gap:10px;">
@@ -221,15 +211,7 @@
                                     </span>
                                 </button>
                             @endif
-                            @if($codOn)
-                                <button type="button" class="ts-choice" :class="payment === 'cod' ? 'is-on' : ''" x-show="codUsable" x-on:click="payment = 'cod'" :aria-pressed="payment === 'cod' ? 'true' : 'false'">
-                                    <span class="ind"><i class="fas fa-check" aria-hidden="true"></i></span>
-                                    <span class="name">
-                                        <i class="fas fa-money-bill-wave" style="color:var(--ts-ok);" aria-hidden="true"></i> เก็บเงินปลายทาง
-                                        <span class="ts-muted ts-small" style="display:block; font-weight:600;" x-text="delivery === 'rider' ? 'จ่ายเงินสดให้ไรเดอร์ (ไม่เกิน ฿' + money(maxCod) + ')' : 'จ่ายเงินสดตอนรับของที่ร้าน'"></span>
-                                    </span>
-                                </button>
-                            @endif
+                            {{-- 🚫 (2026-12-17) ยกเลิกเก็บเงินปลายทาง — ไม่มีปุ่ม COD แล้ว --}}
                             @if($tpixOn)
                                 <button type="button" class="ts-choice" :class="payment === 'tpix' ? 'is-on' : ''" x-on:click="payment = 'tpix'" :aria-pressed="payment === 'tpix' ? 'true' : 'false'">
                                     <span class="ind"><i class="fas fa-check" aria-hidden="true"></i></span>
@@ -247,7 +229,7 @@
                         <div class="sf-note sf-note-warn" x-show="tpixOverCap" x-cloak>
                             ชำระด้วยเหรียญ TPIX ได้ไม่เกิน ฿<span x-text="money(tpixMax)"></span> ต่อรายการ — กรุณาเลือกวิธีชำระอื่น
                         </div>
-                        <div class="sf-note sf-note-info" x-show="delivery === 'rider' && !riderCod" x-cloak>
+                        <div class="sf-note sf-note-info" x-show="delivery === 'rider'" x-cloak>
                             <i class="fas fa-shield-halved" aria-hidden="true"></i> {{ \App\Services\Shop\ShopCartService::COD_PREPAID_REASON }}
                         </div>
                         <div class="sf-note sf-note-warn" x-show="walletShort" x-cloak>
@@ -255,10 +237,6 @@
                             @if(\Illuminate\Support\Facades\Route::has('user.wallet.topup'))
                                 — <a href="{{ route('user.wallet.topup') }}" class="ts-link">เติมเงิน</a>
                             @endif
-                            <span x-show="codUsable">หรือเลือกเก็บเงินปลายทาง</span>
-                        </div>
-                        <div class="sf-note sf-note-warn" x-show="codTooHigh" x-cloak>
-                            ยอดเก็บปลายทางเกิน ฿<span x-text="money(maxCod)"></span> — กรุณาจ่ายด้วยกระเป๋าเงินหรือเลือกรับเองที่ร้าน
                         </div>
                     </section>
                 </div>
@@ -338,7 +316,7 @@
 
         return {
             delivery: cfg.delivery, payment: cfg.payment,
-            riderEnabled: cfg.riderEnabled, riderCod: !!cfg.riderCod, walletBalance: cfg.walletBalance, maxCod: cfg.maxCod,
+            riderEnabled: cfg.riderEnabled, walletBalance: cfg.walletBalance,
             tpixMax: cfg.tpixMax || 0,
             lat: num(cfg.lat), lng: num(cfg.lng), address: cfg.address || '',
             addresses: cfg.addresses || [], pickedAddress: null,
@@ -347,7 +325,6 @@
             money(n) { return window.ts.money(n || 0); },
 
             init() {
-                this.enforcePrepaid();
                 if (this.delivery === 'rider' && this.lat !== null) { this.requestQuote(); }
             },
 
@@ -361,21 +338,11 @@
                 return '≈ ' + est.toLocaleString('en-US', { minimumFractionDigits: est >= 100 ? 2 : 4, maximumFractionDigits: est >= 100 ? 2 : 4 }) + ' TPIX · 1 TPIX = ' + cfg.tpixRateText;
             },
             get tpixOverCap() { return this.payment === 'tpix' && this.tpixMax > 0 && this.grandTotal > this.tpixMax; },
-            get codTooHigh() { return this.payment === 'cod' && this.delivery === 'rider' && this.maxCod > 0 && this.grandTotal > this.maxCod; },
-            // ไรเดอร์รอบ 2: ส่งด้วยไรเดอร์ต้องจ่ายก่อน (เว้นแต่แอดมินเปิด rider.allow_cod)
-            get codUsable() { return cfg.codOn && (this.delivery !== 'rider' || this.riderCod); },
-
-            // เลือกส่งด้วยไรเดอร์ตอนเลือกเก็บปลายทางอยู่ → เปลี่ยนเป็นกระเป๋าเงินให้ (เซิร์ฟเวอร์ปฏิเสธ COD + ไรเดอร์อยู่แล้ว)
-            enforcePrepaid() {
-                if (this.delivery === 'rider' && !this.riderCod && this.payment === 'cod' && cfg.walletOn) { this.payment = 'wallet'; }
-            },
-
             get blockText() {
                 if (!cfg.canCheckout) { return 'ยังสั่งซื้อจากร้านนี้ไม่ได้ตอนนี้'; }
-                if (!cfg.walletOn && !cfg.codOn) { return 'ยังไม่เปิดรับชำระเงิน'; }
+                if (!cfg.walletOn) { return 'ยังไม่เปิดรับชำระเงิน'; }
+                if (!this.payment) { return 'กรุณาเลือกวิธีชำระเงิน'; }
                 if (this.delivery === 'rider') {
-                    if (!this.riderCod && !cfg.walletOn) { return 'ส่งด้วยไรเดอร์ต้องชำระก่อน แต่ยังไม่เปิดชำระผ่านกระเป๋าเงิน'; }
-                    if (!this.riderCod && this.payment === 'cod') { return 'ส่งด้วยไรเดอร์ต้องชำระผ่านกระเป๋าเงินก่อน'; }
                     if (this.lat === null) { return 'กรุณาปักหมุดจุดส่ง'; }
                     if (this.address.trim() === '') { return 'กรุณากรอกที่อยู่จัดส่ง'; }
                     if (this.quoting) { return 'กำลังคำนวณค่าส่ง...'; }
@@ -383,7 +350,6 @@
                 }
                 if (this.walletShort) { return 'ยอดในกระเป๋าไม่พอ'; }
                 if (this.tpixOverCap) { return 'ยอดเกินเพดานชำระด้วยเหรียญ TPIX'; }
-                if (this.codTooHigh) { return 'ยอดเก็บปลายทางเกินกำหนด'; }
                 return '';
             },
             get canSubmit() { return this.blockText === ''; },
@@ -391,7 +357,6 @@
             setDelivery(d) {
                 if (d === 'rider' && !this.riderEnabled) { return; }
                 this.delivery = d;
-                this.enforcePrepaid();
                 if (d === 'rider') {
                     // แผนที่เพิ่งแสดง → ให้ Leaflet คำนวณขนาดใหม่ (รอให้กล่องแสดงผลจริงก่อน)
                     [60, 400].forEach((ms) => setTimeout(() => window.dispatchEvent(new CustomEvent('ts-map-refresh')), ms));

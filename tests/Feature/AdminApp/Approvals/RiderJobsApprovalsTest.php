@@ -40,8 +40,8 @@ class RiderJobsApprovalsTest extends HandoverTestCase
         $rider = $this->makeRider();
         $job = $this->makeHandoverJob($order, $rider);
 
-        $code = $this->buyerGet($buyer, $order)->json('data.handover.code');
-        $this->riderScan($rider, $job, ['code' => $code] + self::NEAR)->assertOk();
+        // งานค้างจากกติกาเดิม: ไรเดอร์ยืนยันด้วยรหัสฝั่งเดียว (กติกาใหม่ไรเดอร์สแกน = ปิดงานทันที)
+        $this->markLegacyRiderConfirmed($buyer, $order, $job);
 
         Sanctum::actingAs($buyer);
         $this->postJson('/api/v1/orders/shop/'.$order->id.'/handover/dispute', ['reason' => 'wrong_item', 'note' => 'ได้สีผิด'])

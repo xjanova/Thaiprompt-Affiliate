@@ -117,3 +117,11 @@ export const toNumber = (value: unknown, fallback: number = 0): number => {
   const n = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(n) ? n : fallback;
 };
+
+/**
+ * ป้ายแถว VAT ของผู้ซื้อ (VAT บวกเพิ่มจากราคาสินค้า) — "VAT 7%" · ไม่รู้อัตรา = "VAT"
+ */
+export const vatLabel = (rate: unknown): string => {
+  const r = toNumber(rate);
+  return r > 0 ? `VAT ${+r.toFixed(2)}%` : 'VAT';
+};

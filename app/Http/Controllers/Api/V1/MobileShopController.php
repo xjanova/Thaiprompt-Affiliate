@@ -478,7 +478,8 @@ class MobileShopController extends Controller
 
     /**
      * POST /api/v1/cart/checkout
-     * body: {address_id, payment_method: wallet|promptpay|cod, delivery_method?: parcel|rider, coupon_code?, note?}
+     * body: {address_id, payment_method: wallet|promptpay|tpix, delivery_method?: parcel|rider, coupon_code?, note?}
+     *       (🚫 cod ถูกปฏิเสธ COD_NOT_AVAILABLE ตั้งแต่ 2026-12-17 — ต้องเติมเงินเข้ากระเป๋าก่อน)
      * header (ไม่บังคับ): Idempotency-Key
      */
     public function checkout(Request $request): JsonResponse

@@ -319,7 +319,18 @@ export default function TaladsodSellerOrdersScreen() {
             <Icon name="bell-ringing" size={15} color={colors.goldDeep} weight="fill" />
             <Text style={[typography.caption, { color: colors.textMuted }]}>ออเดอร์จากแจ้งเตือน</Text>
           </View>
-          <FmOrderCard order={focusOrder} onAction={handleAction} highlighted now={now} />
+          <FmOrderCard
+            order={focusOrder}
+            onAction={handleAction}
+            highlighted
+            now={now}
+            onRiderPickedUp={() => {
+              if (pageRef.current === 1) load('silent', filter, 1);
+              getFmSellerOrder(focusOrder.id).then((res) => {
+                if (mountedRef.current && res.success) setFocusOrder(res.data);
+              });
+            }}
+          />
         </View>
       )}
     </View>
@@ -370,7 +381,16 @@ export default function TaladsodSellerOrdersScreen() {
         ListHeaderComponent={header}
         ListEmptyComponent={renderEmpty()}
         renderItem={({ item }) => (
-          <FmOrderCard order={item} onAction={handleAction} highlighted={item.id === focusId} now={now} />
+          <FmOrderCard
+            order={item}
+            onAction={handleAction}
+            highlighted={item.id === focusId}
+            now={now}
+            onRiderPickedUp={() => {
+              // ไรเดอร์สแกนรับของแล้ว → โหลดหน้าแรกใหม่ (หน้าถัดไป: การ์ด QR ซ่อนตัวเองอยู่แล้ว)
+              if (pageRef.current === 1) load('silent', filter, 1);
+            }}
+          />
         )}
         contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}

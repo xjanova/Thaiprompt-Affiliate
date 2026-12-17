@@ -244,6 +244,11 @@ export const RiderRegisterForm: React.FC<RiderRegisterFormProps> = ({
         if (Object.keys(mapped).length === 0) Alert.alert('ข้อมูลยังไม่ถูกต้อง', result.message);
         return;
       }
+      // เลขบัตรประชาชนนี้มีไรเดอร์อีกบัญชีใช้แล้ว (server บังคับไม่ซ้ำ) → แสดงใต้ช่องเลขบัตร
+      if (result.code === 'ID_CARD_TAKEN') {
+        setErrors({ id_card_number: result.message });
+        return;
+      }
       if (result.code === 'ALREADY_REGISTERED' && result.data?.rider) {
         onDone({ outcome: 'updated', rider: result.data.rider }, result.message);
         return;

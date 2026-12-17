@@ -10,6 +10,9 @@
  * - แท็บ "แชทกับลูกค้า" (?tab=chat — push แชทพามาที่นี่) ใช้แผงแชทเดียวกับฝั่งผู้ซื้อ
  *   GET/POST /seller/orders/{id}/messages · ป้ายตัวเลข = ข้อความลูกค้าที่ยังไม่อ่าน (detail.chat.unread)
  *
+ * - สแกนรับของที่ร้าน (2026-12-17): ไรเดอร์รับงานแล้วแต่ยังไม่ได้รับของ → การ์ด "ให้ไรเดอร์สแกนรับของ"
+ *   (QR หมุนเวียน + รหัส 6 หลัก — components/merchant/RiderPickupQrCard) ซ่อนเองเมื่อไรเดอร์รับของแล้ว
+ *
  * หน้าตา: การ์ดสถานะ (ช่องไอคอนสีตามสถานะ) → การ์ดขั้นตอนถัดไป (ปุ่มใหญ่) → ไรเดอร์ → ที่อยู่ → สินค้า → ยอด → เส้นเวลาพัสดุ
  */
 
@@ -56,6 +59,7 @@ import {
 } from '@/components/shop';
 import { OrderChatPanel } from '@/components/shop/OrderChatPanel';
 import { IconTile, RiderBoostSheet, type RiderBoostChoice } from '@/components/merchant';
+import { RiderPickupQrCard } from '@/components/merchant/RiderPickupQrCard';
 import { VerifiedBadge, isVerifiedFlag } from '@/components/people/VerifiedBadge';
 import { TrainingBadgeSeal } from '@/components/badges/TrustSeals';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
@@ -334,6 +338,19 @@ export default function MerchantOrderDetailScreen() {
 
   if (!detail || !order) {
     const notFound = error?.code === 'ORDER_NOT_FOUND' || error?.code === 'NOT_FOUND';
+    if (error?.code === 'STORE_PENDING') {
+      return (
+        <Screen title="ออเดอร์" scroll={false}>
+          <EmptyState
+            icon="hourglass"
+            title="คำขอเปิดร้านรอตรวจสอบ"
+            message={error.message}
+            actionLabel="ดูสถานะคำขอ"
+            onAction={() => router.push('/merchant/apply' as never)}
+          />
+        </Screen>
+      );
+    }
     return (
       <Screen title="ออเดอร์" scroll={false}>
         <EmptyState
@@ -592,6 +609,11 @@ export default function MerchantOrderDetailScreen() {
             />
           )}
         </Card3D>
+      )}
+
+      {/* ---------- ให้ไรเดอร์สแกนรับของ (ไรเดอร์รับงานแล้ว ยังไม่ได้รับของ) ---------- */}
+      {isRider && rider && (
+        <RiderPickupQrCard source="shop" orderId={order.id} jobStatus={rider.status} onPickedUp={() => load('silent')} />
       )}
 
       {/* ---------- ที่อยู่ลูกค้า ---------- */}

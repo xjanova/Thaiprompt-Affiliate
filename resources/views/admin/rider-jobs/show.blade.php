@@ -426,6 +426,13 @@
                                 <i class="fas fa-triangle-exclamation"></i> ปิดงาน (ส่งไม่สำเร็จ)
                             </button>
                         @endif
+                        {{-- 📦 ยืนยันรับของแทน (มือถือร้านเสีย / ไรเดอร์สแกน QR ที่ร้านไม่ได้) --}}
+                        @if (in_array('force_pickup', $adminActions, true))
+                            <button type="button" class="tp-btn" style="width:100%;"
+                                    @click="$dispatch('w1-action', @js(['url' => route('admin.rider-jobs.force-pickup', $job), 'title' => 'ยืนยันรับของแทน', 'message' => "ใช้เมื่อมือถือร้านเสียหรือไรเดอร์สแกน QR ที่ร้านไม่ได้\nกรุณาโทรยืนยันกับร้านก่อนว่าไรเดอร์รับของไปแล้วจริง — งานจะเป็น \"รับของแล้ว\" และแจ้งไรเดอร์", 'reason' => 'required', 'reasonLabel' => 'เหตุผล / ยืนยันกับใคร', 'confirm' => 'ยืนยันรับของแทน', 'tone' => 'info', 'icon' => 'fa-box']))">
+                                <i class="fas fa-box"></i> ยืนยันรับของแทน
+                            </button>
+                        @endif
                         @if (in_array('redispatch', $adminActions, true))
                             <button type="button" class="tp-btn tp-btn-primary" style="width:100%;"
                                     @click="$dispatch('w1-action', @js(['url' => route('admin.rider-jobs.redispatch', $job), 'title' => 'สร้างงานใหม่ให้ออเดอร์', 'message' => 'ระบบจะสร้างงานไรเดอร์ใหม่ให้ออเดอร์เดิม แล้วแจ้งไรเดอร์ใกล้ร้าน', 'reason' => 'none', 'confirm' => 'สร้างงานใหม่', 'tone' => 'gold', 'icon' => 'fa-rotate']))">

@@ -128,6 +128,7 @@ const normalizeGroup = (raw: any): CartStoreGroup => ({
   shipping_fee: num(raw?.shipping_fee),
   parcel_fee: num(raw?.parcel_fee),
   discount: num(raw?.discount),
+  vat: num(raw?.vat),
   total: num(raw?.total),
   rider: normalizeRiderQuote(raw?.rider),
   cod: {
@@ -176,6 +177,8 @@ export const normalizeCart = (raw: any): Cart => {
       subtotal: num(s.subtotal),
       shipping_fee: num(s.shipping_fee),
       discount: num(s.discount),
+      vat_rate: num(s.vat_rate),
+      vat: num(s.vat),
       grand_total: num(s.grand_total),
       free_shipping_threshold: s.free_shipping_threshold === null || s.free_shipping_threshold === undefined ? null : num(s.free_shipping_threshold),
       amount_to_free_shipping: s.amount_to_free_shipping === null || s.amount_to_free_shipping === undefined ? null : num(s.amount_to_free_shipping),

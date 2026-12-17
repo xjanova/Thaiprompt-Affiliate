@@ -795,7 +795,19 @@ class SellerOrderApiController extends Controller
             return null;
         }
 
-        $store = VendorStore::where('user_id', $user->id)->orderBy('id')->first();
+        // ร้านปัจจุบันตัวเดียวกับ SellerPanelGate (ร้านล่าสุด) — เดิมหยิบร้านแรกสุด ผลจึงไม่ตรงกับหน้าอื่น
+        $store = VendorStore::currentFor($user);
+
+        // ร้านใหม่รอทีมงานอนุมัติ → บอกตรงๆ (เดิมตอบว่า "ถูกระงับ" ทำให้ผู้ขายใหม่ตกใจ)
+        if ($store && $store->isPendingApproval()) {
+            return response()->json([
+                'success' => false,
+                'code' => 'STORE_PENDING',
+                'message' => 'ร้านค้าของคุณกำลังรอทีมงานอนุมัติ',
+                'data' => ['application_state' => 'pending'],
+            ], 403);
+        }
+
         if ($store && $store->isBlockedFromSelling()) {
             return response()->json([
                 'success' => false,

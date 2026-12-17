@@ -155,7 +155,7 @@ class FreshMarketOrderFlowTest extends TestCase
      */
     public function test_cod_cancel_refunds_nothing(): void
     {
-        $order = $this->placeOrder($this->buyer, 1, 'cod');
+        $order = $this->placeLegacyCodOrder($this->buyer, 1);
 
         $this->assertSame('pending', $order->payment_status);
         $this->assertNull($order->escrow_status);
@@ -245,13 +245,13 @@ class FreshMarketOrderFlowTest extends TestCase
     public function test_oversell_is_prevented(): void
     {
         try {
-            $this->placeOrder($this->buyer, 6, 'cod');
+            $this->placeOrder($this->buyer, 6, 'wallet');
             $this->fail('ควรโยน OUT_OF_STOCK');
         } catch (FreshMarketException $e) {
             $this->assertSame('OUT_OF_STOCK', $e->errorCode());
         }
 
-        $this->placeOrder($this->buyer, 5, 'cod');
+        $this->placeOrder($this->buyer, 5, 'wallet');
 
         $listing = $this->listing->fresh();
         $this->assertSame(0, (int) $listing->quantity_available);
@@ -316,7 +316,7 @@ class FreshMarketOrderFlowTest extends TestCase
     public function test_cod_gp_becomes_debt_and_is_collected_from_next_escrow_payout(): void
     {
         // ออเดอร์ COD 100 บาท → GP 10 บาท ร้านมีเงิน 0 → เป็นหนี้
-        $cod = $this->placeOrder($this->buyer, 2, 'cod');
+        $cod = $this->placeLegacyCodOrder($this->buyer, 2);
         $this->service->applyAction($cod, 'accept', 'seller', $this->sellerUser);
         $this->service->applyAction($cod, 'ready', 'seller', $this->sellerUser);
 
@@ -370,7 +370,7 @@ class FreshMarketOrderFlowTest extends TestCase
      */
     public function test_restock_reactivates_sold_out_listing(): void
     {
-        $this->placeOrder($this->buyer, 5, 'cod');
+        $this->placeOrder($this->buyer, 5, 'wallet');
         $this->assertSame('sold_out', $this->listing->fresh()->status);
 
         $listing = $this->listing->fresh();
@@ -385,41 +385,45 @@ class FreshMarketOrderFlowTest extends TestCase
     // ===== Helpers =====
 
     /**
-     * COD ส่งด้วยไรเดอร์ที่ยอดเกินวงเงิน COD ต่องาน → ปฏิเสธตั้งแต่ตอนสั่ง
-     * (เดิมสั่งได้ ร้านเตรียมของเสร็จแล้วเรียกไรเดอร์ไม่ได้ ออเดอร์ค้าง READY ถาวร)
+     * 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางแล้ว — สั่ง COD ใหม่ถูกปฏิเสธทุกกรณี (นัดรับ/ไรเดอร์)
+     * แม้แอดมินเคยเปิด rider.allow_cod / cod_enabled ไว้ · ไม่ตัดสต็อก ไม่มีออเดอร์ค้าง
      */
-    public function test_cod_rider_order_over_the_cod_limit_is_rejected_at_checkout(): void
+    public function test_new_cod_order_is_rejected_even_when_legacy_settings_allow_it(): void
     {
-        // ไรเดอร์รอบ 2: ค่าเริ่มต้นปิด COD กับไรเดอร์ (ต้องจ่ายก่อน) — เทสต์นี้ตรวจเส้นทาง COD เดิมเมื่อแอดมินเปิดให้
         \App\Models\Setting::set('rider.allow_cod', '1', 'boolean', 'rider');
         FreshMarketSetting::query()->update(['rider_enabled' => true]);
         FreshMarketSetting::clearCache();
-        Setting::set('rider.max_cod_amount', '100', 'float', 'rider');
         $service = new FreshMarketService;
 
-        $riderOrder = fn (int $qty) => $service->createOrder($this->buyer, $this->listing->fresh(), [
-            'quantity' => $qty,
-            'delivery_type' => 'rider',
-            'payment_method' => 'cod',
-            'buyer_latitude' => 13.7600,
-            'buyer_longitude' => 100.5050,
-            'delivery_address' => '99 ถนนทดสอบ แขวงทดสอบ',
-        ]);
-
-        try {
-            $riderOrder(2); // 100 + ค่าส่ง > 100
-            $this->fail('ต้องปฏิเสธ COD ที่เกินวงเงิน');
-        } catch (FreshMarketException $e) {
-            $this->assertSame('COD_NOT_AVAILABLE', $e->errorCode());
+        foreach (['cod', 'cash_on_delivery'] as $method) {
+            foreach (['pickup', 'rider'] as $deliveryType) {
+                try {
+                    $service->createOrder($this->buyer, $this->listing->fresh(), [
+                        'quantity' => 1,
+                        'delivery_type' => $deliveryType,
+                        'payment_method' => $method,
+                        'buyer_latitude' => 13.7600,
+                        'buyer_longitude' => 100.5050,
+                        'delivery_address' => '99 ถนนทดสอบ แขวงทดสอบ',
+                    ]);
+                    $this->fail("ต้องปฏิเสธ {$method} ({$deliveryType})");
+                } catch (FreshMarketException $e) {
+                    $this->assertSame('COD_NOT_AVAILABLE', $e->errorCode());
+                    $this->assertSame(\App\Support\Shop\PaymentMethod::COD_DISABLED_MESSAGE, $e->getMessage());
+                }
+            }
         }
 
         $this->assertSame(5, (int) $this->listing->fresh()->quantity_available, 'ถูกปฏิเสธต้องไม่ตัดสต็อก');
         $this->assertSame(0, FreshMarketOrder::where('buyer_id', $this->buyer->id)->count());
+        $this->assertSame(['wallet'], $service->availablePaymentMethods());
 
-        // ยอดไม่เกินวงเงิน → สั่งได้
-        $ok = $riderOrder(1);
-        $this->assertSame('cod', $ok->payment_method);
-        $this->assertLessThanOrEqual(100.0, (float) $ok->total_amount + (float) $ok->delivery_fee);
+        // ไม่ได้ส่งวิธีจ่าย + ช่องทางเก่าตั้งค่าเริ่มต้นเป็น cod → ได้ wallet
+        $order = $service->createOrder($this->buyer, $this->listing->fresh(), [
+            'quantity' => 1, 'delivery_type' => 'pickup', 'default_payment_method' => 'cod',
+        ]);
+        $this->assertSame('wallet', $order->payment_method);
+        $this->assertSame('paid', $order->payment_status);
     }
 
     protected function placeOrder(User $buyer, int $quantity, string $paymentMethod): FreshMarketOrder
@@ -428,6 +432,27 @@ class FreshMarketOrderFlowTest extends TestCase
             'quantity' => $quantity,
             'delivery_type' => 'pickup',
             'payment_method' => $paymentMethod,
+        ]);
+    }
+
+    /**
+     * ออเดอร์ COD ที่ค้างอยู่ในระบบตั้งแต่ก่อนยกเลิก COD (2026-12-17) — ใช้ทดสอบเส้นเคลียร์เงินของออเดอร์เก่าเท่านั้น
+     * (ระบบจริงสร้าง COD ใหม่ไม่ได้แล้ว: resolvePaymentMethod ปฏิเสธ → จำลองด้วย service ที่ยังรับ cod แบบเดิม)
+     */
+    protected function placeLegacyCodOrder(User $buyer, int $quantity): FreshMarketOrder
+    {
+        $legacy = new class extends FreshMarketService
+        {
+            public function resolvePaymentMethod(?string $requested, ?string $preferredDefault = null): string
+            {
+                return $requested === 'cod' ? 'cod' : parent::resolvePaymentMethod($requested, $preferredDefault);
+            }
+        };
+
+        return $legacy->createOrder($buyer, $this->listing->fresh(), [
+            'quantity' => $quantity,
+            'delivery_type' => 'pickup',
+            'payment_method' => 'cod',
         ]);
     }
 

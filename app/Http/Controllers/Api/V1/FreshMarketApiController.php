@@ -398,7 +398,7 @@ class FreshMarketApiController extends Controller
      *  1) จากตะกร้า : seller_id (ไม่ส่ง items / listing_id) → สั่งทุกรายการของร้านนั้นในตะกร้า แล้วล้างตะกร้าร้านนั้น
      *  2) ส่งรายการเอง: items[] {listing_id, quantity, option_ids[]?, note?} (+ seller_id ถ้าส่งต้องตรงกับร้านของสินค้า)
      *  3) แบบเดิม     : listing_id, quantity, option_ids[]?, item_note?
-     * ร่วมกัน: delivery_type (pickup|rider), payment_method (wallet|cod), delivery_notes?,
+     * ร่วมกัน: delivery_type (pickup|rider), payment_method (wallet|tpix — cod ถูกปฏิเสธ), delivery_notes?,
      *          delivery_address + buyer_latitude + buyer_longitude (บังคับเมื่อ rider — รับชื่อ address/lat/lng ด้วย)
      */
     public function storeOrder(Request $request): JsonResponse
@@ -427,7 +427,8 @@ class FreshMarketApiController extends Controller
             'buyer_latitude' => 'required_if:delivery_type,rider|nullable|numeric|between:-90,90',
             'buyer_longitude' => 'required_if:delivery_type,rider|nullable|numeric|between:-180,180',
             // 🪙 tpix = จ่ายด้วยเหรียญ TPIX: ได้ใบเสนอยอด (ก้อน tpix) ยังไม่มีออเดอร์ — ได้เหรียญแล้วระบบสั่งด้วยกระเป๋าเงินให้
-            'payment_method' => 'required|in:wallet,cod,escrow,tpix',
+            // 🚫 (2026-12-17) ไม่รับ cod อีกแล้ว — ผู้ซื้อต้องเติมเงินเข้ากระเป๋าก่อนสั่ง
+            'payment_method' => 'required|in:wallet,escrow,tpix',
             'preferred_rider_id' => 'nullable|integer|min:1', // ไรเดอร์รอบ 2: ล็อกเรียกไรเดอร์คนโปรด
             // 💰 ยอดรวม (สินค้า + ค่าส่ง) ที่ผู้ซื้อเห็นตอนกดยืนยัน — server คิดได้มากกว่านี้ = 409 PRICE_CHANGED ไม่ตัดเงิน
             'expected_total' => 'nullable|numeric|min:0|max:99999999',
@@ -464,6 +465,7 @@ class FreshMarketApiController extends Controller
             'items.max' => 'สั่งได้สูงสุด '.FreshMarketService::MAX_ORDER_LINES.' รายการต่อออเดอร์',
             'items.*.quantity.min' => 'จำนวนสินค้าต้องอย่างน้อย 1',
             'items.*.quantity.max' => 'จำนวนต่อรายการสูงสุด 999',
+            'payment_method.in' => 'วิธีชำระเงินไม่ถูกต้อง — '.\App\Support\Shop\PaymentMethod::COD_DISABLED_MESSAGE,
         ]);
 
         $orderData = array_merge(

@@ -78,6 +78,7 @@ export const INTERNAL_ROUTE_PREFIXES = [
   '/shopping',
   '/stores',
   '/store',
+  '/live',
   '/product',
   '/cart',
   '/checkout',

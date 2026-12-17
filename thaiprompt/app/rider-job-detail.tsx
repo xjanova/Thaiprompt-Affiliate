@@ -10,6 +10,8 @@
  * - ไรเดอร์รอบ 2: งานที่ job.handover.required = ส่งมอบด้วยการสแกน QR ใส่กัน / ทางสำรองรูป 2 รอบ
  *   (components/rider/RiderHandoverPanel) แทนปุ่ม "ส่งสำเร็จ" · งานเก่า (required = false) ใช้ขั้นตอนเดิมทุกอย่าง
  *   ยอด "คุณได้รับ" = rider_total (ค่าส่ง + โบนัสร้าน) · หน้านี้กันแคปหน้าจอ (useSensitiveScreen)
+ * - สแกนรับของที่ร้าน (2026-12-17): server ส่ง pickup_scan แทน picked_up → ปุ่ม "สแกน QR ที่ร้าน"
+ *   (components/rider/RiderPickupScanSheet — กล้อง + รหัส 6 หลักของร้าน + พิกัดสด) แทนปุ่ม "รับของแล้ว"
  *
  * หน้าตา: การ์ดฮีโร่น้ำเงินลายกนก (ค่าส่งทอง + ตัวเลขระยะทาง + แถบขั้นตอน 5 ขั้น)
  *         → การ์ดเส้นทางจุดรับ/จุดส่ง (จุดหมายตอนนี้เด่นพร้อมปุ่มนำทาง) → รายละเอียด → แถบปุ่มทองท้ายจอ
@@ -66,6 +68,7 @@ import { useAcceptJob } from '@/components/rider/useAcceptJob';
 import { RiderSheet } from '@/components/rider/RiderSheet';
 import { JobCompleteCelebration } from '@/components/rider/JobCompleteCelebration';
 import { RiderHandoverPanel } from '@/components/rider/RiderHandoverPanel';
+import { RiderPickupScanSheet } from '@/components/rider/RiderPickupScanSheet';
 import { clearHandoverCache } from '@/components/rider/handoverCache';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
 import { takePhoto } from '@/components/rider/photo';
@@ -106,7 +109,7 @@ const SHEET_SETTLE_MS = 450;
 
 type SheetKind = 'pickup' | 'deliver' | 'fail' | 'release';
 
-const FLOW_ORDER: RiderJobAction[] = ['accept', 'picking_up', 'picked_up', 'delivering', 'deliver'];
+const FLOW_ORDER: RiderJobAction[] = ['accept', 'picking_up', 'picked_up', 'pickup_scan', 'delivering', 'deliver'];
 
 /** หน้าตาปุ่มของแต่ละขั้น — การกระทำหลักทุกขั้นเป็นปุ่มทอง (primary) ตามระบบดีไซน์ */
 const ACTION_LOOK: Record<RiderJobAction, { title: string; icon: IconName; variant: 'primary' | 'success' | 'danger' | 'ghost' }> = {
@@ -121,6 +124,8 @@ const ACTION_LOOK: Record<RiderJobAction, { title: string; icon: IconName; varia
   handover_scan: { title: 'สแกน QR ของลูกค้า', icon: 'scan', variant: 'primary' },
   arrival_photo: { title: 'ถ่ายรูปรอบ 1', icon: 'camera', variant: 'primary' },
   waited_photo: { title: 'ถ่ายรูปรอบ 2', icon: 'camera', variant: 'primary' },
+  // สแกนรับของที่ร้าน (แทน "รับของแล้ว" เมื่อ server บังคับสแกน)
+  pickup_scan: { title: 'สแกน QR ที่ร้าน', icon: 'scan', variant: 'primary' },
 };
 
 const STEP_HINT: Record<string, string> = {
@@ -129,6 +134,12 @@ const STEP_HINT: Record<string, string> = {
   picking_up: 'ถึงร้านแล้วตรวจของให้ครบ จากนั้นกด "รับของแล้ว"',
   picked_up: 'ได้ของแล้ว กด "เริ่มไปส่ง" แล้วนำทางไปหาลูกค้า',
   delivering: 'ถึงลูกค้าแล้ว ส่งของ ถ่ายรูป แล้วกด "ส่งสำเร็จ"',
+};
+
+/** คำแนะนำเมื่อต้องสแกนรับของที่ร้าน (แทนข้อความ "กดรับของแล้ว") */
+const STEP_HINT_SCAN: Record<string, string> = {
+  accepted: 'ออกเดินทางไปร้าน ถึงร้านแล้วกด "สแกน QR ที่ร้าน" ที่มือถือของร้าน',
+  picking_up: 'ถึงร้านแล้วตรวจของให้ครบ จากนั้นกด "สแกน QR ที่ร้าน" (หรือขอรหัส 6 หลักจากร้าน)',
 };
 
 // =====================================================
@@ -418,6 +429,8 @@ export default function RiderJobDetailScreen() {
   const [note, setNote] = useState('');
   const [failReason, setFailReason] = useState<RiderFailReason | null>(null);
   const [releaseReason, setReleaseReason] = useState<string | null>(null);
+  /** แผ่นสแกน QR ที่ร้าน (รับของ) */
+  const [pickupScanOpen, setPickupScanOpen] = useState(false);
   const [celebration, setCelebration] = useState<{
     amount: number;
     walletBalance: number | null;
@@ -616,7 +629,7 @@ export default function RiderJobDetailScreen() {
     // HANDOVER_REQUIRED = งานนี้ต้องส่งมอบด้วย QR (server เปลี่ยนเงื่อนไขระหว่างเปิดหน้า) → โหลดใหม่ให้เห็นแผงส่งมอบ
     // HANDOVER_* อื่น (เช่น ลูกค้ายืนยันรับของแล้ว/ร้องเรียน → แจ้งส่งไม่สำเร็จไม่ได้) = สถานะเปลี่ยน ใช้ข้อความไทยของ server
     if (
-      ['INVALID_TRANSITION', 'JOB_NOT_FOUND', 'NOT_YOUR_JOB', 'HANDOVER_REQUIRED'].includes(result.code) ||
+      ['INVALID_TRANSITION', 'JOB_NOT_FOUND', 'NOT_YOUR_JOB', 'HANDOVER_REQUIRED', 'PICKUP_SCAN_REQUIRED'].includes(result.code) ||
       result.code.startsWith('HANDOVER_')
     ) {
       const hadSheet = sheet !== null;
@@ -795,6 +808,8 @@ export default function RiderJobDetailScreen() {
         return () => runStatus('delivering');
       case 'picked_up':
         return () => openSheet('pickup');
+      case 'pickup_scan':
+        return () => setPickupScanOpen(true);
       case 'deliver':
         return () => openSheet('deliver');
       case 'fail':
@@ -820,6 +835,22 @@ export default function RiderJobDetailScreen() {
       const mode = await startJobTracking(job.id);
       if (mountedRef.current) setTrackingMode(mode);
     }
+  };
+
+  // ---------- สแกนรับของที่ร้าน (2026-12-17) ----------
+
+  /** สแกน QR/กรอกรหัสร้านสำเร็จ → ปิดแผ่น + โหลดงานใหม่ (สถานะ "รับของแล้ว") */
+  const handlePickedUpByScan = (message: string) => {
+    setPickupScanOpen(false);
+    load('refresh');
+    afterSheetClosed(() => Alert.alert('รับของเรียบร้อย', message));
+  };
+
+  /** สถานะงานเปลี่ยนระหว่างสแกน (ถูกยกเลิก/ย้ายไรเดอร์/รับของไปแล้ว) → ปิดแผ่น + แจ้ง + โหลดใหม่ */
+  const handlePickupJobChanged = (message: string) => {
+    setPickupScanOpen(false);
+    load('refresh');
+    afterSheetClosed(() => Alert.alert('สถานะงานเปลี่ยนไปแล้ว', message));
   };
 
   // ---------- ส่งมอบของ (ไรเดอร์รอบ 2) ----------
@@ -924,6 +955,8 @@ export default function RiderJobDetailScreen() {
   const primary = flowActions[0];
   const secondary = flowActions[1];
   const hasSideActions = allowed.has('fail') || allowed.has('release');
+  /** คำแนะนำขั้นนี้ — ต้องสแกนรับของที่ร้าน = บอกให้สแกน (ไม่ใช่กดรับของแล้ว) */
+  const stepHint = (allowed.has('pickup_scan') ? STEP_HINT_SCAN[job.status] : undefined) ?? STEP_HINT[job.status];
   const showActionBar = !goneWhileViewing && (flowActions.length > 0 || hasSideActions || (isMine && finished));
   const tripKm = formatKm(job.distance_km);
   const toPickup = formatKm(job.distance_to_pickup_km);
@@ -1285,10 +1318,10 @@ export default function RiderJobDetailScreen() {
             shadowStyle('lg', colors.shadowDark),
           ]}
         >
-          {!!STEP_HINT[job.status] && flowActions.length > 0 && (
+          {!!stepHint && flowActions.length > 0 && (
             <View style={styles.hintRow}>
               <Icon name="info" size={15} color={colors.goldDeep} weight="fill" />
-              <Text style={[typography.caption, styles.hintText, { color: colors.textMuted }]}>{STEP_HINT[job.status]}</Text>
+              <Text style={[typography.caption, styles.hintText, { color: colors.textMuted }]}>{stepHint}</Text>
             </View>
           )}
           {!!primary && (
@@ -1341,6 +1374,18 @@ export default function RiderJobDetailScreen() {
             </Text>
           )}
         </View>
+      )}
+
+      {/* ---------- สแกน QR ที่ร้าน (รับของ) ---------- */}
+      {isMine && (
+        <RiderPickupScanSheet
+          visible={pickupScanOpen}
+          jobId={job.id}
+          ensureLocation={flow.ensureForeground}
+          onClose={() => setPickupScanOpen(false)}
+          onPickedUp={handlePickedUpByScan}
+          onJobChanged={handlePickupJobChanged}
+        />
       )}
 
       {/* ---------- sheet: รับของแล้ว ---------- */}

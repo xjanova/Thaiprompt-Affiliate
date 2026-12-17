@@ -446,13 +446,16 @@ class HandoverRound2FixesTest extends HandoverTestCase
         $this->assertSame('refunded', $order->fresh()->status);
         $this->assertSame('delivering', $job->fresh()->status);
 
-        // ไรเดอร์ยืนยันฝั่งตัวเองได้ (ยังไม่จ่ายเงิน) แต่ผู้ซื้อสแกนปิดงานไม่ได้ → ไม่จ่ายไรเดอร์
-        $this->riderScan($rider, $job, ['code' => $buyerCode] + self::NEAR)->assertOk()->assertJsonPath('data.handover.status', 'rider_confirmed');
+        // ไรเดอร์สแกน (= ปิดงาน) และผู้ซื้อสแกน ปิดงานไม่ได้ทั้งคู่ → ไม่จ่ายไรเดอร์
+        $this->riderScan($rider, $job, ['code' => $buyerCode] + self::NEAR)
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'HANDOVER_NOT_READY');
         $this->buyerScan($buyer, $order, $riderToken)
             ->assertStatus(409)
             ->assertJsonPath('code', 'HANDOVER_NOT_READY');
 
         $this->assertSame('delivering', $job->fresh()->status);
+        $this->assertNull($this->handoverOf($job)->rider_confirmed_at, 'rollback ทั้งก้อน');
         $this->assertNull($this->handoverOf($job)->buyer_confirmed_at, 'rollback ทั้งก้อน');
         $this->assertSame(0.0, $this->riderEarningCredits($job));
         $this->assertEqualsWithDelta(140.0, $this->walletOf($buyer), 0.001);

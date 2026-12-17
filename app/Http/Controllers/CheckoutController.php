@@ -260,9 +260,9 @@ class CheckoutController extends Controller
     }
 
     /**
-     * สั่งซื้อด้วยกฎเดียวกับแอป (กระเป๋าเงิน / พร้อมเพย์ / เก็บเงินปลายทาง)
+     * สั่งซื้อด้วยกฎเดียวกับแอป (กระเป๋าเงิน / พร้อมเพย์ / TPIX — ไม่มีเก็บเงินปลายทางแล้ว)
      *
-     * - แยกออเดอร์ตามร้าน · ส่งด้วยไรเดอร์ (ต้องปักหมุดที่อยู่) · COD เฉพาะส่งด้วยไรเดอร์ · คูปองตรวจกับตารางจริง
+     * - แยกออเดอร์ตามร้าน · ส่งด้วยไรเดอร์ (ต้องปักหมุดที่อยู่) · คูปองตรวจกับตารางจริง
      * - กระเป๋าเงิน = หักเงินทันทีใน transaction เดียวกับการสร้างออเดอร์
      * - idempotency_key จากฟอร์ม (สร้างใหม่ทุกครั้งที่เปิดหน้า) กันกดส่งซ้ำ
      */
@@ -343,8 +343,6 @@ class CheckoutController extends Controller
         return match ($paymentMethod) {
             PaymentMethod::WALLET => redirect()->route('checkout.success', $firstOrderId)
                 ->with('success', 'ชำระเงินด้วยกระเป๋าเงินสำเร็จ'.$splitNote),
-            PaymentMethod::COD => redirect()->route('checkout.success', $firstOrderId)
-                ->with('success', 'สั่งซื้อสำเร็จ ชำระเงินกับไรเดอร์เมื่อได้รับสินค้า'.$splitNote),
             default => redirect()->route('checkout.processing', $firstOrderId)
                 ->with('success', 'สร้างคำสั่งซื้อแล้ว กรุณาสแกน QR เพื่อชำระเงิน'.$splitNote),
         };
@@ -364,9 +362,18 @@ class CheckoutController extends Controller
                 ->with(EkycGate::FLASH_KEY, true);
         }
 
-        // 🛵 (2026-09-26) กระเป๋าเงิน / พร้อมเพย์ / เก็บเงินปลายทาง → เส้นทางเดียวกับแอป (ไรเดอร์ + คูปอง + แยกออเดอร์ตามร้าน)
+        // 🛵 (2026-09-26) กระเป๋าเงิน / พร้อมเพย์ / TPIX → เส้นทางเดียวกับแอป (ไรเดอร์ + คูปอง + แยกออเดอร์ตามร้าน)
         //    บัตรเครดิต / โอนธนาคาร ยังใช้เส้นทางเดิมด้านล่าง (ส่งพัสดุเท่านั้น ไม่มีคูปอง)
         $normalizedMethod = PaymentMethod::normalize((string) $request->input('payment_method', ''));
+
+        // 🚫 (2026-12-17) ยกเลิกเก็บเงินปลายทางทุกช่องทาง — ผู้ซื้อต้องเติมเงินเข้ากระเป๋าก่อนสั่ง
+        if ($normalizedMethod === PaymentMethod::COD) {
+            return redirect()->route('checkout.index')
+                ->withInput($request->except(['idempotency_key']))
+                ->with('error', PaymentMethod::COD_DISABLED_MESSAGE)
+                ->with('checkout_error_code', ShopException::COD_NOT_AVAILABLE);
+        }
+
         if ($normalizedMethod !== null && in_array($normalizedMethod, PaymentMethod::APP_CHECKOUT_VALUES, true)) {
             return $this->processWithShopCheckout($request, $normalizedMethod);
         }
@@ -382,7 +389,7 @@ class CheckoutController extends Controller
         if ($request->input('delivery_method') === 'rider' || filled($request->input('coupon_code'))) {
             return redirect()->route('checkout.index')
                 ->withInput($request->except(['idempotency_key']))
-                ->with('error', 'ส่งด้วยไรเดอร์และคูปองส่วนลด ใช้ได้เมื่อชำระด้วยกระเป๋าเงิน พร้อมเพย์ หรือเก็บเงินปลายทาง');
+                ->with('error', 'ส่งด้วยไรเดอร์และคูปองส่วนลด ใช้ได้เมื่อชำระด้วยกระเป๋าเงิน พร้อมเพย์ หรือ TPIX');
         }
 
         // ✅ ตรวจสอบว่ามีสินค้าที่ต้องส่งหรือไม่
@@ -391,9 +398,9 @@ class CheckoutController extends Controller
         });
 
         // ✅ Validation: shipping_address_id required เฉพาะเมื่อมีสินค้าที่ต้องส่ง
-        // 💳 (2026-09-25) G7: รับ cash_on_delivery จากฟอร์มเดิมได้ แต่บันทึกเป็น 'cod' (enum ของ orders)
+        // 🚫 (2026-12-17) ไม่รับ cod / cash_on_delivery อีกแล้ว (ถูกปฏิเสธตั้งแต่ต้นเมธอด — กันซ้ำที่ validator อีกชั้น)
         $validationRules = [
-            'payment_method' => 'required|in:wallet,promptpay,bank_transfer,credit_card,cash_on_delivery,cod,paysolutions',
+            'payment_method' => 'required|in:wallet,promptpay,bank_transfer,credit_card,paysolutions',
             'customer_notes' => 'nullable|string|max:1000',
             'expected_total' => 'nullable|numeric|min:0|max:99999999',
         ];
@@ -574,12 +581,7 @@ class CheckoutController extends Controller
                 $order->forceFill(['live_session_id' => array_values($liveMap['sessions'])[0]])->save();
             }
 
-            // COD: ร้านส่งของก่อนได้เงิน → จองสต็อกทันที (ยกเลิกแล้วคืนสต็อกให้ — Order::cancel)
-            if ($paymentMethod === PaymentMethod::COD) {
-                $order->deductStockOnce(true);
-            }
-
-            // Create payment transaction (COD ใช้ provider ชื่อ cash_on_delivery)
+            // Create payment transaction
             $paymentTransaction = $this->paymentService->createOrderPayment(
                 $order,
                 PaymentMethod::providerKey($paymentMethod)

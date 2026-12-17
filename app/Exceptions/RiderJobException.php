@@ -60,6 +60,9 @@ class RiderJobException extends RuntimeException
     /** ไรเดอร์รอบ 2: งานนี้ต้องสแกนส่งมอบ (ปุ่มส่งของแบบเดิมใช้ไม่ได้) */
     public const HANDOVER_REQUIRED = 'HANDOVER_REQUIRED';
 
+    /** (2026-12-17) งานนี้ต้องสแกน QR ที่ร้านเพื่อรับของ (ปุ่ม "รับของแล้ว" แบบเดิมใช้ไม่ได้) */
+    public const PICKUP_SCAN_REQUIRED = 'PICKUP_SCAN_REQUIRED';
+
     /** (2026-10-13) รับงาน/ทำงานส่งได้ผ่านแอปเท่านั้น — หน้าเว็บ/LINE ทำไม่ได้ */
     public const APP_ONLY = 'APP_ONLY';
 
@@ -267,6 +270,18 @@ class RiderJobException extends RuntimeException
         return new self(
             self::HANDOVER_REQUIRED,
             'งานนี้ต้องส่งมอบด้วยการสแกน QR กับผู้รับ กรุณาอัปเดตแอปไรเดอร์เป็นเวอร์ชันล่าสุดแล้วกด "ส่งมอบของ"',
+            409
+        );
+    }
+
+    /**
+     * งานที่ต้องสแกนรับของที่ร้าน เรียกปุ่ม "รับของแล้ว" แบบเดิม (แอปรุ่นเก่า) → 409
+     */
+    public static function pickupScanRequired(): self
+    {
+        return new self(
+            self::PICKUP_SCAN_REQUIRED,
+            'งานนี้ต้องสแกน QR ที่ร้านเพื่อรับของ กรุณาอัปเดตแอปไรเดอร์เป็นเวอร์ชันล่าสุดแล้วกด "สแกน QR ที่ร้าน"',
             409
         );
     }

@@ -57,7 +57,9 @@ export type RiderJobAction =
   | 'fail'
   | 'handover_scan'
   | 'arrival_photo'
-  | 'waited_photo';
+  | 'waited_photo'
+  /** สแกน QR/กรอกรหัสของร้านเพื่อรับของ (2026-12-17) — server ตัด picked_up ออกเมื่อบังคับสแกน */
+  | 'pickup_scan';
 
 export type RiderBlockCode =
   | 'SUSPENDED'
@@ -355,6 +357,11 @@ export interface RiderJobBuyer {
 
 export interface RiderJobDetail extends RiderJobSummary {
   description: string | null;
+  /**
+   * สแกนรับของที่ร้าน (2026-12-17) — required = ต้องสแกน QR ของร้าน (ไม่มีปุ่ม "รับของแล้ว")
+   * method = รับของด้วยวิธีไหน (qr | code | button | admin) · server รุ่นเก่าไม่ส่ง
+   */
+  pickup_scan?: { required: boolean; method: string | null; geofence_m: number | null };
   customer_live_location: { latitude: number; longitude: number; updated_at: string } | null;
   gps_active: boolean;
   release_count: number;

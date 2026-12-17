@@ -33,10 +33,10 @@ use Illuminate\Support\Str;
  *
  * ลำดับ:
  *  1. ล็อกกันกดซ้ำ (ต่อผู้ใช้) + Idempotency-Key (ส่งซ้ำได้ผลเดิม 10 นาที)
- *  2. ใน transaction เดียว: ล็อกตะกร้า → ล็อกสินค้า → ตรวจสินค้า/สต็อก/ที่อยู่/ไรเดอร์/COD/คูปอง
+ *  2. ใน transaction เดียว: ล็อกตะกร้า → ล็อกสินค้า → ตรวจสินค้า/สต็อก/ที่อยู่/ไรเดอร์/คูปอง
  *     → สร้างออเดอร์แยกตามร้าน (order_items ใช้ PricingEngine::itemSnapshot = GP ณ เวลาซื้อ)
  *     → wallet: ตัดสต็อก + หักเงิน (WalletService::deductForService, ล็อกวอลเลต) + ตั้งจ่ายแล้ว
- *     → cod: ตัดสต็อก (จองของให้ร้านส่ง) สถานะรอร้านยืนยัน
+ *     → cod: 🚫 ปฏิเสธตั้งแต่ต้น (2026-12-17 ยกเลิกเก็บเงินปลายทาง — ต้องเติมเงินเข้ากระเป๋าก่อน)
  *     → promptpay: ยังไม่ตัดสต็อก (ตัดตอนระบบยืนยันเงินเข้า) สถานะรอชำระ
  *     → บันทึกการใช้คูปอง → ล้างตะกร้า
  *  3. หลัง commit: promptpay สร้าง QR ผ่าน PaymentService (ระบบ SMS Checker ยืนยันเงินเข้าเอง) · แจ้งร้าน/ผู้ซื้อ
@@ -84,18 +84,18 @@ class ShopCheckoutService
         $this->source = ($input['source'] ?? null) === 'web' ? 'web' : 'mobile_app';
 
         $paymentMethod = PaymentMethod::normalize((string) ($input['payment_method'] ?? ''));
+
+        // 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางอีกแล้ว ไม่ว่าแอดมินตั้งค่าไว้อย่างไร — ผู้ซื้อต้องเติมเงินเข้ากระเป๋าก่อน
+        if ($paymentMethod === PaymentMethod::COD) {
+            throw ShopException::make(ShopException::COD_NOT_AVAILABLE, PaymentMethod::COD_DISABLED_MESSAGE, 422);
+        }
+
         if (! in_array($paymentMethod, PaymentMethod::APP_CHECKOUT_VALUES, true)) {
             throw ShopException::make(ShopException::PAYMENT_METHOD_UNAVAILABLE, 'วิธีชำระเงินนี้ยังไม่รองรับในแอป', 422);
         }
 
         $deliveryMethod = ($input['delivery_method'] ?? 'parcel') === 'rider' ? 'rider' : 'parcel';
         $input['preferred_rider_id'] = $this->preferredRiderFor($user, $input, $deliveryMethod); // ไรเดอร์รอบ 2: ล็อกเรียกไรเดอร์
-
-        // ไรเดอร์รอบ 2: ส่งด้วยไรเดอร์ต้องจ่ายก่อน (เงินพักไว้จนส่งมอบ) เว้นแต่แอดมินเปิด rider.allow_cod
-        if ($paymentMethod === PaymentMethod::COD && $deliveryMethod === 'rider'
-            && ! app(\App\Services\DeliveryFeeCalculator::class)->boolSetting('rider.allow_cod')) {
-            throw ShopException::make(ShopException::COD_NOT_AVAILABLE, 'ส่งด้วยไรเดอร์ต้องชำระก่อน เงินพักไว้ปลอดภัยจนคุณได้รับของ', 422);
-        }
 
         // 🔁 (2026-11-28) Idempotency-Key: cache = ทางลัด · ตาราง shop_checkout_idempotency_keys = ตัวจริง
         //    (แถวถูกเขียนใน transaction เดียวกับออเดอร์ — cache หาย/หมดอายุ ส่งซ้ำก็ได้ออเดอร์เดิม ไม่ตัดเงินซ้ำ)
@@ -274,17 +274,6 @@ class ShopCheckoutService
                     ['store_id' => $group['store_id']]
                 );
             }
-
-            if ($paymentMethod === PaymentMethod::COD && ! ($deliveryMethod === 'rider' && $group['cod']['available'])) {
-                throw ShopException::make(
-                    ShopException::COD_NOT_AVAILABLE,
-                    $deliveryMethod === 'rider'
-                        ? "ร้าน {$group['store_name']}: ".($group['cod']['reason'] ?? 'เก็บเงินปลายทางไม่ได้')
-                        : 'เก็บเงินปลายทางใช้ได้เมื่อเลือกส่งด้วยไรเดอร์เท่านั้น',
-                    422,
-                    ['store_id' => $group['store_id']]
-                );
-            }
         }
 
         // 5) คูปอง (ตรวจกับตาราง coupons จริง)
@@ -294,7 +283,6 @@ class ShopCheckoutService
             $coupon = $this->coupons->evaluate($couponModel, $groups);
             // ไรเดอร์รอบ 2 (C1): คูปองร้านลดรายได้ร้าน → จำกัดค่าส่งที่ร้านออก/โบนัสใหม่ (ค่าที่ล็อกบนออเดอร์ = ที่จำกัดแล้ว)
             $groups = $this->carts->applyCouponToRiderCosts($groups, $coupon);
-            $this->assertCodStillAvailable($groups, $paymentMethod);
         }
 
         // 6) ยอดรวมแต่ละร้าน
@@ -402,9 +390,6 @@ class ShopCheckoutService
                 $order->deductStockOnce(true);
                 $this->chargeWallet($wallet, $order);
                 $wallet = Wallet::whereKey($wallet->id)->lockForUpdate()->first();
-            } elseif ($paymentMethod === PaymentMethod::COD) {
-                // จองสต็อกให้ร้านส่งของ (ยกเลิก → คืนสต็อก)
-                $order->deductStockOnce(true);
             }
 
             $orders[] = $order;
@@ -567,31 +552,6 @@ class ShopCheckoutService
         $order->save();
 
         return $order;
-    }
-
-    /**
-     * ไรเดอร์รอบ 2 (C1): ค่าส่งของผู้ซื้ออาจสูงขึ้นหลังจำกัดค่าส่งที่ร้านออก → ตรวจวงเงิน COD ซ้ำ
-     *
-     * @param  array<int, array<string, mixed>>  $groups
-     *
-     * @throws ShopException COD_NOT_AVAILABLE
-     */
-    private function assertCodStillAvailable(array $groups, string $paymentMethod): void
-    {
-        if ($paymentMethod !== PaymentMethod::COD) {
-            return;
-        }
-
-        foreach ($groups as $group) {
-            if (($group['delivery_method'] ?? null) === 'rider' && empty($group['cod']['available'])) {
-                throw ShopException::make(
-                    ShopException::COD_NOT_AVAILABLE,
-                    "ร้าน {$group['store_name']}: ".($group['cod']['reason'] ?? 'เก็บเงินปลายทางไม่ได้'),
-                    422,
-                    ['store_id' => $group['store_id']]
-                );
-            }
-        }
     }
 
     /**

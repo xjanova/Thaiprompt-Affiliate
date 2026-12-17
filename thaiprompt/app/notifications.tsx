@@ -43,6 +43,10 @@ const TYPE_LOOK: Record<string, { icon: IconName; tone: MenuTone }> = {
   promotion: { icon: 'gift', tone: 'warning' },
   system: { icon: 'gear-six', tone: 'navy' },
   ticket: { icon: 'chat-circle-dots', tone: 'info' },
+  // ลูกค้าได้เงินคืน → คอมมิชชัน/รายได้ร้านของออเดอร์นั้นถูกยกเลิกหรือหักคืน
+  mlm_commission_reversed: { icon: 'arrow-counter-clockwise', tone: 'warning' },
+  seller_earning_reversed: { icon: 'arrow-counter-clockwise', tone: 'warning' },
+  live_started: { icon: 'broadcast', tone: 'danger' },
 };
 
 type Filter = 'all' | 'unread';
