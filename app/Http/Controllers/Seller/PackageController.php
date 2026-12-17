@@ -35,7 +35,12 @@ class PackageController extends Controller
             ->ordered()
             ->get();
 
-        return view('seller.packages.index', compact('packages', 'store'));
+        // ร้านกดยกเลิกการต่ออายุไว้แล้วหรือยัง (หน้าแสดง "ใช้ได้ถึง..." แทนปุ่มยกเลิก)
+        $renewalCancelled = $store
+            ? $this->subscriptions->currentPaidSubscription($store)?->cancelled_at !== null
+            : false;
+
+        return view('seller.packages.index', compact('packages', 'store', 'renewalCancelled'));
     }
 
     /**
@@ -155,30 +160,16 @@ class PackageController extends Controller
             return redirect()->route('seller.onboarding.index')->with('error', 'กรุณาตั้งค่าร้านค้าของคุณก่อน');
         }
 
-        $subscription = VendorSubscription::where('store_id', $store->id)
-            ->where('status', 'active')
-            ->latest()
-            ->first();
+        // ยกเลิก = หยุดต่ออายุ: ร้านจ่ายรอบนี้แล้ว ใช้ต่อได้ถึงวันหมดอายุ แล้วระบบปรับกลับแพ็กเกจฟรีให้
+        $reason = $request->input('reason');
+        $result = $this->subscriptions->cancelAtPeriodEnd($store, is_string($reason) ? $reason : null);
 
-        // ร้านที่ใช้แพ็กเกจฟรี (activateFree) ไม่มีแถว subscription → เดิมตอบ 404
-        if (! $subscription) {
-            return redirect()->back()
-                ->with('error', 'ร้านของคุณไม่มีแพ็กเกจแบบชำระเงินที่ใช้งานอยู่ จึงไม่มีแพ็กเกจให้ยกเลิก');
+        if (! $result['ok']) {
+            return redirect()->back()->with('error', $result['message']);
         }
-
-        $subscription->update([
-            'status' => 'cancelled',
-            'cancelled_at' => now(),
-            'cancellation_reason' => $request->reason,
-            'auto_renew' => false,
-        ]);
-
-        $store->update([
-            'subscription_status' => 'cancelled',
-        ]);
 
         return redirect()
             ->route('seller.dashboard')
-            ->with('success', 'ยกเลิกแพ็คเกจสำเร็จ');
+            ->with('success', $result['message']);
     }
 }

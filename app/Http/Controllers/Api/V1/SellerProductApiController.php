@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\Concerns\SellerAppResponses;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\Seller\ProductLimitGuard;
 use App\Services\Seller\SellerPanelGate;
 use App\Services\Seller\SellerProductService;
 use App\Services\Shop\ShopPresenter;
@@ -48,6 +49,7 @@ class SellerProductApiController extends Controller
     public function __construct(
         private readonly SellerPanelGate $gate,
         private readonly SellerProductService $products,
+        private readonly ProductLimitGuard $productLimit,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -171,6 +173,14 @@ class SellerProductApiController extends Controller
             // เช็คซ้ำหลังได้ล็อก (อีกคำขอเพิ่งบันทึกเสร็จระหว่างรอ)
             if ($cacheKey && ($replayed = $this->replay($user, $cacheKey))) {
                 return $replayed;
+            }
+
+            // 💎 จำนวนสินค้าสูงสุดตามแพ็กเกจร้าน (เช็คหลังกันกดซ้ำ — คำขอเดิมที่บันทึกไปแล้วยังได้ผลเดิม)
+            if ($blocked = $this->productLimit->check($user)) {
+                return $this->fail('PRODUCT_LIMIT_REACHED', $blocked['message'], 422, [
+                    'limit' => $blocked['limit'],
+                    'count' => $blocked['count'],
+                ]);
             }
 
             $main = $request->file('main_image');

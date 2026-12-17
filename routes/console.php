@@ -959,6 +959,15 @@ Schedule::command('fresh-market:close-stale-shops --limit=200')
     ->name('fresh-market-close-stale-shops')
     ->runInBackground();
 
+// 💎 แพ็กเกจร้านค้า: ร้านที่แพ็กเกจเสียเงินหมดอายุ → กลับเป็นแพ็กเกจฟรี (อัตรา GP ของแพ็กเกจฟรี)
+//    ร้านที่กดยกเลิกการต่ออายุไว้ก็จบรอบที่นี่ · รันซ้ำได้ (ล็อกแถวร้านแล้วเช็คซ้ำ)
+Schedule::command('seller:expire-packages --limit=200')
+    ->hourly()
+    ->withoutOverlapping(30)
+    ->onOneServer()
+    ->name('seller-expire-packages')
+    ->runInBackground();
+
 // ════════════════════════════════════════════════════════════════
 // 🏍️ (2026-09-25) ระบบไรเดอร์: กระจายงาน / ไรเดอร์ผี / GPS หาย / ลบตำแหน่งเก่า
 // ════════════════════════════════════════════════════════════════
