@@ -68,7 +68,12 @@
         $odSteps[] = ['icon' => 'wallet', 'title' => $order->paid_at ? 'ชำระเงินแล้ว' : 'รอชำระเงิน', 'time' => $odFmt($order->paid_at), 'done' => (bool) $order->paid_at, 'sub' => $order->payment_reference ? 'อ้างอิง: '.$order->payment_reference : null];
     }
     $odSteps[] = ['icon' => 'store', 'title' => 'ร้านกำลังเตรียมสินค้า', 'time' => $odIsPrepared ? $odFmt($odProcessingAt) : null, 'done' => $odIsPrepared];
-    if ($order->isRiderDelivery()) {
+    // 🏪 รับที่ร้าน: ที่อยู่ร้าน + รหัสรับของ (ShopPresenter ส่งรหัสเฉพาะเจ้าของออเดอร์ที่จ่ายแล้ว ยังไม่รับของ)
+    $odPickup = \App\Services\Shop\ShopPresenter::buyerPickup($order);
+    if ($odPickup !== null) {
+        $odSteps[] = ['icon' => 'store', 'title' => $order->pickup_ready_at ? 'พร้อมให้รับที่ร้านแล้ว' : 'รอร้านแจ้งว่าพร้อมให้รับ', 'time' => $odFmt($order->pickup_ready_at), 'done' => (bool) $order->pickup_ready_at];
+        $odSteps[] = ['icon' => 'home', 'title' => 'รับสินค้าที่ร้านแล้ว', 'time' => $odFmt($order->store_picked_up_at), 'done' => (bool) $order->store_picked_up_at];
+    } elseif ($order->isRiderDelivery()) {
         $odRiderStarted = $odJob && in_array($odJob->status, ['picked_up', 'delivering', 'awaiting_release', 'delivered', 'completed'], true);
         $odSteps[] = ['icon' => 'scooter', 'title' => $odRider['status_label'] ?? 'รอร้านเรียกไรเดอร์', 'time' => $odJob ? $odFmt($odJob->accepted_at) : null, 'done' => $odRiderStarted, 'now' => $odLive];
     } else {
@@ -78,7 +83,9 @@
             $odSteps[] = ['icon' => 'pin', 'title' => $u->title ?: ($odTransitLabels[$u->status] ?? $u->status), 'time' => $odFmt($u->tracked_at), 'done' => true, 'sub' => trim(($u->description ?? '').' '.($u->location ? '· '.$u->location : '')) ?: null, 'small' => true];
         }
     }
-    $odSteps[] = ['icon' => 'home', 'title' => 'ส่งถึงแล้ว', 'time' => $odFmt($order->delivered_at), 'done' => (bool) $order->delivered_at];
+    if ($odPickup === null) {
+        $odSteps[] = ['icon' => 'home', 'title' => 'ส่งถึงแล้ว', 'time' => $odFmt($order->delivered_at), 'done' => (bool) $order->delivered_at];
+    }
     $odSteps[] = ['icon' => 'award', 'title' => 'สำเร็จ', 'time' => $order->status === 'completed' ? $odFmt($order->completed_at ?? $order->updated_at) : null, 'done' => $order->status === 'completed'];
 
     $odPill = match ((string) $order->status) {
@@ -107,6 +114,9 @@
                 @if($order->isRiderDelivery())
                     <span class="nvm-pill nvm-pill--glass"><svg class="nvm-ico"><use href="#nvm-i-scooter"/></svg>ส่งด่วนด้วยไรเดอร์</span>
                 @endif
+                @if($order->isStorePickup())
+                    <span class="nvm-pill nvm-pill--glass"><svg class="nvm-ico"><use href="#nvm-i-store"/></svg>รับที่ร้าน</span>
+                @endif
             </div>
             <div class="nvm-os-ph-amt">
                 <small>ยอดรวมทั้งหมด</small>
@@ -121,6 +131,38 @@
 
 <div class="nvm-split">
     <div class="nvm-stack">
+
+        {{-- ── 🏪 รับที่ร้าน ── --}}
+        @if($odPickup)
+            <section class="nvm-card nvm-box" aria-labelledby="nvm-os-od-pk-h">
+                <div class="nvm-sec-h"><div><small class="nvm-latin">Store pickup</small><h2 id="nvm-os-od-pk-h">รับสินค้าที่ร้าน</h2></div></div>
+                <div class="nvm-os-who">
+                    <span class="nvm-os-who__av"><svg class="nvm-ico"><use href="#nvm-i-store"/></svg></span>
+                    <div class="nvm-os-who__t">
+                        <b>{{ $odPickup['status_label'] }}</b>
+                        @if(! empty($odPickup['point']))
+                            <small>{{ $odPickup['point']['store_name'] }} · {{ $odPickup['point']['address'] }}</small>
+                        @endif
+                    </div>
+                </div>
+                @if(! empty($odPickup['code']))
+                    <div class="nvm-gap-t" style="text-align:center;">
+                        <small>ยื่นรหัสนี้ให้ร้านตอนรับของ (เปิดในแอปเพื่อแสดง QR ให้ร้านสแกนได้)</small>
+                        <div class="nvm-num nvm-foil" style="font-size:40px; font-weight:800; letter-spacing:10px; margin-top:6px;">{{ $odPickup['code'] }}</div>
+                        <small>ห้ามบอกรหัสนี้ก่อนได้รับสินค้าครบ</small>
+                    </div>
+                @endif
+                @if(! empty($odPickup['point']) && $odPickup['point']['latitude'])
+                    <div class="nvm-os-acts nvm-gap-t">
+                        <a class="nvm-btn nvm-btn--gold nvm-btn--sm" target="_blank" rel="noopener"
+                           href="https://www.google.com/maps/search/?api=1&query={{ $odPickup['point']['latitude'] }},{{ $odPickup['point']['longitude'] }}"><svg class="nvm-ico"><use href="#nvm-i-pin"/></svg>แผนที่ไปร้าน</a>
+                        @if(! empty($odPickup['point']['phone']))
+                            <a class="nvm-btn nvm-btn--line nvm-btn--sm" href="tel:{{ preg_replace('/[^0-9+]/', '', (string) $odPickup['point']['phone']) }}"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg>โทรหาร้าน</a>
+                        @endif
+                    </div>
+                @endif
+            </section>
+        @endif
 
         {{-- ── ไรเดอร์ (ส่งด่วน) ── --}}
         @if($odRider)

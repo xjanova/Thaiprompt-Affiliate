@@ -40,6 +40,12 @@ class ShopException extends RuntimeException
 
     public const RIDER_NOT_AVAILABLE = 'RIDER_NOT_AVAILABLE';
 
+    /** 🏪 ร้านไม่เปิดให้รับสินค้าที่ร้าน */
+    public const STORE_PICKUP_NOT_AVAILABLE = 'STORE_PICKUP_NOT_AVAILABLE';
+
+    /** 🏪 รหัสรับของที่ร้านไม่ถูกต้อง / ถูกล็อกเพราะกรอกผิดหลายครั้ง */
+    public const PICKUP_CODE_INVALID = 'PICKUP_CODE_INVALID';
+
     public const COD_NOT_AVAILABLE = 'COD_NOT_AVAILABLE';
 
     public const PAYMENT_METHOD_UNAVAILABLE = 'PAYMENT_METHOD_UNAVAILABLE';

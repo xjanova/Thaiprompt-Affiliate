@@ -37,6 +37,7 @@ class SellerStoreSettingsService
         'minimum_order_amount', 'shipping_fee', 'free_shipping_threshold',
         'enable_cod', 'enable_reviews',
         'rider_delivery_enabled', 'pickup_address', 'pickup_latitude', 'pickup_longitude',
+        'store_pickup_enabled',  // 🏪 รับที่ร้าน
         'vat_registered',
         // 🕘 (2026-11-19) พักร้าน + เวลาเปิด-ปิด
         'accepting_orders', 'opening_hours', 'closed_message',
@@ -72,6 +73,7 @@ class SellerStoreSettingsService
             'enable_cod' => 'sometimes|boolean',
             'enable_reviews' => 'sometimes|boolean',
             'rider_delivery_enabled' => 'sometimes|boolean',
+            'store_pickup_enabled' => 'sometimes|boolean',
             'pickup_address' => 'sometimes|nullable|string|max:500',
             'pickup_latitude' => 'sometimes|nullable|numeric|between:-90,90|required_with:pickup_longitude',
             'pickup_longitude' => 'sometimes|nullable|numeric|between:-180,180|required_with:pickup_latitude',
@@ -166,6 +168,14 @@ class SellerStoreSettingsService
             $errors['pickup_latitude'] = 'เปิดส่งด้วยไรเดอร์ต้องปักหมุดจุดรับของก่อน';
         }
 
+        // 🏪 เปิดรับที่ร้าน → ลูกค้าต้องรู้ว่าร้านอยู่ไหน (ใช้หมุดจุดรับของเดียวกับไรเดอร์)
+        $pickupOn = array_key_exists('store_pickup_enabled', $data)
+            ? (bool) $data['store_pickup_enabled']
+            : (bool) $store->store_pickup_enabled;
+        if ($pickupOn && (! is_numeric($lat) || ! is_numeric($lng))) {
+            $errors['store_pickup_enabled'] = 'เปิดให้ลูกค้ามารับที่ร้านต้องปักหมุดจุดรับของก่อน';
+        }
+
         $vatOn = array_key_exists('vat_registered', $data) ? (bool) $data['vat_registered'] : (bool) $store->vat_registered;
         // ตรวจเฉพาะเมื่อส่งสถานะ VAT หรือเลขภาษีมา (ไม่บล็อกการแก้ช่องอื่นของร้านที่ข้อมูลเก่าไม่ครบ)
         if ($vatOn && (array_key_exists('vat_registered', $data) || array_key_exists('tax_id', $data))) {
@@ -194,7 +204,7 @@ class SellerStoreSettingsService
             $data['closed_message'] = trim($data['closed_message']) === '' ? null : trim($data['closed_message']);
         }
 
-        foreach (['enable_cod', 'enable_reviews', 'rider_delivery_enabled', 'vat_registered', 'accepting_orders'] as $flag) {
+        foreach (['enable_cod', 'enable_reviews', 'rider_delivery_enabled', 'store_pickup_enabled', 'vat_registered', 'accepting_orders'] as $flag) {
             if (array_key_exists($flag, $data)) {
                 $data[$flag] = (bool) $data[$flag];
             }
@@ -323,6 +333,7 @@ class SellerStoreSettingsService
             'enable_cod' => (bool) $store->enable_cod,
             'enable_reviews' => (bool) $store->enable_reviews,
             'rider_delivery_enabled' => (bool) $store->rider_delivery_enabled,
+            'store_pickup_enabled' => (bool) $store->store_pickup_enabled,
             'pickup_address' => $store->pickup_address,
             'pickup_latitude' => $store->pickup_latitude !== null ? (float) $store->pickup_latitude : null,
             'pickup_longitude' => $store->pickup_longitude !== null ? (float) $store->pickup_longitude : null,

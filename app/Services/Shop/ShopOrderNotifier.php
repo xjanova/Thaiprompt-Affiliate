@@ -139,6 +139,7 @@ class ShopOrderNotifier
                     "คำสั่งซื้อ #{$order->order_number} ยอด ".$this->money($order->total_amount).' บาท'
                         .' · '.PaymentMethod::labelTh($order->payment_method)
                         .($order->isRiderDelivery() ? ' · ส่งด้วยไรเดอร์' : '')
+                        .($order->isStorePickup() ? ' · ลูกค้ามารับที่ร้าน' : '')
                         .' กรุณายืนยันและเตรียมสินค้า',
                 ],
             };
@@ -182,7 +183,7 @@ class ShopOrderNotifier
     /**
      * แจ้งผู้ซื้อตามเหตุการณ์
      *
-     * @param  string  $event  paid | processing | shipped | delivered | cancelled | refunded
+     * @param  string  $event  paid | processing | shipped | delivered | cancelled | refunded | ready_for_pickup | picked_up
      */
     public function notifyBuyer(Order $order, string $event): void
     {
@@ -201,6 +202,9 @@ class ShopOrderNotifier
                     ? "คำสั่งซื้อ #{$no} จัดส่งแล้ว เลขพัสดุ {$order->tracking_number}"
                     : "คำสั่งซื้อ #{$no} ออกจากร้านแล้ว กำลังนำส่ง"],
                 'delivered' => ['สินค้าส่งถึงแล้ว', "คำสั่งซื้อ #{$no} ส่งถึงแล้ว กดยืนยันรับสินค้าและรีวิวได้ในแอป"],
+                // 🏪 รับที่ร้าน
+                'ready_for_pickup' => ['สินค้าพร้อมให้รับที่ร้านแล้ว', "คำสั่งซื้อ #{$no} พร้อมแล้ว ไปที่ร้านแล้วเปิดรหัสรับของในแอปให้ร้านสแกน"],
+                'picked_up' => ['รับสินค้าที่ร้านเรียบร้อย', "คำสั่งซื้อ #{$no} รับสินค้าแล้ว ขอบคุณที่อุดหนุน รีวิวสินค้าได้ในแอป"],
                 'cancelled' => ['คำสั่งซื้อถูกยกเลิก', "คำสั่งซื้อ #{$no} ถูกยกเลิก".($order->cancellation_reason ? ": {$order->cancellation_reason}" : '')],
                 'refunded' => ['คืนเงินแล้ว', "คำสั่งซื้อ #{$no} ถูกยกเลิกและคืนเงิน ".$this->money($order->total_amount).' บาทเข้ากระเป๋าเงินแล้ว'],
                 default => [null, null],

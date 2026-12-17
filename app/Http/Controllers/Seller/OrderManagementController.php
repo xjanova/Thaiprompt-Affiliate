@@ -120,8 +120,11 @@ class OrderManagementController extends Controller
             'shipping_provider_id' => 'nullable|integer|exists:shipping_providers,id',
             'estimated_delivery_at' => 'nullable|date|after_or_equal:today',
             'reason' => 'required_if:action,cancel|nullable|string|max:500',
+            // 🏪 รับที่ร้าน: รหัส 6 หลักของลูกค้า
+            'code' => 'required_if:action,pickup_complete|nullable|string|max:64',
         ], [
             'action.in' => 'คำสั่งไม่ถูกต้อง',
+            'code.required_if' => 'กรุณากรอกรหัสรับของ 6 หลักของลูกค้า',
             'tracking_number.required_if' => 'กรุณากรอกหมายเลขพัสดุ',
             'shipping_provider_id.exists' => 'ไม่พบบริษัทขนส่งที่เลือก',
             'reason.required_if' => 'กรุณาระบุเหตุผลในการยกเลิก',
@@ -131,7 +134,7 @@ class OrderManagementController extends Controller
 
         try {
             $this->sellerOrders->perform($order, $request->user(), (string) $request->input('action'), $request->only([
-                'tracking_number', 'shipping_provider_id', 'estimated_delivery_at', 'reason',
+                'tracking_number', 'shipping_provider_id', 'estimated_delivery_at', 'reason', 'code',
             ]));
         } catch (ShopException $e) {
             return back()->with('error', $e->getMessage());
@@ -150,6 +153,8 @@ class OrderManagementController extends Controller
             'request_rider' => 'เรียกไรเดอร์แล้ว ระบบกำลังหาไรเดอร์ใกล้ร้าน',
             'ship' => 'บันทึกเลขพัสดุและเปลี่ยนสถานะเป็นจัดส่งแล้ว',
             'deliver' => 'ยืนยันส่งถึงแล้ว',
+            'pickup_ready' => 'แจ้งลูกค้าว่าสินค้าพร้อมให้รับแล้ว',
+            'pickup_complete' => 'ส่งมอบสินค้าที่ร้านสำเร็จ เงินเข้ากระเป๋าร้านแล้ว',
             'cancel' => 'ยกเลิกคำสั่งซื้อแล้ว',
             default => 'ดำเนินการแล้ว',
         });

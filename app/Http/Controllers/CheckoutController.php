@@ -158,7 +158,7 @@ class CheckoutController extends Controller
     {
         $validated = $request->validate([
             'address_id' => ['nullable', 'integer'],
-            'delivery_method' => ['nullable', 'in:parcel,rider'],
+            'delivery_method' => ['nullable', 'in:parcel,rider,pickup'],
             'coupon_code' => ['nullable', 'string', 'max:50'],
         ]);
 
@@ -245,7 +245,7 @@ class CheckoutController extends Controller
                 app(WebCartLines::class)->forUser($user),
                 [
                     'address_id' => is_numeric($opts['address_id'] ?? null) ? (int) $opts['address_id'] : null,
-                    'delivery_method' => ($opts['delivery_method'] ?? 'parcel') === 'rider' ? 'rider' : 'parcel',
+                    'delivery_method' => \App\Models\Order::normalizeDeliveryMethod($opts['delivery_method'] ?? null),
                     'coupon_code' => is_string($opts['coupon_code'] ?? null) ? trim($opts['coupon_code']) : null,
                 ]
             );
@@ -270,7 +270,7 @@ class CheckoutController extends Controller
     {
         $validated = $request->validate([
             'shipping_address_id' => ['nullable', 'integer'],
-            'delivery_method' => ['nullable', 'in:parcel,rider'],
+            'delivery_method' => ['nullable', 'in:parcel,rider,pickup'],
             'coupon_code' => ['nullable', 'string', 'max:50'],
             'customer_notes' => ['nullable', 'string', 'max:500'],
             'idempotency_key' => ['nullable', 'string', 'max:100'],
@@ -386,10 +386,10 @@ class CheckoutController extends Controller
             return redirect()->route('cart.index')->with('error', 'ตะกร้าสินค้าของคุณว่างเปล่า');
         }
 
-        if ($request->input('delivery_method') === 'rider' || filled($request->input('coupon_code'))) {
+        if (in_array($request->input('delivery_method'), ['rider', 'pickup'], true) || filled($request->input('coupon_code'))) {
             return redirect()->route('checkout.index')
                 ->withInput($request->except(['idempotency_key']))
-                ->with('error', 'ส่งด้วยไรเดอร์และคูปองส่วนลด ใช้ได้เมื่อชำระด้วยกระเป๋าเงิน พร้อมเพย์ หรือ TPIX');
+                ->with('error', 'ส่งด้วยไรเดอร์ รับที่ร้าน และคูปองส่วนลด ใช้ได้เมื่อชำระด้วยกระเป๋าเงิน พร้อมเพย์ หรือ TPIX');
         }
 
         // ✅ ตรวจสอบว่ามีสินค้าที่ต้องส่งหรือไม่

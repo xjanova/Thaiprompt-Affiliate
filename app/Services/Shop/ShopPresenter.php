@@ -340,6 +340,86 @@ class ShopPresenter
     }
 
     /**
+     * 🏪 ข้อมูลรับที่ร้านสำหรับผู้ซื้อ
+     *
+     * code / qr_payload ส่งเฉพาะ: ผู้ที่ล็อกอินเป็นเจ้าของออเดอร์ + จ่ายเงินแล้ว + ยังไม่ได้รับของ/ยกเลิก
+     * qr_payload = "tp-pickup:{order_id}:{code}" — แอปร้านสแกนแล้วส่งข้อความนี้ทั้งก้อนเป็น code ได้เลย
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function buyerPickup(Order $order): ?array
+    {
+        if (! $order->isStorePickup()) {
+            return null;
+        }
+
+        $store = $order->resolveStore();
+        $open = $order->isPaid() && $order->store_picked_up_at === null
+            && ! in_array($order->status, Order::TERMINAL_STATUSES, true);
+        $showCode = $open && (int) auth()->id() === (int) $order->user_id && (string) $order->pickup_code !== '';
+
+        return [
+            'point' => $store ? $store->storePickupPoint() : null,
+            'status' => self::pickupStatus($order),
+            'status_label' => self::pickupStatusLabel($order),
+            'ready_at' => $order->pickup_ready_at?->toISOString(),
+            'picked_up_at' => $order->store_picked_up_at?->toISOString(),
+            'code' => $showCode ? (string) $order->pickup_code : null,
+            'qr_payload' => $showCode ? 'tp-pickup:'.$order->id.':'.$order->pickup_code : null,
+        ];
+    }
+
+    /**
+     * 🏪 ข้อมูลรับที่ร้านสำหรับร้าน (ไม่มีรหัสของผู้ซื้อเด็ดขาด)
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function sellerPickup(Order $order): ?array
+    {
+        if (! $order->isStorePickup()) {
+            return null;
+        }
+
+        return [
+            'status' => self::pickupStatus($order),
+            'status_label' => self::pickupStatusLabel($order),
+            'ready_at' => $order->pickup_ready_at?->toISOString(),
+            'picked_up_at' => $order->store_picked_up_at?->toISOString(),
+            // กรอกรหัสผิดครบ 5 ครั้ง → ล็อกถึงเวลานี้
+            'code_locked_until' => $order->pickup_code_locked_until?->isFuture() ? $order->pickup_code_locked_until->toISOString() : null,
+        ];
+    }
+
+    /**
+     * 🏪 สถานะรับที่ร้าน: awaiting_payment | preparing | ready | picked_up | cancelled
+     */
+    private static function pickupStatus(Order $order): string
+    {
+        if ($order->store_picked_up_at !== null) {
+            return 'picked_up';
+        }
+        if (in_array($order->status, ['cancelled', 'refunded'], true)) {
+            return 'cancelled';
+        }
+        if (! $order->isPaid()) {
+            return 'awaiting_payment';
+        }
+
+        return $order->pickup_ready_at !== null ? 'ready' : 'preparing';
+    }
+
+    private static function pickupStatusLabel(Order $order): string
+    {
+        return match (self::pickupStatus($order)) {
+            'picked_up' => 'รับสินค้าที่ร้านแล้ว',
+            'cancelled' => 'ยกเลิกแล้ว',
+            'awaiting_payment' => 'รอชำระเงิน',
+            'ready' => 'พร้อมให้รับที่ร้าน',
+            default => 'ร้านกำลังเตรียมสินค้า',
+        };
+    }
+
+    /**
      * ออเดอร์ฉบับเต็มสำหรับผู้ซื้อ
      *
      * @return array<string, mixed>
@@ -376,6 +456,8 @@ class ShopPresenter
             'shipping_provider' => $order->shipping_provider,
             'tracking_url' => $order->tracking_url,
             'rider' => self::riderSummary($order),
+            // 🏪 รับที่ร้าน: ที่อยู่ร้าน + รหัส/QR ที่ผู้ซื้อยื่นให้ร้าน (null = ไม่ได้เลือกรับที่ร้าน)
+            'pickup' => self::buyerPickup($order),
             'can_cancel' => $canCancel,
             // กติกาตัดเวลา (2026-10-13): ชื่อเดียวกับออเดอร์ตลาดสด — แอปแสดงปุ่ม + เหตุผล (หาไรเดอร์ไม่ได้เกินเวลา)
             'buyer_can_cancel' => $canCancel,

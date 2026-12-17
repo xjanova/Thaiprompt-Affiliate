@@ -6,6 +6,7 @@ use App\Exceptions\RiderJobException;
 use App\Exceptions\ShopException;
 use App\Models\Cart;
 use App\Models\CartItem;
+use App\Models\Order;
 use App\Models\Product;
 use App\Models\ShippingAddress;
 use App\Models\User;
@@ -415,12 +416,25 @@ class ShopCartService
             $parcelFee = round((float) ($this->shipping->calculateForCart($shippingItems)['total_shipping'] ?? 0), 2);
         }
 
-        $useRider = $deliveryMethod === 'rider' && $group['has_physical'];
+        // 🏪 รับที่ร้าน (คำนวณเสมอเพื่อให้แอปแสดงตัวเลือกได้) — ไม่มีค่าส่ง ผู้ซื้อไปรับเองตามที่อยู่ร้าน
+        $pickup = ['available' => false, 'reason' => null, 'point' => null];
+        if (! $group['has_physical']) {
+            $pickup['reason'] = 'สินค้าดิจิทัลไม่ต้องรับที่ร้าน';
+        } elseif (! $store || ! $store->canOfferStorePickup()) {
+            $pickup['reason'] = 'ร้านนี้ยังไม่เปิดให้รับสินค้าที่ร้าน';
+        } else {
+            $pickup['available'] = true;
+            $pickup['point'] = $store->storePickupPoint();
+        }
 
-        $group['delivery_method'] = $useRider ? 'rider' : 'parcel';
-        $group['shipping_fee'] = $useRider ? (float) ($rider['fee'] ?? 0) : $parcelFee;
+        $useRider = $deliveryMethod === Order::DELIVERY_RIDER && $group['has_physical'];
+        $usePickup = $deliveryMethod === Order::DELIVERY_PICKUP && $group['has_physical'];
+
+        $group['delivery_method'] = $useRider ? Order::DELIVERY_RIDER : ($usePickup ? Order::DELIVERY_PICKUP : Order::DELIVERY_PARCEL);
+        $group['shipping_fee'] = $useRider ? (float) ($rider['fee'] ?? 0) : ($usePickup ? 0.0 : $parcelFee);
         $group['parcel_fee'] = $parcelFee;
         $group['rider'] = $rider;
+        $group['pickup'] = $pickup;
         $group['cod'] = $this->codFor($group);
 
         return $group;
@@ -553,7 +567,7 @@ class ShopCartService
      */
     public function quoteLines(User $user, Collection $lines, array $opts = []): array
     {
-        $deliveryMethod = ($opts['delivery_method'] ?? 'parcel') === 'rider' ? 'rider' : 'parcel';
+        $deliveryMethod = Order::normalizeDeliveryMethod($opts['delivery_method'] ?? null);
 
         $address = null;
         if (! empty($opts['address_id'])) {
@@ -670,6 +684,8 @@ class ShopCartService
                 'vat' => $vat,
                 'total' => $total,
                 'rider' => $group['rider'],
+                // 🏪 รับที่ร้าน {available, reason, point: {store_name, address, latitude, longitude, phone}} · คีย์ใหม่ แอปรุ่นเก่าไม่อ่าน
+                'pickup' => $group['pickup'],
                 'cod' => $group['cod'],
                 // มีสินค้าที่ต้องจัดส่ง (ไม่ใช่ดิจิทัลล้วน) → แอปบังคับให้มีที่อยู่ที่ผู้ซื้อเลือกบนจอก่อนสั่ง
                 'has_physical' => (bool) $group['has_physical'],
@@ -723,6 +739,9 @@ class ShopCartService
                 'free_shipping_threshold' => $threshold,
                 'amount_to_free_shipping' => round(max(0.0, $threshold - $subtotal), 2),
                 'rider_available' => $groups !== [] && collect($groups)->every(fn ($g) => ! $g['has_physical'] || $g['rider']['available']),
+                // 🏪 ทุกร้านที่มีของต้องรับเปิดให้รับที่ร้าน (และมีของต้องรับอย่างน้อย 1 ร้าน)
+                'pickup_available' => collect($groups)->contains(fn ($g) => $g['has_physical'])
+                    && collect($groups)->every(fn ($g) => ! $g['has_physical'] || $g['pickup']['available']),
                 // 🚫 ยกเลิกเก็บเงินปลายทาง — คงคีย์ไว้ให้แอปรุ่นเก่า (ค่าเป็น false เสมอ)
                 'cod_available' => false,
             ],

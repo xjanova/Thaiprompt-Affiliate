@@ -128,7 +128,7 @@ class SellerOrderApiController extends Controller
 
     /**
      * POST /api/v1/seller/orders/{id}/action
-     * body: {action: confirm|request_rider|ship|deliver|cancel, tracking_number?, shipping_provider_id?, provider?, estimated_delivery_at?, reason?}
+     * body: {action: confirm|request_rider|ship|deliver|pickup_ready|pickup_complete|cancel, code? (pickup_complete), tracking_number?, shipping_provider_id?, provider?, estimated_delivery_at?, reason?}
      */
     public function action(Request $request, int $id): JsonResponse
     {
@@ -144,7 +144,10 @@ class SellerOrderApiController extends Controller
             'provider' => 'nullable|string|max:100',
             'estimated_delivery_at' => 'nullable|date|after_or_equal:today',
             'reason' => 'required_if:action,cancel|nullable|string|max:500',
+            // 🏪 รับที่ร้าน: ข้อความจาก QR ของผู้ซื้อ (tp-pickup:{order_id}:{code}) หรือรหัส 6 หลักที่พิมพ์เอง
+            'code' => 'required_if:action,pickup_complete|nullable|string|max:64',
         ], [
+            'code.required_if' => 'กรุณาสแกน QR หรือกรอกรหัสรับของ 6 หลักของลูกค้า',
             'action.required' => 'กรุณาระบุคำสั่ง',
             'action.in' => 'คำสั่งไม่ถูกต้อง',
             'tracking_number.required_if' => 'กรุณากรอกหมายเลขพัสดุ',
@@ -168,7 +171,7 @@ class SellerOrderApiController extends Controller
 
         try {
             $updated = $this->service->perform($order, $seller, (string) $request->input('action'), $request->only([
-                'tracking_number', 'shipping_provider_id', 'provider', 'estimated_delivery_at', 'reason',
+                'tracking_number', 'shipping_provider_id', 'provider', 'estimated_delivery_at', 'reason', 'code',
             ]));
 
             $fresh = $this->findForSeller((int) $seller->id, $updated->id) ?? $updated;
@@ -180,6 +183,8 @@ class SellerOrderApiController extends Controller
                     'request_rider' => 'เรียกไรเดอร์แล้ว ระบบกำลังหาไรเดอร์ใกล้ร้าน',
                     'ship' => 'บันทึกการจัดส่งแล้ว',
                     'deliver' => 'ยืนยันส่งถึงแล้ว',
+                    'pickup_ready' => 'แจ้งลูกค้าว่าสินค้าพร้อมให้รับแล้ว',
+                    'pickup_complete' => 'ส่งมอบสินค้าที่ร้านสำเร็จ เงินเข้ากระเป๋าร้านแล้ว',
                     'cancel' => 'ยกเลิกคำสั่งซื้อแล้ว',
                     default => 'ดำเนินการแล้ว',
                 },
@@ -736,6 +741,8 @@ class SellerOrderApiController extends Controller
                 'estimated_delivery_at' => $order->estimated_delivery_at?->toISOString(),
             ],
             'rider' => ShopPresenter::riderSummary($order),
+            // 🏪 รับที่ร้าน (ไม่มีรหัสของผู้ซื้อ — ร้านต้องได้จาก QR/การบอกของผู้ซื้อที่หน้าร้านเท่านั้น)
+            'pickup' => ShopPresenter::sellerPickup($order),
             'tracking_history' => $order->trackingHistory
                 ->filter(function (OrderTrackingHistory $h) use ($sellerId, $single) {
                     if ($single) {

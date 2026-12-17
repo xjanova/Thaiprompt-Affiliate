@@ -94,7 +94,7 @@ class ShopCheckoutService
             throw ShopException::make(ShopException::PAYMENT_METHOD_UNAVAILABLE, 'วิธีชำระเงินนี้ยังไม่รองรับในแอป', 422);
         }
 
-        $deliveryMethod = ($input['delivery_method'] ?? 'parcel') === 'rider' ? 'rider' : 'parcel';
+        $deliveryMethod = Order::normalizeDeliveryMethod($input['delivery_method'] ?? null);
         $input['preferred_rider_id'] = $this->preferredRiderFor($user, $input, $deliveryMethod); // ไรเดอร์รอบ 2: ล็อกเรียกไรเดอร์
 
         // 🔁 (2026-11-28) Idempotency-Key: cache = ทางลัด · ตาราง shop_checkout_idempotency_keys = ตัวจริง
@@ -227,10 +227,12 @@ class ShopCheckoutService
             $this->carts->assertStock($product, (int) $qtyByProduct[$item->product_id]);
         }
 
-        // 3) ที่อยู่จัดส่ง (บังคับเมื่อมีสินค้าที่ต้องส่ง)
+        // 3) ที่อยู่จัดส่ง (บังคับเมื่อมีสินค้าที่ต้องส่ง · 🏪 รับที่ร้าน = ไม่ต้องมีที่อยู่ ไม่บันทึกที่อยู่ลงออเดอร์)
         $hasPhysical = $lines->contains(fn (CartItem $item) => ! $item->product->is_virtual);
         $address = null;
-        if (! empty($input['address_id'])) {
+        if ($deliveryMethod === Order::DELIVERY_PICKUP) {
+            // ไม่ใช้ที่อยู่ — ไม่สร้างที่อยู่สำรองจากโปรไฟล์ด้วย
+        } elseif (! empty($input['address_id'])) {
             $address = ShippingAddress::where('user_id', $user->id)->find((int) $input['address_id']);
             if (! $address) {
                 throw ShopException::make(ShopException::ADDRESS_NOT_FOUND, 'ไม่พบที่อยู่จัดส่งนี้', 404);
@@ -239,7 +241,7 @@ class ShopCheckoutService
             // แอปรุ่นก่อนไม่ส่ง address_id (ใช้ที่อยู่ในโปรไฟล์) → ใช้ที่อยู่หลักของผู้ใช้ / สร้างจากโปรไฟล์
             $address = $this->fallbackAddress($user);
         }
-        if ($hasPhysical && ! $address) {
+        if ($hasPhysical && ! $address && $deliveryMethod !== Order::DELIVERY_PICKUP) {
             throw ShopException::make(ShopException::ADDRESS_REQUIRED, 'กรุณาเลือกที่อยู่จัดส่ง', 422);
         }
         if ($deliveryMethod === 'rider' && $hasPhysical && ! $address->hasLocation()) {
@@ -270,6 +272,16 @@ class ShopCheckoutService
                 throw ShopException::make(
                     ShopException::RIDER_NOT_AVAILABLE,
                     "ร้าน {$group['store_name']}: ".($group['rider']['reason'] ?? 'ส่งด้วยไรเดอร์ไม่ได้'),
+                    422,
+                    ['store_id' => $group['store_id']]
+                );
+            }
+
+            // 🏪 รับที่ร้าน: ทุกร้านในตะกร้าต้องเปิดให้รับที่ร้าน (ไม่งั้นผู้ซื้อต้องเลือกวิธีอื่น)
+            if ($deliveryMethod === Order::DELIVERY_PICKUP && $group['has_physical'] && empty($group['pickup']['available'])) {
+                throw ShopException::make(
+                    ShopException::STORE_PICKUP_NOT_AVAILABLE,
+                    "ร้าน {$group['store_name']}: ".($group['pickup']['reason'] ?? 'รับสินค้าที่ร้านไม่ได้'),
                     422,
                     ['store_id' => $group['store_id']]
                 );
@@ -482,6 +494,8 @@ class ShopCheckoutService
             'customer_notes' => $note !== null && trim($note) !== '' ? mb_substr(trim($note), 0, 500) : null,
             'cashback_amount' => 0,
             'cashback_processed' => false,
+            // 🏪 รับที่ร้าน: รหัส 6 หลักที่ผู้ซื้อยื่นให้ร้านตอนรับของ (เห็นเฉพาะผู้ซื้อ)
+            'pickup_code' => $group['delivery_method'] === Order::DELIVERY_PICKUP ? Order::newPickupCode() : null,
         ] + $this->deferredSettlementFields($group));
 
         $platformCommission = 0.0;
