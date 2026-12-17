@@ -29,7 +29,10 @@ class RequireTwoFactor
         }
 
         // Check if 2FA is required for this action
+        // 🐛 แก้ 2026-12-18: amount=abc / amount[]=1 เดิมถูกส่งเข้าพารามิเตอร์ ?float ตรงๆ → TypeError (500) ก่อนถึง validation
+        //    ค่าที่ไม่ใช่ตัวเลข = ไม่มียอดให้เทียบเกณฑ์ (validation ของ route ปฏิเสธเองภายหลัง)
         $amount = $request->input('amount'); // For withdrawal/transfer
+        $amount = is_numeric($amount) ? (float) $amount : null;
         if (! $this->twoFactorService->isRequired($action, $user, $amount)) {
             return $next($request);
         }

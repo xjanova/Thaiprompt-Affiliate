@@ -229,7 +229,11 @@ Route::prefix('mobile-login')->name('mobile-login.')->group(function () {
     Route::match(['GET', 'HEAD'], '/', [\App\Http\Controllers\MobileLoginController::class, 'show'])->name('show');
 
     // ดำเนินการ login
-    Route::post('/login', [\App\Http\Controllers\MobileLoginController::class, 'login'])->name('login');
+    // 🔒 แก้ 2026-12-18: เดิมไม่มี throttle เลย = ทางเลี่ยง brute force ของ POST /login
+    //    throttle.login (ล็อก IP/อีเมลหลังผิดหลายครั้ง ตาม config/ratelimit.php) + ไม่เกิน 6 ครั้ง/นาที/IP
+    Route::post('/login', [\App\Http\Controllers\MobileLoginController::class, 'login'])
+        ->middleware(['throttle.login', 'throttle:6,1,web-mobile-login'])
+        ->name('login');
 
     // อนุมัติให้แอพเข้าถึง (ต้อง auth แล้ว)
     // 🩹 (2026-05-08) action: authorize → authorizeApp (PHP signature clash with Controller::authorize)
@@ -284,11 +288,13 @@ Route::prefix('line/registration')->name('line.registration.')->group(function (
 });
 
 // OTP Routes
+// 🔒 แก้ 2026-12-18: เดิมเปิดสาธารณะไม่มี throttle เลย → ยิงส่ง SMS / ไล่เดารหัสได้ไม่จำกัด
+//    จำกัดต่อ IP (send กับ resend คือการส่งเหมือนกัน ใช้ตัวนับเดียวกัน) — ตัวนับต่อเบอร์อยู่ใน OtpVerification
 Route::prefix('otp')->name('otp.')->group(function () {
-    Route::post('/send', [OtpController::class, 'send'])->name('send');
-    Route::post('/verify', [OtpController::class, 'verify'])->name('verify');
-    Route::post('/resend', [OtpController::class, 'resend'])->name('resend');
-    Route::get('/status', [OtpController::class, 'status'])->name('status');
+    Route::post('/send', [OtpController::class, 'send'])->middleware('throttle:5,1,web-otp-send')->name('send');
+    Route::post('/verify', [OtpController::class, 'verify'])->middleware('throttle:10,1,web-otp-verify')->name('verify');
+    Route::post('/resend', [OtpController::class, 'resend'])->middleware('throttle:5,1,web-otp-send')->name('resend');
+    Route::get('/status', [OtpController::class, 'status'])->middleware('throttle:30,1,web-otp-status')->name('status');
 });
 
 // Frontend Routes

@@ -29,7 +29,7 @@ class StoreLayoutController extends Controller
     public function index()
     {
         $user = auth()->user();
-        $store = VendorStore::where('user_id', $user->id)->first();
+        $store = VendorStore::currentFor($user);
 
         if (! $store) {
             return redirect()->route('seller.store.settings')
@@ -149,6 +149,33 @@ class StoreLayoutController extends Controller
         }
 
         $layoutSettings = StoreLayoutSetting::getOrCreateForUser($user->id);
+
+        // 🐛 แก้ 2026-12-18: เดิมรับ path รูปสไลด์เป็นข้อความอะไรก็ได้ แล้ว reset() ไปลบไฟล์ตาม path นั้น
+        //   (ใส่ path รูปของร้านอื่นได้) → รับเฉพาะ รูปที่ร้านนี้อัปโหลดเอง / URL เต็ม / ค่าเดิมที่บันทึกไว้แล้ว
+        $storedImages = collect(is_array($layoutSettings->slider_images) ? $layoutSettings->slider_images : [])
+            ->map(fn ($slide) => is_array($slide) ? ($slide['image'] ?? null) : null)
+            ->filter()
+            ->all();
+
+        foreach (($validated['slider_images'] ?? []) as $index => $slide) {
+            $image = is_array($slide) ? ($slide['image'] ?? null) : null;
+
+            if ($image === null || $image === ''
+                || Str::startsWith($image, ['http://', 'https://'])
+                || $this->isOwnLayoutUpload($image, (int) $user->id, 'sliders')
+                || in_array($image, $storedImages, true)) {
+                continue;
+            }
+
+            $message = 'รูปภาพสไลด์ไม่ถูกต้อง กรุณาอัพโหลดรูปใหม่';
+
+            return response()->json([
+                'success' => false,
+                'message' => $message,
+                'errors' => ['slider_images.'.$index.'.image' => [$message]],
+            ], 422);
+        }
+
         $layoutSettings->update($validated);
 
         return response()->json([
@@ -186,9 +213,12 @@ class StoreLayoutController extends Controller
                 'url' => Storage::url($imagePath),
             ]);
         } catch (\Exception $e) {
+            // 🐛 แก้ 2026-12-18: ไม่ส่งข้อความ exception ดิบให้ผู้ใช้ (หลุด path/รายละเอียดระบบ) — เก็บลง log แทน
+            \Log::error('Store layout image upload failed: '.$e->getMessage(), ['user_id' => $user->id]);
+
             return response()->json([
                 'success' => false,
-                'message' => 'อัพโหลดรูปภาพไม่สำเร็จ: '.$e->getMessage(),
+                'message' => 'อัพโหลดรูปภาพไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
             ], 500);
         }
     }
@@ -208,7 +238,9 @@ class StoreLayoutController extends Controller
         $path = $request->input('path');
 
         // ตรวจสอบว่าเป็นรูปของ user นี้
-        if (! str_contains($path, 'stores/sliders/'.$user->id)) {
+        // 🐛 แก้ 2026-12-18: เดิมใช้ str_contains → "stores/sliders/5/../../products/x.webp" และ
+        //   ผู้ใช้ 5 กับโฟลเดอร์ "stores/sliders/51/" ผ่านได้ (ลบไฟล์ของคนอื่น) → ต้องขึ้นต้นด้วยโฟลเดอร์ของตัวเองเท่านั้น
+        if (! $this->isOwnLayoutUpload($path, (int) $user->id, 'sliders')) {
             return response()->json([
                 'success' => false,
                 'message' => 'ไม่สามารถลบรูปภาพนี้ได้',
@@ -241,7 +273,8 @@ class StoreLayoutController extends Controller
         try {
             // ลบรูปเก่า (ถ้ามี)
             $layoutSettings = StoreLayoutSetting::getOrCreateForUser($user->id);
-            if ($layoutSettings->header_image && Storage::disk('public')->exists($layoutSettings->header_image)) {
+            if ($this->isOwnLayoutUpload($layoutSettings->header_image, (int) $user->id, 'headers')
+                && Storage::disk('public')->exists($layoutSettings->header_image)) {
                 Storage::disk('public')->delete($layoutSettings->header_image);
             }
 
@@ -262,9 +295,12 @@ class StoreLayoutController extends Controller
                 'url' => Storage::url($imagePath),
             ]);
         } catch (\Exception $e) {
+            // 🐛 แก้ 2026-12-18: ไม่ส่งข้อความ exception ดิบให้ผู้ใช้ (หลุด path/รายละเอียดระบบ) — เก็บลง log แทน
+            \Log::error('Store layout image upload failed: '.$e->getMessage(), ['user_id' => $user->id]);
+
             return response()->json([
                 'success' => false,
-                'message' => 'อัพโหลดรูปภาพไม่สำเร็จ: '.$e->getMessage(),
+                'message' => 'อัพโหลดรูปภาพไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
             ], 500);
         }
     }
@@ -372,7 +408,8 @@ class StoreLayoutController extends Controller
         try {
             // ลบรูปเก่า (ถ้ามี)
             $layoutSettings = StoreLayoutSetting::getOrCreateForUser($user->id);
-            if ($layoutSettings->promotion_image && Storage::disk('public')->exists($layoutSettings->promotion_image)) {
+            if ($this->isOwnLayoutUpload($layoutSettings->promotion_image, (int) $user->id, 'promotions')
+                && Storage::disk('public')->exists($layoutSettings->promotion_image)) {
                 Storage::disk('public')->delete($layoutSettings->promotion_image);
             }
 
@@ -393,9 +430,12 @@ class StoreLayoutController extends Controller
                 'url' => Storage::url($imagePath),
             ]);
         } catch (\Exception $e) {
+            // 🐛 แก้ 2026-12-18: ไม่ส่งข้อความ exception ดิบให้ผู้ใช้ (หลุด path/รายละเอียดระบบ) — เก็บลง log แทน
+            \Log::error('Store layout image upload failed: '.$e->getMessage(), ['user_id' => $user->id]);
+
             return response()->json([
                 'success' => false,
-                'message' => 'อัพโหลดรูปภาพไม่สำเร็จ: '.$e->getMessage(),
+                'message' => 'อัพโหลดรูปภาพไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
             ], 500);
         }
     }
@@ -552,17 +592,23 @@ class StoreLayoutController extends Controller
 
         if ($layoutSettings) {
             // ลบรูปภาพทั้งหมด
-            if ($layoutSettings->header_image && Storage::disk('public')->exists($layoutSettings->header_image)) {
+            // 🐛 แก้ 2026-12-18: ลบเฉพาะไฟล์ในโฟลเดอร์ที่ร้านนี้อัปโหลดเอง — path ที่เก็บไว้อาจเป็นของคนอื่น/ค่าเก่า
+            if ($this->isOwnLayoutUpload($layoutSettings->header_image, (int) $user->id, 'headers')
+                && Storage::disk('public')->exists($layoutSettings->header_image)) {
                 Storage::disk('public')->delete($layoutSettings->header_image);
             }
-            if ($layoutSettings->promotion_image && Storage::disk('public')->exists($layoutSettings->promotion_image)) {
+            if ($this->isOwnLayoutUpload($layoutSettings->promotion_image, (int) $user->id, 'promotions')
+                && Storage::disk('public')->exists($layoutSettings->promotion_image)) {
                 Storage::disk('public')->delete($layoutSettings->promotion_image);
             }
             // ลบรูป slider
-            if ($layoutSettings->slider_images) {
+            if (is_array($layoutSettings->slider_images)) {
                 foreach ($layoutSettings->slider_images as $slide) {
-                    if (isset($slide['image']) && Storage::disk('public')->exists($slide['image'])) {
-                        Storage::disk('public')->delete($slide['image']);
+                    $image = is_array($slide) ? ($slide['image'] ?? null) : null;
+
+                    if ($this->isOwnLayoutUpload($image, (int) $user->id, 'sliders')
+                        && Storage::disk('public')->exists($image)) {
+                        Storage::disk('public')->delete($image);
                     }
                 }
             }
@@ -609,7 +655,7 @@ class StoreLayoutController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'ใช้เทมเพลต "' . $request->template . '" สำเร็จ',
+            'message' => 'ใช้เทมเพลต "'.$request->template.'" สำเร็จ',
             'data' => $layoutSettings->fresh(),
         ]);
     }
@@ -622,10 +668,33 @@ class StoreLayoutController extends Controller
     public function preview()
     {
         $user = auth()->user();
-        $store = VendorStore::where('user_id', $user->id)->first();
+        $store = VendorStore::currentFor($user);
         $layoutSettings = StoreLayoutSetting::getOrCreateForUser($user->id);
 
         return view('seller.store.layout-preview', compact('store', 'layoutSettings'));
+    }
+
+    /**
+     * path นี้เป็นไฟล์ที่ผู้ขายคนนี้อัปโหลดเองผ่านหน้า Layout หรือไม่
+     *
+     * ต้องขึ้นต้นด้วยโฟลเดอร์ที่ upload*Image() เขียนจริง (stores/{folder}/{userId}/) เท่านั้น
+     * ห้ามมี ".." / backslash / ขึ้นต้นด้วย "/" — กันการไต่ออกไปลบไฟล์ของร้านอื่น
+     *
+     * @param  mixed  $path  path ในดิสก์ public (จาก request หรือค่าที่บันทึกไว้)
+     * @param  int  $userId  เจ้าของร้าน
+     * @param  string  $folder  sliders | headers | promotions
+     */
+    private function isOwnLayoutUpload(mixed $path, int $userId, string $folder): bool
+    {
+        if (! is_string($path) || $path === '') {
+            return false;
+        }
+
+        if (str_contains($path, '..') || str_contains($path, '\\') || str_contains($path, "\0") || str_starts_with($path, '/')) {
+            return false;
+        }
+
+        return Str::startsWith($path, 'stores/'.$folder.'/'.$userId.'/');
     }
 
     /**

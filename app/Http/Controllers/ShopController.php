@@ -34,6 +34,9 @@ class ShopController extends Controller
                     $query->orWhere('id', $slug);
                 }
             })
+            // 🐛 แก้ 2026-12-18: เดิมไม่กรองการมองเห็น → สินค้าปิดขาย/ซ่อน/ถูกบล็อก/ยังไม่เผยแพร่ เปิดจากลิงก์ตรงได้
+            //   ตอนนี้บุคคลทั่วไปได้ 404 · เจ้าของสินค้าและแอดมินยังดูตัวอย่างได้
+            ->viewableBy(auth()->user())
             ->firstOrFail();
 
         // Increment view count

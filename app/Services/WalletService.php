@@ -66,6 +66,9 @@ class WalletService
      *
      * @param  string  $type  ประเภทรายการ (deposit|commission|refund|bonus|transfer_in) — ค่าเริ่มต้น deposit
      *                        (2026-09-25) เพิ่มเพื่อให้คืนเงิน/จ่ายคอมบันทึกประเภทถูกต้องโดยไม่ต้อง insert เอง
+     * @param  bool  $allowInactiveWallet  true = ข้ามด่าน "กระเป๋าต้องใช้งานได้" (ล็อกแถว + บันทึกยอดเหมือนเดิมทุกอย่าง)
+     *                                     🐛 แก้ 2026-12-18: ใช้เฉพาะการ "คืนเงินที่ระบบกันไว้" (เช่น ปฏิเสธ/ยกเลิกคำขอถอน)
+     *                                     เดิมกระเป๋าที่ถูกระงับ/ล็อก PIN คืนเงินไม่ได้ คำขอถอนจึงค้าง pending ตลอด
      */
     public function deposit(
         Wallet $wallet,
@@ -74,7 +77,8 @@ class WalletService
         ?string $referenceType = null,
         ?int $referenceId = null,
         array $metadata = [],
-        string $type = 'deposit'
+        string $type = 'deposit',
+        bool $allowInactiveWallet = false
     ): WalletTransaction {
         if ($amount <= 0) {
             throw new Exception('Amount must be greater than 0');
@@ -84,7 +88,7 @@ class WalletService
             throw new Exception('Invalid credit transaction type');
         }
 
-        if (! $wallet->isActive()) {
+        if (! $allowInactiveWallet && ! $wallet->isActive()) {
             throw new Exception('Wallet is not active');
         }
 
@@ -305,14 +309,22 @@ class WalletService
 
     /**
      * Transfer money between wallets
+     *
+     * @param  bool  $pinVerified  true = ผู้เรียกตรวจ PIN ไปแล้วด้วย verifyPinOrCountFailure() (นอก DB transaction)
+     *                             จึงไม่ตรวจ/นับซ้ำในนี้ — ค่าเริ่มต้น false = ตรวจ PIN ที่นี่เหมือนเดิม
      */
     public function transfer(
         Wallet $fromWallet,
         Wallet $toWallet,
         float $amount,
         string $pin,
-        string $description = 'Transfer'
+        string $description = 'Transfer',
+        bool $pinVerified = false
     ): array {
+        // 🐛 แก้ 2026-12-18: ปัดยอดเป็น 2 ตำแหน่งก่อนทำรายการ — เดิมยอดอย่าง 1.005 หักผู้โอน 1.00
+        //    แต่เข้าผู้รับ 1.01 (ฐานข้อมูลปัดยอดคงเหลือแต่ละฝั่งคนละทาง) = เงินงอกทีละสตางค์
+        $amount = round($amount, 2);
+
         if ($amount <= 0) {
             throw new Exception('Amount must be greater than 0');
         }
@@ -335,14 +347,10 @@ class WalletService
             throw new Exception('Insufficient balance');
         }
 
-        // Verify PIN
-        if ($fromWallet->hasPIN() && ! $fromWallet->verifyPIN($pin)) {
-            $fromWallet->incrementFailedAttempts();
-            $this->logAction($fromWallet, 'pin_failed', 'Invalid PIN attempt for transfer', 'warning');
-            throw new Exception('Invalid PIN');
+        // Verify PIN (ข้ามเมื่อผู้เรียกตรวจไปแล้วนอก DB transaction)
+        if (! $pinVerified) {
+            $this->verifyPinOrCountFailure($fromWallet, $pin, 'Invalid PIN attempt for transfer');
         }
-
-        $fromWallet->resetFailedAttempts();
 
         return DB::transaction(function () use ($fromWallet, $toWallet, $amount, $description) {
             // Lock ทั้ง 2 wallets ตามลำดับ ID เพื่อป้องกัน deadlock
@@ -417,6 +425,31 @@ class WalletService
                 'in_transaction' => $inTransaction,
             ];
         });
+    }
+
+    /**
+     * ตรวจ PIN ของกระเป๋า — ผิด = นับจำนวนครั้ง (ครบ 5 ครั้งล็อก 30 นาที) + บันทึก log แล้ว throw 'Invalid PIN'
+     *
+     * 🐛 แก้ 2026-12-18: ต้องเรียก "นอก" DB transaction เสมอ — เดิมโอนเงิน (transferWithFee / โอน QR)
+     *    ตรวจ PIN ข้างใน transaction พอ throw ตัวนับ failed_attempts ถูก rollback ไปด้วย
+     *    = เดา PIN ได้ไม่จำกัด กระเป๋าไม่เคยล็อก (แบบเดียวกับที่ WithdrawalService แก้ไปแล้ว)
+     *    กระเป๋าที่ไม่ได้ตั้ง PIN ข้ามการตรวจ (ลูกค้าบอทไม่มี PIN)
+     *
+     * @throws Exception 'Wallet is not active' เมื่อกระเป๋าถูกล็อก/ระงับ (ไม่นับเป็นกรอก PIN ผิด) · 'Invalid PIN' เมื่อ PIN ผิด
+     */
+    public function verifyPinOrCountFailure(Wallet $wallet, string $pin, string $logDescription = 'Invalid PIN attempt'): void
+    {
+        if (! $wallet->isActive()) {
+            throw new Exception('Wallet is not active');
+        }
+
+        if ($wallet->hasPIN() && ! $wallet->verifyPIN($pin)) {
+            $wallet->incrementFailedAttempts();
+            $this->logAction($wallet, 'pin_failed', $logDescription, 'warning');
+            throw new Exception('Invalid PIN');
+        }
+
+        $wallet->resetFailedAttempts();
     }
 
     /**
@@ -652,14 +685,21 @@ class WalletService
 
     /**
      * Transfer with fee calculation
+     *
+     * @param  bool  $pinVerified  true = ผู้เรียกตรวจ PIN ไปแล้วด้วย verifyPinOrCountFailure() ก่อนเปิด DB transaction ของตัวเอง
+     *                             (เช่น หน้าโอน QR ที่ครอบ transaction ไว้อีกชั้น) — ค่าเริ่มต้น false = ตรวจที่นี่
      */
     public function transferWithFee(
         Wallet $fromWallet,
         Wallet $toWallet,
         float $amount,
         string $pin,
-        string $description = 'Transfer'
+        string $description = 'Transfer',
+        bool $pinVerified = false
     ): array {
+        // 🐛 แก้ 2026-12-18: ปัดยอดเป็น 2 ตำแหน่ง (ค่าธรรมเนียม/ยอดรวมคิดจากยอดที่ปัดแล้วตัวเดียวกับที่โอนจริง)
+        $amount = round($amount, 2);
+
         // 🧾 F14/M7: ผู้โอนมีหนี้ค้าง → ห้ามโอนออก (ตรวจก่อนคิดค่าธรรมเนียม)
         if ($fromWallet->user_id && ($blocked = DebtCollectionService::withdrawalBlockedMessage((int) $fromWallet->user_id))) {
             throw new Exception($blocked);
@@ -679,9 +719,29 @@ class WalletService
             throw new Exception('ยอดเงินไม่เพียงพอ (รวมค่าธรรมเนียม '.number_format($fee, 2).' บาท)');
         }
 
+        // 🐛 แก้ 2026-12-18: ตรวจ PIN + นับครั้งที่ผิด "ก่อน" เปิด DB transaction
+        //    เดิม transfer() ข้างล่างตรวจ PIN ใน transaction นี้ → throw แล้วตัวนับ failed_attempts
+        //    และ log pin_failed ถูก rollback ทั้งหมด = เดา PIN ได้ไม่จำกัด กระเป๋าไม่เคยล็อก
+        //    (ด่านก่อนหน้า PIN เรียงเหมือน transfer(): ยอด > 0 → กระเป๋าใช้งานได้ → ไม่ใช่ใบเดียวกัน)
+        if (! $pinVerified) {
+            if ($amount <= 0) {
+                throw new Exception('Amount must be greater than 0');
+            }
+
+            if (! $fromWallet->isActive() || ! $toWallet->isActive()) {
+                throw new Exception('One or both wallets are not active');
+            }
+
+            if ($fromWallet->id === $toWallet->id) {
+                throw new Exception('Cannot transfer to the same wallet');
+            }
+
+            $this->verifyPinOrCountFailure($fromWallet, $pin, 'Invalid PIN attempt for transfer');
+        }
+
         return DB::transaction(function () use ($fromWallet, $toWallet, $amount, $fee, $totalAmount, $pin, $description) {
-            // Transfer main amount
-            $result = $this->transfer($fromWallet, $toWallet, $amount, $pin, $description);
+            // Transfer main amount (PIN ตรวจแล้วข้างบน/โดยผู้เรียก — ไม่ตรวจซ้ำใน transaction)
+            $result = $this->transfer($fromWallet, $toWallet, $amount, $pin, $description, true);
 
             // Deduct fee if applicable
             if ($fee > 0) {

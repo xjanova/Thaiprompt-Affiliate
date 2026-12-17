@@ -123,6 +123,38 @@ class FreshMarketLineService
     }
 
     /**
+     * แสดง loading animation ("กำลังพิมพ์...") ระหว่างรอ AI คิดคำตอบ
+     *
+     * ฟรี ไม่กินโควตา push และไม่กิน replyToken (คนละ endpoint) — ดู .claude/LINE_MESSAGING_RULES.md
+     * ล้มเหลวได้เงียบๆ (เป็นแค่ตัวบอกสถานะ ต้องไม่ทำให้การตอบจริงพัง)
+     *
+     * @param  int  $loadingSeconds  5-60 วินาที (LINE บังคับให้หาร 5 ลงตัว) — หายเองเมื่อข้อความตอบกลับไปถึง
+     */
+    public function showLoadingAnimation(string $userId, int $loadingSeconds = 20): bool
+    {
+        if (empty($this->channelAccessToken) || $userId === '') {
+            return false;
+        }
+
+        $loadingSeconds = max(5, min(60, (int) (round($loadingSeconds / 5) * 5)));
+
+        try {
+            return Http::withToken($this->channelAccessToken)
+                ->connectTimeout(3)
+                ->timeout(5)
+                ->post(self::API_ENDPOINT.'/chat/loading/start', [
+                    'chatId' => $userId,
+                    'loadingSeconds' => $loadingSeconds,
+                ])
+                ->successful();
+        } catch (\Throwable $e) {
+            Log::debug('FreshMarketLine: loading animation ล้มเหลว', ['error' => $e->getMessage()]);
+
+            return false;
+        }
+    }
+
+    /**
      * ส่งข้อความแบบ Push
      */
     public function pushMessage(string $userId, array $messages): bool

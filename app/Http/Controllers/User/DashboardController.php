@@ -644,8 +644,9 @@ class DashboardController extends Controller
                 return back()->withInput()->with('error', 'อัปโหลดรูปโปรไฟล์ไม่สำเร็จ ลองใช้รูปอื่นหรือลดขนาดไฟล์ แล้วบันทึกอีกครั้ง');
             }
 
+            // 🔒 แก้ 2026-12-18: ลบเฉพาะไฟล์ในโฟลเดอร์ avatars/ — ค่าเก่าที่ชี้ไปไฟล์อื่นต้องไม่ถูกลบ
             if ($oldPicture && $oldPicture !== $validated['profile_picture']) {
-                $imageUploadService->deleteImage($oldPicture);
+                $imageUploadService->deleteAvatar($oldPicture);
             }
         }
 
