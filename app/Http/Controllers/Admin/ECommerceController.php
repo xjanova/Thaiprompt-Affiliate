@@ -963,6 +963,13 @@ class ECommerceController extends Controller
                 }
                 // save() → OrderObserver: 'paid' = จ่ายเงินคืนลูกค้า + แบ่งเงินผู้ขาย (ทำครั้งเดียว)
                 $locked->save();
+
+                // 🐛 แก้ 2026-12-18: ยืนยันรับเงินด้วยมือต้องตัดสต็อกด้วย — ออเดอร์ที่ไม่ได้จ่ายด้วยวอลเลตตัดสต็อกตอนรับเงิน
+                //    (PaymentService) แต่ทางนี้ไม่เคยตัด → สินค้าขายไปแล้วสต็อกไม่ลด (ขายเกินได้)
+                //    deductStockOnce ตัดครั้งเดียวต่อออเดอร์ (stock_deducted_at) · strict=false เพราะรับเงินแล้วห้ามล้ม
+                if ($newStatus === 'paid') {
+                    $locked->deductStockOnce(false);
+                }
                 $order->setRawAttributes($locked->getAttributes(), true);
             });
         } catch (\DomainException $e) {

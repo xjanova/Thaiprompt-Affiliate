@@ -197,6 +197,39 @@ class ShopOrderRaceFixesTest extends TestCase
         $this->assertEqualsWithDelta(300.00, $this->walletBalance($buyer), 0.001);
     }
 
+    // =====================================================
+    // 4. แอดมินยืนยันรับเงินด้วยมือ ต้องตัดสต็อก (ครั้งเดียว)
+    // =====================================================
+
+    public function test_admin_marking_an_order_paid_deducts_stock_once(): void
+    {
+        $product = $this->makeProduct($this->seller, $this->store, ['price' => 100, 'stock_quantity' => 10]);
+        $order = $this->paidOrder($product, 4, [
+            'status' => 'pending',
+            'payment_status' => 'pending',
+            'payment_method' => 'bank_transfer',
+            'paid_at' => null,
+        ]);
+        $this->assertSame(10, (int) $product->fresh()->stock_quantity, 'ออเดอร์ที่ยังไม่จ่าย (ไม่ใช่วอลเลต) ยังไม่ตัดสต็อก');
+
+        $this->actingAs($this->superAdmin())
+            ->post(route('admin.ecommerce.orders.payment-status.update', $order), [
+                'payment_status' => 'paid',
+                'reason' => 'ตรวจสลิปแล้ว ยอดเข้าบัญชีจริง',
+                'payment_reference' => 'SLIP-TEST-0001',
+            ])
+            ->assertSessionHas('success');
+
+        $fresh = Order::findOrFail($order->id);
+        $this->assertSame('paid', $fresh->payment_status);
+        $this->assertNotNull($fresh->stock_deducted_at, 'ต้องบันทึกว่าตัดสต็อกแล้ว');
+        $this->assertSame(6, (int) $product->fresh()->stock_quantity, 'ยืนยันรับเงินแล้วสต็อกต้องลด');
+
+        // ตัดซ้ำไม่ได้ (ครั้งเดียวต่อออเดอร์)
+        $this->assertFalse($fresh->deductStockOnce(false));
+        $this->assertSame(6, (int) $product->fresh()->stock_quantity);
+    }
+
     /**
      * ออเดอร์ส่งพัสดุที่จ่ายแล้ว (ยังไม่จัดส่ง) ของร้านทดสอบ
      */

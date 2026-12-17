@@ -52,8 +52,9 @@ class SellerPosController extends Controller
             'active_sessions' => PosSession::whereHas('posDevice', fn ($q) => $q->where('store_id', $store->id))->open()->count(),
             'today_transactions' => PosTransaction::where('store_id', $store->id)->whereDate('transaction_date', today())->count(),
             'today_sales' => PosTransaction::where('store_id', $store->id)->whereDate('transaction_date', today())->sum('total_amount'),
-            'month_transactions' => PosTransaction::where('store_id', $store->id)->whereMonth('transaction_date', now()->month)->count(),
-            'month_sales' => PosTransaction::where('store_id', $store->id)->whereMonth('transaction_date', now()->month)->sum('total_amount'),
+            // 🐛 แก้ 2026-12-18: เดิมกรองแค่เดือน (whereMonth) → ยอด "เดือนนี้" รวมเดือนเดียวกันของปีก่อน ๆ ด้วย
+            'month_transactions' => PosTransaction::where('store_id', $store->id)->whereYear('transaction_date', now()->year)->whereMonth('transaction_date', now()->month)->count(),
+            'month_sales' => PosTransaction::where('store_id', $store->id)->whereYear('transaction_date', now()->year)->whereMonth('transaction_date', now()->month)->sum('total_amount'),
         ];
 
         $recentTransactions = PosTransaction::where('store_id', $store->id)
