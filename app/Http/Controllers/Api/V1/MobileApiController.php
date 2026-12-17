@@ -226,19 +226,25 @@ class MobileApiController extends Controller
             ], 422);
         }
 
-        // รับ fields ที่อนุญาต (ใช้ profile_picture แทน avatar เพราะ User model ใช้ชื่อนี้ใน fillable)
+        // รับ fields ที่อนุญาต
         $allowedFields = ['name', 'phone', 'address', 'bio', 'bank_name', 'bank_account', 'bank_account_name'];
         $updateData = $request->only($allowedFields);
 
-        // Handle avatar แยก เพราะ Mobile App ส่งมาเป็น 'avatar' แต่ DB ใช้ 'profile_picture'
-        if ($request->has('avatar')) {
-            $updateData['profile_picture'] = $request->avatar;
-        }
+        // 🔒 แก้ 2026-12-18: ไม่รับค่า avatar จาก endpoint นี้แล้ว (ยังปล่อยผ่าน validation ไว้ ไม่ให้แอปรุ่นเก่าที่แนบมาด้วยได้ 422)
+        //    เดิมเขียนค่าที่ส่งมาลง profile_picture ตรงๆ → สมาชิกตั้งเป็น path ไฟล์อะไรก็ได้ (เช่นรูปสินค้าของร้านอื่น)
+        //    แล้วสั่งลบรูปโปรไฟล์/ลบบัญชี เพื่อลบไฟล์นั้นทิ้ง — เปลี่ยนรูปต้องอัปโหลดผ่าน POST /profile/avatar เท่านั้น
 
         // กรอง null values
         $updateData = array_filter($updateData, function ($value) {
             return $value !== null;
         });
+
+        // 🐛 แก้ 2026-12-18: เบอร์เปลี่ยน → ต้องยืนยันเบอร์ใหม่ (เหมือนหน้าโปรไฟล์บนเว็บ)
+        //    เดิมเปลี่ยนเบอร์ผ่านแอปแล้วสถานะ "ยืนยันเบอร์แล้ว" ของเบอร์เก่ายังติดอยู่กับเบอร์ใหม่
+        if (array_key_exists('phone', $updateData) && $updateData['phone'] !== $user->phone) {
+            $updateData['phone_verified'] = false;
+            $updateData['phone_verified_at'] = null;
+        }
 
         $user->update($updateData);
 
@@ -292,8 +298,9 @@ class MobileApiController extends Controller
 
         try {
             // ลบรูปเดิมถ้ามี (ใช้ ImageUploadService)
+            // 🔒 แก้ 2026-12-18: ลบเฉพาะไฟล์ในโฟลเดอร์ avatars/ — ค่าเก่าที่ชี้ไปไฟล์อื่นต้องไม่ถูกลบ
             if ($user->profile_picture) {
-                $imageUploadService->deleteImage($user->profile_picture);
+                $imageUploadService->deleteAvatar($user->profile_picture);
             }
 
             // อัพโหลดรูปใหม่ด้วย ImageUploadService
@@ -357,8 +364,9 @@ class MobileApiController extends Controller
 
         try {
             // ลบรูปถ้ามี (ใช้ ImageUploadService)
+            // 🔒 แก้ 2026-12-18: ลบเฉพาะไฟล์ในโฟลเดอร์ avatars/ — ค่าเก่าที่ชี้ไปไฟล์อื่นต้องไม่ถูกลบ
             if ($user->profile_picture) {
-                $imageUploadService->deleteImage($user->profile_picture);
+                $imageUploadService->deleteAvatar($user->profile_picture);
             }
 
             // อัพเดทข้อมูลผู้ใช้

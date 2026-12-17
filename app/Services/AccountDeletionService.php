@@ -751,9 +751,21 @@ class AccountDeletionService
         // รูปโปรไฟล์เดิม + รูปถ่ายสดของไรเดอร์รอบ 2 (private disk)
         foreach (['profile_picture', 'profile_photo_private_path'] as $column) {
             $path = (string) ($user->getRawOriginal($column) ?? '');
-            if ($path !== '' && ! preg_match('#^https?://#i', $path)) {
-                $files[] = $path;
+            if ($path === '' || preg_match('#^https?://#i', $path)) {
+                continue;
             }
+
+            // 🔒 แก้ 2026-12-18: profile_picture ลบได้เฉพาะไฟล์ในโฟลเดอร์ avatars/ (ที่ที่ระบบอัปโหลดอวาตาร์ไว้เอง)
+            //    ค่าเก่าที่ชี้ไปไฟล์อื่น (รูปสินค้าของร้านอื่น / เอกสารบน private disk) ต้องไม่ถูกลบตามบัญชี
+            //    ตัด / กับ public|storage นำหน้าแบบเดียวกับ deleteFiles() ก่อนเทียบ
+            if ($column === 'profile_picture') {
+                $normalized = preg_replace('#^(public|storage)/#', '', ltrim(trim($path), '/'));
+                if (! ImageUploadService::isAvatarPath($normalized)) {
+                    continue;
+                }
+            }
+
+            $files[] = $path;
         }
 
         return $files;
