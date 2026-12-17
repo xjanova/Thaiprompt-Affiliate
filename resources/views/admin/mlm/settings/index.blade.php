@@ -1046,7 +1046,10 @@ function mlmSettings() {
             const defaultPercentages = [5, 3, 2, 1, 1, 0.5, 0.5, 0.5, 0.5, 0.5];
 
             for (let i = 0; i < levels; i++) {
-                newPercentages[i] = this.unilevelPercentages[i] || defaultPercentages[i] || 1;
+                // ชั้นที่แอดมินตั้ง 0% โดยตั้งใจต้องคงเป็น 0 — เดิมใช้ || จึงถูกแทนด้วยค่าเริ่มต้นทุกครั้งที่เปลี่ยนจำนวนชั้น
+                // (ช่องว่าง/ยังไม่มีค่า → ใช้ค่าเริ่มต้นเหมือนเดิม)
+                const current = parseFloat(this.unilevelPercentages[i]);
+                newPercentages[i] = Number.isFinite(current) ? current : (defaultPercentages[i] ?? 1);
             }
             this.unilevelPercentages = newPercentages;
         },
