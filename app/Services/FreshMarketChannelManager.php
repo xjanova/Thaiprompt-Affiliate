@@ -1377,12 +1377,11 @@ class FreshMarketChannelManager
                 ]);
             }
 
-            // วิธีจ่ายที่ LINE จะใช้จริง (เก็บเงินปลายทาง ถ้าปิดอยู่ = หัก Wallet) — แสดงในสรุปก่อนกดยืนยัน
-            // ไรเดอร์รอบ 2 (F5): ส่งด้วยไรเดอร์ต้องจ่ายก่อน (rider.allow_cod = false) → หัก Wallet ไม่ใช่เก็บปลายทาง
+            // 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางแล้ว — LINE หัก Wallet เสมอ ทั้งนัดรับและส่งด้วยไรเดอร์ (แสดงในสรุปก่อนกดยืนยัน)
             try {
                 $paymentMethod = $this->marketService->resolvePaymentMethod(
                     null,
-                    $this->marketService->defaultPaymentFor($deliveryType, 'cod')
+                    $this->marketService->defaultPaymentFor($deliveryType, 'wallet')
                 );
             } catch (FreshMarketException $e) {
                 $conversation->resetToIdle();
@@ -1390,26 +1389,10 @@ class FreshMarketChannelManager
                 return ['text' => '⚠️ '.$e->getMessage()];
             }
 
-            if ($deliveryType === 'rider') {
-                $prepaidProblem = $this->riderPrepaidProblem($conversation, $paymentMethod, round($totalAmount + $deliveryFee, 2), $quantity);
-                if ($prepaidProblem !== null) {
-                    return ['text' => $prepaidProblem];
-                }
-            }
-
-            // เก็บเงินปลายทาง + ไรเดอร์: ยอดรวมต้องไม่เกินวงเงิน COD (กติกาเดียวกับตอนสร้างออเดอร์ — บอกก่อนให้กดยืนยัน)
-            if ($paymentMethod === 'cod' && $deliveryType === 'rider') {
-                $codLimit = app(DeliveryFeeCalculator::class)->maxCodAmount();
-                $codTotal = round($totalAmount + $deliveryFee, 2);
-
-                if ($codTotal > $codLimit) {
-                    return [
-                        'text' => '⚠️ '.($codLimit > 0
-                            ? 'ยอดรวม ฿'.number_format($codTotal, 0).' เกินวงเงินเก็บเงินปลายทาง ฿'.number_format($codLimit, 0)
-                            : 'ขณะนี้ยังไม่รับเก็บเงินปลายทางสำหรับการส่งด้วยไรเดอร์')
-                            ."\n\nลดจำนวน หรือพิมพ์ \"{$quantity} นัดรับ\" เพื่อไปรับเองที่ร้านได้ค่ะ",
-                    ];
-                }
+            // ยอด Wallet ไม่พอ → บอกให้เติมเงินตั้งแต่ขั้นสรุป (ข้อความนี้ถูกส่งกลับเป็น reply ของ event นี้ — ไม่ push)
+            $prepaidProblem = $this->walletPrepaidProblem($conversation, round($totalAmount + $deliveryFee, 2));
+            if ($prepaidProblem !== null) {
+                return ['text' => $prepaidProblem];
             }
 
             $conversation->setFlowContext('order', [
@@ -2345,9 +2328,8 @@ class FreshMarketChannelManager
         }
         $text .= "📍 {$deliveryLabel}\n";
         if ($paymentMethod) {
-            $text .= $paymentMethod === 'cod'
-                ? "💳 ชำระเงินสดตอนรับสินค้า\n"
-                : '💳 หักจาก Wallet ฿'.number_format($total + $deliveryFee, 0)." (ระบบถือเงินไว้จนคุณได้รับของ)\n";
+            // 🚫 ไม่มีเก็บเงินปลายทางแล้ว — หัก Wallet เสมอ
+            $text .= '💳 หักจาก Wallet ฿'.number_format($total + $deliveryFee, 0)." (ระบบถือเงินไว้จนคุณได้รับของ)\n";
         }
         $text .= "━━━━━━━━━━━━━━━\n\n";
         $text .= "พิมพ์ \"ยืนยัน\" เพื่อสั่งซื้อ\n";
@@ -2377,22 +2359,13 @@ class FreshMarketChannelManager
     }
 
     /**
-     * ไรเดอร์รอบ 2 (state-review F5): สั่งส่งด้วยไรเดอร์ผ่าน LINE ต้องจ่ายก่อนด้วย Wallet (rider.allow_cod = false)
+     * 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทาง — สั่งผ่าน LINE ต้องจ่ายด้วย Wallet ก่อนทุกออเดอร์ (นัดรับ/ส่งด้วยไรเดอร์)
      *
-     * บอกผู้ซื้อตั้งแต่ขั้นสรุป (ก่อนกดยืนยัน) ว่าสั่งไม่ได้เพราะอะไร — null = สั่งได้
+     * บอกผู้ซื้อตั้งแต่ขั้นสรุป (ก่อนกดยืนยัน) ว่ายอดไม่พอ + ลิงก์เติมเงิน — null = สั่งได้
+     * ข้อความนี้เป็นคำตอบ (reply) ของ event ที่ผู้ซื้อพิมพ์มาเท่านั้น ห้ามนำไป push
      */
-    protected function riderPrepaidProblem(FreshMarketConversation $conversation, string $paymentMethod, float $grandTotal, int $quantity): ?string
+    protected function walletPrepaidProblem(FreshMarketConversation $conversation, float $grandTotal): ?string
     {
-        if (app(DeliveryFeeCalculator::class)->boolSetting('rider.allow_cod')) {
-            return null;
-        }
-
-        if ($paymentMethod !== 'wallet') {
-            return "⚠️ ส่งด้วยไรเดอร์ต้องชำระก่อน เงินพักไว้ปลอดภัยจนคุณได้รับของ\n"
-                ."แต่ตอนนี้ตลาดสดยังไม่เปิดชำระผ่าน Wallet\n\n"
-                ."พิมพ์ \"{$quantity} นัดรับ\" เพื่อไปรับเองที่ร้านได้ค่ะ";
-        }
-
         $buyer = $conversation->user_id
             ? User::find($conversation->user_id)
             : User::where('line_user_id', $conversation->line_user_id)->first();
@@ -2407,9 +2380,19 @@ class FreshMarketChannelManager
             return null;
         }
 
-        return "⚠️ ส่งด้วยไรเดอร์ต้องชำระผ่าน Wallet ก่อน (เงินพักไว้ปลอดภัยจนคุณได้รับของ)\n"
+        return "⚠️ ระบบไม่รับชำระเงินปลายทาง ต้องชำระผ่าน Wallet ก่อน (เงินพักไว้ปลอดภัยจนคุณได้รับของ)\n"
             .'ยอดที่ต้องชำระ ฿'.number_format($grandTotal, 2).' แต่ Wallet คงเหลือ ฿'.number_format($balance, 2)."\n\n"
-            ."เติมเงินเข้า Wallet แล้วพิมพ์จำนวนอีกครั้ง หรือพิมพ์ \"{$quantity} นัดรับ\" เพื่อไปรับเองที่ร้านได้ค่ะ";
+            .'เติมเงินเข้า Wallet แล้วพิมพ์จำนวนอีกครั้งได้ค่ะ'.$this->walletTopupLinkLine();
+    }
+
+    /**
+     * บรรทัดลิงก์เติมเงิน (LINE ทำลิงก์ให้กดได้เอง) — ไม่มี route = ไม่ใส่
+     */
+    protected function walletTopupLinkLine(): string
+    {
+        return \Illuminate\Support\Facades\Route::has('user.wallet.topup')
+            ? "\n💰 เติมเงิน: ".route('user.wallet.topup')
+            : '';
     }
 
     /**
@@ -2477,8 +2460,7 @@ class FreshMarketChannelManager
             $buyerLat = $ctx['buyer_latitude'] ?? $conversation->last_search_latitude;
             $buyerLng = $ctx['buyer_longitude'] ?? $conversation->last_search_longitude;
 
-            // LINE ยังไม่มีขั้นเลือกวิธีจ่าย → เก็บเงินปลายทาง (ถ้าปิดอยู่ใช้ Wallet)
-            // ส่งด้วยไรเดอร์ + ปิด COD กับไรเดอร์ → service เปลี่ยนค่าเริ่มต้นเป็น Wallet ให้เอง (defaultPaymentFor)
+            // 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางแล้ว — LINE ไม่มีขั้นเลือกวิธีจ่าย → หัก Wallet เสมอ
             $order = $this->marketService->createOrder($buyer, $listing, [
                 'quantity' => $quantity,
                 'delivery_type' => $deliveryType,
@@ -2486,7 +2468,7 @@ class FreshMarketChannelManager
                 'buyer_longitude' => $buyerLng,
                 'delivery_address' => $ctx['buyer_address']
                     ?? ($buyerLat && $buyerLng ? 'พิกัดที่ส่งผ่าน LINE ('.round((float) $buyerLat, 5).', '.round((float) $buyerLng, 5).')' : null),
-                'default_payment_method' => 'cod',
+                'default_payment_method' => 'wallet',
                 'channel' => 'line',
             ]);
 
@@ -2542,7 +2524,7 @@ class FreshMarketChannelManager
             }
 
             $hint = $e->errorCode() === 'INSUFFICIENT_BALANCE'
-                ? "\n\nเติมเงินเข้า Wallet แล้วสั่งใหม่ หรือเลือกนัดรับเองที่ร้านได้ค่ะ"
+                ? "\n\nเติมเงินเข้า Wallet แล้วสั่งใหม่ได้ค่ะ".$this->walletTopupLinkLine()
                 : '';
 
             return [

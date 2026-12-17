@@ -15,6 +15,7 @@ use App\Services\Live\LiveOfferService;
 use App\Services\Pricing\PricingEngine;
 use App\Services\ShippingService;
 use App\Services\TpixPay\TpixPriceService;
+use App\Support\Shop\PaymentMethod;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -426,36 +427,17 @@ class ShopCartService
     }
 
     /**
-     * COD ของกลุ่มร้าน: เฉพาะส่งด้วยไรเดอร์ (ไรเดอร์เก็บเงินแล้วส่งเข้าแพลตฟอร์มผ่านวอลเลต) และไม่เกินวงเงิน COD
+     * COD ของกลุ่มร้าน — 🚫 (2026-12-17) ยกเลิกเก็บเงินปลายทางทุกช่องทาง ผู้ซื้อต้องเติมเงินเข้ากระเป๋าก่อนสั่ง
+     *
+     * คงโครง cod {available, reason, limit} ไว้ให้แอปรุ่นเก่าอ่านได้ไม่พัง — available เป็น false เสมอ
+     * (ไม่อ่าน rider.allow_cod / rider.max_cod_amount สำหรับออเดอร์ใหม่อีกแล้ว)
      *
      * @param  array<string, mixed>  $group  ต้องมี subtotal + rider แล้ว
      * @return array{available: bool, reason: ?string, limit: float}
      */
     private function codFor(array $group): array
     {
-        $rider = $group['rider'];
-        $codLimit = $this->deliveryFees->maxCodAmount();
-        // ไรเดอร์เก็บ total_amount ของออเดอร์ (รวม VAT ผู้ซื้อแล้ว) → เทียบวงเงินด้วยยอดรวม VAT
-        $riderBase = round($group['subtotal'] + (float) ($rider['fee'] ?? 0), 2);
-        $riderTotal = $riderBase + app(PricingEngine::class)->buyerVat($riderBase);
-        $cod = ['available' => false, 'reason' => null, 'limit' => round($codLimit, 2)];
-
-        if (! $rider['available']) {
-            $cod['reason'] = 'เก็บเงินปลายทางใช้ได้เมื่อส่งด้วยไรเดอร์';
-        } elseif (! $this->deliveryFees->boolSetting('rider.allow_cod')) {
-            // ไรเดอร์รอบ 2: งานไรเดอร์ต้องจ่ายก่อน เงินพักไว้จนส่งมอบสำเร็จ (rider.allow_cod = false)
-            $cod['reason'] = self::COD_PREPAID_REASON;
-        } elseif ($riderTotal > $codLimit) {
-            // เงื่อนไขเดียวกับ RiderDispatchService::createJobForSource (วงเงิน 0 = ปิดรับ COD)
-            // ไม่งั้นสั่งได้แต่ร้านเรียกไรเดอร์ไม่ได้ ออเดอร์ค้าง
-            $cod['reason'] = $codLimit > 0
-                ? 'ยอดเกินวงเงินเก็บเงินปลายทาง '.number_format($codLimit, 2).' บาท'
-                : 'ขณะนี้ปิดรับเก็บเงินปลายทาง';
-        } else {
-            $cod['available'] = true;
-        }
-
-        return $cod;
+        return ['available' => false, 'reason' => PaymentMethod::COD_DISABLED_MESSAGE, 'limit' => 0.0];
     }
 
     /**
@@ -741,7 +723,8 @@ class ShopCartService
                 'free_shipping_threshold' => $threshold,
                 'amount_to_free_shipping' => round(max(0.0, $threshold - $subtotal), 2),
                 'rider_available' => $groups !== [] && collect($groups)->every(fn ($g) => ! $g['has_physical'] || $g['rider']['available']),
-                'cod_available' => $groups !== [] && collect($groups)->every(fn ($g) => $g['cod']['available']),
+                // 🚫 ยกเลิกเก็บเงินปลายทาง — คงคีย์ไว้ให้แอปรุ่นเก่า (ค่าเป็น false เสมอ)
+                'cod_available' => false,
             ],
         ];
     }

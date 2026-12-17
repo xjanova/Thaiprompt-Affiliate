@@ -22,7 +22,7 @@ use Tests\TestCase;
  *
  * - GET checkout.quote คิดค่าส่งพัสดุ/ไรเดอร์ + ความพร้อม COD + คูปอง จากตะกร้าเว็บ (shopping_cart)
  * - POST checkout.address-location ปักหมุดที่อยู่ของตัวเองเท่านั้น
- * - POST checkout.process: wallet/promptpay/cod → ShopCheckoutService (แยกออเดอร์ตามร้าน, COD เฉพาะไรเดอร์)
+ * - POST checkout.process: wallet/promptpay/tpix → ShopCheckoutService (แยกออเดอร์ตามร้าน) · cod ถูกปฏิเสธ (2026-12-17)
  *   ไม่แตะตะกร้าแอป (carts/cart_items) และกดซ้ำด้วย idempotency_key เดิมไม่สร้างออเดอร์ซ้ำ
  */
 #[Group('shop')]
@@ -63,7 +63,7 @@ class WebCheckoutV4Test extends TestCase
 
     public function test_quote_reports_rider_and_cod_availability_for_web_cart(): void
     {
-        // ไรเดอร์รอบ 2: ค่าเริ่มต้นปิด COD กับงานไรเดอร์ (ต้องจ่ายก่อน) — เทสต์นี้ตรวจทาง COD ที่แอดมินเปิดเองได้
+        // 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางแล้ว — ค่าเก่า rider.allow_cod เปิดค้างไว้ก็ยังรายงาน cod_available = false
         Setting::set('rider.allow_cod', '1', 'boolean', 'rider');
         [$buyer, , $address] = $this->buyerWithWebCart();
 
@@ -73,7 +73,7 @@ class WebCheckoutV4Test extends TestCase
             ->assertJsonPath('success', true)
             ->assertJsonPath('data.summary.subtotal', 200)
             ->assertJsonPath('data.summary.rider_available', true)
-            ->assertJsonPath('data.summary.cod_available', true)
+            ->assertJsonPath('data.summary.cod_available', false)
             ->assertJsonPath('data.delivery_method', 'rider')
             ->assertJsonStructure(['data' => ['items', 'stores' => [['rider' => ['available', 'fee', 'distance_km'], 'cod' => ['available']]], 'summary' => ['grand_total']]]);
     }
@@ -171,24 +171,22 @@ class WebCheckoutV4Test extends TestCase
         $this->assertSame(1, ShoppingCart::where('user_id', $buyer->id)->count(), 'สั่งไม่สำเร็จ ตะกร้าต้องยังอยู่');
     }
 
-    public function test_cod_with_rider_creates_rider_order(): void
+    public function test_cod_with_rider_is_rejected_even_when_legacy_setting_allows_it(): void
     {
-        // ไรเดอร์รอบ 2: ค่าเริ่มต้นปิด COD กับงานไรเดอร์ (ต้องจ่ายก่อน) — เทสต์นี้ตรวจทาง COD ที่แอดมินเปิดเองได้
+        // 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางแล้ว — ฟอร์มเก่าที่ส่ง cash_on_delivery + ไรเดอร์ ถูกปฏิเสธพร้อมข้อความไทย
         Setting::set('rider.allow_cod', '1', 'boolean', 'rider');
         [$buyer, , $address] = $this->buyerWithWebCart(0);
 
-        $response = $this->actingAs($buyer)->post(route('checkout.process'), [
+        $this->actingAs($buyer)->post(route('checkout.process'), [
             'shipping_address_id' => $address->id,
             'delivery_method' => 'rider',
             'payment_method' => 'cash_on_delivery',
-        ]);
+        ])->assertRedirect(route('checkout.index'))
+            ->assertSessionHas('error', \App\Support\Shop\PaymentMethod::COD_DISABLED_MESSAGE)
+            ->assertSessionHas('checkout_error_code', 'COD_NOT_AVAILABLE');
 
-        $order = Order::where('user_id', $buyer->id)->latest('id')->firstOrFail();
-        $response->assertRedirect(route('checkout.success', $order->id));
-        $this->assertSame('cod', $order->payment_method);
-        $this->assertSame('rider', $order->delivery_method);
-        $this->assertSame('pending', $order->payment_status);
-        $this->assertGreaterThan(0, (float) $order->shipping_fee);
+        $this->assertSame(0, Order::where('user_id', $buyer->id)->count());
+        $this->assertSame(1, ShoppingCart::where('user_id', $buyer->id)->count(), 'สั่งไม่สำเร็จ ตะกร้าต้องยังอยู่');
     }
 
     public function test_insufficient_wallet_returns_to_checkout_with_thai_error(): void

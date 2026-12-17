@@ -208,7 +208,7 @@ class FreshMarketLaunchReviewFixesTest extends TestCase
         // ผู้ซื้อสั่งตัวเลือกที่มีรูป → รูปถูก snapshot ลงรายการในออเดอร์
         $buyer = $this->makeBuyer();
         $order = app(FreshMarketService::class)->createOrder($buyer, $listing->fresh(), [
-            'quantity' => 1, 'delivery_type' => 'pickup', 'payment_method' => 'cod', 'option_ids' => [$option->id],
+            'quantity' => 1, 'delivery_type' => 'pickup', 'payment_method' => 'wallet', 'option_ids' => [$option->id],
         ]);
         $this->assertSame($url, FreshMarketOrderItem::where('order_id', $order->id)->value('image_url'));
 
@@ -287,7 +287,7 @@ class FreshMarketLaunchReviewFixesTest extends TestCase
         // ออเดอร์เก่า snapshot รูปหลัก (รูปแรก)
         $buyer = $this->makeBuyer();
         $order = app(FreshMarketService::class)->createOrder($buyer, $listing->fresh(), [
-            'quantity' => 1, 'delivery_type' => 'pickup', 'payment_method' => 'cod',
+            'quantity' => 1, 'delivery_type' => 'pickup', 'payment_method' => 'wallet',
         ]);
         $this->assertSame($first, FreshMarketOrderItem::where('order_id', $order->id)->value('image_url'));
 
@@ -324,10 +324,10 @@ class FreshMarketLaunchReviewFixesTest extends TestCase
         $buyer = $this->makeBuyer();
         $service = app(FreshMarketService::class);
         $active = $service->createOrder($buyer, $listing->fresh(), [
-            'quantity' => 1, 'delivery_type' => 'pickup', 'payment_method' => 'cod', 'channel' => 'api',
+            'quantity' => 1, 'delivery_type' => 'pickup', 'payment_method' => 'wallet', 'channel' => 'api',
         ]);
         $cancelled = $service->createOrder($buyer, $listing->fresh(), [
-            'quantity' => 1, 'delivery_type' => 'pickup', 'payment_method' => 'cod', 'channel' => 'api',
+            'quantity' => 1, 'delivery_type' => 'pickup', 'payment_method' => 'wallet', 'channel' => 'api',
         ]);
         $service->applyAction($cancelled, 'cancel', 'buyer', $buyer, ['reason' => 'เปลี่ยนใจ']);
 

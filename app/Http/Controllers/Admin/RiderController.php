@@ -55,7 +55,7 @@ class RiderController extends Controller
         'max_dispatch_rounds' => ['key' => 'rider.max_dispatch_rounds', 'type' => 'integer', 'min' => 1, 'max' => 20, 'label' => 'จำนวนรอบกระจายงานสูงสุด', 'unit' => 'รอบ'],
         'rebroadcast_interval_minutes' => ['key' => 'rider.rebroadcast_interval_minutes', 'type' => 'integer', 'min' => 1, 'max' => 60, 'label' => 'กระจายงานซ้ำทุก', 'unit' => 'นาที'],
         'offer_timeout_seconds' => ['key' => 'rider.offer_timeout_seconds', 'type' => 'integer', 'min' => 30, 'max' => 600, 'label' => 'เวลาให้ไรเดอร์ตัดสินใจ (โหมดทีละคน)', 'unit' => 'วินาที'],
-        'max_cod_amount' => ['key' => 'rider.max_cod_amount', 'type' => 'float', 'min' => 0, 'max' => 100000, 'label' => 'ยอดเก็บเงินปลายทางสูงสุดต่องาน', 'unit' => 'บาท'],
+        // 🚫 (2026-12-17) ถอด max_cod_amount / allow_cod ออกจากฟอร์ม — ยกเลิกเก็บเงินปลายทางทุกช่องทาง
         'pending_timeout_minutes' => ['key' => 'rider.pending_timeout_minutes', 'type' => 'integer', 'min' => 1, 'max' => 240, 'label' => 'ส่งต่อแอดมินเมื่อไม่มีคนรับเกิน', 'unit' => 'นาที'],
         'location_fresh_minutes' => ['key' => 'rider.location_fresh_minutes', 'type' => 'integer', 'min' => 1, 'max' => 120, 'label' => 'พิกัดไรเดอร์ถือว่าสดภายใน', 'unit' => 'นาที'],
         'location_retention_days' => ['key' => 'rider.location_retention_days', 'type' => 'integer', 'min' => 1, 'max' => 365, 'label' => 'เก็บประวัติตำแหน่ง', 'unit' => 'วัน'],
@@ -68,7 +68,6 @@ class RiderController extends Controller
         'night_start_hour' => ['key' => 'rider.night_start_hour', 'type' => 'integer', 'min' => 0, 'max' => 23, 'label' => 'กลางคืนเริ่ม', 'unit' => 'นาฬิกา'],
         'night_end_hour' => ['key' => 'rider.night_end_hour', 'type' => 'integer', 'min' => 0, 'max' => 23, 'label' => 'กลางคืนสิ้นสุด', 'unit' => 'นาฬิกา'],
         'peak_surcharge' => ['key' => 'rider.peak_surcharge', 'type' => 'float', 'min' => 0, 'max' => 500, 'label' => 'ค่าส่งเพิ่มชั่วโมงเร่งด่วน (11–13, 17–19 น.)', 'unit' => 'บาท'],
-        'allow_cod' => ['key' => 'rider.allow_cod', 'type' => 'boolean', 'label' => 'อนุญาตเก็บเงินปลายทางกับงานไรเดอร์'],
         'handover_enabled' => ['key' => 'rider.handover_enabled', 'type' => 'boolean', 'label' => 'งานใหม่ต้องส่งมอบด้วยการสแกน QR'],
         'handover_geofence_m' => ['key' => 'rider.handover_geofence_m', 'type' => 'integer', 'min' => 20, 'max' => 2000, 'label' => 'ไรเดอร์ต้องอยู่ห่างจุดส่งไม่เกิน', 'unit' => 'เมตร'],
         'handover_qr_ttl_seconds' => ['key' => 'rider.handover_qr_ttl_seconds', 'type' => 'integer', 'min' => 15, 'max' => 600, 'label' => 'QR ส่งมอบเปลี่ยนใหม่ทุก', 'unit' => 'วินาที'],

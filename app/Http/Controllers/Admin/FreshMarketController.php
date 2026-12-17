@@ -156,7 +156,7 @@ class FreshMarketController extends Controller
             'default_search_radius_km' => 'required|numeric|min:1|max:100',
             'max_search_radius_km' => 'required|numeric|min:1|max:200',
             'escrow_enabled' => 'boolean',
-            'cod_enabled' => 'boolean',
+            // 🚫 (2026-12-17) ถอด cod_enabled ออกจากฟอร์ม — ยกเลิกเก็บเงินปลายทาง (คอลัมน์คงไว้ แต่โค้ดไม่อ่านแล้ว)
             'rider_enabled' => 'boolean',
             'mlm_commission_enabled' => 'boolean',
             'cashback_enabled' => 'boolean',
