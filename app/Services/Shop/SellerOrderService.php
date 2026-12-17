@@ -328,6 +328,7 @@ class SellerOrderService
     {
         return DB::transaction(function () use ($order, $sellerId) {
             $locked = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $this->ensureNotEnded($locked, 'confirm');
 
             OrderItem::where('order_id', $locked->id)
                 ->where('seller_id', $sellerId)
@@ -456,6 +457,7 @@ class SellerOrderService
 
         return DB::transaction(function () use ($order, $sellerId, $tracking, $provider, $providerName, $data) {
             $locked = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $this->ensureStillAllowed($locked, $sellerId, 'ship');
 
             OrderItem::where('order_id', $locked->id)
                 ->where('seller_id', $sellerId)
@@ -505,6 +507,7 @@ class SellerOrderService
     {
         return DB::transaction(function () use ($order, $sellerId) {
             $locked = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $this->ensureStillAllowed($locked, $sellerId, 'deliver');
 
             OrderItem::where('order_id', $locked->id)
                 ->where('seller_id', $sellerId)
@@ -558,6 +561,47 @@ class SellerOrderService
         $items = $order->relationLoaded('items') ? $order->items : $order->items()->get();
 
         return $items->filter(fn (OrderItem $item) => (int) $item->seller_id === $sellerId)->values();
+    }
+
+    /**
+     * ตรวจซ้ำบนแถวออเดอร์ที่ล็อกแล้วว่ายังทำ action นี้ได้อยู่
+     *
+     * 🐛 แก้ 2026-12-18: perform() ตรวจ allowedActions บนออเดอร์ที่ยังไม่ล็อก — ถ้าออเดอร์ถูกยกเลิก/คืนเงิน
+     *    แทรกเข้ามาก่อนได้ล็อก ship()/deliver() จะตั้งสถานะจาก cancelled/refunded กลับเป็น shipped/delivered
+     *    (ไม่เหลือสินค้า pending/processing → เข้าใจว่า "ส่งครบแล้ว") ทั้งที่คืนเงินลูกค้าไปแล้ว
+     *
+     * @throws ShopException
+     */
+    private function ensureStillAllowed(Order $locked, int $sellerId, string $action): void
+    {
+        $this->ensureNotEnded($locked, $action);
+
+        $allowed = $this->allowedActions($locked, $sellerId);
+        if (! in_array($action, $allowed, true)) {
+            throw ShopException::make(
+                ShopException::ACTION_NOT_ALLOWED,
+                $this->notAllowedMessage($locked, $action),
+                409,
+                ['allowed_actions' => $allowed]
+            );
+        }
+    }
+
+    /**
+     * ออเดอร์ (แถวที่ล็อกแล้ว) จบไปแล้ว = ยกเลิก/คืนเงิน/เสร็จสมบูรณ์ → ทำรายการต่อไม่ได้
+     *
+     * @throws ShopException
+     */
+    private function ensureNotEnded(Order $locked, string $action): void
+    {
+        if (in_array($locked->status, Order::TERMINAL_STATUSES, true)) {
+            throw ShopException::make(
+                ShopException::ACTION_NOT_ALLOWED,
+                $this->notAllowedMessage($locked, $action),
+                409,
+                ['allowed_actions' => []]
+            );
+        }
     }
 
     private function storeCanDispatch(Order $order): bool

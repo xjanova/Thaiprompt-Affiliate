@@ -570,6 +570,27 @@ class SellerPosController extends Controller
         try {
             DB::beginTransaction();
 
+            // 🐛 แก้ 2026-12-18: ตรวจสต็อกก่อนขายแบบเดียวกับ PosCashierController::checkout — เดิมตัดสต็อกเลย
+            //    ไม่เช็กว่าพอไหม → stock_quantity ติดลบได้ · ล็อกแถวสินค้าไว้จนจบธุรกรรม และรวมจำนวนต่อสินค้าก่อน
+            //    (เผื่อสินค้าเดียวกันอยู่หลายบรรทัดในบิลเดียว) · เฉพาะสินค้าที่ติดตามสต็อก (track_inventory)
+            $requestedQty = [];
+            foreach ($validated['items'] as $item) {
+                $requestedQty[$item['product_id']] = ($requestedQty[$item['product_id']] ?? 0) + (int) $item['quantity'];
+            }
+            foreach ($requestedQty as $productId => $qty) {
+                $stockProduct = Product::whereKey($productId)->lockForUpdate()->first();
+
+                if ($stockProduct && $stockProduct->track_inventory && $stockProduct->stock_quantity < $qty) {
+                    DB::rollBack();
+
+                    return response()->json([
+                        'success' => false,
+                        'code' => 'INSUFFICIENT_STOCK',
+                        'message' => "สินค้า {$stockProduct->name} มีสต็อกไม่พอ (เหลือ {$stockProduct->stock_quantity})",
+                    ], 422);
+                }
+            }
+
             // Create transaction
             $transaction = PosTransaction::create([
                 'store_id' => $store->id,
