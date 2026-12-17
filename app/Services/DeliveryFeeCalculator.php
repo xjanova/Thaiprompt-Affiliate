@@ -118,6 +118,13 @@ class DeliveryFeeCalculator
         'rider.size_bonus_hint_medium' => 20.0,
         'rider.size_bonus_hint_large' => 50.0,
         'rider.boost_nudge_minutes' => 5,
+        // ===== เงินประกันไรเดอร์แบบผ่อนหักจากค่าวิ่ง (2026-12-17) =====
+        // ปิดไว้และยอดเป็น 0 จนกว่าแอดมินตั้งเอง — ไม่มียอดตายตัวในโค้ด (ดู App\Services\Rider\RiderDepositService)
+        // mode: fixed = หักงานละกี่บาท · percent = หักกี่ % ของรายได้งานนั้น
+        'rider.deposit_installment_enabled' => false,
+        'rider.deposit_target_amount' => 0.0,
+        'rider.deposit_installment_mode' => 'fixed',
+        'rider.deposit_installment_value' => 0.0,
     ];
 
     /**

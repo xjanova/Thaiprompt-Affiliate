@@ -253,8 +253,15 @@
                 <div style="display:grid; grid-template-columns:auto 1fr; gap:6px 12px; font-size:13px;">
                     <span style="color:var(--ink2);">เงินประกัน</span>
                     <span>
-                        @if (! empty($deposit['required']))
-                            {{ $rider->deposit_status_text }} @if (($deposit['amount'] ?? 0) > 0) · ฿{{ number_format((float) $deposit['amount'], 2) }} @endif
+                        @if (! empty($deposit['required']) || ! empty($deposit['installment']['enabled']) || ($deposit['amount'] ?? 0) > 0)
+                            {{ $rider->deposit_status_text }}
+                            @if (($deposit['target'] ?? 0) > 0)
+                                {{-- ผ่อนจากค่าวิ่ง: สะสมแล้ว / ยอดทั้งหมด --}}
+                                · ฿{{ number_format((float) ($deposit['amount'] ?? 0), 2) }} / ฿{{ number_format((float) $deposit['target'], 2) }}
+                                @if (($deposit['remaining'] ?? 0) > 0) (ขาดอีก ฿{{ number_format((float) $deposit['remaining'], 2) }}) @endif
+                            @elseif (($deposit['amount'] ?? 0) > 0)
+                                · ฿{{ number_format((float) $deposit['amount'], 2) }}
+                            @endif
                         @else
                             ไม่บังคับ (ปิดอยู่ในตั้งค่า)
                         @endif

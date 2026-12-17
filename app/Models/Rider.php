@@ -107,6 +107,7 @@ class Rider extends Model
         'deposit_paid_at',
         'deposit_status',
         'deposit_transaction_id',
+        'deposit_target',  // ยอดเงินประกันที่ต้องสะสม (ล็อกตอนเริ่มผ่อน 2026-12-17)
         'last_latitude',
         'last_longitude',
         'last_location_update',
@@ -142,6 +143,7 @@ class Rider extends Model
         'total_earnings' => 'decimal:2',
         'deposit_amount' => 'decimal:2',
         'deposit_paid_at' => 'datetime',
+        'deposit_target' => 'decimal:2',
         'fresh_market_linked' => 'boolean',
         'service_categories' => 'array',
         'preferred_job_types' => 'array',
@@ -290,7 +292,14 @@ class Rider extends Model
             });
 
         if ($config->boolSetting('rider.require_deposit')) {
-            $query->where('deposit_status', 'paid');
+            if ($config->boolSetting('rider.deposit_installment_enabled')) {
+                // เปิดผ่อนหักจากค่าวิ่ง → คนที่ยังสะสมไม่ครบรับงานได้ (เงินประกันมาจากงานที่วิ่ง) ยกเว้นคนที่คืนเงินประกันไปแล้ว
+                $query->where(function ($q) {
+                    $q->whereNull('deposit_status')->orWhere('deposit_status', '!=', 'refunded');
+                });
+            } else {
+                $query->where('deposit_status', 'paid');
+            }
         }
 
         return $query;
@@ -523,8 +532,13 @@ class Rider extends Model
             return ['code' => RiderJobException::KYC_REQUIRED, 'message' => EnsureEkycVerified::MESSAGE];
         }
 
-        if (app(DeliveryFeeCalculator::class)->boolSetting('rider.require_deposit') && ! $this->hasDeposit()) {
-            return ['code' => 'DEPOSIT_REQUIRED', 'message' => 'กรุณาวางเงินประกันไรเดอร์ก่อนเริ่มรับงาน'];
+        $config = app(DeliveryFeeCalculator::class);
+        if ($config->boolSetting('rider.require_deposit') && ! $this->hasDeposit()) {
+            // เปิดผ่อนหักจากค่าวิ่ง (2026-12-17) → ยังไม่ครบก็รับงานได้ ระบบหักจากค่าวิ่งทีละงานจนครบ
+            // คนที่คืนเงินประกันไปแล้ว (เลิกเป็นไรเดอร์) ต้องให้ทีมงานเปิดใหม่ก่อน
+            if (! $config->boolSetting('rider.deposit_installment_enabled') || $this->deposit_status === 'refunded') {
+                return ['code' => 'DEPOSIT_REQUIRED', 'message' => 'กรุณาวางเงินประกันไรเดอร์ก่อนเริ่มรับงาน'];
+            }
         }
 
         return null;
@@ -856,6 +870,7 @@ class Rider extends Model
     {
         return match ($this->deposit_status) {
             'pending' => 'รอชำระ',
+            'collecting' => 'กำลังผ่อนหักจากค่าวิ่ง',
             'paid' => 'ชำระแล้ว',
             'refunded' => 'คืนเงินแล้ว',
             default => 'ไม่ทราบ',

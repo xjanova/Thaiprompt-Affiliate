@@ -19,7 +19,7 @@
         'dispatch' => ['title' => 'การกระจายงาน', 'icon' => 'fa-bullhorn', 'hint' => 'ระบบแจ้งไรเดอร์ใกล้ร้านก่อน ถ้าไม่มีคนรับจะขยายรัศมีตามรอบ แล้วส่งให้แอดมินจัดเอง',
             'fields' => ['dispatch_mode', 'offer_radius_km', 'max_offer_radius_km', 'max_dispatch_rounds', 'rebroadcast_interval_minutes', 'offer_timeout_seconds', 'pending_timeout_minutes', 'max_release_count']],
         'cod' => ['title' => 'เงินประกันไรเดอร์', 'icon' => 'fa-hand-holding-dollar', 'hint' => 'ระบบไม่มีเก็บเงินปลายทางแล้ว — ผู้ซื้อต้องเติมเงินเข้ากระเป๋าแล้วจ่ายก่อนทุกออเดอร์',
-            'fields' => ['require_deposit']],
+            'fields' => ['require_deposit', 'deposit_installment_enabled', 'deposit_target_amount', 'deposit_installment_mode', 'deposit_installment_value']],
         'gps' => ['title' => 'GPS และลิงก์ติดตาม', 'icon' => 'fa-location-crosshairs', 'hint' => 'ความสดของพิกัดที่ใช้เลือกไรเดอร์ ระยะเวลาเก็บประวัติ และอายุลิงก์ติดตามของลูกค้า',
             'fields' => ['location_fresh_minutes', 'location_retention_days', 'tracking_expiry_hours', 'tracking_grace_minutes', 'avg_speed_kmh']],
         // ===== ไรเดอร์รอบ 2 (2026-10-04) =====
@@ -46,13 +46,20 @@
             'broadcast' => 'แจ้งทุกคนในรัศมี (ใครกดรับก่อนได้งาน)',
             'cascade' => 'เสนอทีละคน (รอตัดสินใจทีละคน)',
         ],
+        'deposit_installment_mode' => [
+            'fixed' => 'หักงานละเท่ากัน (บาท)',
+            'percent' => 'หักเป็น % ของรายได้งานนั้น',
+        ],
     ];
     $fieldHints = [
         'base_fee' => 'รวมระยะทางช่วงแรกตาม "ระยะที่รวมในค่าส่งเริ่มต้น"',
         'road_factor' => 'ระยะเส้นตรงบนแผนที่ × ตัวคูณนี้ = ระยะถนนจริงโดยประมาณ',
         'rider_share_percent' => 'ไรเดอร์ได้กี่ % ของค่าส่ง ที่เหลือเข้าแพลตฟอร์ม',
         'pending_timeout_minutes' => 'งานที่ไม่มีคนรับเกินเวลานี้จะขึ้น "ต้องจัดเอง" ในจอมอนิเตอร์',
-        'require_deposit' => 'เปิดแล้วไรเดอร์ที่ยังไม่วางเงินประกันจะเปิดรับงานไม่ได้',
+        'require_deposit' => 'เปิดแล้วไรเดอร์ที่ยังไม่วางเงินประกันจะเปิดรับงานไม่ได้ (ถ้าเปิดผ่อนจากค่าวิ่งด้วย คนที่ยังสะสมไม่ครบรับงานได้)',
+        'deposit_installment_enabled' => 'หักจากค่าส่งที่เข้ากระเป๋าไรเดอร์ทีละงานจนครบยอด · หักไม่เกินรายได้ของงานนั้น และไม่หักเงินที่ต้องกันไว้',
+        'deposit_target_amount' => 'ล็อกยอดให้ไรเดอร์แต่ละคนตอนหักงวดแรก เปลี่ยนทีหลังไม่กระทบคนที่เริ่มผ่อนแล้ว',
+        'deposit_installment_value' => 'โหมดบาท = หักงานละกี่บาท · โหมด % = หักกี่ % ของรายได้งานนั้น (ไม่เกิน 100)',
         'night_start_hour' => 'เริ่ม = สิ้นสุด หมายถึงไม่มีช่วงกลางคืน',
         'handover_enabled' => 'งานที่สร้างก่อนเปิดยังใช้ปุ่มส่งของแบบเดิมได้',
         'pickup_scan_required' => 'ร้านเปิด QR/รหัส 6 หลักในแอปร้าน ไรเดอร์สแกนที่ร้าน (ต้องอยู่ในรัศมีเดียวกับจุดส่ง) · ปิด = ไรเดอร์กดปุ่ม "รับของแล้ว" แบบเดิม · แอดมินบังคับรับของแทนได้ที่หน้ารายละเอียดงาน',
