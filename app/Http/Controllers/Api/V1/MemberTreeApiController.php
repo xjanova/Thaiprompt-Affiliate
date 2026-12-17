@@ -29,6 +29,12 @@ class MemberTreeApiController extends Controller
     /** ฟิลด์ของสมาชิกในผังผู้บริโภคที่แอปได้รับ (ไม่มี pv / status รักษายอด) */
     private const CONSUMER_FIELDS = ['code', 'name', 'level', 'type'];
 
+    /**
+     * คำนำหน้ารหัสสมาชิกจาก MlmMember::generateMemberCode() ("MLM" + hex 8 ตัว)
+     * คำนี้ห้ามขึ้นจอแอปบน Google Play ⇒ ตัดออกก่อนส่ง แล้วเติมกลับเองเมื่อแอปส่งรหัสมา (ดู appCode / realCode)
+     */
+    private const CODE_PREFIX = 'MLM';
+
     public function __construct(
         private readonly ConsumerTreeReadService $consumer,
         private readonly ManagementTreeService $management,
@@ -52,7 +58,7 @@ class MemberTreeApiController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => [
+            'data' => $this->appCodes([
                 'is_member' => true,
                 'me' => [
                     'name' => Auth::user()->name,
@@ -81,7 +87,7 @@ class MemberTreeApiController extends Controller
                     // เติมรหัสนักธุรกิจที่แนะนำไว้ในฟอร์มอัปเกรด (แบบเดียวกับเว็บ)
                     'suggested_code' => $isBusiness ? null : $this->management->suggestedSponsorCode($me),
                 ],
-            ],
+            ]),
         ]);
     }
 
@@ -97,14 +103,14 @@ class MemberTreeApiController extends Controller
         }
 
         $code = $this->stringQuery($request, 'code', 40);
-        $data = $this->consumer->children($me, $code !== '' ? $code : null);
+        $data = $this->consumer->children($me, $code !== '' ? $this->realCode($code) : null);
         if ($data === null) {
-            return response()->json(['success' => false, 'code' => 'NOT_FOUND', 'message' => 'ไม่พบสมาชิกนี้ในผังของคุณ'], 404);
+            return $this->notFound();
         }
 
         $data['members'] = $this->onlyFields($data['members'], [...self::CONSUMER_FIELDS, 'children', 'expandable']);
 
-        return response()->json(['success' => true, 'data' => $data]);
+        return response()->json(['success' => true, 'data' => $this->appCodes($data)]);
     }
 
     /**
@@ -120,7 +126,7 @@ class MemberTreeApiController extends Controller
 
         $hits = $this->consumer->search($me, $this->stringQuery($request, 'q', 60));
 
-        return response()->json(['success' => true, 'data' => $this->onlyFields($hits, [...self::CONSUMER_FIELDS, 'path'])]);
+        return response()->json(['success' => true, 'data' => $this->appCodes($this->onlyFields($hits, [...self::CONSUMER_FIELDS, 'path']))]);
     }
 
     /**
@@ -142,7 +148,7 @@ class MemberTreeApiController extends Controller
             $referrer = $refId === (int) $me->id ? 'คุณ' : ($team['referrers']->get($refId)?->user?->name ?? null);
 
             return [
-                'code' => $row->member_code,
+                'code' => $this->appCode($row->member_code),
                 'name' => $row->user?->name ?? 'สมาชิก',
                 'type' => $row->isBusiness() ? 'business' : 'consumer',
                 'level' => $team['level_of'][$row->id] ?? null,
@@ -175,10 +181,21 @@ class MemberTreeApiController extends Controller
      * เส้นทางของสมาชิกหนึ่งคนในทั้งสองผัง — GET /mobile/member-tree/path/{code}
      *
      * ใช้ตัวเดียวกับหน้าทีมบนเว็บ (MemberTreeController::teamPath) — ข้อมูลมีแค่ชื่อ/รหัส/ประเภท/ชั้น ไม่มีเงิน
+     * ข้อความ error ของเว็บใช้คำว่า "ทีม" ⇒ แอปได้ข้อความของตัวเองแทน
      */
     public function path(string $code): JsonResponse
     {
-        return app(MemberTreeController::class)->teamPath($code);
+        if (! $this->me()) {
+            return $this->notMember();
+        }
+
+        $web = app(MemberTreeController::class)->teamPath($this->realCode($code));
+        $payload = $web->getData(true);
+        if (! is_array($payload) || ($payload['success'] ?? false) !== true) {
+            return $this->notFound();
+        }
+
+        return response()->json(['success' => true, 'data' => $this->appCodes($payload['data'] ?? [])]);
     }
 
     /**
@@ -207,7 +224,7 @@ class MemberTreeApiController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $this->management->levelMembers($me, (int) $request->query('level'), (int) $request->query('page', 1)),
+            'data' => $this->appCodes($this->management->levelMembers($me, (int) $request->query('level'), (int) $request->query('page', 1))),
         ]);
     }
 
@@ -223,7 +240,7 @@ class MemberTreeApiController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $this->management->searchDownline($me, $this->stringQuery($request, 'q', 60)),
+            'data' => $this->appCodes($this->management->searchDownline($me, $this->stringQuery($request, 'q', 60))),
         ]);
     }
 
@@ -244,8 +261,10 @@ class MemberTreeApiController extends Controller
             return $this->validationFailed($validator->errors()->first(), $validator->errors()->toArray());
         }
 
+        $code = trim((string) $request->input('referral_code', ''));
+
         try {
-            $result = $this->management->upgradeToBusiness(Auth::user(), $request->input('referral_code'));
+            $result = $this->management->upgradeToBusiness(Auth::user(), $code !== '' ? $this->realCode($code) : null);
         } catch (ValidationException $e) {
             return $this->validationFailed(
                 $this->appWording((string) collect($e->errors())->flatten()->first()),
@@ -272,6 +291,63 @@ class MemberTreeApiController extends Controller
     private function notMember(): JsonResponse
     {
         return response()->json(['success' => false, 'code' => 'NOT_A_MEMBER', 'message' => 'บัญชีนี้ยังไม่มีผังสมาชิก'], 404);
+    }
+
+    private function notFound(): JsonResponse
+    {
+        return response()->json(['success' => false, 'code' => 'NOT_FOUND', 'message' => 'ไม่พบสมาชิกนี้ในผังของคุณ'], 404);
+    }
+
+    /**
+     * รหัสสมาชิกแบบที่แอปแสดง — ตัดคำนำหน้า "MLM" ออก (MLM3FA9C21B → 3FA9C21B) · รหัสแบบอื่นส่งตามเดิม
+     */
+    private function appCode(?string $code): ?string
+    {
+        if ($code === null || ! str_starts_with($code, self::CODE_PREFIX) || strlen($code) <= strlen(self::CODE_PREFIX)) {
+            return $code;
+        }
+
+        return substr($code, strlen(self::CODE_PREFIX));
+    }
+
+    /**
+     * รหัสที่แอปส่งกลับมา → member_code จริง
+     *
+     * ตรงกับรหัสในระบบอยู่แล้ว (รหัสเต็มที่ผู้ใช้พิมพ์เอง / รหัสแบบอื่น) = ใช้ตามนั้น
+     * ไม่ตรง แต่เติม "MLM" แล้วตรง = รหัสที่แอปตัดคำนำหน้าไว้ ⇒ เติมกลับ · ไม่ตรงทั้งคู่ = ส่งตามเดิม (service ตอบไม่พบเอง)
+     */
+    private function realCode(string $code): string
+    {
+        $code = trim($code);
+        if ($code === '' || MlmMember::where('member_code', $code)->exists()) {
+            return $code;
+        }
+
+        $full = self::CODE_PREFIX.strtoupper($code);
+
+        return MlmMember::where('member_code', $full)->exists() ? $full : $code;
+    }
+
+    /**
+     * แปลงรหัสสมาชิกทุกตัวในข้อมูลที่จะส่งให้แอป (code / member_code / suggested_code และรายการรหัสใน path)
+     */
+    private function appCodes(mixed $data): mixed
+    {
+        if (! is_array($data)) {
+            return $data;
+        }
+
+        foreach ($data as $key => $value) {
+            if (in_array($key, ['code', 'member_code', 'suggested_code'], true) && (is_string($value) || $value === null)) {
+                $data[$key] = $this->appCode($value);
+            } elseif ($key === 'path' && is_array($value)) {
+                $data[$key] = array_map(fn ($c) => is_string($c) ? $this->appCode($c) : $c, $value);
+            } elseif (is_array($value)) {
+                $data[$key] = $this->appCodes($value);
+            }
+        }
+
+        return $data;
     }
 
     /**

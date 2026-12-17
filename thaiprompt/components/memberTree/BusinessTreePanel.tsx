@@ -147,7 +147,7 @@ const UpgradeCard: React.FC<{ data: MemberTreeData; onUpgraded: () => void }> = 
           setCode(t);
           if (error) setError(null);
         }}
-        placeholder="เช่น TP00123"
+        placeholder="เช่น 3FA9C21B"
         placeholderTextColor={colors.textFaint}
         autoCapitalize="characters"
         autoCorrect={false}

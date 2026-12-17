@@ -59,15 +59,24 @@ export interface RingMore {
 /**
  * วางจุดสมาชิกรอบวงของแต่ละชั้น (หมุนแต่ละวงไม่ให้จุดเรียงตรงกัน) + ป้าย "+N" เมื่อคนเกินที่วาด
  * สูตรเดียวกับหน้าเว็บ (genealogy.blade.php)
+ *
+ * sizePx + minGapPx: จอมือถือเล็กกว่าเว็บ — วงหนึ่งวาดได้ไม่เกิน (ความยาวรอบวง ÷ minGapPx) จุด
+ * จุดไม่ซ้อนกันและพื้นที่แตะไม่ทับกัน ที่เหลือรวมเข้าป้าย "+N"
  */
-export const layoutRings = (rings: TreeRing[]): { pins: RingPin[]; mores: RingMore[] } => {
+export const layoutRings = (
+  rings: TreeRing[],
+  sizePx?: number,
+  minGapPx = 20
+): { pins: RingPin[]; mores: RingMore[] } => {
   const pins: RingPin[] = [];
   const mores: RingMore[] = [];
   for (const ring of rings) {
     const r = ringRadiusPct(ring.level);
-    const n = ring.members.length;
+    const fit = sizePx && sizePx > 0 ? Math.max(1, Math.floor((2 * Math.PI * (r / 100) * sizePx) / minGapPx)) : Infinity;
+    const members = ring.members.slice(0, fit);
+    const n = members.length;
     const offset = ring.level * 0.7;
-    ring.members.forEach((m, j) => {
+    members.forEach((m, j) => {
       const a = offset + (2 * Math.PI * j) / Math.max(n, 1);
       pins.push({ ...m, x: 50 + r * Math.cos(a), y: 50 + r * Math.sin(a) });
     });

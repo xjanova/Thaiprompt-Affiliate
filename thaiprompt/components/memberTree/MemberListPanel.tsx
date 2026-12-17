@@ -58,6 +58,11 @@ export const MemberListPanel: React.FC<MemberListPanelProps> = ({
   const seq = useRef(0);
   const mounted = useRef(true);
   const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // ตัวกรองล่าสุด (debounce อ่านจากที่นี่ ไม่ใช้ค่าที่ค้างใน closure ตอนพิมพ์)
+  const filterRef = useRef<MemberFilter>(filter);
+  filterRef.current = filter;
+  // ตัวกรอง + คำค้นของรายการที่แสดงอยู่ — โหลดหน้าถัดไปต้องใช้ชุดนี้ ไม่ใช่คำที่กำลังพิมพ์
+  const shown = useRef<{ filter: MemberFilter; q: string }>({ filter: 'all', q: '' });
 
   useEffect(() => {
     mounted.current = true;
@@ -76,7 +81,13 @@ export const MemberListPanel: React.FC<MemberListPanelProps> = ({
     const result = await getTreeMembers({ type: nextFilter, q: nextQ, page });
     if (!mounted.current || my !== seq.current) return;
     if (result.success) {
-      setItems((prev) => (page === 1 ? result.data.items : [...prev, ...result.data.items]));
+      if (page === 1) shown.current = { filter: nextFilter, q: nextQ };
+      setItems((prev) => {
+        if (page === 1) return result.data.items;
+        // มีคนสมัครใหม่ระหว่างเลื่อน = แถวเลื่อนข้ามหน้า → ตัดตัวซ้ำ (key ของรายการต้องไม่ซ้ำ)
+        const seen = new Set(prev.map((i) => i.code));
+        return [...prev, ...result.data.items.filter((i) => !seen.has(i.code))];
+      });
       setCounts(result.data.type_counts);
       setPageInfo(result.data.pagination);
     } else {
@@ -99,12 +110,12 @@ export const MemberListPanel: React.FC<MemberListPanelProps> = ({
     const term = text.trim();
     // พิมพ์ 1 ตัวอักษรยังไม่ค้น (เซิร์ฟเวอร์กรองเมื่อ ≥ 2) — ลบจนว่างโหลดรายการเต็มกลับมา
     if (term.length === 1) return;
-    debounce.current = setTimeout(() => load(filter, text, 1), 400);
+    debounce.current = setTimeout(() => load(filterRef.current, text, 1), 400);
   };
 
   const loadMore = () => {
     if (loading || loadingMore || error || !pageInfo || pageInfo.current_page >= pageInfo.last_page) return;
-    load(filter, q, pageInfo.current_page + 1);
+    load(shown.current.filter, shown.current.q, pageInfo.current_page + 1);
   };
 
   const direct = data.direct;

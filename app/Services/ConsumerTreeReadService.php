@@ -282,6 +282,7 @@ class ConsumerTreeReadService
                 $w->where(fn ($x) => $x->where('member_code', 'like', $like)->orWhereHas('user', fn ($u) => $u->where('name', 'like', $like)));
             })
             ->orderByDesc('created_at')
+            ->orderByDesc('id') // ตัวตัดสินเสมอ: created_at เท่ากันแล้วลำดับต้องนิ่ง ไม่งั้นแบ่งหน้าแล้วแถวซ้ำ/หาย
             ->paginate(max(1, min($perPage, 50)));
 
         // ผู้แนะนำตัวจริงของแต่ละแถว (ชื่อเท่านั้น)

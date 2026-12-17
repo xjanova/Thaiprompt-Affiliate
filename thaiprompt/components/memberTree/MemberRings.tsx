@@ -17,6 +17,9 @@ import { fmtCount, layoutRings, ringRadiusPct, typeLabel } from './memberTreeLog
 
 const MAX_SIZE = 360;
 const PIN = 14;
+/** ระยะห่างกลางจุดถึงกลางจุดบนวงอย่างน้อย (จุด 14 + พื้นที่แตะรอบละ 3) — แตะแล้วไม่โดนคนข้างๆ */
+const PIN_GAP = 20;
+const PIN_SLOP = 3;
 
 export interface MemberRingsProps {
   rings: TreeRing[];
@@ -30,7 +33,7 @@ export const MemberRings: React.FC<MemberRingsProps> = ({ rings, meName, meAvata
   const { colors } = useTheme();
   const [width, setWidth] = useState(0);
   const size = Math.min(width, MAX_SIZE);
-  const { pins, mores } = useMemo(() => layoutRings(rings), [rings]);
+  const { pins, mores } = useMemo(() => layoutRings(rings, size, PIN_GAP), [rings, size]);
 
   const onLayout = (e: LayoutChangeEvent) => {
     const w = Math.round(e.nativeEvent.layout.width);
@@ -81,7 +84,7 @@ export const MemberRings: React.FC<MemberRingsProps> = ({ rings, meName, meAvata
               <Pressable
                 key={`pin-${p.code}`}
                 onPress={() => onSelect(p)}
-                hitSlop={9}
+                hitSlop={PIN_SLOP}
                 accessibilityRole="button"
                 accessibilityLabel={`${p.name} ชั้น ${p.level} ${typeLabel(p.type)}`}
                 style={[
