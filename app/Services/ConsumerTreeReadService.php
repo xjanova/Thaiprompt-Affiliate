@@ -9,6 +9,7 @@ use App\Models\MlmGlobalSetting;
 use App\Models\MlmMember;
 use App\Models\MlmPvTransaction;
 use Carbon\Carbon;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
 /**
@@ -212,6 +213,88 @@ class ConsumerTreeReadService
         }
 
         return null;
+    }
+
+    /**
+     * สถิติสมาชิกที่แนะนำโดยตรง (ชั้น 1) — นับทั้งหมด ไม่ใช่แค่หน้าปัจจุบัน (หน้าทีมบนเว็บ + หน้ารายชื่อในแอป)
+     *
+     * @return array{total: int, active: int, inactive: int, this_month: int}
+     */
+    public function directStats(MlmMember $me): array
+    {
+        $base = fn () => $me->unilevelChildren();
+
+        return [
+            'total' => $base()->count(),
+            'active' => $base()->where('status', 'active')->count(),
+            'inactive' => $base()->whereIn('status', ['inactive', 'suspended'])->count(),
+            'this_month' => $base()->whereYear('created_at', now()->year)->whereMonth('created_at', now()->month)->count(),
+        ];
+    }
+
+    /**
+     * รายชื่อสมาชิกในผังผู้บริโภค 5 ชั้นแบบแบ่งหน้า + กรองประเภท/ค้นหา (หน้าทีมบนเว็บ + หน้ารายชื่อในแอป ใช้ตัวเดียวกัน)
+     *
+     * หน้าที่อ่านจาก query string ?page= (paginator ของ Laravel) · เรียงคนสมัครล่าสุดก่อน
+     *
+     * @param  string  $type  all|business|consumer (ค่าอื่น = all)
+     * @param  string  $q  คำค้นชื่อ/รหัสสมาชิก (สั้นกว่า 2 ตัวอักษร = ไม่กรอง)
+     * @return array{
+     *     rows: LengthAwarePaginator,
+     *     level_of: array<int, int>,
+     *     referrers: Collection<int, MlmMember>,
+     *     type_counts: array{business: int, consumer: int},
+     *     total: int
+     * }
+     */
+    public function teamPage(MlmMember $me, string $type, string $q, int $perPage = 20): array
+    {
+        $type = in_array($type, ['business', 'consumer'], true) ? $type : 'all';
+        $q = trim(mb_substr($q, 0, 60));
+
+        // ทีมทั้ง 5 ชั้นของผังผู้บริโภค + ชั้นของแต่ละคน
+        $levelOf = [];
+        foreach ($this->downlineLevels($me) as $lv => $ids) {
+            foreach ($ids as $id) {
+                $levelOf[$id] = $lv;
+            }
+        }
+        $allIds = array_keys($levelOf);
+
+        $typeCounts = ['business' => 0, 'consumer' => 0];
+        if ($allIds !== []) {
+            $biz = 0;
+            foreach (array_chunk($allIds, self::CHUNK) as $chunk) {
+                $biz += MlmMember::whereIn('id', $chunk)->where('member_type', MlmMember::TYPE_BUSINESS)->count();
+            }
+            $typeCounts = ['business' => $biz, 'consumer' => count($allIds) - $biz];
+        }
+        // รายชื่อในตาราง: จำกัด id ไม่เกิน 50,000 (ชั้นตื้นก่อน) — กันชนเพดาน placeholder ของ MySQL
+        $listIds = array_slice($allIds, 0, 50000);
+
+        $rows = MlmMember::query()
+            ->with('user:id,name')
+            ->whereIn('id', $listIds === [] ? [0] : $listIds)
+            ->when($type === 'business', fn ($w) => $w->where('member_type', MlmMember::TYPE_BUSINESS))
+            ->when($type === 'consumer', fn ($w) => $w->where(fn ($x) => $x->where('member_type', '!=', MlmMember::TYPE_BUSINESS)->orWhereNull('member_type')))
+            ->when(mb_strlen($q) >= 2, function ($w) use ($q) {
+                $like = '%'.addcslashes($q, '%_\\').'%';
+                $w->where(fn ($x) => $x->where('member_code', 'like', $like)->orWhereHas('user', fn ($u) => $u->where('name', 'like', $like)));
+            })
+            ->orderByDesc('created_at')
+            ->paginate(max(1, min($perPage, 50)));
+
+        // ผู้แนะนำตัวจริงของแต่ละแถว (ชื่อเท่านั้น)
+        $refIds = $rows->getCollection()->map(fn ($m) => $m->original_sponsor_id ?: $m->unilevel_sponsor_id)->filter()->unique()->values()->all();
+        $referrers = $refIds === [] ? collect() : MlmMember::with('user:id,name')->whereIn('id', $refIds)->get()->keyBy('id');
+
+        return [
+            'rows' => $rows,
+            'level_of' => $levelOf,
+            'referrers' => $referrers,
+            'type_counts' => $typeCounts,
+            'total' => count($allIds),
+        ];
     }
 
     /**

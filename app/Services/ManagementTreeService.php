@@ -751,6 +751,23 @@ class ManagementTreeService
     }
 
     /**
+     * รหัสนักธุรกิจคนแรกบนสายผู้แนะนำตัวจริง สำหรับเติมไว้ในฟอร์มอัปเกรด (เว็บ + แอป ใช้ตัวเดียวกัน)
+     *
+     * null = เป็นนักธุรกิจแล้ว / ไม่มีนักธุรกิจที่ใช้งานอยู่ในสาย (เว้นว่าง = ต่อใต้รหัสกลาง ตามที่บอสสั่ง 2026-12-17)
+     * ตัวไล่สายโหลดมาแค่บางคอลัมน์ จึงดึง member_code ตาม id อีกที
+     * เติมให้เฉพาะนักธุรกิจที่ active — upgradeToBusiness ปฏิเสธรหัสที่ไม่ active อยู่แล้ว ไม่ให้ฟอร์มเติมรหัสที่กดแล้ว error
+     */
+    public function suggestedSponsorCode(?MlmMember $member): ?string
+    {
+        if (! $member || $member->isBusiness()) {
+            return null;
+        }
+        $id = $this->nearestBusinessInReferrerChain($member)?->id;
+
+        return $id ? MlmMember::whereKey($id)->where('status', 'active')->value('member_code') : null;
+    }
+
+    /**
      * ใช้ตอนสมัคร: เลือกนักธุรกิจ → ต่อเข้าผังผู้บริหาร (ล้มไม่ทำให้การสมัครล้ม — ผู้ใช้อัปเกรดเองทีหลังได้)
      */
     public function applySignupChoice(?MlmMember $member, ?string $memberType): ?MlmMember

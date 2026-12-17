@@ -1,0 +1,89 @@
+/**
+ * ตัวช่วยของหน้าผังสมาชิก (ฟังก์ชันล้วน ไม่แตะ React)
+ *
+ * คำในแอป (นโยบาย Google Play): พูดถึงแค่โครงสร้างผัง — ชื่อ รหัส ชั้น ประเภทสมาชิก
+ * ห้ามมีคำเรื่องรายได้ คอมมิชชั่น ค่าบริหาร โบนัส เปอร์เซ็นต์ คะแนน PV รักษายอด พีระมิด ดาวน์ไลน์/อัปไลน์ สายงาน MLM
+ */
+
+import type { MemberType, TreeRing, TreeMember } from '@/services/api/memberTreeApi';
+
+/** ชื่อประเภทสมาชิก */
+export const typeLabel = (type: MemberType | string | null | undefined): string =>
+  type === 'business' ? 'นักธุรกิจ' : 'ผู้บริโภค';
+
+/** ตัวเลขแบบไทย มีจุลภาค */
+export const fmtCount = (value: number | null | undefined): string => {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.round(n).toLocaleString('th-TH') : '0';
+};
+
+/** วันที่สั้นแบบไทย เช่น "18 ธ.ค. 69" · ค่าผิด = "-" */
+export const fmtThaiDate = (iso: string | null | undefined): string => {
+  if (!iso) return '-';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '-';
+  try {
+    return d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
+  } catch {
+    return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
+  }
+};
+
+/** ตัวอักษรแรกของชื่อ (ใช้ในวงกลมแทนรูป) */
+export const initialOf = (name: string | null | undefined): string => {
+  const trimmed = (name || '').trim();
+  return trimmed ? trimmed.charAt(0).toUpperCase() : '?';
+};
+
+// =====================================================
+// วงแหวน 5 ชั้น (ผังผู้บริโภค)
+// =====================================================
+
+/** รัศมีของวงชั้นที่ level เป็น % ของความกว้างกล่อง (วง 1 ในสุด · วง 5 = 49% เกือบเต็มกล่อง) */
+export const ringRadiusPct = (level: number): number => 14 + level * 7;
+
+export interface RingPin extends TreeMember {
+  /** ตำแหน่งกลางจุด เป็น % ของกล่อง */
+  x: number;
+  y: number;
+}
+
+export interface RingMore {
+  level: number;
+  /** จำนวนที่ไม่ได้วาดเป็นจุด */
+  n: number;
+  x: number;
+  y: number;
+}
+
+/**
+ * วางจุดสมาชิกรอบวงของแต่ละชั้น (หมุนแต่ละวงไม่ให้จุดเรียงตรงกัน) + ป้าย "+N" เมื่อคนเกินที่วาด
+ * สูตรเดียวกับหน้าเว็บ (genealogy.blade.php)
+ */
+export const layoutRings = (rings: TreeRing[]): { pins: RingPin[]; mores: RingMore[] } => {
+  const pins: RingPin[] = [];
+  const mores: RingMore[] = [];
+  for (const ring of rings) {
+    const r = ringRadiusPct(ring.level);
+    const n = ring.members.length;
+    const offset = ring.level * 0.7;
+    ring.members.forEach((m, j) => {
+      const a = offset + (2 * Math.PI * j) / Math.max(n, 1);
+      pins.push({ ...m, x: 50 + r * Math.cos(a), y: 50 + r * Math.sin(a) });
+    });
+    if (ring.count > n) {
+      mores.push({ level: ring.level, n: ring.count - n, x: 50 + r * 0.72, y: 50 - r * 0.72 });
+    }
+  }
+  return { pins, mores };
+};
+
+// =====================================================
+// แถบรายชั้น (ผังผู้บริหาร 20 ชั้น)
+// =====================================================
+
+/** ความยาวแถบของชั้น (0..1) เทียบกับชั้นที่มีคนมากสุด — มีคน = อย่างน้อย 0.08 ให้มองเห็น */
+export const tierRatio = (count: number, max: number): number => {
+  if (count <= 0 || max <= 0) return 0;
+  return Math.max(0.08, Math.min(1, count / max));
+};
