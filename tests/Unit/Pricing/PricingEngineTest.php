@@ -399,9 +399,10 @@ class PricingEngineTest extends TestCase
         $snapshot = $engine->itemSnapshot($product, 2, 250.0);
 
         $this->assertSame(
-            ['unit_price', 'quantity', 'subtotal', 'discount_amount', 'total', 'commission_rate', 'commission_amount', 'seller_earning'],
+            ['unit_price', 'quantity', 'subtotal', 'discount_amount', 'total', 'commission_rate', 'commission_amount', 'seller_earning', 'pv_per_unit'],
             array_keys($snapshot)
         );
+        $this->assertSame(0.0, $snapshot['pv_per_unit']);
         $this->assertSame(500.0, $snapshot['subtotal']);
         $this->assertSame(500.0, $snapshot['total']);
         $this->assertSame(10.0, $snapshot['commission_rate']);

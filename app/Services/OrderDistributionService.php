@@ -269,16 +269,32 @@ class OrderDistributionService
         $official = $officialSellerId !== null && (int) $item->seller_id === $officialSellerId;
         $product = $item->product;
 
+        // 🧾 กติกา (2026-12-18): บรรทัดที่มี snapshot ครบ (pv_per_unit ไม่เป็น null — เขียนโดย PricingEngine::itemSnapshot ตอนสั่งซื้อ)
+        //    → แบ่งเงินด้วย GP และ PV ณ เวลาสั่งซื้อ ร้านเปลี่ยน/หมดแพ็กเกจ แอดมินแก้ GP หรือแก้ PV ภายหลังไม่กระทบออเดอร์ที่สั่งไปแล้ว
+        //    บรรทัดเก่า/บรรทัดที่ไม่ได้สร้างผ่าน itemSnapshot (pv_per_unit = null) → ใช้ค่าปัจจุบันเหมือนเดิม
+        //    (commission_rate ของบรรทัดเก่าเชื่อไม่ได้ — เคยเป็นค่าที่ผู้ขายกรอกเอง)
+        $hasSnapshot = $item->pv_per_unit !== null;
+        $snapshotGpRate = $official ? 0.0 : max(0.0, (float) $item->commission_rate);
+        $snapshotPv = $hasSnapshot ? max(0.0, (float) $item->pv_per_unit) : 0.0;
+
         if ($product instanceof Product) {
             $opts = $engine->optionsForProduct($product);
             $gpInfo = $engine->gpRateInfoForProduct($product);
             $gpSource = $gpInfo['source'];
+
+            if ($hasSnapshot) {
+                $opts['gp_rate'] = $snapshotGpRate;
+                $opts['pv'] = $snapshotPv;
+                $gpSource = 'order_item_snapshot';
+            }
         } else {
-            // สินค้าถูกลบถาวร → ใช้อัตรา GP ตอนซื้อ (ไม่ต่ำกว่าขั้นต่ำ) และสถานะ VAT ของร้านผู้ขาย
+            // สินค้าถูกลบถาวร → ใช้อัตรา GP ตอนซื้อ (บรรทัดเก่าไม่มี snapshot: ไม่ต่ำกว่าขั้นต่ำ) และสถานะ VAT ของร้านผู้ขาย
             $store = VendorStore::where('user_id', $item->seller_id)->orderBy('id')->first();
             $opts = [
-                'gp_rate' => $official ? 0.0 : max($engine->minGpRate(), (float) $item->commission_rate),
-                'pv' => 0,
+                'gp_rate' => $hasSnapshot
+                    ? $snapshotGpRate
+                    : ($official ? 0.0 : max($engine->minGpRate(), (float) $item->commission_rate)),
+                'pv' => $snapshotPv,
                 'vat_registered' => $engine->buyerVatEnabled()
                     ? false
                     : ($official ? $engine->officialShopVatRegistered() : $engine->storeVatRegistered($store)),
