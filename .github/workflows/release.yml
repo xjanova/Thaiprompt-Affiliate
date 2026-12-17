@@ -17,7 +17,7 @@ on:
 jobs:
   release:
     name: Release (${{ github.event.inputs.version_bump }})
-    runs-on: [self-hosted, linux, cluadex]  # cluadex-runner: was ubuntu-latest
+    runs-on: ubuntu-latest  # public repo: GitHub-hosted (back to [self-hosted, linux, cluadex] if made private again)
     permissions:
       contents: write
       pull-requests: write
