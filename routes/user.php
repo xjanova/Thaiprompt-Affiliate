@@ -445,6 +445,12 @@ Route::prefix('mlm')->name('mlm.')->group(function () {
     // หน้าแสดงตำแหน่ง Binary Tree
     Route::get('/binary-position', [\App\Http\Controllers\User\MlmDashboardController::class, 'binaryPositionPage'])->name('binary-position');
 
+    // ผังผู้บริโภค (PV) — ข้อมูลคอลัมน์ไล่ชั้น / ค้นหา (อ่านอย่างเดียว เฉพาะสายของผู้ใช้ที่ล็อกอิน)
+    Route::get('/consumer-tree/children', [\App\Http\Controllers\User\MemberTreeController::class, 'consumerChildren'])->name('consumer.children');
+    Route::get('/consumer-tree/search', [\App\Http\Controllers\User\MemberTreeController::class, 'consumerSearch'])->name('consumer.search');
+    // หน้าทีมของฉัน — เส้นทางสายงานของสมาชิกหนึ่งคนในสองผัง
+    Route::get('/team/path/{code}', [\App\Http\Controllers\User\MemberTreeController::class, 'teamPath'])->name('team.path');
+
     // API สำหรับ MLM Settings (Read-only)
     Route::get('/settings', [\App\Http\Controllers\User\MlmDashboardController::class, 'getSettings'])->name('settings');
 
