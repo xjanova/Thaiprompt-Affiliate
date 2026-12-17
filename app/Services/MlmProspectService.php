@@ -325,7 +325,8 @@ class MlmProspectService
                     'type' => 'bubble',
                     'hero' => [
                         'type' => 'image',
-                        'url' => $sponsor->profile_picture ?? 'https://via.placeholder.com/300x200',
+                        // URL เต็มเสมอ (LINE Flex ต้องเป็น https) — เดิมส่งพาธดิบ avatars/x.webp ไป
+                        'url' => $sponsor->profile_picture_url,
                         'size' => 'full',
                         'aspectRatio' => '20:13',
                         'aspectMode' => 'cover',
