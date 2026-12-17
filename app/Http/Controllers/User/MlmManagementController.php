@@ -35,7 +35,24 @@ class MlmManagementController extends Controller
             'maxLevels' => ManagementTreeService::MAX_LEVELS,
             // สัดส่วนแบ่ง GP ตามค่าตั้งจริง (แสดงอย่างเดียว) — ไม่ hardcode ในหน้า
             'gp' => app(GpSplitService::class)->config(),
+            // เติมรหัสนักธุรกิจคนแรกบนสายผู้แนะนำตัวจริงไว้ในฟอร์มอัปเกรด — ต่อสายแบบเดียวกับตอนสมัคร
+            // (สมาชิกยังแก้/ลบเองได้ · เว้นว่าง = รหัสกลาง ตามที่บอสสั่ง 2026-12-17)
+            'suggestedCode' => $this->suggestedSponsorCode($member),
         ]);
+    }
+
+    /**
+     * รหัสนักธุรกิจคนแรกบนสายผู้แนะนำตัวจริง (null = เป็นนักธุรกิจแล้ว / ไม่มีนักธุรกิจในสาย)
+     * ตัวไล่สายโหลดมาแค่บางคอลัมน์ จึงดึง member_code ตาม id อีกที
+     */
+    private function suggestedSponsorCode(?MlmMember $member): ?string
+    {
+        if (! $member || $member->isBusiness()) {
+            return null;
+        }
+        $id = $this->tree->nearestBusinessInReferrerChain($member)?->id;
+
+        return $id ? MlmMember::whereKey($id)->value('member_code') : null;
     }
 
     /**

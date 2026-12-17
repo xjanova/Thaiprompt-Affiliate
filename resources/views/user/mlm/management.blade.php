@@ -146,10 +146,14 @@
                 <form method="POST" action="{{ route('user.mlm.management.upgrade') }}" @submit="busy = true">
                     @csrf
                     <label class="nvm-sr" for="nvt-ref">รหัสนักธุรกิจที่แนะนำคุณ (ไม่บังคับ)</label>
-                    <input id="nvt-ref" type="text" name="referral_code" maxlength="64" value="{{ old('referral_code') }}"
+                    <input id="nvt-ref" type="text" name="referral_code" maxlength="64" value="{{ old('referral_code', $suggestedCode ?? '') }}"
                            placeholder="รหัสนักธุรกิจที่แนะนำคุณ (ไม่บังคับ)" autocomplete="off">
                     @error('referral_code')<p class="nvt-err">{{ $message }}</p>@enderror
-                    <p class="nvt-okmsg">ไม่ใส่รหัส ระบบจะต่อสายให้ใต้รหัสกลางของผังผู้บริหาร</p>
+                    @if (! empty($suggestedCode))
+                        <p class="nvt-okmsg">ระบบเติมรหัสนักธุรกิจที่แนะนำคุณไว้ให้แล้ว (ตามสายผู้แนะนำตัวจริง) · ถ้าลบออก ระบบจะต่อสายใต้รหัสกลาง</p>
+                    @else
+                        <p class="nvt-okmsg">ไม่ใส่รหัส ระบบจะต่อสายให้ใต้รหัสกลางของผังผู้บริหาร</p>
+                    @endif
                     <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="busy">
                         <span x-show="! busy">อัปเกรดเป็นนักธุรกิจ</span><span x-show="busy" x-cloak>กำลังอัปเกรด…</span>
                     </button>
