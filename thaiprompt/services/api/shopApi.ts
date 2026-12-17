@@ -232,7 +232,39 @@ export const getStoreProducts = async (
 // ตะกร้า
 // =====================================================
 
-export type DeliveryMethod = 'parcel' | 'rider';
+/** pickup = ลูกค้ามารับที่ร้านเอง (ค่าส่ง 0 ไม่ต้องใช้ที่อยู่) — server รุ่นเก่าไม่รู้จัก */
+export type DeliveryMethod = 'parcel' | 'rider' | 'pickup';
+
+/** จุดรับของที่ร้าน */
+export interface StorePickupPoint {
+  store_name: string;
+  address: string;
+  latitude: number | null;
+  longitude: number | null;
+  phone: string | null;
+}
+
+/** ร้านนี้เปิดให้มารับเองได้ไหม — server รุ่นเก่าไม่ส่งคีย์ = { available: false } */
+export interface CartPickupOption {
+  available: boolean;
+  reason: string | null;
+  point: StorePickupPoint | null;
+}
+
+export type OrderPickupStatus = 'awaiting_payment' | 'preparing' | 'ready' | 'picked_up' | 'cancelled';
+
+/** ข้อมูลรับที่ร้านของออเดอร์ฝั่งผู้ซื้อ (null = ไม่ใช่รับที่ร้าน) */
+export interface OrderPickup {
+  point: StorePickupPoint | null;
+  status: OrderPickupStatus | string;
+  status_label: string;
+  ready_at: string | null;
+  picked_up_at: string | null;
+  /** รหัส 6 หลักให้ร้าน — null จนกว่าจะชำระเงิน/พร้อมรับ */
+  code: string | null;
+  /** ข้อความใน QR "tp-pickup:{order_id}:{code}" */
+  qr_payload: string | null;
+}
 /** tpix = เหรียญ TPIX (เชน 4289) — เสนอเฉพาะเมื่อ server เปิดรับ (GET /payment/methods หรือ /tpix/price) */
 export type CheckoutPaymentMethod = 'wallet' | 'promptpay' | 'cod' | 'tpix';
 
@@ -270,6 +302,8 @@ export interface CartStoreGroup {
   vat: number;
   total: number;
   rider: CartRiderQuote;
+  /** รับที่ร้าน — server รุ่นเก่าไม่ส่ง = ใช้ไม่ได้ */
+  pickup: CartPickupOption;
   cod: { available: boolean; reason: string | null; limit: number | null };
   /** ร้านนี้มีสินค้าที่ต้องจัดส่ง (ไม่ใช่ดิจิทัลล้วน) — server รุ่นเก่าไม่ส่ง */
   has_physical?: boolean;
@@ -329,6 +363,10 @@ export interface Cart {
     free_shipping_threshold: number | null;
     amount_to_free_shipping: number | null;
     rider_available: boolean;
+    /** ทุกร้านในตะกร้า (ที่มีของจริง) เปิดรับที่ร้าน — server รุ่นเก่าไม่ส่ง = false */
+    pickup_available: boolean;
+    /** server รู้จัก "รับที่ร้าน" (ส่งคีย์ pickup_available มา) — false = server รุ่นเก่า ซ่อนตัวเลือก */
+    pickup_supported: boolean;
     cod_available: boolean;
     /** 🪙 false = ตะกร้านี้จ่ายด้วย TPIX ไม่ได้ (มีสินค้า Lazada) · undefined = server รุ่นเก่า */
     tpix_payable?: boolean;
@@ -629,6 +667,8 @@ export interface ShopOrder {
   shipping_provider: string | null;
   tracking_url: string | null;
   rider: ShopOrderRider | null;
+  /** รับที่ร้าน (ค่าดิบ — ใช้ normalizeOrderPickup ก่อน) · null/ไม่มี = ไม่ใช่รับที่ร้าน หรือ server รุ่นเก่า */
+  pickup?: unknown;
   can_cancel: boolean;
   /** ร้านเตรียมของช้าเกิน 45 นาที / หาไรเดอร์ไม่ได้เกิน 30 นาที → ผู้ซื้อยกเลิกเองได้ (server เก่าไม่ส่ง) */
   buyer_can_cancel?: boolean;

@@ -148,6 +148,10 @@ export interface SellerStoreSettings {
   pickup_latitude: number | null;
   pickup_longitude: number | null;
   has_pickup_location: boolean;
+  /** เปิดให้ลูกค้ามารับที่ร้าน (ต้องปักหมุดจุดรับของก่อน ไม่งั้น 422) */
+  store_pickup_enabled: boolean;
+  /** server รู้จักการรับที่ร้าน (ส่งคีย์ store_pickup_enabled มา) — false = server รุ่นเก่า ซ่อนสวิตช์ */
+  store_pickup_supported: boolean;
   vat_registered: boolean;
   /** VAT ผู้ซื้อเปิด = ลูกค้าจ่าย VAT บวกเพิ่ม ไม่ถอด 7/107 จากเงินร้าน · server รุ่นเก่าไม่ส่ง = false */
   buyer_vat_enabled: boolean;
@@ -241,6 +245,7 @@ export type SellerStorePatch = Partial<
     | 'enable_cod'
     | 'enable_reviews'
     | 'rider_delivery_enabled'
+    | 'store_pickup_enabled'
     | 'pickup_address'
     | 'pickup_latitude'
     | 'pickup_longitude'
@@ -293,6 +298,8 @@ export const normalizeStoreSettings = (raw: any): SellerStoreSettings => ({
   pickup_latitude: coord(raw?.pickup_latitude, 90),
   pickup_longitude: coord(raw?.pickup_longitude, 180),
   has_pickup_location: raw?.has_pickup_location === true,
+  store_pickup_enabled: raw?.store_pickup_enabled === true || raw?.store_pickup_enabled === 1,
+  store_pickup_supported: raw != null && typeof raw === 'object' && 'store_pickup_enabled' in raw,
   vat_registered: raw?.vat_registered === true,
   buyer_vat_enabled: raw?.buyer_vat_enabled === true,
   logo_url: httpUrl(raw?.logo_url),

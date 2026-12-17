@@ -59,6 +59,8 @@ import {
 } from '@/components/shop';
 import { OrderChatPanel } from '@/components/shop/OrderChatPanel';
 import { IconTile } from '@/components/merchant';
+import { QrScannerSheet } from '@/components/handover/QrScannerSheet';
+import { looksLikePickupQr, normalizeSellerPickup, pickupLockMinutesLeft } from '@/utils/storePickup';
 import { RiderPickupQrCard } from '@/components/merchant/RiderPickupQrCard';
 import { VerifiedBadge, isVerifiedFlag } from '@/components/people/VerifiedBadge';
 import { TrainingBadgeSeal } from '@/components/badges/TrustSeals';
@@ -75,6 +77,8 @@ const ACTION_SUCCESS: Record<SellerOrderAction, string> = {
   ship: 'บันทึกการจัดส่งแล้ว ลูกค้าจะได้รับเลขพัสดุ',
   deliver: 'ยืนยันส่งถึงแล้ว',
   cancel: 'ยกเลิกออเดอร์แล้ว',
+  pickup_ready: 'แจ้งลูกค้าแล้วว่าพร้อมให้มารับ',
+  pickup_complete: 'ส่งมอบของให้ลูกค้าแล้ว ออเดอร์เสร็จสิ้น เงินเข้ากระเป๋าร้านแล้ว',
 };
 
 /** แถวข้อมูลเล็ก: ไอคอนเส้น + ข้อความ */
@@ -158,6 +162,13 @@ export default function MerchantOrderDetailScreen() {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState<string | null>(null);
   const [cancelOther, setCancelOther] = useState('');
+
+  // รับที่ร้าน: แผ่นสแกน QR ของลูกค้า (+ กรอกรหัส 6 หลักสำรอง)
+  const [pickupScanOpen, setPickupScanOpen] = useState(false);
+  const [pickupScanMode, setPickupScanMode] = useState<'camera' | 'code'>('camera');
+  const [pickupBusy, setPickupBusy] = useState(false);
+  const [pickupError, setPickupError] = useState<string | null>(null);
+  const [pickupResetKey, setPickupResetKey] = useState(0);
 
   const mountedRef = useRef(true);
   const loadingRef = useRef(false);
@@ -296,6 +307,79 @@ export default function MerchantOrderDetailScreen() {
     if (ok && mountedRef.current) setShipOpen(false);
   };
 
+  // ---------- รับที่ร้าน ----------
+  const markPickupReady = () => {
+    Alert.alert('ของพร้อมให้รับแล้ว?', 'ระบบจะแจ้งเตือนลูกค้าให้มารับที่ร้าน แพ็กของให้เรียบร้อยก่อนนะ', [
+      { text: 'ยังก่อน', style: 'cancel' },
+      { text: 'แจ้งลูกค้า', onPress: () => perform({ action: 'pickup_ready' }) },
+    ]);
+  };
+
+  const openPickupScan = (mode: 'camera' | 'code') => {
+    setPickupScanMode(mode);
+    setPickupError(null);
+    setPickupScanOpen(true);
+  };
+
+  /**
+   * ส่งข้อความดิบจาก QR หรือรหัส 6 หลักให้ server ตรวจ (แอปไม่ตรวจรหัสเอง)
+   * ผิด = 422 (เหลือกี่ครั้ง) → แสดงในแผ่นแล้วให้ลองใหม่ · ผิดเกิน = 429 ล็อก 10 นาที → ปิดแผ่น
+   */
+  const submitPickupCode = async (code: string) => {
+    if (actingRef.current) return;
+    actingRef.current = true;
+    setPickupBusy(true);
+    setActing('pickup_complete');
+    setPickupError(null);
+    const res = await sellerOrderAction(orderId, { action: 'pickup_complete', code: code.slice(0, 200) });
+    actingRef.current = false;
+    if (!mountedRef.current) return;
+    setPickupBusy(false);
+    setActing(null);
+
+    if (res.success && res.data) {
+      resultHaptic('success');
+      setDetail(res.data);
+      setPickupScanOpen(false);
+      Alert.alert('ส่งมอบเรียบร้อย', res.message || ACTION_SUCCESS.pickup_complete);
+      return;
+    }
+    if (res.success) return;
+    resultHaptic('error');
+    if (res.status === 429) {
+      setPickupScanOpen(false);
+      Alert.alert('ใส่รหัสผิดหลายครั้ง', res.message || 'ล็อกการยืนยันรับของ 10 นาที ลองใหม่อีกครั้งภายหลัง');
+      load('silent');
+      return;
+    }
+    if (res.code === 'PICKUP_CODE_INVALID') {
+      const left = Number(res.data?.attempts_left);
+      setPickupError(
+        `${res.message || 'รหัสไม่ถูกต้อง'}${Number.isFinite(left) && !/\d/.test(res.message || '') ? ` (เหลืออีก ${left} ครั้ง)` : ''}`
+      );
+      setPickupResetKey((k) => k + 1);
+      return;
+    }
+    if (res.code === 'ACTION_NOT_ALLOWED') {
+      setPickupScanOpen(false);
+      Alert.alert('ทำรายการนี้ไม่ได้แล้ว', `${res.message}\nสถานะออเดอร์อาจเปลี่ยนไป กำลังโหลดใหม่ให้`);
+      load('silent');
+      return;
+    }
+    // เน็ตหลุด/ระบบขัดข้อง → ให้ลองส่งค่าเดิมได้อีก
+    setPickupError(res.message || 'ยืนยันไม่สำเร็จ ลองใหม่อีกครั้ง');
+    setPickupResetKey((k) => k + 1);
+  };
+
+  const onPickupScanned = (data: string) => {
+    // QR อื่นที่ไม่ใช่ QR รับของ → ไม่ยิงไป server (กันนับเป็นครั้งที่ผิด)
+    if (!looksLikePickupQr(data)) {
+      setPickupError('QR นี้ไม่ใช่ QR รับของ ให้ลูกค้าเปิดหน้าคำสั่งซื้อในแอปแล้วสแกนใหม่');
+      return;
+    }
+    submitPickupCode(data);
+  };
+
   const submitCancel = async () => {
     const reason = cancelReason === 'other' ? cancelOther.trim() : cancelReason;
     if (!reason) {
@@ -356,6 +440,9 @@ export default function MerchantOrderDetailScreen() {
   const shipping = detail.shipping;
   const totals = detail.totals;
   const isRider = order.delivery_method === 'rider';
+  const pickup = normalizeSellerPickup(detail.pickup);
+  const isPickup = order.delivery_method === 'pickup' || !!pickup;
+  const pickupLockMinutes = pickupLockMinutesLeft(pickup?.code_locked_until ?? null);
   // ยอดที่ร้านได้รับจริง (server คิดให้) — แถวที่เป็น 0 ไม่แสดง · บวก = เงินเข้า, ลบ = ถูกหัก
   const payout = detail.totals.payout ?? null;
   const payoutRows = payout
@@ -443,8 +530,8 @@ export default function MerchantOrderDetailScreen() {
           >
             {detail.customer?.name || 'ลูกค้า'}
           </MetaLine>
-          <MetaLine icon={isRider ? 'moped' : 'package'} color={colors.textMuted}>
-            {isRider ? 'ส่งด้วยไรเดอร์' : 'ส่งพัสดุ'} · {order.payment_method_label || order.payment_method} ·{' '}
+          <MetaLine icon={isPickup ? 'storefront' : isRider ? 'moped' : 'package'} color={colors.textMuted}>
+            {isPickup ? 'ลูกค้ารับที่ร้าน' : isRider ? 'ส่งด้วยไรเดอร์' : 'ส่งพัสดุ'} · {order.payment_method_label || order.payment_method} ·{' '}
             {order.payment_status_label || order.payment_status}
           </MetaLine>
           <MetaLine icon="clock" color={colors.textFaint}>
@@ -499,6 +586,40 @@ export default function MerchantOrderDetailScreen() {
             {allowed.has('ship') && (
               <Button3D title="แจ้งจัดส่งพัสดุ" icon="package" size="lg" fullWidth loading={acting === 'ship'} disabled={!!acting} onPress={openShip} />
             )}
+            {allowed.has('pickup_ready') && (
+              <Button3D
+                title="พร้อมให้รับแล้ว"
+                icon="storefront"
+                size="lg"
+                fullWidth
+                loading={acting === 'pickup_ready'}
+                disabled={!!acting}
+                onPress={markPickupReady}
+              />
+            )}
+            {allowed.has('pickup_complete') && (
+              <>
+                <Button3D
+                  title="ลูกค้ามารับ — สแกน QR"
+                  icon="scan"
+                  variant="primary"
+                  size="lg"
+                  fullWidth
+                  loading={acting === 'pickup_complete'}
+                  disabled={!!acting || pickupLockMinutes > 0}
+                  onPress={() => openPickupScan('camera')}
+                />
+                <Button3D
+                  title="กรอกรหัส 6 หลักจากลูกค้า"
+                  icon="key"
+                  variant="ghost"
+                  size="md"
+                  fullWidth
+                  disabled={!!acting || pickupLockMinutes > 0}
+                  onPress={() => openPickupScan('code')}
+                />
+              </>
+            )}
             {allowed.has('deliver') && (
               <Button3D title="ยืนยันส่งถึงแล้ว" icon="seal-check" variant="primary" size="md" fullWidth loading={acting === 'deliver'} disabled={!!acting} onPress={markDelivered} />
             )}
@@ -526,6 +647,44 @@ export default function MerchantOrderDetailScreen() {
           <View style={styles.titleRow}>
             <IconTile icon={waiting.icon} tone="neutral" size={36} />
             <Text style={[typography.bodySm, styles.flex, { color: colors.textMuted }]}>{waiting.text}</Text>
+          </View>
+        </Card3D>
+      )}
+
+      {/* ---------- รับที่ร้าน ---------- */}
+      {isPickup && (
+        <Card3D padding={spacing.lg} style={styles.block}>
+          <View style={styles.rowBetween}>
+            <IconTile icon="storefront" tone={pickup?.status === 'ready' ? 'gold' : 'navy'} />
+            <Text style={[typography.h3, styles.flex, { color: colors.textStrong }]}>ลูกค้ามารับที่ร้าน</Text>
+            {!!pickup && <Pill label={pickup.status_label} tone={pickup.status === 'picked_up' ? 'success' : pickup.status === 'ready' ? 'gold' : 'neutral'} />}
+          </View>
+          <View style={[styles.meta, { borderTopColor: colors.divider }]}>
+            {pickup?.status === 'preparing' && (
+              <MetaLine icon="info" color={colors.textMuted}>
+                เตรียมของเสร็จแล้วกด "พร้อมให้รับแล้ว" ระบบจะแจ้งเตือนลูกค้าให้มารับ
+              </MetaLine>
+            )}
+            {pickup?.status === 'ready' && (
+              <MetaLine icon="info" color={colors.textMuted}>
+                ลูกค้ามาถึงแล้ว สแกน QR ในแอปของลูกค้า หรือขอรหัส 6 หลัก เงินจะเข้ากระเป๋าร้านทันทีที่ยืนยัน
+              </MetaLine>
+            )}
+            {!!pickup?.ready_at && (
+              <MetaLine icon="clock" color={colors.textFaint}>
+                แจ้งพร้อมรับเมื่อ {formatThaiDateTime(pickup.ready_at)}
+              </MetaLine>
+            )}
+            {!!pickup?.picked_up_at && (
+              <MetaLine icon="check-circle" color={colors.success}>
+                ลูกค้ารับของแล้วเมื่อ {formatThaiDateTime(pickup.picked_up_at)}
+              </MetaLine>
+            )}
+            {pickupLockMinutes > 0 && (
+              <MetaLine icon="lock-key" color={colors.danger}>
+                ใส่รหัสผิดหลายครั้ง ล็อกการยืนยันอีกประมาณ {pickupLockMinutes} นาที
+              </MetaLine>
+            )}
           </View>
         </Card3D>
       )}
@@ -585,7 +744,7 @@ export default function MerchantOrderDetailScreen() {
       {/* ---------- ที่อยู่ลูกค้า ---------- */}
       {shipping && (
         <>
-          <SectionHeader title="ส่งถึง" style={styles.section} />
+          <SectionHeader title={isPickup ? 'ข้อมูลติดต่อลูกค้า' : 'ส่งถึง'} style={styles.section} />
           <Card3D padding={spacing.lg} style={styles.block}>
             <View style={styles.addressRow}>
               <IconTile icon="map-pin" />
@@ -716,7 +875,7 @@ export default function MerchantOrderDetailScreen() {
       </Card3D>
 
       {/* ---------- การจัดส่งพัสดุ ---------- */}
-      {!isRider && (!!detail.tracking.tracking_number || detail.tracking_history.length > 0) && (
+      {!isRider && !isPickup && (!!detail.tracking.tracking_number || detail.tracking_history.length > 0) && (
         <>
           <SectionHeader title="การจัดส่ง" style={styles.section} />
           <Card3D padding={spacing.lg} style={styles.block}>
@@ -823,6 +982,27 @@ export default function MerchantOrderDetailScreen() {
           <Field label="เหตุผล" value={cancelOther} onChangeText={setCancelOther} multiline maxLength={500} placeholder="บอกเหตุผลให้ลูกค้าทราบ" />
         )}
       </FormSheet>
+
+      {/* รับที่ร้าน: สแกน QR ของลูกค้า (ตัวสแกนเดียวกับที่ใช้ส่งมอบกับไรเดอร์) + กรอกรหัส 6 หลักสำรอง */}
+      <QrScannerSheet
+        visible={pickupScanOpen}
+        title="สแกน QR รับของของลูกค้า"
+        onClose={() => {
+          if (!pickupBusy) setPickupScanOpen(false);
+        }}
+        onScanned={onPickupScanned}
+        initialMode={pickupScanMode}
+        busy={pickupBusy}
+        hint={pickupError || 'ให้ลูกค้าเปิดหน้าคำสั่งซื้อในแอป แล้ววาง QR ให้อยู่ในกรอบ'}
+        codeError={pickupError}
+        scanResetKey={pickupResetKey}
+        codeFallback={{
+          length: 6,
+          onSubmit: submitPickupCode,
+          label: 'สแกนไม่ได้? กรอกรหัส 6 หลักจากลูกค้า',
+          hint: 'ขอให้ลูกค้าอ่านรหัส 6 หลักใต้ QR ในหน้าคำสั่งซื้อ',
+        }}
+      />
     </Screen>
   );
 }
