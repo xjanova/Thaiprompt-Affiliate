@@ -72,6 +72,8 @@ class StoreController extends Controller
             'pickup_address' => 'nullable|string|max:500',
             'pickup_latitude' => 'nullable|numeric|between:-90,90|required_with:pickup_longitude|required_if:rider_delivery_enabled,1',
             'pickup_longitude' => 'nullable|numeric|between:-180,180|required_with:pickup_latitude|required_if:rider_delivery_enabled,1',
+            // 🏪 รับที่ร้าน: ใช้หมุดจุดรับของเดียวกับไรเดอร์ (ตรวจหมุดด้านล่าง)
+            'store_pickup_enabled' => 'nullable|boolean',
             // 🧾 (2026-09-25) ร้านแจ้งเองว่าจดทะเบียน VAT (ระบบถอด VAT 7/107 ออกจากยอดขายก่อนโอน) — ต้องมีเลขผู้เสียภาษี
             'vat_registered' => 'nullable|boolean',
         ], [
@@ -92,6 +94,18 @@ class StoreController extends Controller
         $validated['rider_delivery_enabled'] = $request->boolean('rider_delivery_enabled');
         $validated['pickup_latitude'] = is_numeric($request->input('pickup_latitude')) ? round((float) $request->input('pickup_latitude'), 7) : null;
         $validated['pickup_longitude'] = is_numeric($request->input('pickup_longitude')) ? round((float) $request->input('pickup_longitude'), 7) : null;
+
+        // 🏪 รับที่ร้าน: เปลี่ยนเฉพาะเมื่อฟอร์มส่งช่องนี้มา · เปิด = ต้องมีหมุดจุดรับของ (ลูกค้าต้องรู้ว่าร้านอยู่ไหน)
+        if ($request->has('store_pickup_enabled')) {
+            $validated['store_pickup_enabled'] = $request->boolean('store_pickup_enabled');
+            if ($validated['store_pickup_enabled'] && ($validated['pickup_latitude'] === null || $validated['pickup_longitude'] === null)) {
+                return back()->withInput()->withErrors([
+                    'store_pickup_enabled' => 'เปิดให้ลูกค้ามารับที่ร้านต้องปักหมุดจุดรับของก่อน',
+                ]);
+            }
+        } else {
+            unset($validated['store_pickup_enabled']);
+        }
 
         // VAT: เปลี่ยนเฉพาะเมื่อฟอร์มส่งช่องนี้มา (ฟอร์มเว็บส่ง hidden 0 + checkbox 1) — ไคลเอนต์อื่นที่ไม่ส่งจะไม่ถูกรีเซ็ต
         $vatChanged = false;

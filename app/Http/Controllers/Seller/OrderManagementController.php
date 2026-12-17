@@ -123,11 +123,14 @@ class OrderManagementController extends Controller
             // ขนาดของ + โบนัสร้าน (2026-12-16): ใช้กับ request_rider / boost_rider
             'package_size' => 'nullable|in:small,medium,large',
             'rider_bonus' => 'nullable|numeric|min:0|max:100000',
+            // 🏪 รับที่ร้าน: รหัส 6 หลักของลูกค้า
+            'code' => 'required_if:action,pickup_complete|nullable|string|max:64',
         ], [
             'package_size.in' => 'ขนาดของไม่ถูกต้อง',
             'rider_bonus.numeric' => 'โบนัสต้องเป็นตัวเลข',
             'rider_bonus.min' => 'โบนัสต้องไม่ติดลบ',
             'action.in' => 'คำสั่งไม่ถูกต้อง',
+            'code.required_if' => 'กรุณากรอกรหัสรับของ 6 หลักของลูกค้า',
             'tracking_number.required_if' => 'กรุณากรอกหมายเลขพัสดุ',
             'shipping_provider_id.exists' => 'ไม่พบบริษัทขนส่งที่เลือก',
             'reason.required_if' => 'กรุณาระบุเหตุผลในการยกเลิก',
@@ -137,7 +140,7 @@ class OrderManagementController extends Controller
 
         try {
             $this->sellerOrders->perform($order, $request->user(), (string) $request->input('action'), $request->only([
-                'tracking_number', 'shipping_provider_id', 'estimated_delivery_at', 'reason',
+                'tracking_number', 'shipping_provider_id', 'estimated_delivery_at', 'reason', 'code',
                 'package_size', 'rider_bonus',
             ]));
         } catch (ShopException $e) {
@@ -158,6 +161,8 @@ class OrderManagementController extends Controller
             'boost_rider' => 'อัปเดตโบนัสแล้ว ระบบแจ้งไรเดอร์ใกล้ร้านอีกรอบ',
             'ship' => 'บันทึกเลขพัสดุและเปลี่ยนสถานะเป็นจัดส่งแล้ว',
             'deliver' => 'ยืนยันส่งถึงแล้ว',
+            'pickup_ready' => 'แจ้งลูกค้าว่าสินค้าพร้อมให้รับแล้ว',
+            'pickup_complete' => 'ส่งมอบสินค้าที่ร้านสำเร็จ เงินเข้ากระเป๋าร้านแล้ว',
             'cancel' => 'ยกเลิกคำสั่งซื้อแล้ว',
             default => 'ดำเนินการแล้ว',
         });

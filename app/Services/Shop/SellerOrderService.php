@@ -13,7 +13,9 @@ use App\Models\User;
 use App\Models\VendorStore;
 use App\Services\Rider\RiderSenderBoostService;
 use App\Services\RiderDispatchService;
+use App\Services\SellerPayoutService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * งานฝั่งร้านค้ากับออเดอร์ (ใช้ร่วมกันทั้งเว็บ /seller/orders และ API แอป /api/v1/seller/orders)
@@ -27,7 +29,13 @@ use Illuminate\Support\Facades\DB;
  */
 class SellerOrderService
 {
-    public const ACTIONS = ['confirm', 'request_rider', 'boost_rider', 'ship', 'deliver', 'cancel'];
+    public const ACTIONS = ['confirm', 'request_rider', 'boost_rider', 'ship', 'deliver', 'pickup_ready', 'pickup_complete', 'cancel'];
+
+    /** 🏪 กรอกรหัสรับของผิดติดกันได้กี่ครั้งก่อนล็อก */
+    public const PICKUP_CODE_MAX_ATTEMPTS = 5;
+
+    /** 🏪 ล็อกการกรอกรหัสรับของกี่นาที */
+    public const PICKUP_CODE_LOCK_MINUTES = 10;
 
     public function __construct(
         private readonly RiderDispatchService $dispatch,
@@ -67,13 +75,25 @@ class SellerOrderService
             $actions[] = 'boost_rider';
         }
 
-        if ($ready && ! $order->isRiderDelivery()
+        $parcel = ! $order->isRiderDelivery() && ! $order->isStorePickup();
+
+        if ($ready && $parcel
             && array_intersect($itemStatuses, ['pending', 'processing']) !== []) {
             $actions[] = 'ship';
         }
 
-        if (! $order->isRiderDelivery() && in_array('shipped', $itemStatuses, true)) {
+        if ($parcel && in_array('shipped', $itemStatuses, true)) {
             $actions[] = 'deliver';
+        }
+
+        // 🏪 รับที่ร้าน: เตรียมของเสร็จ → "พร้อมให้รับ" (แจ้งผู้ซื้อ) · ผู้ซื้อมาถึง → ร้านสแกน QR/กรอกรหัสผู้ซื้อ = ส่งมอบ
+        //    ต้องจ่ายเงินแล้วเท่านั้น (ไม่มี COD) · ออเดอร์หลายร้านไม่รองรับ (สร้างได้เฉพาะออเดอร์ร้านเดียวอยู่แล้ว)
+        if ($order->isStorePickup() && $order->isPaid() && ! $order->isMultiSeller()
+            && in_array($order->status, ['paid', 'processing'], true)) {
+            if ($order->pickup_ready_at === null) {
+                $actions[] = 'pickup_ready';
+            }
+            $actions[] = 'pickup_complete';
         }
 
         if (! $order->isMultiSeller()
@@ -127,8 +147,178 @@ class SellerOrderService
             'boost_rider' => $this->boostRider($order, $seller, $data),
             'ship' => $this->ship($order, $sellerId, $data),
             'deliver' => $this->deliver($order, $sellerId),
+            'pickup_ready' => $this->pickupReady($order, $sellerId),
+            'pickup_complete' => $this->pickupComplete($order, $sellerId, (string) ($data['code'] ?? '')),
             'cancel' => $this->cancel($order, $sellerId, (string) ($data['reason'] ?? '')),
         };
+    }
+
+    /**
+     * 🏪 ร้านเตรียมของเสร็จ → พร้อมให้ผู้ซื้อมารับที่ร้าน (ผู้ซื้อได้แจ้งเตือนจากประวัติ/สถานะ)
+     */
+    private function pickupReady(Order $order, int $sellerId): Order
+    {
+        $updated = DB::transaction(function () use ($order, $sellerId) {
+            $locked = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->pickup_ready_at !== null) {
+                return [$locked->fresh(), false];
+            }
+
+            OrderItem::where('order_id', $locked->id)
+                ->where('seller_id', $sellerId)
+                ->where('status', 'pending')
+                ->update(['status' => 'processing']);
+
+            $locked->pickup_ready_at = now();
+            if ($locked->status === 'paid') {
+                $locked->status = 'processing';
+            }
+            // แจ้งผู้ซื้อเองครั้งเดียวด้านล่าง ("พร้อมให้รับ") ไม่ให้ซ้ำกับ "ร้านยืนยันแล้ว"
+            $locked->suppressStatusNotification = true;
+            $locked->save();
+
+            OrderTrackingHistory::createEntry($locked, 'ready_for_pickup', 'สินค้าพร้อมให้รับที่ร้านแล้ว', [
+                'description' => 'เปิดรหัสรับของในแอปแล้วยื่นให้ร้านสแกนเมื่อไปถึงร้าน',
+                'created_by' => $sellerId,
+                'created_by_type' => 'seller',
+                'meta_data' => ['seller_id' => $sellerId],
+            ]);
+
+            return [$locked->fresh(), true];
+        });
+
+        [$fresh, $changed] = $updated;
+
+        if ($changed) {
+            // กล่องแจ้งเตือนในแอป + Expo push (ไม่ใช้ LINE push) · notifier ไม่โยน exception
+            app(ShopOrderNotifier::class)->notifyBuyer($fresh, 'ready_for_pickup');
+        }
+
+        return $fresh;
+    }
+
+    /**
+     * 🏪 ผู้ซื้อมารับที่ร้าน: ร้านสแกน QR หรือกรอกรหัส 6 หลักของผู้ซื้อ → ส่งมอบสำเร็จ ออเดอร์จบ
+     *
+     * - รหัสถูก → สินค้า "ส่งถึงแล้ว" → OrderObserver แบ่ง GP/จ่ายเงินคืน + ตั้งเวลาปล่อยเงินร้าน (รับที่ร้าน = พร้อมทันที)
+     *   → ออเดอร์ completed → ปล่อยเงินเข้ากระเป๋าร้านทันทีหลัง commit
+     * - รหัสผิด → นับครั้ง ครบ 5 ครั้งล็อก 10 นาที (กันร้านเดารหัสเพื่อปิดออเดอร์เองโดยผู้ซื้อไม่ได้มารับ)
+     *
+     * @throws ShopException
+     */
+    private function pickupComplete(Order $order, int $sellerId, string $code): Order
+    {
+        $code = $this->normalizePickupCode($code, (int) $order->id);
+        if ($code === '') {
+            throw ShopException::make(ShopException::PICKUP_CODE_INVALID, 'กรุณาสแกน QR หรือกรอกรหัสรับของ 6 หลักของลูกค้า', 422);
+        }
+
+        // ผิด = นับครั้งแล้ว commit (ห้ามโยนในทรานแซกชันเดียวกัน ไม่งั้นตัวนับถูก rollback)
+        $outcome = DB::transaction(function () use ($order, $sellerId, $code) {
+            $locked = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->status === 'completed' && $locked->store_picked_up_at !== null) {
+                return ['done', $locked->fresh(), 0];
+            }
+
+            if (! in_array($locked->status, ['paid', 'processing'], true) || ! $locked->isPaid()) {
+                return ['not_allowed', $locked, 0];
+            }
+
+            if ($locked->pickup_code_locked_until !== null && $locked->pickup_code_locked_until->isFuture()) {
+                return ['locked', $locked, 0];
+            }
+
+            $expected = (string) $locked->pickup_code;
+            if ($expected === '' || ! hash_equals($expected, $code)) {
+                $attempts = (int) $locked->pickup_code_attempts + 1;
+                $lock = $attempts >= self::PICKUP_CODE_MAX_ATTEMPTS;
+                Order::whereKey($locked->id)->update([
+                    'pickup_code_attempts' => $lock ? 0 : $attempts,
+                    'pickup_code_locked_until' => $lock ? now()->addMinutes(self::PICKUP_CODE_LOCK_MINUTES) : null,
+                ]);
+
+                return [$lock ? 'locked' : 'wrong', $locked, max(0, self::PICKUP_CODE_MAX_ATTEMPTS - $attempts)];
+            }
+
+            OrderItem::where('order_id', $locked->id)
+                ->whereIn('status', ['pending', 'processing'])
+                ->update(['status' => 'delivered']);
+
+            $locked->forceFill([
+                'pickup_code_attempts' => 0,
+                'pickup_code_locked_until' => null,
+                'store_picked_up_at' => now(),
+                'pickup_ready_at' => $locked->pickup_ready_at ?? now(),
+            ]);
+
+            OrderTrackingHistory::createEntry($locked, 'picked_up', 'ลูกค้ารับสินค้าที่ร้านแล้ว', [
+                'description' => 'ร้านยืนยันรหัสรับของของลูกค้าถูกต้อง',
+                'created_by' => $sellerId,
+                'created_by_type' => 'seller',
+                'meta_data' => ['seller_id' => $sellerId],
+            ]);
+
+            // ส่งถึงแล้ว (Observer: GP/เงินคืน/ตั้งเวลาปล่อยเงิน) → จบออเดอร์ทันที (ผู้ซื้อรับของต่อหน้าร้านแล้ว)
+            // ข้อความ "ส่งถึงแล้ว กดยืนยันรับ" ไม่ตรงกับรับที่ร้าน → ปิด แล้วแจ้ง "รับสินค้าแล้ว" ครั้งเดียวหลัง commit
+            $locked->suppressStatusNotification = true;
+            $locked->markAsDelivered();
+            $locked->markAsCompleted();
+
+            return ['completed', $locked->fresh(), 0];
+        });
+
+        [$state, $fresh, $left] = $outcome;
+
+        return match ($state) {
+            'completed' => $this->afterStorePickup($fresh),
+            'done' => $fresh,
+            'locked' => throw ShopException::make(
+                ShopException::PICKUP_CODE_INVALID,
+                'กรอกรหัสผิดหลายครั้ง ระบบล็อกไว้ '.self::PICKUP_CODE_LOCK_MINUTES.' นาที กรุณาให้ลูกค้าเปิด QR ใหม่แล้วลองอีกครั้ง',
+                429
+            ),
+            'wrong' => throw ShopException::make(
+                ShopException::PICKUP_CODE_INVALID,
+                "รหัสรับของไม่ถูกต้อง (ลองได้อีก {$left} ครั้ง)",
+                422,
+                ['attempts_left' => $left]
+            ),
+            default => throw ShopException::make(ShopException::ACTION_NOT_ALLOWED, 'คำสั่งซื้อนี้ยังส่งมอบที่ร้านไม่ได้', 409),
+        };
+    }
+
+    /**
+     * 🏪 หลังส่งมอบที่ร้าน (นอกทรานแซกชัน): ปล่อยเงินร้านทันที — ล้ม = cron earnings:release-pending เก็บตกให้
+     */
+    private function afterStorePickup(Order $order): Order
+    {
+        try {
+            app(SellerPayoutService::class)->releaseStorePickupOrder($order);
+        } catch (\Throwable $e) {
+            Log::warning('Store pickup payout release failed, cron will retry', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+        }
+
+        app(ShopOrderNotifier::class)->notifyBuyer($order, 'picked_up');
+
+        return $order->fresh() ?? $order;
+    }
+
+    /**
+     * 🏪 รหัสจาก QR (tp-pickup:{order_id}:{code}) หรือที่ร้านพิมพ์เอง → เหลือแต่ตัวเลข 6 หลัก
+     * QR ของออเดอร์อื่น = ไม่รับ (คืนค่าว่าง)
+     */
+    private function normalizePickupCode(string $raw, int $orderId): string
+    {
+        $raw = trim($raw);
+        if (str_starts_with($raw, 'tp-pickup:')) {
+            return preg_match('/^tp-pickup:(\d+):(\d{6})$/', $raw, $m) && (int) $m[1] === $orderId ? $m[2] : '';
+        }
+
+        $digits = (string) preg_replace('/\D/', '', $raw);
+
+        return strlen($digits) === 6 ? $digits : '';
     }
 
     /**
@@ -385,6 +575,21 @@ class SellerOrderService
 
         if (in_array($action, ['confirm', 'ship', 'request_rider'], true) && ! $order->isReadyForFulfilment()) {
             return 'คำสั่งซื้อนี้ยังไม่ได้ชำระเงิน รอลูกค้าชำระก่อน';
+        }
+
+        // 🏪 รับที่ร้าน
+        if ($order->isStorePickup() && in_array($action, ['ship', 'deliver', 'request_rider'], true)) {
+            return 'ลูกค้าเลือกมารับสินค้าที่ร้าน ไม่ต้องจัดส่ง เมื่อลูกค้ามาถึงให้สแกน QR หรือกรอกรหัสรับของของลูกค้า';
+        }
+        if (in_array($action, ['pickup_ready', 'pickup_complete'], true)) {
+            if (! $order->isStorePickup()) {
+                return 'คำสั่งซื้อนี้ไม่ได้เลือกรับสินค้าที่ร้าน';
+            }
+            if (! $order->isPaid()) {
+                return 'คำสั่งซื้อนี้ยังไม่ได้ชำระเงิน รอลูกค้าชำระก่อน';
+            }
+
+            return $action === 'pickup_ready' ? 'แจ้งลูกค้าว่าพร้อมให้รับไปแล้ว' : 'คำสั่งซื้อนี้ส่งมอบที่ร้านไม่ได้แล้ว';
         }
 
         return match ($action) {

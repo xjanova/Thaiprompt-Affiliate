@@ -74,6 +74,7 @@ class VendorStore extends Model
         'pickup_latitude',
         'pickup_longitude',
         'pickup_address',
+        'store_pickup_enabled',  // 🏪 รับที่ร้าน
         'vat_registered',
         'enable_reviews',
         'auto_approve_orders',
@@ -117,6 +118,7 @@ class VendorStore extends Model
         'rider_delivery_enabled' => 'boolean',
         'pickup_latitude' => 'float',
         'pickup_longitude' => 'float',
+        'store_pickup_enabled' => 'boolean',
         'vat_registered' => 'boolean',
         'enable_reviews' => 'boolean',
         'auto_approve_orders' => 'boolean',
@@ -295,6 +297,35 @@ class VendorStore extends Model
             && $this->hasPickupLocation()
             && (bool) $this->is_active
             && ! in_array($this->status, ['suspended', 'closed'], true);
+    }
+
+    /**
+     * 🏪 ร้านนี้เปิดให้ผู้ซื้อมารับสินค้าเองที่ร้านได้จริงหรือไม่ (เปิดตัวเลือก + มีพิกัดจุดรับของ + ร้านเปิดอยู่)
+     */
+    public function canOfferStorePickup(): bool
+    {
+        return (bool) $this->store_pickup_enabled
+            && $this->hasPickupLocation()
+            && (bool) $this->is_active
+            && ! in_array($this->status, ['suspended', 'closed'], true);
+    }
+
+    /**
+     * 🏪 ที่อยู่/พิกัดที่ผู้ซื้อต้องไปรับของ (แสดงในตะกร้าและหน้าออเดอร์ของผู้ซื้อ)
+     *
+     * @return array{store_name: string, address: string, latitude: float, longitude: float, phone: ?string}
+     */
+    public function storePickupPoint(): array
+    {
+        $point = $this->riderPickupPoint();
+
+        return [
+            'store_name' => $point['name'],
+            'address' => $point['address'],
+            'latitude' => $point['latitude'],
+            'longitude' => $point['longitude'],
+            'phone' => $point['phone'],
+        ];
     }
 
     /**

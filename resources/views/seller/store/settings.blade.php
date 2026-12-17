@@ -284,6 +284,21 @@
                 </label>
             </div>
 
+            {{-- 🏪 รับที่ร้าน: ใช้หมุดจุดรับของเดียวกัน (ลูกค้าเห็นที่อยู่/แผนที่นี้ตอนสั่งและในหน้าคำสั่งซื้อ) --}}
+            @php($storePickupEnabled = (bool) old('store_pickup_enabled', $store->store_pickup_enabled))
+            <div class="sv4-row" style="flex-wrap:wrap; margin-top:14px;" x-data="{ pickupOn: @js($storePickupEnabled) }">
+                <div>
+                    <div class="sv4-h2">🏪 ให้ลูกค้ามารับที่ร้าน</div>
+                    <div class="sv4-sub">ไม่มีค่าส่ง กด "พร้อมให้รับ" เมื่อเตรียมของเสร็จ ลูกค้ามาถึงให้สแกน QR หรือกรอกรหัสรับของ เงินเข้ากระเป๋าร้านทันที</div>
+                </div>
+                <label style="display:flex; align-items:center; gap:10px; cursor:pointer;">
+                    <span style="font-size:12.5px; font-weight:700;" x-text="pickupOn ? 'เปิดอยู่' : 'ปิดอยู่'"></span>
+                    <input type="hidden" name="store_pickup_enabled" value="0">
+                    <span class="sv4-switch"><input type="checkbox" name="store_pickup_enabled" value="1" x-model="pickupOn" @checked($storePickupEnabled)><span></span></span>
+                </label>
+                @error('store_pickup_enabled')<div class="sv4-err" style="flex-basis:100%;">{{ $message }}</div>@enderror
+            </div>
+
             <div style="margin-top:14px;">
                 <label for="pickup_address" class="sv4-label">ที่อยู่จุดรับของ <span style="font-weight:500; color:var(--ink2);">(ว่าง = ใช้ที่อยู่ร้าน)</span></label>
                 <input type="text" name="pickup_address" id="pickup_address" maxlength="500" class="tp-input"

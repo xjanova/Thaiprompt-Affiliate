@@ -38,6 +38,22 @@ class Order extends Model implements RiderDeliverable
 
     public const DELIVERY_RIDER = 'rider';
 
+    /** 🏪 ผู้ซื้อมารับสินค้าเองที่ร้าน (ไม่มีค่าส่ง ไม่ต้องใช้ที่อยู่) */
+    public const DELIVERY_PICKUP = 'pickup';
+
+    /** วิธีรับสินค้าทั้งหมดที่ผู้ซื้อเลือกได้ */
+    public const DELIVERY_METHODS = [self::DELIVERY_PARCEL, self::DELIVERY_RIDER, self::DELIVERY_PICKUP];
+
+    /**
+     * 🔒 รหัสรับของของผู้ซื้อ — ห้ามหลุดไปกับ toArray()/JSON (ร้านต้องได้จากผู้ซื้อที่หน้าร้านเท่านั้น)
+     * ผู้ซื้อเห็นผ่าน ShopPresenter::buyerPickup() ที่ส่งให้เฉพาะเจ้าของออเดอร์
+     */
+    protected $hidden = [
+        'pickup_code',
+        'pickup_code_attempts',
+        'pickup_code_locked_until',
+    ];
+
     /**
      * true = อย่าแจ้งผู้ซื้อตอนบันทึกครั้งนี้ (เช่น ระบบไรเดอร์แจ้งเองแล้ว / ผู้ซื้อกดเอง)
      * เป็น property ปกติ ไม่ใช่คอลัมน์
@@ -92,9 +108,16 @@ class Order extends Model implements RiderDeliverable
         'cashback_amount',
         'cashback_processed',
         'cashback_processed_at',
+        'pickup_code',  // 🏪 รับที่ร้าน
+        'pickup_ready_at',  // 🏪 รับที่ร้าน
+        'store_picked_up_at',  // 🏪 รับที่ร้าน
     ];
 
     protected $casts = [
+        'pickup_ready_at' => 'datetime',  // 🏪 รับที่ร้าน
+        'store_picked_up_at' => 'datetime',  // 🏪 รับที่ร้าน
+        'pickup_code_locked_until' => 'datetime',  // 🏪 รับที่ร้าน
+        'pickup_code_attempts' => 'integer',  // 🏪 รับที่ร้าน
         'rider_bonus_amount' => 'decimal:2',  // ไรเดอร์รอบ 2
         'delivery_subsidy_amount' => 'decimal:2',  // ไรเดอร์รอบ 2
         'settlement_deferred' => 'boolean',  // ไรเดอร์รอบ 2
@@ -389,6 +412,40 @@ class Order extends Model implements RiderDeliverable
     public function isRiderDelivery(): bool
     {
         return ($this->delivery_method ?? self::DELIVERY_PARCEL) === self::DELIVERY_RIDER;
+    }
+
+    /**
+     * 🏪 ผู้ซื้อเลือกมารับสินค้าเองที่ร้าน
+     */
+    public function isStorePickup(): bool
+    {
+        return ($this->delivery_method ?? self::DELIVERY_PARCEL) === self::DELIVERY_PICKUP;
+    }
+
+    /**
+     * 🏪 ผู้ซื้อรับของที่ร้านแล้ว (ร้านยืนยันรหัสของผู้ซื้อถูกต้อง) — ใช้ตัดสินปล่อยเงินร้านทันที
+     */
+    public function storePickupDone(): bool
+    {
+        return $this->isStorePickup()
+            && $this->store_picked_up_at !== null
+            && in_array($this->status, ['delivered', 'completed'], true);
+    }
+
+    /**
+     * 🏪 แปลงค่าที่ผู้เรียกส่งมาเป็นวิธีรับสินค้าที่รู้จัก (ค่าแปลก/ว่าง = ส่งพัสดุ)
+     */
+    public static function normalizeDeliveryMethod(mixed $value): string
+    {
+        return in_array($value, self::DELIVERY_METHODS, true) ? (string) $value : self::DELIVERY_PARCEL;
+    }
+
+    /**
+     * 🏪 สุ่มรหัสรับของ 6 หลัก (random_int = สุ่มแบบปลอดภัยสำหรับรหัสลับ)
+     */
+    public static function newPickupCode(): string
+    {
+        return str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
     }
 
     /**

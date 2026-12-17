@@ -139,7 +139,8 @@ class SellerPayoutService
         $holding = $this->holdingDays();
 
         // ไรเดอร์รอบ 2: เงินพักที่ส่งมอบสำเร็จแล้ว (สแกนครบ/ปลดเงิน/แอดมินปล่อย) → พร้อมจ่ายทันที
-        if ($this->deferredHandoverDone($order)) {
+        // 🏪 รับที่ร้าน: ร้านยืนยันรหัสผู้ซื้อต่อหน้าแล้ว → พร้อมจ่ายทันทีเช่นกัน
+        if ($this->deferredHandoverDone($order) || $order->storePickupDone()) {
             return $order->delivered_at ? Carbon::parse($order->delivered_at) : now();
         }
 
@@ -223,6 +224,12 @@ class SellerPayoutService
                                         ->whereIn('delivery_handovers.status', self::HANDOVER_DONE_STATUSES);
                                 });
                         })
+                        // 0b) 🏪 รับที่ร้าน: ร้านยืนยันรหัสผู้ซื้อแล้ว → จ่ายทันที (ไม่พัก)
+                            ->orWhere(function ($p) {
+                                $p->where('orders.delivery_method', Order::DELIVERY_PICKUP)
+                                    ->whereNotNull('orders.store_picked_up_at')
+                                    ->whereIn('orders.status', self::DELIVERED_STATUSES);
+                            })
                         // 1) ส่งถึงแล้ว + ครบระยะพักเงิน
                             ->orWhere(function ($d) use ($deliveredBefore) {
                                 $d->whereIn('orders.status', self::DELIVERED_STATUSES)
@@ -565,7 +572,8 @@ class SellerPayoutService
         }
 
         // ไรเดอร์รอบ 2: เงินพักที่ส่งมอบสำเร็จแล้ว → ปล่อยทันที (ผู้ซื้อยืนยันรับของแล้ว ไม่ต้องพัก)
-        if ($this->deferredHandoverDone($order)) {
+        // 🏪 รับที่ร้าน: ผู้ซื้อรับของต่อหน้าร้านแล้ว → ปล่อยทันที
+        if ($this->deferredHandoverDone($order) || $order->storePickupDone()) {
             return true;
         }
 
@@ -607,6 +615,39 @@ class SellerPayoutService
         $result = ['credited' => 0, 'total_credited' => 0.0];
 
         if (! (bool) $order->settlement_deferred) {
+            return $result;
+        }
+
+        $ids = EarningsLedger::where('source_type', 'Order')
+            ->where('source_id', $order->id)
+            ->where('earning_type', EarningsLedger::TYPE_SELLER_SALE)
+            ->whereIn('status', [EarningsLedger::STATUS_PENDING, EarningsLedger::STATUS_AVAILABLE])
+            ->orderBy('id')
+            ->pluck('id');
+
+        foreach ($ids as $id) {
+            $outcome = $this->releaseLedger((int) $id);
+            if ($outcome['status'] === 'credited') {
+                $result['credited']++;
+                $result['total_credited'] = round($result['total_credited'] + $outcome['credited'], 2);
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * 🏪 รับที่ร้าน: ปล่อยรายได้ร้านทันทีหลังร้านยืนยันรหัสผู้ซื้อ (เรียกจาก SellerOrderService หลัง commit)
+     *
+     * ใช้ releaseLedger ตัวเดียวกับ cron (lock ออเดอร์ + ledger, กันจ่ายซ้ำ) — ยังไม่พร้อม = ข้าม ไม่ error
+     *
+     * @return array{credited: int, total_credited: float}
+     */
+    public function releaseStorePickupOrder(Order $order): array
+    {
+        $result = ['credited' => 0, 'total_credited' => 0.0];
+
+        if (! $order->storePickupDone()) {
             return $result;
         }
 

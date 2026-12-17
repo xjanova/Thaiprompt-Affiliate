@@ -348,7 +348,7 @@ class MobileShopController extends Controller
     // =====================================================
 
     /**
-     * GET /api/v1/cart?address_id=&delivery_method=parcel|rider&coupon_code=
+     * GET /api/v1/cart?address_id=&delivery_method=parcel|rider|pickup&coupon_code=
      */
     public function cart(Request $request): JsonResponse
     {
@@ -442,7 +442,7 @@ class MobileShopController extends Controller
         $validator = Validator::make($request->all(), [
             'code' => 'required|string|max:50',
             'address_id' => 'nullable|integer',
-            'delivery_method' => 'nullable|in:parcel,rider',
+            'delivery_method' => 'nullable|in:parcel,rider,pickup',
         ], [
             'code.required' => 'กรุณาใส่โค้ดส่วนลด',
             'code.max' => 'โค้ดส่วนลดยาวเกินไป',
@@ -478,7 +478,7 @@ class MobileShopController extends Controller
 
     /**
      * POST /api/v1/cart/checkout
-     * body: {address_id, payment_method: wallet|promptpay|tpix, delivery_method?: parcel|rider, coupon_code?, note?}
+     * body: {address_id, payment_method: wallet|promptpay|tpix, delivery_method?: parcel|rider|pickup, coupon_code?, note?}
      *       (🚫 cod ถูกปฏิเสธ COD_NOT_AVAILABLE ตั้งแต่ 2026-12-17 — ต้องเติมเงินเข้ากระเป๋าก่อน)
      * header (ไม่บังคับ): Idempotency-Key
      */
@@ -488,7 +488,7 @@ class MobileShopController extends Controller
             'address_id' => 'nullable|integer|min:1',
             'shipping_address_id' => 'nullable|integer|min:1',
             'payment_method' => 'required|string|max:30',
-            'delivery_method' => 'nullable|in:parcel,rider',
+            'delivery_method' => 'nullable|in:parcel,rider,pickup',
             'coupon_code' => 'nullable|string|max:50',
             'promo_code' => 'nullable|string|max:50',
             'note' => 'nullable|string|max:500',

@@ -52,7 +52,9 @@ class RegisterController extends Controller
                 $referrer = $referrerMember->user;
                 if ($referrer) {
                     $referrerName = $referrer->name;
-                    $referrerPicture = $referrer->profile_picture ?? $referrer->line_picture_url;
+                    // ใช้ accessor ที่แปลงพาธเป็น URL เต็ม (เดิมส่งพาธดิบ เช่น avatars/x.webp → รูปไม่ขึ้น)
+                    // ไม่มีรูปเลยจะได้รูปตัวอักษรย่อชื่อแทน
+                    $referrerPicture = $referrer->profile_picture_url;
                 }
             }
         }
@@ -485,7 +487,9 @@ class RegisterController extends Controller
         // ถ้ามาจากหน้าตลาดสด → ส่งไปเพิ่มเพื่อน LINE ตลาดสด
         $origin = $request->session()->pull('register_origin', null);
         if ($origin === 'taladsod') {
-            $url = config('services.line.fresh_market_add_friend_url');
+            // ตลาดสดใช้ Messaging channel เดียวกับ Thaiprompt Online → ถ้าไม่ได้ตั้ง env ให้ใช้ basicId จริงจาก API
+            $url = config('services.line.fresh_market_add_friend_url')
+                ?: app(LineService::class)->getOaAddFriendUrl();
 
             return $url ?: null;
         }
