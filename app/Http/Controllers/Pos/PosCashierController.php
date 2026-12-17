@@ -6,6 +6,7 @@ use App\Events\PosCartUpdated;
 use App\Events\PosDisplayClear;
 use App\Events\PosTransactionCompleted;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Seller\Concerns\ResolvesSellerStore;
 use App\Models\PosAdvertisement;
 use App\Models\PosCategory;
 use App\Models\PosDevice;
@@ -20,6 +21,48 @@ use Illuminate\Support\Facades\DB;
 
 class PosCashierController extends Controller
 {
+    use ResolvesSellerStore;
+
+    /**
+     * ร้านที่ผู้เรียกมีสิทธิ์ใช้ POS — กติกาเดียวกับ PosApiController::scopedStoreId()
+     * ผู้ขาย = ร้านตัวเองเท่านั้น (ไม่มีร้าน = 0 → ไม่ตรงกับร้านไหนเลย) · แอดมิน = null (ไม่จำกัดร้าน)
+     *
+     * 🐛 แก้ 2026-12-18: เดิม checkout / ใบเสร็จ / รายงานและการปิดเซสชัน ไม่ตรวจเจ้าของร้านเลย
+     *    → ผู้ขายร้าน A ขายผ่านเครื่อง-ตัดสต็อกของร้าน B และเปิดดู/ปิดเซสชัน-ใบเสร็จของร้าน B ได้ (IDOR ข้ามร้าน)
+     */
+    private function callerStoreId(Request $request): ?int
+    {
+        if ($request->user()->hasRole(['admin', 'super_admin'])) {
+            return null;
+        }
+
+        return $this->currentStore($request)?->id ?? 0;
+    }
+
+    /**
+     * ข้อมูล POS ของร้าน $storeId เป็นของผู้เรียกหรือไม่ (ข้อมูลที่ไม่ผูกร้าน = ไม่ใช่ของผู้ขายคนไหน)
+     */
+    private function callerOwnsStore(Request $request, $storeId): bool
+    {
+        $callerStoreId = $this->callerStoreId($request);
+
+        if ($callerStoreId === null) {
+            return true;
+        }
+
+        return $callerStoreId > 0 && $storeId !== null && (int) $storeId === $callerStoreId;
+    }
+
+    /**
+     * ร้านของเซสชัน = ร้านของเครื่อง POS ที่เปิดเซสชัน (รวมเครื่องที่ถูกลบแบบ soft delete ไปแล้ว)
+     */
+    private function sessionStoreId(PosSession $session): ?int
+    {
+        $storeId = PosDevice::withTrashed()->whereKey($session->pos_device_id)->value('store_id');
+
+        return $storeId !== null ? (int) $storeId : null;
+    }
+
     public function index(Request $request)
     {
         $deviceCode = $request->get('device_code');
@@ -97,6 +140,9 @@ class PosCashierController extends Controller
 
     public function closeSession(Request $request, PosSession $session)
     {
+        // 🐛 แก้ 2026-12-18: ปิด/ดูได้เฉพาะเซสชันของเครื่องในร้านตัวเอง
+        abort_unless($this->callerOwnsStore($request, $this->sessionStoreId($session)), 403, 'ไม่มีสิทธิ์เข้าถึงข้อมูลนี้');
+
         if ($request->isMethod('post')) {
             $validated = $request->validate([
                 'closing_cash' => 'required|numeric|min:0',
@@ -118,8 +164,11 @@ class PosCashierController extends Controller
         return view('pos.cashier.close-session', compact('session', 'expectedCash'));
     }
 
-    public function sessionReport(PosSession $session)
+    public function sessionReport(Request $request, PosSession $session)
     {
+        // 🐛 แก้ 2026-12-18: ดูรายงานได้เฉพาะเซสชันของเครื่องในร้านตัวเอง
+        abort_unless($this->callerOwnsStore($request, $this->sessionStoreId($session)), 403, 'ไม่มีสิทธิ์เข้าถึงข้อมูลนี้');
+
         $session->load(['user', 'posDevice', 'transactions']);
 
         return view('pos.cashier.session-report', compact('session'));
@@ -143,8 +192,11 @@ class PosCashierController extends Controller
         return response()->json($products);
     }
 
-    public function getProduct(Product $product)
+    public function getProduct(Request $request, Product $product)
     {
+        // 🐛 แก้ 2026-12-18: สินค้าร้านอื่นตอบ 404 เหมือนไม่มีอยู่ (เดิมดึงสินค้าร้านไหนก็ได้)
+        abort_unless($this->callerOwnsStore($request, $product->store_id), 404);
+
         return response()->json([
             'id' => $product->id,
             'name' => $product->name,
@@ -174,6 +226,28 @@ class PosCashierController extends Controller
             'customer_phone' => 'nullable|string|max:20',
             'notes' => 'nullable|string|max:500',
         ]);
+
+        // 🐛 แก้ 2026-12-18: กัน IDOR แบบเดียวกับ SellerPosController::createTransaction —
+        //    อุปกรณ์ / เซสชัน / สินค้า ต้องเป็นของร้านผู้เรียกเท่านั้น (เดิมตรวจแค่ว่า id มีอยู่ในระบบ
+        //    → บันทึกการขายใต้ร้านอื่นและตัดสต็อกสินค้าร้านอื่นได้) · แอดมินใช้ได้ทุกร้านตามเดิม
+        $callerStoreId = $this->callerStoreId($request);
+        if ($callerStoreId !== null) {
+            $deviceOk = $callerStoreId > 0
+                && PosDevice::where('id', $validated['device_id'])->where('store_id', $callerStoreId)->exists();
+            $sessionOk = PosSession::where('id', $validated['session_id'])
+                ->where('pos_device_id', $validated['device_id'])
+                ->exists();
+            $productIds = collect($validated['items'])->pluck('product_id')->unique();
+            $ownProducts = Product::whereIn('id', $productIds)->where('store_id', $callerStoreId)->count();
+
+            if (! $deviceOk || ! $sessionOk || $ownProducts !== $productIds->count()) {
+                return response()->json([
+                    'success' => false,
+                    'code' => 'NOT_YOUR_STORE',
+                    'message' => 'มีอุปกรณ์หรือสินค้าที่ไม่ใช่ของร้านคุณในรายการขาย',
+                ], 403);
+            }
+        }
 
         try {
             DB::beginTransaction();
@@ -341,8 +415,11 @@ class PosCashierController extends Controller
         return view('pos.customer-display', compact('device', 'settings'));
     }
 
-    public function receipt(PosTransaction $transaction)
+    public function receipt(Request $request, PosTransaction $transaction)
     {
+        // 🐛 แก้ 2026-12-18: ดูใบเสร็จได้เฉพาะรายการขายของร้านตัวเอง
+        abort_unless($this->callerOwnsStore($request, $transaction->store_id), 403, 'ไม่มีสิทธิ์เข้าถึงข้อมูลนี้');
+
         $transaction->load(['items', 'store', 'user', 'posDevice']);
         $settings = PosSetting::where('store_id', $transaction->store_id)->first();
 

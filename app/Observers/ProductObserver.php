@@ -14,6 +14,13 @@ class ProductObserver
      */
     public function deleting(Product $product): void
     {
+        // 🐛 แก้ 2026-12-18: ลบไฟล์รูปเฉพาะตอนลบถาวร (forceDelete) เท่านั้น
+        //    การลบปกติเป็น soft delete — ประวัติคำสั่งซื้อและการกู้คืนสินค้ายังใช้รูปเดิม
+        //    (เดิมลบไฟล์ทุกครั้งที่ลบ ทั้งเว็บ/แอป/แอดมิน แม้ SellerProductService::delete ตั้งใจเก็บไฟล์ไว้)
+        if (! $product->isForceDeleting()) {
+            return;
+        }
+
         try {
             // Delete main image if exists
             if ($product->main_image_url) {

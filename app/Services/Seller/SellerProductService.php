@@ -2,6 +2,7 @@
 
 namespace App\Services\Seller;
 
+use App\Exceptions\ShopException;
 use App\Http\Controllers\Seller\ProductController;
 use App\Models\OrderItem;
 use App\Models\Product;
@@ -113,6 +114,9 @@ class SellerProductService
                 'images' => 'nullable|array|max:'.self::MAX_GALLERY_IMAGES,
                 'images.*' => 'image|mimes:'.self::IMAGE_MIMES.'|max:'.self::MAX_IMAGE_KB,
             ];
+        } else {
+            // สต็อกที่ผู้ขายเห็นตอนเปิดหน้าแก้ไข (ไม่บังคับ) — ชื่อเดียวกับ endpoint ปรับสต็อก · ดู update()
+            $rules['expected_stock_quantity'] = 'nullable|integer';
         }
 
         return $rules;
@@ -160,7 +164,8 @@ class SellerProductService
             'stock_quantity.integer' => 'จำนวนในสต็อกต้องเป็นจำนวนเต็ม',
             'stock_quantity.min' => 'จำนวนในสต็อกต้องไม่ติดลบ',
             'stock_quantity.max' => 'จำนวนในสต็อกมากเกินไป',
-            'expected_stock_quantity.integer' => 'สต็อกเดิมต้องเป็นจำนวนเต็ม',            'short_description.max' => 'คำอธิบายสั้นต้องไม่เกิน 500 ตัวอักษร',
+            'expected_stock_quantity.integer' => 'สต็อกเดิมต้องเป็นจำนวนเต็ม',
+            'short_description.max' => 'คำอธิบายสั้นต้องไม่เกิน 500 ตัวอักษร',
             'brand.max' => 'ชื่อแบรนด์ต้องไม่เกิน 100 ตัวอักษร',
             'weight.numeric' => 'น้ำหนักต้องเป็นตัวเลข',
             'weight.min' => 'น้ำหนักต้องไม่ติดลบ',
@@ -270,7 +275,7 @@ class SellerProductService
      */
     public function formMeta(User $seller, ?Product $product = null): array
     {
-        $store = VendorStore::where('user_id', $seller->id)->orderBy('id')->first();
+        $store = VendorStore::currentFor($seller);
         $subject = $product ?? (new Product)->forceFill([
             'seller_id' => $seller->id,
             'store_id' => $store?->id,
@@ -325,7 +330,7 @@ class SellerProductService
      */
     public function quote(User $seller, float $price, ?float $cost, ?Product $product): array
     {
-        $store = VendorStore::where('user_id', $seller->id)->orderBy('id')->first();
+        $store = VendorStore::currentFor($seller);
         $subject = $product ?? (new Product)->forceFill([
             'seller_id' => $seller->id,
             'store_id' => $store?->id,
@@ -403,7 +408,8 @@ class SellerProductService
                 $product = Product::create([
                     'seller_id' => $seller->id,
                     // ผูกร้าน (หน้าร้านแอป/POS ค้นด้วย store_id) + slug ไม่ซ้ำ (ชื่อไทยได้)
-                    'store_id' => VendorStore::where('user_id', $seller->id)->orderBy('id')->value('id'),
+                    // 🐛 แก้ 2026-12-18: ใช้ "ร้านปัจจุบัน" (แถวล่าสุด) ตัวเดียวกับ SellerPanelGate — เดิมผูกกับแถวร้านเก่าสุด
+                    'store_id' => VendorStore::currentFor($seller)?->id,
                     'category_id' => (int) $data['category_id'],
                     'name' => trim((string) $data['name']),
                     'slug' => Product::generateUniqueSlug(trim((string) $data['name'])),
@@ -461,7 +467,15 @@ class SellerProductService
     /**
      * แก้ไขข้อมูลสินค้า (ไม่รวมรูป — รูปมี endpoint แยก) ตรรกะเดียวกับ ProductController::update
      *
+     * 🐛 แก้ 2026-12-18: กันเขียนทับสต็อกตอนแก้ไขทั้งฟอร์ม (เดิมกันเฉพาะ setStock)
+     *    ส่ง expected_stock_quantity (สต็อกที่เห็นตอนเปิดหน้า) มาด้วย:
+     *      - stock_quantity = ค่าเดิม → ผู้ขายไม่ได้แก้สต็อก → ไม่เขียนสต็อกเลย (ยอดที่ขายไประหว่างนั้นไม่หายกลับมา)
+     *      - แก้สต็อก แต่สต็อกจริง (ล็อกแถว) ไม่ตรงค่าเดิม → โยน ShopException STOCK_CHANGED (409) ไม่บันทึกอะไร
+     *    ไม่ส่งมา (แอปรุ่นเก่า) → เขียนสต็อกตามเดิม
+     *
      * @param  array<string, mixed>  $data  ค่าที่ผ่าน rules($product) แล้ว
+     *
+     * @throws ShopException สต็อกเปลี่ยนไประหว่างแก้ไข (STOCK_CHANGED)
      */
     public function update(Product $product, array $data): Product
     {
@@ -469,8 +483,28 @@ class SellerProductService
             $locked = Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
             $name = trim((string) $data['name']);
             $stock = (int) $data['stock_quantity'];
+            $current = (int) $locked->stock_quantity;
+            $expected = isset($data['expected_stock_quantity']) ? (int) $data['expected_stock_quantity'] : null;
 
-            $locked->update([
+            $stockFields = [
+                'stock_quantity' => $stock,
+                'stock_status' => $stock > 0 ? 'in_stock' : 'out_of_stock',
+            ];
+
+            if ($expected !== null) {
+                if ($stock === $expected) {
+                    $stockFields = [];
+                } elseif ($current !== $expected) {
+                    throw ShopException::make(
+                        'STOCK_CHANGED',
+                        'สต็อกเปลี่ยนไปแล้ว (ตอนนี้เหลือ '.number_format($current).' ชิ้น) กรุณาตรวจสอบแล้วบันทึกอีกครั้ง',
+                        409,
+                        ['stock_quantity' => $current],
+                    );
+                }
+            }
+
+            $locked->update(array_merge([
                 'category_id' => (int) $data['category_id'],
                 'name' => $name,
                 // สร้าง slug ใหม่เฉพาะเมื่อเปลี่ยนชื่อ (SELLER-18)
@@ -483,11 +517,9 @@ class SellerProductService
                 'price' => round((float) $data['price'], 2),
                 'compare_at_price' => $this->money($data['compare_at_price'] ?? null),
                 'cost_price' => $this->money($data['cost_price'] ?? null),
-                'stock_quantity' => $stock,
                 'track_inventory' => array_key_exists('track_inventory', $data) && $data['track_inventory'] !== null
                     ? (bool) $data['track_inventory']
                     : true,
-                'stock_status' => $stock > 0 ? 'in_stock' : 'out_of_stock',
                 'brand' => $data['brand'] ?? null,
                 'weight' => $data['weight'] ?? null,
                 'dimensions' => $data['dimensions'] ?? null,
@@ -499,7 +531,7 @@ class SellerProductService
                 'free_shipping_min_amount' => array_key_exists('free_shipping_min_amount', $data)
                     ? $this->money($data['free_shipping_min_amount'])
                     : $locked->free_shipping_min_amount,
-            ]);
+            ], $stockFields));
 
             $this->syncDisplayedGpRate($locked);
 

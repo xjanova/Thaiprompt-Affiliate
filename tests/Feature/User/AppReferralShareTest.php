@@ -6,6 +6,7 @@ use App\Models\MlmMember;
 use App\Models\MlmPlan;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\ReferralShareService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
@@ -95,7 +96,9 @@ class AppReferralShareTest extends TestCase
         $code = $this->getJson('/api/v1/profile/referral-code')->assertOk()->json('data.referralCode');
 
         $member = MlmMember::where('user_id', $user->id)->firstOrFail();
-        $this->assertSame($member->member_code, $code);
+        // (2026-12-18) แอปได้รหัสแบบตัดคำนำหน้า "MLM" (ห้ามขึ้นจอแอปบน Google Play) — ใช้สมัครได้เหมือนรหัสเต็ม
+        $this->assertSame(ReferralShareService::displayCode($member->member_code), $code);
+        $this->assertStringNotContainsString('MLM', (string) $code);
         $this->assertSame($this->rootMember->id, (int) $member->unilevel_sponsor_id);
     }
 

@@ -99,7 +99,8 @@ export const API_ENDPOINTS = {
   PUSH_BULK_CONFIRM: '/mobile/push/bulk-confirm',
   PUSH_ANALYTICS: '/mobile/push/analytics',
 
-  // (2026-09-25) PLAY-07: endpoint ของ Rank / สายงาน / คอมมิชชั่นหลายชั้น / ผัง MLM ถูกถอดออกจากแอป
+  // (2026-09-25) PLAY-07: endpoint ของ Rank / คอมมิชชั่นหลายชั้น / รายได้ ถูกถอดออกจากแอป
+  // (2026-12-18) ผังสมาชิก (โครงสร้างผังเท่านั้น) กลับมาที่ services/api/memberTreeApi.ts → /mobile/member-tree/*
 
   // Profile
   PROFILE: '/profile',

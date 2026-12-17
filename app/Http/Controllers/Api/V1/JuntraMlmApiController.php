@@ -7,6 +7,7 @@ use App\Models\MlmMember;
 use App\Models\User;
 use App\Services\FortuneAffiliateService;
 use App\Services\Juntra\JuntraMlmReadService;
+use App\Services\ReferralShareService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -106,7 +107,8 @@ class JuntraMlmApiController extends Controller
             return response()->json(['claimed' => false, 'reason_code' => 'invalid_code'], 404);
         }
 
-        $sponsor = MlmMember::where('member_code', $code)->first();
+        // รับรหัสแบบสั้นที่แอป Thaiprompt แสดง (ไม่มี "MLM") ด้วย (2026-12-18)
+        $sponsor = MlmMember::where('member_code', ReferralShareService::fullMemberCode($code))->first();
         if (! $sponsor) {
             return response()->json(['claimed' => false, 'reason_code' => 'invalid_code'], 404);
         }

@@ -114,6 +114,25 @@ class ConversationManager
             ];
         }
 
+        // AI ตอบกลับมา "สำเร็จ" แต่เนื้อหาว่าง (เกิดได้กับโมเดล reasoning ที่ใช้โควตา token ไปกับการคิดจนหมด)
+        // ถือเป็นความล้มเหลว: ไม่บันทึกข้อความว่างลงประวัติ (รอบถัดไปผู้ให้บริการบางรายปฏิเสธประวัติที่มีข้อความว่าง)
+        // และให้ผู้เรียกส่งข้อความขออภัยแทนการส่งข้อความว่างให้ลูกค้า
+        if (trim((string) ($response['content'] ?? '')) === '') {
+            $this->safeLogUsage(
+                $conversation,
+                ['messages' => $messages],
+                $response,
+                $responseTime,
+                'error',
+                'AI returned an empty reply'
+            );
+
+            return [
+                'success' => false,
+                'error' => 'AI returned an empty reply',
+            ];
+        }
+
         // บันทึกคำตอบจาก AI
         $assistantMessage = $conversation->addMessage('assistant', $response['content'], [
             'tokens_used' => $response['usage']['total_tokens'] ?? 0,
@@ -189,10 +208,18 @@ class ConversationManager
         $messages = [];
 
         // เพิ่ม system prompt
-        if ($this->bot->system_prompt) {
+        // extra_system_prompt = กติกาเฉพาะช่องทาง (เช่น LINE ไม่แสดง markdown) ที่ผู้เรียกแนบมา
+        // ต่อท้ายคำสั่งของบอทเป็นข้อความ system ก้อนเดียว (ผู้ให้บริการบางรายรับ system ได้ก้อนเดียว)
+        $systemPrompt = trim((string) ($this->bot->system_prompt ?? ''));
+        $extraSystemPrompt = trim((string) ($options['extra_system_prompt'] ?? ''));
+        if ($extraSystemPrompt !== '') {
+            $systemPrompt = $systemPrompt === '' ? $extraSystemPrompt : $systemPrompt."\n\n".$extraSystemPrompt;
+        }
+
+        if ($systemPrompt !== '') {
             $messages[] = [
                 'role' => 'system',
-                'content' => $this->bot->system_prompt,
+                'content' => $systemPrompt,
             ];
         }
 
@@ -202,6 +229,9 @@ class ConversationManager
 
         $recentMessages = $conversation->messages()
             ->orderBy('created_at', 'desc')
+            // คำถามกับคำตอบมักถูกบันทึกในวินาทีเดียวกัน — เรียงด้วย created_at อย่างเดียวลำดับจะสลับได้
+            // (AI เห็นคำตอบมาก่อนคำถาม หรือข้อความล่าสุดไม่ใช่ของลูกค้า) จึงต้องเรียง id กำกับ
+            ->orderBy('id', 'desc')
             ->limit($contextSize)
             ->get()
             ->reverse()
@@ -232,6 +262,9 @@ class ConversationManager
      */
     private function getAiOptions(array $overrides = []): array
     {
+        // ตัวเลือกที่ใช้ภายใน ConversationManager เอง ไม่ใช่พารามิเตอร์ของโมเดล → ไม่ส่งต่อให้ผู้ให้บริการ AI
+        unset($overrides['extra_system_prompt']);
+
         return array_merge([
             'temperature' => $this->bot->temperature ?? 0.7,
             'max_tokens' => $this->bot->max_tokens ?? 2000,

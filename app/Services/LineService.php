@@ -316,6 +316,134 @@ class LineService
     }
 
     /**
+     * ตอบกลับด้วย replyToken (Reply API)
+     *
+     * reply ฟรี ไม่จำกัดจำนวน — ต่างจาก push ที่มีโควตารายเดือน (ดู .claude/LINE_MESSAGING_RULES.md)
+     * replyToken ใช้ได้ครั้งเดียว และมีอายุสั้น ถ้าส่งไม่สำเร็จเมธอดนี้คืน false เฉยๆ
+     * (ไม่บันทึกเข้าคิว auto-retry เพราะโทเคนเดิมใช้ซ้ำไม่ได้) ให้ผู้เรียกตัดสินใจเองว่าจะ push ต่อไหม
+     *
+     * @param  string  $replyToken  replyToken จาก webhook event
+     * @param  array<int, array<string, mixed>>  $messages  ข้อความรูปแบบ LINE สูงสุด 5 ข้อความ
+     */
+    public function replyMessage(string $replyToken, array $messages): bool
+    {
+        if (! $this->settings || ! $this->settings->enable_line_messaging) {
+            return false;
+        }
+
+        if (empty($this->settings->channel_access_token) || $replyToken === '' || empty($messages)) {
+            return false;
+        }
+
+        try {
+            $response = Http::withHeaders([
+                'Authorization' => 'Bearer '.$this->settings->channel_access_token,
+                'Content-Type' => 'application/json',
+            ])
+                ->connectTimeout(5)
+                ->timeout(10)
+                ->post(self::LINE_API_BASE.'/v2/bot/message/reply', [
+                    'replyToken' => $replyToken,
+                    'messages' => array_slice(array_values($messages), 0, 5),
+                ]);
+
+            if (! $response->successful()) {
+                Log::warning('LINE reply message failed', [
+                    'status' => $response->status(),
+                    'body' => mb_substr($response->body(), 0, 300),
+                ]);
+
+                return false;
+            }
+
+            return true;
+        } catch (\Throwable $e) {
+            Log::warning('LINE reply message exception', ['error' => $e->getMessage()]);
+
+            return false;
+        }
+    }
+
+    /**
+     * ส่งข้อความตัวอักษรแบบ "reply ก่อน ถ้าไม่ได้ค่อย push"
+     *
+     * - มี replyToken → ใช้ Reply API (ฟรี) ส่งทุกข้อความในคำขอเดียว
+     * - ไม่มี replyToken หรือ reply ไม่สำเร็จ (โทเคนหมดอายุ/ถูกใช้แล้ว) → push (ทางสุดท้าย กินโควตา)
+     *
+     * @param  array<int, string>  $texts  ข้อความเรียงตามลำดับ (ข้อความว่างถูกข้าม)
+     */
+    public function sendTextsReplyFirst(string $lineUserId, ?string $replyToken, array $texts): bool
+    {
+        $texts = array_values(array_filter(
+            array_map(fn ($text) => self::fitLineText((string) $text), $texts),
+            fn (string $text) => $text !== ''
+        ));
+
+        if (empty($texts)) {
+            return false;
+        }
+
+        if ($replyToken !== null && $replyToken !== '') {
+            $messages = array_map(fn (string $text) => ['type' => 'text', 'text' => $text], $texts);
+            if ($this->replyMessage($replyToken, $messages)) {
+                return true;
+            }
+        }
+
+        $first = array_shift($texts);
+
+        return $this->sendPushMessage(
+            $lineUserId,
+            $first,
+            array_map(fn (string $text) => ['type' => 'text', 'text' => $text], $texts)
+        );
+    }
+
+    /**
+     * แสดง loading animation ("กำลังพิมพ์...") ระหว่างรอคำตอบ
+     *
+     * ฟรี ไม่กินโควตา push และไม่กิน replyToken (คนละ endpoint) — หายเองเมื่อข้อความถัดไปไปถึง
+     * ล้มเหลวได้เงียบๆ เพราะเป็นแค่ตัวบอกสถานะ ต้องไม่ทำให้การตอบจริงพัง
+     *
+     * @param  int  $loadingSeconds  5-60 วินาที (LINE บังคับให้หาร 5 ลงตัว)
+     */
+    public function showLoadingAnimation(string $lineUserId, int $loadingSeconds = 20): bool
+    {
+        if (! $this->settings || ! $this->settings->enable_line_messaging) {
+            return false;
+        }
+
+        if (empty($this->settings->channel_access_token) || $lineUserId === '') {
+            return false;
+        }
+
+        $loadingSeconds = max(5, min(60, (int) (round($loadingSeconds / 5) * 5)));
+
+        try {
+            return Http::withToken($this->settings->channel_access_token)
+                ->connectTimeout(3)
+                ->timeout(5)
+                ->post(self::LINE_API_BASE.'/v2/bot/chat/loading/start', [
+                    'chatId' => $lineUserId,
+                    'loadingSeconds' => $loadingSeconds,
+                ])
+                ->successful();
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /**
+     * ตัดข้อความให้ไม่เกินขีดจำกัดของ LINE (5,000 ตัวอักษรต่อข้อความ — เกินแล้ว LINE ปฏิเสธทั้งคำขอ)
+     */
+    public static function fitLineText(string $text): string
+    {
+        $text = trim($text);
+
+        return mb_strlen($text) > 4900 ? mb_substr($text, 0, 4890).'…' : $text;
+    }
+
+    /**
      * Send Flex Message
      *
      * ส่ง Flex Message (Rich UI) ไปยัง LINE user

@@ -247,30 +247,59 @@ class MlmTeamTransferService
             throw new \Exception('ไม่สามารถชำระเงินคำขอนี้ได้');
         }
 
-        // ตรวจสอบยอดเงินใน Wallet
+        // 🐛 แก้ 2026-12-18: เดิมเรียก WalletService::getBalance() / deduct() ซึ่งไม่มีอยู่จริง
+        //    → \Error (controller จับแค่ \Exception) = 500 ทุกครั้ง ไม่มีคำขอไหนไปถึงสถานะ paid ได้เลย
+        //    ตอนนี้ใช้ deductForService() (ล็อกแถวกระเป๋า + ตรวจยอดซ้ำหลังล็อก + บันทึกธุรกรรมประเภท fee)
         $walletService = app(WalletService::class);
-        $balance = $walletService->getBalance($payer->id);
+        $wallet = $walletService->getOrCreateWallet($payer);
 
-        if ($balance < $request->transfer_fee) {
+        // ตรวจสอบยอดเงินใน Wallet
+        if ((float) $wallet->balance < (float) $request->transfer_fee) {
             throw new \Exception('ยอดเงินใน Wallet ไม่เพียงพอ');
         }
 
-        return DB::transaction(function () use ($request, $payer, $walletService) {
-            // หักเงินจาก Wallet
-            $transaction = $walletService->deduct(
-                $payer->id,
-                $request->transfer_fee,
-                'team_transfer_fee',
-                "ค่าธรรมเนียมการย้ายทีม (Request #{$request->id})",
-                [
-                    'transfer_request_id' => $request->id,
-                ]
-            );
+        return DB::transaction(function () use ($request, $payer, $walletService, $wallet) {
+            // 🔒 ล็อกแถวคำขอ + ตรวจสถานะซ้ำ — กดชำระ 2 ครั้งพร้อมกันต้องหักเงินครั้งเดียว
+            $locked = MlmTeamTransferRequest::whereKey($request->id)->lockForUpdate()->first();
+            if (! $locked || ! $locked->canBePaid()) {
+                throw new \Exception('ไม่สามารถชำระเงินคำขอนี้ได้');
+            }
+            $request->setRawAttributes($locked->getAttributes(), true);
+
+            $fee = round((float) $request->transfer_fee, 2);
+            $transaction = null;
+
+            // หักเงินจาก Wallet (ค่าธรรมเนียม 0 บาท = ไม่มีรายการหักเงิน)
+            if ($fee > 0) {
+                try {
+                    $transaction = $walletService->deductForService(
+                        $wallet,
+                        $fee,
+                        "ค่าธรรมเนียมการย้ายทีม (Request #{$request->id})",
+                        'team_transfer_fee',
+                        $request->id,
+                        [
+                            'transfer_request_id' => $request->id,
+                        ]
+                    );
+                } catch (\Exception $e) {
+                    // ข้อความภายในของ WalletService → ข้อความที่ผู้ใช้อ่านได้ (error อื่น เช่น ฐานข้อมูล ปล่อยผ่านตามเดิม)
+                    $message = $e->getMessage();
+                    if ($message === 'Wallet is not active') {
+                        throw new \Exception('กระเป๋าเงินของคุณไม่สามารถใช้งานได้');
+                    }
+                    if ($message === 'Insufficient balance' || str_starts_with($message, 'ยอดเงินไม่เพียงพอ')) {
+                        throw new \Exception('ยอดเงินใน Wallet ไม่เพียงพอ');
+                    }
+
+                    throw $e;
+                }
+            }
 
             // อัพเดทสถานะ
             $request->update([
                 'status' => MlmTeamTransferRequest::STATUS_PAID,
-                'wallet_transaction_id' => $transaction->id,
+                'wallet_transaction_id' => $transaction?->id,
                 'paid_at' => now(),
             ]);
 
@@ -281,7 +310,7 @@ class MlmTeamTransferService
                 'request_id' => $request->id,
                 'payer_id' => $payer->id,
                 'amount' => $request->transfer_fee,
-                'transaction_id' => $transaction->id,
+                'transaction_id' => $transaction?->id,
             ]);
 
             return $request->fresh();
@@ -577,19 +606,31 @@ class MlmTeamTransferService
             throw new \Exception('ไม่สามารถยกเลิกคำขอนี้ได้');
         }
 
-        return DB::transaction(function () use ($request) {
+        return DB::transaction(function () use ($request, $user) {
+            // 🔒 แก้ 2026-12-18: ล็อกแถวคำขอ + ตรวจสถานะซ้ำ — กดยกเลิกซ้ำ/ชนกับการกดชำระ ต้องคืนเงินไม่เกินครั้งเดียว
+            $locked = MlmTeamTransferRequest::whereKey($request->id)->lockForUpdate()->first();
+            if (! $locked || ! $locked->canBeCancelled()) {
+                throw new \Exception('ไม่สามารถยกเลิกคำขอนี้ได้');
+            }
+            $request->setRawAttributes($locked->getAttributes(), true);
+
             // ถ้าชำระเงินแล้ว → คืนเงิน
-            if ($request->paid_at && $request->wallet_transaction_id) {
+            // 🐛 แก้ 2026-12-18: เดิมเรียก WalletService::add() ซึ่งไม่มีอยู่จริง → ใช้ deposit() ประเภท refund
+            //    (allowInactiveWallet: เงินคืนต้องเข้าได้แม้กระเป๋าถูกระงับ/ล็อก PIN)
+            if ($request->paid_at && $request->wallet_transaction_id && (float) $request->transfer_fee > 0) {
                 $walletService = app(WalletService::class);
-                $walletService->add(
-                    $request->user_id,
-                    $request->transfer_fee,
-                    'team_transfer_refund',
+                $walletService->deposit(
+                    $walletService->getOrCreateWallet($user),
+                    (float) $request->transfer_fee,
                     "คืนค่าธรรมเนียมการย้ายทีม (Request #{$request->id})",
+                    'team_transfer_refund',
+                    $request->id,
                     [
                         'transfer_request_id' => $request->id,
                         'original_transaction_id' => $request->wallet_transaction_id,
-                    ]
+                    ],
+                    'refund',
+                    true
                 );
             }
 
