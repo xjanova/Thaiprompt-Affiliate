@@ -70,8 +70,12 @@ class LineLoginController extends Controller
         }
 
         // Store referral code if present
-        if ($request->has('ref')) {
-            Session::put('line_login_referral', $request->get('ref'));
+        // 🐛 Fix 2026-12-16: ล้างรหัสเก่าก่อนทุกครั้ง — เดิมรหัสจากลิงก์ก่อนหน้า (เครื่องที่ใช้ร่วมกัน /
+        // คนเปิดลิงก์ชวนแล้วล็อกอินบัญชีเดิม) ค้างใน session แล้วไปติดคนถัดไปที่กดปุ่ม LINE เปล่าๆ
+        Session::forget('line_login_referral');
+        $ref = $request->query('ref');
+        if (is_string($ref) && trim($ref) !== '') {
+            Session::put('line_login_referral', trim($ref));
         }
 
         // เก็บ origin page เพื่อ redirect กลับเมื่อเกิด error
