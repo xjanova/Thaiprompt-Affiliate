@@ -189,6 +189,7 @@ class FreshMarketOrder extends Model implements RiderDeliverable
         'preferred_rider_id',  // ไรเดอร์รอบ 2
         'rider_bonus_amount',  // ไรเดอร์รอบ 2
         'delivery_subsidy_amount',  // ไรเดอร์รอบ 2
+        'rider_package_size',  // ขนาดของ + โบนัสร้าน 2026-12-16
         'settlement_deferred',  // ไรเดอร์รอบ 2
         'order_number',
         'buyer_id',
@@ -617,7 +618,10 @@ class FreshMarketOrder extends Model implements RiderDeliverable
      */
     public static function actionLabel(string $action): string
     {
-        return self::ACTIONS[$action]['label'] ?? $action;
+        return self::ACTIONS[$action]['label'] ?? match ($action) {
+            'boost_rider' => 'อัปเดตโบนัสไรเดอร์', // ขนาดของ + โบนัสร้าน 2026-12-16 (ไม่ใช่ขั้นสถานะ จึงไม่อยู่ใน ACTIONS)
+            default => $action,
+        };
     }
 
     /**
@@ -852,6 +856,10 @@ class FreshMarketOrder extends Model implements RiderDeliverable
             //    (หักตอนปิดออเดอร์ใน FreshMarketService::sellerNetAfterRiderCosts แล้วเขียน seller_earning ใหม่)
             //    เดิมการ์ดร้านโชว์ "ร้านได้รับ" สูงกว่าเงินที่เข้าจริงจนกว่าออเดอร์จะปิด
             $data += $this->sellerNetPayload();
+            // ขนาดของ + โบนัสร้าน (2026-12-16): ตัวเลือกตอนกดพร้อมส่ง / เพิ่มโบนัสระหว่างรอไรเดอร์ · null = ไม่ได้ส่งด้วยไรเดอร์
+            $data['rider_boost'] = $this->delivery_type === 'rider'
+                ? app(\App\Services\Rider\RiderSenderBoostService::class)->optionsFor($this, $job && ! $job->isTerminal() ? $job : null)
+                : null;
             $data['buyer'] = $buyer ? [
                 'id' => (int) $buyer->id,
                 'name' => $buyer->name,

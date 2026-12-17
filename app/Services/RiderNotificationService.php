@@ -203,15 +203,21 @@ class RiderNotificationService
             return;
         }
 
-        $earn = number_format((float) $job->rider_earnings, 0);
+        // รายได้รวมโบนัสร้าน (2026-12-16) — ร้านเพิ่มโบนัสระหว่างรอ = หัวข้อบอกว่าเพิ่มแล้ว · ของใหญ่บอกตั้งแต่แจ้งเตือน
+        $bonus = round(max(0.0, (float) $job->shop_bonus), 2);
+        $earn = number_format((float) $job->rider_earnings + $bonus, 0);
         $distance = number_format((float) $job->distance_km, 1);
         $cod = (float) $job->cod_amount > 0 ? ' • เก็บเงินปลายทาง ฿'.number_format((float) $job->cod_amount, 0) : '';
+        $size = DeliveryFeeCalculator::normalizePackageSize($job->package_size);
+        $sizeText = $size !== DeliveryFeeCalculator::DEFAULT_PACKAGE_SIZE ? ' • '.DeliveryFeeCalculator::packageSizeLabel($size) : '';
+        $bonusText = $bonus > 0 ? ' (รวมโบนัส ฿'.number_format($bonus, 0).')' : '';
+        $title = $job->bonus_raised_at !== null ? "ร้านเพิ่มโบนัส! รายได้ ฿{$earn}" : "งานใหม่ รายได้ ฿{$earn}";
 
         $this->notifyUsers(
             $userIds,
             'rider_job_offer',
-            "งานใหม่ รายได้ ฿{$earn}",
-            "{$job->job_type_text} ระยะ {$distance} กม.{$cod} — กดรับงานก่อนคนอื่น",
+            $title,
+            "{$job->job_type_text} ระยะ {$distance} กม.{$sizeText}{$cod}{$bonusText} — กดรับงานก่อนคนอื่น",
             ['type' => 'rider_job_offer', 'job_id' => (int) $job->id, 'screen' => 'rider-jobs'],
             null,
             'high',

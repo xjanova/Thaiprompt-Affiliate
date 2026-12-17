@@ -475,6 +475,68 @@ class FreshMarketSellerAppApiTest extends TestCase
             ->assertJsonPath('data.rider_job.status_label', 'วางของแล้ว รอปลดเงิน');
     }
 
+    /**
+     * ขนาดของ + โบนัสร้าน (2026-12-16): กดพร้อมส่งพร้อมขนาด/โบนัส → งานไรเดอร์ได้ค่า · เพิ่มโบนัสระหว่างรอ · กดซ้ำไม่ทำซ้ำ
+     */
+    public function test_seller_ready_with_package_size_and_bonus_then_boost(): void
+    {
+        FreshMarketSetting::query()->update(['rider_enabled' => true]);
+        FreshMarketSetting::clearCache();
+
+        [$user, $shop] = $this->makeShop();
+        $buyer = $this->makeUser();
+        $order = $this->order($shop, $buyer, [
+            'delivery_type' => 'rider',
+            'delivery_fee' => 40,
+            'order_status' => 'preparing',
+            'settlement_deferred' => true,
+            'seller_earning' => 90,
+            'buyer_latitude' => 13.76,
+            'buyer_longitude' => 100.51,
+            'delivery_address' => 'บ้านลูกค้า',
+        ]);
+
+        Sanctum::actingAs($user);
+
+        $this->getJson("/api/v1/fresh-market/seller/orders/{$order->id}")
+            ->assertOk()
+            ->assertJsonPath('data.rider_boost.max_bonus', 90)
+            ->assertJsonPath('data.rider_boost.job_open', false);
+
+        $this->postJson("/api/v1/fresh-market/seller/orders/{$order->id}/action", [
+            'action' => 'ready',
+            'package_size' => 'large',
+            'rider_bonus' => 40,
+        ])->assertOk();
+
+        $order->refresh();
+        $this->assertNotNull($order->rider_job_id, 'กดพร้อมส่ง = สร้างงานไรเดอร์');
+        $job = RiderJob::findOrFail($order->rider_job_id);
+        $this->assertSame('large', $job->package_size);
+        $this->assertEquals(40.0, (float) $job->shop_bonus);
+        $this->assertEquals(40.0, (float) $order->rider_bonus_amount);
+
+        $this->postJson("/api/v1/fresh-market/seller/orders/{$order->id}/action", [
+            'action' => 'boost_rider',
+            'rider_bonus' => 60,
+        ])->assertOk()->assertJsonPath('data.rider_boost.current_bonus', 60);
+
+        $this->assertEquals(60.0, (float) $job->fresh()->shop_bonus);
+        $this->assertSame(1, (int) $job->fresh()->bonus_raise_count);
+
+        // กดซ้ำค่าเดิม → ไม่นับเพิ่ม · เกินรายได้ร้าน (90) → ปฏิเสธ
+        $this->postJson("/api/v1/fresh-market/seller/orders/{$order->id}/action", ['action' => 'boost_rider', 'rider_bonus' => 60])->assertOk();
+        $this->assertSame(1, (int) $job->fresh()->bonus_raise_count);
+        $this->postJson("/api/v1/fresh-market/seller/orders/{$order->id}/action", ['action' => 'boost_rider', 'rider_bonus' => 95])
+            ->assertStatus(422);
+        $this->assertEquals(60.0, (float) $job->fresh()->shop_bonus);
+
+        // ผู้ซื้อ (ไม่ใช่ร้าน) เพิ่มโบนัสไม่ได้ = 403
+        Sanctum::actingAs($buyer);
+        $this->postJson("/api/v1/fresh-market/seller/orders/{$order->id}/action", ['action' => 'boost_rider', 'rider_bonus' => 70])
+            ->assertStatus(403);
+    }
+
     public function test_seller_cannot_touch_another_sellers_listing(): void
     {
         [, $victimShop] = $this->makeShop('ร้านเหยื่อ');

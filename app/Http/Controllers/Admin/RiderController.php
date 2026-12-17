@@ -84,6 +84,11 @@ class RiderController extends Controller
         'no_rider_buyer_cancel_minutes' => ['key' => 'rider.no_rider_buyer_cancel_minutes', 'type' => 'integer', 'min' => 5, 'max' => 720, 'label' => 'หาไรเดอร์ไม่ได้ ผู้ซื้อยกเลิกรับเงินคืนเต็มได้หลัง', 'unit' => 'นาที'],
         'no_rider_auto_cancel_minutes' => ['key' => 'rider.no_rider_auto_cancel_minutes', 'type' => 'integer', 'min' => 10, 'max' => 1440, 'label' => 'หาไรเดอร์ไม่ได้ ระบบยกเลิกและคืนเงินอัตโนมัติหลัง', 'unit' => 'นาที'],
         'gps_lost_release_minutes' => ['key' => 'rider.gps_lost_release_minutes', 'type' => 'integer', 'min' => 3, 'max' => 120, 'label' => 'GPS ไรเดอร์หายเกินเวลานี้ (ก่อนรับของ = คืนงาน / หลังรับของ = แจ้งเตือน)', 'unit' => 'นาที'],
+        // ===== ขนาดของ + โบนัสร้าน (2026-12-16) =====
+        'max_order_bonus' => ['key' => 'rider.max_order_bonus', 'type' => 'float', 'min' => 100, 'max' => 2000, 'label' => 'โบนัสไรเดอร์สูงสุดต่อออเดอร์ (ร้านตั้งเอง)', 'unit' => 'บาท'],
+        'size_bonus_hint_medium' => ['key' => 'rider.size_bonus_hint_medium', 'type' => 'float', 'min' => 0, 'max' => 500, 'label' => 'โบนัสที่แนะนำ — ของขนาดกลาง', 'unit' => 'บาท'],
+        'size_bonus_hint_large' => ['key' => 'rider.size_bonus_hint_large', 'type' => 'float', 'min' => 0, 'max' => 1000, 'label' => 'โบนัสที่แนะนำ — ของชิ้นใหญ่/หนัก', 'unit' => 'บาท'],
+        'boost_nudge_minutes' => ['key' => 'rider.boost_nudge_minutes', 'type' => 'integer', 'min' => 0, 'max' => 120, 'label' => 'ยังไม่มีคนรับเกินเวลานี้ แจ้งร้านให้เพิ่มโบนัส (0 = ไม่แจ้ง)', 'unit' => 'นาที'],
     ];
 
     public function __construct(

@@ -11,6 +11,7 @@ use App\Models\RiderJob;
 use App\Models\ShippingProvider;
 use App\Models\User;
 use App\Models\VendorStore;
+use App\Services\Rider\RiderSenderBoostService;
 use App\Services\RiderDispatchService;
 use App\Services\SellerPayoutService;
 use Illuminate\Support\Facades\DB;
@@ -28,7 +29,7 @@ use Illuminate\Support\Facades\Log;
  */
 class SellerOrderService
 {
-    public const ACTIONS = ['confirm', 'request_rider', 'ship', 'deliver', 'pickup_ready', 'pickup_complete', 'cancel'];
+    public const ACTIONS = ['confirm', 'request_rider', 'boost_rider', 'ship', 'deliver', 'pickup_ready', 'pickup_complete', 'cancel'];
 
     /** 🏪 กรอกรหัสรับของผิดติดกันได้กี่ครั้งก่อนล็อก */
     public const PICKUP_CODE_MAX_ATTEMPTS = 5;
@@ -36,7 +37,10 @@ class SellerOrderService
     /** 🏪 ล็อกการกรอกรหัสรับของกี่นาที */
     public const PICKUP_CODE_LOCK_MINUTES = 10;
 
-    public function __construct(private readonly RiderDispatchService $dispatch) {}
+    public function __construct(
+        private readonly RiderDispatchService $dispatch,
+        private readonly RiderSenderBoostService $boost,
+    ) {}
 
     /**
      * ปุ่มที่ร้านกดได้ตอนนี้
@@ -63,6 +67,12 @@ class SellerOrderService
             && in_array($order->status, ['pending', 'paid', 'processing'], true)
             && $this->storeCanDispatch($order)) {
             $actions[] = 'request_rider';
+        }
+
+        // ขนาดของ + โบนัสร้าน (2026-12-16): งานยังรอไรเดอร์ → ร้านเพิ่มโบนัส/เปลี่ยนขนาดของได้
+        if ($activeJob && $activeJob->status === 'pending' && $activeJob->rider_id === null
+            && $this->boost->canBoostSource($order)) {
+            $actions[] = 'boost_rider';
         }
 
         $parcel = ! $order->isRiderDelivery() && ! $order->isStorePickup();
@@ -101,6 +111,7 @@ class SellerOrderService
      * ทำตาม action ที่ร้านกด
      *
      * @param  array<string, mixed>  $data  ship: tracking_number, shipping_provider_id|provider, estimated_delivery_at? · cancel: reason
+     *                                      · request_rider / boost_rider: package_size?, rider_bonus? (โบนัสรวมที่ต้องการ)
      * @return Order ออเดอร์ล่าสุดหลังทำ
      *
      * @throws ShopException
@@ -132,7 +143,8 @@ class SellerOrderService
 
         return match ($action) {
             'confirm' => $this->confirm($order, $sellerId),
-            'request_rider' => $this->requestRider($order, $sellerId),
+            'request_rider' => $this->requestRider($order, $sellerId, $data),
+            'boost_rider' => $this->boostRider($order, $seller, $data),
             'ship' => $this->ship($order, $sellerId, $data),
             'deliver' => $this->deliver($order, $sellerId),
             'pickup_ready' => $this->pickupReady($order, $sellerId),
@@ -343,10 +355,18 @@ class SellerOrderService
      *
      * @throws ShopException เมื่อระบบไรเดอร์ปฏิเสธ (นอกพื้นที่, พิกัดไม่ครบ, COD เกินวงเงิน)
      */
-    private function requestRider(Order $order, int $sellerId): Order
+    private function requestRider(Order $order, int $sellerId, array $data = []): Order
     {
         try {
-            $job = $this->dispatch->createJobForSource($order, 'shop_delivery');
+            // ขนาดของ + โบนัสที่ร้านเลือก → ล็อกลงออเดอร์ก่อนสร้างงาน (งานคัดลอกไปให้ไรเดอร์เห็น)
+            //   สร้างงานไม่สำเร็จ = คืนค่าเดิม (prepareThen)
+            [$size, $bonus] = RiderSenderBoostService::inputFrom($data);
+            $job = $this->boost->prepareThen(
+                $order,
+                $size,
+                $bonus,
+                fn () => $this->dispatch->createJobForSource($order, 'shop_delivery'),
+            );
         } catch (RiderJobException $e) {
             throw ShopException::make(ShopException::ACTION_NOT_ALLOWED, $e->getMessage(), 422, ['rider_code' => $e->errorCode]);
         }
@@ -373,6 +393,41 @@ class SellerOrderService
 
             return $locked->fresh();
         });
+    }
+
+    /**
+     * ร้านเพิ่มโบนัส/เปลี่ยนขนาดของ ระหว่างที่งานยังรอไรเดอร์ → ระบบกระจายงานใหม่ด้วยรายได้ใหม่
+     *
+     * @param  array<string, mixed>  $data  package_size?, rider_bonus?
+     */
+    private function boostRider(Order $order, User $seller, array $data): Order
+    {
+        $job = $order->activeRiderJob();
+        if (! $job) {
+            throw ShopException::make(ShopException::ACTION_NOT_ALLOWED, 'ออเดอร์นี้ยังไม่ได้เรียกไรเดอร์', 409);
+        }
+
+        [$size, $bonus] = RiderSenderBoostService::inputFrom($data);
+
+        try {
+            $this->boost->boost($job, $seller, $size, $bonus);
+        } catch (RiderJobException $e) {
+            throw ShopException::make(ShopException::ACTION_NOT_ALLOWED, $e->getMessage(), $e->httpStatus, ['rider_code' => $e->errorCode] + $e->context);
+        }
+
+        return $order->fresh() ?? $order;
+    }
+
+    /**
+     * ตัวเลือกขนาดของ/โบนัสสำหรับหน้าออเดอร์ของร้าน (ก่อนเรียกไรเดอร์ และระหว่างรอไรเดอร์)
+     *
+     * @return array<string, mixed>
+     */
+    public function riderBoostOptions(Order $order): array
+    {
+        $job = $order->activeRiderJob();
+
+        return $this->boost->optionsFor($order, $job);
     }
 
     /**
@@ -547,6 +602,9 @@ class SellerOrderService
                 ? 'คำสั่งซื้อนี้มีสินค้าหลายร้าน กรุณาติดต่อแอดมินเพื่อยกเลิก'
                 : 'ยกเลิกไม่ได้ เพราะสินค้าถูกจัดส่งแล้ว',
             'confirm' => 'ยืนยันคำสั่งซื้อไปแล้ว',
+            'boost_rider' => $order->activeRiderJob()
+                ? 'มีไรเดอร์รับงานแล้ว หรือออเดอร์นี้เพิ่มโบนัสไม่ได้'
+                : 'ออเดอร์นี้ยังไม่ได้เรียกไรเดอร์',
             default => 'ทำรายการนี้ไม่ได้',
         };
     }

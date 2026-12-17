@@ -32,8 +32,10 @@ import {
   FmOrderCard,
   MerchantModeSwitch,
   NoticeBanner,
+  RiderBoostSheet,
   fmActionLook,
   isFmOrderFilter,
+  type RiderBoostChoice,
 } from '@/components/merchant';
 import { useTheme, spacing, typography, type Tone } from '@/theme';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
@@ -82,6 +84,9 @@ export default function TaladsodSellerOrdersScreen() {
   const [now, setNow] = useState(Date.now());
 
   const [cancelTarget, setCancelTarget] = useState<FmSellerOrder | null>(null);
+  /** ขนาดของ + โบนัส (2026-12-16): ready = กดพร้อมส่ง (เรียกไรเดอร์) · boost_rider = เพิ่มโบนัสระหว่างรอ */
+  const [boostTarget, setBoostTarget] = useState<{ order: FmSellerOrder; action: 'ready' | 'boost_rider' } | null>(null);
+  const [boostBusy, setBoostBusy] = useState(false);
   const [cancelChoice, setCancelChoice] = useState<string | null>(null);
   const [cancelText, setCancelText] = useState('');
   const [cancelBusy, setCancelBusy] = useState(false);
@@ -212,11 +217,16 @@ export default function TaladsodSellerOrdersScreen() {
     [filter]
   );
 
-  const runAction = async (order: FmSellerOrder, action: FmSellerAction, reason?: string): Promise<boolean> => {
+  const runAction = async (
+    order: FmSellerOrder,
+    action: FmSellerAction,
+    reason?: string,
+    rider?: RiderBoostChoice
+  ): Promise<boolean> => {
     if (actingRef.current.has(order.id)) return false;
     actingRef.current.add(order.id);
     try {
-      const res = await fmSellerOrderAction(order.id, action, reason);
+      const res = await fmSellerOrderAction(order.id, action, reason, rider);
       if (!mountedRef.current) return false;
       if (res.success) {
         resultHaptic('success');
@@ -243,6 +253,12 @@ export default function TaladsodSellerOrdersScreen() {
       setCancelTarget(order);
       return;
     }
+    // ส่งด้วยไรเดอร์ + server ใหม่: เลือกขนาด/โบนัสก่อนกดพร้อมส่ง และตอนเพิ่มโบนัส (server เก่า = กดพร้อมส่งตามเดิม)
+    if ((action === 'ready' && order.delivery_type === 'rider' && order.rider_boost && !order.rider_job) || action === 'boost_rider') {
+      if (!order.rider_boost) return;
+      setBoostTarget({ order, action });
+      return;
+    }
     if (action === 'handover' && order.payment_method === 'cod') {
       const ok = await confirmAsync(
         'ส่งมอบและรับเงินแล้ว?',
@@ -252,6 +268,15 @@ export default function TaladsodSellerOrdersScreen() {
       if (!ok) return;
     }
     await runAction(order, action);
+  };
+
+  const submitBoost = async (choice: RiderBoostChoice) => {
+    if (!boostTarget || boostBusy) return;
+    setBoostBusy(true);
+    const ok = await runAction(boostTarget.order, boostTarget.action, undefined, choice);
+    if (!mountedRef.current) return;
+    setBoostBusy(false);
+    if (ok) setBoostTarget(null);
   };
 
   const cancelReason = (cancelChoice === 'อื่นๆ' ? cancelText : cancelChoice || cancelText).trim();
@@ -383,6 +408,17 @@ export default function TaladsodSellerOrdersScreen() {
             progressBackgroundColor={colors.card}
           />
         }
+      />
+
+      <RiderBoostSheet
+        visible={!!boostTarget}
+        mode={boostTarget?.action === 'boost_rider' ? 'boost' : 'request'}
+        options={boostTarget?.order.rider_boost}
+        busy={boostBusy}
+        title={boostTarget?.action === 'ready' ? 'ของพร้อมแล้ว เรียกไรเดอร์' : undefined}
+        submitLabel={boostTarget?.action === 'ready' ? 'พร้อมส่ง + เรียกไรเดอร์' : undefined}
+        onSubmit={submitBoost}
+        onClose={() => setBoostTarget(null)}
       />
 
       <FormSheet

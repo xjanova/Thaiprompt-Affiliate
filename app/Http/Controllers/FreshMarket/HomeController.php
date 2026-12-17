@@ -952,8 +952,11 @@ class HomeController extends Controller
         }
 
         $validated = $request->validate([
-            'action' => 'required|in:accept,prepare,ready,handover,cancel',
+            'action' => 'required|in:accept,prepare,ready,handover,cancel,boost_rider',
             'reason' => 'required_if:action,cancel|nullable|string|max:500',
+            // ขนาดของ + โบนัสร้าน (2026-12-16): ใช้กับ ready / boost_rider
+            'package_size' => 'nullable|in:small,medium,large',
+            'rider_bonus' => 'nullable|numeric|min:0|max:100000',
             // กดจากหน้ารายการออเดอร์ → กลับไปหน้ารายการ (คงตัวกรองสถานะไว้)
             'return_to' => 'nullable|in:list,detail',
             'return_status' => 'nullable|string|max:30',
@@ -966,6 +969,8 @@ class HomeController extends Controller
         return $this->runOrderAction(function () use ($order, $validated) {
             $this->marketService->applyAction($order, $validated['action'], 'seller', auth()->user(), [
                 'reason' => $validated['reason'] ?? '',
+                'package_size' => $validated['package_size'] ?? null,
+                'rider_bonus' => $validated['rider_bonus'] ?? null,
             ]);
 
             $message = FreshMarketOrder::actionLabel($validated['action']).'เรียบร้อยแล้ว';

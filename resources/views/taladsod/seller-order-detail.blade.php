@@ -30,6 +30,8 @@
     $cancelReasons = ['ของหมด', 'ร้านใกล้ปิดแล้ว', 'อยู่นอกพื้นที่ส่ง', 'ลูกค้าขอยกเลิก', 'ติดต่อลูกค้าไม่ได้'];
     $lastUpdatedRaw = \App\Models\FreshMarketOrder::where('seller_id', $seller->id)->max('updated_at');
     $tone = $ui::orderTone($status);
+    // ขนาดของ + โบนัสร้าน (2026-12-16): ตัวเลือกตอนกดพร้อมส่ง / เพิ่มโบนัสระหว่างรอไรเดอร์
+    $boost = $isRider ? app(\App\Services\Rider\RiderSenderBoostService::class)->optionsFor($order, $job && ! $job->isTerminal() ? $job : null) : null;
 
     $cfg = [
         'pollUrl' => route('taladsod.seller.orders.poll'),
@@ -79,6 +81,9 @@
                     @csrf
                     @method('PUT')
                     <input type="hidden" name="action" value="{{ $action }}">
+                    @if($action === 'ready' && $boost && ! $job)
+                        @include('seller.orders.partials.rider-boost-fields', ['boost' => $boost, 'inputClass' => 'nvm-input', 'labelClass' => 'nvm-td-muted'])
+                    @endif
                     <button type="submit" class="nvm-btn nvm-btn--gold"><svg class="nvm-ico"><use href="#nvm-i-{{ $ui::novaActionIcon($action) }}"/></svg>{{ $actionLabels[$action] ?? $action }}</button>
                 </form>
             @endforeach
@@ -198,6 +203,17 @@
                         @endif
                     @else
                         <p class="nvm-note"><span class="nvm-td-dot is-warn is-live"></span>กำลังหาไรเดอร์ใกล้ร้าน</p>
+                        {{-- ขนาดของ + โบนัสร้าน (2026-12-16): ยังไม่มีไรเดอร์รับ → เพิ่มโบนัส ระบบแจ้งไรเดอร์อีกรอบ --}}
+                        @if($boost && $boost['job_open'])
+                            <form method="POST" action="{{ route('taladsod.seller.orders.status', $order) }}" x-on:submit="lock($event)" class="nvm-gap-t">
+                                @csrf
+                                @method('PUT')
+                                <input type="hidden" name="action" value="boost_rider">
+                                <p class="nvm-desc">ของชิ้นใหญ่/หนัก หรือรอนาน ลองเพิ่มโบนัส — หักจากรายได้ร้านตอนแบ่งเงิน</p>
+                                @include('seller.orders.partials.rider-boost-fields', ['boost' => $boost, 'inputClass' => 'nvm-input', 'labelClass' => 'nvm-td-muted'])
+                                <button type="submit" class="nvm-btn nvm-btn--gold" @disabled(! $boost['can_boost'])>เพิ่มโบนัส / อัปเดตขนาดของ</button>
+                            </form>
+                        @endif
                     @endif
                     @if($trackingUrl)
                         <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-pin"/></svg><a class="nvm-link" href="{{ $trackingUrl }}" target="_blank" rel="noopener">เปิดหน้าติดตามไรเดอร์</a></p>

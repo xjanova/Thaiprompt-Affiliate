@@ -32,3 +32,6 @@ export { IconTile, HeroCard, NoticeBanner } from './MerchantUi';
 export type { IconTileProps, IconTileTone, HeroCardProps, NoticeBannerProps } from './MerchantUi';
 
 export * from './fmHelpers';
+
+export { RiderBoostSheet } from './RiderBoostSheet';
+export type { RiderBoostChoice, RiderBoostSheetProps } from './RiderBoostSheet';

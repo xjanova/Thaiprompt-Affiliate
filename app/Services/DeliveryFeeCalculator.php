@@ -112,7 +112,27 @@ class DeliveryFeeCalculator
         'rider.no_rider_auto_cancel_minutes' => 60,
         // ไรเดอร์รับงานแล้ว GPS หาย: ก่อนรับของ → คืนงานเข้าคิวอัตโนมัติ · หลังรับของ → แจ้งแอดมิน+ผู้ซื้อ (ครั้งเดียวต่อเหตุการณ์)
         'rider.gps_lost_release_minutes' => 10,
+        // ===== ขนาดของ + โบนัสรายออเดอร์ที่ร้านเติมเอง (2026-12-16) =====
+        // เพดานโบนัสต่อออเดอร์ (รวมโบนัสร้านที่ล็อกตอนสั่ง) · โบนัสที่แนะนำตามขนาด · แจ้งร้านให้เพิ่มโบนัสหลังรอกี่นาที
+        'rider.max_order_bonus' => 200.0,
+        'rider.size_bonus_hint_medium' => 20.0,
+        'rider.size_bonus_hint_large' => 50.0,
+        'rider.boost_nudge_minutes' => 5,
     ];
+
+    /**
+     * ขนาดของที่ร้านเลือกตอนเรียกไรเดอร์ (ไรเดอร์เห็นก่อนกดรับงาน)
+     *
+     * @var array<string, string>
+     */
+    public const PACKAGE_SIZES = [
+        'small' => 'ของชิ้นเล็ก',
+        'medium' => 'ของขนาดกลาง',
+        'large' => 'ของชิ้นใหญ่/หนัก',
+    ];
+
+    /** ขนาดเริ่มต้นเมื่อร้านไม่ได้เลือก */
+    public const DEFAULT_PACKAGE_SIZE = 'small';
 
     /**
      * รัศมีโลก (กม.)
@@ -460,6 +480,44 @@ class DeliveryFeeCalculator
         }
 
         return $bonus;
+    }
+
+    /**
+     * ขนาดของที่ถูกต้อง (ค่าเสีย/ว่าง = small)
+     */
+    public static function normalizePackageSize(mixed $size): string
+    {
+        $size = is_string($size) ? strtolower(trim($size)) : '';
+
+        return array_key_exists($size, self::PACKAGE_SIZES) ? $size : self::DEFAULT_PACKAGE_SIZE;
+    }
+
+    /**
+     * ชื่อขนาดของภาษาไทย
+     */
+    public static function packageSizeLabel(mixed $size): string
+    {
+        return self::PACKAGE_SIZES[self::normalizePackageSize($size)];
+    }
+
+    /**
+     * โบนัสที่แนะนำให้ร้านเติมตามขนาดของ (บาท) — แนะนำเท่านั้น ไม่บังคับ
+     */
+    public function sizeBonusHint(mixed $size): float
+    {
+        return match (self::normalizePackageSize($size)) {
+            'medium' => round(max(0.0, $this->floatSetting('rider.size_bonus_hint_medium')), 2),
+            'large' => round(max(0.0, $this->floatSetting('rider.size_bonus_hint_large')), 2),
+            default => 0.0,
+        };
+    }
+
+    /**
+     * เพดานโบนัสไรเดอร์ต่อออเดอร์ (บาท) — รวมโบนัสร้านที่ล็อกตอนสั่ง + ที่ร้านเพิ่มเอง · ไม่ต่ำกว่าเพดานโบนัสร้าน
+     */
+    public function maxOrderBonus(): float
+    {
+        return round(max(self::MAX_SHOP_BONUS, $this->floatSetting('rider.max_order_bonus')), 2);
     }
 
     /**

@@ -194,6 +194,10 @@ class RiderJob extends Model
         'last_dispatched_at',
         'search_started_at',  // กติกาตัดเวลา 2026-10-13
         'gps_lost_alerted_at',  // กติกาตัดเวลา 2026-10-13
+        'package_size',  // ขนาดของ + โบนัสร้าน 2026-12-16
+        'bonus_raised_at',  // ขนาดของ + โบนัสร้าน 2026-12-16
+        'bonus_raise_count',  // ขนาดของ + โบนัสร้าน 2026-12-16
+        'boost_nudged_at',  // ขนาดของ + โบนัสร้าน 2026-12-16
         'pickup_secret',  // สแกนรับของที่ร้าน 2026-12-17
         'pickup_code_attempts',  // สแกนรับของที่ร้าน 2026-12-17
         'pickup_code_locked_until',  // สแกนรับของที่ร้าน 2026-12-17
@@ -259,6 +263,9 @@ class RiderJob extends Model
         'gps_warning_count' => 'integer',
         'dispatch_attempts' => 'array',
         'candidate_riders' => 'array',
+        'bonus_raised_at' => 'datetime',  // ขนาดของ + โบนัสร้าน 2026-12-16
+        'bonus_raise_count' => 'integer',  // ขนาดของ + โบนัสร้าน 2026-12-16
+        'boost_nudged_at' => 'datetime',  // ขนาดของ + โบนัสร้าน 2026-12-16
         'offer_expires_at' => 'datetime',
         'offer_sent_at' => 'datetime',
         'search_started_at' => 'datetime',
@@ -1248,6 +1255,10 @@ class RiderJob extends Model
                 'shop_bonus' => round((float) $this->shop_bonus, 2),
                 'rider_total' => round((float) $this->rider_earnings + (float) $this->shop_bonus, 2),
             ],
+            // ขนาดของ + โบนัสร้าน (2026-12-16): ไรเดอร์เห็นขนาดก่อนกดรับ · ร้านเพิ่มโบนัสระหว่างรอ = bonus_raised
+            'package_size' => DeliveryFeeCalculator::normalizePackageSize($this->package_size),
+            'package_size_text' => DeliveryFeeCalculator::packageSizeLabel($this->package_size),
+            'bonus_raised' => $this->bonus_raised_at !== null,
             'distance_source' => $this->distance_source,
             'route_polyline' => $revealDropoff ? $this->route_polyline : null,
             'allowed_actions' => $this->allowedActionsFor($viewer),

@@ -295,6 +295,18 @@ export const FmOrderCard: React.FC<FmOrderCardProps> = ({ order, onAction, highl
             })}
           </View>
         )}
+        {/* ขนาดของ + โบนัส (2026-12-16): งานรอไรเดอร์อยู่ → ร้านเพิ่มโบนัสได้ (server ไม่ใส่ใน allowed_actions — ดูจาก rider_boost.job_open) */}
+        {!!order.rider_boost?.job_open && (
+          <Button3D
+            title={fmActionLook('boost_rider', order.delivery_type).label}
+            icon="coins"
+            variant="secondary"
+            size="md"
+            fullWidth
+            onPress={() => onAction(order, 'boost_rider')}
+            style={styles.cancel}
+          />
+        )}
         {canCancel && (
           <Button3D
             title="ยกเลิกออเดอร์"
