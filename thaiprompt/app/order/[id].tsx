@@ -79,6 +79,8 @@ import {
 import { OrderChatPanel } from '@/components/shop/OrderChatPanel';
 import { RiderTracker } from '@/components/taladsod';
 import { HandoverEntryCard } from '@/components/handover/HandoverEntryCard';
+import { PickupOrderCard } from '@/components/shop/PickupOrderCard';
+import { normalizeOrderPickup } from '@/utils/storePickup';
 import { VerifiedBadge, isVerifiedFlag } from '@/components/people/VerifiedBadge';
 import { TrainingBadgeSeal } from '@/components/badges/TrustSeals';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
@@ -98,6 +100,7 @@ const ORDER_POLL_MS = 45000;
 /** ไทม์ไลน์ของออเดอร์ร้านค้า */
 const buildTimeline = (order: ShopOrder): TimelineStep[] => {
   const isRider = order.delivery_method === 'rider';
+  const isPickup = order.delivery_method === 'pickup';
   const isCod = order.payment_method === 'cod';
 
   if (order.status === 'cancelled' || order.status === 'refunded') {
@@ -137,16 +140,20 @@ const buildTimeline = (order: ShopOrder): TimelineStep[] => {
     },
     {
       key: 'shipped',
-      label: isRider
-        ? stateOf(3) === 'current' ? 'ร้านกำลังเตรียมของให้ไรเดอร์' : 'ไรเดอร์รับของแล้ว'
-        : stateOf(3) === 'current' ? 'ร้านกำลังแพ็กสินค้า' : 'จัดส่งแล้ว',
+      label: isPickup
+        ? stateOf(3) === 'current' ? 'ร้านกำลังเตรียมของ' : 'พร้อมให้รับที่ร้าน'
+        : isRider
+          ? stateOf(3) === 'current' ? 'ร้านกำลังเตรียมของให้ไรเดอร์' : 'ไรเดอร์รับของแล้ว'
+          : stateOf(3) === 'current' ? 'ร้านกำลังแพ็กสินค้า' : 'จัดส่งแล้ว',
       caption: formatThaiDateTime(order.shipped_at),
-      icon: isRider ? 'moped' : 'package',
+      icon: isPickup ? 'storefront' : isRider ? 'moped' : 'package',
       state: stateOf(3),
     },
     {
       key: 'delivered',
-      label: stateOf(4) === 'current' ? (isRider ? 'ไรเดอร์กำลังไปส่ง' : 'อยู่ระหว่างขนส่ง') : 'ส่งถึงแล้ว',
+      label: isPickup
+        ? stateOf(4) === 'current' ? 'รอไปรับที่ร้าน' : 'รับของแล้ว'
+        : stateOf(4) === 'current' ? (isRider ? 'ไรเดอร์กำลังไปส่ง' : 'อยู่ระหว่างขนส่ง') : 'ส่งถึงแล้ว',
       caption: formatThaiDateTime(order.delivered_at),
       icon: 'map-pin',
       state: stateOf(4),
@@ -310,13 +317,16 @@ export default function OrderDetailScreen() {
   // ---------- รีเฟรชอัตโนมัติ ----------
   const riderActive = !!order?.rider && ACTIVE_RIDER_STATUSES.includes(order.rider.status);
   const orderOpen = !!order && !['completed', 'cancelled', 'refunded'].includes(order.status);
+  const pickup = useMemo(() => normalizeOrderPickup(order?.pickup), [order]);
+  // พร้อมให้รับ (ผู้ซื้ออาจยืนอยู่หน้าร้าน) → เช็คถี่ขึ้น ร้านสแกนแล้วจอเปลี่ยนเป็น "รับของแล้ว" ทันใจ
+  const fastPoll = riderActive || pickup?.status === 'ready';
 
   useFocusEffect(
     useCallback(() => {
       if (!orderOpen || activeTab !== 'detail') return undefined;
-      const timer = setInterval(() => load('silent'), riderActive ? RIDER_POLL_MS : ORDER_POLL_MS);
+      const timer = setInterval(() => load('silent'), fastPoll ? RIDER_POLL_MS : ORDER_POLL_MS);
       return () => clearInterval(timer);
-    }, [orderOpen, riderActive, activeTab, load])
+    }, [orderOpen, fastPoll, activeTab, load])
   );
 
   // poll สถานะพร้อมเพย์ที่ค้าง
@@ -583,6 +593,7 @@ export default function OrderDetailScreen() {
   }
 
   const isRider = order.delivery_method === 'rider';
+  const isPickup = order.delivery_method === 'pickup' || !!pickup;
   const rider = order.rider;
   // ยกเลิกได้ตามปกติ (can_cancel) หรือเพราะออเดอร์ล่าช้า (buyer_can_cancel + หมายเหตุจาก server)
   const cancelView = buyerCancelView(order.can_cancel, order);
@@ -617,7 +628,10 @@ export default function OrderDetailScreen() {
         <View style={[styles.metaRow, { borderTopColor: colors.divider }]}>
           {!!order.store?.name && <MetaItem icon="storefront" text={order.store.name} color={colors.text} />}
           <View style={styles.metaLine}>
-            <MetaItem icon={isRider ? 'moped' : 'package'} text={isRider ? 'ส่งด้วยไรเดอร์' : 'ส่งพัสดุ'} />
+            <MetaItem
+              icon={isPickup ? 'storefront' : isRider ? 'moped' : 'package'}
+              text={isPickup ? 'รับที่ร้าน' : isRider ? 'ส่งด้วยไรเดอร์' : 'ส่งพัสดุ'}
+            />
             {!!order.payment_method_label && <MetaItem icon="credit-card" text={order.payment_method_label} />}
           </View>
           <MetaItem icon="clock" text={`สั่งเมื่อ ${formatThaiDateTime(order.created_at)}`} color={colors.textFaint} />
@@ -709,6 +723,25 @@ export default function OrderDetailScreen() {
         <NoticeBanner tone="info" icon="money" text="รอยืนยันยอดเก็บปลายทางจากไรเดอร์" style={styles.block} />
       )}
 
+      {/* ---------- รับที่ร้าน: จุดรับของ + สถานะ + QR/รหัส 6 หลักให้ร้านสแกน ---------- */}
+      {isPickup && (
+        <PickupOrderCard
+          pickup={
+            pickup ?? {
+              point: null,
+              status: 'preparing',
+              status_label: 'ร้านกำลังเตรียมของ',
+              ready_at: null,
+              picked_up_at: null,
+              code: null,
+              qr_payload: null,
+            }
+          }
+          storeName={order.store?.name}
+          style={styles.block}
+        />
+      )}
+
       {/* ---------- รับของ: สแกน QR ใส่กันกับไรเดอร์ / ให้หัวใจหลังจบงาน ---------- */}
       {isRider && !!rider?.job_id && (
         <HandoverEntryCard
@@ -793,7 +826,7 @@ export default function OrderDetailScreen() {
       )}
 
       {/* ---------- พัสดุ ---------- */}
-      {!isRider && (!!order.tracking_number || history.length > 0) && (
+      {!isRider && !isPickup && (!!order.tracking_number || history.length > 0) && (
         <Card3D padding={spacing.lg} radius={20} style={styles.block}>
           <View style={styles.rowBetween}>
             <IconTile icon="package" weight="fill" />
@@ -874,7 +907,7 @@ export default function OrderDetailScreen() {
       </Card3D>
 
       {/* ---------- ที่อยู่ ---------- */}
-      {order.shipping && (
+      {order.shipping && !isPickup && (
         <>
           <SectionHeader title="ที่อยู่จัดส่ง" icon="map-pin" style={styles.section} />
           <Card3D padding={spacing.lg} radius={20} style={styles.block}>

@@ -101,6 +101,8 @@ interface FormState extends Record<TextKey, string> {
   enable_cod: boolean;
   enable_reviews: boolean;
   rider_delivery_enabled: boolean;
+  /** ลูกค้ามารับที่ร้านได้ (ต้องมีหมุดจุดรับของ) */
+  store_pickup_enabled: boolean;
   pickup_latitude: number | null;
   pickup_longitude: number | null;
 }
@@ -143,6 +145,7 @@ const formFromStore = (s: SellerStoreSettings): FormState => ({
   enable_cod: s.enable_cod,
   enable_reviews: s.enable_reviews,
   rider_delivery_enabled: s.rider_delivery_enabled,
+  store_pickup_enabled: s.store_pickup_enabled,
   pickup_latitude: s.pickup_latitude,
   pickup_longitude: s.pickup_longitude,
 });
@@ -171,6 +174,8 @@ const validate = (f: FormState): Errors => {
   money('minimum_order_amount', 'ยอดสั่งซื้อขั้นต่ำ');
   if (f.rider_delivery_enabled && (f.pickup_latitude === null || f.pickup_longitude === null)) {
     e.pickup_latitude = 'เปิดส่งด้วยไรเดอร์ต้องปักหมุดจุดรับของก่อน';
+  } else if (f.store_pickup_enabled && (f.pickup_latitude === null || f.pickup_longitude === null)) {
+    e.pickup_latitude = 'เปิดให้ลูกค้ามารับที่ร้านต้องปักหมุดจุดรับของก่อน';
   }
   url('facebook_url', 'Facebook');
   url('instagram_url', 'Instagram');
@@ -326,13 +331,20 @@ export default function StoreSettingsScreen() {
   };
   const setMoneyText = (key: TextKey) => (value: string) => setText(key, value.replace(/[^0-9.]/g, '').slice(0, 12));
   const setFlag = (
-    key: 'vat_registered' | 'enable_cod' | 'enable_reviews' | 'rider_delivery_enabled' | 'accepting_orders' | 'hours_enabled',
+    key:
+      | 'vat_registered'
+      | 'enable_cod'
+      | 'enable_reviews'
+      | 'rider_delivery_enabled'
+      | 'store_pickup_enabled'
+      | 'accepting_orders'
+      | 'hours_enabled',
     value: boolean
   ) => {
     setForm((prev) => (prev ? { ...prev, [key]: value } : prev));
     if (key === 'hours_enabled') setErrors((prev) => ({ ...prev, opening_hours: undefined }));
     if (key === 'vat_registered') setErrors((prev) => ({ ...prev, tax_id: undefined }));
-    if (key === 'rider_delivery_enabled') setErrors((prev) => ({ ...prev, pickup_latitude: undefined }));
+    if (key === 'rider_delivery_enabled' || key === 'store_pickup_enabled') setErrors((prev) => ({ ...prev, pickup_latitude: undefined }));
     setSaveError(null);
   };
   /** แก้เวลาของวันเดียว */
@@ -486,7 +498,7 @@ export default function StoreSettingsScreen() {
       Object.entries(res.errors).forEach(([key, list]) => {
         const msg = Array.isArray(list) ? list[0] : null;
         if (typeof msg !== 'string' || !THAI.test(msg)) return;
-        (fieldErrors as Record<string, string>)[key === 'pickup_longitude' ? 'pickup_latitude' : key.startsWith('opening_hours') ? 'opening_hours' : key] = msg;
+        (fieldErrors as Record<string, string>)[key === 'pickup_longitude' || key === 'store_pickup_enabled' ? 'pickup_latitude' : key.startsWith('opening_hours') ? 'opening_hours' : key] = msg;
       });
       setErrors(fieldErrors);
     }
@@ -828,6 +840,20 @@ export default function StoreSettingsScreen() {
             value={form.rider_delivery_enabled}
             onValueChange={(v) => setFlag('rider_delivery_enabled', v)}
           />
+          {/* รับที่ร้าน — server รุ่นเก่าไม่ส่ง store_pickup_enabled = ซ่อน (บันทึกไปก็ไม่มีผล) */}
+          {!!store?.store_pickup_supported && (
+            <ToggleRow
+              icon="storefront"
+              title="เปิดให้ลูกค้ามารับที่ร้าน"
+              description={
+                hasPin
+                  ? 'ลูกค้าเลือก "รับที่ร้าน" ได้ ไม่มีค่าส่ง สแกน QR ของลูกค้าตอนส่งมอบ'
+                  : 'ต้องปักหมุดจุดรับของก่อน'
+              }
+              value={form.store_pickup_enabled}
+              onValueChange={(v) => setFlag('store_pickup_enabled', v)}
+            />
+          )}
           <Text style={[typography.bodyStrong, styles.pinTitle, { color: colors.textStrong }]}>จุดรับของ</Text>
           <Text style={[typography.caption, { color: colors.textMuted }]}>แตะบนแผนที่หรือลากหมุดไปยังหน้าร้าน</Text>
           <LiveMap
@@ -873,6 +899,10 @@ export default function StoreSettingsScreen() {
                 onPress={() => {
                   if (form.rider_delivery_enabled) {
                     Alert.alert('ยังเปิดส่งด้วยไรเดอร์อยู่', 'ปิด "เปิดส่งด้วยไรเดอร์" ก่อน แล้วค่อยเอาหมุดออก');
+                    return;
+                  }
+                  if (form.store_pickup_enabled) {
+                    Alert.alert('ยังเปิดให้ลูกค้ามารับที่ร้านอยู่', 'ปิด "เปิดให้ลูกค้ามารับที่ร้าน" ก่อน แล้วค่อยเอาหมุดออก');
                     return;
                   }
                   setPin(null);
