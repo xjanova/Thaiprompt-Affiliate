@@ -52,7 +52,8 @@ class MlmManagementController extends Controller
         }
         $id = $this->tree->nearestBusinessInReferrerChain($member)?->id;
 
-        return $id ? MlmMember::whereKey($id)->value('member_code') : null;
+        // เติมให้เฉพาะนักธุรกิจที่ active — upgradeToBusiness ปฏิเสธรหัสที่ไม่ active อยู่แล้ว ไม่ให้ฟอร์มเติมรหัสที่กดแล้ว error
+        return $id ? MlmMember::whereKey($id)->where('status', 'active')->value('member_code') : null;
     }
 
     /**
