@@ -57,12 +57,16 @@
     @keyframes zm-fade { from { opacity: 0; } to { opacity: 1; } }
     @keyframes zm-pulse { 0%,100% { stroke-opacity: 1; } 50% { stroke-opacity: .35; } }
     @keyframes zm-drop { from { opacity: 0; transform: translateY(-18px) scale(.6); } to { opacity: 1; transform: none; } }
+    /* หน้านี้ใช้เต็มความกว้างจอ: ปลดเพดาน 1240px ของ layout (เฉพาะหน้าที่มี #zone-map-app) + ลดขอบรอบนอก */
+    .nvm-main:has(#zone-map-app) { padding: 12px 16px 48px; }
+    .nvm-main__in:has(> #zone-map-app) { max-width: none; }
+    @media (max-width: 639px) { .nvm-main:has(#zone-map-app) { padding: 0 0 calc(96px + env(safe-area-inset-bottom)); } }
     @media (prefers-reduced-motion: reduce) { #zone-map-app .zm-area, #zone-map-app .zm-pin-drop, #zone-map-app .zm-selected, #zone-map-app .zm-label { animation: none; } }
 </style>
 @endpush
 
 @section('content')
-<div id="zone-map-app" x-ignore x-data="zoneMap(@js($zmCfg))" class="relative -mx-2 overflow-hidden rounded-[1.75rem] p-3 pb-28 text-slate-100 shadow-2xl ring-1 ring-fuchsia-500/30 sm:mx-0 md:p-5 md:pb-28">
+<div id="zone-map-app" x-ignore x-data="zoneMap(@js($zmCfg))" class="relative min-h-[calc(100vh-5rem)] w-full overflow-hidden p-3 pb-28 text-slate-100 shadow-2xl sm:rounded-[1.75rem] sm:ring-1 sm:ring-fuchsia-500/30 md:p-5 md:pb-28 2xl:p-6">
 
     {{-- ===== หัวเรื่อง ===== --}}
     <div class="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
@@ -84,10 +88,11 @@
         </div>
     </div>
 
-    <div class="grid gap-4 xl:grid-cols-[21rem_minmax(0,1fr)_23rem]">
+    {{-- มือถือ: เรียงเป็นแถว · จอกลาง (lg): แผนที่ + แผงขวา, รายชื่อลงล่าง · จอใหญ่ (xl+): 3 คอลัมน์ ยืดเต็มจอ --}}
+    <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[20rem_minmax(0,1fr)_23rem] 2xl:grid-cols-[23rem_minmax(0,1fr)_26rem] 2xl:gap-5">
 
         {{-- ========== ซ้าย: ผู้จัดการเขตทั่วประเทศ ========== --}}
-        <aside class="order-3 xl:order-1">
+        <aside class="order-3 lg:col-span-2 xl:order-1 xl:col-span-1">
             <div class="{{ $glass }} flex h-full flex-col p-4">
                 <h2 class="flex items-center gap-2 text-lg font-bold"><span class="text-xl">👥</span> ผู้จัดการเขตทั่วประเทศ</h2>
 
@@ -122,7 +127,8 @@
                     </div>
                 </template>
 
-                <div class="mt-3 max-h-[30rem] flex-1 space-y-1 overflow-y-auto pr-1">
+                <div class="mt-3 grid max-h-[30rem] flex-1 content-start gap-1 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3 xl:max-h-[calc(100vh-30rem)] xl:min-h-[12rem] xl:grid-cols-1">
+                    {{-- ข้อความ "ยังไม่มีผู้จัดการเขต" ต้องกินเต็มแถวของ grid --}}
                     <template x-for="m in filteredManagers" :key="m.id">
                         <button type="button" @click="toggleFocus(m)"
                                 class="group flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition hover:bg-white/5"
@@ -142,7 +148,7 @@
                             <span class="text-indigo-200/50 transition group-hover:translate-x-0.5">›</span>
                         </button>
                     </template>
-                    <div x-show="ready && !filteredManagers.length" x-cloak class="px-2 py-8 text-center">
+                    <div x-show="ready && !filteredManagers.length" x-cloak class="col-span-full px-2 py-8 text-center">
                         <div class="text-4xl">🌟</div>
                         <p class="mt-2 text-sm text-indigo-100/75">ยังไม่มีผู้จัดการเขต<br>เป็นคนแรกที่จองพื้นที่ได้เลย</p>
                     </div>
@@ -156,7 +162,7 @@
         </aside>
 
         {{-- ========== กลาง: แผนที่ ========== --}}
-        <section class="order-1 xl:order-2">
+        <section class="order-1 min-w-0 xl:order-2">
             {{-- breadcrumb + ระดับการแสดงผล --}}
             <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <nav class="flex flex-wrap items-center gap-1 rounded-xl bg-[#140a35]/80 px-3 py-2 text-sm ring-1 ring-fuchsia-400/30 backdrop-blur" aria-label="ระดับแผนที่">
@@ -177,7 +183,7 @@
             </div>
 
             <div class="relative overflow-hidden rounded-3xl bg-[radial-gradient(ellipse_at_center,rgba(124,58,237,.25),rgba(10,6,40,.2)_70%)] ring-1 ring-fuchsia-400/25">
-                <div x-ref="mapBox" class="relative h-[68vh] min-h-[440px] w-full xl:h-[calc(100vh-13rem)] xl:min-h-[660px]"
+                <div x-ref="mapBox" class="relative h-[62vh] min-h-[420px] w-full sm:h-[68vh] lg:h-[calc(100vh-12rem)] lg:min-h-[600px] 2xl:min-h-[720px]"
                      @mouseleave="hover.show = false">
                     {{-- กำลังโหลด --}}
                     <div x-show="!ready && !loadError" class="absolute inset-0 flex flex-col items-center justify-center gap-3 text-indigo-100">
@@ -263,7 +269,7 @@
         </section>
 
         {{-- ========== ขวา: ออฟฟิศ / พื้นที่ / โปรไฟล์ / แชท ========== --}}
-        <aside class="order-2 space-y-4 xl:order-3">
+        <aside class="order-2 min-w-0 space-y-4 xl:order-3">
             <div x-ref="panel" class="{{ $glass }} scroll-mt-24 overflow-hidden">
                 {{-- การ์ดตัวฉัน --}}
                 <template x-if="myManager">
