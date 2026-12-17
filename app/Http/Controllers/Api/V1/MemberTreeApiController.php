@@ -30,11 +30,8 @@ class MemberTreeApiController extends Controller
     /** ฟิลด์ของสมาชิกในผังผู้บริโภคที่แอปได้รับ (ไม่มี pv / status รักษายอด) */
     private const CONSUMER_FIELDS = ['code', 'name', 'level', 'type'];
 
-    /**
-     * คำนำหน้ารหัสสมาชิก "MLM" ห้ามขึ้นจอแอปบน Google Play ⇒ ตัดออกก่อนส่ง แล้วเติมกลับเองเมื่อแอปส่งรหัสมา
-     * (ตัวเดียวกับรหัสแนะนำบนหน้าโปรไฟล์/ชวนเพื่อน — ReferralShareService::displayCode)
-     */
-    private const CODE_PREFIX = ReferralShareService::MEMBER_CODE_PREFIX;
+    // คำนำหน้ารหัส "MLM" ห้ามขึ้นจอแอปบน Google Play ⇒ ตัดออกก่อนส่ง (appCode) แล้วเติมกลับเมื่อแอปส่งรหัสมา (realCode)
+    // ใช้ตัวเดียวกับรหัสแนะนำบนหน้าโปรไฟล์/ชวนเพื่อน — ReferralShareService::displayCode / fullMemberCode
 
     public function __construct(
         private readonly ConsumerTreeReadService $consumer,
@@ -308,21 +305,11 @@ class MemberTreeApiController extends Controller
     }
 
     /**
-     * รหัสที่แอปส่งกลับมา → member_code จริง
-     *
-     * ตรงกับรหัสในระบบอยู่แล้ว (รหัสเต็มที่ผู้ใช้พิมพ์เอง / รหัสแบบอื่น) = ใช้ตามนั้น
-     * ไม่ตรง แต่เติม "MLM" แล้วตรง = รหัสที่แอปตัดคำนำหน้าไว้ ⇒ เติมกลับ · ไม่ตรงทั้งคู่ = ส่งตามเดิม (service ตอบไม่พบเอง)
+     * รหัสที่แอปส่งกลับมา → member_code จริง (กติกาเดียวกับทุกช่องที่รับรหัส — ReferralShareService::fullMemberCode)
      */
     private function realCode(string $code): string
     {
-        $code = trim($code);
-        if ($code === '' || MlmMember::where('member_code', $code)->exists()) {
-            return $code;
-        }
-
-        $full = self::CODE_PREFIX.strtoupper($code);
-
-        return MlmMember::where('member_code', $full)->exists() ? $full : $code;
+        return ReferralShareService::fullMemberCode($code);
     }
 
     /**

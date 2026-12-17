@@ -731,7 +731,10 @@ class ManagementTreeService
     }
 
     /**
-     * สมาชิกจากรหัส (member_code หรือรหัสเก่า users.referral_code)
+     * สมาชิกจากรหัส (member_code / รหัสเก่า users.referral_code / รหัสแบบสั้นไม่มี "MLM" ที่แอปแสดง)
+     *
+     * ลำดับ: ตรงตัวก่อนเสมอ (รหัสเดิมทุกตัวได้ผลเหมือนเดิม) → รหัสเก่า → ค่อยลองเติมคำนำหน้า (2026-12-18)
+     * ผู้เรียก: ฟอร์มอัปเกรดนักธุรกิจบนเว็บ + API แอป, แอดมินย้ายผังผู้บริหาร, ตั้งค่า GP
      */
     public function memberFromCode(?string $code): ?MlmMember
     {
@@ -746,8 +749,12 @@ class ManagementTreeService
         }
 
         $userId = User::where('referral_code', $code)->value('id');
+        $member = $userId ? MlmMember::where('user_id', $userId)->first() : null;
+        if ($member) {
+            return $member;
+        }
 
-        return $userId ? MlmMember::where('user_id', $userId)->first() : null;
+        return MlmMember::where('member_code', ReferralShareService::MEMBER_CODE_PREFIX.strtoupper($code))->first();
     }
 
     /**
