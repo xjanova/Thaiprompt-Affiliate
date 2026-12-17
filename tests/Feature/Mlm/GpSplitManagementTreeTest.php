@@ -37,6 +37,8 @@ class GpSplitManagementTreeTest extends TestCase
         ]);
 
         // สาย 5 ชั้น: upline5 → upline4 → … → upline1 → ผู้ซื้อ
+        // 🧭 (2026-12-17) upline ทุกคนเป็นนักธุรกิจ ต่อกันในผังผู้บริหาร · ผู้ซื้อเป็นผู้บริโภค
+        //    → ชั้น 1 = นักธุรกิจคนแรกบนสายผู้แนะนำจริง (upline1) แล้วไล่ต่อตามแม่ในผังผู้บริหาร
         $sponsor = null;
         $members = [];
         for ($i = 5; $i >= 0; $i--) {
@@ -47,6 +49,9 @@ class GpSplitManagementTreeTest extends TestCase
                 'member_code' => 'GPS'.$i.Str::random(4),
                 'unilevel_sponsor_id' => $sponsor?->id,
                 'original_sponsor_id' => $sponsor?->id,
+                'member_type' => $i === 0 ? MlmMember::TYPE_CONSUMER : MlmMember::TYPE_BUSINESS,
+                'management_sponsor_id' => $i === 0 ? null : $sponsor?->id,
+                'business_since' => $i === 0 ? null : now()->subMonth(),
                 'unilevel_level' => 6 - $i,
                 'status' => 'active',
                 'is_qualified' => true,

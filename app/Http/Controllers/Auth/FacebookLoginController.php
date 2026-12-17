@@ -106,6 +106,12 @@ class FacebookLoginController extends Controller
             Session::put('facebook_login_referral', $ref);
         }
 
+        // 🧭 (2026-12-17) ประเภทสมาชิกที่เลือกตอนสมัคร (ผู้บริโภค/นักธุรกิจ) — ไม่ส่งมา = ผู้บริโภค
+        Session::forget('facebook_login_member_type');
+        if (in_array($request->query('member_type'), \App\Models\MlmMember::TYPES, true)) {
+            Session::put('facebook_login_member_type', $request->query('member_type'));
+        }
+
         // เก็บ origin page (login/register) เพื่อ redirect กลับ on error
         $referer = $request->headers->get('referer', '');
         Session::put('facebook_login_origin', str_contains($referer, '/register') ? 'register' : 'login');
@@ -723,6 +729,12 @@ class FacebookLoginController extends Controller
                         $createMethod->setAccessible(true);
                         $createMethod->invoke($affiliateService, $user, $fbUser->getId());
                     }
+
+                    // 🧭 เลือกนักธุรกิจ → ต่อเข้าผังผู้บริหารใต้ผู้แนะนำจริง (ทั้งสองทางข้างบน)
+                    app(\App\Services\ManagementTreeService::class)->applySignupChoice(
+                        MlmMember::where('user_id', $user->id)->first(),
+                        Session::pull('facebook_login_member_type')
+                    );
                 } catch (Exception $mlmErr) {
                     Log::warning('Facebook OAuth: createMlmMember failed (non-blocking)', [
                         'user_id' => $user->id,

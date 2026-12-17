@@ -39,6 +39,8 @@ class GpSplitTwentyLevelsTest extends TestCase
 
     /**
      * สร้างสายผู้แนะนำ: upline{n} → … → upline1 → ผู้ซื้อ
+     *
+     * 🧭 (2026-12-17) ทุกคน (รวมผู้ซื้อ) เป็นนักธุรกิจ ต่อกันในผังผู้บริหาร → ชั้น 1 = แม่ในผังผู้บริหารของผู้ซื้อ
      */
     private function buildChain(int $uplines): void
     {
@@ -52,6 +54,9 @@ class GpSplitTwentyLevelsTest extends TestCase
                 'member_code' => 'G20'.$i.Str::random(5),
                 'unilevel_sponsor_id' => $sponsor?->id,
                 'original_sponsor_id' => $sponsor?->id,
+                'member_type' => MlmMember::TYPE_BUSINESS,
+                'management_sponsor_id' => $sponsor?->id,
+                'business_since' => now()->subMonth(),
                 'unilevel_level' => $uplines + 1 - $i,
                 'status' => 'active',
                 'is_qualified' => true,
@@ -168,8 +173,12 @@ class GpSplitTwentyLevelsTest extends TestCase
     public function test_sponsor_loop_back_to_the_buyer_never_pays_anyone_twice(): void
     {
         $this->buildChain(5);
-        // ข้อมูลเสีย: upline5 ถูกตั้งให้มีผู้แนะนำเป็นผู้ซื้อ → สายวน
-        $this->chain[5]->forceFill(['unilevel_sponsor_id' => $this->chain[0]->id])->save();
+        // ข้อมูลเสีย: upline5 ถูกตั้งให้มีแม่ (ทั้งผังผู้บริหารและผู้แนะนำ) เป็นผู้ซื้อ → สายวน
+        $this->chain[5]->forceFill([
+            'unilevel_sponsor_id' => $this->chain[0]->id,
+            'original_sponsor_id' => $this->chain[0]->id,
+            'management_sponsor_id' => $this->chain[0]->id,
+        ])->save();
 
         $rows = app(GpSplitService::class)->plan($this->buyerOrder(), 100.0, $this->config());
         $mgmt = $this->rowsOf($rows, GpSplitPayout::ROLE_MANAGEMENT);
@@ -186,7 +195,11 @@ class GpSplitTwentyLevelsTest extends TestCase
     {
         $this->buildChain(5);
         // upline5 → upline2 (วนกลางสาย)
-        $this->chain[5]->forceFill(['unilevel_sponsor_id' => $this->chain[2]->id])->save();
+        $this->chain[5]->forceFill([
+            'unilevel_sponsor_id' => $this->chain[2]->id,
+            'original_sponsor_id' => $this->chain[2]->id,
+            'management_sponsor_id' => $this->chain[2]->id,
+        ])->save();
 
         $rows = app(GpSplitService::class)->plan($this->buyerOrder(), 100.0, $this->config());
         $mgmt = $this->rowsOf($rows, GpSplitPayout::ROLE_MANAGEMENT);

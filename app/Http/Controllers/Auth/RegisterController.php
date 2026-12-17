@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Rules\NotReservedEmailDomain;
 use App\Services\LineService;
 use App\Services\LineTokenService;
+use App\Services\ManagementTreeService;
 use App\Services\MlmBinaryService;
 use App\Services\MlmUnilevelService;
 use App\Services\ReferralShareService;
@@ -102,9 +103,14 @@ class RegisterController extends Controller
             // ตรวจว่ารหัสมีจริงด้านล่างด้วย sponsorFromCode (รับ member_code + รหัสเก่าใน users.referral_code
             // และไม่นับสมาชิกที่ถูกลบ — เดิม exists:mlm_members ผ่านรหัสของสมาชิกที่ถูกลบ แล้วสมาชิกใหม่กลายเป็นรากไม่มีสายบน)
             'referral_code' => ['nullable', 'string', 'max:64'],
+            // 🧭 (2026-12-17) ผู้บริโภค (ค่าเริ่มต้น) | นักธุรกิจ (ต่อเข้าผังผู้บริหารใต้ผู้แนะนำจริง)
+            'member_type' => ['nullable', 'in:'.implode(',', MlmMember::TYPES)],
         ];
 
-        $validated = $request->validate($rules);
+        $validated = $request->validate($rules, [
+            'member_type.in' => 'กรุณาเลือกประเภทสมาชิก: ผู้บริโภค หรือ นักธุรกิจ',
+        ]);
+        $memberType = $validated['member_type'] ?? MlmMember::TYPE_CONSUMER;
 
         $referralShare = app(ReferralShareService::class);
         $parentMember = null;
@@ -177,7 +183,7 @@ class RegisterController extends Controller
         // เดิมสร้าง user ก่อนเปิด transaction → สร้างสมาชิกล้มแล้วเหลือ user ไม่มีสมาชิก (อีเมล/LINE ถูกจอง
         // สมัครใหม่ไม่ได้ ผู้แนะนำหาย และค่าบริหารสายงานของออเดอร์คนนี้เข้ากระเป๋ากลางทั้งหมด)
         try {
-            [$user, $mlmMember, $parentMember] = DB::transaction(function () use ($request, $userData, $lineProfile, $parentMember, $referralShare) {
+            [$user, $mlmMember, $parentMember] = DB::transaction(function () use ($request, $userData, $lineProfile, $parentMember, $referralShare, $memberType) {
                 $user = User::create($userData);
 
                 // ⚠️ CRITICAL: ตั้งค่า role หลัง create เพราะ role อยู่ใน guarded
@@ -194,6 +200,9 @@ class RegisterController extends Controller
                 $parentMember ??= $referralShare->defaultSponsor();
 
                 $mlmMember = $this->createMlmMember($request, $user, $parentMember);
+
+                // เลือกนักธุรกิจ → ต่อเข้าผังผู้บริหารใต้ผู้แนะนำจริง (ไม่ใช่นักธุรกิจ → ไล่ขึ้นหานักธุรกิจคนแรก → รากกลาง)
+                $mlmMember = app(ManagementTreeService::class)->applySignupChoice($mlmMember, $memberType);
 
                 return [$user, $mlmMember, $parentMember];
             });
@@ -267,7 +276,7 @@ class RegisterController extends Controller
      * สร้างสมาชิก MLM ของ user ใหม่ใต้ผู้แนะนำ (เรียกใน transaction ของ register)
      *
      * - original_sponsor_id = คนที่เป็นเจ้าของรหัส (ค่าแนะนำตรง)
-     * - unilevel_sponsor_id = ตำแหน่งในผัง (อาจล้นลงไปใต้คนอื่นตามกติกาความกว้าง) — ผังบริโภคและผังบริหารไล่สายจากคอลัมน์นี้
+     * - unilevel_sponsor_id = ตำแหน่งในผัง (อาจล้นลงไปใต้คนอื่นตามกติกาความกว้าง) — ผังผู้บริโภคไล่สายจากคอลัมน์นี้ (ผังผู้บริหารใช้ management_sponsor_id — ManagementTreeService)
      * - $sponsor = null เกิดได้เฉพาะระบบที่ยังไม่มีสมาชิกเลย (สมาชิกคนแรกเป็นราก)
      */
     protected function createMlmMember(Request $request, User $user, ?MlmMember $sponsor): MlmMember

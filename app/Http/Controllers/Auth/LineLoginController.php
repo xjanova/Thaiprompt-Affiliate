@@ -65,6 +65,7 @@ class LineLoginController extends Controller
         Session::forget([
             'line_temp_profile',
             'line_login_referral',
+            'line_login_member_type',
             'line_login_redirect',
             'line_login_origin',
             'line_mobile_token',
@@ -89,6 +90,12 @@ class LineLoginController extends Controller
         $ref = $request->query('ref');
         if (is_string($ref) && trim($ref) !== '') {
             Session::put('line_login_referral', trim($ref));
+        }
+
+        // 🧭 (2026-12-17) ประเภทสมาชิกที่เลือกในหน้าสมัครด้วย LINE (ผู้บริโภค/นักธุรกิจ) → ส่งต่อไปฟอร์ม /register
+        $memberType = $request->query('member_type');
+        if (in_array($memberType, \App\Models\MlmMember::TYPES, true)) {
+            Session::put('line_login_member_type', $memberType);
         }
 
         // เก็บ origin page เพื่อ redirect กลับเมื่อเกิด error
@@ -288,9 +295,13 @@ class LineLoginController extends Controller
             // Get referral code from session if exists
             $referralCode = Session::get('line_login_referral');
             // ใช้ route() สร้าง query string ให้ (encode ให้ถูกต้อง และรับเฉพาะ string)
-            $redirectUrl = is_string($referralCode) && $referralCode !== ''
-                ? route('register', ['ref' => $referralCode])
-                : route('register');
+            $registerParams = is_string($referralCode) && $referralCode !== '' ? ['ref' => $referralCode] : [];
+            // ประเภทสมาชิกที่เลือกไว้ → ฟอร์มสมัครเลือกให้ล่วงหน้า (ผู้ใช้ยังเปลี่ยนได้)
+            $memberType = Session::pull('line_login_member_type');
+            if (in_array($memberType, \App\Models\MlmMember::TYPES, true)) {
+                $registerParams['member_type'] = $memberType;
+            }
+            $redirectUrl = route('register', $registerParams);
 
             return redirect($redirectUrl)
                 ->with('info', 'กรุณากรอกข้อมูลเพื่อสมัครสมาชิก');

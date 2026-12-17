@@ -10,6 +10,15 @@ class MlmMember extends Model
 {
     use HasFactory, SoftDeletes;
 
+    /** ประเภทสมาชิก: ผู้บริโภค (ค่าเริ่มต้น) — อยู่เฉพาะผังผู้บริโภค (PV) */
+    public const TYPE_CONSUMER = 'consumer';
+
+    /** ประเภทสมาชิก: นักธุรกิจ — อยู่ทั้งผังผู้บริโภค และผังผู้บริหาร (รับค่าบริหารสายงานจาก GP) */
+    public const TYPE_BUSINESS = 'business';
+
+    /** @var array<int, string> */
+    public const TYPES = [self::TYPE_CONSUMER, self::TYPE_BUSINESS];
+
     protected $fillable = [
         'user_id',
         'mlm_plan_id',
@@ -44,6 +53,9 @@ class MlmMember extends Model
         'is_qualified',
         'member_code',
         'joining_fee_paid',
+        'member_type',
+        'management_sponsor_id',
+        'business_since',
     ];
 
     protected function casts(): array
@@ -64,6 +76,7 @@ class MlmMember extends Model
             'is_qualified' => 'boolean',
             'joined_at' => 'datetime',
             'last_purchase_at' => 'datetime',
+            'business_since' => 'datetime',
         ];
     }
 
@@ -174,6 +187,38 @@ class MlmMember extends Model
     public function unilevelChildren()
     {
         return $this->hasMany(MlmMember::class, 'unilevel_sponsor_id');
+    }
+
+    /**
+     * แม่ในผังผู้บริหาร (นักธุรกิจคนที่อยู่เหนือขึ้นไปหนึ่งชั้น) — ผังนี้แยกจากผังผู้บริโภค (unilevel)
+     */
+    public function managementSponsor()
+    {
+        return $this->belongsTo(MlmMember::class, 'management_sponsor_id');
+    }
+
+    /**
+     * ลูกตรงในผังผู้บริหาร (นักธุรกิจที่ต่อสายใต้คนนี้)
+     */
+    public function managementChildren()
+    {
+        return $this->hasMany(MlmMember::class, 'management_sponsor_id');
+    }
+
+    /**
+     * เป็นนักธุรกิจ (อยู่ในผังผู้บริหาร) ไหม — แถวเก่าที่ยังไม่มีค่า = ผู้บริโภค
+     */
+    public function isBusiness(): bool
+    {
+        return $this->member_type === self::TYPE_BUSINESS;
+    }
+
+    /**
+     * Scope สมาชิกนักธุรกิจ
+     */
+    public function scopeBusiness($query)
+    {
+        return $query->where('member_type', self::TYPE_BUSINESS);
     }
 
     /**

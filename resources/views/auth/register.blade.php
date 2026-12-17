@@ -543,6 +543,35 @@
                                     @enderror
                                 </div>
 
+                                {{-- 🧭 ประเภทสมาชิก (2026-12-17): ผู้บริโภค (ค่าเริ่มต้น) | นักธุรกิจ (ต่อเข้าผังผู้บริหาร) --}}
+                                @php($selectedMemberType = in_array(old('member_type', request('member_type')), ['consumer', 'business'], true) ? old('member_type', request('member_type')) : 'consumer')
+                                <fieldset x-data="{ memberType: @js($selectedMemberType) }">
+                                    <legend class="block text-sm font-medium text-slate-300 mb-2">
+                                        <i class="fas fa-user-tag mr-2 text-cyan-400"></i>สมัครเป็น
+                                    </legend>
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        <label class="flex items-start gap-3 px-4 py-3 rounded-xl border cursor-pointer transition-all"
+                                               :class="memberType === 'consumer' ? 'border-blue-500 bg-blue-500/10' : 'border-white/10 bg-white/5'">
+                                            <input type="radio" name="member_type" value="consumer" x-model="memberType" class="mt-1">
+                                            <span>
+                                                <span class="block text-sm font-semibold text-white">ผู้บริโภค</span>
+                                                <span class="block text-xs text-slate-400">ซื้อสินค้า สะสม PV รับคอมผังผู้บริโภค</span>
+                                            </span>
+                                        </label>
+                                        <label class="flex items-start gap-3 px-4 py-3 rounded-xl border cursor-pointer transition-all"
+                                               :class="memberType === 'business' ? 'border-purple-500 bg-purple-500/10' : 'border-white/10 bg-white/5'">
+                                            <input type="radio" name="member_type" value="business" x-model="memberType" class="mt-1">
+                                            <span>
+                                                <span class="block text-sm font-semibold text-white">นักธุรกิจ</span>
+                                                <span class="block text-xs text-slate-400">ได้ทั้งผังผู้บริโภค และต่อเข้าผังผู้บริหาร รับค่าบริหารสายงานจาก GP 20 ชั้น</span>
+                                            </span>
+                                        </label>
+                                    </div>
+                                    @error('member_type')
+                                        <p class="mt-1 text-xs text-red-400"><i class="fas fa-exclamation-circle mr-1"></i>{{ $message }}</p>
+                                    @enderror
+                                </fieldset>
+
                                 {{-- Turnstile --}}
                                 @if(config('turnstile.enabled') && config('turnstile.site_key') && config('turnstile.points.register'))
                                 <div class="flex justify-center">

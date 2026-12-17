@@ -7,9 +7,11 @@ use App\Http\Controllers\Controller;
 use App\Models\MlmMember;
 use App\Models\MlmPlan;
 use App\Models\User;
+use App\Services\ManagementTreeService;
 use App\Services\MlmCalculationService;
 use App\Services\MlmGenealogyService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class MlmMemberController extends Controller
 {
@@ -71,7 +73,60 @@ class MlmMemberController extends Controller
         $statistics = $this->calculationService->getMemberStatistics($member);
         $retentionStatus = MlmRetentionHelper::getRetentionStatus($member);
 
-        return view('admin.mlm.members.show', compact('member', 'statistics', 'retentionStatus'));
+        // ผังผู้บริหาร: แม่ + จำนวนลูกตรงที่เป็นนักธุรกิจ (ฟอร์มเปลี่ยนประเภท/แม่)
+        $managementParent = $member->management_sponsor_id
+            ? MlmMember::with('user:id,name')->find($member->management_sponsor_id)
+            : null;
+        $managementChildrenCount = $member->isBusiness()
+            ? $member->managementChildren()->where('member_type', MlmMember::TYPE_BUSINESS)->count()
+            : 0;
+
+        return view('admin.mlm.members.show', compact('member', 'statistics', 'retentionStatus', 'managementParent', 'managementChildrenCount'));
+    }
+
+    /**
+     * เปลี่ยนประเภทสมาชิก (ผู้บริโภค/นักธุรกิจ) และแม่ในผังผู้บริหาร
+     *
+     * - management_parent_code ว่าง: เป็นนักธุรกิจใหม่ → ระบบหาแม่ตามกติกา (ผู้แนะนำจริง → รากกลาง) · เป็นอยู่แล้ว → แม่เดิม
+     * - management_top = 1: ไว้บนสุดของผัง (ไม่มีแม่)
+     * - เปลี่ยนเป็นผู้บริโภค: ลูกนักธุรกิจย้ายไปอยู่ใต้แม่ของคนนี้ (ManagementTreeService::setType)
+     */
+    public function updateManagement(Request $request, MlmMember $member, ManagementTreeService $tree)
+    {
+        $validated = $request->validate([
+            'member_type' => ['required', 'in:'.implode(',', MlmMember::TYPES)],
+            'management_parent_code' => ['nullable', 'string', 'max:64'],
+            'management_top' => ['nullable', 'boolean'],
+        ], [
+            'member_type.required' => 'กรุณาเลือกประเภทสมาชิก',
+            'member_type.in' => 'ประเภทสมาชิกไม่ถูกต้อง',
+            'management_parent_code.max' => 'รหัสสมาชิกยาวเกินไป',
+        ]);
+
+        $parent = null;
+        $code = trim((string) ($validated['management_parent_code'] ?? ''));
+        if ($validated['member_type'] === MlmMember::TYPE_BUSINESS && $code !== '') {
+            $parent = $tree->memberFromCode($code);
+            if (! $parent) {
+                return back()->withErrors(['management_parent_code' => 'ไม่พบสมาชิกรหัส '.$code])->withInput();
+            }
+        }
+
+        $before = [$member->member_type, $member->management_sponsor_id];
+        $member = $tree->setType($member, $validated['member_type'], $parent, $request->boolean('management_top'));
+
+        Log::info('Admin: เปลี่ยนประเภทสมาชิก/ผังผู้บริหาร', [
+            'admin_id' => $request->user()?->id,
+            'member_id' => $member->id,
+            'before' => $before,
+            'after' => [$member->member_type, $member->management_sponsor_id],
+        ]);
+
+        return redirect()
+            ->route('admin.mlm.members.show', $member)
+            ->with('success', $member->isBusiness()
+                ? 'บันทึกแล้ว — สมาชิกนี้เป็นนักธุรกิจในผังผู้บริหาร'
+                : 'บันทึกแล้ว — สมาชิกนี้เป็นผู้บริโภค (ลูกในผังผู้บริหารย้ายไปอยู่ใต้แม่เดิมแล้ว)');
     }
 
     public function create()

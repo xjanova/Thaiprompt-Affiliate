@@ -576,6 +576,11 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             Route::get('/tree/{userId}/children', [\App\Http\Controllers\Api\V1\MobileApiController::class, 'getTeamTreeChildren']);
             Route::get('/search', [\App\Http\Controllers\Api\V1\MobileApiController::class, 'searchTeamMember']);
             Route::get('/member/{userId}', [\App\Http\Controllers\Api\V1\MobileApiController::class, 'getMemberProfile']);
+            // ผังผู้บริหาร (นักธุรกิจ) — สรุป + อัปเกรดจากผู้บริโภค
+            Route::get('/management', [\App\Http\Controllers\Api\V1\MobileApiController::class, 'getManagementTree'])
+                ->name('api.v1.mobile.mlm.management');
+            Route::post('/management/upgrade', [\App\Http\Controllers\Api\V1\MobileApiController::class, 'upgradeToBusiness'])
+                ->middleware('throttle:10,1')->name('api.v1.mobile.mlm.management.upgrade');
         });
 
         // Commission System (Mobile App)

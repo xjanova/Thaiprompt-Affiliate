@@ -1,0 +1,773 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\GpSplitPayout;
+use App\Models\MlmMember;
+use App\Models\Setting;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * ผังผู้บริหาร (เจ้าของสั่ง 2026-12-17)
+ *
+ * มีสองผังแยกกัน:
+ *  1. ผังผู้บริโภค (PV) — สมาชิกทุกคน · คอม unilevel/binary/pool จาก PV (ไม่ได้แตะในไฟล์นี้)
+ *  2. ผังผู้บริหาร — เฉพาะสมาชิก "นักธุรกิจ" (member_type = business) · GpSplitService จ่ายค่าบริหารสายงาน 20 ชั้นจาก GP
+ *
+ * การต่อสายเข้าผังผู้บริหาร: ใต้ "ผู้แนะนำจริง" (original_sponsor_id = เจ้าของรหัส/ลิงก์ที่ใช้สมัคร
+ * ถ้าว่างใช้ unilevel_sponsor_id) — ถ้าผู้แนะนำไม่ใช่นักธุรกิจ ไล่ขึ้นสายผู้แนะนำจริงไปหานักธุรกิจคนแรก
+ * ไม่เจอ → ต่อใต้ "รากกลางผังผู้บริหาร" ที่แอดมินตั้ง (gp_split.management_root_member_id) · ไม่ได้ตั้ง → บนสุดของผัง
+ *
+ * การไล่สายของออเดอร์: ผู้ซื้อเป็นนักธุรกิจ → ชั้น 1 = แม่ในผังผู้บริหาร
+ * ผู้ซื้อเป็นผู้บริโภค → ชั้น 1 = นักธุรกิจคนแรกบนสายผู้แนะนำจริง แล้วไล่ต่อด้วยแม่ในผังผู้บริหาร
+ * นับชั้นเฉพาะนักธุรกิจ (ข้ามผู้บริโภค) · กันสายวนด้วยชุด "เคยผ่านแล้ว" + จำกัดจำนวนก้าว
+ */
+class ManagementTreeService
+{
+    /** ค่าตั้ง: id ของสมาชิกที่เป็น "รากกลางผังผู้บริหาร" */
+    public const KEY_ROOT_MEMBER_ID = 'gp_split.management_root_member_id';
+
+    /** ผังผู้บริหารลึกสุด 20 ชั้น (เท่าชั้นที่ GpSplitService จ่าย) */
+    public const MAX_LEVELS = 20;
+
+    /**
+     * ไล่สายผู้แนะนำจริงขึ้นไปหานักธุรกิจได้ไม่เกินกี่ก้าว (สายผู้บริโภคยาวได้มากกว่า 20 คน)
+     * เกินนี้ถือว่าไม่เจอ — กันข้อมูลเสียทำให้วนนาน
+     */
+    public const REFERRER_WALK_LIMIT = 200;
+
+    /** คอลัมน์ที่ใช้ไล่สาย (โหลดเท่าที่จำเป็น) */
+    private const WALK_COLUMNS = ['id', 'user_id', 'member_type', 'status', 'original_sponsor_id', 'unilevel_sponsor_id', 'management_sponsor_id', 'deleted_at'];
+
+    // =====================================================================
+    // รากกลาง
+    // =====================================================================
+
+    /**
+     * id รากกลางที่ตั้งไว้ (ยังไม่ตรวจว่าเป็นนักธุรกิจ) — null = ยังไม่ได้ตั้ง
+     */
+    public function rootMemberId(): ?int
+    {
+        $raw = Setting::get(self::KEY_ROOT_MEMBER_ID);
+
+        return is_numeric($raw) && (int) $raw > 0 ? (int) $raw : null;
+    }
+
+    /**
+     * รากกลางผังผู้บริหารที่ใช้ได้จริง (ยังอยู่ + เป็นนักธุรกิจ) — null = ไม่มี
+     */
+    public function rootMember(): ?MlmMember
+    {
+        $id = $this->rootMemberId();
+        if ($id === null) {
+            return null;
+        }
+
+        $root = MlmMember::find($id);
+
+        return $root && $root->isBusiness() ? $root : null;
+    }
+
+    // =====================================================================
+    // ไล่สาย
+    // =====================================================================
+
+    /**
+     * นักธุรกิจคนแรกเหนือผู้ซื้อ (= ชั้น 1 ของออเดอร์)
+     *
+     * ผู้ซื้อเป็นนักธุรกิจ → แม่ในผังผู้บริหาร · ผู้ซื้อเป็นผู้บริโภค → นักธุรกิจคนแรกบนสายผู้แนะนำจริง
+     */
+    public function firstBusinessUplineForBuyer(MlmMember $buyer): ?MlmMember
+    {
+        return $this->uplineChain($buyer, 1)[1] ?? null;
+    }
+
+    /**
+     * สายผังผู้บริหารเหนือผู้ซื้อ เรียงตามชั้น [1 => นักธุรกิจชั้น 1, 2 => …] ไม่เกิน $max ชั้น
+     *
+     * มีแต่นักธุรกิจ (ผู้บริโภค/สมาชิกที่ถูกลบถูกข้าม ไม่นับชั้น) · รวมคนที่ไม่ active ด้วย
+     * (คนเรียกตัดสินเองว่าจ่ายได้ไหม — ชั้นของคนที่รับไม่ได้เข้ากระเป๋ากลาง ไม่ใช่เลื่อนให้คนถัดไป)
+     * สายวนกลับมาที่คนเดิม → หยุดที่จุดวน
+     *
+     * @return array<int, MlmMember>
+     */
+    public function uplineChain(MlmMember $buyer, int $max = self::MAX_LEVELS): array
+    {
+        $max = max(0, min($max, self::MAX_LEVELS));
+        if ($max === 0) {
+            return [];
+        }
+
+        $visited = [(int) $buyer->id => true];
+
+        // ชั้น 1
+        $first = $buyer->isBusiness()
+            ? $this->nextBusinessViaManagement($buyer, $visited)
+            : $this->nearestBusinessInReferrerChain($buyer, $visited);
+
+        $chain = [];
+        $current = $first;
+        $level = 1;
+        while ($current && $level <= $max) {
+            $chain[$level] = $current;
+            $level++;
+            if ($level > $max) {
+                break;
+            }
+            $current = $this->nextBusinessViaManagement($current, $visited);
+        }
+
+        return $chain;
+    }
+
+    /**
+     * นักธุรกิจคนแรกบนสายผู้แนะนำจริงของ $from (ไม่รวมตัว $from เอง)
+     *
+     * ผู้แนะนำจริง = original_sponsor_id (ถ้าว่างใช้ unilevel_sponsor_id) · สมาชิกที่ถูกลบ (soft delete)
+     * ไล่ผ่านได้แต่ไม่นับเป็นนักธุรกิจ
+     *
+     * @param  array<int, true>  $visited  id ที่ผ่านแล้ว (อัปเดตในตัว) — กันสายวน
+     */
+    public function nearestBusinessInReferrerChain(MlmMember $from, array &$visited = []): ?MlmMember
+    {
+        $visited[(int) $from->id] = true;
+        $nextId = $this->referrerIdOf($from);
+
+        for ($hop = 0; $nextId && $hop < self::REFERRER_WALK_LIMIT; $hop++) {
+            if (isset($visited[$nextId])) {
+                return null; // สายวน
+            }
+            $visited[$nextId] = true;
+
+            $node = MlmMember::withTrashed()->select(self::WALK_COLUMNS)->find($nextId);
+            if (! $node) {
+                return null;
+            }
+            if (! $node->trashed() && $node->isBusiness()) {
+                return $node;
+            }
+            $nextId = $this->referrerIdOf($node);
+        }
+
+        return null;
+    }
+
+    /**
+     * ผู้แนะนำจริงของสมาชิก (id) — original_sponsor_id ถ้าว่างใช้ unilevel_sponsor_id
+     */
+    public function referrerIdOf(MlmMember $m): ?int
+    {
+        $id = $m->original_sponsor_id ?: $m->unilevel_sponsor_id;
+
+        return $id ? (int) $id : null;
+    }
+
+    /**
+     * นักธุรกิจคนถัดไปตามแม่ในผังผู้บริหาร — ข้ามแถวที่ถูกลบ/ไม่ใช่นักธุรกิจ (ข้อมูลเสีย) โดยไม่นับชั้น
+     *
+     * @param  array<int, true>  $visited
+     */
+    private function nextBusinessViaManagement(MlmMember $from, array &$visited): ?MlmMember
+    {
+        $nextId = $from->management_sponsor_id ? (int) $from->management_sponsor_id : null;
+
+        // ข้ามได้ไม่เกิน 20 แถวที่ใช้ไม่ได้ติดกัน (ปกติไม่มีเลย)
+        for ($hop = 0; $nextId && $hop < self::MAX_LEVELS; $hop++) {
+            if (isset($visited[$nextId])) {
+                return null; // สายวน
+            }
+            $visited[$nextId] = true;
+
+            $node = MlmMember::withTrashed()->select(self::WALK_COLUMNS)->find($nextId);
+            if (! $node) {
+                return null;
+            }
+            if (! $node->trashed() && $node->isBusiness()) {
+                return $node;
+            }
+            $nextId = $node->management_sponsor_id ? (int) $node->management_sponsor_id : null;
+        }
+
+        return null;
+    }
+
+    /**
+     * $candidate อยู่ในสายล่างผังผู้บริหารของ $member (หรือเป็นคนเดียวกัน) ไหม — ใช้กันผังวน
+     *
+     * ไล่จาก $candidate ขึ้นไปตามแม่ในผังผู้บริหาร ถ้าเจอ $member = อยู่ใต้
+     */
+    public function isInManagementSubtree(MlmMember $member, MlmMember $candidate): bool
+    {
+        if ((int) $member->id === (int) $candidate->id) {
+            return true;
+        }
+
+        $seen = [];
+        $nextId = $candidate->management_sponsor_id ? (int) $candidate->management_sponsor_id : null;
+        // ผังลึกได้ 20 ชั้น แต่ข้อมูลเก่าอาจลึกกว่า → เผื่อก้าวไว้มาก + กันวนด้วย $seen
+        for ($hop = 0; $nextId && $hop < self::REFERRER_WALK_LIMIT; $hop++) {
+            if ($nextId === (int) $member->id) {
+                return true;
+            }
+            if (isset($seen[$nextId])) {
+                return false;
+            }
+            $seen[$nextId] = true;
+            $nextId = (int) (MlmMember::withTrashed()->whereKey($nextId)->value('management_sponsor_id') ?? 0) ?: null;
+        }
+
+        return false;
+    }
+
+    // =====================================================================
+    // เปลี่ยนประเภท / ต่อสาย
+    // =====================================================================
+
+    /**
+     * ต่อสมาชิกเข้าผังผู้บริหารเป็นนักธุรกิจ (idempotent — เป็นนักธุรกิจอยู่แล้ว = คืนตัวเดิม ไม่ย้ายแม่)
+     *
+     * แม่ = $requestedParent (ถ้าใช้ได้) → นักธุรกิจคนแรกบนสายผู้แนะนำจริง → รากกลาง → null (บนสุด)
+     *
+     * @param  MlmMember|null  $requestedParent  แม่ที่ระบุเอง (แอดมิน/รหัสที่กรอก) — ต้องเป็นนักธุรกิจ ไม่ใช่ตัวเอง และไม่อยู่ใต้ตัวเอง
+     */
+    public function linkAsBusiness(MlmMember $m, ?MlmMember $requestedParent = null): MlmMember
+    {
+        return DB::transaction(function () use ($m, $requestedParent) {
+            /** @var MlmMember $locked */
+            $locked = MlmMember::whereKey($m->id)->lockForUpdate()->firstOrFail();
+            if ($locked->isBusiness()) {
+                return $locked;
+            }
+
+            $parent = null;
+            if ($requestedParent && $this->usableParent($locked, $requestedParent)) {
+                $parent = $requestedParent;
+            }
+            if (! $parent) {
+                $visited = [];
+                $parent = $this->nearestBusinessInReferrerChain($locked, $visited);
+                if ($parent && ! $this->usableParent($locked, $parent)) {
+                    $parent = null;
+                }
+            }
+            if (! $parent) {
+                $root = $this->rootMember();
+                $parent = $root && $this->usableParent($locked, $root) ? $root : null;
+            }
+
+            return $this->attach($locked, $parent);
+        });
+    }
+
+    /**
+     * ผู้บริโภคอัปเกรดตัวเองเป็นนักธุรกิจ (ผู้ใช้กดเอง)
+     *
+     * รหัสที่กรอก (ไม่บังคับ) ต้องเป็นของนักธุรกิจที่ active ไม่ใช่ตัวเอง และไม่อยู่ใต้ตัวเองในผังผู้บริหาร
+     * เว้นว่าง → ต่อใต้รากกลาง (ไม่ได้ตั้ง = บนสุดของผัง)
+     *
+     * @return array{status: 'upgraded'|'already_business', message: string, member: MlmMember}
+     *
+     * @throws ValidationException ไม่เป็นสมาชิกสายงาน / รหัสใช้ไม่ได้ (ข้อความภาษาไทย ฟิลด์ referral_code)
+     */
+    public function upgradeToBusiness(User $u, ?string $code): array
+    {
+        $member = MlmMember::where('user_id', $u->id)->first();
+        if (! $member) {
+            throw ValidationException::withMessages([
+                'referral_code' => 'บัญชีนี้ยังไม่ได้เป็นสมาชิกสายงาน กรุณาติดต่อผู้ดูแลระบบ',
+            ]);
+        }
+
+        if ($member->isBusiness()) {
+            return ['status' => 'already_business', 'message' => 'คุณเป็นนักธุรกิจอยู่แล้ว', 'member' => $member];
+        }
+
+        $code = trim((string) $code);
+        $parent = null;
+        if ($code !== '') {
+            $parent = $this->memberFromCode($code);
+            if (! $parent) {
+                throw ValidationException::withMessages(['referral_code' => 'ไม่พบรหัสผู้แนะนำนี้ในระบบ กรุณาตรวจสอบรหัสอีกครั้ง']);
+            }
+            if ((int) $parent->id === (int) $member->id || (int) $parent->user_id === (int) $u->id) {
+                throw ValidationException::withMessages(['referral_code' => 'ใช้รหัสของตัวเองไม่ได้ กรุณาใช้รหัสของนักธุรกิจที่แนะนำคุณ']);
+            }
+            if (! $parent->isBusiness()) {
+                throw ValidationException::withMessages(['referral_code' => 'รหัสนี้เป็นของผู้บริโภค ต้องใช้รหัสของนักธุรกิจเท่านั้น หรือเว้นว่างไว้']);
+            }
+            if ($parent->status !== 'active') {
+                throw ValidationException::withMessages(['referral_code' => 'รหัสนี้เป็นของนักธุรกิจที่ไม่ได้ใช้งานอยู่ กรุณาใช้รหัสอื่น หรือเว้นว่างไว้']);
+            }
+            if ($this->isInManagementSubtree($member, $parent)) {
+                throw ValidationException::withMessages(['referral_code' => 'ใช้รหัสของคนที่อยู่ในสายงานใต้คุณไม่ได้ กรุณาใช้รหัสอื่น']);
+            }
+        } else {
+            $root = $this->rootMember();
+            $parent = $root && $this->usableParent($member, $root) ? $root : null;
+        }
+
+        $result = DB::transaction(function () use ($member, $parent) {
+            /** @var MlmMember $locked */
+            $locked = MlmMember::whereKey($member->id)->lockForUpdate()->firstOrFail();
+            if ($locked->isBusiness()) {
+                // กดสองครั้งพร้อมกัน → ครั้งที่สองไม่ทำอะไร
+                return ['status' => 'already_business', 'member' => $locked];
+            }
+
+            return ['status' => 'upgraded', 'member' => $this->attach($locked, $parent)];
+        });
+
+        if ($result['status'] === 'upgraded') {
+            Log::info('ManagementTree: อัปเกรดเป็นนักธุรกิจ', [
+                'member_id' => $member->id,
+                'management_sponsor_id' => $result['member']->management_sponsor_id,
+                'by_code' => $code !== '',
+            ]);
+        }
+
+        return $result + [
+            'message' => $result['status'] === 'upgraded'
+                ? 'อัปเกรดเป็นนักธุรกิจเรียบร้อย คุณอยู่ในผังผู้บริหารแล้ว'
+                : 'คุณเป็นนักธุรกิจอยู่แล้ว',
+        ];
+    }
+
+    /**
+     * แอดมินเปลี่ยนประเภทสมาชิก (และแม่ในผังผู้บริหาร)
+     *
+     * - → business: ยังเป็นผู้บริโภค = ต่อสาย (ใช้ $parent ถ้าส่งมา ไม่งั้นหาตามกติกา)
+     *              เป็นนักธุรกิจอยู่แล้ว + ส่ง $parent/$toTop = ย้ายแม่
+     * - → consumer: ลูกนักธุรกิจของเขาย้ายไปอยู่ใต้แม่ของเขาแทน (ผังไม่ขาด) แล้วถอดออกจากผัง — ใน transaction เดียว
+     *
+     * @param  bool  $toTop  true = ย้ายไปบนสุดของผัง (ไม่มีแม่) ใช้เมื่อเป็นนักธุรกิจอยู่แล้ว
+     *
+     * @throws ValidationException ประเภทผิด / แม่ใช้ไม่ได้ (ข้อความภาษาไทย)
+     */
+    public function setType(MlmMember $m, string $type, ?MlmMember $parent = null, bool $toTop = false): MlmMember
+    {
+        if (! in_array($type, MlmMember::TYPES, true)) {
+            throw ValidationException::withMessages(['member_type' => 'ประเภทสมาชิกไม่ถูกต้อง']);
+        }
+
+        if ($type === MlmMember::TYPE_CONSUMER) {
+            return $this->demoteToConsumer($m);
+        }
+
+        if ($parent) {
+            $this->assertUsableParent($m, $parent);
+        }
+
+        $fresh = $m->fresh() ?? $m;
+        if (! $fresh->isBusiness()) {
+            if ($toTop && ! $parent) {
+                return DB::transaction(function () use ($m) {
+                    $locked = MlmMember::whereKey($m->id)->lockForUpdate()->firstOrFail();
+
+                    return $locked->isBusiness() ? $locked : $this->attach($locked, null);
+                });
+            }
+
+            return $this->linkAsBusiness($fresh, $parent);
+        }
+
+        if ($parent || $toTop) {
+            return $this->setManagementParent($fresh, $parent);
+        }
+
+        return $fresh;
+    }
+
+    /**
+     * ย้ายแม่ในผังผู้บริหารของนักธุรกิจ (null = บนสุด) — ลูกของเขาตามไปด้วยทั้งสาย
+     *
+     * @throws ValidationException
+     */
+    public function setManagementParent(MlmMember $m, ?MlmMember $parent): MlmMember
+    {
+        if ($parent) {
+            $this->assertUsableParent($m, $parent);
+        }
+
+        return DB::transaction(function () use ($m, $parent) {
+            $locked = MlmMember::whereKey($m->id)->lockForUpdate()->firstOrFail();
+            if (! $locked->isBusiness()) {
+                throw ValidationException::withMessages(['member_type' => 'สมาชิกนี้ยังไม่ใช่นักธุรกิจ']);
+            }
+            $locked->forceFill(['management_sponsor_id' => $parent?->id])->save();
+
+            return $locked;
+        });
+    }
+
+    // =====================================================================
+    // อ่านข้อมูล (หน้าผังผู้บริหารของสมาชิก / API แอป)
+    // =====================================================================
+
+    /**
+     * สรุปผังผู้บริหารของสมาชิก — ข้อมูลของคนอื่นมีแค่ชื่อ + รหัสสมาชิกของแม่ (ไม่มีอีเมล/เบอร์/รายได้ของคนอื่น)
+     *
+     * @return array{
+     *     is_business: bool,
+     *     member_type: string,
+     *     member_code: ?string,
+     *     business_since: ?string,
+     *     management_parent: ?array{name: ?string, member_code: ?string},
+     *     levels: array<int, int>,
+     *     total_downline: int,
+     *     payouts: array{
+     *         this_month: float,
+     *         all_time: float,
+     *         by_level_this_month: array<int, float>,
+     *         latest: array<int, array{order_id: int, level: int, amount: float, created_at: ?string}>
+     *     }
+     * }
+     */
+    public function summaryFor(MlmMember $m): array
+    {
+        $parent = null;
+        if ($m->isBusiness() && $m->management_sponsor_id) {
+            $p = MlmMember::with('user:id,name')->select(['id', 'user_id', 'member_code'])->find($m->management_sponsor_id);
+            if ($p) {
+                $parent = ['name' => $p->user?->name, 'member_code' => $p->member_code];
+            }
+        }
+
+        $levels = array_fill(1, self::MAX_LEVELS, 0);
+        if ($m->isBusiness()) {
+            foreach ($this->levelIds($m, self::MAX_LEVELS) as $level => $ids) {
+                $levels[$level] = count($ids);
+            }
+        }
+
+        return [
+            'is_business' => $m->isBusiness(),
+            'member_type' => $m->member_type ?: MlmMember::TYPE_CONSUMER,
+            'member_code' => $m->member_code,
+            'business_since' => $m->business_since?->toIso8601String(),
+            'management_parent' => $parent,
+            'levels' => $levels,
+            'total_downline' => array_sum($levels),
+            'payouts' => $this->payoutSummary($m),
+        ];
+    }
+
+    /**
+     * รายชื่อนักธุรกิจในสายล่างชั้นที่ $level (1..20) แบ่งหน้า — เฉพาะ ชื่อ / รหัสสมาชิก / วันที่เป็นนักธุรกิจ / สถานะ
+     *
+     * @return array{
+     *     level: int,
+     *     page: int,
+     *     per_page: int,
+     *     total: int,
+     *     last_page: int,
+     *     data: array<int, array{name: ?string, member_code: ?string, business_since: ?string, status: ?string}>
+     * }
+     */
+    public function levelMembers(MlmMember $m, int $level, int $page = 1, int $perPage = 20): array
+    {
+        $level = max(1, min($level, self::MAX_LEVELS));
+        $page = max(1, $page);
+        $perPage = max(1, min($perPage, 100));
+
+        $ids = $m->isBusiness() ? ($this->levelIds($m, $level)[$level] ?? []) : [];
+        $total = count($ids);
+        $slice = array_slice($ids, ($page - 1) * $perPage, $perPage);
+
+        $data = [];
+        if ($slice !== []) {
+            $rows = MlmMember::query()
+                ->leftJoin('users', 'users.id', '=', 'mlm_members.user_id')
+                ->whereIn('mlm_members.id', $slice)
+                ->get(['mlm_members.id', 'users.name as user_name', 'mlm_members.member_code', 'mlm_members.business_since', 'mlm_members.status'])
+                ->keyBy('id');
+            foreach ($slice as $id) {
+                $row = $rows->get($id);
+                if (! $row) {
+                    continue;
+                }
+                $data[] = [
+                    'name' => $row->user_name,
+                    'member_code' => $row->member_code,
+                    'business_since' => $row->business_since?->toIso8601String(),
+                    'status' => $row->status,
+                ];
+            }
+        }
+
+        return [
+            'level' => $level,
+            'page' => $page,
+            'per_page' => $perPage,
+            'total' => $total,
+            'last_page' => max(1, (int) ceil($total / $perPage)),
+            'data' => $data,
+        ];
+    }
+
+    /**
+     * ค้นหาชื่อ/รหัสสมาชิกในสายล่างผังผู้บริหาร 20 ชั้น (สูงสุด 20 รายการ) — ข้อมูลเท่ากับ levelMembers + เลขชั้น
+     *
+     * @return array<int, array{name: ?string, member_code: ?string, business_since: ?string, status: ?string, level: int}>
+     */
+    public function searchDownline(MlmMember $m, string $q): array
+    {
+        $q = trim($q);
+        if (! $m->isBusiness() || mb_strlen($q) < 2) {
+            return [];
+        }
+
+        $levelOf = [];
+        foreach ($this->levelIds($m, self::MAX_LEVELS) as $level => $ids) {
+            foreach ($ids as $id) {
+                $levelOf[$id] = $level;
+            }
+        }
+        if ($levelOf === []) {
+            return [];
+        }
+
+        $like = '%'.addcslashes($q, '%_\\').'%';
+        $out = [];
+        foreach (array_chunk(array_keys($levelOf), 1000) as $chunk) {
+            $rows = MlmMember::query()
+                ->leftJoin('users', 'users.id', '=', 'mlm_members.user_id')
+                ->whereIn('mlm_members.id', $chunk)
+                ->where(fn ($w) => $w->where('mlm_members.member_code', 'like', $like)->orWhere('users.name', 'like', $like))
+                ->limit(20 - count($out))
+                ->get(['mlm_members.id', 'users.name as user_name', 'mlm_members.member_code', 'mlm_members.business_since', 'mlm_members.status']);
+            foreach ($rows as $row) {
+                $out[] = [
+                    'name' => $row->user_name,
+                    'member_code' => $row->member_code,
+                    'business_since' => $row->business_since?->toIso8601String(),
+                    'status' => $row->status,
+                    'level' => $levelOf[(int) $row->id],
+                ];
+            }
+            if (count($out) >= 20) {
+                break;
+            }
+        }
+
+        usort($out, fn ($a, $b) => $a['level'] <=> $b['level']);
+
+        return $out;
+    }
+
+    // =====================================================================
+    // ภายใน
+    // =====================================================================
+
+    /**
+     * id นักธุรกิจในสายล่างแยกตามชั้น 1..$depth (ไล่ทีละชั้น query เดียวต่อชั้น ไม่ใช่ต่อคน)
+     *
+     * @return array<int, array<int, int>> [ชั้น => [id, …]] เรียงตาม id
+     */
+    private function levelIds(MlmMember $m, int $depth): array
+    {
+        $out = [];
+        $seen = [(int) $m->id => true];
+        $frontier = [(int) $m->id];
+
+        for ($level = 1; $level <= $depth && $frontier !== []; $level++) {
+            $next = [];
+            // แถวที่ถูกลบ (soft delete) / ไม่ใช่นักธุรกิจ = "ทะลุผ่าน" ไม่นับชั้น — ตรงกับ nextBusinessViaManagement ตอนจ่ายจริง
+            $scan = $frontier;
+            for ($hop = 0; $scan !== [] && $hop < self::MAX_LEVELS; $hop++) {
+                $through = [];
+                foreach (array_chunk($scan, 1000) as $chunk) {
+                    $rows = MlmMember::withTrashed()
+                        ->whereIn('management_sponsor_id', $chunk)
+                        ->orderBy('id')
+                        ->get(['id', 'member_type', 'deleted_at']);
+                    foreach ($rows as $row) {
+                        $id = (int) $row->id;
+                        if (isset($seen[$id])) {
+                            continue;
+                        }
+                        $seen[$id] = true;
+                        if (! $row->trashed() && $row->member_type === MlmMember::TYPE_BUSINESS) {
+                            $next[] = $id;
+                        } else {
+                            $through[] = $id;
+                        }
+                    }
+                }
+                $scan = $through;
+            }
+            sort($next);
+            $out[$level] = $next;
+            $frontier = $next;
+        }
+
+        return $out;
+    }
+
+    /**
+     * ยอดค่าบริหารสายงานที่สมาชิกได้รับ (gp_split_payouts role = management สถานะ paid)
+     *
+     * @return array{this_month: float, all_time: float, by_level_this_month: array<int, float>, latest: array<int, array{order_id: int, level: int, amount: float, created_at: ?string}>}
+     */
+    private function payoutSummary(MlmMember $m): array
+    {
+        $byLevel = array_fill(1, self::MAX_LEVELS, 0.0);
+        $empty = ['this_month' => 0.0, 'all_time' => 0.0, 'by_level_this_month' => $byLevel, 'latest' => []];
+        if (! $m->user_id) {
+            return $empty;
+        }
+
+        $base = fn () => GpSplitPayout::query()
+            ->where('role', GpSplitPayout::ROLE_MANAGEMENT)
+            ->where('user_id', $m->user_id)
+            ->where('status', GpSplitPayout::STATUS_PAID);
+
+        $monthStart = now()->startOfMonth();
+        $rows = $base()->where('created_at', '>=', $monthStart)
+            ->select('level', DB::raw('SUM(amount) as total'))
+            ->groupBy('level')
+            ->get();
+        foreach ($rows as $row) {
+            $lvl = (int) $row->level;
+            if ($lvl >= 1 && $lvl <= self::MAX_LEVELS) {
+                $byLevel[$lvl] = round((float) $row->total, 2);
+            }
+        }
+
+        $latest = $base()->latest('id')->limit(20)->get(['order_id', 'level', 'amount', 'created_at'])
+            ->map(fn ($r) => [
+                'order_id' => (int) $r->order_id,
+                'level' => (int) $r->level,
+                'amount' => round((float) $r->amount, 2),
+                'created_at' => $r->created_at?->toIso8601String(),
+            ])->all();
+
+        return [
+            'this_month' => round(array_sum($byLevel), 2),
+            'all_time' => round((float) $base()->sum('amount'), 2),
+            'by_level_this_month' => $byLevel,
+            'latest' => $latest,
+        ];
+    }
+
+    /**
+     * ตั้งเป็นนักธุรกิจใต้ $parent (แถวต้องถูกล็อกแล้ว)
+     */
+    private function attach(MlmMember $locked, ?MlmMember $parent): MlmMember
+    {
+        $locked->forceFill([
+            'member_type' => MlmMember::TYPE_BUSINESS,
+            'management_sponsor_id' => $parent?->id,
+            'business_since' => $locked->business_since ?? now(),
+        ])->save();
+
+        return $locked;
+    }
+
+    /**
+     * ถอดออกจากผังผู้บริหาร: ลูกนักธุรกิจย้ายไปใต้แม่ของเขา แล้วเปลี่ยนเป็นผู้บริโภค (transaction เดียว)
+     */
+    private function demoteToConsumer(MlmMember $m): MlmMember
+    {
+        return DB::transaction(function () use ($m) {
+            $locked = MlmMember::whereKey($m->id)->lockForUpdate()->firstOrFail();
+            if (! $locked->isBusiness()) {
+                return $locked;
+            }
+
+            $parentId = $locked->management_sponsor_id;
+            // ลูกทุกแถว (รวมแถวที่ถูกลบ) ชี้มาที่คนนี้ → ชี้ไปแม่ของเขาแทน ผังไม่ขาดตอน
+            MlmMember::withTrashed()
+                ->where('management_sponsor_id', $locked->id)
+                ->update(['management_sponsor_id' => $parentId]);
+
+            $locked->forceFill([
+                'member_type' => MlmMember::TYPE_CONSUMER,
+                'management_sponsor_id' => null,
+                'business_since' => null,
+            ])->save();
+
+            // ถ้าคนนี้เป็นรากกลาง → ยกเลิกค่าตั้งรากกลาง (รากต้องเป็นนักธุรกิจ)
+            if ($this->rootMemberId() === (int) $locked->id) {
+                Setting::set(self::KEY_ROOT_MEMBER_ID, '', 'string', 'gp_split');
+            }
+
+            Log::info('ManagementTree: เปลี่ยนเป็นผู้บริโภค ลูกย้ายไปใต้แม่เดิม', [
+                'member_id' => $locked->id,
+                'children_moved_to' => $parentId,
+            ]);
+
+            return $locked;
+        });
+    }
+
+    /**
+     * แม่ที่ใช้ได้: ยังอยู่ เป็นนักธุรกิจ ไม่ใช่ตัวเอง และไม่อยู่ใต้ตัวเองในผังผู้บริหาร
+     */
+    private function usableParent(MlmMember $m, MlmMember $parent): bool
+    {
+        return ! $parent->trashed()
+            && $parent->isBusiness()
+            && (int) $parent->id !== (int) $m->id
+            && ! $this->isInManagementSubtree($m, $parent);
+    }
+
+    /**
+     * @throws ValidationException
+     */
+    private function assertUsableParent(MlmMember $m, MlmMember $parent): void
+    {
+        if ((int) $parent->id === (int) $m->id) {
+            throw ValidationException::withMessages(['management_parent_code' => 'ตั้งตัวเองเป็นแม่ในผังผู้บริหารไม่ได้']);
+        }
+        if ($parent->trashed() || ! $parent->isBusiness()) {
+            throw ValidationException::withMessages(['management_parent_code' => 'แม่ในผังผู้บริหารต้องเป็นนักธุรกิจ']);
+        }
+        if ($this->isInManagementSubtree($m, $parent)) {
+            throw ValidationException::withMessages(['management_parent_code' => 'สมาชิกที่เลือกอยู่ในสายล่างของคนนี้ — ตั้งเป็นแม่ไม่ได้ (ผังจะวน)']);
+        }
+    }
+
+    /**
+     * สมาชิกจากรหัส (member_code หรือรหัสเก่า users.referral_code)
+     */
+    public function memberFromCode(?string $code): ?MlmMember
+    {
+        $code = trim((string) $code);
+        if ($code === '') {
+            return null;
+        }
+
+        $member = MlmMember::where('member_code', $code)->first();
+        if ($member) {
+            return $member;
+        }
+
+        $userId = User::where('referral_code', $code)->value('id');
+
+        return $userId ? MlmMember::where('user_id', $userId)->first() : null;
+    }
+
+    /**
+     * ใช้ตอนสมัคร: เลือกนักธุรกิจ → ต่อเข้าผังผู้บริหาร (ล้มไม่ทำให้การสมัครล้ม — ผู้ใช้อัปเกรดเองทีหลังได้)
+     */
+    public function applySignupChoice(?MlmMember $member, ?string $memberType): ?MlmMember
+    {
+        if (! $member || $memberType !== MlmMember::TYPE_BUSINESS) {
+            return $member;
+        }
+
+        try {
+            return $this->linkAsBusiness($member);
+        } catch (\Throwable $e) {
+            Log::warning('ManagementTree: ต่อเข้าผังผู้บริหารตอนสมัครไม่สำเร็จ', [
+                'member_id' => $member->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return $member;
+        }
+    }
+}

@@ -55,7 +55,10 @@ class MobileApiController extends Controller
                     $fail(self::REFERRAL_CODE_MESSAGES[$status]);
                 }
             }],
+            // 🧭 (2026-12-17) ผู้บริโภค | นักธุรกิจ — แอปรุ่นเก่าไม่ส่งมา = ผู้บริโภค
+            'member_type' => 'nullable|in:consumer,business',
         ], [
+            'member_type.in' => 'กรุณาเลือกประเภทสมาชิก: ผู้บริโภค หรือ นักธุรกิจ',
             'name.required' => 'กรุณากรอกชื่อ',
             'email.required' => 'กรุณากรอกอีเมล',
             'email.unique' => 'อีเมลนี้ถูกใช้งานแล้ว',
@@ -106,7 +109,9 @@ class MobileApiController extends Controller
 
             // ต่อสายงานให้เลย (เหมือนสมัครผ่าน LINE ในแอป) — มีรหัสแนะนำของตัวเองไปชวนเพื่อนได้ทันที
             // ล้มก็ไม่กระทบการสมัคร หน้า "ชวนเพื่อน" จะต่อสายให้อีกรอบ
-            app(ReferralShareService::class)->enroll($user, $sponsorMember);
+            $member = app(ReferralShareService::class)->enroll($user, $sponsorMember);
+            // เลือกนักธุรกิจ → ต่อเข้าผังผู้บริหารใต้ผู้แนะนำจริง (ล้มไม่กระทบการสมัคร อัปเกรดเองทีหลังได้)
+            app(\App\Services\ManagementTreeService::class)->applySignupChoice($member, $request->input('member_type'));
 
             return response()->json([
                 'success' => true,
@@ -645,6 +650,9 @@ class MobileApiController extends Controller
             'code' => 'required|string',
             'state' => 'required|string',
             'referral_code' => 'nullable|string',
+            'member_type' => 'nullable|in:consumer,business',
+        ], [
+            'member_type.in' => 'กรุณาเลือกประเภทสมาชิก: ผู้บริโภค หรือ นักธุรกิจ',
         ]);
 
         if ($validator->fails()) {
@@ -758,7 +766,8 @@ class MobileApiController extends Controller
 
             // ต่อสายงานให้เลย (เหมือนสมัครผ่าน LINE ในแอป) — มีรหัสแนะนำของตัวเองไปชวนเพื่อนได้ทันที
             // ล้มก็ไม่กระทบการสมัคร หน้า "ชวนเพื่อน" จะต่อสายให้อีกรอบ
-            app(ReferralShareService::class)->enroll($user, $sponsorMember);
+            $member = app(ReferralShareService::class)->enroll($user, $sponsorMember);
+            app(\App\Services\ManagementTreeService::class)->applySignupChoice($member, $request->input('member_type'));
 
             return response()->json([
                 'success' => true,
@@ -2059,6 +2068,69 @@ class MobileApiController extends Controller
     // =====================================================
     // MLM / Affiliate Network
     // =====================================================
+
+    /**
+     * ผังผู้บริหาร (นักธุรกิจ) ของผู้ใช้ — GET /api/v1/mobile/mlm/management
+     * รูปแบบ data = ManagementTreeService::summaryFor · ส่ง ?level=N(&page=) เพื่อขอรายชื่อนักธุรกิจชั้น N (levelMembers)
+     */
+    public function getManagementTree(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'level' => 'nullable|integer|between:1,'.\App\Services\ManagementTreeService::MAX_LEVELS,
+            'page' => 'nullable|integer|min:1',
+        ], [
+            'level.integer' => 'ชั้นต้องเป็นตัวเลข',
+            'level.between' => 'ชั้นต้องอยู่ระหว่าง 1 ถึง '.\App\Services\ManagementTreeService::MAX_LEVELS,
+            'page.integer' => 'หน้าต้องเป็นตัวเลข',
+            'page.min' => 'หน้าต้องมากกว่า 0',
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'message' => $validator->errors()->first(), 'errors' => $validator->errors()], 422);
+        }
+
+        $member = \App\Models\MlmMember::where('user_id', Auth::id())->first();
+        if (! $member) {
+            return response()->json(['success' => false, 'message' => 'บัญชีนี้ยังไม่ได้เป็นสมาชิกสายงาน'], 404);
+        }
+
+        $tree = app(\App\Services\ManagementTreeService::class);
+        $data = $tree->summaryFor($member);
+        if ($request->filled('level')) {
+            $data['level_members'] = $tree->levelMembers($member, (int) $request->input('level'), (int) $request->input('page', 1));
+        }
+
+        return response()->json(['success' => true, 'data' => $data]);
+    }
+
+    /**
+     * ผู้บริโภคอัปเกรดเป็นนักธุรกิจ — POST /api/v1/mobile/mlm/management/upgrade { referral_code?: string }
+     */
+    public function upgradeToBusiness(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'referral_code' => 'nullable|string|max:64',
+        ], [
+            'referral_code.string' => 'รหัสผู้แนะนำไม่ถูกต้อง',
+            'referral_code.max' => 'รหัสผู้แนะนำยาวเกินไป',
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'message' => $validator->errors()->first(), 'errors' => $validator->errors()], 422);
+        }
+
+        try {
+            $result = app(\App\Services\ManagementTreeService::class)
+                ->upgradeToBusiness(Auth::user(), $request->input('referral_code'));
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json(['success' => false, 'message' => collect($e->errors())->flatten()->first(), 'errors' => $e->errors()], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'status' => $result['status'],
+            'message' => $result['message'],
+            'data' => app(\App\Services\ManagementTreeService::class)->summaryFor($result['member']),
+        ]);
+    }
 
     /**
      * ดึงข้อมูล Affiliate ของผู้ใช้

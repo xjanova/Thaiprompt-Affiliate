@@ -1131,6 +1131,8 @@ Route::prefix('mlm')->name('mlm.')->group(function () {
         Route::get('/{member}', [MlmMemberController::class, 'show'])->name('show');
         Route::post('/{member}/status', [MlmMemberController::class, 'updateStatus'])->name('status');
         Route::post('/{member}/toggle-qualification', [MlmMemberController::class, 'toggleQualification'])->name('toggle-qualification');
+        // ประเภทสมาชิก (ผู้บริโภค/นักธุรกิจ) + แม่ในผังผู้บริหาร
+        Route::post('/{member}/management', [MlmMemberController::class, 'updateManagement'])->name('management');
         Route::get('/{member}/genealogy', [MlmMemberController::class, 'genealogy'])->name('genealogy');
         Route::get('/{member}/tree-data', [MlmMemberController::class, 'getTreeData'])->name('tree-data');
         Route::get('/{member}/bloodline-data', [MlmMemberController::class, 'getBloodlineData'])->name('bloodline-data');

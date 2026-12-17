@@ -14,6 +14,9 @@
     <symbol id="nvm-i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/></symbol>
     <symbol id="nvm-i-award" viewBox="0 0 24 24"><circle cx="12" cy="9" r="6"/><path d="m8.5 14 -1.5 7 5-2.5 5 2.5-1.5-7"/><path d="m12 6 1 2 2.2.3-1.6 1.5.4 2.2-2-1-2 1 .4-2.2-1.6-1.5L11 8z"/></symbol>
     <symbol id="nvm-i-card" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 16a3.2 3.2 0 0 1 6 0M14 10h4.5M14 13.5h3"/></symbol>
+    {{-- มงกุฎ = ผังผู้บริหาร · ใบไม้ = ผังผู้บริโภค (PV) --}}
+    <symbol id="nvm-i-crown" viewBox="0 0 24 24"><path d="M3.5 8 7.5 12 12 5l4.5 7 4-4-1.8 10.5H5.3z"/><path d="M5.5 21h13"/></symbol>
+    <symbol id="nvm-i-leaf" viewBox="0 0 24 24"><path d="M20 4c-9 0-15 4.5-15 11a5 5 0 0 0 5 5c6.5 0 10-6 10-16z"/><path d="M4 21c3-5 6.5-8 11-10"/></symbol>
     <symbol id="nvm-i-bag" viewBox="0 0 24 24"><path d="M5 8h14l-1 12.5H6z"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10"/></symbol>
     <symbol id="nvm-i-cart" viewBox="0 0 24 24"><circle cx="9" cy="20" r="1.4"/><circle cx="17.5" cy="20" r="1.4"/><path d="M2.5 3.5h2.8l2.4 11.2h10.6l2.2-8H6.4"/></symbol>
     <symbol id="nvm-i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20.5a8 8 0 0 1 16 0"/></symbol>

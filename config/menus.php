@@ -998,7 +998,10 @@ return [
             'permissions' => [],
             'submenu' => [
                 ['label' => 'ผู้มุ่งหวัง', 'route' => 'user.prospects.index', 'icon' => '🎯'],
-                ['label' => 'ทีมของฉัน', 'route' => 'user.mlm.team', 'icon' => '👥'],
+                ['label' => 'ทีมของฉัน', 'route' => 'user.mlm.team', 'icon' => '👥', 'description' => 'การต่อสายงานทั้งสองผัง'],
+                // สองผังแยกกันชัดเจน (บอสสั่ง 2026-12-17) — สีเขียว = ผังผู้บริโภค PV · มงกุฎ = ผังผู้บริหาร GP
+                ['label' => '🛍️ ผังผู้บริโภค (PV)', 'route' => 'user.mlm.genealogy', 'description' => 'คอมจากคะแนน PV 5 ชั้น'],
+                ['label' => '👑 ผังผู้บริหาร', 'route' => 'user.mlm.management', 'description' => 'ค่าบริหารสายงานจาก GP 20 ชั้น'],
                 ['label' => 'ลีดเดอร์บอร์ด', 'route' => 'user.ranks.leaderboard', 'icon' => '🏆'],
                 ['label' => '---', 'route' => null],
                 ['label' => '📝 รับสมัครสมาชิก', 'route' => 'user.marketing.recruit.index', 'description' => 'ชวนเพื่อนสมัคร'],
