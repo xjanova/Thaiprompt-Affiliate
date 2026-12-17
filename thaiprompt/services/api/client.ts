@@ -246,6 +246,22 @@ export const THAI_ERROR_MESSAGES: Record<string, string> = {
   COURSE_NOT_FOUND: 'ไม่พบหลักสูตรนี้ หรือหลักสูตรปิดอยู่',
   LESSON_NOT_FOUND: 'ไม่พบบทเรียนนี้ หรือบทเรียนปิดอยู่',
   CLASSROOM_ERROR: 'ระบบห้องเรียนขัดข้องชั่วคราว ลองใหม่อีกครั้งนะ',
+
+  // ไลฟ์สดขายของ (ข้อความสำรอง — ปกติใช้ข้อความไทยจาก server · 5xx ใช้ข้อความนี้เสมอ)
+  LIVE_DISABLED: 'ระบบไลฟ์สดยังไม่เปิดให้ใช้งาน',
+  LIVE_NOT_ALLOWED: 'ร้านของคุณยังไม่ได้รับสิทธิ์ไลฟ์สด ติดต่อทีมงานที่หน้าช่วยเหลือนะ',
+  LIVE_NOT_CONFIGURED: 'ระบบไลฟ์สดยังตั้งค่าไม่ครบ ติดต่อทีมงานที่หน้าช่วยเหลือนะ',
+  LIVE_NOT_FOUND: 'ไม่พบไลฟ์นี้',
+  LIVE_INVALID_STATE: 'ไลฟ์นี้ทำรายการนี้ไม่ได้ในสถานะตอนนี้ รีเฟรชแล้วลองใหม่นะ',
+  LIVE_ALREADY_RUNNING: 'ร้านของคุณมีไลฟ์ที่กำลังออกอากาศอยู่ จบไลฟ์นั้นก่อนนะ',
+  LIVE_PROVIDER_ERROR: 'ระบบส่งภาพไลฟ์ขัดข้องชั่วคราว ลองใหม่อีกครั้งนะ',
+  PRODUCT_NOT_ALLOWED: 'สินค้านี้ใส่ในไลฟ์ไม่ได้',
+  COMMENT_BLOCKED: 'คอมเมนต์ในไลฟ์นี้ไม่ได้',
+  COMMENT_TOO_FAST: 'คอมเมนต์เร็วเกินไป รอสักครู่นะ',
+  RESTREAM_DISABLED: 'ระบบส่งต่อไลฟ์ไปแพลตฟอร์มอื่นยังไม่เปิด',
+  RESTREAM_NOT_SUPPORTED: 'ไลฟ์จากกล้องมือถือส่งต่อไป Facebook/YouTube ไม่ได้ ต้องใช้โหมด OBS/Larix (RTMPS)',
+  RESTREAM_LIMIT: 'ส่งต่อพร้อมกันครบจำนวนที่ใช้ได้แล้ว',
+  RESTREAM_PASS_REQUIRED: 'ต้องซื้อแพ็กส่งต่อไลฟ์ก่อนนะ',
 };
 
 const STATUS_CODE: Record<number, string> = {
