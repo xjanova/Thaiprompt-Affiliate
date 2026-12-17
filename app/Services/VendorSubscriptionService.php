@@ -170,10 +170,22 @@ class VendorSubscriptionService
     {
         $wallet = $this->wallets->getOrCreateWallet($user);
 
+        // 🔒 กระเป๋าถูกล็อก (กรอก PIN ผิดครบ 5 ครั้ง / ถูกระงับ) → ปฏิเสธก่อนตรวจ PIN
+        //    เดิมตรวจ PIN ก่อน: ตอนล็อกอยู่ PIN ผิดตอบ "PIN ไม่ถูกต้อง" แต่ PIN ถูกตอบ "กระเป๋าถูกระงับ"
+        //    → ยังเดา PIN ต่อได้เรื่อยๆ ทั้งที่กระเป๋าล็อกแล้ว (ทางจ่ายอื่นใน WalletService ตรวจล็อกก่อนเสมอ)
+        if (! $wallet->isActive()) {
+            throw new \DomainException('กระเป๋าเงินของคุณถูกระงับชั่วคราว');
+        }
+
         // ตรวจ PIN นอก transaction เพื่อให้ตัวนับการกรอกผิดถูกบันทึกจริง
-        if ($wallet->hasPIN() && ! $wallet->verifyPIN((string) $pin)) {
-            $wallet->incrementFailedAttempts();
-            throw new \DomainException('PIN กระเป๋าเงินไม่ถูกต้อง');
+        if ($wallet->hasPIN()) {
+            if (! $wallet->verifyPIN((string) $pin)) {
+                $wallet->incrementFailedAttempts();
+                throw new \DomainException('PIN กระเป๋าเงินไม่ถูกต้อง');
+            }
+
+            // PIN ถูก → ล้างตัวนับการกรอกผิด เหมือนทางจ่ายอื่นของกระเป๋า
+            $wallet->resetFailedAttempts();
         }
 
         return DB::transaction(function () use ($subscription, $user, $wallet) {
@@ -292,6 +304,167 @@ class VendorSubscriptionService
 
             return $locked->refresh();
         });
+    }
+
+    /**
+     * แพ็กเกจฟรีที่ร้านจะกลับไปใช้เมื่อแพ็กเกจเสียเงินหมดอายุ (ตัวเดียวกับที่หน้าเปิดร้านเลือกให้)
+     */
+    public function freeFallbackPackage(): ?VendorPackage
+    {
+        return VendorPackage::where('is_active', true)
+            ->where('price', '<=', 0)
+            ->orderByDesc('is_default')
+            ->orderBy('sort_order')
+            ->get()
+            ->first(fn (VendorPackage $p) => $this->isFree($p));
+    }
+
+    /**
+     * subscription แบบชำระเงินที่ร้านใช้อยู่ตอนนี้ (ไม่มี = ร้านใช้แพ็กเกจฟรี/ทดลองใช้)
+     */
+    public function currentPaidSubscription(VendorStore $store): ?VendorSubscription
+    {
+        return VendorSubscription::where('store_id', $store->id)
+            ->where('status', 'active')
+            ->latest('id')
+            ->first();
+    }
+
+    /**
+     * ร้านกดยกเลิกแพ็กเกจ = "หยุดต่ออายุ" — ร้านจ่ายเงินรอบนี้ไปแล้ว จึงใช้แพ็กเกจต่อได้ถึงวันหมดอายุ
+     * แล้วระบบ (expireDueStores) ค่อยปรับกลับเป็นแพ็กเกจฟรี · เดิมร้านถูกล็อกทันทีโดยไม่คืนเงิน
+     *
+     * @return array{ok: bool, message: string, expires_at: ?Carbon}
+     */
+    public function cancelAtPeriodEnd(VendorStore $store, ?string $reason = null): array
+    {
+        return DB::transaction(function () use ($store, $reason) {
+            /** @var VendorStore|null $lockedStore */
+            $lockedStore = VendorStore::whereKey($store->id)->lockForUpdate()->first();
+            $subscription = $lockedStore ? VendorSubscription::where('store_id', $lockedStore->id)
+                ->where('status', 'active')
+                ->lockForUpdate()
+                ->latest('id')
+                ->first() : null;
+
+            // ร้านที่ใช้แพ็กเกจฟรี (activateFree) ไม่มีแถว subscription
+            if (! $lockedStore || ! $subscription) {
+                return [
+                    'ok' => false,
+                    'message' => 'ร้านของคุณไม่มีแพ็กเกจแบบชำระเงินที่ใช้งานอยู่ จึงไม่มีแพ็กเกจให้ยกเลิก',
+                    'expires_at' => null,
+                ];
+            }
+
+            $expiresAt = $lockedStore->subscription_expires_at
+                ? Carbon::parse($lockedStore->subscription_expires_at)
+                : null;
+
+            if ($subscription->cancelled_at !== null) {
+                return [
+                    'ok' => true,
+                    'message' => 'ยกเลิกการต่ออายุไว้แล้ว'.($expiresAt ? ' ร้านยังใช้แพ็กเกจนี้ได้ถึง '.$expiresAt->format('d/m/Y') : ''),
+                    'expires_at' => $expiresAt,
+                ];
+            }
+
+            $subscription->update([
+                'cancelled_at' => now(),
+                'cancellation_reason' => $reason !== null ? mb_substr($reason, 0, 500) : null,
+                'auto_renew' => false,
+            ]);
+
+            // หมดอายุไปแล้ว (หรือไม่มีวันหมดอายุให้รอ) → ปรับกลับแพ็กเกจฟรีเลย ไม่ต้องรอรอบตรวจ
+            if (! $expiresAt || $expiresAt->isPast()) {
+                $this->downgradeLockedStore($lockedStore);
+
+                return ['ok' => true, 'message' => 'ยกเลิกแพ็กเกจเรียบร้อยแล้ว', 'expires_at' => null];
+            }
+
+            return [
+                'ok' => true,
+                'message' => 'ยกเลิกการต่ออายุแล้ว ร้านยังใช้แพ็กเกจนี้ได้ถึง '.$expiresAt->format('d/m/Y').' จากนั้นจะกลับเป็นแพ็กเกจฟรี',
+                'expires_at' => $expiresAt,
+            ];
+        });
+    }
+
+    /**
+     * ปรับร้านที่แพ็กเกจเสียเงินหมดอายุแล้วกลับเป็นแพ็กเกจฟรี (รันจาก schedule · รันซ้ำได้)
+     *
+     * เดิมไม่มีอะไรตัดตอนหมดอายุ: ร้านยังได้อัตรา GP ของแพ็กเกจเสียเงินต่อไปเรื่อย ๆ
+     * ขณะที่แผงผู้ขายถูกล็อก · ร้านทดลองใช้ (trial) ไม่แตะ — ยังต้องเลือกแพ็กเกจเองตามเดิม
+     *
+     * @return int จำนวนร้านที่ถูกปรับ
+     */
+    public function expireDueStores(int $limit = 200): int
+    {
+        $ids = VendorStore::where('subscription_status', 'active')
+            ->whereNotNull('subscription_expires_at')
+            ->where('subscription_expires_at', '<=', now())
+            ->orderBy('subscription_expires_at')
+            ->limit(max(1, $limit))
+            ->pluck('id');
+
+        $changed = 0;
+        foreach ($ids as $id) {
+            try {
+                $done = DB::transaction(function () use ($id) {
+                    /** @var VendorStore|null $store */
+                    $store = VendorStore::whereKey($id)->lockForUpdate()->first();
+
+                    // เช็คซ้ำหลังล็อก: ร้านอาจเพิ่งต่ออายุระหว่างรอ
+                    if (! $store
+                        || $store->subscription_status !== 'active'
+                        || ! $store->subscription_expires_at
+                        || Carbon::parse($store->subscription_expires_at)->isFuture()) {
+                        return false;
+                    }
+
+                    $this->downgradeLockedStore($store);
+
+                    return true;
+                });
+                $changed += $done ? 1 : 0;
+            } catch (\Throwable $e) {
+                Log::error('Vendor package expiry failed', ['store_id' => $id, 'error' => $e->getMessage()]);
+            }
+        }
+
+        return $changed;
+    }
+
+    /**
+     * ปิดรอบแพ็กเกจเสียเงินของร้าน (ต้องล็อกแถวร้านมาก่อน): มีแพ็กเกจฟรี → กลับไปใช้แพ็กเกจฟรี
+     * และอัตรา GP ของแพ็กเกจฟรี · ไม่มีแพ็กเกจฟรีให้ใช้ → ตั้งสถานะหมดอายุ (ร้านต้องเลือกแพ็กเกจใหม่)
+     */
+    private function downgradeLockedStore(VendorStore $store): void
+    {
+        $previousPackageId = $store->package_id;
+
+        VendorSubscription::where('store_id', $store->id)
+            ->where('status', 'active')
+            ->update(['status' => 'expired', 'auto_renew' => false]);
+
+        $free = $this->freeFallbackPackage();
+        if ($free) {
+            $store->update([
+                'package_id' => $free->id,
+                'subscription_status' => 'active',
+                'subscription_started_at' => now(),
+                'subscription_expires_at' => null,
+                'trial_ends_at' => null,
+                'commission_rate' => $free->commission_rate,
+            ]);
+        } else {
+            $store->update(['subscription_status' => 'expired']);
+        }
+
+        Log::info('Vendor package expired, store moved off paid package', [
+            'store_id' => $store->id,
+            'from_package_id' => $previousPackageId,
+            'to_package_id' => $free?->id,
+        ]);
     }
 
     /**

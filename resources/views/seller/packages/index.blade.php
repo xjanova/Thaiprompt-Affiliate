@@ -45,15 +45,18 @@
                             ทดลองใช้ฟรี · หมดอายุ {{ $store->trial_ends_at?->diffForHumans() ?? '-' }}
                         @elseif($store->subscription_status === 'active')
                             ใช้งานได้ถึง {{ $store->subscription_expires_at?->format('d/m/Y') ?? 'ไม่มีกำหนด' }}
+                            @if(($renewalCancelled ?? false) && $store->subscription_expires_at)
+                                · ยกเลิกการต่ออายุแล้ว จากนั้นจะกลับเป็นแพ็กเกจฟรี
+                            @endif
                         @else
                             สถานะ: {{ $subscriptionLabels[$store->subscription_status] ?? $store->subscription_status }}
                         @endif
                     </div>
                 </div>
             </div>
-            @if($store->subscription_status === 'active' && ! $subscriptionService->isFree($currentPackage))
+            @if($store->subscription_status === 'active' && ! $subscriptionService->isFree($currentPackage) && ! ($renewalCancelled ?? false))
                 <x-seller-v4.confirm-form :action="route('seller.packages.cancel')" title="ยกเลิกแพ็กเกจ?"
-                                          message="ร้านจะหยุดต่ออายุแพ็กเกจนี้ และอาจใช้ความสามารถบางอย่างไม่ได้ จนกว่าจะสมัครใหม่"
+                                          message="ร้านจะหยุดต่ออายุแพ็กเกจนี้ แต่ยังใช้ได้ถึงวันหมดอายุของรอบที่จ่ายไว้ จากนั้นร้านจะกลับเป็นแพ็กเกจฟรี"
                                           confirm-label="ยกเลิกแพ็กเกจ" danger>
                     <button type="submit" class="tp-btn tp-btn-sm" style="color:{{ SellerUi::BAD }};">ยกเลิกแพ็กเกจ</button>
                 </x-seller-v4.confirm-form>

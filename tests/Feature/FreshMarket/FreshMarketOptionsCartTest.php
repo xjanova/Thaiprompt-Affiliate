@@ -747,6 +747,48 @@ class FreshMarketOptionsCartTest extends TestCase
         Storage::disk('public')->assertExists(substr($options[1]->image_url, strlen('/storage/')));
     }
 
+    public function test_web_listing_form_with_blank_freshness_and_cashback_saves_with_defaults(): void
+    {
+        Storage::fake('public');
+        $category = FreshMarketCategory::create(['name' => 'ผักสด', 'slug' => 'fresh-veg-web', 'is_active' => true]);
+
+        // ฟอร์มลงขาย: ความสดค่าเริ่มต้นคือ "ไม่ระบุ" (ค่าว่าง) และช่องแคชแบ็คเว้นว่างได้
+        // เดิมค่าว่างกลายเป็น null ลงคอลัมน์ NOT NULL → ร้านเห็น "ลงขายไม่สำเร็จ" ทั้งที่กรอกครบ
+        $this->actingAs($this->sellerUser)->post(route('taladsod.listing.store'), [
+            'title' => 'ผักบุ้งกำใหญ่',
+            'category_id' => $category->id,
+            'price' => 20,
+            'unit' => 'กำ',
+            'track_stock' => '0',
+            'freshness_level' => '',
+            'cashback_percentage' => '',
+        ])->assertRedirect(route('taladsod.seller.dashboard'));
+
+        $listing = FreshMarketListing::where('title', 'ผักบุ้งกำใหญ่')->firstOrFail();
+        $this->assertSame('สด', $listing->freshness_level);
+        $this->assertEqualsWithDelta(0.0, (float) $listing->cashback_percentage, 0.001);
+
+        // แก้ไขแล้วล้างสองช่องนี้ → บันทึกได้เหมือนกัน
+        $listing->forceFill(['freshness_level' => 'สดมาก'])->save();
+
+        $this->actingAs($this->sellerUser)->put(route('taladsod.listing.update', $listing), [
+            'title' => 'ผักบุ้งกำใหญ่',
+            'category_id' => $category->id,
+            'price' => 25,
+            'unit' => 'กำ',
+            'track_stock' => '0',
+            'is_organic' => '0',
+            'is_available' => '1',
+            'freshness_level' => '',
+            'cashback_percentage' => '',
+        ])->assertRedirect(route('taladsod.seller.listings'));
+
+        $fresh = $listing->fresh();
+        $this->assertEquals(25, (float) $fresh->price);
+        $this->assertSame('สด', $fresh->freshness_level);
+        $this->assertEqualsWithDelta(0.0, (float) $fresh->cashback_percentage, 0.001);
+    }
+
     // =====================================================
     // หน้าเว็บ (session)
     // =====================================================
