@@ -213,6 +213,12 @@ class HandoverService
 
             $this->assertScannable($lockedJob, $locked);
 
+            // (2026-12-17) ไรเดอร์สแกน = ปิดงานทันที → ผู้ซื้อมักสแกนคนเดียว (ยังไม่มี rider_confirmed)
+            // ออเดอร์ถูกยกเลิก/คืนเงินแล้ว → ห้ามบันทึก buyer_confirmed (ไม่งั้นค้างรอปลดเงินอัตโนมัติที่ไม่มีวันสำเร็จ)
+            if ($this->sourceClosed($lockedJob, true)) {
+                throw HandoverException::notReady('ออเดอร์นี้ถูกยกเลิกหรือคืนเงินไปแล้ว ปิดการส่งมอบไม่ได้ หากมีปัญหากรุณาติดต่อทีมงาน');
+            }
+
             $locked->buyer_confirmed_at = now();
 
             // ฝั่งใดฝั่งหนึ่งใช้รหัส = ปิดงานด้วยวิธี code
