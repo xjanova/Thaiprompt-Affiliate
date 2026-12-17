@@ -309,7 +309,7 @@ class AdminRiderFreshMarketPagesTest extends TestCase
             'user_id' => $user->id,
             'full_name' => 'ไรเดอร์ทดสอบ '.$user->id,
             'phone' => '08'.str_pad((string) $user->id, 8, '0', STR_PAD_LEFT),
-            'id_card_number' => '3100200345676',
+            'id_card_number' => '31002'.str_pad((string) $user->id, 8, '0', STR_PAD_LEFT), // ไม่ซ้ำกัน (riders_id_card_number_active_unique)
             'vehicle_type' => 'motorcycle',
             'vehicle_plate' => '1กข 1234',
             'rider_type' => 'delivery',
