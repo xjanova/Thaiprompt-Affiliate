@@ -257,7 +257,7 @@
                             <div class="relative">
                                 <div class="absolute -inset-1 bg-gradient-to-r from-indigo-400 via-purple-500 to-pink-500 rounded-full blur opacity-70 animate-pulse"></div>
                                 @if($sponsor->line_picture_url || $sponsor->profile_picture)
-                                    <img src="{{ $sponsor->line_picture_url ?? asset('storage/' . $sponsor->profile_picture) }}"
+                                    <img src="{{ $sponsor->profile_picture_url }}"
                                          alt="{{ $sponsor->name }}"
                                          class="relative w-16 h-16 rounded-full object-cover ring-2 ring-white/50 shadow-xl">
                                 @else
