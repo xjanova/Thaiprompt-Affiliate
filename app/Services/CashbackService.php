@@ -49,7 +49,12 @@ class CashbackService
             return 0;
         }
         // ⚠️ แก้ไข: ใช้ unit_price แทน price (OrderItem ไม่มี field price)
-        $itemTotal = $item->unit_price * $item->quantity;
+        // 🎟️ ฐานคิดเงินคืน = ยอดที่ลูกค้าจ่ายจริงของบรรทัดนี้ (ราคา × จำนวน − ส่วนลดคูปองร้าน)
+        //    เดิมคิดจากราคาเต็ม → แพลตฟอร์มจ่ายเงินคืนบนส่วนที่ลูกค้าไม่ได้จ่าย (บรรทัดที่ไม่มีส่วนลดได้เท่าเดิม)
+        $itemTotal = max(0.0, round(
+            (float) $item->unit_price * (int) $item->quantity - (float) ($item->discount_amount ?? 0),
+            2
+        ));
 
         // Check for product-specific cashback first
         $productSetting = CashbackSetting::getProductSetting($product->id);
