@@ -208,6 +208,46 @@ class HandoverRound2FixesTest extends HandoverTestCase
         $this->assertFalse($this->handovers()->adminCanResolve($old2->fresh(), $this->handoverOf($old2)));
     }
 
+    public function test_admin_release_of_old_failed_job_closes_fresh_market_order_that_points_to_newer_cancelled_job(): void
+    {
+        [$service, $listing, $buyer] = $this->freshMarketFixture();
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        // งานแรกถูกปิดเป็น failed หลังไรเดอร์รับของไปแล้ว
+        $order = $this->placeFreshMarketRiderOrder($service, $listing, $buyer);
+        $rider = $this->makeRider();
+        $old = $this->makeFreshMarketJob($order, $rider);
+        $this->handovers()->ensureFor($old);
+        RiderJob::whereKey($old->id)->update(['status' => 'failed', 'failed_at' => now(), 'failure_reason' => 'customer_unreachable']);
+
+        // ร้านเรียกไรเดอร์ใหม่ → งานใหม่ถูกยกเลิกก่อนรับของ: ออเดอร์กลับไปรอเรียกไรเดอร์ แต่ยังชี้ไปที่งานใหม่
+        $newer = $this->makeFreshMarketJob($order, $this->makeRider());
+        RiderJob::whereKey($newer->id)->update([
+            'status' => 'cancelled', 'rider_id' => null, 'picked_up_at' => null, 'cancelled_at' => now(), 'cancelled_by' => 'seller',
+        ]);
+        FreshMarketOrder::whereKey($order->id)->update([
+            'order_status' => FreshMarketOrder::STATUS_READY, 'rider_job_id' => $newer->id, 'rider_id' => null,
+        ]);
+        $this->assertTrue($this->handovers()->adminCanResolve($old->fresh(), $this->handoverOf($old)));
+
+        $this->actingAs($admin)->postJson(route('admin.rider-jobs.handover.release', $old), ['reason' => 'ผู้ซื้อได้รับของแล้ว'])->assertOk();
+
+        // เดิม: ไรเดอร์ได้ค่าวิ่ง แต่ออเดอร์มองงานนี้เป็น "งานเก่าที่ถูกแทนแล้ว" จึงค้างที่รอเรียกไรเดอร์ ร้านไม่ได้เงิน
+        $this->assertSame('completed', $old->fresh()->status);
+        $this->assertGreaterThan(0, $this->riderEarningCredits($old));
+
+        $fresh = $order->fresh();
+        // ส่งถึงแล้วระบบปิดออเดอร์ (โอนเงินร้าน) ต่อทันที → สถานะสุดท้ายเป็น "เสร็จสิ้น" · ถ้าปิดไม่ได้อย่างน้อยต้องเป็น "ส่งถึง"
+        $this->assertContains(
+            $fresh->order_status,
+            [FreshMarketOrder::STATUS_DELIVERED, FreshMarketOrder::STATUS_COMPLETED],
+            'ปล่อยเงินงานเก่า = ออเดอร์ต้องปิดเป็นส่งถึงด้วย'
+        );
+        $this->assertSame((int) $old->id, (int) $fresh->rider_job_id);
+        $this->assertSame((int) $rider->id, (int) $fresh->rider_id);
+        $this->assertSame('cancelled', $newer->fresh()->status);
+    }
+
     public function test_buyer_confirmed_without_rider_confirm_auto_completes_after_window(): void
     {
         [$order, $buyer, $seller] = $this->makeDeferredShopOrder();

@@ -950,6 +950,8 @@ class HandoverService
                 throw HandoverException::notReady('ออเดอร์นี้ถูกยกเลิกหรือคืนเงินไปแล้ว ปล่อยเงินไม่ได้ (ใช้ "คืนเงินผู้ซื้อ" เพื่อปิดเรื่อง)');
             }
 
+            $this->repointFreshMarketOrder($lockedJob);
+
             $locked->forceFill([
                 'resolved_at' => now(),
                 'resolved_by' => $admin->id,
@@ -2169,6 +2171,31 @@ class HandoverService
      * @param  bool  $lock  true = ล็อกแถวออเดอร์ก่อนอ่าน (ภายใน transaction ที่ล็อกงานแล้ว — ลำดับ งาน → ออเดอร์ เดียวกับ hook
      *                      ของงาน) → เห็นค่าที่ commit ล่าสุด และรอคำสั่งยกเลิกที่ยังไม่ commit ให้จบก่อน (B5)
      */
+    /**
+     * ให้ออเดอร์ตลาดสดชี้กลับมาที่งานเก่า (failed) ที่แอดมินกำลังตัดสินปล่อยเงิน
+     *
+     * กรณี: งานนี้ถูกปิดเป็น failed → ร้านเรียกไรเดอร์ใหม่ → งานใหม่ถูกยกเลิกก่อนรับของ (adminCanResolve ยังให้ตัดสินงานนี้ได้)
+     * ออเดอร์ยังชี้ rider_job_id ไปที่งานใหม่ → FreshMarketOrder::onRiderJobStatusChanged มองงานนี้เป็น "งานเก่าที่ถูกแทนแล้ว"
+     * แล้วไม่สนใจ ผลคือไรเดอร์ได้ค่าวิ่ง แต่ออเดอร์ไม่เปลี่ยนเป็นส่งถึง และร้านไม่ได้เงิน
+     * ต้องเรียกใน transaction หลังล็อกแถวออเดอร์แล้ว (sourceClosed(..., true))
+     */
+    private function repointFreshMarketOrder(RiderJob $job): void
+    {
+        if ($job->status !== 'failed') {
+            return;
+        }
+
+        $source = $job->deliverableSource();
+        if (! $source instanceof FreshMarketOrder) {
+            return;
+        }
+
+        FreshMarketOrder::whereKey($source->id)
+            ->whereNotNull('rider_job_id')
+            ->where('rider_job_id', '!=', $job->id)
+            ->update(['rider_job_id' => $job->id, 'rider_id' => $job->rider_id]);
+    }
+
     private function sourceClosed(RiderJob $job, bool $lock = false): bool
     {
         $source = $job->deliverableSource();

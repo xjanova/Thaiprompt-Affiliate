@@ -268,8 +268,12 @@ class RiderController extends Controller
     public function approve(Request $request, Rider $rider): JsonResponse|RedirectResponse
     {
         if ($rider->status === 'approved') {
-            // อนุมัติซ้ำ = ถือว่าตรวจเอกสารที่เปลี่ยนแล้ว
-            $rider->forceFill(['documents_changed_at' => null])->save();
+            // อนุมัติซ้ำ = ถือว่าตรวจเอกสารที่เปลี่ยนแล้ว — เฉพาะเมื่อเอกสารที่บังคับยังครบ
+            // (เดิมล้างธง "เอกสารเปลี่ยน" ทุกกรณี ไรเดอร์ที่ลบ/เปลี่ยนเอกสารจนไม่ครบจึงหลุดจากคิวตรวจ
+            //  ทั้งที่ปุ่ม "ตรวจเอกสารแล้ว" (markDocumentsReviewed) ไม่ยอมให้ผ่าน)
+            if ($this->accounts->missingDocuments($rider) === []) {
+                $rider->forceFill(['documents_changed_at' => null])->save();
+            }
 
             return $this->respond($request, true, 'ไรเดอร์คนนี้อนุมัติอยู่แล้ว');
         }

@@ -107,6 +107,22 @@ class RiderApplicationsApprovalsTest extends TestCase
         $this->postJson('/api/admin/approvals/riders/'.$complete->id.'/approve')->assertOk();
     }
 
+    public function test_repeat_approve_clears_documents_changed_flag_only_when_documents_complete(): void
+    {
+        $this->actAs($this->admin);
+
+        // ไรเดอร์ที่อนุมัติแล้วแต่เอกสารที่บังคับไม่ครบ: กดอนุมัติซ้ำต้องไม่ทำให้หลุดจากคิว "เอกสารเปลี่ยน"
+        $incomplete = $this->makeRiderApplicant(['status' => 'approved', 'documents_changed_at' => now()->subMinutes(15)], withDocuments: false);
+        $this->postJson('/api/admin/approvals/riders/'.$incomplete->id.'/approve')->assertOk();
+        $this->assertNotNull($incomplete->fresh()->documents_changed_at);
+        $this->assertSame('approved', $incomplete->fresh()->status);
+
+        // เอกสารครบ: กดอนุมัติซ้ำ = ถือว่าตรวจเอกสารแล้ว (พฤติกรรมเดิม)
+        $complete = $this->makeRiderApplicant(['status' => 'approved', 'documents_changed_at' => now()->subMinutes(15)]);
+        $this->postJson('/api/admin/approvals/riders/'.$complete->id.'/approve')->assertOk();
+        $this->assertNull($complete->fresh()->documents_changed_at);
+    }
+
     public function test_reject_validates_reason_and_repeat_is_idempotent(): void
     {
         $rider = $this->makeRiderApplicant();
