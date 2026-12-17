@@ -22,15 +22,28 @@ class CartController extends Controller
             ->where('user_id', auth()->id())
             ->get();
 
+        // 🔴 ไลฟ์สด (2026-12-17): ราคาต่อแถวจากตัวจัดสรรเดียวกับ checkout (เฉพาะแถวที่สั่งได้ — เหมือน ShopCartService)
+        //    หมายเหตุ: ปรับจำนวนในหน้านี้ใช้ราคาต่อชิ้นตอนโหลดหน้า ยอดจริงคิดใหม่ที่หน้าชำระเงินเสมอ
+        $liveLines = [];
+        foreach ($cartItems as $item) {
+            if ($item->product && $item->isAvailable() && $item->hasEnoughStock()) {
+                $liveLines[] = ['key' => (int) $item->id, 'product' => $item->product, 'quantity' => (int) $item->quantity];
+            }
+        }
+        $linePrices = array_map(
+            fn ($row) => (float) $row['unit_price'],
+            app(\App\Services\Live\LiveOfferService::class)->priceLines($liveLines, auth()->user())
+        );
+
         // Calculate totals
-        $subtotal = $cartItems->sum(function ($item) {
-            return $item->product->price * $item->quantity;
+        $subtotal = $cartItems->sum(function ($item) use ($linePrices) {
+            return ($linePrices[(int) $item->id] ?? (float) ($item->product->price ?? 0)) * $item->quantity;
         });
 
         $shippingFee = 0; // Calculate based on your logic
         $total = $subtotal + $shippingFee;
 
-        return view('shop.cart', compact('cartItems', 'subtotal', 'shippingFee', 'total'));
+        return view('shop.cart', compact('cartItems', 'subtotal', 'shippingFee', 'total', 'linePrices'));
     }
 
     /**

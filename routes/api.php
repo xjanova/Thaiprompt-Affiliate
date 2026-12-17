@@ -891,6 +891,8 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         require __DIR__.'/api_v1/ekyc.php';
         // 🎓 ห้องเรียน (2026-10-13) — อบรมผู้ขาย/ไรเดอร์/ผู้ซื้อ → ป้าย "ผ่านการอบรม"
         require __DIR__.'/api_v1/classroom.php';
+        // 🔴 ไลฟ์สดขายของ (2026-12-17) — ผู้ขายไลฟ์จากแอป · คนดูดู/คอมเมนต์/สั่งซื้อ
+        require __DIR__.'/api_v1/live.php';
     });
 });
 

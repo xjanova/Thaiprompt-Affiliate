@@ -774,6 +774,22 @@ Schedule::command('gp:split-pending --limit=100')
     ->name('gp-split-pending')
     ->runInBackground();
 
+// 15c) 🎥 (2026-12-16) ไลฟ์สด — ทุกนาที: จบไลฟ์เกินเวลา/ผู้ไลฟ์หลุด, คิดค่าส่งต่อรายนาที, นับคนดู
+Schedule::command('live:tick')
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->onOneServer()
+    ->name('live-tick')
+    ->runInBackground();
+
+// 15d) 🎥 ไลฟ์สด — รายวัน: ลบไฟล์อัดเกินกำหนดออกจาก Cloudflare Stream, ยกเลิกไลฟ์ที่ค้างไม่ได้เริ่ม
+Schedule::command('live:purge-recordings --limit=200')
+    ->dailyAt('04:20')
+    ->withoutOverlapping(60)
+    ->onOneServer()
+    ->name('live-purge-recordings')
+    ->runInBackground();
+
 // 16) Earnings Release Pending — ปล่อย earnings ที่ถึงเวลา available (ทุก 10 นาที)
 Schedule::command('earnings:release-pending --limit=100')
     ->everyTenMinutes()

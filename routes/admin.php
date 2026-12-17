@@ -1643,6 +1643,15 @@ Route::prefix('pricing')->name('pricing.')->group(function () {
 });
 
 // =====================================================
+// 🎥 (2026-12-16) ไลฟ์สดขายของ — สวิตช์เปิด/ปิด, Cloudflare Stream, ขีดจำกัด, ค่าบริการส่งต่อ, สั่งจบไลฟ์
+// =====================================================
+Route::prefix('live')->name('live.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Admin\LiveAdminController::class, 'index'])->name('index');
+    Route::post('/settings', [\App\Http\Controllers\Admin\LiveAdminController::class, 'update'])->name('update');
+    Route::post('/{session}/end', [\App\Http\Controllers\Admin\LiveAdminController::class, 'end'])->whereNumber('session')->name('end');
+});
+
+// =====================================================
 // Deprecated: App Management (เก่า - ไม่ใช้แล้ว)
 // แอพเป็น Standalone - การตั้งค่าอยู่ในแอพโดยตรง
 // =====================================================
