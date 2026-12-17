@@ -830,11 +830,13 @@ class ECommerceController extends Controller
             }
 
             try {
-                $refundService = app(RefundService::class);
-                $refundService->processFullRefund($order, auth()->id(), $adminNotes ?? 'คืนเงินโดย Admin');
+                $this->refundOrderByAdmin($order, auth()->id(), $adminNotes ?? 'คืนเงินโดย Admin');
                 $appendNote('คืนเงินเต็มจำนวน');
 
                 return redirect()->back()->with('success', 'คืนเงินคำสั่งซื้อเรียบร้อยแล้ว');
+            } catch (\App\Exceptions\ShopException $e) {
+                // ข้อความไทยจาก Order::cancel (เงินพักรอตัดสินการส่งมอบ / คืนเงินไม่สำเร็จ) — ไม่มีอะไรเปลี่ยน
+                return redirect()->back()->with('error', $e->getMessage());
             } catch (\DomainException $e) {
                 // ข้อความไทยจาก RefundService (ยังไม่จ่ายเงิน / กระเป๋าลูกค้าถูกระงับ ฯลฯ)
                 return redirect()->back()->with('error', $e->getMessage());
@@ -919,7 +921,9 @@ class ECommerceController extends Controller
             }
 
             try {
-                app(RefundService::class)->processFullRefund($order, (int) $admin->id, $reason);
+                $this->refundOrderByAdmin($order, (int) $admin->id, $reason);
+            } catch (\App\Exceptions\ShopException $e) {
+                return redirect()->back()->with('error', $e->getMessage());
             } catch (\DomainException $e) {
                 return redirect()->back()->with('error', $e->getMessage());
             } catch (\Throwable $e) {
@@ -959,6 +963,13 @@ class ECommerceController extends Controller
                 }
                 // save() → OrderObserver: 'paid' = จ่ายเงินคืนลูกค้า + แบ่งเงินผู้ขาย (ทำครั้งเดียว)
                 $locked->save();
+
+                // 🐛 แก้ 2026-12-18: ยืนยันรับเงินด้วยมือต้องตัดสต็อกด้วย — ออเดอร์ที่ไม่ได้จ่ายด้วยวอลเลตตัดสต็อกตอนรับเงิน
+                //    (PaymentService) แต่ทางนี้ไม่เคยตัด → สินค้าขายไปแล้วสต็อกไม่ลด (ขายเกินได้)
+                //    deductStockOnce ตัดครั้งเดียวต่อออเดอร์ (stock_deducted_at) · strict=false เพราะรับเงินแล้วห้ามล้ม
+                if ($newStatus === 'paid') {
+                    $locked->deductStockOnce(false);
+                }
                 $order->setRawAttributes($locked->getAttributes(), true);
             });
         } catch (\DomainException $e) {
@@ -975,6 +986,29 @@ class ECommerceController extends Controller
         $this->auditPaymentStatusChange($order, $oldStatus, $newStatus, $reason, $reference);
 
         return redirect()->back()->with('success', 'อัพเดทสถานะการชำระเงินเรียบร้อยแล้ว (บันทึกเหตุผลไว้แล้ว)');
+    }
+
+    /**
+     * คืนเงินเต็มจำนวนจากหลังบ้าน (ปุ่มสถานะ "คืนเงิน" และปุ่มสถานะการชำระเงิน "คืนเงินแล้ว")
+     *
+     * 🐛 แก้ 2026-12-18: เดิมเรียก RefundService ตรงๆ ทุกกรณี → ออเดอร์ที่จ่ายแล้วแต่ยังไม่จัดส่ง
+     *    ได้เงินคืนแต่สต็อกไม่กลับ คูปองไม่ถูกปล่อย และรายการสินค้ายังค้าง pending/processing
+     *    ตอนนี้ออเดอร์ที่ยังไม่จัดส่ง (canBeCancelled) วิ่งผ่าน Order::cancel ซึ่งคืนเงินเต็มจำนวนด้วย RefundService ตัวเดียวกัน
+     *    แล้วคืนสต็อก + ปล่อยคูปอง + ปิดบิลค้าง + ตั้งรายการสินค้าเป็น refunded ให้ครบ
+     *    ออเดอร์ที่จัดส่งแล้ว / ข้อมูลเก่า cancelled+paid ใช้ทางเดิม (ของออกจากร้านไปแล้ว ไม่คืนสต็อก)
+     *
+     * @throws \App\Exceptions\ShopException เมื่อ Order::cancel ทำไม่สำเร็จ (ไม่มีอะไรเปลี่ยน)
+     * @throws \DomainException เมื่อ RefundService ปฏิเสธ (ไม่มีอะไรเปลี่ยน)
+     */
+    private function refundOrderByAdmin(Order $order, ?int $adminId, string $reason): void
+    {
+        if ($order->payment_status === 'paid' && $order->canBeCancelled()) {
+            $order->cancel($reason, $adminId, 'admin');
+
+            return;
+        }
+
+        app(RefundService::class)->processFullRefund($order, $adminId, $reason);
     }
 
     /**

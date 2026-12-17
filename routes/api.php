@@ -583,6 +583,23 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
                 ->middleware('throttle:10,1')->name('api.v1.mobile.mlm.management.upgrade');
         });
 
+        // 🌳 (2026-12-18) ผังสมาชิกในแอป — ข้อมูลชุดเดียวกับหน้าเว็บผังผู้บริโภค / ผังผู้บริหาร / ทีมของฉัน
+        //   แต่ไม่มีตัวเลขเงิน อัตรา % คะแนน PV (นโยบาย Google Play) — ดู MemberTreeApiController
+        Route::prefix('mobile/member-tree')->name('api.v1.mobile.member-tree.')
+            ->middleware('throttle:60,1,member-tree')
+            ->group(function () {
+                $c = \App\Http\Controllers\Api\V1\MemberTreeApiController::class;
+                Route::get('/overview', [$c, 'overview'])->name('overview');
+                Route::get('/children', [$c, 'children'])->name('children');
+                Route::get('/search', [$c, 'search'])->name('search');
+                Route::get('/members', [$c, 'members'])->name('members');
+                Route::get('/path/{code}', [$c, 'path'])->where('code', '[A-Za-z0-9_-]{1,40}')->name('path');
+                Route::get('/business/level', [$c, 'businessLevel'])->name('business.level');
+                Route::get('/business/search', [$c, 'businessSearch'])->name('business.search');
+                Route::post('/business/upgrade', [$c, 'upgrade'])
+                    ->middleware('throttle:10,1,member-tree-upgrade')->name('business.upgrade');
+            });
+
         // Commission System (Mobile App)
         Route::prefix('mobile/commissions')->group(function () {
             Route::get('/', [\App\Http\Controllers\Api\V1\MobileApiController::class, 'getCommissions']);

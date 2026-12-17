@@ -473,6 +473,35 @@ class Product extends Model
     }
 
     /**
+     * Scope: สินค้าที่ผู้ชมคนนี้เปิดหน้ารายละเอียดได้
+     *
+     * 🐛 แก้ 2026-12-18: หน้ารายละเอียดสินค้า (/shop/{slug}, /store/{ร้าน}/product/{slug}, /official-shop/{slug})
+     *   เดิมไม่กรองอะไรเลย → สินค้าที่ปิดขาย/ซ่อน/ถูกบล็อก/ยังไม่เผยแพร่ เปิดดูได้จากลิงก์ตรง
+     *   - บุคคลทั่วไป = เฉพาะ publicVisible()
+     *   - เจ้าของสินค้า (ผู้ขาย) และแอดมิน = ยังเปิดดูตัวอย่างได้
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder  $query
+     * @param  mixed  $viewer  ผู้ใช้ที่ล็อกอินอยู่ (null = ผู้เยี่ยมชม)
+     * @return \Illuminate\Database\Eloquent\Builder
+     */
+    public function scopeViewableBy($query, $viewer = null)
+    {
+        $viewer = $viewer instanceof User ? $viewer : null;
+
+        if ($viewer && $viewer->hasRole(['admin', 'super_admin'])) {
+            return $query;
+        }
+
+        return $query->where(function ($q) use ($viewer) {
+            $q->where(fn ($visible) => $visible->publicVisible());
+
+            if ($viewer) {
+                $q->orWhere('seller_id', $viewer->id);
+            }
+        });
+    }
+
+    /**
      * Scope: In stock products
      */
     public function scopeInStock($query)

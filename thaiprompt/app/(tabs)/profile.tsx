@@ -648,32 +648,42 @@ export default function ProfileScreen() {
             )}
           </MenuGroup>
 
-          {/* PLAY-08: ชวนเพื่อนแบบชั้นเดียว (ไม่มีทีม/สายงาน) */}
-          {isFeatureEnabled('REFERRAL_ENABLED') && (
+          {/* PLAY-08: ชวนเพื่อน (รหัส/QR/ลิงก์) · ผังสมาชิก (2026-12-18) แสดงแค่โครงสร้างผัง ไม่มีตัวเลขเงิน */}
+          {(isFeatureEnabled('REFERRAL_ENABLED') || isFeatureEnabled('MEMBER_TREE_ENABLED')) && (
             <MenuGroup title="ชวนเพื่อน">
-              <Pressable
-                onPress={() => router.push('/referral')}
-                accessibilityRole="button"
-                accessibilityLabel={`ชวนเพื่อน (รหัส / QR / ลิงก์) ${referralCode}`}
-                style={({ pressed }) => [styles.promo, pressed && { backgroundColor: colors.inset }]}
-              >
-                <View style={[styles.promoArt, { backgroundColor: colors.goldSoft }]}>
-                  <BrandArt name="gift" size={56} />
-                </View>
-                <View style={styles.flex}>
-                  <Text numberOfLines={2} style={[typography.bodyStrong, { color: colors.textStrong }]}>
-                    ชวนเพื่อน (รหัส / QR / ลิงก์)
-                  </Text>
-                  {!!referralCode && (
-                    <View style={[styles.codeChip, { borderColor: colors.gold, backgroundColor: colors.goldSoft }]}>
-                      <Text numberOfLines={1} style={[styles.codeChipText, { color: colors.goldDeep }]}>
-                        {referralCode}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-                <Icon name="caret-right" size={16} color={colors.textFaint} weight="bold" />
-              </Pressable>
+              {isFeatureEnabled('MEMBER_TREE_ENABLED') && (
+                <MenuRow
+                  icon="users-three"
+                  title="ผังสมาชิก"
+                  subtitle="ดูและจัดการสมาชิกที่คุณแนะนำ"
+                  onPress={() => router.push('/member-tree' as never)}
+                />
+              )}
+              {isFeatureEnabled('REFERRAL_ENABLED') && (
+                <Pressable
+                  onPress={() => router.push('/referral')}
+                  accessibilityRole="button"
+                  accessibilityLabel={`ชวนเพื่อน (รหัส / QR / ลิงก์) ${referralCode}`}
+                  style={({ pressed }) => [styles.promo, pressed && { backgroundColor: colors.inset }]}
+                >
+                  <View style={[styles.promoArt, { backgroundColor: colors.goldSoft }]}>
+                    <BrandArt name="gift" size={56} />
+                  </View>
+                  <View style={styles.flex}>
+                    <Text numberOfLines={2} style={[typography.bodyStrong, { color: colors.textStrong }]}>
+                      ชวนเพื่อน (รหัส / QR / ลิงก์)
+                    </Text>
+                    {!!referralCode && (
+                      <View style={[styles.codeChip, { borderColor: colors.gold, backgroundColor: colors.goldSoft }]}>
+                        <Text numberOfLines={1} style={[styles.codeChipText, { color: colors.goldDeep }]}>
+                          {referralCode}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                  <Icon name="caret-right" size={16} color={colors.textFaint} weight="bold" />
+                </Pressable>
+              )}
             </MenuGroup>
           )}
 

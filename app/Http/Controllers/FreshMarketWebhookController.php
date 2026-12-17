@@ -76,7 +76,8 @@ class FreshMarketWebhookController extends Controller
         foreach ($events as $event) {
             try {
                 $this->handleEvent($event);
-            } catch (\Exception $e) {
+            } catch (\Throwable $e) {
+                // \Throwable: TypeError/Error ก็ต้องไม่ทำให้ webhook ตอบ 500 และอีเวนต์ที่เหลือในชุดเดียวกันหายไปด้วย
                 $failedCount++;
                 Log::error('FreshMarketWebhook: Error processing event', [
                     'error' => $e->getMessage(),
@@ -89,7 +90,7 @@ class FreshMarketWebhookController extends Controller
         // LINE จะ retry ถ้า status ≠ 200 — คืน 200 เสมอเพื่อป้องกัน retry ซ้ำ
         // แต่ log ไว้เพื่อ monitoring
         if ($failedCount > 0) {
-            Log::warning("FreshMarketWebhook: {$failedCount}/" . count($events) . ' events failed');
+            Log::warning("FreshMarketWebhook: {$failedCount}/".count($events).' events failed');
         }
 
         return response('OK', 200);

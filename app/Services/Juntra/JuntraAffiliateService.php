@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Services\FortuneAffiliateService;
 use App\Services\FortuneCommissionService;
 use App\Services\LineAlertService;
+use App\Services\ReferralShareService;
 use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -570,7 +571,8 @@ class JuntraAffiliateService
         $reason = null;
 
         if ($code !== null) {
-            $sponsor = MlmMember::with('user:id,name')->where('member_code', $code)->first();
+            // รับรหัสแบบสั้นที่แอป Thaiprompt แสดง (ไม่มี "MLM") ด้วย — รหัสเต็มตรงตัวยังมาก่อนเสมอ (2026-12-18)
+            $sponsor = MlmMember::with('user:id,name')->where('member_code', ReferralShareService::fullMemberCode($code))->first();
             // ลิงก์เชิญเดิมของบัญชีเงาที่รวมเข้าบัญชี Thaiprompt แล้ว → ต่อใต้ตำแหน่งของบัญชีจริง
             //   (ตำแหน่งเงาถูกปิด แต่ลิงก์ที่ลูกค้าแจกไปแล้วยังต้องใช้ได้)
             if ($sponsor && $sponsor->status !== 'active'

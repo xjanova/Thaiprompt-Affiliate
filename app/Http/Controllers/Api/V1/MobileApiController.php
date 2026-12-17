@@ -226,19 +226,25 @@ class MobileApiController extends Controller
             ], 422);
         }
 
-        // รับ fields ที่อนุญาต (ใช้ profile_picture แทน avatar เพราะ User model ใช้ชื่อนี้ใน fillable)
+        // รับ fields ที่อนุญาต
         $allowedFields = ['name', 'phone', 'address', 'bio', 'bank_name', 'bank_account', 'bank_account_name'];
         $updateData = $request->only($allowedFields);
 
-        // Handle avatar แยก เพราะ Mobile App ส่งมาเป็น 'avatar' แต่ DB ใช้ 'profile_picture'
-        if ($request->has('avatar')) {
-            $updateData['profile_picture'] = $request->avatar;
-        }
+        // 🔒 แก้ 2026-12-18: ไม่รับค่า avatar จาก endpoint นี้แล้ว (ยังปล่อยผ่าน validation ไว้ ไม่ให้แอปรุ่นเก่าที่แนบมาด้วยได้ 422)
+        //    เดิมเขียนค่าที่ส่งมาลง profile_picture ตรงๆ → สมาชิกตั้งเป็น path ไฟล์อะไรก็ได้ (เช่นรูปสินค้าของร้านอื่น)
+        //    แล้วสั่งลบรูปโปรไฟล์/ลบบัญชี เพื่อลบไฟล์นั้นทิ้ง — เปลี่ยนรูปต้องอัปโหลดผ่าน POST /profile/avatar เท่านั้น
 
         // กรอง null values
         $updateData = array_filter($updateData, function ($value) {
             return $value !== null;
         });
+
+        // 🐛 แก้ 2026-12-18: เบอร์เปลี่ยน → ต้องยืนยันเบอร์ใหม่ (เหมือนหน้าโปรไฟล์บนเว็บ)
+        //    เดิมเปลี่ยนเบอร์ผ่านแอปแล้วสถานะ "ยืนยันเบอร์แล้ว" ของเบอร์เก่ายังติดอยู่กับเบอร์ใหม่
+        if (array_key_exists('phone', $updateData) && $updateData['phone'] !== $user->phone) {
+            $updateData['phone_verified'] = false;
+            $updateData['phone_verified_at'] = null;
+        }
 
         $user->update($updateData);
 
@@ -292,8 +298,9 @@ class MobileApiController extends Controller
 
         try {
             // ลบรูปเดิมถ้ามี (ใช้ ImageUploadService)
+            // 🔒 แก้ 2026-12-18: ลบเฉพาะไฟล์ในโฟลเดอร์ avatars/ — ค่าเก่าที่ชี้ไปไฟล์อื่นต้องไม่ถูกลบ
             if ($user->profile_picture) {
-                $imageUploadService->deleteImage($user->profile_picture);
+                $imageUploadService->deleteAvatar($user->profile_picture);
             }
 
             // อัพโหลดรูปใหม่ด้วย ImageUploadService
@@ -357,8 +364,9 @@ class MobileApiController extends Controller
 
         try {
             // ลบรูปถ้ามี (ใช้ ImageUploadService)
+            // 🔒 แก้ 2026-12-18: ลบเฉพาะไฟล์ในโฟลเดอร์ avatars/ — ค่าเก่าที่ชี้ไปไฟล์อื่นต้องไม่ถูกลบ
             if ($user->profile_picture) {
-                $imageUploadService->deleteImage($user->profile_picture);
+                $imageUploadService->deleteAvatar($user->profile_picture);
             }
 
             // อัพเดทข้อมูลผู้ใช้
@@ -1103,11 +1111,49 @@ class MobileApiController extends Controller
     }
 
     /**
+     * 🐛 แก้ 2026-12-18: ด่านเดียวกับ submitKyc() สำหรับเส้นอัพโหลดทีละรูป + ยืนยันส่ง
+     *
+     * เดิม uploadKycImage() เขียนทับรูปของคำขอที่ "รอตรวจ" ได้ (แอดมินอนุมัติรูปที่ถูกสลับทีหลัง)
+     * และ confirmKycSubmission() ดันผู้ใช้ที่ยืนยันตัวตนแล้วกลับไปเป็น pending ได้
+     *
+     * @return JsonResponse|null คำตอบ 400 เมื่อมีคำขอรอตรวจอยู่/ยืนยันตัวตนแล้ว · null = ทำต่อได้
+     */
+    private function kycSubmissionBlockedResponse(User $user): ?JsonResponse
+    {
+        // ตรวจสอบว่ามี KYC ที่รออนุมัติอยู่หรือไม่
+        $hasPending = \App\Models\KycVerification::where('user_id', $user->id)
+            ->where('status', 'pending')
+            ->exists();
+
+        if ($hasPending) {
+            return response()->json([
+                'success' => false,
+                'message' => 'คุณมีคำขอ KYC ที่รอการตรวจสอบอยู่แล้ว',
+            ], 400);
+        }
+
+        // ถ้าได้รับการอนุมัติแล้ว
+        if ($user->kyc_status === 'approved') {
+            return response()->json([
+                'success' => false,
+                'message' => 'บัญชีของคุณได้รับการยืนยันตัวตนแล้ว',
+            ], 400);
+        }
+
+        return null;
+    }
+
+    /**
      * อัพโหลดรูปภาพ KYC แบบแยกทีละรูป (สำหรับ mobile app)
      */
     public function uploadKycImage(Request $request, ImageUploadService $imageUploadService): JsonResponse
     {
         $user = Auth::user();
+
+        // 🔒 มีคำขอรอตรวจอยู่ / ยืนยันตัวตนแล้ว → ห้ามแก้รูป (คำตอบเดียวกับ submitKyc)
+        if ($blocked = $this->kycSubmissionBlockedResponse($user)) {
+            return $blocked;
+        }
 
         $validator = Validator::make($request->all(), [
             // รองรับ heic/heif สำหรับ iPhone และ webp สำหรับ Android
@@ -1148,8 +1194,9 @@ class MobileApiController extends Controller
 
             // หา or สร้าง KYC draft
             // 🪪 (2026-10-04) เฉพาะแถวแบบเดิม — ห้ามหยิบรอบ AI eKYC (รูปเข้ารหัสบน private disk) มาใช้ต่อ
+            // 🐛 แก้ 2026-12-18: แก้ได้เฉพาะแถว draft — เดิมรวม pending ทำให้สลับรูปของคำขอที่ส่งตรวจไปแล้วได้
             $kyc = \App\Models\KycVerification::where('user_id', $user->id)
-                ->whereIn('status', ['pending', 'draft'])
+                ->where('status', 'draft')
                 ->where(fn ($q) => $q->whereNull('method')->orWhere('method', '!=', \App\Models\KycVerification::METHOD_EKYC))
                 ->latest()
                 ->first();
@@ -1225,6 +1272,12 @@ class MobileApiController extends Controller
     public function confirmKycSubmission(): JsonResponse
     {
         $user = Auth::user();
+
+        // 🔒 มีคำขอรอตรวจอยู่ / ยืนยันตัวตนแล้ว → ห้ามส่งซ้ำ (คำตอบเดียวกับ submitKyc)
+        //    เดิมผู้ใช้ที่อนุมัติแล้วซึ่งมี draft ค้างอยู่ กดยืนยันแล้ว kyc_status ถูกลดกลับเป็น pending
+        if ($blocked = $this->kycSubmissionBlockedResponse($user)) {
+            return $blocked;
+        }
 
         // หา KYC draft ที่มีเอกสารครบ (เฉพาะแบบเดิม — ไม่ใช่รอบ AI eKYC ที่ทำค้าง)
         $kyc = \App\Models\KycVerification::where('user_id', $user->id)
@@ -3020,21 +3073,39 @@ class MobileApiController extends Controller
             ], 422);
         }
 
+        // 🐛 แก้ 2026-12-18: เดิมเขียนยอด/ธุรกรรมเองในนี้ — WalletTransaction::create() ไม่ใส่ balance_before (NOT NULL)
+        //    → 500 ทุกครั้ง และข้ามด่านของเว็บทั้งหมด (นับ PIN ผิด/ล็อกกระเป๋า, กระเป๋าถูกระงับ, หนี้ค้าง, ยอดโอนขั้นต่ำ)
+        //    ตอนนี้โอนผ่าน WalletService::transferWithFee() เส้นเดียวกับหน้าเว็บ (ค่าธรรมเนียมตาม WalletSetting ชุดเดียวกัน)
+        //    รูปแบบ JSON ที่ตอบกลับคงเดิมเพื่อให้แอปมือถือใช้ต่อได้
+        $walletService = app(\App\Services\WalletService::class);
+
+        // ดึง Wallet ผู้โอน
+        $senderWallet = $walletService->getOrCreateWallet($user);
+
+        // ยังไม่ได้ตั้ง PIN → โอนผ่านแอปไม่ได้ (ด่านเดิมของ endpoint นี้)
+        if (! $senderWallet->hasPIN()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'PIN ไม่ถูกต้อง',
+            ], 403);
+        }
+
+        // กระเป๋าถูกระงับ หรือถูกล็อกชั่วคราวเพราะกรอก PIN ผิดหลายครั้ง
+        if (! $senderWallet->isActive()) {
+            return response()->json([
+                'success' => false,
+                'code' => 'WALLET_LOCKED',
+                'message' => 'กระเป๋าเงินถูกล็อกชั่วคราว (กรอก PIN ผิดหลายครั้งหรือถูกระงับ) กรุณาลองใหม่ภายหลัง',
+            ], 403);
+        }
+
+        // ปัดยอดเป็น 2 ตำแหน่งก่อนทำรายการ (ยอดในกระเป๋าเก็บ 2 ตำแหน่ง)
+        $amount = round((float) $request->amount, 2);
+
         try {
-            DB::beginTransaction();
-
-            $walletService = app(\App\Services\WalletService::class);
-
-            // ดึง Wallet ผู้โอน
-            $senderWallet = $walletService->getOrCreateWallet($user);
-
-            // ตรวจสอบ PIN
-            if (! $senderWallet->pin_hash || ! Hash::check($request->pin, $senderWallet->pin_hash)) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'PIN ไม่ถูกต้อง',
-                ], 403);
-            }
+            // ตรวจสอบ PIN ก่อนด่านอื่น (ลำดับเดิมของ endpoint นี้) — PIN ผิดนับครั้ง ครบ 5 ครั้งกระเป๋าล็อก 30 นาที
+            //    ตรวจนอก DB transaction เพื่อให้ตัวนับไม่ถูก rollback
+            $walletService->verifyPinOrCountFailure($senderWallet, (string) $request->pin, 'Invalid PIN attempt for transfer');
 
             // ค้นหา Wallet ผู้รับ
             $recipientWallet = \App\Models\Wallet::where('wallet_address', $request->wallet_address)
@@ -3049,122 +3120,94 @@ class MobileApiController extends Controller
             }
 
             // ตรวจสอบว่าไม่ใช่ตัวเอง
-            if ($recipientWallet->user_id === $user->id) {
+            if ((int) $recipientWallet->user_id === (int) $user->id) {
                 return response()->json([
                     'success' => false,
                     'message' => 'ไม่สามารถโอนเงินให้ตัวเองได้',
                 ], 400);
             }
 
-            // คำนวณค่าธรรมเนียม (1%)
-            $amount = (float) $request->amount;
-            $feeRate = 0.01;
-            $fee = min(max(round($amount * $feeRate, 2), 0), 100);
-            $totalDeduction = $amount + $fee;
+            $result = $walletService->transferWithFee(
+                $senderWallet,
+                $recipientWallet,
+                $amount,
+                (string) $request->pin,
+                $request->note ?: 'โอนเงิน',
+                true
+            );
+        } catch (\Exception $e) {
+            return $this->transferMoneyErrorResponse($e, $user, $request);
+        }
 
-            // ล็อกแถววอลเลตผู้โอนก่อนตรวจยอด (กดโอนพร้อมกันหลายครั้งต้องไม่ทะลุยอด/ภาระ COD)
-            $senderWallet = \App\Models\Wallet::whereKey($senderWallet->id)->lockForUpdate()->first() ?? $senderWallet;
+        $fee = round((float) ($result['fee'] ?? 0), 2);
 
-            // ตรวจสอบยอดเงิน
-            if ($senderWallet->balance < $totalDeduction) {
-                DB::rollBack();
+        return response()->json([
+            'success' => true,
+            'message' => 'โอนเงินสำเร็จ',
+            'data' => [
+                'amount' => $amount,
+                'fee' => $fee,
+                'total_deduction' => round($amount + $fee, 2),
+                'new_balance' => (float) $senderWallet->fresh()->balance,
+                'recipient' => [
+                    'name' => $recipientWallet->user->name ?? 'Unknown',
+                    'wallet_address' => $recipientWallet->wallet_address,
+                ],
+            ],
+        ]);
+    }
 
+    /**
+     * แปลง exception จาก WalletService::transferWithFee() เป็น JSON รูปแบบเดิมของ transferMoney()
+     *
+     * ข้อความที่ service ตั้งใจให้ผู้ใช้เห็น (PIN ผิด / ยอดไม่พอ / กระเป๋าถูกระงับ / หนี้ค้าง / ภาระ COD) ตอบ 4xx
+     * ส่วน error อื่น (เช่น ฐานข้อมูล) บันทึก log แล้วตอบ 500 ข้อความกลาง ๆ เหมือนเดิม — ไม่ส่งรายละเอียดภายในออกไป
+     */
+    private function transferMoneyErrorResponse(\Exception $e, $user, Request $request): JsonResponse
+    {
+        $message = $e->getMessage();
+
+        // service โยน \Exception ธรรมดาเท่านั้นสำหรับ error ที่ผู้ใช้แก้เองได้ — subclass (QueryException ฯลฯ) = ระบบขัดข้อง
+        if ($e::class === \Exception::class && $message !== '') {
+            if ($message === 'Invalid PIN') {
                 return response()->json([
                     'success' => false,
-                    'message' => 'ยอดเงินไม่เพียงพอ (ต้องการ '.number_format($totalDeduction, 2).' บาท)',
-                ], 400);
+                    'message' => 'PIN ไม่ถูกต้อง',
+                ], 403);
             }
 
-            // 🛵 ไรเดอร์ที่ถือเงินสด COD ของลูกค้าอยู่ โอนออกได้เฉพาะส่วนที่ไม่ติดภาระนำส่ง
-            //    (กันโอนเงินค้ำประกันออกแล้วเก็บเงินสดไว้เอง — RiderJob::codReserveForUser)
-            $codReserve = \App\Models\RiderJob::codReserveForUser((int) $user->id);
-            if ($codReserve > 0 && round((float) $senderWallet->balance - $codReserve, 2) < round($totalDeduction, 2)) {
-                DB::rollBack();
-
+            // 🛵 ไรเดอร์ที่ถือเงินสด COD อยู่ โอนออกได้เฉพาะส่วนที่ไม่ติดภาระนำส่ง (WalletService::assertCodReserveAllows)
+            if (str_contains($message, 'เงินเก็บปลายทาง')) {
                 return response()->json([
                     'success' => false,
                     'code' => 'COD_RESERVED',
-                    'message' => 'ยอด '.number_format($codReserve, 2).' บาท ถูกกันไว้สำหรับนำส่งเงินเก็บปลายทางของงานไรเดอร์ '
-                        .'ตอนนี้โอนได้สูงสุด '.number_format(max(0.0, (float) $senderWallet->balance - $codReserve), 2).' บาท (รวมค่าธรรมเนียม)',
+                    'message' => $message,
                 ], 409);
             }
 
-            // หักเงินผู้โอน
-            $senderWallet->decrement('balance', $totalDeduction);
-
-            // เพิ่มเงินผู้รับ
-            $recipientWallet->increment('balance', $amount);
-
-            // บันทึก Transaction ผู้โอน
-            \App\Models\WalletTransaction::create([
-                'wallet_id' => $senderWallet->id,
-                'user_id' => $user->id,
-                'type' => 'transfer_out',
-                'amount' => -$totalDeduction,
-                'fee' => $fee,
-                'balance_after' => $senderWallet->balance,
-                'description' => 'โอนเงินไปยัง '.$recipientWallet->wallet_address,
-                'reference' => 'TF'.time().rand(1000, 9999),
-                'metadata' => [
-                    'recipient_wallet' => $recipientWallet->wallet_address,
-                    'recipient_user_id' => $recipientWallet->user_id,
-                    'amount' => $amount,
-                    'fee' => $fee,
-                    'note' => $request->note ?? null,
-                ],
-                'status' => 'completed',
-            ]);
-
-            // บันทึก Transaction ผู้รับ
-            \App\Models\WalletTransaction::create([
-                'wallet_id' => $recipientWallet->id,
-                'user_id' => $recipientWallet->user_id,
-                'type' => 'transfer_in',
-                'amount' => $amount,
-                'fee' => 0,
-                'balance_after' => $recipientWallet->balance,
-                'description' => 'รับโอนเงินจาก '.$senderWallet->wallet_address,
-                'reference' => 'TF'.time().rand(1000, 9999),
-                'metadata' => [
-                    'sender_wallet' => $senderWallet->wallet_address,
-                    'sender_user_id' => $user->id,
-                    'amount' => $amount,
-                    'note' => $request->note ?? null,
-                ],
-                'status' => 'completed',
-            ]);
-
-            DB::commit();
-
-            return response()->json([
-                'success' => true,
-                'message' => 'โอนเงินสำเร็จ',
-                'data' => [
-                    'amount' => $amount,
-                    'fee' => $fee,
-                    'total_deduction' => $totalDeduction,
-                    'new_balance' => $senderWallet->balance,
-                    'recipient' => [
-                        'name' => $recipientWallet->user->name ?? 'Unknown',
-                        'wallet_address' => $recipientWallet->wallet_address,
-                    ],
-                ],
-            ]);
-        } catch (\Exception $e) {
-            DB::rollBack();
-
-            \Log::error('Wallet Transfer Error', [
-                'user_id' => $user->id,
-                'recipient_address' => $request->wallet_address,
-                'amount' => $request->amount,
-                'error' => $e->getMessage(),
-            ]);
-
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาดในการโอนเงิน กรุณาลองใหม่',
-            ], 500);
+                'message' => match ($message) {
+                    'Insufficient balance' => 'ยอดเงินไม่เพียงพอ',
+                    'One or both wallets are not active', 'Wallet is not active' => 'กระเป๋าเงินต้นทางหรือปลายทางถูกระงับ ทำรายการไม่ได้',
+                    'Cannot transfer to the same wallet' => 'ไม่สามารถโอนเงินให้ตัวเองได้',
+                    'Amount must be greater than 0' => 'จำนวนเงินต้องมากกว่า 0',
+                    default => $message,
+                },
+            ], 400);
         }
+
+        \Log::error('Wallet Transfer Error', [
+            'user_id' => $user->id,
+            'recipient_address' => $request->wallet_address,
+            'amount' => $request->amount,
+            'error' => $message,
+        ]);
+
+        return response()->json([
+            'success' => false,
+            'message' => 'เกิดข้อผิดพลาดในการโอนเงิน กรุณาลองใหม่',
+        ], 500);
     }
 
     // =====================================================
