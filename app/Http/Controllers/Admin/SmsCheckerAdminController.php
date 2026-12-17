@@ -650,8 +650,14 @@ class SmsCheckerAdminController extends Controller
             // อัปเดตสถานะ order
             $order->update([
                 'payment_status' => 'paid',
+                'paid_at' => $order->paid_at ?? now(),
                 'status' => 'processing',
             ]);
+
+            // 🛒 ตัดสต็อกผ่านจุดเดียวกับการจ่ายเงินปกติ (PaymentService) — เดิมทางนี้ไม่ตัดสต็อกเลย
+            //    ออเดอร์ที่แอดมินยืนยันเองจึงขายได้โดยสต็อกไม่ลด → ขายเกินของที่มีจริง
+            //    strict=false: รับเงินแล้วห้ามล้ม · ตัดครั้งเดียวต่อออเดอร์ (stock_deducted_at) จึงไม่ตัดซ้ำ
+            $order->deductStockOnce(false);
 
             // อัปเดต transaction ถ้ามี
             if ($order->paymentTransaction) {
