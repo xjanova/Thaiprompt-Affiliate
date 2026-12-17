@@ -58,6 +58,18 @@ class GpSplitService
     /** ผังบริหารสายงานลึกได้ไม่เกิน 20 ชั้น */
     public const MAX_LEVELS = 20;
 
+    /**
+     * สัดส่วนต่อชั้นค่าเริ่มต้น 20 ชั้น (เจ้าของสั่ง 2026-12-17 "ปรับผังผู้บริหาร ลึก 20 ชั้น")
+     *
+     * รวมกัน = 100 จึงอ่านตรง ๆ ได้ว่าเป็น "% ของก้อนค่าบริหารสายงาน" · ชั้นละ % ของ GP = ค่านี้ × 50%
+     * ชั้น 1 = 16 · 2 = 11 · 3 = 8 · 4 = 7 · 5 = 6 · 6–7 = 5 · 8–10 = 4 · 11–20 = 3
+     * ไม่จ่ายเกิน: ระบบหารด้วยผลรวมเสมอ ทั้ง 20 ชั้นมีคน = จ่ายครบก้อนพอดี · ชั้นที่ไม่มีคน → กระเป๋ากลาง
+     */
+    public const DEFAULT_MANAGEMENT_WEIGHTS = [16, 11, 8, 7, 6, 5, 5, 4, 4, 4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3];
+
+    /** ตารางชั้นเก่า 5 ชั้น (5/3/2/1/1) ที่ migration แรกตั้งไว้ — ใช้ตรวจว่ายังไม่มีใครแก้เองก่อนอัปเป็น 20 ชั้น */
+    public const LEGACY_MANAGEMENT_WEIGHTS = [5, 3, 2, 1, 1];
+
     public const CENTRAL_WALLET_SLUG = 'gp_central';
 
     /** sub_type ของรายการในกระเป๋าแพลตฟอร์ม */
@@ -92,7 +104,8 @@ class GpSplitService
             'keymen_percent' => $this->pct(Setting::get(self::KEY_KEYMEN_PERCENT, self::DEFAULT_KEYMEN_PERCENT)),
             'keymen_user_ids' => self::normalizeUserIds(Setting::get(self::KEY_KEYMEN_USER_IDS, [])),
             'management_percent' => $this->pct(Setting::get(self::KEY_MANAGEMENT_PERCENT, self::DEFAULT_MANAGEMENT_PERCENT)),
-            'management_levels' => self::normalizeLevels(Setting::get(self::KEY_MANAGEMENT_LEVELS, [])),
+            // ยังไม่เคยตั้ง → ใช้ค่าเริ่มต้น 20 ชั้น (ตั้งเป็นตารางว่างเอง = ทั้งก้อนเข้ากระเป๋ากลาง)
+            'management_levels' => self::normalizeLevels(Setting::get(self::KEY_MANAGEMENT_LEVELS, self::defaultLevels())),
         ];
     }
 
@@ -142,6 +155,32 @@ class GpSplitService
         }
 
         return array_values($ids);
+    }
+
+    /**
+     * ตารางชั้นค่าเริ่มต้น 20 ชั้นในรูป [{level, percentage}]
+     *
+     * @return array<int, array{level: int, percentage: float}>
+     */
+    public static function defaultLevels(): array
+    {
+        return self::weightsToLevels(self::DEFAULT_MANAGEMENT_WEIGHTS);
+    }
+
+    /**
+     * แปลงรายการสัดส่วน [w1, w2, …] เป็น [{level, percentage}]
+     *
+     * @param  array<int, int|float>  $weights
+     * @return array<int, array{level: int, percentage: float}>
+     */
+    public static function weightsToLevels(array $weights): array
+    {
+        $out = [];
+        foreach (array_values($weights) as $i => $w) {
+            $out[] = ['level' => $i + 1, 'percentage' => (float) $w];
+        }
+
+        return $out;
     }
 
     /**
@@ -300,7 +339,21 @@ class GpSplitService
             $member = MlmMember::where('user_id', $order->user_id)->first();
             // ชั้นที่ N = upline คนที่ N ของผู้ซื้อ (ชั้น 1 = ผู้แนะนำตรงในผัง) — นับตามเลขชั้น ไม่ใช่ลำดับในตาราง
             // 🐛 Fix 2026-12-16: เดิมเลื่อนขึ้นหนึ่งคนต่อแถว → ตารางที่ข้ามชั้น (เช่น [1, 3]) จ่ายชั้น 3 ให้ upline คนที่ 2
-            $sponsor = $member?->sponsor;
+            // กันจ่ายซ้ำคนเดิม (2026-12-17 ผังลึก 20 ชั้น): สายผู้แนะนำที่วนกลับ (A แนะนำ B, B แนะนำ A)
+            //    หรือวนกลับมาที่ผู้ซื้อ → หยุดไล่ที่จุดวน ชั้นที่เหลือถือว่าไม่มีคน เงินเข้ากระเป๋ากลาง
+            //    และผู้ใช้คนเดียวรับได้ชั้นเดียวต่อออเดอร์ (กันสมาชิกสองแถวที่เป็นผู้ใช้คนเดียวกัน)
+            $seenMembers = $member ? [(int) $member->id => true] : [];
+            $paidUsers = $order->user_id ? [(int) $order->user_id => true] : [];
+            $nextUpline = function (?MlmMember $from) use (&$seenMembers): ?MlmMember {
+                $next = $from?->sponsor;
+                if (! $next || isset($seenMembers[(int) $next->id])) {
+                    return null;
+                }
+                $seenMembers[(int) $next->id] = true;
+
+                return $next;
+            };
+            $sponsor = $nextUpline($member);
             $depth = 1;
             // % ต่อชั้นคือ "สัดส่วน" ของก้อนค่าบริหารสายงาน (หารด้วยผลรวม) → ทุกชั้นมีคน = จ่ายครบก้อน
             // เข้ากระเป๋ากลางเฉพาะชั้นที่ไม่มีคน + เศษสตางค์ (เจ้าของสั่ง ข้อ 3)
@@ -309,10 +362,13 @@ class GpSplitService
             foreach ($config['management_levels'] as $levelRow) {
                 $level = (int) $levelRow['level'];
                 while ($sponsor && $depth < $level) {
-                    $sponsor = $sponsor->sponsor;
+                    $sponsor = $nextUpline($sponsor);
                     $depth++;
                 }
                 $upline = $depth === $level ? $sponsor : null;
+                if ($upline && isset($paidUsers[(int) $upline->user_id])) {
+                    $upline = null; // ผู้ใช้คนนี้ได้ไปแล้วในออเดอร์นี้ (หรือเป็นผู้ซื้อเอง) → ส่วนนี้เข้ากระเป๋ากลาง
+                }
 
                 $levelCents = $weightSum > 0
                     ? (int) floor($mgmtCents * (float) $levelRow['percentage'] / $weightSum + 1e-9)
@@ -324,6 +380,7 @@ class GpSplitService
                 if ($upline && $upline->status === 'active' && $upline->user_id && $this->canReceive((int) $upline->user_id)) {
                     $rows[] = $this->row(GpSplitPayout::ROLE_MANAGEMENT, $level, (int) $upline->user_id, (int) $upline->id, (float) $levelRow['percentage'], $levelCents);
                     $paidMgmt += $levelCents;
+                    $paidUsers[(int) $upline->user_id] = true;
                 }
             }
 
