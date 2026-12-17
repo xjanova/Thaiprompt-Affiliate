@@ -731,7 +731,10 @@ class ManagementTreeService
     }
 
     /**
-     * สมาชิกจากรหัส (member_code หรือรหัสเก่า users.referral_code)
+     * สมาชิกจากรหัส (member_code / รหัสเก่า users.referral_code / รหัสแบบสั้นไม่มี "MLM" ที่แอปแสดง)
+     *
+     * ลำดับ: ตรงตัวก่อนเสมอ (รหัสเดิมทุกตัวได้ผลเหมือนเดิม) → รหัสเก่า → ค่อยลองเติมคำนำหน้า (2026-12-18)
+     * ผู้เรียก: ฟอร์มอัปเกรดนักธุรกิจบนเว็บ + API แอป, แอดมินย้ายผังผู้บริหาร, ตั้งค่า GP
      */
     public function memberFromCode(?string $code): ?MlmMember
     {
@@ -746,8 +749,29 @@ class ManagementTreeService
         }
 
         $userId = User::where('referral_code', $code)->value('id');
+        $member = $userId ? MlmMember::where('user_id', $userId)->first() : null;
+        if ($member) {
+            return $member;
+        }
 
-        return $userId ? MlmMember::where('user_id', $userId)->first() : null;
+        return MlmMember::where('member_code', ReferralShareService::MEMBER_CODE_PREFIX.strtoupper($code))->first();
+    }
+
+    /**
+     * รหัสนักธุรกิจคนแรกบนสายผู้แนะนำตัวจริง สำหรับเติมไว้ในฟอร์มอัปเกรด (เว็บ + แอป ใช้ตัวเดียวกัน)
+     *
+     * null = เป็นนักธุรกิจแล้ว / ไม่มีนักธุรกิจที่ใช้งานอยู่ในสาย (เว้นว่าง = ต่อใต้รหัสกลาง ตามที่บอสสั่ง 2026-12-17)
+     * ตัวไล่สายโหลดมาแค่บางคอลัมน์ จึงดึง member_code ตาม id อีกที
+     * เติมให้เฉพาะนักธุรกิจที่ active — upgradeToBusiness ปฏิเสธรหัสที่ไม่ active อยู่แล้ว ไม่ให้ฟอร์มเติมรหัสที่กดแล้ว error
+     */
+    public function suggestedSponsorCode(?MlmMember $member): ?string
+    {
+        if (! $member || $member->isBusiness()) {
+            return null;
+        }
+        $id = $this->nearestBusinessInReferrerChain($member)?->id;
+
+        return $id ? MlmMember::whereKey($id)->where('status', 'active')->value('member_code') : null;
     }
 
     /**

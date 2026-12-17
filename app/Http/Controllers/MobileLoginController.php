@@ -114,6 +114,21 @@ class MobileLoginController extends Controller
             'state' => 'required|string',
         ]);
 
+        // 🔒 แก้ 2026-12-18: ตรวจ token/state ของแอปก่อนตรวจรหัสผ่าน
+        //    เดิม Auth::attempt ทำงานก่อน → ใครก็ยิงเส้นนี้ด้วย token มั่วๆ เพื่อไล่เดารหัสผ่านได้
+        //    (และรหัสถูกก็ได้ session เว็บไปทั้งที่ลิงก์จากแอปใช้ไม่ได้แล้ว)
+        $mobileAuthToken = MobileAuthToken::where('login_token', hash('sha256', $request->token))
+            ->where('state', $request->state)
+            ->whereNull('used_at')
+            ->first();
+
+        if (! $mobileAuthToken || $mobileAuthToken->isLoginTokenExpired()) {
+            return view('auth.mobile-login-error', [
+                'error' => 'invalid_token',
+                'message' => 'Token ไม่ถูกต้องหรือหมดอายุ กรุณาลองใหม่',
+            ]);
+        }
+
         // ตรวจสอบ credentials
         if (! Auth::attempt([
             'email' => $request->email,
@@ -260,10 +275,11 @@ class MobileLoginController extends Controller
      */
     public function deny(Request $request): RedirectResponse
     {
-        $loginToken = $request->token;
-        $state = $request->state;
+        // 🐛 แก้ 2026-12-18: ต้องเป็นข้อความเท่านั้น (token[]=x ส่งมาเป็น array → เดิมระเบิด 500 ที่ hash())
+        $loginToken = MobileAppLogin::text($request->input('token'));
+        $state = MobileAppLogin::text($request->input('state'));
 
-        if ($loginToken && $state) {
+        if ($loginToken !== '' && $state !== '') {
             $loginTokenHash = hash('sha256', $loginToken);
             MobileAuthToken::where('login_token', $loginTokenHash)
                 ->where('state', $state)
@@ -273,7 +289,7 @@ class MobileLoginController extends Controller
         // Redirect กลับแอพพร้อม error
         $redirectUrl = 'thaiprompt://auth?'.http_build_query([
             'error' => 'access_denied',
-            'state' => $state,
+            'state' => $state !== '' ? $state : null,
         ]);
 
         return redirect($redirectUrl);

@@ -71,7 +71,7 @@ export const buildWebsiteUrl = (path: string = '/'): string => {
 
 /**
  * path ภายในแอปที่ยอมให้ push / banner / deep link พาไป
- * (หน้า MLM/คริปโตถูกถอดออกจากแอปแล้ว จึงไม่อยู่ในรายการนี้)
+ * (หน้ารายได้/rank/คริปโตถูกถอดออกจากแอปแล้ว จึงไม่อยู่ในรายการนี้ · ผังสมาชิกเปิดได้ตั้งแต่ 2026-12-18)
  */
 export const INTERNAL_ROUTE_PREFIXES = [
   '/(tabs)',
@@ -90,6 +90,7 @@ export const INTERNAL_ROUTE_PREFIXES = [
   '/wallet-withdraw',
   '/wallet-history',
   '/referral',
+  '/member-tree',
   '/notifications',
   '/support',
   '/settings',

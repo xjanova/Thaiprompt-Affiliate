@@ -32,7 +32,8 @@ class StaffController extends Controller
      */
     protected function getStore()
     {
-        return VendorStore::where('user_id', auth()->id())->first();
+        // 🐛 แก้ 2026-12-18: ใช้ "ร้านปัจจุบัน" (แถวล่าสุด) ตัวเดียวกับด่าน has.vendor.store
+        return VendorStore::currentFor((int) auth()->id());
     }
 
     /**

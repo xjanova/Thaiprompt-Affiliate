@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\MlmMember;
 use App\Models\MlmTeamTransferRequest;
 use App\Services\MlmTeamTransferService;
+use App\Services\ReferralShareService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -114,8 +115,8 @@ class TeamTransferController extends Controller
         ]);
 
         try {
-            // ค้นหาแม่ทีมใหม่จาก member_code
-            $newSponsor = MlmMember::where('member_code', $validated['new_sponsor_code'])
+            // ค้นหาแม่ทีมใหม่จาก member_code — รับรหัสแบบสั้นที่แอปแสดงด้วย (2026-12-18)
+            $newSponsor = MlmMember::where('member_code', ReferralShareService::fullMemberCode($validated['new_sponsor_code']))
                 ->where('status', 'active')
                 ->first();
 

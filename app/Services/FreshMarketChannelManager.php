@@ -534,6 +534,14 @@ class FreshMarketChannelManager
      */
     protected function handleIdle_Text(FreshMarketConversation $conversation, string $message, array $extra): array
     {
+        // 0. พิมพ์เลขออเดอร์ (TSD...) → ตอบสถานะออเดอร์เลย
+        //    เมนู "ออเดอร์" บอกลูกค้าว่า "บอกเลขออเดอร์มาได้ค่ะ" แต่เดิมไม่มีจุดไหนรับเลขที่พิมพ์มา
+        //    ลูกค้าพิมพ์เลขแล้วได้เมนูหลักกลับไป = บอทสัญญาแล้วไม่ทำ
+        $orderReply = $this->replyForTypedOrderNumber($conversation, $message);
+        if ($orderReply !== null) {
+            return $orderReply;
+        }
+
         // 1. ถ้าอยู่ในโหมด AI chat (ผู้ใช้กด "คุยกับ AI" แล้ว)
         $flowContext = $conversation->getFlowContext('ai_chat');
         if (! empty($flowContext['active'])) {
@@ -553,7 +561,76 @@ class FreshMarketChannelManager
         }
 
         // 3. Default: แสดงเมนูปุ่มให้เลือก
-        return $this->buildGreetingWithButtons($conversation);
+        //    ถ้าลูกค้าพิมพ์เป็นคำถาม/ประโยค (ไม่ใช่คำทักสั้นๆ) ให้บอกทางไปคุยกับ AI ไว้บนสุดด้วย
+        //    เดิมถามอะไรมาก็ได้คำทักทาย+เมนูเดิมซ้ำๆ ลูกค้าไม่รู้ว่าต้องกดปุ่มไหนถึงจะได้คำตอบ
+        $reply = $this->buildGreetingWithButtons($conversation);
+        if ($this->looksLikeQuestion($message)) {
+            $botName = $this->settings->bot_name ?? 'พี่ตลาด';
+            $chatLabel = ($this->settings->menu_button_labels ?? [])['chat_ai'] ?? '💬 คุยกับ AI';
+            $reply['text'] = "ถ้าอยากถามคำถาม กดปุ่ม \"{$chatLabel}\" ด้านล่าง แล้วพิมพ์ถาม{$botName}ได้เลยค่ะ 😊\n\n"
+                .$reply['text'];
+        }
+
+        return $reply;
+    }
+
+    /**
+     * ข้อความที่พิมพ์มา "ดูเป็นคำถาม/ประโยค" หรือไม่ (ใช้ตัดสินว่าจะบอกทางไปคุยกับ AI ไหม)
+     *
+     * คำทักสั้นๆ เช่น "ดีจ้า" / สติกเกอร์ตัวอักษร ไม่นับ — ได้เมนูปกติพอ
+     */
+    protected function looksLikeQuestion(string $message): bool
+    {
+        $text = trim($message);
+        if ($text === '') {
+            return false;
+        }
+
+        if (preg_match('/[?？]|ไหม|มั้ย|หรือเปล่า|รึเปล่า|ยังไง|อย่างไร|เท่าไหร่|เท่าไร|กี่|ทำไม|ที่ไหน|เมื่อไหร่|เมื่อไร|อะไร|ได้ไหม|ช่วย/u', $text)) {
+            return true;
+        }
+
+        // ประโยคยาวพอสมควร = น่าจะกำลังเล่าปัญหา/ถามอะไรอยู่
+        return mb_strlen($text) >= 20;
+    }
+
+    /**
+     * ลูกค้าพิมพ์เลขออเดอร์ (เช่น TSD261218AB12C) → ตอบสถานะออเดอร์
+     *
+     * คืน null ถ้าข้อความไม่มีเลขออเดอร์ (ให้ไหลต่อไปยังเมนู/AI ตามปกติ)
+     *
+     * 🔒 เห็นได้เฉพาะผู้ซื้อหรือร้านของออเดอร์นั้น — ไม่ใช่ของตัวเองตอบเหมือน "ไม่พบ"
+     *    (ไม่ยืนยันว่ามีเลขนี้อยู่จริง กันคนไล่เดาเลขออเดอร์)
+     */
+    protected function replyForTypedOrderNumber(FreshMarketConversation $conversation, string $message): ?array
+    {
+        // ตัว i: ลูกค้าพิมพ์ตัวเล็ก (tsd...) ก็ต้องเจอ
+        if (! preg_match('/TSD\s*\d{6}\s*[A-Za-z0-9]{5}(?![A-Za-z0-9])/iu', $message, $m)) {
+            return null;
+        }
+
+        $orderNumber = strtoupper((string) preg_replace('/\s+/u', '', $m[0]));
+        $lineUserId = (string) $conversation->line_user_id;
+
+        $order = FreshMarketOrder::with('seller')->where('order_number', $orderNumber)->first();
+        $viewer = $this->lineBuyerFor($conversation);
+
+        $isBuyer = $order && $viewer && (int) $order->buyer_id === (int) $viewer->id;
+        $isSeller = $order && $order->seller && (
+            ($order->seller->line_user_id && $order->seller->line_user_id === $lineUserId)
+            || ($viewer && (int) $order->seller->user_id === (int) $viewer->id)
+        );
+
+        if (! $isBuyer && ! $isSeller) {
+            return [
+                'text' => "📦 ไม่พบออเดอร์ #{$orderNumber} ในบัญชีของคุณค่ะ\n\nตรวจเลขอีกครั้ง หรือดูออเดอร์ทั้งหมดได้ที่:\n".url('/taladsod/orders'),
+                'quick_replies' => [
+                    ['label' => '🔙 กลับเมนู', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'กลับเมนู'],
+                ],
+            ];
+        }
+
+        return $this->handleTrackOrderPostback($lineUserId, ['order_id' => $order->id], $conversation);
     }
 
     /**
@@ -583,6 +660,12 @@ class FreshMarketChannelManager
     protected function handleAIChatResponse(FreshMarketConversation $conversation, string $message, array $extra): array
     {
         try {
+            // ระหว่างรอ AI (อาจถึง 15-30 วินาที) ให้ลูกค้าเห็น "กำลังพิมพ์..." — ฟรี ไม่กินโควตา ไม่กิน replyToken
+            // ส่งเฉพาะตอนมี replyToken = มาจาก webhook จริง (เทสต์/เรียกตรงไม่ต้องยิง LINE)
+            if (! empty($extra['reply_token'])) {
+                $this->lineService->showLoadingAnimation((string) $conversation->line_user_id, 30);
+            }
+
             $context = $this->buildContext($conversation);
             $maxMessages = min($this->settings->ai_max_context_messages ?? 6, 8);
             $aiResult = $this->aiService->generateResponse(
@@ -591,74 +674,206 @@ class FreshMarketChannelManager
                 $context
             );
 
-            $response = $aiResult['response'];
-
             // พยายาม parse JSON (AI structured response with buttons)
-            $parsed = $this->parseAIStructuredResponse($response);
+            $parsed = $this->parseAIStructuredResponse((string) ($aiResult['response'] ?? ''));
+
+            // AI ตอบว่าง/ตอบมาแต่โครง JSON ที่ไม่มีข้อความ → ห้ามเงียบ (sendReply ไม่ส่งข้อความว่าง = ลูกค้าเห็นเป็นบอทค้าง)
+            if ($parsed['text'] === '') {
+                Log::warning('FreshMarketChannelManager: AI ตอบว่าง → ใช้ข้อความสำรอง');
+
+                return $this->aiUnavailableReply();
+            }
 
             $result = [
                 'text' => $parsed['text'],
                 'metadata' => [
-                    'tokens_used' => $aiResult['tokens_used'],
-                    'ai_provider' => $aiResult['provider'],
-                    'ai_model' => $aiResult['model'],
+                    'tokens_used' => $aiResult['tokens_used'] ?? 0,
+                    'ai_provider' => $aiResult['provider'] ?? null,
+                    'ai_model' => $aiResult['model'] ?? null,
                 ],
             ];
 
-            // ถ้า AI แนะนำปุ่ม → แปลงเป็น Quick Reply
-            if (! empty($parsed['buttons'])) {
-                $result['quick_replies'] = array_map(function ($btn) {
-                    // ปุ่ม "กลับเมนู" → ใช้ postback เพื่อ routing ชัดเจน
-                    if (is_string($btn) && (str_contains($btn, 'กลับเมนู') || str_contains($btn, 'เมนู'))) {
-                        return ['label' => '🔙 กลับเมนู', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'กลับเมนู'];
-                    }
-
-                    return $btn; // Simple text button
-                }, $parsed['buttons']);
+            // ปุ่มที่ AI แนะนำ → แปลงเป็น Quick Reply ที่ "กดแล้วทำงานจริง"
+            $quickReplies = $this->buildAIQuickReplies($parsed['buttons']);
+            if (! empty($quickReplies)) {
+                $result['quick_replies'] = $quickReplies;
             }
 
             return $result;
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            // \Throwable (ไม่ใช่แค่ \Exception): TypeError จากคำตอบ AI รูปแบบแปลกๆ ต้องไม่ทำให้ลูกค้าเจอความเงียบ
             Log::error('FreshMarketChannelManager: AI chat error', [
                 'error' => $e->getMessage(),
             ]);
 
-            // แจ้งผู้ใช้ว่า AI ไม่สามารถตอบได้ แทนที่จะ fallback เงียบๆ
-            return [
-                'text' => "⚠️ ขอโทษค่ะ ระบบ AI ไม่สามารถตอบได้ชั่วคราว\n\nกรุณาลองถามใหม่อีกครั้ง หรือเลือกจากเมนูด้านล่างค่ะ 🙏",
-                'quick_replies' => [
-                    ['label' => '🛒 ซื้อของ', 'postback' => 'action=menu&choice=buy', 'display_text' => 'อยากซื้อ'],
-                    ['label' => '🏷️ ลงขาย', 'postback' => 'action=menu&choice=sell', 'display_text' => 'ลงขาย'],
-                    ['label' => '🔙 กลับเมนู', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'กลับเมนู'],
-                ],
-            ];
+            return $this->aiUnavailableReply();
         }
+    }
+
+    /**
+     * ข้อความสำรองเมื่อ AI ตอบไม่ได้ — แจ้งผู้ใช้ตรงๆ พร้อมปุ่มทางไปต่อ (ไม่ fallback เงียบๆ)
+     */
+    protected function aiUnavailableReply(): array
+    {
+        return [
+            'text' => "⚠️ ขอโทษค่ะ ระบบ AI ไม่สามารถตอบได้ชั่วคราว\n\nกรุณาลองถามใหม่อีกครั้ง หรือเลือกจากเมนูด้านล่างค่ะ 🙏",
+            'quick_replies' => [
+                ['label' => '🛒 ซื้อของ', 'postback' => 'action=menu&choice=buy', 'display_text' => 'อยากซื้อ'],
+                ['label' => '🏷️ ลงขาย', 'postback' => 'action=menu&choice=sell', 'display_text' => 'ลงขาย'],
+                ['label' => '🔙 กลับเมนู', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'กลับเมนู'],
+            ],
+        ];
+    }
+
+    /**
+     * แปลงปุ่มที่ AI แนะนำเป็น Quick Reply
+     *
+     * กฎ LINE: "ป้ายปุ่ม = อินพุตจริง" — ปุ่มแบบ message จะส่งป้ายกลับมาเป็นข้อความของลูกค้า
+     * เดิม AI แนะนำปุ่ม "🛒 ซื้อของ" แล้วลูกค้ากด ข้อความ "🛒 ซื้อของ" ไม่ตรงคำสั่งใดเลย (มีอีโมจินำหน้า)
+     * → วนกลับไปถาม AI อีกรอบ ไม่เคยเข้า flow ซื้อของจริง
+     *
+     * ที่นี่จึง: (1) ปุ่มที่ตรงกับคำสั่งของระบบ → ผูก postback ตรงๆ (2) ปุ่มอื่น → ส่งเป็นคำถามต่อให้ AI
+     * (3) ทิ้งปุ่มที่ไม่ใช่ข้อความ/ว่าง/ซ้ำ (4) จำกัดจำนวนตามที่แอดมินตั้ง + ปิดท้ายด้วย "กลับเมนู" เสมอ
+     */
+    protected function buildAIQuickReplies(array $buttons): array
+    {
+        $maxButtons = max(1, min((int) ($this->settings->ai_max_buttons ?? 4), 12));
+        $backToMenu = ['label' => '🔙 กลับเมนู', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'กลับเมนู'];
+
+        // คำสั่งของระบบ → postback ที่ handlePostback รู้จักอยู่แล้ว
+        $postbackByCommand = [
+            'buy' => ['postback' => 'action=menu&choice=buy', 'display_text' => 'อยากซื้อ'],
+            'search' => ['postback' => 'action=menu&choice=buy', 'display_text' => 'อยากซื้อ'],
+            'sell' => ['postback' => 'action=menu&choice=sell', 'display_text' => 'ลงขาย'],
+            'rider' => ['postback' => 'action=menu&choice=rider', 'display_text' => 'สมัครไรเดอร์'],
+            'help' => ['postback' => 'action=menu&choice=help', 'display_text' => 'ช่วยเหลือ'],
+            'seller_orders' => ['postback' => 'action=seller_orders', 'display_text' => 'ออเดอร์ร้าน'],
+        ];
+
+        $items = [];
+        $seen = [];
+
+        foreach ($buttons as $button) {
+            if (! is_string($button)) {
+                continue; // AI บางรุ่นส่งปุ่มเป็น object/ตัวเลข — ไม่ใช้
+            }
+
+            $label = trim((string) preg_replace('/\s+/u', ' ', $button));
+            if ($label === '') {
+                continue;
+            }
+
+            $command = $this->detectCommand($label);
+            if ($command === 'menu' || str_contains($label, 'กลับเมนู')) {
+                continue; // ใส่ปุ่มกลับเมนูเองตอนท้าย (กันซ้ำ)
+            }
+
+            $label = mb_substr($label, 0, 20);
+            $key = mb_strtolower($label);
+            if (isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+
+            if ($command !== null && isset($postbackByCommand[$command])) {
+                $items[] = ['label' => $label] + $postbackByCommand[$command];
+            } else {
+                // ปุ่มคำถามต่อ / คำสั่งที่พิมพ์ได้ (เช่น "ออเดอร์") — detectCommand ตัดอีโมจินำหน้าให้แล้ว
+                $items[] = ['label' => $label, 'text' => $label];
+            }
+
+            if (count($items) >= $maxButtons - 1) {
+                break;
+            }
+        }
+
+        $items[] = $backToMenu;
+
+        return $items;
     }
 
     /**
      * Parse AI structured response (JSON with text + buttons)
      *
      * AI ตอบเป็น: {"text": "ข้อความ", "buttons": ["ปุ่ม1", "ปุ่ม2"]}
-     * Fallback: ถ้าไม่ใช่ JSON → ใช้ text ตรงๆ + ปุ่มกลับเมนู
+     *
+     * โมเดลไม่ได้ตอบ JSON สะอาดเสมอ เคสที่ต้องรับให้ได้ (ไม่งั้นลูกค้าเห็น JSON ดิบ):
+     * - ครอบด้วย ```json ... ``` หรือมีคำเกริ่นก่อน/หลัง JSON
+     * - JSON ขาดท้าย (โดนตัดที่ max_tokens) → ดึงค่า "text" ออกมาเท่าที่ได้
+     * - ตอบเป็นข้อความธรรมดา → ใช้ข้อความนั้นตรงๆ
+     *
+     * @return array{text: string, buttons: array<int, mixed>}
      */
     protected function parseAIStructuredResponse(string $response): array
     {
-        // ลอง parse JSON
-        $cleaned = preg_replace('/^```json\s*|```$/m', '', trim($response));
-        $data = json_decode($cleaned, true);
+        $raw = trim($response);
+        $defaultButtons = ['🔙 กลับเมนู'];
 
-        if (json_last_error() === JSON_ERROR_NONE && isset($data['text'])) {
-            return [
-                'text' => $data['text'],
-                'buttons' => $data['buttons'] ?? ['🔙 กลับเมนู'],
-            ];
+        if ($raw === '') {
+            return ['text' => '', 'buttons' => $defaultButtons];
         }
 
-        // Fallback: ใช้ text ตรงๆ + ปุ่มกลับเมนู
-        return [
-            'text' => $response,
-            'buttons' => ['🔙 กลับเมนู'],
-        ];
+        // ตัดรั้ว ```json / ``` ออก
+        $stripped = preg_replace('/```[a-zA-Z]*\s*|```/u', '', $raw);
+        $cleaned = trim(is_string($stripped) ? $stripped : $raw);
+
+        // 1) JSON ทั้งก้อน หรือ JSON ที่ฝังอยู่กลางข้อความ (ตั้งแต่ { ตัวแรก ถึง } ตัวสุดท้าย)
+        $candidates = [$cleaned];
+        $open = strpos($cleaned, '{');
+        $close = strrpos($cleaned, '}');
+        if ($open !== false && $close !== false && $close > $open) {
+            $candidates[] = substr($cleaned, $open, $close - $open + 1);
+        }
+
+        foreach ($candidates as $candidate) {
+            $data = json_decode($candidate, true);
+            if (is_array($data) && isset($data['text']) && is_string($data['text'])) {
+                $buttons = isset($data['buttons']) && is_array($data['buttons']) ? $data['buttons'] : $defaultButtons;
+
+                return ['text' => $this->cleanAIText($data['text']), 'buttons' => $buttons];
+            }
+        }
+
+        // 2) หน้าตาเป็น JSON แต่ parse ไม่ผ่าน (ขาดท้าย) → ดึงค่า "text" ด้วย regex
+        if (preg_match('/"text"\s*:\s*"((?:\\\\.|[^"\\\\])*)/su', $cleaned, $m)) {
+            // ตัด backslash ค้างท้าย (โดนตัดกลาง escape) ก่อนถอดรหัส
+            $fragment = (string) preg_replace('/\\\\+$/', '', $m[1]);
+            $decoded = json_decode('"'.$fragment.'"');
+            $text = is_string($decoded) ? $decoded : stripcslashes($fragment);
+
+            return ['text' => $this->cleanAIText($text), 'buttons' => $defaultButtons];
+        }
+
+        // 3) ขึ้นต้นด้วย { แต่ไม่มี "text" เลย = โครง JSON เสีย → ถือว่าตอบว่าง (ผู้เรียกจะใช้ข้อความสำรอง)
+        if (str_starts_with($cleaned, '{') || str_starts_with($cleaned, '[')) {
+            return ['text' => '', 'buttons' => $defaultButtons];
+        }
+
+        // 4) ข้อความธรรมดา
+        return ['text' => $this->cleanAIText($cleaned), 'buttons' => $defaultButtons];
+    }
+
+    /**
+     * ล้างข้อความจาก AI ก่อนส่งเข้า LINE
+     *
+     * LINE ไม่แสดง markdown — **ตัวหนา** / ## หัวข้อ จะโผล่เป็นสัญลักษณ์ดิบให้ลูกค้าเห็น
+     */
+    protected function cleanAIText(string $text): string
+    {
+        $apply = static function (string $pattern, string $replacement, string $subject): string {
+            $out = preg_replace($pattern, $replacement, $subject);
+
+            // regex ล้ม (UTF-8 เพี้ยน) → คงข้อความเดิม ห้ามทำคำตอบหาย
+            return is_string($out) ? $out : $subject;
+        };
+
+        $text = $apply('/\*\*(.+?)\*\*/su', '$1', $text);
+        $text = $apply('/__(.+?)__/su', '$1', $text);
+        $text = $apply('/^\s{0,3}#{1,6}\s+/mu', '', $text);
+        $text = $apply('/`([^`\n]+)`/u', '$1', $text);
+        $text = $apply('/\n{3,}/u', "\n\n", $text);
+
+        return trim($text);
     }
 
     /**
@@ -2646,7 +2861,12 @@ class FreshMarketChannelManager
      */
     protected function detectCommand(string $message): ?string
     {
-        $message = mb_strtolower(trim($message));
+        // ตัดอีโมจิ/สัญลักษณ์หัว-ท้ายก่อนเทียบ: ป้ายปุ่มอย่าง "🛒 ซื้อของ" ที่ลูกค้ากดจะกลับมาเป็นข้อความทั้งป้าย
+        // (กฎ LINE "ป้ายปุ่ม = อินพุตจริง") เดิมเทียบทั้งสตริงเลยไม่ตรงคำสั่ง "ซื้อของ"
+        $message = $this->normalizeCommandText($message);
+        if ($message === '') {
+            return null;
+        }
 
         // ใช้ exact match เพื่อป้องกัน false positive
         // เช่น ผู้ใช้พิมพ์ "ผมไม่ได้จะซื้อ" จะไม่ trigger คำสั่ง "ซื้อ"
@@ -2678,7 +2898,22 @@ class FreshMarketChannelManager
             'หวัดดี' => 'greeting',
             'สวัสดีค่ะ' => 'greeting',
             'สวัสดีครับ' => 'greeting',
+            // เมนูช่วยเหลือบอกให้พิมพ์ "คุยกับ AI" ได้ แต่เดิมไม่มีคำสั่งนี้ → พิมพ์ตามแล้วได้เมนูเดิมวนกลับมา
+            'คุยกับ ai' => 'chat_ai',
+            'คุยกับai' => 'chat_ai',
+            'คุยกับเอไอ' => 'chat_ai',
+            'ถาม ai' => 'chat_ai',
+            'ถามai' => 'chat_ai',
+            'คุยกับพี่ตลาด' => 'chat_ai',
+            'ถามพี่ตลาด' => 'chat_ai',
         ];
+
+        // ชื่อบอทที่แอดมินตั้งเอง (bot_name) ก็ต้องเรียกได้เหมือนกัน
+        $botName = $this->normalizeCommandText((string) ($this->settings->bot_name ?? ''));
+        if ($botName !== '') {
+            $exactCommands['คุยกับ'.$botName] = 'chat_ai';
+            $exactCommands['ถาม'.$botName] = 'chat_ai';
+        }
 
         // exact match ก่อน (เร็วและแม่นยำ)
         if (isset($exactCommands[$message])) {
@@ -2686,6 +2921,36 @@ class FreshMarketChannelManager
         }
 
         return null;
+    }
+
+    /**
+     * ทำข้อความให้พร้อมเทียบคำสั่ง: ตัวพิมพ์เล็ก + ตัดอีโมจิ/สัญลักษณ์/วรรคตอนหัว-ท้าย + ยุบช่องว่างซ้ำ
+     *
+     * ⚠️ ภาษาไทย: ท้ายคำห้ามตัด "สระ/วรรณยุกต์" (\p{M}) ไม่งั้น "เมนู" จะเหลือ "เมน"
+     *    จึงลบตัวเลือกรูปอีโมจิ (U+FE0F) กับตัวเชื่อม (U+200D) ออกก่อน เพราะสองตัวนี้ก็เป็น \p{M}/\p{Cf}
+     *    ที่จะบังไม่ให้ตัดอีโมจิท้ายข้อความออกได้
+     */
+    protected function normalizeCommandText(string $message): string
+    {
+        $text = mb_strtolower(trim($message));
+
+        $steps = [
+            '/[\x{FE0F}\x{200B}\x{200C}\x{200D}]/u' => '',
+            '/^[^\p{L}\p{N}]+/u' => '',
+            '/[^\p{L}\p{M}\p{N}]+$/u' => '',
+            '/\s+/u' => ' ',
+        ];
+
+        foreach ($steps as $pattern => $replacement) {
+            $out = preg_replace($pattern, $replacement, $text);
+            if (! is_string($out)) {
+                // UTF-8 เพี้ยน → ใช้เท่าที่ทำได้ (อย่าทำข้อความหาย)
+                break;
+            }
+            $text = $out;
+        }
+
+        return trim($text);
     }
 
     /**
@@ -2700,6 +2965,13 @@ class FreshMarketChannelManager
                 $conversation->transitionTo('idle');
 
                 return $this->buildGreetingWithButtons($conversation);
+
+            case 'chat_ai':
+                // พิมพ์ "คุยกับ AI" → เข้าโหมดคุยกับ AI (เท่ากับกดปุ่ม 💬 ในเมนู)
+                // โหมดนี้ทำงานในสถานะ idle เท่านั้น จึงต้องพากลับ idle ก่อน (เช่นพิมพ์มาจากหน้าผลค้นหา)
+                $conversation->transitionTo('idle');
+
+                return $this->enterAIChatMode($conversation);
 
             case 'rider':
                 // สมัครไรเดอร์ = ส่งลิงก์หน้าสมัครบนเว็บ/แอป (ไม่สร้าง Rider ครึ่งๆ กลางๆ ในแชท)
@@ -3028,10 +3300,42 @@ class FreshMarketChannelManager
                 }
             }
 
-            if (! empty($messages)) {
+            if (empty($messages)) {
+                return;
+            }
+
+            if ($this->lineService->replyMessage($replyToken, $messages)) {
+                return;
+            }
+
+            // replyMessage คืน false (ไม่ throw) เมื่อส่งไม่สำเร็จ — เดิมไม่ได้ดูค่าที่คืนมา ลูกค้าจึงไม่ได้อะไรเลย
+            // reply ฟรีไม่จำกัด จึงลองซ้ำได้ (ไม่ใช้ push ที่มีโควตา) ตามกฎ LINE_MESSAGING_RULES:
+            //   - โทเคนตาย (Invalid reply token) → ส่งซ้ำไม่ได้ จบ
+            //   - 400 อื่น = ข้อความผิดรูปแบบ (ปุ่ม/flex) → ส่งใหม่เป็นข้อความล้วน
+            //   - 5xx / ต่อ LINE ไม่ติด → ส่งชุดเดิมอีกครั้ง
+            $error = (string) $this->lineService->getLastError();
+            if (str_contains($error, 'Invalid reply token')) {
+                return;
+            }
+
+            if (str_contains($error, 'HTTP 400')) {
+                $hadExtras = count($messages) > 1 || isset($messages[0]['quickReply']) || ($messages[0]['type'] ?? '') !== 'text';
+                if ($hadExtras && ! empty($result['text'])) {
+                    Log::warning('FreshMarket sendReply: LINE ปฏิเสธข้อความ → ส่งใหม่เป็นข้อความล้วน', [
+                        'error' => mb_substr($error, 0, 200),
+                    ]);
+                    $this->lineService->replyMessage($replyToken, [
+                        ['type' => 'text', 'text' => mb_substr($result['text'], 0, 5000)],
+                    ]);
+                }
+
+                return;
+            }
+
+            if (str_contains($error, 'HTTP 5') || str_contains($error, 'ไม่สามารถเชื่อมต่อ')) {
                 $this->lineService->replyMessage($replyToken, $messages);
             }
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::error('FreshMarket sendReply error', ['error' => $e->getMessage()]);
             // Fallback: ส่ง text ธรรมดาไม่มีปุ่ม
             try {
@@ -3039,7 +3343,7 @@ class FreshMarketChannelManager
                 $this->lineService->replyMessage($replyToken, [
                     ['type' => 'text', 'text' => mb_substr($fallbackText, 0, 5000)],
                 ]);
-            } catch (\Exception $e2) {
+            } catch (\Throwable $e2) {
                 Log::error('FreshMarket sendReply fallback error', ['error' => $e2->getMessage()]);
             }
         }
@@ -3053,6 +3357,12 @@ class FreshMarketChannelManager
         $items = [];
 
         foreach ($quickReplies as $reply) {
+            // ปุ่มป้ายว่าง = LINE ตอบ 400 ทั้งข้อความ (ลูกค้าไม่ได้อะไรเลย) → ข้ามปุ่มนั้นไป
+            $labelCheck = is_string($reply) ? $reply : ($reply['label'] ?? $reply['text'] ?? '');
+            if (! is_string($labelCheck) || trim($labelCheck) === '') {
+                continue;
+            }
+
             if (is_string($reply)) {
                 // Simple text button
                 $items[] = [

@@ -47,8 +47,9 @@ class RegisterController extends Controller
         $referrerName = null;
         $referrerPicture = null;
 
-        if ($referralCode) {
-            $referrerMember = MlmMember::where('member_code', $referralCode)->first();
+        if (is_string($referralCode) && trim($referralCode) !== '') {
+            // ลิงก์ที่พิมพ์รหัสแบบสั้นจากแอป (ไม่มี "MLM") ต้องขึ้นชื่อผู้แนะนำเหมือนรหัสเต็ม (2026-12-18)
+            $referrerMember = MlmMember::where('member_code', ReferralShareService::fullMemberCode($referralCode))->first();
             if ($referrerMember) {
                 $referrer = $referrerMember->user;
                 if ($referrer) {

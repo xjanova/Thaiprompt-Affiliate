@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\ProductReview;
 use App\Services\TrackingService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class OrderController extends Controller
 {
@@ -115,12 +116,19 @@ class OrderController extends Controller
      */
     public function confirmReceived($id)
     {
-        $order = Order::where('id', $id)
-            ->where('user_id', auth()->id())
-            ->where('status', 'delivered')
-            ->firstOrFail();
+        // 🐛 แก้ 2026-12-18: เดิมอ่านออเดอร์โดยไม่ล็อกแล้ว markAsCompleted() ทับเลย — ถ้าออเดอร์ถูกคืนเงิน/ยกเลิก
+        //    แทรกเข้ามาระหว่างนั้น สถานะ refunded/cancelled จะถูกเขียนทับเป็น completed
+        //    ตอนนี้ล็อกแถวแบบเดียวกับ API (OrderApiController::confirmReceived) — เงื่อนไข status = delivered
+        //    ถูกตรวจบนแถวที่ล็อกแล้ว (ไม่ผ่าน = 404 เหมือนเดิม)
+        DB::transaction(function () use ($id) {
+            $order = Order::where('id', $id)
+                ->where('user_id', auth()->id())
+                ->where('status', 'delivered')
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $order->markAsCompleted();
+            $order->markAsCompleted();
+        });
 
         return back()->with('success', 'ยืนยันการรับสินค้าเรียบร้อยแล้ว');
     }

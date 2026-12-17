@@ -6,6 +6,7 @@
  | cost_price, pv_value (เฉพาะเมื่อเปิดระบบค่าแนะนำ), customer_cashback, cashback_percentage (ซ่อน — คงค่าเดิม),
  | sku, stock_quantity, track_inventory, shipping_method, shipping_fee, free_shipping_min_amount,
  | shipping_weight_kg, free_shipping_min_amount_weight, main_image, images[], deleted_images (แก้ไข),
+ | original_stock_quantity (แก้ไข — สต็อกตอนเปิดฟอร์ม),
  | category_id, brand, weight, dimensions
  |
  | ตัวคำนวณรายได้ด้านขวาเรียก POST seller.pricing.quote (PricingEngine ชุดเดียวกับตอนแบ่งเงินจริง)
@@ -42,6 +43,8 @@
     @if($isEdit)
         @method('PUT')
         <input type="hidden" name="deleted_images" :value="deletedIds.join(',')">
+        {{-- สต็อกตอนเปิดฟอร์ม — คอนโทรลเลอร์ใช้กันเขียนทับยอดที่ขายไประหว่างแก้ไข (ไม่แก้สต็อก = ไม่เขียนสต็อก) --}}
+        <input type="hidden" name="original_stock_quantity" value="{{ old('original_stock_quantity', (int) $product->stock_quantity) }}">
     @endif
 
     {{-- เงินคืนลูกค้าตั้งโดยแพลตฟอร์ม (CashbackSetting) — ช่องเดิมของร้านไม่มีผลกับเงินจริง จึงซ่อนไว้และคงค่าเดิม --}}

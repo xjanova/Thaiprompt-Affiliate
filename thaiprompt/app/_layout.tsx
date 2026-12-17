@@ -458,9 +458,11 @@ export default function RootLayout() {
         <Stack.Screen name="intro-video" options={{ headerShown: false, animation: 'fade', presentation: 'fullScreenModal' }} />
 
         {/* Feature Screens - ปิด header ทั้งหมดให้แอพจัดการเอง
-            (หน้า MLM / คริปโต / ดูคลิปได้เงิน ถูกถอดออกจากแอปแล้ว — นโยบาย Google Play) */}
+            (หน้ารายได้ / rank / คริปโต / ดูคลิปได้เงิน ถูกถอดออกจากแอปแล้ว — นโยบาย Google Play) */}
         <Stack.Screen name="shopping" options={{ headerShown: false }} />
         <Stack.Screen name="referral" options={{ headerShown: false }} />
+        {/* ผังสมาชิก — โครงสร้างผังเท่านั้น ไม่มีตัวเลขเงิน (2026-12-18) */}
+        <Stack.Screen name="member-tree" options={{ headerShown: false }} />
         <Stack.Screen name="notifications" options={{ headerShown: false }} />
         <Stack.Screen name="support" options={{ headerShown: false }} />
         <Stack.Screen name="kyc" options={{ headerShown: false }} />

@@ -164,6 +164,8 @@ class SetupController extends Controller
      */
     public function testDatabase(Request $request)
     {
+        $this->abortIfSetupCompleted();
+
         $request->validate([
             'host' => 'required|string',
             'port' => 'required|numeric',
@@ -207,6 +209,8 @@ class SetupController extends Controller
      */
     public function saveDatabase(Request $request)
     {
+        $this->abortIfSetupCompleted();
+
         $request->validate([
             'host' => 'required|string',
             'port' => 'required|numeric',
@@ -259,6 +263,8 @@ class SetupController extends Controller
      */
     public function runMigrations()
     {
+        $this->abortIfSetupCompleted();
+
         try {
             // รัน migrations
             Artisan::call('migrate', ['--force' => true]);
@@ -284,6 +290,8 @@ class SetupController extends Controller
      */
     public function runSeeders()
     {
+        $this->abortIfSetupCompleted();
+
         try {
             // รัน seeders
             Artisan::call('db:seed', ['--force' => true]);
@@ -407,6 +415,17 @@ class SetupController extends Controller
                 ->with('error', 'เกิดข้อผิดพลาดในการสร้างบัญชี: '.$e->getMessage())
                 ->withInput();
         }
+    }
+
+    /**
+     * ติดตั้งเสร็จแล้ว → endpoint ผู้ช่วยของ wizard ตอบ 404 ทั้งหมด (เงื่อนไขเดียวกับ index()/store())
+     *
+     * 🔒 แก้ 2026-12-18: เดิม testDatabase / saveDatabase / runMigrations / runSeeders ไม่เช็คอะไรเลยและไม่ต้องล็อกอิน
+     *    → ใครก็ POST มาเขียนทับค่า DB ใน .env หรือสั่ง db:seed --force บนระบบจริงได้
+     */
+    protected function abortIfSetupCompleted(): void
+    {
+        abort_if($this->isSetupCompleted(), 404);
     }
 
     /**
