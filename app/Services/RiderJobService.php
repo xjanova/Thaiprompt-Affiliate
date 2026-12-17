@@ -326,7 +326,12 @@ class RiderJobService
     }
 
     /**
-     * ไรเดอร์รับของแล้ว (รูปยืนยันไม่บังคับ)
+     * ไรเดอร์รับของแล้ว (รูปยืนยันไม่บังคับ) — ปุ่ม "รับของแล้ว" แบบเดิม
+     *
+     * (2026-12-17) งานที่ต้องสแกนรับของที่ร้าน (RiderJob::pickupScanRequired) → 409 PICKUP_SCAN_REQUIRED
+     * ไรเดอร์ต้องสแกน QR/กรอกรหัสของร้านผ่าน PickupScanService แทน
+     *
+     * @throws RiderJobException PICKUP_SCAN_REQUIRED|INVALID_TRANSITION|NOT_YOUR_JOB
      */
     public function markPickedUp(RiderJob $job, Rider $rider, ?UploadedFile $photo = null): RiderJob
     {
@@ -335,11 +340,21 @@ class RiderJobService
             return $job;
         }
 
+        // ตรวจเจ้าของงานก่อน (ไรเดอร์คนอื่นได้ NOT_YOUR_JOB เหมือนเดิม ไม่ใช่ข้อความให้ไปสแกน)
+        if ((int) $job->rider_id !== (int) $rider->id) {
+            throw RiderJobException::notYourJob();
+        }
+
+        if ($job->pickupScanRequired()) {
+            throw RiderJobException::pickupScanRequired();
+        }
+
         $path = $this->storePhoto($photo, $job, 'pickup_proof', false);
 
         try {
             [$fresh, $changed] = $this->transition($job, 'picked_up', $rider, function (RiderJob $locked) use ($path) {
                 $locked->picked_up_at = now();
+                $locked->pickup_method = 'button';
                 if ($path) {
                     $locked->pickup_proof_image = $path;
                 }
@@ -357,6 +372,51 @@ class RiderJobService
         }
 
         return $fresh;
+    }
+
+    /**
+     * รับของแล้วหลังยืนยันตัวตนกับร้านสำเร็จ (สแกน QR/กรอกรหัสของร้าน) หรือแอดมินบังคับรับของแทน (2026-12-17)
+     *
+     * ผู้เรียก (PickupScanService) ตรวจ QR/รหัส/รัศมีมาแล้ว — ที่นี่เปลี่ยนสถานะแบบเดียวกับ markPickedUp
+     * (ล็อกแถวงาน · picked_up_at · hook ออเดอร์ · แจ้งทุกฝ่าย · สร้างแถวส่งมอบ) กดซ้ำ = ได้ผลเดิม
+     *
+     * @param  Rider|null  $rider  ไรเดอร์ผู้สแกน (null = แอดมินบังคับ ข้ามการตรวจเจ้าของงาน)
+     * @param  string  $method  qr | code | admin
+     * @param  int|null  $distanceM  ระยะไรเดอร์ถึงจุดรับของตอนสแกน (เมตร)
+     * @param  callable(RiderJob): void|null  $assertLocked  ตรวจซ้ำหลังล็อกแถวงาน (เช่น สถานะยังรับของได้)
+     * @return array{0: RiderJob, 1: bool} [งานล่าสุด, เปลี่ยนจริงหรือไม่]
+     *
+     * @throws RiderJobException INVALID_TRANSITION|NOT_YOUR_JOB
+     */
+    public function markPickedUpVerified(RiderJob $job, ?Rider $rider, string $method, ?int $distanceM = null, ?callable $assertLocked = null): array
+    {
+        [$fresh, $changed] = $this->transition(
+            $job,
+            'picked_up',
+            $rider,
+            function (RiderJob $locked) use ($method, $distanceM, $assertLocked) {
+                if ($assertLocked) {
+                    $assertLocked($locked);
+                }
+
+                $locked->picked_up_at = now();
+                $locked->pickup_method = $method;
+                $locked->pickup_distance_m = $distanceM;
+                // ใช้รหัส/QR รอบนี้แล้ว → ล้างตัวนับครั้งผิด
+                $locked->pickup_code_attempts = 0;
+                $locked->pickup_code_locked_until = null;
+            },
+            // กดซ้ำหลังรับของแล้ว (ไรเดอร์คนเดิม) → ไม่ทำซ้ำ
+            fn (RiderJob $locked) => $locked->status === 'picked_up'
+                && ($rider === null || (int) $locked->rider_id === (int) $rider->id),
+        );
+
+        if ($changed) {
+            $this->notifier->notifyParties($fresh->partyUserIds(), $fresh, 'picked_up');
+            $this->ensureHandoverQuietly($fresh);
+        }
+
+        return [$fresh, $changed];
     }
 
     /**

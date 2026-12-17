@@ -890,6 +890,8 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
     Route::middleware('auth:sanctum')->group(function () {
         require __DIR__.'/api_v1/rider_r2_routing.php';
         require __DIR__.'/api_v1/rider_r2_handover.php';
+        // 📦 สแกนรับของที่ร้าน (2026-12-17)
+        require __DIR__.'/api_v1/rider_r2_pickup.php';
         require __DIR__.'/api_v1/rider_r2_social.php';
         require __DIR__.'/api_v1/rider_r2_profile_photo.php';
         // 🪪 AI eKYC (2026-10-04) — ยืนยันตัวตนด้วยบัตรประชาชน + ใบหน้า

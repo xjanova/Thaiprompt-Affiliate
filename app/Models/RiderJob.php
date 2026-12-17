@@ -194,6 +194,20 @@ class RiderJob extends Model
         'last_dispatched_at',
         'search_started_at',  // กติกาตัดเวลา 2026-10-13
         'gps_lost_alerted_at',  // กติกาตัดเวลา 2026-10-13
+        'pickup_secret',  // สแกนรับของที่ร้าน 2026-12-17
+        'pickup_code_attempts',  // สแกนรับของที่ร้าน 2026-12-17
+        'pickup_code_locked_until',  // สแกนรับของที่ร้าน 2026-12-17
+        'pickup_method',  // สแกนรับของที่ร้าน 2026-12-17
+        'pickup_distance_m',  // สแกนรับของที่ร้าน 2026-12-17
+    ];
+
+    /**
+     * ห้ามส่งออกตอน serialize (toArray/toJson) — กุญแจลับใช้เซ็น QR รับของของร้าน
+     *
+     * @var array<int, string>
+     */
+    protected $hidden = [
+        'pickup_secret',
     ];
 
     /**
@@ -249,6 +263,9 @@ class RiderJob extends Model
         'offer_sent_at' => 'datetime',
         'search_started_at' => 'datetime',
         'gps_lost_alerted_at' => 'datetime',
+        'pickup_code_attempts' => 'integer',  // สแกนรับของที่ร้าน
+        'pickup_code_locked_until' => 'datetime',  // สแกนรับของที่ร้าน
+        'pickup_distance_m' => 'integer',  // สแกนรับของที่ร้าน
     ];
 
     /**
@@ -333,6 +350,39 @@ class RiderJob extends Model
         }
 
         return self::handoverEnabledForNewJobs();
+    }
+
+    /**
+     * เปิดบังคับ "สแกนรับของที่ร้าน" อยู่หรือไม่ (rider.pickup_scan_required · อ่านค่าตั้งไม่ได้ = ใช้ค่าเริ่มต้นของระบบ)
+     */
+    public static function pickupScanEnabled(): bool
+    {
+        try {
+            return app(DeliveryFeeCalculator::class)->boolSetting('rider.pickup_scan_required');
+        } catch (\Throwable) {
+            return (bool) (DeliveryFeeCalculator::DEFAULTS['rider.pickup_scan_required'] ?? true);
+        }
+    }
+
+    /**
+     * งานนี้ต้องให้ไรเดอร์สแกน QR/กรอกรหัสของร้านเพื่อรับของหรือไม่ (2026-12-17)
+     *
+     * ต้องสแกนเมื่อ: เปิด rider.pickup_scan_required + งานมีออเดอร์ต้นทาง (ร้านค้า/ตลาดสด) ที่มีร้านแสดง QR ให้ได้
+     * งานที่ไม่มีออเดอร์ต้นทาง = ปุ่ม "รับของแล้ว" แบบเดิม
+     *
+     * เช็ค source_type ก่อนแตะค่าตั้ง/ฐานข้อมูล (งานไม่มีออเดอร์ไม่ต้อง query อะไรเลย)
+     */
+    public function pickupScanRequired(): bool
+    {
+        if (! $this->source_type || ! $this->source_id) {
+            return false;
+        }
+
+        if (! self::pickupScanEnabled()) {
+            return false;
+        }
+
+        return $this->deliverableSource() instanceof Model;
     }
 
     /**
@@ -563,7 +613,7 @@ class RiderJob extends Model
     /**
      * ปุ่มที่ผู้ดูคนนี้กดได้ตอนนี้ (ให้แอปใช้แสดงปุ่ม — การตรวจจริงอยู่ที่ RiderJobService)
      *
-     * @return array<int, string> accept|release|picking_up|picked_up|delivering|deliver|fail
+     * @return array<int, string> accept|release|picking_up|picked_up|pickup_scan|delivering|deliver|fail
      */
     public function allowedActionsFor(?Rider $viewer): array
     {
@@ -604,6 +654,13 @@ class RiderJob extends Model
                 $this->handoverActions(),
                 $buyerConfirmed ? [] : ['fail'],
             ));
+        }
+
+        // สแกนรับของที่ร้าน (2026-12-17): ไม่มีปุ่ม "รับของแล้ว" แบบเดิม → ปุ่ม pickup_scan (POST /rider/jobs/{id}/pickup/scan)
+        if (in_array($this->status, ['accepted', 'picking_up'], true) && $this->pickupScanRequired()) {
+            return $this->status === 'accepted'
+                ? ['picking_up', 'pickup_scan', 'release']
+                : ['pickup_scan', 'release'];
         }
 
         return match ($this->status) {
@@ -1248,6 +1305,14 @@ class RiderJob extends Model
 
         return array_merge($summary, [
             'description' => $this->description,
+            // สแกนรับของที่ร้าน (2026-12-17): required = ปุ่ม "รับของแล้ว" ใช้ไม่ได้ ต้องสแกน QR ของร้าน · method = รับของด้วยวิธีไหน
+            'pickup_scan' => [
+                'required' => in_array($this->status, ['accepted', 'picking_up'], true) && $this->pickupScanRequired(),
+                'method' => $this->pickup_method,
+                'geofence_m' => in_array($this->status, ['accepted', 'picking_up'], true)
+                    ? max(10, (int) app(DeliveryFeeCalculator::class)->intSetting('rider.handover_geofence_m'))
+                    : null,
+            ],
             'customer_live_location' => ($viewer === null || $isMine) ? $this->customerLiveLocation() : null,
             'gps_active' => (bool) $this->gps_active,
             'release_count' => (int) $this->release_count,
