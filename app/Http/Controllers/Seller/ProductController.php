@@ -8,6 +8,7 @@ use App\Models\ProductCategory;
 use App\Models\ProductImage;
 use App\Services\ImageUploadService;
 use App\Services\Pricing\PricingEngine;
+use App\Services\Seller\SellerProductService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -98,14 +99,16 @@ class ProductController extends Controller
         $request->validate([
             'name' => 'required|string|max:255',
             'category_id' => 'required|exists:product_categories,id',
-            'price' => 'required|numeric|min:0',
-            'compare_at_price' => 'nullable|numeric|min:0',
-            'cost_price' => 'nullable|numeric|min:0',
-            'stock_quantity' => 'required|integer|min:0',
+            // 🐛 แก้ 2026-12-18: ใส่เพดานเท่ากับ API แอป (SellerProductService::rules) — เดิมไม่มี max
+            //    ค่าเกินคอลัมน์ decimal(10,2) กลายเป็น SQL error แทนข้อความตรวจฟอร์ม
+            'price' => 'required|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
+            'compare_at_price' => 'nullable|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
+            'cost_price' => 'nullable|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
+            'stock_quantity' => 'required|integer|min:0|max:1000000',
             'description' => 'nullable|string',
             'short_description' => 'nullable|string|max:500',
             'brand' => 'nullable|string|max:100',
-            'weight' => 'nullable|numeric|min:0',
+            'weight' => 'nullable|numeric|min:0|max:999999',
             'dimensions' => 'nullable|string|max:100',
             'sku' => 'nullable|string|unique:products,sku',
             'track_inventory' => 'boolean',
@@ -119,8 +122,10 @@ class ProductController extends Controller
             // Shipping validation
             'shipping_method' => 'nullable|in:free,flat_rate,weight_based,store_default',
             'shipping_fee' => 'nullable|numeric|min:0|max:'.self::MAX_SHIPPING_FEE,
-            'shipping_weight_kg' => 'nullable|numeric|min:0',
-            'free_shipping_min_amount' => 'nullable|numeric|min:0',
+            'shipping_weight_kg' => 'nullable|numeric|min:0|max:99999',
+            'free_shipping_min_amount' => 'nullable|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
+            // ช่อง "ส่งฟรีเมื่อซื้อครบ" ของแบบคิดตามน้ำหนัก — เดิมใช้ค่าโดยไม่ตรวจ
+            'free_shipping_min_amount_weight' => 'nullable|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
         ]);
 
         DB::beginTransaction();
@@ -142,7 +147,8 @@ class ProductController extends Controller
             $product = Product::create([
                 'seller_id' => auth()->id(),
                 // 🏪 (2026-09-25) SELLER-09/18: ผูกร้าน (หน้าร้านแอป/POS ค้นด้วย store_id) + slug ไม่ซ้ำ (ชื่อไทยได้)
-                'store_id' => \App\Models\VendorStore::where('user_id', auth()->id())->orderBy('id')->value('id'),
+                // 🐛 แก้ 2026-12-18: ใช้ "ร้านปัจจุบัน" (แถวล่าสุด) ตัวเดียวกับด่าน has.vendor.store — เดิมผูกกับแถวร้านเก่าสุด
+                'store_id' => \App\Models\VendorStore::currentFor((int) auth()->id())?->id,
                 'category_id' => $request->category_id,
                 'name' => $request->name,
                 'slug' => Product::generateUniqueSlug((string) $request->name),
@@ -274,14 +280,16 @@ class ProductController extends Controller
         $request->validate([
             'name' => 'required|string|max:255',
             'category_id' => 'required|exists:product_categories,id',
-            'price' => 'required|numeric|min:0',
-            'compare_at_price' => 'nullable|numeric|min:0',
-            'cost_price' => 'nullable|numeric|min:0',
-            'stock_quantity' => 'required|integer|min:0',
+            // 🐛 แก้ 2026-12-18: ใส่เพดานเท่ากับ API แอป (SellerProductService::rules) — เดิมไม่มี max
+            //    ค่าเกินคอลัมน์ decimal(10,2) กลายเป็น SQL error แทนข้อความตรวจฟอร์ม
+            'price' => 'required|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
+            'compare_at_price' => 'nullable|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
+            'cost_price' => 'nullable|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
+            'stock_quantity' => 'required|integer|min:0|max:1000000',
             'description' => 'nullable|string',
             'short_description' => 'nullable|string|max:500',
             'brand' => 'nullable|string|max:100',
-            'weight' => 'nullable|numeric|min:0',
+            'weight' => 'nullable|numeric|min:0|max:999999',
             'dimensions' => 'nullable|string|max:100',
             'sku' => 'nullable|string|unique:products,sku,'.$product->id,
             'track_inventory' => 'boolean',
@@ -293,13 +301,42 @@ class ProductController extends Controller
             // Shipping validation
             'shipping_method' => 'nullable|in:free,flat_rate,weight_based,store_default',
             'shipping_fee' => 'nullable|numeric|min:0|max:'.self::MAX_SHIPPING_FEE,
-            'shipping_weight_kg' => 'nullable|numeric|min:0',
-            'free_shipping_min_amount' => 'nullable|numeric|min:0',
+            'shipping_weight_kg' => 'nullable|numeric|min:0|max:99999',
+            'free_shipping_min_amount' => 'nullable|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
+            // ช่อง "ส่งฟรีเมื่อซื้อครบ" ของแบบคิดตามน้ำหนัก — เดิมใช้ค่าโดยไม่ตรวจ
+            'free_shipping_min_amount_weight' => 'nullable|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
+            // สต็อกที่ฟอร์มโหลดมาตอนเปิดหน้า (ช่องซ่อน) — ใช้กันเขียนทับยอดที่ขายไประหว่างแก้ไข
+            'original_stock_quantity' => 'nullable|integer',
         ]);
 
         DB::beginTransaction();
 
         try {
+            // 🐛 แก้ 2026-12-18: กันเขียนทับสต็อก (ผู้ขายเปิดฟอร์มตอนสต็อก 10 → ขายไป 3 → กดบันทึก = สต็อกกลับเป็น 10)
+            //   ฟอร์มส่ง original_stock_quantity มาด้วย:
+            //     - สต็อกที่ส่งมา = ค่าเดิมตอนเปิดหน้า → ผู้ขายไม่ได้แก้สต็อก → ไม่เขียนสต็อกเลย
+            //     - ผู้ขายแก้สต็อก แต่สต็อกจริง (ล็อกแถว) ไม่ตรงกับค่าเดิม → ไม่บันทึก ให้ตรวจใหม่
+            //   ไม่ส่งมา (ฟอร์ม/สคริปต์เก่า) → ทำงานแบบเดิม
+            $stockFields = [
+                'stock_quantity' => $request->stock_quantity,
+                'stock_status' => $request->stock_quantity > 0 ? 'in_stock' : 'out_of_stock',
+            ];
+
+            if ($request->filled('original_stock_quantity')) {
+                $originalStock = (int) $request->original_stock_quantity;
+                $currentStock = (int) Product::whereKey($product->id)->lockForUpdate()->value('stock_quantity');
+
+                if ((int) $request->stock_quantity === $originalStock) {
+                    $stockFields = [];
+                } elseif ($currentStock !== $originalStock) {
+                    DB::rollBack();
+
+                    return back()
+                        ->withInput($request->except(['stock_quantity', 'original_stock_quantity']))
+                        ->with('error', 'สต็อกเปลี่ยนระหว่างที่แก้ไข (ตอนนี้เหลือ '.number_format($currentStock).' ชิ้น) กรุณาตรวจสอบจำนวนสต็อกแล้วบันทึกอีกครั้ง');
+                }
+            }
+
             // Handle main image upload
             if ($request->hasFile('main_image')) {
                 // Delete old image if exists
@@ -316,7 +353,7 @@ class ProductController extends Controller
             }
 
             // Update product
-            $product->update([
+            $product->update(array_merge([
                 'category_id' => $request->category_id,
                 'name' => $request->name,
                 // 🔗 (2026-09-25) SELLER-18: สร้าง slug ใหม่เฉพาะเมื่อเปลี่ยนชื่อ (Str::slug ชื่อไทย = ค่าว่าง → ชน unique)
@@ -329,9 +366,7 @@ class ProductController extends Controller
                 'price' => $request->price,
                 'compare_at_price' => $request->compare_at_price,
                 'cost_price' => $request->cost_price,
-                'stock_quantity' => $request->stock_quantity,
                 'track_inventory' => $request->track_inventory ?? true,
-                'stock_status' => $request->stock_quantity > 0 ? 'in_stock' : 'out_of_stock',
                 'brand' => $request->brand,
                 'weight' => $request->weight,
                 'dimensions' => $request->dimensions,
@@ -344,7 +379,7 @@ class ProductController extends Controller
                 'free_shipping_min_amount' => $request->free_shipping_min_amount
                     ?? $request->free_shipping_min_amount_weight
                     ?? $product->free_shipping_min_amount,
-            ]);
+            ], $stockFields));
 
             // อัปเดตค่าแสดงผล GP ให้ตรงกับอัตราที่แพลตฟอร์มคิดจริง
             $this->syncDisplayedGpRate($product);
@@ -446,15 +481,8 @@ class ProductController extends Controller
             ->where('seller_id', auth()->id())
             ->firstOrFail();
 
-        // Delete all product images
-        if ($product->main_image_url) {
-            $this->imageUploadService->deleteImage($product->main_image_url);
-        }
-
-        foreach ($product->images as $image) {
-            $this->imageUploadService->deleteImage($image->image_url);
-        }
-
+        // 🐛 แก้ 2026-12-18: ไม่ลบไฟล์รูปแล้ว — ลบสินค้าเป็น soft delete ประวัติคำสั่งซื้อ/การกู้คืนยังใช้รูปเดิม
+        //    (ตรงกับ SellerProductService::delete ของแอป) · เดิมลบรูปหลัก+รูปเพิ่มเติมทิ้ง → ออเดอร์เก่ารูปหาย
         $product->delete();
 
         return redirect()->route('seller.products.index')
@@ -509,16 +537,44 @@ class ProductController extends Controller
     public function updateStock(Request $request, $id)
     {
         $request->validate([
-            'stock_quantity' => 'required|integer|min:0',
+            'stock_quantity' => 'required|integer|min:0|max:1000000',
+            // สต็อกที่ผู้ขายเห็นก่อนแก้ (ไม่บังคับ) — ชื่อเดียวกับ API แอป · รับ original_stock_quantity ด้วย
+            'expected_stock_quantity' => 'nullable|integer',
+            'original_stock_quantity' => 'nullable|integer',
         ]);
 
         $product = Product::where('id', $id)
             ->where('seller_id', auth()->id())
             ->firstOrFail();
 
-        $product->stock_quantity = $request->stock_quantity;
-        $product->stock_status = $request->stock_quantity > 0 ? 'in_stock' : 'out_of_stock';
-        $product->save();
+        // 🐛 แก้ 2026-12-18: เขียนสต็อกใต้ล็อกแถว + ตรวจค่าก่อนหน้า (เหมือน SellerProductService::setStock)
+        //    เดิมเขียนทับจาก instance ที่อ่านไว้ก่อน → มีคนซื้อระหว่างผู้ขายแก้สต็อก = ยอดที่ขายไปหายกลับมา (ขายเกิน)
+        $expected = $request->input('expected_stock_quantity', $request->input('original_stock_quantity'));
+        $quantity = (int) $request->stock_quantity;
+
+        $currentStock = DB::transaction(function () use ($product, $quantity, $expected) {
+            $locked = Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
+            $current = (int) $locked->stock_quantity;
+
+            if ($expected !== null && $current !== (int) $expected) {
+                return $current;
+            }
+
+            $locked->stock_quantity = $quantity;
+            $locked->stock_status = $quantity > 0 ? 'in_stock' : 'out_of_stock';
+            $locked->save();
+
+            return null;
+        });
+
+        if ($currentStock !== null) {
+            return response()->json([
+                'success' => false,
+                'code' => 'STOCK_CHANGED',
+                'message' => 'สต็อกเปลี่ยนระหว่างที่แก้ไข กรุณาโหลดหน้าใหม่',
+                'stock_quantity' => $currentStock,
+            ], 409);
+        }
 
         return response()->json([
             'success' => true,
@@ -538,7 +594,7 @@ class ProductController extends Controller
     private function pricingContext(?Product $product): array
     {
         $engine = app(PricingEngine::class);
-        $store = \App\Models\VendorStore::where('user_id', auth()->id())->orderBy('id')->first();
+        $store = \App\Models\VendorStore::currentFor((int) auth()->id());
         $subject = $product ?? (new Product)->forceFill([
             'seller_id' => auth()->id(),
             'store_id' => $store?->id,

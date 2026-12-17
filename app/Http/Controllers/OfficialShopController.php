@@ -147,6 +147,8 @@ class OfficialShopController extends Controller
         ])
             ->officialShop() // ต้องเป็นสินค้าของระบบ
             ->where('slug', $slug)
+            // 🐛 แก้ 2026-12-18: เดิมไม่กรองการมองเห็น → สินค้าปิดขาย/ซ่อน/ถูกบล็อก เปิดจากลิงก์ตรงได้ (แอดมินยังดูตัวอย่างได้)
+            ->viewableBy(auth()->user())
             ->firstOrFail();
 
         // Increment view count

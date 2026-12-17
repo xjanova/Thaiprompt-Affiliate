@@ -21,7 +21,8 @@ class StoreController extends Controller
     public function settings()
     {
         $user = auth()->user();
-        $store = VendorStore::where('user_id', $user->id)->first();
+        // 🐛 แก้ 2026-12-18: ใช้ "ร้านปัจจุบัน" (แถวล่าสุด) ตัวเดียวกับด่าน has.vendor.store
+        $store = VendorStore::currentFor($user);
 
         // ถ้าไม่มี store (ไม่ควรเกิดขึ้นเพราะมี middleware) ให้ redirect ไป onboarding
         if (! $store) {
@@ -38,7 +39,7 @@ class StoreController extends Controller
     public function update(Request $request)
     {
         $user = auth()->user();
-        $store = VendorStore::where('user_id', $user->id)->firstOrFail();
+        $store = VendorStore::currentQuery($user)->firstOrFail();
 
         $validated = $request->validate([
             'store_name' => 'required|string|max:255',
