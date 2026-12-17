@@ -43,6 +43,7 @@ class SocialOAuthController extends Controller
             // เรียกตัวเริ่มล็อกอินเดิมโดยไม่ผ่าน guest middleware และไม่ส่ง query ข้าม flow
             $provider = $request->query('provider');
             $request->query->replace([]);
+            $bridge->markStarting($request);
             $controller = $provider === 'facebook' ? FacebookLoginController::class : GoogleLoginController::class;
             $response = app($controller)->redirect($request);
 

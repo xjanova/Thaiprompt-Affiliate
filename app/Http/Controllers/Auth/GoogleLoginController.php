@@ -59,6 +59,9 @@ class GoogleLoginController extends Controller
      */
     public function redirect(Request $request): RedirectResponse|View
     {
+        // ล็อกอินปกติ → ทิ้ง flow ของ Juntra ที่ค้าง (ไม่งั้น callback เด้งไป Juntra พร้อม access_denied)
+        app(\App\Services\Auth\FreshSocialOAuth::class)->abandonUnlessStarting($request);
+
         $mobileToken = MobileAppLogin::text($request->query('mobile_token'));
         $mobileState = MobileAppLogin::text($request->query('state'));
         $fromApp = $request->has('mobile_token');
