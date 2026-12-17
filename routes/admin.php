@@ -1168,6 +1168,9 @@ Route::prefix('mlm')->name('mlm.')->group(function () {
     Route::prefix('reports')->name('reports.')->group(function () {
         Route::get('/', [MlmReportController::class, 'index'])->name('index');
         Route::get('/dashboard', [MlmReportController::class, 'dashboard'])->name('dashboard');
+        // ตัวดูผังผู้บริหารทั้งระบบบนแดชบอร์ด (JSON)
+        Route::get('/management-tree', [MlmReportController::class, 'managementTree'])->name('management-tree');
+        Route::get('/management-search', [MlmReportController::class, 'managementSearch'])->name('management-search');
         Route::get('/member-growth', [MlmReportController::class, 'memberGrowth'])->name('member-growth');
         Route::get('/commission-trends', [MlmReportController::class, 'commissionTrends'])->name('commission-trends');
         Route::get('/pv-analytics', [MlmReportController::class, 'pvAnalytics'])->name('pv-analytics');

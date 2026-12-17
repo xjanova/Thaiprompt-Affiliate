@@ -451,14 +451,17 @@ return [
             'order' => 30,
             'permissions' => [],
             'submenu' => [
-                ['label' => '📊 Dashboard', 'route' => 'admin.mlm.reports.dashboard', 'icon' => 'fas fa-chart-pie'],
+                ['label' => '📊 Dashboard', 'route' => 'admin.mlm.reports.dashboard', 'icon' => 'fas fa-chart-pie', 'description' => 'ระดับสมาชิก · ผังผู้บริโภค (PV) · ผังผู้บริหาร (GP)'],
+                // CEO / คีย์แมน = ตำแหน่งที่แอดมินแต่งตั้ง (ตั้งในหน้าแบ่งค่า GP) — ให้หาเจอจากกลุ่ม MLM ด้วย
+                ['label' => '👑 CEO · คีย์แมน · แบ่ง GP', 'route' => 'admin.pricing.gp-split', 'icon' => 'fas fa-user-tie', 'description' => 'ตั้ง CEO · คีย์แมน · รากกลางผังผู้บริหาร · % ต่อชั้น'],
                 ['label' => '👥 สมาชิก MLM', 'route' => 'admin.mlm.members.index', 'icon' => 'fas fa-users-cog'],
                 ['label' => '📋 แผน MLM', 'route' => 'admin.mlm.plans.index', 'icon' => 'fas fa-layer-group'],
                 ['label' => '💰 คอมมิชชั่น', 'route' => 'admin.mlm.commissions.index', 'icon' => 'fas fa-money-bill-wave'],
                 ['label' => '🏷️ Product PV', 'route' => 'admin.mlm.product-pv.index', 'icon' => 'fas fa-tags'],
                 ['label' => '📈 รายงาน', 'route' => 'admin.mlm.reports.index', 'icon' => 'fas fa-chart-line'],
-                ['label' => '🌳 ผังสายงาน (Genealogy)', 'route' => 'admin.mlm.genealogy.index', 'icon' => 'fas fa-project-diagram'],
-                ['label' => '🏅 ระดับสมาชิก (Ranks)', 'route' => 'admin.ranks.index', 'icon' => 'fas fa-medal'],
+                ['label' => '🌳 ผังผู้บริโภค (Genealogy)', 'route' => 'admin.mlm.genealogy.index', 'icon' => 'fas fa-project-diagram', 'description' => 'ผังคอม PV รายคน — ผังผู้บริหารดูที่ Dashboard'],
+                // ชื่อเดิม "ระดับสมาชิก" ชนกับระดับใหม่ (ผู้บริโภค/นักธุรกิจ/คีย์แมน/CEO) → เรียกว่า "ยศ"
+                ['label' => '🏅 ยศสมาชิก (Ranks)', 'route' => 'admin.ranks.index', 'icon' => 'fas fa-medal'],
                 ['label' => '🎯 ผู้มุ่งหวัง (Prospects)', 'route' => 'admin.mlm-prospects.index', 'icon' => 'fas fa-user-plus'],
                 ['label' => '🧮 เครื่องคิดเลข MLM', 'route' => 'admin.mlm.calculator', 'icon' => 'fas fa-calculator'],
                 ['label' => '💡 ตัวอย่าง Placement', 'route' => 'admin.mlm.placement-examples', 'icon' => 'fas fa-lightbulb'],

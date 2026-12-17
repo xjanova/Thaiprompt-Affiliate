@@ -30,27 +30,31 @@ class MlmMemberController extends Controller
         $query = MlmMember::with(['user', 'plan', 'unilevelSponsor.user'])
             ->orderBy('created_at', 'desc');
 
-        // Filters
-        if ($request->has('plan_id')) {
-            $query->where('mlm_plan_id', $request->plan_id);
+        // ตัวกรอง (2026-12-18: เลิกกรองตามแผน — ระบบใช้แผนเดียว · เพิ่มกรองประเภทสมาชิก ผู้บริโภค/นักธุรกิจ)
+        $type = (string) $request->query('member_type', '');
+        if ($type === MlmMember::TYPE_BUSINESS) {
+            $query->where('member_type', MlmMember::TYPE_BUSINESS);
+        } elseif ($type === MlmMember::TYPE_CONSUMER) {
+            // แถวเก่าที่ยังไม่มีค่า = ผู้บริโภค (เหมือน MlmMember::isBusiness)
+            $query->where(fn ($q) => $q->whereNull('member_type')->orWhere('member_type', '!=', MlmMember::TYPE_BUSINESS));
         }
 
-        if ($request->has('status')) {
+        if ($request->filled('status')) {
             $query->where('status', $request->status);
         }
 
-        if ($request->has('search')) {
-            $search = $request->search;
-            $query->whereHas('user', function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%");
-            })->orWhere('member_code', 'like', "%{$search}%");
+        if ($request->filled('search')) {
+            $like = '%'.addcslashes((string) $request->search, '%_\\').'%';
+            // ครอบวงเล็บ — เดิม orWhere ลอยอยู่นอกกลุ่ม ทำให้ค้นด้วยรหัสแล้วตัวกรองสถานะ/ประเภทหลุด
+            $query->where(function ($w) use ($like) {
+                $w->whereHas('user', fn ($q) => $q->where('name', 'like', $like)->orWhere('email', 'like', $like))
+                    ->orWhere('member_code', 'like', $like);
+            });
         }
 
-        $members = $query->paginate(50);
-        $plans = MlmPlan::all();
+        $members = $query->paginate(50)->withQueryString();
 
-        return view('admin.mlm.members.index', compact('members', 'plans'));
+        return view('admin.mlm.members.index', compact('members'));
     }
 
     public function show(MlmMember $member)
