@@ -45,6 +45,8 @@ use Illuminate\Support\Facades\Storage;
  *   3. ผู้ซื้อกด "ได้รับของแล้ว" ระหว่างทางสำรอง (รอผู้รับ/วางของแล้ว) → ปิดทันที (method buyer_confirm)
  *      ผู้ซื้อสแกน QR/กรอกรหัสของไรเดอร์ระหว่างไรเดอร์รอผู้รับ → ปิดทันทีเช่นกัน (method qr/code — รอบแก้ 2)
  *      ผู้ซื้อยืนยันแล้วแต่ไรเดอร์ยืนยันไม่ได้ → ปลดอัตโนมัติหลัง rider.handover_buyer_confirmed_release_minutes (รอบแก้ 2)
+ *      ไรเดอร์สแกนยืนยันแล้วแต่ผู้ซื้อไม่สแกนกลับ → ปลดอัตโนมัติหลัง rider.handover_rider_confirmed_release_minutes
+ *      ถ้าผู้ซื้อไม่ร้องเรียนก่อน (2026-12-17 — เดิมงานเก็บเงินปลายทางค้างจนแอดมินปล่อยเอง)
  *   4. ร้องเรียน → ไรเดอร์ถูกปล่อย (งาน awaiting_release) → แอดมินตัดสิน: ปล่อยเงิน หรือคืนเงินผู้ซื้อเต็มจำนวน
  *
  * รอบแก้ 2: ระหว่างเงินพักรอตัดสิน (วางของแล้ว/ร้องเรียน/ผู้ซื้อยืนยันแล้ว) การยกเลิก/คืนเงินทางปกติถูกปฏิเสธ
@@ -492,18 +494,55 @@ class HandoverService
             }
 
             $locked->status = DeliveryHandover::STATUS_RIDER_CONFIRMED;
+            // (2026-12-17) ไรเดอร์สแกน QR/รหัสของผู้ซื้อในรัศมีจุดส่งแล้ว แต่ผู้ซื้อไม่สแกนกลับ (ปิดแอปเข้าบ้านไปแล้ว)
+            // → ปลดเงินอัตโนมัติเมื่อครบเวลา ถ้าผู้ซื้อไม่ร้องเรียน (rider:handover-release) — เดิมไม่มีทางปลด
+            // งานเก็บเงินปลายทางค้างจนแอดมินมาปล่อยเอง (ไรเดอร์ถ่ายรูปวางของไม่ได้)
+            $locked->auto_release_at = now()->addMinutes($this->riderConfirmedReleaseMinutes());
             $locked->save();
 
-            return false;
+            return null;
         });
 
         $job->refresh()->unsetRelation('handover');
 
-        if ($completed) {
+        if ($completed === true) {
             $this->afterCompleted($job);
+        } elseif ($completed === null) {
+            $this->notifyBuyerRiderConfirmed($job);
         }
 
         return $this->riderPayload($rider, $job);
+    }
+
+    /**
+     * แจ้งผู้ซื้อว่าไรเดอร์สแกนยืนยันแล้ว — สแกน QR ของไรเดอร์เพื่อปิดงาน หรือแจ้งปัญหาก่อนระบบปลดเงินอัตโนมัติ
+     * (เรียกหลัง commit เท่านั้น · ไม่ throw)
+     */
+    private function notifyBuyerRiderConfirmed(RiderJob $job): void
+    {
+        try {
+            $buyerId = $this->buyerUserIdFor($job);
+            $releaseAt = DeliveryHandover::where('rider_job_id', $job->id)->value('auto_release_at');
+            if (! $buyerId) {
+                return;
+            }
+
+            $at = $releaseAt ? Carbon::parse($releaseAt)->format('H:i') : null;
+
+            $this->notifier->notifyUsers(
+                [$buyerId],
+                'handover_rider_confirmed',
+                'ไรเดอร์ส่งของและสแกนยืนยันแล้ว',
+                'สแกน QR บนจอไรเดอร์เพื่อยืนยันรับของ'
+                    .($at ? " ถ้าไม่ได้สแกน ระบบจะโอนเงินให้ร้านและไรเดอร์อัตโนมัติเวลา {$at} น." : '')
+                    .' ถ้าไม่ได้รับของ กรุณากดแจ้งปัญหาก่อนเวลานั้น',
+                $this->pushData($job, 'buyer', ['screen' => 'order-handover']),
+                null,
+                'high',
+            );
+        } catch (\Throwable $e) {
+            Log::warning('Handover: notify buyer rider-confirmed failed', ['job_id' => $job->id, 'error' => $e->getMessage()]);
+        }
     }
 
     /**
@@ -665,6 +704,8 @@ class HandoverService
      *   2. รอบแก้ 2 (B3): ผู้ซื้อยืนยันรับของแล้ว (buyer_confirmed) แต่ไรเดอร์ไม่ได้ยืนยันจนครบเวลา
      *      (rider.handover_buyer_confirmed_release_minutes) → completed (method เดิม qr/code) — ผู้ซื้อยืนยันรับของแล้ว
      *      ค่าส่งไรเดอร์ไม่ควรขึ้นกับมือถือไรเดอร์
+     *   3. (2026-12-17) ไรเดอร์สแกน QR/รหัสของผู้ซื้อในรัศมีจุดส่งแล้ว (rider_confirmed) แต่ผู้ซื้อไม่สแกนกลับ
+     *      และไม่ร้องเรียนจนครบ rider.handover_rider_confirmed_release_minutes → completed (method เดิม qr/code)
      *
      * รอบแก้ 2 (B5): ตรวจซ้ำหลังล็อกแถวงาน + ล็อกแถวออเดอร์ — ออเดอร์ถูกยกเลิก/คืนเงินไปแล้ว = ห้ามจ่ายไรเดอร์
      * → ปิดงานเป็นส่งไม่สำเร็จ + ปิดเรื่องการส่งมอบ (closeLockedForClosedSource) แล้วแจ้งไรเดอร์/แอดมิน
@@ -697,12 +738,28 @@ class HandoverService
             ->limit($limit)
             ->pluck('rider_job_id');
 
+        // (2026-12-17) ไรเดอร์สแกนยืนยันในรัศมีจุดส่งแล้ว แต่ผู้ซื้อไม่สแกนกลับจนครบเวลา และไม่ร้องเรียน
+        $riderConfirmedIds = DeliveryHandover::query()
+            ->where('status', DeliveryHandover::STATUS_RIDER_CONFIRMED)
+            ->whereNotNull('rider_confirmed_at')
+            ->whereNull('buyer_confirmed_at')
+            ->whereNull('disputed_at')
+            ->whereNotNull('auto_release_at')
+            ->where('auto_release_at', '<=', now())
+            ->whereIn('rider_job_id', RiderJob::query()->whereIn('status', self::JOB_HANDOVER_STATUSES)->select('id'))
+            ->orderBy('auto_release_at')
+            ->limit($limit)
+            ->pluck('rider_job_id');
+
         $candidates = [];
         foreach ($fallbackIds as $jobId) {
             $candidates[] = [(int) $jobId, 'fallback'];
         }
         foreach ($buyerConfirmedIds as $jobId) {
             $candidates[] = [(int) $jobId, 'buyer_confirmed'];
+        }
+        foreach ($riderConfirmedIds as $jobId) {
+            $candidates[] = [(int) $jobId, 'rider_confirmed'];
         }
 
         $released = 0;
@@ -734,7 +791,8 @@ class HandoverService
                     if ($mode === 'fallback') {
                         $this->completeLocked($lockedJob, $locked, 'fallback', DeliveryHandover::STATUS_RELEASED);
                     } else {
-                        // ไรเดอร์ไม่ได้ยืนยัน → ไม่มีพิกัดตอนส่ง (completeHandoverLocked รับค่าว่างได้)
+                        // buyer_confirmed: ไรเดอร์ไม่ได้ยืนยัน → ไม่มีพิกัดตอนส่ง (completeHandoverLocked รับค่าว่างได้)
+                        // rider_confirmed: ใช้พิกัดตอนไรเดอร์สแกน (completeLocked อ่านจาก rider_confirm_*)
                         $this->completeLocked($lockedJob, $locked, $locked->method === 'code' ? 'code' : 'qr');
                     }
 
@@ -774,10 +832,26 @@ class HandoverService
                 && $lockedJob->status === RiderJob::STATUS_AWAITING_RELEASE;
         }
 
+        if ($mode === 'rider_confirmed') {
+            return $locked->status === DeliveryHandover::STATUS_RIDER_CONFIRMED
+                && $locked->rider_confirmed_at !== null
+                && $locked->buyer_confirmed_at === null
+                && in_array($lockedJob->status, self::JOB_HANDOVER_STATUSES, true);
+        }
+
         return $locked->status === DeliveryHandover::STATUS_BUYER_CONFIRMED
             && $locked->buyer_confirmed_at !== null
             && $locked->rider_confirmed_at === null
             && in_array($lockedJob->status, self::JOB_HANDOVER_STATUSES, true);
+    }
+
+    /**
+     * ไรเดอร์สแกนยืนยันแล้วแต่ผู้ซื้อไม่สแกนกลับ → ปลดเงินอัตโนมัติหลังกี่นาที (ผู้ซื้อร้องเรียนได้ก่อนเวลานี้)
+     * (rider.handover_rider_confirmed_release_minutes ค่าเริ่มต้น 60 · ขั้นต่ำ 10)
+     */
+    public function riderConfirmedReleaseMinutes(): int
+    {
+        return max(10, $this->config->intSetting('rider.handover_rider_confirmed_release_minutes'));
     }
 
     /**

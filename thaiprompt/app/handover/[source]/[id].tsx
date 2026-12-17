@@ -874,6 +874,12 @@ export default function BuyerHandoverScreen() {
                   <Text style={[typography.bodySm, styles.centerText, { color: colors.textMuted }]}>
                     ขั้นสุดท้าย: สแกน QR บนจอของไรเดอร์ เพื่อยืนยันว่าได้รับของแล้ว
                   </Text>
+                  {/* ไรเดอร์ยืนยันฝั่งเดียว → server ปลดเงินอัตโนมัติเมื่อครบเวลา ถ้าไม่ร้องเรียน (2026-12-17) */}
+                  {!!h.auto_release_at && (
+                    <Text style={[typography.caption, styles.centerText, { color: colors.textMuted }]}>
+                      ถ้าไม่ได้สแกน ระบบจะโอนเงินให้ร้านและไรเดอร์อัตโนมัติ {formatThaiDateTime(h.auto_release_at)} ถ้าไม่ได้รับของ กดแจ้งปัญหาก่อนเวลานั้น
+                    </Text>
+                  )}
                 </View>
               ) : (
                 <>

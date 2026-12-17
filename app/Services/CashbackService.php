@@ -134,9 +134,10 @@ class CashbackService
             return null;
         }
 
-        // For COD orders, don't process cashback until admin approves
-        // This will be handled separately when admin confirms receipt
-        if ($order->payment_method === 'cod' && $order->status !== 'delivered') {
+        // เก็บเงินปลายทาง: จ่ายเงินคืนหลังของถึงมือผู้ซื้อแล้ว (delivered หรือ completed)
+        // 🐛 (2026-12-17) เดิมรับเฉพาะ delivered — ไรเดอร์นำส่งเงิน COD ช้า (ยอดวอลเลตไม่พอ) แล้วผู้ซื้อกด
+        //    "ได้รับสินค้า" ไปก่อน (completed) → พอเงินเข้า (paid) ด่านนี้ข้ามเงินคืนถาวร ไม่มีใครลองใหม่
+        if ($order->payment_method === 'cod' && ! in_array($order->status, ['delivered', 'completed'], true)) {
             Log::info('COD order not delivered yet, skipping cashback', ['order_id' => $order->id]);
 
             return null;
