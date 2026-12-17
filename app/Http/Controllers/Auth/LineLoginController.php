@@ -60,6 +60,19 @@ class LineLoginController extends Controller
                 ->with('error', 'LINE Login is not configured. Please contact administrator.');
         }
 
+        // 🧹 ล้างค่า LINE ที่ค้างจากรอบก่อน (เช่น สมัครไม่ผ่านแล้วกดใหม่)
+        // ไม่งั้น LINE ID / ref / ปลายทาง / โหมดเชื่อมบัญชีของรอบเก่าจะติดมากับรอบนี้
+        Session::forget([
+            'line_temp_profile',
+            'line_login_referral',
+            'line_login_redirect',
+            'line_login_origin',
+            'line_mobile_token',
+            'line_mobile_state',
+            'line_link_state',
+            'line_link_mode',
+        ]);
+
         // Generate and store state for CSRF protection
         $state = Str::random(40);
         Session::put('line_login_state', $state);

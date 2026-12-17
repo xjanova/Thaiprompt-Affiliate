@@ -459,9 +459,9 @@ class RegisterController extends Controller
             return $url ?: null;
         }
 
-        // สมัครปกติ → ส่งไปเพิ่มเพื่อน LINE Thaiprompt OA
-        $url = config('services.line.thaiprompt_add_friend_url');
-
-        return $url ?: null;
+        // สมัครปกติ → เข้าแดชบอร์ดทันที (2026-12-17)
+        // การเพิ่มเพื่อน OA ทำบนหน้ายินยอมของ LINE Login แล้ว (bot_prompt) ไม่ต้องพาออกนอกเว็บอีก
+        // เดิมพาไป LINE_THAIPROMPT_ADD_FRIEND_URL (@thaiprompt) ซึ่งบน LINE ตอบ 404 — ผู้ใช้ค้างนอกเว็บ ไม่ถึงแดชบอร์ด
+        return null;
     }
 }
