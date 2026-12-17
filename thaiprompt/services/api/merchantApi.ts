@@ -21,7 +21,8 @@ export type SellerOrderFilter =
   /** มีข้อความจากลูกค้าที่ร้านยังไม่อ่าน */
   | 'unread_chat';
 
-export type SellerOrderAction = 'confirm' | 'request_rider' | 'ship' | 'deliver' | 'cancel';
+/** pickup_ready = แจ้งลูกค้าว่าพร้อมให้รับ · pickup_complete = ลูกค้ามารับแล้ว (ส่ง code) */
+export type SellerOrderAction = 'confirm' | 'request_rider' | 'ship' | 'deliver' | 'cancel' | 'pickup_ready' | 'pickup_complete';
 
 export interface SellerSummary {
   /** null = บัญชีแอดมินที่ยังไม่มีร้าน */
@@ -85,7 +86,7 @@ export interface SellerOrderListItem {
   payment_status: string;
   payment_method: string;
   payment_method_label: string;
-  delivery_method: 'parcel' | 'rider' | null;
+  delivery_method: 'parcel' | 'rider' | 'pickup' | null;
   customer_name: string;
   /** ตรา "ผ่านการอบรม" ของผู้ซื้อ (ห้องเรียน) ค่าดิบ — คีย์แบนคู่กับ customer_name · server รุ่นเก่าไม่ส่ง */
   customer_training_badge?: unknown;
@@ -113,7 +114,7 @@ export interface SellerOrderDetail {
     payment_method: string;
     payment_method_label?: string;
     payment_status_label?: string;
-    delivery_method: 'parcel' | 'rider' | null;
+    delivery_method: 'parcel' | 'rider' | 'pickup' | null;
     /** มีสินค้าหลายร้าน — แสดงเฉพาะของร้านนี้ */
     is_multi_seller?: boolean;
     note: string | null;
@@ -193,6 +194,8 @@ export interface SellerOrderDetail {
     location: string | null;
     tracked_at: string;
   }>;
+  /** รับที่ร้าน (ค่าดิบ — ใช้ normalizeSellerPickup ก่อน · ไม่มีรหัสลูกค้า) · null/ไม่มี = ไม่ใช่รับที่ร้าน */
+  pickup?: unknown;
   allowed_actions: SellerOrderAction[];
   /** แชทกับลูกค้า — unread = ข้อความลูกค้าที่ร้านยังไม่อ่าน · can_send=false เมื่อออเดอร์ยกเลิก/คืนเงิน */
   chat?: { unread: number; can_send: boolean; last_message_at: string | null };
@@ -209,6 +212,11 @@ export interface SellerOrderActionBody {
   estimated_delivery_at?: string;
   /** cancel (บังคับ) */
   reason?: string;
+  /**
+   * pickup_complete (บังคับ) — ข้อความดิบจากการสแกน QR (tp-pickup:...) หรือรหัส 6 หลักที่พิมพ์
+   * ผิด = 422 PICKUP_CODE_INVALID (data.attempts_left) · ผิดเกินกำหนด = 429 PICKUP_CODE_INVALID (ล็อก 10 นาที)
+   */
+  code?: string;
 }
 
 export interface ShippingProvider {

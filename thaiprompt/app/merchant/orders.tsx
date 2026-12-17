@@ -43,6 +43,7 @@ const PER_PAGE = 20;
 const OrderRow: React.FC<{ order: SellerOrderListItem; openChat?: boolean }> = ({ order, openChat = false }) => {
   const { colors } = useTheme();
   const isRider = order.delivery_method === 'rider';
+  const isPickup = order.delivery_method === 'pickup';
   const unread = toNumber(order.unread_messages);
   return (
     <Card3D
@@ -95,9 +96,9 @@ const OrderRow: React.FC<{ order: SellerOrderListItem; openChat?: boolean }> = (
       </View>
 
       <View style={[styles.rowBottom, { backgroundColor: colors.inset }]}>
-        <Icon name={isRider ? 'moped' : 'package'} size={16} color={colors.textMuted} />
+        <Icon name={isPickup ? 'storefront' : isRider ? 'moped' : 'package'} size={16} color={colors.textMuted} />
         <Text numberOfLines={2} style={[typography.caption, styles.flex, { color: colors.textMuted }]}>
-          {isRider ? 'ไรเดอร์' : 'พัสดุ'} · {order.payment_method_label}
+          {isPickup ? 'รับที่ร้าน' : isRider ? 'ไรเดอร์' : 'พัสดุ'} · {order.payment_method_label}
         </Text>
         <View style={styles.amounts}>
           <PriceText amount={order.seller_total} size="md" tone="gold" />

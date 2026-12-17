@@ -78,6 +78,7 @@ import {
   RiderRouteBlock,
   type RiderQuoteView,
 } from '@/components/checkout/RiderDeliveryPanel';
+import { PickupPointBlock } from '@/components/shop/PickupPointBlock';
 import { getFavoriteRiders, DEFAULT_LOCK_MIN_HEARTS } from '@/services/api/riderSocialApi';
 import type { PersonCard } from '@/services/api/handoverApi';
 import type { CartRiderQuote } from '@/services/api/shopApi';
@@ -123,6 +124,12 @@ const PAYMENT_LABEL: Record<CheckoutPaymentMethod, string> = {
   promptpay: 'พร้อมเพย์',
   cod: 'เก็บเงินปลายทาง',
   tpix: 'เหรียญ TPIX',
+};
+
+const DELIVERY_LABEL: Record<DeliveryMethod, string> = {
+  parcel: 'พัสดุ',
+  rider: 'ไรเดอร์',
+  pickup: 'รับที่ร้าน',
 };
 
 // =====================================================
@@ -206,6 +213,8 @@ export default function CheckoutScreen() {
   const [couponError, setCouponError] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
+  /** ที่อยู่ที่ส่งไปให้ server — รับที่ร้านไม่ใช้ที่อยู่ */
+  const shipAddressId = delivery === 'pickup' ? null : selectedAddressId;
 
   const [quote, setQuote] = useState<Cart | null>(null);
   /** กุญแจชุดตัวเลือก (ที่อยู่ · วิธีส่ง · คูปอง) ที่ได้ยอดบนจอมา — ไม่ตรงกับตัวเลือกปัจจุบัน = ยอดเก่า */
@@ -298,10 +307,12 @@ export default function CheckoutScreen() {
   const fetchQuote = useCallback(async () => {
     if (!isAuthenticated) return;
     const requestId = ++quoteReqRef.current;
-    const key = quoteParamsKey({ addressId: selectedAddressId, delivery, coupon: appliedCoupon });
+    // รับที่ร้าน = ไม่ใช้ที่อยู่ (ไม่ส่ง address_id · เปลี่ยนที่อยู่ไม่ต้องขอยอดใหม่)
+    const addressId = shipAddressId;
+    const key = quoteParamsKey({ addressId, delivery, coupon: appliedCoupon });
     setQuoteLoading(true);
     const res = await getCart({
-      ...(selectedAddressId ? { address_id: selectedAddressId } : {}),
+      ...(addressId ? { address_id: addressId } : {}),
       delivery_method: delivery,
       ...(appliedCoupon ? { coupon_code: appliedCoupon } : {}),
     });
@@ -317,7 +328,7 @@ export default function CheckoutScreen() {
       // ยอดบนจอยังเป็นของรอบก่อน → ปุ่มสั่งซื้อถูกล็อกจนคำนวณใหม่สำเร็จ (ห้ามยืนยันด้วยยอดเก่า)
       setQuoteError(res.message || 'คำนวณยอดไม่สำเร็จ ลองใหม่อีกครั้งนะ');
     }
-  }, [isAuthenticated, selectedAddressId, delivery, appliedCoupon]);
+  }, [isAuthenticated, shipAddressId, delivery, appliedCoupon]);
 
   useEffect(() => {
     loadAddresses();
@@ -362,11 +373,24 @@ export default function CheckoutScreen() {
     return { available, fee, minutes, distance, reason, parcelFee };
   }, [quote]);
 
+  /** รับที่ร้าน — server รุ่นเก่าไม่ส่ง summary.pickup_available = ใช้ไม่ได้ (ซ่อนตัวเลือก) */
+  const pickupInfo = useMemo(() => {
+    const stores = quote?.stores ?? [];
+    const available = !!quote?.summary.pickup_available;
+    const supported = available || !!quote?.summary.pickup_supported;
+    const reason = stores.find((s) => !s.pickup.available && s.pickup.reason)?.pickup.reason ?? null;
+    return { available, supported, reason };
+  }, [quote]);
+
   useEffect(() => {
     if (!quote || quoteLoading || step !== 'form') return;
     if (delivery === 'rider' && !quote.summary.rider_available) {
       setDelivery('parcel');
       setNotice(`ส่งด้วยไรเดอร์ไม่ได้ (${riderInfo.reason || 'ร้านหรือที่อยู่ยังไม่พร้อม'}) เปลี่ยนเป็นส่งพัสดุให้แล้ว`);
+    }
+    if (delivery === 'pickup' && !quote.summary.pickup_available) {
+      setDelivery('parcel');
+      setNotice(`รับที่ร้านไม่ได้ (${pickupInfo.reason || 'ร้านยังไม่เปิดให้มารับเอง'}) เปลี่ยนเป็นส่งพัสดุให้แล้ว`);
     }
     // ไม่มีเก็บเงินปลายทางแล้ว (2026-12-17) — ค่าเก่าที่ค้างอยู่ → กลับไปจ่ายด้วยกระเป๋าเงิน
     if (payment === 'cod') {
@@ -377,7 +401,7 @@ export default function CheckoutScreen() {
       setCouponError(quote.coupon_error.message || 'คูปองนี้ใช้ไม่ได้แล้ว');
       setAppliedCoupon(null);
     }
-  }, [quote, quoteLoading, step, delivery, payment, appliedCoupon, riderInfo.reason]);
+  }, [quote, quoteLoading, step, delivery, payment, appliedCoupon, riderInfo.reason, pickupInfo.reason]);
 
   useEffect(() => {
     if (payment === 'promptpay' && promptpayEnabled === false) {
@@ -454,7 +478,7 @@ export default function CheckoutScreen() {
     }
     setCouponError(null);
     const res = await applyCartPromo(code, {
-      ...(selectedAddressId ? { address_id: selectedAddressId } : {}),
+      ...(shipAddressId ? { address_id: shipAddressId } : {}),
       delivery_method: delivery,
     });
     if (!mountedRef.current) return;
@@ -463,7 +487,7 @@ export default function CheckoutScreen() {
       const cart = normalizeCart(res.data);
       quoteReqRef.current += 1; // ทิ้งผลคำนวณเก่าที่ยังค้าง
       setQuote(cart);
-      setQuoteKey(quoteParamsKey({ addressId: selectedAddressId, delivery, coupon: code }));
+      setQuoteKey(quoteParamsKey({ addressId: shipAddressId, delivery, coupon: code }));
       setQuoteError(null);
       setQuoteLoading(false);
       setAppliedCoupon(code);
@@ -487,7 +511,8 @@ export default function CheckoutScreen() {
   const grandTotal = quote?.summary.grand_total ?? 0;
   const availableItems = (quote?.items ?? []).filter((i) => i.is_available);
   /** มีสินค้าที่ต้องจัดส่ง (ไม่ใช่สินค้าดิจิทัลล้วน) → ต้องมีที่อยู่ที่ผู้ซื้อเห็นและเลือกแล้ว */
-  const needsShippingAddress = (quote?.stores ?? []).some((store) => store.has_physical === true);
+  //    รับที่ร้าน = ผู้ซื้อมารับเอง ไม่ต้องมีที่อยู่
+  const needsShippingAddress = delivery !== 'pickup' && (quote?.stores ?? []).some((store) => store.has_physical === true);
   const walletShort = payment === 'wallet' && walletBalance !== null && walletBalance < grandTotal;
 
   // 🪙 ยอดเหรียญโดยประมาณของยอดชำระ (รายการราคาเหรียญคงที่ไม่แปลงจากบาท) — ยอดจริงออกหลังกดสั่งซื้อ
@@ -500,7 +525,7 @@ export default function CheckoutScreen() {
     loading: quoteLoading,
     error: quoteError,
     quoteKey,
-    currentKey: quoteParamsKey({ addressId: selectedAddressId, delivery, coupon: appliedCoupon }),
+    currentKey: quoteParamsKey({ addressId: shipAddressId, delivery, coupon: appliedCoupon }),
   });
   const quoteUsable = canConfirmWithQuote(quoteState);
   /** ค่าล่าสุดสำหรับเช็คซ้ำตอนกดยืนยันในกล่องถาม (กล่องเปิดค้างแล้วยอดเปลี่ยน = ไม่สั่ง) */
@@ -510,7 +535,7 @@ export default function CheckoutScreen() {
   /** ชุดข้อมูลที่กดสั่ง — เปลี่ยน = คีย์ใหม่ (ไม่เปลี่ยน = ใช้คีย์เดิมตอนลองใหม่ กันสั่งซ้ำ) */
   const lockRiderId = delivery === 'rider' && preferredRiderId ? preferredRiderId : null;
   const signature = JSON.stringify({
-    a: selectedAddressId,
+    a: shipAddressId,
     d: delivery,
     p: payment,
     c: appliedCoupon,
@@ -597,6 +622,11 @@ export default function CheckoutScreen() {
         Alert.alert('ไม่รับชำระเงินปลายทาง', res.message || 'ระบบไม่รับชำระเงินปลายทาง กรุณาเติมเงินเข้ากระเป๋าแล้วชำระด้วยกระเป๋าเงิน');
         fetchQuote();
         return;
+      case 'STORE_PICKUP_NOT_AVAILABLE':
+        // ร้านปิดรับที่ร้านระหว่างเปิดหน้าค้าง → กลับไปส่งพัสดุ ให้ผู้ซื้อตรวจยอดใหม่แล้วยืนยันเอง
+        setDelivery('parcel');
+        Alert.alert('รับที่ร้านไม่ได้', `${res.message || 'ร้านยังไม่เปิดให้มารับเอง'}\nเปลี่ยนเป็นส่งพัสดุให้แล้ว ตรวจยอดและที่อยู่แล้วกดยืนยันอีกครั้งนะ`);
+        return;
       case 'RIDER_NOT_AVAILABLE':
       case 'PAYMENT_METHOD_UNAVAILABLE':
         Alert.alert('เปลี่ยนตัวเลือกก่อนนะ', res.message);
@@ -666,7 +696,7 @@ export default function CheckoutScreen() {
       {
         payment_method: payment,
         delivery_method: delivery,
-        ...(selectedAddressId ? { address_id: selectedAddressId } : {}),
+        ...(shipAddressId ? { address_id: shipAddressId } : {}),
         ...(appliedCoupon ? { coupon_code: appliedCoupon } : {}),
         ...(note.trim() ? { note: note.trim() } : {}),
         ...(lockRiderId ? { preferred_rider_id: lockRiderId } : {}),
@@ -767,7 +797,8 @@ export default function CheckoutScreen() {
       `ยอดชำระ ${formatBaht(grandTotal, { decimals: 2 })}`,
       payment === 'tpix' && tpixEstimate !== null ? `ประมาณ ${formatTpix(tpixEstimate)} TPIX` : '',
       `จ่ายด้วย: ${PAYMENT_LABEL[payment]}`,
-      `จัดส่ง: ${delivery === 'rider' ? 'ไรเดอร์' : 'พัสดุ'}`,
+      `จัดส่ง: ${DELIVERY_LABEL[delivery]}`,
+      delivery === 'pickup' ? 'ไปรับของที่ร้านเอง เมื่อร้านแจ้งว่าพร้อม แสดง QR ในหน้าคำสั่งซื้อให้ร้านสแกน' : '',
       quote.stores.length > 1 ? `แยกเป็น ${quote.stores.length} คำสั่งซื้อตามร้าน` : '',
       payment === 'wallet' ? 'ระบบจะตัดเงินจากกระเป๋าทันที' : '',
       payment === 'tpix'
@@ -974,7 +1005,9 @@ export default function CheckoutScreen() {
           ? 'ยังออกยอดเหรียญ TPIX ไม่สำเร็จ เปิดหน้าคำสั่งซื้อแล้วกดชำระใหม่ได้เลย (ด้วยเหรียญ TPIX หรือวิธีอื่น)'
           : delivery === 'rider'
             ? 'ร้านได้รับคำสั่งซื้อแล้ว เงินของคุณพักไว้ที่ระบบ เมื่อไรเดอร์มาถึง เปิดหน้าคำสั่งซื้อแล้วสแกน QR ใส่กันเพื่อรับของ'
-            : 'ร้านได้รับคำสั่งซื้อแล้ว ติดตามสถานะได้ที่หน้าคำสั่งซื้อ';
+            : delivery === 'pickup'
+              ? 'ร้านได้รับคำสั่งซื้อแล้ว รอแจ้งเตือน "พร้อมให้รับ" แล้วไปที่ร้าน เปิดหน้าคำสั่งซื้อให้ร้านสแกน QR หรือบอกรหัส 6 หลัก'
+              : 'ร้านได้รับคำสั่งซื้อแล้ว ติดตามสถานะได้ที่หน้าคำสั่งซื้อ';
     return (
       <Screen title="สั่งซื้อสำเร็จ" onBack={goOrders}>
         <Card3D gradientBorder shadow="lg" padding={spacing.xl} style={styles.block}>
@@ -1171,14 +1204,20 @@ export default function CheckoutScreen() {
           />
         )}
 
-        {/* ---------- 1 ที่อยู่ ---------- */}
+        {/* ---------- 1 ที่อยู่ (รับที่ร้าน = จุดรับของของแต่ละร้าน ไม่ต้องเลือกที่อยู่) ---------- */}
         <SectionHeader
-          title="ที่อยู่จัดส่ง"
+          title={delivery === 'pickup' ? 'จุดรับของ' : 'ที่อยู่จัดส่ง'}
           icon={<StepBadge n={1} />}
-          actionLabel={addresses.length > 0 ? 'เปลี่ยน' : undefined}
+          actionLabel={delivery !== 'pickup' && addresses.length > 0 ? 'เปลี่ยน' : undefined}
           onAction={() => setAddressSheet(true)}
         />
-        {selectedAddress ? (
+        {delivery === 'pickup' ? (
+          quote.stores.map((s) => (
+            <Card3D key={s.key} padding={spacing.lg} radius={20} style={styles.block}>
+              <PickupPointBlock point={s.pickup.point} fallbackName={s.store_name} />
+            </Card3D>
+          ))
+        ) : selectedAddress ? (
           <Card3D onPress={() => setAddressSheet(true)} padding={spacing.lg} radius={20} style={styles.block} accessibilityLabel="เปลี่ยนที่อยู่จัดส่ง">
             <View style={styles.addressRow}>
               <IconTile icon="map-pin" tone="gold" weight="fill" />
@@ -1267,6 +1306,19 @@ export default function CheckoutScreen() {
             ) : null
           }
         />
+        {/* รับที่ร้าน — แสดงเฉพาะ server ที่รู้จัก (รุ่นเก่าไม่ส่ง pickup_available = ซ่อน) */}
+        {pickupInfo.supported && (
+          <OptionCard
+            icon="storefront"
+            title="รับที่ร้าน"
+            subtitle={pickupInfo.available ? 'ไปรับเองที่ร้าน ไม่มีค่าส่ง แสดง QR ให้ร้านสแกนตอนรับของ' : undefined}
+            selected={delivery === 'pickup'}
+            disabled={!pickupInfo.available}
+            disabledReason={pickupInfo.reason || 'ร้านนี้ยังไม่เปิดให้มารับที่ร้าน'}
+            onPress={() => setDelivery('pickup')}
+            right={pickupInfo.available ? <Text style={[typography.caption, styles.free, { color: colors.success }]}>ฟรี</Text> : null}
+          />
+        )}
 
         {/* ---------- ส่งด้วยไรเดอร์: เส้นทางจริง + เลือกไรเดอร์ ---------- */}
         {delivery === 'rider' && riderInfo.available && (
@@ -1413,7 +1465,7 @@ export default function CheckoutScreen() {
                 ) : (
                   <View style={styles.rowBetween}>
                     <Text style={[typography.caption, { color: colors.textMuted }]}>
-                      ค่าส่ง ({store.delivery_method === 'rider' ? 'ไรเดอร์' : 'พัสดุ'})
+                      ค่าส่ง ({DELIVERY_LABEL[store.delivery_method]})
                     </Text>
                     {store.shipping_fee > 0 ? (
                       <PriceText amount={store.shipping_fee} size="xs" tone="default" />
