@@ -266,6 +266,8 @@ export interface CartStoreGroup {
   shipping_fee: number;
   parcel_fee: number;
   discount: number;
+  /** VAT ที่ผู้ซื้อจ่ายเพิ่มของร้านนี้ (VAT บวกเพิ่มจากราคาสินค้า · server รุ่นเก่าไม่ส่ง = 0) */
+  vat: number;
   total: number;
   rider: CartRiderQuote;
   cod: { available: boolean; reason: string | null; limit: number | null };
@@ -319,6 +321,10 @@ export interface Cart {
     subtotal: number;
     shipping_fee: number;
     discount: number;
+    /** อัตรา VAT ที่คิดจากผู้ซื้อ (%) · 0 = ไม่คิด VAT เพิ่ม */
+    vat_rate: number;
+    /** VAT รวมทั้งตะกร้า (รวมอยู่ใน grand_total แล้ว) */
+    vat: number;
     grand_total: number;
     free_shipping_threshold: number | null;
     amount_to_free_shipping: number | null;
@@ -597,6 +603,10 @@ export interface ShopOrder {
   subtotal: number;
   shipping_fee: number;
   discount: number;
+  /** VAT ที่ผู้ซื้อจ่าย (รวมอยู่ใน total_amount แล้ว) · server รุ่นเก่าไม่ส่ง */
+  vat?: number;
+  /** อัตรา VAT (%) ของออเดอร์นี้ */
+  vat_rate?: number;
   total_amount: number;
   currency: string;
   shipping: {

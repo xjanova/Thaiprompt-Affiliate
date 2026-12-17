@@ -874,7 +874,11 @@ export default function SellerProductEditorScreen() {
               </Text>
               {!!gp?.label && <Text style={[typography.micro, { color: colors.textMuted }]}>{gp.label}</Text>}
               <Text style={[typography.micro, { color: colors.textMuted }]}>
-                {meta?.vat_registered ? 'ร้านจดทะเบียน VAT — ระบบถอด VAT 7/107 ออกจากยอดขายก่อนโอน' : 'ร้านไม่ได้จด VAT'}
+                {meta?.buyer_vat_enabled
+                  ? 'VAT 7% ลูกค้าจ่ายบวกเพิ่มตอนชำระ — ไม่หักจากเงินร้าน'
+                  : meta?.vat_registered
+                    ? 'ร้านจดทะเบียน VAT — ระบบถอด VAT 7/107 ออกจากยอดขายก่อนโอน'
+                    : 'ร้านไม่ได้จด VAT'}
               </Text>
             </View>
           </View>

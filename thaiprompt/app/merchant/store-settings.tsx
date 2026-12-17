@@ -762,7 +762,11 @@ export default function StoreSettingsScreen() {
           <ToggleRow
             icon="receipt"
             title="ร้านจดทะเบียน VAT"
-            description="ระบบถอด VAT 7/107 ออกจากยอดขายก่อนโอนเงินให้ร้าน"
+            description={
+              store?.buyer_vat_enabled
+                ? 'ตอนนี้ลูกค้าจ่าย VAT บวกเพิ่มตอนชำระ ระบบไม่หัก VAT จากเงินร้าน (ใช้ข้อมูลนี้ออกใบกำกับภาษี)'
+                : 'ระบบถอด VAT 7/107 ออกจากยอดขายก่อนโอนเงินให้ร้าน'
+            }
             value={form.vat_registered}
             onValueChange={(v) => setFlag('vat_registered', v)}
             tone={form.vat_registered ? 'gold' : 'neutral'}

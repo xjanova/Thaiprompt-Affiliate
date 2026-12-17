@@ -69,6 +69,7 @@ import {
   StepBadge,
   StickyBar,
   type PromptPayState,
+  vatLabel,
 } from '@/components/shop';
 import {
   EscrowNotice,
@@ -1443,6 +1444,12 @@ export default function CheckoutScreen() {
                     <PriceText amount={-store.discount} size="xs" tone="success" />
                   </View>
                 )}
+                {store.vat > 0 && (
+                  <View style={styles.rowBetween}>
+                    <Text style={[typography.caption, { color: colors.textMuted }]}>{vatLabel(summary.vat_rate)}</Text>
+                    <PriceText amount={store.vat} decimals={2} size="xs" tone="default" />
+                  </View>
+                )}
                 <View style={styles.rowBetween}>
                   <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>รวมร้านนี้</Text>
                   <PriceText amount={store.total} size="md" tone="strong" />
@@ -1492,6 +1499,13 @@ export default function CheckoutScreen() {
             <View style={[styles.rowBetween, styles.gapTopSm]}>
               <Text style={[typography.body, { color: colors.text }]}>ส่วนลด</Text>
               <PriceText amount={-summary.discount} size="sm" tone="success" />
+            </View>
+          )}
+          {/* VAT ผู้ซื้อ — คิดบวกเพิ่มจากค่าสินค้า (server คำนวณ รวมใน grand_total แล้ว) */}
+          {summary.vat > 0 && (
+            <View style={[styles.rowBetween, styles.gapTopSm]}>
+              <Text style={[typography.body, { color: colors.text }]}>{vatLabel(summary.vat_rate)}</Text>
+              <PriceText amount={summary.vat} decimals={2} size="sm" tone="strong" />
             </View>
           )}
           <View style={[styles.rowBetween, styles.grand, { borderTopColor: colors.divider }]}>

@@ -307,6 +307,20 @@ export const routeForNotification = (data: PushData | null | undefined): string 
       // ผลสมัครเป็นช่าง (data.provider_id) → หน้าหลักช่าง (โหลดสถานะล่าสุดเอง)
       path = '/provider';
       break;
+    case 'live_started': {
+      // ร้านที่ติดตามเริ่มไลฟ์ (NotifyLiveFollowers — data.live_session_id) → หน้าดูไลฟ์ในแอป
+      const liveId = toId(data.live_session_id);
+      path = liveId ? `/live/${liveId}` : '/live';
+      break;
+    }
+    case 'mlm_commission_reversed':
+      // คอมมิชชันถูกเรียกคืนเพราะออเดอร์ถูกคืนเงิน → ประวัติกระเป๋าเงิน (เว็บส่ง url=/user/wallet ซึ่งไม่ใช่หน้าในแอป)
+      path = '/wallet-history';
+      break;
+    case 'seller_earning_reversed':
+      // รายได้ร้านถูกยกเลิก/หักคืน → หน้าร้านของฉัน (เว็บส่ง url=/seller/dashboard)
+      path = '/merchant';
+      break;
     case 'seller_application':
       // ผลคำขอเปิดร้าน → หน้าร้านของฉัน (หน้านี้พาไปสมัคร/ดูสถานะเอง)
       path = '/merchant';

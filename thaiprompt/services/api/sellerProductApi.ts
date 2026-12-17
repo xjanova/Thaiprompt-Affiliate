@@ -96,6 +96,8 @@ export interface SellerProductMeta {
   categories: SellerCategory[];
   gp: { rate: number | null; label: string; source: string; promo_active: boolean };
   vat_registered: boolean;
+  /** VAT ผู้ซื้อเปิด = ลูกค้าจ่าย VAT บวกเพิ่ม ไม่ถอด 7/107 จากเงินร้าน · server รุ่นเก่าไม่ส่ง = false */
+  buyer_vat_enabled: boolean;
   shipping_methods: { value: SellerShippingMethod; label: string }[];
   limits: {
     max_price: number;
@@ -251,6 +253,7 @@ const normalizeMeta = (raw: any): SellerProductMeta => ({
     promo_active: raw?.gp?.promo_active === true,
   },
   vat_registered: raw?.vat_registered === true,
+  buyer_vat_enabled: raw?.buyer_vat_enabled === true,
   shipping_methods: (Array.isArray(raw?.shipping_methods) ? raw.shipping_methods : [])
     .filter((m: any) => SHIPPING_METHODS.includes(m?.value))
     .map((m: any) => ({ value: m.value as SellerShippingMethod, label: typeof m.label === 'string' ? m.label : m.value })),
