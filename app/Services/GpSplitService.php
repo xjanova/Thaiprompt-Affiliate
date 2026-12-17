@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Log;
  *  - แพลตฟอร์ม 20% → อยู่ในกระเป๋า fee ต่อ
  *  - CEO 10% → กระเป๋าเงินของผู้ใช้ที่ตั้งไว้ (gp_split.ceo_user_id)
  *  - ฝ่ายบริหาร/คีย์แมน 20% → แบ่งเท่ากันทุกคนใน gp_split.keymen_user_ids
- *  - ค่าบริหารสายงาน 50% → ผังบริหารสายงาน (unilevel ตามสายผู้แนะนำของผู้ซื้อ ไม่เกิน 20 ชั้น)
+ *  - ค่าบริหารสายงาน 50% → ผังผู้บริหาร (เฉพาะสมาชิกนักธุรกิจ ไม่เกิน 20 ชั้น — ManagementTreeService)
  *    สัดส่วนต่อชั้นตั้งที่ gp_split.management_levels (หารด้วยผลรวม → ทุกชั้นมีคน = จ่ายครบก้อน 50%
  *    แยกจากผังบริโภคที่คิดจาก PV)
  * เงินที่ไม่มีผู้รับ (ไม่ได้ตั้ง CEO/คีย์แมน, ชั้นไม่มีคน) → คืนแพลตฟอร์มโดยย้ายไปกระเป๋ากลาง (gp_central)
@@ -81,7 +81,10 @@ class GpSplitService
 
     public const SUB_CLAWBACK = 'gp_split_clawback';
 
-    public function __construct(private readonly WalletService $wallets) {}
+    public function __construct(
+        private readonly WalletService $wallets,
+        private readonly ManagementTreeService $tree,
+    ) {}
 
     // =====================================================================
     // ค่าตั้ง
@@ -333,39 +336,25 @@ class GpSplitService
             }
         }
 
-        // ค่าบริหารสายงาน — ไล่สายผู้แนะนำของผู้ซื้อขึ้นไปตามชั้นที่ตั้งไว้
+        // ค่าบริหารสายงาน — ไล่ผังผู้บริหาร (เฉพาะนักธุรกิจ) เหนือผู้ซื้อขึ้นไปตามชั้นที่ตั้งไว้
         if ($mgmtCents > 0) {
             $paidMgmt = 0;
             $member = MlmMember::where('user_id', $order->user_id)->first();
-            // ชั้นที่ N = upline คนที่ N ของผู้ซื้อ (ชั้น 1 = ผู้แนะนำตรงในผัง) — นับตามเลขชั้น ไม่ใช่ลำดับในตาราง
-            // 🐛 Fix 2026-12-16: เดิมเลื่อนขึ้นหนึ่งคนต่อแถว → ตารางที่ข้ามชั้น (เช่น [1, 3]) จ่ายชั้น 3 ให้ upline คนที่ 2
-            // กันจ่ายซ้ำคนเดิม (2026-12-17 ผังลึก 20 ชั้น): สายผู้แนะนำที่วนกลับ (A แนะนำ B, B แนะนำ A)
-            //    หรือวนกลับมาที่ผู้ซื้อ → หยุดไล่ที่จุดวน ชั้นที่เหลือถือว่าไม่มีคน เงินเข้ากระเป๋ากลาง
-            //    และผู้ใช้คนเดียวรับได้ชั้นเดียวต่อออเดอร์ (กันสมาชิกสองแถวที่เป็นผู้ใช้คนเดียวกัน)
-            $seenMembers = $member ? [(int) $member->id => true] : [];
+            // 🧭 (2026-12-17 เจ้าของสั่ง แยกผังผู้บริโภค/ผังผู้บริหาร) ชั้นที่ N = นักธุรกิจคนที่ N เหนือผู้ซื้อ
+            //    ผู้ซื้อเป็นนักธุรกิจ → ชั้น 1 = แม่ในผังผู้บริหาร · ผู้ซื้อเป็นผู้บริโภค → ชั้น 1 = นักธุรกิจคนแรก
+            //    บนสายผู้แนะนำจริง แล้วไล่ต่อตามแม่ในผังผู้บริหาร · ผู้บริโภคไม่นับชั้น (ManagementTreeService::uplineChain)
+            // นับตามเลขชั้น ไม่ใช่ลำดับในตาราง (Fix 2026-12-16: ตารางที่ข้ามชั้น [1, 3] → ชั้น 3 = คนที่ 3)
+            // กันจ่ายซ้ำคนเดิม: สายวน → uplineChain หยุดที่จุดวน (ชั้นที่เหลือไม่มีคน เงินเข้ากระเป๋ากลาง)
+            //    และผู้ใช้คนเดียวรับได้ชั้นเดียวต่อออเดอร์ (กันสมาชิกสองแถวที่เป็นผู้ใช้คนเดียวกัน / ผู้ซื้อเอง)
+            $chain = $member ? $this->tree->uplineChain($member, self::MAX_LEVELS) : [];
             $paidUsers = $order->user_id ? [(int) $order->user_id => true] : [];
-            $nextUpline = function (?MlmMember $from) use (&$seenMembers): ?MlmMember {
-                $next = $from?->sponsor;
-                if (! $next || isset($seenMembers[(int) $next->id])) {
-                    return null;
-                }
-                $seenMembers[(int) $next->id] = true;
-
-                return $next;
-            };
-            $sponsor = $nextUpline($member);
-            $depth = 1;
             // % ต่อชั้นคือ "สัดส่วน" ของก้อนค่าบริหารสายงาน (หารด้วยผลรวม) → ทุกชั้นมีคน = จ่ายครบก้อน
             // เข้ากระเป๋ากลางเฉพาะชั้นที่ไม่มีคน + เศษสตางค์ (เจ้าของสั่ง ข้อ 3)
             $weightSum = array_sum(array_column($config['management_levels'], 'percentage'));
 
             foreach ($config['management_levels'] as $levelRow) {
                 $level = (int) $levelRow['level'];
-                while ($sponsor && $depth < $level) {
-                    $sponsor = $nextUpline($sponsor);
-                    $depth++;
-                }
-                $upline = $depth === $level ? $sponsor : null;
+                $upline = $chain[$level] ?? null;
                 if ($upline && isset($paidUsers[(int) $upline->user_id])) {
                     $upline = null; // ผู้ใช้คนนี้ได้ไปแล้วในออเดอร์นี้ (หรือเป็นผู้ซื้อเอง) → ส่วนนี้เข้ากระเป๋ากลาง
                 }

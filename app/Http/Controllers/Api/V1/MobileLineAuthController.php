@@ -77,6 +77,10 @@ class MobileLineAuthController extends Controller
             'device_id' => 'required|string',
             'device_name' => 'nullable|string|max:255',
             'referral_code' => 'nullable|string|max:50',
+            // 🧭 (2026-12-17) ผู้บริโภค | นักธุรกิจ — แอปรุ่นเก่าไม่ส่งมา = ผู้บริโภค
+            'member_type' => 'nullable|in:consumer,business',
+        ], [
+            'member_type.in' => 'กรุณาเลือกประเภทสมาชิก: ผู้บริโภค หรือ นักธุรกิจ',
         ]);
 
         if ($validator->fails()) {
@@ -291,7 +295,7 @@ class MobileLineAuthController extends Controller
         $user->save();
 
         // สร้าง MLM Member
-        $this->createMlmMember($user, $request->referral_code);
+        $this->createMlmMember($user, $request->referral_code, $request->input('member_type'));
 
         // สร้าง API token
         $deviceName = $request->device_name ?? 'Mobile App';
@@ -334,7 +338,7 @@ class MobileLineAuthController extends Controller
      * เดิม path นี้หา sponsor เอง ไม่ใช้กติกาล้นผัง ไม่มีผู้แนะนำสำรองเป็น Super Admin (ได้รากไม่มีสายบน)
      * และไม่ล็อกกันกดซ้ำ — ตอนนี้: รหัส (member_code หรือรหัสเก่า) → ผู้แนะนำตั้งต้นตัวเดียวกับทุกช่องทาง
      */
-    protected function createMlmMember(User $user, ?string $referralCode): void
+    protected function createMlmMember(User $user, ?string $referralCode, ?string $memberType = null): void
     {
         $referralShare = app(\App\Services\ReferralShareService::class);
         $sponsor = $referralShare->sponsorFromCode($referralCode);
@@ -347,6 +351,8 @@ class MobileLineAuthController extends Controller
         }
 
         $member = $referralShare->enroll($user, $sponsor);
+        // เลือกนักธุรกิจ → ต่อเข้าผังผู้บริหารใต้ผู้แนะนำจริง (ล้มไม่กระทบการสมัคร)
+        $member = app(\App\Services\ManagementTreeService::class)->applySignupChoice($member, $memberType);
 
         if (! $member) {
             Log::error('Mobile LINE: สร้าง MLM member ไม่สำเร็จ', [

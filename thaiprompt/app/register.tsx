@@ -8,6 +8,7 @@
  * - รหัสชวนเพื่อนใช้ไม่ได้ (ไม่พบ / สมาชิกเจ้าของรหัสถูกระงับ) → ข้อความจาก server ขึ้นใต้ช่องรหัสในขั้น 3 (2026-12-16)
  *   เดิมขึ้นแค่ "ข้อมูลไม่ถูกต้อง" ไม่บอกว่าผิดที่รหัส
  * - สมัครสำเร็จ → เข้าสู่ระบบให้เลย (2026-12-16) เข้าไม่ได้ค่อยพาไปหน้าเข้าสู่ระบบแบบเดิม
+ * - เลือกประเภทสมาชิกในขั้น 3 (2026-12-17): ผู้บริโภค (ค่าเริ่มต้น) | นักธุรกิจ (ต่อเข้าผังผู้บริหาร) → ส่ง member_type
  */
 
 import React, { useRef, useState } from 'react';
@@ -39,6 +40,19 @@ const isValidEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
 const PHONE_RE = /^0\d{8,9}$/;
 
 type Step = 1 | 2 | 3;
+
+/** ประเภทสมาชิก — server รับ member_type: consumer | business (ไม่ส่ง = ผู้บริโภค) */
+type MemberType = 'consumer' | 'business';
+
+const MEMBER_TYPES: Array<{ value: MemberType; title: string; desc: string; icon: 'shopping-bag' | 'crown-simple' }> = [
+  { value: 'consumer', title: 'ผู้บริโภค', desc: 'ซื้อสินค้า สะสม PV รับคอมผังผู้บริโภค', icon: 'shopping-bag' },
+  {
+    value: 'business',
+    title: 'นักธุรกิจ',
+    desc: 'ได้ทั้งผังผู้บริโภค และต่อเข้าผังผู้บริหาร รับค่าบริหารสายงานจาก GP 20 ชั้น',
+    icon: 'crown-simple',
+  },
+];
 
 const STEPS: Array<{ step: Step; label: string }> = [
   { step: 1, label: 'ข้อมูล' },
@@ -123,6 +137,7 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [referral, setReferral] = useState(typeof ref === 'string' ? ref.slice(0, 30) : '');
+  const [memberType, setMemberType] = useState<MemberType>('consumer');
   const [accept, setAccept] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -189,6 +204,7 @@ export default function RegisterScreen() {
         password,
         password_confirmation: confirm,
         referral_code: referral.trim() || undefined,
+        member_type: memberType,
       },
       { fallbackMessage: 'สมัครสมาชิกไม่สำเร็จ ลองใหม่อีกครั้งนะ' }
     );
@@ -449,6 +465,38 @@ export default function RegisterScreen() {
                         autoCorrect={false}
                       />
 
+                      <Text style={[typography.bodyStrong, styles.typeHeading, { color: colors.textStrong }]}>สมัครเป็น</Text>
+                      <View accessibilityRole="radiogroup" style={styles.typeList}>
+                        {MEMBER_TYPES.map((t) => {
+                          const selected = memberType === t.value;
+                          return (
+                            <Pressable
+                              key={t.value}
+                              onPress={() => {
+                                selectionHaptic();
+                                setMemberType(t.value);
+                              }}
+                              accessibilityRole="radio"
+                              accessibilityState={{ selected }}
+                              accessibilityLabel={`${t.title} — ${t.desc}`}
+                              style={[
+                                styles.typeOption,
+                                selected
+                                  ? { borderColor: colors.gold, backgroundColor: colors.goldSoft }
+                                  : { borderColor: colors.border, backgroundColor: colors.inset },
+                              ]}
+                            >
+                              <Icon name={t.icon} size={22} color={selected ? colors.goldDeep : colors.textMuted} />
+                              <View style={styles.flex}>
+                                <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>{t.title}</Text>
+                                <Text style={[typography.caption, { color: colors.textMuted }]}>{t.desc}</Text>
+                              </View>
+                              {selected && <Icon name="check" size={18} color={colors.goldDeep} weight="bold" />}
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+
                       <Pressable
                         onPress={() => {
                           selectionHaptic();
@@ -618,6 +666,22 @@ const styles = StyleSheet.create({
   link: {
     fontWeight: '700',
     textDecorationLine: 'underline',
+  },
+  typeHeading: {
+    marginTop: spacing.lg,
+  },
+  typeList: {
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+  },
+  typeOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderWidth: 1.5,
+    borderRadius: radii.md,
+    padding: spacing.md,
+    minHeight: 56,
   },
   errorBox: {
     flexDirection: 'row',

@@ -439,6 +439,13 @@ Route::prefix('mlm')->name('mlm.')->group(function () {
     Route::get('/referral', [\App\Http\Controllers\User\MlmDashboardController::class, 'referral'])->name('referral');
     Route::get('/team', [\App\Http\Controllers\User\MlmDashboardController::class, 'team'])->name('team');
 
+    // ผังผู้บริหาร (นักธุรกิจ — ค่าบริหารสายงานจาก GP 20 ชั้น) แยกจากผังผู้บริโภค (PV)
+    Route::get('/management', [\App\Http\Controllers\User\MlmManagementController::class, 'index'])->name('management');
+    Route::get('/management/level', [\App\Http\Controllers\User\MlmManagementController::class, 'level'])
+        ->middleware('throttle:60,1')->name('management.level');
+    Route::post('/management/upgrade', [\App\Http\Controllers\User\MlmManagementController::class, 'upgrade'])
+        ->middleware('throttle:10,1')->name('management.upgrade');
+
     // API สำหรับดึงข้อมูลผังสายงาน (Binary/Unilevel Tree Data)
     Route::get('/genealogy-data', [\App\Http\Controllers\User\MlmDashboardController::class, 'genealogyData'])->name('genealogy-data');
 

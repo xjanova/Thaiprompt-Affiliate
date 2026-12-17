@@ -127,6 +127,65 @@
         </div>
     </div>
 
+    {{-- ผังผู้บริหาร: ประเภทสมาชิก + แม่ในผังผู้บริหาร (ManagementTreeService) --}}
+    <div class="glass-fusion dark:bg-gray-800 rounded-xl shadow-lg p-6 mb-6 border border-gray-200 dark:border-gray-700"
+         x-data="{ type: @js(old('member_type', $member->member_type ?: 'consumer')) }">
+        <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-2 flex items-center gap-2">
+            <i class="fas fa-sitemap text-indigo-500"></i>
+            ผังผู้บริหาร
+        </h3>
+        <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">
+            ตอนนี้:
+            <span class="font-semibold">{{ $member->isBusiness() ? 'นักธุรกิจ' : 'ผู้บริโภค' }}</span>
+            @if($member->isBusiness())
+                · เป็นนักธุรกิจเมื่อ {{ $member->business_since?->format('d/m/Y H:i') ?? '-' }}
+                · แม่ในผัง: {{ $managementParent ? $managementParent->member_code.' '.($managementParent->user?->name ?? '') : 'ไม่มี (บนสุดของผัง)' }}
+                · ลูกตรงนักธุรกิจ {{ number_format($managementChildrenCount) }} คน
+            @endif
+        </p>
+
+        @if($errors->hasAny(['member_type', 'management_parent_code', 'management_top']))
+            <div class="mb-4 p-3 rounded-lg bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300 text-sm">
+                @foreach($errors->only(['member_type', 'management_parent_code', 'management_top']) as $message)
+                    <div>{{ $message }}</div>
+                @endforeach
+            </div>
+        @endif
+
+        <form method="POST" action="{{ route('admin.mlm.members.management', $member) }}" class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+            @csrf
+            <div>
+                <label for="mm-type" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">ประเภทสมาชิก</label>
+                <select id="mm-type" name="member_type" x-model="type"
+                        class="w-full min-h-[44px] rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white px-3">
+                    <option value="consumer">ผู้บริโภค (ผังผู้บริโภคเท่านั้น)</option>
+                    <option value="business">นักธุรกิจ (อยู่ในผังผู้บริหารด้วย)</option>
+                </select>
+            </div>
+            <div x-show="type === 'business'">
+                <label for="mm-parent" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">รหัสสมาชิกของแม่ในผังผู้บริหาร</label>
+                <input id="mm-parent" type="text" name="management_parent_code" maxlength="64" value="{{ old('management_parent_code') }}"
+                       placeholder="เว้นว่าง = ระบบหาให้ / คงแม่เดิม"
+                       class="w-full min-h-[44px] rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white px-3">
+                <label class="mt-2 flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+                    <input type="hidden" name="management_top" value="0">
+                    <input type="checkbox" name="management_top" value="1" class="rounded">
+                    ไว้บนสุดของผัง (ไม่มีแม่)
+                </label>
+            </div>
+            <div>
+                <button type="submit"
+                        onclick="return confirm('ยืนยันเปลี่ยนประเภท/ผังผู้บริหารของสมาชิกนี้? ถ้าเปลี่ยนเป็นผู้บริโภค ลูกในผังผู้บริหารจะย้ายไปอยู่ใต้แม่ของคนนี้')"
+                        class="w-full md:w-auto min-h-[44px] px-6 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 text-white font-medium transition">
+                    <i class="fas fa-save mr-1"></i> บันทึก
+                </button>
+            </div>
+        </form>
+        <p class="text-xs text-gray-500 dark:text-gray-400 mt-3">
+            เปลี่ยนเป็นผู้บริโภค → ลูกนักธุรกิจของคนนี้ย้ายไปอยู่ใต้แม่ของคนนี้ (ผังไม่ขาด) · ผังผู้บริโภค (PV) ไม่เปลี่ยน
+        </p>
+    </div>
+
     <!-- Volume Retention Status -->
     <div class="glass-fusion dark:bg-gray-800 rounded-xl shadow-lg p-6 mb-6 border border-gray-200 dark:border-gray-700">
         <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">

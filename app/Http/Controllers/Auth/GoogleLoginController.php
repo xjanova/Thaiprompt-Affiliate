@@ -115,6 +115,12 @@ class GoogleLoginController extends Controller
             Session::put('google_login_referral', $ref);
         }
 
+        // 🧭 (2026-12-17) ประเภทสมาชิกที่เลือกตอนสมัคร (ผู้บริโภค/นักธุรกิจ) — ไม่ส่งมา = ผู้บริโภค
+        Session::forget('google_login_member_type');
+        if (in_array($request->query('member_type'), MlmMember::TYPES, true)) {
+            Session::put('google_login_member_type', $request->query('member_type'));
+        }
+
         // มาจากหน้าไหน (login/register) — ใช้พากลับเมื่อผิดพลาด
         $referer = (string) $request->headers->get('referer', '');
         Session::put('google_login_origin', str_contains($referer, '/register') ? 'register' : 'login');
@@ -369,7 +375,9 @@ class GoogleLoginController extends Controller
                 $sponsor = $this->resolveSponsor();
 
                 if ($sponsor) {
-                    app(FortuneAffiliateService::class)->enrollUserUnderSponsor($user, $sponsor);
+                    $member = app(FortuneAffiliateService::class)->enrollUserUnderSponsor($user, $sponsor);
+                    // เลือกนักธุรกิจ → ต่อเข้าผังผู้บริหารใต้ผู้แนะนำจริง
+                    app(\App\Services\ManagementTreeService::class)->applySignupChoice($member, Session::pull('google_login_member_type'));
                 } else {
                     Log::warning('Google OAuth: ไม่พบผู้แนะนำ — ข้ามการต่อสายงาน', ['user_id' => $user->id]);
                 }

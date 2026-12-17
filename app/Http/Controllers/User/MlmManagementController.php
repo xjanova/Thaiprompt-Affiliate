@@ -1,0 +1,91 @@
+<?php
+
+namespace App\Http\Controllers\User;
+
+use App\Http\Controllers\Controller;
+use App\Models\MlmMember;
+use App\Services\ManagementTreeService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+/**
+ * ผังผู้บริหารของสมาชิก (หน้าเว็บ /user/mlm/management)
+ *
+ * - GET  user.mlm.management          : หน้าสรุปผังผู้บริหาร (ข้อมูลจาก ManagementTreeService::summaryFor)
+ * - GET  user.mlm.management.level    : JSON รายชื่อนักธุรกิจในสายล่างชั้นที่ระบุ (levelMembers)
+ * - POST user.mlm.management.upgrade  : ผู้บริโภคอัปเกรดเป็นนักธุรกิจ (รหัสผู้แนะนำไม่บังคับ)
+ */
+class MlmManagementController extends Controller
+{
+    public function __construct(private readonly ManagementTreeService $tree) {}
+
+    /**
+     * หน้าผังผู้บริหาร
+     */
+    public function index(Request $request): View
+    {
+        $member = MlmMember::where('user_id', $request->user()->id)->first();
+
+        return view('user.mlm.management', [
+            'member' => $member,
+            'summary' => $member ? $this->tree->summaryFor($member) : null,
+            'maxLevels' => ManagementTreeService::MAX_LEVELS,
+        ]);
+    }
+
+    /**
+     * JSON: รายชื่อนักธุรกิจในสายล่างชั้นที่ level (เฉพาะชื่อ/รหัสสมาชิก/วันที่เป็นนักธุรกิจ/สถานะ)
+     */
+    public function level(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'level' => ['required', 'integer', 'between:1,'.ManagementTreeService::MAX_LEVELS],
+            'page' => ['nullable', 'integer', 'min:1'],
+        ], [
+            'level.required' => 'กรุณาระบุชั้น',
+            'level.integer' => 'ชั้นต้องเป็นตัวเลข',
+            'level.between' => 'ชั้นต้องอยู่ระหว่าง 1 ถึง '.ManagementTreeService::MAX_LEVELS,
+            'page.integer' => 'หน้าต้องเป็นตัวเลข',
+            'page.min' => 'หน้าต้องมากกว่า 0',
+        ]);
+
+        $member = MlmMember::where('user_id', $request->user()->id)->first();
+        if (! $member) {
+            return response()->json(['success' => false, 'message' => 'บัญชีนี้ยังไม่ได้เป็นสมาชิกสายงาน'], 404);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => $this->tree->levelMembers($member, (int) $validated['level'], (int) ($validated['page'] ?? 1)),
+        ]);
+    }
+
+    /**
+     * ผู้บริโภคอัปเกรดตัวเองเป็นนักธุรกิจ (idempotent — เป็นอยู่แล้วได้ข้อความแจ้งเฉยๆ)
+     */
+    public function upgrade(Request $request): RedirectResponse|JsonResponse
+    {
+        $validated = $request->validate([
+            'referral_code' => ['nullable', 'string', 'max:64'],
+        ], [
+            'referral_code.string' => 'รหัสผู้แนะนำไม่ถูกต้อง',
+            'referral_code.max' => 'รหัสผู้แนะนำยาวเกินไป',
+        ]);
+
+        // ValidationException (รหัสใช้ไม่ได้) → Laravel ส่งกลับฟอร์มพร้อมข้อความ / 422 ถ้าขอ JSON
+        $result = $this->tree->upgradeToBusiness($request->user(), $validated['referral_code'] ?? null);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'status' => $result['status'],
+                'message' => $result['message'],
+            ]);
+        }
+
+        return redirect()->route('user.mlm.management')
+            ->with($result['status'] === 'upgraded' ? 'success' : 'info', $result['message']);
+    }
+}

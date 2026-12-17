@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\GpSplitPayout;
+use App\Models\MlmMember;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\GpSplitService;
+use App\Services\ManagementTreeService;
 use App\Services\SettingAuditService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,6 +28,7 @@ class GpSplitSettingsController extends Controller
     public function __construct(
         private readonly GpSplitService $service,
         private readonly SettingAuditService $audit,
+        private readonly ManagementTreeService $tree,
     ) {}
 
     /**
@@ -45,8 +48,13 @@ class GpSplitSettingsController extends Controller
             ->get()
             ->keyBy('role');
 
+        // รากกลางผังผู้บริหาร (สมาชิกใหม่/อัปเกรดที่หานักธุรกิจด้านบนไม่เจอ ต่อใต้คนนี้)
+        $rootId = $this->tree->rootMemberId();
+        $rootMember = $rootId ? MlmMember::with('user:id,name')->find($rootId) : null;
+
         return view('admin.pricing.gp-split', [
             'config' => $config,
+            'rootMember' => $rootMember,
             'users' => $users,
             'totals' => $totals,
             'centralBalance' => round((float) GpSplitService::centralWallet()->balance, 2),
@@ -72,6 +80,7 @@ class GpSplitSettingsController extends Controller
             'keymen_user_ids' => ['nullable', 'string', 'max:2000'],
             'levels' => ['nullable', 'array', 'max:'.GpSplitService::MAX_LEVELS],
             'levels.*' => ['nullable', 'numeric', 'between:0,100'],
+            'management_root_code' => ['nullable', 'string', 'max:64'],
         ], [
             '*.required' => 'กรุณากรอก % ให้ครบทุกส่วน',
             '*.numeric' => 'ต้องเป็นตัวเลข',
@@ -80,6 +89,7 @@ class GpSplitSettingsController extends Controller
             'ceo_user_id.integer' => 'ไอดี CEO ต้องเป็นตัวเลข',
             'levels.max' => 'ผังบริหารสายงานตั้งได้ไม่เกิน '.GpSplitService::MAX_LEVELS.' ชั้น',
             'levels.*.between' => '% ต่อชั้นต้องอยู่ระหว่าง 0 ถึง 100',
+            'management_root_code.max' => 'รหัสสมาชิกรากกลางยาวเกินไป',
         ]);
 
         if ($validator->fails()) {
@@ -102,6 +112,19 @@ class GpSplitSettingsController extends Controller
             array_pop($levels);
         }
 
+        // รากกลางผังผู้บริหาร: รหัสสมาชิก (member_code / รหัสเก่า) · ว่าง = ไม่ตั้ง (หาไม่เจอ = บนสุดของผัง)
+        $rootCode = trim((string) $request->input('management_root_code', ''));
+        $rootMember = null;
+        if ($rootCode !== '') {
+            $rootMember = $this->tree->memberFromCode($rootCode);
+            if (! $rootMember) {
+                return back()->withErrors(['management_root_code' => 'ไม่พบสมาชิกรหัส '.$rootCode])->withInput();
+            }
+            if ($rootMember->status === 'suspended') {
+                return back()->withErrors(['management_root_code' => 'สมาชิกรหัสนี้ถูกระงับ ตั้งเป็นรากกลางไม่ได้'])->withInput();
+            }
+        }
+
         $new = [
             'enabled' => $request->boolean('enabled'),
             'platform_percent' => round((float) $request->input('platform_percent'), 4),
@@ -119,6 +142,8 @@ class GpSplitSettingsController extends Controller
         }
 
         $current = $this->service->config();
+        $current['management_root_member_id'] = $this->tree->rootMemberId();
+        $new['management_root_member_id'] = $rootMember ? (int) $rootMember->id : null;
         $specs = [
             'enabled' => [GpSplitService::KEY_ENABLED, 'boolean', 'เปิดการแบ่งค่า GP'],
             'platform_percent' => [GpSplitService::KEY_PLATFORM_PERCENT, 'float', 'ส่วนแบ่ง GP แพลตฟอร์ม'],
@@ -128,11 +153,17 @@ class GpSplitSettingsController extends Controller
             'keymen_user_ids' => [GpSplitService::KEY_KEYMEN_USER_IDS, 'json', 'ไอดีฝ่ายบริหาร'],
             'management_percent' => [GpSplitService::KEY_MANAGEMENT_PERCENT, 'float', 'ส่วนแบ่ง GP ค่าบริหารสายงาน'],
             'management_levels' => [GpSplitService::KEY_MANAGEMENT_LEVELS, 'json', '% ต่อชั้นผังบริหารสายงาน'],
+            'management_root_member_id' => [ManagementTreeService::KEY_ROOT_MEMBER_ID, 'integer', 'รากกลางผังผู้บริหาร'],
         ];
 
         $changed = 0;
         try {
-            DB::transaction(function () use ($specs, $new, $current, $request, &$changed) {
+            DB::transaction(function () use ($specs, $new, $current, $request, $rootMember, &$changed) {
+                // รากกลางต้องเป็นนักธุรกิจ — ยังเป็นผู้บริโภค → ตั้งเป็นนักธุรกิจบนสุดของผัง (ไม่มีแม่) ให้เลย
+                if ($rootMember && ! $rootMember->isBusiness()) {
+                    $this->tree->setType($rootMember, MlmMember::TYPE_BUSINESS, null, true);
+                }
+
                 foreach ($specs as $field => [$key, $type, $label]) {
                     if ($new[$field] == $current[$field]) {
                         continue;

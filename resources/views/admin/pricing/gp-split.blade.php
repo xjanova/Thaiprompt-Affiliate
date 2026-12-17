@@ -131,13 +131,26 @@
                     </div>
                 </div>
             </div>
+            <div style="margin-top:14px;">
+                <label for="gs-root" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">รากกลางผังผู้บริหาร (รหัสสมาชิก)</label>
+                <input id="gs-root" type="text" name="management_root_code" maxlength="64" class="tp-input" value="{{ old('management_root_code', $rootMember?->member_code) }}" placeholder="เช่น MLMAB12CD34" style="width:100%; min-height:44px;">
+                <div style="font-size:11.5px; color:var(--ink2); margin-top:6px;">
+                    @if($rootMember)
+                        ตอนนี้: {{ $rootMember->member_code }} {{ $rootMember->user?->name }}
+                        @unless($rootMember->isBusiness()) <span style="color:var(--tp-bad, #d9534f);">(ยังไม่ใช่นักธุรกิจ — ไม่ถูกใช้เป็นราก)</span> @endunless
+                    @else
+                        ยังไม่ได้ตั้ง — นักธุรกิจที่หานักธุรกิจด้านบนไม่เจอจะอยู่บนสุดของผัง
+                    @endif
+                    · นักธุรกิจใหม่ที่สายผู้แนะนำไม่มีนักธุรกิจเลย (หรืออัปเกรดโดยไม่กรอกรหัส) ต่อใต้คนนี้ · ถ้าคนนี้ยังเป็นผู้บริโภค ระบบตั้งเป็นนักธุรกิจให้ตอนบันทึก
+                </div>
+            </div>
         </div>
 
         {{-- ผังบริหารสายงาน --}}
         <div class="tp-card" style="padding:20px;">
             <div class="tp-section-h" style="margin-bottom:6px;"><i class="fas fa-sitemap" style="color:var(--accent2);"></i> ผังบริหารสายงาน (สัดส่วนต่อชั้น)</div>
             <div style="font-size:12px; color:var(--ink2); margin-bottom:14px;">
-                ไล่จากผู้แนะนำของผู้ซื้อขึ้นไปทีละชั้น ไม่เกิน {{ $maxLevels }} ชั้น · ระบบแบ่งก้อนค่าบริหารสายงานตามสัดส่วนนี้ (หารด้วยผลรวม) ทุกชั้นมีคน = จ่ายครบก้อน · ชั้นที่ไม่มีคน → กระเป๋ากลาง
+                ไล่ผังผู้บริหาร (เฉพาะสมาชิกนักธุรกิจ) เหนือผู้ซื้อขึ้นไปทีละชั้น ไม่เกิน {{ $maxLevels }} ชั้น · ผู้ซื้อเป็นผู้บริโภค → ชั้น 1 = นักธุรกิจคนแรกบนสายผู้แนะนำ · ระบบแบ่งก้อนค่าบริหารสายงานตามสัดส่วนนี้ (หารด้วยผลรวม) ทุกชั้นมีคน = จ่ายครบก้อน · ชั้นที่ไม่มีคน → กระเป๋ากลาง
             </div>
             <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(120px, 1fr)); gap:10px;">
                 <template x-for="(v, i) in levels" :key="i">
