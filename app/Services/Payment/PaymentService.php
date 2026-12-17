@@ -778,69 +778,9 @@ class PaymentService
         return null;
     }
 
-    /**
-     * Refund payment
-     */
-    public function refundPayment(PaymentTransaction $transaction, ?float $amount = null)
-    {
-        return DB::transaction(function () use ($transaction, $amount) {
-            $refundAmount = $amount ?? $transaction->amount;
-
-            // Create refund transaction
-            $refund = PaymentTransaction::create([
-                'user_id' => $transaction->user_id,
-                'store_id' => $transaction->store_id,  // Inherit from original transaction
-                'type' => 'refund',
-                'payment_method' => $transaction->payment_method,
-                'status' => 'completed',
-                'amount' => $refundAmount,
-                'currency' => $transaction->currency,
-                'order_id' => $transaction->order_id,
-                'metadata' => [
-                    'original_transaction_id' => $transaction->id,
-                ],
-            ]);
-
-            // Process refund based on payment method
-            if ($transaction->payment_method === 'wallet') {
-                $wallet = Wallet::firstOrCreate(
-                    ['user_id' => $transaction->user_id],
-                    ['balance' => 0]
-                );
-
-                $wallet->increment('balance', $refundAmount);
-
-                WalletTransaction::create([
-                    'wallet_id' => $wallet->id,
-                    'user_id' => $transaction->user_id,
-                    'type' => 'refund',
-                    'amount' => $refundAmount,
-                    'balance_before' => $wallet->balance - $refundAmount,
-                    'balance_after' => $wallet->balance,
-                    'description' => 'คืนเงินสำหรับคำสั่งซื้อ #'.$transaction->order->order_number,
-                    'status' => 'completed',
-                    'completed_at' => now(),
-                    'metadata' => [
-                        'payment_transaction_id' => $transaction->id,
-                        'refund_transaction_id' => $refund->id ?? null,
-                    ],
-                ]);
-            }
-
-            // Update original transaction
-            $transaction->update(['status' => 'refunded']);
-
-            // Update order if exists
-            if ($transaction->order) {
-                $transaction->order->update([
-                    'payment_status' => 'refunded',
-                    'status' => 'refunded',
-                ]);
-            }
-
-            return $refund;
-        });
-    }
+    // 🗑️ (2026-11-22) ลบ refundPayment() เดิม — ไม่มีผู้เรียก (app/ tests/ routes/) และอันตรายถ้าถูกเรียก:
+    //    เพิ่มยอดกระเป๋าแบบ increment ตรง (ไม่ล็อก ไม่กันซ้ำ ข้าม WalletService) + บันทึก "completed" ให้ทุกช่องทาง
+    //    ทั้งที่ช่องทางนอกกระเป๋าไม่ได้คืนเงินจริง · คืนเงินออเดอร์ใช้ RefundService::processFullRefund
 
     /**
      * Verify payment (for webhook callbacks)

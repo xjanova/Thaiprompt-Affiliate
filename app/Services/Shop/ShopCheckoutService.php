@@ -249,7 +249,7 @@ class ShopCheckoutService
         }
 
         // 4) แบ่งตามร้าน + ค่าส่ง
-        $groups = $this->carts->buildGroups($lines, $address, $deliveryMethod);
+        $groups = $this->carts->buildGroups($lines, $address, $deliveryMethod, $user);
 
         // 🕘 (2026-11-19) ร้านพัก/นอกเวลาเปิด → สั่งไม่ได้ (บอกชื่อร้าน + เวลาเปิดครั้งถัดไป)
         $storeIds = collect($groups)->pluck('store_id')->filter()->unique()->all();
@@ -304,12 +304,16 @@ class ShopCheckoutService
             $isCouponGroup = $coupon !== null && $coupon['group_key'] === $group['key'];
             $productDiscount = $isCouponGroup ? (float) $coupon['product_discount'] : 0.0;
             $shippingDiscount = $isCouponGroup ? min((float) $coupon['shipping_discount'], (float) $group['shipping_fee']) : 0.0;
-            $total = round(max(0.0, $group['subtotal'] + $group['shipping_fee'] - $productDiscount - $shippingDiscount), 2);
+            // VAT ผู้ซื้อ (เจ้าของสั่ง 2026-12-16): บวกบนยอดหลังส่วนลด + ค่าส่ง — สูตรเดียวกับ ShopCartService::quoteLines
+            $taxable = round(max(0.0, $group['subtotal'] + $group['shipping_fee'] - $productDiscount - $shippingDiscount), 2);
+            $vat = $this->pricing->buyerVat($taxable);
+            $total = round($taxable + $vat, 2);
 
             $plans[] = [
                 'group' => $group,
                 'product_discount' => round($productDiscount, 2),
                 'shipping_discount' => round($shippingDiscount, 2),
+                'vat' => $vat,
                 'total' => $total,
                 'line_discounts' => $isCouponGroup ? $coupon['line_discounts'] : [],
             ];
@@ -330,6 +334,13 @@ class ShopCheckoutService
                     ['total' => $grandTotal, 'expected_total' => $expected]
                 );
             }
+        }
+
+        // 🔴 ไลฟ์สด (2026-12-17): จองโควตาราคาไลฟ์ (ล็อกแถว + ตรวจซ้ำ) — ราคาไลฟ์ใช้ไม่ได้แล้ว = ไม่สั่ง ไม่ตัดเงิน
+        //    ล้มทีหลัง = transaction rollback โควตากลับเอง
+        $liveMap = app(\App\Services\Live\LiveOfferService::class)->reserve($groups, $user);
+        foreach ($plans as $i => $plan) {
+            $plans[$i]['live'] = $liveMap;
         }
 
         // 🪙 TPIX: เพดานต่อรายการ/ต่อวัน ตรวจก่อนสร้างออเดอร์ (ออเดอร์แยกตามร้าน = ใบเสนอยอดละร้าน)
@@ -479,6 +490,9 @@ class ShopCheckoutService
             // ไรเดอร์รอบ 2: ล็อกโบนัสไรเดอร์ที่ร้านจ่าย + ค่าส่งที่ร้านออกแทน (ส่งฟรี) ณ ตอนสั่ง — ค่าที่จำกัดเพดานแล้ว (C1)
             'rider_bonus_amount' => $group['delivery_method'] === 'rider' ? round((float) ($group['rider']['shop_bonus'] ?? 0), 2) : 0,
             'delivery_subsidy_amount' => $group['delivery_method'] === 'rider' ? round((float) ($group['rider']['shop_subsidy'] ?? 0), 2) : 0,
+            // VAT ที่ผู้ซื้อจ่ายเพิ่ม (รวมอยู่ใน total_amount แล้ว) — ระบบแบ่งเงินส่งเข้ากระเป๋า vat
+            'tax_amount' => round((float) ($plan['vat'] ?? 0), 2),
+            'vat_percentage' => $this->pricing->buyerVatRate(),
             'total_amount' => round((float) $plan['total'], 2),
             'customer_notes' => $note !== null && trim($note) !== '' ? mb_substr(trim($note), 0, 500) : null,
             'cashback_amount' => 0,
@@ -488,6 +502,7 @@ class ShopCheckoutService
         $platformCommission = 0.0;
         $sellerEarning = 0.0;
         $officialSellerId = null;
+        $liveSessionId = null;
 
         foreach ($group['lines'] as $line) {
             /** @var Product $product */
@@ -530,7 +545,11 @@ class ShopCheckoutService
                 'product_image' => $product->main_image_url,
                 'product_attributes' => $line['cart_item']->getAttribute('attributes'),
                 'status' => 'pending',
+                // 🔴 ไลฟ์สด: บรรทัดที่ได้ราคาไลฟ์ (ยกเลิกออเดอร์ → คืนโควตา)
+                'live_session_product_id' => $plan['live']['items'][$line['line_key']] ?? null,
             ]));
+
+            $liveSessionId ??= $plan['live']['sessions'][$line['line_key']] ?? null;
 
             $platformCommission += (float) $snapshot['commission_amount'];
             $sellerEarning += (float) $snapshot['seller_earning'];
@@ -540,6 +559,10 @@ class ShopCheckoutService
             'platform_commission' => round($platformCommission, 2),
             'seller_earning' => round($sellerEarning, 2),
         ]);
+        if ($liveSessionId !== null) {
+            // 🔴 ไลฟ์สด: ออเดอร์นี้เกิดระหว่างไลฟ์ของร้าน (นับยอดขายต่อไลฟ์)
+            $order->forceFill(['live_session_id' => $liveSessionId]);
+        }
         $order->suppressStatusNotification = true;
         $order->save();
 

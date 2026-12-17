@@ -1,6 +1,7 @@
 {{--
  | ตะกร้าสินค้า (เว็บ) — ธีม V4 (frontend-v4)
- | ข้อมูลจาก CartController@index: $cartItems (ShoppingCart + product), $subtotal, $shippingFee, $total
+ | ข้อมูลจาก CartController@index: $cartItems (ShoppingCart + product), $subtotal, $shippingFee, $total,
+ |   $linePrices [id แถวตะกร้า => ราคาต่อชิ้นที่ใช้จริง (รวมราคาไลฟ์)] — แถวที่ไม่มี = ราคาปกติ
  | ปรับจำนวน: PUT /cart/{id} (JSON {quantity}) · ลบ: DELETE cart.remove · ล้างตะกร้า: DELETE cart.clear
  --}}
 @extends('layouts.frontend-v4')
@@ -8,14 +9,16 @@
 @section('title', 'ตะกร้าสินค้า')
 
 @php
-    $ctLines = $cartItems->map(function ($item) {
+    $ctPrices = $linePrices ?? [];
+    $ctUnit = fn ($item) => round((float) ($ctPrices[(int) $item->id] ?? ($item->product->price ?? 0)), 2);
+    $ctLines = $cartItems->map(function ($item) use ($ctUnit) {
         $product = $item->product;
         $available = $product && $item->isAvailable();
         $enough = $product && $item->hasEnoughStock();
 
         return [
             'id' => (int) $item->id,
-            'price' => $product ? round((float) $product->price, 2) : 0,
+            'price' => $product ? $ctUnit($item) : 0,
             'qty' => (int) $item->quantity,
             'max' => $product && $product->track_inventory ? max(1, (int) $product->stock_quantity) : 99,
             'ok' => $available && $enough,
@@ -94,8 +97,8 @@
                                         <button type="button" @click="change({{ (int) $item->id }}, 1)" :disabled="busy[{{ (int) $item->id }}]" aria-label="เพิ่มจำนวน">+</button>
                                     </div>
                                     <div style="text-align:right;">
-                                        <div class="tp-num" style="font-size:18px; font-weight:800; color:var(--deep1);" x-text="money(line({{ (int) $item->id }}).price * line({{ (int) $item->id }}).qty)">฿{{ number_format((float) ($ctProduct->price ?? 0) * (int) $item->quantity, 2) }}</div>
-                                        <div class="tp-muted" style="font-size:12px;">฿{{ number_format((float) ($ctProduct->price ?? 0), 2) }} / ชิ้น</div>
+                                        <div class="tp-num" style="font-size:18px; font-weight:800; color:var(--deep1);" x-text="money(line({{ (int) $item->id }}).price * line({{ (int) $item->id }}).qty)">฿{{ number_format($ctUnit($item) * (int) $item->quantity, 2) }}</div>
+                                        <div class="tp-muted" style="font-size:12px;">฿{{ number_format($ctUnit($item), 2) }} / ชิ้น@if(isset($ctPrices[(int) $item->id]) && $ctProduct && $ctPrices[(int) $item->id] < (float) $ctProduct->price) · <span style="color:var(--tp-bad, #d9534f); font-weight:700;">ราคาไลฟ์</span>@endif</div>
                                     </div>
                                 </div>
                             </div>

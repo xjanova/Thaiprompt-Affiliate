@@ -27,6 +27,9 @@ class FreshSocialOAuth
 
     public const SESSION = 'juntra_social_oauth';
 
+    /** request attribute: กำลังเริ่ม flow ของ Juntra จาก start() */
+    public const STARTING = 'fresh_social_starting';
+
     public const FLOW = 'juntra-social-v1';
 
     public const PARAMETERS = ['response_type', 'client_id', 'redirect_uri', 'scope', 'state', 'code_challenge', 'code_challenge_method', 'prompt'];
@@ -185,6 +188,27 @@ class FreshSocialOAuth
         $query = http_build_query(['error' => 'access_denied', 'state' => $flow['authorization']['state']]);
 
         return redirect()->away($uri.(str_contains($uri, '?') ? '&' : '?').$query);
+    }
+
+    /**
+     * ติดป้ายว่า request นี้คือการเริ่ม flow ของ Juntra (เรียกจาก SocialOAuthController::start เท่านั้น)
+     */
+    public function markStarting(Request $request): void
+    {
+        $request->attributes->set(self::STARTING, true);
+    }
+
+    /**
+     * ล็อกอิน Google / Facebook แบบปกติ (ไม่ได้มาจาก start) → ล้าง flow ของ Juntra ที่ค้างใน session
+     * ไม่งั้น callback จะเห็น flow เก่าแล้วส่งผู้ใช้ไป redirect_uri ของ Juntra พร้อม access_denied
+     * ไม่แตะ url.intended / state ของการล็อกอินปกติ
+     */
+    public function abandonUnlessStarting(Request $request): void
+    {
+        if ($request->attributes->get(self::STARTING) || ! $this->active($request)) {
+            return;
+        }
+        $request->session()->forget([self::SESSION, 'authRequest', 'authToken']);
     }
 
     private function forget(Request $request): void

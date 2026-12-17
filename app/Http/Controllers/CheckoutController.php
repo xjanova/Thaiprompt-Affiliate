@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Models\Wallet;
 use App\Services\CashbackService;
 use App\Services\Ekyc\EkycGate;
+use App\Services\Live\LiveOfferService;
 use App\Services\Payment\OrderStripeService;
 use App\Services\Payment\PaymentService;
 use App\Services\Payment\PromptPayProvider;
@@ -25,11 +26,18 @@ use App\Services\WalletService;
 use App\Support\Shop\PaymentMethod;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class CheckoutController extends Controller
 {
+    /**
+     * กุญแจล็อก "ผู้ใช้คนนี้กำลังสั่งซื้ออยู่" — ต้องตรงกับที่ ShopCheckoutService::checkout() ใช้
+     * (ทุกเส้นทาง checkout ถือล็อกเดียวกัน ผู้ใช้คนเดียวสั่งซ้อนกันไม่ได้)
+     */
+    private const USER_CHECKOUT_LOCK = 'shop:checkout:user:';
+
     protected CashbackService $cashbackService;
 
     protected PaymentService $paymentService;
@@ -79,8 +87,8 @@ class CheckoutController extends Controller
             ? ShippingAddress::where('user_id', auth()->id())->orderBy('is_default', 'desc')->get()
             : collect();
 
-        // Calculate totals
-        $subtotal = $cartItems->sum('subtotal');
+        // Calculate totals — 🔴 ไลฟ์สด: ใช้ราคาต่อแถวจากตัวจัดสรรเดียวกับใบเสนอราคา (ไม่โชว์ราคาปกติแวบก่อน quote โหลด)
+        $subtotal = $this->liveAwareSubtotal($cartItems, $this->liveLinePrices($cartItems));
         // ✅ Virtual products ไม่มีค่าส่ง - ใช้ ShippingService คำนวณตามสินค้า
         $shippingFee = 0;
         if ($hasPhysicalProducts) {
@@ -88,10 +96,12 @@ class CheckoutController extends Controller
             $shippingResult = $shippingService->calculateForCart($cartItems);
             $shippingFee = $shippingResult['total_shipping'];
         }
-        $total = $subtotal + $shippingFee;
+        // ยอดสำรองก่อนได้ใบเสนอราคา (หน้าเว็บโหลด quote จริงทับอีกที) — รวม VAT ผู้ซื้อแล้ว
+        $vatBase = round((float) $subtotal + (float) $shippingFee, 2);
+        $total = round($vatBase + app(PricingEngine::class)->buyerVat($vatBase), 2);
 
-        // Calculate cashback preview
-        $cashbackPreview = $this->cashbackService->getCashbackPreview($cartItems, $total);
+        // Calculate cashback preview (ฐานก่อน VAT — VAT เป็นภาษีนำส่ง ไม่ใช่ยอดซื้อ)
+        $cashbackPreview = $this->cashbackService->getCashbackPreview($cartItems, $vatBase);
 
         // Calculate PV and earnings preview
         $pvPreview = $this->calculatePvPreview($cartItems);
@@ -264,6 +274,8 @@ class CheckoutController extends Controller
             'coupon_code' => ['nullable', 'string', 'max:50'],
             'customer_notes' => ['nullable', 'string', 'max:500'],
             'idempotency_key' => ['nullable', 'string', 'max:100'],
+            // ยอดที่ผู้ซื้อเห็นบนหน้าชำระเงิน (ฟอร์มผูกกับใบเสนอราคาล่าสุด) — ว่าง = ไม่ตรวจ
+            'expected_total' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
         ]);
 
         $user = $request->user();
@@ -279,6 +291,8 @@ class CheckoutController extends Controller
                     'coupon_code' => $validated['coupon_code'] ?? null,
                     'note' => $validated['customer_notes'] ?? null,
                     'source' => 'web',
+                    // 🔴 ราคาเปลี่ยนตั้งแต่ผู้ซื้อเปิดหน้านี้ (เช่น ราคาไลฟ์หมดโควตา/ไลฟ์จบ) → PRICE_CHANGED เด้งกลับให้เห็นยอดใหม่ก่อน
+                    'expected_total' => $validated['expected_total'] ?? null,
                 ],
                 $validated['idempotency_key'] ?? null,
                 fn () => $webCart->lockedSource($user)
@@ -289,7 +303,7 @@ class CheckoutController extends Controller
             }
 
             return redirect()->route('checkout.index')
-                ->withInput($request->except(['idempotency_key']))
+                ->withInput($request->except(['idempotency_key', 'expected_total']))
                 ->with('error', $e->getMessage())
                 ->with('checkout_error_code', $e->errorCode)
                 ->with('checkout_error_context', $e->context);
@@ -381,6 +395,7 @@ class CheckoutController extends Controller
         $validationRules = [
             'payment_method' => 'required|in:wallet,promptpay,bank_transfer,credit_card,cash_on_delivery,cod,paysolutions',
             'customer_notes' => 'nullable|string|max:1000',
+            'expected_total' => 'nullable|numeric|min:0|max:99999999',
         ];
 
         if ($hasPhysicalProducts) {
@@ -403,6 +418,17 @@ class CheckoutController extends Controller
             }
         }
 
+        // 🔒 (2026-12-17) ล็อกต่อผู้ใช้ตัวเดียวกับเส้นทางกระเป๋าเงิน/พร้อมเพย์/COD (ShopCheckoutService)
+        //    เดิมเส้นทางนี้ไม่ถือล็อก → ผู้ซื้อคนเดียวส่งสองคำขอพร้อมกัน (สองแท็บ / แอป + เว็บ) คำขอที่สองเริ่ม transaction
+        //    ก่อนคำขอแรก commit จึงไม่เห็นของที่เพิ่งสั่ง ได้ราคาไลฟ์เกินสิทธิ์ต่อคน และกดซ้ำได้ออเดอร์ซ้ำ
+        $checkoutLock = Cache::lock(self::USER_CHECKOUT_LOCK.auth()->id(), 30);
+        if (! $checkoutLock->get()) {
+            return redirect()->route('checkout.index')
+                ->withInput($request->except(['idempotency_key', 'expected_total']))
+                ->with('error', 'กำลังดำเนินการสั่งซื้ออยู่ กรุณารอสักครู่')
+                ->with('checkout_error_code', ShopException::CHECKOUT_IN_PROGRESS);
+        }
+
         DB::beginTransaction();
 
         try {
@@ -416,22 +442,78 @@ class CheckoutController extends Controller
                     ->findOrFail($request->shipping_address_id)
                 : null;
 
-            // Calculate totals
-            $subtotal = $cartItems->sum('subtotal');
-            // ✅ Virtual products ไม่มีค่าส่ง - ใช้ ShippingService คำนวณตามสินค้า
-            $shippingFee = 0;
-            if ($hasPhysicalProducts) {
-                $shippingService = new ShippingService;
-                $shippingResult = $shippingService->calculateForCart($cartItems);
-                $shippingFee = $shippingResult['total_shipping'];
+            // 🧾 (2026-12-17) ยอดของเส้นทางนี้ต้องเท่ากับที่หน้า /checkout แสดง (ใบเสนอราคาของ ShopCartService::quoteLines)
+            //    เดิมคิดค่าส่ง + VAT รวมทั้งตะกร้าครั้งเดียว แต่หน้าเว็บคิดแยกร้าน → ตะกร้าหลายร้านถูกเก็บไม่ตรงกับที่เห็น
+            //    (เกณฑ์ส่งฟรีตรวจคนละระดับ · VAT ปัดเศษคนละจุด) และด่าน expected_total ด้านล่างจะปฏิเสธวนไม่จบ
+            //    → แบ่งกลุ่มตามร้านด้วยตัวเดียวกับหน้าเว็บ (ราคาต่อแถวรวมราคาไลฟ์ · ค่าส่งพัสดุต่อร้าน) แล้วคิด VAT ต่อร้าน
+            //    สูตรเดียวกับ ShopCheckoutService แบบไม่มีคูปอง · ตะกร้าร้านเดียวได้ยอดเท่าเดิมทุกสตางค์ · ยังสร้างออเดอร์ใบเดียว
+            $buyer = $request->user();
+            $lines = app(WebCartLines::class)->forUser($buyer);
+
+            // ต้องเป็นแถวชุดเดียวกับที่ตรวจสต็อกไว้ด้านบน (อีกแท็บแก้ตะกร้า หรือคำขอก่อนหน้าสั่งไปแล้ว = ให้ตรวจตะกร้าใหม่)
+            $rowsChecked = $cartItems->mapWithKeys(fn ($item) => [(int) $item->id => max(1, (int) $item->quantity)])->all();
+            $rowsNow = $lines->mapWithKeys(fn ($line) => [(int) $line->id => (int) $line->quantity])->all();
+            ksort($rowsChecked);
+            ksort($rowsNow);
+            if ($rowsChecked !== $rowsNow || $lines->contains(fn ($line) => ! $line->product || $line->product->trashed())) {
+                throw ShopException::make(
+                    ShopException::CART_ITEM_NOT_FOUND,
+                    'ตะกร้าสินค้ามีการเปลี่ยนแปลง กรุณาตรวจสอบแล้วสั่งซื้ออีกครั้ง',
+                    409
+                );
             }
-            $total = $subtotal + $shippingFee;
+
+            $groups = app(ShopCartService::class)->buildGroups($lines, $shippingAddress, Order::DELIVERY_PARCEL, $buyer);
+
+            // Calculate totals — ต่อร้าน: (ยอดสินค้า + ค่าส่ง) แล้วบวก VAT ผู้ซื้อ (เจ้าของสั่ง 2026-12-16) · ออเดอร์ = ผลรวมทุกร้าน
+            // ✅ Virtual products ไม่มีค่าส่ง (ShippingService คิดตามสินค้าของแต่ละร้าน)
+            $pricingEngine = app(PricingEngine::class);
+            $unitPrices = [];
+            $subtotal = 0.0;
+            $shippingFee = 0.0;
+            $buyerVat = 0.0;
+            $total = 0.0;
+            foreach ($groups as $group) {
+                $taxable = round((float) $group['subtotal'] + (float) $group['shipping_fee'], 2);
+                $groupVat = $pricingEngine->buyerVat($taxable);
+
+                $subtotal += (float) $group['subtotal'];
+                $shippingFee += (float) $group['shipping_fee'];
+                $buyerVat += $groupVat;
+                $total += round($taxable + $groupVat, 2);
+
+                foreach ($group['lines'] as $line) {
+                    $unitPrices[(int) $line['line_key']] = (float) $line['unit_price'];
+                }
+            }
+            $subtotal = round($subtotal, 2);
+            $shippingFee = round($shippingFee, 2);
+            $buyerVat = round($buyerVat, 2);
+            $total = round($total, 2);
+
+            // ยอดที่ผู้ซื้อเห็นตอนกดยืนยัน (กติกาเดียวกับ ShopCheckoutService): คิดได้มากกว่านั้น = ไม่สร้างออเดอร์
+            if ($request->filled('expected_total') && is_numeric($request->input('expected_total'))) {
+                $expectedTotal = round(max(0.0, (float) $request->input('expected_total')), 2);
+                if ($total > $expectedTotal + 0.004) {
+                    throw ShopException::make(
+                        ShopException::PRICE_CHANGED,
+                        'ยอดชำระเปลี่ยนเป็น ฿'.number_format($total, 2).' (ยอดที่ยืนยันไว้ ฿'.number_format($expectedTotal, 2).')',
+                        409,
+                        ['total' => $total, 'expected_total' => $expectedTotal]
+                    );
+                }
+            }
+
+            // 🔴 ไลฟ์สด: จองโควตาราคาไลฟ์ในธุรกรรมนี้ (ล็อกแถว + ตรวจซ้ำ — ตัวเดียวกับ ShopCheckoutService)
+            //    ราคาที่เพิ่งคิดใช้ไม่ได้แล้ว = ShopException PRICE_CHANGED · ล้มทีหลัง = rollback โควตากลับเอง
+            $liveMap = app(LiveOfferService::class)->reserve($groups, $buyer);
+
             $platformCommission = 0;
             $sellerEarning = 0;
 
             // Calculate cashback (ใช้ getCashbackPreview เพราะยังไม่มี Order)
             // ⚠️ แก้ไข: calculateOrderCashback รับ Order object ไม่ใช่ cartItems
-            $cashbackPreview = $this->cashbackService->getCashbackPreview($cartItems, $total);
+            $cashbackPreview = $this->cashbackService->getCashbackPreview($cartItems, round($total - $buyerVat, 2));
             $cashbackAmount = $cashbackPreview['total_cashback'];
 
             // Create order (don't decrease stock yet - will be done after payment)
@@ -446,6 +528,8 @@ class CheckoutController extends Controller
                 'delivery_method' => Order::DELIVERY_PARCEL,
                 'subtotal' => $subtotal,
                 'shipping_fee' => $shippingFee,
+                'tax_amount' => $buyerVat,
+                'vat_percentage' => $pricingEngine->buyerVatRate(),
                 'total_amount' => $total,
                 'cashback_amount' => $cashbackAmount,
                 'cashback_processed' => false,
@@ -460,7 +544,7 @@ class CheckoutController extends Controller
             $pricing = app(PricingEngine::class);
             foreach ($cartItems as $cartItem) {
                 $product = $cartItem->product;
-                $snapshot = $pricing->itemSnapshot($product, (int) $cartItem->quantity, (float) $product->price);
+                $snapshot = $pricing->itemSnapshot($product, (int) $cartItem->quantity, $unitPrices[(int) $cartItem->id]);
 
                 OrderItem::create(array_merge($snapshot, [
                     'order_id' => $order->id,
@@ -471,6 +555,8 @@ class CheckoutController extends Controller
                     'product_image' => $product->main_image_url,
                     'product_attributes' => $cartItem->selected_attributes,
                     'status' => 'pending',
+                    // 🔴 ไลฟ์สด: บรรทัดที่ได้ราคาไลฟ์ (ยกเลิกออเดอร์ → คืนโควตา)
+                    'live_session_product_id' => $liveMap['items'][(int) $cartItem->id] ?? null,
                 ]));
 
                 $platformCommission += (float) $snapshot['commission_amount'];
@@ -482,6 +568,11 @@ class CheckoutController extends Controller
                 'platform_commission' => round($platformCommission, 2),
                 'seller_earning' => round($sellerEarning, 2),
             ]);
+
+            // 🔴 ไลฟ์สด: ออเดอร์นี้เกิดระหว่างไลฟ์ของร้าน (นับยอดขายต่อไลฟ์ — แบบเดียวกับ ShopCheckoutService)
+            if ($liveMap['sessions'] !== []) {
+                $order->forceFill(['live_session_id' => array_values($liveMap['sessions'])[0]])->save();
+            }
 
             // COD: ร้านส่งของก่อนได้เงิน → จองสต็อกทันที (ยกเลิกแล้วคืนสต็อกให้ — Order::cancel)
             if ($paymentMethod === PaymentMethod::COD) {
@@ -509,6 +600,15 @@ class CheckoutController extends Controller
         } catch (ShopException $e) {
             DB::rollBack();
 
+            // ราคาเปลี่ยน → กลับหน้าชำระเงินให้เห็นยอดใหม่ก่อนกดอีกครั้ง (ไม่ส่ง expected_total เดิมกลับไป)
+            if ($e->errorCode === ShopException::PRICE_CHANGED) {
+                return redirect()->route('checkout.index')
+                    ->withInput($request->except(['idempotency_key', 'expected_total']))
+                    ->with('error', $e->getMessage())
+                    ->with('checkout_error_code', $e->errorCode)
+                    ->with('checkout_error_context', $e->context);
+            }
+
             return redirect()->route('cart.index')->with('error', $e->getMessage());
         } catch (\Exception $e) {
             DB::rollBack();
@@ -519,7 +619,44 @@ class CheckoutController extends Controller
             ]);
 
             return back()->with('error', 'ไม่สามารถสร้างคำสั่งซื้อได้ กรุณาลองใหม่อีกครั้ง');
+        } finally {
+            $checkoutLock->release();
         }
+    }
+
+    /**
+     * ราคาต่อแถวของตะกร้าเว็บ (รวมราคาไลฟ์) — ตัวจัดสรรเดียวกับ ShopCartService::buildGroups
+     *
+     * @param  \Illuminate\Support\Collection<int, ShoppingCart>  $cartItems
+     * @return array<int, array{unit_price: float, normal_price: float, is_live_price: bool, listing: ?\App\Models\LiveSessionProduct}> คีย์ = id แถวตะกร้า
+     */
+    private function liveLinePrices($cartItems): array
+    {
+        $lines = [];
+        foreach ($cartItems as $item) {
+            if ($item->product) {
+                $lines[] = ['key' => (int) $item->id, 'product' => $item->product, 'quantity' => (int) $item->quantity];
+            }
+        }
+
+        return app(LiveOfferService::class)->priceLines($lines, auth()->user());
+    }
+
+    /**
+     * ยอดรวมสินค้าจากราคาต่อแถว (แถวที่ไม่มีราคาจากตัวจัดสรร = ราคาปกติ × จำนวน)
+     *
+     * @param  \Illuminate\Support\Collection<int, ShoppingCart>  $cartItems
+     * @param  array<int, array{unit_price: float}>  $livePrices
+     */
+    private function liveAwareSubtotal($cartItems, array $livePrices): float
+    {
+        $sum = 0.0;
+        foreach ($cartItems as $item) {
+            $unit = $livePrices[(int) $item->id]['unit_price'] ?? (float) ($item->product->price ?? 0);
+            $sum += $unit * (int) $item->quantity;
+        }
+
+        return round($sum, 2);
     }
 
     /**

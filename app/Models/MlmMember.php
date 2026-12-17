@@ -209,6 +209,15 @@ class MlmMember extends Model
     }
 
     /**
+     * รับสมาชิกใหม่ใต้ตัวเองได้ไหม — สมาชิกที่ถูกระงับ (suspended) ใช้รหัสชวนไม่ได้ทุกช่องทาง (เจ้าของสั่ง 2026-12-16)
+     * สมาชิกที่ไม่ active ในเดือนนั้น (inactive) ยังชวนได้ตามเดิม
+     */
+    public function canSponsorNewMembers(): bool
+    {
+        return $this->status !== 'suspended';
+    }
+
+    /**
      * Generate unique member code
      */
     public static function generateMemberCode(): string

@@ -127,13 +127,41 @@ class RiderAccountService
                 // กดส่งซ้ำพร้อมกัน → อีกคำขอสร้างไปแล้ว ใช้แถวนั้นต่อ
                 $existing = Rider::withTrashed()->where('user_id', $user->id)->first();
 
+                // ไม่ได้ชน user_id → ชน unique เลขบัตร (สมัครเลขเดียวกันพร้อมกันจากอีกบัญชี) — บอกเหตุผลจริง
                 if (! $existing) {
-                    throw new RiderJobException('REGISTER_FAILED', 'สมัครไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 409);
+                    throw $this->idCardTaken();
                 }
             }
         }
 
-        [$rider, $outcome] = DB::transaction(function () use ($existing, $data) {
+        try {
+            [$rider, $outcome] = $this->updateExistingApplication($existing, $data);
+        } catch (UniqueConstraintViolationException) {
+            // คืนใบสมัครที่ถูกลบ / แก้เลขบัตร เป็นเลขที่ไรเดอร์อื่นใช้อยู่ (unique index เลขบัตรที่ยังไม่ถูกลบ)
+            throw $this->idCardTaken();
+        }
+
+        if ($outcome === 'reapplied') {
+            Log::info('Rider: re-applied', ['rider_id' => $rider->id]);
+            $this->afterApplicationSubmitted($rider, 'reapplied');
+        }
+
+        return ['rider' => $rider->fresh(), 'outcome' => $outcome];
+    }
+
+    /** ข้อความเดียวกับ RiderRegistrationRequest (id_card_number.unique) */
+    private function idCardTaken(): RiderJobException
+    {
+        return new RiderJobException('ID_CARD_TAKEN', 'เลขบัตรประชาชนนี้ถูกใช้สมัครไรเดอร์แล้ว', 422);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{0: Rider, 1: string}
+     */
+    private function updateExistingApplication(Rider $existing, array $data): array
+    {
+        return DB::transaction(function () use ($existing, $data) {
             /** @var Rider $locked */
             $locked = Rider::withTrashed()->whereKey($existing->id)->lockForUpdate()->firstOrFail();
 
@@ -158,13 +186,6 @@ class RiderAccountService
                 default => [$locked, 'exists'],
             };
         });
-
-        if ($outcome === 'reapplied') {
-            Log::info('Rider: re-applied', ['rider_id' => $rider->id]);
-            $this->afterApplicationSubmitted($rider, 'reapplied');
-        }
-
-        return ['rider' => $rider->fresh(), 'outcome' => $outcome];
     }
 
     /**
@@ -332,7 +353,7 @@ class RiderAccountService
             throw new RiderJobException('UPLOAD_FAILED', 'บันทึกไฟล์ไม่สำเร็จ กรุณาลองใหม่', 500);
         }
 
-        $needsReview = $rider->status === 'approved' && in_array($type, self::REVIEW_SENSITIVE_TYPES, true);
+        $needsReview = $this->wasEverApproved($rider) && in_array($type, self::REVIEW_SENSITIVE_TYPES, true);
 
         try {
             $rider->forceFill(array_filter([
@@ -500,7 +521,7 @@ class RiderAccountService
             $rider->forceFill(['show_on_nearby' => filter_var($data['show_on_nearby'], FILTER_VALIDATE_BOOLEAN)]);
         }
 
-        if ($vehicleChanged && $rider->status === 'approved') {
+        if ($vehicleChanged && $this->wasEverApproved($rider)) {
             // รอแอดมินตรวจเอกสารชุดใหม่ → ปิดรับงานทันที (Rider::onlineBlockReason = DOCUMENTS_REVIEW_PENDING)
             $rider->forceFill(['documents_changed_at' => now(), 'availability' => 'offline']);
         }
@@ -510,7 +531,7 @@ class RiderAccountService
 
         $missing = $this->missingDocuments($rider);
 
-        if ($vehicleChanged && $rider->status === 'approved') {
+        if ($vehicleChanged && $this->wasEverApproved($rider)) {
             Log::info('Rider: vehicle changed after approval', ['rider_id' => $rider->id, 'vehicle_type' => $rider->vehicle_type]);
 
             $this->notifier->notifyAdmins(
@@ -750,5 +771,17 @@ class RiderAccountService
         } catch (\Throwable) {
             return null;
         }
+    }
+
+    /**
+     * ไรเดอร์เคยผ่านการอนุมัติแล้วหรือไม่ (รวมที่ถูกระงับอยู่)
+     *
+     * 🔒 เดิมเช็คแค่ status === 'approved' → ไรเดอร์ที่ถูกระงับเปลี่ยนบัตร/ยานพาหนะได้โดยไม่ถูกตรวจ
+     *    แล้ว Rider::unsuspend() เปิดออนไลน์ทั้งที่เอกสารใหม่ยังไม่ผ่านการตรวจ
+     */
+    private function wasEverApproved(Rider $rider): bool
+    {
+        return $rider->status === 'approved'
+            || ($rider->status === 'suspended' && $rider->approved_at !== null);
     }
 }

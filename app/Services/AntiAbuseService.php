@@ -204,14 +204,21 @@ class AntiAbuseService
             ]);
 
             // สร้าง Penalty record ถ้ามีค่าปรับ
+            $penalty = null;
             if ($feeInfo['fee'] > 0) {
-                $this->createPenalty($booking, $cancelledByType, $feeInfo);
+                $penalty = $this->createPenalty($booking, $cancelledByType, $feeInfo);
             }
 
-            // จ่ายแล้ว (กระเป๋าเงิน / เหรียญ TPIX ที่เข้ากระเป๋าก่อน) → คืนเงินเต็มเข้ากระเป๋า
-            // ค่าปรับเป็นรายการแยก (ServiceBookingPenalty สถานะ pending ให้แอดมินเรียกเก็บ/ยกเว้น) จึงไม่หักจากยอดคืน
+            // จ่ายแล้ว → คืนเงินเข้ากระเป๋า โดยหักค่าปรับยกเลิกออกเมื่อ "ลูกค้า" เป็นฝ่ายยกเลิก
+            // (ผู้ให้บริการยกเลิก → ลูกค้าได้คืนเต็ม ค่าปรับเป็นของฝั่ง provider)
             if ($booking->payment_status === 'paid') {
-                app(\App\Services\ServiceBookingService::class)->refundPayment($booking);
+                $deduction = ($cancelledByType === 'user' && $feeInfo['fee'] > 0) ? (float) $feeInfo['fee'] : 0.0;
+                $deducted = app(\App\Services\ServiceBookingService::class)->refundPayment($booking, $deduction);
+
+                // หักจากยอดคืนแล้ว → ปิดรายการค่าปรับว่าเรียกเก็บแล้ว (กันเก็บซ้ำ)
+                if ($penalty && $deducted > 0 && $deducted >= (float) $penalty->penalty_amount) {
+                    $penalty->markAsCharged('refund_deduction');
+                }
             }
 
             // อัพเดท Trust Score

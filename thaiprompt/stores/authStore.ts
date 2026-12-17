@@ -54,7 +54,8 @@ interface AuthState {
   handleLineCallback: (code: string, state: string, referralCode?: string) => Promise<boolean>;
   // Web-Based Login (PKCE) - ปลอดภัยกว่า direct login
   // provider = เว็บพาไปหน้าอนุญาตของ LINE / Facebook / Google ทันที
-  loginWithWeb: (deviceId: string, deviceName: string, provider?: SocialProvider) => Promise<{ success: boolean; loginUrl?: string; message?: string }>;
+  // referralCode = รหัสชวนเพื่อน (ถ้ามี) ใช้ตอนสร้างบัญชีใหม่
+  loginWithWeb: (deviceId: string, deviceName: string, provider?: SocialProvider, referralCode?: string) => Promise<{ success: boolean; loginUrl?: string; message?: string }>;
   handleWebAuthCallback: (authCode: string, state: string) => Promise<boolean>;
   logout: () => Promise<void>;
   /**
@@ -414,14 +415,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
    * 5. เว็บ redirect กลับ app ด้วย auth_code
    * 6. App ส่ง auth_code + code_verifier → ได้ access_token
    */
-  loginWithWeb: async (deviceId: string, deviceName: string, provider?: SocialProvider) => {
+  loginWithWeb: async (deviceId: string, deviceName: string, provider?: SocialProvider, referralCode?: string) => {
     try {
       set({ isLoading: true, error: null });
 
       // สร้าง code_verifier สำหรับ PKCE
       const codeVerifier = generateCodeVerifier();
 
-      const response = await initWebAuth(deviceId, deviceName, codeVerifier, provider);
+      const response = await initWebAuth(deviceId, deviceName, codeVerifier, provider, referralCode);
 
       if (response.success && response.data) {
         // เก็บ code_verifier และ state ไว้สำหรับใช้ตอน exchange

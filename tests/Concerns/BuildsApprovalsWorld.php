@@ -51,12 +51,17 @@ trait BuildsApprovalsWorld
     {
         $user = User::factory()->create(['role' => 'user']);
 
+        // riders_id_card_number_active_unique: เลขบัตรซ้ำกันไม่ได้ → คนแรกใช้เลขตัวอย่าง คนถัดไปได้เลขจาก user id
+        $idCard = Rider::where('id_card_number', '1234567890121')->exists()
+            ? '12345'.str_pad((string) $user->id, 8, '0', STR_PAD_LEFT)
+            : '1234567890121';
+
         $rider = new Rider;
         $rider->forceFill(array_merge([
             'user_id' => $user->id,
             'full_name' => 'สมชาย ขยันส่ง',
             'phone' => '0898765432',
-            'id_card_number' => '1234567890121',
+            'id_card_number' => $idCard,
             'status' => 'pending',
             'availability' => 'offline',
             'rider_type' => 'delivery',

@@ -79,7 +79,8 @@ export const NEUTRAL_REFERRAL_LABEL = 'ค่าแนะนำ';
  */
 export const walletTransactionTitle = (title: unknown, referenceType: unknown, isIncome: boolean): string => {
   const text = typeof title === 'string' ? title.trim() : '';
-  if (isMlmType(referenceType) || (hasRestrictedText(text) && /คอม|commission/i.test(text))) {
+  // ค่าบริหารสายงาน (ส่วนแบ่ง GP ผังบริหาร — server จดเป็นรายการของออเดอร์) ก็เป็นรายได้จากเครือข่าย → ค่าแนะนำ (2026-12-16)
+  if (isMlmType(referenceType) || (hasRestrictedText(text) && /คอม|commission|ค่าบริหาร/i.test(text))) {
     return isIncome ? NEUTRAL_REFERRAL_LABEL : `ปรับยอด${NEUTRAL_REFERRAL_LABEL}`;
   }
   if (isRestrictedFinanceType(referenceType) || hasRestrictedText(text)) {

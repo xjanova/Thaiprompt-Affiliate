@@ -256,6 +256,14 @@
                 @endforeach
 
                 <label class="ps-switch">
+                    <input type="hidden" name="settings[buyer_vat_enabled]" value="0">
+                    <input type="checkbox" name="settings[buyer_vat_enabled]" value="1" x-model="form.buyer_vat_enabled" @checked($settings['buyer_vat_enabled'])>
+                    <span class="ps-track"><span class="ps-knob"></span></span>
+                    <span style="font-size:13.5px; font-weight:700;">{{ $fields['buyer_vat_enabled']['label'] }}</span>
+                </label>
+                <div class="ps-help" style="margin-bottom:14px;">{{ $fields['buyer_vat_enabled']['help'] }}</div>
+
+                <label class="ps-switch">
                     <input type="hidden" name="settings[official_shop_vat_registered]" value="0">
                     <input type="checkbox" name="settings[official_shop_vat_registered]" value="1" x-model="form.official_shop_vat_registered" @checked($settings['official_shop_vat_registered'])>
                     <span class="ps-track"><span class="ps-knob"></span></span>

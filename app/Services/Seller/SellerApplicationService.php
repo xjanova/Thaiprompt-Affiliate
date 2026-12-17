@@ -42,7 +42,7 @@ class SellerApplicationService
      */
     public function latestStore(User $user): ?VendorStore
     {
-        return VendorStore::where('user_id', $user->id)->latest('id')->first();
+        return VendorStore::currentFor($user);
     }
 
     /**
@@ -151,7 +151,7 @@ class SellerApplicationService
     {
         $result = DB::transaction(function () use ($user, $validated) {
             // ล็อกแถวร้านเดิมของผู้ใช้ กันกดส่งซ้ำ 2 ครั้งพร้อมกันแล้วได้ร้านซ้อน
-            $existing = VendorStore::where('user_id', $user->id)->latest('id')->lockForUpdate()->first();
+            $existing = VendorStore::currentQuery($user)->lockForUpdate()->first();
             $state = $this->stateFor($user, $existing);
 
             if (! in_array($state, self::SUBMITTABLE_STATES, true)) {
@@ -235,15 +235,27 @@ class SellerApplicationService
 
             $freePackage = VendorPackage::where('package_slug', 'free')->where('is_active', true)->first();
 
-            $locked->update([
+            // 🔒 แอดมินอาจตั้งแพ็กเกจ/ค่าคอมไว้แล้วก่อนอนุมัติ → ห้ามทับ · ใช้ค่าของแพ็กเกจฟรีเฉพาะร้านที่ยังไม่มีแพ็กเกจ
+            //    และตั้ง subscription_status = active เฉพาะเมื่อร้านมีแพ็กเกจจริง (ไม่มีแพ็กเกจฟรีในระบบ → คงสถานะเดิม)
+            $effectivePackageId = $locked->package_id ?? $freePackage?->id;
+            $updates = [
                 'status' => 'active',
                 'is_active' => true,
                 'suspension_reason' => null,
-                'package_id' => $locked->package_id ?? $freePackage?->id,
-                'commission_rate' => $freePackage?->commission_rate ?? $locked->commission_rate,
-                'subscription_status' => 'active',
-                'subscription_started_at' => $locked->subscription_started_at ?? now(),
-            ]);
+                'package_id' => $effectivePackageId,
+            ];
+            // ค่าคอมที่ยังเป็นค่าเริ่มต้นของตาราง (10.00) = แอดมินยังไม่ได้แก้ → ใช้ของแพ็กเกจฟรี · ค่าอื่น = แอดมินตั้งเอง คงไว้
+            if ($locked->package_id === null && $freePackage && abs((float) $locked->commission_rate - 10.0) < 0.001) {
+                $updates['commission_rate'] = $freePackage->commission_rate;
+            }
+            // 🔒 ร้านจาก onboarding ที่กำลังทดลองใช้แพ็กเกจเสียเงิน → คงสถานะทดลอง/วันหมดอายุไว้
+            //    (เดิมตั้ง active ทับ = ได้แพ็กเกจเสียเงินถาวรโดยไม่จ่าย)
+            $onTrial = $locked->subscription_status === 'trial' && $locked->trial_ends_at !== null;
+            if ($effectivePackageId !== null && ! $onTrial) {
+                $updates['subscription_status'] = 'active';
+                $updates['subscription_started_at'] = $locked->subscription_started_at ?? now();
+            }
+            $locked->update($updates);
 
             // role อยู่ใน $guarded → ตั้งผ่าน forceFill (แอดมินคงบทบาทเดิม)
             if (! $isAdmin && $owner->role !== 'seller') {
@@ -272,10 +284,19 @@ class SellerApplicationService
 
         Log::info('Seller application approved', ['store_id' => $result['store']->id, 'admin_id' => $admin?->id]);
 
+        // 🪪 ขั้นตอนของโปรเจกต์: อนุมัติก่อน แล้วผู้ขายยืนยันตัวตนทีหลัง (หน้าใบสมัคร/แอปบอกไว้แบบนี้)
+        //    หลังร้านเว็บ (kyc.verified) และแอป (SellerPanelGate) บล็อกจนกว่า KYC จะผ่าน → ไม่บล็อกการอนุมัติ แต่เตือนแอดมิน
+        $kycApproved = app(SellerPanelGate::class)->kycApproved($result['owner']);
+        $message = 'อนุมัติร้าน "'.$result['store']->store_name.'" เรียบร้อย';
+        if (! $kycApproved) {
+            $message .= ' — ⚠️ เจ้าของร้านยังไม่ผ่านการยืนยันตัวตน (KYC) จะเข้าหลังร้าน/ลงสินค้าไม่ได้จนกว่า KYC จะผ่าน';
+        }
+
         return [
             'ok' => true,
             'code' => 'APPROVED',
-            'message' => 'อนุมัติร้าน "'.$result['store']->store_name.'" เรียบร้อย',
+            'message' => $message,
+            'kyc_approved' => $kycApproved,
             'store' => $result['store'],
         ];
     }
@@ -375,7 +396,7 @@ class SellerApplicationService
     /**
      * แจ้งแอดมินว่ามีคำขอใหม่ (in-app + push ผ่าน NotificationService) — ล้มไม่เป็นไร
      */
-    private function notifyAdmins(User $applicant, VendorStore $store): void
+    public function notifyAdmins(User $applicant, VendorStore $store): void
     {
         try {
             $admins = User::query()

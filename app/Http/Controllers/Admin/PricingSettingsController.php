@@ -68,12 +68,17 @@ class PricingSettingsController extends Controller
         'vat_rate' => [
             'key' => 'pricing.vat_rate', 'type' => 'float', 'group' => 'pricing', 'min' => 0, 'max' => 20, 'unit' => '%',
             'label' => 'อัตรา VAT',
-            'help' => 'ถอดจากราคาที่รวม VAT แล้ว เฉพาะร้านที่จดทะเบียน VAT',
+            'help' => 'บวกเพิ่มบนยอดชำระของลูกค้า (ราคาสินค้า − ส่วนลด + ค่าส่ง) เมื่อเปิด "เก็บ VAT บนยอดของลูกค้า"',
+        ],
+        'buyer_vat_enabled' => [
+            'key' => PricingEngine::KEY_BUYER_VAT_ENABLED, 'type' => 'boolean', 'group' => 'pricing',
+            'label' => 'เก็บ VAT บนยอดของลูกค้า',
+            'help' => 'เปิด = ลูกค้าจ่าย VAT เพิ่มจากยอดสินค้าหลังส่วนลด + ค่าส่ง แพลตฟอร์มเป็นผู้นำส่ง และไม่หัก VAT จากเงินร้านอีก',
         ],
         'official_shop_vat_registered' => [
             'key' => 'pricing.official_shop_vat_registered', 'type' => 'boolean', 'group' => 'pricing',
             'label' => 'ร้านทางการของแพลตฟอร์มจดทะเบียน VAT',
-            'help' => 'เปิด = สินค้าร้านทางการถอด VAT ออกจากราคา',
+            'help' => 'ใช้เมื่อปิด "เก็บ VAT บนยอดของลูกค้า" — เปิด = สินค้าร้านทางการถอด VAT ออกจากราคา',
         ],
         'rider_share_percent' => [
             'key' => 'rider.rider_share_percent', 'type' => 'float', 'group' => 'rider', 'min' => 0, 'max' => 100, 'unit' => '%',
@@ -319,6 +324,7 @@ class PricingSettingsController extends Controller
             'fresh_market_gp_rate' => round(max(0.0, min(100.0, $freshRate)), 2),
             'referral_pool_percent' => round($engine->referralPoolPercent(), 2),
             'vat_rate' => round($engine->vatRate(), 2),
+            'buyer_vat_enabled' => $engine->buyerVatEnabled(),
             'official_shop_vat_registered' => $engine->officialShopVatRegistered(),
             'rider_share_percent' => round((new DeliveryFeeCalculator)->floatSetting('rider.rider_share_percent'), 2),
             'shipped_auto_release_days' => is_numeric($releaseDays) ? max(1, (int) $releaseDays) : SellerPayoutService::DEFAULT_SHIPPED_AUTO_RELEASE_DAYS,

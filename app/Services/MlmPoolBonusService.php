@@ -33,12 +33,12 @@ class MlmPoolBonusService
      *
      * @param  string  $periodType  daily/weekly/monthly
      */
-    public function createPeriod(?string $periodType = null): MlmPoolBonusPeriod
+    public function createPeriod(?string $periodType = null, ?Carbon $at = null): MlmPoolBonusPeriod
     {
         $periodType = $periodType ?? MlmGlobalSetting::get('pool_bonus_period_type', 'weekly');
 
-        // คำนวณ start/end ตาม period type
-        $dates = $this->calculatePeriodDates($periodType);
+        // คำนวณ start/end ตาม period type (รอบที่มีเวลา $at อยู่ข้างใน — ไม่ส่ง = รอบปัจจุบัน)
+        $dates = $this->calculatePeriodDates($periodType, $at);
 
         // ตรวจสอบว่ามี period นี้อยู่แล้วหรือไม่
         $existing = MlmPoolBonusPeriod::where('period_type', $periodType)
@@ -65,9 +65,9 @@ class MlmPoolBonusService
      *
      * @return array ['start' => Carbon, 'end' => Carbon]
      */
-    protected function calculatePeriodDates(string $periodType): array
+    protected function calculatePeriodDates(string $periodType, ?Carbon $at = null): array
     {
-        $now = Carbon::now();
+        $now = $at ? $at->copy() : Carbon::now();
 
         return match ($periodType) {
             'daily' => [
@@ -130,7 +130,8 @@ class MlmPoolBonusService
         $requireActive = MlmGlobalSetting::get('pool_bonus_require_active', true);
 
         // Query สมาชิกที่ qualify
-        $query = MlmMember::with(['user', 'user.rank'])
+        // User ไม่มี relation 'rank' (eager load เดิมทำให้คำนวณล้มทุกครั้ง) — ใช้ currentRank
+        $query = MlmMember::with(['user', 'user.currentRank'])
             ->where('status', 'active');
 
         if ($requireActive) {
@@ -295,6 +296,36 @@ class MlmPoolBonusService
         DB::beginTransaction();
 
         try {
+            // 🔒 ล็อกแถว period แล้วเช็กสถานะในธุรกรรม — คำนวณได้เฉพาะรอบ pending (ยังไม่จ่าย)
+            // คำนวณซ้ำได้ (รอบ pending ที่คำนวณแล้ว) แต่ต้องไม่สร้าง shares ซ้ำ
+            $locked = MlmPoolBonusPeriod::whereKey($period->id)->lockForUpdate()->first();
+            if (! $locked || $locked->status !== 'pending') {
+                DB::rollBack();
+
+                return [
+                    'success' => false,
+                    'message' => 'Period status ไม่ถูกต้อง: '.($locked->status ?? 'ไม่พบ period'),
+                ];
+            }
+            $period->setRawAttributes($locked->getAttributes(), true);
+
+            // ส่วนแบ่งที่จ่ายไปแล้ว = ห้ามคำนวณทับ
+            $alreadyPaid = $period->shares()->withTrashed()->where('status', 'paid')->exists()
+                || MlmCommission::whereIn('source_type', [MlmPoolBonusPeriod::class, 'MlmPoolBonusPeriod'])
+                    ->where('source_id', $period->id)
+                    ->exists();
+            if ($alreadyPaid) {
+                DB::rollBack();
+
+                return [
+                    'success' => false,
+                    'message' => 'Period นี้มีการจ่าย Pool Bonus ไปแล้ว คำนวณซ้ำไม่ได้',
+                ];
+            }
+
+            // คำนวณซ้ำ: ล้าง shares เดิม (ยังไม่จ่าย) ก่อนสร้างใหม่ → ไม่มีส่วนแบ่งซ้ำ
+            $period->shares()->withTrashed()->forceDelete();
+
             $period->startCalculation();
 
             // 1. คำนวณยอดขายรวม
@@ -312,7 +343,11 @@ class MlmPoolBonusService
                     'total_pv' => $salesData['total_pv'],
                     'pool_amount' => $poolAmount,
                     'qualified_members_count' => 0,
+                    'amount_per_share' => 0,
+                    'total_shares' => 0,
                     'status' => 'pending',
+                    'calculated_at' => now(),
+                    'calculation_details' => null,
                     'notes' => $qualifiedCount === 0 ? 'ไม่มีสมาชิกที่ qualify' : 'ยอด pool = 0',
                 ]);
 
@@ -349,8 +384,11 @@ class MlmPoolBonusService
                     'total_pv' => $salesData['total_pv'],
                     'pool_amount' => $poolAmount,
                     'qualified_members_count' => $qualifiedCount,
+                    'amount_per_share' => 0,
                     'total_shares' => 0,
                     'status' => 'pending',
+                    'calculated_at' => now(),
+                    'calculation_details' => null,
                     'notes' => 'สมาชิก qualify แต่ total shares = 0',
                 ]);
 
@@ -364,8 +402,11 @@ class MlmPoolBonusService
                 ];
             }
 
-            // 4. คำนวณ amount per share (ปัดเศษ 2 ตำแหน่ง)
-            $amountPerShare = round($poolAmount / $totalShares, 2);
+            // 4. คำนวณ amount per share (แสดงผล — ปัดลง ไม่ให้ดูเหมือนจ่ายเกินกอง)
+            //    ยอดจริงต่อคนมาจาก allocateBySatang: เดิมปัดปกติต่อหุ้นแล้วคูณ → คนก่อนหน้ารวมกันเกินกองได้
+            //    และคนสุดท้ายรับ "ส่วนที่เหลือ" ซึ่งอาจน้อยกว่าสิทธิ์มากหรือติดลบ
+            $amountPerShare = floor(round($poolAmount / $totalShares * 100, 6)) / 100;
+            $allocations = self::allocateBySatang($poolAmount, array_column($memberSharesData, 'shares'));
 
             // 5. อัพเดท period
             $period->update([
@@ -375,24 +416,16 @@ class MlmPoolBonusService
                 'qualified_members_count' => $qualifiedCount,
                 'amount_per_share' => $amountPerShare,
                 'total_shares' => $totalShares,
+                'notes' => null,
             ]);
 
-            // 6. สร้าง shares สำหรับแต่ละสมาชิก (แก้ rounding: สมาชิกคนสุดท้ายรับส่วนต่าง)
+            // 6. สร้าง shares สำหรับแต่ละสมาชิก (ยอดต่อคนตามสัดส่วนหุ้น ปัดลงเป็นสตางค์ + เศษสตางค์ตามเศษที่มากสุด)
             $createdShares = [];
-            $totalDistributed = 0;
-            $memberCount = count($memberSharesData);
 
             foreach ($memberSharesData as $index => $data) {
                 $member = $data['member'];
                 $shares = $data['shares'];
-                $totalAmount = round($shares * $amountPerShare, 2);
-
-                // สมาชิกคนสุดท้าย: ปรับส่วนต่างให้ยอดรวมตรงกับ poolAmount
-                if ($index === $memberCount - 1) {
-                    $totalAmount = round($poolAmount - $totalDistributed, 2);
-                }
-
-                $totalDistributed += $totalAmount;
+                $totalAmount = $allocations[$index];
 
                 $share = MlmPoolBonusShare::create([
                     'pool_period_id' => $period->id,
@@ -443,8 +476,14 @@ class MlmPoolBonusService
                 'shares_created' => count($createdShares),
             ];
 
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             DB::rollBack();
+
+            // rollback คืนสถานะใน DB แล้ว — คืนค่าใน instance ด้วย (ไม่ค้าง 'calculating' ในหน่วยความจำ)
+            $restored = MlmPoolBonusPeriod::find($period->id);
+            if ($restored) {
+                $period->setRawAttributes($restored->getAttributes(), true);
+            }
 
             Log::error('Pool Bonus calculation failed', [
                 'period_id' => $period->id,
@@ -464,17 +503,31 @@ class MlmPoolBonusService
      */
     public function approveAndPay(MlmPoolBonusPeriod $period): array
     {
-        if ($period->status !== 'pending') {
-            return [
-                'success' => false,
-                'message' => 'Period status ไม่ถูกต้อง: '.$period->status,
-            ];
-        }
-
         DB::beginTransaction();
 
         try {
-            $shares = $period->shares()->where('status', 'pending')->get();
+            // 🔒 ล็อกแถว period แล้วเช็กสถานะซ้ำในธุรกรรม → เรียกพร้อมกันจ่ายได้ครั้งเดียว
+            $locked = MlmPoolBonusPeriod::whereKey($period->id)->lockForUpdate()->first();
+            if (! $locked || $locked->status !== 'pending') {
+                DB::rollBack();
+
+                return [
+                    'success' => false,
+                    'message' => 'Period status ไม่ถูกต้อง: '.($locked->status ?? 'ไม่พบ period'),
+                ];
+            }
+            // รอบที่ยังไม่เคยคำนวณ (calculated_at ว่าง) ห้ามปิดเป็น distributed — ไม่งั้นจะคำนวณ/จ่ายไม่ได้อีกเลย
+            if ($locked->calculated_at === null) {
+                DB::rollBack();
+
+                return [
+                    'success' => false,
+                    'message' => 'Period นี้ยังไม่ได้คำนวณ Pool Bonus',
+                ];
+            }
+            $period->setRawAttributes($locked->getAttributes(), true);
+
+            $shares = $period->shares()->where('status', 'pending')->lockForUpdate()->get();
             $paidCount = 0;
             $totalPaid = 0;
 
@@ -533,7 +586,7 @@ class MlmPoolBonusService
                 'total_paid' => $totalPaid,
             ];
 
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             DB::rollBack();
 
             Log::error('Pool Bonus distribution failed', [
@@ -580,6 +633,11 @@ class MlmPoolBonusService
 
     /**
      * รัน Pool Bonus อัตโนมัติ (สำหรับ cron job)
+     *
+     * 🛡️ audit: เดิมสร้างรอบ "ปัจจุบัน" (ยังขายอยู่) แล้วคำนวณ+จ่ายจากยอดขายครึ่งรอบ → ปิดรอบเป็น distributed
+     *    ยอดที่เข้ามาหลังจากนั้นจึงไม่ได้แบ่งเลย ตอนนี้ทำเฉพาะ "รอบล่าสุดที่จบแล้ว" (period_end < now)
+     *    - เรียกซ้ำได้ทุกวัน: รอบที่คำนวณแล้วไม่คำนวณใหม่ · รอบที่จ่ายแล้ว (ไม่ใช่ pending) ข้าม
+     *    - approveAndPay ล็อกแถวรอบ + เช็ก pending ในธุรกรรม → จ่ายรอบเดียวได้ครั้งเดียว
      */
     public function runAutoPoolBonus(): array
     {
@@ -591,21 +649,101 @@ class MlmPoolBonusService
             return ['success' => false, 'message' => 'Auto distribute is disabled'];
         }
 
-        // สร้าง period ใหม่
-        $period = $this->createPeriod();
+        $periodType = (string) MlmGlobalSetting::get('pool_bonus_period_type', 'weekly');
+        $period = $this->createPeriod($periodType, $this->previousPeriodMoment($periodType));
 
-        // คำนวณ
-        $calcResult = $this->calculateAndDistribute($period);
-
-        if (! $calcResult['success']) {
-            return $calcResult;
+        // กันพลาดอีกชั้น: รอบที่ยังไม่จบห้ามคำนวณ/จ่ายอัตโนมัติ
+        if (! $period->period_end || $period->period_end->greaterThanOrEqualTo(now())) {
+            return ['success' => false, 'message' => 'รอบนี้ยังไม่สิ้นสุด — ยังไม่คำนวณ Pool Bonus'];
         }
 
-        // จ่ายอัตโนมัติถ้าเปิดไว้
+        if ($period->status !== 'pending') {
+            return [
+                'success' => true,
+                'skipped' => true,
+                'period_id' => $period->id,
+                'message' => "รอบ #{$period->id} ประมวลผลแล้ว (สถานะ {$period->status}) — ไม่ทำซ้ำ",
+            ];
+        }
+
+        $calcResult = null;
+        if ($period->calculated_at === null) {
+            $calcResult = $this->calculateAndDistribute($period);
+
+            if (! $calcResult['success']) {
+                return $calcResult;
+            }
+            $period->refresh();
+        }
+
+        // จ่ายอัตโนมัติถ้าเปิดไว้ (approveAndPay กันจ่ายซ้ำด้วย lock + สถานะ pending)
         if (MlmGlobalSetting::get('pool_bonus_auto_pay', false)) {
             return $this->approveAndPay($period);
         }
 
-        return $calcResult;
+        return $calcResult ?? [
+            'success' => true,
+            'period_id' => $period->id,
+            'message' => "รอบ #{$period->id} คำนวณแล้ว รอแอดมินอนุมัติจ่าย",
+        ];
+    }
+
+    /**
+     * เวลาหนึ่งจุดที่อยู่ใน "รอบก่อนหน้า" (รอบล่าสุดที่จบแล้ว) ของประเภทรอบนั้น
+     */
+    protected function previousPeriodMoment(string $periodType): Carbon
+    {
+        $now = Carbon::now();
+
+        return match ($periodType) {
+            'daily' => $now->copy()->startOfDay()->subDay(),
+            'monthly' => $now->copy()->startOfMonth()->subMonthNoOverflow(),
+            default => $now->copy()->startOfWeek()->subWeek(),
+        };
+    }
+
+    /**
+     * แบ่งเงินกองตามน้ำหนัก (หุ้น) เป็นสตางค์: ทุกคนได้ส่วนที่ปัดลง แล้วเศษสตางค์ที่เหลือไปให้คนที่มีเศษมากสุดก่อน
+     *
+     * ผลรวมเท่ากับกองพอดี ไม่มีใครได้เกินสัดส่วนเกิน 1 สตางค์ และไม่มีใครติดลบ (largest remainder)
+     *
+     * @param  array<int, int|float>  $weights
+     * @return array<int, float> ยอดเป็นบาท เรียงตาม $weights
+     */
+    public static function allocateBySatang(float $pool, array $weights): array
+    {
+        $weights = array_values($weights);
+        $poolSatang = (int) round(max(0.0, $pool) * 100);
+        $totalWeight = array_sum(array_map(fn ($w) => max(0, (float) $w), $weights));
+
+        if ($weights === [] || $totalWeight <= 0 || $poolSatang === 0) {
+            return array_fill(0, count($weights), 0.0);
+        }
+
+        $base = [];
+        $fractions = [];
+        foreach ($weights as $i => $w) {
+            $exact = $poolSatang * max(0, (float) $w) / $totalWeight;
+            $base[$i] = (int) floor(round($exact, 6));
+            $fractions[$i] = $exact - $base[$i];
+        }
+
+        $left = $poolSatang - array_sum($base);
+        if ($left > 0) {
+            $order = array_keys($fractions);
+            usort($order, fn ($a, $b) => $fractions[$b] <=> $fractions[$a] ?: $a <=> $b);
+            foreach ($order as $i) {
+                if ($left <= 0) {
+                    break;
+                }
+                if ((float) $weights[$i] <= 0) {
+                    continue;
+                }
+                $base[$i]++;
+                $left--;
+            }
+        }
+
+        return array_map(fn (int $satang) => $satang / 100.0, $base);
     }
 }

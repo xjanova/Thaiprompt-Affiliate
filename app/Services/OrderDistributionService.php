@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\EarningsLedger;
+use App\Models\MlmCommissionFailure;
 use App\Models\MlmMember;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -196,6 +197,19 @@ class OrderDistributionService
                 $summary['seller_net'] += (float) ($groupResult['net_amount'] ?? 0);
             }
 
+            // VAT ที่ผู้ซื้อจ่ายเพิ่มบนยอดชำระ (orders.tax_amount) → กระเป๋า vat ครั้งเดียวต่อออเดอร์
+            // sub_type vat_collection อยู่ใน DISTRIBUTION_SUB_TYPES → คืนเงินแล้ว RefundService ดึงกลับให้เอง
+            $buyerVat = round(max(0.0, (float) $locked->tax_amount), 2);
+            if ($buyerVat > 0) {
+                $this->revenueService->collectVat($buyerVat, 'Order', (int) $locked->id, [
+                    'order_number' => $locked->order_number,
+                    'source' => 'buyer_vat',
+                    'vat_rate' => (float) $locked->vat_percentage,
+                ]);
+                $summary['vat'] += $buyerVat;
+                $results['platform_collections'][] = ['type' => 'buyer_vat', 'amount' => $buyerVat];
+            }
+
             // ส่วนลดที่แพลตฟอร์มออกเงินจริง (คูปองแพลตฟอร์มเท่านั้น) → รายจ่ายโปรฯ กระเป๋า fee
             // คูปองของร้าน: ร้านรับภาระแล้ว (หักใน order_items.total / ค่าส่งส่วนของร้าน) → ไม่ลงรายจ่ายแพลตฟอร์ม
             $platformDiscount = $discount['platform_expense'];
@@ -265,7 +279,9 @@ class OrderDistributionService
             $opts = [
                 'gp_rate' => $official ? 0.0 : max($engine->minGpRate(), (float) $item->commission_rate),
                 'pv' => 0,
-                'vat_registered' => $official ? $engine->officialShopVatRegistered() : $engine->storeVatRegistered($store),
+                'vat_registered' => $engine->buyerVatEnabled()
+                    ? false
+                    : ($official ? $engine->officialShopVatRegistered() : $engine->storeVatRegistered($store)),
             ];
             $gpSource = 'order_item_snapshot';
         }
@@ -517,9 +533,10 @@ class OrderDistributionService
     {
         try {
             if ($pvData['total_pv'] > 0) {
-                $buyerMember = MlmMember::where('user_id', $order->user_id)
-                    ->where('status', 'active')
-                    ->first();
+                // ใช้เงื่อนไขเดียวกับ engine (สมาชิกทุกสถานะ) — เดิมกรองเฉพาะ active แต่ engine ยังลง PV ขา binary
+                // ให้ upline ของผู้ซื้อที่ไม่ active → ไม่มีแถว PV ให้จดว่าลงขาให้ใคร คืนเงินแล้วย้อน PV ขาไม่ได้
+                // และไม่มีตัวกันลง PV ขาซ้ำ · สถานะไม่ active ยังทำให้ตัวเองไม่ได้รับคอม (MlmRetentionHelper)
+                $buyerMember = MlmMember::where('user_id', $order->user_id)->first();
 
                 if ($buyerMember) {
                     (new MlmPvService)->recordPvTransaction($buyerMember, $order, $pvData);
@@ -530,8 +547,13 @@ class OrderDistributionService
 
             $result = $this->mlmCommissionService->processOrderCommissions($order, $pvData);
 
+            if (! empty($result['failed'])) {
+                // เงินผู้ขายแบ่งต่อได้ แต่คอมสายงานต้องลองใหม่ (mlm:retry-order-commissions) — ไม่ใช่หายเงียบ
+                MlmCommissionFailure::record($order, $pvData, (string) ($result['error'] ?? 'unknown'));
+            }
+
             return [
-                'success' => true,
+                'success' => empty($result['failed']),
                 'direct_referral' => $result['direct_referral'],
                 'unilevel' => $result['unilevel'],
                 'binary' => $result['binary'],
@@ -539,11 +561,24 @@ class OrderDistributionService
                 'pv_amount_thb' => $pvData['pv_amount_thb'],
             ];
         } catch (\Throwable $e) {
-            // คอม MLM ล้มต้องไม่ทำให้เงินผู้ขายไม่ถูกแบ่ง — log ไว้ให้แอดมินตรวจ
+            // deadlock: InnoDB ย้อนทั้ง transaction แล้ว → ให้การแบ่งเงินทั้งออเดอร์ล้ม cron ลองใหม่ทั้งก้อน
+            if ($this->mlmCommissionService->isConcurrencyError($e)) {
+                throw $e;
+            }
+
+            // คอม MLM ล้มต้องไม่ทำให้เงินผู้ขายไม่ถูกแบ่ง — log ไว้ให้แอดมินตรวจ + จำไว้ลองใหม่
             Log::error('MLM Commission processing failed', [
                 'order_id' => $order->id,
                 'error' => $e->getMessage(),
             ]);
+            try {
+                MlmCommissionFailure::record($order, $pvData, $e->getMessage());
+            } catch (\Throwable $recordError) {
+                Log::critical('Could not record MLM commission failure for retry', [
+                    'order_id' => $order->id,
+                    'error' => $recordError->getMessage(),
+                ]);
+            }
 
             return [
                 'success' => false,

@@ -766,6 +766,38 @@ Schedule::command('orders:process-distribution --limit=50')
     ->name('orders-process-distribution')
     ->runInBackground();
 
+// 15a) MLM commission retry — ออเดอร์ที่คอมสายงานคำนวณไม่สำเร็จตอนแบ่งเงิน (ทุก 30 นาที)
+Schedule::command('mlm:retry-order-commissions --limit=50')
+    ->everyThirtyMinutes()
+    ->withoutOverlapping(30)
+    ->onOneServer()
+    ->name('mlm-retry-order-commissions')
+    ->runInBackground();
+
+// 15b) GP Split Pending — ออเดอร์ส่งสำเร็จที่ยังไม่ได้แบ่ง GP (แพลตฟอร์ม/CEO/ฝ่ายบริหาร/ค่าบริหารสายงาน) ทุก 10 นาที
+Schedule::command('gp:split-pending --limit=100')
+    ->everyTenMinutes()
+    ->withoutOverlapping(15)
+    ->onOneServer()
+    ->name('gp-split-pending')
+    ->runInBackground();
+
+// 15c) 🎥 (2026-12-16) ไลฟ์สด — ทุกนาที: จบไลฟ์เกินเวลา/ผู้ไลฟ์หลุด, คิดค่าส่งต่อรายนาที, นับคนดู
+Schedule::command('live:tick')
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->onOneServer()
+    ->name('live-tick')
+    ->runInBackground();
+
+// 15d) 🎥 ไลฟ์สด — รายวัน: ลบไฟล์อัดเกินกำหนดออกจาก Cloudflare Stream, ยกเลิกไลฟ์ที่ค้างไม่ได้เริ่ม
+Schedule::command('live:purge-recordings --limit=200')
+    ->dailyAt('04:20')
+    ->withoutOverlapping(60)
+    ->onOneServer()
+    ->name('live-purge-recordings')
+    ->runInBackground();
+
 // 16) Earnings Release Pending — ปล่อย earnings ที่ถึงเวลา available (ทุก 10 นาที)
 Schedule::command('earnings:release-pending --limit=100')
     ->everyTenMinutes()
@@ -1062,6 +1094,46 @@ Schedule::command('admin-app:push-alerts')
 //   - line:cleanup-conversations — command file ไม่พบ
 // ถ้าต้องการกลับมา → restore command file ก่อน แล้วเพิ่ม Schedule ที่นี่
 // ════════════════════════════════════════════════════════════════
+
+// ════════════════════════════════════════════════════════════════
+// 💰 (2026-11-22) คำสั่ง mlm:* ที่จ่ายเงิน/ลบ PV — ตั้งเวลาไว้ แต่ "รันจริงเฉพาะเมื่อแอดมินเปิดค่าตั้ง"
+// ════════════════════════════════════════════════════════════════
+// ค่าตั้งทุกตัวปิดเป็นค่าเริ่มต้น → ติดตั้งใหม่/ไม่ได้แตะหน้าตั้งค่า = ไม่มีอะไรรัน
+// อ่านค่าตั้งไม่ได้ (DB ล่ม/ยังไม่ migrate) = ถือว่าปิด
+$mlmSettingOn = static function (string ...$keys): bool {
+    try {
+        foreach ($keys as $key) {
+            if (! filter_var(\App\Models\MlmGlobalSetting::get($key, false), FILTER_VALIDATE_BOOLEAN)) {
+                return false;
+            }
+        }
+
+        return true;
+    } catch (\Throwable) {
+        return false;
+    }
+};
+
+// • mlm:pool-bonus auto → คำนวณ (และจ่ายถ้าเปิด pool_bonus_auto_pay) เฉพาะ "รอบล่าสุดที่จบแล้ว"
+//     (MlmPoolBonusService::runAutoPoolBonus) · รันทุกวันได้: รอบที่คำนวณ/จ่ายแล้วจะถูกข้าม ไม่จ่ายซ้ำ
+//     ต้องเปิดทั้ง pool_bonus_enabled และ pool_bonus_auto_distribute
+Schedule::command('mlm:pool-bonus auto')
+    ->dailyAt('00:30')
+    ->withoutOverlapping(60)
+    ->onOneServer()
+    ->name('mlm-pool-bonus-auto')
+    ->when(fn () => $mlmSettingOn('pool_bonus_enabled', 'pool_bonus_auto_distribute'))
+    ->runInBackground();
+
+// • mlm:binary-flush-inactive --execute → ล้าง PV ขา binary ของสมาชิกที่ไม่รักษายอด (ทำลายข้อมูล ย้อนไม่ได้)
+//     รันเฉพาะเมื่อเปิด binary_flush_inactive_auto (หน้า MLM settings กลุ่ม flush · ค่าเริ่มต้นปิด)
+Schedule::command('mlm:binary-flush-inactive --execute')
+    ->dailyAt('03:30')
+    ->withoutOverlapping(60)
+    ->onOneServer()
+    ->name('mlm-binary-flush-inactive')
+    ->when(fn () => $mlmSettingOn('binary_flush_inactive_auto'))
+    ->runInBackground();
 
 // ════════════════════════════════════════════════════════════════
 // 🛠️ (2026-09-26) ทุก task ยังรันระหว่างเว็บปิดซ่อม (deploy.sh STEP 3→20 ~60-90 วิ)

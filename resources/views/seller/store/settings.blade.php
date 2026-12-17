@@ -176,16 +176,19 @@
         </section>
 
         {{-- ── ภาษี (VAT) ────────────────────────────────────── --}}
+        {{-- เปิด VAT ผู้ซื้อ (ค่าเริ่มต้น เจ้าของสั่ง 2026-12-16) = ลูกค้าจ่าย VAT เพิ่มตอนชำระ ไม่หักจากเงินร้าน → สวิตช์นี้ไม่กระทบเงินร้าน --}}
+        @php($buyerVatRate = app(\App\Services\Pricing\PricingEngine::class)->buyerVatRate())
+        @php($buyerVatPct = rtrim(rtrim(number_format((float) $buyerVatRate, 2), '0'), '.'))
         <section id="tax" class="tp-card ss-anchor" style="padding:20px;" x-data="{ vat: {{ $vatRegistered ? 'true' : 'false' }} }">
             <div class="sv4-h2">🧾 ภาษีมูลค่าเพิ่ม (VAT)</div>
-            <div class="sv4-sub">มีผลกับเงินที่ร้านได้รับทุกออเดอร์หลังบันทึก</div>
+            <div class="sv4-sub">{{ $buyerVatRate > 0 ? 'ลูกค้าจ่าย VAT '.$buyerVatPct.'% เพิ่มตอนชำระ และแพลตฟอร์มนำส่ง — ไม่หักจากเงินที่ร้านได้รับ' : 'มีผลกับเงินที่ร้านได้รับทุกออเดอร์หลังบันทึก' }}</div>
 
             <label class="sv4-well" style="display:flex; align-items:center; gap:12px; margin-top:14px; cursor:pointer;">
                 <input type="hidden" name="vat_registered" value="0">
                 <span class="sv4-switch"><input type="checkbox" name="vat_registered" value="1" x-model="vat" @checked($vatRegistered)><span></span></span>
                 <span style="min-width:0;">
                     <span style="font-weight:800; font-size:13px;">ร้านจดทะเบียนภาษีมูลค่าเพิ่ม (VAT)</span>
-                    <span class="sv4-hint" style="display:block; margin-top:2px;">เปิด = ระบบถอด VAT 7/107 ออกจากยอดขาย (ราคาสินค้ารวม VAT แล้ว) ก่อนโอนเงินให้ร้าน · ปิด = ไม่หัก VAT</span>
+                    <span class="sv4-hint" style="display:block; margin-top:2px;">{{ $buyerVatRate > 0 ? 'บันทึกสถานะภาษีของร้าน — VAT เก็บจากลูกค้าบนยอดชำระ ไม่ถอดจากยอดขายของร้าน ไม่ว่าจะเปิดหรือปิด' : 'เปิด = ระบบถอด VAT 7/107 ออกจากยอดขาย (ราคาสินค้ารวม VAT แล้ว) ก่อนโอนเงินให้ร้าน · ปิด = ไม่หัก VAT' }}</span>
                 </span>
             </label>
 

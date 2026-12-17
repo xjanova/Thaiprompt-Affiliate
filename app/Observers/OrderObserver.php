@@ -45,6 +45,15 @@ class OrderObserver
      */
     public function updated(Order $order): void
     {
+        // 🔴 ไลฟ์สด (2026-12-17): ออเดอร์ถูกยกเลิก/คืนเงิน → คืนโควตาราคาไลฟ์ (ล้ม = log ไม่ขวางการยกเลิก)
+        if ($order->wasChanged('status') && in_array($order->status, ['cancelled', 'refunded'], true)) {
+            try {
+                app(\App\Services\Live\LiveOfferService::class)->releaseOrder($order);
+            } catch (\Throwable $e) {
+                Log::error('Failed to release live quota', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+            }
+        }
+
         $becamePaid = $order->wasChanged('payment_status') && $order->payment_status === 'paid';
         $becameDelivered = $order->wasChanged('status')
             && in_array($order->status, SellerPayoutService::DELIVERED_STATUSES, true);
@@ -89,6 +98,31 @@ class OrderObserver
         } elseif ($order->wasChanged('status') && $order->status === 'shipped' && $order->payment_status === 'paid') {
             // ส่งพัสดุแล้ว: ตั้งวันที่คาดว่าจะปล่อยเงิน (ถ้าลูกค้าไม่กดยืนยันรับของภายในกำหนด)
             $this->startHoldingClock($order);
+        }
+
+        // แบ่ง GP (แพลตฟอร์ม/CEO/ฝ่ายบริหาร/ค่าบริหารสายงาน) เมื่อออเดอร์สำเร็จและชำระแล้ว — หลังแบ่งเงินออเดอร์
+        // COD ส่งด้วยไรเดอร์: จ่ายเงินหลังส่งของ → จับตอน becamePaid ด้วย · ล้ม = log แล้วให้ cron gp:split-pending ตามเก็บ
+        if (($becamePaid || $becameDelivered) && $deliveredNow && $order->payment_status === 'paid') {
+            $this->processGpSplit($order);
+        }
+    }
+
+    /**
+     * แบ่ง GP ของออเดอร์ที่ส่งสำเร็จ (idempotent ใน service)
+     */
+    protected function processGpSplit(Order $order): void
+    {
+        try {
+            $result = app(\App\Services\GpSplitService::class)->splitOrder($order);
+
+            if (($result['status'] ?? '') === 'split') {
+                Log::info('GP split processed (observer)', ['order_id' => $order->id, 'gp' => $result['gp'] ?? null]);
+            }
+        } catch (\Throwable $e) {
+            Log::error('Failed to split GP', [
+                'order_id' => $order->id,
+                'error' => $e->getMessage(),
+            ]);
         }
     }
 

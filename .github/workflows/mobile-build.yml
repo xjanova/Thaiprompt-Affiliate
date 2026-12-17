@@ -50,7 +50,7 @@ jobs:
   # =====================================================
   build-android:
     name: 🤖 Build Android
-    runs-on: [self-hosted, linux, cluadex]  # cluadex-runner: was ubuntu-latest
+    runs-on: ubuntu-latest  # public repo: GitHub-hosted (back to [self-hosted, linux, cluadex] if made private again)
     if: |
       github.event.inputs.platform == 'android' ||
       github.event.inputs.platform == 'all'
@@ -97,7 +97,7 @@ jobs:
   # =====================================================
   build-ios:
     name: 🍎 Build iOS
-    runs-on: [self-hosted, linux, cluadex]  # cluadex-runner: was ubuntu-latest
+    runs-on: ubuntu-latest  # public repo: GitHub-hosted (back to [self-hosted, linux, cluadex] if made private again)
     if: |
       github.event.inputs.platform == 'ios' ||
       github.event.inputs.platform == 'all'

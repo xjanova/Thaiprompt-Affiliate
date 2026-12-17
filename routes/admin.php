@@ -50,7 +50,6 @@ use App\Http\Controllers\Admin\FortuneRichMenuEditorController;
 use App\Http\Controllers\Admin\FortuneSavedQuestionsController;
 use App\Http\Controllers\Admin\FortuneSettingsController;
 use App\Http\Controllers\Admin\FortuneSlipLogController;
-use App\Http\Controllers\Admin\FortuneWebFunnelController;
 use App\Http\Controllers\Admin\FortuneTakeoverController;
 use App\Http\Controllers\Admin\FortuneUserCreditController;
 use App\Http\Controllers\Admin\FortuneUsersController;
@@ -58,6 +57,7 @@ use App\Http\Controllers\Admin\FortuneVoiceController;
 use App\Http\Controllers\Admin\FortuneVoiceDiagnosticController;
 use App\Http\Controllers\Admin\FortuneVoicePresetController;
 use App\Http\Controllers\Admin\FortuneVoiceStorageController;
+use App\Http\Controllers\Admin\FortuneWebFunnelController;
 use App\Http\Controllers\Admin\FreshMarketController;
 use App\Http\Controllers\Admin\GoogleOAuthController;
 use App\Http\Controllers\Admin\GpsMonitoringController;
@@ -1636,6 +1636,19 @@ Route::prefix('pricing')->name('pricing.')->group(function () {
     Route::post('/simulate', [\App\Http\Controllers\Admin\PricingSettingsController::class, 'simulate'])
         ->middleware('throttle:120,1,admin-pricing-simulate')
         ->name('simulate');
+
+    // (2026-12-16) แบ่งค่า GP: แพลตฟอร์ม / CEO / ฝ่ายบริหาร / ผังบริหารสายงาน + กระเป๋ากลาง
+    Route::get('/gp-split', [\App\Http\Controllers\Admin\GpSplitSettingsController::class, 'index'])->name('gp-split');
+    Route::post('/gp-split', [\App\Http\Controllers\Admin\GpSplitSettingsController::class, 'update'])->name('gp-split.update');
+});
+
+// =====================================================
+// 🎥 (2026-12-16) ไลฟ์สดขายของ — สวิตช์เปิด/ปิด, Cloudflare Stream, ขีดจำกัด, ค่าบริการส่งต่อ, สั่งจบไลฟ์
+// =====================================================
+Route::prefix('live')->name('live.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Admin\LiveAdminController::class, 'index'])->name('index');
+    Route::post('/settings', [\App\Http\Controllers\Admin\LiveAdminController::class, 'update'])->name('update');
+    Route::post('/{session}/end', [\App\Http\Controllers\Admin\LiveAdminController::class, 'end'])->whereNumber('session')->name('end');
 });
 
 // =====================================================

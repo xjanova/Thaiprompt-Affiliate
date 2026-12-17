@@ -542,7 +542,14 @@ class FortuneBillingController extends Controller
         $requested = $validated['amount'] ?? null;
         $isFullRefund = $requested === null || (float) $requested >= (float) $reading->amount_paid;
         if ($isFullRefund) {
-            $void = $service->voidReadingForFullRefund($reading, 'ปุ่มคืนเงินหลังบ้าน', auth()->id());
+            try {
+                $void = $service->voidReadingForFullRefund($reading, 'ปุ่มคืนเงินหลังบ้าน', auth()->id());
+            } catch (\Throwable $e) {
+                // เงินคืนลูกค้าไปแล้ว แต่ void ในระบบพัง → ห้ามเงียบ ให้แอดมินตรวจเอง (กดซ้ำได้ปลอดภัยเพราะ refund มี Idempotency-Key)
+                Log::error('FortuneBilling: refunded at Stripe but local void failed', ['reading_id' => $reading->id, 'error' => $e->getMessage()]);
+                $service->flagForManualReview($reading, 'refund_void_failed', ['refund_id' => $result['refund_id'] ?? null, 'error' => $e->getMessage()]);
+                $void = ['ok' => false];
+            }
             $voidNote = ($void['ok'] ?? false) ? ' — ยกเลิกการอนุมัติบิลและดึงค่าแนะนำคืนแล้ว' : '';
         } else {
             $service->flagForManualReview($reading, 'partial_refund', [

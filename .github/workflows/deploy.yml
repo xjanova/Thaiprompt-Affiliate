@@ -25,7 +25,7 @@ on:
 jobs:
   deploy:
     name: Deploy to ${{ github.event.inputs.environment || 'production' }}
-    runs-on: [self-hosted, linux, cluadex]  # cluadex-runner: was ubuntu-latest
+    runs-on: ubuntu-latest  # public repo: GitHub-hosted (back to [self-hosted, linux, cluadex] if made private again)
     # 🔒 (2026-05-31) กัน deploy รันซ้อน — serialize ทุก deploy ทีละตัว (fixed group)
     #   แก้ race: deploy ตัวนึงรัน composer install (ล้าง vendor ชั่วขณะ) ชนกับ php artisan up
     #   ของ deploy อีกตัว → vendor/autoload.php หายวูบ → STEP 20 fail (incident 2026-05-31)

@@ -110,11 +110,12 @@ class MlmPoolBonusPeriod extends Model
     }
 
     /**
-     * เสร็จสิ้นการคำนวณ
+     * เสร็จสิ้นการคำนวณ — กลับเป็น pending (= คำนวณแล้ว รออนุมัติจ่าย; approveAndPay รับเฉพาะ pending + calculated_at)
      */
     public function finishCalculation(array $details = []): void
     {
         $this->update([
+            'status' => 'pending',
             'calculated_at' => now(),
             'calculation_details' => $details,
         ]);
