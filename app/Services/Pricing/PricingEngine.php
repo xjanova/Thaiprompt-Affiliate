@@ -456,13 +456,15 @@ class PricingEngine
      * ค่าที่ต้องบันทึกลง order_items ตอนสร้างออเดอร์ (snapshot ณ เวลาซื้อ)
      *
      * คีย์ตรงกับคอลัมน์ order_items: unit_price, quantity, subtotal, discount_amount, total,
-     * commission_rate (= อัตรา GP), commission_amount (= ค่า GP), seller_earning (= ผู้ขายได้สุทธิ ไม่ต่ำกว่า 0)
+     * commission_rate (= อัตรา GP), commission_amount (= ค่า GP), seller_earning (= ผู้ขายได้สุทธิ ไม่ต่ำกว่า 0),
+     * pv_per_unit (= PV ต่อชิ้น ณ เวลาซื้อ — มีค่านี้ = บรรทัดมี snapshot ครบ ตอนแบ่งเงินจะใช้ GP/PV ชุดนี้)
      *
-     * @return array{unit_price: float, quantity: int, subtotal: float, discount_amount: float, total: float, commission_rate: float, commission_amount: float, seller_earning: float}
+     * @return array{unit_price: float, quantity: int, subtotal: float, discount_amount: float, total: float, commission_rate: float, commission_amount: float, seller_earning: float, pv_per_unit: float}
      */
     public function itemSnapshot(Product $product, int $qty, float $unitPrice): array
     {
-        $b = $this->quoteProduct($product, $qty, $unitPrice);
+        $opts = $this->optionsForProduct($product);
+        $b = $this->breakdown($unitPrice, $qty, $opts);
 
         return [
             'unit_price' => $b->unit_price,
@@ -473,6 +475,7 @@ class PricingEngine
             'commission_rate' => $b->gp_rate,
             'commission_amount' => $b->gp_amount,
             'seller_earning' => max(0.0, $b->seller_net),
+            'pv_per_unit' => round($this->nonNegative($opts['pv'] ?? 0), 2),
         ];
     }
 
