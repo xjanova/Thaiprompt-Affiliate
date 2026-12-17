@@ -377,6 +377,109 @@ class RiderJobLifecycleTest extends TestCase
         $this->assertSame('online', $first->fresh()->availability);
     }
 
+    public function test_admin_reassign_before_pickup_restarts_accept_clock_for_new_rider(): void
+    {
+        // เดิมคงเวลารับงานของไรเดอร์คนเก่าไว้ → ตัวตรวจ GPS ขาดหาย (นับจาก accepted_at) ดึงงานคืนจากคนใหม่ทันที
+        $first = $this->makeRider();
+        $admin = User::factory()->create();
+        $job = $this->dispatch->createJobForSource($this->makeSource(), 'fresh_market');
+        $this->jobs->accept($job, $first);
+
+        $this->travel(20)->minutes();
+        $second = $this->makeRider();
+        $this->jobs->adminReassign($job->fresh(), $second, $admin);
+
+        $moved = $job->fresh();
+        $this->assertSame((int) $second->id, (int) $moved->rider_id);
+        $this->assertSame('accepted', $moved->status);
+        $this->assertLessThanOrEqual(
+            5,
+            abs(now()->getTimestamp() - $moved->accepted_at->getTimestamp()),
+            'โอนงานก่อนรับของ = เริ่มนับเวลารับงานใหม่ให้ไรเดอร์คนใหม่'
+        );
+    }
+
+    // =====================================================
+    // บั๊กที่แก้ 2026-12-17: คืนงานแล้วรับซ้ำ / แจ้งเตือนรอบใหม่ / ปิดงานของออเดอร์ที่ยกเลิกแล้ว
+    // =====================================================
+
+    public function test_rider_who_released_job_cannot_accept_it_again(): void
+    {
+        $first = $this->makeRider();
+        $second = $this->makeRider();
+        $job = $this->dispatch->createJobForSource($this->makeSource(), 'fresh_market');
+
+        $this->jobs->accept($job, $first);
+        $this->jobs->release($job->fresh(), $first, 'รถเสีย');
+
+        // ปุ่มรับงานเรียก service ตรงๆ (ไม่ผ่านตัวกรองหน้ารายการงาน) → service ต้องกันเอง
+        $this->assertRiderJobError(RiderJobException::JOB_TAKEN, fn () => $this->jobs->accept($job->fresh(), $first->fresh()));
+
+        $fresh = $job->fresh();
+        $this->assertSame('pending', $fresh->status);
+        $this->assertNull($fresh->rider_id);
+        $this->assertSame(1, (int) $fresh->release_count);
+
+        // คนอื่นยังรับได้ และประวัติ "คืนงานแล้ว" ของคนแรกต้องไม่หายหลังมีคนรับ
+        $taken = $this->jobs->accept($job->fresh(), $second);
+        $this->assertSame((int) $second->id, (int) $taken->rider_id);
+        $this->assertContains((int) $first->id, $job->fresh()->releasedRiderIds());
+    }
+
+    public function test_released_job_is_offered_again_to_riders_already_notified(): void
+    {
+        $first = $this->makeRider();
+        $second = $this->makeRider();
+        $job = $this->dispatch->createJobForSource($this->makeSource(), 'fresh_market');
+
+        $offers = fn (Rider $rider) => Notification::where('user_id', $rider->user_id)->where('type', 'rider_job_offer')->count();
+        $this->assertSame(1, $offers($first));
+        $this->assertSame(1, $offers($second));
+
+        $this->jobs->accept($job->fresh(), $first);
+        $this->jobs->release($job->fresh(), $first, 'รถเสีย');
+
+        // เดิม: รายชื่อที่แจ้งไปแล้วไม่ถูกล้าง → งานกลับเข้าคิวแต่ไม่มีใครได้แจ้งเตือนอีก
+        $this->assertSame(2, $offers($second), 'งานกลับเข้าคิว = แจ้งไรเดอร์คนอื่นอีกรอบ');
+        $this->assertSame(1, $offers($first), 'คนที่คืนงานไม่ถูกแจ้งซ้ำ');
+
+        $candidates = array_map('intval', $job->fresh()->candidate_riders ?? []);
+        $this->assertContains((int) $second->id, $candidates);
+        $this->assertNotContains((int) $first->id, $candidates);
+    }
+
+    public function test_deliver_is_refused_when_source_order_was_cancelled_or_refunded(): void
+    {
+        $rider = $this->makeRider([], 100);
+        $source = $this->makeSource();
+        $job = $this->dispatch->createJobForSource($source, 'fresh_market');
+
+        $this->jobs->accept($job, $rider);
+        $this->jobs->markPickingUp($job->fresh(), $rider);
+        $this->jobs->markPickedUp($job->fresh(), $rider, null);
+        $this->jobs->markDelivering($job->fresh(), $rider);
+
+        // ออเดอร์ถูกยกเลิก/คืนเงินไปแล้ว แต่งานยังค้างสถานะกำลังส่ง (เช่น ยกเลิกชนกับจังหวะไรเดอร์กดรับของ)
+        $sourceId = (int) $source->getKey();
+        FakeDeliverableSource::configure($sourceId, array_merge(FakeDeliverableSource::$config[$sourceId], ['closed' => true]));
+        FakeDeliverableSource::$hookCalls = [];
+
+        $this->assertRiderJobError(
+            RiderJobException::SOURCE_NOT_DISPATCHABLE,
+            fn () => $this->jobs->deliver($job->fresh(), $rider, $this->photo(), 13.74, 100.53, false)
+        );
+
+        $fresh = $job->fresh();
+        $this->assertSame('failed', $fresh->status, 'งานของออเดอร์ที่ปิดแล้วต้องปิดเป็นส่งไม่สำเร็จ ไม่ใช่ส่งสำเร็จ');
+        $this->assertSame('order_cancelled', $fresh->failure_reason);
+        $this->assertNull($fresh->completed_at);
+        $this->assertNull($fresh->delivery_proof_image);
+        $this->assertSame(0, WalletTransaction::where('reference_type', 'rider_job')->where('reference_id', $job->id)->count(), 'ไรเดอร์ต้องไม่ได้ค่าวิ่งของออเดอร์ที่คืนเงินแล้ว');
+        $this->assertEqualsWithDelta(100, (float) Wallet::where('user_id', $rider->user_id)->value('balance'), 0.001);
+        $this->assertSame([], FakeDeliverableSource::$hookCalls, 'ออเดอร์ที่ปิดแล้วต้องไม่ถูกเปลี่ยนสถานะตามงาน');
+        $this->assertSame('online', $rider->fresh()->availability);
+    }
+
     // =====================================================
     // LINE (reply เท่านั้น)
     // =====================================================

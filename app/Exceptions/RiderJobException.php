@@ -153,6 +153,18 @@ class RiderJobException extends RuntimeException
         );
     }
 
+    /**
+     * ออเดอร์ต้นทางถูกยกเลิก/คืนเงินแล้ว → ปิดงานเป็นส่งสำเร็จไม่ได้ (ไรเดอร์ต้องนำของคืนร้าน)
+     */
+    public static function sourceClosedForDelivery(): self
+    {
+        return new self(
+            self::SOURCE_NOT_DISPATCHABLE,
+            'ออเดอร์ของงานนี้ถูกยกเลิกหรือคืนเงินแล้ว ปิดงานส่งสำเร็จไม่ได้ กรุณานำสินค้าคืนร้านค้า',
+            409
+        );
+    }
+
     public static function selfOrder(): self
     {
         return new self(self::SELF_ORDER, 'ไม่สามารถรับงานส่งออเดอร์ของตัวเองหรือร้านของตัวเองได้', 403);

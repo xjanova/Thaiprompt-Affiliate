@@ -245,7 +245,19 @@ class RiderDispatchService
         foreach ($jobs as $job) {
             try {
                 if (in_array($job->status, ['pending', 'accepted', 'picking_up'], true)) {
-                    $service->cancel($job, $cancelledBy, $reason, false);
+                    try {
+                        $service->cancel($job, $cancelledBy, $reason, false);
+                    } catch (RiderJobException $e) {
+                        // ไรเดอร์กดรับของพอดีระหว่างยกเลิกออเดอร์ → ยกเลิกแบบก่อนรับของไม่ได้แล้ว
+                        // เดิมข้ามไปเฉยๆ งานจึงค้างเป็น "รับของแล้ว" ของออเดอร์ที่ยกเลิก → ปิดเป็นส่งไม่สำเร็จ (ให้นำของคืนร้าน) แทน
+                        // อ่านสถานะแบบล็อกเพื่อเห็นค่าล่าสุดที่ commit แล้ว (อ่านธรรมดาใน transaction อาจเห็นค่าเก่า)
+                        $current = RiderJob::whereKey($job->id)->lockForUpdate()->value('status');
+                        if (! in_array($current, ['picked_up', 'delivering'], true)) {
+                            throw $e;
+                        }
+
+                        $service->failForCancelledSource($job, $reason);
+                    }
                 } elseif ($job->status === RiderJob::STATUS_AWAITING_RELEASE) {
                     // ไรเดอร์รอบ 2 รอบแก้ 2 (B4): วางของแล้ว/ร้องเรียน = เงินพักรอแอดมินตัดสิน — การยกเลิกทางปกติถูกปฏิเสธก่อนถึงจุดนี้
                     // (HandoverService::cancelHoldMessage) · ถ้ายังหลุดมาถึง: ปิดงาน + ปิดเรื่องการส่งมอบ ไม่สั่งไรเดอร์ "นำของคืนร้าน"
@@ -329,6 +341,9 @@ class RiderDispatchService
                 'dispatch_radius_km' => $this->config->floatSetting('rider.offer_radius_km'),
                 'current_offer_rider_id' => null,
                 'offer_expires_at' => null,
+                // เริ่มรอบใหม่ = ล้างรายชื่อไรเดอร์ที่แจ้งไปแล้ว — เดิมไม่ล้าง broadcast จึงข้ามทุกคนที่เคยได้แจ้งเตือน
+                // งานที่ถูกคืนกลับเข้าคิวเลยไม่มีใครได้แจ้งเตือนอีก (คนคืนงาน/คนปฏิเสธยังถูกกันจากประวัติการเสนองาน)
+                'candidate_riders' => json_encode([]),
             ]);
             $job->refresh();
         }

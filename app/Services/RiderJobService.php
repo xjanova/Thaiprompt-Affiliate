@@ -65,6 +65,12 @@ class RiderJobService
             throw RiderJobException::jobTaken();
         }
 
+        // ไรเดอร์ที่คืนงานนี้ไปแล้วรับซ้ำไม่ได้ — หน้ารายการงาน/หน้ารายละเอียดซ่อนงานนี้จากเขาอยู่แล้ว
+        // แต่ปุ่มรับงานเรียก service ตรงๆ เดิมจึงยิงรับซ้ำได้ (รับ → คืน → รับ วนจนงานค้าง)
+        if (in_array((int) $rider->id, $job->releasedRiderIds(), true)) {
+            throw RiderJobException::jobTaken();
+        }
+
         $this->assertRiderCanAccept($rider);
 
         if (in_array((int) $rider->user_id, $job->partyUserIds(), true)) {
@@ -118,7 +124,16 @@ class RiderJobService
 
             $this->assertCodCredit($job, $lockedRider);
 
-            $attempts = $job->dispatch_attempts ?? [];
+            // อ่านประวัติการเสนองานแบบล็อก (แถวเดียวกับที่ UPDATE ด้านล่างล็อกอยู่แล้ว — ลำดับล็อกไม่เปลี่ยน)
+            // เดิมใช้ค่าที่อ่านไว้ก่อนเข้า transaction: ถ้ามีการคืนงาน/เสนองานรอบใหม่แทรกเข้ามา
+            // UPDATE จะเขียนทับประวัติด้วยค่าเก่า ทำให้รายการ "คืนงานแล้ว" หาย
+            /** @var RiderJob|null $lockedJob */
+            $lockedJob = RiderJob::whereKey($job->id)->lockForUpdate()->first();
+            if (! $lockedJob || in_array((int) $lockedRider->id, $lockedJob->releasedRiderIds(), true)) {
+                throw RiderJobException::jobTaken();
+            }
+
+            $attempts = $lockedJob->dispatch_attempts ?? [];
             $marked = false;
             foreach ($attempts as &$attempt) {
                 if ((int) ($attempt['rider_id'] ?? 0) === (int) $lockedRider->id && ($attempt['status'] ?? null) === 'pending') {
@@ -468,6 +483,11 @@ class RiderJobService
 
         try {
             $completed = DB::transaction(function () use ($job, $rider, $path, $cod, $validPoint, $lat, $lng, $graceMinutes) {
+                // ล็อกออเดอร์ต้นทางก่อนแถวงาน (ลำดับเดียวกับ accept และทางยกเลิกออเดอร์: ออเดอร์ → งาน)
+                // ออเดอร์ถูกยกเลิก/คืนเงินไปแล้ว (เช่น ยกเลิกพร้อมกับที่ไรเดอร์กดรับของ งานจึงไม่ถูกปิดตาม)
+                // → ห้ามปิดงานเป็นส่งสำเร็จ ไม่งั้นไรเดอร์ได้ค่าวิ่งและออเดอร์ที่คืนเงินแล้วถูกเปลี่ยนเป็นส่งถึง
+                $sourceClosed = $this->sourceClosedLocked($job);
+
                 $locked = $this->lockJob($job);
 
                 if ((int) $locked->rider_id !== (int) $rider->id) {
@@ -482,6 +502,11 @@ class RiderJobService
                 $from = (string) $locked->status;
                 if (! RiderJob::canTransition($from, 'delivered')) {
                     throw RiderJobException::invalidTransition($from, 'delivered');
+                }
+
+                // ตรวจหลังยืนยันว่าเป็นเจ้าของงานและงานอยู่ในสถานะที่ส่งได้ (คนอื่น/สถานะอื่นได้ error เดิม ไม่แตะงาน)
+                if ($sourceClosed) {
+                    return null;
                 }
 
                 // ขั้นที่ 1: delivered
@@ -510,6 +535,21 @@ class RiderJobService
         } catch (\Throwable $e) {
             $this->deletePhoto($path);
             throw $e;
+        }
+
+        if ($completed === null) {
+            // ออเดอร์ปิดไปแล้ว: ปิดงานเป็นส่งไม่สำเร็จ (แจ้งไรเดอร์นำของคืนร้าน + แจ้งแอดมิน) แล้วบอกไรเดอร์ว่าปิดงานไม่ได้
+            $this->deletePhoto($path);
+            Log::warning('RiderJob: deliver refused, source order closed', ['job_id' => $job->id, 'rider_id' => $rider->id]);
+
+            try {
+                $this->failForCancelledSource($job, 'ออเดอร์ถูกยกเลิกหรือคืนเงินไปแล้วก่อนส่งสำเร็จ');
+            } catch (RiderJobException $e) {
+                // สถานะงานเปลี่ยนไปแล้ว (เช่น ถูกปิดจากทางอื่นพอดี) → ไม่ต้องปิดซ้ำ
+                Log::warning('RiderJob: cannot fail job of closed source', ['job_id' => $job->id, 'code' => $e->errorCode]);
+            }
+
+            throw RiderJobException::sourceClosedForDelivery();
         }
 
         Log::info('RiderJob: delivered+completed', ['job_id' => $completed->id, 'rider_id' => $rider->id, 'cod' => $cod]);
@@ -911,7 +951,10 @@ class RiderJobService
                     : (bool) $locked->handover_required,
                 'rider_id' => $lockedRider->id,
                 'status' => $from === 'pending' ? 'accepted' : $from,
-                'accepted_at' => $from === 'pending' ? now() : ($locked->accepted_at ?? now()),
+                // ก่อนรับของ: เริ่มนับเวลารับงานใหม่ให้ไรเดอร์คนใหม่ — เดิมคงเวลาของคนเก่าไว้
+                // ตัวตรวจ GPS ขาดหาย (เทียบ accepted_at กับเวลาที่กำหนด) จึงดึงงานคืน + นับยกเลิกให้คนใหม่ทันทีที่เพิ่งได้งาน
+                // หลังรับของแล้ว: คงเวลาเดิมไว้ (ตัวตรวจ GPS ใช้ picked_up_at แทน)
+                'accepted_at' => in_array($from, ['pending', 'accepted', 'picking_up'], true) ? now() : ($locked->accepted_at ?? now()),
                 'current_offer_rider_id' => null,
                 'offer_expires_at' => null,
                 'dispatch_attempts' => $attempts,
