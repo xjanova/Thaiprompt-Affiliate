@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Models\PaymentGateway;
 use App\Models\PaymentTransaction;
 use App\Services\Payment\PaymentService;
 use App\Services\Payment\WalletPaymentProvider;
@@ -351,7 +352,11 @@ class PaymentApiController extends Controller
             $user = Auth::user();
 
             // ตรวจสอบว่า payment method พร้อมใช้งาน
-            if (! $this->paymentService->hasProvider($request->payment_method)) {
+            // 🐛 แก้ 2026-12-18: เดิมเช็คแค่ "มี provider ลงทะเบียน" → ส่ง payment_method=wallet มา
+            //    "เติมเงิน" จากกระเป๋าตัวเองได้ และยิงช่องทางที่ไม่ได้เปิดให้เติมเงิน (nfc_card ฯลฯ) ได้
+            //    ตอนนี้รับเฉพาะช่องทางที่เปิดให้เติมเงินจริง ชุดเดียวกับหน้าเว็บ
+            if (! $this->paymentService->hasProvider($request->payment_method)
+                || ! in_array($request->payment_method, $this->allowedTopupMethods(), true)) {
                 return response()->json([
                     'success' => false,
                     'message' => 'วิธีการชำระเงินไม่พร้อมใช้งาน',
@@ -431,6 +436,22 @@ class PaymentApiController extends Controller
         } finally {
             $lock?->release();
         }
+    }
+
+    /**
+     * ช่องทางที่แอปใช้เติมเงินกระเป๋าได้
+     *
+     * = เกตเวย์เติมเงินที่เปิดอยู่ (ชุดเดียวกับหน้าเว็บ — PaymentGateway::topupMethodCodes)
+     *   + เหรียญ TPIX (เว็บเติมผ่านหน้า /tpix-pay/topup แยกต่างหาก · TpixPaymentProvider ปฏิเสธเองเมื่อแอดมินยังไม่เปิดรับ)
+     *   − wallet (เติมเงินกระเป๋าด้วยเงินในกระเป๋าตัวเองไม่ได้ ไม่ว่าจะตั้งค่าเกตเวย์ไว้อย่างไร)
+     *
+     * @return array<int, string>
+     */
+    private function allowedTopupMethods(): array
+    {
+        $methods = array_merge(PaymentGateway::topupMethodCodes(), [PaymentMethod::TPIX]);
+
+        return array_values(array_diff($methods, [PaymentMethod::WALLET]));
     }
 
     /**
