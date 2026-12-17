@@ -3,10 +3,9 @@
  *
  * ใช้ในหน้ารายละเอียดงานเมื่อ job.handover.required (งานแบบเดิมยังใช้ปุ่ม "ส่งสำเร็จ" ตามเดิม)
  *
- * ทางหลัก — สแกนใส่กันครบ 2 ฝ่าย:
- *   1) ไรเดอร์สแกน QR ของลูกค้า (กล้องใช้ไม่ได้ → กรอกรหัส 6 หลักที่ลูกค้าอ่านให้)
- *   2) ลูกค้าสแกน QR ของไรเดอร์ (QR หมุนเวียน อายุสั้น ใช้ครั้งเดียว)
- *   ทุกครั้งส่งพิกัดปัจจุบันไปด้วย — ต้องอยู่ใกล้จุดส่ง (server ตรวจ geofence)
+ * ทางหลัก (2026-12-17) — ไรเดอร์สแกน QR ของลูกค้า = ปิดงานทันที แบ่งเงินร้าน/จ่ายไรเดอร์/คำนวณคอม
+ *   กล้องใช้ไม่ได้ → กรอกรหัส 6 หลักที่ลูกค้าอ่านให้ · ส่งพิกัดปัจจุบันไปด้วย (server ตรวจ geofence)
+ *   QR ของไรเดอร์ให้ลูกค้าสแกนเป็นทางสำรอง (ไม่บังคับ — เดิมต้องสแกนใส่กันครบ 2 ฝ่าย)
  * ทางสำรอง — ลูกค้าไม่สแกน/ไม่อยู่:
  *   รูปรอบ 1 ที่จุดส่ง → นับถอยหลังถึง wait_until → รูปรอบ 2 → งานเป็น "รอปลดเงิน"
  *   ระบบปลดเงินอัตโนมัติใน 24 ชม. ถ้าลูกค้าไม่ร้องเรียน
@@ -933,7 +932,7 @@ export const RiderHandoverPanel: React.FC<RiderHandoverPanelProps> = ({
           icon="check-circle"
           tone="success"
           title="สแกน QR ของลูกค้าแล้ว"
-          message={buyerConfirmed ? 'ลูกค้ายืนยันแล้ว กำลังปิดงาน...' : 'เหลือให้ลูกค้าสแกน QR ของคุณด้านล่าง เพื่อปิดงานและรับเงิน'}
+          message={buyerConfirmed ? 'ลูกค้ายืนยันแล้ว กำลังปิดงาน...' : 'กำลังปิดงานและโอนรายได้ ถ้าค้างนาน ให้ลูกค้าสแกน QR ของคุณด้านล่าง'}
           style={styles.block}
         />
       ) : (
@@ -972,9 +971,9 @@ export const RiderHandoverPanel: React.FC<RiderHandoverPanelProps> = ({
         >
           <IconTile icon="qr-code" tone={buyerConfirmed ? 'success' : 'navy'} size={40} />
           <View style={styles.flex}>
-            <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>ให้ลูกค้าสแกน QR ของคุณ</Text>
+            <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>ทางสำรอง: ให้ลูกค้าสแกน QR ของคุณ</Text>
             <Text style={[typography.caption, { color: buyerConfirmed ? colors.success : colors.textMuted }]}>
-              {buyerConfirmed ? 'ลูกค้าสแกนแล้ว' : 'ยืนยันว่าลูกค้าได้รับของจากคุณจริง'}
+              {buyerConfirmed ? 'ลูกค้าสแกนแล้ว สแกน QR ของลูกค้าเพื่อปิดงาน' : 'ไม่บังคับ — ปกติสแกน QR ของลูกค้าครั้งเดียวก็ปิดงานได้'}
             </Text>
           </View>
           {!buyerConfirmed && <Icon name={showMyQr ? 'caret-up' : 'caret-down'} size={18} color={colors.textMuted} />}

@@ -27,7 +27,7 @@ class HandoverTest extends HandoverTestCase
     // สแกนครบสองฝ่าย
     // =====================================================
 
-    public function test_both_scans_complete_job_and_settle_everything_once(): void
+    public function test_rider_scan_completes_job_and_settles_everything_once(): void
     {
         [$order, $buyer, $seller] = $this->makeDeferredShopOrder(bonus: 10);
         $rider = $this->makeRider();
@@ -50,21 +50,16 @@ class HandoverTest extends HandoverTestCase
         $this->assertIsInt($buyerView['job']['distance_to_dropoff_m']);
         $this->assertSame(0, EarningsLedger::where('source_type', 'Order')->where('source_id', $order->id)->count());
 
-        // ไรเดอร์สแกน QR ของผู้ซื้อ (ในรัศมี)
+        // ไรเดอร์สแกน QR ของผู้ซื้อ (ในรัศมี) → ปิดงานทันที (2026-12-17 ไม่ต้องให้ผู้ซื้อสแกนกลับ)
         $this->riderScan($rider, $job, ['token' => $buyerView['handover']['qr_token']] + self::NEAR)
             ->assertOk()
-            ->assertJsonPath('data.handover.status', 'rider_confirmed')
+            ->assertJsonPath('data.handover.status', 'completed')
+            ->assertJsonPath('data.handover.method', 'qr')
             ->assertJsonPath('data.handover.rider_confirmed', true)
             ->assertJsonPath('data.buyer.display_name', 'สมหญิง ใ.');
 
-        $this->assertSame('delivering', $job->fresh()->status, 'ฝั่งเดียวยังไม่ปิดงาน');
-
-        // ผู้ซื้อสแกน QR ของไรเดอร์ → ปิดงาน
-        $riderToken = $this->riderGet($rider, $job)->assertOk()->json('data.handover.qr_token');
-        $done = $this->buyerScan($buyer, $order, $riderToken)->assertOk()
+        $done = $this->buyerGet($buyer, $order)->assertOk()
             ->assertJsonPath('data.handover.status', 'completed')
-            ->assertJsonPath('data.handover.method', 'qr')
-            ->assertJsonPath('data.handover.buyer_confirmed', true)
             ->json('data');
 
         $job->refresh();
@@ -90,9 +85,11 @@ class HandoverTest extends HandoverTestCase
         $this->assertEqualsWithDelta(18.0, $settlement['platform_amount'], 0.001);
         $this->assertContains('rider', array_column($settlement['lines'], 'key'));
 
-        // กดซ้ำ (ทั้งสองฝ่าย) → ได้ผลเดิม ไม่จ่ายซ้ำ
-        $this->buyerScan($buyer, $order, $riderToken)->assertOk()->assertJsonPath('data.handover.status', 'completed');
-        $this->riderScan($rider, $job, ['token' => $buyerView['handover']['qr_token']] + self::NEAR)->assertOk();
+        // ไรเดอร์กดซ้ำ → ได้ผลเดิม · ผู้ซื้อสแกนหลังปิดงานแล้ว → จบไปแล้ว · ไม่จ่ายซ้ำ
+        $this->riderScan($rider, $job, ['token' => $buyerView['handover']['qr_token']] + self::NEAR)
+            ->assertOk()->assertJsonPath('data.handover.status', 'completed');
+        $riderToken = $this->handovers()->tokenFor($this->handoverOf($job), HandoverService::SIDE_RIDER);
+        $this->buyerScan($buyer, $order, $riderToken)->assertStatus(409)->assertJsonPath('code', 'HANDOVER_FINAL');
         app(RiderEarningService::class)->settle($job->fresh());
         $this->assertEqualsWithDelta(42.0, $this->riderEarningCredits($job), 0.001);
         $this->assertSame(1, EarningsLedger::where('source_type', 'Order')->where('source_id', $order->id)->count());
@@ -153,12 +150,13 @@ class HandoverTest extends HandoverTestCase
             ->assertJsonPath('code', 'HANDOVER_CODE_LOCKED');
         $this->assertNull($this->handoverOf($job)->rider_confirmed_at);
 
-        // พ้นเวลาล็อก → รหัสถูกใช้ได้ (method = code)
+        // พ้นเวลาล็อก → รหัสถูกใช้ได้ (method = code) และปิดงานทันที
         $this->travel(11)->minutes();
         $this->riderScan($rider, $job, ['code' => $code] + self::NEAR)
             ->assertOk()
-            ->assertJsonPath('data.handover.status', 'rider_confirmed')
+            ->assertJsonPath('data.handover.status', 'completed')
             ->assertJsonPath('data.handover.method', 'code');
+        $this->assertSame('completed', $job->fresh()->status);
 
         $handover = $this->handoverOf($job);
         $this->assertSame(0, (int) $handover->code_attempts);
@@ -166,12 +164,6 @@ class HandoverTest extends HandoverTestCase
         $this->assertNotSame($code, $handover->code_hash, 'เก็บรหัสเป็น hash เท่านั้น');
         $this->assertArrayNotHasKey('code_hash', $handover->toArray());
         $this->assertArrayNotHasKey('secret', $handover->toArray());
-
-        // ผู้ซื้อสแกนต่อ → ปิดงานด้วย method code
-        $riderToken = $this->riderGet($rider, $job)->json('data.handover.qr_token');
-        $this->buyerScan($buyer, $order, $riderToken)->assertOk()
-            ->assertJsonPath('data.handover.status', 'completed')
-            ->assertJsonPath('data.handover.method', 'code');
     }
 
     public function test_rider_scan_requires_token_or_code(): void
@@ -258,7 +250,8 @@ class HandoverTest extends HandoverTestCase
         $this->travel(61)->seconds();
         $this->riderScan($rider, $job, ['token' => $fresh] + self::NEAR)
             ->assertOk()
-            ->assertJsonPath('data.handover.rider_confirmed', true);
+            ->assertJsonPath('data.handover.rider_confirmed', true)
+            ->assertJsonPath('data.handover.status', 'completed');
     }
 
     // =====================================================
@@ -530,8 +523,14 @@ class HandoverTest extends HandoverTestCase
         $job = $this->makeHandoverJob($order, $rider);
         $admin = User::factory()->create(['role' => 'admin']);
 
-        $code = $this->buyerGet($buyer, $order)->json('data.handover.code');
-        $this->riderScan($rider, $job, ['code' => $code] + self::NEAR)->assertOk();
+        // งานค้างจากกติกาเดิม (ต้องสแกนใส่กัน): ไรเดอร์ยืนยันฝั่งเดียวไว้ก่อน deploy กติกาใหม่
+        // (กติกาใหม่ไรเดอร์สแกน = ปิดงานทันที จึงจำลองแถวเก่าตรงๆ)
+        $this->buyerGet($buyer, $order)->assertOk();
+        $this->handoverOf($job)->forceFill([
+            'status' => DeliveryHandover::STATUS_RIDER_CONFIRMED,
+            'rider_confirmed_at' => now(),
+            'method' => 'code',
+        ])->save();
 
         // ไรเดอร์ยืนยันแล้วแต่ผู้ซื้อยังไม่ยืนยัน → ผู้ซื้อร้องเรียนได้ (กดซ้ำได้ผลเดิม)
         Sanctum::actingAs($buyer);

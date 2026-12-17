@@ -294,6 +294,8 @@ class RiderAppOnlyTest extends HandoverTestCase
 
     public function test_legacy_deliver_is_refused_and_web_buyer_order_releases_by_fallback_without_buyer_action(): void
     {
+        // เทสต์นี้รับของด้วยปุ่ม "รับของแล้ว" แบบเดิม → ปิดบังคับสแกนรับของที่ร้าน (2026-12-17)
+        \App\Models\Setting::set('rider.pickup_scan_required', '0', 'boolean', 'rider');
         [$order, $buyer, $seller] = $this->makeDeferredShopOrder();
         $this->assertNull($order->fresh()->client_app_build);
         $job = $this->makePendingJob($order);

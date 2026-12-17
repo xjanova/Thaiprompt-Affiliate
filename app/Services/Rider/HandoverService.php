@@ -37,14 +37,16 @@ use Illuminate\Support\Facades\Storage;
  * กติกาเจ้าของระบบ: เงินผู้ซื้อพักไว้ ไม่แบ่งให้ใคร (ร้าน/ไรเดอร์/ผู้แนะนำ/เงินคืน) จนกว่าส่งมอบสำเร็จ
  *
  * ปิดงานได้ 4 ทาง:
- *   1. สแกนใส่กัน — ไรเดอร์สแกน QR ของผู้ซื้อ (หรือกรอกรหัส 6 หลักของผู้ซื้อ)
- *      + ผู้ซื้อสแกน QR ของไรเดอร์ (หรือกรอกรหัส 6 หลักของไรเดอร์)
- *      ครบสองฝ่าย → งาน delivering → delivered → completed + การส่งมอบ completed ใน transaction เดียว
+ *   1. ไรเดอร์สแกน QR ของผู้ซื้อ (หรือกรอกรหัส 6 หลักของผู้ซื้อ) ในรัศมีจุดส่ง → ปิดงานทันที
+ *      (2026-12-17 กติกาเจ้าของระบบ — เดิมต้องสแกนใส่กันสองฝ่าย) งาน delivering → delivered → completed
+ *      + การส่งมอบ completed ใน transaction เดียว · ผู้ซื้อสแกน QR ของไรเดอร์ก่อนได้ (ไม่บังคับ) แล้วไรเดอร์สแกนปิด
  *   2. ผู้ซื้อไม่ออกมารับ — รูปรอบ 1 ที่จุดส่ง (เริ่มนับรอ) → ครบเวลารอ → รูปรอบ 2 → งาน awaiting_release
  *      (ไรเดอร์ว่างรับงานใหม่) → ปลดเงินอัตโนมัติเมื่อครบ rider.handover_auto_release_hours ถ้าผู้ซื้อไม่ร้องเรียน
  *   3. ผู้ซื้อกด "ได้รับของแล้ว" ระหว่างทางสำรอง (รอผู้รับ/วางของแล้ว) → ปิดทันที (method buyer_confirm)
  *      ผู้ซื้อสแกน QR/กรอกรหัสของไรเดอร์ระหว่างไรเดอร์รอผู้รับ → ปิดทันทีเช่นกัน (method qr/code — รอบแก้ 2)
  *      ผู้ซื้อยืนยันแล้วแต่ไรเดอร์ยืนยันไม่ได้ → ปลดอัตโนมัติหลัง rider.handover_buyer_confirmed_release_minutes (รอบแก้ 2)
+ *      งานค้างจากกติกาเดิม (ไรเดอร์สแกนแล้ว ผู้ซื้อไม่สแกนกลับ) → ปลดอัตโนมัติหลัง
+ *      rider.handover_rider_confirmed_release_minutes นับจาก rider_confirmed_at ถ้าผู้ซื้อไม่ร้องเรียน
  *   4. ร้องเรียน → ไรเดอร์ถูกปล่อย (งาน awaiting_release) → แอดมินตัดสิน: ปล่อยเงิน หรือคืนเงินผู้ซื้อเต็มจำนวน
  *
  * รอบแก้ 2: ระหว่างเงินพักรอตัดสิน (วางของแล้ว/ร้องเรียน/ผู้ซื้อยืนยันแล้ว) การยกเลิก/คืนเงินทางปกติถูกปฏิเสธ
@@ -210,6 +212,12 @@ class HandoverService
             }
 
             $this->assertScannable($lockedJob, $locked);
+
+            // (2026-12-17) ไรเดอร์สแกน = ปิดงานทันที → ผู้ซื้อมักสแกนคนเดียว (ยังไม่มี rider_confirmed)
+            // ออเดอร์ถูกยกเลิก/คืนเงินแล้ว → ห้ามบันทึก buyer_confirmed (ไม่งั้นค้างรอปลดเงินอัตโนมัติที่ไม่มีวันสำเร็จ)
+            if ($this->sourceClosed($lockedJob, true)) {
+                throw HandoverException::notReady('ออเดอร์นี้ถูกยกเลิกหรือคืนเงินไปแล้ว ปิดการส่งมอบไม่ได้ หากมีปัญหากรุณาติดต่อทีมงาน');
+            }
 
             $locked->buyer_confirmed_at = now();
 
@@ -485,16 +493,13 @@ class HandoverService
                 'method' => $method,
             ]);
 
-            if ($locked->buyer_confirmed_at !== null) {
-                $this->completeLocked($lockedJob, $locked, $method);
+            // (2026-12-17 กติกาเจ้าของระบบ) ไรเดอร์สแกน QR/รหัสของผู้ซื้อที่จุดส่ง = ปิดงานทันที
+            // ผู้ซื้อยื่น QR ที่หมุนเวียนบนจอตัวเองให้สแกน (หรืออ่านรหัสให้) = ยืนยันว่าได้รับของแล้ว
+            // ไม่ต้องรอผู้ซื้อสแกน QR ของไรเดอร์กลับ (เดิมต้องสแกนใส่กัน งานค้างที่ rider_confirmed เมื่อผู้ซื้อไม่สแกนกลับ)
+            // → แบ่งเงินร้าน + จ่ายไรเดอร์ + คำนวณคอมสายงาน ตามปกติ (afterCompleted / OrderObserver)
+            $this->completeLocked($lockedJob, $locked, $method);
 
-                return true;
-            }
-
-            $locked->status = DeliveryHandover::STATUS_RIDER_CONFIRMED;
-            $locked->save();
-
-            return false;
+            return true;
         });
 
         $job->refresh()->unsetRelation('handover');
@@ -665,6 +670,8 @@ class HandoverService
      *   2. รอบแก้ 2 (B3): ผู้ซื้อยืนยันรับของแล้ว (buyer_confirmed) แต่ไรเดอร์ไม่ได้ยืนยันจนครบเวลา
      *      (rider.handover_buyer_confirmed_release_minutes) → completed (method เดิม qr/code) — ผู้ซื้อยืนยันรับของแล้ว
      *      ค่าส่งไรเดอร์ไม่ควรขึ้นกับมือถือไรเดอร์
+     *   3. (2026-12-17) ไรเดอร์สแกน QR/รหัสของผู้ซื้อในรัศมีจุดส่งแล้ว (rider_confirmed) แต่ผู้ซื้อไม่สแกนกลับ
+     *      และไม่ร้องเรียนจนครบ rider.handover_rider_confirmed_release_minutes → completed (method เดิม qr/code)
      *
      * รอบแก้ 2 (B5): ตรวจซ้ำหลังล็อกแถวงาน + ล็อกแถวออเดอร์ — ออเดอร์ถูกยกเลิก/คืนเงินไปแล้ว = ห้ามจ่ายไรเดอร์
      * → ปิดงานเป็นส่งไม่สำเร็จ + ปิดเรื่องการส่งมอบ (closeLockedForClosedSource) แล้วแจ้งไรเดอร์/แอดมิน
@@ -697,12 +704,29 @@ class HandoverService
             ->limit($limit)
             ->pluck('rider_job_id');
 
+        // (2026-12-17) งานค้างจากกติกาเดิม (ต้องสแกนใส่กัน): ไรเดอร์สแกนยืนยันในรัศมีจุดส่งแล้ว แต่ผู้ซื้อไม่สแกนกลับ
+        // กติกาใหม่ไรเดอร์สแกน = ปิดงานทันที จึงไม่มีงานใหม่เข้าสถานะนี้ — นับเวลาจาก rider_confirmed_at
+        // (แถวเก่าไม่มี auto_release_at) ครบเวลาและไม่ร้องเรียน → ปิดงาน แบ่งเงินตามปกติ
+        $riderConfirmedIds = DeliveryHandover::query()
+            ->where('status', DeliveryHandover::STATUS_RIDER_CONFIRMED)
+            ->whereNotNull('rider_confirmed_at')
+            ->where('rider_confirmed_at', '<=', now()->subMinutes($this->riderConfirmedReleaseMinutes()))
+            ->whereNull('buyer_confirmed_at')
+            ->whereNull('disputed_at')
+            ->whereIn('rider_job_id', RiderJob::query()->whereIn('status', self::JOB_HANDOVER_STATUSES)->select('id'))
+            ->orderBy('rider_confirmed_at')
+            ->limit($limit)
+            ->pluck('rider_job_id');
+
         $candidates = [];
         foreach ($fallbackIds as $jobId) {
             $candidates[] = [(int) $jobId, 'fallback'];
         }
         foreach ($buyerConfirmedIds as $jobId) {
             $candidates[] = [(int) $jobId, 'buyer_confirmed'];
+        }
+        foreach ($riderConfirmedIds as $jobId) {
+            $candidates[] = [(int) $jobId, 'rider_confirmed'];
         }
 
         $released = 0;
@@ -734,7 +758,8 @@ class HandoverService
                     if ($mode === 'fallback') {
                         $this->completeLocked($lockedJob, $locked, 'fallback', DeliveryHandover::STATUS_RELEASED);
                     } else {
-                        // ไรเดอร์ไม่ได้ยืนยัน → ไม่มีพิกัดตอนส่ง (completeHandoverLocked รับค่าว่างได้)
+                        // buyer_confirmed: ไรเดอร์ไม่ได้ยืนยัน → ไม่มีพิกัดตอนส่ง (completeHandoverLocked รับค่าว่างได้)
+                        // rider_confirmed: ใช้พิกัดตอนไรเดอร์สแกน (completeLocked อ่านจาก rider_confirm_*)
                         $this->completeLocked($lockedJob, $locked, $locked->method === 'code' ? 'code' : 'qr');
                     }
 
@@ -761,11 +786,24 @@ class HandoverService
     /**
      * ครบเงื่อนไขปลดเงินอัตโนมัติไหม (เรียกหลังล็อกคู่แล้ว)
      *
-     * @param  string  $mode  fallback | buyer_confirmed
+     * @param  string  $mode  fallback | buyer_confirmed | rider_confirmed
      */
     private function dueForAutoRelease(RiderJob $lockedJob, DeliveryHandover $locked, string $mode): bool
     {
-        if ($locked->disputed_at !== null || $locked->auto_release_at === null || $locked->auto_release_at->isFuture()) {
+        if ($locked->disputed_at !== null) {
+            return false;
+        }
+
+        // งานค้างจากกติกาเดิม: นับจากเวลาที่ไรเดอร์สแกน (แถวเก่าไม่มี auto_release_at)
+        if ($mode === 'rider_confirmed') {
+            return $locked->status === DeliveryHandover::STATUS_RIDER_CONFIRMED
+                && $locked->rider_confirmed_at !== null
+                && $locked->rider_confirmed_at->lte(now()->subMinutes($this->riderConfirmedReleaseMinutes()))
+                && $locked->buyer_confirmed_at === null
+                && in_array($lockedJob->status, self::JOB_HANDOVER_STATUSES, true);
+        }
+
+        if ($locked->auto_release_at === null || $locked->auto_release_at->isFuture()) {
             return false;
         }
 
@@ -778,6 +816,15 @@ class HandoverService
             && $locked->buyer_confirmed_at !== null
             && $locked->rider_confirmed_at === null
             && in_array($lockedJob->status, self::JOB_HANDOVER_STATUSES, true);
+    }
+
+    /**
+     * ไรเดอร์สแกนยืนยันแล้วแต่ผู้ซื้อไม่สแกนกลับ → ปลดเงินอัตโนมัติหลังกี่นาที (ผู้ซื้อร้องเรียนได้ก่อนเวลานี้)
+     * (rider.handover_rider_confirmed_release_minutes ค่าเริ่มต้น 60 · ขั้นต่ำ 10)
+     */
+    public function riderConfirmedReleaseMinutes(): int
+    {
+        return max(10, $this->config->intSetting('rider.handover_rider_confirmed_release_minutes'));
     }
 
     /**

@@ -255,7 +255,7 @@ class FreshMarketOptionsCartTest extends TestCase
         $order = $this->service->createOrder($this->buyer, $this->krapao, [
             'quantity' => 1,
             'delivery_type' => 'pickup',
-            'payment_method' => 'cod',
+            'payment_method' => 'wallet',
             'channel' => 'line',
         ]);
 
@@ -344,7 +344,7 @@ class FreshMarketOptionsCartTest extends TestCase
         $this->assertFreshMarketError('MIXED_SELLERS', fn () => $this->service->createOrderFromItems($this->buyer, $this->seller->id, [
             ['listing_id' => $this->vegetable->id, 'quantity' => 1],
             ['listing_id' => $otherListing->id, 'quantity' => 1],
-        ], ['delivery_type' => 'pickup', 'payment_method' => 'cod']));
+        ], ['delivery_type' => 'pickup', 'payment_method' => 'wallet']));
 
         $this->assertSame(5, (int) $this->vegetable->fresh()->quantity_available);
     }
@@ -779,14 +779,14 @@ class FreshMarketOptionsCartTest extends TestCase
         $response = $this->actingAs($this->buyer)->post(route('taladsod.checkout.store'), [
             'seller_id' => $this->seller->id,
             'delivery_type' => 'pickup',
-            'payment_method' => 'cod',
+            'payment_method' => 'wallet', // 🚫 ไม่มีเก็บเงินปลายทางแล้ว (2026-12-17)
         ]);
 
         $order = FreshMarketOrder::first();
         $this->assertNotNull($order);
         $response->assertRedirect(route('taladsod.orders.show', $order));
         $this->assertSame(100.0, (float) $order->total_amount);
-        $this->assertSame('cod', $order->payment_method);
+        $this->assertSame('wallet', $order->payment_method);
         $this->assertSame(0, FreshMarketCartItem::count());
     }
 

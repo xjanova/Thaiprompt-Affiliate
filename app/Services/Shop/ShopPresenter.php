@@ -189,24 +189,13 @@ class ShopPresenter
             'closed_reason' => $store->orderBlockReason(),
             'opening_hours' => \App\Support\Shop\StoreHours::normalize($store->opening_hours),
             'rider_delivery' => $store->canUseRiderDelivery(),
-            // เก็บเงินปลายทาง = ส่งด้วยไรเดอร์ได้ + แอดมินเปิด rider.allow_cod + วงเงิน COD > 0
-            // (กติกาเดียวกับ ShopCartService::codFor — ไม่โฆษณา COD บนหน้าร้านแล้วไม่มีให้เลือกตอนชำระเงิน)
-            'cod_available' => $store->canUseRiderDelivery() && self::riderCodEnabled(),
+            // 🚫 (2026-12-17) ยกเลิกเก็บเงินปลายทางทุกช่องทาง — คงคีย์ไว้ให้แอปรุ่นเก่า (false เสมอ ไม่โฆษณา COD บนหน้าร้าน)
+            'cod_available' => false,
             // 🪪 (2026-10-04) เจ้าของร้านยืนยันตัวตนแล้ว (ป้ายทองข้างชื่อร้านในแอป) — คนละเรื่องกับ is_verified ของร้าน
             'owner_verified' => \App\Services\Ekyc\EkycService::badge($store->user),
             // 🎓 (2026-10-13) เจ้าของร้านผ่านการอบรมผู้ขาย (ตรากลมกรมท่าขอบทอง ข้างป้ายยืนยันตัวตน) — ยังไม่ผ่าน = null
             'training_badge' => \App\Services\Classroom\TrainingBadge::for((int) $store->user_id, 'seller'),
         ];
-    }
-
-    /**
-     * ระบบเปิดเก็บเงินปลายทางกับงานไรเดอร์อยู่ไหม (rider.allow_cod + วงเงิน COD > 0)
-     */
-    private static function riderCodEnabled(): bool
-    {
-        $fees = app(\App\Services\DeliveryFeeCalculator::class);
-
-        return $fees->boolSetting('rider.allow_cod') && $fees->maxCodAmount() > 0;
     }
 
     /**

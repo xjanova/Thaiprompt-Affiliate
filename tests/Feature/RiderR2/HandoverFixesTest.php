@@ -85,17 +85,19 @@ class HandoverFixesTest extends HandoverTestCase
         $this->assertSame(0, (int) $handover->code_attempts);
         $this->assertNull($handover->code_locked_until);
         $buyerCode = $this->buyerGet($buyer, $order)->json('data.handover.code');
-        $this->riderScan($rider, $job, ['code' => $buyerCode] + self::NEAR)
-            ->assertOk()
-            ->assertJsonPath('data.handover.status', 'rider_confirmed');
 
-        // รหัสของผู้ซื้อใช้แทนรหัสไรเดอร์ไม่ได้ (คนละฝั่ง) · พ้นเวลาล็อกแล้วรหัสไรเดอร์ใช้ได้ → ปิดงานด้วยวิธี code
+        // รหัสของผู้ซื้อใช้แทนรหัสไรเดอร์ไม่ได้ (คนละฝั่ง) · พ้นเวลาล็อกแล้วรหัสไรเดอร์ใช้ได้ (ผู้ซื้อยืนยันก่อน)
         $this->travel(11)->minutes();
         Sanctum::actingAs($buyer);
         if ($buyerCode !== $riderCode) {
             $this->postJson($url, ['code' => $buyerCode])->assertStatus(422)->assertJsonPath('code', 'HANDOVER_CODE_INVALID');
         }
         $this->postJson($url, ['code' => $riderCode])
+            ->assertOk()
+            ->assertJsonPath('data.handover.status', 'buyer_confirmed');
+
+        // ตัวนับฝั่งไรเดอร์ (กรอกรหัสผู้ซื้อ) ไม่ถูกล็อกจากฝั่งผู้ซื้อ → ไรเดอร์กรอกรหัสผู้ซื้อปิดงานด้วยวิธี code
+        $this->riderScan($rider, $job, ['code' => $buyerCode] + self::NEAR)
             ->assertOk()
             ->assertJsonPath('data.handover.status', 'completed')
             ->assertJsonPath('data.handover.method', 'code');
@@ -187,8 +189,8 @@ class HandoverFixesTest extends HandoverTestCase
         $job = $this->makeHandoverJob($order, $rider);
         $admin = User::factory()->create(['role' => 'admin']);
 
-        $code = $this->buyerGet($buyer, $order)->json('data.handover.code');
-        $this->riderScan($rider, $job, ['code' => $code] + self::NEAR)->assertOk();
+        // งานค้างจากกติกาเดิม: ไรเดอร์ยืนยันฝั่งเดียว (กติกาใหม่สแกน = ปิดงานทันที)
+        $this->markLegacyRiderConfirmed($buyer, $order, $job);
 
         Sanctum::actingAs($buyer);
         $this->postJson('/api/v1/orders/shop/'.$order->id.'/handover/dispute', ['reason' => 'wrong_item'])
@@ -268,8 +270,8 @@ class HandoverFixesTest extends HandoverTestCase
             $job = $this->makeHandoverJob($order, $rider);
 
             if ($state === 'rider_confirmed') {
-                $code = $this->buyerGet($buyer, $order)->json('data.handover.code');
-                $this->riderScan($rider, $job, ['code' => $code] + self::NEAR)->assertOk();
+                // งานค้างจากกติกาเดิม (กติกาใหม่ไรเดอร์สแกน = ปิดงานทันที)
+                $this->markLegacyRiderConfirmed($buyer, $order, $job);
             } elseif ($state === 'buyer_confirmed') {
                 $token = $this->riderGet($rider, $job)->json('data.handover.qr_token');
                 $this->buyerScan($buyer, $order, $token)->assertOk();
@@ -479,7 +481,7 @@ class HandoverFixesTest extends HandoverTestCase
         ]);
         $this->riderScan($rider, $job, ['code' => $code] + self::NEAR)
             ->assertOk()
-            ->assertJsonPath('data.handover.status', 'rider_confirmed');
+            ->assertJsonPath('data.handover.status', 'completed');
     }
 
     // =====================================================

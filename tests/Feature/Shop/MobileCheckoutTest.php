@@ -30,7 +30,7 @@ use Tests\TestCase;
  *   - SHOP-06/CC-05 ยกเลิกออเดอร์ที่ยังไม่จ่ายไม่คืนเงิน/ไม่คืนสต็อก · ยกเลิกที่จ่ายแล้วคืนเงินครั้งเดียว
  *   - SHOP-09     คูปองตรวจกับตาราง coupons จริง ใช้ได้คนละครั้ง
  *   - SHOP-19/SELLER-20 สินค้าที่ถูกบล็อกสั่งไม่ได้
- *   - COD ใช้ได้เฉพาะส่งด้วยไรเดอร์ → ออเดอร์ค้างจ่าย (pending) + จองสต็อก
+ *   - COD ถูกปฏิเสธทุกกรณี (2026-12-17 ยกเลิกเก็บเงินปลายทาง — ต้องเติมเงินเข้ากระเป๋าก่อน)
  */
 #[Group('shop')]
 class MobileCheckoutTest extends TestCase
@@ -217,9 +217,9 @@ class MobileCheckoutTest extends TestCase
     // COD
     // =====================================================
 
-    public function test_cod_with_rider_delivery_creates_pending_order_and_reserves_stock(): void
+    public function test_cod_with_rider_delivery_is_rejected_even_when_legacy_setting_allows_it(): void
     {
-        // ไรเดอร์รอบ 2: ค่าเริ่มต้นปิด COD กับงานไรเดอร์ (ต้องจ่ายก่อน) — เทสต์นี้ตรวจทาง COD ที่แอดมินเปิดเองได้
+        // 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางแล้ว — ค่าเก่า rider.allow_cod เปิดค้างไว้ก็สั่ง COD ไม่ได้
         Setting::set('rider.allow_cod', '1', 'boolean', 'rider');
         [$seller, $store] = $this->makeSellerWithStore(['rider_delivery_enabled' => true]);
         $product = $this->makeProduct($seller, $store, ['price' => 150, 'stock_quantity' => 5]);
@@ -232,31 +232,20 @@ class MobileCheckoutTest extends TestCase
         $this->getJson('/api/v1/cart?delivery_method=rider&address_id='.$address->id)
             ->assertOk()
             ->assertJsonPath('data.stores.0.rider.available', true)
-            ->assertJsonPath('data.stores.0.cod.available', true);
+            ->assertJsonPath('data.stores.0.cod.available', false)
+            ->assertJsonPath('data.summary.cod_available', false);
 
         $this->postJson('/api/v1/cart/checkout', [
             'address_id' => $address->id,
             'payment_method' => 'cod',
             'delivery_method' => 'rider',
         ])
-            ->assertCreated()
-            ->assertJsonPath('data.payment_status', 'cod')
-            ->assertJsonPath('data.orders.0.status', 'pending')
-            ->assertJsonPath('data.orders.0.payment_status', 'pending')
-            ->assertJsonPath('data.orders.0.delivery_method', 'rider');
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'COD_NOT_AVAILABLE')
+            ->assertJsonPath('message', \App\Support\Shop\PaymentMethod::COD_DISABLED_MESSAGE);
 
-        $order = Order::where('user_id', $buyer->id)->firstOrFail();
-        $this->assertSame('cod', $order->payment_method);
-        $this->assertSame('pending', $order->status);
-        $this->assertSame('pending', $order->payment_status);
-        $this->assertTrue((float) $order->shipping_fee > 0, 'ค่าส่งไรเดอร์ต้องมาจากระยะทางจริง');
-        // ยอดเก็บปลายทาง = สินค้า + ค่าส่ง + VAT 7% ของยอดนั้น
-        $base = round(150 + (float) $order->shipping_fee, 2);
-        $this->assertEquals(round($base * 0.07, 2), (float) $order->tax_amount);
-        $this->assertEquals(round($base + round($base * 0.07, 2), 2), (float) $order->total_amount);
-        $this->assertNotNull($order->stock_deducted_at);
-        $this->assertSame(4, (int) $product->fresh()->stock_quantity);
-        $this->assertEquals((float) $order->total_amount, $order->riderCodAmount());
+        $this->assertSame(0, Order::where('user_id', $buyer->id)->count());
+        $this->assertSame(5, (int) $product->fresh()->stock_quantity, 'ถูกปฏิเสธต้องไม่ตัดสต็อก');
         $this->assertEquals(0.0, $this->walletBalance($buyer));
     }
 

@@ -2031,6 +2031,9 @@ Route::prefix('rider-jobs')->name('rider-jobs.')->group(function () {
     // สร้างงานใหม่ให้ออเดอร์ของงานที่ยกเลิก/ส่งไม่สำเร็จ
     Route::post('/{job}/redispatch', [RiderJobController::class, 'redispatch'])->name('redispatch');
 
+    // 📦 ยืนยันรับของแทน (มือถือร้านเสีย / ไรเดอร์สแกน QR ที่ร้านไม่ได้)
+    Route::post('/{job}/force-pickup', [RiderJobController::class, 'forcePickup'])->name('force-pickup');
+
     // 🛵 ไรเดอร์รอบ 2: ตัดสินการส่งมอบ (ร้องเรียน / วางของรอปลดเงิน) + รูปทางสำรอง (private disk)
     Route::post('/{job}/handover/release', [RiderJobController::class, 'handoverRelease'])->name('handover.release');
     Route::post('/{job}/handover/refund', [RiderJobController::class, 'handoverRefund'])->name('handover.refund');

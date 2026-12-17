@@ -818,14 +818,8 @@ class PaymentService
                 'enabled' => true,
                 'category' => 'internal',
             ],
-            [
-                'id' => 'cash_on_delivery',
-                'name' => 'Cash on Delivery',
-                'description' => 'เก็บเงินปลายทาง',
-                'icon' => '💵',
-                'enabled' => true,
-                'category' => 'offline',
-            ],
+            // 🚫 (2026-12-17) ยกเลิกเก็บเงินปลายทาง (cash_on_delivery) — ไม่เสนอเป็นตัวเลือกอีก
+            //    provider ยังลงทะเบียนอยู่เพื่อปิดงานออเดอร์ COD ที่ค้างในระบบ
         ];
 
         // ดึง payment gateways ที่ active จาก database
@@ -840,6 +834,11 @@ class PaymentService
                 foreach ($gateways as $gateway) {
                     // ตรวจสอบว่ามี provider สำหรับ gateway นี้หรือไม่
                     if (! $this->hasProvider($gateway->code)) {
+                        continue;
+                    }
+
+                    // 🚫 ไม่มีเก็บเงินปลายทางแล้ว แม้แถว gateway ในฐานข้อมูลจะยังเปิดอยู่
+                    if (\App\Support\Shop\PaymentMethod::isCod($gateway->code)) {
                         continue;
                     }
 
