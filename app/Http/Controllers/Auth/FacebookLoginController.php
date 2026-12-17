@@ -59,6 +59,9 @@ class FacebookLoginController extends Controller
      */
     public function redirect(Request $request): RedirectResponse|View
     {
+        // ล็อกอินปกติ → ทิ้ง flow ของ Juntra ที่ค้าง (ไม่งั้น callback เด้งไป Juntra พร้อม access_denied)
+        app(\App\Services\Auth\FreshSocialOAuth::class)->abandonUnlessStarting($request);
+
         $mobileLogin = app(MobileAppLogin::class);
         $mobileToken = MobileAppLogin::text($request->query('mobile_token'));
         $mobileState = MobileAppLogin::text($request->query('state'));
@@ -96,9 +99,11 @@ class FacebookLoginController extends Controller
             Session::put('facebook_login_redirect', $target);
         }
 
-        // เก็บ referral code ถ้ามี (สำหรับสมัครใหม่ผ่านลิงก์)
-        if ($request->has('ref')) {
-            Session::put('facebook_login_referral', $request->get('ref'));
+        // เก็บ referral code ถ้ามี (สำหรับสมัครใหม่ผ่านลิงก์ หรือรหัสที่กรอกในแอป)
+        // ล้างของเก่าก่อนทุกครั้ง — กันรหัสจากรอบก่อนค้างใน session ไปติดบัญชีถัดไป
+        Session::forget('facebook_login_referral');
+        if ($ref = MobileAppLogin::referralCode($request->query('ref'))) {
+            Session::put('facebook_login_referral', $ref);
         }
 
         // เก็บ origin page (login/register) เพื่อ redirect กลับ on error
@@ -665,7 +670,12 @@ class FacebookLoginController extends Controller
             ? $providerEmail
             : 'fboauth_'.$fbUser->getId().'@thaiprompt.local';
 
-        return DB::transaction(function () use ($fbUser, $email, $psid, $enrolMlm) {
+        // 🎁 (2026-12-16) ผู้แนะนำจากรหัสชวนเพื่อน (?ref=) — เดิมเก็บลง session แต่ไม่เคยถูกใช้
+        //    หาไม่เจอ = ใช้เส้นเดิม (ลิงก์เชิญของบอทดูดวง → ผู้แนะนำเริ่มต้น)
+        $refSponsor = app(\App\Services\ReferralShareService::class)
+            ->sponsorFromCode(Session::get('facebook_login_referral'));
+
+        return DB::transaction(function () use ($fbUser, $email, $psid, $enrolMlm, $refSponsor) {
             $userData = [
                 'name' => $fbUser->getName() ?: 'Facebook User',
                 'email' => $email,
@@ -704,10 +714,15 @@ class FacebookLoginController extends Controller
             } else {
                 try {
                     $affiliateService = app(FortuneAffiliateService::class);
-                    // ใช้ reflection เรียก protected method (หรือเปิด method เป็น public ในอนาคต)
-                    $createMethod = new \ReflectionMethod($affiliateService, 'createMlmMember');
-                    $createMethod->setAccessible(true);
-                    $createMethod->invoke($affiliateService, $user, $fbUser->getId());
+                    if ($refSponsor) {
+                        // มีรหัสชวนเพื่อนที่ถูกต้อง → ต่อสายใต้ผู้ชวนตรงๆ
+                        $affiliateService->enrollUserUnderSponsor($user, $refSponsor);
+                    } else {
+                        // ใช้ reflection เรียก protected method (หรือเปิด method เป็น public ในอนาคต)
+                        $createMethod = new \ReflectionMethod($affiliateService, 'createMlmMember');
+                        $createMethod->setAccessible(true);
+                        $createMethod->invoke($affiliateService, $user, $fbUser->getId());
+                    }
                 } catch (Exception $mlmErr) {
                     Log::warning('Facebook OAuth: createMlmMember failed (non-blocking)', [
                         'user_id' => $user->id,

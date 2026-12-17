@@ -56,6 +56,19 @@ class MobileAppLogin
     }
 
     /**
+     * รหัสชวนเพื่อนจากแอป/ลิงก์ (?ref= หรือ referral_code) — รับเฉพาะตัวอักษร ตัวเลข - และ _ ยาวไม่เกิน 64
+     *
+     * ค่าอื่น (ว่าง, array, มีช่องว่าง/อักขระแปลก) = ถือว่าไม่มีรหัส ไม่ให้การเข้าสู่ระบบล้มเพราะรหัสพิมพ์ผิด
+     * รหัสที่หาผู้แนะนำไม่เจอ ปลายทางจะใช้ผู้แนะนำเริ่มต้นตามเดิม
+     */
+    public static function referralCode(mixed $value): ?string
+    {
+        $code = self::text($value);
+
+        return preg_match('/^[A-Za-z0-9_-]{1,64}$/', $code) === 1 ? $code : null;
+    }
+
+    /**
      * ผู้ให้บริการนี้อยู่ใน whitelist หรือไม่
      */
     public static function isSupportedProvider(mixed $provider): bool

@@ -33,8 +33,15 @@ class MlmUnilevelService
      */
     public function findUnilevelPlacement(MlmMember $sponsor): ?array
     {
-        $maxWidth = MlmGlobalSetting::get('unilevel_max_width', null);
-        $maxDepth = MlmGlobalSetting::get('unilevel_max_depth', 10);
+        // 🐛 Fix 2026-12-16: ค่า "ไม่จำกัด" ถูกเก็บเป็น null แต่ getTypedValue ของ type integer แปลงเป็น 0
+        // เดิมเช็คแค่ === null → width 0 ไปไล่ BFS ทั้งสายล่างทุกครั้งที่สมัคร (สมัครใต้ผู้แนะนำตั้งต้นช้ามาก)
+        // ตีความ null / 0 / ติดลบ = ไม่จำกัด ให้ตรงกับ MlmTreeRebuildService
+        $widthCap = MlmGlobalSetting::positiveCap('unilevel_max_width');
+        $maxWidth = $widthCap !== null ? max(1, (int) $widthCap) : null;
+        $maxDepth = (int) MlmGlobalSetting::get('unilevel_max_depth', 10);
+        if ($maxDepth <= 0) {
+            $maxDepth = PHP_INT_MAX;
+        }
         $autoSpillover = MlmGlobalSetting::get('unilevel_auto_spillover', true);
 
         // ถ้าไม่จำกัด width หรือ sponsor ยังไม่เต็ม → วางเป็นลูกตรงของ sponsor

@@ -7,6 +7,10 @@
  * - Facebook / Google (ใต้ปุ่ม LINE) แสดงตาม /api/v1/auth/social/status — ล็อกอินผ่านหน้าเว็บ (PKCE) ด้วยค่าเดียวกับเว็บ
  *   แล้วเว็บพากลับ thaiprompt://auth → แลก code ได้ครั้งเดียว (claimWebAuthCode กันแลกซ้ำจาก deep link)
  * - เข้าสู่ระบบอยู่แล้ว → ไปหน้าแรกทันที
+ * - 🎁 รหัสชวนเพื่อน (ไม่บังคับ) ใต้ปุ่ม LINE / Facebook / Google — ส่งไปกับการสมัครใหม่ผ่านปุ่มเหล่านี้
+ *   (เดิมไม่ส่ง → สมาชิกใหม่ไปอยู่ใต้ผู้แนะนำเริ่มต้น) · มาจากลิงก์ /login?ref= = เติมให้เอง
+ *   ตรวจรหัสก่อนพาไปหน้าอนุญาต (2026-12-16) — ไม่พบรหัส / รหัสของสมาชิกที่ถูกระงับ = แจ้งใต้ช่องให้แก้หรือลบก่อน
+ *   (เซิร์ฟเวอร์ข้ามรหัสพวกนี้แบบเงียบๆ ทางปุ่ม จึงต้องบอกตรงนี้ ให้เหมือนฟอร์มสมัครด้วยอีเมล)
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -29,6 +33,7 @@ import { APP_INFO, isFeatureEnabled } from '@/config/appConfig';
 import { useAuthStore } from '@/stores/authStore';
 import { checkLineLoginStatus, getSocialLoginStatus } from '@/services/api';
 import { getDeviceId } from '@/services/deviceService';
+import { checkReferralCode } from '@/services/api/accountApi';
 import { Button3D, Card3D, Icon } from '@/components/ui';
 import { AuthField } from '@/components/auth/AuthField';
 import { AuthHero, AUTH_OVERLAP } from '@/components/auth/AuthHero';
@@ -41,6 +46,14 @@ import {
   WEB_AUTH_REDIRECT_URL,
   type SocialProvider,
 } from '@/utils/webAuth';
+import {
+  normalizeReferralCode,
+  REFERRAL_CODE_MAX,
+  referralBlockMessage,
+  referralFormatError,
+  setPendingReferral,
+  takePendingReferral,
+} from '@/utils/referralCode';
 import { useTheme, radii, spacing, typography } from '@/theme';
 
 const isValidEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -77,7 +90,7 @@ export default function LoginScreen() {
     clearError,
     isAuthenticated,
   } = useAuthStore();
-  const params = useLocalSearchParams<{ code?: string; state?: string; error?: string }>();
+  const params = useLocalSearchParams<{ code?: string; state?: string; error?: string; ref?: string }>();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -89,6 +102,10 @@ export default function LoginScreen() {
   // ปุ่ม Facebook / Google — แสดงเมื่อเซิร์ฟเวอร์เปิดใช้ และไม่ได้ปิดไว้ในแอป (FEATURES)
   const [socialEnabled, setSocialEnabled] = useState<{ facebook: boolean; google: boolean }>({ facebook: false, google: false });
   const [socialLoading, setSocialLoading] = useState<WebProvider | null>(null);
+  // รหัสชวนเพื่อน — ใช้เฉพาะตอนสมัครใหม่ผ่านปุ่ม LINE / Facebook / Google (มาจากลิงก์ = เปิดช่องให้เลย)
+  const [referral, setReferral] = useState(() => normalizeReferralCode(params.ref) ?? '');
+  const [showReferral, setShowReferral] = useState(() => !!normalizeReferralCode(params.ref));
+  const [referralError, setReferralError] = useState('');
 
   const mountedRef = useRef(true);
   const passwordRef = useRef<TextInput>(null);
@@ -136,7 +153,8 @@ export default function LoginScreen() {
         if (!claimLineCode(params.code)) return;
         setLineLoading(true);
         try {
-          const ok = await handleLineCallback(params.code, params.state);
+          // รหัสที่จำไว้ก่อนเปิดหน้า LINE (หน้านี้อาจเป็นใบใหม่จาก deep link)
+          const ok = await handleLineCallback(params.code, params.state, takePendingReferral());
           if (ok) router.replace('/(tabs)');
         } finally {
           if (mountedRef.current) setLineLoading(false);
@@ -149,19 +167,39 @@ export default function LoginScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.code, params.state, params.error]);
 
+  /**
+   * ตรวจรหัสชวนเพื่อนก่อนพาไปหน้า LINE / Facebook / Google — ใช้ไม่ได้ = แจ้งใต้ช่องแล้วหยุด (คืน false)
+   * ไม่ได้ใส่รหัส / ตรวจไม่ได้ (เน็ตหลุด, เซิร์ฟเวอร์รุ่นเก่า) = ไปต่อ
+   */
+  const referralUsable = useCallback(async (): Promise<boolean> => {
+    const formatError = referralFormatError(referral);
+    const code = normalizeReferralCode(referral);
+    const message = formatError ?? (code ? referralBlockMessage(await checkReferralCode(code)) : null);
+    if (!mountedRef.current) return false;
+    setReferralError(message ?? '');
+    if (message) {
+      setShowReferral(true);
+      Alert.alert('รหัสชวนเพื่อนใช้ไม่ได้', message);
+      return false;
+    }
+    return true;
+  }, [referral]);
+
   const loginLine = useCallback(async () => {
     if (lineLoading) return;
     setLineLoading(true);
     try {
+      if (!(await referralUsable())) return;
       const result = await loginWithLine();
       if (result.success && result.authUrl) {
+        setPendingReferral(referral);
         const browserResult = await WebBrowser.openAuthSessionAsync(result.authUrl, 'thaiprompt://login');
         if (browserResult.type === 'success' && browserResult.url) {
           const url = new URL(browserResult.url);
           const code = url.searchParams.get('code');
           const state = url.searchParams.get('state');
           if (code && state && claimLineCode(code)) {
-            const ok = await handleLineCallback(code, state);
+            const ok = await handleLineCallback(code, state, takePendingReferral());
             if (ok) router.replace('/(tabs)');
           }
         }
@@ -173,7 +211,7 @@ export default function LoginScreen() {
     } finally {
       if (mountedRef.current) setLineLoading(false);
     }
-  }, [lineLoading, loginWithLine, handleLineCallback]);
+  }, [lineLoading, loginWithLine, handleLineCallback, referral, referralUsable]);
 
   /**
    * เข้าสู่ระบบด้วย Facebook / Google ผ่านหน้าเว็บ (PKCE)
@@ -185,9 +223,10 @@ export default function LoginScreen() {
       const label = SOCIAL_PROVIDER_LABEL[provider];
       setSocialLoading(provider);
       try {
+        if (!(await referralUsable())) return;
         const deviceId = await getDeviceId();
         const deviceName = Device.modelName || Device.deviceName || 'Mobile App';
-        const result = await loginWithWeb(deviceId, deviceName, provider);
+        const result = await loginWithWeb(deviceId, deviceName, provider, normalizeReferralCode(referral));
         if (!result.success || !result.loginUrl) {
           // ข้อความจาก store เป็นภาษาไทยเสมอ (แสดงในกล่องแดงบนการ์ดด้วย)
           Alert.alert(`เข้าสู่ระบบด้วย ${label}`, result.message || `เชื่อมต่อ ${label} ไม่ได้ ลองใหม่อีกครั้งนะ`);
@@ -218,7 +257,7 @@ export default function LoginScreen() {
         if (mountedRef.current) setSocialLoading(null);
       }
     },
-    [socialLoading, lineLoading, loginWithWeb, handleWebAuthCallback]
+    [socialLoading, lineLoading, loginWithWeb, handleWebAuthCallback, referral, referralUsable]
   );
 
   const showSocial = lineEnabled || socialEnabled.facebook || socialEnabled.google;
@@ -391,6 +430,35 @@ export default function LoginScreen() {
                     />
                   )}
                 </View>
+
+                {showSocial &&
+                  (showReferral ? (
+                    <View style={styles.referral}>
+                      <AuthField
+                        label="รหัสชวนเพื่อน (ไม่บังคับ)"
+                        icon="gift"
+                        value={referral}
+                        onChangeText={(t) => {
+                          setReferral(t.replace(/\s/g, '').slice(0, REFERRAL_CODE_MAX));
+                          if (referralError) setReferralError('');
+                        }}
+                        placeholder="ใส่ถ้ามีเพื่อนชวนมา"
+                        hint="ใช้ตอนสมัครใหม่ด้วย LINE, Facebook หรือ Google"
+                        error={referralError || undefined}
+                        autoCapitalize="characters"
+                        autoCorrect={false}
+                      />
+                    </View>
+                  ) : (
+                    <Button3D
+                      title="มีรหัสชวนเพื่อน?"
+                      icon="gift"
+                      variant="ghost"
+                      size="sm"
+                      onPress={() => setShowReferral(true)}
+                      style={styles.referral}
+                    />
+                  ))}
               </Card3D>
             </Animated.View>
 
@@ -452,6 +520,9 @@ const styles = StyleSheet.create({
   },
   socialStack: {
     gap: spacing.md,
+  },
+  referral: {
+    marginTop: spacing.lg,
   },
   registerRow: {
     flexDirection: 'row',
