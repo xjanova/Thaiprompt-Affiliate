@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\KycAccessLog;
 use App\Models\KycVerification;
+use App\Models\User;
 use App\Services\Ekyc\EkycException;
 use App\Services\Ekyc\EkycService;
 use App\Services\Kyc\KycDocumentStorage;
 use App\Services\KycAutoCheckService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -206,62 +208,82 @@ class KycController extends Controller
             return $this->ekycDecide($request, $kycVerification, 'approved', null, 'อนุมัติการยืนยันตัวตนเรียบร้อยแล้ว');
         }
 
-        // Update KYC verification
-        $kycVerification->update([
-            'status' => 'approved',
-            'reviewed_by' => auth()->id(),
-            'reviewed_at' => now(),
-            'rejection_reason' => null,
-        ]);
+        // 🐛 แก้ 2026-12-18: ทำใน DB transaction + ล็อกแถวคำขอแล้วตรวจ pending ซ้ำ
+        //    เดิมแอดมิน 2 คนกดพร้อมกัน (อนุมัติ/ปฏิเสธ) ผ่านด่าน pending ข้างบนได้ทั้งคู่ → ผลสุดท้ายแล้วแต่ใครเขียนทีหลัง
+        //    และถ้าพังกลางทาง แถวคำขอเป็น approved แต่ผู้ใช้ยังไม่ถูกอัปเดต (ลำดับล็อก: แถวคำขอ → ผู้ใช้ เหมือน EkycService::adminDecide)
+        $processed = DB::transaction(function () use ($kycVerification) {
+            /** @var KycVerification|null $locked */
+            $locked = KycVerification::query()->whereKey($kycVerification->getKey())->lockForUpdate()->first();
+            if (! $locked || $locked->status !== 'pending') {
+                return false;
+            }
 
-        // Prepare user data update
-        $userData = [
-            'kyc_status' => 'approved',
-            'kyc_verified_at' => now(),
-        ];
+            /** @var User|null $user */
+            $user = User::query()->whereKey($locked->user_id)->lockForUpdate()->first();
 
-        // Auto-fill profile from extracted OCR data if available
-        if (! empty($kycVerification->extracted_data)) {
-            $extractedData = $kycVerification->extracted_data;
+            // Update KYC verification
+            $locked->update([
+                'status' => 'approved',
+                'reviewed_by' => auth()->id(),
+                'reviewed_at' => now(),
+                'rejection_reason' => null,
+            ]);
 
-            // Map extracted data to user fields
-            $fieldMapping = [
-                'id_card_number' => 'id_card_number',
-                'thai_first_name' => 'thai_first_name',
-                'thai_last_name' => 'thai_last_name',
-                'english_first_name' => 'english_first_name',
-                'english_last_name' => 'english_last_name',
-                'birth_date' => 'id_card_birth_date',
-                'religion' => 'id_card_religion',
-                'address' => 'id_card_address',
-                'issue_date' => 'id_card_issue_date',
-                'expiry_date' => 'id_card_expiry_date',
+            // Prepare user data update
+            $userData = [
+                'kyc_status' => 'approved',
+                'kyc_verified_at' => now(),
             ];
 
-            foreach ($fieldMapping as $extractedKey => $userField) {
-                if (! empty($extractedData[$extractedKey])) {
-                    $userData[$userField] = $extractedData[$extractedKey];
+            // Auto-fill profile from extracted OCR data if available
+            if (! empty($locked->extracted_data)) {
+                $extractedData = $locked->extracted_data;
+
+                // Map extracted data to user fields
+                $fieldMapping = [
+                    'id_card_number' => 'id_card_number',
+                    'thai_first_name' => 'thai_first_name',
+                    'thai_last_name' => 'thai_last_name',
+                    'english_first_name' => 'english_first_name',
+                    'english_last_name' => 'english_last_name',
+                    'birth_date' => 'id_card_birth_date',
+                    'religion' => 'id_card_religion',
+                    'address' => 'id_card_address',
+                    'issue_date' => 'id_card_issue_date',
+                    'expiry_date' => 'id_card_expiry_date',
+                ];
+
+                foreach ($fieldMapping as $extractedKey => $userField) {
+                    if (! empty($extractedData[$extractedKey])) {
+                        $userData[$userField] = $extractedData[$extractedKey];
+                    }
+                }
+
+                // Also update date_of_birth if not already set
+                if (! empty($extractedData['birth_date']) && empty($user?->date_of_birth)) {
+                    $userData['date_of_birth'] = $extractedData['birth_date'];
+                }
+
+                // Update name if not already set (use Thai name or English name)
+                if (empty($user?->name)) {
+                    if (! empty($extractedData['thai_first_name']) && ! empty($extractedData['thai_last_name'])) {
+                        $userData['name'] = $extractedData['thai_first_name'].' '.$extractedData['thai_last_name'];
+                    } elseif (! empty($extractedData['english_first_name']) && ! empty($extractedData['english_last_name'])) {
+                        $userData['name'] = $extractedData['english_first_name'].' '.$extractedData['english_last_name'];
+                    }
                 }
             }
 
-            // Also update date_of_birth if not already set
-            if (! empty($extractedData['birth_date']) && empty($kycVerification->user->date_of_birth)) {
-                $userData['date_of_birth'] = $extractedData['birth_date'];
-            }
+            // Update user's KYC status and profile data
+            // ⚠️ ต้องใช้ forceFill() เพราะ kyc_status และ kyc_verified_at เป็น guarded fields
+            $user?->forceFill($userData)->save();
 
-            // Update name if not already set (use Thai name or English name)
-            if (empty($kycVerification->user->name)) {
-                if (! empty($extractedData['thai_first_name']) && ! empty($extractedData['thai_last_name'])) {
-                    $userData['name'] = $extractedData['thai_first_name'].' '.$extractedData['thai_last_name'];
-                } elseif (! empty($extractedData['english_first_name']) && ! empty($extractedData['english_last_name'])) {
-                    $userData['name'] = $extractedData['english_first_name'].' '.$extractedData['english_last_name'];
-                }
-            }
+            return true;
+        });
+
+        if (! $processed) {
+            return back()->with('error', 'การยืนยันตัวตนนี้ได้ถูกดำเนินการไปแล้ว');
         }
-
-        // Update user's KYC status and profile data
-        // ⚠️ ต้องใช้ forceFill() เพราะ kyc_status และ kyc_verified_at เป็น guarded fields
-        $kycVerification->user->forceFill($userData)->save();
 
         return back()->with('success', 'อนุมัติการยืนยันตัวตนเรียบร้อยแล้ว และข้อมูลโปรไฟล์ได้ถูกอัปเดตอัตโนมัติ');
     }
@@ -293,20 +315,51 @@ class KycController extends Controller
             return $this->ekycDecide($request, $kycVerification, 'rejected', $validated['rejection_reason'], 'ปฏิเสธการยืนยันตัวตนเรียบร้อยแล้ว');
         }
 
-        // Update KYC verification
-        $kycVerification->update([
-            'status' => 'rejected',
-            'reviewed_by' => auth()->id(),
-            'reviewed_at' => now(),
-            'rejection_reason' => $validated['rejection_reason'],
-        ]);
+        // 🐛 แก้ 2026-12-18: ทำใน DB transaction + ล็อกแถวคำขอแล้วตรวจ pending ซ้ำ (กันแอดมิน 2 คนตัดสินพร้อมกัน)
+        //    และไม่ลดสถานะผู้ใช้ที่ยืนยันตัวตนผ่านแล้วด้วยคำขออื่น — เดิมปฏิเสธคำขอค้างใบเดียว
+        //    ผู้ใช้ที่ approved อยู่แล้วกลายเป็น rejected ทันที (กติกาเดียวกับ EkycService::adminDecide)
+        $processed = DB::transaction(function () use ($kycVerification, $validated) {
+            /** @var KycVerification|null $locked */
+            $locked = KycVerification::query()->whereKey($kycVerification->getKey())->lockForUpdate()->first();
+            if (! $locked || $locked->status !== 'pending') {
+                return false;
+            }
 
-        // Update user's KYC status
-        // ⚠️ ต้องใช้ forceFill() เพราะ kyc_status เป็น guarded field
-        $kycVerification->user->forceFill([
-            'kyc_status' => 'rejected',
-            'kyc_verified_at' => null,
-        ])->save();
+            /** @var User|null $user */
+            $user = User::query()->whereKey($locked->user_id)->lockForUpdate()->first();
+
+            // Update KYC verification
+            $locked->update([
+                'status' => 'rejected',
+                'reviewed_by' => auth()->id(),
+                'reviewed_at' => now(),
+                'rejection_reason' => $validated['rejection_reason'],
+            ]);
+
+            $approvedElsewhere = KycVerification::query()
+                ->where('user_id', $locked->user_id)
+                ->where('id', '!=', $locked->id)
+                ->where('status', 'approved')
+                ->exists();
+
+            // Update user's KYC status
+            // ⚠️ ต้องใช้ forceFill() เพราะ kyc_status เป็น guarded field
+            if ($user && ! $approvedElsewhere) {
+                $user->forceFill([
+                    'kyc_status' => 'rejected',
+                    'kyc_verified_at' => null,
+                ])->save();
+            } elseif ($user && $user->kyc_status !== 'approved') {
+                // ยังมีคำขออื่นที่อนุมัติแล้ว → คืนสถานะผู้ใช้เป็น approved (เผื่อถูกดันเป็น pending ตอนส่งคำขอซ้ำ)
+                $user->forceFill(['kyc_status' => 'approved'])->save();
+            }
+
+            return true;
+        });
+
+        if (! $processed) {
+            return back()->with('error', 'การยืนยันตัวตนนี้ได้ถูกดำเนินการไปแล้ว');
+        }
 
         return back()->with('success', 'ปฏิเสธการยืนยันตัวตนเรียบร้อยแล้ว');
     }
