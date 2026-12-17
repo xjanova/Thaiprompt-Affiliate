@@ -248,8 +248,17 @@ class RegisterController extends Controller
                 ->with('success', 'ลงทะเบียนสำเร็จ! กดเพิ่มเพื่อน LINE เพื่อเริ่มใช้งาน');
         }
 
-        return redirect()->route('user.home')
+        // เข้าแดชบอร์ดทันที + แนบปุ่มเพิ่มเพื่อน LINE OA ของ Thaiprompt (หน้า home แสดงการ์ดให้กด)
+        // ใช้ basicId จริงจาก Messaging token — ไม่ใช่ OA ที่ผูกกับ Login channel (ซึ่งตอนนี้เป็นของจันทรา)
+        $redirect = redirect()->route('user.home')
             ->with('success', 'ลงทะเบียนสำเร็จ! ยินดีต้อนรับสู่ระบบ MLM');
+
+        $oaAddFriendUrl = app(LineService::class)->getOaAddFriendUrl();
+        if ($oaAddFriendUrl) {
+            $redirect->with('line_add_friend_url', $oaAddFriendUrl);
+        }
+
+        return $redirect;
     }
 
     /**
@@ -481,9 +490,9 @@ class RegisterController extends Controller
             return $url ?: null;
         }
 
-        // สมัครปกติ → ส่งไปเพิ่มเพื่อน LINE Thaiprompt OA
-        $url = config('services.line.thaiprompt_add_friend_url');
-
-        return $url ?: null;
+        // สมัครปกติ → เข้าแดชบอร์ดทันที (2026-12-17)
+        // การเพิ่มเพื่อน OA ทำบนหน้ายินยอมของ LINE Login แล้ว (bot_prompt) ไม่ต้องพาออกนอกเว็บอีก
+        // เดิมพาไป LINE_THAIPROMPT_ADD_FRIEND_URL (@thaiprompt) ซึ่งบน LINE ตอบ 404 — ผู้ใช้ค้างนอกเว็บ ไม่ถึงแดชบอร์ด
+        return null;
     }
 }

@@ -1296,8 +1296,11 @@ class User extends Authenticatable
         $startingNumber = config('member.starting_number', 1);
         $padding = config('member.padding', 5);
 
-        // Get the last member number
-        $lastUser = static::whereNotNull('member_number')
+        // ดึงเลขสมาชิกล่าสุด — รวมบัญชีที่ถูก soft-delete ด้วย (เลขยังจองอยู่ใน unique index)
+        // 🐛 Fix 2026-12-17: เดิมมองไม่เห็นแถวที่ลบแล้ว → บัญชีที่ถูกลบถือ MEM01410 ไว้
+        // ทุกการสมัครใหม่ได้เลขเดิมแล้วชน users_member_number_unique → สมัครไม่ผ่าน สายงานไม่ต่อ
+        $lastUser = static::withTrashed()
+            ->whereNotNull('member_number')
             ->orderBy('id', 'desc')
             ->first();
 
@@ -1312,8 +1315,8 @@ class User extends Authenticatable
         // Generate member number with padding
         $memberNumber = $prefix.str_pad($nextNumber, $padding, '0', STR_PAD_LEFT);
 
-        // Ensure uniqueness
-        while (static::where('member_number', $memberNumber)->exists()) {
+        // กันซ้ำ — เช็ครวมแถวที่ถูกลบด้วย ให้ตรงกับ unique index จริงใน DB
+        while (static::withTrashed()->where('member_number', $memberNumber)->exists()) {
             $nextNumber++;
             $memberNumber = $prefix.str_pad($nextNumber, $padding, '0', STR_PAD_LEFT);
         }

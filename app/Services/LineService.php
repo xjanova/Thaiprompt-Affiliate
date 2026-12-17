@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\LineOaSetting;
 use App\Models\User;
 use Exception;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -72,8 +73,13 @@ class LineService
             'scope' => 'profile openid email',
         ];
 
-        // เพิ่ม bot_prompt เฉพาะเมื่อเชื่อมกับ LINE OA แล้ว (มี channel_access_token)
-        if (! empty($this->settings->channel_access_token)) {
+        // เพิ่ม bot_prompt เฉพาะเมื่อเชื่อมกับ LINE OA แล้ว และเปิดสวิตช์ไว้
+        // ⚠️ LINE ชวนเพิ่ม OA ที่ผูกกับ Login channel ใน LINE Developers (ไม่ใช่ OA ของ token นี้)
+        // prod 2026-12-17 ผูกอยู่กับ OA จันทรา → ปิดไว้ (services.line.login_bot_prompt)
+        // ผู้สมัครใหม่ได้ปุ่มเพิ่มเพื่อน OA Thaiprompt ที่แดชบอร์ดแทน (getOaAddFriendUrl)
+        $withBotPrompt = ! empty($this->settings->channel_access_token)
+            && (bool) config('services.line.login_bot_prompt', false);
+        if ($withBotPrompt) {
             $params['bot_prompt'] = 'aggressive';
         }
 
@@ -81,10 +87,41 @@ class LineService
         Log::info('LINE Login authorization URL generated', [
             'client_id' => $this->settings->login_channel_id,
             'redirect_uri' => $redirectUri,
-            'has_bot_prompt' => ! empty($this->settings->channel_access_token),
+            'has_bot_prompt' => $withBotPrompt,
         ]);
 
         return self::LINE_OAUTH_BASE.'/authorize?'.http_build_query($params);
+    }
+
+    /**
+     * URL เพิ่มเพื่อน LINE OA ของ Thaiprompt (OA เจ้าของ channel_access_token)
+     *
+     * ดึง basicId จาก GET /v2/bot/info (อ่านข้อมูลบอทเท่านั้น ไม่ใช่การส่งข้อความ ไม่กินโควต้า push)
+     * แล้ว cache ไว้ 1 วัน — ใช้ค่าจริงจาก LINE แทน .env ที่เคยตั้งเป็น @thaiprompt (404)
+     *
+     * @return string|null เช่น https://line.me/R/ti/p/@471wvwud หรือ null ถ้าหาไม่ได้
+     */
+    public function getOaAddFriendUrl(): ?string
+    {
+        $token = $this->settings?->channel_access_token;
+        if (empty($token)) {
+            return null;
+        }
+
+        try {
+            $basicId = Cache::remember('line_oa_basic_id:'.substr(md5($token), 0, 12), 86400, function () use ($token) {
+                $response = Http::withToken($token)->timeout(5)->get(self::LINE_API_BASE.'/v2/bot/info');
+
+                // คืน '' แทน null เพื่อให้ cache เก็บผลลัพธ์ได้ (ไม่ยิง API ซ้ำทุกหน้า)
+                return $response->successful() ? (string) ($response->json('basicId') ?? '') : '';
+            });
+        } catch (\Throwable $e) {
+            Log::warning('LINE OA basicId lookup failed', ['error' => $e->getMessage()]);
+
+            return null;
+        }
+
+        return $basicId !== '' ? 'https://line.me/R/ti/p/'.rawurlencode($basicId) : null;
     }
 
     /**

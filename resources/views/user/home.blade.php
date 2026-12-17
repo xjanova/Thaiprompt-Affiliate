@@ -46,6 +46,15 @@
 
 <div class="nvm-stack" x-data="nvmUmHome()">
 
+{{-- ── สมัครเสร็จใหม่: ชวนเพิ่มเพื่อน LINE OA ของ Thaiprompt (มาจาก RegisterController, แสดงครั้งเดียว) ── --}}
+@if(session('line_add_friend_url'))
+<section class="nvm-card nvm-box" aria-labelledby="nvm-um-home-oa">
+    <div class="nvm-sec-h"><div><small class="nvm-latin">LINE Official</small><h2 id="nvm-um-home-oa">เพิ่มเพื่อน LINE Thaiprompt</h2></div></div>
+    <p class="nvm-help">รับแจ้งเตือนคอมมิชชั่น ยอดเงิน และข่าวทีมของคุณผ่าน LINE</p>
+    <a class="nvm-btn nvm-btn--gold nvm-btn--block" href="{{ session('line_add_friend_url') }}" target="_blank" rel="noopener"><svg class="nvm-ico"><use href="#nvm-i-line"/></svg>เพิ่มเพื่อน LINE Thaiprompt</a>
+</section>
+@endif
+
 {{-- ── ฮีโร่: ทักทาย + ยอดเงิน ─────────────────────────────── --}}
 <section class="nvm-ph" aria-labelledby="nvm-um-home-h">
     <div class="nvm-ph__in">
