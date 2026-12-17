@@ -10,8 +10,10 @@ use App\Models\User;
 use App\Services\GpSplitService;
 use App\Services\ManagementTreeService;
 use App\Services\SettingAuditService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
@@ -22,9 +24,22 @@ use Illuminate\Support\Facades\Validator;
  * ตั้ง % ของ แพลตฟอร์ม / CEO / ฝ่ายบริหาร / ค่าบริหารสายงาน (รวม 100%),
  * ไอดี CEO, ไอดีฝ่ายบริหาร (แบ่งเท่ากัน), % ต่อชั้นของผังบริหารสายงาน (ไม่เกิน 20 ชั้น เป็นสัดส่วน ระบบหารด้วยผลรวม)
  * ทุกการแก้บันทึกประวัติผ่าน SettingAuditService
+ *
+ * (2026-12-18) เลือก CEO / ฝ่ายบริหารด้วยช่องค้นหา (searchUsers) แทนการพิมพ์ไอดีเอง
+ * ฟอร์มยังส่ง ceo_user_id (ไอดีเดียวหรือว่าง) และ keymen_user_ids (ไอดีคั่นจุลภาค) ผ่าน hidden input เหมือนเดิม
  */
 class GpSplitSettingsController extends Controller
 {
+    /**
+     * คอลัมน์ users ที่ตัวเลือกผู้รับใช้ (ห้ามเพิ่มรหัสผ่าน/โทเคน)
+     */
+    private const PICKER_COLUMNS = ['id', 'name', 'email', 'phone', 'blocked_at'];
+
+    /**
+     * จำนวนผลค้นหาสูงสุดต่อครั้ง
+     */
+    private const SEARCH_LIMIT = 10;
+
     public function __construct(
         private readonly GpSplitService $service,
         private readonly SettingAuditService $audit,
@@ -34,12 +49,34 @@ class GpSplitSettingsController extends Controller
     /**
      * หน้าตั้งค่า + สรุปยอดที่แบ่งแล้ว + ยอดกระเป๋ากลาง
      */
-    public function index()
+    public function index(Request $request)
     {
         $config = $this->service->config();
 
-        $userIds = array_values(array_unique(array_filter(array_merge([$config['ceo_user_id']], $config['keymen_user_ids']))));
-        $users = User::whereIn('id', $userIds)->get(['id', 'name', 'email'])->keyBy('id');
+        // ค่าเริ่มของตัวเลือก CEO / ฝ่ายบริหาร: เพิ่งบันทึกไม่ผ่าน → ใช้ค่าที่เลือกค้างไว้ (old input) ไม่งั้นใช้ค่าตั้งปัจจุบัน
+        $ceoRaw = $request->old('ceo_user_id', $config['ceo_user_id']);
+        $ceoId = is_numeric($ceoRaw) && (int) $ceoRaw > 0 ? (int) $ceoRaw : null;
+        // ไม่ cast เป็น string — old input อาจเป็น array (ฟอร์มถูกแก้) normalizeUserIds รับได้ทั้งสองแบบ
+        $keymenIds = GpSplitService::normalizeUserIds($request->old('keymen_user_ids', implode(', ', $config['keymen_user_ids'])));
+
+        $pickerIds = array_values(array_unique(array_filter(array_merge([$ceoId], $keymenIds))));
+        $rows = $pickerIds === [] ? [] : $this->pickerRows(User::whereIn('id', $pickerIds)->get(self::PICKER_COLUMNS));
+
+        // ไอดีที่หาผู้ใช้ไม่เจอ (ลบไปแล้ว/พิมพ์ผิดในค่าเก่า) → ชิป "ไม่พบผู้ใช้" ให้แอดมินเอาออกเอง
+        $toRow = fn (int $id): array => $rows[$id] ?? [
+            'id' => $id,
+            'name' => null,
+            'email' => null,
+            'phone' => null,
+            'member_code' => null,
+            'member_type' => null,
+            'blocked' => false,
+            'found' => false,
+        ];
+        $pickerInit = [
+            'ceo' => $ceoId ? $toRow($ceoId) : null,
+            'keymen' => array_map($toRow, $keymenIds),
+        ];
 
         $totals = GpSplitPayout::query()
             ->where('status', '!=', GpSplitPayout::STATUS_REVERSED)
@@ -55,7 +92,7 @@ class GpSplitSettingsController extends Controller
         return view('admin.pricing.gp-split', [
             'config' => $config,
             'rootMember' => $rootMember,
-            'users' => $users,
+            'pickerInit' => $pickerInit,
             'totals' => $totals,
             'centralBalance' => round((float) GpSplitService::centralWallet()->balance, 2),
             'recent' => GpSplitPayout::with(['order:id,order_number', 'user:id,name'])->latest('id')->paginate(30),
@@ -63,6 +100,100 @@ class GpSplitSettingsController extends Controller
             'maxLevels' => GpSplitService::MAX_LEVELS,
             'pageTitle' => 'แบ่งค่า GP',
         ]);
+    }
+
+    /**
+     * ค้นหาผู้ใช้สำหรับตัวเลือก CEO / ฝ่ายบริหาร (AJAX · admin.pricing.gp-split.users)
+     *
+     * GET /admin/pricing/gp-split/users?q=คำค้น
+     * ค้นจาก ชื่อ / อีเมล / เบอร์โทร (LIKE), ไอดีผู้ใช้ (ตรงตัว), รหัสสมาชิก mlm_members.member_code (LIKE)
+     * และรหัสแนะนำเก่า users.referral_code (ตรงตัว) · คำค้นสั้นกว่า 2 ตัวอักษร → รายการว่าง
+     *
+     * @return JsonResponse {success: true, data: [{id, name, email, phone, member_code, member_type, blocked}]}
+     *                      สูงสุด 10 คน ไอดีตรงตัว/อีเมล/เบอร์/รหัสแนะนำตรงตัวขึ้นก่อน · ไม่คืนรหัสผ่าน/โทเคน
+     */
+    public function searchUsers(Request $request): JsonResponse
+    {
+        // q ต้องเป็นสตริงเท่านั้น (กัน ?q[]=x ทำให้ 500)
+        $raw = $request->query('q');
+        $q = is_string($raw) ? trim($raw) : '';
+        if (mb_strlen($q) < 2) {
+            return response()->json(['success' => true, 'data' => []]);
+        }
+        $q = mb_substr($q, 0, 100);
+
+        // escape ตัวพิเศษของ LIKE เพื่อให้ % _ \ ที่แอดมินพิมพ์เป็นตัวอักษรธรรมดา
+        $like = '%'.addcslashes($q, '%_\\').'%';
+        $exactId = ctype_digit($q) && strlen($q) <= 18 ? (int) $q : 0;
+        // เบอร์ที่พิมพ์มีขีด/เว้นวรรค (081-234-5678) → ค้นแบบตัวเลขล้วนด้วย
+        $digits = preg_replace('/\D+/', '', $q) ?? '';
+        $phoneDigits = strlen($digits) >= 3 && $digits !== $q ? '%'.$digits.'%' : null;
+
+        $users = User::query()
+            ->where(function ($w) use ($q, $like, $exactId, $phoneDigits) {
+                $w->where('name', 'like', $like)
+                    ->orWhere('email', 'like', $like)
+                    ->orWhere('phone', 'like', $like)
+                    ->orWhere('referral_code', $q)
+                    ->orWhereIn('id', MlmMember::query()->select('user_id')->where('member_code', 'like', $like));
+                if ($exactId > 0) {
+                    $w->orWhere('id', $exactId);
+                }
+                if ($phoneDigits !== null) {
+                    $w->orWhere('phone', 'like', $phoneDigits);
+                }
+            })
+            // ตรงตัวขึ้นก่อน (ไอดี → อีเมล/เบอร์/รหัสแนะนำ) กันคนที่ตั้งใจหาโดนตัดทิ้งเพราะเกิน 10 แถว
+            ->orderByRaw('CASE WHEN id = ? THEN 0 WHEN email = ? OR phone = ? OR referral_code = ? THEN 1 ELSE 2 END', [$exactId, $q, $q, $q])
+            ->orderBy('name')
+            ->orderBy('id')
+            ->limit(self::SEARCH_LIMIT)
+            ->get(self::PICKER_COLUMNS);
+
+        return response()->json([
+            'success' => true,
+            'data' => array_values($this->pickerRows($users)),
+        ]);
+    }
+
+    /**
+     * แปลงผู้ใช้เป็นแถวของตัวเลือก [id => {id, name, email, phone, member_code, member_type, blocked}]
+     * (เรียงตามลำดับที่ส่งเข้ามา) · รหัสสมาชิกใช้แถว mlm_members ล่าสุดของคนนั้น เหมือน User::mlmMember()
+     *
+     * @param  Collection<int, User>  $users  ผู้ใช้ที่ดึงด้วย PICKER_COLUMNS
+     * @return array<int, array<string, mixed>>
+     */
+    private function pickerRows(Collection $users): array
+    {
+        if ($users->isEmpty()) {
+            return [];
+        }
+
+        $members = MlmMember::query()
+            ->whereIn('user_id', $users->pluck('id')->all())
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get(['id', 'user_id', 'member_code', 'member_type'])
+            ->unique('user_id')
+            ->keyBy('user_id');
+
+        $rows = [];
+        foreach ($users as $user) {
+            $member = $members->get($user->id);
+            $type = $member?->member_type;
+
+            $rows[(int) $user->id] = [
+                'id' => (int) $user->id,
+                'name' => (string) $user->name,
+                'email' => $user->email,
+                'phone' => $user->phone,
+                'member_code' => $member?->member_code,
+                'member_type' => in_array($type, MlmMember::TYPES, true) ? $type : null,
+                'blocked' => $user->isSuspended(),
+            ];
+        }
+
+        return $rows;
     }
 
     /**

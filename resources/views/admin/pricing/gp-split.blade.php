@@ -3,7 +3,8 @@
 
     ตัวแปรจาก Admin\GpSplitSettingsController::index():
       $config          GpSplitService::config()
-      $users           ผู้ใช้ที่ตั้งเป็น CEO/ฝ่ายบริหาร [id => User]
+      $pickerInit      ค่าเริ่มของตัวเลือก {ceo: แถวผู้ใช้|null, keymen: [แถวผู้ใช้]} (old input ก่อน ไม่งั้นค่าตั้ง)
+                       แถว = {id, name, email, phone, member_code, member_type, blocked} · หาไม่เจอ = {id, found: false}
       $totals          ยอดที่แบ่งแล้วต่อบทบาท [role => {total, orders}]
       $centralBalance  ยอดในกระเป๋ากลาง
       $recent          ส่วนแบ่งล่าสุด (paginate)
@@ -104,33 +105,101 @@
             </div>
         </div>
 
-        {{-- ผู้รับ --}}
+        {{-- ผู้รับ (2026-12-18) ค้นหาแล้วแตะเลือก แทนการพิมพ์ไอดีเอง — ฟอร์มยังส่งไอดีผ่าน hidden input 2 ช่องนี้เหมือนเดิม
+             ⚠️ x-show ห้ามอยู่บน element ที่ใส่ display ใน style เอง (Alpine ลบ display ทิ้งตอนแสดงกลับ) → ห่อ div ชั้นนอกแทน --}}
         <div class="tp-card" style="padding:20px;">
-            <div class="tp-section-h" style="margin-bottom:14px;"><i class="fas fa-user-tie" style="color:var(--accent2);"></i> ผู้รับส่วนแบ่ง</div>
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:14px;">
-                <div>
-                    <label for="gs-ceo" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">ไอดีผู้ใช้ของ CEO</label>
-                    <input id="gs-ceo" type="number" min="1" name="ceo_user_id" class="tp-input" value="{{ old('ceo_user_id', $config['ceo_user_id']) }}" placeholder="เช่น 1" style="width:100%; min-height:44px;">
-                    <div style="font-size:11.5px; color:var(--ink2); margin-top:6px;">
-                        @if($config['ceo_user_id'] && isset($users[$config['ceo_user_id']]))
-                            ตอนนี้: #{{ $config['ceo_user_id'] }} {{ $users[$config['ceo_user_id']]->name }}
-                        @else
-                            ยังไม่ได้ตั้ง — ส่วนของ CEO เข้ากระเป๋ากลาง
-                        @endif
-                    </div>
-                </div>
-                <div>
-                    <label for="gs-keymen" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">ไอดีผู้ใช้ฝ่ายบริหาร/คีย์แมน (คั่นด้วยจุลภาค · แบ่งเท่ากัน)</label>
-                    <input id="gs-keymen" type="text" name="keymen_user_ids" class="tp-input" value="{{ old('keymen_user_ids', implode(', ', $config['keymen_user_ids'])) }}" placeholder="เช่น 12, 34, 56" style="width:100%; min-height:44px;">
-                    <div style="font-size:11.5px; color:var(--ink2); margin-top:6px;">
-                        @forelse($config['keymen_user_ids'] as $id)
-                            <span class="tp-pill tp-pill-soft" style="padding:3px 8px; margin:2px; display:inline-block;">#{{ $id }} {{ $users[$id]->name ?? 'ไม่พบผู้ใช้' }}</span>
-                        @empty
-                            ยังไม่ได้ตั้ง — ส่วนของฝ่ายบริหารเข้ากระเป๋ากลาง
-                        @endforelse
-                    </div>
-                </div>
+            <div class="tp-section-h" style="margin-bottom:4px;"><i class="fas fa-user-tie" style="color:var(--accent2);"></i> ผู้รับส่วนแบ่ง</div>
+            <div style="font-size:12px; color:var(--ink2); margin-bottom:14px;">
+                พิมพ์ชื่อ อีเมล เบอร์โทร รหัสสมาชิก หรือไอดีผู้ใช้ (อย่างน้อย 2 ตัวอักษร) แล้วแตะเลือกจากรายการ
             </div>
+
+            <input type="hidden" name="ceo_user_id" value="{{ $pickerInit['ceo']['id'] ?? '' }}" :value="ceo ? ceo.id : ''">
+            <input type="hidden" name="keymen_user_ids" value="{{ implode(', ', array_column($pickerInit['keymen'], 'id')) }}" :value="keymenIdsText()">
+
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:18px;">
+                @foreach(['ceo' => 'CEO (1 คน)', 'keymen' => 'ฝ่ายบริหาร/คีย์แมน (หลายคน · แบ่งเท่ากัน)'] as $kind => $label)
+                    <div style="min-width:0;">
+                        <label for="gs-{{ $kind }}-q" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">{{ $label }}</label>
+
+                        {{-- ชิปผู้ที่เลือกแล้ว + ปุ่มเอาออก --}}
+                        <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                            <template x-for="u in chips('{{ $kind }}')" :key="u.id">
+                                <span class="tp-pill tp-pill-soft" style="min-height:44px; max-width:100%; padding:0 0 0 12px; gap:2px; font-size:12.5px; line-height:1.3;">
+                                    <span style="min-width:0; overflow-wrap:anywhere; padding:4px 0;">
+                                        <span style="font-weight:800;" x-text="'#' + u.id + ' ' + (u.found === false ? 'ไม่พบผู้ใช้' : (u.name || '-'))"></span>
+                                        <span x-show="u.blocked" style="color:var(--tp-bad, #d9534f);">(ถูกระงับ)</span>
+                                        <br x-show="userSub(u, false)">
+                                        <span x-show="userSub(u, false)" style="font-size:11px; font-weight:600; opacity:.8;" x-text="userSub(u, false)"></span>
+                                    </span>
+                                    <button type="button" @click="unpick('{{ $kind }}', u.id)" :aria-label="'เอา #' + u.id + ' ออก'" title="เอาออก"
+                                            style="flex:none; min-width:44px; min-height:44px; border:0; background:transparent; color:inherit; cursor:pointer; font-size:20px; line-height:1;">&times;</button>
+                                </span>
+                            </template>
+                        </div>
+
+                        <div style="font-size:11.5px; color:var(--ink2); margin:6px 0 8px;">
+                            @if($kind === 'ceo')
+                                <span x-show="ceo" x-cloak>ได้ <span x-text="fmt(parts.ceo_percent)"></span>% ของ GP</span>
+                                <span x-show="!ceo" x-cloak>ยังไม่ได้ตั้ง — ส่วนของ CEO เข้ากระเป๋ากลาง</span>
+                            @else
+                                <span x-show="keymen.length" x-cloak>
+                                    <span x-text="keymen.length"></span> คน · แต่ละคนได้ <span x-text="fmt(perKeymanPercent())"></span>% ของ GP
+                                </span>
+                                <span x-show="!keymen.length" x-cloak>ยังไม่ได้ตั้ง — ส่วนนี้เข้ากระเป๋ากลาง</span>
+                            @endif
+                        </div>
+                        <div x-show="chips('{{ $kind }}').some(u => u.found === false)" x-cloak style="font-size:12px; color:var(--tp-bad, #d9534f); margin-bottom:8px;">
+                            <i class="fas fa-triangle-exclamation"></i> มีไอดีที่ไม่พบผู้ใช้ — กด × เอาออกก่อนบันทึก
+                        </div>
+                        @error($kind === 'ceo' ? 'ceo_user_id' : 'keymen_user_ids')
+                            <div style="font-size:12px; color:var(--tp-bad, #d9534f); margin-bottom:8px;"><i class="fas fa-triangle-exclamation"></i> {{ $message }}</div>
+                        @enderror
+
+                        {{-- ช่องค้นหา + รายการผล (Enter = ค้นทันที ไม่ส่งฟอร์ม · Esc = ปิดรายการ) --}}
+                        <div @click.outside="search.{{ $kind }}.close()">
+                            <input id="gs-{{ $kind }}-q" type="search" class="tp-input" autocomplete="off" enterkeyhint="search" maxlength="100"
+                                   x-model="search.{{ $kind }}.q"
+                                   @input="search.{{ $kind }}.onInput()"
+                                   @keydown.enter.prevent="search.{{ $kind }}.run()"
+                                   @keydown.escape="search.{{ $kind }}.close()"
+                                   @focus="search.{{ $kind }}.reopen()"
+                                   placeholder="{{ $kind === 'ceo' ? 'ค้นหาเพื่อเลือก CEO' : 'ค้นหาเพื่อเพิ่มฝ่ายบริหาร' }}"
+                                   style="width:100%; min-height:44px;">
+
+                            <div x-show="search.{{ $kind }}.open" x-cloak style="margin-top:6px;">
+                                <div style="max-height:280px; overflow-y:auto; overscroll-behavior:contain; padding:6px; border-radius:13px; box-shadow:var(--inset-sm); display:flex; flex-direction:column; gap:6px;">
+                                    <div x-show="search.{{ $kind }}.q.trim().length < 2" style="padding:10px 12px; font-size:12.5px; color:var(--ink2);">พิมพ์อย่างน้อย 2 ตัวอักษร</div>
+                                    <div x-show="search.{{ $kind }}.loading" style="padding:10px 12px; font-size:12.5px; color:var(--ink2);"><i class="fas fa-spinner fa-spin"></i> กำลังค้นหา…</div>
+                                    <div x-show="!search.{{ $kind }}.loading && search.{{ $kind }}.error" style="padding:10px 12px; font-size:12.5px; color:var(--tp-bad, #d9534f);" x-text="search.{{ $kind }}.error"></div>
+                                    <div x-show="!search.{{ $kind }}.loading && !search.{{ $kind }}.error && search.{{ $kind }}.searchedQ !== null && search.{{ $kind }}.results.length === 0"
+                                         style="padding:10px 12px; font-size:12.5px; color:var(--ink2);">ไม่พบผู้ใช้ที่ตรงกับคำค้น</div>
+                                    <template x-for="u in search.{{ $kind }}.results" :key="u.id">
+                                        <button type="button" @click="pick('{{ $kind }}', u)"
+                                                style="width:100%; min-height:44px; display:flex; align-items:center; justify-content:space-between; gap:10px; text-align:left; padding:8px 12px; border:0; border-radius:11px; background:var(--surf); box-shadow:var(--raise); color:var(--ink); font-family:inherit; cursor:pointer;">
+                                            <span style="min-width:0; overflow-wrap:anywhere;">
+                                                <span style="font-weight:700; font-size:13px;" x-text="'#' + u.id + ' ' + (u.name || '-')"></span>
+                                                <span x-show="u.blocked" style="font-size:11.5px; font-weight:700; color:var(--tp-bad, #d9534f);">· ถูกระงับ</span>
+                                                <br x-show="userSub(u, true)">
+                                                <span x-show="userSub(u, true)" style="font-size:11.5px; color:var(--ink2);" x-text="userSub(u, true)"></span>
+                                            </span>
+                                            <span style="flex:none; display:flex; flex-direction:column; align-items:flex-end; gap:4px;">
+                                                <span class="tp-pill tp-pill-soft" x-show="u.member_type" x-text="typeLabel(u.member_type)"></span>
+                                                <span class="tp-pill tp-pill-gold" x-show="isPicked('{{ $kind }}', u)">เลือกอยู่</span>
+                                            </span>
+                                        </button>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+
+            <div x-show="ceoAlsoKeyman()" x-cloak style="margin-top:12px; font-size:12.5px; color:var(--tp-warn, #d99a2b);">
+                <i class="fas fa-circle-exclamation"></i>
+                <span x-text="'#' + (ceo ? ceo.id : '') + ' เป็นทั้ง CEO และฝ่ายบริหาร — จะได้รับทั้งสองส่วน (บันทึกได้ ถ้าตั้งใจ)'"></span>
+            </div>
+
             <div style="margin-top:14px;">
                 <label for="gs-root" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">รากกลางผังผู้บริหาร (รหัสสมาชิก)</label>
                 <input id="gs-root" type="text" name="management_root_code" maxlength="64" class="tp-input" value="{{ old('management_root_code', $rootMember?->member_code) }}" placeholder="เช่น MLMAB12CD34" style="width:100%; min-height:44px;">
@@ -215,6 +284,126 @@
 
 @push('scripts')
 <script>
+    const GP_USER_SEARCH_URL = @js(route('admin.pricing.gp-split.users'));
+
+    /**
+     * ข้อความผิดพลาดตาม HTTP status ของการค้นหาผู้ใช้
+     */
+    function gpUserSearchError(status) {
+        if (status === 401 || status === 419) return 'เซสชันหมดอายุ กรุณารีเฟรชหน้าแล้วลองใหม่';
+        if (status === 403) return 'ไม่มีสิทธิ์ค้นหาผู้ใช้';
+        if (status === 429) return 'ค้นหาถี่เกินไป รอสักครู่แล้วลองใหม่';
+        return 'ค้นหาไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
+    }
+
+    /**
+     * สถานะช่องค้นหาผู้ใช้ 1 ช่อง (CEO หรือ ฝ่ายบริหาร)
+     * - หน่วง 300ms หลังพิมพ์ · Enter = ค้นทันที
+     * - ผลที่ตอบกลับช้ากว่าคำค้นล่าสุดถูกทิ้ง (เลขลำดับ seq) + ยกเลิกคำขอเดิมด้วย AbortController
+     * - timer / controller / seq เก็บใน closure ไม่ใส่ใน state ของ Alpine (proxy ทำให้ abort() พัง)
+     */
+    function gpUserSearch(url) {
+        let timer = null;
+        let ctrl = null;
+        let seq = 0;
+        // ตัดคำขอที่ค้างอยู่ทั้งหมด — ผลที่มาทีหลังจะถูกทิ้ง
+        const cancel = () => {
+            clearTimeout(timer);
+            seq++;
+            if (ctrl) {
+                ctrl.abort();
+                ctrl = null;
+            }
+        };
+
+        return {
+            q: '',
+            results: [],
+            searchedQ: null, // คำค้นที่ results ชุดปัจจุบันเป็นของมัน (null = ยังไม่มีผลของคำค้นนี้)
+            loading: false,
+            error: '',
+            open: false,
+            onInput() {
+                cancel();
+                const q = this.q.trim();
+                this.error = '';
+                this.searchedQ = null;
+                this.open = q.length > 0;
+                if (q.length < 2) {
+                    this.loading = false;
+                    this.results = [];
+                    return;
+                }
+                this.loading = true;
+                timer = setTimeout(() => this.run(), 300);
+            },
+            reopen() {
+                const q = this.q.trim();
+                if (q.length < 2) return;
+                if (this.searchedQ === q) {
+                    this.open = true;
+                } else {
+                    this.run();
+                }
+            },
+            close() {
+                cancel();
+                this.loading = false;
+                this.open = false;
+            },
+            reset() {
+                this.close();
+                this.q = '';
+                this.results = [];
+                this.searchedQ = null;
+                this.error = '';
+            },
+            async run() {
+                const q = this.q.trim();
+                if (q.length < 2) {
+                    this.open = q.length > 0;
+                    return;
+                }
+                cancel();
+                const mySeq = seq;
+                const myCtrl = new AbortController();
+                ctrl = myCtrl;
+                const killer = setTimeout(() => myCtrl.abort(), 15000);
+                this.loading = true;
+                this.error = '';
+                this.open = true;
+                try {
+                    const res = await fetch(url + '?q=' + encodeURIComponent(q), {
+                        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                        credentials: 'same-origin',
+                        signal: myCtrl.signal,
+                    });
+                    const json = res.ok ? await res.json() : null;
+                    if (mySeq !== seq) return;
+                    if (!json || json.success !== true) {
+                        this.results = [];
+                        this.error = gpUserSearchError(res.status);
+                        return;
+                    }
+                    this.results = Array.isArray(json.data) ? json.data : [];
+                    this.searchedQ = q;
+                } catch (e) {
+                    if (mySeq !== seq) return; // ถูกยกเลิกเพราะพิมพ์ต่อ/เลือกแล้ว/ปิดรายการ
+                    this.results = [];
+                    this.error = e && e.name === 'AbortError'
+                        ? 'ค้นหานานเกินไป กรุณาลองใหม่อีกครั้ง'
+                        : 'ค้นหาไม่สำเร็จ กรุณาตรวจการเชื่อมต่อแล้วลองใหม่';
+                } finally {
+                    clearTimeout(killer);
+                    if (mySeq === seq) {
+                        this.loading = false;
+                        ctrl = null;
+                    }
+                }
+            },
+        };
+    }
+
     function gpSplitForm() {
         return {
             parts: {
@@ -224,6 +413,57 @@
                 management_percent: Number(@js((float) old('management_percent', $config['management_percent']))),
             },
             levels: @js($initLevels),
+
+            // ผู้รับส่วนแบ่ง: ceo = แถวผู้ใช้ | null, keymen = [แถวผู้ใช้] (แถวที่ found === false = ไอดีที่หาผู้ใช้ไม่เจอ)
+            ceo: @js($pickerInit['ceo']),
+            keymen: @js($pickerInit['keymen']),
+            search: {
+                ceo: gpUserSearch(GP_USER_SEARCH_URL),
+                keymen: gpUserSearch(GP_USER_SEARCH_URL),
+            },
+            chips(kind) {
+                if (kind === 'ceo') return this.ceo ? [this.ceo] : [];
+                return this.keymen;
+            },
+            isPicked(kind, u) {
+                if (kind === 'ceo') return !!this.ceo && this.ceo.id === u.id;
+                return this.keymen.some(k => k.id === u.id);
+            },
+            // เลือกจากผลค้นหา: CEO = แทนที่คนเดิม · ฝ่ายบริหาร = เพิ่ม (ซ้ำ = ไม่เพิ่ม) แล้วปิดรายการ
+            pick(kind, u) {
+                if (kind === 'ceo') {
+                    this.ceo = u;
+                } else if (!this.keymen.some(k => k.id === u.id)) {
+                    this.keymen.push(u);
+                }
+                this.search[kind].reset();
+            },
+            unpick(kind, id) {
+                if (kind === 'ceo') {
+                    this.ceo = null;
+                } else {
+                    this.keymen = this.keymen.filter(k => k.id !== id);
+                }
+            },
+            keymenIdsText() {
+                return this.keymen.map(k => k.id).join(', ');
+            },
+            perKeymanPercent() {
+                return this.keymen.length ? (Number(this.parts.keymen_percent) || 0) / this.keymen.length : 0;
+            },
+            ceoAlsoKeyman() {
+                return !!this.ceo && this.keymen.some(k => k.id === this.ceo.id);
+            },
+            // บรรทัดรองใต้ชื่อ: รหัสสมาชิก · อีเมล (· เบอร์ ในรายการผลค้นหา)
+            userSub(u, withPhone) {
+                const parts = [u.member_code, u.email];
+                if (withPhone) parts.push(u.phone);
+                return parts.filter(Boolean).join(' · ');
+            },
+            typeLabel(type) {
+                return { business: 'นักธุรกิจ', consumer: 'ผู้บริโภค' }[type] || '';
+            },
+
             partsSum() {
                 return Object.values(this.parts).reduce((s, v) => s + (Number(v) || 0), 0);
             },
