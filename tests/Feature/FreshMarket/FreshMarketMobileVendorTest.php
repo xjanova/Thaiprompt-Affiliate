@@ -85,6 +85,8 @@ class FreshMarketMobileVendorTest extends TestCase
         Setting::set('pricing.fresh_market_gp_rate', '0', 'float', 'pricing');
         Setting::set('fresh_market.auto_approve_sellers', '1', 'boolean', 'fresh_market');
         Setting::set('rider.require_deposit', '0', 'boolean', 'rider');
+        // ชุดนี้ใช้ปุ่ม "รับของแล้ว" แบบเดิม → ปิดบังคับสแกนรับของที่ร้าน (2026-12-17)
+        Setting::set('rider.pickup_scan_required', '0', 'boolean', 'rider');
         Setting::set('rider.dispatch_mode', 'broadcast', 'string', 'rider');
 
         $this->buyer = User::factory()->create(['name' => 'ผู้ซื้อทดสอบ']);

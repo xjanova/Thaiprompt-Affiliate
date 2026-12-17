@@ -4,6 +4,7 @@
  * - แถบสีด้านซ้ายบอกสถานะ (ใหม่ = ส้ม, กำลังทำ = ทอง/ฟ้า, พร้อม = เขียว, ยกเลิก = แดง) + ป้ายสถานะพร้อมไอคอน
  * - ปุ่มแสดงตาม allowed_actions ที่ server ส่งมาเท่านั้น — ขั้นถัดไปเป็นปุ่มทองใหญ่ ยกเลิกเป็นปุ่มรองเล็ก
  * - onAction คืน Promise → ปุ่มหมุนโหลดและกันกดซ้ำให้เอง
+ * - สแกนรับของที่ร้าน (2026-12-17): ไรเดอร์รับงานแล้วยังไม่ได้รับของ → การ์ด "ให้ไรเดอร์สแกนรับของ" (RiderPickupQrCard)
  */
 
 import React from 'react';
@@ -15,6 +16,7 @@ import { callPhone, openHttpsLink } from '@/components/shop';
 import { fmImageUrl, type FmSellerAction, type FmSellerOrder } from '@/services/api/taladsodSellerApi';
 import { useTheme, radii, spacing, toneColors, typography } from '@/theme';
 import { TrainingBadgeSeal } from '@/components/badges/TrustSeals';
+import { PICKUP_QR_JOB_STATUSES, RiderPickupQrCard } from './RiderPickupQrCard';
 import {
   FM_STATUS_ICON,
   FM_STATUS_LABEL,
@@ -32,6 +34,8 @@ export interface FmOrderCardProps {
   highlighted?: boolean;
   /** เวลาปัจจุบัน (ให้หน้าจอส่งมาเพื่อไม่ให้ทุกการ์ดตั้งนาฬิกาเอง) */
   now?: number;
+  /** ไรเดอร์สแกนรับของสำเร็จ → หน้าจอโหลดรายการใหม่ */
+  onRiderPickedUp?: () => void;
 }
 
 /** แถวข้อมูลเล็ก: ไอคอนเส้น + ข้อความ (+ ตราต่อท้ายข้อความ) (+ ปุ่มด้านขวา) · lines = 0 → ไม่จำกัดบรรทัด */
@@ -61,7 +65,7 @@ const MetaRow: React.FC<{
   </View>
 );
 
-export const FmOrderCard: React.FC<FmOrderCardProps> = ({ order, onAction, highlighted = false, now }) => {
+export const FmOrderCard: React.FC<FmOrderCardProps> = ({ order, onAction, highlighted = false, now, onRiderPickedUp }) => {
   const { colors } = useTheme();
   const status = order.order_status;
   const tone = FM_STATUS_TONE[status] || 'neutral';
@@ -239,6 +243,17 @@ export const FmOrderCard: React.FC<FmOrderCardProps> = ({ order, onAction, highl
           </View>
         )}
 
+        {/* ---------- ให้ไรเดอร์สแกนรับของ (ไรเดอร์รับงานแล้ว ยังไม่ได้รับของ) ---------- */}
+        {order.delivery_type === 'rider' && !!order.rider_job && PICKUP_QR_JOB_STATUSES.includes(order.rider_job.status) && (
+          <RiderPickupQrCard
+            source="fresh-market"
+            orderId={order.id}
+            jobStatus={order.rider_job.status}
+            onPickedUp={onRiderPickedUp}
+            style={styles.pickupQr}
+          />
+        )}
+
         {/* ---------- ยอด ---------- */}
         <View style={[styles.totalRow, { backgroundColor: colors.inset }]}>
           <View style={styles.flex}>
@@ -381,6 +396,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     marginTop: 3,
+  },
+  pickupQr: {
+    marginTop: spacing.md,
+    marginBottom: 0,
   },
   metaBox: {
     marginTop: spacing.md,

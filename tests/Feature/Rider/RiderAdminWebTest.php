@@ -62,6 +62,8 @@ class RiderAdminWebTest extends TestCase
         FakeDeliverableSource::reset();
 
         Setting::set('rider.require_deposit', '0', 'boolean', 'rider');
+        // ชุดนี้ใช้ปุ่ม "รับของแล้ว" แบบเดิม → ปิดบังคับสแกนรับของที่ร้าน (2026-12-17)
+        Setting::set('rider.pickup_scan_required', '0', 'boolean', 'rider');
         Setting::set('rider.dispatch_mode', 'broadcast', 'string', 'rider');
 
         $this->admin = User::factory()->create(['role' => 'admin']);
