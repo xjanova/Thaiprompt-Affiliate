@@ -56,6 +56,9 @@ class SellerPayoutService
     /** ไรเดอร์รอบ 2: สถานะการส่งมอบที่ถือว่าผู้ซื้อได้รับของแล้ว (สแกนครบ / ปลดเงินอัตโนมัติ / แอดมินปล่อย) */
     public const HANDOVER_DONE_STATUSES = ['completed', 'released'];
 
+    /** releaseEligible: ตรวจ ledger ได้ไม่เกิน limit × ค่านี้ ต่อรอบ (กันรอบเดียวไล่ทั้งตารางเมื่อมีรายการถูกข้ามจำนวนมาก) */
+    public const RELEASE_SCAN_FACTOR = 20;
+
     protected WalletService $wallets;
 
     protected DebtCollectionService $debts;
@@ -269,21 +272,47 @@ class SellerPayoutService
      */
     public function releaseEligible(int $limit = 100, ?Carbon $now = null): array
     {
-        $ids = $this->eligibleQuery($now)->limit(max(1, $limit))->pluck('id');
+        $limit = max(1, $limit);
 
-        $result = ['checked' => $ids->count(), 'credited' => 0, 'skipped' => 0, 'failed' => 0, 'total_credited' => 0.0, 'errors' => []];
+        // 🐛 แก้ 2026-12-18: เดิมหยิบแค่ limit รายการแรก (เรียงตาม id) ทุกรอบ — รายการที่ถูกข้าม/ผิดพลาด
+        //    (ร้านถูกระงับ, wallet ปิด, ออเดอร์ยังไม่พร้อม, ไม่พบผู้ขาย) ยังเป็น pending จึงถูกหยิบซ้ำทุกรอบ
+        //    พอรายการแบบนี้กองอยู่ที่ id ต้น ๆ ครบ limit ก็ไม่มีผู้ขายคนอื่นได้เงินอีกเลย
+        //    ตอนนี้ไล่ต่อด้วย id cursor ข้ามรายการที่จ่ายไม่ได้ จนจ่ายได้ครบ limit หรือหมดรายการ
+        //    โดยตรวจไม่เกิน limit × RELEASE_SCAN_FACTOR รายการต่อรอบ
+        $maxChecked = $limit * self::RELEASE_SCAN_FACTOR;
+        $lastId = 0;
 
-        foreach ($ids as $id) {
-            $outcome = $this->releaseLedger((int) $id, $now);
+        $result = ['checked' => 0, 'credited' => 0, 'skipped' => 0, 'failed' => 0, 'total_credited' => 0.0, 'errors' => []];
 
-            if ($outcome['status'] === 'credited') {
-                $result['credited']++;
-                $result['total_credited'] = round($result['total_credited'] + $outcome['credited'], 2);
-            } elseif ($outcome['status'] === 'failed') {
-                $result['failed']++;
-                $result['errors'][] = ['id' => (int) $id, 'reason' => $outcome['reason']];
-            } else {
-                $result['skipped']++;
+        while ($result['credited'] < $limit && $result['checked'] < $maxChecked) {
+            $ids = $this->eligibleQuery($now)
+                ->where('earnings_ledger.id', '>', $lastId)
+                ->limit($limit)
+                ->pluck('id');
+
+            if ($ids->isEmpty()) {
+                break;
+            }
+
+            foreach ($ids as $id) {
+                if ($result['credited'] >= $limit || $result['checked'] >= $maxChecked) {
+                    break;
+                }
+
+                $lastId = (int) $id;
+                $result['checked']++;
+
+                $outcome = $this->releaseLedger((int) $id, $now);
+
+                if ($outcome['status'] === 'credited') {
+                    $result['credited']++;
+                    $result['total_credited'] = round($result['total_credited'] + $outcome['credited'], 2);
+                } elseif ($outcome['status'] === 'failed') {
+                    $result['failed']++;
+                    $result['errors'][] = ['id' => (int) $id, 'reason' => $outcome['reason']];
+                } else {
+                    $result['skipped']++;
+                }
             }
         }
 

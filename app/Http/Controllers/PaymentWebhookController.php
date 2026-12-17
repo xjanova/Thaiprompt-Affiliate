@@ -193,17 +193,62 @@ class PaymentWebhookController extends Controller
         }
 
         // ใช้ DB transaction + lockForUpdate เพื่อป้องกัน webhook replay / double processing
-        DB::transaction(function () use ($transactionId) {
+        DB::transaction(function () use ($transactionId, $paymentIntent) {
             $transaction = PaymentTransaction::where('transaction_id', $transactionId)
                 ->lockForUpdate()
                 ->first();
 
-            if ($transaction && ! $transaction->isCompleted()) {
-                $this->paymentService->completePayment($transaction);
+            if (! $transaction || $transaction->isCompleted()) {
+                return;
             }
+
+            // 🐛 แก้ 2026-12-18: เดิมเชื่อ metadata.transaction_id อย่างเดียว — event ของ PaymentIntent ใบอื่น
+            //    (ยอดเล็กกว่า / คนละสกุลเงิน / คนละบิล) ที่แนบเลขบิลนี้มา ปิดบิลได้เต็มยอด
+            //    ไม่ตรง = บันทึก log แล้วไม่ปิดบิล แต่ยังตอบ 2xx (Stripe จะได้ไม่ส่งซ้ำไม่รู้จบ)
+            if ($mismatch = $this->stripeIntentMismatch($transaction, $paymentIntent)) {
+                Log::warning('Stripe webhook: payment intent does not match transaction — not completed', [
+                    'transaction_id' => $transaction->transaction_id,
+                    'reason' => $mismatch,
+                    'payment_intent_id' => $paymentIntent['id'] ?? null,
+                    'amount_received' => $paymentIntent['amount_received'] ?? null,
+                    'currency' => $paymentIntent['currency'] ?? null,
+                ]);
+
+                return;
+            }
+
+            $this->paymentService->completePayment($transaction);
         });
 
         return response()->json(['status' => 'success']);
+    }
+
+    /**
+     * ตรวจว่า PaymentIntent ใน event เป็นของบิลนี้จริง: เลข intent / ยอดที่รับจริง (หน่วยย่อย) / สกุลเงิน
+     *
+     * @return string|null เหตุผลที่ไม่ตรง · null = ตรงทุกข้อ
+     */
+    protected function stripeIntentMismatch(PaymentTransaction $transaction, array $paymentIntent): ?string
+    {
+        // เลข intent ต้องตรงกับที่บันทึกไว้ตอนสร้าง (StripeProvider::initialize) — บิลที่ยังไม่มีเลขเก็บไว้ข้ามข้อนี้
+        $storedIntentId = (string) ($transaction->gateway_transaction_id ?? '');
+        if ($storedIntentId !== '' && ! hash_equals($storedIntentId, (string) ($paymentIntent['id'] ?? ''))) {
+            return 'payment_intent_id';
+        }
+
+        // ยอดหน่วยย่อย (สตางค์) — ยอมต่าง 1 หน่วย เพราะตอนสร้าง intent ใช้ (int) ($amount * 100) ซึ่งปัดเศษทศนิยมลงได้ 1 สตางค์
+        $amountReceived = $paymentIntent['amount_received'] ?? null;
+        $expectedMinor = (int) round((float) $transaction->amount * 100);
+        if (! is_numeric($amountReceived) || abs((int) $amountReceived - $expectedMinor) > 1) {
+            return 'amount';
+        }
+
+        $expectedCurrency = strtolower((string) ($transaction->currency ?: 'thb'));
+        if (strtolower((string) ($paymentIntent['currency'] ?? '')) !== $expectedCurrency) {
+            return 'currency';
+        }
+
+        return null;
     }
 
     /**

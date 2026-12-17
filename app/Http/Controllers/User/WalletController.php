@@ -272,7 +272,7 @@ class WalletController extends Controller
     {
         // 🔒 (2026-10-29) เดิมรับ payment_method เป็นข้อความอะไรก็ได้ → ยิงช่องทางที่แอดมินปิดไว้ได้
         //    ตอนนี้รับเฉพาะเกตเวย์ที่เปิดอยู่ (หรือช่องทางสำรองที่หน้าเว็บแสดงเมื่อยังไม่ตั้งเกตเวย์)
-        $allowedMethods = $this->topupGateways()->pluck('code')->all() ?: ['promptpay', 'bank_transfer'];
+        $allowedMethods = PaymentGateway::topupMethodCodes();
         $request->validate([
             'payment_method' => ['required', 'string', \Illuminate\Validation\Rule::in($allowedMethods)],
         ], [
@@ -466,12 +466,14 @@ class WalletController extends Controller
         //    ได้แต่ค่าว่าง ตอนนี้ส่งต่อไป verify จริงใน WithdrawalService
         $wallet = $this->walletService->getOrCreateWallet(auth()->user());
 
+        // 🐛 แก้ 2026-12-18: decimal:0,2 — เดิมรับทศนิยมเกิน 2 ตำแหน่ง (ถอน 100.005 กันเงิน 100.00 แต่บันทึก/จ่าย 100.01)
         $request->validate([
-            'amount' => 'required|numeric|min:0.01',
+            'amount' => 'required|numeric|min:0.01|decimal:0,2',
             'payment_method_id' => 'required|exists:payment_methods,id',
             'user_note' => 'nullable|string|max:500',
             'pin' => $wallet->hasPIN() ? 'required|string' : 'nullable|string',
         ], [
+            'amount.decimal' => 'จำนวนเงินมีทศนิยมได้ไม่เกิน 2 ตำแหน่ง',
             'pin.required' => 'กรุณากรอก PIN กระเป๋าเงิน',
         ]);
 
@@ -541,9 +543,10 @@ class WalletController extends Controller
 
         // PIN บังคับเฉพาะกระเป๋าที่ตั้ง PIN ไว้ (WalletService ตรวจ PIN แบบเดียวกัน)
         // — เดิมฟอร์มบังคับกรอก 6 หลักเสมอ กระเป๋าที่ไม่มี PIN พิมพ์เลขอะไรก็ผ่าน ลูกค้างง
+        // 🐛 แก้ 2026-12-18: decimal:0,2 — เดิมโอน 1.005 หักผู้โอน 1.00 แต่เข้าผู้รับ 1.01
         $request->validate([
             'wallet_address' => 'required|string|exists:wallets,wallet_address',
-            'amount' => 'required|numeric|min:0.01',
+            'amount' => 'required|numeric|min:0.01|decimal:0,2',
             'pin' => $fromWallet->hasPIN() ? 'required|string' : 'nullable|string',
             'description' => 'nullable|string|max:255',
             'transfer_token' => 'nullable|string|max:64',
@@ -552,6 +555,7 @@ class WalletController extends Controller
             'wallet_address.exists' => 'ไม่พบ Wallet Address นี้ในระบบ',
             'amount.required' => 'กรุณาระบุจำนวนเงิน',
             'amount.min' => 'จำนวนเงินต้องมากกว่า 0',
+            'amount.decimal' => 'จำนวนเงินมีทศนิยมได้ไม่เกิน 2 ตำแหน่ง',
             'pin.required' => 'กรุณากรอก PIN กระเป๋าเงิน',
         ]);
 
@@ -1032,9 +1036,10 @@ class WalletController extends Controller
     {
         // PIN บังคับเฉพาะกระเป๋าที่ตั้ง PIN ไว้ — เหมือนหน้าโอนปกติ/ถอนเงิน (WalletService ตรวจแบบเดียวกัน)
         $hasPin = (bool) optional(Wallet::where('user_id', auth()->id())->first())->hasPIN();
+        // 🐛 แก้ 2026-12-18: decimal:0,2 — ไม่รับทศนิยมเกิน 2 ตำแหน่ง (เหมือนหน้าโอนปกติ)
         $request->validate([
             'wallet_address' => 'required|string',
-            'amount' => 'required|numeric|min:0.01',
+            'amount' => 'required|numeric|min:0.01|decimal:0,2',
             'pin' => $hasPin ? 'required|string|size:6' : 'nullable|string',
             'description' => 'nullable|string|max:255',
         ], [
@@ -1042,6 +1047,7 @@ class WalletController extends Controller
             'amount.required' => 'กรุณาระบุจำนวนเงิน',
             'amount.numeric' => 'จำนวนเงินต้องเป็นตัวเลข',
             'amount.min' => 'จำนวนเงินต้องมากกว่า 0',
+            'amount.decimal' => 'จำนวนเงินมีทศนิยมได้ไม่เกิน 2 ตำแหน่ง',
             'pin.required' => 'กรุณาระบุ PIN',
             'pin.size' => 'PIN ต้องมี 6 หลัก',
         ]);
@@ -1079,6 +1085,20 @@ class WalletController extends Controller
             }
 
             try {
+                // 🐛 แก้ 2026-12-18: ตรวจ PIN + นับครั้งที่ผิด "ก่อน" เปิด DB transaction
+                //    เดิมตรวจใน transaction ข้างล่าง (ผ่าน transferWithFee) → PIN ผิดแล้ว throw
+                //    ตัวนับ failed_attempts ถูก rollback ไปด้วย = เดา PIN ได้ไม่จำกัด กระเป๋าไม่เคยล็อก
+                //    กระเป๋าที่ถูกล็อก/ระงับอยู่ถูกปฏิเสธตรงนี้เลย (ไม่นับเป็นกรอก PIN ผิด)
+                $pinWallet = Wallet::where('user_id', $user->id)->first();
+                if (! $pinWallet) {
+                    throw new Exception('ไม่พบกระเป๋าเงินของคุณ');
+                }
+                $this->walletService->verifyPinOrCountFailure(
+                    $pinWallet,
+                    (string) $request->input('pin', ''),
+                    'Invalid PIN attempt for QR transfer'
+                );
+
                 // === ดำเนินการภายใน Database Transaction ===
                 return DB::transaction(function () use ($request, $user, $transactionRef) {
                     // ดึง Wallet ผู้ส่งพร้อม Lock (ป้องกัน race condition)
@@ -1135,7 +1155,8 @@ class WalletController extends Controller
                         $toWallet,
                         $amount,
                         (string) $request->input('pin', ''),
-                        $description
+                        $description,
+                        true // PIN ตรวจแล้วก่อนเปิด transaction (ดูด้านบน)
                     );
 
                     // บันทึก Audit Log สำเร็จ
@@ -1314,12 +1335,8 @@ class WalletController extends Controller
      */
     private function topupGateways()
     {
-        return PaymentGateway::where('is_active', true)
-            ->where('is_available', true)
-            ->where('is_coming_soon', false)
-            ->where('supports_deposit', true)
-            ->orderBy('sort_order')
-            ->get();
+        // แหล่งเดียวกับที่ API เติมเงินของแอปใช้ตรวจ (PaymentGateway::topupMethodCodes)
+        return PaymentGateway::topupGateways();
     }
 
     /**

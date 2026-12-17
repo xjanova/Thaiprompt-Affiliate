@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\Auth\MobileAppLogin;
 use App\Services\LineService;
 use App\Services\LineTokenService;
+use App\Support\AccountEmail;
 use App\Support\LocalRedirect;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -327,6 +328,13 @@ class LineLoginController extends Controller
 
         if (! $user->line_user_id) {
             return back()->with('error', 'บัญชี LINE ไม่ได้เชื่อมต่ออยู่');
+        }
+
+        // 🔒 แก้ 2026-12-18: บัญชีที่สมัครด้วย LINE ได้อีเมลที่ระบบตั้งให้ (…@line.user / line_…@line.local) กับรหัสผ่านสุ่ม
+        //    ที่เจ้าของไม่เคยรู้ — ยกเลิกเชื่อมต่อ LINE แล้วไม่เหลือทางเข้าสู่ระบบเลย (รีเซ็ตรหัสผ่านทางอีเมลก็ไม่ได้)
+        //    ยอมให้ยกเลิกเมื่อมีอีเมลจริง หรือยังเข้าด้วย Google / Facebook ที่ผูกไว้ได้
+        if (! AccountEmail::isDeliverable($user->email) && ! $user->google_id && ! $user->facebook_user_id) {
+            return back()->with('error', 'บัญชีนี้เข้าสู่ระบบด้วย LINE เท่านั้น กรุณาเปลี่ยนเป็นอีเมลจริงของคุณในหน้าโปรไฟล์ก่อน แล้วค่อยยกเลิกการเชื่อมต่อ LINE');
         }
 
         $lineUserId = $user->line_user_id;

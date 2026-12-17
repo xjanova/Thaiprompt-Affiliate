@@ -206,63 +206,20 @@ class MlmDashboardController extends Controller
             ]);
         }
 
-        // สถิติแนะนำตรง (ชั้น 1) — นับทั้งทีม ไม่ใช่แค่หน้าปัจจุบัน
-        $base = fn () => $member->unilevelChildren();
-        $teamStats = [
-            'total' => $base()->count(),
-            'active' => $base()->where('status', 'active')->count(),
-            'inactive' => $base()->whereIn('status', ['inactive', 'suspended'])->count(),
-            'this_month' => $base()->whereYear('created_at', now()->year)->whereMonth('created_at', now()->month)->count(),
-        ];
-
-        // ทีมทั้ง 5 ชั้นของผังผู้บริโภค + ชั้นของแต่ละคน
-        $levelOf = [];
-        foreach ($consumer->downlineLevels($member) as $lv => $ids) {
-            foreach ($ids as $id) {
-                $levelOf[$id] = $lv;
-            }
-        }
-        $allIds = array_keys($levelOf);
-
-        $typeCounts = ['business' => 0, 'consumer' => 0];
-        if ($allIds !== []) {
-            $biz = 0;
-            foreach (array_chunk($allIds, ConsumerTreeReadService::CHUNK) as $chunk) {
-                $biz += MlmMember::whereIn('id', $chunk)->where('member_type', MlmMember::TYPE_BUSINESS)->count();
-            }
-            $typeCounts = ['business' => $biz, 'consumer' => count($allIds) - $biz];
-        }
-        // รายชื่อในตาราง: จำกัด id ไม่เกิน 50,000 (ชั้นตื้นก่อน) — กันชนเพดาน placeholder ของ MySQL
-        $listIds = array_slice($allIds, 0, 50000);
-
         $type = in_array($request->query('type'), ['business', 'consumer'], true) ? $request->query('type') : 'all';
         $q = trim(mb_substr((string) $request->query('q', ''), 0, 60));
 
-        $rows = MlmMember::query()
-            ->with('user:id,name')
-            ->whereIn('id', $listIds === [] ? [0] : $listIds)
-            ->when($type === 'business', fn ($w) => $w->where('member_type', MlmMember::TYPE_BUSINESS))
-            ->when($type === 'consumer', fn ($w) => $w->where(fn ($x) => $x->where('member_type', '!=', MlmMember::TYPE_BUSINESS)->orWhereNull('member_type')))
-            ->when(mb_strlen($q) >= 2, function ($w) use ($q) {
-                $like = '%'.addcslashes($q, '%_\\').'%';
-                $w->where(fn ($x) => $x->where('member_code', 'like', $like)->orWhereHas('user', fn ($u) => $u->where('name', 'like', $like)));
-            })
-            ->orderByDesc('created_at')
-            ->paginate(20)
-            ->withQueryString();
-
-        // ผู้แนะนำตัวจริงของแต่ละแถว (ชื่อเท่านั้น)
-        $refIds = $rows->getCollection()->map(fn ($m) => $m->original_sponsor_id ?: $m->unilevel_sponsor_id)->filter()->unique()->values()->all();
-        $referrers = $refIds === [] ? collect() : MlmMember::with('user:id,name')->whereIn('id', $refIds)->get()->keyBy('id');
+        // สถิติแนะนำตรง + รายชื่อทีม 5 ชั้น — ตัวเดียวกับหน้ารายชื่อในแอป (ConsumerTreeReadService)
+        $team = $consumer->teamPage($member, $type, $q);
 
         return view('user.mlm.team', [
             'member' => $member,
-            'teamStats' => $teamStats,
-            'rows' => $rows,
-            'levelOf' => $levelOf,
-            'referrers' => $referrers,
-            'teamTotal' => count($allIds),
-            'typeCounts' => $typeCounts,
+            'teamStats' => $consumer->directStats($member),
+            'rows' => $team['rows']->withQueryString(),
+            'levelOf' => $team['level_of'],
+            'referrers' => $team['referrers'],
+            'teamTotal' => $team['total'],
+            'typeCounts' => $team['type_counts'],
             'type' => $type,
             'q' => $q,
             'referralUrl' => $this->referralUrlFor($member),

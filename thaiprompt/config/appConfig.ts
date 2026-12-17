@@ -78,6 +78,11 @@ export const FEATURES = {
   MERCHANT_ENABLED: true,
   /** ชวนเพื่อนแบบชั้นเดียว (รหัส + QR + ลิงก์) */
   REFERRAL_ENABLED: true,
+  /**
+   * ผังสมาชิก (2026-12-18): ดู/ค้นหาผังผู้บริโภค 5 ชั้น · ผังผู้บริหาร 20 ชั้น · อัปเกรดนักธุรกิจ
+   * แสดงแค่โครงสร้างผัง ไม่มีตัวเลขเงิน/อัตรา/คะแนน — false = ซ่อนเมนูและปิดหน้า (เช่น ถ้ารีวิวสโตร์ติด)
+   */
+  MEMBER_TREE_ENABLED: true,
   /** ดูดวงไพ่ทาโรต์ — ฟรีในแอปเท่านั้น */
   TAROT_ENABLED: true,
   /** เรียกช่าง/บริการ (ลูกค้า) + รับงานช่าง (ผู้ให้บริการ) */
@@ -86,7 +91,7 @@ export const FEATURES = {
   PUSH_NOTIFICATIONS_ENABLED: true,
 
   // ปิดถาวรใน build สโตร์ (นโยบาย Google Play)
-  /** MLM / สายงาน / rank / คอมมิชชั่นหลายชั้น → อยู่บนเว็บเท่านั้น */
+  /** rank / คอมมิชชั่นหลายชั้น / รายได้ → อยู่บนเว็บเท่านั้น (ตัวผังสมาชิกเปิดแยกด้วย MEMBER_TREE_ENABLED) */
   MLM_ENABLED: false,
   /** โอนเงินระหว่างผู้ใช้ (P2P) — ต้องทำ Financial features declaration ก่อนเปิด */
   P2P_TRANSFER_ENABLED: false,

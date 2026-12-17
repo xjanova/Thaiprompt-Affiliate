@@ -11,6 +11,11 @@ use Intervention\Image\ImageManager;
 
 class ImageUploadService
 {
+    /**
+     * โฟลเดอร์บน disk public ที่เก็บรูปโปรไฟล์ที่สมาชิกอัปโหลดเอง (ทุกทางอัปโหลดอวาตาร์ส่งชื่อนี้ให้ uploadImage)
+     */
+    public const AVATAR_DIRECTORY = 'avatars';
+
     protected ImageManager $manager;
 
     public function __construct()
@@ -97,6 +102,35 @@ class ImageUploadService
         } catch (Exception $e) {
             return false;
         }
+    }
+
+    /**
+     * path นี้เป็นไฟล์อวาตาร์ที่ระบบอัปโหลดไว้เอง (avatars/xxx) หรือไม่
+     *
+     * URL ภายนอก (รูปจาก LINE / Google / Facebook) และ path ของโฟลเดอร์อื่น = ไม่ใช่
+     */
+    public static function isAvatarPath(?string $path): bool
+    {
+        $path = (string) $path;
+
+        return str_starts_with($path, self::AVATAR_DIRECTORY.'/')
+            && ! str_contains($path, '..')
+            && ! str_contains($path, '\\');
+    }
+
+    /**
+     * ลบรูปโปรไฟล์เดิมของผู้ใช้ — ลบเฉพาะไฟล์ในโฟลเดอร์ avatars/ เท่านั้น
+     *
+     * 🔒 แก้ 2026-12-18: เดิมส่งค่า users.profile_picture เข้า deleteImage() ตรงๆ ซึ่งลบได้ทุกไฟล์บน disk public
+     *    — ค่าที่ชี้ไปไฟล์อื่น (เช่นรูปสินค้าของร้านอื่น) ทำให้ไฟล์นั้นถูกลบตอนลบ/เปลี่ยนรูปโปรไฟล์
+     */
+    public function deleteAvatar(?string $path): bool
+    {
+        if (! self::isAvatarPath($path)) {
+            return false;
+        }
+
+        return $this->deleteImage($path);
     }
 
     /**
