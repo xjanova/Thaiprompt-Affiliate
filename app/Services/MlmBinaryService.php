@@ -787,6 +787,11 @@ class MlmBinaryService
         // เมื่อ slot ที่ strategy เลือกถูกแย่ง/เต็ม → รอบถัดไปบังคับใช้ fallback BFS
         // (สำคัญกับ strategy 'manual' และกรณีปิด auto_placement ที่คืน slot ตายตัวเดิมทุกรอบ)
         $useFallback = false;
+        // slot ที่รู้แล้วว่าถูกคนอื่นแย่งไป — ข้ามในการค้นรอบถัดไป
+        // 🐛 Fix 2026-12-16: ผู้เรียกส่วนใหญ่ (สมัครเว็บ/LINE/Google/Facebook) อยู่ใน transaction
+        // MySQL REPEATABLE READ อ่านจาก snapshot เดิม → มองไม่เห็นแถวของอีกคนที่ commit ไปแล้ว
+        // BFS เลยคืน slot เดิมทุกรอบ ชน unique ครบ 3 ครั้ง สมาชิกหลุดผัง binary
+        $takenSlots = [];
 
         for ($attempt = 0; $attempt < 3; $attempt++) {
             // ดึง sponsor สดใหม่ทุกรอบ กัน relation cache ชี้ slot ที่เพิ่งถูกคนอื่นแย่งไป
@@ -810,8 +815,9 @@ class MlmBinaryService
             }
 
             // Fallback: BFS หา slot ว่างจริงใต้ sponsor (ไม่สน depth cap — กันสมาชิกหลุดผัง)
-            if (! is_array($placement) || ! isset($placement['parent_id'])) {
-                $placement = $this->findFallbackPosition($sponsor);
+            if (! is_array($placement) || ! isset($placement['parent_id'])
+                || isset($takenSlots[$placement['parent_id'].':'.($placement['position'] ?? 'left')])) {
+                $placement = $this->findFallbackPosition($sponsor, $takenSlots);
             }
 
             if (! $placement) {
@@ -834,6 +840,7 @@ class MlmBinaryService
                 ->exists();
 
             if ($slotTaken) {
+                $takenSlots[$parent->id.':'.$position] = true;
                 $useFallback = true; // slot จาก strategy ใช้ไม่ได้ — รอบหน้าหา slot ว่างจริงแทน
 
                 continue;
@@ -848,6 +855,7 @@ class MlmBinaryService
             } catch (\Illuminate\Database\QueryException $e) {
                 // 23000 = duplicate key (ชนกับ registration อื่นพร้อมกัน) → หาตำแหน่งใหม่
                 if (($e->errorInfo[0] ?? '') === '23000') {
+                    $takenSlots[$parent->id.':'.$position] = true;
                     $useFallback = true;
 
                     continue;
@@ -886,7 +894,7 @@ class MlmBinaryService
      *
      * @return array|null ['parent_id' => int, 'position' => string] หรือ null
      */
-    public function findFallbackPosition(MlmMember $sponsor): ?array
+    public function findFallbackPosition(MlmMember $sponsor, array $skipSlots = []): ?array
     {
         $queue = [$sponsor->id];
         $visited = [];
@@ -905,11 +913,12 @@ class MlmBinaryService
                 ->whereIn('binary_position', ['left', 'right'])
                 ->get(['id', 'binary_position']);
 
-            if (! $children->contains(fn ($c) => $c->binary_position === 'left')) {
+            // $skipSlots = slot ที่ snapshot บอกว่าว่างแต่ชนแถวที่คนอื่นเพิ่ง commit (ดู placeNewMember)
+            if (! $children->contains(fn ($c) => $c->binary_position === 'left') && ! isset($skipSlots[$currentId.':left'])) {
                 return ['parent_id' => $currentId, 'position' => 'left'];
             }
 
-            if (! $children->contains(fn ($c) => $c->binary_position === 'right')) {
+            if (! $children->contains(fn ($c) => $c->binary_position === 'right') && ! isset($skipSlots[$currentId.':right'])) {
                 return ['parent_id' => $currentId, 'position' => 'right'];
             }
 

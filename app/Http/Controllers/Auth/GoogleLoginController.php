@@ -6,7 +6,6 @@ use App\Exceptions\SocialLoginRefusedException;
 use App\Http\Controllers\Controller;
 use App\Models\GoogleOAuthSetting;
 use App\Models\MlmMember;
-use App\Models\Setting;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Rules\NotReservedEmailDomain;
@@ -60,6 +59,9 @@ class GoogleLoginController extends Controller
      */
     public function redirect(Request $request): RedirectResponse|View
     {
+        // ล็อกอินปกติ → ทิ้ง flow ของ Juntra ที่ค้าง (ไม่งั้น callback เด้งไป Juntra พร้อม access_denied)
+        app(\App\Services\Auth\FreshSocialOAuth::class)->abandonUnlessStarting($request);
+
         $mobileToken = MobileAppLogin::text($request->query('mobile_token'));
         $mobileState = MobileAppLogin::text($request->query('state'));
         $fromApp = $request->has('mobile_token');
@@ -108,8 +110,8 @@ class GoogleLoginController extends Controller
 
         // รหัสผู้แนะนำ (สมัครใหม่ผ่านลิงก์เชิญ)
         Session::forget('google_login_referral');
-        $ref = MobileAppLogin::text($request->query('ref'));
-        if ($ref !== '' && strlen($ref) <= 64) {
+        $ref = (string) MobileAppLogin::referralCode($request->query('ref'));
+        if ($ref !== '') {
             Session::put('google_login_referral', $ref);
         }
 
@@ -392,23 +394,11 @@ class GoogleLoginController extends Controller
      */
     protected function resolveSponsor(): ?MlmMember
     {
+        // 2026-12-16: ใช้แกนเดียวกับทุกช่องทาง — รับรหัสเก่า, รหัสของสมาชิกที่ถูกระงับใช้ไม่ได้ (ตกไปผู้แนะนำตั้งต้น)
         $ref = Session::get('google_login_referral');
-        if (is_string($ref) && $ref !== '') {
-            $member = MlmMember::where('member_code', $ref)->first();
-            if ($member) {
-                return $member;
-            }
-        }
+        $sponsor = is_string($ref) && $ref !== '' ? app(\App\Services\ReferralShareService::class)->sponsorFromCode($ref) : null;
 
-        $defaultCode = Setting::get('default_sponsor_member_code');
-        if (! empty($defaultCode)) {
-            $member = MlmMember::where('member_code', $defaultCode)->first();
-            if ($member) {
-                return $member;
-            }
-        }
-
-        return app(FortuneAffiliateService::class)->defaultSponsor();
+        return $sponsor ?? app(FortuneAffiliateService::class)->signupDefaultSponsor();
     }
 
     /**

@@ -16,11 +16,14 @@ use App\Services\LineService;
 use App\Services\LineTokenService;
 use App\Services\MlmBinaryService;
 use App\Services\MlmUnilevelService;
+use App\Services\ReferralShareService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 
 class RegisterController extends Controller
 {
@@ -94,10 +97,26 @@ class RegisterController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users', new NotReservedEmailDomain],
             'password' => ['required', 'confirmed', Password::defaults()],
-            'referral_code' => ['nullable', 'string', 'exists:mlm_members,member_code'],
+            // ตรวจว่ารหัสมีจริงด้านล่างด้วย sponsorFromCode (รับ member_code + รหัสเก่าใน users.referral_code
+            // และไม่นับสมาชิกที่ถูกลบ — เดิม exists:mlm_members ผ่านรหัสของสมาชิกที่ถูกลบ แล้วสมาชิกใหม่กลายเป็นรากไม่มีสายบน)
+            'referral_code' => ['nullable', 'string', 'max:64'],
         ];
 
         $validated = $request->validate($rules);
+
+        $referralShare = app(ReferralShareService::class);
+        $parentMember = null;
+        $referralCode = trim((string) ($validated['referral_code'] ?? ''));
+        if ($referralCode !== '') {
+            $parentMember = $referralShare->sponsorFromCode($referralCode);
+            if (! $parentMember) {
+                throw ValidationException::withMessages([
+                    'referral_code' => $referralShare->isBlockedCode($referralCode)
+                        ? 'รหัสผู้แนะนำนี้ใช้สมัครไม่ได้แล้ว กรุณาใช้รหัสอื่น หรือเว้นว่างไว้'
+                        : 'ไม่พบรหัสผู้แนะนำนี้ในระบบ กรุณาตรวจสอบรหัสอีกครั้ง',
+                ]);
+            }
+        }
 
         // If LINE profile exists, check for duplicate LINE user
         if ($lineProfile) {
@@ -152,135 +171,69 @@ class RegisterController extends Controller
             }
         }
 
-        $user = User::create($userData);
-
-        // ⚠️ CRITICAL: ตั้งค่า role หลัง create เพราะ role อยู่ใน guarded
-        // ถ้าไม่ตั้งค่า role จะเป็น null ใน memory ทำให้ middleware role:user fail
-        $user->role = 'user';
-        $user->save();
-
-        // Store encrypted LINE access token if available
-        if ($lineProfile && ! empty($lineProfile['line_access_token'])) {
-            $tokenService = app(LineTokenService::class);
-            $tokenService->storeAccessToken($user, $lineProfile['line_access_token']);
-        }
-
-        // Create MLM member account (ครอบด้วย transaction เพื่อความถูกต้องของข้อมูล)
-        \Illuminate\Support\Facades\DB::beginTransaction();
+        // 🐛 Fix 2026-12-16: สร้าง user + สมาชิก MLM ใน transaction เดียว
+        // เดิมสร้าง user ก่อนเปิด transaction → สร้างสมาชิกล้มแล้วเหลือ user ไม่มีสมาชิก (อีเมล/LINE ถูกจอง
+        // สมัครใหม่ไม่ได้ ผู้แนะนำหาย และค่าบริหารสายงานของออเดอร์คนนี้เข้ากระเป๋ากลางทั้งหมด)
         try {
-            $parentMember = null;
-            $referralCode = $validated['referral_code'] ?? null;
+            [$user, $mlmMember, $parentMember] = DB::transaction(function () use ($request, $userData, $lineProfile, $parentMember, $referralShare) {
+                $user = User::create($userData);
 
-            // If no referral code provided, use default sponsor from settings
-            if (empty($referralCode)) {
-                $referralCode = Setting::get('default_sponsor_member_code');
-            }
+                // ⚠️ CRITICAL: ตั้งค่า role หลัง create เพราะ role อยู่ใน guarded
+                // ถ้าไม่ตั้งค่า role จะเป็น null ใน memory ทำให้ middleware role:user fail
+                $user->role = 'user';
+                $user->save();
 
-            if (! empty($referralCode)) {
-                $parentMember = MlmMember::where('member_code', $referralCode)->first();
-            }
-
-            // Get default MLM plan
-            $defaultPlan = \App\Models\MlmPlan::where('is_default', true)->first();
-            if (! $defaultPlan) {
-                $defaultPlan = \App\Models\MlmPlan::first(); // Fallback to any plan
-            }
-
-            // ⚠️ CRITICAL: ถ้าไม่มี MlmPlan ให้สร้างอันใหม่
-            // เพราะ mlm_members.mlm_plan_id เป็น NOT NULL
-            if (! $defaultPlan) {
-                $defaultPlan = \App\Models\MlmPlan::create([
-                    'name' => 'Default Plan',
-                    'name_th' => 'แผนมาตรฐาน',
-                    'slug' => 'default-plan',
-                    'description' => 'Default commission plan',
-                    'description_th' => 'แผนคอมมิชชันมาตรฐาน',
-                    'type' => 'hybrid',
-                    'is_active' => true,
-                    'is_default' => true,
-                    'color' => '#6366f1',
-                    'icon' => 'fa-crown',
-                    'sort_order' => 1,
-                    'joining_fee' => 0,
-                    'requires_joining_fee' => false,
-                ]);
-                \Log::info('Created default MlmPlan automatically during registration');
-            }
-
-            // หาตำแหน่งใน Unilevel Tree (รองรับ width/depth limits และ spillover)
-            $unilevelPlacement = $this->findUnilevelPlacementForMember($parentMember);
-
-            $mlmMember = MlmMember::create([
-                'user_id' => $user->id,
-                'mlm_plan_id' => $defaultPlan?->id,
-                // original_sponsor_id: ผู้แนะนำตรงจริงๆ (ใช้รหัสของใคร) → ใช้สำหรับค่าแนะนำตรง
-                'original_sponsor_id' => $parentMember?->id,
-                // unilevel_sponsor_id: parent ใน Unilevel tree (อาจ spillover ไปคนอื่น)
-                'unilevel_sponsor_id' => $unilevelPlacement['sponsor_id'] ?? $parentMember?->id,
-                'unilevel_level' => $unilevelPlacement['level'] ?? ($parentMember ? $parentMember->unilevel_level + 1 : 1),
-                'unilevel_path' => $unilevelPlacement['path'] ?? ($parentMember ? $parentMember->unilevel_path.'/'.$parentMember->id : '/'.$user->id),
-                // binary_sponsor_id: parent ใน Binary tree (ตามกลยุทธ์ที่ตั้งค่า)
-                'binary_sponsor_id' => $parentMember?->id,
-                'member_code' => MlmMember::generateMemberCode(),
-                'status' => 'active',
-                'is_qualified' => true,
-                'joined_at' => now(),
-            ]);
-
-            // Update original sponsor's direct referral count (ผู้แนะนำตรงจริงๆ)
-            // total_direct_referrals นับจากผู้ที่ใช้รหัสแนะนำจริงๆ (original_sponsor)
-            // ไม่ใช่ unilevel_sponsor ซึ่งอาจเปลี่ยนไปจากการ spillover
-            if ($parentMember) {
-                $parentMember->increment('total_direct_referrals');
-            }
-
-            // จัดวางใน Binary Tree (ใช้การจัดวางที่ตั้งค่าได้แบบเดิม)
-            $this->placeMemberInBinaryTree($mlmMember, $parentMember);
-
-            // Handle Recruit Page Lead Conversion Tracking
-            $this->handleLeadConversion($request, $parentMember, $mlmMember);
-
-            // Log LINE registration if applicable
-            if ($lineProfile) {
-                LineLoginLog::logAction(
-                    $lineProfile['line_user_id'],
-                    'register',
-                    $user->id,
-                    [
-                        'display_name' => $lineProfile['line_display_name'],
-                        'member_code' => $mlmMember->member_code,
-                        'sponsor_id' => $parentMember?->id,
-                    ]
-                );
-
-                // Send LINE welcome message
-                try {
-                    $lineService = app(LineService::class);
-                    $lineService->sendRegistrationSuccessMessage($user);
-                } catch (\Exception $e) {
-                    \Log::error('Failed to send LINE registration message', [
-                        'user_id' => $user->id,
-                        'error' => $e->getMessage(),
-                    ]);
+                // Store encrypted LINE access token if available
+                if ($lineProfile && ! empty($lineProfile['line_access_token'])) {
+                    app(LineTokenService::class)->storeAccessToken($user, $lineProfile['line_access_token']);
                 }
 
-                // Clear LINE temp profile from session
-                Session::forget('line_temp_profile');
-                Session::forget('line_login_referral');
-            }
+                // ไม่กรอกรหัส → ผู้แนะนำตั้งต้นตัวเดียวกับทุกช่องทาง (ค่าตั้งค่า default_sponsor_member_code → Super Admin)
+                $parentMember ??= $referralShare->defaultSponsor();
 
-            \Illuminate\Support\Facades\DB::commit();
-        } catch (\Exception $e) {
-            \Illuminate\Support\Facades\DB::rollBack();
-            \Log::error('Registration MLM member creation failed', [
-                'user_id' => $user->id,
+                $mlmMember = $this->createMlmMember($request, $user, $parentMember);
+
+                return [$user, $mlmMember, $parentMember];
+            });
+        } catch (\Throwable $e) {
+            \Log::error('Registration failed (user + MLM member rolled back)', [
+                'email' => $validated['email'],
+                'sponsor_id' => $parentMember?->id,
                 'error' => $e->getMessage(),
             ]);
 
             return redirect()->back()
-                ->withInput()
+                ->withInput($request->except(['password', 'password_confirmation']))
                 ->with('error', 'เกิดข้อผิดพลาดในการสร้างบัญชี กรุณาลองใหม่อีกครั้ง');
         }
+
+        // Log LINE registration if applicable (หลัง commit — ไม่ให้ข้อความ LINE ออกไปก่อนบัญชีถูกบันทึกจริง)
+        if ($lineProfile) {
+            LineLoginLog::logAction(
+                $lineProfile['line_user_id'],
+                'register',
+                $user->id,
+                [
+                    'display_name' => $lineProfile['line_display_name'],
+                    'member_code' => $mlmMember->member_code,
+                    'sponsor_id' => $parentMember?->id,
+                ]
+            );
+
+            // Send LINE welcome message
+            try {
+                app(LineService::class)->sendRegistrationSuccessMessage($user);
+            } catch (\Exception $e) {
+                \Log::error('Failed to send LINE registration message', [
+                    'user_id' => $user->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+
+            // Clear LINE temp profile from session
+            Session::forget('line_temp_profile');
+        }
+        Session::forget('line_login_referral');
 
         // Log the user in
         Auth::login($user);
@@ -297,6 +250,75 @@ class RegisterController extends Controller
 
         return redirect()->route('user.home')
             ->with('success', 'ลงทะเบียนสำเร็จ! ยินดีต้อนรับสู่ระบบ MLM');
+    }
+
+    /**
+     * สร้างสมาชิก MLM ของ user ใหม่ใต้ผู้แนะนำ (เรียกใน transaction ของ register)
+     *
+     * - original_sponsor_id = คนที่เป็นเจ้าของรหัส (ค่าแนะนำตรง)
+     * - unilevel_sponsor_id = ตำแหน่งในผัง (อาจล้นลงไปใต้คนอื่นตามกติกาความกว้าง) — ผังบริโภคและผังบริหารไล่สายจากคอลัมน์นี้
+     * - $sponsor = null เกิดได้เฉพาะระบบที่ยังไม่มีสมาชิกเลย (สมาชิกคนแรกเป็นราก)
+     */
+    protected function createMlmMember(Request $request, User $user, ?MlmMember $sponsor): MlmMember
+    {
+        // Get default MLM plan
+        $defaultPlan = \App\Models\MlmPlan::where('is_default', true)->first()
+            ?? \App\Models\MlmPlan::first(); // Fallback to any plan
+
+        // ⚠️ CRITICAL: ถ้าไม่มี MlmPlan ให้สร้างอันใหม่ เพราะ mlm_members.mlm_plan_id เป็น NOT NULL
+        if (! $defaultPlan) {
+            $defaultPlan = \App\Models\MlmPlan::create([
+                'name' => 'Default Plan',
+                'name_th' => 'แผนมาตรฐาน',
+                'slug' => 'default-plan',
+                'description' => 'Default commission plan',
+                'description_th' => 'แผนคอมมิชชันมาตรฐาน',
+                'type' => 'hybrid',
+                'is_active' => true,
+                'is_default' => true,
+                'color' => '#6366f1',
+                'icon' => 'fa-crown',
+                'sort_order' => 1,
+                'joining_fee' => 0,
+                'requires_joining_fee' => false,
+            ]);
+            \Log::info('Created default MlmPlan automatically during registration');
+        }
+
+        // หาตำแหน่งใน Unilevel Tree (รองรับ width/depth limits และ spillover)
+        $unilevelPlacement = $this->findUnilevelPlacementForMember($sponsor);
+
+        $mlmMember = MlmMember::create([
+            'user_id' => $user->id,
+            'mlm_plan_id' => $defaultPlan->id,
+            'original_sponsor_id' => $sponsor?->id,
+            'unilevel_sponsor_id' => $unilevelPlacement['sponsor_id'],
+            'unilevel_level' => $unilevelPlacement['level'],
+            'unilevel_path' => $unilevelPlacement['path'],
+            'binary_sponsor_id' => $sponsor?->id,
+            'member_code' => MlmMember::generateMemberCode(),
+            'status' => 'active',
+            'is_qualified' => true,
+            'joined_at' => now(),
+        ]);
+
+        if ($sponsor) {
+            // total_direct_referrals นับที่ผู้แนะนำตรง (original_sponsor) ไม่ใช่ตำแหน่งที่ล้นลงไป
+            $sponsor->increment('total_direct_referrals');
+
+            // บันทึกผู้ชวนไว้ที่ users.sponsor_id ด้วย (ReferralShareService ใช้ซ่อมสายถ้าสมาชิกหาย)
+            if ($sponsor->user_id && (int) $sponsor->user_id !== (int) $user->id) {
+                $user->forceFill(['sponsor_id' => $sponsor->user_id])->save();
+            }
+        }
+
+        // จัดวางใน Binary Tree (ใช้การจัดวางที่ตั้งค่าได้แบบเดิม)
+        $this->placeMemberInBinaryTree($mlmMember, $sponsor);
+
+        // Handle Recruit Page Lead Conversion Tracking
+        $this->handleLeadConversion($request, $sponsor, $mlmMember);
+
+        return $mlmMember;
     }
 
     /**

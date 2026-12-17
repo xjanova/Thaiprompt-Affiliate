@@ -708,12 +708,14 @@ export const generateCodeVerifier = (): string => {
  * สร้าง login_token และ login_url สำหรับเปิดใน browser
  *
  * @param provider ส่งมา = เว็บพาไปหน้าอนุญาตของ LINE / Facebook / Google ทันที (ไม่ต้องกดซ้ำบนเว็บ)
+ * @param referralCode รหัสชวนเพื่อน (ถ้ามี) — ใช้ตอนสร้างบัญชีใหม่ผ่าน Facebook / Google เท่านั้น
  */
 export const initWebAuth = async (
   deviceId: string,
   deviceName: string,
   codeVerifier: string,
-  provider?: SocialProvider
+  provider?: SocialProvider,
+  referralCode?: string
 ): Promise<{
   success: boolean;
   data?: {
@@ -730,6 +732,7 @@ export const initWebAuth = async (
       device_name: deviceName,
       code_verifier: codeVerifier,
       ...(provider ? { provider } : {}),
+      ...(referralCode ? { referral_code: referralCode } : {}),
     });
     return response.data;
   } catch (error) {

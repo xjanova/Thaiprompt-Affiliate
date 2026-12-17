@@ -45,6 +45,15 @@ class OrderObserver
      */
     public function updated(Order $order): void
     {
+        // 🔴 ไลฟ์สด (2026-12-17): ออเดอร์ถูกยกเลิก/คืนเงิน → คืนโควตาราคาไลฟ์ (ล้ม = log ไม่ขวางการยกเลิก)
+        if ($order->wasChanged('status') && in_array($order->status, ['cancelled', 'refunded'], true)) {
+            try {
+                app(\App\Services\Live\LiveOfferService::class)->releaseOrder($order);
+            } catch (\Throwable $e) {
+                Log::error('Failed to release live quota', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+            }
+        }
+
         $becamePaid = $order->wasChanged('payment_status') && $order->payment_status === 'paid';
         $becameDelivered = $order->wasChanged('status')
             && in_array($order->status, SellerPayoutService::DELIVERED_STATUSES, true);
