@@ -71,7 +71,7 @@ export const SearchField: React.FC<{
   placeholder?: string;
   busy?: boolean;
   style?: StyleProp<ViewStyle>;
-}> = ({ value, onChangeText, placeholder = 'ค้นหาชื่อหรือรหัสสมาชิก', busy, style }) => {
+}> = ({ value, onChangeText, placeholder = 'ค้นหาชื่อหรือรหัสแนะนำ', busy, style }) => {
   const { colors } = useTheme();
   return (
     <View style={[styles.search, { backgroundColor: colors.inset, borderColor: colors.border }, style]}>
@@ -259,7 +259,7 @@ export const MeCard: React.FC<{
             {name}
           </Text>
           <Text numberOfLines={1} selectable style={[typography.caption, { color: colors.textMuted }]}>
-            รหัสสมาชิก {memberCode || '-'}
+            รหัสแนะนำ {memberCode || '-'}
           </Text>
         </View>
         <TypeTag type={type} />

@@ -18,16 +18,35 @@ use Illuminate\Support\Facades\Route;
  */
 class ReferralShareService
 {
+    /**
+     * คำนำหน้ารหัสจาก MlmMember::generateMemberCode() ("MLM" + hex 8 ตัว)
+     * แอปบน Google Play ห้ามขึ้นคำนี้ (2026-12-18) ⇒ รหัสที่ส่งให้แอปตัดคำนำหน้าออก (displayCode)
+     * และทุกช่องทางที่รับรหัสแนะนำ รับรหัสแบบตัดแล้วได้ด้วย (memberFromCode / LineRegistrationSession)
+     */
+    public const MEMBER_CODE_PREFIX = 'MLM';
+
     public function __construct(private readonly FortuneAffiliateService $affiliate) {}
 
     /**
-     * รหัสที่แชร์ได้ของ user (ไม่สร้างสมาชิกใหม่) — สำหรับ payload โปรไฟล์/ล็อกอิน
+     * รหัสแบบที่แอปแสดง/แชร์ — MLM3FA9C21B → 3FA9C21B · รหัสแบบอื่น (TP…, ADMIN-0001, รหัสเก่า) ส่งตามเดิม
+     */
+    public static function displayCode(?string $code): ?string
+    {
+        if ($code === null || ! str_starts_with($code, self::MEMBER_CODE_PREFIX) || strlen($code) <= strlen(self::MEMBER_CODE_PREFIX)) {
+            return $code;
+        }
+
+        return substr($code, strlen(self::MEMBER_CODE_PREFIX));
+    }
+
+    /**
+     * รหัสที่แชร์ได้ของ user (ไม่สร้างสมาชิกใหม่) — สำหรับ payload โปรไฟล์/ล็อกอินของแอป (แบบตัดคำนำหน้า)
      */
     public function codeFor(User $user): ?string
     {
         $code = MlmMember::where('user_id', $user->id)->value('member_code');
 
-        return $code ?: ($user->referral_code ?: null);
+        return self::displayCode($code ?: ($user->referral_code ?: null));
     }
 
     /**
@@ -56,17 +75,17 @@ class ReferralShareService
     {
         $code = MlmMember::where('user_id', $user->id)->value('member_code');
         if ($code) {
-            return $code;
+            return self::displayCode($code);
         }
 
         if (! FortuneBackOfficeAccount::is($user)) {
             $member = $this->enroll($user);
             if ($member?->member_code) {
-                return $member->member_code;
+                return self::displayCode($member->member_code);
             }
         }
 
-        return $user->referral_code ?: null;
+        return self::displayCode($user->referral_code ?: null);
     }
 
     /**
@@ -126,7 +145,9 @@ class ReferralShareService
     }
 
     /**
-     * สมาชิกเจ้าของรหัส (member_code หรือ users.referral_code รหัสเก่า) ไม่สนสถานะ
+     * สมาชิกเจ้าของรหัส (member_code / users.referral_code รหัสเก่า / รหัสแบบตัด "MLM" ที่แอปแสดง) ไม่สนสถานะ
+     *
+     * ลำดับ: ตรงตัวก่อนเสมอ (รหัสเดิมทุกตัวได้ผลเหมือนเดิม) → ค่อยลองเติมคำนำหน้า
      */
     private function memberFromCode(?string $code): ?MlmMember
     {
@@ -141,8 +162,12 @@ class ReferralShareService
         }
 
         $userId = User::where('referral_code', $code)->value('id');
+        $member = $userId ? MlmMember::where('user_id', $userId)->first() : null;
+        if ($member) {
+            return $member;
+        }
 
-        return $userId ? MlmMember::where('user_id', $userId)->first() : null;
+        return MlmMember::where('member_code', self::MEMBER_CODE_PREFIX.strtoupper($code))->first();
     }
 
     /**

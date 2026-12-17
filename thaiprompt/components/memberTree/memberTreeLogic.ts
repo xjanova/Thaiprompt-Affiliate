@@ -62,26 +62,49 @@ export interface RingMore {
  *
  * sizePx + minGapPx: จอมือถือเล็กกว่าเว็บ — วงหนึ่งวาดได้ไม่เกิน (ความยาวรอบวง ÷ minGapPx) จุด
  * จุดไม่ซ้อนกันและพื้นที่แตะไม่ทับกัน ที่เหลือรวมเข้าป้าย "+N"
+ * วงที่มีป้าย "+N" เว้นช่องบนวงไว้ให้ป้าย (labelPx) — ป้ายไม่บังจุด และแตะจุดได้ทุกจุด
  */
 export const layoutRings = (
   rings: TreeRing[],
   sizePx?: number,
-  minGapPx = 20
+  minGapPx = 20,
+  labelPx = 44
 ): { pins: RingPin[]; mores: RingMore[] } => {
   const pins: RingPin[] = [];
   const mores: RingMore[] = [];
   for (const ring of rings) {
     const r = ringRadiusPct(ring.level);
-    const fit = sizePx && sizePx > 0 ? Math.max(1, Math.floor((2 * Math.PI * (r / 100) * sizePx) / minGapPx)) : Infinity;
+    const offset = ring.level * 0.7;
+
+    if (!sizePx || sizePx <= 0) {
+      // ยังไม่รู้ขนาดจอ — วางแบบหน้าเว็บ
+      const n = ring.members.length;
+      ring.members.forEach((m, j) => {
+        const a = offset + (2 * Math.PI * j) / Math.max(n, 1);
+        pins.push({ ...m, x: 50 + r * Math.cos(a), y: 50 + r * Math.sin(a) });
+      });
+      if (ring.count > n) {
+        mores.push({ level: ring.level, n: ring.count - n, x: 50 + r * 0.72, y: 50 - r * 0.72 });
+      }
+      continue;
+    }
+
+    const radiusPx = (r / 100) * sizePx;
+    const circ = 2 * Math.PI * radiusPx;
+    const overflow = ring.count > ring.members.length || ring.members.length > Math.floor(circ / minGapPx);
+    const gapAngle = overflow ? Math.min(Math.PI, labelPx / radiusPx) : 0;
+    const fit = Math.max(1, Math.floor((circ - (overflow ? labelPx : 0)) / minGapPx));
     const members = ring.members.slice(0, fit);
     const n = members.length;
-    const offset = ring.level * 0.7;
     members.forEach((m, j) => {
-      const a = offset + (2 * Math.PI * j) / Math.max(n, 1);
+      const a = overflow
+        ? offset + gapAngle / 2 + ((2 * Math.PI - gapAngle) * (j + 0.5)) / n
+        : offset + (2 * Math.PI * j) / Math.max(n, 1);
       pins.push({ ...m, x: 50 + r * Math.cos(a), y: 50 + r * Math.sin(a) });
     });
     if (ring.count > n) {
-      mores.push({ level: ring.level, n: ring.count - n, x: 50 + r * 0.72, y: 50 - r * 0.72 });
+      // ป้ายอยู่กลางช่องที่เว้นไว้
+      mores.push({ level: ring.level, n: ring.count - n, x: 50 + r * Math.cos(offset), y: 50 + r * Math.sin(offset) });
     }
   }
   return { pins, mores };

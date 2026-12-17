@@ -107,9 +107,7 @@ export const MemberListPanel: React.FC<MemberListPanelProps> = ({
   const onChangeQ = (text: string) => {
     setQ(text);
     if (debounce.current) clearTimeout(debounce.current);
-    const term = text.trim();
-    // พิมพ์ 1 ตัวอักษรยังไม่ค้น (เซิร์ฟเวอร์กรองเมื่อ ≥ 2) — ลบจนว่างโหลดรายการเต็มกลับมา
-    if (term.length === 1) return;
+    // คำค้นสั้นกว่า 2 ตัวอักษร เซิร์ฟเวอร์ไม่กรอง = ได้รายการเต็ม (ตรงกับข้อความว่างของรายการเต็ม)
     debounce.current = setTimeout(() => load(filterRef.current, text, 1), 400);
   };
 

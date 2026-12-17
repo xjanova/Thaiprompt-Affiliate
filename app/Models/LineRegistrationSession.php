@@ -153,6 +153,15 @@ class LineRegistrationSession extends Model
                 $affiliateSponsor = self::findLegacyAffiliateSponsor($referralCode);
                 if ($affiliateSponsor) {
                     [$sponsorUserId, $sponsorMlmMemberId] = $affiliateSponsor;
+                } else {
+                    // (2026-12-18) ลิงก์ชวนเพื่อนจากแอปส่งรหัสแบบตัดคำนำหน้า "MLM" (ReferralShareService::displayCode)
+                    $member = MlmMember::where('member_code', \App\Services\ReferralShareService::MEMBER_CODE_PREFIX.strtoupper($referralCode))
+                        ->where('status', 'active')
+                        ->first();
+                    if ($member) {
+                        $sponsorMlmMemberId = $member->id;
+                        $sponsorUserId = $member->user_id;
+                    }
                 }
             }
         }
