@@ -176,6 +176,11 @@ class User extends Authenticatable
         if ($this->profile_picture) {
             $path = $this->profile_picture;
 
+            // บางบัญชีเก็บ URL เต็มไว้ใน profile_picture (สมัครด้วย LINE / Google / Facebook) → ใช้ได้เลย
+            if (preg_match('#^https?://#i', $path)) {
+                return $path;
+            }
+
             // Check if file exists
             if (file_exists(public_path($path))) {
                 // Add cache busting using file modification time
