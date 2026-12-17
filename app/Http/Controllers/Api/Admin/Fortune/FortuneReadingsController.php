@@ -546,6 +546,22 @@ class FortuneReadingsController extends Controller
             'reason' => 'nullable|string|max:500',
         ]);
 
+        // 🔒 บิลที่ลูกค้าจ่ายแล้วห้ามยกเลิกตรงนี้ — soft delete แล้วไม่คืนเงิน/ไม่ void ค่าคอมมิชชั่น/ไม่ปล่อย UPA
+        //    ต้องใช้ขั้นตอนคืนเงิน (FortuneBillingController) แทน เหมือนฝั่งเว็บแอดมิน
+        if ($reading->is_paid) {
+            return response()->json([
+                'success' => false,
+                'code' => 'READING_ALREADY_PAID',
+                'message' => 'บิลนี้ลูกค้าจ่ายเงินแล้ว ยกเลิกตรงนี้ไม่ได้ กรุณาใช้ขั้นตอนคืนเงิน',
+            ], 422);
+        }
+
+        // ปล่อยยอดทศนิยม (UPA) ที่จองไว้ให้บิลอื่นใช้ต่อ
+        $upa = $reading->uniquePaymentAmount;
+        if ($upa && $upa->status === 'reserved') {
+            $upa->cancel();
+        }
+
         $reading->delete(); // soft delete via SoftDeletes trait
 
         Log::info('FortuneReading: cancelled by admin', [

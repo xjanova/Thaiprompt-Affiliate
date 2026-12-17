@@ -296,6 +296,16 @@ class MlmGlobalSettingsSeeder extends Seeder
                 'sort_order' => 41,
             ],
             [
+                'key' => 'binary_flush_inactive_auto',
+                'value' => '0',
+                'type' => 'boolean',
+                'input_type' => 'toggle',
+                'group' => 'flush',
+                'description' => 'Daily auto flush of binary leg PV for inactive members (irreversible)',
+                'description_th' => 'ล้าง PV ขา binary ของสมาชิกที่ไม่รักษายอดอัตโนมัติทุกวัน 03:30 (ย้อนไม่ได้)',
+                'sort_order' => 41,
+            ],
+            [
                 'key' => 'binary_carry_forward_enabled',
                 'value' => '0',
                 'type' => 'boolean',

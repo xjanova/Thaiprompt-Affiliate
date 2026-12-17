@@ -230,6 +230,34 @@ class VendorStore extends Model
     }
 
     /**
+     * "ร้านปัจจุบัน" ของผู้ใช้ — ที่เดียวที่ตัดสินว่าผู้ใช้ที่มีหลายแถวร้านใช้ร้านไหน
+     *
+     * ไม่นับร้านที่ถูกลบ (soft delete) · หลายแถว = เอาแถวล่าสุด (id มากสุด) เสมอ
+     * (เดิม middleware ใช้ first() แบบไม่เรียง, onboarding ใช้แถวแรก, คำขอเปิดร้านใช้แถวล่าสุด → ได้คนละร้าน)
+     *
+     * @return \Illuminate\Database\Eloquent\Builder<self>
+     */
+    public static function currentQuery(User|int $user): \Illuminate\Database\Eloquent\Builder
+    {
+        $userId = $user instanceof User ? (int) $user->id : (int) $user;
+
+        return static::query()->where('user_id', $userId)->orderByDesc('id');
+    }
+
+    public static function currentFor(User|int $user): ?self
+    {
+        return static::currentQuery($user)->first();
+    }
+
+    /**
+     * ร้านยังรอทีมงานอนุมัติ (สมัครใหม่ / เปิดร้านจาก onboarding)
+     */
+    public function isPendingApproval(): bool
+    {
+        return $this->status === 'pending';
+    }
+
+    /**
      * ร้านถูกระงับ/ปิด/ปิดใช้งานอยู่หรือไม่ (เงื่อนไขเดียวกับ EnsureHasVendorStore — ใช้ทั้งเว็บและ API แอป)
      */
     public function isBlockedFromSelling(): bool

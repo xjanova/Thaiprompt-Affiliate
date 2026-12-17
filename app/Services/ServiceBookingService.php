@@ -823,13 +823,18 @@ class ServiceBookingService
      *
      * เรียกภายในธุรกรรมที่ล็อกแถวการจองแล้ว · คืนครั้งเดียว (payment_status เปลี่ยนเป็น refunded)
      */
-    public function refundPayment(ServiceBooking $booking): void
+    public function refundPayment(ServiceBooking $booking, float $deduction = 0): float
     {
-        if ($booking->payment_method !== 'wallet' || $booking->payment_status !== 'paid') {
-            return;
+        // 🔒 ทุกช่องทางที่จ่ายแล้ว (กระเป๋า / PromptPay / บัตร / TPIX) ต้องได้เงินคืน
+        //    ช่องทางนอกกระเป๋าคืนเป็นเครดิตเข้ากระเป๋า (ไม่ต้องย้อนเรียก gateway) · คืนครั้งเดียวด้วย payment_status
+        if ($booking->payment_status !== 'paid') {
+            return 0.0;
         }
 
-        $amount = round((float) ($booking->metadata['paid_amount'] ?? $booking->total_amount), 2);
+        $paid = round((float) ($booking->metadata['paid_amount'] ?? $booking->total_amount), 2);
+        // หักค่าปรับยกเลิก (ถ้ามี) ออกจากยอดคืน — ไม่เกินยอดที่จ่าย
+        $deducted = min(max(0.0, round($deduction, 2)), $paid);
+        $amount = round($paid - $deducted, 2);
 
         if ($amount > 0 && $booking->user) {
             $wallet = $this->walletService->getOrCreateWallet($booking->user);
@@ -842,12 +847,68 @@ class ServiceBookingService
                 [
                     'booking_id' => $booking->id,
                     'wallet_transaction_id' => $booking->metadata['wallet_transaction_id'] ?? null,
+                    'original_payment_method' => $booking->payment_method,
+                    'cancellation_fee_deducted' => $deducted,
                 ],
                 'refund'
             );
         }
 
         $booking->refund();
+
+        // 🔔 จ่ายผ่าน gateway (PromptPay / บัตร / TPIX ฯลฯ) → ระบบคืนเป็นเครดิตกระเป๋า ไม่ได้คืนเงินกลับช่องทางเดิม
+        //    (ยังไม่มี API คืนเงินจริงของ gateway) → บันทึกคำขอให้แอดมินรู้ เผื่อลูกค้าขอคืนช่องทางเดิม
+        if ($amount > 0 && ! in_array((string) $booking->payment_method, ['wallet', ''], true)) {
+            $this->recordGatewayRefundRequest($booking, $amount);
+        }
+
+        return $deducted;
+    }
+
+    /**
+     * จดว่าการจองนี้คืนเป็นเครดิตกระเป๋าแทนการคืนผ่าน gateway + แจ้งแอดมิน (หลัง commit · ล้มไม่กระทบการคืนเงิน)
+     */
+    protected function recordGatewayRefundRequest(ServiceBooking $booking, float $amount): void
+    {
+        $metadata = is_array($booking->metadata) ? $booking->metadata : [];
+        $metadata['gateway_refund'] = [
+            'status' => 'manual_required',
+            'refunded_as' => 'wallet_credit',
+            'amount' => $amount,
+            'payment_method' => $booking->payment_method,
+            'at' => now()->toIso8601String(),
+        ];
+        $booking->forceFill(['metadata' => $metadata])->save();
+
+        $bookingId = (int) $booking->id;
+        $bookingNumber = (string) $booking->booking_number;
+        $method = (string) $booking->payment_method;
+
+        DB::afterCommit(function () use ($bookingId, $bookingNumber, $method, $amount) {
+            try {
+                $admins = \App\Models\User::query()
+                    ->where(fn ($q) => $q->where('is_super_admin', true)->orWhereIn('role', ['admin', 'super_admin']))
+                    ->whereNull('blocked_at')
+                    ->limit(20)
+                    ->get();
+
+                foreach ($admins as $admin) {
+                    app(NotificationService::class)->create(
+                        $admin,
+                        'service_booking_gateway_refund',
+                        'คืนเงินการจอง #'.$bookingNumber.' เป็นเครดิตกระเป๋า',
+                        'การจอง #'.$bookingNumber.' ชำระผ่าน '.$method.' ถูกยกเลิก ระบบคืน '.number_format($amount, 2)
+                            .' บาทเข้ากระเป๋าลูกค้าแล้ว แต่ยังไม่ได้คืนเงินผ่านช่องทางเดิม — ถ้าลูกค้าขอคืนช่องทางเดิม ให้คืนที่ผู้ให้บริการชำระเงินและหักเครดิตกระเป๋าออก',
+                        ['booking_id' => $bookingId, 'amount' => $amount, 'payment_method' => $method],
+                        null,
+                        null,
+                        'high'
+                    );
+                }
+            } catch (\Throwable $e) {
+                Log::warning('ServiceBooking: notify admins of gateway refund failed', ['booking_id' => $bookingId, 'error' => $e->getMessage()]);
+            }
+        });
     }
 
     /**

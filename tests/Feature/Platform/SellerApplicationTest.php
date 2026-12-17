@@ -46,6 +46,12 @@ class SellerApplicationTest extends TestCase
         $this->actingAs($member, 'web')->post(route('user.seller-apply.store'), $this->form());
         $this->assertSame(1, VendorStore::where('user_id', $member->id)->count());
 
+        // อนุมัติแล้วใช้แพ็กเกจฟรี — ไม่มีแพ็กเกจฟรีในระบบ = ไม่ตั้ง subscription active (SellerApprovalKeepsAdminSettingsAuditTest)
+        \App\Models\VendorPackage::create([
+            'package_name' => 'Free', 'package_slug' => 'free', 'display_name' => 'ฟรี', 'price' => 0, 'setup_fee' => 0,
+            'currency' => 'THB', 'commission_rate' => 15, 'trial_days' => 0, 'sort_order' => 1, 'is_active' => true, 'features' => ['x'],
+        ]);
+
         $admin = User::factory()->create(['role' => 'admin']);
         $this->actingAs($admin, 'web')->get(route('admin.seller-applications.index'))
             ->assertOk()

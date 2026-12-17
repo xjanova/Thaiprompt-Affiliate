@@ -1063,7 +1063,7 @@ class FortuneStripeService
      *
      * @param  float|null  $amount  null = full refund, ระบุ = partial
      */
-    public function refundPayment(string $paymentIntentId, ?float $amount = null, ?string $reason = null): array
+    public function refundPayment(string $paymentIntentId, ?float $amount = null, ?string $reason = null, ?string $idempotencyKey = null): array
     {
         if (! $this->isEnabled()) {
             return ['success' => false, 'error' => 'Stripe ไม่เปิดใช้'];
@@ -1078,7 +1078,12 @@ class FortuneStripeService
                 $payload['metadata[admin_reason]'] = mb_substr($reason, 0, 500);
             }
 
+            // 🔒 Idempotency-Key: กดคืนเงินซ้ำ/retry หลังเน็ตหลุด Stripe ตอบ refund เดิม ไม่คืนเงินสองรอบ
+            //    ค่าเริ่มต้น = intent + ยอด + ชั่วโมงปัจจุบัน (คืนบางส่วนยอดเท่าเดิมต่างชั่วโมงถือเป็นรายการใหม่)
+            $idempotencyKey ??= 'fortune-refund-'.sha1($paymentIntentId.'|'.($amount === null ? 'full' : number_format($amount, 2, '.', '')).'|'.now()->format('YmdH'));
+
             $response = Http::withBasicAuth($this->settings->stripe_secret_key, '')
+                ->withHeaders(['Idempotency-Key' => $idempotencyKey])
                 ->asForm()
                 ->timeout(30)
                 ->post('https://api.stripe.com/v1/refunds', $payload);

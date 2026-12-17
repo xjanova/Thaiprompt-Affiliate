@@ -59,6 +59,19 @@ class LazadaConversionSyncService
      */
     public const SETTLED_STATUSES = ['settled', 'paid', 'settlement_done', 'payout_paid'];
 
+    /**
+     * สถานะที่แปลว่า "ลาซาด้ายกเลิก/คืนเงินออเดอร์ → ไม่จ่ายค่าคอมนี้ให้เรา (หรือดึงคืน)"
+     *
+     * ⚠️ เดาจากคำที่ marketplace ทั่วไปใช้เหมือน SETTLED_STATUSES → ย้อนเงินเฉพาะเมื่อยืนยัน mapping แล้วเท่านั้น
+     */
+    public const REVERSED_STATUSES = [
+        'cancelled', 'canceled', 'cancel', 'refunded', 'refund', 'returned', 'invalid', 'rejected',
+        'void', 'voided', 'reversed', 'chargeback', 'fraud',
+    ];
+
+    /** ที่มาของรายการหักกระเป๋า/หนี้ เมื่อดึงค่าคอมที่จ่ายแล้วคืน (อ้างอิง marketplace_commissions.id) */
+    public const REVERSAL_SOURCE = 'MarketplaceCommissionReversal';
+
     /** ธงใน mlm_global_settings ที่คนต้องเปิดเองหลังยืนยันชื่อฟิลด์จริงแล้ว (default = ปิด) */
     public const MAPPING_VERIFIED_KEY = 'lazada_conversion_mapping_verified';
 
@@ -229,6 +242,7 @@ class LazadaConversionSyncService
             'attributed' => 0,  // ระบุตัวผู้แนะนำได้
             'approved' => 0,    // ผ่านด่านตรวจ → อนุมัติค่าคอม
             'pending' => 0,     // ค้างรอคนตรวจ
+            'reversed' => 0,    // แถวค่าคอมที่ถูกยกเลิก/ดึงคืน เพราะลาซาด้ายกเลิกออเดอร์
             'failed' => 0,      // แถวที่ประมวลผลไม่ได้
             'errors' => [],
         ];
@@ -245,7 +259,7 @@ class LazadaConversionSyncService
         $total['month'] = 'รวมทุกเดือน';
 
         foreach ($summaries as $s) {
-            foreach (['fetched', 'stored', 'updated', 'attributed', 'approved', 'pending', 'failed'] as $k) {
+            foreach (['fetched', 'stored', 'updated', 'attributed', 'approved', 'pending', 'reversed', 'failed'] as $k) {
                 $total[$k] += (int) ($s[$k] ?? 0);
             }
             $total['errors'] = array_merge($total['errors'], (array) ($s['errors'] ?? []));
@@ -819,6 +833,14 @@ class LazadaConversionSyncService
                 $summary['stored']++;
             }
 
+            // 🧾 audit: ลาซาด้ายกเลิก/คืนเงินออเดอร์ → ค่าคอมที่จ่ายแล้วต้องดึงคืน ที่อนุมัติแล้วต้องยกเลิก
+            //    (เดิม approved/paid ถูก "ล็อก" ไว้ตลอด → จ่ายค่าคอมทั้งที่ลาซาด้าไม่จ่ายให้เรา)
+            //    ย้อนเงินได้เฉพาะเมื่อยืนยัน mapping แล้ว — อ่านรายงานไม่เป็น = ห้ามตัดสินทั้งทางจ่ายและทางดึงคืน
+            if ($this->isMappingVerified() && $this->isReversedStatus($mapped['status'])) {
+                $summary['reversed'] = (int) ($summary['reversed'] ?? 0) + $this->reverseCancelledOrder($order, (string) $mapped['status']);
+                $order->refresh();
+            }
+
             // ผูกคลิกกับออเดอร์ (ทำได้แม้ยัง pending — เป็นแค่ร่องรอย ไม่ใช่การจ่ายเงิน)
             if ($attribution['click_id']) {
                 MarketplaceLinkClick::where('id', $attribution['click_id'])
@@ -903,5 +925,146 @@ class LazadaConversionSyncService
                     .' | สถานะจากลาซาด้า: '.(string) $mapped['status'],
             ]
         );
+    }
+
+    /** สถานะจากลาซาด้าแปลว่ายกเลิก/คืนเงินหรือไม่ */
+    public function isReversedStatus(?string $status): bool
+    {
+        return $status !== null && in_array($status, self::REVERSED_STATUSES, true);
+    }
+
+    /**
+     * ลาซาด้ายกเลิก/คืนเงินออเดอร์ → ย้อนค่าคอมทุกแถวของออเดอร์ (เรียกซ้ำได้ ไม่ดึงซ้ำ)
+     *
+     * - pending / approved → cancelled (ยังไม่มีเงินออก)
+     * - paid → หักกระเป๋าผู้รับเท่าที่มี (ไม่ให้ติดลบ) ส่วนที่ขาดเป็นหนี้ (WalletDebt) รอหักจากรายได้ถัดไป แล้ว cancelled
+     *   (payCommission เครดิตเข้ากระเป๋าตรงๆ ไม่ได้หักกระเป๋าแพลตฟอร์ม → ไม่มีกระเป๋าแพลตฟอร์มให้คืน)
+     * - ออเดอร์ → commission_status = cancelled · ตัวเลขเงินในออเดอร์/แถวค่าคอมไม่ถูกแก้ (เป็นหลักฐาน)
+     * - กันซ้ำ: ล็อกแถวแล้วเช็กสถานะ (cancelled แล้ว = ข้าม) + เช็กว่ามีรายการหัก/หนี้ของแถวนี้แล้วหรือยัง
+     *
+     * เรียกภายในธุรกรรมของ processRow
+     *
+     * @return int จำนวนแถวค่าคอมที่ถูกยกเลิก/ดึงคืนรอบนี้
+     */
+    public function reverseCancelledOrder(MarketplaceOrder $order, string $lazadaStatus): int
+    {
+        return DB::transaction(function () use ($order, $lazadaStatus) {
+            $locked = MarketplaceOrder::whereKey($order->id)->lockForUpdate()->first();
+            if (! $locked) {
+                return 0;
+            }
+
+            $reason = "ลาซาด้าแจ้งสถานะ '{$lazadaStatus}' (ยกเลิก/คืนเงิน) — ออเดอร์ {$locked->external_order_id}";
+            $rows = MarketplaceCommission::where('order_id', $locked->id)
+                ->whereIn('status', ['pending', 'approved', 'paid'])
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            $count = 0;
+            foreach ($rows as $commission) {
+                $wasPaid = $commission->status === 'paid';
+                $clawed = $wasPaid ? $this->clawBackPaidCommission($commission, $reason) : null;
+
+                $commission->forceFill([
+                    'status' => 'cancelled',
+                    'rejected_at' => Carbon::now(),
+                    'rejected_reason' => mb_substr($reason, 0, 1000),
+                    'notes' => trim((string) $commission->notes.' | '.($wasPaid
+                        ? 'ดึงค่าคอมคืน '.number_format((float) $clawed['amount'], 2)
+                            .' (หักกระเป๋า '.number_format((float) $clawed['deducted'], 2)
+                            .', เป็นหนี้ '.number_format((float) $clawed['debt'], 2).')'
+                        : 'ยกเลิกก่อนจ่าย').' — '.$reason),
+                ])->save();
+                $count++;
+            }
+
+            if ((string) $locked->commission_status !== 'cancelled') {
+                $locked->forceFill(['commission_status' => 'cancelled'])->save();
+            }
+
+            if ($count > 0) {
+                Log::warning('lazada conversion: ออเดอร์ถูกยกเลิกจากลาซาด้า — ย้อนค่าคอมแล้ว', [
+                    'marketplace_order_id' => $locked->id,
+                    'external_order_id' => $locked->external_order_id,
+                    'lazada_status' => $lazadaStatus,
+                    'commissions' => $count,
+                ]);
+            }
+
+            return $count;
+        });
+    }
+
+    /**
+     * ดึงค่าคอมที่จ่ายเข้ากระเป๋าแล้วคืน: หักเท่าที่มี ส่วนที่ขาดเป็นหนี้
+     *
+     * @return array{amount: float, deducted: float, debt: float, debt_id: ?int}
+     */
+    protected function clawBackPaidCommission(MarketplaceCommission $commission, string $reason): array
+    {
+        $amount = round((float) $commission->net_commission, 2);
+        $out = ['amount' => $amount, 'deducted' => 0.0, 'debt' => 0.0, 'debt_id' => null];
+        if ($amount <= 0 || ! $commission->user_id) {
+            return $out;
+        }
+
+        // กันซ้ำ (เช่น สถานะแถวกลับเป็น paid ด้วยมือหลังเคยดึงคืน) — เคยหักหรือสร้างหนี้ของแถวนี้แล้ว = ไม่ทำซ้ำ
+        $alreadyDeducted = \App\Models\WalletTransaction::where('reference_type', self::REVERSAL_SOURCE)
+            ->where('reference_id', $commission->id)
+            ->exists();
+        $alreadyDebt = \App\Models\WalletDebt::where('source_type', self::REVERSAL_SOURCE)
+            ->where('source_id', $commission->id)
+            ->exists();
+        if ($alreadyDeducted || $alreadyDebt) {
+            return $out;
+        }
+
+        $user = \App\Models\User::withTrashed()->find($commission->user_id);
+        if (! $user) {
+            return $out;
+        }
+
+        $walletService = app(\App\Services\WalletService::class);
+        $wallet = $walletService->getOrCreateWallet($user);
+        if ($wallet->isActive()) {
+            $take = round(min(max(0.0, (float) $wallet->fresh()->balance), $amount), 2);
+            if ($take > 0) {
+                try {
+                    $walletService->deductForService(
+                        $wallet,
+                        $take,
+                        'ดึงค่าคอมมิชชัน Lazada คืน (ออเดอร์ถูกยกเลิก) #'.$commission->id,
+                        self::REVERSAL_SOURCE,
+                        (int) $commission->id,
+                        ['marketplace_commission_id' => $commission->id, 'order_id' => $commission->order_id]
+                    );
+                    $out['deducted'] = $take;
+                } catch (\Throwable $e) {
+                    Log::warning('lazada conversion: หักกระเป๋าไม่สำเร็จ — แปลงเป็นหนี้ทั้งก้อน', [
+                        'marketplace_commission_id' => $commission->id,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            }
+        }
+
+        $debt = round($amount - $out['deducted'], 2);
+        if ($debt > 0) {
+            $row = \App\Models\WalletDebt::createDebt(
+                (int) $commission->user_id,
+                $debt,
+                self::REVERSAL_SOURCE,
+                (int) $commission->id,
+                mb_substr('ดึงค่าคอมมิชชัน Lazada คืน — '.$reason, 0, 1000),
+                null,
+                1,
+                ['marketplace_commission_id' => $commission->id, 'order_id' => $commission->order_id, 'partial_deducted' => $out['deducted']]
+            );
+            $out['debt'] = $debt;
+            $out['debt_id'] = $row->id;
+        }
+
+        return $out;
     }
 }

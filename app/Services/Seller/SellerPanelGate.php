@@ -38,7 +38,7 @@ class SellerPanelGate
         }
 
         $isAdmin = (bool) $user->is_super_admin || in_array($user->role, ['admin', 'super_admin'], true);
-        $store = VendorStore::where('user_id', $user->id)->orderBy('id')->first();
+        $store = VendorStore::currentFor($user);
 
         // 1) ต้องเป็นผู้ขาย (เว็บ: role:seller,super_admin — แอดมินผ่านเสมอ)
         if (! $isAdmin && $user->role !== 'seller') {
@@ -68,6 +68,11 @@ class SellerPanelGate
         // 3) ต้องมีร้าน (เว็บ: EnsureHasVendorStore → onboarding)
         if (! $store) {
             return $this->deny(403, 'NOT_A_SELLER', 'ยังไม่ได้ตั้งค่าร้านค้า กรุณาตั้งค่าร้านบนเว็บไซต์ก่อน', ['web_path' => '/seller/onboarding']);
+        }
+
+        // 4a) ร้านใหม่รอทีมงานอนุมัติ (เว็บ: EnsureHasVendorStore → หน้ารออนุมัติ)
+        if ($store->isPendingApproval()) {
+            return $this->deny(403, 'STORE_PENDING', 'ร้านค้าของคุณกำลังรอทีมงานอนุมัติ', ['application_state' => 'pending']);
         }
 
         // 4) ร้านถูกระงับ/ปิด (SELLER-20)
