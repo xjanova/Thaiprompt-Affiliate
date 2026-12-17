@@ -55,9 +55,13 @@ class FreshMarketAiChatReplyTest extends TestCase
 
     private function makeSettings(array $overrides = []): void
     {
+        // โทเคน LINE เป็นฟิลด์ที่ห้าม mass-assign (create() จะทิ้งค่าไปเงียบๆ) → ต้องตั้งผ่าน setLineCredentials()
+        $accessToken = $overrides['line_channel_access_token'] ?? null;
+        unset($overrides['line_channel_access_token']);
+
         FreshMarketSetting::query()->delete();
         FreshMarketSetting::clearCache();
-        FreshMarketSetting::create(array_merge([
+        $settings = FreshMarketSetting::create(array_merge([
             'brand_name' => 'ตลาดสดทดสอบ',
             'ai_provider' => 'groq',
             'ai_model' => 'llama-3.3-70b-versatile',
@@ -69,6 +73,11 @@ class FreshMarketAiChatReplyTest extends TestCase
             'cashback_enabled' => false,
             'mlm_commission_enabled' => false,
         ], $overrides));
+
+        if ($accessToken !== null) {
+            $settings->setLineCredentials(null, $accessToken);
+        }
+
         FreshMarketSetting::clearCache();
     }
 
