@@ -334,7 +334,7 @@ class NovaTaladsodPagesTest extends TestCase
 
         return $cart->checkout($this->buyer, $this->shop->id, [
             'delivery_type' => 'pickup',
-            'payment_method' => 'cod',
+            'payment_method' => 'wallet',
             'channel' => 'web',
         ]);
     }

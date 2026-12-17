@@ -12,8 +12,8 @@ use Tests\TestCase;
 /**
  * หน้าร้านในแอป (GET /api/v1/mobile/stores/{id}) — ป้าย "เก็บเงินปลายทาง" ต้องตรงกับที่หน้าชำระเงินมีให้เลือกจริง
  *
- * cod_available = ส่งด้วยไรเดอร์ได้ + แอดมินเปิด rider.allow_cod + วงเงิน COD > 0
- * (เดิมดูแค่ส่งด้วยไรเดอร์ได้ → หน้าร้านโฆษณา COD แต่ checkout ไม่มีให้เลือกเพราะ rider.allow_cod ปิดเป็นค่าเริ่มต้น)
+ * 🚫 (2026-12-17) ยกเลิกเก็บเงินปลายทางทุกช่องทาง → cod_available = false เสมอ (คงคีย์ไว้ให้แอปรุ่นเก่า)
+ * แม้ค่าเก่า rider.allow_cod ยังเปิดค้างอยู่ก็ไม่โฆษณา COD
  */
 #[Group('shop')]
 class StoreDetailCodTest extends TestCase
@@ -32,7 +32,7 @@ class StoreDetailCodTest extends TestCase
             ->assertJsonPath('data.cod_available', false);
     }
 
-    public function test_cod_badge_shown_only_when_admin_allows_rider_cod_with_a_limit(): void
+    public function test_cod_badge_stays_hidden_even_when_legacy_rider_cod_setting_is_on(): void
     {
         Setting::set('rider.allow_cod', '1', 'boolean', 'rider');
         [, $store] = $this->makeSellerWithStore(['rider_delivery_enabled' => true]);
@@ -41,9 +41,10 @@ class StoreDetailCodTest extends TestCase
 
         $this->getJson("/api/v1/mobile/stores/{$store->id}")
             ->assertOk()
-            ->assertJsonPath('data.cod_available', true);
+            ->assertJsonPath('data.rider_delivery', true)
+            ->assertJsonPath('data.cod_available', false);
 
-        // ร้านไม่ส่งด้วยไรเดอร์ = ไม่มี COD (COD มีเฉพาะงานไรเดอร์)
+        // ร้านไม่ส่งด้วยไรเดอร์ = ไม่มี COD
         $this->getJson("/api/v1/mobile/stores/{$noRider->id}")
             ->assertOk()
             ->assertJsonPath('data.cod_available', false);

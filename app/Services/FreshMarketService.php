@@ -27,6 +27,7 @@ use App\Services\Ekyc\EkycGate;
 use App\Services\Marketplace\MarketTimeouts;
 use App\Services\Pricing\PricingEngine;
 use App\Services\Rider\HandoverService;
+use App\Support\Shop\PaymentMethod;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -451,7 +452,7 @@ class FreshMarketService
      * คำนวณค่าส่งไรเดอร์จากร้าน → ตำแหน่งผู้ซื้อ (คำนวณฝั่งเซิร์ฟเวอร์เท่านั้น)
      *
      * ไรเดอร์รอบ 2: total_fee = ค่าส่งเต็ม · fee/buyer_fee = ที่ผู้ซื้อจ่าย (ร้านเลือกส่งฟรีได้)
-     * + ระยะตามถนน (distance_source, route_polyline) + โบนัสที่ร้านเติม + cod (ปิดเมื่อ rider.allow_cod = false)
+     * + ระยะตามถนน (distance_source, route_polyline) + โบนัสที่ร้านเติม + cod (ปิดเสมอ — ยกเลิกเก็บเงินปลายทาง 2026-12-17)
      *
      * ส่งยอดสินค้า ($itemsSubtotal) มาด้วย → จำกัดค่าส่งที่ร้านออก + โบนัส ไม่ให้เกินรายได้ร้าน (ยอด − GP) ของออเดอร์นั้น (C1)
      * ลดค่าส่งที่ออกให้ก่อน (ผู้ซื้อจ่ายส่วนที่เหลือ → subsidy_capped) แล้วลดโบนัส (bonus_capped)
@@ -467,7 +468,6 @@ class FreshMarketService
         $maxKm = (float) Setting::get('rider.max_distance_km', 15);
         $listing->loadMissing('seller');
         $calculator = app(DeliveryFeeCalculator::class);
-        $allowCod = $calculator->boolSetting('rider.allow_cod');
         $result = [
             'available' => false,
             'code' => null,
@@ -490,9 +490,10 @@ class FreshMarketService
             'free_delivery' => DeliveryFeeCalculator::storeFreeDelivery($listing->seller),
             'subsidy_capped' => false,
             'bonus_capped' => false,
+            // 🚫 (2026-12-17) ยกเลิกเก็บเงินปลายทาง — คงคีย์ไว้ให้แอปรุ่นเก่า (available = false เสมอ)
             'cod' => [
                 'available' => false,
-                'reason' => $allowCod ? 'เก็บเงินปลายทางใช้ได้เมื่อส่งด้วยไรเดอร์' : \App\Services\Shop\ShopCartService::COD_PREPAID_REASON,
+                'reason' => PaymentMethod::COD_DISABLED_MESSAGE,
             ],
         ];
 
@@ -558,13 +559,6 @@ class FreshMarketService
         }
 
         $result['available'] = true;
-
-        // เก็บเงินปลายทางกับไรเดอร์: ปิดเมื่อ rider.allow_cod = false (ต้องจ่ายก่อน) หรือตลาดสดปิด COD
-        if ($allowCod && $this->settings()->cod_enabled) {
-            $result['cod'] = ['available' => true, 'reason' => null];
-        } elseif ($allowCod) {
-            $result['cod'] = ['available' => false, 'reason' => 'ขณะนี้ปิดรับเก็บเงินปลายทาง'];
-        }
 
         return $result;
     }
@@ -632,18 +626,14 @@ class FreshMarketService
     }
 
     /**
-     * วิธีชำระเริ่มต้นตามวิธีรับของ (ช่องทางที่ไม่ได้ให้ผู้ซื้อเลือก เช่น LINE ใช้ cod เป็นค่าเริ่มต้น)
+     * วิธีชำระเริ่มต้นเมื่อผู้ซื้อไม่ได้เลือก (เช่น LINE / ฟอร์มเว็บรุ่นเก่า)
      *
-     * ไรเดอร์รอบ 2 (state-review F5): ส่งด้วยไรเดอร์ต้องจ่ายก่อนเมื่อ rider.allow_cod = false
-     * → ค่าเริ่มต้นเป็น wallet (เงินพักไว้จนส่งมอบ) ไม่ใช่ cod ที่สั่งไม่ผ่านอยู่แล้ว
+     * 🚫 (2026-12-17) ยกเลิกเก็บเงินปลายทางทุกช่องทาง → ค่าเริ่มต้นเป็น wallet เสมอ ไม่ว่ารับเองหรือส่งด้วยไรเดอร์
+     *    (ช่องทางเก่าที่ยังส่ง 'cod' มาเป็นค่าเริ่มต้นก็ได้ wallet — ผู้ซื้อต้องเติมเงินเข้ากระเป๋าก่อนสั่ง)
      */
     public function defaultPaymentFor(string $deliveryType, ?string $preferredDefault): ?string
     {
-        if ($deliveryType === 'rider' && ! app(DeliveryFeeCalculator::class)->boolSetting('rider.allow_cod')) {
-            return 'wallet';
-        }
-
-        return $preferredDefault;
+        return 'wallet';
     }
 
     // ╔══════════════════════════════════════════╗
@@ -653,7 +643,9 @@ class FreshMarketService
     /**
      * วิธีชำระเงินที่เปิดอยู่
      *
-     * @return array<int, string> wallet | cod
+     * 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางแล้ว — ไม่อ่าน fresh_market cod_enabled อีก (คอลัมน์คงไว้เฉย ๆ)
+     *
+     * @return array<int, string> wallet
      */
     public function availablePaymentMethods(): array
     {
@@ -661,10 +653,6 @@ class FreshMarketService
 
         if ($this->settings()->escrow_enabled) {
             $methods[] = 'wallet';
-        }
-
-        if ($this->settings()->cod_enabled) {
-            $methods[] = 'cod';
         }
 
         return $methods;
@@ -680,6 +668,11 @@ class FreshMarketService
      */
     public function resolvePaymentMethod(?string $requested, ?string $preferredDefault = null): string
     {
+        // 🚫 (2026-12-17) ปฏิเสธเก็บเงินปลายทางชัด ๆ ก่อนเช็คอื่น — ให้ผู้ซื้อรู้ว่าต้องเติมเงินเข้ากระเป๋า
+        if ($requested !== null && PaymentMethod::isCod($requested)) {
+            throw FreshMarketException::make('COD_NOT_AVAILABLE', PaymentMethod::COD_DISABLED_MESSAGE, 422);
+        }
+
         $available = $this->availablePaymentMethods();
 
         if (empty($available)) {
@@ -695,7 +688,7 @@ class FreshMarketService
         if ($requested === 'transfer') {
             throw FreshMarketException::make(
                 'PAYMENT_METHOD_DISABLED',
-                'ยังไม่รองรับการโอนเงิน กรุณาเลือกชำระผ่าน Wallet หรือเก็บเงินปลายทาง',
+                'ยังไม่รองรับการโอนเงิน กรุณาเติมเงินเข้ากระเป๋าแล้วชำระผ่าน Wallet',
                 422
             );
         }
@@ -799,7 +792,7 @@ class FreshMarketService
             throw FreshMarketException::make('INVALID_DELIVERY_TYPE', 'รองรับเฉพาะรับเองหรือส่งด้วยไรเดอร์', 422);
         }
 
-        // ไรเดอร์รอบ 2 (F5): ช่องทางที่ตั้งค่าเริ่มต้นเป็น cod (LINE/เว็บ) + ส่งด้วยไรเดอร์ → ใช้ wallet แทน (ต้องจ่ายก่อน)
+        // 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทาง — ไม่ได้เลือกวิธีจ่ายมา = wallet เสมอ · ส่ง cod มา = ปฏิเสธ
         $paymentMethod = $this->resolvePaymentMethod(
             $data['payment_method'] ?? null,
             $this->defaultPaymentFor($deliveryType, $data['default_payment_method'] ?? null)
@@ -834,17 +827,8 @@ class FreshMarketService
 
         $listing->setRelation('seller', $seller);
 
-        // ร้านค้างค่า GP เกินเพดาน → ไม่รับเก็บเงินปลายทางชั่วคราว (จ่ายผ่าน wallet แล้วระบบหักหนี้ให้อัตโนมัติ)
-        if ($paymentMethod === 'cod'
-            && $seller->outstandingGpDebt() > (float) Setting::get('fresh_market.max_seller_gp_debt', 500)) {
-            throw FreshMarketException::make('PAYMENT_METHOD_DISABLED', 'ร้านนี้รับเฉพาะชำระผ่าน Wallet ชั่วคราว', 422);
-        }
-
-        // ไรเดอร์รอบ 2: ส่งด้วยไรเดอร์ต้องจ่ายก่อน (เงินพักไว้จนส่งมอบ) เว้นแต่แอดมินเปิด rider.allow_cod
-        if ($paymentMethod === 'cod' && $deliveryType === 'rider'
-            && ! app(DeliveryFeeCalculator::class)->boolSetting('rider.allow_cod')) {
-            throw FreshMarketException::make('COD_NOT_AVAILABLE', 'ส่งด้วยไรเดอร์ต้องชำระก่อน เงินพักไว้ปลอดภัยจนคุณได้รับของ', 422);
-        }
+        // 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทาง: ด่านเดียวคือ resolvePaymentMethod ด้านบน (ปฏิเสธ cod ทุกกรณี)
+        //    โค้ด cod ด้านล่างคงไว้เพื่อความเข้ากันได้กับออเดอร์เก่า — ไม่มีทางมาถึงจากคำขอจริงแล้ว
 
         $deliveryFee = 0.0;
         $distance = null;
@@ -996,23 +980,6 @@ class FreshMarketService
                     'rider_bonus_amount' => round((float) $capped['shop_bonus'], 2),
                     'delivery_subsidy_amount' => round((float) $capped['shop_subsidy'], 2),
                 ];
-            }
-
-            // COD ส่งด้วยไรเดอร์: ยอดที่ไรเดอร์ต้องเก็บต้องไม่เกินวงเงิน COD ต่องาน
-            // (ตรวจตั้งแต่ตอนสั่ง — ไม่งั้นร้านเตรียมของเสร็จแล้วเรียกไรเดอร์ไม่ได้ ออเดอร์ค้างที่ READY)
-            if ($paymentMethod === 'cod' && $deliveryType === 'rider') {
-                $codLimit = app(DeliveryFeeCalculator::class)->maxCodAmount();
-                $codTotal = round($totalAmount + $deliveryFee, 2);
-
-                if ($codTotal > $codLimit) {
-                    throw FreshMarketException::make(
-                        'COD_NOT_AVAILABLE',
-                        $codLimit > 0
-                            ? 'ยอดรวม '.number_format($codTotal, 2).' บาท เกินวงเงินเก็บเงินปลายทาง '.number_format($codLimit, 2).' บาท กรุณาชำระผ่าน Wallet หรือลดจำนวนสินค้า'
-                            : 'ขณะนี้ปิดรับเก็บเงินปลายทางสำหรับการส่งด้วยไรเดอร์ กรุณาชำระผ่าน Wallet',
-                        422
-                    );
-                }
             }
 
             // อัตรา GP ของออเดอร์: ทุกรายการอัตราเดียวกัน = อัตรานั้น, ต่างกัน = อัตราเฉลี่ยถ่วงน้ำหนัก

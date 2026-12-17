@@ -3,7 +3,7 @@
  *
  * - รับของ: ไรเดอร์ส่ง (ปักหมุดด้วย GPS / ที่อยู่ที่บันทึกไว้ / แตะแผนที่) หรือ นัดรับที่ร้าน
  * - ค่าส่งไรเดอร์: GET /cart/quote ทุกครั้งที่หมุดเปลี่ยน (หน่วง 500ms) · นอกระยะ → เสนอนัดรับแทน
- * - จ่าย: กระเป๋าเงิน / เก็บเงินปลายทาง (ตาม config ของระบบ)
+ * - จ่าย: กระเป๋าเงินเท่านั้น (🚫 2026-12-17 ยกเลิกเก็บเงินปลายทาง — ยอดไม่พอให้เติมเงินเข้ากระเป๋าก่อน)
  *         · 🪙 เหรียญ TPIX (config.tpix.enabled + รู้ราคา) → ได้ใบเสนอยอด แล้วไปหน้า /tpix-pay/{reference}
  *           ได้เหรียญแล้ว server เติมเข้ากระเป๋าแล้วสั่งด้วยกระเป๋าเงินให้ (escrow เหมือนจ่ายด้วยกระเป๋า)
  * - ไรเดอร์ส่ง: ต้องได้ค่าส่ง (quote ready + ส่งได้) ก่อนถึงสั่งได้ — คำนวณไม่สำเร็จ = ปุ่มกลายเป็น "คำนวณค่าส่งใหม่"
@@ -242,7 +242,7 @@ export default function TaladsodCheckoutScreen() {
     if (!config || defaultsAppliedRef.current) return;
     defaultsAppliedRef.current = true;
     setDeliveryType(config.rider_enabled ? 'rider' : 'pickup');
-    setPayment(config.payment_methods.includes('wallet') ? 'wallet' : config.payment_methods[0] || 'cod');
+    setPayment('wallet');
   }, [config]);
 
   useEffect(() => {
@@ -332,22 +332,20 @@ export default function TaladsodCheckoutScreen() {
   const readyQuote = deliveryType === 'rider' && quote.state === 'ready' && quote.quote.available ? quote.quote : null;
   // ค่าส่งที่ผู้ซื้อจ่ายจริง (ร้านออกค่าส่งให้ = 0) — server คิดเองอีกครั้งตอนสั่ง
   const fee = readyQuote ? readyQuote.buyer_fee : 0;
-  /** ส่งด้วยไรเดอร์แต่ server บอกว่าเก็บเงินปลายทางไม่ได้ (ต้องชำระก่อน เงินพักไว้) */
-  const codBlockedReason =
-    deliveryType === 'rider' && readyQuote?.cod && !readyQuote.cod.available
-      ? readyQuote.cod.reason || 'ส่งด้วยไรเดอร์ต้องชำระก่อน เงินพักไว้ปลอดภัยจนคุณได้รับของ'
-      : null;
   const lockRiderId = deliveryType === 'rider' && preferredRiderId ? preferredRiderId : null;
 
+  // 🚫 ไม่มีเก็บเงินปลายทางแล้ว — ค่าเก่าที่ค้างอยู่ → กลับไปกระเป๋าเงิน
   useEffect(() => {
-    if (codBlockedReason && payment === 'cod') setPayment('wallet');
-  }, [codBlockedReason, payment]);
+    if (payment === 'cod') setPayment('wallet');
+  }, [payment]);
   /** ไรเดอร์ส่งแต่ยังไม่รู้ค่าส่ง → ยอดรวมบนจอยังไม่รวมค่าส่ง (ห้ามใช้ยืนยันตัดเงิน) */
   const feePending = deliveryType === 'rider' && !(quote.state === 'ready' && quote.quote.available);
   const quoteFailed = deliveryType === 'rider' && !!pin && quote.state === 'error';
   const quotePending = deliveryType === 'rider' && !!pin && (quote.state === 'loading' || quote.state === 'idle');
   const total = Math.round((subtotal + fee) * 100) / 100;
-  const methods: FmPaymentMethod[] = config?.payment_methods.length ? config.payment_methods : ['wallet', 'cod'];
+  // 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทาง — ตัด cod ทิ้งแม้ server รุ่นเก่ายังส่งมา (server รุ่นใหม่ปฏิเสธ cod อยู่แล้ว)
+  const serverMethods = (config?.payment_methods ?? []).filter((m) => m !== 'cod');
+  const methods: FmPaymentMethod[] = serverMethods.length ? serverMethods : ['wallet'];
 
   // 🪙 เหรียญ TPIX: server เปิดรับ + รู้ราคาสด · ยอดเกินเพดาน = ซ่อนตัวเลือก (server ตรวจซ้ำเสมอ)
   const { spot: tpixSpot } = useTpixSpot(isAuthenticated);
@@ -396,7 +394,6 @@ export default function TaladsodCheckoutScreen() {
       if (!tpixOn) return 'ตอนนี้ยังจ่ายด้วยเหรียญ TPIX ไม่ได้ เลือกวิธีอื่นก่อนนะ';
       if (tpixOverCap) return `จ่ายด้วยเหรียญ TPIX ได้ไม่เกิน ${formatBaht(tpixMax ?? 0)} ต่อรายการ`;
     } else if (!methods.includes(payment)) return 'เลือกวิธีชำระเงินก่อนนะ';
-    if (payment === 'cod' && codBlockedReason) return codBlockedReason;
     if (deliveryType === 'rider') {
       if (!pin) return 'ปักหมุดจุดส่งก่อนนะ';
       if (addressText.trim().length < ADDRESS_MIN) {
@@ -471,13 +468,16 @@ export default function TaladsodCheckoutScreen() {
       case 'INSUFFICIENT_BALANCE':
         Alert.alert('ยอดในกระเป๋าไม่พอ', message, [
           { text: 'ไว้ก่อน', style: 'cancel' },
-          // ส่งด้วยไรเดอร์ต้องจ่ายก่อน → ไม่เสนอทางเลือกจ่ายปลายทางที่ใช้ไม่ได้ (U9)
-          ...(methods.includes('cod') && !codBlockedReason ? [{ text: 'จ่ายปลายทางแทน', onPress: () => setPayment('cod') }] : []),
           { text: 'เติมเงิน', onPress: () => router.push('/wallet-topup' as never) },
         ]);
         return;
       case 'COD_NOT_AVAILABLE':
-        Alert.alert('ยังเก็บเงินปลายทางไม่ได้', message, [{ text: 'จ่ายด้วยกระเป๋าเงิน', onPress: () => setPayment('wallet') }]);
+        // ไม่มีเก็บเงินปลายทางแล้ว → ให้เติมเงินเข้ากระเป๋าแล้วจ่ายด้วยกระเป๋าเงิน
+        setPayment('wallet');
+        Alert.alert('ไม่รับชำระเงินปลายทาง', message, [
+          { text: 'ไว้ก่อน', style: 'cancel' },
+          { text: 'เติมเงิน', onPress: () => router.push('/wallet-topup' as never) },
+        ]);
         return;
       case 'RIDER_LOCK_NOT_ALLOWED':
         // สิทธิ์ล็อกเรียกเปลี่ยนไปแล้ว → กลับไปจับคู่อัตโนมัติ ให้ผู้ซื้อกดสั่งใหม่เอง
@@ -929,31 +929,18 @@ export default function TaladsodCheckoutScreen() {
               </Notice>
             )}
             <View style={[styles.choiceRow, styles.gapTop]}>
-              {methods.map((m) => {
-                const blocked = m === 'cod' && !!codBlockedReason;
-                return (
-                  <ChoiceTile
-                    key={m}
-                    icon={m === 'wallet' ? 'wallet' : 'money'}
-                    title={m === 'wallet' ? 'กระเป๋าเงิน' : deliveryType === 'rider' ? 'เงินสดปลายทาง' : 'จ่ายสดที่ร้าน'}
-                    caption={
-                      blocked
-                        ? 'ใช้ไม่ได้กับไรเดอร์ส่ง'
-                        : m === 'wallet'
-                          ? deliveryType === 'rider'
-                            ? 'เงินพักไว้จนได้รับของ'
-                            : 'ตัดเงินทันที ยกเลิกได้คืนเงิน'
-                          : deliveryType === 'rider'
-                            ? 'จ่ายไรเดอร์ตอนรับของ'
-                            : 'จ่ายตอนไปรับของ'
-                    }
-                    selected={payment === m}
-                    disabled={blocked}
-                    onPress={() => !blocked && setPayment(m)}
-                    accessibilityLabel={m === 'wallet' ? 'จ่ายด้วยกระเป๋าเงิน' : `เก็บเงินปลายทาง${blocked ? ` ใช้ไม่ได้: ${codBlockedReason}` : ''}`}
-                  />
-                );
-              })}
+              {/* 🚫 (2026-12-17) ยกเลิกเก็บเงินปลายทาง — เหลือกระเป๋าเงิน (methods ตัด cod ทิ้งแล้ว) */}
+              {methods.map((m) => (
+                <ChoiceTile
+                  key={m}
+                  icon="wallet"
+                  title="กระเป๋าเงิน"
+                  caption={deliveryType === 'rider' ? 'เงินพักไว้จนได้รับของ' : 'ตัดเงินทันที ยกเลิกได้คืนเงิน'}
+                  selected={payment === m}
+                  onPress={() => setPayment(m)}
+                  accessibilityLabel="จ่ายด้วยกระเป๋าเงิน"
+                />
+              ))}
             </View>
             {/* 🪙 เหรียญ TPIX — แสดงเมื่อ server เปิดรับ + รู้ราคา · คำนวณยอดประมาณสดจากราคา DEX */}
             {tpixOn && (
@@ -972,11 +959,6 @@ export default function TaladsodCheckoutScreen() {
             {payment === 'tpix' && (
               <Notice tone="info" icon="coins" style={styles.gapTop}>
                 กดแล้วไปหน้าโอนเหรียญ (ยอดตรงทุกหลัก) ได้รับเหรียญแล้วระบบเติมเข้ากระเป๋าเงินและสั่งให้ทันที ถ้าสั่งไม่สำเร็จ (เช่น ของหมดระหว่างโอน) ยอดจะอยู่ในกระเป๋าเงินของคุณ
-              </Notice>
-            )}
-            {!!codBlockedReason && methods.includes('cod') && (
-              <Notice tone="info" icon="lock" style={styles.gapTop}>
-                {codBlockedReason}
               </Notice>
             )}
           </Card3D>

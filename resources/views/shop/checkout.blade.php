@@ -6,9 +6,10 @@
  |   $quote (รูปแบบเดียวกับ GET /api/v1/cart — stores[].rider / stores[].cod / summary), $promptpayEnabled
  |
  | ฟอร์ม POST checkout.process:
- |   shipping_address_id, delivery_method (parcel|rider), payment_method (wallet|promptpay|cod|credit_card|bank_transfer),
+ |   shipping_address_id, delivery_method (parcel|rider), payment_method (wallet|promptpay|tpix|credit_card|bank_transfer),
  |   coupon_code, customer_notes, idempotency_key (+ turnstile ถ้าเปิด)
- |   - wallet/promptpay/cod = กฎเดียวกับแอป (ShopCheckoutService): COD ได้เฉพาะส่งด้วยไรเดอร์ · ไรเดอร์ต้องปักหมุดที่อยู่
+ |   - wallet/promptpay/tpix = กฎเดียวกับแอป (ShopCheckoutService) · ไรเดอร์ต้องปักหมุดที่อยู่
+ |   - 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางแล้ว — เซิร์ฟเวอร์ปฏิเสธ cod / cash_on_delivery
  |   - credit_card/bank_transfer = เส้นทางเดิม (ส่งพัสดุเท่านั้น ไม่มีคูปอง)
  | JSON: GET checkout.quote?address_id&delivery_method&coupon_code · POST checkout.address-location {address_id, latitude, longitude}
  --}}
@@ -39,8 +40,9 @@
     $coErrorContext = (array) session('checkout_error_context', []);
 
     $coPayment = old('payment_method');
-    if ($coPayment === 'cash_on_delivery') {
-        $coPayment = 'cod';
+    // ฟอร์มเก่าที่ค้างค่า COD ไว้ → เลือกกระเป๋าเงินให้แทน (ไม่มีเก็บเงินปลายทางแล้ว)
+    if (in_array($coPayment, ['cod', 'cash_on_delivery'], true)) {
+        $coPayment = 'wallet';
     }
 
     $coConfig = [
@@ -169,7 +171,7 @@
                                 <span style="flex:1; min-width:0;">
                                     <strong style="display:block;">ส่งด่วนด้วยไรเดอร์</strong>
                                     <span class="tp-muted block" style="font-size:12.5px;" x-show="riderAvailable() && !legacyPayment()">ถึงไวภายในวัน ค่าส่งตามระยะทางจริง ติดตามไรเดอร์ได้สด</span>
-                                    <span class="block" style="font-size:12.5px; color:var(--deep2); font-weight:600;" x-show="legacyPayment()" x-cloak>ใช้ได้เมื่อชำระด้วยกระเป๋าเงิน พร้อมเพย์ หรือเก็บเงินปลายทาง</span>
+                                    <span class="block" style="font-size:12.5px; color:var(--deep2); font-weight:600;" x-show="legacyPayment()" x-cloak>ใช้ได้เมื่อชำระด้วยกระเป๋าเงิน พร้อมเพย์ หรือ TPIX</span>
                                     <template x-for="r in riderReasons()" :key="r">
                                         <span class="block" style="font-size:12.5px; color:var(--deep2); font-weight:600;" x-show="!legacyPayment()" x-text="r"></span>
                                     </template>
@@ -245,17 +247,7 @@
                             </button>
                         @endif
 
-                        @if($hasPhysicalProducts)
-                            <button type="button" class="sf-opt" :class="{ 'is-on': payment === 'cod', 'is-disabled': !codAvailable() }" @click="setPayment('cod')">
-                                <span class="sf-radio"></span>
-                                <span class="tp-tile" style="width:40px; height:40px; font-size:17px;"><i class="fas fa-money-bill-wave"></i></span>
-                                <span style="flex:1; min-width:0;">
-                                    <strong style="display:block;">เก็บเงินปลายทาง (จ่ายกับไรเดอร์)</strong>
-                                    <span class="tp-muted block" style="font-size:12.5px;" x-show="codAvailable()">จ่ายเงินสดเมื่อไรเดอร์ส่งของถึงมือ</span>
-                                    <span class="block" style="font-size:12.5px; color:var(--deep2); font-weight:600;" x-show="!codAvailable()" x-text="codReason()"></span>
-                                </span>
-                            </button>
-                        @endif
+                        {{-- 🚫 (2026-12-17) ยกเลิกเก็บเงินปลายทางทุกช่องทาง — ผู้ซื้อต้องเติมเงินเข้ากระเป๋าก่อนสั่ง (เซิร์ฟเวอร์ปฏิเสธ cod) --}}
 
                         @if($coCardEnabled && $hasPhysicalProducts)
                             <button type="button" class="sf-opt" :class="payment === 'credit_card' && 'is-on'" @click="setPayment('credit_card')">
@@ -466,12 +458,6 @@
                 });
                 return out.length ? out : ['กำลังตรวจสอบพื้นที่ให้บริการ...'];
             },
-            codAvailable() { return this.delivery === 'rider' && !!(this.quote && this.quote.summary && this.quote.summary.cod_available); },
-            codReason() {
-                if (this.delivery !== 'rider') { return 'ใช้ได้เมื่อเลือกส่งด่วนด้วยไรเดอร์'; }
-                const s = this.stores().find(x => x.cod && !x.cod.available && x.cod.reason);
-                return s ? s.cod.reason : 'เก็บเงินปลายทางใช้ไม่ได้สำหรับคำสั่งซื้อนี้';
-            },
             sum(key, fallback) {
                 if (!this.quote || !this.quote.summary) { return Number(fallback || 0); }
                 return Number(this.quote.summary[key] || 0);
@@ -483,7 +469,6 @@
                 if (cfg.hasPhysical && !this.addressId) { return 'กรุณาเลือกหรือเพิ่มที่อยู่จัดส่ง'; }
                 if (!this.payment) { return 'กรุณาเลือกวิธีชำระเงิน'; }
                 if (this.delivery === 'rider' && !this.riderAvailable()) { return 'ส่งด้วยไรเดอร์ไม่ได้ กรุณาเลือกส่งพัสดุ'; }
-                if (this.payment === 'cod' && !this.codAvailable()) { return this.codReason(); }
                 if (this.payment === 'promptpay' && !cfg.promptpayEnabled) { return 'พร้อมเพย์ยังไม่เปิดให้บริการ'; }
                 if (this.payment === 'tpix' && !cfg.tpixEnabled) { return 'ยังชำระด้วยเหรียญ TPIX ไม่ได้ในขณะนี้'; }
                 if (this.walletShort()) { return 'ยอดเงินในกระเป๋าไม่พอ กรุณาเติมเงินหรือเลือกวิธีอื่น'; }
@@ -492,7 +477,6 @@
             canSubmit() { return !this.loading && this.blockReason() === ''; },
             submitLabel() {
                 if (this.payment === 'wallet') { return 'ชำระ ' + this.money(this.grand()) + ' ด้วยกระเป๋าเงิน'; }
-                if (this.payment === 'cod') { return 'ยืนยันสั่งซื้อ (จ่ายปลายทาง)'; }
                 if (this.payment === 'promptpay') { return 'ยืนยันและรับ QR พร้อมเพย์'; }
                 if (this.payment === 'tpix') { return 'ยืนยันและรับยอดเหรียญ TPIX'; }
                 return 'ยืนยันคำสั่งซื้อ';
@@ -508,7 +492,7 @@
             setAddress(id) { this.addressId = id; this.requote(); },
             setDelivery(m) {
                 if (m === 'rider') {
-                    if (this.legacyPayment()) { window.tpShop.notify('ส่งด้วยไรเดอร์ใช้ได้เมื่อชำระด้วยกระเป๋าเงิน พร้อมเพย์ หรือเก็บเงินปลายทาง', 'info'); return; }
+                    if (this.legacyPayment()) { window.tpShop.notify('ส่งด้วยไรเดอร์ใช้ได้เมื่อชำระด้วยกระเป๋าเงิน พร้อมเพย์ หรือ TPIX', 'info'); return; }
                     if (!this.riderAvailable()) {
                         const reasons = this.riderReasons();
                         if (this.addressId && !this.hasPin(this.addressId)) { this.openPin(this.addressId); }
@@ -517,13 +501,11 @@
                     }
                 }
                 this.delivery = m;
-                if (m === 'parcel' && this.payment === 'cod') { this.payment = null; }
                 this.requote();
             },
             setPayment(p) {
                 if (p === 'promptpay' && !cfg.promptpayEnabled) { return; }
                 if (p === 'tpix' && !cfg.tpixEnabled) { return; }
-                if (p === 'cod' && !this.codAvailable()) { window.tpShop.notify(this.codReason(), 'info'); return; }
                 this.payment = p;
                 if (LEGACY.includes(p)) {
                     const changed = this.delivery !== 'parcel' || this.couponApplied !== '';
@@ -565,7 +547,6 @@
                     // ไรเดอร์ใช้ไม่ได้แล้ว (เช่นเปลี่ยนที่อยู่) → กลับไปส่งพัสดุ
                     if (this.delivery === 'rider' && !this.riderAvailable()) {
                         this.delivery = 'parcel';
-                        if (this.payment === 'cod') { this.payment = null; }
                         window.tpShop.notify('ที่อยู่นี้ส่งด้วยไรเดอร์ไม่ได้ เปลี่ยนเป็นส่งพัสดุให้แล้ว', 'info');
                         this.requote();
                     }

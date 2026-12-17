@@ -40,8 +40,16 @@ final class PaymentMethod
         self::TPIX,
     ];
 
-    /** วิธีชำระที่แอปมือถือ (และเว็บเส้นเดียวกัน) เลือกได้ตอน checkout */
-    public const APP_CHECKOUT_VALUES = [self::WALLET, self::PROMPTPAY, self::COD, self::TPIX];
+    /**
+     * วิธีชำระที่แอปมือถือ (และเว็บเส้นเดียวกัน) เลือกได้ตอน checkout
+     *
+     * 🚫 (2026-12-17) เจ้าของระบบยกเลิกเก็บเงินปลายทางทุกช่องทาง — ผู้ซื้อต้องเติมเงินเข้ากระเป๋าก่อนสั่ง
+     *    COD ยังอยู่ใน ORDER_VALUES เพื่อให้ออเดอร์ COD ที่ค้างอยู่ปิดงาน/เคลียร์เงินได้ตามเดิม
+     */
+    public const APP_CHECKOUT_VALUES = [self::WALLET, self::PROMPTPAY, self::TPIX];
+
+    /** ข้อความเมื่อมีคนส่ง COD มาสั่งออเดอร์ใหม่ (ใช้ร่วมกันทั้งร้านค้า/ตลาดสด/LINE) */
+    public const COD_DISABLED_MESSAGE = 'ระบบไม่รับชำระเงินปลายทาง กรุณาเติมเงินเข้ากระเป๋าแล้วชำระด้วยกระเป๋าเงิน';
 
     /** ชื่อเรียกอื่นที่เคยใช้ → ค่ามาตรฐาน */
     private const ALIASES = [
@@ -83,6 +91,14 @@ final class PaymentMethod
         }
 
         return self::ALIASES[$clean] ?? $clean;
+    }
+
+    /**
+     * ค่านี้คือเก็บเงินปลายทางหรือไม่ (รวมชื่อเรียกเก่า cash_on_delivery ฯลฯ)
+     */
+    public static function isCod(?string $method): bool
+    {
+        return self::normalize($method) === self::COD;
     }
 
     /**

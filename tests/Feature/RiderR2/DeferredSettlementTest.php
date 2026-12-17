@@ -195,14 +195,19 @@ class DeferredSettlementTest extends HandoverTestCase
             $this->fail('COD + ไรเดอร์ ต้องถูกปฏิเสธ');
         } catch (FreshMarketException $e) {
             $this->assertSame('COD_NOT_AVAILABLE', $e->errorCode());
-            $this->assertSame('ส่งด้วยไรเดอร์ต้องชำระก่อน เงินพักไว้ปลอดภัยจนคุณได้รับของ', $e->getMessage());
+            $this->assertSame(\App\Support\Shop\PaymentMethod::COD_DISABLED_MESSAGE, $e->getMessage());
         }
         $this->assertSame(0, FreshMarketOrder::where('buyer_id', $buyer->id)->count());
 
-        // แอดมินเปิด rider.allow_cod → สั่งได้แบบเดิม
+        // 🚫 (2026-12-17) ค่าเก่า rider.allow_cod เปิดค้าง → ยังปฏิเสธ (ไม่มีเก็บเงินปลายทางแล้ว)
         Setting::set('rider.allow_cod', '1', 'boolean', 'rider');
-        $order = $this->placeFreshMarketRiderOrder($service, $listing, $buyer, 'cod');
-        $this->assertSame('cod', $order->payment_method);
+        try {
+            $this->placeFreshMarketRiderOrder($service, $listing, $buyer, 'cod');
+            $this->fail('ไม่มีเก็บเงินปลายทางแล้ว ต้องถูกปฏิเสธแม้เปิด rider.allow_cod');
+        } catch (FreshMarketException $e) {
+            $this->assertSame('COD_NOT_AVAILABLE', $e->errorCode());
+        }
+        $this->assertSame(0, FreshMarketOrder::where('buyer_id', $buyer->id)->count());
     }
 
     public function test_fresh_market_rider_order_is_deferred_and_seller_pays_rider_costs(): void

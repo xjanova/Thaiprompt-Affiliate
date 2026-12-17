@@ -7,7 +7,7 @@
  *
  * ขั้นตอน
  *   1. form     เลือกที่อยู่ · วิธีส่ง (พัสดุ | ไรเดอร์ เมื่อร้านรองรับ + ค่าส่งจาก server)
- *               · วิธีจ่าย (กระเป๋าเงิน | พร้อมเพย์ | เก็บเงินปลายทาง เฉพาะส่งด้วยไรเดอร์) · คูปอง (server ตรวจ) · หมายเหตุ
+ *               · วิธีจ่าย (กระเป๋าเงิน | พร้อมเพย์ | TPIX — ไม่มีเก็บเงินปลายทางแล้ว 2026-12-17) · คูปอง (server ตรวจ) · หมายเหตุ
  *               · 🪙 เหรียญ TPIX (เมื่อ server เปิดรับ) — แสดงยอดเหรียญโดยประมาณสดจากราคา DEX
  *   2. payment  พร้อมเพย์: แสดง QR ของแต่ละออเดอร์ (ยอดตรงทุกสตางค์) + poll สถานะทุก 4 วินาที + ขอ QR ใหม่ได้
  *               TPIX: ไปหน้า /tpix-pay/{reference} ของใบแรก (สั่งหลายร้าน = รายการใบอื่นอยู่ในหน้านั้น)
@@ -347,7 +347,7 @@ export default function CheckoutScreen() {
   );
 
   // =====================================================
-  // ปรับตัวเลือกให้ตรงกับที่ server บอก (ไรเดอร์/COD/คูปอง)
+  // ปรับตัวเลือกให้ตรงกับที่ server บอก (ไรเดอร์/คูปอง)
   // =====================================================
 
   const riderInfo = useMemo(() => {
@@ -358,11 +358,8 @@ export default function CheckoutScreen() {
     const distance = stores.reduce((max, s) => Math.max(max, s.rider.distance_km ?? 0), 0);
     const reason = stores.find((s) => !s.rider.available && s.rider.reason)?.rider.reason ?? null;
     const parcelFee = stores.reduce((sum, s) => sum + s.parcel_fee, 0);
-    const codReason = stores.find((s) => !s.cod.available && s.cod.reason)?.cod.reason ?? null;
-    return { available, fee, minutes, distance, reason, parcelFee, codReason };
+    return { available, fee, minutes, distance, reason, parcelFee };
   }, [quote]);
-
-  const codAvailable = delivery === 'rider' && !!quote?.summary.cod_available;
 
   useEffect(() => {
     if (!quote || quoteLoading || step !== 'form') return;
@@ -370,9 +367,10 @@ export default function CheckoutScreen() {
       setDelivery('parcel');
       setNotice(`ส่งด้วยไรเดอร์ไม่ได้ (${riderInfo.reason || 'ร้านหรือที่อยู่ยังไม่พร้อม'}) เปลี่ยนเป็นส่งพัสดุให้แล้ว`);
     }
-    if (payment === 'cod' && !(delivery === 'rider' && quote.summary.cod_available)) {
+    // ไม่มีเก็บเงินปลายทางแล้ว (2026-12-17) — ค่าเก่าที่ค้างอยู่ → กลับไปจ่ายด้วยกระเป๋าเงิน
+    if (payment === 'cod') {
       setPayment('wallet');
-      setNotice('เก็บเงินปลายทางใช้ได้เมื่อส่งด้วยไรเดอร์ เปลี่ยนเป็นจ่ายด้วยกระเป๋าเงินให้แล้ว');
+      setNotice('ระบบไม่รับชำระเงินปลายทาง เปลี่ยนเป็นจ่ายด้วยกระเป๋าเงินให้แล้ว');
     }
     if (appliedCoupon && quote.coupon_error) {
       setCouponError(quote.coupon_error.message || 'คูปองนี้ใช้ไม่ได้แล้ว');
@@ -593,8 +591,9 @@ export default function CheckoutScreen() {
         guardKycRequired(res, 'checkout');
         return;
       case 'COD_NOT_AVAILABLE':
-        if (payment === 'cod') setPayment('wallet');
-        Alert.alert('ออเดอร์นี้เก็บเงินปลายทางไม่ได้', res.message || 'ส่งด้วยไรเดอร์ต้องชำระก่อน เงินพักไว้ปลอดภัยจนคุณได้รับของ');
+        // ไม่มีเก็บเงินปลายทางแล้ว — ให้เติมเงินเข้ากระเป๋าแล้วจ่ายด้วยกระเป๋าเงิน
+        setPayment('wallet');
+        Alert.alert('ไม่รับชำระเงินปลายทาง', res.message || 'ระบบไม่รับชำระเงินปลายทาง กรุณาเติมเงินเข้ากระเป๋าแล้วชำระด้วยกระเป๋าเงิน');
         fetchQuote();
         return;
       case 'RIDER_NOT_AVAILABLE':
@@ -1347,22 +1346,7 @@ export default function CheckoutScreen() {
             style={styles.block}
           />
         )}
-        {/*
-          เก็บเงินปลายทาง (U9): แสดงเฉพาะเมื่อ server เปิดให้ตะกร้านี้เก็บปลายทางได้จริง (summary.cod_available)
-          ส่งด้วยไรเดอร์ต้องจ่ายก่อน (rider.allow_cod = false) → ซ่อนตัวเลือกนี้ ไม่โชว์ข้อความชวนเข้าใจผิด
-          ("ใช้ได้เมื่อเลือกส่งด้วยไรเดอร์" ไม่จริงแล้ว) — EscrowNotice อธิบายเรื่องเงินพักไว้แทน
-        */}
-        {!!quote.summary.cod_available && (
-          <OptionCard
-            icon="money"
-            title="เก็บเงินปลายทาง"
-            subtitle="จ่ายเงินสดกับไรเดอร์ตอนรับของ"
-            selected={payment === 'cod'}
-            disabled={!codAvailable}
-            disabledReason={delivery !== 'rider' ? 'ใช้ได้เมื่อเลือกส่งด้วยไรเดอร์' : riderInfo.codReason || 'ออเดอร์นี้เก็บเงินปลายทางไม่ได้'}
-            onPress={() => setPayment('cod')}
-          />
-        )}
+        {/* 🚫 (2026-12-17) ยกเลิกเก็บเงินปลายทางทุกช่องทาง — ผู้ซื้อต้องเติมเงินเข้ากระเป๋าก่อนสั่ง */}
 
         {/* ---------- 4 คูปอง ---------- */}
         <SectionHeader title="โค้ดส่วนลด" icon={<StepBadge n={4} />} style={styles.section} />
@@ -1504,7 +1488,7 @@ export default function CheckoutScreen() {
           )}
         </Card3D>
 
-        {delivery === 'rider' && payment !== 'cod' && <EscrowNotice style={styles.block} />}
+        {delivery === 'rider' && <EscrowNotice style={styles.block} />}
       </Screen>
 
       {/* ---------- แถบยืนยัน ---------- */}
