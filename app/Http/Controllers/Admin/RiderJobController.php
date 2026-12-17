@@ -410,6 +410,9 @@ class RiderJobController extends Controller
             $done = app(PickupScanService::class)->adminForcePickup($job, Auth::user(), (string) $request->input('reason'));
         } catch (HandoverException $e) {
             return $this->respond($request, false, $e->getMessage(), $e->httpStatus, $e->errorCode);
+        } catch (RiderJobException $e) {
+            // งานถูกยกเลิก/คืนงาน/เปลี่ยนสถานะระหว่างกด → บอกเหตุผลจริงแทนข้อความทั่วไป
+            return $this->respond($request, false, $e->getMessage(), $e->httpStatus, $e->errorCode);
         } catch (\Throwable $e) {
             return $this->failure($request, 'force_pickup', $e, $job);
         }

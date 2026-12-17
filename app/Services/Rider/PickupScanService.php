@@ -402,10 +402,11 @@ class PickupScanService
         $distance = $this->distanceToPickup($job, $lat, $lng);
 
         if ($distance === null) {
-            // งานไม่มีพิกัดจุดรับของ (ร้านยังไม่ปักหมุด — ข้อมูลผิดปกติ) → ตรวจระยะไม่ได้ ไม่ขังงานไว้
-            Log::warning('PickupScan: job has no pickup coordinate, geofence skipped', ['job_id' => $job->id]);
+            // งานไม่มีพิกัดจุดรับของ (ร้านยังไม่ปักหมุด) → ตรวจระยะไม่ได้ ห้ามปล่อยผ่าน
+            // (ไม่งั้นร้านส่งภาพ QR/รหัสให้ไรเดอร์ทางไกลได้) — ให้แอดมินกด "ยืนยันรับของแทน" แทน
+            Log::warning('PickupScan: job has no pickup coordinate, scan refused', ['job_id' => $job->id]);
 
-            return null;
+            throw PickupScanException::pickupNotReady('ร้านนี้ยังไม่ได้ปักหมุดตำแหน่ง ระบบตรวจระยะไม่ได้ กรุณาติดต่อแอดมินให้ยืนยันรับของแทน');
         }
 
         $geofence = max(10, $this->config->intSetting('rider.handover_geofence_m'));

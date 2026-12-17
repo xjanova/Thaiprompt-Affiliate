@@ -360,7 +360,7 @@ class RiderJob extends Model
         try {
             return app(DeliveryFeeCalculator::class)->boolSetting('rider.pickup_scan_required');
         } catch (\Throwable) {
-            return (bool) (DeliveryFeeCalculator::DEFAULTS['rider.pickup_scan_required'] ?? true);
+            return (bool) (DeliveryFeeCalculator::DEFAULTS['rider.pickup_scan_required'] ?? false);
         }
     }
 
