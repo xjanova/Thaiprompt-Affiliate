@@ -31,6 +31,7 @@ html.dark {
 .nvt-who { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1 1 280px; }
 .nvt-av { flex: none; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; font-weight: 700; font-size: 22px; color: #1a1405; background: var(--nv-btn-gold); box-shadow: 0 0 0 3px var(--nvm-paper), 0 0 0 5px var(--c); }
 .nvt-av img { width: 100%; height: 100%; object-fit: cover; }
+.nvt-who__txt { min-width: 0; }
 .nvt-who h1 { margin: 0; font-family: var(--nvm-font-display); font-size: clamp(20px, 2.4vw, 26px); line-height: 1.25; color: var(--nvm-ink); overflow-wrap: anywhere; }
 .nvt-who small { display: block; color: var(--nvm-ink-3); font-size: 13px; }
 .nvt-badge { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 14px; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap; }
@@ -86,6 +87,16 @@ html.dark {
 .nvt-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13.5px; }
 .nvt-legend li { display: flex; align-items: center; gap: 9px; }
 .nvt-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--tone, var(--nvm-ink-3)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone, transparent) 25%, transparent); }
+
+.nvt-dot--biz { background: transparent; box-shadow: inset 0 0 0 3px var(--nvt-mg-2); }
+.nvt-mt { margin-top: 12px; }
+.nvt-pad { padding: 10px 16px; margin: 0; }
+.nvt-split__seg { min-width: 34px; }
+.nvt-err { margin: 0 0 10px; color: var(--nvm-bad); font-size: 13.5px; }
+.nvt-crumb__item { display: inline-flex; align-items: center; gap: 6px; }
+a.nvt-cta--link { display: block; text-decoration: none; transition: transform .2s var(--nv-ease); }
+a.nvt-cta--link:hover { transform: translateY(-2px); }
+a.nvt-cta--link .nvm-btn { width: auto; }
 
 /* ---------- วงแหวน 5 วง (ผังผู้บริโภค) ---------- */
 .nvt-stage { position: relative; padding: 14px; overflow: hidden; }
@@ -199,7 +210,14 @@ html.dark .nvt--mg .nvt-stage { background: radial-gradient(70% 60% at 50% 35%, 
 .nvt-filter button.is-on { color: #1a1405; background: var(--nv-btn-gold); box-shadow: none; }
 .nvt-filter button.is-pv.is-on { color: #fff; background: linear-gradient(135deg, var(--nvt-pv), var(--nvt-pv-2)); }
 .nvt-filter button.is-mg.is-on { color: #fff; background: linear-gradient(135deg, var(--nvt-mg), var(--nvt-mg-2)); }
+.nvt-filter a.nvt-filter__a { display: inline-flex; align-items: center; height: 38px; padding: 0 14px; border-radius: 999px; font-size: 13px; font-weight: 700; text-decoration: none; color: var(--nvm-ink-2); background: var(--nvm-paper-2); box-shadow: inset 0 0 0 1px var(--nvm-line-2); }
+.nvt-filter a.nvt-filter__a.is-on { color: #1a1405; background: var(--nv-btn-gold); box-shadow: none; }
+.nvt-filter a.nvt-filter__a.is-pv.is-on { color: #fff; background: linear-gradient(135deg, var(--nvt-pv), var(--nvt-pv-2)); }
+.nvt-filter a.nvt-filter__a.is-mg.is-on { color: #fff; background: linear-gradient(135deg, var(--nvt-mg), var(--nvt-mg-2)); }
+.nvt-grid--team { grid-template-columns: minmax(0, 1fr) minmax(300px, 420px); }
+.nvt-chain__step { display: flex; align-items: flex-start; gap: 4px; flex: none; }
 .nvt-team tr { cursor: pointer; }
+.nvt-team tr:focus-visible td { outline: 2px solid var(--nv-gold-400); outline-offset: -2px; }
 .nvt-team tr:hover td { background: var(--nvm-paper-2); }
 .nvt-team tr.is-sel td { background: color-mix(in srgb, #f0c96a 14%, transparent); }
 .nvt-path { padding: 16px; border-radius: 18px; }

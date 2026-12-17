@@ -443,6 +443,8 @@ Route::prefix('mlm')->name('mlm.')->group(function () {
     Route::get('/management', [\App\Http\Controllers\User\MlmManagementController::class, 'index'])->name('management');
     Route::get('/management/level', [\App\Http\Controllers\User\MlmManagementController::class, 'level'])
         ->middleware('throttle:60,1')->name('management.level');
+    Route::get('/management/search', [\App\Http\Controllers\User\MlmManagementController::class, 'search'])
+        ->middleware('throttle:60,1')->name('management.search');
     Route::post('/management/upgrade', [\App\Http\Controllers\User\MlmManagementController::class, 'upgrade'])
         ->middleware('throttle:10,1')->name('management.upgrade');
 
@@ -453,10 +455,13 @@ Route::prefix('mlm')->name('mlm.')->group(function () {
     Route::get('/binary-position', [\App\Http\Controllers\User\MlmDashboardController::class, 'binaryPositionPage'])->name('binary-position');
 
     // ผังผู้บริโภค (PV) — ข้อมูลคอลัมน์ไล่ชั้น / ค้นหา (อ่านอย่างเดียว เฉพาะสายของผู้ใช้ที่ล็อกอิน)
-    Route::get('/consumer-tree/children', [\App\Http\Controllers\User\MemberTreeController::class, 'consumerChildren'])->name('consumer.children');
-    Route::get('/consumer-tree/search', [\App\Http\Controllers\User\MemberTreeController::class, 'consumerSearch'])->name('consumer.search');
+    Route::get('/consumer-tree/children', [\App\Http\Controllers\User\MemberTreeController::class, 'consumerChildren'])
+        ->middleware('throttle:60,1')->name('consumer.children');
+    Route::get('/consumer-tree/search', [\App\Http\Controllers\User\MemberTreeController::class, 'consumerSearch'])
+        ->middleware('throttle:60,1')->name('consumer.search');
     // หน้าทีมของฉัน — เส้นทางสายงานของสมาชิกหนึ่งคนในสองผัง
-    Route::get('/team/path/{code}', [\App\Http\Controllers\User\MemberTreeController::class, 'teamPath'])->name('team.path');
+    Route::get('/team/path/{code}', [\App\Http\Controllers\User\MemberTreeController::class, 'teamPath'])
+        ->middleware('throttle:60,1')->where('code', '[A-Za-z0-9_-]{1,40}')->name('team.path');
 
     // API สำหรับ MLM Settings (Read-only)
     Route::get('/settings', [\App\Http\Controllers\User\MlmDashboardController::class, 'getSettings'])->name('settings');

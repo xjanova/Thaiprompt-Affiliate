@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\MlmGlobalSetting;
 use App\Models\MlmMember;
 use App\Models\Rank;
+use App\Services\ConsumerTreeReadService;
 use App\Services\MlmGenealogyService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -145,9 +146,12 @@ class MlmDashboardController extends Controller
     }
 
     /**
-     * ผังสายงาน (ตัวแสดงผลดึงข้อมูลจาก genealogyData)
+     * ผังผู้บริโภค (PV) — วงแหวน 5 ชั้น + คอลัมน์ไล่ชั้น (ดีไซน์ที่บอสเลือก 2026-12-17)
+     *
+     * ข้อมูลทั้งหมดมาจาก ConsumerTreeReadService (สาย unilevel ที่จ่ายคอม PV) — ไม่มีค่า GP/ผังผู้บริหารปน
+     * แผน binary/hybrid ยังเปิดหน้าตำแหน่ง Binary แยกได้จากลิงก์ในหน้า
      */
-    public function genealogy(Request $request)
+    public function genealogy(Request $request, ConsumerTreeReadService $consumer)
     {
         $user = Auth::user();
         $member = $user->mlmMembers()->with('plan')->first();
@@ -157,10 +161,11 @@ class MlmDashboardController extends Controller
                 ->with('info', 'คุณยังไม่ได้เข้าร่วมแผน MLM');
         }
 
-        $treeType = in_array($member->plan?->type, ['binary', 'hybrid'], true) ? 'binary' : 'unilevel';
+        $hasBinary = in_array($member->plan?->type, ['binary', 'hybrid'], true);
         $referralUrl = $this->referralUrlFor($member);
+        $summary = $consumer->summary($member);
 
-        return view('user.mlm.genealogy', compact('member', 'treeType', 'referralUrl'));
+        return view('user.mlm.genealogy', compact('member', 'hasBinary', 'referralUrl', 'summary'));
     }
 
     /**
@@ -182,9 +187,12 @@ class MlmDashboardController extends Controller
     }
 
     /**
-     * ทีมแนะนำตรงของฉัน
+     * ทีมของฉัน — รายชื่อทีม 5 ชั้น (ผังผู้บริโภค) แยกประเภทผู้บริโภค/นักธุรกิจ + เส้นทางสายงานสองผัง
+     *
+     * ดีไซน์ที่บอสเลือก 2026-12-17 · เส้นทางของแต่ละคนโหลดจาก user.mlm.team.path (MemberTreeController)
+     * 🐛 เดิมป้าย "ทีมทั้งหมด" อ่าน total_team_members ที่ผัง binary กับ unilevel เขียนทับกัน → ใช้ยอดนับจริงของผังผู้บริโภค 5 ชั้น
      */
-    public function team()
+    public function team(Request $request, ConsumerTreeReadService $consumer)
     {
         $user = Auth::user();
         $member = $user->mlmMembers()->with('plan')->first();
@@ -193,27 +201,72 @@ class MlmDashboardController extends Controller
         if (! $member) {
             return view('user.mlm.team', [
                 'member' => null,
-                'directReferrals' => collect([]),
                 'teamStats' => null,
                 'notMlmMember' => true,
             ]);
         }
 
-        $directReferrals = $member->unilevelChildren()
-            ->with('user.currentRank')
-            ->orderBy('created_at', 'desc')
-            ->paginate(20);
-
-        // สถิตินับจากทั้งทีม (เดิมนับจากหน้าปัจจุบัน 20 แถว และนับสถานะ pending ที่ไม่มีใน enum)
+        // สถิติแนะนำตรง (ชั้น 1) — นับทั้งทีม ไม่ใช่แค่หน้าปัจจุบัน
         $base = fn () => $member->unilevelChildren();
         $teamStats = [
-            'total' => $directReferrals->total(),
+            'total' => $base()->count(),
             'active' => $base()->where('status', 'active')->count(),
             'inactive' => $base()->whereIn('status', ['inactive', 'suspended'])->count(),
             'this_month' => $base()->whereYear('created_at', now()->year)->whereMonth('created_at', now()->month)->count(),
         ];
 
-        return view('user.mlm.team', compact('member', 'directReferrals', 'teamStats'));
+        // ทีมทั้ง 5 ชั้นของผังผู้บริโภค + ชั้นของแต่ละคน
+        $levelOf = [];
+        foreach ($consumer->downlineLevels($member) as $lv => $ids) {
+            foreach ($ids as $id) {
+                $levelOf[$id] = $lv;
+            }
+        }
+        $allIds = array_keys($levelOf);
+
+        $typeCounts = ['business' => 0, 'consumer' => 0];
+        if ($allIds !== []) {
+            $biz = 0;
+            foreach (array_chunk($allIds, ConsumerTreeReadService::CHUNK) as $chunk) {
+                $biz += MlmMember::whereIn('id', $chunk)->where('member_type', MlmMember::TYPE_BUSINESS)->count();
+            }
+            $typeCounts = ['business' => $biz, 'consumer' => count($allIds) - $biz];
+        }
+        // รายชื่อในตาราง: จำกัด id ไม่เกิน 50,000 (ชั้นตื้นก่อน) — กันชนเพดาน placeholder ของ MySQL
+        $listIds = array_slice($allIds, 0, 50000);
+
+        $type = in_array($request->query('type'), ['business', 'consumer'], true) ? $request->query('type') : 'all';
+        $q = trim(mb_substr((string) $request->query('q', ''), 0, 60));
+
+        $rows = MlmMember::query()
+            ->with('user:id,name')
+            ->whereIn('id', $listIds === [] ? [0] : $listIds)
+            ->when($type === 'business', fn ($w) => $w->where('member_type', MlmMember::TYPE_BUSINESS))
+            ->when($type === 'consumer', fn ($w) => $w->where(fn ($x) => $x->where('member_type', '!=', MlmMember::TYPE_BUSINESS)->orWhereNull('member_type')))
+            ->when(mb_strlen($q) >= 2, function ($w) use ($q) {
+                $like = '%'.addcslashes($q, '%_\\').'%';
+                $w->where(fn ($x) => $x->where('member_code', 'like', $like)->orWhereHas('user', fn ($u) => $u->where('name', 'like', $like)));
+            })
+            ->orderByDesc('created_at')
+            ->paginate(20)
+            ->withQueryString();
+
+        // ผู้แนะนำตัวจริงของแต่ละแถว (ชื่อเท่านั้น)
+        $refIds = $rows->getCollection()->map(fn ($m) => $m->original_sponsor_id ?: $m->unilevel_sponsor_id)->filter()->unique()->values()->all();
+        $referrers = $refIds === [] ? collect() : MlmMember::with('user:id,name')->whereIn('id', $refIds)->get()->keyBy('id');
+
+        return view('user.mlm.team', [
+            'member' => $member,
+            'teamStats' => $teamStats,
+            'rows' => $rows,
+            'levelOf' => $levelOf,
+            'referrers' => $referrers,
+            'teamTotal' => count($allIds),
+            'typeCounts' => $typeCounts,
+            'type' => $type,
+            'q' => $q,
+            'referralUrl' => $this->referralUrlFor($member),
+        ]);
     }
 
     /**

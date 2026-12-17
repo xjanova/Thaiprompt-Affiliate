@@ -5,6 +5,7 @@ namespace App\Http\Controllers\User;
 use App\Http\Controllers\Controller;
 use App\Models\MlmMember;
 use App\Services\ConsumerTreeReadService;
+use App\Services\ManagementTreeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -83,39 +84,81 @@ class MemberTreeController extends Controller
                     'type' => ($target->getAttribute('member_type') ?? 'consumer') === 'business' ? 'business' : 'consumer',
                 ],
                 'consumer' => $consumerPath,
-                'management' => $this->managementPath($me, $consumerPath),
+                'management' => $this->managementPath($me, $target),
             ],
         ]);
     }
 
     /**
-     * เส้นทางในผังผู้บริหาร: เดินตามคนเดียวกันในเส้นทาง แต่นับชั้นเฉพาะนักธุรกิจ
-     * ผู้บริโภคในระหว่างทางแสดงเป็น "ข้าม"
+     * เส้นทางในผังผู้บริหาร — ใช้ตัวไล่สายเดียวกับตอนแบ่งค่า GP จริง (ManagementTreeService::uplineChain)
      *
-     * ⚠️ แสดงผลจากเส้นทางผังผู้บริโภค (ผู้แนะนำ ≈ ตำแหน่งในผัง) — ถ้าเป้าหมายไม่ใช่นักธุรกิจ = ไม่อยู่ในผังผู้บริหาร
+     * level = ออเดอร์ของคนนี้จ่ายค่าบริหารให้ฉันเป็น "ชั้นที่เท่าไร" (null = ฉันไม่อยู่ในสายนั้น)
+     * nodes = เส้นทางจริงที่เงินไหลจากเป้าหมายขึ้นมาหาฉัน (ฉัน → เป้าหมาย)
+     *   - นักธุรกิจ = ตามแม่ในผังผู้บริหาร (management_sponsor_id) ชุดเดียวกับตอนจ่าย จึงตรงกับ level เสมอ
+     *   - ผู้บริโภคที่ "ข้าม" = เฉพาะช่วงล่างสุด จากเป้าหมาย (ผู้บริโภค) ขึ้นไปถึงนักธุรกิจชั้น 1 ตามผู้แนะนำตัวจริง
      *
-     * @param  array<int, array{code:string,name:string,type:string,level:int}>  $path
-     * @return array{in_tree: bool, level: ?int, nodes: array}
+     * @return array{me_business: bool, target_business: bool, in_tree: bool, level: ?int, nodes: array<int, array>}
      */
-    private function managementPath(MlmMember $me, array $path): array
+    private function managementPath(MlmMember $me, MlmMember $target): array
     {
-        $level = 0;
-        $nodes = [];
-        foreach ($path as $node) {
-            if ($node['type'] === 'business') {
-                $level++;
-                $nodes[] = $node + ['skipped' => false, 'mgmt_level' => $level];
-            } else {
-                $nodes[] = $node + ['skipped' => true, 'mgmt_level' => null];
+        $tree = app(ManagementTreeService::class);
+        $meBusiness = $me->isBusiness();
+        $chain = $meBusiness ? $tree->uplineChain($target) : [];
+
+        $level = null;
+        foreach ($chain as $lv => $upline) {
+            if ((int) $upline->id === (int) $me->id) {
+                $level = (int) $lv;
+                break;
             }
         }
-        $last = end($path) ?: null;
-        $inTree = $last !== null && $last['type'] === 'business';
+
+        $nodes = [];
+        if ($level !== null) {
+            $node = fn (MlmMember $m, ?int $mgmtLevel) => [
+                'code' => $m->member_code,
+                'name' => $m->user?->name ?? '-',
+                'type' => $m->isBusiness() ? 'business' : 'consumer',
+                'skipped' => $mgmtLevel === null,
+                'mgmt_level' => $mgmtLevel,
+            ];
+
+            // นักธุรกิจระหว่างฉันกับเป้าหมาย — ชั้นนับจากฉันลงไป (ลูกตรงของฉัน = 1)
+            // uplineChain โหลดมาแค่บางคอลัมน์ → ดึงแถวเต็ม + ชื่อทีเดียว
+            $full = MlmMember::with('user:id,name')
+                ->whereIn('id', array_map(fn ($m) => (int) $m->id, array_slice($chain, 0, $level, true)))
+                ->get()
+                ->keyBy('id');
+            for ($lv = $level - 1; $lv >= 1; $lv--) {
+                $nodes[] = $node($full[(int) $chain[$lv]->id] ?? $chain[$lv], $level - $lv);
+            }
+
+            if ($target->isBusiness()) {
+                $nodes[] = $node($target, $level);
+            } else {
+                // ผู้บริโภคระหว่างเป้าหมายกับนักธุรกิจชั้น 1 (ไม่นับชั้น) — ไล่ตามผู้แนะนำตัวจริง
+                $firstId = (int) $chain[1]->id;
+                $skipped = [];
+                $seen = [];
+                $cur = $target;
+                for ($hop = 0; $cur && $hop < ManagementTreeService::REFERRER_WALK_LIMIT; $hop++) {
+                    if ((int) $cur->id === $firstId || isset($seen[$cur->id])) {
+                        break;
+                    }
+                    $seen[$cur->id] = true;
+                    $skipped[] = $node($cur, null);
+                    $nextId = $tree->referrerIdOf($cur);
+                    $cur = $nextId ? MlmMember::with('user:id,name')->find($nextId) : null;
+                }
+                array_push($nodes, ...array_reverse($skipped));
+            }
+        }
 
         return [
-            'me_business' => ($me->getAttribute('member_type') ?? 'consumer') === 'business',
-            'in_tree' => $inTree,
-            'level' => $inTree ? $level : null,
+            'me_business' => $meBusiness,
+            'target_business' => $target->isBusiness(),
+            'in_tree' => $level !== null,
+            'level' => $level,
             'nodes' => $nodes,
         ];
     }

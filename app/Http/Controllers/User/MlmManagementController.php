@@ -4,6 +4,7 @@ namespace App\Http\Controllers\User;
 
 use App\Http\Controllers\Controller;
 use App\Models\MlmMember;
+use App\Services\GpSplitService;
 use App\Services\ManagementTreeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -32,7 +33,24 @@ class MlmManagementController extends Controller
             'member' => $member,
             'summary' => $member ? $this->tree->summaryFor($member) : null,
             'maxLevels' => ManagementTreeService::MAX_LEVELS,
+            // สัดส่วนแบ่ง GP ตามค่าตั้งจริง (แสดงอย่างเดียว) — ไม่ hardcode ในหน้า
+            'gp' => app(GpSplitService::class)->config(),
         ]);
+    }
+
+    /**
+     * JSON: ค้นหาชื่อ/รหัสในสายล่างผังผู้บริหาร 20 ชั้น
+     */
+    public function search(Request $request): JsonResponse
+    {
+        $member = MlmMember::where('user_id', $request->user()->id)->first();
+        if (! $member) {
+            return response()->json(['success' => false, 'message' => 'บัญชีนี้ยังไม่ได้เป็นสมาชิกสายงาน'], 404);
+        }
+
+        $q = mb_substr((string) $request->query('q', ''), 0, 60);
+
+        return response()->json(['success' => true, 'data' => $this->tree->searchDownline($member, $q)]);
     }
 
     /**

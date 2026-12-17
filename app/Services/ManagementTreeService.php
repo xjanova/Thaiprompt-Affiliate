@@ -507,6 +507,56 @@ class ManagementTreeService
         ];
     }
 
+    /**
+     * ค้นหาชื่อ/รหัสสมาชิกในสายล่างผังผู้บริหาร 20 ชั้น (สูงสุด 20 รายการ) — ข้อมูลเท่ากับ levelMembers + เลขชั้น
+     *
+     * @return array<int, array{name: ?string, member_code: ?string, business_since: ?string, status: ?string, level: int}>
+     */
+    public function searchDownline(MlmMember $m, string $q): array
+    {
+        $q = trim($q);
+        if (! $m->isBusiness() || mb_strlen($q) < 2) {
+            return [];
+        }
+
+        $levelOf = [];
+        foreach ($this->levelIds($m, self::MAX_LEVELS) as $level => $ids) {
+            foreach ($ids as $id) {
+                $levelOf[$id] = $level;
+            }
+        }
+        if ($levelOf === []) {
+            return [];
+        }
+
+        $like = '%'.addcslashes($q, '%_\\').'%';
+        $out = [];
+        foreach (array_chunk(array_keys($levelOf), 1000) as $chunk) {
+            $rows = MlmMember::query()
+                ->leftJoin('users', 'users.id', '=', 'mlm_members.user_id')
+                ->whereIn('mlm_members.id', $chunk)
+                ->where(fn ($w) => $w->where('mlm_members.member_code', 'like', $like)->orWhere('users.name', 'like', $like))
+                ->limit(20 - count($out))
+                ->get(['mlm_members.id', 'users.name as user_name', 'mlm_members.member_code', 'mlm_members.business_since', 'mlm_members.status']);
+            foreach ($rows as $row) {
+                $out[] = [
+                    'name' => $row->user_name,
+                    'member_code' => $row->member_code,
+                    'business_since' => $row->business_since?->toIso8601String(),
+                    'status' => $row->status,
+                    'level' => $levelOf[(int) $row->id],
+                ];
+            }
+            if (count($out) >= 20) {
+                break;
+            }
+        }
+
+        usort($out, fn ($a, $b) => $a['level'] <=> $b['level']);
+
+        return $out;
+    }
+
     // =====================================================================
     // ภายใน
     // =====================================================================
@@ -524,19 +574,29 @@ class ManagementTreeService
 
         for ($level = 1; $level <= $depth && $frontier !== []; $level++) {
             $next = [];
-            foreach (array_chunk($frontier, 1000) as $chunk) {
-                $ids = MlmMember::query()
-                    ->where('member_type', MlmMember::TYPE_BUSINESS)
-                    ->whereIn('management_sponsor_id', $chunk)
-                    ->orderBy('id')
-                    ->pluck('id');
-                foreach ($ids as $id) {
-                    $id = (int) $id;
-                    if (! isset($seen[$id])) {
+            // แถวที่ถูกลบ (soft delete) / ไม่ใช่นักธุรกิจ = "ทะลุผ่าน" ไม่นับชั้น — ตรงกับ nextBusinessViaManagement ตอนจ่ายจริง
+            $scan = $frontier;
+            for ($hop = 0; $scan !== [] && $hop < self::MAX_LEVELS; $hop++) {
+                $through = [];
+                foreach (array_chunk($scan, 1000) as $chunk) {
+                    $rows = MlmMember::withTrashed()
+                        ->whereIn('management_sponsor_id', $chunk)
+                        ->orderBy('id')
+                        ->get(['id', 'member_type', 'deleted_at']);
+                    foreach ($rows as $row) {
+                        $id = (int) $row->id;
+                        if (isset($seen[$id])) {
+                            continue;
+                        }
                         $seen[$id] = true;
-                        $next[] = $id;
+                        if (! $row->trashed() && $row->member_type === MlmMember::TYPE_BUSINESS) {
+                            $next[] = $id;
+                        } else {
+                            $through[] = $id;
+                        }
                     }
                 }
+                $scan = $through;
             }
             sort($next);
             $out[$level] = $next;

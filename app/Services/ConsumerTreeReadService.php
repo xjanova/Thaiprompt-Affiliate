@@ -27,6 +27,9 @@ class ConsumerTreeReadService
     /** ผังผู้บริโภคจ่ายคอม PV ลึก 5 ชั้น */
     public const MAX_LEVELS = 5;
 
+    /** ขนาดชุดของ whereIn — กันชนเพดาน placeholder ของ MySQL เมื่อทีมใหญ่มาก */
+    public const CHUNK = 1000;
+
     /** จำนวนจุดสูงสุดต่อวงในภาพวงแหวน (ที่เหลือแสดงเป็นตัวเลข "+N") */
     public const RING_SAMPLE = 36;
 
@@ -50,11 +53,14 @@ class ConsumerTreeReadService
             ->countsForRetention()
             ->sum('pv_amount');
 
-        $teamPv = $allIds === [] ? 0.0 : (float) MlmPvTransaction::query()
-            ->whereIn('mlm_member_id', $allIds)
-            ->where('created_at', '>=', $start)
-            ->countsForRetention()
-            ->sum('pv_amount');
+        $teamPv = 0.0;
+        foreach (array_chunk($allIds, self::CHUNK) as $chunk) {
+            $teamPv += (float) MlmPvTransaction::query()
+                ->whereIn('mlm_member_id', $chunk)
+                ->where('created_at', '>=', $start)
+                ->countsForRetention()
+                ->sum('pv_amount');
+        }
 
         // คอมจากผัง PV เท่านั้น (unilevel/binary/pool) — ไม่มีค่าบริหารจาก GP ปนเพราะเก็บคนละตาราง (gp_split_payouts)
         $commissionMonth = (float) MlmCommission::query()
@@ -115,6 +121,8 @@ class ConsumerTreeReadService
         return [
             'owner' => ['code' => $owner->member_code, 'name' => $depth === 0 ? 'ฉัน' : ($owner->user?->name ?? '-')],
             'level' => $depth + 1,
+            // จำนวนจริง — members ตัดที่ 200 คน หน้าเว็บบอกว่าแสดงไม่ครบ
+            'total' => count($ids) < 200 ? count($ids) : MlmMember::where('unilevel_sponsor_id', $owner->id)->count(),
             'members' => $this->describe($ids, $depth + 1, true),
         ];
     }
@@ -143,15 +151,22 @@ class ConsumerTreeReadService
         }
 
         $like = '%'.addcslashes($q, '%_\\').'%';
-        $hits = MlmMember::query()
-            ->whereIn('id', array_keys($levelOf))
-            ->where(function ($w) use ($like) {
-                $w->where('member_code', 'like', $like)
-                    ->orWhereHas('user', fn ($u) => $u->where('name', 'like', $like));
-            })
-            ->limit(20)
-            ->pluck('id')
-            ->all();
+        $hits = [];
+        foreach (array_chunk(array_keys($levelOf), self::CHUNK) as $chunk) {
+            $found = MlmMember::query()
+                ->whereIn('id', $chunk)
+                ->where(function ($w) use ($like) {
+                    $w->where('member_code', 'like', $like)
+                        ->orWhereHas('user', fn ($u) => $u->where('name', 'like', $like));
+                })
+                ->limit(20 - count($hits))
+                ->pluck('id')
+                ->all();
+            array_push($hits, ...$found);
+            if (count($hits) >= 20) {
+                break;
+            }
+        }
 
         $out = [];
         foreach ($hits as $id) {
@@ -210,14 +225,18 @@ class ConsumerTreeReadService
         $frontier = [$me->id];
         $seen = [$me->id => true];
         for ($lv = 1; $lv <= $max && $frontier !== []; $lv++) {
-            $ids = MlmMember::whereIn('unilevel_sponsor_id', $frontier)
-                ->orderBy('created_at')
-                ->pluck('id')
-                ->filter(fn ($id) => ! isset($seen[$id]))
-                ->values()
-                ->all();
-            foreach ($ids as $id) {
-                $seen[$id] = true;
+            // แบ่งชุดละ CHUNK — ทีมใหญ่มากไม่ชนเพดาน placeholder ของ MySQL (65,535)
+            $ids = [];
+            foreach (array_chunk($frontier, self::CHUNK) as $chunk) {
+                $found = MlmMember::whereIn('unilevel_sponsor_id', $chunk)
+                    ->orderBy('created_at')
+                    ->pluck('id');
+                foreach ($found as $id) {
+                    if (! isset($seen[$id])) {
+                        $seen[$id] = true;
+                        $ids[] = $id;
+                    }
+                }
             }
             $levels[$lv] = $ids;
             $frontier = $ids;

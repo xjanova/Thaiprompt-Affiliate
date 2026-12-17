@@ -1,49 +1,28 @@
 {{--
-    ทีมแนะนำตรงของฉัน (ธีมโนวาเต็ม) — MlmDashboardController::team
-    ตัวแปร: $member|null, $directReferrals (paginator · with user.currentRank), $teamStats|null, $notMlmMember?
-    🐛 หน้าเดิม: โชว์อีเมลของลูกทีมทุกคน (ข้อมูลส่วนตัวของคนอื่น — เอาออกแล้ว), สถิตินับจากแค่หน้าปัจจุบัน
-       และนับสถานะ "pending" ที่ไม่มีใน mlm_members.status, อ่าน $referral->rank ที่ไม่มีอยู่จริง (ยศว่างตลอด)
+    ทีมของฉัน (ธีมโนวาเต็ม) — MlmDashboardController::team
+    ดีไซน์ที่บอสเลือก 2026-12-17 (docs/design/member-trees/ ภาพ A7/B8): รายชื่อทีม + กรองประเภท + เส้นทางสายงานสองผัง
+    ตัวแปร: $member|null, $teamStats|null (แนะนำตรง), $notMlmMember?, $rows (paginator ทีม 5 ชั้น), $levelOf [id => ชั้น],
+            $referrers (ผู้แนะนำตัวจริง keyBy id), $teamTotal, $typeCounts, $type, $q, $referralUrl
+    - ไม่แสดงอีเมล/เบอร์/รายได้ของลูกทีม
 --}}
 @extends('layouts.user-nova')
 
 @section('title', 'ทีมของฉัน')
 
-@push('styles')<link rel="stylesheet" href="{{ asset('theme-nova/member/mlm.css') }}?v={{ filemtime(public_path('theme-nova/member/mlm.css')) }}">@endpush
+@push('styles')
+<link rel="stylesheet" href="{{ asset('theme-nova/member/mlm.css') }}?v={{ filemtime(public_path('theme-nova/member/mlm.css')) }}">
+<link rel="stylesheet" href="{{ asset('theme-nova/member/trees.css') }}?v={{ filemtime(public_path('theme-nova/member/trees.css')) }}">
+@endpush
 
 @php
     $nvR = fn ($name) => \Illuminate\Support\Facades\Route::has($name);
     $notMember = ! empty($notMlmMember);
-    $statusChip = [
-        'active' => ['ok', 'ใช้งาน'],
-        'inactive' => ['', 'ไม่ใช้งาน'],
-        'suspended' => ['bad', 'ระงับ'],
-    ];
 @endphp
 
 @section('content')
 
-<div class="nvm-stack nvm-ml-page">
-
-<section class="nvm-ph" aria-labelledby="nvm-mlt-h">
-    <div class="nvm-ph__in">
-        <div class="nvm-ph__txt">
-            @if(! $notMember && $nvR('user.mlm.dashboard'))
-                <a class="nvm-ph__back" href="{{ route('user.mlm.dashboard') }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>แดชบอร์ด MLM</a>
-            @endif
-            <div class="nvm-eyebrow nvm-latin">My team</div>
-            <h1 id="nvm-mlt-h">ทีมของฉัน</h1>
-            <p class="nvm-ph__lead">สมาชิกที่สมัครผ่านการแนะนำของคุณโดยตรง</p>
-            @if(! $notMember)
-                <div class="nvm-pills">
-                    <span class="nvm-pill nvm-pill--gold"><svg class="nvm-ico"><use href="#nvm-i-users"/></svg>ทีมทั้งหมด <span class="nvm-num">{{ number_format((int) $member->total_team_members) }}</span> คน</span>
-                </div>
-            @endif
-        </div>
-        <img class="nvm-ph__art" src="{{ asset('images/nova/mascot/welcome.webp') }}" alt="" width="200" height="200">
-    </div>
-</section>
-
 @if($notMember)
+<div class="nvm-stack nvm-ml-page">
     <section class="nvm-card nvm-box">
         <div class="nvm-empty">
             <img src="{{ asset('images/nova/mascot/present.webp') }}" alt="" width="86" height="86" loading="lazy">
@@ -54,114 +33,192 @@
             @endif
         </div>
     </section>
+</div>
 @else
-    <section class="nvm-kpis" aria-label="สรุปทีม">
-        @foreach([
-            ['แนะนำตรง', 'Direct', $teamStats['total'], 'images/nova/mascot/welcome.webp'],
-            ['ใช้งานอยู่', 'Active', $teamStats['active'], 'images/nova/deco/lotus.webp'],
-            ['ไม่ใช้งาน/ระงับ', 'Inactive', $teamStats['inactive'], 'images/nova/wallet/hourglass.webp'],
-            ['สมัครเดือนนี้', 'This month', $teamStats['this_month'], 'images/nova/deco/garland.webp'],
-        ] as [$label, $en, $value, $img])
-            <div class="nvm-card nvm-kpi nvm-rv">
-                <img class="nvm-kpi__img" src="{{ asset($img) }}" alt="" width="78" height="78" loading="lazy">
-                <div class="nvm-kpi__lbl">{{ $label }}</div>
-                <div class="nvm-kpi__en nvm-latin">{{ $en }}</div>
-                <div class="nvm-kpi__val nvm-num">{{ number_format((int) $value) }}</div>
-                <div class="nvm-kpi__foot"><small>คน</small></div>
-            </div>
-        @endforeach
-    </section>
+@php
+    $kpis = [
+        ['ทีมผู้บริโภค 5 ชั้น', number_format($teamTotal).' คน'],
+        ['นักธุรกิจ', number_format($typeCounts['business']).' คน'],
+        ['ผู้บริโภค', number_format($typeCounts['consumer']).' คน'],
+    ];
+    $filters = [
+        ['all', 'ทั้งหมด', $teamTotal, ''],
+        ['consumer', 'ผู้บริโภค', $typeCounts['consumer'], 'is-pv'],
+        ['business', 'นักธุรกิจ', $typeCounts['business'], 'is-mg'],
+    ];
+@endphp
+<div class="nvt" x-data="nvtTeam(@js(route('user.mlm.team.path', ['code' => 'CODE0'])))">
 
-    <section class="nvm-card nvm-box" aria-labelledby="nvm-mlt-l-h">
-        <div class="nvm-sec-h">
-            <div><small class="nvm-latin">Direct referrals</small><h2 id="nvm-mlt-l-h">รายชื่อสมาชิกในทีม</h2></div>
-            @if($nvR('user.mlm.referral'))
-                <a href="{{ route('user.mlm.referral') }}">ชวนเพิ่ม<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
-            @endif
+@include('user.mlm.partials.tree-head', ['tree' => 'team', 'member' => $member, 'kpis' => $kpis])
+
+<p class="nvt-note" role="note">
+    <svg class="nvm-ico"><use href="#nvm-i-info"/></svg>
+    แตะชื่อสมาชิกเพื่อดู <b>เส้นทางสายงาน</b> ของเขาในทั้งสองผัง — ผังผู้บริโภคนับทุกคน · ผังผู้บริหารนับเฉพาะนักธุรกิจ ต่อตามผู้แนะนำตัวจริง
+</p>
+
+<div class="nvt-grid nvt-grid--team">
+    {{-- ซ้าย: รายชื่อทีม --}}
+    <section class="nvm-card nvt-box" aria-labelledby="nvt-tl-h">
+        <h2 class="nvt-h" id="nvt-tl-h"><span><svg class="nvm-ico"><use href="#nvm-i-users"/></svg>รายชื่อทีมของฉัน</span>
+            <small>แนะนำตรง {{ number_format($teamStats['total']) }} คน · ใช้งาน {{ number_format($teamStats['active']) }} · สมัครเดือนนี้ {{ number_format($teamStats['this_month']) }}</small>
+        </h2>
+
+        <form method="GET" action="{{ route('user.mlm.team') }}" class="nvt-tools">
+            <input type="hidden" name="type" value="{{ $type === 'all' ? '' : $type }}">
+            <label class="nvt-search">
+                <svg class="nvm-ico"><use href="#nvm-i-search"/></svg>
+                <span class="nvm-sr">ค้นหาชื่อหรือรหัสสมาชิก</span>
+                <input type="search" name="q" value="{{ $q }}" placeholder="ค้นหาชื่อหรือรหัสสมาชิก" maxlength="60">
+            </label>
+        </form>
+
+        <div class="nvt-filter" role="group" aria-label="กรองประเภทสมาชิก">
+            @foreach($filters as [$key, $label, $n, $cls])
+                <a href="{{ route('user.mlm.team', array_filter(['type' => $key === 'all' ? null : $key, 'q' => $q ?: null])) }}"
+                   class="nvt-filter__a {{ $cls }} {{ $type === $key ? 'is-on' : '' }}">{{ $label }} ({{ number_format($n) }})</a>
+            @endforeach
         </div>
 
-        @if($directReferrals->count() > 0)
+        @if($rows->count() > 0)
             <div class="nvm-table-wrap">
-                <table class="nvm-table">
-                    <thead>
-                        <tr><th>#</th><th>สมาชิก</th><th>วันที่เข้าร่วม</th><th>สถานะ</th><th>ยศ</th></tr>
-                    </thead>
+                <table class="nvt-table nvt-team">
+                    <thead><tr><th>ชื่อสมาชิก / รหัส</th><th>ประเภท</th><th>ผู้แนะนำ</th><th>ชั้น</th><th class="r">วันที่สมัคร</th></tr></thead>
                     <tbody>
-                        @foreach($directReferrals as $index => $referral)
+                        @foreach($rows as $row)
                             @php
-                                $name = $referral->user?->name ?? 'สมาชิก';
-                                [$tone, $label] = $statusChip[$referral->status] ?? ['', $referral->status];
-                                $refRank = $referral->user?->currentRank;
-                                $refRetention = $referral->status === 'active'
-                                    ? \App\Helpers\MlmRetentionHelper::getRetentionStatus($referral)
-                                    : null;
+                                $refId = $row->original_sponsor_id ?: $row->unilevel_sponsor_id;
+                                $ref = $refId ? $referrers->get($refId) : null;
+                                $refName = $refId === $member->id ? 'คุณ' : ($ref?->user?->name ?? '-');
+                                $biz = $row->isBusiness();
                             @endphp
-                            <tr>
-                                <td class="nvm-num nvm-ml-mute">{{ $directReferrals->firstItem() + $index }}</td>
+                            <tr tabindex="0" :class="{ 'is-sel': sel === @js($row->member_code) }"
+                                @click="show(@js($row->member_code))" @keydown.enter="show(@js($row->member_code))">
+                                <td><b>{{ $row->user?->name ?? 'สมาชิก' }}</b><br><small class="nvt-muted nvt-num">{{ $row->member_code }}</small></td>
                                 <td>
-                                    <div class="nvm-ml-person">
-                                        <span class="nvm-avatar">{{ mb_strtoupper(mb_substr(trim($name) ?: 'U', 0, 1)) }}</span>
-                                        <span><b>{{ $name }}</b><small class="nvm-num">{{ $referral->member_code }}</small></span>
-                                    </div>
-                                </td>
-                                <td class="nvm-num nvm-ml-nowrap">{{ $referral->created_at?->format('d/m/Y') }}<small class="nvm-ml-sub">{{ $referral->created_at?->locale('th')->diffForHumans() }}</small></td>
-                                <td class="nvm-ml-nowrap">
-                                    <span class="nvm-chip {{ $tone ? 'nvm-chip--'.$tone : '' }}">{{ $label }}</span>
-                                    @if($refRetention && ($refRetention['retention_enabled'] ?? false) && ($refRetention['status'] ?? 'active') !== 'active')
-                                        @if($refRetention['status'] === 'grace_period')
-                                            <span class="nvm-chip nvm-chip--warn">ผ่อนผัน</span>
-                                        @else
-                                            <span class="nvm-chip nvm-chip--bad">PV ไม่ถึง</span>
-                                        @endif
-                                    @endif
-                                </td>
-                                <td>
-                                    @if($refRank)
-                                        <span class="nvm-chip nvm-chip--gold"><svg class="nvm-ico"><use href="#nvm-i-award"/></svg>{{ $refRank->name_th ?: $refRank->name }}</span>
+                                    @if($biz)
+                                        <span class="nvt-tag nvt-tag--mg"><svg class="nvm-ico"><use href="#nvm-i-crown"/></svg>นักธุรกิจ</span>
                                     @else
-                                        <span class="nvm-ml-mute">ยังไม่มียศ</span>
+                                        <span class="nvt-tag nvt-tag--pv"><svg class="nvm-ico"><use href="#nvm-i-bag"/></svg>ผู้บริโภค</span>
                                     @endif
                                 </td>
+                                <td>{{ $refName }}</td>
+                                <td class="nvt-num">{{ $levelOf[$row->id] ?? '-' }}</td>
+                                <td class="r nvt-num">{{ $row->created_at?->locale('th')->translatedFormat('j M y') }}</td>
                             </tr>
                         @endforeach
                     </tbody>
                 </table>
             </div>
-
-            @if($directReferrals->hasPages())
-                <div class="nvm-pager nvm-gap-t">{{ $directReferrals->links() }}</div>
+            @if($rows->hasPages())
+                <div class="nvm-pager nvm-gap-t">{{ $rows->links() }}</div>
             @endif
         @else
             <div class="nvm-empty">
                 <img src="{{ asset('images/nova/mascot/present.webp') }}" alt="" width="86" height="86" loading="lazy">
-                <b>ยังไม่มีสมาชิกในทีม</b>
+                <b>{{ $q !== '' || $type !== 'all' ? 'ไม่พบสมาชิกตามเงื่อนไข' : 'ยังไม่มีสมาชิกในทีม' }}</b>
                 แชร์ลิงก์แนะนำให้เพื่อน แล้วรายชื่อจะแสดงที่นี่
-                @if($nvR('user.mlm.referral'))
-                    <div><a class="nvm-btn nvm-btn--gold nvm-btn--sm" href="{{ route('user.mlm.referral') }}"><svg class="nvm-ico"><use href="#nvm-i-send"/></svg>ดูลิงก์แนะนำ</a></div>
-                @endif
             </div>
         @endif
     </section>
 
-    @php
-        $quick = array_filter([
-            ['send', 'ลิงก์แนะนำ', 'แชร์ลิงก์เชิญเพื่อน', 'user.mlm.referral'],
-            ['grid', 'ผังสายงาน', 'ดูโครงสร้างทีมทั้งหมด', 'user.mlm.genealogy'],
-            ['home', 'แดชบอร์ด MLM', 'กลับหน้าหลัก MLM', 'user.mlm.dashboard'],
-        ], fn ($q) => $nvR($q[3]));
-    @endphp
-    @if(count($quick))
-        <nav class="nvm-ml-quick" aria-label="ลิงก์ด่วน">
-            @foreach($quick as [$icon, $label, $sub, $route])
-                <a class="nvm-card nvm-tx nvm-ml-go" href="{{ route($route) }}">
-                    <span class="nvm-tx__ic"><svg class="nvm-ico"><use href="#nvm-i-{{ $icon }}"/></svg></span>
-                    <span class="nvm-tx__t"><b>{{ $label }}</b><small>{{ $sub }}</small></span>
-                    <svg class="nvm-ico"><use href="#nvm-i-chev"/></svg>
-                </a>
-            @endforeach
-        </nav>
-    @endif
-@endif
+    {{-- ขวา: เส้นทางสายงาน · ลิงก์เชิญ --}}
+    <div class="nvt-col">
+        <section class="nvm-card nvt-box" aria-labelledby="nvt-path-h" aria-live="polite">
+            <h2 class="nvt-h" id="nvt-path-h"><span><svg class="nvm-ico"><use href="#nvm-i-swap"/></svg>เส้นทางสายงาน</span><small x-text="data ? data.target.name + ' (' + data.target.code + ')' : ''"></small></h2>
+
+            <p class="nvt-empty" x-show="! data && ! loading && ! err">แตะชื่อสมาชิกในรายการเพื่อดูว่าเขาต่อสายกับคุณอย่างไรในแต่ละผัง</p>
+            <p class="nvt-muted" x-show="loading" x-cloak>กำลังโหลด…</p>
+            <p class="nvt-err" x-show="err" x-text="err" x-cloak></p>
+
+            <template x-if="data && ! loading">
+                <div class="nvt-col">
+                    <div class="nvt-path nvt-path--pv">
+                        <h3><svg class="nvm-ico"><use href="#nvm-i-bag"/></svg>ในผังผู้บริโภค (PV)</h3>
+                        <div class="nvt-chain">
+                            <div class="nvt-node"><i>คุณ</i><b>คุณ</b></div>
+                            <template x-for="n in data.consumer" :key="'c' + n.code">
+                                <div class="nvt-chain__step">
+                                    <svg class="nvm-ico nvt-arrow"><use href="#nvm-i-chev"/></svg>
+                                    <div class="nvt-node"><i x-text="initial(n.name)"></i><b x-text="n.name"></b><small x-text="n.type === 'business' ? 'นักธุรกิจ' : 'ผู้บริโภค'"></small><em x-text="'ชั้น ' + n.level"></em></div>
+                                </div>
+                            </template>
+                        </div>
+                        <span class="nvt-result" x-text="'= ชั้น ' + data.consumer.length + ' ของคุณ'"></span>
+                    </div>
+
+                    <div class="nvt-path nvt-path--mg">
+                        <h3><svg class="nvm-ico"><use href="#nvm-i-crown"/></svg>ในผังผู้บริหาร</h3>
+                        <template x-if="data.management.nodes.length">
+                            <div class="nvt-chain">
+                                <div class="nvt-node"><i>คุณ</i><b>คุณ</b></div>
+                                <template x-for="n in data.management.nodes" :key="'m' + n.code">
+                                    <div class="nvt-chain__step">
+                                        <svg class="nvm-ico nvt-arrow"><use href="#nvm-i-chev"/></svg>
+                                        <div class="nvt-node" :class="{ 'is-skip': n.skipped }">
+                                            <i x-text="n.skipped ? '–' : initial(n.name)"></i><b x-text="n.name"></b>
+                                            <small x-text="n.skipped ? 'ข้าม — ผู้บริโภค' : 'นักธุรกิจ'"></small>
+                                            <em x-show="! n.skipped" x-text="'ชั้น ' + n.mgmt_level"></em>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
+                        <span class="nvt-result" x-show="data.management.in_tree" x-text="'ออเดอร์ของเขาจ่ายค่าบริหารให้คุณ = ชั้น ' + data.management.level"></span>
+                        <p class="nvt-muted" x-show="! data.management.in_tree" x-text="mgNote()"></p>
+                    </div>
+                </div>
+            </template>
+        </section>
+
+        <section class="nvm-card nvt-box" aria-labelledby="nvt-tref-h">
+            <h2 class="nvt-h" id="nvt-tref-h"><span><svg class="nvm-ico"><use href="#nvm-i-gift"/></svg>ลิงก์แนะนำของฉัน</span></h2>
+            <p class="nvt-muted">คนที่สมัครผ่านลิงก์นี้เลือกได้ว่าจะเป็น <b>ผู้บริโภค</b> (ค่าเริ่มต้น) หรือ <b>นักธุรกิจ</b> ที่ต่อเข้าผังผู้บริหารด้วย</p>
+            <div class="nvm-copy nvm-copy--box">
+                <code>{{ $referralUrl }}</code>
+                <button type="button" @click="nvmCopy(@js($referralUrl), 'คัดลอกลิงก์เชิญแล้ว')"><svg class="nvm-ico"><use href="#nvm-i-copy"/></svg>คัดลอก</button>
+            </div>
+        </section>
+    </div>
+</div>
 
 </div>
+@endif
 @endsection
+
+@push('scripts')
+<script>
+/**
+ * หน้าทีมของฉัน — แตะแถวเพื่อโหลดเส้นทางสายงานสองผัง (คำขอเก่าที่ตอบช้ากว่าถูกทิ้ง)
+ */
+function nvtTeam(pathUrl) {
+    return {
+        sel: null, data: null, loading: false, err: '', seq: 0, meBiz: null,
+
+        async show(code) {
+            const my = ++this.seq;
+            this.sel = code; this.loading = true; this.err = '';
+            try {
+                const res = await fetch(pathUrl.replace('CODE0', encodeURIComponent(code)), { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+                const json = await res.json().catch(() => ({}));
+                if (my !== this.seq) { return; }
+                if (! res.ok || ! json.success) { throw new Error(json.message || 'โหลดเส้นทางไม่สำเร็จ ลองใหม่อีกครั้ง'); }
+                this.data = json.data;
+            } catch (e) {
+                if (my === this.seq) { this.err = e.message; this.data = null; }
+            } finally {
+                if (my === this.seq) { this.loading = false; }
+            }
+        },
+
+        mgNote() {
+            const m = this.data && this.data.management;
+            if (! m) { return ''; }
+            if (! m.me_business) { return 'คุณเป็นผู้บริโภค จึงยังไม่ได้รับค่าบริหารจากสายนี้ — อัปเกรดเป็นนักธุรกิจได้ที่หน้าผังผู้บริหาร'; }
+            return 'คุณไม่อยู่ในสายผู้บริหารเหนือสมาชิกคนนี้ (หรือลึกเกิน 20 ชั้น) จึงไม่ได้ค่าบริหารจากออเดอร์ของเขา';
+        },
+
+        initial(name) { return ((name || 'U').trim().charAt(0) || 'U').toUpperCase(); },
+    };
+}
+</script>
+@endpush
