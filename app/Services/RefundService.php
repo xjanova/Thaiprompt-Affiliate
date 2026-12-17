@@ -391,6 +391,16 @@ class RefundService
                 $row['escrow_reversed'] = $reverse['escrow_reversed'];
             } elseif (in_array($ledger->status, [EarningsLedger::STATUS_PAID, EarningsLedger::STATUS_PROCESSING], true)) {
                 $amount = round((float) $ledger->net_amount, 2);
+
+                // 🐛 แก้ 2026-12-18: ตอนจ่าย (SellerPayoutService::releaseLedger) net_amount ถูกเขียนทับเป็นยอดที่เข้า wallet จริง
+                //    (ยอดที่ควรได้ − หนี้เก่าที่หักไป) → เดิมหักคืนแค่ net_amount ผู้ขายจึงได้ล้างหนี้ฟรีจากออเดอร์ที่ถูกคืนเงิน
+                //    ต้องหักคืนเท่าที่ผู้ขายได้ประโยชน์จริง = ยอดเข้า wallet + หนี้ที่การจ่ายครั้งนี้หักชำระให้ (breakdown.payout.debt_collected)
+                //    ledger เก่าที่ไม่มีข้อมูล payout → ใช้ net_amount ตามเดิม
+                $payoutInfo = is_array($ledger->breakdown) ? ($ledger->breakdown['payout'] ?? null) : null;
+                if (is_array($payoutInfo)) {
+                    $amount = round($amount + max(0.0, (float) ($payoutInfo['debt_collected'] ?? 0)), 2);
+                }
+
                 $row['clawback_amount'] = $amount;
 
                 if ($amount > 0) {
