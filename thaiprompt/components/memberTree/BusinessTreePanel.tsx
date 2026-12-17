@@ -252,7 +252,7 @@ const BusinessView: React.FC<{ data: MemberTreeData }> = ({ data }) => {
               <Text numberOfLines={1} style={[typography.bodyStrong, { color: colors.textStrong }]}>
                 {biz.parent.name || '-'}
               </Text>
-              <Text style={[typography.caption, { color: colors.textMuted }]}>รหัสสมาชิก {biz.parent.member_code || '-'}</Text>
+              <Text style={[typography.caption, { color: colors.textMuted }]}>รหัสแนะนำ {biz.parent.member_code || '-'}</Text>
             </View>
           </View>
         ) : (

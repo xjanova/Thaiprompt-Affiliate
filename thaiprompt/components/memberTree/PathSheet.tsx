@@ -89,7 +89,7 @@ export const PathSheet: React.FC<PathSheetProps> = ({ code, onClose }) => {
                     <Text numberOfLines={1} style={[typography.bodyStrong, { color: colors.textStrong }]}>
                       {data.target.name}
                     </Text>
-                    <Text style={[typography.caption, { color: colors.textMuted }]}>รหัสสมาชิก {data.target.code}</Text>
+                    <Text style={[typography.caption, { color: colors.textMuted }]}>รหัสแนะนำ {data.target.code}</Text>
                   </View>
                   <TypeTag type={data.target.type} />
                 </View>

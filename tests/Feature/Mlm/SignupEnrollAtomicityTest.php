@@ -117,7 +117,8 @@ class SignupEnrollAtomicityTest extends TestCase
         $code = app(ReferralShareService::class)->ensureCodeFor($user->fresh());
 
         $member = MlmMember::where('user_id', $user->id)->firstOrFail();
-        $this->assertSame($member->member_code, $code);
+        // (2026-12-18) รหัสที่แอปได้ตัดคำนำหน้า "MLM" ออก (ReferralShareService::displayCode)
+        $this->assertSame(ReferralShareService::displayCode($member->member_code), $code);
         $this->assertSame($sponsor->id, (int) $member->original_sponsor_id);
         $this->assertSame(1, (int) $sponsor->fresh()->total_direct_referrals);
         $this->assertNotNull($member->binary_parent_id, 'รอบซ่อมวางผังไบนารีครบ');

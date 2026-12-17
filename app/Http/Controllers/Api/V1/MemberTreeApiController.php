@@ -7,6 +7,7 @@ use App\Http\Controllers\User\MemberTreeController;
 use App\Models\MlmMember;
 use App\Services\ConsumerTreeReadService;
 use App\Services\ManagementTreeService;
+use App\Services\ReferralShareService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -30,10 +31,10 @@ class MemberTreeApiController extends Controller
     private const CONSUMER_FIELDS = ['code', 'name', 'level', 'type'];
 
     /**
-     * คำนำหน้ารหัสสมาชิกจาก MlmMember::generateMemberCode() ("MLM" + hex 8 ตัว)
-     * คำนี้ห้ามขึ้นจอแอปบน Google Play ⇒ ตัดออกก่อนส่ง แล้วเติมกลับเองเมื่อแอปส่งรหัสมา (ดู appCode / realCode)
+     * คำนำหน้ารหัสสมาชิก "MLM" ห้ามขึ้นจอแอปบน Google Play ⇒ ตัดออกก่อนส่ง แล้วเติมกลับเองเมื่อแอปส่งรหัสมา
+     * (ตัวเดียวกับรหัสแนะนำบนหน้าโปรไฟล์/ชวนเพื่อน — ReferralShareService::displayCode)
      */
-    private const CODE_PREFIX = 'MLM';
+    private const CODE_PREFIX = ReferralShareService::MEMBER_CODE_PREFIX;
 
     public function __construct(
         private readonly ConsumerTreeReadService $consumer,
@@ -303,11 +304,7 @@ class MemberTreeApiController extends Controller
      */
     private function appCode(?string $code): ?string
     {
-        if ($code === null || ! str_starts_with($code, self::CODE_PREFIX) || strlen($code) <= strlen(self::CODE_PREFIX)) {
-            return $code;
-        }
-
-        return substr($code, strlen(self::CODE_PREFIX));
+        return ReferralShareService::displayCode($code);
     }
 
     /**
