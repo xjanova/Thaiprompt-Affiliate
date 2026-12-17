@@ -19,6 +19,16 @@ const REGIONS = {
     South: 'ภาคใต้',
 };
 
+// สีนีออนประจำภาค (ตามม็อกอัป docs/design/zone-map/zone-map-ui-v2-office.png) — ใช้ระบายพื้นที่ที่ยังว่างและแผนที่ย่อ
+const REGION_HUES = {
+    North: '#34d399',
+    Northeast: '#c084fc',
+    Central: '#38bdf8',
+    East: '#fb923c',
+    West: '#f472b6',
+    South: '#60a5fa',
+};
+
 const SVGNS = 'http://www.w3.org/2000/svg';
 
 // ---------------------------------------------------------------------------
@@ -148,6 +158,7 @@ function zoneMap(cfg) {
         search: '',
         tab: 'area', // area | profile | office | officeView
         officeView: null,
+        officePop: { show: false, x: 0, y: 0, below: false },
         busy: false,
         profileForm: { display_name: '', color: '', photoFile: null, preview: '' },
         officeForm: { lat: null, lng: null, address: '', name: '', hours: '' },
@@ -238,6 +249,31 @@ function zoneMap(cfg) {
             }
             return [...ids].map((id) => this.managerById[id]).filter(Boolean).slice(0, 10);
         },
+        // การ์ดชื่อพื้นที่บนแผนที่ (ทอง) — เช่น "จังหวัดขอนแก่น · 26 อำเภอ"
+        get areaTitle() {
+            if (!this.ready) return null;
+            if (this.level === 'province' && M.proByCode[this.province]) {
+                const n = M.amp.filter((a) => a.properties.pro_code === this.province).length;
+                return { name: 'จังหวัด' + M.proByCode[this.province].properties.pro_th, sub: n + ' อำเภอ' };
+            }
+            if (this.level === 'region' && this.region) {
+                const p = M.pro.filter((f) => f.properties.reg_royin === this.region).length;
+                const a = M.amp.filter((f) => f.properties.reg_royin === this.region).length;
+                return { name: REGIONS[this.region], sub: p + ' จังหวัด · ' + a + ' อำเภอ' };
+            }
+            return { name: 'ประเทศไทย', sub: M.pro.length + ' จังหวัด · ' + M.amp.length + ' อำเภอ' };
+        },
+        // เขตหลักของผู้จัดการ เช่น "ขอนแก่น (อีสาน)"
+        zoneText(m) {
+            if (!m.provinces || !m.provinces.length) return m.office ? 'มีออฟฟิศ · ยังไม่จองพื้นที่' : 'ยังไม่จองพื้นที่';
+            const first = m.provinces[0];
+            let reg = '';
+            if (this.ready) {
+                const f = M.pro.find((p) => p.properties.pro_th === first);
+                if (f) reg = (REGIONS[f.properties.reg_royin] || '').replace('ภาค', '');
+            }
+            return first + (reg ? ' (' + reg + ')' : '') + (m.provinces.length > 1 ? ' +' + (m.provinces.length - 1) : '');
+        },
         get crumbs() {
             const c = [{ label: 'ประเทศไทย', go: () => this.goCountry() }];
             if (!this.ready) return c;
@@ -274,6 +310,9 @@ function zoneMap(cfg) {
             if (!this.me.profile) {
                 this.profileForm.display_name = this.me.suggested_name;
             }
+
+            // กล่องแชทเปิดไว้ตั้งแต่แรก (ตามแบบ) — โหลดรายการห้องแชท
+            this.openChat().catch(() => {});
 
             // ดึงข้อมูลใหม่เป็นรอบ (เฉพาะตอนแท็บเปิดอยู่)
             this._timers.push(setInterval(() => {
@@ -398,14 +437,54 @@ function zoneMap(cfg) {
                 .on('zoom', (ev) => {
                     root.attr('transform', ev.transform);
                     M.k = ev.transform.k;
+                    M.t = ev.transform;
                     self.rescale();
+                    self.placeOfficePop();
                 });
             svg.call(M.zoomer).on('dblclick.zoom', null);
-            svg.on('click', () => { self.selected = null; self.paintGlow(); });
+            svg.on('click', () => { self.selected = null; self.officePop.show = false; self.paintGlow(); });
 
             this.measure();
             svg.call(M.zoomer.transform, this.fitTransform([[0, 0], [M.W, M.H]], 0.94));
+            this.buildMini();
             this.paint();
+        },
+
+        // แผนที่ย่อมุมซ้ายบน: 6 ภาคสีนีออน ภาคที่กำลังดูเรืองแสง · คลิกเพื่อไปภาคนั้น
+        buildMini() {
+            const box = this.$refs.miniBox;
+            if (!box) return;
+            const self = this;
+            const svg = select(box).append('svg')
+                .attr('viewBox', `-4 -4 ${M.W + 8} ${M.H + 8}`)
+                .attr('class', 'block h-full w-full')
+                .attr('aria-hidden', 'true');
+            M.miniSel = svg.append('g').selectAll('path').data(M.reg).join('path')
+                .attr('d', M.path)
+                .attr('class', 'zm-mini cursor-pointer')
+                .style('fill', (d) => REGION_HUES[d.properties.reg_royin] || '#a78bfa')
+                .on('click', (ev, d) => { ev.stopPropagation(); self.goRegion(d.properties.reg_royin); });
+        },
+
+        paintMini() {
+            if (!M.miniSel) return;
+            M.miniSel.classed('zm-mini-on', (d) => d.properties.reg_royin === this.region)
+                .classed('zm-mini-off', (d) => !!this.region && d.properties.reg_royin !== this.region);
+        },
+
+        // วางป๊อปอัปออฟฟิศให้ลอยเหนือหมุดตามการซูม/เลื่อนแผนที่
+        placeOfficePop() {
+            const m = this.officeView;
+            if (!this.officePop.show || !m || !m.office || !M.t) return;
+            const [x, y] = M.project(m.office.lng, m.office.lat);
+            const sx = M.t.x + x * M.t.k;
+            const sy = M.t.y + y * M.t.k;
+            const r = this.$refs.mapBox.getBoundingClientRect();
+            const vx = sx * (r.width / M.cw);
+            const vy = sy * (r.height / M.ch);
+            this.officePop.x = Math.max(150, Math.min(r.width - 150, vx));
+            this.officePop.y = vy;
+            this.officePop.below = vy < 230;
         },
 
         measure() {
@@ -448,9 +527,10 @@ function zoneMap(cfg) {
             this.goCountry();
         },
 
+        // อำเภอที่จองแล้ว = สีผู้จัดการ · ที่ยังว่าง = สีนีออนประจำภาค (โปร่ง, ดูคลาส zm-free)
         fillFor(d) {
             const o = this.claims[d.properties.amp_code];
-            if (!o) return null;
+            if (!o) return REGION_HUES[d.properties.reg_royin] || '#a78bfa';
             return (this.managerById[o] || {}).color || '#94a3b8';
         },
 
@@ -467,6 +547,7 @@ function zoneMap(cfg) {
                     return false;
                 })
                 .style('fill', (d) => this.fillFor(d));
+            this.paintMini();
             this.paintLabels();
             this.paintPins();
             this.paintOffices();
@@ -492,11 +573,13 @@ function zoneMap(cfg) {
                     .map((f) => ({ key: 'p' + f.properties.pro_code, c: M.path.centroid(f), t: f.properties.pro_th, size: 12 }));
             } else {
                 items = M.amp.filter((f) => f.properties.pro_code === this.province)
-                    .map((f) => ({ key: 'a' + f.properties.amp_code, c: M.path.centroid(f), t: 'อ.' + f.properties.amp_th, size: 11 }));
+                    .map((f) => ({ key: 'a' + f.properties.amp_code, c: M.path.centroid(f), t: 'อ.' + f.properties.amp_th, size: 11, pinned: !!this.claims[f.properties.amp_code] }));
             }
             M.root.select('.zm-labels').selectAll('text').data(items, (d) => d.key).join(
-                (enter) => enter.append('text').attr('class', 'zm-label').attr('text-anchor', 'middle').attr('dy', '0.35em'),
+                (enter) => enter.append('text').attr('class', 'zm-label').attr('text-anchor', 'middle'),
             )
+                // อำเภอที่มีหมุดรูปคน → ชื่ออยู่ใต้หมุด (em ย่อ/ขยายตามขนาดตัวอักษรจึงคงที่บนจอ)
+                .attr('dy', (d) => (d.pinned ? '1.45em' : '0.35em'))
                 .attr('x', (d) => d.c[0]).attr('y', (d) => d.c[1])
                 .attr('data-size', (d) => d.size)
                 .text((d) => d.t);
@@ -507,13 +590,30 @@ function zoneMap(cfg) {
         paintPins() {
             const items = [];
             if (this.level === 'province') {
+                // ระดับจังหวัด: หมุดละอำเภอที่จองแล้ว
                 for (const f of M.amp) {
                     if (f.properties.pro_code !== this.province) continue;
                     const o = this.claims[f.properties.amp_code];
                     if (!o || !this.managerById[o]) continue;
                     const m = this.managerById[o];
                     const c = M.path.centroid(f);
-                    items.push({ key: f.properties.amp_code + ':' + o, x: c[0], y: c[1] - 4, m, code: f.properties.amp_code });
+                    items.push({ key: 'a' + f.properties.amp_code + ':' + o, x: c[0], y: c[1], m, code: f.properties.amp_code });
+                }
+            } else {
+                // ระดับประเทศ/ภาค: หมุดเดียวต่อผู้จัดการต่อจังหวัด (กลางอำเภอที่จอง) — ไม่ให้หมุดล้นแผนที่
+                const groups = {};
+                for (const f of M.amp) {
+                    if (this.level === 'region' && f.properties.reg_royin !== this.region) continue;
+                    const o = this.claims[f.properties.amp_code];
+                    if (!o || !this.managerById[o]) continue;
+                    const k = o + ':' + f.properties.pro_code;
+                    const c = M.path.centroid(f);
+                    const g = groups[k] || (groups[k] = { x: 0, y: 0, n: 0, o, code: f.properties.amp_code });
+                    g.x += c[0]; g.y += c[1]; g.n++;
+                }
+                for (const k in groups) {
+                    const g = groups[k];
+                    items.push({ key: 'p' + k, x: g.x / g.n, y: g.y / g.n, m: this.managerById[g.o], code: g.code });
                 }
             }
             const self = this;
@@ -522,11 +622,21 @@ function zoneMap(cfg) {
                     const g = enter.append('g').attr('class', 'zm-pin cursor-pointer')
                         .on('click', (ev, d) => { ev.stopPropagation(); self.selectAmp(d.code); });
                     const inner = g.append('g').attr('class', 'zm-pin-drop');
-                    inner.append('path').attr('d', 'M0,0 C-3,-7 -13,-12 -13,-24 a13,13 0 1,1 26,0 C13,-12 3,-7 0,0Z')
-                        .attr('fill', (d) => d.m.color).attr('stroke', '#fff').attr('stroke-width', 1.5);
-                    inner.append('image').attr('x', -10).attr('y', -34).attr('width', 20).attr('height', 20)
+                    // วงเรืองแสงที่ฐานหมุด
+                    const ring = inner.append('ellipse').attr('cx', 0).attr('cy', 0).attr('rx', 8).attr('ry', 3.5)
+                        .attr('fill', 'none').attr('stroke', (d) => d.m.color).attr('stroke-width', 1.6);
+                    ring.append('animate').attr('attributeName', 'rx').attr('values', '6;20').attr('dur', '2.4s').attr('repeatCount', 'indefinite');
+                    ring.append('animate').attr('attributeName', 'ry').attr('values', '2.5;8').attr('dur', '2.4s').attr('repeatCount', 'indefinite');
+                    ring.append('animate').attr('attributeName', 'opacity').attr('values', '0.95;0').attr('dur', '2.4s').attr('repeatCount', 'indefinite');
+                    inner.append('ellipse').attr('rx', 6).attr('ry', 2.4).attr('fill', (d) => d.m.color).attr('opacity', 0.7);
+                    // ก้านหมุด + รูปวงกลมขอบสีประจำตัว
+                    inner.append('path').attr('d', 'M-5,-14 L0,-1 L5,-14Z').attr('fill', (d) => d.m.color);
+                    inner.append('circle').attr('cy', -29).attr('r', 17).attr('fill', (d) => d.m.color)
+                        .attr('stroke', '#fff').attr('stroke-width', 2).attr('filter', 'url(#zm-glow)');
+                    inner.append('image').attr('x', -14).attr('y', -43).attr('width', 28).attr('height', 28)
                         .attr('preserveAspectRatio', 'xMidYMid slice').attr('clip-path', 'url(#zm-clip-circle)')
                         .attr('href', (d) => d.m.photo);
+                    inner.append('title').text((d) => d.m.name);
                     return g;
                 },
             ).attr('data-x', (d) => d.x).attr('data-y', (d) => d.y);
@@ -767,8 +877,14 @@ function zoneMap(cfg) {
             const m = this.managerById[id];
             if (!m || !m.office) return;
             this.officeView = m;
-            this.tab = 'officeView';
-            this.$nextTick(() => this.$refs.panel?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+            // ป๊อปอัปลอยบนแผนที่ (ตามแบบ) · จอเล็กไม่มีที่พอ → ใช้แท็บด้านข้างแทน
+            if (window.matchMedia('(min-width: 768px)').matches) {
+                this.officePop.show = true;
+                this.placeOfficePop();
+            } else {
+                this.tab = 'officeView';
+                this.$nextTick(() => this.$refs.panel?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+            }
         },
 
         navUrl(o) {
