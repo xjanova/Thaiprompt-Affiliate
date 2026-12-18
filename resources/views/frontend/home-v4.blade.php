@@ -14,7 +14,7 @@
 
     // สถานะล็อกอิน — หน้าแรกต้องรับรู้ว่าผู้ใช้ล็อกอินอยู่ (ไม่โชว์ปุ่มเข้าสู่ระบบ/สมัคร)
     $authUser = auth()->user();
-    $isAdmin = $authUser && ((($authUser->role ?? null) === 'admin') || ($authUser->is_super_admin ?? false));
+    $isAdmin = $authUser && (in_array($authUser->role ?? null, ['admin', 'super_admin'], true) || ($authUser->is_super_admin ?? false));
     if ($isAdmin && \Illuminate\Support\Facades\Route::has('admin.dashboard')) {
         $dashUrl = route('admin.dashboard');
     } elseif (\Illuminate\Support\Facades\Route::has('user.dashboard')) {

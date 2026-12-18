@@ -21,6 +21,8 @@
 
     <link rel="icon" type="image/x-icon" href="{{ asset('images/brand/favicon.ico') }}">
     <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('apple-touch-icon.png') }}">
+    {{-- 📱 แอปหลังบ้าน (ติดตั้งแยกจากแอปสมาชิก) --}}
+    <x-pwa.head app="admin" />
 
     {{-- ฟอนต์: Anuphan (ไทย/ทั่วไป) + Sora (ตัวเลข/หัวข้อ) --}}
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -84,5 +86,6 @@
     <x-eve.widget surface="admin" />
 
     @stack('scripts')
+    <x-pwa.install app="admin" />
 </body>
 </html>

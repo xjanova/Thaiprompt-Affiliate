@@ -203,6 +203,9 @@
         }
     </style>
     @include('auth.partials.nova-skin')
+    {{-- 📱 ติดตั้งเป็นแอปได้จากหน้านี้ + กันหน้าโผล่ซ้ำตอนกดย้อนกลับหลังล็อกอิน --}}
+    <x-pwa.head />
+    <x-guest-page-guard />
 </head>
 <body class="min-h-screen bg-gradient-to-br from-slate-950 via-indigo-950 to-purple-950 relative overflow-x-hidden nv-auth">
     {{-- ✨ Firefly Container --}}
@@ -654,5 +657,6 @@
             setInterval(refreshCsrfToken, csrfRefreshInterval);
         })();
     </script>
+    <x-pwa.install />
 </body>
 </html>

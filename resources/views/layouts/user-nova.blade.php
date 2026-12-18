@@ -204,6 +204,9 @@
          mobileOffset=92 ยกพ้นแถบล่างมือถือ (nvm-tabbar สูง ~66px + ซุ้มกนก) --}}
     <x-eve.widget :surface="$nvmArea" :mobile-offset="92" />
 
+    {{-- 📲 ชวนติดตั้งแอป (ไม่โชว์ถ้าเปิดเป็นแอปอยู่แล้ว / อยู่ในเบราว์เซอร์ของ LINE-FB) --}}
+    <x-pwa.install :bottom="92" />
+
     @stack('scripts')
 </body>
 </html>

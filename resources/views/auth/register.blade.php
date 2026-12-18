@@ -133,6 +133,9 @@
         }
     </style>
     @include('auth.partials.nova-skin')
+    {{-- 📱 ติดตั้งเป็นแอปได้จากหน้านี้ + กันหน้าโผล่ซ้ำตอนกดย้อนกลับหลังล็อกอิน --}}
+    <x-pwa.head />
+    <x-guest-page-guard />
 </head>
 <body class="min-h-screen bg-gradient-to-br from-slate-900 via-blue-950 to-purple-950 relative overflow-x-hidden nv-auth">
     {{-- Background Effects --}}
@@ -905,5 +908,6 @@
             }, 5000);
         });
     </script>
+    <x-pwa.install />
 </body>
 </html>
