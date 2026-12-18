@@ -112,7 +112,7 @@ class ManagementTreeTest extends TestCase
         $c = $this->member('MGC1', $b1);              // ผู้แนะนำของผู้ซื้อเป็นผู้บริโภค
         $buyer = $this->member('MGBUY', $c);
 
-        $this->assertSame($b1->id, app(ManagementTreeService::class)->firstBusinessUplineForBuyer($buyer)?->id);
+        $this->assertSame($b1->id, (app(ManagementTreeService::class)->uplineChain($buyer, 1)[1] ?? null)?->id);
 
         $rows = $this->planFor($buyer);
         $mgmt = $this->mgmtRows($rows);
@@ -307,7 +307,7 @@ class ManagementTreeTest extends TestCase
         $this->assertSame($b->id, (int) $c->fresh()->unilevel_sponsor_id);
 
         // ซื้อของจาก c → ชั้น 1 = a (b ถูกถอดออกแล้ว)
-        $this->assertSame($a->id, app(ManagementTreeService::class)->firstBusinessUplineForBuyer($c->fresh())?->id);
+        $this->assertSame($a->id, (app(ManagementTreeService::class)->uplineChain($c->fresh(), 1)[1] ?? null)?->id);
     }
 
     public function test_admin_cannot_set_a_parent_from_below(): void

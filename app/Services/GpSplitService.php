@@ -28,6 +28,8 @@ use Illuminate\Support\Facades\Log;
  *
  * กันจ่ายเกิน: คิดเป็นสตางค์ (จำนวนเต็ม) ทุกส่วนปัดลง เศษตกแพลตฟอร์ม → ผลรวมทุกก้อน = GP พอดีเสมอ
  * กันจ่ายซ้ำ: lock แถวออเดอร์ + มีแถว gp_split_payouts ของออเดอร์แล้ว = ข้าม
+ *    + (2026-12-18) แถวหัว gp_split_orders (order_id unique) ใส่ก่อนแบ่งใน transaction เดียวกัน — ชน = แบ่งไปแล้ว
+ * cron ตามเก็บ (processPending): ออเดอร์ที่แบ่งล้มบันทึกใน gp_split_attempts แล้วหน่วงการลองใหม่ ไม่ให้ค้างหัวคิว
  */
 class GpSplitService
 {
@@ -71,6 +73,9 @@ class GpSplitService
     public const LEGACY_MANAGEMENT_WEIGHTS = [5, 3, 2, 1, 1];
 
     public const CENTRAL_WALLET_SLUG = 'gp_central';
+
+    /** cron แบ่งออเดอร์ล้มครบกี่ครั้งแล้วเริ่มหน่วง (หน่วง = จำนวนครั้ง × 1 ชั่วโมง) */
+    public const ATTEMPT_BACKOFF_AFTER = 5;
 
     /** sub_type ของรายการในกระเป๋าแพลตฟอร์ม */
     public const SUB_PAYOUT = 'gp_split_payout';
@@ -123,7 +128,7 @@ class GpSplitService
         $errors = [];
         $sum = round((float) $c['platform_percent'] + (float) $c['ceo_percent'] + (float) $c['keymen_percent'] + (float) $c['management_percent'], 4);
         if (abs($sum - 100.0) > 0.0001) {
-            $errors[] = 'ส่วนแบ่ง แพลตฟอร์ม + CEO + ฝ่ายบริหาร + ค่าบริหารสายงาน ต้องรวมกันได้ 100% (ตอนนี้ '.self::fmt($sum).'%)';
+            $errors[] = 'ส่วนแบ่ง แพลตฟอร์ม + CEO + คีย์แมน + ค่าบริหารสายงาน ต้องรวมกันได้ 100% (ตอนนี้ '.self::fmt($sum).'%)';
         }
 
         $levels = (array) $c['management_levels'];
@@ -268,6 +273,13 @@ class GpSplitService
                 return $result + ['reason' => 'invalid_config', 'errors' => $errors];
             }
 
+            // กันซ้ำระดับฐานข้อมูล: แถวหัวของออเดอร์ (order_id unique) — ใส่ไม่ได้ = มีคนแบ่งไปแล้ว
+            //    (unique ของ gp_split_payouts มี user_id ที่เป็น NULL ในแถวแพลตฟอร์ม/กระเป๋ากลาง จึงกันซ้ำไม่ได้เอง)
+            //    insertOrIgnore ไม่โยน error → transaction ไม่พัง · ล้มทีหลัง = rollback แถวหัวไปด้วย
+            if (DB::table('gp_split_orders')->insertOrIgnore(['order_id' => (int) $locked->id, 'created_at' => now()]) === 0) {
+                return $result + ['reason' => 'already_split'];
+            }
+
             $plan = $this->plan($locked, $gp, $config);
             $this->execute($locked, $gp, $plan);
 
@@ -304,7 +316,7 @@ class GpSplitService
                 $rows[] = $this->row(GpSplitPayout::ROLE_CEO, 0, (int) $ceo->id, null, $config['ceo_percent'], $ceoCents);
             } else {
                 $central += $ceoCents;
-                $centralNotes[] = $ceo ? 'กระเป๋า CEO ถูกระงับ' : 'ยังไม่ได้ตั้ง CEO';
+                $centralNotes[] = $ceo ? 'บัญชี/กระเป๋า CEO ถูกระงับ' : 'ยังไม่ได้ตั้ง CEO';
             }
         }
 
@@ -330,7 +342,7 @@ class GpSplitService
                     } else {
                         // ส่วนของคนที่รับเงินไม่ได้ → กระเป๋ากลาง (คนอื่นได้เท่าเดิม ไม่ใช่หารใหม่)
                         $central += $each;
-                        $centralNotes[] = 'กระเป๋าฝ่ายบริหารถูกระงับ';
+                        $centralNotes[] = 'บัญชี/กระเป๋าคีย์แมนถูกระงับ';
                     }
                 }
             }
@@ -394,10 +406,11 @@ class GpSplitService
      * 🐛 Fix 2026-12-16: เดิมเช็คแค่ว่ามี user → ผู้รับที่ถูกลบ/กระเป๋าถูกระงับทำ deposit ล้ม
      * ทั้งออเดอร์ rollback แล้ว cron ลองซ้ำทุก 10 นาทีไม่จบ (ทั้งผังบริหารของสายนั้นไม่ได้เงินเลย)
      * ล็อกชั่วคราว (locked_until) ไม่นับ — เดี๋ยวก็ปลด รอ cron แบ่งรอบถัดไป
+     * 🐛 Fix 2026-12-18: ผู้ใช้ที่ถูกระงับบัญชี (users.blocked_at — User::isSuspended()) ไม่รับเงิน → ส่วนนั้นเข้ากระเป๋ากลาง
      */
     private function canReceive(int $userId): bool
     {
-        if (! User::whereKey($userId)->exists()) {
+        if (! User::whereKey($userId)->whereNull('blocked_at')->exists()) {
             return false;
         }
 
@@ -470,11 +483,14 @@ class GpSplitService
      * หลังจากนั้น RefundService ย้อน order_fee ทั้งก้อนออกจากกระเป๋า fee ตามปกติ
      *
      * @param  callable(int $userId, float $amount, GpSplitPayout $row): float  $recover  หักเงินผู้ใช้ คืนยอดที่หักได้จริง
-     * @return array{recovered: float, central_returned: float, rows: int}
+     * 🐛 Fix 2026-12-18: กระเป๋ากลางมีไม่พอดึงคืน → บันทึกยอดที่ขาด (central_shortfall) ในรายงานและหมายเหตุของแถว
+     *    ไม่ให้แถวขึ้น "ดึงคืนแล้ว" เงียบๆ ทั้งที่ดึงได้ไม่ครบ
+     *
+     * @return array{recovered: float, central_returned: float, central_shortfall: float, rows: int}
      */
     public function reverseOrder(Order $order, callable $recover): array
     {
-        $report = ['recovered' => 0.0, 'central_returned' => 0.0, 'rows' => 0];
+        $report = ['recovered' => 0.0, 'central_returned' => 0.0, 'central_shortfall' => 0.0, 'rows' => 0];
         $rows = GpSplitPayout::where('order_id', $order->id)
             ->whereIn('status', [GpSplitPayout::STATUS_PAID, GpSplitPayout::STATUS_CENTRAL])
             ->lockForUpdate()
@@ -489,14 +505,23 @@ class GpSplitService
 
         foreach ($rows as $row) {
             $amount = round((float) $row->amount, 2);
+            $note = $row->note;
 
             if ($row->status === GpSplitPayout::STATUS_CENTRAL && $amount > 0) {
                 $central = self::centralWallet();
-                $take = round(min($amount, (float) $central->fresh()->balance), 2);
+                $take = round(max(0.0, min($amount, (float) $central->fresh()->balance)), 2);
                 if ($take > 0) {
                     $central->deductFunds($take, self::SUB_CLAWBACK, 'Order', (int) $order->id, $meta);
                     $fee->addFunds($take, self::SUB_CLAWBACK, 'Order', (int) $order->id, $meta + ['from' => 'central']);
                     $report['central_returned'] += $take;
+                }
+                $short = round($amount - $take, 2);
+                if ($short > 0) {
+                    $report['central_shortfall'] += $short;
+                    $msg = 'ดึงคืนจากกระเป๋ากลางขาด ฿'.number_format($short, 2);
+                    // ข้อความขาดใส่ไว้หน้าสุด กันถูกตัดทิ้งเมื่อหมายเหตุเดิมยาว (คอลัมน์ 255 ตัว)
+                    $note = mb_substr($note ? $msg.' · '.$note : $msg, 0, 255);
+                    Log::warning('GpSplit: central wallet short on reversal', ['order_id' => $order->id, 'payout_id' => $row->id, 'shortfall' => $short]);
                 }
             } elseif ($row->status === GpSplitPayout::STATUS_PAID && $amount > 0 && $row->user_id) {
                 $got = round(max(0.0, (float) $recover((int) $row->user_id, $amount, $row)), 2);
@@ -506,7 +531,7 @@ class GpSplitService
                 }
             }
 
-            $row->update(['status' => GpSplitPayout::STATUS_REVERSED, 'reversed_at' => now()]);
+            $row->update(['status' => GpSplitPayout::STATUS_REVERSED, 'reversed_at' => now(), 'note' => $note]);
             $report['rows']++;
         }
 
@@ -517,12 +542,20 @@ class GpSplitService
 
         $report['recovered'] = round($report['recovered'], 2);
         $report['central_returned'] = round($report['central_returned'], 2);
+        $report['central_shortfall'] = round($report['central_shortfall'], 2);
 
         return $report;
     }
 
     /**
      * ออเดอร์ที่ส่งสำเร็จแต่ยังไม่ได้แบ่ง GP (ให้ cron ตามเก็บ)
+     *
+     * 🐛 Fix 2026-12-18 (cron ค้าง): เดิมเรียง source_id ASC limit 100 ไม่จำว่าออเดอร์ไหนล้ม
+     *    → ออเดอร์ที่ล้มซ้ำ ๆ กินหัวคิวทุกรอบ ออเดอร์ใหม่ไม่ได้แบ่ง
+     *  - เอาเฉพาะรายการ order_fee ที่สำเร็จ (status completed) และยอด > 0
+     *  - ล้ม → บันทึก gp_split_attempts (จำนวนครั้ง/ข้อผิดพลาดล่าสุด) · ล้มครบ ATTEMPT_BACKOFF_AFTER ครั้ง
+     *    → หน่วง (จำนวนครั้ง × 1 ชั่วโมง) ก่อนลองใหม่
+     *  - เรียงคนที่ล้มน้อยก่อน แล้วค่อยตาม source_id · แบ่งสำเร็จ/แบ่งไปแล้ว → ลบแถวที่ล้มออก
      *
      * @return int จำนวนออเดอร์ที่แบ่งสำเร็จ
      */
@@ -531,10 +564,13 @@ class GpSplitService
         $done = 0;
 
         $orderIds = PlatformTransaction::query()
-            ->where('source_type', 'Order')
-            ->where('sub_type', 'order_fee')
-            ->where('type', 'income')
-            ->where('created_at', '>=', now()->subDays($days))
+            ->leftJoin('gp_split_attempts', 'gp_split_attempts.order_id', '=', 'platform_transactions.source_id')
+            ->where('platform_transactions.source_type', 'Order')
+            ->where('platform_transactions.sub_type', 'order_fee')
+            ->where('platform_transactions.type', 'income')
+            ->where('platform_transactions.status', 'completed')
+            ->where('platform_transactions.amount', '>', 0)
+            ->where('platform_transactions.created_at', '>=', now()->subDays($days))
             ->whereNotExists(function ($q) {
                 $q->select(DB::raw(1))->from('gp_split_payouts')->whereColumn('gp_split_payouts.order_id', 'platform_transactions.source_id');
             })
@@ -545,22 +581,86 @@ class GpSplitService
                     ->whereIn('orders.status', SellerPayoutService::DELIVERED_STATUSES)
                     ->where('orders.payment_status', 'paid');
             })
-            ->distinct()
-            ->orderBy('source_id')
+            // ออเดอร์ที่อยู่ในช่วงหน่วง → ข้ามรอบนี้
+            ->where(function ($q) {
+                $q->whereNull('gp_split_attempts.next_attempt_at')
+                    ->orWhere('gp_split_attempts.next_attempt_at', '<=', now());
+            })
+            ->selectRaw('platform_transactions.source_id as pending_order_id, MAX(COALESCE(gp_split_attempts.attempts, 0)) as tries')
+            ->groupBy('platform_transactions.source_id')
+            ->orderBy('tries')
+            ->orderBy('platform_transactions.source_id')
             ->limit($limit)
-            ->pluck('source_id');
+            ->pluck('pending_order_id');
 
-        foreach (Order::whereIn('id', $orderIds)->get() as $order) {
+        foreach (Order::whereIn('id', $orderIds)->orderBy('id')->get() as $order) {
             try {
-                if (($this->splitOrder($order)['status'] ?? '') === 'split') {
+                $res = $this->splitOrder($order);
+                if (($res['status'] ?? '') === 'split') {
                     $done++;
+                }
+                if (($res['status'] ?? '') === 'split' || ($res['reason'] ?? '') === 'already_split') {
+                    DB::table('gp_split_attempts')->where('order_id', $order->id)->delete();
                 }
             } catch (\Throwable $e) {
                 Log::error('GpSplit: pending split failed', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+                $this->recordFailedAttempt((int) $order->id, $e);
             }
         }
 
         return $done;
+    }
+
+    /**
+     * บันทึกการแบ่งที่ล้ม (gp_split_attempts) + ตั้งเวลาลองใหม่เมื่อล้มครบ ATTEMPT_BACKOFF_AFTER ครั้ง
+     */
+    private function recordFailedAttempt(int $orderId, \Throwable $e): void
+    {
+        try {
+            $existing = DB::table('gp_split_attempts')->where('order_id', $orderId)->first(['id', 'attempts']);
+            $attempts = (int) ($existing->attempts ?? 0) + 1;
+            $now = now();
+            $values = [
+                'attempts' => $attempts,
+                'last_error' => mb_substr(get_class($e).': '.$e->getMessage(), 0, 2000),
+                'last_attempt_at' => $now,
+                'next_attempt_at' => $attempts >= self::ATTEMPT_BACKOFF_AFTER ? $now->copy()->addHours($attempts) : null,
+                'updated_at' => $now,
+            ];
+
+            if ($existing) {
+                DB::table('gp_split_attempts')->where('id', $existing->id)->update($values);
+            } else {
+                DB::table('gp_split_attempts')->insertOrIgnore($values + ['order_id' => $orderId, 'created_at' => $now]);
+            }
+        } catch (\Throwable $inner) {
+            Log::error('GpSplit: could not record failed attempt', ['order_id' => $orderId, 'error' => $inner->getMessage()]);
+        }
+    }
+
+    /**
+     * ออเดอร์ที่ cron แบ่งไม่สำเร็จ (ยังค้างอยู่) ล่าสุดก่อน — แสดงบนหน้าแอดมิน
+     *
+     * @return \Illuminate\Support\Collection<int, object{order_id: int, order_number: ?string, attempts: int, last_error: ?string, last_attempt_at: ?string, next_attempt_at: ?string}>
+     */
+    public function stuckOrders(int $limit = 20): \Illuminate\Support\Collection
+    {
+        return DB::table('gp_split_attempts')
+            ->leftJoin('orders', 'orders.id', '=', 'gp_split_attempts.order_id')
+            ->where('gp_split_attempts.attempts', '>', 0)
+            ->whereNotExists(function ($q) {
+                $q->select(DB::raw(1))->from('gp_split_orders')->whereColumn('gp_split_orders.order_id', 'gp_split_attempts.order_id');
+            })
+            ->orderByDesc('gp_split_attempts.last_attempt_at')
+            ->limit($limit)
+            ->get([
+                'gp_split_attempts.order_id',
+                'orders.order_number',
+                'gp_split_attempts.attempts',
+                'gp_split_attempts.last_error',
+                'gp_split_attempts.last_attempt_at',
+                'gp_split_attempts.next_attempt_at',
+            ]);
     }
 
     /**

@@ -145,7 +145,7 @@ class MlmAdminOverviewService
 
         $users = $ids === [] ? collect() : User::withTrashed()
             ->whereIn('id', $ids)
-            ->get(['id', 'name', 'email', 'deleted_at'])
+            ->get(['id', 'name', 'email', 'deleted_at', 'blocked_at'])
             ->keyBy('id');
 
         $codes = $ids === [] ? collect() : MlmMember::query()
@@ -179,6 +179,8 @@ class MlmAdminOverviewService
             $deleted = $u !== null && $u->trashed();
             $wallet = $walletStatus[$id] ?? null;
             $frozen = ! $missing && ! $deleted && $wallet !== null && $wallet !== 'active';
+            // บัญชีถูกระงับ (blocked_at) = รับเงินไม่ได้ เหมือน GpSplitService::canReceive
+            $blocked = ! $missing && ! $deleted && $u->blocked_at !== null;
 
             return [
                 'id' => $id,
@@ -188,9 +190,10 @@ class MlmAdminOverviewService
                 'missing' => $missing,
                 'deleted' => $deleted,
                 'frozen' => $frozen,
+                'blocked' => $blocked,
                 // รับเงินได้จริงไหม + เหตุผลที่รับไม่ได้ (แสดงบนการ์ด/เช็คลิสต์)
-                'usable' => ! $missing && ! $deleted && ! $frozen,
-                'problem' => $missing ? 'ไม่พบในระบบ' : ($deleted ? 'ถูกลบแล้ว' : ($frozen ? 'กระเป๋าถูกระงับ' : null)),
+                'usable' => ! $missing && ! $deleted && ! $frozen && ! $blocked,
+                'problem' => $missing ? 'ไม่พบในระบบ' : ($deleted ? 'ถูกลบแล้ว' : ($blocked ? 'บัญชีถูกระงับ' : ($frozen ? 'กระเป๋าถูกระงับ' : null))),
                 'received_all' => $received[$role.':'.$id]['all'] ?? 0.0,
                 'received_month' => $received[$role.':'.$id]['month'] ?? 0.0,
             ];
@@ -663,7 +666,7 @@ class MlmAdminOverviewService
      * @param  array<int, int>  $parentIds
      * @return array<int, array<int, int>> [id แม่ => [id ลูก, …]]
      */
-    private function businessChildrenOf(array $parentIds): array
+    public function businessChildrenOf(array $parentIds): array
     {
         $out = array_fill_keys($parentIds, []);
         if ($parentIds === []) {
