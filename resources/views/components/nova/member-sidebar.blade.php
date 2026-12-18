@@ -4,10 +4,13 @@
  | จอแคบ (< 1100px) กลายเป็นลิ้นชักเลื่อนจากซ้าย คุมด้วย menuOpen / closeMenu() ของ x-data="nvmShell" ใน layout
  | เมนูปักหมุด อ่านจาก $store.pinnedMenus (namespace 'user' ชุดเดียวกับเมนูข้างธีม V4) — ปักเพิ่มได้จากหน้าอื่นที่ใช้ธีม V4
  |
- | props: menus  array  เมนูที่ MenuService คืนมา (layout ส่งให้)
+ | props: menus  array   เมนูที่ MenuService คืนมา (layout ส่งให้)
+ |        area   string  'user' (สมาชิก) | 'seller' (ร้านค้า — เมนู config/menus.php['seller'], ปักหมุด namespace 'seller')
  --}}
-@props(['menus' => []])
+@props(['menus' => [], 'area' => 'user'])
 @php
+    $nvmArea = $area === 'seller' ? 'seller' : 'user';
+
     $nvmCurRoute = request()->route()?->getName();
     $nvmCurPath = rtrim(parse_url(url()->current(), PHP_URL_PATH) ?? '', '/');
 
@@ -65,7 +68,7 @@
         : e($icon ?: '•');
 @endphp
 
-<nav id="nvm-side" class="nvm-side" :class="menuOpen ? 'is-open' : ''" aria-label="เมนูสมาชิก"
+<nav id="nvm-side" class="nvm-side" :class="menuOpen ? 'is-open' : ''" aria-label="{{ $nvmArea === 'seller' ? 'เมนูร้านค้า' : 'เมนูสมาชิก' }}"
      x-data="{ openId: @js($nvmActiveGroup) }"
      x-init="$nextTick(() => {
          {{-- เลื่อนเฉพาะในเมนู (ไม่ใช้ scrollIntoView เพราะจะลากทั้งหน้าเลื่อนตาม) และเลื่อนเมื่อเมนูที่เปิดอยู่ตกขอบล่างเท่านั้น --}}
@@ -81,10 +84,10 @@
     </div>
 
     {{-- เมนูปักหมุด --}}
-    <template x-if="$store.pinnedMenus && $store.pinnedMenus.getPinnedMenus('user').length > 0">
+    <template x-if="$store.pinnedMenus && $store.pinnedMenus.getPinnedMenus(@js($nvmArea)).length > 0">
         <div>
             <div class="nvm-side__label">Pinned · ปักหมุด</div>
-            <template x-for="p in $store.pinnedMenus.getPinnedMenus('user')" :key="p.key">
+            <template x-for="p in $store.pinnedMenus.getPinnedMenus(@js($nvmArea))" :key="p.key">
                 <a class="nvm-side__item" :href="p.url" @click="closeMenu()">
                     <span class="nvm-side__ic"><svg class="nvm-ico" style="width:15px;height:15px"><use href="#nvm-i-pin"/></svg></span>
                     <span class="nvm-side__txt"><span x-text="p.label"></span></span>
@@ -94,7 +97,7 @@
         </div>
     </template>
 
-    <div class="nvm-side__label">Member · เมนูของฉัน</div>
+    <div class="nvm-side__label">{{ $nvmArea === 'seller' ? 'Shop · ร้านค้าของฉัน' : 'Member · เมนูของฉัน' }}</div>
 
     @foreach($menus as $gi => $group)
         @php

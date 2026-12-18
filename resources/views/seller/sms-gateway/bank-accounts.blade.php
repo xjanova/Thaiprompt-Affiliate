@@ -1,85 +1,61 @@
-@extends('layouts.seller')
+@extends('layouts.seller-v4')
 
 @section('title', 'บัญชีธนาคาร - รับชำระเงินตรง')
 
+{{-- บัญชีธนาคารรับชำระเงินตรง — ย้ายจากเปลือก Arrow X มาเปลือกร้านค้า (โนวา) 2026-12-18 ฟอร์ม/ชื่อช่อง/ลิงก์เหมือนเดิม --}}
+@php
+    $smsLabel = 'display:block; font-size:12.5px; font-weight:700; color:var(--ink2); margin-bottom:5px;';
+    $smsField = 'width:100%; padding:10px 13px;';
+@endphp
+
 @section('content')
-<div class="container mx-auto px-4 py-8 max-w-5xl">
+<div style="display:flex; flex-direction:column; gap:18px;">
 
-    {{-- Header --}}
-    <div class="flex justify-between items-center mb-8">
-        <div>
-            <h1 class="text-2xl font-bold text-gray-900 dark:text-white">บัญชีธนาคาร</h1>
-            <p class="text-gray-600 dark:text-gray-400 mt-1">จัดการบัญชีธนาคารที่ลูกค้าจะโอนเงินเข้าโดยตรง</p>
-        </div>
-        <a href="{{ route('seller.sms-gateway.index') }}" class="text-sm text-gray-600 dark:text-gray-400 hover:underline">
-            &larr; กลับ
-        </a>
-    </div>
+    <x-seller-v4.header title="บัญชีธนาคาร" subtitle="จัดการบัญชีธนาคารที่ลูกค้าจะโอนเงินเข้าโดยตรง" icon="🏦" crumb="รับชำระเงินตรง" :back="route('seller.sms-gateway.index')" />
 
-    {{-- Flash Messages --}}
-    @if(session('success'))
-    <div class="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-700 rounded-lg p-4 mb-6">
-        <p class="text-sm text-green-800 dark:text-green-300">{{ session('success') }}</p>
-    </div>
-    @endif
-    @if(session('error'))
-    <div class="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-700 rounded-lg p-4 mb-6">
-        <p class="text-sm text-red-800 dark:text-red-300">{{ session('error') }}</p>
-    </div>
-    @endif
+    @include('seller.sms-gateway.partials.flash')
 
     {{-- ฟอร์มเพิ่มบัญชี --}}
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow p-6 mb-8" x-data="{ showForm: false }">
-        <div class="flex items-center justify-between mb-4">
-            <h3 class="text-lg font-semibold text-gray-900 dark:text-white">เพิ่มบัญชีธนาคาร</h3>
-            <button @click="showForm = !showForm"
-                    class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm rounded-lg transition">
+    <div class="tp-card" style="padding:20px 22px;" x-data="{ showForm: false }">
+        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+            <h3 class="tp-section-h" style="margin:0;">เพิ่มบัญชีธนาคาร</h3>
+            <button type="button" @click="showForm = !showForm" class="tp-btn" :class="showForm ? '' : 'tp-btn-primary'" style="padding:9px 16px; font-size:13px; font-weight:700;">
                 <span x-text="showForm ? 'ยกเลิก' : '+ เพิ่มบัญชี'"></span>
             </button>
         </div>
 
         <form action="{{ route('seller.sms-gateway.bank-accounts.create') }}" method="POST"
-              x-show="showForm" x-transition class="space-y-4">
+              x-show="showForm" x-cloak x-transition style="margin-top:16px; display:flex; flex-direction:column; gap:14px;">
             @csrf
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:14px;">
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">ธนาคาร</label>
-                    <select name="bank_code" required
-                            class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white">
+                    <label style="{{ $smsLabel }}">ธนาคาร</label>
+                    <select name="bank_code" required class="tp-input" style="{{ $smsField }}">
                         <option value="">-- เลือกธนาคาร --</option>
                         @foreach(config('smschecker.supported_banks', []) as $code => $name)
-                        <option value="{{ $code }}">{{ $name }} ({{ $code }})</option>
+                            <option value="{{ $code }}">{{ $name }} ({{ $code }})</option>
                         @endforeach
                     </select>
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">ชื่อบัญชี</label>
-                    <input type="text" name="account_name" required
-                           class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-                           placeholder="ชื่อ-นามสกุลในบัญชี">
+                    <label style="{{ $smsLabel }}">ชื่อบัญชี</label>
+                    <input type="text" name="account_name" required class="tp-input" style="{{ $smsField }}" placeholder="ชื่อ-นามสกุลในบัญชี">
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">เลขที่บัญชี</label>
-                    <input type="text" name="account_number" required
-                           class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-                           placeholder="เลขที่บัญชีธนาคาร">
+                    <label style="{{ $smsLabel }}">เลขที่บัญชี</label>
+                    <input type="text" name="account_number" required class="tp-input" style="{{ $smsField }}" placeholder="เลขที่บัญชีธนาคาร">
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">สาขา (ไม่บังคับ)</label>
-                    <input type="text" name="branch"
-                           class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-                           placeholder="ชื่อสาขา">
+                    <label style="{{ $smsLabel }}">สาขา (ไม่บังคับ)</label>
+                    <input type="text" name="branch" class="tp-input" style="{{ $smsField }}" placeholder="ชื่อสาขา">
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">PromptPay (ไม่บังคับ)</label>
-                    <input type="text" name="promptpay_id"
-                           class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-                           placeholder="เบอร์โทร หรือ เลขบัตรประชาชน">
+                    <label style="{{ $smsLabel }}">PromptPay (ไม่บังคับ)</label>
+                    <input type="text" name="promptpay_id" class="tp-input" style="{{ $smsField }}" placeholder="เบอร์โทร หรือ เลขบัตรประชาชน">
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">ประเภท PromptPay</label>
-                    <select name="promptpay_type"
-                            class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white">
+                    <label style="{{ $smsLabel }}">ประเภท PromptPay</label>
+                    <select name="promptpay_type" class="tp-input" style="{{ $smsField }}">
                         <option value="">-- ไม่ใช้ --</option>
                         <option value="phone">เบอร์โทรศัพท์</option>
                         <option value="citizen_id">เลขบัตรประชาชน</option>
@@ -87,69 +63,57 @@
                     </select>
                 </div>
             </div>
-            <div class="flex items-center gap-2">
-                <input type="checkbox" name="is_primary" value="1" id="is_primary"
-                       class="rounded border-gray-300 dark:border-gray-600 text-indigo-600">
-                <label for="is_primary" class="text-sm text-gray-700 dark:text-gray-300">ตั้งเป็นบัญชีหลัก</label>
-            </div>
+            <label for="is_primary" style="display:flex; align-items:center; gap:8px; font-size:13.5px; color:var(--ink); cursor:pointer;">
+                <input type="checkbox" name="is_primary" value="1" id="is_primary" style="width:17px; height:17px; accent-color:var(--accent2);">
+                ตั้งเป็นบัญชีหลัก
+            </label>
             <div>
-                <button type="submit"
-                        class="px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition">
-                    บันทึกบัญชี
-                </button>
+                <button type="submit" class="tp-btn tp-btn-primary" style="padding:11px 22px; font-weight:700;">บันทึกบัญชี</button>
             </div>
         </form>
     </div>
 
     {{-- รายการบัญชี --}}
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow overflow-hidden">
-        <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
-            <h3 class="font-semibold text-gray-900 dark:text-white">บัญชีธนาคารของร้าน ({{ $accounts->count() }})</h3>
+    <div class="tp-card" style="padding:0; overflow:hidden;">
+        <div style="padding:16px 20px; border-bottom:1px solid color-mix(in srgb, var(--ink2) 13%, transparent);">
+            <h3 class="tp-section-h" style="margin:0;">บัญชีธนาคารของร้าน ({{ $accounts->count() }})</h3>
         </div>
 
         @forelse($accounts as $account)
-        <div class="px-6 py-4 border-b border-gray-100 dark:border-gray-700 last:border-0">
-            <div class="flex items-center justify-between">
-                <div>
-                    <div class="flex items-center gap-2">
-                        <span class="font-medium text-gray-900 dark:text-white">{{ $account->bank_display_name }}</span>
+            <div style="padding:14px 20px; border-top:{{ $loop->first ? '0' : '1px solid color-mix(in srgb, var(--ink2) 10%, transparent)' }}; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+                <div style="min-width:0;">
+                    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:7px;">
+                        <span style="font-weight:700; color:var(--ink); font-size:14px;">{{ $account->bank_display_name }}</span>
                         @if($account->is_primary)
-                        <span class="text-xs bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400 px-2 py-0.5 rounded-full">หลัก</span>
+                            <span class="tp-pill tp-pill-gold">หลัก</span>
                         @endif
                         @if(! $account->is_active)
-                        <span class="text-xs bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400 px-2 py-0.5 rounded-full">ปิดใช้งาน</span>
+                            <span class="tp-pill" style="color:var(--ink2); background:color-mix(in srgb, #9a8f7c 14%, transparent);">ปิดใช้งาน</span>
                         @endif
                     </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400 mt-1">
-                        {{ $account->account_name }} | {{ $account->account_number }}
-                    </p>
+                    <p style="font-size:13px; color:var(--ink2); margin:4px 0 0; overflow-wrap:anywhere;">{{ $account->account_name }} | {{ $account->account_number }}</p>
                     @if($account->promptpay_id)
-                    <p class="text-xs text-gray-500 dark:text-gray-500 mt-0.5">
-                        PromptPay: {{ $account->promptpay_id }}
-                    </p>
+                        <p style="font-size:12px; color:var(--ink2); margin:2px 0 0;">PromptPay: {{ $account->promptpay_id }}</p>
                     @endif
                 </div>
-                <div class="flex items-center gap-2">
-                    <form action="{{ route('seller.sms-gateway.bank-accounts.delete', $account->id) }}" method="POST"
-                          onsubmit="return confirm('ต้องการลบบัญชีนี้?')">
-                        @csrf
-                        @method('DELETE')
-                        <button type="submit" class="text-red-500 hover:text-red-700 text-sm">ลบ</button>
-                    </form>
-                </div>
+                <form action="{{ route('seller.sms-gateway.bank-accounts.delete', $account->id) }}" method="POST"
+                      onsubmit="return confirm('ต้องการลบบัญชีนี้?')">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" style="background:none; border:0; color:#d9534f; font-weight:700; font-size:13px; cursor:pointer; font-family:inherit;">ลบ</button>
+                </form>
             </div>
-        </div>
         @empty
-        <div class="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
-            <p>ยังไม่มีบัญชีธนาคาร</p>
-            <p class="text-sm mt-1">เพิ่มบัญชีด้านบนเพื่อให้ลูกค้าสามารถโอนเงินเข้าร้านคุณได้โดยตรง</p>
-        </div>
+            <div style="padding:44px 20px; text-align:center;">
+                <p style="font-weight:700; color:var(--ink); margin:0;">ยังไม่มีบัญชีธนาคาร</p>
+                <p style="font-size:13px; color:var(--ink2); margin:4px 0 0;">เพิ่มบัญชีด้านบนเพื่อให้ลูกค้าสามารถโอนเงินเข้าร้านคุณได้โดยตรง</p>
+            </div>
         @endforelse
     </div>
 
     {{-- คำเตือน --}}
-    <div class="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-lg p-4 mt-6">
-        <p class="text-sm text-amber-800 dark:text-amber-300">
+    <div class="tp-card" style="padding:14px 18px; background:color-mix(in srgb, #e0a52e 11%, transparent); border:1px solid color-mix(in srgb, #e0a52e 32%, transparent);">
+        <p style="font-size:13.5px; color:var(--ink); margin:0;">
             <strong>สำคัญ:</strong> ตรวจสอบให้แน่ใจว่าบัญชีธนาคารที่เพิ่มถูกต้อง เพราะลูกค้าจะโอนเงินเข้าบัญชีเหล่านี้โดยตรง
         </p>
     </div>

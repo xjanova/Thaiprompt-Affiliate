@@ -2,10 +2,19 @@
  | แถบล่างมือถือ (< 768px) — ซุ้มกนก + เหรียญตรากลาง ชุดเดียวกับแอป Thai Prompt
  | ปุ่มกลาง = สแกน QR (qr-barcode.scanner) — ยังไม่มีระบบ "สแกนจ่าย" จึงไม่ตั้งชื่อว่าจ่าย
  | ลิงก์ไหนไม่มี route ในระบบ จะไม่แสดงปุ่มนั้น
+ | area = 'seller' → ปุ่มชุดร้านค้า (ชุดเดียวกับแถบล่างมือถือเดิมของร้าน: แดชบอร์ด/สินค้า/เพิ่มสินค้า/ออเดอร์ + กระเป๋า)
  --}}
+@props(['area' => 'user'])
 @php
     $nvmTabRoute = request()->route()?->getName() ?? '';
-    $nvmTabs = collect([
+    $nvmTabs = collect($area === 'seller' ? [
+        ['route' => 'seller.dashboard', 'label' => 'แดชบอร์ด', 'icon' => 'grid', 'match' => ['seller.dashboard']],
+        // ปุ่มกลางคือเพิ่มสินค้า จึงไม่ติด active ที่ปุ่มสินค้าตอนอยู่หน้าเพิ่มสินค้า
+        ['route' => 'seller.products.index', 'label' => 'สินค้า', 'icon' => 'bag', 'match' => ['seller.products.index', 'seller.products.edit']],
+        ['route' => 'seller.products.create', 'label' => 'เพิ่มสินค้า', 'icon' => 'plus', 'mid' => true, 'match' => ['seller.products.create']],
+        ['route' => 'seller.orders.index', 'label' => 'ออเดอร์', 'icon' => 'basket', 'match' => ['seller.orders.']],
+        ['route' => 'seller.wallet.index', 'label' => 'กระเป๋า', 'icon' => 'wallet', 'match' => ['seller.wallet.']],
+    ] : [
         ['route' => 'user.home', 'label' => 'หน้าหลัก', 'icon' => 'home', 'match' => ['user.home']],
         ['route' => 'user.dashboard', 'label' => 'แดชบอร์ด', 'icon' => 'grid', 'match' => ['user.dashboard']],
         ['route' => 'qr-barcode.scanner', 'label' => 'สแกน', 'icon' => 'qr', 'mid' => true, 'match' => ['qr-barcode.scanner']],

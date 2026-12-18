@@ -1,7 +1,7 @@
 /* ============================================================================
  * Nova × V4 bridge — หน้าสมาชิกที่ยังเขียนด้วยคลาส tp-* (ธีม V4) แต่วิ่งในเปลือกโนวา
  * ----------------------------------------------------------------------------
- * โหลดเฉพาะหน้าที่ @extends('layouts.user-v4') (เลย์เอาต์นั้นส่ง nvmV4Bridge=true ให้ user-nova)
+ * โหลดเฉพาะหน้าที่ @extends('layouts.user-v4') หรือ 'layouts.seller-v4' (ส่ง nvmV4Bridge=true ให้ user-nova)
  * → <html class="nvm-v4"> + theme-v4.css (คลาส tp-*) + ไฟล์นี้ทับตัวแปรสีให้เป็นโนวา
  *
  * หลักการ: หน้าเดิมอ้างตัวแปร --ink / --ink2 / --surf / --accent1 / --inset-sm ... เป็นพัน ๆ จุด
@@ -63,6 +63,8 @@ html.nvm-v4.dark {
 /* ---------- เปลือก ---------- */
 /* หน้า V4 จัดระยะห่างเอง (space-y / margin) — ไม่ใช้ flex gap ของ nvm-main__in */
 .nvm-v4 .nvm-main__in { display: block; max-width: 1320px; }
+/* หน้าจัดการร้าน (layouts.seller-v4) มีตาราง/POS/ตัวแก้หน้าร้าน กว้างกว่าหน้าสมาชิก — เดิมเปลือก V4 ให้กว้างถึง 1800px */
+.nvm-v4.nvm-area-seller .nvm-main__in { max-width: 1560px; }
 /* modal ของหน้า V4 ส่วนใหญ่เป็น z-50 → แถบล่างมือถือต้องอยู่ใต้ ไม่งั้นทับปุ่มยืนยันท้าย modal */
 .nvm-v4 .nvm-tabbar { z-index: 45; }
 
