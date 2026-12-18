@@ -60,10 +60,13 @@ const loadWebView = (): typeof WebViewType | null => {
   return webViewComponent;
 };
 
-/** host ของลิงก์ https (ไม่พึ่ง URL polyfill) — ใช้เทียบโดเมนเท่านั้น ห้าม log ตัวลิงก์ */
+/**
+ * host ของลิงก์ https (ไม่พึ่ง URL polyfill) — ใช้เทียบโดเมนเท่านั้น ห้าม log ตัวลิงก์
+ * หลัง host ต้องเป็น / ? # หรือจบลิงก์ — กัน https://เว็บเรา@เว็บอื่น/ (ส่วนหน้า @ คือ userinfo ไม่ใช่ host)
+ */
 const hostOf = (url: string | null | undefined): string | null => {
   if (typeof url !== 'string') return null;
-  const m = /^https:\/\/([^/?#@\s]+)/i.exec(url);
+  const m = /^https:\/\/([^/?#@\s]+)(?:[/?#]|$)/i.exec(url.trim());
   return m ? m[1].toLowerCase().replace(/:\d+$/, '') : null;
 };
 

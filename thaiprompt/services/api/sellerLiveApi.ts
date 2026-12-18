@@ -382,7 +382,10 @@ const normalizePlatformUrls = (raw: any): Record<RestreamPlatform, string> => {
 const mapOk = <T, R>(res: ApiResult<T>, fn: (data: T) => R): ApiResult<R> =>
   res.success ? { ...res, data: fn(res.data) } : fixLiveFailure(res);
 
-/** ค่าว่าง/undefined ไม่ส่ง (server ถือว่า "ไม่แก้ช่องนี้") */
+/**
+ * ⚠️ server เขียนทับราคาไลฟ์ / โควตา / จำกัดต่อคน ทุกครั้งที่บันทึก (LiveSessionService::saveProduct อ่าน `?? null`)
+ *    ไม่ส่ง = null = ล้างค่า → ผู้เรียกต้องส่งครบทั้งสามช่องเสมอ (null = ไม่ตั้ง / ไม่จำกัด) · sort_order ไม่ส่ง = คงลำดับเดิม
+ */
 const productPayload = (p: SellerLiveProductInput): Record<string, unknown> => ({
   product_id: p.product_id,
   live_price: p.live_price ?? null,
