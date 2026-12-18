@@ -500,34 +500,6 @@ class WalletController extends Controller
     }
 
     /**
-     * Withdraw money
-     */
-    public function withdraw(Request $request)
-    {
-        $request->validate([
-            'amount' => 'required|numeric|min:0.01',
-            'pin' => 'required|string',
-            'description' => 'nullable|string|max:255',
-        ]);
-
-        $user = auth()->user();
-        $wallet = $this->walletService->getOrCreateWallet($user);
-
-        try {
-            $transaction = $this->walletService->withdraw(
-                $wallet,
-                $request->amount,
-                $request->pin,
-                $request->description ?? 'Withdrawal'
-            );
-
-            return redirect()->back()->with('success', 'ถอนเงินสำเร็จ: '.number_format($request->amount, 2).' บาท');
-        } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
-        }
-    }
-
-    /**
      * Transfer money to another user
      */
     public function transfer(Request $request)

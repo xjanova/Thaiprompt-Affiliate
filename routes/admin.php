@@ -359,7 +359,6 @@ Route::prefix('wallet')->name('wallet.')->group(function () {
     Route::get('/settings', [WalletController::class, 'settings'])->name('settings');
     Route::post('/set-pin', [WalletController::class, 'setPin'])->name('set-pin');
     Route::post('/deposit', [WalletController::class, 'deposit'])->name('deposit');
-    Route::post('/withdraw', [WalletController::class, 'withdraw'])->name('withdraw');
     Route::post('/transfer', [WalletController::class, 'transfer'])->name('transfer');
     Route::post('/lock', [WalletController::class, 'lock'])->name('lock');
     Route::post('/unlock', [WalletController::class, 'unlock'])->name('unlock');
@@ -1178,11 +1177,7 @@ Route::prefix('mlm')->name('mlm.')->group(function () {
         Route::post('/preview-calculation', [MlmGlobalSettingController::class, 'previewCalculation'])->name('preview-calculation');
         Route::get('/get', [MlmGlobalSettingController::class, 'getSettings'])->name('get');
         Route::post('/update-placement', [MlmGlobalSettingController::class, 'updatePlacement'])->name('update-placement');
-
-        // Unilevel Width Change & Tree Rebuild
-        Route::get('/rebuild-status', [MlmGlobalSettingController::class, 'getRebuildStatus'])->name('rebuild-status');
-        Route::post('/cancel-rebuild', [MlmGlobalSettingController::class, 'cancelRebuild'])->name('cancel-rebuild');
-        Route::post('/start-rebuild', [MlmGlobalSettingController::class, 'startManualRebuild'])->name('start-rebuild');
+        // ปุ่มจัดเรียงผัง Unilevel ใหม่ถูกถอดออก — การจัดเรียงใหม่ไม่ตรงกับการวางตำแหน่งตอนสมัคร (ReferralShareService)
     });
 
     // MLM Genealogy Viewer
@@ -1193,15 +1188,8 @@ Route::prefix('mlm')->name('mlm.')->group(function () {
     Route::get('/genealogy/bloodline', [MlmPlanController::class, 'bloodline'])->name('genealogy.bloodline');
     Route::get('/genealogy/bloodline/workflow', [MlmPlanController::class, 'bloodlineWorkflow'])->name('genealogy.bloodline.workflow');
 
-    // MLM Placement Examples
-    Route::get('/placement-examples', function () {
-        return view('admin.mlm.placement-examples');
-    })->name('placement-examples');
-
-    // MLM Smart Calculator
-    Route::get('/calculator', function () {
-        return view('admin.mlm.calculator');
-    })->name('calculator');
+    // เครื่องคิดเลขแผนปัจจุบัน: คอม PV ผังผู้บริโภค 5 ชั้น + แบ่งค่า GP (ผังผู้บริหาร)
+    Route::get('/calculator', [MlmGlobalSettingController::class, 'calculator'])->name('calculator');
 });
 
 // Icon Management

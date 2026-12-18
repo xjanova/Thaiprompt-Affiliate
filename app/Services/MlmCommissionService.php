@@ -56,7 +56,11 @@ class MlmCommissionService
 
             // ใช้ unilevel_max_depth สำหรับจำนวนชั้นที่จ่าย commission
             // rollup_max_levels ใช้สำหรับระยะค้นหา rollup เท่านั้น
-            $unilevelMaxDepth = MlmGlobalSetting::get('unilevel_max_depth', 10);
+            // 🛡️ ผังผู้บริโภคจ่ายคอม PV ไม่เกิน 5 ชั้น (ConsumerTreeReadService::MAX_LEVELS) — ค่าตั้งเก่าที่ตั้งไว้ 10 ไม่ทำให้จ่ายเกิน
+            $unilevelMaxDepth = min(
+                (int) MlmGlobalSetting::get('unilevel_max_depth', ConsumerTreeReadService::MAX_LEVELS),
+                ConsumerTreeReadService::MAX_LEVELS
+            );
 
             // Calculate Unilevel commissions with roll-up
             if ($this->isUnilevelEnabled()) {

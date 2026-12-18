@@ -139,7 +139,11 @@ class MlmUnilevelService
     {
         // ใช้ Global Settings แทน per-plan settings
         $levels = MlmGlobalSetting::get('unilevel_levels', []);
-        $maxDepth = MlmGlobalSetting::get('unilevel_max_depth', 10);
+        // 🛡️ ผังผู้บริโภคจ่ายคอม PV ไม่เกิน 5 ชั้น (ConsumerTreeReadService::MAX_LEVELS) — ค่าตั้งเก่าที่ตั้งไว้ 10 ไม่ทำให้จ่ายเกิน
+        $maxDepth = min(
+            (int) MlmGlobalSetting::get('unilevel_max_depth', ConsumerTreeReadService::MAX_LEVELS),
+            ConsumerTreeReadService::MAX_LEVELS
+        );
         $compressionEnabled = MlmGlobalSetting::get('unilevel_compression_enabled', true);
         // 🛡️ F6: ค่าตั้ง NULL = ไม่จำกัด (เดิม (float)null = 0 → เพดาน 0 ทุกชั้น)
         $maxPerLevel = MlmGlobalSetting::positiveCap('unilevel_max_commission_per_level');

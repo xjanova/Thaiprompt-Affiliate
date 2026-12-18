@@ -91,7 +91,7 @@
                             <div class="mt-3 p-3 bg-white/50 dark:bg-black/20 rounded-lg">
                                 <p class="font-medium mb-1">คำแนะนำ:</p>
                                 <ul class="list-disc list-inside space-y-1">
-                                    <li>ลดเปอร์เซ็นต์ Binary / Unilevel</li>
+                                    <li x-text="settings.binary_enabled ? 'ลดเปอร์เซ็นต์ Binary / Unilevel' : 'ลดเปอร์เซ็นต์ Unilevel'"></li>
                                     <li>ลดค่า Commission Per PV (ปัจจุบัน: <span x-text="settings.commission_per_pv"></span>)</li>
                                     <li>ลดจำนวนชั้น Unilevel / ลดเปอร์เซ็นต์แต่ละชั้น</li>
                                 </ul>
@@ -122,7 +122,8 @@
                 <div class="mt-4 p-4 bg-white/50 dark:bg-black/20 rounded-xl">
                     <p class="font-semibold mb-2">รายละเอียดการคำนวณ (Effective Rate = raw% x commission_per_pv):</p>
                     <div class="grid grid-cols-2 md:grid-cols-5 gap-3 text-xs">
-                        <div :class="{'opacity-40': !settings.binary_enabled}">
+                        {{-- Binary = ระบบเดิม แสดงเฉพาะตอนเปิดใช้ --}}
+                        <div x-show="settings.binary_enabled" :class="{'opacity-40': !settings.binary_enabled}">
                             <p class="opacity-75">Binary</p>
                             <p class="font-bold text-base" x-text="`${settings.binary_enabled ? ((settings.binary_match_commission || 0) * settings.commission_per_pv).toFixed(2) : 0}%`"></p>
                             <p class="opacity-50" x-show="settings.binary_enabled && settings.commission_per_pv != 1" x-text="`(raw: ${settings.binary_match_commission}% × ${settings.commission_per_pv})`"></p>
@@ -154,14 +155,15 @@
     <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
         {{-- Left Column: Main Settings (2/3) --}}
         <div class="xl:col-span-2 space-y-6">
-            {{-- Binary System Settings --}}
+            {{-- Binary System Settings — ระบบเดิม (legacy) ไม่ใช่แผนปัจจุบัน: ค่าเริ่มต้นปิด
+                 แผนปัจจุบัน = คอม PV ผังผู้บริโภค 5 ชั้น + แบ่งค่า GP ผังผู้บริหาร · ซ่อนรายละเอียดจนกว่าจะเปิดใช้ --}}
             <div class="glass-fusion dark:bg-gray-800 rounded-2xl shadow-xl overflow-hidden border border-gray-200 dark:border-gray-700">
-                <div class="bg-gradient-to-r from-purple-600 to-pink-600 px-6 py-4">
+                <div class="bg-gradient-to-r from-gray-600 to-slate-600 px-6 py-4">
                     <h2 class="text-xl font-bold text-white flex items-center gap-3">
                         <i class="fas fa-sitemap"></i>
-                        Binary System
+                        Binary System (ระบบเดิม)
                     </h2>
-                    <p class="text-sm text-white/80 mt-1">ระบบโครงสร้างทวิภาคี (Binary Tree)</p>
+                    <p class="text-sm text-white/80 mt-1">ไม่ได้ใช้ในแผนปัจจุบัน — เปิดเฉพาะเมื่อต้องการใช้ผังทวิภาคีแบบเดิม</p>
                 </div>
 
                 <div class="p-6 space-y-6">
@@ -177,6 +179,7 @@
                         </label>
                     </div>
 
+                    <div x-show="settings.binary_enabled" x-transition class="space-y-6">
                     {{-- Binary Match Commission --}}
                     <div>
                         <label class="block text-sm font-medium text-gray-900 dark:text-white mb-2">
@@ -300,6 +303,7 @@
                             <div class="w-14 h-7 bg-gray-300 peer-focus:ring-4 peer-focus:ring-purple-300 dark:peer-focus:ring-purple-800 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-[4px] after:bg-white after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-gradient-to-r peer-checked:from-purple-600 peer-checked:to-pink-600"></div>
                         </label>
                     </div>
+                    </div>
                 </div>
             </div>
 
@@ -335,14 +339,14 @@
                             <input type="range"
                                    x-model.number="settings.unilevel_levels"
                                    @input="updateUnilevelPercentages(); calculateTotal()"
-                                   min="1" max="10" step="1"
+                                   min="1" max="{{ \App\Services\ConsumerTreeReadService::MAX_LEVELS }}" step="1"
                                    class="flex-1 h-3 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-700"
                                    :disabled="!settings.unilevel_enabled">
                             <div class="w-20 px-3 py-2 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 rounded-lg text-center font-bold">
                                 <span x-text="settings.unilevel_levels + ' ชั้น'"></span>
                             </div>
                         </div>
-                        <p class="text-xs text-gray-600 dark:text-gray-400 mt-2">กำหนดว่าจะจ่ายคอมมิชชั่นกี่ชั้นลึก</p>
+                        <p class="text-xs text-gray-600 dark:text-gray-400 mt-2">กำหนดว่าจะจ่ายคอมมิชชั่นกี่ชั้นลึก (ผังผู้บริโภคจ่ายคอม PV ได้สูงสุด {{ \App\Services\ConsumerTreeReadService::MAX_LEVELS }} ชั้น)</p>
                     </div>
 
                     {{-- Unilevel Max Width --}}
@@ -374,114 +378,6 @@
                         <p class="text-xs text-green-700 dark:text-green-400">
                             เมื่อสมาชิกมีลูกทีมตรงครบ <strong x-text="settings.unilevel_max_width"></strong> คน สมาชิกใหม่ที่สมัครโดยรหัสของเขาจะถูก spillover ไปอยู่ใต้ลูกทีมที่มีช่องว่างอยู่
                         </p>
-                    </div>
-
-                    {{-- Rebuild Tree Section --}}
-                    <div class="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-xl border border-blue-200 dark:border-blue-800">
-                        <h4 class="text-sm font-semibold text-blue-800 dark:text-blue-300 mb-3 flex items-center gap-2">
-                            <i class="fas fa-sitemap"></i>
-                            จัดเรียงผัง Unilevel ใหม่
-                        </h4>
-
-                        {{-- Rebuild Status --}}
-                        <div x-show="rebuildTask && rebuildTask.status === 'running'" x-transition class="mb-4">
-                            <div class="flex items-center justify-between mb-2">
-                                <span class="text-sm text-blue-700 dark:text-blue-300">
-                                    <i class="fas fa-spinner fa-spin mr-1"></i>
-                                    กำลังจัดเรียงผัง...
-                                </span>
-                                <span class="text-sm font-bold text-blue-800 dark:text-blue-200" x-text="`${rebuildTask.progress_percentage || 0}%`"></span>
-                            </div>
-                            <div class="w-full bg-blue-200 dark:bg-blue-900 rounded-full h-3">
-                                <div class="bg-gradient-to-r from-blue-500 to-purple-500 h-3 rounded-full transition-all duration-300"
-                                     :style="`width: ${rebuildTask.progress_percentage || 0}%`"></div>
-                            </div>
-                            <div class="flex justify-between mt-2 text-xs text-blue-600 dark:text-blue-400">
-                                <span x-text="`${rebuildTask.processed_items || 0} / ${rebuildTask.total_items || 0} สมาชิก`"></span>
-                                <span x-show="rebuildTask.failed_items > 0" class="text-red-500" x-text="`ล้มเหลว: ${rebuildTask.failed_items}`"></span>
-                            </div>
-                        </div>
-
-                        {{-- Completed Status --}}
-                        <div x-show="rebuildTask && rebuildTask.status === 'completed'" x-transition class="mb-4 p-3 bg-green-100 dark:bg-green-900/30 rounded-lg">
-                            <div class="flex items-center gap-2 text-green-700 dark:text-green-300">
-                                <i class="fas fa-check-circle"></i>
-                                <span class="text-sm font-medium">จัดเรียงผังเสร็จเรียบร้อย!</span>
-                            </div>
-                            <p class="text-xs text-green-600 dark:text-green-400 mt-1" x-text="`เสร็จเมื่อ: ${new Date(rebuildTask.completed_at).toLocaleString('th-TH')}`"></p>
-                        </div>
-
-                        {{-- Failed Status --}}
-                        <div x-show="rebuildTask && rebuildTask.status === 'failed'" x-transition class="mb-4 p-3 bg-red-100 dark:bg-red-900/30 rounded-lg">
-                            <div class="flex items-center gap-2 text-red-700 dark:text-red-300">
-                                <i class="fas fa-exclamation-triangle"></i>
-                                <span class="text-sm font-medium">เกิดข้อผิดพลาด</span>
-                            </div>
-                            <p class="text-xs text-red-600 dark:text-red-400 mt-1" x-text="rebuildTask.error_message"></p>
-                        </div>
-
-                        {{-- Rebuild Button --}}
-                        <div class="flex items-center gap-3">
-                            <button type="button"
-                                    @click="showRebuildConfirm = true"
-                                    :disabled="rebuildTask && rebuildTask.status === 'running'"
-                                    class="flex-1 px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white text-sm font-medium rounded-lg transition-colors flex items-center justify-center gap-2">
-                                <i class="fas" :class="rebuildTask && rebuildTask.status === 'running' ? 'fa-spinner fa-spin' : 'fa-sync-alt'"></i>
-                                <span x-text="rebuildTask && rebuildTask.status === 'running' ? 'กำลังดำเนินการ...' : 'จัดเรียงผังใหม่ตาม Genealogy'"></span>
-                            </button>
-                            <button type="button"
-                                    x-show="rebuildTask && rebuildTask.status === 'running'"
-                                    @click="cancelRebuild()"
-                                    class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-lg transition-colors flex items-center gap-2">
-                                <i class="fas fa-stop"></i>
-                                ยกเลิก
-                            </button>
-                        </div>
-
-                        <p class="text-xs text-blue-600 dark:text-blue-400 mt-3">
-                            <i class="fas fa-info-circle mr-1"></i>
-                            การจัดเรียงใหม่จะใช้ผังสายเลือด (Genealogy) เป็นต้นแบบ และจัดวางใน Unilevel tree ตามความกว้างที่กำหนด
-                        </p>
-                    </div>
-
-                    {{-- Rebuild Confirmation Modal --}}
-                    <div x-show="showRebuildConfirm"
-                         x-transition
-                         @click.away="showRebuildConfirm = false"
-                         class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
-                        <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl max-w-md w-full p-6">
-                            <h3 class="text-xl font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-                                <i class="fas fa-exclamation-triangle text-yellow-500"></i>
-                                ยืนยันการจัดเรียงผังใหม่
-                            </h3>
-                            <div class="space-y-3 text-sm text-gray-600 dark:text-gray-400">
-                                <p>การจัดเรียงผังใหม่จะ:</p>
-                                <ul class="list-disc list-inside space-y-1 ml-2">
-                                    <li>ย้ายสมาชิกไปตำแหน่งใหม่ตามลำดับการแนะนำจริง</li>
-                                    <li>อัพเดท level และ path ของสมาชิกทุกคน</li>
-                                    <li>ค่าคอมมิชชั่นอาจเปลี่ยนแปลงตาม level ใหม่</li>
-                                </ul>
-                                <div class="p-3 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg border border-yellow-200 dark:border-yellow-700">
-                                    <p class="text-yellow-700 dark:text-yellow-300">
-                                        <i class="fas fa-info-circle mr-1"></i>
-                                        กระบวนการจะทำงานต่อแม้คุณปิดหน้าเว็บ และสามารถกลับมาดู progress ได้
-                                    </p>
-                                </div>
-                            </div>
-                            <div class="flex gap-3 mt-6">
-                                <button type="button"
-                                        @click="showRebuildConfirm = false"
-                                        class="flex-1 px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 font-medium rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600">
-                                    ยกเลิก
-                                </button>
-                                <button type="button"
-                                        @click="startRebuild(); showRebuildConfirm = false"
-                                        class="flex-1 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg flex items-center justify-center gap-2">
-                                    <i class="fas fa-check"></i>
-                                    เริ่มจัดเรียง
-                                </button>
-                            </div>
-                        </div>
                     </div>
 
                     {{-- Unilevel Percentages --}}
@@ -699,7 +595,7 @@
                         <ul class="text-xs text-blue-700 dark:text-blue-400 space-y-1 list-disc list-inside">
                             <li><strong>ผังสายเลือด:</strong> ใครแนะนำใครจริงๆ (ใช้รหัสแนะนำของใคร)</li>
                             <li><strong>Unilevel:</strong> ตำแหน่งในสายงาน (อาจ spillover ไปคนอื่น)</li>
-                            <li><strong>Binary:</strong> ตำแหน่งในโครงสร้าง 2 ขา (ตามกลยุทธ์ที่ตั้ง)</li>
+                            <li x-show="settings.binary_enabled"><strong>Binary:</strong> ตำแหน่งในโครงสร้าง 2 ขา (ตามกลยุทธ์ที่ตั้ง)</li>
                             <li>ค่าแนะนำตรงจ่ายให้ผู้แนะนำจริงเท่านั้น ไม่มี spillover</li>
                         </ul>
                     </div>
@@ -791,30 +687,6 @@
                 </div>
             </div>
 
-            {{-- Other Settings --}}
-            <div class="glass-fusion dark:bg-gray-800 rounded-2xl shadow-xl overflow-hidden border border-gray-200 dark:border-gray-700">
-                <div class="bg-gradient-to-r from-gray-600 to-slate-600 px-6 py-4">
-                    <h2 class="text-xl font-bold text-white flex items-center gap-3">
-                        <i class="fas fa-cogs"></i>
-                        การตั้งค่าอื่นๆ
-                    </h2>
-                    <p class="text-sm text-white/80 mt-1">การตั้งค่าเพิ่มเติม</p>
-                </div>
-
-                <div class="p-6 space-y-6">
-                    {{-- Minimum PV for Commission --}}
-                    <div>
-                        <label class="block text-sm font-medium text-gray-900 dark:text-white mb-2">
-                            PV ขั้นต่ำเพื่อรับคอมมิชชั่น
-                        </label>
-                        <input type="number"
-                               x-model.number="settings.min_pv_for_commission"
-                               min="0" step="10"
-                               class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-xl">
-                        <p class="text-xs text-gray-600 dark:text-gray-400 mt-2">สมาชิกต้องมี PV ขั้นต่ำเท่านี้เพื่อรับคอมมิชชั่น</p>
-                    </div>
-                </div>
-            </div>
         </div>
 
         {{-- Right Column: Preview & Quick Actions (1/3) --}}
@@ -848,7 +720,7 @@
 
                     {{-- Breakdown - 3 ระบบหลัก --}}
                     <div class="space-y-3">
-                        <div class="flex items-center justify-between p-3 bg-purple-50 dark:bg-purple-900/20 rounded-lg"
+                        <div x-show="settings.binary_enabled" class="flex items-center justify-between p-3 bg-purple-50 dark:bg-purple-900/20 rounded-lg"
                              :class="{'opacity-40': !settings.binary_enabled}">
                             <div class="flex items-center gap-2">
                                 <span class="text-sm text-gray-700 dark:text-gray-300">Binary</span>
@@ -937,10 +809,14 @@
 </div>
 
 <script>
+// ผังผู้บริโภคจ่ายคอม PV ลึกสุด 5 ชั้น (ConsumerTreeReadService::MAX_LEVELS)
+const MAX_CONSUMER_LEVELS = {{ \App\Services\ConsumerTreeReadService::MAX_LEVELS }};
+
 function mlmSettings() {
     return {
         settings: {
-            binary_enabled: true,
+            // Binary เป็นระบบเดิม (legacy) — ปิดเป็นค่าเริ่มต้น
+            binary_enabled: false,
             binary_match_commission: 10,
             binary_pair_commission: 100,
             auto_placement_type: 'balanced',
@@ -952,7 +828,6 @@ function mlmSettings() {
             direct_referral_commission: 5,
             direct_referral_bonus_type: 'fixed',
             direct_referral_bonus_amount: 100,
-            min_pv_for_commission: 100,
             commission_per_pv: 1,
             global_pv_rate: 1,
             volume_retention_enabled: true,
@@ -968,15 +843,9 @@ function mlmSettings() {
         unilevelTotal: 0,
         maxCommissionPercentage: {{ \App\Models\MlmGlobalSetting::get('max_commission_percentage', 40) }},
 
-        // Rebuild task tracking
-        rebuildTask: null,
-        showRebuildConfirm: false,
-        rebuildPolling: null,
-
         init() {
             this.loadSettings();
             this.calculateTotal();
-            this.checkRebuildStatus();
         },
 
         async loadSettings() {
@@ -993,19 +862,21 @@ function mlmSettings() {
                         if (strategy === 'left_to_right') strategy = 'left_first';
 
                         // unilevel_levels ใน DB เป็น array [{level, percentage}] — นับจำนวนชั้นจาก array
-                        let levelCount = 5;
+                        let levelCount = MAX_CONSUMER_LEVELS;
                         if (Array.isArray(data.settings.unilevel_levels)) {
-                            levelCount = data.settings.unilevel_levels.length || 5;
+                            levelCount = data.settings.unilevel_levels.length || MAX_CONSUMER_LEVELS;
                         } else if (parseInt(data.settings.unilevel_levels)) {
                             levelCount = parseInt(data.settings.unilevel_levels);
                         }
+                        // ผังผู้บริโภคจ่ายคอมได้ไม่เกิน 5 ชั้น — ค่าเก่าที่ตั้งไว้เกินถูกตัดเหลือ 5
+                        levelCount = Math.max(1, Math.min(levelCount, MAX_CONSUMER_LEVELS));
 
                         // ค่า 0 ที่แอดมินตั้งไว้ต้องคงเป็น 0 (เดิมใช้ `|| ค่าเริ่มต้น` ทำให้ 0 กลายเป็นค่าเริ่มต้น แล้วถูกบันทึกทับตอนกดบันทึก)
                         const numOr = (v, d) => { const n = parseFloat(v); return Number.isFinite(n) ? n : d; };
                         const intOr = (v, d) => { const n = parseInt(v); return Number.isFinite(n) ? n : d; };
 
                         this.settings = {
-                            binary_enabled: data.settings.binary_enabled ?? true,
+                            binary_enabled: data.settings.binary_enabled ?? false,
                             binary_match_commission: numOr(data.settings.binary_match_percentage ?? data.settings.binary_match_commission, 10),
                             binary_pair_commission: numOr(data.settings.binary_pair_commission, 100),
                             auto_placement_type: strategy,
@@ -1017,7 +888,6 @@ function mlmSettings() {
                             direct_referral_commission: numOr(data.settings.direct_referral_bonus_percentage ?? data.settings.direct_referral_commission, 5),
                             direct_referral_bonus_type: data.settings.direct_referral_bonus_type || 'fixed',
                             direct_referral_bonus_amount: numOr(data.settings.direct_referral_bonus_amount, 100),
-                            min_pv_for_commission: numOr(data.settings.min_pv_for_commission, 100),
                             commission_per_pv: numOr(data.settings.commission_per_pv, 1),
                             global_pv_rate: numOr(data.settings.global_pv_rate, 1),
                             volume_retention_enabled: data.settings.volume_retention_enabled ?? true,
@@ -1027,13 +897,15 @@ function mlmSettings() {
 
                         // โหลดเปอร์เซ็นต์แต่ละชั้น — ใช้จาก unilevel_levels array ก่อน (source of truth ของ engine)
                         if (Array.isArray(data.settings.unilevel_levels) && data.settings.unilevel_levels.length) {
-                            this.unilevelPercentages = data.settings.unilevel_levels.map(l => parseFloat(l.percentage) || 0);
+                            this.unilevelPercentages = data.settings.unilevel_levels
+                                .slice(0, MAX_CONSUMER_LEVELS)
+                                .map(l => parseFloat(l.percentage) || 0);
                         } else if (data.settings.unilevel_percentages) {
                             try {
                                 const parsed = typeof data.settings.unilevel_percentages === 'string'
                                     ? JSON.parse(data.settings.unilevel_percentages)
                                     : data.settings.unilevel_percentages;
-                                if (Array.isArray(parsed)) this.unilevelPercentages = parsed;
+                                if (Array.isArray(parsed)) this.unilevelPercentages = parsed.slice(0, MAX_CONSUMER_LEVELS);
                             } catch (e) {
                                 this.updateUnilevelPercentages();
                             }
@@ -1049,9 +921,10 @@ function mlmSettings() {
         },
 
         updateUnilevelPercentages() {
-            const levels = this.settings.unilevel_levels;
+            const levels = Math.max(1, Math.min(parseInt(this.settings.unilevel_levels) || 1, MAX_CONSUMER_LEVELS));
+            this.settings.unilevel_levels = levels;
             const newPercentages = [];
-            const defaultPercentages = [5, 3, 2, 1, 1, 0.5, 0.5, 0.5, 0.5, 0.5];
+            const defaultPercentages = [5, 3, 2, 1, 1];
 
             for (let i = 0; i < levels; i++) {
                 // ชั้นที่แอดมินตั้ง 0% โดยตั้งใจต้องคงเป็น 0 — เดิมใช้ || จึงถูกแทนด้วยค่าเริ่มต้นทุกครั้งที่เปลี่ยนจำนวนชั้น
@@ -1120,7 +993,6 @@ function mlmSettings() {
                         direct_referral_commission: this.settings.direct_referral_commission,
                         direct_referral_bonus_type: this.settings.direct_referral_bonus_type,
                         direct_referral_bonus_amount: this.settings.direct_referral_bonus_amount,
-                        min_pv_for_commission: this.settings.min_pv_for_commission,
                         commission_per_pv: this.settings.commission_per_pv,
                         volume_retention_enabled: this.settings.volume_retention_enabled,
                         volume_retention_monthly_pv: this.settings.volume_retention_monthly_pv,
@@ -1138,123 +1010,6 @@ function mlmSettings() {
                 this.showNotification('error', 'เกิดข้อผิดพลาดในการบันทึก');
             } finally {
                 this.saving = false;
-            }
-        },
-
-        // =========================================
-        // Rebuild Task Methods
-        // =========================================
-
-        async checkRebuildStatus() {
-            try {
-                const response = await fetch('/admin/mlm/settings/rebuild-status');
-                if (response.ok) {
-                    const data = await response.json();
-                    if (data.success && data.task) {
-                        this.rebuildTask = data.task;
-
-                        // ถ้ากำลัง running ให้ poll ต่อ
-                        if (this.rebuildTask.status === 'running') {
-                            this.startPolling();
-                        }
-                    }
-                }
-            } catch (error) {
-                console.error('Failed to check rebuild status:', error);
-            }
-        },
-
-        startPolling() {
-            // หยุด polling เดิมถ้ามี
-            if (this.rebuildPolling) {
-                clearInterval(this.rebuildPolling);
-            }
-
-            // Poll ทุก 2 วินาที
-            this.rebuildPolling = setInterval(async () => {
-                try {
-                    const response = await fetch('/admin/mlm/settings/rebuild-status');
-                    if (response.ok) {
-                        const data = await response.json();
-                        if (data.success && data.task) {
-                            this.rebuildTask = data.task;
-
-                            // หยุด polling ถ้าเสร็จหรือ failed
-                            if (this.rebuildTask.status !== 'running') {
-                                clearInterval(this.rebuildPolling);
-                                this.rebuildPolling = null;
-
-                                if (this.rebuildTask.status === 'completed') {
-                                    this.showNotification('success', 'จัดเรียงผังเสร็จเรียบร้อย!');
-                                } else if (this.rebuildTask.status === 'failed') {
-                                    this.showNotification('error', 'เกิดข้อผิดพลาดในการจัดเรียงผัง');
-                                }
-                            }
-                        }
-                    }
-                } catch (error) {
-                    console.error('Failed to poll rebuild status:', error);
-                }
-            }, 2000);
-        },
-
-        async startRebuild() {
-            try {
-                const response = await fetch('/admin/mlm/settings/start-rebuild', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                    },
-                });
-
-                const data = await response.json();
-
-                if (data.success) {
-                    this.rebuildTask = data.task;
-                    this.showNotification('success', data.message);
-                    this.startPolling();
-                } else {
-                    this.showNotification('error', data.error || 'ไม่สามารถเริ่มการจัดเรียงได้');
-                }
-            } catch (error) {
-                console.error('Failed to start rebuild:', error);
-                this.showNotification('error', 'เกิดข้อผิดพลาดในการเริ่มจัดเรียง');
-            }
-        },
-
-        async cancelRebuild() {
-            if (!this.rebuildTask) return;
-
-            try {
-                const response = await fetch('/admin/mlm/settings/cancel-rebuild', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                    },
-                    body: JSON.stringify({
-                        task_id: this.rebuildTask.id,
-                    }),
-                });
-
-                const data = await response.json();
-
-                if (data.success) {
-                    this.rebuildTask = data.task;
-                    this.showNotification('success', 'ยกเลิกการจัดเรียงเรียบร้อย');
-
-                    // หยุด polling
-                    if (this.rebuildPolling) {
-                        clearInterval(this.rebuildPolling);
-                        this.rebuildPolling = null;
-                    }
-                } else {
-                    this.showNotification('error', data.error || 'ไม่สามารถยกเลิกได้');
-                }
-            } catch (error) {
-                console.error('Failed to cancel rebuild:', error);
-                this.showNotification('error', 'เกิดข้อผิดพลาดในการยกเลิก');
             }
         },
 
