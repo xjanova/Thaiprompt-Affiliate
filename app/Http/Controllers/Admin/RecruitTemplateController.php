@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\RecruitCustomization;
 use App\Models\RecruitTemplate;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,11 +15,21 @@ use Illuminate\Support\Facades\DB;
  * - สร้าง/แก้ไข/ลบ เทมเพลตหน้า Recruit
  * - กำหนดเทมเพลต default
  * - จัดการข้อมูลพื้นฐาน: คู่มือ, ขั้นตอน, ประโยชน์
+ *
+ * (2026-12-18) หน้าย้ายมาธีม V4 · ข้อความผิดพลาดไม่ส่ง $e->getMessage() ดิบให้หน้าจออีก
+ * (error ฐานข้อมูลมี SQL/ชื่อตาราง) → บันทึก log แล้วแสดงข้อความไทยกลาง
  */
 class RecruitTemplateController extends Controller
 {
     /**
+     * ข้อความผิดพลาดกลางที่แสดงให้แอดมิน (รายละเอียดจริงอยู่ใน log)
+     */
+    private const ERROR_MESSAGE = 'เกิดข้อผิดพลาด บันทึกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
+
+    /**
      * แสดงรายการเทมเพลตทั้งหมด
+     *
+     * สถิติด้านบนนับทั้งตาราง ไม่ใช่เฉพาะหน้าปัจจุบัน
      *
      * @return \Illuminate\View\View
      */
@@ -26,10 +37,20 @@ class RecruitTemplateController extends Controller
     {
         $templates = RecruitTemplate::withCount('customizations')
             ->latest()
-            ->paginate(15);
+            ->paginate(15)
+            ->withQueryString();
+
+        $stats = [
+            'total' => RecruitTemplate::count(),
+            'active' => RecruitTemplate::where('is_active', true)->count(),
+            // แม่ทีมที่ผูกกับแม่แบบที่ยังไม่ถูกลบ
+            'leaders' => RecruitCustomization::whereHas('template')->count(),
+            'default' => RecruitTemplate::where('is_default', true)->value('title'),
+        ];
 
         return view('admin.recruit-templates.index', [
             'templates' => $templates,
+            'stats' => $stats,
             'pageTitle' => 'จัดการเทมเพลตหน้า Recruit',
         ]);
     }
@@ -100,7 +121,7 @@ class RecruitTemplateController extends Controller
 
             return back()
                 ->withInput()
-                ->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+                ->with('error', self::ERROR_MESSAGE);
         }
     }
 
@@ -187,7 +208,7 @@ class RecruitTemplateController extends Controller
 
             return back()
                 ->withInput()
-                ->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+                ->with('error', self::ERROR_MESSAGE);
         }
     }
 
@@ -223,7 +244,7 @@ class RecruitTemplateController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', 'ลบเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
         }
     }
 
@@ -245,7 +266,7 @@ class RecruitTemplateController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', self::ERROR_MESSAGE);
         }
     }
 
@@ -270,7 +291,7 @@ class RecruitTemplateController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', self::ERROR_MESSAGE);
         }
     }
 

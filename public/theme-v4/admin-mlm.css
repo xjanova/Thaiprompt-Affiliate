@@ -260,3 +260,29 @@
 .mld-frames { display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:16px; }
 .mld-frame__preview { display:flex; justify-content:center; align-items:center; min-height:150px; padding:8px 0; }
 .mld-inline-form { display:flex; flex-direction:column; gap:8px; margin-top:10px; min-width:220px; text-align:left; }
+
+/* แม่แบบรับสมัคร · ย้ายทีม */
+.mld-tag--info { color:#4f80ad; background:color-mix(in srgb, #5689b8 16%, transparent); }
+.mld-bar.is-pv { --bc:var(--mld-pv); }
+.mld-bar.is-mg { --bc:var(--mld-mg); }
+.mld-bar.is-info { --bc:#5689b8; }
+.mld-bar.is-off { --bc:color-mix(in srgb, var(--ink2) 75%, transparent); }
+.mld-step { flex:none; width:28px; height:28px; border-radius:50%; display:grid; place-items:center; font-size:12px; font-weight:800; color:#fff; background:linear-gradient(135deg, var(--accent1), var(--accent2)); }
+.mld-fieldset { border:0; margin:0; min-width:0; }
+.mld-fieldset:disabled { opacity:.55; }
+.mld-picklist { display:flex; flex-direction:column; gap:8px; margin-top:10px; max-height:340px; overflow-y:auto; padding:2px; }
+.mld-pick { width:100%; min-height:52px; border:0; cursor:pointer; font-family:inherit; text-align:left; color:var(--ink); background:var(--surf); box-shadow:var(--raise); }
+.mld-pick:hover, .mld-pick:focus-visible { outline:0; box-shadow:var(--raise), 0 0 0 2px color-mix(in srgb, var(--accent1) 50%, transparent); }
+.mld-pick:disabled { cursor:not-allowed; opacity:.55; }
+.mld-person.is-picked { box-shadow:var(--inset-sm), 0 0 0 2px color-mix(in srgb, var(--accent1) 45%, transparent); }
+.mld-person__go { flex:none; }
+.mld-move { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:10px; }
+.mld-move__arrow { color:var(--accent2); font-size:18px; text-align:center; }
+@media (max-width: 640px) { .mld-move { grid-template-columns:minmax(0,1fr); } .mld-move__arrow { transform:rotate(90deg); } }
+.mld-wrap b, .mld-wrap small { white-space:normal; overflow-wrap:anywhere; }
+.mld-radio-card:has(input:disabled) { opacity:.55; cursor:not-allowed; }
+.mld-prose { margin:6px 0 0; padding:12px 14px; border-radius:13px; box-shadow:var(--inset-sm); font-size:13px; line-height:1.7; white-space:pre-line; overflow-wrap:anywhere; }
+.mld-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }
+.mld-list li { display:flex; align-items:flex-start; gap:9px; font-size:13px; line-height:1.6; overflow-wrap:anywhere; }
+.mld-list li > i { flex:none; margin-top:4px; color:var(--mld-ok); }
+.mld-input--area { resize:vertical; line-height:1.6; }
