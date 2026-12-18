@@ -30,7 +30,8 @@
                         เครื่องคำนวณ
                     </a>
                     <button @click="saveSettings()"
-                            :disabled="saving"
+                            :disabled="saving || !loaded"
+                            :title="loaded ? '' : 'กำลังโหลดค่าปัจจุบัน — ยังบันทึกไม่ได้'"
                             class="px-8 py-3 bg-white hover:bg-gray-100 text-purple-600 font-bold rounded-xl shadow-lg transition-all duration-200 flex items-center gap-2 disabled:opacity-50">
                         <i class="fas" :class="saving ? 'fa-spinner fa-spin' : 'fa-save'"></i>
                         <span x-text="saving ? 'กำลังบันทึก...' : 'บันทึกการตั้งค่า'"></span>
@@ -960,6 +961,8 @@ function mlmSettings() {
         },
         unilevelPercentages: [5, 3, 2, 1, 1],
         saving: false,
+        // ปิดปุ่มบันทึกจนกว่าจะโหลดค่าจริงสำเร็จ (กันบันทึกค่าเริ่มต้นทับค่าจริงตอนโหลดไม่สำเร็จ)
+        loaded: false,
         totalCommissionPercentage: 0,
         pvEffectiveRate: 0,
         unilevelTotal: 0,
@@ -997,25 +1000,29 @@ function mlmSettings() {
                             levelCount = parseInt(data.settings.unilevel_levels);
                         }
 
+                        // ค่า 0 ที่แอดมินตั้งไว้ต้องคงเป็น 0 (เดิมใช้ `|| ค่าเริ่มต้น` ทำให้ 0 กลายเป็นค่าเริ่มต้น แล้วถูกบันทึกทับตอนกดบันทึก)
+                        const numOr = (v, d) => { const n = parseFloat(v); return Number.isFinite(n) ? n : d; };
+                        const intOr = (v, d) => { const n = parseInt(v); return Number.isFinite(n) ? n : d; };
+
                         this.settings = {
                             binary_enabled: data.settings.binary_enabled ?? true,
-                            binary_match_commission: parseFloat(data.settings.binary_match_percentage ?? data.settings.binary_match_commission) || 10,
-                            binary_pair_commission: parseFloat(data.settings.binary_pair_commission) || 100,
+                            binary_match_commission: numOr(data.settings.binary_match_percentage ?? data.settings.binary_match_commission, 10),
+                            binary_pair_commission: numOr(data.settings.binary_pair_commission, 100),
                             auto_placement_type: strategy,
                             auto_placement: (data.settings.auto_placement_enabled ?? data.settings.auto_placement) ?? true,
                             unilevel_enabled: data.settings.unilevel_enabled ?? true,
                             unilevel_levels: levelCount,
-                            unilevel_max_width: parseInt(data.settings.unilevel_max_width) || 0,
+                            unilevel_max_width: intOr(data.settings.unilevel_max_width, 0),
                             genealogy_enabled: data.settings.genealogy_enabled ?? true,
-                            direct_referral_commission: parseFloat(data.settings.direct_referral_bonus_percentage ?? data.settings.direct_referral_commission) || 5,
+                            direct_referral_commission: numOr(data.settings.direct_referral_bonus_percentage ?? data.settings.direct_referral_commission, 5),
                             direct_referral_bonus_type: data.settings.direct_referral_bonus_type || 'fixed',
-                            direct_referral_bonus_amount: parseFloat(data.settings.direct_referral_bonus_amount) || 100,
-                            min_pv_for_commission: parseFloat(data.settings.min_pv_for_commission) || 100,
-                            commission_per_pv: parseFloat(data.settings.commission_per_pv) || 1,
-                            global_pv_rate: parseFloat(data.settings.global_pv_rate) || 1,
+                            direct_referral_bonus_amount: numOr(data.settings.direct_referral_bonus_amount, 100),
+                            min_pv_for_commission: numOr(data.settings.min_pv_for_commission, 100),
+                            commission_per_pv: numOr(data.settings.commission_per_pv, 1),
+                            global_pv_rate: numOr(data.settings.global_pv_rate, 1),
                             volume_retention_enabled: data.settings.volume_retention_enabled ?? true,
-                            volume_retention_monthly_pv: parseFloat(data.settings.volume_retention_monthly_pv) || 100,
-                            volume_retention_grace_days: parseInt(data.settings.volume_retention_grace_days) || 7,
+                            volume_retention_monthly_pv: numOr(data.settings.volume_retention_monthly_pv, 100),
+                            volume_retention_grace_days: intOr(data.settings.volume_retention_grace_days, 7),
                         };
 
                         // โหลดเปอร์เซ็นต์แต่ละชั้น — ใช้จาก unilevel_levels array ก่อน (source of truth ของ engine)
@@ -1033,6 +1040,7 @@ function mlmSettings() {
                         }
 
                         this.calculateTotal();
+                        this.loaded = true;
                     }
                 }
             } catch (error) {
@@ -1087,6 +1095,7 @@ function mlmSettings() {
         },
 
         async saveSettings() {
+            if (!this.loaded) return;
             this.saving = true;
 
             try {

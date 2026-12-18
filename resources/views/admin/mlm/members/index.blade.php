@@ -5,9 +5,9 @@
 @php
     use Illuminate\Support\Str;
 
-    // สถิติ (อิงพฤติกรรมเดิม: รวมจากหน้าปัจจุบันสำหรับ PV/รายได้)
+    // สถิติ: จำนวนสมาชิก/ใช้งาน นับจากผลค้นหาทั้งหมด · PV/รายได้ รวมเฉพาะหน้าปัจจุบัน
     $stTotal    = $members->total();
-    $stActive   = $members->where('status', 'active')->count();
+    $stActive   = $activeCount ?? $members->where('status', 'active')->count();
     $stPv       = $members->sum('total_pv');
     $stEarnings = $members->sum('total_earnings');
 

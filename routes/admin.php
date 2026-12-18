@@ -1171,13 +1171,6 @@ Route::prefix('mlm')->name('mlm.')->group(function () {
         // ตัวดูผังผู้บริหารทั้งระบบบนแดชบอร์ด (JSON)
         Route::get('/management-tree', [MlmReportController::class, 'managementTree'])->name('management-tree');
         Route::get('/management-search', [MlmReportController::class, 'managementSearch'])->name('management-search');
-        Route::get('/member-growth', [MlmReportController::class, 'memberGrowth'])->name('member-growth');
-        Route::get('/commission-trends', [MlmReportController::class, 'commissionTrends'])->name('commission-trends');
-        Route::get('/pv-analytics', [MlmReportController::class, 'pvAnalytics'])->name('pv-analytics');
-        Route::get('/top-performers', [MlmReportController::class, 'topPerformers'])->name('top-performers');
-        Route::get('/commission-by-type', [MlmReportController::class, 'commissionByType'])->name('commission-by-type');
-        Route::get('/level-analysis', [MlmReportController::class, 'levelAnalysis'])->name('level-analysis');
-        Route::get('/binary-analysis', [MlmReportController::class, 'binaryAnalysis'])->name('binary-analysis');
         Route::get('/export-members', [MlmReportController::class, 'exportMembers'])->name('export-members');
         Route::get('/export-commissions', [MlmReportController::class, 'exportCommissions'])->name('export-commissions');
     });
@@ -1185,17 +1178,14 @@ Route::prefix('mlm')->name('mlm.')->group(function () {
     // MLM Global Settings (Premium Edition)
     Route::prefix('settings')->name('settings.')->group(function () {
         Route::get('/', [MlmGlobalSettingController::class, 'index'])->name('index');
-        Route::put('/', [MlmGlobalSettingController::class, 'update'])->name('update');
         Route::post('/preview-calculation', [MlmGlobalSettingController::class, 'previewCalculation'])->name('preview-calculation');
         Route::get('/get', [MlmGlobalSettingController::class, 'getSettings'])->name('get');
         Route::post('/update-placement', [MlmGlobalSettingController::class, 'updatePlacement'])->name('update-placement');
 
         // Unilevel Width Change & Tree Rebuild
-        Route::post('/update-width', [MlmGlobalSettingController::class, 'updateUnilevelWidth'])->name('update-width');
         Route::get('/rebuild-status', [MlmGlobalSettingController::class, 'getRebuildStatus'])->name('rebuild-status');
         Route::post('/cancel-rebuild', [MlmGlobalSettingController::class, 'cancelRebuild'])->name('cancel-rebuild');
         Route::post('/start-rebuild', [MlmGlobalSettingController::class, 'startManualRebuild'])->name('start-rebuild');
-        Route::post('/preview-width-change', [MlmGlobalSettingController::class, 'previewWidthChange'])->name('preview-width-change');
     });
 
     // MLM Genealogy Viewer
