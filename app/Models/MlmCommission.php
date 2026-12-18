@@ -64,6 +64,7 @@ class MlmCommission extends Model
         'no_user' => 'ไม่พบผู้รับเงิน',
         'zero_amount' => 'ยอดเงินเป็น 0',
         'wallet_inactive' => 'กระเป๋าเงินของผู้รับถูกระงับ',
+        'member_suspended' => 'สมาชิกผู้รับถูกระงับ (สถานะสมาชิกไม่ active หรือบัญชีถูกบล็อก)',
         'payout_error' => 'ระบบจ่ายเงินผิดพลาด (ดู log)',
     ];
 

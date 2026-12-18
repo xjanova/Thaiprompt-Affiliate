@@ -237,6 +237,20 @@ class MlmCalculationService
                         return 'skip';
                     }
 
+                    // 🛡️ 2026-12-18: สมาชิกถูกระงับ (สถานะ suspended) หรือบัญชีผู้ใช้ถูกบล็อก (inactive ยังจ่ายได้ตามกติกาเดิม) → ไม่จ่าย ค้าง approved ให้แอดมินตัดสินใจ
+                    $member = $commission->mlm_member_id
+                        ? MlmMember::whereKey($commission->mlm_member_id)->first(['id', 'status'])
+                        : null;
+                    if ($user->isSuspended() || ($member && $member->status === 'suspended')) {
+                        Log::warning('MLM commission payout blocked: member suspended', [
+                            'commission_id' => $commission->id,
+                            'user_id' => $user->id,
+                            'member_status' => $member?->status,
+                        ]);
+
+                        return $this->blockPayout($commission, 'member_suspended');
+                    }
+
                     $wallet = $walletService->getOrCreateWallet($user);
                     if (! $wallet->isActive()) {
                         Log::warning('MLM commission payout skipped: wallet inactive', [

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\RankTeamVolumeService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -87,7 +88,8 @@ class UserRankProgress extends Model
         $this->active_referrals = \App\Models\MlmMember::where('unilevel_sponsor_id', $mlmMember->id)
             ->where('is_qualified', true)
             ->count();
-        $this->team_sales = $mlmMember->total_team_pv ?? 0;
+        // ยอดทีมคำนวณสดจาก PV ลูกทีม 5 ชั้น (total_team_pv ไม่มีใครเขียนแล้ว)
+        $this->team_sales = app(RankTeamVolumeService::class)->teamPv($mlmMember);
 
         // Calculate requirements status
         $requirements = $rank->activeRequirements;
