@@ -255,12 +255,72 @@ class MlmGenealogyService
         if ($treeType === 'binary') {
             $binaryService = new MlmBinaryService;
 
-            return $binaryService->getBinaryTree($member, $maxDepth);
+            return $this->withMemberTypes($binaryService->getBinaryTree($member, $maxDepth));
         }
 
         $unilevelService = new MlmUnilevelService;
 
-        return $unilevelService->getUnilevelTree($member, $maxDepth);
+        return $this->withMemberTypes($unilevelService->getUnilevelTree($member, $maxDepth));
+    }
+
+    /**
+     * เติม member_type (consumer | business) ให้ทุกโหนดในผัง — หน้าผังใช้ติดป้าย "นักธุรกิจ"
+     *
+     * เพิ่ม key อย่างเดียว ไม่แตะ key เดิม และไม่เปลี่ยน query ของผัง
+     * อ่านประเภทของทุกโหนดด้วย query เดียว (ไม่ยิงทีละโหนด)
+     * รองรับทั้งผัง unilevel (children[]) และ binary (left / right)
+     *
+     * @param  mixed  $tree  ผังจาก getUnilevelTree / getBinaryTree (array หรือ null)
+     * @return mixed ผังเดิมที่มี member_type เพิ่มในทุกโหนด
+     */
+    protected function withMemberTypes($tree)
+    {
+        if (! is_array($tree) || ! isset($tree['id'])) {
+            return $tree;
+        }
+
+        // เก็บ id ทุกโหนดก่อน แล้วค่อยถามฐานข้อมูลครั้งเดียว
+        $ids = [];
+        $collect = function (array $node) use (&$collect, &$ids) {
+            if (isset($node['id'])) {
+                $ids[] = $node['id'];
+            }
+            foreach ($node['children'] ?? [] as $child) {
+                if (is_array($child)) {
+                    $collect($child);
+                }
+            }
+            foreach (['left', 'right'] as $side) {
+                if (isset($node[$side]) && is_array($node[$side])) {
+                    $collect($node[$side]);
+                }
+            }
+        };
+        $collect($tree);
+
+        $types = MlmMember::whereIn('id', array_unique($ids))->pluck('member_type', 'id');
+
+        $apply = function (array $node) use (&$apply, $types) {
+            if (isset($node['id']) && ! array_key_exists('member_type', $node)) {
+                $node['member_type'] = $types[$node['id']] ?? MlmMember::TYPE_CONSUMER;
+            }
+            if (isset($node['children']) && is_array($node['children'])) {
+                foreach ($node['children'] as $i => $child) {
+                    if (is_array($child)) {
+                        $node['children'][$i] = $apply($child);
+                    }
+                }
+            }
+            foreach (['left', 'right'] as $side) {
+                if (isset($node[$side]) && is_array($node[$side])) {
+                    $node[$side] = $apply($node[$side]);
+                }
+            }
+
+            return $node;
+        };
+
+        return $apply($tree);
     }
 
     /**
@@ -410,6 +470,8 @@ class MlmGenealogyService
             'right_pv' => $member->right_leg_pv ?? 0,
             'is_target' => $isTarget, // สมาชิกที่ต้องการดูสายเลือด
             'position' => $treeType === 'binary' ? $member->binary_position : null,
+            // ประเภทสมาชิก (consumer | business) — หน้าผังใช้ติดป้าย "นักธุรกิจ"
+            'member_type' => $member->member_type ?? MlmMember::TYPE_CONSUMER,
             'children' => [],
         ];
     }
