@@ -170,10 +170,22 @@ class VendorSubscriptionService
     {
         $wallet = $this->wallets->getOrCreateWallet($user);
 
+        // 🔒 กระเป๋าถูกล็อก (กรอก PIN ผิดครบ 5 ครั้ง / ถูกระงับ) → ปฏิเสธก่อนตรวจ PIN
+        //    เดิมตรวจ PIN ก่อน: ตอนล็อกอยู่ PIN ผิดตอบ "PIN ไม่ถูกต้อง" แต่ PIN ถูกตอบ "กระเป๋าถูกระงับ"
+        //    → ยังเดา PIN ต่อได้เรื่อยๆ ทั้งที่กระเป๋าล็อกแล้ว (ทางจ่ายอื่นใน WalletService ตรวจล็อกก่อนเสมอ)
+        if (! $wallet->isActive()) {
+            throw new \DomainException('กระเป๋าเงินของคุณถูกระงับชั่วคราว');
+        }
+
         // ตรวจ PIN นอก transaction เพื่อให้ตัวนับการกรอกผิดถูกบันทึกจริง
-        if ($wallet->hasPIN() && ! $wallet->verifyPIN((string) $pin)) {
-            $wallet->incrementFailedAttempts();
-            throw new \DomainException('PIN กระเป๋าเงินไม่ถูกต้อง');
+        if ($wallet->hasPIN()) {
+            if (! $wallet->verifyPIN((string) $pin)) {
+                $wallet->incrementFailedAttempts();
+                throw new \DomainException('PIN กระเป๋าเงินไม่ถูกต้อง');
+            }
+
+            // PIN ถูก → ล้างตัวนับการกรอกผิด เหมือนทางจ่ายอื่นของกระเป๋า
+            $wallet->resetFailedAttempts();
         }
 
         return DB::transaction(function () use ($subscription, $user, $wallet) {
