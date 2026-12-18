@@ -101,6 +101,17 @@ Route::prefix('zone-map')->name('zone-map.')->controller(\App\Http\Controllers\U
     Route::post('/chat/{user}', 'send')->whereNumber('user')->middleware('throttle:30,1')->name('chat.send');
 });
 
+// 📜 หนังสือแต่งตั้งผู้จัดการเขต + ใบประกาศ (2026-12-18) — เฉพาะ CEO และซูเปอร์แอดมิน (เช็คใน controller)
+Route::prefix('zone-appointments')->name('zone-appointments.')->controller(\App\Http\Controllers\User\ZoneAppointmentController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/prefill/{user}', 'prefill')->whereNumber('user')->name('prefill');
+    Route::post('/signer', 'saveSigner')->middleware('throttle:20,1')->name('signer');
+    Route::post('/', 'store')->middleware('throttle:20,1')->name('store');
+    Route::post('/{appointment}/revoke', 'revoke')->whereNumber('appointment')->middleware('throttle:20,1')->name('revoke');
+    Route::get('/{appointment}/letter', 'printLetter')->whereNumber('appointment')->name('letter');
+    Route::get('/{appointment}/certificate', 'printCertificate')->whereNumber('appointment')->name('certificate');
+});
+
 // KYC Verification
 Route::prefix('kyc')->name('kyc.')->group(function () {
     Route::get('/', [KycController::class, 'index'])->name('index');
