@@ -454,6 +454,8 @@ return [
                 ['label' => '📊 Dashboard', 'route' => 'admin.mlm.reports.dashboard', 'icon' => 'fas fa-chart-pie', 'description' => 'ระดับสมาชิก · ผังผู้บริโภค (PV) · ผังผู้บริหาร (GP)'],
                 // CEO / คีย์แมน = ตำแหน่งที่แอดมินแต่งตั้ง (ตั้งในหน้าแบ่งค่า GP) — ให้หาเจอจากกลุ่ม MLM ด้วย
                 ['label' => '👑 CEO · คีย์แมน · แบ่ง GP', 'route' => 'admin.pricing.gp-split', 'icon' => 'fas fa-user-tie', 'description' => 'ตั้ง CEO · คีย์แมน · รากกลางผังผู้บริหาร · % ต่อชั้น'],
+                // หนังสือแต่งตั้ง + ใบประกาศผู้จัดการเขต — เฉพาะซูเปอร์แอดมิน (และไอดี CEO) · หน้าอยู่ในพื้นที่สมาชิก
+                ['label' => '📜 แต่งตั้งผู้จัดการเขต', 'route' => 'user.zone-appointments.index', 'icon' => 'fas fa-certificate', 'description' => 'ออกหนังสือแต่งตั้ง · ใบประกาศ · ลิงก์ตรวจสอบออนไลน์', 'condition' => 'canIssueZoneAppointments', 'strict_condition' => true],
                 ['label' => '👥 สมาชิก MLM', 'route' => 'admin.mlm.members.index', 'icon' => 'fas fa-users-cog'],
                 ['label' => '📋 แผน MLM', 'route' => 'admin.mlm.plans.index', 'icon' => 'fas fa-layer-group'],
                 ['label' => '💰 คอมมิชชั่น', 'route' => 'admin.mlm.commissions.index', 'icon' => 'fas fa-money-bill-wave'],
@@ -1020,6 +1022,18 @@ return [
             'route' => 'user.zone-map.index',
             'order' => 12,
             'permissions' => [],
+        ],
+
+        // 📜 แต่งตั้งผู้จัดการเขต (2026-12-18) — เห็นเฉพาะไอดี CEO และซูเปอร์แอดมิน (strict: แอดมินทั่วไปไม่เห็น)
+        [
+            'id' => 'zone-appointments',
+            'label' => 'แต่งตั้งผู้จัดการเขต',
+            'icon' => '📜',
+            'route' => 'user.zone-appointments.index',
+            'order' => 12,
+            'permissions' => [],
+            'condition' => 'canIssueZoneAppointments',
+            'strict_condition' => true,
         ],
 
         [

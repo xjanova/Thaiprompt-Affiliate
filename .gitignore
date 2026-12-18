@@ -56,6 +56,8 @@ storage/app/rider_jobs
 # รูปโปรไฟล์ถ่ายสด (ProfilePhotoService) — persist ตั้งแต่ 2026-10-04 แต่ตกหล่นจากตรงนี้
 #   ⇒ stash -u กวาด symlink ไปทุก deploy (stash บน prod 44 ก้อนมี storage/app/profile-photos)
 storage/app/profile-photos
+# 📜 (2026-12-18) ลายเซ็น CEO สำหรับหนังสือแต่งตั้งผู้จัดการเขต — เหตุผลเดียวกัน
+storage/app/zone-appointments
 
 # Uploaded files (ป้องกันไฟล์อัปโหลดถูก track ใน git)
 storage/app/public/*

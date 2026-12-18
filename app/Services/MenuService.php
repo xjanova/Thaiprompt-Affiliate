@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Menu Service
@@ -17,7 +16,6 @@ use Illuminate\Support\Facades\Schema;
  * @version 3.1.0
  *
  * @since 2025-11-15
- *
  */
 class MenuService
 {
@@ -132,9 +130,10 @@ class MenuService
             // ตรวจสอบเงื่อนไขพิเศษ: condition
             // รองรับ conditions ต่างๆ เช่น hasProviderAccess, hideIfProvider
             // ⚠️ Admin bypass: Admin เห็นเมนูทั้งหมดเสมอ (ไม่ถูกกรองโดย condition)
+            // 'strict_condition' => true = ไม่ยกเว้นให้ admin (เมนูเฉพาะบุคคล เช่น CEO / ซูเปอร์แอดมิน)
             if (! empty($menu['condition']) && $user) {
                 // Admin เห็นเมนูทั้งหมด ไม่ต้องเช็ค condition
-                if (! $this->userHasAdminAccess($user)) {
+                if (! empty($menu['strict_condition']) || ! $this->userHasAdminAccess($user)) {
                     if (! $this->checkCondition($menu['condition'], $user)) {
                         continue; // ข้ามเมนูนี้
                     }
@@ -193,6 +192,10 @@ class MenuService
             case 'hasAdminAccess':
                 // ตรวจสอบว่า user เป็น admin หรือไม่
                 return $this->userHasAdminAccess($user);
+
+            case 'canIssueZoneAppointments':
+                // ออกหนังสือแต่งตั้งผู้จัดการเขตได้: ไอดี CEO (gp_split.ceo_user_id) หรือซูเปอร์แอดมิน
+                return app(\App\Services\ZoneAppointmentService::class)->canManage($user);
 
             default:
                 // ถ้าไม่รู้จัก condition ให้ผ่าน

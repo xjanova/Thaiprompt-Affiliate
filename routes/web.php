@@ -139,6 +139,13 @@ Route::match(['GET', 'HEAD'], '/sitemap.xml', [SitemapController::class, 'index'
 // (web server เสิร์ฟไฟล์ static ก่อน routing ตาม .htaccess REQUEST_FILENAME !-f)
 Route::match(['GET', 'HEAD'], '/robots.txt', [SitemapController::class, 'robots'])->name('robots');
 
+// 📜 ใบประกาศแต่งตั้งผู้จัดการเขตแบบออนไลน์ (2026-12-18) — สาธารณะ ตรวจสอบได้ด้วยรหัสสุ่มในลิงก์/QR
+Route::prefix('certificates/zone-manager')->name('zone-certificate.')->middleware('throttle:60,1')->group(function () {
+    Route::get('/{code}', [\App\Http\Controllers\ZoneCertificateController::class, 'show'])->name('show');
+    Route::get('/{code}/print/{type}', [\App\Http\Controllers\ZoneCertificateController::class, 'print'])
+        ->whereIn('type', ['letter', 'certificate'])->name('print');
+});
+
 // Language Switching
 Route::get('/lang/{locale}', [LanguageController::class, 'switch'])->name('lang.switch');
 
