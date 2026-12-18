@@ -11031,7 +11031,7 @@ CREATE TABLE `official_shop_warnings` (
   `required_score` decimal(5,2) NOT NULL COMMENT 'คะแนนขั้นต่ำที่ต้องการ',
   `warning_message` text COLLATE utf8mb4_unicode_ci,
   `warned_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `deadline_at` timestamp NOT NULL COMMENT 'ต้องปรับปรุงภายในวันที่',
+  `deadline_at` datetime NOT NULL COMMENT 'ต้องปรับปรุงภายในวันที่',
   `resolved_at` timestamp NULL DEFAULT NULL,
   `resolved_by` bigint unsigned DEFAULT NULL COMMENT 'Admin ที่ดำเนินการ',
   `resolution_note` text COLLATE utf8mb4_unicode_ci,
