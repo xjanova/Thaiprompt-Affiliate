@@ -87,6 +87,28 @@ class ReferralShareService
     }
 
     /**
+     * QR ของลิงก์ชวนแบบ SVG วาดในเซิร์ฟเวอร์ (BaconQrCode) — ไม่ส่งลิงก์ของสมาชิกไปให้เว็บภายนอกวาด
+     * ใช้ในหน้ารายละเอียดสมาชิกของแอดมิน (2026-12-18) · สร้างไม่ได้คืน null ให้หน้าแสดงแค่ลิงก์
+     */
+    public static function qrSvg(string $text, int $size = 240): ?string
+    {
+        try {
+            $renderer = new \BaconQrCode\Renderer\ImageRenderer(
+                new \BaconQrCode\Renderer\RendererStyle\RendererStyle($size, 1),
+                new \BaconQrCode\Renderer\Image\SvgImageBackEnd
+            );
+            $svg = (new \BaconQrCode\Writer($renderer))->writeString($text);
+
+            // ตัดบรรทัดหัว XML declaration ออกเพื่อฝังในหน้า HTML ได้ตรง ๆ
+            return trim(preg_replace('/^<\?xml[^>]*\?>\s*/', '', $svg));
+        } catch (\Throwable $e) {
+            Log::warning('ReferralShareService::qrSvg failed', ['error' => $e->getMessage()]);
+
+            return null;
+        }
+    }
+
+    /**
      * รหัสสำหรับหน้า "ชวนเพื่อน" — ถ้ายังไม่เป็นสมาชิกสายงาน (เช่น สมัครด้วยอีเมลในแอป) ต่อสายให้ตอนนี้
      * ใต้ผู้แนะนำเดิม (users.sponsor_id) หรือผู้แนะนำเริ่มต้น · บัญชีทีมงานไม่ต่อสายให้อัตโนมัติ
      */

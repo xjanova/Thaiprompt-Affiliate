@@ -140,6 +140,62 @@
         </div>
     </section>
 
+    {{-- ลิงก์ชวน — แอดมินคัดลอก/ส่ง LINE/บันทึก QR แทนสมาชิกได้ (เจ้าของสั่ง 2026-12-18)
+         ลิงก์ชุดเดียวกับหน้า "ลิงก์แนะนำ" ของสมาชิก (ReferralShareService::linkFor) · QR วาดในเซิร์ฟเวอร์ --}}
+    @if($inviteUrl)
+        @php
+            $inviteText = "มาร่วมเป็นส่วนหนึ่งกับเรา!\n".$inviteUrl;
+        @endphp
+        <section class="tp-card mld-card mld-invite" aria-labelledby="mm-inv-h"
+                 x-data="mldInviteLink(@js($inviteUrl), @js($inviteText), @js($member->member_code))">
+            <div class="mld-h">
+                <span id="mm-inv-h"><i class="fas fa-link"></i> ลิงก์ชวนของสมาชิกคนนี้</span>
+                <small>คนที่สมัครผ่านลิงก์นี้จะอยู่ใต้ {{ $name }} อัตโนมัติ</small>
+            </div>
+            <div class="mld-invite__body">
+                @if($inviteQrSvg)
+                    <div class="mld-invite__qr" x-ref="qr" role="img" aria-label="QR Code ลิงก์ชวนของ {{ $name }}">{!! $inviteQrSvg !!}</div>
+                @endif
+                <div class="mld-invite__main">
+                    <label class="mld-label" for="mm-inv-url">ลิงก์สมัคร</label>
+                    <div class="mld-invite__row">
+                        <input id="mm-inv-url" class="mld-input mld-invite__url" type="text" readonly value="{{ $inviteUrl }}" @focus="$event.target.select()">
+                        <button type="button" class="tp-btn tp-btn-primary" @click="copy(url, 'link')">
+                            <i class="fas" :class="done === 'link' ? 'fa-check' : 'fa-copy'"></i>
+                            <span x-text="done === 'link' ? 'คัดลอกแล้ว' : 'คัดลอกลิงก์'">คัดลอกลิงก์</span>
+                        </button>
+                    </div>
+                    <div class="mld-actions mld-gap-t">
+                        <button type="button" class="tp-btn" @click="copy(text, 'text')">
+                            <i class="fas" :class="done === 'text' ? 'fa-check' : 'fa-comment-dots'"></i>
+                            <span x-text="done === 'text' ? 'คัดลอกแล้ว' : 'คัดลอกข้อความชวน'">คัดลอกข้อความชวน</span>
+                        </button>
+                        <button type="button" class="tp-btn" @click="copy(code, 'code')">
+                            <i class="fas" :class="done === 'code' ? 'fa-check' : 'fa-hashtag'"></i>
+                            <span x-text="done === 'code' ? 'คัดลอกแล้ว' : 'คัดลอกรหัส'">คัดลอกรหัส</span>
+                        </button>
+                        <a class="tp-btn" href="https://line.me/R/msg/text/?{{ rawurlencode($inviteText) }}" target="_blank" rel="noopener">
+                            <i class="fab fa-line"></i> ส่งทาง LINE
+                        </a>
+                        @if($inviteQrSvg)
+                            <button type="button" class="tp-btn" @click="saveQr()">
+                                <i class="fas fa-download"></i> บันทึกรูป QR
+                            </button>
+                        @endif
+                    </div>
+                    <p class="mld-hint mld-gap-t" x-show="err" x-cloak x-text="err" role="alert"></p>
+                    <p class="mld-hint mld-gap-t">
+                        <i class="fas fa-circle-info"></i>
+                        จะลองเปิดลิงก์เอง ให้ใช้หน้าต่างไม่ระบุตัวตน — เครื่องที่ล็อกอินอยู่ระบบจะพาไปแดชบอร์ดแทนหน้าสมัคร
+                        @unless($isBiz)
+                            <br><i class="fas fa-leaf"></i> คนนี้เป็นผู้บริโภค — คนที่สมัครผ่านลิงก์จะต่อในผังผู้บริโภคเท่านั้น ถ้าจะให้ต่อผังผู้บริหารด้วย ให้เลื่อนเป็นนักธุรกิจก่อน
+                        @endunless
+                    </p>
+                </div>
+            </div>
+        </section>
+    @endif
+
     {{-- ตัวเลขหลัก — แยกแหล่งเงินชัดเจน (คอม PV ≠ ค่าบริหารสายงาน GP) --}}
     <div class="mld-kpis">
         <div class="tp-card mld-kpi mld-tree-pv">
@@ -498,6 +554,57 @@
  * ฟอร์มระดับสมาชิก — ยืนยันก่อนส่งตามสิ่งที่จะเกิดจริง · กันกดซ้ำ · ไม่ส่งถ้าไม่มีอะไรเปลี่ยน
  * (ค่ารหัส/บนสุดไม่ดึงจาก old() — ส่งไม่ผ่านแล้วให้กรอกใหม่ ไม่ให้ส่งค่าเดิมซ้ำโดยไม่ตั้งใจ)
  */
+/**
+ * ลิงก์ชวน — คัดลอก (มีทางสำรองเมื่อไม่มี clipboard API เช่นหน้า http) · บันทึก QR เป็น PNG จาก SVG ในหน้า
+ */
+function mldInviteLink(url, text, code) {
+    return {
+        url, text, code, done: '', err: '', timer: null,
+        async copy(value, key) {
+            this.err = '';
+            // ลอง clipboard API ก่อน · ถูกปฏิเสธ (ไม่มีสิทธิ์ / เบราว์เซอร์ในแอป) → ใช้ execCommand สำรอง
+            let ok = false;
+            if (navigator.clipboard && window.isSecureContext) {
+                try { await navigator.clipboard.writeText(value); ok = true; } catch (e) { ok = false; }
+            }
+            if (! ok) {
+                const ta = document.createElement('textarea');
+                ta.value = value; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+                document.body.appendChild(ta); ta.select();
+                try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+                ta.remove();
+            }
+            if (! ok) {
+                this.err = 'คัดลอกไม่สำเร็จ — กดค้างที่ช่องลิงก์แล้วเลือกคัดลอกแทน';
+                return;
+            }
+            this.done = key;
+            clearTimeout(this.timer);
+            this.timer = setTimeout(() => { this.done = ''; }, 1800);
+        },
+        saveQr() {
+            this.err = '';
+            const svg = this.$refs.qr && this.$refs.qr.querySelector('svg');
+            if (! svg) { this.err = 'ไม่พบรูป QR'; return; }
+            const size = 720, pad = 48;
+            const img = new Image();
+            img.onload = () => {
+                const c = document.createElement('canvas');
+                c.width = size; c.height = size;
+                const g = c.getContext('2d');
+                g.fillStyle = '#ffffff'; g.fillRect(0, 0, size, size);
+                g.drawImage(img, pad, pad, size - pad * 2, size - pad * 2);
+                const a = document.createElement('a');
+                a.download = 'invite-qr-' + this.code + '.png';
+                a.href = c.toDataURL('image/png');
+                a.click();
+            };
+            img.onerror = () => { this.err = 'บันทึกรูป QR ไม่สำเร็จ'; };
+            img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+        },
+    };
+}
+
 function mldMemberType(type, wasBiz, bizChildren) {
     return {
         type, wasBiz, bizChildren, code: '', top: false, busy: false, note: '',

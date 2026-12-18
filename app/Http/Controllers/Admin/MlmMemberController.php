@@ -73,7 +73,7 @@ class MlmMemberController extends Controller
      * ตำแหน่งที่แอดมินแต่งตั้ง (CEO / คีย์แมน) แสดงเป็นป้าย — ตั้งที่หน้าแบ่งค่า GP
      * (2026-12-18) เลิกส่งชื่อแผน (ระบบใช้แผนเดียว) · โครงสร้าง Binary แสดงเฉพาะเมื่อเปิด binary_enabled
      */
-    public function show(MlmMember $member, ManagementTreeService $tree, ConsumerTreeReadService $consumer, GpSplitService $gp)
+    public function show(MlmMember $member, ManagementTreeService $tree, ConsumerTreeReadService $consumer, GpSplitService $gp, ReferralShareService $referrals)
     {
         // บัญชีที่ลบแล้ว (AccountDeletionService soft-delete users แต่เก็บแถว mlm_members ไว้)
         // ต้องยังเปิดหน้าได้ — โหลด user แบบ withTrashed ทุกจุดที่หน้านี้อ่านชื่อ
@@ -156,8 +156,13 @@ class MlmMemberController extends Controller
                 ->sum('amount'), 2)
             : 0.0;
 
+        // ลิงก์ชวนของสมาชิกคนนี้ — ชุดเดียวกับที่สมาชิกเห็นในหน้า "ลิงก์แนะนำ" (แอดมินคัดลอก/ส่ง QR ให้ได้เลย)
+        $inviteUrl = $member->member_code ? $referrals->linkFor($member->member_code) : null;
+
         return view('admin.mlm.members.show', [
             'member' => $member,
+            'inviteUrl' => $inviteUrl,
+            'inviteQrSvg' => $inviteUrl ? ReferralShareService::qrSvg($inviteUrl) : null,
             'retentionStatus' => $retentionStatus,
             'binaryEnabled' => $binaryEnabled,
             'consumerLevels' => $consumerLevels,
