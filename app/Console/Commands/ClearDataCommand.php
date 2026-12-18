@@ -44,8 +44,6 @@ class ClearDataCommand extends Command
         'ai_conversations',
         'ai_messages',
         'ai_bot_rentals',
-        'ai_knowledge_bases',
-        'ai_knowledge_chunks',
         'line_rich_menus',
         'line_flex_messages',
         'pages',
