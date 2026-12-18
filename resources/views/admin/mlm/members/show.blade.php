@@ -72,9 +72,7 @@
     $formType = old('member_type', $isBiz ? 'business' : 'consumer');
     $mgErrors = $errors->only(['member_type', 'management_parent_code', 'management_top']);
 
-    $mgPageUrl = \Illuminate\Support\Facades\Route::has('admin.mlm.genealogy.management')
-        ? route('admin.mlm.genealogy.management', ['member' => $member->id])
-        : route('admin.mlm.reports.dashboard').'#mg';
+    $mgPageUrl = route('admin.mlm.genealogy.management', ['member' => $member->id]);
 @endphp
 
 @section('content')

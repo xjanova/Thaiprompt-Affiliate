@@ -31,7 +31,7 @@
         ['admin.mlm.genealogy.bloodline', 'สายเลือด', 'fa-route', route('admin.mlm.genealogy.bloodline')],
         ['admin.mlm.genealogy.bloodline.workflow', 'สายเลือดแบบผังงาน', 'fa-share-nodes', route('admin.mlm.genealogy.bloodline.workflow')],
     ];
-    $gnManagementUrl = $managementUrl ?? route('admin.mlm.reports.dashboard').'#mg';
+    $gnManagementUrl = $managementUrl ?? route('admin.mlm.genealogy.management');
 
     // ค่าตั้งต้นส่งให้ Alpine (array ธรรมดาเท่านั้น — แปลงเป็น JSON ตอนใส่ x-data)
     $gnCfg = [

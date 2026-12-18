@@ -32,7 +32,7 @@
         ['admin.mlm.genealogy.bloodline', 'สายเลือด', 'fa-route', route('admin.mlm.genealogy.bloodline')],
         ['admin.mlm.genealogy.bloodline.workflow', 'สายเลือดแบบผังงาน', 'fa-share-nodes', route('admin.mlm.genealogy.bloodline.workflow')],
     ];
-    $gnManagementUrl = $managementUrl ?? route('admin.mlm.reports.dashboard').'#mg';
+    $gnManagementUrl = $managementUrl ?? route('admin.mlm.genealogy.management');
 
     $gnCfg = [
         'members' => $memberSearchList ?? [],

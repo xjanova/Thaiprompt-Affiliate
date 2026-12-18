@@ -8,7 +8,6 @@ use App\Models\MlmMember;
 use App\Models\MlmPlan;
 use App\Services\ReferralShareService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 
 class MlmPlanController extends Controller
@@ -70,7 +69,7 @@ class MlmPlanController extends Controller
      * - รายชื่อในช่องค้นหา = สมาชิกล่าสุด 100 คน (+ คนที่ระบุใน ?member= ถ้าไม่อยู่ในรายชื่อ)
      * - ?member= รับได้ทั้ง id และรหัสสมาชิก (รหัสแบบสั้นที่แอปแสดงก็ได้) — ไม่พบ = แจ้งในหน้า แล้วเปิดคนล่าสุดแทน
      * - binaryEnabled: ตัวเลือก/ป้ายไบนารีแสดงเฉพาะเมื่อเปิดในตั้งค่า MLM
-     * - managementUrl: ลิงก์ "ผังผู้บริหาร" (หน้าเฉพาะยังไม่มี → ไปแท็บผังผู้บริหารในแดชบอร์ด)
+     * - managementUrl: ลิงก์หน้า "ผังผู้บริหาร" (admin.mlm.genealogy.management)
      */
     private function treePageData(Request $request): array
     {
@@ -112,9 +111,7 @@ class MlmPlanController extends Controller
             'focusMemberId' => $focus?->id,
             'memberNotFound' => $memberNotFound,
             'binaryEnabled' => filter_var(MlmGlobalSetting::get('binary_enabled', false), FILTER_VALIDATE_BOOLEAN),
-            'managementUrl' => Route::has('admin.mlm.genealogy.management')
-                ? route('admin.mlm.genealogy.management')
-                : route('admin.mlm.reports.dashboard').'#mg',
+            'managementUrl' => route('admin.mlm.genealogy.management'),
         ];
     }
 
