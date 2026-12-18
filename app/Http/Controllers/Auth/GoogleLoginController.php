@@ -110,7 +110,8 @@ class GoogleLoginController extends Controller
 
         // รหัสผู้แนะนำ (สมัครใหม่ผ่านลิงก์เชิญ)
         Session::forget('google_login_referral');
-        $ref = (string) MobileAppLogin::referralCode($request->query('ref'));
+        // ไม่มี ?ref → ใช้รหัสจากลิงก์เชิญที่เพิ่งเปิด (PendingReferral) ไม่ให้ผู้ชวนหาย
+        $ref = (string) \App\Support\PendingReferral::resolve($request->query('ref'));
         if ($ref !== '') {
             Session::put('google_login_referral', $ref);
         }

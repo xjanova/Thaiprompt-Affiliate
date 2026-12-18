@@ -288,6 +288,13 @@ class AppServiceProvider extends ServiceProvider
             SendNewTransactionFcmNotification::class
         );
 
+        // 🔗 (2026-12-18) เข้าสู่ระบบ/สมัครสำเร็จ → ลืมรหัสผู้ชวนที่จำไว้ ไม่ให้ค้างไปติดคนถัดไปที่ใช้เครื่องเดียวกัน
+        Event::listen(\Illuminate\Auth\Events\Login::class, function () {
+            if (request()->hasSession()) {
+                \App\Support\PendingReferral::forget();
+            }
+        });
+
         // แชร์ตัวแปร $freeFortuneEnabled ให้ทุก view ในระบบดูดวงสาธารณะ
         // ใช้ซ่อน/แสดงคำว่า "ดูดวงฟรี" เมื่อ admin ตั้งโควต้าฟรีเป็น 0 ทั้งหมด
         View::composer('frontend.horoscope.*', function ($view) {

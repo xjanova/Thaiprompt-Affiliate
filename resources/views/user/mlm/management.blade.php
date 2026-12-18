@@ -97,30 +97,10 @@
             <p class="nvt-empty">คุณยังเป็น <b>ผู้บริโภค</b> จึงยังไม่มีผังผู้บริหาร — อัปเกรดเป็นนักธุรกิจด้านขวาเพื่อเริ่มรับค่าบริหารสายงาน</p>
         @endunless
 
-        <div class="nvt-pyr" role="list">
-            <div class="nvt-pyr__top">
-                <svg class="nvm-ico nvt-pyr__crown"><use href="#nvm-i-crown"/></svg>
-                <span class="nvt-me" aria-hidden="true">{{ mb_strtoupper(mb_substr(trim((string) auth()->user()->name) ?: 'U', 0, 1)) }}</span>
-                <span class="nvt-badge {{ $isBiz ? 'nvt-badge--mg' : 'nvt-badge--pv' }}">คุณ ({{ $isBiz ? 'นักธุรกิจ' : 'ผู้บริโภค' }})</span>
-            </div>
-            @foreach(range(1, $maxLevels) as $lv)
-                @php $n = (int) ($levels[$lv] ?? 0); $w = 44 + ($lv - 1) * (56 / max($maxLevels - 1, 1)); @endphp
-                @if($n > 0)
-                    <button type="button" role="listitem" class="nvt-tier" style="--w: {{ round($w, 2) }}%" {{-- ความกว้างแต่ละชั้นต้องคำนวณ --}}
-                            :class="{ 'is-on': open === {{ $lv }} }" @click="toggle({{ $lv }}, true)"
-                            aria-label="ชั้น {{ $lv }} มีนักธุรกิจ {{ $n }} คน">
-                        <b>ชั้น {{ $lv }}</b>
-                        <span>{{ number_format($n) }} คน · {{ $pctTxt($share($lv)) }}</span>
-                        <span class="nvt-tier__amt">฿{{ number_format($byLevel[$lv] ?? 0, 2) }}</span>
-                    </button>
-                @else
-                    <div role="listitem" class="nvt-tier is-empty" style="--w: {{ round($w, 2) }}%">
-                        <b>ชั้น {{ $lv }}</b>
-                        <span>ยังไม่มีนักธุรกิจ — ส่วนนี้คืนกองกลาง</span>
-                    </div>
-                @endif
-            @endforeach
-        </div>
+        @include('user.mlm.partials.mg-pyramid', [
+            'topName' => auth()->user()->name,
+            'topLabel' => 'คุณ ('.($isBiz ? 'นักธุรกิจ' : 'ผู้บริโภค').')',
+        ])
         <p class="nvt-muted nvt-stage__hint">ยอดบาทในแต่ละชั้น = ค่าบริหารที่คุณได้รับจากชั้นนั้นเดือนนี้</p>
     </section>
 
@@ -201,63 +181,7 @@
 
 @if($isBiz)
 {{-- ล่าง: รายชื่อนักธุรกิจรายชั้น + ค้นหา --}}
-<section class="nvm-card nvt-box" aria-labelledby="nvt-acc-h" x-ref="list">
-    <h2 class="nvt-h" id="nvt-acc-h"><span><svg class="nvm-ico"><use href="#nvm-i-users"/></svg>รายชื่อนักธุรกิจในสายงาน ({{ $maxLevels }} ชั้น)</span></h2>
-
-    <div class="nvt-tools">
-        <label class="nvt-search">
-            <svg class="nvm-ico"><use href="#nvm-i-search"/></svg>
-            <span class="nvm-sr">ค้นหาชื่อหรือรหัสสมาชิกในผังผู้บริหาร</span>
-            <input type="search" placeholder="ค้นหาชื่อหรือรหัสสมาชิก" x-model="q" @input.debounce.400ms="search()" maxlength="60">
-        </label>
-    </div>
-
-    <div x-show="q.trim().length >= 2" x-cloak>
-        <p class="nvt-muted" x-show="searching">กำลังค้นหา…</p>
-        <p class="nvt-empty" x-show="! searching && hits.length === 0">ไม่พบนักธุรกิจที่ตรงกับคำค้นในผังของคุณ</p>
-        <table class="nvt-table" x-show="hits.length">
-            <thead><tr><th>ชื่อสมาชิก</th><th>รหัสสมาชิก</th><th>ชั้น</th><th>เป็นนักธุรกิจเมื่อ</th></tr></thead>
-            <tbody>
-                <template x-for="h in hits" :key="h.member_code">
-                    <tr><td x-text="h.name || '-'"></td><td x-text="h.member_code"></td><td x-text="h.level"></td><td x-text="date(h.business_since)"></td></tr>
-                </template>
-            </tbody>
-        </table>
-    </div>
-
-    <div class="nvt-acc" x-show="q.trim().length < 2">
-        @foreach(range(1, $maxLevels) as $lv)
-            @php $n = (int) ($levels[$lv] ?? 0); @endphp
-            <div class="nvt-acc__row {{ $n === 0 ? 'is-empty' : '' }}" :class="{ 'is-open': open === {{ $lv }} }" id="nvt-lv-{{ $lv }}">
-                <button type="button" class="nvt-acc__btn" @if($n > 0) @click="toggle({{ $lv }})" :aria-expanded="open === {{ $lv }}" @else disabled @endif>
-                    <b>ชั้น {{ $lv }}</b>
-                    <span>{{ number_format($n) }} คน</span>
-                    <span class="nvt-muted">อัตรา {{ $pctTxt($share($lv)) }}</span>
-                    @if($n > 0)<svg class="nvm-ico"><use href="#nvm-i-down"/></svg>@endif
-                </button>
-                @if($n > 0)
-                    <div x-show="open === {{ $lv }}" x-cloak>
-                        <p class="nvt-muted nvt-pad" x-show="loading">กำลังโหลด…</p>
-                        <p class="nvt-err nvt-pad" x-show="err" x-text="err"></p>
-                        <table class="nvt-table" x-show="! loading && page && page.level === {{ $lv }}">
-                            <thead><tr><th>#</th><th>ชื่อสมาชิก</th><th>รหัสสมาชิก</th><th>เป็นนักธุรกิจเมื่อ</th></tr></thead>
-                            <tbody>
-                                <template x-for="(r, i) in (page ? page.data : [])" :key="r.member_code">
-                                    <tr><td x-text="(page.page - 1) * page.per_page + i + 1"></td><td x-text="r.name || '-'"></td><td x-text="r.member_code"></td><td x-text="date(r.business_since)"></td></tr>
-                                </template>
-                            </tbody>
-                        </table>
-                        <div class="nvt-pager" x-show="page && page.level === {{ $lv }} && page.last_page > 1">
-                            <button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm" :disabled="loading || page.page <= 1" @click="fetchLevel({{ $lv }}, page.page - 1)">ก่อนหน้า</button>
-                            <span class="nvt-muted" x-text="page ? ('หน้า ' + page.page + ' / ' + page.last_page) : ''"></span>
-                            <button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm" :disabled="loading || page.page >= page.last_page" @click="fetchLevel({{ $lv }}, page.page + 1)">ถัดไป</button>
-                        </div>
-                    </div>
-                @endif
-            </div>
-        @endforeach
-    </div>
-</section>
+@include('user.mlm.partials.mg-levels')
 @endif
 
 @endif
@@ -265,66 +189,5 @@
 @endsection
 
 @push('scripts')
-<script>
-/**
- * ผังผู้บริหาร — พีระมิด/รายชั้นเปิดชั้นเดียวกัน · รายชื่อโหลดทีละหน้า (20 คน) จาก route ของผู้ใช้ที่ล็อกอิน
- * คำขอที่ตอบช้ากว่าคำขอใหม่ถูกทิ้ง (seq) — กดสลับชั้นเร็ว ๆ แล้วรายชื่อไม่สลับผิดชั้น
- */
-function nvtManagement(levelUrl, searchUrl, firstLevel) {
-    return {
-        open: null, page: null, loading: false, err: '', seq: 0,
-        q: '', hits: [], searching: false, sseq: 0,
-
-        init() { if (firstLevel) { this.toggle(firstLevel); } },
-
-        toggle(lv, scroll = false) {
-            if (this.open === lv && ! scroll) { this.open = null; return; }
-            this.open = lv;
-            this.q = '';
-            this.fetchLevel(lv, 1);
-            if (scroll) {
-                this.$nextTick(() => document.getElementById('nvt-lv-' + lv)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
-            }
-        },
-
-        async fetchLevel(lv, p) {
-            const my = ++this.seq;
-            this.loading = true; this.err = '';
-            try {
-                const res = await fetch(levelUrl + '?level=' + lv + '&page=' + p, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
-                const json = await res.json().catch(() => ({}));
-                if (my !== this.seq) { return; }
-                if (! res.ok || ! json.success) { throw new Error(json.message || 'โหลดรายชื่อไม่สำเร็จ ลองใหม่อีกครั้ง'); }
-                this.page = json.data;
-            } catch (e) {
-                if (my === this.seq) { this.err = e.message; this.page = null; }
-            } finally {
-                if (my === this.seq) { this.loading = false; }
-            }
-        },
-
-        async search() {
-            const q = this.q.trim();
-            const my = ++this.sseq;
-            if (q.length < 2) { this.hits = []; this.searching = false; return; }
-            this.searching = true;
-            try {
-                const res = await fetch(searchUrl + '?q=' + encodeURIComponent(q), { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
-                const json = await res.json().catch(() => ({}));
-                if (my === this.sseq) { this.hits = (res.ok && json.success) ? json.data : []; }
-            } catch (e) {
-                if (my === this.sseq) { this.hits = []; }
-            } finally {
-                if (my === this.sseq) { this.searching = false; }
-            }
-        },
-
-        date(iso) {
-            if (! iso) { return '-'; }
-            const d = new Date(iso);
-            return isNaN(d) ? '-' : d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
-        },
-    };
-}
-</script>
+@include('user.mlm.partials.mg-script')
 @endpush
