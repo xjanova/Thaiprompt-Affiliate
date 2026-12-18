@@ -14,26 +14,29 @@ class MlmProspectController extends Controller
     ) {}
 
     /**
-     * Display all prospects
+     * รายการผู้มุ่งหวังทั้งหมด
+     *
+     * ตัวกรองใช้ filled() — เลือก "ทั้งหมด" (ค่าว่าง) ต้องไม่กรอง
+     * (เดิมใช้ has() → ส่ง status= ว่างมา กลายเป็น where status = NULL แล้วไม่เจออะไรเลย)
      */
     public function index(Request $request)
     {
-        $query = MlmProspect::with(['sponsorUser', 'sponsorMember', 'registeredUser'])
+        $query = MlmProspect::with(['sponsorUser', 'sponsorMember.user', 'registeredUser'])
             ->orderBy('created_at', 'desc');
 
-        // Filter by status
+        // กรองตามสถานะ
         if ($request->filled('status')) {
             $query->where('status', $request->input('status'));
         }
 
-        // Filter by sponsor
+        // กรองตามผู้แนะนำ
         if ($request->filled('sponsor_id')) {
             $query->where('sponsor_user_id', $request->input('sponsor_id'));
         }
 
-        // Search
+        // ค้นหา
         if ($request->filled('search')) {
-            $search = $request->input('search');
+            $search = trim((string) $request->input('search'));
             $query->where(function ($q) use ($search) {
                 $q->where('line_display_name', 'like', "%{$search}%")
                     ->orWhere('referral_token', 'like', "%{$search}%")
@@ -41,33 +44,37 @@ class MlmProspectController extends Controller
             });
         }
 
-        $prospects = $query->paginate(50);
+        // คงตัวกรองไว้ตอนเปลี่ยนหน้า
+        $prospects = $query->paginate(50)->withQueryString();
 
-        // Get stats
-        $stats = [
-            'total' => MlmProspect::count(),
-            'pending' => MlmProspect::where('status', 'pending')->count(),
-            'in_progress' => MlmProspect::where('status', 'in_progress')->count(),
-            'completed' => MlmProspect::where('status', 'completed')->count(),
-            'expired' => MlmProspect::where('status', 'expired')->count(),
-        ];
+        // สถิติทั้งตาราง (query เดียว) — รวม "ยกเลิก" ด้วย ยอดรวมจึงตรงกับผลรวมแต่ละสถานะ
+        $byStatus = MlmProspect::query()
+            ->selectRaw('status, COUNT(*) as aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
+
+        $stats = ['total' => (int) $byStatus->sum()];
+        foreach (['pending', 'in_progress', 'completed', 'expired', 'cancelled'] as $status) {
+            $stats[$status] = (int) ($byStatus[$status] ?? 0);
+        }
 
         return view('admin.mlm-prospects.index', compact('prospects', 'stats'));
     }
 
     /**
-     * Show prospect details
+     * รายละเอียดผู้มุ่งหวัง
      */
     public function show($id)
     {
-        $prospect = MlmProspect::with(['sponsorUser', 'sponsorMember', 'registeredUser'])
+        // sponsorMember.user — สมาชิก MLM ไม่มีคอลัมน์ชื่อ ชื่ออยู่ที่บัญชีผู้ใช้
+        $prospect = MlmProspect::with(['sponsorUser', 'sponsorMember.user', 'registeredUser'])
             ->findOrFail($id);
 
         return view('admin.mlm-prospects.show', compact('prospect'));
     }
 
     /**
-     * Run expire job manually
+     * สั่งหมดอายุผู้มุ่งหวังที่เลยเวลาล็อกแล้ว (กดเองจากหน้ารายการ)
      */
     public function expireOld()
     {

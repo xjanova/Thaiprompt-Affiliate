@@ -1,345 +1,368 @@
-@extends('layouts.admin-v3')
+{{--
+    เครื่องคิดเลขแผนปัจจุบัน — ธีม V4
+    ข้อมูล: MlmGlobalSettingController@calculator · คำนวณ POST admin.mlm.settings.preview-calculation (สูตรเดียวกับระบบจ่ายจริง ไม่บันทึกอะไร)
+    - คอม PV ผังผู้บริโภค: ชั้น 1–5 ตาม ConsumerTreeReadService::rates() × ตัวคูณยศของผู้รับ
+    - แบ่งค่า GP ของออเดอร์: แพลตฟอร์ม / CEO / คีย์แมน / ผังผู้บริหาร 20 ชั้น (GpSplitService::config)
+    (2026-12-18) รวมกับ claude/Main: ใช้ข้อมูลชุดแผนปัจจุบันแทนชุดเดิม (ยอดขาย × อัตราต่อชั้น + คู่ไบนารี) — Binary เป็นระบบเดิม ไม่อยู่ในหน้านี้
+--}}
+@extends('layouts.admin-v4')
 
 @section('title', 'เครื่องคิดเลข MLM (แผนปัจจุบัน)')
 
-{{--
-    เครื่องคิดเลขแผนปัจจุบัน (2026-12-18)
-    - คอม PV ผังผู้บริโภค: ชั้น 1–5 ตามอัตราที่ตั้ง (ConsumerTreeReadService::rates) × ตัวคูณยศของผู้รับ
-    - แบ่งค่า GP ของออเดอร์: แพลตฟอร์ม / CEO / คีย์แมน / ผังผู้บริหาร 20 ชั้น (GpSplitService::config)
-    คำนวณที่ฝั่งเซิร์ฟเวอร์ (admin.mlm.settings.preview-calculation) สูตรเดียวกับระบบจ่ายจริง — หน้านี้ไม่บันทึกอะไร
-    Binary เป็นระบบเดิม ไม่อยู่ในเครื่องคิดเลขนี้
---}}
+@push('styles')
+    @include('admin.mlm.partials.styles')
+@endpush
+
+@php
+    $fmtPct = fn ($n) => rtrim(rtrim(number_format((float) $n, 2), '0'), '.') ?: '0';
+    $ratesTotal = (float) collect($consumerRates)->sum('percentage');
+    $mgMax = \App\Services\GpSplitService::MAX_LEVELS;
+@endphp
 
 @section('content')
-@php
-    $pct = fn ($v) => rtrim(rtrim(number_format((float) $v, 2), '0'), '.');
-@endphp
-<div x-data="mlmPlanCalculator()" class="space-y-6">
-    {{-- Header --}}
-    <div class="relative overflow-hidden bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 dark:from-blue-800 dark:via-indigo-800 dark:to-purple-800 rounded-2xl shadow-2xl p-8">
-        <div class="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
-            <div class="flex items-center gap-4">
-                <div class="glass-fusion p-4 rounded-2xl">
-                    <i class="fas fa-calculator text-4xl text-white drop-shadow-lg"></i>
-                </div>
-                <div>
-                    <h1 class="text-4xl font-bold text-white drop-shadow-lg">เครื่องคิดเลข MLM</h1>
-                    <p class="text-indigo-100 text-lg mt-1">คอม PV ผังผู้บริโภค {{ $maxConsumerLevels }} ชั้น + แบ่งค่า GP ผังผู้บริหาร ตามค่าตั้งปัจจุบัน</p>
-                </div>
-            </div>
-            <a href="{{ route('admin.mlm.settings.index') }}"
-               class="glass-fusion hover:bg-white/20 text-white px-6 py-3 rounded-xl font-semibold transition-all flex items-center gap-2 shadow-lg">
-                <i class="fas fa-cog"></i>
-                ตั้งค่า MLM
-            </a>
+<div class="mld" x-data="mldPlanCalc(@js([
+        'url' => route('admin.mlm.settings.preview-calculation'),
+        'levels' => (int) $maxConsumerLevels,
+        'pvRate' => (float) $globalPvRate,
+    ]))">
+
+    {{-- ===== หัวหน้า ===== --}}
+    <div class="mld-head">
+        <div>
+            <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · เครื่องคิดเลข</div>
+            <h1 class="mld-title">เครื่องคิดเลข MLM 🧮</h1>
+            <p class="mld-sub">ใส่ยอดขายกับค่า GP ของออเดอร์ แล้วดูว่าคอม PV ผังผู้บริโภค {{ $maxConsumerLevels }} ชั้น และการแบ่ง GP ผังผู้บริหาร {{ $mgMax }} ชั้น จ่ายใครเท่าไร ตามค่าตั้งตอนนี้</p>
+        </div>
+        <div class="mld-actions">
+            <a href="{{ route('admin.mlm.settings.index') }}" class="tp-btn"><i class="fas fa-sliders"></i> ตั้งค่าคอม PV</a>
+            <a href="{{ route('admin.pricing.gp-split') }}" class="tp-btn"><i class="fas fa-crown"></i> ตั้งการแบ่ง GP</a>
         </div>
     </div>
 
-    {{-- คำอธิบายแผน --}}
-    <div class="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 border-l-4 border-blue-500 dark:border-blue-400 rounded-xl p-6 shadow-lg">
-        <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-2">แผนปัจจุบันมี 2 ส่วนแยกกัน</h3>
-        <ul class="text-sm text-gray-700 dark:text-gray-300 space-y-1 list-disc list-inside">
-            <li><strong>คอม PV ผังผู้บริโภค</strong> — จ่ายจาก PV ของยอดซื้อ ขึ้นไปไม่เกิน {{ $maxConsumerLevels }} ชั้นตามสายผู้แนะนำ · ยอดของแต่ละคนคูณด้วยตัวคูณยศของผู้รับเอง</li>
-            <li><strong>แบ่งค่า GP</strong> — เมื่อออเดอร์ส่งสำเร็จ แบ่ง GP เป็น แพลตฟอร์ม {{ $pct($gpConfig['platform_percent']) }}% · CEO {{ $pct($gpConfig['ceo_percent']) }}% · คีย์แมน {{ $pct($gpConfig['keymen_percent']) }}% · ผังผู้บริหาร {{ $pct($gpConfig['management_percent']) }}% (เฉพาะนักธุรกิจ ไม่เกิน {{ \App\Services\GpSplitService::MAX_LEVELS }} ชั้น)</li>
-        </ul>
-        @if (! $unilevelEnabled)
-            <p class="mt-3 text-sm font-semibold text-red-600 dark:text-red-400"><i class="fas fa-exclamation-triangle mr-1"></i> ตอนนี้ปิดคอม PV ผังผู้บริโภคอยู่ (ตั้งค่า MLM) — ยอดคอม PV จะเป็น 0</p>
-        @endif
-        @if (! $gpConfig['enabled'])
-            <p class="mt-3 text-sm font-semibold text-red-600 dark:text-red-400"><i class="fas fa-exclamation-triangle mr-1"></i> ตอนนี้ปิดการแบ่งค่า GP อยู่ — ตัวเลขด้านล่างเป็นการจำลองเท่านั้น</p>
-        @endif
-        @foreach ($gpConfigErrors as $err)
-            <p class="mt-3 text-sm font-semibold text-red-600 dark:text-red-400"><i class="fas fa-exclamation-triangle mr-1"></i> {{ $err }}</p>
-        @endforeach
-    </div>
-
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {{-- ข้อมูลที่กรอก --}}
-        <div class="glass-fusion dark:bg-gray-800 rounded-2xl shadow-xl p-6 border border-gray-200 dark:border-gray-700 space-y-5">
-            <h2 class="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                <i class="fas fa-sliders-h text-blue-600"></i>
-                ข้อมูลการคำนวณ
-            </h2>
-
+    {{-- ===== สถานะค่าตั้งที่ทำให้ตัวเลขเป็น 0 / ใช้ไม่ได้ ===== --}}
+    @if(! $unilevelEnabled)
+        <div class="mld-alert mld-alert--warn">
+            <i class="fas fa-triangle-exclamation"></i>
+            <div>ตอนนี้ปิดคอม PV ผังผู้บริโภคอยู่ (หน้าตั้งค่า MLM) — ยอดคอม PV ในผลลัพธ์จะเป็น 0</div>
+        </div>
+    @endif
+    @if(! $gpConfig['enabled'])
+        <div class="mld-alert mld-alert--warn">
+            <i class="fas fa-triangle-exclamation"></i>
+            <div>ตอนนี้ปิดการแบ่งค่า GP อยู่ — ตัวเลขฝั่ง GP เป็นการจำลองเท่านั้น ยังไม่จ่ายจริง</div>
+        </div>
+    @endif
+    @if($gpConfigErrors !== [])
+        <div class="mld-alert mld-alert--bad">
+            <i class="fas fa-circle-exclamation"></i>
             <div>
-                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">ยอดขาย (บาท) <span class="text-red-500">*</span></label>
-                <input type="number" x-model.number="form.sales_amount" min="0" step="0.01"
-                       class="w-full px-4 py-3 bg-white dark:bg-gray-700 border-2 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-xl">
-            </div>
-
-            <div>
-                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">PV ของยอดนี้</label>
-                <input type="number" x-model="form.pv" min="0" step="0.01"
-                       :placeholder="`เว้นว่าง = ยอดขาย × ${pvRate}`"
-                       class="w-full px-4 py-3 bg-white dark:bg-gray-700 border-2 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-xl">
-                <p class="text-xs text-gray-600 dark:text-gray-400 mt-1">สินค้าที่ตั้ง PV เองให้กรอก PV จริง · เว้นว่างใช้อัตรากลาง {{ $globalPvRate }} PV/บาท</p>
-            </div>
-
-            <div>
-                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">ค่า GP ของออเดอร์ (บาท)</label>
-                <input type="number" x-model.number="form.gp_amount" min="0" step="0.01" placeholder="0"
-                       class="w-full px-4 py-3 bg-white dark:bg-gray-700 border-2 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-xl">
-                <p class="text-xs text-gray-600 dark:text-gray-400 mt-1">GP ที่ร้านจ่ายให้แพลตฟอร์มจากออเดอร์นี้ (ไม่ใช่ยอดขาย)</p>
-            </div>
-
-            <div>
-                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">ตัวคูณยศของผู้รับ</label>
-                <select x-model="form.rank_multiplier"
-                        class="w-full px-4 py-3 bg-white dark:bg-gray-700 border-2 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-xl">
-                    <option value="1">ไม่มียศ (×1)</option>
-                    @foreach ($ranks as $rank)
-                        <option value="{{ (float) $rank->bonus_multiplier }}">{{ $rank->name }} (×{{ $pct($rank->bonus_multiplier) }})</option>
+                ค่าตั้งการแบ่ง GP ยังไม่ถูกต้อง:
+                <ul>
+                    @foreach($gpConfigErrors as $e)
+                        <li>{{ $e }}</li>
                     @endforeach
-                </select>
-                <p class="text-xs text-gray-600 dark:text-gray-400 mt-1">คอม PV ของแต่ละชั้นคูณด้วยยศของคนที่ได้รับเอง (สูงสุด ×{{ $pct($maxRankMultiplier) }})</p>
+                </ul>
             </div>
-
-            <div>
-                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">จำนวนคนในแต่ละชั้น (ไม่บังคับ)</label>
-                <div class="grid grid-cols-5 gap-2">
-                    <template x-for="lv in maxLevels" :key="lv">
-                        <div>
-                            <label class="text-xs text-gray-600 dark:text-gray-400 block mb-1" x-text="`ชั้น ${lv}`"></label>
-                            <input type="number" min="0" step="1" x-model="form.downline_counts[lv - 1]" placeholder="-"
-                                   class="w-full px-2 py-1 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded text-sm">
-                        </div>
-                    </template>
-                </div>
-                <p class="text-xs text-gray-600 dark:text-gray-400 mt-1">สมมติว่าทุกคนในชั้นซื้อยอดนี้ 1 ครั้ง → ดูว่าผู้รับได้รวมเท่าไร</p>
-            </div>
-
-            <button type="button" @click="calculate()" :disabled="loading"
-                    class="w-full px-6 py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white font-bold rounded-xl shadow-lg flex items-center justify-center gap-2">
-                <i class="fas" :class="loading ? 'fa-spinner fa-spin' : 'fa-calculator'"></i>
-                <span x-text="loading ? 'กำลังคำนวณ...' : 'คำนวณ'"></span>
-            </button>
-            <p x-show="error" x-text="error" class="text-sm text-red-600 dark:text-red-400"></p>
         </div>
+    @endif
 
-        {{-- ผลลัพธ์ --}}
-        <div class="lg:col-span-2 space-y-6">
-            {{-- คอม PV ผังผู้บริโภค --}}
-            <div class="glass-fusion dark:bg-gray-800 rounded-2xl shadow-xl overflow-hidden border border-gray-200 dark:border-gray-700">
-                <div class="bg-gradient-to-r from-green-600 to-emerald-600 px-6 py-4">
-                    <h2 class="text-xl font-bold text-white flex items-center gap-3">
-                        <i class="fas fa-layer-group"></i>
-                        คอม PV ผังผู้บริโภค ({{ $maxConsumerLevels }} ชั้น)
-                    </h2>
+    <div class="mld-two">
+        {{-- ===== ข้อมูลที่ใช้คำนวณ ===== --}}
+        <form class="tp-card mld-card" @submit.prevent="run()" @input="stale = !!res" @change="stale = !!res">
+            <div class="mld-h"><span><i class="fas fa-pen-to-square"></i> ข้อมูลที่ใช้คำนวณ</span></div>
+            <div class="mld-form">
+                <label class="mld-field">
+                    <span class="mld-label">ยอดขาย (บาท)</span>
+                    <input type="number" class="mld-input" x-model="sales" min="0" step="0.01" inputmode="decimal" placeholder="เช่น 1000" required>
+                </label>
+                <label class="mld-field">
+                    <span class="mld-label">PV ของยอดนี้</span>
+                    <input type="number" class="mld-input" x-model="pv" min="0" step="0.01" inputmode="decimal" :placeholder="'เว้นว่าง = ยอดขาย × ' + cfg.pvRate">
+                    <span class="mld-hint">สินค้าที่ตั้ง PV เองให้กรอก PV จริง · เว้นว่างใช้อัตรากลาง {{ $fmtPct($globalPvRate) }} PV ต่อบาท</span>
+                </label>
+                <label class="mld-field">
+                    <span class="mld-label">ค่า GP ของออเดอร์ (บาท)</span>
+                    <input type="number" class="mld-input" x-model="gp" min="0" step="0.01" inputmode="decimal" placeholder="0">
+                    <span class="mld-hint">GP ที่ร้านจ่ายให้แพลตฟอร์มจากออเดอร์นี้ (ไม่ใช่ยอดขาย)</span>
+                </label>
+                <label class="mld-field">
+                    <span class="mld-label">ยศของผู้รับคอม PV</span>
+                    <select class="mld-input" x-model="mult">
+                        <option value="1">ไม่มียศ (×1)</option>
+                        @foreach($ranks as $rank)
+                            <option value="{{ (float) $rank->bonus_multiplier }}">{{ $rank->name }} (×{{ $fmtPct($rank->bonus_multiplier) }})</option>
+                        @endforeach
+                    </select>
+                    <span class="mld-hint">คอม PV แต่ละชั้นคูณด้วยยศของคนที่ได้รับเอง (สูงสุด ×{{ $fmtPct($maxRankMultiplier) }})</span>
+                </label>
+            </div>
+
+            <div class="mld-field mld-gap-t">
+                <span class="mld-label">จำนวนคนในแต่ละชั้น (ไม่บังคับ)</span>
+                <div class="mld-form">
+                    <template x-for="lv in cfg.levels" :key="lv">
+                        <label class="mld-field">
+                            <span class="mld-hint" x-text="'ชั้น ' + lv"></span>
+                            <input type="number" class="mld-input" x-model="counts[lv - 1]" min="0" step="1" inputmode="numeric" placeholder="—">
+                        </label>
+                    </template>
                 </div>
-                <div class="p-6">
-                    {{-- อัตราที่ตั้งไว้ตอนนี้ (แสดงทันทีโดยไม่ต้องกดคำนวณ) --}}
-                    <div class="flex flex-wrap gap-2 mb-4 text-xs">
-                        @forelse ($consumerRates as $rate)
-                            <span class="px-3 py-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 rounded-lg font-semibold">ชั้น {{ $rate['level'] }}: {{ $pct($rate['percentage']) }}%</span>
-                        @empty
-                            <span class="text-yellow-600">ยังไม่ได้ตั้ง % คอมต่อชั้นในหน้าตั้งค่า MLM</span>
-                        @endforelse
-                        <span class="px-3 py-1 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg">{{ $commissionPerPv }} บาท/PV</span>
-                    </div>
+                <span class="mld-hint">สมมติว่าทุกคนในชั้นซื้อยอดนี้ 1 ครั้ง → ดูว่าผู้รับได้รวมเท่าไร</span>
+            </div>
 
-                    <template x-if="!result">
-                        <p class="text-sm text-gray-600 dark:text-gray-400">กรอกยอดขายแล้วกด "คำนวณ"</p>
-                    </template>
-                    <template x-if="result">
-                        <div class="space-y-4">
-                            <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
-                                <div class="p-3 bg-gray-50 dark:bg-gray-900/50 rounded-lg">
-                                    <p class="text-xs text-gray-600 dark:text-gray-400">PV</p>
-                                    <p class="font-bold text-gray-900 dark:text-white" x-text="fmt(result.pv)"></p>
-                                </div>
-                                <div class="p-3 bg-gray-50 dark:bg-gray-900/50 rounded-lg">
-                                    <p class="text-xs text-gray-600 dark:text-gray-400">บาท/PV</p>
-                                    <p class="font-bold text-gray-900 dark:text-white" x-text="result.commission_per_pv"></p>
-                                </div>
-                                <div class="p-3 bg-gray-50 dark:bg-gray-900/50 rounded-lg">
-                                    <p class="text-xs text-gray-600 dark:text-gray-400">ตัวคูณยศ</p>
-                                    <p class="font-bold text-gray-900 dark:text-white" x-text="`×${result.rank_multiplier}`"></p>
-                                </div>
-                                <div class="p-3 bg-green-50 dark:bg-green-900/20 rounded-lg">
-                                    <p class="text-xs text-gray-600 dark:text-gray-400">รวมต่อ 1 ยอดซื้อ</p>
-                                    <p class="font-bold text-green-600" x-text="`฿${fmt(result.consumer.per_sale_total)}`"></p>
-                                </div>
-                            </div>
+            <p class="mld-err" x-show="err" x-text="err" x-cloak></p>
+            <div class="mld-actions mld-gap-t">
+                <button type="submit" class="tp-btn tp-btn-primary" :disabled="busy">
+                    <i class="fas" :class="busy ? 'fa-spinner fa-spin' : 'fa-calculator'"></i>
+                    <span x-text="busy ? 'กำลังคำนวณ…' : 'คำนวณ'"></span>
+                </button>
+            </div>
+        </form>
 
-                            <div class="overflow-x-auto">
-                                <table class="w-full text-sm">
-                                    <thead>
-                                        <tr class="text-left text-gray-600 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">
-                                            <th class="py-2">ชั้น</th>
-                                            <th class="py-2">%</th>
-                                            <th class="py-2">ฐาน (ก่อนคูณยศ)</th>
-                                            <th class="py-2">ผู้รับได้</th>
-                                            <th class="py-2">จำนวนคน</th>
-                                            <th class="py-2">รวมทั้งชั้น</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <template x-for="row in result.consumer.levels" :key="row.level">
-                                            <tr class="border-b border-gray-100 dark:border-gray-700 text-gray-900 dark:text-white">
-                                                <td class="py-2" x-text="row.level"></td>
-                                                <td class="py-2" x-text="`${row.percentage}%`"></td>
-                                                <td class="py-2" x-text="`฿${fmt(row.base_amount)}`"></td>
-                                                <td class="py-2 font-semibold">
-                                                    <span x-text="`฿${fmt(row.amount)}`"></span>
-                                                    <span x-show="row.capped" class="text-xs text-yellow-600">(ติดเพดานต่อชั้น)</span>
-                                                </td>
-                                                <td class="py-2" x-text="row.downline_count ?? '-'"></td>
-                                                <td class="py-2" x-text="row.level_total !== null ? `฿${fmt(row.level_total)}` : '-'"></td>
-                                            </tr>
-                                        </template>
-                                    </tbody>
-                                </table>
-                            </div>
-                            <p x-show="result.consumer.team_total !== null" class="text-sm text-gray-700 dark:text-gray-300">
-                                รวมจากทีมตามจำนวนคนที่กรอก: <strong class="text-green-600" x-text="`฿${fmt(result.consumer.team_total)}`"></strong>
-                            </p>
-                            <p x-show="result.rank_multiplier_capped" class="text-xs text-yellow-600" x-text="`ตัวคูณยศถูกจำกัดที่ ×${result.max_rank_multiplier}`"></p>
-                            <div class="p-3 rounded-lg text-sm"
-                                 :class="result.consumer.is_over_budget ? 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400' : 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400'">
-                                <span x-text="`คอม PV รวม = ${result.consumer.percent_of_pool}% ของกอง PV (฿${fmt(result.consumer.pv_pool)}) · เพดานต่อออเดอร์ ${result.consumer.max_commission_percentage}%`"></span>
-                                <span x-show="result.consumer.is_over_budget"> — เกินเพดาน ระบบจะลดยอดลงตอนจ่ายจริง</span>
-                            </div>
-                        </div>
-                    </template>
+        {{-- ===== ค่าตั้งตอนนี้ (เห็นได้โดยไม่ต้องกดคำนวณ) ===== --}}
+        <div class="mld-col">
+            <div class="tp-card mld-card mld-card--pv">
+                <div class="mld-h"><span><i class="fas fa-leaf"></i> อัตราคอม PV ผังผู้บริโภค</span><small>รวม {{ $fmtPct($ratesTotal) }}%</small></div>
+                @if($consumerRates === [])
+                    <p class="mld-empty">ยังไม่ได้ตั้ง % คอมต่อชั้น — ไปตั้งที่ <a class="mld-link" href="{{ route('admin.mlm.settings.index') }}">ตั้งค่า MLM</a></p>
+                @else
+                    <ul class="mld-rows">
+                        @foreach($consumerRates as $row)
+                            <li><span>ชั้น {{ $row['level'] }}</span><span class="amt">{{ $fmtPct($row['percentage']) }}%</span></li>
+                        @endforeach
+                    </ul>
+                @endif
+                <div class="mld-strip">
+                    <span>คอมต่อ 1 PV <b>฿{{ $fmtPct($commissionPerPv) }}</b></span>
+                    <span>อัตรา PV <b>{{ $fmtPct($globalPvRate) }} ต่อบาท</b></span>
                 </div>
             </div>
 
-            {{-- แบ่งค่า GP --}}
-            <div class="glass-fusion dark:bg-gray-800 rounded-2xl shadow-xl overflow-hidden border border-gray-200 dark:border-gray-700">
-                <div class="bg-gradient-to-r from-purple-600 to-pink-600 px-6 py-4">
-                    <h2 class="text-xl font-bold text-white flex items-center gap-3">
-                        <i class="fas fa-user-tie"></i>
-                        แบ่งค่า GP (ผังผู้บริหาร)
-                    </h2>
-                </div>
-                <div class="p-6">
-                    <template x-if="!result">
-                        <p class="text-sm text-gray-600 dark:text-gray-400">กรอกค่า GP แล้วกด "คำนวณ"</p>
-                    </template>
-                    <template x-if="result">
-                        <div class="space-y-4">
-                            <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
-                                <div class="p-3 bg-gray-50 dark:bg-gray-900/50 rounded-lg">
-                                    <p class="text-xs text-gray-600 dark:text-gray-400" x-text="`แพลตฟอร์ม ${result.gp.platform.percent}%`"></p>
-                                    <p class="font-bold text-gray-900 dark:text-white" x-text="`฿${fmt(result.gp.platform.amount)}`"></p>
-                                </div>
-                                <div class="p-3 bg-gray-50 dark:bg-gray-900/50 rounded-lg">
-                                    <p class="text-xs text-gray-600 dark:text-gray-400" x-text="`CEO ${result.gp.ceo.percent}%`"></p>
-                                    <p class="font-bold text-gray-900 dark:text-white" x-text="`฿${fmt(result.gp.ceo.amount)}`"></p>
-                                    <p x-show="!result.gp.ceo.assigned" class="text-xs text-yellow-600">ยังไม่ได้ตั้ง CEO → กระเป๋ากลาง</p>
-                                </div>
-                                <div class="p-3 bg-gray-50 dark:bg-gray-900/50 rounded-lg">
-                                    <p class="text-xs text-gray-600 dark:text-gray-400" x-text="`คีย์แมน ${result.gp.keymen.percent}%`"></p>
-                                    <p class="font-bold text-gray-900 dark:text-white" x-text="`฿${fmt(result.gp.keymen.amount)}`"></p>
-                                    <p class="text-xs text-gray-600 dark:text-gray-400"
-                                       x-text="result.gp.keymen.count > 0 ? `${result.gp.keymen.count} คน · คนละ ฿${fmt(result.gp.keymen.each)}` : 'ยังไม่ได้ตั้งคีย์แมน → กระเป๋ากลาง'"></p>
-                                </div>
-                                <div class="p-3 bg-purple-50 dark:bg-purple-900/20 rounded-lg">
-                                    <p class="text-xs text-gray-600 dark:text-gray-400" x-text="`ผังผู้บริหาร ${result.gp.management.percent}%`"></p>
-                                    <p class="font-bold text-purple-600" x-text="`฿${fmt(result.gp.management.amount)}`"></p>
-                                </div>
-                            </div>
-
-                            <div class="overflow-x-auto">
-                                <table class="w-full text-sm">
-                                    <thead>
-                                        <tr class="text-left text-gray-600 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">
-                                            <th class="py-2">ชั้นผังผู้บริหาร</th>
-                                            <th class="py-2">สัดส่วน</th>
-                                            <th class="py-2">% ของ GP</th>
-                                            <th class="py-2">นักธุรกิจชั้นนี้ได้</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <template x-for="row in result.gp.management.levels" :key="row.level">
-                                            <tr class="border-b border-gray-100 dark:border-gray-700 text-gray-900 dark:text-white">
-                                                <td class="py-2" x-text="row.level"></td>
-                                                <td class="py-2" x-text="row.weight"></td>
-                                                <td class="py-2" x-text="`${row.percent_of_gp}%`"></td>
-                                                <td class="py-2 font-semibold" x-text="`฿${fmt(row.amount)}`"></td>
-                                            </tr>
-                                        </template>
-                                    </tbody>
-                                </table>
-                            </div>
-                            <ul class="text-xs text-gray-600 dark:text-gray-400 space-y-1 list-disc list-inside">
-                                <li>ชั้น 1 = นักธุรกิจคนแรกเหนือผู้ซื้อ แล้วไล่ขึ้นตามแม่ในผังผู้บริหาร (ผู้บริโภคไม่นับชั้น)</li>
-                                <li>ชั้นที่ไม่มีนักธุรกิจจริง หรือผู้รับไม่ active → เงินส่วนนั้นเข้ากระเป๋ากลาง</li>
-                                <li>คิดเป็นสตางค์ปัดลง เศษตกแพลตฟอร์ม (เศษจากการหารชั้น <span x-text="`฿${fmt(result.gp.management.rounding_to_central)}`"></span> → กระเป๋ากลาง)</li>
-                            </ul>
-                            <template x-for="err in result.gp.errors">
-                                <p class="text-sm text-red-600 dark:text-red-400" x-text="err"></p>
-                            </template>
-                        </div>
-                    </template>
-                </div>
+            <div class="tp-card mld-card mld-card--mg">
+                <div class="mld-h"><span><i class="fas fa-crown"></i> การแบ่งค่า GP</span><small>{{ $gpConfig['enabled'] ? 'เปิดอยู่' : 'ปิดอยู่' }}</small></div>
+                <ul class="mld-rows">
+                    <li><span>แพลตฟอร์ม</span><span class="amt">{{ $fmtPct($gpConfig['platform_percent']) }}%</span></li>
+                    <li><span>CEO</span><span class="amt">{{ $fmtPct($gpConfig['ceo_percent']) }}%<small>{{ $gpConfig['ceo_user_id'] !== null ? 'ตั้งแล้ว' : 'ยังไม่ได้ตั้ง → กระเป๋ากลาง' }}</small></span></li>
+                    <li><span>คีย์แมน</span><span class="amt">{{ $fmtPct($gpConfig['keymen_percent']) }}%<small>{{ count($gpConfig['keymen_user_ids']) > 0 ? count($gpConfig['keymen_user_ids']).' คน แบ่งเท่ากัน' : 'ยังไม่ได้ตั้ง → กระเป๋ากลาง' }}</small></span></li>
+                    <li><span>ผังผู้บริหาร (นักธุรกิจ)</span><span class="amt">{{ $fmtPct($gpConfig['management_percent']) }}%<small>ไม่เกิน {{ $mgMax }} ชั้น</small></span></li>
+                </ul>
             </div>
         </div>
     </div>
+
+    {{-- ===== ผลลัพธ์ ===== --}}
+    <template x-if="res">
+        <div class="mld-panel mld-gap-t">
+            <p class="mld-note" x-show="stale"><i class="fas fa-rotate"></i> ข้อมูลเปลี่ยนแล้ว — กดคำนวณอีกครั้งเพื่อดูผลใหม่</p>
+
+            {{-- --- คอม PV ผังผู้บริโภค --- --}}
+            <div class="mld-kpis">
+                <div class="tp-card mld-kpi mld-tree-pv">
+                    <div class="mld-kpi__ic"><i class="fas fa-coins"></i></div>
+                    <div><div class="mld-kpi__lbl">PV ของยอดนี้</div><div class="mld-kpi__val" x-text="num(res.pv)"></div></div>
+                </div>
+                <div class="tp-card mld-kpi mld-tree-pv">
+                    <div class="mld-kpi__ic"><i class="fas fa-medal"></i></div>
+                    <div>
+                        <div class="mld-kpi__lbl">ตัวคูณยศที่ใช้</div>
+                        <div class="mld-kpi__val" x-text="'×' + num(res.rank_multiplier)"></div>
+                        <div class="mld-kpi__sub" x-show="res.rank_multiplier_capped" x-text="'ถูกจำกัดที่ ×' + num(res.max_rank_multiplier)"></div>
+                    </div>
+                </div>
+                <div class="tp-card mld-kpi mld-tree-pv">
+                    <div class="mld-kpi__ic"><i class="fas fa-hand-holding-dollar"></i></div>
+                    <div>
+                        <div class="mld-kpi__lbl">คอม PV รวมต่อ 1 ยอดซื้อ</div>
+                        <div class="mld-kpi__val" x-text="'฿' + money(res.consumer.per_sale_total)"></div>
+                        <div class="mld-kpi__sub" x-show="res.consumer.team_total !== null" x-text="'รวมจากทีมตามจำนวนคนที่กรอก ฿' + money(res.consumer.team_total)"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tp-card mld-card mld-card--pv">
+                <div class="mld-h">
+                    <span><i class="fas fa-gauge-high"></i> คอม PV เทียบเพดานต่อออเดอร์</span>
+                    <small x-text="pct(res.consumer.percent_of_pool) + '% ของกอง PV (฿' + money(res.consumer.pv_pool) + ') · เพดาน ' + pct(res.consumer.max_commission_percentage) + '%'"></small>
+                </div>
+                <div class="mld-bar" :class="res.consumer.is_over_budget ? 'is-bad' : 'is-pv'">
+                    <span :style="'--p:' + budgetWidth() + '%'"></span>
+                </div>
+                <p class="mld-err" x-show="res.consumer.is_over_budget">เกินเพดาน — ระบบจะลดยอดลงตอนจ่ายจริง ควรลด % ต่อชั้นที่หน้าตั้งค่า</p>
+                <p class="mld-note" x-show="!res.unilevel_enabled"><i class="fas fa-power-off"></i> ปิดคอม PV ผังผู้บริโภคอยู่ — ยอดผู้รับเป็น 0 ทุกชั้น</p>
+
+                <div class="mld-scroll mld-gap-t">
+                    <table class="mld-table">
+                        <thead>
+                            <tr><th>ชั้น</th><th class="r">%</th><th class="r">ฐาน (ก่อนคูณยศ)</th><th class="r">ผู้รับได้</th><th class="r">จำนวนคน</th><th class="r">รวมทั้งชั้น</th></tr>
+                        </thead>
+                        <tbody>
+                            <template x-for="row in res.consumer.levels" :key="row.level">
+                                <tr>
+                                    <td x-text="'ชั้น ' + row.level"></td>
+                                    <td class="r" x-text="pct(row.percentage) + '%'"></td>
+                                    <td class="r" x-text="'฿' + money(row.base_amount)"></td>
+                                    <td class="r">
+                                        <b x-text="'฿' + money(row.amount)"></b>
+                                        <span class="mld-tag mld-tag--warn" x-show="row.capped">ติดเพดานต่อชั้น</span>
+                                    </td>
+                                    <td class="r" x-text="row.downline_count ?? '—'"></td>
+                                    <td class="r" x-text="row.level_total !== null ? '฿' + money(row.level_total) : '—'"></td>
+                                </tr>
+                            </template>
+                            <tr x-show="!res.consumer.levels.length"><td colspan="6" class="mld-empty">ยังไม่ได้ตั้ง % คอมต่อชั้น</td></tr>
+                        </tbody>
+                        <tfoot>
+                            <tr><td colspan="3"><b>รวมต่อ 1 ยอดซื้อ</b></td><td class="r"><b x-text="'฿' + money(res.consumer.per_sale_total)"></b></td><td></td><td class="r"><b x-text="res.consumer.team_total !== null ? '฿' + money(res.consumer.team_total) : '—'"></b></td></tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+
+            {{-- --- แบ่งค่า GP --- --}}
+            <div class="mld-kpis">
+                <div class="tp-card mld-kpi mld-tree-mg">
+                    <div class="mld-kpi__ic"><i class="fas fa-building"></i></div>
+                    <div>
+                        <div class="mld-kpi__lbl" x-text="'แพลตฟอร์ม ' + pct(res.gp.platform.percent) + '%'"></div>
+                        <div class="mld-kpi__val" x-text="'฿' + money(res.gp.platform.amount)"></div>
+                        <div class="mld-kpi__sub">รวมเศษสตางค์ที่ปัดลง</div>
+                    </div>
+                </div>
+                <div class="tp-card mld-kpi mld-tree-mg">
+                    <div class="mld-kpi__ic"><i class="fas fa-user-tie"></i></div>
+                    <div>
+                        <div class="mld-kpi__lbl" x-text="'CEO ' + pct(res.gp.ceo.percent) + '%'"></div>
+                        <div class="mld-kpi__val" x-text="'฿' + money(res.gp.ceo.amount)"></div>
+                        <div class="mld-kpi__sub" x-show="!res.gp.ceo.assigned">ยังไม่ได้ตั้ง CEO → กระเป๋ากลาง</div>
+                    </div>
+                </div>
+                <div class="tp-card mld-kpi mld-tree-mg">
+                    <div class="mld-kpi__ic"><i class="fas fa-key"></i></div>
+                    <div>
+                        <div class="mld-kpi__lbl" x-text="'คีย์แมน ' + pct(res.gp.keymen.percent) + '%'"></div>
+                        <div class="mld-kpi__val" x-text="'฿' + money(res.gp.keymen.amount)"></div>
+                        <div class="mld-kpi__sub" x-text="res.gp.keymen.count > 0 ? res.gp.keymen.count + ' คน · คนละ ฿' + money(res.gp.keymen.each) : 'ยังไม่ได้ตั้งคีย์แมน → กระเป๋ากลาง'"></div>
+                    </div>
+                </div>
+                <div class="tp-card mld-kpi mld-tree-mg">
+                    <div class="mld-kpi__ic"><i class="fas fa-crown"></i></div>
+                    <div>
+                        <div class="mld-kpi__lbl" x-text="'ผังผู้บริหาร ' + pct(res.gp.management.percent) + '%'"></div>
+                        <div class="mld-kpi__val" x-text="'฿' + money(res.gp.management.amount)"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tp-card mld-card mld-card--mg">
+                <div class="mld-h"><span><i class="fas fa-sitemap"></i> ผังผู้บริหาร — ยอดต่อชั้น</span><small x-text="'จาก GP ฿' + money(res.gp.gp)"></small></div>
+                <template x-if="res.gp.errors.length">
+                    <div class="mld-alert mld-alert--bad">
+                        <i class="fas fa-circle-exclamation"></i>
+                        <ul><template x-for="e in res.gp.errors" :key="e"><li x-text="e"></li></template></ul>
+                    </div>
+                </template>
+                <div class="mld-scroll mld-scroll-y mld-gap-t">
+                    <table class="mld-table">
+                        <thead>
+                            <tr><th>ชั้น</th><th class="r">สัดส่วน</th><th class="r">% ของ GP</th><th class="r">นักธุรกิจชั้นนี้ได้</th></tr>
+                        </thead>
+                        <tbody>
+                            <template x-for="row in res.gp.management.levels" :key="row.level">
+                                <tr>
+                                    <td x-text="'ชั้น ' + row.level"></td>
+                                    <td class="r" x-text="num(row.weight)"></td>
+                                    <td class="r" x-text="pct(row.percent_of_gp) + '%'"></td>
+                                    <td class="r"><b x-text="'฿' + money(row.amount)"></b></td>
+                                </tr>
+                            </template>
+                            <tr x-show="!res.gp.management.levels.length"><td colspan="4" class="mld-empty">ยังไม่ได้ตั้งสัดส่วนต่อชั้นของผังผู้บริหาร</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <ul class="mld-rows mld-gap-t">
+                    <li><span>ชั้น 1 = นักธุรกิจคนแรกเหนือผู้ซื้อ แล้วไล่ขึ้นตามแม่ในผังผู้บริหาร (ผู้บริโภคไม่นับชั้น)</span></li>
+                    <li><span>ชั้นที่ไม่มีนักธุรกิจจริง หรือผู้รับไม่ active → เงินส่วนนั้นเข้ากระเป๋ากลาง</span></li>
+                    <li><span>เศษสตางค์จากการหารชั้นเข้ากระเป๋ากลาง</span><span class="amt" x-text="'฿' + money(res.gp.management.rounding_to_central)"></span></li>
+                </ul>
+            </div>
+        </div>
+    </template>
 </div>
-
-<script>
-function mlmPlanCalculator() {
-    return {
-        maxLevels: {{ (int) $maxConsumerLevels }},
-        pvRate: {{ (float) $globalPvRate }},
-        form: {
-            sales_amount: 1000,
-            pv: '',
-            gp_amount: 100,
-            rank_multiplier: '1',
-            downline_counts: [],
-        },
-        result: null,
-        loading: false,
-        error: '',
-
-        fmt(v) {
-            return Number(v || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        },
-
-        async calculate() {
-            this.loading = true;
-            this.error = '';
-            // ส่งเฉพาะช่องจำนวนคนที่กรอก (ช่องว่าง = null)
-            const counts = [];
-            for (let i = 0; i < this.maxLevels; i++) {
-                const n = parseInt(this.form.downline_counts[i]);
-                counts.push(Number.isFinite(n) && n >= 0 ? n : null);
-            }
-            const hasCounts = counts.some(c => c !== null);
-            const pv = parseFloat(this.form.pv);
-
-            try {
-                const response = await fetch(@js(route('admin.mlm.settings.preview-calculation')), {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                    },
-                    body: JSON.stringify({
-                        sales_amount: parseFloat(this.form.sales_amount) || 0,
-                        pv: Number.isFinite(pv) ? pv : null,
-                        gp_amount: parseFloat(this.form.gp_amount) || 0,
-                        rank_multiplier: parseFloat(this.form.rank_multiplier) || 1,
-                        downline_counts: hasCounts ? counts : null,
-                    }),
-                });
-                const data = await response.json();
-                if (response.ok && data.success) {
-                    this.result = data;
-                } else {
-                    this.error = data.message || 'คำนวณไม่สำเร็จ กรุณาตรวจข้อมูลที่กรอก';
-                }
-            } catch (e) {
-                console.error(e);
-                this.error = 'เกิดข้อผิดพลาดในการเชื่อมต่อ';
-            } finally {
-                this.loading = false;
-            }
-        },
-    };
-}
-</script>
 @endsection
+
+@push('scripts')
+<script>
+    /**
+     * เครื่องคิดเลขแผนปัจจุบัน — ส่งค่าไปคำนวณที่ server (สูตรเดียวกับระบบจ่ายจริง)
+     * กันกดซ้ำด้วย busy · ข้อมูลเปลี่ยนหลังได้ผล = แจ้งว่าผลเก่า
+     */
+    function mldPlanCalc(cfg) {
+        return {
+            cfg,
+            sales: '',
+            pv: '',
+            gp: '',
+            mult: '1',
+            counts: [],
+            busy: false,
+            stale: false,
+            err: '',
+            res: null,
+
+            async run() {
+                if (this.busy) return;
+                const sales = parseFloat(this.sales);
+                if (!(sales >= 0) || this.sales === '') { this.err = 'กรอกยอดขาย (0 ขึ้นไป)'; return; }
+                const pv = parseFloat(this.pv);
+                const gp = parseFloat(this.gp);
+                // ช่องจำนวนคนที่ว่าง = null · ไม่กรอกเลยสักช่อง = ไม่ส่ง
+                const counts = [];
+                for (let i = 0; i < cfg.levels; i++) {
+                    const n = parseInt(this.counts[i], 10);
+                    counts.push(Number.isFinite(n) && n >= 0 ? n : null);
+                }
+                this.err = '';
+                this.busy = true;
+                try {
+                    const res = await fetch(cfg.url, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                        },
+                        body: JSON.stringify({
+                            sales_amount: sales,
+                            pv: Number.isFinite(pv) && pv >= 0 ? pv : null,
+                            gp_amount: Number.isFinite(gp) && gp >= 0 ? gp : 0,
+                            rank_multiplier: parseFloat(this.mult) || 1,
+                            downline_counts: counts.some((c) => c !== null) ? counts : null,
+                        }),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok || !data.success) {
+                        const first = data.errors ? Object.values(data.errors)[0] : null;
+                        throw new Error((first && first[0]) || 'คำนวณไม่สำเร็จ กรุณาตรวจข้อมูลที่กรอก');
+                    }
+                    this.res = data;
+                    this.stale = false;
+                } catch (e) {
+                    // fetch ล้มระดับเครือข่าย = TypeError ข้อความอังกฤษจากเบราว์เซอร์ → แสดงข้อความไทยแทน
+                    this.err = (e instanceof TypeError || !(e && e.message)) ? 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาลองใหม่' : e.message;
+                } finally {
+                    this.busy = false;
+                }
+            },
+
+            budgetWidth() {
+                const max = parseFloat(this.res.consumer.max_commission_percentage) || 0;
+                const p = parseFloat(this.res.consumer.percent_of_pool) || 0;
+                return max > 0 ? Math.min(100, (p / max) * 100).toFixed(1) : 0;
+            },
+            num(n) { return (parseFloat(n) || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 }); },
+            money(n) { return (parseFloat(n) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); },
+            pct(n) { return (parseFloat(n) || 0).toLocaleString('th-TH', { maximumFractionDigits: 4 }); },
+        };
+    }
+</script>
+@endpush

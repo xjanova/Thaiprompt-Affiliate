@@ -212,14 +212,14 @@ class OrgChartViewer {
                         <span class="n8n-stat-icon">👥</span>
                         <div>
                             <div class="n8n-stat-value n8n-node-count">0</div>
-                            <div class="n8n-stat-label">Nodes</div>
+                            <div class="n8n-stat-label">คน</div>
                         </div>
                     </div>
                     <div class="n8n-stat">
                         <span class="n8n-stat-icon">📊</span>
                         <div>
                             <div class="n8n-stat-value n8n-max-depth">0</div>
-                            <div class="n8n-stat-label">Levels</div>
+                            <div class="n8n-stat-label">ชั้น</div>
                         </div>
                     </div>
                 </div>
@@ -227,13 +227,13 @@ class OrgChartViewer {
                 <!-- Instructions -->
                 <div class="n8n-help">
                     <div class="n8n-help-item">
-                        <kbd>Scroll</kbd> ซูม
+                        <kbd>เลื่อนล้อ</kbd> ซูม
                     </div>
                     <div class="n8n-help-item">
-                        <kbd>Drag</kbd> เลื่อน
+                        <kbd>ลาก</kbd> เลื่อน
                     </div>
                     <div class="n8n-help-item">
-                        <kbd>Click</kbd> รายละเอียด
+                        <kbd>แตะ</kbd> รายละเอียด
                     </div>
                 </div>
 
@@ -1166,27 +1166,27 @@ class OrgChartViewer {
         switch (status) {
             case 'active':
                 accentColor = '#10b981';
-                statusText = 'Active';
+                statusText = 'ใช้งาน';
                 statusEmoji = '✓';
                 break;
             case 'grace_period':
                 accentColor = '#f59e0b';
-                statusText = 'Grace';
+                statusText = 'ผ่อนผัน';
                 statusEmoji = '⏳';
                 break;
             case 'inactive':
                 accentColor = '#6b7280';
-                statusText = 'Inactive';
+                statusText = 'ไม่ใช้งาน';
                 statusEmoji = '○';
                 break;
             case 'suspended':
                 accentColor = '#ef4444';
-                statusText = 'Suspended';
+                statusText = 'ระงับ';
                 statusEmoji = '✕';
                 break;
             default:
                 accentColor = '#10b981';
-                statusText = 'Active';
+                statusText = 'ใช้งาน';
                 statusEmoji = '✓';
         }
 
@@ -1229,7 +1229,7 @@ class OrgChartViewer {
                             ">${this.escapeHtml((node.name || 'U').substring(0, 2).toUpperCase())}</div>
                             <div style="min-width: 0; flex: 1;">
                                 <div style="font-size: 13px; font-weight: 600; color: #1e293b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                                    ${this.escapeHtml(node.name || 'Unknown')}
+                                    ${this.escapeHtml(node.name || 'ไม่ทราบชื่อ')}
                                 </div>
                                 <div style="font-size: 10px; color: #64748b;">
                                     ${this.escapeHtml(node.member_code || '')}
@@ -1301,23 +1301,23 @@ class OrgChartViewer {
         switch (status) {
             case 'active':
                 accentColor = '#10b981';
-                statusText = 'Active';
+                statusText = 'ใช้งาน';
                 break;
             case 'grace_period':
                 accentColor = '#f59e0b';
-                statusText = 'Grace Period';
+                statusText = 'ช่วงผ่อนผัน';
                 break;
             case 'inactive':
                 accentColor = '#6b7280';
-                statusText = 'Inactive';
+                statusText = 'ไม่ใช้งาน';
                 break;
             case 'suspended':
                 accentColor = '#ef4444';
-                statusText = 'Suspended';
+                statusText = 'ระงับ';
                 break;
             default:
                 accentColor = '#10b981';
-                statusText = 'Active';
+                statusText = 'ใช้งาน';
         }
 
         this.modalContent.innerHTML = `
@@ -1354,7 +1354,7 @@ class OrgChartViewer {
                             font-weight: 700;
                         ">${this.escapeHtml((node.name || 'U').substring(0, 2).toUpperCase())}</div>
                         <div>
-                            <div style="font-size: 20px; font-weight: 700;">${this.escapeHtml(node.name || 'Unknown')}</div>
+                            <div style="font-size: 20px; font-weight: 700;">${this.escapeHtml(node.name || 'ไม่ทราบชื่อ')}</div>
                             <div style="opacity: 0.9; font-size: 14px;">${this.escapeHtml(node.member_code || '')}</div>
                         </div>
                     </div>
@@ -1382,19 +1382,19 @@ class OrgChartViewer {
                     <!-- Stats Grid -->
                     <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 24px;">
                         <div style="background: #f8fafc; padding: 16px; border-radius: 12px;">
-                            <div style="font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">Total PV</div>
+                            <div style="font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">PV สะสม</div>
                             <div style="font-size: 24px; font-weight: 700; color: #a855f7;">${this.formatNumber(node.total_pv || 0)}</div>
                         </div>
                         <div style="background: #f8fafc; padding: 16px; border-radius: 12px;">
-                            <div style="font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">Monthly PV</div>
+                            <div style="font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">PV เดือนนี้</div>
                             <div style="font-size: 24px; font-weight: 700; color: #6366f1;">${this.formatNumber(node.monthly_pv || 0)}</div>
                         </div>
                         <div style="background: #f8fafc; padding: 16px; border-radius: 12px;">
-                            <div style="font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">Direct Referrals</div>
+                            <div style="font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">แนะนำตรง</div>
                             <div style="font-size: 24px; font-weight: 700; color: #10b981;">${node.direct_referrals || node.total_direct_referrals || 0}</div>
                         </div>
                         <div style="background: #f8fafc; padding: 16px; border-radius: 12px;">
-                            <div style="font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">Team Size</div>
+                            <div style="font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">ขนาดทีม</div>
                             <div style="font-size: 24px; font-weight: 700; color: #f59e0b;">${node.total_team_members || 0}</div>
                         </div>
                     </div>
@@ -1417,7 +1417,7 @@ class OrgChartViewer {
                             text-decoration: none;
                             transition: transform 0.2s;
                         " onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform=''">
-                            View Details
+                            เปิดหน้าสมาชิก
                         </a>
                         <a href="/admin/mlm/members/${node.id}/genealogy" style="
                             flex: 1;
@@ -1434,7 +1434,7 @@ class OrgChartViewer {
                             text-decoration: none;
                             transition: all 0.2s;
                         " onmouseover="this.style.background='#e2e8f0'" onmouseout="this.style.background='#f1f5f9'">
-                            View Tree
+                            ดูผังของคนนี้
                         </a>
                     </div>
                     ` : ''}

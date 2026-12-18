@@ -223,10 +223,11 @@ class AdminMlmPlanAlignmentTest extends TestCase
         $newUser = User::factory()->create(['email' => 'new-'.Str::random(6).'@test.local']);
         $admin = $this->admin();
 
+        // ฟอร์ม V4: ผู้ใช้ = อีเมล/เบอร์/รหัส · ผู้แนะนำ = รหัสสมาชิก
         $this->actingAs($admin)
             ->post(route('admin.mlm.members.store'), [
-                'user_id' => $newUser->id,
-                'sponsor_id' => $sponsor->id,
+                'user_ref' => $newUser->email,
+                'sponsor_code' => $sponsor->member_code,
             ])
             ->assertRedirect()
             ->assertSessionHasNoErrors();
@@ -239,11 +240,11 @@ class AdminMlmPlanAlignmentTest extends TestCase
         $this->actingAs($admin)
             ->from(route('admin.mlm.members.create'))
             ->post(route('admin.mlm.members.store'), [
-                'user_id' => $newUser->id,
-                'sponsor_id' => $sponsor->id,
+                'user_ref' => $newUser->email,
+                'sponsor_code' => $sponsor->member_code,
             ])
             ->assertRedirect(route('admin.mlm.members.create'))
-            ->assertSessionHasErrors('user_id');
+            ->assertSessionHasErrors('user_ref');
         $this->assertSame(1, MlmMember::where('user_id', $newUser->id)->count());
     }
 
@@ -254,10 +255,10 @@ class AdminMlmPlanAlignmentTest extends TestCase
 
         $this->actingAs($this->admin())
             ->post(route('admin.mlm.members.store'), [
-                'user_id' => $newUser->id,
-                'sponsor_id' => $sponsor->id,
+                'user_ref' => $newUser->email,
+                'sponsor_code' => $sponsor->member_code,
             ])
-            ->assertSessionHasErrors('sponsor_id');
+            ->assertSessionHasErrors('sponsor_code');
 
         $this->assertFalse(MlmMember::where('user_id', $newUser->id)->exists());
     }

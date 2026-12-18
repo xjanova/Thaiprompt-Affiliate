@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\RecruitCustomization;
 use App\Models\RecruitTemplate;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,11 +15,21 @@ use Illuminate\Support\Facades\DB;
  * - สร้าง/แก้ไข/ลบ เทมเพลตหน้า Recruit
  * - กำหนดเทมเพลต default
  * - จัดการข้อมูลพื้นฐาน: คู่มือ, ขั้นตอน, ประโยชน์
+ *
+ * (2026-12-18) หน้าย้ายมาธีม V4 · ข้อความผิดพลาดไม่ส่ง $e->getMessage() ดิบให้หน้าจออีก
+ * (error ฐานข้อมูลมี SQL/ชื่อตาราง) → บันทึก log แล้วแสดงข้อความไทยกลาง
  */
 class RecruitTemplateController extends Controller
 {
     /**
+     * ข้อความผิดพลาดกลางที่แสดงให้แอดมิน (รายละเอียดจริงอยู่ใน log)
+     */
+    private const ERROR_MESSAGE = 'เกิดข้อผิดพลาด บันทึกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
+
+    /**
      * แสดงรายการเทมเพลตทั้งหมด
+     *
+     * สถิติด้านบนนับทั้งตาราง ไม่ใช่เฉพาะหน้าปัจจุบัน
      *
      * @return \Illuminate\View\View
      */
@@ -26,10 +37,20 @@ class RecruitTemplateController extends Controller
     {
         $templates = RecruitTemplate::withCount('customizations')
             ->latest()
-            ->paginate(15);
+            ->paginate(15)
+            ->withQueryString();
+
+        $stats = [
+            'total' => RecruitTemplate::count(),
+            'active' => RecruitTemplate::where('is_active', true)->count(),
+            // แม่ทีมที่ผูกกับแม่แบบที่ยังไม่ถูกลบ
+            'leaders' => RecruitCustomization::whereHas('template')->count(),
+            'default' => RecruitTemplate::where('is_default', true)->value('title'),
+        ];
 
         return view('admin.recruit-templates.index', [
             'templates' => $templates,
+            'stats' => $stats,
             'pageTitle' => 'จัดการเทมเพลตหน้า Recruit',
         ]);
     }
@@ -53,6 +74,8 @@ class RecruitTemplateController extends Controller
      */
     public function store(Request $request)
     {
+        $this->dropBlankListItems($request);
+
         // Validate ข้อมูล
         $validated = $request->validate([
             'title' => 'required|string|max:255',
@@ -100,7 +123,7 @@ class RecruitTemplateController extends Controller
 
             return back()
                 ->withInput()
-                ->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+                ->with('error', self::ERROR_MESSAGE);
         }
     }
 
@@ -139,6 +162,8 @@ class RecruitTemplateController extends Controller
      */
     public function update(Request $request, RecruitTemplate $recruitTemplate)
     {
+        $this->dropBlankListItems($request);
+
         // Validate ข้อมูล
         $validated = $request->validate([
             'title' => 'required|string|max:255',
@@ -187,7 +212,7 @@ class RecruitTemplateController extends Controller
 
             return back()
                 ->withInput()
-                ->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+                ->with('error', self::ERROR_MESSAGE);
         }
     }
 
@@ -223,7 +248,7 @@ class RecruitTemplateController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', 'ลบเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
         }
     }
 
@@ -245,7 +270,7 @@ class RecruitTemplateController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', self::ERROR_MESSAGE);
         }
     }
 
@@ -270,7 +295,7 @@ class RecruitTemplateController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', self::ERROR_MESSAGE);
         }
     }
 
@@ -374,5 +399,23 @@ class RecruitTemplateController extends Controller
             'registerUrl' => $registerUrl,
             'isPreview' => true, // Flag เพื่อปิด tracking
         ]);
+    }
+
+    /**
+     * ตัดข้อที่ว่างออกจากรายการ (ประโยชน์ / ขั้นตอน / ฟีเจอร์) ก่อน validate
+     *
+     * ฟอร์มกรองข้อว่างให้แล้ว แต่กันไว้อีกชั้น — ข้อว่าง ('' → null จาก middleware) เคยทำให้
+     * validate "benefits.*" ไม่ผ่านทั้งฟอร์ม ทั้งที่แอดมินแค่เว้นแถวไว้
+     */
+    private function dropBlankListItems(Request $request): void
+    {
+        foreach (['benefits', 'instructions', 'required_steps', 'features'] as $key) {
+            $items = $request->input($key);
+            if (is_array($items)) {
+                $request->merge([
+                    $key => array_values(array_filter($items, fn ($v) => is_string($v) && trim($v) !== '')),
+                ]);
+            }
+        }
     }
 }

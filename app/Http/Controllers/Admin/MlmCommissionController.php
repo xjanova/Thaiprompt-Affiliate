@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\MlmCommission;
-use App\Models\MlmPlan;
 use App\Services\MlmCalculationService;
 use Illuminate\Http\Request;
 
@@ -23,10 +22,7 @@ class MlmCommissionController extends Controller
             ->orderBy('created_at', 'desc');
 
         // ตัวกรอง — ใช้ filled() (เดิม has() ทำให้กดกรองด้วยช่องว่างแล้วได้ where = null → ไม่เจออะไรเลย)
-        if ($request->filled('plan_id')) {
-            $query->where('mlm_plan_id', $request->plan_id);
-        }
-
+        // (2026-12-18) เอาตัวกรองแผนออก — ระบบใช้แผนคอมมิชชันเดียวทั้งระบบ
         if ($request->filled('status')) {
             $query->where('status', $request->status);
         }
@@ -48,7 +44,9 @@ class MlmCommissionController extends Controller
         }
 
         $commissions = $query->paginate(50)->withQueryString();
-        $plans = MlmPlan::all();
+
+        // ประเภทที่มีรายการจริง — ตัวกรองแสดงยูนิเลเวลเสมอ ส่วนประเภทอื่น (เช่น ไบนารีเก่า) แสดงเฉพาะเมื่อมีข้อมูล
+        $typesInUse = MlmCommission::query()->distinct()->pluck('type')->filter()->values()->all();
 
         // Statistics
         $stats = [
@@ -60,7 +58,7 @@ class MlmCommissionController extends Controller
             'paid_amount' => MlmCommission::paid()->sum('commission_amount'),
         ];
 
-        return view('admin.mlm.commissions.index', compact('commissions', 'plans', 'stats'));
+        return view('admin.mlm.commissions.index', compact('commissions', 'typesInUse', 'stats'));
     }
 
     public function show(MlmCommission $commission)
