@@ -3,13 +3,15 @@
  | อยู่ใน x-data="nvmShell" ของ layouts/user-nova จึงเรียก openMenu() ได้ และใช้ $store.nvmTheme สลับโหมดมืด
  | ช่องค้นหา = ค้นเมนูของฉัน (จาก config/menus.php ผ่าน MenuService) แล้วพาไปหน้านั้น
  |
- | props: menus  array  เมนูที่ MenuService::getMenuForRole('user') คืนมา (layout ส่งให้ ไม่ต้องดึงซ้ำ)
+ | props: menus  array   เมนูที่ MenuService::getMenuForRole() คืนมา (layout ส่งให้ ไม่ต้องดึงซ้ำ)
+ |        area   string  'user' (สมาชิก) | 'seller' (ร้านค้า — กระเป๋า/แจ้งเตือน/โปรไฟล์ชี้ route ของร้าน ไม่แสดงตะกร้า)
  --}}
-@props(['menus' => []])
+@props(['menus' => [], 'area' => 'user'])
 @php
     use Illuminate\Support\Facades\Route as NvmRoute;
 
     $nvmUser = auth()->user();
+    $nvmIsSeller = $area === 'seller';
     $nvmRoute = fn (string $name) => NvmRoute::has($name) ? route($name) : null;
 
     // ยอดกระเป๋าเงินจริงอยู่ที่ตาราง wallets (users ไม่มีคอลัมน์ wallet_balance)
@@ -28,6 +30,8 @@
     // สลับแดชบอร์ด (ชุดเดียวกับแถบบนธีม V4)
     $nvmCanAdmin = $nvmUser && $nvmUser->hasRole(['admin', 'super_admin']);
     $nvmCanSeller = $nvmUser && $nvmUser->hasRole(['seller', 'super_admin']);
+    // อยู่หน้าร้านค้า → ลิงก์สลับไปบัญชีสมาชิกเสมอ (ทุกคนที่ล็อกอินมีพื้นที่สมาชิก)
+    $nvmCanUser = $nvmIsSeller && $nvmUser;
 
     // รายการค้นหาเมนู: เมนูเดี่ยว + เมนูย่อยที่มีลิงก์จริง (ข้ามเส้นคั่น/หัวข้อ)
     $nvmSearch = [];
@@ -45,10 +49,15 @@
         }
     }
 
-    $nvmCartUrl = $nvmRoute('cart.index');
-    $nvmCartCountUrl = $nvmRoute('cart.count');
-    $nvmWalletUrl = $nvmRoute('user.wallet.index');
-    $nvmNotiUrl = $nvmRoute('user.notifications.index');
+    // ฝั่งร้านค้าไม่แสดงตะกร้า (หน้าจัดการร้านไม่ได้ใช้ซื้อของ) และชี้กระเป๋า/แจ้งเตือน/โปรไฟล์ไปหน้าของร้าน
+    // กระเป๋าร้านกับกระเป๋าสมาชิกเป็นกระเป๋าใบเดียวกัน (WalletService::getOrCreateWallet) ยอดจึงเท่ากัน
+    $nvmCartUrl = $nvmIsSeller ? null : $nvmRoute('cart.index');
+    $nvmCartCountUrl = $nvmIsSeller ? null : $nvmRoute('cart.count');
+    $nvmWalletUrl = $nvmRoute($nvmIsSeller ? 'seller.wallet.index' : 'user.wallet.index');
+    $nvmNotiUrl = $nvmRoute($nvmIsSeller ? 'seller.notifications.index' : 'user.notifications.index');
+    $nvmProfileUrl = $nvmRoute($nvmIsSeller ? 'seller.profile' : 'user.profile');
+    $nvmSettingsUrl = $nvmRoute($nvmIsSeller ? 'seller.settings' : 'user.settings');
+    $nvmSearchPh = $nvmIsSeller ? 'ค้นหาเมนูร้าน เช่น เพิ่มสินค้า คำสั่งซื้อ…' : 'ค้นหาเมนู เช่น ถอนเงิน ทีมของฉัน…';
 @endphp
 
 <header class="nvm-top">
@@ -67,7 +76,7 @@
              @keydown.escape="q = ''" @click.outside="q = ''">
             <label class="nvm-sr" for="nvm-search">ค้นหาเมนู</label>
             <svg class="nvm-ico"><use href="#nvm-i-search"/></svg>
-            <input id="nvm-search" type="search" x-model="q" @keydown.enter.prevent="go()" autocomplete="off" placeholder="ค้นหาเมนู เช่น ถอนเงิน ทีมของฉัน…">
+            <input id="nvm-search" type="search" x-model="q" @keydown.enter.prevent="go()" autocomplete="off" placeholder="{{ $nvmSearchPh }}">
             <div class="nvm-drop nvm-drop--search" x-show="q.trim() !== ''" x-cloak>
                 <template x-for="h in hits" :key="h.url + h.label">
                     <a class="nvm-drop__item" :href="h.url" :target="h.ext ? '_blank' : null" :rel="h.ext ? 'noopener' : null">
@@ -120,7 +129,7 @@
                         </span>
                         <span class="nvm-me__txt">
                             <b>{{ $nvmUser->name }}</b>
-                            <small>{{ $nvmRankName ? 'ระดับ'.$nvmRankName : 'สมาชิก' }}</small>
+                            <small>{{ $nvmIsSeller ? 'ร้านค้าของฉัน' : ($nvmRankName ? 'ระดับ'.$nvmRankName : 'สมาชิก') }}</small>
                         </span>
                     </button>
 
@@ -136,22 +145,25 @@
                             </span>
                         </div>
 
-                        @if($nvmCanAdmin || $nvmCanSeller)
+                        @if($nvmCanAdmin || ($nvmCanSeller && ! $nvmIsSeller) || $nvmCanUser)
                             <div class="nvm-drop__label nvm-latin">สลับแดชบอร์ด</div>
                             @if($nvmCanAdmin && $nvmRoute('admin.dashboard'))
                                 <a class="nvm-drop__item" href="{{ route('admin.dashboard') }}" role="menuitem"><svg class="nvm-ico"><use href="#nvm-i-swap"/></svg>หลังบ้านแอดมิน</a>
                             @endif
-                            @if($nvmCanSeller && $nvmRoute('seller.dashboard'))
+                            @if($nvmCanSeller && ! $nvmIsSeller && $nvmRoute('seller.dashboard'))
                                 <a class="nvm-drop__item" href="{{ route('seller.dashboard') }}" role="menuitem"><svg class="nvm-ico"><use href="#nvm-i-store"/></svg>ร้านค้าของฉัน</a>
+                            @endif
+                            @if($nvmCanUser && $nvmRoute('user.dashboard'))
+                                <a class="nvm-drop__item" href="{{ route('user.dashboard') }}" role="menuitem"><svg class="nvm-ico"><use href="#nvm-i-user"/></svg>บัญชีสมาชิก</a>
                             @endif
                             <hr>
                         @endif
 
-                        @if($nvmRoute('user.profile'))
-                            <a class="nvm-drop__item" href="{{ route('user.profile') }}" role="menuitem"><svg class="nvm-ico"><use href="#nvm-i-user"/></svg>โปรไฟล์</a>
+                        @if($nvmProfileUrl)
+                            <a class="nvm-drop__item" href="{{ $nvmProfileUrl }}" role="menuitem"><svg class="nvm-ico"><use href="#nvm-i-user"/></svg>โปรไฟล์</a>
                         @endif
-                        @if($nvmRoute('user.settings'))
-                            <a class="nvm-drop__item" href="{{ route('user.settings') }}" role="menuitem"><svg class="nvm-ico"><use href="#nvm-i-gear"/></svg>ตั้งค่าบัญชี</a>
+                        @if($nvmSettingsUrl)
+                            <a class="nvm-drop__item" href="{{ $nvmSettingsUrl }}" role="menuitem"><svg class="nvm-ico"><use href="#nvm-i-gear"/></svg>{{ $nvmIsSeller ? 'ตั้งค่าร้าน' : 'ตั้งค่าบัญชี' }}</a>
                         @endif
                         <a class="nvm-drop__item" href="{{ url('/') }}" role="menuitem"><svg class="nvm-ico"><use href="#nvm-i-home"/></svg>ไปหน้าแรก</a>
                         <hr>

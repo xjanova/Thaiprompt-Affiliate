@@ -12,9 +12,18 @@
  |
  | โหมดสะพาน V4 ($nvmV4Bridge — ส่งมาจาก layouts.user-v4):
  |   หน้าที่ยังเขียนด้วยคลาส tp-* ได้เปลือกนี้ + theme-v4.css + nova-v4-bridge.css (ทับตัวแปรสีเป็นโนวา)
+ |
+ | พื้นที่ ($nvmArea — 'user' ค่าเริ่มต้น / 'seller' ส่งมาจาก layouts.seller-v4 และ layouts.seller-nova):
+ |   ฝั่งร้านค้าใช้เปลือกโนวาชุดเดียวกับสมาชิก แต่เมนูมาจาก config/menus.php['seller'], ปักหมุด namespace 'seller',
+ |   แถบบน/แถบล่างชี้ route ของร้าน และน้อง Eve โหมดผู้ขาย
  --}}
 <!DOCTYPE html>
-<html lang="th"@if(! empty($nvmV4Bridge)) class="nvm-v4"@endif>
+@php
+    // พื้นที่ของเปลือก: สมาชิก (ค่าเริ่มต้น) หรือร้านค้า — ค่าอื่นถือเป็นสมาชิก
+    $nvmArea = ($nvmArea ?? 'user') === 'seller' ? 'seller' : 'user';
+    $nvmHtmlClass = trim((! empty($nvmV4Bridge) ? 'nvm-v4 ' : '').'nvm-area-'.$nvmArea);
+@endphp
+<html lang="th" class="{{ $nvmHtmlClass }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -27,14 +36,14 @@
         $tpAppIcon = $tpSite->app_icon_url;
         $tpFavicon = $tpSite->favicon_url ?: asset('images/brand/favicon.ico');
 
-        // เมนูสมาชิกดึงครั้งเดียว แล้วส่งให้ทั้งเมนูข้างและช่องค้นหาในแถบบน
-        $nvmMenus = app(\App\Services\MenuService::class)->getMenuForRole('user', auth()->user());
+        // เมนูของพื้นที่นี้ (สมาชิก/ร้านค้า) ดึงครั้งเดียว แล้วส่งให้ทั้งเมนูข้างและช่องค้นหาในแถบบน
+        $nvmMenus = app(\App\Services\MenuService::class)->getMenuForRole($nvmArea, auth()->user());
         $nvmCssVer = is_file(public_path('theme-nova/nova-member.css')) ? filemtime(public_path('theme-nova/nova-member.css')) : 1;
         $nvmV4Bridge = ! empty($nvmV4Bridge);
         $nvmBridgeVer = $nvmV4Bridge && is_file(public_path('theme-nova/nova-v4-bridge.css')) ? filemtime(public_path('theme-nova/nova-v4-bridge.css')) : 1;
     @endphp
 
-    <title>@yield('title', 'หน้าหลัก') · {{ config('app.brand_name', 'Thai Prompt') }}</title>
+    <title>@yield('title', $nvmArea === 'seller' ? 'ร้านค้าของฉัน' : 'หน้าหลัก') · {{ config('app.brand_name', 'Thai Prompt') }}</title>
 
     {{-- PWA / มือถือ --}}
     <meta name="mobile-web-app-capable" content="yes">
@@ -124,10 +133,10 @@
     <x-nova.member-icons />
 
     <div x-data="nvmShell" @keydown.escape.window="closeMenu()">
-        <x-nova.member-topbar :menus="$nvmMenus" />
+        <x-nova.member-topbar :menus="$nvmMenus" :area="$nvmArea" />
 
         <div class="nvm-shell">
-            <x-nova.member-sidebar :menus="$nvmMenus" />
+            <x-nova.member-sidebar :menus="$nvmMenus" :area="$nvmArea" />
             <div class="nvm-scrim" x-show="menuOpen" x-cloak @click="closeMenu()" x-transition.opacity></div>
 
             <main class="nvm-main">
@@ -138,7 +147,7 @@
         </div>
     </div>
 
-    <x-nova.member-tabbar />
+    <x-nova.member-tabbar :area="$nvmArea" />
 
     {{-- แจ้งเตือนลอย: รับอีเวนต์ notify ชุดเดียวกับ user-v4 (window.showNotification / $dispatch('notify')) --}}
     <div class="nvm-toasts" role="status" aria-live="polite"
@@ -193,7 +202,7 @@
     {{-- 🤖 น้อง Eve ผู้ช่วย AI — ต้องวางก่อน @stack('scripts') เสมอ
          (วิดเจ็ตส่งสคริปต์ตัวเองผ่าน @push('scripts') ถ้าวางทีหลัง stack จะไม่ถูก render = ปุ่มขึ้นแต่กดไม่ทำงาน)
          mobileOffset=92 ยกพ้นแถบล่างมือถือ (nvm-tabbar สูง ~66px + ซุ้มกนก) --}}
-    <x-eve.widget surface="user" :mobile-offset="92" />
+    <x-eve.widget :surface="$nvmArea" :mobile-offset="92" />
 
     @stack('scripts')
 </body>
