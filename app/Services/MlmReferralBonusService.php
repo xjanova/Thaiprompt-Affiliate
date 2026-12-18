@@ -93,6 +93,17 @@ class MlmReferralBonusService
             return null;
         }
 
+        // 🛡️ 2026-12-18: ผู้แนะนำที่ถูกระงับ (สมาชิกไม่ active หรือบัญชีถูกบล็อก) ไม่ได้ค่าแนะนำ
+        if (! $this->isSponsorInGoodStanding($originalSponsor)) {
+            Log::info('Direct referral bonus skipped: sponsor suspended or inactive', [
+                'order_id' => $order->id,
+                'sponsor_member_id' => $originalSponsor->id,
+                'sponsor_status' => $originalSponsor->status,
+            ]);
+
+            return null;
+        }
+
         // ตรวจสอบยอดสั่งซื้อขั้นต่ำ
         // ⚠️ แก้ไข: ใช้ total_amount แทน total (Order model มี field total_amount)
         $minOrder = MlmGlobalSetting::get('direct_referral_bonus_min_order', 0);
@@ -165,6 +176,22 @@ class MlmReferralBonusService
 
         // สร้างรายการ commission
         return $this->createReferralCommission($originalSponsor, $buyerMember, $order, $bonusAmount, $note);
+    }
+
+    /**
+     * ผู้แนะนำอยู่ในสถานะรับค่าแนะนำได้ — สมาชิก status = active และบัญชีผู้ใช้ไม่ถูกระงับ (users.blocked_at)
+     *
+     * ไม่ใช้เกณฑ์รักษายอด PV รายเดือน (MlmRetentionHelper) — ค่าแนะนำตรงเดิมไม่ผูกกับการรักษายอด
+     */
+    protected function isSponsorInGoodStanding(MlmMember $sponsor): bool
+    {
+        if ($sponsor->status !== 'active') {
+            return false;
+        }
+
+        $user = $sponsor->user;
+
+        return $user !== null && ! $user->isSuspended();
     }
 
     /**

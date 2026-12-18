@@ -25,26 +25,67 @@ class RankingService
         }
 
         $promoted = [];
+        $pending = 0;
+        $skipped = 0;
         // แก้ Bug #18: รวม users ที่ยังไม่มี rank (unranked) ด้วย เพื่อให้เลื่อนขั้นได้เป็น rank แรก
-        $users = User::where(function ($q) {
-            $q->whereNotNull('current_rank_id')
-                ->orWhereHas('mlmMembers', function ($mq) {
-                    $mq->where('status', 'active');
-                });
-        })->get();
+        // 🛡️ 2026-12-18: ข้ามบัญชีที่ถูกระงับ (users.blocked_at) และสมาชิก MLM ที่ไม่ active · ทำทีละชุด ไม่โหลดผู้ใช้ทั้งระบบเข้าหน่วยความจำ
+        User::query()
+            ->whereNull('blocked_at')
+            ->where(function ($q) {
+                $q->whereNotNull('current_rank_id')
+                    ->orWhereHas('mlmMembers', function ($mq) {
+                        $mq->where('status', 'active');
+                    });
+            })
+            ->chunkById(200, function ($users) use (&$promoted, &$pending, &$skipped) {
+                foreach ($users as $user) {
+                    if (! $this->isEligibleForAutoPromotion($user)) {
+                        $skipped++;
 
-        foreach ($users as $user) {
-            $result = $this->checkAndPromoteUser($user);
-            if ($result['promoted']) {
-                $promoted[] = $result;
-            }
-        }
+                        continue;
+                    }
+
+                    try {
+                        $result = $this->checkAndPromoteUser($user);
+                    } catch (\Throwable $e) {
+                        // ผู้ใช้คนหนึ่งพัง ไม่ลากคนอื่น
+                        Log::error('Auto promotion failed for user', [
+                            'user_id' => $user->id,
+                            'error' => $e->getMessage(),
+                        ]);
+
+                        continue;
+                    }
+
+                    if ($result['promoted'] ?? false) {
+                        $promoted[] = $result;
+                    } elseif ($result['pending_approval'] ?? false) {
+                        $pending++;
+                    }
+                }
+            });
 
         return [
             'success' => true,
             'count' => count($promoted),
+            'pending' => $pending,
+            'skipped' => $skipped,
             'promotions' => $promoted,
         ];
+    }
+
+    /**
+     * เลื่อนยศอัตโนมัติได้เฉพาะบัญชีที่ไม่ถูกระงับ และ (ถ้าเป็นสมาชิก MLM) สถานะสมาชิกต้อง active
+     */
+    public function isEligibleForAutoPromotion(User $user): bool
+    {
+        if ($user->isSuspended()) {
+            return false;
+        }
+
+        $member = $user->mlmMembers()->first();
+
+        return ! $member || $member->status === 'active';
     }
 
     /**
@@ -67,6 +108,15 @@ class RankingService
         }
         if (! $nextRank) {
             return ['promoted' => false, 'reason' => 'User is at highest rank'];
+        }
+
+        // 🛡️ 2026-12-18: มีคำขอเลื่อนขั้นไปยศนี้รออนุมัติอยู่แล้ว → ไม่สร้างซ้ำ (เดิมรันทุกครั้งได้แถว pending เพิ่มทุกรอบ)
+        $hasPending = RankPromotion::where('user_id', $user->id)
+            ->where('to_rank_id', $nextRank->id)
+            ->where('status', 'pending')
+            ->exists();
+        if ($hasPending) {
+            return ['promoted' => false, 'reason' => 'Pending promotion already exists'];
         }
 
         $eligibility = $nextRank->checkUserEligibility($user);
@@ -248,8 +298,11 @@ class RankingService
 
     /**
      * Apply rank bonuses to user
+     *
+     * public: หน้าอนุมัติเลื่อนยศของแอดมินเรียกหลังอนุมัติสำเร็จด้วย (เหมือนตอนเลื่อนอัตโนมัติ/ซื้อยศ)
+     * โบนัสที่เป็นเงินกันจ่ายซ้ำในตัว (RankBonus::payBonusToWallet) เรียกซ้ำได้ไม่จ่ายเบิ้ล
      */
-    private function applyRankBonuses(User $user, Rank $rank): void
+    public function applyRankBonuses(User $user, Rank $rank): void
     {
         $bonuses = $rank->activeBonuses()->where('auto_apply', true)->get();
 

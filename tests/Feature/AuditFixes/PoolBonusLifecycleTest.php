@@ -9,6 +9,7 @@ use App\Models\MlmPlan;
 use App\Models\MlmPoolBonusPeriod;
 use App\Models\MlmPoolBonusShare;
 use App\Models\Order;
+use App\Models\PlatformWallet;
 use App\Models\User;
 use App\Services\MlmPoolBonusService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -80,6 +81,9 @@ class PoolBonusLifecycleTest extends TestCase
         $this->assertSame('pending', $period->status, 'instance ที่ส่งเข้าไปต้องเห็นสถานะเดียวกับ DB');
         $this->assertSame(2, MlmPoolBonusShare::where('pool_period_id', $period->id)->count());
         $this->assertEquals(500.0, (float) MlmPoolBonusShare::where('pool_period_id', $period->id)->sum('total_amount'));
+
+        // approveAndPay จ่ายเข้ากระเป๋าจริงผ่าน payApprovedCommissions (หักกองทุน MLM) → เติมกองทุนให้พอ
+        PlatformWallet::getMlmPoolWallet()->addFunds(500, 'test_funding');
 
         $first = $service->approveAndPay($period);
         $second = $service->approveAndPay($period->fresh());

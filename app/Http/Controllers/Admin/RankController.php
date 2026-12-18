@@ -194,6 +194,14 @@ class RankController extends Controller
             return back()->with('error', 'อนุมัติไม่ได้: คำขอนี้ไม่ได้รออนุมัติแล้ว หรือยศปัจจุบันของสมาชิกเปลี่ยนไปจากตอนที่ขอ');
         }
 
+        // อนุมัติสำเร็จ (เปลี่ยนสถานะได้จริงครั้งนี้) → จ่ายโบนัสยศ เหมือนตอนเลื่อนอัตโนมัติ/ซื้อยศ
+        // โบนัสเงินกันจ่ายซ้ำในตัว · โบนัสล้มไม่ย้อนการอนุมัติ (บันทึก log ใน applyRankBonuses)
+        $promotedUser = User::find($promotion->user_id);
+        $toRank = Rank::find($promotion->to_rank_id);
+        if ($promotedUser && $toRank) {
+            $this->rankingService->applyRankBonuses($promotedUser, $toRank);
+        }
+
         return back()->with('success', 'อนุมัติการเลื่อนยศแล้ว');
     }
 
