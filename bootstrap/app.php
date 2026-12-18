@@ -84,6 +84,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'auth' => \Illuminate\Auth\Middleware\Authenticate::class,
             'guest' => \App\Http\Middleware\RedirectIfAuthenticated::class,
+            // หน้าเข้าสู่ระบบ/สมัครที่เปิดในเบราว์เซอร์ของ LINE → เด้งไป Chrome/Safari (openExternalBrowser=1)
+            'external.browser' => \App\Http\Middleware\OpenInExternalBrowser::class,
             'verified' => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
             'signed' => \Illuminate\Routing\Middleware\ValidateSignature::class,
             'admin' => \App\Http\Middleware\AdminMiddleware::class,

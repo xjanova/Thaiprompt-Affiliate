@@ -28,96 +28,10 @@ Route::get('/offline', function () {
     return view('offline');
 })->name('offline');
 
-// PWA Manifest - ดึงไอคอนจาก SiteSetting ที่แอดมินอัพโหลดไว้ (ไม่ได้อัปโหลด → ไอคอนแบรนด์ Thai Prompt)
-Route::get('/manifest.json', function () {
-    $site = \App\Models\SiteSetting::getSetting();
-    $appName = $site->app_name ?: ($site->site_name ?: config('app.brand_name', 'Thai Prompt'));
-    // ใช้เฉพาะไฟล์ที่แอดมินอัปโหลดเอง (accessor *_url คืนค่า default เสมอ จึงต้องเช็คคอลัมน์ดิบ)
-    $appIcon = $site->app_icon ? $site->app_icon_url : null;
-    $favicon = $site->favicon ? $site->favicon_url : null;
-    // ชนิดไฟล์ตามนามสกุลจริง (อัปโหลดผ่าน ImageUploadService ได้ .webp แต่เผื่อไฟล์อื่น)
-    $mime = fn (string $url) => match (strtolower(pathinfo(parse_url($url, PHP_URL_PATH) ?: '', PATHINFO_EXTENSION))) {
-        'png' => 'image/png',
-        'jpg', 'jpeg' => 'image/jpeg',
-        'svg' => 'image/svg+xml',
-        'ico' => 'image/x-icon',
-        default => 'image/webp',
-    };
-
-    return response()->json([
-        'name' => $appName.' - ระบบ Affiliate Marketing',
-        'short_name' => $appName,
-        'description' => $site->app_description ?: ($site->site_description ?: 'ระบบ Affiliate Marketing ครบวงจร'),
-        'start_url' => '/user/dashboard?standalone=true',
-        'scope' => '/',
-        'display' => 'standalone',
-        'orientation' => 'any',
-        // สีแบรนด์ Thai Prompt: กรมท่า #0C1A33
-        'background_color' => '#0C1A33',
-        'theme_color' => '#0C1A33',
-        'lang' => 'th',
-        'dir' => 'ltr',
-        'categories' => ['business', 'finance', 'shopping'],
-        'icons' => array_values(array_filter([
-            // ไอคอนแอปที่แอดมินอัปโหลด (ถ้ามี)
-            $appIcon ? [
-                'src' => $appIcon,
-                'sizes' => '512x512',
-                'type' => $mime($appIcon),
-                'purpose' => 'any',
-            ] : null,
-            // Favicon ที่แอดมินอัปโหลด (ถ้ามี)
-            $favicon ? [
-                'src' => $favicon,
-                'sizes' => '64x64',
-                'type' => $mime($favicon),
-                'purpose' => 'any',
-            ] : null,
-            // ไอคอนแบรนด์ Thai Prompt (ค่าเริ่มต้น)
-            [
-                'src' => asset('images/brand/android-chrome-192.png'),
-                'sizes' => '192x192',
-                'type' => 'image/png',
-                'purpose' => 'any',
-            ],
-            [
-                'src' => asset('images/brand/android-chrome-512.png'),
-                'sizes' => '512x512',
-                'type' => 'image/png',
-                'purpose' => 'any',
-            ],
-        ])),
-        'shortcuts' => [
-            [
-                'name' => 'แดชบอร์ด',
-                'short_name' => 'หน้าแรก',
-                'description' => 'เปิดหน้าแดชบอร์ด',
-                'url' => '/user/dashboard',
-            ],
-            [
-                'name' => 'กระเป๋าเงิน',
-                'short_name' => 'กระเป๋า',
-                'description' => 'ดูยอดเงินและประวัติ',
-                'url' => '/user/wallet',
-            ],
-            [
-                'name' => 'คอมมิชชั่น',
-                'short_name' => 'คอมมิชชั่น',
-                'description' => 'ดูรายได้คอมมิชชั่น',
-                'url' => '/user/commissions',
-            ],
-        ],
-        'related_applications' => [],
-        'prefer_related_applications' => false,
-        'launch_handler' => [
-            'client_mode' => ['navigate-existing', 'auto'],
-        ],
-        'display_override' => ['standalone', 'minimal-ui'],
-    ], 200, [
-        'Content-Type' => 'application/manifest+json',
-        'Cache-Control' => 'public, max-age=3600',
-    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
-})->name('manifest.json');
+// PWA Manifest — แอปสมาชิก + แอปหลังบ้าน (รายละเอียดใน PwaManifestController)
+// ⚠️ ห้ามใส่ middleware auth: เบราว์เซอร์ดึง manifest แบบไม่ส่งคุกกี้
+Route::get('/manifest.json', [\App\Http\Controllers\PwaManifestController::class, 'member'])->name('manifest.json');
+Route::get('/manifest-admin.json', [\App\Http\Controllers\PwaManifestController::class, 'admin'])->name('manifest.admin');
 
 // Prompt to Web Routes
 // ⚠️ Public Tool: Prompt-to-web generator ต้องถูก index โดย search engines
@@ -176,7 +90,8 @@ Route::prefix('setup')->name('setup.')->group(function () {
 
 // Authentication Routes
 // ⚠️ Authentication: หน้า login/register ต้องรองรับ HEAD method
-Route::middleware('guest')->group(function () {
+// 🌐 external.browser: เปิดจาก LINE → เด้งไปเบราว์เซอร์หลักของเครื่องก่อน (คุกกี้ LINE แยกจาก Chrome/Safari)
+Route::middleware(['external.browser', 'guest'])->group(function () {
     Route::match(['GET', 'HEAD'], '/login', [LoginController::class, 'showLoginForm'])->name('login');
     Route::post('/login', [LoginController::class, 'login'])
         ->middleware(['turnstile:login', 'throttle.login']);
@@ -279,7 +194,8 @@ Route::prefix('language')->name('language.')->group(function () {
 // ✅ ระบบใหม่: polling session + auto-redirect หลังสมัครเสร็จ
 Route::prefix('line/registration')->name('line.registration.')->group(function () {
     // หน้าสมัครสมาชิก - แสดง QR Code และ polling status
-    Route::get('/', [\App\Http\Controllers\LineRegistrationController::class, 'showRegister'])->name('register');
+    // 🔒 guest (2026-12-18 เจ้าของสั่ง): เครื่องที่ล็อกอินอยู่แล้วกดลิงก์ชวน → ไปแดชบอร์ด ไม่โผล่หน้าสมัครจนกว่าจะออกจากระบบ
+    Route::get('/', [\App\Http\Controllers\LineRegistrationController::class, 'showRegister'])->middleware(['external.browser', 'guest'])->name('register');
 
     // API: เช็คสถานะ session (สำหรับ polling)
     Route::get('/status/{token}', [\App\Http\Controllers\LineRegistrationController::class, 'checkStatus'])->name('status');

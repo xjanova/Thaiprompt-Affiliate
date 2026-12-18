@@ -171,6 +171,9 @@
             50% { transform: translateY(-100px) scale(1); }
         }
     </style>
+    {{-- 📱 ติดตั้งเป็นแอปได้จากหน้านี้ + กันหน้าโผล่ซ้ำตอนกดย้อนกลับหลังล็อกอิน --}}
+    <x-pwa.head />
+    <x-guest-page-guard />
 </head>
 <body class="min-h-screen bg-gradient-to-br from-slate-900 via-green-950 to-emerald-950 relative overflow-x-hidden"
       x-data="lineRegistration()"
@@ -911,5 +914,6 @@
             container.appendChild(firefly);
         }
     </script>
+    <x-pwa.install />
 </body>
 </html>

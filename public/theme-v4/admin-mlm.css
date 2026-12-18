@@ -290,3 +290,17 @@
 .mld-scroll-y { max-height:360px; overflow-y:auto; padding-right:4px; }
 .mld-picker { position:relative; }
 .mld-picker__state { margin:8px 2px 0; }
+
+/* ลิงก์ชวนในหน้ารายละเอียดสมาชิก (2026-12-18) */
+.mld-invite { margin-bottom:16px; }
+.mld-invite__body { display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start; }
+.mld-invite__qr { flex:none; width:148px; height:148px; padding:8px; border-radius:14px; background:#fff; box-shadow:var(--inset-sm); }
+.mld-invite__qr svg { display:block; width:100%; height:100%; }
+.mld-invite__main { flex:1 1 280px; min-width:0; }
+.mld-invite__row { display:flex; gap:8px; align-items:stretch; margin-top:6px; }
+.mld-invite__row .tp-btn { flex:none; min-height:44px; white-space:nowrap; }
+.mld-invite__url { flex:1; min-width:0; font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:12.5px; }
+@media (max-width:560px) {
+    .mld-invite__qr { margin:0 auto; }
+    .mld-invite__row { flex-direction:column; }
+}

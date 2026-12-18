@@ -20,6 +20,8 @@
     <link rel="icon" type="image/x-icon" href="{{ asset('images/brand/favicon.ico') }}">
     <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/brand/favicon-32.png') }}">
     <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('apple-touch-icon.png') }}">
+    {{-- 📱 ติดตั้งเป็นแอปได้ตั้งแต่หน้าแรก (ยังไม่ต้องล็อกอิน) --}}
+    <x-pwa.head />
 
     {{-- ฟอนต์: Anuphan (ไทย/ทั่วไป) + Sora (ตัวเลข/หัวข้อ) --}}
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -76,5 +78,6 @@
     <x-ekyc-required-banner />
 
     @stack('scripts')
+    <x-pwa.install />
 </body>
 </html>

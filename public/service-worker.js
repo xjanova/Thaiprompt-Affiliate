@@ -14,7 +14,8 @@
 
 // v3 (2026-09-26): เปลี่ยนโลโก้/ไอคอนเป็นแบรนด์ Thai Prompt — เปลี่ยนเวอร์ชันเพื่อล้าง /favicon.ico เก่าที่ค้างใน cache
 // v4 (2026-09-27): หน้า /offline เป็นธีมโนวา — เปลี่ยนเวอร์ชันให้ cache หน้าใหม่ + รูปตะเกียงของหน้า offline
-const CACHE_VERSION = 'v4';
+// v5 (2026-12-18): ไม่เก็บหน้าหลังบ้าน/หน้าล็อกอินลงเครื่อง + ไอคอน maskable — เปลี่ยนเวอร์ชันเพื่อล้างหน้าแอดมินที่เคยถูก cache ไว้
+const CACHE_VERSION = 'v5';
 const STATIC_CACHE = `tp-static-${CACHE_VERSION}`;
 const PAGES_CACHE = `tp-pages-${CACHE_VERSION}`;
 const API_CACHE = `tp-api-${CACHE_VERSION}`;
@@ -25,13 +26,20 @@ const PRECACHE_ASSETS = [
     '/images/nova/deco/lamp.webp',
     '/images/brand/favicon.ico',
     '/images/brand/android-chrome-192.png',
+    '/images/brand/maskable-192.png',
 ];
+
+/**
+ * หน้าที่ห้ามเก็บสำเนาลงเครื่อง (มีข้อมูลสมาชิก/ฟอร์มที่มี CSRF token)
+ * SW คุม scope '/' ทั้งเว็บ — ถ้าไม่กันไว้ หน้าแอดมินที่เปิดสำเร็จจะถูก cache แล้วโผล่ตอนออฟไลน์ให้คนที่ใช้เครื่องต่อเห็น
+ * หน้าพวกนี้ยังได้ network-first + หน้า /offline เหมือนเดิม แค่ไม่ cache.put / ไม่ดึงจาก cache
+ */
+const PRIVATE_PAGE_PREFIXES = ['/admin', '/login', '/register', '/logout', '/password', '/two-factor'];
 
 /** URL patterns สำหรับ API caching */
 const API_PATTERNS = [
     '/user/notifications/unread',
     '/seller/notifications/unread',
-    '/admin/notifications/unread',
 ];
 
 /** Cache expiry สำหรับ API responses */
@@ -199,11 +207,17 @@ async function networkFirst(request, cacheName, expiry) {
 /**
  * Network-First + Offline Fallback - สำหรับ navigation
  */
+function isPrivatePage(url) {
+    return PRIVATE_PAGE_PREFIXES.some((prefix) => url.pathname === prefix || url.pathname.startsWith(prefix + '/'));
+}
+
 async function networkFirstWithOffline(request) {
+    const isPrivate = isPrivatePage(new URL(request.url));
+
     try {
         const response = await fetch(request);
 
-        if (response.ok) {
+        if (response.ok && !isPrivate) {
             // Cache หน้าที่โหลดสำเร็จ
             const cache = await caches.open(PAGES_CACHE);
             cache.put(request, response.clone());
@@ -212,8 +226,8 @@ async function networkFirstWithOffline(request) {
 
         return response;
     } catch (error) {
-        // ลองหาจาก cache
-        const cached = await caches.match(request);
+        // ลองหาจาก cache (หน้าส่วนตัวไม่เคยถูก cache — ข้ามไปหน้า offline เลย)
+        const cached = isPrivate ? null : await caches.match(request);
         if (cached) return cached;
 
         // แสดงหน้า offline

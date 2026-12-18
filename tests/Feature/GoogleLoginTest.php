@@ -200,12 +200,17 @@ class GoogleLoginTest extends TestCase
         $this->configureGoogle();
         $lineInApp = 'Mozilla/5.0 (Linux; Android 13; SM-A536E Build/TP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.6099.230 Mobile Safari/537.36 Line/13.19.1/IAB';
 
+        // (2026-12-18) เปิดจาก LINE → เด้งออกไปเบราว์เซอร์หลักก่อน (OpenInExternalBrowser)
         $this->withHeader('User-Agent', $lineInApp)->get('/login')
+            ->assertRedirect(url('/login').'?openExternalBrowser=1');
+
+        // LINE ไม่ยอมเปิดเบราว์เซอร์นอก (ค้างอยู่ในแอปทั้งที่มีพารามิเตอร์แล้ว) → ยังซ่อนปุ่ม Google และบอกเหตุผล
+        $this->withHeader('User-Agent', $lineInApp)->get('/login?openExternalBrowser=1')
             ->assertOk()
             ->assertDontSee('เข้าสู่ระบบด้วย Google')
             ->assertSee('Chrome หรือ Safari');
 
-        $this->withHeader('User-Agent', $lineInApp)->get('/auth/google')
+        $this->withHeader('User-Agent', $lineInApp)->get('/auth/google?openExternalBrowser=1')
             ->assertRedirect(route('login'))
             ->assertSessionHas('error', InAppBrowser::GOOGLE_HINT);
     }
