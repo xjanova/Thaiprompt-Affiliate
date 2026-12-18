@@ -155,6 +155,7 @@
                 <!-- Status Toggle -->
                 <div class="mt-4">
                     <label class="flex items-center cursor-pointer">
+                        <input type="hidden" name="is_active" value="0">
                         <input type="checkbox" name="is_active" value="1" {{ old('is_active', $rank->is_active) ? 'checked' : '' }}
                                class="w-4 h-4 text-pink-600 bg-gray-100/50 dark:bg-gray-800/50 border-gray-300 dark:border-gray-600 rounded focus:ring-pink-500 dark:focus:ring-pink-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600">
                         <span class="ml-2 text-sm font-medium text-gray-700 dark:text-gray-300 dark:text-gray-300">เปิดใช้งาน Rank นี้</span>

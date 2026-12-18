@@ -158,6 +158,13 @@
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
                                     </svg>
                                 </a>
+                                {{-- หน้าเงื่อนไข/รางวัลของยศ เดิมไม่มีลิงก์จากหน้าไหนเลย --}}
+                                <a href="{{ route('admin.ranks.settings', $rank) }}" title="เงื่อนไขและรางวัล"
+                                   class="text-amber-600 dark:text-amber-400">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path>
+                                    </svg>
+                                </a>
                                 @if($rank->users_count == 0)
                                 <form action="{{ route('admin.ranks.destroy', $rank) }}" method="POST" class="inline-block"
                                       onsubmit="return confirm('คุณแน่ใจหรือไม่ว่าต้องการลบ Rank นี้?');">

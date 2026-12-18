@@ -164,11 +164,17 @@ class RankController extends Controller
         // ✅ ตรวจสอบสิทธิ์ในการดูรายการ
         $this->authorize('viewAny', RankPromotion::class);
 
-        $promotions = RankPromotion::with(['user', 'fromRank', 'toRank'])
+        $promotions = RankPromotion::with(['user', 'fromRank', 'toRank', 'approver'])
             ->latest()
             ->paginate(20);
 
-        return view('admin.ranks.promotions', compact('promotions'));
+        // ตัวนับบนการ์ดต้องนับทั้งตาราง ไม่ใช่แค่ 20 แถวในหน้านี้
+        $statusCounts = RankPromotion::query()
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        return view('admin.ranks.promotions', compact('promotions', 'statusCounts'));
     }
 
     /**
@@ -184,9 +190,11 @@ class RankController extends Controller
         // ✅ ตรวจสอบสิทธิ์ในการอนุมัติ
         $this->authorize('approve', $promotion);
 
-        $promotion->approve(auth()->user());
+        if (! $promotion->approve(auth()->user(), request()->input('notes'))) {
+            return back()->with('error', 'อนุมัติไม่ได้: คำขอนี้ไม่ได้รออนุมัติแล้ว หรือยศปัจจุบันของสมาชิกเปลี่ยนไปจากตอนที่ขอ');
+        }
 
-        return back()->with('success', 'Promotion approved successfully!');
+        return back()->with('success', 'อนุมัติการเลื่อนยศแล้ว');
     }
 
     /**
@@ -199,9 +207,11 @@ class RankController extends Controller
         // ✅ ตรวจสอบสิทธิ์ในการปฏิเสธ
         $this->authorize('reject', $promotion);
 
-        $promotion->reject($request->input('reason'));
+        if (! $promotion->reject($request->input('reason'))) {
+            return back()->with('error', 'ปฏิเสธไม่ได้: คำขอนี้ไม่ได้รออนุมัติแล้ว');
+        }
 
-        return back()->with('success', 'Promotion rejected');
+        return back()->with('success', 'ปฏิเสธคำขอเลื่อนยศแล้ว');
     }
 
     /**

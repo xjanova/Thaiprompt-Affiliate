@@ -1159,9 +1159,6 @@ Route::prefix('mlm')->name('mlm.')->group(function () {
         Route::get('/{productPv}/edit', [MlmProductPvController::class, 'edit'])->name('edit');
         Route::put('/{productPv}', [MlmProductPvController::class, 'update'])->name('update');
         Route::delete('/{productPv}', [MlmProductPvController::class, 'destroy'])->name('destroy');
-        Route::get('/products/{product}/preview', [MlmProductPvController::class, 'preview'])->name('preview');
-        Route::post('/bulk-create', [MlmProductPvController::class, 'bulkCreate'])->name('bulk-create');
-        Route::post('/bulk-update', [MlmProductPvController::class, 'bulkUpdate'])->name('bulk-update');
     });
 
     // MLM Reports & Analytics

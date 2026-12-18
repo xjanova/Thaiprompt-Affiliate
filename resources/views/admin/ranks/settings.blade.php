@@ -302,11 +302,13 @@
                                     </div>
                                     <div class="flex items-center gap-4">
                                         <label class="flex items-center gap-2">
+                                            <input type="hidden" name="is_required" value="0">
                                             <input type="checkbox" name="is_required" value="1" {{ $requirement->is_required ? 'checked' : '' }}
                                                    class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
                                             <span class="text-sm">บังคับ</span>
                                         </label>
                                         <label class="flex items-center gap-2">
+                                            <input type="hidden" name="is_active" value="0">
                                             <input type="checkbox" name="is_active" value="1" {{ $requirement->is_active ? 'checked' : '' }}
                                                    class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
                                             <span class="text-sm">เปิดใช้งาน</span>
@@ -510,11 +512,13 @@
                                     </div>
                                     <div class="flex items-center gap-4">
                                         <label class="flex items-center gap-2">
+                                            <input type="hidden" name="auto_apply" value="0">
                                             <input type="checkbox" name="auto_apply" value="1" {{ $bonus->auto_apply ? 'checked' : '' }}
                                                    class="rounded border-gray-300 text-green-600 focus:ring-green-500">
                                             <span class="text-sm">Auto Apply</span>
                                         </label>
                                         <label class="flex items-center gap-2">
+                                            <input type="hidden" name="is_active" value="0">
                                             <input type="checkbox" name="is_active" value="1" {{ $bonus->is_active ? 'checked' : '' }}
                                                    class="rounded border-gray-300 text-green-600 focus:ring-green-500">
                                             <span class="text-sm">เปิดใช้งาน</span>
