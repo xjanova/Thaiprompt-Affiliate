@@ -227,6 +227,13 @@ class SmsPaymentNotification extends Model
                 //   = เงินลูกค้าถูกกลืนเงียบ ไม่มีออเดอร์ ไม่มีใครคืน และ SMS หายจากคิวเงินที่หาบิลไม่เจอของแอดมิน
                 //   ตอนนี้: ไม่แตะยอดจอง ไม่ผูกบิล → ปักธงให้แอดมินตรวจ/คืนเงิน + แจ้งเตือนแอดมิน
                 if ($transaction && ($closedReason = static::closedBillReason($transaction)) !== null) {
+                    // 🔁 (2026-12-18) QR เก่าของออเดอร์ที่ยังรอจ่าย (ระบบออก QR ใหม่ให้เพราะครบ 30 นาที/ลูกค้ากดชำระใหม่)
+                    //   ลูกค้าโอนตามยอดของ QR เก่าครบ = จ่ายออเดอร์นี้แล้วจริง → รับเงินเข้าออเดอร์ ไม่ส่งไปคิวคืนเงิน
+                    if (static::isSupersededOrderBillStillPayable($transaction)
+                        && static::uniqueAmountBelongsTo($uniqueAmount, $transaction)) {
+                        return $this->acceptPaymentForSupersededBill($transaction, $uniqueAmount, $autoConfirm);
+                    }
+
                     return $this->flagPaymentForClosedBill($transaction, $uniqueAmount, $closedReason);
                 }
 
@@ -400,8 +407,172 @@ class SmsPaymentNotification extends Model
                 }
             }
 
+            // ขั้นที่ 4 (2026-12-18): ยอดจองของ QR เก่าที่ถูกยกเลิก (แอพ/เว็บออก QR ใหม่ให้ออเดอร์เดียวกัน)
+            //   ยอดที่ถูกปล่อยห้ามแจกซ้ำ 24 ชม. (generate) → ยอดนี้ชี้ได้แค่บิลเดียว
+            //   ออเดอร์ยังรอจ่ายและยังไม่มีบิลไหนจ่ายสำเร็จ → รับเงินเข้าออเดอร์ (ไม่งั้นเงินตกคิวคืนเงิน + ออเดอร์ถูกยกเลิกใน 24 ชม.)
+            $supersededQuery = UniquePaymentAmount::where('unique_amount', $this->amount)
+                ->whereIn('status', ['cancelled', 'expired', 'reserved'])
+                ->where(function ($q) {
+                    $q->whereNull('transaction_type')
+                        ->orWhereNotIn('transaction_type', self::NON_PAYMENT_TRANSACTION_TYPES);
+                })
+                ->whereNotNull('transaction_id')
+                ->where('created_at', '<=', $smsTimestamp)
+                ->where('created_at', '>=', now()->subMinutes(UniquePaymentAmount::SUFFIX_COOLDOWN_MINUTES))
+                ->orderBy('created_at', 'desc')
+                ->lockForUpdate();
+
+            foreach ($supersededQuery->get() as $oldAmount) {
+                $oldTransaction = PaymentTransaction::find($oldAmount->transaction_id);
+                if (! $oldTransaction) {
+                    continue;
+                }
+                if ($deviceStoreId !== null && (int) $oldTransaction->store_id !== $deviceStoreId) {
+                    continue;
+                }
+                if (static::isSupersededOrderBillStillPayable($oldTransaction)
+                    && static::uniqueAmountBelongsTo($oldAmount, $oldTransaction)) {
+                    return $this->acceptPaymentForSupersededBill($oldTransaction, $oldAmount, $autoConfirm);
+                }
+            }
+
+            // ขั้นที่ 5 (2026-12-18): บิลถูกตัดไปแล้วไม่กี่นาทีก่อน SMS ใบนี้ถึง
+            //   แอพ SmsChecker เรียก /orders/match ก่อน /notify ราว 2 วิ → /orders/match ตัดบิลไปก่อน
+            //   (ยอดจอง = used, บิล = completed) → ขั้น 1-3 หาไม่เจอ → เดิม SMS ใบจริงค้าง pending ไม่ผูกบิล
+            //   = ขึ้นเป็น "เงินเข้าหาบิลไม่เจอ" หลอกแอดมิน และถูกหยิบไปผูก/ตัดบิลอื่นซ้ำได้
+            //   ตอนนี้: ผูก SMS ใบนี้เป็นหลักฐานของบิลนั้น (ไม่ตัดบิลซ้ำ ไม่แตะเงิน) — เฉพาะบิลที่ยังไม่มี SMS ผูก
+            $recentWindow = (int) config('smschecker.recent_match_link_minutes', 30);
+            $recentQuery = UniquePaymentAmount::where('unique_amount', $this->amount)
+                ->where('status', 'used')
+                ->where(function ($q) {
+                    $q->whereNull('transaction_type')
+                        ->orWhereNotIn('transaction_type', self::NON_PAYMENT_TRANSACTION_TYPES);
+                })
+                ->whereNotNull('transaction_id')
+                ->where('matched_at', '>=', now()->subMinutes($recentWindow))
+                ->where('created_at', '<=', $smsTimestamp)
+                ->orderBy('matched_at', 'desc')
+                ->lockForUpdate();
+
+            foreach ($recentQuery->get() as $usedAmount) {
+                $paidTransaction = PaymentTransaction::find($usedAmount->transaction_id);
+                if (! $paidTransaction || $paidTransaction->status !== 'completed') {
+                    continue;
+                }
+                if ($deviceStoreId !== null && (int) $paidTransaction->store_id !== $deviceStoreId) {
+                    continue;
+                }
+                if (! static::uniqueAmountBelongsTo($usedAmount, $paidTransaction)) {
+                    continue;
+                }
+
+                $alreadyLinked = static::where('id', '!=', $this->id)
+                    ->where('matched_transaction_id', $paidTransaction->id)
+                    ->whereIn('status', ['matched', 'confirmed'])
+                    ->exists();
+                if ($alreadyLinked) {
+                    continue;
+                }
+
+                $this->status = 'matched';
+                $this->matched_transaction_id = $paidTransaction->id;
+                $this->save();
+
+                \Illuminate\Support\Facades\Log::info('SMS Payment: ผูก SMS กับบิลที่เพิ่งถูกตัดผ่าน /orders/match (ไม่ตัดซ้ำ)', [
+                    'notification_id' => $this->id,
+                    'transaction_id' => $paidTransaction->id,
+                    'amount' => $this->amount,
+                ]);
+
+                return true;
+            }
+
             return false;
         });
+    }
+
+    /**
+     * 🔁 (2026-12-18) บิล QR เก่าที่ถูกปิดเพราะออก QR ใหม่ — ออเดอร์ยังรับเงินได้ไหม
+     *
+     *   ปิดเพราะ "หมดเวลา 30 นาที" (เว็บสร้าง QR ใหม่อัตโนมัติ) หรือ "ลูกค้ากดชำระใหม่" (แอพ)
+     *   ไม่ใช่เพราะออเดอร์ถูกยกเลิก/จ่ายแล้ว → ถ้าเงินตามยอดเก่าเข้ามา = ลูกค้าจ่ายออเดอร์นี้จริง
+     *   เงื่อนไข: บิลออเดอร์พร้อมเพย์/โอน · ออเดอร์ยังรอจ่าย (pending/pending) · ยังไม่มีบิลไหนของออเดอร์ completed
+     */
+    public static function isSupersededOrderBillStillPayable(PaymentTransaction $transaction): bool
+    {
+        if ($transaction->type !== 'order_payment' || ! $transaction->order_id) {
+            return false;
+        }
+
+        if (! in_array($transaction->status, ['failed', 'cancelled'], true)
+            || ! in_array($transaction->payment_method, ['promptpay', 'bank_transfer'], true)) {
+            return false;
+        }
+
+        // บิลไพ่ทาโร่ต์มีขั้นปิดบิลของตัวเอง — ไม่กู้อัตโนมัติ (ให้แอดมินดูเหมือนเดิม)
+        $metadata = is_array($transaction->metadata) ? $transaction->metadata : [];
+        if (($metadata['type'] ?? null) === 'tarot_reading') {
+            return false;
+        }
+
+        $order = Order::find($transaction->order_id);
+        if (! $order || ! $order->canRetryPayment()) {
+            return false;
+        }
+
+        return ! PaymentTransaction::where('order_id', $order->id)
+            ->where('status', 'completed')
+            ->exists();
+    }
+
+    /**
+     * 🔁 (2026-12-18) รับเงินที่โอนตามยอดของ QR เก่า → เปิดบิลเดิมกลับเป็นรอจ่าย แล้วตัดบิลตามทางปกติ
+     *   completePayment → completeOrderPayment ตั้งออเดอร์จ่ายแล้ว ตัดสต็อกครั้งเดียว และยกเลิก QR ใหม่ที่ยังค้าง
+     */
+    protected function acceptPaymentForSupersededBill(
+        PaymentTransaction $transaction,
+        UniquePaymentAmount $uniqueAmount,
+        bool $autoConfirm
+    ): bool {
+        $transaction = PaymentTransaction::whereKey($transaction->id)->lockForUpdate()->first() ?? $transaction;
+        if (! static::isSupersededOrderBillStillPayable($transaction)) {
+            return false;
+        }
+
+        $previousStatus = $transaction->status;
+        $transaction->update([
+            'status' => 'pending',
+            'notes' => trim(($transaction->notes ? $transaction->notes.' | ' : '')
+                .'ลูกค้าโอนตามยอดของ QR เดิม - เปิดบิลกลับมารับเงิน (SMS #'.$this->id.')'),
+        ]);
+
+        $this->status = 'matched';
+        $this->matched_transaction_id = $transaction->id;
+        $this->save();
+
+        $uniqueAmount->update(['status' => 'used', 'matched_at' => now()]);
+
+        if ($autoConfirm) {
+            try {
+                app(PaymentService::class)->completePayment($transaction->fresh());
+            } catch (\Exception $e) {
+                \Illuminate\Support\Facades\Log::error('SMS Payment: completePayment ล้มเหลว (QR เดิม)', [
+                    'notification_id' => $this->id,
+                    'transaction_id' => $transaction->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        \Illuminate\Support\Facades\Log::info('SMS Payment: รับเงินตามยอดของ QR เดิม (ออเดอร์ยังรอจ่าย)', [
+            'notification_id' => $this->id,
+            'transaction_id' => $transaction->id,
+            'previous_status' => $previousStatus,
+            'order_id' => $transaction->order_id,
+            'amount' => $this->amount,
+        ]);
+
+        return true;
     }
 
     // =====================================================

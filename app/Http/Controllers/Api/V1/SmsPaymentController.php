@@ -101,11 +101,14 @@ class SmsPaymentController extends Controller
     /**
      * ตรวจสอบว่า device มีสิทธิ์เข้าถึงบิลดูดวงหรือไม่
      *
-     * บิลดูดวงให้ทุก device เห็นได้ เพราะต้องรองรับ auto-approve เมื่อโอนตรงยอด
+     * 🔒 (2026-12-18) บิลดูดวงเป็นของแพลตฟอร์ม — เงินเข้าบัญชีพร้อมเพย์ของแพลตฟอร์มเท่านั้น
+     *   เดิม return true เสมอ = เครื่อง SMS ของร้านค้าใดก็ได้ (คีย์อยู่ในมือร้าน ทดลองใช้ฟรีก็ได้คีย์)
+     *   เห็นบิลดูดวงทุกใบ (ชื่อ/ยอดลูกค้า) และกดอนุมัติ/ปฏิเสธ/ผูก SMS กับบิลของแพลตฟอร์มได้
+     *   ตอนนี้: เฉพาะเครื่องแอดมิน (store_id ว่าง หรือ = ร้าน Platform) — ตรงกับเครื่องที่รับ SMS ของบัญชีแพลตฟอร์ม
      */
     private function deviceCanAccessFortuneReading(SmsCheckerDevice $device): bool
     {
-        return true;
+        return $device->isAdminDevice();
     }
 
     /**
@@ -1161,7 +1164,7 @@ class SmsPaymentController extends Controller
             return response()->json(['success' => false, 'message' => 'Unauthorized'], 401);
         }
 
-        // ⚠️ ใช้ isAdminDevice() ไม่ใช่ deviceCanAccessFortuneReading() (ตัวนั้น return true เสมอ
+        // ⚠️ ใช้ isAdminDevice() (เท่ากับ deviceCanAccessFortuneReading() ตั้งแต่ 2026-12-18 — เดิมตัวนั้น return true เสมอ
         //    เพราะบิลดูดวงต้องให้ทุกเครื่อง auto-approve ได้) — รูปสลิปมีชื่อผู้โอน/เลขบัญชี = PDPA
         //    เครื่องร้านค้า (seller device) ต้องไม่เห็น
         if (! $device->isAdminDevice()) {
