@@ -124,28 +124,30 @@ class RankPromotion extends Model
      */
     public function approve(User $admin, ?string $notes = null): bool
     {
-        $this->status = 'approved';
-        $this->approved_by = $admin->id;
-        $this->approved_at = now();
-        $this->approval_notes = $notes;
+        // (2026-12-18) ทำในธุรกรรมเดียว — เดิมเขียน mlm_members.rank_id ซึ่งไม่มีคอลัมน์นี้ (ไม่มี migration ไหนสร้าง)
+        // ทำให้อนุมัติแล้ว 500 หลังบันทึกสถานะ + ยศผู้ใช้ไปครึ่งทาง · ยศจริงเก็บที่ users.current_rank_id
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($admin, $notes) {
+            $this->status = 'approved';
+            $this->approved_by = $admin->id;
+            $this->approved_at = now();
+            $this->approval_notes = $notes;
 
-        if ($this->save()) {
-            // Update user's rank
+            if (! $this->save()) {
+                return false;
+            }
+
+            // อัปเดตยศของผู้ใช้
             $this->user->current_rank_id = $this->to_rank_id;
             $this->user->rank_updated_at = now();
             $this->user->save();
 
-            // Update MLM member's rank (if exists)
-            $mlmMember = $this->user->mlmMembers()->first();
-            if ($mlmMember) {
-                $mlmMember->rank_id = $this->to_rank_id;
-                $mlmMember->save();
+            // ระบบที่มีคอลัมน์ยศในสมาชิก MLM เท่านั้น
+            if (\Illuminate\Support\Facades\Schema::hasColumn('mlm_members', 'rank_id')) {
+                $this->user->mlmMembers()->limit(1)->update(['rank_id' => $this->to_rank_id]);
             }
 
             return true;
-        }
-
-        return false;
+        });
     }
 
     /**
