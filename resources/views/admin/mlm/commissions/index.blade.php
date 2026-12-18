@@ -132,15 +132,6 @@
         <form method="GET" action="{{ route('admin.mlm.commissions.index') }}"
               style="display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:14px; align-items:end;">
             <div>
-                <label style="{{ $lbl }}">แผน</label>
-                <select name="plan_id" class="tp-input">
-                    <option value="">ทั้งหมด</option>
-                    @foreach($plans as $plan)
-                        <option value="{{ $plan->id }}" @selected((string) request('plan_id') === (string) $plan->id)>{{ $plan->display_name ?? $plan->name }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
                 <label style="{{ $lbl }}">สถานะ</label>
                 <select name="status" class="tp-input">
                     <option value="">ทั้งหมด</option>
@@ -154,6 +145,8 @@
                 <select name="type" class="tp-input">
                     <option value="">ทั้งหมด</option>
                     @foreach($typeMeta as $value => $label)
+                        {{-- ยูนิเลเวลแสดงเสมอ · ประเภทอื่นแสดงเมื่อมีรายการจริง (ไบนารีปิดอยู่) --}}
+                        @continue(! str_starts_with($value, 'unilevel_') && ! in_array($value, $typesInUse ?? [], true) && request('type') !== $value)
                         <option value="{{ $value }}" @selected(request('type') === $value)>{{ $label }}</option>
                     @endforeach
                 </select>

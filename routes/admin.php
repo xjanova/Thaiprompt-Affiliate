@@ -1116,7 +1116,7 @@ Route::prefix('featured-stores')->name('featured-stores.')->group(function () {
 // MLM System Management
 Route::prefix('mlm')->name('mlm.')->group(function () {
     // MLM Plans - ระบบใช้แผนคอมมิชชัน Global บังคับทั้งระบบ
-    // เหลือเพียง index เพื่อแสดงข้อความว่าใช้แผน Global
+    // (2026-12-18) index พาไปหน้าตั้งค่า MLM — หน้าเดิมบรรยาย Binary/10 ระดับ/Placement 4 แบบ ซึ่งไม่ตรงระบบแล้ว · คงชื่อ route ไว้ให้ลิงก์เก่าใช้ได้
     Route::prefix('plans')->name('plans.')->group(function () {
         Route::get('/', [MlmPlanController::class, 'index'])->name('index');
         // Note: ปิดการใช้งาน create, store, edit, update, destroy เพราะใช้แผน Global
@@ -1161,10 +1161,11 @@ Route::prefix('mlm')->name('mlm.')->group(function () {
     });
 
     // MLM Reports & Analytics
+    // (2026-12-18) index พาไปแดชบอร์ด — หน้าศูนย์รายงานเดิมเป็นตัวเลขปลอมฝังในโค้ด · เอา JSON รายงาน 7 ตัวที่ไม่มีหน้าไหนเรียกออก
     Route::prefix('reports')->name('reports.')->group(function () {
         Route::get('/', [MlmReportController::class, 'index'])->name('index');
         Route::get('/dashboard', [MlmReportController::class, 'dashboard'])->name('dashboard');
-        // ตัวดูผังผู้บริหารทั้งระบบบนแดชบอร์ด (JSON)
+        // ตัวดูผังผู้บริหารทั้งระบบ (JSON) — แดชบอร์ด + หน้าผังผู้บริหาร
         Route::get('/management-tree', [MlmReportController::class, 'managementTree'])->name('management-tree');
         Route::get('/management-search', [MlmReportController::class, 'managementSearch'])->name('management-search');
         Route::get('/export-members', [MlmReportController::class, 'exportMembers'])->name('export-members');
@@ -1180,15 +1181,20 @@ Route::prefix('mlm')->name('mlm.')->group(function () {
         // ปุ่มจัดเรียงผัง Unilevel ใหม่ถูกถอดออก — การจัดเรียงใหม่ไม่ตรงกับการวางตำแหน่งตอนสมัคร (ReferralShareService)
     });
 
-    // MLM Genealogy Viewer
+    // MLM Genealogy Viewer (ผังผู้บริโภค PV)
     Route::get('/genealogy', [MlmPlanController::class, 'genealogy'])->name('genealogy.index');
     Route::get('/genealogy/workflow', [MlmPlanController::class, 'genealogyWorkflow'])->name('genealogy.workflow');
+
+    // ผังผู้บริหาร (นักธุรกิจ · ค่าบริหารสายงานจาก GP) — ?member={id} เปิดที่สายของคนนั้น
+    Route::get('/genealogy/management', [MlmReportController::class, 'managementPage'])->name('genealogy.management');
 
     // MLM Bloodline Viewer (ผังสายเลือด - แสดงเส้นทางจาก root ถึงสมาชิก)
     Route::get('/genealogy/bloodline', [MlmPlanController::class, 'bloodline'])->name('genealogy.bloodline');
     Route::get('/genealogy/bloodline/workflow', [MlmPlanController::class, 'bloodlineWorkflow'])->name('genealogy.bloodline.workflow');
 
-    // เครื่องคิดเลขแผนปัจจุบัน: คอม PV ผังผู้บริโภค 5 ชั้น + แบ่งค่า GP (ผังผู้บริหาร)
+    // (2026-12-18) เอาหน้า "ตัวอย่าง Placement" ออก — เป็นกลยุทธ์วาง Binary ทั้งหมด ไม่ตรงระบบที่ใช้อยู่
+
+    // เครื่องคิดเลขคอม PV — อัตราต่อชั้น/เพดานจากค่าตั้งจริง
     Route::get('/calculator', [MlmGlobalSettingController::class, 'calculator'])->name('calculator');
 });
 

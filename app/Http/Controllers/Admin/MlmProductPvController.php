@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\MlmGlobalSetting;
 use App\Models\MlmPlan;
 use App\Models\MlmProductPv;
 use App\Models\Product;
@@ -10,94 +11,122 @@ use Illuminate\Http\Request;
 
 class MlmProductPvController extends Controller
 {
+    /**
+     * รายการ PV สินค้า — ระบบใช้แผนเดียว จึงไม่มีตัวกรองแผนแล้ว
+     * สินค้าที่ถูกลบไปแล้วไม่แสดง (whereHas — จาก PR #2781)
+     */
     public function index(Request $request)
     {
-        // สินค้าที่ถูกลบไปแล้วไม่ต้องแสดง (หน้ารายการอ่าน product->name ตรงๆ)
-        $query = MlmProductPv::with(['product', 'plan'])->whereHas('product');
+        $query = MlmProductPv::with(['product:id,name,sku,price', 'product.images'])->whereHas('product')->latest('id');
 
-        // Filters
-        if ($request->filled('plan_id')) {
-            $query->where('mlm_plan_id', $request->plan_id);
-        }
-
+        // ใช้ filled() — เดิม has() ทำให้กดค้นหาด้วยช่องว่างแล้วได้ where = null → ไม่เจออะไรเลย
         if ($request->filled('search')) {
-            $search = $request->search;
+            $search = trim((string) $request->search);
             $query->whereHas('product', function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                     ->orWhere('sku', 'like', "%{$search}%");
             });
         }
 
-        $productPvs = $query->paginate(50);
-        $plans = MlmPlan::all();
+        $productPvs = $query->paginate(50)->withQueryString();
 
-        return view('admin.mlm.product-pv.index', compact('productPvs', 'plans'));
+        // สถิติทั้งตาราง (เดิมนับเฉพาะหน้าที่แสดงอยู่) — นับเฉพาะแถวที่สินค้ายังอยู่ ให้ตรงกับรายการด้านล่าง
+        $live = fn () => MlmProductPv::query()->whereHas('product');
+        $stats = [
+            'total' => $live()->count(),
+            'avg_pv' => (float) $live()->avg('pv_value'),
+            'global' => $live()->where('use_global_rate', true)->count(),
+            'custom' => $live()->where('use_global_rate', false)->count(),
+        ];
+
+        return view('admin.mlm.product-pv.index', [
+            'productPvs' => $productPvs,
+            'stats' => $stats,
+            'globalRate' => (float) MlmGlobalSetting::get('commission_per_pv', 1),
+        ]);
     }
 
-    public function create()
+    /**
+     * ฟอร์มกำหนด PV — ค้นหาสินค้าที่ยังไม่ได้กำหนด (?q=) แทนการโหลดสินค้าทั้งร้านใส่ dropdown
+     */
+    public function create(Request $request)
     {
-        $products = Product::whereDoesntHave('mlmProductPv')->get();
-        $plans = MlmPlan::active()->get();
+        $q = trim((string) $request->query('q', ''));
 
-        return view('admin.mlm.product-pv.create', compact('products', 'plans'));
+        $products = Product::query()
+            ->whereDoesntHave('mlmProductPv')
+            ->when($q !== '', function ($query) use ($q) {
+                $query->where(function ($w) use ($q) {
+                    $w->where('name', 'like', "%{$q}%")->orWhere('sku', 'like', "%{$q}%");
+                    if (ctype_digit($q)) {
+                        $w->orWhere('id', (int) $q);
+                    }
+                });
+            })
+            ->latest('id')
+            ->limit(30)
+            ->get(['id', 'name', 'sku', 'price']);
+
+        return view('admin.mlm.product-pv.create', [
+            'products' => $products,
+            'q' => $q,
+            'selected' => $request->old('product_id') ? Product::find((int) $request->old('product_id'), ['id', 'name', 'sku', 'price']) : null,
+            'globalRate' => (float) MlmGlobalSetting::get('commission_per_pv', 1),
+            'hasPlan' => $this->planId() !== null,
+        ]);
     }
 
     public function store(Request $request)
     {
-        $validated = $request->validate([
+        $validated = $request->validate($this->rules() + [
             'product_id' => 'required|exists:products,id',
-            'mlm_plan_id' => 'required|exists:mlm_plans,id',
-            'pv_value' => 'required|numeric|min:0',
-            'use_global_rate' => 'boolean',
-            'custom_commission_per_pv' => 'nullable|numeric|min:0',
-            'show_pv_on_product_page' => 'boolean',
-            'show_commission_preview' => 'boolean',
-            'pv_description' => 'nullable|string',
-            'pv_description_th' => 'nullable|string',
+        ], $this->messages() + [
+            'product_id.required' => 'เลือกสินค้าก่อน',
+            'product_id.exists' => 'ไม่พบสินค้านี้',
         ]);
 
-        // Check if already exists
-        $exists = MlmProductPv::where('product_id', $validated['product_id'])
-            ->where('mlm_plan_id', $validated['mlm_plan_id'])
-            ->exists();
-
-        if ($exists) {
-            return back()
-                ->withInput()
-                ->with('error', 'PV configuration already exists for this product and plan');
+        $planId = $this->planId();
+        if ($planId === null) {
+            return back()->withInput()->with('error', 'ยังไม่มีแผนคอมมิชชันในระบบ — ตั้งค่า MLM ก่อน');
         }
 
-        MlmProductPv::create($validated);
+        // สินค้าหนึ่งชิ้นมี PV ได้แถวเดียว (ระบบแผนเดียว) — มีแล้วให้ไปแก้แถวเดิม
+        $existing = MlmProductPv::where('product_id', $validated['product_id'])->first();
+        if ($existing) {
+            return redirect()
+                ->route('admin.mlm.product-pv.edit', $existing)
+                ->with('error', 'สินค้านี้กำหนด PV ไว้แล้ว — แก้ไขที่แถวเดิมได้เลย');
+        }
+
+        MlmProductPv::create($this->payload($request, $validated) + [
+            'product_id' => (int) $validated['product_id'],
+            'mlm_plan_id' => $planId,
+        ]);
 
         return redirect()
             ->route('admin.mlm.product-pv.index')
-            ->with('success', 'Product PV configuration created successfully');
+            ->with('success', 'กำหนด PV สินค้าแล้ว');
     }
 
     public function edit(MlmProductPv $productPv)
     {
-        $productPv->load('product', 'plan');
+        $productPv->load('product:id,name,sku,price');
 
-        return view('admin.mlm.product-pv.edit', compact('productPv'));
+        return view('admin.mlm.product-pv.edit', [
+            'productPv' => $productPv,
+            'globalRate' => (float) MlmGlobalSetting::get('commission_per_pv', 1),
+        ]);
     }
 
     public function update(Request $request, MlmProductPv $productPv)
     {
-        $validated = $request->validate([
-            'pv_value' => 'required|numeric|min:0',
-            'use_global_rate' => 'boolean',
-            'custom_commission_per_pv' => 'nullable|numeric|min:0',
-            'show_pv_on_product_page' => 'boolean',
-            'show_commission_preview' => 'boolean',
-            'pv_description' => 'nullable|string',
-            'pv_description_th' => 'nullable|string',
-        ]);
+        $validated = $request->validate($this->rules(), $this->messages());
 
-        $productPv->update($validated);
+        $productPv->update($this->payload($request, $validated));
 
         return redirect()
             ->route('admin.mlm.product-pv.index')
-            ->with('success', 'Product PV configuration updated successfully');
+            ->with('success', 'บันทึก PV สินค้าแล้ว');
     }
 
     public function destroy(MlmProductPv $productPv)
@@ -106,6 +135,65 @@ class MlmProductPvController extends Controller
 
         return redirect()
             ->route('admin.mlm.product-pv.index')
-            ->with('success', 'Product PV configuration deleted successfully');
+            ->with('success', 'ลบการกำหนด PV แล้ว — สินค้านี้จะใช้ PV จากข้อมูลสินค้าแทน');
+    }
+
+    /**
+     * กติกาตรวจฟอร์ม (ใช้ทั้งเพิ่มและแก้)
+     */
+    private function rules(): array
+    {
+        return [
+            'pv_value' => 'required|numeric|min:0|max:100000000',
+            'use_global_rate' => 'nullable|boolean',
+            'custom_commission_per_pv' => 'nullable|required_if:use_global_rate,0|numeric|min:0|max:100000',
+            'show_pv_on_product_page' => 'nullable|boolean',
+            'show_commission_preview' => 'nullable|boolean',
+            'pv_description' => 'nullable|string|max:2000',
+            'pv_description_th' => 'nullable|string|max:2000',
+        ];
+    }
+
+    private function messages(): array
+    {
+        return [
+            'pv_value.required' => 'กรอกค่า PV',
+            'pv_value.numeric' => 'ค่า PV ต้องเป็นตัวเลข',
+            'pv_value.min' => 'ค่า PV ต้องไม่ติดลบ',
+            'custom_commission_per_pv.required_if' => 'ไม่ใช้อัตรากลาง ต้องกรอกคอมต่อ PV ของสินค้านี้',
+            'custom_commission_per_pv.numeric' => 'คอมต่อ PV ต้องเป็นตัวเลข',
+            'custom_commission_per_pv.min' => 'คอมต่อ PV ต้องไม่ติดลบ',
+        ];
+    }
+
+    /**
+     * ค่าที่บันทึก — ช่องติ๊กใช้ boolean() (ฟอร์มส่ง hidden 0 มาด้วย) ติ๊กออกแล้วต้องบันทึกเป็น false จริง
+     * (เดิมช่องที่ไม่ได้ติ๊กไม่ถูกส่ง → ค่าเดิมค้างอยู่)
+     */
+    private function payload(Request $request, array $validated): array
+    {
+        $useGlobal = $request->boolean('use_global_rate');
+
+        return [
+            'pv_value' => (float) $validated['pv_value'],
+            'use_global_rate' => $useGlobal,
+            'custom_commission_per_pv' => $useGlobal ? null : (float) ($validated['custom_commission_per_pv'] ?? 0),
+            'show_pv_on_product_page' => $request->boolean('show_pv_on_product_page'),
+            'show_commission_preview' => $request->boolean('show_commission_preview'),
+            'pv_description' => $validated['pv_description'] ?? null,
+            'pv_description_th' => $validated['pv_description_th'] ?? null,
+        ];
+    }
+
+    /**
+     * แผนที่ใช้เก็บแถว PV — ลำดับเดียวกับฝั่งผู้ขาย (Seller\ProductController)
+     */
+    private function planId(): ?int
+    {
+        $id = (int) MlmGlobalSetting::get('default_mlm_plan_id', 0)
+            ?: (int) MlmPlan::where('is_default', true)->value('id')
+            ?: (int) MlmPlan::where('is_active', true)->value('id');
+
+        return $id > 0 ? $id : null;
     }
 }
