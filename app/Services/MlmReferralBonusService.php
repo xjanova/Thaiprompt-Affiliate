@@ -185,7 +185,9 @@ class MlmReferralBonusService
      */
     protected function isSponsorInGoodStanding(MlmMember $sponsor): bool
     {
-        if ($sponsor->status !== 'active') {
+        // ระงับ = สถานะ suspended หรือบัญชีผู้ใช้ถูกบล็อก
+        // (สมาชิก inactive ที่แค่ยอด PV ไม่ถึงยังได้ค่าแนะนำตรงตามกติกาเดิม)
+        if ($sponsor->status === 'suspended') {
             return false;
         }
 
