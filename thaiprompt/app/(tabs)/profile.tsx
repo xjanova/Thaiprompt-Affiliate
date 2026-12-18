@@ -697,6 +697,15 @@ export default function ProfileScreen() {
                 openWebsite('/user').catch(() => {});
               }}
             />
+            {/* เมนูใหม่ของสมาชิกบนเว็บ (2026-12-17) — แผนที่ประเทศไทย จองอำเภอ ปักหมุดสำนักงาน แชทกับผู้จัดการเขตอื่น */}
+            <MenuRow
+              icon="map-trifold"
+              title="แผนที่ผู้จัดการเขต"
+              subtitle="จองอำเภอที่ดูแล ปักหมุดสำนักงาน คุยกับผู้จัดการเขตอื่น"
+              onPress={() => {
+                openWebsite('/user/zone-map').catch(() => {});
+              }}
+            />
           </MenuGroup>
 
           <MenuGroup title="ตั้งค่า">

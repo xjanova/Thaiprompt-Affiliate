@@ -4,7 +4,8 @@
  * - หัวน้ำเงินลายกนก: ที่อยู่จัดส่ง · กระดิ่ง · รูปโปรไฟล์ · คำทักทาย (ชื่อฟอนต์มีเชิง)
  * - การ์ดกระเป๋าเงินกระจกขอบทอง: ยอดจริงจาก GET /wallet (โหลดไม่ได้ = บอกให้ลองใหม่ ไม่โชว์ ฿0 ปลอม — PLAY-19)
  *   แตะรูปตาเพื่อซ่อน/แสดงยอด (ไม่บันทึกข้ามการเปิดแอป)
- * - บริการ = ไอคอน 3D ประจำแบรนด์: ตลาดสด · ช้อป · ไรเดอร์ · ร้าน · รถเข็นใกล้ฉัน · กระเป๋าเงิน · ชวนเพื่อน · ดูดวง
+ * - บริการ = ไอคอน 3D ประจำแบรนด์: ตลาดสด · ช้อป · ไลฟ์สด · ไรเดอร์ · ร้าน · รถเข็นใกล้ฉัน · กระเป๋าเงิน · ชวนเพื่อน · ดูดวง
+ *   (ไลฟ์สดยังไม่มีภาพ 3D → ไอคอนเส้นบนวงกลมแดง จนกว่าจะมีภาพชุดแบรนด์)
  * - แบนเนอร์แคมเปญ (placement home) · ร้านเปิดอยู่ใกล้คุณ (เฉพาะคนที่เคยอนุญาตตำแหน่ง/เลือกจังหวัดไว้ — หน้าแรกไม่ขอสิทธิ์เอง)
  * - ร้านที่ติดตาม · เมนูยอดนิยมในตลาดสด
  * - ไม่มีเมนู MLM / คริปโต / ดูคลิปได้เงิน (นโยบาย Google Play)
@@ -82,6 +83,10 @@ interface ServiceTile {
   art: BrandArtName;
   /** ภาพแทน BrandArt (จาก constants/hubArt.ts) */
   image?: ImageSourcePropType;
+  /** ไอคอนเส้นบนวงกลมไล่สีแดง — ใช้กับบริการที่ยังไม่มีภาพ 3D ประจำแบรนด์ (เช่น ไลฟ์สด) */
+  icon?: IconName;
+  /** ป้าย "LIVE" มุมการ์ด */
+  liveBadge?: boolean;
   route: string;
   requiresLogin: boolean;
 }
@@ -130,10 +135,19 @@ const ServiceTileView = ({ tile, onPress }: { tile: ServiceTile; onPress: () => 
       style={({ pressed }) => [styles.tile, { transform: [{ scale: pressed ? 0.95 : 1 }] }]}
     >
       <View style={[styles.tileCard, { backgroundColor: colors.card }, shadowStyle('md', colors.shadowDark)]}>
-        {tile.image ? (
+        {tile.icon ? (
+          <LinearGradient colors={['#FF4D5E', '#D7263D']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.tileIconCircle}>
+            <Icon name={tile.icon} size={30} color="#FFFFFF" />
+          </LinearGradient>
+        ) : tile.image ? (
           <Image source={tile.image} style={styles.tileImage} contentFit="contain" />
         ) : (
           <BrandArt name={tile.art} size={74} style={styles.tileArt} />
+        )}
+        {tile.liveBadge && (
+          <View style={styles.tileLiveBadge}>
+            <Text style={styles.tileLiveText}>LIVE</Text>
+          </View>
         )}
       </View>
       <Text numberOfLines={1} style={[styles.tileLabel, { color: colors.textStrong }]}>
@@ -368,6 +382,16 @@ export default function HomeScreen() {
       [
         taladsodOn && { id: 'taladsod', title: 'ตลาดสด', art: 'basket', route: '/taladsod', requiresLogin: false },
         isFeatureEnabled('SHOPPING_ENABLED') && { id: 'shop', title: 'ช้อปปิ้ง', art: 'bag', route: '/(tabs)/shop', requiresLogin: false },
+        // ไลฟ์สดขายของ — API ต้องล็อกอิน (routes/api_v1/live.php อยู่ใต้ auth:sanctum) · เดิมเข้าได้แค่แถบบนแท็บช้อปตอนมีไลฟ์
+        isFeatureEnabled('SHOPPING_ENABLED') && {
+          id: 'live',
+          title: 'ไลฟ์สด',
+          art: 'bag',
+          icon: 'broadcast',
+          liveBadge: true,
+          route: '/live',
+          requiresLogin: true,
+        },
         isFeatureEnabled('RIDER_ENABLED') && { id: 'rider', title: 'ไรเดอร์', art: 'scooter', route: '/rider', requiresLogin: true },
         isFeatureEnabled('MERCHANT_ENABLED') && isSeller
           ? { id: 'merchant', title: 'ร้านของฉัน', art: 'store', route: merchantRoute, requiresLogin: true }
@@ -995,6 +1019,30 @@ const styles = StyleSheet.create({
     width: 62,
     height: 62,
     marginTop: -8,
+  },
+  tileIconCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: -10,
+  },
+  tileLiveBadge: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 6,
+    backgroundColor: '#D7263D',
+  },
+  tileLiveText: {
+    color: '#FFFFFF',
+    fontSize: 9,
+    lineHeight: 12,
+    fontWeight: '800',
+    letterSpacing: 0.5,
   },
   intentWrap: {
     marginTop: spacing.xxl + 6,
