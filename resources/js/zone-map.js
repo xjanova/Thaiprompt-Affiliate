@@ -143,7 +143,8 @@ function zoneMap(cfg) {
         cfg,
         ready: false,
         loadError: '',
-        me: { id: 0, profile: false, suggested_name: '', suggested_photo: '', unread: 0 },
+        // keyman = คีย์แมนที่แอดมินกำหนด (ผู้จัดการเขตได้) · คนอื่นดูเขต + แชทหาผู้จัดการเขตได้อย่างเดียว
+        me: { id: 0, keyman: !!cfg.keyman, profile: false, suggested_name: '', suggested_photo: '', unread: 0 },
         managers: [],
         claims: {},
         total: 928,
@@ -312,7 +313,10 @@ function zoneMap(cfg) {
             }
 
             // กล่องแชทเปิดไว้ตั้งแต่แรก (ตามแบบ) — โหลดรายการห้องแชท
-            this.openChat().catch(() => {});
+            // ?chat=<user_id> (มาจากการกดแจ้งเตือนข้อความใหม่) → เปิดห้องคุยกับคนนั้นเลย
+            this.openChat()
+                .then(() => this.openChatFromUrl())
+                .catch(() => {});
 
             // ดึงข้อมูลใหม่เป็นรอบ (เฉพาะตอนแท็บเปิดอยู่)
             this._timers.push(setInterval(() => {
@@ -773,6 +777,11 @@ function zoneMap(cfg) {
 
         // ---------------- จอง / ยกเลิก ----------------
         ensureProfile() {
+            if (!this.me.keyman) {
+                // server ปฏิเสธอยู่แล้ว (403) — กันกดแล้วรอเปล่า ๆ
+                notify('เฉพาะคีย์แมนที่บริษัทกำหนดเท่านั้นที่เป็นผู้จัดการเขตได้', 'info');
+                return false;
+            }
             if (this.me.profile) return true;
             this.tab = 'profile';
             notify('กรุณาลงชื่อผู้จัดการเขตก่อน แล้วค่อยจองพื้นที่', 'info');
@@ -1032,7 +1041,7 @@ function zoneMap(cfg) {
 
         // ---------------- แชท ----------------
         async openChat(managerId = null, amp = null) {
-            if (managerId && !this.ensureProfile()) return;
+            // ทุกคนแชทหาผู้จัดการเขตได้ ไม่ต้องลงทะเบียนก่อน (server ตรวจสิทธิ์ผู้รับเอง)
             this.chat.open = true;
             if (managerId) {
                 const m = this.managerById[managerId];
@@ -1040,12 +1049,31 @@ function zoneMap(cfg) {
                 this.chat.amp = amp;
                 this.chat.messages = [];
                 if (amp && M.ampByCode[amp] && !this.chat.draft) {
-                    this.chat.draft = 'สวัสดีครับ/ค่ะ สนใจขอดูแลพื้นที่ อ.' + M.ampByCode[amp].properties.amp_th + ' จ.' + M.ampByCode[amp].properties.pro_th + ' ได้ไหมคะ/ครับ';
+                    const where = 'อ.' + M.ampByCode[amp].properties.amp_th + ' จ.' + M.ampByCode[amp].properties.pro_th;
+                    this.chat.draft = this.me.keyman
+                        ? 'สวัสดีครับ/ค่ะ สนใจขอดูแลพื้นที่ ' + where + ' ได้ไหมคะ/ครับ'
+                        : 'สวัสดีครับ/ค่ะ ขอติดต่อสอบถามเรื่องพื้นที่ ' + where + ' ครับ/ค่ะ';
                 }
                 await this.loadMessages();
             } else {
                 await this.pollThreads();
             }
+        },
+
+        // เปิดห้องแชทตาม ?chat=<user_id> ในลิงก์ (แจ้งเตือนบนเว็บ/แอปพามาที่นี่)
+        openChatFromUrl() {
+            let id = 0;
+            try {
+                id = parseInt(new URLSearchParams(window.location.search).get('chat') || '', 10);
+            } catch (e) {
+                return;
+            }
+            if (!Number.isInteger(id) || id <= 0 || id === this.me.id) return;
+            const t = this.chat.threads.find((x) => x.user_id === id);
+            if (t) this.openThread(t);
+            else if (this.managerById[id]) this.openChat(id);
+            else return;
+            this.$nextTick(() => this.$refs.chatBox?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
         },
 
         openThread(t) {

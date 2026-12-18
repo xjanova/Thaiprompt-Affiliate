@@ -3,6 +3,8 @@
  | ดีไซน์ตามม็อกอัป docs/design/zone-map/zone-map-ui-v2-office.png: เวทีนีออนม่วงเข้ม กระจกเรืองแสง ทอง
  | ทั้งหน้าเป็นธีมมืดเสมอ (ตามแบบ — เหมือนจอบัญชาการ) ทั้งโหมดสว่างและมืดของเว็บ
  | ตัวแผนที่/ตรรกะอยู่ที่ resources/js/zone-map.js (D3 + Alpine) · API อยู่ที่ ZoneMapController
+ | สิทธิ์ (2026-12-18): $isKeyman = คีย์แมนที่แอดมินกำหนด → สมัคร/จอง/ปักหมุดออฟฟิศได้
+ |   คนอื่นเห็นแค่รายละเอียดเขต + ปุ่มแชทหาผู้จัดการเขต (server ปฏิเสธ 403 ด้วย ไม่ใช่แค่ซ่อนปุ่ม)
  --}}
 @extends('layouts.user-nova')
 
@@ -11,6 +13,7 @@
 @php
     $zmCfg = [
         'topoUrl' => $topoUrl,
+        'keyman' => $isKeyman,
         'mapsKey' => $mapsKey,
         'urls' => [
             'data' => route('user.zone-map.data'),
@@ -74,13 +77,19 @@
             <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-200 to-amber-500 text-3xl shadow-[0_0_24px_-2px_rgba(251,191,36,.8)]">🗺️</div>
             <div>
                 <h1 class="bg-gradient-to-r from-white via-fuchsia-100 to-amber-200 bg-clip-text text-2xl font-extrabold tracking-tight text-transparent drop-shadow-[0_0_12px_rgba(232,121,249,.55)] md:text-3xl">แผนที่เขตผู้จัดการสายงาน</h1>
-                <p class="text-sm text-indigo-100/75">จองพื้นที่ดูแล · ปักหมุดออฟฟิศ · บริหารเครือข่าย · ขยายตลาดไทยพร้อม</p>
+                @if ($isKeyman)
+                    <p class="text-sm text-indigo-100/75">จองพื้นที่ดูแล · ปักหมุดออฟฟิศ · บริหารเครือข่าย · ขยายตลาดไทยพร้อม</p>
+                @else
+                    <p class="text-sm text-indigo-100/75">ดูเขตและผู้จัดการเขตทั่วประเทศ · แชทติดต่อผู้จัดการเขตในพื้นที่ที่คุณสนใจ</p>
+                @endif
             </div>
         </div>
         <div class="flex flex-wrap gap-2">
+            @if ($isKeyman)
             <button type="button" @click="openOfficeTab(); $refs.panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' })" class="inline-flex min-h-[48px] items-center gap-2 rounded-xl px-5 {{ $goldBtn }}">
                 <span class="text-lg">🏢</span> ปักหมุดออฟฟิศ
             </button>
+            @endif
             <button type="button" @click="openChat(); $refs.chatBox.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="relative inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-white/10 px-4 font-semibold ring-1 ring-fuchsia-300/40 backdrop-blur transition hover:bg-white/15">
                 <span>💬</span> แชทผู้จัดการเขต
                 <span x-show="me.unread > 0" x-cloak x-text="me.unread" class="absolute -right-2 -top-2 min-w-[1.4rem] rounded-full bg-rose-500 px-1.5 text-center text-xs font-bold leading-6 text-white shadow-[0_0_10px_rgba(244,63,94,.9)]"></span>
@@ -130,9 +139,10 @@
                 <div class="mt-3 grid max-h-[30rem] flex-1 content-start gap-1 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3 xl:max-h-[calc(100vh-30rem)] xl:min-h-[12rem] xl:grid-cols-1">
                     {{-- ข้อความ "ยังไม่มีผู้จัดการเขต" ต้องกินเต็มแถวของ grid --}}
                     <template x-for="m in filteredManagers" :key="m.id">
+                        <div class="flex items-center gap-1 rounded-xl transition"
+                             :class="focusManager === m.id ? 'bg-gradient-to-r from-violet-600/50 to-fuchsia-600/20 ring-1 ring-fuchsia-300/60 shadow-[0_0_18px_-4px_rgba(217,70,239,.8)]' : 'border-b border-white/5'">
                         <button type="button" @click="toggleFocus(m)"
-                                class="group flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition hover:bg-white/5"
-                                :class="focusManager === m.id ? 'bg-gradient-to-r from-violet-600/50 to-fuchsia-600/20 ring-1 ring-fuchsia-300/60 shadow-[0_0_18px_-4px_rgba(217,70,239,.8)]' : 'border-b border-white/5'">
+                                class="group flex min-w-0 flex-1 items-center gap-3 rounded-xl p-2.5 text-left transition hover:bg-white/5">
                             <span class="relative shrink-0">
                                 <img :src="m.photo" alt="" class="h-12 w-12 rounded-full object-cover ring-2" :style="'--tw-ring-color:' + m.color" loading="lazy">
                                 <span x-show="m.office" class="absolute -bottom-1 -right-1 text-xs">🏢</span>
@@ -147,17 +157,30 @@
                             <span class="shrink-0 text-right text-xs text-indigo-100/70">ดูแล<br><b class="text-base text-white" x-text="m.count"></b> อำเภอ</span>
                             <span class="text-indigo-200/50 transition group-hover:translate-x-0.5">›</span>
                         </button>
+                        {{-- แชทหาผู้จัดการเขตคนนี้ (ทุกคนกดได้ · ไม่ใช่ตัวเอง) --}}
+                        <button type="button" x-show="m.id !== me.id" @click="openChat(m.id); $refs.chatBox.scrollIntoView({ behavior: 'smooth', block: 'center' })"
+                                class="mr-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/5 text-lg ring-1 ring-fuchsia-300/30 transition hover:bg-fuchsia-500/20"
+                                :aria-label="'แชทหา ' + m.name" :title="'แชทหา ' + m.name">💬</button>
+                        </div>
                     </template>
                     <div x-show="ready && !filteredManagers.length" x-cloak class="col-span-full px-2 py-8 text-center">
                         <div class="text-4xl">🌟</div>
-                        <p class="mt-2 text-sm text-indigo-100/75">ยังไม่มีผู้จัดการเขต<br>เป็นคนแรกที่จองพื้นที่ได้เลย</p>
+                        @if ($isKeyman)
+                            <p class="mt-2 text-sm text-indigo-100/75">ยังไม่มีผู้จัดการเขต<br>เป็นคนแรกที่จองพื้นที่ได้เลย</p>
+                        @else
+                            <p class="mt-2 text-sm text-indigo-100/75">ยังไม่มีผู้จัดการเขตที่ตรงกับคำค้น</p>
+                        @endif
                     </div>
                 </div>
 
+                @if ($isKeyman)
                 <button type="button" @click="tab = 'profile'; $refs.panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' })"
                         class="mt-3 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl text-base {{ $goldBtn }}">
                     👥 <span x-text="me.profile ? 'แก้ไขโปรไฟล์ของฉัน' : 'สมัครเป็นผู้จัดการเขต'"></span>
                 </button>
+                @else
+                <p class="mt-3 rounded-xl bg-white/5 px-3 py-2 text-center text-xs text-indigo-100/70 ring-1 ring-white/10">กด 💬 เพื่อแชทติดต่อผู้จัดการเขตที่ต้องการ</p>
+                @endif
             </div>
         </aside>
 
@@ -257,8 +280,8 @@
                     <div class="space-y-1.5">
                         <div class="flex items-center gap-2"><span class="w-4 text-center">🏢</span> หมุดออฟฟิศ (สำนักงาน)</div>
                         <div class="flex items-center gap-2"><span class="flex h-4 w-4 items-center justify-center rounded-full bg-fuchsia-500 ring-2 ring-white"></span> หมุดเขตที่จองแล้ว</div>
-                        <div class="flex items-center gap-2"><span class="h-3.5 w-4 rounded-[4px] bg-violet-300/35 ring-1 ring-white/30"></span> เขตว่าง (ยังไม่จอง)</div>
-                        <div class="flex items-center gap-2"><span class="h-3.5 w-4 rounded-[4px] ring-2 ring-amber-300 shadow-[0_0_8px_rgba(251,191,36,.9)]"></span> อำเภอที่กำลังเลือก</div>
+                        <div class="flex items-center gap-2"><span class="h-3.5 w-4 rounded-[4px] bg-violet-300/35 ring-1 ring-white/30"></span> {{ $isKeyman ? 'เขตว่าง (ยังไม่จอง)' : 'ยังไม่มีผู้จัดการเขต' }}</div>
+                        <div class="flex items-center gap-2"><span class="h-3.5 w-4 rounded-[4px] ring-2 ring-amber-300 shadow-[0_0_8px_rgba(251,191,36,.9)]"></span> อำเภอที่กำลังดู</div>
                         <template x-for="m in legend" :key="'lg' + m.id">
                             <div class="flex items-center gap-2"><span class="h-3.5 w-4 shrink-0 rounded-[4px]" :style="'background:' + m.color"></span><span class="truncate" x-text="'พื้นที่ดูแล : ' + m.name"></span></div>
                         </template>
@@ -288,11 +311,13 @@
                     </div>
                 </template>
 
+                @if ($isKeyman)
                 <div class="flex border-b border-white/10 text-sm">
                     <button type="button" @click="tab = 'area'" class="min-h-[46px] flex-1 font-semibold transition" :class="tab === 'area' || tab === 'officeView' ? 'border-b-2 border-amber-300 text-amber-300' : 'text-indigo-100/60 hover:text-white'">📍 พื้นที่</button>
                     <button type="button" @click="tab = 'profile'" class="min-h-[46px] flex-1 font-semibold transition" :class="tab === 'profile' ? 'border-b-2 border-amber-300 text-amber-300' : 'text-indigo-100/60 hover:text-white'">👤 โปรไฟล์</button>
                     <button type="button" @click="openOfficeTab()" class="min-h-[46px] flex-1 font-semibold transition" :class="tab === 'office' ? 'border-b-2 border-amber-300 text-amber-300' : 'text-indigo-100/60 hover:text-white'">🏢 ออฟฟิศ</button>
                 </div>
+                @endif
 
                 {{-- ---- แท็บพื้นที่ ---- --}}
                 <div x-show="tab === 'area'" class="p-4">
@@ -303,22 +328,28 @@
                                 <h2 class="text-2xl font-extrabold text-amber-300 drop-shadow-[0_0_10px_rgba(251,191,36,.5)]" x-text="'อ.' + selectedInfo.name"></h2>
                             </div>
                             <template x-if="!selectedInfo.owner">
-                                <div class="flex items-center gap-2 rounded-xl bg-emerald-500/15 px-3 py-2 text-sm font-semibold text-emerald-300 ring-1 ring-emerald-400/40">✅ สถานะ: ว่าง พร้อมให้จอง</div>
+                                @if ($isKeyman)
+                                    <div class="flex items-center gap-2 rounded-xl bg-emerald-500/15 px-3 py-2 text-sm font-semibold text-emerald-300 ring-1 ring-emerald-400/40">✅ สถานะ: ว่าง พร้อมให้จอง</div>
+                                @else
+                                    <div class="rounded-xl bg-white/5 px-3 py-2 text-sm text-indigo-100/80 ring-1 ring-white/10">ยังไม่มีผู้จัดการเขตดูแลอำเภอนี้ — แชทหาผู้จัดการเขตในรายชื่อเพื่อสอบถามได้</div>
+                                @endif
                             </template>
                             <template x-if="selectedInfo.owner">
                                 <div class="flex items-center gap-3 rounded-xl bg-violet-500/15 px-3 py-2 ring-1 ring-violet-300/40">
                                     <img :src="selectedInfo.owner.photo" alt="" class="h-10 w-10 rounded-full object-cover ring-2" :style="'--tw-ring-color:' + selectedInfo.owner.color">
                                     <div class="text-sm">
-                                        <div class="font-semibold" x-text="selectedInfo.mine ? 'คุณดูแลพื้นที่นี้' : 'จองแล้วโดย'"></div>
+                                        <div class="font-semibold" x-text="selectedInfo.mine ? 'คุณดูแลพื้นที่นี้' : '{{ $isKeyman ? 'จองแล้วโดย' : 'ผู้จัดการเขต' }}'"></div>
                                         <div x-show="!selectedInfo.mine" class="text-indigo-100/80" x-text="selectedInfo.owner.name"></div>
                                     </div>
                                 </div>
                             </template>
 
                             <div class="grid gap-2">
+                                @if ($isKeyman)
                                 <button type="button" x-show="!selectedInfo.owner" @click="claimSelected()" :disabled="busy" class="min-h-[50px] rounded-xl {{ $goldBtn }} disabled:opacity-60">📅 จองพื้นที่นี้</button>
                                 <button type="button" x-show="selectedInfo.mine" @click="releaseSelected()" :disabled="busy" class="min-h-[50px] rounded-xl bg-rose-500/10 font-bold text-rose-300 ring-1 ring-rose-400/50 transition hover:bg-rose-500/20 disabled:opacity-60">✖ ยกเลิกการจอง</button>
-                                <button type="button" x-show="selectedInfo.owner && !selectedInfo.mine" @click="openChat(selectedInfo.owner.id, selectedInfo.code); $refs.chatBox.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[50px] rounded-xl {{ $violetBtn }}">💬 แชทหาเจ้าของพื้นที่</button>
+                                @endif
+                                <button type="button" x-show="selectedInfo.owner && !selectedInfo.mine" @click="openChat(selectedInfo.owner.id, selectedInfo.code); $refs.chatBox.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[50px] rounded-xl {{ $violetBtn }}">💬 {{ $isKeyman ? 'แชทหาเจ้าของพื้นที่' : 'แชทหาผู้จัดการเขต' }}</button>
                             </div>
                         </div>
                     </template>
@@ -332,17 +363,26 @@
                             <div class="grid grid-cols-3 gap-2 text-center">
                                 <div class="rounded-xl bg-white/5 p-2 ring-1 ring-white/10"><div class="text-xl font-bold" x-text="provinceInfo.count"></div><div class="text-xs text-indigo-100/70">อำเภอ</div></div>
                                 <div class="rounded-xl bg-emerald-500/10 p-2 ring-1 ring-emerald-400/30"><div class="text-xl font-bold text-emerald-300" x-text="provinceInfo.free"></div><div class="text-xs text-indigo-100/70">ว่าง</div></div>
+                                @if ($isKeyman)
                                 <div class="rounded-xl bg-fuchsia-500/10 p-2 ring-1 ring-fuchsia-400/30"><div class="text-xl font-bold text-fuchsia-300" x-text="provinceInfo.mine"></div><div class="text-xs text-indigo-100/70">ของฉัน</div></div>
+                                @else
+                                <div class="rounded-xl bg-fuchsia-500/10 p-2 ring-1 ring-fuchsia-400/30"><div class="text-xl font-bold text-fuchsia-300" x-text="provinceInfo.count - provinceInfo.free"></div><div class="text-xs text-indigo-100/70">มีผู้ดูแล</div></div>
+                                @endif
                             </div>
+                            @if ($isKeyman)
                             <p class="text-sm text-indigo-100/70">คลิกอำเภอบนแผนที่เพื่อดูรายละเอียดและจอง</p>
                             <button type="button" x-show="provinceInfo.free > 0" @click="claimProvince()" :disabled="busy" class="min-h-[46px] w-full rounded-xl {{ $goldBtn }} disabled:opacity-60">จองอำเภอที่ว่างทั้งจังหวัด</button>
                             <button type="button" x-show="provinceInfo.mine > 0" @click="releaseProvince()" :disabled="busy" class="min-h-[46px] w-full rounded-xl font-semibold text-rose-300 ring-1 ring-rose-400/50 transition hover:bg-rose-500/10 disabled:opacity-60">ยกเลิกพื้นที่ของฉันในจังหวัดนี้</button>
+                            @else
+                            <p class="text-sm text-indigo-100/70">คลิกอำเภอบนแผนที่เพื่อดูผู้จัดการเขตที่ดูแล แล้วกดแชทติดต่อได้เลย</p>
+                            @endif
                         </div>
                     </template>
 
                     <template x-if="!selectedInfo && !provinceInfo">
                         <div class="space-y-3 text-sm text-indigo-100/85">
                             <div class="text-4xl drop-shadow-[0_0_10px_rgba(192,132,252,.8)]">🧭</div>
+                            @if ($isKeyman)
                             <p class="text-base font-bold text-white">เลือกพื้นที่ที่อยากดูแล</p>
                             <ol class="list-inside list-decimal space-y-1">
                                 <li>คลิกภาคบนแผนที่เพื่อซูมเข้า</li>
@@ -350,6 +390,15 @@
                                 <li>คลิกอำเภอแล้วกด <b class="text-amber-300">จองพื้นที่นี้</b></li>
                             </ol>
                             <p x-show="me.profile" class="rounded-xl bg-fuchsia-500/10 px-3 py-2 ring-1 ring-fuchsia-400/30">ตอนนี้คุณดูแล <b x-text="myCount"></b> อำเภอ (สูงสุด <span x-text="maxClaims"></span>)</p>
+                            @else
+                            <p class="text-base font-bold text-white">ติดต่อผู้จัดการเขต</p>
+                            <ol class="list-inside list-decimal space-y-1">
+                                <li>คลิกภาคบนแผนที่เพื่อซูมเข้า</li>
+                                <li>คลิกจังหวัด แล้วคลิกอำเภอที่สนใจ</li>
+                                <li>ดูว่าใครเป็นผู้จัดการเขต แล้วกด <b class="text-amber-300">💬 แชทหาผู้จัดการเขต</b></li>
+                            </ol>
+                            <p class="rounded-xl bg-fuchsia-500/10 px-3 py-2 ring-1 ring-fuchsia-400/30">หรือกด 💬 ข้างชื่อผู้จัดการเขตในรายชื่อได้เลย — ผู้จัดการเขตจะได้รับแจ้งเตือนทั้งในแอปและบนเว็บ</p>
+                            @endif
                         </div>
                     </template>
                 </div>
@@ -376,6 +425,7 @@
                     </template>
                 </div>
 
+                @if ($isKeyman)
                 {{-- ---- แท็บโปรไฟล์ ---- --}}
                 <div x-show="tab === 'profile'" x-cloak class="space-y-4 p-4">
                     <p x-show="!me.profile" class="rounded-xl bg-amber-400/10 px-3 py-2 text-sm text-amber-200 ring-1 ring-amber-300/40">ลงชื่อและรูปของคุณก่อน แล้วจึงจองพื้นที่ได้</p>
@@ -448,6 +498,7 @@
                     </div>
                     <p class="text-xs text-indigo-100/60">🔄 ย้ายออฟฟิศ: ลากหมุดหรือค้นหาที่ใหม่ แล้วกดบันทึกอีกครั้ง</p>
                 </div>
+                @endif
             </div>
 
             {{-- ---- แชทผู้จัดการเขต ---- --}}
@@ -471,11 +522,11 @@
                         <template x-for="t in chat.threads" :key="t.user_id">
                             <button type="button" @click="openThread(t)" class="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-white/5">
                                 <img :src="t.photo" alt="" class="h-10 w-10 rounded-full object-cover ring-2" :style="'--tw-ring-color:' + t.color">
-                                <span class="min-w-0 flex-1"><span class="block font-semibold" x-text="t.name"></span><span class="block truncate text-xs text-indigo-100/60" x-text="t.last"></span></span>
+                                <span class="min-w-0 flex-1"><span class="flex items-center gap-1.5 font-semibold"><span class="truncate" x-text="t.name"></span><span x-show="!t.manager" class="shrink-0 rounded-full bg-white/10 px-1.5 text-[10px] font-normal text-indigo-100/70">สมาชิก</span></span><span class="block truncate text-xs text-indigo-100/60" x-text="t.last"></span></span>
                                 <span x-show="t.unread" class="rounded-full bg-rose-500 px-2 text-xs font-bold leading-5 text-white" x-text="t.unread"></span>
                             </button>
                         </template>
-                        <p x-show="!chat.threads.length" class="px-4 py-6 text-center text-sm text-indigo-100/60">ยังไม่มีแชท — กดปุ่ม "แชทหาเจ้าของพื้นที่" บนการ์ดอำเภอเพื่อเริ่มคุย</p>
+                        <p x-show="!chat.threads.length" class="px-4 py-6 text-center text-sm text-indigo-100/60">ยังไม่มีแชท — กด 💬 ข้างชื่อผู้จัดการเขต หรือปุ่มแชทบนการ์ดอำเภอเพื่อเริ่มคุย</p>
                     </div>
 
                     {{-- ห้องแชท --}}
@@ -491,7 +542,7 @@
                                     </div>
                                 </div>
                             </template>
-                            <p x-show="!chat.loading && !chat.messages.length" class="py-6 text-center text-sm text-indigo-100/60">เริ่มคุยได้เลย เช่น ขอแบ่งพื้นที่หรือนัดคุยงาน</p>
+                            <p x-show="!chat.loading && !chat.messages.length" class="py-6 text-center text-sm text-indigo-100/60">{{ $isKeyman ? 'เริ่มคุยได้เลย เช่น ขอแบ่งพื้นที่หรือนัดคุยงาน' : 'เริ่มคุยได้เลย เช่น สอบถามสินค้า สมัครสมาชิก หรือนัดพบ' }}</p>
                         </div>
                         <form @submit.prevent="sendChat()" class="flex items-end gap-2 border-t border-white/10 p-2">
                             <textarea x-model="chat.draft" rows="2" maxlength="1000" placeholder="พิมพ์ข้อความ…" @keydown.enter="if (!$event.shiftKey) { $event.preventDefault(); sendChat(); }"

@@ -2,11 +2,14 @@
 
 namespace App\Services;
 
+use App\Models\Setting;
 use App\Models\User;
 use App\Models\ZoneClaim;
 use App\Models\ZoneManagerProfile;
 use App\Models\ZoneMessage;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * แผนที่เขตผู้จัดการสายงาน (เจ้าของสั่ง 2026-12-17)
@@ -39,6 +42,32 @@ class ZoneMapService
 
     /** @var array<string, array{0: string, 1: string, 2: string, 3: string}>|null */
     private ?array $index = null;
+
+    /** @var array<int, int>|null ไอดีคีย์แมน (แคชต่อคำขอ) */
+    private ?array $keymen = null;
+
+    /**
+     * ไอดีผู้ใช้ที่เป็นคีย์แมน — แอดมินกำหนดที่หน้าแบ่ง GP (Setting gp_split.keymen_user_ids)
+     *
+     * เจ้าของสั่ง 2026-12-18: เฉพาะคีย์แมนที่กำหนดเท่านั้นที่เป็นผู้จัดการเขต (สมัคร/จองพื้นที่/ปักหมุดออฟฟิศ)
+     * คนอื่นเห็นแค่รายละเอียดเขต + แชทติดต่อผู้จัดการเขต
+     *
+     * @return array<int, int>
+     */
+    public function keymanIds(): array
+    {
+        return $this->keymen ??= GpSplitService::normalizeUserIds(Setting::get(GpSplitService::KEY_KEYMEN_USER_IDS, []));
+    }
+
+    /**
+     * ผู้ใช้คนนี้เป็นคีย์แมนที่แอดมินกำหนดไว้หรือไม่
+     */
+    public function isKeyman(User|int $user): bool
+    {
+        $id = $user instanceof User ? (int) $user->id : $user;
+
+        return $id > 0 && in_array($id, $this->keymanIds(), true);
+    }
 
     /**
      * ดัชนีอำเภอ: amp_code => [ชื่ออำเภอ, รหัสจังหวัด, ชื่อจังหวัด, ภาค]
@@ -78,17 +107,26 @@ class ZoneMapService
      */
     public function mapPayload(User $me): array
     {
-        $claims = ZoneClaim::query()->get(['user_id', 'amp_code']);
+        // แสดงเฉพาะเขต/โปรไฟล์ของคีย์แมนที่กำหนดอยู่ตอนนี้ (ถูกถอดจากคีย์แมน = หายจากแผนที่ ข้อมูลยังอยู่)
+        $keymen = $this->keymanIds();
+        $isKeyman = $this->isKeyman($me);
+
+        $claims = $keymen === []
+            ? collect()
+            : ZoneClaim::query()->whereIn('user_id', $keymen)->get(['user_id', 'amp_code']);
         $countByUser = $claims->countBy('user_id');
 
-        $profiles = ZoneManagerProfile::query()
-            ->with('user')
-            ->where(function ($q) use ($countByUser, $me) {
-                $q->whereIn('user_id', $countByUser->keys()->all())
-                    ->orWhereNotNull('office_lat')
-                    ->orWhere('user_id', $me->id);
-            })
-            ->get();
+        $profiles = $keymen === []
+            ? collect()
+            : ZoneManagerProfile::query()
+                ->with('user')
+                ->whereIn('user_id', $keymen)
+                ->where(function ($q) use ($countByUser, $me) {
+                    $q->whereIn('user_id', $countByUser->keys()->all())
+                        ->orWhereNotNull('office_lat')
+                        ->orWhere('user_id', $me->id);
+                })
+                ->get();
 
         // ชื่อจังหวัดที่แต่ละคนดูแล (เรียงตามจำนวนอำเภอ)
         $index = $this->amphoeIndex();
@@ -110,7 +148,8 @@ class ZoneMapService
         return [
             'me' => [
                 'id' => $me->id,
-                'profile' => $profiles->firstWhere('user_id', $me->id) ? true : false,
+                'keyman' => $isKeyman,
+                'profile' => $isKeyman && $profiles->firstWhere('user_id', $me->id) ? true : false,
                 'suggested_name' => (string) $me->name,
                 'suggested_photo' => (string) ($me->profile_picture_url ?? ''),
                 'unread' => $this->unreadCount($me),
@@ -160,6 +199,11 @@ class ZoneMapService
         $index = $this->amphoeIndex();
         $codes = array_values(array_unique(array_filter($codes, fn ($c) => is_string($c) && isset($index[$c]))));
 
+        // ด่านสุดท้าย: จองได้เฉพาะคีย์แมนที่กำหนด (ผู้เรียกควรเช็คก่อนแล้ว)
+        if (! $this->isKeyman($user)) {
+            return ['claimed' => [], 'taken' => [], 'limited' => $codes];
+        }
+
         return DB::transaction(function () use ($user, $codes, $index) {
             // เรียงคิวคำสั่งของคนเดียวกัน (กดซ้ำ / เปิดหลายแท็บ) — โปรไฟล์ต้องมีก่อนจองเสมอ
             ZoneManagerProfile::query()->where('user_id', $user->id)->lockForUpdate()->firstOrFail();
@@ -171,6 +215,12 @@ class ZoneMapService
             $wanted = array_slice($wanted, 0, $room);
 
             if ($wanted !== []) {
+                // อำเภอที่ค้างอยู่กับคนที่ไม่ใช่คีย์แมนแล้ว (จองไว้ก่อนจำกัดสิทธิ์ / ถูกถอดจากคีย์แมน)
+                // ไม่แสดงบนแผนที่ → ปล่อยให้คีย์แมนที่จองตอนนี้ได้ไป แทนที่จะขึ้นว่า "มีผู้จองแล้ว" ทั้งที่ดูว่างอยู่
+                ZoneClaim::query()->whereIn('amp_code', $wanted)
+                    ->whereNotIn('user_id', $this->keymanIds())
+                    ->delete();
+
                 $now = now();
                 // insertOrIgnore: อำเภอที่คนอื่นจองไปก่อน (unique amp_code) จะถูกข้าม ไม่ล้มทั้งชุด
                 ZoneClaim::query()->insertOrIgnore(array_map(fn ($c) => [
@@ -214,6 +264,79 @@ class ZoneMapService
     }
 
     /**
+     * ส่งข้อความหาอีกคนได้หรือไม่
+     *
+     * - ทุกคนทักผู้จัดการเขตได้ (ผู้รับ = คีย์แมนที่ลงทะเบียนผู้จัดการเขตแล้ว)
+     * - คีย์แมนตอบกลับคนที่เคยทักมาหาตัวเองได้ (คนทั่วไปไม่มีโปรไฟล์ผู้จัดการเขต)
+     * - คนทั่วไปทักกันเองไม่ได้ (หน้านี้ไม่ใช่ห้องแชทสาธารณะ)
+     *
+     * @return string|null null = ส่งได้ · ข้อความ = เหตุผลที่ส่งไม่ได้ (ภาษาไทย)
+     */
+    public function chatDeniedReason(User $me, int $otherId): ?string
+    {
+        if ($otherId === (int) $me->id) {
+            return 'ส่งข้อความหาตัวเองไม่ได้';
+        }
+
+        if ($this->isKeyman($otherId) && ZoneManagerProfile::query()->where('user_id', $otherId)->exists()) {
+            return null;
+        }
+
+        if ($this->isKeyman($me) && ZoneMessage::query()->where('sender_id', $otherId)->where('recipient_id', $me->id)->exists()) {
+            return null;
+        }
+
+        return 'ส่งข้อความได้เฉพาะผู้จัดการเขต';
+    }
+
+    /**
+     * ชื่อที่ใช้แสดงของผู้ใช้ในแชท (ผู้จัดการเขตใช้ชื่อบนแผนที่ · คนทั่วไปใช้ชื่อบัญชี)
+     */
+    public function chatName(User $user): string
+    {
+        $profile = $this->isKeyman($user) ? ZoneManagerProfile::query()->where('user_id', $user->id)->value('display_name') : null;
+
+        return (string) ($profile ?: $user->name ?: 'สมาชิก');
+    }
+
+    /**
+     * แจ้งผู้รับว่ามีข้อความใหม่ — กระดิ่งบนเว็บ + กล่องแจ้งเตือนในแอป + push มือถือ
+     * (NotificationService ส่งต่อเข้าแอปเอง · ไม่ใช้ LINE push เพราะโควต้า 300/เดือน)
+     *
+     * ข้อความรัว ๆ จากคนเดิมแจ้งครั้งเดียวต่อ 1 นาที กันมือถือเด้งไม่หยุด
+     */
+    public function notifyNewMessage(ZoneMessage $message, User $sender, User $recipient): void
+    {
+        try {
+            if (! Cache::add('zone_chat_notify:'.$recipient->id.':'.$sender->id, 1, 60)) {
+                return;
+            }
+        } catch (\Throwable $e) {
+            // cache ใช้ไม่ได้ → แจ้งทุกข้อความ ดีกว่าไม่แจ้งเลย
+        }
+
+        try {
+            app(NotificationService::class)->create(
+                $recipient,
+                'zone_chat',
+                '💬 ข้อความใหม่จาก '.$this->chatName($sender),
+                mb_substr($message->body, 0, 120),
+                ['sender_id' => $sender->id, 'message_id' => $message->id, 'amp_code' => $message->amp_code],
+                route('user.zone-map.index', ['chat' => $sender->id]),
+                'เปิดแชท',
+                'normal',
+                false,
+                false,
+                '💬',
+                'purple',
+            );
+        } catch (\Throwable $e) {
+            // แจ้งเตือนล้มต้องไม่ทำให้ข้อความหาย — ข้อความบันทึกแล้ว ผู้รับยังเห็นตัวเลขยังไม่อ่านในหน้าแชท
+            Log::warning('ZoneMap: notify new chat message failed', ['message_id' => $message->id, 'error' => $e->getMessage()]);
+        }
+    }
+
+    /**
      * จำนวนข้อความที่ยังไม่อ่าน
      */
     public function unreadCount(User $user): int
@@ -250,14 +373,20 @@ class ZoneMapService
             }
         }
 
+        // ผู้จัดการเขต (คีย์แมน) ใช้ชื่อ/รูปบนแผนที่ · คนทั่วไปที่ทักมาใช้ชื่อ/รูปบัญชี
+        $keymen = $this->keymanIds();
         $profiles = ZoneManagerProfile::query()->with('user')
-            ->whereIn('user_id', array_keys($rows))->get()->keyBy('user_id');
+            ->whereIn('user_id', array_values(array_intersect(array_keys($rows), $keymen)))->get()->keyBy('user_id');
+        $users = User::query()->whereIn('id', array_keys($rows))->get()->keyBy('id');
 
-        return array_values(array_map(function ($r) use ($profiles) {
+        return array_values(array_map(function ($r) use ($profiles, $users) {
             $p = $profiles[$r['user_id']] ?? null;
-            $r['name'] = $p?->display_name ?? 'ผู้ใช้';
-            $r['photo'] = $p?->photoUrl() ?? '';
+            $u = $users[$r['user_id']] ?? null;
+            $r['name'] = $p?->display_name ?? ($u?->name ?: 'สมาชิก');
+            $r['photo'] = $p?->photoUrl() ?? (string) ($u?->profile_picture_url ?? '');
             $r['color'] = $p?->color ?: self::defaultColor($r['user_id']);
+            // คีย์แมนเห็นว่าใครเป็นผู้จัดการเขต ใครเป็นสมาชิกที่ทักมาติดต่อ
+            $r['manager'] = $p !== null;
 
             return $r;
         }, $rows));
