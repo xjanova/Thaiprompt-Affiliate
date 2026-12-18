@@ -1205,10 +1205,8 @@ Route::prefix('mlm')->name('mlm.')->group(function () {
 
     // (2026-12-18) เอาหน้า "ตัวอย่าง Placement" ออก — เป็นกลยุทธ์วาง Binary ทั้งหมด ไม่ตรงระบบที่ใช้อยู่
 
-    // MLM Smart Calculator
-    Route::get('/calculator', function () {
-        return view('admin.mlm.calculator');
-    })->name('calculator');
+    // เครื่องคิดเลขคอม PV — อัตราต่อชั้น/เพดานจากค่าตั้งจริง
+    Route::get('/calculator', [MlmGlobalSettingController::class, 'calculator'])->name('calculator');
 });
 
 // Icon Management

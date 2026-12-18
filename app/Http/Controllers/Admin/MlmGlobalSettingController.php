@@ -25,7 +25,18 @@ class MlmGlobalSettingController extends Controller
         // Calculate current commission percentage for overpay warning
         $currentCommissionPercentage = $this->calculateTotalCommissionPercentage();
 
-        return view('admin.mlm.settings.index', compact('settings', 'currentCommissionPercentage'));
+        // (2026-12-18) ส่งค่าตั้งจริงมากับหน้า — เดิมหน้าโหลดผ่าน AJAX ทีหลัง ถ้ากดบันทึกก่อนโหลดเสร็จ
+        // ค่าเริ่มต้นในหน้า (เช่น binary_enabled = true) จะถูกเขียนทับของจริง
+        $initial = MlmGlobalSetting::getAll();
+
+        return view('admin.mlm.settings.index', [
+            'settings' => $settings,
+            'currentCommissionPercentage' => $currentCommissionPercentage,
+            'initial' => $initial,
+            'binaryOn' => filter_var($initial['binary_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN),
+            'maxCommissionPercentage' => (float) ($initial['max_commission_percentage'] ?? 40),
+            'consumerLevels' => \App\Services\ConsumerTreeReadService::MAX_LEVELS,
+        ]);
     }
 
     public function update(Request $request)
@@ -115,7 +126,38 @@ class MlmGlobalSettingController extends Controller
     }
 
     /**
-     * Preview commission calculation
+     * เครื่องคิดเลขคอม PV (ผังผู้บริโภค) — ส่งอัตราต่อชั้น/เพดานจากค่าตั้งจริงไปให้หน้า
+     *
+     * @return \Illuminate\View\View
+     */
+    public function calculator()
+    {
+        $raw = MlmGlobalSetting::get('unilevel_levels', []);
+        if (is_string($raw)) {
+            $raw = json_decode($raw, true) ?: [];
+        }
+
+        // อัตราคอมต่อชั้นตามที่ตั้งไว้ (เรียงตามชั้น)
+        $levels = collect(is_array($raw) ? $raw : [])
+            ->filter(fn ($r) => is_array($r) && isset($r['level']))
+            ->map(fn ($r) => ['level' => (int) $r['level'], 'percentage' => (float) ($r['percentage'] ?? 0)])
+            ->filter(fn ($r) => $r['level'] >= 1)
+            ->sortBy('level')
+            ->values()
+            ->all();
+
+        return view('admin.mlm.calculator', [
+            'levels' => $levels,
+            'pvRate' => (float) MlmGlobalSetting::get('global_pv_rate', 1),
+            'commissionPerPv' => (float) MlmGlobalSetting::get('commission_per_pv', 1),
+            'maxPercent' => (float) MlmGlobalSetting::get('max_commission_percentage', 40),
+            'maxPerLevel' => MlmGlobalSetting::positiveCap('unilevel_max_commission_per_level'),
+            'binaryEnabled' => filter_var(MlmGlobalSetting::get('binary_enabled', false), FILTER_VALIDATE_BOOLEAN),
+        ]);
+    }
+
+    /**
+     * คำนวณคอมตัวอย่างจากยอดขาย (หน้าเครื่องคิดเลข)
      */
     public function previewCalculation(Request $request)
     {
@@ -132,6 +174,10 @@ class MlmGlobalSettingController extends Controller
         $pvRate = $validated['pv_rate'] ?? MlmGlobalSetting::get('global_pv_rate', 1);
         $memberDepth = $validated['member_depth'] ?? 10;
         $binaryPairs = $validated['binary_pairs'] ?? 0;
+        // ปิดไบนารีอยู่ = ไม่มีคอมคู่ แม้มีคนส่งค่ามา
+        if (! filter_var(MlmGlobalSetting::get('binary_enabled', false), FILTER_VALIDATE_BOOLEAN)) {
+            $binaryPairs = 0;
+        }
         $useConstraints = $validated['use_constraints'] ?? true;
         $checkOverpay = $validated['check_overpay'] ?? true;
 
@@ -173,7 +219,7 @@ class MlmGlobalSettingController extends Controller
                 // Apply level constraint
                 if ($useConstraints && $maxPerLevel !== null && $commission > $maxPerLevel) {
                     $commission = $maxPerLevel;
-                    $constraintUsed = "Max/Level: ฿{$maxPerLevel}";
+                    $constraintUsed = 'เพดานต่อชั้น ฿'.number_format((float) $maxPerLevel, 2);
                     $constraintsApplied++;
                 }
 
@@ -184,7 +230,7 @@ class MlmGlobalSettingController extends Controller
                 ];
 
                 $breakdown[] = [
-                    'label' => "Unilevel Level {$levelNum}",
+                    'label' => "ชั้น {$levelNum}",
                     'percentage' => $percentage,
                     'amount_before_constraint' => $originalCommission,
                     'constraint_used' => $constraintUsed,
@@ -206,20 +252,20 @@ class MlmGlobalSettingController extends Controller
             if ($maxPairsPerDay && $actualPairs > $maxPairsPerDay) {
                 $actualPairs = $maxPairsPerDay;
                 $binaryCommission = $actualPairs * $binaryPairCommission;
-                $binaryConstraintUsed = "Max Pairs/Day: {$maxPairsPerDay}";
+                $binaryConstraintUsed = "จับคู่ได้สูงสุด {$maxPairsPerDay} คู่/วัน";
                 $constraintsApplied++;
             }
 
             if ($maxPerDay && $binaryCommission > $maxPerDay) {
                 $binaryCommission = $maxPerDay;
-                $binaryConstraintUsed = "Max/Day: ฿{$maxPerDay}";
+                $binaryConstraintUsed = 'เพดานต่อวัน ฿'.number_format((float) $maxPerDay, 2);
                 $constraintsApplied++;
             }
         }
 
         if ($binaryCommission > 0) {
             $breakdown[] = [
-                'label' => "Binary Commission ({$actualPairs} pairs)",
+                'label' => "ไบนารี ({$actualPairs} คู่)",
                 'percentage' => $binaryMatchPercentage,
                 'amount_before_constraint' => $originalBinaryCommission,
                 'constraint_used' => $binaryConstraintUsed,
@@ -289,20 +335,8 @@ class MlmGlobalSettingController extends Controller
             'volume_retention_grace_days' => 'nullable|integer|min:0|max:90',
         ]);
 
-        // อัพเดทการตั้งค่า 3 ระบบหลัก
-        // ใช้ key ที่ MlmBinaryService อ่านจริง: auto_placement_strategy / auto_placement_enabled
-        $strategy = $validated['auto_placement_type'] === 'left_to_right'
-            ? 'left_first'
-            : $validated['auto_placement_type'];
-        MlmGlobalSetting::set('auto_placement_strategy', $strategy);
-        MlmGlobalSetting::set('auto_placement_enabled', $validated['auto_placement']);
-        MlmGlobalSetting::set('binary_enabled', $validated['binary_enabled']);
-        MlmGlobalSetting::set('unilevel_enabled', $validated['unilevel_enabled']);
-
-        // อัพเดท Genealogy (ผังสายเลือด) enabled
-        if (isset($validated['genealogy_enabled'])) {
-            MlmGlobalSetting::set('genealogy_enabled', $validated['genealogy_enabled']);
-        }
+        // (2026-12-18) ตรวจทุกอย่างให้ผ่านก่อน แล้วค่อยเขียน — เดิมเขียนสวิตช์ไบนารี/ยูนิเลเวลไปก่อน
+        // แล้วค่อยตอบ 422 ทำให้หน้าบอก "บันทึกไม่สำเร็จ" ทั้งที่สวิตช์ถูกเปลี่ยนไปแล้ว
 
         // ⚠️ Smart Overpay Protection: ตรวจสอบ commission_per_pv ก่อนบันทึก
         if (isset($validated['commission_per_pv'])) {
@@ -342,6 +376,37 @@ class MlmGlobalSettingController extends Controller
                     'validation' => $levelResult,
                 ], 422);
             }
+        }
+
+        try {
+            return $this->writePlacementSettings($validated, $parsedLevels);
+        } catch (\InvalidArgumentException $e) {
+            // MlmGlobalSetting::set ปฏิเสธค่าสำคัญที่ผิด (เช่น อัตรา PV ต่ำเกิน) — ตอบเป็นข้อความไทยแทน 500
+            return response()->json(['success' => false, 'error' => $e->getMessage()], 422);
+        }
+    }
+
+    /**
+     * เขียนค่าตั้ง MLM หลังตรวจผ่านแล้ว (แยกจาก updatePlacement ให้ตรวจครบก่อนเขียนเสมอ)
+     *
+     * @param  array  $validated  ค่าที่ผ่าน validation แล้ว
+     * @param  array|null  $parsedLevels  อัตราต่อชั้น [{level, percentage}] หรือ null ถ้าไม่ได้ส่งมา
+     */
+    private function writePlacementSettings(array $validated, ?array $parsedLevels): \Illuminate\Http\JsonResponse
+    {
+        // อัพเดทการตั้งค่า 3 ระบบหลัก
+        // ใช้ key ที่ MlmBinaryService อ่านจริง: auto_placement_strategy / auto_placement_enabled
+        $strategy = $validated['auto_placement_type'] === 'left_to_right'
+            ? 'left_first'
+            : $validated['auto_placement_type'];
+        MlmGlobalSetting::set('auto_placement_strategy', $strategy);
+        MlmGlobalSetting::set('auto_placement_enabled', $validated['auto_placement']);
+        MlmGlobalSetting::set('binary_enabled', $validated['binary_enabled']);
+        MlmGlobalSetting::set('unilevel_enabled', $validated['unilevel_enabled']);
+
+        // อัพเดท Genealogy (ผังสายเลือด) enabled
+        if (isset($validated['genealogy_enabled'])) {
+            MlmGlobalSetting::set('genealogy_enabled', $validated['genealogy_enabled']);
         }
 
         // ═══ บันทึก unilevel_levels ═══

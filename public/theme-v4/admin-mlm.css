@@ -159,6 +159,11 @@
 .mld-av--mg { --ac:var(--mld-mg); }
 .mld-av--lg { width:64px; height:64px; border-radius:18px; font-size:26px; }
 .mld-nowrap { white-space:nowrap; }
+.mld-tc-info { --tc:#5689b8; }
+.mld-tc-warn { --tc:var(--mld-warn); }
+.mld-person--flat { box-shadow:none; padding:0; }
+.mld-av--img { object-fit:cover; padding:0; }
+.mld-actions--end { justify-content:flex-end; }
 
 /* ป้ายระดับสมาชิก / ตำแหน่งที่แอดมินแต่งตั้ง */
 .mld-tag { display:inline-flex; align-items:center; gap:5px; font-size:10.5px; font-weight:700; padding:3px 9px; border-radius:999px; white-space:nowrap; }
