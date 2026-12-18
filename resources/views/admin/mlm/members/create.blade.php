@@ -64,112 +64,28 @@
                     @enderror
                 </div>
 
-                <!-- MLM Plan -->
+                <!-- ผู้แนะนำ (ต่อสายแบบเดียวกับการสมัครเอง — ReferralShareService::enroll) -->
                 <div>
-                    <label for="mlm_plan_id" class="block text-sm font-semibold text-gray-700 dark:text-gray-300 dark:text-gray-300 mb-2 flex items-center gap-2">
-                        <i class="fas fa-layer-group text-purple-600 dark:text-purple-400"></i>
-                        แผน MLM <span class="text-red-500">*</span>
-                    </label>
-                    <select id="mlm_plan_id"
-                            name="mlm_plan_id"
-                            required
-                            class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 dark:border-gray-600 glass-fusion dark:bg-gray-700 text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-purple-500 dark:focus:ring-purple-400 focus:border-transparent transition @error('mlm_plan_id') border-red-500 @enderror">
-                        <option value="">-- เลือกแผน MLM --</option>
-                        @foreach($plans as $plan)
-                            <option value="{{ $plan->id }}" {{ old('mlm_plan_id') == $plan->id ? 'selected' : '' }}>
-                                {{ $plan->name }} - {{ $plan->plan_type }}
-                            </option>
-                        @endforeach
-                    </select>
-                    @error('mlm_plan_id')
-                        <p class="mt-2 text-sm text-red-600 dark:text-red-400 flex items-center gap-1">
-                            <i class="fas fa-exclamation-circle"></i>
-                            {{ $message }}
-                        </p>
-                    @enderror
-                </div>
-
-                <!-- Unilevel Sponsor -->
-                <div>
-                    <label for="unilevel_sponsor_id" class="block text-sm font-semibold text-gray-700 dark:text-gray-300 dark:text-gray-300 mb-2 flex items-center gap-2">
+                    <label for="sponsor_id" class="block text-sm font-semibold text-gray-700 dark:text-gray-300 dark:text-gray-300 mb-2 flex items-center gap-2">
                         <i class="fas fa-network-wired text-blue-600 dark:text-blue-400"></i>
-                        ผู้สนับสนุน Unilevel <span class="text-red-500">*</span>
+                        ผู้แนะนำ <span class="text-red-500">*</span>
                     </label>
-                    <select id="unilevel_sponsor_id"
-                            name="unilevel_sponsor_id"
+                    <select id="sponsor_id"
+                            name="sponsor_id"
                             required
-                            class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 dark:border-gray-600 glass-fusion dark:bg-gray-700 text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-transparent transition @error('unilevel_sponsor_id') border-red-500 @enderror">
-                        <option value="">-- เลือกผู้สนับสนุน Unilevel --</option>
+                            class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 dark:border-gray-600 glass-fusion dark:bg-gray-700 text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-transparent transition @error('sponsor_id') border-red-500 @enderror">
+                        <option value="">-- เลือกผู้แนะนำ --</option>
                         @foreach($members as $member)
-                            <option value="{{ $member->id }}" {{ old('unilevel_sponsor_id') == $member->id ? 'selected' : '' }}>
+                            <option value="{{ $member->id }}" {{ old('sponsor_id') == $member->id ? 'selected' : '' }}>
                                 {{ $member->user->name }} ({{ $member->member_code }})
                             </option>
                         @endforeach
                     </select>
                     <p class="mt-2 text-sm text-gray-500 dark:text-gray-400 dark:text-gray-400 flex items-center gap-1">
                         <i class="fas fa-info-circle text-blue-500"></i>
-                        เลือกสมาชิกที่จะเป็นผู้สนับสนุนในระบบ Unilevel
+                        วางในผังผู้บริโภคใต้ผู้แนะนำตามกติกาเดียวกับการสมัครเอง (ถ้าตั้งความกว้างไว้ อาจล้นลงไปใต้คนในสายของผู้แนะนำ)
                     </p>
-                    @error('unilevel_sponsor_id')
-                        <p class="mt-2 text-sm text-red-600 dark:text-red-400 flex items-center gap-1">
-                            <i class="fas fa-exclamation-circle"></i>
-                            {{ $message }}
-                        </p>
-                    @enderror
-                </div>
-
-                <!-- Binary Sponsor (Optional) -->
-                <div>
-                    <label for="binary_sponsor_id" class="block text-sm font-semibold text-gray-700 dark:text-gray-300 dark:text-gray-300 mb-2 flex items-center gap-2">
-                        <i class="fas fa-code-branch text-purple-600 dark:text-purple-400"></i>
-                        ผู้สนับสนุน Binary
-                        <span class="text-gray-500 dark:text-gray-400 text-xs font-normal">(ไม่จำเป็น)</span>
-                    </label>
-                    <select id="binary_sponsor_id"
-                            name="binary_sponsor_id"
-                            class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 dark:border-gray-600 glass-fusion dark:bg-gray-700 text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-purple-500 dark:focus:ring-purple-400 focus:border-transparent transition @error('binary_sponsor_id') border-red-500 @enderror">
-                        <option value="">-- เลือกผู้สนับสนุน Binary (ถ้ามี) --</option>
-                        @foreach($members as $member)
-                            <option value="{{ $member->id }}" {{ old('binary_sponsor_id') == $member->id ? 'selected' : '' }}>
-                                {{ $member->user->name }} ({{ $member->member_code }})
-                            </option>
-                        @endforeach
-                    </select>
-                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400 dark:text-gray-400 flex items-center gap-1">
-                        <i class="fas fa-info-circle text-blue-500"></i>
-                        เลือกสมาชิกที่จะเป็นผู้สนับสนุนในระบบ Binary (หากไม่เลือก จะใช้ค่าเดียวกับ Unilevel Sponsor)
-                    </p>
-                    @error('binary_sponsor_id')
-                        <p class="mt-2 text-sm text-red-600 dark:text-red-400 flex items-center gap-1">
-                            <i class="fas fa-exclamation-circle"></i>
-                            {{ $message }}
-                        </p>
-                    @enderror
-                </div>
-
-                <!-- Binary Position (Optional) -->
-                <div>
-                    <label for="binary_position" class="block text-sm font-semibold text-gray-700 dark:text-gray-300 dark:text-gray-300 mb-2 flex items-center gap-2">
-                        <i class="fas fa-arrows-alt-h text-purple-600 dark:text-purple-400"></i>
-                        ตำแหน่ง Binary
-                        <span class="text-gray-500 dark:text-gray-400 text-xs font-normal">(ไม่จำเป็น)</span>
-                    </label>
-                    <select id="binary_position"
-                            name="binary_position"
-                            class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 dark:border-gray-600 glass-fusion dark:bg-gray-700 text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-purple-500 dark:focus:ring-purple-400 focus:border-transparent transition @error('binary_position') border-red-500 @enderror">
-                        <option value="">-- เลือกตำแหน่ง Binary (ถ้ามี) --</option>
-                        <option value="left" {{ old('binary_position') === 'left' ? 'selected' : '' }}>
-                            <i class="fas fa-arrow-left"></i> ซ้าย (Left)
-                        </option>
-                        <option value="right" {{ old('binary_position') === 'right' ? 'selected' : '' }}>
-                            <i class="fas fa-arrow-right"></i> ขวา (Right)
-                        </option>
-                    </select>
-                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400 dark:text-gray-400 flex items-center gap-1">
-                        <i class="fas fa-info-circle text-blue-500"></i>
-                        เลือกตำแหน่งในโครงสร้าง Binary (หากไม่เลือก ระบบจะหาตำแหน่งว่างให้อัตโนมัติ)
-                    </p>
-                    @error('binary_position')
+                    @error('sponsor_id')
                         <p class="mt-2 text-sm text-red-600 dark:text-red-400 flex items-center gap-1">
                             <i class="fas fa-exclamation-circle"></i>
                             {{ $message }}
@@ -186,7 +102,7 @@
                         <div>
                             <h4 class="text-sm font-semibold text-blue-900 dark:text-blue-300 mb-1">หมายเหตุสำคัญ</h4>
                             <p class="text-sm text-blue-800 dark:text-blue-300">
-                                การลงทะเบียนสมาชิก MLM จะสร้างโครงสร้างเครือข่ายในระบบ Unilevel และ Binary โปรดตรวจสอบข้อมูลให้ถูกต้องก่อนบันทึก
+                                สมาชิกใหม่เป็นผู้บริโภคก่อนเสมอ (ผังผู้บริโภค) — เปลี่ยนเป็นนักธุรกิจได้ที่หน้ารายละเอียดสมาชิก (ผังผู้บริหาร)
                             </p>
                         </div>
                     </div>
@@ -222,19 +138,11 @@
                 </li>
                 <li class="flex items-start gap-2">
                     <i class="fas fa-check-circle text-yellow-600 dark:text-yellow-400 mt-0.5"></i>
-                    <span>เลือกแผน MLM ที่เหมาะสมกับผู้ใช้</span>
+                    <span>ผู้แนะนำที่ถูกระงับรับสมาชิกใหม่ไม่ได้</span>
                 </li>
                 <li class="flex items-start gap-2">
                     <i class="fas fa-check-circle text-yellow-600 dark:text-yellow-400 mt-0.5"></i>
-                    <span>ผู้สนับสนุน Unilevel จะเป็นคนที่อยู่เหนือในโครงสร้าง Unilevel</span>
-                </li>
-                <li class="flex items-start gap-2">
-                    <i class="fas fa-check-circle text-yellow-600 dark:text-yellow-400 mt-0.5"></i>
-                    <span>ผู้สนับสนุน Binary และตำแหน่งจะกำหนดตำแหน่งในโครงสร้าง Binary</span>
-                </li>
-                <li class="flex items-start gap-2">
-                    <i class="fas fa-check-circle text-yellow-600 dark:text-yellow-400 mt-0.5"></i>
-                    <span>หากไม่ระบุตำแหน่ง Binary ระบบจะหาตำแหน่งว่างให้อัตโนมัติ</span>
+                    <span>ผู้แนะนำได้คอม PV จากยอดซื้อของสมาชิกใหม่ตามชั้นในผังผู้บริโภค (สูงสุด 5 ชั้น)</span>
                 </li>
             </ul>
         </div>

@@ -205,6 +205,11 @@ class WithdrawalService
             }
             $request->setRawAttributes($locked->getAttributes(), true);
 
+            // 🛡️ แยกหน้าที่: แอดมินห้ามอนุมัติคำขอถอนเงินของตัวเอง ($admin = null คืออนุมัติอัตโนมัติของระบบ)
+            if ($admin && (int) $admin->id === (int) $locked->user_id) {
+                throw new Exception('ห้ามอนุมัติคำขอถอนเงินของตัวเอง');
+            }
+
             // 🧾 F14/M7: หนี้เกิดหลังยื่นคำขอ (ถูกดึงคืนคอมระหว่างรออนุมัติ) → ห้ามอนุมัติ ให้ปฏิเสธเพื่อคืนเงินเข้ากระเป๋า
             if (DebtCollectionService::hasActiveDebt((int) $locked->user_id)) {
                 throw new Exception('อนุมัติไม่ได้: ผู้ใช้มียอดค้างชำระ '.number_format((float) WalletDebt::getTotalDebtForUser((int) $locked->user_id), 2).' บาท กรุณาปฏิเสธคำขอนี้ (เงินจะคืนเข้ากระเป๋า)');
@@ -302,6 +307,11 @@ class WithdrawalService
                 throw new Exception('คำขอถอนเงินนี้ยังไม่ได้รับการอนุมัติ หรือถูกดำเนินการไปแล้ว');
             }
             $request->setRawAttributes($locked->getAttributes(), true);
+
+            // 🛡️ แยกหน้าที่: แอดมินห้ามยืนยันโอนคำขอถอนเงินของตัวเอง
+            if ((int) $admin->id === (int) $locked->user_id) {
+                throw new Exception('ห้ามอนุมัติคำขอถอนเงินของตัวเอง');
+            }
 
             // Upload transfer slip and convert to WebP
             $slipPath = null;

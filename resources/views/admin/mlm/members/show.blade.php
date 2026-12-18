@@ -90,9 +90,10 @@
         <div class="bg-gradient-to-br from-emerald-500 to-emerald-600 dark:from-emerald-600 dark:to-emerald-700 rounded-xl shadow-lg p-6 text-white">
             <div class="flex items-center justify-between">
                 <div>
-                    <p class="text-emerald-100 text-sm">รายได้รวม</p>
+                    {{-- total_earnings = คอม PV (mlm_commissions) เท่านั้น ไม่รวมค่า GP --}}
+                    <p class="text-emerald-100 text-sm">คอม PV สะสม</p>
                     <h3 class="text-3xl font-bold mt-1">฿{{ number_format($member->total_earnings, 2) }}</h3>
-                    <p class="text-emerald-100 text-xs mt-1">Total Earnings</p>
+                    <p class="text-emerald-100 text-xs mt-1">ค่าบริหาร GP: ฿{{ number_format($gpIncome, 2) }}</p>
                 </div>
                 <div class="glass-fusion rounded-full p-3" border border-white/20 dark:border-white/10>
                     <i class="fas fa-dollar-sign text-2xl"></i>
@@ -104,8 +105,8 @@
             <div class="flex items-center justify-between">
                 <div>
                     <p class="text-purple-100 text-sm">ผู้แนะนำโดยตรง</p>
-                    <h3 class="text-3xl font-bold mt-1">{{ number_format($member->total_direct_referrals) }}</h3>
-                    <p class="text-purple-100 text-xs mt-1">Direct Referrals</p>
+                    <h3 class="text-3xl font-bold mt-1">{{ number_format($directReferrals) }}</h3>
+                    <p class="text-purple-100 text-xs mt-1">สมัครด้วยรหัสของสมาชิกนี้</p>
                 </div>
                 <div class="glass-fusion rounded-full p-3" border border-white/20 dark:border-white/10>
                     <i class="fas fa-user-plus text-2xl"></i>
@@ -116,9 +117,13 @@
         <div class="bg-gradient-to-br from-pink-500 to-pink-600 dark:from-pink-600 dark:to-pink-700 rounded-xl shadow-lg p-6 text-white">
             <div class="flex items-center justify-between">
                 <div>
-                    <p class="text-pink-100 text-sm">ผู้แนะนำทั้งหมด</p>
-                    <h3 class="text-3xl font-bold mt-1">{{ number_format($member->total_team_members) }}</h3>
-                    <p class="text-pink-100 text-xs mt-1">Total Team</p>
+                    <p class="text-pink-100 text-sm">ทีมผังผู้บริโภค (5 ชั้น)</p>
+                    <h3 class="text-3xl font-bold mt-1">{{ number_format($consumerTeamTotal) }}</h3>
+                    <p class="text-pink-100 text-xs mt-1">
+                        @foreach($consumerLevelCounts as $lv => $cnt)
+                            ชั้น {{ $lv }}: {{ number_format($cnt) }}@if(! $loop->last) · @endif
+                        @endforeach
+                    </p>
                 </div>
                 <div class="glass-fusion rounded-full p-3" border border-white/20 dark:border-white/10>
                     <i class="fas fa-users text-2xl"></i>
@@ -141,6 +146,8 @@
                 · เป็นนักธุรกิจเมื่อ {{ $member->business_since?->format('d/m/Y H:i') ?? '-' }}
                 · แม่ในผัง: {{ $managementParent ? $managementParent->member_code.' '.($managementParent->user?->name ?? '') : 'ไม่มี (บนสุดของผัง)' }}
                 · ลูกตรงนักธุรกิจ {{ number_format($managementChildrenCount) }} คน
+            @else
+                · ผู้รับค่าบริหาร GP ชั้น 1 จากยอดซื้อของคนนี้: {{ $managementParent ? $managementParent->member_code.' '.($managementParent->user?->name ?? '') : 'ไม่มี (เข้ากระเป๋ากลาง)' }}
             @endif
         </p>
 
@@ -323,6 +330,8 @@
             </div>
         </div>
 
+        {{-- Binary = ระบบเดิม แสดงเฉพาะตอนเปิดใช้ binary_enabled --}}
+        @if($binaryEnabled)
         <!-- Binary Structure -->
         <div class="glass-fusion dark:bg-gray-800 rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
             <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
@@ -384,6 +393,7 @@
                 @endif
             </div>
         </div>
+        @endif
     </div>
 
     <!-- Recent Commissions -->

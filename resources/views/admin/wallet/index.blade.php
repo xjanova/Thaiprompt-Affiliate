@@ -61,7 +61,7 @@
     </div>
 
     <!-- Quick Actions -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <!-- Deposit (Admin Only) -->
         @if(auth()->user()->isSuperAdmin())
         <div class="glass-fusion dark:bg-slate-800 rounded-xl shadow-lg p-6 hover:scale-105 transition-transform border border-white/20 dark:border-white/10" x-data="{ open: false }">
@@ -78,39 +78,7 @@
         </div>
         @endif
 
-        <!-- Withdraw -->
-        <div class="glass-fusion dark:bg-slate-800 rounded-xl shadow-lg p-6 hover:scale-105 transition-transform border border-white/20 dark:border-white/10" x-data="{ open: false }">
-            <div class="flex items-center mb-4">
-                <span class="text-3xl mr-3">💸</span>
-                <h3 class="text-lg font-bold text-gray-900 dark:text-white">ถอนเงิน</h3>
-            </div>
-            <button @click="open = !open" class="w-full text-white font-semibold py-3 px-6 rounded-xl transition-all transform hover:scale-105" style="background: linear-gradient(to right, var(--arrow-x-error), var(--arrow-x-accent))">
-                ถอนเงิน
-            </button>
-
-            <!-- Withdraw Form -->
-            <div x-show="open" x-transition class="mt-4" style="display: none;">
-                <form action="{{ route('admin.wallet.withdraw') }}" method="POST" class="space-y-4">
-                    @csrf
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">จำนวนเงิน</label>
-                        <input type="number" name="amount" step="0.01" min="0.01" max="{{ $wallet->balance }}" required class="w-full px-4 py-2 border border-gray-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded-xl focus:ring-2 focus:ring-red-500 focus:border-transparent">
-                        <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">คงเหลือ: {{ number_format($wallet->balance, 2) }} {{ $wallet->currency }}</p>
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">PIN <span class="text-red-500">*</span></label>
-                        <input type="password" name="pin" required class="w-full px-4 py-2 border border-gray-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded-xl focus:ring-2 focus:ring-red-500 focus:border-transparent">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">หมายเหตุ</label>
-                        <input type="text" name="description" class="w-full px-4 py-2 border border-gray-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded-xl focus:ring-2 focus:ring-red-500 focus:border-transparent">
-                    </div>
-                    <button type="submit" class="w-full bg-red-600 hover:bg-red-700 text-white font-semibold py-2 px-4 rounded-xl transition">
-                        ยืนยันการถอน
-                    </button>
-                </form>
-            </div>
-        </div>
+        {{-- การ์ดถอนเงินของแอดมินถูกถอดออก: ถอนออกจากระบบได้ทางคำขอถอนเงินปกติเท่านั้น (มีตรวจสอบ/อนุมัติ) --}}
 
         <!-- Transfer -->
         <div class="glass-fusion dark:bg-slate-800 rounded-xl shadow-lg p-6 hover:scale-105 transition-transform border border-white/20 dark:border-white/10" x-data="{ open: false }">

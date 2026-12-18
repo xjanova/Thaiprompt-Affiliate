@@ -3,14 +3,12 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Jobs\RebuildUnilevelTreeJob;
 use App\Models\MlmGlobalSetting;
-use App\Models\MlmMember;
-use App\Models\MlmRebuildTask;
-use App\Services\MlmTreeRebuildService;
+use App\Models\Rank;
+use App\Services\ConsumerTreeReadService;
+use App\Services\GpSplitService;
 use App\Services\OverpayProtectionService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
 
 class MlmGlobalSettingController extends Controller
 {
@@ -69,145 +67,203 @@ class MlmGlobalSettingController extends Controller
     }
 
     /**
-     * Preview commission calculation
+     * หน้าเครื่องคิดเลขแผนปัจจุบัน
+     *
+     * แผนปัจจุบัน: คอม PV ผังผู้บริโภค 5 ชั้น (ตัวคูณยศของผู้รับ) + แบ่งค่า GP ของออเดอร์
+     * (แพลตฟอร์ม / CEO / คีย์แมน / ผังผู้บริหาร 20 ชั้น) — Binary เป็นระบบเดิม ไม่อยู่ในเครื่องคิดเลขนี้
      */
-    public function previewCalculation(Request $request)
+    public function calculator(ConsumerTreeReadService $consumerTree, GpSplitService $gpSplit)
+    {
+        $gpConfig = $gpSplit->config();
+
+        return view('admin.mlm.calculator', [
+            'consumerRates' => $consumerTree->rates(),
+            'maxConsumerLevels' => ConsumerTreeReadService::MAX_LEVELS,
+            'unilevelEnabled' => (bool) MlmGlobalSetting::get('unilevel_enabled', true),
+            'commissionPerPv' => (float) MlmGlobalSetting::get('commission_per_pv', 1),
+            'globalPvRate' => (float) MlmGlobalSetting::get('global_pv_rate', 1),
+            'maxRankMultiplier' => (float) MlmGlobalSetting::get('max_rank_bonus_multiplier', 5.0),
+            'ranks' => Rank::query()
+                ->where('is_active', true)
+                ->orderBy('level')
+                ->get(['id', 'name', 'level', 'bonus_multiplier']),
+            'gpConfig' => $gpConfig,
+            'gpConfigErrors' => GpSplitService::validateConfig($gpConfig),
+        ]);
+    }
+
+    /**
+     * คำนวณตัวอย่างตามแผนปัจจุบัน (อ่านอย่างเดียว ไม่บันทึกอะไร)
+     *
+     * - คอม PV ผังผู้บริโภค: ชั้น 1–5 ตาม ConsumerTreeReadService::rates()
+     *   สูตรเดียวกับ engine: PV × % ÷ 100 × commission_per_pv × ตัวคูณยศของผู้รับ (เพดาน max_rank_bonus_multiplier)
+     *   → เพดานต่อชั้น (ถ้าตั้ง) → ปัดลงเป็นสตางค์
+     * - แบ่งค่า GP: คิดเป็นสตางค์ ปัดลง เศษตกแพลตฟอร์ม เหมือน GpSplitService::plan()
+     *   ชั้นผังผู้บริหาร = สัดส่วนของก้อนค่าบริหารสายงาน (หารด้วยผลรวม) · ชั้นที่ไม่มีคนจริง → กระเป๋ากลาง
+     */
+    public function previewCalculation(Request $request, ConsumerTreeReadService $consumerTree, GpSplitService $gpSplit)
     {
         $validated = $request->validate([
-            'sales_amount' => 'required|numeric|min:0',
-            'pv_rate' => 'nullable|numeric|min:0.01',
-            'member_depth' => 'nullable|integer|min:1',
-            'binary_pairs' => 'nullable|integer|min:0',
-            'use_constraints' => 'nullable|boolean',
-            'check_overpay' => 'nullable|boolean',
+            'sales_amount' => 'required|numeric|min:0|max:100000000',
+            'pv' => 'nullable|numeric|min:0|max:100000000',
+            'gp_amount' => 'nullable|numeric|min:0|max:100000000',
+            'rank_multiplier' => 'nullable|numeric|min:0|max:100',
+            'downline_counts' => 'nullable|array|max:'.ConsumerTreeReadService::MAX_LEVELS,
+            'downline_counts.*' => 'nullable|integer|min:0|max:10000000',
         ]);
 
-        $salesAmount = $validated['sales_amount'];
-        $pvRate = $validated['pv_rate'] ?? MlmGlobalSetting::get('global_pv_rate', 1);
-        $memberDepth = $validated['member_depth'] ?? 10;
-        $binaryPairs = $validated['binary_pairs'] ?? 0;
-        $useConstraints = $validated['use_constraints'] ?? true;
-        $checkOverpay = $validated['check_overpay'] ?? true;
+        $salesAmount = (float) $validated['sales_amount'];
+        $pvRate = (float) MlmGlobalSetting::get('global_pv_rate', 1);
+        // ไม่กรอก PV → ใช้อัตรากลาง (เหมือนสินค้าที่ไม่ได้ตั้ง PV เอง)
+        $pv = isset($validated['pv']) && $validated['pv'] !== null ? (float) $validated['pv'] : $salesAmount * $pvRate;
+        $commissionPerPv = (float) MlmGlobalSetting::get('commission_per_pv', 1);
+        $unilevelEnabled = (bool) MlmGlobalSetting::get('unilevel_enabled', true);
 
-        $commissionPerPv = MlmGlobalSetting::get('commission_per_pv', 1);
-        $unilevelLevels = MlmGlobalSetting::get('unilevel_levels', []);
-        $binaryPairCommission = MlmGlobalSetting::get('binary_pair_commission', 100);
-        $binaryMatchPercentage = MlmGlobalSetting::get('binary_match_percentage', 50);
-
-        // Get constraints
-        // F6: กติกาเดียวกับ engine — NULL/0 = ไม่จำกัด (null), ค่า > 0 = เพดาน
+        // ตัวคูณยศของผู้รับ — engine จำกัดไม่เกิน max_rank_bonus_multiplier
+        $maxMultiplier = (float) MlmGlobalSetting::get('max_rank_bonus_multiplier', 5.0);
+        $requestedMultiplier = isset($validated['rank_multiplier']) && $validated['rank_multiplier'] !== null
+            ? (float) $validated['rank_multiplier']
+            : 1.0;
+        $multiplier = $requestedMultiplier > 0 ? min($requestedMultiplier, $maxMultiplier) : 1.0;
         $maxPerLevel = MlmGlobalSetting::positiveCap('unilevel_max_commission_per_level');
-        $maxPerDay = MlmGlobalSetting::get('binary_max_commission_per_day', null);
-        $maxPairsPerDay = MlmGlobalSetting::get('binary_max_pairs_per_day', null);
+        $counts = array_values($validated['downline_counts'] ?? []);
 
-        // PV = ยอดขาย × อัตรา PV (เช่น 10000 × 1 = 10000 PV)
-        $pv = $salesAmount * $pvRate;
-
-        // Unilevel calculation with constraints
-        $unilevelCommissions = [];
-        $unilevelTotal = 0;
-        $breakdown = [];
-        $constraintsApplied = 0;
-
-        if (is_array($unilevelLevels)) {
-            foreach ($unilevelLevels as $level) {
-                $levelNum = $level['level'] ?? 0;
-
-                if ($levelNum > $memberDepth) {
-                    continue;
-                }
-
-                $percentage = $level['percentage'] ?? 0;
-                // สูตร: (PV × เปอร์เซ็นต์ / 100) × commission_per_pv
-                $commission = ($pv * $percentage) / 100 * $commissionPerPv;
-                $originalCommission = $commission;
-
-                $constraintUsed = null;
-
-                // Apply level constraint
-                if ($useConstraints && $maxPerLevel !== null && $commission > $maxPerLevel) {
-                    $commission = $maxPerLevel;
-                    $constraintUsed = "Max/Level: ฿{$maxPerLevel}";
-                    $constraintsApplied++;
-                }
-
-                $unilevelCommissions[] = [
-                    'level' => $levelNum,
-                    'percentage' => $percentage,
-                    'commission' => $commission,
-                ];
-
-                $breakdown[] = [
-                    'label' => "Unilevel Level {$levelNum}",
-                    'percentage' => $percentage,
-                    'amount_before_constraint' => $originalCommission,
-                    'constraint_used' => $constraintUsed,
-                    'final_amount' => $commission,
-                ];
-
-                $unilevelTotal += $commission;
+        // ═══ คอม PV ผังผู้บริโภค 5 ชั้น ═══
+        $consumerLevels = [];
+        $consumerPerSale = 0.0;
+        $consumerTeamTotal = 0.0;
+        $percentSum = 0.0;
+        foreach ($consumerTree->rates() as $rate) {
+            $level = (int) $rate['level'];
+            $pct = (float) $rate['percentage'];
+            $base = $pv * $pct / 100 * $commissionPerPv;
+            $amount = $base * $multiplier;
+            $capped = false;
+            if ($maxPerLevel !== null && $amount > $maxPerLevel) {
+                $amount = $maxPerLevel;
+                $capped = true;
             }
-        }
+            // ปัดลงเป็นสตางค์เหมือน engine
+            $amount = $unilevelEnabled ? max(0.0, floor(round($amount * 100, 6)) / 100) : 0.0;
+            $count = isset($counts[$level - 1]) && $counts[$level - 1] !== null ? (int) $counts[$level - 1] : null;
 
-        // Binary calculation with constraints
-        $actualPairs = min($binaryPairs, floor($pv * 0.5)); // Can't have more pairs than available PV
-        $originalBinaryCommission = $actualPairs * $binaryPairCommission;
-        $binaryCommission = $originalBinaryCommission;
-        $binaryConstraintUsed = null;
-
-        // Apply binary constraints
-        if ($useConstraints) {
-            if ($maxPairsPerDay && $actualPairs > $maxPairsPerDay) {
-                $actualPairs = $maxPairsPerDay;
-                $binaryCommission = $actualPairs * $binaryPairCommission;
-                $binaryConstraintUsed = "Max Pairs/Day: {$maxPairsPerDay}";
-                $constraintsApplied++;
-            }
-
-            if ($maxPerDay && $binaryCommission > $maxPerDay) {
-                $binaryCommission = $maxPerDay;
-                $binaryConstraintUsed = "Max/Day: ฿{$maxPerDay}";
-                $constraintsApplied++;
-            }
-        }
-
-        if ($binaryCommission > 0) {
-            $breakdown[] = [
-                'label' => "Binary Commission ({$actualPairs} pairs)",
-                'percentage' => $binaryMatchPercentage,
-                'amount_before_constraint' => $originalBinaryCommission,
-                'constraint_used' => $binaryConstraintUsed,
-                'final_amount' => $binaryCommission,
+            $consumerLevels[] = [
+                'level' => $level,
+                'percentage' => $pct,
+                'base_amount' => round($base, 2),
+                'amount' => $amount,
+                'capped' => $capped,
+                'downline_count' => $count,
+                // ถ้ากรอกจำนวนคนในชั้น: สมมติว่าทุกคนในชั้นนั้นซื้อยอดนี้ 1 ครั้ง → ผู้รับได้เท่าไร
+                'level_total' => $count !== null ? round($amount * $count, 2) : null,
             ];
+            $consumerPerSale += $amount;
+            $percentSum += $pct;
+            if ($count !== null) {
+                $consumerTeamTotal += $amount * $count;
+            }
         }
 
-        $totalCommission = $unilevelTotal + $binaryCommission;
-        // คำนวณ % ของ commission เทียบกับ PV pool (PV × commission_per_pv)
-        $pvPool = $pv * $commissionPerPv;
-        $totalPercentageOfPv = $pvPool > 0 ? ($totalCommission / $pvPool) * 100 : 0;
-        // คำนวณ % ของ commission เทียบกับยอดขาย (สำหรับแสดงผล)
-        $totalPercentage = $salesAmount > 0 ? ($totalCommission / $salesAmount) * 100 : 0;
-
-        // ใช้ max_commission_percentage จากการตั้งค่า (ค่าเริ่มต้น 40%)
+        // งบรวมสูงสุดต่อออเดอร์ = PV × commission_per_pv × max_commission_percentage (OverpayProtectionService)
         $maxCommissionPercentage = (float) MlmGlobalSetting::get('max_commission_percentage', 40);
-        $warningThreshold = $maxCommissionPercentage * 0.8; // เตือนที่ 80% ของ max
+        $pvPool = $pv * $commissionPerPv;
+        $percentOfPool = $pvPool > 0 ? $consumerPerSale / $pvPool * 100 : 0.0;
+
+        // ═══ แบ่งค่า GP ═══
+        $gp = isset($validated['gp_amount']) && $validated['gp_amount'] !== null ? (float) $validated['gp_amount'] : 0.0;
+        $gpBreakdown = $this->gpBreakdown($gpSplit->config(), $gp);
 
         return response()->json([
             'success' => true,
-            'total_pv' => $pv,
+            'sales_amount' => round($salesAmount, 2),
+            'pv' => round($pv, 2),
+            'pv_rate' => $pvRate,
             'commission_per_pv' => $commissionPerPv,
-            'pv_pool' => $pvPool,
-            'unilevel_commission' => $unilevelTotal,
-            'binary_commission' => $binaryCommission,
-            'total_commission' => $totalCommission,
-            'total_percentage' => $totalPercentage,
-            'total_percentage_of_pv' => $totalPercentageOfPv,
-            'max_commission_percentage' => $maxCommissionPercentage,
-            'is_overpay' => $checkOverpay && $totalPercentageOfPv > $maxCommissionPercentage,
-            'warning_level' => $totalPercentageOfPv > $maxCommissionPercentage ? 'danger' : ($totalPercentageOfPv > $warningThreshold ? 'warning' : 'safe'),
-            'constraints_applied' => $constraintsApplied,
-            'breakdown' => $breakdown,
+            'unilevel_enabled' => $unilevelEnabled,
+            'rank_multiplier' => $multiplier,
+            'rank_multiplier_capped' => $requestedMultiplier > $maxMultiplier,
+            'max_rank_multiplier' => $maxMultiplier,
+            'max_per_level' => $maxPerLevel,
+            'consumer' => [
+                'max_levels' => ConsumerTreeReadService::MAX_LEVELS,
+                'levels' => $consumerLevels,
+                'percent_sum' => round($percentSum, 4),
+                'per_sale_total' => round($consumerPerSale, 2),
+                'team_total' => $counts !== [] ? round($consumerTeamTotal, 2) : null,
+                'pv_pool' => round($pvPool, 2),
+                'percent_of_pool' => round($percentOfPool, 2),
+                'max_commission_percentage' => $maxCommissionPercentage,
+                'is_over_budget' => $percentOfPool > $maxCommissionPercentage,
+            ],
+            'gp' => $gpBreakdown,
         ]);
+    }
+
+    /**
+     * แบ่งก้อน GP ตามค่าตั้งปัจจุบัน — เลขคณิตเดียวกับ GpSplitService::plan() (สตางค์ ปัดลง เศษตกแพลตฟอร์ม)
+     * แต่ไม่ไล่ผังจริง: แสดงยอดต่อชั้นเมื่อทุกชั้นมีผู้รับ (ชั้นที่ไม่มีคนจริง → กระเป๋ากลาง)
+     *
+     * @param  array<string, mixed>  $config  GpSplitService::config()
+     * @return array<string, mixed>
+     */
+    protected function gpBreakdown(array $config, float $gp): array
+    {
+        $cents = (int) round(max(0.0, $gp) * 100);
+        $share = fn (float $pct, int $base) => (int) floor($base * $pct / 100 + 1e-9);
+
+        $ceoCents = $share((float) $config['ceo_percent'], $cents);
+        $keymenCents = $share((float) $config['keymen_percent'], $cents);
+        $mgmtCents = $share((float) $config['management_percent'], $cents);
+        $platformCents = $cents - $ceoCents - $keymenCents - $mgmtCents;
+
+        // คีย์แมนแบ่งเท่ากัน เศษสตางค์ตกแพลตฟอร์ม
+        $keymenCount = count($config['keymen_user_ids']);
+        $keymanEachCents = $keymenCount > 0 ? intdiv($keymenCents, $keymenCount) : 0;
+        if ($keymenCount > 0) {
+            $platformCents += $keymenCents - $keymanEachCents * $keymenCount;
+        }
+
+        $weightSum = array_sum(array_column($config['management_levels'], 'percentage'));
+        $levels = [];
+        $mgmtAllocated = 0;
+        foreach ($config['management_levels'] as $row) {
+            $levelCents = $weightSum > 0
+                ? (int) floor($mgmtCents * (float) $row['percentage'] / $weightSum + 1e-9)
+                : 0;
+            $mgmtAllocated += $levelCents;
+            $levels[] = [
+                'level' => (int) $row['level'],
+                'weight' => (float) $row['percentage'],
+                'percent_of_gp' => $weightSum > 0 ? round((float) $config['management_percent'] * (float) $row['percentage'] / $weightSum, 4) : 0.0,
+                'amount' => $levelCents / 100,
+            ];
+        }
+
+        return [
+            'enabled' => (bool) $config['enabled'],
+            'errors' => GpSplitService::validateConfig($config),
+            'gp' => $cents / 100,
+            'platform' => ['percent' => (float) $config['platform_percent'], 'amount' => $platformCents / 100],
+            'ceo' => [
+                'percent' => (float) $config['ceo_percent'],
+                'amount' => $ceoCents / 100,
+                'assigned' => $config['ceo_user_id'] !== null,
+            ],
+            'keymen' => [
+                'percent' => (float) $config['keymen_percent'],
+                'amount' => $keymenCents / 100,
+                'count' => $keymenCount,
+                'each' => $keymanEachCents / 100,
+            ],
+            'management' => [
+                'percent' => (float) $config['management_percent'],
+                'amount' => $mgmtCents / 100,
+                'max_levels' => GpSplitService::MAX_LEVELS,
+                'levels' => $levels,
+                // เศษสตางค์จากการหารชั้น → กระเป๋ากลาง
+                'rounding_to_central' => ($mgmtCents - $mgmtAllocated) / 100,
+            ],
+        ];
     }
 
     /**
@@ -230,13 +286,13 @@ class MlmGlobalSettingController extends Controller
             'binary_match_commission' => 'nullable|numeric|min:0|max:100',
             'binary_pair_commission' => 'nullable|numeric|min:0|max:100000',
             'global_pv_rate' => 'nullable|numeric|min:0.01|max:1000',
-            'unilevel_levels' => 'nullable|integer|min:1|max:10',
+            // ผังผู้บริโภคจ่ายคอม PV ลึกสุด 5 ชั้น (ConsumerTreeReadService::MAX_LEVELS)
+            'unilevel_levels' => 'nullable|integer|min:1|max:'.ConsumerTreeReadService::MAX_LEVELS,
             'unilevel_max_width' => 'nullable|integer|min:0|max:100',
             'unilevel_percentages' => 'nullable|string',
             'direct_referral_commission' => 'nullable|numeric|min:0|max:100',
             'direct_referral_bonus_type' => 'nullable|in:fixed,percentage',
             'direct_referral_bonus_amount' => 'nullable|numeric|min:0|max:100000',
-            'min_pv_for_commission' => 'nullable|numeric|min:0',
             'commission_per_pv' => 'nullable|numeric|min:0|max:1000',
             'volume_retention_enabled' => 'nullable|boolean',
             'volume_retention_monthly_pv' => 'nullable|numeric|min:0|max:1000000',
@@ -267,6 +323,9 @@ class MlmGlobalSettingController extends Controller
                     'error' => 'รูปแบบเปอร์เซ็นต์ Unilevel ไม่ถูกต้อง',
                 ], 422);
             }
+
+            // ตัดชั้นที่เกิน 5 ทิ้ง — engine ไม่จ่ายเกินชั้น 5 อยู่แล้ว ไม่เก็บค่าที่ไม่มีผลไว้ให้สับสน
+            $parsedLevels = array_slice($parsedLevels, 0, ConsumerTreeReadService::MAX_LEVELS);
 
             // ⚠️ ตรวจสอบว่าจะ overpay หรือไม่
             $levelResult = OverpayProtectionService::validateLevelConfiguration(
@@ -362,9 +421,6 @@ class MlmGlobalSettingController extends Controller
             MlmGlobalSetting::set('direct_referral_bonus_enabled', $validated['genealogy_enabled']);
         }
 
-        if (isset($validated['min_pv_for_commission'])) {
-            MlmGlobalSetting::set('min_pv_for_commission', $validated['min_pv_for_commission']);
-        }
         if (isset($validated['commission_per_pv'])) {
             MlmGlobalSetting::set('commission_per_pv', $validated['commission_per_pv']);
         }
@@ -424,123 +480,5 @@ class MlmGlobalSettingController extends Controller
         }
 
         return $levels === [] ? null : $levels;
-    }
-
-    /**
-     * ดึงสถานะ rebuild task ปัจจุบัน
-     *
-     * @return \Illuminate\Http\JsonResponse
-     */
-    public function getRebuildStatus(Request $request)
-    {
-        $type = $request->get('type', MlmRebuildTask::TYPE_UNILEVEL_REBUILD);
-
-        $rebuildService = new MlmTreeRebuildService;
-        $taskStatus = $rebuildService->getLatestTaskStatus($type);
-
-        return response()->json([
-            'success' => true,
-            'has_task' => $taskStatus !== null,
-            'task' => $taskStatus,
-        ]);
-    }
-
-    /**
-     * ยกเลิก rebuild task ที่กำลังทำงาน
-     *
-     * @return \Illuminate\Http\JsonResponse
-     */
-    public function cancelRebuild(Request $request)
-    {
-        $taskId = $request->get('task_id');
-
-        $task = MlmRebuildTask::find($taskId);
-
-        if (! $task) {
-            return response()->json([
-                'success' => false,
-                'error' => 'ไม่พบ task ที่ระบุ',
-            ], 404);
-        }
-
-        if ($task->status !== MlmRebuildTask::STATUS_RUNNING) {
-            return response()->json([
-                'success' => false,
-                'error' => 'Task ไม่ได้อยู่ในสถานะที่สามารถยกเลิกได้',
-            ], 400);
-        }
-
-        $task->cancel();
-
-        Log::info('Rebuild task cancelled', [
-            'task_id' => $task->id,
-            'cancelled_by' => auth()->id(),
-        ]);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'ยกเลิก rebuild task เรียบร้อย',
-            'task' => $task->getProgressData(),
-        ]);
-    }
-
-    /**
-     * เริ่ม rebuild ใหม่แบบ manual
-     *
-     * @return \Illuminate\Http\JsonResponse
-     */
-    public function startManualRebuild(Request $request)
-    {
-        $rebuildService = new MlmTreeRebuildService;
-
-        if ($rebuildService->hasRunningTask()) {
-            return response()->json([
-                'success' => false,
-                'error' => 'กำลังมีการ rebuild อยู่ กรุณารอให้เสร็จก่อน',
-                'task' => $rebuildService->getLatestTaskStatus(),
-            ], 400);
-        }
-
-        $memberCount = MlmMember::count();
-
-        if ($memberCount === 0) {
-            return response()->json([
-                'success' => false,
-                'error' => 'ไม่มีสมาชิกในระบบ',
-            ], 400);
-        }
-
-        // สร้าง rebuild task
-        $task = MlmRebuildTask::createWithLock(
-            MlmRebuildTask::TYPE_UNILEVEL_REBUILD,
-            [
-                'unilevel_max_width' => MlmGlobalSetting::get('unilevel_max_width'),
-                'unilevel_max_depth' => MlmGlobalSetting::get('unilevel_max_depth', 10),
-                'trigger' => 'manual',
-            ],
-            auth()->id()
-        );
-
-        if (! $task) {
-            return response()->json([
-                'success' => false,
-                'error' => 'ไม่สามารถสร้าง rebuild task ได้',
-            ], 400);
-        }
-
-        // Dispatch background job
-        RebuildUnilevelTreeJob::dispatch($task->id);
-
-        Log::info('Manual rebuild started', [
-            'task_id' => $task->id,
-            'initiated_by' => auth()->id(),
-        ]);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'เริ่มกระบวนการ rebuild tree แล้ว',
-            'task' => $task->getProgressData(),
-            'member_count' => $memberCount,
-        ]);
     }
 }

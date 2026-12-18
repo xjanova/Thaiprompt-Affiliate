@@ -465,7 +465,6 @@ return [
                 ['label' => '🏅 ยศสมาชิก (Ranks)', 'route' => 'admin.ranks.index', 'icon' => 'fas fa-medal'],
                 ['label' => '🎯 ผู้มุ่งหวัง (Prospects)', 'route' => 'admin.mlm-prospects.index', 'icon' => 'fas fa-user-plus'],
                 ['label' => '🧮 เครื่องคิดเลข MLM', 'route' => 'admin.mlm.calculator', 'icon' => 'fas fa-calculator'],
-                ['label' => '💡 ตัวอย่าง Placement', 'route' => 'admin.mlm.placement-examples', 'icon' => 'fas fa-lightbulb'],
                 ['label' => '---', 'route' => null], // Divider
                 ['label' => '🔄 โอนย้ายทีม', 'route' => 'admin.team-transfer.index', 'icon' => 'fas fa-exchange-alt', 'description' => 'ย้ายสายงาน'],
                 ['label' => '↔️ ย้ายทีมโดยตรง', 'route' => 'admin.team-transfer.direct', 'icon' => 'fas fa-random', 'description' => 'ย้ายทีมแบบตรง'],

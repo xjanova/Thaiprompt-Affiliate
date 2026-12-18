@@ -1,513 +1,345 @@
 @extends('layouts.admin-v3')
 
-@section('title', 'Smart Commission Calculator')
+@section('title', 'เครื่องคิดเลข MLM (แผนปัจจุบัน)')
+
+{{--
+    เครื่องคิดเลขแผนปัจจุบัน (2026-12-18)
+    - คอม PV ผังผู้บริโภค: ชั้น 1–5 ตามอัตราที่ตั้ง (ConsumerTreeReadService::rates) × ตัวคูณยศของผู้รับ
+    - แบ่งค่า GP ของออเดอร์: แพลตฟอร์ม / CEO / คีย์แมน / ผังผู้บริหาร 20 ชั้น (GpSplitService::config)
+    คำนวณที่ฝั่งเซิร์ฟเวอร์ (admin.mlm.settings.preview-calculation) สูตรเดียวกับระบบจ่ายจริง — หน้านี้ไม่บันทึกอะไร
+    Binary เป็นระบบเดิม ไม่อยู่ในเครื่องคิดเลขนี้
+--}}
 
 @section('content')
-<div class="space-y-6">
-    {{-- Premium Hero Header with Gradient & Animations --}}
+@php
+    $pct = fn ($v) => rtrim(rtrim(number_format((float) $v, 2), '0'), '.');
+@endphp
+<div x-data="mlmPlanCalculator()" class="space-y-6">
+    {{-- Header --}}
     <div class="relative overflow-hidden bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 dark:from-blue-800 dark:via-indigo-800 dark:to-purple-800 rounded-2xl shadow-2xl p-8">
-        {{-- Animated Background Orbs --}}
-        <div class="absolute inset-0 opacity-10">
-            <div class="absolute top-0 right-0 w-96 h-96 bg-white rounded-full blur-3xl animate-pulse"></div>
-            <div class="absolute bottom-0 left-0 w-96 h-96 bg-white rounded-full blur-3xl animate-pulse delay-500"></div>
-            <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-64 h-64 bg-white rounded-full blur-3xl animate-pulse delay-1000"></div>
-        </div>
-
-        {{-- Header Content --}}
-        <div class="relative z-10">
-            <div class="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
-                <div class="flex items-center gap-4">
-                    <div class="glass-fusion p-4 rounded-2xl">
-                        <i class="fas fa-calculator text-4xl text-white drop-shadow-lg"></i>
-                    </div>
-                    <div>
-                        <h1 class="text-4xl font-bold text-white drop-shadow-lg">Smart Commission Calculator</h1>
-                        <p class="text-indigo-100 text-lg mt-1">คำนวณคอมมิชชั่นแบบละเอียด พร้อมข้อจำกัดทั้งหมด</p>
-                    </div>
+        <div class="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+            <div class="flex items-center gap-4">
+                <div class="glass-fusion p-4 rounded-2xl">
+                    <i class="fas fa-calculator text-4xl text-white drop-shadow-lg"></i>
                 </div>
-
-                {{-- Quick Action --}}
-                <a href="{{ route('admin.mlm.settings.index') }}"
-                   class="glass-fusion hover:bg-white/20 text-white px-6 py-3 rounded-xl font-semibold transition-all flex items-center gap-2 shadow-lg">
-                    <i class="fas fa-cog"></i>
-                    ตั้งค่า MLM
-                </a>
+                <div>
+                    <h1 class="text-4xl font-bold text-white drop-shadow-lg">เครื่องคิดเลข MLM</h1>
+                    <p class="text-indigo-100 text-lg mt-1">คอม PV ผังผู้บริโภค {{ $maxConsumerLevels }} ชั้น + แบ่งค่า GP ผังผู้บริหาร ตามค่าตั้งปัจจุบัน</p>
+                </div>
             </div>
+            <a href="{{ route('admin.mlm.settings.index') }}"
+               class="glass-fusion hover:bg-white/20 text-white px-6 py-3 rounded-xl font-semibold transition-all flex items-center gap-2 shadow-lg">
+                <i class="fas fa-cog"></i>
+                ตั้งค่า MLM
+            </a>
         </div>
     </div>
 
-    {{-- Info Alert --}}
+    {{-- คำอธิบายแผน --}}
     <div class="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 border-l-4 border-blue-500 dark:border-blue-400 rounded-xl p-6 shadow-lg">
-        <div class="flex items-start gap-3">
-            <div class="flex-shrink-0">
-                <div class="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center shadow-lg">
-                    <i class="fas fa-info-circle text-white text-xl"></i>
-                </div>
-            </div>
-            <div class="flex-1">
-                <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-2">เครื่องมือคำนวณคอมมิชชั่นอัจฉริยะ</h3>
-                <p class="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
-                    เครื่องมือนี้จะช่วยคำนวณคอมมิชชั่นทั้งหมดตามข้อมูลที่กรอก รวมถึงตรวจสอบ Overpay Protection เพื่อป้องกันการจ่ายคอมมิชชั่นเกินกว่าที่กำหนด (50%)
-                </p>
-            </div>
-        </div>
+        <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-2">แผนปัจจุบันมี 2 ส่วนแยกกัน</h3>
+        <ul class="text-sm text-gray-700 dark:text-gray-300 space-y-1 list-disc list-inside">
+            <li><strong>คอม PV ผังผู้บริโภค</strong> — จ่ายจาก PV ของยอดซื้อ ขึ้นไปไม่เกิน {{ $maxConsumerLevels }} ชั้นตามสายผู้แนะนำ · ยอดของแต่ละคนคูณด้วยตัวคูณยศของผู้รับเอง</li>
+            <li><strong>แบ่งค่า GP</strong> — เมื่อออเดอร์ส่งสำเร็จ แบ่ง GP เป็น แพลตฟอร์ม {{ $pct($gpConfig['platform_percent']) }}% · CEO {{ $pct($gpConfig['ceo_percent']) }}% · คีย์แมน {{ $pct($gpConfig['keymen_percent']) }}% · ผังผู้บริหาร {{ $pct($gpConfig['management_percent']) }}% (เฉพาะนักธุรกิจ ไม่เกิน {{ \App\Services\GpSplitService::MAX_LEVELS }} ชั้น)</li>
+        </ul>
+        @if (! $unilevelEnabled)
+            <p class="mt-3 text-sm font-semibold text-red-600 dark:text-red-400"><i class="fas fa-exclamation-triangle mr-1"></i> ตอนนี้ปิดคอม PV ผังผู้บริโภคอยู่ (ตั้งค่า MLM) — ยอดคอม PV จะเป็น 0</p>
+        @endif
+        @if (! $gpConfig['enabled'])
+            <p class="mt-3 text-sm font-semibold text-red-600 dark:text-red-400"><i class="fas fa-exclamation-triangle mr-1"></i> ตอนนี้ปิดการแบ่งค่า GP อยู่ — ตัวเลขด้านล่างเป็นการจำลองเท่านั้น</p>
+        @endif
+        @foreach ($gpConfigErrors as $err)
+            <p class="mt-3 text-sm font-semibold text-red-600 dark:text-red-400"><i class="fas fa-exclamation-triangle mr-1"></i> {{ $err }}</p>
+        @endforeach
     </div>
 
-    {{-- Calculator Grid --}}
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {{-- Calculator Input Card --}}
-        <div class="glass-fusion dark:bg-gray-800 rounded-2xl shadow-xl p-8 border border-gray-200 dark:border-gray-700">
-            <div class="flex items-center gap-3 mb-6">
-                <div class="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center shadow-lg">
-                    <i class="fas fa-sliders-h text-white text-xl"></i>
-                </div>
-                <div>
-                    <h2 class="text-xl font-bold text-gray-900 dark:text-white">ข้อมูลการคำนวณ</h2>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">กรอกข้อมูลเพื่อคำนวณคอมมิชชั่น</p>
-                </div>
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {{-- ข้อมูลที่กรอก --}}
+        <div class="glass-fusion dark:bg-gray-800 rounded-2xl shadow-xl p-6 border border-gray-200 dark:border-gray-700 space-y-5">
+            <h2 class="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                <i class="fas fa-sliders-h text-blue-600"></i>
+                ข้อมูลการคำนวณ
+            </h2>
+
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">ยอดขาย (บาท) <span class="text-red-500">*</span></label>
+                <input type="number" x-model.number="form.sales_amount" min="0" step="0.01"
+                       class="w-full px-4 py-3 bg-white dark:bg-gray-700 border-2 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-xl">
             </div>
 
-            <form id="calculator-form" class="space-y-6">
-                {{-- Sales Amount --}}
-                <div>
-                    <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                        <i class="fas fa-dollar-sign mr-1"></i>
-                        ยอดขาย (บาท) <span class="text-red-500">*</span>
-                    </label>
-                    <input type="number" id="sales_amount" step="0.01" min="0" required
-                           class="w-full px-4 py-3 bg-white dark:bg-gray-700 border-2 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all shadow-sm"
-                           placeholder="10000">
-                </div>
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">PV ของยอดนี้</label>
+                <input type="number" x-model="form.pv" min="0" step="0.01"
+                       :placeholder="`เว้นว่าง = ยอดขาย × ${pvRate}`"
+                       class="w-full px-4 py-3 bg-white dark:bg-gray-700 border-2 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-xl">
+                <p class="text-xs text-gray-600 dark:text-gray-400 mt-1">สินค้าที่ตั้ง PV เองให้กรอก PV จริง · เว้นว่างใช้อัตรากลาง {{ $globalPvRate }} PV/บาท</p>
+            </div>
 
-                {{-- PV Rate --}}
-                <div>
-                    <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                        <i class="fas fa-exchange-alt mr-1"></i>
-                        อัตราแลกเปลี่ยน PV (บาท/PV)
-                    </label>
-                    <input type="number" id="pv_rate" step="0.01" min="0" value="1"
-                           class="w-full px-4 py-3 bg-white dark:bg-gray-700 border-2 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all shadow-sm"
-                           placeholder="1.00">
-                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-2">
-                        <i class="fas fa-info-circle mr-1"></i>
-                        ค่าเริ่มต้นจากการตั้งค่าระบบ
-                    </p>
-                </div>
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">ค่า GP ของออเดอร์ (บาท)</label>
+                <input type="number" x-model.number="form.gp_amount" min="0" step="0.01" placeholder="0"
+                       class="w-full px-4 py-3 bg-white dark:bg-gray-700 border-2 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-xl">
+                <p class="text-xs text-gray-600 dark:text-gray-400 mt-1">GP ที่ร้านจ่ายให้แพลตฟอร์มจากออเดอร์นี้ (ไม่ใช่ยอดขาย)</p>
+            </div>
 
-                {{-- Member Depth --}}
-                <div>
-                    <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                        <i class="fas fa-layer-group mr-1"></i>
-                        จำนวนชั้นสายงาน (Unilevel)
-                    </label>
-                    <input type="number" id="member_depth" step="1" min="1" max="20" value="10"
-                           class="w-full px-4 py-3 bg-white dark:bg-gray-700 border-2 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all shadow-sm"
-                           placeholder="10">
-                </div>
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">ตัวคูณยศของผู้รับ</label>
+                <select x-model="form.rank_multiplier"
+                        class="w-full px-4 py-3 bg-white dark:bg-gray-700 border-2 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-xl">
+                    <option value="1">ไม่มียศ (×1)</option>
+                    @foreach ($ranks as $rank)
+                        <option value="{{ (float) $rank->bonus_multiplier }}">{{ $rank->name }} (×{{ $pct($rank->bonus_multiplier) }})</option>
+                    @endforeach
+                </select>
+                <p class="text-xs text-gray-600 dark:text-gray-400 mt-1">คอม PV ของแต่ละชั้นคูณด้วยยศของคนที่ได้รับเอง (สูงสุด ×{{ $pct($maxRankMultiplier) }})</p>
+            </div>
 
-                {{-- Binary Pairs --}}
-                <div>
-                    <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                        <i class="fas fa-code-branch mr-1"></i>
-                        จำนวนคู่ Binary (วันนี้)
-                    </label>
-                    <input type="number" id="binary_pairs" step="1" min="0" value="0"
-                           class="w-full px-4 py-3 bg-white dark:bg-gray-700 border-2 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all shadow-sm"
-                           placeholder="0">
-                </div>
-
-                {{-- Checkboxes --}}
-                <div class="space-y-3 p-4 bg-gray-50 dark:bg-gray-700/50 rounded-xl">
-                    <label class="flex items-start gap-3 cursor-pointer group">
-                        <input type="checkbox" id="use_constraints" checked
-                               class="w-5 h-5 mt-0.5 text-blue-600 rounded focus:ring-blue-500 cursor-pointer">
-                        <div class="flex-1">
-                            <span class="text-sm font-semibold text-gray-700 dark:text-gray-300 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                                ใช้ข้อจำกัดทั้งหมด
-                            </span>
-                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                                max per day, max per level
-                            </p>
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">จำนวนคนในแต่ละชั้น (ไม่บังคับ)</label>
+                <div class="grid grid-cols-5 gap-2">
+                    <template x-for="lv in maxLevels" :key="lv">
+                        <div>
+                            <label class="text-xs text-gray-600 dark:text-gray-400 block mb-1" x-text="`ชั้น ${lv}`"></label>
+                            <input type="number" min="0" step="1" x-model="form.downline_counts[lv - 1]" placeholder="-"
+                                   class="w-full px-2 py-1 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded text-sm">
                         </div>
-                    </label>
-
-                    <label class="flex items-start gap-3 cursor-pointer group">
-                        <input type="checkbox" id="check_overpay" checked
-                               class="w-5 h-5 mt-0.5 text-blue-600 rounded focus:ring-blue-500 cursor-pointer">
-                        <div class="flex-1">
-                            <span class="text-sm font-semibold text-gray-700 dark:text-gray-300 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                                เช็ค Overpay Protection
-                            </span>
-                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                                ตรวจสอบการจ่ายคอมมิชชั่นเกิน 50%
-                            </p>
-                        </div>
-                    </label>
+                    </template>
                 </div>
+                <p class="text-xs text-gray-600 dark:text-gray-400 mt-1">สมมติว่าทุกคนในชั้นซื้อยอดนี้ 1 ครั้ง → ดูว่าผู้รับได้รวมเท่าไร</p>
+            </div>
 
-                {{-- Calculate Button --}}
-                <button type="submit"
-                        class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 dark:from-blue-500 dark:to-indigo-500 dark:hover:from-blue-600 dark:hover:to-indigo-600 text-white py-4 rounded-xl font-bold shadow-lg hover:shadow-xl transition-all transform hover:scale-105 flex items-center justify-center gap-2">
-                    <i class="fas fa-calculator text-xl"></i>
-                    <span>คำนวณคอมมิชชั่น</span>
-                </button>
-            </form>
+            <button type="button" @click="calculate()" :disabled="loading"
+                    class="w-full px-6 py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white font-bold rounded-xl shadow-lg flex items-center justify-center gap-2">
+                <i class="fas" :class="loading ? 'fa-spinner fa-spin' : 'fa-calculator'"></i>
+                <span x-text="loading ? 'กำลังคำนวณ...' : 'คำนวณ'"></span>
+            </button>
+            <p x-show="error" x-text="error" class="text-sm text-red-600 dark:text-red-400"></p>
         </div>
 
-        {{-- Results Card --}}
-        <div class="glass-fusion dark:bg-gray-800 rounded-2xl shadow-xl p-8 border border-gray-200 dark:border-gray-700">
-            <div class="flex items-center gap-3 mb-6">
-                <div class="w-12 h-12 bg-gradient-to-br from-purple-500 to-indigo-600 rounded-xl flex items-center justify-center shadow-lg">
-                    <i class="fas fa-chart-bar text-white text-xl"></i>
+        {{-- ผลลัพธ์ --}}
+        <div class="lg:col-span-2 space-y-6">
+            {{-- คอม PV ผังผู้บริโภค --}}
+            <div class="glass-fusion dark:bg-gray-800 rounded-2xl shadow-xl overflow-hidden border border-gray-200 dark:border-gray-700">
+                <div class="bg-gradient-to-r from-green-600 to-emerald-600 px-6 py-4">
+                    <h2 class="text-xl font-bold text-white flex items-center gap-3">
+                        <i class="fas fa-layer-group"></i>
+                        คอม PV ผังผู้บริโภค ({{ $maxConsumerLevels }} ชั้น)
+                    </h2>
                 </div>
-                <div>
-                    <h2 class="text-xl font-bold text-gray-900 dark:text-white">ผลการคำนวณ</h2>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">แสดงผลลัพธ์การคำนวณ</p>
-                </div>
-            </div>
-
-            <div id="results-container" class="space-y-4">
-                <div class="text-center text-gray-500 dark:text-gray-400 py-12">
-                    <div class="w-24 h-24 mx-auto bg-gradient-to-br from-blue-100 to-indigo-100 dark:from-blue-900/30 dark:to-indigo-900/30 rounded-2xl flex items-center justify-center mb-4">
-                        <i class="fas fa-calculator text-5xl text-blue-400 dark:text-blue-500"></i>
+                <div class="p-6">
+                    {{-- อัตราที่ตั้งไว้ตอนนี้ (แสดงทันทีโดยไม่ต้องกดคำนวณ) --}}
+                    <div class="flex flex-wrap gap-2 mb-4 text-xs">
+                        @forelse ($consumerRates as $rate)
+                            <span class="px-3 py-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 rounded-lg font-semibold">ชั้น {{ $rate['level'] }}: {{ $pct($rate['percentage']) }}%</span>
+                        @empty
+                            <span class="text-yellow-600">ยังไม่ได้ตั้ง % คอมต่อชั้นในหน้าตั้งค่า MLM</span>
+                        @endforelse
+                        <span class="px-3 py-1 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg">{{ $commissionPerPv }} บาท/PV</span>
                     </div>
-                    <p class="text-sm font-medium">กรอกข้อมูลและกดคำนวณเพื่อดูผล</p>
+
+                    <template x-if="!result">
+                        <p class="text-sm text-gray-600 dark:text-gray-400">กรอกยอดขายแล้วกด "คำนวณ"</p>
+                    </template>
+                    <template x-if="result">
+                        <div class="space-y-4">
+                            <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+                                <div class="p-3 bg-gray-50 dark:bg-gray-900/50 rounded-lg">
+                                    <p class="text-xs text-gray-600 dark:text-gray-400">PV</p>
+                                    <p class="font-bold text-gray-900 dark:text-white" x-text="fmt(result.pv)"></p>
+                                </div>
+                                <div class="p-3 bg-gray-50 dark:bg-gray-900/50 rounded-lg">
+                                    <p class="text-xs text-gray-600 dark:text-gray-400">บาท/PV</p>
+                                    <p class="font-bold text-gray-900 dark:text-white" x-text="result.commission_per_pv"></p>
+                                </div>
+                                <div class="p-3 bg-gray-50 dark:bg-gray-900/50 rounded-lg">
+                                    <p class="text-xs text-gray-600 dark:text-gray-400">ตัวคูณยศ</p>
+                                    <p class="font-bold text-gray-900 dark:text-white" x-text="`×${result.rank_multiplier}`"></p>
+                                </div>
+                                <div class="p-3 bg-green-50 dark:bg-green-900/20 rounded-lg">
+                                    <p class="text-xs text-gray-600 dark:text-gray-400">รวมต่อ 1 ยอดซื้อ</p>
+                                    <p class="font-bold text-green-600" x-text="`฿${fmt(result.consumer.per_sale_total)}`"></p>
+                                </div>
+                            </div>
+
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-sm">
+                                    <thead>
+                                        <tr class="text-left text-gray-600 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">
+                                            <th class="py-2">ชั้น</th>
+                                            <th class="py-2">%</th>
+                                            <th class="py-2">ฐาน (ก่อนคูณยศ)</th>
+                                            <th class="py-2">ผู้รับได้</th>
+                                            <th class="py-2">จำนวนคน</th>
+                                            <th class="py-2">รวมทั้งชั้น</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <template x-for="row in result.consumer.levels" :key="row.level">
+                                            <tr class="border-b border-gray-100 dark:border-gray-700 text-gray-900 dark:text-white">
+                                                <td class="py-2" x-text="row.level"></td>
+                                                <td class="py-2" x-text="`${row.percentage}%`"></td>
+                                                <td class="py-2" x-text="`฿${fmt(row.base_amount)}`"></td>
+                                                <td class="py-2 font-semibold">
+                                                    <span x-text="`฿${fmt(row.amount)}`"></span>
+                                                    <span x-show="row.capped" class="text-xs text-yellow-600">(ติดเพดานต่อชั้น)</span>
+                                                </td>
+                                                <td class="py-2" x-text="row.downline_count ?? '-'"></td>
+                                                <td class="py-2" x-text="row.level_total !== null ? `฿${fmt(row.level_total)}` : '-'"></td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <p x-show="result.consumer.team_total !== null" class="text-sm text-gray-700 dark:text-gray-300">
+                                รวมจากทีมตามจำนวนคนที่กรอก: <strong class="text-green-600" x-text="`฿${fmt(result.consumer.team_total)}`"></strong>
+                            </p>
+                            <p x-show="result.rank_multiplier_capped" class="text-xs text-yellow-600" x-text="`ตัวคูณยศถูกจำกัดที่ ×${result.max_rank_multiplier}`"></p>
+                            <div class="p-3 rounded-lg text-sm"
+                                 :class="result.consumer.is_over_budget ? 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400' : 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400'">
+                                <span x-text="`คอม PV รวม = ${result.consumer.percent_of_pool}% ของกอง PV (฿${fmt(result.consumer.pv_pool)}) · เพดานต่อออเดอร์ ${result.consumer.max_commission_percentage}%`"></span>
+                                <span x-show="result.consumer.is_over_budget"> — เกินเพดาน ระบบจะลดยอดลงตอนจ่ายจริง</span>
+                            </div>
+                        </div>
+                    </template>
                 </div>
             </div>
-        </div>
-    </div>
 
-    {{-- Detailed Breakdown Section --}}
-    <div id="detailed-breakdown" class="hidden glass-fusion dark:bg-gray-800 rounded-2xl shadow-xl overflow-hidden border border-gray-200 dark:border-gray-700">
-        <div class="bg-gradient-to-r from-purple-50 to-indigo-50 dark:from-purple-900/20 dark:to-indigo-900/20 px-8 py-4 border-b border-gray-200 dark:border-gray-700">
-            <div class="flex items-center gap-2">
-                <i class="fas fa-chart-line text-purple-600 dark:text-purple-400"></i>
-                <h3 class="text-lg font-bold text-gray-900 dark:text-white">รายละเอียดการคำนวณ</h3>
-            </div>
-        </div>
-
-        <div class="overflow-x-auto">
-            <table class="w-full text-sm">
-                <thead class="bg-gray-50 dark:bg-gray-700">
-                    <tr>
-                        <th class="px-6 py-4 text-left font-semibold text-gray-700 dark:text-gray-300">ระดับ/ประเภท</th>
-                        <th class="px-6 py-4 text-right font-semibold text-gray-700 dark:text-gray-300">%</th>
-                        <th class="px-6 py-4 text-right font-semibold text-gray-700 dark:text-gray-300">ยอดก่อน Constraint</th>
-                        <th class="px-6 py-4 text-right font-semibold text-gray-700 dark:text-gray-300">Constraint ที่ใช้</th>
-                        <th class="px-6 py-4 text-right font-semibold text-gray-700 dark:text-gray-300">ยอดสุทธิ</th>
-                    </tr>
-                </thead>
-                <tbody id="breakdown-tbody" class="divide-y divide-gray-200 dark:divide-gray-700">
-                </tbody>
-                <tfoot class="bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-700 dark:to-gray-800 font-bold border-t-2 border-gray-300 dark:border-gray-600">
-                    <tr>
-                        <td colspan="4" class="px-6 py-4 text-right text-gray-900 dark:text-white text-lg">รวมทั้งหมด:</td>
-                        <td id="total-amount" class="px-6 py-4 text-right text-xl text-purple-600 dark:text-purple-400"></td>
-                    </tr>
-                </tfoot>
-            </table>
-        </div>
-    </div>
-
-    {{-- Feature Info Cards --}}
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {{-- Real-time Calculation --}}
-        <div class="glass-fusion dark:bg-gray-800 rounded-xl p-6 shadow-lg border-l-4 border-blue-500 dark:border-blue-400 transform hover:scale-105 transition-all">
-            <div class="flex items-center gap-3 mb-4">
-                <div class="w-12 h-12 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center shadow-lg">
-                    <i class="fas fa-bolt text-white text-xl"></i>
+            {{-- แบ่งค่า GP --}}
+            <div class="glass-fusion dark:bg-gray-800 rounded-2xl shadow-xl overflow-hidden border border-gray-200 dark:border-gray-700">
+                <div class="bg-gradient-to-r from-purple-600 to-pink-600 px-6 py-4">
+                    <h2 class="text-xl font-bold text-white flex items-center gap-3">
+                        <i class="fas fa-user-tie"></i>
+                        แบ่งค่า GP (ผังผู้บริหาร)
+                    </h2>
                 </div>
-                <h3 class="text-lg font-bold text-gray-900 dark:text-white">คำนวณแบบ Real-time</h3>
-            </div>
-            <p class="text-sm text-gray-600 dark:text-gray-400">
-                คำนวณคอมมิชชั่นทันทีตามข้อมูลที่กรอก แสดงผลลัพธ์อย่างละเอียด
-            </p>
-        </div>
+                <div class="p-6">
+                    <template x-if="!result">
+                        <p class="text-sm text-gray-600 dark:text-gray-400">กรอกค่า GP แล้วกด "คำนวณ"</p>
+                    </template>
+                    <template x-if="result">
+                        <div class="space-y-4">
+                            <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+                                <div class="p-3 bg-gray-50 dark:bg-gray-900/50 rounded-lg">
+                                    <p class="text-xs text-gray-600 dark:text-gray-400" x-text="`แพลตฟอร์ม ${result.gp.platform.percent}%`"></p>
+                                    <p class="font-bold text-gray-900 dark:text-white" x-text="`฿${fmt(result.gp.platform.amount)}`"></p>
+                                </div>
+                                <div class="p-3 bg-gray-50 dark:bg-gray-900/50 rounded-lg">
+                                    <p class="text-xs text-gray-600 dark:text-gray-400" x-text="`CEO ${result.gp.ceo.percent}%`"></p>
+                                    <p class="font-bold text-gray-900 dark:text-white" x-text="`฿${fmt(result.gp.ceo.amount)}`"></p>
+                                    <p x-show="!result.gp.ceo.assigned" class="text-xs text-yellow-600">ยังไม่ได้ตั้ง CEO → กระเป๋ากลาง</p>
+                                </div>
+                                <div class="p-3 bg-gray-50 dark:bg-gray-900/50 rounded-lg">
+                                    <p class="text-xs text-gray-600 dark:text-gray-400" x-text="`คีย์แมน ${result.gp.keymen.percent}%`"></p>
+                                    <p class="font-bold text-gray-900 dark:text-white" x-text="`฿${fmt(result.gp.keymen.amount)}`"></p>
+                                    <p class="text-xs text-gray-600 dark:text-gray-400"
+                                       x-text="result.gp.keymen.count > 0 ? `${result.gp.keymen.count} คน · คนละ ฿${fmt(result.gp.keymen.each)}` : 'ยังไม่ได้ตั้งคีย์แมน → กระเป๋ากลาง'"></p>
+                                </div>
+                                <div class="p-3 bg-purple-50 dark:bg-purple-900/20 rounded-lg">
+                                    <p class="text-xs text-gray-600 dark:text-gray-400" x-text="`ผังผู้บริหาร ${result.gp.management.percent}%`"></p>
+                                    <p class="font-bold text-purple-600" x-text="`฿${fmt(result.gp.management.amount)}`"></p>
+                                </div>
+                            </div>
 
-        {{-- Overpay Protection --}}
-        <div class="glass-fusion dark:bg-gray-800 rounded-xl p-6 shadow-lg border-l-4 border-purple-500 dark:border-purple-400 transform hover:scale-105 transition-all">
-            <div class="flex items-center gap-3 mb-4">
-                <div class="w-12 h-12 bg-gradient-to-br from-purple-500 to-purple-600 rounded-lg flex items-center justify-center shadow-lg">
-                    <i class="fas fa-shield-alt text-white text-xl"></i>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-sm">
+                                    <thead>
+                                        <tr class="text-left text-gray-600 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">
+                                            <th class="py-2">ชั้นผังผู้บริหาร</th>
+                                            <th class="py-2">สัดส่วน</th>
+                                            <th class="py-2">% ของ GP</th>
+                                            <th class="py-2">นักธุรกิจชั้นนี้ได้</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <template x-for="row in result.gp.management.levels" :key="row.level">
+                                            <tr class="border-b border-gray-100 dark:border-gray-700 text-gray-900 dark:text-white">
+                                                <td class="py-2" x-text="row.level"></td>
+                                                <td class="py-2" x-text="row.weight"></td>
+                                                <td class="py-2" x-text="`${row.percent_of_gp}%`"></td>
+                                                <td class="py-2 font-semibold" x-text="`฿${fmt(row.amount)}`"></td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <ul class="text-xs text-gray-600 dark:text-gray-400 space-y-1 list-disc list-inside">
+                                <li>ชั้น 1 = นักธุรกิจคนแรกเหนือผู้ซื้อ แล้วไล่ขึ้นตามแม่ในผังผู้บริหาร (ผู้บริโภคไม่นับชั้น)</li>
+                                <li>ชั้นที่ไม่มีนักธุรกิจจริง หรือผู้รับไม่ active → เงินส่วนนั้นเข้ากระเป๋ากลาง</li>
+                                <li>คิดเป็นสตางค์ปัดลง เศษตกแพลตฟอร์ม (เศษจากการหารชั้น <span x-text="`฿${fmt(result.gp.management.rounding_to_central)}`"></span> → กระเป๋ากลาง)</li>
+                            </ul>
+                            <template x-for="err in result.gp.errors">
+                                <p class="text-sm text-red-600 dark:text-red-400" x-text="err"></p>
+                            </template>
+                        </div>
+                    </template>
                 </div>
-                <h3 class="text-lg font-bold text-gray-900 dark:text-white">Overpay Protection</h3>
             </div>
-            <p class="text-sm text-gray-600 dark:text-gray-400">
-                ตรวจสอบและเตือนเมื่อเปอร์เซ็นต์คอมมิชชั่นเกิน 50% เพื่อป้องกันการขาดทุน
-            </p>
-        </div>
-
-        {{-- Constraint System --}}
-        <div class="glass-fusion dark:bg-gray-800 rounded-xl p-6 shadow-lg border-l-4 border-indigo-500 dark:border-indigo-400 transform hover:scale-105 transition-all">
-            <div class="flex items-center gap-3 mb-4">
-                <div class="w-12 h-12 bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-lg flex items-center justify-center shadow-lg">
-                    <i class="fas fa-cogs text-white text-xl"></i>
-                </div>
-                <h3 class="text-lg font-bold text-gray-900 dark:text-white">Constraint System</h3>
-            </div>
-            <p class="text-sm text-gray-600 dark:text-gray-400">
-                รองรับข้อจำกัดต่างๆ เช่น max per day, max per level สำหรับควบคุมการจ่ายคอมมิชชั่น
-            </p>
         </div>
     </div>
 </div>
 
 <script>
-document.getElementById('calculator-form').addEventListener('submit', async function(e) {
-    e.preventDefault();
+function mlmPlanCalculator() {
+    return {
+        maxLevels: {{ (int) $maxConsumerLevels }},
+        pvRate: {{ (float) $globalPvRate }},
+        form: {
+            sales_amount: 1000,
+            pv: '',
+            gp_amount: 100,
+            rank_multiplier: '1',
+            downline_counts: [],
+        },
+        result: null,
+        loading: false,
+        error: '',
 
-    const salesAmount = parseFloat(document.getElementById('sales_amount').value);
-    const pvRate = parseFloat(document.getElementById('pv_rate').value);
-    const memberDepth = parseInt(document.getElementById('member_depth').value);
-    const binaryPairs = parseInt(document.getElementById('binary_pairs').value);
-    const useConstraints = document.getElementById('use_constraints').checked;
-    const checkOverpay = document.getElementById('check_overpay').checked;
+        fmt(v) {
+            return Number(v || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        },
 
-    // Show loading
-    document.getElementById('results-container').innerHTML = `
-        <div class="text-center py-12">
-            <div class="inline-block animate-spin rounded-full h-12 w-12 border-4 border-blue-200 border-t-blue-600 dark:border-gray-700 dark:border-t-blue-400"></div>
-            <p class="text-gray-600 dark:text-gray-400 mt-4 font-medium">กำลังคำนวณ...</p>
-        </div>
-    `;
+        async calculate() {
+            this.loading = true;
+            this.error = '';
+            // ส่งเฉพาะช่องจำนวนคนที่กรอก (ช่องว่าง = null)
+            const counts = [];
+            for (let i = 0; i < this.maxLevels; i++) {
+                const n = parseInt(this.form.downline_counts[i]);
+                counts.push(Number.isFinite(n) && n >= 0 ? n : null);
+            }
+            const hasCounts = counts.some(c => c !== null);
+            const pv = parseFloat(this.form.pv);
 
-    try {
-        const response = await fetch('{{ route("admin.mlm.settings.preview-calculation") }}', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-            },
-            body: JSON.stringify({
-                sales_amount: salesAmount,
-                pv_rate: pvRate,
-                member_depth: memberDepth,
-                binary_pairs: binaryPairs,
-                use_constraints: useConstraints,
-                check_overpay: checkOverpay
-            })
-        });
-
-        const data = await response.json();
-
-        displayResults(data);
-        displayDetailedBreakdown(data);
-
-    } catch (error) {
-        console.error('Calculation error:', error);
-        document.getElementById('results-container').innerHTML = `
-            <div class="bg-red-50 dark:bg-red-900/30 border-2 border-red-200 dark:border-red-800 rounded-xl p-6 text-red-700 dark:text-red-400">
-                <div class="flex items-start gap-3">
-                    <i class="fas fa-exclamation-triangle text-2xl"></i>
-                    <div>
-                        <h4 class="font-bold mb-1">เกิดข้อผิดพลาด</h4>
-                        <p class="text-sm">${error.message}</p>
-                    </div>
-                </div>
-            </div>
-        `;
-    }
-});
-
-function displayResults(data) {
-    const container = document.getElementById('results-container');
-
-    const totalPercentage = data.total_percentage || 0;
-    const isOverpay = totalPercentage > 50;
-    const isWarning = totalPercentage > 40 && totalPercentage <= 50;
-
-    let alertClass = 'bg-green-50 dark:bg-green-900/30 border-green-200 dark:border-green-700 text-green-800 dark:text-green-300';
-    let alertIcon = 'fa-check-circle';
-    let alertIconColor = 'text-green-600 dark:text-green-400';
-    let alertTitle = 'ปลอดภัย';
-    let alertMessage = 'เปอร์เซ็นต์คอมมิชชั่นอยู่ในเกณฑ์ที่เหมาะสม';
-
-    if (isOverpay) {
-        alertClass = 'bg-red-50 dark:bg-red-900/30 border-red-200 dark:border-red-700 text-red-800 dark:text-red-300';
-        alertIcon = 'fa-exclamation-triangle';
-        alertIconColor = 'text-red-600 dark:text-red-400';
-        alertTitle = 'อันตราย - Overpay!';
-        alertMessage = 'เปอร์เซ็นต์คอมมิชชั่นเกิน 50% อาจทำให้ขาดทุน';
-    } else if (isWarning) {
-        alertClass = 'bg-yellow-50 dark:bg-yellow-900/30 border-yellow-200 dark:border-yellow-700 text-yellow-800 dark:text-yellow-300';
-        alertIcon = 'fa-exclamation-circle';
-        alertIconColor = 'text-yellow-600 dark:text-yellow-400';
-        alertTitle = 'คำเตือน';
-        alertMessage = 'เปอร์เซ็นต์คอมมิชชั่นใกล้ขีดจำกัด';
-    }
-
-    container.innerHTML = `
-        <!-- Summary Alert -->
-        <div class="${alertClass} border-2 rounded-xl p-5 mb-6">
-            <div class="flex items-start gap-3">
-                <i class="fas ${alertIcon} ${alertIconColor} text-3xl"></i>
-                <div class="flex-1">
-                    <h3 class="font-bold text-xl mb-1">${alertTitle}</h3>
-                    <p class="text-sm">${alertMessage}</p>
-                </div>
-            </div>
-        </div>
-
-        <!-- Main Stats -->
-        <div class="grid grid-cols-2 gap-4 mb-6">
-            <div class="bg-gradient-to-br from-purple-50 to-purple-100 dark:from-purple-900/30 dark:to-purple-800/30 rounded-xl p-5 border border-purple-200 dark:border-purple-700">
-                <div class="text-sm text-gray-600 dark:text-gray-400 mb-2 flex items-center gap-2">
-                    <i class="fas fa-coins text-purple-600 dark:text-purple-400"></i>
-                    PV รวม
-                </div>
-                <div class="text-3xl font-bold text-purple-600 dark:text-purple-400">${(data.total_pv || 0).toLocaleString()}</div>
-            </div>
-            <div class="bg-gradient-to-br from-pink-50 to-pink-100 dark:from-pink-900/30 dark:to-pink-800/30 rounded-xl p-5 border border-pink-200 dark:border-pink-700">
-                <div class="text-sm text-gray-600 dark:text-gray-400 mb-2 flex items-center gap-2">
-                    <i class="fas fa-money-bill-wave text-pink-600 dark:text-pink-400"></i>
-                    คอมมิชชั่นรวม
-                </div>
-                <div class="text-3xl font-bold text-pink-600 dark:text-pink-400">฿${(data.total_commission || 0).toLocaleString()}</div>
-            </div>
-        </div>
-
-        <!-- Percentage Progress -->
-        <div class="bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20 rounded-xl p-6 border border-gray-200 dark:border-gray-700">
-            <div class="flex justify-between items-center mb-3">
-                <span class="text-sm font-semibold text-gray-700 dark:text-gray-300">
-                    <i class="fas fa-percentage mr-1"></i>
-                    เปอร์เซ็นต์คอมมิชชั่นรวม
-                </span>
-                <span class="text-4xl font-bold ${isOverpay ? 'text-red-600 dark:text-red-400' : isWarning ? 'text-yellow-600 dark:text-yellow-400' : 'text-green-600 dark:text-green-400'}">
-                    ${totalPercentage.toFixed(2)}%
-                </span>
-            </div>
-            <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-4">
-                <div class="h-4 rounded-full transition-all duration-500 ${isOverpay ? 'bg-gradient-to-r from-red-500 to-red-600' : isWarning ? 'bg-gradient-to-r from-yellow-500 to-yellow-600' : 'bg-gradient-to-r from-green-500 to-green-600'}"
-                     style="width: ${Math.min(totalPercentage, 100)}%"></div>
-            </div>
-        </div>
-
-        <!-- Commission Breakdown -->
-        <div class="mt-6 space-y-3">
-            <div class="flex justify-between items-center py-3 px-4 bg-gray-50 dark:bg-gray-700/50 rounded-xl">
-                <span class="text-sm font-medium text-gray-700 dark:text-gray-300 flex items-center gap-2">
-                    <i class="fas fa-layer-group text-blue-600 dark:text-blue-400"></i>
-                    Unilevel Commission:
-                </span>
-                <span class="text-lg font-bold text-gray-900 dark:text-white">฿${(data.unilevel_commission || 0).toLocaleString()}</span>
-            </div>
-            <div class="flex justify-between items-center py-3 px-4 bg-gray-50 dark:bg-gray-700/50 rounded-xl">
-                <span class="text-sm font-medium text-gray-700 dark:text-gray-300 flex items-center gap-2">
-                    <i class="fas fa-code-branch text-purple-600 dark:text-purple-400"></i>
-                    Binary Commission:
-                </span>
-                <span class="text-lg font-bold text-gray-900 dark:text-white">฿${(data.binary_commission || 0).toLocaleString()}</span>
-            </div>
-            ${data.constraints_applied ? `
-            <div class="flex justify-between items-center py-3 px-4 bg-green-50 dark:bg-green-900/30 rounded-xl border border-green-200 dark:border-green-700">
-                <span class="text-sm font-medium text-green-700 dark:text-green-300 flex items-center gap-2">
-                    <i class="fas fa-check-circle"></i>
-                    Constraints Applied:
-                </span>
-                <span class="text-sm font-semibold text-green-700 dark:text-green-300">${data.constraints_applied}</span>
-            </div>
-            ` : ''}
-        </div>
-    `;
+            try {
+                const response = await fetch(@js(route('admin.mlm.settings.preview-calculation')), {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                    },
+                    body: JSON.stringify({
+                        sales_amount: parseFloat(this.form.sales_amount) || 0,
+                        pv: Number.isFinite(pv) ? pv : null,
+                        gp_amount: parseFloat(this.form.gp_amount) || 0,
+                        rank_multiplier: parseFloat(this.form.rank_multiplier) || 1,
+                        downline_counts: hasCounts ? counts : null,
+                    }),
+                });
+                const data = await response.json();
+                if (response.ok && data.success) {
+                    this.result = data;
+                } else {
+                    this.error = data.message || 'คำนวณไม่สำเร็จ กรุณาตรวจข้อมูลที่กรอก';
+                }
+            } catch (e) {
+                console.error(e);
+                this.error = 'เกิดข้อผิดพลาดในการเชื่อมต่อ';
+            } finally {
+                this.loading = false;
+            }
+        },
+    };
 }
-
-function displayDetailedBreakdown(data) {
-    const breakdown = data.breakdown || [];
-    const tbody = document.getElementById('breakdown-tbody');
-    const detailedSection = document.getElementById('detailed-breakdown');
-
-    if (breakdown.length === 0) {
-        detailedSection.classList.add('hidden');
-        return;
-    }
-
-    detailedSection.classList.remove('hidden');
-
-    tbody.innerHTML = breakdown.map((item, index) => `
-        <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
-            <td class="px-6 py-4 text-gray-900 dark:text-white font-medium">${item.label}</td>
-            <td class="px-6 py-4 text-right text-gray-900 dark:text-white">${item.percentage}%</td>
-            <td class="px-6 py-4 text-right text-gray-700 dark:text-gray-300">฿${item.amount_before_constraint.toLocaleString()}</td>
-            <td class="px-6 py-4 text-right text-sm text-gray-600 dark:text-gray-400">${item.constraint_used || '-'}</td>
-            <td class="px-6 py-4 text-right font-bold text-purple-600 dark:text-purple-400">฿${item.final_amount.toLocaleString()}</td>
-        </tr>
-    `).join('');
-
-    document.getElementById('total-amount').textContent = `฿${(data.total_commission || 0).toLocaleString()}`;
-}
-
-// Load settings on page load
-async function loadSettings() {
-    try {
-        const response = await fetch('{{ route("admin.mlm.settings.get") }}');
-        const data = await response.json();
-        const settings = data.settings || data;
-
-        if (settings.global_pv_rate) {
-            document.getElementById('pv_rate').value = settings.global_pv_rate;
-        }
-
-        if (settings.unilevel_max_depth) {
-            document.getElementById('member_depth').value = settings.unilevel_max_depth;
-        }
-    } catch (error) {
-        console.error('Failed to load settings:', error);
-    }
-}
-
-loadSettings();
 </script>
-
-<style>
-/* Theme Customizer CSS Variables Integration */
-.glass-fusion {
-    background: rgba(255, 255, 255, var(--glass-opacity, 0.15)) !important;
-    backdrop-filter: blur(var(--glass-blur, 12px)) saturate(var(--backdrop-saturate, 100%)) !important;
-    border-radius: var(--card-roundness, 16px) !important;
-}
-
-.dark .glass-fusion {
-    background: rgba(31, 41, 55, var(--glass-opacity, 0.15)) !important;
-}
-
-/* Card roundness */
-.rounded-2xl {
-    border-radius: var(--card-roundness, 16px) !important;
-}
-
-.rounded-xl {
-    border-radius: calc(var(--button-roundness, 12px) * 1.33) !important;
-}
-
-.rounded-lg {
-    border-radius: var(--button-roundness, 12px) !important;
-}
-
-/* Hover scale effect */
-.hover\:scale-105:hover {
-    transform: scale(var(--hover-scale, 1.05)) !important;
-}
-
-/* Animation speed */
-.transition-all,
-.transition {
-    transition-duration: var(--animation-speed, 500ms) !important;
-}
-
-/* Shadow intensity */
-.shadow-2xl {
-    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, calc(var(--shadow-intensity, 0.5) * 0.5)) !important;
-}
-
-.shadow-xl {
-    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, calc(var(--shadow-intensity, 0.5) * 0.2)),
-                0 10px 10px -5px rgba(0, 0, 0, calc(var(--shadow-intensity, 0.5) * 0.08)) !important;
-}
-
-.shadow-lg {
-    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, calc(var(--shadow-intensity, 0.5) * 0.2)),
-                0 4px 6px -2px rgba(0, 0, 0, calc(var(--shadow-intensity, 0.5) * 0.1)) !important;
-}
-</style>
 @endsection
