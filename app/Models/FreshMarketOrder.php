@@ -620,8 +620,31 @@ class FreshMarketOrder extends Model implements RiderDeliverable
     {
         return self::ACTIONS[$action]['label'] ?? match ($action) {
             'boost_rider' => 'อัปเดตโบนัสไรเดอร์', // ขนาดของ + โบนัสร้าน 2026-12-16 (ไม่ใช่ขั้นสถานะ จึงไม่อยู่ใน ACTIONS)
+            'call_rider' => 'เรียกไรเดอร์ใหม่', // ร้านเรียกไรเดอร์ใหม่เอง 2026-12-18 (ไม่ใช่ขั้นสถานะเช่นกัน)
             default => $action,
         };
+    }
+
+    /**
+     * ร้านกด "เรียกไรเดอร์ใหม่" เองได้ไหม (2026-12-18)
+     *
+     * ได้เมื่อ: ส่งด้วยไรเดอร์ + ออเดอร์พร้อมส่ง (ของยังอยู่ที่ร้าน) + ไม่มีงานไรเดอร์ที่ยังดำเนินอยู่
+     * (เรียกไรเดอร์ไม่สำเร็จตอนกดพร้อมส่ง หรืองานถูกยกเลิกก่อนไรเดอร์รับของ)
+     * ใช้แสดงปุ่มเท่านั้น — FreshMarketService::redispatchRider ตรวจซ้ำหลังล็อกแถวออเดอร์
+     */
+    public function sellerCanCallRider(): bool
+    {
+        if ($this->delivery_type !== 'rider' || $this->order_status !== self::STATUS_READY) {
+            return false;
+        }
+
+        if (! $this->rider_job_id) {
+            return true;
+        }
+
+        $this->loadMissing('riderJob');
+
+        return $this->riderJob === null || $this->riderJob->isTerminal();
     }
 
     /**
@@ -860,6 +883,8 @@ class FreshMarketOrder extends Model implements RiderDeliverable
             $data['rider_boost'] = $this->delivery_type === 'rider'
                 ? app(\App\Services\Rider\RiderSenderBoostService::class)->optionsFor($this, $job && ! $job->isTerminal() ? $job : null)
                 : null;
+            // ร้านเรียกไรเดอร์ใหม่เองได้ (2026-12-18): แอปแสดงปุ่ม แล้วส่ง action = call_rider
+            $data['can_call_rider'] = $viewerRole === 'seller' && $this->sellerCanCallRider();
             $data['buyer'] = $buyer ? [
                 'id' => (int) $buyer->id,
                 'name' => $buyer->name,

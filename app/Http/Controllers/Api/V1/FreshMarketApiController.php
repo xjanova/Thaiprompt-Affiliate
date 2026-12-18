@@ -1127,7 +1127,7 @@ class FreshMarketApiController extends Controller
         }
 
         $data = $this->validateRequest($request, [
-            'action' => 'required|in:accept,prepare,ready,handover,cancel,boost_rider',
+            'action' => 'required|in:accept,prepare,ready,handover,cancel,boost_rider,call_rider',
             'reason' => 'required_if:action,cancel|nullable|string|max:500',
             // ขนาดของ + โบนัสร้าน (2026-12-16): ใช้กับ ready / boost_rider
             'package_size' => 'nullable|in:small,medium,large',
