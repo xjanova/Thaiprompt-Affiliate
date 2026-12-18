@@ -49,6 +49,8 @@ class WalletWithdrawalApiController extends Controller
             'has_pin' => $wallet->hasPIN(),
             'wallet_locked' => ! $wallet->isActive(),
             'kyc_verified' => $user->isKycVerified(),
+            // 📧 (2026-12-18) ต้องมีอีเมลจริงก่อนถอน — false = แอปพาไปหน้าแก้อีเมล
+            'email_ready' => WithdrawalService::hasRequiredEmail($user),
             'limits' => [
                 'min_amount' => (float) WalletSetting::get('withdrawal_min_amount', 0),
                 'max_amount' => (float) WalletSetting::get('withdrawal_max_amount', 999999999),
@@ -122,6 +124,10 @@ class WalletWithdrawalApiController extends Controller
         /** @var User $user */
         $user = $request->user();
         $amount = round((float) $request->input('amount'), 2);
+
+        if (! WithdrawalService::hasRequiredEmail($user)) {
+            return $this->error(WithdrawalService::EMAIL_REQUIRED_MESSAGE, 'EMAIL_REQUIRED', 403);
+        }
 
         if (! $user->isKycVerified() && ! $user->is_super_admin && ! in_array($user->role, ['admin', 'super_admin'], true)) {
             return $this->error('กรุณายืนยันตัวตน (KYC) ก่อนถอนเงิน', 'KYC_REQUIRED', 403);
@@ -582,6 +588,7 @@ class WalletWithdrawalApiController extends Controller
         Log::warning('API withdraw failed', ['error' => $message]);
 
         return match (true) {
+            $message === WithdrawalService::EMAIL_REQUIRED_MESSAGE => $this->error($message, 'EMAIL_REQUIRED', 403),
             str_contains($message, 'KYC') => $this->error('กรุณายืนยันตัวตน (KYC) ก่อนถอนเงิน', 'KYC_REQUIRED', 403),
             str_contains($message, 'PIN') => $this->error('PIN ไม่ถูกต้อง', 'INVALID_PIN', 403),
             str_contains($message, 'ไม่เพียงพอ'), $message === 'Insufficient balance' => $this->error('ยอดเงินในกระเป๋าไม่เพียงพอ', 'INSUFFICIENT_BALANCE', 422),

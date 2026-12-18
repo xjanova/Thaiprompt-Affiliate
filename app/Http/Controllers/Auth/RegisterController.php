@@ -143,70 +143,10 @@ class RegisterController extends Controller
             'name' => $validated['name'],
             'email' => $validated['email'],
             'password' => Hash::make($validated['password']),
-            'role' => 'user',
-            // ⚠️ บังคับใช้ Arrow X Theme v.3 โหมด Classic สำหรับ User ใหม่
-            'menu_theme_preference' => 'arrow-x',
-            'arrow_x_mode' => 'classic',
-            'theme_settings' => [
-                'glassOpacity' => 0,
-                'glassBlur' => 0,
-                'borderOpacity' => 30,
-                'shadowIntensity' => 50,
-                'glowIntensity' => 60,
-                'textShadow' => true,
-                'animationSpeed' => 500,
-                'hoverScale' => 105,
-                'cardRoundness' => 16,
-                'buttonRoundness' => 12,
-                'primaryHue' => 260,
-                'accentHue' => 340,
-                'contrast' => 100,
-                'backdropSaturate' => 100,
-                'perspectiveDepth' => 1000,
-            ],
-        ];
+        ] + self::newUserDefaults() + ($lineProfile ? self::lineProfileFields($lineProfile) : []);
 
-        if ($lineProfile) {
-            // LINE profile data (without token - will be stored encrypted separately)
-            $userData['line_user_id'] = $lineProfile['line_user_id'];
-            $userData['line_display_name'] = $lineProfile['line_display_name'];
-            $userData['line_picture_url'] = $lineProfile['line_picture_url'];
-            $userData['line_linked_at'] = now();
-            $userData['line_verified'] = true;
-
-            // Use LINE picture as profile picture
-            if (! empty($lineProfile['line_picture_url'])) {
-                $userData['profile_picture'] = $lineProfile['line_picture_url'];
-            }
-        }
-
-        // 🐛 Fix 2026-12-16: สร้าง user + สมาชิก MLM ใน transaction เดียว
-        // เดิมสร้าง user ก่อนเปิด transaction → สร้างสมาชิกล้มแล้วเหลือ user ไม่มีสมาชิก (อีเมล/LINE ถูกจอง
-        // สมัครใหม่ไม่ได้ ผู้แนะนำหาย และค่าบริหารสายงานของออเดอร์คนนี้เข้ากระเป๋ากลางทั้งหมด)
         try {
-            [$user, $mlmMember, $parentMember] = DB::transaction(function () use ($request, $userData, $lineProfile, $parentMember, $referralShare, $memberType) {
-                $user = User::create($userData);
-
-                // ⚠️ CRITICAL: ตั้งค่า role หลัง create เพราะ role อยู่ใน guarded
-                // ถ้าไม่ตั้งค่า role จะเป็น null ใน memory ทำให้ middleware role:user fail
-                $user->role = 'user';
-                $user->save();
-
-                // Store encrypted LINE access token if available
-                if ($lineProfile && ! empty($lineProfile['line_access_token'])) {
-                    app(LineTokenService::class)->storeAccessToken($user, $lineProfile['line_access_token']);
-                }
-
-                // ไม่กรอกรหัส → ผู้แนะนำตั้งต้นตัวเดียวกับทุกช่องทาง (ค่าตั้งค่า default_sponsor_member_code → Super Admin)
-                $parentMember ??= $referralShare->defaultSponsor();
-
-                $mlmMember = $this->createMlmMember($request, $user, $parentMember);
-
-                // เลือกนักธุรกิจ → ต่อเข้าผังผู้บริหารใต้ผู้แนะนำจริง (ไม่ใช่นักธุรกิจ → ไล่ขึ้นหานักธุรกิจคนแรก → รากกลาง)
-                $mlmMember = app(ManagementTreeService::class)->applySignupChoice($mlmMember, $memberType);
-
-                return [$user, $mlmMember, $parentMember];
-            });
+            [$user, $mlmMember, $parentMember] = $this->createAccount($request, $userData, $lineProfile, $parentMember, $memberType);
         } catch (\Throwable $e) {
             \Log::error('Registration failed (user + MLM member rolled back)', [
                 'email' => $validated['email'],
@@ -272,6 +212,101 @@ class RegisterController extends Controller
         }
 
         return $redirect;
+    }
+
+    /**
+     * ค่าตั้งต้นของบัญชีใหม่ (role + ธีม) — ใช้ร่วมกันระหว่างฟอร์มสมัครและสมัครด้วย LINE กดครั้งเดียว
+     *
+     * ⚠️ บังคับใช้ Arrow X Theme v.3 โหมด Classic สำหรับ User ใหม่
+     */
+    public static function newUserDefaults(): array
+    {
+        return [
+            'role' => 'user',
+            'menu_theme_preference' => 'arrow-x',
+            'arrow_x_mode' => 'classic',
+            'theme_settings' => [
+                'glassOpacity' => 0,
+                'glassBlur' => 0,
+                'borderOpacity' => 30,
+                'shadowIntensity' => 50,
+                'glowIntensity' => 60,
+                'textShadow' => true,
+                'animationSpeed' => 500,
+                'hoverScale' => 105,
+                'cardRoundness' => 16,
+                'buttonRoundness' => 12,
+                'primaryHue' => 260,
+                'accentHue' => 340,
+                'contrast' => 100,
+                'backdropSaturate' => 100,
+                'perspectiveDepth' => 1000,
+            ],
+        ];
+    }
+
+    /**
+     * ข้อมูล LINE ที่บันทึกลงบัญชีใหม่ (ไม่รวม access token — token เก็บแบบเข้ารหัสแยกใน createAccount)
+     *
+     * @param  array{line_user_id: string, line_display_name: ?string, line_picture_url: ?string}  $lineProfile
+     */
+    public static function lineProfileFields(array $lineProfile): array
+    {
+        $fields = [
+            'line_user_id' => $lineProfile['line_user_id'],
+            'line_display_name' => $lineProfile['line_display_name'] ?? null,
+            'line_picture_url' => $lineProfile['line_picture_url'] ?? null,
+            'line_linked_at' => now(),
+            'line_verified' => true,
+        ];
+
+        // ใช้รูป LINE เป็นรูปโปรไฟล์
+        if (! empty($lineProfile['line_picture_url'])) {
+            $fields['profile_picture'] = $lineProfile['line_picture_url'];
+        }
+
+        return $fields;
+    }
+
+    /**
+     * สร้าง user + สมาชิก MLM ใน transaction เดียว (ฟอร์มสมัคร และสมัครด้วย LINE กดครั้งเดียว ใช้ตัวนี้ตัวเดียว)
+     *
+     * 🐛 Fix 2026-12-16: เดิมสร้าง user ก่อนเปิด transaction → สร้างสมาชิกล้มแล้วเหลือ user ไม่มีสมาชิก
+     * (อีเมล/LINE ถูกจอง สมัครใหม่ไม่ได้ ผู้แนะนำหาย และค่าบริหารสายงานของออเดอร์คนนี้เข้ากระเป๋ากลางทั้งหมด)
+     *
+     * @param  array  $userData  ฟิลด์ของ users (newUserDefaults + ชื่อ/อีเมล/รหัสผ่าน + ข้อมูล LINE)
+     * @param  array|null  $lineProfile  มี line_access_token → เก็บแบบเข้ารหัส
+     * @param  MlmMember|null  $parentMember  ผู้แนะนำ — null = ผู้แนะนำตั้งต้นตัวเดียวกับทุกช่องทาง
+     * @param  string|null  $memberType  ผู้บริโภค | นักธุรกิจ (null = ผู้บริโภค)
+     * @return array{0: User, 1: MlmMember, 2: MlmMember|null} [user, สมาชิก MLM, ผู้แนะนำที่ใช้จริง]
+     *
+     * @throws \Throwable ล้มทั้งก้อน (rollback) — ผู้เรียกจัดการข้อความเอง
+     */
+    public function createAccount(Request $request, array $userData, ?array $lineProfile, ?MlmMember $parentMember, ?string $memberType): array
+    {
+        return DB::transaction(function () use ($request, $userData, $lineProfile, $parentMember, $memberType) {
+            $user = User::create($userData);
+
+            // ⚠️ CRITICAL: ตั้งค่า role หลัง create เพราะ role อยู่ใน guarded
+            // ถ้าไม่ตั้งค่า role จะเป็น null ใน memory ทำให้ middleware role:user fail
+            $user->role = 'user';
+            $user->save();
+
+            // เก็บ LINE access token แบบเข้ารหัส
+            if ($lineProfile && ! empty($lineProfile['line_access_token'])) {
+                app(LineTokenService::class)->storeAccessToken($user, $lineProfile['line_access_token']);
+            }
+
+            // ไม่มีรหัสผู้แนะนำ → ผู้แนะนำตั้งต้นตัวเดียวกับทุกช่องทาง (ค่าตั้งค่า default_sponsor_member_code → Super Admin)
+            $parentMember ??= app(ReferralShareService::class)->defaultSponsor();
+
+            $mlmMember = $this->createMlmMember($request, $user, $parentMember);
+
+            // เลือกนักธุรกิจ → ต่อเข้าผังผู้บริหารใต้ผู้แนะนำจริง (ไม่ใช่นักธุรกิจ → ไล่ขึ้นหานักธุรกิจคนแรก → รากกลาง)
+            $mlmMember = app(ManagementTreeService::class)->applySignupChoice($mlmMember, $memberType);
+
+            return [$user, $mlmMember, $parentMember];
+        });
     }
 
     /**
@@ -493,7 +528,7 @@ class RegisterController extends Controller
      *
      * @return string|null URL สำหรับ redirect ไปเพิ่มเพื่อน LINE หรือ null ถ้าไม่มี
      */
-    private function getAddFriendRedirectUrl(Request $request): ?string
+    public function getAddFriendRedirectUrl(Request $request): ?string
     {
         // ถ้ามาจากหน้าตลาดสด → ส่งไปเพิ่มเพื่อน LINE ตลาดสด
         $origin = $request->session()->pull('register_origin', null);

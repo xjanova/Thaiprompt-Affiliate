@@ -25,11 +25,12 @@ class WithdrawalFlowTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function makeUser(bool $kycApproved = true): User
+    private function makeUser(bool $kycApproved = true, string $email = 'customer1234500001@example.com'): User
     {
+        // 📧 (2026-12-18) ถอนเงินต้องมีอีเมลจริง — เดิมใช้อีเมลบัญชีบอท (@thaiprompt.local) ซึ่งตอนนี้ถอนไม่ได้แล้ว
         $user = User::create([
             'name' => 'ลูกค้าทดสอบ',
-            'email' => 'fb_1234500001@thaiprompt.local',
+            'email' => $email,
             'password' => bcrypt(str()->random(20)),
             'facebook_psid' => '1234500001',
         ]);
@@ -75,6 +76,41 @@ class WithdrawalFlowTest extends TestCase
 
         $this->expectExceptionMessage('KYC');
         app(WithdrawalService::class)->createWithdrawalRequest($user, 200, $method->id);
+    }
+
+    /**
+     * 📧 (2026-12-18) บัญชีที่ได้อีเมลแทนชั่วคราว (สมัครด้วย LINE กดครั้งเดียว / บอท) ต้องเพิ่มอีเมลจริงก่อนถอน
+     * แม้ผ่าน KYC แล้ว — ทั้ง service (กัน POST ตรง), หน้าเว็บ (พาไปหน้าโปรไฟล์) และ API ของแอป
+     */
+    public function test_withdrawal_needs_a_real_email_even_after_kyc(): void
+    {
+        $user = $this->makeUser(email: 'lineoauth_U1234500001@thaiprompt.local');
+        $user->forceFill(['role' => 'user'])->save(); // หน้าเว็บผ่าน middleware role:user
+        [$wallet, $method] = $this->fundWallet($user, 500);
+
+        try {
+            app(WithdrawalService::class)->createWithdrawalRequest($user, 200, $method->id);
+            $this->fail('ต้องถอนไม่ได้จนกว่าจะมีอีเมลจริง');
+        } catch (\Exception $e) {
+            $this->assertSame(WithdrawalService::EMAIL_REQUIRED_MESSAGE, $e->getMessage());
+        }
+        $this->assertEquals(500.0, (float) $wallet->fresh()->balance, 'ไม่กันเงินออก');
+
+        $this->withoutVite()->actingAs($user)->get('/user/wallet/withdraw')
+            ->assertRedirect(route('user.profile'))
+            ->assertSessionHas('warning', WithdrawalService::EMAIL_REQUIRED_MESSAGE);
+
+        \Laravel\Sanctum\Sanctum::actingAs($user);
+        $this->getJson('/api/v1/wallet/withdraw/info')->assertOk()->assertJsonPath('data.email_ready', false);
+        $this->withHeader('Idempotency-Key', 'email-gate-1')
+            ->postJson('/api/v1/wallet/withdraw', ['amount' => 200, 'payment_method' => 'bank_transfer', 'payment_method_id' => $method->id, 'pin' => '000000'])
+            ->assertStatus(403)
+            ->assertJsonPath('code', 'EMAIL_REQUIRED');
+
+        // เพิ่มอีเมลจริงแล้ว → ผ่านด่านอีเมล ถอนได้ตามปกติ
+        $user->forceFill(['email' => 'real.customer@example.com'])->save();
+        $request = app(WithdrawalService::class)->createWithdrawalRequest($user->fresh(), 200, $method->id);
+        $this->assertSame('pending', $request->status);
     }
 
     /**

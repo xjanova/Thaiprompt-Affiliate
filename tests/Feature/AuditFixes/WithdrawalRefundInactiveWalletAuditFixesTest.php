@@ -26,7 +26,7 @@ class WithdrawalRefundInactiveWalletAuditFixesTest extends TestCase
     {
         $user = User::create([
             'name' => 'ลูกค้าทดสอบ',
-            'email' => 'fb_'.$psid.'@thaiprompt.local',
+            'email' => 'customer'.$psid.'@example.com', // ถอนเงินต้องมีอีเมลจริง (2026-12-18)
             'password' => bcrypt(str()->random(20)),
             'facebook_psid' => $psid,
         ]);

@@ -129,7 +129,7 @@ class AdminMlmMoneyGuardsTest extends TestCase
     {
         $user = User::create([
             'name' => 'ลูกค้าทดสอบ',
-            'email' => 'w-'.Str::random(6).'@test.local',
+            'email' => 'w-'.Str::random(6).'@example.com', // ถอนเงินต้องมีอีเมลจริง (2026-12-18)
             'password' => bcrypt(Str::random(20)),
         ]);
         $user->forceFill(['kyc_status' => 'approved'])->save();
