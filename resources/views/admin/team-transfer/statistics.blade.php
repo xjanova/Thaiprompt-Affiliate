@@ -1,311 +1,192 @@
-@extends('layouts.admin-v3')
+{{--
+    สถิติการย้ายทีม — ธีม V4 (2026-12-18 ยกจาก v3)
+    ข้อมูล: TeamTransferController::statistics ส่ง $byStatus (status, count) · $byDate (date, count)
+           $topLosing (old_unilevel_sponsor_id, count, oldSponsor.user — คำขอทุกสถานะ)
+           $topGaining (new_unilevel_sponsor_id, count, newSponsor.user — เฉพาะย้ายสำเร็จ) · $startDate · $endDate (Y-m-d)
+    นับเฉพาะ "คำขอย้ายทีม" ที่สมาชิกส่งเข้ามา — การย้ายทีมโดยตรงของแอดมินไม่มีแถวคำขอ จึงไม่อยู่ในสถิตินี้
+    สิ่งที่เปลี่ยน: ปุ่มช่วงเวลาลัด 7/30/90 วัน · ตัวเลขหลักด้านบน · อัตราสำเร็จ/ปฏิเสธคิดจากคำขอที่จบแล้วเท่านั้น
+                   (เดิมหารด้วยคำขอทั้งหมดรวมที่ยังค้าง ทำให้อัตราดูต่ำผิดจริง) · ชื่อแม่ทีมกดไปหน้ารายละเอียดสมาชิกได้
+--}}
+@extends('layouts.admin-v4')
 
 @section('title', 'สถิติการย้ายทีม')
 
+@push('styles')
+    @include('admin.mlm.partials.styles')
+@endpush
+
+@php
+    // ชื่อ/สีสถานะ ชุดเดียวกับหน้ารายการคำขอ (MlmTeamTransferRequest::status_label)
+    $statusMeta = [
+        'pending' => ['รออนุมัติ', 'warn', 'fa-hourglass-half', 'is-warn'],
+        'approved' => ['อนุมัติแล้ว', 'info', 'fa-thumbs-up', 'is-info'],
+        'paid' => ['ชำระเงินแล้ว', 'mg', 'fa-wallet', 'is-mg'],
+        'processing' => ['กำลังดำเนินการ', 'info', 'fa-gears', 'is-info'],
+        'completed' => ['เสร็จสมบูรณ์', 'ok', 'fa-circle-check', ''],
+        'rejected' => ['ปฏิเสธ', 'bad', 'fa-circle-xmark', 'is-bad'],
+        'cancelled' => ['ยกเลิก', 'off', 'fa-ban', 'is-off'],
+    ];
+    $counts = $byStatus->pluck('count', 'status')->map(fn ($n) => (int) $n);
+    $total = (int) $counts->sum();
+    $completed = $counts->get('completed', 0);
+    $rejected = $counts->get('rejected', 0);
+    // คำขอที่จบแล้ว (สำเร็จ/ปฏิเสธ/ยกเลิก) — ใช้เป็นตัวหารของอัตรา
+    $closed = $completed + $rejected + $counts->get('cancelled', 0);
+    $pct = fn (int $part, int $whole) => $whole > 0 ? round($part / $whole * 100, 1) : 0;
+
+    $maxDay = (int) $byDate->max('count');
+    $thDate = fn ($d, string $fmt = 'j M y') => \Illuminate\Support\Carbon::parse($d)->locale('th')->translatedFormat($fmt);
+    $initial = fn (?string $name) => mb_strtoupper(mb_substr(trim((string) $name) ?: '?', 0, 1));
+
+    // ปุ่มช่วงเวลาลัด — ลงท้ายวันนี้เสมอ
+    $today = now()->toDateString();
+    $presets = [7 => '7 วัน', 30 => '30 วัน', 90 => '90 วัน', 365 => '1 ปี'];
+@endphp
+
 @section('content')
-<div class="container-fluid px-4 py-6">
-    {{-- Header --}}
-    <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 mb-8">
+<div class="mld">
+    <div class="mld-head">
         <div>
-            <h1 class="text-3xl font-bold text-gray-900 dark:text-white mb-2">
-                📊 สถิติการย้ายทีม
-            </h1>
-            <p class="text-gray-600 dark:text-gray-400">
-                วิเคราะห์ข้อมูลและแนวโน้มการย้ายทีม
-            </p>
+            <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · ย้ายทีม · สถิติ</div>
+            <h1 class="mld-title">สถิติการย้ายทีม 📊</h1>
+            <p class="mld-sub">นับจากคำขอย้ายทีมที่สมาชิกส่งเข้ามา ช่วง {{ $thDate($startDate) }} – {{ $thDate($endDate) }} · การย้ายทีมโดยตรงของแอดมินไม่มีคำขอ จึงไม่นับในหน้านี้</p>
         </div>
-
-        <a href="{{ route('admin.team-transfer.index') }}"
-           class="inline-flex items-center px-4 py-2 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 font-semibold rounded-lg transition">
-            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
-            </svg>
-            กลับไปรายการคำขอ
-        </a>
+        <div class="mld-actions">
+            <a href="{{ route('admin.team-transfer.index') }}" class="tp-btn"><i class="fas fa-arrow-left"></i> รายการคำขอ</a>
+        </div>
     </div>
 
-    {{-- Date Filter --}}
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 mb-6 border border-gray-200 dark:border-gray-700">
-        <form method="GET" action="{{ route('admin.team-transfer.statistics') }}" class="flex flex-wrap gap-4 items-end">
-            <div class="flex-1 min-w-[200px]">
-                <label for="start_date" class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                    วันที่เริ่มต้น
-                </label>
-                <input type="date"
-                       id="start_date"
-                       name="start_date"
-                       value="{{ $startDate }}"
-                       class="w-full px-4 py-2 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:text-white">
+    {{-- ===== ช่วงเวลา ===== --}}
+    <div class="tp-card mld-card">
+        <form method="GET" action="{{ route('admin.team-transfer.statistics') }}" class="mld-form">
+            <label class="mld-field">
+                <span class="mld-label">ตั้งแต่วันที่</span>
+                <input type="date" name="start_date" value="{{ $startDate }}" max="{{ $today }}" class="mld-input" required>
+            </label>
+            <label class="mld-field">
+                <span class="mld-label">ถึงวันที่ (รวมทั้งวัน)</span>
+                <input type="date" name="end_date" value="{{ $endDate }}" max="{{ $today }}" class="mld-input" required>
+            </label>
+            <div class="mld-actions">
+                <button type="submit" class="tp-btn tp-btn-primary"><i class="fas fa-magnifying-glass"></i> ดูสถิติ</button>
             </div>
-
-            <div class="flex-1 min-w-[200px]">
-                <label for="end_date" class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                    วันที่สิ้นสุด
-                </label>
-                <input type="date"
-                       id="end_date"
-                       name="end_date"
-                       value="{{ $endDate }}"
-                       class="w-full px-4 py-2 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:text-white">
-            </div>
-
-            <button type="submit"
-                    class="px-6 py-2 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-semibold rounded-lg shadow-lg transition">
-                ค้นหา
-            </button>
         </form>
+        <nav class="mld-tabs mld-gap-t" aria-label="ช่วงเวลาลัด">
+            @foreach($presets as $days => $label)
+                @php
+                    $from = now()->subDays($days - 1)->toDateString();
+                    $on = $startDate === $from && $endDate === $today;
+                @endphp
+                <a href="{{ route('admin.team-transfer.statistics', ['start_date' => $from, 'end_date' => $today]) }}" class="{{ $on ? 'is-on' : '' }}" @if($on) aria-current="page" @endif>
+                    <i class="fas fa-calendar-day"></i> {{ $label }}ล่าสุด
+                </a>
+            @endforeach
+        </nav>
     </div>
 
-    <div class="grid lg:grid-cols-2 gap-6 mb-6">
-        {{-- By Status --}}
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border border-gray-200 dark:border-gray-700">
-            <h2 class="text-xl font-bold text-gray-900 dark:text-white mb-6">สถิติตามสถานะ</h2>
-
-            @if($byStatus->count() > 0)
-                <div class="space-y-4">
-                    @foreach($byStatus as $stat)
-                        @php
-                            $total = $byStatus->sum('count');
-                            $percentage = $total > 0 ? ($stat->count / $total) * 100 : 0;
-                            $statusLabel = match($stat->status) {
-                                'pending' => 'รออนุมัติ',
-                                'approved' => 'อนุมัติแล้ว',
-                                'rejected' => 'ปฏิเสธ',
-                                'paid' => 'ชำระเงินแล้ว',
-                                'processing' => 'กำลังดำเนินการ',
-                                'completed' => 'เสร็จสิ้น',
-                                'cancelled' => 'ยกเลิก',
-                                default => $stat->status
-                            };
-                            $statusColor = match($stat->status) {
-                                'pending' => 'bg-yellow-500',
-                                'approved' => 'bg-green-500',
-                                'rejected' => 'bg-red-500',
-                                'paid' => 'bg-blue-500',
-                                'processing' => 'bg-purple-500',
-                                'completed' => 'bg-emerald-500',
-                                'cancelled' => 'bg-gray-500',
-                                default => 'bg-gray-500'
-                            };
-                        @endphp
-
-                        <div>
-                            <div class="flex justify-between items-center mb-2">
-                                <span class="text-sm font-semibold text-gray-700 dark:text-gray-300">
-                                    {{ $statusLabel }}
-                                </span>
-                                <span class="text-sm font-bold text-gray-900 dark:text-white">
-                                    {{ number_format($stat->count) }} ({{ number_format($percentage, 1) }}%)
-                                </span>
-                            </div>
-                            <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-3">
-                                <div class="{{ $statusColor }} h-3 rounded-full transition-all duration-500"
-                                     style="width: {{ $percentage }}%"></div>
-                            </div>
-                        </div>
-                    @endforeach
-                </div>
-
-                <div class="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
-                    <div class="flex justify-between items-center">
-                        <span class="text-sm font-bold text-gray-700 dark:text-gray-300">รวมทั้งหมด</span>
-                        <span class="text-lg font-bold text-gray-900 dark:text-white">
-                            {{ number_format($byStatus->sum('count')) }} คำขอ
-                        </span>
-                    </div>
-                </div>
-            @else
-                <div class="text-center py-12">
-                    <svg class="w-16 h-16 mx-auto text-gray-400 dark:text-gray-500 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
-                    </svg>
-                    <p class="text-gray-500 dark:text-gray-400">ไม่มีข้อมูลในช่วงเวลานี้</p>
-                </div>
-            @endif
-        </div>
-
-        {{-- Daily Chart --}}
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border border-gray-200 dark:border-gray-700">
-            <h2 class="text-xl font-bold text-gray-900 dark:text-white mb-6">สถิติรายวัน</h2>
-
-            @if($byDate->count() > 0)
-                <div class="space-y-3">
-                    @foreach($byDate as $stat)
-                        @php
-                            $maxCount = $byDate->max('count');
-                            $percentage = $maxCount > 0 ? ($stat->count / $maxCount) * 100 : 0;
-                            $date = \Carbon\Carbon::parse($stat->date);
-                        @endphp
-
-                        <div>
-                            <div class="flex justify-between items-center mb-1">
-                                <span class="text-sm font-medium text-gray-700 dark:text-gray-300">
-                                    {{ $date->locale('th')->isoFormat('D MMM') }}
-                                </span>
-                                <span class="text-sm font-bold text-gray-900 dark:text-white">
-                                    {{ number_format($stat->count) }}
-                                </span>
-                            </div>
-                            <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
-                                <div class="bg-gradient-to-r from-blue-500 to-purple-600 h-2 rounded-full transition-all duration-500"
-                                     style="width: {{ $percentage }}%"></div>
-                            </div>
-                        </div>
-                    @endforeach
-                </div>
-
-                <div class="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
-                    <div class="grid grid-cols-2 gap-4 text-center">
-                        <div>
-                            <p class="text-xs text-gray-600 dark:text-gray-400 mb-1">เฉลี่ยต่อวัน</p>
-                            <p class="text-lg font-bold text-gray-900 dark:text-white">
-                                {{ number_format($byDate->avg('count'), 1) }}
-                            </p>
-                        </div>
-                        <div>
-                            <p class="text-xs text-gray-600 dark:text-gray-400 mb-1">สูงสุดต่อวัน</p>
-                            <p class="text-lg font-bold text-gray-900 dark:text-white">
-                                {{ number_format($byDate->max('count')) }}
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            @else
-                <div class="text-center py-12">
-                    <svg class="w-16 h-16 mx-auto text-gray-400 dark:text-gray-500 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-                    </svg>
-                    <p class="text-gray-500 dark:text-gray-400">ไม่มีข้อมูลในช่วงเวลานี้</p>
-                </div>
-            @endif
-        </div>
-    </div>
-
-    <div class="grid lg:grid-cols-2 gap-6">
-        {{-- Top Losing Sponsors --}}
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border border-gray-200 dark:border-gray-700">
-            <div class="flex items-center justify-between mb-6">
-                <h2 class="text-xl font-bold text-gray-900 dark:text-white">แม่ทีมที่มีลูกทีมย้ายออกมากที่สุด</h2>
-                <div class="px-3 py-1 bg-red-100 dark:bg-red-900/30 rounded-full">
-                    <span class="text-xs font-bold text-red-700 dark:text-red-300">📉 Losing</span>
-                </div>
+    {{-- ===== ตัวเลขหลัก ===== --}}
+    <div class="mld-kpis">
+        @foreach([
+            ['คำขอในช่วงนี้', number_format($total), 'fa-list', 'mld-tc-info', 'ทุกสถานะ'],
+            ['ย้ายสำเร็จ', number_format($completed), 'fa-circle-check', 'mld-tree-pv', $closed > 0 ? 'อัตราสำเร็จ '.$pct($completed, $closed).'% ของคำขอที่จบแล้ว' : 'ยังไม่มีคำขอที่จบ'],
+            ['ปฏิเสธ', number_format($rejected), 'fa-circle-xmark', 'mld-tc-warn', $closed > 0 ? $pct($rejected, $closed).'% ของคำขอที่จบแล้ว' : 'ยังไม่มีคำขอที่จบ'],
+            ['ยังค้างอยู่', number_format($total - $closed), 'fa-hourglass-half', 'mld-tree-mg', 'รออนุมัติ '.number_format($counts->get('pending', 0)).' · รอแอดมินย้าย '.number_format($counts->get('paid', 0))],
+        ] as [$label, $val, $icon, $tone, $sub])
+            <div class="tp-card mld-kpi {{ $tone }}">
+                <div class="mld-kpi__ic"><i class="fas {{ $icon }}"></i></div>
+                <div><div class="mld-kpi__lbl">{{ $label }}</div><div class="mld-kpi__val">{{ $val }}</div><div class="mld-kpi__sub">{{ $sub }}</div></div>
             </div>
+        @endforeach
+    </div>
 
-            @if($topLosing->count() > 0)
-                <div class="space-y-4">
-                    @foreach($topLosing as $index => $sponsor)
-                        <div class="flex items-center gap-4 p-4 bg-gradient-to-r from-red-50 to-transparent dark:from-red-900/10 dark:to-transparent rounded-lg border border-red-100 dark:border-red-900/30 hover:shadow-md transition">
-                            <div class="flex-shrink-0">
-                                <div class="w-10 h-10 bg-gradient-to-br from-red-500 to-red-600 text-white rounded-full flex items-center justify-center font-bold text-lg">
-                                    {{ $index + 1 }}
+    <div class="mld-two">
+        {{-- ===== ตามสถานะ ===== --}}
+        <section class="tp-card mld-card" aria-labelledby="ts-status-h">
+            <div class="mld-h"><span id="ts-status-h"><i class="fas fa-chart-bar"></i> แยกตามสถานะ</span><small>{{ number_format($total) }} คำขอ</small></div>
+            @if($total > 0)
+                <ul class="mld-rows">
+                    @foreach($statusMeta as $key => [$label, $tone, $icon, $bar])
+                        @continue(! $counts->has($key))
+                        @php $share = $pct($counts[$key], $total); @endphp
+                        <li class="is-stack">
+                            <div class="mld-row-head">
+                                <span class="mld-tag mld-tag--{{ $tone }}"><i class="fas {{ $icon }}"></i> {{ $label }}</span>
+                                <span class="amt">{{ number_format($counts[$key]) }} <small>{{ $share }}%</small></span>
+                            </div>
+                            <div class="mld-bar {{ $bar }}" role="progressbar" aria-valuenow="{{ $share }}" aria-valuemin="0" aria-valuemax="100" aria-label="สัดส่วน{{ $label }}">
+                                <span style="--p: {{ $share }}%"></span>{{-- ความกว้างส่งผ่านตัวแปร CSS (แบบเดียวกับหน้ารายละเอียดสมาชิก) --}}
+                            </div>
+                        </li>
+                    @endforeach
+                    {{-- สถานะที่ไม่รู้จัก (ข้อมูลเก่า) — ยังนับรวมให้เห็น --}}
+                    @foreach($counts->except(array_keys($statusMeta)) as $key => $n)
+                        <li><span class="mld-tag mld-tag--off">{{ $key ?: 'ไม่ระบุ' }}</span><span class="amt">{{ number_format($n) }}</span></li>
+                    @endforeach
+                </ul>
+            @else
+                <p class="mld-empty">ไม่มีคำขอย้ายทีมในช่วงนี้</p>
+            @endif
+        </section>
+
+        {{-- ===== รายวัน ===== --}}
+        <section class="tp-card mld-card" aria-labelledby="ts-day-h">
+            <div class="mld-h">
+                <span id="ts-day-h"><i class="fas fa-calendar-days"></i> คำขอรายวัน</span>
+                @if($byDate->isNotEmpty())
+                    <small>เฉลี่ย {{ number_format((float) $byDate->avg('count'), 1) }} · สูงสุด {{ number_format($maxDay) }} ต่อวัน</small>
+                @endif
+            </div>
+            @if($byDate->isNotEmpty())
+                <ul class="mld-rows mld-scroll-y">
+                    @foreach($byDate->sortByDesc('date') as $day)
+                        @php $w = $maxDay > 0 ? round($day->count / $maxDay * 100, 1) : 0; @endphp
+                        <li>
+                            <span class="mld-nowrap">{{ $thDate($day->date, 'D j M y') }}</span>
+                            <div class="mld-bar is-info mld-grow" aria-hidden="true"><span style="--p: {{ $w }}%"></span></div>
+                            <span class="amt">{{ number_format($day->count) }}</span>
+                        </li>
+                    @endforeach
+                </ul>
+                <p class="mld-muted mld-gap-t">แสดงเฉพาะวันที่มีคำขอ · ใหม่สุดอยู่บน</p>
+            @else
+                <p class="mld-empty">ไม่มีคำขอย้ายทีมในช่วงนี้</p>
+            @endif
+        </section>
+    </div>
+
+    <div class="mld-two">
+        @foreach([
+            ['ts-lose-h', 'fa-arrow-right-from-bracket', 'แม่ทีมที่ลูกทีมขอย้ายออกมากที่สุด', 'นับคำขอทุกสถานะ', $topLosing, 'oldSponsor', 'คำขอ', 'mld-tag--warn'],
+            ['ts-gain-h', 'fa-arrow-right-to-bracket', 'แม่ทีมที่รับลูกทีมย้ายเข้ามากที่สุด', 'นับเฉพาะที่ย้ายสำเร็จ', $topGaining, 'newSponsor', 'คน', 'mld-tag--ok'],
+        ] as [$hid, $icon, $title, $note, $rows, $rel, $unit, $tag])
+            <section class="tp-card mld-card" aria-labelledby="{{ $hid }}">
+                <div class="mld-h"><span id="{{ $hid }}"><i class="fas {{ $icon }}"></i> {{ $title }}</span><small>{{ $note }} · 10 อันดับ</small></div>
+                @if($rows->isNotEmpty())
+                    <div class="mld-people">
+                        @foreach($rows as $i => $row)
+                            @php
+                                $sponsor = $row->{$rel};
+                                $name = $sponsor ? ($sponsor->user?->name ?: 'ไม่พบบัญชีผู้ใช้') : 'สมาชิกถูกลบไปแล้ว';
+                            @endphp
+                            <div class="mld-person">
+                                <span class="mld-av {{ $sponsor?->isBusiness() ? 'mld-av--mg' : 'mld-av--pv' }}" aria-hidden="true">{{ $i + 1 }}</span>
+                                <div class="mld-person__txt">
+                                    @if($sponsor)
+                                        <b><a class="mld-link" href="{{ route('admin.mlm.members.show', $sponsor) }}">{{ $name }}</a></b>
+                                    @else
+                                        <b>{{ $name }}</b>
+                                    @endif
+                                    <small>{{ $sponsor?->member_code ?? '-' }}</small>
                                 </div>
+                                <span class="mld-tag {{ $tag }}">{{ number_format($row->count) }} {{ $unit }}</span>
                             </div>
-                            <div class="flex-1 min-w-0">
-                                <p class="font-semibold text-gray-900 dark:text-white truncate">
-                                    {{ $sponsor->oldSponsor->user->name ?? 'N/A' }}
-                                </p>
-                                <p class="text-sm text-gray-600 dark:text-gray-400">
-                                    {{ $sponsor->oldSponsor->member_code ?? 'N/A' }}
-                                </p>
-                            </div>
-                            <div class="flex-shrink-0 text-right">
-                                <p class="text-2xl font-bold text-red-600 dark:text-red-400">
-                                    {{ number_format($sponsor->count) }}
-                                </p>
-                                <p class="text-xs text-gray-500 dark:text-gray-400">คำขอ</p>
-                            </div>
-                        </div>
-                    @endforeach
-                </div>
-            @else
-                <div class="text-center py-12">
-                    <svg class="w-16 h-16 mx-auto text-gray-400 dark:text-gray-500 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
-                    </svg>
-                    <p class="text-gray-500 dark:text-gray-400">ไม่มีข้อมูลในช่วงเวลานี้</p>
-                </div>
-            @endif
-        </div>
-
-        {{-- Top Gaining Sponsors --}}
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border border-gray-200 dark:border-gray-700">
-            <div class="flex items-center justify-between mb-6">
-                <h2 class="text-xl font-bold text-gray-900 dark:text-white">แม่ทีมที่มีลูกทีมย้ายเข้ามากที่สุด</h2>
-                <div class="px-3 py-1 bg-green-100 dark:bg-green-900/30 rounded-full">
-                    <span class="text-xs font-bold text-green-700 dark:text-green-300">📈 Gaining</span>
-                </div>
-            </div>
-
-            @if($topGaining->count() > 0)
-                <div class="space-y-4">
-                    @foreach($topGaining as $index => $sponsor)
-                        <div class="flex items-center gap-4 p-4 bg-gradient-to-r from-green-50 to-transparent dark:from-green-900/10 dark:to-transparent rounded-lg border border-green-100 dark:border-green-900/30 hover:shadow-md transition">
-                            <div class="flex-shrink-0">
-                                <div class="w-10 h-10 bg-gradient-to-br from-green-500 to-green-600 text-white rounded-full flex items-center justify-center font-bold text-lg">
-                                    {{ $index + 1 }}
-                                </div>
-                            </div>
-                            <div class="flex-1 min-w-0">
-                                <p class="font-semibold text-gray-900 dark:text-white truncate">
-                                    {{ $sponsor->newSponsor->user->name ?? 'N/A' }}
-                                </p>
-                                <p class="text-sm text-gray-600 dark:text-gray-400">
-                                    {{ $sponsor->newSponsor->member_code ?? 'N/A' }}
-                                </p>
-                            </div>
-                            <div class="flex-shrink-0 text-right">
-                                <p class="text-2xl font-bold text-green-600 dark:text-green-400">
-                                    {{ number_format($sponsor->count) }}
-                                </p>
-                                <p class="text-xs text-gray-500 dark:text-gray-400">คำขอ</p>
-                            </div>
-                        </div>
-                    @endforeach
-                </div>
-            @else
-                <div class="text-center py-12">
-                    <svg class="w-16 h-16 mx-auto text-gray-400 dark:text-gray-500 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
-                    </svg>
-                    <p class="text-gray-500 dark:text-gray-400">ไม่มีข้อมูลในช่วงเวลานี้</p>
-                </div>
-            @endif
-        </div>
+                        @endforeach
+                    </div>
+                @else
+                    <p class="mld-empty">ไม่มีข้อมูลในช่วงนี้</p>
+                @endif
+            </section>
+        @endforeach
     </div>
-
-    {{-- Insights --}}
-    @if($byStatus->count() > 0 || $byDate->count() > 0)
-        <div class="mt-6 bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-900/20 dark:to-purple-900/20 rounded-xl p-6 border border-blue-200 dark:border-blue-800">
-            <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">💡 Insights</h3>
-            <div class="grid md:grid-cols-3 gap-4">
-                @if($byStatus->where('status', 'completed')->first())
-                    <div class="bg-white/50 dark:bg-gray-800/50 rounded-lg p-4">
-                        <p class="text-xs text-gray-600 dark:text-gray-400 mb-1">อัตราสำเร็จ</p>
-                        <p class="text-2xl font-bold text-green-600 dark:text-green-400">
-                            {{ number_format(($byStatus->where('status', 'completed')->first()->count / $byStatus->sum('count')) * 100, 1) }}%
-                        </p>
-                    </div>
-                @endif
-
-                @if($byStatus->where('status', 'rejected')->first())
-                    <div class="bg-white/50 dark:bg-gray-800/50 rounded-lg p-4">
-                        <p class="text-xs text-gray-600 dark:text-gray-400 mb-1">อัตราปฏิเสธ</p>
-                        <p class="text-2xl font-bold text-red-600 dark:text-red-400">
-                            {{ number_format(($byStatus->where('status', 'rejected')->first()->count / $byStatus->sum('count')) * 100, 1) }}%
-                        </p>
-                    </div>
-                @endif
-
-                @if($byStatus->where('status', 'pending')->first())
-                    <div class="bg-white/50 dark:bg-gray-800/50 rounded-lg p-4">
-                        <p class="text-xs text-gray-600 dark:text-gray-400 mb-1">รออนุมัติ</p>
-                        <p class="text-2xl font-bold text-yellow-600 dark:text-yellow-400">
-                            {{ number_format($byStatus->where('status', 'pending')->first()->count) }}
-                        </p>
-                    </div>
-                @endif
-            </div>
-        </div>
-    @endif
 </div>
 @endsection

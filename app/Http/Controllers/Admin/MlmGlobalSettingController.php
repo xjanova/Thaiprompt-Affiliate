@@ -23,7 +23,18 @@ class MlmGlobalSettingController extends Controller
         // Calculate current commission percentage for overpay warning
         $currentCommissionPercentage = $this->calculateTotalCommissionPercentage();
 
-        return view('admin.mlm.settings.index', compact('settings', 'currentCommissionPercentage'));
+        // (2026-12-18) ส่งค่าตั้งจริงมากับหน้า — เดิมหน้าโหลดผ่าน AJAX ทีหลัง ถ้ากดบันทึกก่อนโหลดเสร็จ
+        // ค่าเริ่มต้นในหน้า (เช่น binary_enabled = true) จะถูกเขียนทับของจริง
+        $initial = MlmGlobalSetting::getAll();
+
+        return view('admin.mlm.settings.index', [
+            'settings' => $settings,
+            'currentCommissionPercentage' => $currentCommissionPercentage,
+            'initial' => $initial,
+            'binaryOn' => filter_var($initial['binary_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN),
+            'maxCommissionPercentage' => (float) ($initial['max_commission_percentage'] ?? 40),
+            'consumerLevels' => \App\Services\ConsumerTreeReadService::MAX_LEVELS,
+        ]);
     }
 
     /**
@@ -299,6 +310,9 @@ class MlmGlobalSettingController extends Controller
             'volume_retention_grace_days' => 'nullable|integer|min:0|max:90',
         ]);
 
+        // (2026-12-18) ตรวจทุกอย่างให้ผ่านก่อน แล้วค่อยเขียน — เดิมเขียนสวิตช์ไบนารี/ยูนิเลเวลไปก่อน
+        // แล้วค่อยตอบ 422 ทำให้หน้าบอก "บันทึกไม่สำเร็จ" ทั้งที่สวิตช์ถูกเปลี่ยนไปแล้ว
+
         // ⚠️ Smart Overpay Protection: ตรวจสอบ commission_per_pv ก่อนบันทึก
         if (isset($validated['commission_per_pv'])) {
             $cpvResult = OverpayProtectionService::validateCommissionPerPv((float) $validated['commission_per_pv']);
@@ -342,7 +356,22 @@ class MlmGlobalSettingController extends Controller
             }
         }
 
-        // ตรวจค่าทั้งหมดผ่านแล้วจึงเริ่มบันทึก (เดิมบันทึกการวางตำแหน่ง/สวิตช์ก่อนตรวจ → ถ้าตรวจไม่ผ่านจะบันทึกไปครึ่งเดียว)
+        try {
+            return $this->writePlacementSettings($validated, $parsedLevels);
+        } catch (\InvalidArgumentException $e) {
+            // MlmGlobalSetting::set ปฏิเสธค่าสำคัญที่ผิด (เช่น อัตรา PV ต่ำเกิน) — ตอบเป็นข้อความไทยแทน 500
+            return response()->json(['success' => false, 'error' => $e->getMessage()], 422);
+        }
+    }
+
+    /**
+     * เขียนค่าตั้ง MLM หลังตรวจผ่านแล้ว (แยกจาก updatePlacement ให้ตรวจครบก่อนเขียนเสมอ)
+     *
+     * @param  array  $validated  ค่าที่ผ่าน validation แล้ว
+     * @param  array|null  $parsedLevels  อัตราต่อชั้น [{level, percentage}] หรือ null ถ้าไม่ได้ส่งมา
+     */
+    private function writePlacementSettings(array $validated, ?array $parsedLevels): \Illuminate\Http\JsonResponse
+    {
         // อัพเดทการตั้งค่า 3 ระบบหลัก
         // ใช้ key ที่ MlmBinaryService อ่านจริง: auto_placement_strategy / auto_placement_enabled
         $strategy = $validated['auto_placement_type'] === 'left_to_right'

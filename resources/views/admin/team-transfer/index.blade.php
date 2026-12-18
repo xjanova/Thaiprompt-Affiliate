@@ -1,304 +1,168 @@
-@extends('layouts.admin-v3')
+{{--
+    คำขอย้ายทีม — ธีม V4 (2026-12-18 ยกจาก v3)
+    ข้อมูล: TeamTransferController::index ส่ง $requests (หน้าละ 20 · กรอง ?status= ?search=) · $stats นับทั้งตาราง
+    ขั้นตอนของคำขอ: สมาชิกส่งคำขอ → แม่ทีมเดิมอนุมัติ → สมาชิกจ่ายค่าธรรมเนียม → แอดมินกด "ดำเนินการ" (หน้า edit)
+    การย้ายทีม = ย้ายแม่ทีมในผังผู้บริโภค (ไม่ย้ายผังผู้บริหาร)
+    สิ่งที่เปลี่ยน: การ์ดสถิติ 8 ใบ → ตัวเลขหลัก 4 ใบ + แท็บกรองสถานะพร้อมจำนวน · ตัวกรองที่ซ่อนอยู่ → แสดงตลอด
+                   ค้นหาแล้วสลับแท็บสถานะ คำค้นยังอยู่ · เลขหน้าเก็บตัวกรองไว้ (withQueryString)
+--}}
+@extends('layouts.admin-v4')
 
-@section('title', 'จัดการคำขอย้ายทีม')
+@section('title', 'คำขอย้ายทีม')
+
+@push('styles')
+    @include('admin.mlm.partials.styles')
+@endpush
+
+@php
+    // ชื่อสถานะตรงกับ MlmTeamTransferRequest::status_label
+    $statusMeta = [
+        'pending' => ['รออนุมัติ', 'warn', 'fa-hourglass-half'],
+        'approved' => ['อนุมัติแล้ว', 'info', 'fa-thumbs-up'],
+        'paid' => ['ชำระเงินแล้ว', 'mg', 'fa-wallet'],
+        'processing' => ['กำลังดำเนินการ', 'info', 'fa-gears'],
+        'completed' => ['เสร็จสมบูรณ์', 'ok', 'fa-circle-check'],
+        'rejected' => ['ปฏิเสธ', 'bad', 'fa-circle-xmark'],
+        'cancelled' => ['ยกเลิก', 'off', 'fa-ban'],
+    ];
+    $status = (string) request('status', '');
+    $search = trim((string) request('search', ''));
+    $thDate = fn ($d, string $fmt = 'j M y H:i') => $d ? \Illuminate\Support\Carbon::parse($d)->locale('th')->translatedFormat($fmt) : '-';
+    $initial = fn (?string $name) => mb_strtoupper(mb_substr(trim((string) $name) ?: '?', 0, 1));
+    $tabUrl = fn (?string $key) => route('admin.team-transfer.index', array_filter(['status' => $key, 'search' => $search], fn ($v) => $v !== null && $v !== ''));
+@endphp
 
 @section('content')
-<div class="container-fluid px-4 py-6" x-data="{ showFilters: false }">
-    {{-- Header with Stats --}}
-    <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 mb-8">
+<div class="mld">
+    <div class="mld-head">
         <div>
-            <h1 class="text-3xl font-bold text-gray-900 dark:text-white mb-2">
-                🔄 จัดการคำขอย้ายทีม
-            </h1>
-            <p class="text-gray-600 dark:text-gray-400">
-                ติดตามและจัดการคำขอย้ายทีมทั้งหมดในระบบ
-            </p>
+            <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · ย้ายทีม</div>
+            <h1 class="mld-title">คำขอย้ายทีม 🔄</h1>
+            <p class="mld-sub">สมาชิกขอย้ายไปอยู่ใต้แม่ทีมใหม่ในผังผู้บริโภค · ขั้นตอน: แม่ทีมเดิมอนุมัติ → สมาชิกจ่ายค่าธรรมเนียม → แอดมินกดดำเนินการย้าย · ผังผู้บริหารไม่ย้ายตาม</p>
         </div>
-
-        <div class="flex flex-wrap gap-3">
-            <a href="{{ route('admin.team-transfer.direct') }}"
-               class="inline-flex items-center px-4 py-2 bg-gradient-to-r from-indigo-500 to-purple-500 hover:from-indigo-600 hover:to-purple-600 text-white font-semibold rounded-lg transition shadow-lg">
-                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/>
-                </svg>
-                ย้ายทีมโดยตรง
-            </a>
-            <a href="{{ route('admin.team-transfer.statistics') }}"
-               class="inline-flex items-center px-4 py-2 bg-purple-100 dark:bg-purple-900/30 hover:bg-purple-200 dark:hover:bg-purple-900/50 text-purple-700 dark:text-purple-300 font-semibold rounded-lg transition">
-                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
-                </svg>
-                สถิติ
-            </a>
-            <button @click="showFilters = !showFilters"
-                    class="inline-flex items-center px-4 py-2 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 font-semibold rounded-lg transition">
-                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
-                </svg>
-                ตัวกรอง
-            </button>
+        <div class="mld-actions">
+            <a href="{{ route('admin.team-transfer.direct') }}" class="tp-btn tp-btn-primary"><i class="fas fa-right-left"></i> ย้ายทีมโดยตรง</a>
+            <a href="{{ route('admin.team-transfer.statistics') }}" class="tp-btn"><i class="fas fa-chart-column"></i> สถิติ</a>
         </div>
     </div>
 
-    {{-- Quick Stats Cards --}}
-    <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-4 mb-6">
-        <div class="bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-700 rounded-xl p-4 border border-gray-200 dark:border-gray-600">
-            <div class="flex items-center justify-between mb-2">
-                <p class="text-xs font-semibold text-gray-600 dark:text-gray-400">ทั้งหมด</p>
-                <div class="w-8 h-8 bg-gray-200 dark:bg-gray-600 rounded-lg flex items-center justify-center">
-                    <svg class="w-4 h-4 text-gray-600 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                    </svg>
-                </div>
-            </div>
-            <p class="text-2xl font-bold text-gray-900 dark:text-white">{{ number_format($stats['total']) }}</p>
-        </div>
+    @foreach(['success' => 'ok', 'error' => 'bad', 'info' => 'warn'] as $key => $tone)
+        @if(session($key))
+            <div class="mld-alert mld-alert--{{ $tone }}" role="{{ $tone === 'ok' ? 'status' : 'alert' }}"><i class="fas {{ $tone === 'ok' ? 'fa-circle-check' : ($tone === 'warn' ? 'fa-circle-info' : 'fa-circle-exclamation') }}"></i><div>{{ session($key) }}</div></div>
+        @endif
+    @endforeach
 
-        <div class="bg-gradient-to-br from-yellow-50 to-yellow-100 dark:from-yellow-900/20 dark:to-yellow-800/20 rounded-xl p-4 border border-yellow-200 dark:border-yellow-800">
-            <div class="flex items-center justify-between mb-2">
-                <p class="text-xs font-semibold text-yellow-700 dark:text-yellow-400">รออนุมัติ</p>
-                <div class="w-8 h-8 bg-yellow-200 dark:bg-yellow-800 rounded-lg flex items-center justify-center">
-                    <svg class="w-4 h-4 text-yellow-600 dark:text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                    </svg>
-                </div>
+    <div class="mld-kpis">
+        @foreach([
+            ['คำขอทั้งหมด', $stats['total'], 'fa-list', 'mld-tc-info', 'ทุกสถานะ'],
+            ['รอแม่ทีมเดิมอนุมัติ', $stats['pending'], 'fa-hourglass-half', 'mld-tc-warn', 'แม่ทีมเดิมเป็นคนกด'],
+            ['รอแอดมินดำเนินการ', $stats['paid'], 'fa-wallet', 'mld-tree-mg', 'จ่ายค่าธรรมเนียมแล้ว'],
+            ['ย้ายสำเร็จ', $stats['completed'], 'fa-circle-check', 'mld-tree-pv', 'ปฏิเสธ '.number_format($stats['rejected']).' · ยกเลิก '.number_format($stats['cancelled'])],
+        ] as [$label, $val, $icon, $tone, $sub])
+            <div class="tp-card mld-kpi {{ $tone }}">
+                <div class="mld-kpi__ic"><i class="fas {{ $icon }}"></i></div>
+                <div><div class="mld-kpi__lbl">{{ $label }}</div><div class="mld-kpi__val">{{ number_format($val) }}</div><div class="mld-kpi__sub">{{ $sub }}</div></div>
             </div>
-            <p class="text-2xl font-bold text-yellow-800 dark:text-yellow-300">{{ number_format($stats['pending']) }}</p>
-        </div>
-
-        <div class="bg-gradient-to-br from-green-50 to-green-100 dark:from-green-900/20 dark:to-green-800/20 rounded-xl p-4 border border-green-200 dark:border-green-800">
-            <div class="flex items-center justify-between mb-2">
-                <p class="text-xs font-semibold text-green-700 dark:text-green-400">อนุมัติแล้ว</p>
-                <div class="w-8 h-8 bg-green-200 dark:bg-green-800 rounded-lg flex items-center justify-center">
-                    <svg class="w-4 h-4 text-green-600 dark:text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                    </svg>
-                </div>
-            </div>
-            <p class="text-2xl font-bold text-green-800 dark:text-green-300">{{ number_format($stats['approved']) }}</p>
-        </div>
-
-        <div class="bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-900/20 dark:to-blue-800/20 rounded-xl p-4 border border-blue-200 dark:border-blue-800">
-            <div class="flex items-center justify-between mb-2">
-                <p class="text-xs font-semibold text-blue-700 dark:text-blue-400">ชำระเงินแล้ว</p>
-                <div class="w-8 h-8 bg-blue-200 dark:bg-blue-800 rounded-lg flex items-center justify-center">
-                    <svg class="w-4 h-4 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>
-                    </svg>
-                </div>
-            </div>
-            <p class="text-2xl font-bold text-blue-800 dark:text-blue-300">{{ number_format($stats['paid']) }}</p>
-        </div>
-
-        <div class="bg-gradient-to-br from-purple-50 to-purple-100 dark:from-purple-900/20 dark:to-purple-800/20 rounded-xl p-4 border border-purple-200 dark:border-purple-800">
-            <div class="flex items-center justify-between mb-2">
-                <p class="text-xs font-semibold text-purple-700 dark:text-purple-400">กำลังดำเนินการ</p>
-                <div class="w-8 h-8 bg-purple-200 dark:bg-purple-800 rounded-lg flex items-center justify-center">
-                    <svg class="w-4 h-4 text-purple-600 dark:text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-                    </svg>
-                </div>
-            </div>
-            <p class="text-2xl font-bold text-purple-800 dark:text-purple-300">{{ number_format($stats['processing']) }}</p>
-        </div>
-
-        <div class="bg-gradient-to-br from-emerald-50 to-emerald-100 dark:from-emerald-900/20 dark:to-emerald-800/20 rounded-xl p-4 border border-emerald-200 dark:border-emerald-800">
-            <div class="flex items-center justify-between mb-2">
-                <p class="text-xs font-semibold text-emerald-700 dark:text-emerald-400">เสร็จสิ้น</p>
-                <div class="w-8 h-8 bg-emerald-200 dark:bg-emerald-800 rounded-lg flex items-center justify-center">
-                    <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
-                    </svg>
-                </div>
-            </div>
-            <p class="text-2xl font-bold text-emerald-800 dark:text-emerald-300">{{ number_format($stats['completed']) }}</p>
-        </div>
-
-        <div class="bg-gradient-to-br from-red-50 to-red-100 dark:from-red-900/20 dark:to-red-800/20 rounded-xl p-4 border border-red-200 dark:border-red-800">
-            <div class="flex items-center justify-between mb-2">
-                <p class="text-xs font-semibold text-red-700 dark:text-red-400">ปฏิเสธ</p>
-                <div class="w-8 h-8 bg-red-200 dark:bg-red-800 rounded-lg flex items-center justify-center">
-                    <svg class="w-4 h-4 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                    </svg>
-                </div>
-            </div>
-            <p class="text-2xl font-bold text-red-800 dark:text-red-300">{{ number_format($stats['rejected']) }}</p>
-        </div>
-
-        <div class="bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-700 rounded-xl p-4 border border-gray-200 dark:border-gray-600">
-            <div class="flex items-center justify-between mb-2">
-                <p class="text-xs font-semibold text-gray-600 dark:text-gray-400">ยกเลิก</p>
-                <div class="w-8 h-8 bg-gray-200 dark:bg-gray-600 rounded-lg flex items-center justify-center">
-                    <svg class="w-4 h-4 text-gray-600 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/>
-                    </svg>
-                </div>
-            </div>
-            <p class="text-2xl font-bold text-gray-800 dark:text-gray-300">{{ number_format($stats['cancelled']) }}</p>
-        </div>
+        @endforeach
     </div>
 
-    {{-- Filters --}}
-    <div x-show="showFilters" x-transition class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 mb-6 border border-gray-200 dark:border-gray-700">
-        <form method="GET" action="{{ route('admin.team-transfer.index') }}" class="grid md:grid-cols-3 gap-4">
-            <div>
-                <label for="status" class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">สถานะ</label>
-                <select id="status" name="status" class="w-full px-4 py-2 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:text-white">
-                    <option value="">ทั้งหมด</option>
-                    <option value="pending" {{ request('status') === 'pending' ? 'selected' : '' }}>รออนุมัติ</option>
-                    <option value="approved" {{ request('status') === 'approved' ? 'selected' : '' }}>อนุมัติแล้ว</option>
-                    <option value="rejected" {{ request('status') === 'rejected' ? 'selected' : '' }}>ปฏิเสธ</option>
-                    <option value="paid" {{ request('status') === 'paid' ? 'selected' : '' }}>ชำระเงินแล้ว</option>
-                    <option value="processing" {{ request('status') === 'processing' ? 'selected' : '' }}>กำลังดำเนินการ</option>
-                    <option value="completed" {{ request('status') === 'completed' ? 'selected' : '' }}>เสร็จสิ้น</option>
-                    <option value="cancelled" {{ request('status') === 'cancelled' ? 'selected' : '' }}>ยกเลิก</option>
-                </select>
-            </div>
-
-            <div>
-                <label for="search" class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">ค้นหา</label>
-                <input type="text"
-                       id="search"
-                       name="search"
-                       value="{{ request('search') }}"
-                       class="w-full px-4 py-2 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:text-white"
-                       placeholder="ชื่อผู้ใช้, อีเมล, รหัสสมาชิก">
-            </div>
-
-            <div class="flex items-end gap-2">
-                <button type="submit"
-                        class="flex-1 px-4 py-2 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-semibold rounded-lg shadow-lg transition">
-                    ค้นหา
-                </button>
-                <a href="{{ route('admin.team-transfer.index') }}"
-                   class="px-4 py-2 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 font-semibold rounded-lg transition">
-                    ล้าง
-                </a>
+    <div class="tp-card mld-card">
+        {{-- ===== ค้นหา (คงสถานะที่เลือกไว้) ===== --}}
+        <form method="GET" action="{{ route('admin.team-transfer.index') }}" class="mld-form">
+            @if($status !== '')
+                <input type="hidden" name="status" value="{{ $status }}">
+            @endif
+            <label class="mld-field">
+                <span class="mld-label">ค้นหาสมาชิกที่ขอย้าย</span>
+                <input type="search" name="search" value="{{ $search }}" class="mld-input" placeholder="ชื่อ · อีเมล · รหัสสมาชิก" maxlength="100">
+            </label>
+            <div class="mld-actions">
+                <button type="submit" class="tp-btn tp-btn-primary"><i class="fas fa-magnifying-glass"></i> ค้นหา</button>
+                @if($search !== '' || $status !== '')
+                    <a href="{{ route('admin.team-transfer.index') }}" class="tp-btn">ล้างตัวกรอง</a>
+                @endif
             </div>
         </form>
-    </div>
 
-    {{-- Requests Table --}}
-    @if($requests->count() > 0)
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden border border-gray-200 dark:border-gray-700">
-            <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                    <thead class="bg-gray-50 dark:bg-gray-700">
+        {{-- ===== กรองสถานะ ===== --}}
+        <nav class="mld-tabs mld-tabs--lg mld-gap-t" aria-label="กรองตามสถานะ">
+            <a href="{{ $tabUrl(null) }}" class="{{ $status === '' ? 'is-on' : '' }}" @if($status === '') aria-current="page" @endif>ทั้งหมด</a>
+            @foreach($statusMeta as $key => [$label, $tone, $icon])
+                <a href="{{ $tabUrl($key) }}" class="{{ $status === $key ? 'is-on' : '' }}" @if($status === $key) aria-current="page" @endif>
+                    <i class="fas {{ $icon }}"></i> {{ $label }}
+                    @if(($stats[$key] ?? 0) > 0)<span class="mld-tag mld-tag--{{ $tone }}">{{ number_format($stats[$key]) }}</span>@endif
+                </a>
+            @endforeach
+        </nav>
+
+        <div class="mld-scroll mld-gap-t">
+            <table class="mld-table">
+                <thead>
+                    <tr><th>#</th><th>สมาชิกที่ขอย้าย</th><th>แม่ทีมในผังผู้บริโภค · เดิม → ใหม่</th><th class="r">ค่าธรรมเนียม</th><th>สถานะ</th><th>ส่งคำขอ</th><th class="r">จัดการ</th></tr>
+                </thead>
+                <tbody>
+                    @forelse($requests as $item)
+                        @php
+                            [$stTh, $stTone, $stIcon] = $statusMeta[$item->status] ?? [$item->status_label, 'off', 'fa-circle'];
+                            $memberName = $item->user?->name ?? 'ไม่พบบัญชีผู้ใช้';
+                        @endphp
                         <tr>
-                            <th class="px-6 py-3 text-left text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                                #
-                            </th>
-                            <th class="px-6 py-3 text-left text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                                สมาชิก
-                            </th>
-                            <th class="px-6 py-3 text-left text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                                แม่ทีมเดิม
-                            </th>
-                            <th class="px-6 py-3 text-left text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                                แม่ทีมใหม่
-                            </th>
-                            <th class="px-6 py-3 text-left text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                                สถานะ
-                            </th>
-                            <th class="px-6 py-3 text-left text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                                วันที่สร้าง
-                            </th>
-                            <th class="px-6 py-3 text-right text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                                จัดการ
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-                        @foreach($requests as $request)
-                            <tr class="hover:bg-gray-50 dark:hover:bg-gray-700 transition">
-                                <td class="px-6 py-4 whitespace-nowrap">
-                                    <span class="text-sm font-bold text-gray-900 dark:text-white">#{{ $request->id }}</span>
-                                </td>
-                                <td class="px-6 py-4">
-                                    <div class="text-sm font-semibold text-gray-900 dark:text-white">
-                                        {{ $request->user->name ?? 'N/A' }}
+                            <td class="mld-nowrap">#{{ $item->id }}</td>
+                            <td>
+                                <div class="mld-person mld-person--flat mld-maxw">
+                                    <span class="mld-av {{ $item->member?->isBusiness() ? 'mld-av--mg' : 'mld-av--pv' }}" aria-hidden="true">{{ $initial($item->user?->name) }}</span>
+                                    <div class="mld-person__txt">
+                                        @if($item->member)
+                                            <b><a class="mld-link" href="{{ route('admin.mlm.members.show', $item->member) }}">{{ $memberName }}</a></b>
+                                        @else
+                                            <b>{{ $memberName }}</b>
+                                        @endif
+                                        <small>{{ $item->member?->member_code ?? 'ไม่พบข้อมูลสมาชิก' }}</small>
                                     </div>
-                                    <div class="text-sm text-gray-500 dark:text-gray-400">
-                                        {{ $request->member->member_code ?? 'N/A' }}
-                                    </div>
-                                </td>
-                                <td class="px-6 py-4">
-                                    <div class="text-sm text-gray-900 dark:text-white">
-                                        {{ $request->oldSponsor->user->name ?? 'N/A' }}
-                                    </div>
-                                    <div class="text-sm text-gray-500 dark:text-gray-400">
-                                        {{ $request->oldSponsor->member_code ?? 'N/A' }}
-                                    </div>
-                                </td>
-                                <td class="px-6 py-4">
-                                    <div class="text-sm text-gray-900 dark:text-white">
-                                        {{ $request->newSponsor->user->name ?? 'N/A' }}
-                                    </div>
-                                    <div class="text-sm text-gray-500 dark:text-gray-400">
-                                        {{ $request->newSponsor->member_code ?? 'N/A' }}
-                                    </div>
-                                </td>
-                                <td class="px-6 py-4 whitespace-nowrap">
-                                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold
-                                        @if($request->status === 'pending') bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300
-                                        @elseif($request->status === 'approved') bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300
-                                        @elseif($request->status === 'rejected') bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300
-                                        @elseif($request->status === 'paid') bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300
-                                        @elseif($request->status === 'processing') bg-purple-100 dark:bg-purple-900/30 text-purple-800 dark:text-purple-300
-                                        @elseif($request->status === 'completed') bg-emerald-100 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-300
-                                        @else bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-300
-                                        @endif">
-                                        {{ $request->status_label }}
-                                    </span>
-                                </td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
-                                    {{ $request->created_at->locale('th')->isoFormat('D MMM YY') }}
-                                </td>
-                                <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                                    <a href="{{ route('admin.team-transfer.show', $request) }}"
-                                       class="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 mr-3">
-                                        ดูรายละเอียด
-                                    </a>
-                                    @if($request->canBeProcessed())
-                                        <a href="{{ route('admin.team-transfer.edit', $request) }}"
-                                           class="text-green-600 dark:text-green-400 hover:text-green-800 dark:hover:text-green-300">
-                                            ดำเนินการ
-                                        </a>
+                                </div>
+                                @if($item->member?->isBusiness())
+                                    <span class="mld-tag mld-tag--mg"><i class="fas fa-crown"></i> นักธุรกิจ</span>
+                                @endif
+                            </td>
+                            <td>
+                                <div class="mld-flow">
+                                    <span>{{ $item->oldSponsor?->user?->name ?? 'ไม่มี' }}<small>{{ $item->oldSponsor?->member_code ?? '-' }}</small></span>
+                                    <i class="fas fa-arrow-right" aria-label="ย้ายไป"></i>
+                                    <span>{{ $item->newSponsor?->user?->name ?? 'ไม่พบ' }}<small>{{ $item->newSponsor?->member_code ?? '-' }}</small></span>
+                                </div>
+                            </td>
+                            <td class="r">฿{{ number_format((float) $item->transfer_fee, 2) }}</td>
+                            <td><span class="mld-tag mld-tag--{{ $stTone }}"><i class="fas {{ $stIcon }}"></i> {{ $stTh }}</span></td>
+                            <td class="mld-nowrap">{{ $thDate($item->created_at) }}</td>
+                            <td class="r">
+                                <div class="mld-actions mld-actions--end">
+                                    <a href="{{ route('admin.team-transfer.show', $item) }}" class="tp-btn tp-btn-sm"><i class="fas fa-circle-info"></i> รายละเอียด</a>
+                                    @if($item->canBeProcessed())
+                                        <a href="{{ route('admin.team-transfer.edit', $item) }}" class="tp-btn tp-btn-sm tp-btn-primary"><i class="fas fa-right-left"></i> ดำเนินการ</a>
                                     @endif
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
+                                </div>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="7">
+                                <p class="mld-empty">
+                                    @if($search !== '' || $status !== '')
+                                        ไม่พบคำขอที่ตรงกับ{{ $status !== '' ? 'สถานะ “'.($statusMeta[$status][0] ?? $status).'”' : '' }}{{ $search !== '' ? ' คำค้น “'.$search.'”' : '' }}
+                                        — <a class="mld-link" href="{{ route('admin.team-transfer.index') }}">ดูทั้งหมด</a>
+                                    @else
+                                        ยังไม่มีคำขอย้ายทีม — ย้ายเองได้ที่ <a class="mld-link" href="{{ route('admin.team-transfer.direct') }}">ย้ายทีมโดยตรง</a>
+                                    @endif
+                                </p>
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
         </div>
-
-        {{-- Pagination --}}
-        <div class="mt-6">
-            {{ $requests->links() }}
-        </div>
-    @else
-        {{-- Empty State --}}
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-12 text-center border border-gray-200 dark:border-gray-700">
-            <div class="max-w-md mx-auto">
-                <div class="w-20 h-20 bg-gray-100 dark:bg-gray-700 rounded-full flex items-center justify-center mx-auto mb-6">
-                    <svg class="w-10 h-10 text-gray-400 dark:text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                    </svg>
-                </div>
-                <h3 class="text-xl font-bold text-gray-900 dark:text-white mb-2">
-                    ไม่พบคำขอย้ายทีม
-                </h3>
-                <p class="text-gray-600 dark:text-gray-400">
-                    @if(request('search') || request('status'))
-                        ไม่พบข้อมูลที่ตรงกับเงื่อนไขที่คุณค้นหา
-                    @else
-                        ยังไม่มีคำขอย้ายทีมในระบบ
-                    @endif
-                </p>
-            </div>
-        </div>
-    @endif
+        @if($requests->hasPages())
+            <div class="mld-gap-t">{{ $requests->links() }}</div>
+        @endif
+    </div>
 </div>
 @endsection

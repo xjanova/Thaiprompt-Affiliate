@@ -1,378 +1,752 @@
 {{--
-    Bloodline Viewer - Admin (Workflow Mode / n8n Style)
-    แสดงเส้นทางสายเลือดจาก Root ลงมาถึงสมาชิกที่เลือก
-    รองรับการลาก nodes ได้อิสระ
+    สายเลือดแบบผังงาน (admin.mlm.genealogy.bloodline.workflow) · ธีม V4 นวลทองคำ
 
-    @author TP-Affiliate Team
-    @version 3.0.0
+    เส้นทางจากบนสุดของสาย ลงมาถึงสมาชิกที่เลือก ในรูปแบบผังงาน (ลากการ์ดได้อิสระ)
+    - แถวป้ายชื่อเส้นทาง + การ์ดบนผังงาน: สถานะรักษายอด + PV เดือนนี้ + ป้ายมงกุฎ "นักธุรกิจ" · คนที่เลือกมีกรอบทอง
+    - ลากการ์ด / แพน / ซูม / เต็มจอ — ตำแหน่งที่ลากไม่บันทึกลงระบบ
+    - แตะการ์ด = แผงข้อมูล → ดูสายเลือดของคนนั้น / ผังใต้คนนั้น / โปรไฟล์
+    - ส่งออกผังที่เห็นเป็นไฟล์ JSON
+    - ไบนารี: ตัวเลือก "สายไบนารี" แสดงเฉพาะเมื่อเปิด binary_enabled
+
+    ข้อมูล: Admin\MlmPlanController::treePageData()
+    API:   admin.mlm.members.bloodline-data (?type=unilevel|binary)
+    ตัววาด: public/assets/js/workflow-diagram.js (ใช้ร่วม — หน้านี้ต่อยอดด้วย class GnFlow ไม่แก้ไฟล์เดิม)
+
+    (2026-12-18) ย้ายจาก admin-v3 → admin-v4 · เลือกสมาชิกด้วยช่องค้นหาแทน dropdown 100 แถว
+                 · id โหนดเป็น string ให้ตรง data-node-id (เดิมคลิก/ลากการ์ดไม่ติด)
+                 · การ์ด/แผงข้อมูลภาษาไทย · ข้อความผิดพลาดค้างในหน้า แทน alert()
 --}}
+@extends('layouts.admin-v4')
 
-@extends('layouts.admin-v3')
+@section('title', 'สายเลือดแบบผังงาน · ผังผู้บริโภค (PV)')
 
-@section('title', 'ผังสายเลือด MLM - Workflow')
+@php
+    $binaryEnabled = $binaryEnabled ?? false;
+    $memberNotFound = $memberNotFound ?? null;
+
+    $gnCurrent = 'admin.mlm.genealogy.bloodline.workflow';
+    $gnViews = [
+        ['admin.mlm.genealogy.index', 'ผังหลัก', 'fa-diagram-project', route('admin.mlm.genealogy.index')],
+        ['admin.mlm.genealogy.workflow', 'ผังงาน', 'fa-sitemap', route('admin.mlm.genealogy.workflow')],
+        ['admin.mlm.genealogy.bloodline', 'สายเลือด', 'fa-route', route('admin.mlm.genealogy.bloodline')],
+        ['admin.mlm.genealogy.bloodline.workflow', 'สายเลือดแบบผังงาน', 'fa-share-nodes', route('admin.mlm.genealogy.bloodline.workflow')],
+    ];
+    $gnManagementUrl = $managementUrl ?? route('admin.mlm.genealogy.management');
+
+    $gnCfg = [
+        'members' => $memberSearchList ?? [],
+        'focusId' => $focusMemberId ?? null,
+        'binaryEnabled' => (bool) $binaryEnabled,
+        'dataUrl' => route('admin.mlm.members.bloodline-data', ['member' => '__ID__']),
+        'showUrl' => route('admin.mlm.members.show', ['member' => '__ID__']),
+        'downlineUrl' => route('admin.mlm.genealogy.workflow'),
+        'exportPrefix' => 'bloodline',
+    ];
+@endphp
 
 @push('styles')
 <style>
-    /* กำหนดความสูงขั้นต่ำสำหรับ workflow container */
-    .workflow-container {
-        height: calc(100vh - 400px);
-        min-height: 500px;
-        max-height: 800px;
-    }
+/* ===== สายเลือดแบบผังงาน — คลาส gnp-* (ส่วนหน้า) / gnw-* (การ์ดบนผังงาน) ใช้ตัวแปรธีม V4 รองรับโหมดมืด ===== */
+.gnp { --gnp-pv:#2f9b6c; --gnp-mg:#7b5bd6; --gnp-ok:#5aa07e; --gnp-warn:#e0a52e; --gnp-bad:#d9534f;
+       display:flex; flex-direction:column; gap:16px; }
 
-    @media (max-width: 768px) {
-        .workflow-container {
-            height: calc(100vh - 350px);
-            min-height: 400px;
-        }
-    }
+/* หัวหน้า + ตัวสลับมุมมอง */
+.gnp-head { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px; }
+.gnp-crumb { font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px; }
+.gnp-title { font-family:var(--tp-font-num); font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0; }
+.gnp-sub { font-size:12.5px; color:var(--ink2); margin:6px 0 0; max-width:720px; line-height:1.6; }
+.gnp-views { display:flex; flex-wrap:wrap; gap:6px; padding:5px; border-radius:16px; box-shadow:var(--inset-sm); }
+.gnp-view { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:44px; padding:0 13px; border-radius:12px;
+            font-size:12.5px; font-weight:600; color:var(--ink2); text-decoration:none; transition:box-shadow .15s ease, color .15s ease; }
+.gnp-view:hover { color:var(--ink); }
+.gnp-view.is-on { color:var(--deep1); background:var(--surf); box-shadow:var(--raise); }
+.gnp-view--mg { color:var(--gnp-mg); }
+.gnp-view--mg i { color:var(--accent1); }
+@media (max-width: 640px) { .gnp-views { width:100%; } .gnp-view { flex:1 1 calc(50% - 6px); } }
+
+/* แถบควบคุม */
+.gnp-bar { position:relative; z-index:30; display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:12px; }
+.gnp-search { position:relative; flex:1 1 260px; min-width:0; }
+.gnp-search__box { display:flex; align-items:center; gap:10px; padding:0 14px; min-height:46px; }
+.gnp-search__box > i { color:var(--ink2); font-size:13px; }
+.gnp-search__box input { flex:1; min-width:0; min-height:44px; border:0; outline:0; background:transparent; color:var(--ink); font-family:inherit; font-size:13.5px; }
+.gnp-search__box input::placeholder { color:var(--ink2); }
+.gnp-drop { position:absolute; z-index:60; left:0; right:0; top:calc(100% + 8px); max-height:320px; overflow-y:auto; padding:6px;
+            border-radius:16px; background:var(--surf); box-shadow:var(--card-shadow); }
+.gnp-opt { width:100%; display:flex; align-items:center; gap:10px; min-height:48px; padding:6px 10px; border:0; border-radius:12px;
+           background:transparent; color:var(--ink); font-family:inherit; text-align:left; cursor:pointer; }
+.gnp-opt:hover, .gnp-opt:focus-visible { box-shadow:var(--inset-sm); outline:0; }
+.gnp-av { flex:none; width:34px; height:34px; border-radius:11px; display:grid; place-items:center; color:#fff; font-weight:700; font-size:13px;
+          background:linear-gradient(135deg, var(--accent1), var(--accent2)); }
+.gnp-opt__txt { flex:1; min-width:0; }
+.gnp-opt__txt b, .gnp-opt__txt small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.gnp-opt__txt b { font-size:13px; }
+.gnp-opt__txt small { font-size:11px; color:var(--ink2); font-family:var(--tp-font-num); }
+.gnp-drop__empty { margin:0; padding:12px; font-size:12.5px; color:var(--ink2); line-height:1.6; }
+.gnp-pill-xs { font-size:9.5px; padding:3px 8px; flex:none; }
+.gnp-seg { display:inline-flex; gap:4px; padding:4px; border-radius:14px; box-shadow:var(--inset-sm); }
+.gnp-seg button { min-height:40px; padding:0 14px; border:0; border-radius:11px; background:transparent; color:var(--ink2);
+                  font-family:inherit; font-size:12.5px; font-weight:700; cursor:pointer; }
+.gnp-seg button.is-on { background:var(--surf); color:var(--gnp-pv); box-shadow:var(--raise); }
+.gnp-tag { display:inline-flex; align-items:center; gap:7px; min-height:44px; padding:0 14px; border-radius:14px; box-shadow:var(--inset-sm);
+           font-size:12.5px; font-weight:700; color:var(--gnp-pv); }
+.gnp-bar .tp-btn { min-height:44px; }
+.gnp-bar .tp-btn[disabled] { opacity:.5; cursor:not-allowed; }
+
+/* คำอธิบายสัญลักษณ์ + กล่องแจ้งเตือน */
+.gnp-legend { display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; margin:0; font-size:12px; color:var(--ink2); }
+.gnp-legend > span { display:inline-flex; align-items:center; gap:6px; }
+.gnp-dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--ink2); }
+.gnp-dot.is-active { background:var(--gnp-ok); }
+.gnp-dot.is-grace { background:var(--gnp-warn); }
+.gnp-dot.is-inactive { background:var(--gnp-bad); }
+.gnp-note { display:flex; align-items:flex-start; gap:10px; margin:0; padding:12px 14px; border-radius:15px; box-shadow:var(--inset-sm);
+            font-size:12.5px; line-height:1.6; overflow-wrap:anywhere; }
+.gnp-note > i { color:var(--gnp-warn); margin-top:3px; }
+
+/* เส้นทางจากบนสุด → คนที่เลือก (แถวป้ายชื่อ) */
+.gnp-path { padding:14px 16px; }
+.gnp-path__h { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px; margin:0 0 10px; font-size:13.5px; font-weight:700; }
+.gnp-path__h small { font-weight:500; font-size:11.5px; color:var(--ink2); }
+.gnp-path ol { list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.gnp-path li { display:inline-flex; align-items:center; gap:6px; min-width:0; }
+.gnp-path li + li::before { content:'\203A'; color:var(--ink2); font-size:15px; }
+.gnp-path button { display:inline-flex; align-items:center; gap:6px; max-width:220px; min-height:40px; padding:0 12px; border:0; border-radius:11px; cursor:pointer;
+                   font-family:inherit; font-size:12px; font-weight:600; color:var(--ink); background:var(--surf); box-shadow:var(--raise); }
+.gnp-path button span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+.gnp-path button i { color:var(--accent1); flex:none; }
+.gnp-path button.is-target { color:#fff; background:linear-gradient(135deg, var(--accent1), var(--accent2)); }
+.gnp-path button.is-target i { color:#fff; }
+
+/* พื้นที่ผัง */
+.gnp-stage { position:relative; height:calc(100vh - 340px); min-height:520px; border-radius:22px; overflow:hidden; box-shadow:var(--inset); background:var(--surf); }
+@media (max-width: 768px) { .gnp-stage { height:calc(100vh - 210px); min-height:440px; } }
+.gnp-canvas { position:absolute; inset:0; }
+.gnp-empty { position:absolute; inset:0; z-index:30; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px;
+             padding:20px; text-align:center; color:var(--ink2); font-size:13px; background:var(--surf); }
+.gnp-empty > i { font-size:34px; opacity:.5; }
+.gnp-err { position:absolute; left:12px; right:12px; bottom:12px; z-index:45; display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px;
+           padding:10px 12px 10px 14px; border-radius:15px; background:var(--surf); box-shadow:var(--card-shadow); font-size:12.5px; }
+.gnp-err > i { color:var(--gnp-bad); }
+.gnp-err > span { flex:1 1 200px; min-width:0; }
+.gnp-err .tp-btn { min-height:44px; }
+.gnp-help { display:flex; flex-wrap:wrap; justify-content:center; gap:4px 18px; margin:0; font-size:11.5px; color:var(--ink2); }
+
+/* แผงรายละเอียดสมาชิก */
+.gnp-panel { position:absolute; top:0; right:0; bottom:0; z-index:50; width:min(100%, 360px); padding:10px; }
+.gnp-panel__in { height:100%; display:flex; flex-direction:column; border-radius:20px; overflow:hidden; background:var(--surf); box-shadow:var(--card-shadow); }
+.gnp-panel__head { position:relative; display:flex; align-items:center; gap:14px; padding:18px 58px 14px 18px; }
+.gnp-panel__x { position:absolute; top:10px; right:10px; width:44px; height:44px; border:0; border-radius:13px; cursor:pointer;
+                color:var(--ink2); background:var(--surf); box-shadow:var(--raise); }
+.gnp-panel__av { flex:none; width:58px; height:58px; border-radius:18px; display:grid; place-items:center; color:#fff; font-size:22px; font-weight:800;
+                 background:linear-gradient(135deg, var(--accent1), var(--accent2)); box-shadow:var(--raise); }
+.gnp-panel__who { min-width:0; }
+.gnp-panel__name { margin:0; font-size:17px; font-weight:800; line-height:1.3; overflow-wrap:anywhere;
+                   display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.gnp-panel__code { font-family:var(--tp-font-num); font-size:11.5px; color:var(--ink2); }
+.gnp-panel__pills { display:flex; flex-wrap:wrap; gap:6px; margin-top:7px; }
+.gnp-st { color:#fff; }
+.gnp-st.is-active { background:var(--gnp-ok); }
+.gnp-st.is-grace { background:var(--gnp-warn); }
+.gnp-st.is-inactive { background:var(--gnp-bad); }
+.gnp-panel__body { flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:14px; padding:0 18px 14px; }
+.gnp-stats { display:grid; grid-template-columns:1fr 1fr; gap:9px; }
+.gnp-stat { padding:11px 12px; border-radius:14px; box-shadow:var(--inset-sm); min-width:0; }
+.gnp-stat small { display:block; font-size:11px; color:var(--ink2); }
+.gnp-stat b { display:block; margin-top:2px; font-family:var(--tp-font-num); font-size:17px; font-weight:800; color:var(--deep1); overflow:hidden; text-overflow:ellipsis; }
+.gnp-panel__foot { display:flex; flex-direction:column; gap:8px; padding:12px 18px 16px; }
+.gnp-panel__foot .tp-btn { width:100%; min-height:44px; text-decoration:none; }
+
+/* ===== ตัววาด WorkflowDiagram — ทับสีเดิมด้วยตัวแปรธีม (specificity 3 คลาส ชนะสไตล์ในตัววาด รวมถึง .dark) ===== */
+.gnp .gnp-stage .wf-diagram-wrapper { --wf-bg:var(--surf); --wf-node-bg:color-mix(in srgb, var(--sl) 55%, var(--surf)); --wf-text:var(--ink);
+       --wf-text-muted:var(--ink2); --wf-border:color-mix(in srgb, var(--ink2) 28%, transparent); --wf-primary:var(--accent2);
+       min-height:0; border-radius:0; font-family:var(--tp-font); }
+.gnp .gnp-stage .wf-loading { background:color-mix(in srgb, var(--surf) 88%, transparent); color:var(--ink2); }
+.gnp .gnp-stage .wf-connection { stroke:color-mix(in srgb, var(--gnp-pv) 70%, transparent); }
+.gnp .gnp-stage .wf-ctrl-btn { width:40px; height:40px; }
+.gnp .gnp-stage .wf-delete-selected { display:none; }
+.dark .gnp .wf-minimap-canvas { filter:invert(1) hue-rotate(180deg); opacity:.85; }
+/* การ์ดสมาชิก (วาดเองใน GnFlow.renderNodes) */
+.gnp .gnw-body { fill:color-mix(in srgb, var(--sl) 55%, var(--surf)); stroke:color-mix(in srgb, var(--ink2) 35%, transparent); stroke-width:1.5; }
+.gnp .gnw-node.is-biz .gnw-body { stroke:color-mix(in srgb, var(--accent1) 70%, transparent); stroke-width:2; }
+.gnp .gnw-node.is-target .gnw-body { stroke:var(--accent2); stroke-width:3; }
+.gnp .gnw-bar { fill:var(--ink2); }
+.gnp .gnw-bar--active { fill:var(--gnp-ok); }
+.gnp .gnw-bar--grace { fill:var(--gnp-warn); }
+.gnp .gnw-bar--inactive { fill:var(--gnp-bad); }
+.gnp .gnw-port { fill:var(--surf); stroke:var(--gnp-pv); stroke-width:2; }
+.gnp .gnw-port--out { fill:var(--gnp-pv); stroke:var(--surf); }
+.gnp .gnw-you { fill:var(--deep2); font-family:var(--tp-font); font-size:12px; font-weight:800; }
+.gnw-card { height:100%; display:flex; flex-direction:column; justify-content:center; gap:3px; min-width:0; color:var(--ink); font-family:var(--tp-font); }
+.gnw-top { display:flex; align-items:center; justify-content:space-between; gap:6px; min-width:0; }
+.gnw-st { font-size:10px; font-weight:700; white-space:nowrap; color:var(--ink2); }
+.gnw-st--active { color:var(--gnp-ok); }
+.gnw-st--grace { color:var(--gnp-warn); }
+.gnw-st--inactive { color:var(--gnp-bad); }
+.gnw-biz { display:inline-flex; align-items:center; gap:3px; padding:2px 7px; border-radius:999px; font-size:9.5px; font-weight:800; line-height:1.3;
+           white-space:nowrap; color:#fff; background:linear-gradient(135deg, var(--accent1), var(--accent2)); }
+.gnw-name { font-size:13.5px; font-weight:700; line-height:1.3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.gnw-meta { display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:10.5px; color:var(--ink2); min-width:0; }
+.gnw-meta span { font-family:var(--tp-font-num); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+.gnw-meta b { font-family:var(--tp-font-num); color:var(--gnp-pv); white-space:nowrap; }
 </style>
 @endpush
 
 @section('content')
-<div class="space-y-6">
-    {{-- Premium Hero Header --}}
-    <div class="relative overflow-hidden bg-gradient-to-r from-rose-600 via-pink-600 to-fuchsia-600 dark:from-rose-800 dark:via-pink-800 dark:to-fuchsia-800 rounded-2xl shadow-2xl p-6 md:p-8">
-        {{-- Animated Background Orbs --}}
-        <div class="absolute inset-0 opacity-10">
-            <div class="absolute top-0 left-0 w-72 h-72 bg-white rounded-full blur-3xl animate-pulse"></div>
-            <div class="absolute bottom-0 right-0 w-72 h-72 bg-white rounded-full blur-3xl animate-pulse" style="animation-delay: 0.5s;"></div>
+<div class="gnp" x-data="gnBloodFlowPage(@js($gnCfg))">
+
+    {{-- ================= หัวหน้า + สลับมุมมอง ================= --}}
+    <header class="gnp-head">
+        <div>
+            <div class="gnp-crumb">หลังบ้าน · ระบบ MLM · ผัง</div>
+            <h1 class="gnp-title">สายเลือดแบบผังงาน</h1>
+            <p class="gnp-sub">เส้นทางจากบนสุดของสาย ลงมาถึงสมาชิกที่เลือก ในผังผู้บริโภค (PV) — ลากการ์ดจัดตำแหน่งได้อิสระ และส่งออกเป็นไฟล์ได้ (ตำแหน่งที่ลากไม่บันทึกลงระบบ)</p>
         </div>
+        <nav class="gnp-views" aria-label="สลับมุมมองผัง">
+            @foreach($gnViews as [$gnRoute, $gnLabel, $gnIcon, $gnUrl])
+                <a href="{{ $gnUrl }}" :href="viewUrl(@js($gnUrl))"
+                   class="gnp-view {{ $gnRoute === $gnCurrent ? 'is-on' : '' }}"
+                   @if($gnRoute === $gnCurrent) aria-current="page" @endif>
+                    <i class="fas {{ $gnIcon }}" aria-hidden="true"></i> {{ $gnLabel }}
+                </a>
+            @endforeach
+            <a href="{{ $gnManagementUrl }}" class="gnp-view gnp-view--mg"><i class="fas fa-crown" aria-hidden="true"></i> ผังผู้บริหาร</a>
+        </nav>
+    </header>
 
-        {{-- Header Content --}}
-        <div class="relative z-10">
-            <div class="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
-                <div class="flex items-center gap-4">
-                    <div class="bg-white/20 backdrop-blur-sm p-4 rounded-2xl">
-                        <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"></path>
-                        </svg>
-                    </div>
-                    <div>
-                        <h1 class="text-3xl md:text-4xl font-bold text-white drop-shadow-lg">ผังสายเลือด - Workflow</h1>
-                        <p class="text-pink-100 text-base md:text-lg mt-1">ลากโหนดได้อิสระ แบบ n8n Style</p>
-                    </div>
-                </div>
+    @if($memberNotFound)
+        <p class="gnp-note" role="status">
+            <i class="fas fa-circle-info" aria-hidden="true"></i>
+            <span>ไม่พบสมาชิก “{{ $memberNotFound }}” — แสดงสมาชิกล่าสุดแทน ลองค้นด้วยรหัสสมาชิกเต็ม หรือเลือกจากช่องค้นหาด้านล่าง</span>
+        </p>
+    @endif
 
-                {{-- View Mode Toggle --}}
-                <div class="flex flex-wrap items-center gap-3">
-                    {{-- View Mode Toggle --}}
-                    <div class="flex items-center gap-1 bg-white/10 backdrop-blur-sm rounded-xl p-1">
-                        <a href="{{ route('admin.mlm.genealogy.bloodline') }}"
-                           class="px-4 py-2 text-white/80 hover:text-white hover:bg-white/10 rounded-lg font-medium text-sm flex items-center gap-2 transition-all">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z"></path>
-                            </svg>
-                            Classic
-                        </a>
-                        <span class="px-4 py-2 bg-white/20 text-white rounded-lg font-medium text-sm flex items-center gap-2">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"></path>
-                            </svg>
-                            Workflow
-                        </span>
-                    </div>
-
-                    <div class="h-6 w-px bg-white/20"></div>
-
-                    <a href="{{ route('admin.mlm.genealogy.workflow') }}"
-                       class="bg-white/20 hover:bg-white/30 backdrop-blur-sm text-white px-5 py-2.5 rounded-xl font-semibold transition-all flex items-center gap-2 shadow-lg text-sm">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path>
-                        </svg>
-                        ผังสายงาน
-                    </a>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- Member Selector Card --}}
-    <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-6 border border-gray-200 dark:border-gray-700">
-        <div class="flex items-center gap-3 mb-6">
-            <div class="w-12 h-12 bg-gradient-to-br from-rose-500 to-pink-600 rounded-xl flex items-center justify-center shadow-lg">
-                <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
-                </svg>
-            </div>
-            <div>
-                <h2 class="text-xl font-bold text-gray-900 dark:text-white">เลือกสมาชิกเพื่อดูสายเลือด</h2>
-                <p class="text-sm text-gray-600 dark:text-gray-400">ลาก nodes ได้อิสระ, คลิกดูรายละเอียด</p>
-            </div>
-        </div>
-
-        <div class="flex flex-col md:flex-row gap-4">
-            <div class="flex-1">
-                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                    <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-                    </svg>
-                    สมาชิก
-                </label>
-                <select id="member-selector"
-                        class="w-full px-4 py-3 bg-white dark:bg-gray-700 border-2 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-rose-500 focus:border-transparent transition-all shadow-sm">
-                    <option value="">-- เลือกสมาชิก --</option>
-                    @foreach($members as $member)
-                        <option value="{{ $member->id }}" data-code="{{ $member->member_code }}">
-                            {{ $member->member_code }} - {{ $member->user->name ?? 'Unknown' }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div class="flex flex-col sm:flex-row items-start sm:items-end gap-3">
-                <div>
-                    <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">ประเภทผัง</label>
-                    <select id="tree-type-selector"
-                            class="px-4 py-3 bg-white dark:bg-gray-700 border-2 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-rose-500 focus:border-transparent transition-all shadow-sm min-w-[140px]">
-                        <option value="binary">Binary (2 ขา)</option>
-                        <option value="unilevel" selected>Unilevel (ไม่จำกัด)</option>
-                    </select>
-                </div>
-
-                <div class="flex gap-2">
-                    <button id="btn-view-bloodline"
-                            class="px-6 py-3 bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-700 hover:to-pink-700 text-white rounded-xl font-bold shadow-lg hover:shadow-xl transition-all transform hover:scale-105 active:scale-95 flex items-center gap-2">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
-                        </svg>
-                        แสดงสายเลือด
+    {{-- ================= แถบควบคุม ================= --}}
+    <section class="tp-card gnp-bar" aria-label="ตัวควบคุมสายเลือด">
+        <div class="gnp-search" @click.outside="searchOpen = false">
+            <label class="tp-well gnp-search__box">
+                <i class="fas fa-magnifying-glass" aria-hidden="true"></i>
+                <input type="search" x-model="search" autocomplete="off" aria-label="ค้นหาสมาชิก"
+                       placeholder="ค้นหาชื่อ หรือ รหัสสมาชิก…"
+                       @focus="searchOpen = true" @input="searchOpen = true"
+                       @keydown.enter.prevent="pickFirst()" @keydown.escape="searchOpen = false">
+            </label>
+            <div class="gnp-drop" x-show="searchOpen" x-cloak x-transition.opacity role="listbox" aria-label="ผลการค้นหาสมาชิก">
+                <template x-for="m in filteredMembers().slice(0, 30)" :key="m.id">
+                    <button type="button" class="gnp-opt" role="option" @click="pickMember(m)">
+                        <span class="gnp-av" x-text="initial(m.name)"></span>
+                        <span class="gnp-opt__txt"><b x-text="m.name"></b><small x-text="m.code"></small></span>
+                        <span class="tp-pill tp-pill-gold gnp-pill-xs" x-show="m.business"><i class="fas fa-crown" aria-hidden="true"></i> นักธุรกิจ</span>
                     </button>
+                </template>
+                <p class="gnp-drop__empty" x-show="!filteredMembers().length" x-text="emptyHint()"></p>
+            </div>
+        </div>
 
-                    <button id="btn-export"
-                            class="p-3 bg-white dark:bg-gray-700 border-2 border-gray-300 dark:border-gray-600 hover:border-rose-500 dark:hover:border-rose-500 text-gray-700 dark:text-gray-200 rounded-xl shadow-sm hover:shadow-md transition-all"
-                            title="Export JSON">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
-                        </svg>
+        @if($binaryEnabled)
+            <div class="gnp-seg" role="group" aria-label="เลือกสาย">
+                <button type="button" :class="treeType === 'unilevel' && 'is-on'" :aria-pressed="String(treeType === 'unilevel')" @click="setTreeType('unilevel')">ผังผู้บริโภค (PV)</button>
+                <button type="button" :class="treeType === 'binary' && 'is-on'" :aria-pressed="String(treeType === 'binary')" @click="setTreeType('binary')">สายไบนารี</button>
+            </div>
+        @else
+            <span class="gnp-tag"><i class="fas fa-leaf" aria-hidden="true"></i> ผังผู้บริโภค (PV)</span>
+        @endif
+
+        <button type="button" class="tp-btn" @click="exportData()" :disabled="!path.length" title="ส่งออกผังที่เห็นเป็นไฟล์ JSON">
+            <i class="fas fa-file-arrow-down" aria-hidden="true"></i> ส่งออก JSON
+        </button>
+    </section>
+
+    {{-- คำอธิบายสัญลักษณ์ (บรรทัดเดียว) --}}
+    <p class="gnp-legend">
+        <span><span class="tp-pill tp-pill-gold gnp-pill-xs"><i class="fas fa-crown" aria-hidden="true"></i> นักธุรกิจ</span> อยู่ในผังผู้บริหารด้วย · การ์ดไม่มีป้าย = ผู้บริโภค</span>
+        <span><i class="gnp-dot is-active"></i>รักษายอด</span>
+        <span><i class="gnp-dot is-grace"></i>ผ่อนผัน</span>
+        <span><i class="gnp-dot is-inactive"></i>ไม่รักษายอด</span>
+        <span>กรอบทอง = คนที่เลือก · ตัวเลข PV บนการ์ด = PV เดือนนี้</span>
+    </p>
+
+    {{-- ================= เส้นทาง (แถวป้ายชื่อ) ================= --}}
+    <section class="tp-card gnp-path" x-show="path.length" x-cloak aria-label="เส้นทางสายเลือด">
+        <h2 class="gnp-path__h">
+            <span><i class="fas fa-route" aria-hidden="true"></i> เส้นทางจากบนสุด</span>
+            <small x-text="pathSummary()"></small>
+        </h2>
+        <ol>
+            <template x-for="p in path" :key="p.id">
+                <li>
+                    <button type="button" :class="p.is_target && 'is-target'" :title="p.name + (p.member_code ? ' · ' + p.member_code : '')" @click="selected = p.data">
+                        <i class="fas fa-crown" aria-hidden="true" x-show="p.business"></i>
+                        <span x-text="p.name"></span>
                     </button>
-                </div>
-            </div>
-        </div>
-    </div>
+                </li>
+            </template>
+        </ol>
+    </section>
 
-    {{-- Workflow Diagram Container --}}
-    <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl overflow-hidden border border-gray-200 dark:border-gray-700">
-        <div class="bg-gradient-to-r from-rose-50 to-pink-50 dark:from-rose-900/20 dark:to-pink-900/20 px-6 py-4 border-b border-gray-200 dark:border-gray-700">
-            <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                    <svg class="w-5 h-5 text-rose-600 dark:text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
-                    </svg>
-                    <h3 class="text-lg font-bold text-gray-900 dark:text-white">เส้นทางสายเลือด - Workflow</h3>
-                </div>
-                <div id="current-member-info" class="text-sm text-gray-600 dark:text-gray-400 hidden">
-                    <span id="current-member-name"></span>
-                </div>
-            </div>
-        </div>
-        <div class="workflow-container">
-            <div id="workflow-diagram" class="w-full h-full"></div>
-        </div>
-    </div>
+    {{-- ================= ผัง ================= --}}
+    <section class="gnp-stage" aria-label="ผังงานสายเลือด">
+        <div id="workflow-diagram" class="gnp-canvas"></div>
 
-    {{-- Tips Section --}}
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
-        <div class="bg-white dark:bg-gray-800 rounded-xl p-5 shadow-lg border-l-4 border-rose-500 dark:border-rose-400 hover:shadow-xl transition-all">
-            <div class="flex items-center gap-3 mb-3">
-                <div class="w-10 h-10 bg-gradient-to-br from-rose-500 to-pink-600 rounded-lg flex items-center justify-center shadow-lg">
-                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 11.5V14m0-2.5v-6a1.5 1.5 0 113 0m-3 6a1.5 1.5 0 00-3 0v2a7.5 7.5 0 0015 0v-5a1.5 1.5 0 00-3 0m-6-3V11m0-5.5v-1a1.5 1.5 0 013 0v1m0 0V11m0-5.5a1.5 1.5 0 013 0v3m0 0V11"></path>
-                    </svg>
-                </div>
-                <h3 class="text-base font-bold text-gray-900 dark:text-white">ลากการ์ด</h3>
-            </div>
-            <p class="text-sm text-gray-600 dark:text-gray-400">คลิกที่การ์ดแล้วลากเพื่อจัดตำแหน่ง node ได้อิสระ</p>
+        <div class="gnp-empty" x-show="!members.length" x-cloak>
+            <i class="fas fa-users-slash" aria-hidden="true"></i>
+            <p>ยังไม่มีสมาชิก MLM ในระบบ — สายเลือดจะแสดงเมื่อมีสมาชิก</p>
         </div>
 
-        <div class="bg-white dark:bg-gray-800 rounded-xl p-5 shadow-lg border-l-4 border-pink-500 dark:border-pink-400 hover:shadow-xl transition-all">
-            <div class="flex items-center gap-3 mb-3">
-                <div class="w-10 h-10 bg-gradient-to-br from-pink-500 to-fuchsia-600 rounded-lg flex items-center justify-center shadow-lg">
-                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"></path>
-                    </svg>
-                </div>
-                <h3 class="text-base font-bold text-gray-900 dark:text-white">คลิกดูข้อมูล</h3>
-            </div>
-            <p class="text-sm text-gray-600 dark:text-gray-400">คลิกที่การ์ดเพื่อดูข้อมูลสมาชิกโดยละเอียด</p>
+        <div class="gnp-err" x-show="loadError" x-cloak role="alert">
+            <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+            <span x-text="loadError"></span>
+            <button type="button" class="tp-btn tp-btn-sm" @click="retry()" x-show="pendingId"><i class="fas fa-rotate-right" aria-hidden="true"></i> ลองใหม่</button>
         </div>
 
-        <div class="bg-white dark:bg-gray-800 rounded-xl p-5 shadow-lg border-l-4 border-fuchsia-500 dark:border-fuchsia-400 hover:shadow-xl transition-all">
-            <div class="flex items-center gap-3 mb-3">
-                <div class="w-10 h-10 bg-gradient-to-br from-fuchsia-500 to-purple-600 rounded-lg flex items-center justify-center shadow-lg">
-                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7"></path>
-                    </svg>
+        {{-- แผงรายละเอียด --}}
+        <aside class="gnp-panel" x-show="selected" x-cloak x-transition.opacity.duration.200ms aria-label="ข้อมูลสมาชิก">
+            <div class="gnp-panel__in">
+                <div class="gnp-panel__head">
+                    <button type="button" class="gnp-panel__x" @click="selected = null" aria-label="ปิด"><i class="fas fa-xmark" aria-hidden="true"></i></button>
+                    <span class="gnp-panel__av" x-text="initial(selected && selected.name)"></span>
+                    <div class="gnp-panel__who">
+                        <h3 class="gnp-panel__name" :title="selected && selected.name" x-text="(selected && selected.name) || 'ไม่ระบุชื่อ'"></h3>
+                        <div class="gnp-panel__code" x-text="selected && selected.member_code"></div>
+                        <div class="gnp-panel__pills">
+                            <span class="tp-pill tp-pill-gold" x-show="isBusiness(selected)"><i class="fas fa-crown" aria-hidden="true"></i> นักธุรกิจ</span>
+                            <span class="tp-pill tp-pill-soft" x-show="!isBusiness(selected)">ผู้บริโภค</span>
+                            <span class="tp-pill gnp-st" :class="statusOf(selected).cls" x-text="statusOf(selected).label"></span>
+                            <span class="tp-pill tp-pill-soft" x-show="selected && selected.rank_name" x-text="selected && selected.rank_name"></span>
+                        </div>
+                    </div>
                 </div>
-                <h3 class="text-base font-bold text-gray-900 dark:text-white">ซูมเข้า-ออก</h3>
+                <div class="gnp-panel__body">
+                    <div class="gnp-stats">
+                        <div class="gnp-stat"><small>PV สะสม</small><b x-text="fmt(selected && selected.total_pv)"></b></div>
+                        <div class="gnp-stat"><small>PV เดือนนี้</small><b x-text="fmt(selected && selected.monthly_pv)"></b></div>
+                        <div class="gnp-stat"><small>แนะนำตรง</small><b x-text="fmt(selected && selected.direct_referrals)"></b></div>
+                        <div class="gnp-stat"><small>ทีมทั้งหมด</small><b x-text="fmt(selected && selected.total_team_members)"></b></div>
+                    </div>
+                </div>
+                <div class="gnp-panel__foot">
+                    <button type="button" class="tp-btn tp-btn-primary" @click="load(selected.id)" x-show="selected && !selected.is_target">
+                        <i class="fas fa-route" aria-hidden="true"></i> ดูสายเลือดของคนนี้
+                    </button>
+                    <a class="tp-btn" :href="linkWithMember(cfgUrl('downlineUrl'), selected && selected.id)"><i class="fas fa-sitemap" aria-hidden="true"></i> ดูผังงานใต้คนนี้</a>
+                    <a class="tp-btn" :href="memberShowUrl(selected)"><i class="fas fa-id-card" aria-hidden="true"></i> โปรไฟล์สมาชิก</a>
+                </div>
             </div>
-            <p class="text-sm text-gray-600 dark:text-gray-400">ใช้ scroll wheel หรือ pinch ในมือถือเพื่อซูมดูรายละเอียด</p>
-        </div>
-    </div>
+        </aside>
+    </section>
+
+    <p class="gnp-help">
+        <span>ลากพื้นหลัง = เลื่อน</span>
+        <span>ลากการ์ด = ย้ายตำแหน่ง</span>
+        <span>ล้อเมาส์ / บีบนิ้ว = ซูม</span>
+        <span>แตะการ์ด = ดูข้อมูล</span>
+    </p>
 </div>
 @endsection
 
 @push('scripts')
-{{-- โหลด WorkflowDiagram script --}}
 <script src="{{ asset('assets/js/workflow-diagram.js') }}"></script>
-
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    let diagram = null;
-    const container = document.getElementById('workflow-diagram');
-    const memberSelector = document.getElementById('member-selector');
-    const treeTypeSelector = document.getElementById('tree-type-selector');
-    const btnView = document.getElementById('btn-view-bloodline');
-    const btnExport = document.getElementById('btn-export');
-    const currentMemberInfo = document.getElementById('current-member-info');
-    const currentMemberName = document.getElementById('current-member-name');
+/** escape ข้อความก่อนใส่ใน HTML/attribute (รวม " และ ') */
+function gnEsc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
 
-    /**
-     * Initialize Workflow Diagram
-     */
-    function initDiagram() {
-        if (diagram) return diagram;
+/** ชื่อสมาชิก — API ส่ง 'Unknown' เมื่อไม่มีผู้ใช้ผูกอยู่ → แสดงเป็นไทย */
+function gnName(d) {
+    const s = d && d.name;
+    return !s || s === 'Unknown' ? 'ไม่ระบุชื่อ' : s;
+}
 
-        // ตรวจสอบว่า class พร้อมใช้งาน
-        if (typeof WorkflowDiagram === 'undefined') {
-            console.error('WorkflowDiagram class not loaded');
-            container.innerHTML = `
-                <div class="flex items-center justify-center h-full text-red-500">
-                    <div class="text-center">
-                        <svg class="w-16 h-16 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                        </svg>
-                        <p class="text-lg font-semibold">ไม่สามารถโหลด Workflow Diagram ได้</p>
-                        <p class="text-sm mt-2">กรุณารีเฟรชหน้าเว็บ</p>
-                    </div>
-                </div>
-            `;
-            return null;
-        }
+/** สถานะรักษายอด → คีย์สี + ป้ายไทย */
+function gnStatus(d) {
+    const s = d && (d.retention_status || d.status);
+    if (s === 'active') return { key: 'active', label: 'รักษายอด' };
+    if (s === 'grace_period') return { key: 'grace', label: 'ผ่อนผัน' };
+    if (s === 'suspended') return { key: 'inactive', label: 'ถูกระงับ' };
+    return { key: 'inactive', label: 'ไม่รักษายอด' };
+}
 
-        diagram = new WorkflowDiagram(container, {
-            editable: true,
-            snapToGrid: true,
-            showGrid: true,
-            gridSize: 20,
-            nodeWidth: window.innerWidth < 768 ? 180 : 200,
-            nodeHeight: window.innerWidth < 768 ? 70 : 80,
-            animateConnections: true,
+function gnFmt(v) {
+    const n = parseFloat(v) || 0;
+    if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M';
+    if (n >= 1000) return (n / 1000).toFixed(1) + 'K';
+    return n % 1 === 0 ? n.toLocaleString('th-TH') : n.toFixed(1);
+}
 
-            onNodeClick: function(node) {
-                console.log('Node clicked:', node);
-            }
-        });
+function gnIsSmall() { return window.innerWidth < 768; }
 
-        return diagram;
+/**
+ * แปลงสายเลือดจาก API เป็นรูปเดียว { id(string), raw, children[] }
+ * (API ส่ง children ทั้งแบบผู้แนะนำและไบนารี · raw ตัด children ออก ไฟล์ส่งออกไม่บวมซ้ำซ้อน)
+ */
+function gnToTree(raw) {
+    if (!raw || typeof raw !== 'object' || raw.id === undefined || raw.id === null) return null;
+    const kids = [];
+    if (Array.isArray(raw.children)) {
+        raw.children.forEach((c) => { const t = gnToTree(c); if (t) kids.push(t); });
     }
+    const data = {};
+    Object.keys(raw).forEach((k) => { if (k !== 'children') data[k] = raw[k]; });
+    data.name = gnName(raw);
+    data.label = data.name;
+    return { id: String(raw.id), raw: data, children: kids };
+}
 
-    /**
-     * โหลดและแสดงสายเลือด
-     */
-    async function loadBloodline() {
-        const memberId = memberSelector.value;
-        const treeType = treeTypeSelector.value;
+/** เรียก API แบบไม่โยน error — คืน { ok, data } หรือ { ok:false, error(ไทย), aborted } */
+async function gnFetchJson(url, signal) {
+    let res;
+    try {
+        res = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin', signal });
+    } catch (e) {
+        if (e && e.name === 'AbortError') return { ok: false, aborted: true };
+        return { ok: false, error: 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ — ตรวจอินเทอร์เน็ตแล้วกดลองใหม่' };
+    }
+    if (res.status === 401 || res.status === 419) return { ok: false, error: 'เซสชันหมดอายุ — กรุณาเข้าสู่ระบบใหม่' };
+    if (res.status === 403) return { ok: false, error: 'บัญชีนี้ไม่มีสิทธิ์ดูผังสมาชิก' };
+    if (res.status === 404) return { ok: false, error: 'ไม่พบสมาชิกคนนี้ (อาจถูกลบไปแล้ว)' };
+    let json = null;
+    try { json = await res.json(); } catch (e) { json = null; }
+    if (!res.ok || !json || !json.success || !json.data) {
+        return { ok: false, error: 'โหลดสายเลือดไม่สำเร็จ' + (res.ok ? '' : ' (รหัส ' + res.status + ')') + ' — กดลองใหม่อีกครั้ง' };
+    }
+    return { ok: true, data: json.data };
+}
 
-        if (!memberId) {
-            alert('กรุณาเลือกสมาชิก');
-            return;
-        }
+/**
+ * ตัววาดผังงาน — ต่อยอด WorkflowDiagram (ไฟล์ใช้ร่วม) โดยไม่แก้ไฟล์เดิม:
+ *  - ป้ายในตัววาดเป็นภาษาไทย · การ์ดใช้สีธีม V4 + ป้าย "นักธุรกิจ" + ป้าย "คนที่เลือก"
+ *  - loadTree(): วางตำแหน่งตามความกว้างของสาย (การ์ดไม่ซ้อน) และใช้ id แบบ string
+ *  - แตะการ์ด → ส่งให้แผงข้อมูลของหน้า (ไม่ใช้ modal ภาษาอังกฤษของตัววาด)
+ */
+function gnMakeFlow(el, options) {
+    if (typeof window.WorkflowDiagram === 'undefined' || !el) return null;
+    if (!window.GnFlow) {
+        window.GnFlow = class extends window.WorkflowDiagram {
+            createDOM() {
+                super.createDOM();
+                const labels = this.container.querySelectorAll('.wf-stat-label');
+                if (labels[0]) labels[0].textContent = 'คน';
+                if (labels[1]) labels[1].textContent = 'เส้นเชื่อม';
+                const mini = this.container.querySelector('.wf-minimap-title');
+                if (mini) mini.textContent = 'ภาพรวม';
+                const help = this.container.querySelector('.wf-help');
+                if (help) help.innerHTML = '<div class="wf-help-item"><kbd>ล้อเมาส์</kbd> ซูม</div>'
+                    + '<div class="wf-help-item"><kbd>ลากพื้น</kbd> เลื่อน</div>'
+                    + '<div class="wf-help-item"><kbd>ลากการ์ด</kbd> ย้าย</div>';
+            }
 
-        // แสดงชื่อสมาชิกที่เลือก
-        const selectedOption = memberSelector.options[memberSelector.selectedIndex];
-        const treeTypeText = treeType === 'binary' ? 'Binary' : 'Unilevel';
-        currentMemberName.textContent = `${selectedOption.text} (${treeTypeText})`;
-        currentMemberInfo.classList.remove('hidden');
+            /** วางผัง: ใบ (คนที่ไม่มีลูก) เรียงซ้าย→ขวา แล้วพ่อแม่อยู่กึ่งกลางเหนือลูก */
+            loadTree(root, opts = {}) {
+                this.nodes.clear();
+                this.connections = [];
+                this.selectedNodes.clear();
+                this.selectedConnection = null;
 
-        // สร้าง diagram ถ้ายังไม่มี
-        if (!diagram) {
-            diagram = initDiagram();
-            if (!diagram) return;
-        }
+                const w = this.options.nodeWidth;
+                const gapX = opts.gapX || 36;
+                const levelH = opts.levelHeight || 150;
+                let cursor = 0;
 
-        diagram.showLoading();
+                const place = (n, depth) => {
+                    let x;
+                    if (n.children.length) {
+                        const xs = n.children.map((c) => place(c, depth + 1));
+                        x = (xs[0] + xs[xs.length - 1]) / 2;
+                        n.children.forEach((c) => this.connections.push({ from: n.id, fromPort: 0, to: c.id, toPort: 0 }));
+                    } else {
+                        x = cursor * (w + gapX);
+                        cursor++;
+                    }
+                    this.nodes.set(n.id, {
+                        id: n.id,
+                        x,
+                        y: depth * levelH,
+                        label: n.raw.name || 'ไม่ระบุชื่อ',
+                        subtitle: n.raw.member_code || '',
+                        color: this.getStatusColor(n.raw.retention_status || n.raw.status),
+                        inputs: depth > 0 ? 1 : 0,
+                        outputs: n.children.length ? 1 : 0,
+                        data: n.raw,
+                    });
+                    return x;
+                };
+                place(root, 0);
 
-        // Fetch bloodline data จาก API
-        try {
-            const response = await fetch(`/admin/mlm/members/${memberId}/bloodline-data?type=${treeType}`);
-            const result = await response.json();
+                this.render();
+                this.hideLoading();
+                this.updateStats();
+                this.updateToolbar();
+                this.fitToView();
+            }
 
-            if (result.success && result.data) {
-                // โหลดเป็น tree data
-                diagram.loadTreeData(result.data, {
-                    horizontalSpacing: window.innerWidth < 768 ? 200 : 250,
-                    verticalSpacing: window.innerWidth < 768 ? 120 : 150
+            renderNodes() {
+                this.nodesLayer.innerHTML = '';
+                const w = this.options.nodeWidth;
+                const h = this.options.nodeHeight;
+                const r = this.options.portRadius;
+
+                this.nodes.forEach((node, id) => {
+                    const d = node.data || {};
+                    const st = gnStatus(d);
+                    const biz = d.member_type === 'business';
+                    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+                    g.setAttribute('class', 'wf-node gnw-node'
+                        + (this.selectedNodes.has(id) ? ' selected' : '')
+                        + (biz ? ' is-biz' : '')
+                        + (d.is_target ? ' is-target' : ''));
+                    g.setAttribute('transform', `translate(${node.x}, ${node.y})`);
+                    g.dataset.nodeId = id;
+                    g.innerHTML = `
+                        <rect class="wf-node-body gnw-body" x="0" y="0" width="${w}" height="${h}" rx="14"/>
+                        <rect class="gnw-bar gnw-bar--${st.key}" x="0" y="10" width="5" height="${h - 20}" rx="2.5"/>
+                        <foreignObject x="13" y="7" width="${w - 23}" height="${h - 14}">
+                            <div xmlns="http://www.w3.org/1999/xhtml" class="gnw-card">
+                                <div class="gnw-top">
+                                    <span class="gnw-st gnw-st--${st.key}">● ${st.label}</span>
+                                    ${biz ? '<span class="gnw-biz"><i class="fas fa-crown" aria-hidden="true"></i> นักธุรกิจ</span>' : ''}
+                                </div>
+                                <div class="gnw-name" title="${gnEsc(node.label)}">${gnEsc(node.label)}</div>
+                                <div class="gnw-meta"><span>${gnEsc(node.subtitle)}</span><b title="PV เดือนนี้">${gnFmt(d.monthly_pv)} PV</b></div>
+                            </div>
+                        </foreignObject>
+                        ${node.inputs > 0 ? `<circle class="wf-port gnw-port" cx="${w / 2}" cy="0" r="${r}" data-port-type="input" data-port-index="0"/>` : ''}
+                        ${node.outputs > 0 ? `<circle class="wf-port gnw-port gnw-port--out" cx="${w / 2}" cy="${h}" r="${r}" data-port-type="output" data-port-index="0"/>` : ''}
+                        ${d.is_target ? `<text class="gnw-you" x="${w / 2}" y="${h + 24}" text-anchor="middle">▲ คนที่เลือก</text>` : ''}`;
+                    this.nodesLayer.appendChild(g);
                 });
-            } else {
+            }
+
+            showNodeDetail(node) {
+                // อยู่ในโหมดเต็มจอ แผงข้อมูลจะถูกบัง → ออกจากเต็มจอก่อน
+                if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen();
+                if (typeof this.options.onNodeClick === 'function') this.options.onNodeClick(node);
+            }
+
+            // ผังสมาชิกไม่มีการลบ/แก้ไข/คัดลอกการ์ด — "ลบ" ในจอทำให้เข้าใจผิดว่าลบสมาชิก (ปุ่ม Delete/เมนูคลิกขวาจึงไม่ทำอะไร)
+            deleteSelected() {}
+
+            onContextMenu(e) { e.preventDefault(); }
+        };
+    }
+    return new window.GnFlow(el, options);
+}
+
+/**
+ * Alpine component หน้าสายเลือดแบบผังงาน
+ * ตัววาด / AbortController เก็บใน closure (ไม่ใส่ใน state ของ Alpine)
+ */
+function gnBloodFlowPage(cfg) {
+    let diagram = null;
+    let ctrl = null;
+    let seq = 0;
+    let lastTree = null;
+    let small = gnIsSmall();
+
+    return {
+        members: cfg.members || [],
+        binaryEnabled: !!cfg.binaryEnabled,
+        search: '',
+        searchOpen: false,
+        treeType: 'unilevel',
+        currentId: null,
+        currentCode: '',
+        pendingId: null,
+        path: [],
+        loadError: '',
+        selected: null,
+
+        // Alpine เรียก init() ให้เองครั้งเดียว
+        init() {
+            diagram = gnMakeFlow(document.getElementById('workflow-diagram'), {
+                editable: true,
+                snapToGrid: true,
+                showGrid: true,
+                gridSize: 20,
+                nodeWidth: small ? 184 : 210,
+                nodeHeight: small ? 84 : 90,
+                animateConnections: true,
+                onNodeClick: (node) => { this.selected = Object.assign({}, node.data || {}); },
+            });
+            if (!diagram) {
+                this.loadError = 'เปิดตัววาดผังไม่สำเร็จ กรุณารีเฟรชหน้า';
+                return;
+            }
+
+            const start = cfg.focusId || (this.members[0] && this.members[0].id);
+            if (start) this.load(start);
+            else diagram.hideLoading();
+
+            // เปลี่ยนขนาดจอข้ามจุดมือถือ/เดสก์ท็อป → ปรับขนาดการ์ดแล้ววางใหม่ · ไม่ข้าม = แค่จัดให้พอดีจอ
+            let t = null;
+            window.addEventListener('resize', () => {
+                clearTimeout(t);
+                t = setTimeout(() => {
+                    if (!diagram) return;
+                    const nowSmall = gnIsSmall();
+                    if (nowSmall !== small && lastTree) {
+                        small = nowSmall;
+                        diagram.options.nodeWidth = small ? 184 : 210;
+                        diagram.options.nodeHeight = small ? 84 : 90;
+                        diagram.loadTree(lastTree, this.layout());
+                    } else if (diagram.nodes.size) {
+                        diagram.fitToView();
+                    }
+                }, 250);
+            });
+        },
+
+        layout() { return { gapX: small ? 24 : 36, levelHeight: small ? 140 : 150 }; },
+
+        // ---------- ค้นหาสมาชิก ----------
+        filteredMembers() {
+            const q = this.search.trim().toLowerCase();
+            if (!q) return this.members;
+            return this.members.filter((m) =>
+                (m.name || '').toLowerCase().includes(q) || (m.code || '').toLowerCase().includes(q));
+        },
+
+        emptyHint() {
+            if (!this.members.length) return 'ยังไม่มีสมาชิกในระบบ';
+            return 'ไม่พบ “' + this.search.trim() + '” ในสมาชิกล่าสุด 100 คน — กด Enter เพื่อค้นด้วยรหัสสมาชิกทั้งระบบ';
+        },
+
+        pickMember(m) {
+            this.search = '';
+            this.searchOpen = false;
+            this.load(m.id);
+        },
+
+        pickFirst() {
+            const q = this.search.trim();
+            if (!q) return;
+            const list = this.filteredMembers();
+            if (list.length) {
+                this.pickMember(list[0]);
+                return;
+            }
+            window.location.href = window.location.pathname + '?member=' + encodeURIComponent(q);
+        },
+
+        // ---------- โหลดสายเลือด ----------
+        async load(id) {
+            if (!diagram || !id) return;
+            this.selected = null;
+            this.loadError = '';
+            this.pendingId = id;
+
+            if (ctrl) ctrl.abort();
+            ctrl = new AbortController();
+            const mySeq = ++seq;
+
+            diagram.showLoading();
+            const url = cfg.dataUrl.replace('__ID__', encodeURIComponent(id)) + '?type=' + encodeURIComponent(this.treeType);
+            const res = await gnFetchJson(url, ctrl.signal);
+            if (mySeq !== seq) return; // มีคำขอใหม่กว่าแซงไปแล้ว
+
+            if (!res.ok) {
                 diagram.hideLoading();
-                alert('ไม่พบข้อมูลสายเลือด');
+                if (!res.aborted) this.loadError = res.error;
+                return;
             }
-        } catch (error) {
-            console.error('Error loading bloodline:', error);
-            diagram.hideLoading();
-            alert('เกิดข้อผิดพลาดในการโหลดข้อมูล');
-        }
-    }
-
-    /**
-     * Export data เป็น JSON
-     */
-    function exportData() {
-        if (!diagram) {
-            alert('กรุณาโหลดสายเลือดก่อน');
-            return;
-        }
-
-        const data = diagram.getData();
-        const json = JSON.stringify(data, null, 2);
-        const blob = new Blob([json], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `bloodline-${new Date().toISOString().split('T')[0]}.json`;
-        a.click();
-
-        URL.revokeObjectURL(url);
-    }
-
-    // Event Listeners
-    btnView.addEventListener('click', loadBloodline);
-    btnExport.addEventListener('click', exportData);
-
-    treeTypeSelector.addEventListener('change', function() {
-        if (diagram && memberSelector.value) {
-            loadBloodline();
-        }
-    });
-
-    // Initialize diagram on load
-    initDiagram();
-
-    // Auto-load first member if available
-    const firstMember = memberSelector.querySelector('option:nth-child(2)');
-    if (firstMember) {
-        memberSelector.value = firstMember.value;
-        loadBloodline();
-    }
-
-    // Responsive handling
-    let resizeTimeout;
-    window.addEventListener('resize', function() {
-        clearTimeout(resizeTimeout);
-        resizeTimeout = setTimeout(() => {
-            if (diagram) {
-                diagram.options.nodeWidth = window.innerWidth < 768 ? 180 : 200;
-                diagram.options.nodeHeight = window.innerWidth < 768 ? 70 : 80;
-
-                if (diagram.nodes.size > 0) {
-                    diagram.fitToView();
-                }
+            const tree = gnToTree(res.data);
+            if (!tree) {
+                diagram.hideLoading();
+                this.loadError = 'ไม่พบข้อมูลสายเลือดของสมาชิกคนนี้';
+                return;
             }
-        }, 250);
-    });
-});
+
+            lastTree = tree;
+            diagram.loadTree(tree, this.layout());
+            this.path = this.buildPath(tree);
+            const target = this.path.length ? this.path[this.path.length - 1] : null;
+            this.currentId = target ? target.id : id;
+            this.currentCode = target ? target.member_code : '';
+            this.syncUrl(this.currentId);
+        },
+
+        /** ไล่จากบนสุดตาม children[0] จนถึงคนที่เลือก */
+        buildPath(root) {
+            const out = [];
+            let n = root;
+            let guard = 0;
+            while (n && guard < 200) {
+                out.push({
+                    id: n.raw.id,
+                    name: n.raw.name,
+                    member_code: n.raw.member_code || '',
+                    business: n.raw.member_type === 'business',
+                    is_target: !!n.raw.is_target,
+                    data: Object.assign({}, n.raw),
+                });
+                n = n.children.length ? n.children[0] : null;
+                guard++;
+            }
+            return out;
+        },
+
+        pathSummary() {
+            const up = this.path.length - 1;
+            if (up <= 0) return 'คนนี้อยู่บนสุดของสาย (ไม่มีผู้แนะนำ)';
+            return 'ห่างจากบนสุด ' + up + ' ชั้น';
+        },
+
+        retry() { if (this.pendingId) this.load(this.pendingId); },
+
+        setTreeType(type) {
+            if (!this.binaryEnabled && type !== 'unilevel') return;
+            if (this.treeType === type) return;
+            this.treeType = type;
+            const id = this.currentId || this.pendingId;
+            if (id) this.load(id);
+        },
+
+        /** ส่งออกผังที่เห็น (ตำแหน่งที่ลาก + ข้อมูลสมาชิก) เป็นไฟล์ JSON */
+        exportData() {
+            if (!diagram || !diagram.nodes.size) {
+                this.$dispatch('notify', { type: 'warning', message: 'ยังไม่มีผังให้ส่งออก' });
+                return;
+            }
+            const blob = new Blob([JSON.stringify(diagram.getData(), null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = cfg.exportPrefix + '-' + (this.currentCode || this.currentId || 'line') + '-' + new Date().toISOString().split('T')[0] + '.json';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        },
+
+        // ---------- ลิงก์ ----------
+        cfgUrl(key) { return cfg[key]; },
+
+        linkWithMember(base, id) { return id ? base + '?member=' + encodeURIComponent(id) : base; },
+
+        viewUrl(base) { return this.linkWithMember(base, this.currentId); },
+
+        syncUrl(id) {
+            try {
+                history.replaceState(null, '', window.location.pathname + '?member=' + encodeURIComponent(id));
+            } catch (e) { /* แก้ URL ไม่ได้ก็ใช้งานต่อได้ */ }
+        },
+
+        memberShowUrl(node) {
+            return node && node.id ? cfg.showUrl.replace('__ID__', encodeURIComponent(node.id)) : '#';
+        },
+
+        // ---------- แสดงผล ----------
+        isBusiness(node) { return !!node && node.member_type === 'business'; },
+
+        statusOf(node) {
+            const s = gnStatus(node);
+            return { cls: 'is-' + s.key, label: s.label };
+        },
+
+        initial(name) { return ((name || '?').trim().charAt(0) || '?').toUpperCase(); },
+
+        fmt(v) { return gnFmt(v); },
+    };
+}
 </script>
 @endpush

@@ -99,7 +99,8 @@
     <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:16px; align-items:start;">
         <div class="tp-card">
             <div class="tp-section-h" style="margin-bottom:6px;"><i class="fas fa-calculator" style="color:var(--accent1);"></i> ที่มาของคอมมิชชั่น</div>
-            <div style="{{ $row }}"><span style="color:var(--ink2);">แผน</span><span>{{ $commission->plan?->display_name ?? $commission->plan?->name ?? '-' }}</span></div>
+            {{-- (2026-12-18) แถว "แผน" → "ชั้นในผังผู้บริโภค" — ระบบมีแผนเดียว ชั้นที่ได้คอมมีประโยชน์กว่า --}}
+            <div style="{{ $row }}"><span style="color:var(--ink2);">ชั้นในผังผู้บริโภค</span><span class="tp-num">{{ $commission->level ? 'ชั้น '.$commission->level : '-' }}</span></div>
             <div style="{{ $row }}"><span style="color:var(--ink2);">PV ที่ใช้คิด</span><span class="tp-num">{{ number_format((float) $commission->pv_amount, 2) }}</span></div>
             <div style="{{ $row }}"><span style="color:var(--ink2);">ยอดขายต้นทาง</span><span class="tp-num">฿{{ number_format((float) $commission->sales_amount, 2) }}</span></div>
             <div style="{{ $row }}"><span style="color:var(--ink2);">อัตรา</span><span class="tp-num">{{ rtrim(rtrim(number_format((float) $commission->percentage, 2), '0'), '.') ?: '0' }}%</span></div>

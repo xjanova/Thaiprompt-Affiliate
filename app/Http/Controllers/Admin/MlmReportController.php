@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\MlmCommission;
 use App\Models\MlmMember;
+use App\Services\GpSplitService;
 use App\Services\MlmAdminOverviewService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -13,8 +14,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class MlmReportController extends Controller
 {
     /**
-     * หน้า "รายงาน" เดิมแสดงตัวเลข/กราฟตัวอย่างที่เขียนตายไว้ ไม่ใช่ข้อมูลจริง
-     * → ส่งไปแดชบอร์ดสายงาน (ข้อมูลจริง + ปุ่ม Export เหมือนเดิม) ลิงก์เก่ายังใช้ได้
+     * ศูนย์รายงานเดิม → แดชบอร์ดสายงาน (2026-12-18: หน้าเดิมเป็นตัวเลข/กราฟตัวอย่างฝังในโค้ด ไม่ได้ดึงข้อมูลจริง)
      */
     public function index()
     {
@@ -29,6 +29,36 @@ class MlmReportController extends Controller
     public function dashboard(MlmAdminOverviewService $overview)
     {
         return view('admin.mlm.reports.dashboard', $overview->dashboard());
+    }
+
+    /**
+     * หน้าผังผู้บริหาร (ทั้งระบบ) — ตัวเลขผัง + อัตราต่อชั้น + ตัวสำรวจผัง (partial เดียวกับแดชบอร์ด)
+     *
+     * ?member={id} = เปิดที่ลูกทีมของนักธุรกิจคนนั้น (มาจากหน้ารายละเอียดสมาชิก) · ไม่ใช่นักธุรกิจ = แจ้งแล้วเปิดบนสุดของผัง
+     */
+    public function managementPage(Request $request, MlmAdminOverviewService $overview, GpSplitService $gp)
+    {
+        $config = $gp->config();
+        $focus = null;
+        $focusNote = null;
+        $memberId = (int) $request->query('member', 0);
+        if ($memberId > 0) {
+            $focus = MlmMember::with('user:id,name')->find($memberId, ['id', 'user_id', 'member_code', 'member_type']);
+            if (! $focus) {
+                $focusNote = 'ไม่พบสมาชิกที่ขอดู — แสดงบนสุดของผังแทน';
+            } elseif (! $focus->isBusiness()) {
+                $focusNote = ($focus->user?->name ?? $focus->member_code).' เป็นผู้บริโภค ไม่อยู่ในผังผู้บริหาร — แสดงบนสุดของผังแทน';
+                $focus = null;
+            }
+        }
+
+        return view('admin.mlm.genealogy.management', [
+            'config' => $config,
+            'management' => $overview->managementTree($config),
+            'focus' => $focus,
+            'focusNote' => $focusNote,
+            'maxLevels' => GpSplitService::MAX_LEVELS,
+        ]);
     }
 
     /**

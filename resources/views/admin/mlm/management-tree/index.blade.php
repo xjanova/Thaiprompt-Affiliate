@@ -48,7 +48,7 @@
              x-data="mgtPicker(@js(route('admin.mlm.reports.management-search')), @js($treeUrl))">
         <h2 class="nvt-h" id="mgt-pick-h">
             <span><svg class="nvm-ico"><use href="#nvm-i-crown"/></svg>ผังผู้บริหาร · เลือกดูผังของนักธุรกิจ</span>
-            <small><a href="{{ route('admin.mlm.reports.dashboard') }}">กลับแดชบอร์ดสายงาน</a></small>
+            <small><a href="{{ route('admin.mlm.genealogy.management', $member ? ['member' => $member->id] : []) }}">ดูแบบรายการ</a> · <a href="{{ route('admin.mlm.reports.dashboard') }}">แดชบอร์ดสายงาน</a></small>
         </h2>
 
         <div class="nvt-tools">
