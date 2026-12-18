@@ -92,6 +92,8 @@
             <a href="{{ route('admin.mlm.members.genealogy', $member) }}" class="tp-btn"><i class="fas fa-leaf"></i> ผังผู้บริโภคของคนนี้</a>
             @if($isBiz)
                 <a href="{{ $mgPageUrl }}" class="tp-btn"><i class="fas fa-crown"></i> ผังผู้บริหารของคนนี้</a>
+                {{-- พีระมิด 20 ชั้น หน้าตาเดียวกับหน้าสมาชิก (MlmManagementTreeController) --}}
+                <a href="{{ route('admin.mlm.reports.management', ['member' => $member->id]) }}" class="tp-btn"><i class="fas fa-layer-group"></i> ดูแบบพีระมิด</a>
             @endif
             <a href="{{ route('admin.mlm.members.index') }}" class="tp-btn"><i class="fas fa-arrow-left"></i> กลับรายชื่อ</a>
         </div>

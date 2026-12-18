@@ -229,7 +229,12 @@ class SignupPlacementTest extends TestCase
         $this->get('/auth/line?ref=MLMSPON0009')->assertRedirect();
         $this->assertSame('MLMSPON0009', session('line_login_referral'));
 
-        // คนถัดไปกดปุ่ม LINE เปล่าๆ บนเครื่องเดียวกัน → ต้องไม่ได้รหัสของคนก่อน
+        // (2026-12-18) ภายใน PendingReferral::TTL_SECONDS ปุ่ม LINE เปล่าๆ ยังใช้รหัสเดิม — ผู้สมัครคนเดิมกดล็อกอินซ้ำ
+        // (เคส prod: กดรอบสองแล้วผู้ชวนหาย) · เลยเวลาแล้วคนถัดไปบนเครื่องเดียวกันต้องไม่ได้รหัสของคนก่อน
+        $this->get('/auth/line')->assertRedirect();
+        $this->assertSame('MLMSPON0009', session('line_login_referral'));
+
+        $this->travel(\App\Support\PendingReferral::TTL_SECONDS + 60)->seconds();
         $this->get('/auth/line')->assertRedirect();
         $this->assertNull(session('line_login_referral'));
     }

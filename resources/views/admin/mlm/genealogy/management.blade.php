@@ -36,6 +36,8 @@
         <div class="mld-actions">
             <a href="{{ route('admin.pricing.gp-split') }}" class="tp-btn"><i class="fas fa-sliders"></i> ตั้งค่า GP · CEO · คีย์แมน · รากกลาง</a>
             <a href="{{ route('admin.mlm.reports.dashboard') }}" class="tp-btn"><i class="fas fa-chart-pie"></i> แดชบอร์ด</a>
+            {{-- พีระมิด 20 ชั้น หน้าตาเดียวกับหน้าสมาชิก (MlmManagementTreeController) --}}
+            <a href="{{ route('admin.mlm.reports.management', $focus ? ['member' => $focus->id] : []) }}" class="tp-btn"><i class="fas fa-layer-group"></i> ดูแบบพีระมิด</a>
         </div>
     </header>
 

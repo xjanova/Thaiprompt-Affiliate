@@ -102,7 +102,8 @@ class FacebookLoginController extends Controller
         // เก็บ referral code ถ้ามี (สำหรับสมัครใหม่ผ่านลิงก์ หรือรหัสที่กรอกในแอป)
         // ล้างของเก่าก่อนทุกครั้ง — กันรหัสจากรอบก่อนค้างใน session ไปติดบัญชีถัดไป
         Session::forget('facebook_login_referral');
-        if ($ref = MobileAppLogin::referralCode($request->query('ref'))) {
+        // ไม่มี ?ref → ใช้รหัสจากลิงก์เชิญที่เพิ่งเปิด (PendingReferral) ไม่ให้ผู้ชวนหาย
+        if ($ref = \App\Support\PendingReferral::resolve($request->query('ref'))) {
             Session::put('facebook_login_referral', $ref);
         }
 

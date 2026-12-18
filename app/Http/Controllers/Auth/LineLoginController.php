@@ -88,9 +88,11 @@ class LineLoginController extends Controller
         // 🐛 Fix 2026-12-16: ล้างรหัสเก่าก่อนทุกครั้ง — เดิมรหัสจากลิงก์ก่อนหน้า (เครื่องที่ใช้ร่วมกัน /
         // คนเปิดลิงก์ชวนแล้วล็อกอินบัญชีเดิม) ค้างใน session แล้วไปติดคนถัดไปที่กดปุ่ม LINE เปล่าๆ
         Session::forget('line_login_referral');
-        $ref = $request->query('ref');
-        if (is_string($ref) && trim($ref) !== '') {
-            Session::put('line_login_referral', trim($ref));
+        // 🐛 Fix 2026-12-18: ปุ่มที่ไม่มี ?ref (เช่น ปุ่ม LINE หน้าเข้าสู่ระบบ) → ใช้รหัสจากลิงก์เชิญที่เพิ่งเปิด
+        // เดิมกดล็อกอิน LINE รอบสองแล้วรหัสผู้ชวนหาย ผู้สมัครไปอยู่ใต้ผู้แนะนำตั้งต้นแทน
+        $ref = \App\Support\PendingReferral::resolve($request->query('ref'));
+        if ($ref !== null) {
+            Session::put('line_login_referral', $ref);
         }
 
         // 🧭 (2026-12-17) ประเภทสมาชิกที่เลือกในหน้าสมัครด้วย LINE (ผู้บริโภค/นักธุรกิจ) → ส่งต่อไปฟอร์ม /register
