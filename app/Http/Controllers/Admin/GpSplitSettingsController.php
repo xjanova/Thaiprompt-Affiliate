@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\GpSplitPayout;
 use App\Models\MlmMember;
+use App\Models\PlatformWallet;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\GpSplitService;
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * หน้าแอดมิน "แบ่งค่า GP" (admin.pricing.gp-split)
@@ -95,12 +97,187 @@ class GpSplitSettingsController extends Controller
             'rootMember' => $rootMember,
             'pickerInit' => $pickerInit,
             'totals' => $totals,
-            'centralBalance' => round((float) GpSplitService::centralWallet()->balance, 2),
+            // อ่านตาม slug ตรง ๆ — ไม่ใช้ GpSplitService::centralWallet() ที่สร้างกระเป๋าเมื่อยังไม่มี (หน้านี้เป็น GET)
+            'centralBalance' => round((float) (PlatformWallet::query()->where('slug', GpSplitService::CENTRAL_WALLET_SLUG)->value('balance') ?? 0), 2),
             'recent' => GpSplitPayout::with(['order:id,order_number', 'user:id,name'])->latest('id')->paginate(30),
+            // ออเดอร์ที่ cron แบ่งไม่สำเร็จ (gp_split_attempts) — ให้แอดมินเห็นว่าค้างตรงไหน
+            'stuckOrders' => $this->service->stuckOrders(),
             'configErrors' => GpSplitService::validateConfig($config),
             'maxLevels' => GpSplitService::MAX_LEVELS,
             'pageTitle' => 'แบ่งค่า GP',
         ]);
+    }
+
+    /**
+     * ประวัติส่วนแบ่ง GP ทั้งหมด (admin.pricing.gp-split.payouts) — กรอง + แบ่งหน้า + ส่งออก CSV (?export=csv)
+     *
+     * ตัวกรอง: order (ไอดีหรือเลขออเดอร์) · user (ไอดี/ชื่อ/อีเมล/เบอร์) · role · status · from / to (วันที่สร้าง Y-m-d)
+     */
+    public function payouts(Request $request)
+    {
+        $filters = $this->payoutFilters($request);
+        $query = $this->payoutQuery($filters);
+
+        if ($request->query('export') === 'csv') {
+            return $this->payoutsCsv($query);
+        }
+
+        $sum = (clone $query)->where('status', '!=', GpSplitPayout::STATUS_REVERSED)->sum('amount');
+
+        return view('admin.pricing.gp-split-payouts', [
+            'filters' => $filters,
+            'payouts' => $query->with(['order:id,order_number', 'user' => fn ($q) => $q->withTrashed()->select('id', 'name', 'email')])
+                ->latest('id')
+                ->paginate(50)
+                ->withQueryString(),
+            'sum' => round((float) $sum, 2),
+            'roleLabels' => self::roleLabels(),
+            'statusLabels' => self::statusLabels(),
+            'pageTitle' => 'ประวัติส่วนแบ่ง GP',
+        ]);
+    }
+
+    /**
+     * ชื่อบทบาทภาษาไทย (ตัวกรอง/CSV)
+     *
+     * @return array<string, string>
+     */
+    public static function roleLabels(): array
+    {
+        return [
+            GpSplitPayout::ROLE_PLATFORM => 'แพลตฟอร์ม',
+            GpSplitPayout::ROLE_CEO => 'CEO',
+            GpSplitPayout::ROLE_KEYMAN => 'คีย์แมน (ฝ่ายบริหาร)',
+            GpSplitPayout::ROLE_MANAGEMENT => 'ค่าบริหารสายงาน',
+            GpSplitPayout::ROLE_CENTRAL => 'กระเป๋ากลาง',
+        ];
+    }
+
+    /**
+     * ชื่อสถานะภาษาไทย
+     *
+     * @return array<string, string>
+     */
+    public static function statusLabels(): array
+    {
+        return [
+            GpSplitPayout::STATUS_PAID => 'โอนแล้ว',
+            GpSplitPayout::STATUS_RETAINED => 'แพลตฟอร์มเก็บ',
+            GpSplitPayout::STATUS_CENTRAL => 'กระเป๋ากลาง',
+            GpSplitPayout::STATUS_REVERSED => 'ดึงคืนแล้ว',
+        ];
+    }
+
+    /**
+     * อ่านตัวกรองจาก query string (รับเฉพาะสตริง · ค่าผิดรูป = ไม่กรอง)
+     *
+     * @return array{order: string, user: string, role: string, status: string, from: string, to: string}
+     */
+    private function payoutFilters(Request $request): array
+    {
+        $str = fn (string $key, int $max = 100): string => is_string($v = $request->query($key)) ? mb_substr(trim($v), 0, $max) : '';
+        $date = fn (string $key): string => preg_match('/^\d{4}-\d{2}-\d{2}$/', $d = $str($key, 10)) && strtotime($d) !== false ? $d : '';
+
+        $role = $str('role', 20);
+        $status = $str('status', 20);
+
+        return [
+            'order' => $str('order', 64),
+            'user' => $str('user'),
+            'role' => array_key_exists($role, self::roleLabels()) ? $role : '',
+            'status' => array_key_exists($status, self::statusLabels()) ? $status : '',
+            'from' => $date('from'),
+            'to' => $date('to'),
+        ];
+    }
+
+    /**
+     * query ของประวัติส่วนแบ่งตามตัวกรอง
+     *
+     * @param  array{order: string, user: string, role: string, status: string, from: string, to: string}  $f
+     */
+    private function payoutQuery(array $f): \Illuminate\Database\Eloquent\Builder
+    {
+        $query = GpSplitPayout::query();
+
+        if ($f['order'] !== '') {
+            $order = $f['order'];
+            $query->where(function ($w) use ($order) {
+                $w->whereIn('order_id', \App\Models\Order::query()->select('id')->where('order_number', $order));
+                if (ctype_digit($order) && strlen($order) <= 18) {
+                    $w->orWhere('order_id', (int) $order);
+                }
+            });
+        }
+
+        if ($f['user'] !== '') {
+            $u = $f['user'];
+            $like = '%'.addcslashes($u, '%_\\').'%';
+            $query->whereIn('user_id', User::withTrashed()->select('id')->where(function ($w) use ($u, $like) {
+                $w->where('name', 'like', $like)
+                    ->orWhere('email', 'like', $like)
+                    ->orWhere('phone', 'like', $like);
+                if (ctype_digit($u) && strlen($u) <= 18) {
+                    $w->orWhere('id', (int) $u);
+                }
+            }));
+        }
+
+        if ($f['role'] !== '') {
+            $query->where('role', $f['role']);
+        }
+        if ($f['status'] !== '') {
+            $query->where('status', $f['status']);
+        }
+        if ($f['from'] !== '') {
+            $query->where('created_at', '>=', $f['from'].' 00:00:00');
+        }
+        if ($f['to'] !== '') {
+            $query->where('created_at', '<=', $f['to'].' 23:59:59');
+        }
+
+        return $query;
+    }
+
+    /**
+     * ส่งออก CSV แบบ stream (อ่านทีละ 500 แถว ไม่โหลดทั้งตารางเข้าหน่วยความจำ)
+     */
+    private function payoutsCsv(\Illuminate\Database\Eloquent\Builder $query): StreamedResponse
+    {
+        $roles = self::roleLabels();
+        $statuses = self::statusLabels();
+        $filename = 'gp-split-payouts-'.now()->format('Ymd-His').'.csv';
+
+        return response()->streamDownload(function () use ($query, $roles, $statuses) {
+            $out = fopen('php://output', 'w');
+            // BOM ให้ Excel อ่านภาษาไทยถูก
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, ['ไอดี', 'วันที่', 'ไอดีออเดอร์', 'เลขออเดอร์', 'ส่วน', 'ชั้น', 'ไอดีผู้รับ', 'ชื่อผู้รับ', '% ', 'GP ออเดอร์', 'จำนวนเงิน', 'สถานะ', 'ดึงคืนเมื่อ', 'หมายเหตุ']);
+
+            $query->with(['order:id,order_number', 'user' => fn ($q) => $q->withTrashed()->select('id', 'name')])
+                ->chunkById(500, function ($rows) use ($out, $roles, $statuses) {
+                    foreach ($rows as $row) {
+                        fputcsv($out, [
+                            $row->id,
+                            $row->created_at?->format('Y-m-d H:i:s'),
+                            $row->order_id,
+                            $row->order?->order_number,
+                            $roles[$row->role] ?? $row->role,
+                            $row->level ?: '',
+                            $row->user_id,
+                            $row->user?->name,
+                            (string) $row->percentage,
+                            number_format((float) $row->gp_amount, 2, '.', ''),
+                            number_format((float) $row->amount, 2, '.', ''),
+                            $statuses[$row->status] ?? $row->status,
+                            $row->reversed_at?->format('Y-m-d H:i:s'),
+                            $row->note,
+                        ]);
+                    }
+                });
+
+            fclose($out);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     /**
@@ -202,6 +379,10 @@ class GpSplitSettingsController extends Controller
      */
     public function update(Request $request): RedirectResponse
     {
+        // ล้างตารางชั้นได้เฉพาะเมื่อติ๊ก "ล้างตาราง" ชัดเจน (clear_levels=1) — กันฟอร์มที่ JS พังส่งมาไม่มีช่องชั้น
+        //    แล้วเงินค่าบริหารสายงานทั้งก้อนเข้ากระเป๋ากลางเงียบๆ
+        $clearLevels = $request->boolean('clear_levels');
+
         $validator = Validator::make($request->all(), [
             'enabled' => ['nullable', 'boolean'],
             'platform_percent' => ['required', 'numeric', 'between:0,100'],
@@ -211,7 +392,10 @@ class GpSplitSettingsController extends Controller
             // ผู้ใช้ที่ถูกลบรับเงินไม่ได้ (ตอนแบ่งใช้ User::find → ส่วน CEO ตกกระเป๋ากลางเงียบๆ) — กติกาเดียวกับคีย์แมนด้านล่าง
             'ceo_user_id' => ['nullable', 'integer', Rule::exists('users', 'id')->whereNull('deleted_at')],
             'keymen_user_ids' => ['nullable', 'string', 'max:2000'],
-            'levels' => ['nullable', 'array', 'max:'.GpSplitService::MAX_LEVELS],
+            'clear_levels' => ['nullable', 'boolean'],
+            'levels' => $clearLevels
+                ? ['nullable', 'array', 'max:'.GpSplitService::MAX_LEVELS]
+                : ['required', 'array', 'min:1', 'max:'.GpSplitService::MAX_LEVELS],
             'levels.*' => ['nullable', 'numeric', 'between:0,100'],
             'management_root_code' => ['nullable', 'string', 'max:64'],
         ], [
@@ -221,6 +405,9 @@ class GpSplitSettingsController extends Controller
             'ceo_user_id.exists' => 'ไม่พบผู้ใช้ไอดีนี้ (CEO)',
             'ceo_user_id.integer' => 'ไอดี CEO ต้องเป็นตัวเลข',
             'levels.max' => 'ผังบริหารสายงานตั้งได้ไม่เกิน '.GpSplitService::MAX_LEVELS.' ชั้น',
+            'levels.required' => 'ไม่พบตาราง % ต่อชั้นของผังบริหารสายงานในฟอร์ม — รีเฟรชหน้าแล้วลองใหม่ (ถ้าต้องการล้างตาราง ให้ติ๊ก "ล้างตารางชั้น")',
+            'levels.min' => 'ไม่พบตาราง % ต่อชั้นของผังบริหารสายงานในฟอร์ม — รีเฟรชหน้าแล้วลองใหม่ (ถ้าต้องการล้างตาราง ให้ติ๊ก "ล้างตารางชั้น")',
+            'levels.array' => 'ตาราง % ต่อชั้นไม่ถูกต้อง',
             'levels.*.between' => '% ต่อชั้นต้องอยู่ระหว่าง 0 ถึง 100',
             'management_root_code.max' => 'รหัสสมาชิกรากกลางยาวเกินไป',
         ]);
@@ -229,20 +416,35 @@ class GpSplitSettingsController extends Controller
             return back()->withErrors($validator)->withInput();
         }
 
+        // CEO ที่ถูกระงับบัญชี (blocked_at) รับเงินไม่ได้ — ตอนแบ่งส่วนนี้จะเข้ากระเป๋ากลาง จึงไม่ให้ตั้ง
+        if ($request->filled('ceo_user_id') && User::whereKey((int) $request->input('ceo_user_id'))->whereNotNull('blocked_at')->exists()) {
+            return back()->withErrors(['ceo_user_id' => 'ผู้ใช้ไอดี '.(int) $request->input('ceo_user_id').' ถูกระงับบัญชี ตั้งเป็น CEO ไม่ได้'])->withInput();
+        }
+
         $keymen = GpSplitService::normalizeUserIds((string) $request->input('keymen_user_ids', ''));
-        $found = $keymen === [] ? [] : User::whereIn('id', $keymen)->pluck('id')->map(fn ($id) => (int) $id)->all();
-        $missing = array_values(array_diff($keymen, $found));
+        $found = $keymen === [] ? collect() : User::whereIn('id', $keymen)->get(['id', 'blocked_at']);
+        $missing = array_values(array_diff($keymen, $found->pluck('id')->map(fn ($id) => (int) $id)->all()));
         if ($missing !== []) {
             return back()->withErrors(['keymen_user_ids' => 'ไม่พบผู้ใช้ไอดี '.implode(', ', $missing)])->withInput();
+        }
+        $blockedKeymen = $found->filter(fn (User $u) => $u->blocked_at !== null)->pluck('id')->map(fn ($id) => (int) $id)->sort()->values()->all();
+        if ($blockedKeymen !== []) {
+            return back()->withErrors(['keymen_user_ids' => 'ผู้ใช้ไอดี '.implode(', ', $blockedKeymen).' ถูกระงับบัญชี ตั้งเป็นคีย์แมนไม่ได้ — กด × เอาออกก่อนบันทึก'])->withInput();
         }
 
         // ตารางชั้น: ตัดชั้นท้ายที่เป็น 0/ว่างออก (ชั้นกลางที่เป็น 0 = ข้ามชั้นนั้น เงินเข้ากระเป๋ากลาง)
         $levels = [];
-        foreach (array_values((array) $request->input('levels', [])) as $i => $pct) {
-            $levels[] = ['level' => $i + 1, 'percentage' => is_numeric($pct) ? round((float) $pct, 4) : 0.0];
-        }
-        while ($levels !== [] && end($levels)['percentage'] <= 0) {
-            array_pop($levels);
+        if (! $clearLevels) {
+            foreach (array_values((array) $request->input('levels', [])) as $i => $pct) {
+                $levels[] = ['level' => $i + 1, 'percentage' => is_numeric($pct) ? round((float) $pct, 4) : 0.0];
+            }
+            while ($levels !== [] && end($levels)['percentage'] <= 0) {
+                array_pop($levels);
+            }
+            // ทุกชั้นเป็น 0 = ล้างตารางโดยไม่ตั้งใจ → ต้องติ๊กล้างตารางเอง
+            if ($levels === []) {
+                return back()->withErrors(['levels' => 'ผังบริหารสายงานต้องมีอย่างน้อย 1 ชั้นที่มากกว่า 0 (ถ้าต้องการให้ค่าบริหารสายงานทั้งก้อนเข้ากระเป๋ากลาง ให้ติ๊ก "ล้างตารางชั้น")'])->withInput();
+            }
         }
 
         // รากกลางผังผู้บริหาร: รหัสสมาชิก (member_code / รหัสเก่า) · ว่าง = ไม่ตั้ง (หาไม่เจอ = บนสุดของผัง)

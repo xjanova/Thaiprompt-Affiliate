@@ -381,7 +381,7 @@ return [
             'badge_color' => 'bg-gradient-to-r from-emerald-500 to-teal-500',
             'submenu' => [
                 ['label' => 'ส่วนแบ่งรายได้ & GP', 'route' => 'admin.pricing.settings', 'icon' => 'fas fa-percent', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-amber-500 to-yellow-500', 'description' => 'โปรฯ GP ฟรี · GP ร้านค้า/ตลาดสด · ส่วนแบ่งไรเดอร์ · VAT · ตัวจำลองการแบ่งเงิน'],
-                ['label' => 'แบ่งค่า GP (CEO · ฝ่ายบริหาร · สายงาน)', 'route' => 'admin.pricing.gp-split', 'icon' => 'fas fa-sitemap', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-amber-500 to-yellow-500', 'description' => 'แพลตฟอร์ม 20% · CEO 10% · ฝ่ายบริหาร 20% · ค่าบริหารสายงาน 50% (20 ชั้น) · กระเป๋ากลาง'],
+                ['label' => 'แบ่ง GP ผู้บริหาร', 'route' => 'admin.pricing.gp-split', 'icon' => 'fas fa-sitemap', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-amber-500 to-yellow-500', 'description' => 'ตั้งสัดส่วน GP ของแพลตฟอร์ม · CEO · คีย์แมน · ผังผู้บริหาร · ประวัติส่วนแบ่ง · กระเป๋ากลาง'],
                 ['label' => '📊 รายได้แพลตฟอร์ม', 'route' => 'admin.platform-revenue.index', 'description' => 'ดูรายได้ Platform Fee, VAT, MLM Pool'],
                 ['label' => '💰 กระเป๋าเงินแพลตฟอร์ม', 'route' => 'admin.platform-revenue.wallets.index', 'description' => 'ดูยอดเงินใน Platform Wallets'],
                 ['label' => '📝 ธุรกรรมแพลตฟอร์ม', 'route' => 'admin.platform-revenue.transactions', 'description' => 'ประวัติการเงินเข้า-ออก'],
