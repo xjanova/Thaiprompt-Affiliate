@@ -306,7 +306,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // ข้อมูล tree จาก backend
     const treeData = @json($treeData);
     const treeType = '{{ $treeType }}';
-    const maxDepth = {{ request('depth', 5) }};
+    const maxDepth = @js($maxDepth);
 
     // สร้าง OrgChartViewer
     const viewer = new OrgChartViewer('org-chart-viewer', {

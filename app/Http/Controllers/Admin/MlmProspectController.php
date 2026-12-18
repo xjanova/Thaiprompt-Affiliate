@@ -22,17 +22,17 @@ class MlmProspectController extends Controller
             ->orderBy('created_at', 'desc');
 
         // Filter by status
-        if ($request->has('status')) {
+        if ($request->filled('status')) {
             $query->where('status', $request->input('status'));
         }
 
         // Filter by sponsor
-        if ($request->has('sponsor_id')) {
+        if ($request->filled('sponsor_id')) {
             $query->where('sponsor_user_id', $request->input('sponsor_id'));
         }
 
         // Search
-        if ($request->has('search')) {
+        if ($request->filled('search')) {
             $search = $request->input('search');
             $query->where(function ($q) use ($search) {
                 $q->where('line_display_name', 'like', "%{$search}%")

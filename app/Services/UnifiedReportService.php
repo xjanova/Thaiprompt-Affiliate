@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\AiBotProfile;
 use App\Models\CryptoTransaction;
 use App\Models\HotelBooking;
+use App\Models\MlmCommission;
 use App\Models\MlmMember;
 use App\Models\Order;
 use App\Models\PosTransaction;
@@ -460,9 +461,6 @@ class UnifiedReportService
         $totalAffiliates = 0;
         $newAffiliates = 0;
         $activeAffiliates = 0;
-        $totalCommissions = 0;
-        $paidCommissions = 0;
-        $pendingCommissions = 0;
 
         if (class_exists(\App\Models\MlmMember::class)) {
             $totalAffiliates = MlmMember::count();
@@ -470,16 +468,12 @@ class UnifiedReportService
             $activeAffiliates = MlmMember::where('status', 'active')->count();
         }
 
-        if (class_exists(\App\Models\Commission::class)) {
-            $totalCommissions = Commission::whereBetween('created_at', [$dates['start'], $dates['end']])
-                ->sum('amount') ?? 0;
-            $paidCommissions = Commission::whereBetween('created_at', [$dates['start'], $dates['end']])
-                ->where('status', 'paid')
-                ->sum('amount') ?? 0;
-            $pendingCommissions = Commission::whereBetween('created_at', [$dates['start'], $dates['end']])
-                ->where('status', 'pending')
-                ->sum('amount') ?? 0;
-        }
+        // คอมอยู่ในตาราง mlm_commissions (เดิมเช็กคลาส Commission ที่ไม่มีในระบบ → ยอดเป็น 0 ตลอด)
+        // นับเฉพาะคอมที่ยังมีผล: รอตรวจ/อนุมัติแล้ว/จ่ายแล้ว (ไม่นับที่ปฏิเสธ ยกเลิก เรียกคืน หรือเงินกองกลาง)
+        $base = $this->liveCommissions($dates);
+        $totalCommissions = (float) (clone $base)->sum('commission_amount');
+        $paidCommissions = (float) (clone $base)->where('status', 'paid')->sum('commission_amount');
+        $pendingCommissions = (float) (clone $base)->whereIn('status', ['pending', 'approved'])->sum('commission_amount');
 
         return [
             'total_affiliates' => $totalAffiliates,
@@ -699,16 +693,22 @@ class UnifiedReportService
     }
 
     /**
+     * คอมที่ยังมีผลในช่วงวันที่ (รอตรวจ/อนุมัติแล้ว/จ่ายแล้ว)
+     */
+    protected function liveCommissions(array $dates)
+    {
+        return MlmCommission::query()
+            ->whereBetween('created_at', [$dates['start'], $dates['end']])
+            ->whereIn('status', ['pending', 'approved', 'paid']);
+    }
+
+    /**
      * ข้อมูลแนวโน้มคอมมิชชั่น
      */
     protected function getCommissionTrends(array $dates, string $format): array
     {
-        if (! class_exists(\App\Models\Commission::class)) {
-            return [];
-        }
-
-        return Commission::whereBetween('created_at', [$dates['start'], $dates['end']])
-            ->selectRaw("DATE_FORMAT(created_at, '{$format}') as date, SUM(amount) as total")
+        return $this->liveCommissions($dates)
+            ->selectRaw("DATE_FORMAT(created_at, '{$format}') as date, SUM(commission_amount) as total")
             ->groupBy('date')
             ->orderBy('date')
             ->get()
@@ -738,13 +738,10 @@ class UnifiedReportService
      */
     protected function getTopEarners(array $dates, int $limit = 10): array
     {
-        if (! class_exists(\App\Models\Commission::class)) {
-            return [];
-        }
-
-        return Commission::whereBetween('created_at', [$dates['start'], $dates['end']])
+        return $this->liveCommissions($dates)
             ->where('status', 'paid')
-            ->select('user_id', DB::raw('SUM(amount) as total_earned'))
+            ->whereNotNull('user_id')
+            ->select('user_id', DB::raw('SUM(commission_amount) as total_earned'))
             ->groupBy('user_id')
             ->orderByDesc('total_earned')
             ->limit($limit)
@@ -777,12 +774,8 @@ class UnifiedReportService
      */
     protected function getCommissionByType(array $dates): array
     {
-        if (! class_exists(\App\Models\Commission::class)) {
-            return [];
-        }
-
-        return Commission::whereBetween('created_at', [$dates['start'], $dates['end']])
-            ->select('type', DB::raw('SUM(amount) as total'), DB::raw('COUNT(*) as count'))
+        return $this->liveCommissions($dates)
+            ->select('type', DB::raw('SUM(commission_amount) as total'), DB::raw('COUNT(*) as count'))
             ->groupBy('type')
             ->get()
             ->toArray();

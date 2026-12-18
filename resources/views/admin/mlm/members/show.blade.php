@@ -370,15 +370,15 @@
                     </div>
                 </div>
 
-                @if($member->carry_forward_left > 0 || $member->carry_forward_right > 0)
+                @if($member->carried_left_pv > 0 || $member->carried_right_pv > 0)
                     <div class="p-4 bg-yellow-50 dark:bg-yellow-900/20 rounded-xl border border-yellow-200 dark:border-yellow-700">
                         <p class="text-sm text-gray-700 dark:text-gray-300 dark:text-gray-300 mb-2 flex items-center gap-2">
                             <i class="fas fa-forward text-yellow-600 dark:text-yellow-400"></i>
                             Carry Forward PV
                         </p>
                         <div class="flex justify-between text-sm text-gray-600 dark:text-gray-400 dark:text-gray-400">
-                            <span>Left: <strong class="text-gray-900 dark:text-white">{{ number_format($member->carry_forward_left, 2) }}</strong></span>
-                            <span>Right: <strong class="text-gray-900 dark:text-white">{{ number_format($member->carry_forward_right, 2) }}</strong></span>
+                            <span>Left: <strong class="text-gray-900 dark:text-white">{{ number_format($member->carried_left_pv, 2) }}</strong></span>
+                            <span>Right: <strong class="text-gray-900 dark:text-white">{{ number_format($member->carried_right_pv, 2) }}</strong></span>
                         </div>
                     </div>
                 @endif

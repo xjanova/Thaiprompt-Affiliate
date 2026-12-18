@@ -460,7 +460,6 @@ return [
                 ['label' => '📋 แผน MLM', 'route' => 'admin.mlm.plans.index', 'icon' => 'fas fa-layer-group'],
                 ['label' => '💰 คอมมิชชั่น', 'route' => 'admin.mlm.commissions.index', 'icon' => 'fas fa-money-bill-wave'],
                 ['label' => '🏷️ Product PV', 'route' => 'admin.mlm.product-pv.index', 'icon' => 'fas fa-tags'],
-                ['label' => '📈 รายงาน', 'route' => 'admin.mlm.reports.index', 'icon' => 'fas fa-chart-line'],
                 ['label' => '🌳 ผังผู้บริโภค (Genealogy)', 'route' => 'admin.mlm.genealogy.index', 'icon' => 'fas fa-project-diagram', 'description' => 'ผังคอม PV รายคน — ผังผู้บริหารดูที่ Dashboard'],
                 // ชื่อเดิม "ระดับสมาชิก" ชนกับระดับใหม่ (ผู้บริโภค/นักธุรกิจ/คีย์แมน/CEO) → เรียกว่า "ยศ"
                 ['label' => '🏅 ยศสมาชิก (Ranks)', 'route' => 'admin.ranks.index', 'icon' => 'fas fa-medal'],

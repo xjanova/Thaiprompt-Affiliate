@@ -374,13 +374,18 @@ class MlmTeamTransferService
             ];
 
             // อัพเดทข้อมูลใหม่
-            $member->update([
+            $newData = [
                 'unilevel_sponsor_id' => $request->new_unilevel_sponsor_id,
                 'unilevel_level' => $request->newSponsor->unilevel_level + 1,
                 'unilevel_path' => $request->newSponsor->unilevel_path.'/'.$request->newSponsor->id,
-                'binary_parent_id' => $request->new_binary_parent_id,
-                'binary_position' => $request->new_binary_position,
-            ]);
+            ];
+            // ย้ายสาย binary เฉพาะเมื่อคำขอระบุแม่ทีม binary ใหม่จริง
+            // (คำขอจากสมาชิกไม่ระบุช่องนี้ เดิมเขียนทับเป็นค่าว่าง → สมาชิกหลุดจากสาย binary)
+            if ($request->new_binary_parent_id) {
+                $newData['binary_parent_id'] = $request->new_binary_parent_id;
+                $newData['binary_position'] = $request->new_binary_position;
+            }
+            $member->update($newData);
 
             // อัพเดท binary path (ถ้ามี)
             if ($request->new_binary_parent_id) {

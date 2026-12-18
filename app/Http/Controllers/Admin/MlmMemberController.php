@@ -52,29 +52,35 @@ class MlmMemberController extends Controller
             });
         }
 
+        // นับ "ใช้งาน" จากผลค้นหาทั้งหมด (เดิมนับเฉพาะ 50 แถวในหน้าที่เปิดอยู่)
+        $activeCount = (clone $query)->reorder()->where('status', 'active')->count();
+
         $members = $query->paginate(50)->withQueryString();
 
-        return view('admin.mlm.members.index', compact('members'));
+        return view('admin.mlm.members.index', compact('members', 'activeCount'));
     }
 
     public function show(MlmMember $member)
     {
+        // บัญชีที่ลบแล้ว (AccountDeletionService soft-delete users แต่เก็บแถว mlm_members ไว้)
+        // ต้องยังเปิดหน้าได้ — โหลด user แบบ withTrashed ทุกจุดที่หน้านี้อ่านชื่อ
+        $withTrashedUser = fn ($q) => $q->withTrashed();
         $member->load([
-            'user',
+            'user' => $withTrashedUser,
             'plan',
-            'unilevelSponsor.user',
-            'binarySponsor.user',
-            'binaryParent.user',
-            'unilevelChildren.user',
+            'unilevelSponsor.user' => $withTrashedUser,
+            'binarySponsor.user' => $withTrashedUser,
+            'binaryParent.user' => $withTrashedUser,
+            'unilevelChildren.user' => $withTrashedUser,
             'commissions' => function ($query) {
                 $query->orderBy('created_at', 'desc')->limit(20);
             },
+            'commissions.fromMember.user' => $withTrashedUser,
             'pvTransactions' => function ($query) {
                 $query->orderBy('created_at', 'desc')->limit(20);
             },
         ]);
 
-        $statistics = $this->calculationService->getMemberStatistics($member);
         $retentionStatus = MlmRetentionHelper::getRetentionStatus($member);
 
         // ผังผู้บริหาร: แม่ + จำนวนลูกตรงที่เป็นนักธุรกิจ (ฟอร์มเปลี่ยนประเภท/แม่)
@@ -85,7 +91,7 @@ class MlmMemberController extends Controller
             ? $member->managementChildren()->where('member_type', MlmMember::TYPE_BUSINESS)->count()
             : 0;
 
-        return view('admin.mlm.members.show', compact('member', 'statistics', 'retentionStatus', 'managementParent', 'managementChildrenCount'));
+        return view('admin.mlm.members.show', compact('member', 'retentionStatus', 'managementParent', 'managementChildrenCount'));
     }
 
     /**
@@ -193,9 +199,10 @@ class MlmMemberController extends Controller
 
     public function genealogy(MlmMember $member, Request $request)
     {
-        $treeType = $request->get('type', 'unilevel');
+        $treeType = $request->get('type', 'unilevel') === 'binary' ? 'binary' : 'unilevel';
         // cap depth ที่ 10 กัน recursion หนักเกิน
-        $maxDepth = min((int) $request->get('depth', 5), 10);
+        $maxDepth = max(1, min((int) $request->get('depth', 5), 10));
+        $member->load(['user' => fn ($q) => $q->withTrashed()]);
 
         try {
             $treeData = $this->genealogyService->getTreeData($member, $treeType, $maxDepth);
@@ -204,7 +211,7 @@ class MlmMemberController extends Controller
             $treeData = null;
         }
 
-        return view('admin.mlm.members.genealogy', compact('member', 'treeData', 'treeType'));
+        return view('admin.mlm.members.genealogy', compact('member', 'treeData', 'treeType', 'maxDepth'));
     }
 
     public function getTreeData(MlmMember $member, Request $request)

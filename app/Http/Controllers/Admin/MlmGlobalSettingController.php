@@ -28,52 +28,6 @@ class MlmGlobalSettingController extends Controller
         return view('admin.mlm.settings.index', compact('settings', 'currentCommissionPercentage'));
     }
 
-    public function update(Request $request)
-    {
-        $validated = $request->validate([
-            'settings' => 'required|array',
-        ]);
-
-        // ⚠️ Smart Overpay Protection: ตรวจสอบก่อนบันทึก
-        $validation = OverpayProtectionService::validateAllSettings($validated['settings']);
-        if (! $validation['is_valid']) {
-            return redirect()
-                ->route('admin.mlm.settings.index')
-                ->with('error', 'ไม่สามารถบันทึกได้: '.implode(', ', $validation['errors']));
-        }
-
-        foreach ($validated['settings'] as $key => $value) {
-            $setting = MlmGlobalSetting::where('key', $key)->first();
-
-            if ($setting && $setting->is_editable) {
-                // Convert value based on type
-                $finalValue = match ($setting->type) {
-                    'boolean' => $value ? '1' : '0',
-                    'json', 'array' => is_string($value) ? $value : json_encode($value),
-                    default => $value,
-                };
-
-                try {
-                    $setting->update(['value' => $finalValue]);
-                } catch (\InvalidArgumentException $e) {
-                    return redirect()
-                        ->route('admin.mlm.settings.index')
-                        ->with('error', $e->getMessage());
-                }
-            }
-        }
-
-        MlmGlobalSetting::clearCache();
-
-        $warningMsg = ! empty($validation['warnings'])
-            ? ' (คำเตือน: '.implode(', ', $validation['warnings']).')'
-            : '';
-
-        return redirect()
-            ->route('admin.mlm.settings.index')
-            ->with('success', 'MLM Global Settings updated successfully'.$warningMsg);
-    }
-
     /**
      * Calculate total commission percentage for overpay warning
      */
@@ -289,21 +243,6 @@ class MlmGlobalSettingController extends Controller
             'volume_retention_grace_days' => 'nullable|integer|min:0|max:90',
         ]);
 
-        // อัพเดทการตั้งค่า 3 ระบบหลัก
-        // ใช้ key ที่ MlmBinaryService อ่านจริง: auto_placement_strategy / auto_placement_enabled
-        $strategy = $validated['auto_placement_type'] === 'left_to_right'
-            ? 'left_first'
-            : $validated['auto_placement_type'];
-        MlmGlobalSetting::set('auto_placement_strategy', $strategy);
-        MlmGlobalSetting::set('auto_placement_enabled', $validated['auto_placement']);
-        MlmGlobalSetting::set('binary_enabled', $validated['binary_enabled']);
-        MlmGlobalSetting::set('unilevel_enabled', $validated['unilevel_enabled']);
-
-        // อัพเดท Genealogy (ผังสายเลือด) enabled
-        if (isset($validated['genealogy_enabled'])) {
-            MlmGlobalSetting::set('genealogy_enabled', $validated['genealogy_enabled']);
-        }
-
         // ⚠️ Smart Overpay Protection: ตรวจสอบ commission_per_pv ก่อนบันทึก
         if (isset($validated['commission_per_pv'])) {
             $cpvResult = OverpayProtectionService::validateCommissionPerPv((float) $validated['commission_per_pv']);
@@ -342,6 +281,22 @@ class MlmGlobalSettingController extends Controller
                     'validation' => $levelResult,
                 ], 422);
             }
+        }
+
+        // ตรวจค่าทั้งหมดผ่านแล้วจึงเริ่มบันทึก (เดิมบันทึกการวางตำแหน่ง/สวิตช์ก่อนตรวจ → ถ้าตรวจไม่ผ่านจะบันทึกไปครึ่งเดียว)
+        // อัพเดทการตั้งค่า 3 ระบบหลัก
+        // ใช้ key ที่ MlmBinaryService อ่านจริง: auto_placement_strategy / auto_placement_enabled
+        $strategy = $validated['auto_placement_type'] === 'left_to_right'
+            ? 'left_first'
+            : $validated['auto_placement_type'];
+        MlmGlobalSetting::set('auto_placement_strategy', $strategy);
+        MlmGlobalSetting::set('auto_placement_enabled', $validated['auto_placement']);
+        MlmGlobalSetting::set('binary_enabled', $validated['binary_enabled']);
+        MlmGlobalSetting::set('unilevel_enabled', $validated['unilevel_enabled']);
+
+        // อัพเดท Genealogy (ผังสายเลือด) enabled
+        if (isset($validated['genealogy_enabled'])) {
+            MlmGlobalSetting::set('genealogy_enabled', $validated['genealogy_enabled']);
         }
 
         // ═══ บันทึก unilevel_levels ═══
@@ -472,103 +427,6 @@ class MlmGlobalSettingController extends Controller
     }
 
     /**
-     * อัพเดท Unilevel width และเริ่ม rebuild task
-     *
-     * เมื่อเปลี่ยน width จะ:
-     * 1. บันทึกค่า width ใหม่
-     * 2. สร้าง rebuild task
-     * 3. dispatch background job
-     * 4. return task info สำหรับ tracking
-     *
-     * @return \Illuminate\Http\JsonResponse
-     */
-    public function updateUnilevelWidth(Request $request)
-    {
-        $validated = $request->validate([
-            'unilevel_max_width' => 'nullable|integer|min:0|max:100',
-            'rebuild_tree' => 'required|boolean',
-        ]);
-
-        $newWidth = $validated['unilevel_max_width'] === 0 ? null : $validated['unilevel_max_width'];
-        $shouldRebuild = $validated['rebuild_tree'];
-
-        // ตรวจสอบว่ามี rebuild task กำลังทำงานอยู่หรือไม่
-        $rebuildService = new MlmTreeRebuildService;
-
-        if ($rebuildService->hasRunningTask()) {
-            return response()->json([
-                'success' => false,
-                'error' => 'กำลังมีการ rebuild อยู่ กรุณารอให้เสร็จก่อน',
-                'task' => $rebuildService->getLatestTaskStatus(),
-            ], 400);
-        }
-
-        // บันทึกค่า width ใหม่
-        $oldWidth = MlmGlobalSetting::get('unilevel_max_width');
-        MlmGlobalSetting::set('unilevel_max_width', $newWidth);
-
-        Log::info('Unilevel width changed', [
-            'old_width' => $oldWidth,
-            'new_width' => $newWidth,
-            'rebuild_requested' => $shouldRebuild,
-        ]);
-
-        $response = [
-            'success' => true,
-            'message' => 'บันทึกค่าความกว้างใหม่เรียบร้อย',
-            'old_width' => $oldWidth,
-            'new_width' => $newWidth,
-            'rebuild_started' => false,
-            'task' => null,
-        ];
-
-        // ถ้าต้องการ rebuild
-        if ($shouldRebuild) {
-            $memberCount = MlmMember::count();
-
-            if ($memberCount === 0) {
-                $response['message'] .= ' (ไม่มีสมาชิก ไม่ต้อง rebuild)';
-
-                return response()->json($response);
-            }
-
-            // สร้าง rebuild task
-            $task = MlmRebuildTask::createWithLock(
-                MlmRebuildTask::TYPE_UNILEVEL_REBUILD,
-                [
-                    'unilevel_max_width' => $newWidth,
-                    'unilevel_max_depth' => MlmGlobalSetting::get('unilevel_max_depth', 10),
-                    'trigger' => 'width_change',
-                    'old_width' => $oldWidth,
-                ],
-                auth()->id()
-            );
-
-            if (! $task) {
-                return response()->json([
-                    'success' => false,
-                    'error' => 'ไม่สามารถสร้าง rebuild task ได้ (อาจมี task อื่นกำลังทำงานอยู่)',
-                ], 400);
-            }
-
-            // Dispatch background job
-            RebuildUnilevelTreeJob::dispatch($task->id);
-
-            $response['message'] = 'เริ่มกระบวนการ rebuild tree แล้ว';
-            $response['rebuild_started'] = true;
-            $response['task'] = $task->getProgressData();
-            $response['member_count'] = $memberCount;
-
-            Log::info('Unilevel rebuild task created', [
-                'task_id' => $task->id,
-                'member_count' => $memberCount,
-            ]);
-        }
-
-        return response()->json($response);
-    }
-
-    /**
      * ดึงสถานะ rebuild task ปัจจุบัน
      *
      * @return \Illuminate\Http\JsonResponse
@@ -683,54 +541,6 @@ class MlmGlobalSettingController extends Controller
             'message' => 'เริ่มกระบวนการ rebuild tree แล้ว',
             'task' => $task->getProgressData(),
             'member_count' => $memberCount,
-        ]);
-    }
-
-    /**
-     * ดึงข้อมูลตัวอย่างผลกระทบจากการเปลี่ยน width
-     *
-     * @return \Illuminate\Http\JsonResponse
-     */
-    public function previewWidthChange(Request $request)
-    {
-        $validated = $request->validate([
-            'new_width' => 'nullable|integer|min:0|max:100',
-        ]);
-
-        $newWidth = $validated['new_width'] === 0 ? null : $validated['new_width'];
-        $currentWidth = MlmGlobalSetting::get('unilevel_max_width');
-
-        // นับสมาชิกทั้งหมด
-        $totalMembers = MlmMember::count();
-
-        // นับสมาชิกที่มีลูกตรงเกิน width ใหม่
-        $affectedSponsors = 0;
-        $affectedMembers = 0;
-
-        if ($newWidth !== null && $newWidth > 0) {
-            // หาสมาชิกที่มีลูกตรง (unilevel) เกิน width ใหม่
-            $sponsorsOverLimit = MlmMember::select('unilevel_sponsor_id')
-                ->selectRaw('COUNT(*) as child_count')
-                ->whereNotNull('unilevel_sponsor_id')
-                ->groupBy('unilevel_sponsor_id')
-                ->havingRaw('COUNT(*) > ?', [$newWidth])
-                ->get();
-
-            $affectedSponsors = $sponsorsOverLimit->count();
-            $affectedMembers = $sponsorsOverLimit->sum(function ($item) use ($newWidth) {
-                return $item->child_count - $newWidth;
-            });
-        }
-
-        return response()->json([
-            'success' => true,
-            'current_width' => $currentWidth,
-            'new_width' => $newWidth,
-            'total_members' => $totalMembers,
-            'affected_sponsors' => $affectedSponsors,
-            'affected_members' => $affectedMembers,
-            'needs_rebuild' => $affectedSponsors > 0,
-            'estimated_time_seconds' => ceil($totalMembers / 100) * 2, // ประมาณ 2 วินาที ต่อ 100 คน
         ]);
     }
 }

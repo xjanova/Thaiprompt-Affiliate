@@ -53,17 +53,21 @@ class TeamTransferController extends Controller
         // Search by user name or member code
         if ($request->filled('search')) {
             $search = $request->search;
-            $query->whereHas('user', function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%");
-            })->orWhereHas('member', function ($q) use ($search) {
-                $q->where('member_code', 'like', "%{$search}%");
+            // ครอบเป็นกลุ่มเดียว ไม่งั้น orWhereHas หลุดตัวกรองสถานะ
+            $query->where(function ($w) use ($search) {
+                $w->whereHas('user', function ($q) use ($search) {
+                    $q->where('name', 'like', "%{$search}%")
+                        ->orWhere('email', 'like', "%{$search}%");
+                })->orWhereHas('member', function ($q) use ($search) {
+                    $q->where('member_code', 'like', "%{$search}%");
+                });
             });
         }
 
-        // Sort
-        $sortBy = $request->get('sort_by', 'created_at');
-        $sortDir = $request->get('sort_dir', 'desc');
+        // Sort — รับเฉพาะคอลัมน์ที่รู้จัก (ชื่อคอลัมน์มั่วเคยทำให้ SQL error 500)
+        $sortBy = in_array($request->get('sort_by'), ['created_at', 'updated_at', 'status', 'processed_at'], true)
+            ? $request->get('sort_by') : 'created_at';
+        $sortDir = $request->get('sort_dir') === 'asc' ? 'asc' : 'desc';
         $query->orderBy($sortBy, $sortDir);
 
         $requests = $query->paginate(20);
@@ -253,23 +257,31 @@ class TeamTransferController extends Controller
     {
         $startDate = $request->get('start_date', now()->subMonth()->toDateString());
         $endDate = $request->get('end_date', now()->toDateString());
+        // วันสิ้นสุดต้องนับทั้งวัน (เดิมเทียบกับ 00:00 จึงไม่นับรายการของวันสุดท้าย/วันนี้)
+        try {
+            $startAt = \Carbon\Carbon::parse($startDate)->startOfDay();
+            $endAt = \Carbon\Carbon::parse($endDate)->endOfDay();
+        } catch (\Throwable) {
+            $startAt = now()->subMonth()->startOfDay();
+            $endAt = now()->endOfDay();
+        }
 
         // สถิติตามสถานะ
         $byStatus = MlmTeamTransferRequest::selectRaw('status, COUNT(*) as count')
-            ->whereBetween('created_at', [$startDate, $endDate])
+            ->whereBetween('created_at', [$startAt, $endAt])
             ->groupBy('status')
             ->get();
 
         // สถิติรายวัน
         $byDate = MlmTeamTransferRequest::selectRaw('DATE(created_at) as date, COUNT(*) as count')
-            ->whereBetween('created_at', [$startDate, $endDate])
+            ->whereBetween('created_at', [$startAt, $endAt])
             ->groupBy('date')
             ->orderBy('date')
             ->get();
 
         // Top sponsors (แม่ทีมที่มีลูกทีมย้ายออกมากที่สุด)
         $topLosing = MlmTeamTransferRequest::selectRaw('old_unilevel_sponsor_id, COUNT(*) as count')
-            ->whereBetween('created_at', [$startDate, $endDate])
+            ->whereBetween('created_at', [$startAt, $endAt])
             ->groupBy('old_unilevel_sponsor_id')
             ->orderByDesc('count')
             ->limit(10)
@@ -279,7 +291,7 @@ class TeamTransferController extends Controller
         // Top sponsors (แม่ทีมที่มีลูกทีมย้ายเข้ามากที่สุด)
         $topGaining = MlmTeamTransferRequest::selectRaw('new_unilevel_sponsor_id, COUNT(*) as count')
             ->where('status', MlmTeamTransferRequest::STATUS_COMPLETED)
-            ->whereBetween('created_at', [$startDate, $endDate])
+            ->whereBetween('created_at', [$startAt, $endAt])
             ->groupBy('new_unilevel_sponsor_id')
             ->orderByDesc('count')
             ->limit(10)
