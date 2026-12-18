@@ -151,7 +151,10 @@ class AppSocialSignupReferralTest extends TestCase
         $inviter = $this->makeMember('TP-FB03');
 
         // รอบแรกเปิดด้วยรหัสแล้วทิ้งกลางทาง · รอบสองไม่มีรหัส → ต้องไม่ไปอยู่ใต้ผู้ชวนรอบแรก
+        // (2026-12-18) ภายใน PendingReferral::TTL_SECONDS ผู้สมัครคนเดิมกดซ้ำยังได้รหัสเดิม (เคส prod ผู้ชวนหาย)
+        // → "รหัสเก่าที่ค้าง" คือเลยเวลานั้นแล้ว
         $this->get('/auth/facebook?ref=TP-FB03')->assertRedirect();
+        $this->travel(\App\Support\PendingReferral::TTL_SECONDS + 60)->seconds();
         $this->get('/auth/facebook')->assertRedirect();
         $this->fakeProviderUser('facebook', $this->socialiteUser('fb-ref-3', 'fb.noref@example.com'));
         $this->get('/auth/facebook/callback?code=abc&state=x');
