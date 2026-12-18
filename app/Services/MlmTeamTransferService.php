@@ -1072,6 +1072,7 @@ class MlmTeamTransferService
     /**
      * ตรวจสอบความถูกต้องสำหรับ Admin Direct Transfer
      *
+     * ข้อความ error แสดงตรง ๆ บนหน้า "ย้ายทีมโดยตรง" ของแอดมิน → ใช้คำเดียวกับหน้าจอ (ผังผู้บริโภค / แม่ทีม / ขาซ้าย-ขวา)
      *
      * @throws \Exception
      */
@@ -1082,7 +1083,7 @@ class MlmTeamTransferService
         $hasBinary = ! empty($transferData['new_binary_parent_id']) && ! empty($transferData['new_binary_position']);
 
         if (! $hasUnilevel && ! $hasBinary) {
-            throw new \Exception('กรุณาระบุ Sponsor ใหม่ (Unilevel) หรือ Parent ใหม่ (Binary) อย่างน้อย 1 อย่าง');
+            throw new \Exception('กรุณาเลือกแม่ทีมใหม่ในผังผู้บริโภค หรือตำแหน่งใหม่ในผัง Binary อย่างน้อย 1 อย่าง');
         }
 
         // ตรวจสอบ Unilevel Transfer
@@ -1091,23 +1092,23 @@ class MlmTeamTransferService
 
             // ตรวจสอบว่าไม่ใช่ตัวเอง
             if ($member->id == $newSponsorId) {
-                throw new \Exception('ไม่สามารถย้ายไปหาตัวเองได้ (Unilevel)');
+                throw new \Exception('แม่ทีมใหม่ในผังผู้บริโภคต้องไม่ใช่ตัวสมาชิกเอง');
             }
 
             // ตรวจสอบว่า sponsor ใหม่มีอยู่จริง
             $newSponsor = MlmMember::find($newSponsorId);
             if (! $newSponsor) {
-                throw new \Exception('ไม่พบ Sponsor ใหม่ที่ระบุ (Unilevel)');
+                throw new \Exception('ไม่พบแม่ทีมใหม่ที่เลือกในผังผู้บริโภค');
             }
 
             // ตรวจสอบว่า sponsor ใหม่ไม่ใช่ลูกทีมของตัวเอง
             if ($this->isDownline($member, $newSponsor)) {
-                throw new \Exception('ไม่สามารถย้ายไปหาลูกทีมของตัวเองได้ (Unilevel)');
+                throw new \Exception('แม่ทีมใหม่เป็นลูกทีมในสายของสมาชิกเอง — ย้ายไปอยู่ใต้ลูกทีมตัวเองไม่ได้');
             }
 
             // ตรวจสอบว่าไม่ใช่ sponsor เดิม
             if ($member->unilevel_sponsor_id == $newSponsorId) {
-                throw new \Exception('Sponsor ใหม่เหมือนกับ Sponsor เดิม (Unilevel)');
+                throw new \Exception('แม่ทีมใหม่คือแม่ทีมเดิมในผังผู้บริโภค — ไม่ต้องย้าย');
             }
         }
 
@@ -1118,23 +1119,23 @@ class MlmTeamTransferService
 
             // ตรวจสอบว่าไม่ใช่ตัวเอง
             if ($member->id == $newBinaryParentId) {
-                throw new \Exception('ไม่สามารถย้ายไปหาตัวเองได้ (Binary)');
+                throw new \Exception('แม่ทีมในผัง Binary ต้องไม่ใช่ตัวสมาชิกเอง');
             }
 
             // ตรวจสอบว่า parent ใหม่มีอยู่จริง
             $newBinaryParent = MlmMember::find($newBinaryParentId);
             if (! $newBinaryParent) {
-                throw new \Exception('ไม่พบ Binary Parent ใหม่ที่ระบุ');
+                throw new \Exception('ไม่พบแม่ทีมที่เลือกในผัง Binary');
             }
 
             // ตรวจสอบ position
             if (! in_array($newBinaryPosition, ['left', 'right'])) {
-                throw new \Exception('ตำแหน่ง Binary ต้องเป็น left หรือ right เท่านั้น');
+                throw new \Exception('ตำแหน่งในผัง Binary ต้องเป็นขาซ้ายหรือขาขวา');
             }
 
             // ตรวจสอบว่า parent ใหม่ไม่ใช่ลูกทีม Binary ของตัวเอง
             if ($this->isBinaryDownline($member, $newBinaryParent)) {
-                throw new \Exception('ไม่สามารถย้ายไปหาลูกทีม Binary ของตัวเองได้');
+                throw new \Exception('แม่ทีมที่เลือกเป็นลูกทีมในผัง Binary ของสมาชิกเอง — ย้ายไปอยู่ใต้ลูกทีมตัวเองไม่ได้');
             }
 
             // ตรวจสอบว่าตำแหน่งว่างหรือไม่
@@ -1144,12 +1145,12 @@ class MlmTeamTransferService
                 ->first();
 
             if ($existingChild) {
-                throw new \Exception("ตำแหน่ง {$newBinaryPosition} ของ Binary Parent นี้ไม่ว่าง (มีสมาชิก: {$existingChild->member_code})");
+                throw new \Exception('ขา'.($newBinaryPosition === 'left' ? 'ซ้าย' : 'ขวา').' ของแม่ทีมนี้ในผัง Binary ไม่ว่าง (มีสมาชิก '.$existingChild->member_code.' อยู่แล้ว)');
             }
 
             // ตรวจสอบว่าไม่ใช่ parent เดิม + ตำแหน่งเดิม
             if ($member->binary_parent_id == $newBinaryParentId && $member->binary_position == $newBinaryPosition) {
-                throw new \Exception('Binary Parent และตำแหน่งใหม่เหมือนกับเดิม');
+                throw new \Exception('แม่ทีมและขาในผัง Binary เหมือนเดิม — ไม่ต้องย้าย');
             }
         }
     }

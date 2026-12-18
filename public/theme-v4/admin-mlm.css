@@ -286,3 +286,7 @@
 .mld-list li { display:flex; align-items:flex-start; gap:9px; font-size:13px; line-height:1.6; overflow-wrap:anywhere; }
 .mld-list li > i { flex:none; margin-top:4px; color:var(--mld-ok); }
 .mld-input--area { resize:vertical; line-height:1.6; }
+.mld-row-head { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.mld-scroll-y { max-height:360px; overflow-y:auto; padding-right:4px; }
+.mld-picker { position:relative; }
+.mld-picker__state { margin:8px 2px 0; }

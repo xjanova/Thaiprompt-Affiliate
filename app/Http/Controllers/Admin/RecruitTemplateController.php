@@ -74,6 +74,8 @@ class RecruitTemplateController extends Controller
      */
     public function store(Request $request)
     {
+        $this->dropBlankListItems($request);
+
         // Validate ข้อมูล
         $validated = $request->validate([
             'title' => 'required|string|max:255',
@@ -160,6 +162,8 @@ class RecruitTemplateController extends Controller
      */
     public function update(Request $request, RecruitTemplate $recruitTemplate)
     {
+        $this->dropBlankListItems($request);
+
         // Validate ข้อมูล
         $validated = $request->validate([
             'title' => 'required|string|max:255',
@@ -395,5 +399,23 @@ class RecruitTemplateController extends Controller
             'registerUrl' => $registerUrl,
             'isPreview' => true, // Flag เพื่อปิด tracking
         ]);
+    }
+
+    /**
+     * ตัดข้อที่ว่างออกจากรายการ (ประโยชน์ / ขั้นตอน / ฟีเจอร์) ก่อน validate
+     *
+     * ฟอร์มกรองข้อว่างให้แล้ว แต่กันไว้อีกชั้น — ข้อว่าง ('' → null จาก middleware) เคยทำให้
+     * validate "benefits.*" ไม่ผ่านทั้งฟอร์ม ทั้งที่แอดมินแค่เว้นแถวไว้
+     */
+    private function dropBlankListItems(Request $request): void
+    {
+        foreach (['benefits', 'instructions', 'required_steps', 'features'] as $key) {
+            $items = $request->input($key);
+            if (is_array($items)) {
+                $request->merge([
+                    $key => array_values(array_filter($items, fn ($v) => is_string($v) && trim($v) !== '')),
+                ]);
+            }
+        }
     }
 }
