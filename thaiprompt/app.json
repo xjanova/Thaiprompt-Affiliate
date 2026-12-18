@@ -36,6 +36,7 @@
         "android.permission.INTERNET",
         "android.permission.ACCESS_NETWORK_STATE",
         "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_BACKGROUND_LOCATION",
@@ -46,7 +47,6 @@
         "android.permission.REQUEST_INSTALL_PACKAGES"
       ],
       "blockedPermissions": [
-        "android.permission.RECORD_AUDIO",
         "android.permission.READ_MEDIA_IMAGES",
         "android.permission.READ_MEDIA_VIDEO",
         "android.permission.READ_MEDIA_AUDIO",
@@ -83,17 +83,17 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "แอปใช้กล้องเพื่อถ่ายรูปโปรไฟล์ ถ่ายรูปเอกสารยืนยันตัวตน (KYC) และสแกน QR Code ตอนรับ-ส่งของ",
-          "microphonePermission": false,
-          "recordAudioAndroid": false
+          "cameraPermission": "แอปใช้กล้องเพื่อถ่ายรูปโปรไฟล์ ถ่ายรูปเอกสารยืนยันตัวตน (KYC) สแกน QR Code ตอนรับ-ส่งของ และส่งภาพตอนร้านค้าไลฟ์สดขายของ",
+          "microphonePermission": "แอปใช้ไมโครโฟนเฉพาะตอนร้านค้าเริ่มไลฟ์สดขายของจากกล้องมือถือ เพื่อให้ผู้ชมได้ยินเสียง",
+          "recordAudioAndroid": true
         }
       ],
       [
         "expo-image-picker",
         {
           "photosPermission": "แอปเข้าถึงรูปภาพที่คุณเลือกเพื่ออัปโหลดเอกสารและรูปโปรไฟล์",
-          "cameraPermission": "แอปใช้กล้องเพื่อถ่ายรูปเอกสารยืนยันตัวตน (KYC) และรูปโปรไฟล์",
-          "microphonePermission": false
+          "cameraPermission": "แอปใช้กล้องเพื่อถ่ายรูปโปรไฟล์ ถ่ายรูปเอกสารยืนยันตัวตน (KYC) สแกน QR Code ตอนรับ-ส่งของ และส่งภาพตอนร้านค้าไลฟ์สดขายของ",
+          "microphonePermission": "แอปใช้ไมโครโฟนเฉพาะตอนร้านค้าเริ่มไลฟ์สดขายของจากกล้องมือถือ เพื่อให้ผู้ชมได้ยินเสียง"
         }
       ],
       [
