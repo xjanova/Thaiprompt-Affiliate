@@ -139,10 +139,32 @@ export interface RiderStatus {
   can_accept_jobs: boolean;
   block_reason: RiderBlockReason | null;
   active_job_id: number | null;
-  deposit: { required: boolean; status: string | null; amount: number };
+  deposit: RiderDeposit;
   kyc: { status: string | null; verified: boolean; required_for_withdrawal: boolean };
   approved_at: string | null;
   created_at: string;
+}
+
+/**
+ * 🛡️ เงินประกันไรเดอร์ (2026-12-17) — server รุ่นเก่าส่งแค่ required/status/amount → ช่องอื่นเป็น optional
+ * ไรเดอร์เลือกยอดหักต่อบิลเอง ระบบหักทุกบิลจนครบ · complete = ครบแล้ว (แสดงสีเขียว)
+ * order_cap = รับงานบิลรวมได้ไม่เกินเท่านี้ (null = ไม่จำกัด) · บิลต่ำกว่า free_order_limit รับได้ทุกงาน
+ */
+export interface RiderDeposit {
+  required: boolean;
+  status: string | null;
+  status_text?: string;
+  amount: number;
+  target?: number;
+  collected?: number;
+  remaining?: number;
+  complete?: boolean;
+  per_bill?: number | null;
+  needs_plan?: boolean;
+  installment?: { enabled: boolean; min_per_bill: number; max_per_bill: number };
+  order_cap?: number | null;
+  order_multiplier?: number;
+  free_order_limit?: number;
 }
 
 export interface RiderStatusResponse {
@@ -583,6 +605,20 @@ export const grantLocationConsent = async (): Promise<ApiResult<RiderConsentResp
 /** PUT /rider/profile — เปลี่ยนยานพาหนะระหว่างมีงานได้ 409 HAS_ACTIVE_JOB */
 export const updateRiderProfile = (body: RiderProfileBody): Promise<ApiResult<{ vehicle_changed: boolean; rider: RiderStatus }>> =>
   apiPut<{ vehicle_changed: boolean; rider: RiderStatus }>('/rider/profile', body);
+
+/**
+ * POST /rider/deposit-plan {per_bill} — 🛡️ เลือกยอดหักเงินประกันต่อบิล (เปลี่ยนได้ ยกเลิกไม่ได้)
+ * error: 403 NOT_ELIGIBLE (data.block_code DEPOSIT_PLAN_INVALID / DEPOSIT_COMPLETE / DEPOSIT_INSTALLMENT_OFF)
+ */
+export const setRiderDepositPlan = (perBill: number): Promise<ApiResult<{ rider: RiderStatus }>> =>
+  apiPost<{ rider: RiderStatus }>('/rider/deposit-plan', { per_bill: perBill });
+
+/**
+ * POST /rider/deposit-topup {amount} — 🛡️ เติมเงินประกันเองจากยอดในกระเป๋า (เติมเกินยอดรวมได้ เพิ่มวงเงินรับบิลใหญ่)
+ * error: 403 NOT_ELIGIBLE (data.block_code DEPOSIT_TOPUP_INSUFFICIENT)
+ */
+export const topUpRiderDeposit = (amount: number): Promise<ApiResult<{ rider: RiderStatus }>> =>
+  apiPost<{ rider: RiderStatus }>('/rider/deposit-topup', { amount });
 
 /** POST /rider/availability — error: HAS_ACTIVE_JOB 409, NOT_ELIGIBLE 403 (data.block_code), GPS_REQUIRED 403 */
 export const setRiderAvailability = (

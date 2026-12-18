@@ -1284,6 +1284,10 @@ class FreshMarketService
             'boost_rider' => $role === 'seller'
                 ? $this->boostRider($order, $actor, $payload)
                 : throw FreshMarketException::make('FORBIDDEN', 'เฉพาะร้านผู้ส่งที่เพิ่มโบนัสได้', 403),
+            // ร้านเรียกไรเดอร์ใหม่เอง (2026-12-18): ออเดอร์พร้อมส่งที่เรียกไรเดอร์ไม่สำเร็จ / งานถูกยกเลิกก่อนรับของ
+            'call_rider' => $role === 'seller'
+                ? $this->redispatchRider($order, $actor, 'seller')
+                : throw FreshMarketException::make('FORBIDDEN', 'เฉพาะร้านผู้ส่งที่เรียกไรเดอร์ใหม่จากเมนูนี้ได้', 403),
             'cancel' => $this->cancelOrder($order, (string) ($payload['reason'] ?? ''), $role, $actor),
             // ยืนยันรับของ = ผู้ซื้อเท่านั้น / ปิดออเดอร์แทน = แอดมินหรือระบบเท่านั้น
             'confirm' => $role === 'buyer'
@@ -2260,23 +2264,41 @@ class FreshMarketService
     }
 
     /**
-     * แอดมินเรียกไรเดอร์ใหม่ (ออเดอร์ ready ที่ยังไม่มีไรเดอร์ / ส่งไม่สำเร็จ)
+     * เรียกไรเดอร์ใหม่ให้ออเดอร์ที่ยังไม่มีงานไรเดอร์ที่ดำเนินอยู่
+     *
+     * - แอดมิน ($by = 'admin'): ออเดอร์พร้อมส่ง หรือส่งไม่สำเร็จ
+     * - ร้าน ($by = 'seller', 2026-12-18): เฉพาะออเดอร์พร้อมส่ง (ของยังอยู่ที่ร้าน — เรียกไรเดอร์ไม่สำเร็จ / งานถูกยกเลิกก่อนรับของ)
+     *   ออเดอร์ส่งไม่สำเร็จ (ของออกจากร้านแล้ว) ยังเป็นของแอดมินตัดสินเหมือนเดิม
+     *
+     * @param  string  $by  admin|seller
      *
      * @throws FreshMarketException
      */
-    public function redispatchRider(FreshMarketOrder $order, ?User $admin = null): FreshMarketOrder
+    public function redispatchRider(FreshMarketOrder $order, ?User $actor = null, string $by = 'admin'): FreshMarketOrder
     {
+        $by = $by === 'seller' ? 'seller' : 'admin';
+
         if ($order->delivery_type !== 'rider') {
             throw FreshMarketException::make('NOT_RIDER_ORDER', 'ออเดอร์นี้ไม่ได้ส่งด้วยไรเดอร์', 422);
         }
 
-        $locked = DB::transaction(function () use ($order, $admin) {
+        if ($by === 'seller') {
+            $this->assertSellerCanOperate($order);
+        }
+
+        $allowedStatuses = $by === 'seller'
+            ? [FreshMarketOrder::STATUS_READY]
+            : [FreshMarketOrder::STATUS_READY, FreshMarketOrder::STATUS_DELIVERY_FAILED];
+
+        $locked = DB::transaction(function () use ($order, $actor, $by, $allowedStatuses) {
             $locked = $this->lockOrder($order);
 
-            if (! in_array($locked->order_status, [FreshMarketOrder::STATUS_READY, FreshMarketOrder::STATUS_DELIVERY_FAILED], true)) {
+            if (! in_array($locked->order_status, $allowedStatuses, true)) {
                 throw FreshMarketException::make(
                     'INVALID_TRANSITION',
-                    'เรียกไรเดอร์ใหม่ได้เฉพาะออเดอร์ที่พร้อมส่งหรือส่งไม่สำเร็จ',
+                    $by === 'seller'
+                        ? 'เรียกไรเดอร์ใหม่ได้เฉพาะออเดอร์ที่พร้อมส่งและยังไม่มีไรเดอร์มารับของ'
+                        : 'เรียกไรเดอร์ใหม่ได้เฉพาะออเดอร์ที่พร้อมส่งหรือส่งไม่สำเร็จ',
                     409
                 );
             }
@@ -2304,8 +2326,8 @@ class FreshMarketService
                 'action' => 'redispatch',
                 'from' => $from,
                 'to' => FreshMarketOrder::STATUS_READY,
-                'by' => 'admin',
-                'user_id' => $admin?->id,
+                'by' => $by,
+                'user_id' => $actor?->id,
             ]);
             $locked->save();
 

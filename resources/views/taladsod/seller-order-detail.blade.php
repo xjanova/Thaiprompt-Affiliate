@@ -2,7 +2,7 @@
  | รายละเอียดออเดอร์ (ฝั่งร้าน — taladsod.seller.orders.show) — ธีมโนวาเต็ม (layouts.user-nova)
  | Controller: FreshMarket\HomeController@sellerOrderShow (ออเดอร์ของร้านอื่น = 403)
  | ตัวแปร: $seller, $order (buyer, listing, riderJob.rider, items), $allowedActions (ของร้าน), $actionLabels [action => ป้ายไทย]
- | ฟอร์ม: PUT taladsod.seller.orders.status {action: accept|prepare|ready|handover|cancel, reason (บังคับเมื่อ cancel)} — ยกเลิกมีกล่องยืนยัน
+ | ฟอร์ม: PUT taladsod.seller.orders.status {action: accept|prepare|ready|handover|cancel|call_rider, reason (บังคับเมื่อ cancel)} — ยกเลิกมีกล่องยืนยัน
  | ตรวจการเปลี่ยนแปลง: poll GET taladsod.seller.orders.poll ทุก 20 วินาที (มีอัปเดต = ป้ายให้กดรีเฟรช)
  | ความเป็นส่วนตัว: เบอร์ลูกค้าแสดงเฉพาะหลังร้านรับออเดอร์ (ไม่แสดงตอนรอรับ/ยกเลิก)
  --}}
@@ -96,6 +96,20 @@
         @elseif(in_array('handover', $allowedActions, true) && $order->payment_method === 'cod')
             <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>กด "ส่งมอบสินค้าแล้ว" เมื่อลูกค้ามารับของและจ่ายเงินสด ฿{{ $ui::money($order->grand_total) }} เรียบร้อย</p>
         @endif
+    @endif
+
+    {{-- ร้านเรียกไรเดอร์ใหม่เอง (2026-12-18): พร้อมส่งแล้วแต่ไม่มีงานไรเดอร์ที่ดำเนินอยู่ (เรียกไม่สำเร็จ / งานถูกยกเลิกก่อนรับของ) --}}
+    @if($order->sellerCanCallRider())
+        <div class="nvm-status is-warn nvm-gap-t">
+            <svg class="nvm-ico"><use href="#nvm-i-info"/></svg>
+            <span>ออเดอร์นี้ยังไม่มีไรเดอร์มารับของ<small>กดเรียกไรเดอร์ใหม่ได้เลย ถ้ายังเรียกไม่สำเร็จ ระบบจะแจ้งสาเหตุในแจ้งเตือนของร้าน</small></span>
+        </div>
+        <form method="POST" action="{{ route('taladsod.seller.orders.status', $order) }}" x-on:submit="lock($event)" class="nvm-gap-t">
+            @csrf
+            @method('PUT')
+            <input type="hidden" name="action" value="call_rider">
+            <button type="submit" class="nvm-btn nvm-btn--gold"><svg class="nvm-ico"><use href="#nvm-i-send"/></svg>เรียกไรเดอร์ใหม่</button>
+        </form>
     @endif
 
     <ol class="nvm-td-tl nvm-gap-t">

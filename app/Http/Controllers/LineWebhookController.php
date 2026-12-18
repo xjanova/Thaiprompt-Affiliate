@@ -15,6 +15,7 @@ use App\Services\LineService;
 use App\Services\LineVoiceMessageService;
 use App\Services\MlmProspectService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 class LineWebhookController extends Controller
@@ -87,10 +88,48 @@ class LineWebhookController extends Controller
 
         // ประมวลผล events
         foreach ($events as $event) {
-            $this->handleEvent($event, $settings);
+            if (! is_array($event)) {
+                continue;
+            }
+
+            // LINE ส่ง event เดิมซ้ำได้ (redelivery เมื่อเราตอบช้า/ตอบไม่ทัน) → ถ้าประมวลผลซ้ำ
+            // ลูกค้าได้คำตอบสองรอบและเสียค่า AI สองเท่า จึงจำ webhookEventId ไว้ช่วงสั้นๆ
+            $eventId = $event['webhookEventId'] ?? null;
+            if (is_string($eventId) && $eventId !== '' && $this->alreadyHandled($eventId)) {
+                Log::info('LINE webhook: ข้าม event ที่เคยประมวลผลแล้ว', ['webhook_event_id' => $eventId]);
+
+                continue;
+            }
+
+            // event หนึ่งพัง ต้องไม่ทำให้ event อื่นในชุดเดียวกันหาย และต้องตอบ 200 เสมอ
+            // (ตอบ 500 แล้ว LINE จะส่งทั้งชุดมาใหม่ → event ที่ตอบไปแล้วถูกตอบซ้ำ)
+            try {
+                $this->handleEvent($event, $settings);
+            } catch (\Throwable $e) {
+                Log::error('LINE webhook: ประมวลผล event ไม่สำเร็จ', [
+                    'type' => $event['type'] ?? null,
+                    'webhook_event_id' => $eventId,
+                    'error' => $e->getMessage(),
+                    'file' => $e->getFile().':'.$e->getLine(),
+                ]);
+            }
         }
 
         return response()->json(['status' => 'ok']);
+    }
+
+    /**
+     * event นี้เคยประมวลผลไปแล้วหรือยัง (จำไว้ 10 นาที)
+     *
+     * cache มีปัญหา = ถือว่ายังไม่เคย — ยอมตอบซ้ำดีกว่าไม่ตอบลูกค้าเลย
+     */
+    private function alreadyHandled(string $eventId): bool
+    {
+        try {
+            return ! Cache::add('line_webhook_event:'.$eventId, 1, now()->addMinutes(10));
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 
     /**
@@ -144,15 +183,18 @@ class LineWebhookController extends Controller
         $messageType = $message['type'] ?? null;
         $messageText = $message['text'] ?? null;
         $messageId = $message['id'] ?? null;
+        // replyToken = ตอบกลับได้ฟรีไม่จำกัด (push มีโควตารายเดือน) → ส่งต่อให้ทุกเส้นทางที่ตอบลูกค้า
+        $replyToken = is_string($event['replyToken'] ?? null) ? $event['replyToken'] : null;
 
         if (! $lineUserId) {
             return;
         }
 
+        // ไม่เก็บเนื้อหาที่ลูกค้าพิมพ์ลง log (ข้อมูลส่วนตัว) — เก็บแค่ความยาวพอใช้ไล่ปัญหา
         Log::info('LINE message received', [
             'line_user_id' => $lineUserId,
             'type' => $messageType,
-            'message' => $messageText,
+            'message_length' => is_string($messageText) ? mb_strlen($messageText) : 0,
         ]);
 
         // Find user by LINE user ID
@@ -167,13 +209,13 @@ class LineWebhookController extends Controller
 
         // ✅ Handle AUDIO/VOICE messages
         if ($messageType === 'audio') {
-            $this->handleVoiceMessage($messageId, $lineUserId, $user);
+            $this->handleVoiceMessage($messageId, $lineUserId, $user, $replyToken);
 
             return;
         }
 
         // ⚠️ Only text messages from here on
-        if ($messageType !== 'text') {
+        if ($messageType !== 'text' || ! is_string($messageText) || trim($messageText) === '') {
             Log::info('Unhandled message type', ['type' => $messageType]);
 
             return;
@@ -186,27 +228,23 @@ class LineWebhookController extends Controller
         if ($prospect && in_array($prospect->status, ['pending', 'in_progress'])) {
             // ระบบ LINE Signup Flow เดิมถูกลบแล้ว → แจ้งให้สมัครผ่านหน้าเว็บ
             $lineService = app(LineService::class);
-            $lineService->sendPushMessage($lineUserId, "📝 กรุณาสมัครสมาชิกผ่านหน้าเว็บไซต์ค่ะ\n\n🔗 ".url('/register'));
+            $lineService->sendTextsReplyFirst(
+                $lineUserId,
+                $replyToken,
+                ["📝 กรุณาสมัครสมาชิกผ่านหน้าเว็บไซต์ค่ะ\n\n🔗 ".url('/register')]
+            );
 
             return;
         }
 
         // Step 1.5: Check if user wants to signup (without invitation link)
-        $signupKeywords = ['สมัครสมาชิก', 'สมัคร', 'เริ่ม', 'เริ่มต้น', 'register', 'signup', 'start'];
-        $isSignupRequest = false;
-        foreach ($signupKeywords as $keyword) {
-            if (mb_stripos($messageText, $keyword) !== false) {
-                $isSignupRequest = true;
-                break;
-            }
-        }
-
-        if ($isSignupRequest && ! $user) {
+        if (! $user && $this->isSignupRequest($messageText)) {
             // ระบบ LINE Signup Flow เดิมถูกลบแล้ว → แจ้งให้สมัครผ่านหน้าเว็บ
             $lineService = app(LineService::class);
-            $lineService->sendPushMessage(
+            $lineService->sendTextsReplyFirst(
                 $lineUserId,
-                "📝 สมัครสมาชิกได้ง่ายๆ ผ่านหน้าเว็บไซต์ค่ะ\n\n🔗 ".url('/register')."\n\nหรือกด Login with LINE ได้เลย!"
+                $replyToken,
+                ["📝 สมัครสมาชิกได้ง่ายๆ ผ่านหน้าเว็บไซต์ค่ะ\n\n🔗 ".url('/register')."\n\nหรือกด Login with LINE ได้เลย!"]
             );
 
             return;
@@ -217,12 +255,46 @@ class LineWebhookController extends Controller
         // 🩹 (2026-12-16) ใช้เฉพาะบอทของระบบหลัก (แอดมิน/ที่ตั้งใน config) ไม่หยิบบอทของสมาชิก
         $aiBot = AiBotProfile::mainLineOaBot();
 
-        $result = $hybridBot->processMessage($lineUserId, $messageText, $user, $aiBot);
+        $result = $hybridBot->processMessage($lineUserId, $messageText, $user, $aiBot, $replyToken);
 
         Log::info('Hybrid Bot processed message', [
             'line_user_id' => $lineUserId,
             'result' => $result,
         ]);
+    }
+
+    /**
+     * ข้อความนี้คือ "ขอสมัครสมาชิก" หรือไม่ (ใช้กับคนที่ยังไม่เป็นสมาชิก)
+     *
+     * เดิมแค่มีคำว่า "สมัคร" / "เริ่ม" / "start" อยู่ตรงไหนของข้อความก็ตอบลิงก์สมัครทันที
+     * → คนที่ยังไม่เป็นสมาชิกถามอะไรยาวๆ ("สมัครแล้วได้อะไรบ้าง ต้องเริ่มยังไง") ไม่เคยได้คำตอบ ได้แต่ลิงก์
+     *
+     * กติกาใหม่:
+     * - "เริ่ม" / "เริ่มต้น" / "start" ต้องพิมพ์มาแค่คำนั้น
+     * - "สมัคร..." / "register" / "signup" นับเฉพาะข้อความสั้น (ไม่เกิน 25 ตัวอักษร) เช่น "อยากสมัครสมาชิก", "สมัครยังไง"
+     * - ข้อความยาวกว่านั้นปล่อยให้ AI ตอบคำถาม (AI รู้ลิงก์สมัครจากกติกาที่ระบบแนบให้)
+     */
+    private function isSignupRequest(string $messageText): bool
+    {
+        $text = mb_strtolower(trim($messageText));
+        $bare = preg_replace('/^[^\p{L}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/u', '', $text);
+        $bare = is_string($bare) ? $bare : $text;
+
+        if (in_array($bare, ['เริ่ม', 'เริ่มต้น', 'start'], true)) {
+            return true;
+        }
+
+        if (mb_strlen($bare) > 25) {
+            return false;
+        }
+
+        foreach (['สมัคร', 'register', 'signup', 'sign up'] as $keyword) {
+            if (str_contains($bare, $keyword)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -287,6 +359,7 @@ class LineWebhookController extends Controller
     private function handleFollowEvent(array $event, LineOaSetting $settings): void
     {
         $lineUserId = $event['source']['userId'] ?? null;
+        $replyToken = is_string($event['replyToken'] ?? null) ? $event['replyToken'] : null;
 
         if (! $lineUserId) {
             return;
@@ -313,20 +386,20 @@ class LineWebhookController extends Controller
             $welcomeMessage .= "thaiprompt://\n\n";
             $welcomeMessage .= $appDownloadMessage;
 
-            $lineService->sendPushMessage($lineUserId, $welcomeMessage);
+            // follow event มี replyToken → ตอบด้วย reply (ฟรี) ก่อน ไม่ได้จึง push
+            $lineService->sendTextsReplyFirst($lineUserId, $replyToken, [$welcomeMessage]);
         } else {
-            // New follower - ส่ง welcome message ตามด้วยแนะนำแอพ
-            $lineService->sendPushMessage(
-                $lineUserId,
-                $settings->welcome_message
-            );
-
-            // ส่งข้อความแนะนำแอพแยก
+            // New follower - ส่ง welcome message ตามด้วยแนะนำแอพ (ยังเป็น 2 ข้อความแยกเหมือนเดิม)
             $appMessage = "📱 ดาวน์โหลดแอพ TP UltraAPP\n";
             $appMessage .= "เพื่อประสบการณ์การใช้งานที่ดีที่สุด!\n\n";
             $appMessage .= $appDownloadMessage;
 
-            $lineService->sendPushMessage($lineUserId, $appMessage);
+            // เดิม push 2 ครั้ง = กินโควตา 2 ข้อความต่อผู้ติดตามใหม่ 1 คน → รวมเป็น reply ครั้งเดียว (ฟรี)
+            $lineService->sendTextsReplyFirst(
+                $lineUserId,
+                $replyToken,
+                [$settings->welcome_message, $appMessage]
+            );
         }
     }
 
@@ -486,7 +559,7 @@ class LineWebhookController extends Controller
      * 3. ส่งต่อไปยัง Hybrid Bot (เหมือน text message)
      * 4. ตอบกลับผู้ใช้
      */
-    private function handleVoiceMessage(string $messageId, string $lineUserId, ?User $user): void
+    private function handleVoiceMessage(string $messageId, string $lineUserId, ?User $user, ?string $replyToken = null): void
     {
         Log::info('🎤 Processing voice message', [
             'message_id' => $messageId,
@@ -497,77 +570,88 @@ class LineWebhookController extends Controller
         $voiceService = app(LineVoiceMessageService::class);
 
         try {
-            // ส่งข้อความแจ้งว่ากำลังประมวลผล
-            $lineService->sendPushMessage(
-                $lineUserId,
-                '🎤 กำลังฟังและแปลงเสียงของคุณ... กรุณารอสักครู่ค่ะ'
-            );
+            // ระหว่างแปลงเสียงให้ลูกค้าเห็น "กำลังพิมพ์..." (ฟรี ไม่กินโควตา ไม่กิน replyToken)
+            // เดิม push "กำลังฟัง..." 1 ข้อความ + "คุณพูดว่า..." อีก 1 + คำตอบอีก 1 = 3 push ต่อข้อความเสียง 1 ครั้ง
+            if ($replyToken !== null) {
+                $lineService->showLoadingAnimation($lineUserId, 40);
+            } else {
+                $lineService->sendPushMessage(
+                    $lineUserId,
+                    '🎤 กำลังฟังและแปลงเสียงของคุณ... กรุณารอสักครู่ค่ะ'
+                );
+            }
 
             // Step 1: Process voice message (download + speech-to-text)
             $result = $voiceService->processVoiceMessage($messageId, 'th-TH');
 
             if (! $result['success']) {
                 // แปลงไม่สำเร็จ
-                $errorMsg = '😔 ขออภัยค่ะ ไม่สามารถแปลงเสียงเป็นข้อความได้\n\n';
+                // เดิมใช้ '\n' ในเครื่องหมายคำพูดเดี่ยว (ลูกค้าเห็นตัวอักษร \n) และส่งข้อความ error ภายในระบบให้ลูกค้าตรงๆ
+                $errorMsg = "😔 ขออภัยค่ะ ไม่สามารถแปลงเสียงเป็นข้อความได้\n\n";
 
-                if (str_contains($result['error'], 'not configured')) {
-                    $errorMsg .= 'ระบบยังไม่ได้ตั้งค่า Speech-to-Text\nกรุณาติดต่อผู้ดูแลระบบค่ะ';
+                if (str_contains((string) ($result['error'] ?? ''), 'not configured')) {
+                    $errorMsg .= "ระบบยังไม่ได้ตั้งค่า Speech-to-Text\nรบกวนพิมพ์เป็นข้อความแทนนะคะ";
                 } else {
-                    $errorMsg .= 'เหตุผล: '.$result['error'];
+                    $errorMsg .= 'รบกวนลองส่งใหม่ หรือพิมพ์เป็นข้อความแทนนะคะ';
                 }
 
-                $lineService->sendPushMessage($lineUserId, $errorMsg);
+                $lineService->sendTextsReplyFirst($lineUserId, $replyToken, [$errorMsg]);
 
                 Log::error('Voice-to-Text failed', [
                     'message_id' => $messageId,
-                    'error' => $result['error'],
+                    'error' => $result['error'] ?? null,
                 ]);
 
                 return;
             }
 
-            $transcribedText = $result['text'];
-            $confidence = $result['confidence'];
+            $transcribedText = trim((string) ($result['text'] ?? ''));
+            $confidence = (float) ($result['confidence'] ?? 0);
 
+            // ไม่เก็บสิ่งที่ลูกค้าพูดลง log (ข้อมูลส่วนตัว) — เก็บแค่ความยาว
             Log::info('✅ Voice-to-Text successful', [
                 'message_id' => $messageId,
-                'text' => $transcribedText,
+                'text_length' => mb_strlen($transcribedText),
                 'confidence' => round($confidence * 100, 2).'%',
             ]);
 
-            // Step 2: ส่งข้อความที่แปลงได้กลับไปให้ผู้ใช้เห็น (เป็น confirmation)
+            if ($transcribedText === '') {
+                $lineService->sendTextsReplyFirst(
+                    $lineUserId,
+                    $replyToken,
+                    ["😔 ฟังเสียงไม่ชัดค่ะ\n\nรบกวนลองส่งใหม่ หรือพิมพ์เป็นข้อความแทนนะคะ"]
+                );
+
+                return;
+            }
+
+            // Step 2: ข้อความที่แปลงได้ ให้ผู้ใช้เห็นเป็น confirmation
             $confirmationMsg = '🎧 คุณพูดว่า: "'.$transcribedText.'"';
 
             if ($confidence < 0.8) {
                 $confirmationMsg .= "\n\n⚠️ ระบบไม่แน่ใจกับการแปลง (".round($confidence * 100).'%)';
             }
 
-            $lineService->sendPushMessage($lineUserId, $confirmationMsg);
-
             // Step 3: ส่งต่อไปยัง Hybrid Bot (เหมือน text message)
+            // - ใช้บอทของระบบหลักตัวเดียวกับข้อความตัวอักษร (เดิมหยิบบอท active ตัวแรก "ของใครก็ได้" รวมถึงบอทของสมาชิก)
+            // - ไม่มีบอท: เดิมเงียบไปเลย ตอนนี้ Hybrid Bot จะแจ้งลูกค้าว่า AI ยังไม่พร้อม
+            // - confirmation กับคำตอบไปใน reply เดียวกัน (ฟรี) แทน push แยก
             $hybridBot = app(LineHybridBotService::class);
-            $aiBot = AiBotProfile::where('is_active', true)->first();
+            $aiBot = AiBotProfile::mainLineOaBot();
 
-            if (! $aiBot) {
-                Log::warning('No active AI bot found for voice message processing');
-
-                return;
-            }
-
-            $hybridBot->processMessage($lineUserId, $transcribedText, $user, $aiBot);
+            $hybridBot->processMessage($lineUserId, $transcribedText, $user, $aiBot, $replyToken, $confirmationMsg);
 
             Log::info('📨 Voice message forwarded to Hybrid Bot', [
                 'line_user_id' => $lineUserId,
-                'transcribed_text' => $transcribedText,
-                'bot_id' => $aiBot->id,
+                'bot_id' => $aiBot?->id,
             ]);
 
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::error('❌ Voice message handling error', [
                 'message_id' => $messageId,
                 'line_user_id' => $lineUserId,
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
+                'file' => $e->getFile().':'.$e->getLine(),
             ]);
 
             // แจ้งผู้ใช้

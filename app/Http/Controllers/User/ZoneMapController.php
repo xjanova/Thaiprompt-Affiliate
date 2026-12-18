@@ -18,6 +18,11 @@ use Illuminate\Validation\Rule;
  * แผนที่เขตผู้จัดการสายงาน (เจ้าของสั่ง 2026-12-17)
  *
  * หน้าเดียว + JSON API: ลงทะเบียนชื่อ/รูป, จอง/ยกเลิกอำเภอ, ปักหมุดออฟฟิศ, แชทหากัน
+ *
+ * สิทธิ์ (เจ้าของสั่ง 2026-12-18):
+ * - คีย์แมนที่แอดมินกำหนด (gp_split.keymen_user_ids) = ผู้จัดการเขต ใช้ได้ครบทุกอย่าง
+ * - คนอื่นดูรายละเอียดเขต/ผู้จัดการเขต และแชทหาผู้จัดการเขตได้เท่านั้น
+ *   ลงทะเบียน/จอง/ยกเลิก/ปักหมุดออฟฟิศ → 403 ที่ server (ไม่ใช่แค่ซ่อนปุ่ม)
  */
 class ZoneMapController extends Controller
 {
@@ -26,14 +31,34 @@ class ZoneMapController extends Controller
     /**
      * หน้าแผนที่
      */
-    public function index()
+    public function index(Request $request)
     {
         $mapsKey = (string) (Setting::get('google_maps_api_key') ?: config('services.google_maps.api_key') ?: '');
 
+        $isKeyman = $this->zones->isKeyman($request->user());
+
         return view('user.zone-map.index', [
-            'mapsKey' => $mapsKey,
+            'isKeyman' => $isKeyman,
+            // คนทั่วไปไม่มีแท็บออฟฟิศ → ไม่ต้องส่งคีย์ Google Maps ลงหน้า
+            'mapsKey' => $isKeyman ? $mapsKey : '',
             'topoUrl' => asset('data/thailand-zones.topo.json').'?v='.(@filemtime(public_path('data/thailand-zones.topo.json')) ?: 1),
         ]);
+    }
+
+    /**
+     * ปฏิเสธผู้ที่ไม่ใช่คีย์แมน (คืน response 403) · null = ผ่าน
+     */
+    private function denyNonKeyman(Request $request): ?JsonResponse
+    {
+        if ($this->zones->isKeyman($request->user())) {
+            return null;
+        }
+
+        return response()->json([
+            'success' => false,
+            'not_keyman' => true,
+            'message' => 'เฉพาะคีย์แมนที่บริษัทกำหนดเท่านั้นที่เป็นผู้จัดการเขตได้ — แชทติดต่อผู้จัดการเขตได้เลย',
+        ], 403);
     }
 
     /**
@@ -49,6 +74,10 @@ class ZoneMapController extends Controller
      */
     public function saveProfile(Request $request): JsonResponse
     {
+        if ($denied = $this->denyNonKeyman($request)) {
+            return $denied;
+        }
+
         $data = $request->validate([
             'display_name' => ['required', 'string', 'max:80'],
             'color' => ['nullable', Rule::in(ZoneMapService::PALETTE)],
@@ -92,6 +121,10 @@ class ZoneMapController extends Controller
      */
     public function claim(Request $request): JsonResponse
     {
+        if ($denied = $this->denyNonKeyman($request)) {
+            return $denied;
+        }
+
         $data = $request->validate([
             'codes' => ['required', 'array', 'min:1', 'max:'.ZoneMapService::MAX_CLAIMS_PER_USER],
             'codes.*' => ['string', 'max:6'],
@@ -130,6 +163,10 @@ class ZoneMapController extends Controller
      */
     public function release(Request $request): JsonResponse
     {
+        if ($denied = $this->denyNonKeyman($request)) {
+            return $denied;
+        }
+
         $data = $request->validate([
             'codes' => ['required', 'array', 'min:1', 'max:1000'],
             'codes.*' => ['string', 'max:6'],
@@ -151,6 +188,10 @@ class ZoneMapController extends Controller
      */
     public function saveOffice(Request $request): JsonResponse
     {
+        if ($denied = $this->denyNonKeyman($request)) {
+            return $denied;
+        }
+
         $data = $request->validate([
             // กรอบพิกัดประเทศไทย
             'lat' => ['required', 'numeric', 'between:5.5,20.6'],
@@ -189,6 +230,10 @@ class ZoneMapController extends Controller
      */
     public function removeOffice(Request $request): JsonResponse
     {
+        if ($denied = $this->denyNonKeyman($request)) {
+            return $denied;
+        }
+
         ZoneManagerProfile::where('user_id', $request->user()->id)->update([
             'office_lat' => null, 'office_lng' => null, 'office_name' => null, 'office_address' => null, 'office_hours' => null,
         ]);
@@ -230,14 +275,9 @@ class ZoneMapController extends Controller
             'body.max' => 'ข้อความยาวได้ไม่เกิน 1,000 ตัวอักษร',
         ]);
 
-        if ($user->id === $me->id) {
-            return response()->json(['success' => false, 'message' => 'ส่งข้อความหาตัวเองไม่ได้'], 422);
-        }
-        if (! ZoneManagerProfile::where('user_id', $user->id)->exists()) {
-            return response()->json(['success' => false, 'message' => 'ผู้รับยังไม่ได้ลงทะเบียนเป็นผู้จัดการเขต'], 422);
-        }
-        if (! ZoneManagerProfile::where('user_id', $me->id)->exists()) {
-            return response()->json(['success' => false, 'need_profile' => true, 'message' => 'กรุณาลงชื่อผู้จัดการเขตก่อนส่งข้อความ'], 422);
+        // ทุกคนทักผู้จัดการเขตได้ · คีย์แมนตอบคนที่ทักมาได้ · คนทั่วไปทักกันเองไม่ได้
+        if ($reason = $this->zones->chatDeniedReason($me, (int) $user->id)) {
+            return response()->json(['success' => false, 'message' => $reason], 422);
         }
 
         $body = trim($data['body']);
@@ -256,6 +296,9 @@ class ZoneMapController extends Controller
             'body' => $body,
             'amp_code' => $amp,
         ]);
+
+        // เด้งแจ้งเตือนผู้รับ ทั้งบนเว็บ (กระดิ่ง) และในแอป (push + กล่องแจ้งเตือน)
+        $this->zones->notifyNewMessage($msg, $me, $user);
 
         return response()->json(['success' => true, 'id' => $msg->id]);
     }

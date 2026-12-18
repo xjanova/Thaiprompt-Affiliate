@@ -58,6 +58,49 @@ class PosApiController extends Controller
     }
 
     /**
+     * สินค้าที่ผู้เรียก API มีสิทธิ์แตะ — ผู้ขายได้เฉพาะสินค้าของร้านตัวเอง (products.store_id)
+     * แอดมินไม่จำกัดร้าน (หรือจำกัดตาม store_id ที่ส่งมา) ตามกติกาของ scopedStoreId()
+     *
+     * 🐛 แก้ 2026-12-18: เดิม getProduct / บันทึกการเคลื่อนไหวสต็อก ใช้ Product::find() ตรง ๆ
+     *    → ผู้ขายร้าน A ดูข้อมูลและเพิ่ม/ลดสต็อกสินค้าของร้าน B ได้ (IDOR ข้ามร้าน)
+     */
+    private function scopedProducts(Request $request): Builder
+    {
+        $storeId = $this->scopedStoreId($request);
+
+        return Product::query()->when($storeId !== null, fn ($q) => $q->where('store_id', $storeId));
+    }
+
+    /**
+     * ปรับสต็อกสินค้า 1 รายการ — ล็อกแถวสินค้าไว้จนจบธุรกรรม (กันปรับพร้อมกันแล้วสต็อกเพี้ยน)
+     *
+     * ใช้ decreaseStock()/increaseStock() ของโมเดล Product: ข้ามสินค้าที่ไม่ได้ติดตามสต็อก (track_inventory)
+     * อัปเดต stock_status ให้ และไม่ยอมตัดเกินสต็อกที่มี (กติกาเดียวกับ /pos/checkout ที่ปฏิเสธเมื่อสต็อกไม่พอ)
+     *
+     * @return array{status: string, product: Product|null} status = ok | not_allowed | insufficient
+     */
+    private function applyStockMovement(Request $request, int $productId, int $quantity, bool $decrease): array
+    {
+        return DB::transaction(function () use ($request, $productId, $quantity, $decrease) {
+            $product = $this->scopedProducts($request)->whereKey($productId)->lockForUpdate()->first();
+
+            if (! $product) {
+                return ['status' => 'not_allowed', 'product' => null];
+            }
+
+            if ($decrease) {
+                if (! $product->decreaseStock($quantity)) {
+                    return ['status' => 'insufficient', 'product' => $product];
+                }
+            } else {
+                $product->increaseStock($quantity);
+            }
+
+            return ['status' => 'ok', 'product' => $product];
+        });
+    }
+
+    /**
      * ส่งรูปในคีย์ image และ image_url ที่ PWA อ่านอยู่ (ตาราง products เก็บไว้ที่ main_image_url)
      */
     private function withImageKeys(Collection $products): Collection
@@ -210,10 +253,11 @@ class PosApiController extends Controller
     /**
      * ดึงสินค้าเดี่ยวตาม ID
      */
-    public function getProduct(int $id): JsonResponse
+    public function getProduct(Request $request, int $id): JsonResponse
     {
         try {
-            $product = Product::find($id);
+            // 🐛 แก้ 2026-12-18: จำกัดเฉพาะสินค้าของร้านผู้เรียก (สินค้าร้านอื่นตอบ 404 เหมือนไม่มีอยู่)
+            $product = $this->scopedProducts($request)->find($id);
 
             if (! $product) {
                 return response()->json([
@@ -771,26 +815,37 @@ class PosApiController extends Controller
         try {
             $movements = $request->input('movements', []);
             $synced = 0;
+            $skipped = 0;
 
             foreach ($movements as $movement) {
                 $productId = $movement['product_id'] ?? null;
                 $quantity = $movement['quantity'] ?? 0;
                 $type = $movement['type'] ?? 'adjustment';
 
-                if (! $productId) {
+                if (! $productId || ! is_numeric($productId) || ! is_numeric($quantity)) {
                     continue;
                 }
 
-                $product = Product::find($productId);
-                if (! $product) {
-                    continue;
-                }
+                // 🐛 แก้ 2026-12-18: เดิมปรับสต็อกสินค้าอะไรก็ได้ตาม product_id ที่ส่งมา (ข้ามร้านได้) ไม่ล็อกแถว
+                //    และตัดจนสต็อกติดลบได้ → ตอนนี้ปรับได้เฉพาะสินค้าของร้านผู้เรียก ล็อกแถว และข้ามรายการที่ตัดเกินสต็อก
+                $result = $this->applyStockMovement(
+                    $request,
+                    (int) $productId,
+                    (int) abs((float) $quantity),
+                    $type === 'sale' || $quantity < 0,
+                );
 
-                // อัพเดทสต็อก
-                if ($type === 'sale' || $quantity < 0) {
-                    $product->decrement('stock_quantity', abs($quantity));
-                } else {
-                    $product->increment('stock_quantity', abs($quantity));
+                if ($result['status'] !== 'ok') {
+                    $skipped++;
+                    Log::warning('POS API: stock movement skipped', [
+                        'reason' => $result['status'],
+                        'product_id' => (int) $productId,
+                        'type' => $type,
+                        'quantity' => $quantity,
+                        'user_id' => $request->user()?->id,
+                    ]);
+
+                    continue;
                 }
 
                 $synced++;
@@ -798,7 +853,7 @@ class PosApiController extends Controller
 
             return response()->json([
                 'success' => true,
-                'data' => ['synced' => $synced],
+                'data' => ['synced' => $synced, 'skipped' => $skipped],
                 'message' => "Synced {$synced} stock movements",
             ]);
 
@@ -830,15 +885,32 @@ class PosApiController extends Controller
                 ], 422);
             }
 
-            $product = Product::find($request->input('product_id'));
             $type = $request->input('type');
-            $quantity = abs($request->input('quantity'));
+            $quantity = (int) abs((float) $request->input('quantity'));
 
-            // อัพเดทสต็อก
-            if (in_array($type, ['out', 'sale'])) {
-                $product->decrement('stock_quantity', $quantity);
-            } else {
-                $product->increment('stock_quantity', $quantity);
+            // 🐛 แก้ 2026-12-18: เดิมใช้ Product::find() แล้วเพิ่ม/ลดสต็อกทันที — ไม่ตรวจว่าเป็นสินค้าของร้านผู้เรียก
+            //    (ผู้ขายร้าน A แก้สต็อกสินค้าร้าน B ได้) ไม่ล็อกแถว และตัดจนสต็อกติดลบได้
+            $result = $this->applyStockMovement(
+                $request,
+                (int) $request->input('product_id'),
+                $quantity,
+                in_array($type, ['out', 'sale']),
+            );
+
+            if ($result['status'] === 'not_allowed') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'ไม่มีสิทธิ์จัดการสต็อกของสินค้านี้',
+                ], 403);
+            }
+
+            $product = $result['product'];
+
+            if ($result['status'] === 'insufficient') {
+                return response()->json([
+                    'success' => false,
+                    'message' => "สินค้า {$product->name} มีสต็อกไม่พอ (เหลือ {$product->stock_quantity})",
+                ], 422);
             }
 
             return response()->json([

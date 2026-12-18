@@ -118,6 +118,16 @@ class FreshMarketListing extends Model
         // ทุกทางที่แก้จำนวนสต็อก (เว็บ, API, LINE, แอดมิน) ผ่านจุดนี้:
         // เติมสต็อกแล้ว → sold_out กลับเป็น active / สต็อกหมด → sold_out
         static::saving(function (self $listing) {
+            // คอลัมน์ NOT NULL ที่ฟอร์มส่งค่าว่างมาได้ (ความสด "ไม่ระบุ" / ล้างช่องแคชแบ็ค):
+            // middleware แปลง '' เป็น null → เดิม insert/update ล้มด้วย SQL error ร้านเห็นแค่ "ลงขายไม่สำเร็จ"
+            // ใช้ค่าเริ่มต้นเดียวกับฐานข้อมูลแทน (ครอบทุกทาง: เว็บ, แอป, LINE, แอดมิน)
+            if ($listing->freshness_level === null) {
+                $listing->freshness_level = 'สด';
+            }
+            if ($listing->cashback_percentage === null) {
+                $listing->cashback_percentage = 0;
+            }
+
             // ไม่ตัดสต็อก (ทำตามสั่ง) → จำนวนคงเหลือไม่มีผล ของไม่มีวันหมดเพราะสต็อก
             if (! $listing->tracksStock()) {
                 if ($listing->status === 'sold_out') {

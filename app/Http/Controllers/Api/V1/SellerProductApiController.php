@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Exceptions\ShopException;
 use App\Http\Controllers\Api\V1\Concerns\SellerAppResponses;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\Seller\ProductLimitGuard;
 use App\Services\Seller\SellerPanelGate;
 use App\Services\Seller\SellerProductService;
 use App\Services\Shop\ShopPresenter;
@@ -26,7 +28,7 @@ use Illuminate\Support\Facades\Log;
  * POST   /seller/products/quote              คำนวณเงินที่ร้านได้รับ {price, cost?, product_id?}
  * POST   /seller/products                    สร้าง (multipart: ช่องข้อมูล + main_image + images[]) · header Idempotency-Key
  * GET    /seller/products/{id}               รายละเอียด
- * PUT    /seller/products/{id}               แก้ข้อมูล (JSON — รูปใช้ endpoint รูป)
+ * PUT    /seller/products/{id}               แก้ข้อมูล (JSON — รูปใช้ endpoint รูป) · expected_stock_quantity? กันเขียนทับสต็อก (409 STOCK_CHANGED)
  * POST   /seller/products/{id}/active        เปิด/ปิดการขาย {is_active}
  * POST   /seller/products/{id}/stock         ปรับสต็อก {stock_quantity}
  * DELETE /seller/products/{id}               ลบ (soft delete)
@@ -48,6 +50,7 @@ class SellerProductApiController extends Controller
     public function __construct(
         private readonly SellerPanelGate $gate,
         private readonly SellerProductService $products,
+        private readonly ProductLimitGuard $productLimit,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -173,6 +176,14 @@ class SellerProductApiController extends Controller
                 return $replayed;
             }
 
+            // 💎 จำนวนสินค้าสูงสุดตามแพ็กเกจร้าน (เช็คหลังกันกดซ้ำ — คำขอเดิมที่บันทึกไปแล้วยังได้ผลเดิม)
+            if ($blocked = $this->productLimit->check($user)) {
+                return $this->fail('PRODUCT_LIMIT_REACHED', $blocked['message'], 422, [
+                    'limit' => $blocked['limit'],
+                    'count' => $blocked['count'],
+                ]);
+            }
+
             $main = $request->file('main_image');
             $gallery = array_values(array_filter(
                 (array) $request->file('images', []),
@@ -211,6 +222,9 @@ class SellerProductApiController extends Controller
 
         try {
             $this->products->update($product, $data);
+        } catch (ShopException $e) {
+            // 🐛 แก้ 2026-12-18: สต็อกเปลี่ยนระหว่างแก้ไข (ส่ง expected_stock_quantity มา) → 409 STOCK_CHANGED รูปเดียวกับ endpoint ปรับสต็อก
+            return $this->fail($e->errorCode, $e->getMessage(), $e->httpStatus, $e->context);
         } catch (\Throwable $e) {
             Log::error('Seller product update failed (app)', ['user_id' => $user->id, 'product_id' => $product->id, 'error' => $e->getMessage()]);
 

@@ -43,6 +43,13 @@ class RiderController extends Controller
     public const SETTINGS_SPEC = [
         'dispatch_mode' => ['key' => 'rider.dispatch_mode', 'type' => 'string', 'options' => ['broadcast', 'cascade'], 'label' => 'โหมดกระจายงาน'],
         'require_deposit' => ['key' => 'rider.require_deposit', 'type' => 'boolean', 'label' => 'บังคับวางเงินประกันก่อนรับงาน'],
+        // 🛡️ ผ่อนเงินประกันจากค่าวิ่ง (2026-12-17) — ไรเดอร์เลือกยอดหักต่อบิลเอง แอดมินกำหนดยอดรวม + กรอบต่อบิล
+        'deposit_installment_enabled' => ['key' => 'rider.deposit_installment_enabled', 'type' => 'boolean', 'label' => 'ผ่อนเงินประกันโดยหักจากค่าวิ่ง'],
+        'deposit_target_amount' => ['key' => 'rider.deposit_target_amount', 'type' => 'float', 'min' => 0, 'max' => 10000, 'label' => 'ยอดเงินประกันทั้งหมด', 'unit' => 'บาท'],
+        'deposit_min_per_bill' => ['key' => 'rider.deposit_min_per_bill', 'type' => 'float', 'min' => 0, 'max' => 10000, 'label' => 'ไรเดอร์เลือกหักต่อบิลได้ไม่ต่ำกว่า', 'unit' => 'บาท'],
+        'deposit_max_per_bill' => ['key' => 'rider.deposit_max_per_bill', 'type' => 'float', 'min' => 0, 'max' => 10000, 'label' => 'ไรเดอร์เลือกหักต่อบิลได้ไม่เกิน', 'unit' => 'บาท'],
+        'deposit_order_multiplier' => ['key' => 'rider.deposit_order_multiplier', 'type' => 'float', 'min' => 0, 'max' => 100, 'label' => 'รับงานบิลรวมได้ไม่เกินเงินประกัน', 'unit' => 'เท่า'],
+        'deposit_free_order_limit' => ['key' => 'rider.deposit_free_order_limit', 'type' => 'float', 'min' => 0, 'max' => 100000, 'label' => 'บิลต่ำกว่ายอดนี้ รับได้แม้เงินประกันยังไม่ครบ', 'unit' => 'บาท'],
         'base_fee' => ['key' => 'rider.base_fee', 'type' => 'float', 'min' => 0, 'max' => 1000, 'label' => 'ค่าส่งเริ่มต้น', 'unit' => 'บาท'],
         'per_km_fee' => ['key' => 'rider.per_km_fee', 'type' => 'float', 'min' => 0, 'max' => 200, 'label' => 'ค่าส่งต่อกิโลเมตร', 'unit' => 'บาท/กม.'],
         'free_km' => ['key' => 'rider.free_km', 'type' => 'float', 'min' => 0, 'max' => 50, 'label' => 'ระยะที่รวมในค่าส่งเริ่มต้น', 'unit' => 'กม.'],
@@ -828,6 +835,21 @@ class RiderController extends Controller
 
             if ((float) $value('min_fee') > 0 && (float) $value('base_fee') > (float) $value('min_fee') * 10) {
                 $v->errors()->add('settings.base_fee', 'ค่าส่งเริ่มต้นสูงผิดปกติเมื่อเทียบกับค่าส่งขั้นต่ำ กรุณาตรวจสอบ');
+            }
+
+            // ผ่อนเงินประกัน: เปิดใช้ต้องมียอดรวม · ขั้นสูงต่อบิล (ถ้าตั้ง) ต้องไม่ต่ำกว่าขั้นต่ำ และขั้นต่ำต้องไม่เกินยอดรวม
+            $depositMin = (float) $value('deposit_min_per_bill');
+            $depositMax = (float) $value('deposit_max_per_bill');
+            if ($depositMax > 0 && $depositMax < $depositMin) {
+                $v->errors()->add('settings.deposit_max_per_bill', 'ยอดหักต่อบิลสูงสุดต้องไม่น้อยกว่ายอดขั้นต่ำ');
+            }
+            if (filter_var($value('deposit_installment_enabled'), FILTER_VALIDATE_BOOLEAN)) {
+                $depositTarget = (float) $value('deposit_target_amount');
+                if ($depositTarget <= 0) {
+                    $v->errors()->add('settings.deposit_target_amount', 'เปิดผ่อนเงินประกันต้องตั้งยอดเงินประกันทั้งหมดมากกว่า 0');
+                } elseif ($depositMin > $depositTarget) {
+                    $v->errors()->add('settings.deposit_min_per_bill', 'ยอดหักต่อบิลขั้นต่ำต้องไม่เกินยอดเงินประกันทั้งหมด');
+                }
             }
 
             // ระบบยกเลิกเองต้องช้ากว่าเวลาที่ผู้ซื้อเริ่มยกเลิกได้ (ไม่งั้นผู้ซื้อไม่มีโอกาสตัดสินใจเอง)

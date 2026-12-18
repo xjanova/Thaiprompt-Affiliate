@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Rider\RiderRegistrationRequest;
 use App\Models\Rider;
 use App\Models\RiderJob;
+use App\Services\Rider\RiderDepositService;
 use App\Services\RiderAccountService;
 use App\Services\RiderDispatchService;
 use App\Services\RiderEarningService;
@@ -254,6 +255,48 @@ class RiderApiController extends Controller
                 'vehicle_changed' => $vehicleChanged,
                 'rider' => $this->riderPayload($rider),
             ], $message);
+        });
+    }
+
+    /**
+     * POST /api/v1/rider/deposit-plan — 🛡️ ไรเดอร์เลือกยอดหักเงินประกันต่อบิล (2026-12-17)
+     *
+     * body: { per_bill: number } — ระบบหักทุกบิลจนครบยอด ไม่หักเกินยอดที่ขาด/รายได้ของบิล · เปลี่ยนยอดได้ ยกเลิกไม่ได้
+     */
+    public function depositPlan(Request $request): JsonResponse
+    {
+        return $this->guard('deposit_plan', function () use ($request) {
+            $rider = $this->riderOrFail($request);
+            $data = $this->validateRiderInput($request, ['per_bill' => ['required', 'numeric', 'min:1', 'max:100000']], [
+                'per_bill.required' => 'กรุณาระบุยอดหักต่อบิล',
+                'per_bill.numeric' => 'ยอดหักต่อบิลต้องเป็นตัวเลข',
+                'per_bill.min' => 'ยอดหักต่อบิลต้องไม่ต่ำกว่า 1 บาท',
+            ]);
+
+            $rider = app(RiderDepositService::class)->setPlan($rider, (float) $data['per_bill']);
+
+            return $this->ok(['rider' => $this->riderPayload($rider->fresh())], 'บันทึกยอดหักเงินประกันต่อบิลแล้ว');
+        });
+    }
+
+    /**
+     * POST /api/v1/rider/deposit-topup — 🛡️ ไรเดอร์เติมเงินประกันเองจากยอดในกระเป๋า (2026-12-17)
+     *
+     * body: { amount: number } — เติมเกินยอดรวมได้ เพื่อเพิ่มวงเงินรับงานบิลใหญ่
+     */
+    public function depositTopUp(Request $request): JsonResponse
+    {
+        return $this->guard('deposit_topup', function () use ($request) {
+            $rider = $this->riderOrFail($request);
+            $data = $this->validateRiderInput($request, ['amount' => ['required', 'numeric', 'min:1', 'max:100000']], [
+                'amount.required' => 'กรุณาระบุยอดที่จะเติม',
+                'amount.numeric' => 'ยอดที่จะเติมต้องเป็นตัวเลข',
+                'amount.min' => 'เติมเงินประกันได้ตั้งแต่ 1 บาท',
+            ]);
+
+            $rider = app(RiderDepositService::class)->topUp($rider, (float) $data['amount']);
+
+            return $this->ok(['rider' => $this->riderPayload($rider->fresh())], 'เติมเงินประกันแล้ว ฿'.number_format((float) $data['amount'], 2));
         });
     }
 

@@ -401,6 +401,9 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             // (2026-09-26) ยินยอมให้ลูกค้าเห็นตำแหน่งระหว่างส่งงาน — ต้องทำ 1 ครั้งก่อนรับงานแรก
             Route::post('/consent', 'consent')->middleware('throttle:20,1,api-rider-consent')->name('consent');
             Route::put('/profile', 'updateProfile')->middleware('throttle:20,1,api-rider-profile')->name('profile');
+            // 🛡️ เงินประกันไรเดอร์ (2026-12-17): เลือกยอดหักต่อบิล + เติมเงินประกันเองจากกระเป๋า
+            Route::post('/deposit-plan', 'depositPlan')->middleware('throttle:20,1,api-rider-deposit-plan')->name('deposit-plan');
+            Route::post('/deposit-topup', 'depositTopUp')->middleware('throttle:10,1,api-rider-deposit-topup')->name('deposit-topup');
             // 🪪 (2026-10-04) ด่าน eKYC บังคับเฉพาะตอนเปิดรับงาน — ปิดรับงาน (offline) ต้องทำได้เสมอ
             // 📲 (2026-10-13) เปิดรับงาน/รับงาน/ทำงานส่ง ต้องมาจากแอป X-App-Build ≥ config('rider.min_app_build') — ไม่งั้น 426 APP_UPDATE_REQUIRED
             //    (owner: ไรเดอร์รับงานผ่านแอปเท่านั้น · อ่านอย่างเดียว/สมัคร/เอกสาร/ตั้งค่า/ส่งตำแหน่ง ไม่โดนด่านนี้)
@@ -582,6 +585,23 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             Route::post('/management/upgrade', [\App\Http\Controllers\Api\V1\MobileApiController::class, 'upgradeToBusiness'])
                 ->middleware('throttle:10,1')->name('api.v1.mobile.mlm.management.upgrade');
         });
+
+        // 🌳 (2026-12-18) ผังสมาชิกในแอป — ข้อมูลชุดเดียวกับหน้าเว็บผังผู้บริโภค / ผังผู้บริหาร / ทีมของฉัน
+        //   แต่ไม่มีตัวเลขเงิน อัตรา % คะแนน PV (นโยบาย Google Play) — ดู MemberTreeApiController
+        Route::prefix('mobile/member-tree')->name('api.v1.mobile.member-tree.')
+            ->middleware('throttle:60,1,member-tree')
+            ->group(function () {
+                $c = \App\Http\Controllers\Api\V1\MemberTreeApiController::class;
+                Route::get('/overview', [$c, 'overview'])->name('overview');
+                Route::get('/children', [$c, 'children'])->name('children');
+                Route::get('/search', [$c, 'search'])->name('search');
+                Route::get('/members', [$c, 'members'])->name('members');
+                Route::get('/path/{code}', [$c, 'path'])->where('code', '[A-Za-z0-9_-]{1,40}')->name('path');
+                Route::get('/business/level', [$c, 'businessLevel'])->name('business.level');
+                Route::get('/business/search', [$c, 'businessSearch'])->name('business.search');
+                Route::post('/business/upgrade', [$c, 'upgrade'])
+                    ->middleware('throttle:10,1,member-tree-upgrade')->name('business.upgrade');
+            });
 
         // Commission System (Mobile App)
         Route::prefix('mobile/commissions')->group(function () {

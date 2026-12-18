@@ -1390,6 +1390,7 @@ class Order extends Model implements RiderDeliverable
         $order->suppressStatusNotification = true;
         $now = now();
         $history = null;
+        $revertShippedItems = false;
 
         switch ($job->status) {
             case 'accepted':
@@ -1434,6 +1435,15 @@ class Order extends Model implements RiderDeliverable
             case 'failed':
                 if ($order->status === 'shipped') {
                     $order->status = 'processing';
+                    // ของไม่ถึงผู้ซื้อ → ล้างเวลาจัดส่ง + คืนสถานะรายการสินค้า ให้ตรงกับออเดอร์ที่กลับมา processing
+                    // เดิม shipped_at / รายการ shipped ค้างไว้ → ร้านและผู้ซื้อยกเลิกไม่ได้ (canBeCancelled)
+                    // และถ้าเรียกไรเดอร์ใหม่แล้วไม่มีใครรับ ระบบยกเลิก+คืนเงินอัตโนมัติไม่ได้ (riderCancelForNoRider)
+                    // → เงินผู้ซื้อค้างจนกว่าแอดมินจะเข้ามาแก้ ทั้งที่ตั้งใจให้ "ร้านเรียกไรเดอร์ใหม่หรือยกเลิก"
+                    // ออเดอร์เก่าแบบหลายร้าน: ร้านอื่นอาจส่งพัสดุของตัวเองไปแล้ว → ไม่แตะ คงพฤติกรรมเดิม
+                    if (! $order->isMultiSeller()) {
+                        $order->shipped_at = null;
+                        $revertShippedItems = true;
+                    }
                 }
                 $reason = RiderJob::FAILURE_REASONS[$job->failure_reason ?? ''] ?? ($job->failure_reason ?: null);
                 $history = ['delivery_failed', 'ไรเดอร์ส่งสินค้าไม่สำเร็จ', $reason];
@@ -1458,7 +1468,9 @@ class Order extends Model implements RiderDeliverable
                 ->when($order->status === 'shipped', fn ($q) => $q->where('status', '!=', 'delivered'))
                 ->update(['status' => $order->status]);
         } elseif ($order->status === 'processing') {
-            $order->items()->where('status', 'pending')->update(['status' => 'processing']);
+            $order->items()
+                ->whereIn('status', $revertShippedItems ? ['pending', 'shipped'] : ['pending'])
+                ->update(['status' => 'processing']);
         }
 
         if ($history !== null) {

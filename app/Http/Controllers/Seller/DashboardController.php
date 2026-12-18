@@ -82,8 +82,10 @@ class DashboardController extends Controller
         $previousMonthRevenue = OrderItem::where('seller_id', $sellerId)
             ->whereHas('order', function ($q) {
                 $q->where('payment_status', 'paid')
-                    ->whereMonth('created_at', now()->subMonth()->month)
-                    ->whereYear('created_at', now()->subMonth()->year);
+                    // subMonthNoOverflow: วันที่ 29-31 ใช้ subMonth() แล้วล้นกลับมาเดือนเดิม (31 ธ.ค. → 1 ธ.ค.)
+                    //    ทำให้ "เดือนก่อน" = เดือนนี้ และ % การเติบโตเป็น 0 เสมอ
+                    ->whereMonth('created_at', now()->subMonthNoOverflow()->month)
+                    ->whereYear('created_at', now()->subMonthNoOverflow()->year);
             })
             ->sum('seller_earning');
 
@@ -95,7 +97,8 @@ class DashboardController extends Controller
         // Monthly revenue for the last 12 months
         $monthlyRevenue = collect();
         for ($i = 11; $i >= 0; $i--) {
-            $date = now()->subMonths($i);
+            // เริ่มจากวันที่ 1 ก่อนถอยเดือน — วันที่ 29-31 ถอยตรงๆ แล้วเดือนซ้ำ/ข้าม (เช่น ก.พ. หายจากกราฟ)
+            $date = now()->startOfMonth()->subMonths($i);
             $revenue = OrderItem::where('seller_id', $sellerId)
                 ->whereHas('order', function ($q) use ($date) {
                     $q->where('payment_status', 'paid')
@@ -235,8 +238,9 @@ class DashboardController extends Controller
         // Handle profile picture upload
         if ($request->hasFile('profile_picture')) {
             // ลบรูปเดิมถ้ามี
+            // 🔒 แก้ 2026-12-18: ลบเฉพาะไฟล์ในโฟลเดอร์ avatars/ — ค่าเก่าที่ชี้ไปไฟล์อื่นต้องไม่ถูกลบ
             if ($user->profile_picture) {
-                $imageUploadService->deleteImage($user->profile_picture);
+                $imageUploadService->deleteAvatar($user->profile_picture);
             }
 
             // อัพโหลดรูปใหม่ (แปลงเป็น WebP อัตโนมัติ)

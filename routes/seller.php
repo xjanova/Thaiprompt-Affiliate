@@ -264,8 +264,11 @@ Route::middleware(['kyc.verified', 'has.vendor.store'])->group(function () {
     // ========================================
     Route::prefix('products')->name('products.')->group(function () {
         Route::get('/', [ProductController::class, 'index'])->name('index');
-        Route::get('/create', [ProductController::class, 'create'])->name('create');
-        Route::post('/', [ProductController::class, 'store'])->name('store');
+        // 💎 จำนวนสินค้าสูงสุดตามแพ็กเกจร้าน: บังคับเฉพาะตอนเพิ่มสินค้าใหม่ (สินค้าเดิมไม่ถูกแตะ)
+        Route::get('/create', [ProductController::class, 'create'])
+            ->middleware(\App\Http\Middleware\EnsureWithinProductLimit::class)->name('create');
+        Route::post('/', [ProductController::class, 'store'])
+            ->middleware(\App\Http\Middleware\EnsureWithinProductLimit::class)->name('store');
         Route::get('/{id}/edit', [ProductController::class, 'edit'])->name('edit');
         Route::put('/{id}', [ProductController::class, 'update'])->name('update');
         Route::delete('/{id}', [ProductController::class, 'destroy'])->name('destroy');

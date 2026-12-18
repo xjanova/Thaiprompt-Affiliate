@@ -6,6 +6,7 @@ use App\Exceptions\RiderJobException;
 use App\Models\Rider;
 use App\Models\RiderJob;
 use App\Models\User;
+use App\Services\Rider\RiderDepositService;
 use Carbon\Carbon;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
@@ -721,11 +722,13 @@ class RiderAccountService
             'can_accept_jobs' => $acceptBlock === null,
             'block_reason' => $acceptBlock,
             'active_job_id' => $activeJob ? (int) $activeJob->id : null,
-            'deposit' => [
+            // amount = ยอดที่เก็บได้แล้ว (จ่ายก้อนเดียว = เต็ม / ผ่อน = สะสมถึงตอนนี้) · target/remaining/installment เพิ่ม 2026-12-17
+            'deposit' => array_merge([
                 'required' => app(DeliveryFeeCalculator::class)->boolSetting('rider.require_deposit'),
                 'status' => $rider->deposit_status,
+                'status_text' => $rider->deposit_status_text,
                 'amount' => round((float) $rider->deposit_amount, 2),
-            ],
+            ], app(RiderDepositService::class)->summary($rider)),
             'kyc' => [
                 'status' => $user?->kyc_status ?? 'not_submitted',
                 'verified' => $user ? $user->isKycVerified() : false,

@@ -57,6 +57,8 @@ const STATUS: Record<string, { label: string; tone: Tone }> = {
 const visualFor = (type: 'in' | 'out', referenceType?: string): { icon: IconName; tone: TileTone } => {
   const ref = (referenceType || '').toLowerCase();
   if (ref.includes('withdraw')) return { icon: 'bank', tone: 'navy' };
+  // เงินประกันไรเดอร์ (rider_deposit / rider_deposit_topup) เป็นเงินออก — อย่าให้ตกไปเป็น "เติมเงิน"
+  if (ref.startsWith('rider_deposit')) return { icon: 'moped', tone: 'gold' };
   if (ref.includes('topup') || ref.includes('deposit')) return { icon: 'arrow-down-left', tone: 'success' };
   if (ref.includes('refund')) return { icon: 'arrow-counter-clockwise', tone: 'success' };
   if (ref.includes('transfer')) return { icon: 'paper-plane-tilt', tone: 'navy' };

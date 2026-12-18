@@ -66,8 +66,10 @@ class VendorStoreController extends Controller
             ->firstOrFail();
 
         // Build products query
+        // 🐛 แก้ 2026-12-18: เดิมกรองแค่ is_active → สินค้าที่ซ่อน/ถูกบล็อก/ยังไม่เผยแพร่ โผล่ในหน้าร้าน
+        //   ใช้ publicVisible() เหมือน StorefrontController (ทุกรายการในหน้านี้)
         $query = Product::where('seller_id', $store->user_id)
-            ->where('is_active', true)
+            ->publicVisible()
             ->with(['category', 'images']);
 
         // Category filter
@@ -122,13 +124,13 @@ class VendorStoreController extends Controller
         // Get categories for this store's products
         $categories = ProductCategory::whereHas('products', function ($q) use ($store) {
             $q->where('seller_id', $store->user_id)
-                ->where('is_active', true);
+                ->publicVisible();
         })->get();
 
         // Store statistics
         $stats = [
             'total_products' => Product::where('seller_id', $store->user_id)
-                ->where('is_active', true)
+                ->publicVisible()
                 ->count(),
             'total_sales' => $store->total_orders ?? 0,
             'rating' => $store->rating_average ?? 0,
@@ -142,7 +144,7 @@ class VendorStoreController extends Controller
         $featuredProducts = null;
         if ($layoutSettings->show_featured_products) {
             $featuredProducts = Product::where('seller_id', $store->user_id)
-                ->where('is_active', true)
+                ->publicVisible()
                 ->where('is_featured', true)
                 ->with(['category', 'images'])
                 ->take($layoutSettings->featured_products_count ?? 8)
@@ -151,7 +153,7 @@ class VendorStoreController extends Controller
             // ถ้าไม่มีสินค้า featured ให้ดึงสินค้าล่าสุดแทน
             if ($featuredProducts->isEmpty()) {
                 $featuredProducts = Product::where('seller_id', $store->user_id)
-                    ->where('is_active', true)
+                    ->publicVisible()
                     ->with(['category', 'images'])
                     ->latest()
                     ->take($layoutSettings->featured_products_count ?? 8)
@@ -167,8 +169,8 @@ class VendorStoreController extends Controller
     /**
      * แสดงรายละเอียดสินค้าในบริบทของร้านค้า — ใช้ธีมร้านค้าทั้งหมด
      *
-     * @param string $storeSlug slug ของร้านค้า
-     * @param string $productSlug slug ของสินค้า
+     * @param  string  $storeSlug  slug ของร้านค้า
+     * @param  string  $productSlug  slug ของสินค้า
      * @return \Illuminate\View\View
      */
     public function showProduct(string $storeSlug, string $productSlug)
@@ -193,6 +195,9 @@ class VendorStoreController extends Controller
                     $query->orWhere('id', $productSlug);
                 }
             })
+            // 🐛 แก้ 2026-12-18: เดิมกรองแค่ seller_id → สินค้าปิดขาย/ซ่อน/ถูกบล็อก/ยังไม่เผยแพร่ เปิดจากลิงก์ตรงได้
+            //   บุคคลทั่วไปได้ 404 · เจ้าของสินค้าและแอดมินยังดูตัวอย่างได้
+            ->viewableBy(auth()->user())
             ->firstOrFail();
 
         // เพิ่ม view count
@@ -201,7 +206,7 @@ class VendorStoreController extends Controller
         // สินค้าที่เกี่ยวข้อง (จากร้านเดียวกัน)
         $relatedProducts = Product::with(['category', 'seller', 'images'])
             ->where('seller_id', $store->user_id)
-            ->where('is_active', true)
+            ->publicVisible()
             ->where('id', '!=', $product->id)
             ->when($product->category_id, function ($q) use ($product) {
                 $q->where('category_id', $product->category_id);

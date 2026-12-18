@@ -49,6 +49,10 @@ class WithdrawalService
         ?string $userNote = null,
         ?string $pin = null
     ): WithdrawalRequest {
+        // 🐛 แก้ 2026-12-18: ปัดยอดเป็น 2 ตำแหน่งก่อนทำรายการ — เดิมถอน 100.005 กันเงินจากกระเป๋า 100.00
+        //    แต่บันทึก/จ่ายคำขอ 100.01 (API ของแอปปัดอยู่แล้ว เส้นทางอื่นไม่ได้ปัด)
+        $amount = round($amount, 2);
+
         // ✅ KYC requirement (2026-04-27)
         // ทุก user ต้องผ่าน KYC ก่อนถอน — ป้องกันฟอกเงิน + กฎการเงิน
         // (Super Admin/Admin ข้ามได้)
@@ -246,12 +250,15 @@ class WithdrawalService
             ]);
 
             // Refund balance to user
+            // 🐛 แก้ 2026-12-18: allowInactiveWallet — เดิมกระเป๋าที่ถูกระงับ/ล็อก PIN คืนเงินไม่ได้
+            //    ('Wallet is not active') ทั้งรายการ rollback คำขอค้าง pending แอดมินทำได้แค่ "อนุมัติ"
             $this->walletService->deposit(
                 $request->wallet,
                 $request->amount,
                 "คืนเงินจากคำขอถอนเงินที่ถูกปฏิเสธ #{$request->request_id}",
                 'withdrawal_refund',
-                $request->id
+                $request->id,
+                allowInactiveWallet: true
             );
 
             // Notify user
@@ -345,12 +352,14 @@ class WithdrawalService
             ]);
 
             // Refund balance to user
+            // 🐛 แก้ 2026-12-18: allowInactiveWallet — กระเป๋าถูกระงับ/ล็อก PIN ก็ต้องยกเลิกแล้วได้เงินที่กันไว้คืน
             $this->walletService->deposit(
                 $request->wallet,
                 $request->amount,
                 "คืนเงินจากการยกเลิกคำขอถอนเงิน #{$request->request_id}",
                 'withdrawal_cancelled',
-                $request->id
+                $request->id,
+                allowInactiveWallet: true
             );
 
             // Log action
