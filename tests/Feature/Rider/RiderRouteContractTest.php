@@ -29,6 +29,8 @@ class RiderRouteContractTest extends TestCase
         'api.v1.rider.documents' => ['GET', 'api/v1/rider/documents'],
         'api.v1.rider.permissions' => ['POST', 'api/v1/rider/permissions'],
         'api.v1.rider.profile' => ['PUT', 'api/v1/rider/profile'],
+        'api.v1.rider.deposit-plan' => ['POST', 'api/v1/rider/deposit-plan'],
+        'api.v1.rider.deposit-topup' => ['POST', 'api/v1/rider/deposit-topup'],
         'api.v1.rider.availability' => ['POST', 'api/v1/rider/availability'],
         'api.v1.rider.location' => ['POST', 'api/v1/rider/location'],
         'api.v1.rider.earnings' => ['GET', 'api/v1/rider/earnings'],

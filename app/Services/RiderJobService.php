@@ -9,6 +9,7 @@ use App\Models\Rider;
 use App\Models\RiderJob;
 use App\Models\User;
 use App\Models\Wallet;
+use App\Services\Rider\RiderDepositService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -72,6 +73,9 @@ class RiderJobService
         }
 
         $this->assertRiderCanAccept($rider);
+
+        // 🛡️ วงเงินจากเงินประกัน (2026-12-17): บิลรวมเกิน N เท่าของเงินประกันที่วางแล้วรับไม่ได้ (บิลเล็กรับได้ทุกคน)
+        app(RiderDepositService::class)->assertCanTakeJob($rider, $job);
 
         if (in_array((int) $rider->user_id, $job->partyUserIds(), true)) {
             throw RiderJobException::selfOrder();

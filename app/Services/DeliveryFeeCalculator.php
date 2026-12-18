@@ -119,12 +119,16 @@ class DeliveryFeeCalculator
         'rider.size_bonus_hint_large' => 50.0,
         'rider.boost_nudge_minutes' => 5,
         // ===== เงินประกันไรเดอร์แบบผ่อนหักจากค่าวิ่ง (2026-12-17) =====
-        // ปิดไว้และยอดเป็น 0 จนกว่าแอดมินตั้งเอง — ไม่มียอดตายตัวในโค้ด (ดู App\Services\Rider\RiderDepositService)
-        // mode: fixed = หักงานละกี่บาท · percent = หักกี่ % ของรายได้งานนั้น
+        // ไรเดอร์เลือกยอดหักต่อบิลเอง (riders.deposit_per_bill) · แอดมินตั้งยอดรวม + ขั้นต่ำ/สูงสุดต่อบิล (0 = ไม่จำกัด)
+        // ค่าจริงใน DB ตั้งโดย migration 2026_12_17_190000 (เปิด + ยอดรวม 500) — ด้านล่างเป็นค่าสำรองเมื่อไม่มีแถว
+        // ดู App\Services\Rider\RiderDepositService
         'rider.deposit_installment_enabled' => false,
-        'rider.deposit_target_amount' => 0.0,
-        'rider.deposit_installment_mode' => 'fixed',
-        'rider.deposit_installment_value' => 0.0,
+        'rider.deposit_target_amount' => 500.0,
+        'rider.deposit_min_per_bill' => 0.0,
+        'rider.deposit_max_per_bill' => 0.0,
+        // รับงานบิลรวมได้ไม่เกิน N เท่าของเงินประกันที่วางแล้ว (0 = ไม่จำกัด) · บิลต่ำกว่า free_order_limit รับได้ทุกคน
+        'rider.deposit_order_multiplier' => 2.0,
+        'rider.deposit_free_order_limit' => 200.0,
     ];
 
     /**

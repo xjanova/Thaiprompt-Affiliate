@@ -725,6 +725,10 @@ Route::prefix('rider')->name('rider.')->controller(\App\Http\Controllers\User\Ri
     // ตั้งค่า
     Route::get('/settings', 'settings')->name('settings');
     Route::post('/settings', 'updateSettings')->name('settings.update');
+
+    // 🛡️ เงินประกันไรเดอร์ (2026-12-17): เลือกยอดหักต่อบิล + เติมเงินประกันเองจากกระเป๋า
+    Route::post('/deposit-plan', 'depositPlan')->middleware('throttle:20,1,web-rider-deposit-plan')->name('deposit-plan');
+    Route::post('/deposit-topup', 'depositTopUp')->middleware('throttle:10,1,web-rider-deposit-topup')->name('deposit-topup');
 });
 
 // ========================================

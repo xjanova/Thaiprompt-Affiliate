@@ -254,11 +254,14 @@
                     <span style="color:var(--ink2);">เงินประกัน</span>
                     <span>
                         @if (! empty($deposit['required']) || ! empty($deposit['installment']['enabled']) || ($deposit['amount'] ?? 0) > 0)
-                            {{ $rider->deposit_status_text }}
+                            {{-- ครบแล้ว = สีเขียว --}}
+                            <span @if (! empty($deposit['complete'])) style="color:#16a34a; font-weight:600;" @endif>{{ $rider->deposit_status_text }}</span>
                             @if (($deposit['target'] ?? 0) > 0)
                                 {{-- ผ่อนจากค่าวิ่ง: สะสมแล้ว / ยอดทั้งหมด --}}
                                 · ฿{{ number_format((float) ($deposit['amount'] ?? 0), 2) }} / ฿{{ number_format((float) $deposit['target'], 2) }}
                                 @if (($deposit['remaining'] ?? 0) > 0) (ขาดอีก ฿{{ number_format((float) $deposit['remaining'], 2) }}) @endif
+                                @if (! empty($deposit['per_bill'])) · หักบิลละ ฿{{ number_format((float) $deposit['per_bill'], 2) }} @endif
+                                @if (($deposit['order_cap'] ?? null) !== null) · รับบิลได้ไม่เกิน ฿{{ number_format((float) $deposit['order_cap'], 2) }} @endif
                             @elseif (($deposit['amount'] ?? 0) > 0)
                                 · ฿{{ number_format((float) $deposit['amount'], 2) }}
                             @endif

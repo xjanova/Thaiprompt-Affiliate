@@ -24,13 +24,24 @@
     $weekBars = $ui::dailyBars($weekEarnings['daily'] ?? [], 'week', $weekEarnings['from'] ?? null);
     $todayJobs = (int) ($todayEarnings['completed_jobs'] ?? 0);
 
+    // 🛡️ เงินประกันไรเดอร์ (2026-12-17): ไรเดอร์เลือกยอดหักต่อบิลเอง หักทุกบิลจนครบ · ครบแล้วสีเขียว · เติมเองจากกระเป๋าได้
+    $dep = (array) ($rd['deposit'] ?? []);
+    $depTarget = (float) ($dep['target'] ?? 0);
+    $depCollected = (float) ($dep['collected'] ?? 0);
+    $depComplete = (bool) ($dep['complete'] ?? false);
+    $depShow = ((bool) ($dep['installment']['enabled'] ?? false) || $depCollected > 0) && $depTarget > 0 && ($dep['status'] ?? null) !== 'refunded';
+    $depPct = $depTarget > 0 ? min(100, round($depCollected / $depTarget * 100, 1)) : 0;
+
     $dashCfg = [
         'availability' => $availability,
         'consent' => $hasConsent,
         'urls' => [
             'availability' => route('user.rider.availability'),
             'consent' => route('user.rider.consent'),
+            'depositPlan' => route('user.rider.deposit-plan'),
+            'depositTopUp' => route('user.rider.deposit-topup'),
         ],
+        'depositPerBill' => $dep['per_bill'] ?? null,
     ];
 
     $availabilityLabel = match ($availability) {
@@ -134,6 +145,48 @@
             @if(($onlineBlock['code'] ?? '') === 'DOCUMENTS_REVIEW_PENDING' || !empty($rd['documents_missing']))
                 <a class="nvm-btn nvm-btn--line nvm-btn--sm" href="{{ route('user.rider.documents') }}"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg>ตรวจสอบเอกสาร</a>
             @endif
+        </section>
+    @endif
+
+    {{-- ── 🛡️ เงินประกันไรเดอร์: เลือกยอดหักต่อบิล + เติมเอง · ครบแล้วสีเขียว ───────── --}}
+    @if($depShow)
+        <section class="nvm-card nvm-box {{ $depComplete ? 'nvm-alert--ok' : '' }}" aria-labelledby="nvm-rd-dep-h">
+            <div class="nvm-sec-h">
+                <div><small class="nvm-latin">Rider deposit</small><h2 id="nvm-rd-dep-h">เงินประกันไรเดอร์</h2></div>
+                @if($depComplete)
+                    <span class="nvm-pill nvm-pill--ok"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>ครบแล้ว</span>
+                @endif
+            </div>
+            <div class="nvm-meter">
+                <div class="nvm-meter__row"><span>วางแล้ว</span><b class="nvm-num">฿{{ $ui::money($depCollected) }} / ฿{{ $ui::money($depTarget) }}</b></div>
+                <div class="nvm-meter__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ round($depPct) }}" aria-label="เงินประกันที่วางแล้ว">
+                    <i style="width: {{ $depPct }}%;{{ $depComplete ? ' background: var(--nvm-good);' : '' }}"></i>
+                </div>
+            </div>
+            @if(!$depComplete)
+                <p class="nvm-desc nvm-gap-t">
+                    ขาดอีก <b>฿{{ $ui::money($dep['remaining'] ?? 0) }}</b> — ระบบหักจากค่าวิ่งทุกบิลตามยอดที่คุณเลือก จนกว่าจะครบ
+                    (ไม่หักเกินยอดที่ขาด และไม่เกินรายได้ของบิลนั้น)
+                </p>
+                <div class="nvm-field nvm-gap-t">
+                    <label for="nvm-rd-dep-bill" class="nvm-label">หักต่อบิล (บาท) · ฿{{ $ui::money($dep['installment']['min_per_bill'] ?? 1) }}–฿{{ $ui::money($dep['installment']['max_per_bill'] ?? $depTarget) }}</label>
+                    <input id="nvm-rd-dep-bill" type="number" inputmode="decimal" step="1" class="nvm-input" x-model="depositPerBill"
+                           min="{{ $dep['installment']['min_per_bill'] ?? 1 }}" max="{{ $dep['installment']['max_per_bill'] ?? $depTarget }}" placeholder="เช่น 20">
+                </div>
+                <button type="button" class="nvm-btn nvm-btn--gold nvm-gap-t" x-on:click="saveDepositPlan()" :disabled="busy || !depositPerBill">
+                    <svg class="nvm-ico"><use href="#nvm-i-check"/></svg><span>{{ !empty($dep['per_bill']) ? 'เปลี่ยนยอดหักต่อบิล' : 'เริ่มหักต่อบิล' }}</span>
+                </button>
+            @endif
+            @if(($dep['order_cap'] ?? null) !== null)
+                <p class="nvm-note">รับงานบิลรวมได้ไม่เกิน ฿{{ $ui::money($dep['order_cap']) }} ({{ rtrim(rtrim(number_format((float) ($dep['order_multiplier'] ?? 0), 2), '0'), '.') }} เท่าของเงินประกัน) · บิลต่ำกว่า ฿{{ $ui::money($dep['free_order_limit'] ?? 0) }} รับได้ทุกงาน</p>
+            @endif
+            <div class="nvm-field nvm-gap-t">
+                <label for="nvm-rd-dep-topup" class="nvm-label">เติมเงินประกันเองจากยอดในกระเป๋า (เพิ่มวงเงินรับงานบิลใหญ่)</label>
+                <input id="nvm-rd-dep-topup" type="number" inputmode="decimal" step="1" min="1" class="nvm-input" x-model="topupAmount" placeholder="เช่น 100">
+            </div>
+            <button type="button" class="nvm-btn nvm-btn--line nvm-gap-t" x-on:click="topUpDeposit()" :disabled="busy || !topupAmount">
+                <svg class="nvm-ico"><use href="#nvm-i-check"/></svg><span>เติมเงินประกัน</span>
+            </button>
         </section>
     @endif
 
@@ -248,6 +301,27 @@
             consent: !!cfg.consent,
             consentChecked: false,
             busy: false,
+            depositPerBill: cfg.depositPerBill,
+            topupAmount: '',
+            // 🛡️ เงินประกัน: เลือกยอดหักต่อบิล
+            async saveDepositPlan() {
+                if (this.busy || !this.depositPerBill) { return; }
+                this.busy = true;
+                const res = await window.rdApi.post(cfg.urls.depositPlan, { per_bill: this.depositPerBill });
+                this.busy = false;
+                window.rdApi.toast(res.message, res.ok ? 'success' : 'error');
+                if (res.ok) { setTimeout(() => window.location.reload(), 600); }
+            },
+            // 🛡️ เงินประกัน: เติมเองจากยอดในกระเป๋า
+            async topUpDeposit() {
+                if (this.busy || !this.topupAmount) { return; }
+                if (!window.confirm('ย้ายเงิน ฿' + this.topupAmount + ' จากกระเป๋าไปเป็นเงินประกันไรเดอร์?')) { return; }
+                this.busy = true;
+                const res = await window.rdApi.post(cfg.urls.depositTopUp, { amount: this.topupAmount });
+                this.busy = false;
+                window.rdApi.toast(res.message, res.ok ? 'success' : 'error');
+                if (res.ok) { setTimeout(() => window.location.reload(), 600); }
+            },
             // ปิดรับงาน (ทำได้บนเว็บ) — เปิดรับงาน/ส่งตำแหน่งทำในแอปเท่านั้น
             async goOffline() {
                 if (this.busy || this.availability !== 'online') { return; }
