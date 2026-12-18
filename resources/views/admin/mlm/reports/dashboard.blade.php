@@ -604,7 +604,8 @@
                          x-data="mldMgTree(@js(route('admin.mlm.reports.management-tree')), @js(route('admin.mlm.reports.management-search')), {{ $mg['business'] > 0 ? 'true' : 'false' }})">
                     <div class="mld-h">
                         <span id="mld-br-h"><i class="fas fa-sitemap"></i> สำรวจผังผู้บริหารทั้งระบบ</span>
-                        <small>เริ่มจากนักธุรกิจบนสุด · แตะชื่อเพื่อกางลูกทีมนักธุรกิจ</small>
+                        <small>เริ่มจากนักธุรกิจบนสุด · แตะชื่อเพื่อกางลูกทีมนักธุรกิจ ·
+                            <a href="{{ route('admin.mlm.reports.management') }}"><i class="fas fa-crown"></i> ดูแบบพีระมิด (หน้าตาเดียวกับสมาชิก)</a></small>
                     </div>
 
                     <template x-if="! hasBusiness">

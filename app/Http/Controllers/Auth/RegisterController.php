@@ -39,8 +39,8 @@ class RegisterController extends Controller
      */
     public function showRegistrationForm(Request $request)
     {
-        // ดึงรหัสแนะนำจาก URL
-        $referralCode = $request->query('ref');
+        // ดึงรหัสแนะนำจาก URL — ไม่มีใน URL ใช้รหัสจากลิงก์เชิญที่เพิ่งเปิด (🐛 2026-12-18 ผู้ชวนหายหลังล็อกอิน LINE รอบสอง)
+        $referralCode = \App\Support\PendingReferral::resolve($request->query('ref'));
 
         // ค้นหาข้อมูลผู้แนะนำ
         $referrer = null;
@@ -246,6 +246,7 @@ class RegisterController extends Controller
             Session::forget('line_temp_profile');
         }
         Session::forget('line_login_referral');
+        \App\Support\PendingReferral::forget();
 
         // Log the user in
         Auth::login($user);

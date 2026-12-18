@@ -706,6 +706,16 @@ class MlmAdminOverviewService
     }
 
     /**
+     * สายบนในผังผู้บริหารของ $m (บนสุด → แม่) — หน้าผังผู้บริหารของแอดมินใช้ทำ breadcrumb
+     *
+     * @return array<int, array{id: int, name: string, code: ?string}>
+     */
+    public function managementPath(MlmMember $m): array
+    {
+        return $m->isBusiness() ? $this->pathTo($m) : [];
+    }
+
+    /**
      * สายบนในผังผู้บริหารของ $m เรียงจากบนสุดลงมาถึงแม่ (ไม่รวมตัวเอง)
      *
      * @return array<int, array{id: int, name: string, code: ?string}>

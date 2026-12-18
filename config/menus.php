@@ -452,6 +452,8 @@ return [
             'permissions' => [],
             'submenu' => [
                 ['label' => '📊 Dashboard', 'route' => 'admin.mlm.reports.dashboard', 'icon' => 'fas fa-chart-pie', 'description' => 'ระดับสมาชิก · ผังผู้บริโภค (PV) · ผังผู้บริหาร (GP)'],
+                // (2026-12-18) ผังผู้บริหารหน้าตาเดียวกับหน้าสมาชิก — เลือกดูผังของนักธุรกิจคนไหนก็ได้
+                ['label' => '👑 ผังผู้บริหาร', 'route' => 'admin.mlm.reports.management', 'icon' => 'fas fa-crown', 'description' => 'พีระมิด 20 ชั้น + รายชื่อรายชั้น แบบที่สมาชิกเห็น'],
                 // CEO / คีย์แมน = ตำแหน่งที่แอดมินแต่งตั้ง (ตั้งในหน้าแบ่งค่า GP) — ให้หาเจอจากกลุ่ม MLM ด้วย
                 ['label' => '👑 CEO · คีย์แมน · แบ่ง GP', 'route' => 'admin.pricing.gp-split', 'icon' => 'fas fa-user-tie', 'description' => 'ตั้ง CEO · คีย์แมน · รากกลางผังผู้บริหาร · % ต่อชั้น'],
                 // หนังสือแต่งตั้ง + ใบประกาศผู้จัดการเขต — เฉพาะซูเปอร์แอดมิน (และไอดี CEO) · หน้าอยู่ในพื้นที่สมาชิก
@@ -460,7 +462,7 @@ return [
                 ['label' => '📋 แผน MLM', 'route' => 'admin.mlm.plans.index', 'icon' => 'fas fa-layer-group'],
                 ['label' => '💰 คอมมิชชั่น', 'route' => 'admin.mlm.commissions.index', 'icon' => 'fas fa-money-bill-wave'],
                 ['label' => '🏷️ Product PV', 'route' => 'admin.mlm.product-pv.index', 'icon' => 'fas fa-tags'],
-                ['label' => '🌳 ผังผู้บริโภค (Genealogy)', 'route' => 'admin.mlm.genealogy.index', 'icon' => 'fas fa-project-diagram', 'description' => 'ผังคอม PV รายคน — ผังผู้บริหารดูที่ Dashboard'],
+                ['label' => '🌳 ผังผู้บริโภค (Genealogy)', 'route' => 'admin.mlm.genealogy.index', 'icon' => 'fas fa-project-diagram', 'description' => 'ผังคอม PV รายคน — ผังผู้บริหารดูที่เมนู 👑 ผังผู้บริหาร'],
                 // ชื่อเดิม "ระดับสมาชิก" ชนกับระดับใหม่ (ผู้บริโภค/นักธุรกิจ/คีย์แมน/CEO) → เรียกว่า "ยศ"
                 ['label' => '🏅 ยศสมาชิก (Ranks)', 'route' => 'admin.ranks.index', 'icon' => 'fas fa-medal'],
                 ['label' => '🎯 ผู้มุ่งหวัง (Prospects)', 'route' => 'admin.mlm-prospects.index', 'icon' => 'fas fa-user-plus'],

@@ -138,6 +138,12 @@
         <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-2 flex items-center gap-2">
             <i class="fas fa-sitemap text-indigo-500"></i>
             ผังผู้บริหาร
+            @if($member->isBusiness())
+                <a href="{{ route('admin.mlm.reports.management', ['member' => $member->id]) }}"
+                   class="ml-auto text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:underline">
+                    <i class="fas fa-crown"></i> ดูผังแบบพีระมิด
+                </a>
+            @endif
         </h3>
         <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">
             ตอนนี้:

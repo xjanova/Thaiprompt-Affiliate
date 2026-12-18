@@ -67,6 +67,12 @@ class LineRegistrationController extends Controller
         // → LINE ส่งกลับมาที่ /register?ref=... แล้วกรอกฟอร์มสมัครต่อได้
         $lineLoginUrl = $this->buildLineLoginUrl($session, $lineSettings);
 
+        // 🐛 (2026-12-18) จำผู้ชวนไว้ใน session — ผู้สมัครกดล็อกอินซ้ำจากปุ่มอื่นที่ไม่มี ?ref ก็ยังอยู่ใต้คนที่ชวนจริง
+        $referralFound = $session->referral_code && ! ($session->metadata['referral_not_found'] ?? false);
+        if ($referralFound && $session->sponsorMember?->member_code) {
+            \App\Support\PendingReferral::remember($session->sponsorMember->member_code);
+        }
+
         Log::info('LINE Registration: Session created', [
             'session_token' => $session->session_token,
             'referral_code' => $referralCode,

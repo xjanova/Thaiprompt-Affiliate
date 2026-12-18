@@ -1168,6 +1168,12 @@ Route::prefix('mlm')->name('mlm.')->group(function () {
         Route::get('/management-tree', [MlmReportController::class, 'managementTree'])->name('management-tree');
         Route::get('/management-search', [MlmReportController::class, 'managementSearch'])->name('management-search');
         Route::get('/export-members', [MlmReportController::class, 'exportMembers'])->name('export-members');
+        // 👑 (2026-12-18) ผังผู้บริหารแบบเดียวกับหน้าสมาชิก — เลือกดูผังของนักธุรกิจคนไหนก็ได้
+        Route::get('/management', [\App\Http\Controllers\Admin\MlmManagementTreeController::class, 'index'])->name('management');
+        Route::get('/management/{member}/level', [\App\Http\Controllers\Admin\MlmManagementTreeController::class, 'level'])
+            ->whereNumber('member')->middleware('throttle:120,1')->name('management.level');
+        Route::get('/management/{member}/search', [\App\Http\Controllers\Admin\MlmManagementTreeController::class, 'search'])
+            ->whereNumber('member')->middleware('throttle:120,1')->name('management.search');
         Route::get('/export-commissions', [MlmReportController::class, 'exportCommissions'])->name('export-commissions');
     });
 
