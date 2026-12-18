@@ -172,10 +172,10 @@ class UniquePaymentAmount extends Model
      * สร้าง unique amount สำหรับราคาสินค้า
      *
      * เพิ่มส่วนทศนิยม (0.01 - 0.99) เพื่อแยกแยะ transactions ที่มีราคาเดียวกัน
-     * ⚠️ base_amount จะถูกปัดเศษเป็นจำนวนเต็มก่อนเพิ่ม suffix
-     * เช่น base_amount = 500 + suffix 37 = 500.37
+     * ⚠️ base_amount เป็นจำนวนเต็ม + suffix เช่น 500 + 37 = 500.37
+     *    ราคามีสตางค์ (105.93) → ได้ 105.93-105.99 หรือ 106.01-106.99 = ไม่ต่ำกว่าราคาจริงเสมอ
      *
-     * @param  float  $baseAmount  ราคาสินค้าเดิม (จำนวนเต็ม)
+     * @param  float  $baseAmount  ยอดบิลจริง (มีสตางค์ได้)
      * @param  int|null  $transactionId  ID ของ transaction ที่เกี่ยวข้อง
      * @param  string  $transactionType  ประเภท transaction
      * @param  int  $expiryMinutes  เวลาหมดอายุของ reservation (นาที)
@@ -193,12 +193,56 @@ class UniquePaymentAmount extends Model
         ?int $minSuffix = null,
         array $extraAttributes = []
     ): ?self {
-        $expiryMinutes = $expiryMinutes ?? config('smschecker.unique_amount_expiry', 30);
+        $expiryMinutes = (int) ($expiryMinutes ?? config('smschecker.unique_amount_expiry', 30));
+
+        // 💰 (2026-12-18) ยอดที่ขอต้อง "ไม่ต่ำกว่ายอดบิลจริง" เสมอ
+        //   เดิม: intval(105.93) = 105 แล้วสุ่ม .01-.99 → QR ขอ ฿105.01-105.92 ได้ 92 ใน 99 ครั้ง
+        //   = ลูกค้าจ่ายขาดจากยอดออเดอร์ และบิลเติมเงินกระเป๋า ฿1.99 ได้ QR ฿1.0x แต่เครดิตเต็ม ฿1.99
+        //   ตอนนี้: ยอดมีสตางค์ → ใช้ทศนิยมตั้งแต่สตางค์จริงขึ้นไป (105.93-105.99)
+        //   ถ้าช่วงนั้นเต็ม → ถอยขึ้นบาทถัดไป (106.01-106.99) แบบเดียวกับบิลโอนขาดของดูดวง
+        //   ยอดเต็มบาท (เช่น 500) และ caller ที่ส่ง $minSuffix มาเอง = พฤติกรรมเดิมทุกประการ
+        $cents = (int) round($baseAmount * 100);
+        $intBaseAmount = intdiv($cents, 100);
+        $fractionCents = $cents % 100;
+
+        if ($minSuffix === null && $fractionCents > 0) {
+            $reserved = static::reserveSuffix(
+                $intBaseAmount, $transactionId, $transactionType, $expiryMinutes, $fractionCents, false, $extraAttributes, false
+            );
+
+            return $reserved ?? static::reserveSuffix(
+                $intBaseAmount + 1, $transactionId, $transactionType, $expiryMinutes, null, false, $extraAttributes
+            );
+        }
+
+        return static::reserveSuffix(
+            $intBaseAmount, $transactionId, $transactionType, $expiryMinutes, $minSuffix, $minSuffix !== null, $extraAttributes
+        );
+    }
+
+    /**
+     * จองทศนิยมของราคาเต็มบาทหนึ่ง (ส่วนในของ generate)
+     *
+     * @param  int  $intBaseAmount  ราคาเต็มบาท
+     * @param  int|null  $minSuffix  ทศนิยมขั้นต่ำ (null = พูลเต็ม 01-99)
+     * @param  bool  $preferFloor  true = เอาทศนิยมขั้นต่ำก่อนถ้าว่าง (บิลโอนขาด) · false = สุ่ม
+     * @param  bool  $allowCooldownFallback  false = ห้ามถอยไปใช้ทศนิยมที่ยังติดกฎ 24 ชม. (คืน null ให้ generate ขึ้นบาทถัดไปแทน)
+     */
+    protected static function reserveSuffix(
+        int $intBaseAmount,
+        ?int $transactionId,
+        string $transactionType,
+        int $expiryMinutes,
+        ?int $minSuffix,
+        bool $preferFloor,
+        array $extraAttributes,
+        bool $allowCooldownFallback = true
+    ): ?self {
         $maxPending = config('smschecker.max_pending_per_amount', 99);
 
         // ใช้ DB transaction + pessimistic lock ป้องกัน race condition
         return \Illuminate\Support\Facades\DB::transaction(function () use (
-            $baseAmount, $transactionId, $transactionType, $expiryMinutes, $maxPending, $minSuffix, $extraAttributes
+            $intBaseAmount, $transactionId, $transactionType, $expiryMinutes, $maxPending, $minSuffix, $preferFloor, $extraAttributes, $allowCooldownFallback
         ) {
             // 🔧 (2026-05-21) Mark expired แทน DELETE — กัน orphan FK ใน fortune_readings
             //   เคสบั๊ก (Bill FTU-260521-F3826):
@@ -234,8 +278,7 @@ class UniquePaymentAmount extends Model
                 }
             }
 
-            // ปัดเศษ base_amount เป็นจำนวนเต็มเพื่อให้ทศนิยมใช้เป็น suffix เท่านั้น
-            $intBaseAmount = intval($baseAmount);
+            // base_amount เป็นจำนวนเต็มแล้ว (generate() แยกสตางค์ออกให้) — ทศนิยมใช้เป็น suffix เท่านั้น
 
             // ค้นหา suffix ที่ยังว่างอยู่ (01-99) พร้อม lockForUpdate ป้องกัน race condition
             $activeSuffixes = static::where('base_amount', $intBaseAmount)
@@ -309,7 +352,7 @@ class UniquePaymentAmount extends Model
             //    ยอมถอยกลับไปใช้กฎเดิม (กันเฉพาะที่ยัง active) ดีกว่าปิดการขายทั้งราคา
             //    ถ้าเห็น log นี้บ่อย = ยอดขายโตจนพูล 99 ไม่พอ ต้องขยายช่วงราคา/ทศนิยม
             //    🌙 ยอดของจันทรายังกันอยู่ในด่านนี้ ($hardBlockedSuffixes) · การจองให้จันทราไม่มีด่านถอยกลับ
-            if (empty($availableSuffixes) && ! $isJuntraweb) {
+            if (empty($availableSuffixes) && ! $isJuntraweb && $allowCooldownFallback) {
                 $availableSuffixes = array_diff($pool, $hardBlockedSuffixes);
 
                 \Illuminate\Support\Facades\Log::warning('⚠️ UPA: กฎกันซ้ำ 24 ชม. ทำให้ suffix หมด — ถอยไปใช้กฎเดิม', [
@@ -340,7 +383,7 @@ class UniquePaymentAmount extends Model
             //   ต้องการ "เลขเดียวกับที่พูด" ([[rule_partial_payment_ask_must_equal_stated_shortfall]])
             //   ⚠️ ใช้เฉพาะเมื่อ caller ส่ง $minSuffix มา — บิลปกติ ($minSuffix = null → floor 1)
             //      ต้องสุ่มเหมือนเดิม ไม่งั้นทุกบิลจะได้ .01 เหมือนกันหมด
-            if ($minSuffix !== null && in_array($suffixFloor, $availableValues, true)) {
+            if ($preferFloor && in_array($suffixFloor, $availableValues, true)) {
                 $suffix = $suffixFloor;
             } else {
                 // สุ่มเลือก suffix ที่ยังว่าง (ใช้ cryptographic random)

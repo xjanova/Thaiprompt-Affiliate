@@ -144,12 +144,18 @@ class SmsPaymentService
             }
 
             if ($notification->type === 'credit') {
+                // 🔒 (2026-12-18) บิลดูดวง/ยอดพิเศษ/เงินดูดวงกำพร้า เป็นของแพลตฟอร์ม — รับเงินเข้าบัญชีแพลตฟอร์มเท่านั้น
+                //   เดิมทุกด่านดูดวงไม่ดูว่า SMS มาจากเครื่องของใคร → เงินเข้าบัญชีร้านค้าที่ยอดบังเอิญตรง
+                //   (หรือร้านที่ถือคีย์เครื่องตัวเองยิง SMS ปลอม) ตัดบิลดูดวงของแพลตฟอร์มได้
+                //   ตอนนี้: เครื่องร้านค้า → จับคู่เฉพาะบิลอีคอมเมิร์ซของร้านตัวเอง (attemptMatch กรองร้านอยู่แล้ว)
+                $platformDevice = $device->isAdminDevice();
+
                 // ขั้นที่ 1: ตรวจสอบว่าเป็นยอดดูดวง (unique amount ที่สร้างจาก conversation)
-                $fortuneReadingHandled = $this->handleFortuneReadingPayment($notification);
+                $fortuneReadingHandled = $platformDevice && $this->handleFortuneReadingPayment($notification);
 
                 // ขั้นที่ 1.5: บิลเพิ่งถูกตัดไปก่อน SMS ใบนี้ถึง (แอดมิน/แอพกดอนุมัติระหว่างรอ)
                 //   → SMS ใบนี้คือหลักฐานของบิลนั้น ผูกให้ ไม่ใช่เงินกำพร้า
-                if (! $fortuneReadingHandled) {
+                if (! $fortuneReadingHandled && $platformDevice) {
                     $fortuneReadingHandled = $this->attachSmsToRecentlyCutBill($notification) !== null;
                 }
 
@@ -180,7 +186,7 @@ class SmsPaymentService
                 //    "เลขที่บอทพูด" ไม่ใช่เลขที่ QR จอง → ยอดไม่ตรง UPA → ตกร่องเงียบ
                 //    วางไว้ "หลัง" ทั้ง fortune-UPA และ ecommerce match — เป็นด่านกู้ ไม่ใช่ด่านหลัก
                 //    (ห้ามวางก่อน ไม่งั้นยอดของอีคอมเมิร์ซอาจโดนบิลดูดวงดูดไปก่อน)
-                if (! $fortuneReadingHandled && ! $matched && ! $closedBillReview) {
+                if ($platformDevice && ! $fortuneReadingHandled && ! $matched && ! $closedBillReview) {
                     $partialOwner = $this->findPartialTopupOwner($notification);
 
                     if ($partialOwner !== null) {
@@ -213,7 +219,7 @@ class SmsPaymentService
                     }
                 }
 
-                if (! $fortuneReadingHandled && ! $matched && ! $closedBillReview) {
+                if ($platformDevice && ! $fortuneReadingHandled && ! $matched && ! $closedBillReview) {
                     // ขั้นที่ 3: ตรวจจับยอดพิเศษ (เช่น 29.99 = ดูดวง)
                     // สร้าง FortuneReading อัตโนมัติเป็น "บิลลอย" ถ้า match ไม่ได้กับ unique amount
                     $specialAmountHandled = $this->handleSpecialAmount($notification);
@@ -230,7 +236,8 @@ class SmsPaymentService
                 //    Fix: flag notification + ส่ง FCM push ให้ admin ตรวจสอบ + จ่ายคืน/สร้าง reading manual
                 if (! $fortuneReadingHandled && ! $matched && ! $specialAmountHandled && ! $closedBillReview) {
                     // ด่านเงินดูดวงกำพร้าทำงานก่อนเสมอ (พฤติกรรมเดิมทุกประการ — ปักธง + push แอดมิน)
-                    $orphanFortuneFlagged = $this->flagOrphanFortunePayment($notification);
+                    //   เครื่องร้านค้า = ไม่ใช่เงินดูดวง → ข้ามไปด่านบิลอีคอมเมิร์ซที่ปิดแล้วของร้านเลย
+                    $orphanFortuneFlagged = $platformDevice && $this->flagOrphanFortunePayment($notification);
 
                     // 🧾 (2026-10-13) ไม่ใช่ยอดดูดวง → ยอดตรงกับยอดจองของบิลอีคอมเมิร์ซที่ปิด/ยกเลิกไปแล้วไหม
                     //   → บอกแอดมินว่าเงินก้อนนี้ของออเดอร์ไหน (ไม่ผูกบิล) · ยอดดูดวงไม่ถูกแย่งไปชี้ออเดอร์คนอื่น
@@ -241,7 +248,7 @@ class SmsPaymentService
                     // 🌐 (2026-11-03 FB web-only) หลังจุดตัด T0 รูป QR เก่ายังค้างในแชท FB → ลูกค้าโอนยอดแพ็กเกจไหนก็ได้
                     //   (Celtic 99 / ดูดวงเชิงลึก / สมาชิก) ทั้งที่ไม่มีบิลแล้ว → ปักธงให้แอดมินทุกราคาแพ็กเกจ
                     //   วาง "หลัง" ด่านบิลอีคอมเมิร์ซที่ปิดแล้ว — ยอดของร้านค้าที่ตรงราคาแพ็กเกจต้องชี้ไปที่ออเดอร์ก่อน
-                    if (! $orphanFortuneFlagged && ! $closedBillReview) {
+                    if ($platformDevice && ! $orphanFortuneFlagged && ! $closedBillReview) {
                         $orphanFortuneFlagged = $this->flagFbWebOnlyPackageOrphan($notification);
                     }
                 }

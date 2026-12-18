@@ -677,6 +677,14 @@ class SmsCheckerAdminController extends Controller
                 UniquePaymentAmount::where('id', $uniqueAmountId)->update(['status' => 'used']);
             }
 
+            // 🔒 (2026-12-18) ปิด QR อื่นของออเดอร์นี้ที่ยังรอจ่าย + ปล่อยยอดจอง — เหมือนทางจ่ายอัตโนมัติ (completeOrderPayment)
+            //   เดิมไม่ปิด → SMS ที่มาทีหลังตาม QR อีกใบตัดบิลนั้นซ้ำ ออเดอร์จ่ายแล้ว = เงินเข้าซ้ำไม่มีใครเห็น (มีแค่ log)
+            app(\App\Services\Payment\PaymentService::class)->cancelOtherPendingOrderPayments(
+                $order,
+                $order->paymentTransaction?->id,
+                'แอดมินยืนยันการชำระเงินของออเดอร์แล้ว - ยกเลิกบิลนี้อัตโนมัติ'
+            );
+
             DB::commit();
 
             Log::info("[SMS Checker] Admin ยืนยันการชำระเงิน Order #{$order->id} โดย User #".auth()->id());

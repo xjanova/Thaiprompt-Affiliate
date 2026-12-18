@@ -355,17 +355,17 @@ class SmsPaymentTest extends TestCase
     }
 
     /**
-     * ทดสอบ: base_amount ที่มีทศนิยมจะถูก intval() เป็นจำนวนเต็ม
+     * ทดสอบ: base_amount ที่มีทศนิยม → ฐานเป็นจำนวนเต็ม แต่ยอดที่ขอต้องไม่ต่ำกว่ายอดจริง
      */
     public function test_generate_handles_decimal_base_amount(): void
     {
         $amount = UniquePaymentAmount::generate(500.50, 1, 'order', 30);
 
         $this->assertNotNull($amount);
-        // base_amount ถูก intval() เป็น 500
+        // base_amount เป็นจำนวนเต็ม 500
         $this->assertEquals(500, intval($amount->base_amount));
-        // unique_amount ต้องอยู่ในช่วง 500.01-500.99
-        $this->assertGreaterThanOrEqual(500.01, (float) $amount->unique_amount);
+        // (2026-12-18) unique_amount ต้องอยู่ในช่วง 500.50-500.99 (ห้ามต่ำกว่ายอดบิล)
+        $this->assertGreaterThanOrEqual(500.50, (float) $amount->unique_amount);
         $this->assertLessThanOrEqual(500.99, (float) $amount->unique_amount);
     }
 
