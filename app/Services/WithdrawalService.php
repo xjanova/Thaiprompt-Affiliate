@@ -8,6 +8,7 @@ use App\Models\Wallet;
 use App\Models\WalletDebt;
 use App\Models\WalletSetting;
 use App\Models\WithdrawalRequest;
+use App\Support\AccountEmail;
 use Exception;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -22,6 +23,24 @@ class WithdrawalService
     {
         $this->walletService = $walletService;
         $this->notificationService = $notificationService;
+    }
+
+    /** ข้อความเมื่อยังไม่มีอีเมลจริง — API จับคำว่า "อีเมล" เป็นรหัส EMAIL_REQUIRED */
+    public const EMAIL_REQUIRED_MESSAGE = 'กรุณาเพิ่มอีเมลจริงของคุณก่อนถอนเงิน — ไปที่หน้าโปรไฟล์ แล้วเปลี่ยนอีเมล';
+
+    /**
+     * 📧 (2026-12-18) ต้องมีอีเมลจริงก่อนถอนเงิน (Admin/Super Admin ข้าม)
+     *
+     * บัญชีที่สมัครด้วย LINE/Facebook/Google แบบกดครั้งเดียวได้อีเมลแทนชั่วคราว (@thaiprompt.local ฯลฯ)
+     * เจ้าของสั่ง: สมัครง่ายที่สุด แล้วค่อยบังคับอีเมล + KYC ตอนถอนเงิน
+     */
+    public static function hasRequiredEmail(User $user): bool
+    {
+        if ($user->is_super_admin || in_array($user->role, ['admin', 'super_admin'], true)) {
+            return true;
+        }
+
+        return AccountEmail::isDeliverable($user->email);
     }
 
     /**
@@ -52,6 +71,11 @@ class WithdrawalService
         // 🐛 แก้ 2026-12-18: ปัดยอดเป็น 2 ตำแหน่งก่อนทำรายการ — เดิมถอน 100.005 กันเงินจากกระเป๋า 100.00
         //    แต่บันทึก/จ่ายคำขอ 100.01 (API ของแอปปัดอยู่แล้ว เส้นทางอื่นไม่ได้ปัด)
         $amount = round($amount, 2);
+
+        // 📧 อีเมลจริง (2026-12-18) — บัญชีสมัครด้วย LINE กดครั้งเดียวยังไม่มีอีเมลจริง
+        if (! self::hasRequiredEmail($user)) {
+            throw new Exception(self::EMAIL_REQUIRED_MESSAGE);
+        }
 
         // ✅ KYC requirement (2026-04-27)
         // ทุก user ต้องผ่าน KYC ก่อนถอน — ป้องกันฟอกเงิน + กฎการเงิน

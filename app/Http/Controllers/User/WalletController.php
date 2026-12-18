@@ -427,6 +427,12 @@ class WalletController extends Controller
     {
         $user = auth()->user();
 
+        // 📧 อีเมลจริง (2026-12-18) — สมัครด้วย LINE กดครั้งเดียวได้อีเมลแทนชั่วคราว ต้องเพิ่มอีเมลจริงก่อนถอน
+        if (! \App\Services\WithdrawalService::hasRequiredEmail($user)) {
+            return redirect()->route('user.profile')
+                ->with('warning', \App\Services\WithdrawalService::EMAIL_REQUIRED_MESSAGE);
+        }
+
         // KYC gate — ป้องกันฟอกเงิน + กฎการเงิน
         $isAdmin = $user->is_super_admin || in_array($user->role, ['admin', 'super_admin'], true);
         if (! $isAdmin && ! $user->isKycVerified()) {

@@ -4,16 +4,20 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\LineLoginLog;
+use App\Models\MlmMember;
 use App\Models\User;
 use App\Services\Auth\MobileAppLogin;
 use App\Services\LineService;
 use App\Services\LineTokenService;
+use App\Services\ReferralShareService;
 use App\Support\AccountEmail;
 use App\Support\LocalRedirect;
+use App\Support\PendingReferral;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
@@ -281,33 +285,15 @@ class LineLoginController extends Controller
                     ->with('success', 'เข้าสู่ระบบด้วย LINE สำเร็จ!');
             }
 
-            // New user - store LINE profile in session and redirect to registration
-            // Store LINE profile data in session for registration process
-            Session::put('line_temp_profile', [
+            // ✨ (2026-12-18) ผู้ใช้ LINE ใหม่ → สมัครให้ทันทีแล้วเข้าระบบเลย ไม่ต้องกรอกอะไร (เจ้าของสั่ง)
+            //    เดิมพาไปฟอร์มสมัคร (ชื่อ/อีเมล/รหัสผ่าน) — คนกรอกไม่จบ แล้วล็อกอิน LINE รอบถัดไปก็วนกลับมาฟอร์มเดิม
+            //    อีเมลจริง + KYC ไปบังคับตอนถอนเงิน (WithdrawalService) · เปลี่ยนอีเมลได้ที่หน้าโปรไฟล์
+            return $this->signUpNewLineUser($request, [
                 'line_user_id' => $lineUserId,
                 'line_display_name' => $displayName,
                 'line_picture_url' => $pictureUrl,
                 'line_access_token' => $accessToken,
-            ]);
-
-            // Log action
-            LineLoginLog::logAction($lineUserId, 'register_required', null, [
-                'display_name' => $displayName,
-            ]);
-
-            // Get referral code from session if exists
-            $referralCode = Session::get('line_login_referral');
-            // ใช้ route() สร้าง query string ให้ (encode ให้ถูกต้อง และรับเฉพาะ string)
-            $registerParams = is_string($referralCode) && $referralCode !== '' ? ['ref' => $referralCode] : [];
-            // ประเภทสมาชิกที่เลือกไว้ → ฟอร์มสมัครเลือกให้ล่วงหน้า (ผู้ใช้ยังเปลี่ยนได้)
-            $memberType = Session::pull('line_login_member_type');
-            if (in_array($memberType, \App\Models\MlmMember::TYPES, true)) {
-                $registerParams['member_type'] = $memberType;
-            }
-            $redirectUrl = route('register', $registerParams);
-
-            return redirect($redirectUrl)
-                ->with('info', 'กรุณากรอกข้อมูลเพื่อสมัครสมาชิก');
+            ], $getErrorRedirect);
 
         } catch (\Exception $e) {
             Log::error('LINE Login callback error', [
@@ -319,6 +305,133 @@ class LineLoginController extends Controller
 
             return $getErrorRedirect('เกิดข้อผิดพลาดในการเข้าสู่ระบบด้วย LINE กรุณาลองใหม่อีกครั้ง');
         }
+    }
+
+    /**
+     * อีเมลแทนชั่วคราวของบัญชีที่สมัครด้วย LINE (LINE Login ไม่ส่งอีเมลมาให้)
+     *
+     * โดเมน @thaiprompt.local สงวนไว้ให้ระบบ (NotReservedEmailDomain) — ผู้ใช้ตั้งเองไม่ได้ จึงไม่ชนกับใคร
+     * prefix "lineoauth_" แยกจากบัญชีที่บอทดูดวงสร้าง (line_{uid}@ — LINE ID คนละ provider)
+     */
+    public static function signupEmail(string $lineUserId): string
+    {
+        return 'lineoauth_'.$lineUserId.'@thaiprompt.local';
+    }
+
+    /**
+     * สมัครสมาชิกให้ผู้ใช้ LINE ใหม่ทันที แล้วเข้าระบบ (กดล็อกอิน LINE ครั้งเดียวจบ)
+     *
+     * - ชื่อ = ชื่อ LINE · อีเมล = signupEmail() · รหัสผ่านสุ่ม (เข้าผ่าน LINE — ตั้งอีเมลจริงภายหลังได้ที่โปรไฟล์)
+     * - ผู้แนะนำ: รหัสจากลิงก์เชิญ (line_login_referral) → ใช้ไม่ได้/ไม่มี = ผู้แนะนำตั้งต้น (เหมือน Facebook/Google)
+     * - ประเภทสมาชิกที่เลือกไว้ก่อนกดปุ่ม LINE (line_login_member_type) — ไม่เลือก = ผู้บริโภค
+     * - สร้าง user + สมาชิก MLM ด้วย RegisterController::createAccount ตัวเดียวกับฟอร์มสมัคร (ผังผู้บริโภค/binary/ผังผู้บริหารเหมือนเดิม)
+     * - ไม่ push ข้อความต้อนรับทาง LINE: โควต้า push มีจำกัด (300/เดือน) และข้อความมี {email} ซึ่งตอนนี้เป็นอีเมลแทนชั่วคราว
+     *
+     * @param  array{line_user_id: string, line_display_name: ?string, line_picture_url: ?string, line_access_token: string}  $lineProfile
+     * @param  \Closure(string): RedirectResponse  $fail  กลับหน้าเดิมพร้อมข้อความ error
+     */
+    protected function signUpNewLineUser(Request $request, array $lineProfile, \Closure $fail): RedirectResponse|View
+    {
+        $lineUserId = $lineProfile['line_user_id'];
+
+        $referralCode = Session::get('line_login_referral');
+        $sponsor = is_string($referralCode) && $referralCode !== ''
+            ? app(ReferralShareService::class)->sponsorFromCode($referralCode)
+            : null;
+        if ($sponsor === null && is_string($referralCode) && $referralCode !== '') {
+            Log::info('LINE one-tap signup: รหัสผู้แนะนำใช้ไม่ได้ → ใช้ผู้แนะนำตั้งต้น', ['ref' => $referralCode]);
+        }
+
+        $memberType = Session::pull('line_login_member_type');
+        $memberType = in_array($memberType, MlmMember::TYPES, true) ? $memberType : null;
+
+        $userData = [
+            'name' => Str::limit(trim((string) ($lineProfile['line_display_name'] ?? '')) ?: 'LINE User', 250, ''),
+            'email' => self::signupEmail($lineUserId),
+            'password' => Hash::make(Str::random(40)),
+        ] + RegisterController::newUserDefaults() + RegisterController::lineProfileFields($lineProfile);
+
+        $registrar = app(RegisterController::class);
+
+        try {
+            [$user, $member, $sponsor] = $registrar->createAccount($request, $userData, $lineProfile, $sponsor, $memberType);
+        } catch (\Throwable $e) {
+            // กดซ้ำ/สองแท็บพร้อมกัน → อีกคำขอสร้างบัญชีไปก่อนแล้ว (line_user_id unique) → เข้าบัญชีนั้นแทน
+            $existing = User::where('line_user_id', $lineUserId)->first();
+            if (! $existing) {
+                Log::error('LINE one-tap signup failed (rolled back)', [
+                    'line_user_id' => $lineUserId,
+                    'sponsor_id' => $sponsor?->id,
+                    'error' => Str::limit($e->getMessage(), 300),
+                ]);
+
+                return $fail('สมัครสมาชิกด้วย LINE ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+            }
+
+            return $this->finishLineSignIn($request, $existing, 'เข้าสู่ระบบด้วย LINE สำเร็จ!');
+        }
+
+        LineLoginLog::logAction($lineUserId, 'register', $user->id, [
+            'display_name' => $lineProfile['line_display_name'] ?? null,
+            'member_code' => $member->member_code,
+            'sponsor_id' => $sponsor?->id,
+            'one_tap' => true,
+        ]);
+
+        Session::forget(['line_temp_profile', 'line_login_referral', 'line_login_origin']);
+        PendingReferral::forget();
+
+        Log::info('LINE one-tap signup: สร้างบัญชีใหม่', [
+            'user_id' => $user->id,
+            'member_code' => $member->member_code,
+            'sponsor_id' => $sponsor?->id,
+            'member_type' => $member->member_type ?? null,
+        ]);
+
+        // ส่งไปเพิ่มเพื่อน LINE ตามที่มาของการสมัคร (เช่น ตลาดสด) — เหมือนฟอร์มสมัคร
+        $addFriendUrl = $registrar->getAddFriendRedirectUrl($request);
+
+        return $this->finishLineSignIn($request, $user, 'สมัครสมาชิกสำเร็จ! ยินดีต้อนรับ', $addFriendUrl, true);
+    }
+
+    /**
+     * เข้าระบบบัญชีที่เพิ่งสมัครด้วย LINE (เว็บ หรือส่งต่อเข้าแอปมือถือ)
+     *
+     * @param  string|null  $addFriendUrl  มี = พาไปเพิ่มเพื่อน LINE OA ก่อน (ตลาดสด)
+     * @param  bool  $isNewAccount  บัญชีใหม่ → แนบปุ่มเพิ่มเพื่อน LINE OA ให้หน้า home แสดง
+     */
+    protected function finishLineSignIn(Request $request, User $user, string $message, ?string $addFriendUrl = null, bool $isNewAccount = false): RedirectResponse|View
+    {
+        // 📱 มาจากแอปมือถือ → ส่ง auth code เข้าแอป ไม่ล็อกอินเว็บในเบราว์เซอร์ (เหมือนผู้ใช้เดิม)
+        $mobileToken = Session::get('line_mobile_token');
+        $mobileState = Session::get('line_mobile_state');
+        if ($mobileToken && $mobileState) {
+            Session::forget(['line_mobile_token', 'line_mobile_state', 'line_login_redirect']);
+
+            return $this->authorizeMobileApp($user, $mobileToken, $mobileState);
+        }
+
+        Auth::login($user);
+
+        // Regenerate session เพื่อป้องกัน session fixation + สร้าง CSRF token ใหม่
+        $request->session()->regenerate();
+
+        if ($addFriendUrl) {
+            Session::forget('line_login_redirect');
+
+            return redirect($addFriendUrl)->with('success', $message);
+        }
+
+        // 🔐 ปลายทางต้องเป็นหน้าในเว็บเราเท่านั้น (กัน open redirect ผ่าน ?redirect=https://เว็บอื่น)
+        $redirect = redirect(LocalRedirect::sanitize(Session::pull('line_login_redirect')) ?? route('user.home'))
+            ->with('success', $message);
+
+        // บัญชีใหม่ → หน้า home แสดงการ์ดเพิ่มเพื่อน LINE OA ของ Thaiprompt (เหมือนฟอร์มสมัคร)
+        if ($isNewAccount && ($oaAddFriendUrl = $this->lineService->getOaAddFriendUrl())) {
+            $redirect->with('line_add_friend_url', $oaAddFriendUrl);
+        }
+
+        return $redirect;
     }
 
     /**
