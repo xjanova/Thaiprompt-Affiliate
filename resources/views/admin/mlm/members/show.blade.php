@@ -70,7 +70,10 @@
 
     // ฟอร์มระดับสมาชิก (ค่าเดิมหลัง validate ไม่ผ่าน)
     $formType = old('member_type', $isBiz ? 'business' : 'consumer');
-    $mgErrors = $errors->only(['member_type', 'management_parent_code', 'management_top']);
+    // MessageBag ไม่มี only() — รวมข้อความของ 3 ช่องเอง
+    $mgErrors = collect(['member_type', 'management_parent_code', 'management_top'])
+        ->flatMap(fn ($key) => $errors->get($key))
+        ->all();
 
     $mgPageUrl = route('admin.mlm.genealogy.management', ['member' => $member->id]);
 @endphp
