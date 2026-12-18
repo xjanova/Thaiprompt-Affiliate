@@ -105,7 +105,14 @@ class MlmCommissionController extends Controller
             'reason' => 'required|string|max:500',
         ]);
 
-        $commission->reject($validated['reason']);
+        if (! $commission->reject($validated['reason'])) {
+            $message = 'ปฏิเสธไม่ได้: คอมมิชชั่นนี้อยู่ในสถานะ '.$commission->fresh()->status.' แล้ว';
+            if (! $request->expectsJson()) {
+                return back()->with('error', $message);
+            }
+
+            return response()->json(['success' => false, 'message' => $message], 409);
+        }
 
         if (! $request->expectsJson()) {
             return back()->with('success', 'ปฏิเสธคอมมิชชั่นแล้ว');
@@ -176,39 +183,22 @@ class MlmCommissionController extends Controller
             'reason' => 'nullable|string',
         ]);
 
-        $commissions = MlmCommission::whereIn('id', $validated['commission_ids'])->get();
-
         $count = 0;
-
-        foreach ($commissions as $commission) {
-            switch ($validated['action']) {
-                case 'approve':
-                    if ($commission->status === 'pending') {
-                        $commission->approve();
-                        $count++;
-                    }
-                    break;
-
-                case 'reject':
-                    if ($commission->status === 'pending') {
-                        $commission->reject($validated['reason'] ?? 'Bulk rejection');
-                        $count++;
-                    }
-                    break;
-
-                case 'pay':
-                    if ($commission->status === 'approved') {
-                        // Will be handled by payApprovedCommissions
-                        $count++;
-                    }
-                    break;
-            }
-        }
-
         $blocked = [];
+
         if ($validated['action'] === 'pay') {
             $count = $this->calculationService->payApprovedCommissions($validated['commission_ids']);
             $blocked = $this->calculationService->getLastPayoutBlocked();
+        } else {
+            // approve()/reject() เช็คสถานะซ้ำในฐานข้อมูลเอง และคืน false ถ้าแถวเปลี่ยนไปแล้ว
+            foreach (MlmCommission::whereIn('id', $validated['commission_ids'])->get() as $commission) {
+                $done = $validated['action'] === 'approve'
+                    ? $commission->approve()
+                    : ($commission->status === 'pending' && $commission->reject($validated['reason'] ?? 'Bulk rejection'));
+                if ($done) {
+                    $count++;
+                }
+            }
         }
 
         return response()->json([

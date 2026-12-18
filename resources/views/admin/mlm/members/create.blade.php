@@ -2,9 +2,9 @@
     เพิ่มสมาชิกเอง (แอดมิน) — MlmMemberController::create/store · ธีม V4 (คลาส mld-* ใน public/theme-v4/admin-mlm.css)
 
     (2026-12-18) เดิมโหลดผู้ใช้ทุกคน + สมาชิกทุกคนลง dropdown และให้เลือกแผน/ขา Binary
-    ตอนนี้: กรอกอีเมล/เบอร์/รหัส ระบบหาเอง · ใช้แผนหลักของระบบ · วางตำแหน่งตามกติกาความกว้างเหมือนสมัครเอง
-            · เลือกระดับสมาชิก (ผู้บริโภค / นักธุรกิจ) ได้ทันที · ขา Binary เฉพาะเมื่อเปิดใช้
-    ตัวแปร: $binaryEnabled, $plan (?MlmPlan), $root (?MlmMember)
+    ตอนนี้: กรอกอีเมล/เบอร์/รหัส ระบบหาเอง · ต่อสายทางเดียวกับสมัครเอง (ReferralShareService::enroll)
+            · เลือกระดับสมาชิก (ผู้บริโภค / นักธุรกิจ) ได้ทันที · ไม่เลือกขา Binary (ระบบเดิม วางเองตอนต่อสาย)
+    ตัวแปร: $plan (?MlmPlan), $root (?MlmMember)
 --}}
 @extends('layouts.admin-v4')
 
@@ -83,19 +83,6 @@
             @endif
             · ย้ายแม่ภายหลังได้ที่หน้ารายละเอียดสมาชิก
         </p>
-
-        @if($binaryEnabled)
-            <div class="mld-form mld-gap-t">
-                <div class="mld-field">
-                    <label for="mc-leg" class="mld-label">ขา Binary (ไม่บังคับ)</label>
-                    <select id="mc-leg" name="binary_position" class="mld-input">
-                        <option value="">ให้ระบบเลือกตามกลยุทธ์ที่ตั้งไว้</option>
-                        <option value="left" @selected(old('binary_position') === 'left')>ซ้าย</option>
-                        <option value="right" @selected(old('binary_position') === 'right')>ขวา</option>
-                    </select>
-                </div>
-            </div>
-        @endif
 
         <div class="tp-divider mld-gap-t"></div>
         <div class="mld-actions mld-gap-t">

@@ -20,11 +20,9 @@
         'initial' => $initial,
         'binaryOn' => $binaryOn,
         'max' => $maxCommissionPercentage,
+        'maxLevels' => $consumerLevels,
         'urls' => [
             'save' => route('admin.mlm.settings.update-placement'),
-            'rebuildStatus' => route('admin.mlm.settings.rebuild-status'),
-            'startRebuild' => route('admin.mlm.settings.start-rebuild'),
-            'cancelRebuild' => route('admin.mlm.settings.cancel-rebuild'),
         ],
     ]))">
 
@@ -73,11 +71,11 @@
                     <label class="mld-field">
                         <span class="mld-label">จ่ายลึกกี่ชั้น</span>
                         <select class="mld-input" x-model.number="s.unilevel_levels" @change="resizeLevels()" :disabled="!s.unilevel_enabled">
-                            @for($i = 1; $i <= 10; $i++)
+                            @for($i = 1; $i <= $consumerLevels; $i++)
                                 <option value="{{ $i }}">{{ $i }} ชั้น</option>
                             @endfor
                         </select>
-                        <span class="mld-hint" x-show="s.unilevel_levels > {{ $consumerLevels }}" x-cloak>ระบบจ่ายถึงชั้นที่ตั้ง แต่หน้าผังผู้บริโภคแสดงลึกสุด {{ $consumerLevels }} ชั้น</span>
+                        <span class="mld-hint">ผังผู้บริโภคจ่ายคอม PV ได้ลึกสุด {{ $consumerLevels }} ชั้น</span>
                     </label>
                     <label class="mld-field">
                         <span class="mld-label">ลูกทีมตรงสูงสุดต่อคน</span>
@@ -96,30 +94,7 @@
                     </template>
                 </div>
                 <p class="mld-muted mld-gap-t">รวมทุกชั้น <b x-text="pct(uniTotal()) + '%'"></b> × คอมต่อ PV ฿<span x-text="num(cpv())"></span> = <b x-text="pct(uniTotal() * cpv()) + '%'"></b> ของยอด PV</p>
-
-                {{-- จัดเรียงผังใหม่ --}}
-                <div class="mld-note">
-                    <i class="fas fa-sitemap"></i>
-                    <div class="mld-check__txt">
-                        <b>จัดเรียงผังผู้บริโภคใหม่</b>
-                        <span>วางทุกคนใหม่ตามผู้แนะนำจริงและความกว้างที่ตั้งไว้ — ชั้นของสมาชิกอาจเปลี่ยน คอมครั้งต่อไปจะคิดตามชั้นใหม่ · ทำงานต่อแม้ปิดหน้านี้</span>
-                        <template x-if="task && task.status === 'running'">
-                            <div class="mld-gap-t">
-                                <div class="mld-bar"><span :style="'--p:' + (task.progress_percentage || 0) + '%'"></span></div>
-                                <span x-text="'กำลังจัดเรียง ' + (task.processed_items || 0) + ' / ' + (task.total_items || 0) + ' คน' + (task.failed_items > 0 ? ' · ไม่สำเร็จ ' + task.failed_items : '')"></span>
-                            </div>
-                        </template>
-                        <span class="y" x-show="task && task.status === 'completed'" x-text="task && task.completed_at ? 'จัดเรียงเสร็จเมื่อ ' + new Date(task.completed_at).toLocaleString('th-TH') : ''"></span>
-                        <span class="n" x-show="task && task.status === 'failed'" x-text="task ? ('จัดเรียงไม่สำเร็จ' + (task.error_message ? ': ' + task.error_message : '')) : ''"></span>
-                    </div>
-                    <div class="mld-actions">
-                        <button type="button" class="tp-btn tp-btn-sm" @click="startRebuild()" :disabled="rebuildBusy || (task && task.status === 'running')">
-                            <i class="fas" :class="task && task.status === 'running' ? 'fa-spinner fa-spin' : 'fa-rotate'"></i>
-                            <span x-text="task && task.status === 'running' ? 'กำลังจัดเรียง…' : 'จัดเรียงใหม่'"></span>
-                        </button>
-                        <button type="button" class="tp-btn tp-btn-sm" x-show="task && task.status === 'running'" @click="cancelRebuild()" :disabled="rebuildBusy"><i class="fas fa-stop"></i> หยุด</button>
-                    </div>
-                </div>
+                {{-- ปุ่ม "จัดเรียงผังใหม่" ถูกถอดออก (claude/Main) — การจัดเรียงใหม่ไม่ตรงกับการวางตำแหน่งตอนสมัคร (ReferralShareService) --}}
             </div>
 
             {{-- ===== PV ===== --}}
@@ -191,16 +166,8 @@
                 </div>
             </div>
 
-            {{-- ===== อื่น ๆ ===== --}}
-            <div class="tp-card mld-card">
-                <div class="mld-h"><span><i class="fas fa-sliders"></i> อื่น ๆ</span></div>
-                <div class="mld-form">
-                    <label class="mld-field">
-                        <span class="mld-label">PV ขั้นต่ำเพื่อรับคอม</span>
-                        <input type="number" class="mld-input" x-model.number="s.min_pv_for_commission" min="0" step="10" inputmode="decimal">
-                    </label>
-                </div>
-            </div>
+            {{-- ช่อง "PV ขั้นต่ำเพื่อรับคอม" ถูกถอดออก (2026-12-18) — ไม่มี engine อ่าน min_pv_for_commission และ server ไม่บันทึกค่า
+                 ตัวกรองคนที่ได้คอมจริงคือระบบรักษายอดด้านบน --}}
 
             @if($binaryOn)
                 {{-- ===== ไบนารี — แสดงเฉพาะตอนเปิดอยู่ ให้ปิดได้ ===== --}}
@@ -287,6 +254,8 @@
             } catch (e) { levels = []; }
         }
         if (!levels.length) levels = [5, 3, 2, 1, 1];
+        // ผังผู้บริโภคจ่ายลึกสุด cfg.maxLevels ชั้น (server ตอบ 422 ถ้าส่งเกิน) — ค่าเก่าที่เกินตัดทิ้ง
+        levels = levels.slice(0, cfg.maxLevels);
 
         let strategy = init.auto_placement_strategy || init.auto_placement_type || 'balanced';
         if (strategy === 'left_to_right') strategy = 'left_first';
@@ -309,7 +278,6 @@
                 direct_referral_commission: numOr(has(init.direct_referral_bonus_percentage) ? init.direct_referral_bonus_percentage : init.direct_referral_commission, 0),
                 direct_referral_bonus_type: init.direct_referral_bonus_type === 'percentage' ? 'percentage' : 'fixed',
                 direct_referral_bonus_amount: numOr(init.direct_referral_bonus_amount, 0),
-                min_pv_for_commission: numOr(init.min_pv_for_commission, 0),
                 commission_per_pv: numOr(init.commission_per_pv, 1),
                 global_pv_rate: numOr(init.global_pv_rate, 1),
                 volume_retention_enabled: boolOr(init.volume_retention_enabled, true),
@@ -319,12 +287,6 @@
             saving: false,
             err: '',
             savedAt: '',
-            task: null,
-            rebuildBusy: false,
-            poll: null,
-
-            init() { this.checkRebuild(); },
-            destroy() { if (this.poll) clearInterval(this.poll); },
 
             // ===== คำนวณสรุป =====
             cpv() { return numOr(this.s.commission_per_pv, 0); },
@@ -343,7 +305,7 @@
             },
             barWidth() { const m = parseFloat(this.cfg.max) || 0; return m > 0 ? Math.min(100, (this.total() / m) * 100).toFixed(1) : 0; },
             resizeLevels() {
-                const n = Math.max(1, Math.min(10, parseInt(this.s.unilevel_levels) || 1));
+                const n = Math.max(1, Math.min(this.cfg.maxLevels, parseInt(this.s.unilevel_levels) || 1));
                 const next = this.levels.slice(0, n);
                 while (next.length < n) next.push(0);
                 this.levels = next;
@@ -380,73 +342,6 @@
                     this.notify('error', this.err);
                 } finally {
                     this.saving = false;
-                }
-            },
-
-            // ===== จัดเรียงผังใหม่ =====
-            async checkRebuild() {
-                try {
-                    const res = await fetch(this.cfg.urls.rebuildStatus, { headers: { 'Accept': 'application/json' } });
-                    const data = await res.json().catch(() => ({}));
-                    if (data.success && data.task) {
-                        this.task = data.task;
-                        if (this.task.status === 'running') this.startPolling();
-                    }
-                } catch (e) { /* ไม่มีงานค้าง/เครือข่ายสะดุด — ไม่ต้องแจ้ง */ }
-            },
-            startPolling() {
-                if (this.poll) clearInterval(this.poll);
-                this.poll = setInterval(async () => {
-                    try {
-                        const res = await fetch(this.cfg.urls.rebuildStatus, { headers: { 'Accept': 'application/json' } });
-                        const data = await res.json().catch(() => ({}));
-                        if (!(data.success && data.task)) return;
-                        this.task = data.task;
-                        if (this.task.status !== 'running') {
-                            clearInterval(this.poll);
-                            this.poll = null;
-                            if (this.task.status === 'completed') this.notify('success', 'จัดเรียงผังเสร็จแล้ว');
-                            if (this.task.status === 'failed') this.notify('error', 'จัดเรียงผังไม่สำเร็จ');
-                        }
-                    } catch (e) { /* ลองใหม่รอบถัดไป */ }
-                }, 2000);
-            },
-            async startRebuild() {
-                if (this.rebuildBusy) return;
-                if (!confirm('จัดเรียงผังผู้บริโภคใหม่ทั้งระบบ?\n\n• ย้ายสมาชิกไปตามผู้แนะนำจริงและความกว้างที่ตั้งไว้\n• ชั้นของสมาชิกอาจเปลี่ยน คอมครั้งต่อไปคิดตามชั้นใหม่\n• ทำงานต่อแม้ปิดหน้านี้')) return;
-                this.rebuildBusy = true;
-                try {
-                    const res = await fetch(this.cfg.urls.startRebuild, { method: 'POST', headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': this.csrf() } });
-                    const data = await res.json().catch(() => ({}));
-                    if (!data.success) throw new Error(data.error || data.message || 'เริ่มจัดเรียงไม่ได้');
-                    this.task = data.task;
-                    this.notify('success', data.message || 'เริ่มจัดเรียงผังแล้ว');
-                    this.startPolling();
-                } catch (e) {
-                    this.notify('error', (e && e.message) ? e.message : 'เริ่มจัดเรียงไม่ได้');
-                } finally {
-                    this.rebuildBusy = false;
-                }
-            },
-            async cancelRebuild() {
-                if (!this.task || this.rebuildBusy) return;
-                if (!confirm('หยุดการจัดเรียงผัง? คนที่ย้ายไปแล้วจะอยู่ตำแหน่งใหม่')) return;
-                this.rebuildBusy = true;
-                try {
-                    const res = await fetch(this.cfg.urls.cancelRebuild, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': this.csrf() },
-                        body: JSON.stringify({ task_id: this.task.id }),
-                    });
-                    const data = await res.json().catch(() => ({}));
-                    if (!data.success) throw new Error(data.error || 'หยุดไม่ได้');
-                    this.task = data.task;
-                    if (this.poll) { clearInterval(this.poll); this.poll = null; }
-                    this.notify('success', 'หยุดการจัดเรียงแล้ว');
-                } catch (e) {
-                    this.notify('error', (e && e.message) ? e.message : 'หยุดไม่ได้');
-                } finally {
-                    this.rebuildBusy = false;
                 }
             },
         };

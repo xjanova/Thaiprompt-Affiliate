@@ -365,7 +365,7 @@
         <div x-show="tab === 'mg'" x-cloak role="tabpanel" aria-label="ผังผู้บริหาร (GP)">
             <p class="mld-note" role="note">
                 <i class="fas fa-circle-info"></i>
-                <span><b>ผังผู้บริหาร</b> คิดจากค่า GP ของออเดอร์ที่ส่งสำเร็จ ลึก {{ $maxLevels }} ชั้น ตามผู้แนะนำตัวจริง</span>
+                <span><b>ผังผู้บริหาร</b> คิดจากค่า GP ของออเดอร์ที่ส่งสำเร็จ ลึก {{ $maxLevels }} ชั้น ไล่ตามแม่ในผังผู้บริหาร</span>
                 <span class="y"><i class="fas fa-check"></i> นับเฉพาะนักธุรกิจ</span>
                 <span class="n"><i class="fas fa-xmark"></i> ไม่นับคะแนน PV · ไม่ต้องรักษายอด</span>
             </p>

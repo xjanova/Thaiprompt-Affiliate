@@ -1,6 +1,6 @@
 {{--
     การเลื่อนยศ — ธีม V4 (2026-12-18 ยกจาก v3)
-    ข้อมูล: RankController::promotions ส่ง $promotions (กรอง ?status= ได้) · $stats นับทั้งตาราง · $status ที่เลือก
+    ข้อมูล: RankController::promotions ส่ง $promotions (กรอง ?status= ได้) · $statusCounts นับทั้งตาราง · $status ที่เลือก
     อนุมัติ  POST admin.ranks.promotions.approve · ปฏิเสธ POST admin.ranks.promotions.reject (ช่อง reason)
     สิ่งที่เปลี่ยน:
       - สถิติเดิมนับจากหน้าปัจจุบัน 20 แถว → ตอนนี้นับทั้งตาราง (controller)
@@ -33,8 +33,8 @@
     ];
     $thDate = fn ($d, string $fmt = 'j M y H:i') => $d ? \Illuminate\Support\Carbon::parse($d)->locale('th')->translatedFormat($fmt) : '-';
     $initial = fn (?string $name) => mb_strtoupper(mb_substr(trim((string) $name) ?: '?', 0, 1));
-    $count = fn (string $key) => (int) ($stats[$key] ?? 0);
-    $total = (int) $stats->sum();
+    $count = fn (string $key) => (int) ($statusCounts[$key] ?? 0);
+    $total = (int) $statusCounts->sum();
 @endphp
 
 @section('content')

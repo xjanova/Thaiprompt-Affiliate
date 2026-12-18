@@ -14,11 +14,9 @@ use App\Services\GpSplitService;
 use App\Services\ManagementTreeService;
 use App\Services\MlmCalculationService;
 use App\Services\MlmGenealogyService;
-use App\Services\MlmUnilevelService;
+use App\Services\ReferralShareService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Validation\ValidationException;
 
 class MlmMemberController extends Controller
 {
@@ -59,9 +57,12 @@ class MlmMemberController extends Controller
             });
         }
 
+        // นับ "ใช้งาน" จากผลค้นหาทั้งหมด (เดิมนับเฉพาะ 50 แถวในหน้าที่เปิดอยู่)
+        $activeCount = (clone $query)->reorder()->where('status', 'active')->count();
+
         $members = $query->paginate(50)->withQueryString();
 
-        return view('admin.mlm.members.index', compact('members'));
+        return view('admin.mlm.members.index', compact('members', 'activeCount'));
     }
 
     /**
@@ -74,14 +75,18 @@ class MlmMemberController extends Controller
      */
     public function show(MlmMember $member, ManagementTreeService $tree, ConsumerTreeReadService $consumer, GpSplitService $gp)
     {
+        // บัญชีที่ลบแล้ว (AccountDeletionService soft-delete users แต่เก็บแถว mlm_members ไว้)
+        // ต้องยังเปิดหน้าได้ — โหลด user แบบ withTrashed ทุกจุดที่หน้านี้อ่านชื่อ
+        $withTrashedUser = fn ($q) => $q->withTrashed();
         $member->load([
-            'user',
-            'unilevelSponsor.user',
-            'originalSponsor.user',
-            'binaryParent.user',
+            'user' => $withTrashedUser,
+            'unilevelSponsor.user' => $withTrashedUser,
+            'originalSponsor.user' => $withTrashedUser,
+            'binaryParent.user' => $withTrashedUser,
             'commissions' => function ($query) {
                 $query->with('fromMember.user:id,name')->orderBy('created_at', 'desc')->limit(20);
             },
+            'commissions.fromMember.user' => $withTrashedUser,
             'pvTransactions' => function ($query) {
                 $query->orderBy('created_at', 'desc')->limit(20);
             },
@@ -92,7 +97,11 @@ class MlmMemberController extends Controller
 
         // ผังผู้บริโภค: จำนวนคนต่อชั้น 1..5 (ทีมเดียวกับที่ใช้จ่ายคอม PV)
         $consumerLevels = array_map('count', $consumer->downlineLevels($member));
+        $consumerTeamTotal = array_sum($consumerLevels);
+        // ลูกในผังชั้น 1 (ตำแหน่งที่วาง — อาจเป็นคนที่ล้นมาจากสายบน)
         $directStats = $consumer->directStats($member);
+        // แนะนำตรง = คนที่สมัครด้วยรหัสของสมาชิกนี้ (ผู้แนะนำจริง original_sponsor_id) — นับจากผังจริง ไม่ใช้ตัวนับที่เก็บไว้
+        $directReferrals = MlmMember::where('original_sponsor_id', $member->id)->count();
         // คอม PV จากตาราง mlm_commissions ตรง ๆ (ไม่ใช้ total_earnings ที่ไม่บอกว่ารวมอะไร) — จ่ายแล้ว / รอจ่าย
         $pvCommission = $member->commissions()
             ->selectRaw("SUM(CASE WHEN status = 'paid' THEN commission_amount ELSE 0 END) as paid")
@@ -102,12 +111,13 @@ class MlmMemberController extends Controller
         $pvCommission = ['paid' => round((float) ($pvCommission->paid ?? 0), 2), 'waiting' => round((float) ($pvCommission->waiting ?? 0), 2)];
 
         // ผังผู้บริหาร: แม่ + ลูกตรงนักธุรกิจ + จำนวนต่อชั้น 1..20 + ค่าบริหารสายงาน (ManagementTreeService::summaryFor)
-        $managementParent = $member->management_sponsor_id
-            ? MlmMember::with('user:id,name')->find($member->management_sponsor_id)
+        // แม่ = ผู้รับค่าบริหารชั้น 1 ตามกติกาเดียวกับตอนแบ่งค่า GP (uplineChain ข้ามแถวที่ถูกลบ/ไม่ใช่นักธุรกิจ — จาก PR #2783)
+        // uplineChain คืนแถวแบบเลือกคอลัมน์บางส่วน → โหลดแถวเต็มอีกครั้งสำหรับแสดงผล
+        $firstUpline = $member->isBusiness() ? ($tree->uplineChain($member, 1)[1] ?? null) : null;
+        $managementParent = $firstUpline
+            ? MlmMember::with(['user' => $withTrashedUser])->find($firstUpline->id)
             : null;
-        $managementChildrenCount = $member->isBusiness()
-            ? $member->managementChildren()->where('member_type', MlmMember::TYPE_BUSINESS)->count()
-            : 0;
+        $managementChildrenCount = $member->isBusiness() ? $this->businessChildrenCount($member) : 0;
         $management = $tree->summaryFor($member);
 
         // ผู้บริโภค: นักธุรกิจที่ระบบจะต่อให้ถ้าเลื่อนเป็นนักธุรกิจโดยเว้นรหัสว่าง (คนแรกบนสายผู้แนะนำตัวจริง)
@@ -132,13 +142,22 @@ class MlmMemberController extends Controller
             ->pluck('total', 'role')
             ->map(fn ($v) => round((float) $v, 2))
             ->all();
+        // รายได้จาก GP ทุกบทบาท (ผังผู้บริหาร + CEO + คีย์แมน) — คนละก้อนกับคอม PV (total_earnings)
+        $gpIncome = $member->user_id
+            ? round((float) GpSplitPayout::where('user_id', $member->user_id)
+                ->where('status', GpSplitPayout::STATUS_PAID)
+                ->sum('amount'), 2)
+            : 0.0;
 
         return view('admin.mlm.members.show', [
             'member' => $member,
             'retentionStatus' => $retentionStatus,
             'binaryEnabled' => $binaryEnabled,
             'consumerLevels' => $consumerLevels,
+            'consumerTeamTotal' => $consumerTeamTotal,
             'directStats' => $directStats,
+            'directReferrals' => $directReferrals,
+            'gpIncome' => $gpIncome,
             'pvCommission' => $pvCommission,
             'managementParent' => $managementParent,
             'managementChildrenCount' => $managementChildrenCount,
@@ -149,6 +168,43 @@ class MlmMemberController extends Controller
             'gpByRole' => $gpByRole,
             'maxLevels' => GpSplitService::MAX_LEVELS,
         ]);
+    }
+
+    /**
+     * จำนวนลูกตรงในผังผู้บริหาร (ชั้น 1 ใต้สมาชิก) — กติกาเดียวกับ ManagementTreeService::levelIds ชั้น 1
+     *
+     * แถวที่ถูกลบ (soft delete) / ไม่ใช่นักธุรกิจ ใต้สมาชิกนี้ = "ทะลุผ่าน" ไม่นับชั้น → ลูกนักธุรกิจของแถวนั้นนับเป็นชั้น 1
+     * (เมธอดใน service เป็น private จึงคิดซ้ำตรงนี้ — อ่านอย่างเดียว · จาก PR #2783)
+     */
+    private function businessChildrenCount(MlmMember $member): int
+    {
+        $seen = [(int) $member->id => true];
+        $scan = [(int) $member->id];
+        $count = 0;
+
+        for ($hop = 0; $scan !== [] && $hop < ManagementTreeService::MAX_LEVELS; $hop++) {
+            $through = [];
+            foreach (array_chunk($scan, 1000) as $chunk) {
+                $rows = MlmMember::withTrashed()
+                    ->whereIn('management_sponsor_id', $chunk)
+                    ->get(['id', 'member_type', 'deleted_at']);
+                foreach ($rows as $row) {
+                    $id = (int) $row->id;
+                    if (isset($seen[$id])) {
+                        continue;
+                    }
+                    $seen[$id] = true;
+                    if (! $row->trashed() && $row->member_type === MlmMember::TYPE_BUSINESS) {
+                        $count++;
+                    } else {
+                        $through[] = $id;
+                    }
+                }
+            }
+            $scan = $through;
+        }
+
+        return $count;
     }
 
     /**
@@ -200,38 +256,36 @@ class MlmMemberController extends Controller
      * ฟอร์มเพิ่มสมาชิกเอง (2026-12-18)
      *
      * เดิมโหลดผู้ใช้ทุกคน + สมาชิกทุกคนลง dropdown (ข้อมูลจริงหลักหมื่น = หน้าค้าง) และให้เลือกแผน/ขา Binary
-     * ตอนนี้: กรอกอีเมล/เบอร์/รหัส แล้วระบบหาเอง · แผนใช้แผนหลักของระบบ · ขา Binary เฉพาะเมื่อเปิดใช้
+     * ตอนนี้: กรอกอีเมล/เบอร์/รหัส แล้วระบบหาเอง · แผนใช้แผนหลักของระบบ · ไม่เลือกขา Binary (ระบบเดิม วางเองตอนต่อสาย)
      */
     public function create(ManagementTreeService $tree)
     {
         return view('admin.mlm.members.create', [
-            'binaryEnabled' => filter_var(MlmGlobalSetting::get('binary_enabled', false), FILTER_VALIDATE_BOOLEAN),
             'plan' => $this->defaultPlan(),
             'root' => $tree->rootMember()?->loadMissing('user:id,name'),
         ]);
     }
 
     /**
-     * เพิ่มสมาชิกเอง — วางตำแหน่งในผังผู้บริโภคตามกติกาความกว้างเดียวกับตอนสมัครเอง (MlmUnilevelService)
-     * แล้วเลือกได้ว่าเป็นผู้บริโภค หรือเลื่อนเป็นนักธุรกิจทันที (ManagementTreeService::setType — หาแม่ตามสายผู้แนะนำ)
+     * เพิ่มสมาชิกเอง — ต่อสายแบบเดียวกับการสมัครเอง (ReferralShareService::enroll: กติกาความกว้าง/ล้นผัง,
+     * จดผู้ชวน, กันกดซ้ำด้วย lock ต่อผู้ใช้) แล้วเลือกได้ว่าเป็นผู้บริโภค หรือเลื่อนเป็นนักธุรกิจทันที
+     * (ManagementTreeService::setType — หาแม่ตามสายผู้แนะนำ)
      */
-    public function store(Request $request, ManagementTreeService $tree)
+    public function store(Request $request, ManagementTreeService $tree, ReferralShareService $referrals)
     {
-        $binaryEnabled = filter_var(MlmGlobalSetting::get('binary_enabled', false), FILTER_VALIDATE_BOOLEAN);
         $validated = $request->validate([
             'user_ref' => ['required', 'string', 'max:191'],
             'sponsor_code' => ['required', 'string', 'max:64'],
-            'member_type' => ['required', 'in:'.implode(',', MlmMember::TYPES)],
-            'binary_position' => ['nullable', 'in:left,right'],
+            // ไม่ส่งมา = ผู้บริโภค (ค่าเริ่มต้นของทุกคน)
+            'member_type' => ['nullable', 'in:'.implode(',', MlmMember::TYPES)],
         ], [
             'user_ref.required' => 'กรุณากรอกอีเมล เบอร์โทร หรือรหัสผู้ใช้ของคนที่จะเพิ่ม',
             'user_ref.max' => 'ข้อมูลผู้ใช้ยาวเกินไป',
             'sponsor_code.required' => 'กรุณากรอกรหัสผู้แนะนำ',
             'sponsor_code.max' => 'รหัสผู้แนะนำยาวเกินไป',
-            'member_type.required' => 'กรุณาเลือกระดับสมาชิก',
             'member_type.in' => 'ระดับสมาชิกไม่ถูกต้อง',
-            'binary_position.in' => 'ขา Binary ต้องเป็นซ้ายหรือขวา',
         ]);
+        $validated['member_type'] ??= MlmMember::TYPE_CONSUMER;
 
         $user = $this->findUserByRef($validated['user_ref']);
         if (! $user) {
@@ -242,7 +296,7 @@ class MlmMemberController extends Controller
         if (! $sponsor) {
             return back()->withErrors(['sponsor_code' => 'ไม่พบผู้แนะนำรหัสนี้ในระบบ'])->withInput();
         }
-        if ($sponsor->status === 'suspended') {
+        if (! $sponsor->canSponsorNewMembers()) {
             return back()->withErrors(['sponsor_code' => 'ผู้แนะนำรหัสนี้ถูกระงับอยู่ เลือกผู้แนะนำคนอื่น'])->withInput();
         }
         if ((int) $sponsor->user_id === (int) $user->id) {
@@ -254,50 +308,36 @@ class MlmMemberController extends Controller
             return back()->withErrors(['sponsor_code' => 'ยังไม่มีแผนคอมมิชชันในระบบ — ตั้งค่า MLM ก่อนเพิ่มสมาชิก'])->withInput();
         }
 
-        // ตำแหน่งในผังผู้บริโภค: ล้นลงตามความกว้างที่ตั้งไว้ (เหมือนสมัครเอง) · หาไม่เจอ = ใต้ผู้แนะนำตรง
-        try {
-            $placement = (new MlmUnilevelService)->findUnilevelPlacement($sponsor);
-        } catch (\Throwable $e) {
-            Log::warning('Admin: หาตำแหน่งผังผู้บริโภคไม่สำเร็จ ใช้ใต้ผู้แนะนำตรง', ['sponsor_id' => $sponsor->id, 'error' => $e->getMessage()]);
-            $placement = null;
+        // รวมแถวที่ถูกลบ — ผู้ใช้หนึ่งคนมีแถวสมาชิกได้แถวเดียว (จาก PR #2783)
+        $existing = MlmMember::withTrashed()->where('user_id', $user->id)->first(['id', 'member_code', 'deleted_at']);
+        if ($existing) {
+            return back()->withErrors(['user_ref' => $existing->trashed()
+                ? 'ผู้ใช้นี้เคยเป็นสมาชิกสายงาน (รหัส '.$existing->member_code.') และแถวถูกลบไว้ — เพิ่มใหม่ไม่ได้'
+                : 'ผู้ใช้นี้เป็นสมาชิกสายงานอยู่แล้ว (รหัส '.$existing->member_code.')'])->withInput();
         }
-        $placementSponsorId = (int) ($placement['sponsor_id'] ?? $sponsor->id);
 
-        try {
-            $member = DB::transaction(function () use ($user, $sponsor, $plan, $placementSponsorId, $validated, $binaryEnabled, $tree) {
-                // ล็อกแถวผู้ใช้ กันกดบันทึกซ้ำ/สองแท็บแล้วได้สมาชิกสองแถว
-                User::whereKey($user->id)->lockForUpdate()->first();
-                $existing = MlmMember::where('user_id', $user->id)->first(['id', 'member_code']);
-                if ($existing) {
-                    throw ValidationException::withMessages(['user_ref' => 'ผู้ใช้นี้เป็นสมาชิกสายงานอยู่แล้ว (รหัส '.$existing->member_code.')']);
-                }
-
-                $member = $this->genealogyService->registerMember(
-                    $user,
-                    $plan->id,
-                    $placementSponsorId,
-                    $sponsor->id,
-                    $binaryEnabled ? ($validated['binary_position'] ?? null) : null,
-                    (int) $sponsor->id
-                );
-
-                // ผู้ชวนที่ users.sponsor_id (ReferralShareService ใช้ซ่อมสาย) — ไม่ทับของเดิม
-                if (! $user->sponsor_id && $sponsor->user_id) {
-                    $user->forceFill(['sponsor_id' => $sponsor->user_id])->save();
-                }
-
-                if ($validated['member_type'] === MlmMember::TYPE_BUSINESS) {
-                    $member = $tree->setType($member, MlmMember::TYPE_BUSINESS);
-                }
-
-                return $member;
-            });
-        } catch (ValidationException $e) {
-            throw $e;
-        } catch (\Throwable $e) {
-            Log::error('Admin: เพิ่มสมาชิกไม่สำเร็จ', ['user_id' => $user->id, 'sponsor_id' => $sponsor->id, 'error' => $e->getMessage()]);
-
+        // ต่อสายทางเดียวกับการสมัครเอง — enroll คืนแถวเดิมถ้ามีคนเพิ่มคนนี้ไปพร้อมกัน (ไม่สร้างซ้ำ)
+        $member = $referrals->enroll($user, $sponsor);
+        if (! $member) {
             return back()->withErrors(['user_ref' => 'เพิ่มสมาชิกไม่สำเร็จ กรุณาลองใหม่ (ระบบบันทึกสาเหตุไว้แล้ว)'])->withInput();
+        }
+        if ((int) $member->original_sponsor_id !== (int) $sponsor->id) {
+            // อีกแท็บ/อีกช่องทางเพิ่มคนนี้ไปก่อนแล้ว (คนละผู้แนะนำ) — ไม่แตะแถวนั้น
+            return redirect()
+                ->route('admin.mlm.members.show', $member)
+                ->with('error', 'ผู้ใช้นี้ถูกเพิ่มเข้าสายงานไปแล้วจากอีกช่องทาง (รหัส '.$member->member_code.') — ไม่ได้เปลี่ยนผู้แนะนำ');
+        }
+        $placementSponsorId = (int) $member->unilevel_sponsor_id;
+
+        $typeFailed = false;
+        if ($validated['member_type'] === MlmMember::TYPE_BUSINESS && ! $member->isBusiness()) {
+            try {
+                $member = $tree->setType($member, MlmMember::TYPE_BUSINESS);
+            } catch (\Throwable $e) {
+                // สมาชิกถูกเพิ่มแล้ว แค่ยังเป็นผู้บริโภค — แจ้งให้ตั้งที่หน้ารายละเอียด ไม่ย้อนการเพิ่ม
+                Log::error('Admin: เพิ่มสมาชิกแล้วแต่เลื่อนเป็นนักธุรกิจไม่สำเร็จ', ['member_id' => $member->id, 'error' => $e->getMessage()]);
+                $typeFailed = true;
+            }
         }
 
         Log::info('Admin: เพิ่มสมาชิกสายงาน', [
@@ -308,11 +348,15 @@ class MlmMemberController extends Controller
             'member_type' => $member->member_type,
         ]);
 
+        $message = 'เพิ่มสมาชิกแล้ว — รหัส '.$member->member_code
+            .($placementSponsorId !== (int) $sponsor->id ? ' (ผังเต็ม จึงวางไว้ใต้สายของผู้แนะนำตามกติกาความกว้าง)' : '')
+            .($member->isBusiness() ? ' · เป็นนักธุรกิจในผังผู้บริหารแล้ว' : '');
+
         return redirect()
             ->route('admin.mlm.members.show', $member)
-            ->with('success', 'เพิ่มสมาชิกแล้ว — รหัส '.$member->member_code
-                .($placementSponsorId !== (int) $sponsor->id ? ' (ผังเต็ม จึงวางไว้ใต้สายของผู้แนะนำตามกติกาความกว้าง)' : '')
-                .($member->isBusiness() ? ' · เป็นนักธุรกิจในผังผู้บริหารแล้ว' : ''));
+            ->with($typeFailed ? 'error' : 'success', $typeFailed
+                ? $message.' แต่เลื่อนเป็นนักธุรกิจไม่สำเร็จ — ตั้งระดับสมาชิกได้ที่หน้านี้'
+                : $message);
     }
 
     /**
@@ -320,7 +364,20 @@ class MlmMemberController extends Controller
      */
     private function defaultPlan(): ?MlmPlan
     {
-        return MlmPlan::where('is_default', true)->first() ?? MlmPlan::orderBy('id')->first();
+        // ลำดับเดียวกับ FortuneAffiliateService::enrollUserUnderSponsor (ตัวที่สร้างสมาชิกจริง)
+        return MlmPlan::where('is_default', true)->first()
+            ?? MlmPlan::where('is_active', true)->orderBy('id')->first()
+            ?? MlmPlan::orderBy('id')->first();
+    }
+
+    /**
+     * ชนิดผังที่ขอผ่าน API — Binary เป็นระบบเดิม ให้เฉพาะตอนเปิด binary_enabled (ค่าอื่น = ผังผู้บริโภค)
+     */
+    private function requestedTreeType(Request $request): string
+    {
+        $binaryEnabled = filter_var(MlmGlobalSetting::get('binary_enabled', false), FILTER_VALIDATE_BOOLEAN);
+
+        return $binaryEnabled && $request->get('type') === 'binary' ? 'binary' : 'unilevel';
     }
 
     /**
@@ -374,15 +431,14 @@ class MlmMemberController extends Controller
     /**
      * ผังผู้บริโภค (PV) ของสมาชิกคนเดียว — ผังผู้บริหารของคนนี้ดูที่ admin.mlm.genealogy.management?member=
      *
-     * (2026-12-18) Binary เปิดได้เฉพาะเมื่อตั้ง binary_enabled · ความลึก 3/5/7/10 เท่านั้น
+     * (2026-12-18) Binary เปิดได้เฉพาะเมื่อตั้ง binary_enabled · ความลึก 1–10 ชั้น
      */
-    public function genealogy(MlmMember $member, Request $request)
+    public function genealogy(MlmMember $member, Request $request, ConsumerTreeReadService $consumer)
     {
         $binaryEnabled = filter_var(MlmGlobalSetting::get('binary_enabled', false), FILTER_VALIDATE_BOOLEAN);
         $treeType = $binaryEnabled && $request->get('type') === 'binary' ? 'binary' : 'unilevel';
-        // ความลึกที่เลือกได้ (cap 10 กัน recursion หนักเกิน)
-        $maxDepth = (int) $request->get('depth', 5);
-        $maxDepth = in_array($maxDepth, [3, 5, 7, 10], true) ? $maxDepth : 5;
+        // ความลึก 1–10 (cap 10 กัน recursion หนักเกิน · ค่าแปลกๆ ใน URL ถูกแปลงเป็นตัวเลขก่อน)
+        $maxDepth = max(1, min((int) $request->get('depth', 5), 10));
 
         try {
             $treeData = $this->genealogyService->getTreeData($member, $treeType, $maxDepth);
@@ -391,14 +447,21 @@ class MlmMemberController extends Controller
             $treeData = null;
         }
 
-        $member->loadMissing('user:id,name');
+        // บัญชีที่ลบแล้วยังเปิดผังได้ (ชื่อจาก users แบบ withTrashed)
+        $member->load(['user' => fn ($q) => $q->withTrashed()]);
 
-        return view('admin.mlm.members.genealogy', compact('member', 'treeData', 'treeType', 'maxDepth', 'binaryEnabled'));
+        // ตัวนับทีมจากผังจริง ไม่ใช้ total_direct_referrals / total_team_members ที่อาจค้าง (จาก PR #2783)
+        $directReferrals = MlmMember::where('original_sponsor_id', $member->id)->count();
+        $consumerTeamTotal = array_sum(array_map('count', $consumer->downlineLevels($member)));
+
+        return view('admin.mlm.members.genealogy', compact(
+            'member', 'treeData', 'treeType', 'maxDepth', 'binaryEnabled', 'directReferrals', 'consumerTeamTotal'
+        ));
     }
 
     public function getTreeData(MlmMember $member, Request $request)
     {
-        $treeType = $request->get('type', 'unilevel');
+        $treeType = $this->requestedTreeType($request);
         // cap depth ที่ 10 กัน recursion หนักเกิน (เดิมรับค่า depth โดยไม่จำกัด)
         $maxDepth = min((int) $request->get('depth', 5), 10);
 
@@ -438,7 +501,7 @@ class MlmMemberController extends Controller
      */
     public function getBloodlineData(MlmMember $member, Request $request)
     {
-        $treeType = $request->get('type', 'unilevel');
+        $treeType = $this->requestedTreeType($request);
 
         $bloodlineData = $this->genealogyService->getBloodlineData($member, $treeType);
 

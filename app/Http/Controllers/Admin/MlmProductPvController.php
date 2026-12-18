@@ -7,24 +7,17 @@ use App\Models\MlmGlobalSetting;
 use App\Models\MlmPlan;
 use App\Models\MlmProductPv;
 use App\Models\Product;
-use App\Services\MlmPvService;
 use Illuminate\Http\Request;
 
 class MlmProductPvController extends Controller
 {
-    protected $pvService;
-
-    public function __construct()
-    {
-        $this->pvService = new MlmPvService;
-    }
-
     /**
      * รายการ PV สินค้า — ระบบใช้แผนเดียว จึงไม่มีตัวกรองแผนแล้ว
+     * สินค้าที่ถูกลบไปแล้วไม่แสดง (whereHas — จาก PR #2781)
      */
     public function index(Request $request)
     {
-        $query = MlmProductPv::with(['product:id,name,sku,price', 'product.images'])->latest('id');
+        $query = MlmProductPv::with(['product:id,name,sku,price', 'product.images'])->whereHas('product')->latest('id');
 
         // ใช้ filled() — เดิม has() ทำให้กดค้นหาด้วยช่องว่างแล้วได้ where = null → ไม่เจออะไรเลย
         if ($request->filled('search')) {
@@ -201,103 +194,5 @@ class MlmProductPvController extends Controller
             ?: (int) MlmPlan::where('is_active', true)->value('id');
 
         return $id > 0 ? $id : null;
-    }
-
-    public function preview(Product $product, Request $request)
-    {
-        $planId = $request->get('plan_id');
-        $quantity = $request->get('quantity', 1);
-
-        $plan = MlmPlan::findOrFail($planId);
-
-        $preview = $this->pvService->calculateProductCommissionPreview($product, $plan, $quantity);
-
-        return response()->json([
-            'success' => true,
-            'preview' => $preview,
-        ]);
-    }
-
-    public function bulkCreate(Request $request)
-    {
-        $validated = $request->validate([
-            'mlm_plan_id' => 'required|exists:mlm_plans,id',
-            'product_ids' => 'required|array',
-            'product_ids.*' => 'exists:products,id',
-            'use_price_as_pv' => 'boolean',
-            'pv_multiplier' => 'nullable|numeric|min:0',
-        ]);
-
-        $plan = MlmPlan::findOrFail($validated['mlm_plan_id']);
-        $count = 0;
-
-        foreach ($validated['product_ids'] as $productId) {
-            $product = Product::find($productId);
-
-            // Skip if already configured
-            if (MlmProductPv::where('product_id', $productId)->where('mlm_plan_id', $plan->id)->exists()) {
-                continue;
-            }
-
-            $pvValue = $validated['use_price_as_pv']
-                ? $product->price * ($validated['pv_multiplier'] ?? 1)
-                : 0;
-
-            MlmProductPv::create([
-                'product_id' => $productId,
-                'mlm_plan_id' => $plan->id,
-                'pv_value' => $pvValue,
-                'use_global_rate' => true,
-                'show_pv_on_product_page' => true,
-                'show_commission_preview' => true,
-            ]);
-
-            $count++;
-        }
-
-        return response()->json([
-            'success' => true,
-            'message' => "{$count} products configured",
-            'count' => $count,
-        ]);
-    }
-
-    public function bulkUpdate(Request $request)
-    {
-        $validated = $request->validate([
-            'product_pv_ids' => 'required|array',
-            'product_pv_ids.*' => 'exists:mlm_product_pv,id',
-            'action' => 'required|in:toggle_display,update_multiplier,delete',
-            'multiplier' => 'nullable|numeric|min:0',
-        ]);
-
-        $productPvs = MlmProductPv::whereIn('id', $validated['product_pv_ids'])->get();
-
-        foreach ($productPvs as $productPv) {
-            switch ($validated['action']) {
-                case 'toggle_display':
-                    $productPv->update([
-                        'show_pv_on_product_page' => ! $productPv->show_pv_on_product_page,
-                    ]);
-                    break;
-
-                case 'update_multiplier':
-                    if (isset($validated['multiplier'])) {
-                        $productPv->update([
-                            'pv_value' => $productPv->product->price * $validated['multiplier'],
-                        ]);
-                    }
-                    break;
-
-                case 'delete':
-                    $productPv->delete();
-                    break;
-            }
-        }
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Bulk action completed',
-        ]);
     }
 }

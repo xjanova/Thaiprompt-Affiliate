@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * ส่วนแบ่งค่า GP ของออเดอร์ 1 ก้อน (GpSplitService)
  *
  * @property int $id
- * @property int $order_id
+ * @property int|null $order_id null = ออเดอร์ถูกลบไปแล้ว (ประวัติยังอยู่)
  * @property string $role platform | ceo | keyman | management | central
  * @property int $level ชั้นของผังบริหารสายงาน (role = management)
  * @property int|null $user_id ผู้รับเงิน (null = แพลตฟอร์ม/กระเป๋ากลาง)
@@ -89,7 +89,7 @@ class GpSplitPayout extends Model
         return match ($this->role) {
             self::ROLE_PLATFORM => 'แพลตฟอร์ม',
             self::ROLE_CEO => 'CEO',
-            self::ROLE_KEYMAN => 'ฝ่ายบริหาร/คีย์แมน',
+            self::ROLE_KEYMAN => 'คีย์แมน (ฝ่ายบริหาร)',
             self::ROLE_MANAGEMENT => 'ค่าบริหารสายงาน ชั้น '.$this->level,
             self::ROLE_CENTRAL => 'กระเป๋ากลาง (ไม่มีผู้รับ)',
             default => $this->role,

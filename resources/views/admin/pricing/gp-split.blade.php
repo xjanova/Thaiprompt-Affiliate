@@ -7,7 +7,8 @@
                        แถว = {id, name, email, phone, member_code, member_type, blocked} · หาไม่เจอ = {id, found: false}
       $totals          ยอดที่แบ่งแล้วต่อบทบาท [role => {total, orders}]
       $centralBalance  ยอดในกระเป๋ากลาง
-      $recent          ส่วนแบ่งล่าสุด (paginate)
+      $recent          ส่วนแบ่งล่าสุด (paginate) · ดูทั้งหมด/กรอง/CSV ที่ admin.pricing.gp-split.payouts
+      $stuckOrders     ออเดอร์ที่ cron แบ่งไม่สำเร็จ (gp_split_attempts) [{order_id, order_number, attempts, last_error, last_attempt_at, next_attempt_at}]
       $configErrors    ข้อผิดพลาดของค่าตั้งปัจจุบัน
       $maxLevels       จำนวนชั้นสูงสุดของผังบริหารสายงาน
 --}}
@@ -28,7 +29,7 @@
     $roleLabels = [
         'platform' => 'แพลตฟอร์ม',
         'ceo' => 'CEO',
-        'keyman' => 'ฝ่ายบริหาร/คีย์แมน',
+        'keyman' => 'คีย์แมน (ฝ่ายบริหาร)',
         'management' => 'ค่าบริหารสายงาน',
         'central' => 'กระเป๋ากลาง',
     ];
@@ -92,7 +93,7 @@
             </label>
 
             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:14px;">
-                @foreach(['platform_percent' => 'แพลตฟอร์ม', 'ceo_percent' => 'CEO', 'keymen_percent' => 'ฝ่ายบริหาร/คีย์แมน', 'management_percent' => 'ค่าบริหารสายงาน'] as $field => $label)
+                @foreach(['platform_percent' => 'แพลตฟอร์ม', 'ceo_percent' => 'CEO', 'keymen_percent' => 'คีย์แมน (ฝ่ายบริหาร)', 'management_percent' => 'ค่าบริหารสายงาน'] as $field => $label)
                     <div>
                         <label for="gs-{{ $field }}" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">{{ $label }} (%)</label>
                         <input id="gs-{{ $field }}" type="number" step="0.01" min="0" max="100" name="{{ $field }}" class="tp-input"
@@ -117,7 +118,7 @@
             <input type="hidden" name="keymen_user_ids" value="{{ implode(', ', array_column($pickerInit['keymen'], 'id')) }}" :value="keymenIdsText()">
 
             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:18px;">
-                @foreach(['ceo' => 'CEO (1 คน)', 'keymen' => 'ฝ่ายบริหาร/คีย์แมน (หลายคน · แบ่งเท่ากัน)'] as $kind => $label)
+                @foreach(['ceo' => 'CEO (1 คน)', 'keymen' => 'คีย์แมน (ฝ่ายบริหาร) — หลายคน · แบ่งเท่ากัน'] as $kind => $label)
                     <div style="min-width:0;">
                         <label for="gs-{{ $kind }}-q" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">{{ $label }}</label>
 
@@ -163,7 +164,7 @@
                                    @keydown.enter.prevent="search.{{ $kind }}.run()"
                                    @keydown.escape="search.{{ $kind }}.close()"
                                    @focus="search.{{ $kind }}.reopen()"
-                                   placeholder="{{ $kind === 'ceo' ? 'ค้นหาเพื่อเลือก CEO' : 'ค้นหาเพื่อเพิ่มฝ่ายบริหาร' }}"
+                                   placeholder="{{ $kind === 'ceo' ? 'ค้นหาเพื่อเลือก CEO' : 'ค้นหาเพื่อเพิ่มคีย์แมน' }}"
                                    style="width:100%; min-height:44px;">
 
                             <div x-show="search.{{ $kind }}.open" x-cloak style="margin-top:6px;">
@@ -197,7 +198,7 @@
 
             <div x-show="ceoAlsoKeyman()" x-cloak style="margin-top:12px; font-size:12.5px; color:var(--tp-warn, #d99a2b);">
                 <i class="fas fa-circle-exclamation"></i>
-                <span x-text="'#' + (ceo ? ceo.id : '') + ' เป็นทั้ง CEO และฝ่ายบริหาร — จะได้รับทั้งสองส่วน (บันทึกได้ ถ้าตั้งใจ)'"></span>
+                <span x-text="'#' + (ceo ? ceo.id : '') + ' เป็นทั้ง CEO และคีย์แมน — จะได้รับทั้งสองส่วน (บันทึกได้ ถ้าตั้งใจ)'"></span>
             </div>
 
             <div style="margin-top:14px;">
@@ -221,14 +222,24 @@
             <div style="font-size:12px; color:var(--ink2); margin-bottom:14px;">
                 ไล่ผังผู้บริหาร (เฉพาะสมาชิกนักธุรกิจ) เหนือผู้ซื้อขึ้นไปทีละชั้น ไม่เกิน {{ $maxLevels }} ชั้น · ผู้ซื้อเป็นผู้บริโภค → ชั้น 1 = นักธุรกิจคนแรกบนสายผู้แนะนำ · ระบบแบ่งก้อนค่าบริหารสายงานตามสัดส่วนนี้ (หารด้วยผลรวม) ทุกชั้นมีคน = จ่ายครบก้อน · ชั้นที่ไม่มีคน → กระเป๋ากลาง
             </div>
+            {{-- ช่องชั้นสร้างฝั่งเซิร์ฟเวอร์ (Blade) — JS พัง/โหลดไม่ขึ้น ฟอร์มก็ยังส่งตารางชั้นครบ ไม่ถูกล้างเงียบๆ
+                 Alpine ใช้แค่คำนวณผลรวมสด (x-model ผูกค่ากับ levels[i]) --}}
             <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(120px, 1fr)); gap:10px;">
-                <template x-for="(v, i) in levels" :key="i">
+                @for($i = 0; $i < $maxLevels; $i++)
                     <div>
-                        <label :for="'gs-level-' + i" style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;" x-text="'ชั้น ' + (i + 1)"></label>
-                        <input :id="'gs-level-' + i" type="number" step="0.01" min="0" max="100" :name="'levels[' + i + ']'" class="tp-input" x-model.number="levels[i]" style="width:100%; min-height:44px;">
+                        <label for="gs-level-{{ $i }}" style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">ชั้น {{ $i + 1 }}</label>
+                        <input id="gs-level-{{ $i }}" type="number" step="0.01" min="0" max="100" name="levels[{{ $i }}]" class="tp-input"
+                               value="{{ $initLevels[$i] }}" x-model.number="levels[{{ $i }}]" :disabled="clearLevels" style="width:100%; min-height:44px;">
                     </div>
-                </template>
+                @endfor
             </div>
+            @error('levels')
+                <div style="margin-top:8px; font-size:12px; color:var(--tp-bad, #d9534f);"><i class="fas fa-triangle-exclamation"></i> {{ $message }}</div>
+            @enderror
+            <label style="display:inline-flex; align-items:center; gap:10px; min-height:44px; cursor:pointer; margin-top:8px;">
+                <input type="checkbox" name="clear_levels" value="1" x-model="clearLevels" @checked(old('clear_levels'))>
+                <span style="font-size:12.5px;">ล้างตารางชั้น — ไม่จ่ายผังผู้บริหาร ค่าบริหารสายงานทั้งก้อนเข้ากระเป๋ากลาง</span>
+            </label>
             <div style="margin-top:10px; font-size:13px; font-weight:700;" :style="levelsSum() > 0 ? 'color:var(--tp-ok, #4f9e7e)' : 'color:var(--tp-bad, #d9534f)'">
                 ผลรวมสัดส่วน <span x-text="fmt(levelsSum())"></span> · ชั้น 1 ได้ <span x-text="fmt(levelsSum() > 0 ? (levels[0] || 0) * 100 / levelsSum() : 0)"></span>% ของก้อน
             </div>
@@ -238,15 +249,58 @@
         </div>
 
         <div style="position:sticky; bottom:12px; z-index:20;">
-            <button type="submit" class="tp-btn tp-btn-primary" style="min-height:48px; width:100%;" :disabled="Math.abs(partsSum() - 100) >= 0.001 || levelsSum() <= 0">
+            <button type="submit" class="tp-btn tp-btn-primary" style="min-height:48px; width:100%;" :disabled="Math.abs(partsSum() - 100) >= 0.001 || (levelsSum() <= 0 && !clearLevels)">
                 <i class="fas fa-save"></i> บันทึกการแบ่งค่า GP
             </button>
         </div>
     </form>
 
+    {{-- ออเดอร์ที่ cron แบ่งไม่สำเร็จ (gp_split_attempts) --}}
+    @if($stuckOrders->isNotEmpty())
+        <div class="tp-card" style="padding:20px;">
+            <div class="tp-section-h" style="margin-bottom:6px;"><i class="fas fa-triangle-exclamation" style="color:var(--tp-warn, #d99a2b);"></i> ออเดอร์ที่แบ่ง GP ไม่สำเร็จ ({{ $stuckOrders->count() }})</div>
+            <div style="font-size:12px; color:var(--ink2); margin-bottom:12px;">
+                ระบบลองแบ่งใหม่ทุกรอบ cron · ล้มครบ {{ \App\Services\GpSplitService::ATTEMPT_BACKOFF_AFTER }} ครั้งขึ้นไป → เว้นช่วง (จำนวนครั้ง × 1 ชั่วโมง) ก่อนลองใหม่ ไม่ให้ค้างหัวคิว
+            </div>
+            <div style="overflow-x:auto;">
+                <table style="width:100%; border-collapse:collapse; font-size:13px; min-width:640px;">
+                    <thead>
+                        <tr style="text-align:left; color:var(--ink2);">
+                            <th style="padding:8px;">ออเดอร์</th>
+                            <th style="padding:8px; text-align:right;">ล้ม (ครั้ง)</th>
+                            <th style="padding:8px;">ลองล่าสุด</th>
+                            <th style="padding:8px;">ลองใหม่ได้</th>
+                            <th style="padding:8px;">ข้อผิดพลาดล่าสุด</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($stuckOrders as $stuck)
+                            <tr style="border-top:1px dashed color-mix(in srgb, var(--ink2) 22%, transparent);">
+                                <td style="padding:8px;">
+                                    @if($stuck->order_number && \Illuminate\Support\Facades\Route::has('admin.ecommerce.orders.show'))
+                                        <a href="{{ route('admin.ecommerce.orders.show', $stuck->order_id) }}" style="color:var(--accent2); font-weight:700;">#{{ $stuck->order_number }}</a>
+                                    @else
+                                        #{{ $stuck->order_number ?? $stuck->order_id }}
+                                    @endif
+                                </td>
+                                <td style="padding:8px; text-align:right; font-weight:700;">{{ number_format((int) $stuck->attempts) }}</td>
+                                <td style="padding:8px;">{{ $stuck->last_attempt_at ? \Illuminate\Support\Carbon::parse($stuck->last_attempt_at)->format('d/m/Y H:i') : '—' }}</td>
+                                <td style="padding:8px;">{{ $stuck->next_attempt_at ? \Illuminate\Support\Carbon::parse($stuck->next_attempt_at)->format('d/m/Y H:i') : 'รอบถัดไป' }}</td>
+                                <td style="padding:8px; font-size:12px; color:var(--ink2); overflow-wrap:anywhere; max-width:420px;">{{ \Illuminate\Support\Str::limit((string) $stuck->last_error, 200) }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    @endif
+
     {{-- ประวัติการแบ่ง --}}
     <div class="tp-card" style="padding:20px;">
-        <div class="tp-section-h" style="margin-bottom:14px;"><i class="fas fa-list" style="color:var(--accent2);"></i> ส่วนแบ่งล่าสุด</div>
+        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px;">
+            <div class="tp-section-h"><i class="fas fa-list" style="color:var(--accent2);"></i> ส่วนแบ่งล่าสุด</div>
+            <a href="{{ route('admin.pricing.gp-split.payouts') }}" class="tp-btn tp-btn-sm" style="min-height:44px;"><i class="fas fa-magnifying-glass"></i> ดูทั้งหมด / กรอง / ส่งออก CSV</a>
+        </div>
         <div style="overflow-x:auto;">
             <table style="width:100%; border-collapse:collapse; font-size:13px; min-width:640px;">
                 <thead>
@@ -262,7 +316,7 @@
                 <tbody>
                     @forelse($recent as $row)
                         <tr style="border-top:1px dashed color-mix(in srgb, var(--ink2) 22%, transparent);">
-                            <td style="padding:8px;">#{{ $row->order->order_number ?? $row->order_id }}</td>
+                            <td style="padding:8px;">#{{ $row->order->order_number ?? $row->order_id ?? '—' }}</td>
                             <td style="padding:8px;">{{ $row->roleLabel() }}</td>
                             <td style="padding:8px;">{{ $row->user ? '#'.$row->user_id.' '.$row->user->name : '—' }}</td>
                             <td style="padding:8px; text-align:right;">฿{{ number_format((float) $row->gp_amount, 2) }}</td>
@@ -413,6 +467,8 @@
                 management_percent: Number(@js((float) old('management_percent', $config['management_percent']))),
             },
             levels: @js($initLevels),
+            // ติ๊ก "ล้างตารางชั้น" (clear_levels) — ช่องชั้นถูกปิด ปุ่มบันทึกกดได้แม้ผลรวมเป็น 0
+            clearLevels: @js((bool) old('clear_levels')),
 
             // ผู้รับส่วนแบ่ง: ceo = แถวผู้ใช้ | null, keymen = [แถวผู้ใช้] (แถวที่ found === false = ไอดีที่หาผู้ใช้ไม่เจอ)
             ceo: @js($pickerInit['ceo']),

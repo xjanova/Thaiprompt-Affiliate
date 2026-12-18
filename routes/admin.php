@@ -359,7 +359,6 @@ Route::prefix('wallet')->name('wallet.')->group(function () {
     Route::get('/settings', [WalletController::class, 'settings'])->name('settings');
     Route::post('/set-pin', [WalletController::class, 'setPin'])->name('set-pin');
     Route::post('/deposit', [WalletController::class, 'deposit'])->name('deposit');
-    Route::post('/withdraw', [WalletController::class, 'withdraw'])->name('withdraw');
     Route::post('/transfer', [WalletController::class, 'transfer'])->name('transfer');
     Route::post('/lock', [WalletController::class, 'lock'])->name('lock');
     Route::post('/unlock', [WalletController::class, 'unlock'])->name('unlock');
@@ -1159,9 +1158,6 @@ Route::prefix('mlm')->name('mlm.')->group(function () {
         Route::get('/{productPv}/edit', [MlmProductPvController::class, 'edit'])->name('edit');
         Route::put('/{productPv}', [MlmProductPvController::class, 'update'])->name('update');
         Route::delete('/{productPv}', [MlmProductPvController::class, 'destroy'])->name('destroy');
-        Route::get('/products/{product}/preview', [MlmProductPvController::class, 'preview'])->name('preview');
-        Route::post('/bulk-create', [MlmProductPvController::class, 'bulkCreate'])->name('bulk-create');
-        Route::post('/bulk-update', [MlmProductPvController::class, 'bulkUpdate'])->name('bulk-update');
     });
 
     // MLM Reports & Analytics
@@ -1179,17 +1175,10 @@ Route::prefix('mlm')->name('mlm.')->group(function () {
     // MLM Global Settings (Premium Edition)
     Route::prefix('settings')->name('settings.')->group(function () {
         Route::get('/', [MlmGlobalSettingController::class, 'index'])->name('index');
-        Route::put('/', [MlmGlobalSettingController::class, 'update'])->name('update');
         Route::post('/preview-calculation', [MlmGlobalSettingController::class, 'previewCalculation'])->name('preview-calculation');
         Route::get('/get', [MlmGlobalSettingController::class, 'getSettings'])->name('get');
         Route::post('/update-placement', [MlmGlobalSettingController::class, 'updatePlacement'])->name('update-placement');
-
-        // Unilevel Width Change & Tree Rebuild
-        Route::post('/update-width', [MlmGlobalSettingController::class, 'updateUnilevelWidth'])->name('update-width');
-        Route::get('/rebuild-status', [MlmGlobalSettingController::class, 'getRebuildStatus'])->name('rebuild-status');
-        Route::post('/cancel-rebuild', [MlmGlobalSettingController::class, 'cancelRebuild'])->name('cancel-rebuild');
-        Route::post('/start-rebuild', [MlmGlobalSettingController::class, 'startManualRebuild'])->name('start-rebuild');
-        Route::post('/preview-width-change', [MlmGlobalSettingController::class, 'previewWidthChange'])->name('preview-width-change');
+        // ปุ่มจัดเรียงผัง Unilevel ใหม่ถูกถอดออก — การจัดเรียงใหม่ไม่ตรงกับการวางตำแหน่งตอนสมัคร (ReferralShareService)
     });
 
     // MLM Genealogy Viewer (ผังผู้บริโภค PV)
@@ -1637,6 +1626,8 @@ Route::prefix('pricing')->name('pricing.')->group(function () {
     // (2026-12-16) แบ่งค่า GP: แพลตฟอร์ม / CEO / ฝ่ายบริหาร / ผังบริหารสายงาน + กระเป๋ากลาง
     Route::get('/gp-split', [\App\Http\Controllers\Admin\GpSplitSettingsController::class, 'index'])->name('gp-split');
     Route::post('/gp-split', [\App\Http\Controllers\Admin\GpSplitSettingsController::class, 'update'])->name('gp-split.update');
+    // (2026-12-18) ประวัติส่วนแบ่ง GP ทั้งหมด — กรอง/แบ่งหน้า · ?export=csv = ส่งออก CSV
+    Route::get('/gp-split/payouts', [\App\Http\Controllers\Admin\GpSplitSettingsController::class, 'payouts'])->name('gp-split.payouts');
     // (2026-12-18) ช่องค้นหาผู้ใช้สำหรับเลือก CEO / ฝ่ายบริหาร (ชื่อ/อีเมล/เบอร์/รหัสสมาชิก/ไอดี) — JSON สูงสุด 10 คน
     Route::get('/gp-split/users', [\App\Http\Controllers\Admin\GpSplitSettingsController::class, 'searchUsers'])
         ->middleware('throttle:120,1,admin-gp-split-users')

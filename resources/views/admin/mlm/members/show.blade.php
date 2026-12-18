@@ -9,8 +9,9 @@
     (2026-12-18) เอาออก: ชื่อแผน (ใช้แผนเดียวทั้งระบบ) · ป้ายภาษาอังกฤษ · การ์ด "รายได้รวม" ที่ไม่บอกที่มา
                  · Binary แสดงเฉพาะเมื่อเปิด binary_enabled (แก้คอลัมน์ carried_left_pv/right ให้ตรงฐานข้อมูล)
 
-    ตัวแปร: $member, $retentionStatus, $binaryEnabled, $consumerLevels, $directStats, $pvCommission, $managementParent,
-            $managementChildrenCount, $management, $suggestedParent, $root, $appointed, $gpByRole, $maxLevels
+    ตัวแปร: $member, $retentionStatus, $binaryEnabled, $consumerLevels, $consumerTeamTotal, $directStats, $directReferrals,
+            $pvCommission, $managementParent, $managementChildrenCount, $management, $suggestedParent, $root, $appointed,
+            $gpByRole, $gpIncome, $maxLevels
 --}}
 @extends('layouts.admin-v4')
 
@@ -152,7 +153,7 @@
         <div class="tp-card mld-kpi mld-tree-pv">
             <span class="mld-kpi__ic"><i class="fas fa-coins"></i></span>
             <div>
-                <div class="mld-kpi__lbl">คอม PV ที่จ่ายแล้ว</div>
+                <div class="mld-kpi__lbl">คอม PV สะสม (จ่ายแล้ว)</div>
                 <div class="mld-kpi__val">{{ $baht($pvCommission['paid']) }}</div>
                 <div class="mld-kpi__sub">รอจ่าย {{ $baht($pvCommission['waiting']) }}</div>
             </div>
@@ -162,15 +163,15 @@
             <div>
                 <div class="mld-kpi__lbl">ค่าบริหารสายงาน (GP)</div>
                 <div class="mld-kpi__val">{{ $baht($mgPay['all_time'] ?? 0) }}</div>
-                <div class="mld-kpi__sub">เดือนนี้ {{ $baht($mgPay['this_month'] ?? 0) }}</div>
+                <div class="mld-kpi__sub">เดือนนี้ {{ $baht($mgPay['this_month'] ?? 0) }} · รายได้ GP ทุกบทบาท {{ $baht($gpIncome) }}</div>
             </div>
         </div>
         <div class="tp-card mld-kpi mld-tree-pv">
             <span class="mld-kpi__ic"><i class="fas fa-users"></i></span>
             <div>
                 <div class="mld-kpi__lbl">ทีมผู้บริโภค 5 ชั้น</div>
-                <div class="mld-kpi__val">{{ $num(array_sum($consumerLevels)) }}</div>
-                <div class="mld-kpi__sub">แนะนำตรง {{ $num($directStats['total']) }} คน</div>
+                <div class="mld-kpi__val">{{ $num($consumerTeamTotal) }}</div>
+                <div class="mld-kpi__sub">แนะนำตรง {{ $num($directReferrals) }} คน</div>
             </div>
         </div>
         <div class="tp-card mld-kpi mld-tree-mg">
@@ -213,7 +214,11 @@
                 @endif
                 <li><span>ชั้นในผังผู้บริโภค</span><span class="amt">ชั้น {{ $num($member->unilevel_level) }}</span></li>
                 <li>
-                    <span>แนะนำตรง</span>
+                    <span>แนะนำตรง <small class="mld-ink2">(สมัครด้วยรหัสนี้)</small></span>
+                    <span class="amt">{{ $num($directReferrals) }} คน</span>
+                </li>
+                <li>
+                    <span>ลูกในผังชั้น 1 <small class="mld-ink2">(รวมคนที่ล้นมาวาง)</small></span>
                     <span class="amt">{{ $num($directStats['total']) }} คน<small>ใช้งาน {{ $num($directStats['active']) }} · เดือนนี้ +{{ $num($directStats['this_month']) }}</small></span>
                 </li>
             </ul>

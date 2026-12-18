@@ -503,6 +503,9 @@ class MlmPoolBonusService
      */
     public function approveAndPay(MlmPoolBonusPeriod $period): array
     {
+        $commissionIds = [];
+        $approvedTotal = 0.0;
+
         DB::beginTransaction();
 
         try {
@@ -528,8 +531,6 @@ class MlmPoolBonusService
             $period->setRawAttributes($locked->getAttributes(), true);
 
             $shares = $period->shares()->where('status', 'pending')->lockForUpdate()->get();
-            $paidCount = 0;
-            $totalPaid = 0;
 
             foreach ($shares as $share) {
                 // สร้าง commission record
@@ -557,35 +558,24 @@ class MlmPoolBonusService
                     ),
                 ]);
 
-                // อัพเดท share
-                $share->markAsPaid($commission->id);
+                // share = approved + ผูกคอม (ยังไม่ใช่ paid จนกว่าเงินเข้ากระเป๋าจริง)
+                $share->update([
+                    'status' => 'approved',
+                    'mlm_commission_id' => $commission->id,
+                ]);
 
-                $paidCount++;
-                $totalPaid += $share->total_amount;
+                $commissionIds[] = $commission->id;
+                $approvedTotal += (float) $share->total_amount;
             }
 
-            // อัพเดท period
+            // อัพเดท period (ปิดรอบ — เรียกซ้ำจะติดด่าน status !== 'pending' ไม่สร้างคอมซ้ำ)
             $period->markAsDistributed([
-                'paid_count' => $paidCount,
-                'total_paid' => $totalPaid,
+                'approved_count' => count($commissionIds),
+                'approved_total' => $approvedTotal,
                 'distributed_at' => now()->toISOString(),
             ]);
 
             DB::commit();
-
-            Log::info('Pool Bonus distributed successfully', [
-                'period_id' => $period->id,
-                'paid_count' => $paidCount,
-                'total_paid' => $totalPaid,
-            ]);
-
-            return [
-                'success' => true,
-                'message' => 'จ่าย Pool Bonus สำเร็จ',
-                'paid_count' => $paidCount,
-                'total_paid' => $totalPaid,
-            ];
-
         } catch (\Throwable $e) {
             DB::rollBack();
 
@@ -599,6 +589,68 @@ class MlmPoolBonusService
                 'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
             ];
         }
+
+        // 🐛 แก้ 2026-12-18: เดิมสร้างคอม approved + ติด share ว่า paid แต่ไม่เคยโอนเงินเข้ากระเป๋า
+        //    ตอนนี้จ่ายผ่าน MlmCalculationService::payApprovedCommissions (ล็อกแถว/หักกองทุน MLM/ฝากผ่าน WalletService)
+        //    หลัง commit — share จะเป็น paid เฉพาะเมื่อคอมของมันถูกจ่ายจริง ที่จ่ายไม่ได้ค้าง approved ให้แอดมินจ่ายต่อ
+        $calculation = app(MlmCalculationService::class);
+        if ($commissionIds !== []) {
+            $calculation->payApprovedCommissions($commissionIds);
+        }
+        $result = $this->syncPaidShares($period);
+        $blocked = $calculation->getLastPayoutBlocked();
+
+        $fresh = MlmPoolBonusPeriod::find($period->id);
+        if ($fresh) {
+            $fresh->update(['distribution_summary' => array_merge((array) $fresh->distribution_summary, $result)]);
+            $period->setRawAttributes($fresh->getAttributes(), true);
+        }
+
+        Log::info('Pool Bonus distributed', [
+            'period_id' => $period->id,
+            'approved_count' => count($commissionIds),
+            'paid_count' => $result['paid_count'],
+            'total_paid' => $result['total_paid'],
+            'blocked' => $blocked,
+        ]);
+
+        return [
+            'success' => true,
+            'message' => $blocked === []
+                ? 'จ่าย Pool Bonus สำเร็จ'
+                : 'อนุมัติ Pool Bonus แล้ว แต่จ่ายเข้ากระเป๋าไม่ได้ '.count($blocked).' รายการ (ดูเหตุผลที่หน้าคอมมิชชัน)',
+            'paid_count' => $result['paid_count'],
+            'total_paid' => $result['total_paid'],
+            'blocked' => $blocked,
+        ];
+    }
+
+    /**
+     * ปรับสถานะ share ของรอบ: share ที่ approved และคอมที่ผูกไว้ถูกจ่ายแล้ว → paid
+     * เรียกซ้ำได้ (เช่น หลังแอดมินจ่ายคอมที่ค้างจากหน้าคอมมิชชัน)
+     *
+     * @return array{paid_count:int, total_paid:float} ยอดรวม share ที่ paid ทั้งรอบ
+     */
+    public function syncPaidShares(MlmPoolBonusPeriod $period): array
+    {
+        $paidCommissionIds = MlmCommission::whereIn(
+            'id',
+            $period->shares()->where('status', 'approved')->whereNotNull('mlm_commission_id')->pluck('mlm_commission_id')
+        )->where('status', 'paid')->pluck('id');
+
+        if ($paidCommissionIds->isNotEmpty()) {
+            $period->shares()
+                ->where('status', 'approved')
+                ->whereIn('mlm_commission_id', $paidCommissionIds)
+                ->update(['status' => 'paid', 'updated_at' => now()]);
+        }
+
+        $paid = $period->shares()->where('status', 'paid');
+
+        return [
+            'paid_count' => (clone $paid)->count(),
+            'total_paid' => round((float) (clone $paid)->sum('total_amount'), 2),
+        ];
     }
 
     /**

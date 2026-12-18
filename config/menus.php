@@ -381,7 +381,7 @@ return [
             'badge_color' => 'bg-gradient-to-r from-emerald-500 to-teal-500',
             'submenu' => [
                 ['label' => 'ส่วนแบ่งรายได้ & GP', 'route' => 'admin.pricing.settings', 'icon' => 'fas fa-percent', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-amber-500 to-yellow-500', 'description' => 'โปรฯ GP ฟรี · GP ร้านค้า/ตลาดสด · ส่วนแบ่งไรเดอร์ · VAT · ตัวจำลองการแบ่งเงิน'],
-                ['label' => 'แบ่งค่า GP (CEO · ฝ่ายบริหาร · สายงาน)', 'route' => 'admin.pricing.gp-split', 'icon' => 'fas fa-sitemap', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-amber-500 to-yellow-500', 'description' => 'แพลตฟอร์ม 20% · CEO 10% · ฝ่ายบริหาร 20% · ค่าบริหารสายงาน 50% (20 ชั้น) · กระเป๋ากลาง'],
+                ['label' => 'แบ่ง GP ผู้บริหาร', 'route' => 'admin.pricing.gp-split', 'icon' => 'fas fa-sitemap', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-amber-500 to-yellow-500', 'description' => 'ตั้งสัดส่วน GP ของแพลตฟอร์ม · CEO · คีย์แมน · ผังผู้บริหาร · ประวัติส่วนแบ่ง · กระเป๋ากลาง'],
                 ['label' => '📊 รายได้แพลตฟอร์ม', 'route' => 'admin.platform-revenue.index', 'description' => 'ดูรายได้ Platform Fee, VAT, MLM Pool'],
                 ['label' => '💰 กระเป๋าเงินแพลตฟอร์ม', 'route' => 'admin.platform-revenue.wallets.index', 'description' => 'ดูยอดเงินใน Platform Wallets'],
                 ['label' => '📝 ธุรกรรมแพลตฟอร์ม', 'route' => 'admin.platform-revenue.transactions', 'description' => 'ประวัติการเงินเข้า-ออก'],
@@ -453,6 +453,8 @@ return [
             'submenu' => [
                 ['label' => '📊 Dashboard', 'route' => 'admin.mlm.reports.dashboard', 'icon' => 'fas fa-chart-pie', 'description' => 'ระดับสมาชิก · ผังผู้บริโภค (PV) · ผังผู้บริหาร (GP)'],
                 // CEO / คีย์แมน = ตำแหน่งที่แอดมินแต่งตั้ง (ตั้งในหน้าแบ่งค่า GP) — ให้หาเจอจากกลุ่ม MLM ด้วย
+                // หนังสือแต่งตั้ง + ใบประกาศผู้จัดการเขต — เฉพาะซูเปอร์แอดมิน (และไอดี CEO) · หน้าอยู่ในพื้นที่สมาชิก
+                ['label' => '📜 แต่งตั้งผู้จัดการเขต', 'route' => 'user.zone-appointments.index', 'icon' => 'fas fa-certificate', 'description' => 'ออกหนังสือแต่งตั้ง · ใบประกาศ · ลิงก์ตรวจสอบออนไลน์', 'condition' => 'canIssueZoneAppointments', 'strict_condition' => true],
                 ['label' => '👑 CEO · คีย์แมน · แบ่ง GP', 'route' => 'admin.pricing.gp-split', 'icon' => 'fas fa-user-tie', 'description' => 'ตั้ง CEO · คีย์แมน · รากกลางผังผู้บริหาร · % ต่อชั้น'],
                 ['label' => '👥 สมาชิก · ตั้งระดับสมาชิก', 'route' => 'admin.mlm.members.index', 'icon' => 'fas fa-users-cog', 'description' => 'ผู้บริโภค / นักธุรกิจ · เลื่อนระดับ · ย้ายแม่ในผังผู้บริหาร'],
                 // สองผังแยกกัน (บอสสั่ง 2026-12-17) — ใบไม้ = ผังผู้บริโภค PV · มงกุฎ = ผังผู้บริหาร GP
@@ -1020,6 +1022,18 @@ return [
             'route' => 'user.zone-map.index',
             'order' => 12,
             'permissions' => [],
+        ],
+
+        // 📜 แต่งตั้งผู้จัดการเขต (2026-12-18) — เห็นเฉพาะไอดี CEO และซูเปอร์แอดมิน (strict: แอดมินทั่วไปไม่เห็น)
+        [
+            'id' => 'zone-appointments',
+            'label' => 'แต่งตั้งผู้จัดการเขต',
+            'icon' => '📜',
+            'route' => 'user.zone-appointments.index',
+            'order' => 12,
+            'permissions' => [],
+            'condition' => 'canIssueZoneAppointments',
+            'strict_condition' => true,
         ],
 
         [

@@ -1097,6 +1097,16 @@ Schedule::command('admin-app:push-alerts')
 // ปิดอยู่ = ไม่ลงทะเบียนอะไรเลย ; deploy.sh (migrate:smart) เป็นตัวรัน migration ตัวเดียวบน prod
 \App\Console\AutoMigrateSchedule::register(app(\Illuminate\Console\Scheduling\Schedule::class));
 
+// 15e) 🏅 (2026-12-18) เลื่อนยศอัตโนมัติ — รายวัน ตีหนึ่ง
+//     ทำงานจริงเฉพาะเมื่อเปิด enable_ranking_system + enable_auto_promotion (คำสั่งเช็คเอง)
+//     ถ้าเปิด "ต้องอนุมัติ" จะสร้างคำขอรออนุมัติ (มีค้างอยู่แล้ว = ไม่สร้างซ้ำ) · ข้ามบัญชีที่ถูกระงับ
+Schedule::command('rank:auto-promote')
+    ->dailyAt('01:00')
+    ->withoutOverlapping(60)
+    ->onOneServer()
+    ->name('rank-auto-promote')
+    ->runInBackground();
+
 // ════════════════════════════════════════════════════════════════
 // ⚠️ DROPPED (commands ไม่อยู่ใน artisan list)
 //   - snake-game:spawn-items     — command file ไม่พบ

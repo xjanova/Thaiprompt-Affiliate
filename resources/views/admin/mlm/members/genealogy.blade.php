@@ -4,7 +4,8 @@
 
     (2026-12-18) ยกจาก admin-v3 → V4 · ป้ายภาษาไทย · ไม่มีชื่อแผน/รายได้รวม · Binary เฉพาะเมื่อเปิด binary_enabled
                  · แตะโหนด = หน้าต่างรายละเอียดของตัววาดผัง · ผังผู้บริหารของคนนี้ = ลิงก์ไปหน้าผังผู้บริหาร
-    ตัวแปร: $member, $treeData, $treeType ('unilevel'|'binary'), $maxDepth, $binaryEnabled
+    ตัวแปร: $member, $treeData, $treeType ('unilevel'|'binary'), $maxDepth, $binaryEnabled,
+           $directReferrals · $consumerTeamTotal (นับจากผังจริง ไม่ใช้ตัวนับที่เก็บไว้ซึ่งอาจค้าง)
 --}}
 @extends('layouts.admin-v4')
 
@@ -77,7 +78,8 @@
         <label for="mlg-depth">
             <i class="fas fa-layer-group"></i> แสดงลึก
             <select id="mlg-depth" class="mld-input" aria-label="ความลึกของผัง">
-                @foreach([3, 5, 7, 10] as $d)
+                {{-- ค่าที่ส่งมาทาง URL (1–10) ที่ไม่อยู่ในชุดปกติ ให้มีในรายการด้วย ไม่งั้นช่องจะโชว์ค่าผิด --}}
+                @foreach(collect([3, 5, 7, 10, (int) $maxDepth])->unique()->sort()->values() as $d)
                     <option value="{{ $d }}" @selected($maxDepth === $d)>{{ $d }} ชั้น</option>
                 @endforeach
             </select>
@@ -115,7 +117,11 @@
         @else
             <div class="tp-card mld-kpi mld-tree-pv">
                 <span class="mld-kpi__ic"><i class="fas fa-user-plus"></i></span>
-                <div><div class="mld-kpi__lbl">แนะนำตรง</div><div class="mld-kpi__val">{{ $num($member->total_direct_referrals) }}</div><div class="mld-kpi__sub">คน</div></div>
+                <div><div class="mld-kpi__lbl">แนะนำตรง</div><div class="mld-kpi__val">{{ $num($directReferrals) }}</div><div class="mld-kpi__sub">สมัครด้วยรหัสของคนนี้</div></div>
+            </div>
+            <div class="tp-card mld-kpi mld-tree-pv">
+                <span class="mld-kpi__ic"><i class="fas fa-users"></i></span>
+                <div><div class="mld-kpi__lbl">ทีมผังผู้บริโภค</div><div class="mld-kpi__val">{{ $num($consumerTeamTotal) }}</div><div class="mld-kpi__sub">5 ชั้นที่ได้คอม PV</div></div>
             </div>
             <div class="tp-card mld-kpi mld-tree-pv">
                 <span class="mld-kpi__ic"><i class="fas fa-layer-group"></i></span>

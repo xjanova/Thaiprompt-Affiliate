@@ -174,13 +174,13 @@ class RankController extends Controller
             ->withQueryString();
 
         // สถิตินับทั้งตาราง (เดิมนับจากหน้าปัจจุบัน 20 แถว ตัวเลขจึงผิดเมื่อมีหลายหน้า)
-        $stats = RankPromotion::query()
+        $statusCounts = RankPromotion::query()
             ->selectRaw('status, COUNT(*) as aggregate')
             ->groupBy('status')
             ->pluck('aggregate', 'status')
             ->map(fn ($n) => (int) $n);
 
-        return view('admin.ranks.promotions', compact('promotions', 'stats', 'status'));
+        return view('admin.ranks.promotions', compact('promotions', 'statusCounts', 'status'));
     }
 
     /**
@@ -196,12 +196,17 @@ class RankController extends Controller
         // ✅ ตรวจสอบสิทธิ์ในการอนุมัติ
         $this->authorize('approve', $promotion);
 
-        // อนุมัติได้เฉพาะคำขอที่ยังรออยู่ — กันกดซ้ำ/หน้าเก่าในอีกแท็บ เปลี่ยนยศสมาชิกซ้ำ
-        if ($promotion->status !== 'pending') {
-            return back()->with('error', 'คำขอนี้ดำเนินการไปแล้ว');
+        if (! $promotion->approve(auth()->user(), request()->input('notes'))) {
+            return back()->with('error', 'อนุมัติไม่ได้: คำขอนี้ไม่ได้รออนุมัติแล้ว หรือยศปัจจุบันของสมาชิกเปลี่ยนไปจากตอนที่ขอ');
         }
 
-        $promotion->approve(auth()->user());
+        // อนุมัติสำเร็จ (เปลี่ยนสถานะได้จริงครั้งนี้) → จ่ายโบนัสยศ เหมือนตอนเลื่อนอัตโนมัติ/ซื้อยศ
+        // โบนัสเงินกันจ่ายซ้ำในตัว · โบนัสล้มไม่ย้อนการอนุมัติ (บันทึก log ใน applyRankBonuses)
+        $promotedUser = User::find($promotion->user_id);
+        $toRank = Rank::find($promotion->to_rank_id);
+        if ($promotedUser && $toRank) {
+            $this->rankingService->applyRankBonuses($promotedUser, $toRank);
+        }
 
         return back()->with('success', 'อนุมัติการเลื่อนยศแล้ว');
     }
@@ -216,14 +221,11 @@ class RankController extends Controller
         // ✅ ตรวจสอบสิทธิ์ในการปฏิเสธ
         $this->authorize('reject', $promotion);
 
-        // ปฏิเสธได้เฉพาะคำขอที่ยังรออยู่ — ไม่ให้คำขอที่อนุมัติแล้ว (ยศเปลี่ยนไปแล้ว) กลายเป็น "ปฏิเสธ"
-        if ($promotion->status !== 'pending') {
-            return back()->with('error', 'คำขอนี้ดำเนินการไปแล้ว');
+        if (! $promotion->reject($request->input('reason'))) {
+            return back()->with('error', 'ปฏิเสธไม่ได้: คำขอนี้ไม่ได้รออนุมัติแล้ว');
         }
 
-        $promotion->reject($request->input('reason'));
-
-        return back()->with('success', 'ปฏิเสธการเลื่อนยศแล้ว');
+        return back()->with('success', 'ปฏิเสธคำขอเลื่อนยศแล้ว');
     }
 
     /**
