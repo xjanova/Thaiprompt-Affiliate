@@ -12,7 +12,7 @@
  | - กดปิด → ไม่ถามอีก 14 วัน (localStorage tp_pwa_dismissed_at)
  | - ปุ่มไหนก็ได้ที่มี data-pwa-install จะเรียกติดตั้ง/โชว์วิธีได้ หรือเรียก window.tpPwaInstall()
  |
- | สไตล์อยู่ใน public/css/pwa-install.css (ไฟล์แยก เพราะใช้ข้ามหลายธีมที่โหลด CSS ต่างกัน
+ | สไตล์อยู่ใน public/theme-nova/pwa-install.css (ไฟล์แยก เพราะใช้ข้ามหลายธีมที่โหลด CSS ต่างกัน
  | และ public/build ถูก commit ไว้ — ใช้คลาส Tailwind ใหม่ต้อง build ทั้งชุด)
  --}}
 @props(['app' => 'member', 'bottom' => 16])
@@ -20,9 +20,9 @@
     $pwaSite = \App\Models\SiteSetting::getSetting();
     $pwaName = $pwaSite->app_name ?: ($pwaSite->site_name ?: config('app.brand_name', 'Thai Prompt'));
     $pwaTitle = $app === 'admin' ? 'ติดตั้งแอปหลังบ้าน' : 'ติดตั้งแอป '.$pwaName;
-    $pwaCssVer = is_file(public_path('css/pwa-install.css')) ? filemtime(public_path('css/pwa-install.css')) : 1;
+    $pwaCssVer = is_file(public_path('theme-nova/pwa-install.css')) ? filemtime(public_path('theme-nova/pwa-install.css')) : 1;
 @endphp
-<link rel="stylesheet" href="{{ asset('css/pwa-install.css') }}?v={{ $pwaCssVer }}">
+<link rel="stylesheet" href="{{ asset('theme-nova/pwa-install.css') }}?v={{ $pwaCssVer }}">
 <div id="tp-pwa-install" class="tp-pwa" role="dialog" aria-live="polite" aria-label="{{ $pwaTitle }}"
      data-mode="prompt" data-bottom="{{ (int) $bottom }}" hidden>
     <img class="tp-pwa__icon" src="{{ asset('images/brand/maskable-192.png') }}" alt="" width="48" height="48">
