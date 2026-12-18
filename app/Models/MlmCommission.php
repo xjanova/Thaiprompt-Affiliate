@@ -170,12 +170,15 @@ class MlmCommission extends Model
             return false;
         }
 
-        $this->update([
-            'status' => 'approved',
-            'approved_at' => now(),
-        ]);
+        // อัปเดตแบบมีเงื่อนไขในฐานข้อมูล: ถ้าระหว่างนั้นแถวถูกยกเลิก (คืนเงิน/clawback)
+        // หรือถูกเปลี่ยนสถานะไปแล้ว จะไม่ไปเขียนทับให้กลับมาเป็น approved
+        $changed = static::whereKey($this->getKey())
+            ->where('status', 'pending')
+            ->update(['status' => 'approved', 'approved_at' => now(), 'updated_at' => now()]);
 
-        return true;
+        $this->refresh();
+
+        return $changed > 0;
     }
 
     /**
@@ -188,13 +191,20 @@ class MlmCommission extends Model
             return false;
         }
 
-        $this->update([
-            'status' => 'rejected',
-            'rejected_at' => now(),
-            'rejection_reason' => $reason,
-        ]);
+        // อัปเดตแบบมีเงื่อนไข: แถวที่กำลังถูกจ่าย (ล็อกอยู่) จะรอจนจ่ายเสร็จแล้วไม่ตรงเงื่อนไข
+        // จึงไม่กลายเป็น rejected ทั้งที่เงินเข้ากระเป๋าไปแล้ว
+        $changed = static::whereKey($this->getKey())
+            ->whereIn('status', ['pending', 'approved'])
+            ->update([
+                'status' => 'rejected',
+                'rejected_at' => now(),
+                'rejection_reason' => $reason,
+                'updated_at' => now(),
+            ]);
 
-        return true;
+        $this->refresh();
+
+        return $changed > 0;
     }
 
     /**

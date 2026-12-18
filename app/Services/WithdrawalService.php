@@ -87,6 +87,11 @@ class WithdrawalService
         $tax = WalletSetting::calculateWithdrawalTax($amount);
         $netAmount = $amount - $fee - $tax;
 
+        // ค่าธรรมเนียมขั้นต่ำ/แบบคงที่สูงกว่ายอดถอน → ยอดโอนจริงติดลบหรือเป็นศูนย์ ห้ามสร้างคำขอ
+        if (round($netAmount, 2) <= 0) {
+            throw new Exception('ยอดถอนน้อยเกินไป หลังหักค่าธรรมเนียมและภาษีแล้วไม่เหลือยอดโอน');
+        }
+
         // Check balance
         if ($wallet->balance < $amount) {
             throw new Exception('ยอดเงินในกระเป๋าไม่เพียงพอ');
@@ -258,6 +263,7 @@ class WithdrawalService
                 "คืนเงินจากคำขอถอนเงินที่ถูกปฏิเสธ #{$request->request_id}",
                 'withdrawal_refund',
                 $request->id,
+                type: 'refund',
                 allowInactiveWallet: true
             );
 
@@ -359,6 +365,7 @@ class WithdrawalService
                 "คืนเงินจากการยกเลิกคำขอถอนเงิน #{$request->request_id}",
                 'withdrawal_cancelled',
                 $request->id,
+                type: 'refund',
                 allowInactiveWallet: true
             );
 

@@ -64,7 +64,7 @@
                         <span class="text-lg font-semibold text-red-600">- {{ number_format($withdrawal->fee, 2) }} THB</span>
                     </div>
                     <div class="flex justify-between items-center py-2 border-t">
-                        <span class="text-gray-600 dark:text-gray-400">ภาษี ({{ $withdrawal->tax_percentage }}%)</span>
+                        <span class="text-gray-600 dark:text-gray-400">ภาษี ({{ (float) $withdrawal->amount > 0 ? rtrim(rtrim(number_format((float) $withdrawal->tax / (float) $withdrawal->amount * 100, 2), "0"), ".") : 0 }}%)</span>
                         <span class="text-lg font-semibold text-red-600">- {{ number_format($withdrawal->tax, 2) }} THB</span>
                     </div>
                     <div class="flex justify-between items-center py-3 border-t-2 border-gray-300 dark:border-gray-600 bg-green-50 -mx-6 px-6">

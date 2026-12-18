@@ -156,23 +156,26 @@ class WithdrawalController extends Controller
         ]);
 
         $successCount = 0;
-        $errorCount = 0;
+        $failures = [];
 
         foreach ($request->withdrawal_ids as $id) {
+            $withdrawal = WithdrawalRequest::find($id);
             try {
-                $withdrawal = WithdrawalRequest::find($id);
                 if ($withdrawal && $withdrawal->isPending()) {
                     $this->withdrawalService->approveWithdrawal($withdrawal, auth()->user());
                     $successCount++;
                 }
             } catch (Exception $e) {
-                $errorCount++;
+                // แสดงเหตุผลให้แอดมินเห็น (เช่น ผู้ใช้มียอดค้างชำระ) แทนที่จะบอกแค่จำนวนที่ล้มเหลว
+                $failures[] = ($withdrawal?->request_id ?? "#{$id}").': '.$e->getMessage();
             }
         }
 
         $message = "อนุมัติสำเร็จ {$successCount} รายการ";
-        if ($errorCount > 0) {
-            $message .= ", ล้มเหลว {$errorCount} รายการ";
+        if ($failures !== []) {
+            return redirect()->back()
+                ->with('success', $message)
+                ->with('error', 'อนุมัติไม่ได้ '.count($failures).' รายการ — '.implode(' · ', array_slice($failures, 0, 5)));
         }
 
         return redirect()->back()->with('success', $message);

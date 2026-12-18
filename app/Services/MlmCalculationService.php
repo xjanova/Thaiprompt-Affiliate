@@ -151,13 +151,15 @@ class MlmCalculationService
             $query->whereIn('id', $commissionIds);
         }
 
-        $commissions = $query->get();
-
-        foreach ($commissions as $commission) {
-            $commission->approve();
+        // นับเฉพาะแถวที่อนุมัติได้จริง (แถวที่ถูกยกเลิกระหว่างนั้นจะไม่ถูกเขียนทับ)
+        $approved = 0;
+        foreach ($query->get() as $commission) {
+            if ($commission->approve()) {
+                $approved++;
+            }
         }
 
-        return $commissions->count();
+        return $approved;
     }
 
     /**
