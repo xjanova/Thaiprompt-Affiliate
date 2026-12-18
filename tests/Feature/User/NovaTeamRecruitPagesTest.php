@@ -479,7 +479,7 @@ class NovaTeamRecruitPagesTest extends TestCase
         $html = $this->actingAs($this->member())->get(route('user.prospects.index'))->assertOk()->getContent();
 
         $this->assertFullNova($html);
-        $this->assertStringContainsString('คุณยังไม่ได้เป็นสมาชิก MLM', $html);
+        $this->assertStringContainsString('คุณยังไม่ได้เป็นสมาชิกสายงาน', $html);
     }
 
     public function test_prospects_create_for_member_and_non_member(): void
@@ -493,7 +493,7 @@ class NovaTeamRecruitPagesTest extends TestCase
 
         $html = $this->actingAs($this->member())->get(route('user.prospects.create'))->assertOk()->getContent();
         $this->assertFullNova($html);
-        $this->assertStringContainsString('คุณยังไม่ได้เป็นสมาชิก MLM', $html);
+        $this->assertStringContainsString('คุณยังไม่ได้เป็นสมาชิกสายงาน', $html);
     }
 
     public function test_prospects_show_hides_registered_user_email(): void

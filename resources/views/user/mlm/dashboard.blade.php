@@ -7,7 +7,7 @@
 --}}
 @extends('layouts.user-nova')
 
-@section('title', 'แดชบอร์ด MLM')
+@section('title', 'แดชบอร์ดสายงาน')
 
 @push('styles')<link rel="stylesheet" href="{{ asset('theme-nova/member/mlm.css') }}?v={{ filemtime(public_path('theme-nova/member/mlm.css')) }}">@endpush
 
@@ -53,7 +53,7 @@
     $kpis = [
         ['PV สะสม', 'Total PV', number_format((float) $member->total_pv), 'images/nova/deco/crystal.webp', 'PV ทีม '.number_format((float) $member->total_team_pv)],
         ['แนะนำตรง', 'Direct', number_format((int) $member->total_direct_referrals).' คน', 'images/nova/mascot/welcome.webp', 'ทีมทั้งหมด '.number_format((int) $member->total_team_members).' คน'],
-        ['รายได้สะสม', 'Earnings', $baht($member->total_earnings), 'images/nova/deco/coins.webp', 'รายได้ MLM ทั้งหมด'],
+        ['รายได้สะสม', 'Earnings', $baht($member->total_earnings), 'images/nova/deco/coins.webp', 'รายได้สายงานทั้งหมด'],
         ['ยศปัจจุบัน', 'Rank', $rankName($rankInfo['current']) ?? 'ยังไม่มียศ', 'images/nova/deco/lotus.webp', number_format($rankInfo['points']).' คะแนน'],
     ];
 @endphp
@@ -65,9 +65,9 @@
 <section class="nvm-ph" aria-labelledby="nvm-ml-h">
     <div class="nvm-ph__in">
         <div class="nvm-ph__txt">
-            <div class="nvm-eyebrow nvm-latin">MLM dashboard</div>
+            <div class="nvm-eyebrow nvm-latin">Network dashboard</div>
             <h1 id="nvm-ml-h">สวัสดี {{ auth()->user()->name }}</h1>
-            <p class="nvm-ph__lead">ภาพรวมทีม คะแนน PV และรายได้จากแผน {{ $member->plan?->display_name ?? 'MLM' }}</p>
+            <p class="nvm-ph__lead">ภาพรวมทีม คะแนน PV และรายได้จากแผน {{ $member->plan?->display_name ?? 'สายงาน' }}</p>
             <div class="nvm-pills">
                 <span class="nvm-pill nvm-pill--gold"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg><span class="nvm-num">{{ $member->member_code }}</span></span>
                 @if($member->status === 'active')
@@ -96,7 +96,7 @@
 </section>
 
 @if(count($tiles))
-    <nav class="nvm-tiles" aria-label="เมนู MLM">
+    <nav class="nvm-tiles" aria-label="เมนูสายงาน">
         @foreach($tiles as [$img, $label, $en, $route])
             <a class="nvm-card nvm-tile" href="{{ route($route) }}">
                 <img src="{{ asset($img) }}" alt="" width="76" height="76" loading="lazy">
@@ -107,7 +107,7 @@
     </nav>
 @endif
 
-<section class="nvm-kpis" aria-label="สรุป MLM">
+<section class="nvm-kpis" aria-label="สรุปสายงาน">
     @foreach($kpis as [$label, $en, $value, $img, $foot])
         <div class="nvm-card nvm-kpi nvm-rv">
             <img class="nvm-kpi__img" src="{{ asset($img) }}" alt="" width="78" height="78" loading="lazy">

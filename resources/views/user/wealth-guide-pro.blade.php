@@ -242,7 +242,7 @@
                     <button type="button" class="nvm-btn nvm-btn--gold nvm-btn--sm" data-ref-url="{{ $referralUrl }}" onclick="window.nvmCopy(this.dataset.refUrl, 'คัดลอกลิงก์แนะนำแล้ว')"><svg class="nvm-ico"><use href="#nvm-i-copy"/></svg>คัดลอกลิงก์แนะนำ</button>
                     @if($referralPageUrl)<a class="nvm-btn nvm-btn--line nvm-btn--sm" href="{{ $referralPageUrl }}"><svg class="nvm-ico"><use href="#nvm-i-qr"/></svg>QR Code</a>@endif
                 @else
-                    <p class="nvm-note">ยังไม่มีรหัสสมาชิก MLM — เข้าร่วมแผนก่อนจึงจะได้ลิงก์แนะนำของคุณ</p>
+                    <p class="nvm-note">ยังไม่มีรหัสสมาชิกสายงาน — เข้าร่วมแผนก่อนจึงจะได้ลิงก์แนะนำของคุณ</p>
                 @endif
             </div>
         </article>

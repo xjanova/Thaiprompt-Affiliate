@@ -212,7 +212,7 @@
             <span class="text-gradient">Thaiprompt Affiliate</span>
         </h1>
         <p class="text-xl md:text-2xl text-gray-700 max-w-4xl mx-auto mb-8">
-            แพลตฟอร์ม Multi-Level Marketing และ E-Commerce ระดับ Enterprise<br>
+            แพลตฟอร์ม Network Marketing และ E-Commerce ระดับ Enterprise<br>
             ที่ครบวงจรและทันสมัยที่สุด พร้อม AI Integration และระบบอัตโนมัติขั้นสูง
         </p>
 
@@ -271,7 +271,7 @@
         <div class="card-premium rounded-2xl p-8 mb-8">
             <h3 class="text-2xl font-bold mb-4">ชื่อโครงการ</h3>
             <p class="text-xl"><strong>Thaiprompt Affiliate Marketing Platform (TP-Affiliate)</strong></p>
-            <p class="text-gray-600 mt-2">แพลตฟอร์มระบบ Affiliate Marketing และ Multi-Level Marketing แบบครบวงจร สำหรับองค์กรธุรกิจขนาดใหญ่</p>
+            <p class="text-gray-600 mt-2">แพลตฟอร์มระบบ Affiliate Marketing และ Network Marketing แบบครบวงจร สำหรับองค์กรธุรกิจขนาดใหญ่</p>
         </div>
 
         <div class="grid md:grid-cols-2 gap-6 mb-8">
@@ -298,7 +298,7 @@
             <ul class="space-y-3">
                 <li class="flex items-start gap-3">
                     <span class="text-green-500 text-xl">✓</span>
-                    <span><strong>ระบบ MLM ครบวงจร</strong> - รองรับทั้ง Unilevel และ Binary Plan พร้อมระบบคำนวณค่าคอมมิชชั่นอัตโนมัติ</span>
+                    <span><strong>ระบบสายงานครบวงจร</strong> - รองรับทั้ง Unilevel และ Binary Plan พร้อมระบบคำนวณค่าคอมมิชชั่นอัตโนมัติ</span>
                 </li>
                 <li class="flex items-start gap-3">
                     <span class="text-green-500 text-xl">✓</span>
@@ -337,7 +337,7 @@
                     💡 <strong>คำแนะนำ:</strong> คลิกลากเพื่อเลื่อนดูผัง, ใช้ปุ่มด้านขวาเพื่อ Zoom In/Out
                 </div>
                 <div class="flex gap-2 text-xs">
-                    <span class="px-3 py-1 bg-purple-100 rounded-full">🟣 MLM</span>
+                    <span class="px-3 py-1 bg-purple-100 rounded-full">🟣 Network</span>
                     <span class="px-3 py-1 bg-pink-100 rounded-full">🔴 E-Commerce</span>
                     <span class="px-3 py-1 bg-green-100 rounded-full">🟢 Wallet</span>
                     <span class="px-3 py-1 bg-yellow-100 rounded-full">🟠 LINE</span>
@@ -401,7 +401,7 @@
                 </defs>
 
                 <!-- Core Platform (Center) -->
-                <g class="node" onclick="showNodeInfo('TP-Affiliate Platform', 'แพลตฟอร์มหลัก MLM + E-Commerce')">
+                <g class="node" onclick="showNodeInfo('TP-Affiliate Platform', 'แพลตฟอร์มหลัก Affiliate + E-Commerce')">
                     <rect x="650" y="550" width="300" height="100" rx="15" fill="url(#grad-primary)" />
                     <text x="800" y="590" text-anchor="middle" fill="white" font-size="24" font-weight="bold">TP-Affiliate</text>
                     <text x="800" y="620" text-anchor="middle" fill="white" font-size="16">Platform</text>
@@ -409,9 +409,9 @@
 
                 <!-- MLM System (Top Left) -->
                 <line x1="750" y1="550" x2="300" y2="150" class="connection-line" stroke="{{ $primaryColor }}" stroke-width="3" />
-                <g class="node" onclick="showNodeInfo('MLM System', 'ระบบ Multi-Level Marketing แบบครบวงจร')">
+                <g class="node" onclick="showNodeInfo('Network System', 'ระบบสายงานแบบครบวงจร')">
                     <rect x="150" y="50" width="300" height="200" rx="12" fill="url(#grad-mlm)" />
-                    <text x="300" y="90" text-anchor="middle" fill="white" font-size="20" font-weight="bold">MLM System</text>
+                    <text x="300" y="90" text-anchor="middle" fill="white" font-size="20" font-weight="bold">Network System</text>
                     <text x="300" y="120" text-anchor="middle" fill="white" font-size="13">• Unilevel Plan</text>
                     <text x="300" y="140" text-anchor="middle" fill="white" font-size="13">• Binary Plan</text>
                     <text x="300" y="160" text-anchor="middle" fill="white" font-size="13">• Commission Engine</text>
@@ -533,7 +533,7 @@
             <ul class="space-y-3 text-gray-700">
                 <li>• <strong>Controllers:</strong> 91 HTTP controllers</li>
                 <li>• <strong>Services:</strong> 30+ business services</li>
-                <li>• <strong>MLM Engine:</strong> Commission calculation</li>
+                <li>• <strong>Network Engine:</strong> Commission calculation</li>
                 <li>• <strong>Payment Processing:</strong> Multi-gateway support</li>
                 <li>• <strong>AI Services:</strong> Multi-provider integration</li>
             </ul>
@@ -573,7 +573,7 @@
 <div id="business-model" class="bg-gradient-to-br from-purple-50 to-pink-50 py-20">
     <div class="max-w-7xl mx-auto px-4">
         <h2 class="text-4xl md:text-5xl font-bold mb-4 section-title text-center">💰 โมเดลธุรกิจ</h2>
-        <p class="text-xl text-gray-600 text-center mb-12">ระบบสร้างรายได้หลากหลายช่องทาง พร้อม MLM Commission Engine ที่ทรงพลัง</p>
+        <p class="text-xl text-gray-600 text-center mb-12">ระบบสร้างรายได้หลากหลายช่องทาง พร้อม Network Commission Engine ที่ทรงพลัง</p>
 
         <!-- Revenue Streams -->
         <div class="grid md:grid-cols-3 gap-6 mb-12">
@@ -591,7 +591,7 @@
 
             <div class="card-premium rounded-2xl p-8 text-center">
                 <div class="text-5xl mb-4">🔄</div>
-                <h3 class="text-2xl font-bold mb-3">MLM Commissions</h3>
+                <h3 class="text-2xl font-bold mb-3">Network Commissions</h3>
                 <p class="text-gray-600 mb-4">รายได้จากระบบ Network Marketing แบบ 2 Plan</p>
                 <ul class="text-sm text-gray-700 text-left space-y-2">
                     <li>• Unilevel Plan (7 ระดับ)</li>
@@ -709,7 +709,7 @@
         <div class="card-premium rounded-2xl p-8">
             <h3 class="text-3xl font-bold mb-6 flex items-center gap-3">
                 <span class="text-5xl">🔄</span>
-                <span class="text-gradient">1. Multi-Level Marketing System</span>
+                <span class="text-gradient">1. Network Marketing System</span>
             </h3>
             <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
                 @foreach([
@@ -1280,7 +1280,7 @@
         <div class="card-premium rounded-2xl p-6">
             <h3 class="text-xl font-bold mb-4 flex items-center gap-2">
                 <span class="text-2xl">🔄</span>
-                <span>MLM System (15+)</span>
+                <span>Network System (15+)</span>
             </h3>
             <ul class="text-sm text-gray-700 space-y-2">
                 <li>• affiliates</li>
@@ -1512,7 +1512,7 @@
                 </div>
                 <div class="w-1/2 pl-8">
                     <div class="card-premium rounded-2xl p-6">
-                        <h3 class="text-2xl font-bold mb-2">Phase 2: MLM Core</h3>
+                        <h3 class="text-2xl font-bold mb-2">Phase 2: Network Core</h3>
                         <p class="text-sm text-gray-600 mb-3">v1.31.0 - v1.60.0</p>
                         <ul class="text-sm text-gray-700 space-y-1">
                             <li>✓ Unilevel Plan Implementation</li>
@@ -1618,7 +1618,7 @@
 <!-- Investment Opportunity -->
 <div id="investment" class="max-w-7xl mx-auto px-4 py-20">
     <h2 class="text-4xl md:text-5xl font-bold mb-4 section-title text-center">💎 Investment Opportunity</h2>
-    <p class="text-xl text-gray-600 text-center mb-12">โอกาสการลงทุนในแพลตฟอร์ม MLM & E-Commerce ระดับ Enterprise</p>
+    <p class="text-xl text-gray-600 text-center mb-12">โอกาสการลงทุนในแพลตฟอร์ม Affiliate & E-Commerce ระดับ Enterprise</p>
 
     <div class="grid md:grid-cols-2 gap-8 mb-12">
         <!-- Value Proposition -->
@@ -1653,7 +1653,7 @@
                     <p class="text-xs text-green-700 mt-1">Based on 1,000-5,000 active users</p>
                 </div>
                 <div class="bg-purple-50 rounded-lg p-4">
-                    <h4 class="font-bold text-purple-900">MLM Commissions</h4>
+                    <h4 class="font-bold text-purple-900">Network Commissions</h4>
                     <p class="text-2xl font-bold text-purple-600 mt-2">฿200K - ฿1M/month</p>
                     <p class="text-xs text-purple-700 mt-1">Network growth & recurring sales</p>
                 </div>
@@ -1725,7 +1725,7 @@
 <!-- Call to Action -->
 <div class="bg-gradient-to-r from-[var(--primary)] to-[var(--secondary)] py-20">
     <div class="max-w-4xl mx-auto px-4 text-center text-white">
-        <h2 class="text-4xl md:text-5xl font-bold mb-6">🎉 Ready to Build Your MLM Empire?</h2>
+        <h2 class="text-4xl md:text-5xl font-bold mb-6">🎉 Ready to Build Your Network Empire?</h2>
         <p class="text-xl mb-8 opacity-90">
             แพลตฟอร์มที่มีทุกอย่างพร้อม ไม่ต้องพัฒนาเอง ลดเวลา 12 เดือน ประหยัดงบ 5 ล้านบาท
         </p>

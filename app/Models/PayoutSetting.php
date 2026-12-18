@@ -174,7 +174,7 @@ class PayoutSetting extends Model
                 'require_approval' => true,
                 'notify_on_payout' => true,
                 'notify_on_pending' => true,
-                'description' => 'ตั้งค่าการจ่ายคอมมิชชัน MLM',
+                'description' => 'ตั้งค่าการจ่ายคอมมิชชันสายงาน',
             ]
         );
     }

@@ -67,7 +67,7 @@
                     <div class="w-14 h-14 bg-gradient-to-br from-orange-500 to-red-500 rounded-xl flex items-center justify-center mb-4">
                         <i class="fas fa-network-wired text-2xl text-white"></i>
                     </div>
-                    <h3 class="text-xl font-bold text-white mb-2">Business & MLM</h3>
+                    <h3 class="text-xl font-bold text-white mb-2">Business & Network</h3>
                     <p class="text-white/70 text-sm mb-3">เทคนิคสร้างทีมและขยายเครือข่าย</p>
                     <div class="flex items-center gap-2">
                         <span class="px-2 py-1 bg-orange-500/30 text-orange-300 rounded text-xs">15 คอร์ส</span>
@@ -321,7 +321,7 @@
                         <i class="fas fa-user-graduate text-4xl text-white"></i>
                     </div>
                     <h3 class="text-xl font-bold text-white mb-2">อาจารย์ชัยพร</h3>
-                    <p class="text-purple-300 text-sm mb-3">MLM Expert</p>
+                    <p class="text-purple-300 text-sm mb-3">Network Marketing Expert</p>
                     <p class="text-white/70 text-sm mb-4">
                         ประสบการณ์ 15 ปี<br>
                         รายได้สะสม 50 ล้าน+<br>

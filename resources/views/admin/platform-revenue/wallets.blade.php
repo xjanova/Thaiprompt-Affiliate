@@ -13,7 +13,7 @@
                         <i class="fas fa-wallet text-emerald-400"></i>
                         กระเป๋าเงินแพลตฟอร์ม
                     </h1>
-                    <p class="text-white/60">จัดการกระเป๋าเงินพิเศษของ Platform - Fee, VAT, MLM Pool และอื่นๆ</p>
+                    <p class="text-white/60">จัดการกระเป๋าเงินพิเศษของ Platform - Fee, VAT, กองทุนสายงาน และอื่นๆ</p>
                 </div>
                 <div class="flex gap-3">
                     <a href="{{ route('admin.platform-revenue.index') }}"
@@ -173,9 +173,9 @@
                 <div class="p-4 bg-white/5 rounded-xl">
                     <div class="flex items-center gap-2 mb-2">
                         <i class="fas fa-users text-purple-400"></i>
-                        <span class="text-white font-semibold">MLM Pool</span>
+                        <span class="text-white font-semibold">กองทุนสายงาน</span>
                     </div>
-                    <p class="text-white/60 text-sm">กองทุนสำหรับจ่าย Commission ให้สมาชิก MLM</p>
+                    <p class="text-white/60 text-sm">กองทุนสำหรับจ่าย Commission ให้สมาชิกสายงาน</p>
                 </div>
                 <div class="p-4 bg-white/5 rounded-xl">
                     <div class="flex items-center gap-2 mb-2">

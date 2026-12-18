@@ -382,7 +382,7 @@ return [
             'submenu' => [
                 ['label' => 'ส่วนแบ่งรายได้ & GP', 'route' => 'admin.pricing.settings', 'icon' => 'fas fa-percent', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-amber-500 to-yellow-500', 'description' => 'โปรฯ GP ฟรี · GP ร้านค้า/ตลาดสด · ส่วนแบ่งไรเดอร์ · VAT · ตัวจำลองการแบ่งเงิน'],
                 ['label' => 'แบ่ง GP ผู้บริหาร', 'route' => 'admin.pricing.gp-split', 'icon' => 'fas fa-sitemap', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-amber-500 to-yellow-500', 'description' => 'ตั้งสัดส่วน GP ของแพลตฟอร์ม · CEO · คีย์แมน · ผังผู้บริหาร · ประวัติส่วนแบ่ง · กระเป๋ากลาง'],
-                ['label' => '📊 รายได้แพลตฟอร์ม', 'route' => 'admin.platform-revenue.index', 'description' => 'ดูรายได้ Platform Fee, VAT, MLM Pool'],
+                ['label' => '📊 รายได้แพลตฟอร์ม', 'route' => 'admin.platform-revenue.index', 'description' => 'ดูรายได้ Platform Fee, VAT, กองทุนสายงาน'],
                 ['label' => '💰 กระเป๋าเงินแพลตฟอร์ม', 'route' => 'admin.platform-revenue.wallets.index', 'description' => 'ดูยอดเงินใน Platform Wallets'],
                 ['label' => '📝 ธุรกรรมแพลตฟอร์ม', 'route' => 'admin.platform-revenue.transactions', 'description' => 'ประวัติการเงินเข้า-ออก'],
                 ['label' => '📈 รายงานการเงิน', 'route' => 'admin.platform-revenue.reports', 'description' => 'รายงานรายได้รายวัน/เดือน'],
@@ -445,7 +445,7 @@ return [
 
         [
             'id' => 'mlm',
-            'label' => 'MLM System',
+            'label' => 'ระบบสายงาน',
             'icon' => '💎',
             'route' => null,
             'order' => 30,
@@ -471,7 +471,7 @@ return [
                 ['label' => '🔄 โอนย้ายทีม', 'route' => 'admin.team-transfer.index', 'icon' => 'fas fa-exchange-alt', 'description' => 'ย้ายสายงาน'],
                 ['label' => '↔️ ย้ายทีมโดยตรง', 'route' => 'admin.team-transfer.direct', 'icon' => 'fas fa-random', 'description' => 'ย้ายทีมแบบตรง'],
                 ['label' => '📄 แม่แบบรับสมัคร', 'route' => 'admin.recruit-templates.index', 'icon' => 'fas fa-file-alt', 'description' => 'Templates สำหรับรับสมาชิก'],
-                ['label' => '⚙️ ตั้งค่า MLM', 'route' => 'admin.mlm.settings.index', 'icon' => 'fas fa-cogs'],
+                ['label' => '⚙️ ตั้งค่าสายงาน', 'route' => 'admin.mlm.settings.index', 'icon' => 'fas fa-cogs'],
                 ['label' => '🏅 การเลื่อนยศ', 'route' => 'admin.ranks.promotions.index', 'icon' => 'fas fa-arrow-up', 'description' => 'คำขอเลื่อนยศ (ไม่ใช่ระดับผู้บริโภค/นักธุรกิจ)'],
             ],
         ],

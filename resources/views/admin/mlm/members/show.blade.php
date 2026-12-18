@@ -85,7 +85,7 @@
     {{-- หัวข้อ --}}
     <header class="mld-head">
         <div>
-            <div class="mld-crumb">หลังบ้าน · ระบบ MLM · สมาชิก</div>
+            <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · สมาชิก</div>
             <h1 class="mld-title">รายละเอียดสมาชิก</h1>
         </div>
         <div class="mld-actions">
@@ -454,7 +454,7 @@
     {{-- ===== Binary (เฉพาะเมื่อเปิดใช้) ===== --}}
     @if($binaryEnabled)
         <section class="tp-card mld-card" aria-labelledby="mm-bin-h">
-            <div class="mld-h"><span id="mm-bin-h"><i class="fas fa-code-branch"></i> ผัง Binary</span><small>เปิดใช้อยู่ในตั้งค่า MLM</small></div>
+            <div class="mld-h"><span id="mm-bin-h"><i class="fas fa-code-branch"></i> ผัง Binary</span><small>เปิดใช้อยู่ในตั้งค่าสายงาน</small></div>
             <ul class="mld-rows">
                 <li>
                     <span>แม่ในผัง Binary</span>

@@ -36,7 +36,7 @@ class MlmPackageSeeder extends Seeder
      */
     private function freshInstallMode(): void
     {
-        $this->command->info('🌱 Fresh install: Seeding all MLM packages...');
+        $this->command->info('🌱 Fresh install: Seeding all network packages...');
 
         $packages = $this->getAllPackages();
 
@@ -44,7 +44,7 @@ class MlmPackageSeeder extends Seeder
             MlmPackage::create($package);
         }
 
-        $this->command->info('✅ Created 5 MLM Packages: Bronze, Silver, Gold, Diamond, Premier');
+        $this->command->info('✅ Created 5 network packages: Bronze, Silver, Gold, Diamond, Premier');
     }
 
     /**
@@ -52,7 +52,7 @@ class MlmPackageSeeder extends Seeder
      */
     private function updateMode(): void
     {
-        $this->command->warn('⚠️  Existing MLM packages detected!');
+        $this->command->warn('⚠️  Existing network packages detected!');
         $this->command->info('   Running in UPDATE mode (adding missing packages only)...');
 
         $packages = $this->getAllPackages();
@@ -70,7 +70,7 @@ class MlmPackageSeeder extends Seeder
         }
 
         if ($added > 0) {
-            $this->command->info("✅ Added {$added} new MLM packages.");
+            $this->command->info("✅ Added {$added} new network packages.");
         }
 
         if ($skipped > 0) {
@@ -88,8 +88,8 @@ class MlmPackageSeeder extends Seeder
                 'name' => 'Bronze Package',
                 'name_th' => 'แพคเกจ Bronze',
                 'slug' => 'bronze-package',
-                'description' => 'Perfect starter package for new members. Get started with MLM business today!',
-                'description_th' => 'แพคเกจเริ่มต้นที่เหมาะสำหรับสมาชิกใหม่ เริ่มต้นธุรกิจ MLM ได้ง่ายๆ',
+                'description' => 'Perfect starter package for new members. Get started with your network business today!',
+                'description_th' => 'แพคเกจเริ่มต้นที่เหมาะสำหรับสมาชิกใหม่ เริ่มต้นธุรกิจเครือข่ายได้ง่ายๆ',
                 'price' => 990.00,
                 'pv_value' => 990.00,
                 'color' => '#CD7F32',
@@ -97,7 +97,7 @@ class MlmPackageSeeder extends Seeder
                 'sort_order' => 1,
                 'badge' => null,
                 'features' => [
-                    'เริ่มต้นธุรกิจ MLM',
+                    'เริ่มต้นธุรกิจเครือข่าย',
                     'รับค่าคอมมิชชันตามแผนหลัก',
                     'เข้าถึงระบบ Back Office',
                     'สนับสนุนทีมงาน 24/7',

@@ -572,7 +572,7 @@
                     </div>
                     <h3 class="text-2xl font-bold text-gray-900 dark:text-white mb-4">Affiliate Rewards</h3>
                     <p class="text-gray-600 dark:text-gray-400 mb-6">
-                        ระบบรางวัล Affiliate แบบ MLM ที่จ่ายเป็น TPIX
+                        ระบบรางวัล Affiliate แบบสายงานที่จ่ายเป็น TPIX
                     </p>
                     <ul class="space-y-3 mb-6">
                         <li class="flex items-start space-x-3">
@@ -589,7 +589,7 @@
                         </li>
                         <li class="flex items-start space-x-3">
                             <i class="fas fa-check-circle text-green-500 mt-1"></i>
-                            <span class="text-gray-700 dark:text-gray-300">MLM Commission เป็น TPIX</span>
+                            <span class="text-gray-700 dark:text-gray-300">คอมมิชชั่นสายงานเป็น TPIX</span>
                         </li>
                     </ul>
                     <a href="/affiliate" class="block w-full px-6 py-3 gradient-green text-white text-center rounded-xl font-medium shadow-lg hover:shadow-xl transition">

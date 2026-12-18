@@ -203,7 +203,7 @@
 
             <div style="margin-top:14px;">
                 <label for="gs-root" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">รากกลางผังผู้บริหาร (รหัสสมาชิก)</label>
-                <input id="gs-root" type="text" name="management_root_code" maxlength="64" class="tp-input" value="{{ old('management_root_code', $rootMember?->member_code) }}" placeholder="เช่น MLMAB12CD34" style="width:100%; min-height:44px;">
+                <input id="gs-root" type="text" name="management_root_code" maxlength="64" class="tp-input" value="{{ old('management_root_code', $rootMember?->member_code) }}" placeholder="เช่น AB12CD34" style="width:100%; min-height:44px;">
                 <div style="font-size:11.5px; color:var(--ink2); margin-top:6px;">
                     @if($rootMember)
                         ตอนนี้: {{ $rootMember->member_code }} {{ $rootMember->user?->name }}

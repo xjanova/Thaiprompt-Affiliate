@@ -145,9 +145,9 @@ class PlatformWallet extends Model
         return static::firstOrCreate(
             ['slug' => 'mlm_pool'],
             [
-                'name' => 'กองทุน MLM Commission',
+                'name' => 'กองทุนคอมมิชชันสายงาน',
                 'type' => self::TYPE_MLM_POOL,
-                'description' => 'กระเป๋าสำหรับเก็บเงินคอมมิชชัน MLM รอจ่าย',
+                'description' => 'กระเป๋าสำหรับเก็บเงินคอมมิชชันสายงานรอจ่าย',
             ]
         );
     }
@@ -333,7 +333,7 @@ class PlatformWallet extends Model
         return match ($this->type) {
             self::TYPE_PLATFORM_FEE => 'ค่าธรรมเนียม',
             self::TYPE_VAT => 'ภาษี VAT',
-            self::TYPE_MLM_POOL => 'กองทุน MLM',
+            self::TYPE_MLM_POOL => 'กองทุนสายงาน',
             self::TYPE_RESERVE => 'เงินสำรอง',
             self::TYPE_REFUND_POOL => 'กองทุนคืนเงิน',
             default => 'อื่นๆ',

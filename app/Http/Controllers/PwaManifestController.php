@@ -78,7 +78,7 @@ class PwaManifestController extends Controller
             'categories' => ['business', 'productivity'],
             'icons' => $this->icons($site),
             'shortcuts' => [
-                ['name' => 'แดชบอร์ด MLM', 'short_name' => 'MLM', 'url' => '/admin/mlm/reports/dashboard'],
+                ['name' => 'แดชบอร์ดสายงาน', 'short_name' => 'สายงาน', 'url' => '/admin/mlm/reports/dashboard'],
                 ['name' => 'ผังผู้บริหาร', 'short_name' => 'ผังผู้บริหาร', 'url' => '/admin/mlm/reports/management'],
             ],
             'launch_handler' => ['client_mode' => ['navigate-existing', 'auto']],

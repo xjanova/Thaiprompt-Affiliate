@@ -37,7 +37,7 @@ class EveMemberBrain
      */
     private const COMMISSION_SOURCES = [
         'fortune_commissions' => ['amount', 'ค่าแนะนำสายดูดวง'],
-        'mlm_commissions' => ['commission_amount', 'คอมมิชชั่น MLM'],
+        'mlm_commissions' => ['commission_amount', 'คอมมิชชั่นสายงาน'],
         'marketplace_commissions' => ['commission_amount', 'คอมมิชชั่นมาร์เก็ตเพลส'],
     ];
 

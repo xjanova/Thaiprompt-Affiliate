@@ -43,7 +43,7 @@
         {{-- Total MLM Members --}}
         <x-arrow-x.stats.card-3d
             :value="number_format($stats['active_affiliates'])"
-            label="MLM Members ที่ใช้งาน"
+            label="สมาชิกสายงานที่ใช้งาน"
             icon="fas fa-network-wired"
             gradient="from-green-500 to-emerald-600"
             href="{{ route('admin.mlm.members.index') }}"

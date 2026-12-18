@@ -409,7 +409,7 @@ class TPIXWhitepaperController extends Controller
             'integrations' => [
                 'thaiprompt_affiliate' => [
                     'title' => 'Thaiprompt Affiliate System',
-                    'description' => 'ระบบ MLM และ Affiliate Marketing',
+                    'description' => 'ระบบสายงาน และ Affiliate Marketing',
                     'connections' => [
                         'Wallet Integration' => 'ผู้ใช้มี TPIX wallet อัตโนมัติ',
                         'Reward System' => 'รับ TPIX จากการทำกิจกรรม',

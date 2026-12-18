@@ -65,7 +65,7 @@ class TeamTransferController extends Controller
         if (! $user->mlmMember) {
             return redirect()
                 ->route('user.dashboard')
-                ->with('error', 'คุณยังไม่ได้เป็นสมาชิก MLM');
+                ->with('error', 'คุณยังไม่ได้เป็นสมาชิกสายงาน');
         }
 
         // ตรวจสอบว่ามีคำขอที่รออนุมัติอยู่หรือไม่
@@ -104,7 +104,7 @@ class TeamTransferController extends Controller
         if (! $user->mlmMember) {
             return redirect()
                 ->route('user.dashboard')
-                ->with('error', 'คุณยังไม่ได้เป็นสมาชิก MLM');
+                ->with('error', 'คุณยังไม่ได้เป็นสมาชิกสายงาน');
         }
 
         // Validate input
@@ -289,7 +289,7 @@ class TeamTransferController extends Controller
         if (! $user->mlmMember) {
             return redirect()
                 ->route('user.dashboard')
-                ->with('error', 'คุณยังไม่ได้เป็นสมาชิก MLM');
+                ->with('error', 'คุณยังไม่ได้เป็นสมาชิกสายงาน');
         }
 
         // ดึงคำขอที่รอการอนุมัติ (ลูกทีมขอย้าย)

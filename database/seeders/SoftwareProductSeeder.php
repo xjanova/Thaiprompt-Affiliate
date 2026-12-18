@@ -23,8 +23,8 @@ class SoftwareProductSeeder extends Seeder
 
         // Seed categories (add missing only)
         $mlmCategory = $this->seedCategory('mlm-network-marketing', [
-            'name' => 'ระบบ MLM / เครือข่าย',
-            'description' => 'ระบบเครือข่ายการตลาดแบบหลายระดับ (MLM) ที่ครบครันและปรับแต่งได้',
+            'name' => 'ระบบธุรกิจเครือข่าย',
+            'description' => 'ระบบธุรกิจเครือข่ายที่ครบครันและปรับแต่งได้',
             'icon' => 'fas fa-network-wired',
             'sort_order' => 1,
             'is_active' => true,
@@ -85,20 +85,20 @@ class SoftwareProductSeeder extends Seeder
         $product = SoftwareProduct::where('slug', $slug)->first();
 
         if ($product) {
-            $this->command->warn('⚠️  MLM Product already exists - skipping to preserve customizations');
+            $this->command->warn('⚠️  Network product already exists - skipping to preserve customizations');
 
             return $product;
         }
 
-        $this->command->info('📦 Creating MLM Product...');
+        $this->command->info('📦 Creating network product...');
 
         $product = SoftwareProduct::create([
             'category_id' => $category->id,
             'slug' => $slug,
-            'name' => 'ระบบ MLM / เครือข่ายแบบครบวงจร',
-            'short_description' => 'ระบบ MLM ที่ครบครันที่สุด รองรับทุกแผนการตลาดเครือข่าย พร้อมฟีเจอร์ที่ปรับแต่งได้ตามต้องการ',
-            'description' => '<h3>ระบบ MLM ที่สมบูรณ์แบบที่สุด</h3>
-            <p>ระบบเครือข่ายการตลาดแบบหลายระดับ (MLM) ที่ออกแบบมาเพื่อธุรกิจของคุณโดยเฉพาะ</p>
+            'name' => 'ระบบธุรกิจเครือข่ายแบบครบวงจร',
+            'short_description' => 'ระบบธุรกิจเครือข่ายที่ครบครันที่สุด รองรับทุกแผนการตลาดเครือข่าย พร้อมฟีเจอร์ที่ปรับแต่งได้ตามต้องการ',
+            'description' => '<h3>ระบบธุรกิจเครือข่ายที่สมบูรณ์แบบที่สุด</h3>
+            <p>ระบบธุรกิจเครือข่ายที่ออกแบบมาเพื่อธุรกิจของคุณโดยเฉพาะ</p>
             <ul>
                 <li>รองรับแผนการตลาดครบทุกรูปแบบ: Binary, Unilevel, Matrix, Hybrid</li>
                 <li>ระบบคำนวณคอมมิชชันอัตโนมัติแม่นยำ 100%</li>
@@ -131,11 +131,11 @@ class SoftwareProductSeeder extends Seeder
             'is_active' => true,
             'requires_consultation' => false,
             'estimated_delivery_days' => 60,
-            'tags' => ['MLM', 'Network Marketing', 'เครือข่าย', 'คอมมิชชัน'],
+            'tags' => ['ธุรกิจเครือข่าย', 'Network Marketing', 'เครือข่าย', 'คอมมิชชัน'],
             'sort_order' => 1,
         ]);
 
-        $this->command->info('  ✓ MLM Product created');
+        $this->command->info('  ✓ Network product created');
 
         return $product;
     }
@@ -149,7 +149,7 @@ class SoftwareProductSeeder extends Seeder
 
         // Option 1: MLM Plan
         $mlmPlanOption = $this->seedOption($product, 'mlm_plan', [
-            'display_name' => 'แผนการตลาด MLM',
+            'display_name' => 'แผนการตลาดธุรกิจเครือข่าย',
             'description' => 'เลือกรูปแบบแผนการตลาดเครือข่ายที่ต้องการ',
             'input_type' => 'checkbox',
             'is_required' => true,

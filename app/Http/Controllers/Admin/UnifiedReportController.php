@@ -103,7 +103,7 @@ class UnifiedReportController extends Controller
         return view('admin.unified-reports.mlm', [
             'report' => $report,
             'period' => $period,
-            'pageTitle' => 'รายงาน MLM/Affiliate',
+            'pageTitle' => 'รายงานสายงาน/Affiliate',
         ]);
     }
 
@@ -438,9 +438,9 @@ class UnifiedReportController extends Controller
 
             // MLM
             if (isset($data['mlm'])) {
-                fputcsv($file, ['MLM', 'สมาชิกทั้งหมด', $data['mlm']['total_affiliates'], 'คน']);
-                fputcsv($file, ['MLM', 'สมาชิกใหม่', $data['mlm']['new_affiliates'], 'คน']);
-                fputcsv($file, ['MLM', 'คอมมิชชั่นรวม', $data['mlm']['total_commissions'], 'บาท']);
+                fputcsv($file, ['สายงาน', 'สมาชิกทั้งหมด', $data['mlm']['total_affiliates'], 'คน']);
+                fputcsv($file, ['สายงาน', 'สมาชิกใหม่', $data['mlm']['new_affiliates'], 'คน']);
+                fputcsv($file, ['สายงาน', 'คอมมิชชั่นรวม', $data['mlm']['total_commissions'], 'บาท']);
             }
         } else {
             // แปลงข้อมูลแบบ recursive

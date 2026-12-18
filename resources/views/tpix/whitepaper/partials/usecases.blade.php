@@ -104,7 +104,7 @@
                         <i class="fas fa-users text-3xl text-white"></i>
                     </div>
                     <div>
-                        <h3 class="text-2xl font-bold text-gray-900 dark:text-white">MLM & Referral</h3>
+                        <h3 class="text-2xl font-bold text-gray-900 dark:text-white">Network & Referral</h3>
                         <p class="text-sm text-gray-600 dark:text-gray-400">สร้างรายได้แบบ passive</p>
                     </div>
                 </div>

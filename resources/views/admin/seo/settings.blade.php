@@ -57,7 +57,7 @@
                 <div>
                     <label class="tp-muted" style="display:block; font-weight:700; font-size:.82rem; margin-bottom:6px; color:var(--ink);">คำอธิบายเว็บไซต์ (Default Description)</label>
                     <textarea name="site_description" rows="3" class="tp-input" style="width:100%; resize:vertical;"
-                              placeholder="ระบบ Affiliate Marketing MLM อันดับ 1 ของไทย...">{{ old('site_description', $settings['site_description']) }}</textarea>
+                              placeholder="ระบบ Affiliate Marketing และระบบสายงาน อันดับ 1 ของไทย...">{{ old('site_description', $settings['site_description']) }}</textarea>
                 </div>
                 <div>
                     <label class="tp-muted" style="display:block; font-weight:700; font-size:.82rem; margin-bottom:6px; color:var(--ink);">อีเมลติดต่อ (contactPoint)</label>

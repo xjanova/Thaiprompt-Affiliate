@@ -277,12 +277,12 @@ class ExecutiveSummarySheet extends BaseReportSheet
 
         // MLM
         if (isset($this->data['mlm'])) {
-            $rows->push(['MLM', 'สมาชิกทั้งหมด', $this->data['mlm']['total_affiliates'] ?? 0, 'คน']);
-            $rows->push(['MLM', 'สมาชิกใหม่', $this->data['mlm']['new_affiliates'] ?? 0, 'คน']);
-            $rows->push(['MLM', 'สมาชิก Active', $this->data['mlm']['active_affiliates'] ?? 0, 'คน']);
-            $rows->push(['MLM', 'คอมมิชชั่นรวม', number_format($this->data['mlm']['total_commissions'] ?? 0, 2), 'บาท']);
-            $rows->push(['MLM', 'คอมมิชชั่นจ่ายแล้ว', number_format($this->data['mlm']['paid_commissions'] ?? 0, 2), 'บาท']);
-            $rows->push(['MLM', 'คอมมิชชั่นรอจ่าย', number_format($this->data['mlm']['pending_commissions'] ?? 0, 2), 'บาท']);
+            $rows->push(['สายงาน', 'สมาชิกทั้งหมด', $this->data['mlm']['total_affiliates'] ?? 0, 'คน']);
+            $rows->push(['สายงาน', 'สมาชิกใหม่', $this->data['mlm']['new_affiliates'] ?? 0, 'คน']);
+            $rows->push(['สายงาน', 'สมาชิก Active', $this->data['mlm']['active_affiliates'] ?? 0, 'คน']);
+            $rows->push(['สายงาน', 'คอมมิชชั่นรวม', number_format($this->data['mlm']['total_commissions'] ?? 0, 2), 'บาท']);
+            $rows->push(['สายงาน', 'คอมมิชชั่นจ่ายแล้ว', number_format($this->data['mlm']['paid_commissions'] ?? 0, 2), 'บาท']);
+            $rows->push(['สายงาน', 'คอมมิชชั่นรอจ่าย', number_format($this->data['mlm']['pending_commissions'] ?? 0, 2), 'บาท']);
         }
 
         return $rows;
@@ -350,7 +350,7 @@ class MlmSummarySheet extends BaseReportSheet
 {
     public function __construct(array $data)
     {
-        parent::__construct($data, 'MLM สรุป');
+        parent::__construct($data, 'สรุปสายงาน');
     }
 
     public function headings(): array

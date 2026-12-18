@@ -143,7 +143,7 @@ class MlmReportController extends Controller
                             $c->created_at?->format('Y-m-d H:i'),
                             $c->member?->member_code,
                             // F8: แถว pooled (เงินกอง) ไม่มีเจ้าของ
-                            $c->member?->user?->name ?? ($c->status === MlmCommission::STATUS_POOLED ? 'กองกลาง MLM' : '-'),
+                            $c->member?->user?->name ?? ($c->status === MlmCommission::STATUS_POOLED ? 'กองกลางสายงาน' : '-'),
                             MlmAdminOverviewService::COMMISSION_TYPE_LABELS[$c->type] ?? $c->type,
                             $c->level,
                             $c->commission_amount,

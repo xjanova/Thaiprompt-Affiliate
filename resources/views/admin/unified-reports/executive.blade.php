@@ -117,7 +117,7 @@
                         transform hover:scale-105 transition-all duration-300">
                 <div class="flex items-center justify-between">
                     <div>
-                        <p class="text-sm font-medium text-gray-500 dark:text-gray-400">สมาชิก MLM</p>
+                        <p class="text-sm font-medium text-gray-500 dark:text-gray-400">สมาชิกสายงาน</p>
                         <p class="text-3xl font-bold text-gray-900 dark:text-white mt-2">
                             {{ number_format($summary['mlm']['total_affiliates'] ?? 0) }}
                         </p>
@@ -200,7 +200,7 @@
 
             {{-- Commission Summary --}}
             <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-6 border border-gray-100 dark:border-gray-700">
-                <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">คอมมิชชั่น MLM</h3>
+                <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">คอมมิชชั่นสายงาน</h3>
                 <div class="space-y-4">
                     <div class="flex justify-between items-center p-3 bg-gray-50 dark:bg-gray-700 rounded-lg">
                         <span class="text-gray-600 dark:text-gray-300">คอมมิชชั่นรวม</span>

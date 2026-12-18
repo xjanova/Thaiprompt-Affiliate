@@ -77,7 +77,7 @@
                                 <i class="fas fa-sitemap text-purple-300"></i>
                             </div>
                             <div>
-                                <h4 class="text-white font-medium group-hover:text-purple-300 transition">การตั้งค่า MLM</h4>
+                                <h4 class="text-white font-medium group-hover:text-purple-300 transition">การตั้งค่าสายงาน</h4>
                                 <p class="text-white/50 text-xs">คอมมิชชั่น, ระดับ, แผนการตลาด</p>
                             </div>
                             <i class="fas fa-chevron-right text-white/30 ml-auto"></i>

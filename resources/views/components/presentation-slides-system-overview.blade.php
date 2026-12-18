@@ -64,7 +64,7 @@
                 {{-- MLM & Affiliate --}}
                 <div class="bg-gradient-to-br from-orange-500/20 to-red-500/20 backdrop-blur-sm rounded-xl p-4 border border-orange-500/30 hover:scale-105 transition-transform">
                     <i class="fas fa-network-wired text-orange-400 text-2xl mb-2"></i>
-                    <div class="text-white font-bold text-sm">MLM System</div>
+                    <div class="text-white font-bold text-sm">Network System</div>
                     <div class="text-white/60 text-xs">Unilevel & Binary</div>
                 </div>
 
@@ -479,7 +479,7 @@
                             </div>
                             <div class="bg-white/10 rounded-lg p-3 text-center">
                                 <div class="text-xl mb-1">📊</div>
-                                <div class="text-white text-xs font-bold">MLM API</div>
+                                <div class="text-white text-xs font-bold">Network API</div>
                             </div>
                         </div>
                     </div>
@@ -545,7 +545,7 @@
                                 <span class="text-green-400">✓</span> จัดการสมาชิก
                             </div>
                             <div class="flex items-center gap-2 text-white/80 text-sm">
-                                <span class="text-green-400">✓</span> ตั้งค่า MLM
+                                <span class="text-green-400">✓</span> ตั้งค่าสายงาน
                             </div>
                             <div class="flex items-center gap-2 text-white/80 text-sm">
                                 <span class="text-green-400">✓</span> อนุมัติถอนเงิน

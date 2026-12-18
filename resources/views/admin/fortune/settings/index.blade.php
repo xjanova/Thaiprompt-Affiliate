@@ -3982,14 +3982,14 @@ Format 2 — JSON array:
                 💰 ตั้งค่าระบบ Affiliate สำหรับดูดวง
             </h3>
             <p class="text-sm text-gray-500 dark:text-gray-400 mb-6">
-                ลงทะเบียนลูกค้าดูดวง LINE เป็นสมาชิก Thaiprompt อัตโนมัติ พร้อมระบบคอมมิชชั่น MLM
+                ลงทะเบียนลูกค้าดูดวง LINE เป็นสมาชิก Thaiprompt อัตโนมัติ พร้อมระบบคอมมิชชั่นสายงาน
             </p>
 
             {{-- Toggle เปิด/ปิดระบบ --}}
             <div class="flex items-center justify-between mb-6 p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
                 <div>
                     <label class="font-medium text-gray-900 dark:text-white">เปิดระบบ Affiliate อัตโนมัติ</label>
-                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">เมื่อเปิด ลูกค้าดูดวง LINE จะถูกสมัครสมาชิก + MLM อัตโนมัติหลังจ่ายเงิน</p>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">เมื่อเปิด ลูกค้าดูดวง LINE จะถูกสมัครสมาชิก + เข้าสายงานอัตโนมัติหลังจ่ายเงิน</p>
                 </div>
                 <label class="relative inline-flex items-center cursor-pointer">
                     <input type="checkbox" name="fortune_affiliate_enabled" value="1"
@@ -4019,7 +4019,7 @@ Format 2 — JSON array:
                         🎯 โหมดจ่ายคอมมิชชั่น
                     </label>
                     <p class="text-xs text-gray-500 dark:text-gray-400 mb-3">
-                        เลือกวิธีคำนวณคอมมิชชั่นจากการดูดวง — ใช้ PV ตามระบบ MLM หรือจ่ายตรงตามจำนวนที่กำหนด
+                        เลือกวิธีคำนวณคอมมิชชั่นจากการดูดวง — ใช้ PV ตามระบบสายงาน หรือจ่ายตรงตามจำนวนที่กำหนด
                     </p>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                         {{-- PV Mode --}}
@@ -4036,7 +4036,7 @@ Format 2 — JSON array:
                                     <span x-show="commissionMode === 'pv'" class="ml-auto text-xs bg-purple-600 text-white px-2 py-0.5 rounded-full">เลือกอยู่</span>
                                 </div>
                                 <p class="text-xs text-gray-500 dark:text-gray-400">
-                                    คำนวณผ่านระบบ MLM: (PV × Level% / 100) × commission_per_pv
+                                    คำนวณผ่านระบบสายงาน: (PV × Level% / 100) × commission_per_pv
                                 </p>
                             </div>
                         </label>
@@ -4321,7 +4321,7 @@ Format 2 — JSON array:
                         </p>
                         <div class="p-3 bg-amber-50 dark:bg-amber-900/20 rounded-lg border border-amber-200 dark:border-amber-700">
                             <p class="text-xs text-amber-800 dark:text-amber-300">
-                                ⚠️ user ที่เลือกต้องเป็นสมาชิก MLM (มี MlmMember record) — ถ้าไม่มี ระบบจะ skip fallback
+                                ⚠️ user ที่เลือกต้องเป็นสมาชิกสายงาน (มีข้อมูลสมาชิกสายงาน) — ถ้าไม่มี ระบบจะ skip fallback
                                 และเงินยังคงอยู่ในบัญชีบริษัทแต่ไม่มี record (เหมือนเดิม)
                             </p>
                         </div>
@@ -4338,7 +4338,7 @@ Format 2 — JSON array:
                         📊 ค่า PV (Override)
                     </label>
                     <p class="text-xs text-gray-500 dark:text-gray-400 mb-2">
-                        ถ้าเว้นว่าง (0) ระบบจะคำนวณ PV อัตโนมัติจาก <strong>ราคาดูดวง × global_pv_rate</strong> (ตั้งค่าใน MLM Settings)<br>
+                        ถ้าเว้นว่าง (0) ระบบจะคำนวณ PV อัตโนมัติจาก <strong>ราคาดูดวง × global_pv_rate</strong> (ตั้งค่าในหน้าตั้งค่าสายงาน)<br>
                         ใส่ค่าที่นี่เพื่อ override PV เฉพาะระบบดูดวง
                     </p>
                     <input type="number" name="fortune_pv_value" step="0.01" min="0"
@@ -4359,7 +4359,7 @@ Format 2 — JSON array:
                                    x-model="useGlobal" class="sr-only peer">
                             <div class="w-11 h-6 bg-gray-200 rounded-full peer dark:bg-gray-600 peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-600"></div>
                         </label>
-                        <span class="text-sm text-gray-700 dark:text-gray-300">ใช้อัตราคอมมิชชั่นกลาง (MlmGlobalSetting)</span>
+                        <span class="text-sm text-gray-700 dark:text-gray-300">ใช้อัตราคอมมิชชั่นกลาง (จากหน้าตั้งค่าสายงาน)</span>
                     </div>
                     <div x-show="!useGlobal" x-transition class="mt-3">
                         <label class="block text-xs text-gray-500 dark:text-gray-400 mb-1">อัตราคอมมิชชั่นกำหนดเอง (ต่อ PV)</label>
@@ -4394,7 +4394,7 @@ Format 2 — JSON array:
                             <div class="flex justify-between">
                                 <span class="text-gray-600 dark:text-gray-400">🎯 โหมด</span>
                                 <span class="font-medium text-gray-900 dark:text-white"
-                                      x-text="preview.mode === 'static' ? '💵 Static (จ่ายตรง)' : '📊 PV (ตาม MLM)'"></span>
+                                      x-text="preview.mode === 'static' ? '💵 Static (จ่ายตรง)' : '📊 PV (ตามสายงาน)'"></span>
                             </div>
                             <div class="flex justify-between">
                                 <span class="text-gray-600 dark:text-gray-400">💵 ราคาดูดวง</span>

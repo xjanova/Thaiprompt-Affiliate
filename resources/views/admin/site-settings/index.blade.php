@@ -256,7 +256,7 @@
                     <label class="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-2">
                         คำค้นหา (Meta Keywords)
                     </label>
-                    <textarea name="meta_keywords" rows="3" class="w-full px-4 py-3 bg-white dark:bg-gray-800 border-2 border-gray-300 dark:border-gray-600 rounded-xl focus:ring-4 focus:ring-purple-500/50 focus:border-purple-500 dark:focus:border-purple-400 text-gray-900 dark:text-white transition-all" placeholder="affiliate, marketing, mlm, คอมมิชชั่น">{{ old('meta_keywords', $settings->meta_keywords) }}</textarea>
+                    <textarea name="meta_keywords" rows="3" class="w-full px-4 py-3 bg-white dark:bg-gray-800 border-2 border-gray-300 dark:border-gray-600 rounded-xl focus:ring-4 focus:ring-purple-500/50 focus:border-purple-500 dark:focus:border-purple-400 text-gray-900 dark:text-white transition-all" placeholder="affiliate, marketing, สายงาน, คอมมิชชั่น">{{ old('meta_keywords', $settings->meta_keywords) }}</textarea>
                     <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
                         <i class="fas fa-info-circle mr-1"></i>คำค้นหาที่เกี่ยวข้องกับเว็บไซต์ (คั่นด้วย comma)
                     </p>
@@ -267,7 +267,7 @@
                     <label class="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-2">
                         คำอธิบาย (Meta Description)
                     </label>
-                    <textarea name="meta_description" rows="4" class="w-full px-4 py-3 bg-white dark:bg-gray-800 border-2 border-gray-300 dark:border-gray-600 rounded-xl focus:ring-4 focus:ring-purple-500/50 focus:border-purple-500 dark:focus:border-purple-400 text-gray-900 dark:text-white transition-all" placeholder="ระบบ Affiliate Marketing ที่ทรงพลังที่สุด พร้อมระบบ MLM หลายระดับ">{{ old('meta_description', $settings->meta_description) }}</textarea>
+                    <textarea name="meta_description" rows="4" class="w-full px-4 py-3 bg-white dark:bg-gray-800 border-2 border-gray-300 dark:border-gray-600 rounded-xl focus:ring-4 focus:ring-purple-500/50 focus:border-purple-500 dark:focus:border-purple-400 text-gray-900 dark:text-white transition-all" placeholder="ระบบ Affiliate Marketing ที่ทรงพลังที่สุด พร้อมระบบสายงานหลายชั้น">{{ old('meta_description', $settings->meta_description) }}</textarea>
                     <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
                         <i class="fas fa-info-circle mr-1"></i>คำอธิบายที่จะแสดงใน Search Engine Results (แนะนำ 150-160 ตัวอักษร)
                     </p>

@@ -87,10 +87,10 @@
                     <strong class="text-amber-700 dark:text-amber-400">2. ขาดโอกาสทางธุรกิจ:</strong> ทุนน้อย ไม่มีทักษะ ไม่กล้าเริ่มต้น
                 </div>
                 <div class="text-gray-700 dark:text-gray-300">
-                    <strong class="text-amber-700 dark:text-amber-400">3. ถูกหลอกในธุรกิจ MLM:</strong> ระบบไม่โปร่งใส มีการโกง
+                    <strong class="text-amber-700 dark:text-amber-400">3. ถูกหลอกในธุรกิจเครือข่าย:</strong> ระบบไม่โปร่งใส มีการโกง
                 </div>
                 <div class="text-gray-700 dark:text-gray-300">
-                    <strong class="text-amber-700 dark:text-amber-400">4. ไม่มีเครื่องมือที่เหมาะสม:</strong> ระบบ MLM เก่าๆ ไม่มี AI ไม่มีอัตโนมัติ
+                    <strong class="text-amber-700 dark:text-amber-400">4. ไม่มีเครื่องมือที่เหมาะสม:</strong> ระบบสายงานเก่าๆ ไม่มี AI ไม่มีอัตโนมัติ
                 </div>
             </div>
         </div>
@@ -107,7 +107,7 @@
             </div>
             <div class="bg-white dark:bg-gray-800 border-2 border-red-200 dark:border-red-800 rounded-xl p-4 text-center">
                 <div class="text-3xl font-black text-red-600 dark:text-red-400">40%</div>
-                <div class="text-xs text-gray-600 dark:text-gray-400 mt-1">ของผู้ทำ MLM ขาดทุน</div>
+                <div class="text-xs text-gray-600 dark:text-gray-400 mt-1">ของผู้ทำธุรกิจเครือข่ายขาดทุน</div>
             </div>
         </div>
 
@@ -115,7 +115,7 @@
         <div class="bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-900/20 dark:to-emerald-900/20 border-l-4 border-green-500 rounded-r-xl p-6">
             <h4 class="text-lg font-bold text-green-900 dark:text-green-200 mb-4">💡 โซลูชันของเรา - แก้ปัญหาได้จริง</h4>
             <ol class="space-y-2 text-gray-700 dark:text-gray-300">
-                <li><strong class="text-green-700 dark:text-green-400">สร้างรายได้เสริมที่แท้จริง:</strong> ระบบ MLM ที่ยุติธรรม ไม่มีการโกง</li>
+                <li><strong class="text-green-700 dark:text-green-400">สร้างรายได้เสริมที่แท้จริง:</strong> ระบบสายงานที่ยุติธรรม ไม่มีการโกง</li>
                 <li><strong class="text-green-700 dark:text-green-400">ใช้งานง่าย:</strong> ไม่ต้องเป็นมือโปร ก็ใช้ได้</li>
                 <li><strong class="text-green-700 dark:text-green-400">AI ช่วยทำงาน:</strong> ลดภาระงาน เพิ่มประสิทธิภาพ</li>
                 <li><strong class="text-green-700 dark:text-green-400">เข้าถึงได้ทุกที่:</strong> มีแค่มือถือก็ทำธุรกิจได้</li>
@@ -144,7 +144,7 @@
         {{-- Feature Category 1: MLM & Affiliate --}}
         <div class="bg-gray-50 dark:bg-gray-800/50 rounded-2xl p-6 hover:shadow-lg transition-shadow">
             <h3 class="text-xl font-bold text-gray-900 dark:text-white mb-6 flex items-center gap-2">
-                💎 1. ระบบ MLM & Affiliate Marketing
+                💎 1. ระบบสายงาน & Affiliate Marketing
             </h3>
 
             <div class="grid md:grid-cols-3 gap-4">
@@ -153,12 +153,12 @@
                     <div class="w-14 h-14 bg-gradient-to-br from-purple-500 to-pink-600 rounded-xl flex items-center justify-center text-2xl mb-4 group-hover:scale-110 transition-transform">
                         🌳
                     </div>
-                    <h4 class="text-lg font-bold text-gray-900 dark:text-white mb-2">MLM Binary & Unilevel</h4>
+                    <h4 class="text-lg font-bold text-gray-900 dark:text-white mb-2">Network Binary & Unilevel</h4>
                     <p class="text-sm text-gray-600 dark:text-gray-400 mb-3">รองรับทั้งระบบ Binary และ Unilevel พร้อมระบบจัดการโครงสร้างองค์กรแบบ Real-time</p>
                     <ul class="space-y-1 text-sm text-gray-600 dark:text-gray-400">
                         <li class="flex items-center gap-2"><span class="text-green-500">✅</span> Binary Placement อัตโนมัติ</li>
                         <li class="flex items-center gap-2"><span class="text-green-500">✅</span> Unilevel Genealogy Tree</li>
-                        <li class="flex items-center gap-2"><span class="text-green-500">✅</span> Commission Calculator แบบ Multi-level</li>
+                        <li class="flex items-center gap-2"><span class="text-green-500">✅</span> Commission Calculator แบบหลายชั้น</li>
                     </ul>
                 </div>
 

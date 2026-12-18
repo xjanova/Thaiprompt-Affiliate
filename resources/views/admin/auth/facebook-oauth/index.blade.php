@@ -189,7 +189,7 @@
                     $autoOptions = [
                         ['key' => 'auto_create_user', 'label' => '✅ สร้าง User account อัตโนมัติ', 'desc' => 'ถ้าไม่มีในระบบ → สร้างใหม่จาก FB profile'],
                         ['key' => 'auto_create_wallet', 'label' => '💎 สร้าง Wallet อัตโนมัติ', 'desc' => 'รองรับการรับคอมมิชชั่นทันที'],
-                        ['key' => 'auto_create_mlm_member', 'label' => '🌳 สร้าง MlmMember อัตโนมัติ', 'desc' => 'ผูกสาย sponsor (default: Super Admin) — เข้าระบบ Affiliate'],
+                        ['key' => 'auto_create_mlm_member', 'label' => '🌳 สร้างสมาชิกสายงานอัตโนมัติ', 'desc' => 'ผูกสาย sponsor (default: Super Admin) — เข้าระบบ Affiliate'],
                     ];
                 @endphp
 

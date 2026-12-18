@@ -18,7 +18,7 @@
         ['รายได้รวม', 'Total', $baht($stats['total']), 'images/nova/deco/coins.webp', 'คอมมิชชั่นดูดวงทั้งหมด'],
         ['L1 สายตรง', 'Direct', $baht($stats['level1']), 'images/nova/deco/crystal.webp', 'เพื่อนที่คุณแนะนำ'],
         ['L2 ชั้นหลาน', 'Second level', $baht($stats['level2']), 'images/nova/deco/lotus.webp', 'เพื่อนของเพื่อน'],
-        ['ผู้ที่คุณแนะนำ', 'Referrals', number_format((int) $stats['referral_count']).' คน', 'images/nova/mascot/welcome.webp', 'สายตรงในระบบ MLM'],
+        ['ผู้ที่คุณแนะนำ', 'Referrals', number_format((int) $stats['referral_count']).' คน', 'images/nova/mascot/welcome.webp', 'สายตรงในระบบสายงาน'],
     ];
 @endphp
 
@@ -110,7 +110,7 @@
         <div class="nvm-empty">
             <img src="{{ asset('images/nova/deco/crystal.webp') }}" alt="" width="86" height="86" loading="lazy">
             <b>ยังไม่มีข้อมูลสายงาน</b>
-            คุณยังไม่ได้เป็นสมาชิกในระบบ MLM เริ่มชวนเพื่อนมาดูดวงเพื่อสร้างสายงานของคุณ!
+            คุณยังไม่ได้เป็นสมาชิกในระบบสายงาน เริ่มชวนเพื่อนมาดูดวงเพื่อสร้างสายงานของคุณ!
             <div><a class="nvm-btn nvm-btn--gold" href="{{ route('user.fortune-referral.recruit') }}"><svg class="nvm-ico"><use href="#nvm-i-send"/></svg>ชวนเพื่อนดูดวง</a></div>
         </div>
     </section>

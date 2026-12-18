@@ -105,7 +105,7 @@ class PlatformRevenueService
         );
 
         $transaction->update([
-            'description' => "เงินกองทุน MLM จาก {$sourceType} #{$sourceId}",
+            'description' => "เงินกองทุนสายงาน จาก {$sourceType} #{$sourceId}",
         ]);
 
         return $transaction;
@@ -197,7 +197,7 @@ class PlatformRevenueService
 
         $transaction->update([
             'related_user_id' => $userId,
-            'description' => "จ่ายคอมมิชชัน MLM ให้ User #{$userId}",
+            'description' => "จ่ายคอมมิชชันสายงาน ให้ User #{$userId}",
         ]);
 
         return $transaction;

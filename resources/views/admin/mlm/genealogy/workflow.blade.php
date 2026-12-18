@@ -196,7 +196,7 @@
     {{-- ================= หัวหน้า + สลับมุมมอง ================= --}}
     <header class="gnp-head">
         <div>
-            <div class="gnp-crumb">หลังบ้าน · ระบบ MLM · ผัง</div>
+            <div class="gnp-crumb">หลังบ้าน · ระบบสายงาน · ผัง</div>
             <h1 class="gnp-title">ผังงาน · ผังผู้บริโภค (PV)</h1>
             <p class="gnp-sub">ผังเดียวกับผังหลักในรูปแบบผังงาน ลากการ์ดจัดตำแหน่งได้อิสระ ซูม เลื่อน และส่งออกเป็นไฟล์ได้ — ตำแหน่งที่ลากไม่บันทึกลงระบบ</p>
         </div>
@@ -289,7 +289,7 @@
 
         <div class="gnp-empty" x-show="!members.length" x-cloak>
             <i class="fas fa-users-slash" aria-hidden="true"></i>
-            <p>ยังไม่มีสมาชิก MLM ในระบบ — ผังจะแสดงเมื่อมีสมาชิกคนแรก</p>
+            <p>ยังไม่มีสมาชิกสายงานในระบบ — ผังจะแสดงเมื่อมีสมาชิกคนแรก</p>
         </div>
 
         <div class="gnp-err" x-show="loadError" x-cloak role="alert">

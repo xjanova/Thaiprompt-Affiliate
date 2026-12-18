@@ -92,7 +92,7 @@
                         <span class="text-green-400 font-bold">฿{{ number_format($monthlyStats['by_wallet']['vat'] ?? 0, 2) }}</span>
                     </div>
                     <div class="flex justify-between items-center p-3 bg-white/5 rounded-xl">
-                        <span class="text-white/60">MLM Pool</span>
+                        <span class="text-white/60">กองทุนสายงาน</span>
                         <span class="text-purple-400 font-bold">฿{{ number_format($monthlyStats['by_wallet']['mlm_pool'] ?? 0, 2) }}</span>
                     </div>
                 </div>
@@ -259,7 +259,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     tension: 0.4,
                 },
                 {
-                    label: 'MLM Pool',
+                    label: 'กองทุนสายงาน',
                     data: chartData.mlm_pool,
                     borderColor: '#a855f7',
                     backgroundColor: 'rgba(168, 85, 247, 0.1)',

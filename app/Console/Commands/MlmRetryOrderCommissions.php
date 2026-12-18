@@ -21,7 +21,7 @@ class MlmRetryOrderCommissions extends Command
 {
     protected $signature = 'mlm:retry-order-commissions {--limit=50 : จำนวนออเดอร์สูงสุดต่อรอบ}';
 
-    protected $description = 'ลองคำนวณคอม MLM ใหม่ให้ออเดอร์ที่คำนวณไม่สำเร็จตอนแบ่งเงิน';
+    protected $description = 'ลองคำนวณคอมสายงานใหม่ให้ออเดอร์ที่คำนวณไม่สำเร็จตอนแบ่งเงิน';
 
     public function handle(MlmCommissionService $commissions): int
     {

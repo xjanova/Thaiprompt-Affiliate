@@ -124,7 +124,7 @@ class FortuneFbWebOnlyPreflight extends Command
         $this->checkRespondInComment($settings);
         $this->checkMoneyKeywords();
 
-        $this->section('สายงาน MLM / ค่าคอม');
+        $this->section('สายงาน / ค่าคอม');
         $this->checkCommissionMode($settings);
         $this->checkPageOverrides();
         $this->checkJuntraBills();

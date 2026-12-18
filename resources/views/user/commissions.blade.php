@@ -11,7 +11,7 @@
         'direct' => 'แนะนำตรง', 'direct_referral' => 'แนะนำตรง', 'unilevel_rollup' => 'Unilevel ส่งต่อ', 'unilevel_direct' => 'Unilevel ตรง', 'unilevel_indirect' => 'Unilevel ทางอ้อม',
         'binary_pair' => 'Binary จับคู่', 'binary_matching' => 'Binary Matching', 'sponsor_bonus' => 'โบนัสผู้แนะนำ',
         'rank_bonus' => 'โบนัสตำแหน่ง', 'leadership_bonus' => 'โบนัสผู้นำ', 'matching_bonus' => 'Matching Bonus',
-        'pool_bonus' => 'โบนัสกองกลาง', 'mlm_unilevel' => 'MLM Unilevel', 'mlm_binary' => 'MLM Binary', 'bonus' => 'โบนัส',
+        'pool_bonus' => 'โบนัสกองกลาง', 'mlm_unilevel' => 'สายงาน Unilevel', 'mlm_binary' => 'สายงาน Binary', 'bonus' => 'โบนัส',
     ];
     $statusMeta = [
         'pending' => ['รอดำเนินการ', 'warn'],
@@ -35,7 +35,7 @@
             @endif
             <div class="nvm-eyebrow nvm-latin">Commissions</div>
             <h1 id="nvm-cm-h">คอมมิชชั่นของฉัน</h1>
-            <p class="nvm-ph__lead">รายได้จากการแนะนำและยอดขาย รวมทุกระบบ (MLM และ Marketplace)</p>
+            <p class="nvm-ph__lead">รายได้จากการแนะนำและยอดขาย รวมทุกระบบ (สายงาน และ Marketplace)</p>
             <div class="nvm-bal">
                 <small>ได้รับแล้ว (อนุมัติ + จ่ายแล้ว)</small>
                 <b class="nvm-foil nvm-num">฿{{ $eInt }}<span>.{{ $eDec }}</span></b>
@@ -92,7 +92,7 @@
                     <span class="nvm-tx__ic {{ $void ? '' : 'is-in' }}"><svg class="nvm-ico"><use href="#nvm-i-{{ $isMlm ? 'users' : 'store' }}"/></svg></span>
                     <div class="nvm-tx__t">
                         <b>{{ $type }}</b>
-                        <small class="nvm-num">{{ \Carbon\Carbon::parse($commission->created_at)->format('d/m/Y H:i') }} · {{ $isMlm ? 'MLM' : 'Marketplace' }}@if($commission->percentage) · {{ rtrim(rtrim(number_format((float) $commission->percentage, 2), '0'), '.') }}%@endif</small>
+                        <small class="nvm-num">{{ \Carbon\Carbon::parse($commission->created_at)->format('d/m/Y H:i') }} · {{ $isMlm ? 'สายงาน' : 'Marketplace' }}@if($commission->percentage) · {{ rtrim(rtrim(number_format((float) $commission->percentage, 2), '0'), '.') }}%@endif</small>
                         @if($commission->notes)<small>{{ \Illuminate\Support\Str::limit($commission->notes, 90) }}</small>@endif
                     </div>
                     <div class="nvm-tx__r">

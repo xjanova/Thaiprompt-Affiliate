@@ -299,7 +299,7 @@ class MlmCalculationService
                     $walletTransaction = $walletService->deposit(
                         $wallet,
                         $amount,
-                        'คอมมิชชัน MLM: '.($commission->type ?? 'commission'),
+                        'คอมมิชชันสายงาน: '.($commission->type ?? 'commission'),
                         MlmCommission::class,
                         (int) $commission->id,
                         [
@@ -322,7 +322,7 @@ class MlmCalculationService
                         $amount,
                         MlmCommission::class,
                         (int) $commission->id,
-                        'คอม MLM #'.$commission->id
+                        'คอมสายงาน #'.$commission->id
                     );
 
                     return 'paid';

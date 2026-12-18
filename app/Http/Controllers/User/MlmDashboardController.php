@@ -73,7 +73,7 @@ class MlmDashboardController extends Controller
 
         if (! $member) {
             return redirect()->route('user.dashboard')
-                ->with('info', 'คุณยังไม่ได้เข้าร่วมแผน MLM');
+                ->with('info', 'คุณยังไม่ได้เข้าร่วมแผนสายงาน');
         }
 
         // คอมมิชชั่นล่าสุด 5 รายการ
@@ -158,7 +158,7 @@ class MlmDashboardController extends Controller
 
         if (! $member) {
             return redirect()->route('user.dashboard')
-                ->with('info', 'คุณยังไม่ได้เข้าร่วมแผน MLM');
+                ->with('info', 'คุณยังไม่ได้เข้าร่วมแผนสายงาน');
         }
 
         $hasBinary = in_array($member->plan?->type, ['binary', 'hybrid'], true);
@@ -178,7 +178,7 @@ class MlmDashboardController extends Controller
 
         if (! $member) {
             return redirect()->route('user.dashboard')
-                ->with('info', 'คุณยังไม่ได้เข้าร่วมแผน MLM');
+                ->with('info', 'คุณยังไม่ได้เข้าร่วมแผนสายงาน');
         }
 
         $referralUrl = $this->referralUrlFor($member);
@@ -260,7 +260,7 @@ class MlmDashboardController extends Controller
         if (! $member) {
             return response()->json([
                 'success' => false,
-                'message' => 'คุณยังไม่ได้เป็นสมาชิก MLM',
+                'message' => 'คุณยังไม่ได้เป็นสมาชิกสายงาน',
                 'data' => null,
             ], 404);
         }
@@ -314,7 +314,7 @@ class MlmDashboardController extends Controller
 
         if (! $member) {
             return redirect()->route('user.dashboard')
-                ->with('info', 'คุณยังไม่ได้เข้าร่วมแผน MLM');
+                ->with('info', 'คุณยังไม่ได้เข้าร่วมแผนสายงาน');
         }
 
         if (! in_array($member->plan?->type, ['binary', 'hybrid'], true)) {

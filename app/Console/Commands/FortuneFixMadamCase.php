@@ -31,7 +31,7 @@ class FortuneFixMadamCase extends Command
         $friend = MlmMember::find(85);
 
         if (! $admin || ! $madam || ! $friend) {
-            $this->error('❌ ไม่พบ MlmMember ที่ต้องการ (77, 82, 85)');
+            $this->error('❌ ไม่พบสมาชิกสายงานที่ต้องการ (77, 82, 85)');
 
             return 1;
         }

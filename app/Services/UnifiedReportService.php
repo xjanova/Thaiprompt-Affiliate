@@ -271,8 +271,8 @@ class UnifiedReportService
             ],
             [
                 'id' => 'mlm',
-                'name' => 'MLM/Affiliate',
-                'name_en' => 'MLM/Affiliate',
+                'name' => 'สายงาน/Affiliate',
+                'name_en' => 'Network/Affiliate',
                 'icon' => 'users',
                 'description' => 'รายงานระบบเครือข่าย สมาชิก คอมมิชชั่น',
                 'available' => true,

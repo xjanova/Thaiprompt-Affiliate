@@ -1,13 +1,13 @@
 <div class="wiki-content-section">
     <!-- Hero Section -->
     <div class="bg-gradient-to-br from-primary-500 via-secondary-500 to-accent-500 p-8 md:p-12 rounded-2xl mb-12 text-white text-center shadow-xl">
-        <h1 class="text-3xl md:text-4xl font-extrabold mb-4 text-white">🌳 MLM & Affiliate Marketing System</h1>
+        <h1 class="text-3xl md:text-4xl font-extrabold mb-4 text-white">🌳 Network & Affiliate Marketing System</h1>
         <p class="text-lg md:text-xl opacity-95 max-w-3xl mx-auto">ระบบขายตรงและตลาดแบบบูรณาการ รองรับทั้ง Binary และ Unilevel พร้อมระบบคอมมิชชั่นแบบ Real-time</p>
     </div>
 
     {{-- Binary System Section --}}
     <section id="mlm-binary" class="wiki-section">
-        <h2>🌳 ระบบ Binary MLM - โครงสร้างต้นไม้สองขา</h2>
+        <h2>🌳 ระบบสายงานแบบ Binary - โครงสร้างต้นไม้สองขา</h2>
 
             <p class="text-lg mb-8 text-gray-700 dark:text-gray-300">
                 ระบบ Binary เป็นโครงสร้างแบบต้นไม้ที่<strong>แต่ละคนสามารถมีสมาชิกใต้สายงานได้เพียง 2 คน</strong>เท่านั้น (ซ้าย-ขวา)
@@ -114,7 +114,7 @@
 
     {{-- Unilevel System Section --}}
     <section id="mlm-unilevel" class="wiki-section">
-        <h2>🎯 ระบบ Unilevel MLM - โครงสร้างหลายชั้น</h2>
+        <h2>🎯 ระบบสายงานแบบ Unilevel - โครงสร้างหลายชั้น</h2>
 
             <p class="text-lg mb-8 text-gray-700 dark:text-gray-300">
                 ระบบ Unilevel <strong>ไม่จำกัดจำนวนสมาชิกชั้นที่ 1</strong> (Front Line) แต่<strong>จำกัดความลึกของระดับ</strong>ที่จ่ายคอมมิชชั่น
@@ -227,10 +227,10 @@
 
     {{-- Commission Section --}}
     <section id="mlm-commission" class="wiki-section">
-        <h2>💰 ระบบคอมมิชชั่น - หัวใจของ MLM</h2>
+        <h2>💰 ระบบคอมมิชชั่น - หัวใจของสายงาน</h2>
 
             <p class="text-lg mb-8 text-gray-700 dark:text-gray-300">
-                ระบบคอมมิชชั่นของเราครอบคลุม<strong>ทุกประเภทรางวัล</strong>ที่ใช้ในธุรกิจ MLM พร้อมระบบคำนวณและจ่ายแบบ Real-time
+                ระบบคอมมิชชั่นของเราครอบคลุม<strong>ทุกประเภทรางวัล</strong>ที่ใช้ในธุรกิจเครือข่าย พร้อมระบบคำนวณและจ่ายแบบ Real-time
             </p>
 
             <h3>📦 ประเภทของคอมมิชชั่น</h3>
@@ -349,7 +349,7 @@
         <h2>👑 ระบบยศและโบนัส - เส้นทางสู่ความสำเร็จ</h2>
 
             <p class="text-lg mb-8 text-gray-700 dark:text-gray-300">
-                ระบบยศ (Rank System) คือ<strong>แรงจูงใจหลัก</strong>ของธุรกิจ MLM ยิ่งขึ้นยศสูง ยิ่งได้รับสิทธิพิเศษและรายได้มากขึ้น
+                ระบบยศ (Rank System) คือ<strong>แรงจูงใจหลัก</strong>ของธุรกิจเครือข่าย ยิ่งขึ้นยศสูง ยิ่งได้รับสิทธิพิเศษและรายได้มากขึ้น
             </p>
 
             <div class="wiki-grid wiki-grid-4">

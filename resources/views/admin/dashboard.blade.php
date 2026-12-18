@@ -19,7 +19,7 @@
             'spark' => [28,40,34,52,46,64,58,80,100],
         ],
         [
-            'label' => 'สมาชิก MLM', 'en' => 'MLM Members',
+            'label' => 'สมาชิกสายงาน', 'en' => 'Network Members',
             'value' => number_format($stats['total_affiliates'] ?? 0),
             'badge' => number_format($stats['active_affiliates'] ?? 0) . ' ใช้งาน',
             'href'  => route('admin.mlm.members.index'),

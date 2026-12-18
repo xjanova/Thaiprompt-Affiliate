@@ -19,7 +19,7 @@
 
     <header class="mld-head">
         <div>
-            <div class="mld-crumb">หลังบ้าน · ระบบ MLM · สมาชิก</div>
+            <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · สมาชิก</div>
             <h1 class="mld-title">เพิ่มสมาชิกเอง</h1>
             <p class="mld-sub">ใช้กับผู้ใช้ที่มีบัญชีแล้วแต่ยังไม่อยู่ในสายงาน — ระบบวางตำแหน่งในผังผู้บริโภคตามกติกาความกว้างเดียวกับตอนสมัครเอง</p>
         </div>
@@ -38,7 +38,7 @@
     @unless($plan)
         <div class="mld-alert mld-alert--warn" role="status">
             <i class="fas fa-triangle-exclamation"></i>
-            <div>ยังไม่มีแผนคอมมิชชันในระบบ — <a class="mld-link" href="{{ route('admin.mlm.settings.index') }}">ตั้งค่า MLM</a> ก่อนเพิ่มสมาชิก</div>
+            <div>ยังไม่มีแผนคอมมิชชันในระบบ — <a class="mld-link" href="{{ route('admin.mlm.settings.index') }}">ตั้งค่าสายงาน</a> ก่อนเพิ่มสมาชิก</div>
         </div>
     @endunless
 

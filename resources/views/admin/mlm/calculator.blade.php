@@ -7,7 +7,7 @@
 --}}
 @extends('layouts.admin-v4')
 
-@section('title', 'เครื่องคิดเลข MLM (แผนปัจจุบัน)')
+@section('title', 'เครื่องคิดเลขสายงาน (แผนปัจจุบัน)')
 
 @push('styles')
     @include('admin.mlm.partials.styles')
@@ -30,7 +30,7 @@
     <div class="mld-head">
         <div>
             <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · เครื่องคิดเลข</div>
-            <h1 class="mld-title">เครื่องคิดเลข MLM 🧮</h1>
+            <h1 class="mld-title">เครื่องคิดเลขสายงาน 🧮</h1>
             <p class="mld-sub">ใส่ยอดขายกับค่า GP ของออเดอร์ แล้วดูว่าคอม PV ผังผู้บริโภค {{ $maxConsumerLevels }} ชั้น และการแบ่ง GP ผังผู้บริหาร {{ $mgMax }} ชั้น จ่ายใครเท่าไร ตามค่าตั้งตอนนี้</p>
         </div>
         <div class="mld-actions">
@@ -43,7 +43,7 @@
     @if(! $unilevelEnabled)
         <div class="mld-alert mld-alert--warn">
             <i class="fas fa-triangle-exclamation"></i>
-            <div>ตอนนี้ปิดคอม PV ผังผู้บริโภคอยู่ (หน้าตั้งค่า MLM) — ยอดคอม PV ในผลลัพธ์จะเป็น 0</div>
+            <div>ตอนนี้ปิดคอม PV ผังผู้บริโภคอยู่ (หน้าตั้งค่าสายงาน) — ยอดคอม PV ในผลลัพธ์จะเป็น 0</div>
         </div>
     @endif
     @if(! $gpConfig['enabled'])
@@ -124,7 +124,7 @@
             <div class="tp-card mld-card mld-card--pv">
                 <div class="mld-h"><span><i class="fas fa-leaf"></i> อัตราคอม PV ผังผู้บริโภค</span><small>รวม {{ $fmtPct($ratesTotal) }}%</small></div>
                 @if($consumerRates === [])
-                    <p class="mld-empty">ยังไม่ได้ตั้ง % คอมต่อชั้น — ไปตั้งที่ <a class="mld-link" href="{{ route('admin.mlm.settings.index') }}">ตั้งค่า MLM</a></p>
+                    <p class="mld-empty">ยังไม่ได้ตั้ง % คอมต่อชั้น — ไปตั้งที่ <a class="mld-link" href="{{ route('admin.mlm.settings.index') }}">ตั้งค่าสายงาน</a></p>
                 @else
                     <ul class="mld-rows">
                         @foreach($consumerRates as $row)

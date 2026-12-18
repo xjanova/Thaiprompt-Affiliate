@@ -699,7 +699,7 @@ class MlmCommissionClawbackService
         return $this->deductWalletUpTo(
             $user,
             $amount,
-            "หักคืนคอมมิชชัน MLM — คืนเงินออเดอร์ #{$order->order_number}",
+            "หักคืนคอมมิชชันสายงาน — คืนเงินออเดอร์ #{$order->order_number}",
             'MlmCommissionClawback',
             (int) $order->id,
             ['order_number' => $order->order_number]
@@ -760,7 +760,7 @@ class MlmCommissionClawbackService
             $amount,
             'MlmClawback',
             $order->id,
-            "Clawback MLM Commission จาก Order #{$order->order_number} เนื่องจากการ Refund",
+            "Clawback คอมมิชชันสายงาน จาก Order #{$order->order_number} เนื่องจากการ Refund",
             $adminId,
             1, // Priority สูงสุด
             [
@@ -899,7 +899,7 @@ class MlmCommissionClawbackService
                     ? $this->deductWalletUpTo(
                         $user,
                         $remaining,
-                        "หักคืนคอมมิชชัน MLM #{$commission->id} — {$reason}",
+                        "หักคืนคอมมิชชันสายงาน #{$commission->id} — {$reason}",
                         'MlmCommissionManualClawback',
                         (int) $commission->id,
                         ['commission_id' => $commission->id]

@@ -174,7 +174,7 @@ class FortuneReferralDashboardController extends Controller
         if (! $currentMember) {
             return response()->json([
                 'success' => false,
-                'message' => 'ไม่พบข้อมูลสมาชิกในระบบ MLM',
+                'message' => 'ไม่พบข้อมูลสมาชิกในระบบสายงาน',
             ], 404);
         }
 

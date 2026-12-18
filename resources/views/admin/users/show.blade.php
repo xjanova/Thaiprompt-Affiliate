@@ -85,7 +85,7 @@
                         <a href="{{ route('admin.mlm.members.show', $mlmMember) }}"
                            class="glass-fusion hover:bg-white/30 text-white px-6 py-3 rounded-xl text-sm font-semibold flex items-center gap-2 transition-all duration-300 shadow-lg border border-white/30 group">
                             <i class="fas fa-network-wired group-hover:scale-110 transition-transform"></i>
-                            ดู MLM Member
+                            ดูข้อมูลสมาชิกสายงาน
                         </a>
                     @endif
                     <a href="{{ route('admin.users.edit', $user) }}"
@@ -175,7 +175,7 @@
     @endphp
     @if($mlmMember)
         <div class="bg-white/85 dark:bg-white/15 backdrop-blur-xl border border-black/5 dark:border-white/30 rounded-2xl shadow-xl p-6">
-            <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">ข้อมูล MLM Member</h3>
+            <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">ข้อมูลสมาชิกสายงาน</h3>
             <dl class="space-y-3">
                 <div>
                     <dt class="text-sm font-medium text-gray-600 dark:text-gray-400">รหัสสมาชิก</dt>
@@ -217,16 +217,16 @@
                     <a href="{{ route('admin.mlm.members.show', $mlmMember) }}"
                        class="text-sm font-medium hover:opacity-80 transition-opacity"
                        style="color: var(--arrow-x-primary)">
-                        ดูรายละเอียด MLM Member →
+                        ดูรายละเอียดสมาชิกสายงาน →
                     </a>
                 </div>
             </dl>
         </div>
     @else
         <div class="bg-white/85 dark:bg-white/15 backdrop-blur-xl border border-black/5 dark:border-white/30 rounded-2xl shadow-xl p-6">
-            <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">ข้อมูล MLM Member</h3>
+            <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">ข้อมูลสมาชิกสายงาน</h3>
             <div class="text-center py-8 text-gray-500 dark:text-gray-400">
-                <p>ผู้ใช้นี้ยังไม่ได้เป็น MLM Member</p>
+                <p>ผู้ใช้นี้ยังไม่ได้เป็นสมาชิกสายงาน</p>
             </div>
         </div>
     @endif
@@ -363,14 +363,14 @@
                 <div class="group relative overflow-hidden rounded-2xl shadow-xl p-6 bg-gray-400 dark:bg-gray-600">
                     <div class="text-center text-white/80">
                         <i class="fas fa-ban text-4xl mb-2"></i>
-                        <p class="text-sm">ไม่ได้เป็น MLM Member</p>
+                        <p class="text-sm">ไม่ได้เป็นสมาชิกสายงาน</p>
                     </div>
                 </div>
 
                 <div class="group relative overflow-hidden rounded-2xl shadow-xl p-6 bg-gray-400 dark:bg-gray-600">
                     <div class="text-center text-white/80">
                         <i class="fas fa-ban text-4xl mb-2"></i>
-                        <p class="text-sm">ไม่ได้เป็น MLM Member</p>
+                        <p class="text-sm">ไม่ได้เป็นสมาชิกสายงาน</p>
                     </div>
                 </div>
             @endif
@@ -390,7 +390,7 @@
                             Total
                         </span>
                     </div>
-                    <p class="text-orange-100 text-sm mb-1">MLM Commissions</p>
+                    <p class="text-orange-100 text-sm mb-1">คอมมิชชั่นสายงาน</p>
                     <p class="text-3xl font-bold text-white">{{ $user->mlmCommissions->count() ?? 0 }}</p>
                     <p class="text-xs text-orange-100 mt-2">Commission Records</p>
                 </div>

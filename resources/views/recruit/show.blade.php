@@ -378,7 +378,7 @@
             <div class="text-center text-white/80 text-sm">
                 <p>© {{ date('Y') }} {{ $appName }} - สร้างโอกาสไม่จำกัด</p>
                 <p class="mt-2">
-                    Powered by <strong>{{ $appName }}</strong> MLM System
+                    Powered by <strong>{{ $appName }}</strong> Network System
                 </p>
             </div>
 

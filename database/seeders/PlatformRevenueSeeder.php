@@ -47,10 +47,10 @@ class PlatformRevenueSeeder extends Seeder
                 'description' => 'กระเป๋าเก็บภาษีมูลค่าเพิ่ม (VAT 7%)',
             ],
             [
-                'name' => 'กองทุน MLM',
+                'name' => 'กองทุนสายงาน',
                 'slug' => 'mlm_pool',
                 'type' => 'mlm_pool',
-                'description' => 'กระเป๋าเก็บเงินสำหรับจ่าย MLM Commission',
+                'description' => 'กระเป๋าเก็บเงินสำหรับจ่ายคอมมิชชันสายงาน',
             ],
             [
                 'name' => 'เงินสำรอง',
@@ -128,7 +128,7 @@ class PlatformRevenueSeeder extends Seeder
             ],
             [
                 'payout_type' => 'mlm',  // ต้องกำหนด payout_type (unique)
-                'name' => 'MLM Commission',
+                'name' => 'Network Commission',
                 'slug' => 'mlm_commission',
                 'earning_type' => 'mlm_commission',
                 'payout_mode' => 'auto_schedule',

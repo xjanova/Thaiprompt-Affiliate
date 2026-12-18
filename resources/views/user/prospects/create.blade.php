@@ -32,10 +32,10 @@
     <section class="nvm-card nvm-alert" role="status">
         <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
         <div class="nvm-alert__txt">
-            <b>คุณยังไม่ได้เป็นสมาชิก MLM</b>
-            <p>สมัครเป็นสมาชิก MLM ก่อน จึงจะสร้างลิงก์เชิญและเริ่มสร้างทีมได้</p>
+            <b>คุณยังไม่ได้เป็นสมาชิกสายงาน</b>
+            <p>สมัครเป็นสมาชิกสายงานก่อน จึงจะสร้างลิงก์เชิญและเริ่มสร้างทีมได้</p>
         </div>
-        <div class="nvm-alert__side"><a class="nvm-btn nvm-btn--gold nvm-btn--sm" href="{{ route('user.mlm.dashboard') }}">ไปหน้า MLM</a></div>
+        <div class="nvm-alert__side"><a class="nvm-btn nvm-btn--gold nvm-btn--sm" href="{{ route('user.mlm.dashboard') }}">ไปหน้าสายงาน</a></div>
     </section>
 @else
     <div class="nvm-split">
@@ -50,7 +50,7 @@
             <ul class="nvm-ky-perks nvm-gap-t">
                 <li><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg>รับค่าคอมมิชชั่นเมื่อเพื่อนสมัครสำเร็จ</li>
                 <li><svg class="nvm-ico"><use href="#nvm-i-history"/></svg>ติดตามความคืบหน้าแต่ละคนได้</li>
-                <li><svg class="nvm-ico"><use href="#nvm-i-users"/></svg>สร้างทีมของคุณเองผ่านระบบ MLM</li>
+                <li><svg class="nvm-ico"><use href="#nvm-i-users"/></svg>สร้างทีมของคุณเองผ่านระบบสายงาน</li>
             </ul>
         </section>
 

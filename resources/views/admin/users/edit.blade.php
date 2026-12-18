@@ -228,7 +228,7 @@
                         </p>
                         @if($user->mlmMembers()->exists())
                             <p class="mt-2 text-sm text-red-700 dark:text-red-400 font-medium">
-                                ⚠️ ผู้ใช้นี้เป็น MLM Member - การลบจะส่งผลต่อ downline
+                                ⚠️ ผู้ใช้นี้เป็นสมาชิกสายงาน - การลบจะส่งผลต่อ downline
                             </p>
                         @endif
                     </div>

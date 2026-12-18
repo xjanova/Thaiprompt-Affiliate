@@ -1439,7 +1439,7 @@
                         <i class="fas fa-desktop"></i>
                     </div>
                     <h3>ภาพรวมระบบ</h3>
-                    <p>เรียนรู้ระบบทั้งหมดใน {{ $appName }} รวมถึง Affiliate, MLM, E-Commerce และระบบอื่นๆ</p>
+                    <p>เรียนรู้ระบบทั้งหมดใน {{ $appName }} รวมถึง Affiliate, สายงาน, E-Commerce และระบบอื่นๆ</p>
                     <span class="arrow">ดูสไลด์ <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
                 </div>
 
@@ -1448,7 +1448,7 @@
                     <div class="ic" style="background: linear-gradient(135deg, #a855f7, #5b21b6);">
                         <i class="fas fa-sitemap"></i>
                     </div>
-                    <h3>แผนการตลาด MLM</h3>
+                    <h3>แผนการตลาดสายงาน</h3>
                     <p>เรียนรู้แผน Unilevel, Binary และระบบคอมมิชชั่นหลายชั้นที่ยืดหยุ่น</p>
                     <span class="arrow">ดูสไลด์ <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
                 </div>

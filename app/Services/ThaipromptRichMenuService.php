@@ -176,7 +176,7 @@ class ThaipromptRichMenuService
                     'action_data' => "{$appUrl}/ai-marketplace",
                 ],
                 [
-                    'label' => 'MLM',
+                    'label' => 'สายงาน',
                     'subtitle' => 'สร้างรายได้',
                     'icon' => 'money',
                     'text_color' => '#FBBF24',
@@ -237,7 +237,7 @@ class ThaipromptRichMenuService
             ['bounds' => ['x' => self::COL_WIDTH, 'y' => 0, 'width' => self::COL_WIDTH + 1, 'height' => self::ROW_HEIGHT],
                 'action' => ['type' => 'uri', 'label' => 'AI Bots', 'uri' => "{$appUrl}/ai-marketplace"]],
             ['bounds' => ['x' => self::COL_WIDTH * 2 + 1, 'y' => 0, 'width' => self::COL_WIDTH, 'height' => self::ROW_HEIGHT],
-                'action' => ['type' => 'uri', 'label' => 'MLM', 'uri' => "{$appUrl}/user/affiliates"]],
+                'action' => ['type' => 'uri', 'label' => 'สายงาน', 'uri' => "{$appUrl}/user/affiliates"]],
             // Row 2
             ['bounds' => ['x' => 0, 'y' => self::ROW_HEIGHT, 'width' => self::COL_WIDTH, 'height' => self::ROW_HEIGHT],
                 'action' => ['type' => 'uri', 'label' => 'ดูดวง', 'uri' => "{$appUrl}/fortune"]],

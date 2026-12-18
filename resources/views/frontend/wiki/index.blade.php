@@ -45,7 +45,7 @@
             { id: 'story', icon: '🇹🇭', label: 'เรื่องราว ThaiPrompt', color: 'from-amber-500 to-orange-600', highlight: true },
             { id: 'overview', icon: '🚀', label: 'ภาพรวม & สรุปฟีเจอร์', color: 'from-blue-600 to-cyan-600' },
             { id: 'technology', icon: '⚙️', label: 'เทคโนโลยี & สถาปัตยกรรม', color: 'from-slate-600 to-gray-700' },
-            { id: 'mlm-affiliate', icon: '💎', label: 'MLM & Affiliate', color: 'from-purple-600 to-pink-600',
+            { id: 'mlm-affiliate', icon: '💎', label: 'Network & Affiliate', color: 'from-purple-600 to-pink-600',
               submenu: [
                 { id: 'mlm-binary', label: '🌳 Binary System' },
                 { id: 'mlm-unilevel', label: '🎯 Unilevel System' },
@@ -375,7 +375,7 @@
                         📊 กลับสู่แดชบอร์ด
                     </a>
                     <a href="{{ route('user.mlm.dashboard') }}" class="block px-3 py-2 text-xs bg-pink-50 dark:bg-pink-900/20 text-pink-700 dark:text-pink-300 rounded-lg hover:bg-pink-100 dark:hover:bg-pink-900/40 transition-colors">
-                        💎 MLM Dashboard
+                        💎 Network Dashboard
                     </a>
                 </div>
             </div>
@@ -400,7 +400,7 @@
                     <input
                         type="text"
                         x-model="searchQuery"
-                        placeholder="🔍 ค้นหาในคู่มือ... (เช่น MLM, Wallet, API)"
+                        placeholder="🔍 ค้นหาในคู่มือ... (เช่นสายงาน, Wallet, API)"
                         class="w-full px-6 py-4 pr-12 bg-white dark:bg-gray-800 border-2 border-gray-200 dark:border-gray-700 rounded-2xl
                                focus:border-blue-500 dark:focus:border-blue-400 focus:ring-4 focus:ring-blue-500/20
                                text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400
@@ -474,7 +474,7 @@
                                 🎫 สร้าง Support Ticket
                             </a>
                             <a href="{{ route('user.mlm.dashboard') }}" class="inline-flex items-center gap-2 px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-semibold transition-all duration-300 transform hover:scale-105 shadow-lg">
-                                💎 ไปที่ MLM Dashboard
+                                💎 ไปที่ Network Dashboard
                             </a>
                             <a href="{{ route('user.dashboard') }}" class="inline-flex items-center gap-2 px-6 py-3 bg-gray-600 hover:bg-gray-700 text-white rounded-xl font-semibold transition-all duration-300 transform hover:scale-105 shadow-lg">
                                 📊 กลับสู่แดชบอร์ด

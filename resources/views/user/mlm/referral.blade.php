@@ -5,7 +5,7 @@
 --}}
 @extends('layouts.user-nova')
 
-@section('title', 'ลิงก์แนะนำ MLM')
+@section('title', 'ลิงก์แนะนำ')
 
 @push('styles')<link rel="stylesheet" href="{{ asset('theme-nova/member/mlm.css') }}?v={{ filemtime(public_path('theme-nova/member/mlm.css')) }}">@endpush
 
@@ -31,7 +31,7 @@
     <div class="nvm-ph__in">
         <div class="nvm-ph__txt">
             @if($nvR('user.mlm.dashboard'))
-                <a class="nvm-ph__back" href="{{ route('user.mlm.dashboard') }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>แดชบอร์ด MLM</a>
+                <a class="nvm-ph__back" href="{{ route('user.mlm.dashboard') }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>แดชบอร์ดสายงาน</a>
             @endif
             <div class="nvm-eyebrow nvm-latin">Invite friends</div>
             <h1 id="nvm-mlr-h">ลิงก์แนะนำของคุณ</h1>

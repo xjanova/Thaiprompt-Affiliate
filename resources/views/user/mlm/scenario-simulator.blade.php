@@ -11,7 +11,7 @@
 --}}
 @extends('layouts.user-nova')
 
-@section('title', 'จำลองสถานการณ์ MLM')
+@section('title', 'จำลองสถานการณ์สายงาน')
 
 @push('styles')<link rel="stylesheet" href="{{ asset('theme-nova/member/mlm.css') }}?v={{ filemtime(public_path('theme-nova/member/mlm.css')) }}">@endpush
 
@@ -391,7 +391,7 @@ function nvmMlScenario(settingsUrl) {
                 ctx.scale(2, 2); ctx.drawImage(img, 0, 0);
                 URL.revokeObjectURL(url);
                 const a = document.createElement('a');
-                a.download = 'mlm-scenario.png';
+                a.download = 'network-scenario.png';
                 a.href = canvas.toDataURL('image/png');
                 a.click();
                 window.showNotification?.('บันทึกรูปผังแล้ว', 'success');
