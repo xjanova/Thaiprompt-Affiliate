@@ -11,6 +11,7 @@ use App\Models\RiderJob;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Services\Marketplace\MarketTimeouts;
+use App\Services\Rider\RiderDepositService;
 use App\Services\Rider\RiderSenderBoostService;
 use Illuminate\Database\DetectsConcurrencyErrors;
 use Illuminate\Database\Eloquent\Collection;
@@ -643,7 +644,10 @@ class RiderDispatchService
 
         $jobs = $query->orderBy('id')->limit(200)->get();
 
-        $filtered = $jobs->filter(function (RiderJob $job) use ($rider, $lat, $lng, $walletBalance, $hasUnsettledCod) {
+        $deposits = app(RiderDepositService::class);
+        $depositConfig = $deposits->config();
+
+        $filtered = $jobs->filter(function (RiderJob $job) use ($rider, $lat, $lng, $walletBalance, $hasUnsettledCod, $deposits, $depositConfig) {
             // ชั้นกันซ้ำ: ข้อมูลเก่าที่ rider_id ใน JSON เป็นข้อความ (SQL ด้านบนเทียบเป็นตัวเลข)
             if (in_array((int) $rider->id, $job->releasedRiderIds(), true)) {
                 return false;
@@ -661,6 +665,11 @@ class RiderDispatchService
 
             // กติกาวงเงิน COD ชุดเดียวกับตอนกดรับงาน (RiderJob::codCreditProblem)
             if ($job->codCreditProblem($walletBalance, $hasUnsettledCod) !== null) {
+                return false;
+            }
+
+            // 🛡️ บิลเกินวงเงินจากเงินประกัน → ไม่แสดง (กติกาเดียวกับตอนกดรับงาน)
+            if ($deposits->jobBlockReason($rider, $job, $depositConfig) !== null) {
                 return false;
             }
 
@@ -962,6 +971,13 @@ class RiderDispatchService
             }
         }
 
+        // 🛡️ วงเงินจากเงินประกัน (2026-12-17) — คำนวณยอดบิลครั้งเดียวต่องาน
+        $deposits = app(RiderDepositService::class);
+        $depositConfig = $deposits->config();
+        $billTotal = $depositConfig['required'] && $depositConfig['order_multiplier'] > 0
+            ? $deposits->jobBillTotal($job)
+            : 0.0;
+
         return $riders
             ->map(function (Rider $rider) use ($lat, $lng) {
                 $rider->setAttribute('distance_to_pickup_km', round(DeliveryFeeCalculator::haversineKm(
@@ -973,8 +989,13 @@ class RiderDispatchService
 
                 return $rider;
             })
-            ->filter(function (Rider $rider) use ($radiusKm, $job, $isCod, $balances, $unsettled) {
+            ->filter(function (Rider $rider) use ($radiusKm, $job, $isCod, $balances, $unsettled, $deposits, $depositConfig, $billTotal) {
                 if ($rider->getAttribute('distance_to_pickup_km') > $radiusKm) {
+                    return false;
+                }
+
+                // บิลเกินวงเงินจากเงินประกันของไรเดอร์คนนี้ → ไม่เสนอ (กติกาเดียวกับตอนกดรับงาน)
+                if ($deposits->billBlockReason($rider, $billTotal, $depositConfig) !== null) {
                     return false;
                 }
 
@@ -1232,6 +1253,11 @@ class RiderDispatchService
         // วงเงิน COD — กติกาเดียวกับตอนกดรับงาน
         if (round((float) $job->cod_amount, 2) > 0
             && $job->codCreditProblem($rider->walletBalance(), RiderJob::riderHasUnsettledCod((int) $rider->id)) !== null) {
+            return null;
+        }
+
+        // วงเงินจากเงินประกัน — กติกาเดียวกับตอนกดรับงาน
+        if (app(RiderDepositService::class)->jobBlockReason($rider, $job) !== null) {
             return null;
         }
 

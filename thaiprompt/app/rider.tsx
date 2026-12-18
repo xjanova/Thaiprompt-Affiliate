@@ -55,6 +55,7 @@ import { useRiderPermissionFlow } from '@/components/rider/useRiderPermissionFlo
 import { useRiderAvailability } from '@/components/rider/useRiderAvailability';
 import { purgeHandoverCache } from '@/components/rider/handoverCache';
 import { RiderRegisterForm } from '@/components/rider/RiderRegisterForm';
+import { RiderDepositCard } from '@/components/rider/RiderDepositCard';
 import { TrainingInviteCard } from '@/components/classroom/ClassroomKit';
 
 /** ส่งตำแหน่งทุกกี่มิลลิวินาทีตอนออนไลน์และเปิดหน้านี้อยู่ (กัน server ปิดรับงานอัตโนมัติ) */
@@ -741,6 +742,9 @@ export default function RiderScreen() {
           />
         )}
       </View>
+
+      {/* ---------- 🛡️ เงินประกันไรเดอร์ (เลือกยอดหักต่อบิล · เติมเอง · ครบแล้วสีเขียว) ---------- */}
+      {isApproved && <RiderDepositCard deposit={rider.deposit} onChanged={() => load('silent')} />}
 
       {/* ---------- ตำแหน่ง & ความเป็นส่วนตัว ---------- */}
       <SectionHeader

@@ -9,6 +9,7 @@ use App\Models\RiderJob;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
+use App\Services\Rider\RiderDepositService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -32,6 +33,9 @@ use Illuminate\Support\Facades\Log;
  *   ระหว่างมีภาระ COD ค้าง: ถอน/โอนเงินออกเกินส่วนที่ไม่ติดภาระไม่ได้ (RiderJob::codReserveForUser)
  *
  * ทุกกรณี: นับ completed_jobs + total_earnings ของไรเดอร์ครั้งเดียว (earnings_settled_at)
+ *
+ * 🛡️ (2026-12-17) เปิดผ่อนเงินประกันจากค่าวิ่ง → หักงวดหนึ่งตอนนับรายได้ของงาน (ครั้งเดียวต่องาน)
+ *    กติกาทั้งหมดอยู่ที่ RiderDepositService · ปิดอยู่เป็นค่าเริ่มต้น
  */
 class RiderEarningService
 {
@@ -44,6 +48,7 @@ class RiderEarningService
     public function __construct(
         private readonly WalletService $wallets,
         private readonly RiderNotificationService $notifier,
+        private readonly RiderDepositService $deposits,
     ) {}
 
     /**
@@ -58,8 +63,9 @@ class RiderEarningService
     {
         $codShortfall = null;
         $credited = null;
+        $depositTaken = 0.0;
 
-        DB::transaction(function () use ($job, &$codShortfall, &$credited) {
+        DB::transaction(function () use ($job, &$codShortfall, &$credited, &$depositTaken) {
             /** @var RiderJob|null $locked */
             $locked = RiderJob::whereKey($job->id)->lockForUpdate()->first();
 
@@ -133,6 +139,9 @@ class RiderEarningService
                 $rider->increment('total_earnings', $earnings);
                 $locked->earnings_settled_at = now();
 
+                // 🛡️ ผ่อนเงินประกันจากค่าวิ่ง (ปิด = ไม่ทำอะไร) — หักไม่ได้ก็ไม่ทำให้การจ่ายค่าส่งล้ม
+                $depositTaken = $this->deposits->collectFromJob($rider, $wallet, $locked, $earnings);
+
                 // โบนัสที่จ่ายจริงมาจากออเดอร์ (งานเก่าที่ไม่ได้คัดลอกค่าไว้) → บันทึกลงงาน
                 // ให้หน้ารายได้ (summary) รวมยอดได้ตรงกับเงินที่เข้ากระเป๋า โดยไม่ต้องเปิดออเดอร์ทีละใบ
                 if ($bonus > 0 && round((float) $locked->shop_bonus, 2) <= 0) {
@@ -154,7 +163,7 @@ class RiderEarningService
         }
 
         if ($credited !== null && $notifyRider) {
-            $this->notifyEarningCredited($job, $credited['user_id'], $credited['amount'], $credited['bonus']);
+            $this->notifyEarningCredited($job, $credited['user_id'], $credited['amount'], $credited['bonus'], $depositTaken);
         }
 
         return $credited !== null;
@@ -332,7 +341,7 @@ class RiderEarningService
      * แจ้งไรเดอร์ว่าค่าส่ง (+ โบนัสจากร้าน) เข้าวอลเลตแล้ว — เรียกหลัง transaction ของการเคลียร์เงินเท่านั้น
      * ผ่าน RiderNotificationService → NotificationService::create (สะพาน push เดียว) · ไม่มี LINE push
      */
-    private function notifyEarningCredited(RiderJob $job, int $userId, float $amount, float $bonus): void
+    private function notifyEarningCredited(RiderJob $job, int $userId, float $amount, float $bonus, float $depositTaken = 0.0): void
     {
         try {
             $this->notifier->notifyUser(
@@ -341,6 +350,7 @@ class RiderEarningService
                 '💰 ค่าส่ง ฿'.number_format($amount, 2).' เข้ากระเป๋าแล้ว',
                 'ส่งงาน #'.$job->job_number.' สำเร็จ'
                     .($bonus > 0 ? ' (รวมโบนัสจากร้าน ฿'.number_format($bonus, 2).')' : '')
+                    .($depositTaken > 0 ? ' · หักเงินประกันงวดนี้ ฿'.number_format($depositTaken, 2) : '')
                     .' ถอนได้ที่หน้ารายได้ไรเดอร์',
                 [
                     'type' => 'rider_earning',
@@ -348,6 +358,7 @@ class RiderEarningService
                     'job_id' => (int) $job->id,
                     'amount' => $amount,
                     'shop_bonus' => round($bonus, 2),
+                    'deposit_deducted' => round($depositTaken, 2),
                     'screen' => 'rider',
                 ],
             );

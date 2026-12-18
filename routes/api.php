@@ -401,6 +401,9 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             // (2026-09-26) ยินยอมให้ลูกค้าเห็นตำแหน่งระหว่างส่งงาน — ต้องทำ 1 ครั้งก่อนรับงานแรก
             Route::post('/consent', 'consent')->middleware('throttle:20,1,api-rider-consent')->name('consent');
             Route::put('/profile', 'updateProfile')->middleware('throttle:20,1,api-rider-profile')->name('profile');
+            // 🛡️ เงินประกันไรเดอร์ (2026-12-17): เลือกยอดหักต่อบิล + เติมเงินประกันเองจากกระเป๋า
+            Route::post('/deposit-plan', 'depositPlan')->middleware('throttle:20,1,api-rider-deposit-plan')->name('deposit-plan');
+            Route::post('/deposit-topup', 'depositTopUp')->middleware('throttle:10,1,api-rider-deposit-topup')->name('deposit-topup');
             // 🪪 (2026-10-04) ด่าน eKYC บังคับเฉพาะตอนเปิดรับงาน — ปิดรับงาน (offline) ต้องทำได้เสมอ
             // 📲 (2026-10-13) เปิดรับงาน/รับงาน/ทำงานส่ง ต้องมาจากแอป X-App-Build ≥ config('rider.min_app_build') — ไม่งั้น 426 APP_UPDATE_REQUIRED
             //    (owner: ไรเดอร์รับงานผ่านแอปเท่านั้น · อ่านอย่างเดียว/สมัคร/เอกสาร/ตั้งค่า/ส่งตำแหน่ง ไม่โดนด่านนี้)
