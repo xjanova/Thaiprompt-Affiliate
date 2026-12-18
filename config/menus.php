@@ -454,23 +454,23 @@ return [
                 ['label' => '📊 Dashboard', 'route' => 'admin.mlm.reports.dashboard', 'icon' => 'fas fa-chart-pie', 'description' => 'ระดับสมาชิก · ผังผู้บริโภค (PV) · ผังผู้บริหาร (GP)'],
                 // CEO / คีย์แมน = ตำแหน่งที่แอดมินแต่งตั้ง (ตั้งในหน้าแบ่งค่า GP) — ให้หาเจอจากกลุ่ม MLM ด้วย
                 ['label' => '👑 CEO · คีย์แมน · แบ่ง GP', 'route' => 'admin.pricing.gp-split', 'icon' => 'fas fa-user-tie', 'description' => 'ตั้ง CEO · คีย์แมน · รากกลางผังผู้บริหาร · % ต่อชั้น'],
-                ['label' => '👥 สมาชิก MLM', 'route' => 'admin.mlm.members.index', 'icon' => 'fas fa-users-cog'],
-                ['label' => '📋 แผน MLM', 'route' => 'admin.mlm.plans.index', 'icon' => 'fas fa-layer-group'],
-                ['label' => '💰 คอมมิชชั่น', 'route' => 'admin.mlm.commissions.index', 'icon' => 'fas fa-money-bill-wave'],
+                ['label' => '👥 สมาชิก · ตั้งระดับสมาชิก', 'route' => 'admin.mlm.members.index', 'icon' => 'fas fa-users-cog', 'description' => 'ผู้บริโภค / นักธุรกิจ · เลื่อนระดับ · ย้ายแม่ในผังผู้บริหาร'],
+                // สองผังแยกกัน (บอสสั่ง 2026-12-17) — ใบไม้ = ผังผู้บริโภค PV · มงกุฎ = ผังผู้บริหาร GP
+                ['label' => '🌳 ผังผู้บริโภค (PV)', 'route' => 'admin.mlm.genealogy.index', 'icon' => 'fas fa-leaf', 'description' => 'คอมจากคะแนน PV 5 ชั้น · ผังหลัก · ผังงาน · สายเลือด'],
+                ['label' => '👑 ผังผู้บริหาร', 'route' => 'admin.mlm.genealogy.management', 'icon' => 'fas fa-crown', 'description' => 'นักธุรกิจ · ค่าบริหารสายงานจาก GP 20 ชั้น'],
+                ['label' => '💰 คอมมิชชั่น PV', 'route' => 'admin.mlm.commissions.index', 'icon' => 'fas fa-money-bill-wave'],
                 ['label' => '🏷️ Product PV', 'route' => 'admin.mlm.product-pv.index', 'icon' => 'fas fa-tags'],
-                ['label' => '📈 รายงาน', 'route' => 'admin.mlm.reports.index', 'icon' => 'fas fa-chart-line'],
-                ['label' => '🌳 ผังผู้บริโภค (Genealogy)', 'route' => 'admin.mlm.genealogy.index', 'icon' => 'fas fa-project-diagram', 'description' => 'ผังคอม PV รายคน — ผังผู้บริหารดูที่ Dashboard'],
                 // ชื่อเดิม "ระดับสมาชิก" ชนกับระดับใหม่ (ผู้บริโภค/นักธุรกิจ/คีย์แมน/CEO) → เรียกว่า "ยศ"
                 ['label' => '🏅 ยศสมาชิก (Ranks)', 'route' => 'admin.ranks.index', 'icon' => 'fas fa-medal'],
                 ['label' => '🎯 ผู้มุ่งหวัง (Prospects)', 'route' => 'admin.mlm-prospects.index', 'icon' => 'fas fa-user-plus'],
-                ['label' => '🧮 เครื่องคิดเลข MLM', 'route' => 'admin.mlm.calculator', 'icon' => 'fas fa-calculator'],
-                ['label' => '💡 ตัวอย่าง Placement', 'route' => 'admin.mlm.placement-examples', 'icon' => 'fas fa-lightbulb'],
+                ['label' => '🧮 เครื่องคิดเลขคอม PV', 'route' => 'admin.mlm.calculator', 'icon' => 'fas fa-calculator'],
+                // (2026-12-18) เอาออก: แผน MLM (ใช้แผนเดียว → หน้าตั้งค่า) · รายงาน (ตัวเลขปลอม → แดชบอร์ด) · ตัวอย่าง Placement (Binary ล้วน)
                 ['label' => '---', 'route' => null], // Divider
                 ['label' => '🔄 โอนย้ายทีม', 'route' => 'admin.team-transfer.index', 'icon' => 'fas fa-exchange-alt', 'description' => 'ย้ายสายงาน'],
                 ['label' => '↔️ ย้ายทีมโดยตรง', 'route' => 'admin.team-transfer.direct', 'icon' => 'fas fa-random', 'description' => 'ย้ายทีมแบบตรง'],
                 ['label' => '📄 แม่แบบรับสมัคร', 'route' => 'admin.recruit-templates.index', 'icon' => 'fas fa-file-alt', 'description' => 'Templates สำหรับรับสมาชิก'],
                 ['label' => '⚙️ ตั้งค่า MLM', 'route' => 'admin.mlm.settings.index', 'icon' => 'fas fa-cogs'],
-                ['label' => '🏅 การเลื่อนระดับ', 'route' => 'admin.ranks.promotions.index', 'icon' => 'fas fa-arrow-up'],
+                ['label' => '🏅 การเลื่อนยศ', 'route' => 'admin.ranks.promotions.index', 'icon' => 'fas fa-arrow-up', 'description' => 'คำขอเลื่อนยศ (ไม่ใช่ระดับผู้บริโภค/นักธุรกิจ)'],
             ],
         ],
 

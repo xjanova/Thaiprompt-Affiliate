@@ -6,6 +6,7 @@ use App\Helpers\MlmRetentionHelper;
 use App\Models\MlmGenealogy;
 use App\Models\MlmGlobalSetting;
 use App\Models\MlmMember;
+use App\Models\MlmPlan;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -13,9 +14,14 @@ use Illuminate\Support\Facades\Log;
 class MlmGenealogyService
 {
     /**
-     * Register a new member in the MLM system
+     * ลงทะเบียนสมาชิกใหม่ (ผู้เรียก: แอดมินเพิ่มสมาชิกเอง — MlmMemberController::store)
+     *
+     * @param  int|null  $originalSponsorId  ผู้แนะนำตัวจริง (เจ้าของรหัส) เมื่อตำแหน่งในผังล้นไปอยู่ใต้คนอื่น
+     *                                       null = คนเดียวกับ $unilevelSponsorId (พฤติกรรมเดิม)
+     *
+     * @throws \InvalidArgumentException ไม่พบผู้แนะนำ (ข้อความภาษาไทย)
      */
-    public function registerMember(User $user, $planId, $unilevelSponsorId, $binarySponsorId = null, $binaryPosition = null)
+    public function registerMember(User $user, $planId, $unilevelSponsorId, $binarySponsorId = null, $binaryPosition = null, ?int $originalSponsorId = null)
     {
         DB::beginTransaction();
 
@@ -24,17 +30,21 @@ class MlmGenealogyService
             $binarySponsor = $binarySponsorId ? MlmMember::find($binarySponsorId) : $sponsor;
 
             if (! $sponsor) {
-                throw new \Exception('Sponsor not found');
+                throw new \InvalidArgumentException('ไม่พบผู้แนะนำในผัง');
             }
+            // ผู้แนะนำตัวจริง (ค่าแนะนำตรง + นับลูกตรง) — ไม่ส่งมา = ตำแหน่งในผังเอง
+            $original = $originalSponsorId ? (MlmMember::find($originalSponsorId) ?? $sponsor) : $sponsor;
+            $binarySponsor ??= $sponsor;
 
-            $plan = $sponsor->plan;
+            // แผนที่ส่งมา (ระบบใช้แผนเดียว) — ไม่เจอค่อยใช้แผนของผู้แนะนำ
+            $plan = MlmPlan::find($planId) ?? $sponsor->plan;
 
             // Create member
             // แก้ Bug #8: เพิ่ม original_sponsor_id เพื่อติดตามผู้แนะนำเดิม
             $member = MlmMember::create([
                 'user_id' => $user->id,
                 'mlm_plan_id' => $planId,
-                'original_sponsor_id' => $unilevelSponsorId,
+                'original_sponsor_id' => $original->id,
                 'unilevel_sponsor_id' => $unilevelSponsorId,
                 'unilevel_level' => $sponsor->unilevel_level + 1,
                 'unilevel_path' => $sponsor->unilevel_path.'/'.$sponsor->id,
@@ -48,12 +58,12 @@ class MlmGenealogyService
             $this->buildUnilevelGenealogy($member);
 
             // Handle binary placement
-            if ($plan->type === 'binary' || $plan->type === 'hybrid') {
+            if ($plan && ($plan->type === 'binary' || $plan->type === 'hybrid')) {
                 $this->placeBinaryMember($member, $binarySponsor, $binaryPosition);
             }
 
-            // Update sponsor's referral count
-            $sponsor->increment('total_direct_referrals');
+            // นับลูกตรงที่ผู้แนะนำตัวจริง (เหมือนตอนสมัครเอง) ไม่ใช่ตำแหน่งที่ล้นลงไป
+            $original->increment('total_direct_referrals');
 
             // Update all upline team counts
             $this->updateUplineTeamCounts($member);

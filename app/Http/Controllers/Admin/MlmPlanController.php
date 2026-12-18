@@ -9,11 +9,15 @@ use Illuminate\Support\Str;
 
 class MlmPlanController extends Controller
 {
+    /**
+     * แผน MLM → หน้าตั้งค่า MLM (ระบบใช้แผนเดียวทั้งระบบ ตั้งอัตรา/ชั้นที่นั่นที่เดียว)
+     *
+     * (2026-12-18) หน้าเดิมบรรยาย Binary · 10 ระดับ · Matching · Placement 4 แบบ ซึ่งไม่ตรงระบบที่ใช้อยู่แล้ว
+     */
     public function index()
     {
-        $plans = MlmPlan::orderBy('sort_order')->get();
-
-        return view('admin.mlm.plans.index', compact('plans'));
+        return redirect()->route('admin.mlm.settings.index')
+            ->with('info', 'ระบบใช้แผนคอมมิชชันเดียวทั้งระบบ — ตั้งอัตราคอม PV และจำนวนชั้นได้ที่หน้านี้');
     }
 
     /**

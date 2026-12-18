@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\MlmCommission;
 use App\Models\MlmMember;
-use App\Models\MlmPvTransaction;
+use App\Services\GpSplitService;
 use App\Services\MlmAdminOverviewService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -13,9 +13,12 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MlmReportController extends Controller
 {
+    /**
+     * ศูนย์รายงานเดิม → แดชบอร์ดสายงาน (2026-12-18: หน้าเดิมเป็นตัวเลข/กราฟตัวอย่างฝังในโค้ด ไม่ได้ดึงข้อมูลจริง)
+     */
     public function index()
     {
-        return view('admin.mlm.reports.index');
+        return redirect()->route('admin.mlm.reports.dashboard');
     }
 
     /**
@@ -26,6 +29,36 @@ class MlmReportController extends Controller
     public function dashboard(MlmAdminOverviewService $overview)
     {
         return view('admin.mlm.reports.dashboard', $overview->dashboard());
+    }
+
+    /**
+     * หน้าผังผู้บริหาร (ทั้งระบบ) — ตัวเลขผัง + อัตราต่อชั้น + ตัวสำรวจผัง (partial เดียวกับแดชบอร์ด)
+     *
+     * ?member={id} = เปิดที่ลูกทีมของนักธุรกิจคนนั้น (มาจากหน้ารายละเอียดสมาชิก) · ไม่ใช่นักธุรกิจ = แจ้งแล้วเปิดบนสุดของผัง
+     */
+    public function managementPage(Request $request, MlmAdminOverviewService $overview, GpSplitService $gp)
+    {
+        $config = $gp->config();
+        $focus = null;
+        $focusNote = null;
+        $memberId = (int) $request->query('member', 0);
+        if ($memberId > 0) {
+            $focus = MlmMember::with('user:id,name')->find($memberId, ['id', 'user_id', 'member_code', 'member_type']);
+            if (! $focus) {
+                $focusNote = 'ไม่พบสมาชิกที่ขอดู — แสดงบนสุดของผังแทน';
+            } elseif (! $focus->isBusiness()) {
+                $focusNote = ($focus->user?->name ?? $focus->member_code).' เป็นผู้บริโภค ไม่อยู่ในผังผู้บริหาร — แสดงบนสุดของผังแทน';
+                $focus = null;
+            }
+        }
+
+        return view('admin.mlm.genealogy.management', [
+            'config' => $config,
+            'management' => $overview->managementTree($config),
+            'focus' => $focus,
+            'focusNote' => $focusNote,
+            'maxLevels' => GpSplitService::MAX_LEVELS,
+        ]);
     }
 
     /**
@@ -56,203 +89,6 @@ class MlmReportController extends Controller
         $q = mb_substr(trim((string) $request->query('q', '')), 0, 60);
 
         return response()->json(['success' => true, 'data' => $overview->managementSearch($q)]);
-    }
-
-    public function memberGrowth(Request $request)
-    {
-        $planId = $request->get('plan_id');
-        $period = $request->get('period', '30'); // days
-
-        $startDate = now()->subDays($period);
-
-        $query = MlmMember::selectRaw('DATE(created_at) as date, COUNT(*) as count')
-            ->where('created_at', '>=', $startDate)
-            ->groupBy('date')
-            ->orderBy('date');
-
-        if ($planId) {
-            $query->where('mlm_plan_id', $planId);
-        }
-
-        $data = $query->get();
-
-        return response()->json([
-            'success' => true,
-            'data' => $data,
-        ]);
-    }
-
-    public function commissionTrends(Request $request)
-    {
-        $planId = $request->get('plan_id');
-        $period = $request->get('period', '30'); // days
-
-        $startDate = now()->subDays($period);
-
-        $query = MlmCommission::selectRaw('
-                DATE(created_at) as date,
-                COUNT(*) as count,
-                SUM(commission_amount) as total_amount
-            ')
-            ->where('created_at', '>=', $startDate)
-            ->groupBy('date')
-            ->orderBy('date');
-
-        if ($planId) {
-            $query->where('mlm_plan_id', $planId);
-        }
-
-        $data = $query->get();
-
-        return response()->json([
-            'success' => true,
-            'data' => $data,
-        ]);
-    }
-
-    public function pvAnalytics(Request $request)
-    {
-        $planId = $request->get('plan_id');
-
-        $query = MlmPvTransaction::selectRaw('
-                transaction_type,
-                COUNT(*) as count,
-                SUM(pv_amount) as total_pv,
-                SUM(sales_amount) as total_sales
-            ')
-            ->groupBy('transaction_type');
-
-        if ($planId) {
-            $query->where('mlm_plan_id', $planId);
-        }
-
-        $data = $query->get();
-
-        return response()->json([
-            'success' => true,
-            'data' => $data,
-        ]);
-    }
-
-    public function topPerformers(Request $request)
-    {
-        $planId = $request->get('plan_id');
-        $limit = $request->get('limit', 10);
-        $metric = $request->get('metric', 'earnings'); // earnings, pv, referrals
-
-        $query = MlmMember::with('user');
-
-        if ($planId) {
-            $query->where('mlm_plan_id', $planId);
-        }
-
-        switch ($metric) {
-            case 'pv':
-                $query->orderBy('total_pv', 'desc');
-                break;
-            case 'referrals':
-                $query->orderBy('total_direct_referrals', 'desc');
-                break;
-            default:
-                $query->orderBy('total_earnings', 'desc');
-        }
-
-        $members = $query->limit($limit)->get();
-
-        return response()->json([
-            'success' => true,
-            'data' => $members,
-        ]);
-    }
-
-    public function commissionByType(Request $request)
-    {
-        $planId = $request->get('plan_id');
-
-        $query = MlmCommission::selectRaw('
-                type,
-                COUNT(*) as count,
-                SUM(commission_amount) as total_amount
-            ')
-            ->groupBy('type');
-
-        if ($planId) {
-            $query->where('mlm_plan_id', $planId);
-        }
-
-        $data = $query->get();
-
-        return response()->json([
-            'success' => true,
-            'data' => $data,
-        ]);
-    }
-
-    public function levelAnalysis(Request $request)
-    {
-        $planId = $request->get('plan_id');
-
-        $query = MlmMember::selectRaw('
-                unilevel_level as level,
-                COUNT(*) as member_count,
-                SUM(total_pv) as total_pv,
-                AVG(total_earnings) as avg_earnings
-            ')
-            ->groupBy('unilevel_level')
-            ->orderBy('unilevel_level');
-
-        if ($planId) {
-            $query->where('mlm_plan_id', $planId);
-        }
-
-        $data = $query->get();
-
-        return response()->json([
-            'success' => true,
-            'data' => $data,
-        ]);
-    }
-
-    public function binaryAnalysis(Request $request)
-    {
-        $planId = $request->get('plan_id');
-
-        $query = MlmMember::selectRaw('
-                COUNT(*) as total_members,
-                AVG(left_leg_pv) as avg_left_pv,
-                AVG(right_leg_pv) as avg_right_pv,
-                SUM(left_leg_members) as total_left_members,
-                SUM(right_leg_members) as total_right_members
-            ');
-
-        if ($planId) {
-            $query->where('mlm_plan_id', $planId);
-        }
-
-        $data = $query->first();
-
-        // Get balance statistics
-        $balanceQuery = MlmMember::selectRaw('
-                CASE
-                    WHEN left_leg_pv > right_leg_pv THEN "left_heavy"
-                    WHEN right_leg_pv > left_leg_pv THEN "right_heavy"
-                    ELSE "balanced"
-                END as balance,
-                COUNT(*) as count
-            ')
-            ->groupBy('balance');
-
-        if ($planId) {
-            $balanceQuery->where('mlm_plan_id', $planId);
-        }
-
-        $balanceData = $balanceQuery->get();
-
-        return response()->json([
-            'success' => true,
-            'data' => $data,
-            'balance' => $balanceData,
-        ]);
     }
 
     /**
