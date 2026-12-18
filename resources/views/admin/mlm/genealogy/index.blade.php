@@ -327,6 +327,10 @@
 
     $treeDataUrlTemplate = route('admin.mlm.members.tree-data', ['member' => '__ID__']);
     $memberShowUrlTemplate = route('admin.mlm.members.show', ['member' => '__ID__']);
+
+    // (2026-12-18) ผังที่จ่ายคอมจริงคือผังผู้บริโภค (unilevel) — เปิดหน้ามาที่ผังนี้
+    // ปุ่ม Binary แสดงเฉพาะเมื่อเปิด binary ในตั้งค่า MLM (prod ปิดอยู่ → เดิมหน้านี้เปิดมาเป็นผังที่ไม่ได้ใช้)
+    $binaryEnabled = filter_var(\App\Models\MlmGlobalSetting::get('binary_enabled', false), FILTER_VALIDATE_BOOLEAN);
 @endphp
 
 @section('content')
@@ -406,13 +410,17 @@
         {{-- ประเภทผัง (segmented) --}}
         <div class="flex items-center bg-gray-100 dark:bg-gray-900/60 rounded-xl p-1 text-sm font-semibold">
             <button type="button"
-                    @click="setTreeType('binary')"
-                    :class="treeType === 'binary' ? 'bg-white dark:bg-gray-700 text-emerald-600 dark:text-emerald-400 shadow' : 'text-gray-500 dark:text-gray-400'"
-                    class="px-4 py-1.5 rounded-lg transition-all">Binary</button>
-            <button type="button"
                     @click="setTreeType('unilevel')"
                     :class="treeType === 'unilevel' ? 'bg-white dark:bg-gray-700 text-emerald-600 dark:text-emerald-400 shadow' : 'text-gray-500 dark:text-gray-400'"
-                    class="px-4 py-1.5 rounded-lg transition-all">Unilevel</button>
+                    class="px-4 py-1.5 rounded-lg transition-all">ผังผู้บริโภค (PV)</button>
+            @if($binaryEnabled)
+                <button type="button"
+                        @click="setTreeType('binary')"
+                        :class="treeType === 'binary' ? 'bg-white dark:bg-gray-700 text-emerald-600 dark:text-emerald-400 shadow' : 'text-gray-500 dark:text-gray-400'"
+                        class="px-4 py-1.5 rounded-lg transition-all">Binary</button>
+            @endif
+            <a href="{{ route('admin.mlm.reports.dashboard') }}#mg"
+               class="px-4 py-1.5 rounded-lg transition-all text-gray-500 dark:text-gray-400 hover:text-violet-600 dark:hover:text-violet-400">👑 ผังผู้บริหาร</a>
         </div>
 
         {{-- ความลึก --}}
@@ -618,7 +626,7 @@ function genealogyNexus() {
         nexus: null,
         search: '',
         searchOpen: false,
-        treeType: 'binary',
+        treeType: 'unilevel',
         depth: '5',
         selected: null,
         stats: { nodes: 0, depth: 0, totalPv: 0 },

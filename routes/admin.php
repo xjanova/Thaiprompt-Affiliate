@@ -1168,6 +1168,9 @@ Route::prefix('mlm')->name('mlm.')->group(function () {
     Route::prefix('reports')->name('reports.')->group(function () {
         Route::get('/', [MlmReportController::class, 'index'])->name('index');
         Route::get('/dashboard', [MlmReportController::class, 'dashboard'])->name('dashboard');
+        // ตัวดูผังผู้บริหารทั้งระบบบนแดชบอร์ด (JSON)
+        Route::get('/management-tree', [MlmReportController::class, 'managementTree'])->name('management-tree');
+        Route::get('/management-search', [MlmReportController::class, 'managementSearch'])->name('management-search');
         Route::get('/member-growth', [MlmReportController::class, 'memberGrowth'])->name('member-growth');
         Route::get('/commission-trends', [MlmReportController::class, 'commissionTrends'])->name('commission-trends');
         Route::get('/pv-analytics', [MlmReportController::class, 'pvAnalytics'])->name('pv-analytics');
@@ -1642,6 +1645,10 @@ Route::prefix('pricing')->name('pricing.')->group(function () {
     // (2026-12-16) แบ่งค่า GP: แพลตฟอร์ม / CEO / ฝ่ายบริหาร / ผังบริหารสายงาน + กระเป๋ากลาง
     Route::get('/gp-split', [\App\Http\Controllers\Admin\GpSplitSettingsController::class, 'index'])->name('gp-split');
     Route::post('/gp-split', [\App\Http\Controllers\Admin\GpSplitSettingsController::class, 'update'])->name('gp-split.update');
+    // (2026-12-18) ช่องค้นหาผู้ใช้สำหรับเลือก CEO / ฝ่ายบริหาร (ชื่อ/อีเมล/เบอร์/รหัสสมาชิก/ไอดี) — JSON สูงสุด 10 คน
+    Route::get('/gp-split/users', [\App\Http\Controllers\Admin\GpSplitSettingsController::class, 'searchUsers'])
+        ->middleware('throttle:120,1,admin-gp-split-users')
+        ->name('gp-split.users');
 });
 
 // =====================================================

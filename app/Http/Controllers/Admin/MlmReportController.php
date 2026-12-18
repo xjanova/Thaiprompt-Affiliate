@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\MlmCommission;
 use App\Models\MlmMember;
-use App\Models\MlmPlan;
 use App\Models\MlmPvTransaction;
+use App\Services\MlmAdminOverviewService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MlmReportController extends Controller
 {
@@ -16,45 +18,44 @@ class MlmReportController extends Controller
         return view('admin.mlm.reports.index');
     }
 
-    public function dashboard(Request $request)
+    /**
+     * แดชบอร์ดสายงาน — ระดับสมาชิก · ผังผู้บริโภค (PV) · ผังผู้บริหาร (GP) · การแบ่ง GP + CEO/คีย์แมน
+     *
+     * (2026-12-18) เลิกตัวกรอง "แผน MLM" — ระบบบังคับใช้แผนเดียว (Global) ทั้งระบบแล้ว
+     */
+    public function dashboard(MlmAdminOverviewService $overview)
     {
-        $planId = $request->get('plan_id');
+        return view('admin.mlm.reports.dashboard', $overview->dashboard());
+    }
 
-        $query = MlmMember::query();
-        if ($planId) {
-            $query->where('mlm_plan_id', $planId);
+    /**
+     * ตัวดูผังผู้บริหารทั้งระบบ (JSON) — ไม่ส่ง parent = นักธุรกิจบนสุดของผัง · ส่ง parent = ลูกนักธุรกิจตรงของคนนั้น
+     */
+    public function managementTree(Request $request, MlmAdminOverviewService $overview): JsonResponse
+    {
+        $page = max(1, min((int) $request->query('page', 1), 100000));
+        $parentId = (int) $request->query('parent', 0);
+
+        if ($parentId <= 0) {
+            return response()->json(['success' => true, 'data' => $overview->managementTops($page)]);
         }
 
-        $stats = [
-            'total_members' => $query->count(),
-            'active_members' => (clone $query)->where('status', 'active')->count(),
-            'total_pv' => (clone $query)->sum('total_pv'),
-            'total_earnings' => (clone $query)->sum('total_earnings'),
-            'new_members_today' => (clone $query)->whereDate('created_at', today())->count(),
-            'new_members_this_month' => (clone $query)->whereBetween('created_at', [now()->startOfMonth(), now()->endOfMonth()])->count(),
-        ];
-
-        $commissionQuery = MlmCommission::query();
-        if ($planId) {
-            $commissionQuery->where('mlm_plan_id', $planId);
+        $owner = MlmMember::find($parentId);
+        if (! $owner || ! $owner->isBusiness()) {
+            return response()->json(['success' => false, 'message' => 'ไม่พบนักธุรกิจคนนี้ในผังผู้บริหาร (อาจถูกเปลี่ยนเป็นผู้บริโภคแล้ว)'], 404);
         }
 
-        $commissionStats = [
-            'pending_count' => (clone $commissionQuery)->where('status', 'pending')->count(),
-            'pending_amount' => (clone $commissionQuery)->where('status', 'pending')->sum('commission_amount'),
-            'approved_count' => (clone $commissionQuery)->where('status', 'approved')->count(),
-            'approved_amount' => (clone $commissionQuery)->where('status', 'approved')->sum('commission_amount'),
-            'paid_count' => (clone $commissionQuery)->where('status', 'paid')->count(),
-            'paid_amount' => (clone $commissionQuery)->where('status', 'paid')->sum('commission_amount'),
-            'paid_this_month' => (clone $commissionQuery)->where('status', 'paid')
-                // ระบุปีด้วย ไม่งั้นจะรวมเดือนเดียวกันของปีก่อนๆ
-                ->whereBetween('paid_at', [now()->startOfMonth(), now()->endOfMonth()])
-                ->sum('commission_amount'),
-        ];
+        return response()->json(['success' => true, 'data' => $overview->managementChildren($owner, $page)]);
+    }
 
-        $plans = MlmPlan::all();
+    /**
+     * ค้นหานักธุรกิจในผังผู้บริหาร (JSON) — ชื่อ / อีเมล / เบอร์ / รหัสสมาชิก อย่างน้อย 2 ตัวอักษร
+     */
+    public function managementSearch(Request $request, MlmAdminOverviewService $overview): JsonResponse
+    {
+        $q = mb_substr(trim((string) $request->query('q', '')), 0, 60);
 
-        return view('admin.mlm.reports.dashboard', compact('stats', 'commissionStats', 'plans'));
+        return response()->json(['success' => true, 'data' => $overview->managementSearch($q)]);
     }
 
     public function memberGrowth(Request $request)
@@ -254,74 +255,111 @@ class MlmReportController extends Controller
         ]);
     }
 
-    public function exportMembers(Request $request)
+    /**
+     * Export สมาชิกทั้งหมดเป็น CSV — มีประเภทสมาชิก (ผู้บริโภค/นักธุรกิจ) + รหัสแม่ทั้งสองผัง
+     *
+     * (2026-12-18) เปลี่ยนจาก sprintf เป็น fputcsv: ชื่อที่มีจุลภาค/ขึ้นบรรทัดใหม่เคยทำคอลัมน์เพี้ยน
+     * · ใส่ BOM ให้ Excel อ่านภาษาไทยถูก · ทยอยอ่านทีละ 500 แถว (สมาชิกเยอะไม่กินหน่วยความจำ)
+     */
+    public function exportMembers(): StreamedResponse
     {
-        $planId = $request->get('plan_id');
+        return $this->streamCsv('mlm_members_'.now()->format('Y-m-d').'.csv', function ($out) {
+            fputcsv($out, ['รหัสสมาชิก', 'ชื่อ', 'อีเมล', 'ประเภท', 'สถานะ', 'ผู้แนะนำ (ผังผู้บริโภค)', 'แม่ในผังผู้บริหาร', 'เป็นนักธุรกิจเมื่อ', 'PV สะสม', 'รายได้สะสม', 'สมัครเมื่อ']);
 
-        $query = MlmMember::with(['user', 'plan']);
-
-        if ($planId) {
-            $query->where('mlm_plan_id', $planId);
-        }
-
-        $members = $query->get();
-
-        $csv = "Member Code,Name,Email,Plan,Status,Total PV,Total Earnings,Joined At\n";
-
-        foreach ($members as $member) {
-            $csv .= sprintf(
-                "%s,%s,%s,%s,%s,%s,%s,%s\n",
-                $member->member_code,
-                $member->user->name,
-                $member->user->email,
-                $member->plan->name,
-                $member->status,
-                $member->total_pv,
-                $member->total_earnings,
-                $member->joined_at
-            );
-        }
-
-        return response($csv)
-            ->header('Content-Type', 'text/csv')
-            ->header('Content-Disposition', 'attachment; filename="mlm_members_'.now()->format('Y-m-d').'.csv"');
+            MlmMember::with(['user:id,name,email', 'unilevelSponsor:id,member_code', 'managementSponsor:id,member_code'])
+                ->chunkById(500, function ($members) use ($out) {
+                    foreach ($members as $m) {
+                        fputcsv($out, $this->csvRow([
+                            $m->member_code,
+                            $m->user?->name,
+                            $m->user?->email,
+                            $m->isBusiness() ? 'นักธุรกิจ' : 'ผู้บริโภค',
+                            self::CSV_STATUS_LABELS[$m->status] ?? $m->status,
+                            $m->unilevelSponsor?->member_code,
+                            $m->isBusiness() ? ($m->managementSponsor?->member_code ?? 'บนสุดของผัง') : '',
+                            $m->business_since?->format('Y-m-d H:i'),
+                            $m->total_pv,
+                            $m->total_earnings,
+                            ($m->joined_at ?? $m->created_at)?->format('Y-m-d H:i'),
+                        ]));
+                    }
+                });
+        });
     }
 
-    public function exportCommissions(Request $request)
+    /**
+     * Export คอม PV (ผังผู้บริโภค) เป็น CSV — กรองสถานะได้ด้วย ?status=
+     *
+     * ค่าบริหารสายงานจาก GP ไม่อยู่ในไฟล์นี้ (คนละตาราง: gp_split_payouts)
+     */
+    public function exportCommissions(Request $request): StreamedResponse
     {
-        $planId = $request->get('plan_id');
-        $status = $request->get('status');
+        $status = $request->query('status');
 
-        $query = MlmCommission::with(['member.user', 'plan']);
+        return $this->streamCsv('mlm_commissions_'.now()->format('Y-m-d').'.csv', function ($out) use ($status) {
+            fputcsv($out, ['วันที่', 'รหัสสมาชิก', 'ชื่อสมาชิก', 'ประเภท', 'ชั้น', 'จำนวนเงิน', 'สถานะ', 'จ่ายเมื่อ']);
 
-        if ($planId) {
-            $query->where('mlm_plan_id', $planId);
-        }
+            MlmCommission::with(['member:id,user_id,member_code', 'member.user:id,name'])
+                ->when(is_string($status) && $status !== '', fn ($q) => $q->where('status', $status))
+                ->chunkById(500, function ($rows) use ($out) {
+                    foreach ($rows as $c) {
+                        fputcsv($out, $this->csvRow([
+                            $c->created_at?->format('Y-m-d H:i'),
+                            $c->member?->member_code,
+                            // F8: แถว pooled (เงินกอง) ไม่มีเจ้าของ
+                            $c->member?->user?->name ?? ($c->status === MlmCommission::STATUS_POOLED ? 'กองกลาง MLM' : '-'),
+                            MlmAdminOverviewService::COMMISSION_TYPE_LABELS[$c->type] ?? $c->type,
+                            $c->level,
+                            $c->commission_amount,
+                            self::CSV_STATUS_LABELS[$c->status] ?? $c->status,
+                            $c->paid_at?->format('Y-m-d H:i'),
+                        ]));
+                    }
+                });
+        });
+    }
 
-        if ($status) {
-            $query->where('status', $status);
-        }
+    /**
+     * ป้ายสถานะภาษาไทยในไฟล์ CSV (สมาชิก: active/inactive/suspended · คอม: pending…clawback/pooled)
+     */
+    private const CSV_STATUS_LABELS = [
+        'active' => 'ใช้งาน',
+        'inactive' => 'ไม่ใช้งาน',
+        'suspended' => 'ระงับ',
+        'pending' => 'รออนุมัติ',
+        'approved' => 'อนุมัติแล้ว',
+        'paid' => 'จ่ายแล้ว',
+        'rejected' => 'ปฏิเสธ',
+        'cancelled' => 'ยกเลิก',
+        'clawback' => 'เรียกคืน',
+        'pooled' => 'เข้ากองกลาง',
+    ];
 
-        $commissions = $query->get();
+    /**
+     * ส่งไฟล์ CSV แบบสตรีม (BOM UTF-8 นำหน้าให้ Excel อ่านไทยได้)
+     */
+    private function streamCsv(string $filename, callable $write): StreamedResponse
+    {
+        return response()->streamDownload(function () use ($write) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            $write($out);
+            fclose($out);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
 
-        $csv = "Date,Member,Plan,Type,Amount,Status,Paid At\n";
+    /**
+     * กันสูตรใน Excel (CSV injection): ค่าที่ขึ้นต้นด้วย = + - @ หรือ tab → เติม ' นำหน้า
+     *
+     * @param  array<int, mixed>  $cells
+     * @return array<int, string>
+     */
+    private function csvRow(array $cells): array
+    {
+        return array_map(function ($v) {
+            $s = $v === null ? '' : (string) $v;
 
-        foreach ($commissions as $commission) {
-            $csv .= sprintf(
-                "%s,%s,%s,%s,%s,%s,%s\n",
-                $commission->created_at,
-                // F8: แถว pooled (เงินกอง) ไม่มีเจ้าของ
-                $commission->member?->user?->name ?? ($commission->status === MlmCommission::STATUS_POOLED ? 'กองกลาง MLM' : '-'),
-                $commission->plan->name,
-                $commission->type,
-                $commission->commission_amount,
-                $commission->status,
-                $commission->paid_at ?? 'N/A'
-            );
-        }
-
-        return response($csv)
-            ->header('Content-Type', 'text/csv')
-            ->header('Content-Disposition', 'attachment; filename="mlm_commissions_'.now()->format('Y-m-d').'.csv"');
+            return $s !== '' && ! is_numeric($s) && in_array($s[0], ['=', '+', '-', '@', "\t", "\r"], true) ? "'".$s : $s;
+        }, $cells);
     }
 }

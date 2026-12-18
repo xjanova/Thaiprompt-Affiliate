@@ -21,7 +21,9 @@
             'name'      => $name,
             'code'      => $m->member_code,
             'initial'   => mb_strtoupper(mb_substr($name, 0, 1)),
-            'plan'      => $m->plan?->display_name ?? 'ไม่มีแผน',
+            // ประเภทสมาชิกแทนชื่อแผน (ระบบใช้แผนเดียว — ป้ายแผนไม่บอกอะไรแล้ว)
+            'type'      => $m->isBusiness() ? 'นักธุรกิจ' : 'ผู้บริโภค',
+            'business'  => $m->isBusiness(),
             'pv'        => number_format($m->total_pv, 2),
             'earnings'  => number_format($m->total_earnings, 2),
             'refs'      => (int) $m->total_direct_referrals,
@@ -94,11 +96,10 @@
                     <input type="text" name="search" value="{{ request('search') }}" placeholder="ค้นหาชื่อ · อีเมล · รหัสสมาชิก…" class="tp-input" style="box-shadow:none; background:transparent; padding:0;">
                 </div>
                 <div style="display:flex; gap:8px; margin-top:10px;">
-                    <select name="plan_id" class="tp-well tp-input" style="flex:1; padding:9px 12px; font-size:12.5px;">
-                        <option value="">ทุกแผน</option>
-                        @foreach($plans as $plan)
-                            <option value="{{ $plan->id }}" @selected(request('plan_id') == $plan->id)>{{ $plan->display_name }}</option>
-                        @endforeach
+                    <select name="member_type" class="tp-well tp-input" style="flex:1; padding:9px 12px; font-size:12.5px;" aria-label="ประเภทสมาชิก">
+                        <option value="">ทุกประเภท</option>
+                        <option value="consumer" @selected(request('member_type') === 'consumer')>ผู้บริโภค (ผังผู้บริโภคเท่านั้น)</option>
+                        <option value="business" @selected(request('member_type') === 'business')>นักธุรกิจ (อยู่ในผังผู้บริหาร)</option>
                     </select>
                     <button type="submit" class="tp-btn tp-btn-primary tp-btn-sm" style="flex:none;">กรอง</button>
                 </div>
@@ -128,7 +129,7 @@
                             <div class="tp-num" style="font-size:11px; color:var(--ink2);">{{ $m['code'] }}</div>
                         </div>
                         <div style="text-align:right; flex:none;">
-                            <span class="tp-pill tp-pill-soft" style="font-size:9.5px;">{{ Str::limit($m['plan'], 10) }}</span>
+                            <span class="tp-pill {{ $m['business'] ? 'tp-pill-gold' : 'tp-pill-soft' }}" style="font-size:9.5px;">@if($m['business'])<i class="fas fa-crown"></i> @endif{{ $m['type'] }}</span>
                             <div style="display:flex; align-items:center; gap:5px; justify-content:flex-end; margin-top:5px;">
                                 <span style="width:7px; height:7px; border-radius:50%; background:{{ $statusMeta[$m['status']]['color'] ?? '#9a8f7c' }};"></span>
                                 <span style="font-size:10px; color:var(--ink2);">{{ $statusMeta[$m['status']]['label'] ?? $m['status'] }}</span>
@@ -156,7 +157,7 @@
                 <div style="flex:1; min-width:0;">
                     <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                         <span style="font-size:19px; font-weight:800;" x-text="sel.name"></span>
-                        <span class="tp-pill tp-pill-gold" x-text="sel.plan"></span>
+                        <span class="tp-pill" :class="sel.business ? 'tp-pill-gold' : 'tp-pill-soft'" x-text="sel.type"></span>
                     </div>
                     <div class="tp-num" style="font-size:12px; color:var(--ink2); margin-top:3px;">
                         <span x-text="sel.code"></span> · เข้าร่วม <span x-text="sel.joined"></span>
