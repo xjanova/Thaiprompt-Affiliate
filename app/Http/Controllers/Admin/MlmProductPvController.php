@@ -30,12 +30,13 @@ class MlmProductPvController extends Controller
 
         $productPvs = $query->paginate(50)->withQueryString();
 
-        // สถิติทั้งตาราง (เดิมนับเฉพาะหน้าที่แสดงอยู่)
+        // สถิติทั้งตาราง (เดิมนับเฉพาะหน้าที่แสดงอยู่) — นับเฉพาะแถวที่สินค้ายังอยู่ ให้ตรงกับรายการด้านล่าง
+        $live = fn () => MlmProductPv::query()->whereHas('product');
         $stats = [
-            'total' => MlmProductPv::count(),
-            'avg_pv' => (float) MlmProductPv::avg('pv_value'),
-            'global' => MlmProductPv::where('use_global_rate', true)->count(),
-            'custom' => MlmProductPv::where('use_global_rate', false)->count(),
+            'total' => $live()->count(),
+            'avg_pv' => (float) $live()->avg('pv_value'),
+            'global' => $live()->where('use_global_rate', true)->count(),
+            'custom' => $live()->where('use_global_rate', false)->count(),
         ];
 
         return view('admin.mlm.product-pv.index', [

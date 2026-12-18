@@ -15,7 +15,7 @@
 @endpush
 
 @section('content')
-<div class="mld" x-data="{ type: @js(old('member_type', 'consumer')), busy: false }">
+<div class="mld" x-data="{ type: @js(old('member_type', 'consumer')), busy: false }" @pageshow.window="busy = false">
 
     <header class="mld-head">
         <div>

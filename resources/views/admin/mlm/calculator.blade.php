@@ -347,7 +347,8 @@
                     this.res = data;
                     this.stale = false;
                 } catch (e) {
-                    this.err = (e && e.message) ? e.message : 'คำนวณไม่สำเร็จ กรุณาลองใหม่';
+                    // fetch ล้มระดับเครือข่าย = TypeError ข้อความอังกฤษจากเบราว์เซอร์ → แสดงข้อความไทยแทน
+                    this.err = (e instanceof TypeError || !(e && e.message)) ? 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาลองใหม่' : e.message;
                 } finally {
                     this.busy = false;
                 }

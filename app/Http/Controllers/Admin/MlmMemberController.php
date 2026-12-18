@@ -83,8 +83,9 @@ class MlmMemberController extends Controller
             'unilevelSponsor.user' => $withTrashedUser,
             'originalSponsor.user' => $withTrashedUser,
             'binaryParent.user' => $withTrashedUser,
+            // ชื่อผู้ซื้อโหลดผ่านคีย์ด้านล่าง (withTrashed) — ไม่ใส่ with() ในนี้ซ้ำ ไม่งั้นทับแล้วบัญชีที่ลบไม่มีชื่อ
             'commissions' => function ($query) {
-                $query->with('fromMember.user:id,name')->orderBy('created_at', 'desc')->limit(20);
+                $query->orderBy('created_at', 'desc')->limit(20);
             },
             'commissions.fromMember.user' => $withTrashedUser,
             'pvTransactions' => function ($query) {
@@ -120,12 +121,18 @@ class MlmMemberController extends Controller
         $managementChildrenCount = $member->isBusiness() ? $this->businessChildrenCount($member) : 0;
         $management = $tree->summaryFor($member);
 
-        // ผู้บริโภค: นักธุรกิจที่ระบบจะต่อให้ถ้าเลื่อนเป็นนักธุรกิจโดยเว้นรหัสว่าง (คนแรกบนสายผู้แนะนำตัวจริง)
-        $suggestedCode = $tree->suggestedSponsorCode($member);
-        $suggestedParent = $suggestedCode
-            ? MlmMember::with('user:id,name')->where('member_code', $suggestedCode)->first(['id', 'user_id', 'member_code'])
-            : null;
+        // ผู้บริโภค: แม่ที่ระบบจะต่อให้จริงถ้าเลื่อนเป็นนักธุรกิจโดยเว้นรหัสว่าง — กติกาเดียวกับ ManagementTreeService::linkAsBusiness
+        // (นักธุรกิจคนแรกบนสายผู้แนะนำจริง ไม่ดูสถานะ → รากกลาง) · ไม่ใช้ suggestedSponsorCode เพราะตัวนั้นนับเฉพาะคนที่ active
+        // ผู้บริโภคไม่มีลูกในผังผู้บริหาร คนที่เจอจึงไม่มีทางอยู่ใต้ตัวเขา (เงื่อนไขกันวนของ linkAsBusiness ผ่านเสมอ)
         $root = $tree->rootMember()?->loadMissing('user:id,name');
+        $suggestedParent = null;
+        if (! $member->isBusiness()) {
+            $nearest = $tree->nearestBusinessInReferrerChain($member);
+            $suggestedParent = $nearest
+                ? MlmMember::with('user:id,name')->find($nearest->id, ['id', 'user_id', 'member_code', 'status'])
+                : null;
+            // รากกลาง (rootMember) เป็นนักธุรกิจเสมอ จึงไม่ใช่ผู้บริโภคคนนี้ — ใช้เป็นตัวสำรองตามกติกาได้ตรง ๆ
+        }
 
         // ตำแหน่งที่แอดมินแต่งตั้ง (หน้าแบ่งค่า GP) + ยอดที่ได้รับจาก GP ตามบทบาท (สะสม)
         $config = $gp->config();
@@ -226,8 +233,10 @@ class MlmMemberController extends Controller
             'management_parent_code.max' => 'รหัสสมาชิกยาวเกินไป',
         ]);
 
+        // "ไว้บนสุด" ชนะรหัสที่กรอกเสมอ — หน้ายืนยันบอกแอดมินว่าไว้บนสุด (setType ให้ $parent มาก่อน $toTop จึงต้องทิ้งรหัสที่นี่)
+        $toTop = $request->boolean('management_top');
         $parent = null;
-        $code = trim((string) ($validated['management_parent_code'] ?? ''));
+        $code = $toTop ? '' : trim((string) ($validated['management_parent_code'] ?? ''));
         if ($validated['member_type'] === MlmMember::TYPE_BUSINESS && $code !== '') {
             $parent = $tree->memberFromCode($code);
             if (! $parent) {
@@ -236,7 +245,7 @@ class MlmMemberController extends Controller
         }
 
         $before = [$member->member_type, $member->management_sponsor_id];
-        $member = $tree->setType($member, $validated['member_type'], $parent, $request->boolean('management_top'));
+        $member = $tree->setType($member, $validated['member_type'], $parent, $toTop);
 
         Log::info('Admin: เปลี่ยนประเภทสมาชิก/ผังผู้บริหาร', [
             'admin_id' => $request->user()?->id,

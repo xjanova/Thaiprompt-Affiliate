@@ -338,7 +338,8 @@
                     this.savedAt = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
                     this.notify('success', 'บันทึกการตั้งค่าแล้ว');
                 } catch (e) {
-                    this.err = (e && e.message) ? e.message : 'บันทึกไม่สำเร็จ กรุณาลองใหม่';
+                    // fetch ล้มระดับเครือข่าย = TypeError ข้อความอังกฤษจากเบราว์เซอร์ → แสดงข้อความไทยแทน
+                    this.err = (e instanceof TypeError || !(e && e.message)) ? 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ยังไม่ได้บันทึก กรุณาลองใหม่' : e.message;
                     this.notify('error', this.err);
                 } finally {
                     this.saving = false;

@@ -232,7 +232,7 @@
 
         {{-- ===== ผังผู้บริหาร (GP) + ตั้งระดับสมาชิก ===== --}}
         <section class="tp-card mld-card mld-card--mg" aria-labelledby="mm-mg-h"
-                 x-data="mldMemberType(@js($formType), @js($isBiz), {{ (int) $managementChildrenCount }})">
+                 x-data="mldMemberType(@js($formType), @js($isBiz), {{ (int) $managementChildrenCount }})" @pageshow.window="busy = false">
             <div class="mld-h">
                 <span id="mm-mg-h"><i class="fas fa-crown"></i> ผังผู้บริหาร (GP)</span>
                 <small>ค่าบริหารสายงานจาก GP · {{ $maxLevels }} ชั้น · เฉพาะนักธุรกิจ</small>
@@ -269,6 +269,10 @@
                     ตอนนี้เป็น <b>ผู้บริโภค</b> — อยู่ในผังผู้บริโภคเท่านั้น ยังไม่ได้รับค่าบริหารสายงาน
                     @if($suggestedParent)
                         · ถ้าเลื่อนเป็นนักธุรกิจโดยเว้นรหัสว่าง ระบบจะต่อใต้ <b>{{ $suggestedParent->user?->name ?? '-' }}</b> ({{ $suggestedParent->member_code }}) ซึ่งเป็นนักธุรกิจคนแรกบนสายผู้แนะนำ
+                        @if($suggestedParent->status !== 'active')
+                            <br><span class="mld-tag mld-tag--warn"><i class="fas fa-triangle-exclamation"></i> คนนี้สถานะ{{ $suggestedParent->status === 'suspended' ? 'ถูกระงับ' : 'ไม่ได้ใช้งาน' }}</span>
+                            ค่าบริหารชั้น 1 ของสมาชิกนี้จะเข้ากระเป๋ากลางจนกว่าจะกลับมาใช้งาน — ถ้าไม่ต้องการ ให้กรอกรหัสนักธุรกิจคนอื่น หรือเลือกไว้บนสุด
+                        @endif
                     @elseif($root)
                         · ถ้าเลื่อนเป็นนักธุรกิจโดยเว้นรหัสว่าง ระบบจะต่อใต้รากกลาง <b>{{ $root->user?->name ?? '-' }}</b> ({{ $root->member_code }})
                     @else
@@ -305,8 +309,9 @@
                 <div class="mld-form mld-gap-t" x-show="type === 'business'" x-cloak>
                     <div class="mld-field">
                         <label for="mm-parent" class="mld-label">{{ $isBiz ? 'ย้ายไปอยู่ใต้รหัสสมาชิก' : 'ต่อใต้รหัสสมาชิก (ไม่บังคับ)' }}</label>
+                        {{-- ติ๊ก "บนสุด" = ปิดช่องนี้ (ไม่ส่งรหัส) — กันรหัสค้างแล้วถูกวางใต้รหัสนั้นแทนบนสุด --}}
                         <input id="mm-parent" type="text" name="management_parent_code" maxlength="64" class="mld-input"
-                               x-model="code" autocomplete="off"
+                               x-model="code" :disabled="top" autocomplete="off"
                                placeholder="{{ $isBiz ? 'เว้นว่าง = คงแม่เดิม' : 'เว้นว่าง = ระบบหาให้ตามสายผู้แนะนำ' }}">
                         <span class="mld-hint">ใช้รหัสสมาชิก / รหัสแนะนำของ <b>นักธุรกิจที่ใช้งานอยู่</b> เท่านั้น และต้องไม่ใช่คนที่อยู่ใต้สมาชิกนี้</span>
                     </div>
@@ -499,7 +504,8 @@ function mldMemberType(type, wasBiz, bizChildren) {
         confirmSubmit(e) {
             this.note = '';
             if (this.busy) { e.preventDefault(); return; }
-            const code = (this.code || '').trim();
+            // ติ๊กบนสุดแล้ว รหัสที่ค้างในช่องไม่ถูกส่ง (ช่องถูกปิด) — ข้อความยืนยันต้องไม่พูดถึงรหัสนั้น
+            const code = this.top ? '' : (this.code || '').trim();
             let msg = '';
             if (this.type === 'consumer') {
                 if (! this.wasBiz) { e.preventDefault(); this.note = 'สมาชิกนี้เป็นผู้บริโภคอยู่แล้ว ไม่มีอะไรเปลี่ยน'; return; }
