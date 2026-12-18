@@ -618,14 +618,31 @@ export default function MerchantScreen() {
                 </View>
                 <Icon name="caret-right" size={18} color={colors.textFaint} />
               </Pressable>
+              {/* ไลฟ์สดขายของ — สร้างไลฟ์ ใส่สินค้าราคาไลฟ์ ปักหมุด และเริ่มออกอากาศจากแอปนี้ (หน้าเว็บ /seller/live ส่งผู้ขายมาที่นี่) */}
+              <Pressable
+                onPress={() => router.push('/merchant/live' as never)}
+                accessibilityRole="button"
+                accessibilityLabel="ไลฟ์สดขายของ สร้างไลฟ์และเริ่มออกอากาศจากแอป"
+                style={({ pressed }) => [styles.riderPayRow, { borderTopColor: colors.divider, opacity: pressed ? 0.7 : 1 }]}
+              >
+                <IconTile icon="broadcast" tone="danger" />
+                <View style={styles.flex}>
+                  <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>ไลฟ์สดขายของ</Text>
+                  <Text style={[typography.caption, { color: colors.textMuted }]}>สร้างไลฟ์ ตั้งราคาไลฟ์ และเริ่มออกอากาศจากแอป</Text>
+                </View>
+                <Icon name="caret-right" size={18} color={colors.textFaint} />
+              </Pressable>
             </Card3D>
 
             {/* งานบนเว็บ */}
-            <SectionHeader title="เครื่องมือบนเว็บไซต์" subtitle="วางแผนราคา กลยุทธ์ GP และไลฟ์สดขายของอยู่บนเว็บ" style={styles.sectionHeader} />
+            <SectionHeader title="เครื่องมือบนเว็บไซต์" subtitle="วางแผนราคา กลยุทธ์ GP คูปอง และวิเคราะห์ยอดขาย" style={styles.sectionHeader} />
             <Card3D padding={spacing.lg}>
               <WebsiteButton path="/seller/pricing/planner" label="วางแผนราคา & กลยุทธ์ GP" icon="chart-bar" variant="navy" fullWidth />
-              {/* ไลฟ์สดขายของ: ตั้งไลฟ์ ใส่สินค้าราคาไลฟ์ ปักหมุด และเปิดกล้องส่งภาพ ทำบนหน้าเว็บ (ลูกค้าดูและซื้อในแอปได้) */}
-              <WebsiteButton path="/seller/live" label="ไลฟ์สดขายของ" icon="broadcast" variant="secondary" fullWidth style={styles.webBtnGap} />
+              {/* คูปองส่วนลดของร้าน + รายงานยอดขาย ยังมีแค่บนเว็บ */}
+              <View style={styles.webRow}>
+                <WebsiteButton path="/seller/coupons" label="คูปองส่วนลด" icon="ticket" size="sm" variant="secondary" style={styles.flex} />
+                <WebsiteButton path="/seller/analytics" label="วิเคราะห์ยอดขาย" icon="chart-line-up" size="sm" variant="secondary" style={styles.flex} />
+              </View>
               <View style={styles.webNoteRow}>
                 <Icon name="lock" size={13} color={colors.textFaint} />
                 <Text style={[typography.caption, { color: colors.textMuted }]}>
@@ -804,9 +821,6 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     paddingTop: spacing.md,
     minHeight: 56,
-  },
-  webBtnGap: {
-    marginTop: spacing.sm,
   },
   webNoteRow: {
     flexDirection: 'row',
