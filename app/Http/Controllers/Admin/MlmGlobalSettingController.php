@@ -468,7 +468,7 @@ class MlmGlobalSettingController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'บันทึกการตั้งค่า MLM เรียบร้อย',
+            'message' => 'บันทึกการตั้งค่าสายงานเรียบร้อย',
             'settings' => $validated,
         ]);
     }

@@ -91,7 +91,7 @@ class MlmProspectController extends Controller
 
         if (! $mlmMember) {
             return redirect()->route('user.dashboard')
-                ->with('error', 'คุณยังไม่ได้เป็นสมาชิก MLM');
+                ->with('error', 'คุณยังไม่ได้เป็นสมาชิกสายงาน');
         }
 
         $prospect = $this->prospectService->createInvitationLink($mlmMember);
@@ -111,7 +111,7 @@ class MlmProspectController extends Controller
 
         if (! $mlmMember) {
             return redirect()->route('user.dashboard')
-                ->with('error', 'คุณยังไม่ได้เป็นสมาชิก MLM');
+                ->with('error', 'คุณยังไม่ได้เป็นสมาชิกสายงาน');
         }
 
         $prospect = \App\Models\MlmProspect::where('id', $id)
@@ -139,7 +139,7 @@ class MlmProspectController extends Controller
 
         if (! $mlmMember) {
             return redirect()->route('user.dashboard')
-                ->with('error', 'คุณยังไม่ได้เป็นสมาชิก MLM');
+                ->with('error', 'คุณยังไม่ได้เป็นสมาชิกสายงาน');
         }
 
         $prospect = \App\Models\MlmProspect::where('id', $id)
@@ -169,7 +169,7 @@ class MlmProspectController extends Controller
 
         if (! $mlmMember) {
             return redirect()->route('user.dashboard')
-                ->with('error', 'คุณยังไม่ได้เป็นสมาชิก MLM');
+                ->with('error', 'คุณยังไม่ได้เป็นสมาชิกสายงาน');
         }
 
         $prospect = \App\Models\MlmProspect::where('id', $id)
@@ -215,7 +215,7 @@ class MlmProspectController extends Controller
 
         if (! $mlmMember) {
             return redirect()->route('user.dashboard')
-                ->with('error', 'คุณยังไม่ได้เป็นสมาชิก MLM');
+                ->with('error', 'คุณยังไม่ได้เป็นสมาชิกสายงาน');
         }
 
         $prospect = \App\Models\MlmProspect::where('id', $id)

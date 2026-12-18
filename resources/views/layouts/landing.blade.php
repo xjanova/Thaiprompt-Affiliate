@@ -32,7 +32,7 @@
 
     {{-- Meta Tags for SEO --}}
     <meta name="description" content="@yield('meta_description', 'TP-Affiliate Pro - ระบบ Affiliate Marketing ระดับ Enterprise ที่ครบครันที่สุดในประเทศไทย')">
-    <meta name="keywords" content="affiliate, marketing, mlm, e-commerce, thailand, ระบบ affiliate, การตลาด, ธุรกิจออนไลน์">
+    <meta name="keywords" content="affiliate, marketing, e-commerce, thailand, ระบบ affiliate, การตลาด, ธุรกิจออนไลน์">
     <meta name="author" content="Thaiprompt">
 
     {{-- Open Graph --}}

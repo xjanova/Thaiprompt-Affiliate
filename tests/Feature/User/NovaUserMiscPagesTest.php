@@ -164,7 +164,7 @@ class NovaUserMiscPagesTest extends TestCase
         $this->actingAs($this->member())->get(route('user.wealth-guide-pro'))
             ->assertOk()
             ->assertDontSee('YOUR_CODE')
-            ->assertSee('ยังไม่มีรหัสสมาชิก MLM');
+            ->assertSee('ยังไม่มีรหัสสมาชิกสายงาน');
     }
 
     public function test_wealth_guide_pro_keeps_3d_mount_points_and_calculator_ids(): void

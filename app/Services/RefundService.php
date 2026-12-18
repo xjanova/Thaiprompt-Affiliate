@@ -689,7 +689,7 @@ class RefundService
         $tx = PlatformWallet::getMlmPoolWallet()->addFunds($returned, 'mlm_clawback_return', 'OrderRefund', (int) $order->id, [
             'order_number' => $order->order_number,
         ]);
-        $tx->update(['description' => "คอม MLM ที่หักคืน (คืนเงินออเดอร์ #{$order->order_number})"]);
+        $tx->update(['description' => "คอมสายงานที่หักคืน (คืนเงินออเดอร์ #{$order->order_number})"]);
     }
 
     /**

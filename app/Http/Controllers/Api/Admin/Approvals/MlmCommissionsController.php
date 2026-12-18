@@ -128,7 +128,7 @@ class MlmCommissionsController extends Controller
         }
 
         // service ข้ามรายการนี้ — เหตุผลถูกบันทึกบนแถว (audit F9) แจ้งตามจริง
-        $reason = $fresh->payout_blocked_label ?? 'กองทุน MLM ไม่พอ หรือกระเป๋าเงินผู้รับใช้งานไม่ได้';
+        $reason = $fresh->payout_blocked_label ?? 'กองทุนสายงานไม่พอ หรือกระเป๋าเงินผู้รับใช้งานไม่ได้';
 
         return $this->fail('จ่ายคอมมิชชั่นไม่สำเร็จ ('.$reason.') กรุณาตรวจสอบแล้วลองใหม่', 'PAY_FAILED', 409, $this->result($fresh, false));
     }

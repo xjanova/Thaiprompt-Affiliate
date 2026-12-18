@@ -83,12 +83,12 @@
                         <div class="p-4 bg-gray-50 dark:bg-gray-700/50 rounded-xl">
                             <p class="text-sm text-gray-500 dark:text-gray-400 mb-1">ประเภท</p>
                             <p class="font-semibold text-gray-900 dark:text-white">
-                                {{ $commission->commission_type == 'direct' ? 'Direct' : 'MLM' }}
+                                {{ $commission->commission_type == 'direct' ? 'Direct' : 'สายงาน' }}
                             </p>
                         </div>
                         @if($commission->mlm_level)
                             <div class="p-4 bg-purple-50 dark:bg-purple-900/30 rounded-xl">
-                                <p class="text-sm text-gray-500 dark:text-gray-400 mb-1">MLM Level</p>
+                                <p class="text-sm text-gray-500 dark:text-gray-400 mb-1">ชั้นสายงาน</p>
                                 <p class="font-bold text-purple-600 dark:text-purple-400">Level {{ $commission->mlm_level }}</p>
                             </div>
                         @endif

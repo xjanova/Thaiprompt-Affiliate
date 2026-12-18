@@ -87,7 +87,7 @@ class MlmProductPvController extends Controller
 
         $planId = $this->planId();
         if ($planId === null) {
-            return back()->withInput()->with('error', 'ยังไม่มีแผนคอมมิชชันในระบบ — ตั้งค่า MLM ก่อน');
+            return back()->withInput()->with('error', 'ยังไม่มีแผนคอมมิชชันในระบบ — ตั้งค่าสายงานก่อน');
         }
 
         // สินค้าหนึ่งชิ้นมี PV ได้แถวเดียว (ระบบแผนเดียว) — มีแล้วให้ไปแก้แถวเดิม

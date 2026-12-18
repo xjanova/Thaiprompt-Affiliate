@@ -28,7 +28,7 @@
                 </h1>
             </div>
             <p class="text-gray-600 dark:text-gray-400">
-                เอกสารอธิบาย Flow การทำงานของระบบการสมัครสมาชิกทั้งหมด รวมถึง LINE OAuth, MLM Member Creation, และ Middleware Protection
+                เอกสารอธิบาย Flow การทำงานของระบบการสมัครสมาชิกทั้งหมด รวมถึง LINE OAuth, Network Member Creation, และ Middleware Protection
             </p>
             <div class="mt-4 flex flex-wrap gap-2">
                 <span class="px-3 py-1 bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 rounded-full text-sm font-medium">
@@ -68,7 +68,7 @@
                 </a>
                 <a href="#mlm-flow" class="flex items-center p-3 rounded-lg bg-gray-50 dark:bg-gray-700 hover:bg-gray-100 dark:hover:bg-gray-600 transition">
                     <div class="w-8 h-8 bg-orange-500 text-white rounded-lg flex items-center justify-center mr-3">5</div>
-                    <span class="text-gray-700 dark:text-gray-300">MLM Member Creation</span>
+                    <span class="text-gray-700 dark:text-gray-300">Network Member Creation</span>
                 </a>
                 <a href="#models" class="flex items-center p-3 rounded-lg bg-gray-50 dark:bg-gray-700 hover:bg-gray-100 dark:hover:bg-gray-600 transition">
                     <div class="w-8 h-8 bg-red-500 text-white rounded-lg flex items-center justify-center mr-3">6</div>
@@ -96,7 +96,7 @@
 
             <div class="prose dark:prose-invert max-w-none">
                 <p class="text-gray-600 dark:text-gray-300 mb-6">
-                    ระบบการสมัครสมาชิกของ TP-Affiliate รองรับการสมัครหลายรูปแบบ โดยมีการเชื่อมต่อกับระบบ MLM (Multi-Level Marketing) อัตโนมัติ
+                    ระบบการสมัครสมาชิกของ TP-Affiliate รองรับการสมัครหลายรูปแบบ โดยมีการเชื่อมต่อกับระบบสายงานอัตโนมัติ
                 </p>
             </div>
 
@@ -174,7 +174,7 @@
                         <li><i class="fas fa-check text-green-500 mr-2"></i>กรอก ชื่อ, อีเมล, รหัสผ่าน</li>
                         <li><i class="fas fa-check text-green-500 mr-2"></i>ใส่รหัสแนะนำ (optional)</li>
                         <li><i class="fas fa-check text-green-500 mr-2"></i>Cloudflare Turnstile CAPTCHA</li>
-                        <li><i class="fas fa-check text-green-500 mr-2"></i>สร้าง User + MlmMember อัตโนมัติ</li>
+                        <li><i class="fas fa-check text-green-500 mr-2"></i>สร้าง User + สมาชิกสายงานอัตโนมัติ</li>
                     </ul>
                 </div>
 
@@ -424,7 +424,7 @@ $user->save();</pre>
                     <div class="bg-orange-50 dark:bg-orange-900/30 rounded-xl p-6 border-2 border-orange-200 dark:border-orange-700">
                         <h3 class="text-lg font-bold text-gray-800 dark:text-white mb-2">
                             <i class="fas fa-sitemap text-orange-500 mr-2"></i>
-                            สร้าง MLM Member
+                            สร้างสมาชิกสายงาน
                         </h3>
                         <p class="text-gray-600 dark:text-gray-400 mb-4">
                             ระบบสร้าง record ในตาราง <code class="bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded">mlm_members</code>
@@ -461,7 +461,7 @@ Auth::login($user);
 
 // Redirect ไป User Dashboard
 return redirect()->route('user.home')
-    ->with('success', 'ลงทะเบียนสำเร็จ! ยินดีต้อนรับสู่ระบบ MLM');</pre>
+    ->with('success', 'ลงทะเบียนสำเร็จ! ยินดีต้อนรับสู่ระบบสายงาน');</pre>
                         </div>
                     </div>
                 </div>
@@ -636,7 +636,7 @@ return redirect()->route('user.home')
                 <div class="w-10 h-10 bg-orange-500 text-white rounded-lg flex items-center justify-center mr-3">
                     <i class="fas fa-sitemap"></i>
                 </div>
-                5. MLM Member Creation Process
+                5. Network Member Creation Process
             </h2>
 
             {{-- Tree Types --}}

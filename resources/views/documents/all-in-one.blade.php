@@ -14,7 +14,7 @@
 
 @section('title', $pageTitle)
 
-@section('meta_description', 'TP-Affiliate Pro - แพลตฟอร์ม All-in-One รวม 20+ ระบบไว้ในที่เดียว Affiliate, MLM, E-Commerce, AI Bot และอื่นๆ')
+@section('meta_description', 'TP-Affiliate Pro - แพลตฟอร์ม All-in-One รวม 20+ ระบบไว้ในที่เดียว Affiliate, สายงาน, E-Commerce, AI Bot และอื่นๆ')
 
 @php
     $appName = \App\Models\Setting::get('app_name', 'TP-Affiliate Pro');

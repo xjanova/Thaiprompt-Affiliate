@@ -12,7 +12,7 @@
 --}}
 @extends('layouts.user-nova')
 
-@section('title', 'จำลองรายได้ MLM')
+@section('title', 'จำลองรายได้สายงาน')
 
 @push('styles')<link rel="stylesheet" href="{{ asset('theme-nova/member/mlm.css') }}?v={{ filemtime(public_path('theme-nova/member/mlm.css')) }}">@endpush
 
@@ -28,10 +28,10 @@
     <div class="nvm-ph__in">
         <div class="nvm-ph__txt">
             @if($nvR('user.mlm.dashboard'))
-                <a class="nvm-ph__back" href="{{ route('user.mlm.dashboard') }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>แดชบอร์ด MLM</a>
+                <a class="nvm-ph__back" href="{{ route('user.mlm.dashboard') }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>แดชบอร์ดสายงาน</a>
             @endif
             <div class="nvm-eyebrow nvm-latin">Income simulator</div>
-            <h1 id="nvm-mls-h">จำลองรายได้ MLM</h1>
+            <h1 id="nvm-mls-h">จำลองรายได้สายงาน</h1>
             <p class="nvm-ph__lead">ลองใส่ยอดขายและขนาดทีม ดูรายได้โดยประมาณจากค่าตั้งระบบจริง</p>
         </div>
         <img class="nvm-ph__art" src="{{ asset('images/nova/deco/coins.webp') }}" alt="" width="200" height="200">
@@ -215,10 +215,10 @@
 
     <section class="nvm-card nvm-box nvm-ml-cta">
         <h2>พร้อมเริ่มต้นหรือยัง</h2>
-        <p class="nvm-desc">ดูยอดจริงของทีมคุณได้ที่แดชบอร์ด MLM</p>
+        <p class="nvm-desc">ดูยอดจริงของทีมคุณได้ที่แดชบอร์ดสายงาน</p>
         <div class="nvm-filter__btns">
             @if($nvR('user.mlm.dashboard'))
-                <a class="nvm-btn nvm-btn--gold" href="{{ route('user.mlm.dashboard') }}"><svg class="nvm-ico"><use href="#nvm-i-home"/></svg>ไปแดชบอร์ด MLM</a>
+                <a class="nvm-btn nvm-btn--gold" href="{{ route('user.mlm.dashboard') }}"><svg class="nvm-ico"><use href="#nvm-i-home"/></svg>ไปแดชบอร์ดสายงาน</a>
             @endif
             <button type="button" class="nvm-btn nvm-btn--line" @click="startSimulation()"><svg class="nvm-ico"><use href="#nvm-i-swap"/></svg>จำลองอีกครั้ง</button>
         </div>

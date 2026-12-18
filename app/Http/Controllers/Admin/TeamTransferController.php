@@ -385,7 +385,7 @@ class TeamTransferController extends Controller
                 'moveConsumer' => $request->old('member_id') === null || (bool) $request->old('transfer_unilevel'),
                 'moveBinary' => $binaryEnabled && (bool) $request->old('transfer_binary'),
             ],
-            'pageTitle' => 'ย้ายทีม MLM โดยตรง',
+            'pageTitle' => 'ย้ายทีมสายงานโดยตรง',
         ]);
     }
 

@@ -147,7 +147,7 @@ class AdminMlmPlanAlignmentTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.mlm.calculator'))
             ->assertOk()
-            ->assertSee('เครื่องคิดเลข MLM');
+            ->assertSee('เครื่องคิดเลขสายงาน');
 
         $response = $this->actingAs($admin)
             ->postJson(route('admin.mlm.settings.preview-calculation'), [

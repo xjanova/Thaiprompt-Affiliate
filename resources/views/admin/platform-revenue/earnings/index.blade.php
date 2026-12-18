@@ -56,7 +56,7 @@
                     <select name="earning_type" class="px-4 py-2 bg-white/10 border border-white/30 rounded-xl text-white">
                         <option value="">ทั้งหมด</option>
                         <option value="seller_sale" {{ ($filters['earning_type'] ?? '') === 'seller_sale' ? 'selected' : '' }}>รายได้ขาย</option>
-                        <option value="mlm_commission" {{ ($filters['earning_type'] ?? '') === 'mlm_commission' ? 'selected' : '' }}>MLM Commission</option>
+                        <option value="mlm_commission" {{ ($filters['earning_type'] ?? '') === 'mlm_commission' ? 'selected' : '' }}>คอมมิชชั่นสายงาน</option>
                         <option value="affiliate_commission" {{ ($filters['earning_type'] ?? '') === 'affiliate_commission' ? 'selected' : '' }}>Affiliate Commission</option>
                     </select>
                 </div>
@@ -108,7 +108,7 @@
                                 </div>
                             </td>
                             <td class="p-4">
-                                <span class="px-2 py-1 bg-white/10 rounded-lg text-sm">{{ $earning->earning_type }}</span>
+                                <span class="px-2 py-1 bg-white/10 rounded-lg text-sm">{{ ['seller_sale' => 'รายได้ขาย', 'mlm_commission' => 'คอมมิชชั่นสายงาน', 'affiliate_commission' => 'Affiliate Commission'][$earning->earning_type] ?? $earning->earning_type }}</span>
                             </td>
                             <td class="p-4 font-mono">฿{{ number_format($earning->gross_amount, 2) }}</td>
                             <td class="p-4 font-mono text-red-400">-฿{{ number_format($earning->platform_fee, 2) }}</td>

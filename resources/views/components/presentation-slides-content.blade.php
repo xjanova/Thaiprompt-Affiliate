@@ -35,7 +35,7 @@
                     แพลตฟอร์ม All-in-One ระดับ Enterprise
                 </h2>
                 <p class="text-xl md:text-2xl text-indigo-200 leading-relaxed">
-                    รวม 20+ ระบบครบวงจร • Affiliate • MLM • E-Commerce • AI Bot • Blockchain
+                    รวม 20+ ระบบครบวงจร • Affiliate • สายงาน • E-Commerce • AI Bot • Blockchain
                 </p>
             </div>
 
@@ -86,7 +86,7 @@
                 <!-- Card 1 -->
                 <div class="bg-gradient-to-br from-blue-500/20 to-blue-600/10 backdrop-blur-lg border border-blue-300/30 rounded-2xl p-4 md:p-6 text-center transform hover:scale-105 transition-all">
                     <div class="text-4xl md:text-5xl mb-3">🎯</div>
-                    <h3 class="text-lg md:text-xl font-bold text-white">Affiliate & MLM</h3>
+                    <h3 class="text-lg md:text-xl font-bold text-white">Affiliate & Network</h3>
                     <p class="text-white/70 text-sm mt-2">ระบบเครือข่ายไม่จำกัดชั้น</p>
                 </div>
 
@@ -132,11 +132,11 @@
 
         <div class="max-w-6xl w-full relative z-10">
             <h2 class="text-4xl md:text-5xl lg:text-6xl font-black text-white mb-6 md:mb-8 text-center">
-                🎯 ระบบ MLM & แผนการจ่าย
+                🎯 ระบบสายงาน & แผนการจ่าย
             </h2>
 
             <p class="text-xl text-white/80 text-center mb-8">
-                ระบบ MLM ที่ยืดหยุ่นที่สุด รองรับทั้ง <strong class="text-pink-300">Unilevel</strong> และ <strong class="text-purple-300">Binary</strong>
+                ระบบสายงานที่ยืดหยุ่นที่สุด รองรับทั้ง <strong class="text-pink-300">Unilevel</strong> และ <strong class="text-purple-300">Binary</strong>
             </p>
 
             <!-- Commission Types Overview -->
@@ -387,7 +387,7 @@
 
         <div class="max-w-6xl w-full relative z-10">
             <h2 class="text-3xl md:text-4xl lg:text-5xl font-black text-white mb-4 md:mb-6 text-center">
-                📦 แพ็คเกจสมาชิก MLM
+                📦 แพ็คเกจสมาชิกสายงาน
             </h2>
             <p class="text-lg text-white/70 text-center mb-6">
                 เลือกแพ็คเกจที่เหมาะกับคุณ • ยิ่งแพ็คเกจสูง ยิ่งได้สิทธิประโยชน์มาก
@@ -402,7 +402,7 @@
                     <p class="text-3xl font-black text-amber-300 my-2">฿990</p>
                     <p class="text-amber-200/70 text-xs mb-3">990 PV</p>
                     <ul class="text-left text-xs text-white/80 space-y-1">
-                        <li>✓ เริ่มต้นธุรกิจ MLM</li>
+                        <li>✓ เริ่มต้นธุรกิจเครือข่าย</li>
                         <li>✓ ระบบ Back Office</li>
                         <li>✓ ถอนขั้นต่ำ ฿500</li>
                         <li>✓ ถอน 2 ครั้ง/เดือน</li>
@@ -1338,7 +1338,7 @@
                             <span class="text-emerald-400 text-lg">•</span>
                             <div>
                                 <strong class="text-white">11+ Use Cases จริง</strong>
-                                <p class="text-sm text-white/60">E-Commerce, MLM, FoodPassport, DEX...</p>
+                                <p class="text-sm text-white/60">E-Commerce, Network, FoodPassport, DEX...</p>
                             </div>
                         </li>
                         <li class="flex items-start gap-3">
@@ -1428,7 +1428,7 @@
                 <div class="bg-gradient-to-br from-purple-500/25 to-violet-500/15 backdrop-blur-lg border border-purple-300/30 rounded-2xl p-4 md:p-5 text-center transform hover:scale-105 transition-all">
                     <div class="text-3xl md:text-4xl mb-3">🎯</div>
                     <h4 class="text-base md:text-lg font-bold text-white">รับคอมมิชชัน</h4>
-                    <p class="text-white/60 text-xs mt-1">Affiliate & MLM</p>
+                    <p class="text-white/60 text-xs mt-1">Affiliate & Network</p>
                 </div>
 
                 <div class="bg-gradient-to-br from-emerald-500/25 to-green-500/15 backdrop-blur-lg border border-emerald-300/30 rounded-2xl p-4 md:p-5 text-center transform hover:scale-105 transition-all">
@@ -1954,7 +1954,7 @@
                 <!-- Service 7 -->
                 <div class="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-5 text-center">
                     <div class="text-4xl mb-3">👥</div>
-                    <h3 class="text-lg font-bold text-white mb-1">MLM/Affiliate</h3>
+                    <h3 class="text-lg font-bold text-white mb-1">Network/Affiliate</h3>
                     <p class="text-white/60 text-sm">ระบบสร้างทีมขาย</p>
                     <div class="mt-2 text-xs text-emerald-400">แทน: Post Affiliate, Tapfiliate</div>
                 </div>
@@ -2229,7 +2229,7 @@
                     <div class="bg-gradient-to-br from-blue-500/20 to-blue-600/10 backdrop-blur-md border border-blue-400/30 rounded-2xl p-5 hover:scale-105 transition-transform">
                         <div class="flex items-center gap-3 mb-3">
                             <div class="text-3xl">👥</div>
-                            <div class="text-lg font-bold text-white">MLM System</div>
+                            <div class="text-lg font-bold text-white">Network System</div>
                         </div>
                         <div class="text-white/70 text-sm space-y-1">
                             <div>• Unilevel 10 ชั้น (23.5%)</div>
@@ -2329,7 +2329,7 @@
                 <!-- Synergy 1 -->
                 <div class="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-5">
                     <div class="flex flex-wrap items-center justify-center gap-3">
-                        <div class="bg-blue-500/30 px-4 py-2 rounded-full text-white font-bold">👥 MLM</div>
+                        <div class="bg-blue-500/30 px-4 py-2 rounded-full text-white font-bold">👥 Network</div>
                         <span class="text-2xl text-white">+</span>
                         <div class="bg-emerald-500/30 px-4 py-2 rounded-full text-white font-bold">🛒 E-Commerce</div>
                         <span class="text-2xl text-white">=</span>
@@ -2343,7 +2343,7 @@
                     <div class="flex flex-wrap items-center justify-center gap-3">
                         <div class="bg-purple-500/30 px-4 py-2 rounded-full text-white font-bold">🤖 AI Bot</div>
                         <span class="text-2xl text-white">+</span>
-                        <div class="bg-blue-500/30 px-4 py-2 rounded-full text-white font-bold">👥 MLM</div>
+                        <div class="bg-blue-500/30 px-4 py-2 rounded-full text-white font-bold">👥 Network</div>
                         <span class="text-2xl text-white">=</span>
                         <div class="bg-gradient-to-r from-purple-500 to-blue-500 px-4 py-2 rounded-full text-white font-bold">🚀 รับสมัครอัตโนมัติ 24/7!</div>
                     </div>
@@ -2367,7 +2367,7 @@
                     <div class="flex flex-wrap items-center justify-center gap-3">
                         <div class="bg-rose-500/30 px-4 py-2 rounded-full text-white font-bold">🎓 Academy</div>
                         <span class="text-2xl text-white">+</span>
-                        <div class="bg-blue-500/30 px-4 py-2 rounded-full text-white font-bold">👥 MLM</div>
+                        <div class="bg-blue-500/30 px-4 py-2 rounded-full text-white font-bold">👥 Network</div>
                         <span class="text-2xl text-white">=</span>
                         <div class="bg-gradient-to-r from-rose-500 to-blue-500 px-4 py-2 rounded-full text-white font-bold">🏆 ทีมเก่งขึ้น ขายได้มากขึ้น!</div>
                     </div>
@@ -3198,7 +3198,7 @@
                 </div>
                 <div class="bg-white/10 backdrop-blur-md rounded-xl p-4 text-center">
                     <div class="text-3xl mb-2">🔗</div>
-                    <div class="text-white font-bold text-sm">เชื่อมต่อ MLM</div>
+                    <div class="text-white font-bold text-sm">เชื่อมต่อสายงาน</div>
                     <div class="text-white/60 text-xs">ได้ PV ทุกการขาย</div>
                 </div>
             </div>

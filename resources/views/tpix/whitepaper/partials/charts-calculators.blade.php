@@ -191,12 +191,12 @@
                         💸 Commission Calculator
                     </div>
                     <h3 class="text-3xl font-black text-gray-900 dark:text-white mb-4">
-                        คำนวณคอมมิชชั่น Affiliate (MLM 5 ระดับ)
+                        คำนวณคอมมิชชั่น Affiliate (สายงาน 5 ระดับ)
                     </h3>
 
                     {{-- Formula Display --}}
                     <div class="max-w-2xl mx-auto p-6 bg-green-50 dark:bg-green-900/20 rounded-2xl border-2 border-green-200 dark:border-green-800 mb-8">
-                        <div class="text-sm font-bold text-gray-700 dark:text-gray-300 mb-3">📐 สูตร MLM:</div>
+                        <div class="text-sm font-bold text-gray-700 dark:text-gray-300 mb-3">📐 สูตรสายงาน:</div>
                         <div class="bg-white dark:bg-gray-800 rounded-xl p-4 space-y-2 text-sm">
                             <div class="flex justify-between"><span>Level 1 (Direct):</span><span class="font-bold text-green-600 dark:text-green-400">5%</span></div>
                             <div class="flex justify-between"><span>Level 2:</span><span class="font-bold text-green-600 dark:text-green-400">3%</span></div>

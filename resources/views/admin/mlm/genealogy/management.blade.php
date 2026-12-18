@@ -26,7 +26,7 @@
 
     <header class="mld-head">
         <div>
-            <div class="mld-crumb">หลังบ้าน · ระบบ MLM · ผัง</div>
+            <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · ผัง</div>
             <h1 class="mld-title">ผังผู้บริหาร</h1>
             <p class="mld-sub">
                 ผังของนักธุรกิจเท่านั้น — ได้ค่าบริหารสายงาน {{ $pct($config['management_percent']) }} ของค่า GP แบ่งสูงสุด {{ $maxLevels }} ชั้น

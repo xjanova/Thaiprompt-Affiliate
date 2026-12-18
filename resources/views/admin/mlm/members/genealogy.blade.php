@@ -38,7 +38,7 @@
 
     <header class="mld-head">
         <div>
-            <div class="mld-crumb">หลังบ้าน · ระบบ MLM · สมาชิก · ผัง</div>
+            <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · สมาชิก · ผัง</div>
             <h1 class="mld-title">{{ $isBinary ? 'ผัง Binary' : 'ผังผู้บริโภค (PV)' }} ของ {{ $name }}</h1>
             <p class="mld-sub">
                 {{ $member->member_code }} ·

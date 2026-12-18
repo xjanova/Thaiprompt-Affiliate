@@ -20,19 +20,19 @@ class MlmGlobalSettingsSeeder extends Seeder
                 'type' => 'boolean',
                 'input_type' => 'toggle',
                 'group' => 'general',
-                'description' => 'Enable/Disable MLM System',
-                'description_th' => 'เปิด/ปิดระบบ MLM',
+                'description' => 'Enable/Disable Network System',
+                'description_th' => 'เปิด/ปิดระบบสายงาน',
                 'sort_order' => 1,
             ],
             [
                 'key' => 'mlm_system_name',
-                'value' => 'Thai Prompt MLM',
+                'value' => 'Thai Prompt Network',
                 'type' => 'string',
                 'input_type' => 'text',
                 'group' => 'general',
-                'description' => 'MLM System Name',
-                'description_th' => 'ชื่อระบบ MLM',
-                'placeholder' => 'ระบุชื่อระบบ MLM',
+                'description' => 'Network System Name',
+                'description_th' => 'ชื่อระบบสายงาน',
+                'placeholder' => 'ระบุชื่อระบบสายงาน',
                 'sort_order' => 2,
             ],
             [
@@ -814,6 +814,6 @@ class MlmGlobalSettingsSeeder extends Seeder
             }
         }
 
-        $this->command->info("✅ MLM Global Settings: เพิ่มใหม่ {$insertedCount} รายการ, ข้าม {$skippedCount} รายการ (รักษาค่าเดิม)");
+        $this->command->info("✅ ตั้งค่าสายงาน: เพิ่มใหม่ {$insertedCount} รายการ, ข้าม {$skippedCount} รายการ (รักษาค่าเดิม)");
     }
 }

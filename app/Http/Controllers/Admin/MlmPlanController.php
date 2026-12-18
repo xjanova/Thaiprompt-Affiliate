@@ -163,7 +163,7 @@ class MlmPlanController extends Controller
 
         return redirect()
             ->route('admin.mlm.plans.index')
-            ->with('success', 'MLM Package created successfully');
+            ->with('success', 'Network package created successfully');
     }
 
     // Note: Edit และ Update ถูกลบออก เพราะแผน MLM หลักไม่ควรแก้ไขผ่าน UI
@@ -179,7 +179,7 @@ class MlmPlanController extends Controller
 
         return redirect()
             ->route('admin.mlm.plans.index')
-            ->with('success', 'MLM Plan deleted successfully');
+            ->with('success', 'Network plan deleted successfully');
     }
 
     public function toggleStatus(MlmPlan $plan)

@@ -13,7 +13,7 @@ class FortuneCreateWallets extends Command
 {
     protected $signature = 'fortune:create-wallets';
 
-    protected $description = 'สร้าง Wallet ให้ MlmMember ทุกคนที่ยังไม่มี';
+    protected $description = 'สร้าง Wallet ให้สมาชิกสายงานทุกคนที่ยังไม่มี';
 
     public function handle(): int
     {

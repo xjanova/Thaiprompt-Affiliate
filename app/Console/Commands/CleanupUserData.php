@@ -231,7 +231,7 @@ class CleanupUserData extends Command
             $this->warn('⚠️  คำเตือน: การดำเนินการนี้จะลบข้อมูลทั้งหมดและไม่สามารถกู้คืนได้!');
             $this->warn('   ข้อมูลที่จะลบ:');
             $this->warn('   - Users ทั้งหมด (ยกเว้น Admin)');
-            $this->warn('   - MLM Members และ Commissions');
+            $this->warn('   - สมาชิกสายงาน และ Commissions');
             $this->warn('   - Wallets และ Transactions');
             $this->warn('   - Orders และ Order Items');
             $this->warn('   - ไฟล์ที่ upload ทั้งหมด');

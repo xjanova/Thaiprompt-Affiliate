@@ -673,7 +673,7 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="hero-content text-center">
             <h1 class="hero-title">{{ $appName }}</h1>
-            <p class="hero-subtitle">แพลตฟอร์ม MLM & E-Commerce แห่งอนาคต</p>
+            <p class="hero-subtitle">แพลตฟอร์ม Affiliate & E-Commerce แห่งอนาคต</p>
 
             <div class="flex justify-center gap-4 mb-8">
                 <div class="version-badge">
@@ -709,14 +709,14 @@
 <section class="section bg-gray-50 dark:bg-gray-900">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <h2 class="section-title">วิสัยทัศน์และพันธกิจ</h2>
-        <p class="section-subtitle">มุ่งสู่การเป็นแพลตฟอร์ม MLM อันดับ 1 ของไทย</p>
+        <p class="section-subtitle">มุ่งสู่การเป็นแพลตฟอร์ม Affiliate อันดับ 1 ของไทย</p>
 
         <div class="vision-mission-grid">
             <div class="vm-card">
                 <div class="vm-icon">🎯</div>
                 <h3 class="vm-title">วิสัยทัศน์</h3>
                 <p class="vm-content">
-                    มุ่งสู่การเป็นแพลตฟอร์ม MLM & E-Commerce อันดับ 1 ของไทยที่ใช้เทคโนโลยี AI
+                    มุ่งสู่การเป็นแพลตฟอร์ม Affiliate & E-Commerce อันดับ 1 ของไทยที่ใช้เทคโนโลยี AI
                     และระบบอัตโนมัติขั้นสูง เพื่อสร้างโอกาสทางธุรกิจที่ยุติธรรมและโปร่งใสสำหรับคนไทยทุกคน
                 </p>
             </div>
@@ -743,7 +743,7 @@
         <div class="feature-grid">
             <div class="feature-card">
                 <span class="feature-icon">🚀</span>
-                <h3 class="feature-title">ระบบ MLM ครบวงจร</h3>
+                <h3 class="feature-title">ระบบสายงานครบวงจร</h3>
                 <p class="feature-description">
                     รองรับ Unilevel และ Binary Plan พร้อมระบบคำนวณค่าคอมมิชชั่นอัตโนมัติแบบ Real-time
                     ตรวจสอบได้ทุกขั้นตอน โปร่งใส ยุติธรรม
@@ -799,7 +799,7 @@
                 <span class="feature-icon">🏨</span>
                 <h3 class="feature-title">Hotel Booking System</h3>
                 <p class="feature-description">
-                    ระบบจองโรงแรมออนไลน์ พร้อมบูรณาการกับระบบ MLM
+                    ระบบจองโรงแรมออนไลน์ พร้อมบูรณาการกับระบบสายงาน
                     สร้างรายได้จากการแนะนำและการจองที่พัก
                 </p>
             </div>
@@ -950,8 +950,8 @@
 <!-- MLM Organization Chart Section -->
 <section class="section">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <h2 class="section-title">ผังสายงาน MLM</h2>
-        <p class="section-subtitle">โครงสร้างองค์กร Multi-Level Marketing แบบเรียลไทม์</p>
+        <h2 class="section-title">ผังสายงาน</h2>
+        <p class="section-subtitle">โครงสร้างองค์กรสายงานแบบเรียลไทม์</p>
 
         <!-- Stats Cards -->
         <div class="stats-grid max-w-4xl mx-auto mb-8" style="animation: none;">
@@ -1002,7 +1002,7 @@
                 <div class="timeline-content">
                     <div class="timeline-date">Q1 2024 - เริ่มต้นโครงการ</div>
                     <p class="timeline-text">
-                        ทีมพัฒนาเริ่มวิจัยและออกแบบระบบ MLM ที่ตอบโจทย์คนไทย
+                        ทีมพัฒนาเริ่มวิจัยและออกแบบระบบสายงานที่ตอบโจทย์คนไทย
                         วิเคราะห์ปัญหาและความต้องการของตลาด
                     </p>
                 </div>
@@ -1012,7 +1012,7 @@
                 <div class="timeline-content">
                     <div class="timeline-date">Q2 2024 - พัฒนา Core System</div>
                     <p class="timeline-text">
-                        สร้าง Laravel 11 foundation พัฒนาระบบ MLM Dual Plan
+                        สร้าง Laravel 11 foundation พัฒนาระบบสายงาน Dual Plan
                         และระบบ E-Commerce พื้นฐาน
                     </p>
                 </div>
@@ -1148,12 +1148,12 @@ function initMindmap() {
         // 💎 MLM System - Level 1
         {
             id: 5,
-            label: '💎 MLM\nSystem',
+            label: '💎 Network\nSystem',
             level: 1,
             color: { background: '#8B5CF6', border: '#6D28D9' },
             font: { color: '#FFFFFF', size: 16 },
             wikiUrl: 'https://github.com/xjanova/Thaiprompt-Affiliate/blob/main/MLM_SYSTEM_DOCUMENTATION.md',
-            title: 'Multi-Level Marketing System\nคลิกเพื่ออ่านเอกสาร'
+            title: 'Network Marketing System\nคลิกเพื่ออ่านเอกสาร'
         },
 
         // 🛒 E-Commerce - Level 1
@@ -1355,7 +1355,7 @@ function initMindmap() {
             color: { background: '#C4B5FD', border: '#8B5CF6' },
             font: { size: 12 },
             wikiUrl: 'https://github.com/xjanova/Thaiprompt-Affiliate/blob/main/MLM_SYSTEM_DOCUMENTATION.md#unilevel-plan',
-            title: 'Multi-Level Commission Structure'
+            title: 'Multi-Tier Commission Structure'
         },
         {
             id: 51,

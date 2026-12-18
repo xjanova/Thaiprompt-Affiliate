@@ -394,7 +394,7 @@
                 <div class="p-6 bg-gradient-to-br from-accent-500 to-primary-500 text-white rounded-xl text-center">
                     <div class="text-4xl mb-2">📊</div>
                     <h4 class="font-bold">Progress Tracking</h4>
-                    <p class="text-sm opacity-90">ติดตามความคืบหน้า MLM</p>
+                    <p class="text-sm opacity-90">ติดตามความคืบหน้าสายงาน</p>
                 </div>
 
                 <div class="p-6 bg-gradient-to-br from-primary-500 to-accent-500 text-white rounded-xl text-center">

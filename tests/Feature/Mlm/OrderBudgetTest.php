@@ -382,7 +382,7 @@ class OrderBudgetTest extends MoneyTestCase
             ->post(route('admin.mlm.commissions.pay-all'))
             ->assertRedirect(route('admin.mlm.commissions.index'))
             ->assertSessionHas('error', fn ($msg) => str_contains($msg, 'จ่ายไม่ได้ 1 รายการ')
-                && str_contains($msg, 'กองทุน MLM มีเงินไม่พอจ่าย'));
+                && str_contains($msg, 'กองทุนสายงานมีเงินไม่พอจ่าย'));
     }
 
     protected function approvedRow(array $attrs): MlmCommission

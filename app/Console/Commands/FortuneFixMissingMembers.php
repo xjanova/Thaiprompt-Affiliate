@@ -29,7 +29,7 @@ class FortuneFixMissingMembers extends Command
                             {--dry-run : แสดงผลอย่างเดียว ไม่แก้ข้อมูลจริง}
                             {--with-commission : จ่ายคอมมิชชั่นย้อนหลังด้วย}';
 
-    protected $description = 'สร้าง MlmMember ให้คนที่จ่ายเงินดูดวงแต่ยังไม่มี + จ่ายคอมย้อนหลัง';
+    protected $description = 'สร้างสมาชิกสายงานให้คนที่จ่ายเงินดูดวงแต่ยังไม่มี + จ่ายคอมย้อนหลัง';
 
     private int $membersCreated = 0;
 
@@ -52,14 +52,14 @@ class FortuneFixMissingMembers extends Command
         $this->newLine();
 
         // ===== STEP 1: หา Users ที่จ่ายเงินดูดวงแล้วแต่ไม่มี MlmMember =====
-        $this->info('━━━ STEP 1: หา Users ที่จ่ายดูดวงแล้วแต่ยังไม่มี MlmMember ━━━');
+        $this->info('━━━ STEP 1: หา Users ที่จ่ายดูดวงแล้วแต่ยังไม่มีสมาชิกสายงาน ━━━');
 
         $usersWithoutMember = $this->findUsersWithoutMlmMember();
 
         if ($usersWithoutMember->isEmpty()) {
-            $this->info('  ✅ ทุกคนมี MlmMember ครบแล้ว!');
+            $this->info('  ✅ ทุกคนมีสมาชิกสายงานครบแล้ว!');
         } else {
-            $this->warn("  พบ {$usersWithoutMember->count()} คน ที่ยังไม่มี MlmMember");
+            $this->warn("  พบ {$usersWithoutMember->count()} คน ที่ยังไม่มีสมาชิกสายงาน");
 
             $rows = [];
             foreach ($usersWithoutMember as $user) {
@@ -82,13 +82,13 @@ class FortuneFixMissingMembers extends Command
         $this->newLine();
 
         // ===== STEP 2: สร้าง MlmMember =====
-        $this->info('━━━ STEP 2: สร้าง MlmMember ━━━');
+        $this->info('━━━ STEP 2: สร้างสมาชิกสายงาน ━━━');
 
         foreach ($usersWithoutMember as $user) {
             $this->createMlmMemberForUser($user, $dryRun);
         }
 
-        $this->info("  สร้าง MlmMember: {$this->membersCreated} คน");
+        $this->info("  สร้างสมาชิกสายงาน: {$this->membersCreated} คน");
         $this->newLine();
 
         // ===== STEP 3: จ่ายคอมมิชชั่นย้อนหลัง =====
@@ -181,17 +181,17 @@ class FortuneFixMissingMembers extends Command
 
                 // ถ้าคนเชิญก็ยังไม่มี MlmMember → สร้างให้คนเชิญก่อน (ใต้ admin)
                 if (! $sponsor) {
-                    $this->info("  → คนเชิญ {$sponsorUser->name} (ID:{$sponsorUser->id}) ก็ยังไม่มี MlmMember — สร้างให้ก่อน");
+                    $this->info("  → คนเชิญ {$sponsorUser->name} (ID:{$sponsorUser->id}) ก็ยังไม่มีสมาชิกสายงาน — สร้างให้ก่อน");
 
                     if (! $dryRun) {
                         $sponsor = $this->doCreateMlmMember($sponsorUser, $this->getAdminSponsor());
 
                         if ($sponsor) {
                             $this->membersCreated++;
-                            $this->info("    ✅ สร้าง MlmMember ให้คนเชิญ: {$sponsorUser->name} → ใต้ Admin");
+                            $this->info("    ✅ สร้างสมาชิกสายงานให้คนเชิญ: {$sponsorUser->name} → ใต้ Admin");
                         }
                     } else {
-                        $this->info("    [DRY RUN] จะสร้าง MlmMember ให้คนเชิญ: {$sponsorUser->name} → ใต้ Admin");
+                        $this->info("    [DRY RUN] จะสร้างสมาชิกสายงานให้คนเชิญ: {$sponsorUser->name} → ใต้ Admin");
                     }
                 }
             }
@@ -203,7 +203,7 @@ class FortuneFixMissingMembers extends Command
         }
 
         if (! $sponsor) {
-            $this->error("  ❌ ไม่พบ Admin MlmMember — ข้าม {$user->name}");
+            $this->error("  ❌ ไม่พบ Admin สมาชิกสายงาน — ข้าม {$user->name}");
 
             return;
         }
@@ -211,7 +211,7 @@ class FortuneFixMissingMembers extends Command
         $sponsorName = $sponsor->user?->name ?? "Member#{$sponsor->id}";
 
         if ($dryRun) {
-            $this->info("  [DRY RUN] จะสร้าง MlmMember: {$user->name} (ID:{$user->id}) → ใต้ {$sponsorName}");
+            $this->info("  [DRY RUN] จะสร้างสมาชิกสายงาน: {$user->name} (ID:{$user->id}) → ใต้ {$sponsorName}");
 
             return;
         }
@@ -220,7 +220,7 @@ class FortuneFixMissingMembers extends Command
 
         if ($member) {
             $this->membersCreated++;
-            $this->info("  ✅ สร้าง MlmMember: {$user->name} (ID:{$user->id}) → ใต้ {$sponsorName} | Code: {$member->member_code}");
+            $this->info("  ✅ สร้างสมาชิกสายงาน: {$user->name} (ID:{$user->id}) → ใต้ {$sponsorName} | Code: {$member->member_code}");
 
             // Mark referral as converted ถ้ามี
             if ($referral) {
@@ -243,7 +243,7 @@ class FortuneFixMissingMembers extends Command
 
             $defaultPlan = MlmPlan::where('is_default', true)->first();
             if (! $defaultPlan) {
-                $this->error('  ❌ ไม่พบ default MLM plan');
+                $this->error('  ❌ ไม่พบแผนสายงานเริ่มต้น (default plan)');
 
                 return null;
             }
@@ -289,7 +289,7 @@ class FortuneFixMissingMembers extends Command
             return $member;
 
         } catch (\Exception $e) {
-            $this->error("  ❌ สร้าง MlmMember ล้มเหลว: {$user->name} — {$e->getMessage()}");
+            $this->error("  ❌ สร้างสมาชิกสายงานล้มเหลว: {$user->name} — {$e->getMessage()}");
             Log::error('FortuneFixMissingMembers: error', [
                 'user_id' => $user->id,
                 'error' => $e->getMessage(),
@@ -318,11 +318,11 @@ class FortuneFixMissingMembers extends Command
         }
 
         // สร้าง Admin MlmMember เป็น root
-        $this->warn('  ⚠️ Admin ยังไม่มี MlmMember — กำลังสร้างเป็น root...');
+        $this->warn('  ⚠️ Admin ยังไม่มีสมาชิกสายงาน — กำลังสร้างเป็น root...');
 
         $defaultPlan = MlmPlan::where('is_default', true)->first();
         if (! $defaultPlan) {
-            $this->error('  ❌ ไม่พบ default MLM plan');
+            $this->error('  ❌ ไม่พบแผนสายงานเริ่มต้น (default plan)');
 
             return null;
         }
@@ -349,7 +349,7 @@ class FortuneFixMissingMembers extends Command
             'is_qualified' => true,
         ]);
 
-        $this->info("  ✅ สร้าง Admin MlmMember สำเร็จ: {$member->member_code} (ID: {$member->id})");
+        $this->info("  ✅ สร้าง Admin สมาชิกสายงานสำเร็จ: {$member->member_code} (ID: {$member->id})");
 
         return $member;
     }
@@ -396,7 +396,7 @@ class FortuneFixMissingMembers extends Command
             $mlmMember = MlmMember::where('user_id', $reading->user_id)->first();
 
             if (! $mlmMember) {
-                $this->warn("    Reading #{$reading->id}: user #{$reading->user_id} ยังไม่มี MlmMember — ข้าม");
+                $this->warn("    Reading #{$reading->id}: user #{$reading->user_id} ยังไม่มีสมาชิกสายงาน — ข้าม");
 
                 continue;
             }

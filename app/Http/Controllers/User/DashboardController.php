@@ -502,7 +502,7 @@ class DashboardController extends Controller
             [
                 'id' => 'mlm',
                 'icon' => '🤝',
-                'title' => 'MLM & Affiliate',
+                'title' => 'Network & Affiliate',
                 'subtitle' => 'Commission, Referral, Team',
                 'route' => route('user.mlm.dashboard'),
                 'gradient_start' => '#8B5CF6',

@@ -198,7 +198,7 @@
     {{-- ================= หัวหน้า + สลับมุมมอง ================= --}}
     <header class="gnp-head">
         <div>
-            <div class="gnp-crumb">หลังบ้าน · ระบบ MLM · ผัง</div>
+            <div class="gnp-crumb">หลังบ้าน · ระบบสายงาน · ผัง</div>
             <h1 class="gnp-title">สายเลือดแบบผังงาน</h1>
             <p class="gnp-sub">เส้นทางจากบนสุดของสาย ลงมาถึงสมาชิกที่เลือก ในผังผู้บริโภค (PV) — ลากการ์ดจัดตำแหน่งได้อิสระ และส่งออกเป็นไฟล์ได้ (ตำแหน่งที่ลากไม่บันทึกลงระบบ)</p>
         </div>
@@ -290,7 +290,7 @@
 
         <div class="gnp-empty" x-show="!members.length" x-cloak>
             <i class="fas fa-users-slash" aria-hidden="true"></i>
-            <p>ยังไม่มีสมาชิก MLM ในระบบ — สายเลือดจะแสดงเมื่อมีสมาชิก</p>
+            <p>ยังไม่มีสมาชิกสายงานในระบบ — สายเลือดจะแสดงเมื่อมีสมาชิก</p>
         </div>
 
         <div class="gnp-err" x-show="loadError" x-cloak role="alert">

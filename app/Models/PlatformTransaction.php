@@ -190,9 +190,9 @@ class PlatformTransaction extends Model
             'order_fee' => 'ค่าธรรมเนียมจากออเดอร์',
             'service_fee' => 'ค่าธรรมเนียมจากบริการ',
             'vat_collection' => 'เก็บภาษี VAT',
-            'mlm_commission_pool' => 'กองทุนคอมมิชชัน MLM',
+            'mlm_commission_pool' => 'กองทุนคอมมิชชันสายงาน',
             'seller_payout' => 'จ่ายให้ผู้ขาย',
-            'mlm_payout' => 'จ่ายคอมมิชชัน MLM',
+            'mlm_payout' => 'จ่ายคอมมิชชันสายงาน',
             'refund_order' => 'คืนเงินจากออเดอร์',
             default => $this->sub_type ?? 'ไม่ระบุ',
         };

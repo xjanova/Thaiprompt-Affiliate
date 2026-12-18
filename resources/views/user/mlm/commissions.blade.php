@@ -6,7 +6,7 @@
 --}}
 @extends('layouts.user-nova')
 
-@section('title', 'คอมมิชชั่น MLM')
+@section('title', 'คอมมิชชั่นสายงาน')
 
 @push('styles')<link rel="stylesheet" href="{{ asset('theme-nova/member/mlm.css') }}?v={{ filemtime(public_path('theme-nova/member/mlm.css')) }}">@endpush
 
@@ -32,10 +32,10 @@
     <div class="nvm-ph__in">
         <div class="nvm-ph__txt">
             @if($nvR('user.mlm.dashboard'))
-                <a class="nvm-ph__back" href="{{ route('user.mlm.dashboard') }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>แดชบอร์ด MLM</a>
+                <a class="nvm-ph__back" href="{{ route('user.mlm.dashboard') }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>แดชบอร์ดสายงาน</a>
             @endif
-            <div class="nvm-eyebrow nvm-latin">MLM commissions</div>
-            <h1 id="nvm-mlc-h">คอมมิชชั่น MLM</h1>
+            <div class="nvm-eyebrow nvm-latin">Network commissions</div>
+            <h1 id="nvm-mlc-h">คอมมิชชั่นสายงาน</h1>
             <p class="nvm-ph__lead">รายได้จากทีมทุกรายการ พร้อมสถานะการจ่าย</p>
         </div>
         <img class="nvm-ph__art" src="{{ asset('images/nova/deco/coins.webp') }}" alt="" width="200" height="200">

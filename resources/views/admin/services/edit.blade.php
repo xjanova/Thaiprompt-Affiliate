@@ -253,7 +253,7 @@
                             </label>
                             <input type="number" name="pv_value" x-model.number="pvValue" value="{{ old('pv_value', $service->pv_value ?? 0) }}" min="0" step="0.01"
                                    class="w-full px-4 py-3 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-purple-500 text-gray-900 dark:text-white">
-                            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">PV สำหรับคำนวณค่าคอมมิชชั่น MLM (0 = ไม่มีคอม, หรือใช้ราคาเป็น PV)</p>
+                            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">PV สำหรับคำนวณค่าคอมมิชชั่นสายงาน (0 = ไม่มีคอม, หรือใช้ราคาเป็น PV)</p>
                         </div>
                     </div>
                 </div>

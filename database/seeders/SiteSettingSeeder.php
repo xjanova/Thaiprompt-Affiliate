@@ -33,8 +33,8 @@ class SiteSettingSeeder extends Seeder
             'site_description' => 'ระบบ Affiliate Marketing ที่ทรงพลังที่สุด',
             'logo_spin' => false,
             'maintenance_mode' => false,
-            'meta_keywords' => 'affiliate, mlm, marketing, commission, ระบบ affiliate, ระบบคอมมิชชั่น',
-            'meta_description' => 'TP-Affiliate - ระบบ Affiliate Marketing และ MLM ที่ครบครันและทรงพลังที่สุดในประเทศไทย',
+            'meta_keywords' => 'affiliate, สายงาน, marketing, commission, ระบบ affiliate, ระบบคอมมิชชั่น',
+            'meta_description' => 'TP-Affiliate - ระบบ Affiliate Marketing และสายงานที่ครบครันและทรงพลังที่สุดในประเทศไทย',
             // App Download Settings (TP Ultra Mobile App)
             'app_download_enabled' => true,
             'app_name' => 'TP Ultra',

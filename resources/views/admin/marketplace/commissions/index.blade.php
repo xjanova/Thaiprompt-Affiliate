@@ -148,7 +148,7 @@
                 <select name="type" class="w-full px-4 py-3 bg-white dark:bg-gray-700 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/20 transition-all">
                     <option value="">ทุกประเภท</option>
                     <option value="direct" {{ request('type') == 'direct' ? 'selected' : '' }}>Direct</option>
-                    <option value="mlm" {{ request('type') == 'mlm' ? 'selected' : '' }}>MLM</option>
+                    <option value="mlm" {{ request('type') == 'mlm' ? 'selected' : '' }}>สายงาน</option>
                 </select>
             </div>
 
@@ -316,7 +316,7 @@
                                     $tConfig = $typeConfig[$commission->commission_type] ?? $typeConfig['direct'];
                                 @endphp
                                 <span class="px-3 py-1.5 rounded-xl text-xs font-semibold {{ $tConfig['bg'] }} {{ $tConfig['text'] }}">
-                                    {{ $commission->commission_type }}
+                                    {{ ['direct' => 'Direct', 'mlm' => 'สายงาน'][$commission->commission_type] ?? $commission->commission_type }}
                                     @if($commission->mlm_level)
                                         <span class="ml-1 px-1.5 py-0.5 bg-white/50 rounded-lg">L{{ $commission->mlm_level }}</span>
                                     @endif

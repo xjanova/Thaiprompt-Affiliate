@@ -88,7 +88,7 @@ class FeatureDocumentController extends Controller
 
         return view('documents.mlm-commission', [
             'data' => $data,
-            'pageTitle' => 'MLM & Commission System - ระบบสายงานและคอมมิชชั่น',
+            'pageTitle' => 'Network & Commission System - ระบบสายงานและคอมมิชชั่น',
         ]);
     }
 
@@ -125,7 +125,7 @@ class FeatureDocumentController extends Controller
                     'icon' => 'fa-sitemap',
                     'items' => [
                         [
-                            'name' => 'ระบบ Affiliate/MLM',
+                            'name' => 'ระบบ Affiliate/สายงาน',
                             'description' => 'ระบบสายงานหลายระดับ รองรับ Unilevel และ Binary',
                             'features' => ['ไม่จำกัดชั้น', 'คำนวณคอมมิชชั่นอัตโนมัติ', 'รายงานละเอียด', 'Rank System'],
                         ],
@@ -434,7 +434,7 @@ class FeatureDocumentController extends Controller
                     'สร้างเหรียญ Cryptocurrency ที่มี Utility จริงในระบบ',
                     'รองรับการ Stake เพื่อรับผลตอบแทน',
                     'เชื่อมต่อกับระบบ E-Commerce, Hotel, Delivery',
-                    'เป็นรางวัลสำหรับ Affiliate และ MLM',
+                    'เป็นรางวัลสำหรับ Affiliate และสายงาน',
                 ],
                 'highlights' => [
                     ['label' => 'Total Supply', 'value' => '7,000,000,000 TPIX'],

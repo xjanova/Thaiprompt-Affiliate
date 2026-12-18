@@ -26,8 +26,8 @@
     <section class="nvm-card nvm-box">
         <div class="nvm-empty">
             <img src="{{ asset('images/nova/mascot/present.webp') }}" alt="" width="86" height="86" loading="lazy">
-            <b>คุณยังไม่ได้เป็นสมาชิก MLM</b>
-            เมื่อเข้าร่วมแผน MLM แล้ว รายชื่อทีมที่คุณแนะนำจะแสดงที่นี่
+            <b>คุณยังไม่ได้เป็นสมาชิกสายงาน</b>
+            เมื่อเข้าร่วมแผนสายงานแล้ว รายชื่อทีมที่คุณแนะนำจะแสดงที่นี่
             @if($nvR('user.dashboard'))
                 <div><a class="nvm-btn nvm-btn--gold" href="{{ route('user.dashboard') }}"><svg class="nvm-ico"><use href="#nvm-i-home"/></svg>กลับหน้าหลัก</a></div>
             @endif

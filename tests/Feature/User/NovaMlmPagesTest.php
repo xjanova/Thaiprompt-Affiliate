@@ -115,7 +115,7 @@ class NovaMlmPagesTest extends TestCase
         }
 
         $team = $this->actingAs($user)->get(route('user.mlm.team'));
-        $team->assertOk()->assertSee('คุณยังไม่ได้เป็นสมาชิก MLM');
+        $team->assertOk()->assertSee('คุณยังไม่ได้เป็นสมาชิกสายงาน');
         $this->assertFullNova($team->getContent(), 'user.mlm.team');
 
         // เครื่องมือการตลาดไม่ต้องเป็นสมาชิก

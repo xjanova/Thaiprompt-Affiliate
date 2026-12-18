@@ -24,7 +24,7 @@ class MlmGlobalSettingSeeder extends Seeder
         $setting = MlmGlobalSetting::first();
 
         if (! $setting) {
-            $this->command->warn('⚠️  No MLM Global Settings found. Please run MLM seeders first.');
+            $this->command->warn('⚠️  No network global settings found. Please run the network seeders first.');
 
             return;
         }
@@ -70,7 +70,7 @@ class MlmGlobalSettingSeeder extends Seeder
 
         if (! empty($updates)) {
             $setting->update($updates);
-            $this->command->info("✅ Updated {$updated} MLM Global Settings with default values.");
+            $this->command->info("✅ Updated {$updated} network global settings with default values.");
         }
 
         if ($skipped > 0) {
@@ -78,7 +78,7 @@ class MlmGlobalSettingSeeder extends Seeder
         }
 
         if (empty($updates) && $skipped === 0) {
-            $this->command->info('✅ MLM Global Settings are already up to date!');
+            $this->command->info('✅ Network global settings are already up to date!');
         }
     }
 }

@@ -243,7 +243,7 @@ class JuntraMlmReadService
                 'tree' => null,
                 'depth_returned' => 0,
                 'total_descendants' => 0,
-                'note' => 'user is not enrolled in MLM',
+                'note' => 'user is not enrolled in the network',
             ];
         }
 

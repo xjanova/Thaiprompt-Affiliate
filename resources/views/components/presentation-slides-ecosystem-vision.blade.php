@@ -26,7 +26,7 @@
             <p class="text-xl md:text-2xl text-white/70 mb-8 max-w-4xl mx-auto leading-relaxed">
                 แพลตฟอร์มเดียวที่รวมทุกธุรกิจเข้าด้วยกัน ตั้งแต่
                 <span class="text-cyan-400 font-bold">E-Commerce</span>,
-                <span class="text-green-400 font-bold">MLM Network</span>,
+                <span class="text-green-400 font-bold">Affiliate Network</span>,
                 <span class="text-yellow-400 font-bold">AI Automation</span> ไปจนถึง
                 <span class="text-purple-400 font-bold">Blockchain</span>
                 พร้อมสร้างโอกาสรายได้ให้ผู้ประกอบการนับแสนคน
@@ -85,7 +85,7 @@
                     {{-- Row 1 --}}
                     <div class="bg-gradient-to-br from-orange-500/20 to-red-500/20 backdrop-blur-sm rounded-xl p-4 border border-orange-500/30 text-center">
                         <i class="fas fa-network-wired text-orange-400 text-2xl mb-2"></i>
-                        <div class="text-white font-bold text-sm">MLM</div>
+                        <div class="text-white font-bold text-sm">Network</div>
                         <div class="text-white/60 text-xs">Network</div>
                     </div>
 
@@ -176,7 +176,7 @@
                         <div class="w-12 h-12 bg-gradient-to-br from-orange-500 to-pink-500 rounded-xl flex items-center justify-center">
                             <i class="fas fa-network-wired text-white text-xl"></i>
                         </div>
-                        <h3 class="text-xl font-bold text-white">MLM × E-Commerce</h3>
+                        <h3 class="text-xl font-bold text-white">Network × E-Commerce</h3>
                     </div>
                     <p class="text-white/70 leading-relaxed">
                         เครือข่ายการตลาดผสานร้านค้าออนไลน์ ทำให้สมาชิกสามารถ
@@ -760,7 +760,7 @@
                     <p class="text-white/70 leading-relaxed text-sm mb-4">
                         "สร้างทีมงาน 200+ คน ยอดขายรวม
                         <span class="text-purple-400 font-bold">10 ล้านบาท/เดือน</span>
-                        ใช้ระบบ MLM + E-Commerce + AI ทำงานแทน"
+                        ใช้ระบบสายงาน + E-Commerce + AI ทำงานแทน"
                     </p>
                     <div class="flex items-center gap-2 text-yellow-400">
                         <i class="fas fa-star"></i>
@@ -892,7 +892,7 @@
                     </div>
                     <div class="text-center">
                         <i class="fas fa-users text-4xl text-purple-400 mb-2"></i>
-                        <div class="text-white font-semibold text-sm">นักขาย MLM</div>
+                        <div class="text-white font-semibold text-sm">นักขายธุรกิจเครือข่าย</div>
                     </div>
                     <div class="text-center">
                         <i class="fas fa-laptop text-4xl text-cyan-400 mb-2"></i>

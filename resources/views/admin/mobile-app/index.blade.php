@@ -251,7 +251,7 @@
                     Rank Configuration
                 </span>
                 <span class="px-3 py-1 bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400 rounded-full text-sm">
-                    MLM Settings
+                    Network Settings
                 </span>
                 <span class="px-3 py-1 bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400 rounded-full text-sm">
                     UI Configuration

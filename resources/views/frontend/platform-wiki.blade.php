@@ -822,7 +822,7 @@
                     <li><a href="#unique-features">ฟีเจอร์ที่ไม่มีใครทำ</a></li>
                 </ul>
             </li>
-            <li><a href="#mlm-system">ระบบ MLM (เชิงลึก)</a>
+            <li><a href="#mlm-system">ระบบสายงาน (เชิงลึก)</a>
                 <ul class="sub-menu">
                     <li><a href="#unilevel">Unilevel Plan</a></li>
                     <li><a href="#binary">Binary Plan</a></li>
@@ -922,7 +922,7 @@
             <x-art.backdrop image="hero-wiki" tone="light" :opacity="0.85" mask="fade-bottom" />
             <div style="position:relative;">
             <h1 class="wiki-title">Thaiprompt Affiliate Platform</h1>
-            <p class="wiki-subtitle">สารานุกรมความรู้ฉบับสมบูรณ์ - แพลตฟอร์ม MLM & E-Commerce แห่งอนาคต</p>
+            <p class="wiki-subtitle">สารานุกรมความรู้ฉบับสมบูรณ์ - แพลตฟอร์ม Affiliate & E-Commerce แห่งอนาคต</p>
             <div class="flex gap-4 mt-4">
                 <span class="wiki-badge wiki-badge-green">v{{ $stats['version'] ?? '1.159.0' }}</span>
                 <span class="wiki-badge wiki-badge-blue">Production Ready</span>
@@ -933,20 +933,20 @@
 
         <!-- Introduction -->
         <section id="introduction" class="wiki-section">
-            <h2>📖 บทนำ: แพลตฟอร์มที่จะเปลี่ยนวงการ MLM ไทย</h2>
+            <h2>📖 บทนำ: แพลตฟอร์มที่จะเปลี่ยนวงการธุรกิจเครือข่ายไทย</h2>
 
             <p>
-                <strong>Thaiprompt Affiliate Platform</strong> คือแพลตฟอร์ม Multi-Level Marketing (MLM) และ E-Commerce แบบครบวงจร
+                <strong>Thaiprompt Affiliate Platform</strong> คือแพลตฟอร์ม Network Marketing และ E-Commerce แบบครบวงจร
                 ที่ออกแบบมาเพื่อตอบโจทย์ธุรกิจยุคดิจิทัลในประเทศไทย โดยผสานเทคโนโลยี AI, Blockchain Concept, และ LINE Official Account
                 เข้าด้วยกันอย่างลงตัว
             </p>
 
             <div class="info-box research">
                 <h4>📊 สถิติที่น่าสนใจ</h4>
-                <p><strong>ตลาด MLM ในไทย:</strong></p>
+                <p><strong>ตลาดธุรกิจเครือข่ายในไทย:</strong></p>
                 <ul>
-                    <li>มูลค่าตลาด MLM ไทยปี 2024 อยู่ที่ประมาณ <strong>120,000 ล้านบาท</strong></li>
-                    <li>มีผู้ประกอบการ MLM มากกว่า <strong>2.5 ล้านคน</strong></li>
+                    <li>มูลค่าตลาดธุรกิจเครือข่ายไทยปี 2024 อยู่ที่ประมาณ <strong>120,000 ล้านบาท</strong></li>
+                    <li>มีผู้ประกอบการธุรกิจเครือข่ายมากกว่า <strong>2.5 ล้านคน</strong></li>
                     <li>อัตราการเติบโต <strong>15-20% ต่อปี</strong></li>
                     <li>แต่มีเพียง <strong>5%</strong> ที่ใช้เทคโนโลยีที่ทันสมัย</li>
                 </ul>
@@ -955,7 +955,7 @@
 
             <h3>🎯 วิสัยทัศน์ (Vision)</h3>
             <p>
-                <em>"มุ่งสู่การเป็นแพลตฟอร์ม MLM & E-Commerce อันดับ 1 ของไทยที่ใช้เทคโนโลยี AI และระบบอัตโนมัติขั้นสูง
+                <em>"มุ่งสู่การเป็นแพลตฟอร์ม Affiliate & E-Commerce อันดับ 1 ของไทยที่ใช้เทคโนโลยี AI และระบบอัตโนมัติขั้นสูง
                 เพื่อสร้างโอกาสทางธุรกิจที่ยุติธรรมและโปร่งใสสำหรับคนไทยทุกคน"</em>
             </p>
 
@@ -987,11 +987,11 @@
             <div class="timeline">
                 <div class="timeline-item">
                     <h4 class="font-bold">Q1 2024 - เริ่มต้นโครงการ</h4>
-                    <p>ทีมพัฒนาเริ่มวิจัยและออกแบบระบบ MLM ที่ตอบโจทย์คนไทย</p>
+                    <p>ทีมพัฒนาเริ่มวิจัยและออกแบบระบบสายงานที่ตอบโจทย์คนไทย</p>
                 </div>
                 <div class="timeline-item">
                     <h4 class="font-bold">Q2 2024 - พัฒนา Core System</h4>
-                    <p>สร้าง Laravel 11 foundation, ระบบ MLM Dual Plan, และ E-Commerce</p>
+                    <p>สร้าง Laravel 11 foundation, ระบบสายงาน Dual Plan, และ E-Commerce</p>
                 </div>
                 <div class="timeline-item">
                     <h4 class="font-bold">Q3 2024 - AI Integration</h4>
@@ -1020,8 +1020,8 @@
                 <ul class="space-y-2">
                     <li><strong>1. รายได้ไม่เพียงพอ:</strong> เงินเดือนค่าครองชีพสูง แต่รายได้ไม่เพิ่มตาม</li>
                     <li><strong>2. ขาดโอกาสทางธุรกิจ:</strong> ทุนน้อย ไม่มีทักษะ ไม่กล้าเริ่มต้น</li>
-                    <li><strong>3. ถูกหลอกในธุรกิจ MLM:</strong> ระบบไม่โปร่งใส มีการโกง</li>
-                    <li><strong>4. ไม่มีเครื่องมือที่เหมาะสม:</strong> ระบบ MLM เก่าๆ ไม่มี AI ไม่มีอัตโนมัติ</li>
+                    <li><strong>3. ถูกหลอกในธุรกิจเครือข่าย:</strong> ระบบไม่โปร่งใส มีการโกง</li>
+                    <li><strong>4. ไม่มีเครื่องมือที่เหมาะสม:</strong> ระบบสายงานเก่าๆ ไม่มี AI ไม่มีอัตโนมัติ</li>
                     <li><strong>5. Digital Divide:</strong> คนต่างจังหวัดเข้าถึงเทคโนโลยีได้ยาก</li>
                 </ul>
             </div>
@@ -1038,14 +1038,14 @@
                 </div>
                 <div class="stat-card">
                     <div class="stat-number">40%</div>
-                    <div class="stat-label">ของผู้ทำ MLM ขาดทุน</div>
+                    <div class="stat-label">ของผู้ทำธุรกิจเครือข่ายขาดทุน</div>
                 </div>
             </div>
 
             <h3 id="market-gap">🎯 ช่องว่างในตลาด: โอกาสทองที่รออยู่</h3>
 
             <p>
-                จากการวิจัยตลาด เราพบว่ามี <strong>ช่องว่างขนาดใหญ่</strong> ในตลาด MLM ไทย ที่ยังไม่มีใครทำได้ดีพอ:
+                จากการวิจัยตลาด เราพบว่ามี <strong>ช่องว่างขนาดใหญ่</strong> ในตลาดธุรกิจเครือข่ายไทย ที่ยังไม่มีใครทำได้ดีพอ:
             </p>
 
             <table class="wiki-table">
@@ -1088,7 +1088,7 @@
             <div class="info-box success">
                 <h4>💡 ทำไมคนไทยจะรอดได้ด้วยแพลตฟอร์มนี้?</h4>
                 <ol class="space-y-2">
-                    <li><strong>สร้างรายได้เสริมที่แท้จริง:</strong> ระบบ MLM ที่ยุติธรรม ไม่มีการโกง</li>
+                    <li><strong>สร้างรายได้เสริมที่แท้จริง:</strong> ระบบสายงานที่ยุติธรรม ไม่มีการโกง</li>
                     <li><strong>ใช้งานง่าย:</strong> ไม่ต้องเป็นมือโปร ก็ใช้ได้</li>
                     <li><strong>AI ช่วยทำงาน:</strong> ลดภาระงาน เพิ่มประสิทธิภาพ</li>
                     <li><strong>เข้าถึงได้ทุกที่:</strong> มีแค่มือถือก็ทำธุรกิจได้</li>
@@ -1115,7 +1115,7 @@
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6 my-8">
                 <div class="feature-card">
                     <div class="feature-icon">🔄</div>
-                    <h4>1. MLM Engine</h4>
+                    <h4>1. Network Engine</h4>
                     <p><strong>Dual Plan System</strong></p>
                     <ul class="text-sm text-gray-700 mt-2 space-y-1">
                         <li>✓ Unilevel Plan (7 ระดับ)</li>
@@ -1173,7 +1173,7 @@
                 <ul class="mt-2 space-y-1">
                     <li>👤 <strong>Individual:</strong> คนทำงานประจำที่ต้องการรายได้เสริม</li>
                     <li>🏪 <strong>SME:</strong> ร้านค้าขนาดเล็กที่ต้องการขยายช่องทางขาย</li>
-                    <li>🏢 <strong>Enterprise:</strong> บริษัทที่ต้องการระบบ MLM ครบวงจร</li>
+                    <li>🏢 <strong>Enterprise:</strong> บริษัทที่ต้องการระบบสายงานครบวงจร</li>
                 </ul>
             </div>
         </section>
@@ -1183,7 +1183,7 @@
             <h2>🇹🇭 ทำไมต้องเลือกเรา - The Thai Advantage</h2>
 
             <p class="text-xl font-semibold text-gray-800 mb-6">
-                เราไม่ใช่แค่แพลตฟอร์ม MLM อีกหนึ่งตัว — <span class="text-transparent bg-clip-text bg-gradient-to-r from-purple-600 to-pink-600">เราคือการปฏิวัติวงการที่สร้างโดยคนไทย เพื่อคนไทย</span>
+                เราไม่ใช่แค่แพลตฟอร์มธุรกิจเครือข่ายอีกหนึ่งตัว — <span class="text-transparent bg-clip-text bg-gradient-to-r from-purple-600 to-pink-600">เราคือการปฏิวัติวงการที่สร้างโดยคนไทย เพื่อคนไทย</span>
             </p>
 
             <div class="info-box success mb-8">
@@ -1250,9 +1250,9 @@
                 </thead>
                 <tbody>
                     <tr>
-                        <td><strong>MLM Systems</strong></td>
+                        <td><strong>Network Systems</strong></td>
                         <td>8+ ปี</td>
-                        <td>12 แพลตฟอร์ม MLM ชั้นนำในไทย</td>
+                        <td>12 แพลตฟอร์มธุรกิจเครือข่ายชั้นนำในไทย</td>
                     </tr>
                     <tr>
                         <td><strong>E-Commerce</strong></td>
@@ -1335,7 +1335,7 @@
                         <div class="flex-1">
                             <h4 class="text-xl font-bold text-purple-800 mb-2">Commission Simulator (ระบบจำลองค่าคอม)</h4>
                             <p class="mb-3">
-                                <strong>ปัญหาเก่า:</strong> สมาชิก MLM ส่วนใหญ่ไม่เข้าใจว่า "ถ้าฉันชวนคน 10 คน แต่ละคนซื้อ ฿5,000 ฉันจะได้ค่าคอมเท่าไหร่?"
+                                <strong>ปัญหาเก่า:</strong> สมาชิกธุรกิจเครือข่ายส่วนใหญ่ไม่เข้าใจว่า "ถ้าฉันชวนคน 10 คน แต่ละคนซื้อ ฿5,000 ฉันจะได้ค่าคอมเท่าไหร่?"
                                 ต้องคำนวณเอง ซับซ้อน ผิดพลาดบ่อย
                             </p>
                             <p class="mb-3">
@@ -1349,7 +1349,7 @@
                             </ul>
                             <div class="mt-3 bg-purple-50 p-4 rounded-lg">
                                 <p class="text-sm font-semibold text-purple-800">
-                                    🏆 <strong>ไม่มีแพลตฟอร์ม MLM ไหนในโลกมีฟีเจอร์นี้</strong> — เราทำเป็นรายแรก!
+                                    🏆 <strong>ไม่มีแพลตฟอร์มธุรกิจเครือข่ายไหนในโลกมีฟีเจอร์นี้</strong> — เราทำเป็นรายแรก!
                                 </p>
                             </div>
                         </div>
@@ -1490,10 +1490,10 @@
 
         <!-- MLM System Deep Dive -->
         <section id="mlm-system" class="wiki-section">
-            <h2>🔄 ระบบ MLM (Multi-Level Marketing) - เจาะลึกทุกมิติ</h2>
+            <h2>🔄 ระบบสายงาน (Network Marketing) - เจาะลึกทุกมิติ</h2>
 
             <p>
-                ระบบ MLM ของเราคือหัวใจหลักของแพลตฟอร์ม ออกแบบมาให้ <strong>ยุติธรรม, โปร่งใส, และตรวจสอบได้</strong>
+                ระบบสายงานของเราคือหัวใจหลักของแพลตฟอร์ม ออกแบบมาให้ <strong>ยุติธรรม, โปร่งใส, และตรวจสอบได้</strong>
                 ทุกขั้นตอน ด้วย <strong>Dual Plan System</strong> ที่เป็นเอกลักษณ์
             </p>
 
@@ -1501,7 +1501,7 @@
 
             <h4>🎯 หลักการทำงาน</h4>
             <p>
-                <strong>Unilevel Plan</strong> คือระบบ MLM แบบคลาสสิกที่ให้คุณสามารถ <strong>สร้างเครือข่ายกว้าง</strong>
+                <strong>Unilevel Plan</strong> คือระบบสายงานแบบคลาสสิกที่ให้คุณสามารถ <strong>สร้างเครือข่ายกว้าง</strong>
                 ได้ไม่จำกัด โดยไม่มีข้อจำกัดในจำนวน Frontline (คนที่คุณชวนโดยตรง)
             </p>
 
@@ -1891,7 +1891,7 @@
             <h3 id="commission-engine">⚙️ Commission Engine - กลไกการคำนวณอัตโนมัติ</h3>
 
             <p>
-                <strong>Commission Engine</strong> คือหัวใจของระบบ MLM ที่ทำหน้าที่:
+                <strong>Commission Engine</strong> คือหัวใจของระบบสายงานที่ทำหน้าที่:
             </p>
 
             <ol class="space-y-3">
@@ -1978,9 +1978,9 @@ function calculateCommission($order) {
             <h2>🎯 Commission Simulator - ระบบจำลองค่าคอมมิชชั่น</h2>
 
             <div class="info-box research mb-6">
-                <h4>🏆 World's First MLM Commission Simulator</h4>
+                <h4>🏆 World's First Network Commission Simulator</h4>
                 <p class="text-lg font-semibold">
-                    <strong>นี่คือฟีเจอร์ที่ไม่มีแพลตฟอร์ม MLM ไหนในโลกมี!</strong>
+                    <strong>นี่คือฟีเจอร์ที่ไม่มีแพลตฟอร์มธุรกิจเครือข่ายไหนในโลกมี!</strong>
                     หลังจากวิจัยและศึกษาคู่แข่งกว่า 50 แพลตฟอร์มทั่วโลก
                     เราพบว่า <span class="text-pink-600 font-bold">ไม่มีใครทำเครื่องมือจำลองค่าคอมมิชชั่นแบบ Interactive</span>
                 </p>
@@ -1992,7 +1992,7 @@ function calculateCommission($order) {
                 <div class="bg-red-50 border-2 border-red-300 rounded-xl p-6">
                     <h4 class="text-red-800 font-bold text-lg mb-4 flex items-center gap-2">
                         <span class="text-3xl">😩</span>
-                        ปัญหาของสมาชิก MLM
+                        ปัญหาของสมาชิกธุรกิจเครือข่าย
                     </h4>
                     <ul class="space-y-3 text-red-700">
                         <li class="flex items-start gap-2">
@@ -2266,7 +2266,7 @@ class CommissionSimulator {
                 <div class="text-center p-6 bg-gradient-to-br from-purple-50 to-purple-100 rounded-xl border-2 border-purple-300">
                     <div class="text-5xl mb-3">🎓</div>
                     <h4 class="font-bold text-lg mb-2 text-purple-800">Education</h4>
-                    <p class="text-sm text-gray-700">สมาชิกเข้าใจระบบ MLM ลึกซึ้งขึ้น ไม่เชื่อแค่คำพูด</p>
+                    <p class="text-sm text-gray-700">สมาชิกเข้าใจระบบสายงานลึกซึ้งขึ้น ไม่เชื่อแค่คำพูด</p>
                 </div>
 
                 <div class="text-center p-6 bg-gradient-to-br from-green-50 to-green-100 rounded-xl border-2 border-green-300">
@@ -2287,7 +2287,7 @@ class CommissionSimulator {
                     <div class="text-6xl mb-4">🏆</div>
                     <h3 class="text-3xl font-bold mb-4">World's First!</h3>
                     <p class="text-xl mb-2">
-                        "หลังจากวิจัยแพลตฟอร์ม MLM ทั่วโลก เราภูมิใจที่จะประกาศว่า"
+                        "หลังจากวิจัยแพลตฟอร์มธุรกิจเครือข่ายทั่วโลก เราภูมิใจที่จะประกาศว่า"
                     </p>
                     <p class="text-2xl font-bold mb-4">
                         🌟 เราเป็นแพลตฟอร์มแรกและเพียงแห่งเดียวที่มี Commission Simulator 🌟
@@ -2322,7 +2322,7 @@ class CommissionSimulator {
             <h3>🎯 ทำไมต้องเป็น Multi-Vendor?</h3>
 
             <div class="info-box">
-                <h4>💡 ปัญหาของระบบ MLM แบบเดิม</h4>
+                <h4>💡 ปัญหาของระบบสายงานแบบเดิม</h4>
                 <ul>
                     <li>❌ ขายได้แค่สินค้าของบริษัทเท่านั้น</li>
                     <li>❌ ถ้าสินค้าไม่ดี ก็ไม่มีทางเลือก</li>
@@ -2338,7 +2338,7 @@ class CommissionSimulator {
                     <li>✓ นำสินค้าของตัวเองมาขาย</li>
                     <li>✓ กำหนดราคาเองได้</li>
                     <li>✓ สร้าง Brand ของตัวเอง</li>
-                    <li>✓ มีรายได้จากการขายสินค้า + MLM</li>
+                    <li>✓ มีรายได้จากการขายสินค้า + สายงาน</li>
                 </ul>
             </div>
 
@@ -2444,7 +2444,7 @@ class CommissionSimulator {
                     <tr>
                         <td><strong>Affiliate (ผู้แนะนำ)</strong></td>
                         <td>Commission จากการแนะนำ</td>
-                        <td>MLM Commission (Unilevel + Binary)</td>
+                        <td>Network Commission (Unilevel + Binary)</td>
                     </tr>
                     <tr>
                         <td><strong>Buyer (ผู้ซื้อ)</strong></td>
@@ -3727,7 +3727,7 @@ Step 9: Payment Settlement
                 <ul class="mt-2 space-y-1">
                     <li>• <strong>Wallet:</strong> Sync ยอด TPIX กับ THB Wallet อัตโนมัติ</li>
                     <li>• <strong>E-Commerce:</strong> ชำระค่าสินค้าด้วย TPIX ลด 5%</li>
-                    <li>• <strong>MLM Commission:</strong> รับค่าคอมเป็น TPIX โบนัส +10%</li>
+                    <li>• <strong>คอมมิชชั่นสายงาน:</strong> รับค่าคอมเป็น TPIX โบนัส +10%</li>
                     <li>• <strong>Food Passport:</strong> Carbon Credit Trading</li>
                     <li>• <strong>Games:</strong> รางวัลเกมจ่ายเป็น TPIX/NFT</li>
                 </ul>
@@ -4051,7 +4051,7 @@ Step 9: Payment Settlement
                     <li>• <strong>TPIX Blockchain:</strong> บันทึก Hash ทุก Transaction</li>
                     <li>• <strong>Carbon Credit:</strong> ฟาร์ม Organic สร้าง Carbon Credit ขายได้</li>
                     <li>• <strong>E-Commerce:</strong> ขายสินค้า Traceability ในตลาด</li>
-                    <li>• <strong>MLM:</strong> สินค้า Food Passport ได้ PV x2</li>
+                    <li>• <strong>สายงาน:</strong> สินค้า Food Passport ได้ PV x2</li>
                     <li>• <strong>AI Vision:</strong> ตรวจคุณภาพสินค้าอัตโนมัติ</li>
                 </ul>
             </div>
@@ -4176,7 +4176,7 @@ Step 9: Payment Settlement
             <h2>🏨 Hotel Booking System - ระบบจองโรงแรมออนไลน์</h2>
 
             <p>
-                ระบบจองโรงแรมที่ <strong>บูรณาการเต็มรูปแบบ</strong> กับ MLM และ E-Commerce
+                ระบบจองโรงแรมที่ <strong>บูรณาการเต็มรูปแบบ</strong> กับสายงานและ E-Commerce
                 ทำให้สมาชิกสามารถจองโรงแรม พักผ่อน และ <strong>รับค่าคอมมิชชั่น</strong> จากการแนะนำได้
             </p>
 
@@ -4206,7 +4206,7 @@ Step 9: Payment Settlement
 
             <div class="info-box success">
                 <h4>💰 รับค่าคอมมิชชั่นจากการจองโรงแรม</h4>
-                <p>สมาชิกที่แนะนำการจองโรงแรมจะได้รับค่าคอมมิชชั่นตามระบบ MLM</p>
+                <p>สมาชิกที่แนะนำการจองโรงแรมจะได้รับค่าคอมมิชชั่นตามระบบสายงาน</p>
                 <ul class="mt-2">
                     <li>• Direct Referral: <strong>5-10% ของมูลค่าการจอง</strong></li>
                     <li>• Unilevel Commission: <strong>1-3% จาก Downline</strong></li>
@@ -4591,7 +4591,7 @@ Step 9: Payment Settlement
             <h2>🏪 POS System - ระบบขายหน้าร้าน Point of Sale</h2>
 
             <p>
-                ระบบ POS แบบครบวงจร สำหรับ <strong>ขายสินค้าหน้าร้าน</strong> พร้อมบูรณาการกับระบบ MLM และ E-Commerce
+                ระบบ POS แบบครบวงจร สำหรับ <strong>ขายสินค้าหน้าร้าน</strong> พร้อมบูรณาการกับระบบสายงานและ E-Commerce
                 ทำให้การขายออนไลน์และออฟไลน์เป็นหนึ่งเดียว
             </p>
 
@@ -4680,8 +4680,8 @@ Step 9: Payment Settlement
                 <h4>🔄 Omnichannel Integration</h4>
                 <p><strong>เชื่อมต่อการขายทุกช่องทาง:</strong></p>
                 <ul class="mt-2 space-y-1">
-                    <li>• ขายหน้าร้าน → บันทึกยอดใน MLM</li>
-                    <li>• สมาชิก MLM → รับค่าคอมจากยอดขาย POS</li>
+                    <li>• ขายหน้าร้าน → บันทึกยอดในสายงาน</li>
+                    <li>• สมาชิกสายงาน → รับค่าคอมจากยอดขาย POS</li>
                     <li>• สต็อกสินค้า → ซิงค์กับ E-Commerce</li>
                     <li>• ลูกค้า → ข้อมูลเดียวกันทุกช่องทาง</li>
                 </ul>
@@ -5156,7 +5156,7 @@ class Affiliate extends Model {
                 </div>
                 <div class="stat-card">
                     <div class="stat-number">35%</div>
-                    <div class="stat-label">MLM Platform Fee</div>
+                    <div class="stat-label">Network Platform Fee</div>
                 </div>
                 <div class="stat-card">
                     <div class="stat-number">25%</div>
@@ -5210,7 +5210,7 @@ class Affiliate extends Model {
                 </p>
                 <ul>
                     <li>• <strong>Low CAC:</strong> ใช้ Referral Marketing (ปากต่อปาก)</li>
-                    <li>• <strong>High LTV:</strong> ลูกค้าอยู่กับเรานาน เพราะมีรายได้จาก MLM</li>
+                    <li>• <strong>High LTV:</strong> ลูกค้าอยู่กับเรานาน เพราะมีรายได้จากสายงาน</li>
                     <li>• <strong>Network Effect:</strong> ยิ่งมีคนเยอะ ยิ่งมีคนสนใจมากขึ้น</li>
                     <li>• <strong>Recurring Revenue:</strong> รายได้ทุกเดือนจาก Active Users</li>
                 </ul>
@@ -5369,7 +5369,7 @@ class Affiliate extends Model {
                         <td>User, Role, Permission, UserProfile, UserSetting</td>
                     </tr>
                     <tr>
-                        <td><strong>🔄 MLM System</strong></td>
+                        <td><strong>🔄 Network System</strong></td>
                         <td>35+</td>
                         <td>Affiliate, Commission, Rank, PvHistory, BinaryNode</td>
                     </tr>
@@ -5440,7 +5440,7 @@ class Affiliate extends Model {
                         </ul>
                     </div>
                     <div>
-                        <h5 class="font-bold mb-2">🔄 MLM Services</h5>
+                        <h5 class="font-bold mb-2">🔄 Network Services</h5>
                         <ul class="text-sm space-y-1">
                             <li>• <code>RankingService</code> - 10,028 lines</li>
                             <li>• <code>BinaryTreeService</code> - 4,500+ lines</li>
@@ -5474,7 +5474,7 @@ class Affiliate extends Model {
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6 my-6">
                 <div class="stat-card">
                     <div class="stat-number">฿120B</div>
-                    <div class="stat-label">MLM Market Size (Thailand)</div>
+                    <div class="stat-label">Network Marketing Market Size (Thailand)</div>
                 </div>
                 <div class="stat-card">
                     <div class="stat-number">฿700B</div>
@@ -5503,7 +5503,7 @@ class Affiliate extends Model {
                         <td class="text-green-600 font-bold">3,500 ล้าน</td>
                     </tr>
                     <tr>
-                        <td><strong>MLM/Direct Sales</strong></td>
+                        <td><strong>Network Marketing/Direct Sales</strong></td>
                         <td>80,000 ล้าน</td>
                         <td>2%</td>
                         <td class="text-green-600 font-bold">1,600 ล้าน</td>
@@ -5603,7 +5603,7 @@ class Affiliate extends Model {
                                 <td class="text-right">150 บาท/user</td>
                             </tr>
                             <tr>
-                                <td>Referral (MLM)</td>
+                                <td>Referral (Network)</td>
                                 <td class="text-right text-green-600">50 บาท/user</td>
                             </tr>
                             <tr>
@@ -5737,10 +5737,10 @@ class Affiliate extends Model {
                 <h4 class="text-xl font-bold mb-4">ทำไมเราถึงชนะคู่แข่ง?</h4>
                 <ol class="space-y-3">
                     <li><strong>1. Technology Stack:</strong> ใช้เทคโนโลยีที่ทันสมัยกว่า (AI, Blockchain Concept) - 438 Models, 141 Services</li>
-                    <li><strong>2. All-in-One Platform:</strong> ไม่ต้องใช้หลายแอป - MLM + E-Commerce + Wallet + AI รวมในที่เดียว</li>
+                    <li><strong>2. All-in-One Platform:</strong> ไม่ต้องใช้หลายแอป - สายงาน + E-Commerce + Wallet + AI รวมในที่เดียว</li>
                     <li><strong>3. Transparency:</strong> ระบบโปร่งใส ตรวจสอบได้ทุกขั้นตอน บันทึกลง Blockchain</li>
                     <li><strong>4. Low Cost:</strong> ค่าใช้จ่ายต่ำกว่า เพราะใช้ AI Automation - ลดค่า Customer Service 70%</li>
-                    <li><strong>5. Network Effect:</strong> ยิ่งมีคนใช้ ยิ่งมีค่า - MLM สร้าง Viral Growth</li>
+                    <li><strong>5. Network Effect:</strong> ยิ่งมีคนใช้ ยิ่งมีค่า - สายงานสร้าง Viral Growth</li>
                     <li><strong>6. Thai-First:</strong> พัฒนาโดยคนไทย เข้าใจตลาดไทย - เงินหมุนเวียนในประเทศ</li>
                     <li><strong>7. Carbon Credit:</strong> รายได้จาก ESG/Sustainability - ตลาด Carbon Credit โตปีละ 30%</li>
                 </ol>
@@ -6188,7 +6188,7 @@ class Affiliate extends Model {
     <h4>Quick Jump</h4>
     <ul>
         <li><a href="#introduction">บทนำ</a></li>
-        <li><a href="#mlm-system">MLM</a></li>
+        <li><a href="#mlm-system">สายงาน</a></li>
         <li><a href="#ecommerce">E-Commerce</a></li>
         <li><a href="#tpix-blockchain">TPIX</a></li>
         <li><a href="#food-passport">Food Passport</a></li>

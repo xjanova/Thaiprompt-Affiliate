@@ -35,7 +35,7 @@ class ThaipromptMlmSeeder extends Seeder
     public function run(): void
     {
         $this->command->info('');
-        $this->command->info('🚀 ThaipromptMlmSeeder - สร้างระบบ MLM');
+        $this->command->info('🚀 ThaipromptMlmSeeder - สร้างระบบสายงาน');
         $this->command->info('');
 
         // 1. ลบข้อมูล demo เก่าทั้งหมด
@@ -134,8 +134,8 @@ class ThaipromptMlmSeeder extends Seeder
                 'name' => 'Thaiprompt Plan',
                 'name_th' => 'แผน Thaiprompt',
                 'slug' => 'thaiprompt-plan',
-                'description' => 'Default Thaiprompt MLM Plan',
-                'description_th' => 'แผน MLM มาตรฐาน Thaiprompt',
+                'description' => 'Default Thaiprompt network plan',
+                'description_th' => 'แผนสายงานมาตรฐาน Thaiprompt',
                 'type' => 'hybrid',
                 'is_active' => true,
                 'is_default' => true,
@@ -424,7 +424,7 @@ class ThaipromptMlmSeeder extends Seeder
     private function showResults(): void
     {
         $this->command->info('');
-        $this->command->info('✨ สร้าง Thaiprompt MLM สำเร็จ!');
+        $this->command->info('✨ สร้างสายงาน Thaiprompt สำเร็จ!');
         $this->command->info('');
         $this->command->info('📊 สรุป:');
         $this->command->info('   • จำนวนสมาชิก: 31 คน (Thaiprompt 00-30)');

@@ -3370,14 +3370,14 @@ class MobileApiController extends Controller
                 ],
                 [
                     'id' => '3',
-                    'title' => 'MLM ทำอย่างไรให้สำเร็จ',
+                    'title' => 'ธุรกิจเครือข่ายทำอย่างไรให้สำเร็จ',
                     'thumbnail' => '👥',
                     'duration' => '3:15',
                     'reward' => 7,
                     'platform' => 'tiktok',
                     'views' => '256K',
                     'isWatched' => false,
-                    'category' => 'MLM',
+                    'category' => 'ธุรกิจเครือข่าย',
                 ],
                 [
                     'id' => '4',

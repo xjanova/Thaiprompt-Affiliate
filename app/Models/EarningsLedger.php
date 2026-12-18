@@ -251,7 +251,7 @@ class EarningsLedger extends Model
         return match ($this->earning_type) {
             self::TYPE_SELLER_SALE => 'รายได้จากการขาย',
             self::TYPE_SERVICE_PROVIDER => 'รายได้จากบริการ',
-            self::TYPE_MLM_COMMISSION => 'คอมมิชชัน MLM',
+            self::TYPE_MLM_COMMISSION => 'คอมมิชชันสายงาน',
             self::TYPE_AFFILIATE_COMMISSION => 'คอมมิชชัน Affiliate',
             self::TYPE_REFERRAL_BONUS => 'โบนัสแนะนำ',
             self::TYPE_OTHER => 'อื่นๆ',

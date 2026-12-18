@@ -319,7 +319,7 @@ class MlmMemberController extends Controller
 
         $plan = $this->defaultPlan();
         if (! $plan) {
-            return back()->withErrors(['sponsor_code' => 'ยังไม่มีแผนคอมมิชชันในระบบ — ตั้งค่า MLM ก่อนเพิ่มสมาชิก'])->withInput();
+            return back()->withErrors(['sponsor_code' => 'ยังไม่มีแผนคอมมิชชันในระบบ — ตั้งค่าสายงานก่อนเพิ่มสมาชิก'])->withInput();
         }
 
         // รวมแถวที่ถูกลบ — ผู้ใช้หนึ่งคนมีแถวสมาชิกได้แถวเดียว (จาก PR #2783)

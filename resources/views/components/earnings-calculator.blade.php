@@ -86,7 +86,7 @@ $vatEnabled = App\Models\MlmGlobalSetting::get('vat_enabled', true);
                 </template>
                 <div><strong>4. หัก Cashback:</strong> คุณจ่ายเอง เป็นค่าการตลาด</div>
                 <div><strong>5. หัก VAT:</strong> ภาษีมูลค่าเพิ่ม (คุณจ่าย)</div>
-                <div><strong>6. หัก MLM Commission:</strong> คำนวณจาก PV (คุณจ่าย)</div>
+                <div><strong>6. หักคอมมิชชั่นสายงาน:</strong> คำนวณจาก PV (คุณจ่าย)</div>
                 <div class="pt-2 border-t"><strong>= รายได้สุทธิ</strong> (โอนเข้า wallet)</div>
                 <div class="mt-4 p-3 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg">
                     <strong>💡 เคล็ดลับ:</strong> ยิ่ง Cashback & PV สูง = ลูกค้าสนใจมากขึ้น แต่กำไรคุณลด
@@ -145,9 +145,9 @@ $vatEnabled = App\Models\MlmGlobalSetting::get('vat_enabled', true);
         {{-- PV Value --}}
         <div>
             <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2 flex items-center gap-2">
-                PV (สำหรับ MLM)
+                PV (สำหรับสายงาน)
                 <i class="fas fa-info-circle text-xs text-gray-500 cursor-help"
-                   title="PV ที่ใช้คำนวณค่าคอม MLM (0=ไม่มีคอม)"></i>
+                   title="PV ที่ใช้คำนวณค่าคอมสายงาน (0=ไม่มีคอม)"></i>
             </label>
             <input type="number"
                    x-model.number="pvValue"
@@ -222,7 +222,7 @@ $vatEnabled = App\Models\MlmGlobalSetting::get('vat_enabled', true);
         <template x-if="pvValue > 0">
             <div class="flex justify-between items-center text-sm">
                 <span class="text-gray-600 dark:text-gray-400 flex items-center gap-1">
-                    คอม MLM
+                    คอมสายงาน
                     <button @click="showMlmDetail = !showMlmDetail" class="text-xs text-blue-500">
                         <i class="fas" :class="showMlmDetail ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
                     </button>

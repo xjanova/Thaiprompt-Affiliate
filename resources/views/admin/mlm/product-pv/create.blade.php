@@ -37,7 +37,7 @@
         <div class="mld-alert mld-alert--bad"><i class="fas fa-circle-exclamation"></i><div>{{ session('error') }}</div></div>
     @endif
     @unless($hasPlan)
-        <div class="mld-alert mld-alert--warn"><i class="fas fa-triangle-exclamation"></i><div>ยังไม่มีแผนคอมมิชชันในระบบ — <a class="mld-link" href="{{ route('admin.mlm.settings.index') }}">ตั้งค่า MLM</a> ก่อน</div></div>
+        <div class="mld-alert mld-alert--warn"><i class="fas fa-triangle-exclamation"></i><div>ยังไม่มีแผนคอมมิชชันในระบบ — <a class="mld-link" href="{{ route('admin.mlm.settings.index') }}">ตั้งค่าสายงาน</a> ก่อน</div></div>
     @endunless
 
     {{-- ===== ค้นหาสินค้า (ฟอร์ม GET แยก ไม่ซ้อนในฟอร์มบันทึก) ===== --}}

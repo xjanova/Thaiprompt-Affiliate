@@ -79,7 +79,7 @@
         <p>Thaiprompt ให้บริการดังต่อไปนี้:</p>
         <ul>
             <li><strong>บริการดูดวงออนไลน์</strong> — ดูดวงผ่าน Facebook Messenger ด้วยระบบ AI รองรับดวงพื้นฐาน (ฟรี) และดวงเชิงลึก (พรีเมียม)</li>
-            <li><strong>ระบบ Affiliate Marketing</strong> — สร้างรายได้จากการแนะนำผู้ใช้ใหม่เข้าสู่ระบบ ด้วยโครงสร้าง Multi-Level Marketing (MLM)</li>
+            <li><strong>ระบบ Affiliate Marketing</strong> — สร้างรายได้จากการแนะนำผู้ใช้ใหม่เข้าสู่ระบบด้วยโครงสร้างการตลาดแบบสายงาน (Network Marketing)</li>
             <li><strong>ร้านค้าออนไลน์</strong> — จำหน่ายสินค้าที่เกี่ยวข้อง</li>
             <li><strong>เนื้อหาความรู้</strong> — บทความ วิดีโอ และเนื้อหาที่เกี่ยวข้องกับโหราศาสตร์และดวงชะตา</li>
         </ul>

@@ -52,7 +52,7 @@
     {{-- หัวข้อ --}}
     <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
         <div>
-            <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · ระบบ MLM · สมาชิก</div>
+            <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · ระบบสายงาน · สมาชิก</div>
             <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">จัดการสมาชิก</h1>
         </div>
         <a href="{{ route('admin.mlm.members.create') }}" class="tp-btn tp-btn-primary">

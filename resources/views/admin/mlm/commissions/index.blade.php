@@ -1,6 +1,6 @@
 @extends('layouts.admin-v4')
 
-@section('title', 'คอมมิชชั่นค่าแนะนำ (MLM)')
+@section('title', 'คอมมิชชั่นค่าแนะนำ (สายงาน)')
 
 @php
     $c = [

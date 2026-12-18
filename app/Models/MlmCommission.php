@@ -58,7 +58,7 @@ class MlmCommission extends Model
      * รหัสเหตุผลที่จ่ายคอมไม่ได้ → ข้อความภาษาไทยสำหรับหน้าจอแอดมิน (audit F9)
      */
     public const PAYOUT_BLOCK_REASONS = [
-        'pool_insufficient' => 'กองทุน MLM มีเงินไม่พอจ่าย',
+        'pool_insufficient' => 'กองทุนสายงานมีเงินไม่พอจ่าย',
         'order_budget_exceeded' => 'เกินเงินที่ออเดอร์ต้นทางเก็บเข้ากอง (ห้ามใช้เงินกองของออเดอร์อื่น)',
         'source_order_missing' => 'ไม่พบออเดอร์ต้นทาง',
         'no_user' => 'ไม่พบผู้รับเงิน',
