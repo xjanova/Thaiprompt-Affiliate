@@ -136,6 +136,7 @@
                         <!-- Commission Settings -->
                         <div class="border-t border-gray-200 dark:border-gray-700 dark:border-gray-700 pt-6">
                             <label class="flex items-center gap-3 cursor-pointer group">
+                                <input type="hidden" name="use_global_rate" value="0">
                                 <input type="checkbox" name="use_global_rate" id="useGlobalRate"
                                        value="1" {{ old('use_global_rate', $productPv->use_global_rate) ? 'checked' : '' }}
                                        class="w-6 h-6 rounded-xl border-gray-300 dark:border-gray-600 dark:border-gray-600 text-green-600 focus:ring-green-500 dark:focus:ring-green-400"
@@ -187,6 +188,7 @@
                     <div class="space-y-4">
                         <!-- Show PV on Product Page -->
                         <div class="flex items-start gap-3 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-xl border border-blue-200 dark:border-blue-800">
+                            <input type="hidden" name="show_pv_on_product_page" value="0">
                             <input type="checkbox" name="show_pv_on_product_page" id="showPv"
                                    value="1" {{ old('show_pv_on_product_page', $productPv->show_pv_on_product_page) ? 'checked' : '' }}
                                    class="mt-1 w-5 h-5 rounded border-gray-300 dark:border-gray-600 dark:border-gray-600 text-blue-600 focus:ring-blue-500 dark:focus:ring-blue-400">
@@ -203,6 +205,7 @@
 
                         <!-- Show Commission Preview -->
                         <div class="flex items-start gap-3 p-4 bg-green-50 dark:bg-green-900/20 rounded-xl border border-green-200 dark:border-green-800">
+                            <input type="hidden" name="show_commission_preview" value="0">
                             <input type="checkbox" name="show_commission_preview" id="showCommission"
                                    value="1" {{ old('show_commission_preview', $productPv->show_commission_preview) ? 'checked' : '' }}
                                    class="mt-1 w-5 h-5 rounded border-gray-300 dark:border-gray-600 dark:border-gray-600 text-green-600 focus:ring-green-500 dark:focus:ring-green-400">

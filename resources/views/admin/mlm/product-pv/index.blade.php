@@ -182,9 +182,11 @@
                                 <i class="fas fa-gem text-xs"></i>
                                 {{ number_format($productPv->pv_value, 2) }} PV
                             </div>
+                            @if(($productPv->product?->price ?? 0) > 0)
                             <div class="text-xs text-gray-500 dark:text-gray-400">
                                 {{ number_format(($productPv->pv_value / $productPv->product->price) * 100, 1) }}% ของราคา
                             </div>
+                            @endif
                         </td>
 
                         {{-- Commission Rate --}}

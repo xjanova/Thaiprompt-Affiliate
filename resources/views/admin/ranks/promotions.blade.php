@@ -41,7 +41,7 @@
                 <div>
                     <p class="text-sm text-gray-600 dark:text-gray-400 dark:text-gray-400">รออนุมัติ</p>
                     <p class="text-2xl font-bold text-yellow-600 dark:text-yellow-400 mt-1">
-                        {{ $promotions->where('status', 'pending')->count() }}
+                        {{ number_format($statusCounts['pending'] ?? 0) }}
                     </p>
                 </div>
                 <div class="w-12 h-12 bg-gradient-to-r from-yellow-100 to-orange-100 dark:from-yellow-900 dark:to-orange-900 rounded-xl flex items-center justify-center">
@@ -55,7 +55,7 @@
                 <div>
                     <p class="text-sm text-gray-600 dark:text-gray-400 dark:text-gray-400">อนุมัติแล้ว</p>
                     <p class="text-2xl font-bold text-green-600 dark:text-green-400 mt-1">
-                        {{ $promotions->where('status', 'approved')->count() }}
+                        {{ number_format($statusCounts['approved'] ?? 0) }}
                     </p>
                 </div>
                 <div class="w-12 h-12 bg-gradient-to-r from-green-100 to-emerald-100 dark:from-green-900 dark:to-emerald-900 rounded-xl flex items-center justify-center">
@@ -69,7 +69,7 @@
                 <div>
                     <p class="text-sm text-gray-600 dark:text-gray-400 dark:text-gray-400">ปฏิเสธ</p>
                     <p class="text-2xl font-bold text-red-600 dark:text-red-400 mt-1">
-                        {{ $promotions->where('status', 'rejected')->count() }}
+                        {{ number_format($statusCounts['rejected'] ?? 0) }}
                     </p>
                 </div>
                 <div class="w-12 h-12 bg-gradient-to-r from-red-100 to-pink-100 dark:from-red-900 dark:to-pink-900 rounded-xl flex items-center justify-center">

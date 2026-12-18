@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 
 class RankPromotion extends Model
 {
@@ -120,71 +121,86 @@ class RankPromotion extends Model
     }
 
     /**
-     * Approve this promotion
+     * อนุมัติการเลื่อนยศ
+     *
+     * - ทำในทรานแซกชันเดียว ล็อกแถวตามคีย์หลัก แล้วเช็คสถานะใหม่หลังล็อก
+     *   (กดซ้ำ / อนุมัติแถวที่ปฏิเสธไปแล้ว / อนุมัติพร้อมกันสองคน = ไม่มีผล)
+     * - ยศปัจจุบันของผู้ใช้ต้องยังเป็น from_rank_id อยู่ ไม่งั้นการอนุมัติคำขอเก่า
+     *   จะดึงยศผู้ใช้ย้อนลงไป
+     * - ยศเก็บที่ users.current_rank_id ที่เดียว (ตาราง mlm_members ไม่มีคอลัมน์ rank_id
+     *   โค้ดเดิมเขียนลงคอลัมน์นั้นจน SQL error หลังบันทึกแถวไปครึ่งหนึ่ง)
      */
     public function approve(User $admin, ?string $notes = null): bool
     {
-        $this->status = 'approved';
-        $this->approved_by = $admin->id;
-        $this->approved_at = now();
-        $this->approval_notes = $notes;
-
-        if ($this->save()) {
-            // Update user's rank
-            $this->user->current_rank_id = $this->to_rank_id;
-            $this->user->rank_updated_at = now();
-            $this->user->save();
-
-            // Update MLM member's rank (if exists)
-            $mlmMember = $this->user->mlmMembers()->first();
-            if ($mlmMember) {
-                $mlmMember->rank_id = $this->to_rank_id;
-                $mlmMember->save();
+        return DB::transaction(function () use ($admin, $notes) {
+            $locked = static::whereKey($this->getKey())->lockForUpdate()->first();
+            if (! $locked || $locked->status !== 'pending') {
+                return false;
             }
 
-            return true;
-        }
+            $user = User::whereKey($locked->user_id)->lockForUpdate()->first();
+            if (! $user || (int) $user->current_rank_id !== (int) $locked->from_rank_id) {
+                return false;
+            }
 
-        return false;
+            $locked->forceFill([
+                'status' => 'approved',
+                'approved_by' => $admin->id,
+                'approved_at' => now(),
+                'approval_notes' => $notes,
+            ])->save();
+
+            $user->forceFill([
+                'current_rank_id' => $locked->to_rank_id,
+                'rank_updated_at' => now(),
+            ])->save();
+
+            $this->setRawAttributes($locked->getAttributes(), true);
+
+            return true;
+        });
     }
 
     /**
-     * Reject this promotion
+     * ปฏิเสธการเลื่อนยศ — ได้เฉพาะคำขอที่ยังรออยู่
      */
     public function reject(?string $reason = null): bool
     {
-        $this->status = 'rejected';
-        $this->rejection_reason = $reason;
-        $this->rejected_at = now();
+        $changed = static::whereKey($this->getKey())
+            ->where('status', 'pending')
+            ->update([
+                'status' => 'rejected',
+                'rejection_reason' => $reason,
+                'rejected_at' => now(),
+                'updated_at' => now(),
+            ]);
 
-        return $this->save();
+        if ($changed) {
+            $this->refresh();
+        }
+
+        return $changed > 0;
     }
 
     /**
-     * Activate this promotion
+     * เปิดใช้ยศทันที (ใช้โดย RankingService ตอนเลื่อนอัตโนมัติ / ซื้อยศ)
+     * ยศเก็บที่ users.current_rank_id ที่เดียว
      */
     public function activate(): bool
     {
         $this->status = 'active';
         $this->activated_at = now();
 
-        if ($this->save()) {
-            // Update user's rank
-            $this->user->current_rank_id = $this->to_rank_id;
-            $this->user->rank_updated_at = now();
-            $this->user->save();
-
-            // Update MLM member's rank (if exists)
-            $mlmMember = $this->user->mlmMembers()->first();
-            if ($mlmMember) {
-                $mlmMember->rank_id = $this->to_rank_id;
-                $mlmMember->save();
-            }
-
-            return true;
+        if (! $this->save()) {
+            return false;
         }
 
-        return false;
+        $this->user->forceFill([
+            'current_rank_id' => $this->to_rank_id,
+            'rank_updated_at' => now(),
+        ])->save();
+
+        return true;
     }
 
     /**
