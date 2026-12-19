@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Storage;
  * รองรับ 2 โหมด: config mode (auto-generate) + custom mode (อัปโหลดเอง)
  *
  * Layout 6 ปุ่ม (2500x1686):
- * 🛒 ตลาดสด | 🤖 AI Bots | 💰 MLM
+ * 🛒 ตลาดสด | 🤖 AI Bots | 💰 สายงาน
  * 🔮 ดูดวง   | 📊 แดชบอร์ด | ℹ️ ช่วยเหลือ
  */
 class ThaipromptRichMenuService
@@ -383,6 +383,9 @@ class ThaipromptRichMenuService
             resource_path('fonts/Kanit-SemiBold.ttf'),
             resource_path('fonts/Kanit-Bold.ttf'),
             resource_path('fonts/NotoSansThai-SemiBold.ttf'),
+            // 🐛 (2026-12-19) ฟอนต์ที่อยู่ใน repo จริงมีแค่ NotoSansThai-Bold — เดิมไม่อยู่ในรายการ
+            //    เลยตกไปใช้ DejaVuSans ที่ไม่มีตัวไทย → ปุ่มภาษาไทยบนเมนู LINE เป็นกล่องสี่เหลี่ยม
+            resource_path('fonts/NotoSansThai-Bold.ttf'),
             public_path('fonts/Kanit-SemiBold.ttf'),
         ];
 
