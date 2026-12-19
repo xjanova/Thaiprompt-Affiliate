@@ -235,9 +235,10 @@ class RiderAccountService
             (int) $rider->user_id,
             'rider_account',
             'ส่งใบสมัครไรเดอร์แล้ว',
-            $missing === []
+            ($missing === []
                 ? 'ทีมงานกำลังตรวจสอบใบสมัครของคุณ จะแจ้งผลให้ทราบโดยเร็ว'
-                : 'กรุณาอัปโหลดเอกสารให้ครบ ('.$this->documentLabels($missing).') เพื่อให้ทีมงานตรวจสอบได้',
+                : 'กรุณาอัปโหลดเอกสารให้ครบ ('.$this->documentLabels($missing).') เพื่อให้ทีมงานตรวจสอบได้')
+                .(isset($this->approvalBlockers($rider)['KYC_REQUIRED']) ? ' และยืนยันตัวตน (eKYC) ให้เรียบร้อยก่อนอนุมัติ' : ''),
             ['type' => 'rider_account', 'event' => 'application_'.$outcome, 'screen' => 'rider'],
         );
 
@@ -305,6 +306,30 @@ class RiderAccountService
     public function documentsComplete(Rider $rider): bool
     {
         return $this->missingDocuments($rider) === [];
+    }
+
+    /**
+     * 🛵 (เจ้าของตัดสิน 2026-12-19 ข้อ 9) เงื่อนไขอนุมัติไรเดอร์นอกจากเอกสาร: ผ่าน eKYC + ยินยอม PDPA
+     *
+     * ผู้สมัครจากแอปรุ่นเก่า (ไม่ได้ส่ง pdpa_consent) → ส่งใบสมัครอีกครั้งจากหน้าเว็บหรือแอปรุ่นใหม่เพื่อติ๊กยินยอม
+     *
+     * @return array<string, string> รหัส => ข้อความ (ว่าง = อนุมัติได้)
+     */
+    public function approvalBlockers(Rider $rider): array
+    {
+        $blockers = [];
+
+        $user = User::withTrashed()->find($rider->user_id);
+        if (! $user || ! $user->isKycVerified()) {
+            $blockers['KYC_REQUIRED'] = 'ผู้สมัครยังไม่ผ่านการยืนยันตัวตน (eKYC)';
+        }
+
+        if (Schema::hasColumn('riders', 'pdpa_consent_at')
+            && Rider::withTrashed()->whereKey($rider->id)->value('pdpa_consent_at') === null) {
+            $blockers['PDPA_REQUIRED'] = 'ผู้สมัครยังไม่ได้ยินยอม PDPA (ให้ส่งใบสมัครอีกครั้งจากหน้าเว็บหรือแอปรุ่นใหม่)';
+        }
+
+        return $blockers;
     }
 
     /**

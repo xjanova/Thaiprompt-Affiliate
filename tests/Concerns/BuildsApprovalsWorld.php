@@ -50,6 +50,8 @@ trait BuildsApprovalsWorld
     protected function makeRiderApplicant(array $attrs = [], bool $withDocuments = true): Rider
     {
         $user = User::factory()->create(['role' => 'user']);
+        // 🛵 (2026-12-19 ข้อ 9) อนุมัติได้ต้องผ่าน eKYC + ยินยอม PDPA — ผู้สมัครตัวอย่างผ่านทั้งสองอย่าง
+        $user->forceFill(['kyc_status' => 'approved', 'kyc_verified_at' => now()])->save();
 
         // riders_id_card_number_active_unique: เลขบัตรซ้ำกันไม่ได้ → คนแรกใช้เลขตัวอย่าง คนถัดไปได้เลขจาก user id
         $idCard = Rider::where('id_card_number', '1234567890121')->exists()
@@ -68,6 +70,7 @@ trait BuildsApprovalsWorld
             'vehicle_type' => 'motorcycle',
             'vehicle_plate' => '1กข 1234',
             'province' => 'กรุงเทพมหานคร',
+            'pdpa_consent_at' => now(),
         ], $attrs))->save();
 
         if ($withDocuments) {

@@ -233,6 +233,7 @@ class RiderController extends Controller
         }
 
         $missing = $this->accounts->missingDocuments($rider);
+        $approvalBlockers = in_array($rider->status, ['pending', 'rejected', 'inactive'], true) ? $this->accounts->approvalBlockers($rider) : [];
 
         return view('admin.riders.show', [
             'rider' => $rider,
@@ -242,7 +243,8 @@ class RiderController extends Controller
             'documents' => $this->accounts->documentList($rider, fn (Rider $r, string $t) => route('admin.riders.document', [$r, $t])),
             'missingDocuments' => $missing,
             'missingDocumentLabels' => $this->accounts->documentLabels($missing),
-            'canApprove' => in_array($rider->status, ['pending', 'rejected', 'inactive'], true) && $missing === [],
+            'canApprove' => in_array($rider->status, ['pending', 'rejected', 'inactive'], true) && $missing === [] && $approvalBlockers === [],
+            'approvalBlockers' => $approvalBlockers,
             'documentsChangedAt' => $this->accounts->documentsChangedAt($rider),
             'activeJob' => $rider->activeJob(),
             'walletBalance' => $rider->walletBalance(),
@@ -304,6 +306,19 @@ class RiderController extends Controller
                 422,
                 'DOCUMENTS_INCOMPLETE',
                 ['missing' => $missing]
+            );
+        }
+
+        // 🛵 (2026-12-19 ข้อ 9) ต้องผ่าน eKYC + ยินยอม PDPA ก่อนอนุมัติ
+        $blockers = $this->accounts->approvalBlockers($rider);
+        if ($blockers !== []) {
+            return $this->respond(
+                $request,
+                false,
+                'อนุมัติไม่ได้: '.implode(' · ', $blockers),
+                422,
+                (string) array_key_first($blockers),
+                ['blockers' => array_keys($blockers)]
             );
         }
 
