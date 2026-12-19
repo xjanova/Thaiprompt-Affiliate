@@ -262,13 +262,18 @@ class MlmMember extends Model
         return $this->status !== 'suspended';
     }
 
+    /** คำนำหน้ารหัสสมาชิกใหม่ (ข้อ 14 เจ้าของตัดสิน 2026-12-19: "TP" แทน "MLM") */
+    public const NEW_MEMBER_CODE_PREFIX = 'TP';
+
     /**
-     * Generate unique member code
+     * สร้างรหัสสมาชิกใหม่ที่ไม่ซ้ำ — "TP" + hex 8 ตัว (เช่น TP3FA9C21B)
+     *
+     * รหัสเก่า "MLM…" ยังใช้ได้ตามเดิมทุกช่องทาง (ค้นตรงตัว + รหัสแบบตัดคำนำหน้าที่แอปแสดง — ReferralShareService)
      */
     public static function generateMemberCode(): string
     {
         do {
-            $code = 'MLM'.strtoupper(substr(md5(uniqid(rand(), true)), 0, 8));
+            $code = self::NEW_MEMBER_CODE_PREFIX.strtoupper(substr(md5(uniqid(rand(), true)), 0, 8));
         } while (self::where('member_code', $code)->exists());
 
         return $code;

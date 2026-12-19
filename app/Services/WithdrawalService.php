@@ -44,17 +44,13 @@ class WithdrawalService
     }
 
     /**
-     * ตรวจว่า user ผ่าน KYC แล้วหรือยัง (Super Admin bypass)
+     * ตรวจว่า user ผ่าน KYC แล้วหรือยัง — ทุกบัญชีรวมแอดมิน
      *
      * เรียกก่อนสร้าง withdrawal request — ป้องกันฟอกเงิน + กฎการเงิน
+     * ข้อ 13 (เจ้าของตัดสิน 2026-12-19): แอดมิน/ซูเปอร์แอดมินต้องผ่าน KYC ก่อนถอนเหมือนสมาชิก (เดิมข้ามได้)
      */
     protected function isKycVerified(User $user): bool
     {
-        // Admin/Super Admin ข้ามการตรวจ KYC
-        if ($user->is_super_admin || in_array($user->role, ['admin', 'super_admin'], true)) {
-            return true;
-        }
-
         return $user->isKycVerified();
     }
 
@@ -79,7 +75,7 @@ class WithdrawalService
 
         // ✅ KYC requirement (2026-04-27)
         // ทุก user ต้องผ่าน KYC ก่อนถอน — ป้องกันฟอกเงิน + กฎการเงิน
-        // (Super Admin/Admin ข้ามได้)
+        // (2026-12-19 ข้อ 13: แอดมิน/ซูเปอร์แอดมินด้วย — ไม่มีข้อยกเว้นแล้ว)
         if (! $this->isKycVerified($user)) {
             throw new Exception(
                 'กรุณายืนยันตัวตน (KYC) ก่อนถอนเงิน — '
@@ -264,16 +260,20 @@ class WithdrawalService
      */
     public function rejectWithdrawal(WithdrawalRequest $request, User $admin, string $reason): void
     {
-        if (! $request->isPending() && ! $request->isProcessing()) {
+        // ข้อ 13 (เจ้าของตัดสิน 2026-12-19): คำขอที่อนุมัติแล้วแต่โอนไม่สำเร็จ (บัญชีผิด/ธนาคารตีกลับ) → ตีกลับได้ เงินคืนกระเป๋า
+        //    เดิมปฏิเสธได้เฉพาะ pending/processing — อนุมัติแล้วไม่มีทางคืนเงินนอกจากแก้ฐานข้อมูลเอง
+        if (! $request->isPending() && ! $request->isProcessing() && ! $request->isApproved()) {
             throw new Exception('คำขอถอนเงินนี้ไม่สามารถปฏิเสธได้');
         }
 
         DB::transaction(function () use ($request, $admin, $reason) {
             // 🔒 (2026-09-25) lock + ตรวจสถานะซ้ำ — กดปฏิเสธซ้ำ/พร้อมกันต้องคืนเงินครั้งเดียว
+            //    (completed = โอนสำเร็จแล้ว ห้ามตีกลับ · rejected/cancelled = คืนเงินไปแล้ว)
             $locked = WithdrawalRequest::whereKey($request->id)->lockForUpdate()->first();
-            if (! $locked || (! $locked->isPending() && ! $locked->isProcessing())) {
+            if (! $locked || (! $locked->isPending() && ! $locked->isProcessing() && ! $locked->isApproved())) {
                 throw new Exception('คำขอถอนเงินนี้ไม่สามารถปฏิเสธได้');
             }
+            $wasApproved = $locked->isApproved();
             $request->setRawAttributes($locked->getAttributes(), true);
 
             $request->update([
@@ -289,7 +289,9 @@ class WithdrawalService
             $this->walletService->deposit(
                 $request->wallet,
                 $request->amount,
-                "คืนเงินจากคำขอถอนเงินที่ถูกปฏิเสธ #{$request->request_id}",
+                $wasApproved
+                    ? "คืนเงินจากคำขอถอนเงินที่โอนไม่สำเร็จ #{$request->request_id}"
+                    : "คืนเงินจากคำขอถอนเงินที่ถูกปฏิเสธ #{$request->request_id}",
                 'withdrawal_refund',
                 $request->id,
                 type: 'refund',

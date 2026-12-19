@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\MlmGlobalSetting;
 use App\Models\MlmMember;
 use App\Models\MlmTeamTransferRequest;
 use App\Models\User;
@@ -22,6 +23,12 @@ use Illuminate\Support\Facades\Notification;
  */
 class MlmTeamTransferService
 {
+    /** ค่าตั้ง (mlm_global_settings): ค่าธรรมเนียมย้ายทีม (บาท) — ข้อ 13 เจ้าของตัดสิน 2026-12-19 */
+    public const SETTING_TRANSFER_FEE = 'team_transfer_fee';
+
+    /** ค่าเริ่มต้นเมื่อยังไม่ได้ตั้ง (เท่าค่าตายตัวเดิม) */
+    public const DEFAULT_TRANSFER_FEE = 100.0;
+
     protected NotificationService $notificationService;
 
     protected LineService $lineService;
@@ -35,6 +42,16 @@ class MlmTeamTransferService
     ) {
         $this->notificationService = $notificationService;
         $this->lineService = $lineService;
+    }
+
+    /**
+     * ค่าธรรมเนียมย้ายทีมตอนนี้ (บาท) — แอดมินตั้งที่หน้าตั้งค่าสายงาน · ค่าผิดรูป = ค่าเริ่มต้น
+     */
+    public static function transferFee(): float
+    {
+        $value = MlmGlobalSetting::get(self::SETTING_TRANSFER_FEE, self::DEFAULT_TRANSFER_FEE);
+
+        return is_numeric($value) ? round(max(0.0, (float) $value), 2) : self::DEFAULT_TRANSFER_FEE;
     }
 
     /**
@@ -66,7 +83,8 @@ class MlmTeamTransferService
                 'new_binary_parent_id' => $data['new_binary_parent_id'] ?? null,
                 'new_binary_position' => $data['new_binary_position'] ?? null,
                 'status' => MlmTeamTransferRequest::STATUS_PENDING,
-                'transfer_fee' => $data['transfer_fee'] ?? 100.00,
+                // ข้อ 13 (เจ้าของตัดสิน 2026-12-19): ค่าธรรมเนียมย้ายทีมตั้งได้ในหลังบ้าน (เดิม 100 บาทตายตัว)
+                'transfer_fee' => $data['transfer_fee'] ?? self::transferFee(),
                 'reason' => $data['reason'] ?? null,
                 'notes' => $data['notes'] ?? null,
             ]);
