@@ -21,6 +21,8 @@
     $sellerId = (int) $shopCart['seller_id'];
     $sInfo = $shopCart['seller'] ?? [];
     $subtotal = (float) $shopCart['subtotal'];
+    // รับเองที่ร้าน = ราคาร้าน (ไม่มี GP) · ส่งไรเดอร์ = ราคาออนไลน์ · ตลาดสดไม่มี VAT
+    $pickupSubtotal = (float) ($shopCart['pickup_subtotal'] ?? $subtotal);
     $canCheckout = (bool) $shopCart['can_checkout'];
     $walletOn = in_array('wallet', $paymentMethods, true);
     // 🪙 เหรียญ TPIX: เปิดรับ + รู้ราคา + เปิดกระเป๋าเงิน (เหรียญเข้ากระเป๋าก่อนแล้วจ่ายด้วยเส้นกระเป๋าเงิน) — เซิร์ฟเวอร์ตรวจเพดานซ้ำเสมอ
@@ -45,6 +47,7 @@
     $coCfg = [
         'sellerId' => $sellerId,
         'subtotal' => round($subtotal, 2),
+        'pickupSubtotal' => round($pickupSubtotal, 2),
         'delivery' => $defaultDelivery,
         'payment' => $defaultPay,
         'riderEnabled' => (bool) $riderEnabled,
@@ -271,7 +274,8 @@
                             @endforeach
                         </div>
                         <div>
-                            <div class="ts-kv"><span>ยอดสินค้า</span><b>฿{{ $ui::money($subtotal) }}</b></div>
+                            <div class="ts-kv"><span>ยอดสินค้า</span><b>฿<span x-text="money(itemsTotal)">{{ $ui::money($defaultDelivery === 'pickup' ? $pickupSubtotal : $subtotal) }}</span></b></div>
+                            <p class="ts-help" style="margin:0;" x-show="delivery === 'pickup' && itemsTotal < cfgSubtotal" x-cloak>รับเองที่ร้านจ่ายราคาหน้าร้าน ถูกกว่าสั่งส่ง</p>
                             <div class="ts-kv"><span>ค่าส่ง</span><b x-text="delivery === 'pickup' ? 'ฟรี (รับเอง)' : (quote && quote.available ? '฿' + money(quote.fee ?? quote.total_fee) : 'รอปักหมุด')">ฟรี (รับเอง)</b></div>
                         </div>
                         <div class="sf-total"><span class="ts-muted">ยอดที่ต้องจ่าย</span><span class="tp-num">฿<span x-text="money(grandTotal)">{{ $ui::money($subtotal) }}</span></span></div>
@@ -329,7 +333,10 @@
             },
 
             get deliveryFee() { return this.delivery === 'rider' && this.quote && this.quote.available ? Number(this.quote.fee ?? this.quote.total_fee) : 0; },
-            get grandTotal() { return Math.round((cfg.subtotal + this.deliveryFee) * 100) / 100; },
+            // ยอดสินค้าตามวิธีรับ: รับเอง = ราคาร้าน · ส่งไรเดอร์ = ราคาออนไลน์ (เซิร์ฟเวอร์คำนวณซ้ำตอนสั่งจริง)
+            cfgSubtotal: cfg.subtotal,
+            get itemsTotal() { return this.delivery === 'pickup' ? (cfg.pickupSubtotal ?? cfg.subtotal) : cfg.subtotal; },
+            get grandTotal() { return Math.round((this.itemsTotal + this.deliveryFee) * 100) / 100; },
             get walletShort() { return this.payment === 'wallet' && this.walletBalance < this.grandTotal; },
             // 🪙 ยอดเหรียญโดยประมาณ (ยอดจริงออกโดยเซิร์ฟเวอร์ตอนกดยืนยัน)
             get tpixEstimateText() {

@@ -67,11 +67,13 @@
                 <div style="display:flex; align-items:center; gap:10px;"><span style="width:12px; height:12px; border-radius:4px; background:var(--w-ok);"></span><span style="flex:1;">ร้านได้รับ</span><b class="tp-num">฿{{ number_format($sellerNet, 2) }}</b></div>
                 <div class="tp-divider"></div>
                 <div style="font-size:12px; color:var(--ink2); line-height:1.6;">
-                    ตลาดสด: ร้านได้ = ยอดขาย − ค่า GP (ไม่มี VAT/ค่าแนะนำหักจากร้าน) · แคชแบ็คตามโปรแพลตฟอร์มออกจากกระเป๋าแพลตฟอร์ม
-                    · ออเดอร์เก็บเงินปลายทาง ร้านรับเงินสดเอง ค่า GP จึงตั้งเป็นยอดค้างแล้วหักจากวอลเลตร้านภายหลัง
+                    ตลาดสด: ร้านตั้ง "ราคาร้าน" · ส่งไรเดอร์ = ราคาร้าน + GP (GP บวกบนราคาที่ลูกค้าเห็น ร้านได้ราคาร้านเต็ม) · รับเองที่ร้านไม่มี GP
+                    · ไม่มี VAT ทุกช่องทาง (ไม่บวกผู้ซื้อ ไม่หักร้าน) · ไม่มีค่าแนะนำหักจากร้าน · แคชแบ็คตามโปรแพลตฟอร์มออกจากกระเป๋าแพลตฟอร์ม
+                    · ออเดอร์เก็บเงินปลายทางเดิม ร้านรับเงินสดเอง ค่า GP จึงตั้งเป็นยอดค้างแล้วหักจากวอลเลตร้านภายหลัง
                 </div>
             </div>
         </div>
+        @include('admin.fresh-market.partials.channel-pricing-example', ['exampleGpRate' => $currentGpRate])
     </div>
 
     {{-- ===== ออเดอร์สำเร็จล่าสุด ===== --}}

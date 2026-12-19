@@ -3,7 +3,7 @@
  | ใช้: @include('taladsod.partials.listing-form', ['mode' => 'create'|'edit', 'listing' => ?FreshMarketListing, 'categories', 'maxCashbackPercent', 'gpRate', 'gpFree', 'optionGroups' => array])
  |
  | ฟิลด์ (ตรงกับ HomeController@storeListing / @updateListing):
- |   title*, description, category_id*, price*, compare_at_price, unit*, track_stock (0|1), quantity_available (บังคับเมื่อตัดสต็อก),
+ |   title*, description, category_id*, price* (= ราคาร้าน → store_price · ราคาออนไลน์ระบบบวก GP เอง), compare_at_price (ราคาร้านก่อนลด), unit*, track_stock (0|1), quantity_available (บังคับเมื่อตัดสต็อก),
  |   is_organic (0|1), freshness_level, cashback_percentage (≤ max), images[] (≤ 5 รูป)
  |   แก้ไขเพิ่ม: is_available (0|1), remove_images[], main_image, option_groups_present=1
  |   กลุ่มตัวเลือก: option_groups[k][id?|name|selection_type|is_required|min_select|max_select|options[j][id?|name|price_delta|is_available|image]]
@@ -62,8 +62,11 @@
         ? collect(is_array($lf->images) ? $lf->images : [])->prepend($lf->main_image_url)->filter(fn ($u) => is_string($u) && $u !== '')->unique()->values()->all()
         : [];
 
+    // 🏪 ช่องราคา = ราคาร้าน (store_price) — ราคาออนไลน์ระบบบวก GP ให้เอง (ข้อมูลเก่าที่ยังไม่มี store_price = price)
+    $lfStorePrice = $lf ? app(\App\Services\Pricing\PricingEngine::class)->storePriceOf($lf) : null;
+
     $formCfg = [
-        'price' => (float) old('price', $lf->price ?? 0) ?: null,
+        'price' => (float) old('price', $lfStorePrice ?? 0) ?: null,
         'gpRate' => (float) $gpRate,
         'trackStock' => filter_var(old('track_stock', $lf ? ($lf->tracksStock() ? '1' : '0') : '0'), FILTER_VALIDATE_BOOLEAN),
         'groups' => $editorGroups,
@@ -133,8 +136,9 @@
         <div class="nvm-form">
             <div class="nvm-td-cols">
                 <div class="nvm-field">
-                    <label class="nvm-label" for="lf-price">ราคาขาย (บาท) <em>*</em></label>
-                    <input id="lf-price" type="number" name="price" class="nvm-input @error('price') is-bad @enderror" required min="1" max="1000000" step="0.01" inputmode="decimal" x-model.number="price" value="{{ old('price', $lf->price ?? '') }}">
+                    <label class="nvm-label" for="lf-price">ราคาร้าน (บาท) <em>*</em></label>
+                    <input id="lf-price" type="number" name="price" class="nvm-input @error('price') is-bad @enderror" required min="1" max="1000000" step="0.01" inputmode="decimal" x-model.number="price" value="{{ old('price', $lfStorePrice ?? '') }}" aria-describedby="lf-price-help">
+                    <span class="nvm-help" id="lf-price-help">ราคาที่ลูกค้ารับเองที่ร้าน — ร้านได้ราคานี้เต็มทุกช่องทาง</span>
                     @error('price')<span class="nvm-err">{{ $message }}</span>@enderror
                 </div>
                 <div class="nvm-field">
@@ -154,14 +158,33 @@
                 </div>
             </div>
 
-            {{-- ราคา − GP = รับจริง --}}
-            <div class="nvm-td-calc" x-show="price > 0" @if(! $formCfg['price']) x-cloak @endif>
-                ราคา ฿<b x-text="money(price)"></b> − GP {{ rtrim(rtrim(number_format((float) $gpRate, 2), '0'), '.') }}% (฿<span x-text="money(gpAmount)"></span>)
-                = <b>ร้านรับจริง ฿<span x-text="money(net)"></span></b> ต่อ{{ $lf->unit ?? 'ชิ้น' }}
-                @if($gpFree)
-                    <span class="nvm-chip nvm-chip--ok"><svg class="nvm-ico"><use href="#nvm-i-gift"/></svg>ฟรี GP ช่วงเปิดตัว</span>
-                @endif
-                <small>ราคาตัวเลือก (เช่น +฿20 กุ้ง) คิด GP อัตราเดียวกัน · ค่าส่งลูกค้าจ่ายให้ไรเดอร์ ไม่หักจากร้าน</small>
+            {{-- ร้านได้จริงแต่ละช่องทาง (สูตรเดียวกับ PricingEngine::channelPreview — ตลาดสดไม่มี VAT) --}}
+            <div class="nvm-td-calc" x-show="price > 0" @if(! $formCfg['price']) x-cloak @endif aria-live="polite">
+                <div class="flex flex-wrap items-center gap-2 mb-2">
+                    <b>ลูกค้าจ่ายเท่าไร · ร้านได้เท่าไร</b>
+                    @if($gpFree)
+                        <span class="nvm-chip nvm-chip--ok"><svg class="nvm-ico"><use href="#nvm-i-gift"/></svg>ฟรี GP ช่วงเปิดตัว</span>
+                    @endif
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white/70 dark:bg-gray-800/70 p-3">
+                        <div class="text-sm font-semibold text-gray-900 dark:text-gray-100">สั่งออนไลน์ (ส่งไรเดอร์)</div>
+                        <dl class="mt-1 text-sm text-gray-600 dark:text-gray-300 space-y-0.5">
+                            <div class="flex justify-between gap-2"><dt>ลูกค้าเห็นและจ่าย</dt><dd class="tabular-nums">฿<span x-text="money(onlinePrice)"></span></dd></div>
+                            <div class="flex justify-between gap-2"><dt>GP {{ rtrim(rtrim(number_format((float) $gpRate, 2), '0'), '.') }}% (บวกเพิ่มบนราคาร้าน)</dt><dd class="tabular-nums">฿<span x-text="money(gpAmount)"></span></dd></div>
+                            <div class="flex justify-between gap-2 font-semibold text-emerald-700 dark:text-emerald-400"><dt>ร้านได้จริง</dt><dd class="tabular-nums">฿<span x-text="money(net)"></span></dd></div>
+                        </dl>
+                    </div>
+                    <div class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white/70 dark:bg-gray-800/70 p-3">
+                        <div class="text-sm font-semibold text-gray-900 dark:text-gray-100">รับเองที่ร้าน / ขายหน้าร้าน</div>
+                        <dl class="mt-1 text-sm text-gray-600 dark:text-gray-300 space-y-0.5">
+                            <div class="flex justify-between gap-2"><dt>ลูกค้าจ่าย (ราคาร้าน)</dt><dd class="tabular-nums">฿<span x-text="money(price)"></span></dd></div>
+                            <div class="flex justify-between gap-2"><dt>GP</dt><dd class="tabular-nums">ไม่มี</dd></div>
+                            <div class="flex justify-between gap-2 font-semibold text-emerald-700 dark:text-emerald-400"><dt>ร้านได้จริง</dt><dd class="tabular-nums">฿<span x-text="money(price)"></span></dd></div>
+                        </dl>
+                    </div>
+                </div>
+                <small>ราคาต่อ{{ $lf->unit ?? 'ชิ้น' }} · ตลาดสดไม่มี VAT ทุกช่องทาง (ไม่บวกลูกค้า ไม่หักร้าน) · ราคาตัวเลือก (เช่น +฿20 กุ้ง) เป็นราคาร้านเหมือนกัน สั่งออนไลน์บวก GP อัตราเดียวกัน · ค่าส่งลูกค้าจ่ายให้ไรเดอร์ ไม่หักจากร้าน</small>
             </div>
 
             <div class="nvm-opts nvm-opts--2" role="radiogroup" aria-label="วิธีนับจำนวนสินค้า">
@@ -366,8 +389,10 @@
             newPreviews: [], imageError: '',
 
             money(n) { return window.ts.money(n || 0); },
-            get gpAmount() { return Math.round((Number(this.price) || 0) * this.gpRate) / 100; },
-            get net() { return Math.round(((Number(this.price) || 0) - this.gpAmount) * 100) / 100; },
+            // ราคาออนไลน์ = ราคาร้าน × (1 + GP%) ปัดสตางค์ (ตรงกับ PricingEngine::onlinePrice) · ร้านได้ราคาร้านเต็ม
+            get onlinePrice() { return Math.round((Number(this.price) || 0) * (100 + this.gpRate)) / 100; },
+            get gpAmount() { return Math.round((this.onlinePrice - (Number(this.price) || 0)) * 100) / 100; },
+            get net() { return Math.round((Number(this.price) || 0) * 100) / 100; },
             get slotsLeft() { return Math.max(0, cfg.maxImages - (this.currentImages.length - this.removed.length)); },
 
             toggleRemove(img) {
