@@ -186,6 +186,8 @@ class LiveCommentService
             'name' => $name !== '' ? mb_substr($name, 0, 30) : 'ผู้ชม',
             'body' => (string) $comment->body,
             'is_seller' => (bool) $comment->is_seller,
+            // 🎁 บรรทัดของขวัญ (null = คอมเมนต์ปกติ) — หน้าดูเล่นแอนิเมชันเมื่อเจอบรรทัดใหม่ที่มีค่านี้
+            'gift' => $comment->gift ?: null,
             'created_at' => $comment->created_at?->toIso8601String(),
         ];
     }

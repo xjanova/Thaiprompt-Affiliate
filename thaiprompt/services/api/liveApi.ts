@@ -13,6 +13,7 @@
  */
 
 import { apiGet, apiPost, num, type ApiResult } from './client';
+import { normalizeLiveCommentGift, type LiveCommentGift } from './giftsApi';
 
 /** สถานะไลฟ์จาก server */
 export type LiveStatus = 'scheduled' | 'live' | 'ended' | 'cancelled' | string;
@@ -95,6 +96,8 @@ export interface LiveComment {
   body: string;
   is_seller: boolean;
   created_at: string | null;
+  /** คอมเมนต์นี้คือการส่งของขวัญ (null = คอมเมนต์ธรรมดา) */
+  gift: LiveCommentGift | null;
 }
 
 export interface LiveDetail {
@@ -185,6 +188,7 @@ export const normalizeLiveComment = (raw: any): LiveComment => ({
   body: typeof raw?.body === 'string' ? raw.body : '',
   is_seller: raw?.is_seller === true,
   created_at: str(raw?.created_at),
+  gift: normalizeLiveCommentGift(raw?.gift),
 });
 
 const mapOk = <T, R>(res: ApiResult<T>, fn: (data: T) => R): ApiResult<R> =>

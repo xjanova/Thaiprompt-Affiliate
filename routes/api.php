@@ -929,6 +929,8 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         require __DIR__.'/api_v1/classroom.php';
         // 🔴 ไลฟ์สดขายของ (2026-12-17) — ผู้ขายไลฟ์จากแอป · คนดูดู/คอมเมนต์/สั่งซื้อ
         require __DIR__.'/api_v1/live.php';
+        // 🎁 ทิป / สติ๊กเกอร์ของขวัญ (2026-12-19) — ทิปไรเดอร์/ร้าน + ของขวัญไลฟ์สด
+        require __DIR__.'/api_v1/gifts.php';
     });
 });
 

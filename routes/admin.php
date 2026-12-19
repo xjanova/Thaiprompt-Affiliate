@@ -1658,6 +1658,17 @@ Route::prefix('live')->name('live.')->group(function () {
 });
 
 // =====================================================
+// 🎁 ทิป & สติ๊กเกอร์ของขวัญ (2026-12-19) — ค่าตั้ง · แคตตาล็อก · สมุดบัญชีการส่ง
+// =====================================================
+Route::prefix('gifts')->name('gifts.')->controller(\App\Http\Controllers\Admin\GiftAdminController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::post('/settings', 'updateSettings')->name('settings.update');
+    Route::post('/items', 'storeItem')->name('items.store');
+    Route::put('/items/{item}', 'updateItem')->whereNumber('item')->name('items.update');
+    Route::delete('/items/{item}', 'destroyItem')->whereNumber('item')->name('items.destroy');
+});
+
+// =====================================================
 // Deprecated: App Management (เก่า - ไม่ใช้แล้ว)
 // แอพเป็น Standalone - การตั้งค่าอยู่ในแอพโดยตรง
 // =====================================================

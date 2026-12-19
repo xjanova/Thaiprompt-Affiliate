@@ -79,6 +79,7 @@ import {
 import { OrderChatPanel } from '@/components/shop/OrderChatPanel';
 import { RiderTracker } from '@/components/taladsod';
 import { HandoverEntryCard } from '@/components/handover/HandoverEntryCard';
+import { GiftTargetsCard } from '@/components/gifts';
 import { PickupOrderCard } from '@/components/shop/PickupOrderCard';
 import { normalizeOrderPickup } from '@/utils/storePickup';
 import { VerifiedBadge, isVerifiedFlag } from '@/components/people/VerifiedBadge';
@@ -824,6 +825,14 @@ export default function OrderDetailScreen() {
           )}
         </Card3D>
       )}
+
+      {/* ---------- ให้ทิป / ส่งสติ๊กเกอร์ (server บอกว่าให้ใครได้ — ไม่มีสิทธิ์ = การ์ดไม่แสดง) ---------- */}
+      <GiftTargetsCard
+        contextType="order"
+        contextId={order.id}
+        refreshKey={`${order.status}:${rider?.status ?? ''}`}
+        style={styles.block}
+      />
 
       {/* ---------- พัสดุ ---------- */}
       {!isRider && !isPickup && (!!order.tracking_number || history.length > 0) && (

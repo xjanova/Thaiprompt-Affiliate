@@ -14,6 +14,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $body ข้อความ (ผ่านการกรองแล้ว แสดงผลต้อง escape เสมอ)
  * @property bool $is_seller เป็นข้อความของร้านเจ้าของไลฟ์
  * @property bool $is_hidden ร้านหรือแอดมินซ่อนแล้ว
+ * @property int|null $gift_send_id 🎁 บรรทัดของขวัญ (อ้างอิง gift_sends)
+ * @property array|null $gift 🎁 ภาพรวมของขวัญ {code, emoji, name_th, animation, tier, quantity, amount_total}
  */
 class LiveComment extends Model
 {
@@ -24,11 +26,14 @@ class LiveComment extends Model
         'user_id',
         'body',
         'is_seller',
+        'gift_send_id',
+        'gift',
     ];
 
     protected $casts = [
         'is_seller' => 'boolean',
         'is_hidden' => 'boolean',
+        'gift' => 'array',
     ];
 
     /**
