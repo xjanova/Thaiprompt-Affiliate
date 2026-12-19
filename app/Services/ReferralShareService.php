@@ -19,7 +19,8 @@ use Illuminate\Support\Facades\Route;
 class ReferralShareService
 {
     /**
-     * คำนำหน้ารหัสจาก MlmMember::generateMemberCode() ("MLM" + hex 8 ตัว)
+     * คำนำหน้ารหัสเก่า ("MLM" + hex 8 ตัว) — ตั้งแต่ 2026-12-19 รหัสใหม่ขึ้นต้น "TP" (MlmMember::NEW_MEMBER_CODE_PREFIX)
+     * แสดงเต็มได้เลย ไม่ต้องตัด · ค่าคงที่นี้ใช้กับรหัสเก่าเท่านั้น (ตัดตอนแสดง/เติมกลับตอนรับรหัส)
      * แอปบน Google Play ห้ามขึ้นคำนี้ (2026-12-18) ⇒ รหัสที่ส่งให้แอปตัดคำนำหน้าออก (displayCode)
      * และทุกช่องทางที่รับรหัสแนะนำ รับรหัสแบบตัดแล้วได้ด้วย (memberFromCode / LineRegistrationSession / fullMemberCode)
      */

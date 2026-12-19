@@ -4,15 +4,16 @@
  * ตรวจในเครื่องก่อนส่ง (ข้อความไทย) ให้ตรงกับกฎของ server:
  *   ชื่อ-นามสกุล · เบอร์ 0 + 8-9 หลัก · เลขบัตร 13 หลัก (checksum) · อายุ 18+ · ที่อยู่ ≥ 10 ตัวอักษร
  *   · ทะเบียนรถบังคับเมื่อใช้มอเตอร์ไซค์/รถยนต์
+ *   · ติ๊กยินยอม PDPA ทุกครั้งที่ส่งใบสมัคร (เหมือนหน้าเว็บ — server บันทึก riders.pdpa_consent_at)
  * error ราย field จาก server (422 errors) แสดงใต้ช่องนั้นๆ
  */
 
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Alert, StyleSheet, View, type KeyboardTypeOptions } from 'react-native';
+import { Alert, Pressable, StyleSheet, View, type KeyboardTypeOptions } from 'react-native';
 import { Text, TextInput } from '@/components/ui/Text';
 import { router } from 'expo-router';
 import { useTheme, spacing, typography } from '@/theme';
-import { Button3D, Card3D, Chip, Icon, resultHaptic, type IconName } from '@/components/ui';
+import { Button3D, Card3D, Chip, Icon, resultHaptic, selectionHaptic, type IconName } from '@/components/ui';
 import { FocusInput, IconTile } from './RiderVisuals';
 import {
   registerRider,
@@ -44,7 +45,8 @@ type FieldKey =
   | 'district'
   | 'vehicle_plate'
   | 'vehicle_brand'
-  | 'vehicle_color';
+  | 'vehicle_color'
+  | 'pdpa_consent';
 
 interface FormState {
   full_name: string;
@@ -141,6 +143,26 @@ const FormSection: React.FC<{ icon: IconName; title: string }> = ({ icon, title 
   );
 };
 
+/** รายละเอียด PDPA — ข้อความเดียวกับหน้าสมัครไรเดอร์บนเว็บ (user/rider/register.blade.php) */
+const PDPA_DETAILS: { title: string; body: string }[] = [
+  {
+    title: 'ข้อมูลที่เก็บ',
+    body: 'ชื่อ-นามสกุล เบอร์โทร เลขบัตรประชาชน วันเกิด ที่อยู่ ข้อมูลยานพาหนะ รูปเอกสาร (บัตรประชาชน ใบขับขี่ ทะเบียนรถ รูปหน้าตรง) และตำแหน่ง GPS ระหว่างที่คุณเปิดรับงานหรือกำลังส่งงาน',
+  },
+  {
+    title: 'เพื่อ',
+    body: 'ยืนยันตัวตนและคุณสมบัติไรเดอร์ จับคู่งานใกล้คุณ ให้ลูกค้าติดตามการส่งของ ความปลอดภัยของลูกค้าและร้านค้า และการจ่ายรายได้',
+  },
+  {
+    title: 'การเปิดเผย',
+    body: 'ลูกค้าและร้านเห็นชื่อ เบอร์ ยานพาหนะ รูปหน้าตรง และตำแหน่งของคุณเฉพาะงานที่คุณรับ ส่วนเลขบัตรและรูปเอกสารเห็นเฉพาะทีมงานที่ตรวจสอบ',
+  },
+  {
+    title: 'สิทธิ์ของคุณ',
+    body: 'ขอดู แก้ไข หรือขอลบข้อมูล และถอนความยินยอมได้ โดยติดต่อทีมงาน หรือลบบัญชีได้ที่หน้าตั้งค่าความปลอดภัย',
+  },
+];
+
 export const RiderRegisterForm: React.FC<RiderRegisterFormProps> = ({
   rider,
   defaultName,
@@ -165,6 +187,9 @@ export const RiderRegisterForm: React.FC<RiderRegisterFormProps> = ({
     vehicle_color: rider?.vehicle_color || '',
   }));
   const [errors, setErrors] = useState<Partial<Record<FieldKey, string>>>({});
+  /** ยินยอม PDPA — เริ่มที่ยังไม่ติ๊กทุกครั้ง (รวมส่งใบสมัครใหม่) */
+  const [pdpaConsent, setPdpaConsent] = useState(false);
+  const [pdpaOpen, setPdpaOpen] = useState(false);
   const submittingRef = useRef(false);
 
   const vehicle = useMemo(() => VEHICLES.find((v) => v.value === form.vehicle_type) || VEHICLES[0], [form.vehicle_type]);
@@ -194,6 +219,7 @@ export const RiderRegisterForm: React.FC<RiderRegisterFormProps> = ({
     }
     if (form.address.trim().length < 10) e.address = 'กรอกที่อยู่ให้ละเอียด (อย่างน้อย 10 ตัวอักษร)';
     if (vehicle.needsPlate && form.vehicle_plate.trim().length < 2) e.vehicle_plate = 'กรอกทะเบียนรถ';
+    if (!pdpaConsent) e.pdpa_consent = 'กรุณาอ่านและยอมรับการเก็บและใช้ข้อมูลส่วนบุคคล (PDPA) ก่อนส่งใบสมัคร';
 
     if (Object.keys(e).length > 0 || !birthIso) return { body: null, errors: e };
 
@@ -204,6 +230,7 @@ export const RiderRegisterForm: React.FC<RiderRegisterFormProps> = ({
       birth_date: birthIso,
       address: form.address.trim(),
       vehicle_type: form.vehicle_type,
+      pdpa_consent: true,
     };
     if (form.province.trim()) body.province = form.province.trim();
     if (form.district.trim()) body.district = form.district.trim();
@@ -407,19 +434,68 @@ export const RiderRegisterForm: React.FC<RiderRegisterFormProps> = ({
         </View>
       )}
 
+      <FormSection icon="shield-check" title="การเก็บและใช้ข้อมูลส่วนบุคคล (PDPA)" />
       <View style={[styles.privacy, { backgroundColor: colors.inset, borderColor: colors.border }]}>
-        <Icon name="shield-check" size={18} color={colors.goldDeep} weight="fill" />
-        <Text style={[typography.caption, styles.flex, { color: colors.textMuted }]}>
-          กดส่งใบสมัคร = ยอมรับให้ทีมงานใช้ข้อมูลนี้ตรวจสอบตัวตนตาม{' '}
-          <Text
-            style={[styles.link, { color: colors.goldDeep }]}
-            onPress={() => router.push('/privacy' as never)}
-            suppressHighlighting
-          >
-            นโยบายความเป็นส่วนตัว
+        <Pressable
+          onPress={() => setPdpaOpen((v) => !v)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: pdpaOpen }}
+          style={styles.pdpaToggle}
+        >
+          <Text style={[typography.bodySm, styles.flex, styles.label, { color: colors.goldDeep }]}>
+            อ่านรายละเอียดว่าเราใช้ข้อมูลอะไร เพื่ออะไร
           </Text>
-        </Text>
+          <Icon name={pdpaOpen ? 'caret-up' : 'caret-down'} size={16} color={colors.goldDeep} />
+        </Pressable>
+        {pdpaOpen && (
+          <View style={styles.pdpaBody}>
+            {PDPA_DETAILS.map((row) => (
+              <View key={row.title} style={styles.pdpaRow}>
+                <Text style={[typography.caption, styles.label, { color: colors.textStrong }]}>{row.title}</Text>
+                <Text style={[typography.caption, { color: colors.textMuted }]}>{row.body}</Text>
+              </View>
+            ))}
+            <Text
+              style={[typography.caption, styles.link, { color: colors.goldDeep }]}
+              onPress={() => router.push('/privacy' as never)}
+              suppressHighlighting
+            >
+              อ่านนโยบายความเป็นส่วนตัวฉบับเต็ม
+            </Text>
+          </View>
+        )}
       </View>
+      <Pressable
+        onPress={() => {
+          selectionHaptic();
+          setPdpaConsent((v) => !v);
+          setErrors((prev) => (prev.pdpa_consent ? { ...prev, pdpa_consent: undefined } : prev));
+        }}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: pdpaConsent }}
+        accessibilityLabel="ยืนยันว่าข้อมูลเป็นความจริง และยินยอมให้เก็บและใช้ข้อมูลส่วนบุคคล"
+        style={styles.consentRow}
+      >
+        <View
+          style={[
+            styles.checkbox,
+            pdpaConsent
+              ? { borderColor: colors.gold, backgroundColor: colors.gold }
+              : { borderColor: errors.pdpa_consent ? colors.danger : colors.border, backgroundColor: colors.inset },
+          ]}
+        >
+          {pdpaConsent && <Icon name="check" size={15} color={colors.textOnGold} weight="bold" />}
+        </View>
+        <Text style={[typography.bodySm, styles.flex, { color: colors.text }]}>
+          ฉันยืนยันว่าข้อมูลเป็นความจริง และยินยอมให้เก็บและใช้ข้อมูลส่วนบุคคลตามรายละเอียดข้างต้น
+        </Text>
+      </Pressable>
+      {!!errors.pdpa_consent && (
+        <View style={styles.messageRow}>
+          <Icon name="warning-circle" size={14} color={colors.danger} weight="fill" />
+          <Text style={[typography.caption, styles.flex, { color: colors.danger }]}>{errors.pdpa_consent}</Text>
+        </View>
+      )}
 
       <Button3D
         title={isReapply ? 'ส่งใบสมัครอีกครั้ง' : 'ส่งใบสมัคร'}
@@ -468,13 +544,36 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   privacy: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-    marginTop: spacing.xl,
+    marginTop: spacing.md,
     padding: spacing.md,
     borderRadius: 14,
     borderWidth: 1,
+  },
+  pdpaToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  pdpaBody: {
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+  },
+  pdpaRow: {
+    gap: 2,
+  },
+  consentRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    marginTop: spacing.md,
+  },
+  checkbox: {
+    width: 24,
+    height: 24,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   link: {
     fontWeight: '600',

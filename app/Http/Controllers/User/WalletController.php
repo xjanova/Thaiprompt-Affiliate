@@ -433,9 +433,8 @@ class WalletController extends Controller
                 ->with('warning', \App\Services\WithdrawalService::EMAIL_REQUIRED_MESSAGE);
         }
 
-        // KYC gate — ป้องกันฟอกเงิน + กฎการเงิน
-        $isAdmin = $user->is_super_admin || in_array($user->role, ['admin', 'super_admin'], true);
-        if (! $isAdmin && ! $user->isKycVerified()) {
+        // KYC gate — ป้องกันฟอกเงิน + กฎการเงิน (ข้อ 13, 2026-12-19: แอดมินต้องผ่าน KYC ด้วย)
+        if (! $user->isKycVerified()) {
             return redirect()->route('user.kyc.index')
                 ->with('warning', 'กรุณายืนยันตัวตน (KYC) ก่อนถอนเงิน — '
                     .'อัพโหลดบัตรประชาชน + เซลฟี่เพื่อยืนยันตัวตนตามกฎการเงิน');

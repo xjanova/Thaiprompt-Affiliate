@@ -15,6 +15,7 @@ use App\Models\Wallet;
 use App\Models\WalletDebt;
 use App\Models\WalletTransaction;
 use App\Services\FreshMarketService;
+use App\Services\GpSplitService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
@@ -182,6 +183,7 @@ class FreshMarketOrderFlowTest extends TestCase
         $this->service->applyAction($order, 'handover', 'seller', $this->sellerUser);
 
         $feeBefore = (float) PlatformWallet::getFeeWallet()->fresh()->balance;
+        $centralBefore = (float) GpSplitService::centralWallet()->fresh()->balance;
 
         $completed = $this->service->completeOrder($order->fresh(), 'buyer', $this->buyer);
         $this->assertSame(FreshMarketOrder::STATUS_COMPLETED, $completed->order_status);
@@ -202,7 +204,10 @@ class FreshMarketOrderFlowTest extends TestCase
             ->get();
         $this->assertCount(1, $gpRows);
         $this->assertSame(10.0, (float) $gpRows->first()->amount);
-        $this->assertSame(round($feeBefore + 10, 2), round((float) PlatformWallet::getFeeWallet()->fresh()->balance, 2));
+        // 🥬 (2026-12-19 ข้อ 3) GP ถูกแบ่งต่อหลังปิดออเดอร์ — ส่วนที่ไม่มีผู้รับย้ายไปกระเป๋ากลาง (ยังเป็นของแพลตฟอร์ม)
+        $feeAfter = (float) PlatformWallet::getFeeWallet()->fresh()->balance;
+        $centralAfter = (float) GpSplitService::centralWallet()->fresh()->balance;
+        $this->assertSame(10.0, round(($feeAfter - $feeBefore) + ($centralAfter - $centralBefore), 2));
     }
 
     /**

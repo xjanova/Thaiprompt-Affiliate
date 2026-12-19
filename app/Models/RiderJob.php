@@ -101,6 +101,32 @@ class RiderJob extends Model
     public const RIDER_FAILURE_REASONS = ['customer_unreachable', 'wrong_address', 'customer_refused', 'item_damaged', 'other'];
 
     /**
+     * 🛵 (เจ้าของตัดสิน 2026-12-19 ข้อ 9) งานล้มเพราะฝั่งลูกค้า → ค่าวิ่งครึ่งหนึ่งหักจากเงินคืนลูกค้าก่อน
+     *    สาเหตุอื่น (สินค้าเสียหาย/อื่นๆ/ออเดอร์ถูกยกเลิก/แอดมินปิดงาน) → แพลตฟอร์มจ่าย
+     */
+    public const CUSTOMER_FAULT_REASONS = ['customer_unreachable', 'wrong_address', 'customer_refused'];
+
+    /**
+     * ค่าวิ่งครึ่งหนึ่งของงานที่ล้มหลังรับของแล้ว (ไม่รวมโบนัสจากร้าน) — งานอื่น = 0
+     */
+    public function failedHalfFee(): float
+    {
+        if ($this->status !== 'failed' || $this->picked_up_at === null || ! $this->rider_id) {
+            return 0.0;
+        }
+
+        return round(max(0.0, (float) $this->rider_earnings) / 2, 2);
+    }
+
+    /**
+     * งานล้มเพราะฝั่งลูกค้า (ติดต่อไม่ได้/ที่อยู่ผิด/ปฏิเสธรับ)
+     */
+    public function failedByCustomer(): bool
+    {
+        return in_array((string) $this->failure_reason, self::CUSTOMER_FAULT_REASONS, true);
+    }
+
+    /**
      * ชื่อตาราง
      *
      * @var string

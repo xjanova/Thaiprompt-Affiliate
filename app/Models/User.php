@@ -719,6 +719,16 @@ class User extends Authenticatable
     }
 
     /**
+     * ส่งอีเมลลิงก์ตั้งรหัสผ่านใหม่เป็นภาษาไทย (ลืมรหัสผ่าน — ข้อ 13, 2026-12-19)
+     *
+     * @param  string  $token
+     */
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->notify(new \App\Notifications\ResetPasswordThai($token));
+    }
+
+    /**
      * Check if user has KYC verified
      *
      * ตรวจสอบจาก kyc_status หรือ KycVerification record

@@ -57,7 +57,7 @@ class OrderStripeService
     /**
      * สร้าง Stripe Checkout Session สำหรับ 1 ออเดอร์
      *
-     * @return array{success: bool, url?: string, session_id?: string, error?: string}
+     * @return array{success: bool, url?: string, session_id?: string, error?: string, reused?: bool}
      */
     public function createCheckoutSession(Order $order, PaymentTransaction $transaction): array
     {
@@ -70,6 +70,13 @@ class OrderStripeService
             if ($totalSatang < 2000) {
                 // Stripe THB ขั้นต่ำ ~20 บาท
                 return ['success' => false, 'error' => 'ยอดชำระต่ำกว่าขั้นต่ำของบัตร (20 บาท)'];
+            }
+
+            // 💳 ข้อ 10 (เจ้าของตัดสิน 2026-12-19): กดจ่ายซ้ำ/ย้อนกลับมากดใหม่ → ใช้หน้าจ่ายเดิมถ้ายังไม่หมดอายุ
+            //    เดิมสร้าง session ใหม่ทุกครั้ง → ลูกค้าเปิดสองแท็บจ่ายได้สองครั้ง (ตัดบัตรซ้ำ)
+            $reused = $this->reusableSession($order, $transaction, $totalSatang);
+            if ($reused !== null) {
+                return $reused;
             }
 
             $payload = [
@@ -138,6 +145,73 @@ class OrderStripeService
             ]);
 
             return ['success' => false, 'error' => $e->getMessage()];
+        }
+    }
+
+    /** session เดิมต้องเหลืออายุอย่างน้อยกี่วินาทีจึงส่งลูกค้ากลับไปใช้ (กันหมดอายุระหว่างกรอกบัตร) */
+    public const REUSE_MIN_SECONDS_LEFT = 300;
+
+    /**
+     * session เดิมของรายการชำระนี้ที่ยังใช้ต่อได้ (ข้อ 10, 2026-12-19)
+     *
+     * - ยังเปิดอยู่ + ยอดตรงกับออเดอร์ + เหลืออายุพอ → ส่งลูกค้ากลับไปหน้าจ่ายเดิม (ไม่สร้างใหม่)
+     * - จ่ายสำเร็จแล้ว → ส่งไปหน้ากลับจาก Stripe (ยืนยันการจ่าย ไม่ให้จ่ายซ้ำ)
+     * - ยังเปิดอยู่แต่ยอดไม่ตรง/ใกล้หมดอายุ → สั่งปิด session เดิมก่อน แล้วค่อยสร้างใหม่ (ไม่ให้มีหน้าจ่ายค้างสองหน้า)
+     * - อ่าน Stripe ไม่ได้ → null (สร้างใหม่ตามเดิม)
+     *
+     * @return array{success: bool, url: string, session_id: string, reused: bool}|null
+     */
+    private function reusableSession(Order $order, PaymentTransaction $transaction, int $totalSatang): ?array
+    {
+        $sessionId = (string) (data_get($transaction->metadata, 'stripe_session_id') ?? '');
+        if ($sessionId === '') {
+            return null;
+        }
+
+        $session = $this->retrieveSession($sessionId);
+        if (! is_array($session) || (string) data_get($session, 'metadata.order_id') !== (string) $order->id) {
+            return null;
+        }
+
+        $status = $session['status'] ?? null;
+
+        if ($status === 'complete') {
+            return [
+                'success' => true,
+                'url' => route('checkout.stripe.return', ['orderId' => $order->id]).'?session_id='.urlencode($sessionId),
+                'session_id' => $sessionId,
+                'reused' => true,
+            ];
+        }
+
+        if ($status !== 'open') {
+            return null; // หมดอายุแล้ว → สร้างใหม่ได้
+        }
+
+        $secondsLeft = (int) ($session['expires_at'] ?? 0) - time();
+        if ((int) ($session['amount_total'] ?? -1) === $totalSatang && $secondsLeft >= self::REUSE_MIN_SECONDS_LEFT && ! empty($session['url'])) {
+            Log::info('OrderStripeService: reused open checkout session', ['order_id' => $order->id, 'session_id' => $sessionId]);
+
+            return ['success' => true, 'url' => (string) $session['url'], 'session_id' => $sessionId, 'reused' => true];
+        }
+
+        $this->expireSession($sessionId);
+
+        return null;
+    }
+
+    /**
+     * สั่งปิด checkout session ที่ยังเปิดอยู่ (ลูกค้าจ่ายผ่านหน้านั้นไม่ได้อีก) — ล้ม = log เฉยๆ
+     */
+    private function expireSession(string $sessionId): void
+    {
+        try {
+            Http::withBasicAuth($this->secretKey(), '')
+                ->asForm()
+                ->timeout(20)
+                ->post("https://api.stripe.com/v1/checkout/sessions/{$sessionId}/expire");
+        } catch (\Throwable $e) {
+            Log::warning('OrderStripeService: expire session failed', ['session_id' => $sessionId, 'error' => $e->getMessage()]);
         }
     }
 
@@ -261,7 +335,7 @@ class OrderStripeService
             'gateway_response' => $session,
         ]);
 
-        // complete: mark paid + ตัดสต็อก + status processing (ตรรกะกลางที่มีอยู่แล้ว)
+        // complete: mark paid + ตัดสต็อก + status paid รอร้านยืนยัน (ตรรกะกลางที่มีอยู่แล้ว)
         app(PaymentService::class)->completePayment($transaction);
 
         // cashback (เหมือน flow ปกติ)

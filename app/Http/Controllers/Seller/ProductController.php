@@ -114,7 +114,8 @@ class ProductController extends Controller
             'track_inventory' => 'boolean',
             // 🔒 (2026-09-25) audit G8/SELLER-05: ไม่รับ commission_rate จากผู้ขายแล้ว —
             //    อัตรา GP มาจากแพลตฟอร์ม (PricingEngine) เท่านั้น
-            'pv_value' => 'nullable|numeric|min:0',
+            // ข้อ 7 (เจ้าของตัดสิน 2026-12-19): PV ที่ร้านตั้งเองไม่เกิน 10% ของราคาสินค้า
+            'pv_value' => SellerProductService::sellerPvRules($request->input('price')),
             'customer_cashback' => 'nullable|numeric|min:0',
             'cashback_percentage' => 'nullable|numeric|min:0|max:100',
             'main_image' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
@@ -293,7 +294,8 @@ class ProductController extends Controller
             'dimensions' => 'nullable|string|max:100',
             'sku' => 'nullable|string|unique:products,sku,'.$product->id,
             'track_inventory' => 'boolean',
-            'pv_value' => 'nullable|numeric|min:0',
+            // ข้อ 7 (เจ้าของตัดสิน 2026-12-19): PV ที่ร้านตั้งเองไม่เกิน 10% ของราคาสินค้า
+            'pv_value' => SellerProductService::sellerPvRules($request->input('price')),
             'customer_cashback' => 'nullable|numeric|min:0',
             'cashback_percentage' => 'nullable|numeric|min:0|max:100',
             'main_image' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',

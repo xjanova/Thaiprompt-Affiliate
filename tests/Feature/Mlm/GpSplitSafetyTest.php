@@ -101,7 +101,10 @@ class GpSplitSafetyTest extends TestCase
         ], $overrides);
     }
 
-    /** ออเดอร์ที่ส่งสำเร็จ + ชำระแล้ว (ไม่ยิง observer — ไม่ให้แบ่งเงิน/แบ่ง GP เอง) */
+    /**
+     * ออเดอร์ที่ส่งสำเร็จ + ชำระแล้ว + พ้นระยะคืนสินค้าแล้ว (ไม่ยิง observer — ไม่ให้แบ่งเงิน/แบ่ง GP เอง)
+     * (2026-12-19) GP แบ่งหลังพ้นระยะคืนสินค้า → ส่งถึงไว้ 30 วันก่อน (เกินวันพักเงินร้านเสมอ)
+     */
     private function deliveredOrder(?User $buyer = null): Order
     {
         $buyer ??= User::factory()->create();
@@ -112,7 +115,8 @@ class GpSplitSafetyTest extends TestCase
             'status' => 'completed',
             'payment_method' => 'promptpay',
             'payment_status' => 'paid',
-            'paid_at' => now(),
+            'paid_at' => now()->subDays(31),
+            'delivered_at' => now()->subDays(30),
             'subtotal' => 300,
             'shipping_fee' => 0,
             'total_amount' => 300,

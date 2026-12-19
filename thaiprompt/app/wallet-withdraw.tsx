@@ -58,10 +58,12 @@ import {
   Screen,
   SectionHeader,
   formatBaht,
+  openWebsite,
   resultHaptic,
   selectionHaptic,
   type IconName,
 } from '@/components/ui';
+import { WEB_PROFILE_PATH } from '@/utils/accountEmail';
 import { IconTile, InfoRow, MoneyInput, MoneyText, NavyCard, type TileTone } from '@/components/wallet/WalletKit';
 import { useTheme, spacing, radii, typography, type Tone } from '@/theme';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
@@ -522,6 +524,13 @@ export default function WalletWithdrawScreen() {
         setPin('');
         return;
       }
+      case 'EMAIL_REQUIRED':
+        // ยังไม่มีอีเมลจริง (สมัครด้วย LINE/Facebook/Google) → โหลดข้อมูลใหม่ หน้าจอจะแสดงขั้นเพิ่มอีเมล
+        setPinSheet(false);
+        setPin('');
+        Alert.alert('เพิ่มอีเมลก่อนถอนเงิน', result.message);
+        loadInfo('refresh');
+        return;
       case 'KYC_REQUIRED':
         // ยังไม่ยืนยันตัวตน → sheet ยืนยันตัวตน (eKYC) แล้วกลับมาถอนต่อ
         setPinSheet(false);
@@ -693,6 +702,25 @@ export default function WalletWithdrawScreen() {
     }
     if (!info) {
       return <EmptyState compact variant="error" message={loadError || undefined} onAction={() => loadInfo('initial')} />;
+    }
+
+    // ต้องมีอีเมลจริงก่อน (server เช็คก่อน KYC) — เปลี่ยนอีเมลทำบนเว็บ (ส่งรหัสยืนยัน 6 หลัก)
+    if (info.email_ready === false) {
+      return (
+        <EmptyState
+          compact
+          icon="envelope"
+          title="เพิ่มอีเมลจริงก่อนถอนเงิน"
+          message="บัญชีที่สมัครด้วย LINE, Facebook หรือ Google ยังไม่มีอีเมลจริง เพิ่มอีเมลของคุณที่หน้าโปรไฟล์บนเว็บไซต์ แล้วกลับมากดตรวจอีกครั้ง"
+          actionLabel="เพิ่มอีเมลบนเว็บไซต์"
+          onAction={async () => {
+            await openWebsite(WEB_PROFILE_PATH);
+            if (mountedRef.current) loadInfo('refresh');
+          }}
+          secondaryActionLabel="เพิ่มแล้ว ตรวจอีกครั้ง"
+          onSecondaryAction={() => loadInfo('refresh')}
+        />
+      );
     }
 
     if (!info.kyc_verified) {

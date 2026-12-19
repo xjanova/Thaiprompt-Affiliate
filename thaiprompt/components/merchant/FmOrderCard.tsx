@@ -4,6 +4,7 @@
  * - แถบสีด้านซ้ายบอกสถานะ (ใหม่ = ส้ม, กำลังทำ = ทอง/ฟ้า, พร้อม = เขียว, ยกเลิก = แดง) + ป้ายสถานะพร้อมไอคอน
  * - ปุ่มแสดงตาม allowed_actions ที่ server ส่งมาเท่านั้น — ขั้นถัดไปเป็นปุ่มทองใหญ่ ยกเลิกเป็นปุ่มรองเล็ก
  * - onAction คืน Promise → ปุ่มหมุนโหลดและกันกดซ้ำให้เอง
+ * - เรียกไรเดอร์ใหม่ (2026-12-18): พร้อมส่งแต่ไม่มีงานไรเดอร์ที่ดำเนินอยู่ (can_call_rider) → ข้อความ + ปุ่ม call_rider
  * - สแกนรับของที่ร้าน (2026-12-17): ไรเดอร์รับงานแล้วยังไม่ได้รับของ → การ์ด "ให้ไรเดอร์สแกนรับของ" (RiderPickupQrCard)
  */
 
@@ -295,6 +296,25 @@ export const FmOrderCard: React.FC<FmOrderCardProps> = ({ order, onAction, highl
             })}
           </View>
         )}
+        {/* เรียกไรเดอร์ใหม่ (2026-12-18): เรียกไม่สำเร็จตอนกดพร้อมส่ง / งานถูกยกเลิกก่อนไรเดอร์รับของ */}
+        {order.can_call_rider && (
+          <View style={[styles.callRider, { backgroundColor: colors.inset, borderColor: colors.border }]}>
+            <View style={styles.metaRow}>
+              <Icon name="warning-circle" size={16} color={colors.warning} weight="fill" style={styles.metaIcon} />
+              <Text style={[typography.bodySm, styles.flex, { color: colors.textStrong }]}>
+                ออเดอร์นี้ยังไม่มีไรเดอร์มารับของ กดเรียกไรเดอร์ใหม่ได้เลย ถ้ายังเรียกไม่สำเร็จ ระบบจะแจ้งสาเหตุในแจ้งเตือนของร้าน
+              </Text>
+            </View>
+            <Button3D
+              title={fmActionLook('call_rider', order.delivery_type).label}
+              icon={fmActionLook('call_rider', order.delivery_type).icon}
+              variant="primary"
+              size="lg"
+              fullWidth
+              onPress={() => onAction(order, 'call_rider')}
+            />
+          </View>
+        )}
         {/* ขนาดของ + โบนัส (2026-12-16): งานรอไรเดอร์อยู่ → ร้านเพิ่มโบนัสได้ (server ไม่ใส่ใน allowed_actions — ดูจาก rider_boost.job_open) */}
         {!!order.rider_boost?.job_open && (
           <Button3D
@@ -324,6 +344,13 @@ export const FmOrderCard: React.FC<FmOrderCardProps> = ({ order, onAction, highl
 };
 
 const styles = StyleSheet.create({
+  callRider: {
+    gap: spacing.sm,
+    marginTop: spacing.md,
+    padding: spacing.md,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+  },
   card: {
     marginBottom: spacing.md,
   },

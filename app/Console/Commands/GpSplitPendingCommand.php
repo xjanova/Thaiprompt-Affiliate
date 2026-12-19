@@ -7,10 +7,11 @@ use Illuminate\Console\Command;
 
 /**
  * ตามเก็บออเดอร์ที่ส่งสำเร็จแล้วแต่ยังไม่ได้แบ่ง GP (observer ล้ม / GP เข้ากระเป๋าหลังส่งของ)
+ * และ (2026-12-19) ออเดอร์ที่เพิ่งพ้นระยะคืนสินค้า — ทางหลักของการแบ่ง GP ตอนนี้
  */
 class GpSplitPendingCommand extends Command
 {
-    protected $signature = 'gp:split-pending {--limit=100 : จำนวนออเดอร์สูงสุดต่อรอบ} {--days=30 : ย้อนหลังกี่วัน}';
+    protected $signature = 'gp:split-pending {--limit=100 : จำนวนออเดอร์สูงสุดต่อรอบ} {--days=60 : ย้อนหลังกี่วัน (นับจากวันชำระเงิน — เผื่อวันส่งของ + ระยะคืนสินค้า)}';
 
     protected $description = 'แบ่ง GP ของออเดอร์ที่ส่งสำเร็จแล้วแต่ยังไม่ได้แบ่ง';
 
