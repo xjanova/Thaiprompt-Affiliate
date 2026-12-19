@@ -92,6 +92,13 @@ class PricingSettingsController extends Controller
         ],
     ];
 
+    /**
+     * ฟิลด์ที่เปลี่ยนอัตรา GP → ราคาออนไลน์ (ราคาร้าน + GP) ของทุกสินค้าต้องซิงก์ใหม่ (เจ้าของสั่ง 2026-12-19)
+     *
+     * @var array<int, string>
+     */
+    public const GP_PRICE_FIELDS = ['gp_free', 'gp_free_until', 'default_gp_rate', 'min_gp_rate', 'fresh_market_gp_rate'];
+
     public function __construct(
         private readonly SettingAuditService $audit,
         private readonly PlatformShareAdvisor $advisor,
@@ -195,6 +202,11 @@ class PricingSettingsController extends Controller
             }
 
             return back()->withInput()->with('error', $message);
+        }
+
+        // 🏪 อัตรา GP เปลี่ยน → ราคาออนไลน์ทุกสินค้าเปลี่ยนตาม (ซิงก์หลังตอบแอดมิน ไม่ให้หน้าค้างกับร้านค้าจำนวนมาก)
+        if (array_intersect(array_column($changed, 'field'), self::GP_PRICE_FIELDS) !== []) {
+            \App\Jobs\SyncOnlinePricesJob::afterResponse();
         }
 
         $message = $changed === []

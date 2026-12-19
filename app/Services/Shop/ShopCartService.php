@@ -259,25 +259,47 @@ class ShopCartService
     }
 
     /**
-     * แปลงแถวตะกร้าเป็นรูปที่ตัวจัดสรรราคาไลฟ์รับ (คีย์ = id ของแถวตะกร้า)
+     * ช่องทางราคาของกลุ่มร้าน (เจ้าของสั่ง 2026-12-19)
      *
-     * @param  Collection<int, CartItem>  $lines
-     * @return array<int, array{key: int, product: Product, quantity: int}>
+     * รับที่ร้าน (กลุ่มที่มีของต้องรับ) = ราคาร้าน ไม่มี GP · อื่น ๆ (พัสดุ/ไรเดอร์/ดิจิทัลล้วน) = ราคาออนไลน์
+     * ต้องตรงกับ delivery_method ที่ applyDelivery() ตั้งให้กลุ่ม (pickup เฉพาะกลุ่มที่มีของต้องรับ)
      */
-    private function liveLines(Collection $lines): array
+    public static function priceChannelFor(string $deliveryMethod, bool $hasPhysical): string
     {
-        $out = [];
-        foreach ($lines as $item) {
-            if ($item->product) {
-                $out[] = ['key' => (int) $item->id, 'product' => $item->product, 'quantity' => (int) $item->quantity];
-            }
+        return $deliveryMethod === Order::DELIVERY_PICKUP && $hasPhysical
+            ? PricingEngine::CHANNEL_PICKUP
+            : PricingEngine::CHANNEL_ONLINE;
+    }
+
+    /**
+     * ราคาต่อหน่วยตามช่องทาง — คิดที่ server เสมอ ไม่เชื่อราคาจากแอป/ฟอร์ม/ราคาที่จำไว้ในตะกร้า
+     *
+     * - รับที่ร้าน: ราคาร้าน (products.store_price · ข้อมูลเก่าที่ไม่มี store_price = price)
+     * - ออนไลน์: ราคาร้าน × (1 + GP ปัจจุบัน) — ร้านได้ราคาร้านเต็มแม้ price ยังซิงก์ไม่ทัน
+     *   ข้อมูลเก่าที่ไม่มี store_price / สินค้า affiliate = price เดิม (ไม่บวก GP ซ้ำบนราคาที่รวม GP แล้ว)
+     *
+     * @param  PricingEngine|null  $engine  ส่ง instance เดิมมาเมื่อคิดหลายแถว (memo ค่าตั้ง)
+     */
+    public function unitPriceForChannel(Product $product, string $channel, ?PricingEngine $engine = null): float
+    {
+        $engine ??= app(PricingEngine::class);
+
+        if ($channel !== PricingEngine::CHANNEL_ONLINE) {
+            return $engine->storePriceOf($product);
         }
 
-        return $out;
+        if ($product->is_affiliate || ! is_numeric($product->getAttribute('store_price'))) {
+            return round((float) $product->price, 2);
+        }
+
+        return $engine->onlinePriceForProduct($product);
     }
 
     /**
      * แบ่งรายการที่สั่งได้เป็นกลุ่มตามร้าน พร้อมค่าส่งตามวิธีจัดส่ง
+     *
+     * ราคาต่อหน่วยตามช่องทางของกลุ่ม (รับที่ร้าน = ราคาร้าน · ส่ง = ราคาออนไลน์) แล้วจึงใช้ราคาไลฟ์ถ้าถูกกว่า
+     * แต่ละกลุ่มมี price_channel · แต่ละบรรทัดมี normal_price (ราคาปกติของช่องทาง) และ pickup_unit_price
      *
      * @param  Collection<int, CartItem>  $lines  เฉพาะรายการที่สั่งได้
      * @param  User|null  $buyer  ผู้ซื้อ (ใช้นับสิทธิ์ราคาไลฟ์ต่อคน — ไม่ส่ง = ไม่หักที่เคยซื้อ)
@@ -286,10 +308,10 @@ class ShopCartService
     public function buildGroups(Collection $lines, ?ShippingAddress $address, string $deliveryMethod, ?User $buyer = null): array
     {
         $groups = [];
+        $groupOfLine = [];
+        $engine = app(PricingEngine::class);
 
-        // 🔴 ไลฟ์สด (2026-12-17): สินค้าในไลฟ์ที่ขายได้อยู่ ได้ราคาไลฟ์ตามสิทธิ์ (โควตา + จำกัดต่อคน คิดรวมทั้งตะกร้า)
-        $livePrices = app(LiveOfferService::class)->priceLines($this->liveLines($lines), $buyer);
-
+        // 1) แบ่งกลุ่มตามร้านก่อน → รู้ว่ากลุ่มมีของต้องรับไหม (ช่องทางราคา) ก่อนคิดราคา
         foreach ($lines as $item) {
             $product = $item->product;
             $store = $product->resolveStore();
@@ -308,22 +330,54 @@ class ShopCartService
                 ];
             }
 
+            $groups[$key]['has_physical'] = $groups[$key]['has_physical'] || ! $product->is_virtual;
+            $groupOfLine[(int) $item->id] = $key;
+        }
+
+        foreach ($groups as $key => $group) {
+            $groups[$key]['price_channel'] = self::priceChannelFor($deliveryMethod, (bool) $group['has_physical']);
+        }
+
+        // 2) ราคาปกติตามช่องทาง (คิดใหม่ที่ server) แล้วจัดสรรราคาไลฟ์บนฐานนั้น
+        // 🔴 ไลฟ์สด (2026-12-17): สินค้าในไลฟ์ที่ขายได้อยู่ ได้ราคาไลฟ์ตามสิทธิ์ (โควตา + จำกัดต่อคน คิดรวมทั้งตะกร้า)
+        $prices = [];
+        $liveInput = [];
+        foreach ($lines as $item) {
+            $id = (int) $item->id;
+            $channel = $groups[$groupOfLine[$id]]['price_channel'];
+            $pickup = $this->unitPriceForChannel($item->product, PricingEngine::CHANNEL_PICKUP, $engine);
+            $normal = $channel === PricingEngine::CHANNEL_PICKUP
+                ? $pickup
+                : $this->unitPriceForChannel($item->product, PricingEngine::CHANNEL_ONLINE, $engine);
+
+            $prices[$id] = ['normal' => $normal, 'pickup' => $pickup];
+            $liveInput[] = ['key' => $id, 'product' => $item->product, 'quantity' => (int) $item->quantity, 'normal_price' => $normal];
+        }
+
+        $livePrices = $liveInput === [] ? [] : app(LiveOfferService::class)->priceLines($liveInput, $buyer);
+
+        foreach ($lines as $item) {
+            $id = (int) $item->id;
+            $key = $groupOfLine[$id];
             $qty = (int) $item->quantity;
-            $live = $livePrices[(int) $item->id];
+            $live = $livePrices[$id];
             $unitPrice = $live['unit_price'];
 
             $groups[$key]['lines'][] = [
-                'line_key' => (int) $item->id,
+                'line_key' => $id,
                 'cart_item' => $item,
-                'product' => $product,
+                'product' => $item->product,
                 'quantity' => $qty,
                 'unit_price' => $unitPrice,
                 'line_total' => round($unitPrice * $qty, 2),
                 'live_listing' => $live['listing'],
                 'is_live_price' => $live['is_live_price'],
+                // ราคาปกติของช่องทางกลุ่ม (ฐานของราคาไลฟ์ — ตอนจองโควตาตรวจซ้ำด้วยฐานเดียวกัน)
+                'normal_price' => $prices[$id]['normal'],
+                // ราคารับที่ร้าน (ให้แอปแสดงเมื่อผู้ซื้อสลับไปรับที่ร้าน)
+                'pickup_unit_price' => $prices[$id]['pickup'],
             ];
             $groups[$key]['subtotal'] = round($groups[$key]['subtotal'] + $unitPrice * $qty, 2);
-            $groups[$key]['has_physical'] = $groups[$key]['has_physical'] || ! $product->is_virtual;
         }
 
         foreach ($groups as $key => $group) {
@@ -458,7 +512,7 @@ class ShopCartService
      * รายได้สุทธิที่ร้านคาดว่าจะได้จากกลุ่มนี้ (ฐานของเพดานต้นทุนไรเดอร์ — C1)
      *
      * สูตรเดียวกับตอนแบ่งเงิน (OrderDistributionService::computeItem): ต่อบรรทัด = ยอดหลังส่วนลดร้าน − GP − VAT − ค่าแนะนำ
-     * ตามอัตราปัจจุบันของ PricingEngine · รวมแล้วไม่ติดลบ
+     * ตามอัตราปัจจุบันของ PricingEngine และช่องทางของกลุ่ม (price_channel) · รวมแล้วไม่ติดลบ
      *
      * @param  array<string, mixed>  $group
      * @param  array<int|string, float>  $lineDiscounts  line_key => ส่วนลดของร้าน (คูปองร้าน)
@@ -466,6 +520,7 @@ class ShopCartService
     public function expectedShopNet(array $group, array $lineDiscounts = []): float
     {
         $engine = app(PricingEngine::class);
+        $channel = (string) ($group['price_channel'] ?? PricingEngine::CHANNEL_ONLINE);
         $net = 0.0;
 
         foreach ($group['lines'] as $line) {
@@ -475,7 +530,8 @@ class ShopCartService
             $lineNet = round(max(0.0, (float) $line['line_total'] - (float) ($lineDiscounts[$line['line_key']] ?? 0)), 2);
 
             try {
-                $opts = $engine->optionsForProduct($product);
+                // ตามช่องทางของกลุ่ม (GP บวกบนราคาร้าน · รับที่ร้าน GP 0) — ตรงกับ snapshot ตอนสั่งซื้อ
+                $opts = $engine->channelOptions($engine->optionsForProduct($product), $channel);
                 // คิดทั้งบรรทัดเป็นก้อนเดียว → PV ต้องเป็นยอดรวมของบรรทัด (เหมือน computeItem)
                 $opts['pv'] = max(0.0, (float) ($opts['pv'] ?? 0)) * $qty;
                 unset($opts['cost_per_unit']);
@@ -592,25 +648,43 @@ class ShopCartService
             }
         }
 
-        // 🔴 ไลฟ์สด: ราคาที่แสดงในตะกร้าต้องตรงกับที่ buildGroups คิด (ตัวจัดสรรเดียวกัน ชุดแถวเดียวกัน)
-        $livePrices = app(LiveOfferService::class)->priceLines($this->liveLines($available), $user);
+        // 🔴 ไลฟ์สด + 🏪 ราคาตามช่องทาง: ราคาที่แสดงในตะกร้า = ราคาที่ buildGroups คิด (ตัวเดียวกับตอนสั่งซื้อ)
+        $groups = $this->buildGroups($available, $address, $deliveryMethod, $user);
+        $groupLines = [];
+        foreach ($groups as $group) {
+            foreach ($group['lines'] as $line) {
+                $groupLines[(int) $line['line_key']] = $line + ['price_channel' => $group['price_channel']];
+            }
+        }
 
+        $engine = app(PricingEngine::class);
         $itemsOut = [];
         foreach ($lines as $item) {
             $reason = $reasons[(int) $item->id];
             $product = $item->product;
+            $priced = $groupLines[(int) $item->id] ?? null;
 
             $store = $product?->resolveStore();
-            $unitPrice = $product ? round((float) $product->price, 2) : round((float) $item->price, 2);
             $compare = $product && $product->compare_at_price !== null ? round((float) $product->compare_at_price, 2) : null;
             $isLivePrice = false;
-            $live = $livePrices[(int) $item->id] ?? null;
-            if ($live !== null) {
-                if ($live['is_live_price']) {
+
+            if ($priced !== null) {
+                $channel = $priced['price_channel'];
+                $unitPrice = (float) $priced['unit_price'];
+                $pickupPrice = (float) $priced['pickup_unit_price'];
+                if (! empty($priced['is_live_price'])) {
                     $isLivePrice = true;
-                    $compare = max((float) $compare, $live['normal_price']);
-                    $unitPrice = $live['unit_price'];
+                    $compare = max((float) $compare, (float) $priced['normal_price']);
                 }
+            } elseif ($product) {
+                // สั่งไม่ได้ (ไม่อยู่ในกลุ่ม) — แสดงราคาตามวิธีรับที่เลือก
+                $channel = self::priceChannelFor($deliveryMethod, ! $product->is_virtual);
+                $unitPrice = $this->unitPriceForChannel($product, $channel, $engine);
+                $pickupPrice = $this->unitPriceForChannel($product, PricingEngine::CHANNEL_PICKUP, $engine);
+            } else {
+                $channel = PricingEngine::CHANNEL_ONLINE;
+                $unitPrice = round((float) $item->price, 2);
+                $pickupPrice = null;
             }
 
             $itemsOut[] = [
@@ -633,10 +707,11 @@ class ShopCartService
                 'is_live_price' => $isLivePrice,
                 // 🪙 ยอดบรรทัดเป็นเหรียญ TPIX (โดยประมาณ ณ ราคาตลาดตอนนี้ — ยอดจริงออกตอนชำระเงิน) · คีย์เพิ่มต่อท้าย
                 ...$this->lineTpix($product, (float) $unitPrice, (int) $item->quantity),
+                // 🏪 (2026-12-19) คีย์ใหม่ต่อท้าย แอปรุ่นเก่าไม่อ่าน: online = ส่งพัสดุ/ไรเดอร์ · pickup = รับที่ร้าน (ราคาร้าน)
+                'price_channel' => $channel,
+                'pickup_unit_price' => $pickupPrice,
             ];
         }
-
-        $groups = $this->buildGroups($available, $address, $deliveryMethod, $user);
 
         $coupon = null;
         $couponError = null;
@@ -686,6 +761,12 @@ class ShopCartService
                 'rider' => $group['rider'],
                 // 🏪 รับที่ร้าน {available, reason, point: {store_name, address, latitude, longitude, phone}} · คีย์ใหม่ แอปรุ่นเก่าไม่อ่าน
                 'pickup' => $group['pickup'],
+                // 🏪 (2026-12-19) ช่องทางราคาของร้านนี้ + ยอดสินค้าถ้ารับที่ร้าน (ราคาร้าน ก่อนส่วนลด/VAT) · คีย์ใหม่ต่อท้าย
+                'price_channel' => $group['price_channel'],
+                'pickup_subtotal' => round(array_sum(array_map(
+                    fn ($line) => min((float) $line['pickup_unit_price'], (float) $line['unit_price']) * (int) $line['quantity'],
+                    $group['lines']
+                )), 2),
                 'cod' => $group['cod'],
                 // มีสินค้าที่ต้องจัดส่ง (ไม่ใช่ดิจิทัลล้วน) → แอปบังคับให้มีที่อยู่ที่ผู้ซื้อเลือกบนจอก่อนสั่ง
                 'has_physical' => (bool) $group['has_physical'],

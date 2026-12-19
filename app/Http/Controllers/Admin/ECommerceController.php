@@ -482,6 +482,14 @@ class ECommerceController extends Controller
                     : null;
             }
 
+            // 🏪 (2026-12-19) price = ราคาออนไลน์ (ราคาร้าน + GP) — แอดมินแก้ราคาในฟอร์มนี้ = ราคาที่ลูกค้าเห็นออนไลน์
+            //    → เก็บราคาร้านที่ถอด GP ออกแล้ว (ตามอัตรา GP หลังแก้) แล้วซิงก์ด้านล่างได้ราคาเดิมที่แอดมินกรอก
+            //    ไม่แก้ราคา = ไม่แตะราคาร้าน (ราคาออนไลน์คิดใหม่ตาม GP ใหม่)
+            if (! $product->is_affiliate && abs((float) $validated['price'] - (float) $product->price) >= 0.005) {
+                $engine = app(\App\Services\Pricing\PricingEngine::class);
+                $product->store_price = $engine->storePriceFromOnline((float) $validated['price'], $engine->gpRateForProduct($product));
+            }
+
             // Handle main image upload
             if ($request->hasFile('main_image')) {
                 // Delete old image if exists
@@ -540,6 +548,9 @@ class ECommerceController extends Controller
                 ?? $request->free_shipping_min_amount_weight;
 
             $product->update($validated);
+
+            // 🏪 อัตรา GP รายสินค้า/ราคาเปลี่ยน → ราคาออนไลน์ = ราคาร้าน + GP ปัจจุบัน (ทำหลัง commit)
+            \App\Jobs\SyncOnlinePricesJob::productAfterCommit((int) $product->id);
 
             // Update or create PV for default MLM plan if specified
             if ($request->filled('pv_value')) {

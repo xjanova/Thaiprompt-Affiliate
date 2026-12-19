@@ -61,7 +61,9 @@ class LiveOfferService
     /**
      * คิดราคาทุกแถวของตะกร้าพร้อมกัน (ตัวจัดสรรสิทธิ์ราคาไลฟ์ตัวเดียวของระบบ)
      *
-     * @param  array<int, array{key: int, product: Product, quantity: int}>  $lines
+     * @param  array<int, array{key: int, product: Product, quantity: int, normal_price?: float|null}>  $lines
+     *                                                                                                     normal_price = ราคาปกติตามช่องทางของแถว (รับที่ร้าน = ราคาร้าน)
+     *                                                                                                     ไม่ส่ง = products.price (ราคาออนไลน์)
      * @param  array<int, LiveSessionProduct>|null  $listings  product_id => listing (ไม่ส่ง = อ่านไลฟ์ที่ขายได้อยู่ตอนนี้)
      * @return array<int, array{unit_price: float, normal_price: float, is_live_price: bool, listing: ?LiveSessionProduct}> คีย์ = line key
      */
@@ -79,7 +81,8 @@ class LiveOfferService
             /** @var Product $product */
             $product = $line['product'];
             $qty = max(0, (int) $line['quantity']);
-            $normal = round((float) $product->price, 2);
+            // ราคาปกติของช่องทาง (2026-12-19): รับที่ร้าน = ราคาร้าน · ออนไลน์ = ราคาร้าน + GP — ราคาไลฟ์ใช้เมื่อถูกกว่าเท่านั้น
+            $normal = round((float) ($line['normal_price'] ?? $product->price), 2);
             $listing = $listings[(int) $product->id] ?? null;
 
             $row = ['unit_price' => $normal, 'normal_price' => $normal, 'is_live_price' => false, 'listing' => $listing];
@@ -123,6 +126,8 @@ class LiveOfferService
                     'key' => (int) $line['line_key'],
                     'product' => $line['product'],
                     'quantity' => (int) $line['quantity'],
+                    // ราคาปกติตามช่องทางที่คิดไว้ — ตรวจซ้ำด้วยฐานเดียวกัน (ไม่งั้นแถวรับที่ร้านเด้ง PRICE_CHANGED)
+                    'normal_price' => isset($line['normal_price']) ? (float) $line['normal_price'] : null,
                     'unit_price' => (float) $line['unit_price'],
                     'is_live_price' => ! empty($line['is_live_price']),
                     'listing' => $line['live_listing'] ?? null,

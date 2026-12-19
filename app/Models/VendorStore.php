@@ -165,6 +165,14 @@ class VendorStore extends Model
 
         static::saved($forgetFeatured);
         static::deleted($forgetFeatured);
+
+        // 🏪 (2026-12-19) แพ็กเกจ/อัตรา GP ของร้านเปลี่ยน (แอดมินแก้, สมัคร/ต่อ/หมดอายุแพ็กเกจ)
+        //    → ราคาออนไลน์ (ราคาร้าน + GP) ของสินค้าทุกชิ้นของร้านนี้ต้องคิดใหม่ — ทำหลัง commit
+        static::updated(function (self $store) {
+            if (($store->wasChanged('package_id') || $store->wasChanged('commission_rate')) && (int) $store->user_id > 0) {
+                \App\Jobs\SyncOnlinePricesJob::sellerAfterCommit((int) $store->user_id);
+            }
+        });
     }
 
     // ========================================

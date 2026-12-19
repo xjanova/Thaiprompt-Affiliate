@@ -476,6 +476,7 @@ class CheckoutController extends Controller
             // ✅ Virtual products ไม่มีค่าส่ง (ShippingService คิดตามสินค้าของแต่ละร้าน)
             $pricingEngine = app(PricingEngine::class);
             $unitPrices = [];
+            $lineChannels = [];
             $subtotal = 0.0;
             $shippingFee = 0.0;
             $buyerVat = 0.0;
@@ -491,6 +492,7 @@ class CheckoutController extends Controller
 
                 foreach ($group['lines'] as $line) {
                     $unitPrices[(int) $line['line_key']] = (float) $line['unit_price'];
+                    $lineChannels[(int) $line['line_key']] = (string) ($group['price_channel'] ?? PricingEngine::CHANNEL_ONLINE);
                 }
             }
             $subtotal = round($subtotal, 2);
@@ -551,7 +553,13 @@ class CheckoutController extends Controller
             $pricing = app(PricingEngine::class);
             foreach ($cartItems as $cartItem) {
                 $product = $cartItem->product;
-                $snapshot = $pricing->itemSnapshot($product, (int) $cartItem->quantity, $unitPrices[(int) $cartItem->id]);
+                // ราคาต่อหน่วยคิดใหม่ที่ server (buildGroups) · เส้นทางนี้ส่งพัสดุเท่านั้น = ช่องทางออนไลน์
+                $snapshot = $pricing->itemSnapshot(
+                    $product,
+                    (int) $cartItem->quantity,
+                    $unitPrices[(int) $cartItem->id],
+                    $lineChannels[(int) $cartItem->id] ?? PricingEngine::CHANNEL_ONLINE
+                );
 
                 OrderItem::create(array_merge($snapshot, [
                     'order_id' => $order->id,
@@ -634,10 +642,18 @@ class CheckoutController extends Controller
      */
     private function liveLinePrices($cartItems): array
     {
+        $carts = app(ShopCartService::class);
+        $engine = app(PricingEngine::class);
         $lines = [];
         foreach ($cartItems as $item) {
             if ($item->product) {
-                $lines[] = ['key' => (int) $item->id, 'product' => $item->product, 'quantity' => (int) $item->quantity];
+                $lines[] = [
+                    'key' => (int) $item->id,
+                    'product' => $item->product,
+                    'quantity' => (int) $item->quantity,
+                    // ราคาออนไลน์คิดใหม่ที่ server (ค่าเริ่มต้นของหน้า = ส่งพัสดุ) — สูตรเดียวกับ buildGroups
+                    'normal_price' => $carts->unitPriceForChannel($item->product, PricingEngine::CHANNEL_ONLINE, $engine),
+                ];
             }
         }
 

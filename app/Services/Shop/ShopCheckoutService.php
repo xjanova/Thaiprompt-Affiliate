@@ -502,6 +502,8 @@ class ShopCheckoutService
         $sellerEarning = 0.0;
         $officialSellerId = null;
         $liveSessionId = null;
+        // 🏪 ช่องทางราคาของกลุ่ม (2026-12-19): รับที่ร้าน = ราคาร้าน GP 0 · ส่ง = ราคาออนไลน์ GP บวกบนราคาร้าน
+        $channel = (string) ($group['price_channel'] ?? PricingEngine::CHANNEL_ONLINE);
 
         foreach ($group['lines'] as $line) {
             /** @var Product $product */
@@ -510,16 +512,19 @@ class ShopCheckoutService
             $unitPrice = (float) $line['unit_price'];
             $lineDiscount = round((float) ($plan['line_discounts'][$line['line_key']] ?? 0), 2);
 
-            $snapshot = $this->pricing->itemSnapshot($product, $qty, $unitPrice);
+            $snapshot = $this->pricing->itemSnapshot($product, $qty, $unitPrice, $channel);
 
             if ($lineDiscount > 0) {
-                // ส่วนลดของร้าน → คิด GP และรายได้ร้านจากยอดหลังลด (ร้านเป็นผู้ออกส่วนลด)
+                // ส่วนลดของร้าน → คิด GP และรายได้ร้านจากยอดหลังลด (ร้านเป็นผู้ออกส่วนลด) · ช่องทางเดียวกับ snapshot
                 $netLine = round(max(0.0, $snapshot['subtotal'] - $lineDiscount), 2);
                 $pvPerUnit = (float) ($this->pricing->pvInfoForProduct($product)['pv'] ?? 0);
                 $breakdown = $this->pricing->breakdown(
                     $netLine,
                     1,
-                    $this->pricing->optionsForProduct($product, ['pv' => $pvPerUnit * $qty])
+                    $this->pricing->channelOptions(
+                        $this->pricing->optionsForProduct($product, ['pv' => $pvPerUnit * $qty]),
+                        $channel
+                    )
                 );
 
                 $snapshot['discount_amount'] = $lineDiscount;
