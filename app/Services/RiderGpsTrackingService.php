@@ -197,6 +197,10 @@ class RiderGpsTrackingService
 
         RiderLocation::recordLocation($rider->id, $data, $job->id);
 
+        // 🔊 ไรเดอร์ใกล้/ถึงร้านหรือผู้ซื้อ → เสียงน้องพร้อม (ห้าม throw — ข้างในจับเองแล้ว)
+        app(\App\Services\VoiceAlerts\OrderVoiceAlertService::class)
+            ->riderMoved($job, (float) $clean['latitude'], (float) $clean['longitude'], $clean['accuracy'] ?? null);
+
         $resumed = false;
         // GPS กลับมา: หยุดชั่วคราวอยู่ หรือเคยแจ้งแอดมิน/ผู้ซื้อเรื่อง GPS หายไปแล้ว (จบเหตุการณ์ → ครั้งหน้าแจ้งใหม่ได้)
         if (! $job->gps_active || $job->gps_lost_alerted_at !== null) {

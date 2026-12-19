@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\MobileDevice;
 use App\Models\MobilePushNotification;
 use App\Services\Fcm\FcmHttpV1Client;
+use App\Support\NongPromptVoice;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -48,7 +49,7 @@ class ExpoPushService
      * @param  string  $body  เนื้อหา
      * @param  array  $data  ข้อมูลเพิ่มเติม
      */
-    public function send(array $pushTokens, string $title, string $body, array $data = []): array
+    public function send(array $pushTokens, string $title, string $body, array $data = [], ?array $voiceClip = null): array
     {
         $results = [
             'success' => 0,
@@ -60,7 +61,9 @@ class ExpoPushService
             return $results;
         }
 
-        $channelId = self::androidChannelFor($data);
+        // 🔊 เสียงน้องพร้อม: ช่อง np_* + ไฟล์เสียงในแอป — ผู้เรียกต้องคัดเฉพาะเครื่องที่รองรับมาแล้ว (sendToUser)
+        $channelId = $voiceClip['channel'] ?? self::androidChannelFor($data);
+        $sound = $voiceClip['sound'] ?? 'default';
 
         // สร้าง messages สำหรับแต่ละ token
         $messages = [];
@@ -84,14 +87,14 @@ class ExpoPushService
                 'title' => $title,
                 'body' => $body,
                 'data' => $data,
-                'sound' => 'default',
+                'sound' => $sound,
                 'priority' => 'high',
                 'channelId' => $channelId,
             ];
         }
 
         if ($fcmTokens !== []) {
-            $this->sendViaFcm($fcmTokens, $title, $body, $data, $channelId, $results);
+            $this->sendViaFcm($fcmTokens, $title, $body, $data, $channelId, $results, $sound);
         }
 
         if (empty($messages)) {
@@ -197,11 +200,13 @@ class ExpoPushService
      */
     public function sendToUser(int $userId, string $title, string $body, array $data = []): array
     {
-        $tokens = MobileDevice::where('user_id', $userId)
+        $voiceClip = NongPromptVoice::clip(is_string($data['voice'] ?? null) ? $data['voice'] : null);
+
+        $devices = MobileDevice::where('user_id', $userId)
             ->whereNotNull('push_token')
             ->where('is_active', true)
-            ->pluck('push_token')
-            ->toArray();
+            ->get(self::deviceColumns($voiceClip !== null));
+        $tokens = $devices->pluck('push_token')->filter()->unique()->values()->toArray();
 
         // Log สำหรับ debug
         Log::info('ExpoPushService: Sending push to user', [
@@ -217,7 +222,9 @@ class ExpoPushService
             ]);
         }
 
-        $results = $this->send($tokens, $title, $body, $data);
+        $results = $voiceClip === null
+            ? $this->send($tokens, $title, $body, $data)
+            : $this->sendWithVoice($devices, $title, $body, $data, $voiceClip);
 
         // 🔔 (2026-09-25) จดไว้ว่าเพิ่งส่งหัวข้อ+ข้อความนี้ให้ผู้ใช้นี้แล้ว — ให้สะพาน
         //    NotificationService → push (App\Jobs\SendNotificationPush) ไม่ยิงซ้ำ
@@ -242,6 +249,65 @@ class ExpoPushService
         }
 
         return $results;
+    }
+
+    /**
+     * 🔊 ส่งแบบมีเสียงน้องพร้อม — แยกเครื่องที่รองรับ (แอปรุ่นใหม่ + ไม่ได้ปิดเสียง) ออกจากเครื่องอื่น
+     * เครื่องรองรับ → ช่อง np_* + ไฟล์เสียง · เครื่องอื่น → ช่องเดิม (ช่องที่ไม่มีในเครื่อง = แจ้งเตือนไม่แสดงเลย)
+     *
+     * @param  \Illuminate\Support\Collection<int, MobileDevice>  $devices
+     * @param  array{key: string, channel: string, sound: string}  $voiceClip
+     */
+    private function sendWithVoice($devices, string $title, string $body, array $data, array $voiceClip): array
+    {
+        $voiceTokens = [];
+        $plainTokens = [];
+        foreach ($devices as $device) {
+            $token = (string) $device->push_token;
+            if ($token === '') {
+                continue;
+            }
+
+            if (NongPromptVoice::deviceSupports($device->app_version, $device->getAttribute('voice_alerts'))) {
+                $voiceTokens[] = $token;
+            } else {
+                $plainTokens[] = $token;
+            }
+        }
+
+        // token เดียวกันอยู่สองแถว (ย้ายเครื่อง/ลงทะเบียนซ้ำ) → ส่งแบบเสียงครั้งเดียวพอ
+        $voiceTokens = array_values(array_unique($voiceTokens));
+        $plainTokens = array_values(array_diff(array_unique($plainTokens), $voiceTokens));
+
+        $voiced = $this->send($voiceTokens, $title, $body, $data, $voiceClip);
+        $plain = $this->send($plainTokens, $title, $body, $data);
+
+        return [
+            'success' => $voiced['success'] + $plain['success'],
+            'failed' => $voiced['failed'] + $plain['failed'],
+            'errors' => array_merge($voiced['errors'], $plain['errors']),
+        ];
+    }
+
+    /** คอลัมน์ mobile_devices ที่ต้องใช้ (voice_alerts มีหลัง migration 2026_12_19_160000 เท่านั้น) */
+    private static function deviceColumns(bool $withVoice): array
+    {
+        if (! $withVoice) {
+            return ['id', 'push_token'];
+        }
+
+        static $hasVoiceColumn = null;
+        if ($hasVoiceColumn === null) {
+            try {
+                $hasVoiceColumn = \Illuminate\Support\Facades\Schema::hasColumn('mobile_devices', 'voice_alerts');
+            } catch (\Throwable) {
+                $hasVoiceColumn = false;
+            }
+        }
+
+        return $hasVoiceColumn
+            ? ['id', 'push_token', 'app_version', 'voice_alerts']
+            : ['id', 'push_token', 'app_version'];
     }
 
     /** อายุของบันทึก "เพิ่งส่งไป" (วินาที) */
@@ -342,7 +408,7 @@ class ExpoPushService
      * @param  list<string>  $tokens
      * @param  array{success: int, failed: int, errors: array<int, string>}  $results
      */
-    private function sendViaFcm(array $tokens, string $title, string $body, array $data, string $channelId, array &$results): void
+    private function sendViaFcm(array $tokens, string $title, string $body, array $data, string $channelId, array &$results, string $sound = 'default'): void
     {
         $client = app(FcmHttpV1Client::class);
 
@@ -361,7 +427,7 @@ class ExpoPushService
             'message' => $body,
             'body' => json_encode($data === [] ? new \stdClass : $data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             'channelId' => $channelId,
-            'sound' => 'default',
+            'sound' => $sound,
         ];
 
         foreach ($tokens as $token) {
