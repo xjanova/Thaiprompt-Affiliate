@@ -17,7 +17,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -146,7 +145,7 @@ class RiderController extends Controller
 
         try {
             ['rider' => $rider, 'outcome' => $outcome] = $this->accounts->register($request->user(), $request->riderData());
-            $this->recordPdpaConsent($rider);
+            $this->accounts->recordPdpaConsent($rider);
         } catch (RiderJobException $e) {
             return back()->withInput()->with('error', $e->getMessage());
         } catch (\Throwable $e) {
@@ -658,20 +657,6 @@ class RiderController extends Controller
             ->all();
 
         return [$jobs, null];
-    }
-
-    /**
-     * บันทึกเวลาที่ผู้สมัครยินยอม PDPA (ถ้ายังไม่ได้ migrate คอลัมน์ ข้ามไปเงียบ ๆ — ใบสมัครต้องไม่ล้มเพราะเรื่องนี้)
-     */
-    private function recordPdpaConsent(Rider $rider): void
-    {
-        try {
-            if (Schema::hasColumn('riders', 'pdpa_consent_at')) {
-                Rider::withTrashed()->whereKey($rider->id)->update(['pdpa_consent_at' => now()]);
-            }
-        } catch (\Throwable $e) {
-            Log::warning('RiderWeb: cannot record PDPA consent', ['rider_id' => $rider->id, 'error' => $e->getMessage()]);
-        }
     }
 
     /**

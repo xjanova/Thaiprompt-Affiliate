@@ -152,6 +152,36 @@ class RiderApiTest extends TestCase
             ->assertJsonValidationErrors('id_card_number');
     }
 
+    public function test_register_records_pdpa_consent_when_the_app_sends_it(): void
+    {
+        $user = User::factory()->create(['kyc_status' => 'approved']);
+        Sanctum::actingAs($user);
+
+        // ส่งมาแต่ไม่ยอมรับ → 422 และยังไม่สร้างใบสมัคร
+        $this->postJson('/api/v1/rider/register', array_merge($this->registration(), ['pdpa_consent' => false]))
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'VALIDATION_ERROR')
+            ->assertJsonValidationErrors('pdpa_consent');
+        $this->assertFalse(Rider::where('user_id', $user->id)->exists());
+
+        // แอปรุ่นใหม่ติ๊กยินยอม → สมัครได้ + บันทึกเวลา
+        $this->postJson('/api/v1/rider/register', array_merge($this->registration(), ['pdpa_consent' => true]))
+            ->assertCreated()
+            ->assertJsonPath('data.outcome', 'created');
+        $this->assertNotNull(Rider::where('user_id', $user->id)->firstOrFail()->getAttribute('pdpa_consent_at'));
+    }
+
+    public function test_old_app_register_without_pdpa_field_still_works(): void
+    {
+        $user = User::factory()->create(['kyc_status' => 'approved']);
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/v1/rider/register', $this->registration())
+            ->assertCreated()
+            ->assertJsonPath('data.outcome', 'created');
+        $this->assertNull(Rider::where('user_id', $user->id)->firstOrFail()->getAttribute('pdpa_consent_at'));
+    }
+
     public function test_approved_rider_cannot_register_again(): void
     {
         $rider = $this->makeRider();

@@ -70,16 +70,30 @@ class RiderApiController extends Controller
 
     /**
      * POST /rider/register — สมัคร / ส่งใบสมัครใหม่หลังถูกปฏิเสธ / แก้ใบสมัครที่รอตรวจ
+     *
+     * pdpa_consent (2026-12-19): แอปรุ่นใหม่ต้องติ๊กยินยอม PDPA แล้วส่ง true มา → บันทึก riders.pdpa_consent_at เหมือนหน้าเว็บ
+     *   ส่งมาแต่ไม่ใช่การยอมรับ = 422 · ไม่ส่งมาเลย (แอปรุ่นเก่า) = สมัครได้ตามเดิม แต่ไม่บันทึกเวลา
      */
     public function register(RiderRegistrationRequest $request): JsonResponse
     {
         return $this->guard('register', function () use ($request) {
+            $consented = $request->has('pdpa_consent');
+            if ($consented) {
+                $this->validateRiderInput($request, ['pdpa_consent' => ['accepted']], [
+                    'pdpa_consent.accepted' => 'กรุณาอ่านและยอมรับการเก็บและใช้ข้อมูลส่วนบุคคล (PDPA) ก่อนส่งใบสมัคร',
+                ]);
+            }
+
             ['rider' => $rider, 'outcome' => $outcome] = $this->accounts->register($request->user(), $request->riderData());
 
             if ($outcome === 'exists') {
                 return $this->error('ALREADY_REGISTERED', 'คุณเป็นไรเดอร์อยู่แล้ว ไม่ต้องสมัครใหม่', 409, [
                     'rider' => $this->riderPayload($rider),
                 ]);
+            }
+
+            if ($consented) {
+                $this->accounts->recordPdpaConsent($rider);
             }
 
             $message = match ($outcome) {

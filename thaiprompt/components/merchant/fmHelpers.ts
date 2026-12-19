@@ -96,6 +96,8 @@ export const fmActionLook = (action: FmSellerAction, deliveryType: 'pickup' | 'r
       return { label: 'ส่งมอบให้ลูกค้าแล้ว', icon: 'handshake', variant: 'primary', done: 'บันทึกการส่งมอบแล้ว' };
     case 'boost_rider':
       return { label: 'ยังไม่มีคนรับ? เพิ่มโบนัส', icon: 'coins', variant: 'secondary', done: 'อัปเดตโบนัสแล้ว ระบบแจ้งไรเดอร์อีกรอบ' };
+    case 'call_rider':
+      return { label: 'เรียกไรเดอร์ใหม่', icon: 'moped', variant: 'primary', done: 'เรียกไรเดอร์ใหม่แล้ว ระบบกำลังหาไรเดอร์ให้' };
     case 'cancel':
     default:
       return { label: 'ยกเลิก', icon: 'x-circle', variant: 'danger', done: 'ยกเลิกออเดอร์แล้ว' };
