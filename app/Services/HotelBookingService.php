@@ -77,6 +77,10 @@ class HotelBookingService
                 'subtotal' => $pricing['subtotal'],
                 'tax_amount' => $pricing['tax_amount'],
                 'service_charge' => $pricing['service_charge'],
+                // GP ที่บวกบนราคาห้อง + เงินที่โรงแรมได้ ณ เวลาจอง (ไม่มีค่าบริการแยก)
+                'platform_gp_rate' => $pricing['platform_gp_rate'] ?? null,
+                'platform_gp_amount' => $pricing['platform_gp_amount'] ?? null,
+                'hotel_net_amount' => $pricing['hotel_net_amount'] ?? null,
                 'discount_amount' => $pricing['discount_amount'],
                 'total_amount' => $pricing['total_amount'],
                 'currency' => 'THB',
@@ -232,6 +236,10 @@ class HotelBookingService
                 'subtotal' => $pricing['subtotal'],
                 'tax_amount' => $pricing['tax_amount'],
                 'service_charge' => $pricing['service_charge'],
+                // GP ที่บวกบนราคาห้อง + เงินที่โรงแรมได้ ณ เวลาจอง (ไม่มีค่าบริการแยก)
+                'platform_gp_rate' => $pricing['platform_gp_rate'] ?? null,
+                'platform_gp_amount' => $pricing['platform_gp_amount'] ?? null,
+                'hotel_net_amount' => $pricing['hotel_net_amount'] ?? null,
                 'total_amount' => $pricing['total_amount'],
             ]);
 

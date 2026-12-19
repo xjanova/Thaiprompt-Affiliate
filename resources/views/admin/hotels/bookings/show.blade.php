@@ -189,10 +189,23 @@
                             </span>
                             <span class="text-lg font-semibold text-gray-900 dark:text-white">฿{{ number_format($booking->tax_amount, 2) }}</span>
                         </div>
+                        @if((float) $booking->service_charge > 0)
                         <div class="flex justify-between items-center py-2 border-b border-gray-200 dark:border-gray-700">
-                            <span class="text-gray-600 dark:text-gray-400" data-translate>ค่าบริการ</span>
+                            <span class="text-gray-600 dark:text-gray-400">ค่าบริการ (รายการเดิม)</span>
                             <span class="text-lg font-semibold text-gray-900 dark:text-white">฿{{ number_format($booking->service_charge, 2) }}</span>
                         </div>
+                        @endif
+                        @if($booking->platform_gp_amount !== null)
+                        {{-- แอดมินเห็นเท่านั้น: GP ที่บวกในราคาห้อง + เงินที่โรงแรมได้ (แขกไม่เห็นตัวเลขนี้) --}}
+                        <div class="flex justify-between items-center py-2 border-b border-gray-200 dark:border-gray-700">
+                            <span class="text-gray-600 dark:text-gray-400">GP แพลตฟอร์ม {{ rtrim(rtrim(number_format((float) $booking->platform_gp_rate, 2), '0'), '.') }}% (อยู่ในราคาห้อง)</span>
+                            <span class="text-lg font-semibold text-gray-900 dark:text-white">฿{{ number_format($booking->platform_gp_amount, 2) }}</span>
+                        </div>
+                        <div class="flex justify-between items-center py-2 border-b border-gray-200 dark:border-gray-700">
+                            <span class="text-gray-600 dark:text-gray-400">โรงแรมได้รับ</span>
+                            <span class="text-lg font-semibold text-emerald-600 dark:text-emerald-400">฿{{ number_format($booking->hotel_net_amount, 2) }}</span>
+                        </div>
+                        @endif
                         @if($booking->discount_amount > 0)
                         <div class="flex justify-between items-center py-2 border-b border-gray-200 dark:border-gray-700">
                             <span class="text-gray-600 dark:text-gray-400" data-translate>ส่วนลด</span>

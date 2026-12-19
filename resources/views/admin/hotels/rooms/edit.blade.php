@@ -167,6 +167,7 @@
                                     @enderror
                                 </div>
                             </div>
+                            <x-hotel-price-preview :hotel="$hotel" input="base_price" />
                         </div>
 
                         <!-- Capacity Tab -->

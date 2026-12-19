@@ -152,6 +152,8 @@ class SuperAdminHotelController extends Controller
             'payment_policy' => 'nullable|string',
             'house_rules' => 'nullable|string',
             'commission_rate' => 'nullable|numeric|min:0|max:100',
+            // อัตรา GP ที่บวกบนราคาห้อง (ว่าง = อัตรามาตรฐาน) — ไม่มีค่าบริการแยก
+            'gp_rate' => 'nullable|numeric|min:0|max:100',
             'facilities' => 'nullable|array',
             'facilities.*' => 'exists:hotel_facilities,id',
             'owner_id' => 'nullable|exists:users,id',
@@ -232,6 +234,8 @@ class SuperAdminHotelController extends Controller
             'payment_policy' => 'nullable|string',
             'house_rules' => 'nullable|string',
             'commission_rate' => 'nullable|numeric|min:0|max:100',
+            // อัตรา GP ที่บวกบนราคาห้อง (ว่าง = อัตรามาตรฐาน) — ไม่มีค่าบริการแยก
+            'gp_rate' => 'nullable|numeric|min:0|max:100',
             'facilities' => 'nullable|array',
             'facilities.*' => 'exists:hotel_facilities,id',
             'owner_id' => 'nullable|exists:users,id',

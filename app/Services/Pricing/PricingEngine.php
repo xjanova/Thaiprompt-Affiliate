@@ -250,6 +250,41 @@ class PricingEngine
         return $this->pct($this->numericSetting(self::KEY_FRESH_PLATFORM_FEE, self::DEFAULT_FRESH_MARKET_GP_RATE));
     }
 
+    /**
+     * อัตรา GP (%) ของโรงแรม — GP คือส่วนที่บวกบนราคาห้อง (ไม่มีค่าบริการแยก)
+     *
+     * โปรฯ GP ฟรี → 0 · hotels.gp_rate ที่แอดมินตั้ง → อัตรามาตรฐาน แล้วบีบไม่ให้ต่ำกว่าขั้นต่ำ
+     * (hotels.commission_rate คือค่าคอม Affiliate ไม่ใช่ GP)
+     *
+     * @return array{rate: float, source: string, label_th: string, clamped: bool}
+     */
+    public function gpRateInfoForHotel(?\App\Models\Hotel $hotel): array
+    {
+        if ($this->gpPromoActive()) {
+            return ['rate' => 0.0, 'source' => self::GP_SOURCE_PROMO, 'label_th' => $this->gpPromoLabel(), 'clamped' => false];
+        }
+
+        $rate = $hotel?->getAttribute('gp_rate');
+        if ($rate !== null && $rate !== '' && is_numeric($rate)) {
+            return $this->clampGp((float) $rate, self::GP_SOURCE_ADMIN, 'อัตรา GP ของโรงแรม (แอดมินกำหนด)');
+        }
+
+        return $this->clampGp($this->defaultGpRate(), self::GP_SOURCE_DEFAULT, 'อัตรา GP มาตรฐานของแพลตฟอร์ม');
+    }
+
+    public function gpRateForHotel(?\App\Models\Hotel $hotel): float
+    {
+        return $this->gpRateInfoForHotel($hotel)['rate'];
+    }
+
+    /**
+     * ราคาห้องที่แขกเห็น = ราคาที่โรงแรมตั้ง + GP
+     */
+    public function hotelGuestPrice(float $hotelPrice, ?\App\Models\Hotel $hotel): float
+    {
+        return $this->onlinePrice($hotelPrice, $this->gpRateForHotel($hotel));
+    }
+
     // =====================================================================
     // คำนวณราคา
     // =====================================================================
