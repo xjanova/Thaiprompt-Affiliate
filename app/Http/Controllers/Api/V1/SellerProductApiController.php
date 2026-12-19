@@ -25,7 +25,8 @@ use Illuminate\Support\Facades\Log;
  *
  * GET    /seller/products                    รายการ (?filter=all|active|hidden|out_of_stock|low_stock|blocked&search=&page=&per_page=)
  * GET    /seller/products/meta               หมวดหมู่ + GP/VAT + เพดาน
- * POST   /seller/products/quote              คำนวณเงินที่ร้านได้รับ {price, cost?, product_id?}
+ * POST   /seller/products/quote              คำนวณเงินที่ร้านได้รับ {store_price (หรือ price แบบเดิม = ราคาร้าน), cost?, product_id?}
+ *                                            → store_price, online_price, channel_preview (ออนไลน์/รับที่ร้าน/POS)
  * POST   /seller/products                    สร้าง (multipart: ช่องข้อมูล + main_image + images[]) · header Idempotency-Key
  * GET    /seller/products/{id}               รายละเอียด
  * PUT    /seller/products/{id}               แก้ข้อมูล (JSON — รูปใช้ endpoint รูป) · expected_stock_quantity? กันเขียนทับสต็อก (409 STOCK_CHANGED)
@@ -100,15 +101,21 @@ class SellerProductApiController extends Controller
             return $denied;
         }
 
+        // store_price = ราคาร้าน · แอปรุ่นเก่าส่ง price → ถือเป็นราคาร้าน
         $data = $this->validateOrFail($request, [
-            'price' => 'required|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
+            'store_price' => 'nullable|required_without:price|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
+            'price' => 'nullable|required_without:store_price|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
             'cost' => 'nullable|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
             'product_id' => 'nullable|integer|min:1',
         ], [
-            'price.required' => 'กรุณากรอกราคาขาย',
+            'price.required_without' => 'กรุณากรอกราคาร้าน',
             'price.numeric' => 'ราคาขายต้องเป็นตัวเลข',
             'price.min' => 'ราคาขายต้องไม่ติดลบ',
             'price.max' => 'ราคาขายสูงเกินไป',
+            'store_price.required_without' => 'กรุณากรอกราคาร้าน',
+            'store_price.numeric' => 'ราคาร้านต้องเป็นตัวเลข',
+            'store_price.min' => 'ราคาร้านต้องไม่ติดลบ',
+            'store_price.max' => 'ราคาร้านสูงเกินไป',
             'cost.numeric' => 'ต้นทุนต้องเป็นตัวเลข',
         ]);
         if ($data instanceof JsonResponse) {
@@ -117,10 +124,11 @@ class SellerProductApiController extends Controller
 
         // สินค้าของคนอื่น = ถือว่าไม่ได้เลือก (คำนวณแบบสินค้าใหม่ของร้านตัวเอง)
         $product = isset($data['product_id']) ? $this->products->findOwned($user, (int) $data['product_id']) : null;
+        $storePrice = $this->products->resolveStorePrice($data);
 
         try {
             return $this->ok(
-                $this->products->quote($user, (float) $data['price'], isset($data['cost']) ? (float) $data['cost'] : null, $product),
+                $this->products->quote($user, $storePrice, isset($data['cost']) ? (float) $data['cost'] : null, $product),
                 'คำนวณแล้ว'
             );
         } catch (\Throwable $e) {

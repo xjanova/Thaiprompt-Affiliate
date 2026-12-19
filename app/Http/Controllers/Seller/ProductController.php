@@ -96,12 +96,9 @@ class ProductController extends Controller
      */
     public function store(Request $request)
     {
-        $request->validate([
+        $request->validate(array_merge($this->priceRules($request), [
             'name' => 'required|string|max:255',
             'category_id' => 'required|exists:product_categories,id',
-            // 🐛 แก้ 2026-12-18: ใส่เพดานเท่ากับ API แอป (SellerProductService::rules) — เดิมไม่มี max
-            //    ค่าเกินคอลัมน์ decimal(10,2) กลายเป็น SQL error แทนข้อความตรวจฟอร์ม
-            'price' => 'required|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
             'compare_at_price' => 'nullable|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
             'cost_price' => 'nullable|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
             'stock_quantity' => 'required|integer|min:0|max:1000000',
@@ -114,8 +111,6 @@ class ProductController extends Controller
             'track_inventory' => 'boolean',
             // 🔒 (2026-09-25) audit G8/SELLER-05: ไม่รับ commission_rate จากผู้ขายแล้ว —
             //    อัตรา GP มาจากแพลตฟอร์ม (PricingEngine) เท่านั้น
-            // ข้อ 7 (เจ้าของตัดสิน 2026-12-19): PV ที่ร้านตั้งเองไม่เกิน 10% ของราคาสินค้า
-            'pv_value' => SellerProductService::sellerPvRules($request->input('price')),
             'customer_cashback' => 'nullable|numeric|min:0',
             'cashback_percentage' => 'nullable|numeric|min:0|max:100',
             'main_image' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
@@ -127,7 +122,11 @@ class ProductController extends Controller
             'free_shipping_min_amount' => 'nullable|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
             // ช่อง "ส่งฟรีเมื่อซื้อครบ" ของแบบคิดตามน้ำหนัก — เดิมใช้ค่าโดยไม่ตรวจ
             'free_shipping_min_amount_weight' => 'nullable|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
-        ]);
+        ]), $this->priceMessages());
+
+        $products = app(SellerProductService::class);
+        // ราคาที่ผู้ขายกรอก = ราคาร้าน (ฟอร์มเก่าส่ง price มา = ราคาร้านเช่นกัน)
+        $storePrice = $products->resolveStorePrice($request->only(['store_price', 'price']));
 
         DB::beginTransaction();
 
@@ -156,7 +155,9 @@ class ProductController extends Controller
                 'sku' => $request->sku ?: 'PRD-'.strtoupper(Str::random(8)),
                 'description' => $request->description,
                 'short_description' => $request->short_description,
-                'price' => $request->price,
+                // price (ราคาออนไลน์) ตั้งชั่วคราวเท่าราคาร้าน แล้วซิงก์ + GP หลังผูกร้าน (syncOnlinePrice)
+                'store_price' => $storePrice,
+                'price' => $storePrice,
                 'compare_at_price' => $request->compare_at_price,
                 'cost_price' => $request->cost_price,
                 'stock_quantity' => $request->stock_quantity,
@@ -183,6 +184,8 @@ class ProductController extends Controller
             // commission_rate เก็บเป็น "ค่าแสดงผล" = อัตรา GP ที่แพลตฟอร์มคิดจริง ณ ตอนนี้
             // (เงินจริงคิดจาก PricingEngine ตอนแบ่งเงินเสมอ ไม่อ่านคอลัมน์นี้)
             $this->syncDisplayedGpRate($product);
+            // ราคาออนไลน์ = ราคาร้าน + GP ปัจจุบัน (ทุกหน้าที่แสดงราคา/ตะกร้าอ่าน price)
+            $products->syncOnlinePrice($product);
 
             // Create PV for default MLM plan if specified
             if ($request->filled('pv_value') && $request->pv_value > 0) {
@@ -278,12 +281,9 @@ class ProductController extends Controller
             ->where('seller_id', auth()->id())
             ->firstOrFail();
 
-        $request->validate([
+        $request->validate(array_merge($this->priceRules($request), [
             'name' => 'required|string|max:255',
             'category_id' => 'required|exists:product_categories,id',
-            // 🐛 แก้ 2026-12-18: ใส่เพดานเท่ากับ API แอป (SellerProductService::rules) — เดิมไม่มี max
-            //    ค่าเกินคอลัมน์ decimal(10,2) กลายเป็น SQL error แทนข้อความตรวจฟอร์ม
-            'price' => 'required|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
             'compare_at_price' => 'nullable|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
             'cost_price' => 'nullable|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
             'stock_quantity' => 'required|integer|min:0|max:1000000',
@@ -294,8 +294,6 @@ class ProductController extends Controller
             'dimensions' => 'nullable|string|max:100',
             'sku' => 'nullable|string|unique:products,sku,'.$product->id,
             'track_inventory' => 'boolean',
-            // ข้อ 7 (เจ้าของตัดสิน 2026-12-19): PV ที่ร้านตั้งเองไม่เกิน 10% ของราคาสินค้า
-            'pv_value' => SellerProductService::sellerPvRules($request->input('price')),
             'customer_cashback' => 'nullable|numeric|min:0',
             'cashback_percentage' => 'nullable|numeric|min:0|max:100',
             'main_image' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
@@ -309,7 +307,11 @@ class ProductController extends Controller
             'free_shipping_min_amount_weight' => 'nullable|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
             // สต็อกที่ฟอร์มโหลดมาตอนเปิดหน้า (ช่องซ่อน) — ใช้กันเขียนทับยอดที่ขายไประหว่างแก้ไข
             'original_stock_quantity' => 'nullable|integer',
-        ]);
+        ]), $this->priceMessages());
+
+        $products = app(SellerProductService::class);
+        // ราคาร้าน — ฟอร์ม/สคริปต์เก่าส่ง price = ราคาออนไลน์เดิมกลับมา (ไม่ได้แก้ราคา) → คงราคาร้านเดิม
+        $storePrice = $products->resolveStorePrice($request->only(['store_price', 'price']), $product);
 
         DB::beginTransaction();
 
@@ -365,7 +367,8 @@ class ProductController extends Controller
                 'sku' => $request->sku ?: $product->sku,
                 'description' => $request->description,
                 'short_description' => $request->short_description,
-                'price' => $request->price,
+                // ราคาร้าน (price = ราคาออนไลน์ ซิงก์ด้านล่าง)
+                'store_price' => $storePrice,
                 'compare_at_price' => $request->compare_at_price,
                 'cost_price' => $request->cost_price,
                 'track_inventory' => $request->track_inventory ?? true,
@@ -385,6 +388,8 @@ class ProductController extends Controller
 
             // อัปเดตค่าแสดงผล GP ให้ตรงกับอัตราที่แพลตฟอร์มคิดจริง
             $this->syncDisplayedGpRate($product);
+            // ราคาออนไลน์ = ราคาร้าน + GP ปัจจุบัน
+            $products->syncOnlinePrice($product);
 
             // Update or create PV for default MLM plan if specified
             // 🐛 Fix 2026-07-24: ใช้ default plan (settings/is_default) ให้ตรงกับที่ checkout
@@ -617,6 +622,44 @@ class ProductController extends Controller
             'buyerVatRate' => $engine->buyerVatRate(),
             'mlmEnabled' => $engine->mlmEnabled(),
             'pvValue' => $product !== null ? $engine->pvInfoForProduct($product)['pv'] : 0.0,
+            // ราคาร้านที่ผู้ขายตั้งไว้ (ข้อมูลเก่าที่ยังไม่มี store_price → ใช้ price)
+            'storePrice' => $product !== null ? $engine->storePriceOf($product) : null,
+        ];
+    }
+
+    /**
+     * กฎตรวจราคา: store_price = ราคาร้านที่ผู้ขายกรอก · price = ชื่อช่องเดิม (ฟอร์ม/สคริปต์เก่า) ถือเป็นราคาร้าน
+     *
+     * 🐛 แก้ 2026-12-18: เพดานเท่ากับ API แอป (SellerProductService::MAX_PRICE) — ค่าเกิน decimal(10,2) ไม่กลายเป็น SQL error
+     * ข้อ 7 (เจ้าของตัดสิน 2026-12-19): PV ที่ร้านตั้งเองไม่เกิน 10% ของราคาร้าน
+     *
+     * @return array<string, mixed>
+     */
+    private function priceRules(Request $request): array
+    {
+        $max = SellerProductService::MAX_PRICE;
+
+        return [
+            'store_price' => 'nullable|required_without:price|numeric|min:0|max:'.$max,
+            'price' => 'nullable|required_without:store_price|numeric|min:0|max:'.$max,
+            'pv_value' => SellerProductService::sellerPvRules($request->input('store_price', $request->input('price'))),
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function priceMessages(): array
+    {
+        return [
+            'store_price.required_without' => 'กรุณากรอกราคาร้าน',
+            'store_price.numeric' => 'ราคาร้านต้องเป็นตัวเลข',
+            'store_price.min' => 'ราคาร้านต้องไม่ติดลบ',
+            'store_price.max' => 'ราคาร้านสูงเกินไป',
+            'price.required_without' => 'กรุณากรอกราคาร้าน',
+            'price.numeric' => 'ราคาต้องเป็นตัวเลข',
+            'price.min' => 'ราคาต้องไม่ติดลบ',
+            'price.max' => 'ราคาสูงเกินไป',
         ];
     }
 
