@@ -68,6 +68,8 @@ class VendorStore extends Model
         'minimum_order_amount',
         'shipping_fee',
         'free_shipping_threshold',
+        'weight_first_kg_fee',
+        'weight_extra_kg_fee',
         'enable_cod',
         // 🛵 (2026-09-25) ส่งด้วยไรเดอร์ของแพลตฟอร์ม + จุดรับของ (migration 2026_09_25_170000)
         'rider_delivery_enabled',
@@ -114,6 +116,8 @@ class VendorStore extends Model
         'minimum_order_amount' => 'decimal:2',
         'shipping_fee' => 'decimal:2',
         'free_shipping_threshold' => 'decimal:2',
+        'weight_first_kg_fee' => 'decimal:2',
+        'weight_extra_kg_fee' => 'decimal:2',
         'enable_cod' => 'boolean',
         'rider_delivery_enabled' => 'boolean',
         'pickup_latitude' => 'float',

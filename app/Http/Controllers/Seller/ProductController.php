@@ -9,6 +9,7 @@ use App\Models\ProductImage;
 use App\Services\ImageUploadService;
 use App\Services\Pricing\PricingEngine;
 use App\Services\Seller\SellerProductService;
+use App\Services\ShippingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -118,11 +119,12 @@ class ProductController extends Controller
             // Shipping validation
             'shipping_method' => 'nullable|in:free,flat_rate,weight_based,store_default',
             'shipping_fee' => 'nullable|numeric|min:0|max:'.self::MAX_SHIPPING_FEE,
+            'shipping_fee_additional' => 'nullable|numeric|min:0|max:'.self::MAX_SHIPPING_FEE,
             'shipping_weight_kg' => 'nullable|numeric|min:0|max:99999',
             'free_shipping_min_amount' => 'nullable|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
             // ช่อง "ส่งฟรีเมื่อซื้อครบ" ของแบบคิดตามน้ำหนัก — เดิมใช้ค่าโดยไม่ตรวจ
             'free_shipping_min_amount_weight' => 'nullable|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
-        ]), $this->priceMessages());
+        ]), $this->priceMessages() + $this->shippingMessages());
 
         $products = app(SellerProductService::class);
         // ราคาที่ผู้ขายกรอก = ราคาร้าน (ฟอร์มเก่าส่ง price มา = ราคาร้านเช่นกัน)
@@ -169,17 +171,9 @@ class ProductController extends Controller
                 'customer_cashback' => $request->customer_cashback ?? 0,
                 'cashback_percentage' => $request->cashback_percentage ?? 0,
                 'main_image_url' => $mainImageUrl,
-                // Shipping fields
-                'shipping_method' => $request->shipping_method ?? 'store_default',
-                // products.shipping_fee เป็น NOT NULL DEFAULT 0 — ฟอร์ม V4 ปิดช่องค่าส่ง (disabled) เมื่อไม่ใช่ค่าส่งคงที่
-                // เบราว์เซอร์จึงไม่ส่งช่องนี้มา → ใช้ 0 แทน null (เดิมสร้างสินค้าแบบ "ใช้ค่าร้าน/ส่งฟรี" ไม่ได้เลย)
-                'shipping_fee' => $request->filled('shipping_fee') ? round((float) $request->shipping_fee, 2) : 0,
-                'shipping_weight_kg' => $request->shipping_weight_kg,
-                'free_shipping_min_amount' => $request->free_shipping_min_amount
-                    ?? $request->free_shipping_min_amount_weight,
                 'is_active' => true,
                 'published_at' => now(),
-            ]);
+            ] + $this->shippingFields($request, null));
 
             // commission_rate เก็บเป็น "ค่าแสดงผล" = อัตรา GP ที่แพลตฟอร์มคิดจริง ณ ตอนนี้
             // (เงินจริงคิดจาก PricingEngine ตอนแบ่งเงินเสมอ ไม่อ่านคอลัมน์นี้)
@@ -301,13 +295,14 @@ class ProductController extends Controller
             // Shipping validation
             'shipping_method' => 'nullable|in:free,flat_rate,weight_based,store_default',
             'shipping_fee' => 'nullable|numeric|min:0|max:'.self::MAX_SHIPPING_FEE,
+            'shipping_fee_additional' => 'nullable|numeric|min:0|max:'.self::MAX_SHIPPING_FEE,
             'shipping_weight_kg' => 'nullable|numeric|min:0|max:99999',
             'free_shipping_min_amount' => 'nullable|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
             // ช่อง "ส่งฟรีเมื่อซื้อครบ" ของแบบคิดตามน้ำหนัก — เดิมใช้ค่าโดยไม่ตรวจ
             'free_shipping_min_amount_weight' => 'nullable|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
             // สต็อกที่ฟอร์มโหลดมาตอนเปิดหน้า (ช่องซ่อน) — ใช้กันเขียนทับยอดที่ขายไประหว่างแก้ไข
             'original_stock_quantity' => 'nullable|integer',
-        ]), $this->priceMessages());
+        ]), $this->priceMessages() + $this->shippingMessages());
 
         $products = app(SellerProductService::class);
         // ราคาร้าน — ฟอร์ม/สคริปต์เก่าส่ง price = ราคาออนไลน์เดิมกลับมา (ไม่ได้แก้ราคา) → คงราคาร้านเดิม
@@ -377,14 +372,7 @@ class ProductController extends Controller
                 'dimensions' => $request->dimensions,
                 'customer_cashback' => $request->customer_cashback ?? 0,
                 'cashback_percentage' => $request->cashback_percentage ?? 0,
-                // Shipping fields
-                'shipping_method' => $request->shipping_method ?? $product->shipping_method ?? 'store_default',
-                'shipping_fee' => $request->shipping_fee ?? $product->shipping_fee,
-                'shipping_weight_kg' => $request->shipping_weight_kg ?? $product->shipping_weight_kg,
-                'free_shipping_min_amount' => $request->free_shipping_min_amount
-                    ?? $request->free_shipping_min_amount_weight
-                    ?? $product->free_shipping_min_amount,
-            ], $stockFields));
+            ] + $this->shippingFields($request, $product), $stockFields));
 
             // อัปเดตค่าแสดงผล GP ให้ตรงกับอัตราที่แพลตฟอร์มคิดจริง
             $this->syncDisplayedGpRate($product);
@@ -624,6 +612,31 @@ class ProductController extends Controller
             'pvValue' => $product !== null ? $engine->pvInfoForProduct($product)['pv'] : 0.0,
             // ราคาร้านที่ผู้ขายตั้งไว้ (ข้อมูลเก่าที่ยังไม่มี store_price → ใช้ price)
             'storePrice' => $product !== null ? $engine->storePriceOf($product) : null,
+            'storeShipping' => [
+                'flat_fee' => ShippingService::storeFlatFee($store),
+                'flat_fee_is_custom' => (float) ($store?->shipping_fee ?? 0) > 0,
+                'free_threshold' => ShippingService::storeFreeThreshold($store),
+                'free_threshold_is_custom' => (float) ($store?->free_shipping_threshold ?? 0) > 0,
+                'weight_custom' => ShippingService::hasCustomWeightRates($store),
+                'weight_first_kg_fee' => $store?->weight_first_kg_fee !== null ? (float) $store->weight_first_kg_fee : null,
+                'weight_extra_kg_fee' => $store?->weight_extra_kg_fee !== null ? (float) $store->weight_extra_kg_fee : null,
+                'rider_enabled' => (bool) ($store?->rider_delivery_enabled ?? false),
+            ],
+        ];
+    }
+
+    /**
+     * ข้อความผิดพลาดของช่องค่าส่ง (ภาษาไทย)
+     *
+     * @return array<string, string>
+     */
+    private function shippingMessages(): array
+    {
+        return [
+            'shipping_fee.max' => 'ค่าส่งชิ้นแรกต้องไม่เกิน ฿'.number_format(self::MAX_SHIPPING_FEE),
+            'shipping_fee_additional.max' => 'ค่าส่งชิ้นถัดไปต้องไม่เกิน ฿'.number_format(self::MAX_SHIPPING_FEE),
+            'shipping_fee_additional.min' => 'ค่าส่งชิ้นถัดไปต้องไม่ติดลบ',
+            'shipping_weight_kg.max' => 'น้ำหนักจัดส่งมากเกินไป',
         ];
     }
 
@@ -660,6 +673,37 @@ class ProductController extends Controller
             'price.numeric' => 'ราคาต้องเป็นตัวเลข',
             'price.min' => 'ราคาต้องไม่ติดลบ',
             'price.max' => 'ราคาสูงเกินไป',
+        ];
+    }
+
+    /**
+     * ค่าส่งของสินค้าจากฟอร์ม (สร้าง/แก้ไข)
+     *
+     * ฟอร์ม V4 ปิด (disabled) ช่องของวิธีที่ไม่ได้เลือก เบราว์เซอร์จึงไม่ส่งมา:
+     *   - ช่องของวิธีที่เลือก → ใช้ค่าที่ส่งมา (ว่าง = ล้างค่า)
+     *   - ช่องที่ไม่ได้ส่งมา → สร้างใหม่ใช้ค่าว่าง / แก้ไขคงค่าเดิม (ไคลเอนต์อื่นที่ไม่ส่งช่องนี้ไม่ถูกล้าง)
+     * products.shipping_fee เป็น NOT NULL DEFAULT 0 → ว่าง = 0
+     *
+     * @return array<string, mixed>
+     */
+    private function shippingFields(Request $request, ?Product $product): array
+    {
+        $method = $request->input('shipping_method') ?: ($product->shipping_method ?? 'store_default');
+        $money = fn ($v) => is_numeric($v) ? round((float) $v, 2) : null;
+        $keep = fn (string $field, string $column) => $request->exists($field)
+            ? $money($request->input($field))
+            : ($product?->{$column} !== null ? (float) $product->{$column} : null);
+
+        $freeMinField = $method === 'weight_based' ? 'free_shipping_min_amount_weight' : 'free_shipping_min_amount';
+
+        return [
+            'shipping_method' => $method,
+            'shipping_fee' => $keep('shipping_fee', 'shipping_fee') ?? 0,
+            'shipping_fee_additional' => $keep('shipping_fee_additional', 'shipping_fee_additional'),
+            'shipping_weight_kg' => $request->exists('shipping_weight_kg')
+                ? (is_numeric($request->input('shipping_weight_kg')) ? round((float) $request->input('shipping_weight_kg'), 3) : null)
+                : $product?->shipping_weight_kg,
+            'free_shipping_min_amount' => $keep($freeMinField, 'free_shipping_min_amount'),
         ];
     }
 

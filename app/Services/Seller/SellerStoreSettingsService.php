@@ -35,6 +35,7 @@ class SellerStoreSettingsService
         'business_type', 'tax_id', 'company_name',
         'facebook_url', 'line_oa_id', 'instagram_url', 'tiktok_url',
         'minimum_order_amount', 'shipping_fee', 'free_shipping_threshold',
+        'weight_first_kg_fee', 'weight_extra_kg_fee',
         'enable_cod', 'enable_reviews',
         'rider_delivery_enabled', 'pickup_address', 'pickup_latitude', 'pickup_longitude',
         'store_pickup_enabled',  // 🏪 รับที่ร้าน
@@ -70,6 +71,9 @@ class SellerStoreSettingsService
             'minimum_order_amount' => $amount,
             'shipping_fee' => $amount,
             'free_shipping_threshold' => $amount,
+            // ค่าส่งตามน้ำหนักของร้าน (ว่าง = ใช้อัตรามาตรฐานระบบ)
+            'weight_first_kg_fee' => 'sometimes|nullable|numeric|min:0|max:100000',
+            'weight_extra_kg_fee' => 'sometimes|nullable|numeric|min:0|max:100000',
             'enable_cod' => 'sometimes|boolean',
             'enable_reviews' => 'sometimes|boolean',
             'rider_delivery_enabled' => 'sometimes|boolean',
@@ -120,6 +124,12 @@ class SellerStoreSettingsService
             'free_shipping_threshold.numeric' => 'ยอดส่งฟรีต้องเป็นตัวเลข',
             'free_shipping_threshold.min' => 'ยอดส่งฟรีต้องไม่ติดลบ',
             'free_shipping_threshold.max' => 'ยอดส่งฟรีสูงเกินไป',
+            'weight_first_kg_fee.numeric' => 'ค่าส่งกิโลแรกต้องเป็นตัวเลข',
+            'weight_first_kg_fee.min' => 'ค่าส่งกิโลแรกต้องไม่ติดลบ',
+            'weight_first_kg_fee.max' => 'ค่าส่งกิโลแรกสูงเกินไป',
+            'weight_extra_kg_fee.numeric' => 'ค่าส่งกิโลถัดไปต้องเป็นตัวเลข',
+            'weight_extra_kg_fee.min' => 'ค่าส่งกิโลถัดไปต้องไม่ติดลบ',
+            'weight_extra_kg_fee.max' => 'ค่าส่งกิโลถัดไปสูงเกินไป',
             'pickup_latitude.required_with' => 'กรุณาปักหมุดจุดรับของให้ครบ',
             'pickup_longitude.required_with' => 'กรุณาปักหมุดจุดรับของให้ครบ',
             'pickup_latitude.between' => 'พิกัดจุดรับของไม่ถูกต้อง',
@@ -176,6 +186,11 @@ class SellerStoreSettingsService
             $errors['store_pickup_enabled'] = 'เปิดให้ลูกค้ามารับที่ร้านต้องปักหมุดจุดรับของก่อน';
         }
 
+        $firstKg = array_key_exists('weight_first_kg_fee', $data) ? $data['weight_first_kg_fee'] : $store->weight_first_kg_fee;
+        if (array_key_exists('weight_extra_kg_fee', $data) && is_numeric($data['weight_extra_kg_fee']) && ! is_numeric($firstKg)) {
+            $errors['weight_first_kg_fee'] = 'กรุณากรอกค่าส่งกิโลแรกด้วย (ว่างทั้งสองช่อง = ใช้อัตรามาตรฐานระบบ)';
+        }
+
         $vatOn = array_key_exists('vat_registered', $data) ? (bool) $data['vat_registered'] : (bool) $store->vat_registered;
         // ตรวจเฉพาะเมื่อส่งสถานะ VAT หรือเลขภาษีมา (ไม่บล็อกการแก้ช่องอื่นของร้านที่ข้อมูลเก่าไม่ครบ)
         if ($vatOn && (array_key_exists('vat_registered', $data) || array_key_exists('tax_id', $data))) {
@@ -220,8 +235,10 @@ class SellerStoreSettingsService
                 $data[$amount] = $data[$amount] === null ? 0 : round((float) $data[$amount], 2);
             }
         }
-        if (array_key_exists('free_shipping_threshold', $data) && $data['free_shipping_threshold'] !== null) {
-            $data['free_shipping_threshold'] = round((float) $data['free_shipping_threshold'], 2);
+        foreach (['free_shipping_threshold', 'weight_first_kg_fee', 'weight_extra_kg_fee'] as $nullableAmount) {
+            if (array_key_exists($nullableAmount, $data) && $data[$nullableAmount] !== null) {
+                $data[$nullableAmount] = round((float) $data[$nullableAmount], 2);
+            }
         }
         foreach (['store_name', 'store_phone', 'store_email', 'tax_id', 'company_name', 'line_oa_id'] as $text) {
             if (array_key_exists($text, $data) && is_string($data[$text])) {
@@ -330,6 +347,8 @@ class SellerStoreSettingsService
             'minimum_order_amount' => (float) ($store->minimum_order_amount ?? 0),
             'shipping_fee' => (float) ($store->shipping_fee ?? 0),
             'free_shipping_threshold' => $store->free_shipping_threshold !== null ? (float) $store->free_shipping_threshold : null,
+            'weight_first_kg_fee' => $store->weight_first_kg_fee !== null ? (float) $store->weight_first_kg_fee : null,
+            'weight_extra_kg_fee' => $store->weight_extra_kg_fee !== null ? (float) $store->weight_extra_kg_fee : null,
             'enable_cod' => (bool) $store->enable_cod,
             'enable_reviews' => (bool) $store->enable_reviews,
             'rider_delivery_enabled' => (bool) $store->rider_delivery_enabled,

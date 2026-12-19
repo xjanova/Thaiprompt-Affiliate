@@ -68,6 +68,9 @@ class StoreController extends Controller
             'minimum_order_amount' => 'nullable|numeric|min:0',
             'shipping_fee' => 'nullable|numeric|min:0',
             'free_shipping_threshold' => 'nullable|numeric|min:0',
+            // 🚚 (2026-12-19) ร้านตั้งค่าส่งตามน้ำหนักเอง: กิโลแรก + กิโลถัดไป (ว่าง = ใช้อัตรามาตรฐานระบบ)
+            'weight_first_kg_fee' => 'nullable|numeric|min:0|max:100000',
+            'weight_extra_kg_fee' => 'nullable|numeric|min:0|max:100000',
             // 🛵 (2026-09-25) ส่งด้วยไรเดอร์ของแพลตฟอร์ม: ต้องปักหมุดจุดรับของก่อนเปิด
             'rider_delivery_enabled' => 'nullable|boolean',
             'pickup_address' => 'nullable|string|max:500',
@@ -86,7 +89,20 @@ class StoreController extends Controller
             'pickup_longitude.required_with' => 'กรุณาปักหมุดจุดรับของให้ครบ',
             'pickup_latitude.between' => 'พิกัดจุดรับของไม่ถูกต้อง',
             'pickup_longitude.between' => 'พิกัดจุดรับของไม่ถูกต้อง',
+            'weight_first_kg_fee.numeric' => 'ค่าส่งกิโลแรกต้องเป็นตัวเลข',
+            'weight_first_kg_fee.min' => 'ค่าส่งกิโลแรกต้องไม่ติดลบ',
+            'weight_first_kg_fee.max' => 'ค่าส่งกิโลแรกสูงเกินไป',
+            'weight_extra_kg_fee.numeric' => 'ค่าส่งกิโลถัดไปต้องเป็นตัวเลข',
+            'weight_extra_kg_fee.min' => 'ค่าส่งกิโลถัดไปต้องไม่ติดลบ',
+            'weight_extra_kg_fee.max' => 'ค่าส่งกิโลถัดไปสูงเกินไป',
         ]);
+
+        // ตั้งค่ากิโลถัดไปแต่ไม่ตั้งกิโลแรก = ยังไม่ได้เปิดอัตราของร้าน → ให้กรอกกิโลแรกก่อน
+        if (! is_numeric($request->input('weight_first_kg_fee')) && is_numeric($request->input('weight_extra_kg_fee'))) {
+            return back()->withInput()->withErrors([
+                'weight_first_kg_fee' => 'กรุณากรอกค่าส่งกิโลแรกด้วย (ว่างทั้งสองช่อง = ใช้อัตรามาตรฐานระบบ)',
+            ]);
+        }
 
         // สวิตช์: ฟอร์ม V4 ส่ง hidden 0 + checkbox 1 (ไม่ติ๊ก = "0") → ต้องอ่านด้วย boolean() ไม่ใช่ has()
         // (has() จะเป็น true เสมอเพราะมี hidden 0 → ปิด COD/รีวิวไม่ได้) · ไม่ส่งช่องมาเลย = ปิด เหมือนเดิม

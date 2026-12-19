@@ -218,19 +218,42 @@
                            value="{{ old('minimum_order_amount', $store->minimum_order_amount) }}">
                     @error('minimum_order_amount')<div class="sv4-err">{{ $message }}</div>@enderror
                 </div>
+            </div>
+
+            {{-- 🚚 ค่าส่งพัสดุของร้าน (ร้านกำหนดเอง) — สูตรเดียวกับตะกร้าจริง (ShippingService) --}}
+            <div class="sv4-h2" style="margin-top:20px; font-size:15px;">🚚 ค่าส่งพัสดุของร้าน</div>
+            <div class="sv4-sub">ใช้กับสินค้าที่เลือก "ใช้ค่าเริ่มต้นของร้าน" และ "คิดตามน้ำหนัก" · ช่องที่เว้นว่างใช้ค่ามาตรฐานของระบบ</div>
+            <div class="sv4-grid" style="margin-top:12px;">
                 <div>
-                    <label for="shipping_fee" class="sv4-label">ค่าจัดส่งพัสดุเริ่มต้น (บาท)</label>
+                    <label for="shipping_fee" class="sv4-label">ค่าส่งเริ่มต้นต่อออเดอร์ (บาท)</label>
                     <input type="number" name="shipping_fee" id="shipping_fee" min="0" step="0.01" class="tp-input tp-num"
-                           value="{{ old('shipping_fee', $store->shipping_fee) }}">
+                           value="{{ old('shipping_fee', $store->shipping_fee) }}" placeholder="{{ \App\Services\ShippingService::DEFAULT_SHIPPING_FEE }}">
+                    <div class="sv4-hint">คิดครั้งเดียวต่อออเดอร์ของร้าน · 0/ว่าง = ค่ามาตรฐาน ฿{{ number_format(\App\Services\ShippingService::DEFAULT_SHIPPING_FEE) }}</div>
                     @error('shipping_fee')<div class="sv4-err">{{ $message }}</div>@enderror
                 </div>
                 <div>
                     <label for="free_shipping_threshold" class="sv4-label">ส่งฟรีเมื่อซื้อครบ (บาท)</label>
                     <input type="number" name="free_shipping_threshold" id="free_shipping_threshold" min="0" step="0.01" class="tp-input tp-num"
-                           value="{{ old('free_shipping_threshold', $store->free_shipping_threshold) }}">
+                           value="{{ old('free_shipping_threshold', $store->free_shipping_threshold) }}" placeholder="{{ \App\Services\ShippingService::DEFAULT_FREE_SHIPPING_THRESHOLD }}">
+                    <div class="sv4-hint">0/ว่าง = ค่ามาตรฐาน ฿{{ number_format(\App\Services\ShippingService::DEFAULT_FREE_SHIPPING_THRESHOLD) }}</div>
                     @error('free_shipping_threshold')<div class="sv4-err">{{ $message }}</div>@enderror
                 </div>
+                <div>
+                    <label for="weight_first_kg_fee" class="sv4-label">ตามน้ำหนัก: กิโลแรก (บาท)</label>
+                    <input type="number" name="weight_first_kg_fee" id="weight_first_kg_fee" min="0" step="0.01" class="tp-input tp-num"
+                           value="{{ old('weight_first_kg_fee', $store->weight_first_kg_fee) }}" placeholder="ว่าง = อัตราระบบ">
+                    <div class="sv4-hint">ค่าส่งสำหรับน้ำหนักไม่เกิน 1 กก.</div>
+                    @error('weight_first_kg_fee')<div class="sv4-err">{{ $message }}</div>@enderror
+                </div>
+                <div>
+                    <label for="weight_extra_kg_fee" class="sv4-label">ตามน้ำหนัก: กิโลถัดไปกิโลละ (บาท)</label>
+                    <input type="number" name="weight_extra_kg_fee" id="weight_extra_kg_fee" min="0" step="0.01" class="tp-input tp-num"
+                           value="{{ old('weight_extra_kg_fee', $store->weight_extra_kg_fee) }}" placeholder="0">
+                    <div class="sv4-hint">เศษกิโลปัดขึ้น เช่น 2.3 กก. = กิโลแรก + 2 × ค่านี้</div>
+                    @error('weight_extra_kg_fee')<div class="sv4-err">{{ $message }}</div>@enderror
+                </div>
             </div>
+            <div class="sv4-hint" style="margin-top:8px;">ค่าส่งที่ลูกค้าจ่ายโอนเข้าร้านเต็มจำนวน (ไม่หัก GP) เพื่อใช้จ่ายค่าขนส่ง · ส่งด้วยไรเดอร์คิดตามระยะทางแยกต่างหาก</div>
 
             <div class="sv4-grid" style="margin-top:14px;">
                 <div x-data="{ c: @js($primaryColor) }">
