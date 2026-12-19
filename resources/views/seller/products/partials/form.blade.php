@@ -146,7 +146,7 @@
                             <label for="pv_value" class="sv4-label">ค่าแนะนำ (PV ต่อชิ้น)</label>
                             <input type="number" name="pv_value" id="pv_value" min="0" step="0.01" inputmode="decimal" class="tp-input tp-num"
                                    x-model="pv" value="{{ old('pv_value', $pvValue ?? 0) }}" placeholder="0">
-                            <div class="sv4-hint">คะแนนสำหรับจ่ายค่าแนะนำให้ผู้ที่ช่วยแนะนำสินค้า 0 = ไม่หักค่าแนะนำ</div>
+                            <div class="sv4-hint">คะแนนสำหรับจ่ายค่าแนะนำให้ผู้ที่ช่วยแนะนำสินค้า 0 = ไม่หักค่าแนะนำ · ตั้งได้ไม่เกิน {{ rtrim(rtrim(number_format(\App\Services\Seller\SellerProductService::MAX_SELLER_PV_PERCENT, 2), '0'), '.') }}% ของราคาสินค้า</div>
                             @error('pv_value')<div class="sv4-err">{{ $message }}</div>@enderror
                         </div>
                     @endif

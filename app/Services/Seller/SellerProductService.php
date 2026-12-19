@@ -39,6 +39,43 @@ class SellerProductService
     /** ราคาสูงสุดที่รับ (กันค่าเกินคอลัมน์ decimal(10,2) จน SQL error) — เท่ากับหน้าวางแผนราคา */
     public const MAX_PRICE = 10000000;
 
+    /**
+     * เพดาน PV ที่ร้านตั้งเองได้ = % ของราคาสินค้า (เจ้าของตัดสิน 2026-12-19 ข้อ 7: 10%)
+     * ยศคิดจาก PV แล้ว — ไม่มีเพดานร้านตั้ง PV สูงเพื่อดันยศได้ · แอดมินตั้ง PV ผ่านหลังบ้านได้ตามเดิม (ไม่ติดเพดานนี้)
+     */
+    public const MAX_SELLER_PV_PERCENT = 10.0;
+
+    /**
+     * PV สูงสุดที่ร้านตั้งได้สำหรับราคานี้ (ต่อชิ้น ปัดลง 2 ตำแหน่ง)
+     */
+    public static function maxSellerPv(float $price): float
+    {
+        return floor(max(0.0, $price) * self::MAX_SELLER_PV_PERCENT) / 100;
+    }
+
+    /**
+     * กฎตรวจ pv_value ของร้าน: ไม่ติดลบ และไม่เกิน MAX_SELLER_PV_PERCENT ของราคาที่ส่งมาในฟอร์มเดียวกัน
+     *
+     * @return array<int, mixed>
+     */
+    public static function sellerPvRules(mixed $price): array
+    {
+        return [
+            'nullable',
+            'numeric',
+            'min:0',
+            function (string $attribute, mixed $value, \Closure $fail) use ($price): void {
+                if (! is_numeric($value) || ! is_numeric($price)) {
+                    return; // ตัวเลขผิดรูปให้กฎ numeric/price แจ้งเอง
+                }
+                $max = self::maxSellerPv((float) $price);
+                if ((float) $value > $max + 1e-9) {
+                    $fail('PV ตั้งได้ไม่เกิน '.rtrim(rtrim(number_format(self::MAX_SELLER_PV_PERCENT, 2), '0'), '.').'% ของราคาสินค้า (ราคานี้ตั้งได้สูงสุด '.number_format($max, 2).' PV)');
+                }
+            },
+        ];
+    }
+
     /** รูปเพิ่มเติมสูงสุดต่อสินค้า (ไม่นับรูปหลัก) — เท่ากับฟอร์มเว็บ */
     public const MAX_GALLERY_IMAGES = 10;
 
