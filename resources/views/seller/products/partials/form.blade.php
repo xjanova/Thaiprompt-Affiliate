@@ -10,7 +10,7 @@
  | category_id, brand, weight, dimensions
  |
  | ตัวคำนวณรายได้ด้านขวาเรียก POST seller.pricing.quote (PricingEngine ชุดเดียวกับตอนแบ่งเงินจริง)
- |   + shipping{...} → ราคาหน้าร้านรวมค่าส่ง (ShippingService ชุดเดียวกับตะกร้า)
+ |   + shipping{...} → ราคาหน้าร้าน = ราคาออนไลน์ + ค่าส่ง (ShippingService ชุดเดียวกับตะกร้า) + VAT ผู้ซื้อถ้าเปิด
  | category_id มาจากตัวเลือก 2 ขั้น (หมวดหลัก → ประเภทย่อย) ผ่าน hidden input
  | ตัวแปรเพิ่ม: $storeShipping (ค่าส่งของร้านจาก ProductController::pricingContext)
  --}}
@@ -442,11 +442,14 @@
                 </template>
                 <template x-if="sf">
                     <div style="margin-top:14px;">
-                        <div class="sv4-kv"><span>ราคาสินค้า</span><span class="tp-num" x-text="money(sf.price)"></span></div>
+                        <div class="sv4-kv"><span>ราคาสินค้าที่ลูกค้าเห็น (รวม GP แล้ว)</span><span class="tp-num" x-text="money(sf.price)"></span></div>
                         <div class="sv4-kv">
                             <span>ค่าส่ง (ซื้อ 1 ชิ้น)</span>
                             <span class="tp-num" :style="sf.fee_one > 0 ? '' : 'color:{{ $ui::OK }}; font-weight:800;'" x-text="sf.fee_one > 0 ? '+' + money(sf.fee_one) : 'ส่งฟรี'"></span>
                         </div>
+                        <template x-if="sf.vat_one > 0">
+                            <div class="sv4-kv"><span x-text="'VAT ' + Number(sf.buyer_vat_rate) + '% (ลูกค้าจ่ายเพิ่ม)'"></span><span class="tp-num" x-text="'+' + money(sf.vat_one)"></span></div>
+                        </template>
                         <div class="sv4-well" style="margin-top:10px; text-align:center;">
                             <div style="font-size:11.5px; color:var(--ink2);">ลูกค้าจ่ายรวม (1 ชิ้น)</div>
                             <div class="tp-num" style="font-size:28px; font-weight:800;" x-text="money(sf.buyer_total_one)"></div>

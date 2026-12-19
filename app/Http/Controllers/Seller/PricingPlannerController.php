@@ -150,7 +150,7 @@ class PricingPlannerController extends Controller
             $gpInfo = $engine->gpRateInfoForProduct($subject);
 
             $storefront = isset($data['shipping']) && is_array($data['shipping'])
-                ? $this->storefrontPreview($subject, (float) $data['price'], $data['shipping'], (float) $breakdown->seller_net)
+                ? $this->storefrontPreview($subject, (float) $priced['online_price'], $data['shipping'], (float) $priced['online']->seller_net, $engine)
                 : null;
 
             return response()->json([
@@ -409,14 +409,14 @@ class PricingPlannerController extends Controller
     }
 
     /**
-     * ราคาหน้าร้านที่ลูกค้าเห็น/จ่าย (ราคาสินค้า + ค่าส่งพัสดุ) จากค่าส่งที่กำลังกรอกในฟอร์ม — สูตรเดียวกับตะกร้าจริง (ShippingService)
+     * ราคาหน้าร้านที่ลูกค้าเห็น/จ่าย (ราคาออนไลน์ + ค่าส่งพัสดุ + VAT ผู้ซื้อถ้าเปิด) จากค่าส่งที่กำลังกรอกในฟอร์ม — สูตรเดียวกับตะกร้าจริง (ShippingService)
      *
      * ค่าส่งพัสดุที่ลูกค้าจ่ายโอนเข้าร้านเต็มจำนวน (ไม่หัก GP — OrderDistributionService shipping_share)
      *
      * @param  array<string, mixed>  $shipping  method, fee, additional, weight_kg, weight_g, free_min
      * @return array<string, mixed>
      */
-    private function storefrontPreview(Product $subject, float $price, array $shipping, float $sellerNet): array
+    private function storefrontPreview(Product $subject, float $price, array $shipping, float $sellerNet, PricingEngine $engine): array
     {
         $num = fn (string $key) => isset($shipping[$key]) && is_numeric($shipping[$key]) ? round(max(0.0, (float) $shipping[$key]), 3) : null;
 
@@ -431,13 +431,20 @@ class PricingPlannerController extends Controller
             'free_shipping_min_amount' => $num('free_min'),
         ]);
 
-        $preview = app(ShippingService::class)->sellerPreview($draft);
-        $store = $this->storeFor((int) $subject->seller_id);
+        $shippingService = app(ShippingService::class);
+        $preview = $shippingService->sellerPreview($draft);
+        $store = $shippingService->storeFor($draft);
+
+        // VAT ที่ผู้ซื้อจ่ายเพิ่ม (เมื่อแพลตฟอร์มเปิด) คิดจากราคาสินค้า + ค่าส่ง — สูตรเดียวกับตอนสั่งซื้อ
+        $vatOne = $engine->buyerVat($price + $preview['fee_one']);
+        $vatTwo = $engine->buyerVat($price * 2 + $preview['fee_two']);
 
         return $preview + [
             'price' => round($price, 2),
-            'buyer_total_one' => round($price + $preview['fee_one'], 2),
-            'buyer_total_two' => round($price * 2 + $preview['fee_two'], 2),
+            'buyer_vat_rate' => $engine->buyerVatRate(),
+            'vat_one' => round($vatOne, 2),
+            'buyer_total_one' => round($price + $preview['fee_one'] + $vatOne, 2),
+            'buyer_total_two' => round($price * 2 + $preview['fee_two'] + $vatTwo, 2),
             'seller_receive_one' => round($sellerNet + $preview['fee_one'], 2),
             'rider_enabled' => (bool) ($store?->rider_delivery_enabled ?? false),
         ];

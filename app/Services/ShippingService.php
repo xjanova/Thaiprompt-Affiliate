@@ -244,7 +244,8 @@ class ShippingService
         if ($product->seller_id) {
             $key = 'user:'.$product->seller_id;
 
-            return $this->storeCache[$key] ??= VendorStore::where('user_id', $product->seller_id)->orderBy('id')->first();
+            // "ร้านปัจจุบัน" ของผู้ขาย (ตัวเดียวกับที่ผูกสินค้าใหม่และด่าน has.vendor.store)
+            return $this->storeCache[$key] ??= VendorStore::currentFor((int) $product->seller_id);
         }
 
         return null;

@@ -124,7 +124,7 @@ class ProductController extends Controller
             'free_shipping_min_amount' => 'nullable|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
             // ช่อง "ส่งฟรีเมื่อซื้อครบ" ของแบบคิดตามน้ำหนัก — เดิมใช้ค่าโดยไม่ตรวจ
             'free_shipping_min_amount_weight' => 'nullable|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
-        ]), $this->priceMessages() + $this->shippingMessages());
+        ]), $this->priceMessages());
 
         $products = app(SellerProductService::class);
         // ราคาที่ผู้ขายกรอก = ราคาร้าน (ฟอร์มเก่าส่ง price มา = ราคาร้านเช่นกัน)
@@ -302,7 +302,7 @@ class ProductController extends Controller
             'free_shipping_min_amount_weight' => 'nullable|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
             // สต็อกที่ฟอร์มโหลดมาตอนเปิดหน้า (ช่องซ่อน) — ใช้กันเขียนทับยอดที่ขายไประหว่างแก้ไข
             'original_stock_quantity' => 'nullable|integer',
-        ]), $this->priceMessages() + $this->shippingMessages());
+        ]), $this->priceMessages());
 
         $products = app(SellerProductService::class);
         // ราคาร้าน — ฟอร์ม/สคริปต์เก่าส่ง price = ราคาออนไลน์เดิมกลับมา (ไม่ได้แก้ราคา) → คงราคาร้านเดิม
@@ -372,7 +372,7 @@ class ProductController extends Controller
                 'dimensions' => $request->dimensions,
                 'customer_cashback' => $request->customer_cashback ?? 0,
                 'cashback_percentage' => $request->cashback_percentage ?? 0,
-            ] + $this->shippingFields($request, $product), $stockFields));
+            ], $stockFields, $this->shippingFields($request, $product)));
 
             // อัปเดตค่าแสดงผล GP ให้ตรงกับอัตราที่แพลตฟอร์มคิดจริง
             $this->syncDisplayedGpRate($product);
@@ -626,21 +626,6 @@ class ProductController extends Controller
     }
 
     /**
-     * ข้อความผิดพลาดของช่องค่าส่ง (ภาษาไทย)
-     *
-     * @return array<string, string>
-     */
-    private function shippingMessages(): array
-    {
-        return [
-            'shipping_fee.max' => 'ค่าส่งชิ้นแรกต้องไม่เกิน ฿'.number_format(self::MAX_SHIPPING_FEE),
-            'shipping_fee_additional.max' => 'ค่าส่งชิ้นถัดไปต้องไม่เกิน ฿'.number_format(self::MAX_SHIPPING_FEE),
-            'shipping_fee_additional.min' => 'ค่าส่งชิ้นถัดไปต้องไม่ติดลบ',
-            'shipping_weight_kg.max' => 'น้ำหนักจัดส่งมากเกินไป',
-        ];
-    }
-
-    /**
      * กฎตรวจราคา: store_price = ราคาร้านที่ผู้ขายกรอก · price = ชื่อช่องเดิม (ฟอร์ม/สคริปต์เก่า) ถือเป็นราคาร้าน
      *
      * 🐛 แก้ 2026-12-18: เพดานเท่ากับ API แอป (SellerProductService::MAX_PRICE) — ค่าเกิน decimal(10,2) ไม่กลายเป็น SQL error
@@ -673,6 +658,10 @@ class ProductController extends Controller
             'price.numeric' => 'ราคาต้องเป็นตัวเลข',
             'price.min' => 'ราคาต้องไม่ติดลบ',
             'price.max' => 'ราคาสูงเกินไป',
+            'shipping_fee.max' => 'ค่าส่งชิ้นแรกต้องไม่เกิน ฿'.number_format(self::MAX_SHIPPING_FEE),
+            'shipping_fee_additional.max' => 'ค่าส่งชิ้นถัดไปต้องไม่เกิน ฿'.number_format(self::MAX_SHIPPING_FEE),
+            'shipping_fee_additional.min' => 'ค่าส่งชิ้นถัดไปต้องไม่ติดลบ',
+            'shipping_weight_kg.max' => 'น้ำหนักจัดส่งมากเกินไป',
         ];
     }
 
