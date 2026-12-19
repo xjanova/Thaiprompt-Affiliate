@@ -9,6 +9,7 @@ use App\Models\VendorStore;
 use App\Services\Pricing\PricingEngine;
 use App\Services\Pricing\StrategyAdvisor;
 use App\Services\Seller\SellerProductService;
+use App\Services\ShippingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -103,6 +104,14 @@ class PricingPlannerController extends Controller
             'product_id' => 'nullable|integer',
             'shipping_fee' => 'nullable|numeric|min:0|max:100000',
             'pv' => 'nullable|numeric|min:0|max:1000000',
+            // ฟอร์มสินค้า: ค่าส่งที่กำลังกรอก (ยังไม่บันทึก) → คำนวณ "ราคาหน้าร้าน" ที่ลูกค้าจ่ายรวมค่าส่ง
+            'shipping' => 'nullable|array',
+            'shipping.method' => 'nullable|in:free,flat_rate,weight_based,store_default',
+            'shipping.fee' => 'nullable|numeric|min:0|max:'.ProductController::MAX_SHIPPING_FEE,
+            'shipping.additional' => 'nullable|numeric|min:0|max:'.ProductController::MAX_SHIPPING_FEE,
+            'shipping.weight_kg' => 'nullable|numeric|min:0|max:99999',
+            'shipping.weight_g' => 'nullable|numeric|min:0|max:99999999',
+            'shipping.free_min' => 'nullable|numeric|min:0|max:'.self::MAX_PRICE,
         ], $this->messages());
 
         $userId = (int) $request->user()->id;
@@ -140,6 +149,10 @@ class PricingPlannerController extends Controller
 
             $gpInfo = $engine->gpRateInfoForProduct($subject);
 
+            $storefront = isset($data['shipping']) && is_array($data['shipping'])
+                ? $this->storefrontPreview($subject, (float) $priced['online_price'], $data['shipping'], (float) $priced['online']->seller_net, $engine)
+                : null;
+
             return response()->json([
                 'success' => true,
                 'message' => 'คำนวณแล้ว',
@@ -151,6 +164,7 @@ class PricingPlannerController extends Controller
                     'gp_label_th' => $gpInfo['label_th'],
                     'gp_source' => $gpInfo['source'],
                     'gp_promo_active' => $engine->gpPromoActive(),
+                    'storefront' => $storefront,
                 ],
             ]);
         } catch (InvalidArgumentException $e) {
@@ -392,6 +406,48 @@ class PricingPlannerController extends Controller
         }
 
         return Product::where('seller_id', $userId)->whereKey((int) $productId)->first();
+    }
+
+    /**
+     * ราคาหน้าร้านที่ลูกค้าเห็น/จ่าย (ราคาออนไลน์ + ค่าส่งพัสดุ + VAT ผู้ซื้อถ้าเปิด) จากค่าส่งที่กำลังกรอกในฟอร์ม — สูตรเดียวกับตะกร้าจริง (ShippingService)
+     *
+     * ค่าส่งพัสดุที่ลูกค้าจ่ายโอนเข้าร้านเต็มจำนวน (ไม่หัก GP — OrderDistributionService shipping_share)
+     *
+     * @param  array<string, mixed>  $shipping  method, fee, additional, weight_kg, weight_g, free_min
+     * @return array<string, mixed>
+     */
+    private function storefrontPreview(Product $subject, float $price, array $shipping, float $sellerNet, PricingEngine $engine): array
+    {
+        $num = fn (string $key) => isset($shipping[$key]) && is_numeric($shipping[$key]) ? round(max(0.0, (float) $shipping[$key]), 3) : null;
+
+        // สำเนาสินค้า (ไม่บันทึก) ใส่ราคาและค่าส่งที่กำลังกรอก
+        $draft = (clone $subject)->forceFill([
+            'price' => round($price, 2),
+            'shipping_method' => $shipping['method'] ?? 'store_default',
+            'shipping_fee' => $num('fee') ?? 0,
+            'shipping_fee_additional' => $num('additional'),
+            'shipping_weight_kg' => $num('weight_kg'),
+            'weight' => $num('weight_g'),
+            'free_shipping_min_amount' => $num('free_min'),
+        ]);
+
+        $shippingService = app(ShippingService::class);
+        $preview = $shippingService->sellerPreview($draft);
+        $store = $shippingService->storeFor($draft);
+
+        // VAT ที่ผู้ซื้อจ่ายเพิ่ม (เมื่อแพลตฟอร์มเปิด) คิดจากราคาสินค้า + ค่าส่ง — สูตรเดียวกับตอนสั่งซื้อ
+        $vatOne = $engine->buyerVat($price + $preview['fee_one']);
+        $vatTwo = $engine->buyerVat($price * 2 + $preview['fee_two']);
+
+        return $preview + [
+            'price' => round($price, 2),
+            'buyer_vat_rate' => $engine->buyerVatRate(),
+            'vat_one' => round($vatOne, 2),
+            'buyer_total_one' => round($price + $preview['fee_one'] + $vatOne, 2),
+            'buyer_total_two' => round($price * 2 + $preview['fee_two'] + $vatTwo, 2),
+            'seller_receive_one' => round($sellerNet + $preview['fee_one'], 2),
+            'rider_enabled' => (bool) ($store?->rider_delivery_enabled ?? false),
+        ];
     }
 
     /**

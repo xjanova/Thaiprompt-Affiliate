@@ -100,7 +100,7 @@ class SellerProductService
     public const SHIPPING_METHODS = [
         'store_default' => 'ใช้ค่าเริ่มต้นของร้าน',
         'free' => 'ส่งฟรี',
-        'flat_rate' => 'ค่าส่งเหมาต่อชิ้น',
+        'flat_rate' => 'ตั้งค่าส่งเอง: ชิ้นแรก + ชิ้นถัดไป',
         'weight_based' => 'คิดตามน้ำหนัก',
     ];
 
@@ -146,6 +146,8 @@ class SellerProductService
             'track_inventory' => 'nullable|boolean',
             'shipping_method' => 'nullable|in:'.implode(',', array_keys(self::SHIPPING_METHODS)),
             'shipping_fee' => 'nullable|numeric|min:0|max:'.ProductController::MAX_SHIPPING_FEE,
+            // ค่าส่งชิ้นถัดไปชิ้นละ (ค่าส่งเหมา) — null/0 = คิดครั้งเดียวต่อรายการ
+            'shipping_fee_additional' => 'nullable|numeric|min:0|max:'.ProductController::MAX_SHIPPING_FEE,
             'shipping_weight_kg' => 'nullable|numeric|min:0|max:99999',
             'free_shipping_min_amount' => 'nullable|numeric|min:0|max:'.self::MAX_PRICE,
         ];
@@ -225,6 +227,9 @@ class SellerProductService
             'shipping_fee.numeric' => 'ค่าส่งต้องเป็นตัวเลข',
             'shipping_fee.min' => 'ค่าส่งต้องไม่ติดลบ',
             'shipping_fee.max' => "ค่าส่งต่อชิ้นต้องไม่เกิน ฿{$maxShip}",
+            'shipping_fee_additional.numeric' => 'ค่าส่งชิ้นถัดไปต้องเป็นตัวเลข',
+            'shipping_fee_additional.min' => 'ค่าส่งชิ้นถัดไปต้องไม่ติดลบ',
+            'shipping_fee_additional.max' => "ค่าส่งชิ้นถัดไปต้องไม่เกิน ฿{$maxShip}",
             'shipping_weight_kg.numeric' => 'น้ำหนักจัดส่งต้องเป็นตัวเลข',
             'shipping_weight_kg.min' => 'น้ำหนักจัดส่งต้องไม่ติดลบ',
             'shipping_weight_kg.max' => 'น้ำหนักจัดส่งมากเกินไป',
@@ -589,6 +594,7 @@ class SellerProductService
                     'shipping_method' => $method,
                     // products.shipping_fee เป็น NOT NULL DEFAULT 0
                     'shipping_fee' => isset($data['shipping_fee']) ? round((float) $data['shipping_fee'], 2) : 0,
+                    'shipping_fee_additional' => $this->money($data['shipping_fee_additional'] ?? null),
                     'shipping_weight_kg' => $data['shipping_weight_kg'] ?? null,
                     'free_shipping_min_amount' => $this->money($data['free_shipping_min_amount'] ?? null),
                     'is_active' => true,
@@ -685,6 +691,9 @@ class SellerProductService
                 // เงินคืนลูกค้า/PV เป็นฟีเจอร์เฉพาะเว็บ → คงค่าเดิม (ไม่แตะ)
                 'shipping_method' => $data['shipping_method'] ?? $locked->shipping_method ?? 'store_default',
                 'shipping_fee' => isset($data['shipping_fee']) ? round((float) $data['shipping_fee'], 2) : $locked->shipping_fee,
+                'shipping_fee_additional' => array_key_exists('shipping_fee_additional', $data)
+                    ? $this->money($data['shipping_fee_additional'])
+                    : $locked->shipping_fee_additional,
                 // ส่งคีย์มาเป็น null = ล้างค่า (ไม่ส่งคีย์ = คงค่าเดิม)
                 'shipping_weight_kg' => array_key_exists('shipping_weight_kg', $data) ? $data['shipping_weight_kg'] : $locked->shipping_weight_kg,
                 'free_shipping_min_amount' => array_key_exists('free_shipping_min_amount', $data)
@@ -1021,6 +1030,7 @@ class SellerProductService
             'dimensions' => $product->dimensions,
             'shipping_method' => $product->shipping_method ?: 'store_default',
             'shipping_fee' => (float) ($product->shipping_fee ?? 0),
+            'shipping_fee_additional' => $product->shipping_fee_additional !== null ? (float) $product->shipping_fee_additional : null,
             'shipping_weight_kg' => $product->shipping_weight_kg !== null ? (float) $product->shipping_weight_kg : null,
             'free_shipping_min_amount' => $product->free_shipping_min_amount !== null ? (float) $product->free_shipping_min_amount : null,
             'low_stock_threshold' => $threshold,
