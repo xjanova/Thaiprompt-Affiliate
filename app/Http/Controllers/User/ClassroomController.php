@@ -9,6 +9,7 @@ use App\Models\ClassroomLesson;
 use App\Models\ClassroomLessonProgress;
 use App\Models\User;
 use App\Services\Classroom\ClassroomException;
+use App\Services\Classroom\ClassroomGuideCatalog;
 use App\Services\Classroom\ClassroomPresenter;
 use App\Services\Classroom\ClassroomProgressService;
 use App\Services\Classroom\ClassroomQuizService;
@@ -27,6 +28,7 @@ use Illuminate\View\View;
  * - course     บทเรียนในคอร์ส + สถานะสอบ (ล็อก / พร้อมสอบ / รอสอบใหม่ / ทำค้าง)
  * - lesson     เล่นวิดีโอด้วย YouTube IFrame API + ส่ง heartbeat ทุก 10 วิ (progress → JSON)
  * - startQuiz  เริ่มสอบ → พาไปหน้าข้อสอบ · quiz/submit/result
+ * - guide      คู่มือใช้งานทีละขั้นพร้อมภาพหน้าจอจริง (ClassroomGuideCatalog)
  */
 class ClassroomController extends Controller
 {
@@ -34,6 +36,7 @@ class ClassroomController extends Controller
         private readonly ClassroomPresenter $presenter,
         private readonly ClassroomProgressService $progress,
         private readonly ClassroomQuizService $quiz,
+        private readonly ClassroomGuideCatalog $guides,
     ) {}
 
     public function index(Request $request): View
@@ -43,6 +46,7 @@ class ClassroomController extends Controller
 
         return view('user.classroom.index', [
             'courses' => $this->presenter->courseList($user),
+            'guides' => $this->guides->all(),
             'pageTitle' => 'ห้องเรียน',
         ]);
     }
@@ -55,7 +59,22 @@ class ClassroomController extends Controller
 
         return view('user.classroom.course', [
             'course' => $this->presenter->courseDetail($user, $model),
+            'guides' => $this->guides->forRole((string) $model->role),
             'pageTitle' => $model->title,
+        ]);
+    }
+
+    /**
+     * 📖 คู่มือใช้งานทีละขั้นจากหน้าจอจริง (อ่านได้ทุกคน ไม่ผูกกับการสอบ)
+     */
+    public function guide(string $guide): View
+    {
+        $data = $this->guides->find($guide);
+        abort_if($data === null, 404);
+
+        return view('user.classroom.guide', [
+            'guide' => $data,
+            'pageTitle' => $data['title'],
         ]);
     }
 

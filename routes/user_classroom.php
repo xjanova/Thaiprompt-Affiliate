@@ -28,4 +28,7 @@ Route::prefix('classroom')->name('classroom.')->controller(ClassroomController::
         ->middleware('throttle:10,1,web-classroom-quiz-submit')
         ->name('attempt.submit');
     Route::get('/attempts/{attempt}/result', 'result')->whereNumber('attempt')->name('result');
+
+    // 📖 (2026-12-19) คู่มือใช้งานทีละขั้นจากหน้าจอจริง (resources/classroom-guides/{guide}.json)
+    Route::get('/guides/{guide}', 'guide')->where('guide', '[a-z0-9-]+')->name('guide');
 });
