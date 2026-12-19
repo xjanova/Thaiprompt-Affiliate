@@ -1,7 +1,8 @@
 {{--
     ห้องเรียน (user.classroom.index) — คอร์สผู้ขาย / ไรเดอร์ / ผู้ซื้อ · ธีมโนวาเต็ม
     Controller: User\ClassroomController@index
-    ตัวแปร: courses (ClassroomPresenter::courseList — เหมือน GET /api/v1/classroom/courses), pageTitle
+    ตัวแปร: courses (ClassroomPresenter::courseList — เหมือน GET /api/v1/classroom/courses),
+            guides (ClassroomGuideCatalog::all — คู่มือทีละขั้นจากหน้าจอจริง), pageTitle
 --}}
 @extends('layouts.user-nova')
 
@@ -9,6 +10,9 @@
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('theme-nova/member/classroom-video.css') }}?v={{ filemtime(public_path('theme-nova/member/classroom-video.css')) }}">
+    @if(! empty($guides))
+        <link rel="stylesheet" href="{{ asset('theme-nova/member/classroom-guide.css') }}?v={{ filemtime(public_path('theme-nova/member/classroom-guide.css')) }}">
+    @endif
 @endpush
 
 @php
@@ -38,6 +42,20 @@
     <section class="nvm-card nvm-alert nvm-alert--bad" role="alert">
         <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
         <div class="nvm-alert__txt"><b>ทำรายการไม่สำเร็จ</b><p>{{ session('error') }}</p></div>
+    </section>
+@endif
+
+@if(! empty($guides))
+    <section aria-labelledby="nvm-cg-list-h" class="nvm-stack">
+        <div class="nvm-cv-row nvm-cv-row--between">
+            <h2 id="nvm-cg-list-h" class="nvm-cv-title">📖 คู่มือใช้งานจากหน้าจอจริง</h2>
+            <span class="nvm-help">ไม่ต้องสอบ อ่านทบทวนได้ทุกเมื่อ</span>
+        </div>
+        <div class="nvm-cv-grid">
+            @foreach($guides as $g)
+                @include('user.classroom.partials.guide-card', ['g' => $g])
+            @endforeach
+        </div>
     </section>
 @endif
 

@@ -371,7 +371,8 @@
             </div>
         </section>
 
-        <div style="position:sticky; bottom:12px; z-index:5;">
+        {{-- มือถือ: เผื่อระยะแถบล่างโนวา (--nvm-tabbar-space) — เดิม bottom:12px ปุ่มบันทึกจมใต้แถบล่างจนกดไม่ได้ --}}
+        <div style="position:sticky; bottom:calc(12px + var(--nvm-tabbar-space, 0px)); z-index:5;">
             <div class="tp-card" style="padding:12px 14px; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px;">
                 <a href="{{ route('seller.dashboard') }}" class="tp-btn">ยกเลิก</a>
                 <button type="submit" class="tp-btn tp-btn-primary" style="padding:0 24px;" :disabled="busy">

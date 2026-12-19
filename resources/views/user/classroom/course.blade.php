@@ -1,7 +1,8 @@
 {{--
     คอร์ส (user.classroom.course) — บทเรียน + สถานะสอบ · ธีมโนวาเต็ม
     Controller: User\ClassroomController@course
-    ตัวแปร: course (ClassroomPresenter::courseDetail — เหมือน GET /api/v1/classroom/courses/{id}), pageTitle
+    ตัวแปร: course (ClassroomPresenter::courseDetail — เหมือน GET /api/v1/classroom/courses/{id}),
+            guides (คู่มือทีละขั้นของบทบาทนี้ — ClassroomGuideCatalog::forRole), pageTitle
 --}}
 @extends('layouts.user-nova')
 
@@ -9,6 +10,9 @@
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('theme-nova/member/classroom-video.css') }}?v={{ filemtime(public_path('theme-nova/member/classroom-video.css')) }}">
+    @if(! empty($guides))
+        <link rel="stylesheet" href="{{ asset('theme-nova/member/classroom-guide.css') }}?v={{ filemtime(public_path('theme-nova/member/classroom-guide.css')) }}">
+    @endif
 @endpush
 
 @php
@@ -62,6 +66,11 @@
         <div class="nvm-meter__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $course['progress_pct'] }}" aria-label="ความคืบหน้าคอร์ส"><i style="--w: {{ (int) $course['progress_pct'] }}%"></i></div>
     </div>
 </section>
+
+{{-- คู่มือใช้งานจากหน้าจอจริงของบทบาทนี้ (อ่านประกอบ ไม่นับเป็นบทเรียน/ไม่ผูกการสอบ) --}}
+@foreach($guides ?? [] as $g)
+    @include('user.classroom.partials.guide-card', ['g' => $g])
+@endforeach
 
 <div class="nvm-split">
     {{-- บทเรียน --}}

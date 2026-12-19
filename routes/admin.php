@@ -1990,6 +1990,10 @@ Route::prefix('riders')->name('riders.')->group(function () {
     // ตรวจเอกสารที่ไรเดอร์เปลี่ยนหลังอนุมัติแล้ว
     Route::post('/{rider}/documents-reviewed', [RiderController::class, 'markDocumentsReviewed'])->name('documents-reviewed');
 
+    // 🛡️ เงินประกันไรเดอร์: บันทึกเงินก้อนที่รับนอกระบบ / คืนเงินประกันตอนเลิก
+    Route::post('/{rider}/deposit/record', [RiderController::class, 'recordDeposit'])->name('deposit.record');
+    Route::post('/{rider}/deposit/refund', [RiderController::class, 'refundDeposit'])->name('deposit.refund');
+
     // อนุมัติไรเดอร์
     Route::post('/{rider}/approve', [RiderController::class, 'approve'])->name('approve');
 

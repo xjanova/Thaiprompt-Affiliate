@@ -6,10 +6,12 @@ use App\Exceptions\RiderJobException;
 use App\Models\FreshMarketOrder;
 use App\Models\Order;
 use App\Models\Rider;
+use App\Models\RiderDepositRecord;
 use App\Models\RiderJob;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
 use App\Services\DeliveryFeeCalculator;
+use App\Services\RiderNotificationService;
 use App\Services\WalletService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -35,7 +37,14 @@ use Illuminate\Support\Facades\Log;
  * ยอดสะสมเก็บที่ riders.deposit_amount · ยอดเป้าหมายล็อกที่ riders.deposit_target ตอนหักงวดแรก
  * สถานะ: pending → collecting (กำลังผ่อน) → paid (ครบ = แสดงสีเขียว)
  *
- * ⚠️ ยังไม่ทำ: คืนเงินประกันเป็นเงินจริงตอนเลิกเป็นไรเดอร์ (Rider::refundDeposit เปลี่ยนแค่สถานะ) — รอเจ้าของตัดสินใจกติกา
+ * แอดมิน (หลังบ้าน > ไรเดอร์ > รายละเอียด) — 2026-12-19:
+ *   recordLumpSum : บันทึกเงินประกันที่ไรเดอร์จ่ายเป็นก้อนนอกระบบ (เงินสด/โอน) — ไม่ขยับเงินในกระเป๋า
+ *   refund        : คืนเงินประกันตอนไรเดอร์เลิก — เฉพาะคนที่สะสมครบยอดแล้ว (กติกาเจ้าของ 2026-12-19)
+ *                   แอดมินใส่ยอดที่คืนเอง (ไม่เกินยอดที่วางไว้)
+ *                   คืนเข้ากระเป๋าในระบบ หรือ บันทึกว่าคืนนอกระบบแล้ว (เงินสด/โอน)
+ *                   ทำไม่ได้ระหว่างไรเดอร์มีงานที่เงินยังไม่เคลียร์
+ *   ทุกรายการบันทึกที่ rider_deposit_records
+ *   ช่องทางคืน / หักอะไรก่อนคืน แอดมินเลือกตอนกดคืน
  */
 class RiderDepositService
 {
@@ -44,6 +53,9 @@ class RiderDepositService
 
     /** reference_type ของรายการที่ไรเดอร์เติมเงินประกันเอง (reference_id = id ไรเดอร์) */
     public const REF_TOPUP = 'rider_deposit_topup';
+
+    /** reference_type ของรายการคืนเงินประกันเข้ากระเป๋า (reference_id = id ของ rider_deposit_records) */
+    public const REF_REFUND = 'rider_deposit_refund';
 
     public const ORDER_CAP_CODE = 'DEPOSIT_TOO_LOW';
 
@@ -428,5 +440,308 @@ class RiderDepositService
             'order_multiplier' => $config['order_multiplier'],
             'free_order_limit' => $config['free_order_limit'],
         ];
+    }
+
+    // =====================================================
+    // แอดมิน: บันทึกเงินก้อน / คืนเงินประกัน (2026-12-19)
+    // =====================================================
+
+    /**
+     * แอดมินบันทึกเงินประกันที่ไรเดอร์จ่ายเป็นก้อนนอกระบบ (เงินสด/โอน)
+     *
+     * ไม่ขยับเงินในกระเป๋า — แค่บวกยอดสะสม · ครบยอดรวม = paid · ยังไม่ครบ = collecting (ผ่อนต่อจากค่าวิ่งได้)
+     * ไรเดอร์ที่คืนเงินประกันไปแล้ว = เริ่มนับใหม่จาก 0 (กลับมาทำงานใหม่)
+     *
+     * @throws RiderJobException
+     */
+    public function recordLumpSum(Rider $rider, float $amount, string $method, ?string $reference = null, ?string $note = null, ?int $adminId = null): RiderDepositRecord
+    {
+        $amount = round($amount, 2);
+        if ($amount < 1) {
+            throw RiderJobException::notEligible('ยอดเงินประกันต้องตั้งแต่ ฿1 ขึ้นไป', 'DEPOSIT_AMOUNT_INVALID');
+        }
+
+        if (! in_array($method, [RiderDepositRecord::METHOD_CASH, RiderDepositRecord::METHOD_TRANSFER], true)) {
+            throw RiderJobException::notEligible('เลือกช่องทางที่รับเงิน (เงินสด หรือ โอน)', 'DEPOSIT_METHOD_INVALID');
+        }
+
+        $record = DB::transaction(function () use ($rider, $amount, $method, $reference, $note, $adminId) {
+            /** @var Rider $locked */
+            $locked = Rider::whereKey($rider->id)->lockForUpdate()->firstOrFail();
+
+            $restart = $locked->deposit_status === 'refunded';
+            if ($restart) {
+                // คืนไปแล้ว → เริ่มใหม่ ใช้ยอดรวมตามค่าตั้งปัจจุบัน
+                $locked->deposit_target = null;
+                $locked->deposit_per_bill = null;
+            }
+
+            $config = $this->config();
+            $target = $this->targetFor($locked, $config);
+            $before = $restart ? 0.0 : round(max(0.0, (float) $locked->deposit_amount), 2);
+            $after = round($before + $amount, 2);
+            // ไม่มียอดรวม (ตั้ง 0) = ระบบเดิม: วางเงินแล้วถือว่าครบ
+            $done = $target <= 0 || $after >= $target;
+
+            $locked->forceFill([
+                'deposit_target' => $target > 0 ? $target : null,
+                'deposit_amount' => $after,
+                'deposit_status' => $done ? 'paid' : 'collecting',
+                'deposit_paid_at' => $done ? ($restart ? now() : ($locked->deposit_paid_at ?? now())) : ($restart ? null : $locked->deposit_paid_at),
+                'deposit_transaction_id' => $this->cleanText($reference, 100) ?? $locked->deposit_transaction_id,
+            ])->save();
+
+            return RiderDepositRecord::create([
+                'rider_id' => $locked->id,
+                'type' => RiderDepositRecord::TYPE_LUMP_SUM,
+                'method' => $method,
+                'amount' => $amount,
+                'collected_before' => $before,
+                'collected_after' => $after,
+                'reference' => $this->cleanText($reference, 100),
+                'note' => $this->cleanText($note, 500),
+                'created_by' => $adminId,
+            ]);
+        });
+
+        Log::info('RiderDeposit: lump sum recorded', [
+            'rider_id' => $rider->id,
+            'record_id' => $record->id,
+            'amount' => $amount,
+            'method' => $method,
+            'admin_id' => $adminId,
+        ]);
+
+        $this->notifyRider(
+            $rider,
+            '🛡️ บันทึกเงินประกัน ฿'.number_format($amount, 2).' แล้ว',
+            'ยอดเงินประกันสะสม ฿'.number_format((float) $record->collected_after, 2),
+            ['event' => 'deposit_lump_sum', 'amount' => $amount],
+        );
+
+        return $record;
+    }
+
+    /**
+     * เหตุผลที่ยังคืนเงินประกันไม่ได้ (null = คืนได้)
+     *
+     * @return array{code: string, message: string}|null
+     */
+    public function refundBlockReason(Rider $rider): ?array
+    {
+        if ($rider->deposit_status === 'refunded') {
+            return ['code' => 'DEPOSIT_ALREADY_REFUNDED', 'message' => 'คืนเงินประกันไปแล้ว'];
+        }
+
+        $collected = $this->collectedFor($rider);
+        if ($collected <= 0) {
+            return ['code' => 'DEPOSIT_NOTHING_TO_REFUND', 'message' => 'ไรเดอร์ยังไม่มีเงินประกันให้คืน'];
+        }
+
+        // กติกาเจ้าของ (2026-12-19): คืนเงินประกันเฉพาะไรเดอร์ที่สะสมครบยอดแล้ว
+        if (! $this->isComplete($rider)) {
+            $target = $this->targetFor($rider);
+
+            return [
+                'code' => 'DEPOSIT_NOT_COMPLETE',
+                'message' => 'เงินประกันยังสะสมไม่ครบ (฿'.number_format($collected, 2).' จาก ฿'.number_format($target, 2)
+                    .') ตามกติกาคืนเฉพาะไรเดอร์ที่สะสมครบแล้ว',
+            ];
+        }
+
+        // งานที่ยังวิ่งอยู่ / ส่งแล้วแต่เงินยังไม่เคลียร์ → ยังคืนไม่ได้ (ค่าวิ่งงวดสุดท้ายยังไม่เข้า)
+        $inFlight = RiderJob::where('rider_id', $rider->id)
+            ->where(function ($q) {
+                $q->whereIn('status', array_merge(RiderJob::ACTIVE_STATUSES, ['delivered', RiderJob::STATUS_AWAITING_RELEASE]))
+                    ->orWhere(function ($q2) {
+                        $q2->where('status', 'completed')->whereNull('earnings_settled_at');
+                    });
+            })
+            ->value('job_number');
+
+        if ($inFlight !== null) {
+            return [
+                'code' => 'DEPOSIT_JOB_IN_PROGRESS',
+                'message' => 'ไรเดอร์ยังมีงาน #'.$inFlight.' ที่เงินยังไม่เคลียร์ ปิดงานให้เรียบร้อยก่อนคืนเงินประกัน',
+            ];
+        }
+
+        return null;
+    }
+
+    /**
+     * สะสมเงินประกันครบยอดแล้วหรือยัง (ไม่มียอดรวม = วางเงินแล้วถือว่าครบ)
+     */
+    public function isComplete(Rider $rider): bool
+    {
+        if ($rider->deposit_status === 'refunded') {
+            return false;
+        }
+
+        if ($rider->deposit_status === 'paid') {
+            return true;
+        }
+
+        $target = $this->targetFor($rider);
+        $collected = $this->collectedFor($rider);
+
+        return $collected > 0 && ($target <= 0 || $collected >= $target);
+    }
+
+    /**
+     * แอดมินคืนเงินประกันตอนไรเดอร์เลิก
+     *
+     * - คืนเฉพาะไรเดอร์ที่สะสมครบยอดแล้ว (กติกาเจ้าของ 2026-12-19) · ยังไม่ครบ = ไม่คืน
+     * - ยอดที่คืน แอดมินใส่เอง (ไม่เกินยอดที่ไรเดอร์วางไว้) · คืนไม่เต็มต้องใส่เหตุผล
+     * - method wallet = เข้ากระเป๋าในระบบ (ไรเดอร์ถอนเองตามขั้นตอนปกติ)
+     *   method cash/transfer = แอดมินจ่ายนอกระบบแล้ว ระบบแค่บันทึก
+     * - หลังคืน: สถานะ refunded · ยอดสะสม 0 · หยุดหักงวด · (ถ้าเปิดบังคับเงินประกัน) รับงานไม่ได้จนกว่าจะวางใหม่
+     *
+     * @throws RiderJobException
+     */
+    public function refund(Rider $rider, float $amount, string $method, ?string $reference = null, ?string $note = null, ?int $adminId = null): RiderDepositRecord
+    {
+        $amount = round($amount, 2);
+        $allowed = [RiderDepositRecord::METHOD_WALLET, RiderDepositRecord::METHOD_CASH, RiderDepositRecord::METHOD_TRANSFER];
+
+        if (! in_array($method, $allowed, true)) {
+            throw RiderJobException::notEligible('เลือกช่องทางคืนเงิน (เข้ากระเป๋า / เงินสด / โอน)', 'DEPOSIT_METHOD_INVALID');
+        }
+
+        if ($amount < 0.01) {
+            throw RiderJobException::notEligible('ยอดคืนต้องมากกว่า 0', 'DEPOSIT_AMOUNT_INVALID');
+        }
+
+        $record = DB::transaction(function () use ($rider, $amount, $method, $reference, $note, $adminId) {
+            /** @var Rider $locked */
+            $locked = Rider::whereKey($rider->id)->lockForUpdate()->firstOrFail();
+
+            if ($reason = $this->refundBlockReason($locked)) {
+                throw RiderJobException::notEligible($reason['message'], $reason['code']);
+            }
+
+            $collected = $this->collectedFor($locked);
+
+            if ($amount > $collected) {
+                throw RiderJobException::notEligible(
+                    'คืนได้ไม่เกินยอดที่ไรเดอร์วางไว้ ฿'.number_format($collected, 2),
+                    'DEPOSIT_REFUND_TOO_MUCH'
+                );
+            }
+
+            $withheld = round($collected - $amount, 2);
+            $note = $this->cleanText($note, 500);
+
+            if ($withheld > 0 && $note === null) {
+                throw RiderJobException::notEligible(
+                    'คืนไม่เต็มยอด (ไม่คืน ฿'.number_format($withheld, 2).') กรุณาใส่เหตุผล',
+                    'DEPOSIT_REFUND_NOTE_REQUIRED'
+                );
+            }
+
+            $record = RiderDepositRecord::create([
+                'rider_id' => $locked->id,
+                'type' => RiderDepositRecord::TYPE_REFUND,
+                'method' => $method,
+                'amount' => $amount,
+                'collected_before' => $collected,
+                'collected_after' => 0,
+                'withheld' => $withheld,
+                'reference' => $this->cleanText($reference, 100),
+                'note' => $note,
+                'created_by' => $adminId,
+            ]);
+
+            if ($method === RiderDepositRecord::METHOD_WALLET) {
+                $wallet = Wallet::where('user_id', $locked->user_id)->lockForUpdate()->first()
+                    ?? $this->wallets->getOrCreateWallet($locked->user);
+
+                $txn = $this->wallets->deposit(
+                    $wallet,
+                    $amount,
+                    'คืนเงินประกันไรเดอร์',
+                    self::REF_REFUND,
+                    (int) $record->id,
+                    [
+                        'kind' => 'rider_deposit_refund',
+                        'rider_id' => (int) $locked->id,
+                        'collected_before' => $collected,
+                        'withheld' => $withheld,
+                    ],
+                    'refund',
+                    true
+                );
+
+                $record->forceFill(['wallet_transaction_id' => $txn->id])->save();
+            }
+
+            $locked->forceFill([
+                'deposit_amount' => 0,
+                'deposit_status' => 'refunded',
+                'deposit_per_bill' => null,
+                'deposit_target' => null,
+            ])->save();
+
+            return $record;
+        });
+
+        Log::info('RiderDeposit: refunded', [
+            'rider_id' => $rider->id,
+            'record_id' => $record->id,
+            'amount' => $amount,
+            'withheld' => (float) $record->withheld,
+            'method' => $method,
+            'admin_id' => $adminId,
+        ]);
+
+        $this->notifyRider(
+            $rider,
+            '🛡️ คืนเงินประกัน ฿'.number_format($amount, 2),
+            $method === RiderDepositRecord::METHOD_WALLET
+                ? 'เงินประกันเข้ากระเป๋าแล้ว ถอนได้ที่หน้ารายได้ไรเดอร์'
+                : 'ทีมงานคืนเงินประกันให้แล้ว ('.$record->method_text.')',
+            ['event' => 'deposit_refunded', 'amount' => $amount],
+        );
+
+        return $record;
+    }
+
+    /**
+     * ประวัติรายการที่แอดมินบันทึก (ใหม่สุดก่อน)
+     *
+     * @return \Illuminate\Support\Collection<int, RiderDepositRecord>
+     */
+    public function records(Rider $rider, int $limit = 20)
+    {
+        return RiderDepositRecord::with('creator:id,name')
+            ->where('rider_id', $rider->id)
+            ->latest('id')
+            ->limit($limit)
+            ->get();
+    }
+
+    private function cleanText(?string $value, int $max): ?string
+    {
+        $value = trim((string) $value);
+
+        return $value === '' ? null : mb_substr($value, 0, $max);
+    }
+
+    /**
+     * แจ้งไรเดอร์ในแอป (ไม่มี LINE push) — แจ้งไม่ได้ห้ามทำให้รายการล้ม
+     */
+    private function notifyRider(Rider $rider, string $title, string $message, array $data): void
+    {
+        try {
+            app(RiderNotificationService::class)->notifyUser(
+                (int) $rider->user_id,
+                'rider_deposit',
+                $title,
+                $message,
+                array_merge(['type' => 'rider_deposit', 'screen' => 'rider'], $data),
+            );
+        } catch (\Throwable $e) {
+            Log::warning('RiderDeposit: notify failed', ['rider_id' => $rider->id, 'error' => $e->getMessage()]);
+        }
     }
 }
