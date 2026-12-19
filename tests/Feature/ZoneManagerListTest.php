@@ -131,4 +131,30 @@ class ZoneManagerListTest extends TestCase
             ->assertSee('name="zone_manager_user_ids"', false)
             ->assertSee('ผู้จัดการเขต (แผนที่เขต)');
     }
+
+    public function test_admin_toggles_open_to_all_and_old_forms_keep_it(): void
+    {
+        $this->assertFalse(ZoneMapService::configuredOpenToAll());
+
+        $this->actingAs($this->admin())
+            ->post(route('admin.pricing.gp-split.update'), $this->form(['zone_open_to_all' => '1']))
+            ->assertSessionHasNoErrors();
+        $this->assertTrue(ZoneMapService::configuredOpenToAll());
+
+        // ฟอร์มที่ไม่มีช่องนี้ → คงค่าเดิม
+        $this->actingAs($this->admin())
+            ->post(route('admin.pricing.gp-split.update'), $this->form())
+            ->assertSessionHasNoErrors();
+        $this->assertTrue(ZoneMapService::configuredOpenToAll());
+
+        $this->actingAs($this->admin())
+            ->post(route('admin.pricing.gp-split.update'), $this->form(['zone_open_to_all' => '0']))
+            ->assertSessionHasNoErrors();
+        $this->assertFalse(ZoneMapService::configuredOpenToAll());
+
+        $this->actingAs($this->admin())->get(route('admin.pricing.gp-split'))
+            ->assertOk()
+            ->assertSee('name="zone_open_to_all"', false)
+            ->assertSee('เปิดให้สมาชิกทุกคนจองเขตได้');
+    }
 }

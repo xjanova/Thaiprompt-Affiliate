@@ -80,8 +80,39 @@ class ZoneMapService
         return GpSplitService::normalizeUserIds($raw);
     }
 
+    /** ค่าตั้ง: เปิดให้สมาชิกทุกคนสมัคร/จองเขต/ปักหมุดออฟฟิศได้ (เจ้าของสั่ง 2026-12-19 "เปิดให้ทุกคนใช้การจองเขตได้เลยก่อน") */
+    public const KEY_OPEN_TO_ALL = 'zone_map.open_to_all';
+
     /**
-     * ผู้ใช้คนนี้เป็นผู้จัดการเขตที่แอดมินกำหนดไว้หรือไม่
+     * เปิดให้ทุกคนเป็นผู้จัดการเขต (สมัคร/จอง/ปักหมุด) ได้อยู่หรือไม่ — แอดมินเปิด/ปิดที่หน้าแบ่ง GP การ์ด "ผู้จัดการเขต"
+     * ปิด = เฉพาะรายชื่อ zone_map.manager_user_ids (แบบเดิม) · หนังสือแต่งตั้งยังออกได้เฉพาะคนในรายชื่อเสมอ
+     */
+    public function openToAll(): bool
+    {
+        // อ่านสดทุกครั้ง (query เดียว) — แอดมินปิดสวิตช์แล้วต้องมีผลทันที แม้ service ตัวเดิมถูกใช้ซ้ำ
+        return self::configuredOpenToAll();
+    }
+
+    /**
+     * อ่านค่าสวิตช์เปิดให้ทุกคน (ไม่มีแถว = ปิด)
+     */
+    public static function configuredOpenToAll(): bool
+    {
+        return filter_var(Setting::get(self::KEY_OPEN_TO_ALL, false), FILTER_VALIDATE_BOOLEAN);
+    }
+
+    /**
+     * ผู้ใช้คนนี้สมัคร/จองเขต/ปักหมุดออฟฟิศบนแผนที่ได้หรือไม่ (เปิดให้ทุกคน หรืออยู่ในรายชื่อผู้จัดการเขต)
+     */
+    public function canManage(User|int $user): bool
+    {
+        $id = $user instanceof User ? (int) $user->id : $user;
+
+        return $id > 0 && ($this->openToAll() || $this->isKeyman($id));
+    }
+
+    /**
+     * ผู้ใช้คนนี้เป็นผู้จัดการเขตที่แอดมินกำหนดไว้หรือไม่ (รายชื่อ — ใช้กับหนังสือแต่งตั้ง)
      */
     public function isKeyman(User|int $user): bool
     {
@@ -129,19 +160,21 @@ class ZoneMapService
     public function mapPayload(User $me): array
     {
         // แสดงเฉพาะเขต/โปรไฟล์ของคีย์แมนที่กำหนดอยู่ตอนนี้ (ถูกถอดจากคีย์แมน = หายจากแผนที่ ข้อมูลยังอยู่)
+        // เปิดให้ทุกคน → แสดงของทุกคน
+        $open = $this->openToAll();
         $keymen = $this->keymanIds();
-        $isKeyman = $this->isKeyman($me);
+        $isKeyman = $this->canManage($me);
 
-        $claims = $keymen === []
+        $claims = ! $open && $keymen === []
             ? collect()
-            : ZoneClaim::query()->whereIn('user_id', $keymen)->get(['user_id', 'amp_code']);
+            : ZoneClaim::query()->when(! $open, fn ($q) => $q->whereIn('user_id', $keymen))->get(['user_id', 'amp_code']);
         $countByUser = $claims->countBy('user_id');
 
-        $profiles = $keymen === []
+        $profiles = ! $open && $keymen === []
             ? collect()
             : ZoneManagerProfile::query()
                 ->with('user')
-                ->whereIn('user_id', $keymen)
+                ->when(! $open, fn ($q) => $q->whereIn('user_id', $keymen))
                 ->where(function ($q) use ($countByUser, $me) {
                     $q->whereIn('user_id', $countByUser->keys()->all())
                         ->orWhereNotNull('office_lat')
@@ -220,8 +253,8 @@ class ZoneMapService
         $index = $this->amphoeIndex();
         $codes = array_values(array_unique(array_filter($codes, fn ($c) => is_string($c) && isset($index[$c]))));
 
-        // ด่านสุดท้าย: จองได้เฉพาะคีย์แมนที่กำหนด (ผู้เรียกควรเช็คก่อนแล้ว)
-        if (! $this->isKeyman($user)) {
+        // ด่านสุดท้าย: จองได้เฉพาะคีย์แมนที่กำหนด หรือตอนเปิดให้ทุกคน (ผู้เรียกควรเช็คก่อนแล้ว)
+        if (! $this->canManage($user)) {
             return ['claimed' => [], 'taken' => [], 'limited' => $codes];
         }
 
@@ -235,12 +268,16 @@ class ZoneMapService
             $limited = array_slice($wanted, $room);
             $wanted = array_slice($wanted, 0, $room);
 
-            if ($wanted !== []) {
+            if ($wanted !== [] && ! $this->openToAll()) {
                 // อำเภอที่ค้างอยู่กับคนที่ไม่ใช่คีย์แมนแล้ว (จองไว้ก่อนจำกัดสิทธิ์ / ถูกถอดจากคีย์แมน)
                 // ไม่แสดงบนแผนที่ → ปล่อยให้คีย์แมนที่จองตอนนี้ได้ไป แทนที่จะขึ้นว่า "มีผู้จองแล้ว" ทั้งที่ดูว่างอยู่
+                // เปิดให้ทุกคนอยู่ → ทุกการจองแสดงบนแผนที่ ห้ามยึดของใคร
                 ZoneClaim::query()->whereIn('amp_code', $wanted)
                     ->whereNotIn('user_id', $this->keymanIds())
                     ->delete();
+            }
+
+            if ($wanted !== []) {
 
                 $now = now();
                 // insertOrIgnore: อำเภอที่คนอื่นจองไปก่อน (unique amp_code) จะถูกข้าม ไม่ล้มทั้งชุด
@@ -299,11 +336,11 @@ class ZoneMapService
             return 'ส่งข้อความหาตัวเองไม่ได้';
         }
 
-        if ($this->isKeyman($otherId) && ZoneManagerProfile::query()->where('user_id', $otherId)->exists()) {
+        if ($this->canManage($otherId) && ZoneManagerProfile::query()->where('user_id', $otherId)->exists()) {
             return null;
         }
 
-        if ($this->isKeyman($me) && ZoneMessage::query()->where('sender_id', $otherId)->where('recipient_id', $me->id)->exists()) {
+        if ($this->canManage($me) && ZoneMessage::query()->where('sender_id', $otherId)->where('recipient_id', $me->id)->exists()) {
             return null;
         }
 
@@ -315,7 +352,7 @@ class ZoneMapService
      */
     public function chatName(User $user): string
     {
-        $profile = $this->isKeyman($user) ? ZoneManagerProfile::query()->where('user_id', $user->id)->value('display_name') : null;
+        $profile = $this->canManage($user) ? ZoneManagerProfile::query()->where('user_id', $user->id)->value('display_name') : null;
 
         return (string) ($profile ?: $user->name ?: 'สมาชิก');
     }
@@ -396,8 +433,9 @@ class ZoneMapService
 
         // ผู้จัดการเขต (คีย์แมน) ใช้ชื่อ/รูปบนแผนที่ · คนทั่วไปที่ทักมาใช้ชื่อ/รูปบัญชี
         $keymen = $this->keymanIds();
+        $ids = $this->openToAll() ? array_keys($rows) : array_values(array_intersect(array_keys($rows), $keymen));
         $profiles = ZoneManagerProfile::query()->with('user')
-            ->whereIn('user_id', array_values(array_intersect(array_keys($rows), $keymen)))->get()->keyBy('user_id');
+            ->whereIn('user_id', $ids)->get()->keyBy('user_id');
         $users = User::query()->whereIn('id', array_keys($rows))->get()->keyBy('id');
 
         return array_values(array_map(function ($r) use ($profiles, $users) {
