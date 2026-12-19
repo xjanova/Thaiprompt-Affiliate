@@ -54,6 +54,13 @@
                            :hint="number_format(($by['card']['count'] ?? 0) + ($by['qr']['count'] ?? 0) + ($by['bank_transfer']['count'] ?? 0)).' รายการ'" />
     </div>
 
+    {{-- 🧾 VAT ที่แพลตฟอร์มหัก (รวมในราคาแล้ว นำส่งแทนร้าน) และเงินที่ร้านได้จริง — เฉพาะบิลที่สำเร็จ --}}
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px;">
+        <x-seller-kit.stat label="ยอดขายที่สำเร็จ" :value="'฿'.number_format($sum['completed_sales'] ?? 0, 2)" icon="✅" tone="gold" hint="ไม่รวมบิลที่คืนเงิน/ยกเลิก" />
+        <x-seller-kit.stat label="VAT ที่แพลตฟอร์มหัก" :value="'฿'.number_format($sum['vat_withheld'] ?? 0, 2)" icon="🏛️" tone="info" hint="นำส่งแทนร้าน หักจากรายได้รอบถัดไป" />
+        <x-seller-kit.stat label="ร้านได้จริง" :value="'฿'.number_format($sum['shop_net'] ?? 0, 2)" icon="💵" tone="ok" hint="ยอดขาย − VAT ที่แพลตฟอร์มหัก" />
+    </div>
+
     <div class="tp-card" style="padding:0; overflow:hidden;">
         @if($transactions->count() > 0)
             <div style="overflow-x:auto;">
@@ -94,6 +101,7 @@
                                 <td style="{{ $td }} text-align:right;">
                                     <div class="tp-num" style="font-weight:800;">฿{{ number_format($transaction->total_amount, 2) }}</div>
                                     @if($transaction->discount_amount > 0)<div class="tp-num" style="font-size:11px; color:var(--tp-bad, #d9534f);">ส่วนลด −฿{{ number_format($transaction->discount_amount, 2) }}</div>@endif
+                                    @if($transaction->vatWithheld() > 0)<div class="tp-num" style="font-size:11px; color:var(--ink2);">VAT หัก ฿{{ number_format($transaction->vatWithheld(), 2) }} · ร้านได้ ฿{{ number_format($transaction->shopNetAmount(), 2) }}</div>@endif
                                 </td>
                                 <td style="{{ $td }} text-align:center;"><x-seller-kit.pill :tone="$stTone">{{ $stLabel }}</x-seller-kit.pill></td>
                                 <td style="{{ $td }} text-align:right; white-space:nowrap;">

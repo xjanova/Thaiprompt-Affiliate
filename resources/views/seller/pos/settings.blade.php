@@ -78,21 +78,24 @@
         {{-- ภาษี + ค่าบริการ --}}
         <div class="tp-card" style="display:flex; flex-direction:column; gap:14px;">
             <div class="tp-section-h">🏛️ ภาษีและค่าบริการ</div>
+
+            {{-- VAT ขายหน้าร้านแพลตฟอร์มเป็นผู้กำหนด (เจ้าของสั่ง 2026-12-19) — แสดงอย่างเดียว ร้านแก้ไม่ได้ --}}
+            @php $platformVat = $settings->platformVat(); @endphp
+            <div class="tp-inset-sm" style="border-radius:14px; padding:12px 14px; font-size:12.5px; line-height:1.6;">
+                @if($platformVat['tax_enabled'])
+                    <div style="font-weight:800;">🧾 VAT {{ rtrim(rtrim(number_format($platformVat['tax_percentage'], 2), '0'), '.') }}% รวมอยู่ในราคาขายหน้าร้านแล้ว — แพลตฟอร์มนำส่งแทนร้าน</div>
+                    <div style="color:var(--ink2); margin-top:4px;">
+                        ลูกค้าจ่ายตามราคาร้าน ไม่บวก VAT เพิ่มที่หน้าร้าน · แพลตฟอร์มหัก VAT ({{ rtrim(rtrim(number_format($platformVat['tax_percentage'], 2), '0'), '.') }}/{{ rtrim(rtrim(number_format(100 + $platformVat['tax_percentage'], 2), '0'), '.') }} ของยอดขาย)
+                        จากรายได้ที่ระบบโอนให้ร้านรอบถัดไป และนำส่งให้แม้ร้านยังไม่ได้จด VAT
+                    </div>
+                    <div style="color:var(--ink2); margin-top:4px;">ร้านที่จดทะเบียน VAT ขอใบกำกับภาษีของยอดที่แพลตฟอร์มนำส่งแล้วได้ที่ระบบขอใบกำกับภาษี</div>
+                @else
+                    <div style="font-weight:800;">🥬 ร้านตลาดสด ไม่มี VAT</div>
+                    <div style="color:var(--ink2); margin-top:4px;">ยอดขายหน้าร้านไม่ถูกหัก VAT</div>
+                @endif
+            </div>
+
             <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px;">
-                <label style="display:flex; align-items:center; gap:10px; font-size:13px; font-weight:700; cursor:pointer;">
-                    <input type="hidden" name="tax_enabled" value="0">
-                    <input type="checkbox" name="tax_enabled" value="1" @checked($on('tax_enabled')) style="width:18px; height:18px; accent-color:var(--accent1);">
-                    คิดภาษีมูลค่าเพิ่ม (VAT)
-                </label>
-                <label style="display:flex; align-items:center; gap:10px; font-size:13px; font-weight:700; cursor:pointer;">
-                    <input type="hidden" name="tax_inclusive" value="0">
-                    <input type="checkbox" name="tax_inclusive" value="1" @checked($on('tax_inclusive', true)) style="width:18px; height:18px; accent-color:var(--accent1);">
-                    ราคาสินค้ารวม VAT แล้ว
-                </label>
-                <div>
-                    <label for="s-tax" style="font-size:12.5px; font-weight:700;">อัตรา VAT (%)</label>
-                    <input id="s-tax" type="number" name="tax_percentage" step="0.01" min="0" max="100" value="{{ $val('tax_percentage', 7) }}" class="tp-input tp-num" style="margin-top:6px;">
-                </div>
                 <div>
                     <label for="s-taxid" style="font-size:12.5px; font-weight:700;">เลขประจำตัวผู้เสียภาษี</label>
                     <input id="s-taxid" type="text" name="tax_id_number" maxlength="50" inputmode="numeric" value="{{ $val('tax_id_number', '') }}" class="tp-input tp-num" style="margin-top:6px;">

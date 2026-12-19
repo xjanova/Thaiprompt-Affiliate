@@ -39,6 +39,26 @@
         <x-seller-kit.stat label="ยอดขายเดือนนี้" :value="'฿'.number_format($stats['month_sales'], 2)" icon="📊" tone="violet" :hint="number_format($stats['month_transactions']).' รายการ'" />
     </div>
 
+    {{-- 🧾 VAT ที่แพลตฟอร์มหัก + เงินที่ร้านได้จริง (เฉพาะบิลที่สำเร็จ) --}}
+    <div class="tp-card" style="padding:16px 18px; display:flex; flex-direction:column; gap:12px;">
+        <div class="tp-section-h">🧾 VAT และเงินที่ร้านได้จริง</div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px;">
+            <x-seller-kit.stat label="VAT ที่แพลตฟอร์มหัก (วันนี้)" :value="'฿'.number_format($stats['today_vat'], 2)" icon="🏛️" tone="info" hint="นำส่งแทนร้าน หักจากรายได้รอบถัดไป" />
+            <x-seller-kit.stat label="ร้านได้จริง (วันนี้)" :value="'฿'.number_format($stats['today_net'], 2)" icon="✅" tone="ok" hint="ยอดขายหลังหัก VAT" />
+            <x-seller-kit.stat label="VAT ที่แพลตฟอร์มหัก (เดือนนี้)" :value="'฿'.number_format($stats['month_vat'], 2)" icon="🏛️" tone="info" hint="นำส่งแทนร้าน หักจากรายได้รอบถัดไป" />
+            <x-seller-kit.stat label="ร้านได้จริง (เดือนนี้)" :value="'฿'.number_format($stats['month_net'], 2)" icon="✅" tone="ok" hint="ยอดขายหลังหัก VAT" />
+        </div>
+        <div style="font-size:12px; color:var(--ink2); line-height:1.6;">
+            @if($stats['vat_config']['tax_enabled'])
+                ราคาขายหน้าร้านรวม VAT {{ rtrim(rtrim(number_format($stats['vat_config']['tax_percentage'], 2), '0'), '.') }}% แล้ว (ไม่บวกเพิ่มที่หน้าร้าน) —
+                แพลตฟอร์มนำส่ง VAT แทนร้านแม้ร้านยังไม่ได้จด VAT และหักยอดนี้จากรายได้ที่ระบบโอนให้ร้านรอบถัดไป ·
+                ร้านที่จด VAT ขอใบกำกับภาษีของยอดที่นำส่งแล้วได้
+            @else
+                ร้านตลาดสด ไม่มี VAT — ยอดขายหน้าร้านไม่ถูกหัก
+            @endif
+        </div>
+    </div>
+
     {{-- เมนูด่วน --}}
     <div class="tp-card" style="padding:18px 20px;">
         <div class="tp-section-h" style="margin-bottom:12px;">⚡ เมนูด่วน</div>

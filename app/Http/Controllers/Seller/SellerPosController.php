@@ -14,6 +14,7 @@ use App\Models\PosTransaction;
 use App\Models\PosTransactionItem;
 use App\Models\Product;
 use App\Models\VendorStore;
+use App\Services\Pos\PosPlatformVatService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -56,6 +57,15 @@ class SellerPosController extends Controller
             'month_transactions' => PosTransaction::where('store_id', $store->id)->whereYear('transaction_date', now()->year)->whereMonth('transaction_date', now()->month)->count(),
             'month_sales' => PosTransaction::where('store_id', $store->id)->whereYear('transaction_date', now()->year)->whereMonth('transaction_date', now()->month)->sum('total_amount'),
         ];
+
+        // 🧾 VAT ที่แพลตฟอร์มหักจากยอดขายหน้าร้าน และเงินที่ร้านได้จริง (เฉพาะบิลที่สำเร็จ)
+        $vatToday = PosPlatformVatService::summarize(PosTransaction::where('store_id', $store->id)->whereDate('transaction_date', today()));
+        $vatMonth = PosPlatformVatService::summarize(PosTransaction::where('store_id', $store->id)->whereYear('transaction_date', now()->year)->whereMonth('transaction_date', now()->month));
+        $stats['today_vat'] = $vatToday['vat'];
+        $stats['today_net'] = $vatToday['net'];
+        $stats['month_vat'] = $vatMonth['vat'];
+        $stats['month_net'] = $vatMonth['net'];
+        $stats['vat_config'] = app(PosPlatformVatService::class)->displayConfig($store);
 
         $recentTransactions = PosTransaction::where('store_id', $store->id)
             ->with(['posDevice', 'user'])
@@ -134,6 +144,12 @@ class SellerPosController extends Controller
             'by_method' => $summaryRows->mapWithKeys(fn ($r) => [$r->payment_method => ['count' => (int) $r->cnt, 'total' => round((float) $r->total, 2)]])->all(),
         ];
 
+        // VAT ที่แพลตฟอร์มหัก + เงินที่ร้านได้จริง ตามตัวกรองเดียวกัน (เฉพาะบิลที่สำเร็จ)
+        $vat = PosPlatformVatService::summarize($query);
+        $summary['completed_sales'] = $vat['sales'];
+        $summary['vat_withheld'] = $vat['vat'];
+        $summary['shop_net'] = $vat['net'];
+
         $transactions = $query->paginate(20)->withQueryString();
 
         $devices = PosDevice::where('store_id', $store->id)->get();
@@ -202,9 +218,8 @@ class SellerPosController extends Controller
             'store_display_name' => 'nullable|string|max:255',
             'receipt_header' => 'nullable|string|max:255',
             'receipt_footer' => 'nullable|string|max:255',
-            'tax_enabled' => 'boolean',
-            'tax_percentage' => 'nullable|numeric|min:0|max:100',
-            'tax_inclusive' => 'boolean',
+            // tax_enabled / tax_percentage / tax_inclusive ไม่รับจากฟอร์มแล้ว — VAT ขายหน้าร้านแพลตฟอร์มเป็นผู้กำหนด
+            // (รวมในราคา 7% หักจากเงินร้านแล้วนำส่งแทน · ตลาดสดไม่มี VAT) ดู PosPlatformVatService
             'tax_id_number' => 'nullable|string|max:50',
             'service_charge_enabled' => 'boolean',
             'service_charge_percentage' => 'nullable|numeric|min:0|max:100',
@@ -523,7 +538,12 @@ class SellerPosController extends Controller
             PosSetting::make()->getDefaultSettings()
         );
 
-        return view('seller.pos.terminal', compact('device', 'session', 'products', 'categories', 'settings', 'store'));
+        // 🏪 ราคาขายหน้าร้าน = ราคาร้าน (ไม่มี GP) · VAT รวมในราคาแล้ว แพลตฟอร์มหักจากเงินร้านแล้วนำส่งแทน
+        $vatService = app(PosPlatformVatService::class);
+        $posPrices = $products->mapWithKeys(fn ($p) => [$p->id => $vatService->unitPrice($p)])->all();
+        $vatConfig = $vatService->displayConfig($store);
+
+        return view('seller.pos.terminal', compact('device', 'session', 'products', 'categories', 'settings', 'store', 'posPrices', 'vatConfig'));
     }
 
     // Create transaction via POS Terminal
@@ -538,10 +558,12 @@ class SellerPosController extends Controller
             'items.*.product_id' => 'required|exists:products,id',
             // คอลัมน์ pos_transaction_items.quantity เป็น int → รับเฉพาะจำนวนเต็ม
             'items.*.quantity' => 'required|integer|min:1',
-            'items.*.unit_price' => 'required|numeric|min:0',
+            // ราคาต่อหน่วยที่หน้าจอส่งมาไม่ถูกใช้ — เซิร์ฟเวอร์อ่านราคาร้านจากฐานข้อมูลเอง (เก็บ rule ไว้ให้แอปเก่าส่งได้)
+            'items.*.unit_price' => 'nullable|numeric|min:0',
             'items.*.discount' => 'nullable|numeric|min:0',
-            'subtotal' => 'required|numeric|min:0',
+            'subtotal' => 'nullable|numeric|min:0',
             'discount_amount' => 'nullable|numeric|min:0',
+            // VAT คิดที่เซิร์ฟเวอร์ (รวมในราคาแล้ว) ค่าที่ส่งมาไม่ถูกใช้
             'tax_amount' => 'nullable|numeric|min:0',
             'total_amount' => 'required|numeric|min:0',
             'payment_method' => 'required|in:cash,card,qr,bank_transfer,other',
@@ -566,6 +588,13 @@ class SellerPosController extends Controller
                 'code' => 'NOT_YOUR_STORE',
                 'message' => 'มีอุปกรณ์หรือสินค้าที่ไม่ใช่ของร้านคุณในรายการขาย',
             ], 403);
+        }
+
+        // 🏪 ราคาขายหน้าร้าน = ราคาร้านจากฐานข้อมูล (ไม่มี GP) — ไม่เชื่อราคาที่หน้าจอส่งมา (เจ้าของสั่ง 2026-12-19)
+        //    ส่วนลดที่แคชเชียร์ใส่เองยังใช้ได้ตามค่าตั้ง POS ของร้าน · VAT รวมในราคาแล้ว ไม่บวกเพิ่ม
+        $quote = $this->quoteSale($store, $validated);
+        if (isset($quote['error'])) {
+            return response()->json(['success' => false] + $quote['error'], 422);
         }
 
         try {
@@ -601,14 +630,16 @@ class SellerPosController extends Controller
                 'transaction_code' => 'POS-'.strtoupper(Str::random(8)),
                 'receipt_number' => $this->generateReceiptNumber($store->id),
                 'transaction_date' => now(),
-                'subtotal' => $validated['subtotal'],
-                'discount_amount' => $validated['discount_amount'] ?? 0,
-                'tax_amount' => $validated['tax_amount'] ?? 0,
-                'total_amount' => $validated['total_amount'],
+                'subtotal' => $quote['subtotal'],
+                // ส่วนลดรวมของบิล = ส่วนลดต่อบรรทัด + ส่วนลดท้ายบิล (ยอดรวมทั้งสิ้น = ยอดรวม − ส่วนลดนี้)
+                'discount_amount' => $quote['discount_total'],
+                'tax_amount' => $quote['vat'],
+                'tax_percentage' => $quote['vat_rate'],
+                'total_amount' => $quote['total'],
                 'payment_method' => $validated['payment_method'],
                 // คอลัมน์จริงชื่อ amount_paid (payment_amount ไม่อยู่ใน fillable → เดิมถูกทิ้งเงียบ ๆ)
                 'amount_paid' => $validated['payment_amount'],
-                'change_amount' => max(0, round($validated['payment_amount'] - $validated['total_amount'], 2)),
+                'change_amount' => max(0, round($validated['payment_amount'] - $quote['total'], 2)),
                 // enum ของ payment_status คือ completed|refunded|partial_refund|void ('paid' ทำให้ insert พังบน MySQL strict)
                 'payment_status' => 'completed',
                 'status' => 'completed',
@@ -619,12 +650,10 @@ class SellerPosController extends Controller
                 'notes' => $validated['notes'] ?? null,
             ]);
 
-            // Create transaction items
-            foreach ($validated['items'] as $item) {
+            // Create transaction items (ราคา/ส่วนลด/VAT ต่อบรรทัดมาจาก quoteSale ที่อ่านราคาร้านจากฐานข้อมูล)
+            foreach ($quote['lines'] as $item) {
                 // ล็อกแถวสินค้าระหว่างตัดสต็อก (กันขายพร้อมกันหลายเครื่องแล้วสต็อกเพี้ยน)
                 $product = Product::whereKey($item['product_id'])->lockForUpdate()->first();
-                $lineSubtotal = round($item['quantity'] * $item['unit_price'], 2);
-                $lineDiscount = round((float) ($item['discount'] ?? 0), 2);
 
                 PosTransactionItem::create([
                     'pos_transaction_id' => $transaction->id,
@@ -634,13 +663,16 @@ class SellerPosController extends Controller
                     'product_barcode' => $product->barcode,
                     'quantity' => $item['quantity'],
                     'unit_price' => $item['unit_price'],
-                    // original_price เป็น NOT NULL — เดิมไม่ได้ส่งมา ทำให้บันทึกการขายพังทุกครั้ง
-                    'original_price' => $product->price ?? $item['unit_price'],
+                    // original_price เป็น NOT NULL — ราคาร้านก่อนส่วนลดต่อบรรทัด
+                    'original_price' => $item['unit_price'],
                     // คอลัมน์จริงคือ discount_amount / tax_amount (เดิมใช้ discount / tax ที่ไม่อยู่ใน fillable)
-                    'discount_amount' => $lineDiscount,
-                    'subtotal' => $lineSubtotal,
-                    'tax_amount' => 0,
-                    'total' => round($lineSubtotal - $lineDiscount, 2),
+                    'discount_amount' => $item['discount'],
+                    'subtotal' => $item['subtotal'],
+                    // VAT รวมในราคาแล้ว (แพลตฟอร์มถอด 7/107 นำส่งแทนร้าน · ตลาดสด 0)
+                    'tax_amount' => $item['vat'],
+                    'tax_percentage' => $quote['vat_rate'],
+                    'is_tax_inclusive' => true,
+                    'total' => $item['total'],
                 ]);
 
                 // Update stock
@@ -656,10 +688,15 @@ class SellerPosController extends Controller
 
             DB::commit();
 
+            $transaction->refresh();
+
             return response()->json([
                 'success' => true,
                 'message' => 'บันทึกการขายสำเร็จ',
                 'transaction' => $transaction->load('items'),
+                // VAT ที่แพลตฟอร์มหักจากเงินร้าน และเงินที่ร้านได้จริงของบิลนี้
+                'vat_withheld' => $transaction->vatWithheld(),
+                'shop_net' => $transaction->shopNetAmount(),
                 'receipt_url' => route('seller.pos.receipt', $transaction),
             ]);
 
@@ -679,6 +716,89 @@ class SellerPosController extends Controller
                 'message' => 'บันทึกการขายไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
             ], 500);
         }
+    }
+
+    /**
+     * คำนวณบิลขายหน้าร้านจากราคาร้านในฐานข้อมูล (แหล่งความจริงของยอดเงิน)
+     *
+     * - ราคาต่อหน่วย = ราคาร้าน (PricingEngine CHANNEL_POS) ไม่มี GP
+     * - ส่วนลดต่อบรรทัด/ท้ายบิลที่แคชเชียร์ใส่ ใช้ได้ตามค่าตั้ง POS ของร้าน (allow_discounts / max_discount_percentage)
+     * - ยอดรวมทั้งสิ้น = ยอดรวม − ส่วนลด (VAT รวมอยู่แล้ว ไม่บวกเพิ่ม) · VAT ที่หัก = ยอดรวม × 7/107 (ตลาดสด 0)
+     * - ยอดที่หน้าจอส่งมาต้องตรงกับยอดที่คำนวณได้ (ราคาเปลี่ยนระหว่างขาย → ให้โหลดหน้าใหม่ ไม่เก็บเงินผิดยอด)
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array{error?: array{code: string, message: string, expected_total?: float}, lines?: array, subtotal?: float, discount_total?: float, total?: float, vat?: float, vat_rate?: float}
+     */
+    protected function quoteSale(VendorStore $store, array $validated): array
+    {
+        $vatService = app(\App\Services\Pos\PosPlatformVatService::class);
+        $settings = PosSetting::where('store_id', $store->id)->first();
+
+        $products = Product::whereIn('id', collect($validated['items'])->pluck('product_id')->unique())
+            ->where('store_id', $store->id)
+            ->get()
+            ->keyBy('id');
+
+        $lines = [];
+        $subtotal = 0.0;
+        $lineDiscounts = 0.0;
+        foreach ($validated['items'] as $item) {
+            $product = $products->get($item['product_id']);
+            $qty = (int) $item['quantity'];
+            $unit = $vatService->unitPrice($product);
+            $lineSubtotal = round($unit * $qty, 2);
+            $lineDiscount = round(min(max(0.0, (float) ($item['discount'] ?? 0)), $lineSubtotal), 2);
+
+            $lines[] = [
+                'product_id' => (int) $product->id,
+                'quantity' => $qty,
+                'unit_price' => $unit,
+                'subtotal' => $lineSubtotal,
+                'discount' => $lineDiscount,
+                'total' => round($lineSubtotal - $lineDiscount, 2),
+            ];
+            $subtotal = round($subtotal + $lineSubtotal, 2);
+            $lineDiscounts = round($lineDiscounts + $lineDiscount, 2);
+        }
+
+        $billDiscount = round(max(0.0, (float) ($validated['discount_amount'] ?? 0)), 2);
+        $discountTotal = round($lineDiscounts + $billDiscount, 2);
+
+        if ($discountTotal > 0 && $settings && ! $settings->allow_discounts) {
+            return ['error' => ['code' => 'DISCOUNT_NOT_ALLOWED', 'message' => 'ร้านปิดการให้ส่วนลดไว้ในตั้งค่า POS']];
+        }
+
+        $maxPct = $settings && is_numeric($settings->max_discount_percentage) ? (float) $settings->max_discount_percentage : 100.0;
+        if ($discountTotal > round($subtotal * min(100.0, max(0.0, $maxPct)) / 100, 2) + 0.009) {
+            return ['error' => ['code' => 'DISCOUNT_TOO_HIGH', 'message' => 'ส่วนลดเกินเพดานที่ตั้งไว้ในตั้งค่า POS ('.rtrim(rtrim(number_format($maxPct, 2, '.', ''), '0'), '.').'% ของยอดรวม)']];
+        }
+
+        $total = round($subtotal - $discountTotal, 2);
+
+        if (abs($total - round((float) $validated['total_amount'], 2)) > 0.009) {
+            return ['error' => [
+                'code' => 'PRICE_CHANGED',
+                'message' => 'ยอดขายไม่ตรงกับราคาร้านล่าสุด ('.number_format($total, 2).' บาท) กรุณาโหลดหน้าขายใหม่แล้วลองอีกครั้ง',
+                'expected_total' => $total,
+            ]];
+        }
+
+        if (round((float) $validated['payment_amount'], 2) + 0.009 < $total) {
+            return ['error' => ['code' => 'PAYMENT_SHORT', 'message' => 'จำนวนเงินที่รับยังไม่ครบยอด']];
+        }
+
+        foreach ($lines as $i => $line) {
+            $lines[$i]['vat'] = $vatService->vatFor($line['total'], $store);
+        }
+
+        return [
+            'lines' => $lines,
+            'subtotal' => $subtotal,
+            'discount_total' => $discountTotal,
+            'total' => $total,
+            'vat' => $vatService->vatFor($total, $store),
+            'vat_rate' => $vatService->rateForStore($store),
+        ];
     }
 
     protected function generateReceiptNumber($storeId)
@@ -723,6 +843,13 @@ class SellerPosController extends Controller
             })
             ->limit(20)
             ->get();
+
+        // ราคาที่ขายหน้าร้าน = ราคาร้าน (คีย์ price เดิมเพื่อไม่ให้หน้าจอเก่าพัง · online_price ไว้ดูอ้างอิง)
+        $vatService = app(PosPlatformVatService::class);
+        $products->each(function (Product $p) use ($vatService) {
+            $p->setAttribute('online_price', round((float) $p->price, 2));
+            $p->setAttribute('price', $vatService->unitPrice($p));
+        });
 
         return response()->json($products);
     }

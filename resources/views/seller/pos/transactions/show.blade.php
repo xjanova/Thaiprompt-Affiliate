@@ -113,13 +113,17 @@
                 @if($transaction->discount_amount > 0)
                     <div style="display:flex; justify-content:space-between;"><span style="color:var(--ink2);">ส่วนลด</span><span class="tp-num" style="color:var(--tp-bad, #d9534f);">−฿{{ number_format((float) $transaction->discount_amount, 2) }}</span></div>
                 @endif
-                @if($transaction->tax_amount > 0)
-                    <div style="display:flex; justify-content:space-between;"><span style="color:var(--ink2);">ภาษีมูลค่าเพิ่ม</span><span class="tp-num">฿{{ number_format((float) $transaction->tax_amount, 2) }}</span></div>
-                @endif
                 <div style="display:flex; justify-content:space-between; align-items:baseline; padding-top:8px; border-top:1px solid color-mix(in srgb, var(--ink2) 20%, transparent);">
                     <span style="font-weight:800;">ยอดชำระทั้งหมด</span>
                     <span class="tp-num" style="font-size:22px; font-weight:800; color:var(--deep1);">฿{{ number_format((float) $transaction->total_amount, 2) }}</span>
                 </div>
+                {{-- VAT รวมในราคาแล้ว (ไม่บวกเพิ่ม) — แพลตฟอร์มหักจากเงินร้านแล้วนำส่งแทน --}}
+                @if($transaction->tax_amount > 0)
+                    <div style="display:flex; justify-content:space-between;"><span style="color:var(--ink2);">รวม VAT {{ rtrim(rtrim(number_format((float) $transaction->tax_percentage, 2), '0'), '.') }}% แล้ว (แพลตฟอร์มนำส่งแทนร้าน)</span><span class="tp-num">฿{{ number_format((float) $transaction->tax_amount, 2) }}</span></div>
+                @endif
+                @if($transaction->status === 'completed')
+                    <div style="display:flex; justify-content:space-between; font-weight:700;"><span>ร้านได้รับจริง</span><span class="tp-num">฿{{ number_format($transaction->shopNetAmount(), 2) }}</span></div>
+                @endif
             </div>
         </div>
     </div>

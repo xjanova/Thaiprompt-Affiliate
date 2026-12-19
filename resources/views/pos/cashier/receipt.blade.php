@@ -265,19 +265,6 @@
             </tr>
             @endif
 
-            @if($settings && $settings->tax_enabled && $transaction->tax_amount > 0)
-            <tr>
-                <td>
-                    @if($settings->tax_inclusive)
-                        ภาษี (รวมใน) {{ number_format($transaction->tax_percentage, 2) }}%:
-                    @else
-                        ภาษี {{ number_format($transaction->tax_percentage, 2) }}%:
-                    @endif
-                </td>
-                <td class="text-right">{{ number_format($transaction->tax_amount, 2) }}</td>
-            </tr>
-            @endif
-
             @if($transaction->service_charge > 0)
             <tr>
                 <td>ค่าบริการ:</td>
@@ -295,6 +282,16 @@
                 <td class="text-right">{{ number_format($transaction->total_amount, 2) }}</td>
             </tr>
         </table>
+
+        {{-- VAT รวมในราคาแล้ว ไม่บวกเพิ่ม — แพลตฟอร์มนำส่งแทนร้าน (ตลาดสดไม่มี VAT) --}}
+        @if($transaction->tax_amount > 0)
+        <table>
+            <tr>
+                <td>รวม VAT {{ rtrim(rtrim(number_format((float) $transaction->tax_percentage, 2), '0'), '.') }}% แล้ว (แพลตฟอร์มนำส่งแทนร้าน):</td>
+                <td class="text-right">{{ number_format($transaction->tax_amount, 2) }}</td>
+            </tr>
+        </table>
+        @endif
 
         <div class="divider"></div>
 
