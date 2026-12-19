@@ -147,7 +147,7 @@ class TpixCheckoutFlowTest extends TestCase
         $this->assertSame('held', $order->escrow_status);
         $this->assertSame(FreshMarketOrder::STATUS_PENDING, $order->order_status);
         $this->assertSame(100.0, (float) $order->total_amount);
-        $this->assertSame(10.0, (float) $order->platform_fee);
+        $this->assertSame(0.0, (float) $order->platform_fee, 'รับเองที่ร้าน = ราคาร้าน ไม่มี GP (2026-12-19)');
         $this->assertSame(3, (int) $this->listing->fresh()->quantity_available);
         $this->assertSame(0, FreshMarketCartItem::where('user_id', $this->buyer->id)->count(), 'ตะกร้าร้านนี้ถูกล้าง');
 

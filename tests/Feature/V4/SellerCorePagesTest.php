@@ -261,7 +261,9 @@ class SellerCorePagesTest extends TestCase
             'product_id' => $product->id, 'price' => 249, 'strategy' => 'balanced',
         ])->assertOk()->assertJsonPath('data.changed', true);
 
-        $this->assertEqualsWithDelta(249.0, (float) $product->fresh()->price, 0.001);
+        // ราคาจากตัววางแผน = ราคาร้าน · price = ราคาออนไลน์ (ราคาร้าน + GP ปัจจุบัน)
+        $this->assertEqualsWithDelta(249.0, (float) $product->fresh()->store_price, 0.001);
+        $this->assertEqualsWithDelta(app(\App\Services\Pricing\PricingEngine::class)->onlinePriceForProduct($product->fresh()), (float) $product->fresh()->price, 0.001);
         $this->assertSame(1, AccountingActivityLog::where('loggable_type', Product::class)
             ->where('loggable_id', $product->id)->where('action', 'product.price_updated_by_planner')->count());
 

@@ -362,19 +362,23 @@ class FreshMarketApiController extends Controller
 
         $quantity = (int) ($data['quantity'] ?? 1);
         $subtotal = round((float) $listing->price * $quantity, 2);
+        // รายได้ร้าน = ราคาร้าน × จำนวน (GP บวกบนราคาร้าน 2026-12-19) — สูตรเดียวกับ seller_earning ตอนสั่งจริง
+        $sellerNet = round(app(PricingEngine::class)->storePriceOf($listing) * $quantity, 2);
 
         // รวมราคาตัวเลือกที่เลือก (ตัวเลือกยังไม่ครบ/ไม่ถูกต้อง → ใช้ราคาสินค้าเปล่าไปก่อน ตอนสั่งจริงจะตรวจอีกครั้ง)
         if (! empty($data['option_ids'])) {
             try {
-                $subtotal = app(\App\Services\FreshMarketOptionService::class)
-                    ->resolveLine($listing, $data['option_ids'], $quantity)['line_total'];
+                $line = app(\App\Services\FreshMarketOptionService::class)
+                    ->resolveLine($listing, $data['option_ids'], $quantity);
+                $subtotal = $line['line_total'];
+                $sellerNet = (float) ($line['store_line_total'] ?? $sellerNet);
             } catch (FreshMarketException $e) {
                 // ข้าม — แสดงยอดสินค้าเปล่า
             }
         }
 
         // ไรเดอร์รอบ 2 (C1): ส่งยอดสินค้า → ค่าส่งที่ร้านออก/โบนัสถูกจำกัดไม่ให้เกินรายได้ร้าน (ตรงกับตอนสั่งจริง)
-        $quote = $this->marketService->quoteDelivery($listing, (float) $data['latitude'], (float) $data['longitude'], (float) $subtotal);
+        $quote = $this->marketService->quoteDelivery($listing, (float) $data['latitude'], (float) $data['longitude'], (float) $subtotal, $sellerNet);
         $payload = array_merge($quote, [
             'subtotal' => $subtotal,
             // ไรเดอร์รอบ 2: ผู้ซื้อจ่าย fee (= buyer_fee) — ร้านเลือกส่งฟรีได้

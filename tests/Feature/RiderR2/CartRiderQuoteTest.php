@@ -452,7 +452,8 @@ class CartRiderQuoteTest extends TestCase
         $this->assertEquals($data['fee_full'], $data['total_fee'], 'total_fee = ค่าส่งเต็ม');
         $this->assertEquals($data['fee_full'], $data['shop_subsidy']);
         $this->assertEquals(12, $data['shop_bonus']);
-        $this->assertEquals(100, $data['grand_total'], 'ผู้ซื้อจ่ายแค่ค่าสินค้า');
+        // ส่งไรเดอร์ = ราคาร้าน 100 + GP 10% (ตลาดสดไม่มี VAT) — ส่งฟรีจึงไม่มีค่าส่ง
+        $this->assertEquals(110, $data['grand_total'], 'ผู้ซื้อจ่ายแค่ค่าสินค้า (ราคาร้าน + GP)');
         $this->assertFalse($data['cod']['available']);
         $this->assertSame(PaymentMethod::COD_DISABLED_MESSAGE, $data['cod']['reason']);
 

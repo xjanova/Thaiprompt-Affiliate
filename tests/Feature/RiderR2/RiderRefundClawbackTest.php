@@ -154,7 +154,8 @@ class RiderRefundClawbackTest extends HandoverTestCase
 
         $this->assertSame(FreshMarketOrder::STATUS_CANCELLED, $cancelled->order_status);
         $this->assertSame('refunded', $cancelled->escrow_status);
-        $this->assertEqualsWithDelta(1000.0 - $paid + 100.0, $this->walletOf($buyer), 0.001, 'คืนค่าสินค้า (ผู้ซื้อไม่ได้จ่ายค่าส่ง)');
+        // ผู้ซื้อจ่ายค่าสินค้า = ราคาร้าน 100 + GP 10 = 110 (ตลาดสดไม่มี VAT) → คืนเต็มที่จ่าย
+        $this->assertEqualsWithDelta(1000.0 - $paid + 110.0, $this->walletOf($buyer), 0.001, 'คืนค่าสินค้า (ผู้ซื้อไม่ได้จ่ายค่าส่ง)');
 
         // ร้านออกค่าส่ง 30 + โบนัส 12 = 42 → หักจาก wallet ร้าน 50 เหลือ 8
         $costs = round((float) $order->delivery_subsidy_amount + (float) $order->rider_bonus_amount, 2);

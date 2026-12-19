@@ -375,6 +375,9 @@ class FreshMarketLaunchReviewFixesTest extends TestCase
 
     public function test_line_review_total_matches_charged_total_with_default_options(): void
     {
+        // GP ตลาดสด 10% — "นัดรับ" ต้องเป็นราคาร้าน ไม่บวก GP (2026-12-19)
+        Setting::set('pricing.gp_free', '0', 'boolean', 'pricing');
+        Setting::set('pricing.fresh_market_gp_rate', '10', 'float', 'pricing');
         [, , $listing] = $this->makeShop('ร้านข้าวมันไก่');
         $group = FreshMarketListingOptionGroup::create([
             'listing_id' => $listing->id, 'name' => 'ขนาด', 'selection_type' => 'single', 'is_required' => true,
@@ -413,6 +416,7 @@ class FreshMarketLaunchReviewFixesTest extends TestCase
         $order = \App\Models\FreshMarketOrder::where('buyer_id', $buyer->id)->latest('id')->firstOrFail();
         $this->assertSame(120.0, (float) $order->total_amount);
         $this->assertSame((float) $ctx['total_amount'], (float) $order->total_amount);
+        $this->assertSame(0.0, (float) $order->platform_fee, 'นัดรับ = ราคาร้าน ไม่มี GP');
     }
 
     public function test_option_service_rejects_foreign_image_directly(): void

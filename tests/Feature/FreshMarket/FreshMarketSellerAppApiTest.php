@@ -396,7 +396,9 @@ class FreshMarketSellerAppApiTest extends TestCase
         $fresh = $listing->fresh();
         $this->assertSame('กล่อง', $fresh->unit);
         $this->assertSame((int) $category->id, (int) $fresh->category_id);
-        $this->assertEqualsWithDelta(35.0, (float) $fresh->price, 0.001);
+        // ราคาที่ร้านกรอก = ราคาร้าน · price = ราคาออนไลน์ (ราคาร้าน + GP ปัจจุบัน)
+        $this->assertEqualsWithDelta(35.0, (float) $fresh->store_price, 0.001);
+        $this->assertEqualsWithDelta(app(\App\Services\Pricing\PricingEngine::class)->onlinePriceForFreshListing($fresh), (float) $fresh->price, 0.001);
 
         // ล้างราคาก่อนลด (null) ได้
         $this->putJson("/api/v1/fresh-market/listings/{$listing->id}", ['compare_at_price' => null])->assertOk();
@@ -405,6 +407,9 @@ class FreshMarketSellerAppApiTest extends TestCase
 
     public function test_quick_price_edit_cannot_reach_stored_compare_price(): void
     {
+        // GP ตลาดสด 10% — กติการาคาก่อนลดเทียบกับราคาร้านที่กรอก (ไม่ใช่ราคาออนไลน์ที่บวก GP แล้ว)
+        Setting::set('pricing.gp_free', '0', 'boolean', 'pricing');
+        Setting::set('pricing.fresh_market_gp_rate', '10', 'float', 'pricing');
         [$user, $shop] = $this->makeShop();
         $listing = $this->makeListing($shop, ['price' => 50, 'compare_at_price' => 70]);
         Sanctum::actingAs($user);
@@ -417,12 +422,12 @@ class FreshMarketSellerAppApiTest extends TestCase
         $this->putJson("/api/v1/fresh-market/listings/{$listing->id}", ['price' => 90])->assertStatus(422);
 
         $fresh = $listing->fresh();
-        $this->assertEqualsWithDelta(50.0, (float) $fresh->price, 0.001);
+        $this->assertEqualsWithDelta(50.0, (float) app(\App\Services\Pricing\PricingEngine::class)->storePriceOf($fresh), 0.001);
         $this->assertEqualsWithDelta(70.0, (float) $fresh->compare_at_price, 0.001);
 
-        // ต่ำกว่าราคาก่อนลด = ผ่าน
+        // ต่ำกว่าราคาก่อนลด = ผ่าน (ราคาร้าน 65 · price = ราคาออนไลน์)
         $this->putJson("/api/v1/fresh-market/listings/{$listing->id}", ['price' => 65])->assertOk();
-        $this->assertEqualsWithDelta(65.0, (float) $listing->fresh()->price, 0.001);
+        $this->assertEqualsWithDelta(65.0, (float) $listing->fresh()->store_price, 0.001);
 
         // ขึ้นราคาพร้อมล้าง/ขยับราคาก่อนลดในคำขอเดียวกัน = ผ่าน (ตามกติกาเดิม)
         $this->putJson("/api/v1/fresh-market/listings/{$listing->id}", ['price' => 90, 'compare_at_price' => 120])->assertOk();
@@ -431,7 +436,7 @@ class FreshMarketSellerAppApiTest extends TestCase
 
         // ไม่มีราคาก่อนลด → แก้ราคาอย่างเดียวได้ตามปกติ
         $this->putJson("/api/v1/fresh-market/listings/{$listing->id}", ['price' => 200])->assertOk();
-        $this->assertEqualsWithDelta(200.0, (float) $listing->fresh()->price, 0.001);
+        $this->assertEqualsWithDelta(200.0, (float) $listing->fresh()->store_price, 0.001);
     }
 
     public function test_seller_order_rider_job_carries_thai_status_label(): void

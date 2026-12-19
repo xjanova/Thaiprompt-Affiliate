@@ -497,9 +497,12 @@ class HomeController extends Controller
             return response()->json(['success' => false, 'code' => 'LISTING_UNAVAILABLE', 'message' => 'ไม่พบสินค้า'], 404);
         }
 
-        $subtotal = round((float) $listing->price * (int) ($validated['quantity'] ?? 1), 2);
+        $qty = (int) ($validated['quantity'] ?? 1);
+        $subtotal = round((float) $listing->price * $qty, 2);
+        // รายได้ร้าน = ราคาร้าน × จำนวน (GP บวกบนราคาร้าน 2026-12-19) — สูตรเดียวกับ seller_earning ตอนสั่งจริง
+        $sellerNet = round(app(\App\Services\Pricing\PricingEngine::class)->storePriceOf($listing) * $qty, 2);
         // ไรเดอร์รอบ 2 (C1): ส่งยอดสินค้า → ค่าส่งที่ร้านออก/โบนัสถูกจำกัดไม่ให้เกินรายได้ร้าน (ตรงกับตอนสั่งจริง)
-        $quote = $this->marketService->quoteDelivery($listing, (float) $validated['latitude'], (float) $validated['longitude'], $subtotal);
+        $quote = $this->marketService->quoteDelivery($listing, (float) $validated['latitude'], (float) $validated['longitude'], $subtotal, $sellerNet);
 
         return response()->json([
             'success' => $quote['available'],

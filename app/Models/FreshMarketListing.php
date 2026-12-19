@@ -428,15 +428,33 @@ class FreshMarketListing extends Model
     }
 
     /**
-     * เปอร์เซ็นต์ส่วนลด
+     * ราคาก่อนลดในหน่วยราคาออนไลน์ (ที่ผู้ซื้อเห็น) — ร้านกรอก compare_at_price เป็นราคาร้าน
+     * แต่ price เป็นราคาออนไลน์ (ราคาร้าน + GP) → คูณด้วยสัดส่วนเดียวกันก่อนแสดงคู่กับ price
+     */
+    public function getOnlineCompareAtPriceAttribute(): ?float
+    {
+        if ($this->compare_at_price === null || (float) $this->compare_at_price <= 0) {
+            return null;
+        }
+
+        $compare = (float) $this->compare_at_price;
+        $store = $this->store_price !== null ? (float) $this->store_price : 0.0;
+
+        return $store > 0 ? round($compare * ((float) $this->price / $store), 2) : $compare;
+    }
+
+    /**
+     * เปอร์เซ็นต์ส่วนลด (เทียบราคาก่อนลดกับราคาขายในหน่วยเดียวกัน)
      */
     public function getDiscountPercentageAttribute(): float
     {
-        if (! $this->compare_at_price || $this->compare_at_price <= $this->price) {
+        $compare = $this->online_compare_at_price;
+
+        if (! $compare || $compare <= (float) $this->price) {
             return 0;
         }
 
-        return round(($this->compare_at_price - $this->price) / $this->compare_at_price * 100, 1);
+        return round(($compare - (float) $this->price) / $compare * 100, 1);
     }
 
     // ===== Methods =====

@@ -105,8 +105,9 @@ class MobileCheckoutTest extends TestCase
         $this->assertEquals(200.0, (float) $item->subtotal);
         $this->assertEquals(200.0, (float) $item->total);
         $this->assertEquals(10.0, (float) $item->commission_rate, 'GP rate ต้องมาจาก PricingEngine');
-        $this->assertEquals(20.0, (float) $item->commission_amount);
-        $this->assertEquals(180.0, (float) $item->seller_earning);
+        // ราคา 100 คือราคาออนไลน์ (ราคาร้าน + GP 10%) → GP = 200 − 200/1.1 = 18.18 ร้านได้ราคาร้าน 181.82
+        $this->assertEquals(18.18, (float) $item->commission_amount);
+        $this->assertEquals(181.82, (float) $item->seller_earning);
 
         // หักเงินครั้งเดียวตามยอดจริง (รวม VAT)
         $this->assertEquals(786.0, $this->walletBalance($buyer));
@@ -398,7 +399,7 @@ class MobileCheckoutTest extends TestCase
         $item = OrderItem::where('order_id', $order->id)->firstOrFail();
         $this->assertEquals(20.0, (float) $item->discount_amount);
         $this->assertEquals(180.0, (float) $item->total, 'ร้านออกส่วนลด → ยอดขายสุทธิของรายการลดลง');
-        $this->assertEquals(18.0, (float) $item->commission_amount, 'GP คิดจากยอดหลังลด');
+        $this->assertEquals(16.36, (float) $item->commission_amount, 'GP คิดจากยอดหลังลด (180 − 180/1.1)');
 
         $this->assertSame(1, (int) Coupon::where('code', 'SHOP10')->value('used_count'));
         $this->assertSame(1, DB::table('coupon_usages')->where('order_id', $order->id)->count());

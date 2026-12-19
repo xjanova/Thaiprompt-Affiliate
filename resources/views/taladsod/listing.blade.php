@@ -236,8 +236,8 @@
                         <div class="ts-row" style="gap:8px; margin-top:10px; align-items:baseline;">
                             <span class="ts-money" style="font-size:30px;">฿<span x-text="money(unitPrice)">{{ $ui::money($listing->price) }}</span></span>
                             <span class="ts-muted">/ {{ $listing->unit ?: 'ชิ้น' }}</span>
-                            @if($listing->compare_at_price && (float) $listing->compare_at_price > (float) $listing->price)
-                                <span class="sf-compare">฿{{ $ui::money($listing->compare_at_price) }}</span>
+                            @if($listing->online_compare_at_price && $listing->online_compare_at_price > (float) $listing->price)
+                                <span class="sf-compare">฿{{ $ui::money($listing->online_compare_at_price) }}</span>
                                 <span class="ts-pill solid ts-tone-bad">-{{ (int) round($listing->discount_percentage) }}%</span>
                             @endif
                         </div>
