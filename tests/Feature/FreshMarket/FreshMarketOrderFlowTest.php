@@ -118,9 +118,10 @@ class FreshMarketOrderFlowTest extends TestCase
 
         $this->assertSame('paid', $order->payment_status);
         $this->assertSame('held', $order->escrow_status);
+        // 🧭 (2026-12-19) รับเองที่ร้าน = ราคาร้าน ไม่มี GP → ร้านได้เต็ม (GP บวกเฉพาะส่งไรเดอร์)
         $this->assertSame(100.0, (float) $order->total_amount);
-        $this->assertSame(10.0, (float) $order->platform_fee);
-        $this->assertSame(90.0, (float) $order->seller_earning);
+        $this->assertSame(0.0, (float) $order->platform_fee);
+        $this->assertSame(100.0, (float) $order->seller_earning);
         $this->assertSame(900.0, $this->balanceOf($this->buyer));
         $this->assertSame(3, (int) $this->listing->fresh()->quantity_available);
 
@@ -176,7 +177,8 @@ class FreshMarketOrderFlowTest extends TestCase
      */
     public function test_complete_releases_escrow_once_and_credits_gp_to_platform_fee_wallet(): void
     {
-        $order = $this->placeOrder($this->buyer, 2, 'wallet');
+        // ออเดอร์ที่มี GP 10 บาท (ออเดอร์เก่าก่อน 2026-12-19) — ตรวจเส้นทางเงิน GP ตอนปิดยอด
+        $order = $this->withLegacyGp($this->placeOrder($this->buyer, 2, 'wallet'));
 
         $this->service->applyAction($order, 'accept', 'seller', $this->sellerUser);
         $this->service->applyAction($order, 'ready', 'seller', $this->sellerUser);
@@ -222,7 +224,8 @@ class FreshMarketOrderFlowTest extends TestCase
         $completed = $this->service->applyAction($order->fresh(), 'confirm', 'buyer', $this->buyer);
 
         $this->assertSame(FreshMarketOrder::STATUS_COMPLETED, $completed->order_status);
-        $this->assertSame(45.0, $this->balanceOf($this->sellerUser));
+        // รับเองที่ร้าน = ราคาร้าน ไม่มี GP → ร้านได้ 50 เต็ม
+        $this->assertSame(50.0, $this->balanceOf($this->sellerUser));
     }
 
     /**
@@ -321,7 +324,8 @@ class FreshMarketOrderFlowTest extends TestCase
     public function test_cod_gp_becomes_debt_and_is_collected_from_next_escrow_payout(): void
     {
         // ออเดอร์ COD 100 บาท → GP 10 บาท ร้านมีเงิน 0 → เป็นหนี้
-        $cod = $this->placeLegacyCodOrder($this->buyer, 2);
+        // COD ใหม่สร้างไม่ได้แล้ว ทุกออเดอร์ COD เป็นของเก่าที่ GP รวมในราคา (10% ของ 100)
+        $cod = $this->withLegacyGp($this->placeLegacyCodOrder($this->buyer, 2));
         $this->service->applyAction($cod, 'accept', 'seller', $this->sellerUser);
         $this->service->applyAction($cod, 'ready', 'seller', $this->sellerUser);
 
@@ -341,13 +345,13 @@ class FreshMarketOrderFlowTest extends TestCase
         $this->assertSame(10.0, $this->seller->fresh()->outstandingGpDebt());
         $this->assertSame(1, WalletDebt::where('source_type', FreshMarketService::DEBT_SOURCE_GP)->count());
 
-        // ออเดอร์ wallet 50 บาท → ร้านได้สุทธิ 45 − หนี้ 10 = 35
+        // ออเดอร์ wallet รับเอง 50 บาท (ไม่มี GP) → ร้านได้สุทธิ 50 − หนี้ 10 = 40
         $walletOrder = $this->placeOrder($this->buyer, 1, 'wallet');
         $this->service->applyAction($walletOrder, 'accept', 'seller', $this->sellerUser);
         $this->service->applyAction($walletOrder, 'ready', 'seller', $this->sellerUser);
         $this->service->completeOrder($walletOrder->fresh(), 'buyer', $this->buyer);
 
-        $this->assertSame(35.0, $this->balanceOf($this->sellerUser));
+        $this->assertSame(40.0, $this->balanceOf($this->sellerUser));
         $this->assertSame(0.0, $this->seller->fresh()->outstandingGpDebt());
     }
 
@@ -459,6 +463,25 @@ class FreshMarketOrderFlowTest extends TestCase
             'delivery_type' => 'pickup',
             'payment_method' => 'cod',
         ]);
+    }
+
+    /**
+     * ทำให้ออเดอร์เป็นแบบเก่า (ก่อน 2026-12-19): GP 10% รวมอยู่ในราคา หักจากเงินร้าน
+     * ใช้ตรวจเส้นทางเงิน GP (ปิดยอด / หนี้ GP ของ COD) ที่ออเดอร์เก่ายังวิ่งผ่าน
+     */
+    protected function withLegacyGp(FreshMarketOrder $order): FreshMarketOrder
+    {
+        $gp = round((float) $order->total_amount * 0.10, 2);
+        $order->forceFill([
+            'gp_rate' => 10,
+            'platform_fee' => $gp,
+            'seller_earning' => round((float) $order->total_amount - $gp, 2),
+        ])->save();
+        foreach ($order->items as $item) {
+            $item->forceFill(['gp_rate' => 10, 'platform_fee' => round((float) $item->line_total * 0.10, 2)])->save();
+        }
+
+        return $order->fresh();
     }
 
     protected function balanceOf(User $user): float

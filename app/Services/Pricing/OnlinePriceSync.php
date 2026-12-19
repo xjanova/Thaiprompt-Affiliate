@@ -48,14 +48,9 @@ class OnlinePriceSync
             return false;
         }
 
-        $online = $this->engine->onlinePriceForFreshListing($listing);
-        if (abs($online - (float) $listing->getAttribute('price')) < 0.005) {
-            return false;
-        }
-
-        $listing->forceFill(['price' => $online])->saveQuietly();
-
-        return true;
+        // อัตรา GP ชุดเดียวกับตอนสั่งซื้อ (FreshMarketService::gpRateFor — สมาชิกรายเดือนโหมด subscription = 0)
+        // ถ้าใช้ PricingEngine ตรง ๆ รอบซิงก์รายวันจะบวก GP ให้ร้านสมาชิกทั้งที่ตอนสั่งซื้อไม่เก็บ
+        return app(\App\Services\FreshMarketService::class)->syncListingPrice($listing);
     }
 
     /**
