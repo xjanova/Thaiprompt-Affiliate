@@ -1345,26 +1345,6 @@ class RiderDispatchService
         return round(DeliveryFeeCalculator::haversineKm($lat1, $lng1, $lat2, $lng2), 2);
     }
 
-    /**
-     * แอดมินบันทึกการรับเงินประกันไรเดอร์ (ใช้เมื่อเปิด rider.require_deposit)
-     */
-    public function handleDepositPayment(Rider $rider, float $amount, string $transactionId): bool
-    {
-        if ($rider->deposit_status === 'paid') {
-            return false;
-        }
-
-        $rider->markDepositPaid($transactionId, round($amount, 2));
-
-        Log::info('RiderDispatch: deposit recorded', [
-            'rider_id' => $rider->id,
-            'amount' => $amount,
-            'transaction_id' => $transactionId,
-        ]);
-
-        return true;
-    }
-
     // =====================================================
     // ภายใน
     // =====================================================

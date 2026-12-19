@@ -15,6 +15,9 @@
     $lrFreeKm = (float) \App\Models\Setting::get('rider.free_km', 2);
     $lrShare = (float) \App\Models\Setting::get('rider.rider_share_percent', 80);
     $lrDeposit = filter_var(\App\Models\Setting::get('rider.require_deposit', false), FILTER_VALIDATE_BOOLEAN);
+    // 🛡️ เปิดผ่อนเงินประกันจากค่าวิ่ง → บอกยอดรวมบนหน้าสมัคร (2026-12-19)
+    $lrDepositCfg = $lrDeposit ? app(\App\Services\Rider\RiderDepositService::class)->config() : null;
+    $lrDepositInstall = $lrDepositCfg && $lrDepositCfg['enabled'] && $lrDepositCfg['target'] > 0;
     // ตัวอย่างคำนวณด้วยสูตรจริงของระบบ (DeliveryFeeCalculator) — อ่านไม่ได้ใช้สูตรประมาณ
     $lrExampleKm = 4;
     try {
@@ -105,7 +108,11 @@
                         @endforeach
                     </ul>
                     <div class="sf-note {{ $lrDeposit ? 'sf-note-warn' : 'sf-note-ok' }}">
-                        {{ $lrDeposit ? 'มีค่าประกันงานแรกเข้า (ขอคืนได้เมื่อหยุดทำงาน) — ทีมงานแจ้งยอดหลังอนุมัติ' : 'ไม่มีค่าสมัคร ไม่มีค่าประกันงาน สมัครฟรี' }}
+                        @if ($lrDepositInstall)
+                            มีเงินประกันไรเดอร์ ฿{{ $ui::money($lrDepositCfg['target']) }} — ไม่ต้องจ่ายก้อนก่อน เลือกยอดให้หักจากค่าวิ่งทีละบิลเองได้จนครบ (ขอคืนได้เมื่อหยุดทำงาน)
+                        @else
+                            {{ $lrDeposit ? 'มีค่าประกันงานแรกเข้า (ขอคืนได้เมื่อหยุดทำงาน) — ทีมงานแจ้งยอดหลังอนุมัติ' : 'ไม่มีค่าสมัคร ไม่มีค่าประกันงาน สมัครฟรี' }}
+                        @endif
                     </div>
                 </div>
             </div>

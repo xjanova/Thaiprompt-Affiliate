@@ -10,6 +10,7 @@ use App\Models\RiderLocation;
 use App\Models\ServiceCategory;
 use App\Models\Setting;
 use App\Services\DeliveryFeeCalculator;
+use App\Services\Rider\RiderDepositService;
 use App\Services\RiderAccountService;
 use App\Services\RiderJobService;
 use Illuminate\Http\JsonResponse;
@@ -247,6 +248,11 @@ class RiderController extends Controller
             'walletBalance' => $rider->walletBalance(),
             'lastLocation' => $this->locationPayload($rider),
             'riderData' => $this->accounts->statusPayload($rider, fn (Rider $r, string $t) => route('admin.riders.document', [$r, $t])),
+            // 🛡️ เงินประกัน: ประวัติที่แอดมินบันทึก + คืนได้ไหม + ยอด COD ที่ไรเดอร์ยังต้องนำส่ง
+            'depositRecords' => app(RiderDepositService::class)->records($rider),
+            'depositRefundBlock' => app(RiderDepositService::class)->refundBlockReason($rider),
+            'depositCollected' => app(RiderDepositService::class)->collectedFor($rider),
+            'codOwed' => RiderJob::codReserveForUser((int) $rider->user_id),
             'pageTitle' => 'รายละเอียดไรเดอร์: '.$rider->full_name,
         ]);
     }
@@ -401,6 +407,98 @@ class RiderController extends Controller
         $reason = trim((string) $request->input('reason', '')) ?: 'ระงับโดยแอดมิน';
 
         return $this->suspendRider($request, $rider, $reason);
+    }
+
+    /**
+     * 🛡️ บันทึกเงินประกันที่ไรเดอร์จ่ายเป็นก้อนนอกระบบ (admin.riders.deposit.record)
+     * ไม่ขยับเงินในกระเป๋า — แค่บวกยอดเงินประกันสะสม
+     */
+    public function recordDeposit(Request $request, Rider $rider): JsonResponse|RedirectResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'amount' => ['required', 'numeric', 'min:1', 'max:1000000'],
+            'method' => ['required', Rule::in(['cash', 'transfer'])],
+            'reference' => ['nullable', 'string', 'max:100'],
+            'note' => ['nullable', 'string', 'max:500'],
+        ], [
+            'amount.required' => 'กรุณาใส่ยอดเงินที่รับ',
+            'amount.min' => 'ยอดเงินต้องตั้งแต่ ฿1 ขึ้นไป',
+            'method.required' => 'เลือกช่องทางที่รับเงิน',
+            'method.in' => 'เลือกช่องทางที่รับเงิน (เงินสด หรือ โอน)',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->respond($request, false, $validator->errors()->first(), 422, 'VALIDATION_ERROR');
+        }
+
+        try {
+            $record = app(RiderDepositService::class)->recordLumpSum(
+                $rider,
+                (float) $request->input('amount'),
+                (string) $request->input('method'),
+                $request->input('reference'),
+                $request->input('note'),
+                Auth::id(),
+            );
+        } catch (\Throwable $e) {
+            return $this->failure($request, 'record_deposit', $e, $rider);
+        }
+
+        return $this->respond(
+            $request,
+            true,
+            'บันทึกเงินประกัน ฿'.number_format((float) $record->amount, 2).' แล้ว · ยอดสะสม ฿'.number_format((float) $record->collected_after, 2),
+            200,
+            null,
+            ['record_id' => $record->id, 'collected' => (float) $record->collected_after, 'status' => $rider->fresh()->deposit_status]
+        );
+    }
+
+    /**
+     * 🛡️ คืนเงินประกันตอนไรเดอร์เลิก (admin.riders.deposit.refund)
+     * ยอดคืนแอดมินใส่เอง (ไม่เกินยอดที่วางไว้ · คืนไม่เต็มต้องใส่เหตุผล)
+     */
+    public function refundDeposit(Request $request, Rider $rider): JsonResponse|RedirectResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'amount' => ['required', 'numeric', 'min:0.01', 'max:1000000'],
+            'method' => ['required', Rule::in(['wallet', 'cash', 'transfer'])],
+            'reference' => ['nullable', 'string', 'max:100'],
+            'note' => ['nullable', 'string', 'max:500'],
+        ], [
+            'amount.required' => 'กรุณาใส่ยอดที่คืน',
+            'amount.min' => 'ยอดคืนต้องมากกว่า 0',
+            'method.required' => 'เลือกช่องทางคืนเงิน',
+            'method.in' => 'เลือกช่องทางคืนเงิน (เข้ากระเป๋า / เงินสด / โอน)',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->respond($request, false, $validator->errors()->first(), 422, 'VALIDATION_ERROR');
+        }
+
+        try {
+            $record = app(RiderDepositService::class)->refund(
+                $rider,
+                (float) $request->input('amount'),
+                (string) $request->input('method'),
+                $request->input('reference'),
+                $request->input('note'),
+                Auth::id(),
+            );
+        } catch (\Throwable $e) {
+            return $this->failure($request, 'refund_deposit', $e, $rider);
+        }
+
+        $message = 'คืนเงินประกัน ฿'.number_format((float) $record->amount, 2).' แล้ว ('.$record->method_text.')';
+        if ((float) $record->withheld > 0) {
+            $message .= ' · ไม่คืน ฿'.number_format((float) $record->withheld, 2);
+        }
+
+        return $this->respond($request, true, $message, 200, null, [
+            'record_id' => $record->id,
+            'withheld' => (float) $record->withheld,
+            'status' => 'refunded',
+        ]);
     }
 
     /**

@@ -888,27 +888,12 @@ class Rider extends Model
         };
     }
 
-    /**
-     * บันทึกการชำระค่าประกัน
-     */
-    public function markDepositPaid(string $transactionId, float $amount): void
-    {
-        $this->update([
-            'deposit_amount' => $amount,
-            'deposit_status' => 'paid',
-            'deposit_paid_at' => now(),
-            'deposit_transaction_id' => $transactionId,
-        ]);
-    }
+    // บันทึกเงินประกันก้อน / คืนเงินประกัน → App\Services\Rider\RiderDepositService::recordLumpSum() / refund()
+    // (เดิม markDepositPaid/refundDeposit เปลี่ยนแค่สถานะ ไม่ขยับเงิน — เอาออก 2026-12-19)
 
-    /**
-     * คืนค่าประกัน
-     */
-    public function refundDeposit(): void
+    public function depositRecords(): HasMany
     {
-        $this->update([
-            'deposit_status' => 'refunded',
-        ]);
+        return $this->hasMany(RiderDepositRecord::class);
     }
 
     /**
