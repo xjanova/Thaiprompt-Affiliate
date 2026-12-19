@@ -35,7 +35,7 @@ class ZoneMapController extends Controller
     {
         $mapsKey = (string) (Setting::get('google_maps_api_key') ?: config('services.google_maps.api_key') ?: '');
 
-        $isKeyman = $this->zones->isKeyman($request->user());
+        $isKeyman = $this->zones->canManage($request->user());
 
         return view('user.zone-map.index', [
             'isKeyman' => $isKeyman,
@@ -50,7 +50,7 @@ class ZoneMapController extends Controller
      */
     private function denyNonKeyman(Request $request): ?JsonResponse
     {
-        if ($this->zones->isKeyman($request->user())) {
+        if ($this->zones->canManage($request->user())) {
             return null;
         }
 

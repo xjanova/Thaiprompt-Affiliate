@@ -151,6 +151,16 @@
                 คนในรายชื่อนี้สมัครผู้จัดการเขต จองอำเภอ และปักหมุดออฟฟิศบนแผนที่เขตได้ · แยกจากคีย์แมน: อยู่ในรายชื่อนี้ไม่ได้ส่วนแบ่ง GP และไม่ทำให้ส่วนของคีย์แมนคนอื่นลดลง
             </div>
 
+            {{-- เปิดให้ทุกคน (2026-12-19): ติ๊ก = สมาชิกทุกคนสมัคร/จองเขต/ปักหมุดได้ · ไม่ติ๊ก = เฉพาะรายชื่อด้านล่าง --}}
+            <label style="display:inline-flex; align-items:center; gap:10px; min-height:44px; cursor:pointer; margin-bottom:6px;">
+                <input type="hidden" name="zone_open_to_all" value="0">
+                <input type="checkbox" name="zone_open_to_all" value="1" @checked(old('zone_open_to_all', \App\Services\ZoneMapService::configuredOpenToAll()))>
+                <span style="font-weight:700;">เปิดให้สมาชิกทุกคนจองเขตได้</span>
+            </label>
+            <div style="font-size:12px; color:var(--ink2); margin-bottom:14px;">
+                ติ๊กไว้ = ทุกคนสมัครผู้จัดการเขต จองอำเภอ และปักหมุดออฟฟิศได้ · ไม่ติ๊ก = เฉพาะคนในรายชื่อด้านล่าง (คนอื่นเห็นแค่รายละเอียดและแชทติดต่อ) · หนังสือแต่งตั้งออกได้เฉพาะคนในรายชื่อเสมอ
+            </div>
+
             <input type="hidden" name="zone_manager_user_ids" value="{{ implode(', ', array_column($pickerInit['zone'], 'id')) }}" :value="zoneIdsText()">
 
             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:18px;">

@@ -196,4 +196,40 @@ class ZoneMapKeymanTest extends TestCase
         $this->assertSame(0, ZoneMessage::count());
         $this->assertSame(0, Notification::where('type', 'zone_chat')->count());
     }
+
+    /**
+     * เปิดให้ทุกคนจองเขต (เจ้าของสั่ง 2026-12-19) — สมาชิกทั่วไปใช้ได้ครบ แผนที่แสดงทุกคน ไม่ยึดอำเภอของใคร
+     */
+    public function test_open_to_all_lets_any_member_register_claim_and_pin_office(): void
+    {
+        Setting::set(ZoneMapService::KEY_OPEN_TO_ALL, '1', 'boolean', 'zone_map');
+
+        $this->actingAs($this->member)->get(route('user.zone-map.index'))
+            ->assertOk()
+            ->assertSee('สมัครเป็นผู้จัดการเขต')
+            ->assertSee('จองพื้นที่นี้');
+
+        $this->postJson(route('user.zone-map.profile'), ['display_name' => 'สมาชิกจองเขต'])->assertOk();
+        $this->postJson(route('user.zone-map.claim'), ['codes' => [self::AMP]])->assertOk()->assertJson(['claimed' => [self::AMP]]);
+        $this->postJson(route('user.zone-map.office'), ['lat' => 13.75, 'lng' => 100.5])->assertOk();
+
+        $data = $this->getJson(route('user.zone-map.data'))->json('data');
+        $this->assertTrue($data['me']['keyman']);
+        $this->assertSame([self::AMP => $this->member->id], $data['claims']);
+        $this->assertContains($this->member->id, array_column($data['managers'], 'id'));
+
+        // คนในรายชื่อจองทับอำเภอของสมาชิกไม่ได้ (ตอนเปิดให้ทุกคน ไม่ยึดของใคร)
+        $this->keymanProfile();
+        $this->actingAs($this->keyman)->postJson(route('user.zone-map.claim'), ['codes' => [self::AMP]])
+            ->assertJson(['claimed' => [], 'taken' => [self::AMP]]);
+        $this->assertDatabaseHas('zone_claims', ['amp_code' => self::AMP, 'user_id' => $this->member->id]);
+
+        // คนอื่นแชทหาสมาชิกที่ลงทะเบียนผู้จัดการเขตแล้วได้
+        $other = User::factory()->create(['role' => 'user']);
+        $this->actingAs($other)->postJson(route('user.zone-map.chat.send', $this->member), ['body' => 'สวัสดี'])->assertOk();
+
+        // ปิดกลับ → สมาชิกจองเพิ่มไม่ได้อีก
+        Setting::set(ZoneMapService::KEY_OPEN_TO_ALL, '0', 'boolean', 'zone_map');
+        $this->actingAs($this->member)->postJson(route('user.zone-map.claim'), ['codes' => ['1002']])->assertForbidden();
+    }
 }

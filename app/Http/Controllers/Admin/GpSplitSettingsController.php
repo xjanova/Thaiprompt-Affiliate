@@ -397,6 +397,7 @@ class GpSplitSettingsController extends Controller
             'ceo_user_id' => ['nullable', 'integer', Rule::exists('users', 'id')->whereNull('deleted_at')],
             'keymen_user_ids' => ['nullable', 'string', 'max:2000'],
             'zone_manager_user_ids' => ['nullable', 'string', 'max:2000'],
+            'zone_open_to_all' => ['nullable', 'boolean'],
             'clear_levels' => ['nullable', 'boolean'],
             'levels' => $clearLevels
                 ? ['nullable', 'array', 'max:'.GpSplitService::MAX_LEVELS]
@@ -499,6 +500,9 @@ class GpSplitSettingsController extends Controller
         $current['zone_manager_user_ids'] = ZoneMapService::configuredManagerIds();
         // ฟอร์มเก่าที่ไม่มีช่องผู้จัดการเขต → คงรายชื่อเดิม (ไม่ล้างทิ้ง)
         $new['zone_manager_user_ids'] = $request->has('zone_manager_user_ids') ? $zoneManagers : $current['zone_manager_user_ids'];
+        // เปิดให้ทุกคนจองเขต (2026-12-19) — ฟอร์มเก่าที่ไม่มีช่องนี้ → คงค่าเดิม
+        $current['zone_open_to_all'] = ZoneMapService::configuredOpenToAll();
+        $new['zone_open_to_all'] = $request->has('zone_open_to_all') ? $request->boolean('zone_open_to_all') : $current['zone_open_to_all'];
         $specs = [
             'enabled' => [GpSplitService::KEY_ENABLED, 'boolean', 'เปิดการแบ่งค่า GP'],
             'platform_percent' => [GpSplitService::KEY_PLATFORM_PERCENT, 'float', 'ส่วนแบ่ง GP แพลตฟอร์ม'],
@@ -510,6 +514,7 @@ class GpSplitSettingsController extends Controller
             'management_levels' => [GpSplitService::KEY_MANAGEMENT_LEVELS, 'json', '% ต่อชั้นผังบริหารสายงาน'],
             'management_root_member_id' => [ManagementTreeService::KEY_ROOT_MEMBER_ID, 'integer', 'รากกลางผังผู้บริหาร'],
             'zone_manager_user_ids' => [ZoneMapService::KEY_MANAGER_USER_IDS, 'json', 'ไอดีผู้จัดการเขต', 'zone_map'],
+            'zone_open_to_all' => [ZoneMapService::KEY_OPEN_TO_ALL, 'boolean', 'เปิดให้ทุกคนจองเขต', 'zone_map'],
         ];
 
         $changed = 0;
