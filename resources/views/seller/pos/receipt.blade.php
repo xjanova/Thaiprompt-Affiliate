@@ -85,8 +85,11 @@
         <div class="dash"></div>
         <div class="row"><span>ยอดรวม</span><span>{{ number_format((float) $transaction->subtotal, 2) }}</span></div>
         @if($transaction->discount_amount > 0)<div class="row"><span>ส่วนลด</span><span>-{{ number_format((float) $transaction->discount_amount, 2) }}</span></div>@endif
-        @if($transaction->tax_amount > 0)<div class="row"><span>VAT</span><span>{{ number_format((float) $transaction->tax_amount, 2) }}</span></div>@endif
         <div class="row big" style="margin-top:4px;"><span>รวมทั้งสิ้น</span><span>฿{{ number_format((float) $transaction->total_amount, 2) }}</span></div>
+        {{-- VAT รวมในราคาแล้ว ไม่บวกเพิ่ม — แพลตฟอร์มนำส่งแทนร้าน (ตลาดสดไม่มี VAT) --}}
+        @if($transaction->tax_amount > 0)
+            <div class="row muted"><span>รวม VAT {{ rtrim(rtrim(number_format((float) $transaction->tax_percentage, 2), '0'), '.') }}% แล้ว (แพลตฟอร์มนำส่งแทนร้าน)</span><span>{{ number_format((float) $transaction->tax_amount, 2) }}</span></div>
+        @endif
 
         <div class="dash"></div>
         <div class="row"><span>ชำระโดย</span><span>{{ $payLabels[$transaction->payment_method] ?? $transaction->payment_method }}</span></div>

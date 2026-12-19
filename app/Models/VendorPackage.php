@@ -74,6 +74,31 @@ class VendorPackage extends Model
     ];
 
     /**
+     * อัตรา GP ของแพ็กเกจเปลี่ยน → ราคาออนไลน์ (ราคาร้าน + GP) ของทุกร้านที่ใช้แพ็กเกจนี้ต้องคิดใหม่ (2026-12-19)
+     * หลายร้าน = ซิงก์หลังตอบผู้ใช้ (ไม่ให้หน้าค้าง) · คำสั่งรายวัน pricing:sync-online-prices ตามเก็บอีกชั้น
+     */
+    protected static function booted(): void
+    {
+        static::updated(function (self $package) {
+            if (! $package->wasChanged('commission_rate')) {
+                return;
+            }
+
+            $sellerIds = VendorStore::where('package_id', $package->id)
+                ->pluck('user_id')
+                ->map(fn ($id) => (int) $id)
+                ->filter(fn (int $id) => $id > 0)
+                ->unique()
+                ->values()
+                ->all();
+
+            if ($sellerIds !== []) {
+                \App\Jobs\SyncOnlinePricesJob::afterResponse($sellerIds);
+            }
+        });
+    }
+
+    /**
      * Get all stores with this package
      */
     public function stores(): HasMany

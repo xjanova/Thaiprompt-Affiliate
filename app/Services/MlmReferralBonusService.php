@@ -105,12 +105,14 @@ class MlmReferralBonusService
         }
 
         // ตรวจสอบยอดสั่งซื้อขั้นต่ำ
-        // ⚠️ แก้ไข: ใช้ total_amount แทน total (Order model มี field total_amount)
+        // 🧭 2026-12-19: ฐาน = ยอดที่ผู้ซื้อจ่ายไม่รวม VAT ผู้ซื้อ (Order::mlmSalesAmount) — VAT ไม่ใช่ยอดขาย
+        //    ออเดอร์เก่า (tax_amount = 0) ได้ฐานเท่า total_amount เดิม
+        $salesBase = $order->mlmSalesAmount();
         $minOrder = MlmGlobalSetting::get('direct_referral_bonus_min_order', 0);
-        if ($order->total_amount < $minOrder) {
+        if ($salesBase < $minOrder) {
             Log::debug('Order total below minimum for referral bonus', [
                 'order_id' => $order->id,
-                'order_total' => $order->total_amount,
+                'order_total' => $salesBase,
                 'min_order' => $minOrder,
             ]);
 
@@ -155,13 +157,13 @@ class MlmReferralBonusService
         }
 
         // คำนวณจำนวนเงินค่าแนะนำ
-        // ⚠️ แก้ไข: ใช้ total_amount แทน total
-        $bonusAmount = $this->calculateBonusAmount($order->total_amount);
+        // แบบ % คิดจากยอดไม่รวม VAT ผู้ซื้อ (ฐานเดียวกับยอดขั้นต่ำด้านบน)
+        $bonusAmount = $this->calculateBonusAmount($salesBase);
 
         if ($bonusAmount <= 0) {
             Log::debug('Calculated bonus amount is zero', [
                 'order_id' => $order->id,
-                'order_total' => $order->total_amount,
+                'order_total' => $salesBase,
             ]);
 
             return null;
@@ -255,7 +257,8 @@ class MlmReferralBonusService
                 'pv_amount' => 0, // ไม่เกี่ยวกับ PV
                 'sales_amount' => $order->total_amount,
                 'commission_amount' => $amount,
-                'percentage' => $this->getPercentageForRecord($order->total_amount, $amount),
+                // % ที่บันทึกคิดจากฐานเดียวกับตอนคำนวณ (ไม่รวม VAT ผู้ซื้อ)
+                'percentage' => $this->getPercentageForRecord($order->mlmSalesAmount(), $amount),
                 'status' => 'pending',
                 'notes' => 'ค่าแนะนำตรงจากออเดอร์ #'.$order->order_number.($note ? ' | '.$note : ''),
             ]);

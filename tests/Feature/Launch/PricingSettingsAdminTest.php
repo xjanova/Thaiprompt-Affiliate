@@ -193,10 +193,11 @@ class PricingSettingsAdminTest extends TestCase
         $response->assertOk()
             ->assertJsonPath('success', true)
             ->assertJsonPath('data.effective.promo_active', false)
+            // ราคาร้าน 100 → ลูกค้าจ่าย 110 (GP 10 บวกเพิ่ม) ร้านได้ 100 เต็ม · ตลาดสด 102 (GP 2)
             ->assertJsonPath('data.shop.gp_amount', 10)
-            ->assertJsonPath('data.shop.seller_net', 90)
+            ->assertJsonPath('data.shop.seller_net', 100)
             ->assertJsonPath('data.fresh.gp_amount', 2)
-            ->assertJsonPath('data.fresh.seller_net', 98);
+            ->assertJsonPath('data.fresh.seller_net', 100);
 
         $rider = $response->json('data.rider');
         $this->assertEqualsWithDelta($rider['total_fee'] * 0.8, $rider['rider_earnings'], 0.011);

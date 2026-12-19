@@ -208,6 +208,7 @@ class OrderDistributionService
                 ]);
                 $summary['vat'] += $buyerVat;
                 $results['platform_collections'][] = ['type' => 'buyer_vat', 'amount' => $buyerVat];
+                $this->recordBuyerVatForTaxInvoice($locked, $buyerVat, $groups->keys()->all());
             }
 
             // ส่วนลดที่แพลตฟอร์มออกเงินจริง (คูปองแพลตฟอร์มเท่านั้น) → รายจ่ายโปรฯ กระเป๋า fee
@@ -258,6 +259,48 @@ class OrderDistributionService
     }
 
     /**
+     * บันทึก VAT ผู้ซื้อของออเดอร์ลง platform_vat_records (ร้านที่จด VAT ขอใบกำกับภาษีที่แพลตฟอร์มชำระแล้วได้ — 2026-12-19)
+     *
+     * - VAT ผู้ซื้ออยู่ที่ orders.tax_amount (checkout เขียน) · ยอดขายรวม VAT = orders.total_amount (ยอดหลังส่วนลด + ค่าส่ง + VAT)
+     * - 1 ออเดอร์ = 1 แถว (unique source) เรียกซ้ำได้ไม่ซ้ำ · ไม่แตะเงินที่แบ่งให้ร้าน
+     * - ออเดอร์หลายร้าน (เส้นทางเว็บเดิม) แบ่ง VAT ให้ร้านเดียวไม่ได้ → ข้าม (log ไว้)
+     * - บันทึกไม่ได้ต้องไม่ทำให้การแบ่งเงินล้ม (MySQL: query ที่ล้มไม่ยกเลิก transaction ทั้งก้อน)
+     *
+     * @param  array<int, int|string>  $sellerIds  ผู้ขายของบรรทัดในออเดอร์ (order_items.seller_id)
+     */
+    protected function recordBuyerVatForTaxInvoice(Order $order, float $buyerVat, array $sellerIds): void
+    {
+        $sellerIds = array_values(array_unique(array_filter(array_map('intval', $sellerIds), fn (int $id) => $id > 0)));
+
+        if ($buyerVat <= 0 || count($sellerIds) !== 1) {
+            if ($buyerVat > 0) {
+                Log::info('Buyer VAT record skipped: order has multiple sellers', ['order_id' => $order->id, 'seller_ids' => $sellerIds]);
+            }
+
+            return;
+        }
+
+        try {
+            $storeId = $order->store_id ?: \App\Models\VendorStore::where('user_id', $sellerIds[0])->orderBy('id')->value('id');
+            $rate = (float) $order->vat_percentage > 0 ? (float) $order->vat_percentage : PricingEngine::DEFAULT_VAT_RATE;
+
+            \App\Models\PlatformVatRecord::recordOnce(
+                $sellerIds[0],
+                $storeId ? (int) $storeId : null,
+                \App\Models\PlatformVatRecord::SOURCE_ORDER,
+                (int) $order->id,
+                round((float) $order->total_amount, 2),
+                $buyerVat,
+                $rate,
+                \App\Models\PlatformVatRecord::FROM_BUYER,
+                $order->paid_at ?? $order->created_at ?? now()
+            );
+        } catch (\Throwable $e) {
+            Log::warning('Buyer VAT record failed', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+        }
+    }
+
+    /**
      * คำนวณการแบ่งเงินของ 1 รายการสินค้าด้วย PricingEngine
      *
      * @return array{item: OrderItem, breakdown: PriceBreakdown, gp_source: string, snapshot_gp_rate: float, pv_per_unit: float, official: bool}
@@ -300,6 +343,16 @@ class OrderDistributionService
                     : ($official ? $engine->officialShopVatRegistered() : $engine->storeVatRegistered($store)),
             ];
             $gpSource = 'order_item_snapshot';
+        }
+
+        // 🧭 วิธีคิด GP ตามที่ล็อกไว้บนบรรทัด (2026-12-19): ออเดอร์ใหม่ = markup (GP บวกบนราคาร้าน)
+        //    บรรทัดเก่า (gp_mode = null) = inclusive แบบเดิม — ออเดอร์ที่สั่งไปแล้วแบ่งเงินเหมือนเดิมทุกบาท
+        $opts['gp_mode'] = $item->getAttribute('gp_mode') === PricingEngine::GP_MODE_MARKUP
+            ? PricingEngine::GP_MODE_MARKUP
+            : PricingEngine::GP_MODE_INCLUSIVE;
+        // ออเดอร์ใหม่ VAT ผู้ซื้อบวกบนยอดชำระ → ไม่ถอดจากเงินร้าน
+        if ($opts['gp_mode'] === PricingEngine::GP_MODE_MARKUP) {
+            $opts['vat_registered'] = false;
         }
 
         // คิดทั้งบรรทัดเป็นก้อนเดียว (ยอดหลังส่วนลดรายการ) → PV ต้องเป็นยอดรวมของบรรทัด

@@ -475,7 +475,8 @@ class FreshMarketEkycLaunchGateTest extends TestCase
         $completed = $this->service->completeOrder($held->fresh(), 'admin', $admin);
         $this->assertSame(FreshMarketOrder::STATUS_COMPLETED, $completed->order_status);
         $this->assertSame('released', $completed->escrow_status);
-        $this->assertSame(45.0, $this->balanceOf($this->sellerUser));
+        // รับเองที่ร้าน = ราคาร้าน ไม่มี GP (2026-12-19) → ร้านได้ 50 เต็ม
+        $this->assertSame(50.0, $this->balanceOf($this->sellerUser));
 
         // แอดมินตัดสินอีกออเดอร์: ยกเลิก = คืนเงินผู้ซื้อ
         $cancelled = $this->service->cancelOrder($pending->fresh(), 'ร้านถูกระงับ', 'admin', $admin);
@@ -493,7 +494,8 @@ class FreshMarketEkycLaunchGateTest extends TestCase
         $completed = $this->service->completeOrder($order->fresh(), 'buyer', $this->verifiedBuyer);
 
         $this->assertSame(FreshMarketOrder::STATUS_COMPLETED, $completed->order_status);
-        $this->assertSame(45.0, $this->balanceOf($this->sellerUser));
+        // รับเองที่ร้าน = ราคาร้าน ไม่มี GP (2026-12-19) → ร้านได้ 50 เต็ม
+        $this->assertSame(50.0, $this->balanceOf($this->sellerUser));
     }
 
     // =====================================================

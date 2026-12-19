@@ -31,7 +31,7 @@
         <div class="nvm-ph__txt">
             <div class="nvm-eyebrow nvm-latin">My menu</div>
             <h1 id="nvm-td-sl-h">สินค้าและเมนูของร้าน</h1>
-            <p class="nvm-ph__lead">GP ตอนนี้ {{ rtrim(rtrim(number_format((float) $gpRate, 2), '0'), '.') }}% · ลูกค้าเห็นเฉพาะสินค้าที่ "เปิดขาย"</p>
+            <p class="nvm-ph__lead">GP ตอนนี้ {{ rtrim(rtrim(number_format((float) $gpRate, 2), '0'), '.') }}% บวกเพิ่มบนราคาร้านเฉพาะออเดอร์ส่งไรเดอร์ (ร้านได้ราคาร้านเต็ม) · ไม่มี VAT · ลูกค้าเห็นเฉพาะสินค้าที่ "เปิดขาย"</p>
             <div class="nvm-hero__actions nvm-td-acts">
                 @if($canCreate)
                     <a class="nvm-btn nvm-btn--gold" href="{{ route('taladsod.listing.create') }}"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>ลงขายสินค้าใหม่</a>
@@ -69,7 +69,11 @@
                     </a>
                     <div class="nvm-td-item__txt">
                         <b>{{ $listing->title }}</b>
-                        <div class="nvm-td-price nvm-num">฿{{ $ui::money($listing->price) }} <small>/ {{ $listing->unit }}</small></div>
+                        {{-- ราคาร้าน (รับเอง = ร้านได้เต็ม) + ราคาที่ลูกค้าสั่งส่งไรเดอร์เห็น (บวก GP แล้ว) --}}
+                        <div class="nvm-td-price nvm-num">฿{{ $ui::money($listing->store_price ?? $listing->price) }} <small>/ {{ $listing->unit }} · ราคาร้าน</small></div>
+                        @if(abs((float) $listing->price - (float) ($listing->store_price ?? $listing->price)) >= 0.005)
+                            <div class="text-xs text-gray-500 dark:text-gray-400 nvm-num">ส่งไรเดอร์ลูกค้าเห็น ฿{{ $ui::money($listing->price) }}</div>
+                        @endif
                         <div class="nvm-td-chips nvm-gap-t">
                             <span class="{{ $ui::novaChip($st['tone']) }}">{{ $st['label'] }}</span>
                             @if($listing->tracksStock())

@@ -1622,6 +1622,14 @@ Route::prefix('app-banners')->name('app-banners.')->group(function () {
 // 💰 (2026-09-26) ส่วนแบ่งรายได้ & GP — โปรฯ GP ฟรี / GP มาตรฐาน / GP ตลาดสด / ส่วนแบ่งไรเดอร์ / VAT / ค่าแนะนำ
 //    ทุกการแก้บันทึกประวัติ (accounting_activity_logs) · ตัวจำลองใช้ PricingEngine ตัวจริง
 // =====================================================
+// 🧾 (2026-12-19) คำขอใบกำกับภาษีของร้านที่จด VAT — VAT ที่แพลตฟอร์มชำระแทนร้าน
+Route::prefix('tax-invoices')->name('tax-invoices.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Admin\TaxInvoiceRequestController::class, 'index'])->name('index');
+    Route::get('/{taxInvoice}', [\App\Http\Controllers\Admin\TaxInvoiceRequestController::class, 'show'])->name('show');
+    Route::post('/{taxInvoice}/issue', [\App\Http\Controllers\Admin\TaxInvoiceRequestController::class, 'issue'])->name('issue');
+    Route::post('/{taxInvoice}/reject', [\App\Http\Controllers\Admin\TaxInvoiceRequestController::class, 'reject'])->name('reject');
+});
+
 Route::prefix('pricing')->name('pricing.')->group(function () {
     Route::get('/settings', [\App\Http\Controllers\Admin\PricingSettingsController::class, 'index'])->name('settings');
     Route::post('/settings', [\App\Http\Controllers\Admin\PricingSettingsController::class, 'update'])->name('settings.update');

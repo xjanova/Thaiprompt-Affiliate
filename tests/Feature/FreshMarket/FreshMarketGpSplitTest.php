@@ -114,13 +114,25 @@ class FreshMarketGpSplitTest extends TestCase
         $this->service = new FreshMarketService;
     }
 
-    private function completedOrder(int $quantity = 2): FreshMarketOrder
+    /**
+     * ออเดอร์ที่ปิดแล้ว — $withGp = true: ออเดอร์มี GP 10% (แบบออเดอร์เก่า/ส่งไรเดอร์) ไว้ตรวจการปันผล GP
+     * รับเองที่ร้านตามกติกาใหม่ (2026-12-19) ไม่มี GP จึงไม่มีอะไรให้แบ่ง
+     */
+    private function completedOrder(int $quantity = 2, bool $withGp = true): FreshMarketOrder
     {
         $order = $this->service->createOrder($this->buyer, $this->listing->fresh(), [
             'quantity' => $quantity,
             'delivery_type' => 'pickup',
             'payment_method' => 'wallet',
         ]);
+        if ($withGp) {
+            $gp = round((float) $order->total_amount * 0.10, 2);
+            $order->forceFill(['gp_rate' => 10, 'platform_fee' => $gp, 'seller_earning' => round((float) $order->total_amount - $gp, 2)])->save();
+            foreach ($order->items as $item) {
+                $item->forceFill(['gp_rate' => 10, 'platform_fee' => round((float) $item->line_total * 0.10, 2)])->save();
+            }
+            $order = $order->fresh();
+        }
         $this->service->applyAction($order, 'accept', 'seller', $this->sellerUser);
         $this->service->applyAction($order, 'ready', 'seller', $this->sellerUser);
         $this->service->applyAction($order, 'handover', 'seller', $this->sellerUser);
@@ -177,6 +189,18 @@ class FreshMarketGpSplitTest extends TestCase
         $this->assertSame(6.0, $res['gp']);
         $this->assertSame(0.6, $this->balanceOf($this->ceo));
         $this->assertSame(1.2, $this->balanceOf($this->keyman));
+    }
+
+    public function test_pickup_order_has_no_gp_so_nothing_is_split(): void
+    {
+        // รับเองที่ร้าน = ราคาร้าน GP 0 → ไม่มีเงินปันผล ไม่มีแถวแบ่ง ร้านได้เต็ม 100
+        $order = $this->completedOrder(2, false);
+
+        $this->assertSame(0.0, (float) $order->platform_fee);
+        $this->assertSame(0, FreshMarketGpSplitPayout::where('fresh_market_order_id', $order->id)->count());
+        $this->assertSame(0.0, $this->balanceOf($this->ceo));
+        $this->assertSame(0.0, $this->balanceOf($this->keyman));
+        $this->assertSame(100.0, $this->balanceOf($this->sellerUser));
     }
 
     public function test_orders_completed_before_start_are_not_split(): void

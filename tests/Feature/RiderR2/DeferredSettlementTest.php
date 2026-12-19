@@ -216,14 +216,15 @@ class DeferredSettlementTest extends HandoverTestCase
 
         $order = $this->placeFreshMarketRiderOrder($service, $listing, $buyer, 'wallet');
         $this->assertTrue((bool) $order->settlement_deferred);
-        $this->assertEqualsWithDelta(90.0, (float) $order->seller_earning, 0.001, 'สินค้า 100 − GP 10 (ค่าส่งของผู้ซื้อไม่อยู่ในรายได้ร้าน)');
+        // ส่งไรเดอร์: ผู้ซื้อจ่ายราคาร้าน 100 + GP 10 = 110 ร้านได้ราคาร้านเต็ม 100 (ตลาดสดไม่มี VAT)
+        $this->assertEqualsWithDelta(100.0, (float) $order->seller_earning, 0.001, 'ราคาร้านเต็ม (ค่าส่งของผู้ซื้อไม่อยู่ในรายได้ร้าน)');
 
         // เลน pricing ล็อกโบนัสไรเดอร์ที่ร้านเติมไว้บนออเดอร์ตอนสั่ง (จำลองค่าที่ล็อกไว้)
         FreshMarketOrder::whereKey($order->id)->update(['rider_bonus_amount' => 5]);
         $order = $order->fresh();
         $this->assertSame('held', $order->escrow_status);
         $paid = $order->walletPaidAmount();
-        $this->assertEqualsWithDelta(100.0 + (float) $order->delivery_fee, $paid, 0.001);
+        $this->assertEqualsWithDelta(110.0 + (float) $order->delivery_fee, $paid, 0.001);
 
         $rider = $this->makeRider();
         $job = $this->makeFreshMarketJob($order, $rider);
@@ -241,12 +242,12 @@ class DeferredSettlementTest extends HandoverTestCase
         $fresh = $order->fresh();
         $this->assertSame(FreshMarketOrder::STATUS_COMPLETED, $fresh->order_status);
         $this->assertSame('released', $fresh->escrow_status);
-        // ร้าน: 100 − GP 10 − โบนัส 5 = 85 และ seller_earning ถูกเขียนเป็นยอดที่ได้จริง
-        $this->assertEqualsWithDelta(85.0, $this->walletOf($sellerUser), 0.001);
-        $this->assertEqualsWithDelta(85.0, (float) $fresh->seller_earning, 0.001);
+        // ร้าน: ราคาร้าน 100 − โบนัส 5 = 95 และ seller_earning ถูกเขียนเป็นยอดที่ได้จริง
+        $this->assertEqualsWithDelta(95.0, $this->walletOf($sellerUser), 0.001);
+        $this->assertEqualsWithDelta(95.0, (float) $fresh->seller_earning, 0.001);
         $this->assertEqualsWithDelta(round((float) $job->rider_earnings + 5, 2), $this->riderEarningCredits($job), 0.001);
         $this->assertNotNull($data['settlement']);
-        $this->assertEqualsWithDelta(85.0, $data['settlement']['seller_amount'], 0.001);
+        $this->assertEqualsWithDelta(95.0, $data['settlement']['seller_amount'], 0.001);
         $this->assertEqualsWithDelta($paid, $data['settlement']['total_paid'], 0.001);
     }
 

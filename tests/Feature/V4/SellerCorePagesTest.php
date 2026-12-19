@@ -229,9 +229,10 @@ class SellerCorePagesTest extends TestCase
             'price' => 200, 'cost' => 100, 'product_id' => $product->id,
         ]);
         $quote->assertOk()->assertJsonPath('success', true);
+        // ราคาร้าน 200 → ออนไลน์ 220 (GP 20 บวกเพิ่ม) ร้านได้ 200 เต็ม กำไร 200 − ต้นทุน 100
         $this->assertEqualsWithDelta(20.0, $quote->json('data.gp_amount'), 0.001);
-        $this->assertEqualsWithDelta(180.0, $quote->json('data.seller_net'), 0.001);
-        $this->assertEqualsWithDelta(80.0, $quote->json('data.profit'), 0.001);
+        $this->assertEqualsWithDelta(200.0, $quote->json('data.seller_net'), 0.001);
+        $this->assertEqualsWithDelta(100.0, $quote->json('data.profit'), 0.001);
         $this->assertIsArray($quote->json('data.lines'));
 
         $this->actingAs($this->seller)->postJson(route('seller.pricing.quote'), ['price' => -5])
@@ -260,7 +261,9 @@ class SellerCorePagesTest extends TestCase
             'product_id' => $product->id, 'price' => 249, 'strategy' => 'balanced',
         ])->assertOk()->assertJsonPath('data.changed', true);
 
-        $this->assertEqualsWithDelta(249.0, (float) $product->fresh()->price, 0.001);
+        // ราคาจากตัววางแผน = ราคาร้าน · price = ราคาออนไลน์ (ราคาร้าน + GP ปัจจุบัน)
+        $this->assertEqualsWithDelta(249.0, (float) $product->fresh()->store_price, 0.001);
+        $this->assertEqualsWithDelta(app(\App\Services\Pricing\PricingEngine::class)->onlinePriceForProduct($product->fresh()), (float) $product->fresh()->price, 0.001);
         $this->assertSame(1, AccountingActivityLog::where('loggable_type', Product::class)
             ->where('loggable_id', $product->id)->where('action', 'product.price_updated_by_planner')->count());
 

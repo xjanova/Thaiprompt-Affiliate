@@ -168,6 +168,7 @@
                                     <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">ราคาสำหรับวันเสาร์-อาทิตย์ (ถ้าไม่ระบุจะใช้ราคาพื้นฐาน)</p>
                                 </div>
                             </div>
+                            <x-hotel-price-preview :hotel="$hotel" input="base_price" />
                         </div>
 
                         <!-- Capacity Tab -->

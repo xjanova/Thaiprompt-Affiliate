@@ -407,7 +407,8 @@ class SellerPanelPart2PagesTest extends TestCase
         ])->assertRedirect();
 
         $settings = \App\Models\PosSetting::where('store_id', $this->store->id)->firstOrFail();
-        $this->assertFalse((bool) $settings->tax_enabled);
+        // 🧾 (2026-12-19) VAT ขายหน้าร้านแพลตฟอร์มเป็นผู้กำหนด (หัก 7/107 จากเงินร้าน) — ร้านปิดเองไม่ได้
+        $this->assertTrue((bool) $settings->tax_enabled);
         $this->assertFalse((bool) $settings->allow_discounts);
         $this->assertSame(['cash', 'qr'], $settings->enabled_payment_methods);
     }

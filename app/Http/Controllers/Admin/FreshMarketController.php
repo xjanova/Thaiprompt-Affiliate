@@ -208,9 +208,15 @@ class FreshMarketController extends Controller
         unset($validated['market']);
 
         $settings = FreshMarketSetting::getSettings();
+        $gpBefore = [(float) $settings->platform_fee_percentage, (string) $settings->fee_mode];
         $settings->update($validated);
         $credentialsChanged = $settings->setLineCredentials($secret, $token);
         FreshMarketSetting::clearCache();
+
+        // GP ตลาดสดเปลี่ยน → ราคาออนไลน์ (ราคาร้าน + GP) ของทุกสินค้าต้องเปลี่ยนตาม (ราคาร้านไม่แตะ · ออเดอร์เดิมไม่กระทบ)
+        if ($gpBefore !== [(float) $settings->platform_fee_percentage, (string) $settings->fee_mode]) {
+            app(\App\Services\FreshMarketService::class)->syncListingPrices();
+        }
 
         // ค่าตั้งเพิ่มเติม (เฉพาะช่องที่ส่งมา)
         foreach (self::MARKET_SETTINGS as $key => [$type, $default, $rule]) {

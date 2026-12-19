@@ -424,7 +424,8 @@ class FreshMarketSellerListingApiController extends FreshMarketApiController
      */
     protected function ownerListing(FreshMarketListing $listing): array
     {
-        return array_merge($this->listingSummary($listing), [
+        // price = ราคาร้านที่ร้านตั้ง · online_price = ราคาที่ลูกค้าสั่งส่งไรเดอร์เห็น · channel_preview = ร้านได้จริงแต่ละช่องทาง
+        return array_merge($this->listingSummary($listing), $this->sellerPricingFields($listing), [
             'status' => $listing->status,
             'is_available' => (bool) $listing->is_available,
             'category_id' => $listing->category_id !== null ? (int) $listing->category_id : null,

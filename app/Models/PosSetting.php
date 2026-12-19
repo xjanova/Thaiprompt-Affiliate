@@ -100,12 +100,50 @@ class PosSetting extends Model
         'keyboard_shortcuts' => 'array',
     ];
 
+    /** memo ค่าตั้ง VAT ของแพลตฟอร์มต่อ instance */
+    protected ?array $platformVatCache = null;
+
     /**
      * Relationships
      */
     public function store(): BelongsTo
     {
         return $this->belongsTo(VendorStore::class, 'store_id');
+    }
+
+    // =====================================================================
+    // 🧾 VAT ขายหน้าร้าน (เจ้าของสั่ง 2026-12-19)
+    //
+    // แพลตฟอร์มเป็นผู้กำหนด VAT ของ POS แทนค่าตั้งภาษีเดิมของร้าน: ราคารวม VAT 7% แล้ว ไม่บวกเพิ่มที่หน้าร้าน
+    // แพลตฟอร์มหัก 7/107 จากเงินร้านแล้วนำส่งแทน (ร้านตลาดสดไม่มี VAT)
+    // คอลัมน์ tax_enabled / tax_percentage / tax_inclusive ยังเก็บไว้ (ไม่ลบ) แต่ค่าที่อ่านได้มาจากกติกาแพลตฟอร์มเสมอ
+    // → หน้าขาย / จอลูกค้า / ใบเสร็จ / API ของเครื่อง POS ได้ค่าเดียวกันโดยไม่ต้องแก้ทุกจุด
+    // =====================================================================
+
+    /**
+     * ค่าตั้ง VAT ของแพลตฟอร์มสำหรับร้านนี้
+     *
+     * @return array{tax_enabled: bool, tax_percentage: float, tax_inclusive: bool, vat_withheld_by_platform: bool, fresh_market: bool, vat_note_th: string}
+     */
+    public function platformVat(): array
+    {
+        return $this->platformVatCache ??= app(\App\Services\Pos\PosPlatformVatService::class)
+            ->displayConfig($this->getAttributeFromArray('store_id'));
+    }
+
+    public function getTaxEnabledAttribute($value): bool
+    {
+        return $this->platformVat()['tax_enabled'];
+    }
+
+    public function getTaxPercentageAttribute($value): string
+    {
+        return number_format($this->platformVat()['tax_percentage'], 2, '.', '');
+    }
+
+    public function getTaxInclusiveAttribute($value): bool
+    {
+        return true;
     }
 
     /**
@@ -133,6 +171,9 @@ class PosSetting extends Model
             && $discountPercentage <= $this->max_discount_percentage;
     }
 
+    /**
+     * แยก VAT ออกจากยอด — ตามกติกาแพลตฟอร์ม VAT รวมในราคาเสมอ (ส่ง $inclusive = false มาเพื่อดูแบบบวกเพิ่มได้เท่านั้น)
+     */
     public function calculateTax(float $amount, ?bool $inclusive = null): array
     {
         $inclusive = $inclusive ?? $this->tax_inclusive;

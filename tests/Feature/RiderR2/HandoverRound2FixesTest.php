@@ -589,11 +589,11 @@ class HandoverRound2FixesTest extends HandoverTestCase
             'latitude' => 13.7291, 'longitude' => 100.5210, 'status' => 'active', 'is_available' => true, 'created_via' => 'web',
         ]);
 
-        // สองบรรทัด ฿10.05 (GP 10%): GP ต่อบรรทัด 1.01 × 2 = 2.02 ≠ GP ทั้งตะกร้า 2.01 → รายได้ร้าน 18.08 (ไม่ใช่ 18.09)
+        // GP บวกบนราคาร้าน (2026-12-19): สองบรรทัดราคาร้าน ฿10.05 → รายได้ร้าน = ราคาร้านรวม 20.10
+        // ผู้ซื้อจ่ายบรรทัดละ 10.05 + GP 10% (ตลาดสดไม่มี VAT)
         $listings = FreshMarketListing::with('seller')->whereIn('id', [$listing->id, $second->id])->get();
-        $perLine = $service->expectedSellerNetForLines($listings->map(fn ($l) => ['listing' => $l, 'line_total' => 10.05])->all());
-        $this->assertEqualsWithDelta(18.08, $perLine, 0.001);
-        $this->assertEqualsWithDelta(18.09, $service->expectedSellerNet($listings->first(), 20.10), 0.001, 'สูตรเดิม (GP ทั้งตะกร้า) ให้ค่าต่างจากตอนสั่ง');
+        $perLine = $service->expectedSellerNetForLines($listings->map(fn ($l) => ['listing' => $l, 'line_total' => 11.06, 'store_line_total' => 10.05])->all());
+        $this->assertEqualsWithDelta(20.10, $perLine, 0.001);
 
         Sanctum::actingAs($buyer);
         $this->postJson('/api/v1/fresh-market/cart/items', ['listing_id' => $listing->id, 'quantity' => 1])->assertCreated();
@@ -603,7 +603,7 @@ class HandoverRound2FixesTest extends HandoverTestCase
 
         $this->assertTrue($quote['available']);
         $this->assertTrue($quote['subsidy_capped'], 'ค่าส่งเต็มเกินรายได้ร้าน → ร้านออกได้ไม่เกินรายได้');
-        $this->assertEqualsWithDelta(18.08, $quote['shop_subsidy'], 0.001);
+        $this->assertEqualsWithDelta(20.10, $quote['shop_subsidy'], 0.001);
 
         $order = $service->createOrderFromItems($buyer, $seller->id, [
             ['listing_id' => $listing->id, 'quantity' => 1],

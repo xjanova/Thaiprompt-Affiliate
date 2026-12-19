@@ -24,10 +24,18 @@ class CartController extends Controller
 
         // 🔴 ไลฟ์สด (2026-12-17): ราคาต่อแถวจากตัวจัดสรรเดียวกับ checkout (เฉพาะแถวที่สั่งได้ — เหมือน ShopCartService)
         //    หมายเหตุ: ปรับจำนวนในหน้านี้ใช้ราคาต่อชิ้นตอนโหลดหน้า ยอดจริงคิดใหม่ที่หน้าชำระเงินเสมอ
+        $carts = app(\App\Services\Shop\ShopCartService::class);
+        $engine = app(\App\Services\Pricing\PricingEngine::class);
         $liveLines = [];
         foreach ($cartItems as $item) {
             if ($item->product && $item->isAvailable() && $item->hasEnoughStock()) {
-                $liveLines[] = ['key' => (int) $item->id, 'product' => $item->product, 'quantity' => (int) $item->quantity];
+                $liveLines[] = [
+                    'key' => (int) $item->id,
+                    'product' => $item->product,
+                    'quantity' => (int) $item->quantity,
+                    // 🏪 (2026-12-19) ราคาออนไลน์คิดใหม่ที่ server (ราคาร้าน + GP) — สูตรเดียวกับหน้าชำระเงิน
+                    'normal_price' => $carts->unitPriceForChannel($item->product, \App\Services\Pricing\PricingEngine::CHANNEL_ONLINE, $engine),
+                ];
             }
         }
         $linePrices = array_map(

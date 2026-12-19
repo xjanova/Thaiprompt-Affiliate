@@ -11,6 +11,7 @@ use App\Models\ProductImage;
 use App\Models\User;
 use App\Models\VendorStore;
 use App\Services\ImageUploadService;
+use App\Services\Pricing\OnlinePriceSync;
 use App\Services\Pricing\PricingEngine;
 use App\Services\Shop\ShopPresenter;
 use Illuminate\Database\Eloquent\Builder;
@@ -26,6 +27,8 @@ use Illuminate\Validation\Rule;
  * กติกาเดียวกับหลังร้านเว็บ (Seller\ProductController):
  *   - ผู้ขายเห็น/แก้ได้เฉพาะสินค้า seller_id = ตัวเอง
  *   - GP มาจาก PricingEngine เท่านั้น (ไม่รับ commission_rate จากผู้ขาย) — commission_rate เป็นค่าแสดงผล
+ *   - ราคาที่ผู้ขายกรอก = ราคาร้าน (store_price) · price = ราคาออนไลน์ (ราคาร้าน + GP) ซิงก์ด้วย OnlinePriceSync
+ *     แอปรุ่นเก่าส่งแค่ price → ถือเป็นราคาร้าน (resolveStorePrice) — เจ้าของสั่ง 2026-12-19
  *   - ค่าส่งต่อชิ้นไม่เกิน ProductController::MAX_SHIPPING_FEE · รูป JPG/PNG/WebP/GIF ไม่เกิน 5MB
  *   - ลบ = soft delete
  *
@@ -120,7 +123,9 @@ class SellerProductService
         $rules = [
             'name' => 'required|string|max:255',
             'category_id' => 'required|integer|exists:product_categories,id',
-            'price' => 'required|numeric|min:0|max:'.self::MAX_PRICE,
+            // ราคาที่ร้านกรอก = ราคาร้าน (store_price) · แอปรุ่นเก่าส่งแค่ price → ถือเป็นราคาร้าน (ดู resolveStorePrice)
+            'store_price' => 'nullable|required_without:price|numeric|min:0|max:'.self::MAX_PRICE,
+            'price' => 'nullable|required_without:store_price|numeric|min:0|max:'.self::MAX_PRICE,
             'compare_at_price' => 'nullable|numeric|min:0|max:'.self::MAX_PRICE,
             'cost_price' => 'nullable|numeric|min:0|max:'.self::MAX_PRICE,
             'stock_quantity' => 'required|integer|min:0|max:1000000',
@@ -188,9 +193,14 @@ class SellerProductService
             'category_id.integer' => 'หมวดหมู่สินค้าไม่ถูกต้อง',
             'category_id.exists' => 'ไม่พบหมวดหมู่ที่เลือก',
             'price.required' => 'กรุณากรอกราคาขาย',
+            'price.required_without' => 'กรุณากรอกราคาร้าน',
             'price.numeric' => 'ราคาขายต้องเป็นตัวเลข',
             'price.min' => 'ราคาขายต้องไม่ติดลบ',
             'price.max' => 'ราคาขายสูงเกินไป',
+            'store_price.required_without' => 'กรุณากรอกราคาร้าน',
+            'store_price.numeric' => 'ราคาร้านต้องเป็นตัวเลข',
+            'store_price.min' => 'ราคาร้านต้องไม่ติดลบ',
+            'store_price.max' => 'ราคาร้านสูงเกินไป',
             'compare_at_price.numeric' => 'ราคาก่อนลดต้องเป็นตัวเลข',
             'compare_at_price.min' => 'ราคาก่อนลดต้องไม่ติดลบ',
             'compare_at_price.max' => 'ราคาก่อนลดสูงเกินไป',
@@ -361,7 +371,11 @@ class SellerProductService
     }
 
     /**
-     * คำนวณเงินที่ร้านได้รับจากราคาเดียว (PricingEngine ชุดเดียวกับตอนแบ่งเงินจริง)
+     * คำนวณเงินที่ร้านได้รับจากราคาร้าน (PricingEngine ชุดเดียวกับตอนแบ่งเงินจริง)
+     *
+     * $price = ราคาร้าน (ราคารับที่ร้าน/ขายหน้าร้าน) — แอปรุ่นเก่าส่ง price มาก็ถือเป็นราคาร้าน
+     * คีย์เดิม (unit_price, gp_amount, seller_net, ...) = ช่องทางออนไลน์ (ราคาร้าน + GP) ให้แอปรุ่นเก่าแสดงต่อได้
+     * คีย์ใหม่: store_price, online_price, channel_preview (ทุกช่องทาง: ลูกค้าจ่าย / ร้านได้จริง)
      *
      * @return array<string, mixed>
      */
@@ -377,11 +391,15 @@ class SellerProductService
         // ไม่กรอกต้นทุน = ไม่คำนวณกำไร (ไม่ใช้ต้นทุนเดิมของสินค้าแทน)
         $overrides = ['cost_per_unit' => $cost !== null && $cost > 0 ? $cost : null];
 
-        $breakdown = $this->pricing->breakdown($price, 1, $this->pricing->optionsForProduct($subject, $overrides));
+        $priced = $this->storePriceQuote($subject, $price, $overrides);
+        $breakdown = $priced['online'];
         $gpInfo = $this->pricing->gpRateInfoForProduct($subject);
         $data = $breakdown->toArray();
 
         return [
+            'store_price' => $priced['store_price'],
+            'online_price' => $priced['online_price'],
+            'channel_preview' => $priced['channels'],
             'unit_price' => (float) $data['unit_price'],
             'gp_rate' => (float) $data['gp_rate'],
             'gp_amount' => (float) $data['gp_amount'],
@@ -408,6 +426,104 @@ class SellerProductService
             'gp_label' => (string) ($gpInfo['label_th'] ?? ''),
             'gp_promo_active' => $this->safe(fn () => $this->pricing->gpPromoActive(), false),
         ];
+    }
+
+    // =====================================================
+    // ราคาร้าน ↔ ราคาออนไลน์ (เจ้าของสั่ง 2026-12-19)
+    // =====================================================
+
+    /**
+     * คำนวณจากราคาร้าน: ราคาออนไลน์ + การแบ่งเงินช่องทางออนไลน์ + ตัวอย่างทุกช่องทาง (ใช้ร่วมกันเว็บ/แอป/หน้าวางแผนราคา)
+     *
+     * @param  Product  $subject  สินค้าจริงหรือสินค้าร่างของร้าน (ใช้หาอัตรา GP / PV)
+     * @param  array<string, mixed>  $overrides  ตัวเลือก breakdown เพิ่มเติม เช่น cost_per_unit, pv
+     * @return array{store_price: float, online_price: float, gp_rate: float, online: \App\Services\Pricing\PriceBreakdown, channels: array<string, array<string, mixed>>}
+     */
+    public function storePriceQuote(Product $subject, float $storePrice, array $overrides = []): array
+    {
+        $opts = $this->pricing->optionsForProduct($subject, $overrides);
+        $gpRate = (float) ($opts['gp_rate'] ?? 0);
+        // ปัดสตางค์แบบเดียวกับ engine (onlinePrice() ปัดราคาออนไลน์ให้เอง)
+        $store = round(max(0.0, $storePrice), 2);
+        $online = $this->pricing->onlinePrice($store, $gpRate);
+
+        $breakdown = $this->pricing->breakdown(
+            $online,
+            1,
+            $this->pricing->channelOptions($opts, PricingEngine::CHANNEL_ONLINE)
+        );
+
+        $previewOpts = $opts;
+        unset($previewOpts['gp_rate']);
+
+        return [
+            'store_price' => $store,
+            'online_price' => $online,
+            'gp_rate' => $gpRate,
+            'online' => $breakdown,
+            'channels' => $this->pricing->channelPreview($store, $gpRate, false, $previewOpts),
+        ];
+    }
+
+    /**
+     * ราคาร้านที่จะบันทึก จากข้อมูลที่ผ่าน validation แล้ว
+     *
+     * - ส่ง store_price มา → ใช้ค่านั้น
+     * - ส่งแค่ price (แอป/ฟอร์มรุ่นเก่า) → ถือเป็นราคาร้าน
+     *   ยกเว้นตอนแก้ไขแล้ว price = ราคาออนไลน์ปัจจุบัน (แอปเก่าโชว์ price แล้วส่งกลับมาเหมือนเดิม = ผู้ขายไม่ได้แก้ราคา)
+     *   → คงราคาร้านเดิม กันราคาบวก GP ซ้อนทุกครั้งที่กดบันทึก
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function resolveStorePrice(array $data, ?Product $product = null): float
+    {
+        if (isset($data['store_price']) && is_numeric($data['store_price'])) {
+            return round(max(0.0, (float) $data['store_price']), 2);
+        }
+
+        $price = round(max(0.0, (float) ($data['price'] ?? 0)), 2);
+
+        if ($product !== null
+            && is_numeric($product->getAttribute('store_price'))
+            && abs($price - (float) $product->getAttribute('price')) < 0.005) {
+            return round((float) $product->getAttribute('store_price'), 2);
+        }
+
+        return $price;
+    }
+
+    /**
+     * ตั้ง products.price = ราคาออนไลน์ (ราคาร้าน + GP ปัจจุบัน) หลังบันทึก store_price
+     * อ่าน GP ไม่ได้ → คง price เดิม (= ราคาร้านที่เพิ่งบันทึก) และ log ไว้ ไม่ทำให้การบันทึกสินค้าล้ม
+     */
+    public function syncOnlinePrice(Product $product): void
+    {
+        try {
+            app(OnlinePriceSync::class)->syncProduct($product);
+        } catch (\Throwable $e) {
+            Log::warning('Seller product: sync online price failed', [
+                'product_id' => $product->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    /**
+     * ตัวอย่างทุกช่องทางของสินค้าที่บันทึกแล้ว (ราคาร้านปัจจุบัน + ต้นทุนที่บันทึกไว้)
+     *
+     * @return array<string, array<string, mixed>>|null
+     */
+    public function channelPreviewFor(Product $product): ?array
+    {
+        return $this->safe(function () use ($product) {
+            $cost = $product->getAttribute('cost_price');
+
+            return $this->storePriceQuote(
+                $product,
+                $this->pricing->storePriceOf($product),
+                ['cost_per_unit' => is_numeric($cost) && (float) $cost > 0 ? (float) $cost : null]
+            )['channels'];
+        }, null);
     }
 
     // =====================================================
@@ -441,6 +557,7 @@ class SellerProductService
 
                 $stock = (int) $data['stock_quantity'];
                 $method = $data['shipping_method'] ?? 'store_default';
+                $storePrice = $this->resolveStorePrice($data);
 
                 $product = Product::create([
                     'seller_id' => $seller->id,
@@ -453,7 +570,9 @@ class SellerProductService
                     'sku' => ! empty($data['sku']) ? trim((string) $data['sku']) : 'PRD-'.strtoupper(Str::random(8)),
                     'description' => $data['description'] ?? null,
                     'short_description' => $data['short_description'] ?? null,
-                    'price' => round((float) $data['price'], 2),
+                    // ราคาร้าน = ที่ผู้ขายกรอก · price (ราคาออนไลน์) ตั้งชั่วคราวเท่าราคาร้าน แล้วซิงก์ + GP ด้านล่าง
+                    'store_price' => $storePrice,
+                    'price' => $storePrice,
                     'compare_at_price' => $this->money($data['compare_at_price'] ?? null),
                     'cost_price' => $this->money($data['cost_price'] ?? null),
                     'stock_quantity' => $stock,
@@ -488,6 +607,7 @@ class SellerProductService
                 }
 
                 $this->syncDisplayedGpRate($product);
+                $this->syncOnlinePrice($product);
 
                 return $product;
             });
@@ -522,6 +642,7 @@ class SellerProductService
             $stock = (int) $data['stock_quantity'];
             $current = (int) $locked->stock_quantity;
             $expected = isset($data['expected_stock_quantity']) ? (int) $data['expected_stock_quantity'] : null;
+            $storePrice = $this->resolveStorePrice($data, $locked);
 
             $stockFields = [
                 'stock_quantity' => $stock,
@@ -551,7 +672,8 @@ class SellerProductService
                 'sku' => ! empty($data['sku']) ? trim((string) $data['sku']) : $locked->sku,
                 'description' => $data['description'] ?? null,
                 'short_description' => $data['short_description'] ?? null,
-                'price' => round((float) $data['price'], 2),
+                // ราคาร้าน (price = ราคาออนไลน์ ซิงก์ด้านล่าง) — ไม่เปลี่ยนราคาร้าน = ไม่แตะ price
+                'store_price' => $storePrice,
                 'compare_at_price' => $this->money($data['compare_at_price'] ?? null),
                 'cost_price' => $this->money($data['cost_price'] ?? null),
                 'track_inventory' => array_key_exists('track_inventory', $data) && $data['track_inventory'] !== null
@@ -571,6 +693,7 @@ class SellerProductService
             ], $stockFields));
 
             $this->syncDisplayedGpRate($locked);
+            $this->syncOnlinePrice($locked);
 
             return $locked;
         });
@@ -841,11 +964,16 @@ class SellerProductService
         $track = (bool) $product->track_inventory;
         $threshold = (int) ($product->low_stock_threshold ?? 0);
 
+        $storePrice = $this->safe(fn () => $this->pricing->storePriceOf($product), (float) $product->price);
         $data = [
             'id' => (int) $product->id,
             'name' => (string) $product->name,
             'sku' => $product->sku,
-            'price' => (float) $product->price,
+            // price = ราคาร้านที่ผู้ขายตั้ง — แอปรุ่นเก่าเติมฟอร์มแก้ไขจาก price แล้วส่งกลับเป็นราคาร้าน
+            // (ถ้าส่งราคาออนไลน์ ราคาร้านจะงอกขึ้น GP% ทุกครั้งที่กดบันทึก) · online_price = ราคาที่ลูกค้าเห็น
+            'price' => $storePrice,
+            'store_price' => $storePrice,
+            'online_price' => (float) $product->price,
             'compare_at_price' => $product->compare_at_price !== null ? (float) $product->compare_at_price : null,
             'stock_quantity' => $stock,
             'track_inventory' => $track,
@@ -897,6 +1025,8 @@ class SellerProductService
             'free_shipping_min_amount' => $product->free_shipping_min_amount !== null ? (float) $product->free_shipping_min_amount : null,
             'low_stock_threshold' => $threshold,
             'gp_rate' => $product->commission_rate !== null ? (float) $product->commission_rate : null,
+            // ลูกค้าจ่าย / ร้านได้จริง ทุกช่องทาง (ออนไลน์ · รับที่ร้าน · POS) จากราคาร้านปัจจุบัน
+            'channel_preview' => $this->channelPreviewFor($product),
             'view_count' => (int) ($product->view_count ?? 0),
             'images' => $images,
             'web_edit_path' => '/seller/products/'.$product->id.'/edit',

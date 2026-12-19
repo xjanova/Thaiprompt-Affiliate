@@ -9,7 +9,8 @@
         'name' => (string) $p->name,
         'sku' => (string) ($p->sku ?? ''),
         'barcode' => (string) ($p->barcode ?? ''),
-        'price' => round((float) $p->price, 2),
+        // ราคาขายหน้าร้าน = ราคาร้าน (ไม่มี GP) — คิดจากเซิร์ฟเวอร์ (PosPlatformVatService::unitPrice)
+        'price' => round((float) ($posPrices[$p->id] ?? $p->price), 2),
         'stock' => (float) ($p->stock_quantity ?? 0),
         'track' => (bool) $p->track_inventory,
         'category_id' => $p->category_id ? (int) $p->category_id : null,
@@ -26,9 +27,11 @@
     $posConfig = [
         'deviceId' => (int) $device->id,
         'sessionId' => (int) $session->id,
-        'taxEnabled' => (bool) $settings->tax_enabled,
-        'taxRate' => (float) ($settings->tax_percentage ?? 0),
-        'taxInclusive' => (bool) $settings->tax_inclusive,
+        // VAT ขายหน้าร้าน: รวมในราคาแล้วเสมอ แพลตฟอร์มหักจากเงินร้านแล้วนำส่งแทน (ตลาดสด = ไม่มี VAT)
+        'taxEnabled' => (bool) $vatConfig['tax_enabled'],
+        'taxRate' => (float) $vatConfig['tax_percentage'],
+        'taxInclusive' => true,
+        'vatNote' => $vatConfig['vat_note_th'],
         'allowDiscount' => $settings->allow_discounts !== false,
         'maxDiscountPct' => (float) ($settings->max_discount_percentage ?? 100),
         'preventNegative' => (bool) $settings->prevent_negative_stock,
@@ -141,12 +144,20 @@
                         <input id="pos-discount" type="number" min="0" step="0.01" x-model.number="discount" @change="clampDiscount()" class="tp-input tp-num" style="width:120px; text-align:right; padding:7px 10px;">
                     </div>
                 </template>
+                {{-- VAT รวมในราคาแล้ว ไม่บวกเพิ่ม — แพลตฟอร์มหักจากเงินร้านแล้วนำส่งแทน --}}
                 <template x-if="cfg.taxEnabled && cfg.taxRate > 0">
-                    <div style="display:flex; justify-content:space-between;">
-                        <span style="color:var(--ink2);" x-text="'VAT ' + cfg.taxRate + '%' + (cfg.taxInclusive ? ' (รวมในราคาแล้ว)' : '')"></span>
-                        <span class="tp-num" x-text="money(tax)"></span>
+                    <div style="display:flex; flex-direction:column; gap:4px;">
+                        <div style="display:flex; justify-content:space-between;">
+                            <span style="color:var(--ink2);" x-text="'รวม VAT ' + cfg.taxRate + '% แล้ว'"></span>
+                            <span class="tp-num" style="color:var(--ink2);" x-text="money(tax)"></span>
+                        </div>
+                        <div style="display:flex; justify-content:space-between; font-size:12px;">
+                            <span style="color:var(--ink2);">ร้านได้รับจริง (หลังแพลตฟอร์มหัก VAT)</span>
+                            <span class="tp-num" style="font-weight:700;" x-text="money(total - tax)"></span>
+                        </div>
                     </div>
                 </template>
+                <div style="font-size:11px; color:var(--ink2);" x-text="cfg.vatNote"></div>
                 <div style="display:flex; justify-content:space-between; align-items:baseline; padding-top:8px; border-top:1px solid color-mix(in srgb, var(--ink2) 20%, transparent);">
                     <span style="font-weight:800;">รวมทั้งสิ้น</span>
                     <span class="tp-num" style="font-size:24px; font-weight:800; color:var(--deep1);" x-text="money(total)"></span>
@@ -250,13 +261,12 @@
             get itemCount() { return this.cart.reduce((s, i) => s + (Number(i.quantity) || 0), 0); },
             get subtotal() { return r2(this.cart.reduce((s, i) => s + r2(i.price * i.quantity), 0)); },
             get net() { return r2(Math.max(0, this.subtotal - r2(this.discount))); },
+            // VAT รวมในราคาแล้ว (ถอด 7/107) — ไม่บวกเพิ่มที่หน้าร้าน ยอดที่ลูกค้าจ่าย = ยอดหลังส่วนลด
             get tax() {
                 if (!this.cfg.taxEnabled || !this.cfg.taxRate) return 0;
-                return this.cfg.taxInclusive
-                    ? r2(this.net * this.cfg.taxRate / (100 + this.cfg.taxRate))
-                    : r2(this.net * this.cfg.taxRate / 100);
+                return r2(this.net * this.cfg.taxRate / (100 + this.cfg.taxRate));
             },
-            get total() { return this.cfg.taxEnabled && !this.cfg.taxInclusive ? r2(this.net + this.tax) : this.net; },
+            get total() { return this.net; },
             get change() { return r2(Math.max(0, r2(this.paid) - this.total)); },
             get quickCash() {
                 const t = this.total;
@@ -350,6 +360,9 @@
                         this.payOpen = false;
                         window.showNotification(data.message || 'บันทึกการขายสำเร็จ', 'success');
                         if (data.receipt_url) window.open(data.receipt_url, '_blank', 'noopener');
+                    } else if (res.status === 422 && data.code === 'PRICE_CHANGED') {
+                        // ราคาร้านเปลี่ยนระหว่างขาย — ให้โหลดหน้าใหม่เพื่อดึงราคาล่าสุด (ไม่เก็บเงินผิดยอด)
+                        window.showNotification(data.message, 'warning');
                     } else if (res.status === 422 && data.errors) {
                         window.showNotification(Object.values(data.errors)[0][0] || 'ข้อมูลไม่ถูกต้อง', 'error');
                     } else {

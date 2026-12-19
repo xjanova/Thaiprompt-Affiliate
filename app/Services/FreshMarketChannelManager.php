@@ -1545,7 +1545,10 @@ class FreshMarketChannelManager
             }
 
             try {
-                $priced = app(FreshMarketOptionService::class)->resolveLine($pricedListing, [], $quantity, null, true);
+                // นัดรับ = ราคาร้าน (ไม่บวก GP) · ส่งไรเดอร์ = ราคาร้าน + GP — ช่องทางเดียวกับตอนสร้างออเดอร์
+                $priced = app(FreshMarketOptionService::class)->resolveLine(
+                    $pricedListing, [], $quantity, null, true, FreshMarketService::channelForDelivery($deliveryType)
+                );
             } catch (FreshMarketException $e) {
                 return ['text' => '⚠️ '.$e->getMessage()."\n\nพิมพ์จำนวนใหม่ หรือสั่งผ่านแอป/เว็บเพื่อเลือกตัวเลือกเองได้ค่ะ"];
             }
@@ -1573,7 +1576,8 @@ class FreshMarketChannelManager
                 $listing = FreshMarketListing::with('seller')->find($ctx['listing_id'] ?? 0);
                 // ส่งยอดสินค้า → ค่าส่งที่ร้านออก/โบนัสถูกจำกัดไม่ให้เกินรายได้ร้าน (ไรเดอร์รอบ 2 C1 — ตรงกับตอนสร้างออเดอร์)
                 $quote = $listing
-                    ? $this->marketService->quoteDelivery($listing, (float) $buyerLat, (float) $buyerLng, $totalAmount)
+                    // รายได้ร้าน = ยอดราคาร้านของบรรทัด (GP บวกบนราคาร้าน 2026-12-19) — ไม่ถอด GP จากยอดออนไลน์ซ้ำ
+                    ? $this->marketService->quoteDelivery($listing, (float) $buyerLat, (float) $buyerLng, $totalAmount, (float) ($priced['store_line_total'] ?? $totalAmount))
                     : ['available' => false, 'message' => 'ไม่พบสินค้านี้แล้วค่ะ'];
 
                 if (! $quote['available']) {

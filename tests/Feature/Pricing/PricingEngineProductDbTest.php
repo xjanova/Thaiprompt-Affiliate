@@ -159,7 +159,8 @@ class PricingEngineProductDbTest extends TestCase
         $b = (new PricingEngine)->quoteProduct($product);
 
         $this->assertSame(0.0, $b->referral_pool_amount, 'แอดมินตั้ง PV = 0 ต้องไม่หักค่าแนะนำ');
-        $this->assertSame(180.0, $b->seller_net);
+        // ราคา 200 = ราคาออนไลน์ที่บวก GP 10% แล้ว → ร้านได้ 200 ÷ 1.1
+        $this->assertSame(181.82, $b->seller_net);
     }
 
     public function test_custom_commission_per_pv_is_used_when_not_global(): void
@@ -197,7 +198,8 @@ class PricingEngineProductDbTest extends TestCase
         $b = (new PricingEngine)->quoteProduct($product);
 
         $this->assertSame(0.0, $b->referral_pool_amount);
-        $this->assertSame(180.0, $b->seller_net);
+        // ราคา 200 = ราคาออนไลน์ที่บวก GP 10% แล้ว → ร้านได้ 200 ÷ 1.1
+        $this->assertSame(181.82, $b->seller_net);
     }
 
     public function test_vat_follows_store_registration_flag(): void
@@ -233,8 +235,10 @@ class PricingEngineProductDbTest extends TestCase
 
         $this->assertSame(600.0, (float) $item->total);
         $this->assertSame(10.0, (float) $item->commission_rate);
-        $this->assertSame(60.0, (float) $item->commission_amount);
-        $this->assertSame(540.0, (float) $item->seller_earning);
+        // GP บวกเพิ่ม: 600 × 10/110
+        $this->assertSame(54.55, (float) $item->commission_amount);
+        $this->assertSame(545.45, (float) $item->seller_earning);
+        $this->assertSame('markup', $item->gp_mode);
     }
 
     public function test_package_gp_options_lists_active_packages_with_min_clamp(): void

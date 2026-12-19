@@ -30,6 +30,9 @@ class HotelBooking extends Model
         'subtotal',
         'tax_amount',
         'service_charge',
+        'platform_gp_rate',
+        'platform_gp_amount',
+        'hotel_net_amount',
         'discount_amount',
         'total_amount',
         'currency',
@@ -57,6 +60,9 @@ class HotelBooking extends Model
         'subtotal' => 'decimal:2',
         'tax_amount' => 'decimal:2',
         'service_charge' => 'decimal:2',
+        'platform_gp_rate' => 'decimal:2',
+        'platform_gp_amount' => 'decimal:2',
+        'hotel_net_amount' => 'decimal:2',
         'discount_amount' => 'decimal:2',
         'total_amount' => 'decimal:2',
         'commission_amount' => 'decimal:2',
@@ -306,16 +312,16 @@ class HotelBooking extends Model
     /**
      * Calculate totals
      */
-    public function calculateTotals($taxRate = 7, $serviceChargeRate = 10)
+    public function calculateTotals($taxRate = 7, $serviceChargeRate = 0)
     {
-        // Tax (VAT)
-        $this->tax_amount = $this->subtotal * ($taxRate / 100);
-
-        // Service charge
-        $this->service_charge = $this->subtotal * ($serviceChargeRate / 100);
+        // 🧭 เจ้าของสั่ง 2026-12-19: ไม่มีค่าบริการแยก — GP อยู่ในราคาห้อง (subtotal) แล้ว
+        //    VAT คิดบนยอดหลังส่วนลด · $serviceChargeRate คงไว้เพื่อไม่ให้ผู้เรียกเดิมพัง แต่ไม่ใช้แล้ว
+        $taxable = max(0, (float) $this->subtotal - (float) $this->discount_amount);
+        $this->tax_amount = round($taxable * ($taxRate / 100), 2);
+        $this->service_charge = 0;
 
         // Total
-        $this->total_amount = $this->subtotal + $this->tax_amount + $this->service_charge - $this->discount_amount;
+        $this->total_amount = round($taxable + (float) $this->tax_amount, 2);
 
         $this->save();
     }

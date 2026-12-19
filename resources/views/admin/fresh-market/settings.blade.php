@@ -116,6 +116,7 @@
                     · <a href="{{ route('admin.pricing.settings') }}" class="w1-link">ไปหน้า ส่วนแบ่งรายได้ & GP →</a>
                 @endif
             </div>
+            @include('admin.fresh-market.partials.channel-pricing-example', ['exampleGpRate' => $currentGpRate])
             <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:14px;">
                 <label>
                     <span style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">ค่า GP ตลาดสด (%)</span>

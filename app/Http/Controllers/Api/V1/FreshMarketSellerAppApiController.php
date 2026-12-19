@@ -117,10 +117,42 @@ class FreshMarketSellerAppApiController extends FreshMarketApiController
             'max_cashback_percent' => round((float) $this->marketService->maxCashbackPercent($seller), 2),
             'gp_rate' => $earnings->currentGpRate($seller),
             'gp_free' => $earnings->gpPromoActive(),
+            // 🏪 (2026-12-19) ช่อง price/store_price = ราคาร้าน · ส่งไรเดอร์ระบบบวก GP บนราคาที่ลูกค้าเห็น (ร้านได้ราคาร้านเต็ม)
+            //    รับเองที่ร้านไม่มี GP · ตลาดสดไม่มี VAT ทุกกรณี — คำนวณตัวอย่างต่อช่องทางได้จาก GET /seller/price-preview?store_price=
+            'price_label' => 'ราคาร้าน (บาท)',
+            'gp_mode' => 'markup',
+            'vat_rate' => 0.0,
+            'pricing_note' => 'ราคาที่กรอก = ราคาร้าน (ลูกค้ารับเองที่ร้านจ่ายราคานี้) · สั่งส่งไรเดอร์ระบบบวก GP ให้อัตโนมัติ ร้านได้ราคาร้านเต็ม · ตลาดสดไม่มี VAT',
             'can_create_listing' => $canCreate,
             'limit_message' => $canCreate ? null : ((! $seller->is_active || $seller->is_suspended)
                 ? 'ร้านของคุณถูกระงับหรือปิดอยู่ ไม่สามารถลงขายได้'
                 : $this->marketService->listingLimitMessage()),
         ]);
+    }
+
+    /**
+     * GET /api/v1/fresh-market/seller/price-preview?store_price=
+     *
+     * ตัวช่วยตั้งราคา (เจ้าของสั่ง 2026-12-19): กรอกราคาร้าน → เห็นทุกช่องทางว่าลูกค้าจ่ายเท่าไรและร้านได้จริงเท่าไร
+     * ตลาดสดไม่มี VAT ทุกกรณี · ตัวเลขชุดเดียวกับตอนสั่งซื้อจริง (PricingEngine::channelPreview)
+     */
+    public function pricePreview(Request $request): JsonResponse
+    {
+        $seller = $this->sellerOf($request);
+
+        if (! $seller) {
+            return $this->error('NOT_SELLER', 'คุณยังไม่ได้สมัครเป็นผู้ขาย', 403);
+        }
+
+        $data = $this->validateRequest($request, [
+            'store_price' => 'required|numeric|min:0|max:1000000',
+        ], [
+            'store_price.required' => 'กรุณากรอกราคาร้าน',
+            'store_price.numeric' => 'ราคาร้านต้องเป็นตัวเลข',
+            'store_price.min' => 'ราคาร้านต้องไม่ติดลบ',
+            'store_price.max' => 'ราคาร้านสูงเกินไป',
+        ]);
+
+        return $this->ok($this->marketService->pricingPayload($seller, (float) $data['store_price']));
     }
 }

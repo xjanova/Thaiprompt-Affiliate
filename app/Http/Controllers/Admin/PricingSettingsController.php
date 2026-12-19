@@ -92,6 +92,13 @@ class PricingSettingsController extends Controller
         ],
     ];
 
+    /**
+     * ฟิลด์ที่เปลี่ยนอัตรา GP → ราคาออนไลน์ (ราคาร้าน + GP) ของทุกสินค้าต้องซิงก์ใหม่ (เจ้าของสั่ง 2026-12-19)
+     *
+     * @var array<int, string>
+     */
+    public const GP_PRICE_FIELDS = ['gp_free', 'gp_free_until', 'default_gp_rate', 'min_gp_rate', 'fresh_market_gp_rate'];
+
     public function __construct(
         private readonly SettingAuditService $audit,
         private readonly PlatformShareAdvisor $advisor,
@@ -195,6 +202,11 @@ class PricingSettingsController extends Controller
             }
 
             return back()->withInput()->with('error', $message);
+        }
+
+        // 🏪 อัตรา GP เปลี่ยน → ราคาออนไลน์ทุกสินค้าเปลี่ยนตาม (ซิงก์หลังตอบแอดมิน ไม่ให้หน้าค้างกับร้านค้าจำนวนมาก)
+        if (array_intersect(array_column($changed, 'field'), self::GP_PRICE_FIELDS) !== []) {
+            \App\Jobs\SyncOnlinePricesJob::afterResponse();
         }
 
         $message = $changed === []
@@ -484,8 +496,11 @@ class PricingSettingsController extends Controller
         $price = max(0.0, (float) $in['price']);
         $qty = max(1, (int) $in['quantity']);
 
-        $shop = $engine->breakdown($price, $qty, [
+        // 🧭 (2026-12-19) ราคาที่กรอก = ราคาร้าน → ตัวอย่างออเดอร์ส่งไรเดอร์ = ราคาร้าน + GP (ร้านได้ราคาร้านเต็ม)
+        //    VAT ผู้ซื้อบวกบนยอดชำระ ไม่ถอดจากเงินร้าน · ตลาดสดไม่มี VAT
+        $shop = $engine->breakdown($engine->onlinePrice($price, $shopGp), $qty, [
             'gp_rate' => $shopGp,
+            'gp_mode' => PricingEngine::GP_MODE_MARKUP,
             'pv' => $in['pv'],
             'mlm_enabled' => $in['mlm_enabled'],
             'referral_pool_percent' => (float) $s['referral_pool_percent'],
@@ -494,8 +509,9 @@ class PricingSettingsController extends Controller
             'cost_per_unit' => $in['cost'],
         ]);
 
-        $fresh = $engine->breakdown($price, $qty, [
+        $fresh = $engine->breakdown($engine->onlinePrice($price, $freshGp), $qty, [
             'gp_rate' => $freshGp,
+            'gp_mode' => PricingEngine::GP_MODE_MARKUP,
             'mlm_enabled' => false,
             'pv' => 0,
             'vat_registered' => false,

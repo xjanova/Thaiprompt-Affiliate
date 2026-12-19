@@ -50,8 +50,8 @@
             <div style="display:flex; align-items:baseline; gap:6px; flex-wrap:wrap;">
                 <span class="sf-price">฿{{ \App\Support\TaladsodWebUi::money($listing->price) }}</span>
                 <span class="ts-muted ts-small">/ {{ $listing->unit ?: 'ชิ้น' }}</span>
-                @if($listing->compare_at_price && (float) $listing->compare_at_price > (float) $listing->price)
-                    <span class="sf-compare">฿{{ \App\Support\TaladsodWebUi::money($listing->compare_at_price) }}</span>
+                @if($listing->online_compare_at_price && $listing->online_compare_at_price > (float) $listing->price)
+                    <span class="sf-compare">฿{{ \App\Support\TaladsodWebUi::money($listing->online_compare_at_price) }}</span>
                 @endif
             </div>
             <x-tpix-price :thb="$listing->price" style="margin-top:5px;" />

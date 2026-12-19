@@ -278,7 +278,8 @@ class HomeController extends Controller
             ->first();
 
         // ตัวเลือกสินค้า (ฟอร์มสั่งซื้อ/หยิบใส่ตะกร้า) — ราคาจริงคำนวณฝั่งเซิร์ฟเวอร์ตอนสั่ง
-        $optionGroups = app(\App\Services\FreshMarketOptionService::class)->groupsForApi($listing, true);
+        // ราคาตัวเลือกเป็นราคาออนไลน์ชุดเดียวกับราคาสินค้าที่แสดง (รับเองที่ร้านจ่ายราคาร้าน ถูกกว่าหรือเท่ากัน)
+        $optionGroups = app(\App\Services\FreshMarketOptionService::class)->groupsForApi($listing, true, true);
 
         // ค่าส่งโดยประมาณ (ตัวเลขชุดเดียวกับ DeliveryFeeCalculator) — ค่าจริงคำนวณที่ /taladsod/api/delivery-quote
         $deliveryBaseRate = (float) Setting::get('rider.base_fee', 30);
@@ -496,9 +497,12 @@ class HomeController extends Controller
             return response()->json(['success' => false, 'code' => 'LISTING_UNAVAILABLE', 'message' => 'ไม่พบสินค้า'], 404);
         }
 
-        $subtotal = round((float) $listing->price * (int) ($validated['quantity'] ?? 1), 2);
+        $qty = (int) ($validated['quantity'] ?? 1);
+        $subtotal = round((float) $listing->price * $qty, 2);
+        // รายได้ร้าน = ราคาร้าน × จำนวน (GP บวกบนราคาร้าน 2026-12-19) — สูตรเดียวกับ seller_earning ตอนสั่งจริง
+        $sellerNet = round(app(\App\Services\Pricing\PricingEngine::class)->storePriceOf($listing) * $qty, 2);
         // ไรเดอร์รอบ 2 (C1): ส่งยอดสินค้า → ค่าส่งที่ร้านออก/โบนัสถูกจำกัดไม่ให้เกินรายได้ร้าน (ตรงกับตอนสั่งจริง)
-        $quote = $this->marketService->quoteDelivery($listing, (float) $validated['latitude'], (float) $validated['longitude'], $subtotal);
+        $quote = $this->marketService->quoteDelivery($listing, (float) $validated['latitude'], (float) $validated['longitude'], $subtotal, $sellerNet);
 
         return response()->json([
             'success' => $quote['available'],
@@ -1404,7 +1408,10 @@ class HomeController extends Controller
             };
 
             DB::transaction(function () use ($listing, $validated, $syncGroups, $optionGroups, $request) {
-                $listing->update($validated);
+                // ราคาที่ร้านกรอก = ราคาร้าน → store_price แล้วซิงก์ราคาออนไลน์ (ราคาร้าน + GP)
+                // ออเดอร์ที่สั่งไปแล้วใช้ราคาที่ล็อกไว้บนรายการออเดอร์ ไม่เปลี่ยนตาม
+                $listing->update(FreshMarketService::normalizePriceUpdate($validated));
+                $this->marketService->syncListingPrice($listing);
 
                 if ($syncGroups) {
                     app(\App\Services\FreshMarketOptionService::class)->syncGroups($listing, $optionGroups, $request);

@@ -586,6 +586,23 @@
                                 </div>
                                 <p class="mt-1 text-xs text-white/70">ค่าคอมมิชชั่นสำหรับ Affiliate (0-100%)</p>
                             </div>
+
+                            {{-- GP ของโรงแรม = ส่วนที่บวกบนราคาห้องให้อัตโนมัติ (ไม่มีค่าบริการแยก) --}}
+                            <div>
+                                <label class="block text-sm font-medium text-white/90 mb-2">
+                                    <i class="fas fa-hand-holding-usd mr-1"></i>
+                                    อัตรา GP แพลตฟอร์ม
+                                </label>
+                                <div class="flex gap-2">
+                                    <input type="number" step="0.01" name="gp_rate" value="{{ old('gp_rate', $hotel->gp_rate) }}" min="0" max="100" placeholder="ว่าง = อัตรามาตรฐาน"
+                                           class="flex-1 px-4 py-3 rounded-lg border border-white/30 bg-white/10 text-white placeholder-white/50 focus:ring-2 focus:ring-white/50 focus:border-transparent transition-all">
+                                    <div class="flex-shrink-0 flex items-center px-4 bg-white/10 border border-white/30 rounded-lg text-white">
+                                        %
+                                    </div>
+                                </div>
+                                <p class="mt-1 text-xs text-white/70">แพลตฟอร์มบวก GP บนราคาห้องให้อัตโนมัติ แขกเห็นแค่ราคาห้อง + VAT · โรงแรมได้ราคาห้องเต็ม · ไม่มีค่าบริการแยก</p>
+                                @error('gp_rate')<p class="mt-1 text-xs text-red-200">{{ $message }}</p>@enderror
+                            </div>
                         </div>
                     </div>
                 </div>

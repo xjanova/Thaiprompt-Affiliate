@@ -19,15 +19,18 @@
         ->map(fn ($url, $i) => ['label' => $listing->title.' รูปที่ '.($i + 1), 'url' => $url])
         ->all();
     try {
-        $gpRate = app(\App\Services\Pricing\PricingEngine::class)->gpRateForFreshListing($listing);
+        // อัตรา GP จริงของร้านนี้ (รวมสมาชิกรายเดือนโหมด subscription = 0) — ชุดเดียวกับตอนสั่งซื้อ
+        $gpRate = app(\App\Services\FreshMarketService::class)->gpRateFor($listing);
     } catch (\Throwable) {
         $gpRate = null;
     }
     // กลุ่มตัวเลือก (เช่น "เลือกเนื้อสัตว์" / "เพิ่มเติม") + สินค้าทำตามสั่งที่ไม่ตัดสต็อก
     $optionGroups = method_exists($listing, 'optionGroups') ? $listing->optionGroups()->with('options')->get() : collect();
     $tracksStock = method_exists($listing, 'tracksStock') ? $listing->tracksStock() : true;
+    // price = ราคาออนไลน์ (ราคาร้าน + GP) · ร้านได้ราคาร้านเต็ม (GP บวกบนราคา ไม่หักจากร้าน) · ไม่มี VAT
     $price = (float) $listing->price;
-    $sellerGets = $gpRate !== null ? round($price - round($price * $gpRate / 100, 2), 2) : null;
+    $storePrice = app(\App\Services\Pricing\PricingEngine::class)->storePriceOf($listing);
+    $sellerGets = $storePrice;
     $details = [
         ['หมวดหมู่', $listing->category ? trim(($listing->category->icon ?? '').' '.$listing->category->name) : 'ไม่มีหมวด'],
         ['ความสด', $listing->freshness_level ?: '-'],
@@ -127,8 +130,9 @@
                 </div>
                 @if ($gpRate !== null)
                     <div class="tp-well" style="padding:10px 12px; margin-top:12px; display:grid; grid-template-columns:1fr auto; gap:5px 10px; font-size:13px;">
-                        <span style="color:var(--ink2);">ค่า GP ตลาดสดตอนนี้</span><b class="tp-num">{{ rtrim(rtrim(number_format($gpRate, 2), '0'), '.') }}%</b>
-                        <span style="color:var(--ink2);">ร้านได้รับต่อ 1 {{ $listing->unit }}</span><b class="tp-num">฿{{ number_format($sellerGets, 2) }}</b>
+                        <span style="color:var(--ink2);">ราคาร้าน (รับเองที่ร้าน)</span><b class="tp-num">฿{{ number_format($storePrice, 2) }}</b>
+                        <span style="color:var(--ink2);">ค่า GP ตลาดสดตอนนี้ (บวกเฉพาะส่งไรเดอร์)</span><b class="tp-num">{{ rtrim(rtrim(number_format($gpRate, 2), '0'), '.') }}%</b>
+                        <span style="color:var(--ink2);">ร้านได้รับต่อ 1 {{ $listing->unit }} (ทุกช่องทาง · ไม่มี VAT)</span><b class="tp-num">฿{{ number_format($sellerGets, 2) }}</b>
                     </div>
                 @endif
                 <div style="display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:12px; text-align:center;">
