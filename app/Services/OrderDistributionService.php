@@ -302,6 +302,16 @@ class OrderDistributionService
             $gpSource = 'order_item_snapshot';
         }
 
+        // 🧭 วิธีคิด GP ตามที่ล็อกไว้บนบรรทัด (2026-12-19): ออเดอร์ใหม่ = markup (GP บวกบนราคาร้าน)
+        //    บรรทัดเก่า (gp_mode = null) = inclusive แบบเดิม — ออเดอร์ที่สั่งไปแล้วแบ่งเงินเหมือนเดิมทุกบาท
+        $opts['gp_mode'] = $item->getAttribute('gp_mode') === PricingEngine::GP_MODE_MARKUP
+            ? PricingEngine::GP_MODE_MARKUP
+            : PricingEngine::GP_MODE_INCLUSIVE;
+        // ออเดอร์ใหม่ VAT ผู้ซื้อบวกบนยอดชำระ → ไม่ถอดจากเงินร้าน
+        if ($opts['gp_mode'] === PricingEngine::GP_MODE_MARKUP) {
+            $opts['vat_registered'] = false;
+        }
+
         // คิดทั้งบรรทัดเป็นก้อนเดียว (ยอดหลังส่วนลดรายการ) → PV ต้องเป็นยอดรวมของบรรทัด
         unset($opts['cost_per_unit']);
         $pvPerUnit = $noPv ? 0.0 : max(0.0, (float) ($opts['pv'] ?? 0));

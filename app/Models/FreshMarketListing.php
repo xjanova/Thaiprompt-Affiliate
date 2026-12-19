@@ -56,6 +56,8 @@ class FreshMarketListing extends Model
         'title',
         'description',
         'price',
+        // 🏪 ราคาร้าน (รับที่ร้าน/ขายหน้าร้าน) — price = ราคาออนไลน์ (ราคาร้าน + GP) ซิงก์โดย OnlinePriceSync
+        'store_price',
         'compare_at_price',
         'quantity_available',
         'track_stock',
@@ -86,6 +88,7 @@ class FreshMarketListing extends Model
         'images' => 'array',
         'tags' => 'array',
         'price' => 'decimal:2',
+        'store_price' => 'decimal:2',
         'compare_at_price' => 'decimal:2',
         'latitude' => 'decimal:8',
         'longitude' => 'decimal:8',

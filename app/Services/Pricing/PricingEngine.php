@@ -19,9 +19,20 @@ use InvalidArgumentException;
  * เดิมมีสูตร 4 ชุดที่ไม่ตรงกัน (ตัวจำลองในฟอร์มสินค้า, CheckoutController, OrderDistributionService,
  * CalculatesEarnings) ทำให้ผู้ขายเห็นรายได้ไม่ตรงกับที่ได้จริง — ทุกจุดต้องเรียกคลาสนี้แทน
  *
+ * 🧭 กติกาช่องทางขาย (เจ้าของสั่ง 2026-12-19 — ห้ามเปลี่ยนโดยไม่ถาม):
+ *  - ร้านตั้ง "ราคาร้าน" (= ราคารับที่ร้าน/ขายหน้าร้าน) — products.store_price / fresh_market_listings.store_price / room_types.base_price
+ *  - ออนไลน์ (ส่งไรเดอร์/พัสดุ, จองโรงแรม): แพลตฟอร์มบวก GP เพิ่มให้อัตโนมัติ ราคาออนไลน์ = ราคาร้าน × (1 + GP%)
+ *    ลูกค้าไม่เห็น GP แยก เห็นแค่ราคาสินค้า + VAT · ร้านได้ราคาร้านเต็ม (GP ไม่ได้หักจากร้าน)
+ *  - รับที่ร้านผ่านแอป / ขายหน้าร้าน (POS): ใช้ราคาร้าน ไม่มี GP
+ *  - POS ขายหน้าร้าน: ไม่บวก VAT ที่หน้าร้าน แต่หัก VAT 7/107 จากเงินที่ร้านได้ (แพลตฟอร์มนำส่งแทน แม้ร้านไม่จด VAT)
+ *    ร้านที่จด VAT ขอใบกำกับภาษีที่แพลตฟอร์มชำระแล้วผ่านระบบ (platform_vat_records) ขอได้ครั้งเดียวต่อรายการ กันเคลมซ้ำ
+ *  - ตลาดสด: ไม่มี VAT ทุกกรณี (ทั้งออนไลน์และหน้าร้าน)
+ *  - โรงแรม: ไม่มี "ค่าบริการ" แยก — GP คือส่วนที่บวกบนราคาห้อง (ห้ามคิดทั้งค่าบริการและ GP ซ้ำ)
+ *
  * สูตร (ต่อ 1 รายการสินค้า):
- *  1. ยอดขาย = ราคาต่อหน่วย × จำนวน (ราคาที่ร้านตั้ง มี GP รวมอยู่แล้ว ลูกค้าไม่เห็น GP แยก)
- *  2. GP = ยอดขาย × อัตรา GP%
+ *  1. ยอดขาย = ราคาต่อหน่วยที่ลูกค้าจ่าย × จำนวน
+ *  2. GP: โหมด markup (ค่าเริ่มต้น) = ยอดขาย × GP/(100+GP) (= ส่วนที่บวกเพิ่มบนราคาร้าน)
+ *         โหมด inclusive (ออเดอร์เก่าก่อน 2026-12-19) = ยอดขาย × GP%
  *  3. VAT: เปิด VAT ผู้ซื้อ (ค่าเริ่มต้น เจ้าของสั่ง 2026-12-16) = ลูกค้าจ่ายเพิ่มบนยอดชำระ ไม่หักจากเงินร้าน (= 0 ที่นี่)
  *     ปิด VAT ผู้ซื้อ (โหมดเดิม) = ยอดขาย × 7/107 เฉพาะร้านที่จดทะเบียน VAT — ดู sellerVatDeducted()
  *  4. ค่าแนะนำ = เฉพาะเมื่อเปิดระบบแนะนำ: PV ต่อชิ้น × จำนวน × บาทต่อ PV
@@ -102,6 +113,23 @@ class PricingEngine
     public const GP_SOURCE_DEFAULT = 'default';
 
     public const GP_SOURCE_PROMO = 'launch_promo';
+
+    // ===== วิธีคิด GP =====
+    /** GP บวกเพิ่มบนราคาร้าน (ค่าเริ่มต้นตั้งแต่ 2026-12-19) — GP = ยอดขาย × r/(100+r) */
+    public const GP_MODE_MARKUP = 'markup';
+
+    /** GP รวมอยู่ในราคาแล้ว (ออเดอร์เก่า) — GP = ยอดขาย × r% */
+    public const GP_MODE_INCLUSIVE = 'inclusive';
+
+    // ===== ช่องทางขาย =====
+    /** ออนไลน์: ส่งไรเดอร์ / ส่งพัสดุ / จองโรงแรม → ราคาออนไลน์ (ราคาร้าน + GP) + VAT ผู้ซื้อ */
+    public const CHANNEL_ONLINE = 'online';
+
+    /** สั่งในแอปแล้วรับที่ร้าน → ราคาร้าน ไม่มี GP + VAT ผู้ซื้อ */
+    public const CHANNEL_PICKUP = 'pickup';
+
+    /** ขายหน้าร้านผ่าน POS → ราคาร้าน ไม่มี GP ไม่บวก VAT ที่หน้าร้าน แต่หัก VAT 7/107 จากเงินร้าน */
+    public const CHANNEL_POS = 'pos';
 
     /** ตัวอ่านค่าตั้ง fn(string $key, mixed $default): mixed — ฉีดได้ในเทสต์ */
     private ?Closure $settingResolver;
@@ -231,6 +259,9 @@ class PricingEngine
      *
      * opts (ทุกตัวไม่บังคับ — ไม่ส่งมาจะใช้ค่าตั้งของระบบ):
      *  - gp_rate (float %)                 อัตรา GP
+     *  - gp_mode ('markup'|'inclusive')    markup (ค่าเริ่มต้น) = ราคาต่อหน่วยคือราคาออนไลน์ที่บวก GP แล้ว GP = ยอดขาย × r/(100+r)
+     *                                      inclusive = GP รวมในราคา GP = ยอดขาย × r% (ออเดอร์เก่าเท่านั้น)
+     *  - vat_withheld (bool)               หัก VAT 7/107 จากเงินร้านเพราะแพลตฟอร์มนำส่งแทน (ขายหน้าร้าน POS ที่ไม่ใช่ตลาดสด)
      *  - pv (float)                        PV ต่อชิ้น
      *  - mlm_enabled (bool)                เปิดระบบแนะนำ/MLM หรือไม่ (ปิด = ค่าแนะนำ 0)
      *  - commission_per_pv (float)         บาทต่อ 1 PV
@@ -258,6 +289,10 @@ class PricingEngine
 
         // ----- อ่าน/ทำความสะอาดตัวเลือก -----
         $gpRate = $this->pct($opts['gp_rate'] ?? $this->defaultGpRate());
+        $gpMode = ($opts['gp_mode'] ?? self::GP_MODE_MARKUP) === self::GP_MODE_INCLUSIVE
+            ? self::GP_MODE_INCLUSIVE
+            : self::GP_MODE_MARKUP;
+        $vatWithheld = (bool) ($opts['vat_withheld'] ?? false);
         $mlmEnabled = array_key_exists('mlm_enabled', $opts)
             ? (bool) $opts['mlm_enabled']
             : $this->mlmEnabled();
@@ -266,7 +301,7 @@ class PricingEngine
         $poolPercent = $this->pct($opts['referral_pool_percent'] ?? $this->referralPoolPercent());
         $poolCapPercent = $this->pct($opts['referral_pool_cap_percent'] ?? $this->referralPoolCapPercent());
         $vatRegistered = (bool) ($opts['vat_registered'] ?? false);
-        $vatRate = $vatRegistered ? $this->pct($opts['vat_rate'] ?? $this->vatRate()) : 0.0;
+        $vatRate = ($vatRegistered || $vatWithheld) ? $this->pct($opts['vat_rate'] ?? $this->vatRate()) : 0.0;
         $cashbackRate = $this->pct($opts['cashback_rate'] ?? 0);
         $cashbackFundedBy = ($opts['cashback_funded_by'] ?? 'platform') === 'seller' ? 'seller' : 'platform';
         $shippingFee = $this->money($this->nonNegative($opts['shipping_fee'] ?? 0));
@@ -282,10 +317,12 @@ class PricingEngine
         $unitPrice = $this->money($unitPrice);
         $gross = $this->money($unitPrice * $qty);
 
-        // 2. GP
-        $gpAmount = $this->money($gross * $gpRate / 100);
+        // 2. GP — markup: ส่วนที่บวกเพิ่มบนราคาร้าน (ยอดขาย − ยอดขาย ÷ (1 + r)) / inclusive: % ของยอดขาย
+        $gpAmount = $gpMode === self::GP_MODE_MARKUP
+            ? $this->money($gross * $gpRate / (100 + $gpRate))
+            : $this->money($gross * $gpRate / 100);
 
-        // 3. VAT (ราคารวม VAT แล้ว → ถอดออกด้วย r/(100+r)) เฉพาะร้านจด VAT
+        // 3. VAT (ราคารวม VAT แล้ว → ถอดออกด้วย r/(100+r)) เฉพาะร้านจด VAT (โหมดเดิม) หรือ POS ที่แพลตฟอร์มนำส่งแทน
         $vatAmount = $vatRate > 0 ? $this->money($gross * $vatRate / (100 + $vatRate)) : 0.0;
 
         // 4. ค่าแนะนำ — ปิดระบบ = 0, ไม่มี PV = % ที่แอดมินตั้ง (ค่าเริ่มต้น 0) ไม่ใช่ 100% แบบเดิม
@@ -354,10 +391,26 @@ class PricingEngine
         // ----- บรรทัดแสดงผล (ค่าหักเป็นจำนวนติดลบ) -----
         $lines = [
             $this->line('gross', 'ยอดขาย ('.$this->fmtMoney($unitPrice).' บาท × '.$qty.' ชิ้น)', $gross, 'income'),
-            $this->line('gp', 'ค่า GP แพลตฟอร์ม '.$this->fmt($gpRate).'%', -$gpAmount, 'deduction'),
         ];
+        if ($gpAmount > 0 || $gpRate > 0) {
+            $lines[] = $this->line(
+                'gp',
+                $gpMode === self::GP_MODE_MARKUP
+                    ? 'ค่า GP แพลตฟอร์ม '.$this->fmt($gpRate).'% (ส่วนที่บวกเพิ่มบนราคาร้าน)'
+                    : 'ค่า GP แพลตฟอร์ม '.$this->fmt($gpRate).'%',
+                -$gpAmount,
+                'deduction'
+            );
+        }
         if ($vatAmount > 0) {
-            $lines[] = $this->line('vat', 'ภาษีมูลค่าเพิ่ม '.$this->fmt($vatRate).'% (ถอดจากราคาที่รวม VAT แล้ว)', -$vatAmount, 'deduction');
+            $lines[] = $this->line(
+                'vat',
+                $vatWithheld
+                    ? 'VAT '.$this->fmt($vatRate).'% ที่แพลตฟอร์มนำส่งแทนร้าน (ถอดจากราคาขายหน้าร้าน)'
+                    : 'ภาษีมูลค่าเพิ่ม '.$this->fmt($vatRate).'% (ถอดจากราคาที่รวม VAT แล้ว)',
+                -$vatAmount,
+                'deduction'
+            );
         }
         if ($pool > 0) {
             $lines[] = $this->line('referral_pool', 'ค่าแนะนำสินค้า ('.$poolBasis.')', -$pool, 'deduction');
@@ -459,14 +512,19 @@ class PricingEngine
      * commission_rate (= อัตรา GP), commission_amount (= ค่า GP), seller_earning (= ผู้ขายได้สุทธิ ไม่ต่ำกว่า 0),
      * pv_per_unit (= PV ต่อชิ้น ณ เวลาซื้อ — มีค่านี้ = บรรทัดมี snapshot ครบ ตอนแบ่งเงินจะใช้ GP/PV ชุดนี้)
      *
-     * @return array{unit_price: float, quantity: int, subtotal: float, discount_amount: float, total: float, commission_rate: float, commission_amount: float, seller_earning: float, pv_per_unit: float}
+     * $unitPrice ต้องเป็นราคาของช่องทางนั้นแล้ว (ออนไลน์ = productUnitPrice(..., CHANNEL_ONLINE), รับที่ร้าน = ราคาร้าน)
+     * ช่องทางรับที่ร้าน → GP 0 (commission_rate = 0)
+     *
+     * @return array{gp_mode: string, unit_price: float, quantity: int, subtotal: float, discount_amount: float, total: float, commission_rate: float, commission_amount: float, seller_earning: float, pv_per_unit: float}
      */
-    public function itemSnapshot(Product $product, int $qty, float $unitPrice): array
+    public function itemSnapshot(Product $product, int $qty, float $unitPrice, string $channel = self::CHANNEL_ONLINE): array
     {
-        $opts = $this->optionsForProduct($product);
+        $opts = $this->channelOptions($this->optionsForProduct($product), $channel, false);
         $b = $this->breakdown($unitPrice, $qty, $opts);
 
         return [
+            // ออเดอร์ใหม่คิด GP แบบบวกเพิ่มเสมอ — ตอนแบ่งเงินอ่านคอลัมน์นี้ (null = ออเดอร์เก่าแบบ inclusive)
+            'gp_mode' => self::GP_MODE_MARKUP,
             'unit_price' => $b->unit_price,
             'quantity' => $b->quantity,
             'subtotal' => $b->gross,
@@ -502,6 +560,170 @@ class PricingEngine
     public function quoteFreshListing(FreshMarketListing $listing, float $itemsTotal, array $overrides = []): PriceBreakdown
     {
         return $this->breakdown($itemsTotal, 1, $this->optionsForFreshListing($listing, $overrides));
+    }
+
+    // =====================================================================
+    // ช่องทางขาย: ราคาร้าน ↔ ราคาออนไลน์ (เจ้าของสั่ง 2026-12-19)
+    // =====================================================================
+
+    /**
+     * ราคาออนไลน์ = ราคาร้าน × (1 + GP%) ปัดสตางค์ — แพลตฟอร์มบวก GP ให้อัตโนมัติ
+     *
+     * @example onlinePrice(100, 15) → 115.00 · onlinePrice(100, 0) → 100.00
+     */
+    public function onlinePrice(float $storePrice, float $gpRate): float
+    {
+        $base = $this->nonNegative($storePrice);
+
+        return $this->money($base * (1 + $this->pct($gpRate) / 100));
+    }
+
+    /**
+     * ราคาร้านจากราคาออนไลน์ (ถอด GP ออก) — ใช้กับข้อมูลเก่าที่มีแต่ราคาออนไลน์
+     *
+     * @example storePriceFromOnline(115, 15) → 100.00
+     */
+    public function storePriceFromOnline(float $onlinePrice, float $gpRate): float
+    {
+        return $this->money($this->nonNegative($onlinePrice) / (1 + $this->pct($gpRate) / 100));
+    }
+
+    /**
+     * ราคาร้านของสินค้า (= ราคารับที่ร้าน/ขายหน้าร้าน) — ยังไม่มี store_price (ข้อมูลเก่า) → ใช้ price
+     */
+    public function storePriceOf(Product|FreshMarketListing $item): float
+    {
+        $store = $item->getAttribute('store_price');
+
+        return is_numeric($store)
+            ? $this->money((float) $store)
+            : $this->money((float) $item->getAttribute('price'));
+    }
+
+    /**
+     * ราคาออนไลน์ที่ควรเป็นของสินค้า e-commerce ณ ตอนนี้ (ราคาร้าน + GP ปัจจุบัน)
+     * products.price เก็บค่านี้ไว้ให้ทุกหน้าที่แสดงราคา — ซิงก์ด้วย OnlinePriceSync
+     */
+    public function onlinePriceForProduct(Product $product): float
+    {
+        return $this->onlinePrice($this->storePriceOf($product), $this->gpRateForProduct($product));
+    }
+
+    /**
+     * ราคาออนไลน์ที่ควรเป็นของสินค้าตลาดสด (ราคาร้าน + GP ตลาดสด)
+     */
+    public function onlinePriceForFreshListing(FreshMarketListing $listing): float
+    {
+        return $this->onlinePrice($this->storePriceOf($listing), $this->gpRateForFreshListing($listing));
+    }
+
+    /**
+     * ราคาต่อหน่วยตามช่องทาง: ออนไลน์ = ราคาร้าน + GP · รับที่ร้าน/POS = ราคาร้าน
+     */
+    public function productUnitPrice(Product $product, string $channel): float
+    {
+        return $channel === self::CHANNEL_ONLINE
+            ? $this->onlinePriceForProduct($product)
+            : $this->storePriceOf($product);
+    }
+
+    /**
+     * ช่องทางจากวิธีรับสินค้า: pickup = รับที่ร้าน · อื่น ๆ (parcel, rider, null) = ออนไลน์
+     */
+    public function channelForDelivery(?string $deliveryMethod): string
+    {
+        return in_array($deliveryMethod, ['pickup', 'store_pickup', 'self_pickup'], true)
+            ? self::CHANNEL_PICKUP
+            : self::CHANNEL_ONLINE;
+    }
+
+    /**
+     * ปรับตัวเลือกคำนวณตามช่องทาง
+     *
+     * - ออนไลน์: GP ตามเดิม (markup) ไม่ถอด VAT จากเงินร้าน (VAT ผู้ซื้อบวกบนยอดชำระ)
+     * - รับที่ร้าน: GP 0 · VAT ผู้ซื้อบวกบนยอดชำระ (ตลาดสดไม่มี)
+     * - POS: GP 0 · หัก VAT 7/107 จากเงินร้าน (ตลาดสดไม่หัก)
+     *
+     * @param  array<string, mixed>  $opts
+     * @return array<string, mixed>
+     */
+    public function channelOptions(array $opts, string $channel, bool $freshMarket = false): array
+    {
+        $opts['gp_mode'] = self::GP_MODE_MARKUP;
+
+        if ($channel !== self::CHANNEL_ONLINE) {
+            $opts['gp_rate'] = 0.0;
+        }
+
+        $opts['vat_registered'] = false;
+        $opts['vat_withheld'] = $channel === self::CHANNEL_POS && ! $freshMarket && $this->vatRate() > 0;
+
+        return $opts;
+    }
+
+    /**
+     * VAT ที่ผู้ซื้อจ่ายเพิ่มบนยอดชำระของออเดอร์ในแอป — ตลาดสดไม่มี VAT ทุกกรณี
+     */
+    public function buyerVatFor(float $taxableAmount, bool $freshMarket = false): float
+    {
+        return $freshMarket ? 0.0 : $this->buyerVat($taxableAmount);
+    }
+
+    /**
+     * VAT ที่หักจากเงินร้านเมื่อขายหน้าร้าน (POS) = ยอดขาย × 7/107 — ตลาดสด = 0
+     *
+     * @example posVatWithheld(107) → 7.00
+     */
+    public function posVatWithheld(float $saleAmount, bool $freshMarket = false): float
+    {
+        $rate = $this->vatRate();
+        if ($freshMarket || $rate <= 0 || ! is_finite($saleAmount) || $saleAmount <= 0) {
+            return 0.0;
+        }
+
+        return $this->money($saleAmount * $rate / (100 + $rate));
+    }
+
+    /**
+     * ตัวช่วยตั้งราคาสำหรับร้าน/โรงแรม: กรอกราคาร้าน แล้วเห็นทุกช่องทางว่าลูกค้าจ่ายเท่าไร และร้านได้เงินจริงเท่าไร
+     * หลังหัก GP และ VAT (ลูกค้าไม่เห็นตัวเลขเหล่านี้ เห็นแค่ราคาสินค้า + VAT)
+     *
+     * @param  array<string, mixed>  $opts  ตัวเลือกเพิ่มเติมของ breakdown (pv, cost_per_unit, ...)
+     * @param  array<int, string>|null  $channels  null = ทุกช่องทาง (โรงแรมใช้ [CHANNEL_ONLINE])
+     * @return array<string, array{channel: string, label_th: string, unit_price: float, buyer_vat: float, customer_pays: float, gp_amount: float, vat_withheld: float, seller_net: float, profit: ?float, lines: array}>
+     */
+    public function channelPreview(float $storePrice, float $gpRate, bool $freshMarket = false, array $opts = [], ?array $channels = null): array
+    {
+        $storePrice = $this->money($this->nonNegative($storePrice));
+        $channels ??= [self::CHANNEL_ONLINE, self::CHANNEL_PICKUP, self::CHANNEL_POS];
+        $labels = [
+            self::CHANNEL_ONLINE => 'สั่งออนไลน์ (ส่งไรเดอร์/พัสดุ)',
+            self::CHANNEL_PICKUP => 'สั่งในแอปแล้วรับที่ร้าน',
+            self::CHANNEL_POS => 'ขายหน้าร้าน (POS)',
+        ];
+
+        $out = [];
+        foreach ($channels as $channel) {
+            $unit = $channel === self::CHANNEL_ONLINE ? $this->onlinePrice($storePrice, $gpRate) : $storePrice;
+            $b = $this->breakdown($unit, 1, $this->channelOptions(array_merge($opts, ['gp_rate' => $gpRate]), $channel, $freshMarket));
+            // POS ไม่บวก VAT ที่หน้าร้าน · ช่องทางในแอปผู้ซื้อจ่าย VAT เพิ่ม (ตลาดสดไม่มี)
+            $buyerVat = $channel === self::CHANNEL_POS ? 0.0 : $this->buyerVatFor($unit, $freshMarket);
+
+            $out[$channel] = [
+                'channel' => $channel,
+                'label_th' => $labels[$channel] ?? $channel,
+                'unit_price' => $unit,
+                'buyer_vat' => $buyerVat,
+                'customer_pays' => $this->money($unit + $buyerVat),
+                'gp_amount' => $b->gp_amount,
+                'vat_withheld' => $b->vat_amount,
+                'seller_net' => $b->seller_net,
+                'profit' => $b->profit,
+                'lines' => $b->lines,
+            ];
+        }
+
+        return $out;
     }
 
     // =====================================================================
@@ -773,14 +995,14 @@ class PricingEngine
     public static function formulaStepsTh(): array
     {
         return [
-            '1) ยอดขาย = ราคาต่อชิ้น × จำนวน (ราคาที่ร้านตั้ง มี GP รวมอยู่แล้ว ลูกค้าไม่เห็น GP แยก)',
-            '2) ค่า GP = ยอดขาย × อัตรา GP% (ลำดับ: อัตราที่แอดมินตั้งให้สินค้า → อัตราตามแพ็กเกจร้าน → อัตรามาตรฐาน และไม่ต่ำกว่าอัตราขั้นต่ำ)',
-            '3) VAT 7% ลูกค้าจ่ายเพิ่มบนยอดชำระ (ราคาสินค้า − ส่วนลด + ค่าส่ง) แพลตฟอร์มเป็นผู้นำส่ง ไม่หักจากเงินร้าน',
-            '4) ค่าแนะนำ = PV ต่อชิ้น × จำนวน × บาทต่อ PV เฉพาะเมื่อเปิดระบบแนะนำ (ไม่ได้ตั้ง PV = ไม่หัก) และไม่เกินเพดาน % ของยอดขาย',
-            '5) ค่าธรรมเนียมรับชำระเงิน = ยอดขาย × อัตรา% (ถ้ามี)',
-            '6) ร้านได้รับสุทธิ = ยอดขาย − GP − ค่าแนะนำ − ค่าธรรมเนียม − เงินคืน/ค่าส่งที่ร้านออกเอง',
+            '1) ร้านตั้ง "ราคาร้าน" = ราคารับที่ร้าน/ขายหน้าร้าน',
+            '2) สั่งออนไลน์ (ส่งไรเดอร์/พัสดุ): แพลตฟอร์มบวก GP ให้อัตโนมัติ ราคาออนไลน์ = ราคาร้าน × (1 + GP%) ลูกค้าไม่เห็น GP แยก ร้านได้ราคาร้านเต็ม (อัตรา GP: ที่แอดมินตั้งให้สินค้า → ตามแพ็กเกจร้าน → อัตรามาตรฐาน และไม่ต่ำกว่าขั้นต่ำ)',
+            '3) สั่งในแอปแล้วรับที่ร้าน / ขายหน้าร้าน (POS): ใช้ราคาร้าน ไม่มี GP',
+            '4) VAT 7%: สั่งในแอป ลูกค้าจ่ายเพิ่มบนยอดชำระ ไม่หักจากเงินร้าน · ขายหน้าร้าน POS ไม่บวกที่หน้าร้าน แต่หัก 7/107 จากเงินร้าน (แพลตฟอร์มนำส่งแทน ร้านที่จด VAT ขอใบกำกับภาษีได้) · ร้านตลาดสดไม่มี VAT ทุกกรณี',
+            '5) ค่าแนะนำ = PV ต่อชิ้น × จำนวน × บาทต่อ PV เฉพาะเมื่อเปิดระบบแนะนำ (ไม่ได้ตั้ง PV = ไม่หัก) และไม่เกินเพดาน % ของยอดขาย',
+            '6) ร้านได้รับสุทธิ = ยอดขาย − GP − VAT ที่หัก (POS) − ค่าแนะนำ − ค่าธรรมเนียม − เงินคืน/ค่าส่งที่ร้านออกเอง',
             '7) กำไร = ร้านได้รับสุทธิ − ต้นทุน และ % กำไร = กำไร ÷ ยอดขาย × 100',
-            'หมายเหตุ: ค่าส่งที่ลูกค้าจ่ายส่งต่อให้ผู้ส่ง ไม่นับเป็นรายได้ร้าน / เงินคืนลูกค้าตามโปรของแพลตฟอร์ม แพลตฟอร์มเป็นผู้ออก',
+            'หมายเหตุ: ค่าส่งที่ลูกค้าจ่ายส่งต่อให้ผู้ส่ง ไม่นับเป็นรายได้ร้าน / เงินคืนลูกค้าตามโปรของแพลตฟอร์ม แพลตฟอร์มเป็นผู้ออก / โรงแรมไม่มีค่าบริการแยก GP คือส่วนที่บวกบนราคาห้อง',
         ];
     }
 

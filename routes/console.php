@@ -1175,3 +1175,13 @@ foreach (Schedule::events() as $scheduledEvent) {
         $scheduledEvent->evenInMaintenanceMode();
     }
 }
+
+// ════════════════════════════════════════════════════════════════
+// 🏪 (2026-12-19) ราคาออนไลน์ = ราคาร้าน + GP — ซิงก์รายวัน จับโปร GP ฟรีหมดอายุ/อัตรา GP ที่เปลี่ยน
+// ════════════════════════════════════════════════════════════════
+Schedule::command('pricing:sync-online-prices')
+    ->dailyAt('00:10')
+    ->withoutOverlapping(30)
+    ->onOneServer()
+    ->name('pricing-sync-online-prices')
+    ->runInBackground();

@@ -23,6 +23,8 @@ class OrderItem extends Model
         'total',
         'commission_rate',
         'commission_amount',
+        // markup = GP บวกบนราคาร้าน (ออเดอร์ตั้งแต่ 2026-12-19) · null = inclusive แบบเดิม
+        'gp_mode',
         'seller_earning',
         // PV ต่อชิ้น ณ เวลาสั่งซื้อ (null = ออเดอร์เก่า ไม่มี snapshot → แบ่งเงินด้วยค่าปัจจุบัน)
         'pv_per_unit',

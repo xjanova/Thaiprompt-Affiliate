@@ -25,6 +25,8 @@ class Product extends Model
         'description',
         'short_description',
         'price',
+        // 🏪 ราคาร้าน (รับที่ร้าน/ขายหน้าร้าน) — price = ราคาออนไลน์ (ราคาร้าน + GP) ซิงก์โดย OnlinePriceSync
+        'store_price',
         'price_coins',
         // 🪙 ราคา TPIX คงที่ (ไม่บังคับ) — มีผลเฉพาะสินค้า Official Shop (TpixPriceService::fixedPriceFor)
         //    ❗ ห้ามเปิดให้ฟอร์ม/API ของผู้ขายทั่วไปส่งค่านี้ (ตั้งเหรียญต่ำแล้วซื้อเอง = ได้เงินบาทเต็ม)
@@ -93,6 +95,7 @@ class Product extends Model
 
     protected $casts = [
         'price' => 'decimal:2',
+        'store_price' => 'decimal:2',
         'price_coins' => 'decimal:2',
         'price_tpix' => 'decimal:8',
         'allow_coin_purchase' => 'boolean',
