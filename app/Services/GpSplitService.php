@@ -26,6 +26,11 @@ use Illuminate\Support\Facades\Log;
  *    แยกจากผังบริโภคที่คิดจาก PV)
  * เงินที่ไม่มีผู้รับ (ไม่ได้ตั้ง CEO/คีย์แมน, ชั้นไม่มีคน) → คืนแพลตฟอร์มโดยย้ายไปกระเป๋ากลาง (gp_central)
  *
+ * ⏳ จังหวะแบ่ง (เจ้าของตัดสิน 2026-12-19 ข้อ 1): แบ่งหลังพ้นระยะคืนสินค้า "เหมือนเงินร้าน"
+ *    = เงื่อนไขเดียวกับ SellerPayoutService::isOrderReleasable (ส่งถึง + ครบวันพักเงิน / ส่งมอบด้วยไรเดอร์สำเร็จ /
+ *    รับที่ร้านแล้ว / COD ของไรเดอร์นำส่งเงินแล้ว) — ยังอยู่ในระยะคืนสินค้า = ยังไม่แบ่ง ให้ cron gp:split-pending ตามแบ่งทีหลัง
+ *    ผลคือคืนสินค้าในระยะนี้ไม่ต้องตามดึง GP คืนจากผู้รับ (คนได้ GP ได้ช้าลงเท่าวันพักเงินร้าน)
+ *
  * กันจ่ายเกิน: คิดเป็นสตางค์ (จำนวนเต็ม) ทุกส่วนปัดลง เศษตกแพลตฟอร์ม → ผลรวมทุกก้อน = GP พอดีเสมอ
  * กันจ่ายซ้ำ: lock แถวออเดอร์ + มีแถว gp_split_payouts ของออเดอร์แล้ว = ข้าม
  *    + (2026-12-18) แถวหัว gp_split_orders (order_id unique) ใส่ก่อนแบ่งใน transaction เดียวกัน — ชน = แบ่งไปแล้ว
@@ -89,7 +94,16 @@ class GpSplitService
     public function __construct(
         private readonly WalletService $wallets,
         private readonly ManagementTreeService $tree,
+        private readonly ?SellerPayoutService $payouts = null,
     ) {}
+
+    /**
+     * ตัวตัดสินว่าพ้นระยะคืนสินค้าแล้วหรือยัง (กติกาเดียวกับการปล่อยเงินร้าน)
+     */
+    private function payouts(): SellerPayoutService
+    {
+        return $this->payouts ?? app(SellerPayoutService::class);
+    }
 
     // =====================================================================
     // ค่าตั้ง
@@ -253,6 +267,10 @@ class GpSplitService
             }
             if ($locked->payment_status !== 'paid' || ! in_array($locked->status, SellerPayoutService::DELIVERED_STATUSES, true)) {
                 return $result + ['reason' => 'not_completed'];
+            }
+            // ⏳ ข้อ 1 (2026-12-19): ยังอยู่ในระยะคืนสินค้า (เงินร้านยังไม่ปล่อย) → ยังไม่แบ่ง ไม่บันทึกอะไร ให้ cron ตามแบ่งทีหลัง
+            if (! $this->payouts()->isOrderReleasable($locked)) {
+                return $result + ['reason' => 'in_return_window'];
             }
             // แถวออเดอร์ถูกล็อกแล้ว → การแบ่งออเดอร์เดียวกันเข้าคิวที่ล็อกนี้ · ไม่ล็อกแถวแบ่ง GP ตรงนี้
             //    (ไม่เจอแถว = InnoDB ล็อกช่องว่างท้าย index → สองออเดอร์ใหม่พร้อมกัน insert ชนกันเป็น deadlock)
@@ -559,9 +577,10 @@ class GpSplitService
      *
      * @return int จำนวนออเดอร์ที่แบ่งสำเร็จ
      */
-    public function processPending(int $limit = 100, int $days = 30): int
+    public function processPending(int $limit = 100, int $days = 60): int
     {
         $done = 0;
+        $deliveredBefore = now()->subDays($this->payouts()->holdingDays());
 
         $orderIds = PlatformTransaction::query()
             ->leftJoin('gp_split_attempts', 'gp_split_attempts.order_id', '=', 'platform_transactions.source_id')
@@ -575,11 +594,21 @@ class GpSplitService
                 $q->select(DB::raw(1))->from('gp_split_payouts')->whereColumn('gp_split_payouts.order_id', 'platform_transactions.source_id');
             })
             // กรองออเดอร์ที่ส่งสำเร็จ + ชำระแล้วก่อน limit — ไม่ให้ออเดอร์ที่ยังไม่ส่ง/คืนเงินแล้ว กินโควตาทุกรอบ
-            ->whereExists(function ($q) {
+            // ⏳ ข้อ 1 (2026-12-19): และพ้นระยะคืนสินค้าแล้ว (ส่งถึงเกินวันพักเงินร้าน) หรือเป็นออเดอร์ที่ปล่อยเงินร้านได้ทันที
+            //    (ส่งมอบด้วยไรเดอร์ / รับที่ร้าน) — ออเดอร์ที่ยังอยู่ในระยะคืนสินค้าไม่กินโควตารอบนี้ · ตัดสินจริงใน splitOrder
+            ->whereExists(function ($q) use ($deliveredBefore) {
                 $q->select(DB::raw(1))->from('orders')
                     ->whereColumn('orders.id', 'platform_transactions.source_id')
                     ->whereIn('orders.status', SellerPayoutService::DELIVERED_STATUSES)
-                    ->where('orders.payment_status', 'paid');
+                    ->where('orders.payment_status', 'paid')
+                    ->where(function ($w) use ($deliveredBefore) {
+                        $w->whereRaw('COALESCE(orders.delivered_at, orders.updated_at) <= ?', [$deliveredBefore])
+                            ->orWhere('orders.settlement_deferred', true)
+                            ->orWhere(function ($p) {
+                                $p->where('orders.delivery_method', Order::DELIVERY_PICKUP)
+                                    ->whereNotNull('orders.store_picked_up_at');
+                            });
+                    });
             })
             // ออเดอร์ที่อยู่ในช่วงหน่วง → ข้ามรอบนี้
             ->where(function ($q) {

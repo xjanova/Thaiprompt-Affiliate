@@ -46,21 +46,42 @@ class ZoneMapService
     /** @var array<int, int>|null ไอดีคีย์แมน (แคชต่อคำขอ) */
     private ?array $keymen = null;
 
+    /** ค่าตั้ง: ไอดีผู้ใช้ที่เป็นผู้จัดการเขต (แยกจากคีย์แมนที่ได้ส่วนแบ่ง GP — ข้อ 5 เจ้าของตัดสิน 2026-12-19) */
+    public const KEY_MANAGER_USER_IDS = 'zone_map.manager_user_ids';
+
     /**
-     * ไอดีผู้ใช้ที่เป็นคีย์แมน — แอดมินกำหนดที่หน้าแบ่ง GP (Setting gp_split.keymen_user_ids)
+     * ไอดีผู้ใช้ที่เป็นผู้จัดการเขต — แอดมินกำหนดที่หน้าแบ่ง GP การ์ด "ผู้จัดการเขต" (Setting zone_map.manager_user_ids)
      *
-     * เจ้าของสั่ง 2026-12-18: เฉพาะคีย์แมนที่กำหนดเท่านั้นที่เป็นผู้จัดการเขต (สมัคร/จองพื้นที่/ปักหมุดออฟฟิศ)
+     * เจ้าของสั่ง 2026-12-18: เฉพาะคนที่กำหนดเท่านั้นที่เป็นผู้จัดการเขต (สมัคร/จองพื้นที่/ปักหมุดออฟฟิศ)
      * คนอื่นเห็นแค่รายละเอียดเขต + แชทติดต่อผู้จัดการเขต
+     * เจ้าของตัดสิน 2026-12-19 (ข้อ 5): แยกจากรายชื่อคีย์แมน GP (gp_split.keymen_user_ids) — ตั้งเป็นผู้จัดการเขตเพิ่ม
+     * ไม่ทำให้คีย์แมนได้ GP น้อยลงอีกต่อไป · ชื่อเมธอดยังเป็น keyman* เพื่อไม่ต้องแก้ผู้เรียกทุกจุด
      *
      * @return array<int, int>
      */
     public function keymanIds(): array
     {
-        return $this->keymen ??= GpSplitService::normalizeUserIds(Setting::get(GpSplitService::KEY_KEYMEN_USER_IDS, []));
+        return $this->keymen ??= self::configuredManagerIds();
     }
 
     /**
-     * ผู้ใช้คนนี้เป็นคีย์แมนที่แอดมินกำหนดไว้หรือไม่
+     * รายชื่อผู้จัดการเขตตามค่าตั้ง — ยังไม่เคยตั้ง (ไม่มีแถว) → ใช้รายชื่อคีย์แมนเดิม (คนที่เป็นผู้จัดการเขตอยู่แล้วไม่หลุด)
+     * migration 2026_12_19_120000 คัดลอกรายชื่อคีย์แมนตอนนั้นมาตั้งไว้ให้แล้ว หลังจากนั้นสองรายชื่อแยกกันจริง
+     *
+     * @return array<int, int>
+     */
+    public static function configuredManagerIds(): array
+    {
+        $raw = Setting::get(self::KEY_MANAGER_USER_IDS);
+        if ($raw === null) {
+            $raw = Setting::get(GpSplitService::KEY_KEYMEN_USER_IDS, []);
+        }
+
+        return GpSplitService::normalizeUserIds($raw);
+    }
+
+    /**
+     * ผู้ใช้คนนี้เป็นผู้จัดการเขตที่แอดมินกำหนดไว้หรือไม่
      */
     public function isKeyman(User|int $user): bool
     {

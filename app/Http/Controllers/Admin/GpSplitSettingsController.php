@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\GpSplitService;
 use App\Services\ManagementTreeService;
 use App\Services\SettingAuditService;
+use App\Services\ZoneMapService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -61,8 +62,10 @@ class GpSplitSettingsController extends Controller
         $ceoId = is_numeric($ceoRaw) && (int) $ceoRaw > 0 ? (int) $ceoRaw : null;
         // ไม่ cast เป็น string — old input อาจเป็น array (ฟอร์มถูกแก้) normalizeUserIds รับได้ทั้งสองแบบ
         $keymenIds = GpSplitService::normalizeUserIds($request->old('keymen_user_ids', implode(', ', $config['keymen_user_ids'])));
+        // ผู้จัดการเขต (ข้อ 5, 2026-12-19) — รายชื่อแยกจากคีย์แมน
+        $zoneIds = GpSplitService::normalizeUserIds($request->old('zone_manager_user_ids', implode(', ', ZoneMapService::configuredManagerIds())));
 
-        $pickerIds = array_values(array_unique(array_filter(array_merge([$ceoId], $keymenIds))));
+        $pickerIds = array_values(array_unique(array_filter(array_merge([$ceoId], $keymenIds, $zoneIds))));
         $rows = $pickerIds === [] ? [] : $this->pickerRows(User::whereIn('id', $pickerIds)->get(self::PICKER_COLUMNS));
 
         // ไอดีที่หาผู้ใช้ไม่เจอ (ลบไปแล้ว/พิมพ์ผิดในค่าเก่า) → ชิป "ไม่พบผู้ใช้" ให้แอดมินเอาออกเอง
@@ -79,6 +82,7 @@ class GpSplitSettingsController extends Controller
         $pickerInit = [
             'ceo' => $ceoId ? $toRow($ceoId) : null,
             'keymen' => array_map($toRow, $keymenIds),
+            'zone' => array_map($toRow, $zoneIds),
         ];
 
         $totals = GpSplitPayout::query()
@@ -392,6 +396,7 @@ class GpSplitSettingsController extends Controller
             // ผู้ใช้ที่ถูกลบรับเงินไม่ได้ (ตอนแบ่งใช้ User::find → ส่วน CEO ตกกระเป๋ากลางเงียบๆ) — กติกาเดียวกับคีย์แมนด้านล่าง
             'ceo_user_id' => ['nullable', 'integer', Rule::exists('users', 'id')->whereNull('deleted_at')],
             'keymen_user_ids' => ['nullable', 'string', 'max:2000'],
+            'zone_manager_user_ids' => ['nullable', 'string', 'max:2000'],
             'clear_levels' => ['nullable', 'boolean'],
             'levels' => $clearLevels
                 ? ['nullable', 'array', 'max:'.GpSplitService::MAX_LEVELS]
@@ -430,6 +435,18 @@ class GpSplitSettingsController extends Controller
         $blockedKeymen = $found->filter(fn (User $u) => $u->blocked_at !== null)->pluck('id')->map(fn ($id) => (int) $id)->sort()->values()->all();
         if ($blockedKeymen !== []) {
             return back()->withErrors(['keymen_user_ids' => 'ผู้ใช้ไอดี '.implode(', ', $blockedKeymen).' ถูกระงับบัญชี ตั้งเป็นคีย์แมนไม่ได้ — กด × เอาออกก่อนบันทึก'])->withInput();
+        }
+
+        // ผู้จัดการเขต (ข้อ 5, 2026-12-19): ไม่พบ = ไม่ให้บันทึก · ถูกระงับบัญชี = ไม่ให้ตั้ง (กติกาเดียวกับคีย์แมน)
+        $zoneManagers = GpSplitService::normalizeUserIds((string) $request->input('zone_manager_user_ids', ''));
+        $zoneFound = $zoneManagers === [] ? collect() : User::whereIn('id', $zoneManagers)->get(['id', 'blocked_at']);
+        $zoneMissing = array_values(array_diff($zoneManagers, $zoneFound->pluck('id')->map(fn ($id) => (int) $id)->all()));
+        if ($zoneMissing !== []) {
+            return back()->withErrors(['zone_manager_user_ids' => 'ไม่พบผู้ใช้ไอดี '.implode(', ', $zoneMissing).' (ผู้จัดการเขต)'])->withInput();
+        }
+        $zoneBlocked = $zoneFound->filter(fn (User $u) => $u->blocked_at !== null)->pluck('id')->map(fn ($id) => (int) $id)->sort()->values()->all();
+        if ($zoneBlocked !== []) {
+            return back()->withErrors(['zone_manager_user_ids' => 'ผู้ใช้ไอดี '.implode(', ', $zoneBlocked).' ถูกระงับบัญชี ตั้งเป็นผู้จัดการเขตไม่ได้ — กด × เอาออกก่อนบันทึก'])->withInput();
         }
 
         // ตารางชั้น: ตัดชั้นท้ายที่เป็น 0/ว่างออก (ชั้นกลางที่เป็น 0 = ข้ามชั้นนั้น เงินเข้ากระเป๋ากลาง)
@@ -479,6 +496,9 @@ class GpSplitSettingsController extends Controller
         $current = $this->service->config();
         $current['management_root_member_id'] = $this->tree->rootMemberId();
         $new['management_root_member_id'] = $rootMember ? (int) $rootMember->id : null;
+        $current['zone_manager_user_ids'] = ZoneMapService::configuredManagerIds();
+        // ฟอร์มเก่าที่ไม่มีช่องผู้จัดการเขต → คงรายชื่อเดิม (ไม่ล้างทิ้ง)
+        $new['zone_manager_user_ids'] = $request->has('zone_manager_user_ids') ? $zoneManagers : $current['zone_manager_user_ids'];
         $specs = [
             'enabled' => [GpSplitService::KEY_ENABLED, 'boolean', 'เปิดการแบ่งค่า GP'],
             'platform_percent' => [GpSplitService::KEY_PLATFORM_PERCENT, 'float', 'ส่วนแบ่ง GP แพลตฟอร์ม'],
@@ -489,6 +509,7 @@ class GpSplitSettingsController extends Controller
             'management_percent' => [GpSplitService::KEY_MANAGEMENT_PERCENT, 'float', 'ส่วนแบ่ง GP ค่าบริหารสายงาน'],
             'management_levels' => [GpSplitService::KEY_MANAGEMENT_LEVELS, 'json', '% ต่อชั้นผังบริหารสายงาน'],
             'management_root_member_id' => [ManagementTreeService::KEY_ROOT_MEMBER_ID, 'integer', 'รากกลางผังผู้บริหาร'],
+            'zone_manager_user_ids' => [ZoneMapService::KEY_MANAGER_USER_IDS, 'json', 'ไอดีผู้จัดการเขต', 'zone_map'],
         ];
 
         $changed = 0;
@@ -499,7 +520,9 @@ class GpSplitSettingsController extends Controller
                     $this->tree->setType($rootMember, MlmMember::TYPE_BUSINESS, null, true);
                 }
 
-                foreach ($specs as $field => [$key, $type, $label]) {
+                foreach ($specs as $field => $spec) {
+                    [$key, $type, $label] = $spec;
+                    $group = $spec[3] ?? 'gp_split';
                     if ($new[$field] == $current[$field]) {
                         continue;
                     }
@@ -510,7 +533,7 @@ class GpSplitSettingsController extends Controller
                         'integer' => $new[$field] === null ? '' : (string) $new[$field],
                         default => (string) $new[$field],
                     };
-                    $setting = Setting::set($key, $stored, $type === 'integer' ? 'string' : $type, 'gp_split');
+                    $setting = Setting::set($key, $stored, $type === 'integer' ? 'string' : $type, $group);
                     $this->audit->record(
                         $request->user(),
                         $setting,

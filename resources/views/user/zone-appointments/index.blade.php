@@ -113,7 +113,7 @@
                 <p class="text-xs font-semibold uppercase tracking-[.3em] text-amber-300">Thaiprompt Platform</p>
                 <h1 class="mt-1 text-2xl font-bold sm:text-3xl">📜 แต่งตั้งผู้จัดการเขต</h1>
                 <p class="mt-2 max-w-2xl text-sm text-indigo-100/80">
-                    ออกหนังสือแต่งตั้งพร้อมใบประกาศให้คีย์แมนที่ลงทะเบียนผู้จัดการเขตบนแผนที่แล้ว พิมพ์ได้ทั้งแบบกระดาษ
+                    ออกหนังสือแต่งตั้งพร้อมใบประกาศให้ผู้จัดการเขตที่ลงทะเบียนบนแผนที่แล้ว พิมพ์ได้ทั้งแบบกระดาษ
                     และส่งลิงก์ใบประกาศออนไลน์ที่ทุกคนสแกน QR ตรวจสอบได้ · เมนูนี้เห็นเฉพาะ CEO และผู้ดูแลระบบสูงสุด
                 </p>
             </div>
@@ -211,7 +211,7 @@
                  x-data="zaIssue({ prefillUrl: @js(route('user.zone-appointments.prefill', ['user' => '__ID__'])), oldUserId: @js(old('user_id')), oldName: @js(old('appointee_name')) })">
             <h2 class="text-lg font-bold text-gray-900 dark:text-white">🏅 ออกหนังสือแต่งตั้ง</h2>
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                เลือกได้เฉพาะคีย์แมนที่ลงทะเบียนและจองอำเภอบนแผนที่ผู้จัดการเขตแล้ว · เขตรับผิดชอบดึงจากอำเภอที่จองไว้ ณ วันออก
+                เลือกได้เฉพาะผู้จัดการเขตที่ลงทะเบียนและจองอำเภอบนแผนที่แล้ว · เขตรับผิดชอบดึงจากอำเภอที่จองไว้ ณ วันออก
             </p>
 
             <div class="mt-4 grid gap-3 sm:grid-cols-2">
@@ -240,7 +240,7 @@
                     </button>
                 @empty
                     <div class="sm:col-span-2 rounded-xl bg-gray-50 p-6 text-center text-sm text-gray-500 dark:bg-gray-900/40 dark:text-gray-400">
-                        ยังไม่มีคีย์แมน — แอดมินตั้งคีย์แมนได้ที่หน้า "CEO · คีย์แมน · แบ่ง GP" จากนั้นให้คีย์แมนลงทะเบียนและจองอำเภอบนแผนที่ผู้จัดการเขต
+                        ยังไม่มีผู้จัดการเขต — แอดมินตั้งรายชื่อได้ที่หน้าแบ่งค่า GP การ์ด "ผู้จัดการเขต" จากนั้นให้แต่ละคนลงทะเบียนและจองอำเภอบนแผนที่ผู้จัดการเขต
                     </div>
                 @endforelse
             </div>
