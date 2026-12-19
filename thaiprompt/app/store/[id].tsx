@@ -6,9 +6,12 @@
  * - อ่าน data[] + pagination.has_more ตาม contract ใหม่ (เดิมอ่าน .items จึงว่างเสมอ)
  * - ค้นหาในร้าน (หน่วง 400ms) · เรียงลำดับ · เลื่อนโหลดเพิ่ม · ดึงลงเพื่อรีเฟรช
  * - ตัวเลขร้านเป็นค่าจริงทั้งหมด (ไม่มีอัตราตอบกลับสมมติ)
+ * - 🎨 (2026-12-19) หน้าร้านที่ผู้ขายจัดเอง (data.storefront): ธีมตามเทมเพลต (Royal Night มืด / Fresh Cream / Gallery)
+ *   ส่วนต่าง ๆ เรียงตามที่ร้านจัดบนเว็บ — แบนเนอร์ · คูปอง · หมวดหมู่ (กรองสินค้า) · สินค้าแนะนำ · โปรโมชัน · รีวิว
+ *   ปุ่มติดตามร้าน + ติดต่อร้าน · server รุ่นเก่า (ไม่มี storefront) = หน้าตาเดิมทุกอย่าง
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -23,14 +26,36 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useAuthStore } from '@/stores/authStore';
-import { getStore, getStoreProducts, isStoreClosed, type ShopProduct, type StoreDetail } from '@/services/api/shopApi';
+import {
+  getStore,
+  getStoreProducts,
+  isStoreClosed,
+  setStoreFollow,
+  type ShopProduct,
+  type StoreDetail,
+} from '@/services/api/shopApi';
 import { todayHoursLabel } from '@/utils/storeHours';
-import { Card3D, Chip, EmptyState, Icon, Pill, RoyalHeader, Screen, SectionHeader } from '@/components/ui';
-import { CartButton, MetaItem, ProductCard, SearchField, StoreLogo, formatThaiDateTime } from '@/components/shop';
+import { Button3D, Card3D, Chip, EmptyState, Icon, Pill, RoyalHeader, Screen, SectionHeader } from '@/components/ui';
+import {
+  CartButton,
+  MetaItem,
+  ProductCard,
+  SearchField,
+  StoreLogo,
+  StorefrontCategories,
+  StorefrontCoupons,
+  StorefrontFeatured,
+  StorefrontPromotion,
+  StorefrontReviews,
+  StorefrontSlides,
+  formatThaiDateTime,
+  openContact,
+  storefrontTheme,
+} from '@/components/shop';
 import { VerifiedBadge, isVerifiedFlag } from '@/components/people/VerifiedBadge';
 import { TrainingSeal } from '@/components/badges/TrustSeals';
 import { parseTrainingBadge } from '@/components/badges/trainingBadge';
-import { useTheme, shadowStyle, spacing, typography } from '@/theme';
+import { ThemeOverrideProvider, useTheme, shadowStyle, spacing, typography } from '@/theme';
 
 const PER_PAGE = 20;
 
@@ -48,12 +73,21 @@ const HERO_RADIUS = 22;
 export default function StoreDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const storeId = String(id || '');
-  const { colors, gradients } = useTheme();
+  const appTheme = useTheme();
   const { width } = useWindowDimensions();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const cardWidth = Math.floor((width - spacing.screen * 2 - spacing.md) / 2);
 
   const [store, setStore] = useState<StoreDetail | null>(null);
+  // ธีมของเทมเพลตร้าน (null = ธีมแอปปกติ) — ครอบทั้งจอด้วย ThemeOverrideProvider ด้านล่าง
+  const storefront = store?.storefront ?? null;
+  const storeTheme = useMemo(() => storefrontTheme(storefront), [storefront]);
+  const { colors, gradients } = storeTheme ?? appTheme;
+  const [categoryId, setCategoryId] = useState<number | null>(null);
+  const [following, setFollowing] = useState(false);
+  const [followerCount, setFollowerCount] = useState(0);
+  const [followBusy, setFollowBusy] = useState(false);
+  const [followError, setFollowError] = useState<string | null>(null);
   // ป้ายทองเจ้าของร้าน (ยืนยันตัวตนด้วย eKYC แล้ว) — server ส่ง owner_verified มา ห้ามเดาเอง
   const ownerVerified = isVerifiedFlag(store?.owner_verified);
   // ตรา "ผ่านการอบรม" ของร้าน (ห้องเรียน) — server รุ่นเก่าไม่ส่ง = null ไม่แสดง
@@ -94,6 +128,8 @@ export default function StoreDetailScreen() {
     if (!mountedRef.current) return;
     if (result.success && result.data) {
       setStore(result.data);
+      setFollowing(!!result.data.storefront?.is_following);
+      setFollowerCount(Number(result.data.follower_count) || 0);
       setStoreError(null);
     } else if (!result.success) {
       setStoreError({ message: result.message, notFound: result.status === 404 });
@@ -118,6 +154,7 @@ export default function StoreDetailScreen() {
         sort: sortSpec.sort,
         order: sortSpec.order,
         ...(search ? { search } : {}),
+        ...(categoryId ? { category_id: categoryId } : {}),
       });
       if (!mountedRef.current || requestId !== requestIdRef.current) return;
 
@@ -139,7 +176,7 @@ export default function StoreDetailScreen() {
       setRefreshing(false);
       setLoadingMore(false);
     },
-    [isAuthenticated, storeId, sort, search]
+    [isAuthenticated, storeId, sort, search, categoryId]
   );
 
   useEffect(() => {
@@ -153,6 +190,23 @@ export default function StoreDetailScreen() {
   const onRefresh = () => {
     loadStore();
     loadProducts('refresh', 1);
+  };
+
+  // ติดตาม/เลิกติดตาม — ระบุสถานะที่ต้องการ (กดซ้ำไม่สลับกลับ) · ปุ่มกันกดซ้อนระหว่างรอ
+  const toggleFollow = async () => {
+    if (followBusy || !/^\d+$/.test(storeId)) return;
+    const want = !following;
+    setFollowBusy(true);
+    setFollowError(null);
+    const result = await setStoreFollow(storeId, want);
+    if (!mountedRef.current) return;
+    setFollowBusy(false);
+    if (result.success && result.data) {
+      setFollowing(!!result.data.following);
+      setFollowerCount(Number(result.data.follower_count) || 0);
+    } else if (!result.success) {
+      setFollowError(result.message);
+    }
   };
 
   if (!isAuthenticated) {
@@ -184,6 +238,42 @@ export default function StoreDetailScreen() {
     );
   }
 
+  // ลำดับส่วนตามที่ร้านจัด — header = การ์ดหัวร้าน · all_products = รายการสินค้า (FlatList)
+  // แอปแสดงรายการสินค้าเสมอแม้ร้านปิดส่วนนี้บนเว็บ (ลูกค้าต้องซื้อได้) โดยวางไว้ท้ายสุดแทน
+  const sectionKeys = (storefront?.sections ?? []).map((s) => String(s.key)).filter((k) => k !== 'header');
+  const productsAt = sectionKeys.indexOf('all_products');
+  const sectionsBefore = productsAt === -1 ? sectionKeys : sectionKeys.slice(0, productsAt);
+  const sectionsAfter = productsAt === -1 ? [] : sectionKeys.slice(productsAt + 1);
+  const activeCategory = categoryId ? storefront?.categories?.find((c) => c.id === categoryId) ?? null : null;
+
+  const renderSection = (key: string) => {
+    if (!storefront) return null;
+    switch (key) {
+      case 'slider':
+        return <StorefrontSlides key={key} slides={storefront.slides} />;
+      case 'coupons':
+        return <StorefrontCoupons key={key} coupons={storefront.coupons} />;
+      case 'categories':
+        return (
+          <StorefrontCategories
+            key={key}
+            title={storefront.categories_title}
+            categories={storefront.categories}
+            selected={categoryId}
+            onSelect={setCategoryId}
+          />
+        );
+      case 'featured_products':
+        return <StorefrontFeatured key={key} title={storefront.featured_title} products={storefront.featured} />;
+      case 'promotion':
+        return <StorefrontPromotion key={key} promotion={storefront.promotion} />;
+      case 'reviews':
+        return <StorefrontReviews key={key} reviews={storefront.reviews} />;
+      default:
+        return null;
+    }
+  };
+
   const rating = Number(store?.rating) || 0;
   const ratingCount = Number(store?.rating_count) || 0;
   const todayLabel = todayHoursLabel(store?.opening_hours);
@@ -193,9 +283,14 @@ export default function StoreDetailScreen() {
       {/* หัวร้าน */}
       <Card3D padding={0} radius={HERO_RADIUS} gradientBorder shadow="lg" style={styles.hero}>
         <View style={styles.bannerBox}>
-          {store?.banner ? (
+          {storefront?.header?.cover || store?.banner ? (
             <>
-              <Image source={{ uri: store.banner }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+              <Image
+                source={{ uri: (storefront?.header?.cover || store?.banner) as string }}
+                style={StyleSheet.absoluteFill}
+                contentFit="cover"
+                transition={150}
+              />
               <LinearGradient colors={gradients.bannerScrim} style={StyleSheet.absoluteFill} />
             </>
           ) : (
@@ -265,12 +360,45 @@ export default function StoreDetailScreen() {
             </View>
           ) : null}
 
-          {!!store?.description && (
+          {!!store?.description && storefront?.header?.show_description !== false && (
             <Text numberOfLines={4} style={[typography.bodySm, styles.description, { color: colors.textMuted }]}>
               {store.description}
             </Text>
           )}
 
+          {!!storefront && (!storefront.is_owner || !!storefront.contact) && (
+            <View style={styles.actions}>
+              {!storefront.is_owner && (
+              <Button3D
+                title={following ? 'ติดตามแล้ว' : 'ติดตามร้าน'}
+                icon={following ? 'check' : 'plus'}
+                variant={following ? 'secondary' : 'primary'}
+                size="sm"
+                loading={followBusy}
+                onPress={toggleFollow}
+                accessibilityLabel={following ? 'เลิกติดตามร้านนี้' : 'ติดตามร้านนี้'}
+                style={styles.flexOne}
+              />
+              )}
+              {!!storefront.contact && (
+                <Button3D
+                  title={storefront.contact.label}
+                  icon={storefront.contact.href.startsWith('tel:') ? 'phone' : 'chat-circle-dots'}
+                  variant="secondary"
+                  size="sm"
+                  onPress={() => openContact(storefront.contact?.href)}
+                  style={styles.flexOne}
+                />
+              )}
+            </View>
+          )}
+          {!!followError && (
+            <Text accessibilityRole="alert" style={[typography.caption, styles.followError, { color: colors.danger }]}>
+              {followError}
+            </Text>
+          )}
+
+          {storefront?.header?.show_stats !== false && (
           <View style={[styles.stats, { borderTopColor: colors.divider }]}>
             <View style={styles.stat}>
               <Text style={[typography.h3, styles.statValue, { color: colors.textStrong }]}>{Number(store?.product_count) || 0}</Text>
@@ -288,12 +416,16 @@ export default function StoreDetailScreen() {
             </View>
             <View style={[styles.statDivider, { backgroundColor: colors.divider }]} />
             <View style={styles.stat}>
-              <Text style={[typography.h3, styles.statValue, { color: colors.textStrong }]}>{Number(store?.follower_count) || 0}</Text>
+              <Text style={[typography.h3, styles.statValue, { color: colors.textStrong }]}>{followerCount}</Text>
               <Text style={[typography.micro, { color: colors.textMuted }]}>ผู้ติดตาม</Text>
             </View>
           </View>
+          )}
         </View>
       </Card3D>
+
+      {/* ส่วนที่ร้านจัดไว้ก่อน "สินค้าทั้งหมด" */}
+      {sectionsBefore.map(renderSection)}
 
       {/* ค้นหาในร้าน */}
       <SearchField
@@ -306,7 +438,12 @@ export default function StoreDetailScreen() {
         maxLength={100}
       />
 
-      <SectionHeader title={search ? `ผลการค้นหา "${search}"` : 'สินค้าในร้าน'} style={styles.section} />
+      <SectionHeader
+        title={search ? `ผลการค้นหา "${search}"` : activeCategory ? `หมวด ${activeCategory.name}` : 'สินค้าในร้าน'}
+        actionLabel={activeCategory ? 'ดูทั้งหมด' : undefined}
+        onAction={activeCategory ? () => setCategoryId(null) : undefined}
+        style={styles.section}
+      />
 
       {/* เรียงลำดับ */}
       <View style={styles.sortRow}>
@@ -323,6 +460,7 @@ export default function StoreDetailScreen() {
   );
 
   return (
+    <ThemeOverrideProvider theme={storeTheme}>
     <Screen title={store?.name || 'ร้านค้า'} scroll={false} right={<CartButton />}>
       <FlatList
         data={products}
@@ -340,12 +478,18 @@ export default function StoreDetailScreen() {
             <EmptyState
               compact
               art="bag"
-              title={search ? 'ไม่พบสินค้าที่ค้นหา' : 'ร้านนี้ยังไม่มีสินค้า'}
-              message={search ? 'ลองใช้คำค้นอื่นนะ' : 'แวะมาดูใหม่เร็วๆ นี้นะ'}
+              title={search ? 'ไม่พบสินค้าที่ค้นหา' : activeCategory ? 'หมวดนี้ยังไม่มีสินค้า' : 'ร้านนี้ยังไม่มีสินค้า'}
+              message={search ? 'ลองใช้คำค้นอื่นนะ' : activeCategory ? 'ลองดูหมวดอื่นของร้านนะ' : 'แวะมาดูใหม่เร็วๆ นี้นะ'}
             />
           )
         }
-        ListFooterComponent={loadingMore ? <ActivityIndicator color={colors.gold} style={styles.footer} /> : <View style={styles.footerSpace} />}
+        ListFooterComponent={
+          <View>
+            {loadingMore ? <ActivityIndicator color={colors.gold} style={styles.footer} /> : null}
+            {sectionsAfter.length > 0 && <View style={styles.after}>{sectionsAfter.map(renderSection)}</View>}
+            <View style={styles.footerSpace} />
+          </View>
+        }
         contentContainerStyle={styles.list}
         onEndReached={() => {
           if (hasMore && !loadingMore && !loading && !refreshing) loadProducts('more', page + 1);
@@ -364,6 +508,7 @@ export default function StoreDetailScreen() {
         showsVerticalScrollIndicator={false}
       />
     </Screen>
+    </ThemeOverrideProvider>
   );
 }
 
@@ -384,6 +529,17 @@ const styles = StyleSheet.create({
   },
   flexOne: {
     flex: 1,
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.md,
+  },
+  followError: {
+    marginTop: spacing.xs,
+  },
+  after: {
+    marginTop: spacing.xl,
   },
   list: {
     paddingHorizontal: spacing.screen,

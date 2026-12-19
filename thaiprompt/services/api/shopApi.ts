@@ -157,6 +157,82 @@ export interface StoreDetail {
   /** เหตุผลที่ร้านปิด (ข้อความไทยจาก server) */
   closed_reason?: string | null;
   opening_hours?: StoreOpeningHours;
+  /** 🎨 หน้าร้านที่ผู้ขายจัดเอง (เทมเพลต 3 แบบ ชุดเดียวกับเว็บ) — server รุ่นเก่าไม่ส่ง/ส่ง null = ใช้หน้าร้านแบบเดิม */
+  storefront?: StorefrontPayload | null;
+}
+
+/** เทมเพลตหน้าร้าน (ตรงกับ App\Support\Shop\StorefrontTemplates) */
+export type StorefrontTemplateKey = 'royal_night' | 'fresh_cream' | 'gallery_minimal';
+
+/** ส่วนของหน้าร้านที่แอปวาด (footer ไม่มาในแอป) */
+export type StorefrontSectionKey =
+  | 'header'
+  | 'slider'
+  | 'coupons'
+  | 'categories'
+  | 'featured_products'
+  | 'promotion'
+  | 'all_products'
+  | 'reviews';
+
+export interface StorefrontPalette {
+  background: string;
+  surface: string;
+  card: string;
+  border: string;
+  text: string;
+  text_muted: string;
+  accent: string;
+  accent_light: string;
+  on_accent: string;
+  success: string;
+  sale: string;
+}
+
+export interface StorefrontCoupon {
+  id: number;
+  code: string;
+  title: string;
+  condition: string;
+  type: string;
+  expires_at?: string | null;
+}
+
+export interface StorefrontReview {
+  id: number;
+  name: string;
+  rating: number;
+  comment: string;
+  verified: boolean;
+  seller_response: string | null;
+  created_at: string | null;
+}
+
+export interface StorefrontPayload {
+  template: StorefrontTemplateKey | string;
+  template_name: string;
+  dark: boolean;
+  palette: StorefrontPalette;
+  colors: { primary: string; secondary: string; accent: string };
+  sections: Array<{ key: StorefrontSectionKey | string; label: string }>;
+  header: { cover: string | null; show_logo: boolean; show_name: boolean; show_description: boolean; show_stats: boolean };
+  slides: Array<{ image: string; title: string | null; subtitle: string | null; link: string | null }>;
+  promotion: { image: string | null; text: string | null; link: string | null } | null;
+  coupons: StorefrontCoupon[];
+  categories_title: string;
+  categories: Array<{ id: number; name: string; slug: string; icon: string | null; image: string | null }>;
+  featured_title: string;
+  featured: ShopProduct[];
+  reviews: {
+    average: number;
+    total: number;
+    distribution_percent: Record<string, number> | number[];
+    items: StorefrontReview[];
+  } | null;
+  is_following: boolean;
+  /** ผู้ใช้คนนี้เป็นเจ้าของร้าน (ไม่แสดงปุ่มติดตาม) — server รุ่นแรกไม่ส่ง */
+  is_owner?: boolean;
+  contact: { href: string; label: string; icon: string } | null;
 }
 
 /** ร้านปิดอยู่จริงไหม (ไม่มีค่า = เปิด) */
@@ -213,9 +289,21 @@ export const getFeaturedStores = (): Promise<ApiResult<StoreListItem[]>> =>
 export const getStore = (storeId: number | string): Promise<ApiResult<StoreDetail>> =>
   apiGet<StoreDetail>(`/mobile/stores/${storeId}`);
 
+/**
+ * POST /mobile/stores/{id}/follow — ระบุสถานะที่ต้องการ (ไม่ใช่สลับ) กดซ้ำปลอดภัย
+ * 422 CANNOT_FOLLOW_OWN_STORE = ร้านของตัวเอง
+ */
+export const setStoreFollow = (
+  storeId: number | string,
+  following: boolean
+): Promise<ApiResult<{ following: boolean; follower_count: number }>> =>
+  apiPost<{ following: boolean; follower_count: number }>(`/mobile/stores/${storeId}/follow`, { following }, {
+    fallbackMessage: following ? 'ติดตามร้านไม่สำเร็จ ลองใหม่นะ' : 'เลิกติดตามไม่สำเร็จ ลองใหม่นะ',
+  });
+
 export const getStoreProducts = async (
   storeId: number | string,
-  params: { page?: number; per_page?: number; search?: string; sort?: string; order?: 'asc' | 'desc' } = {}
+  params: { page?: number; per_page?: number; search?: string; sort?: string; order?: 'asc' | 'desc'; category_id?: number } = {}
 ): Promise<ApiResult<{ products: ShopProduct[]; pagination: ShopPagination | null }>> => {
   const result = await apiGet<ShopProduct[]>(`/mobile/stores/${storeId}/products`, params);
   if (!result.success) return result;
