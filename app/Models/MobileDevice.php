@@ -52,6 +52,7 @@ class MobileDevice extends Model
         'device_brand',
         'os_version',
         'app_version',
+        'voice_alerts',  // 🔊 เสียงน้องพร้อม (null = เปิด)
         'push_token',
         'locale',
         'timezone',

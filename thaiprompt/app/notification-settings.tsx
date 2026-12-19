@@ -8,6 +8,7 @@
  * - ทดสอบ = ให้เซิร์ฟเวอร์ยิง push จริงมาที่เครื่อง (2026-10-13) — เดิมเป็นแจ้งเตือนในเครื่องเอง
  *   ทำให้ดูเหมือนใช้ได้ทั้งที่เซิร์ฟเวอร์ส่งไม่ถึง · ยังไม่ได้ผูก token → ลงทะเบียนใหม่แล้วลองอีกครั้ง
  * - ไม่แสดง push token บนจอ (PLAY-22)
+ * - 🔊 เสียงน้องพร้อม: สวิตช์รายเครื่อง (ส่งไปกับการลงทะเบียน token) + กดฟังเสียงแต่ละสถานการณ์ผ่านช่องแจ้งเตือนจริง
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -17,13 +18,24 @@ import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { useAuthStore } from '@/stores/authStore';
 import {
+  getVoiceAlertsEnabled,
   isPushNotificationSupported,
+  previewVoiceAlert,
   registerForPushNotifications,
   requestNotificationPermission,
+  setVoiceAlertsEnabled,
 } from '@/services/notifications';
 import { sendTestPush } from '@/services/api/accountApi';
-import { Button3D, Card3D, EmptyState, Icon, Pill, Screen, resultHaptic, type IconName } from '@/components/ui';
-import { MenuGroup, MenuRow, type MenuTone } from '@/components/profile';
+import { Button3D, Card3D, Chip, EmptyState, Icon, Pill, Screen, resultHaptic, type IconName } from '@/components/ui';
+import { MenuGroup, MenuRow, ThemedSwitch, type MenuTone } from '@/components/profile';
+import { VOICE_ALERT_CLIPS, VOICE_ROLE_LABEL, type VoiceAlertRole } from '@/constants/voiceAlerts';
+
+/** แท็บฟังเสียงน้องพร้อมตามบทบาท */
+const VOICE_ROLES: Array<{ role: VoiceAlertRole; icon: IconName }> = [
+  { role: 'seller', icon: 'storefront' },
+  { role: 'buyer', icon: 'shopping-bag' },
+  { role: 'rider', icon: 'moped' },
+];
 import { useTheme, radii, spacing, typography } from '@/theme';
 
 type PermissionState = 'granted' | 'denied' | 'undetermined';
@@ -150,6 +162,51 @@ export default function NotificationSettingsScreen() {
     }
   };
 
+  // ---------- 🔊 เสียงน้องพร้อม ----------
+  const [voiceOn, setVoiceOn] = useState(true);
+  const [voiceRole, setVoiceRole] = useState<VoiceAlertRole>('seller');
+  const [playing, setPlaying] = useState<string | null>(null);
+  const voiceSavingRef = useRef(false);
+
+  useEffect(() => {
+    getVoiceAlertsEnabled().then((on) => {
+      if (mountedRef.current) setVoiceOn(on);
+    });
+  }, []);
+
+  const toggleVoice = async (next: boolean) => {
+    if (voiceSavingRef.current) return;
+    voiceSavingRef.current = true;
+    setVoiceOn(next);
+    try {
+      const saved = await setVoiceAlertsEnabled(next);
+      if (!mountedRef.current) return;
+      if (!saved && isAuthenticated && permission === 'granted') {
+        Alert.alert('บันทึกในเครื่องแล้ว', 'ยังส่งค่าไปที่ระบบไม่ได้ ระบบจะอัปเดตให้ตอนเปิดแอปครั้งหน้า');
+      }
+      resultHaptic('success');
+    } finally {
+      voiceSavingRef.current = false;
+    }
+  };
+
+  const playVoice = async (key: string) => {
+    if (playing) return;
+    setPlaying(key);
+    try {
+      const ok = await previewVoiceAlert(key);
+      if (!mountedRef.current) return;
+      if (!ok) {
+        Alert.alert('ยังเล่นเสียงไม่ได้', 'เปิดการแจ้งเตือนของแอปก่อน แล้วลองกดฟังอีกครั้ง');
+      }
+    } finally {
+      // กันกดรัวระหว่างเสียงกำลังพูด (คลิปยาวไม่เกินราว 8 วินาที)
+      setTimeout(() => {
+        if (mountedRef.current) setPlaying(null);
+      }, 1500);
+    }
+  };
+
   if (loading) {
     return (
       <Screen title="การแจ้งเตือน" scroll={false}>
@@ -217,6 +274,45 @@ export default function NotificationSettingsScreen() {
         )}
       </Card3D>
 
+      {/* ---------- 🔊 เสียงน้องพร้อม ---------- */}
+      <MenuGroup title="เสียงน้องพร้อม" subtitle="ออเดอร์เข้า ไรเดอร์ใกล้ถึง ถึงเวลาสแกนรับของ — น้องพร้อมพูดบอกทันที แม้ปิดแอปอยู่">
+        <MenuRow
+          icon="bell-ringing"
+          tone="gold"
+          title="เปิดเสียงน้องพร้อม"
+          subtitle={voiceOn ? 'แจ้งเตือนออเดอร์และไรเดอร์เป็นเสียงพูด' : 'ปิดอยู่ — แจ้งเตือนเป็นเสียงปกติของเครื่อง'}
+          right={<ThemedSwitch value={voiceOn} onValueChange={toggleVoice} accessibilityLabel="เปิดเสียงน้องพร้อม" />}
+        />
+        {voiceOn && (
+          <View style={styles.voiceRoles}>
+            {VOICE_ROLES.map(({ role, icon }) => (
+              <Chip
+                key={role}
+                label={VOICE_ROLE_LABEL[role]}
+                icon={<Icon name={icon} size={16} color={voiceRole === role ? colors.textStrong : colors.textMuted} />}
+                selected={voiceRole === role}
+                onPress={() => setVoiceRole(role)}
+                size="sm"
+              />
+            ))}
+          </View>
+        )}
+        {voiceOn &&
+          VOICE_ALERT_CLIPS.filter((clip) => clip.role === voiceRole).map((clip) => (
+            <MenuRow
+              key={clip.key}
+              icon="play-circle"
+              tone="gold"
+              title={clip.name.replace(/^[^:]+:\s*/, '')}
+              subtitle={`“${clip.text}”`}
+              onPress={() => playVoice(clip.key)}
+              disabled={!granted || (playing !== null && playing !== clip.key)}
+              right={playing === clip.key ? <ActivityIndicator size="small" color={colors.gold} /> : undefined}
+              accessibilityLabel={`ฟังเสียงน้องพร้อม ${clip.name}`}
+            />
+          ))}
+      </MenuGroup>
+
       {/* ---------- ประเภท ---------- */}
       <MenuGroup
         title="ประเภทการแจ้งเตือน"
@@ -281,6 +377,13 @@ const styles = StyleSheet.create({
   },
   gapTop: {
     marginTop: spacing.lg,
+  },
+  voiceRoles: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
   },
   channelFooter: {
     padding: spacing.md,

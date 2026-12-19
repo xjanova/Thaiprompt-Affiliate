@@ -36,6 +36,8 @@
  *   - handover_arrived / handover_auto_release_scheduled {source, order_id} → หน้ารับของ /handover/{source}/{id}
  *   - handover_completed / handover_resolved  → ผู้ซื้อ: หน้าออเดอร์ · ไรเดอร์: หน้างาน · ร้าน: หน้าออเดอร์ของร้าน
  *   - handover_disputed (แอดมิน)              → ไม่มีหน้าในแอป (ใช้ data.url ถ้าปลอดภัย)
+ *   - 🔊 rider_nearby {role, source, order_id, job_id} → ไรเดอร์ใกล้/ถึง: ร้าน → ออเดอร์ร้าน · ผู้ซื้อ → หน้าออเดอร์ · ไรเดอร์ → หน้างาน
+ *   - 🔊 handover_nearby (ผู้ซื้อ)             → ไรเดอร์ถึงแล้ว งานส่งมอบด้วยรหัส → หน้ารับของ /handover/{source}/{id}
  * นอกนั้นใช้ data.url เฉพาะ path ภายในที่อยู่ใน allowlist (PLAY-23) ไม่งั้นไปหน้าแจ้งเตือน
  */
 
@@ -90,10 +92,13 @@ const RIDER_FLOW_TYPES = new Set([
   'handover_completed',
   'handover_resolved',
   'handover_disputed',
+  // 🔊 เสียงน้องพร้อม (OrderVoiceAlertService): ไรเดอร์ใกล้/ถึงร้านหรือผู้ซื้อ
+  'rider_nearby',
+  'handover_nearby',
 ]);
 
-/** ชนิดที่ผู้ซื้อควรไปหน้ารับของ (ไม่ใช่หน้าออเดอร์) */
-const BUYER_HANDOVER_TYPES = new Set(['handover_arrived', 'handover_auto_release_scheduled']);
+/** ชนิดที่ผู้ซื้อควรไปหน้ารับของ (ไม่ใช่หน้าออเดอร์) — handover_nearby = ไรเดอร์ถึงแล้ว ต้องสแกน QR / บอกรหัส */
+const BUYER_HANDOVER_TYPES = new Set(['handover_arrived', 'handover_auto_release_scheduled', 'handover_nearby']);
 
 /**
  * 1) ตาม role ของผู้รับ

@@ -18,11 +18,44 @@ import { Platform } from 'react-native';
 import { registerPushToken, removePushToken } from './api';
 import { APP_INFO } from '@/config/appConfig';
 import { isRestrictedNotification } from '@/utils/storePolicy';
+import {
+  VOICE_ALERT_CLIPS,
+  VOICE_CHANNEL_GROUP,
+  voiceChannelId,
+  voiceSoundFile,
+} from '@/constants/voiceAlerts';
 
 // Key สำหรับเก็บ device_id
 const DEVICE_ID_STORAGE_KEY = 'device_id';
 // Key สำหรับเก็บ push token ล่าสุดที่ลงทะเบียนกับ server (ใช้ถอดตอน logout)
 const PUSH_TOKEN_STORAGE_KEY = 'push_token_registered';
+// 🔊 สวิตช์เสียงน้องพร้อมของเครื่องนี้ ('0' = ปิด · ไม่มีค่า = เปิด)
+const VOICE_ALERTS_STORAGE_KEY = 'voice_alerts_enabled';
+
+/** เสียงน้องพร้อมเปิดอยู่ไหม (ค่าเริ่มต้น = เปิด) */
+export const getVoiceAlertsEnabled = async (): Promise<boolean> => {
+  try {
+    return (await SecureStore.getItemAsync(VOICE_ALERTS_STORAGE_KEY)) !== '0';
+  } catch {
+    return true;
+  }
+};
+
+/**
+ * เปิด/ปิดเสียงน้องพร้อม → บอกเซิร์ฟเวอร์ทันที (ลงทะเบียน token ซ้ำพร้อมสวิตช์ใหม่)
+ *
+ * @returns true = เซิร์ฟเวอร์รับค่าแล้ว · false = เก็บในเครื่องแล้วแต่ยังส่งไม่ได้ (ส่งให้ตอนเปิดแอปครั้งหน้า)
+ */
+export const setVoiceAlertsEnabled = async (enabled: boolean): Promise<boolean> => {
+  try {
+    await SecureStore.setItemAsync(VOICE_ALERTS_STORAGE_KEY, enabled ? '1' : '0');
+  } catch {
+    // เก็บไม่ได้ก็ยังส่งค่าให้เซิร์ฟเวอร์รอบนี้
+  }
+  const token = await fetchPushToken().catch(() => null);
+  if (!token) return false;
+  return sendTokenToServer(token);
+};
 
 /**
  * push token + device_id ของเครื่องนี้ (ส่งไปกับ POST /logout เพื่อให้ server ถอด token)
@@ -221,6 +254,7 @@ const sendTokenToServer = async (token: string): Promise<boolean> => {
       device_id: deviceId || undefined,
       device_name: Device.modelName || undefined,
       app_version: APP_INFO.VERSION,
+      voice_alerts: await getVoiceAlertsEnabled(),
     });
 
     if (!response.success) {
@@ -378,9 +412,81 @@ const setupAndroidChannels = async (): Promise<void> => {
       lightColor: '#F59E0B',
     });
 
+    await setupVoiceChannels();
+
     console.log('✅ Android notification channels set up');
   } catch (error) {
     console.error('Setup Android channels error:', error);
+  }
+};
+
+/**
+ * 🔊 ช่องแจ้งเตือนเสียงน้องพร้อม — 1 คลิป = 1 ช่อง (Android ผูกเสียงกับช่อง ดังแม้ปิดแอป)
+ * สร้างซ้ำได้ (ช่องเดิมไม่ถูกเปลี่ยนเสียง — Android ไม่ยอมให้แก้เสียงของช่องที่มีแล้ว)
+ * ผู้ใช้ปิด/ปรับทีละช่องได้เองในตั้งค่า Android (กลุ่ม "เสียงน้องพร้อม")
+ */
+const setupVoiceChannels = async (): Promise<void> => {
+  try {
+    await Notifications.setNotificationChannelGroupAsync(VOICE_CHANNEL_GROUP, {
+      name: 'เสียงน้องพร้อม',
+      description: 'แจ้งเตือนออเดอร์และไรเดอร์ด้วยเสียงน้องพร้อม',
+    });
+  } catch (e) {
+    console.warn('⚠️ Voice channel group error (non-critical):', e);
+  }
+
+  for (const clip of VOICE_ALERT_CLIPS) {
+    try {
+      await Notifications.setNotificationChannelAsync(voiceChannelId(clip.key), {
+        name: `น้องพร้อม · ${clip.name}`,
+        description: clip.text,
+        groupId: VOICE_CHANNEL_GROUP,
+        importance: Notifications.AndroidImportance.MAX,
+        sound: voiceSoundFile(clip.key),
+        vibrationPattern: [0, 400, 200, 400],
+        lightColor: '#CFA349',
+        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+        audioAttributes: {
+          usage: Notifications.AndroidAudioUsage.NOTIFICATION_EVENT,
+          contentType: Notifications.AndroidAudioContentType.SPEECH,
+        },
+      });
+    } catch (e) {
+      console.warn(`⚠️ Voice channel ${clip.key} error (non-critical):`, e);
+    }
+  }
+};
+
+/**
+ * 🔊 ฟังเสียงน้องพร้อมของคลิปนี้ (แจ้งเตือนในเครื่องทันที ผ่านช่องจริงของคลิป — ได้ยินแบบเดียวกับตอนมีออเดอร์จริง)
+ *
+ * @returns false = ไม่มีสิทธิ์แจ้งเตือน / ไม่รู้จักคลิป
+ */
+export const previewVoiceAlert = async (key: string): Promise<boolean> => {
+  const clip = VOICE_ALERT_CLIPS.find((c) => c.key === key);
+  if (!clip) return false;
+
+  try {
+    const { status } = await Notifications.getPermissionsAsync();
+    if (status !== 'granted') return false;
+
+    if (Platform.OS === 'android') {
+      await setupVoiceChannels();
+    }
+
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: `🔊 น้องพร้อม · ${clip.name}`,
+        body: clip.text,
+        sound: voiceSoundFile(clip.key),
+        data: { type: 'voice_preview', voice: clip.key },
+      },
+      trigger: Platform.OS === 'android' ? { channelId: voiceChannelId(clip.key) } : null,
+    });
+    return true;
+  } catch (e) {
+    console.warn('⚠️ Voice preview error:', e);
+    return false;
   }
 };
 

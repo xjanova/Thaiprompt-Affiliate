@@ -9,6 +9,7 @@ use App\Models\PushNotificationDelivery;
 use App\Services\ExpoPushService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * MobileDeviceController - API สำหรับ Mobile App
@@ -171,6 +172,8 @@ class MobileDeviceController extends Controller
             'device_id' => ['nullable', 'string', 'max:100'],
             'device_name' => ['nullable', 'string', 'max:100'],
             'app_version' => ['nullable', 'string', 'max:20'],
+            // 🔊 สวิตช์เสียงน้องพร้อมในแอป (แอปรุ่นเก่าไม่ส่ง = ไม่แตะค่าเดิม)
+            'voice_alerts' => ['nullable', 'boolean'],
         ]);
 
         $userId = auth('sanctum')->id();
@@ -200,7 +203,9 @@ class MobileDeviceController extends Controller
                 'is_active' => true,
                 'last_active_at' => now(),
                 'user_id' => $userId ?? null,
-            ]
+            ] + ($request->has('voice_alerts') && Schema::hasColumn('mobile_devices', 'voice_alerts')
+                ? ['voice_alerts' => $request->boolean('voice_alerts')]
+                : [])
         );
 
         // Log สำหรับ debugging

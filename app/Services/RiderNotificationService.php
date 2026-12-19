@@ -218,7 +218,7 @@ class RiderNotificationService
             'rider_job_offer',
             $title,
             "{$job->job_type_text} ระยะ {$distance} กม.{$sizeText}{$cod}{$bonusText} — กดรับงานก่อนคนอื่น",
-            ['type' => 'rider_job_offer', 'job_id' => (int) $job->id, 'screen' => 'rider-jobs'],
+            ['type' => 'rider_job_offer', 'job_id' => (int) $job->id, 'screen' => 'rider-jobs', 'voice' => 'rider_new_job'],
             null,
             'high',
         );
@@ -251,6 +251,7 @@ class RiderNotificationService
                 'screen' => 'rider-job-detail',
                 'locked' => true,
                 'offer_expires_at' => $job->preferred_until?->toIso8601String(),
+                'voice' => 'rider_new_job',
             ],
             null,
             'high',
@@ -344,12 +345,21 @@ class RiderNotificationService
             }
         }
 
+        // 🔊 เสียงน้องพร้อม (ที่เดียวสำหรับทั้งร้านค้าและตลาดสด — FreshMarketOrderNotifier::riderEvent ไม่ติดเสียงซ้ำ)
+        $buyerVoice = match ($event) {
+            'accepted' => ['voice' => 'buyer_rider_assigned'],
+            'picked_up' => ['voice' => 'buyer_rider_picked_up'],
+            'completed' => ['voice' => 'buyer_delivered'],
+            default => [],
+        };
+        $sellerVoice = $event === 'accepted' ? ['voice' => 'seller_rider_coming'] : [];
+
         if ($buyers !== []) {
-            $this->notifyUsers($buyers, 'delivery_update', $title, $message, array_merge($base, ['role' => 'buyer', 'screen' => 'order']), $trackingUrl);
+            $this->notifyUsers($buyers, 'delivery_update', $title, $message, array_merge($base, ['role' => 'buyer', 'screen' => 'order'], $buyerVoice), $trackingUrl);
         }
 
         if ($sellers !== []) {
-            $this->notifyUsers($sellers, 'delivery_update', $sellerTitle, $sellerMessage, array_merge($base, ['role' => 'seller', 'screen' => 'merchant-order']), $trackingUrl);
+            $this->notifyUsers($sellers, 'delivery_update', $sellerTitle, $sellerMessage, array_merge($base, ['role' => 'seller', 'screen' => 'merchant-order'], $sellerVoice), $trackingUrl);
         }
     }
 

@@ -45,7 +45,7 @@ class FreshMarketOrderNotifier
             "{$item} • ฿".number_format((float) $order->total_amount, 2)." • {$payment} • {$delivery}\nกรุณากดรับออเดอร์ภายใน "
                 .(int) \App\Models\Setting::get('fresh_market.pending_expiry_minutes', 30).' นาที',
             $this->sellerUrl($order),
-            $this->payload($order, 'seller', 'new_order'),
+            $this->payload($order, 'seller', 'new_order') + ['voice' => 'seller_new_order'],
             'high'
         );
     }
@@ -66,7 +66,7 @@ class FreshMarketOrderNotifier
 
         switch ($action) {
             case 'accept':
-                $this->toBuyer($order, $buyer, "ร้านรับออเดอร์ #{$num} แล้ว", "{$shop} กำลังเตรียมสินค้าให้คุณ");
+                $this->toBuyer($order, $buyer, "ร้านรับออเดอร์ #{$num} แล้ว", "{$shop} กำลังเตรียมสินค้าให้คุณ", 'buyer_shop_accepted');
                 break;
 
             case 'prepare':
@@ -225,10 +225,14 @@ class FreshMarketOrderNotifier
 
     // ===== ภายใน =====
 
-    protected function toBuyer(FreshMarketOrder $order, ?User $buyer, string $title, string $message): void
+    /**
+     * @param  string|null  $voice  คลิปเสียงน้องพร้อม (App\Support\NongPromptVoice) — null = แจ้งเตือนข้อความปกติ
+     */
+    protected function toBuyer(FreshMarketOrder $order, ?User $buyer, string $title, string $message, ?string $voice = null): void
     {
         if ($buyer) {
-            $this->send($buyer, $title, $message, $this->buyerUrl($order), $this->payload($order, 'buyer', $order->order_status));
+            $data = $this->payload($order, 'buyer', $order->order_status) + ($voice !== null ? ['voice' => $voice] : []);
+            $this->send($buyer, $title, $message, $this->buyerUrl($order), $data);
         }
     }
 

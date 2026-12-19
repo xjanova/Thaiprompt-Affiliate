@@ -323,6 +323,11 @@ export default function RootLayout() {
             return;
           }
 
+          // 🔊 ฟังตัวอย่างเสียงน้องพร้อม (หน้าตั้งค่าแจ้งเตือน) — แค่ฟังเสียง ไม่ต้องเด้งกล่องถาม
+          if ((notification?.request?.content?.data as Record<string, unknown> | undefined)?.type === 'voice_preview') {
+            return;
+          }
+
           // แสดง alert เมื่อได้รับ notification (เพราะ app เปิดอยู่)
           // ใช้ setTimeout เพื่อให้ UI render เสร็จก่อน
           setTimeout(() => {
