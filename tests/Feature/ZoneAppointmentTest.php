@@ -8,6 +8,7 @@ use App\Models\ZoneClaim;
 use App\Models\ZoneManagerAppointment;
 use App\Models\ZoneManagerProfile;
 use App\Services\GpSplitService;
+use App\Services\ZoneMapService;
 use App\Services\MenuService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -41,7 +42,8 @@ class ZoneAppointmentTest extends TestCase
         $this->member = User::factory()->create(['role' => 'user', 'name' => 'สมาชิกทั่วไป']);
 
         Setting::set(GpSplitService::KEY_CEO_USER_ID, (string) $this->ceo->id, 'integer', 'gp_split');
-        Setting::set(GpSplitService::KEY_KEYMEN_USER_IDS, json_encode([$this->keyman->id]), 'json', 'gp_split');
+        // (2026-12-19 ข้อ 5) ผู้จัดการเขตใช้รายชื่อของตัวเอง แยกจากคีย์แมน GP
+        Setting::set(ZoneMapService::KEY_MANAGER_USER_IDS, json_encode([$this->keyman->id]), 'json', 'zone_map');
 
         ZoneManagerProfile::create(['user_id' => $this->keyman->id, 'display_name' => 'ผจก.เขตพระนคร', 'color' => '#A855F7']);
         // พระนคร + ดุสิต (กรุงเทพฯ) และ เมืองขอนแก่น

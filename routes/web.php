@@ -99,6 +99,14 @@ Route::middleware(['external.browser', 'guest'])->group(function () {
     Route::match(['GET', 'HEAD'], '/register', [RegisterController::class, 'showRegistrationForm'])->name('register');
     Route::post('/register', [RegisterController::class, 'register'])->middleware('turnstile:register');
 
+    // 🔑 ลืมรหัสผ่าน (ข้อ 13 เจ้าของตัดสิน 2026-12-19) — ส่งลิงก์ทางอีเมล แล้วตั้งรหัสผ่านใหม่
+    Route::match(['GET', 'HEAD'], '/forgot-password', [\App\Http\Controllers\Auth\PasswordResetController::class, 'showLinkRequestForm'])->name('password.request');
+    Route::post('/forgot-password', [\App\Http\Controllers\Auth\PasswordResetController::class, 'sendResetLinkEmail'])
+        ->middleware('throttle:5,1')->name('password.email');
+    Route::match(['GET', 'HEAD'], '/reset-password/{token}', [\App\Http\Controllers\Auth\PasswordResetController::class, 'showResetForm'])->name('password.reset');
+    Route::post('/reset-password', [\App\Http\Controllers\Auth\PasswordResetController::class, 'reset'])
+        ->middleware('throttle:10,1')->name('password.update');
+
     // LINE Login Routes (redirect ต้องอยู่ใน guest — สำหรับผู้ใช้ที่ยังไม่ได้ login)
     Route::match(['GET', 'HEAD'], '/auth/line', [LineLoginController::class, 'redirect'])->name('line.login');
     Route::match(['GET', 'HEAD'], '/auth/line/register-guide', function () {

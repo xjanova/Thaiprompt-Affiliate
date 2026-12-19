@@ -231,7 +231,8 @@ class PromptPayLatePaymentSafetyTest extends TestCase
 
         $order->refresh();
         $this->assertSame('paid', $order->payment_status);
-        $this->assertSame('processing', $order->status);
+        // (2026-12-19 ข้อ 8) จ่ายแล้ว = รอร้านยืนยัน
+        $this->assertSame('paid', $order->status);
         $this->assertSame('completed', $newQr->fresh()->status);
         $this->assertSame('used', $newUpa->fresh()->status);
     }

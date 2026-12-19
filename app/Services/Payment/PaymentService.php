@@ -425,10 +425,13 @@ class PaymentService
                 return;
             }
 
+            // ข้อ 8 (เจ้าของตัดสิน 2026-12-19): จ่ายผ่านพร้อมเพย์/บัตร/ช่องทางอื่นแล้ว → "รอยืนยัน" (status paid)
+            //    ให้ร้านกดรับออเดอร์ก่อน เหมือนออเดอร์ที่จ่ายด้วยกระเป๋า (Order::markAsPaid) — เดิมข้ามไป processing
+            //    ทำให้ไม่ขึ้นในช่องรอยืนยันของร้าน · ร้านกดยืนยัน → processing (SellerOrderService::confirm)
             $order->update([
                 'payment_status' => 'paid',
                 'paid_at' => now(),
-                'status' => 'processing', // Move to processing after payment
+                'status' => 'paid',
             ]);
 
             // 🛒 (2026-09-25) CC-05: ตัดสต็อกผ่านจุดเดียว (ครั้งเดียวต่อออเดอร์ บันทึก stock_deducted_at)

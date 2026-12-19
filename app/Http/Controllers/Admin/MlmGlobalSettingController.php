@@ -7,6 +7,7 @@ use App\Models\MlmGlobalSetting;
 use App\Models\Rank;
 use App\Services\ConsumerTreeReadService;
 use App\Services\GpSplitService;
+use App\Services\MlmTeamTransferService;
 use App\Services\OverpayProtectionService;
 use Illuminate\Http\Request;
 
@@ -308,6 +309,8 @@ class MlmGlobalSettingController extends Controller
             'volume_retention_enabled' => 'nullable|boolean',
             'volume_retention_monthly_pv' => 'nullable|numeric|min:0|max:1000000',
             'volume_retention_grace_days' => 'nullable|integer|min:0|max:90',
+            // ข้อ 13 (2026-12-19): ค่าธรรมเนียมย้ายทีม (บาท) — ใช้กับคำขอที่สร้างหลังบันทึก
+            'team_transfer_fee' => 'nullable|numeric|min:0|max:100000',
         ]);
 
         // (2026-12-18) ตรวจทุกอย่างให้ผ่านก่อน แล้วค่อยเขียน — เดิมเขียนสวิตช์ไบนารี/ยูนิเลเวลไปก่อน
@@ -464,6 +467,9 @@ class MlmGlobalSettingController extends Controller
         }
         if (isset($validated['volume_retention_grace_days'])) {
             MlmGlobalSetting::set('volume_retention_grace_days', $validated['volume_retention_grace_days']);
+        }
+        if (isset($validated['team_transfer_fee'])) {
+            MlmGlobalSetting::set(MlmTeamTransferService::SETTING_TRANSFER_FEE, round((float) $validated['team_transfer_fee'], 2));
         }
 
         return response()->json([

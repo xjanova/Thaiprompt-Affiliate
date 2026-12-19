@@ -45,6 +45,18 @@ class RiderEarningService
 
     public const PLATFORM_SUB_TYPE = 'rider_delivery_fee';
 
+    /** 🛵 (2026-12-19 ข้อ 9) ค่าวิ่งครึ่งหนึ่งของงานที่ล้มหลังรับของ — รายการกระเป๋าไรเดอร์ */
+    public const REF_FAILED_HALF = 'rider_job_failed_half';
+
+    /** แพลตฟอร์มจ่ายค่าวิ่งครึ่งหนึ่งให้ไรเดอร์ (เงินออกจากกระเป๋า fee) */
+    public const PLATFORM_FAILED_HALF = 'rider_failed_half_fee';
+
+    /** ส่วนที่หักคืนจากเงินคืนลูกค้า (งานล้มฝั่งลูกค้า) กลับเข้ากระเป๋า fee */
+    public const PLATFORM_FAILED_HALF_RECOVERED = 'rider_failed_half_recovered';
+
+    /** จ่ายค่าวิ่งครึ่งหนึ่งเฉพาะงานที่ล้มตั้งแต่วันที่นี้ (migration ตั้งตอนเปิดใช้) — ไม่ย้อนจ่ายงานเก่า */
+    public const SETTING_FAILED_HALF_SINCE = 'rider.failed_half_fee_since';
+
     public function __construct(
         private readonly WalletService $wallets,
         private readonly RiderNotificationService $notifier,
@@ -92,12 +104,19 @@ class RiderEarningService
             $cod = round((float) $locked->cod_amount, 2);
             $platformFee = round((float) $locked->platform_fee, 2);
 
+            // 🛵 (2026-12-19 ข้อ 9) งานเคยล้มแล้วได้ค่าวิ่งครึ่งหนึ่ง ภายหลังแอดมินปล่อยเงินเป็นส่งสำเร็จ
+            //    → จ่ายเพิ่มเฉพาะส่วนที่เหลือ (ไม่จ่ายซ้ำ) และคืนเงินครึ่งหนึ่งที่แพลตฟอร์มออกไว้กลับกระเป๋า fee
+            $halfPaid = $this->failedHalfPaid($locked);
+            if ($halfPaid > 0) {
+                $this->recoverFailedHalfOnce($locked, $halfPaid);
+            }
+
             $moneyDone = true;
             $codJustSettled = false;
 
             if ($cod > 0) {
                 if ($locked->cod_settled_at === null) {
-                    $net = round($cod - $earnings, 2);
+                    $net = round($cod - ($earnings - $halfPaid), 2);
 
                     if ($net > 0) {
                         $moneyDone = $this->debitCod($wallet, $locked, $net, $codShortfall);
@@ -112,17 +131,17 @@ class RiderEarningService
                         $codJustSettled = true;
                     }
                 }
-            } elseif ($earnings > 0) {
+            } elseif (round($earnings - $halfPaid, 2) > 0) {
                 $paid = $this->creditOnce(
                     $wallet,
                     $locked,
-                    $earnings,
+                    round($earnings - $halfPaid, 2),
                     'ค่าส่งไรเดอร์ งาน #'.$locked->job_number.($bonus > 0 ? ' (รวมโบนัสจากร้าน ฿'.number_format($bonus, 2).')' : ''),
                     $bonus
                 );
 
                 if ($paid) {
-                    $credited = ['amount' => $earnings, 'bonus' => $bonus, 'user_id' => (int) $user->id];
+                    $credited = ['amount' => round($earnings - $halfPaid, 2), 'bonus' => $bonus, 'user_id' => (int) $user->id];
                 }
             }
 
@@ -287,6 +306,218 @@ class RiderEarningService
                     });
             })
             ->orderBy('completed_at')
+            ->limit($limit)
+            ->get();
+    }
+
+    /**
+     * 🛵 (เจ้าของตัดสิน 2026-12-19 ข้อ 9) จ่ายค่าวิ่งครึ่งหนึ่งของงานที่ล้มหลังรับของแล้ว (ครั้งเดียวต่องาน)
+     *
+     * เงินออกจากกระเป๋า fee แพลตฟอร์มก่อน · งานล้มฝั่งลูกค้า → ตอนคืนเงินออเดอร์หักส่วนนี้จากเงินคืนลูกค้ากลับเข้ากระเป๋า fee
+     * (withheldFromRefund) · กระเป๋า fee ไม่พอ → ยังไม่จ่าย รอ rider:sweep-pending ลองใหม่
+     *
+     * @return bool true = รอบนี้จ่ายเข้ากระเป๋าไรเดอร์
+     */
+    public function settleFailed(RiderJob $job): bool
+    {
+        $credited = null;
+
+        DB::transaction(function () use ($job, &$credited) {
+            /** @var RiderJob|null $locked */
+            $locked = RiderJob::whereKey($job->id)->lockForUpdate()->first();
+            if (! $locked || ! self::failedHalfFeeApplies($locked)) {
+                return;
+            }
+
+            $half = $locked->failedHalfFee();
+            $rider = Rider::withTrashed()->find($locked->rider_id);
+            $user = $rider ? User::withTrashed()->find($rider->user_id) : null;
+            if ($half <= 0 || ! $user) {
+                return;
+            }
+
+            if (WalletTransaction::where('reference_type', self::REF_FAILED_HALF)->where('reference_id', $locked->id)->exists()) {
+                return;
+            }
+
+            $fee = PlatformWallet::getFeeWallet();
+            if ((float) $fee->fresh()->balance < $half) {
+                Log::warning('RiderEarning: fee wallet short for failed-job half fee, will retry', ['job_id' => $locked->id, 'amount' => $half]);
+
+                return;
+            }
+
+            $fee->deductFunds($half, self::PLATFORM_FAILED_HALF, self::REF_EARNING, (int) $locked->id, [
+                'job_number' => $locked->job_number,
+                'failure_reason' => $locked->failure_reason,
+                'customer_fault' => $locked->failedByCustomer(),
+            ]);
+
+            $this->wallets->deposit(
+                $this->wallets->getOrCreateWallet($user),
+                $half,
+                'ค่าวิ่งครึ่งหนึ่ง งานส่งไม่สำเร็จ #'.$locked->job_number,
+                self::REF_FAILED_HALF,
+                (int) $locked->id,
+                [
+                    'job_number' => $locked->job_number,
+                    'kind' => 'rider_failed_half_fee',
+                    'failure_reason' => $locked->failure_reason,
+                    'source_type' => $locked->source_type,
+                    'source_id' => $locked->source_id,
+                ]
+            );
+
+            $credited = ['user_id' => (int) $user->id, 'amount' => $half];
+        });
+
+        if ($credited !== null) {
+            try {
+                $this->notifier->notifyUser(
+                    $credited['user_id'],
+                    'rider_earning',
+                    '💰 ค่าวิ่งครึ่งหนึ่ง ฿'.number_format($credited['amount'], 2).' เข้ากระเป๋าแล้ว',
+                    'งาน #'.$job->job_number.' ส่งไม่สำเร็จหลังรับของแล้ว ได้ค่าวิ่งครึ่งหนึ่ง',
+                    ['type' => 'rider_earning', 'event' => 'failed_half_fee', 'job_id' => (int) $job->id, 'amount' => $credited['amount'], 'screen' => 'rider'],
+                );
+            } catch (\Throwable $e) {
+                Log::warning('RiderEarning: notify failed half fee failed', ['job_id' => $job->id, 'error' => $e->getMessage()]);
+            }
+        }
+
+        return $credited !== null;
+    }
+
+    /**
+     * ค่าวิ่งครึ่งหนึ่งที่จ่ายให้งานนี้ไปแล้ว (0 = ยังไม่เคยจ่าย)
+     */
+    private function failedHalfPaid(RiderJob $job): float
+    {
+        return round((float) WalletTransaction::where('reference_type', self::REF_FAILED_HALF)
+            ->where('reference_id', $job->id)
+            ->where('type', 'deposit')
+            ->sum('amount'), 2);
+    }
+
+    /**
+     * งานที่ได้ค่าวิ่งครึ่งหนึ่งแล้วกลายเป็นส่งสำเร็จ → เงินครึ่งหนึ่งที่แพลตฟอร์มออกไว้กลับเข้ากระเป๋า fee (ครั้งเดียว)
+     * ถ้าเคยหักคืนจากเงินคืนลูกค้าไปแล้ว ไม่บันทึกซ้ำ
+     */
+    private function recoverFailedHalfOnce(RiderJob $job, float $amount): void
+    {
+        $exists = PlatformTransaction::where('source_type', self::REF_EARNING)
+            ->where('source_id', $job->id)
+            ->where('sub_type', self::PLATFORM_FAILED_HALF_RECOVERED)
+            ->exists();
+        if ($exists) {
+            return;
+        }
+
+        PlatformWallet::getFeeWallet()->addFunds($amount, self::PLATFORM_FAILED_HALF_RECOVERED, self::REF_EARNING, (int) $job->id, [
+            'job_number' => $job->job_number,
+            'reason' => 'released_after_failed',
+        ]);
+    }
+
+    /**
+     * งานนี้เข้าเกณฑ์ค่าวิ่งครึ่งหนึ่งไหม (ล้มหลังรับของ + ล้มหลังวันเปิดใช้)
+     */
+    public static function failedHalfFeeApplies(RiderJob $job): bool
+    {
+        if ($job->failedHalfFee() <= 0 || $job->failed_at === null) {
+            return false;
+        }
+
+        $since = self::failedHalfSince();
+
+        return $since !== null && $job->failed_at->gte($since);
+    }
+
+    private static function failedHalfSince(): ?\Illuminate\Support\Carbon
+    {
+        $raw = \App\Models\Setting::get(self::SETTING_FAILED_HALF_SINCE);
+        if (! is_string($raw) || trim($raw) === '') {
+            return null;
+        }
+
+        try {
+            return \Illuminate\Support\Carbon::parse($raw);
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * ค่าวิ่งครึ่งหนึ่งที่ต้องหักจากเงินคืนลูกค้าของออเดอร์ (เฉพาะงานล้มฝั่งลูกค้า) — ไม่เกิน $refundable
+     *
+     * บันทึกเงินกลับเข้ากระเป๋า fee ครั้งเดียวต่องาน · เรียกซ้ำได้ผลเท่าเดิม (คืนยอดที่หักเสมอ ให้ยอดคืนลูกค้าคงที่)
+     * เรียกภายใต้ล็อกออเดอร์ของผู้เรียก (คืนเงินร้านค้า/ตลาดสด)
+     */
+    public function withheldFromRefund(\Illuminate\Database\Eloquent\Model $source, float $refundable): float
+    {
+        $left = round(max(0.0, $refundable), 2);
+        $withheld = 0.0;
+
+        $jobs = RiderJob::forSource($source)
+            ->where('status', 'failed')
+            ->whereIn('failure_reason', RiderJob::CUSTOMER_FAULT_REASONS)
+            ->whereNotNull('picked_up_at')
+            ->orderBy('id')
+            ->get();
+
+        foreach ($jobs as $job) {
+            if (! self::failedHalfFeeApplies($job) || $left <= 0) {
+                continue;
+            }
+
+            $take = round(min($job->failedHalfFee(), $left), 2);
+            if ($take <= 0) {
+                continue;
+            }
+
+            $recorded = PlatformTransaction::where('source_type', self::REF_EARNING)
+                ->where('source_id', $job->id)
+                ->where('sub_type', self::PLATFORM_FAILED_HALF_RECOVERED)
+                ->exists();
+            if (! $recorded) {
+                PlatformWallet::getFeeWallet()->addFunds($take, self::PLATFORM_FAILED_HALF_RECOVERED, self::REF_EARNING, (int) $job->id, [
+                    'job_number' => $job->job_number,
+                    'source_type' => $job->source_type,
+                    'source_id' => $job->source_id,
+                ]);
+            }
+
+            $withheld += $take;
+            $left = round($left - $take, 2);
+        }
+
+        return round($withheld, 2);
+    }
+
+    /**
+     * งานที่ล้มหลังรับของแต่ยังไม่ได้จ่ายค่าวิ่งครึ่งหนึ่ง (ให้ sweep ตามจ่าย)
+     *
+     * @return \Illuminate\Database\Eloquent\Collection<int, RiderJob>
+     */
+    public function unpaidFailedJobs(int $limit = 50)
+    {
+        $since = self::failedHalfSince();
+        if ($since === null) {
+            return new \Illuminate\Database\Eloquent\Collection;
+        }
+
+        return RiderJob::query()
+            ->where('status', 'failed')
+            ->whereNotNull('rider_id')
+            ->whereNotNull('picked_up_at')
+            ->where('rider_earnings', '>', 0)
+            ->where('failed_at', '>=', $since)
+            ->whereNotExists(function ($q) {
+                $q->select(DB::raw(1))->from('wallet_transactions')
+                    ->where('wallet_transactions.reference_type', self::REF_FAILED_HALF)
+                    ->whereColumn('wallet_transactions.reference_id', 'rider_jobs.id');
+            })
+            ->orderBy('failed_at')
             ->limit($limit)
             ->get();
     }

@@ -644,6 +644,8 @@ class ManagementTreeService
 
     /**
      * ตั้งเป็นนักธุรกิจใต้ $parent (แถวต้องถูกล็อกแล้ว)
+     *
+     * (เจ้าของตัดสิน 2026-12-19 ข้อ 2) แล้วรับนักธุรกิจในสายแนะนำของเขาที่อัปเกรดก่อนเขา มาอยู่ใต้เขา — adoptEarlierBusinesses()
      */
     private function attach(MlmMember $locked, ?MlmMember $parent): MlmMember
     {
@@ -653,7 +655,127 @@ class ManagementTreeService
             'business_since' => $locked->business_since ?? now(),
         ])->save();
 
+        $this->adoptEarlierBusinesses($locked);
+
         return $locked;
+    }
+
+    /** ไล่สายแนะนำลงไปหาลูกที่อัปเกรดก่อนได้ไม่เกินกี่แถว (กันผังใหญ่ทำให้การอัปเกรดช้า) */
+    public const ADOPT_SCAN_LIMIT = 5000;
+
+    /**
+     * นักธุรกิจที่อัปเกรดก่อนผู้แนะนำ → ย้ายมาอยู่ใต้ผู้แนะนำเมื่อผู้แนะนำอัปเกรด (เจ้าของตัดสิน 2026-12-19 ข้อ 2)
+     *
+     * ตอนที่ลูกอัปเกรด ผู้แนะนำยังเป็นผู้บริโภค ระบบจึงต่อลูกไว้ใต้นักธุรกิจคนถัดขึ้นไป/รากกลาง/บนสุด
+     * พอผู้แนะนำ ($x) อัปเกรด ลูกเหล่านั้นควรอยู่ใต้ $x ตามสายแนะนำจริง
+     *
+     * ย้ายเฉพาะคนที่:
+     *  - เป็นนักธุรกิจคนแรกที่เจอเมื่อไล่สายแนะนำลงจาก $x (ผ่านผู้บริโภค/แถวที่ถูกลบได้ ไม่ผ่านนักธุรกิจคนอื่น)
+     *    = ตอนนี้ $x คือนักธุรกิจคนแรกบนสายแนะนำของเขา
+     *  - แม่ในผังผู้บริหารตอนนี้คือที่ที่ระบบต่อให้เพราะ $x ยังไม่อัปเกรด: บนสุด / รากกลาง / คนที่อยู่เหนือ $x ในผังผู้บริหาร /
+     *    นักธุรกิจบนสายแนะนำเหนือ $x (= รหัสที่ฟอร์มอัปเกรดเติมให้) — คนที่เลือกแม่คนอื่นนอกสายนี้เอง (แอดมินย้าย) ไม่ถูกแตะ
+     *  - ย้ายแล้วผังไม่วน และไม่ใช่รากกลาง
+     * ลูกในผังผู้บริหารของคนที่ถูกย้ายตามไปทั้งสาย (ชี้แม่เป็นคนนั้นอยู่แล้ว)
+     *
+     * มีผลกับออเดอร์ที่แบ่ง GP หลังจากนี้ — ส่วนแบ่งที่จ่ายไปแล้วไม่คิดใหม่
+     * (แถวของ $x ต้องถูกล็อกแล้ว — เรียกจาก attach ภายใน transaction)
+     *
+     * @return array<int, int> id สมาชิกที่ถูกย้าย
+     */
+    public function adoptEarlierBusinesses(MlmMember $x): array
+    {
+        if (! $x->isBusiness() || $x->trashed()) {
+            return [];
+        }
+
+        // แม่ในผังผู้บริหารที่ "ต่อให้แทน" ได้ = ทุกคนที่อยู่เหนือ $x ในผังผู้บริหาร
+        $above = [];
+        $seen = [(int) $x->id => true];
+        $nextId = $x->management_sponsor_id ? (int) $x->management_sponsor_id : null;
+        for ($hop = 0; $nextId && $hop < self::REFERRER_WALK_LIMIT && ! isset($seen[$nextId]); $hop++) {
+            $seen[$nextId] = true;
+            $above[$nextId] = true;
+            $nextId = (int) (MlmMember::withTrashed()->whereKey($nextId)->value('management_sponsor_id') ?? 0) ?: null;
+        }
+
+        // นักธุรกิจบนสายแนะนำเหนือ $x (ตอนลูกอัปเกรด ระบบต่อลูกไว้ใต้คนแรกในกลุ่มนี้)
+        $hopId = $this->referrerIdOf($x);
+        $walked = [(int) $x->id => true];
+        for ($hop = 0; $hopId && $hop < self::REFERRER_WALK_LIMIT && ! isset($walked[$hopId]); $hop++) {
+            $walked[$hopId] = true;
+            $node = MlmMember::withTrashed()->select(self::WALK_COLUMNS)->find($hopId);
+            if (! $node) {
+                break;
+            }
+            if (! $node->trashed() && $node->isBusiness()) {
+                $above[(int) $node->id] = true;
+            }
+            $hopId = $this->referrerIdOf($node);
+        }
+
+        $rootId = $this->rootMemberId();
+        if ($rootId !== null) {
+            $above[$rootId] = true;
+        }
+        $moved = [];
+        $visited = [(int) $x->id => true];
+        $queue = [(int) $x->id];
+        $scanned = 0;
+
+        while ($queue !== [] && $scanned < self::ADOPT_SCAN_LIMIT) {
+            $batch = array_splice($queue, 0, 200);
+
+            // ลูกในสายแนะนำ = original_sponsor_id ชี้มา (ว่าง → ใช้ unilevel_sponsor_id) — กติกาเดียวกับ referrerIdOf()
+            $children = MlmMember::withTrashed()
+                ->select(self::WALK_COLUMNS)
+                ->where(function ($q) use ($batch) {
+                    $q->whereIn('original_sponsor_id', $batch)
+                        ->orWhere(function ($w) use ($batch) {
+                            $w->whereNull('original_sponsor_id')->whereIn('unilevel_sponsor_id', $batch);
+                        });
+                })
+                ->orderBy('id')
+                ->get();
+
+            foreach ($children as $child) {
+                $id = (int) $child->id;
+                if (isset($visited[$id])) {
+                    continue;
+                }
+                $visited[$id] = true;
+                $scanned++;
+
+                if ($child->trashed() || ! $child->isBusiness()) {
+                    $queue[] = $id; // ผู้บริโภค/แถวที่ถูกลบ → ไล่ต่อลงไป (ไม่นับเป็นนักธุรกิจ)
+
+                    continue;
+                }
+
+                // นักธุรกิจคนแรกในสายนี้ — ไม่ไล่ลงต่อ (ลูกของเขามีเขาเป็นนักธุรกิจคนแรกอยู่แล้ว)
+                $parentId = $child->management_sponsor_id ? (int) $child->management_sponsor_id : null;
+                if ($parentId === (int) $x->id || $id === $rootId) {
+                    continue;
+                }
+                if ($parentId !== null && ! isset($above[$parentId])) {
+                    continue; // เลือกแม่นอกสายนี้เอง → ไม่แตะ
+                }
+                if ($this->isInManagementSubtree($child, $x)) {
+                    continue; // $x อยู่ใต้เขา → ย้ายแล้วผังวน
+                }
+
+                MlmMember::whereKey($id)->update(['management_sponsor_id' => $x->id]);
+                $moved[] = $id;
+            }
+        }
+
+        if ($moved !== []) {
+            Log::info('ManagementTree: ย้ายนักธุรกิจที่อัปเกรดก่อนผู้แนะนำมาอยู่ใต้ผู้แนะนำ', [
+                'member_id' => $x->id,
+                'moved_member_ids' => $moved,
+            ]);
+        }
+
+        return $moved;
     }
 
     /**
