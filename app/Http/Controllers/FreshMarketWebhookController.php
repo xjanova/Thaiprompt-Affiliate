@@ -44,8 +44,6 @@ class FreshMarketWebhookController extends Controller
 
     /**
      * รับ Webhook Events จาก LINE Platform
-     *
-     * @return Response
      */
     public function handle(Request $request): Response
     {
@@ -74,6 +72,19 @@ class FreshMarketWebhookController extends Controller
 
         $failedCount = 0;
         foreach ($events as $event) {
+            if (! is_array($event)) {
+                continue;
+            }
+
+            // LINE ส่ง event เดิมซ้ำ (redelivery) เมื่อเราตอบช้า — prod เห็นซ้ำทุก ~60 วินาที
+            // ประมวลผลซ้ำ = เรียก AI ซ้ำเปลืองโควตา + ใช้ replyToken ที่ใช้ไปแล้ว (Invalid reply token)
+            $eventId = $event['webhookEventId'] ?? null;
+            if (is_string($eventId) && $eventId !== '' && $this->alreadyHandled($eventId)) {
+                Log::info('FreshMarketWebhook: ข้าม event ที่เคยประมวลผลแล้ว', ['webhook_event_id' => $eventId]);
+
+                continue;
+            }
+
             try {
                 $this->handleEvent($event);
             } catch (\Throwable $e) {
@@ -94,6 +105,20 @@ class FreshMarketWebhookController extends Controller
         }
 
         return response('OK', 200);
+    }
+
+    /**
+     * event นี้เคยประมวลผลไปแล้วหรือยัง (จำไว้ 10 นาที)
+     *
+     * cache มีปัญหา = ถือว่ายังไม่เคย — ยอมตอบซ้ำดีกว่าไม่ตอบลูกค้าเลย
+     */
+    protected function alreadyHandled(string $eventId): bool
+    {
+        try {
+            return ! cache()->add('fm_line_event:'.$eventId, 1, now()->addMinutes(10));
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 
     /**

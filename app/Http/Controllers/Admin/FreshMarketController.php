@@ -114,7 +114,7 @@ class FreshMarketController extends Controller
             'line_channel_secret' => 'nullable|string|max:100',
             'line_channel_access_token' => 'nullable|string|max:500',
             // AI Provider
-            'ai_provider' => 'required|string|in:groq,openrouter,openai',
+            'ai_provider' => 'required|string|in:groq,openrouter,openai,gemini',
             'ai_model' => 'required|string|max:100',
             'use_global_ai_settings' => 'boolean',
             'ai_system_prompt' => 'nullable|string',
