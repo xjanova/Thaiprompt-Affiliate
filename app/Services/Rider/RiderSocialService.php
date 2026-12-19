@@ -433,18 +433,43 @@ class RiderSocialService
      * คีย์ที่เลน social เพิ่มใน RiderJob::toApiSummary()
      *
      * - locked_by_buyer: งานนี้ผู้ซื้อล็อกเรียกไรเดอร์ที่กำลังดูอยู่ (ผู้ดู null = แอดมิน/เจ้าของออเดอร์ → มีการล็อกหรือไม่)
+     * - locked_by_store: ร้านเลือกไรเดอร์ที่กำลังดูอยู่ให้รับก่อน (แยกจากผู้ซื้อ — ไม่โชว์การ์ดผู้ซื้อก่อนรับงาน)
      * - buyer: การ์ดผู้ซื้อ — เฉพาะไรเดอร์ที่รับงานแล้ว หรือไรเดอร์ที่ได้ข้อเสนอเฉพาะตัวจากการล็อก และงานยังไม่จบ
      *
-     * @return array{locked_by_buyer: bool, buyer: array{display_name: string, photo_url: ?string, hearts_given: int}|null}
+     * @return array{locked_by_buyer: bool, locked_by_store: bool, buyer: array{display_name: string, photo_url: ?string, hearts_given: int}|null}
      */
     public function jobSummaryKeys(RiderJob $job, ?Rider $viewer): array
     {
         $preferred = $job->preferred_rider_id !== null ? (int) $job->preferred_rider_id : null;
+        // ร้านเลือกไรเดอร์เอง (2026-12-19) ใช้ preferred_rider_id ช่องเดียวกัน → ต้องแยกจากการล็อกของผู้ซื้อ
+        $byStore = $job->preferred_by_role === 'store';
+
+        if ($viewer === null) {
+            return [
+                'locked_by_buyer' => $preferred !== null && ! $byStore,
+                'locked_by_store' => $preferred !== null && $byStore,
+                'buyer' => null,
+            ];
+        }
+
+        // ไรเดอร์: ป้าย "ล็อกเรียกคุณ" เฉพาะตอนสิทธิ์ยังไม่หมด หรือรับงานนี้แล้ว
+        //   (หมดเวลาแล้วงานเปิดให้ทุกคน — ไม่ควรยังติดป้ายและถูกดันขึ้นบนสุดของรายการ)
+        $forViewer = $preferred !== null
+            && $preferred === (int) $viewer->id
+            && ($this->lockActive($job) || ($job->rider_id !== null && (int) $job->rider_id === (int) $viewer->id));
 
         return [
-            'locked_by_buyer' => $preferred !== null && ($viewer === null || $preferred === (int) $viewer->id),
-            'buyer' => $viewer ? $this->buyerCardFor($job, $viewer) : null,
+            'locked_by_buyer' => $forViewer && ! $byStore,
+            'locked_by_store' => $forViewer && $byStore,
+            'buyer' => $this->buyerCardFor($job, $viewer),
         ];
+    }
+
+    private function lockActive(RiderJob $job): bool
+    {
+        return $job->isOpen()
+            && $job->preferred_until !== null
+            && $job->preferred_until->isFuture();
     }
 
     // =====================================================
@@ -576,11 +601,11 @@ class RiderSocialService
         }
 
         $assigned = $job->rider_id !== null && (int) $job->rider_id === (int) $viewer->id;
-        $lockedOffer = $job->isOpen()
-            && $job->preferred_rider_id !== null
+        // ข้อเสนอที่ร้านเลือกให้ (preferred_by_role = store) ไม่ใช่ผู้ซื้อเรียก → ยังไม่เปิดการ์ดผู้ซื้อจนกว่าจะรับงาน
+        $lockedOffer = $job->preferred_rider_id !== null
+            && $job->preferred_by_role !== 'store'
             && (int) $job->preferred_rider_id === (int) $viewer->id
-            && $job->preferred_until !== null
-            && $job->preferred_until->isFuture();
+            && $this->lockActive($job);
 
         if (! $assigned && ! $lockedOffer) {
             return null;
