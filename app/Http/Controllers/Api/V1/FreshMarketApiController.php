@@ -11,6 +11,7 @@ use App\Models\FreshMarketSeller;
 use App\Models\FreshMarketSetting;
 use App\Models\Setting;
 use App\Services\FreshMarketService;
+use App\Services\Pricing\PricingEngine;
 use App\Services\TpixPay\TpixCheckoutService;
 use App\Services\TpixPay\TpixPayException;
 use App\Services\TpixPay\TpixPaymentPresenter;
@@ -204,7 +205,8 @@ class FreshMarketApiController extends Controller
             'order_count' => (int) $listing->order_count,
             'is_available_for_purchase' => $listing->isAvailableForPurchase(),
             // กลุ่มตัวเลือก (รวมตัวเลือกที่หมดชั่วคราว is_available=false ให้แอปแสดงเป็นปุ่มปิด)
-            'option_groups' => app(\App\Services\FreshMarketOptionService::class)->groupsForApi($listing, true),
+            // ราคาตัวเลือกเป็นราคาออนไลน์ชุดเดียวกับ price (store_price_delta = ราคารับเองที่ร้าน)
+            'option_groups' => app(\App\Services\FreshMarketOptionService::class)->groupsForApi($listing, true, true),
             'seller' => $listing->seller ? [
                 'id' => (int) $listing->seller->id,
                 'shop_name' => $listing->seller->shop_name,
@@ -895,6 +897,8 @@ class FreshMarketApiController extends Controller
             $request->merge(['quantity_available' => $request->input('quantity')]);
         }
 
+        $this->mergeStorePriceInput($request);
+
         \App\Services\FreshMarketOptionService::normalizeGroupsInput($request);
 
         $maxCashback = $this->marketService->maxCashbackPercent($seller);
@@ -968,7 +972,7 @@ class FreshMarketApiController extends Controller
                 throw $e;
             }
 
-            return $this->ok(array_merge($this->listingSummary($listing), [
+            return $this->ok(array_merge($this->listingSummary($listing), $this->sellerPricingFields($listing), [
                 'status' => $listing->status,
                 'option_groups' => $optionService->groupsForApi($listing, true),
             ]), 'ลงขายสินค้าสำเร็จ', 201);
@@ -1000,12 +1004,15 @@ class FreshMarketApiController extends Controller
 
         $maxCashback = $this->marketService->maxCashbackPercent($seller);
 
+        $this->mergeStorePriceInput($request);
+
         \App\Services\FreshMarketOptionService::normalizeGroupsInput($request);
 
         $data = $this->validateRequest($request, [
             'title' => 'sometimes|string|max:200',
             'description' => 'nullable|string|max:2000',
             'category_id' => 'sometimes|exists:fresh_market_categories,id',
+            // ราคาที่ร้านกรอก (price เดิม / store_price ใหม่) = ราคาร้าน — ราคาออนไลน์ระบบบวก GP ให้เอง
             'price' => 'sometimes|numeric|min:1|max:1000000',
             'compare_at_price' => 'nullable|numeric',
             'unit' => 'sometimes|string|max:50',
@@ -1022,7 +1029,8 @@ class FreshMarketApiController extends Controller
 
         // ราคาก่อนลด (ถ้าส่งมา) ต้องมากกว่าราคาขาย — เทียบราคาใหม่ถ้าส่งมาด้วย ไม่งั้นเทียบราคาเดิม (เหมือนฟอร์มเว็บ)
         if (array_key_exists('compare_at_price', $data) && $data['compare_at_price'] !== null) {
-            $effectivePrice = (float) ($data['price'] ?? $listing->price);
+            // เทียบกับราคาร้าน (ราคาที่ร้านกรอก) ไม่ใช่ราคาออนไลน์ที่บวก GP แล้ว
+            $effectivePrice = (float) ($data['price'] ?? app(PricingEngine::class)->storePriceOf($listing));
 
             if ((float) $data['compare_at_price'] <= $effectivePrice) {
                 return $this->error('VALIDATION_ERROR', 'ราคาก่อนลดต้องมากกว่าราคาขาย', 422);
@@ -1052,11 +1060,15 @@ class FreshMarketApiController extends Controller
             unset($data['is_available']);
         }
 
+        // ราคาที่กรอก = ราคาร้าน → store_price (price = ราคาออนไลน์ ซิงก์หลังบันทึก)
+        $data = FreshMarketService::normalizePriceUpdate($data);
+
         return $this->handle(function () use ($listing, $data, $hasGroups, $optionGroups, $request) {
             $optionService = app(\App\Services\FreshMarketOptionService::class);
 
             \Illuminate\Support\Facades\DB::transaction(function () use ($listing, $data, $hasGroups, $optionGroups, $request, $optionService) {
                 $listing->update($data);
+                $this->marketService->syncListingPrice($listing);
 
                 if ($hasGroups) {
                     $optionService->syncGroups($listing, is_array($optionGroups) ? $optionGroups : [], $request);
@@ -1065,7 +1077,7 @@ class FreshMarketApiController extends Controller
 
             $fresh = $listing->fresh(['optionGroups.options']);
 
-            return $this->ok(array_merge($this->listingSummary($fresh), [
+            return $this->ok(array_merge($this->listingSummary($fresh), $this->sellerPricingFields($fresh), [
                 'status' => $fresh->status,
                 'is_available' => (bool) $fresh->is_available,
                 'option_groups' => $optionService->groupsForApi($fresh, true),
@@ -1243,6 +1255,37 @@ class FreshMarketApiController extends Controller
             ] : null,
             // 🪙 ราคาเป็นเหรียญ TPIX ของราคาตั้งต้น (price_tpix, tpix) — คีย์เพิ่มต่อท้าย
             ...app(TpixPriceService::class)->apiFields((float) $l->price),
+        ];
+    }
+
+    /**
+     * แอปรุ่นใหม่ส่ง store_price (ราคาร้าน) — แปลงเป็น price ให้กฎตรวจเดิมทำงาน (ส่งมาทั้งคู่ = ใช้ store_price)
+     * แอปรุ่นเก่าส่ง price = ราคาร้านอยู่แล้ว ไม่ต้องทำอะไร
+     */
+    protected function mergeStorePriceInput(Request $request): void
+    {
+        if ($request->filled('store_price')) {
+            $request->merge(['price' => $request->input('store_price')]);
+        }
+    }
+
+    /**
+     * ฟิลด์ราคาสำหรับเจ้าของร้าน (2026-12-19): price = ราคาร้านที่ร้านตั้ง (แอปเก่าแก้ราคาแล้วส่งกลับมาได้ตรงเดิม)
+     * + online_price (ราคาที่ลูกค้าสั่งส่งไรเดอร์เห็น) + channel_preview (ร้านได้จริงแต่ละช่องทาง · ตลาดสดไม่มี VAT)
+     *
+     * @return array<string, mixed>
+     */
+    protected function sellerPricingFields(FreshMarketListing $listing): array
+    {
+        $pricing = $this->marketService->pricingPayload($listing);
+
+        return [
+            'price' => $pricing['store_price'],
+            'store_price' => $pricing['store_price'],
+            'online_price' => round((float) $listing->price, 2),
+            'gp_rate' => $pricing['gp_rate'],
+            'vat_rate' => $pricing['vat_rate'],
+            'channel_preview' => $pricing['channel_preview'],
         ];
     }
 

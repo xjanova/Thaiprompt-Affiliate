@@ -241,7 +241,14 @@ class FreshMarketService
                 'subscription_expires_at' => $base->addDays(30),
             ]);
 
-            return $locked->fresh();
+            $fresh = $locked->fresh();
+
+            // โหมดสมาชิกล้วน: สมาชิกไม่เสีย GP → ราคาออนไลน์ของร้านนี้ลดเหลือราคาร้าน
+            if ($this->settings()->fee_mode === 'subscription') {
+                $this->syncListingPrices($fresh);
+            }
+
+            return $fresh;
         });
     }
 
@@ -296,6 +303,14 @@ class FreshMarketService
             $data['commission_rate'] = $gpRate;
             $data['cashback_percentage'] = min(max(0, (float) ($data['cashback_percentage'] ?? 0)), $gpRate);
             $data['cashback_amount'] = max(0, (float) ($data['cashback_amount'] ?? 0));
+
+            // 🏪 ราคาที่ร้านกรอก = ราคาร้าน (รับเองที่ร้าน) · price = ราคาออนไลน์ (ราคาร้าน + GP) ที่ผู้ซื้อเห็น
+            //    ช่องทางเดิมที่ส่งแค่ price (แอป/LINE รุ่นเก่า) = ราคาร้านเหมือนกัน
+            $storePrice = self::storePriceInput($data);
+            if ($storePrice !== null) {
+                $data['store_price'] = $storePrice;
+                $data['price'] = app(PricingEngine::class)->onlinePrice($storePrice, $gpRate);
+            }
 
             $fillable = array_flip((new FreshMarketListing)->getFillable());
             $attributes = array_intersect_key($data, $fillable);
@@ -359,6 +374,145 @@ class FreshMarketService
         $rate = (float) app(PricingEngine::class)->gpRateForFreshListing($listing);
 
         return round(max(0, min(100, $rate)), 2);
+    }
+
+    // ╔══════════════════════════════════════════╗
+    // ║  ราคาร้าน ↔ ราคาออนไลน์ (2026-12-19)     ║
+    // ╚══════════════════════════════════════════╝
+
+    /**
+     * ราคาร้านจากข้อมูลที่ร้านส่งมา: store_price (แอป/ฟอร์มใหม่) → price (ช่องทางเดิม = ราคาร้าน) → null
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public static function storePriceInput(array $data): ?float
+    {
+        foreach (['store_price', 'price'] as $key) {
+            if (isset($data[$key]) && is_numeric($data[$key]) && is_finite((float) $data[$key])) {
+                return round(max(0.0, (float) $data[$key]), 2);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * แปลงข้อมูลแก้สินค้าที่ร้านส่งมา: ราคาที่กรอก (store_price หรือ price เดิม) = ราคาร้าน
+     * → เก็บ store_price และเอา price ออก (price = ราคาออนไลน์ ระบบตั้งเองด้วย syncListingPrice หลังบันทึก)
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public static function normalizePriceUpdate(array $data): array
+    {
+        $storePrice = self::storePriceInput($data);
+        unset($data['price'], $data['store_price']);
+
+        if ($storePrice !== null) {
+            $data['store_price'] = $storePrice;
+        }
+
+        return $data;
+    }
+
+    /**
+     * ราคาออนไลน์ (ส่งไรเดอร์) ของสินค้า = ราคาร้าน × (1 + GP% ของร้านนี้) — GP 0 (โปรฯ/สมาชิก) = ราคาร้าน
+     */
+    public function onlinePriceFor(FreshMarketListing $listing): float
+    {
+        $engine = app(PricingEngine::class);
+
+        return $engine->onlinePrice($engine->storePriceOf($listing), $this->gpRateFor($listing));
+    }
+
+    /**
+     * ซิงก์ราคาออนไลน์ของสินค้า 1 รายการ (หลังร้านแก้ราคา / GP เปลี่ยน / สมัครสมาชิก) — คืน true เมื่อมีการเปลี่ยน
+     *
+     * ข้อมูลเก่าที่ store_price ว่าง → ถือว่า price เดิมคือราคาร้าน (ตรงกับที่ migration เติมให้แถวเดิม)
+     * ออเดอร์ที่สั่งไปแล้วไม่กระทบ (ราคาล็อกบนรายการออเดอร์แล้ว)
+     */
+    public function syncListingPrice(FreshMarketListing $listing): bool
+    {
+        $engine = app(PricingEngine::class);
+        $storePrice = $engine->storePriceOf($listing);
+        $online = $engine->onlinePrice($storePrice, $this->gpRateFor($listing));
+
+        $storeChanged = ! is_numeric($listing->getAttribute('store_price'));
+        $priceChanged = abs($online - (float) $listing->getAttribute('price')) >= 0.005;
+
+        if (! $storeChanged && ! $priceChanged) {
+            return false;
+        }
+
+        // saveQuietly: แตะเฉพาะคอลัมน์ราคา ไม่ยิง observer สถานะ/สต็อกซ้ำ
+        $listing->forceFill(['store_price' => $storePrice, 'price' => $online])->saveQuietly();
+
+        return true;
+    }
+
+    /**
+     * ซิงก์ราคาออนไลน์ทั้งตลาด (หรือเฉพาะร้าน) — เรียกหลังแอดมินเปลี่ยน GP ตลาดสด / ร้านสมัครสมาชิก
+     *
+     * @return int จำนวนสินค้าที่ราคาเปลี่ยน
+     */
+    public function syncListingPrices(?FreshMarketSeller $seller = null): int
+    {
+        $changed = 0;
+
+        FreshMarketListing::query()
+            ->when($seller !== null, fn ($q) => $q->where('seller_id', $seller->id))
+            ->with('seller')
+            ->chunkById(200, function ($listings) use (&$changed) {
+                foreach ($listings as $listing) {
+                    try {
+                        $changed += $this->syncListingPrice($listing) ? 1 : 0;
+                    } catch (\Throwable $e) {
+                        Log::warning('FreshMarket: ซิงก์ราคาออนไลน์ไม่สำเร็จ', ['listing_id' => $listing->id, 'error' => $e->getMessage()]);
+                    }
+                }
+            });
+
+        return $changed;
+    }
+
+    /**
+     * ข้อมูลราคาที่ร้านเห็นตอนตั้งราคา: ราคาร้าน, ราคาออนไลน์ที่ลูกค้าเห็น, อัตรา GP และ "ร้านได้จริง" ทุกช่องทาง
+     * ตลาดสดไม่มี VAT ทุกกรณี (vat_rate = 0, ไม่บวกผู้ซื้อ ไม่หักร้าน)
+     *
+     * @param  FreshMarketListing|FreshMarketSeller  $subject  สินค้า (ใช้ราคาร้านของสินค้า) หรือร้าน (ฟอร์มลงขายใหม่)
+     * @param  float|null  $storePrice  ราคาร้านที่จะคำนวณ (null = ราคาร้านของสินค้า)
+     * @return array{store_price: float, online_price: float, gp_rate: float, gp_free: bool, vat_rate: float, channel_preview: array<string, array<string, mixed>>}
+     */
+    public function pricingPayload(FreshMarketListing|FreshMarketSeller $subject, ?float $storePrice = null): array
+    {
+        $engine = app(PricingEngine::class);
+
+        if ($subject instanceof FreshMarketSeller) {
+            $listing = new FreshMarketListing(['seller_id' => $subject->id]);
+            $listing->setRelation('seller', $subject);
+        } else {
+            $listing = $subject;
+        }
+
+        $store = round(max(0.0, $storePrice ?? $engine->storePriceOf($listing)), 2);
+        $rate = $this->gpRateFor($listing);
+
+        return [
+            'store_price' => $store,
+            'online_price' => $engine->onlinePrice($store, $rate),
+            'gp_rate' => $rate,
+            'gp_free' => $engine->gpPromoActive(),
+            'vat_rate' => 0.0,
+            'channel_preview' => $engine->channelPreview($store, $rate, true),
+        ];
+    }
+
+    /**
+     * ช่องทางราคาจากวิธีรับสินค้าของออเดอร์ตลาดสด: rider = ออนไลน์ (บวก GP) · pickup = ราคาร้าน
+     */
+    public static function channelForDelivery(string $deliveryType): string
+    {
+        return $deliveryType === 'rider' ? PricingEngine::CHANNEL_ONLINE : PricingEngine::CHANNEL_PICKUP;
     }
 
     // ╔══════════════════════════════════════════╗
@@ -600,30 +754,36 @@ class FreshMarketService
     }
 
     /**
-     * รายได้สุทธิที่ร้านคาดว่าจะได้จากหลายบรรทัด — GP ต่อบรรทัดตามอัตราของสินค้าแต่ละตัว (รอบแก้ 2 B10)
+     * รายได้สุทธิที่ร้านคาดว่าจะได้จากหลายบรรทัด (ส่งไรเดอร์) — ใช้เป็นเพดานค่าส่งที่ร้านออก/โบนัส
      *
-     * สูตรเดียวกับ createOrderFromItems ทุกขั้น (ปัดเศษ GP ต่อบรรทัด → รวม → ยอดสินค้ารวม − GP รวม)
-     * → เพดานค่าส่งที่ร้านออก/โบนัสในใบเสนอราคาตะกร้า = ตัวเลขที่ล็อกบนออเดอร์จริง
+     * GP บวกบนราคาร้าน (2026-12-19) → ร้านได้ = ยอดราคาร้านของบรรทัด (store_line_total จาก resolveLine)
+     * บรรทัดที่ไม่มี store_line_total (ส่งมาแค่ยอดออนไลน์) → ถอด GP ออก: ยอดออนไลน์ ÷ (1 + GP%) ปัดสตางค์
+     * → ตัวเลขเดียวกับ seller_earning ที่ createOrderFromItems ล็อกบนออเดอร์
      *
-     * @param  iterable<array{listing: FreshMarketListing, line_total: float|int|string}>  $lines
+     * @param  iterable<array{listing: FreshMarketListing, line_total: float|int|string, store_line_total?: float|int|string}>  $lines
      */
     public function expectedSellerNetForLines(iterable $lines): float
     {
         $rates = [];
-        $total = 0.0;
-        $gp = 0.0;
+        $net = 0.0;
+        $engine = app(PricingEngine::class);
 
         foreach ($lines as $line) {
             /** @var FreshMarketListing $listing */
             $listing = $line['listing'];
+
+            if (isset($line['store_line_total']) && is_numeric($line['store_line_total'])) {
+                $net += max(0.0, round((float) $line['store_line_total'], 2));
+
+                continue;
+            }
+
             $lineTotal = max(0.0, (float) $line['line_total']);
             $rate = $rates[$listing->id] ??= $this->gpRateFor($listing);
-
-            $total += $lineTotal;
-            $gp += round($lineTotal * $rate / 100, 2);
+            $net += $engine->storePriceFromOnline($lineTotal, $rate);
         }
 
-        return round(max(0.0, round($total, 2) - round($gp, 2)), 2);
+        return round(max(0.0, $net), 2);
     }
 
     /**
@@ -934,6 +1094,10 @@ class FreshMarketService
             }
 
             // ราคาต่อบรรทัด = ราคาสินค้า + ตัวเลือก (ตรวจกติกาตัวเลือกทุกบรรทัด) → GP + แคชแบ็คต่อบรรทัด
+            // 🧭 (2026-12-19) ส่งไรเดอร์ = ราคาออนไลน์ (ราคาร้าน + GP) · รับเอง = ราคาร้าน GP 0 · ตลาดสดไม่มี VAT
+            //    GP ของบรรทัด = ยอดออนไลน์ − ยอดราคาร้าน → ร้านได้ยอดราคาร้านเต็มทุกสตางค์
+            //    ราคาอ่านจากแถวที่ lock แล้วตอนนี้ → ร้านแก้ราคาภายหลัง ออเดอร์นี้ไม่เปลี่ยน (snapshot บนรายการออเดอร์)
+            $channel = self::channelForDelivery($deliveryType);
             $optionService = app(FreshMarketOptionService::class);
             $resolved = [];
             $gpRates = [];
@@ -943,16 +1107,18 @@ class FreshMarketService
 
             foreach ($lines as $line) {
                 $locked = $lockedListings->get($line['listing_id']);
+                $rate = $gpRates[$locked->id] ??= ($channel === PricingEngine::CHANNEL_ONLINE ? $this->gpRateFor($locked) : 0.0);
                 $priced = $optionService->resolveLine(
                     $locked,
                     $line['option_ids'],
                     $line['quantity'],
                     $line['note'],
-                    (bool) ($data['apply_default_options'] ?? false)
+                    (bool) ($data['apply_default_options'] ?? false),
+                    $channel,
+                    $rate
                 );
 
-                $rate = $gpRates[$locked->id] ??= $this->gpRateFor($locked);
-                $lineGp = round($priced['line_total'] * $rate / 100, 2);
+                $lineGp = round(max(0.0, $priced['line_total'] - $priced['store_line_total']), 2);
                 $lineCashback = $this->computeCashback($locked, $line['quantity'], $priced['line_total'], $lineGp);
 
                 $resolved[] = $priced + [

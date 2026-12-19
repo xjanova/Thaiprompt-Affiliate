@@ -275,7 +275,12 @@ class FreshMarketCartService
         foreach ($valid as $line) {
             $listing = $listings->get((int) $line['listing_id']);
             if ($listing) {
-                $lines[] = ['listing' => $listing, 'line_total' => (float) $line['line_total']];
+                // ร้านได้ = ยอดราคาร้าน (GP บวกบนราคาร้าน ไม่หักจากร้าน)
+                $lines[] = [
+                    'listing' => $listing,
+                    'line_total' => (float) $line['line_total'],
+                    'store_line_total' => (float) $line['pickup_line_total'],
+                ];
             }
         }
 
@@ -408,6 +413,8 @@ class FreshMarketCartService
             'lines_count' => $lines->count(),
             'items_count' => (int) $lines->sum('quantity'),
             'subtotal' => round((float) $valid->sum('line_total'), 2),
+            // ยอดสินค้าถ้ารับเองที่ร้าน (ราคาร้าน ไม่มี GP) — subtotal = ยอดส่งไรเดอร์ (ราคาออนไลน์)
+            'pickup_subtotal' => round((float) $valid->sum('pickup_line_total'), 2),
             'issues_count' => $issues,
             'is_open' => $shopOpen,
             'can_checkout' => $shopVisible && $shopOpen && $issues === 0 && $lines->isNotEmpty(),
@@ -465,6 +472,9 @@ class FreshMarketCartService
             'options_price' => $priced['options_price'] ?? 0.0,
             'unit_price' => $unitPrice,
             'line_total' => round($unitPrice * $quantity, 2),
+            // ราคารับเองที่ร้าน (= ราคาร้าน ไม่มี GP) — หน้าเช็คเอาต์ใช้แสดงยอดเมื่อเลือก "รับเอง" · ไม่มี VAT
+            'pickup_unit_price' => $priced['store_unit_price'] ?? $unitPrice,
+            'pickup_line_total' => $priced['store_line_total'] ?? round($unitPrice * $quantity, 2),
             'track_stock' => $listing ? $listing->tracksStock() : true,
             'max_order_quantity' => $listing ? (int) $listing->max_order_quantity : 0,
             'is_valid' => $issue === null,

@@ -230,8 +230,9 @@
             @if($gpFree)
                 <div class="nvm-status"><svg class="nvm-ico"><use href="#nvm-i-gift"/></svg><span>ฟรี GP ช่วงเปิดตัว<small>ร้านได้รับเต็มราคาสินค้า</small></span></div>
             @else
-                <dl class="nvm-kv"><dt>อัตรา GP ตอนนี้</dt><dd>{{ rtrim(rtrim(number_format((float) $gpRate, 2), '0'), '.') }}% ของยอดสินค้า</dd></dl>
+                <dl class="nvm-kv"><dt>อัตรา GP ตอนนี้</dt><dd>{{ rtrim(rtrim(number_format((float) $gpRate, 2), '0'), '.') }}% บวกเพิ่มบนราคาร้าน (เฉพาะส่งไรเดอร์)</dd></dl>
             @endif
+            <p class="nvm-help">ร้านได้ราคาร้านเต็มทุกช่องทาง — ส่งไรเดอร์ระบบบวก GP บนราคาที่ลูกค้าเห็น · รับเองที่ร้านไม่มี GP · ตลาดสดไม่มี VAT</p>
             @if($gpDebt > 0)
                 <p class="nvm-note is-bad"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>มียอด GP ค้างชำระ ฿{{ $ui::money($gpDebt) }} (จากออเดอร์เก็บเงินปลายทาง) — ระบบหักจากรายได้ออเดอร์ถัดไปอัตโนมัติ</p>
             @endif
@@ -303,7 +304,7 @@
                     </span>
                     <span class="nvm-td-item__txt">
                         <b>{{ $listing->title }}</b>
-                        <span class="nvm-td-price nvm-num">฿{{ $ui::money($listing->price) }}</span>
+                        <span class="nvm-td-price nvm-num">฿{{ $ui::money($listing->store_price ?? $listing->price) }}</span>{{-- ราคาร้าน --}}
                         <span class="{{ $ui::novaChip($st['tone']) }}">{{ $st['label'] }}</span>
                     </span>
                 </a>

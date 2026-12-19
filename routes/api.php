@@ -909,6 +909,10 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             ->middleware('throttle:30,1,api-fm-seller-earnings')
             ->name('seller.earnings');
         Route::get('/seller/listing-form', [\App\Http\Controllers\Api\V1\FreshMarketSellerAppApiController::class, 'listingForm'])->name('seller.listing-form');
+        // ตัวช่วยตั้งราคา: ราคาร้าน → ลูกค้าจ่าย/ร้านได้จริงแต่ละช่องทาง (ไม่มี VAT)
+        Route::get('/seller/price-preview', [\App\Http\Controllers\Api\V1\FreshMarketSellerAppApiController::class, 'pricePreview'])
+            ->middleware('throttle:60,1,api-fm-seller-price-preview')
+            ->name('seller.price-preview');
     });
 
     // ===== 🛵 ไรเดอร์รอบ 2 (2026-10-04) — แยกไฟล์ต่อหัวข้อใน routes/api_v1/ =====

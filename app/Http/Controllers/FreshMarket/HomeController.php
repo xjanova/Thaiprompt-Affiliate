@@ -278,7 +278,8 @@ class HomeController extends Controller
             ->first();
 
         // ตัวเลือกสินค้า (ฟอร์มสั่งซื้อ/หยิบใส่ตะกร้า) — ราคาจริงคำนวณฝั่งเซิร์ฟเวอร์ตอนสั่ง
-        $optionGroups = app(\App\Services\FreshMarketOptionService::class)->groupsForApi($listing, true);
+        // ราคาตัวเลือกเป็นราคาออนไลน์ชุดเดียวกับราคาสินค้าที่แสดง (รับเองที่ร้านจ่ายราคาร้าน ถูกกว่าหรือเท่ากัน)
+        $optionGroups = app(\App\Services\FreshMarketOptionService::class)->groupsForApi($listing, true, true);
 
         // ค่าส่งโดยประมาณ (ตัวเลขชุดเดียวกับ DeliveryFeeCalculator) — ค่าจริงคำนวณที่ /taladsod/api/delivery-quote
         $deliveryBaseRate = (float) Setting::get('rider.base_fee', 30);
@@ -1404,7 +1405,10 @@ class HomeController extends Controller
             };
 
             DB::transaction(function () use ($listing, $validated, $syncGroups, $optionGroups, $request) {
-                $listing->update($validated);
+                // ราคาที่ร้านกรอก = ราคาร้าน → store_price แล้วซิงก์ราคาออนไลน์ (ราคาร้าน + GP)
+                // ออเดอร์ที่สั่งไปแล้วใช้ราคาที่ล็อกไว้บนรายการออเดอร์ ไม่เปลี่ยนตาม
+                $listing->update(FreshMarketService::normalizePriceUpdate($validated));
+                $this->marketService->syncListingPrice($listing);
 
                 if ($syncGroups) {
                     app(\App\Services\FreshMarketOptionService::class)->syncGroups($listing, $optionGroups, $request);
