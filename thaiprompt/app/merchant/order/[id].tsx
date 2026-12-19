@@ -62,6 +62,7 @@ import { IconTile, RiderBoostSheet, type RiderBoostChoice } from '@/components/m
 import { QrScannerSheet } from '@/components/handover/QrScannerSheet';
 import { looksLikePickupQr, normalizeSellerPickup, pickupLockMinutesLeft } from '@/utils/storePickup';
 import { RiderPickupQrCard } from '@/components/merchant/RiderPickupQrCard';
+import { PartyModerationPanel } from '@/components/moderation/PartyModerationPanel';
 import { VerifiedBadge, isVerifiedFlag } from '@/components/people/VerifiedBadge';
 import { TrainingBadgeSeal } from '@/components/badges/TrustSeals';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
@@ -775,6 +776,9 @@ export default function MerchantOrderDetailScreen() {
         <RiderPickupQrCard source="shop" orderId={order.id} jobStatus={rider.status} onPickedUp={() => load('silent')} />
       )}
 
+      {/* ---------- คะแนน + รายงาน/บล็อก ผู้ซื้อและไรเดอร์ของออเดอร์นี้ ---------- */}
+      <PartyModerationPanel source="shop" sourceId={order.id} refreshKey={`${order.status}:${rider?.status ?? ''}`} style={styles.block} />
+
       {/* ---------- ที่อยู่ลูกค้า ---------- */}
       {shipping && (
         <>
@@ -993,6 +997,7 @@ export default function MerchantOrderDetailScreen() {
         visible={boostSheet !== null}
         mode={boostSheet === 'boost' ? 'boost' : 'request'}
         options={detail.rider_boost}
+        orderId={order.id}
         busy={acting === 'request_rider' || acting === 'boost_rider'}
         onSubmit={submitBoost}
         onClose={() => setBoostSheet(null)}

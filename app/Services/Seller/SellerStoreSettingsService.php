@@ -5,6 +5,8 @@ namespace App\Services\Seller;
 use App\Models\AccountingActivityLog;
 use App\Models\User;
 use App\Models\VendorStore;
+use App\Services\DeliveryFeeCalculator;
+use App\Services\ShippingService;
 use App\Services\Shop\ShopPresenter;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -36,6 +38,7 @@ class SellerStoreSettingsService
         'facebook_url', 'line_oa_id', 'instagram_url', 'tiktok_url',
         'minimum_order_amount', 'shipping_fee', 'free_shipping_threshold',
         'weight_first_kg_fee', 'weight_extra_kg_fee',
+        'rider_max_distance_km',  // 🛵 ร้านส่งด้วยไรเดอร์ได้ไม่เกินกี่ กม. (2026-12-19)
         'enable_cod', 'enable_reviews',
         'rider_delivery_enabled', 'pickup_address', 'pickup_latitude', 'pickup_longitude',
         'store_pickup_enabled',  // 🏪 รับที่ร้าน
@@ -74,6 +77,8 @@ class SellerStoreSettingsService
             // ค่าส่งตามน้ำหนักของร้าน (ว่าง = ใช้อัตรามาตรฐานระบบ)
             'weight_first_kg_fee' => 'sometimes|nullable|numeric|min:0|max:100000',
             'weight_extra_kg_fee' => 'sometimes|nullable|numeric|min:0|max:100000',
+            // ร้านส่งด้วยไรเดอร์ได้ไม่เกินกี่ กม. (ว่าง = เพดานระบบ) — ตรวจเพดานระบบใน crossFieldErrors
+            'rider_max_distance_km' => 'sometimes|nullable|numeric|min:1|max:200',
             'enable_cod' => 'sometimes|boolean',
             'enable_reviews' => 'sometimes|boolean',
             'rider_delivery_enabled' => 'sometimes|boolean',
@@ -130,6 +135,9 @@ class SellerStoreSettingsService
             'weight_extra_kg_fee.numeric' => 'ค่าส่งกิโลถัดไปต้องเป็นตัวเลข',
             'weight_extra_kg_fee.min' => 'ค่าส่งกิโลถัดไปต้องไม่ติดลบ',
             'weight_extra_kg_fee.max' => 'ค่าส่งกิโลถัดไปสูงเกินไป',
+            'rider_max_distance_km.numeric' => 'ระยะส่งไกลสุดต้องเป็นตัวเลข',
+            'rider_max_distance_km.min' => 'ระยะส่งไกลสุดต้องอย่างน้อย 1 กม.',
+            'rider_max_distance_km.max' => 'ระยะส่งไกลสุดมากเกินไป',
             'pickup_latitude.required_with' => 'กรุณาปักหมุดจุดรับของให้ครบ',
             'pickup_longitude.required_with' => 'กรุณาปักหมุดจุดรับของให้ครบ',
             'pickup_latitude.between' => 'พิกัดจุดรับของไม่ถูกต้อง',
@@ -151,6 +159,28 @@ class SellerStoreSettingsService
             'store_banner.mimes' => 'แบนเนอร์ต้องเป็น JPG, PNG, WebP หรือ GIF',
             'store_banner.max' => 'แบนเนอร์ต้องไม่เกิน 4MB',
         ];
+    }
+
+    /**
+     * ระยะส่งไกลสุดที่ร้านตั้ง ต้องไม่เกินเพดานระบบ (rider.max_distance_km) — ว่าง/0 = ใช้เพดานระบบ
+     *
+     * @return string|null ข้อความผิดพลาด (null = ผ่าน)
+     */
+    public static function riderMaxDistanceError(mixed $value): ?string
+    {
+        if ($value === null || $value === '' || (is_numeric($value) && (float) $value == 0.0)) {
+            return null;
+        }
+        if (! is_numeric($value) || (float) $value < 1) {
+            return 'ระยะส่งไกลสุดต้องอย่างน้อย 1 กม.';
+        }
+
+        $system = app(DeliveryFeeCalculator::class)->maxDistanceKm();
+        if ((float) $value > $system) {
+            return 'ระยะส่งไกลสุดต้องไม่เกิน '.rtrim(rtrim(number_format($system, 1), '0'), '.').' กม. (เพดานของระบบ)';
+        }
+
+        return null;
     }
 
     /**
@@ -184,6 +214,16 @@ class SellerStoreSettingsService
             : (bool) $store->store_pickup_enabled;
         if ($pickupOn && (! is_numeric($lat) || ! is_numeric($lng))) {
             $errors['store_pickup_enabled'] = 'เปิดให้ลูกค้ามารับที่ร้านต้องปักหมุดจุดรับของก่อน';
+        }
+
+        // ค่าส่งที่คิดเงินต้องเริ่มที่ ฿10 (0/ว่าง = ไม่คิด/ใช้ค่ามาตรฐาน)
+        $errors += ShippingService::minimumFeeErrors($data, [
+            'shipping_fee' => 'ค่าส่งเริ่มต้น',
+            'weight_first_kg_fee' => 'ค่าส่งกิโลแรก',
+        ]);
+
+        if ($distanceError = self::riderMaxDistanceError($data['rider_max_distance_km'] ?? null)) {
+            $errors['rider_max_distance_km'] = $distanceError;
         }
 
         $firstKg = array_key_exists('weight_first_kg_fee', $data) ? $data['weight_first_kg_fee'] : $store->weight_first_kg_fee;
@@ -235,7 +275,7 @@ class SellerStoreSettingsService
                 $data[$amount] = $data[$amount] === null ? 0 : round((float) $data[$amount], 2);
             }
         }
-        foreach (['free_shipping_threshold', 'weight_first_kg_fee', 'weight_extra_kg_fee'] as $nullableAmount) {
+        foreach (['free_shipping_threshold', 'weight_first_kg_fee', 'weight_extra_kg_fee', 'rider_max_distance_km'] as $nullableAmount) {
             if (array_key_exists($nullableAmount, $data) && $data[$nullableAmount] !== null) {
                 $data[$nullableAmount] = round((float) $data[$nullableAmount], 2);
             }
@@ -352,6 +392,8 @@ class SellerStoreSettingsService
             'enable_cod' => (bool) $store->enable_cod,
             'enable_reviews' => (bool) $store->enable_reviews,
             'rider_delivery_enabled' => (bool) $store->rider_delivery_enabled,
+            'rider_max_distance_km' => $store->rider_max_distance_km !== null ? (float) $store->rider_max_distance_km : null,
+            'rider_max_distance_system_km' => app(DeliveryFeeCalculator::class)->maxDistanceKm(),
             'store_pickup_enabled' => (bool) $store->store_pickup_enabled,
             'pickup_address' => $store->pickup_address,
             'pickup_latitude' => $store->pickup_latitude !== null ? (float) $store->pickup_latitude : null,

@@ -118,7 +118,7 @@ class ProductController extends Controller
             'images.*' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
             // Shipping validation
             'shipping_method' => 'nullable|in:free,flat_rate,weight_based,store_default',
-            'shipping_fee' => 'nullable|numeric|min:0|max:'.self::MAX_SHIPPING_FEE,
+            'shipping_fee' => ['nullable', 'numeric', 'min:0', 'max:'.self::MAX_SHIPPING_FEE, ShippingService::minimumFeeRule('ค่าส่งชิ้นแรก')],
             'shipping_fee_additional' => 'nullable|numeric|min:0|max:'.self::MAX_SHIPPING_FEE,
             'shipping_weight_kg' => 'nullable|numeric|min:0|max:99999',
             'free_shipping_min_amount' => 'nullable|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
@@ -294,7 +294,7 @@ class ProductController extends Controller
             'images.*' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
             // Shipping validation
             'shipping_method' => 'nullable|in:free,flat_rate,weight_based,store_default',
-            'shipping_fee' => 'nullable|numeric|min:0|max:'.self::MAX_SHIPPING_FEE,
+            'shipping_fee' => ['nullable', 'numeric', 'min:0', 'max:'.self::MAX_SHIPPING_FEE, ShippingService::minimumFeeRule('ค่าส่งชิ้นแรก')],
             'shipping_fee_additional' => 'nullable|numeric|min:0|max:'.self::MAX_SHIPPING_FEE,
             'shipping_weight_kg' => 'nullable|numeric|min:0|max:99999',
             'free_shipping_min_amount' => 'nullable|numeric|min:0|max:'.SellerProductService::MAX_PRICE,

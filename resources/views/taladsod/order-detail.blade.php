@@ -216,6 +216,9 @@
                     </div>
                 </section>
 
+                {{-- ════════ 🎁 ทิปไรเดอร์ / ร้าน (2026-12-19) — แสดงเฉพาะเมื่อผู้ซื้อทิปได้จริง ════════ --}}
+                <x-gifts.tip-panel context-type="fresh_market_order" :context-id="$order->id" />
+
                 {{-- ════════ รีวิว ════════ --}}
                 @if($order->buyer_rating)
                     <section class="tp-card ts-stack">
@@ -377,6 +380,9 @@
             </form>
         </div>
     @endif
+
+    {{-- 🚩 คะแนน + รายงาน/บล็อก ร้านและไรเดอร์ของออเดอร์นี้ --}}
+    <x-moderation.source-parties source-type="fresh-market" :source-id="$order->id" class="mt-4" />
 </main>
 
 <x-theme-v4.public-footer />

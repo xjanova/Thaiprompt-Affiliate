@@ -76,6 +76,9 @@
         </div>
     </div>
 
+    {{-- 🎁 (2026-12-19) ทิป/สติ๊กเกอร์ที่ลูกค้าส่งให้ร้าน + ของขวัญจากไลฟ์สด (ของผู้ใช้ที่ล็อกอิน = เจ้าของร้าน) --}}
+    <x-gifts.received-card title="ทิปและของขวัญจากลูกค้า" />
+
     {{-- ── คำขวัญ TP-Affiliate (สลับอัตโนมัติ) ───────────────── --}}
     @if(!empty($slogans) && count($slogans) > 0)
     <div class="tp-card" x-data="sloganCarousel()" x-init="init()" style="padding:18px 20px;">

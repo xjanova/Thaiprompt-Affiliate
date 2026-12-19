@@ -315,6 +315,9 @@ Route::middleware(['kyc.verified', 'has.vendor.store'])->group(function () {
         // 🛒 (2026-09-25) ปุ่มร้าน: confirm | request_rider | ship | deliver | cancel (SellerOrderService เดียวกับแอป)
         Route::post('/{orderId}/action', [OrderManagementController::class, 'action'])
             ->whereNumber('orderId')->middleware('throttle:30,1,web-seller-order-action')->name('action');
+        // 🛵 (2026-12-19) ร้านเลือกไรเดอร์ตอนเรียก: ว่างใกล้ร้าน + คนโปรด (คะแนนดาว/งาน/ความน่าเชื่อถือ)
+        Route::get('/{orderId}/rider-candidates', [\App\Http\Controllers\Seller\StoreRiderController::class, 'candidates'])
+            ->whereNumber('orderId')->middleware('throttle:60,1')->name('rider-candidates');
         Route::get('/{id}/print', [OrderManagementController::class, 'print'])->name('print');
         // Order Tracking & Chat (V2)
         Route::get('/{orderId}/tracking-manage', [OrderManagementController::class, 'tracking'])->name('tracking');
@@ -322,6 +325,17 @@ Route::middleware(['kyc.verified', 'has.vendor.store'])->group(function () {
         Route::get('/{orderId}/messages', [OrderManagementController::class, 'getMessages'])->name('messages');
         Route::post('/{orderId}/messages', [OrderManagementController::class, 'sendMessage'])->name('messages.send');
         Route::post('/{orderId}/messages/read', [OrderManagementController::class, 'markMessagesRead'])->name('messages.read');
+    });
+
+    // ========================================
+    // 🛵 ไรเดอร์ของร้าน: คนโปรด + แบน (2026-12-19)
+    // ========================================
+    Route::prefix('riders')->name('riders.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Seller\StoreRiderController::class, 'index'])->name('index');
+        Route::post('/{riderId}/favorite', [\App\Http\Controllers\Seller\StoreRiderController::class, 'favorite'])
+            ->whereNumber('riderId')->middleware('throttle:30,1')->name('favorite');
+        Route::post('/{riderId}/ban', [\App\Http\Controllers\Seller\StoreRiderController::class, 'ban'])
+            ->whereNumber('riderId')->middleware('throttle:20,1')->name('ban');
     });
 
     // ========================================

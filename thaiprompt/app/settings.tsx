@@ -426,6 +426,14 @@ export default function SettingsScreen() {
         />
         {isAuthenticated && (
           <MenuRow
+            icon="shield"
+            title="รายชื่อที่บล็อก & รายงาน"
+            subtitle="ปลดบล็อก ดูคะแนนและรายงานที่คุณโดน"
+            onPress={() => router.push('/blocked-parties' as never)}
+          />
+        )}
+        {isAuthenticated && (
+          <MenuRow
             icon="globe"
             title="จัดการบนเว็บไซต์"
             subtitle="เปิดเว็บไซต์ เข้าสู่ระบบให้อัตโนมัติ"

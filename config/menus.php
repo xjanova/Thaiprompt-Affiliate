@@ -208,6 +208,7 @@ return [
                 ['label' => '🗺️ แผนที่ไรเดอร์', 'route' => 'admin.riders.map'],
                 ['label' => '📈 สถิติงาน', 'route' => 'admin.rider-jobs.statistics'],
                 ['label' => '⚙️ ตั้งค่าค่าส่ง', 'route' => 'admin.riders.settings', 'description' => 'ค่าส่ง ส่วนแบ่งไรเดอร์ การกระจายงาน COD GPS'],
+                ['label' => '🚩 รายงาน & แบน (ผู้ซื้อ/ร้าน/ไรเดอร์)', 'route' => 'admin.moderation.reports.index', 'description' => 'รายงานข้ามฝ่าย ตัดสิน ปลดคะแนน แบน และดูการบล็อกทั้งหมด'],
             ],
         ],
 
@@ -239,6 +240,8 @@ return [
                 ['label' => 'รายงานยอดขาย', 'route' => 'admin.ecommerce.reports', 'icon' => 'fas fa-chart-column'],
                 // 🎥 (2026-12-16) ไลฟ์สดขายของ — สวิตช์เปิด/ปิด, Cloudflare Stream, ค่าบริการส่งต่อ, สั่งจบไลฟ์
                 ['label' => 'ไลฟ์สดขายของ', 'route' => 'admin.live.index', 'icon' => 'fas fa-video', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-red-500 to-orange-500', 'description' => 'เปิด/ปิดระบบ · Cloudflare Stream · ค่าบริการส่งต่อ · ไลฟ์ที่กำลังออกอากาศ'],
+                // 🎁 (2026-12-19) ทิปไรเดอร์/ร้าน + ของขวัญไลฟ์สด — ค่าธรรมเนียม เพดาน แคตตาล็อกสติ๊กเกอร์ สมุดบัญชี
+                ['label' => 'ทิป & สติ๊กเกอร์ของขวัญ', 'route' => 'admin.gifts.index', 'icon' => 'fas fa-gift', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-pink-500 to-amber-500', 'description' => 'ค่าธรรมเนียม · เพดานต่อครั้ง/ต่อวัน · แคตตาล็อกสติ๊กเกอร์ · ประวัติการส่ง'],
                 ['label' => 'หมวดหมู่', 'route' => 'admin.ecommerce.categories.index', 'icon' => 'fas fa-tags'],
                 ['label' => 'รีวิวสินค้า', 'route' => 'admin.ecommerce.reviews.index', 'icon' => 'fas fa-star'],
                 // 🏪 (2026-09-25) GAP-12: ร้านค้า vendor / คำขอเปิดร้าน / ร้านแนะนำ / ตั้งค่าหน้าร้าน (เดิมเข้าได้แค่พิมพ์ URL)
@@ -507,6 +510,7 @@ return [
                 ['label' => 'ตั้งค่า 2FA', 'route' => 'admin.two-factor.settings', 'icon' => 'fas fa-key'],
                 ['label' => '---', 'route' => null], // Divider
                 ['label' => 'ป้องกันการละเมิด', 'route' => 'admin.anti-abuse.dashboard', 'icon' => 'fas fa-user-shield', 'description' => 'Anti-Abuse System'],
+                ['label' => 'รายงาน & แบน ข้ามฝ่าย', 'route' => 'admin.moderation.reports.index', 'icon' => 'fas fa-flag', 'description' => 'ผู้ซื้อ · ร้าน · ไรเดอร์ รายงาน/บล็อก/แบนกัน'],
             ],
         ],
 
@@ -768,6 +772,8 @@ return [
                 ['label' => '📋 รอจัดส่ง', 'route' => 'seller.orders.pending-shipping', 'description' => 'คำสั่งซื้อที่รอกรอกเลขพัสดุ'],
                 ['label' => '🚚 จัดส่งแล้ว', 'route' => 'seller.orders.shipped', 'description' => 'คำสั่งซื้อที่จัดส่งแล้ว'],
                 ['label' => '✅ สำเร็จ', 'route' => 'seller.orders.delivered', 'description' => 'คำสั่งซื้อที่ส่งถึงแล้ว'],
+                // 🛵 (2026-12-19) ไรเดอร์คนโปรด + ไรเดอร์ที่แบน (เลือกไรเดอร์ได้ตอนกดเรียก)
+                ['label' => '🛵 ไรเดอร์ของร้าน', 'route' => 'seller.riders.index', 'description' => 'ไรเดอร์คนโปรดและไรเดอร์ที่แบน'],
             ],
         ],
 
@@ -1138,6 +1144,16 @@ return [
             'icon' => '🏍️',
             'route' => 'user.rider.dashboard',
             'order' => 7.5,
+            'permissions' => [],
+        ],
+
+        // 🚩 (2026-12-19) รายชื่อที่บล็อก + รายงานที่ส่ง/ที่โดน (ผู้ซื้อ · ร้าน · ไรเดอร์)
+        [
+            'id' => 'moderation',
+            'label' => 'บล็อก & รายงาน',
+            'icon' => '🚩',
+            'route' => 'user.moderation.index',
+            'order' => 7.55,
             'permissions' => [],
         ],
 

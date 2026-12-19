@@ -190,6 +190,11 @@
         </section>
     </div>
 
+    {{-- 🚩 คะแนน + รายงาน/บล็อก ผู้ซื้อและร้านของงานนี้ (เฉพาะงานของฉัน) --}}
+    @if($isMine)
+        <x-moderation.source-parties source-type="rider-job" :source-id="$job->id" />
+    @endif
+
     {{-- ── เงินของงานนี้ ───────────────────────────────────────── --}}
     <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-fee-h">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Fees</small><h2 id="nvm-rd-fee-h">ค่าส่งและรายได้</h2></div></div>

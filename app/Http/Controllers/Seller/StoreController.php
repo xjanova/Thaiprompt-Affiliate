@@ -71,6 +71,8 @@ class StoreController extends Controller
             // 🚚 (2026-12-19) ร้านตั้งค่าส่งตามน้ำหนักเอง: กิโลแรก + กิโลถัดไป (ว่าง = ใช้อัตรามาตรฐานระบบ)
             'weight_first_kg_fee' => 'nullable|numeric|min:0|max:100000',
             'weight_extra_kg_fee' => 'nullable|numeric|min:0|max:100000',
+            // 🛵 (2026-12-19) ร้านส่งด้วยไรเดอร์ได้ไม่เกินกี่ กม. (ว่าง = เพดานระบบ)
+            'rider_max_distance_km' => 'nullable|numeric|min:0|max:200',
             // 🛵 (2026-09-25) ส่งด้วยไรเดอร์ของแพลตฟอร์ม: ต้องปักหมุดจุดรับของก่อนเปิด
             'rider_delivery_enabled' => 'nullable|boolean',
             'pickup_address' => 'nullable|string|max:500',
@@ -95,7 +97,24 @@ class StoreController extends Controller
             'weight_extra_kg_fee.numeric' => 'ค่าส่งกิโลถัดไปต้องเป็นตัวเลข',
             'weight_extra_kg_fee.min' => 'ค่าส่งกิโลถัดไปต้องไม่ติดลบ',
             'weight_extra_kg_fee.max' => 'ค่าส่งกิโลถัดไปสูงเกินไป',
+            'rider_max_distance_km.numeric' => 'ระยะส่งไกลสุดต้องเป็นตัวเลข',
+            'rider_max_distance_km.max' => 'ระยะส่งไกลสุดมากเกินไป',
         ]);
+
+        // ค่าส่งที่คิดเงินต้องเริ่มที่ ฿10 + ระยะส่งไกลสุดไม่เกินเพดานระบบ (กติกาเดียวกับแอป)
+        $feeErrors = \App\Services\ShippingService::minimumFeeErrors($request->only(['shipping_fee', 'weight_first_kg_fee']), [
+            'shipping_fee' => 'ค่าส่งเริ่มต้น',
+            'weight_first_kg_fee' => 'ค่าส่งกิโลแรก',
+        ]);
+        if ($distanceError = \App\Services\Seller\SellerStoreSettingsService::riderMaxDistanceError($request->input('rider_max_distance_km'))) {
+            $feeErrors['rider_max_distance_km'] = $distanceError;
+        }
+        if ($feeErrors !== []) {
+            return back()->withInput()->withErrors($feeErrors);
+        }
+        $validated['rider_max_distance_km'] = is_numeric($request->input('rider_max_distance_km')) && (float) $request->input('rider_max_distance_km') > 0
+            ? round((float) $request->input('rider_max_distance_km'), 2)
+            : null;
 
         // ตั้งค่ากิโลถัดไปแต่ไม่ตั้งกิโลแรก = ยังไม่ได้เปิดอัตราของร้าน → ให้กรอกกิโลแรกก่อน
         if (! is_numeric($request->input('weight_first_kg_fee')) && is_numeric($request->input('weight_extra_kg_fee'))) {

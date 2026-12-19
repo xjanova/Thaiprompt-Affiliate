@@ -155,8 +155,6 @@ class DatabaseSeeder extends Seeder
             LabelTemplateSeeder::class,         // 🆕 เทมเพลตฉลากเริ่มต้น (ป้ายราคา, ฉลากจัดส่ง, Food Passport, ฉลากเปล่า)
             PosLabelTemplateSeeder::class,      // 🆕 POS Label Templates (Product Label, Shipping Label for POS)
 
-
-
             // 20. Mobile App System
             MobileBannerSeeder::class,          // 📱 Mobile App Banners (3 ตัวอย่าง: Welcome, Promo, News)
 
@@ -174,6 +172,9 @@ class DatabaseSeeder extends Seeder
 
             // 24. 🎓 ห้องเรียน (2026-10-13) — คอร์สผู้ขาย/ไรเดอร์/ผู้ซื้อ + คลังข้อสอบ (idempotent ไม่ทับที่แอดมินแก้)
             ClassroomSeeder::class,
+
+            // 25. 🎁 สติ๊กเกอร์ของขวัญ (2026-12-19) — ทิปไรเดอร์/ร้าน + ของขวัญไลฟ์สด (idempotent)
+            GiftItemSeeder::class,
         ]);
 
         $this->command->info('');

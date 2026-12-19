@@ -259,6 +259,11 @@ class ShopCheckoutService
 
         foreach ($groups as $group) {
             $groupStore = $storesById->get($group['store_id'] ?? null);
+            // 🚩 (2026-12-19) ผู้ซื้อ/ร้านถูกแบนบทบาท หรือบล็อกกันอยู่ → สั่งไม่ได้
+            if ($groupStore && ($partyReason = app(\App\Services\Moderation\PartyModerationService::class)->orderBlockReason((int) $user->id, (int) $groupStore->user_id))) {
+                throw ShopException::make('PARTY_BLOCKED', "ร้าน {$group['store_name']}: {$partyReason}", 403, ['store_id' => $group['store_id']]);
+            }
+
             if ($groupStore && ($reason = $groupStore->orderBlockReason())) {
                 throw ShopException::make(
                     ShopException::STORE_CLOSED,

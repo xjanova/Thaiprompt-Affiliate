@@ -1658,6 +1658,17 @@ Route::prefix('live')->name('live.')->group(function () {
 });
 
 // =====================================================
+// 🎁 ทิป & สติ๊กเกอร์ของขวัญ (2026-12-19) — ค่าตั้ง · แคตตาล็อก · สมุดบัญชีการส่ง
+// =====================================================
+Route::prefix('gifts')->name('gifts.')->controller(\App\Http\Controllers\Admin\GiftAdminController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::post('/settings', 'updateSettings')->name('settings.update');
+    Route::post('/items', 'storeItem')->name('items.store');
+    Route::put('/items/{item}', 'updateItem')->whereNumber('item')->name('items.update');
+    Route::delete('/items/{item}', 'destroyItem')->whereNumber('item')->name('items.destroy');
+});
+
+// =====================================================
 // Deprecated: App Management (เก่า - ไม่ใช้แล้ว)
 // แอพเป็น Standalone - การตั้งค่าอยู่ในแอพโดยตรง
 // =====================================================
@@ -1900,6 +1911,21 @@ Route::prefix('service-bookings')->name('service-bookings.')->group(function () 
     Route::post('/{serviceBooking}/assign-provider', [ServiceBookingController::class, 'assignProvider'])->name('assign-provider');
     Route::post('/{serviceBooking}/cancel', [ServiceBookingController::class, 'cancel'])->name('cancel');
     Route::post('/{serviceBooking}/update-status', [ServiceBookingController::class, 'updateStatus'])->name('update-status');
+});
+
+// ============================================
+// 🚩 (2026-12-19) รายงาน / บล็อก / แบน ข้ามฝ่าย (ผู้ซื้อ · ร้าน · ไรเดอร์)
+// ============================================
+Route::prefix('moderation')->name('moderation.')->controller(\App\Http\Controllers\Admin\PartyModerationController::class)->group(function () {
+    Route::get('/reports', 'reports')->name('reports.index');
+    Route::get('/reports/{report}', 'showReport')->whereNumber('report')->name('reports.show');
+    Route::post('/reports/{report}/resolve', 'resolve')->whereNumber('report')->name('reports.resolve');
+    Route::get('/bans', 'bans')->name('bans.index');
+    Route::post('/bans', 'ban')->name('bans.store');
+    Route::post('/bans/lift', 'unban')->name('bans.lift');
+    Route::get('/blocks', 'blocks')->name('blocks.index');
+    Route::delete('/blocks/{block}', 'destroyBlock')->whereNumber('block')->name('blocks.destroy');
+    Route::get('/parties/{role}/{user}', 'party')->where('role', 'buyer|store|rider')->whereNumber('user')->name('party');
 });
 
 // ============================================
