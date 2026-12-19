@@ -70,7 +70,11 @@
         $pcRibbonWarm = ($product->shipping_speed ?? '') === 'slow';
     } elseif ($pcModel && ! $product->is_virtual) {
         $pcShipMethod = $product->shipping_method ?? 'store_default';
-        if ($pcShipMethod === 'free' || ($pcShipMethod === 'store_default' && $pcPrice >= \App\Services\ShippingService::DEFAULT_FREE_SHIPPING_THRESHOLD)) {
+        // เกณฑ์ส่งฟรีของร้าน (ใช้เฉพาะเมื่อโหลดร้านมาแล้ว — ไม่ยิง query เพิ่มต่อการ์ด) ไม่งั้นใช้ค่ามาตรฐานระบบ
+        $pcFreeThreshold = \App\Services\ShippingService::storeFreeThreshold(
+            $product->relationLoaded('store') ? $product->store : null
+        );
+        if ($pcShipMethod === 'free' || ($pcShipMethod === 'store_default' && $pcPrice >= $pcFreeThreshold)) {
             $pcRibbon = 'ส่งฟรี';
         } elseif ($pcShipMethod === 'flat_rate' && (float) ($product->shipping_fee ?? 0) > 0) {
             $pcRibbon = 'ค่าส่ง ฿'.number_format((float) $product->shipping_fee, 0);

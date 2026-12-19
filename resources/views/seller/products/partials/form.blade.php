@@ -4,12 +4,15 @@
  |
  | ช่องที่ส่งไปคอนโทรลเลอร์ (ชื่อเดิมทั้งหมด): name, short_description, description, price, compare_at_price,
  | cost_price, pv_value (เฉพาะเมื่อเปิดระบบค่าแนะนำ), customer_cashback, cashback_percentage (ซ่อน — คงค่าเดิม),
- | sku, stock_quantity, track_inventory, shipping_method, shipping_fee, free_shipping_min_amount,
+ | sku, stock_quantity, track_inventory, shipping_method, shipping_fee, shipping_fee_additional, free_shipping_min_amount,
  | shipping_weight_kg, free_shipping_min_amount_weight, main_image, images[], deleted_images (แก้ไข),
  | original_stock_quantity (แก้ไข — สต็อกตอนเปิดฟอร์ม),
  | category_id, brand, weight, dimensions
  |
  | ตัวคำนวณรายได้ด้านขวาเรียก POST seller.pricing.quote (PricingEngine ชุดเดียวกับตอนแบ่งเงินจริง)
+ |   + shipping{...} → ราคาหน้าร้าน = ราคาออนไลน์ + ค่าส่ง (ShippingService ชุดเดียวกับตะกร้า) + VAT ผู้ซื้อถ้าเปิด
+ | category_id มาจากตัวเลือก 2 ขั้น (หมวดหลัก → ประเภทย่อย) ผ่าน hidden input
+ | ตัวแปรเพิ่ม: $storeShipping (ค่าส่งของร้านจาก ProductController::pricingContext)
  --}}
 @php
     $isEdit = $product !== null;
@@ -22,6 +25,38 @@
         : collect();
     $ui = \App\Support\Seller\SellerUi::class;
 
+    // ต้นไม้หมวดหมู่ 2 ชั้น (หมวดหลัก → ประเภทย่อย) — หมวดที่ลึกกว่านั้นนับเป็นประเภทย่อยของหมวดหลักบนสุด
+    $catById = $categories->keyBy('id');
+    $catRootOf = function ($cat) use ($catById) {
+        $guard = 0;
+        while ($cat->parent_id && $catById->has($cat->parent_id) && $guard++ < 10) {
+            $cat = $catById->get($cat->parent_id);
+        }
+
+        return $cat;
+    };
+    $catSort = fn ($c) => sprintf('%06d-%s', (int) ($c->sort_order ?? 0), $c->name);
+    $catTree = $categories
+        ->filter(fn ($c) => ! $c->parent_id || ! $catById->has($c->parent_id))
+        ->sortBy($catSort)
+        ->map(fn ($root) => [
+            'id' => (int) $root->id,
+            'name' => (string) $root->name,
+            'children' => $categories
+                ->filter(fn ($c) => (int) $c->id !== (int) $root->id && (int) $catRootOf($c)->id === (int) $root->id)
+                ->sortBy($catSort)
+                ->map(fn ($c) => ['id' => (int) $c->id, 'name' => (string) $c->name])
+                ->values(),
+        ])
+        ->values();
+    $catSelected = (string) old('category_id', $isEdit ? $product->category_id : '');
+    $catMain = '';
+    $catSub = '';
+    if ($catSelected !== '' && $catById->has((int) $catSelected)) {
+        $catMain = (string) $catRootOf($catById->get((int) $catSelected))->id;
+        $catSub = $catSelected !== $catMain || $catTree->firstWhere('id', (int) $catMain)['children']->isNotEmpty() ? $catSelected : '';
+    }
+
     $formConfig = [
         'quoteUrl' => route('seller.pricing.quote'),
         'productId' => $isEdit ? (int) $product->id : null,
@@ -31,6 +66,15 @@
         'mlmEnabled' => (bool) ($mlmEnabled ?? false),
         'sku' => (string) old('sku', $isEdit ? $product->sku : ''),
         'shippingMethod' => (string) old('shipping_method', $isEdit ? ($product->shipping_method ?? 'store_default') : 'store_default'),
+        'shipFee' => (string) old('shipping_fee', $isEdit ? $product->shipping_fee : 50),
+        'shipAdditional' => (string) old('shipping_fee_additional', $isEdit ? $product->shipping_fee_additional : ''),
+        'shipFreeMin' => (string) old('free_shipping_min_amount', $isEdit ? $product->free_shipping_min_amount : ''),
+        'shipFreeMinWeight' => (string) old('free_shipping_min_amount_weight', $isEdit ? $product->free_shipping_min_amount : ''),
+        'shipWeightKg' => (string) old('shipping_weight_kg', $isEdit ? $product->shipping_weight_kg : ''),
+        'weightGrams' => (string) old('weight', $isEdit ? $product->weight : ''),
+        'catTree' => $catTree,
+        'catMain' => $catMain,
+        'catSub' => $catSub,
         'mainImage' => $mainImageUrl,
         'gallery' => $galleryImages,
     ];
@@ -186,16 +230,22 @@
                 </label>
             </div>
 
-            {{-- 4) การจัดส่ง --}}
+            {{-- 4) การจัดส่ง (ร้านกำหนดเอง) — ราคาหน้าร้านรวมค่าส่งดูได้สดที่แผงด้านขวา --}}
+            @php($ss = $storeShipping ?? [])
             <div class="tp-card" style="padding:20px;">
-                <div class="sv4-h2">🚚 การจัดส่ง</div>
-                <div class="sv4-sub">ตั้งค่าส่งเฉพาะสินค้าชิ้นนี้ (ส่งด้วยไรเดอร์ตั้งที่หน้าตั้งค่าร้าน)</div>
+                <div class="sv4-row" style="flex-wrap:wrap;">
+                    <div>
+                        <div class="sv4-h2">🚚 การจัดส่ง</div>
+                        <div class="sv4-sub">ตั้งค่าส่งพัสดุของสินค้าชิ้นนี้เอง — ดูราคาที่ลูกค้าจ่ายรวมค่าส่งที่แผงด้านขวา</div>
+                    </div>
+                    <a href="{{ route('seller.store.settings') }}#sales" class="tp-btn tp-btn-sm">⚙️ ค่าส่งของร้าน</a>
+                </div>
                 <div style="margin-top:14px;">
                     <label for="shipping_method" class="sv4-label">วิธีคิดค่าจัดส่ง</label>
                     <select name="shipping_method" id="shipping_method" class="tp-input" x-model="shippingMethod">
-                        <option value="store_default">ใช้ค่าเริ่มต้นของร้าน</option>
-                        <option value="free">ส่งฟรี</option>
-                        <option value="flat_rate">ค่าส่งเหมาต่อชิ้น</option>
+                        <option value="store_default">ใช้ค่าส่งของร้าน (ต่อออเดอร์)</option>
+                        <option value="free">ส่งฟรี (ร้านออกค่าส่งเอง)</option>
+                        <option value="flat_rate">ตั้งค่าส่งเอง: ชิ้นแรก + ชิ้นถัดไป</option>
                         <option value="weight_based">คิดตามน้ำหนัก</option>
                     </select>
                     @error('shipping_method')<div class="sv4-err">{{ $message }}</div>@enderror
@@ -203,44 +253,63 @@
 
                 <div class="sv4-grid" style="margin-top:14px;" x-show="shippingMethod === 'flat_rate'" x-cloak>
                     <div>
-                        <label for="shipping_fee" class="sv4-label">ค่าส่งต่อชิ้น (บาท)</label>
-                        <input type="number" name="shipping_fee" id="shipping_fee" min="0" max="{{ \App\Http\Controllers\Seller\ProductController::MAX_SHIPPING_FEE }}" step="0.01"
-                               class="tp-input tp-num" :disabled="shippingMethod !== 'flat_rate'"
-                               value="{{ old('shipping_fee', $isEdit ? $product->shipping_fee : 50) }}">
-                        <div class="sv4-hint">สูงสุด ฿{{ number_format(\App\Http\Controllers\Seller\ProductController::MAX_SHIPPING_FEE) }} ต่อชิ้น</div>
+                        <label for="shipping_fee" class="sv4-label">ค่าส่งชิ้นแรก (บาท)</label>
+                        <input type="number" name="shipping_fee" id="shipping_fee" min="0" max="{{ \App\Http\Controllers\Seller\ProductController::MAX_SHIPPING_FEE }}" step="0.01" inputmode="decimal"
+                               class="tp-input tp-num" :disabled="shippingMethod !== 'flat_rate'" x-model="shipFee">
+                        <div class="sv4-hint">สูงสุด ฿{{ number_format(\App\Http\Controllers\Seller\ProductController::MAX_SHIPPING_FEE) }}</div>
                         @error('shipping_fee')<div class="sv4-err">{{ $message }}</div>@enderror
                     </div>
                     <div>
+                        <label for="shipping_fee_additional" class="sv4-label">ชิ้นถัดไปชิ้นละ (บาท)</label>
+                        <input type="number" name="shipping_fee_additional" id="shipping_fee_additional" min="0" max="{{ \App\Http\Controllers\Seller\ProductController::MAX_SHIPPING_FEE }}" step="0.01" inputmode="decimal"
+                               class="tp-input tp-num" :disabled="shippingMethod !== 'flat_rate'" x-model="shipAdditional" placeholder="ว่าง = คิดครั้งเดียว">
+                        <div class="sv4-hint">ว่าง/0 = ซื้อกี่ชิ้นก็จ่ายค่าส่งชิ้นแรกครั้งเดียว</div>
+                        @error('shipping_fee_additional')<div class="sv4-err">{{ $message }}</div>@enderror
+                    </div>
+                    <div>
                         <label for="free_shipping_min_amount" class="sv4-label">ส่งฟรีเมื่อซื้อครบ (บาท)</label>
-                        <input type="number" name="free_shipping_min_amount" id="free_shipping_min_amount" min="0" step="0.01"
-                               class="tp-input tp-num" :disabled="shippingMethod !== 'flat_rate'"
-                               value="{{ old('free_shipping_min_amount', $isEdit ? $product->free_shipping_min_amount : '') }}" placeholder="ว่าง = ไม่มี">
+                        <input type="number" name="free_shipping_min_amount" id="free_shipping_min_amount" min="0" step="0.01" inputmode="decimal"
+                               class="tp-input tp-num" :disabled="shippingMethod !== 'flat_rate'" x-model="shipFreeMin" placeholder="ว่าง = ไม่มี">
+                        @error('free_shipping_min_amount')<div class="sv4-err">{{ $message }}</div>@enderror
                     </div>
                 </div>
 
                 <div class="sv4-grid" style="margin-top:14px;" x-show="shippingMethod === 'weight_based'" x-cloak>
                     <div>
-                        <label for="shipping_weight_kg" class="sv4-label">น้ำหนักจัดส่ง (กก.)</label>
-                        <input type="number" name="shipping_weight_kg" id="shipping_weight_kg" min="0" step="0.001"
-                               class="tp-input tp-num" :disabled="shippingMethod !== 'weight_based'"
-                               value="{{ old('shipping_weight_kg', $isEdit ? $product->shipping_weight_kg : '') }}" placeholder="เช่น 0.5">
-                        <div class="sv4-hint">น้ำหนักรวมบรรจุภัณฑ์</div>
+                        <label for="shipping_weight_kg" class="sv4-label">น้ำหนักจัดส่งต่อชิ้น (กก.)</label>
+                        <input type="number" name="shipping_weight_kg" id="shipping_weight_kg" min="0" step="0.001" inputmode="decimal"
+                               class="tp-input tp-num" :disabled="shippingMethod !== 'weight_based'" x-model="shipWeightKg" placeholder="เช่น 0.5">
+                        <div class="sv4-hint">รวมบรรจุภัณฑ์ · ว่าง = ใช้ช่อง "น้ำหนัก (กรัม)" ด้านล่าง</div>
                         @error('shipping_weight_kg')<div class="sv4-err">{{ $message }}</div>@enderror
                     </div>
                     <div>
                         <label for="free_shipping_min_amount_weight" class="sv4-label">ส่งฟรีเมื่อซื้อครบ (บาท)</label>
-                        <input type="number" name="free_shipping_min_amount_weight" id="free_shipping_min_amount_weight" min="0" step="0.01"
-                               class="tp-input tp-num" :disabled="shippingMethod !== 'weight_based'"
-                               value="{{ old('free_shipping_min_amount_weight', $isEdit ? $product->free_shipping_min_amount : '') }}" placeholder="ว่าง = ไม่มี">
+                        <input type="number" name="free_shipping_min_amount_weight" id="free_shipping_min_amount_weight" min="0" step="0.01" inputmode="decimal"
+                               class="tp-input tp-num" :disabled="shippingMethod !== 'weight_based'" x-model="shipFreeMinWeight" placeholder="ว่าง = ไม่มี">
+                        @error('free_shipping_min_amount_weight')<div class="sv4-err">{{ $message }}</div>@enderror
                     </div>
                 </div>
 
                 <div class="sv4-note" style="margin-top:14px; --c:var(--accent1);">
-                    <span x-show="shippingMethod === 'store_default'">ใช้ค่าส่งและเกณฑ์ส่งฟรีที่ตั้งไว้ในหน้าตั้งค่าร้าน</span>
-                    <span x-show="shippingMethod === 'free'" x-cloak>ลูกค้าไม่ต้องจ่ายค่าส่งสำหรับสินค้าชิ้นนี้ (ร้านรับภาระค่าส่งเอง)</span>
-                    <span x-show="shippingMethod === 'flat_rate'" x-cloak>คิดค่าส่งคงที่ต่อชิ้น ไม่ขึ้นกับน้ำหนัก</span>
-                    <span x-show="shippingMethod === 'weight_based'" x-cloak>ระบบคำนวณค่าส่งจากน้ำหนักตามอัตรามาตรฐานของระบบ</span>
+                    <span x-show="shippingMethod === 'store_default'">
+                        ค่าส่งของร้าน ฿{{ number_format((float) ($ss['flat_fee'] ?? 50)) }} ต่อออเดอร์{{ ($ss['flat_fee_is_custom'] ?? false) ? '' : ' (ค่ามาตรฐานระบบ)' }}
+                        · ส่งฟรีเมื่อซื้อจากร้านครบ ฿{{ number_format((float) ($ss['free_threshold'] ?? 500)) }}{{ ($ss['free_threshold_is_custom'] ?? false) ? '' : ' (ค่ามาตรฐานระบบ)' }}
+                        · <a href="{{ route('seller.store.settings') }}#sales" class="sv4-link">แก้ค่าส่งของร้าน</a>
+                    </span>
+                    <span x-show="shippingMethod === 'free'" x-cloak>ลูกค้าไม่ต้องจ่ายค่าส่ง ร้านออกค่าขนส่งเอง — ควรรวมค่าส่งไว้ในราคาสินค้า</span>
+                    <span x-show="shippingMethod === 'flat_rate'" x-cloak>ตัวอย่าง: ชิ้นแรก ฿40 ชิ้นถัดไป ฿10 → ซื้อ 3 ชิ้นจ่ายค่าส่ง ฿60</span>
+                    <span x-show="shippingMethod === 'weight_based'" x-cloak>
+                        @if($ss['weight_custom'] ?? false)
+                            อัตราของร้าน: กิโลแรก ฿{{ number_format((float) $ss['weight_first_kg_fee'], 2) }} · กิโลถัดไปกิโลละ ฿{{ number_format((float) ($ss['weight_extra_kg_fee'] ?? 0), 2) }} (เศษกิโลปัดขึ้น)
+                        @else
+                            ร้านยังไม่ได้ตั้งอัตราตามน้ำหนัก ระบบใช้อัตรามาตรฐานไปก่อน
+                        @endif
+                        · <a href="{{ route('seller.store.settings') }}#sales" class="sv4-link">ตั้งอัตราของร้าน</a>
+                    </span>
                 </div>
+                @if($ss['rider_enabled'] ?? false)
+                    <div class="sv4-hint" style="margin-top:8px;">🛵 ถ้าลูกค้าเลือกส่งด้วยไรเดอร์ ค่าส่งคิดตามระยะทางจริง แทนค่าส่งพัสดุด้านบน</div>
+                @endif
             </div>
 
             {{-- 5) รูปภาพ --}}
@@ -302,14 +371,30 @@
             <div class="tp-card" style="padding:20px;">
                 <div class="sv4-h2">🏷️ หมวดหมู่และรายละเอียด</div>
                 <div class="sv4-grid" style="margin-top:14px;">
-                    <div>
-                        <label for="category_id" class="sv4-label">หมวดหมู่ <span class="req">*</span></label>
-                        <select name="category_id" id="category_id" required class="tp-input">
-                            <option value="">— เลือกหมวดหมู่ —</option>
-                            @foreach($categories as $category)
-                                <option value="{{ $category->id }}" @selected((string) old('category_id', $isEdit ? $product->category_id : '') === (string) $category->id)>{{ $category->name }}</option>
-                            @endforeach
-                        </select>
+                    {{-- หมวดหมู่ 2 ขั้น: เลือกว่าจะขายอะไร (หมวดหลัก) ก่อน แล้วค่อยเลือกประเภทย่อย → ตัวเลือกสั้นลง --}}
+                    <div style="grid-column:1 / -1;">
+                        <input type="hidden" name="category_id" :value="categoryId">
+                        <div class="sv4-grid">
+                            <div>
+                                <label for="category_main" class="sv4-label">ขายสินค้าประเภทไหน (หมวดหลัก) <span class="req">*</span></label>
+                                <select id="category_main" required class="tp-input" x-model="catMain" @change="catSub = ''">
+                                    <option value="">— เลือกหมวดหลัก —</option>
+                                    <template x-for="root in catTree" :key="root.id">
+                                        <option :value="String(root.id)" x-text="root.name" :selected="String(root.id) === catMain"></option>
+                                    </template>
+                                </select>
+                            </div>
+                            <div x-show="subOptions.length > 0" x-cloak>
+                                <label for="category_sub" class="sv4-label">ประเภทย่อย <span class="req">*</span></label>
+                                <select id="category_sub" class="tp-input" x-model="catSub" :required="subOptions.length > 0">
+                                    <option value="">— เลือกประเภทย่อย —</option>
+                                    <template x-for="child in subOptions" :key="child.id">
+                                        <option :value="String(child.id)" x-text="child.name" :selected="String(child.id) === catSub"></option>
+                                    </template>
+                                    <option :value="catMain" :selected="catSub === catMain">อื่นๆ ในหมวดนี้</option>
+                                </select>
+                            </div>
+                        </div>
                         @error('category_id')<div class="sv4-err">{{ $message }}</div>@enderror
                     </div>
                     <div>
@@ -321,7 +406,7 @@
                     <div>
                         <label for="weight" class="sv4-label">น้ำหนัก (กรัม)</label>
                         <input type="number" name="weight" id="weight" min="0" step="0.01" class="tp-input tp-num"
-                               value="{{ old('weight', $isEdit ? $product->weight : '') }}" placeholder="0">
+                               x-model="weightGrams" placeholder="0">
                         @error('weight')<div class="sv4-err">{{ $message }}</div>@enderror
                     </div>
                     <div>
@@ -343,7 +428,50 @@
         </div>
 
         {{-- ── แผงรายได้สด (PricingEngine) ──────────────────── --}}
-        <aside style="flex:1 1 300px; min-width:0; position:sticky; top:84px;">
+        <aside style="flex:1 1 300px; min-width:0; position:sticky; top:84px; display:flex; flex-direction:column; gap:14px;">
+            {{-- ราคาหน้าร้าน: สิ่งที่ลูกค้าเห็นและจ่ายจริง (ราคาสินค้า + ค่าส่งพัสดุ ตามสูตรตะกร้าจริง) --}}
+            <div class="tp-card" style="padding:20px;">
+                <div class="sv4-row">
+                    <div class="sv4-h2">🏪 ราคาหน้าร้าน</div>
+                    <span class="sv4-pill tp-pill-soft" x-show="sf" x-text="sf ? sf.label_th : ''"></span>
+                </div>
+                <div class="sv4-sub">ราคาที่ลูกค้าเห็นและจ่ายจริงรวมค่าส่งพัสดุ</div>
+
+                <template x-if="!sf">
+                    <div class="sv4-well" style="margin-top:14px; font-size:12.5px; color:var(--ink2); text-align:center;">กรอกราคาขายเพื่อดูราคาหน้าร้าน</div>
+                </template>
+                <template x-if="sf">
+                    <div style="margin-top:14px;">
+                        <div class="sv4-kv"><span>ราคาสินค้าที่ลูกค้าเห็น (รวม GP แล้ว)</span><span class="tp-num" x-text="money(sf.price)"></span></div>
+                        <div class="sv4-kv">
+                            <span>ค่าส่ง (ซื้อ 1 ชิ้น)</span>
+                            <span class="tp-num" :style="sf.fee_one > 0 ? '' : 'color:{{ $ui::OK }}; font-weight:800;'" x-text="sf.fee_one > 0 ? '+' + money(sf.fee_one) : 'ส่งฟรี'"></span>
+                        </div>
+                        <template x-if="sf.vat_one > 0">
+                            <div class="sv4-kv"><span x-text="'VAT ' + Number(sf.buyer_vat_rate) + '% (ลูกค้าจ่ายเพิ่ม)'"></span><span class="tp-num" x-text="'+' + money(sf.vat_one)"></span></div>
+                        </template>
+                        <div class="sv4-well" style="margin-top:10px; text-align:center;">
+                            <div style="font-size:11.5px; color:var(--ink2);">ลูกค้าจ่ายรวม (1 ชิ้น)</div>
+                            <div class="tp-num" style="font-size:28px; font-weight:800;" x-text="money(sf.buyer_total_one)"></div>
+                            <div style="font-size:12px; margin-top:2px;">
+                                ซื้อ 2 ชิ้น: ค่าส่ง <b class="tp-num" x-text="sf.fee_two > 0 ? money(sf.fee_two) : 'ฟรี'"></b>
+                                · รวม <b class="tp-num" x-text="money(sf.buyer_total_two)"></b>
+                            </div>
+                        </div>
+                        <div class="sv4-hint" style="margin-top:8px;" x-text="sf.note_th"></div>
+                        <template x-if="sf.free_min">
+                            <div class="sv4-hint" style="margin-top:4px;">🎁 ส่งฟรีเมื่อซื้อครบ <b class="tp-num" x-text="money(sf.free_min)"></b></div>
+                        </template>
+                        <div class="sv4-note" style="margin-top:10px; --c:var(--accent1);" x-show="sf.fee_one > 0">
+                            ค่าส่งที่ลูกค้าจ่ายเข้าร้านเต็มจำนวน (ไม่หัก GP) → ร้านได้รวม <b class="tp-num" x-text="money(sf.seller_receive_one)"></b> ต่อออเดอร์ 1 ชิ้น ก่อนหักค่าขนส่งที่จ่ายจริง
+                        </div>
+                        <template x-if="sf.rider_enabled">
+                            <div class="sv4-hint" style="margin-top:6px;">🛵 ลูกค้าเลือกไรเดอร์ได้ — ค่าส่งไรเดอร์คิดตามระยะทางตอนสั่ง</div>
+                        </template>
+                    </div>
+                </template>
+            </div>
+
             <div class="tp-card" style="padding:20px;">
                 <div class="sv4-row">
                     <div class="sv4-h2">🧮 คุณจะได้รับ</div>
@@ -404,6 +532,15 @@ function productFormV4(cfg) {
         pv: cfg.pv || 0,
         sku: cfg.sku || '',
         shippingMethod: cfg.shippingMethod || 'store_default',
+        shipFee: cfg.shipFee ?? '',
+        shipAdditional: cfg.shipAdditional ?? '',
+        shipFreeMin: cfg.shipFreeMin ?? '',
+        shipFreeMinWeight: cfg.shipFreeMinWeight ?? '',
+        shipWeightKg: cfg.shipWeightKg ?? '',
+        weightGrams: cfg.weightGrams ?? '',
+        catTree: cfg.catTree || [],
+        catMain: cfg.catMain || '',
+        catSub: cfg.catSub || '',
         mainPreview: cfg.mainImage || null,
         gallery: (cfg.gallery || []).map((g) => ({ id: g.id, url: g.url, removed: false })),
         newPreviews: [],
@@ -415,6 +552,22 @@ function productFormV4(cfg) {
         _timer: null,
         _seq: 0,
 
+        /** ราคาหน้าร้าน (มาจากเซิร์ฟเวอร์พร้อม quote) */
+        get sf() {
+            return this.quote && this.quote.storefront ? this.quote.storefront : null;
+        },
+
+        /** ประเภทย่อยของหมวดหลักที่เลือก */
+        get subOptions() {
+            const root = this.catTree.find((r) => String(r.id) === String(this.catMain));
+            return root ? (root.children || []) : [];
+        },
+
+        /** ค่า category_id ที่ส่งจริง: มีประเภทย่อย = ต้องเลือกประเภทย่อย (หรือ "อื่นๆ" = หมวดหลัก) */
+        get categoryId() {
+            return this.subOptions.length > 0 ? this.catSub : this.catMain;
+        },
+
         get deletedIds() {
             return this.gallery.filter((g) => g.removed).map((g) => g.id);
         },
@@ -423,6 +576,8 @@ function productFormV4(cfg) {
             this.$watch('price', () => this.scheduleQuote());
             this.$watch('cost', () => this.scheduleQuote());
             this.$watch('pv', () => this.scheduleQuote());
+            ['shippingMethod', 'shipFee', 'shipAdditional', 'shipFreeMin', 'shipFreeMinWeight', 'shipWeightKg', 'weightGrams']
+                .forEach((key) => this.$watch(key, () => this.scheduleQuote()));
             this.scheduleQuote();
         },
 
@@ -442,6 +597,17 @@ function productFormV4(cfg) {
             if (isFinite(cost) && cost > 0) body.cost = cost;
             if (cfg.productId) body.product_id = cfg.productId;
             if (cfg.mlmEnabled) body.pv = parseFloat(this.pv) || 0;
+            // ค่าส่งที่กำลังกรอก (ยังไม่บันทึก) → เซิร์ฟเวอร์คิดราคาหน้าร้านด้วยสูตรเดียวกับตะกร้า
+            const num = (v) => { const n = parseFloat(v); return isFinite(n) && n >= 0 ? n : null; };
+            const weight = this.shippingMethod === 'weight_based';
+            body.shipping = {
+                method: this.shippingMethod,
+                fee: num(this.shipFee),
+                additional: num(this.shipAdditional),
+                free_min: num(weight ? this.shipFreeMinWeight : this.shipFreeMin),
+                weight_kg: num(this.shipWeightKg),
+                weight_g: num(this.weightGrams)
+            };
             try {
                 const token = document.querySelector('meta[name="csrf-token"]');
                 const res = await fetch(cfg.quoteUrl, {

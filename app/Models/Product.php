@@ -74,6 +74,7 @@ class Product extends Model
         // Shipping fields
         'shipping_method',
         'shipping_fee',
+        'shipping_fee_additional',
         'shipping_weight_kg',
         'free_shipping_min_amount',
         'is_public_approved',
@@ -125,6 +126,7 @@ class Product extends Model
         'is_affiliate' => 'boolean',
         // Shipping casts
         'shipping_fee' => 'decimal:2',
+        'shipping_fee_additional' => 'decimal:2',
         'shipping_weight_kg' => 'decimal:3',
         'free_shipping_min_amount' => 'decimal:2',
         'is_public_approved' => 'boolean',

@@ -713,6 +713,7 @@ class OrderDistributionService
         foreach ($groups as $sellerId => $rows) {
             $fee = 0.0;
             $gross = 0.0;
+            $lines = collect();
 
             foreach ($rows as $row) {
                 $product = $row['item']->product;
@@ -723,11 +724,16 @@ class OrderDistributionService
                 $gross += (float) $row['breakdown']->gross;
 
                 if ($product instanceof Product) {
-                    try {
-                        $fee += (float) $shipping->calculateForProduct($product, max(1, (int) $row['item']->quantity));
-                    } catch (\Throwable $e) {
-                        Log::debug('Order distribution: shipping weight fallback', ['product_id' => $product->id]);
-                    }
+                    $lines->push((object) ['product' => $product, 'quantity' => max(1, (int) $row['item']->quantity)]);
+                }
+            }
+
+            // สูตรเดียวกับตะกร้า: ค่าส่งของร้านคิดครั้งเดียวต่อร้าน + เกณฑ์ส่งฟรีของร้าน
+            if ($lines->isNotEmpty()) {
+                try {
+                    $fee = (float) ($shipping->calculateForCart($lines)['total_shipping'] ?? 0);
+                } catch (\Throwable $e) {
+                    Log::debug('Order distribution: shipping weight fallback', ['seller_id' => (int) $sellerId]);
                 }
             }
 

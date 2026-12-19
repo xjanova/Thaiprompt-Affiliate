@@ -8,28 +8,45 @@ use App\Models\VendorStore;
 use Illuminate\Support\Collection;
 
 /**
- * ShippingService - คำนวณค่าจัดส่งสินค้า
+ * ShippingService - คำนวณค่าจัดส่งพัสดุ (แหล่งเดียวของตะกร้าเว็บ/แอป, หน้าสินค้า และแผงคำนวณราคาของร้าน)
  *
- * รองรับ 4 รูปแบบ:
- * 1. free - จัดส่งฟรี
- * 2. flat_rate - อัตราเหมา (ค่าคงที่ต่อสินค้า)
- * 3. weight_based - คำนวณตามน้ำหนัก (กก.)
- * 4. store_default - ใช้ค่าเริ่มต้นของร้าน/ระบบ
+ * รองรับ 4 รูปแบบ (เลือกที่สินค้า):
+ * 1. free          - ส่งฟรี (ร้านออกค่าส่งเอง)
+ * 2. flat_rate     - ค่าส่งชิ้นแรก + ชิ้นถัดไปชิ้นละ (ร้านตั้งต่อสินค้า) · ชิ้นถัดไปว่าง/0 = คิดครั้งเดียวต่อรายการ
+ * 3. weight_based  - ตามน้ำหนัก: ใช้ "กิโลแรก + กิโลถัดไป" ที่ร้านตั้งไว้ ถ้าร้านไม่ตั้งใช้อัตรามาตรฐานของระบบ
+ * 4. store_default - ค่าส่งของร้าน (คิดครั้งเดียวต่อร้านต่อออเดอร์) ส่งฟรีเมื่อซื้อครบตามที่ร้านตั้ง
+ *
+ * ค่าที่ร้านไม่ได้ตั้ง (0/ว่าง) ใช้ค่ามาตรฐานของระบบ: ค่าส่ง ฿50, ส่งฟรีเมื่อครบ ฿500
  */
 class ShippingService
 {
     /**
-     * ค่าจัดส่งเริ่มต้นของระบบ (บาท)
+     * ค่าจัดส่งเริ่มต้นของระบบ (บาท) — ใช้เมื่อร้านไม่ได้ตั้งค่าส่งเอง
      */
     const DEFAULT_SHIPPING_FEE = 50;
 
     /**
-     * ยอดสั่งซื้อขั้นต่ำสำหรับจัดส่งฟรี (บาท)
+     * ยอดสั่งซื้อขั้นต่ำสำหรับจัดส่งฟรีของระบบ (บาท) — ใช้เมื่อร้านไม่ได้ตั้งเอง
      */
     const DEFAULT_FREE_SHIPPING_THRESHOLD = 500;
 
     /**
-     * คำนวณค่าจัดส่งสำหรับสินค้าชิ้นเดียว
+     * อัตราตามน้ำหนักสำรองของระบบ (ไม่มีแถวใน shipping_rates): ค่าเริ่มต้น + บาทต่อกิโล
+     */
+    const FALLBACK_WEIGHT_BASE_FEE = 40;
+
+    const FALLBACK_WEIGHT_PER_KG_FEE = 15;
+
+    /**
+     * น้ำหนักสมมติเมื่อสินค้าไม่ได้กรอกน้ำหนัก (กก.)
+     */
+    const FALLBACK_WEIGHT_KG = 0.5;
+
+    /** @var array<string, VendorStore|null> แคชร้านต่อคำขอ (กัน query ซ้ำทุกรายการในตะกร้า) */
+    private array $storeCache = [];
+
+    /**
+     * คำนวณค่าจัดส่งสำหรับสินค้าชิ้นเดียว (หนึ่งรายการ × จำนวน)
      *
      * @param  Product  $product  สินค้า
      * @param  int  $quantity  จำนวน
@@ -43,6 +60,7 @@ class ShippingService
             return 0;
         }
 
+        $quantity = max(1, $quantity);
         $method = $product->shipping_method ?? 'store_default';
 
         return match ($method) {
@@ -57,16 +75,21 @@ class ShippingService
     /**
      * คำนวณค่าจัดส่งสำหรับตะกร้าสินค้า (หลายรายการ)
      *
+     * สินค้าแบบ "ใช้ค่าเริ่มต้นของร้าน" คิดค่าส่งร้านครั้งเดียวต่อร้าน (ไม่ใช่ทุกรายการ)
+     * และส่งฟรีเมื่อยอดสินค้าแบบนี้ของร้านนั้นครบเกณฑ์ที่ร้านตั้ง
+     *
      * @param  Collection  $cartItems  รายการสินค้าในตะกร้า (ต้องมี product relationship)
      * @param  string  $zone  โซนจัดส่ง
-     * @return array ['total' => ค่าส่งรวม, 'breakdown' => รายละเอียดแต่ละรายการ]
+     * @return array ['total_shipping' => ค่าส่งรวม, 'breakdown' => รายละเอียดแต่ละรายการ]
      */
     public function calculateForCart(Collection $cartItems, string $zone = 'domestic'): array
     {
-        $totalShipping = 0;
+        $totalShipping = 0.0;
         $breakdown = [];
         $hasPhysicalProducts = false;
-        $subtotal = 0;
+        $subtotal = 0.0;
+        // กลุ่มสินค้า "ค่าเริ่มต้นของร้าน" แยกตามร้าน: [store, subtotal, index แรกใน breakdown]
+        $storeDefaultGroups = [];
 
         foreach ($cartItems as $item) {
             $product = $item->product;
@@ -74,8 +97,8 @@ class ShippingService
                 continue;
             }
 
-            $quantity = $item->quantity ?? 1;
-            $itemSubtotal = ($product->price ?? 0) * $quantity;
+            $quantity = max(1, (int) ($item->quantity ?? 1));
+            $itemSubtotal = (float) ($product->price ?? 0) * $quantity;
             $subtotal += $itemSubtotal;
 
             if ($product->is_virtual) {
@@ -90,27 +113,49 @@ class ShippingService
             }
 
             $hasPhysicalProducts = true;
+            $method = $product->shipping_method ?? 'store_default';
+
+            if ($method === 'store_default') {
+                $store = $this->storeFor($product);
+                $key = $store ? 'store:'.$store->id : 'seller:'.(int) $product->seller_id;
+
+                if (! isset($storeDefaultGroups[$key])) {
+                    $storeDefaultGroups[$key] = ['store' => $store, 'subtotal' => 0.0, 'index' => count($breakdown)];
+                }
+                $storeDefaultGroups[$key]['subtotal'] += $itemSubtotal;
+
+                // ค่าส่งของกลุ่มลงที่รายการแรกของร้านหลังวนครบ (ผลรวม breakdown = ค่าส่งรวมเสมอ)
+                $breakdown[] = [
+                    'product_id' => $product->id,
+                    'product_name' => $product->name,
+                    'shipping_fee' => 0,
+                    'method' => $method,
+                    'quantity' => $quantity,
+                ];
+
+                continue;
+            }
+
             $fee = $this->calculateForProduct($product, $quantity, $zone);
 
             $breakdown[] = [
                 'product_id' => $product->id,
                 'product_name' => $product->name,
                 'shipping_fee' => $fee,
-                'method' => $product->shipping_method ?? 'store_default',
+                'method' => $method,
                 'quantity' => $quantity,
             ];
 
             $totalShipping += $fee;
         }
 
-        // ถ้ามีสินค้า physical แต่ยอดรวมเกิน threshold → ฟรีค่าส่ง
-        if ($hasPhysicalProducts && $subtotal >= self::DEFAULT_FREE_SHIPPING_THRESHOLD) {
-            // เช็คว่าทุกสินค้าใช้ store_default หรือไม่
-            $allStoreDefault = collect($breakdown)->every(fn ($b) => in_array($b['method'], ['store_default', 'virtual'])
-            );
-            if ($allStoreDefault) {
-                $totalShipping = 0;
-            }
+        foreach ($storeDefaultGroups as $group) {
+            $fee = $group['subtotal'] >= self::storeFreeThreshold($group['store'])
+                ? 0.0
+                : self::storeFlatFee($group['store']);
+
+            $breakdown[$group['index']]['shipping_fee'] = $fee;
+            $totalShipping += $fee;
         }
 
         return [
@@ -122,32 +167,120 @@ class ShippingService
     }
 
     /**
-     * คำนวณค่าจัดส่งแบบเหมาจ่าย (flat rate)
+     * ร้านของสินค้า (ใช้ relation ที่โหลดไว้ก่อน ไม่งั้นค้นครั้งเดียวต่อร้านแล้วแคช)
      */
-    protected function calculateFlatRate(Product $product, int $quantity): float
+    public function storeFor(Product $product): ?VendorStore
     {
-        $fee = $product->shipping_fee ?? 0;
-
-        // ถ้ามีเงื่อนไขจัดส่งฟรีขั้นต่ำ
-        if ($product->free_shipping_min_amount > 0) {
-            $itemTotal = $product->price * $quantity;
-            if ($itemTotal >= $product->free_shipping_min_amount) {
-                return 0;
-            }
+        if ($product->relationLoaded('store') && $product->getRelation('store')) {
+            return $product->getRelation('store');
         }
 
-        return round($fee, 2);
+        if ($product->store_id) {
+            $key = 'id:'.$product->store_id;
+
+            return $this->storeCache[$key] ??= VendorStore::find($product->store_id);
+        }
+
+        if ($product->seller_id) {
+            $key = 'user:'.$product->seller_id;
+
+            // "ร้านปัจจุบัน" ของผู้ขาย (ตัวเดียวกับที่ผูกสินค้าใหม่และด่าน has.vendor.store)
+            return $this->storeCache[$key] ??= VendorStore::currentFor((int) $product->seller_id);
+        }
+
+        return null;
     }
 
     /**
-     * คำนวณค่าจัดส่งตามน้ำหนัก
+     * ค่าส่งเริ่มต้นของร้านต่อออเดอร์ (ร้านไม่ได้ตั้ง/0 = ค่ามาตรฐานระบบ)
+     */
+    public static function storeFlatFee(?VendorStore $store): float
+    {
+        $fee = (float) ($store?->shipping_fee ?? 0);
+
+        return round($fee > 0 ? $fee : (float) self::DEFAULT_SHIPPING_FEE, 2);
+    }
+
+    /**
+     * ยอดซื้อขั้นต่ำที่ส่งฟรีของร้าน (ร้านไม่ได้ตั้ง/0 = ค่ามาตรฐานระบบ)
+     */
+    public static function storeFreeThreshold(?VendorStore $store): float
+    {
+        $threshold = (float) ($store?->free_shipping_threshold ?? 0);
+
+        return round($threshold > 0 ? $threshold : (float) self::DEFAULT_FREE_SHIPPING_THRESHOLD, 2);
+    }
+
+    /**
+     * ร้านตั้งอัตราค่าส่งตามน้ำหนักเองหรือยัง
+     */
+    public static function hasCustomWeightRates(?VendorStore $store): bool
+    {
+        return $store !== null && $store->weight_first_kg_fee !== null && is_numeric($store->weight_first_kg_fee);
+    }
+
+    /**
+     * ค่าส่งตามน้ำหนักแบบที่ร้านตั้ง: กิโลแรก + (กิโลถัดไปที่เริ่มนับ × ค่ากิโลละ) — ปัดเศษกิโลขึ้นแบบขนส่งทั่วไป
+     *
+     * @example 2.3 กก., กิโลแรก 40, กิโลถัดไป 10 → 40 + ceil(1.3)×10 = 60
+     */
+    public static function storeWeightFee(VendorStore $store, float $totalKg): float
+    {
+        $first = max(0.0, (float) $store->weight_first_kg_fee);
+        $extra = max(0.0, (float) ($store->weight_extra_kg_fee ?? 0));
+        // ปัดทศนิยม 3 ตำแหน่งก่อน ceil กัน 1.0000001 กลายเป็น 2 กิโล
+        $extraKg = (int) ceil(round(max(0.0, $totalKg - 1), 3));
+
+        return round($first + $extraKg * $extra, 2);
+    }
+
+    /**
+     * น้ำหนักจัดส่งต่อชิ้น (กก.): ช่อง "น้ำหนักจัดส่ง" → ช่อง "น้ำหนัก (กรัม)" ÷ 1000 → ค่าสมมติ 0.5 กก.
+     */
+    public static function productWeightKg(Product $product): float
+    {
+        $kg = (float) ($product->shipping_weight_kg ?? 0);
+        if ($kg > 0) {
+            return $kg;
+        }
+
+        $grams = (float) ($product->weight ?? 0);
+
+        return $grams > 0 ? $grams / 1000 : self::FALLBACK_WEIGHT_KG;
+    }
+
+    /**
+     * คำนวณค่าจัดส่งแบบค่าส่งเหมา: ชิ้นแรก + ชิ้นถัดไปชิ้นละ (ถ้าตั้งไว้)
+     */
+    protected function calculateFlatRate(Product $product, int $quantity): float
+    {
+        if ($this->reachedProductFreeMin($product, $quantity)) {
+            return 0;
+        }
+
+        $fee = max(0.0, (float) ($product->shipping_fee ?? 0));
+        $additional = max(0.0, (float) ($product->shipping_fee_additional ?? 0));
+
+        return round($fee + $additional * ($quantity - 1), 2);
+    }
+
+    /**
+     * คำนวณค่าจัดส่งตามน้ำหนัก (อัตราของร้านก่อน ไม่มีจึงใช้อัตราระบบ)
      */
     protected function calculateWeightBased(Product $product, int $quantity, string $zone): float
     {
-        $weightPerUnit = $product->shipping_weight_kg ?? $product->weight ?? 0.5;
-        $totalWeight = $weightPerUnit * $quantity;
+        if ($this->reachedProductFreeMin($product, $quantity)) {
+            return 0;
+        }
 
-        // ดึง rate จากตาราง shipping_rates
+        $totalWeight = self::productWeightKg($product) * $quantity;
+
+        $store = $this->storeFor($product);
+        if (self::hasCustomWeightRates($store)) {
+            return self::storeWeightFee($store, $totalWeight);
+        }
+
+        // ดึง rate จากตาราง shipping_rates (อัตรามาตรฐานของระบบ)
         $rate = ShippingRate::where('zone', $zone)
             ->where('is_active', true)
             ->where('min_weight_kg', '<=', $totalWeight)
@@ -159,8 +292,7 @@ class ShippingService
             ->first();
 
         if (! $rate) {
-            // ใช้ rate เริ่มต้น: base 40 + 15 บาท/กก.
-            $fee = 40 + ($totalWeight * 15);
+            $fee = self::FALLBACK_WEIGHT_BASE_FEE + ($totalWeight * self::FALLBACK_WEIGHT_PER_KG_FEE);
         } else {
             $fee = $rate->base_fee + ($totalWeight * $rate->per_kg_fee);
 
@@ -177,33 +309,28 @@ class ShippingService
     }
 
     /**
-     * คำนวณค่าจัดส่งตามค่าเริ่มต้นของร้าน หรือค่า default ของระบบ
+     * ค่าส่งตามค่าเริ่มต้นของร้าน (รายการเดียว) — ตะกร้าใช้ calculateForCart ซึ่งรวมทั้งร้านก่อน
      */
     protected function calculateStoreDefault(Product $product, int $quantity): float
     {
-        // ดึง store ของ seller
-        $store = null;
-        if ($product->store_id) {
-            $store = VendorStore::find($product->store_id);
-        } elseif ($product->seller_id) {
-            $store = VendorStore::where('user_id', $product->seller_id)->first();
+        $store = $this->storeFor($product);
+        $itemTotal = (float) $product->price * $quantity;
+
+        if ($itemTotal >= self::storeFreeThreshold($store)) {
+            return 0;
         }
 
-        if ($store) {
-            // ใช้ค่า threshold ของร้าน
-            $itemTotal = $product->price * $quantity;
-            if ($store->free_shipping_threshold > 0 && $itemTotal >= $store->free_shipping_threshold) {
-                return 0;
-            }
+        return self::storeFlatFee($store);
+    }
 
-            // ใช้ค่าส่งของร้าน
-            if ($store->shipping_fee > 0) {
-                return round($store->shipping_fee, 2);
-            }
-        }
+    /**
+     * ยอดของรายการนี้ถึงเกณฑ์ "ส่งฟรีเมื่อซื้อครบ" ที่ตั้งไว้ที่สินค้าหรือยัง
+     */
+    private function reachedProductFreeMin(Product $product, int $quantity): bool
+    {
+        $min = (float) ($product->free_shipping_min_amount ?? 0);
 
-        // fallback: ใช้ค่าเริ่มต้นของระบบ
-        return self::DEFAULT_SHIPPING_FEE;
+        return $min > 0 && (float) $product->price * $quantity >= $min;
     }
 
     /**
@@ -215,17 +342,61 @@ class ShippingService
             return true;
         }
 
+        return $this->calculateForProduct($product, 1) <= 0;
+    }
+
+    /**
+     * ค่าส่งของสินค้าสำหรับแผงคำนวณราคาของร้าน (ลูกค้าซื้อ 1 และ 2 ชิ้น + เงื่อนไขส่งฟรี)
+     *
+     * @return array{method: string, fee_one: float, fee_two: float, free_min: float|null, label_th: string, note_th: string}
+     */
+    public function sellerPreview(Product $product): array
+    {
         $method = $product->shipping_method ?? 'store_default';
+        $store = $this->storeFor($product);
+        $feeOne = $this->calculateForProduct($product, 1);
+        $feeTwo = $this->calculateForProduct($product, 2);
 
-        if ($method === 'free') {
-            return true;
-        }
+        $freeMin = match ($method) {
+            'store_default' => self::storeFreeThreshold($store),
+            'flat_rate', 'weight_based' => (float) ($product->free_shipping_min_amount ?? 0) > 0
+                ? (float) $product->free_shipping_min_amount
+                : null,
+            default => null,
+        };
 
-        if ($method === 'store_default') {
-            return $product->price >= self::DEFAULT_FREE_SHIPPING_THRESHOLD;
-        }
+        $fmt = fn (float $n) => '฿'.number_format($n, $n == floor($n) ? 0 : 2);
 
-        return false;
+        [$label, $note] = match ($method) {
+            'free' => ['ส่งฟรี', 'ลูกค้าไม่จ่ายค่าส่ง ร้านออกค่าขนส่งเอง — อย่าลืมรวมค่าส่งไว้ในราคาสินค้า'],
+            'flat_rate' => [
+                'ค่าส่งเหมา',
+                (float) ($product->shipping_fee_additional ?? 0) > 0
+                    ? 'ชิ้นแรก '.$fmt((float) $product->shipping_fee).' ชิ้นถัดไปชิ้นละ '.$fmt((float) $product->shipping_fee_additional)
+                    : 'คิดครั้งเดียวต่อรายการ ไม่ว่าลูกค้าซื้อกี่ชิ้น',
+            ],
+            'weight_based' => [
+                'ตามน้ำหนัก',
+                self::hasCustomWeightRates($store)
+                    ? 'อัตราของร้าน: กิโลแรก '.$fmt((float) $store->weight_first_kg_fee).' กิโลถัดไปกิโลละ '.$fmt((float) ($store->weight_extra_kg_fee ?? 0))
+                        .' · น้ำหนัก '.rtrim(rtrim(number_format(self::productWeightKg($product), 3), '0'), '.').' กก./ชิ้น'
+                    : 'ร้านยังไม่ได้ตั้งอัตราตามน้ำหนัก ระบบใช้อัตรามาตรฐานไปก่อน (ตั้งได้ที่หน้าตั้งค่าร้าน)',
+            ],
+            default => [
+                'ค่าเริ่มต้นของร้าน',
+                'ค่าส่งร้าน '.$fmt(self::storeFlatFee($store)).' ต่อออเดอร์'
+                    .((float) ($store?->shipping_fee ?? 0) > 0 ? '' : ' (ค่ามาตรฐานระบบ — ร้านยังไม่ได้ตั้ง)'),
+            ],
+        };
+
+        return [
+            'method' => $method,
+            'fee_one' => round($feeOne, 2),
+            'fee_two' => round($feeTwo, 2),
+            'free_min' => $freeMin !== null ? round($freeMin, 2) : null,
+            'label_th' => $label,
+            'note_th' => $note,
+        ];
     }
 
     /**
@@ -249,54 +420,75 @@ class ShippingService
         }
 
         $method = $product->shipping_method ?? 'store_default';
+        $freeBadge = 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-700';
+        $paidBadge = 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-900/30 dark:text-sky-300 dark:border-sky-700';
+        $freeMinText = (float) ($product->free_shipping_min_amount ?? 0) > 0
+            ? 'ส่งฟรีเมื่อซื้อครบ ฿'.number_format((float) $product->free_shipping_min_amount, 0)
+            : '';
 
-        return match ($method) {
-            'free' => [
+        if ($method === 'free') {
+            return [
                 'is_free' => true,
                 'label' => 'จัดส่งฟรี',
                 'fee' => 0,
                 'method' => 'free',
-                'badge_class' => 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-700',
+                'badge_class' => $freeBadge,
                 'details' => 'สินค้านี้จัดส่งฟรีทุกออเดอร์',
-            ],
-            'flat_rate' => [
-                'is_free' => false,
-                'label' => 'ค่าจัดส่ง ฿'.number_format($product->shipping_fee ?? 0, 0),
-                'fee' => $product->shipping_fee ?? 0,
+            ];
+        }
+
+        if ($method === 'flat_rate') {
+            $fee = (float) ($product->shipping_fee ?? 0);
+            $additional = (float) ($product->shipping_fee_additional ?? 0);
+            $details = $additional > 0
+                ? 'ชิ้นแรก ฿'.number_format($fee, 0).' ชิ้นถัดไปชิ้นละ ฿'.number_format($additional, 0)
+                : 'ค่าจัดส่งคงที่ ฿'.number_format($fee, 0).' ไม่ว่าซื้อกี่ชิ้น';
+
+            return [
+                'is_free' => $fee <= 0,
+                'label' => $fee > 0 ? 'ค่าจัดส่ง ฿'.number_format($fee, 0) : 'จัดส่งฟรี',
+                'fee' => $fee,
                 'method' => 'flat_rate',
-                'badge_class' => 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-900/30 dark:text-sky-300 dark:border-sky-700',
-                'details' => $product->free_shipping_min_amount > 0
-                    ? 'ส่งฟรีเมื่อซื้อครบ ฿'.number_format($product->free_shipping_min_amount, 0)
-                    : 'ค่าจัดส่งคงที่ ฿'.number_format($product->shipping_fee ?? 0, 0).' ต่อออเดอร์',
-            ],
-            'weight_based' => [
-                'is_free' => false,
+                'badge_class' => $fee > 0 ? $paidBadge : $freeBadge,
+                'details' => $details.($freeMinText !== '' ? ' | '.$freeMinText : ''),
+            ];
+        }
+
+        if ($method === 'weight_based') {
+            $fee = $this->calculateForProduct($product, 1);
+
+            return [
+                'is_free' => $fee <= 0,
                 'label' => 'ค่าส่งตามน้ำหนัก',
-                'fee' => $this->calculateForProduct($product, 1),
+                'fee' => $fee,
                 'method' => 'weight_based',
                 'badge_class' => 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-900/30 dark:text-violet-300 dark:border-violet-700',
-                'details' => 'น้ำหนัก '.number_format($product->shipping_weight_kg ?? 0, 1).' กก. - ค่าส่งประมาณ ฿'.number_format($this->calculateForProduct($product, 1), 0)
-                    .($product->free_shipping_min_amount > 0
-                        ? ' | ส่งฟรีเมื่อซื้อครบ ฿'.number_format($product->free_shipping_min_amount, 0)
-                        : ''),
-            ],
-            default => $product->price >= self::DEFAULT_FREE_SHIPPING_THRESHOLD
-                ? [
-                    'is_free' => true,
-                    'label' => 'จัดส่งฟรี',
-                    'fee' => 0,
-                    'method' => 'store_default',
-                    'badge_class' => 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-700',
-                    'details' => 'ส่งฟรีสำหรับสินค้าราคา ฿'.number_format(self::DEFAULT_FREE_SHIPPING_THRESHOLD, 0).' ขึ้นไป',
-                ]
-                : [
-                    'is_free' => false,
-                    'label' => 'ค่าจัดส่ง ฿'.number_format(self::DEFAULT_SHIPPING_FEE, 0),
-                    'fee' => self::DEFAULT_SHIPPING_FEE,
-                    'method' => 'store_default',
-                    'badge_class' => 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-900/30 dark:text-sky-300 dark:border-sky-700',
-                    'details' => 'ส่งฟรีเมื่อยอดสั่งซื้อครบ ฿'.number_format(self::DEFAULT_FREE_SHIPPING_THRESHOLD, 0),
-                ],
-        };
+                'details' => 'น้ำหนัก '.number_format(self::productWeightKg($product), 1).' กก. - ค่าส่งประมาณ ฿'.number_format($fee, 0)
+                    .($freeMinText !== '' ? ' | '.$freeMinText : ''),
+            ];
+        }
+
+        // store_default — ใช้ค่าที่ร้านตั้ง (ไม่ได้ตั้ง = ค่ามาตรฐานระบบ)
+        $store = $this->storeFor($product);
+        $threshold = self::storeFreeThreshold($store);
+        $fee = self::storeFlatFee($store);
+
+        return (float) $product->price >= $threshold
+            ? [
+                'is_free' => true,
+                'label' => 'จัดส่งฟรี',
+                'fee' => 0,
+                'method' => 'store_default',
+                'badge_class' => $freeBadge,
+                'details' => 'ส่งฟรีเมื่อยอดสั่งซื้อจากร้านนี้ครบ ฿'.number_format($threshold, 0),
+            ]
+            : [
+                'is_free' => false,
+                'label' => 'ค่าจัดส่ง ฿'.number_format($fee, 0),
+                'fee' => $fee,
+                'method' => 'store_default',
+                'badge_class' => $paidBadge,
+                'details' => 'ส่งฟรีเมื่อยอดสั่งซื้อจากร้านนี้ครบ ฿'.number_format($threshold, 0),
+            ];
     }
 }
