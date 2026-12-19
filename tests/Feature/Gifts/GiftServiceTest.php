@@ -50,6 +50,9 @@ class GiftServiceTest extends TestCase
         Queue::fake();
         Notification::fake();
         Cache::flush();
+
+        // CI โหลดฐานจาก schema dump (มีแต่โครงตาราง ไม่มีแถวที่ migration ใส่ไว้) → ใส่สติ๊กเกอร์ชุดเริ่มต้นเอง
+        \Database\Seeders\GiftItemSeeder::seedDefaults();
     }
 
     private function gifts(): GiftService
