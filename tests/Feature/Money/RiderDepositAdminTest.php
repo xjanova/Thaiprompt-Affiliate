@@ -118,6 +118,9 @@ class RiderDepositAdminTest extends MoneyTestCase
     {
         $rider = $this->makeRider(walletBalance: 50);
         $this->collectByInstallment($rider, 120);
+        // 4 บิล × ค่าวิ่ง 32 = 128 เข้ากระเป๋า − หักเงินประกัน 120 → 58
+        $before = $this->walletBalance($rider->user);
+        $this->assertEqualsWithDelta(58.0, $before, 0.001);
 
         $record = app(RiderDepositService::class)->refund($rider->fresh(), 120, 'wallet', null, null, $this->admin->id);
 
@@ -125,7 +128,7 @@ class RiderDepositAdminTest extends MoneyTestCase
         $this->assertSame('refunded', $fresh->deposit_status);
         $this->assertEqualsWithDelta(0.0, (float) $fresh->deposit_amount, 0.001);
         $this->assertNull($fresh->deposit_per_bill);
-        $this->assertEqualsWithDelta(170.0, $this->walletBalance($rider->user), 0.001, '50 + คืน 120');
+        $this->assertEqualsWithDelta($before + 120.0, $this->walletBalance($rider->user), 0.001, 'คืน 120 เข้ากระเป๋า');
 
         $txn = WalletTransaction::find($record->wallet_transaction_id);
         $this->assertNotNull($txn);
