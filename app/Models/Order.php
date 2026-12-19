@@ -934,6 +934,30 @@ class Order extends Model implements RiderDeliverable
     }
 
     /**
+     * ยอดขายที่ระบบ MLM ใช้เป็นฐาน (ค่าแนะนำตรงแบบ %, ยอดขายรอบ Pool Bonus, การย้อน Pool Bonus ตอนคืนเงิน)
+     *
+     * 🧭 กติกาช่องทางขาย (2026-12-19): = ยอดที่ผู้ซื้อจ่ายจริง ไม่รวม VAT ผู้ซื้อ (orders.tax_amount)
+     *    - รวม GP ที่บวกบนราคาร้าน (ออนไลน์) เพราะเป็นราคาสินค้าที่ลูกค้าจ่าย · รับที่ร้าน = ราคาร้าน (ไม่มี GP)
+     *    - ไม่รวม VAT: เป็นภาษีที่แพลตฟอร์มนำส่ง ไม่ใช่ยอดขาย (หลักเดียวกับฐานแคชแบ็คใน CheckoutController)
+     *    - ออเดอร์ก่อน 2026-12-16 มี tax_amount = 0 → ได้ total_amount เท่าเดิมทุกสตางค์
+     * ทุกจุดที่คิดเงิน MLM จากยอดออเดอร์ต้องใช้เมธอดนี้ (ตอนจ่ายและตอนย้อนต้องใช้ฐานเดียวกัน)
+     *
+     * @example total_amount 1,177 (สินค้า 1,100 + VAT 77) → 1,100.00
+     */
+    public function mlmSalesAmount(): float
+    {
+        return round(max(0.0, (float) $this->total_amount - max(0.0, (float) $this->tax_amount)), 2);
+    }
+
+    /**
+     * นิพจน์ SQL ของ mlmSalesAmount() สำหรับรวมยอดหลายออเดอร์ในคิวรี (ต้องให้ผลเท่ากับเมธอดด้านบน)
+     */
+    public static function mlmSalesAmountSql(string $table = 'orders'): string
+    {
+        return "GREATEST({$table}.total_amount - GREATEST(COALESCE({$table}.tax_amount, 0), 0), 0)";
+    }
+
+    /**
      * Check if order can be refunded
      *
      * ไรเดอร์รอบ 2 รอบแก้ 2 (B4): เงินพักรอตัดสินการส่งมอบ → คืนเงินทางนี้ไม่ได้ (แอดมินตัดสินที่หน้างานไรเดอร์)

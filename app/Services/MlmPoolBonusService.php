@@ -98,9 +98,12 @@ class MlmPoolBonusService
     {
         // ดึงยอดขายจาก Orders ที่ paid ในช่วง period
         // แก้ Bug: ใช้ payment_status แทน status (Order model ใช้ payment_status สำหรับสถานะการชำระเงิน)
+        // 🧭 2026-12-19: ยอดขาย = ยอดที่ผู้ซื้อจ่ายไม่รวม VAT ผู้ซื้อ (Order::mlmSalesAmount) — เดิม SUM(total_amount)
+        //    นับ VAT 7% ที่ต้องนำส่งสรรพากรเข้ากองปันผลด้วย · ออเดอร์เก่า tax_amount = 0 ได้ยอดเท่าเดิม
+        //    การย้อนตอนคืนเงิน (MlmCommissionClawbackService::reversePoolBonusShare) ใช้ฐานเดียวกัน
         $sales = Order::where('payment_status', 'paid')
             ->whereBetween('paid_at', [$period->period_start, $period->period_end])
-            ->selectRaw('COALESCE(SUM(total_amount), 0) as total_sales')
+            ->selectRaw('COALESCE(SUM('.Order::mlmSalesAmountSql().'), 0) as total_sales')
             ->first();
 
         // ดึงยอด PV จาก commissions
