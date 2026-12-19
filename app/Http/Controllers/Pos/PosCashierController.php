@@ -15,6 +15,7 @@ use App\Models\PosSetting;
 use App\Models\PosTransaction;
 use App\Models\PosTransactionItem;
 use App\Models\Product;
+use App\Services\Pos\PosPlatformVatService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -187,7 +188,11 @@ class PosCashierController extends Controller
                     ->orWhere('barcode', 'like', "%{$search}%");
             })
             ->limit(20)
-            ->get(['id', 'name', 'sku', 'price', 'stock_quantity', 'image_urls']);
+            ->get(['id', 'name', 'sku', 'price', 'store_price', 'stock_quantity', 'image_urls']);
+
+        // ราคาขายหน้าร้าน = ราคาร้าน (ไม่มี GP) — ใช้คีย์ price เดิมให้หน้าจอเก่าอ่านได้
+        $vatService = app(PosPlatformVatService::class);
+        $products->each(fn (Product $p) => $p->setAttribute('price', $vatService->unitPrice($p)));
 
         return response()->json($products);
     }
@@ -201,7 +206,8 @@ class PosCashierController extends Controller
             'id' => $product->id,
             'name' => $product->name,
             'sku' => $product->sku,
-            'price' => $product->price,
+            // ราคาขายหน้าร้าน = ราคาร้าน (ไม่มี GP)
+            'price' => app(PosPlatformVatService::class)->unitPrice($product),
             'stock_quantity' => $product->stock_quantity,
             'image' => $product->image_urls[0] ?? null,
             'track_inventory' => $product->track_inventory,
@@ -282,55 +288,54 @@ class PosCashierController extends Controller
             $transaction->customer_phone = $validated['customer_phone'] ?? null;
             $transaction->notes = $validated['notes'] ?? null;
 
-            // Calculate totals
+            // 🏪 ราคาขายหน้าร้าน = ราคาร้านจากฐานข้อมูล (ไม่มี GP) — ไม่ใช้ราคาที่หน้าจอส่งมา (เจ้าของสั่ง 2026-12-19)
+            //    ส่วนลด % ต่อบรรทัด / ท้ายบิลที่แคชเชียร์ใส่ยังใช้ได้เหมือนเดิม
+            $vatService = app(PosPlatformVatService::class);
             $items = [];
             $subtotal = 0;
 
             foreach ($validated['items'] as $itemData) {
                 $product = Product::find($itemData['product_id']);
+                $unitPrice = $vatService->unitPrice($product);
 
-                $itemSubtotal = $itemData['price'] * $itemData['quantity'];
+                $itemSubtotal = round($unitPrice * $itemData['quantity'], 2);
                 $itemDiscount = isset($itemData['discount_percentage'])
-                    ? $itemSubtotal * ($itemData['discount_percentage'] / 100)
+                    ? round($itemSubtotal * ($itemData['discount_percentage'] / 100), 2)
                     : 0;
 
                 $items[] = [
                     'product' => $product,
                     'quantity' => $itemData['quantity'],
-                    'unit_price' => $itemData['price'],
+                    'unit_price' => $unitPrice,
                     'subtotal' => $itemSubtotal,
                     'discount' => $itemDiscount,
-                    'total' => $itemSubtotal - $itemDiscount,
+                    'total' => round($itemSubtotal - $itemDiscount, 2),
                 ];
 
                 $subtotal += $itemSubtotal;
             }
+            $subtotal = round($subtotal, 2);
 
-            // Apply transaction-level discount
-            $discountAmount = $validated['discount_amount'] ?? 0;
+            // Apply transaction-level discount (ไม่เกินยอดรวม)
+            $discountAmount = (float) ($validated['discount_amount'] ?? 0);
             if (isset($validated['discount_percentage']) && $validated['discount_percentage'] > 0) {
                 $discountAmount = $subtotal * ($validated['discount_percentage'] / 100);
             }
+            $discountAmount = round(min(max(0, $discountAmount), $subtotal), 2);
 
-            $afterDiscount = $subtotal - $discountAmount;
+            $afterDiscount = round($subtotal - $discountAmount, 2);
 
-            // Calculate tax
-            $taxPercentage = $settings?->tax_percentage ?? 7.00;
-            $taxAmount = $settings?->tax_enabled
-                ? ($settings->tax_inclusive
-                    ? $afterDiscount - ($afterDiscount / (1 + $taxPercentage / 100))
-                    : $afterDiscount * ($taxPercentage / 100))
-                : 0;
-
-            // Calculate service charge
+            // ค่าบริการของร้านเอง (ตั้งค่าได้ ค่าเริ่มต้นปิด)
             $serviceCharge = $settings?->service_charge_enabled
-                ? $afterDiscount * (($settings->service_charge_percentage ?? 0) / 100)
+                ? round($afterDiscount * (($settings->service_charge_percentage ?? 0) / 100), 2)
                 : 0;
 
-            // Total
-            $total = $settings?->tax_inclusive
-                ? $afterDiscount + $serviceCharge
-                : $afterDiscount + $taxAmount + $serviceCharge;
+            // ยอดรวม — VAT รวมในราคาแล้ว ไม่บวกเพิ่มที่หน้าร้าน
+            $total = round($afterDiscount + $serviceCharge, 2);
+
+            // VAT ที่แพลตฟอร์มหักจากเงินร้าน = ยอดรวม × 7/107 (ตลาดสด = 0) — PosTransaction คำนวณซ้ำตอนบันทึกเพื่อกันค่าคลาด
+            $taxPercentage = $vatService->rateForStore($device->store_id);
+            $taxAmount = $vatService->vatFor($total, $device->store_id);
 
             $transaction->subtotal = $subtotal;
             $transaction->discount_amount = $discountAmount;
@@ -353,13 +358,14 @@ class PosCashierController extends Controller
                 $transactionItem->product_sku = $item['product']->sku;
                 $transactionItem->product_image = $item['product']->image_urls[0] ?? null;
                 $transactionItem->unit_price = $item['unit_price'];
-                $transactionItem->original_price = $item['product']->price;
+                $transactionItem->original_price = $item['unit_price'];
                 $transactionItem->quantity = $item['quantity'];
                 $transactionItem->discount_amount = $item['discount'];
                 $transactionItem->subtotal = $item['subtotal'];
                 $transactionItem->total = $item['total'];
                 $transactionItem->tax_percentage = $taxPercentage;
-                $transactionItem->is_tax_inclusive = $settings?->tax_inclusive ?? true;
+                $transactionItem->tax_amount = $vatService->vatFor((float) $item['total'], $device->store_id);
+                $transactionItem->is_tax_inclusive = true;
                 $transactionItem->save();
 
                 // ตัดสต็อกเองตรงนี้ — PosTransactionItem ไม่มี hook ตัดสต็อกอัตโนมัติแล้ว (เดิมโดนตัด 2 เท่าที่จุดอื่น)
@@ -387,9 +393,14 @@ class PosCashierController extends Controller
                 \Log::warning('Failed to broadcast transaction completed: '.$broadcastError->getMessage());
             }
 
+            $transaction->refresh();
+
             return response()->json([
                 'success' => true,
                 'transaction' => $transaction->load('items'),
+                // VAT ที่แพลตฟอร์มหักจากเงินร้าน และเงินที่ร้านได้จริงของบิลนี้
+                'vat_withheld' => $transaction->vatWithheld(),
+                'shop_net' => $transaction->shopNetAmount(),
                 'message' => 'Transaction completed successfully!',
             ]);
 
@@ -519,6 +530,8 @@ class PosCashierController extends Controller
         }
 
         $settings = PosSetting::where('store_id', $device->store_id)->first();
+        // VAT ขายหน้าร้านมาจากกติกาแพลตฟอร์ม (รวมในราคา นำส่งแทนร้าน · ตลาดสดไม่มี) แม้ร้านยังไม่มีแถวตั้งค่า POS
+        $vatConfig = app(PosPlatformVatService::class)->displayConfig($device->store_id);
 
         return response()->json([
             'success' => true,
@@ -540,9 +553,11 @@ class PosCashierController extends Controller
                     'customer_display_message' => $settings->customer_display_message ?? null,
                     'customer_display_ads_enabled' => $settings->customer_display_ads_enabled ?? false,
                     'ad_rotation_seconds' => $settings->ad_rotation_seconds ?? 10,
-                    'tax_enabled' => $settings->tax_enabled ?? false,
-                    'tax_percentage' => $settings->tax_percentage ?? 7,
-                    'tax_inclusive' => $settings->tax_inclusive ?? true,
+                    'tax_enabled' => $vatConfig['tax_enabled'],
+                    'tax_percentage' => $vatConfig['tax_percentage'],
+                    'tax_inclusive' => true,
+                    'vat_withheld_by_platform' => $vatConfig['vat_withheld_by_platform'],
+                    'vat_note' => $vatConfig['vat_note_th'],
                     'service_charge_enabled' => $settings->service_charge_enabled ?? false,
                     'service_charge_percentage' => $settings->service_charge_percentage ?? 0,
                 ],

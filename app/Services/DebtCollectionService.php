@@ -34,6 +34,9 @@ class DebtCollectionService
     public const SELF_COLLECTED_DEBT_SOURCES = [
         FreshMarketService::DEBT_SOURCE_GP,
         FreshMarketService::DEBT_SOURCE_RIDER_COST,
+        // VAT ขายหน้าร้าน (POS) ที่แพลตฟอร์มนำส่งแทนร้าน — เกิดทุกบิล ถ้าบล็อกการถอน ร้านที่ขายหน้าร้านทุกวันจะถอนไม่ได้เลย
+        // หักจากรายได้ที่แพลตฟอร์มโอนให้ร้านรอบถัดไป (SellerPayoutService → collectDebtFromEarning) — เจ้าของสั่ง 2026-12-19
+        \App\Services\Pos\PosPlatformVatService::DEBT_SOURCE,
     ];
 
     /**

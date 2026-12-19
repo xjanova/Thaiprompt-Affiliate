@@ -1,3 +1,8 @@
+@php
+    // ราคาขายหน้าร้าน = ราคาร้าน (ไม่มี GP) · VAT รวมในราคา แพลตฟอร์มนำส่งแทนร้าน (ตลาดสดไม่มี) — เจ้าของสั่ง 2026-12-19
+    $posVat = app(\App\Services\Pos\PosPlatformVatService::class);
+    $posVatCfg = $posVat->displayConfig($device->store_id);
+@endphp
 <!DOCTYPE html>
 <html lang="th" class="dark">
 <head>
@@ -704,12 +709,12 @@
                                      'name' => $product->name,
                                      'sku' => $product->sku,
                                      'barcode' => $product->barcode ?? $product->sku,
-                                     'price' => $product->price,
+                                     'price' => $posVat->unitPrice($product),
                                      'image' => $product->image_urls[0] ?? null,
                                      'stock_quantity' => $product->stock_quantity,
                                      'track_inventory' => $product->track_inventory,
                                      'pv' => $product->pv ?? 0,
-                                     'points' => $product->points ?? floor($product->price * 0.01)
+                                     'points' => $product->points ?? floor($posVat->unitPrice($product) * 0.01)
                                  ]) }})"
                                  class="product-card glass-panel rounded-xl overflow-hidden cursor-pointer group">
 
@@ -747,8 +752,8 @@
                                     <h3 class="font-medium text-sm text-white truncate mb-1">{{ $product->name }}</h3>
                                     <p class="text-xs text-gray-400 mb-2">{{ $product->sku }}</p>
                                     <div class="flex items-center justify-between">
-                                        <span class="text-green-400 font-bold">฿{{ number_format($product->price, 2) }}</span>
-                                        <span class="text-xs text-amber-400">+{{ floor($product->price * 0.01) }} pts</span>
+                                        <span class="text-green-400 font-bold">฿{{ number_format($posVat->unitPrice($product), 2) }}</span>
+                                        <span class="text-xs text-amber-400">+{{ floor($posVat->unitPrice($product) * 0.01) }} pts</span>
                                     </div>
                                 </div>
                             </div>
@@ -881,12 +886,14 @@
                             <span>ส่วนลด</span>
                             <span x-text="'-฿' + discount.toFixed(2)"></span>
                         </div>
-                        @if($settings && $settings->tax_enabled)
+                        @if($posVatCfg['tax_enabled'])
+                        {{-- VAT รวมในราคาแล้ว ไม่บวกเพิ่ม — แพลตฟอร์มหักจากเงินร้านแล้วนำส่งแทน --}}
                         <div class="flex justify-between text-gray-400">
-                            <span>ภาษี ({{ $settings->tax_percentage }}%)</span>
+                            <span>รวม VAT {{ rtrim(rtrim(number_format($posVatCfg['tax_percentage'], 2), '0'), '.') }}% แล้ว</span>
                             <span x-text="'฿' + tax.toFixed(2)"></span>
                         </div>
                         @endif
+                        <div class="text-xs text-gray-500">{{ $posVatCfg['vat_note_th'] }}</div>
                         @if($settings && $settings->service_charge_enabled)
                         <div class="flex justify-between text-gray-400">
                             <span>ค่าบริการ ({{ $settings->service_charge_percentage }}%)</span>
@@ -1195,9 +1202,10 @@
                 availableCameras: [],
 
                 // Settings
-                taxEnabled: {{ $settings && $settings->tax_enabled ? 'true' : 'false' }},
-                taxPercentage: {{ $settings ? $settings->tax_percentage : 0 }},
-                taxInclusive: {{ $settings && $settings->tax_inclusive ? 'true' : 'false' }},
+                // VAT ขายหน้าร้าน: รวมในราคาเสมอ (แพลตฟอร์มนำส่งแทนร้าน · ตลาดสดไม่มี VAT)
+                taxEnabled: {{ $posVatCfg['tax_enabled'] ? 'true' : 'false' }},
+                taxPercentage: {{ (float) $posVatCfg['tax_percentage'] }},
+                taxInclusive: true,
                 serviceChargeEnabled: {{ $settings && $settings->service_charge_enabled ? 'true' : 'false' }},
                 serviceChargePercentage: {{ $settings ? ($settings->service_charge_percentage ?? 0) : 0 }},
 
@@ -1316,23 +1324,15 @@
 
                     const afterDiscount = this.subtotal - this.discount;
 
-                    if (this.taxEnabled) {
-                        if (this.taxInclusive) {
-                            this.tax = afterDiscount - (afterDiscount / (1 + this.taxPercentage / 100));
-                        } else {
-                            this.tax = afterDiscount * (this.taxPercentage / 100);
-                        }
-                    } else {
-                        this.tax = 0;
-                    }
-
                     this.serviceCharge = this.serviceChargeEnabled
                         ? afterDiscount * (this.serviceChargePercentage / 100)
                         : 0;
 
-                    this.total = this.taxInclusive
-                        ? afterDiscount + this.serviceCharge
-                        : afterDiscount + this.tax + this.serviceCharge;
+                    // VAT รวมในราคาแล้ว ไม่บวกเพิ่มที่หน้าร้าน — แสดงส่วน VAT ที่ถอดจากยอดรวม (7/107) ตามที่เซิร์ฟเวอร์คิด
+                    this.total = afterDiscount + this.serviceCharge;
+                    this.tax = this.taxEnabled
+                        ? this.total * this.taxPercentage / (100 + this.taxPercentage)
+                        : 0;
 
                     // Calculate PV and Points
                     this.cartPV = this.cart.reduce((sum, item) => sum + ((item.pv || 0) * item.quantity), 0);
@@ -1421,12 +1421,12 @@
                         'name' => $p->name,
                         'sku' => $p->sku,
                         'barcode' => $p->barcode ?? $p->sku,
-                        'price' => $p->price,
+                        'price' => $posVat->unitPrice($p),
                         'image' => $p->image_urls[0] ?? null,
                         'stock_quantity' => $p->stock_quantity,
                         'track_inventory' => $p->track_inventory,
                         'pv' => $p->pv ?? 0,
-                        'points' => $p->points ?? floor($p->price * 0.01)
+                        'points' => $p->points ?? floor($posVat->unitPrice($p) * 0.01)
                     ]));
 
                     const found = productsData.find(p =>
