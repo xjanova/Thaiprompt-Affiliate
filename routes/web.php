@@ -441,6 +441,18 @@ Route::prefix('live')->name('live.')->controller(\App\Http\Controllers\LiveContr
     });
 });
 
+// =====================================================
+// 🎁 ทิป / สติ๊กเกอร์ของขวัญ (2026-12-19) — JSON สำหรับ <x-gifts.gift-sheet> (session + CSRF)
+//    กติกาเงินอยู่ที่ GiftService ที่เดียว (ใช้ร่วมกับ /api/v1/gifts)
+// =====================================================
+Route::middleware('auth')->prefix('gifts')->name('gifts.')->controller(\App\Http\Controllers\GiftController::class)->group(function () {
+    Route::get('/catalog', 'catalog')->middleware('throttle:60,1,web-gifts-read')->name('catalog');
+    Route::get('/targets', 'targets')->middleware('throttle:60,1,web-gifts-read')->name('targets');
+    Route::post('/send', 'send')->middleware('throttle:30,1,web-gifts-send')->name('send');
+    Route::get('/received', 'received')->middleware('throttle:60,1,web-gifts-read')->name('received');
+    Route::get('/sent', 'sent')->middleware('throttle:60,1,web-gifts-read')->name('sent');
+});
+
 // Cart Routes (Authenticated)
 Route::middleware('auth')->prefix('cart')->name('cart.')->group(function () {
     Route::get('/', [\App\Http\Controllers\CartController::class, 'index'])->name('index');

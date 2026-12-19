@@ -181,10 +181,13 @@
                         <span x-text="status === 'live' ? 'ยังไม่มีคอมเมนต์ เริ่มคุยกับร้านเป็นคนแรกเลย' : 'ยังไม่มีคอมเมนต์'"></span>
                     </div>
                     <template x-for="c in comments" :key="c.id">
-                        <div class="text-sm leading-snug">
+                        <div class="text-sm leading-snug"
+                             :class="c.gift ? 'rounded-xl bg-gradient-to-r from-rose-50 to-amber-50 dark:from-rose-500/10 dark:to-amber-500/10 px-2 py-1.5 ring-1 ring-rose-200/60' : ''">
                             <span class="font-bold" :class="c.is_seller ? 'text-rose-600' : 'text-[var(--deep1)]'" x-text="c.name"></span>
                             <span x-show="c.is_seller" class="rounded bg-rose-100 px-1 text-[10px] font-bold text-rose-600">ร้าน</span>
-                            <span class="break-words text-[var(--ink)]" x-text="c.body"></span>
+                            {{-- 🎁 บรรทัดของขวัญ (body ถูกสร้างที่เซิร์ฟเวอร์ "🐋 ส่งปลาวาฬ x2 · ข้อความ") --}}
+                            <span x-show="c.gift" class="rounded bg-amber-100 px-1 text-[10px] font-bold text-amber-700">ของขวัญ</span>
+                            <span class="break-words text-[var(--ink)]" :class="c.gift ? 'font-semibold text-rose-700' : ''" x-text="c.body"></span>
                         </div>
                     </template>
                 </div>
@@ -193,6 +196,17 @@
                         class="mx-4 mb-2 rounded-full bg-[var(--a1soft)] px-3 py-1.5 text-xs font-bold text-[var(--deep1)]">
                     มีคอมเมนต์ใหม่ ↓
                 </button>
+
+                {{-- 🎁 ส่งของขวัญให้ผู้ไลฟ์ (2026-12-19) — เฉพาะผู้ชมที่ล็อกอิน ไม่ใช่เจ้าของไลฟ์ ระหว่างออกอากาศ --}}
+                @auth
+                    @unless($detail['viewer']['is_host'] ?? false)
+                        <div x-show="status === 'live'" class="flex items-center justify-between gap-3 border-t border-black/5 px-4 py-2">
+                            <span class="text-xs text-[var(--ink2)]">ส่งของขวัญให้ร้าน 🌹 🏎️ 🐋 🚀</span>
+                            <x-gifts.gift-sheet recipient-role="host" context-type="live_session" :context-id="$live->id"
+                                                :recipient-name="$detail['session']['store']['name'] ?? null" :compact="true" label="ส่งของขวัญให้ผู้ไลฟ์" />
+                        </div>
+                    @endunless
+                @endauth
 
                 <form @submit.prevent="sendComment()" class="border-t border-black/5 p-3">
                     <div x-show="commentError" x-text="commentError" class="mb-2 rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-600" role="alert"></div>
@@ -224,6 +238,9 @@
         </div>
     </div>
 </main>
+
+{{-- 🎉 แอนิเมชันของขวัญสำหรับคนดูทุกคน (รวมคนที่ยังไม่ล็อกอิน) — แสดงจริงครั้งเดียวต่อหน้า --}}
+<x-gifts.gift-overlay />
 @endsection
 
 @push('scripts')
@@ -256,8 +273,13 @@
             failures: 0,
             stopped: false,
             atBottom: true,
+            playedGifts: new Set(),
 
             init() {
+                // 🎁 ของขวัญที่เราส่งเอง: แผ่นส่งเล่นแอนิเมชันไปแล้ว → จำไว้ไม่เล่นซ้ำตอน polling แล้วถามทันที
+                this._onGiftSent = (e) => { if (e.detail && e.detail.id) { this.playedGifts.add(e.detail.id); } this.poll(); };
+                window.addEventListener('gift-sent', this._onGiftSent);
+
                 this.$nextTick(() => this.scrollToBottom(true));
                 this.schedulePoll(3000);
 
@@ -279,6 +301,7 @@
                 clearTimeout(this.pollTimer);
                 clearTimeout(this.likeTimer);
                 document.removeEventListener('visibilitychange', this._onVisible);
+                window.removeEventListener('gift-sent', this._onGiftSent);
                 try { if (window.Echo) { window.Echo.leave('live.' + config.id); } } catch (e) { /* ข้าม */ }
             },
 
@@ -385,6 +408,9 @@
                 const fresh = list.filter((c) => !known.has(c.id));
                 if (!fresh.length) { return; }
 
+                // 🎁 บรรทัดของขวัญใหม่ → เล่นแอนิเมชันให้คนดูทุกคน (ข้ามของที่เราเพิ่งส่งเอง และบรรทัดเก่าเกิน 15 วิ)
+                fresh.forEach((c) => this.celebrateGift(c));
+
                 const merged = this.comments.concat(fresh).sort((a, b) => a.id - b.id);
                 // เก็บแค่ 200 รายการล่าสุด กันหน้าหน่วงเมื่อไลฟ์ยาว
                 this.comments = merged.slice(-200);
@@ -394,6 +420,19 @@
                 } else {
                     this.hasUnseen = true;
                 }
+            },
+
+            celebrateGift(c) {
+                if (!c || !c.gift) { return; }
+                const sendId = c.gift.send_id || null;
+                if (sendId && this.playedGifts.has(sendId)) { return; }
+                if (sendId) { this.playedGifts.add(sendId); }
+                const at = c.created_at ? Date.parse(c.created_at) : Date.now();
+                if (Number.isFinite(at) && Date.now() - at > 15000) { return; }
+                window.dispatchEvent(new CustomEvent('gift-celebrate', { detail: {
+                    animation: c.gift.animation, tier: c.gift.tier, emoji: c.gift.emoji, name_th: c.gift.name_th,
+                    quantity: c.gift.quantity, sender_name: c.name,
+                } }));
             },
 
             onFeedScroll() {

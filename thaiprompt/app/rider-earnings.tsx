@@ -49,6 +49,7 @@ import {
 import { JOB_STATUS_LABEL, JOB_STATUS_TONE, formatThaiDateTime, riderTotalOf } from '@/components/rider/riderHelpers';
 import { IconTile, NavyCard, NoticeCard, type TileTone } from '@/components/rider/RiderVisuals';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
+import { ReceivedGiftsCard } from '@/components/gifts';
 
 const PERIODS: Array<{ key: EarningsPeriod; label: string; heading: string }> = [
   { key: 'today', label: 'วันนี้', heading: 'รายได้วันนี้' },
@@ -284,6 +285,8 @@ export default function RiderEarningsScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  /** เพิ่มทุกครั้งที่ดึงลงรีเฟรช → การ์ดทิปโหลดใหม่ด้วย */
+  const [giftsRefreshKey, setGiftsRefreshKey] = useState(0);
   /** งานรอปลดเงิน (วางของแล้ว รอ 24 ชม. / ลูกค้าแจ้งปัญหา) — §A7 */
   const [awaitingJobs, setAwaitingJobs] = useState<RiderJobSummary[]>([]);
 
@@ -373,6 +376,7 @@ export default function RiderEarningsScreen() {
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
+    setGiftsRefreshKey((k) => k + 1);
     await Promise.all([loadSummary(period, true), loadHistory(filter, 1, 'silent'), loadAwaiting()]);
     if (mountedRef.current) setRefreshing(false);
   }, [filter, loadAwaiting, loadHistory, loadSummary, period]);
@@ -514,6 +518,9 @@ export default function RiderEarningsScreen() {
           />
         </View>
       )}
+
+      {/* ---------- ทิปและของขวัญจากลูกค้า ---------- */}
+      <ReceivedGiftsCard title="ทิปและของขวัญที่ได้รับ" refreshKey={giftsRefreshKey} style={styles.block} />
 
       <View style={styles.links}>
         <Button3D

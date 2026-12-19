@@ -57,6 +57,9 @@
         </div>
     </section>
 
+    {{-- 🎁 (2026-12-19) ทิปและสติ๊กเกอร์ที่ลูกค้าส่งให้ (เข้ากระเป๋าทันที แยกจากค่าส่ง) --}}
+    <x-gifts.received-card role="rider" title="ทิปจากลูกค้า" />
+
     <nav class="nvm-tabs" aria-label="เลือกช่วงเวลา">
         @foreach($periodOptions as $key => $label)
             <a href="{{ route('user.rider.earnings', ['period' => $key]) }}" class="{{ $period === $key ? 'is-on' : '' }}" @if($period === $key) aria-current="page" @endif>{{ $label }}</a>

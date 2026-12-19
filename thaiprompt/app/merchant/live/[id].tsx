@@ -1403,7 +1403,15 @@ const CommentRow: React.FC<CommentRowProps> = ({ comment: c, first, locked, hidi
         {c.is_seller && <Pill label="ร้าน" tone="gold" size="sm" />}
         {!!c.created_at && <Text style={[typography.micro, { color: colors.textFaint }]}>{formatClock(c.created_at)}</Text>}
       </View>
-      <Text style={[typography.bodySm, styles.gapXs, { color: colors.text }]}>{c.body}</Text>
+      {/* คอมเมนต์ของขวัญจากผู้ชม: อีโมจิ + "ส่ง {ชื่อ} x{จำนวน}" */}
+      {!!c.gift && (
+        <Text style={[typography.bodySm, styles.gapXs, styles.bold, { color: colors.goldDeep }]}>
+          {c.gift.emoji} ส่ง {c.gift.name_th} x{c.gift.quantity}
+        </Text>
+      )}
+      {!!c.body && (!c.gift || !c.body.includes(c.gift.name_th)) && (
+        <Text style={[typography.bodySm, styles.gapXs, { color: colors.text }]}>{c.body}</Text>
+      )}
       <View style={styles.commentActions}>
         <SmallAction icon="eye-slash" label={hiding ? 'กำลังซ่อน…' : 'ซ่อน'} disabled={locked} onPress={onHide} a11y={`ซ่อนคอมเมนต์ของ ${c.name}`} />
         {canBan && (
