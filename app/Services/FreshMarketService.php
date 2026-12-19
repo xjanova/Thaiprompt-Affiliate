@@ -1731,6 +1731,13 @@ class FreshMarketService
 
             $this->notifier->statusChanged($locked, $action, $role, $summary);
 
+            // 🥬 (เจ้าของตัดสิน 2026-12-19 ข้อ 3) แบ่ง GP ที่เหลือหลังแคชแบ็ค/ค่าแนะนำ — ล้ม = cron gp:split-fresh-market ตามเก็บ
+            try {
+                app(GpSplitService::class)->splitFreshMarketOrder($locked);
+            } catch (\Throwable $e) {
+                Log::warning('FreshMarket: แบ่ง GP ล้มเหลว รอ cron ตามเก็บ', ['order_id' => $locked->id, 'error' => $e->getMessage()]);
+            }
+
             Log::info('FreshMarket: order เสร็จสิ้น', ['order_id' => $locked->id, 'by' => $role] + $summary);
         }
 
