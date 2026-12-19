@@ -1022,6 +1022,15 @@ Schedule::command('rider:handover-release --limit=100')
     ->name('rider-handover-release')
     ->runInBackground();
 
+// 🔊 เสียงน้องพร้อม (2026-12-19): ร้านยังไม่กดรับออเดอร์ → เตือนร้านเป็นระยะ, ใกล้/ครบเวลาแจ้งผู้ซื้อ
+//    (รอบละขั้นเดียวต่อออเดอร์ กันซ้ำด้วยแคช — ดู OrderVoiceAlertService)
+Schedule::command('voice-alerts:remind-unaccepted --limit=200')
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->onOneServer()
+    ->name('voice-alerts-remind-unaccepted')
+    ->runInBackground();
+
 // 🔧 งานช่าง/บริการ (2026-11-21): งานที่จ่ายแล้วแต่ยังไม่มีช่างรับ → หาช่างใหม่ (ข้ามคนที่ปฏิเสธ),
 //    ตัดช่างที่เงียบเกินเวลา, หาไม่ได้เกิน --give-up นาที/ใกล้เวลานัด → ยกเลิก + คืนเงินอัตโนมัติ
 //    ถ้าไม่ตั้งเวลาไว้ เงินลูกค้าจะค้างในงานที่ไม่มีใครรับ (รันซ้ำได้ ไม่คืนเงินซ้ำ)

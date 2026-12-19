@@ -94,7 +94,7 @@ class OrderVoiceAlertService
      */
     private function checkLeg(RiderJob $job, string $leg, mixed $targetLat, mixed $targetLng, float $lat, float $lng): array
     {
-        if ($targetLat === null || $targetLng === null || (float) $targetLat == 0.0 && (float) $targetLng == 0.0) {
+        if ($targetLat === null || $targetLng === null || ((float) $targetLat == 0.0 && (float) $targetLng == 0.0)) {
             return [];
         }
 

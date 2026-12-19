@@ -2,7 +2,7 @@
   "expo": {
     "name": "Thai Prompt APP",
     "slug": "thaiprompt",
-    "version": "3.400.0",
+    "version": "3.401.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "thaiprompt",
@@ -13,7 +13,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.thaiprompt.affiliate",
-      "buildNumber": "47",
+      "buildNumber": "48",
       "infoPlist": {
         "NSCameraUsageDescription": "แอปใช้กล้องเพื่อถ่ายรูปโปรไฟล์ ถ่ายรูปเอกสารยืนยันตัวตน (KYC) สแกน QR Code ตอนรับ-ส่งของ และส่งภาพตอนร้านค้าไลฟ์สดขายของ",
         "NSMicrophoneUsageDescription": "แอปใช้ไมโครโฟนเฉพาะตอนร้านค้าเริ่มไลฟ์สดขายของจากกล้องมือถือ เพื่อให้ผู้ชมได้ยินเสียง",
@@ -31,7 +31,7 @@
         "backgroundColor": "#0C1A33"
       },
       "package": "com.thaiprompt.affiliate",
-      "versionCode": 57,
+      "versionCode": 58,
       "permissions": [
         "android.permission.INTERNET",
         "android.permission.ACCESS_NETWORK_STATE",
@@ -77,7 +77,28 @@
         "expo-notifications",
         {
           "icon": "./assets/images/notification-icon.png",
-          "color": "#CFA349"
+          "color": "#CFA349",
+          "sounds": [
+            "./assets/sounds/np_seller_new_order.wav",
+            "./assets/sounds/np_seller_order_reminder.wav",
+            "./assets/sounds/np_seller_order_urgent.wav",
+            "./assets/sounds/np_seller_rider_coming.wav",
+            "./assets/sounds/np_seller_rider_near.wav",
+            "./assets/sounds/np_seller_rider_arrived.wav",
+            "./assets/sounds/np_buyer_shop_accepted.wav",
+            "./assets/sounds/np_buyer_shop_slow.wav",
+            "./assets/sounds/np_buyer_shop_timeout.wav",
+            "./assets/sounds/np_buyer_rider_assigned.wav",
+            "./assets/sounds/np_buyer_rider_picked_up.wav",
+            "./assets/sounds/np_buyer_rider_near.wav",
+            "./assets/sounds/np_buyer_rider_arrived.wav",
+            "./assets/sounds/np_buyer_handover_ready.wav",
+            "./assets/sounds/np_buyer_delivered.wav",
+            "./assets/sounds/np_rider_new_job.wav",
+            "./assets/sounds/np_rider_near_shop.wav",
+            "./assets/sounds/np_rider_near_customer.wav",
+            "./assets/sounds/np_rider_handover_ready.wav"
+          ]
         }
       ],
       [

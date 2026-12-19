@@ -1752,6 +1752,8 @@ export const registerPushToken = async (data: {
   device_id?: string;
   device_name?: string;
   app_version?: string;
+  /** 🔊 เปิดเสียงน้องพร้อมในแจ้งเตือน (ไม่ส่ง = เซิร์ฟเวอร์คงค่าเดิม) */
+  voice_alerts?: boolean;
 }): Promise<{
   success: boolean;
   data?: {

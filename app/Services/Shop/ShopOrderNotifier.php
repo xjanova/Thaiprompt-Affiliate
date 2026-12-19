@@ -157,7 +157,7 @@ class ShopOrderNotifier
                             'event' => $kind,
                             'order_id' => $order->id,
                             'order_number' => $order->order_number,
-                        ],
+                        ] + ($dedupeKind === 'actionable' ? ['voice' => 'seller_new_order'] : []),
                         url('/seller/orders/'.$order->id),
                         'ดูคำสั่งซื้อ',
                         'high'
@@ -238,6 +238,13 @@ class ShopOrderNotifier
      */
     private function buyerData(Order $order, string $event): array
     {
+        // 🔊 เสียงน้องพร้อม — ส่งถึงด้วยไรเดอร์ได้เสียงจาก RiderNotificationService::notifyParties แล้ว (ไม่ดังซ้ำ)
+        $voice = match (true) {
+            $event === 'processing' => 'buyer_shop_accepted',
+            $event === 'delivered' && ! $order->isRiderDelivery() => 'buyer_delivered',
+            default => null,
+        };
+
         return [
             'type' => 'shop_order',
             'role' => 'buyer',
@@ -245,7 +252,7 @@ class ShopOrderNotifier
             'order_id' => $order->id,
             'order_number' => $order->order_number,
             'status' => $order->status,
-        ];
+        ] + ($voice !== null ? ['voice' => $voice] : []);
     }
 
     private function buyer(Order $order): ?User
