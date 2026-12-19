@@ -320,7 +320,7 @@
                               style="display:flex; flex-direction:column; gap:8px;">
                             @csrf
                             <div style="color:var(--ink2);">
-                                ไรเดอร์วางไว้ ฿{{ number_format($depositCollected, 2) }}
+                                กติกา: คืนเฉพาะไรเดอร์ที่สะสมเงินประกันครบยอดแล้ว · ไรเดอร์วางไว้ ฿{{ number_format($depositCollected, 2) }}
                                 @if ($codOwed > 0) · <span style="color:var(--w-bad);">ยังต้องนำส่งเงินเก็บปลายทาง ฿{{ number_format($codOwed, 2) }}</span> @endif
                             </div>
                             @if ($depositRefundBlock)

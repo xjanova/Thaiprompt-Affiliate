@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Queue;
  * 🛡️ เงินประกันไรเดอร์: แอดมินบันทึกเงินก้อน / คืนเงินประกันตอนเลิก (2026-12-19)
  *
  * - บันทึกเงินก้อนนอกระบบ: บวกยอดสะสม ไม่ขยับกระเป๋า · ครบยอด = paid
- * - คืนเงินประกัน: แอดมินใส่ยอดเอง (ไม่เกินยอดที่วาง · คืนไม่เต็มต้องมีเหตุผล)
+ * - คืนเงินประกัน: เฉพาะคนที่สะสมครบยอดแล้ว · แอดมินใส่ยอดเอง (ไม่เกินยอดที่วาง · คืนไม่เต็มต้องมีเหตุผล)
  *   เข้ากระเป๋า = มีรายการเงินเข้าจริง · นอกระบบ = บันทึกอย่างเดียว · มีงานค้าง = คืนไม่ได้
  *
  * ยอดในเทสต์เป็นค่าทดสอบเท่านั้น — ต้องใช้ MySQL รันบน CI
@@ -116,8 +116,10 @@ class RiderDepositAdminTest extends MoneyTestCase
 
     public function test_refund_to_wallet_credits_real_money_and_closes_the_deposit(): void
     {
+        Setting::set('rider.deposit_target_amount', '120', 'float', 'rider');
         $rider = $this->makeRider(walletBalance: 50);
         $this->collectByInstallment($rider, 120);
+        $this->assertSame('paid', $rider->fresh()->deposit_status);
         // 4 บิล × ค่าวิ่ง 32 = 128 เข้ากระเป๋า − หักเงินประกัน 120 → 58
         $before = $this->walletBalance($rider->user);
         $this->assertEqualsWithDelta(58.0, $before, 0.001);
@@ -184,6 +186,26 @@ class RiderDepositAdminTest extends MoneyTestCase
         $this->assertSame('refunded', $rider->fresh()->deposit_status);
     }
 
+    public function test_refund_is_refused_until_the_deposit_is_complete(): void
+    {
+        // กติกาเจ้าของ (2026-12-19): คืนเฉพาะไรเดอร์ที่สะสมครบยอดแล้ว
+        $rider = $this->makeRider(walletBalance: 20);
+        $service = app(RiderDepositService::class);
+        $service->recordLumpSum($rider, 300, 'transfer');
+
+        $this->assertFalse($service->isComplete($rider->fresh()));
+        $this->assertSame('DEPOSIT_NOT_COMPLETE', $this->blockCode(fn () => $service->refund($rider->fresh(), 300, 'wallet')));
+        $this->assertSame('collecting', $rider->fresh()->deposit_status, 'ไม่เปลี่ยนอะไร');
+        $this->assertEqualsWithDelta(20.0, $this->walletBalance($rider->user), 0.001);
+        $this->assertSame(0, RiderDepositRecord::where('type', RiderDepositRecord::TYPE_REFUND)->count());
+
+        // วางเพิ่มจนครบ → คืนได้
+        $service->recordLumpSum($rider->fresh(), 200, 'cash');
+        $this->assertTrue($service->isComplete($rider->fresh()));
+        $service->refund($rider->fresh(), 500, 'wallet');
+        $this->assertSame('refunded', $rider->fresh()->deposit_status);
+    }
+
     public function test_refund_twice_or_with_nothing_collected_is_refused(): void
     {
         $rider = $this->makeRider();
@@ -191,15 +213,16 @@ class RiderDepositAdminTest extends MoneyTestCase
 
         $this->assertSame('DEPOSIT_NOTHING_TO_REFUND', $this->blockCode(fn () => $service->refund($rider, 10, 'wallet')));
 
-        $service->recordLumpSum($rider, 100, 'cash');
-        $service->refund($rider->fresh(), 100, 'wallet');
+        $service->recordLumpSum($rider, 500, 'cash');
+        $service->refund($rider->fresh(), 500, 'wallet');
 
-        $this->assertSame('DEPOSIT_ALREADY_REFUNDED', $this->blockCode(fn () => $service->refund($rider->fresh(), 100, 'wallet')));
+        $this->assertSame('DEPOSIT_ALREADY_REFUNDED', $this->blockCode(fn () => $service->refund($rider->fresh(), 500, 'wallet')));
         $this->assertSame(1, WalletTransaction::where('reference_type', RiderDepositService::REF_REFUND)->count());
     }
 
     public function test_no_more_installments_are_taken_after_refund(): void
     {
+        Setting::set('rider.deposit_target_amount', '10', 'float', 'rider');
         $rider = $this->makeRider();
         $this->collectByInstallment($rider, 10);
         app(RiderDepositService::class)->refund($rider->fresh(), 10, 'wallet');
