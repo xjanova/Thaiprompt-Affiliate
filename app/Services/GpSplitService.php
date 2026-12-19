@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Models\FreshMarketGpSplitPayout;
+use App\Models\FreshMarketOrder;
 use App\Models\GpSplitPayout;
 use App\Models\MlmMember;
 use App\Models\Order;
@@ -90,6 +92,19 @@ class GpSplitService
     public const SUB_CENTRAL_IN = 'gp_split_unallocated';
 
     public const SUB_CLAWBACK = 'gp_split_clawback';
+
+    /**
+     * 🥬 (เจ้าของตัดสิน 2026-12-19 ข้อ 3) แบ่ง GP ตลาดสดเฉพาะออเดอร์ที่ปิดตั้งแต่วันที่นี้ (migration ตั้งให้ตอนเปิดใช้)
+     *    ไม่ย้อนจ่ายออเดอร์เก่าก่อนเปิดใช้ · ไม่มีค่าตั้ง = ไม่แบ่ง GP ตลาดสด
+     */
+    public const KEY_FRESH_MARKET_SINCE = 'gp_split.fresh_market_since';
+
+    /** sub_type GP ตลาดสด / แคชแบ็ค / ค่าแนะนำเพื่อน (ค่าเดียวกับ FreshMarketService::PLATFORM_*) */
+    private const FRESH_GP = 'fresh_market_gp';
+
+    private const FRESH_CASHBACK = 'fresh_market_cashback';
+
+    private const FRESH_REFERRAL = 'fresh_market_referral';
 
     public function __construct(
         private readonly WalletService $wallets,
@@ -315,6 +330,17 @@ class GpSplitService
      */
     public function plan(Order $order, float $gp, array $config): array
     {
+        return $this->planForBuyer($order->user_id ? (int) $order->user_id : null, $gp, $config);
+    }
+
+    /**
+     * แผนการแบ่งตามผู้ซื้อ — ใช้ร่วมกันระหว่างออเดอร์ร้านค้าและออเดอร์ตลาดสด
+     *
+     * @param  array<string, mixed>  $config
+     * @return array<int, array{role: string, level: int, user_id: ?int, mlm_member_id: ?int, percentage: float, amount: float, status: string, note: ?string}>
+     */
+    public function planForBuyer(?int $buyerUserId, float $gp, array $config): array
+    {
         $cents = (int) round($gp * 100);
         $share = fn (float $pct, int $base) => (int) floor($base * $pct / 100 + 1e-9);
 
@@ -369,7 +395,7 @@ class GpSplitService
         // ค่าบริหารสายงาน — ไล่ผังผู้บริหาร (เฉพาะนักธุรกิจ) เหนือผู้ซื้อขึ้นไปตามชั้นที่ตั้งไว้
         if ($mgmtCents > 0) {
             $paidMgmt = 0;
-            $member = MlmMember::where('user_id', $order->user_id)->first();
+            $member = $buyerUserId ? MlmMember::where('user_id', $buyerUserId)->first() : null;
             // 🧭 (2026-12-17 เจ้าของสั่ง แยกผังผู้บริโภค/ผังผู้บริหาร) ชั้นที่ N = นักธุรกิจคนที่ N เหนือผู้ซื้อ
             //    ผู้ซื้อเป็นนักธุรกิจ → ชั้น 1 = แม่ในผังผู้บริหาร · ผู้ซื้อเป็นผู้บริโภค → ชั้น 1 = นักธุรกิจคนแรก
             //    บนสายผู้แนะนำจริง แล้วไล่ต่อตามแม่ในผังผู้บริหาร · ผู้บริโภคไม่นับชั้น (ManagementTreeService::uplineChain)
@@ -377,7 +403,7 @@ class GpSplitService
             // กันจ่ายซ้ำคนเดิม: สายวน → uplineChain หยุดที่จุดวน (ชั้นที่เหลือไม่มีคน เงินเข้ากระเป๋ากลาง)
             //    และผู้ใช้คนเดียวรับได้ชั้นเดียวต่อออเดอร์ (กันสมาชิกสองแถวที่เป็นผู้ใช้คนเดียวกัน / ผู้ซื้อเอง)
             $chain = $member ? $this->tree->uplineChain($member, self::MAX_LEVELS) : [];
-            $paidUsers = $order->user_id ? [(int) $order->user_id => true] : [];
+            $paidUsers = $buyerUserId ? [$buyerUserId => true] : [];
             // % ต่อชั้นคือ "สัดส่วน" ของก้อนค่าบริหารสายงาน (หารด้วยผลรวม) → ทุกชั้นมีคน = จ่ายครบก้อน
             // เข้ากระเป๋ากลางเฉพาะชั้นที่ไม่มีคน + เศษสตางค์ (เจ้าของสั่ง ข้อ 3)
             $weightSum = array_sum(array_column($config['management_levels'], 'percentage'));
@@ -444,8 +470,22 @@ class GpSplitService
      */
     private function execute(Order $order, float $gp, array $plan): void
     {
+        $this->executeShares('Order', Order::class, (int) $order->id, (string) $order->order_number, 'ออเดอร์', $gp, $plan,
+            fn (array $attrs) => GpSplitPayout::create(['order_id' => $order->id] + $attrs));
+    }
+
+    /**
+     * ย้ายเงินตามแผน + บันทึกแถวผ่าน $saveRow — ใช้ร่วมกันระหว่างออเดอร์ร้านค้าและตลาดสด
+     *
+     * @param  string  $platformSource  source_type ของรายการกระเป๋าแพลตฟอร์ม
+     * @param  string  $walletSource  reference_type ของรายการกระเป๋าผู้รับ
+     * @param  array<int, array<string, mixed>>  $plan
+     * @param  callable(array<string, mixed>): mixed  $saveRow
+     */
+    private function executeShares(string $platformSource, string $walletSource, int $sourceId, string $orderNumber, string $orderLabel, float $gp, array $plan, callable $saveRow): void
+    {
         $fee = PlatformWallet::getFeeWallet();
-        $meta = ['order_number' => $order->order_number, 'gp_amount' => $gp];
+        $meta = ['order_number' => $orderNumber, 'gp_amount' => $gp];
 
         foreach ($plan as $share) {
             $amount = (float) $share['amount'];
@@ -453,15 +493,15 @@ class GpSplitService
 
             if ($share['status'] === GpSplitPayout::STATUS_PAID && $amount > 0) {
                 $user = User::find($share['user_id']);
-                $fee->deductFunds($amount, self::SUB_PAYOUT, 'Order', (int) $order->id, $meta + ['role' => $share['role'], 'level' => $share['level'], 'user_id' => $share['user_id']]);
+                $fee->deductFunds($amount, self::SUB_PAYOUT, $platformSource, $sourceId, $meta + ['role' => $share['role'], 'level' => $share['level'], 'user_id' => $share['user_id']]);
 
                 $wallet = $this->wallets->getOrCreateWallet($user);
                 $tx = $this->wallets->deposit(
                     $wallet,
                     $amount,
-                    $this->walletDescription($share, (string) $order->order_number),
-                    Order::class,
-                    (int) $order->id,
+                    $this->walletDescription($share, $orderNumber, $orderLabel),
+                    $walletSource,
+                    $sourceId,
                     $meta + ['gp_split_role' => $share['role'], 'level' => $share['level']],
                     'commission'
                 );
@@ -469,17 +509,16 @@ class GpSplitService
 
                 // มีหนี้ค้าง → หักจากเงินที่เพิ่งเข้า (เหมือนคอม MLM)
                 try {
-                    (new DebtCollectionService)->collectFromWalletIncome((int) $user->id, $amount, Order::class, (int) $order->id, 'ส่วนแบ่ง GP ออเดอร์ #'.$order->order_number);
+                    (new DebtCollectionService)->collectFromWalletIncome((int) $user->id, $amount, $walletSource, $sourceId, 'ส่วนแบ่ง GP '.$orderLabel.' #'.$orderNumber);
                 } catch (\Throwable $e) {
-                    Log::warning('GpSplit: debt collection failed', ['order_id' => $order->id, 'user_id' => $user->id, 'error' => $e->getMessage()]);
+                    Log::warning('GpSplit: debt collection failed', ['source' => $walletSource, 'order_id' => $sourceId, 'user_id' => $user->id, 'error' => $e->getMessage()]);
                 }
             } elseif ($share['status'] === GpSplitPayout::STATUS_CENTRAL && $amount > 0) {
-                $fee->deductFunds($amount, self::SUB_TO_CENTRAL, 'Order', (int) $order->id, $meta);
-                self::centralWallet()->addFunds($amount, self::SUB_CENTRAL_IN, 'Order', (int) $order->id, $meta + ['note' => $share['note']]);
+                $fee->deductFunds($amount, self::SUB_TO_CENTRAL, $platformSource, $sourceId, $meta);
+                self::centralWallet()->addFunds($amount, self::SUB_CENTRAL_IN, $platformSource, $sourceId, $meta + ['note' => $share['note']]);
             }
 
-            GpSplitPayout::create([
-                'order_id' => $order->id,
+            $saveRow([
                 'role' => $share['role'],
                 'level' => $share['level'],
                 'user_id' => $share['user_id'],
@@ -706,6 +745,170 @@ class GpSplitService
             ->sum('amount'), 2);
     }
 
+    // =====================================================================
+    // ตลาดสด (เจ้าของตัดสิน 2026-12-19 ข้อ 3)
+    // =====================================================================
+
+    /**
+     * แบ่ง GP ของออเดอร์ตลาดสดที่ปิดแล้ว (idempotent) — สัดส่วน/ผู้รับเหมือนออเดอร์ร้านค้า
+     *
+     * แบ่งเฉพาะ GP ที่เหลือหลังจ่ายแคชแบ็คผู้ซื้อและค่าแนะนำเพื่อน (เจ้าของเลือก 1ก)
+     * ออเดอร์ตลาดสดที่ปิดแล้วคืนเงินไม่ได้ (เงินออกจาก escrow แล้ว) จึงไม่ต้องดึงคืน
+     * GP 0% (ช่วงโปรฯ) → ไม่มีอะไรแบ่ง จนกว่าจะตั้งอัตรา GP ตลาดสด
+     *
+     * @return array{order_id: int, status: string, gp?: float, shares?: array<int, array<string, mixed>>, reason?: string}
+     */
+    public function splitFreshMarketOrder(FreshMarketOrder $order): array
+    {
+        $result = ['order_id' => (int) $order->id, 'status' => 'skipped'];
+
+        $config = $this->config();
+        if (! $config['enabled']) {
+            return $result + ['reason' => 'disabled'];
+        }
+
+        $since = self::freshMarketSince();
+        if ($since === null) {
+            return $result + ['reason' => 'not_started'];
+        }
+
+        return DB::transaction(function () use ($order, $config, $result, $since) {
+            /** @var FreshMarketOrder|null $locked */
+            $locked = FreshMarketOrder::whereKey($order->id)->lockForUpdate()->first();
+
+            if (! $locked) {
+                return $result + ['reason' => 'order_missing'];
+            }
+            if ($locked->order_status !== FreshMarketOrder::STATUS_COMPLETED || $locked->payment_status !== 'paid') {
+                return $result + ['reason' => 'not_completed'];
+            }
+            // ออเดอร์ที่ปิดก่อนเปิดใช้ → ไม่ย้อนจ่าย
+            if ($locked->completed_at === null || $locked->completed_at->lt($since)) {
+                return $result + ['reason' => 'before_start'];
+            }
+            if (FreshMarketGpSplitPayout::where('fresh_market_order_id', $locked->id)->exists()) {
+                return $result + ['reason' => 'already_split'];
+            }
+
+            $gp = $this->splittableFreshGp((int) $locked->id);
+            if ($gp <= 0) {
+                return $result + ['reason' => 'no_gp'];
+            }
+
+            $errors = self::validateConfig($config);
+            if ($errors !== []) {
+                Log::warning('GpSplit: invalid config, fresh market order not split', ['fresh_market_order_id' => $locked->id, 'errors' => $errors]);
+
+                return $result + ['reason' => 'invalid_config', 'errors' => $errors];
+            }
+
+            // กันซ้ำระดับฐานข้อมูล (เหมือน gp_split_orders)
+            if (DB::table('fresh_market_gp_split_orders')->insertOrIgnore(['fresh_market_order_id' => (int) $locked->id, 'created_at' => now()]) === 0) {
+                return $result + ['reason' => 'already_split'];
+            }
+
+            $buyerId = $locked->buyer_id ? (int) $locked->buyer_id : null;
+            $plan = $this->planForBuyer($buyerId, $gp, $config);
+            $this->executeShares(
+                FreshMarketOrder::class,
+                FreshMarketOrder::class,
+                (int) $locked->id,
+                (string) $locked->order_number,
+                'ออเดอร์ตลาดสด',
+                $gp,
+                $plan,
+                fn (array $attrs) => FreshMarketGpSplitPayout::create(['fresh_market_order_id' => $locked->id] + $attrs)
+            );
+
+            Log::info('GpSplit: fresh market order split', ['fresh_market_order_id' => $locked->id, 'gp' => $gp]);
+
+            return ['order_id' => (int) $locked->id, 'status' => 'split', 'gp' => $gp, 'shares' => $plan];
+        });
+    }
+
+    /**
+     * GP ตลาดสดที่เหลือให้แบ่ง = GP ที่เข้ากระเป๋า fee − แคชแบ็คผู้ซื้อ − ค่าแนะนำเพื่อน (ของออเดอร์นี้)
+     */
+    public function splittableFreshGp(int $orderId): float
+    {
+        $sum = fn (string $subType, string $type) => (float) PlatformTransaction::query()
+            ->where('source_type', FreshMarketOrder::class)
+            ->where('source_id', $orderId)
+            ->where('sub_type', $subType)
+            ->where('type', $type)
+            ->where('status', 'completed')
+            ->sum('amount');
+
+        $left = $sum(self::FRESH_GP, 'income') - $sum(self::FRESH_CASHBACK, 'expense') - $sum(self::FRESH_REFERRAL, 'expense');
+
+        return round(max(0.0, $left), 2);
+    }
+
+    /**
+     * ออเดอร์ตลาดสดที่ปิดแล้วแต่ยังไม่ได้แบ่ง GP (ให้ cron ตามเก็บ ถ้าการแบ่งตอนปิดออเดอร์ล้ม)
+     *
+     * @return int จำนวนออเดอร์ที่แบ่งสำเร็จ
+     */
+    public function processPendingFreshMarket(int $limit = 100): int
+    {
+        $since = self::freshMarketSince();
+        if ($since === null || ! $this->config()['enabled']) {
+            return 0;
+        }
+
+        $done = 0;
+        $orders = FreshMarketOrder::query()
+            ->where('order_status', FreshMarketOrder::STATUS_COMPLETED)
+            ->where('payment_status', 'paid')
+            ->where('completed_at', '>=', $since)
+            ->whereNotExists(function ($q) {
+                $q->select(DB::raw(1))->from('fresh_market_gp_split_orders')
+                    ->whereColumn('fresh_market_gp_split_orders.fresh_market_order_id', 'fresh_market_orders.id');
+            })
+            // มี GP เข้ากระเป๋า fee จริง (ช่วง GP 0% ไม่ต้องไล่ทุกออเดอร์)
+            ->whereExists(function ($q) {
+                $q->select(DB::raw(1))->from('platform_transactions')
+                    ->where('platform_transactions.source_type', FreshMarketOrder::class)
+                    ->whereColumn('platform_transactions.source_id', 'fresh_market_orders.id')
+                    ->where('platform_transactions.sub_type', self::FRESH_GP)
+                    ->where('platform_transactions.type', 'income')
+                    ->where('platform_transactions.status', 'completed')
+                    ->where('platform_transactions.amount', '>', 0);
+            })
+            ->orderBy('id')
+            ->limit($limit)
+            ->get();
+
+        foreach ($orders as $order) {
+            try {
+                if (($this->splitFreshMarketOrder($order)['status'] ?? '') === 'split') {
+                    $done++;
+                }
+            } catch (\Throwable $e) {
+                Log::error('GpSplit: pending fresh market split failed', ['fresh_market_order_id' => $order->id, 'error' => $e->getMessage()]);
+            }
+        }
+
+        return $done;
+    }
+
+    /**
+     * วันเริ่มแบ่ง GP ตลาดสด (null = ยังไม่เปิดใช้)
+     */
+    public static function freshMarketSince(): ?\Illuminate\Support\Carbon
+    {
+        $raw = Setting::get(self::KEY_FRESH_MARKET_SINCE);
+        if (! is_string($raw) || trim($raw) === '') {
+            return null;
+        }
+
+        try {
+            return \Illuminate\Support\Carbon::parse($raw);
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
     /**
      * กระเป๋ากลาง — เงิน GP ที่ไม่มีผู้รับ (เป็นของแพลตฟอร์ม แยกยอดไว้ให้เห็น)
      */
@@ -742,7 +945,7 @@ class GpSplitService
         ];
     }
 
-    private function walletDescription(array $share, string $orderNumber): string
+    private function walletDescription(array $share, string $orderNumber, string $orderLabel = 'ออเดอร์'): string
     {
         $label = match ($share['role']) {
             GpSplitPayout::ROLE_CEO => 'ส่วนแบ่ง GP (CEO)',
@@ -751,7 +954,7 @@ class GpSplitService
             default => 'ส่วนแบ่ง GP',
         };
 
-        return $label.' ออเดอร์ #'.$orderNumber;
+        return $label.' '.$orderLabel.' #'.$orderNumber;
     }
 
     private function pct(mixed $value): float

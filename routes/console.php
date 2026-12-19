@@ -782,6 +782,14 @@ Schedule::command('gp:split-pending --limit=100')
     ->name('gp-split-pending')
     ->runInBackground();
 
+// 15b2) 🥬 (2026-12-19) GP ตลาดสด — ออเดอร์ที่ปิดแล้วแต่การแบ่ง GP ตอนปิดล้ม ทุก 30 นาที
+Schedule::command('gp:split-fresh-market --limit=100')
+    ->everyThirtyMinutes()
+    ->withoutOverlapping(30)
+    ->onOneServer()
+    ->name('gp-split-fresh-market')
+    ->runInBackground();
+
 // 15c) 🎥 (2026-12-16) ไลฟ์สด — ทุกนาที: จบไลฟ์เกินเวลา/ผู้ไลฟ์หลุด, คิดค่าส่งต่อรายนาที, นับคนดู
 Schedule::command('live:tick')
     ->everyMinute()
