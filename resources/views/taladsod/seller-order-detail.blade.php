@@ -277,6 +277,9 @@
     </div>
 @endif
 
+{{-- 🚩 คะแนน + รายงาน/บล็อก ผู้ซื้อและไรเดอร์ของออเดอร์นี้ --}}
+<x-moderation.source-parties source-type="fresh-market" :source-id="$order->id" />
+
 </div>
 @endsection
 

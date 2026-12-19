@@ -214,11 +214,28 @@ class DeliveryFeeCalculator
     }
 
     /**
-     * ระยะทางอยู่ในพื้นที่ให้บริการหรือไม่
+     * ระยะส่งไกลสุดของร้านนี้ (กม.) = ค่าที่ร้านตั้ง (rider_max_distance_km) แต่ไม่เกินเพดานระบบ
+     *
+     * ร้านไม่ได้ตั้ง/ตั้ง 0 = ใช้เพดานระบบ rider.max_distance_km (2026-12-19 เจ้าของ: "ให้ร้านค้ากำหนดว่าส่งได้ไม่เกินกี่กิโล")
      */
-    public function isWithinServiceArea(float $distanceKm): bool
+    public function maxDistanceKmFor(?Model $store): float
     {
-        return $distanceKm <= $this->maxDistanceKm();
+        $system = $this->maxDistanceKm();
+        $own = $store?->getAttribute('rider_max_distance_km');
+
+        if (is_numeric($own) && (float) $own > 0) {
+            return round(min($system, (float) $own), 2);
+        }
+
+        return $system;
+    }
+
+    /**
+     * ระยะทางอยู่ในพื้นที่ให้บริการหรือไม่ (ส่งร้านมา = ใช้ระยะไกลสุดที่ร้านตั้ง)
+     */
+    public function isWithinServiceArea(float $distanceKm, ?Model $store = null): bool
+    {
+        return $distanceKm <= $this->maxDistanceKmFor($store);
     }
 
     /**
@@ -356,8 +373,8 @@ class DeliveryFeeCalculator
             'estimated_duration_minutes' => $route !== null
                 ? $route->duration_minutes + 5
                 : $this->estimateDurationMinutes($distanceKm),
-            'within_service_area' => $this->isWithinServiceArea($distanceKm),
-            'max_distance_km' => round($this->maxDistanceKm(), 2),
+            'within_service_area' => $this->isWithinServiceArea($distanceKm, $store),
+            'max_distance_km' => round($this->maxDistanceKmFor($store), 2),
             // ===== ไรเดอร์รอบ 2 =====
             'distance_source' => $route?->source ?? RouteResult::SOURCE_HAVERSINE,
             'route_polyline' => $route?->polyline,

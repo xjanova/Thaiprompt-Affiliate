@@ -34,6 +34,7 @@ class VendorStore extends Model
 
     protected $fillable = [
         'rider_bonus',  // ไรเดอร์รอบ 2
+        'rider_max_distance_km',  // ร้านส่งได้ไม่เกินกี่ กม. (2026-12-19)
         'rider_bonus_peak',  // ไรเดอร์รอบ 2
         'rider_free_delivery',  // ไรเดอร์รอบ 2
         'user_id',
@@ -109,6 +110,7 @@ class VendorStore extends Model
         'accepting_orders' => 'boolean',
         'opening_hours' => 'array',
         'rider_bonus' => 'decimal:2',  // ไรเดอร์รอบ 2
+        'rider_max_distance_km' => 'decimal:2',
         'rider_bonus_peak' => 'decimal:2',  // ไรเดอร์รอบ 2
         'rider_free_delivery' => 'boolean',  // ไรเดอร์รอบ 2
         'banner_position_y' => 'integer',

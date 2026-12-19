@@ -48,8 +48,21 @@
             <input type="number" name="rider_bonus" x-model.number="bonus" :min="min" :max="max" step="1"
                    inputmode="numeric" class="{{ $inputClass }} tp-num">
         </label>
+        {{-- ปุ่มลัดโบนัส (2026-12-19 เจ้าของ: เงินที่ตั้งเริ่มที่ ฿10) — ไม่ต่ำกว่าโบนัสเดิม ไม่เกินเพดาน --}}
+        <div class="flex flex-wrap gap-1.5">
+            @foreach([10, 20, 30, 50, 100] as $chip)
+                <button type="button" x-show="{{ $chip }} >= min && {{ $chip }} <= max"
+                        @click="bonus = {{ $chip }}"
+                        class="rounded-full border px-2.5 py-1 text-xs font-semibold transition"
+                        :class="bonus === {{ $chip }} ? 'border-amber-500 bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300' : 'border-gray-200 dark:border-gray-700'">
+                    ฿{{ $chip }}
+                </button>
+            @endforeach
+            <button type="button" x-show="bonus > 0 && min === 0" @click="bonus = 0"
+                    class="rounded-full border border-gray-200 px-2.5 py-1 text-xs dark:border-gray-700">ไม่ให้โบนัส</button>
+        </div>
         <div class="leading-relaxed" style="color:var(--ink2); font-size:11.5px;">
-            ของใหญ่/หนักควรเพิ่มโบนัส ไม่งั้นอาจไม่มีไรเดอร์รับงาน ·
+            ของใหญ่/หนักควรเพิ่มโบนัส ไม่งั้นอาจไม่มีไรเดอร์รับงาน · ให้โบนัสเริ่มที่ ฿10 ·
             สูงสุด ฿{{ number_format($max, 0) }} · หักจากรายได้ร้านตอนแบ่งเงิน
             @if($current > 0) · ตอนนี้ ฿{{ number_format($current, 0) }} (ลดไม่ได้) @endif
         </div>

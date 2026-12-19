@@ -8,6 +8,8 @@
  * - คอมเมนต์: ส่งได้ 300 ตัวอักษร · ส่งถี่เกิน (COMMENT_TOO_FAST) / ถูกปิดคอมเมนต์ (COMMENT_BLOCKED) → แจ้งใต้ช่องพิมพ์
  * - ถูกใจ: กดรัวได้ รวมยอดแล้วส่งทีเดียวทุก ~0.8 วินาที (server รับครั้งละ ≤ 20)
  * - แจ้งเตือนเมื่อร้านไลฟ์ (POST /live/stores/{id}/notify) — เปิด = ติดตามร้านด้วย
+ * - ส่งของขวัญให้คนไลฟ์ (GiftSheet · context live_session) — คอมเมนต์ที่มี gift จาก poll = ทุกคนเห็นแอนิเมชันฉลองครั้งเดียว
+ *   คอมเมนต์ของขวัญในชุดแรกที่เก่ากว่า ~15 วินาทีไม่เล่นซ้ำ · ของขวัญที่เราส่งเองเล่นทันทีแล้วไม่เล่นซ้ำตอน poll กลับมา
  * - หยุดถามเมื่อออกจากหน้า / แอปไปเบื้องหลัง / ไลฟ์จบแล้ว · ถามพลาดชั่วคราว = ข้อมูลเดิมค้างไว้ ไม่ล้างจอ
  */
 
@@ -28,10 +30,12 @@ import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text, TextInput } from '@/components/ui/Text';
-import { Button3D, Card3D, EmptyState, Icon, Pill, PriceText, Screen, resultHaptic, tapHaptic } from '@/components/ui';
+import { Button3D, Card3D, EmptyState, Icon, Pill, PriceText, Screen, formatBaht, resultHaptic, tapHaptic } from '@/components/ui';
 import { CartButton } from '@/components/shop';
 import { LivePlayer } from '@/components/live/LivePlayer';
 import { LiveBadge, compactCount } from '@/components/live/LiveKit';
+import { GiftAnimationOverlay, GiftSheet, type GiftAnimationOverlayHandle, type GiftOverlayEvent } from '@/components/gifts';
+import type { GiftSend } from '@/services/api/giftsApi';
 import { useAuthStore } from '@/stores/authStore';
 import { useCartStore } from '@/stores/cartStore';
 import {
@@ -52,6 +56,10 @@ import { useTheme, radii, spacing, typography } from '@/theme';
 /** เก็บคอมเมนต์ไว้แสดงไม่เกินนี้ (ไลฟ์ยาวๆ ไม่ให้หน่วยความจำบวม) */
 const MAX_COMMENTS = 200;
 const LIKE_FLUSH_MS = 800;
+/** คอมเมนต์ของขวัญในชุดแรกที่เก่ากว่านี้ ไม่เล่นแอนิเมชันซ้ำ */
+const GIFT_REPLAY_WINDOW_MS = 15_000;
+/** ของขวัญที่เราส่งเอง — รอ poll กลับมาไม่เกินนี้ (เกินแล้วลืม) */
+const OWN_GIFT_TTL_MS = 60_000;
 
 const isFinished = (status: string) => status === 'ended' || status === 'cancelled';
 
@@ -75,6 +83,7 @@ export default function LiveWatchScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const myUserId = useAuthStore((s) => s.user?.id ?? 0);
   const addToCart = useCartStore((s) => s.add);
 
   const [load, setLoad] = useState<LoadState>({ kind: 'loading' });
@@ -88,6 +97,7 @@ export default function LiveWatchScreen() {
   const [likes, setLikes] = useState(0);
   const [addingId, setAddingId] = useState<number | null>(null);
   const [notifyBusy, setNotifyBusy] = useState(false);
+  const [giftOpen, setGiftOpen] = useState(false);
 
   const mountedRef = useRef(true);
   const lastIdRef = useRef(0);
@@ -98,6 +108,15 @@ export default function LiveWatchScreen() {
   const listRef = useRef<FlatList<LiveComment>>(null);
   /** อยู่ท้ายรายการคอมเมนต์ → คอมเมนต์ใหม่เลื่อนตาม · เปิดหน้าใหม่/ดูวิดีโอ-สินค้าอยู่ → ไม่ดึงจอลง */
   const nearBottomRef = useRef(false);
+  const overlayRef = useRef<GiftAnimationOverlayHandle>(null);
+  /** แอนิเมชันที่มาก่อน overlay จะ mount (ชุดแรกตอนหน้ายังโหลด) — เล่นเมื่อหน้าพร้อม */
+  const pendingOverlayRef = useRef<GiftOverlayEvent[]>([]);
+  /** id คอมเมนต์ของขวัญที่เล่นแอนิเมชันไปแล้ว (กันเล่นซ้ำ) */
+  const playedGiftIdsRef = useRef<Set<number>>(new Set());
+  /** ของขวัญที่เราเพิ่งส่ง (เล่นไปแล้วตอนส่ง) — poll กลับมาตรงกัน = ข้าม */
+  const ownGiftsRef = useRef<{ code: string; quantity: number; at: number }[]>([]);
+  const myUserIdRef = useRef(myUserId);
+  myUserIdRef.current = myUserId;
 
   useEffect(() => {
     mountedRef.current = true;
@@ -106,11 +125,58 @@ export default function LiveWatchScreen() {
     };
   }, []);
 
-  const applyComments = useCallback((incoming: LiveComment[]) => {
-    if (incoming.length === 0) return;
-    for (const c of incoming) if (c.id > lastIdRef.current) lastIdRef.current = c.id;
-    setComments((prev) => mergeComments(prev, incoming));
+  /**
+   * เล่นแอนิเมชันของคอมเมนต์ของขวัญใหม่ (ครั้งเดียวต่อคอมเมนต์)
+   * initial = ชุดแรกตอนเปิดหน้า → เล่นเฉพาะอันที่ส่งมาไม่เกิน ~15 วินาที (เทียบเวลา server ถ้ามี)
+   */
+  const playGiftComments = useCallback((incoming: LiveComment[], initial: boolean, serverTime: string | null) => {
+    const serverNow = serverTime ? Date.parse(serverTime) : NaN;
+    const now = Number.isFinite(serverNow) ? serverNow : Date.now();
+    const played = playedGiftIdsRef.current;
+    for (const c of incoming) {
+      if (!c.gift || c.id <= 0 || played.has(c.id)) continue;
+      played.add(c.id);
+      if (initial) {
+        const at = c.created_at ? Date.parse(c.created_at) : NaN;
+        if (!Number.isFinite(at) || now - at > GIFT_REPLAY_WINDOW_MS) continue;
+      }
+      // ของขวัญที่เราส่งเอง เล่นไปแล้วตอนกดส่ง → ข้าม (จับคู่ด้วยรหัส + จำนวน)
+      if (myUserIdRef.current && c.user_id === myUserIdRef.current) {
+        const cutoff = Date.now() - OWN_GIFT_TTL_MS;
+        ownGiftsRef.current = ownGiftsRef.current.filter((o) => o.at >= cutoff);
+        const idx = ownGiftsRef.current.findIndex((o) => o.code === c.gift!.code && o.quantity === c.gift!.quantity);
+        if (idx >= 0) {
+          ownGiftsRef.current.splice(idx, 1);
+          continue;
+        }
+      }
+      const event: GiftOverlayEvent = {
+        emoji: c.gift.emoji,
+        animation: c.gift.animation,
+        tier: c.gift.tier,
+        quantity: c.gift.quantity,
+        title: `${c.name} ส่ง ${c.gift.name_th} x${c.gift.quantity}`,
+        subtitle: c.gift.amount_total > 0 ? formatBaht(c.gift.amount_total) : undefined,
+      };
+      if (overlayRef.current) overlayRef.current.play(event);
+      else pendingOverlayRef.current.push(event);
+    }
+    // กันชุด id โตไม่สิ้นสุดในไลฟ์ยาวๆ
+    if (played.size > MAX_COMMENTS * 2) {
+      const keep = Array.from(played).slice(-MAX_COMMENTS);
+      playedGiftIdsRef.current = new Set(keep);
+    }
   }, []);
+
+  const applyComments = useCallback(
+    (incoming: LiveComment[], opts?: { initial?: boolean; serverTime?: string | null }) => {
+      if (incoming.length === 0) return;
+      for (const c of incoming) if (c.id > lastIdRef.current) lastIdRef.current = c.id;
+      setComments((prev) => mergeComments(prev, incoming));
+      playGiftComments(incoming, opts?.initial === true, opts?.serverTime ?? null);
+    },
+    [playGiftComments]
+  );
 
   const applyState = useCallback((s: LiveState) => {
     statusRef.current = s.status;
@@ -132,7 +198,7 @@ export default function LiveWatchScreen() {
       setViewer(res.data.viewer);
       lastIdRef.current = 0;
       setComments([]);
-      applyComments(res.data.comments);
+      applyComments(res.data.comments, { initial: true, serverTime: res.data.state.server_time });
       applyState(res.data.state);
       setLoad({ kind: 'ready' });
     } else if (res.status === 404 || res.code === 'LIVE_NOT_FOUND') {
@@ -155,7 +221,7 @@ export default function LiveWatchScreen() {
     if (!mountedRef.current) return;
     if (res.success) {
       applyState(res.data.state);
-      applyComments(res.data.comments);
+      applyComments(res.data.comments, { serverTime: res.data.state.server_time });
     } else if (res.code === 'LIVE_NOT_FOUND') {
       // ร้านยกเลิก/ระบบไลฟ์ถูกปิดระหว่างดู
       statusRef.current = 'cancelled';
@@ -165,6 +231,14 @@ export default function LiveWatchScreen() {
   }, [liveId, applyComments, applyState]);
 
   const isReady = load.kind === 'ready';
+
+  // หน้าพร้อม (overlay mount แล้ว) → เล่นแอนิเมชันที่ค้างจากชุดแรก
+  useEffect(() => {
+    if (!isReady || pendingOverlayRef.current.length === 0) return;
+    const queued = pendingOverlayRef.current;
+    pendingOverlayRef.current = [];
+    requestAnimationFrame(() => queued.forEach((e) => overlayRef.current?.play(e)));
+  }, [isReady]);
   useFocusEffect(
     useCallback(() => {
       if (!isReady) return undefined;
@@ -263,6 +337,25 @@ export default function LiveWatchScreen() {
       setViewer((v) => ({ ...v, notify_live: !next }));
       Alert.alert('ตั้งค่าแจ้งเตือนไม่สำเร็จ', res.message);
     }
+  };
+
+  // ---------- ส่งของขวัญให้คนไลฟ์ ----------
+  const onGiftSent = (g: GiftSend) => {
+    setGiftOpen(false);
+    const isTip = g.kind === 'tip' || !g.gift;
+    if (!isTip && g.gift) {
+      // poll จะส่งคอมเมนต์ของขวัญนี้กลับมา → จำไว้ จะได้ไม่เล่นซ้ำ
+      ownGiftsRef.current.push({ code: g.gift.code, quantity: g.quantity, at: Date.now() });
+    }
+    overlayRef.current?.play({
+      emoji: isTip ? '💰' : g.gift!.emoji,
+      animation: isTip ? 'tip' : g.gift!.animation,
+      tier: isTip ? 'medium' : g.gift!.tier,
+      quantity: g.quantity,
+      title: isTip ? `คุณส่งทิป ${formatBaht(g.amount_total)} ให้ร้าน` : `คุณส่ง ${g.gift!.name_th} x${g.quantity}`,
+    });
+    // ดึงคอมเมนต์ใหม่เร็วขึ้น (ไม่ต้องรอรอบ 3 วินาที)
+    setTimeout(() => poll(), 600);
   };
 
   // ---------- ใส่ตะกร้า ----------
@@ -389,6 +482,20 @@ export default function LiveWatchScreen() {
           <Icon name="heart" size={16} color={colors.danger} weight="fill" />
           <Text style={[typography.caption, { color: colors.danger }]}>{compactCount(likes)}</Text>
         </Pressable>
+        {isLive && !viewer.is_host && (
+          <Pressable
+            onPress={() => {
+              tapHaptic();
+              setGiftOpen(true);
+            }}
+            style={[styles.likeBtn, { backgroundColor: colors.goldSoft }]}
+            accessibilityRole="button"
+            accessibilityLabel="ส่งของขวัญให้ร้าน"
+          >
+            <Icon name="gift" size={16} color={colors.goldDeep} weight="fill" />
+            <Text style={[typography.caption, { color: colors.goldDeep }]}>ของขวัญ</Text>
+          </Pressable>
+        )}
       </View>
 
       {!viewer.is_host && !!storeId && (
@@ -495,6 +602,19 @@ export default function LiveWatchScreen() {
           </View>
         )}
       </KeyboardAvoidingView>
+
+      {/* ส่งของขวัญให้คนไลฟ์ + แอนิเมชันฉลอง (ไม่บังการกด) */}
+      <GiftSheet
+        visible={giftOpen}
+        onClose={() => setGiftOpen(false)}
+        contextType="live_session"
+        contextId={liveId}
+        recipientRole="host"
+        recipientName={session?.store?.name ?? 'ร้านที่ไลฟ์'}
+        playOverlay={false}
+        onSent={onGiftSent}
+      />
+      <GiftAnimationOverlay ref={overlayRef} />
     </Screen>
   );
 }
@@ -505,6 +625,25 @@ export default function LiveWatchScreen() {
 
 const CommentRow: React.FC<{ comment: LiveComment }> = React.memo(({ comment }) => {
   const { colors } = useTheme();
+  if (comment.gift) {
+    // บรรทัดของขวัญ: อีโมจิ + "ส่ง {ชื่อ} x{จำนวน}"
+    return (
+      <View style={[styles.comment, styles.giftComment, { backgroundColor: colors.goldSoft, borderColor: colors.gold }]}>
+        <Text allowFontScaling={false} style={styles.giftEmoji}>
+          {comment.gift.emoji}
+        </Text>
+        <Text style={[typography.bodySm, styles.flex, { color: colors.text }]}>
+          <Text style={[typography.bodySm, styles.commentName, { color: colors.textStrong }]}>{comment.name}</Text>
+          {'  '}
+          <Text style={[typography.bodySm, styles.commentName, { color: colors.goldDeep }]}>
+            ส่ง {comment.gift.name_th} x{comment.gift.quantity}
+          </Text>
+          {/* ข้อความแนบ (ข้ามถ้า server ใส่ชื่อของขวัญไว้ใน body ซ้ำ) */}
+          {comment.body && !comment.body.includes(comment.gift.name_th) ? `  ${comment.body}` : ''}
+        </Text>
+      </View>
+    );
+  }
   return (
     <View style={styles.comment}>
       <Text style={[typography.bodySm, { color: colors.text }]}>
@@ -678,6 +817,19 @@ const styles = StyleSheet.create({
   },
   commentName: {
     fontWeight: '700',
+  },
+  giftComment: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    marginVertical: 2,
+    borderRadius: radii.md,
+    borderWidth: 1,
+  },
+  giftEmoji: {
+    fontSize: 22,
+    lineHeight: 28,
   },
   inputBar: {
     borderTopWidth: 1,

@@ -975,6 +975,11 @@ class FreshMarketService
             throw FreshMarketException::make('SELF_PURCHASE', 'ไม่สามารถสั่งซื้อสินค้าของร้านตัวเองได้', 403);
         }
 
+        // 🚩 (2026-12-19) ผู้ซื้อ/ร้านถูกแบนบทบาท หรือบล็อกกันอยู่ → สั่งไม่ได้ (รวมโหมด preview)
+        if ($partyReason = app(\App\Services\Moderation\PartyModerationService::class)->orderBlockReason((int) $buyer->id, (int) $seller->user_id)) {
+            throw FreshMarketException::make('PARTY_BLOCKED', $partyReason, 403);
+        }
+
         // รายการแรกใช้เป็นจุดรับของสำรอง (ร้านที่ยังไม่ปักหมุด) และคอลัมน์เดิมของออเดอร์
         $listing = FreshMarketListing::find($lines[0]['listing_id']);
 

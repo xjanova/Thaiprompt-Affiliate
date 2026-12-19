@@ -145,7 +145,7 @@ class SellerProductService
             'sku' => ['nullable', 'string', 'max:100', Rule::unique('products', 'sku')->ignore($product?->id)],
             'track_inventory' => 'nullable|boolean',
             'shipping_method' => 'nullable|in:'.implode(',', array_keys(self::SHIPPING_METHODS)),
-            'shipping_fee' => 'nullable|numeric|min:0|max:'.ProductController::MAX_SHIPPING_FEE,
+            'shipping_fee' => ['nullable', 'numeric', 'min:0', 'max:'.ProductController::MAX_SHIPPING_FEE, \App\Services\ShippingService::minimumFeeRule('ค่าส่งชิ้นแรก')],
             // ค่าส่งชิ้นถัดไปชิ้นละ (ค่าส่งเหมา) — null/0 = คิดครั้งเดียวต่อรายการ
             'shipping_fee_additional' => 'nullable|numeric|min:0|max:'.ProductController::MAX_SHIPPING_FEE,
             'shipping_weight_kg' => 'nullable|numeric|min:0|max:99999',

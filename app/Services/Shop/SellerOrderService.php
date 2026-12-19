@@ -366,13 +366,13 @@ class SellerOrderService
                 $order,
                 $size,
                 $bonus,
-                fn () => $this->dispatch->createJobForSource($order, 'shop_delivery'),
+                fn () => $this->dispatch->createJobForSource($order, 'shop_delivery', self::riderPickOptions($data, $sellerId)),
             );
         } catch (RiderJobException $e) {
             throw ShopException::make(ShopException::ACTION_NOT_ALLOWED, $e->getMessage(), 422, ['rider_code' => $e->errorCode]);
         }
 
-        return DB::transaction(function () use ($order, $sellerId, $job) {
+        return DB::transaction(function () use ($order, $sellerId, $job, $data) {
             $locked = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
 
             OrderItem::where('order_id', $locked->id)
@@ -385,8 +385,13 @@ class SellerOrderService
                 $locked->save();
             }
 
+            // ร้านเลือกไรเดอร์เองสำเร็จ = งานล็อกให้ไรเดอร์คนนั้นก่อน · ไม่ว่าง = ยิงหาทุกคนใกล้ร้านแทน
+            $pickedRider = $job->dispatch_type === 'locked' && $job->preferred_by_role === 'store';
+            $wantedRider = ($data['rider_pick'] ?? null) === 'rider';
             OrderTrackingHistory::createEntry($locked, 'rider_requested', 'ร้านเรียกไรเดอร์แล้ว', [
-                'description' => 'กำลังหาไรเดอร์ใกล้ร้าน',
+                'description' => $pickedRider
+                    ? 'ส่งงานให้ไรเดอร์ที่ร้านเลือกรับก่อน ถ้าไม่รับทันเวลาระบบจะหาไรเดอร์ใกล้ร้านต่อให้'
+                    : ($wantedRider ? 'ไรเดอร์ที่เลือกไม่ว่างตอนนี้ ระบบจึงแจ้งไรเดอร์ว่างใกล้ร้านทุกคนแทน' : 'กำลังหาไรเดอร์ใกล้ร้าน'),
                 'created_by' => $sellerId,
                 'created_by_type' => 'seller',
                 'meta_data' => ['rider_job_id' => $job->id, 'seller_id' => $sellerId],
@@ -394,6 +399,26 @@ class SellerOrderService
 
             return $locked->fresh();
         });
+    }
+
+    /**
+     * ตัวเลือกวิธีเรียกไรเดอร์ของร้าน → options ของ RiderDispatchService::createJobForSource
+     *
+     * @param  array<string, mixed>  $data  rider_pick (nearby|rider), pick_rider_id
+     * @return array{pick?: string, rider_id?: int|null, by_user_id?: int|null}
+     */
+    public static function riderPickOptions(array $data, int $sellerId): array
+    {
+        $pick = $data['rider_pick'] ?? null;
+        if (! in_array($pick, ['nearby', 'rider'], true)) {
+            return [];
+        }
+
+        return [
+            'pick' => $pick,
+            'rider_id' => $pick === 'rider' && is_numeric($data['pick_rider_id'] ?? null) ? (int) $data['pick_rider_id'] : null,
+            'by_user_id' => $sellerId,
+        ];
     }
 
     /**

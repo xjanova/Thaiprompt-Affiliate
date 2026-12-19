@@ -240,6 +240,9 @@
                     <a href="{{ route('taladsod.orders.show', $order->id) }}" class="tp-btn" rel="nofollow"><i class="fas fa-receipt" aria-hidden="true"></i> ดูรายละเอียดออเดอร์ (ต้องเข้าสู่ระบบ)</a>
                 @endif
             </section>
+
+            {{-- 🎁 ทิปไรเดอร์ (2026-12-19) — แสดงเฉพาะผู้ซื้อของงานนี้ที่ล็อกอินอยู่ (ลิงก์ติดตามเปิดได้โดยไม่ล็อกอิน) --}}
+            <x-gifts.tip-panel context-type="rider_job" :context-id="$job->id" title="ขอบคุณไรเดอร์ด้วยทิป / สติ๊กเกอร์" />
         </div>
     </div>
 </main>

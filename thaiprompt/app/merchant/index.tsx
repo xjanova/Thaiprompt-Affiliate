@@ -21,6 +21,7 @@ import { Text } from '@/components/ui/Text';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useAuthStore } from '@/stores/authStore';
+import { ReceivedGiftsCard } from '@/components/gifts';
 import {
   getSellerOrders,
   getSellerSummary,
@@ -570,6 +571,9 @@ export default function MerchantScreen() {
 
             {/* ชวนอบรมร้านค้า (ห้องเรียน · ไม่บังคับ — ผ่านแล้ว/ยังไม่มีหลักสูตร = ซ่อนเอง) */}
             <TrainingInviteCard role="seller" style={styles.sectionHeader} />
+
+            {/* ทิปและสติ๊กเกอร์ของขวัญจากลูกค้า/ผู้ชมไลฟ์ (โหลดใหม่ทุกครั้งที่กลับมาหน้านี้) */}
+            <ReceivedGiftsCard title="ทิปและของขวัญจากลูกค้า" limit={3} style={styles.sectionHeader} />
 
             {/* จัดการร้านในแอป */}
             <SectionHeader title="จัดการร้าน" subtitle="สินค้า สต็อก และข้อมูลร้าน" style={styles.sectionHeader} />

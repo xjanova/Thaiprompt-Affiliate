@@ -226,9 +226,15 @@
             <div class="sv4-grid" style="margin-top:12px;">
                 <div>
                     <label for="shipping_fee" class="sv4-label">ค่าส่งเริ่มต้นต่อออเดอร์ (บาท)</label>
-                    <input type="number" name="shipping_fee" id="shipping_fee" min="0" step="0.01" class="tp-input tp-num"
+                    <input type="number" name="shipping_fee" id="shipping_fee" min="0" step="1" class="tp-input tp-num"
                            value="{{ old('shipping_fee', $store->shipping_fee) }}" placeholder="{{ \App\Services\ShippingService::DEFAULT_SHIPPING_FEE }}">
-                    <div class="sv4-hint">คิดครั้งเดียวต่อออเดอร์ของร้าน · 0/ว่าง = ค่ามาตรฐาน ฿{{ number_format(\App\Services\ShippingService::DEFAULT_SHIPPING_FEE) }}</div>
+                    <div class="mt-1.5 flex flex-wrap gap-1.5" x-data>
+                        @foreach(\App\Services\ShippingService::FEE_PRESETS as $fee)
+                            <button type="button" class="rounded-full border border-gray-200 px-2.5 py-0.5 text-xs font-semibold hover:border-emerald-500 hover:text-emerald-600 dark:border-gray-700"
+                                    @click="document.getElementById('shipping_fee').value = {{ $fee }}">฿{{ $fee }}</button>
+                        @endforeach
+                    </div>
+                    <div class="sv4-hint">คิดครั้งเดียวต่อออเดอร์ของร้าน · เริ่มที่ ฿{{ \App\Services\ShippingService::MIN_CHARGE_FEE }} · 0/ว่าง = ค่ามาตรฐาน ฿{{ number_format(\App\Services\ShippingService::DEFAULT_SHIPPING_FEE) }}</div>
                     @error('shipping_fee')<div class="sv4-err">{{ $message }}</div>@enderror
                 </div>
                 <div>
@@ -240,15 +246,27 @@
                 </div>
                 <div>
                     <label for="weight_first_kg_fee" class="sv4-label">ตามน้ำหนัก: กิโลแรก (บาท)</label>
-                    <input type="number" name="weight_first_kg_fee" id="weight_first_kg_fee" min="0" step="0.01" class="tp-input tp-num"
+                    <input type="number" name="weight_first_kg_fee" id="weight_first_kg_fee" min="0" step="1" class="tp-input tp-num"
                            value="{{ old('weight_first_kg_fee', $store->weight_first_kg_fee) }}" placeholder="ว่าง = อัตราระบบ">
-                    <div class="sv4-hint">ค่าส่งสำหรับน้ำหนักไม่เกิน 1 กก.</div>
+                    <div class="mt-1.5 flex flex-wrap gap-1.5" x-data>
+                        @foreach(\App\Services\ShippingService::FEE_PRESETS as $fee)
+                            <button type="button" class="rounded-full border border-gray-200 px-2.5 py-0.5 text-xs font-semibold hover:border-emerald-500 hover:text-emerald-600 dark:border-gray-700"
+                                    @click="document.getElementById('weight_first_kg_fee').value = {{ $fee }}">฿{{ $fee }}</button>
+                        @endforeach
+                    </div>
+                    <div class="sv4-hint">ค่าส่งสำหรับน้ำหนักไม่เกิน 1 กก. · เริ่มที่ ฿{{ \App\Services\ShippingService::MIN_CHARGE_FEE }}</div>
                     @error('weight_first_kg_fee')<div class="sv4-err">{{ $message }}</div>@enderror
                 </div>
                 <div>
                     <label for="weight_extra_kg_fee" class="sv4-label">ตามน้ำหนัก: กิโลถัดไปกิโลละ (บาท)</label>
-                    <input type="number" name="weight_extra_kg_fee" id="weight_extra_kg_fee" min="0" step="0.01" class="tp-input tp-num"
+                    <input type="number" name="weight_extra_kg_fee" id="weight_extra_kg_fee" min="0" step="1" class="tp-input tp-num"
                            value="{{ old('weight_extra_kg_fee', $store->weight_extra_kg_fee) }}" placeholder="0">
+                    <div class="mt-1.5 flex flex-wrap gap-1.5" x-data>
+                        @foreach(\App\Services\ShippingService::EXTRA_KG_PRESETS as $fee)
+                            <button type="button" class="rounded-full border border-gray-200 px-2.5 py-0.5 text-xs font-semibold hover:border-emerald-500 hover:text-emerald-600 dark:border-gray-700"
+                                    @click="document.getElementById('weight_extra_kg_fee').value = {{ $fee }}">฿{{ $fee }}</button>
+                        @endforeach
+                    </div>
                     <div class="sv4-hint">เศษกิโลปัดขึ้น เช่น 2.3 กก. = กิโลแรก + 2 × ค่านี้</div>
                     @error('weight_extra_kg_fee')<div class="sv4-err">{{ $message }}</div>@enderror
                 </div>
@@ -327,6 +345,32 @@
                 <input type="text" name="pickup_address" id="pickup_address" maxlength="500" class="tp-input"
                        value="{{ old('pickup_address', $store->pickup_address) }}" placeholder="เช่น หน้าร้าน ซอยสุขุมวิท 50 ตึกสีเหลือง">
                 @error('pickup_address')<div class="sv4-err">{{ $message }}</div>@enderror
+            </div>
+
+            {{-- 🛵 (2026-12-19) ร้านกำหนดระยะส่งไกลสุดเอง — ลูกค้าที่อยู่ไกลกว่านี้เลือกส่งด้วยไรเดอร์ไม่ได้ --}}
+            @php($riderSystemMaxKm = app(\App\Services\DeliveryFeeCalculator::class)->maxDistanceKm())
+            <div class="sv4-grid" style="margin-top:14px;">
+                <div>
+                    <label for="rider_max_distance_km" class="sv4-label">ส่งได้ไกลสุด (กม.)</label>
+                    <input type="number" name="rider_max_distance_km" id="rider_max_distance_km" min="1" max="{{ $riderSystemMaxKm }}" step="0.5"
+                           class="tp-input tp-num" value="{{ old('rider_max_distance_km', $store->rider_max_distance_km !== null ? (float) $store->rider_max_distance_km : null) }}"
+                           placeholder="{{ rtrim(rtrim(number_format($riderSystemMaxKm, 1), '0'), '.') }}">
+                    <div class="mt-1.5 flex flex-wrap gap-1.5" x-data>
+                        @foreach([3, 5, 8, 10, 15] as $km)
+                            @if($km <= $riderSystemMaxKm)
+                                <button type="button" class="rounded-full border border-gray-200 px-2.5 py-0.5 text-xs font-semibold hover:border-emerald-500 hover:text-emerald-600 dark:border-gray-700"
+                                        @click="document.getElementById('rider_max_distance_km').value = {{ $km }}">{{ $km }} กม.</button>
+                            @endif
+                        @endforeach
+                    </div>
+                    <div class="sv4-hint">ว่าง = ใช้เพดานระบบ {{ rtrim(rtrim(number_format($riderSystemMaxKm, 1), '0'), '.') }} กม. · ลูกค้าที่อยู่ไกลกว่านี้เลือกส่งด้วยไรเดอร์ไม่ได้</div>
+                    @error('rider_max_distance_km')<div class="sv4-err">{{ $message }}</div>@enderror
+                </div>
+                <div class="sv4-well" style="display:flex; flex-direction:column; justify-content:center; gap:6px;">
+                    <span style="font-weight:800; font-size:13px;">💛 ไรเดอร์คนโปรด / 🚫 ไรเดอร์ที่แบน</span>
+                    <span class="sv4-hint" style="margin:0;">เลือกไรเดอร์ได้ตอนกด "เรียกไรเดอร์" · จัดการรายชื่อได้ที่หน้าไรเดอร์ของร้าน</span>
+                    <a href="{{ route('seller.riders.index') }}" class="sv4-link">ไปหน้าไรเดอร์ของร้าน →</a>
+                </div>
             </div>
 
             <div style="margin-top:14px;">

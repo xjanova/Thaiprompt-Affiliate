@@ -218,6 +218,9 @@
             </section>
         @endif
 
+        {{-- ── 🎁 ทิปไรเดอร์ / ร้าน (2026-12-19) — แสดงเฉพาะเมื่อผู้ซื้อทิปได้จริง ── --}}
+        <x-gifts.tip-panel context-type="order" :context-id="$order->id" />
+
         {{-- ── ไทม์ไลน์ ── --}}
         <section class="nvm-card nvm-box" aria-labelledby="nvm-os-od-tl-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Status</small><h2 id="nvm-os-od-tl-h">สถานะคำสั่งซื้อ</h2></div></div>
@@ -409,6 +412,9 @@
                 </form>
             </section>
         @endif
+
+        {{-- 🚩 คะแนน + รายงาน/บล็อก ร้านและไรเดอร์ของออเดอร์นี้ --}}
+        <x-moderation.source-parties source-type="shop" :source-id="$order->id" />
     </aside>
 </div>
 @endsection

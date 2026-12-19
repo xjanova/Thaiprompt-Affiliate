@@ -69,6 +69,7 @@ import { RiderSheet } from '@/components/rider/RiderSheet';
 import { JobCompleteCelebration } from '@/components/rider/JobCompleteCelebration';
 import { RiderHandoverPanel } from '@/components/rider/RiderHandoverPanel';
 import { RiderPickupScanSheet } from '@/components/rider/RiderPickupScanSheet';
+import { PartyModerationPanel } from '@/components/moderation/PartyModerationPanel';
 import { clearHandoverCache } from '@/components/rider/handoverCache';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
 import { takePhoto } from '@/components/rider/photo';
@@ -1301,6 +1302,9 @@ export default function RiderJobDetailScreen() {
             ) : null}
           </Card3D>
         )}
+
+        {/* ---------- คะแนน + รายงาน/บล็อก ผู้ซื้อและร้านของงานนี้ (เฉพาะงานของฉัน) ---------- */}
+        {isMine && <PartyModerationPanel source="rider-job" sourceId={job.id} refreshKey={job.status} style={styles.block} />}
 
         {!!job.created_at && (
           <Text style={[typography.caption, styles.meta, { color: colors.textFaint }]}>

@@ -117,6 +117,7 @@
                                 'boost' => app(\App\Services\Shop\SellerOrderService::class)->riderBoostOptions($order),
                                 'compact' => true,
                             ])
+                            @include('seller.orders.partials.rider-pick-fields', ['order' => $order, 'compact' => true])
                             <button type="submit" class="tp-btn sv4-btn-ok sv4-btn-block">🛵 {{ $riderAgain ? 'เรียกไรเดอร์อีกครั้ง' : 'เรียกไรเดอร์' }}</button>
                         </x-seller-v4.confirm-form>
                     @elseif(in_array('boost_rider', $actions, true))

@@ -56,6 +56,8 @@ import {
   type FmOrder,
 } from '@/services/api/taladsodApi';
 import { HandoverEntryCard } from '@/components/handover/HandoverEntryCard';
+import { GiftTargetsCard } from '@/components/gifts';
+import { PartyModerationPanel } from '@/components/moderation/PartyModerationPanel';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
 import { LATE_CANCEL_REASON, buyerCancelView } from '@/utils/buyerCancel';
 import { useTheme, radii, spacing, typography } from '@/theme';
@@ -315,6 +317,14 @@ export default function TaladsodOrderScreen() {
           />
         )}
 
+        {/* ---------- คะแนน + รายงาน/บล็อก ร้านและไรเดอร์ของออเดอร์นี้ ---------- */}
+        <PartyModerationPanel
+          source="fresh-market"
+          sourceId={order.id}
+          refreshKey={`${order.order_status}:${order.rider_job?.status ?? ''}`}
+          style={styles.handover}
+        />
+
         {/* ---------- ไรเดอร์ ---------- */}
         {showTracker && (
           <>
@@ -336,6 +346,14 @@ export default function TaladsodOrderScreen() {
             </Card3D>
           </>
         )}
+
+        {/* ---------- ให้ทิป / ส่งสติ๊กเกอร์ไรเดอร์หรือร้าน (ไม่มีสิทธิ์ = การ์ดไม่แสดง) ---------- */}
+        <GiftTargetsCard
+          contextType="fresh_market_order"
+          contextId={order.id}
+          refreshKey={`${order.order_status}:${order.rider_job?.status ?? ''}`}
+          style={styles.section}
+        />
 
         {/* ---------- นัดรับที่ร้าน ---------- */}
         {!isRider && !terminal && (

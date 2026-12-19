@@ -35,3 +35,5 @@ export * from './fmHelpers';
 
 export { RiderBoostSheet } from './RiderBoostSheet';
 export type { RiderBoostChoice, RiderBoostSheetProps } from './RiderBoostSheet';
+export { RiderPickerSection } from './RiderPickerSection';
+export type { RiderPickValue, RiderPickerSectionProps } from './RiderPickerSection';

@@ -47,6 +47,7 @@ class FreshMarketSeller extends Model
 
     protected $fillable = [
         'rider_bonus',  // ไรเดอร์รอบ 2
+        'rider_max_distance_km',  // ร้านส่งได้ไม่เกินกี่ กม. (2026-12-19)
         'rider_bonus_peak',  // ไรเดอร์รอบ 2
         'rider_free_delivery',  // ไรเดอร์รอบ 2
         'user_id',
@@ -117,6 +118,7 @@ class FreshMarketSeller extends Model
 
     protected $casts = [
         'rider_bonus' => 'decimal:2',  // ไรเดอร์รอบ 2
+        'rider_max_distance_km' => 'decimal:2',
         'rider_bonus_peak' => 'decimal:2',  // ไรเดอร์รอบ 2
         'rider_free_delivery' => 'boolean',  // ไรเดอร์รอบ 2
         'phone_verified_at' => 'datetime',

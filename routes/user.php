@@ -689,6 +689,24 @@ Route::prefix('video-coins')->name('video-coins.')->group(function () {
 });
 
 // ============================================
+// 🚩 (2026-12-19) บล็อก / รายงาน ข้ามฝ่าย (ผู้ซื้อ · ร้าน · ไรเดอร์) — JSON ของคอมโพเนนต์ <x-moderation.party-actions>
+// ============================================
+Route::prefix('moderation')->name('moderation.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\User\ModerationController::class, 'index'])->name('index');
+
+    Route::controller(\App\Http\Controllers\Moderation\PartyActionController::class)->group(function () {
+        Route::get('/categories/{role}', 'categories')->where('role', 'buyer|store|rider')->name('categories');
+        Route::get('/reputation/{role}/{userId}', 'reputation')->where('role', 'buyer|store|rider')->whereNumber('userId')->name('reputation');
+        Route::get('/parties/{source}/{id}', 'parties')->where('source', 'shop|fresh-market|rider-job')->whereNumber('id')->name('parties');
+        Route::get('/reports', 'myReports')->name('reports.index');
+        Route::post('/reports', 'storeReport')->middleware('throttle:10,1,web-moderation-report')->name('reports.store');
+        Route::get('/blocks', 'myBlocks')->name('blocks.index');
+        Route::post('/blocks', 'storeBlock')->middleware('throttle:30,1,web-moderation-block')->name('blocks.store');
+        Route::delete('/blocks', 'destroyBlock')->middleware('throttle:30,1,web-moderation-unblock')->name('blocks.destroy');
+    });
+});
+
+// ============================================
 // Rider System Routes (ระบบไรเดอร์)
 // ============================================
 // 🏍️ (2026-10-13) owner ตัดสิน: ไรเดอร์รับงานผ่านแอปเท่านั้น — เว็บสมัคร/ดูสถานะ/เอกสาร/รายได้/ตั้งค่า/ปิดรับงานได้
