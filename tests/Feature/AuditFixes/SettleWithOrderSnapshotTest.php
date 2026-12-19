@@ -85,8 +85,9 @@ class SettleWithOrderSnapshotTest extends MoneyTestCase
         $this->distribute($order);
 
         $ledger = $this->ledgerOf($order);
-        $this->assertEqualsWithDelta(100.00, (float) $ledger->platform_fee, 0.001, 'ต้องคิด GP 10% ตามตอนสั่งซื้อ ไม่ใช่ 30% ปัจจุบัน');
-        $this->assertEqualsWithDelta(900.00, (float) $ledger->net_amount, 0.001);
+        // ออเดอร์ใหม่ GP บวกเพิ่ม (gp_mode = markup): 1,000 × 10/110
+        $this->assertEqualsWithDelta(90.91, (float) $ledger->platform_fee, 0.001, 'ต้องคิด GP 10% ตามตอนสั่งซื้อ ไม่ใช่ 30% ปัจจุบัน');
+        $this->assertEqualsWithDelta(909.09, (float) $ledger->net_amount, 0.001);
         $this->assertSame('order_item_snapshot', data_get($ledger->breakdown, 'items.0.gp_source'));
     }
 
@@ -133,8 +134,8 @@ class SettleWithOrderSnapshotTest extends MoneyTestCase
         $ledger = $this->ledgerOf($order);
         $this->assertEqualsWithDelta(50.00, (float) data_get($ledger->breakdown, 'calculations.pv_total'), 0.001, 'ต้องใช้ PV 50 ตามตอนสั่งซื้อ ไม่ใช่ 200 ปัจจุบัน');
         $this->assertEqualsWithDelta(50.00, (float) $ledger->mlm_commission, 0.001);
-        $this->assertEqualsWithDelta(100.00, (float) $ledger->platform_fee, 0.001);
-        $this->assertEqualsWithDelta(850.00, (float) $ledger->net_amount, 0.001);
+        $this->assertEqualsWithDelta(90.91, (float) $ledger->platform_fee, 0.001);
+        $this->assertEqualsWithDelta(859.09, (float) $ledger->net_amount, 0.001);
     }
 
     public function test_hard_deleted_product_settles_with_the_snapshot_too(): void
@@ -159,8 +160,8 @@ class SettleWithOrderSnapshotTest extends MoneyTestCase
         $this->distribute($order);
 
         $ledger = $this->ledgerOf($order);
-        $this->assertEqualsWithDelta(100.00, (float) $ledger->platform_fee, 0.001);
+        $this->assertEqualsWithDelta(90.91, (float) $ledger->platform_fee, 0.001);
         $this->assertEqualsWithDelta(50.00, (float) $ledger->mlm_commission, 0.001, 'สินค้าหายจากระบบแล้วก็ยังต้องได้ PV ตามตอนสั่งซื้อ (เดิมเป็น 0)');
-        $this->assertEqualsWithDelta(850.00, (float) $ledger->net_amount, 0.001);
+        $this->assertEqualsWithDelta(859.09, (float) $ledger->net_amount, 0.001);
     }
 }
