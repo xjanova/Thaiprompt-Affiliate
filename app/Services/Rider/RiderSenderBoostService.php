@@ -404,6 +404,12 @@ class RiderSenderBoostService
             return $current;
         }
 
+        // 2026-12-19 เจ้าของ: เงินที่ร้านตั้งเริ่มที่ ฿10 — เพิ่มโบนัสแล้วยอดรวมต้องถึง ฿10
+        // (โบนัสเดิมที่ต่ำกว่านี้จากค่าประจำร้านยังคงไว้ได้ — ตรวจเฉพาะตอนเปลี่ยนยอด)
+        if ($target < \App\Services\ShippingService::MIN_CHARGE_FEE) {
+            throw RiderJobException::boostNotAllowed('ให้โบนัสไรเดอร์เริ่มที่ ฿'.\App\Services\ShippingService::MIN_CHARGE_FEE.' (ใส่ 0 ถ้าไม่ให้)', 422);
+        }
+
         if (! $this->canBoostSource($source)) {
             throw RiderJobException::boostNotAllowed('ออเดอร์นี้ไม่ได้ส่งด้วยไรเดอร์แบบชำระล่วงหน้า จึงเพิ่มโบนัสไม่ได้', 422);
         }

@@ -993,6 +993,7 @@ export default function MerchantOrderDetailScreen() {
         visible={boostSheet !== null}
         mode={boostSheet === 'boost' ? 'boost' : 'request'}
         options={detail.rider_boost}
+        orderId={order.id}
         busy={acting === 'request_rider' || acting === 'boost_rider'}
         onSubmit={submitBoost}
         onClose={() => setBoostSheet(null)}

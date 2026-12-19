@@ -230,15 +230,19 @@ class RiderNotificationService
      * @param  string|null  $buyerName  ชื่อย่อผู้ซื้อ (ชื่อต้น + อักษรแรกนามสกุล)
      * @param  int  $seconds  เหลือเวลาสิทธิ์รับงานก่อนคนอื่นกี่วินาที
      */
-    public function notifyRiderLockedOffer(Rider $rider, RiderJob $job, ?string $buyerName, int $seconds): void
+    public function notifyRiderLockedOffer(Rider $rider, RiderJob $job, ?string $buyerName, int $seconds, bool $fromStore = false): void
     {
         if (! $rider->user_id) {
             return;
         }
 
-        $earn = number_format((float) $job->rider_earnings, 0);
+        // รายได้ที่ไรเดอร์ได้จริง = ส่วนแบ่งค่าส่ง + โบนัสที่ร้านเติม
+        $earn = number_format((float) $job->rider_earnings + max(0.0, (float) $job->shop_bonus), 0);
         $distance = number_format((float) $job->distance_km, 1);
-        $who = $buyerName ? "ลูกค้าประจำ {$buyerName}" : 'ลูกค้าประจำของคุณ';
+        // $fromStore = ร้านเลือกไรเดอร์คนนี้เอง (2026-12-19) · ไม่งั้นผู้ซื้อล็อกด้วยหัวใจ
+        $who = $fromStore
+            ? ($buyerName ? "ร้าน {$buyerName}" : 'ร้านค้า')
+            : ($buyerName ? "ลูกค้าประจำ {$buyerName}" : 'ลูกค้าประจำของคุณ');
 
         $this->notifyUser(
             (int) $rider->user_id,

@@ -238,6 +238,9 @@ export interface SellerOrderActionBody {
   package_size?: string;
   /** request_rider / boost_rider — โบนัสรวมที่ต้องการ (บาท · ลดจากเดิมไม่ได้) */
   rider_bonus?: number;
+  /** request_rider (2026-12-19) — nearby = ยิงหาไรเดอร์ว่างใกล้ร้านทุกคน · rider = ให้สิทธิ์ pick_rider_id รับก่อน */
+  rider_pick?: 'nearby' | 'rider';
+  pick_rider_id?: number;
   /**
    * pickup_complete (บังคับ) — ข้อความดิบจากการสแกน QR (tp-pickup:...) หรือรหัส 6 หลักที่พิมพ์
    * ผิด = 422 PICKUP_CODE_INVALID (data.attempts_left) · ผิดเกินกำหนด = 429 PICKUP_CODE_INVALID (ล็อก 10 นาที)
@@ -279,6 +282,74 @@ export const addSellerTrackingHistory = (
   orderId: number,
   body: { status: 'in_transit' | 'out_for_delivery'; description: string; location?: string }
 ): Promise<ApiResult<unknown>> => apiPost(`/seller/orders/${orderId}/tracking-history`, body);
+
+// =====================================================
+// 🛵 ไรเดอร์ของร้าน: เลือกไรเดอร์ตอนเรียก + คนโปรด + แบน (2026-12-19)
+// =====================================================
+
+/** คะแนนความน่าเชื่อถือจากระบบรายงานกลาง (null = ระบบยังไม่พร้อม) */
+export interface PartyReputation {
+  score: number;
+  reports_total: number;
+  by_category: Record<string, number>;
+  level: 'good' | 'watch' | 'risk';
+  label_th: string;
+}
+
+export type StoreRiderStatus = 'available' | 'busy' | 'far' | 'offline';
+
+export interface StoreRiderCandidate {
+  id: number;
+  display_name: string;
+  photo_url: string | null;
+  verified: boolean;
+  vehicle_label: string;
+  plate_masked: string | null;
+  hearts_total: number;
+  rating: number | null;
+  rating_count: number;
+  completed_jobs: number;
+  distance_km?: number | null;
+  is_favorite: boolean;
+  status?: StoreRiderStatus;
+  status_label?: string;
+  /** ว่างจริงตอนนี้ = เลือกได้ */
+  selectable?: boolean;
+  reputation: PartyReputation | null;
+}
+
+export interface StoreRiderCandidates {
+  radius_km: number;
+  /** ไรเดอร์ที่เลือกได้สิทธิ์รับก่อนกี่วินาที */
+  lock_seconds: number;
+  available_count: number;
+  riders: StoreRiderCandidate[];
+}
+
+export interface StoreBannedRider extends StoreRiderCandidate {
+  rider_user_id: number;
+  reason: string | null;
+  banned_at: string | null;
+}
+
+/** GET /seller/orders/{id}/rider-candidates — ไรเดอร์ว่างใกล้ร้าน + คนโปรด (คนโปรดขึ้นก่อน) */
+export const getRiderCandidates = (orderId: number): Promise<ApiResult<StoreRiderCandidates>> =>
+  apiGet<StoreRiderCandidates>(`/seller/orders/${orderId}/rider-candidates`);
+
+/** GET /seller/riders — คนโปรด + ที่แบน */
+export const getStoreRiders = (): Promise<ApiResult<{ favorites: StoreRiderCandidate[]; banned: StoreBannedRider[] }>> =>
+  apiGet('/seller/riders');
+
+/** POST /seller/riders/{id}/favorite */
+export const setFavoriteRider = (riderId: number, favorite: boolean): Promise<ApiResult<{ rider_id: number; is_favorite: boolean }>> =>
+  apiPost(`/seller/riders/${riderId}/favorite`, { favorite });
+
+/** POST /seller/riders/{id}/ban — แบนแล้วไรเดอร์คนนั้นไม่ได้รับงานของร้านอีก (แอดมินเห็น) */
+export const setBannedRider = (
+  riderId: number,
+  banned: boolean,
+  reason?: string
+): Promise<ApiResult<{ rider_id: number; is_banned: boolean }>> => apiPost(`/seller/riders/${riderId}/ban`, { banned, reason: reason || null });
 
 /** GET /seller/shipping-providers */
 export const getShippingProviders = (): Promise<ApiResult<ShippingProvider[]>> =>

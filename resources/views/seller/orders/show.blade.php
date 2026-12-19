@@ -68,6 +68,7 @@
                                 @if($boost)
                                     @include('seller.orders.partials.rider-boost-fields', ['boost' => $boost])
                                 @endif
+                                @include('seller.orders.partials.rider-pick-fields', ['order' => $order])
                                 <button type="submit" class="tp-btn sv4-btn-ok">🛵 เรียกไรเดอร์มารับของ</button>
                             </x-seller-v4.confirm-form>
                         @endif

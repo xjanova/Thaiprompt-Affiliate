@@ -18,12 +18,20 @@ import { Chip, formatBaht } from '@/components/ui';
 import { Field, FormSheet } from '@/components/shop';
 import type { RiderBoostOptions } from '@/services/api/merchantApi';
 import { useTheme, spacing, typography } from '@/theme';
+import { RiderPickerSection, type RiderPickValue } from './RiderPickerSection';
 
 export interface RiderBoostChoice {
   package_size: string;
   /** ไม่ส่ง = ไม่เปลี่ยนโบนัส (ออเดอร์ที่เพิ่มโบนัสไม่ได้) */
   rider_bonus?: number;
+  /** (2026-12-19) วิธีเรียก — ส่งเฉพาะร้านค้าที่ส่ง orderId มา (ตลาดสดยังเรียกแบบเดิม) */
+  rider_pick?: 'nearby' | 'rider';
+  pick_rider_id?: number;
 }
+
+/** โบนัสที่ให้ต้องเริ่มที่ ฿10 (เจ้าของ 2026-12-19: เงินที่ตั้งเริ่มที่ 10 บาท) — 0 = ไม่ให้ */
+const MIN_BONUS = 10;
+const BONUS_CHIPS = [10, 20, 30, 50, 100];
 
 export interface RiderBoostSheetProps {
   visible: boolean;
@@ -33,6 +41,8 @@ export interface RiderBoostSheetProps {
   /** ชื่อปุ่ม/หัวข้อแบบกำหนดเอง (เช่น ตลาดสด "พร้อมส่ง + เรียกไรเดอร์") */
   title?: string;
   submitLabel?: string;
+  /** ส่งมา (ร้านค้า + mode request) = แสดงส่วน "เลือกไรเดอร์" */
+  orderId?: number;
   onSubmit: (choice: RiderBoostChoice) => unknown;
   onClose: () => void;
 }
@@ -51,6 +61,7 @@ export const RiderBoostSheet: React.FC<RiderBoostSheetProps> = ({
   busy = false,
   title,
   submitLabel,
+  orderId,
   onSubmit,
   onClose,
 }) => {
@@ -61,6 +72,9 @@ export const RiderBoostSheet: React.FC<RiderBoostSheetProps> = ({
 
   const [size, setSize] = useState<string>('small');
   const [bonusText, setBonusText] = useState('');
+  const [pick, setPick] = useState<RiderPickValue>({ rider_pick: 'nearby' });
+  const [pickReady, setPickReady] = useState(true);
+  const showPicker = mode === 'request' && !!orderId;
 
   // เปิดแผ่นใหม่ทุกครั้ง = เริ่มจากค่าปัจจุบันของ server (ไม่ค้างค่าที่พิมพ์ไว้รอบก่อน)
   useEffect(() => {
@@ -82,6 +96,7 @@ export const RiderBoostSheet: React.FC<RiderBoostSheetProps> = ({
   const error = useMemo(() => {
     if (!canBoost) return null;
     if (bonus < current) return `ลดโบนัสให้ต่ำกว่าเดิม (${formatBaht(current)}) ไม่ได้`;
+    if (bonus !== current && bonus > 0 && bonus < MIN_BONUS) return `ให้โบนัสเริ่มที่ ${formatBaht(MIN_BONUS)} (ใส่ 0 ถ้าไม่ให้)`;
     if (bonus > max) return `ตั้งได้สูงสุด ${formatBaht(max)}`;
     return null;
   }, [bonus, canBoost, current, max]);
@@ -93,6 +108,7 @@ export const RiderBoostSheet: React.FC<RiderBoostSheetProps> = ({
     onSubmit({
       package_size: size,
       ...(canBoost ? { rider_bonus: bonus } : {}),
+      ...(showPicker ? pick : {}),
     });
 
   return (
@@ -106,7 +122,7 @@ export const RiderBoostSheet: React.FC<RiderBoostSheetProps> = ({
           : 'บอกขนาดของให้ไรเดอร์รู้ก่อนรับงาน ของชิ้นใหญ่/หนักควรเพิ่มโบนัส ไม่งั้นอาจไม่มีไรเดอร์รับ'
       }
       submitLabel={submitLabel || (mode === 'boost' ? 'เพิ่มโบนัส' : 'เรียกไรเดอร์')}
-      submitDisabled={!!error || nothingChanged || (mode === 'boost' && !canBoost && !sizeChanged)}
+      submitDisabled={!!error || nothingChanged || (mode === 'boost' && !canBoost && !sizeChanged) || (showPicker && !pickReady)}
       onSubmit={submit}
       busy={busy}
       cancelLabel="ปิด"
@@ -133,12 +149,31 @@ export const RiderBoostSheet: React.FC<RiderBoostSheetProps> = ({
           keyboardType="number-pad"
           placeholder="0"
           error={error}
-          hint={`สูงสุด ${formatBaht(max)} · หักจากรายได้ร้านตอนแบ่งเงิน${current > 0 ? ` · ตอนนี้ ${formatBaht(current)}` : ''}`}
+          hint={`เริ่มที่ ${formatBaht(MIN_BONUS)} · สูงสุด ${formatBaht(max)} · หักจากรายได้ร้านตอนแบ่งเงิน${current > 0 ? ` · ตอนนี้ ${formatBaht(current)}` : ''}`}
         />
       ) : (
         !!options?.boost_reason && (
           <Text style={[typography.caption, styles.gapTop, { color: colors.textMuted }]}>{options.boost_reason}</Text>
         )
+      )}
+
+      {canBoost && (
+        <View style={styles.chipWrap}>
+          {BONUS_CHIPS.filter((c) => c >= current && c <= max).map((c) => (
+            <Chip key={c} label={formatBaht(c)} size="sm" selected={bonus === c} onPress={() => setBonusText(String(c))} />
+          ))}
+        </View>
+      )}
+
+      {showPicker && (
+        <RiderPickerSection
+          orderId={orderId as number}
+          visible={visible}
+          onChange={(value, ready) => {
+            setPick(value);
+            setPickReady(ready);
+          }}
+        />
       )}
     </FormSheet>
   );

@@ -768,6 +768,8 @@ return [
                 ['label' => '📋 รอจัดส่ง', 'route' => 'seller.orders.pending-shipping', 'description' => 'คำสั่งซื้อที่รอกรอกเลขพัสดุ'],
                 ['label' => '🚚 จัดส่งแล้ว', 'route' => 'seller.orders.shipped', 'description' => 'คำสั่งซื้อที่จัดส่งแล้ว'],
                 ['label' => '✅ สำเร็จ', 'route' => 'seller.orders.delivered', 'description' => 'คำสั่งซื้อที่ส่งถึงแล้ว'],
+                // 🛵 (2026-12-19) ไรเดอร์คนโปรด + ไรเดอร์ที่แบน (เลือกไรเดอร์ได้ตอนกดเรียก)
+                ['label' => '🛵 ไรเดอร์ของร้าน', 'route' => 'seller.riders.index', 'description' => 'ไรเดอร์คนโปรดและไรเดอร์ที่แบน'],
             ],
         ],
 

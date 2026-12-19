@@ -83,6 +83,7 @@ type TextKey =
   | 'tax_id'
   | 'shipping_fee'
   | 'free_shipping_threshold'
+  | 'rider_max_distance_km'
   | 'minimum_order_amount'
   | 'pickup_address'
   | 'facebook_url'
@@ -112,6 +113,10 @@ type Errors = Partial<Record<TextKey | 'pickup_latitude' | 'opening_hours', stri
 const DAY_LABELS = Object.fromEntries(STORE_DAYS.map((d) => [d.key, d.label])) as Record<StoreDayKey, string>;
 
 const THAI = /[฀-๿]/;
+/** ค่าส่งที่ร้านตั้ง (ถ้าคิดเงิน) เริ่มที่ ฿10 — ตรงกับ ShippingService::MIN_CHARGE_FEE */
+const MIN_CHARGE_FEE = 10;
+const FEE_PRESETS = [10, 15, 20, 25, 30, 40, 50];
+const KM_PRESETS = [3, 5, 8, 10, 15];
 const LOCATION_TIMEOUT_MS = 15000;
 
 const withTimeout = <T,>(promise: Promise<T>, ms: number): Promise<T | null> =>
@@ -130,6 +135,7 @@ const formFromStore = (s: SellerStoreSettings): FormState => ({
   tax_id: s.tax_id ?? '',
   shipping_fee: formatInputNumber(s.shipping_fee),
   free_shipping_threshold: formatInputNumber(s.free_shipping_threshold),
+  rider_max_distance_km: s.rider_max_distance_km != null && s.rider_max_distance_km > 0 ? formatInputNumber(s.rider_max_distance_km) : '',
   minimum_order_amount: formatInputNumber(s.minimum_order_amount),
   pickup_address: s.pickup_address ?? '',
   facebook_url: s.facebook_url ?? '',
@@ -151,7 +157,7 @@ const formFromStore = (s: SellerStoreSettings): FormState => ({
 });
 
 /** ตรวจก่อนส่ง — กฎเดียวกับ SellerStoreSettingsService */
-const validate = (f: FormState): Errors => {
+const validate = (f: FormState, systemMaxKm: number): Errors => {
   const e: Errors = {};
   const url = (key: TextKey, label: string) => {
     const v = f[key].trim();
@@ -170,6 +176,15 @@ const validate = (f: FormState): Errors => {
     e.tax_id = 'ร้านที่จดทะเบียน VAT ต้องกรอกเลขประจำตัวผู้เสียภาษี 13 หลัก';
   }
   money('shipping_fee', 'ค่าจัดส่ง');
+  // ค่าส่งที่คิดเงินต้องเริ่มที่ ฿10 (เจ้าของ 2026-12-19) — 0/ว่าง = ใช้ค่ามาตรฐาน
+  const fee = parseMoney(f.shipping_fee);
+  if (!e.shipping_fee && fee !== null && !Number.isNaN(fee) && fee > 0 && fee < MIN_CHARGE_FEE) {
+    e.shipping_fee = `ค่าจัดส่งต้องเริ่มที่ ฿${MIN_CHARGE_FEE} (ใส่ 0 ถ้าใช้ค่ามาตรฐาน)`;
+  }
+  const km = parseMoney(f.rider_max_distance_km);
+  if (km !== null && (Number.isNaN(km) || (km > 0 && km < 1) || km > systemMaxKm)) {
+    e.rider_max_distance_km = `ระยะส่งไกลสุดต้องอยู่ระหว่าง 1 – ${systemMaxKm} กม. (ว่าง = ${systemMaxKm} กม.)`;
+  }
   money('free_shipping_threshold', 'ยอดส่งฟรี');
   money('minimum_order_amount', 'ยอดสั่งซื้อขั้นต่ำ');
   if (f.rider_delivery_enabled && (f.pickup_latitude === null || f.pickup_longitude === null)) {
@@ -200,7 +215,7 @@ const buildPatch = (f: FormState, base: FormState): SellerStorePatch => {
     if (key === 'hours_enabled' || key === 'opening_hours') return;
     if (f[key] === base[key]) return;
     const value = f[key];
-    if (key === 'shipping_fee' || key === 'free_shipping_threshold' || key === 'minimum_order_amount') {
+    if (key === 'shipping_fee' || key === 'free_shipping_threshold' || key === 'minimum_order_amount' || key === 'rider_max_distance_km') {
       patch[key] = moneyOrNull(value as string);
     } else if (typeof value === 'string') {
       patch[key] = key === 'store_name' ? value.trim() : textOrNull(value);
@@ -464,7 +479,7 @@ export default function StoreSettingsScreen() {
   // ---------- บันทึก ----------
   const save = async () => {
     if (!form || !base || savingRef.current) return;
-    const found = validate(form);
+    const found = validate(form, store?.rider_max_distance_system_km ?? 15);
     if (Object.keys(found).length > 0) {
       setErrors(found);
       setSaveError('ตรวจข้อมูลที่ขึ้นสีแดงอีกครั้งนะ');
@@ -807,6 +822,18 @@ export default function StoreSettingsScreen() {
               containerStyle={styles.flex}
             />
           </View>
+          <View style={styles.presetRow}>
+            {FEE_PRESETS.map((fee) => (
+              <Chip
+                key={fee}
+                label={`฿${fee}`}
+                size="sm"
+                selected={parseMoney(form.shipping_fee) === fee}
+                onPress={() => setText('shipping_fee', String(fee))}
+              />
+            ))}
+          </View>
+          <Text style={[typography.caption, { color: colors.textMuted }]}>{`ค่าจัดส่งเริ่มที่ ฿${MIN_CHARGE_FEE} · 0/ว่าง = ใช้ค่ามาตรฐานของระบบ`}</Text>
           <Field
             label="ยอดสั่งซื้อขั้นต่ำ (บาท)"
             value={form.minimum_order_amount}
@@ -919,6 +946,43 @@ export default function StoreSettingsScreen() {
             multiline
             maxLength={500}
           />
+          {/* 🛵 (2026-12-19) ร้านกำหนดระยะส่งไกลสุดเอง */}
+          <Field
+            label="ส่งได้ไกลสุด (กม.)"
+            value={form.rider_max_distance_km}
+            onChangeText={setMoneyText('rider_max_distance_km')}
+            error={errors.rider_max_distance_km}
+            keyboardType="decimal-pad"
+            placeholder={`ว่าง = ${store?.rider_max_distance_system_km ?? 15} กม. (เพดานระบบ)`}
+            hint="ลูกค้าที่อยู่ไกลกว่านี้เลือกส่งด้วยไรเดอร์ไม่ได้"
+          />
+          <View style={styles.presetRow}>
+            {KM_PRESETS.filter((km) => km <= (store?.rider_max_distance_system_km ?? 15)).map((km) => (
+              <Chip
+                key={km}
+                label={`${km} กม.`}
+                size="sm"
+                selected={parseMoney(form.rider_max_distance_km) === km}
+                onPress={() => setText('rider_max_distance_km', String(km))}
+              />
+            ))}
+          </View>
+          <Pressable
+            onPress={() => router.push('/merchant/riders' as never)}
+            accessibilityRole="button"
+            accessibilityLabel="ไรเดอร์ของร้าน คนโปรดและที่แบน"
+            style={({ pressed }) => [
+              styles.riderPayRow,
+              { backgroundColor: colors.inset, borderColor: colors.border, opacity: pressed ? 0.75 : 1 },
+            ]}
+          >
+            <IconTile icon="moped" tone="gold" size={40} />
+            <View style={styles.flex}>
+              <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>ไรเดอร์ของร้าน</Text>
+              <Text style={[typography.caption, { color: colors.textMuted }]}>ไรเดอร์คนโปรด และไรเดอร์ที่แบน</Text>
+            </View>
+            <Icon name="caret-right" size={18} color={colors.textFaint} />
+          </Pressable>
           {/* ค่าตอบแทนไรเดอร์ (ไรเดอร์รอบ 2) — หน้าแยก บันทึกแยกจากฟอร์มนี้ */}
           <Pressable
             onPress={() =>
@@ -999,6 +1063,7 @@ export default function StoreSettingsScreen() {
 }
 
 const styles = StyleSheet.create({
+  presetRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.xs, marginBottom: spacing.xs },
   flex: {
     flex: 1,
   },

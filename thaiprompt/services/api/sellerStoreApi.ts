@@ -144,6 +144,10 @@ export interface SellerStoreSettings {
   enable_cod: boolean;
   enable_reviews: boolean;
   rider_delivery_enabled: boolean;
+  /** (2026-12-19) ร้านส่งด้วยไรเดอร์ได้ไม่เกินกี่ กม. · null = ใช้เพดานระบบ */
+  rider_max_distance_km: number | null;
+  /** เพดานระยะส่งของระบบ (กม.) */
+  rider_max_distance_system_km: number;
   pickup_address: string | null;
   pickup_latitude: number | null;
   pickup_longitude: number | null;
@@ -242,6 +246,7 @@ export type SellerStorePatch = Partial<
     | 'instagram_url'
     | 'tiktok_url'
     | 'free_shipping_threshold'
+    | 'rider_max_distance_km'
     | 'enable_cod'
     | 'enable_reviews'
     | 'rider_delivery_enabled'
@@ -294,6 +299,9 @@ export const normalizeStoreSettings = (raw: any): SellerStoreSettings => ({
   enable_cod: raw?.enable_cod === true,
   enable_reviews: raw?.enable_reviews === true,
   rider_delivery_enabled: raw?.rider_delivery_enabled === true,
+  rider_max_distance_km:
+    raw?.rider_max_distance_km === null || raw?.rider_max_distance_km === undefined ? null : num(raw.rider_max_distance_km),
+  rider_max_distance_system_km: raw?.rider_max_distance_system_km != null ? num(raw.rider_max_distance_system_km) : 15,
   pickup_address: text(raw?.pickup_address),
   pickup_latitude: coord(raw?.pickup_latitude, 90),
   pickup_longitude: coord(raw?.pickup_longitude, 180),

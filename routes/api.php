@@ -498,6 +498,18 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
                 ->whereNumber('orderId')->middleware('throttle:30,1,api-seller-order-action')->name('api.v1.seller.orders.action');
             Route::post('/{orderId}/tracking', [\App\Http\Controllers\Api\V1\SellerOrderApiController::class, 'updateTracking'])->whereNumber('orderId');
             Route::post('/{orderId}/tracking-history', [\App\Http\Controllers\Api\V1\SellerOrderApiController::class, 'addTrackingHistory'])->whereNumber('orderId');
+            // 🛵 (2026-12-19) ร้านเลือกไรเดอร์ตอนเรียก
+            Route::get('/{orderId}/rider-candidates', [\App\Http\Controllers\Seller\StoreRiderController::class, 'candidates'])
+                ->whereNumber('orderId')->middleware('throttle:60,1')->name('api.v1.seller.orders.rider-candidates');
+        });
+
+        // 🛵 (2026-12-19) ไรเดอร์ของร้าน: คนโปรด + แบน
+        Route::prefix('seller/riders')->group(function () {
+            Route::get('/', [\App\Http\Controllers\Seller\StoreRiderController::class, 'lists'])->name('api.v1.seller.riders.lists');
+            Route::post('/{riderId}/favorite', [\App\Http\Controllers\Seller\StoreRiderController::class, 'favorite'])
+                ->whereNumber('riderId')->middleware('throttle:30,1')->name('api.v1.seller.riders.favorite');
+            Route::post('/{riderId}/ban', [\App\Http\Controllers\Seller\StoreRiderController::class, 'ban'])
+                ->whereNumber('riderId')->middleware('throttle:20,1')->name('api.v1.seller.riders.ban');
         });
 
         // ===== แชทออเดอร์ฝั่งผู้ขาย (แอป) =====

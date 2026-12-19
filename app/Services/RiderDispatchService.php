@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Models\Wallet;
 use App\Services\Marketplace\MarketTimeouts;
 use App\Services\Rider\RiderDepositService;
+use App\Services\Rider\RiderPartyGuard;
 use App\Services\Rider\RiderSenderBoostService;
 use Illuminate\Database\DetectsConcurrencyErrors;
 use Illuminate\Database\Eloquent\Collection;
@@ -61,11 +62,13 @@ class RiderDispatchService
      *   - onRiderCodSettled(RiderJob): void    RiderEarningService เรียกหลังหักเงิน COD จากไรเดอร์เข้าระบบสำเร็จ
      *
      * @param  string  $jobType  fresh_market | shop_delivery | delivery ...
+     * @param  array{pick?: string, rider_id?: int|null, by_user_id?: int|null}  $options  ร้านเลือกวิธีเรียก (2026-12-19):
+     *                                                                                     pick = nearby (ยิงหาไรเดอร์ว่างใกล้ร้านทุกคน) | rider (ให้สิทธิ์ rider_id รับก่อน)
      *
      * @throws RiderJobException SOURCE_NOT_DISPATCHABLE เมื่อออเดอร์ยกเลิก/คืนเงิน/ส่งถึงแล้ว/ยังไม่จ่าย
      * @throws RiderJobException INVALID_LOCATION|OUT_OF_SERVICE_AREA|COD_LIMIT_EXCEEDED
      */
-    public function createJobForSource(RiderDeliverable&Model $source, string $jobType): RiderJob
+    public function createJobForSource(RiderDeliverable&Model $source, string $jobType, array $options = []): RiderJob
     {
         $existing = RiderJob::forSource($source)->nonTerminal()->latest('id')->first();
         if ($existing) {
@@ -109,7 +112,7 @@ class RiderDispatchService
         $orderRef = (string) (data_get($source, 'order_number') ?: '#'.$source->getKey());
         $jobType = trim($jobType) !== '' ? mb_substr(trim($jobType), 0, 30) : 'delivery';
 
-        [$job, $created] = DB::transaction(function () use ($source, $jobType, $pickup, $dropoff, $quote, $fees, $cod, $customerId, $orderRef) {
+        [$job, $created] = DB::transaction(function () use ($source, $jobType, $pickup, $dropoff, $quote, $fees, $cod, $customerId, $orderRef, $options) {
             // ล็อกแถวออเดอร์ต้นทาง → คำขอพร้อมกัน 2 ครั้งจะไม่สร้างงานซ้ำ
             $lockedSource = $source->newQuery()->whereKey($source->getKey())->lockForUpdate()->first();
 
@@ -174,6 +177,7 @@ class RiderDispatchService
             $job->fill($this->routePricingAttributes($lockedSource, $quote)); // ไรเดอร์รอบ 2 (เลน pricing)
             $job->save();
             $this->applyBuyerLock($job, $lockedSource); // ไรเดอร์รอบ 2 (social): ผู้ซื้อล็อกเรียกไรเดอร์คนโปรด
+            $this->applyStorePick($job, $options); // ร้านเลือกไรเดอร์เอง / ยิงหาทุกคนใกล้ร้าน (2026-12-19)
 
             return [$job, true];
         });
@@ -646,14 +650,21 @@ class RiderDispatchService
 
         $deposits = app(RiderDepositService::class);
         $depositConfig = $deposits->config();
+        // ร้าน/ผู้ซื้อที่แบนกันกับไรเดอร์คนนี้ (query เดียว) → ไม่เห็นงานของคนเหล่านั้น
+        $blockedWith = app(RiderPartyGuard::class)->counterpartsBlockedWithRider((int) $rider->user_id);
 
-        $filtered = $jobs->filter(function (RiderJob $job) use ($rider, $lat, $lng, $walletBalance, $hasUnsettledCod, $deposits, $depositConfig) {
+        $filtered = $jobs->filter(function (RiderJob $job) use ($rider, $lat, $lng, $walletBalance, $hasUnsettledCod, $deposits, $depositConfig, $blockedWith) {
             // ชั้นกันซ้ำ: ข้อมูลเก่าที่ rider_id ใน JSON เป็นข้อความ (SQL ด้านบนเทียบเป็นตัวเลข)
             if (in_array((int) $rider->id, $job->releasedRiderIds(), true)) {
                 return false;
             }
 
-            if (in_array((int) $rider->user_id, $job->partyUserIds(), true)) {
+            $parties = $job->partyUserIds();
+            if (in_array((int) $rider->user_id, $parties, true)) {
+                return false;
+            }
+
+            if ($blockedWith !== [] && array_intersect($parties, $blockedWith) !== []) {
                 return false;
             }
 
@@ -931,7 +942,11 @@ class RiderDispatchService
             $job->releasedRiderIds(),
             $this->rejectedRiderIds($job)
         ))));
-        $partyUserIds = $job->partyUserIds();
+        // คู่กรณีของงาน + ไรเดอร์ที่แบนกันกับร้าน/ผู้ซื้อ หรือถูกแบนจากแพลตฟอร์ม (2026-12-19)
+        $partyUserIds = array_values(array_unique(array_merge(
+            $job->partyUserIds(),
+            app(RiderPartyGuard::class)->excludedRiderUserIds($job)
+        )));
 
         $riderQuery = Rider::query()
             ->availableForDelivery($this->config)
@@ -1062,6 +1077,7 @@ class RiderDispatchService
                 'preferred_rider_id' => $rider->id,
                 'preferred_until' => $until,
                 'preferred_by_user_id' => $buyerId,
+                'preferred_by_role' => 'buyer',
                 'current_offer_rider_id' => $rider->id,
                 'offer_sent_at' => now(),
                 'offer_expires_at' => $until,
@@ -1077,6 +1093,69 @@ class RiderDispatchService
             throw $e; // ปัญหาฐานข้อมูล (เช่น deadlock) ต้องให้ transaction สร้างงานล้มตามปกติ
         } catch (\Throwable $e) {
             Log::warning('RiderDispatch: buyer lock failed (normal dispatch)', ['job_id' => $job->id, 'error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * ร้านเลือกวิธีเรียกไรเดอร์ (2026-12-19) — เรียกใน transaction สร้างงาน หลัง applyBuyerLock
+     *
+     * - pick = rider   : ให้สิทธิ์ไรเดอร์ที่ร้านเลือกรับก่อน rider.lock_offer_seconds วินาที (dispatch_type = locked, preferred_by_role = store)
+     *                    ไม่ต้องใช้หัวใจ แต่ไรเดอร์ต้องว่างจริงตอนนี้ (lockableRider) — ไม่ว่าง/ไม่ผ่าน = ยิงหาทุกคนใกล้ร้านแทน
+     *                    ผู้ซื้อล็อกไรเดอร์คนโปรดไว้แล้ว → สิทธิ์ผู้ซื้อมาก่อน (ไม่ทับ)
+     * - pick = nearby  : ยิงหาไรเดอร์ว่างใกล้ร้านทุกคนพร้อมกัน (broadcast) แม้ระบบตั้งโหมดเสนอทีละคน
+     *
+     * การเลือกพังต้องไม่ทำให้การเรียกไรเดอร์ล้ม (เหมือน applyBuyerLock)
+     *
+     * @param  array{pick?: string, rider_id?: int|null, by_user_id?: int|null}  $options
+     */
+    public function applyStorePick(RiderJob $job, array $options): void
+    {
+        $pick = (string) ($options['pick'] ?? '');
+        if (! in_array($pick, ['nearby', 'rider'], true) || ! $job->isOpen() || $job->dispatch_type === 'locked') {
+            return;
+        }
+
+        try {
+            if ($pick === 'nearby') {
+                $job->forceFill(['dispatch_type' => 'broadcast'])->save();
+
+                return;
+            }
+
+            $riderId = (int) ($options['rider_id'] ?? 0);
+            $rider = $riderId > 0 ? $this->lockableRider($job, $riderId, null) : null;
+
+            if (! $rider) {
+                Log::info('RiderDispatch: store pick skipped (rider not available), broadcasting', ['job_id' => $job->id, 'rider_id' => $riderId]);
+                $job->forceFill(['dispatch_type' => 'broadcast'])->save();
+
+                return;
+            }
+
+            $until = now()->addSeconds(max(15, $this->config->intSetting('rider.lock_offer_seconds')));
+            $attempts = $job->dispatch_attempts ?? [];
+            $attempts[] = ['rider_id' => (int) $rider->id, 'sent_at' => now()->toIso8601String(), 'status' => 'pending', 'locked' => true, 'by' => 'store'];
+
+            $job->forceFill([
+                'dispatch_type' => 'locked',
+                'preferred_rider_id' => $rider->id,
+                'preferred_until' => $until,
+                'preferred_by_user_id' => isset($options['by_user_id']) ? (int) $options['by_user_id'] : null,
+                'preferred_by_role' => 'store',
+                'current_offer_rider_id' => $rider->id,
+                'offer_sent_at' => now(),
+                'offer_expires_at' => $until,
+                'dispatch_attempts' => $attempts,
+                'candidate_riders' => [(int) $rider->id],
+                'dispatch_radius_km' => $this->maxDispatchRadius(),
+                'dispatch_round' => 0,
+            ])->save();
+
+            Log::info('RiderDispatch: store pick lock', ['job_id' => $job->id, 'rider_id' => $rider->id, 'until' => $until->toIso8601String()]);
+        } catch (\Illuminate\Database\QueryException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            Log::warning('RiderDispatch: store pick failed (normal dispatch)', ['job_id' => $job->id, 'error' => $e->getMessage()]);
         }
     }
 
@@ -1185,15 +1264,20 @@ class RiderDispatchService
             return;
         }
 
-        $buyer = $job->preferred_by_user_id ? User::find($job->preferred_by_user_id) : null;
         $seconds = $job->preferred_until ? max(0, (int) now()->diffInSeconds($job->preferred_until, false)) : 0;
 
-        $this->notifier->notifyRiderLockedOffer(
-            $rider,
-            $job,
-            $buyer ? \App\Services\Rider\RiderSocialService::displayName($buyer->name) : null,
-            $seconds
-        );
+        if ($job->preferred_by_role === 'store') {
+            // ร้านเลือกไรเดอร์คนนี้เอง → บอกชื่อร้าน (ชื่อจุดรับของ)
+            $this->notifier->notifyRiderLockedOffer($rider, $job, $job->pickup_contact_name ?: null, $seconds, true);
+        } else {
+            $buyer = $job->preferred_by_user_id ? User::find($job->preferred_by_user_id) : null;
+            $this->notifier->notifyRiderLockedOffer(
+                $rider,
+                $job,
+                $buyer ? \App\Services\Rider\RiderSocialService::displayName($buyer->name) : null,
+                $seconds
+            );
+        }
 
         // หมดสิทธิ์แล้วกระจายปกติทันที (ถ้าคิวไม่รัน rider:sweep-pending ทุกนาทีจะทำแทน)
         try {
@@ -1211,7 +1295,7 @@ class RiderDispatchService
      * อนุมัติ ไม่ถูกระงับ online พิกัดสด ยินยอมแชร์ตำแหน่ง ไม่มีงานค้าง ไม่ใช่ผู้ซื้อ/ผู้ขาย บัญชีไม่ถูกบล็อก
      * อยู่ในรัศมีสูงสุด วงเงิน COD พอ และผู้ซื้อยังให้หัวใจครบ rider.lock_min_hearts
      */
-    private function lockableRider(RiderJob $job, int $riderId, int $buyerId): ?Rider
+    private function lockableRider(RiderJob $job, int $riderId, ?int $buyerId): ?Rider
     {
         if ($job->pickup_latitude === null || $job->pickup_longitude === null) {
             return null;
@@ -1235,9 +1319,17 @@ class RiderDispatchService
             return null;
         }
 
-        $social = app(\App\Services\Rider\RiderSocialService::class);
-        if (! $social->canLock($rider, $social->pairHearts((int) $rider->id, $buyerId))) {
+        // แบนกันกับร้าน/ผู้ซื้อ หรือถูกแบนจากแพลตฟอร์ม → ล็อกไม่ได้
+        if (app(RiderPartyGuard::class)->isExcluded($job, (int) $rider->user_id)) {
             return null;
+        }
+
+        // ผู้ซื้อล็อกต้องให้หัวใจครบ · ร้านเลือกเอง ($buyerId = null) ไม่ต้องใช้หัวใจ
+        if ($buyerId !== null) {
+            $social = app(\App\Services\Rider\RiderSocialService::class);
+            if (! $social->canLock($rider, $social->pairHearts((int) $rider->id, $buyerId))) {
+                return null;
+            }
         }
 
         $distance = DeliveryFeeCalculator::haversineKm(

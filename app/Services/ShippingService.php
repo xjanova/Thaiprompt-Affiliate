@@ -42,6 +42,27 @@ class ShippingService
      */
     const FALLBACK_WEIGHT_KG = 0.5;
 
+    /**
+     * ค่าส่งที่ร้านตั้ง (ถ้าคิดเงิน) ต้องเริ่มที่อย่างน้อยเท่านี้ (บาท) — 0/ว่าง ยังใช้ได้ (= ส่งฟรี/ใช้ค่ามาตรฐาน)
+     *
+     * เจ้าของ 2026-12-19: "พวกการตั้งค่าส่ง ต้องเริ่มต้นที่ 10 บาทขั้นต่ำ และเพิ่มขึ้นให้เหมาะสม"
+     */
+    const MIN_CHARGE_FEE = 10;
+
+    /**
+     * ปุ่มลัดค่าส่งในฟอร์มร้าน (บาท) — ขั้นละ 5 ช่วงต้น แล้วห่างขึ้นตามราคาขนส่งจริง
+     *
+     * @var array<int, int>
+     */
+    const FEE_PRESETS = [10, 15, 20, 25, 30, 40, 50, 60, 80, 100];
+
+    /**
+     * ปุ่มลัด "กิโลถัดไปกิโลละ" (บาท)
+     *
+     * @var array<int, int>
+     */
+    const EXTRA_KG_PRESETS = [5, 10, 15, 20];
+
     /** @var array<string, VendorStore|null> แคชร้านต่อคำขอ (กัน query ซ้ำทุกรายการในตะกร้า) */
     private array $storeCache = [];
 
@@ -164,6 +185,45 @@ class ShippingService
             'has_physical' => $hasPhysicalProducts,
             'breakdown' => $breakdown,
         ];
+    }
+
+    /**
+     * ค่าที่กรอกต่ำกว่าค่าส่งขั้นต่ำหรือไม่ (มากกว่า 0 แต่ไม่ถึง MIN_CHARGE_FEE)
+     */
+    public static function belowMinimumFee(mixed $value): bool
+    {
+        return is_numeric($value) && (float) $value > 0 && (float) $value < self::MIN_CHARGE_FEE;
+    }
+
+    /**
+     * กฎ validation แบบ closure: 0/ว่าง ผ่าน · คิดเงินต้องเริ่มที่ MIN_CHARGE_FEE (ใช้ในฟอร์มสินค้าเว็บ/แอป)
+     */
+    public static function minimumFeeRule(string $label): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) use ($label) {
+            if (self::belowMinimumFee($value)) {
+                $fail($label.'ต้องเริ่มที่ ฿'.self::MIN_CHARGE_FEE.' ขึ้นไป (ใส่ 0 หรือเว้นว่างถ้าไม่คิดค่าส่ง)');
+            }
+        };
+    }
+
+    /**
+     * ตรวจค่าส่งขั้นต่ำหลายช่องพร้อมกัน (ใช้ร่วมกันทั้งเว็บ/แอป/ฟอร์มสินค้า)
+     *
+     * @param  array<string, mixed>  $data  ค่าที่ส่งมา
+     * @param  array<string, string>  $labels  ชื่อช่อง => ชื่อภาษาไทยที่แสดงในข้อความ
+     * @return array<string, string> ข้อความผิดพลาดรายช่อง
+     */
+    public static function minimumFeeErrors(array $data, array $labels): array
+    {
+        $errors = [];
+        foreach ($labels as $field => $label) {
+            if (array_key_exists($field, $data) && self::belowMinimumFee($data[$field])) {
+                $errors[$field] = $label.'ต้องเริ่มที่ ฿'.self::MIN_CHARGE_FEE.' ขึ้นไป (ใส่ 0 หรือเว้นว่างถ้าไม่คิดค่าส่ง)';
+            }
+        }
+
+        return $errors;
     }
 
     /**

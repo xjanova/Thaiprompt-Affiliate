@@ -146,6 +146,7 @@ class RiderJob extends Model
         'preferred_rider_id',  // ไรเดอร์รอบ 2
         'preferred_until',  // ไรเดอร์รอบ 2
         'preferred_by_user_id',  // ไรเดอร์รอบ 2
+        'preferred_by_role',  // buyer = ผู้ซื้อล็อกด้วยหัวใจ · store = ร้านเลือกไรเดอร์เอง (2026-12-19)
         'job_number',
         'rider_id',
         'job_type',
@@ -1169,14 +1170,24 @@ class RiderJob extends Model
 
     /**
      * ไรเดอร์รอบ 2 (social): อยู่ในช่วงที่ผู้ซื้อล็อกเรียกไรเดอร์คนอื่น — ไรเดอร์คนนี้ห้ามเห็น/รับงาน
-     * (ไรเดอร์ที่ผู้ซื้อเลือกได้สิทธิ์ก่อนจนถึง preferred_until แล้วงานกลับไปกระจายปกติ)
+     * (ไรเดอร์ที่ผู้ซื้อ/ร้านเลือกได้สิทธิ์ก่อนจนถึง preferred_until แล้วงานกลับไปกระจายปกติ)
+     *
+     * 2026-12-19: ไรเดอร์ที่แบนกันกับร้าน/ผู้ซื้อของงานนี้ หรือถูกแบนจากแพลตฟอร์ม ก็ห้ามเห็น/รับงานเช่นกัน
+     * (ด่านเดียวที่ทั้งหน้ารายละเอียดงานและตอนกดรับงานเรียก — ข้อความที่ไรเดอร์เห็นคือ "งานถูกรับไปแล้ว" ไม่เปิดเผยว่าโดนแบน)
      */
     public function lockedAwayFrom(Rider $rider): bool
     {
-        return $this->preferred_rider_id !== null
+        $lockedToOther = $this->preferred_rider_id !== null
             && $this->preferred_until !== null
             && $this->preferred_until->isFuture()
             && (int) $this->preferred_rider_id !== (int) $rider->id;
+
+        if ($lockedToOther) {
+            return true;
+        }
+
+        return $rider->user_id !== null
+            && app(\App\Services\Rider\RiderPartyGuard::class)->isExcluded($this, (int) $rider->user_id);
     }
 
     // =====================================================
