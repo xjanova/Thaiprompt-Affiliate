@@ -253,14 +253,15 @@
                     <span style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">ผู้ให้บริการ AI</span>
                     @php $aiProvider = old('ai_provider', $settings->ai_provider ?? 'groq'); @endphp
                     <select name="ai_provider" class="tp-input" required>
-                        @foreach (['groq' => 'Groq (แนะนำ)', 'openrouter' => 'OpenRouter', 'openai' => 'OpenAI'] as $providerValue => $providerLabel)
+                        @foreach (['gemini' => 'Google Gemini (แนะนำ)', 'groq' => 'Groq', 'openrouter' => 'OpenRouter', 'openai' => 'OpenAI'] as $providerValue => $providerLabel)
                             <option value="{{ $providerValue }}" @selected($aiProvider === $providerValue)>{{ $providerLabel }}</option>
                         @endforeach
                     </select>
                 </label>
                 <label>
                     <span style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">โมเดล AI</span>
-                    <input type="text" name="ai_model" maxlength="100" required class="tp-input" value="{{ old('ai_model', $settings->ai_model ?? 'llama-3.3-70b-versatile') }}">
+                    <input type="text" name="ai_model" maxlength="100" required class="tp-input" value="{{ old('ai_model', $settings->ai_model ?? 'gemini-3.5-flash-lite') }}">
+                    <span style="display:block; font-size:11px; color:var(--ink2); margin-top:4px;">ใช้คีย์จาก AI API Key Pool · ถ้าค่ายที่เลือกไม่มีคีย์แชทที่เปิดอยู่ ระบบจะใช้คีย์ค่ายอื่นแทนอัตโนมัติ · โมเดลที่ค่ายปิดไปแล้วจะใช้โมเดลของคีย์แทน</span>
                 </label>
                 <label style="grid-column:1 / -1;">
                     <span style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">บุคลิกภาพ / อารมณ์</span>

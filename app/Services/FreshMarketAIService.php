@@ -10,19 +10,42 @@ use Illuminate\Support\Facades\Log;
 /**
  * FreshMarketAIService - บริการ AI สำหรับตลาดสดไทยพร๊อม
  *
- * ใช้ Groq Pool เดียวกับระบบดูดวง (AiApiKeyPoolService)
+ * ใช้ API Key Pool เดียวกับระบบดูดวง (AiApiKeyPoolService)
  * AI ชื่อ "พี่ตลาด" - ผู้ช่วยตลาดสด
  *
  * v2: State-aware prompts — AI รู้สถานะปัจจุบัน
  * ตอบเฉพาะสิ่งที่เกี่ยวข้องกับขั้นตอนที่กำลังทำ
+ *
+ * v3 (2026-12-19): ไม่ผูกตายกับค่ายเดียว
+ *   เดิมจองคีย์เฉพาะค่ายที่ตั้งไว้ (groq) — พอคีย์ groq ใน Pool ถูกปิดหมด ระบบยังยิง groq ด้วยคีย์ว่าง
+ *   ได้ 401 ทุกครั้ง ลูกค้าแชทกับพี่ตลาดใน LINE ได้แต่ "ระบบ AI ไม่พร้อม" มาตลอด
+ *   ⇒ ค่ายที่ตั้งไว้ไม่มีคีย์ใช้ได้ → ใช้คีย์แชทของค่ายอื่นใน Pool แทน (Gemini ก่อน)
+ *   ⇒ ไม่มีคีย์เลย → ไม่ยิงออกไปเปล่าๆ ตอบข้อความสำรองทันที
+ *   ⇒ โมเดลที่ค่ายปิดไปแล้ว (เช่น llama-3.3-70b บน groq) → ใช้โมเดลของคีย์/ค่าเริ่มต้นของค่ายแทน
  */
 class FreshMarketAIService
 {
+    /**
+     * ค่ายที่บริการนี้เรียกได้ — gemini ใช้ API ของตัวเอง ที่เหลือพูด Chat Completions แบบ OpenAI
+     * (anthropic ไม่อยู่ในนี้: schema คนละแบบ)
+     */
+    protected const SUPPORTED_PROVIDERS = ['groq', 'openai', 'openrouter', 'gemini', 'grok', 'deepseek', 'qwen', 'typhoon', 'xiaomi'];
+
+    /**
+     * ลำดับค่ายสำรองเมื่อค่ายที่ตั้งไว้ไม่มีคีย์ใช้ได้ — ตัวถูก/มี free tier ก่อน
+     */
+    protected const FALLBACK_PROVIDERS = ['gemini', 'groq', 'deepseek', 'grok', 'qwen', 'typhoon', 'openrouter', 'openai', 'xiaomi'];
+
+    /**
+     * purpose ของคีย์ที่บอทแชทใช้ได้ — คีย์สงวนของงานอื่น (sensitive / tts / prediction) ห้ามเผา
+     */
+    protected const CHAT_PURPOSES = [null, '', 'chat', 'chat_paid'];
+
     protected FreshMarketSetting $settings;
 
     protected string $provider;
 
-    protected string $apiKey;
+    protected string $apiKey = '';
 
     protected string $model;
 
@@ -30,24 +53,132 @@ class FreshMarketAIService
 
     protected ?AiApiKey $currentKey = null;
 
+    /** จองคีย์ไปแล้วหรือยัง (จองตอนเรียก AI ครั้งแรก — webhook ที่ไม่ใช้ AI จะได้ไม่ไปแตะ Pool) */
+    protected bool $keyResolved = false;
+
+    /** @var array<int, int> คีย์ที่ลองแล้วพังในรอบนี้ — retry จะไม่หยิบซ้ำ */
+    protected array $triedKeyIds = [];
+
     public function __construct(?FreshMarketSetting $settings = null)
     {
         $this->settings = $settings ?? FreshMarketSetting::getSettings();
 
-        $this->provider = $this->settings->ai_provider ?? 'groq';
-        $this->model = $this->settings->ai_model ?? 'llama-3.3-70b-versatile';
+        $this->provider = $this->settings->ai_provider ?: 'groq';
+        $this->model = (string) ($this->settings->ai_model ?? '');
 
-        // ใช้ API Key Pool
         try {
             $this->poolService = new AiApiKeyPoolService;
-            $this->currentKey = $this->poolService->acquireKey($this->provider);
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::warning('FreshMarketAI: Pool service ไม่พร้อม', ['error' => $e->getMessage()]);
             $this->poolService = null;
-            $this->currentKey = null;
+        }
+    }
+
+    /**
+     * จองคีย์จาก Pool: ค่ายที่ตั้งไว้ก่อน → ไม่มีคีย์ใช้ได้ค่อยไล่ค่ายสำรอง
+     *
+     * @return bool ได้คีย์ที่ใช้ได้หรือไม่
+     */
+    protected function acquireUsableKey(): bool
+    {
+        $this->keyResolved = true;
+
+        if (! $this->poolService) {
+            return false;
         }
 
-        $this->apiKey = $this->currentKey?->api_key ?? '';
+        $configured = $this->settings->ai_provider ?: 'groq';
+
+        // ดูทีเดียวว่าค่ายไหนมีคีย์ที่พร้อมใช้ — ค่ายที่ไม่มีเลยไม่ต้องถาม Pool (กัน log เตือนรัวทุกข้อความ)
+        try {
+            $providersWithKeys = AiApiKey::available()->distinct()->pluck('provider')->all();
+        } catch (\Throwable $e) {
+            $providersWithKeys = self::SUPPORTED_PROVIDERS;
+        }
+
+        $order = array_values(array_unique(array_merge([$configured], self::FALLBACK_PROVIDERS)));
+
+        foreach ($order as $provider) {
+            if (! in_array($provider, self::SUPPORTED_PROVIDERS, true) || ! in_array($provider, $providersWithKeys, true)) {
+                continue;
+            }
+
+            try {
+                $key = $this->poolService->acquireKey($provider, 'chat');
+            } catch (\Throwable $e) {
+                Log::warning('FreshMarketAI: จองคีย์ไม่สำเร็จ', ['provider' => $provider, 'error' => $e->getMessage()]);
+
+                continue;
+            }
+
+            if (! $key) {
+                continue;
+            }
+
+            $usable = ! in_array($key->id, $this->triedKeyIds, true)
+                && in_array($key->purpose, self::CHAT_PURPOSES, true)
+                && (string) $key->api_key !== '';
+
+            if (! $usable) {
+                $this->safeRelease($provider, $key->id);
+
+                continue;
+            }
+
+            $this->currentKey = $key;
+            $this->provider = $provider;
+            $this->apiKey = (string) $key->api_key;
+            $this->model = $this->resolveModelFor($key, $configured);
+
+            if ($provider !== $configured) {
+                Log::info('FreshMarketAI: ค่ายที่ตั้งไว้ไม่มีคีย์ใช้ได้ → ใช้คีย์ค่ายอื่นแทน', [
+                    'configured' => $configured,
+                    'provider' => $provider,
+                    'key_id' => $key->id,
+                    'model' => $this->model,
+                ]);
+            }
+
+            return true;
+        }
+
+        Log::error('FreshMarketAI: ไม่มีคีย์แชทที่ใช้ได้ใน Pool เลย — พี่ตลาดตอบด้วย AI ไม่ได้', [
+            'configured' => $configured,
+        ]);
+
+        return false;
+    }
+
+    /**
+     * เลือกโมเดล: ใช้ที่แอดมินตั้งเมื่อเป็นค่ายเดียวกันและโมเดลยังเปิดอยู่ — ไม่งั้นใช้โมเดลของคีย์/ค่าเริ่มต้นของค่าย
+     */
+    protected function resolveModelFor(AiApiKey $key, string $configured): string
+    {
+        $settingModel = trim((string) ($this->settings->ai_model ?? ''));
+
+        if ($key->provider === $configured && $settingModel !== '') {
+            $known = AiApiKey::MODELS_BY_PROVIDER[$key->provider] ?? [];
+
+            // openrouter มีโมเดลเป็นพันตัว รายการในระบบไม่ครบ → เชื่อค่าที่แอดมินตั้ง
+            if ($known === [] || $key->provider === 'openrouter' || in_array($settingModel, $known, true)) {
+                return $settingModel;
+            }
+        }
+
+        return (string) ($key->resolveModel() ?: $settingModel);
+    }
+
+    protected function safeRelease(string $provider, ?int $keyId): void
+    {
+        if (! $this->poolService || ! $keyId) {
+            return;
+        }
+
+        try {
+            $this->poolService->releaseKey($provider, $keyId);
+        } catch (\Throwable $e) {
+            // คืนคีย์ไม่ได้ไม่ใช่เรื่องใหญ่ (in-flight counter หมดอายุเองใน 30 วินาที)
+        }
     }
 
     /**
@@ -516,27 +647,59 @@ FACTS;
     }
 
     /**
-     * เรียก AI API
+     * เรียก AI API — จองคีย์ตอนเรียกครั้งแรก แล้วยิงตามแบบของค่ายนั้น
+     *
+     * @throws \Exception เมื่อไม่มีคีย์ หรือ API ตอบผิดพลาด (ผู้เรียก catch แล้วใช้ข้อความสำรอง)
      */
     protected function callAI(array $messages, int $maxTokens = 400): array
     {
+        if (! $this->keyResolved) {
+            $this->acquireUsableKey();
+        }
+
+        // ไม่มีคีย์ → ห้ามยิงออกไปด้วยคีย์ว่าง (เดิมได้ 401 ทุกครั้งแล้วเสียเวลาเปล่า)
+        if ($this->apiKey === '') {
+            throw new \Exception('AI API error: ไม่มีคีย์แชทที่ใช้ได้ใน Pool');
+        }
+
         // จำกัด token สูงสุด 1000 เพื่อควบคุมค่าใช้จ่าย
         $maxTokens = min($maxTokens, 1000);
+        $temperature = (float) ($this->settings->bot_temperature ?? 0.7);
 
-        $endpoint = $this->getApiEndpoint();
-        $headers = $this->getApiHeaders();
+        if ($this->provider === 'gemini') {
+            return $this->callGemini($messages, $maxTokens, $temperature);
+        }
 
+        return $this->callOpenAICompatible($messages, $maxTokens, $temperature);
+    }
+
+    /**
+     * ค่ายที่พูด Chat Completions แบบ OpenAI (groq / openai / openrouter / grok / deepseek / ...)
+     */
+    protected function callOpenAICompatible(array $messages, int $maxTokens, float $temperature): array
+    {
         $payload = [
             'model' => $this->model,
             'messages' => $messages,
             'max_tokens' => $maxTokens,
-            'temperature' => (float) ($this->settings->bot_temperature ?? 0.7),
+            'temperature' => $temperature,
         ];
 
-        $response = Http::withHeaders($headers)
+        // โมเดลแนว reasoning นับ token ที่ใช้คิดรวมใน max_tokens — ไม่เผื่อไว้จะได้คำตอบว่าง
+        if (str_starts_with($this->model, 'openai/gpt-oss')) {
+            $payload['reasoning_effort'] = 'low';
+            $payload['max_tokens'] = $maxTokens + 600;
+        } elseif ($this->provider === 'openai' && preg_match('/^(gpt-[5-9]|o[1-9])/', $this->model)) {
+            // gpt-5+ / o-series: ไม่รับ temperature ≠ 1 และต้องใช้ max_completion_tokens
+            unset($payload['temperature'], $payload['max_tokens']);
+            $payload['reasoning_effort'] = 'low';
+            $payload['max_completion_tokens'] = $maxTokens + 600;
+        }
+
+        $response = Http::withHeaders($this->getApiHeaders())
             ->connectTimeout(5)
             ->timeout(15)
-            ->post($endpoint, $payload);
+            ->post($this->getApiEndpoint(), $payload);
 
         if (! $response->successful()) {
             throw new \Exception("AI API error: {$response->status()}");
@@ -544,7 +707,6 @@ FACTS;
 
         $data = $response->json() ?? [];
         $content = $data['choices'][0]['message']['content'] ?? '';
-        $tokensUsed = $data['usage']['total_tokens'] ?? 0;
 
         // โมเดลบางรุ่นคืน content เป็น null/array (เช่นโดนตัวกรองเนื้อหา) → บังคับเป็นสตริงเสมอ
         // ผู้เรียกจะได้ตรวจ "ตอบว่าง" ได้ตรงๆ ไม่เจอ TypeError
@@ -552,6 +714,7 @@ FACTS;
 
         if ($content === '') {
             Log::warning('FreshMarketAI: AI ตอบว่าง/โครงสร้างผิดปกติ', [
+                'provider' => $this->provider,
                 'keys' => array_keys($data),
                 'finish_reason' => $data['choices'][0]['finish_reason'] ?? null,
             ]);
@@ -559,7 +722,107 @@ FACTS;
 
         return [
             'response' => $content,
-            'tokens_used' => $tokensUsed,
+            'tokens_used' => (int) ($data['usage']['total_tokens'] ?? 0),
+            'provider' => $this->provider,
+            'model' => $this->model,
+        ];
+    }
+
+    /**
+     * Gemini — generateContent ของ Google (แบบเดียวกับที่บอทดูดวงใช้)
+     *
+     * แปลงข้อความแบบ OpenAI: system → systemInstruction · assistant → model
+     * และรวมข้อความบทบาทเดียวกันที่ติดกัน (Gemini ต้องสลับ user/model)
+     */
+    protected function callGemini(array $messages, int $maxTokens, float $temperature): array
+    {
+        $systemParts = [];
+        $contents = [];
+
+        foreach ($messages as $msg) {
+            $role = $msg['role'] ?? 'user';
+            $text = is_string($msg['content'] ?? null) ? $msg['content'] : '';
+            if (trim($text) === '') {
+                continue;
+            }
+
+            if ($role === 'system') {
+                $systemParts[] = $text;
+
+                continue;
+            }
+
+            $geminiRole = $role === 'assistant' ? 'model' : 'user';
+
+            // ประวัติขึ้นต้นด้วยคำตอบของบอท → ข้าม (Gemini ต้องเริ่มที่ user)
+            if ($contents === [] && $geminiRole === 'model') {
+                continue;
+            }
+
+            $last = count($contents) - 1;
+            if ($last >= 0 && $contents[$last]['role'] === $geminiRole) {
+                $contents[$last]['parts'][0]['text'] .= "\n".$text;
+
+                continue;
+            }
+
+            $contents[] = ['role' => $geminiRole, 'parts' => [['text' => $text]]];
+        }
+
+        $generationConfig = [
+            'temperature' => $temperature,
+            'maxOutputTokens' => $maxTokens,
+        ];
+        // ปิด thinking (2.5+ / 3.x) — ไม่งั้น token คิดกินเพดาน max ไปหมด ได้คำตอบว่าง
+        if (str_contains($this->model, '2.5') || str_contains($this->model, '3.')) {
+            $generationConfig['thinkingConfig'] = ['thinkingBudget' => 0];
+        }
+
+        $payload = [
+            'contents' => $contents,
+            'generationConfig' => $generationConfig,
+        ];
+        if ($systemParts !== []) {
+            $payload['systemInstruction'] = ['parts' => [['text' => implode("\n\n", $systemParts)]]];
+        }
+
+        $base = rtrim((string) ($this->currentKey?->resolveBaseUrl() ?: AiApiKey::DEFAULT_BASE_URLS['gemini']), '/');
+        $url = "{$base}/models/{$this->model}:generateContent";
+
+        $response = Http::withHeaders([
+            'x-goog-api-key' => $this->apiKey,
+            'Content-Type' => 'application/json',
+        ])
+            ->connectTimeout(5)
+            ->timeout(15)
+            ->post($url, $payload);
+
+        if (! $response->successful()) {
+            throw new \Exception("AI API error: {$response->status()}");
+        }
+
+        $data = $response->json() ?? [];
+        $parts = $data['candidates'][0]['content']['parts'] ?? [];
+        $content = '';
+        foreach (is_array($parts) ? $parts : [] as $part) {
+            // ข้ามส่วนที่เป็น "ความคิด" ของโมเดล เอาเฉพาะคำตอบ
+            if (! empty($part['thought'])) {
+                continue;
+            }
+            $content .= is_string($part['text'] ?? null) ? $part['text'] : '';
+        }
+
+        if ($content === '') {
+            Log::warning('FreshMarketAI: Gemini ตอบว่าง/โครงสร้างผิดปกติ', [
+                'keys' => array_keys($data),
+                'finish_reason' => $data['candidates'][0]['finishReason'] ?? null,
+                'block_reason' => $data['promptFeedback']['blockReason'] ?? null,
+            ]);
+        }
+
+        return [
+            'response' => $content,
+            'tokens_used' => (int) ($data['usageMetadata']['totalTokenCount'] ?? 0),
             'provider' => $this->provider,
             'model' => $this->model,
         ];
@@ -570,14 +833,16 @@ FACTS;
      */
     protected function retryWithNextKey(array $messages, \Exception $previousError): array
     {
-        if (! $this->poolService) {
-            // ถ้าไม่มี pool service → ส่ง fallback ทันที (ไม่ throw เพื่อไม่ให้ webhook พัง)
-            return [
-                'response' => 'ขอโทษค่ะ ตอนนี้ระบบ AI ไม่พร้อมใช้งาน กรุณาลองใหม่อีกครั้งค่ะ 🙏',
-                'tokens_used' => 0,
-                'provider' => $this->provider,
-                'model' => $this->model,
-            ];
+        $unavailable = [
+            'response' => 'ขอโทษค่ะ ตอนนี้ระบบ AI ไม่พร้อมใช้งาน กรุณาลองใหม่อีกครั้งค่ะ 🙏',
+            'tokens_used' => 0,
+            'provider' => $this->provider,
+            'model' => $this->model,
+        ];
+
+        if (! $this->poolService || $this->currentKey === null) {
+            // ไม่มี pool / ไม่มีคีย์ให้สลับเลย → ส่งข้อความสำรองทันที (ไม่ throw เพื่อไม่ให้ webhook พัง)
+            return $unavailable;
         }
 
         // ถ้า error เป็น timeout → ไม่ retry (ป้องกันค้าง 30 วินาที กระเทือนบอทดูดวง)
@@ -587,25 +852,22 @@ FACTS;
                 'error' => $errorMsg,
             ]);
 
-            return [
+            return array_merge($unavailable, [
                 'response' => 'ขอโทษค่ะ ระบบ AI ตอบช้ากว่าปกติ กรุณาลองใหม่อีกครั้งนะคะ 🙏',
-                'tokens_used' => 0,
-                'provider' => $this->provider,
-                'model' => $this->model,
-            ];
+            ]);
         }
 
         try {
-            // ⭐ คืน key เก่า + จอง key ใหม่ (smart mode จะเลือก key ที่ว่าง)
-            if ($this->currentKey) {
-                $this->poolService->releaseKey($this->provider, $this->currentKey->id);
-            }
-            $this->currentKey = $this->poolService->acquireKey($this->provider);
-            if (! $this->currentKey) {
+            // ⭐ คืน key ที่พัง + จอง key ใหม่ (ห้ามหยิบตัวเดิม — ไปค่ายอื่นได้ถ้าค่ายนี้หมด)
+            $this->triedKeyIds[] = $this->currentKey->id;
+            $this->safeRelease($this->provider, $this->currentKey->id);
+            $this->currentKey = null;
+            $this->apiKey = '';
+
+            if (! $this->acquireUsableKey()) {
                 throw $previousError;
             }
 
-            $this->apiKey = $this->currentKey->api_key;
             $result = $this->callAI($messages);
 
             // ✅ บันทึก AI call สำเร็จ (retry)
@@ -618,23 +880,16 @@ FACTS;
                 'original_error' => $previousError->getMessage(),
             ]);
 
-            return [
-                'response' => 'ขอโทษค่ะ ตอนนี้ระบบ AI ไม่พร้อมใช้งาน กรุณาลองใหม่อีกครั้งค่ะ 🙏',
-                'tokens_used' => 0,
-                'provider' => $this->provider,
-                'model' => $this->model,
-            ];
+            return $unavailable;
         }
     }
 
     protected function getApiEndpoint(): string
     {
-        return match ($this->provider) {
-            'groq' => 'https://api.groq.com/openai/v1/chat/completions',
-            'openrouter' => 'https://openrouter.ai/api/v1/chat/completions',
-            'openai' => 'https://api.openai.com/v1/chat/completions',
-            default => 'https://api.groq.com/openai/v1/chat/completions',
-        };
+        $base = $this->currentKey?->resolveBaseUrl()
+            ?: (AiApiKey::DEFAULT_BASE_URLS[$this->provider] ?? AiApiKey::DEFAULT_BASE_URLS['groq']);
+
+        return rtrim((string) $base, '/').'/chat/completions';
     }
 
     protected function getApiHeaders(): array

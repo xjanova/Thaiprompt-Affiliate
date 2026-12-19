@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\FreshMarket;
 
+use App\Models\AiApiKey;
 use App\Models\FreshMarketConversation;
 use App\Models\FreshMarketOrder;
 use App\Models\FreshMarketSeller;
@@ -47,6 +48,21 @@ class FreshMarketAiChatReplyTest extends TestCase
         Cache::flush();
         $this->makeSettings();
         Setting::set('fresh_market.auto_approve_sellers', '1', 'boolean', 'fresh_market');
+        // บริการ AI ไม่ยิงออกไปด้วยคีย์ว่างแล้ว → ต้องมีคีย์แชทใน Pool ให้ค่ายที่ตั้งไว้ (groq)
+        $this->makeKey('groq');
+    }
+
+    private function makeKey(string $provider, array $overrides = []): AiApiKey
+    {
+        return AiApiKey::create(array_merge([
+            'name' => "เทส {$provider}",
+            'provider' => $provider,
+            'api_key' => "test-{$provider}-key",
+            'is_active' => true,
+            'priority' => 50,
+            'purpose' => 'chat',
+            'last_test_passed_at' => now(),
+        ], $overrides));
     }
 
     // =====================================================
@@ -419,6 +435,102 @@ class FreshMarketAiChatReplyTest extends TestCase
         $this->makeConversation();
 
         (new FreshMarketChannelManager)->processMessage(self::LINE_USER_ID, 'ช่วยเหลือ', ['reply_token' => 'expired-token']);
+
+        $this->assertCount(1, Http::recorded(fn (Request $request) => str_contains($request->url(), '/message/reply')));
+    }
+
+    // =====================================================
+    // คีย์ AI ใน Pool (2026-12-19: คีย์ groq ถูกปิดหมด → 401 ทุกครั้ง พี่ตลาดตอบไม่ได้)
+    // =====================================================
+
+    public function test_falls_back_to_gemini_when_configured_provider_has_no_usable_key(): void
+    {
+        // สภาพเดียวกับ prod: ตั้ง groq + llama ไว้ แต่คีย์ groq ทุกตัวถูกปิด · Gemini มีคีย์แชทเปิดอยู่
+        AiApiKey::query()->update(['is_active' => false]);
+        $this->makeKey('gemini', ['model' => 'gemini-3.5-flash-lite']);
+        // คีย์สงวนของงานอื่น ห้ามถูกหยิบมาใช้แชท
+        $this->makeKey('openai', ['purpose' => 'sensitive', 'priority' => 100]);
+
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [['content' => ['parts' => [['text' => '{"text":"มีผักบุ้งค่ะ","buttons":[]}']]], 'finishReason' => 'STOP']],
+                'usageMetadata' => ['totalTokenCount' => 30],
+            ]),
+            '*' => Http::response(),
+        ]);
+        $this->makeConversation(null, true);
+
+        $reply = (new FreshMarketChannelManager)->processMessage(self::LINE_USER_ID, 'มีผักอะไรบ้างคะ');
+
+        $this->assertSame('มีผักบุ้งค่ะ', $reply['text']);
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'api.groq.com'));
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'api.openai.com'));
+        Http::assertSent(function (Request $request) {
+            if (! str_contains($request->url(), 'generativelanguage.googleapis.com')) {
+                return false;
+            }
+            $data = $request->data();
+
+            // ใช้โมเดลของคีย์ (llama ของ groq ใช้กับ Gemini ไม่ได้) · คำสั่งระบบไปอยู่ systemInstruction
+            return str_contains($request->url(), '/models/gemini-3.5-flash-lite:generateContent')
+                && $request->hasHeader('x-goog-api-key', 'test-gemini-key')
+                && str_contains((string) ($data['systemInstruction']['parts'][0]['text'] ?? ''), 'ไม่มีเก็บเงินปลายทาง')
+                && ($data['contents'][0]['role'] ?? '') === 'user'
+                && end($data['contents'])['parts'][0]['text'] === 'มีผักอะไรบ้างคะ';
+        });
+    }
+
+    public function test_no_usable_key_anywhere_replies_with_fallback_without_calling_out(): void
+    {
+        AiApiKey::query()->update(['is_active' => false]);
+        Http::fake(['*' => Http::response()]);
+        $this->makeConversation(null, true);
+
+        $reply = (new FreshMarketChannelManager)->processMessage(self::LINE_USER_ID, 'มีผักอะไรบ้างคะ');
+
+        // ลูกค้าได้คำตอบเสมอ ไม่เงียบ และไม่ยิงไปหาค่าย AI ด้วยคีย์ว่าง (เดิมได้ 401)
+        $this->assertNotSame('', trim((string) $reply['text']));
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'api.groq.com')
+            || str_contains($request->url(), 'generativelanguage.googleapis.com'));
+    }
+
+    public function test_retired_model_on_configured_provider_uses_the_key_model(): void
+    {
+        // ค่ายเดิม groq มีคีย์ใช้ได้ แต่ llama-3.3-70b ถูกค่ายปิดแล้ว → ใช้โมเดลของคีย์
+        AiApiKey::query()->update(['model' => 'openai/gpt-oss-120b']);
+        $this->fakeAi('{"text":"ได้ค่ะ","buttons":[]}');
+        $this->makeConversation(null, true);
+
+        (new FreshMarketChannelManager)->processMessage(self::LINE_USER_ID, 'ส่งถึงบ้านไหมคะ');
+
+        Http::assertSent(fn (Request $request) => str_contains($request->url(), 'api.groq.com')
+            && ($request->data()['model'] ?? null) === 'openai/gpt-oss-120b'
+            && ($request->data()['reasoning_effort'] ?? null) === 'low');
+    }
+
+    public function test_redelivered_line_event_is_processed_once(): void
+    {
+        $this->makeSettings(['line_channel_id' => '1234567890', 'line_channel_access_token' => 'test-token']);
+        FreshMarketSetting::getSettings()->setLineCredentials('test-secret', null);
+        FreshMarketSetting::clearCache();
+        Http::fake(['*' => Http::response()]);
+
+        $body = json_encode(['destination' => 'Uxxx', 'events' => [[
+            'type' => 'message',
+            'webhookEventId' => '01JTESTEVENT0000000000000',
+            'deliveryContext' => ['isRedelivery' => false],
+            'replyToken' => 'reply-token-1',
+            'source' => ['type' => 'user', 'userId' => self::LINE_USER_ID],
+            'message' => ['type' => 'sticker', 'id' => '1', 'packageId' => '1', 'stickerId' => '1'],
+        ]]]);
+        $headers = [
+            'X-Line-Signature' => base64_encode(hash_hmac('sha256', $body, 'test-secret', true)),
+            'Content-Type' => 'application/json',
+        ];
+
+        // LINE ส่ง event เดิมซ้ำ (redelivery) — ตอบ 200 ทั้งสองครั้ง แต่ตอบลูกค้าครั้งเดียว
+        $this->call('POST', route('webhook.line.taladsod'), [], [], [], $this->transformHeadersToServerVars($headers), $body)->assertOk();
+        $this->call('POST', route('webhook.line.taladsod'), [], [], [], $this->transformHeadersToServerVars($headers), $body)->assertOk();
 
         $this->assertCount(1, Http::recorded(fn (Request $request) => str_contains($request->url(), '/message/reply')));
     }
