@@ -353,6 +353,9 @@
                     <div class="sv4-kv"><span>การจัดส่ง</span><span>{{ $isRider ? '🛵 ไรเดอร์' : '📦 พัสดุ' }}</span></div>
                 </div>
             </div>
+
+            {{-- 🚩 คะแนน + รายงาน/บล็อก ผู้ซื้อและไรเดอร์ของออเดอร์นี้ --}}
+            <x-moderation.source-parties source-type="shop" :source-id="$order->id" />
         </div>
     </div>
 </div>

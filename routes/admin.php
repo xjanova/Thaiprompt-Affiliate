@@ -1914,6 +1914,21 @@ Route::prefix('service-bookings')->name('service-bookings.')->group(function () 
 });
 
 // ============================================
+// 🚩 (2026-12-19) รายงาน / บล็อก / แบน ข้ามฝ่าย (ผู้ซื้อ · ร้าน · ไรเดอร์)
+// ============================================
+Route::prefix('moderation')->name('moderation.')->controller(\App\Http\Controllers\Admin\PartyModerationController::class)->group(function () {
+    Route::get('/reports', 'reports')->name('reports.index');
+    Route::get('/reports/{report}', 'showReport')->whereNumber('report')->name('reports.show');
+    Route::post('/reports/{report}/resolve', 'resolve')->whereNumber('report')->name('reports.resolve');
+    Route::get('/bans', 'bans')->name('bans.index');
+    Route::post('/bans', 'ban')->name('bans.store');
+    Route::post('/bans/lift', 'unban')->name('bans.lift');
+    Route::get('/blocks', 'blocks')->name('blocks.index');
+    Route::delete('/blocks/{block}', 'destroyBlock')->whereNumber('block')->name('blocks.destroy');
+    Route::get('/parties/{role}/{user}', 'party')->where('role', 'buyer|store|rider')->whereNumber('user')->name('party');
+});
+
+// ============================================
 // Anti-Abuse Protection System 🛡️
 // ============================================
 Route::prefix('anti-abuse')->name('anti-abuse.')->group(function () {

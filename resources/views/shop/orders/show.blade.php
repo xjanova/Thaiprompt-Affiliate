@@ -412,6 +412,9 @@
                 </form>
             </section>
         @endif
+
+        {{-- 🚩 คะแนน + รายงาน/บล็อก ร้านและไรเดอร์ของออเดอร์นี้ --}}
+        <x-moderation.source-parties source-type="shop" :source-id="$order->id" />
     </aside>
 </div>
 @endsection
