@@ -223,7 +223,7 @@ class WalletPaymentSuspendedTest extends TestCase
         $this->assertSame(1000.0, $this->walletBalance($buyer));
         $this->assertSame('refunded', $walletTxn->fresh()->status);
         $this->assertSame('paid', $order->fresh()->payment_status);
-        $this->assertSame('processing', $order->fresh()->status);
+        $this->assertSame('paid', $order->fresh()->status); // (2026-12-19 ข้อ 8) จ่ายแล้ว = รอร้านยืนยัน
     }
 
     public function test_other_users_order_is_not_found(): void

@@ -137,7 +137,8 @@ class TpixPaymentFlowTest extends TestCase
         $this->assertSame('paid', $result['status'], $result['message']);
         $order->refresh();
         $this->assertSame('paid', $order->payment_status);
-        $this->assertSame('processing', $order->status);
+        // (2026-12-19 ข้อ 8) จ่ายแล้ว = รอร้านยืนยัน
+        $this->assertSame('paid', $order->status);
         $this->assertNotNull($order->stock_deducted_at);
         $this->assertSame(4, (int) $product->fresh()->stock_quantity, 'สต็อก 5 − 1');
 

@@ -256,6 +256,11 @@ class Product extends Model
         if ($this->is_affiliate) {
             return 'สินค้านี้ต้องสั่งซื้อที่ร้านต้นทาง';
         }
+        // ข้อ 11 (เจ้าของตัดสิน 2026-12-19): ปิดสินค้าแบบเติมกระเป๋า — เดิมเติมเงินตามราคาสินค้า ไม่ใช่ยอดที่จ่ายจริง
+        //    ให้ใช้หน้าเติมเงินของกระเป๋าแทน (รายการ wallet_topup ที่ตรวจยอดจริง)
+        if ($this->isWalletTopupProduct()) {
+            return 'แพ็กเกจเติมเงินปิดแล้ว กรุณาเติมเงินที่หน้ากระเป๋าเงิน';
+        }
 
         $store = $this->resolveStore();
         if ($store && (! $store->is_active || in_array($store->status, ['suspended', 'closed'], true))) {
@@ -263,6 +268,25 @@ class Product extends Model
         }
 
         return null;
+    }
+
+    /** slug หมวดสินค้าแบบเติมกระเป๋า (ปิดขายแล้ว 2026-12-19) */
+    public const WALLET_TOPUP_CATEGORY_SLUG = 'wallet-topup';
+
+    /**
+     * สินค้าในหมวดเติมกระเป๋าหรือไม่ (ใช้ relation ที่โหลดไว้ถ้ามี ไม่งั้นถามหมวดครั้งเดียว)
+     */
+    public function isWalletTopupProduct(): bool
+    {
+        if (! $this->category_id) {
+            return false;
+        }
+
+        $slug = $this->relationLoaded('category')
+            ? $this->getRelation('category')?->slug
+            : ProductCategory::whereKey($this->category_id)->value('slug');
+
+        return $slug === self::WALLET_TOPUP_CATEGORY_SLUG;
     }
 
     /**
