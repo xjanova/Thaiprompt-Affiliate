@@ -5,7 +5,9 @@
  |   $documents[{type,label,uploaded,required,url}] (url = admin.riders.document — private disk), $missingDocuments, $missingDocumentLabels,
  |   $canApprove, $documentsChangedAt, $activeJob, $walletBalance, $lastLocation{latitude,longitude,updated_at,updated_ago,is_stale}|null,
  |   $riderData (RiderAccountService::statusPayload), $pageTitle
+ |   $depositRecords, $depositRefundBlock, $depositCollected, $codOwed (เงินประกัน)
  | การกระทำ (ฟอร์ม POST ผ่านโมดัลยืนยัน): approve, reject{reason}, suspend{reason}, toggle-active (ยกเลิกระงับ), documents-reviewed
+ |   ฟอร์มในการ์ดเงินประกัน: deposit.record{amount,method,reference,note}, deposit.refund{amount,method,reference,note}
 --}}
 @extends('layouts.admin-v4')
 
@@ -276,6 +278,99 @@
                     </span>
                     <span style="color:var(--ink2);">KYC</span>
                     <span>{{ ! empty($kyc['verified']) ? 'ยืนยันตัวตนแล้ว' : 'ยังไม่ยืนยัน (ถอนรายได้ไม่ได้)' }}</span>
+                </div>
+
+                {{-- ===== 🛡️ เงินประกัน: บันทึกเงินก้อนที่รับนอกระบบ / คืนเงินประกันตอนเลิก (2026-12-19) ===== --}}
+                <div class="tp-divider" style="margin:12px 0;"></div>
+                <div x-data="{ open: '' }" style="display:flex; flex-direction:column; gap:10px; font-size:13px;">
+                    <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                        <button type="button" class="tp-btn tp-btn-sm" @click="open = open === 'record' ? '' : 'record'">
+                            <i class="fas fa-hand-holding-dollar"></i> บันทึกเงินประกันที่รับ
+                        </button>
+                        @if ($depositCollected > 0 && $rider->deposit_status !== 'refunded')
+                            <button type="button" class="tp-btn tp-btn-sm" style="color:var(--w-bad);" @click="open = open === 'refund' ? '' : 'refund'">
+                                <i class="fas fa-rotate-left"></i> คืนเงินประกัน
+                            </button>
+                        @endif
+                    </div>
+
+                    <form x-show="open === 'record'" x-cloak method="POST" action="{{ route('admin.riders.deposit.record', $rider) }}"
+                          onsubmit="return confirm('บันทึกว่ารับเงินประกันจากไรเดอร์คนนี้แล้ว?\nระบบไม่ขยับเงินในกระเป๋า แค่บวกยอดเงินประกันสะสม')"
+                          style="display:flex; flex-direction:column; gap:8px;">
+                        @csrf
+                        <div style="color:var(--ink2);">ใช้เมื่อไรเดอร์จ่ายเงินประกันเป็นก้อนนอกระบบ (เงินสด/โอน) · ระบบบวกยอดสะสม ครบยอดรวมแล้วจะขึ้นสีเขียว
+                            @if ($rider->deposit_status === 'refunded') · ไรเดอร์คนนี้เคยคืนเงินประกันแล้ว ยอดจะเริ่มนับใหม่ @endif
+                        </div>
+                        <label>ยอดที่รับ (บาท)
+                            <input type="number" name="amount" min="1" step="0.01" required class="tp-input" style="width:100%;">
+                        </label>
+                        <label>ช่องทาง
+                            <select name="method" required class="tp-input" style="width:100%;">
+                                <option value="transfer">โอนเงิน</option>
+                                <option value="cash">เงินสด</option>
+                            </select>
+                        </label>
+                        <label>เลขอ้างอิง / สลิป (ถ้ามี)
+                            <input type="text" name="reference" maxlength="100" class="tp-input" style="width:100%;">
+                        </label>
+                        <label>หมายเหตุ (ถ้ามี)
+                            <input type="text" name="note" maxlength="500" class="tp-input" style="width:100%;">
+                        </label>
+                        <button type="submit" class="tp-btn tp-btn-sm"><i class="fas fa-check"></i> บันทึก</button>
+                    </form>
+
+                    @if ($depositCollected > 0 && $rider->deposit_status !== 'refunded')
+                        <form x-show="open === 'refund'" x-cloak method="POST" action="{{ route('admin.riders.deposit.refund', $rider) }}"
+                              onsubmit="return confirm('คืนเงินประกันให้ไรเดอร์คนนี้?\nทำแล้วย้อนกลับไม่ได้ ไรเดอร์จะหยุดถูกหักงวด และถ้าเปิดบังคับเงินประกันอยู่ จะรับงานไม่ได้จนกว่าจะวางใหม่')"
+                              style="display:flex; flex-direction:column; gap:8px;">
+                            @csrf
+                            <div style="color:var(--ink2);">
+                                กติกา: คืนเฉพาะไรเดอร์ที่สะสมเงินประกันครบยอดแล้ว · ไรเดอร์วางไว้ ฿{{ number_format($depositCollected, 2) }}
+                                @if ($codOwed > 0) · <span style="color:var(--w-bad);">ยังต้องนำส่งเงินเก็บปลายทาง ฿{{ number_format($codOwed, 2) }}</span> @endif
+                            </div>
+                            @if ($depositRefundBlock)
+                                <div style="color:var(--w-bad);">{{ $depositRefundBlock['message'] }}</div>
+                            @else
+                                <label>ยอดที่คืน (บาท) · ไม่เกิน ฿{{ number_format($depositCollected, 2) }}
+                                    <input type="number" name="amount" min="0.01" max="{{ $depositCollected }}" step="0.01" required class="tp-input" style="width:100%;">
+                                </label>
+                                <label>คืนทาง
+                                    <select name="method" required class="tp-input" style="width:100%;">
+                                        <option value="wallet">เข้ากระเป๋าในระบบ (ไรเดอร์ถอนเอง)</option>
+                                        <option value="transfer">โอนให้แล้วนอกระบบ (บันทึกอย่างเดียว)</option>
+                                        <option value="cash">จ่ายเงินสดแล้ว (บันทึกอย่างเดียว)</option>
+                                    </select>
+                                </label>
+                                <label>เลขอ้างอิง / สลิป (ถ้ามี)
+                                    <input type="text" name="reference" maxlength="100" class="tp-input" style="width:100%;">
+                                </label>
+                                <label>เหตุผล (ต้องใส่ถ้าคืนไม่เต็มยอด)
+                                    <input type="text" name="note" maxlength="500" class="tp-input" style="width:100%;">
+                                </label>
+                                <button type="submit" class="tp-btn tp-btn-sm" style="color:var(--w-bad);"><i class="fas fa-rotate-left"></i> ยืนยันคืนเงินประกัน</button>
+                            @endif
+                        </form>
+                    @endif
+
+                    @if ($depositRecords->isNotEmpty())
+                        <div>
+                            <div style="color:var(--ink2); margin-bottom:4px;">ประวัติที่แอดมินบันทึก</div>
+                            @foreach ($depositRecords as $record)
+                                <div style="display:flex; justify-content:space-between; gap:8px; padding:4px 0; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--ink2) 14%, transparent);">
+                                    <span>
+                                        {{ $record->type_text }} ฿{{ number_format((float) $record->amount, 2) }} · {{ $record->method_text }}
+                                        @if ((float) $record->withheld > 0) · ไม่คืน ฿{{ number_format((float) $record->withheld, 2) }} @endif
+                                        @if ($record->reference) · อ้างอิง {{ $record->reference }} @endif
+                                        @if ($record->note) <div style="color:var(--ink2);">{{ $record->note }}</div> @endif
+                                    </span>
+                                    <span style="color:var(--ink2); white-space:nowrap;">
+                                        {{ $record->created_at?->thaidate('j M y H:i') }}
+                                        @if ($record->creator) · {{ $record->creator->name }} @endif
+                                    </span>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
                 </div>
             </div>
 
