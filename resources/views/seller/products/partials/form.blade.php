@@ -231,7 +231,7 @@
             </div>
 
             {{-- 4) การจัดส่ง (ร้านกำหนดเอง) — ราคาหน้าร้านรวมค่าส่งดูได้สดที่แผงด้านขวา --}}
-            @php $ss = $storeShipping ?? []; @endphp
+            @php($ss = $storeShipping ?? [])
             <div class="tp-card" style="padding:20px;">
                 <div class="sv4-row" style="flex-wrap:wrap;">
                     <div>
