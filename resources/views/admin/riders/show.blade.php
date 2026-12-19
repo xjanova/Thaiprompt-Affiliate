@@ -56,6 +56,11 @@
         <div style="display:flex; flex-wrap:wrap; gap:8px;">
             <a href="{{ route('admin.riders.locations', $rider) }}" class="tp-btn tp-btn-sm"><i class="fas fa-location-crosshairs"></i> ตำแหน่ง GPS</a>
             <a href="{{ route('admin.rider-jobs.index', ['rider_id' => $rider->id]) }}" class="tp-btn tp-btn-sm"><i class="fas fa-list-check"></i> งานทั้งหมด</a>
+            @if (! empty($approvalBlockers ?? []))
+                <span class="tp-btn tp-btn-sm" style="color:var(--w-bad); cursor:default;" title="{{ implode(' · ', $approvalBlockers) }}">
+                    <i class="fas fa-triangle-exclamation"></i> ยังอนุมัติไม่ได้: {{ implode(' · ', $approvalBlockers) }}
+                </span>
+            @endif
             @if ($canApprove)
                 <button type="button" class="tp-btn tp-btn-sm" style="color:var(--w-on); background:linear-gradient(135deg, var(--w-ok), color-mix(in srgb, var(--w-ok) 72%, var(--ink)));"
                         @click="$dispatch('w1-action', @js(['url' => route('admin.riders.approve', $rider), 'title' => 'อนุมัติ '.$rider->full_name, 'message' => 'เอกสารที่บังคับครบแล้ว ไรเดอร์จะได้รับแจ้งเตือนในแอปทันที', 'reason' => 'none', 'confirm' => 'อนุมัติ', 'tone' => 'ok', 'icon' => 'fa-circle-check']))">
