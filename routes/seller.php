@@ -289,6 +289,16 @@ Route::middleware(['kyc.verified', 'has.vendor.store'])->group(function () {
     });
 
     // ========================================
+    // 🧾 ขอใบกำกับภาษี — VAT ที่แพลตฟอร์มชำระแทนร้าน (2026-12-19 · เฉพาะร้านจด VAT · ขอได้ครั้งเดียวต่อรายการ)
+    // ========================================
+    Route::prefix('tax-invoices')->name('tax-invoices.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Seller\TaxInvoiceController::class, 'index'])->name('index');
+        Route::post('/', [\App\Http\Controllers\Seller\TaxInvoiceController::class, 'store'])->middleware('throttle:10,1')->name('store');
+        Route::get('/{taxInvoice}', [\App\Http\Controllers\Seller\TaxInvoiceController::class, 'show'])->name('show');
+        Route::post('/{taxInvoice}/cancel', [\App\Http\Controllers\Seller\TaxInvoiceController::class, 'cancel'])->middleware('throttle:10,1')->name('cancel');
+    });
+
+    // ========================================
     // E-COMMERCE ORDER MANAGEMENT
     // ========================================
     Route::prefix('orders')->name('orders.')->group(function () {

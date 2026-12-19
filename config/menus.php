@@ -381,6 +381,7 @@ return [
             'badge_color' => 'bg-gradient-to-r from-emerald-500 to-teal-500',
             'submenu' => [
                 ['label' => 'ส่วนแบ่งรายได้ & GP', 'route' => 'admin.pricing.settings', 'icon' => 'fas fa-percent', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-amber-500 to-yellow-500', 'description' => 'โปรฯ GP ฟรี · GP ร้านค้า/ตลาดสด · ส่วนแบ่งไรเดอร์ · VAT · ตัวจำลองการแบ่งเงิน'],
+                ['label' => 'คำขอใบกำกับภาษี', 'route' => 'admin.tax-invoices.index', 'icon' => 'fas fa-file-invoice', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-amber-500 to-yellow-500', 'description' => 'ร้านที่จด VAT ขอเอกสาร VAT ที่แพลตฟอร์มชำระแทนแล้ว · ตรวจ/ออกเลขที่เอกสาร'],
                 ['label' => 'แบ่ง GP ผู้บริหาร', 'route' => 'admin.pricing.gp-split', 'icon' => 'fas fa-sitemap', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-amber-500 to-yellow-500', 'description' => 'ตั้งสัดส่วน GP ของแพลตฟอร์ม · CEO · คีย์แมน · ผังผู้บริหาร · ประวัติส่วนแบ่ง · กระเป๋ากลาง'],
                 ['label' => '📊 รายได้แพลตฟอร์ม', 'route' => 'admin.platform-revenue.index', 'description' => 'ดูรายได้ Platform Fee, VAT, กองทุนสายงาน'],
                 ['label' => '💰 กระเป๋าเงินแพลตฟอร์ม', 'route' => 'admin.platform-revenue.wallets.index', 'description' => 'ดูยอดเงินใน Platform Wallets'],
@@ -713,6 +714,7 @@ return [
                 ['label' => 'เพิ่มสินค้า', 'route' => 'seller.products.create'],
                 // 💡 (2026-09-25 · SELLER-11) หน้าวางแผนราคา 3 กลยุทธ์ (PricingEngine + StrategyAdvisor)
                 ['label' => '💡 วางแผนราคา & กลยุทธ์', 'route' => 'seller.pricing.planner', 'description' => 'ตั้งราคาให้มีกำไร พร้อมคำแนะนำ'],
+                ['label' => '🧾 ขอใบกำกับภาษี', 'route' => 'seller.tax-invoices.index', 'description' => 'ร้านที่จด VAT ขอเอกสาร VAT ที่แพลตฟอร์มชำระแทนแล้ว (กันเคลมซ้ำ)'],
                 ['label' => 'แพ็คเกจ/สมาชิก', 'route' => 'seller.packages'],
             ],
         ],
