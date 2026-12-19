@@ -351,7 +351,9 @@ class GiftService
         $amount = $amountCents / 100;
 
         // เพดานต่อวัน — นับหลังล็อกกระเป๋าผู้ส่ง (คำขอของคนเดียวกันเข้าคิวกันที่นี่)
-        $todayCents = self::cents(GiftSend::sentBy((int) $sender->id)->where('created_at', '>=', now()->startOfDay())->sum('amount_total'));
+        // ต้องเป็น locking read: snapshot ของ transaction ถูกจับไว้ตั้งแต่ getOrCreateWallet ด้านบน
+        // อ่านธรรมดาจะไม่เห็นรายการที่คำขอพร้อมกันเพิ่ง commit → ข้ามเพดานได้
+        $todayCents = self::cents(GiftSend::sentBy((int) $sender->id)->where('created_at', '>=', now()->startOfDay())->lockForUpdate()->sum('amount_total'));
         if ($todayCents + $amountCents > self::cents($this->settings->maxPerDay())) {
             throw GiftException::make(GiftException::LIMIT_EXCEEDED, 'วันนี้ส่งครบเพดาน ฿'.number_format($this->settings->maxPerDay(), 2).' แล้ว', 422);
         }

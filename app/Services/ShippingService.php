@@ -202,7 +202,7 @@ class ShippingService
     {
         return function (string $attribute, mixed $value, \Closure $fail) use ($label) {
             if (self::belowMinimumFee($value)) {
-                $fail($label.'ต้องเริ่มที่ ฿'.self::MIN_CHARGE_FEE.' ขึ้นไป (ใส่ 0 หรือเว้นว่างถ้าไม่คิดค่าส่ง)');
+                $fail($label.'ต้องเริ่มที่ ฿'.self::MIN_CHARGE_FEE.' ขึ้นไป (เว้นว่างถ้าจะใช้ค่ามาตรฐานของระบบ)');
             }
         };
     }
@@ -219,7 +219,7 @@ class ShippingService
         $errors = [];
         foreach ($labels as $field => $label) {
             if (array_key_exists($field, $data) && self::belowMinimumFee($data[$field])) {
-                $errors[$field] = $label.'ต้องเริ่มที่ ฿'.self::MIN_CHARGE_FEE.' ขึ้นไป (ใส่ 0 หรือเว้นว่างถ้าไม่คิดค่าส่ง)';
+                $errors[$field] = $label.'ต้องเริ่มที่ ฿'.self::MIN_CHARGE_FEE.' ขึ้นไป (เว้นว่างถ้าจะใช้ค่ามาตรฐานของระบบ)';
             }
         }
 

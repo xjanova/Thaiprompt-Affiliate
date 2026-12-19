@@ -664,7 +664,7 @@ class RiderDispatchService
                 return false;
             }
 
-            if ($blockedWith !== [] && array_intersect($parties, $blockedWith) !== []) {
+            if ($blockedWith !== [] && array_intersect(RiderPartyGuard::partyKeysOf($job), $blockedWith) !== []) {
                 return false;
             }
 

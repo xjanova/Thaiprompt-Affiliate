@@ -22,6 +22,16 @@ class RiderPartyGuard
     private const BLOCK_SERVICE = 'App\\Services\\Moderation\\PartyBlockService';
 
     /**
+     * คีย์ role:user_id ของคู่กรณีในงาน (ใช้เทียบกับ counterpartsBlockedWithRider)
+     *
+     * @return array<int, string>
+     */
+    public static function partyKeysOf(RiderJob $job): array
+    {
+        return array_map(fn ($p) => $p['role'].':'.$p['user_id'], self::partiesOf($job));
+    }
+
+    /**
      * คู่กรณีของงาน: ผู้ซื้อ (customer_id) + เจ้าของร้าน (ผู้ขายของออเดอร์ต้นทาง)
      *
      * @return array<int, array{user_id: int, role: string}>
@@ -77,9 +87,10 @@ class RiderPartyGuard
     }
 
     /**
-     * user_id ของร้าน/ผู้ซื้อที่แบนกันกับไรเดอร์คนนี้ (ทิศใดก็ได้) — ใช้กรองรายการงานฝั่งไรเดอร์ด้วย query เดียว
+     * คู่กรณี (role:user_id) ที่แบนกันกับไรเดอร์คนนี้ (ทิศใดก็ได้) — ใช้กรองรายการงานฝั่งไรเดอร์ด้วย query เดียว
+     * เทียบทั้งบทบาท ให้ตรงกับ PartyBlockService::excludedRiderUserIds (กติกาเดียวกับตอนเสนองาน)
      *
-     * @return array<int, int>
+     * @return array<int, string> เช่น ['store:12', 'buyer:34']
      */
     public function counterpartsBlockedWithRider(int $riderUserId): array
     {
@@ -91,13 +102,15 @@ class RiderPartyGuard
             $asBlocker = \Illuminate\Support\Facades\DB::table('party_blocks')
                 ->where('blocker_user_id', $riderUserId)
                 ->where('blocker_role', 'rider')
-                ->pluck('blocked_user_id');
+                ->get(['blocked_user_id as uid', 'blocked_role as role']);
             $asBlocked = \Illuminate\Support\Facades\DB::table('party_blocks')
                 ->where('blocked_user_id', $riderUserId)
                 ->where('blocked_role', 'rider')
-                ->pluck('blocker_user_id');
+                ->get(['blocker_user_id as uid', 'blocker_role as role']);
 
-            return array_values(array_unique(array_map('intval', $asBlocker->merge($asBlocked)->all())));
+            return $asBlocker->merge($asBlocked)
+                ->map(fn ($row) => $row->role.':'.(int) $row->uid)
+                ->unique()->values()->all();
         } catch (\Illuminate\Database\QueryException $e) {
             Log::warning('RiderPartyGuard: counterpart lookup failed', ['error' => $e->getMessage()]);
 
