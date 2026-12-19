@@ -131,6 +131,11 @@ export interface WithdrawInfo {
   has_pin: boolean;
   wallet_locked: boolean;
   kyc_verified: boolean;
+  /**
+   * มีอีเมลจริงแล้ว (2026-12-18) — false = บัญชีสมัครด้วย LINE/Facebook/Google ยังมีแต่อีเมลแทน ต้องเพิ่มอีเมลจริงก่อนถอน
+   * server รุ่นเก่าไม่ส่ง = ถือว่าผ่าน
+   */
+  email_ready?: boolean;
   limits: { min_amount: number; max_amount: number };
   fee: { type: 'percentage' | 'fixed'; amount: number; min: number | null; max: number | null };
   pending_withdrawal_amount: number;

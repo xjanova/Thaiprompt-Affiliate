@@ -212,8 +212,11 @@ export type FmOrderStatus =
 
 export type FmOrderFilter = FmOrderStatus | 'all';
 
-/** ปุ่มที่ร้านกดได้ — แสดงตาม allowed_actions ของออเดอร์เท่านั้น */
-export type FmSellerAction = 'accept' | 'prepare' | 'ready' | 'handover' | 'cancel' | 'boost_rider';
+/**
+ * ปุ่มที่ร้านกดได้ — แสดงตาม allowed_actions ของออเดอร์เท่านั้น
+ * ยกเว้น boost_rider (ดู rider_boost.job_open) และ call_rider (ดู can_call_rider) ที่ไม่ใช่ขั้นสถานะ
+ */
+export type FmSellerAction = 'accept' | 'prepare' | 'ready' | 'handover' | 'cancel' | 'boost_rider' | 'call_rider';
 
 export interface FmSelectedOption {
   group_id: number;
@@ -285,6 +288,11 @@ export interface FmSellerOrder {
   delivery_subsidy_amount: number;
   /** ขนาดของ + โบนัสไรเดอร์ (2026-12-16) — null = รับเองที่ร้าน · server รุ่นเก่าไม่ส่งมา */
   rider_boost?: RiderBoostOptions | null;
+  /**
+   * ร้านกด "เรียกไรเดอร์ใหม่" เองได้ (2026-12-18): พร้อมส่งแล้วแต่ไม่มีงานไรเดอร์ที่ยังดำเนินอยู่
+   * (เรียกไรเดอร์ไม่สำเร็จ / งานถูกยกเลิกก่อนรับของ) — server รุ่นเก่าไม่ส่ง = false
+   */
+  can_call_rider: boolean;
   created_at: string | null;
   accepted_at: string | null;
   ready_at: string | null;
@@ -536,6 +544,7 @@ export const normalizeOrder = (raw: any): FmSellerOrder => ({
   seller_net_final: raw?.seller_net_final === true,
   rider_bonus_amount: num(raw?.rider_bonus_amount),
   delivery_subsidy_amount: num(raw?.delivery_subsidy_amount),
+  can_call_rider: raw?.can_call_rider === true,
   allowed_actions: Array.isArray(raw?.allowed_actions) ? raw.allowed_actions.filter((a: unknown) => typeof a === 'string') : [],
   items: (Array.isArray(raw?.items) ? raw.items : []).map((item: any) => ({
     ...(item as FmOrderItem),

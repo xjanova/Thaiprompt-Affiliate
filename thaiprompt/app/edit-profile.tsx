@@ -17,7 +17,8 @@ import { useAuthStore } from '@/stores/authStore';
 import { API_ENDPOINTS } from '@/constants';
 import { apiPut, apiUpload, fileFromUri, type ApiResult } from '@/services/api/client';
 import { getAvatarInitial, getAvatarUrl } from '@/utils/user';
-import { Button3D, Card3D, EmptyState, Icon, Screen, resultHaptic } from '@/components/ui';
+import { Button3D, Card3D, EmptyState, Icon, Screen, openWebsite, resultHaptic } from '@/components/ui';
+import { WEB_PROFILE_PATH, isDeliverableEmail } from '@/utils/accountEmail';
 import { Field } from '@/components/shop';
 import { AvatarRing, GroupLabel, IconTile } from '@/components/profile';
 import { useTheme, radii, shadowStyle, spacing, typography } from '@/theme';
@@ -293,7 +294,29 @@ export default function EditProfileScreen() {
       <GroupLabel title="ข้อมูลส่วนตัว" />
       <Card3D padding={spacing.lg}>
         <Field label="ชื่อ-นามสกุล" required value={form.name} onChangeText={set('name')} placeholder="ชื่อที่ร้านและไรเดอร์จะเห็น" error={errors.name} maxLength={100} containerStyle={styles.noTop} />
-        <Field label="อีเมล" value={user?.email || ''} editable={false} hint="เปลี่ยนอีเมลได้ที่เว็บไซต์" style={{ color: colors.textMuted }} />
+        {isDeliverableEmail(user?.email) ? (
+          <Field label="อีเมล" value={user?.email || ''} editable={false} hint="เปลี่ยนอีเมลได้ที่เว็บไซต์" style={{ color: colors.textMuted }} />
+        ) : (
+          // สมัครด้วย LINE/Facebook/Google แบบกดครั้งเดียว = อีเมลแทนของระบบ (ไม่แสดง) · ถอนเงินต้องมีอีเมลจริง (2026-12-18)
+          <>
+            <Field
+              label="อีเมล"
+              value=""
+              placeholder="ยังไม่มีอีเมลจริง"
+              editable={false}
+              hint="ต้องมีอีเมลจริงก่อนถอนเงิน เพิ่มได้ที่หน้าโปรไฟล์บนเว็บไซต์"
+            />
+            <Button3D
+              title="เพิ่มอีเมลบนเว็บไซต์"
+              icon="envelope"
+              variant="secondary"
+              size="sm"
+              onPress={() => {
+                openWebsite(WEB_PROFILE_PATH).catch(() => {});
+              }}
+            />
+          </>
+        )}
         <Field label="เบอร์โทรศัพท์" value={form.phone} onChangeText={set('phone')} placeholder="08X-XXX-XXXX" keyboardType="phone-pad" error={errors.phone} maxLength={15} />
         <Field label="ที่อยู่" value={form.address} onChangeText={set('address')} placeholder="ไม่บังคับ" multiline maxLength={500} />
         <Field label="แนะนำตัว" value={form.bio} onChangeText={set('bio')} placeholder="เขียนสั้นๆ เกี่ยวกับคุณ (ไม่บังคับ)" multiline maxLength={300} />

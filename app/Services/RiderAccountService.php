@@ -12,6 +12,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -98,6 +99,22 @@ class RiderAccountService
     // =====================================================
     // สมัคร
     // =====================================================
+
+    /**
+     * บันทึกเวลาที่ผู้สมัครยินยอม PDPA (riders.pdpa_consent_at) — ใช้ทั้งหน้าเว็บและ API แอป
+     *
+     * ยังไม่ได้ migrate คอลัมน์ / บันทึกไม่ได้ → ข้ามไปเงียบ ๆ (ใบสมัครต้องไม่ล้มเพราะเรื่องนี้)
+     */
+    public function recordPdpaConsent(Rider $rider): void
+    {
+        try {
+            if (Schema::hasColumn('riders', 'pdpa_consent_at')) {
+                Rider::withTrashed()->whereKey($rider->id)->update(['pdpa_consent_at' => now()]);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Rider: cannot record PDPA consent', ['rider_id' => $rider->id, 'error' => $e->getMessage()]);
+        }
+    }
 
     /**
      * สมัครไรเดอร์ / ส่งใบสมัครใหม่หลังถูกปฏิเสธ / แก้ใบสมัครที่รอตรวจ

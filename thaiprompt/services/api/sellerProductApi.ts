@@ -143,6 +143,12 @@ export interface SellerProductInput {
   shipping_fee: number | null;
   shipping_weight_kg: number | null;
   free_shipping_min_amount: number | null;
+  /**
+   * สต็อกที่เห็นตอนเปิดหน้าแก้ไข (2026-12-18) — เฉพาะตอนแก้ไข (PUT) ไม่ส่งตอนสร้าง
+   * stock_quantity เท่าค่านี้ = ไม่แตะสต็อก (ยอดที่ขายไประหว่างนั้นไม่หายกลับมา)
+   * แก้สต็อกแต่สต็อกจริงเปลี่ยนไปแล้ว = 409 STOCK_CHANGED (data.stock_quantity = สต็อกตอนนี้)
+   */
+  expected_stock_quantity?: number;
 }
 
 /** รหัสด่านผู้ขาย (403) — ใช้ตัดสินใจแสดง SellerGateNotice */

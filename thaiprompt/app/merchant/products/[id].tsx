@@ -577,7 +577,8 @@ export default function SellerProductEditorScreen() {
       setSaving(false);
       return;
     }
-    const res = await updateSellerProduct(product.id, input);
+    // กันเขียนทับสต็อก: ส่งสต็อกที่เห็นตอนเปิดหน้า (ไม่ได้แก้สต็อก = server ไม่แตะยอดที่ขายไประหว่างนั้น)
+    const res = await updateSellerProduct(product.id, { ...input, expected_stock_quantity: product.stock_quantity });
     savingRef.current = false;
     if (!mountedRef.current) return;
     setSaving(false);
@@ -593,6 +594,14 @@ export default function SellerProductEditorScreen() {
       // สินค้าถูกระงับ/ลบระหว่างแก้ → โหลดใหม่ให้เห็นสถานะจริง
       Alert.alert('บันทึกไม่ได้', res.message);
       load('refresh');
+      return;
+    }
+    if (res.code === 'STOCK_CHANGED') {
+      // มีคนซื้อ/ปรับสต็อกระหว่างแก้ไข → จำสต็อกล่าสุดไว้เป็นค่าเทียบรอบหน้า ให้ผู้ขายตรวจตัวเลขแล้วกดบันทึกอีกครั้ง
+      const latest = Number(res.data?.stock_quantity);
+      if (Number.isFinite(latest)) setProduct((prev) => (prev ? { ...prev, stock_quantity: latest } : prev));
+      setErrors({ stock_quantity: res.message });
+      setSaveError(res.message);
       return;
     }
     applyServerErrors(res);

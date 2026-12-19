@@ -189,6 +189,8 @@ export interface RiderRegisterBody {
   vehicle_plate?: string;
   vehicle_brand?: string;
   vehicle_color?: string;
+  /** ติ๊กยินยอม PDPA แล้ว (2026-12-19) — server บันทึก riders.pdpa_consent_at · ส่ง false = 422 */
+  pdpa_consent?: boolean;
 }
 
 export interface RiderRegisterResponse {
