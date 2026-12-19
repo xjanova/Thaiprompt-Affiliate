@@ -1602,6 +1602,9 @@ class FreshMarketService
             }
         }
 
+        // 🛵 (เจ้าของตัดสิน 2026-12-19 ข้อ 9) งานไรเดอร์ล้มหลังรับของเพราะฝั่งลูกค้า → ค่าวิ่งครึ่งหนึ่งหักจากเงินคืน
+        $collected = round($collected - app(RiderEarningService::class)->withheldFromRefund($locked, $collected), 2);
+
         $refund = round(max(0, $collected - $alreadyRefunded), 2);
 
         if ($refund > 0) {

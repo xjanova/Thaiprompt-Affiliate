@@ -1263,6 +1263,13 @@ class RiderJobService
     {
         Log::warning('RiderJob: failed', ['job_id' => $job->id, 'reason' => $job->failure_reason]);
 
+        // 🛵 (2026-12-19 ข้อ 9) ล้มหลังรับของ → ไรเดอร์ได้ค่าวิ่งครึ่งหนึ่ง (ล้ม = sweep ตามจ่าย)
+        try {
+            app(RiderEarningService::class)->settleFailed($job);
+        } catch (\Throwable $e) {
+            Log::warning('RiderJob: failed-job half fee not paid yet', ['job_id' => $job->id, 'error' => $e->getMessage()]);
+        }
+
         $this->notifier->notifyParties($job->partyUserIds(), $job, 'failed');
 
         $this->notifier->notifyAdmins(

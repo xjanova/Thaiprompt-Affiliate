@@ -322,6 +322,7 @@ class HandoverFixesTest extends HandoverTestCase
         $this->assertSame('offline', $rider->fresh()->availability, 'งานที่ปิดไปแล้ว ห้ามเปิดรับงานให้ไรเดอร์');
 
         // ออเดอร์ถูกยกเลิก/คืนเงินไปแล้ว → ปล่อยเงินไม่ได้ · คืนเงิน = ปิดเรื่องอย่างเดียว (ไม่คืนซ้ำ)
+        \App\Models\Setting::set(\App\Services\RiderEarningService::SETTING_FAILED_HALF_SINCE, now()->subMinute()->toDateTimeString(), 'string', 'rider');
         [$order2, $buyer2] = $this->makeDeferredShopOrder();
         $rider2 = $this->makeRider();
         $job2 = $this->makeHandoverJob($order2, $rider2);
@@ -329,7 +330,8 @@ class HandoverFixesTest extends HandoverTestCase
         Sanctum::actingAs($rider2->user);
         $this->postJson('/api/v1/rider/jobs/'.$job2->id.'/fail', ['reason_code' => 'customer_unreachable'])->assertOk();
         $order2->fresh()->cancel('ลูกค้าขอยกเลิก', (int) $admin->id, 'admin');
-        $this->assertEqualsWithDelta(140.0, $this->walletOf($buyer2), 0.001);
+        // 🛵 (2026-12-19 ข้อ 9) ล้มหลังรับของเพราะติดต่อลูกค้าไม่ได้ → หักค่าวิ่งครึ่งหนึ่ง (32 / 2 = 16) จากเงินคืน
+        $this->assertEqualsWithDelta(124.0, $this->walletOf($buyer2), 0.001);
 
         $this->actingAs($admin)->postJson(route('admin.rider-jobs.handover.release', $job2), [])
             ->assertStatus(409)
@@ -338,7 +340,7 @@ class HandoverFixesTest extends HandoverTestCase
             ->assertOk();
 
         $this->assertSame(DeliveryHandover::STATUS_REFUNDED, $this->handoverOf($job2)->status);
-        $this->assertEqualsWithDelta(140.0, $this->walletOf($buyer2), 0.001, 'ไม่คืนเงินซ้ำ');
+        $this->assertEqualsWithDelta(124.0, $this->walletOf($buyer2), 0.001, 'ไม่คืนเงินซ้ำ');
         $this->assertSame(0.0, $this->riderEarningCredits($job2));
 
         // งานเก่าที่มีงานส่งใหม่แทนแล้ว → แอดมินตัดสินที่งานเก่าไม่ได้
