@@ -140,8 +140,17 @@
                         </div>
                     </div>
 
-                    {{-- Deploy Button --}}
+                    {{-- 🎨 (2026-12-19) ใช้ค่าเริ่มต้น: ค่าที่บันทึกไว้อาจเป็นข้อความ/สีชุดเก่า — กดแล้วแก้แค่ในหน้านี้ ยังไม่ Deploy --}}
                     <div class="mt-6">
+                        <button type="button" @click="resetToDefault()"
+                                :disabled="deploying"
+                                class="w-full py-3 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 font-semibold rounded-xl transition disabled:opacity-50 disabled:cursor-not-allowed">
+                            ↺ ใช้ข้อความและสีค่าเริ่มต้น (ยังไม่ Deploy)
+                        </button>
+                    </div>
+
+                    {{-- Deploy Button --}}
+                    <div class="mt-3">
                         <button @click="deploy()"
                                 :disabled="deploying"
                                 class="w-full py-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-xl shadow-lg transition disabled:opacity-50 disabled:cursor-not-allowed">
@@ -202,6 +211,7 @@ function thaipromptRichMenuEditor() {
     return {
         activeTab: 'config',
         config: @json($defaultConfig),
+        defaultConfig: @json($defaultConfig),
         previewUrl: null,
         deploying: false,
         statusMessage: '',
@@ -220,6 +230,12 @@ function thaipromptRichMenuEditor() {
             } catch (e) {
                 console.warn('โหลด config ไม่สำเร็จ, ใช้ default');
             }
+        },
+
+        resetToDefault() {
+            this.config = JSON.parse(JSON.stringify(this.defaultConfig));
+            this.statusSuccess = true;
+            this.statusMessage = 'ใช้ค่าเริ่มต้นแล้ว ตรวจข้อความแล้วกด Deploy เพื่อเผยแพร่';
         },
 
         async deploy() {
