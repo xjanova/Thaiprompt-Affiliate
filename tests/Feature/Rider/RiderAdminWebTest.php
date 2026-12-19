@@ -123,7 +123,7 @@ class RiderAdminWebTest extends TestCase
 
     public function test_approve_requires_documents_and_admin_views_them_through_private_route(): void
     {
-        $rider = $this->makeRider(['status' => 'pending', 'availability' => 'offline']);
+        $rider = $this->makeRider(['status' => 'pending', 'availability' => 'offline', 'pdpa_consent_at' => now()]);
 
         $this->actingAs($this->admin)
             ->postJson(route('admin.riders.approve', $rider))
