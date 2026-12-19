@@ -216,7 +216,7 @@ class ZoneAppointmentService
     public function issue(User $issuer, User $appointee, array $data): ZoneManagerAppointment
     {
         if (! $this->zones->isKeyman($appointee)) {
-            throw new \RuntimeException('ผู้ใช้นี้ไม่ใช่คีย์แมนที่บริษัทกำหนด จึงแต่งตั้งเป็นผู้จัดการเขตไม่ได้');
+            throw new \RuntimeException('ผู้ใช้นี้ไม่อยู่ในรายชื่อผู้จัดการเขตที่บริษัทกำหนด จึงแต่งตั้งไม่ได้');
         }
 
         if (! ZoneManagerProfile::where('user_id', $appointee->id)->exists()) {
