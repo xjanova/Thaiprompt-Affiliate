@@ -248,7 +248,12 @@ class RefundService
             $completedFee = min($completedFee, max(0.0, (float) $order->shipping_fee - (float) ($order->shipping_discount ?? 0)));
         }
 
-        return round(min(max(0.0, $completedFee), max(0.0, (float) $order->total_amount)), 2);
+        $withheld = round(min(max(0.0, $completedFee), max(0.0, (float) $order->total_amount)), 2);
+
+        // 🛵 (เจ้าของตัดสิน 2026-12-19 ข้อ 9) งานล้มหลังรับของเพราะฝั่งลูกค้า → ค่าวิ่งครึ่งหนึ่งหักจากเงินคืน
+        $withheld += app(RiderEarningService::class)->withheldFromRefund($order, round((float) $order->total_amount - $withheld, 2));
+
+        return round($withheld, 2);
     }
 
     /**
