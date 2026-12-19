@@ -1184,4 +1184,5 @@ Schedule::command('pricing:sync-online-prices')
     ->withoutOverlapping(30)
     ->onOneServer()
     ->name('pricing-sync-online-prices')
+    ->evenInMaintenanceMode()
     ->runInBackground();

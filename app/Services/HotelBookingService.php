@@ -56,7 +56,8 @@ class HotelBookingService
             $mlmMemberId = $mlmMember?->id;
             $commissionAmount = 0;
             if ($mlmMemberId && $hotel->commission_rate > 0) {
-                $commissionAmount = $pricing['subtotal'] * ($hotel->commission_rate / 100);
+                // ฐานค่าคอม Affiliate = ราคาห้องที่โรงแรมตั้ง (ไม่รวม GP ที่บวกให้แขก) — เท่ากับฐานเดิมก่อน 2026-12-19
+                $commissionAmount = round((float) ($pricing['hotel_subtotal'] ?? $pricing['subtotal']) * ($hotel->commission_rate / 100), 2);
             }
 
             // Create booking

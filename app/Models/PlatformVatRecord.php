@@ -106,4 +106,28 @@ class PlatformVatRecord extends Model
     {
         return $query->whereNull('tax_invoice_request_id');
     }
+
+    /**
+     * แถวที่รายการขายต้นทางยังมีผลอยู่ — ออเดอร์ที่คืนเงิน/ยกเลิก หรือบิล POS ที่ยกเลิก/คืนเงินแล้ว
+     * ไม่นับ (ผู้ซื้อได้ VAT คืนไปแล้ว ห้ามออกใบกำกับภาษีให้ร้านเคลม)
+     */
+    public function scopeStillValid(Builder $query): Builder
+    {
+        $table = $query->getModel()->getTable();
+
+        return $query->where(function (Builder $q) use ($table) {
+            $q->where(function (Builder $o) use ($table) {
+                $o->where("{$table}.source_type", self::SOURCE_ORDER)
+                    ->whereExists(fn ($s) => $s->selectRaw('1')->from('orders')
+                        ->whereColumn('orders.id', "{$table}.source_id")
+                        ->whereNotIn('orders.payment_status', ['refunded'])
+                        ->whereNotIn('orders.status', ['cancelled', 'refunded']));
+            })->orWhere(function (Builder $p) use ($table) {
+                $p->where("{$table}.source_type", self::SOURCE_POS)
+                    ->whereExists(fn ($s) => $s->selectRaw('1')->from('pos_transactions')
+                        ->whereColumn('pos_transactions.id', "{$table}.source_id")
+                        ->where('pos_transactions.status', 'completed'));
+            });
+        });
+    }
 }

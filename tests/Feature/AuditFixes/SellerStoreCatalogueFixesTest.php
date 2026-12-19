@@ -244,7 +244,7 @@ class SellerStoreCatalogueFixesTest extends TestCase
 
         $fresh = $product->fresh();
         $this->assertSame(7, (int) $fresh->stock_quantity, 'ห้ามเขียนสต็อกเดิมทับยอดที่ขายไปแล้ว');
-        $this->assertEquals(150.0, (float) $fresh->price, 'ช่องอื่นต้องบันทึกตามปกติ');
+        $this->assertEquals(150.0, (float) $fresh->store_price, 'ช่องอื่นต้องบันทึกตามปกติ');
     }
 
     public function test_web_edit_refuses_a_stock_change_based_on_a_stale_value(): void
@@ -332,7 +332,7 @@ class SellerStoreCatalogueFixesTest extends TestCase
         $this->putJson("/api/v1/seller/products/{$product->id}", $form(['price' => 150, 'expected_stock_quantity' => 10]))
             ->assertOk();
         $this->assertSame(7, (int) $product->fresh()->stock_quantity);
-        $this->assertEquals(150.0, (float) $product->fresh()->price);
+        $this->assertEquals(150.0, (float) $product->fresh()->store_price); // ราคาที่กรอก = ราคาร้าน
 
         // แก้สต็อกจากค่าที่ค้าง → 409 ไม่บันทึกอะไร
         $this->putJson("/api/v1/seller/products/{$product->id}", $form(['price' => 175, 'stock_quantity' => 20, 'expected_stock_quantity' => 10]))
@@ -340,7 +340,7 @@ class SellerStoreCatalogueFixesTest extends TestCase
             ->assertJsonPath('code', 'STOCK_CHANGED')
             ->assertJsonPath('data.stock_quantity', 7);
         $this->assertSame(7, (int) $product->fresh()->stock_quantity);
-        $this->assertEquals(150.0, (float) $product->fresh()->price);
+        $this->assertEquals(150.0, (float) $product->fresh()->store_price); // ราคาที่กรอก = ราคาร้าน
 
         // แอปรุ่นเก่าไม่ส่งค่าเดิม → เขียนสต็อกตามเดิม
         $this->putJson("/api/v1/seller/products/{$product->id}", $form(['price' => 150, 'stock_quantity' => 12]))

@@ -496,8 +496,11 @@ class PricingSettingsController extends Controller
         $price = max(0.0, (float) $in['price']);
         $qty = max(1, (int) $in['quantity']);
 
-        $shop = $engine->breakdown($price, $qty, [
+        // 🧭 (2026-12-19) ราคาที่กรอก = ราคาร้าน → ตัวอย่างออเดอร์ส่งไรเดอร์ = ราคาร้าน + GP (ร้านได้ราคาร้านเต็ม)
+        //    VAT ผู้ซื้อบวกบนยอดชำระ ไม่ถอดจากเงินร้าน · ตลาดสดไม่มี VAT
+        $shop = $engine->breakdown($engine->onlinePrice($price, $shopGp), $qty, [
             'gp_rate' => $shopGp,
+            'gp_mode' => PricingEngine::GP_MODE_MARKUP,
             'pv' => $in['pv'],
             'mlm_enabled' => $in['mlm_enabled'],
             'referral_pool_percent' => (float) $s['referral_pool_percent'],
@@ -506,8 +509,9 @@ class PricingSettingsController extends Controller
             'cost_per_unit' => $in['cost'],
         ]);
 
-        $fresh = $engine->breakdown($price, $qty, [
+        $fresh = $engine->breakdown($engine->onlinePrice($price, $freshGp), $qty, [
             'gp_rate' => $freshGp,
+            'gp_mode' => PricingEngine::GP_MODE_MARKUP,
             'mlm_enabled' => false,
             'pv' => 0,
             'vat_registered' => false,

@@ -431,8 +431,9 @@ class SellerProductApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.gp_rate', 10)
             ->json('data');
-        $this->assertGreaterThan(0, $quote['seller_net']);
-        $this->assertLessThan(100, $quote['seller_net']);
+        // ราคาร้าน 100 → ส่งออนไลน์ลูกค้าจ่าย 110 (GP บวกเพิ่ม) ร้านได้ราคาร้านเต็ม 100
+        $this->assertEqualsWithDelta(100.0, $quote['seller_net'], 0.001);
+        $this->assertEqualsWithDelta(110.0, $quote['online_price'], 0.001);
         $this->assertNotEmpty($quote['lines']);
 
         $this->getJson('/api/v1/seller/products/meta')

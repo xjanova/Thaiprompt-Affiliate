@@ -964,13 +964,15 @@ class SellerProductService
         $track = (bool) $product->track_inventory;
         $threshold = (int) ($product->low_stock_threshold ?? 0);
 
+        $storePrice = $this->safe(fn () => $this->pricing->storePriceOf($product), (float) $product->price);
         $data = [
             'id' => (int) $product->id,
             'name' => (string) $product->name,
             'sku' => $product->sku,
-            // price = ราคาออนไลน์ (คีย์เดิมของแอป) · store_price = ราคาร้านที่ผู้ขายตั้ง (ฟอร์มแก้ไขควรใช้ค่านี้)
-            'price' => (float) $product->price,
-            'store_price' => $this->safe(fn () => $this->pricing->storePriceOf($product), (float) $product->price),
+            // price = ราคาร้านที่ผู้ขายตั้ง — แอปรุ่นเก่าเติมฟอร์มแก้ไขจาก price แล้วส่งกลับเป็นราคาร้าน
+            // (ถ้าส่งราคาออนไลน์ ราคาร้านจะงอกขึ้น GP% ทุกครั้งที่กดบันทึก) · online_price = ราคาที่ลูกค้าเห็น
+            'price' => $storePrice,
+            'store_price' => $storePrice,
             'online_price' => (float) $product->price,
             'compare_at_price' => $product->compare_at_price !== null ? (float) $product->compare_at_price : null,
             'stock_quantity' => $stock,

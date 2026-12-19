@@ -46,6 +46,7 @@ class TaxInvoiceRequestService
         return PlatformVatRecord::query()
             ->where('seller_id', $seller->id)
             ->unclaimed()
+            ->stillValid()
             ->selectRaw('tax_period, COUNT(*) as cnt, SUM(sale_amount) as sale_total, SUM(base_amount) as base_total, SUM(vat_amount) as vat_total')
             ->groupBy('tax_period')
             ->orderByDesc('tax_period')
@@ -94,6 +95,7 @@ class TaxInvoiceRequestService
             $records = PlatformVatRecord::query()
                 ->where('seller_id', $seller->id)
                 ->unclaimed()
+                ->stillValid()
                 ->whereIn('tax_period', $months->all())
                 ->lockForUpdate()
                 ->get();
@@ -136,6 +138,14 @@ class TaxInvoiceRequestService
             $locked = TaxInvoiceRequest::whereKey($request->id)->lockForUpdate()->firstOrFail();
             if ($locked->status !== TaxInvoiceRequest::STATUS_PENDING) {
                 throw new RuntimeException('คำขอนี้ไม่ได้อยู่ในสถานะรอตรวจสอบแล้ว');
+            }
+
+            // รายการขายในคำขอถูกคืนเงิน/ยกเลิกหลังร้านยื่นคำขอ → ห้ามออก (ผู้ซื้อได้ VAT คืนแล้ว)
+            // แอดมินกดไม่อนุมัติ แล้วร้านยื่นใหม่ ระบบจะตัดรายการที่ยกเลิกออกให้เอง
+            $linked = PlatformVatRecord::where('tax_invoice_request_id', $locked->id)->lockForUpdate()->get();
+            $valid = PlatformVatRecord::whereKey($linked->modelKeys())->stillValid()->count();
+            if ($valid !== $linked->count()) {
+                throw new RuntimeException('มีรายการขาย '.($linked->count() - $valid).' รายการในคำขอนี้ถูกคืนเงินหรือยกเลิกแล้ว — กดไม่อนุมัติ แล้วให้ร้านยื่นคำขอใหม่');
             }
 
             $locked->forceFill([
