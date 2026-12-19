@@ -362,7 +362,8 @@ class MlmCommissionClawbackService
     protected function reversePoolBonusShare(Order $order, ?int $adminId, array &$results): array
     {
         $paidAt = $order->paid_at ? \Carbon\Carbon::parse($order->paid_at) : null;
-        $orderSales = round((float) $order->total_amount, 2);
+        // ฐานเดียวกับตอนคำนวณยอดรอบ (MlmPoolBonusService::calculatePeriodSales) = ยอดไม่รวม VAT ผู้ซื้อ
+        $orderSales = $order->mlmSalesAmount();
         if (! $paidAt || $orderSales <= 0) {
             return [];
         }
