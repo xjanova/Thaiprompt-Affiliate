@@ -377,6 +377,9 @@
             </form>
         </div>
     @endif
+
+    {{-- 🚩 คะแนน + รายงาน/บล็อก ร้านและไรเดอร์ของออเดอร์นี้ --}}
+    <x-moderation.source-parties source-type="fresh-market" :source-id="$order->id" class="mt-4" />
 </main>
 
 <x-theme-v4.public-footer />

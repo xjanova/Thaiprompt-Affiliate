@@ -80,6 +80,7 @@ import { OrderChatPanel } from '@/components/shop/OrderChatPanel';
 import { RiderTracker } from '@/components/taladsod';
 import { HandoverEntryCard } from '@/components/handover/HandoverEntryCard';
 import { PickupOrderCard } from '@/components/shop/PickupOrderCard';
+import { PartyModerationPanel } from '@/components/moderation/PartyModerationPanel';
 import { normalizeOrderPickup } from '@/utils/storePickup';
 import { VerifiedBadge, isVerifiedFlag } from '@/components/people/VerifiedBadge';
 import { TrainingBadgeSeal } from '@/components/badges/TrustSeals';
@@ -753,6 +754,9 @@ export default function OrderDetailScreen() {
           style={styles.block}
         />
       )}
+
+      {/* ---------- คะแนน + รายงาน/บล็อก ร้านและไรเดอร์ของออเดอร์นี้ ---------- */}
+      <PartyModerationPanel source="shop" sourceId={order.id} refreshKey={`${order.status}:${rider?.status ?? ''}`} style={styles.block} />
 
       {/* ---------- ไรเดอร์ ---------- */}
       {isRider && rider && (

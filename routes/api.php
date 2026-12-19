@@ -1872,3 +1872,24 @@ Route::prefix('v1/juntra/server')
 Route::get('v1/juntra/tarot/cards', [\App\Http\Controllers\Api\Juntra\TarotCatalogController::class, 'cards'])
     ->middleware('throttle:60,1')
     ->name('api.juntra.tarot.cards');
+
+// ============================================
+// 🚩 (2026-12-19) บล็อก / รายงาน / คะแนนความน่าไว้ใจ ข้ามฝ่าย (ผู้ซื้อ · ร้าน · ไรเดอร์)
+// ============================================
+// รายงานได้เฉพาะคนที่มีธุรกรรมร่วมกัน (shop / fresh-market / rider-job) · แจ้งเตือน = in-app + Expo push เท่านั้น (ห้าม LINE push)
+Route::prefix('v1/moderation')
+    ->middleware(['auth:sanctum', 'throttle:api'])
+    ->name('api.v1.moderation.')
+    ->controller(\App\Http\Controllers\Moderation\PartyActionController::class)
+    ->group(function () {
+        Route::get('/categories/{role}', 'categories')->where('role', 'buyer|store|rider')->name('categories');
+        Route::get('/reputation/{role}/{userId}', 'reputation')->where('role', 'buyer|store|rider')->whereNumber('userId')->name('reputation');
+        Route::get('/parties/{source}/{id}', 'parties')->where('source', 'shop|fresh-market|rider-job')->whereNumber('id')->name('parties');
+        Route::get('/reports', 'myReports')->name('reports.index');
+        Route::post('/reports', 'storeReport')->middleware('throttle:10,1,api-moderation-report')->name('reports.store');
+        Route::get('/blocks', 'myBlocks')->name('blocks.index');
+        Route::post('/blocks', 'storeBlock')->middleware('throttle:30,1,api-moderation-block')->name('blocks.store');
+        Route::delete('/blocks', 'destroyBlock')->middleware('throttle:30,1,api-moderation-unblock')->name('blocks.destroy');
+        // client ที่ส่ง body กับ DELETE ไม่ได้
+        Route::post('/blocks/remove', 'destroyBlock')->middleware('throttle:30,1,api-moderation-unblock')->name('blocks.remove');
+    });
