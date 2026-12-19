@@ -471,6 +471,9 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             Route::get('/featured', [\App\Http\Controllers\Api\V1\MobileShopController::class, 'featuredStores']);
             Route::get('/{storeId}', [\App\Http\Controllers\Api\V1\MobileShopController::class, 'store'])->whereNumber('storeId');
             Route::get('/{storeId}/products', [\App\Http\Controllers\Api\V1\MobileShopController::class, 'storeProducts'])->whereNumber('storeId');
+            // 🎨 (2026-12-19) ติดตามร้านจากหน้าร้านในแอป (ระบุสถานะ — กดซ้ำปลอดภัย)
+            Route::post('/{storeId}/follow', [\App\Http\Controllers\Api\V1\MobileShopController::class, 'followStore'])
+                ->whereNumber('storeId')->middleware('throttle:30,1,api-mobile-store-follow');
         });
 
         // Premium Store (Mobile App) - ร้านพรีเมี่ยม (Official Shop)
@@ -530,6 +533,10 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
                 ->middleware('throttle:10,1,api-seller-store-image')->name('store.logo');
             Route::post('/store/banner', [\App\Http\Controllers\Api\V1\SellerStoreApiController::class, 'uploadBanner'])
                 ->middleware('throttle:10,1,api-seller-store-image')->name('store.banner');
+            // 🎨 (2026-12-19) ปรับแต่งหน้าร้านในแอป — เทมเพลต 3 แบบ + ลำดับ/เปิดปิดส่วน (ชุดเดียวกับ /seller/store/layout)
+            Route::get('/storefront', [\App\Http\Controllers\Api\V1\SellerStorefrontApiController::class, 'show'])->name('storefront.show');
+            Route::put('/storefront', [\App\Http\Controllers\Api\V1\SellerStorefrontApiController::class, 'update'])
+                ->middleware('throttle:30,1,api-seller-storefront-update')->name('storefront.update');
 
             Route::prefix('products')->name('products.')->group(function () {
                 Route::get('/', [\App\Http\Controllers\Api\V1\SellerProductApiController::class, 'index'])->name('index');

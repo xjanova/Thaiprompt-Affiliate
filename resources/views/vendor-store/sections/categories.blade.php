@@ -1,18 +1,20 @@
 {{--
- | หมวดหมู่สินค้าของร้าน — ธีม V4
- | ตัวแปร: $store, $layoutSettings (show_categories, categories_title, categories_style grid|list), $categories, $isPreview
+ | หมวดหมู่สินค้าของร้าน V5 — Royal Night ไทล์มืดไอคอนทอง · Fresh Cream วงกลมรูปภาพ · Gallery Minimal แท็บตัวอักษรขีดเส้นใต้
+ | ตัวแปร: $store, $layoutSettings (show_categories, categories_title), $categories, $template, $isPreview
  --}}
 @php
     $vcPreview = (bool) ($isPreview ?? false);
     $vcActive = is_scalar(request('category')) ? (string) request('category') : '';
+    $vcGallery = ($template['key'] ?? '') === 'gallery_minimal';
     $vcIcon = function ($category) {
         $icon = trim((string) ($category->icon ?? ''));
         if ($icon === '') {
-            return ['type' => 'text', 'value' => '📦'];
+            return ['type' => 'fa', 'value' => 'fas fa-box-open'];
         }
 
         return str_starts_with($icon, 'fa') ? ['type' => 'fa', 'value' => $icon] : ['type' => 'text', 'value' => mb_substr($icon, 0, 4)];
     };
+    $vcUrl = fn (?string $slug) => $vcPreview ? '#' : route('store.show', array_filter(['slug' => $store->store_slug, 'category' => $slug])).'#all-products';
 @endphp
 
 @if($layoutSettings->show_categories && isset($categories) && $categories->count() > 0)
@@ -20,29 +22,28 @@
         <div class="sf-section-h">
             <h2 class="sf-title"><i class="fas fa-layer-group" style="color:var(--store-a);"></i> {{ $layoutSettings->categories_title ?: 'หมวดหมู่สินค้า' }}</h2>
         </div>
-        @if(($layoutSettings->categories_style ?? 'grid') === 'grid')
-            <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(130px, 1fr)); gap:12px;">
-                @foreach($categories as $category)
-                    @php $ic = $vcIcon($category); @endphp
-                    <a href="{{ $vcPreview ? '#' : route('store.show', ['slug' => $store->store_slug, 'category' => $category->slug]).'#all-products' }}"
-                       class="tp-card tp-card-hover" style="padding:14px 10px; text-decoration:none; display:flex; flex-direction:column; align-items:center; gap:8px; text-align:center; {{ $vcActive === $category->slug ? 'outline:2px solid var(--store-a);' : '' }}">
-                        <span style="width:54px; height:54px; border-radius:18px; display:grid; place-items:center; font-size:24px; color:var(--store-a); background:color-mix(in srgb, var(--store-a) 14%, transparent); box-shadow:var(--inset-sm);">
-                            @if($ic['type'] === 'fa')<i class="{{ $ic['value'] }}"></i>@else{{ $ic['value'] }}@endif
-                        </span>
-                        <span style="font-size:13px; font-weight:700; color:var(--ink);">{{ $category->name }}</span>
-                    </a>
-                @endforeach
-            </div>
-        @else
-            <div class="sf-scroll">
-                @foreach($categories as $category)
-                    @php $ic = $vcIcon($category); @endphp
-                    <a href="{{ $vcPreview ? '#' : route('store.show', ['slug' => $store->store_slug, 'category' => $category->slug]).'#all-products' }}"
-                       class="sf-chip {{ $vcActive === $category->slug ? 'is-on' : '' }}">
-                        @if($ic['type'] === 'fa')<i class="{{ $ic['value'] }}"></i>@else{{ $ic['value'] }}@endif {{ $category->name }}
-                    </a>
-                @endforeach
-            </div>
-        @endif
+        <nav class="sf5-cats" aria-label="หมวดหมู่สินค้า">
+            @if($vcGallery)
+                <a href="{{ $vcUrl(null) }}" class="sf5-cat {{ $vcActive === '' ? 'is-on' : '' }}">ทั้งหมด</a>
+            @endif
+            @foreach($categories as $category)
+                @php
+                    $ic = $vcIcon($category);
+                    $img = ($template['key'] ?? '') === 'fresh_cream' ? \App\Services\Shop\ShopPresenter::imageUrl($category->image_url ?? null) : null;
+                @endphp
+                <a href="{{ $vcUrl($category->slug) }}" class="sf5-cat {{ $vcActive === $category->slug ? 'is-on' : '' }}">
+                    <span class="sf5-cat-ic">
+                        @if($img)
+                            <img src="{{ $img }}" alt="" loading="lazy">
+                        @elseif($ic['type'] === 'fa')
+                            <i class="{{ $ic['value'] }}"></i>
+                        @else
+                            {{ $ic['value'] }}
+                        @endif
+                    </span>
+                    <span>{{ $category->name }}</span>
+                </a>
+            @endforeach
+        </nav>
     </section>
 @endif

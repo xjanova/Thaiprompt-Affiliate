@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use App\Support\Shop\StorefrontTemplates;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -206,7 +207,7 @@ class StoreLayoutSetting extends Model
         'slider_show_arrows' => true,
         'slider_show_dots' => true,
         'slider_effect' => 'slide',
-        'layout_style' => 'modern',
+        'layout_style' => StorefrontTemplates::DEFAULT,
         'product_card_style' => 'default',
         'products_per_row' => 4,
         'sidebar_position' => 'left',
@@ -397,19 +398,11 @@ class StoreLayoutSetting extends Model
     }
 
     /**
-     * ดึง default sections order
+     * ดึง default sections order (ชุดเดียวกับ StorefrontTemplates — มีคูปองร้านและรีวิวร้านด้วย)
      */
     public static function getDefaultSectionsOrder(): array
     {
-        return [
-            'header',
-            'slider',
-            'promotion',
-            'featured_products',
-            'categories',
-            'all_products',
-            'footer',
-        ];
+        return StorefrontTemplates::defaultOrder();
     }
 
     /**
@@ -417,259 +410,67 @@ class StoreLayoutSetting extends Model
      */
     public static function getDefaultSectionsVisibility(): array
     {
-        return [
-            'header' => true,
-            'slider' => false,
-            'promotion' => false,
-            'featured_products' => true,
-            'categories' => true,
-            'all_products' => true,
-            'footer' => true,
-        ];
+        return StorefrontTemplates::defaultVisibility();
     }
 
     /**
-     * ดึง layout styles ที่รองรับ (ใช้ข้อมูลจาก presets)
+     * ดึงเทมเพลตหน้าร้านที่เลือกได้ (V5: Royal Night / Fresh Cream / Gallery Minimal)
+     *
+     * @return array<string, array{name: string, description: string, icon: string}>
      */
     public static function getLayoutStyles(): array
     {
-        $presets = static::getLayoutPresets();
-        $styles = [];
-        foreach ($presets as $key => $preset) {
-            $styles[$key] = [
-                'name' => $preset['name'],
-                'description' => $preset['description'],
-                'icon' => $preset['icon'],
-            ];
-        }
-
-        return $styles;
+        return collect(StorefrontTemplates::all())
+            ->map(fn (array $t) => [
+                'name' => $t['name'],
+                'description' => $t['description'],
+                'icon' => $t['icon'],
+            ])
+            ->all();
     }
 
     /**
-     * ดึง preset definitions สำหรับ layout templates ทั้ง 7 แบบ
+     * นิยามเทมเพลต (ดู StorefrontTemplates::all())
      *
-     * แต่ละ preset กำหนด: สี, header style, product card, sections order/visibility
-     * ไม่รวม: รูปภาพ, social links, ข้อความ (ไม่ถูกเขียนทับเมื่อ apply)
+     * @return array<string, array<string, mixed>>
      */
     public static function getLayoutPresets(): array
     {
-        return [
-            'modern' => [
-                'name' => 'Modern',
-                'description' => 'สไตล์โมเดิร์น Glassmorphism การ์ดโปร่งแสง มุมโค้ง',
-                'icon' => '🌟',
-                'colors' => [
-                    'primary_color' => '#6366f1',
-                    'secondary_color' => '#8b5cf6',
-                    'accent_color' => '#ec4899',
-                    'text_color' => '#1f2937',
-                    'background_color' => '#ffffff',
-                ],
-                'header_style' => 'gradient',
-                'header_height' => 220,
-                'product_card_style' => 'default',
-                'products_per_row' => 4,
-                'sidebar_position' => 'left',
-                'show_sidebar' => true,
-                'categories_style' => 'grid',
-                'sections_order' => ['header', 'slider', 'featured_products', 'categories', 'all_products', 'promotion', 'footer'],
-                'sections_visibility' => [
-                    'header' => true, 'slider' => false, 'promotion' => false,
-                    'featured_products' => true, 'categories' => true,
-                    'all_products' => true, 'footer' => true,
-                ],
-            ],
-            'classic' => [
-                'name' => 'Classic',
-                'description' => 'สไตล์คลาสสิก เรียบง่าย มุมเหลี่ยม สะอาดตา',
-                'icon' => '🏛️',
-                'colors' => [
-                    'primary_color' => '#2563eb',
-                    'secondary_color' => '#1e40af',
-                    'accent_color' => '#dc2626',
-                    'text_color' => '#111827',
-                    'background_color' => '#f9fafb',
-                ],
-                'header_style' => 'solid',
-                'header_height' => 180,
-                'product_card_style' => 'minimal',
-                'products_per_row' => 4,
-                'sidebar_position' => 'left',
-                'show_sidebar' => true,
-                'categories_style' => 'list',
-                'sections_order' => ['header', 'slider', 'categories', 'featured_products', 'all_products', 'promotion', 'footer'],
-                'sections_visibility' => [
-                    'header' => true, 'slider' => false, 'promotion' => false,
-                    'featured_products' => true, 'categories' => true,
-                    'all_products' => true, 'footer' => true,
-                ],
-            ],
-            'minimal' => [
-                'name' => 'Minimal',
-                'description' => 'สไตล์มินิมอล เรียบหรู เน้นช่องว่าง ตัวอักษรบาง',
-                'icon' => '✨',
-                'colors' => [
-                    'primary_color' => '#0f172a',
-                    'secondary_color' => '#334155',
-                    'accent_color' => '#f59e0b',
-                    'text_color' => '#334155',
-                    'background_color' => '#ffffff',
-                ],
-                'header_style' => 'transparent',
-                'header_height' => 160,
-                'product_card_style' => 'minimal',
-                'products_per_row' => 3,
-                'sidebar_position' => 'left',
-                'show_sidebar' => false,
-                'categories_style' => 'list',
-                'sections_order' => ['header', 'featured_products', 'all_products', 'footer'],
-                'sections_visibility' => [
-                    'header' => true, 'slider' => false, 'promotion' => false,
-                    'featured_products' => true, 'categories' => false,
-                    'all_products' => true, 'footer' => true,
-                ],
-            ],
-            'bold' => [
-                'name' => 'Bold',
-                'description' => 'สไตล์โดดเด่น สีสันสดใส ตัวอักษรใหญ่ เน้น visual',
-                'icon' => '🔥',
-                'colors' => [
-                    'primary_color' => '#dc2626',
-                    'secondary_color' => '#ea580c',
-                    'accent_color' => '#facc15',
-                    'text_color' => '#0f172a',
-                    'background_color' => '#fffbeb',
-                ],
-                'header_style' => 'gradient',
-                'header_height' => 280,
-                'product_card_style' => 'detailed',
-                'products_per_row' => 3,
-                'sidebar_position' => 'right',
-                'show_sidebar' => true,
-                'categories_style' => 'grid',
-                'sections_order' => ['header', 'slider', 'promotion', 'featured_products', 'categories', 'all_products', 'footer'],
-                'sections_visibility' => [
-                    'header' => true, 'slider' => false, 'promotion' => false,
-                    'featured_products' => true, 'categories' => true,
-                    'all_products' => true, 'footer' => true,
-                ],
-            ],
-
-            // ===== Marketplace-Inspired Templates =====
-
-            'lazada' => [
-                'name' => 'Lazada Style',
-                'description' => 'สไตล์ Lazada — น้ำเงิน/ส้ม หมวดหมู่เด่น แบนเนอร์ใหญ่ สะอาดตา',
-                'icon' => '🛒',
-                'colors' => [
-                    'primary_color' => '#0f146d',
-                    'secondary_color' => '#1a1fa0',
-                    'accent_color' => '#f57224',
-                    'text_color' => '#212121',
-                    'background_color' => '#f5f5f5',
-                ],
-                'header_style' => 'gradient',
-                'header_height' => 180,
-                'product_card_style' => 'default',
-                'products_per_row' => 5,
-                'sidebar_position' => 'left',
-                'show_sidebar' => true,
-                'categories_style' => 'grid',
-                'sections_order' => ['header', 'slider', 'categories', 'promotion', 'featured_products', 'all_products', 'footer'],
-                'sections_visibility' => [
-                    'header' => true, 'slider' => true, 'promotion' => true,
-                    'featured_products' => true, 'categories' => true,
-                    'all_products' => true, 'footer' => true,
-                ],
-            ],
-            'shopee' => [
-                'name' => 'Shopee Style',
-                'description' => 'สไตล์ Shopee — ส้ม/แดง การ์ดขาว badge เด่น เน้นโปรโมชั่น',
-                'icon' => '🧡',
-                'colors' => [
-                    'primary_color' => '#ee4d2d',
-                    'secondary_color' => '#d0011b',
-                    'accent_color' => '#ff6633',
-                    'text_color' => '#222222',
-                    'background_color' => '#f5f5f5',
-                ],
-                'header_style' => 'gradient',
-                'header_height' => 170,
-                'product_card_style' => 'default',
-                'products_per_row' => 5,
-                'sidebar_position' => 'left',
-                'show_sidebar' => false,
-                'categories_style' => 'grid',
-                'sections_order' => ['header', 'slider', 'promotion', 'categories', 'featured_products', 'all_products', 'footer'],
-                'sections_visibility' => [
-                    'header' => true, 'slider' => true, 'promotion' => true,
-                    'featured_products' => true, 'categories' => true,
-                    'all_products' => true, 'footer' => true,
-                ],
-            ],
-            'aliexpress' => [
-                'name' => 'AliExpress Style',
-                'description' => 'สไตล์ AliExpress — แดง/ดำ สินค้าเยอะ เน้นราคาดีล หนาแน่น',
-                'icon' => '🌍',
-                'colors' => [
-                    'primary_color' => '#e53e3e',
-                    'secondary_color' => '#1a1a1a',
-                    'accent_color' => '#ff4747',
-                    'text_color' => '#1a1a1a',
-                    'background_color' => '#ffffff',
-                ],
-                'header_style' => 'solid',
-                'header_height' => 160,
-                'product_card_style' => 'minimal',
-                'products_per_row' => 6,
-                'sidebar_position' => 'left',
-                'show_sidebar' => false,
-                'categories_style' => 'list',
-                'sections_order' => ['header', 'slider', 'promotion', 'featured_products', 'categories', 'all_products', 'footer'],
-                'sections_visibility' => [
-                    'header' => true, 'slider' => true, 'promotion' => true,
-                    'featured_products' => true, 'categories' => true,
-                    'all_products' => true, 'footer' => true,
-                ],
-            ],
-        ];
+        return StorefrontTemplates::all();
     }
 
     /**
-     * ใช้ preset template — ตั้งค่าสี, header, layout
-     * ไม่เขียนทับ: รูปภาพ, social links, ข้อความ, SEO, custom code
+     * คีย์เทมเพลตที่ใช้แสดงผลจริง (ค่ารุ่นเก่าถูกแปลงเป็นเทมเพลตใหม่ที่ใกล้เคียง)
+     */
+    public function getTemplateKeyAttribute(): string
+    {
+        return StorefrontTemplates::resolve($this->layout_style);
+    }
+
+    /**
+     * ใช้เทมเพลต — ตั้งค่าสีร้าน, รูปแบบหมวดหมู่, จำนวนสินค้าต่อแถว
+     * ไม่เขียนทับ: รูปภาพ, ข้อความ, ลำดับ/การเปิดปิดส่วน, social links, SEO, custom code
+     *
+     * @param  string  $style  คีย์เทมเพลต (royal_night | fresh_cream | gallery_minimal)
      */
     public function applyPreset(string $style): bool
     {
-        $presets = static::getLayoutPresets();
-        if (! isset($presets[$style])) {
+        $templates = StorefrontTemplates::all();
+        if (! isset($templates[$style])) {
             return false;
         }
 
-        $preset = $presets[$style];
+        $template = $templates[$style];
 
-        $fieldsToUpdate = [
+        return $this->update([
             'layout_style' => $style,
-            'primary_color' => $preset['colors']['primary_color'],
-            'secondary_color' => $preset['colors']['secondary_color'],
-            'accent_color' => $preset['colors']['accent_color'],
-            'text_color' => $preset['colors']['text_color'],
-            'background_color' => $preset['colors']['background_color'],
-            'header_style' => $preset['header_style'],
-            'header_height' => $preset['header_height'],
-            'product_card_style' => $preset['product_card_style'],
-            'products_per_row' => $preset['products_per_row'],
-            'sidebar_position' => $preset['sidebar_position'],
-            'show_sidebar' => $preset['show_sidebar'],
-            'categories_style' => $preset['categories_style'],
-            'sections_order' => $preset['sections_order'],
-            'sections_visibility' => $preset['sections_visibility'],
-        ];
-
-        return $this->update($fieldsToUpdate);
+            'primary_color' => $template['colors']['primary_color'],
+            'secondary_color' => $template['colors']['secondary_color'],
+            'accent_color' => $template['colors']['accent_color'],
+            'categories_style' => $template['categories_style'],
+            'products_per_row' => $template['products_per_row'],
+        ]);
     }
-
     /**
      * ดึง Tailwind class strings ตาม layout_style
      *
@@ -869,9 +670,7 @@ class StoreLayoutSetting extends Model
      */
     public function isSectionVisible(string $section): bool
     {
-        $visibility = $this->sections_visibility ?? self::getDefaultSectionsVisibility();
-
-        return $visibility[$section] ?? true;
+        return StorefrontTemplates::normalizeVisibility($this->sections_visibility)[$section] ?? true;
     }
 
     /**
@@ -879,10 +678,9 @@ class StoreLayoutSetting extends Model
      */
     public function getOrderedSections(): array
     {
-        $order = $this->sections_order ?? self::getDefaultSectionsOrder();
-        $visibility = $this->sections_visibility ?? self::getDefaultSectionsVisibility();
+        $visibility = StorefrontTemplates::normalizeVisibility($this->sections_visibility);
 
-        return collect($order)
+        return collect(StorefrontTemplates::normalizeOrder($this->sections_order))
             ->filter(fn ($section) => $visibility[$section] ?? true)
             ->values()
             ->toArray();

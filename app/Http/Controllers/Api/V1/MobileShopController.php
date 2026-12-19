@@ -7,10 +7,13 @@ use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductReview;
+use App\Models\StoreFollower;
+use App\Models\StoreLayoutSetting;
 use App\Models\VendorStore;
 use App\Services\Shop\ShopCartService;
 use App\Services\Shop\ShopCheckoutService;
 use App\Services\Shop\ShopPresenter;
+use App\Services\Shop\StorefrontService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -226,16 +229,76 @@ class MobileShopController extends Controller
     /**
      * GET /api/v1/mobile/stores/{storeId}
      */
-    public function store(string $storeId): JsonResponse
+    public function store(Request $request, string $storeId): JsonResponse
     {
         $store = $this->storeQuery()->find((int) $storeId);
         if (! $store) {
             return ShopException::make(ShopException::STORE_NOT_FOUND, 'ไม่พบร้านค้า', 404)->toJsonResponse();
         }
 
+        // 🎨 (2026-12-19) storefront = เทมเพลต/ลำดับส่วน/แบนเนอร์/คูปอง/สินค้าแนะนำ/รีวิว ชุดเดียวกับหน้าร้านเว็บ
+        //   คีย์เพิ่มต่อท้าย — แอปรุ่นเก่าไม่อ่านก็ไม่พัง · หน้าร้านต้องเปิดได้แม้ส่วนนี้พัง
+        $data = ShopPresenter::store($store, $store->public_products_count ?? null);
+        try {
+            $data['storefront'] = app(StorefrontService::class)->appPayload(
+                $store,
+                StoreLayoutSetting::getOrCreateForUser((int) $store->user_id),
+                $request->user()?->id
+            );
+        } catch (\Throwable $e) {
+            Log::warning('mobile store storefront payload failed', ['store_id' => $store->id, 'error' => $e->getMessage()]);
+            $data['storefront'] = null;
+        }
+
         return response()->json([
             'success' => true,
-            'data' => ShopPresenter::store($store, $store->public_products_count ?? null),
+            'data' => $data,
+        ]);
+    }
+
+    /**
+     * POST /api/v1/mobile/stores/{storeId}/follow  { following: true|false }
+     *
+     * 🎨 (2026-12-19) ปุ่ม "ติดตาม" บนหน้าร้านในแอป — ระบุสถานะที่ต้องการ (ไม่ใช่สลับ) จึงกดซ้ำ/ยิงซ้ำได้ปลอดภัย
+     *   ติดตามร้านตัวเองไม่ได้ · นับผู้ติดตามใหม่จากตารางจริงทุกครั้ง
+     */
+    public function followStore(Request $request, string $storeId): JsonResponse
+    {
+        $store = $this->storeQuery()->find((int) $storeId);
+        if (! $store) {
+            return ShopException::make(ShopException::STORE_NOT_FOUND, 'ไม่พบร้านค้า', 404)->toJsonResponse();
+        }
+
+        $validator = Validator::make($request->all(), ['following' => 'required|boolean'], [
+            'following.*' => 'ข้อมูลการติดตามไม่ถูกต้อง',
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'message' => $validator->errors()->first(), 'errors' => $validator->errors()], 422);
+        }
+
+        $userId = (int) $request->user()->id;
+        if ((int) $store->user_id === $userId) {
+            return response()->json(['success' => false, 'error_code' => 'CANNOT_FOLLOW_OWN_STORE', 'message' => 'ติดตามร้านของตัวเองไม่ได้'], 422);
+        }
+
+        $want = $request->boolean('following');
+        if ($want) {
+            // createOrFirst: ยิงซ้อนพร้อมกันชน unique key ก็ไม่พัง
+            StoreFollower::createOrFirst(
+                ['user_id' => $userId, 'store_id' => $store->id],
+                ['notify_new_products' => true, 'notify_promotions' => true, 'notify_live' => false]
+            );
+        } else {
+            StoreFollower::where('user_id', $userId)->where('store_id', $store->id)->delete();
+        }
+
+        $count = StoreFollower::where('store_id', $store->id)->count();
+        VendorStore::whereKey($store->id)->update(['followers_count' => $count]);
+
+        return response()->json([
+            'success' => true,
+            'data' => ['following' => $want, 'follower_count' => $count],
+            'message' => $want ? 'ติดตามร้านแล้ว' : 'เลิกติดตามร้านแล้ว',
         ]);
     }
 
@@ -257,6 +320,11 @@ class MobileShopController extends Controller
             });
 
         $this->applySearch($query, $request->input('search'));
+        // 🎨 (2026-12-19) แตะหมวดหมู่บนหน้าร้านในแอป → กรองสินค้าในร้านตามหมวด
+        $categoryId = (int) $request->input('category_id');
+        if ($categoryId > 0) {
+            $query->where('category_id', $categoryId);
+        }
         $this->applySort($query, $request);
 
         $products = $query->paginate($this->perPage($request), ['*'], 'page', max(1, (int) $request->input('page', 1)));

@@ -4,9 +4,10 @@
  * ลำดับการตัดสินใจ:
  *   1. ผู้ใช้ตั้งธีมในหน้า "ตั้งค่า" (useAppStore.themeMode = light | dark) → ใช้ค่านั้น
  *   2. themeMode = system → ตามระบบ (useColorScheme)
+ *   0. (ก่อนข้อ 1) อยู่ใต้ <ThemeOverrideProvider> → ใช้ธีมนั้น — หน้าร้านที่ผู้ขายเลือกเทมเพลต (เช่น Royal Night = มืดเสมอ)
  */
 
-import { useMemo } from 'react';
+import { createContext, createElement, useContext, useMemo, type ReactNode } from 'react';
 import { useColorScheme } from 'react-native';
 import { useAppStore } from '@/stores/appStore';
 import {
@@ -41,6 +42,9 @@ export const DARK_THEME: AppTheme = {
   buttonEdges: buttonEdgeColors.dark,
 };
 
+/** ธีมเฉพาะกิ่ง (null = ใช้ธีมของแอปตามปกติ) */
+const ThemeOverrideContext = createContext<AppTheme | null>(null);
+
 /**
  * hook หลักของธีม
  *
@@ -49,10 +53,21 @@ export const DARK_THEME: AppTheme = {
  * <View style={{ backgroundColor: colors.background }} />
  */
 export const useTheme = (): AppTheme => {
+  const override = useContext(ThemeOverrideContext);
   const systemScheme = useColorScheme();
   const themeMode = useAppStore((state) => state.themeMode);
 
   const isDark = themeMode === 'system' ? systemScheme === 'dark' : themeMode === 'dark';
 
-  return useMemo(() => (isDark ? DARK_THEME : LIGHT_THEME), [isDark]);
+  const appTheme = useMemo(() => (isDark ? DARK_THEME : LIGHT_THEME), [isDark]);
+  return override ?? appTheme;
 };
+
+/**
+ * ครอบส่วนของจอให้ใช้ธีมที่กำหนด — ทุก component ข้างในที่เรียก useTheme() จะได้ธีมนี้
+ *
+ * @example
+ * <ThemeOverrideProvider theme={storeTheme}><Screen>...</Screen></ThemeOverrideProvider>
+ */
+export const ThemeOverrideProvider = ({ theme, children }: { theme: AppTheme | null; children?: ReactNode }) =>
+  createElement(ThemeOverrideContext.Provider, { value: theme }, children);

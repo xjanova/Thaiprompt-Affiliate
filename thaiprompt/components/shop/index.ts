@@ -43,4 +43,16 @@ export type {
   ThumbImageProps,
 } from './ShopKit';
 
+export {
+  StorefrontCategories,
+  StorefrontCoupons,
+  StorefrontFeatured,
+  StorefrontPromotion,
+  StorefrontReviews,
+  StorefrontSlides,
+  openContact,
+  openSellerLink,
+  storefrontTheme,
+} from './StorefrontBlocks';
+
 export * from './helpers';

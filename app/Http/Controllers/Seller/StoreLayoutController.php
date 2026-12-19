@@ -5,9 +5,12 @@ namespace App\Http\Controllers\Seller;
 use App\Http\Controllers\Controller;
 use App\Models\StoreLayoutSetting;
 use App\Models\VendorStore;
+use App\Services\Shop\StorefrontService;
+use App\Support\Shop\StorefrontTemplates;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Intervention\Image\Drivers\Gd\Driver;
 use Intervention\Image\ImageManager;
 
@@ -39,21 +42,23 @@ class StoreLayoutController extends Controller
         // ดึงหรือสร้าง layout settings
         $layoutSettings = StoreLayoutSetting::getOrCreateForUser($user->id);
 
-        // ดึง options สำหรับ form
-        $layoutStyles = StoreLayoutSetting::getLayoutStyles();
-        $headerStyles = StoreLayoutSetting::getHeaderStyles();
-        $sliderEffects = StoreLayoutSetting::getSliderEffects();
-        $defaultSectionsOrder = StoreLayoutSetting::getDefaultSectionsOrder();
-        $defaultSectionsVisibility = StoreLayoutSetting::getDefaultSectionsVisibility();
+        // ข้อมูลสำหรับ Store Builder V5 — เทมเพลต 3 แบบ + รายการส่วนของหน้าร้าน (ชุดเดียวกับแอป)
+        $templates = collect(StorefrontTemplates::all())
+            ->map(fn (array $t) => $t + ['preview' => StorefrontTemplates::previewUrl($t['key'])])
+            ->all();
+        $sectionDefs = StorefrontTemplates::sections();
+        $sectionsOrder = StorefrontTemplates::normalizeOrder($layoutSettings->sections_order);
+        $sectionsVisibility = StorefrontTemplates::normalizeVisibility($layoutSettings->sections_visibility);
+        $templateKey = StorefrontTemplates::resolve($layoutSettings->layout_style);
 
         return view('seller.store.layout-editor', compact(
             'store',
             'layoutSettings',
-            'layoutStyles',
-            'headerStyles',
-            'sliderEffects',
-            'defaultSectionsOrder',
-            'defaultSectionsVisibility'
+            'templates',
+            'sectionDefs',
+            'sectionsOrder',
+            'sectionsVisibility',
+            'templateKey'
         ));
     }
 
@@ -68,32 +73,38 @@ class StoreLayoutController extends Controller
 
         $validated = $request->validate([
             // Theme Colors
-            'primary_color' => 'nullable|string|max:7',
-            'secondary_color' => 'nullable|string|max:7',
-            'accent_color' => 'nullable|string|max:7',
-            'text_color' => 'nullable|string|max:7',
-            'background_color' => 'nullable|string|max:7',
-            'header_bg_color' => 'nullable|string|max:7',
-            'footer_bg_color' => 'nullable|string|max:7',
+            'primary_color' => 'nullable|string|regex:/^#(?:[0-9a-fA-F]{3}){1,2}$/',
+            'secondary_color' => 'nullable|string|regex:/^#(?:[0-9a-fA-F]{3}){1,2}$/',
+            'accent_color' => 'nullable|string|regex:/^#(?:[0-9a-fA-F]{3}){1,2}$/',
+            'text_color' => 'nullable|string|regex:/^#(?:[0-9a-fA-F]{3}){1,2}$/',
+            'background_color' => 'nullable|string|regex:/^#(?:[0-9a-fA-F]{3}){1,2}$/',
+            'header_bg_color' => 'nullable|string|regex:/^#(?:[0-9a-fA-F]{3}){1,2}$/',
+            'footer_bg_color' => 'nullable|string|regex:/^#(?:[0-9a-fA-F]{3}){1,2}$/',
             // Header Section
             'header_style' => 'nullable|string|in:gradient,solid,image,transparent',
-            'header_height' => 'nullable|integer|min:100|max:500',
+            'header_height' => 'nullable|integer|min:200|max:480',
             'show_store_logo' => 'nullable|boolean',
             'show_store_name' => 'nullable|boolean',
             'show_store_description' => 'nullable|boolean',
             'show_store_stats' => 'nullable|boolean',
             // Layout Style
-            'layout_style' => 'nullable|string|in:modern,classic,minimal,bold,lazada,shopee,aliexpress',
+            // เทมเพลต V5: royal_night | fresh_cream | gallery_minimal
+            'layout_style' => ['nullable', 'string', Rule::in(StorefrontTemplates::keys())],
             'product_card_style' => 'nullable|string|in:default,minimal,detailed',
             'products_per_row' => 'nullable|integer|min:2|max:6',
             'sidebar_position' => 'nullable|string|in:left,right,none',
             'show_sidebar' => 'nullable|boolean',
             // Footer
             'show_footer' => 'nullable|boolean',
-            'footer_content' => 'nullable|string',
+            'footer_content' => 'nullable|string|max:5000',
             'show_contact_info' => 'nullable|boolean',
             'show_social_links' => 'nullable|boolean',
+            // ลบรูปปกหัวร้าน (ไฟล์ที่ร้านนี้อัปโหลดเองจะถูกลบจากดิสก์ด้วย)
+            'clear_header_image' => 'nullable|boolean',
         ]);
+
+        $clearHeader = (bool) ($validated['clear_header_image'] ?? false);
+        unset($validated['clear_header_image']);
 
         // แปลง checkboxes เป็น boolean
         $booleanFields = [
@@ -109,6 +120,10 @@ class StoreLayoutController extends Controller
         }
 
         $layoutSettings = StoreLayoutSetting::getOrCreateForUser($user->id);
+        if ($clearHeader) {
+            $this->deleteOwnUpload($layoutSettings->header_image, (int) $user->id, 'headers');
+            $validated['header_image'] = null;
+        }
         $layoutSettings->update($validated);
 
         return response()->json([
@@ -133,7 +148,7 @@ class StoreLayoutController extends Controller
             'slider_show_arrows' => 'nullable|boolean',
             'slider_show_dots' => 'nullable|boolean',
             'slider_effect' => 'nullable|string|in:slide,fade,cube',
-            'slider_images' => 'nullable|array',
+            'slider_images' => 'nullable|array|max:8',
             'slider_images.*.image' => 'nullable|string',
             'slider_images.*.link' => 'nullable|string',
             'slider_images.*.title' => 'nullable|string|max:255',
@@ -376,13 +391,21 @@ class StoreLayoutController extends Controller
             'show_promotion_banner' => 'nullable|boolean',
             'promotion_link' => 'nullable|string|max:500',
             'promotion_text' => 'nullable|string|max:255',
+            'clear_promotion_image' => 'nullable|boolean',
         ]);
+
+        $clearPromotion = (bool) ($validated['clear_promotion_image'] ?? false);
+        unset($validated['clear_promotion_image']);
 
         if (isset($validated['show_promotion_banner'])) {
             $validated['show_promotion_banner'] = (bool) $validated['show_promotion_banner'];
         }
 
         $layoutSettings = StoreLayoutSetting::getOrCreateForUser($user->id);
+        if ($clearPromotion) {
+            $this->deleteOwnUpload($layoutSettings->promotion_image, (int) $user->id, 'promotions');
+            $validated['promotion_image'] = null;
+        }
         $layoutSettings->update($validated);
 
         return response()->json([
@@ -528,12 +551,22 @@ class StoreLayoutController extends Controller
         $user = auth()->user();
 
         $validated = $request->validate([
-            'sections_order' => 'nullable|array',
+            'sections_order' => 'nullable|array|max:20',
+            'sections_order.*' => ['string', Rule::in(StorefrontTemplates::defaultOrder())],
             'sections_visibility' => 'nullable|array',
+            'sections_visibility.*' => 'boolean',
         ]);
 
+        // เก็บเฉพาะคีย์ส่วนที่รู้จัก ไม่ซ้ำ และครบทุกส่วน (กันค่าแปลกปลอมเข้าไปอยู่ใน JSON)
         $layoutSettings = StoreLayoutSetting::getOrCreateForUser($user->id);
-        $layoutSettings->update($validated);
+        $update = [];
+        if ($request->has('sections_order')) {
+            $update['sections_order'] = StorefrontTemplates::normalizeOrder($validated['sections_order'] ?? []);
+        }
+        if ($request->has('sections_visibility')) {
+            $update['sections_visibility'] = StorefrontTemplates::normalizeVisibility($validated['sections_visibility'] ?? []);
+        }
+        $layoutSettings->update($update);
 
         return response()->json([
             'success' => true,
@@ -638,7 +671,7 @@ class StoreLayoutController extends Controller
     public function applyTemplate(Request $request)
     {
         $request->validate([
-            'template' => 'required|string|in:modern,classic,minimal,bold,lazada,shopee,aliexpress',
+            'template' => ['required', 'string', Rule::in(StorefrontTemplates::keys())],
         ]);
 
         $user = auth()->user();
@@ -655,7 +688,7 @@ class StoreLayoutController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'ใช้เทมเพลต "'.$request->template.'" สำเร็จ',
+            'message' => 'ใช้เทมเพลต "'.StorefrontTemplates::get($request->template)['name'].'" แล้ว',
             'data' => $layoutSettings->fresh(),
         ]);
     }
@@ -665,13 +698,49 @@ class StoreLayoutController extends Controller
      *
      * @return \Illuminate\View\View
      */
-    public function preview()
+    public function preview(Request $request)
     {
         $user = auth()->user();
         $store = VendorStore::currentFor($user);
         $layoutSettings = StoreLayoutSetting::getOrCreateForUser($user->id);
 
-        return view('seller.store.layout-preview', compact('store', 'layoutSettings'));
+        // ข้อมูลจริงของร้าน (ร้านที่ยังไม่มีสินค้า → หน้า view ใช้สินค้าตัวอย่างแทน)
+        $data = ['products' => null, 'categories' => collect(), 'featuredProducts' => collect(), 'stats' => [],
+            'coupons' => [], 'reviews' => null, 'contact' => null];
+        if ($store) {
+            $storefront = app(StorefrontService::class);
+            $raw = $storefront->reviews($store);
+            $data = [
+                'products' => $storefront->listing($store, $request),
+                'categories' => $storefront->categories($store),
+                'featuredProducts' => $storefront->featured($store, $layoutSettings),
+                'stats' => $storefront->stats($store),
+                'coupons' => $storefront->coupons($store)->map(fn ($c) => $storefront->couponCard($c))->all(),
+                'reviews' => ['stats' => $raw['stats'], 'items' => $raw['items']->map(fn ($r) => $storefront->reviewCard($r))->all()],
+                'contact' => $storefront->contactLink($store, $layoutSettings),
+            ];
+        }
+
+        return view('seller.store.layout-preview', array_merge($data, [
+            'store' => $store,
+            'layoutSettings' => $layoutSettings,
+            // ?embed=1 = เปิดในกรอบตัวอย่างของ Store Builder (ไม่มีแถบโหมดตัวอย่าง/ส่วนหัวเว็บ)
+            'embedded' => $request->boolean('embed'),
+        ]));
+    }
+
+    /**
+     * ลบไฟล์รูปที่ร้านนี้อัปโหลดเอง (path ของคนอื่น/ค่าเก่าจะไม่ถูกแตะ)
+     *
+     * @param  mixed  $path  path ในดิสก์ public
+     * @param  int  $userId  เจ้าของร้าน
+     * @param  string  $folder  sliders | headers | promotions
+     */
+    private function deleteOwnUpload(mixed $path, int $userId, string $folder): void
+    {
+        if ($this->isOwnLayoutUpload($path, $userId, $folder) && Storage::disk('public')->exists($path)) {
+            Storage::disk('public')->delete($path);
+        }
     }
 
     /**
