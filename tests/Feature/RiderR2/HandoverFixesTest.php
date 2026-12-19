@@ -322,6 +322,7 @@ class HandoverFixesTest extends HandoverTestCase
         $this->assertSame('offline', $rider->fresh()->availability, 'งานที่ปิดไปแล้ว ห้ามเปิดรับงานให้ไรเดอร์');
 
         // ออเดอร์ถูกยกเลิก/คืนเงินไปแล้ว → ปล่อยเงินไม่ได้ · คืนเงิน = ปิดเรื่องอย่างเดียว (ไม่คืนซ้ำ)
+        \App\Models\Setting::set(\App\Services\RiderEarningService::SETTING_FAILED_HALF_SINCE, now()->subMinute()->toDateTimeString(), 'string', 'rider');
         [$order2, $buyer2] = $this->makeDeferredShopOrder();
         $rider2 = $this->makeRider();
         $job2 = $this->makeHandoverJob($order2, $rider2);

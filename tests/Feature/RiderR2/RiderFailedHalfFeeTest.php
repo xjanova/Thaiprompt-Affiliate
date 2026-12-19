@@ -5,6 +5,7 @@ namespace Tests\Feature\RiderR2;
 use App\Models\PlatformTransaction;
 use App\Models\PlatformWallet;
 use App\Models\RiderJob;
+use App\Models\Setting;
 use App\Models\User;
 use App\Models\WalletTransaction;
 use App\Services\RiderEarningService;
@@ -25,6 +26,9 @@ class RiderFailedHalfFeeTest extends HandoverTestCase
 
         // กระเป๋า fee มีเงินพอจ่ายค่าวิ่งครึ่งหนึ่งล่วงหน้า
         PlatformWallet::getFeeWallet()->addFunds(1000, 'test_seed');
+
+        // วันเริ่มใช้กติกา (migration ตั้งให้ แต่เทสต์อื่นอาจล้างตาราง settings ไปแล้ว)
+        Setting::set(RiderEarningService::SETTING_FAILED_HALF_SINCE, now()->subMinute()->toDateTimeString(), 'string', 'rider');
     }
 
     private function halfFeeCredits(RiderJob $job): float
