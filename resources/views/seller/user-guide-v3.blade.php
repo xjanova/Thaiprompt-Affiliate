@@ -68,6 +68,18 @@
     <x-seller-kit.header title="คู่มือผู้ขาย" icon="📘" crumb="ร้านค้า · ช่วยเหลือ"
                          subtitle="ขั้นตอนสำคัญตั้งแต่เปิดร้าน ขายของ รับเงิน ไปจนถึงเครื่องมือการตลาด" />
 
+    {{-- (2026-12-19) คู่มือทีละขั้นพร้อมภาพหน้าจอจริงอยู่ในห้องเรียน --}}
+    @if($link('user.classroom.index'))
+        <a href="{{ route('user.classroom.guide', 'seller-shop') }}" class="tp-card" style="padding:16px 18px; display:flex; align-items:center; gap:14px; text-decoration:none; color:inherit;">
+            <span aria-hidden="true" style="font-size:30px; line-height:1;">📖</span>
+            <span style="flex:1; min-width:0;">
+                <b style="display:block; font-size:15px;">ดูคู่มือแบบภาพหน้าจอจริงทีละขั้น</b>
+                <span style="font-size:13px; color:var(--ink2);">ตั้งร้าน ลงสินค้า รับออเดอร์ เรียกไรเดอร์ ลูกค้ารับที่ร้าน รับเงินและถอนเงิน — มีหมายเลขชี้ทุกปุ่มที่ต้องกด</span>
+            </span>
+            <span class="tp-btn tp-btn-primary" style="flex:none;">เปิดคู่มือ</span>
+        </a>
+    @endif
+
     <div class="tp-card" style="padding:12px;">
         <div style="position:relative;">
             <span aria-hidden="true" style="position:absolute; left:14px; top:50%; transform:translateY(-50%); color:var(--ink2);"><i class="fas fa-magnifying-glass"></i></span>

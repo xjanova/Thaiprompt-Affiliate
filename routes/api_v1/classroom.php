@@ -31,6 +31,16 @@ Route::prefix('classroom')->name('api.v1.classroom.')->controller(ClassroomApiCo
         ->middleware('throttle:10,1,api-classroom-quiz-start')
         ->name('quiz.start');
 
+    // 📖 (2026-12-19) คู่มือทีละขั้นจากหน้าจอจริง (อ่านอย่างเดียว ไม่ผูกการสอบ)
+    Route::get('/guides', 'guides')
+        ->middleware('throttle:60,1,api-classroom-read')
+        ->name('guides.index');
+
+    Route::get('/guides/{slug}', 'guide')
+        ->where('slug', '[a-z0-9-]+')
+        ->middleware('throttle:60,1,api-classroom-read')
+        ->name('guides.show');
+
     Route::post('/attempts/{id}/submit', 'submit')
         ->whereNumber('id')
         ->middleware('throttle:10,1,api-classroom-quiz-submit')

@@ -8,6 +8,7 @@ use App\Models\ClassroomCourse;
 use App\Models\ClassroomLesson;
 use App\Models\User;
 use App\Services\Classroom\ClassroomException;
+use App\Services\Classroom\ClassroomGuideCatalog;
 use App\Services\Classroom\ClassroomPresenter;
 use App\Services\Classroom\ClassroomProgressService;
 use App\Services\Classroom\ClassroomQuizService;
@@ -25,6 +26,8 @@ use Illuminate\Support\Facades\Log;
  * - POST /classroom/courses/{id}/quiz/start    → ชุดข้อสอบ (ไม่มีเฉลย) · 423 QUIZ_LOCKED · 429 QUIZ_COOLDOWN
  * - POST /classroom/attempts/{id}/submit       {answers: {"<question_id>": <choice_index>}} → ผล + ใบรับรอง
  *     410 ATTEMPT_EXPIRED · 409 ATTEMPT_SUBMITTED · ชุดของคนอื่น = 404
+ * - GET  /classroom/guides                     → คู่มือทีละขั้นจากหน้าจอจริง (สรุป)
+ * - GET  /classroom/guides/{slug}              → คู่มือเต็ม · 404 GUIDE_NOT_FOUND
  */
 class ClassroomApiController extends Controller
 {
@@ -34,7 +37,28 @@ class ClassroomApiController extends Controller
         private readonly ClassroomPresenter $presenter,
         private readonly ClassroomProgressService $progress,
         private readonly ClassroomQuizService $quiz,
+        private readonly ClassroomGuideCatalog $guides,
     ) {}
+
+    /**
+     * GET /classroom/guides — คู่มือทีละขั้นจากหน้าจอจริง (สรุป: จำนวนบท/ขั้น + ภาพปก)
+     */
+    public function guides(): JsonResponse
+    {
+        return $this->run(fn () => $this->ok($this->guides->all()));
+    }
+
+    /**
+     * GET /classroom/guides/{slug} — คู่มือเต็ม: บท → ขั้นตอน → image_url + marks[].box (% ของภาพ) + open_url
+     */
+    public function guide(string $slug): JsonResponse
+    {
+        $guide = $this->guides->find($slug);
+
+        return $guide === null
+            ? $this->fail('GUIDE_NOT_FOUND', 'ไม่พบคู่มือนี้', 404)
+            : $this->ok($guide);
+    }
 
     /**
      * GET /classroom/courses
