@@ -87,7 +87,7 @@ class TeamTransferController extends Controller
         return view('user.team-transfer.create', [
             'pageTitle' => 'ขอย้ายทีม',
             'currentSponsor' => $user->mlmMember->unilevelSponsor,
-            'transferFee' => 100.00,
+            'transferFee' => MlmTeamTransferService::transferFee(),
         ]);
     }
 

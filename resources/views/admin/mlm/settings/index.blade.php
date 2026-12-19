@@ -166,6 +166,17 @@
                 </div>
             </div>
 
+            {{-- ===== ค่าธรรมเนียมย้ายทีม (ข้อ 13 เจ้าของตัดสิน 2026-12-19 — เดิม 100 บาทตายตัว) ===== --}}
+            <div class="tp-card mld-card">
+                <div class="mld-h"><span><i class="fas fa-people-arrows"></i> ค่าธรรมเนียมย้ายทีม</span><small>ใช้กับคำขอที่ส่งหลังบันทึก</small></div>
+                <div class="mld-form">
+                    <label class="mld-field">
+                        <span class="mld-label">ค่าธรรมเนียม (บาท)</span>
+                        <input type="number" class="mld-input" x-model.number="s.team_transfer_fee" min="0" max="100000" step="1" inputmode="decimal">
+                    </label>
+                </div>
+            </div>
+
             {{-- ช่อง "PV ขั้นต่ำเพื่อรับคอม" ถูกถอดออก (2026-12-18) — ไม่มี engine อ่าน min_pv_for_commission และ server ไม่บันทึกค่า
                  ตัวกรองคนที่ได้คอมจริงคือระบบรักษายอดด้านบน --}}
 
@@ -283,6 +294,7 @@
                 volume_retention_enabled: boolOr(init.volume_retention_enabled, true),
                 volume_retention_monthly_pv: numOr(init.volume_retention_monthly_pv, 0),
                 volume_retention_grace_days: numOr(init.volume_retention_grace_days, 0),
+                team_transfer_fee: numOr(init.team_transfer_fee, @js(\App\Services\MlmTeamTransferService::DEFAULT_TRANSFER_FEE)),
             },
             saving: false,
             err: '',

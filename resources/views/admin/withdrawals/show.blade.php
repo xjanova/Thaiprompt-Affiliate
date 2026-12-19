@@ -303,6 +303,11 @@
                         ✨ ยืนยันการโอนเงิน
                     </button>
                 </form>
+
+                {{-- ข้อ 13 (เจ้าของตัดสิน 2026-12-19): โอนไม่สำเร็จ (บัญชีผิด/ธนาคารตีกลับ) → ตีกลับคำขอ เงินคืนกระเป๋าผู้ใช้ --}}
+                <button type="button" x-on:click="$dispatch('show-reject-modal')" class="w-full mt-3 bg-red-600 hover:bg-red-700 text-white font-semibold py-3 px-4 rounded-xl transition">
+                    ↩️ โอนไม่สำเร็จ ตีกลับและคืนเงินเข้ากระเป๋า
+                </button>
             </div>
             @endif
         </div>

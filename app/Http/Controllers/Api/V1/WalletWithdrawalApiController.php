@@ -129,7 +129,8 @@ class WalletWithdrawalApiController extends Controller
             return $this->error(WithdrawalService::EMAIL_REQUIRED_MESSAGE, 'EMAIL_REQUIRED', 403);
         }
 
-        if (! $user->isKycVerified() && ! $user->is_super_admin && ! in_array($user->role, ['admin', 'super_admin'], true)) {
+        // ข้อ 13 (2026-12-19): แอดมินต้องผ่าน KYC ก่อนถอนเหมือนสมาชิก
+        if (! $user->isKycVerified()) {
             return $this->error('กรุณายืนยันตัวตน (KYC) ก่อนถอนเงิน', 'KYC_REQUIRED', 403);
         }
 
