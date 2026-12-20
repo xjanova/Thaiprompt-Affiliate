@@ -4,15 +4,19 @@ namespace App\Http\Controllers\User;
 
 use App\Http\Controllers\Controller;
 use App\Models\ClassroomAttempt;
+use App\Models\ClassroomCertificate;
 use App\Models\ClassroomCourse;
 use App\Models\ClassroomLesson;
 use App\Models\ClassroomLessonProgress;
 use App\Models\User;
+use App\Services\Classroom\ClassroomEnrollmentService;
 use App\Services\Classroom\ClassroomException;
+use App\Services\Classroom\ClassroomExerciseService;
 use App\Services\Classroom\ClassroomGuideCatalog;
 use App\Services\Classroom\ClassroomPresenter;
 use App\Services\Classroom\ClassroomProgressService;
 use App\Services\Classroom\ClassroomQuizService;
+use App\Services\Classroom\ClassroomRewardService;
 use App\Support\SafeLog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -24,11 +28,14 @@ use Illuminate\View\View;
 /**
  * 🎓 ห้องเรียนบนเว็บ (/user/classroom) — ใช้ service ชุดเดียวกับแอป (ผลเหมือนกันทุกช่องทาง)
  *
- * - index      รายการคอร์ส 3 บทบาท + ความคืบหน้า + ป้ายที่ได้แล้ว
- * - course     บทเรียนในคอร์ส + สถานะสอบ (ล็อก / พร้อมสอบ / รอสอบใหม่ / ทำค้าง)
- * - lesson     เล่นวิดีโอด้วย YouTube IFrame API + ส่ง heartbeat ทุก 10 วิ (progress → JSON)
- * - startQuiz  เริ่มสอบ → พาไปหน้าข้อสอบ · quiz/submit/result
- * - guide      คู่มือใช้งานทีละขั้นพร้อมภาพหน้าจอจริง (ClassroomGuideCatalog)
+ * - index        สรุปผู้เรียน (XP/เลเวล/ตรา/ใบประกาศ) + คอร์สของฉัน + คอร์ส 3 บทบาท + แคตตาล็อกหลักสูตรทั่วไป
+ * - course       บทเรียน (จัดตามโมดูล) + ลงทะเบียน/เรียนต่อ + สถานะสอบ + ใบประกาศ
+ * - lesson       วิดีโอ (heartbeat ทุก 10 วิ) · บทความ (นับเวลาอ่าน + ปุ่มอ่านจบ) · แบบฝึกหัด (ตรวจทันที)
+ * - startQuiz    เริ่มสอบ → พาไปหน้าข้อสอบ · quiz/submit/result (รองรับข้อเลือกได้หลายคำตอบ / ถูก-ผิด)
+ * - my / achievements / certificates / certificate   คอร์สของฉัน · ตรา+อันดับ XP · ใบประกาศ (หน้าพิมพ์เฉพาะเจ้าของ)
+ * - guide        คู่มือใช้งานทีละขั้นพร้อมภาพหน้าจอจริง (ClassroomGuideCatalog)
+ *
+ * ⚠️ XP ใช้จัดอันดับ/เลเวลเท่านั้น ไม่ใช่เงิน ไม่แลกเหรียญ/กระเป๋าเงิน
  */
 class ClassroomController extends Controller
 {
@@ -37,6 +44,9 @@ class ClassroomController extends Controller
         private readonly ClassroomProgressService $progress,
         private readonly ClassroomQuizService $quiz,
         private readonly ClassroomGuideCatalog $guides,
+        private readonly ClassroomEnrollmentService $enrollments,
+        private readonly ClassroomExerciseService $exercises,
+        private readonly ClassroomRewardService $rewards,
     ) {}
 
     public function index(Request $request): View
@@ -44,9 +54,27 @@ class ClassroomController extends Controller
         /** @var User $user */
         $user = $request->user();
 
+        $filters = [
+            'category' => is_string($request->query('category')) ? mb_substr(trim($request->query('category')), 0, 120) : '',
+            // (2026-12-20) แยกหลักสูตรตามกลุ่ม: seller|rider|buyer|partner
+            'audience' => is_string($request->query('audience')) && in_array($request->query('audience'), ClassroomCourse::ROLES, true) ? $request->query('audience') : '',
+            'q' => is_string($request->query('q')) ? mb_substr(trim($request->query('q')), 0, 100) : '',
+        ];
+
+        // คอร์สที่กำลังเรียน (ยังไม่จบ) ขึ้นก่อน — โชว์บนหน้าแรกไม่เกิน 4 คอร์ส
+        $myCourses = collect($this->presenter->myCourses($user))
+            ->sortBy(fn (array $c) => $c['course_completed'] ? 1 : 0)
+            ->values();
+
         return view('user.classroom.index', [
             'courses' => $this->presenter->courseList($user),
             'guides' => $this->guides->all(),
+            'summary' => $this->rewards->summary($user),
+            'myCourses' => $myCourses->take(4)->all(),
+            'myCourseTotal' => $myCourses->count(),
+            'catalog' => $this->presenter->catalog($user, $filters),
+            'filters' => $filters,
+            'hasGeneral' => ClassroomCourse::query()->active()->general()->exists(),
             'pageTitle' => 'ห้องเรียน',
         ]);
     }
@@ -59,9 +87,26 @@ class ClassroomController extends Controller
 
         return view('user.classroom.course', [
             'course' => $this->presenter->courseDetail($user, $model),
-            'guides' => $this->guides->forRole((string) $model->role),
+            'guides' => $model->isRoleTraining() ? $this->guides->forRole((string) $model->role) : [],
             'pageTitle' => $model->title,
         ]);
+    }
+
+    /**
+     * POST ลงทะเบียนเรียน (ฟรี) → พาไปบทที่ควรเรียนต่อ (ไม่มีบทเรียน = กลับหน้าคอร์ส)
+     */
+    public function enroll(Request $request, int $course): RedirectResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $model = $this->activeCourseOr404($course);
+
+        $this->enrollments->enroll($user, $model);
+        $resume = $this->presenter->courseDetail($user, $model)['resume_lesson_id'] ?? null;
+
+        return $resume
+            ? redirect()->route('user.classroom.lesson', $resume)->with('success', 'ลงทะเบียนเรียนแล้ว เริ่มบทแรกได้เลย')
+            : redirect()->route('user.classroom.course', $model->id)->with('success', 'ลงทะเบียนเรียนแล้ว บทเรียนจะเปิดเร็วๆ นี้');
     }
 
     /**
@@ -82,8 +127,17 @@ class ClassroomController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
-        $model = ClassroomLesson::query()->with('course')->find($lesson);
-        abort_if($model === null || ! $model->is_active || ! $model->course?->is_active, 404);
+        $model = $this->activeLessonOr404($lesson);
+
+        // ทุกชนิด: สร้างแถวความคืบหน้า + ลงทะเบียน + (บทความ) เริ่มนับเวลาอ่าน — เหมือน GET /api/v1/classroom/lessons/{id}
+        $this->progress->open($user, $model);
+
+        if (! $model->isVideo()) {
+            return view($model->isArticle() ? 'user.classroom.lesson-article' : 'user.classroom.lesson-exercise', [
+                'lesson' => $this->presenter->lessonDetail($user, $model),
+                'pageTitle' => $model->title,
+            ]);
+        }
 
         $course = $model->course;
         $lessons = $course->activeLessons()->get();
@@ -138,6 +192,55 @@ class ClassroomController extends Controller
 
             return response()->json(['success' => false, 'code' => 'CLASSROOM_ERROR', 'message' => 'บันทึกเวลาดูไม่สำเร็จ กรุณาลองใหม่'], 500);
         }
+    }
+
+    /**
+     * POST อ่านบทความจบ (fetch + CSRF) → JSON เดียวกับ POST /api/v1/classroom/lessons/{id}/complete
+     * อ่านยังไม่ครบเวลา = 422 READ_TOO_FAST {data.wait_seconds}
+     */
+    public function completeLesson(Request $request, int $lesson): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return $this->json(function () use ($user, $lesson) {
+            $data = $this->progress->completeArticle($user, $this->activeLessonOrFail($lesson));
+            $data['certificate_url'] = $data['certificate_code'] ? route('user.classroom.certificate', $data['certificate_code']) : null;
+
+            return response()->json(['success' => true, 'message' => 'บันทึกว่าอ่านจบแล้ว', 'data' => $data]);
+        }, 'บันทึกการอ่านไม่สำเร็จ กรุณาลองใหม่');
+    }
+
+    /**
+     * POST ส่งแบบฝึกหัด {answers: {"<question_id>": index | [index, ...]}} → ผล + เฉลย (เหมือนแอป)
+     * พร้อม html = เฉลยรายข้อที่เรนเดอร์จากเซิร์ฟเวอร์ (หน้าเว็บไม่ต้องอ่านคีย์เฉลยเอง)
+     */
+    public function exercise(Request $request, int $lesson): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'answers' => 'present|array',
+        ], [
+            'answers.present' => 'กรุณาส่งคำตอบ',
+            'answers.array' => 'รูปแบบคำตอบไม่ถูกต้อง',
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'code' => 'VALIDATION_ERROR', 'message' => (string) $validator->errors()->first()], 422);
+        }
+
+        /** @var User $user */
+        $user = $request->user();
+
+        return $this->json(function () use ($user, $lesson, $request) {
+            $result = $this->exercises->submit($user, $this->activeLessonOrFail($lesson), (array) $request->input('answers', []));
+            $result['certificate_url'] = $result['certificate_code'] ? route('user.classroom.certificate', $result['certificate_code']) : null;
+
+            return response()->json([
+                'success' => true,
+                'message' => $result['passed'] ? 'ผ่านแบบฝึกหัดแล้ว เก่งมาก!' : 'ยังไม่ผ่าน ดูเฉลยแล้วลองใหม่ได้เลย',
+                'data' => $result,
+                'html' => view('user.classroom.partials.exercise-review', ['results' => $result['results']])->render(),
+            ]);
+        }, 'ตรวจแบบฝึกหัดไม่สำเร็จ กรุณาลองใหม่');
     }
 
     public function startQuiz(Request $request, int $course): RedirectResponse
@@ -198,12 +301,20 @@ class ClassroomController extends Controller
         }
 
         $certification = $result['certification'];
+        $completion = is_array($result['completion'] ?? null) ? $result['completion'] : null;
 
-        return redirect()->route('user.classroom.result', $result['attempt']->id)->with('classroom_outcome', [
-            'newly_certified' => (bool) ($certification['newly_certified'] ?? false),
-            'refreshed' => (bool) ($certification['refreshed'] ?? false),
-            'points_awarded' => (int) ($certification['points_awarded'] ?? 0),
-        ]);
+        return redirect()->route('user.classroom.result', $result['attempt']->id)
+            ->with('classroom_outcome', [
+                'newly_certified' => (bool) ($certification['newly_certified'] ?? false),
+                'refreshed' => (bool) ($certification['refreshed'] ?? false),
+                'points_awarded' => (int) ($certification['points_awarded'] ?? 0),
+            ])
+            // เก็บเฉพาะค่าธรรมดาใน session (ไม่เก็บโมเดล) — ใบประกาศให้ presenter ค้นจาก ผู้ใช้+คอร์ส เอง
+            ->with('classroom_completion', $completion === null ? null : [
+                'xp_awarded' => (int) ($completion['xp_awarded'] ?? 0),
+                'badges' => array_values(array_filter((array) ($completion['badges'] ?? []), 'is_array')),
+                'course_completed' => (bool) ($completion['course_completed'] ?? false),
+            ]);
     }
 
     public function result(Request $request, int $attempt): View|RedirectResponse
@@ -215,11 +326,75 @@ class ClassroomController extends Controller
 
         $flash = $request->session()->get('classroom_outcome');
         $outcome = is_array($flash) ? array_merge(['certification' => null], $flash) : null;
+        $completion = $request->session()->get('classroom_completion');
 
         return view('user.classroom.result', [
             'course' => $model->course,
-            'result' => $this->presenter->attemptResult($model, $outcome),
+            'result' => $this->presenter->attemptResult($model, $outcome, is_array($completion) ? $completion : null),
             'pageTitle' => 'ผลสอบ: '.$model->course?->title,
+        ]);
+    }
+
+    /**
+     * 📚 คอร์สของฉัน + ใบประกาศ
+     */
+    public function my(Request $request): View
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return view('user.classroom.my', [
+            'summary' => $this->rewards->summary($user),
+            'courses' => $this->presenter->myCourses($user),
+            'certificates' => $this->presenter->certificates($user),
+            'pageTitle' => 'คอร์สของฉัน',
+        ]);
+    }
+
+    /**
+     * 🏅 ความสำเร็จ: สรุป + ตราทั้งหมด (ความคืบหน้า) + อันดับ XP 30 วันล่าสุด
+     */
+    public function achievements(Request $request): View
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return view('user.classroom.achievements', [
+            'summary' => $this->rewards->summary($user),
+            'badges' => $this->rewards->badgeBoard($user),
+            'leaderboard' => $this->rewards->leaderboard($user, 30),
+            'pageTitle' => 'ความสำเร็จในห้องเรียน',
+        ]);
+    }
+
+    /**
+     * 📜 ใบประกาศของฉัน
+     */
+    public function certificates(Request $request): View
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return view('user.classroom.certificates', [
+            'certificates' => $this->presenter->certificates($user),
+            'pageTitle' => 'ใบประกาศของฉัน',
+        ]);
+    }
+
+    /**
+     * 🖨️ ใบประกาศใบเดียว (หน้าพิมพ์ A4 แนวนอน) — เฉพาะเจ้าของ · ของคนอื่น/ไม่มี = 404
+     */
+    public function certificate(Request $request, string $code): View
+    {
+        $cert = ClassroomCertificate::query()
+            ->where('user_id', $request->user()->id)
+            ->where('code', ClassroomCertificate::normalizeCode($code))
+            ->first();
+        abort_if($cert === null, 404);
+
+        return view('user.classroom.certificate', [
+            'certificate' => ClassroomPresenter::certificatePayload($cert),
+            'pageTitle' => 'ใบประกาศ: '.$cert->course_title,
         ]);
     }
 
@@ -229,6 +404,48 @@ class ClassroomController extends Controller
         abort_if($course === null, 404);
 
         return $course;
+    }
+
+    private function activeLessonOr404(int $id): ClassroomLesson
+    {
+        $lesson = ClassroomLesson::query()->with('course')->find($id);
+        abort_if($lesson === null || ! $lesson->is_active || ! $lesson->course?->is_active, 404);
+
+        return $lesson;
+    }
+
+    /**
+     * เหมือน activeLessonOr404 แต่โยน ClassroomException (ปลายทาง JSON ตอบ 404 LESSON_NOT_FOUND)
+     */
+    private function activeLessonOrFail(int $id): ClassroomLesson
+    {
+        $lesson = ClassroomLesson::query()->with('course')->find($id);
+        if ($lesson === null || ! $lesson->is_active || ! $lesson->course?->is_active) {
+            throw ClassroomException::lessonNotFound();
+        }
+
+        return $lesson;
+    }
+
+    /**
+     * ห่อปลายทาง JSON: ClassroomException → {success:false, code, message, data?} · อื่นๆ → 500 ข้อความไทย
+     */
+    private function json(callable $callback, string $fallbackMessage): JsonResponse
+    {
+        try {
+            return $callback();
+        } catch (ClassroomException $e) {
+            $body = ['success' => false, 'code' => $e->errorCode, 'message' => $e->getMessage()];
+            if ($e->data !== []) {
+                $body['data'] = $e->data;
+            }
+
+            return response()->json($body, $e->status);
+        } catch (\Throwable $e) {
+            Log::error('Classroom web JSON failed', ['error' => SafeLog::exceptionMessage($e)]);
+
+            return response()->json(['success' => false, 'code' => 'CLASSROOM_ERROR', 'message' => $fallbackMessage], 500);
+        }
     }
 
     private function ownAttemptOr404(Request $request, int $id): ClassroomAttempt

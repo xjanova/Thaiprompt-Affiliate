@@ -94,6 +94,7 @@ const ROLE_ART: Record<TrainingRole, BrandArtName> = {
   seller: 'store',
   rider: 'scooter',
   buyer: 'bag',
+  partner: 'gift',
 };
 
 export const RoleArt: React.FC<{ role: TrainingRole | null; size?: number }> = ({ role, size = 52 }) => {

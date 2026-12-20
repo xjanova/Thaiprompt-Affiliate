@@ -162,6 +162,9 @@ class ClassroomApiTest extends TestCase
         $this->assertSame([
             'id', 'role', 'role_label', 'title', 'description', 'rules_version', 'lesson_count', 'total_seconds',
             'completed_lessons', 'progress_pct', 'question_count', 'pass_score', 'points_reward', 'certified', 'certified_at', 'needs_refresh',
+            // (2026-12-20) หลักสูตรครบชุด — เพิ่มฟิลด์ท้ายเท่านั้น (แอปรุ่นเก่าไม่อ่าน)
+            'kind', 'audience', 'audience_label', 'category', 'level', 'level_label', 'cover_url', 'is_featured',
+            'xp_reward', 'certificate_enabled', 'estimated_seconds', 'lesson_types',
         ], array_keys($list[0]));
         $this->assertSame(2, $list[0]['lesson_count']);
         $this->assertSame(180, $list[0]['total_seconds']);
@@ -222,7 +225,9 @@ class ClassroomApiTest extends TestCase
         $this->assertCount(4, $quiz['questions']);
         $this->assertNotNull($quiz['expires_at']);
         foreach ($quiz['questions'] as $question) {
-            $this->assertSame(['id', 'question', 'choices'], array_keys($question));
+            // (2026-12-20) +type (single|multiple|true_false) — ข้อเดิมเป็น single
+            $this->assertSame(['id', 'question', 'type', 'choices'], array_keys($question));
+            $this->assertSame('single', $question['type']);
             $this->assertCount(4, $question['choices']);
         }
         $this->assertStringNotContainsString('correct_index', $response->getContent());
@@ -432,14 +437,15 @@ class ClassroomApiTest extends TestCase
         }
     }
 
-    public function test_seeder_creates_three_courses_with_question_banks_idempotently(): void
+    public function test_seeder_creates_four_role_courses_with_question_banks_idempotently(): void
     {
         (new ClassroomSeeder)->run();
         (new ClassroomSeeder)->run();
 
         $counts = \App\Models\ClassroomCourse::query()->withCount('questions')->get()->pluck('questions_count', 'role')->all();
-        $this->assertSame(['seller' => 30, 'rider' => 30, 'buyer' => 10], array_intersect_key($counts, ['seller' => 1, 'rider' => 1, 'buyer' => 1]));
-        $this->assertSame(3, \App\Models\ClassroomCourse::query()->count());
+        $this->assertSame(['seller' => 30, 'rider' => 30, 'buyer' => 10, 'partner' => 20], array_intersect_key($counts, ['seller' => 1, 'rider' => 1, 'buyer' => 1, 'partner' => 1]));
+        // (2026-12-20) +พาร์ทเนอร์ = 4 บทบาท
+        $this->assertSame(4, \App\Models\ClassroomCourse::query()->count());
         $this->assertSame(0, \App\Models\ClassroomLesson::query()->count(), 'ไม่ใส่บทเรียน — แอดมินวางลิงก์เอง');
 
         $rider = \App\Models\ClassroomCourse::query()->where('role', 'rider')->first();

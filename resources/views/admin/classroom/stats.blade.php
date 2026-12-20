@@ -1,6 +1,6 @@
 @extends('layouts.admin-v4')
 
-@section('title', 'สถิติห้องเรียน'.$course->roleLabel())
+@section('title', 'สถิติห้องเรียน'.($course->isRoleTraining() ? $course->roleLabel() : ': '.$course->title))
 
 @push('styles')
     @include('admin.classroom.partials.styles')
@@ -16,12 +16,13 @@
 <div class="ac-scope">
     <div class="ac-row ac-between">
         <div style="flex:1; min-width:240px;">
-            <div class="ac-eyebrow">หลังบ้าน · ห้องเรียน · คอร์ส{{ $course->roleLabel() }} · กติการุ่น {{ $course->rules_version }}</div>
+            <div class="ac-eyebrow">หลังบ้าน · ห้องเรียน · {{ $course->isRoleTraining() ? 'คอร์ส'.$course->roleLabel().' · กติการุ่น '.$course->rules_version : 'หลักสูตรทั่วไป' }}</div>
             <h1 class="ac-h1">สถิติ: {{ $course->title }}</h1>
         </div>
         <div class="ac-row">
             <a href="{{ route('admin.classroom.index') }}" class="tp-btn tp-btn-sm"><i class="fas fa-arrow-left"></i> ทุกคอร์ส</a>
             <a href="{{ route('admin.classroom.courses.edit', $course) }}" class="tp-btn tp-btn-sm"><i class="fas fa-pen"></i> คอร์ส &amp; บทเรียน</a>
+            <a href="{{ route('admin.classroom.learners', $course) }}" class="tp-btn tp-btn-sm"><i class="fas fa-users"></i> ผู้เรียน</a>
         </div>
     </div>
 
@@ -30,7 +31,9 @@
         <div class="tp-card"><div class="tp-muted" style="font-size:.8rem;">ดูครบทุกบท</div><div class="ac-kpi-v">{{ number_format($finishedAll) }}</div></div>
         <div class="tp-card"><div class="tp-muted" style="font-size:.8rem;">ส่งข้อสอบ</div><div class="ac-kpi-v">{{ number_format($submitted) }}</div><div class="tp-muted" style="font-size:.75rem;">คะแนนเฉลี่ย {{ $avgScore }}</div></div>
         <div class="tp-card"><div class="tp-muted" style="font-size:.8rem;">อัตราสอบผ่าน</div><div class="ac-kpi-v">{{ $passRate }}%</div><div class="tp-muted" style="font-size:.75rem;">ผ่าน {{ number_format($passed) }} ครั้ง</div></div>
+        @if($course->isRoleTraining())
         <div class="tp-card"><div class="tp-muted" style="font-size:.8rem;">ผ่านการอบรม</div><div class="ac-kpi-v">{{ number_format($certifiedTotal) }}</div><div class="tp-muted" style="font-size:.75rem;">ควรทบทวน {{ number_format($needsRefresh) }} คน</div></div>
+        @endif
     </div>
 
     <div class="tp-card" style="display:flex; flex-direction:column; gap:10px;">
@@ -49,7 +52,7 @@
                         <tr @if(! $lesson->is_active) style="opacity:.55;" @endif>
                             <td>{{ $i + 1 }}</td>
                             <td>{{ $lesson->title }} @unless($lesson->is_active) <span class="tp-pill ac-pill-off">ปิด</span> @endunless</td>
-                            <td>{{ $lesson->durationLabel() }}</td>
+                            <td>{{ $lesson->isVideo() ? $lesson->durationLabel() : $lesson->typeLabel() }}</td>
                             <td>{{ number_format($started) }}</td>
                             <td>{{ number_format($completed) }}</td>
                             <td><div class="ac-bar"><span style="width: {{ $rate }}%;"></span></div><span class="tp-muted" style="font-size:.72rem;">{{ $rate }}%</span></td>
@@ -62,6 +65,7 @@
         </div>
     </div>
 
+    @if($course->isRoleTraining())
     <div class="tp-card" style="display:flex; flex-direction:column; gap:10px;">
         <h2 class="ac-h2"><i class="fas fa-award" style="color:var(--deep1);"></i> ผู้ผ่านการอบรม{{ $course->roleLabel() }}</h2>
         <div class="ac-scroll">
@@ -96,5 +100,6 @@
             <div>{{ $certified->links() }}</div>
         @endif
     </div>
+    @endif
 </div>
 @endsection

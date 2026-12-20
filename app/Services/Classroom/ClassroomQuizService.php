@@ -25,6 +25,7 @@ class ClassroomQuizService
     public function __construct(
         private readonly ClassroomProgressService $progress,
         private readonly ClassroomCertifier $certifier,
+        private readonly ClassroomCompletionService $completion,
     ) {}
 
     /**
@@ -67,15 +68,16 @@ class ClassroomQuizService
             throw ClassroomException::cooldown($retryAt);
         }
 
+        // เฉพาะข้อสอบท้ายคอร์ส (lesson_id = null) — แบบฝึกหัดท้ายบทไม่ปนมา
         $questions = ClassroomQuestion::query()
             ->where('course_id', $course->id)
+            ->exam()
             ->active()
             ->inRandomOrder()
             ->limit(max(1, (int) $course->question_count))
             ->get();
 
-        $questions = $questions->filter(fn (ClassroomQuestion $q) => count($q->choiceList()) >= ClassroomQuestion::MIN_CHOICES
-            && isset($q->choiceList()[$q->correct_index]))->values();
+        $questions = $questions->filter(fn (ClassroomQuestion $q) => $q->isUsable())->values();
 
         if ($questions->isEmpty()) {
             throw ClassroomException::locked('ยังไม่มีข้อสอบในคอร์สนี้ กรุณาลองใหม่ภายหลัง');
@@ -87,8 +89,10 @@ class ClassroomQuizService
             $order = array_keys($question->choiceList());
             shuffle($order);
             $choiceOrder[(string) $question->id] = $order;
-            // ตำแหน่งที่ถูก "ตามลำดับที่แสดง"
-            $answerKey[(string) $question->id] = (int) array_search((int) $question->correct_index, $order, true);
+            // ตำแหน่งที่ถูก "ตามลำดับที่แสดง" — ข้อหลายคำตอบเก็บเป็น array (QuestionGrader)
+            $displayed = array_map(fn (int $i) => (int) array_search($i, $order, true), $question->correctIndexes());
+            sort($displayed);
+            $answerKey[(string) $question->id] = $question->isMultiple() ? $displayed : $displayed[0];
         }
 
         $total = $questions->count();
@@ -126,14 +130,14 @@ class ClassroomQuizService
     /**
      * ส่งคำตอบ + ตรวจ + ออกใบรับรองเมื่อผ่าน
      *
-     * @param  array<string|int, mixed>  $answers  {"<question_id>": <choice_index>}
-     * @return array{attempt: ClassroomAttempt, certification: array{certification: ClassroomCertification|null, newly_certified: bool, refreshed: bool, points_awarded: int}|null}
+     * @param  array<string|int, mixed>  $answers  {"<question_id>": <choice_index> | [<choice_index>, ...]}
+     * @return array{attempt: ClassroomAttempt, certification: array{certification: ClassroomCertification|null, newly_certified: bool, refreshed: bool, points_awarded: int}|null, completion: array<string, mixed>|null}
      *
      * @throws ClassroomException ATTEMPT_NOT_FOUND | ATTEMPT_SUBMITTED | ATTEMPT_EXPIRED
      */
     public function submit(User $user, int $attemptId, array $answers): array
     {
-        return DB::transaction(function () use ($user, $attemptId, $answers) {
+        $result = DB::transaction(function () use ($user, $attemptId, $answers) {
             /** @var ClassroomAttempt|null $attempt */
             $attempt = ClassroomAttempt::query()
                 ->whereKey($attemptId)
@@ -159,10 +163,11 @@ class ClassroomQuizService
             foreach ($attempt->questionIds() as $questionId) {
                 $raw = $answers[(string) $questionId] ?? $answers[$questionId] ?? null;
                 $choiceCount = count((array) ($orders[(string) $questionId] ?? []));
-                $chosen = self::normalizeChoice($raw, $choiceCount);
+                $expected = $key[(string) $questionId] ?? null;
+                $chosen = QuestionGrader::normalize($raw, $choiceCount, is_array($expected));
                 $clean[(string) $questionId] = $chosen;
 
-                if ($chosen !== null && array_key_exists((string) $questionId, $key) && $chosen === (int) $key[(string) $questionId]) {
+                if (QuestionGrader::isCorrect($chosen, $expected)) {
                     $score++;
                 }
             }
@@ -176,13 +181,27 @@ class ClassroomQuizService
             $certification = null;
             if ($attempt->passed) {
                 $course = ClassroomCourse::query()->find($attempt->course_id);
-                if ($course !== null) {
+                // ป้าย "ผ่านการอบรม" มีเฉพาะคอร์สอบรมตามบทบาท (หลักสูตรทั่วไปได้ใบประกาศแทน)
+                if ($course !== null && $course->isRoleTraining()) {
                     $certification = $this->certifier->certify($user, $course, $attempt);
                 }
             }
 
             return ['attempt' => $attempt, 'certification' => $certification];
         });
+
+        // XP / ตรา / ใบประกาศ — หลัง commit ผลสอบแล้ว (พังตรงนี้ต้องไม่ทำให้ผลสอบหาย)
+        $result['completion'] = null;
+        try {
+            $course = ClassroomCourse::query()->find($result['attempt']->course_id);
+            if ($course !== null) {
+                $result['completion'] = $this->completion->examSubmitted($user, $course, $result['attempt']);
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Classroom completion after exam failed', ['attempt_id' => $result['attempt']->id, 'error' => class_basename($e)]);
+        }
+
+        return $result;
     }
 
     /**
@@ -234,6 +253,14 @@ class ClassroomQuizService
     }
 
     /**
+     * ดูบทเรียนครบแล้ว (สอบได้ถ้ามีข้อสอบ) — ตัวห่อให้ presenter ไม่ต้องรู้จัก progress service
+     */
+    public function quizUnlockedFor(User $user, ClassroomCourse $course): bool
+    {
+        return $this->progress->quizUnlocked($user, $course);
+    }
+
+    /**
      * ชุดล่าสุดที่ส่งคำตอบแล้ว
      */
     public function lastSubmitted(User $user, ClassroomCourse $course): ?ClassroomAttempt
@@ -245,25 +272,5 @@ class ClassroomQuizService
             ->latest('submitted_at')
             ->latest('id')
             ->first();
-    }
-
-    /**
-     * คำตอบที่ส่งมา → ตำแหน่งตัวเลือก (ผิดรูปแบบ/นอกช่วง = ไม่ตอบ)
-     */
-    private static function normalizeChoice(mixed $raw, int $choiceCount): ?int
-    {
-        if (is_bool($raw) || $raw === null || $raw === '') {
-            return null;
-        }
-        if (is_string($raw) && ! ctype_digit($raw)) {
-            return null;
-        }
-        if (! is_int($raw) && ! is_string($raw)) {
-            return null;
-        }
-
-        $index = (int) $raw;
-
-        return ($index >= 0 && $index < $choiceCount) ? $index : null;
     }
 }

@@ -172,6 +172,7 @@ class DatabaseSeeder extends Seeder
 
             // 24. 🎓 ห้องเรียน (2026-10-13) — คอร์สผู้ขาย/ไรเดอร์/ผู้ซื้อ + คลังข้อสอบ (idempotent ไม่ทับที่แอดมินแก้)
             ClassroomSeeder::class,
+            ClassroomCurriculumSeeder::class,
 
             // 25. 🎁 สติ๊กเกอร์ของขวัญ (2026-12-19) — ทิปไรเดอร์/ร้าน + ของขวัญไลฟ์สด (idempotent)
             GiftItemSeeder::class,
