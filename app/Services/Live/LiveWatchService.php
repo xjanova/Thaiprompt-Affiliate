@@ -85,6 +85,11 @@ class LiveWatchService
             'session' => $this->presenter->card($session),
             'state' => $this->presenter->state($session),
             'comments' => $this->comments->since($session, 0, 40),
+            // 🏅 ของแต่งเกียรติยศของผู้ไลฟ์ (หัวห้องไลฟ์)
+            'host' => [
+                'user_id' => (int) $session->user_id,
+                'cosmetics' => app(\App\Services\Gifts\CosmeticService::class)->forUser((int) $session->user_id),
+            ],
             'viewer' => [
                 'is_host' => $user && (int) $user->id === (int) $session->user_id,
                 'notify_live' => $user ? $this->notifyEnabled($user, (int) $session->store_id) : false,

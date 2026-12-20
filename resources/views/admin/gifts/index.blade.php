@@ -26,6 +26,9 @@
         ['max_quantity', 'gifts.max_quantity', 'number', '1', '999', '1', 'ต่อการส่ง 1 ครั้ง'],
         ['tip_window_days', 'gifts.tip_window_days', 'number', '1', '90', '1', 'หลังส่งสำเร็จแล้วยังทิปได้กี่วัน'],
         ['rate_per_minute', 'gifts.rate_per_minute', 'number', '1', '120', '1', 'กันกดรัว / สคริปต์'],
+        ['cosmetic_recipient_percent', 'gifts.cosmetic_recipient_percent', 'number', '0', '100', '0.01', 'ของแต่งเกียรติยศ: 0 = แพลตฟอร์มเก็บทั้งหมด (ผู้รับได้ของ ไม่ได้เงิน)'],
+        ['max_badges', 'gifts.max_badges', 'number', '1', '5', '1', 'ป้ายข้างชื่อที่สวมพร้อมกันได้'],
+        ['pin_min_amount', 'gifts.pin_min_amount', 'number', '0', '1000000', '1', 'ต้องใส่ PIN เมื่อยอดเกินค่านี้ · 0 = ทุกการส่ง'],
     ];
 @endphp
 
@@ -92,6 +95,13 @@
         </label>
         <div style="font-size:11.5px; color:var(--ink2); margin:0 0 12px 28px;">ปิด = ปุ่มทิป/ของขวัญหายจากหน้าออเดอร์และไลฟ์ทันที · ประวัติและเงินที่ส่งไปแล้วไม่เปลี่ยน</div>
 
+        <label style="display:flex; align-items:center; gap:10px; min-height:44px; cursor:pointer;">
+            <input type="hidden" name="pin_required" value="0">
+            <input type="checkbox" name="pin_required" value="1" @checked($v('pin_required', 'gifts.pin_required'))>
+            <span style="font-weight:700;">🔐 ต้องใส่ PIN กระเป๋าเงินก่อนส่ง</span>
+        </label>
+        <div style="font-size:11.5px; color:var(--ink2); margin:0 0 12px 28px;">กันกดส่งพลาด · กรอกผิด 5 ครั้งกระเป๋าล็อก 30 นาที (ตัวนับเดียวกับถอน/โอน) · ผู้ที่ยังไม่มี PIN จะถูกพาไปตั้งก่อน</div>
+
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px;">
             @foreach($fields as [$name, $key, $type, $min, $max, $step, $hint])
                 <div>
@@ -111,7 +121,8 @@
     {{-- แคตตาล็อก --}}
     <div class="tp-card" style="padding:20px;" x-data="{ adding: false }">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
-            <div class="tp-section-h"><i class="fas fa-icons" style="color:var(--accent2);"></i> แคตตาล็อกสติ๊กเกอร์</div>
+            <div class="tp-section-h"><i class="fas fa-icons" style="color:var(--accent2);"></i> แคตตาล็อกสติ๊กเกอร์
+                <a href="{{ route('admin.gifts.cosmetics.index') }}" style="font-size:12px; font-weight:700; margin-left:10px; color:var(--accent2);">🏅 จัดการของแต่งเกียรติยศ →</a></div>
             <button type="button" class="tp-btn tp-btn-primary" style="min-height:44px; padding:0 18px;" @click="adding = !adding">
                 <i class="fas fa-plus"></i> เพิ่มสติ๊กเกอร์
             </button>

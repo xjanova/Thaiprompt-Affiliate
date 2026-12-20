@@ -15,6 +15,7 @@
     $favUrl = route('seller.riders.favorite', ['riderId' => '__ID__']);
     $banUrl = route('seller.riders.ban', ['riderId' => '__ID__']);
 @endphp
+<x-gifts.cosmetic-assets />{{-- 🏅 สีชื่อ/ป้ายเกียรติยศของไรเดอร์ --}}
 
 <div x-data="riderPicker({ url: @js($pickUrl), favUrl: @js($favUrl), banUrl: @js($banUrl), token: @js(csrf_token()) })"
      class="flex flex-col gap-2 {{ $compact ? 'text-xs' : 'text-sm' }}" style="margin-bottom:8px;">
@@ -66,7 +67,7 @@
                     </template>
                     <div class="min-w-0 flex-1">
                         <div class="flex items-center gap-1 font-bold">
-                            <span class="truncate" x-text="r.display_name"></span>
+                            <x-gifts.alpine-name name="r.display_name" cosmetics="r.cosmetics" />
                             <span x-show="r.verified" title="ยืนยันตัวตนแล้ว">✅</span>
                             <span x-show="r.is_favorite" title="ไรเดอร์คนโปรด">💛</span>
                         </div>
