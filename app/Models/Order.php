@@ -849,8 +849,9 @@ class Order extends Model implements RiderDeliverable
     {
         // 🔒 (2026-10-13) ล็อกงานก่อน แล้วตรวจซ้ำว่ายังไม่มีไรเดอร์รับ — กันชนกับไรเดอร์ที่เพิ่งกดรับในเสี้ยววินาทีเดียวกัน
         //    (เดิมตรวจ canBeCancelled นอกล็อก → ไรเดอร์รับงานแล้วแต่ออเดอร์ถูกยกเลิกทับ)
-        //    ลำดับล็อก งาน → ออเดอร์ เหมือนตอนไรเดอร์กดรับงาน
+        //    ลำดับล็อก ออเดอร์ → งาน เหมือนตอนไรเดอร์กดรับงาน (accept ล็อกออเดอร์ก่อน) และ cancel() ที่ล็อกออเดอร์เอง
         $fresh = DB::transaction(function () use ($job, $reason) {
+            static::whereKey($this->id)->lockForUpdate()->first();
             $lockedJob = RiderJob::whereKey($job->id)->lockForUpdate()->first();
             if (! $lockedJob || $lockedJob->status !== 'pending' || $lockedJob->rider_id !== null) {
                 return null;
