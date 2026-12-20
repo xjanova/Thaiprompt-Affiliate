@@ -53,7 +53,24 @@ class OrderChatController extends Controller
      */
     public function badge(Request $request, string $type, int $order): JsonResponse
     {
-        return $this->ok($this->chat->badge($request->user(), $type, $order));
+        $user = $request->user();
+        $data = $this->chat->badge($user, $type, $order);
+
+        // สายที่กำลังเรียกเข้าหาฉัน (ออเดอร์ไหนก็ได้) — หน้าออเดอร์โชว์จอรับสายได้แม้ยังไม่เปิดแชท
+        $data['incoming_call'] = null;
+        if ($data['available']) {
+            try {
+                $incoming = $this->calls->incomingFor($user);
+                if ($incoming) {
+                    [$call, $context] = $this->calls->load($user, (int) $incoming->id, false);
+                    $data['incoming_call'] = $call->isActive() ? $this->calls->present($call, $context, $user) : null;
+                }
+            } catch (OrderChatException) {
+                $data['incoming_call'] = null;
+            }
+        }
+
+        return $this->ok($data);
     }
 
     /**

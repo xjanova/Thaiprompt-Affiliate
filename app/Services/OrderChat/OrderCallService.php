@@ -492,6 +492,54 @@ class OrderCallService
     }
 
     /**
+     * กวาดสายค้างทั้งระบบ (เรียกจาก order-chat:sweep-calls ทุกนาที) — ไม่มีใครแตะสายแล้ว
+     * แจ้งเตือน "โทรไม่ได้รับ" / บันทึกการโทรต้องยังเกิด
+     *
+     * @return int จำนวนสายที่จบในรอบนี้
+     */
+    public function sweep(int $limit = 100): int
+    {
+        $ringCut = now();
+        $heartbeatCut = now()->subSeconds((int) config('order_chat.calls.heartbeat_timeout_seconds', 30));
+        $maxCut = now()->subMinutes($this->settings->maxCallMinutes());
+
+        $calls = OrderCall::query()
+            ->whereIn('status', OrderCall::ACTIVE_STATUSES)
+            ->where(function ($q) use ($ringCut, $heartbeatCut, $maxCut) {
+                $q->where(fn ($r) => $r->where('status', OrderCall::STATUS_RINGING)->where('ring_expires_at', '<', $ringCut))
+                    ->orWhere(fn ($a) => $a->where('status', OrderCall::STATUS_ACCEPTED)->where(function ($w) use ($heartbeatCut, $maxCut) {
+                        $w->where('accepted_at', '<', $maxCut)
+                            ->orWhere('caller_seen_at', '<', $heartbeatCut)
+                            ->orWhere('callee_seen_at', '<', $heartbeatCut);
+                    }));
+            })
+            ->orderBy('id')
+            ->limit($limit)
+            ->get();
+
+        $ended = 0;
+        foreach ($calls as $call) {
+            try {
+                if (! $this->refresh($call, $this->contextFor($call))->isActive()) {
+                    $ended++;
+                }
+            } catch (OrderChatException) {
+                // ออเดอร์หาย/ไม่มีห้องแล้ว — ปิดสายตรงๆ ไม่ต้องบันทึกในแชท
+                OrderCall::query()->whereKey($call->id)->whereIn('status', OrderCall::ACTIVE_STATUSES)->update([
+                    'status' => OrderCall::STATUS_FAILED,
+                    'end_reason' => 'order_gone',
+                    'ended_at' => now(),
+                ]);
+                $ended++;
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        return $ended;
+    }
+
+    /**
      * ตัดสายค้างของผู้ใช้เหล่านี้ (หมดเวลาเรียก/หายไป) ก่อนตรวจว่าไม่ว่าง
      *
      * @param  array<int, int>  $userIds

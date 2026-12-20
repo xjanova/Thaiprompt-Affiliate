@@ -72,12 +72,15 @@ return [
         'prefix' => 'order-chat',
         // ลิงก์ดูรูป/ฟังเสียงมีอายุกี่นาที
         'url_ttl_minutes' => 60,
-        // ไม่ตั้ง ORDER_CHAT_R2_* = ใช้กุญแจ R2 ชุดเดียวกับเสียงดูดวง (FORTUNE_VOICE_R2_*)
+        // ไม่ตั้งกุญแจ ORDER_CHAT_R2_* = ใช้กุญแจ R2 ชุดเดียวกับเสียงดูดวง (FORTUNE_VOICE_R2_*)
+        // ⚠️ bucket ต้องตั้งเองเสมอ (ORDER_CHAT_R2_BUCKET) และต้องเป็น bucket ส่วนตัว — ไม่ยืม bucket เสียงดูดวง
+        //    เพราะ bucket นั้นเปิดสาธารณะ (FORTUNE_VOICE_R2_PUBLIC_URL) รูป/เสียงในแชทห้ามเปิดดูได้โดยไม่มีลิงก์ลงชื่อ
+        //    ไม่ตั้ง bucket = เก็บในเครื่อง (storage/app/order-chat)
         'r2' => [
             'account_id' => env('ORDER_CHAT_R2_ACCOUNT_ID', env('FORTUNE_VOICE_R2_ACCOUNT_ID')),
             'access_key_id' => env('ORDER_CHAT_R2_ACCESS_KEY_ID', env('FORTUNE_VOICE_R2_ACCESS_KEY_ID')),
             'secret_access_key' => env('ORDER_CHAT_R2_SECRET_ACCESS_KEY', env('FORTUNE_VOICE_R2_SECRET_ACCESS_KEY')),
-            'bucket' => env('ORDER_CHAT_R2_BUCKET', env('FORTUNE_VOICE_R2_BUCKET')),
+            'bucket' => env('ORDER_CHAT_R2_BUCKET'),
         ],
     ],
 
