@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Laravel\Sanctum\Sanctum;
+use Tests\Feature\RiderR2\Concerns\PinsLegacyRiderFees;
 use Tests\Feature\Shop\Concerns\BuildsShopFixtures;
 use Tests\TestCase;
 
@@ -36,6 +37,7 @@ use Tests\TestCase;
 class CartRiderQuoteTest extends TestCase
 {
     use BuildsShopFixtures;
+    use PinsLegacyRiderFees;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -47,6 +49,7 @@ class CartRiderQuoteTest extends TestCase
         Cache::flush();
 
         $this->setGpRate(10);
+        $this->pinLegacyRiderFees(); // ตัวเลขในเทสคิดจากสูตรค่าส่งเดิม (฿30 รวม 2 กม.)
         Setting::set('rider.max_distance_km', '15', 'float', 'rider');
         Setting::set('rider.max_cod_amount', '2000', 'float', 'rider');
 

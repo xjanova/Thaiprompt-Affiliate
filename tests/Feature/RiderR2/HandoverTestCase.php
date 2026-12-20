@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\Feature\Money\MoneyTestCase;
+use Tests\Feature\RiderR2\Concerns\PinsLegacyRiderFees;
 
 /**
  * ฐานของเทสต์เลน money (ไรเดอร์รอบ 2) — ต้องใช้ MySQL
@@ -25,6 +26,8 @@ use Tests\Feature\Money\MoneyTestCase;
  */
 abstract class HandoverTestCase extends MoneyTestCase
 {
+    use PinsLegacyRiderFees;
+
     protected const DROP_LAT = 13.7300;
 
     protected const DROP_LNG = 100.5300;
