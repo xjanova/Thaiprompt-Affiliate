@@ -85,7 +85,7 @@ class ProductVariantsTest extends TestCase
                 ['values' => ['ดำ', 'S'], 'price' => 189, 'stock' => 0, 'sku' => '', 'active' => true],
                 ['values' => ['ดำ', 'M'], 'price' => 150, 'stock' => 9, 'sku' => '', 'active' => false],
             ]),
-        ])->assertRedirect(route('seller.products.index'))->assertSessionHas('success');
+        ])->assertSessionHasNoErrors()->assertSessionMissing('error')->assertRedirect(route('seller.products.index'))->assertSessionHas('success');
 
         return Product::where('name', $name)->whereNull('parent_product_id')->firstOrFail();
     }

@@ -244,6 +244,9 @@ class ProductVariantService
             return;
         }
 
+        // โหลดค่าจริงจากฐานข้อมูล (สินค้าที่เพิ่งสร้างยังไม่มีค่าเริ่มต้นของคอลัมน์ เช่น low_stock_threshold)
+        $parent->refresh();
+
         $existing = Product::withTrashed()
             ->where('parent_product_id', $parent->id)
             ->lockForUpdate()
@@ -346,6 +349,7 @@ class ProductVariantService
             return;
         }
 
+        $parent->refresh();
         $shared = $this->sharedFields($parent);
         $products = app(SellerProductService::class);
 
@@ -512,7 +516,7 @@ class ProductVariantService
             'weight' => $parent->weight,
             'dimensions' => $parent->dimensions,
             'track_inventory' => (bool) $parent->track_inventory,
-            'low_stock_threshold' => $parent->low_stock_threshold,
+            'low_stock_threshold' => $parent->low_stock_threshold ?? 10,
             'customer_cashback' => $parent->customer_cashback ?? 0,
             'cashback_percentage' => $parent->cashback_percentage ?? 0,
             'commission_rate' => $parent->commission_rate,
