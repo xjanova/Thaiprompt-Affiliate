@@ -4,14 +4,18 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Api\V1\Concerns\SellerAppResponses;
 use App\Http\Controllers\Controller;
+use App\Models\ClassroomCertificate;
 use App\Models\ClassroomCourse;
 use App\Models\ClassroomLesson;
 use App\Models\User;
+use App\Services\Classroom\ClassroomEnrollmentService;
 use App\Services\Classroom\ClassroomException;
+use App\Services\Classroom\ClassroomExerciseService;
 use App\Services\Classroom\ClassroomGuideCatalog;
 use App\Services\Classroom\ClassroomPresenter;
 use App\Services\Classroom\ClassroomProgressService;
 use App\Services\Classroom\ClassroomQuizService;
+use App\Services\Classroom\ClassroomRewardService;
 use App\Support\SafeLog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -28,6 +32,17 @@ use Illuminate\Support\Facades\Log;
  *     410 ATTEMPT_EXPIRED · 409 ATTEMPT_SUBMITTED · ชุดของคนอื่น = 404
  * - GET  /classroom/guides                     → คู่มือทีละขั้นจากหน้าจอจริง (สรุป)
  * - GET  /classroom/guides/{slug}              → คู่มือเต็ม · 404 GUIDE_NOT_FOUND
+ *
+ * หลักสูตรครบชุด (2026-12-20):
+ * - GET  /classroom/catalog?category=&q=&mine= → หลักสูตรทั่วไป + หมวด
+ * - GET  /classroom/my                         → คอร์สที่ลงทะเบียน + สรุป XP/เลเวล/ตรา/ใบประกาศ
+ * - POST /classroom/courses/{id}/enroll        → ลงทะเบียนเรียน (ฟรี)
+ * - GET  /classroom/lessons/{id}               → บทเรียนเต็ม (บทความ content_html / แบบฝึกหัดไม่มีเฉลย) + บทก่อน/ถัดไป
+ * - POST /classroom/lessons/{id}/complete      → อ่านบทความจบ · 422 READ_TOO_FAST {wait_seconds}
+ * - POST /classroom/lessons/{id}/exercise      {answers} → ตรวจแบบฝึกหัด + เฉลย + XP/ตรา
+ * - GET  /classroom/achievements               → สรุป + ตราทั้งหมด (ได้แล้ว/ความคืบหน้า) + อันดับ XP
+ * - GET  /classroom/certificates               → ใบประกาศของฉัน
+ * - GET  /classroom/certificates/{code}        → ใบประกาศใบเดียว (ของตัวเอง)
  */
 class ClassroomApiController extends Controller
 {
@@ -38,7 +53,157 @@ class ClassroomApiController extends Controller
         private readonly ClassroomProgressService $progress,
         private readonly ClassroomQuizService $quiz,
         private readonly ClassroomGuideCatalog $guides,
+        private readonly ClassroomEnrollmentService $enrollments,
+        private readonly ClassroomExerciseService $exercises,
+        private readonly ClassroomRewardService $rewards,
     ) {}
+
+    /**
+     * GET /classroom/catalog
+     */
+    public function catalog(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return $this->run(fn () => $this->ok($this->presenter->catalog($user, [
+            'category' => is_string($request->query('category')) ? $request->query('category') : null,
+            'q' => is_string($request->query('q')) ? $request->query('q') : null,
+            'mine' => $request->boolean('mine'),
+        ])));
+    }
+
+    /**
+     * GET /classroom/my
+     */
+    public function my(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return $this->run(fn () => $this->ok([
+            'summary' => $this->rewards->summary($user),
+            'courses' => $this->presenter->myCourses($user),
+        ]));
+    }
+
+    /**
+     * POST /classroom/courses/{id}/enroll
+     */
+    public function enroll(Request $request, int $id): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return $this->run(function () use ($user, $id) {
+            $course = $this->activeCourse($id);
+            $this->enrollments->enroll($user, $course);
+
+            return $this->ok($this->presenter->courseDetail($user, $course), 'ลงทะเบียนเรียนแล้ว เริ่มบทแรกได้เลย');
+        });
+    }
+
+    /**
+     * GET /classroom/lessons/{id}
+     */
+    public function lesson(Request $request, int $id): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return $this->run(function () use ($user, $id) {
+            $lesson = $this->activeLesson($id);
+            $this->progress->open($user, $lesson);
+
+            return $this->ok($this->presenter->lessonDetail($user, $lesson));
+        });
+    }
+
+    /**
+     * POST /classroom/lessons/{id}/complete — บทความ
+     */
+    public function completeLesson(Request $request, int $id): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return $this->run(function () use ($user, $id) {
+            $data = $this->progress->completeArticle($user, $this->activeLesson($id));
+
+            return $this->ok($data, 'บันทึกว่าอ่านจบแล้ว');
+        });
+    }
+
+    /**
+     * POST /classroom/lessons/{id}/exercise {answers: {"<question_id>": index | [index, ...]}}
+     */
+    public function exercise(Request $request, int $id): JsonResponse
+    {
+        $data = $this->validateOrFail($request, [
+            'answers' => 'present|array',
+        ], [
+            'answers.present' => 'กรุณาส่งคำตอบ',
+            'answers.array' => 'รูปแบบคำตอบไม่ถูกต้อง',
+        ]);
+        if ($data instanceof JsonResponse) {
+            return $data;
+        }
+
+        /** @var User $user */
+        $user = $request->user();
+
+        return $this->run(function () use ($user, $id, $data) {
+            $result = $this->exercises->submit($user, $this->activeLesson($id), (array) $data['answers']);
+
+            return $this->ok($result, $result['passed'] ? 'ผ่านแบบฝึกหัดแล้ว เก่งมาก!' : 'ยังไม่ผ่าน ดูเฉลยแล้วลองใหม่ได้เลย');
+        });
+    }
+
+    /**
+     * GET /classroom/achievements
+     */
+    public function achievements(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return $this->run(fn () => $this->ok([
+            'summary' => $this->rewards->summary($user),
+            'badges' => $this->rewards->badgeBoard($user),
+            'leaderboard' => $this->rewards->leaderboard($user, 30),
+        ]));
+    }
+
+    /**
+     * GET /classroom/certificates
+     */
+    public function certificates(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return $this->run(fn () => $this->ok($this->presenter->certificates($user)));
+    }
+
+    /**
+     * GET /classroom/certificates/{code}
+     */
+    public function certificate(Request $request, string $code): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return $this->run(function () use ($user, $code) {
+            $cert = ClassroomCertificate::query()
+                ->where('user_id', $user->id)
+                ->where('code', ClassroomCertificate::normalizeCode($code))
+                ->first();
+
+            return $cert === null
+                ? $this->fail('CERTIFICATE_NOT_FOUND', 'ไม่พบใบประกาศนี้', 404)
+                : $this->ok(ClassroomPresenter::certificatePayload($cert));
+        });
+    }
 
     /**
      * GET /classroom/guides — คู่มือทีละขั้นจากหน้าจอจริง (สรุป: จำนวนบท/ขั้น + ภาพปก)
@@ -149,7 +314,7 @@ class ClassroomApiController extends Controller
 
         return $this->run(function () use ($user, $id, $data) {
             $result = $this->quiz->submit($user, $id, (array) $data['answers']);
-            $payload = $this->presenter->attemptResult($result['attempt'], $result['certification']);
+            $payload = $this->presenter->attemptResult($result['attempt'], $result['certification'], $result['completion'] ?? null);
 
             $message = $payload['passed']
                 ? (($payload['certification']['newly_certified'] ?? false) ? 'ยินดีด้วย! คุณผ่านการอบรมแล้ว' : 'สอบผ่านแล้ว')
@@ -167,6 +332,16 @@ class ClassroomApiController extends Controller
         }
 
         return $course;
+    }
+
+    private function activeLesson(int $id): ClassroomLesson
+    {
+        $lesson = ClassroomLesson::query()->with('course')->find($id);
+        if ($lesson === null || ! $lesson->is_active || ! $lesson->course?->is_active) {
+            throw ClassroomException::lessonNotFound();
+        }
+
+        return $lesson;
     }
 
     private function run(callable $callback): JsonResponse

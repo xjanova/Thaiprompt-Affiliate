@@ -7,7 +7,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * 🎬 บทเรียน (วิดีโอ YouTube แบบ unlisted) ในคอร์สห้องเรียน
+ * 🎬 บทเรียนในคอร์สห้องเรียน — 3 ชนิด (2026-12-20)
+ *
+ * - video    วิดีโอ YouTube (unlisted) · จบเมื่อดูสะสม ≥ 90% (กันกดข้าม — ClassroomProgressService)
+ * - article  บทความ Markdown · จบเมื่อกด "อ่านจบแล้ว" หลังเปิดอ่านครบ min_read_seconds
+ * - exercise แบบฝึกหัดท้ายบท (ข้อที่ lesson_id = บทนี้) · จบเมื่อทำผ่าน pass_percent (ทำซ้ำได้)
+ * ทุกชนิดจบแล้วเขียน classroom_lesson_progress.completed_at แถวเดียวกัน → การปลดล็อกสอบใช้ตรรกะเดิม
+ * บทความ/แบบฝึกหัดเก็บ youtube_id = '' (คอลัมน์เดิมเป็น NOT NULL)
  *
  * @property int $id
  * @property int $course_id
@@ -22,20 +28,43 @@ class ClassroomLesson extends Model
     /** ดูครบกี่ส่วนของความยาว ถึงนับว่าเรียนบทนี้จบ */
     public const COMPLETE_RATIO = 0.9;
 
+    public const TYPE_VIDEO = 'video';
+
+    public const TYPE_ARTICLE = 'article';
+
+    public const TYPE_EXERCISE = 'exercise';
+
+    public const TYPES = [
+        self::TYPE_VIDEO => 'วิดีโอ',
+        self::TYPE_ARTICLE => 'บทความ',
+        self::TYPE_EXERCISE => 'แบบฝึกหัด',
+    ];
+
     protected $table = 'classroom_lessons';
 
     protected $fillable = [
         'course_id',
+        'module_id',
         'title',
+        'type',
+        'summary',
+        'content',
         'youtube_id',
         'duration_seconds',
+        'min_read_seconds',
+        'pass_percent',
+        'xp_reward',
         'sort_order',
         'is_active',
     ];
 
     protected $casts = [
         'course_id' => 'integer',
+        'module_id' => 'integer',
         'duration_seconds' => 'integer',
+        'min_read_seconds' => 'integer',
+        'pass_percent' => 'integer',
+        'xp_reward' => 'integer',
         'sort_order' => 'integer',
         'is_active' => 'boolean',
     ];
@@ -48,6 +77,73 @@ class ClassroomLesson extends Model
     public function progress(): HasMany
     {
         return $this->hasMany(ClassroomLessonProgress::class, 'lesson_id');
+    }
+
+    public function module(): BelongsTo
+    {
+        return $this->belongsTo(ClassroomModule::class, 'module_id');
+    }
+
+    /**
+     * ข้อแบบฝึกหัดของบทนี้ (เฉพาะบทชนิด exercise)
+     */
+    public function exerciseQuestions(): HasMany
+    {
+        return $this->hasMany(ClassroomQuestion::class, 'lesson_id');
+    }
+
+    public function lessonType(): string
+    {
+        return array_key_exists((string) $this->type, self::TYPES) ? (string) $this->type : self::TYPE_VIDEO;
+    }
+
+    public function isVideo(): bool
+    {
+        return $this->lessonType() === self::TYPE_VIDEO;
+    }
+
+    public function isArticle(): bool
+    {
+        return $this->lessonType() === self::TYPE_ARTICLE;
+    }
+
+    public function isExercise(): bool
+    {
+        return $this->lessonType() === self::TYPE_EXERCISE;
+    }
+
+    public function typeLabel(): string
+    {
+        return self::TYPES[$this->lessonType()];
+    }
+
+    /**
+     * เนื้อหาบทความเป็น HTML ที่ปลอดภัย (Markdown · HTML ดิบถูก escape · ลิงก์อันตรายถูกตัด)
+     */
+    public function contentHtml(): string
+    {
+        $content = (string) ($this->content ?? '');
+        if (trim($content) === '') {
+            return '';
+        }
+
+        return (string) \Illuminate\Support\Str::markdown($content, [
+            'html_input' => 'escape',
+            'allow_unsafe_links' => false,
+            'max_nesting_level' => 20,
+        ]);
+    }
+
+    /**
+     * เวลาโดยประมาณของบทนี้ (วินาที) — วิดีโอ = ความยาว · บทความ = เวลาอ่านขั้นต่ำ · แบบฝึกหัด = 0
+     */
+    public function estimatedSeconds(): int
+    {
+        return match ($this->lessonType()) {
+            self::TYPE_VIDEO => max(0, (int) $this->duration_seconds),
+            self::TYPE_ARTICLE => max(0, (int) $this->min_read_seconds),
+            default => 0,
+        };
     }
 
     /**
@@ -103,6 +199,10 @@ class ClassroomLesson extends Model
 
     public function thumbnailUrl(): string
     {
+        if (! $this->isVideo() || (string) $this->youtube_id === '') {
+            return '';
+        }
+
         return 'https://i.ytimg.com/vi/'.$this->youtube_id.'/hqdefault.jpg';
     }
 }
