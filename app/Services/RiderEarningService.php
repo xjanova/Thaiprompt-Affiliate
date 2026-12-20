@@ -57,6 +57,11 @@ class RiderEarningService
     /** จ่ายค่าวิ่งครึ่งหนึ่งเฉพาะงานที่ล้มตั้งแต่วันที่นี้ (migration ตั้งตอนเปิดใช้) — ไม่ย้อนจ่ายงานเก่า */
     public const SETTING_FAILED_HALF_SINCE = 'rider.failed_half_fee_since';
 
+    /** ตำแหน่งที่ rider:sweep-pending ลองเคลียร์เงินถึงรอบที่แล้ว (วนรอบ ไม่ให้งานที่เคลียร์ไม่ได้ขวางคิว) */
+    public const SWEEP_CURSOR_UNSETTLED = 'rider_settle_sweep_cursor:unsettled';
+
+    public const SWEEP_CURSOR_FAILED_HALF = 'rider_settle_sweep_cursor:failed_half';
+
     public function __construct(
         private readonly WalletService $wallets,
         private readonly RiderNotificationService $notifier,
@@ -78,6 +83,11 @@ class RiderEarningService
         $depositTaken = 0.0;
 
         DB::transaction(function () use ($job, &$codShortfall, &$credited, &$depositTaken) {
+            // งาน COD เคลียร์แล้วเรียก onRiderCodSettled ที่ล็อกออเดอร์ → ล็อกออเดอร์ก่อนงาน กัน deadlock กับการยกเลิก/คืนเงิน
+            if (round((float) $job->cod_amount, 2) > 0 && $job->cod_settled_at === null) {
+                $job->lockSourceForUpdate();
+            }
+
             /** @var RiderJob|null $locked */
             $locked = RiderJob::whereKey($job->id)->lockForUpdate()->first();
 
@@ -296,7 +306,7 @@ class RiderEarningService
      */
     public function unsettledJobs(int $limit = 50)
     {
-        return RiderJob::query()
+        $query = RiderJob::query()
             ->where('status', 'completed')
             ->whereNotNull('rider_id')
             ->where(function ($q) {
@@ -304,10 +314,9 @@ class RiderEarningService
                     ->orWhere(function ($q2) {
                         $q2->where('cod_amount', '>', 0)->whereNull('cod_settled_at');
                     });
-            })
-            ->orderBy('completed_at')
-            ->limit($limit)
-            ->get();
+            });
+
+        return $this->rotatingWindow($query, self::SWEEP_CURSOR_UNSETTLED, $limit);
     }
 
     /**
@@ -433,6 +442,21 @@ class RiderEarningService
         return $since !== null && $job->failed_at->gte($since);
     }
 
+    /**
+     * ข้อความบอกไรเดอร์/แอดมินว่าระบบจะโอนค่าวิ่งครึ่งหนึ่งให้อัตโนมัติ (null = งานนี้ไม่เข้าเกณฑ์)
+     *
+     * ใช้แทนข้อความเดิม "งานนี้ไม่มีรายได้ค่าส่ง" / "ทีมงานจะติดต่อเรื่องค่าวิ่ง" / "กรุณาตรวจสอบค่าวิ่งให้ไรเดอร์"
+     * ที่ขัดกับการจ่ายอัตโนมัติ (rider:sweep-pending → settleFailed) และชวนแอดมินจ่ายซ้ำ
+     */
+    public static function failedHalfFeeNotice(RiderJob $job): ?string
+    {
+        if (! self::failedHalfFeeApplies($job)) {
+            return null;
+        }
+
+        return 'ระบบจะโอนค่าวิ่งครึ่งหนึ่ง ฿'.number_format($job->failedHalfFee(), 2).' เข้ากระเป๋าไรเดอร์ให้อัตโนมัติ';
+    }
+
     private static function failedHalfSince(): ?\Illuminate\Support\Carbon
     {
         $raw = \App\Models\Setting::get(self::SETTING_FAILED_HALF_SINCE);
@@ -506,7 +530,7 @@ class RiderEarningService
             return new \Illuminate\Database\Eloquent\Collection;
         }
 
-        return RiderJob::query()
+        $query = RiderJob::query()
             ->where('status', 'failed')
             ->whereNotNull('rider_id')
             ->whereNotNull('picked_up_at')
@@ -516,10 +540,45 @@ class RiderEarningService
                 $q->select(DB::raw(1))->from('wallet_transactions')
                     ->where('wallet_transactions.reference_type', self::REF_FAILED_HALF)
                     ->whereColumn('wallet_transactions.reference_id', 'rider_jobs.id');
-            })
-            ->orderBy('failed_at')
-            ->limit($limit)
-            ->get();
+            });
+
+        return $this->rotatingWindow($query, self::SWEEP_CURSOR_FAILED_HALF, $limit);
+    }
+
+    /**
+     * ดึงงานทีละช่วงแบบวนรอบ (เรียงตาม id ต่อจากรอบก่อน แล้ววนกลับต้นคิว)
+     *
+     * เดิมเรียงงานเก่าสุดก่อนแล้วตัด limit · งานที่เคลียร์ไม่ได้ถาวร (COD ไม่พอแล้วไรเดอร์เลิกวิ่ง / กระเป๋าถูกระงับ /
+     * บัญชีผู้ใช้หาย) ค้างหัวคิวตลอด → ครบ limit เมื่อไหร่ งานใหม่ที่เคลียร์ไม่ผ่านรอบแรกจะไม่ถูกลองใหม่อีกเลย
+     * (ไรเดอร์ไม่ได้เงิน · COD ค้างจนรับงาน COD ไม่ได้ · ออเดอร์ COD ไม่ถูกทำเป็นจ่ายแล้ว ร้านไม่ได้เงิน)
+     * วนรอบ = ทุกงานถูกลองใหม่ภายในไม่กี่รอบ sweep แม้หัวคิวจะมีงานที่ไม่มีวันเคลียร์ได้
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<RiderJob>  $query
+     * @return \Illuminate\Database\Eloquent\Collection<int, RiderJob>
+     */
+    private function rotatingWindow($query, string $cursorKey, int $limit)
+    {
+        $limit = max(1, $limit);
+        $cursor = (int) Cache::get($cursorKey, 0);
+
+        $rows = (clone $query)->where('rider_jobs.id', '>', $cursor)->orderBy('rider_jobs.id')->limit($limit)->get();
+
+        if ($rows->count() >= $limit) {
+            // ช่วงนี้เต็ม → รอบหน้าต่อจาก id สุดท้าย
+            Cache::forever($cursorKey, (int) $rows->last()->id);
+
+            return $rows;
+        }
+
+        // ถึงท้ายคิวแล้ว → เติมจากต้นคิว และรอบหน้าเริ่มต้นคิวใหม่
+        Cache::forever($cursorKey, 0);
+        if ($cursor > 0) {
+            $rows = $rows->concat(
+                (clone $query)->where('rider_jobs.id', '<=', $cursor)->orderBy('rider_jobs.id')->limit($limit - $rows->count())->get()
+            );
+        }
+
+        return $rows;
     }
 
     /**

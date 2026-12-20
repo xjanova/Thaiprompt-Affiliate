@@ -196,7 +196,9 @@ export default function RiderJobsScreen() {
 
   // งานที่ลูกค้าล็อกเรียกคุณขึ้นก่อน (คงลำดับเดิมของ server ภายในกลุ่ม)
   const visible = data.jobs.filter((j) => !hidden.has(j.id));
-  const jobs = [...visible.filter((j) => j.locked_by_buyer), ...visible.filter((j) => !j.locked_by_buyer)];
+  // ข้อเสนอเฉพาะตัว (ลูกค้าประจำล็อกเรียก / ร้านเลือกคุณ) มีเวลาสั้น → ขึ้นก่อน
+  const lockedToMe = (j: (typeof visible)[number]) => !!j.locked_by_buyer || !!j.locked_by_store;
+  const jobs = [...visible.filter(lockedToMe), ...visible.filter((j) => !lockedToMe(j))];
   const block = data.block_reason;
   const showConsentBanner = data.reason === null && (block?.code === 'CONSENT_REQUIRED' || !hasConsent);
   const searching = data.reason === null;
