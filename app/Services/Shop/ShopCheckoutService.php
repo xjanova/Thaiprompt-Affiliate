@@ -293,6 +293,24 @@ class ShopCheckoutService
             }
         }
 
+        // 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์คนโปรด: ล็อกได้ทีละร้าน และไรเดอร์ต้องว่างกับร้านนั้นตอนนี้
+        //    (ออนไลน์ ไม่ติดงาน ไม่ถูกร้านแบน/ไม่บล็อกกัน อยู่ในระยะส่งของร้าน) — ไม่ผ่าน = 422 ยังไม่สร้างออเดอร์ ไม่ตัดเงิน
+        if (! empty($input['preferred_rider_id'])) {
+            $lockGroups = array_values(array_filter($groups, fn ($g) => ! empty($g['has_physical'])));
+            if (count($lockGroups) !== 1) {
+                throw ShopException::make(RiderSocialService::LOCK_NOT_ALLOWED, 'ล็อกไรเดอร์คนโปรดได้เมื่อสั่งจากร้านเดียวต่อครั้ง กรุณาแยกสั่งทีละร้าน', 422);
+            }
+
+            $lockStore = $storesById->get($lockGroups[0]['store_id'] ?? null);
+            if ($lockStore) {
+                try {
+                    app(\App\Services\Rider\CustomerRiderLockService::class)->assertLockableNow($user, (int) $input['preferred_rider_id'], $lockStore);
+                } catch (RiderSocialException $e) {
+                    throw ShopException::make($e->errorCode, $e->getMessage(), $e->httpStatus, $e->data);
+                }
+            }
+        }
+
         // 5) คูปอง (ตรวจกับตาราง coupons จริง)
         $coupon = null;
         if (! empty($input['coupon_code'])) {
@@ -819,7 +837,10 @@ class ShopCheckoutService
             return;
         }
 
-        $order->forceFill(['preferred_rider_id' => $riderId])->saveQuietly();
+        $order->forceFill(['preferred_rider_id' => $riderId]);
+        // 💛 (2026-12-20) เก็บว่าใครล็อก + เมื่อไร (แอดมิน/ร้านเห็น)
+        app(\App\Services\Rider\CustomerRiderLockService::class)->stampCheckoutLock($order, (int) $order->user_id);
+        $order->saveQuietly();
     }
 
     /**

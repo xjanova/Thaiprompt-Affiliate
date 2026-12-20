@@ -1,4 +1,4 @@
-@extends('layouts.seller-v4')
+@extends($layout ?? 'layouts.seller-v4')
 
 @section('title', 'ไรเดอร์ของร้าน')
 
@@ -6,13 +6,14 @@
  | 🛵 ไรเดอร์ของร้าน (2026-12-19) — คนโปรด + ที่แบน
  | เจ้าของ: "เพิ่มระบบไรเดอร์คนโปรด … มีระบบแบนไรเดอร์ของร้านได้"
  |   $favorites, $banned = StoreRiderPickerService::favoritesOf()/bannedOf()
+ |   ($layout, $favUrl, $banUrl — ร้านตลาดสดใช้หน้าเดียวกันผ่าน taladsod.seller.riders, 2026-12-20)
  | เพิ่มคนโปรด/แบนได้จากหน้าต่าง "เลือกไรเดอร์" ตอนกดเรียกไรเดอร์ในหน้าคำสั่งซื้อ
  --}}
 
 @section('content')
 <div class="sv4-page" x-data="storeRiders({
-        favUrl: @js(route('seller.riders.favorite', ['riderId' => '__ID__'])),
-        banUrl: @js(route('seller.riders.ban', ['riderId' => '__ID__'])),
+        favUrl: @js($favUrl ?? route('seller.riders.favorite', ['riderId' => '__ID__'])),
+        banUrl: @js($banUrl ?? route('seller.riders.ban', ['riderId' => '__ID__'])),
         token: @js(csrf_token()),
         favorites: @js($favorites),
         banned: @js($banned),

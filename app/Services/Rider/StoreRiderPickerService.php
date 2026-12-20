@@ -3,12 +3,13 @@
 namespace App\Services\Rider;
 
 use App\Exceptions\RiderJobException;
-use App\Models\Order;
+use App\Contracts\RiderDeliverable;
 use App\Models\Rider;
 use App\Models\RiderJob;
 use App\Models\StoreFavoriteRider;
 use App\Models\User;
 use App\Services\DeliveryFeeCalculator;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -42,11 +43,14 @@ class StoreRiderPickerService
     /**
      * รายชื่อไรเดอร์ให้ร้านเลือกสำหรับออเดอร์นี้
      *
-     * @return array{radius_km: float, lock_seconds: int, available_count: int, riders: array<int, array<string, mixed>>}
+     * ใช้ได้ทั้งออเดอร์ร้านค้า (Order) และออเดอร์ตลาดสด (FreshMarketOrder — 2026-12-20)
+     * customer_lock = ลูกค้าล็อกไรเดอร์คนโปรดไว้ (null = ไม่ได้ล็อก) · pick_disabled = ร้านเลือกคนอื่นไม่ได้
+     *
+     * @return array{radius_km: float, lock_seconds: int, available_count: int, riders: array<int, array<string, mixed>>, customer_lock: array<string, mixed>|null}
      *
      * @throws RiderJobException INVALID_LOCATION เมื่อร้านยังไม่ได้ปักหมุดจุดรับของ
      */
-    public function candidatesFor(Order $order, User $store): array
+    public function candidatesFor(RiderDeliverable&Model $order, User $store): array
     {
         $pickup = $order->riderPickupPoint();
         $lat = $pickup['latitude'] ?? null;
@@ -61,9 +65,10 @@ class StoreRiderPickerService
         $radius = $this->radiusKm();
 
         // คู่กรณีของออเดอร์ (ผู้ซื้อ + ร้าน) — ไรเดอร์ที่เป็นคู่กรณีเอง/แบนกัน/ถูกแบนจากแพลตฟอร์ม ไม่แสดง
-        $parties = [['user_id' => (int) $order->user_id, 'role' => 'buyer']];
+        $buyerId = (int) (method_exists($order, 'riderCustomerUserId') ? $order->riderCustomerUserId() : $order->getAttribute('user_id'));
+        $parties = [['user_id' => $buyerId, 'role' => 'buyer']];
         foreach ($order->riderPartyUserIds() as $userId) {
-            if ((int) $userId !== (int) $order->user_id) {
+            if ((int) $userId !== $buyerId) {
                 $parties[] = ['user_id' => (int) $userId, 'role' => 'store'];
             }
         }
@@ -138,6 +143,8 @@ class StoreRiderPickerService
             'lock_seconds' => max(15, $this->config->intSetting('rider.lock_offer_seconds')),
             'available_count' => count($availableIds),
             'riders' => $rows,
+            // 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์ไว้ (สิทธิ์ลูกค้าเหนือกว่าร้าน)
+            'customer_lock' => app(CustomerRiderLockService::class)->presentFor($order, 'store'),
         ];
     }
 

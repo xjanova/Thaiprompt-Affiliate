@@ -146,6 +146,8 @@
 
                         {{-- ไรเดอร์: ที่อยู่ + หมุด --}}
                         <div x-show="delivery === 'rider'" x-cloak class="ts-stack" style="gap:12px;">
+                            {{-- 💛 (2026-12-20) ล็อกไรเดอร์คนโปรด — เฉพาะคนที่ว่างตอนนี้ (ติดงาน = แสดงเวลาที่น่าจะว่าง) --}}
+                            <x-rider.lock-picker source="fresh-market" store-expr="{{ $sellerId }}" active-expr="delivery === 'rider'" />
                             <template x-if="addresses.length > 0">
                                 <div>
                                     <span class="ts-label">ที่อยู่ที่บันทึกไว้</span>

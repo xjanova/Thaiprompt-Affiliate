@@ -359,6 +359,9 @@ class SellerOrderService
     private function requestRider(Order $order, int $sellerId, array $data = []): Order
     {
         try {
+            // 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์ที่ว่างอยู่ไว้แล้ว → ร้านเลือกไรเดอร์คนอื่นไม่ได้ (สิทธิ์ลูกค้าเหนือกว่าร้าน)
+            app(\App\Services\Rider\CustomerRiderLockService::class)->assertShopPickAllowed($order, self::riderPickOptions($data, $sellerId));
+
             // ขนาดของ + โบนัสที่ร้านเลือก → ล็อกลงออเดอร์ก่อนสร้างงาน (งานคัดลอกไปให้ไรเดอร์เห็น)
             //   สร้างงานไม่สำเร็จ = คืนค่าเดิม (prepareThen)
             [$size, $bonus] = RiderSenderBoostService::inputFrom($data);
@@ -388,10 +391,13 @@ class SellerOrderService
             // ร้านเลือกไรเดอร์เองสำเร็จ = งานล็อกให้ไรเดอร์คนนั้นก่อน · ไม่ว่าง = ยิงหาทุกคนใกล้ร้านแทน
             $pickedRider = $job->dispatch_type === 'locked' && $job->preferred_by_role === 'store';
             $wantedRider = ($data['rider_pick'] ?? null) === 'rider';
+            $buyerLocked = $job->dispatch_type === 'locked' && $job->preferred_by_role === 'buyer'; // 💛 ไรเดอร์ที่ลูกค้าเลือก
             OrderTrackingHistory::createEntry($locked, 'rider_requested', 'ร้านเรียกไรเดอร์แล้ว', [
-                'description' => $pickedRider
-                    ? 'ส่งงานให้ไรเดอร์ที่ร้านเลือกรับก่อน ถ้าไม่รับทันเวลาระบบจะหาไรเดอร์ใกล้ร้านต่อให้'
-                    : ($wantedRider ? 'ไรเดอร์ที่เลือกไม่ว่างตอนนี้ ระบบจึงแจ้งไรเดอร์ว่างใกล้ร้านทุกคนแทน' : 'กำลังหาไรเดอร์ใกล้ร้าน'),
+                'description' => $buyerLocked
+                    ? 'ส่งงานให้ไรเดอร์ที่ลูกค้าเลือกไว้รับก่อน ถ้าไม่รับทันเวลาระบบจะหาไรเดอร์ใกล้ร้านต่อให้'
+                    : ($pickedRider
+                        ? 'ส่งงานให้ไรเดอร์ที่ร้านเลือกรับก่อน ถ้าไม่รับทันเวลาระบบจะหาไรเดอร์ใกล้ร้านต่อให้'
+                        : ($wantedRider ? 'ไรเดอร์ที่เลือกไม่ว่างตอนนี้ ระบบจึงแจ้งไรเดอร์ว่างใกล้ร้านทุกคนแทน' : 'กำลังหาไรเดอร์ใกล้ร้าน')),
                 'created_by' => $sellerId,
                 'created_by_type' => 'seller',
                 'meta_data' => ['rider_job_id' => $job->id, 'seller_id' => $sellerId],

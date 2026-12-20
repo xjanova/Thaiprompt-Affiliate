@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Models\Wallet;
 use App\Services\Marketplace\MarketTimeouts;
 use App\Services\Rider\RiderDepositService;
+use App\Services\Rider\CustomerRiderLockService;
 use App\Services\Rider\RiderPartyGuard;
 use App\Services\Rider\RiderSenderBoostService;
 use Illuminate\Database\DetectsConcurrencyErrors;
@@ -1064,6 +1065,8 @@ class RiderDispatchService
 
             if (! $rider) {
                 Log::info('RiderDispatch: buyer lock skipped (rider not available)', ['job_id' => $job->id, 'rider_id' => $riderId]);
+                // (2026-12-20) ไรเดอร์ที่ลูกค้าล็อกไม่ว่างตอนร้านเรียก → ใช้วิธีของร้าน + แจ้งลูกค้าในแอป
+                app(CustomerRiderLockService::class)->markJobLock($job, 'unavailable');
 
                 return;
             }
@@ -1088,6 +1091,7 @@ class RiderDispatchService
                 'dispatch_round' => 0,
             ])->save();
 
+            app(CustomerRiderLockService::class)->markJobLock($job, 'offered');
             Log::info('RiderDispatch: buyer lock', ['job_id' => $job->id, 'rider_id' => $rider->id, 'until' => $until->toIso8601String()]);
         } catch (\Illuminate\Database\QueryException $e) {
             throw $e; // ปัญหาฐานข้อมูล (เช่น deadlock) ต้องให้ transaction สร้างงานล้มตามปกติ
@@ -1193,6 +1197,14 @@ class RiderDispatchService
         }
 
         if ($job->preferred_until !== null && $job->preferred_until->isFuture()) {
+            // (2026-12-20) ไรเดอร์ที่ลูกค้าล็อกออฟไลน์ระหว่างรอ → เลิกล็อกทันที ไม่ต้องรอจนหมดเวลา
+            if ($job->preferred_by_role === 'buyer' && ! Rider::query()->availableForDelivery($this->config)->whereKey((int) $job->preferred_rider_id)->exists()) {
+                $this->endBuyerLock($job, 'offline');
+                $this->dispatch($job->fresh());
+
+                return;
+            }
+
             if ((int) $job->dispatch_round === 0) {
                 $this->sendLockedOffer($job); // แจ้งตอนสร้างงานไม่สำเร็จ → แจ้งซ้ำครั้งเดียว
             }
@@ -1206,15 +1218,15 @@ class RiderDispatchService
     /**
      * เลิกล็อก: งานกลับเป็นโหมดกระจายปกติ (รอบ 0 รัศมีตั้งต้น) · บันทึกผลข้อเสนอของไรเดอร์คนนั้น
      *
-     * @param  string  $status  expired | rejected | released
+     * @param  string  $status  expired | rejected | released | offline
      */
     public function endBuyerLock(RiderJob $job, string $status): void
     {
-        DB::transaction(function () use ($job, $status) {
+        $endedRole = DB::transaction(function () use ($job, $status) {
             /** @var RiderJob|null $locked */
             $locked = RiderJob::whereKey($job->id)->lockForUpdate()->first();
             if (! $locked || ! $locked->isOpen() || $locked->dispatch_type !== 'locked') {
-                return;
+                return null;
             }
 
             $attempts = $locked->dispatch_attempts ?? [];
@@ -1239,7 +1251,14 @@ class RiderDispatchService
             ])->save();
 
             Log::info('RiderDispatch: buyer lock ended', ['job_id' => $locked->id, 'rider_id' => $locked->preferred_rider_id, 'status' => $status]);
+
+            return (string) $locked->preferred_by_role;
         });
+
+        // (2026-12-20) ล็อกของลูกค้าตกไปใช้วิธีของร้าน → บันทึกลงออเดอร์ + แจ้งลูกค้าในแอป
+        if ($endedRole === 'buyer') {
+            app(CustomerRiderLockService::class)->markJobLock($job, $status === 'rejected' ? 'declined' : $status);
+        }
     }
 
     /**
@@ -1324,12 +1343,9 @@ class RiderDispatchService
             return null;
         }
 
-        // ผู้ซื้อล็อกต้องให้หัวใจครบ · ร้านเลือกเอง ($buyerId = null) ไม่ต้องใช้หัวใจ
-        if ($buyerId !== null) {
-            $social = app(\App\Services\Rider\RiderSocialService::class);
-            if (! $social->canLock($rider, $social->pairHearts((int) $rider->id, $buyerId))) {
-                return null;
-            }
+        // ผู้ซื้อล็อกต้องเป็นไรเดอร์คนโปรดหรือให้หัวใจครบ (2026-12-20) · ร้านเลือกเอง ($buyerId = null) ไม่ต้องใช้
+        if ($buyerId !== null && ! app(\App\Services\Rider\RiderSocialService::class)->buyerMayLock($rider, $buyerId)) {
+            return null;
         }
 
         $distance = DeliveryFeeCalculator::haversineKm(

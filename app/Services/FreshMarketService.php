@@ -1037,7 +1037,7 @@ class FreshMarketService
             ];
         }
 
-        $data['preferred_rider_id'] = $this->preferredRiderFor($buyer, $data, $deliveryType); // ไรเดอร์รอบ 2: ล็อกเรียกไรเดอร์
+        $data['preferred_rider_id'] = $this->preferredRiderFor($buyer, $data, $deliveryType, $seller); // ไรเดอร์รอบ 2: ล็อกเรียกไรเดอร์ (2026-12-20: ต้องว่างกับร้านนี้ตอนนี้)
 
         $order = DB::transaction(function () use (
             $buyer, $seller, $lines, $deliveryType, $paymentMethod,
@@ -1225,6 +1225,7 @@ class FreshMarketService
                 ],
             ]);
             $order->preferred_rider_id = $data['preferred_rider_id']; // ไรเดอร์รอบ 2: ล็อกเรียกไรเดอร์ (ตรวจสิทธิ์แล้ว)
+            app(\App\Services\Rider\CustomerRiderLockService::class)->stampCheckoutLock($order, (int) $buyer->id); // 💛 ใครล็อก + เมื่อไร
             $order->client_app_build = \App\Support\Rider\ClientAppBuild::normalize($data['client_app_build'] ?? null); // ไรเดอร์รอบ 2: build แอปที่สั่ง (ตัดสินการสแกนส่งมอบ)
             $order->save();
 
@@ -1306,11 +1307,11 @@ class FreshMarketService
      *
      * @throws FreshMarketException
      */
-    protected function preferredRiderFor(User $buyer, array $data, string $deliveryType): ?int
+    protected function preferredRiderFor(User $buyer, array $data, string $deliveryType, ?FreshMarketSeller $seller = null): ?int
     {
         try {
             return app(\App\Services\Rider\RiderSocialService::class)
-                ->resolveCheckoutLock($buyer, $data['preferred_rider_id'] ?? null, $deliveryType === 'rider');
+                ->resolveCheckoutLock($buyer, $data['preferred_rider_id'] ?? null, $deliveryType === 'rider', $seller);
         } catch (\App\Exceptions\RiderSocialException $e) {
             throw FreshMarketException::make($e->errorCode, $e->getMessage(), $e->httpStatus);
         }
@@ -1450,14 +1451,25 @@ class FreshMarketService
             $this->wrapRiderError(fn () => app(RiderSenderBoostService::class)->prepareSource($order, $size, $bonus));
         }
 
+        // 🛵 (2026-12-20) ร้านตลาดสดเลือกวิธีเรียกไรเดอร์เองได้เหมือนร้านค้า (rider_pick = nearby | rider + pick_rider_id)
+        //   ลูกค้าล็อกไรเดอร์ที่ว่างอยู่ไว้แล้ว → ร้านเลือกไรเดอร์คนอื่นไม่ได้ (CUSTOMER_RIDER_LOCKED) — ตรวจก่อนเปลี่ยนสถานะ
+        $riderOptions = [];
+        if ($role === 'seller' && in_array($action, ['ready', 'call_rider'], true) && $order->delivery_type === 'rider') {
+            $riderOptions = \App\Services\Shop\SellerOrderService::riderPickOptions($payload, (int) ($actor?->id ?? 0));
+            if ($riderOptions !== []) {
+                $this->wrapRiderError(fn () => app(\App\Services\Rider\CustomerRiderLockService::class)->assertShopPickAllowed($order, $riderOptions));
+            }
+        }
+
         return match ($action) {
-            'accept', 'prepare', 'ready', 'handover' => $this->stepTransition($order, $action, $role, $actor),
+            'ready' => $this->stepTransition($order, $action, $role, $actor, $riderOptions),
+            'accept', 'prepare', 'handover' => $this->stepTransition($order, $action, $role, $actor),
             'boost_rider' => $role === 'seller'
                 ? $this->boostRider($order, $actor, $payload)
                 : throw FreshMarketException::make('FORBIDDEN', 'เฉพาะร้านผู้ส่งที่เพิ่มโบนัสได้', 403),
             // ร้านเรียกไรเดอร์ใหม่เอง (2026-12-18): ออเดอร์พร้อมส่งที่เรียกไรเดอร์ไม่สำเร็จ / งานถูกยกเลิกก่อนรับของ
             'call_rider' => $role === 'seller'
-                ? $this->redispatchRider($order, $actor, 'seller')
+                ? $this->redispatchRider($order, $actor, 'seller', $riderOptions)
                 : throw FreshMarketException::make('FORBIDDEN', 'เฉพาะร้านผู้ส่งที่เรียกไรเดอร์ใหม่จากเมนูนี้ได้', 403),
             'cancel' => $this->cancelOrder($order, (string) ($payload['reason'] ?? ''), $role, $actor),
             // ยืนยันรับของ = ผู้ซื้อเท่านั้น / ปิดออเดอร์แทน = แอดมินหรือระบบเท่านั้น
@@ -1525,7 +1537,7 @@ class FreshMarketService
     /**
      * ขั้นตอนฝั่งร้าน: รับ → เตรียม → พร้อม → (นัดรับ) ส่งมอบ
      */
-    protected function stepTransition(FreshMarketOrder $order, string $action, string $role, ?User $actor): FreshMarketOrder
+    protected function stepTransition(FreshMarketOrder $order, string $action, string $role, ?User $actor, array $riderOptions = []): FreshMarketOrder
     {
         if ($role === 'seller') {
             $this->assertSellerCanOperate($order);
@@ -1578,7 +1590,7 @@ class FreshMarketService
             );
 
             if ($shouldDispatch) {
-                $this->dispatchRider($locked);
+                $this->dispatchRider($locked, $riderOptions);
             }
         }
 
@@ -2401,7 +2413,7 @@ class FreshMarketService
     /**
      * สร้างงานไรเดอร์ให้ออเดอร์ (ไม่ throw — ล้มเหลวจะแจ้งร้าน + แอดมิน ไม่ให้ค้างเงียบ)
      */
-    public function dispatchRider(FreshMarketOrder $order): ?RiderJob
+    public function dispatchRider(FreshMarketOrder $order, array $riderOptions = []): ?RiderJob
     {
         $order->loadMissing(['seller', 'listing']);
         $failReason = null;
@@ -2420,7 +2432,8 @@ class FreshMarketService
 
         if ($failReason === null) {
             try {
-                $job = app(RiderDispatchService::class)->createJobForSource($order, 'fresh_market');
+                // $riderOptions = วิธีเรียกที่ร้านเลือก (2026-12-20) — ว่าง = กระจายตามโหมดของระบบ
+                $job = app(RiderDispatchService::class)->createJobForSource($order, 'fresh_market', $riderOptions);
 
                 FreshMarketOrder::whereKey($order->id)->update(['rider_job_id' => $job->id]);
                 $order->rider_job_id = $job->id;
@@ -2455,7 +2468,7 @@ class FreshMarketService
      *
      * @throws FreshMarketException
      */
-    public function redispatchRider(FreshMarketOrder $order, ?User $actor = null, string $by = 'admin'): FreshMarketOrder
+    public function redispatchRider(FreshMarketOrder $order, ?User $actor = null, string $by = 'admin', array $riderOptions = []): FreshMarketOrder
     {
         $by = $by === 'seller' ? 'seller' : 'admin';
 
@@ -2515,7 +2528,7 @@ class FreshMarketService
             return $locked;
         });
 
-        if (! $this->dispatchRider($locked)) {
+        if (! $this->dispatchRider($locked, $riderOptions)) {
             throw FreshMarketException::make('DISPATCH_FAILED', 'เรียกไรเดอร์ไม่สำเร็จ ดูรายละเอียดในแจ้งเตือน', 422);
         }
 

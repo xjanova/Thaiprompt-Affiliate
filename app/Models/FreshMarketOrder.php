@@ -868,6 +868,12 @@ class FreshMarketOrder extends Model implements RiderDeliverable
             'delivered_at' => $this->delivered_at?->toIso8601String(),
             'completed_at' => $this->completed_at?->toIso8601String(),
             'cancelled_at' => $this->cancelled_at?->toIso8601String(),
+            // 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์คนโปรด (null = ไม่ได้ล็อก) · pick_disabled = ร้านเลือกคนอื่นไม่ได้
+            'customer_rider_lock' => app(\App\Services\Rider\CustomerRiderLockService::class)->presentFor($this, $viewerRole === 'seller' ? 'store' : $viewerRole),
+            // 💛 ปุ่มไรเดอร์คนโปรดหลังส่งถึง (เฉพาะผู้ซื้อ — null = ยังไม่มีไรเดอร์ส่งสำเร็จ)
+            'favorite_rider' => $viewerRole === 'buyer' && auth()->user()
+                ? app(\App\Services\Rider\CustomerRiderLockService::class)->deliveredRiderFor($this, auth()->user())
+                : null,
         ];
 
         // ฝั่งผู้ขาย/แอดมิน: เห็นส่วนแบ่ง GP + ข้อมูลผู้ซื้อสำหรับติดต่อ

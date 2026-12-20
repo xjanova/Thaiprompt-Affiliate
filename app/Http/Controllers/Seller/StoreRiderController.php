@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Seller;
 
 use App\Exceptions\RiderJobException;
 use App\Http\Controllers\Controller;
+use App\Models\FreshMarketOrder;
+use App\Models\FreshMarketSeller;
 use App\Models\Order;
 use App\Services\Rider\StoreRiderPickerService;
 use Illuminate\Http\JsonResponse;
@@ -44,6 +46,42 @@ class StoreRiderController extends Controller
         } catch (RiderJobException $e) {
             return $this->fail($e);
         }
+    }
+
+    /**
+     * 🥬 (2026-12-20) รายชื่อไรเดอร์ให้ร้านตลาดสดเลือกสำหรับออเดอร์นี้ (เว็บ + แอป — เฉพาะออเดอร์ของร้านตัวเอง)
+     */
+    public function freshMarketCandidates(Request $request, int $orderId): JsonResponse
+    {
+        $seller = FreshMarketSeller::where('user_id', $request->user()->id)->first();
+        $order = $seller ? FreshMarketOrder::where('seller_id', $seller->id)->find($orderId) : null;
+
+        if (! $order) {
+            return response()->json(['success' => false, 'code' => 'ORDER_NOT_FOUND', 'message' => 'ไม่พบออเดอร์'], 404);
+        }
+
+        try {
+            return response()->json(['success' => true, 'data' => $this->picker->candidatesFor($order, $request->user())]);
+        } catch (RiderJobException $e) {
+            return $this->fail($e);
+        }
+    }
+
+    /**
+     * 🥬 (2026-12-20) หน้าจัดการไรเดอร์คนโปรด/ที่แบนของร้านตลาดสด (เว็บ — ธีมตลาดสด)
+     */
+    public function freshMarketIndex(Request $request): View
+    {
+        abort_unless(FreshMarketSeller::where('user_id', $request->user()->id)->exists(), 403);
+
+        return view('seller.riders.index', [
+            'pageTitle' => 'ไรเดอร์ของร้าน',
+            'layout' => 'layouts.user-nova',
+            'favUrl' => route('taladsod.seller.riders.favorite', ['riderId' => '__ID__']),
+            'banUrl' => route('taladsod.seller.riders.ban', ['riderId' => '__ID__']),
+            'favorites' => $this->picker->favoritesOf($request->user()),
+            'banned' => $this->picker->bannedOf($request->user()),
+        ]);
     }
 
     /**
