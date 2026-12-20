@@ -458,6 +458,8 @@ class RiderSocialService
             'hearts_total' => (int) $rider->hearts_count,
             'hearts_from_me' => $heartsFromMe,
             'can_lock' => $viewer !== null && ! $isSelf && $this->canLock($rider, $heartsFromMe),
+            // 🏅 ของแต่งเกียรติยศ {name_color, badges[], frame} (null = ไม่มี · แคชต่อคน)
+            'cosmetics' => app(\App\Services\Gifts\CosmeticService::class)->forUser((int) $rider->user_id),
         ];
     }
 

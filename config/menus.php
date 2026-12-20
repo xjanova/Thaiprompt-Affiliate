@@ -250,6 +250,8 @@ return [
                 ['label' => 'ไลฟ์สดขายของ', 'route' => 'admin.live.index', 'icon' => 'fas fa-video', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-red-500 to-orange-500', 'description' => 'เปิด/ปิดระบบ · Cloudflare Stream · ค่าบริการส่งต่อ · ไลฟ์ที่กำลังออกอากาศ'],
                 // 🎁 (2026-12-19) ทิปไรเดอร์/ร้าน + ของขวัญไลฟ์สด — ค่าธรรมเนียม เพดาน แคตตาล็อกสติ๊กเกอร์ สมุดบัญชี
                 ['label' => 'ทิป & สติ๊กเกอร์ของขวัญ', 'route' => 'admin.gifts.index', 'icon' => 'fas fa-gift', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-pink-500 to-amber-500', 'description' => 'ค่าธรรมเนียม · เพดานต่อครั้ง/ต่อวัน · แคตตาล็อกสติ๊กเกอร์ · ประวัติการส่ง'],
+                // 🏅 (2026-12-20) ของแต่งเกียรติยศ — สีชื่อ/ป้าย/กรอบรูป ที่ซื้อมอบให้คนอื่น · ใครมีอะไร · เพิกถอน
+                ['label' => 'ของแต่งเกียรติยศ', 'route' => 'admin.gifts.cosmetics.index', 'icon' => 'fas fa-crown', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-amber-500 to-pink-500', 'description' => 'สีชื่อ · ป้ายข้างชื่อ · กรอบรูป · ราคา/วันใช้งาน · เพิกถอน'],
                 ['label' => 'หมวดหมู่', 'route' => 'admin.ecommerce.categories.index', 'icon' => 'fas fa-tags'],
                 ['label' => 'รีวิวสินค้า', 'route' => 'admin.ecommerce.reviews.index', 'icon' => 'fas fa-star'],
                 // 🏪 (2026-09-25) GAP-12: ร้านค้า vendor / คำขอเปิดร้าน / ร้านแนะนำ / ตั้งค่าหน้าร้าน (เดิมเข้าได้แค่พิมพ์ URL)
@@ -981,6 +983,16 @@ return [
             'icon' => '🔔',
             'route' => 'user.notifications.index',
             'order' => 3.5,
+            'permissions' => [],
+        ],
+
+        // 🏅 (2026-12-20) ตู้ของแต่งเกียรติยศ — สีชื่อ/ป้าย/กรอบรูปที่คนอื่นมอบให้ เลือกสวมเอง
+        [
+            'id' => 'gift-wardrobe',
+            'label' => 'ตู้ของขวัญ / ของแต่ง',
+            'icon' => '🏅',
+            'route' => 'gifts.wardrobe',
+            'order' => 3.6,
             'permissions' => [],
         ],
 

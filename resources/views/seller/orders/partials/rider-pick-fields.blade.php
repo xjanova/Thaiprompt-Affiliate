@@ -18,6 +18,7 @@
     // 💛 ลูกค้าล็อกไรเดอร์คนโปรดไว้และเขาว่างอยู่ → ร้านเลือกเองไม่ได้ (ซ่อนตัวเลือก ส่ง nearby = ระบบส่งให้คนที่ลูกค้าล็อกก่อน)
     $customerLock = app(\App\Services\Rider\CustomerRiderLockService::class)->presentFor($order, 'store');
 @endphp
+<x-gifts.cosmetic-assets />{{-- 🏅 สีชื่อ/ป้ายเกียรติยศของไรเดอร์ --}}
 
 @include('seller.orders.partials.rider-customer-lock-banner', ['lock' => $customerLock])
 
@@ -74,7 +75,7 @@
                     </template>
                     <div class="min-w-0 flex-1">
                         <div class="flex items-center gap-1 font-bold">
-                            <span class="truncate" x-text="r.display_name"></span>
+                            <x-gifts.alpine-name name="r.display_name" cosmetics="r.cosmetics" />
                             <span x-show="r.verified" title="ยืนยันตัวตนแล้ว">✅</span>
                             <span x-show="r.is_favorite" title="ไรเดอร์คนโปรด">💛</span>
                         </div>

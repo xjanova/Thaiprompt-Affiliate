@@ -451,6 +451,12 @@ Route::middleware('auth')->prefix('gifts')->name('gifts.')->controller(\App\Http
     Route::post('/send', 'send')->middleware('throttle:30,1,web-gifts-send')->name('send');
     Route::get('/received', 'received')->middleware('throttle:60,1,web-gifts-read')->name('received');
     Route::get('/sent', 'sent')->middleware('throttle:60,1,web-gifts-read')->name('sent');
+    // 🏅 ตู้ของแต่งเกียรติยศ + 🔐 ตั้ง PIN ครั้งแรก (2026-12-20)
+    Route::get('/wardrobe', 'wardrobePage')->name('wardrobe');
+    Route::get('/cosmetics', 'cosmetics')->middleware('throttle:60,1,web-gifts-read')->name('cosmetics');
+    Route::post('/cosmetics/{cosmetic}/equip', 'equip')->whereNumber('cosmetic')->middleware('throttle:30,1,web-gifts-equip')->name('cosmetics.equip');
+    Route::post('/cosmetics/{cosmetic}/unequip', 'unequip')->whereNumber('cosmetic')->middleware('throttle:30,1,web-gifts-equip')->name('cosmetics.unequip');
+    Route::post('/pin', 'setPin')->middleware('throttle:5,1,web-gifts-pin')->name('pin');
 });
 
 // Cart Routes (Authenticated)

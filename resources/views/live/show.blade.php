@@ -36,6 +36,7 @@
 
 @section('content')
 <x-theme-v4.shop-kit />
+<x-gifts.cosmetic-assets />{{-- 🏅 สีชื่อ/ป้าย/กรอบเกียรติยศ (ต้องอยู่นอก template ของรายการคอมเมนต์) --}}
 <x-theme-v4.public-header active="shop" :search="false" />
 
 <main class="flex-1 pb-12" x-data="liveRoom(@js($liveConfig))" x-cloak>
@@ -93,9 +94,12 @@
                             @if(! empty($detail['session']['store']))
                                 <a href="{{ route('store.show', $detail['session']['store']['slug']) }}" class="mt-1.5 inline-flex items-center gap-2 text-sm font-semibold text-[var(--deep1)] hover:underline">
                                     @if(! empty($detail['session']['store']['logo']))
-                                        <img src="{{ $detail['session']['store']['logo'] }}" alt="" class="h-6 w-6 rounded-full object-cover">
+                                        {{-- 🏅 กรอบรูป/สีชื่อ/ป้ายเกียรติยศของผู้ไลฟ์ --}}
+                                        <x-gifts.avatar-frame :cosmetics="$detail['host']['cosmetics'] ?? null">
+                                            <img src="{{ $detail['session']['store']['logo'] }}" alt="" class="h-6 w-6 rounded-full object-cover">
+                                        </x-gifts.avatar-frame>
                                     @endif
-                                    {{ $detail['session']['store']['name'] }}
+                                    <x-gifts.decorated-name :name="$detail['session']['store']['name']" :cosmetics="$detail['host']['cosmetics'] ?? null" />
                                 </a>
                             @endif
                         </div>
@@ -183,7 +187,8 @@
                     <template x-for="c in comments" :key="c.id">
                         <div class="text-sm leading-snug"
                              :class="c.gift ? 'rounded-xl bg-gradient-to-r from-rose-50 to-amber-50 dark:from-rose-500/10 dark:to-amber-500/10 px-2 py-1.5 ring-1 ring-rose-200/60' : ''">
-                            <span class="font-bold" :class="c.is_seller ? 'text-rose-600' : 'text-[var(--deep1)]'" x-text="c.name"></span>
+                            {{-- 🏅 สีชื่อ + ป้ายเกียรติยศของคนคอมเมนต์ --}}
+                            <span :class="c.is_seller ? 'text-rose-600' : 'text-[var(--deep1)]'"><x-gifts.alpine-name name="c.name" cosmetics="c.cosmetics" class="font-bold" /></span>
                             <span x-show="c.is_seller" class="rounded bg-rose-100 px-1 text-[10px] font-bold text-rose-600">ร้าน</span>
                             {{-- 🎁 บรรทัดของขวัญ (body ถูกสร้างที่เซิร์ฟเวอร์ "🐋 ส่งปลาวาฬ x2 · ข้อความ") --}}
                             <span x-show="c.gift" class="rounded bg-amber-100 px-1 text-[10px] font-bold text-amber-700">ของขวัญ</span>

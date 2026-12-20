@@ -1666,6 +1666,11 @@ Route::prefix('gifts')->name('gifts.')->controller(\App\Http\Controllers\Admin\G
     Route::post('/items', 'storeItem')->name('items.store');
     Route::put('/items/{item}', 'updateItem')->whereNumber('item')->name('items.update');
     Route::delete('/items/{item}', 'destroyItem')->whereNumber('item')->name('items.destroy');
+    // 🏅 ของแต่งเกียรติยศ (2026-12-20) — แคตตาล็อก · ใครมีอะไร · เพิกถอน (ลบ/ปิดขายใช้ items.destroy เดิม)
+    Route::get('/cosmetics', 'cosmetics')->name('cosmetics.index');
+    Route::post('/cosmetics', 'storeCosmetic')->name('cosmetics.store');
+    Route::put('/cosmetics/{item}', 'updateCosmetic')->whereNumber('item')->name('cosmetics.update');
+    Route::post('/cosmetics/owned/{cosmetic}/revoke', 'revokeCosmetic')->whereNumber('cosmetic')->name('cosmetics.revoke');
 });
 
 // =====================================================

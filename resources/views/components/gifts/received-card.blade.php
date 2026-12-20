@@ -34,7 +34,7 @@
             <div class="min-w-0 flex-1">
                 <div class="text-sm text-gray-800 dark:text-gray-200 truncate">
                     {{ \Illuminate\Support\Str::limit($gift->sender?->name ?? 'ลูกค้า', 24) }}
-                    ส่ง{{ $gift->gift_snapshot['name_th'] ?? 'ทิป' }}{{ $gift->quantity > 1 ? ' x'.$gift->quantity : '' }}
+                    {{ in_array($gift->gift_snapshot['kind'] ?? null, \App\Models\GiftItem::COSMETIC_KINDS, true) ? 'มอบ' : 'ส่ง' }}{{ $gift->gift_snapshot['name_th'] ?? 'ทิป' }}{{ $gift->quantity > 1 ? ' x'.$gift->quantity : '' }}
                 </div>
                 @if($gift->message)
                     <div class="text-xs italic text-gray-500 dark:text-gray-400 truncate">“{{ $gift->message }}”</div>
@@ -48,5 +48,10 @@
     @empty
         <p class="text-sm text-gray-500 dark:text-gray-400 py-2">ยังไม่มีทิปหรือของขวัญ — ลูกค้าส่งให้ได้จากหน้าออเดอร์{{ $giftRole === 'host' ? 'และห้องไลฟ์' : '' }}</p>
     @endforelse
+
+    {{-- 🏅 ของแต่งเกียรติยศที่ได้รับ → เลือกสวมที่ตู้ของแต่ง --}}
+    <a href="{{ route('gifts.wardrobe') }}" class="mt-3 inline-flex min-h-[44px] items-center gap-1.5 text-sm font-bold text-amber-700 hover:underline dark:text-amber-300">
+        🏅 ตู้ของขวัญ / ของแต่ง →
+    </a>
 </div>
 @endauth

@@ -1,14 +1,18 @@
 /**
  * ทิป + สติ๊กเกอร์ของขวัญ — ให้ไรเดอร์ / ร้าน / คนไลฟ์ (Sanctum · /api/v1/gifts/*)
  *
- * - GET  /gifts/catalog                         → สติ๊กเกอร์ทั้งหมด + ขั้นต่ำทิป + เพดาน + ค่าธรรมเนียม + ยอดกระเป๋า
+ * - GET  /gifts/catalog                         → สติ๊กเกอร์ + 🏅 ของแต่ง + ขั้นต่ำทิป + เพดาน + ค่าธรรมเนียม + ยอดกระเป๋า + 🔐 สถานะ PIN
  * - GET  /gifts/targets?context_type=&context_id= → คนที่ผู้ใช้ให้ทิปได้ในออเดอร์/งาน/ไลฟ์นี้ (ว่าง = ไม่แสดงอะไร)
- * - POST /gifts/send                            → ตัดเงินกระเป๋า ส่งของขวัญ/ทิป (201) — ต้องส่ง idempotency_key
+ * - POST /gifts/send                            → ตัดเงินกระเป๋า ส่งของขวัญ/ทิป/ของแต่ง (201) — ต้องส่ง idempotency_key (+ pin ถ้าต้องใส่)
  * - GET  /gifts/received?page=                  → ของขวัญที่ได้รับ (amount = ยอดที่ได้จริงหลังหักค่าธรรมเนียม)
  * - GET  /gifts/sent?page=                      → ของขวัญที่ส่งไป (amount = ยอดที่จ่ายไป)
+ * - GET  /gifts/cosmetics                       → 🏅 ตู้ของแต่งของฉัน (ของที่คนอื่นมอบให้) + ที่สวมอยู่
+ * - POST /gifts/cosmetics/{id}/equip|unequip    → สวม/ถอด (คืนตู้ทั้งหมดใหม่)
  *
  * error code: GIFTS_DISABLED, NOT_ELIGIBLE, INSUFFICIENT_BALANCE, LIMIT_EXCEEDED, VALIDATION_ERROR,
  *             TOO_FAST (429), WALLET_INACTIVE — ใช้ข้อความไทยจาก server เป็นหลัก (ข้อความสำรองอยู่ด้านล่าง)
+ *             🏅 SELF_PURCHASE (ซื้อของแต่งให้ตัวเอง) · COSMETIC_EXPIRED · NOT_FOUND
+ *             🔐 PIN_NOT_SET · PIN_REQUIRED · INVALID_PIN (data.attempts_remaining) · WALLET_LOCKED (data.locked_until)
  */
 
 import { apiGet, apiPost, num, type ApiResult } from './client';
@@ -41,14 +45,90 @@ export interface GiftItem extends GiftRef {
   price_thb: number;
 }
 
+// ---------- 🏅 ของแต่งเกียรติยศ ----------
+
+export type CosmeticKind = 'name_color' | 'badge' | 'frame';
+
+/** เอฟเฟกต์ที่แอปรู้จัก (ค่าอื่น = ไม่ขยับ) */
+export type CosmeticEffect = 'shimmer' | 'glow' | 'pulse' | 'spin' | 'bounce' | 'none';
+
+/** ของแต่ง 1 ชิ้นในแคตตาล็อก (ซื้อมอบให้คนอื่นเท่านั้น) */
+export interface CosmeticCatalogItem {
+  id: number;
+  code: string;
+  kind: CosmeticKind;
+  kind_label: string;
+  name_th: string;
+  emoji: string;
+  /** #RRGGBB 1–6 สี (สีเดียว = สีพื้น · หลายสี = ไล่สี) */
+  colors: string[];
+  effect: CosmeticEffect;
+  /** null = ถาวร */
+  duration_days: number | null;
+  price_thb: number;
+  tier: GiftTier;
+}
+
+/** ของแต่งที่สวมอยู่ (แสดงข้างชื่อ/รูปของคนอื่นได้) */
+export interface CosmeticRef {
+  id: number;
+  code: string;
+  kind: CosmeticKind;
+  name_th: string;
+  emoji: string;
+  colors: string[];
+  effect: CosmeticEffect;
+  /** ชื่อสั้นของผู้มอบ */
+  given_by: string;
+  /** ISO · null = ถาวร */
+  expires_at: string | null;
+}
+
+/** ของแต่งของผู้ใช้ 1 คนที่มากับคอมเมนต์ไลฟ์ / การ์ดไรเดอร์ / หัวร้าน (null = ไม่ได้สวมอะไร) */
+export interface UserCosmetics {
+  name_color: CosmeticRef | null;
+  badges: CosmeticRef[];
+  frame: CosmeticRef | null;
+}
+
+/** ของในตู้ของฉัน */
+export interface OwnedCosmetic extends CosmeticRef {
+  kind_label: string;
+  given_at: string | null;
+  permanent: boolean;
+  expired: boolean;
+  revoked: boolean;
+  usable: boolean;
+  equipped: boolean;
+}
+
+export interface CosmeticInventory {
+  items: OwnedCosmetic[];
+  equipped: UserCosmetics | null;
+  limits: { max_badges: number };
+}
+
+/** 🔐 ต้องใส่ PIN กระเป๋าเงินก่อนส่งไหม (server ตัดสินอีกชั้นเสมอ) */
+export interface GiftPinStatus {
+  required: boolean;
+  /** ต้องใส่ PIN เมื่อยอด "เกิน" ค่านี้ (0 = ทุกการส่ง) */
+  min_amount: number;
+  has_pin: boolean;
+  wallet_locked: boolean;
+}
+
 export interface GiftCatalog {
   items: GiftItem[];
+  /** 🏅 ของแต่งเกียรติยศ (ว่าง = ไม่แสดงแท็บ) */
+  cosmetics: CosmeticCatalogItem[];
   tip: { min: number; max_per_send: number };
   limits: { max_quantity: number; max_message_length: number };
-  fee: { sticker_percent: number; tip_percent: number };
+  /** cosmetic_recipient_percent = % ที่ผู้รับได้จากราคาของแต่ง (ที่เหลือเป็นของแพลตฟอร์ม) */
+  fee: { sticker_percent: number; tip_percent: number; cosmetic_recipient_percent: number };
   /** null = server ไม่บอก (เช่น กระเป๋ายังไม่เปิด) */
   wallet_balance: number | null;
   enabled: boolean;
+  pin: GiftPinStatus;
 }
 
 export interface GiftTarget {
@@ -62,6 +142,8 @@ export interface GiftSend {
   id: number;
   kind: 'gift' | 'tip';
   gift: GiftRef | null;
+  /** 🏅 ของแต่ง (null = สติ๊กเกอร์/ทิป) */
+  cosmetic_kind: CosmeticKind | null;
   quantity: number;
   amount_total: number;
   recipient_amount: number | null;
@@ -86,19 +168,23 @@ export interface SendGiftPayload {
   recipient_user_id?: number;
   context_type: GiftContextType;
   context_id: number;
-  /** ไม่ส่ง = ทิปเงินเปล่า */
+  /** ไม่ส่ง = ทิปเงินเปล่า (ของแต่งใช้ gift_code เหมือนสติ๊กเกอร์ จำนวน 1 เสมอ) */
   gift_code?: string;
   quantity?: number;
   tip_amount?: number;
   message?: string;
   /** 8–64 ตัว [A-Za-z0-9_-] — สร้างครั้งเดียวต่อการกดยืนยัน แล้วใช้ซ้ำตอนลองใหม่รอบเดียวกัน */
   idempotency_key: string;
+  /** 🔐 PIN กระเป๋าเงิน 6 หลัก (เมื่อ catalog.pin บอกว่าต้องใส่) — ห้ามเก็บไว้ในแอป */
+  pin?: string;
 }
 
 /** ของขวัญในคอมเมนต์ไลฟ์ (มากับ poll ของไลฟ์) */
 export interface LiveCommentGift extends GiftRef {
   quantity: number;
   amount_total: number;
+  /** 🏅 ของแต่งเกียรติยศ (null = สติ๊กเกอร์/ทิป) */
+  cosmetic_kind: CosmeticKind | null;
 }
 
 // =====================================================
@@ -112,6 +198,13 @@ export const GIFT_ERROR_MESSAGES: Record<string, string> = {
   LIMIT_EXCEEDED: 'ส่งเกินยอดที่กำหนดแล้ว ลองจำนวนน้อยลงนะ',
   TOO_FAST: 'ส่งถี่เกินไป รอสักครู่แล้วลองใหม่นะ',
   WALLET_INACTIVE: 'กระเป๋าเงินยังไม่พร้อมใช้งาน',
+  SELF_PURCHASE: 'ของแต่งเกียรติยศซื้อให้ตัวเองไม่ได้ ต้องให้คนอื่นมอบให้เท่านั้น',
+  COSMETIC_EXPIRED: 'ของแต่งชิ้นนี้หมดอายุแล้ว',
+  NOT_FOUND: 'ไม่พบของแต่งชิ้นนี้ในตู้ของคุณ',
+  PIN_NOT_SET: 'ตั้ง PIN กระเป๋าเงินก่อนส่งของขวัญนะ',
+  PIN_REQUIRED: 'ใส่ PIN กระเป๋าเงินเพื่อยืนยันการส่งนะ',
+  INVALID_PIN: 'PIN ไม่ถูกต้อง',
+  WALLET_LOCKED: 'กระเป๋าเงินถูกล็อกชั่วคราว ลองใหม่ภายหลังนะ',
 };
 
 /**
@@ -134,6 +227,15 @@ const arr = (v: unknown): any[] => (Array.isArray(v) ? v : []);
 const TIERS: GiftTier[] = ['small', 'medium', 'large', 'legendary'];
 const tierOf = (v: unknown): GiftTier => (TIERS.includes(v as GiftTier) ? (v as GiftTier) : 'small');
 const ROLES: GiftRecipientRole[] = ['rider', 'store', 'host'];
+const COSMETIC_KINDS: CosmeticKind[] = ['name_color', 'badge', 'frame'];
+const EFFECTS: CosmeticEffect[] = ['shimmer', 'glow', 'pulse', 'spin', 'bounce', 'none'];
+const kindOf = (v: unknown): CosmeticKind | null => (COSMETIC_KINDS.includes(v as CosmeticKind) ? (v as CosmeticKind) : null);
+const effectOf = (v: unknown): CosmeticEffect => (EFFECTS.includes(v as CosmeticEffect) ? (v as CosmeticEffect) : 'none');
+/** สีจาก server ผ่านการตรวจแล้ว — กรองซ้ำอีกชั้น รับเฉพาะ #RRGGBB (กันค่าแปลกเข้าสไตล์) */
+const colorsOf = (v: unknown): string[] =>
+  arr(v)
+    .filter((c): c is string => typeof c === 'string' && /^#[0-9A-Fa-f]{6}$/.test(c))
+    .slice(0, 6);
 
 const normalizeGiftRef = (raw: any): GiftRef => ({
   code: typeof raw?.code === 'string' ? raw.code : '',
@@ -149,10 +251,106 @@ const normalizeGiftItem = (raw: any): GiftItem => ({
   price_thb: num(raw?.price_thb),
 });
 
+const normalizeCosmeticCatalogItem = (raw: any): CosmeticCatalogItem | null => {
+  const kind = kindOf(raw?.kind);
+  const code = typeof raw?.code === 'string' ? raw.code : '';
+  if (!kind || !code) return null;
+  return {
+    id: num(raw?.id),
+    code,
+    kind,
+    kind_label: typeof raw?.kind_label === 'string' && raw.kind_label ? raw.kind_label : 'ของแต่ง',
+    name_th: typeof raw?.name_th === 'string' && raw.name_th ? raw.name_th : 'ของแต่ง',
+    emoji: typeof raw?.emoji === 'string' && raw.emoji ? raw.emoji : '✨',
+    colors: colorsOf(raw?.colors),
+    effect: effectOf(raw?.effect),
+    duration_days: raw?.duration_days === null || raw?.duration_days === undefined ? null : Math.max(1, Math.floor(num(raw.duration_days, 1))),
+    price_thb: num(raw?.price_thb),
+    tier: tierOf(raw?.tier),
+  };
+};
+
+const normalizeCosmeticRef = (raw: any): CosmeticRef | null => {
+  const kind = kindOf(raw?.kind);
+  if (!raw || typeof raw !== 'object' || !kind) return null;
+  return {
+    id: num(raw?.id),
+    code: typeof raw?.code === 'string' ? raw.code : '',
+    kind,
+    name_th: typeof raw?.name_th === 'string' && raw.name_th ? raw.name_th : 'ของแต่ง',
+    emoji: typeof raw?.emoji === 'string' && raw.emoji ? raw.emoji : '✨',
+    colors: colorsOf(raw?.colors),
+    effect: effectOf(raw?.effect),
+    given_by: typeof raw?.given_by === 'string' && raw.given_by ? raw.given_by : 'ผู้ใช้',
+    expires_at: str(raw?.expires_at),
+  };
+};
+
+/** ยังไม่หมดอายุ (เช็กฝั่งแอปอีกชั้น — payload ที่ค้างในจอนานๆ ไม่โชว์ของหมดอายุ) */
+const alive = (c: CosmeticRef | null): c is CosmeticRef => {
+  if (!c) return false;
+  if (!c.expires_at) return true;
+  const t = Date.parse(c.expires_at);
+  return Number.isNaN(t) || t > Date.now();
+};
+
+/**
+ * ของแต่งที่สวมอยู่ของผู้ใช้ 1 คน (คีย์ `cosmetics` ของ payload คอมเมนต์ไลฟ์ / การ์ดไรเดอร์ / หัวร้าน)
+ * @returns null = ไม่ได้สวมอะไร (แสดงชื่อ/รูปแบบเดิม)
+ */
+export const normalizeUserCosmetics = (raw: any): UserCosmetics | null => {
+  if (!raw || typeof raw !== 'object') return null;
+  const nameColor = normalizeCosmeticRef(raw.name_color);
+  const frame = normalizeCosmeticRef(raw.frame);
+  const out: UserCosmetics = {
+    name_color: nameColor?.kind === 'name_color' && alive(nameColor) ? nameColor : null,
+    badges: arr(raw.badges)
+      .map(normalizeCosmeticRef)
+      .filter((b): b is CosmeticRef => b?.kind === 'badge' && alive(b))
+      .slice(0, 5),
+    frame: frame?.kind === 'frame' && alive(frame) ? frame : null,
+  };
+  return out.name_color || out.badges.length || out.frame ? out : null;
+};
+
+const normalizeOwnedCosmetic = (raw: any): OwnedCosmetic | null => {
+  const base = normalizeCosmeticRef(raw);
+  if (!base) return null;
+  return {
+    ...base,
+    kind_label: typeof raw?.kind_label === 'string' && raw.kind_label ? raw.kind_label : 'ของแต่ง',
+    given_at: str(raw?.given_at),
+    permanent: raw?.permanent === true,
+    expired: raw?.expired === true,
+    revoked: raw?.revoked === true,
+    usable: raw?.usable === true,
+    equipped: raw?.equipped === true,
+  };
+};
+
+const normalizeInventory = (raw: any): CosmeticInventory => ({
+  items: arr(raw?.items)
+    .map(normalizeOwnedCosmetic)
+    .filter((c): c is OwnedCosmetic => c !== null),
+  equipped: normalizeUserCosmetics(raw?.equipped),
+  limits: { max_badges: Math.max(1, Math.floor(num(raw?.limits?.max_badges, 2))) },
+});
+
+const normalizePinStatus = (raw: any): GiftPinStatus => ({
+  // server รุ่นเก่าไม่มีคีย์นี้ = ไม่ต้องใส่ PIN
+  required: raw?.required === true,
+  min_amount: Math.max(0, num(raw?.min_amount)),
+  has_pin: raw?.has_pin === true,
+  wallet_locked: raw?.wallet_locked === true,
+});
+
 export const normalizeGiftCatalog = (raw: any): GiftCatalog => ({
   items: arr(raw?.items)
     .map(normalizeGiftItem)
     .filter((g) => g.code !== '' && g.price_thb > 0),
+  cosmetics: arr(raw?.cosmetics)
+    .map(normalizeCosmeticCatalogItem)
+    .filter((c): c is CosmeticCatalogItem => c !== null && c.price_thb > 0),
   tip: {
     min: Math.max(1, num(raw?.tip?.min, 10)),
     max_per_send: Math.max(1, num(raw?.tip?.max_per_send, 5000)),
@@ -164,9 +362,11 @@ export const normalizeGiftCatalog = (raw: any): GiftCatalog => ({
   fee: {
     sticker_percent: Math.max(0, num(raw?.fee?.sticker_percent)),
     tip_percent: Math.max(0, num(raw?.fee?.tip_percent)),
+    cosmetic_recipient_percent: Math.max(0, Math.min(100, num(raw?.fee?.cosmetic_recipient_percent))),
   },
   wallet_balance: numOrNull(raw?.wallet_balance),
   enabled: raw?.enabled !== false,
+  pin: normalizePinStatus(raw?.pin),
 });
 
 const normalizeTarget = (raw: any): GiftTarget | null => {
@@ -184,6 +384,7 @@ export const normalizeGiftSend = (raw: any): GiftSend => ({
   id: num(raw?.id),
   kind: raw?.kind === 'tip' ? 'tip' : 'gift',
   gift: raw?.gift && typeof raw.gift === 'object' ? normalizeGiftRef(raw.gift) : null,
+  cosmetic_kind: kindOf(raw?.cosmetic_kind ?? raw?.gift?.kind),
   quantity: Math.max(1, Math.floor(num(raw?.quantity, 1))),
   amount_total: num(raw?.amount_total),
   recipient_amount: numOrNull(raw?.recipient_amount),
@@ -204,6 +405,7 @@ export const normalizeLiveCommentGift = (raw: any): LiveCommentGift | null =>
         ...normalizeGiftRef(raw),
         quantity: Math.max(1, Math.floor(num(raw?.quantity, 1))),
         amount_total: num(raw?.amount_total),
+        cosmetic_kind: kindOf(raw?.cosmetic_kind),
       }
     : null;
 
@@ -243,9 +445,25 @@ export const newGiftIdempotencyKey = (): string => {
 export const recipientRoleLabel = (role: string): string =>
   role === 'rider' ? 'ไรเดอร์' : role === 'store' ? 'ร้านค้า' : role === 'host' ? 'คนไลฟ์' : 'ผู้รับ';
 
-/** ข้อความสั้นอธิบายรายการส่ง เช่น "🐋 ปลาวาฬ x2" / "💰 ทิป" */
+/** ข้อความสั้นอธิบายรายการส่ง เช่น "🐋 ปลาวาฬ x2" / "💰 ทิป" / "👑 มงกุฎทอง" (ของแต่งไม่มีจำนวน) */
 export const describeGiftSend = (g: GiftSend): string =>
-  g.kind === 'tip' || !g.gift ? '💰 ทิป' : `${g.gift.emoji} ${g.gift.name_th}${g.quantity > 1 ? ` x${g.quantity}` : ''}`;
+  g.kind === 'tip' || !g.gift
+    ? '💰 ทิป'
+    : `${g.gift.emoji} ${g.gift.name_th}${!g.cosmetic_kind && g.quantity > 1 ? ` x${g.quantity}` : ''}`;
+
+/** "ใช้ได้ 30 วัน" / "ถาวร" */
+export const cosmeticDurationText = (days: number | null): string => (days ? `ใช้ได้ ${days} วัน` : 'ถาวร');
+
+/** ป้ายชนิดของแต่งภาษาไทย */
+export const cosmeticKindLabel = (kind: CosmeticKind): string =>
+  kind === 'name_color' ? 'สีชื่อ' : kind === 'badge' ? 'ป้ายข้างชื่อ' : 'กรอบรูป';
+
+/**
+ * 🔐 ยอดนี้ต้องใส่ PIN ไหม (ตรงกับ GiftSettings::pinNeededFor — ยอด "เกิน" min_amount)
+ * เทียบเป็นสตางค์ กันทศนิยมลอย
+ */
+export const giftPinNeeded = (pin: GiftPinStatus | null | undefined, total: number): boolean =>
+  !!pin && pin.required && Math.round(total * 100) > Math.round(pin.min_amount * 100);
 
 // =====================================================
 // API
@@ -256,6 +474,8 @@ const TARGETS_FAIL = 'โหลดข้อมูลผู้รับทิป�
 const SEND_FAIL = 'ส่งของขวัญไม่สำเร็จ ลองใหม่อีกครั้งนะ';
 const RECEIVED_FAIL = 'โหลดของขวัญที่ได้รับไม่สำเร็จ';
 const SENT_FAIL = 'โหลดของขวัญที่ส่งไปไม่สำเร็จ';
+const WARDROBE_FAIL = 'โหลดตู้ของแต่งไม่สำเร็จ ลองใหม่อีกครั้งนะ';
+const EQUIP_FAIL = 'เปลี่ยนของแต่งไม่สำเร็จ ลองใหม่อีกครั้งนะ';
 
 /** GET /gifts/catalog */
 export const getGiftCatalog = async (): Promise<ApiResult<GiftCatalog>> =>
@@ -291,6 +511,7 @@ export const sendGift = async (
   }
   const message = payload.message?.trim();
   if (message) body.message = message.slice(0, 140);
+  if (payload.pin) body.pin = payload.pin;
 
   return mapOk(
     await apiPost<any>('/gifts/send', body, { fallbackMessage: SEND_FAIL }),
@@ -306,3 +527,15 @@ export const getReceivedGifts = async (page: number = 1): Promise<ApiResult<Gift
 /** GET /gifts/sent — ของขวัญ/ทิปที่ส่งไป */
 export const getSentGifts = async (page: number = 1): Promise<ApiResult<GiftHistory>> =>
   mapOk(await apiGet<any>('/gifts/sent', { page }, { fallbackMessage: SENT_FAIL }), SENT_FAIL, normalizeHistory);
+
+/** GET /gifts/cosmetics — 🏅 ตู้ของแต่งของฉัน */
+export const getCosmeticInventory = async (): Promise<ApiResult<CosmeticInventory>> =>
+  mapOk(await apiGet<any>('/gifts/cosmetics', undefined, { fallbackMessage: WARDROBE_FAIL }), WARDROBE_FAIL, normalizeInventory);
+
+/** POST /gifts/cosmetics/{id}/equip — สวม (สีชื่อ/กรอบ = แทนชิ้นเดิม · ป้ายเต็มแล้ว = LIMIT_EXCEEDED) */
+export const equipCosmetic = async (id: number): Promise<ApiResult<CosmeticInventory>> =>
+  mapOk(await apiPost<any>(`/gifts/cosmetics/${Math.floor(id)}/equip`, {}, { fallbackMessage: EQUIP_FAIL }), EQUIP_FAIL, normalizeInventory);
+
+/** POST /gifts/cosmetics/{id}/unequip — ถอด */
+export const unequipCosmetic = async (id: number): Promise<ApiResult<CosmeticInventory>> =>
+  mapOk(await apiPost<any>(`/gifts/cosmetics/${Math.floor(id)}/unequip`, {}, { fallbackMessage: EQUIP_FAIL }), EQUIP_FAIL, normalizeInventory);

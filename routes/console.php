@@ -1039,6 +1039,14 @@ Schedule::command('moderation:lift-expired-bans')
     ->name('moderation-lift-expired-bans')
     ->runInBackground();
 
+// 🏅 (2026-12-20) ของแต่งเกียรติยศหมดอายุ → ถอดออก + ล้างแคช (การแสดงผลกรองของหมดอายุเองอยู่แล้ว รันซ้ำได้)
+Schedule::command('gifts:expire-cosmetics --limit=500')
+    ->everyTenMinutes()
+    ->withoutOverlapping(10)
+    ->onOneServer()
+    ->name('gifts-expire-cosmetics')
+    ->runInBackground();
+
 // 🔧 งานช่าง/บริการ (2026-11-21): งานที่จ่ายแล้วแต่ยังไม่มีช่างรับ → หาช่างใหม่ (ข้ามคนที่ปฏิเสธ),
 //    ตัดช่างที่เงียบเกินเวลา, หาไม่ได้เกิน --give-up นาที/ใกล้เวลานัด → ยกเลิก + คืนเงินอัตโนมัติ
 //    ถ้าไม่ตั้งเวลาไว้ เงินลูกค้าจะค้างในงานที่ไม่มีใครรับ (รันซ้ำได้ ไม่คืนเงินซ้ำ)

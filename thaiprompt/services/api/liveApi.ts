@@ -13,7 +13,7 @@
  */
 
 import { apiGet, apiPost, num, type ApiResult } from './client';
-import { normalizeLiveCommentGift, type LiveCommentGift } from './giftsApi';
+import { normalizeLiveCommentGift, normalizeUserCosmetics, type LiveCommentGift, type UserCosmetics } from './giftsApi';
 
 /** สถานะไลฟ์จาก server */
 export type LiveStatus = 'scheduled' | 'live' | 'ended' | 'cancelled' | string;
@@ -98,6 +98,8 @@ export interface LiveComment {
   created_at: string | null;
   /** คอมเมนต์นี้คือการส่งของขวัญ (null = คอมเมนต์ธรรมดา) */
   gift: LiveCommentGift | null;
+  /** 🏅 ของแต่งเกียรติยศที่ผู้คอมเมนต์สวมอยู่ (null = ไม่มี) */
+  cosmetics: UserCosmetics | null;
 }
 
 export interface LiveDetail {
@@ -105,6 +107,8 @@ export interface LiveDetail {
   state: LiveState;
   comments: LiveComment[];
   viewer: { is_host: boolean; notify_live: boolean };
+  /** 🏅 ผู้ไลฟ์ + ของแต่งเกียรติยศ (server รุ่นเก่าไม่มี = null) */
+  host: { user_id: number | null; cosmetics: UserCosmetics | null };
 }
 
 export interface LiveLists {
@@ -189,6 +193,7 @@ export const normalizeLiveComment = (raw: any): LiveComment => ({
   is_seller: raw?.is_seller === true,
   created_at: str(raw?.created_at),
   gift: normalizeLiveCommentGift(raw?.gift),
+  cosmetics: normalizeUserCosmetics(raw?.cosmetics),
 });
 
 const mapOk = <T, R>(res: ApiResult<T>, fn: (data: T) => R): ApiResult<R> =>
@@ -213,6 +218,7 @@ export const getLiveDetail = async (id: number): Promise<ApiResult<LiveDetail>> 
     state: normalizeLiveState(d?.state),
     comments: arr(d?.comments).map(normalizeLiveComment),
     viewer: { is_host: d?.viewer?.is_host === true, notify_live: d?.viewer?.notify_live === true },
+    host: { user_id: numOrNull(d?.host?.user_id), cosmetics: normalizeUserCosmetics(d?.host?.cosmetics) },
   }));
 
 /** GET /live/{id}/state — ถามซ้ำระหว่างดู (after = id คอมเมนต์ล่าสุดที่มีแล้ว) */
