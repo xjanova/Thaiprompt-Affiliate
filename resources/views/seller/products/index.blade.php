@@ -90,6 +90,9 @@
                                                 <span class="tp-num">{{ $product->sku }}</span>
                                                 @if($product->brand) · {{ $product->brand }} @endif
                                             </div>
+                                            @if($product->hasVariantOptions())
+                                                <span class="sv4-pill" style="{{ SellerUi::pill(SellerUi::INFO) }} margin-top:4px;">มีตัวเลือก {{ collect($product->variant_options)->pluck('name')->implode(' / ') }}</span>
+                                            @endif
                                             @if($product->is_blocked)
                                                 <span class="sv4-pill" style="{{ SellerUi::pill(SellerUi::BAD) }} margin-top:4px;">⛔ ถูกระงับโดยแอดมิน</span>
                                             @endif

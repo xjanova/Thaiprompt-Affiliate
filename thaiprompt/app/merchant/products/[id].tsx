@@ -7,7 +7,8 @@
  * - รูป: เพิ่มใหม่ = เลือกในเครื่องแล้วส่งพร้อมฟอร์ม · แก้ไข = อัปโหลด/ตั้งรูปหลัก/เรียง/ลบทันที
  * - เงินที่ร้านได้รับ: คำนวณจาก PricingEngine ชุดเดียวกับตอนแบ่งเงินจริง (หน่วง 600ms หลังพิมพ์ราคา)
  * - GP/VAT แสดงอย่างเดียว (ผู้ขายตั้ง GP เองไม่ได้) · PV/เงินคืนลูกค้า เป็นฟีเจอร์บนเว็บ (คงค่าเดิม)
- * - สินค้าถูกระงับ / มีตัวเลือกย่อย → อ่านอย่างเดียว + ปุ่มแก้บนเว็บ (ไม่แตะตัวเลือกย่อยเด็ดขาด)
+ * - ตัวเลือกสินค้า (สี/ขนาด): ตั้งได้ในแอปแล้ว (ProductOptionsEditor → variants_json) · สต็อกรวม = ผลรวมแบบที่เปิดขาย
+ * - สินค้าถูกระงับ / ตัวเลือกแบบเก่าที่นำเข้ามา → อ่านอย่างเดียว + ปุ่มแก้บนเว็บ
  * - ออกจากหน้าโดยยังไม่บันทึก / ระหว่างอัปโหลด → ถามก่อน (ออก = ยกเลิกการอัปโหลด)
  * - สร้างสินค้าส่ง Idempotency-Key เดิมตลอดอายุฟอร์ม → เน็ตหลุดแล้วกดใหม่ไม่ได้สินค้าซ้อน
  *
@@ -49,9 +50,16 @@ import {
   FormCard,
   FormSkeleton,
   ProductImageStrip,
+  ProductOptionsEditor,
   SellerGateNotice,
   ToggleRow,
   choosePhotoSource,
+  emptyOptions,
+  optionsFromApi,
+  optionsToJson,
+  optionsTotalStock,
+  validateOptions,
+  type OptionsState,
   formatInputNumber,
   isGateFailure,
   parseInteger,
@@ -248,6 +256,10 @@ export default function SellerProductEditorScreen() {
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [baseline, setBaseline] = useState(serialize(EMPTY_FORM));
   const [errors, setErrors] = useState<Errors>({});
+  /** ตัวเลือกสินค้า (สี/ขนาด) */
+  const [opts, setOpts] = useState<OptionsState>(emptyOptions());
+  const [optsBaseline, setOptsBaseline] = useState(JSON.stringify(emptyOptions()));
+  const [optsError, setOptsError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -296,6 +308,10 @@ export default function SellerProductEditorScreen() {
     const next = formFromProduct(p);
     setForm(next);
     setBaseline(serialize(next));
+    const nextOpts = optionsFromApi(p.options);
+    setOpts(nextOpts);
+    setOptsBaseline(JSON.stringify(nextOpts));
+    setOptsError(null);
     setErrors({});
     setSaveError(null);
   };
@@ -341,7 +357,9 @@ export default function SellerProductEditorScreen() {
   }, [load]);
 
   const readOnly = !!product?.read_only;
-  const dirty = !readOnly && (serialize(form) !== baseline || (isCreate && localImages.length > 0));
+  const dirty =
+    !readOnly && (serialize(form) !== baseline || JSON.stringify(opts) !== optsBaseline || (isCreate && localImages.length > 0));
+  const optsTotal = optionsTotalStock(opts);
 
   // ---------- ออกจากหน้าโดยยังไม่บันทึก / ระหว่างอัปโหลด → ถามก่อน ----------
   usePreventRemove((dirty || saving || imageBusy) && !exiting && !leavingRef.current, ({ data }) => {
@@ -534,7 +552,14 @@ export default function SellerProductEditorScreen() {
 
   const save = async () => {
     if (savingRef.current || readOnly) return;
-    const found = validate(form, meta, stripImages.length, isCreate);
+    const found = validate(opts.enabled ? { ...form, stock_quantity: String(optsTotal) } : form, meta, stripImages.length, isCreate);
+    const optsProblem = validateOptions(opts, meta?.limits.max_price ?? 10_000_000);
+    setOptsError(optsProblem);
+    if (optsProblem && Object.keys(found).length === 0) {
+      setSaveError(optsProblem);
+      resultHaptic('error');
+      return;
+    }
     if (Object.keys(found).length > 0) {
       setErrors(found);
       setSaveError('ตรวจข้อมูลที่ขึ้นสีแดงอีกครั้งนะ');
@@ -543,7 +568,11 @@ export default function SellerProductEditorScreen() {
       return;
     }
 
-    const input = toInput(form);
+    // มีตัวเลือก = สต็อกสินค้าหลักคือผลรวมของแบบที่เปิดขาย (server คำนวณซ้ำ)
+    const input: SellerProductInput = {
+      ...toInput(opts.enabled ? { ...form, stock_quantity: String(optsTotal) } : form),
+      variants_json: optionsToJson(opts),
+    };
     savingRef.current = true;
     setSaving(true);
     setSaveError(null);
@@ -950,12 +979,16 @@ export default function SellerProductEditorScreen() {
           <Field
             label="จำนวนในสต็อก"
             required
-            value={form.stock_quantity}
+            value={opts.enabled ? String(optsTotal) : form.stock_quantity}
             onChangeText={(v) => setText('stock_quantity', v.replace(/[^0-9]/g, '').slice(0, 7))}
             error={errors.stock_quantity}
             keyboardType="number-pad"
-            editable={!readOnly}
-            hint="ใส่ 0 = สินค้าหมด ลูกค้าจะสั่งไม่ได้จนกว่าจะเติม"
+            editable={!readOnly && !opts.enabled}
+            hint={
+              opts.enabled
+                ? 'สินค้านี้มีตัวเลือก สต็อกรวมคำนวณจากแบบที่เปิดขายด้านล่าง'
+                : 'ใส่ 0 = สินค้าหมด ลูกค้าจะสั่งไม่ได้จนกว่าจะเติม'
+            }
           />
           </TourTarget>
           <TourTarget id="shop.product-app.track">
@@ -969,6 +1002,22 @@ export default function SellerProductEditorScreen() {
           />
           </TourTarget>
         </FormCard>
+
+        {/* ---------- ตัวเลือกสินค้า (สี/ขนาด) ---------- */}
+        <TourTarget id="shop.product-app.options">
+        <FormCard icon="list" title="ตัวเลือกสินค้า" subtitle="เช่น สี หรือ ขนาด แต่ละแบบมีราคาและสต็อกของตัวเอง">
+          <ProductOptionsEditor
+            value={opts}
+            onChange={(next) => {
+              setOpts(next);
+              setOptsError(null);
+            }}
+            defaultPrice={form.price}
+            disabled={readOnly}
+            error={optsError}
+          />
+        </FormCard>
+        </TourTarget>
 
         {/* ---------- การจัดส่ง ---------- */}
         <TourTarget id="shop.product-app.shipping">

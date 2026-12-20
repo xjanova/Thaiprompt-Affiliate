@@ -150,6 +150,9 @@ class SellerProductService
             'shipping_fee_additional' => 'nullable|numeric|min:0|max:'.ProductController::MAX_SHIPPING_FEE,
             'shipping_weight_kg' => 'nullable|numeric|min:0|max:99999',
             'free_shipping_min_amount' => 'nullable|numeric|min:0|max:'.self::MAX_PRICE,
+            // 🎨 ตัวเลือกสินค้า (สี/ขนาด) เป็น JSON — ตรวจละเอียดใน ProductVariantService::parsePayload
+            //    ไม่ส่งคีย์ = ไม่แตะตัวเลือกเดิม (แอปรุ่นเก่า)
+            'variants_json' => 'nullable|string|max:200000',
         ];
 
         if ($product === null) {
@@ -274,9 +277,11 @@ class SellerProductService
      */
     public function listQuery(User $seller, string $filter, ?string $search): Builder
     {
+        // แถวตัวเลือก (สี/ขนาด) อยู่ใต้สินค้าหลัก ไม่แสดงเป็นสินค้าแยก
         $query = Product::query()
             ->with(['category:id,name', 'images'])
-            ->where('seller_id', $seller->id);
+            ->where('seller_id', $seller->id)
+            ->whereNull('parent_product_id');
 
         if ($search !== null && trim($search) !== '') {
             // escape ตัว wildcard ของ LIKE — คำค้นเป็นข้อความธรรมดาเสมอ
@@ -300,7 +305,7 @@ class SellerProductService
     {
         $counts = [];
         foreach (self::FILTERS as $filter) {
-            $query = Product::query()->where('seller_id', $seller->id);
+            $query = Product::query()->where('seller_id', $seller->id)->whereNull('parent_product_id');
             $this->applyFilter($query, $filter);
             $counts[$filter] = (int) $query->count();
         }
@@ -543,12 +548,12 @@ class SellerProductService
      *
      * @throws \Throwable บันทึกไม่สำเร็จ (ลบไฟล์ที่อัปโหลดไปแล้วให้ก่อนโยนต่อ)
      */
-    public function create(User $seller, array $data, ?UploadedFile $mainImage, array $gallery): Product
+    public function create(User $seller, array $data, ?UploadedFile $mainImage, array $gallery, ?array $variants = null): Product
     {
         $uploaded = [];
 
         try {
-            return DB::transaction(function () use ($seller, $data, $mainImage, $gallery, &$uploaded) {
+            return DB::transaction(function () use ($seller, $data, $mainImage, $gallery, $variants, &$uploaded) {
                 // ไม่มีรูปหลักแต่มีรูปเพิ่มเติม → ใช้รูปแรกเป็นรูปหลัก
                 if (! $mainImage && count($gallery) > 0) {
                     $mainImage = array_shift($gallery);
@@ -615,6 +620,11 @@ class SellerProductService
                 $this->syncDisplayedGpRate($product);
                 $this->syncOnlinePrice($product);
 
+                // ตัวเลือกสินค้า: สร้างแถวตัวเลือก + สต็อกรวม/ราคาต่ำสุดของสินค้าหลัก
+                if ($variants !== null && $variants['enabled']) {
+                    app(ProductVariantService::class)->sync($product, $variants);
+                }
+
                 return $product;
             });
         } catch (\Throwable $e) {
@@ -640,9 +650,9 @@ class SellerProductService
      *
      * @throws ShopException สต็อกเปลี่ยนไประหว่างแก้ไข (STOCK_CHANGED)
      */
-    public function update(Product $product, array $data): Product
+    public function update(Product $product, array $data, ?array $variants = null): Product
     {
-        return DB::transaction(function () use ($product, $data) {
+        return DB::transaction(function () use ($product, $data, $variants) {
             $locked = Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
             $name = trim((string) $data['name']);
             $stock = (int) $data['stock_quantity'];
@@ -655,7 +665,10 @@ class SellerProductService
                 'stock_status' => $stock > 0 ? 'in_stock' : 'out_of_stock',
             ];
 
-            if ($expected !== null) {
+            // มีตัวเลือก = สต็อกสินค้าหลักคือผลรวมของตัวเลือก (คำนวณใหม่หลังบันทึก)
+            if (($variants['enabled'] ?? $locked->hasVariantOptions()) === true) {
+                $stockFields = [];
+            } elseif ($expected !== null) {
                 if ($stock === $expected) {
                     $stockFields = [];
                 } elseif ($current !== $expected) {
@@ -703,6 +716,15 @@ class SellerProductService
 
             $this->syncDisplayedGpRate($locked);
             $this->syncOnlinePrice($locked);
+
+            // ตัวเลือกสินค้า: บันทึกตาราง หรือส่งค่าใหม่ของสินค้าหลักไปทุกตัวเลือก
+            $variantService = app(ProductVariantService::class);
+            if ($variants !== null) {
+                $variantService->sync($locked->refresh(), $variants);
+            } elseif ($locked->hasVariantOptions()) {
+                $variantService->propagate($locked);
+                $variantService->refreshParent($locked);
+            }
 
             return $locked;
         });
@@ -761,6 +783,8 @@ class SellerProductService
      */
     public function delete(Product $product): void
     {
+        // ลบสินค้าหลัก = ลบตัวเลือก (สี/ขนาด) ทั้งหมดด้วย (กู้คืนได้ ออเดอร์เก่ายังอ้างอิงได้)
+        app(ProductVariantService::class)->deleteChildren($product);
         $product->delete();
     }
 
@@ -948,7 +972,9 @@ class SellerProductService
             ];
         }
 
-        if ($product->has_variants || $product->parent_product_id) {
+        // แถวตัวเลือก (สี/ขนาด) แก้ที่สินค้าหลัก · สินค้าหลักที่มีตัวเลือกแก้ในแอปได้แล้ว (2026-12-20)
+        // has_variants แบบเก่าที่ไม่มีตารางตัวเลือก (ข้อมูลนำเข้า) ยังให้แก้บนเว็บ
+        if ($product->parent_product_id || ($product->has_variants && ! $product->hasVariantOptions())) {
             return [
                 'code' => 'VARIANTS_WEB_ONLY',
                 'message' => 'สินค้านี้มีตัวเลือกย่อย (สี/ขนาด) แก้ไขได้บนเว็บไซต์เท่านั้น',
@@ -1041,6 +1067,8 @@ class SellerProductService
             'images' => $images,
             'web_edit_path' => '/seller/products/'.$product->id.'/edit',
             'created_at' => $product->created_at?->toIso8601String(),
+            // 🎨 ตัวเลือกสินค้า (สี/ขนาด) สำหรับตัวแก้ไขในแอป — ส่งกลับมาเป็น variants_json รูปเดียวกัน
+            'options' => app(ProductVariantService::class)->editorState($product),
         ];
     }
 

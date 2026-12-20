@@ -210,10 +210,13 @@
                         </div>
                         @error('sku')<div class="sv4-err">{{ $message }}</div>@enderror
                     </div>
-                    <div data-tour="shop.product.stock">
+                    <div data-tour="shop.product.stock" x-data="{ vOn: {{ ($variantEditor['enabled'] ?? false) ? 'true' : 'false' }}, vTotal: 0 }"
+                         @variants-changed.window="vOn = $event.detail.enabled; vTotal = $event.detail.total">
                         <label for="stock_quantity" class="sv4-label">จำนวนในสต็อก <span class="req">*</span></label>
                         <input type="number" name="stock_quantity" id="stock_quantity" required min="0" step="1" inputmode="numeric" class="tp-input tp-num"
-                               value="{{ old('stock_quantity', $isEdit ? $product->stock_quantity : 0) }}">
+                               value="{{ old('stock_quantity', $isEdit ? $product->stock_quantity : 0) }}"
+                               :readonly="vOn" x-effect="if (vOn) $el.value = vTotal">
+                        <div class="sv4-hint" x-show="vOn" x-cloak>สินค้านี้มีตัวเลือก สต็อกรวมคำนวณจากตารางตัวเลือกด้านล่าง</div>
                         @error('stock_quantity')<div class="sv4-err">{{ $message }}</div>@enderror
                     </div>
                 </div>
@@ -228,6 +231,85 @@
                         <span class="sv4-hint" style="display:block; margin-top:1px;">ระบบตัดสต็อกเมื่อขาย และหยุดรับออเดอร์เมื่อสินค้าหมด</span>
                     </span>
                 </label>
+            </div>
+
+            {{-- 3.5) ตัวเลือกสินค้า (สี / ขนาด) — แต่ละแบบมีราคา สต็อก SKU ของตัวเอง (ProductVariantService) --}}
+            <div class="tp-card" style="padding:20px;" data-tour="shop.product.variants"
+                 x-data="productVariantsV4(@js(old('variants_json') ? json_decode(old('variants_json'), true) : ($variantEditor ?? ['enabled' => false, 'options' => [], 'rows' => []])))">
+                <input type="hidden" name="variants_json" :value="json">
+                <label class="sv4-row" style="cursor:pointer;" data-tour="shop.product.variants-toggle">
+                    <span style="min-width:0;">
+                        <span class="sv4-h2">🎨 ตัวเลือกสินค้า</span>
+                        <span class="sv4-sub" style="display:block;">เช่น สี หรือ ขนาด ลูกค้าเลือกก่อนกดซื้อ แต่ละแบบตั้งราคาและสต็อกแยกได้</span>
+                    </span>
+                    <span class="sv4-switch">
+                        <input type="checkbox" x-model="enabled" @change="toggle()" aria-label="ใช้ตัวเลือกสินค้า">
+                        <span></span>
+                    </span>
+                </label>
+                @error('variants')<div class="sv4-err" style="margin-top:10px;">{{ $message }}</div>@enderror
+
+                <div x-show="enabled" x-cloak style="margin-top:14px; display:flex; flex-direction:column; gap:14px;">
+                    <template x-for="(group, gi) in options" :key="gi">
+                        <div class="sv4-well" data-tour="shop.product.variant-group">
+                            <div class="sv4-row" style="gap:8px;">
+                                <input type="text" class="tp-input" maxlength="30" x-model="group.name" @input="emit()"
+                                       :placeholder="gi === 0 ? 'ชื่อกลุ่ม เช่น สี' : 'ชื่อกลุ่ม เช่น ขนาด'" aria-label="ชื่อกลุ่มตัวเลือก">
+                                <button type="button" class="tp-btn tp-btn-sm" @click="removeGroup(gi)">ลบกลุ่ม</button>
+                            </div>
+                            <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:10px;">
+                                <template x-for="(value, vi) in group.values" :key="vi">
+                                    <span class="tp-pill" style="padding:6px 10px; color:var(--ink); background:var(--surf); box-shadow:var(--raise);">
+                                        <span x-text="value"></span>
+                                        <button type="button" @click="removeValue(gi, vi)" style="border:0; background:none; cursor:pointer; color:var(--ink2); padding:0 0 0 4px;" :aria-label="'ลบ ' + value">✕</button>
+                                    </span>
+                                </template>
+                            </div>
+                            <div style="display:flex; gap:8px; margin-top:10px;">
+                                <input type="text" class="tp-input" maxlength="40" x-model="drafts[gi]" @keydown.enter.prevent="addValue(gi)"
+                                       placeholder="พิมพ์ตัวเลือก แล้วกดเพิ่ม เช่น แดง" aria-label="ตัวเลือกใหม่" data-tour="shop.product.variant-value">
+                                <button type="button" class="tp-btn" @click="addValue(gi)">เพิ่ม</button>
+                            </div>
+                        </div>
+                    </template>
+
+                    <button type="button" class="tp-btn tp-btn-sm" style="align-self:flex-start;" x-show="options.length < 2" @click="addGroup()" data-tour="shop.product.variant-add-group">+ เพิ่มกลุ่มตัวเลือก</button>
+
+                    <div x-show="rows.length > 0" data-tour="shop.product.variant-table">
+                        <div class="sv4-row" style="flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                            <span style="font-weight:800; font-size:13px;">ราคาและสต็อกของแต่ละแบบ (<span x-text="rows.length"></span> แบบ)</span>
+                            <span style="display:flex; gap:6px; flex-wrap:wrap;">
+                                <button type="button" class="tp-btn tp-btn-sm" @click="fillPrice()">ใช้ราคาขายกับทุกแบบ</button>
+                            </span>
+                        </div>
+                        <div style="overflow-x:auto;">
+                            <table style="width:100%; border-collapse:collapse; font-size:13px; min-width:520px;">
+                                <thead>
+                                    <tr style="text-align:left; color:var(--ink2);">
+                                        <th style="padding:6px 8px;">ตัวเลือก</th>
+                                        <th style="padding:6px 8px; width:120px;">ราคา (บาท)</th>
+                                        <th style="padding:6px 8px; width:100px;">สต็อก</th>
+                                        <th style="padding:6px 8px; width:150px;">SKU</th>
+                                        <th style="padding:6px 8px; width:70px;">ขาย</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template x-for="row in rows" :key="row.key">
+                                        <tr :style="row.active ? '' : 'opacity:.55;'">
+                                            <td style="padding:6px 8px; font-weight:700;" x-text="row.values.join(' / ')"></td>
+                                            <td style="padding:6px 8px;"><input type="number" step="0.01" inputmode="decimal" class="tp-input tp-num" x-model="row.price" @input="emit()" :aria-label="'ราคา ' + row.values.join(' / ')"></td>
+                                            <td style="padding:6px 8px;"><input type="number" step="1" inputmode="numeric" class="tp-input tp-num" x-model="row.stock" @input="emit()" :aria-label="'สต็อก ' + row.values.join(' / ')"></td>
+                                            <td style="padding:6px 8px;"><input type="text" maxlength="100" class="tp-input tp-num" x-model="row.sku" @input="emit()" placeholder="อัตโนมัติ" :aria-label="'SKU ' + row.values.join(' / ')"></td>
+                                            <td style="padding:6px 8px;"><input type="checkbox" x-model="row.active" @change="emit()" :aria-label="'เปิดขาย ' + row.values.join(' / ')"></td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="sv4-hint">ปิดช่อง "ขาย" เพื่อหยุดขายแบบนั้นชั่วคราว ราคาบนการ์ดสินค้าจะแสดงราคาต่ำสุดของแบบที่เปิดขาย</div>
+                    </div>
+                    <div class="sv4-err" x-show="tooMany" x-cloak>ตัวเลือกรวมกันได้ไม่เกิน 100 แบบ</div>
+                </div>
             </div>
 
             {{-- 4) การจัดส่ง (ร้านกำหนดเอง) — ราคาหน้าร้านรวมค่าส่งดูได้สดที่แผงด้านขวา --}}
@@ -525,6 +607,119 @@
 /**
  * ฟอร์มสินค้า V4: คำนวณรายได้สดผ่าน API ของระบบ (debounce ~300ms), พรีวิวรูป, สร้าง SKU, เลือกรูปเดิมที่จะลบ
  */
+/**
+ * ตัวแก้ไขตัวเลือกสินค้า (ไม่เกิน 2 กลุ่ม · ไม่เกิน 100 แบบ) — ส่งทั้งหมดเป็น JSON ในช่อง variants_json
+ */
+function productVariantsV4(cfg) {
+    cfg = cfg || {};
+    const keyOf = (values) => JSON.stringify(values.map((v) => String(v).trim().toLowerCase()));
+    const known = {};
+    (cfg.rows || []).forEach((r) => { if (Array.isArray(r.values)) known[keyOf(r.values)] = r; });
+
+    return {
+        enabled: !!cfg.enabled,
+        options: (cfg.options || []).map((g) => ({ name: g.name || '', values: Array.isArray(g.values) ? g.values.slice() : [] })),
+        drafts: [],
+        rows: [],
+        known: known,
+        tooMany: false,
+
+        init() {
+            if (this.enabled && this.options.length === 0) this.options.push({ name: '', values: [] });
+            this.rebuild();
+            this.$nextTick(() => this.emit());
+        },
+
+        toggle() {
+            if (this.enabled && this.options.length === 0) this.options.push({ name: '', values: [] });
+            this.changed();
+        },
+
+        get json() {
+            if (!this.enabled) return JSON.stringify({ enabled: false });
+            return JSON.stringify({
+                enabled: true,
+                options: this.options,
+                rows: this.rows.map((r) => ({ values: r.values, price: r.price, stock: r.stock, orig_stock: r.orig_stock, sku: r.sku, active: r.active })),
+            });
+        },
+
+        defaultPrice() {
+            const p = parseFloat(this.price);
+            return isFinite(p) && p > 0 ? String(p) : '';
+        },
+
+        addGroup() {
+            if (this.options.length >= 2) return;
+            this.options.push({ name: '', values: [] });
+            this.changed();
+        },
+        removeGroup(gi) {
+            this.options.splice(gi, 1);
+            this.drafts.splice(gi, 1);
+            this.changed();
+        },
+        addValue(gi) {
+            const raw = String(this.drafts[gi] || '').trim();
+            if (!raw) return;
+            const group = this.options[gi];
+            raw.split(',').map((v) => v.trim()).filter(Boolean).forEach((v) => {
+                if (group.values.length >= 20) return;
+                if (!group.values.some((x) => x.toLowerCase() === v.toLowerCase())) group.values.push(v.slice(0, 40));
+            });
+            this.drafts[gi] = '';
+            this.changed();
+        },
+        removeValue(gi, vi) {
+            this.options[gi].values.splice(vi, 1);
+            this.changed();
+        },
+        fillPrice() {
+            const p = this.defaultPrice();
+            if (!p) return;
+            this.rows.forEach((r) => { r.price = p; });
+            this.emit();
+        },
+
+        /** สร้างตารางทุกแบบใหม่ คงค่าที่กรอกไว้ของแบบเดิม */
+        rebuild() {
+            this.rows.forEach((r) => { this.known[r.key] = r; });
+            const groups = this.options.filter((g) => g.values.length > 0);
+            let combos = groups.length ? [[]] : [];
+            groups.forEach((g) => {
+                const next = [];
+                combos.forEach((prefix) => g.values.forEach((v) => next.push(prefix.concat([v]))));
+                combos = next;
+            });
+            this.tooMany = combos.length > 100;
+            this.rows = combos.slice(0, 100).map((values) => {
+                const key = keyOf(values);
+                const old = this.known[key] || {};
+                return {
+                    key: key,
+                    values: values,
+                    price: old.price !== undefined && old.price !== '' ? String(old.price) : this.defaultPrice(),
+                    stock: old.stock !== undefined ? old.stock : 0,
+                    orig_stock: old.orig_stock !== undefined ? old.orig_stock : null,
+                    sku: old.sku || '',
+                    active: old.active !== undefined ? !!old.active : true,
+                };
+            });
+        },
+
+        changed() {
+            this.rebuild();
+            this.emit();
+        },
+
+        /** แจ้งช่องสต็อกรวมของสินค้า */
+        emit() {
+            const total = this.rows.filter((r) => r.active).reduce((sum, r) => sum + Math.max(0, parseInt(r.stock, 10) || 0), 0);
+            window.dispatchEvent(new CustomEvent('variants-changed', { detail: { enabled: this.enabled, total: total } }));
+        },
+    };
+}
+
 function productFormV4(cfg) {
     return {
         price: cfg.price || '',

@@ -15,11 +15,12 @@
  * - ซื้อเลย: ใส่ตะกร้าแล้วไปหน้าชำระเงิน ไม่ลบของเดิมในตะกร้าโดยไม่ถาม
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Pressable,
   Share,
   StatusBar,
   StyleSheet,
@@ -103,6 +104,8 @@ export default function ProductDetailScreen() {
   const [error, setError] = useState<{ message: string; notFound: boolean } | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [imageIndex, setImageIndex] = useState(0);
+  /** ตัวเลือกที่ลูกค้าเลือกในแต่ละกลุ่ม (null = ยังไม่เลือก) */
+  const [pick, setPick] = useState<(string | null)[]>([]);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -130,6 +133,7 @@ export default function ProductDetailScreen() {
         reviews: Array.isArray(result.data.reviews) ? result.data.reviews : [],
       });
       setQuantity(1);
+      setPick([]);
     } else if (!result.success) {
       setError({ message: result.message, notFound: result.status === 404 });
     }
@@ -144,10 +148,65 @@ export default function ProductDetailScreen() {
   const images = product
     ? (product.images && product.images.length > 0 ? product.images : product.image ? [product.image] : [])
     : [];
-  const hasDiscount = !!product?.original_price && product.original_price > product.price;
-  const maxQty = Math.max(1, Math.min(99, product?.stock ?? 99));
-  const blockReason = product?.purchase_block_reason || (!product?.in_stock ? 'สินค้าหมดชั่วคราว' : null);
-  const canBuy = !!product && !product.is_affiliate && product.can_add_to_cart && !blockReason;
+  // ---------- ตัวเลือกสินค้า (สี/ขนาด) ----------
+  const options = product?.options && product.options.groups.length > 0 ? product.options : null;
+  const variant = useMemo(() => {
+    if (!options) return null;
+    if (options.groups.some((_, gi) => !pick[gi])) return null;
+    return options.variants.find((v) => v.values.every((x, i) => x === pick[i])) ?? null;
+  }, [options, pick]);
+  /** ตัวเลือกนี้ยังเลือกได้ไหม (มีแบบที่ซื้อได้ ตรงกับกลุ่มอื่นที่เลือกไว้) */
+  const optionAvailable = (gi: number, value: string) =>
+    !!options &&
+    options.variants.some(
+      (v) => v.buyable && v.values[gi] === value && v.values.every((x, i) => i === gi || !pick[i] || x === pick[i])
+    );
+  const choose = (gi: number, value: string) => {
+    const next = options ? options.groups.map((_, i) => pick[i] ?? null) : [];
+    next[gi] = next[gi] === value ? null : value;
+    setPick(next);
+  };
+  const optionPrices = options
+    ? (options.variants.some((v) => v.buyable) ? options.variants.filter((v) => v.buyable) : options.variants).map((v) => v.price)
+    : [];
+  const priceFrom = optionPrices.length > 0 ? Math.min(...optionPrices) : product?.price ?? 0;
+  const priceTo = optionPrices.length > 0 ? Math.max(...optionPrices) : priceFrom;
+  const unitPrice = variant ? variant.price : options ? priceFrom : product?.price ?? 0;
+  const missingGroups = options ? options.groups.filter((_, gi) => !pick[gi]).map((g) => g.name) : [];
+
+  const hasDiscount = !options && !!product?.original_price && product.original_price > product.price;
+  const maxQty = options
+    ? Math.max(1, Math.min(99, variant?.stock ?? 99))
+    : Math.max(1, Math.min(99, product?.stock ?? 99));
+  const blockReason = options
+    ? options.block_reason || (!options.variants.some((v) => v.buyable) ? 'สินค้าหมดชั่วคราว' : null)
+    : product?.purchase_block_reason || (!product?.in_stock ? 'สินค้าหมดชั่วคราว' : null);
+  const canBuy = options
+    ? !!product && !product.is_affiliate && !blockReason
+    : !!product && !product.is_affiliate && product.can_add_to_cart && !blockReason;
+
+  // เปลี่ยนตัวเลือก → จำนวนไม่เกินสต็อกของแบบนั้น
+  useEffect(() => {
+    setQuantity((q) => Math.min(q, maxQty));
+  }, [maxQty]);
+
+  /**
+   * id ที่ใส่ตะกร้า: สินค้าที่มีตัวเลือก = id ของแบบที่เลือก
+   * ยังเลือกไม่ครบ / แบบนั้นซื้อไม่ได้ → บอกลูกค้า แล้วคืน null
+   */
+  const resolveBuyId = (): number | null => {
+    if (!product) return null;
+    if (!options) return product.id;
+    if (!variant) {
+      Alert.alert('เลือกตัวเลือกก่อน', `กรุณาเลือก ${missingGroups.join(' และ ')} ก่อนสั่งซื้อ`);
+      return null;
+    }
+    if (!variant.buyable) {
+      Alert.alert('สั่งซื้อไม่ได้', variant.reason || 'ตัวเลือกนี้สั่งซื้อไม่ได้ในขณะนี้');
+      return null;
+    }
+    return variant.id;
+  };
 
   // ---------- หัวลอยบนรูป: เลื่อนพ้นรูปแล้วพื้นน้ำเงิน + ชื่อสินค้าค่อยๆ ปรากฏ (หน้าตาเท่านั้น) ----------
   // จำกัดความสูงบนแท็บเล็ต ไม่ให้รูปกินทั้งจอ
@@ -190,12 +249,14 @@ export default function ProductDetailScreen() {
 
   const handleAddToCart = async () => {
     // กันกดซ้ำ: server "บวกจำนวนเพิ่ม" ทุกครั้งที่ใส่ตะกร้า (ShopCartService) — แตะรัว/แตะพร้อม "ซื้อเลย" = ของเกิน
-    if (!product || !requireLogin() || buyingRef.current) return;
+    if (!product || buyingRef.current) return;
+    const buyId = resolveBuyId();
+    if (buyId === null || !requireLogin()) return;
     buyingRef.current = true;
-    const name = product.name;
+    const name = variant ? `${product.name} (${variant.label})` : product.name;
     const qty = quantity;
     try {
-      const result = await addToCart(product.id, qty);
+      const result = await addToCart(buyId, qty);
       if (!mountedRef.current) return;
       if (!result.success) {
         showAddError('ใส่ตะกร้าไม่สำเร็จ', result);
@@ -253,8 +314,10 @@ export default function ProductDetailScreen() {
    * - มีอยู่แล้วคนละจำนวน → ถามก่อนว่าจะสั่งกี่ชิ้น (ไม่บวกเพิ่มเงียบๆ)
    */
   const handleBuyNow = async () => {
-    if (!product || !requireLogin() || buyingRef.current) return;
-    const productId = product.id;
+    if (!product || buyingRef.current) return;
+    const buyId = resolveBuyId();
+    if (buyId === null || !requireLogin()) return;
+    const productId = buyId;
 
     buyingRef.current = true;
     let current: Awaited<ReturnType<typeof refreshCart>>;
@@ -464,7 +527,13 @@ export default function ProductDetailScreen() {
 
             <TourTarget id="order.product.price">
               <View style={styles.priceRow}>
-                <PriceText amount={product.price} size="xl" tone="gold" />
+                <PriceText amount={unitPrice} size="xl" tone="gold" />
+                {options && !variant && priceTo > priceFrom && (
+                  <>
+                    <Text style={[typography.bodySm, { color: colors.textMuted }]}>ถึง</Text>
+                    <PriceText amount={priceTo} size="md" tone="gold" />
+                  </>
+                )}
                 {hasDiscount && <PriceText amount={product.original_price} size="sm" tone="muted" strike bold={false} />}
               </View>
               {/* 🪙 ราคาเหรียญ TPIX ตามราคาจริงจาก DEX (ไม่มีข้อมูล = ไม่แสดง) */}
@@ -490,7 +559,70 @@ export default function ProductDetailScreen() {
             </View>
             </TourTarget>
 
-            {canBuy && product.stock !== null && product.stock !== undefined && (
+            {options && canBuy && (
+              <TourTarget id="order.product.options">
+                <View style={styles.options}>
+                  {options.groups.map((group, gi) => (
+                    <View key={`${group.name}-${gi}`} style={styles.optionGroup}>
+                      <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>
+                        {group.name}
+                        {pick[gi] ? <Text style={[typography.bodySm, { color: colors.textMuted }]}>{`: ${pick[gi]}`}</Text> : null}
+                      </Text>
+                      <View style={styles.optionChips} accessibilityRole="radiogroup" accessibilityLabel={group.name}>
+                        {group.values.map((value) => {
+                          const selected = pick[gi] === value;
+                          const available = optionAvailable(gi, value);
+                          return (
+                            <Pressable
+                              key={value}
+                              onPress={() => choose(gi, value)}
+                              accessibilityRole="radio"
+                              accessibilityState={{ selected }}
+                              accessibilityLabel={available ? value : `${value} หมดหรือปิดขาย`}
+                              style={[
+                                styles.optionChip,
+                                {
+                                  backgroundColor: selected ? colors.gold : colors.surface,
+                                  borderColor: selected ? colors.goldDeep : colors.border,
+                                  opacity: available || selected ? 1 : 0.45,
+                                },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  typography.bodySm,
+                                  styles.bold,
+                                  {
+                                    color: selected ? colors.textStrong : colors.text,
+                                    textDecorationLine: available ? 'none' : 'line-through',
+                                  },
+                                ]}
+                              >
+                                {value}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  ))}
+                  {variant && !variant.buyable && (
+                    <NoticeBanner tone="danger" text={variant.reason || 'ตัวเลือกนี้สั่งซื้อไม่ได้ในขณะนี้'} />
+                  )}
+                </View>
+              </TourTarget>
+            )}
+
+            {options && canBuy && variant?.buyable && variant.stock !== null && (
+              <MetaItem
+                icon="package"
+                text={variant.stock <= 5 ? `เหลือเพียง ${variant.stock} ชิ้น` : `มีสินค้า ${variant.stock} ชิ้น`}
+                color={variant.stock <= 5 ? colors.warning : colors.textMuted}
+                style={styles.stock}
+              />
+            )}
+
+            {!options && canBuy && product.stock !== null && product.stock !== undefined && (
               <TourTarget id="order.product.stock">
                 <MetaItem
                   icon="package"
@@ -640,8 +772,8 @@ export default function ProductDetailScreen() {
           <View style={styles.qtyRow}>
             <View style={styles.flex}>
               <Text style={[typography.caption, { color: colors.textMuted }]}>ราคารวม</Text>
-              <PriceText amount={product.price * quantity} size="lg" tone="strong" />
-              <TpixPrice tpix={product.tpix} thb={product.price * quantity} quantity={quantity} size="xs" />
+              <PriceText amount={unitPrice * quantity} size="lg" tone="strong" />
+              {!options && <TpixPrice tpix={product.tpix} thb={product.price * quantity} quantity={quantity} size="xs" />}
             </View>
             <QuantityStepper value={quantity} min={1} max={maxQty} onChange={setQuantity} />
           </View>
@@ -757,6 +889,27 @@ const styles = StyleSheet.create({
   },
   stock: {
     marginTop: spacing.sm,
+  },
+  options: {
+    marginTop: spacing.md,
+    gap: spacing.md,
+  },
+  optionGroup: {
+    gap: spacing.xs,
+  },
+  optionChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  optionChip: {
+    minHeight: 40,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: 999,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   blockReason: {
     marginTop: spacing.md,
