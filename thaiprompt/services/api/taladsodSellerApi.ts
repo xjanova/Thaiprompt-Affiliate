@@ -15,6 +15,7 @@
 
 import { APP_INFO } from '@/config/appConfig';
 import type { RiderBoostOptions } from './merchantApi';
+import { normalizeCustomerLock, type CustomerRiderLock } from './riderSocialApi';
 import {
   THAI_ERROR_MESSAGES,
   apiGet,
@@ -293,6 +294,8 @@ export interface FmSellerOrder {
    * (เรียกไรเดอร์ไม่สำเร็จ / งานถูกยกเลิกก่อนรับของ) — server รุ่นเก่าไม่ส่ง = false
    */
   can_call_rider: boolean;
+  /** 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์คนโปรด (null = ไม่ได้ล็อก / server เก่า) · pick_disabled = ร้านเลือกคนอื่นไม่ได้ */
+  customer_rider_lock?: CustomerRiderLock | null;
   created_at: string | null;
   accepted_at: string | null;
   ready_at: string | null;
@@ -545,6 +548,7 @@ export const normalizeOrder = (raw: any): FmSellerOrder => ({
   rider_bonus_amount: num(raw?.rider_bonus_amount),
   delivery_subsidy_amount: num(raw?.delivery_subsidy_amount),
   can_call_rider: raw?.can_call_rider === true,
+  customer_rider_lock: normalizeCustomerLock(raw?.customer_rider_lock),
   allowed_actions: Array.isArray(raw?.allowed_actions) ? raw.allowed_actions.filter((a: unknown) => typeof a === 'string') : [],
   items: (Array.isArray(raw?.items) ? raw.items : []).map((item: any) => ({
     ...(item as FmOrderItem),
@@ -670,18 +674,26 @@ export const getFmSellerOrder = async (orderId: number): Promise<ApiResult<FmSel
 /**
  * POST /fresh-market/seller/orders/{id}/action — cancel ต้องมีเหตุผล · คืนออเดอร์ล่าสุด
  * ready / boost_rider: ส่งขนาดของ + โบนัสไรเดอร์ได้ (2026-12-16)
+ * ready / call_rider: วิธีเรียกไรเดอร์ (2026-12-20) rider_pick = nearby | rider + pick_rider_id
+ *   ลูกค้าล็อกไรเดอร์ที่ว่างอยู่ไว้แล้วและร้านเลือกคนอื่น = 409 CUSTOMER_RIDER_LOCKED
  */
 export const fmSellerOrderAction = async (
   orderId: number,
   action: FmSellerAction,
   reason?: string,
-  rider?: { package_size?: string; rider_bonus?: number }
+  rider?: { package_size?: string; rider_bonus?: number; package_weight_kg?: number; rider_pick?: 'nearby' | 'rider'; pick_rider_id?: number }
 ): Promise<ApiResult<FmSellerOrder>> => {
   const body: Record<string, unknown> = { action };
   if (action === 'cancel') body.reason = (reason || '').trim();
   if ((action === 'ready' || action === 'boost_rider') && rider) {
     if (rider.package_size) body.package_size = rider.package_size;
     if (typeof rider.rider_bonus === 'number') body.rider_bonus = rider.rider_bonus;
+    // ⚖️ น้ำหนักที่ร้านกรอก (2026-12-20) — เฉพาะตอนพร้อมส่ง
+    if (action === 'ready' && typeof rider.package_weight_kg === 'number') body.package_weight_kg = rider.package_weight_kg;
+  }
+  if ((action === 'ready' || action === 'call_rider') && rider?.rider_pick) {
+    body.rider_pick = rider.rider_pick;
+    if (rider.rider_pick === 'rider' && rider.pick_rider_id) body.pick_rider_id = rider.pick_rider_id;
   }
   const result = await withSellerMessage(apiPost<any>(`/fresh-market/seller/orders/${orderId}/action`, body));
   return result.success ? { ...result, data: normalizeOrder(result.data) } : result;

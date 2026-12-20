@@ -75,8 +75,7 @@ import {
   RiderRouteBlock,
   type RiderQuoteView,
 } from '@/components/checkout/RiderDeliveryPanel';
-import { getFavoriteRiders, DEFAULT_LOCK_MIN_HEARTS } from '@/services/api/riderSocialApi';
-import type { PersonCard } from '@/services/api/handoverApi';
+import { getRiderLockOptions, DEFAULT_LOCK_MIN_HEARTS, type LockOptionRider } from '@/services/api/riderSocialApi';
 import { isPreferredChoiceValid, usePreferredRiderStore } from '@/stores/preferredRiderStore';
 import { promptProfilePhoto } from '@/components/people/profilePhotoPrompt';
 import { guardKycRequired } from '@/services/ekyc/kycGate';
@@ -146,9 +145,10 @@ export default function TaladsodCheckoutScreen() {
   const [done, setDone] = useState(false);
 
   // ไรเดอร์คนโปรด (ล็อกเรียก)
-  const [lockable, setLockable] = useState<PersonCard[]>([]);
+  // 💛 (2026-12-20) คนโปรดที่ล็อกกับร้านนี้ได้ + สถานะว่างตอนนี้ (GET /riders/lock-options) — ล็อกได้เฉพาะคนที่ว่าง
+  const [lockable, setLockable] = useState<LockOptionRider[]>([]);
   const [favoritesLoading, setFavoritesLoading] = useState(false);
-  const [lockMinHearts, setLockMinHearts] = useState(DEFAULT_LOCK_MIN_HEARTS);
+  const [lockOfferSeconds, setLockOfferSeconds] = useState(60);
   const [preferredRiderId, setPreferredRiderId] = useState<number | null>(null);
   const favoritesLoadedRef = useRef(false);
 
@@ -286,23 +286,24 @@ export default function TaladsodCheckoutScreen() {
 
   // ---------- ไรเดอร์คนโปรด ----------
   const loadFavorites = useCallback(async () => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated || !sellerId) return;
+    favoritesLoadedRef.current = true;
     setFavoritesLoading(true);
-    const res = await getFavoriteRiders();
+    const res = await getRiderLockOptions('fresh-market', sellerId);
     if (!mountedRef.current) return;
     setFavoritesLoading(false);
-    favoritesLoadedRef.current = true;
     if (!res.success) return; // โหลดไม่ได้ = จับคู่อัตโนมัติอย่างเดียว
-    setLockMinHearts(res.data.lock_min_hearts);
-    const list = res.data.riders.filter((r) => r.can_lock);
+    setLockOfferSeconds(res.data.lock_seconds);
+    const list = res.data.riders;
     setLockable(list);
+    const free = (id: number) => list.some((r) => r.id === id && r.availability?.lockable !== false);
     const stored = usePreferredRiderStore.getState().validFor(userId);
     setPreferredRiderId((prev) => {
-      if (prev && list.some((r) => r.id === prev)) return prev;
-      if (stored && list.some((r) => r.id === stored.rider.id)) return stored.rider.id;
+      if (prev && free(prev)) return prev;
+      if (stored && free(stored.rider.id)) return stored.rider.id;
       return null;
     });
-  }, [isAuthenticated, userId, mountedRef]);
+  }, [isAuthenticated, userId, sellerId, mountedRef]);
 
   useEffect(() => {
     if (deliveryType !== 'rider' || favoritesLoadedRef.current) return;
@@ -314,10 +315,14 @@ export default function TaladsodCheckoutScreen() {
   useEffect(() => {
     // ของบัญชีนี้ + ไม่เกิน 2 ชั่วโมง (เกณฑ์เดียวกับ validFor — M5)
     if (!isPreferredChoiceValid(preferredChoice, userId)) return;
-    if (lockable.some((r) => r.id === preferredChoice.rider.id)) {
-      setPreferredRiderId(preferredChoice.rider.id);
+    const known = lockable.find((r) => r.id === preferredChoice.rider.id);
+    if (known) {
+      // อยู่ในรายการแต่ไม่ว่างตอนนี้ (ติดงาน/ออฟไลน์) → เลือกไม่ได้
+      if (known.availability?.lockable !== false) setPreferredRiderId(preferredChoice.rider.id);
     } else if (preferredChoice.rider.can_lock && favoritesLoadedRef.current) {
-      setLockable((prev) => [preferredChoice.rider, ...prev.filter((r) => r.id !== preferredChoice.rider.id)]);
+      // ไม่รู้คะแนน = ไม่แสดงบรรทัดดาว (ไม่ใส่ 0 ให้ดูเหมือนไม่มีคะแนน)
+      const extra = { ...preferredChoice.rider, is_favorite: false } as LockOptionRider;
+      setLockable((prev) => [extra, ...prev.filter((r) => r.id !== extra.id)]);
       setPreferredRiderId(preferredChoice.rider.id);
     }
   }, [preferredChoice, userId, lockable]);
@@ -771,7 +776,9 @@ export default function TaladsodCheckoutScreen() {
           selectedId={lockRiderId}
           onSelect={chooseRider}
           loading={favoritesLoading}
-          lockMinHearts={lockMinHearts}
+          lockOfferSeconds={lockOfferSeconds}
+          lockMinHearts={DEFAULT_LOCK_MIN_HEARTS}
+          onRefresh={loadFavorites}
           disabled={placing}
         />
       </>

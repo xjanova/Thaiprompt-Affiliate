@@ -127,6 +127,10 @@
     </div>
 </section>
 
+{{-- 💬📞 แชท + โทรในระบบระหว่างออเดอร์ (2026-12-20) — ไม่ใช่ผู้ร่วมห้อง/ออเดอร์ไม่มีห้อง = ไม่แสดง --}}
+@include('order-chat._widget', ['chatType' => 'shop', 'chatOrderId' => $order->id])
+
+
 {{-- ข้อความสำเร็จ/ผิดพลาด (session flash) แสดงเป็น toast จาก layouts.user-nova ที่เดียว ไม่ซ้ำในหน้า --}}
 
 <div class="nvm-split">
@@ -414,6 +418,9 @@
         @endif
 
         {{-- 🚩 คะแนน + รายงาน/บล็อก ร้านและไรเดอร์ของออเดอร์นี้ --}}
+        {{-- 💛 (2026-12-20) ไรเดอร์ที่ลูกค้าล็อกไว้ + ปุ่มไรเดอร์คนโปรดหลังส่งถึง --}}
+        <x-rider.buyer-order-card :order="$order" />
+
         <x-moderation.source-parties source-type="shop" :source-id="$order->id" />
     </aside>
 </div>

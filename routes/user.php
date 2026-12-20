@@ -778,3 +778,13 @@ Route::prefix('store-rating')->name('store-rating.')->group(function () {
 // 🎓 ห้องเรียน (2026-10-13) — อบรมผู้ขาย/ไรเดอร์/ผู้ซื้อ → ป้าย "ผ่านการอบรม" (user.classroom.*)
 // ========================================
 require __DIR__.'/user_classroom.php';
+
+// ============================================
+// 💛 (2026-12-20) ไรเดอร์คนโปรดของลูกค้า + ตัวเลือกล็อกไรเดอร์ตอนสั่ง (JSON ของหน้าเว็บ — รูปแบบเดียวกับแอป)
+// ============================================
+Route::prefix('favorite-riders')->name('favorite-riders.')->controller(\App\Http\Controllers\Rider\CustomerFavoriteRiderController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/data', 'list')->middleware('throttle:60,1,web-favorite-riders-data')->name('data');
+    Route::get('/lock-options', 'lockOptions')->middleware('throttle:60,1,web-favorite-riders-lock')->name('lock-options');
+    Route::post('/{riderId}', 'toggle')->whereNumber('riderId')->middleware('throttle:30,1,web-favorite-riders-toggle')->name('toggle');
+});

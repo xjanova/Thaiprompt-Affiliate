@@ -20,6 +20,7 @@ import { isTrustedAvatarUrl } from '@/utils/linking';
 import { clockOffsetFrom, rememberClockOffset } from '@/utils/serverClock';
 import { apiGet, apiPost, num, type ApiResult } from './client';
 import { fmImageUri } from './taladsodApi';
+import { normalizeUserCosmetics, type UserCosmetics } from './giftsApi';
 import { parseTrainingBadge, type TrainingBadge, type TrainingRole } from '@/components/badges/trainingBadge';
 
 // =====================================================
@@ -60,6 +61,8 @@ export interface PersonCard {
   verified: boolean;
   /** ตรา "ผ่านการอบรม" (ห้องเรียน) — server รุ่นเก่าไม่ส่ง/ยังไม่ผ่าน = null */
   training_badge?: TrainingBadge | null;
+  /** 🏅 ของแต่งเกียรติยศที่สวมอยู่ (สีชื่อ/ป้าย/กรอบรูป) — ไม่มี/server รุ่นเก่า = null */
+  cosmetics?: UserCosmetics | null;
 }
 
 export interface SettlementLine {
@@ -196,6 +199,7 @@ export const normalizePersonCard = (raw: any, role?: TrainingRole): PersonCard |
     can_lock: bool(raw.can_lock),
     verified: bool(raw.verified),
     training_badge: parseTrainingBadge(raw.training_badge, role),
+    cosmetics: normalizeUserCosmetics(raw.cosmetics),
   };
 };
 

@@ -129,6 +129,10 @@
             </div>
         </section>
 
+{{-- 💬📞 แชท + โทรในระบบระหว่างออเดอร์ (2026-12-20) — ไม่ใช่ผู้ร่วมห้อง/ออเดอร์ไม่มีห้อง = ไม่แสดง --}}
+@include('order-chat._widget', ['chatType' => 'fresh-market', 'chatOrderId' => $order->id])
+
+
         <div class="sf-2col" style="margin-top:16px;">
             <div class="sf-stack">
                 {{-- ════════ ติดตามไรเดอร์สด ════════ --}}
@@ -382,6 +386,9 @@
     @endif
 
     {{-- 🚩 คะแนน + รายงาน/บล็อก ร้านและไรเดอร์ของออเดอร์นี้ --}}
+    {{-- 💛 (2026-12-20) ไรเดอร์ที่ลูกค้าล็อกไว้ + ปุ่มไรเดอร์คนโปรดหลังส่งถึง --}}
+    <x-rider.buyer-order-card :order="$order" class="mt-4" />
+
     <x-moderation.source-parties source-type="fresh-market" :source-id="$order->id" class="mt-4" />
 </main>
 

@@ -1039,6 +1039,14 @@ Schedule::command('moderation:lift-expired-bans')
     ->name('moderation-lift-expired-bans')
     ->runInBackground();
 
+// 🏅 (2026-12-20) ของแต่งเกียรติยศหมดอายุ → ถอดออก + ล้างแคช (การแสดงผลกรองของหมดอายุเองอยู่แล้ว รันซ้ำได้)
+Schedule::command('gifts:expire-cosmetics --limit=500')
+    ->everyTenMinutes()
+    ->withoutOverlapping(10)
+    ->onOneServer()
+    ->name('gifts-expire-cosmetics')
+    ->runInBackground();
+
 // 🔧 งานช่าง/บริการ (2026-11-21): งานที่จ่ายแล้วแต่ยังไม่มีช่างรับ → หาช่างใหม่ (ข้ามคนที่ปฏิเสธ),
 //    ตัดช่างที่เงียบเกินเวลา, หาไม่ได้เกิน --give-up นาที/ใกล้เวลานัด → ยกเลิก + คืนเงินอัตโนมัติ
 //    ถ้าไม่ตั้งเวลาไว้ เงินลูกค้าจะค้างในงานที่ไม่มีใครรับ (รันซ้ำได้ ไม่คืนเงินซ้ำ)
@@ -1091,6 +1099,25 @@ Schedule::command('profile-photo:purge-cache --keep-days=1')
     ->withoutOverlapping(60)
     ->onOneServer()
     ->name('profile-photo-purge-cache')
+    ->runInBackground();
+
+// ════════════════════════════════════════════════════════════════
+// 💬📞 (2026-12-20) แชท + โทรระหว่างออเดอร์
+// ════════════════════════════════════════════════════════════════
+// ลบรูป/ข้อความเสียงเก่ากว่า N วัน (หน้าแอดมิน · ค่าเริ่มต้น 30) + ล้าง SDP/ICE ของสายที่จบแล้ว — ตัวข้อความยังอยู่
+Schedule::command('order-chat:purge-media')
+    ->dailyAt('04:20')
+    ->withoutOverlapping(60)
+    ->onOneServer()
+    ->name('order-chat-purge-media')
+    ->runInBackground();
+
+// จบสายที่ค้าง (ไม่มีคนรับ/หลุด/ครบเวลา) ให้แจ้งเตือน "โทรไม่ได้รับ" + บันทึกการโทรยังเกิด — ไม่มีสายค้าง = query เดียวจบ
+Schedule::command('order-chat:sweep-calls')
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->onOneServer()
+    ->name('order-chat-sweep-calls')
     ->runInBackground();
 
 // ════════════════════════════════════════════════════════════════

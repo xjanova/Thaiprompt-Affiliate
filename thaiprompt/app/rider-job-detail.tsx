@@ -69,6 +69,7 @@ import { RiderSheet } from '@/components/rider/RiderSheet';
 import { JobCompleteCelebration } from '@/components/rider/JobCompleteCelebration';
 import { RiderHandoverPanel } from '@/components/rider/RiderHandoverPanel';
 import { RiderPickupScanSheet } from '@/components/rider/RiderPickupScanSheet';
+import { CargoWeightPills, JobCargoList, hasCargo, hasCargoItems } from '@/components/rider/JobCargoList';
 import { PartyModerationPanel } from '@/components/moderation/PartyModerationPanel';
 import { clearHandoverCache } from '@/components/rider/handoverCache';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
@@ -102,6 +103,7 @@ import {
   StopDot,
   TextAction,
 } from '@/components/rider/RiderVisuals';
+import { OrderChatButton } from '@/components/order-chat/OrderChatButton';
 
 const POLL_MS = 20_000;
 
@@ -1007,6 +1009,9 @@ export default function RiderJobDetailScreen() {
           />
         }
       >
+        {/* ---------- 💬📞 แชท + โทรกับร้าน/ลูกค้าในระบบ (ไม่เสียค่าโทร) ---------- */}
+        {isMine && !!job.order_chat && <OrderChatButton type={job.order_chat.type} orderId={job.order_chat.order_id} />}
+
         {/* ---------- ป้ายสถานะพิเศษ ---------- */}
         {params.accepted === '1' && job.status === 'accepted' && isMine && (
           <NoticeCard
@@ -1124,6 +1129,12 @@ export default function RiderJobDetailScreen() {
             {(job.package_size === 'medium' || job.package_size === 'large') && (
               <Pill label={job.package_size_text || 'ของชิ้นใหญ่'} tone="warning" icon="package" />
             )}
+            {/* ⚖️ ของหนัก/หนักมาก + ค่าของหนักที่ร้านจ่าย (2026-12-20) */}
+            {!!job.cargo?.is_heavy || !!job.cargo?.is_overweight ? (
+              <View style={styles.cargoPills}>
+                <CargoWeightPills cargo={job.cargo} />
+              </View>
+            ) : null}
             {heroStats.length > 0 && (
               <View style={[styles.heroStats, { borderTopColor: colors.headerGlassBorder }]}>
                 {heroStats.map((stat, index) => (
@@ -1209,10 +1220,14 @@ export default function RiderJobDetailScreen() {
         </Card3D>
 
         {/* ---------- รายการของ / ค่าส่ง ---------- */}
-        {(!!job.items_summary || !!job.description) && (
+        {(!!job.items_summary || !!job.description || hasCargo(job.cargo)) && (
           <Card3D style={styles.block} padding={spacing.lg}>
             <CardHead icon="receipt" title="รายการ" />
-            <Text style={[typography.body, { color: colors.text }]}>{job.items_summary || job.description}</Text>
+            {/* ของที่ต้องส่ง + รูป + น้ำหนัก/ค่าของหนัก (2026-12-20) · ไม่มีรายการ = ข้อความสรุปแบบเดิม */}
+            {!hasCargoItems(job.cargo) && (!!job.items_summary || !!job.description) && (
+              <Text style={[typography.body, { color: colors.text }]}>{job.items_summary || job.description}</Text>
+            )}
+            {hasCargo(job.cargo) && <JobCargoList cargo={job.cargo} />}
           </Card3D>
         )}
 
@@ -1598,6 +1613,7 @@ export default function RiderJobDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  cargoPills: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   flex: {
     flex: 1,
   },

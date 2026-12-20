@@ -83,6 +83,15 @@
         </div>
     </section>
 
+{{-- 💬📞 แชท + โทรในระบบระหว่างออเดอร์ (2026-12-20) — เฉพาะงานของฉันที่มาจากออเดอร์ร้านค้า/ตลาดสด --}}
+@php
+    $chatRef = $isMine ? $job->orderChatRef() : null;
+@endphp
+@if ($chatRef)
+    @include('order-chat._widget', ['chatType' => $chatRef['type'], 'chatOrderId' => $chatRef['order_id']])
+@endif
+
+
     {{-- ── รับงาน/ทำงานส่งได้ในแอปเท่านั้น (งานที่ยังเปิดรับ หรือกำลังส่ง) ── --}}
     @if($isOpen || ($isMine && $isActive))
         @include('user.rider.partials.app-only-banner', [
@@ -221,6 +230,8 @@
                 <p class="nvm-desc nvm-rd-pre">{{ $jobData['items_summary'] ?: $jobData['description'] }}</p>
             </div>
         @endif
+        {{-- ของที่ต้องส่ง + รูป + น้ำหนัก (2026-12-20) --}}
+        @include('user.rider.partials.job-cargo', ['cargo' => $jobData['cargo'] ?? [], 'compact' => false])
     </section>
 
     {{-- ── ผลงาน: ส่งไม่สำเร็จ / ยกเลิก ─────────────────────────── --}}

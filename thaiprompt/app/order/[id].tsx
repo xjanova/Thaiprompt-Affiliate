@@ -79,6 +79,8 @@ import {
 import { OrderChatPanel } from '@/components/shop/OrderChatPanel';
 import { RiderTracker } from '@/components/taladsod';
 import { HandoverEntryCard } from '@/components/handover/HandoverEntryCard';
+import { BuyerRiderLockCard } from '@/components/checkout/BuyerRiderLockCard';
+import { normalizeCustomerLock, normalizeDeliveredFavorite } from '@/services/api/riderSocialApi';
 import { GiftTargetsCard } from '@/components/gifts';
 import { PickupOrderCard } from '@/components/shop/PickupOrderCard';
 import { PartyModerationPanel } from '@/components/moderation/PartyModerationPanel';
@@ -90,6 +92,7 @@ import { getSellerOrder } from '@/services/api/merchantApi';
 import { normalizeTpixPayment, rememberTpixPayment } from '@/services/api/tpixApi';
 import { useTpixSpot } from '@/stores/tpixPriceStore';
 import { useTheme, radii, spacing, typography } from '@/theme';
+import { OrderChatButton } from '@/components/order-chat/OrderChatButton';
 
 type Tab = 'detail' | 'chat';
 
@@ -617,6 +620,9 @@ export default function OrderDetailScreen() {
     >
       {tabs}
 
+      {/* ---------- 💬📞 แชท + โทรกับร้าน/ไรเดอร์ในระบบ (เฉพาะออเดอร์ส่งด้วยไรเดอร์ — server ตัดสิน) ---------- */}
+      <OrderChatButton type="shop" orderId={order.id} />
+
       {/* ---------- หัวคำสั่งซื้อ ---------- */}
       <Card3D gradientBorder shadow="lg" padding={spacing.lg} style={styles.block}>
         <View style={styles.rowBetween}>
@@ -752,6 +758,15 @@ export default function OrderDetailScreen() {
           orderNumber={order.order_number}
           riderJobStatus={rider.status}
           orderCompleted={order.status === 'completed'}
+          style={styles.block}
+        />
+      )}
+
+      {/* ---------- 💛 ไรเดอร์คนโปรด: ล็อกที่เลือกไว้ตอนสั่ง + ปุ่มคนโปรดหลังส่งถึง (2026-12-20) ---------- */}
+      {isRider && (
+        <BuyerRiderLockCard
+          lock={normalizeCustomerLock(order.customer_rider_lock)}
+          delivered={normalizeDeliveredFavorite(order.favorite_rider)}
           style={styles.block}
         />
       )}

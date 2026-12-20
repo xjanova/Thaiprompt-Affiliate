@@ -58,6 +58,9 @@
                 <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">สั่งเมื่อ {{ $order->created_at?->thaidate('j M Y H:i') }} · {{ $order->payment_method_label }}</div>
             </div>
         </div>
+        <div style="display:flex; gap:9px; flex-wrap:wrap;">
+            @include('admin.order-chat._order-link', ['chatType' => 'fresh-market', 'chatOrderId' => $order->id])
+        </div>
     </div>
 
     @include('admin.riders.partials.flash')
@@ -154,6 +157,8 @@
                     @else
                         <p style="font-size:12.5px; color:var(--ink2); margin:12px 0 0;">ยังไม่มีงานไรเดอร์ — ระบบสร้างงานเมื่อร้านกด "พร้อมส่ง"</p>
                     @endif
+                    {{-- 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์คนโปรด: ใคร/เมื่อไร/สถานะล่าสุด --}}
+                    @include('admin.partials.customer-rider-lock', ['order' => $order, 'crlStyle' => 'margin-top:14px;'])
                 @else
                     <p style="font-size:13px; color:var(--ink2); margin:0;">ผู้ซื้อมารับที่ร้านเอง — ร้านกด "ส่งมอบสินค้าแล้ว" เมื่อผู้ซื้อรับของ</p>
                 @endif

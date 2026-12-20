@@ -4,10 +4,16 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\GiftException;
 use App\Models\GiftSend;
+use App\Models\Wallet;
+use App\Services\Gifts\CosmeticService;
 use App\Services\Gifts\GiftService;
+use App\Services\NotificationService;
+use App\Services\WalletService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\View\View;
 
 /**
  * 🎁 ทิป / สติ๊กเกอร์ของขวัญ — JSON ทั้งเว็บ (session + CSRF) และแอป (Sanctum ผ่าน Api\V1\GiftApiController)
@@ -16,7 +22,10 @@ use Illuminate\Support\Facades\Validator;
  */
 class GiftController extends Controller
 {
-    public function __construct(protected readonly GiftService $gifts) {}
+    public function __construct(
+        protected readonly GiftService $gifts,
+        protected readonly CosmeticService $cosmetics,
+    ) {}
 
     /**
      * แคตตาล็อกสติ๊กเกอร์ + ขีดจำกัด + ยอดกระเป๋าของผู้ใช้เอง
@@ -56,6 +65,8 @@ class GiftController extends Controller
             'tip_amount' => 'nullable|numeric|min:0|max:1000000',
             'message' => 'nullable|string|max:1000',
             'idempotency_key' => ['required', 'string', 'regex:/^[A-Za-z0-9_-]{8,64}$/'],
+            // 🔐 PIN กระเป๋าเงิน (ตรวจใน GiftService — ไม่เก็บ ไม่ log)
+            'pin' => 'nullable|string|max:20',
         ], [
             'recipient_role.*' => 'ไม่พบผู้รับของขวัญนี้',
             'context_type.*' => 'ไม่พบรายการนี้',
@@ -64,6 +75,7 @@ class GiftController extends Controller
             'tip_amount.*' => 'จำนวนเงินทิปไม่ถูกต้อง',
             'message.*' => 'ข้อความยาวเกินไป',
             'idempotency_key.*' => 'คำขอไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง',
+            'pin.*' => 'PIN ไม่ถูกต้อง',
             '*' => 'ข้อมูลไม่ถูกต้อง',
         ]);
 
@@ -114,6 +126,106 @@ class GiftController extends Controller
             ->paginate($this->perPage($request));
 
         return $this->pageResponse($page, (int) $user->id, $this->gifts->sentTotals((int) $user->id));
+    }
+
+    // =====================================================================
+    // 🏅 ตู้ของแต่งเกียรติยศ (ของที่คนอื่นมอบให้ — ซื้อให้ตัวเองไม่ได้)
+    // =====================================================================
+
+    /**
+     * ของแต่งทั้งหมดในตู้ + ที่สวมอยู่
+     */
+    public function cosmetics(Request $request): JsonResponse
+    {
+        return response()->json(['success' => true, 'data' => $this->cosmetics->inventory($request->user())])
+            ->header('Cache-Control', 'no-store, private');
+    }
+
+    /**
+     * สวมของ 1 ชิ้น
+     */
+    public function equip(Request $request, int $cosmetic): JsonResponse
+    {
+        $this->cosmetics->equip($request->user(), $cosmetic);
+
+        return response()->json([
+            'success' => true,
+            'data' => $this->cosmetics->inventory($request->user()),
+            'message' => 'สวมแล้ว',
+        ]);
+    }
+
+    /**
+     * ถอดของ 1 ชิ้น
+     */
+    public function unequip(Request $request, int $cosmetic): JsonResponse
+    {
+        $this->cosmetics->unequip($request->user(), $cosmetic);
+
+        return response()->json([
+            'success' => true,
+            'data' => $this->cosmetics->inventory($request->user()),
+            'message' => 'ถอดแล้ว',
+        ]);
+    }
+
+    /**
+     * หน้าเว็บ "ตู้ของขวัญ / ของแต่ง"
+     */
+    public function wardrobePage(Request $request): View
+    {
+        return view('gifts.wardrobe', [
+            'pageTitle' => 'ตู้ของขวัญ / ของแต่ง',
+            'inventory' => $this->cosmetics->inventory($request->user()),
+            'user' => $request->user(),
+        ]);
+    }
+
+    /**
+     * 🔐 ตั้ง PIN กระเป๋าเงินครั้งแรก (เว็บยังไม่มีหน้าตั้ง PIN — ใช้จากแผ่นส่งของขวัญ)
+     *
+     * ตั้งได้เฉพาะกระเป๋าที่ยังไม่มี PIN · เปลี่ยน PIN ต้องใช้แอป (ต้องยืนยัน PIN เดิม)
+     * กติกาเดียวกับ POST /api/v1/wallet/pin (6 หลัก · ห้ามเลขเรียง/ซ้ำ)
+     */
+    public function setPin(Request $request, WalletService $wallets): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'pin' => ['required', 'string', 'regex:/^\d{6}$/', 'confirmed'],
+        ], [
+            'pin.required' => 'กรุณากรอก PIN',
+            'pin.regex' => 'PIN ต้องเป็นตัวเลข 6 หลัก',
+            'pin.confirmed' => 'PIN ยืนยันไม่ตรงกัน',
+        ]);
+        if ($validator->fails()) {
+            throw GiftException::make(GiftException::VALIDATION_ERROR, (string) $validator->errors()->first(), 422);
+        }
+
+        $pin = (string) $request->input('pin');
+        if (preg_match('/^(\d)\1{5}$/', $pin) || in_array($pin, ['123456', '654321', '012345', '543210'], true)) {
+            throw GiftException::make('PIN_TOO_WEAK', 'PIN ง่ายเกินไป กรุณาตั้ง PIN ที่คาดเดายากกว่านี้', 422);
+        }
+
+        $user = $request->user();
+        /** @var Wallet $wallet */
+        $wallet = $wallets->getOrCreateWallet($user);
+        if (! $wallet->isActive()) {
+            throw GiftException::make(GiftException::WALLET_LOCKED, 'กระเป๋าเงินถูกล็อกชั่วคราว กรุณาลองใหม่ภายหลัง', 403);
+        }
+        if ($wallet->hasPIN()) {
+            throw GiftException::make('PIN_ALREADY_SET', 'คุณตั้ง PIN ไว้แล้ว — เปลี่ยน PIN ได้ที่แอป (หน้าถอนเงิน)', 409);
+        }
+
+        $wallet->setPIN($pin);
+        $wallet->resetFailedAttempts();
+
+        try {
+            app(NotificationService::class)->create($user, 'security', '🔐 ตั้ง PIN กระเป๋าเงินแล้ว',
+                'PIN กระเป๋าเงินของคุณถูกตั้งเมื่อ '.now()->format('d/m/Y H:i').' ถ้าไม่ใช่คุณ กรุณาติดต่อทีมงานทันที', ['type' => 'security']);
+        } catch (\Throwable $e) {
+            Log::warning('Gift setPin notify failed', ['user_id' => $user->id, 'error' => $e->getMessage()]);
+        }
+
+        return response()->json(['success' => true, 'data' => ['has_pin' => true], 'message' => 'ตั้ง PIN สำเร็จ']);
     }
 
     protected function perPage(Request $request): int

@@ -28,6 +28,22 @@ class GiftException extends RuntimeException
 
     public const WALLET_INACTIVE = 'WALLET_INACTIVE';
 
+    // 🏅 ของแต่งเกียรติยศ (2026-12-20)
+    public const SELF_PURCHASE = 'SELF_PURCHASE';
+
+    public const COSMETIC_EXPIRED = 'COSMETIC_EXPIRED';
+
+    public const NOT_FOUND = 'NOT_FOUND';
+
+    // 🔐 PIN กระเป๋าเงินก่อนส่ง (2026-12-20) — ชื่อเดียวกับ API ถอนเงิน (แอปใช้ตัวแปลงข้อความชุดเดิมได้)
+    public const PIN_REQUIRED = 'PIN_REQUIRED';
+
+    public const PIN_NOT_SET = 'PIN_NOT_SET';
+
+    public const INVALID_PIN = 'INVALID_PIN';
+
+    public const WALLET_LOCKED = 'WALLET_LOCKED';
+
     /**
      * @param  array<string, mixed>  $context  ข้อมูลประกอบ (ห้ามใส่ข้อมูลลับ/ยอดเงินของคนอื่น)
      */

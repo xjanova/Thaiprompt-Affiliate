@@ -583,6 +583,7 @@ class HandoverRound2FixesTest extends HandoverTestCase
 
     public function test_fresh_market_cart_quote_fee_equals_charged_fee_with_per_line_gp(): void
     {
+        $this->pinLegacyRiderFees(); // ค่าส่งเต็มต้องเกินรายได้ร้าน 20.10 (สูตรเดิม ขั้นต่ำ ฿30)
         [$service, $listing, $buyer, , $seller] = $this->freshMarketFixture(price: 10.05, sellerOverrides: ['rider_free_delivery' => true]);
         $second = FreshMarketListing::create([
             'seller_id' => $seller->id, 'title' => 'ผักกาดขาว', 'price' => 10.05, 'unit' => 'หัว', 'quantity_available' => 10,

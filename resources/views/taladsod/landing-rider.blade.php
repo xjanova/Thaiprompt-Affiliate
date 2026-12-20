@@ -10,9 +10,9 @@
 
 @php
     $ui = \App\Support\TaladsodWebUi::class;
-    $lrBase = (float) \App\Models\Setting::get('rider.base_fee', 30);
-    $lrPerKm = (float) \App\Models\Setting::get('rider.per_km_fee', 10);
-    $lrFreeKm = (float) \App\Models\Setting::get('rider.free_km', 2);
+    $lrBase = (float) \App\Models\Setting::get('rider.base_fee', \App\Services\DeliveryFeeCalculator::DEFAULTS['rider.base_fee']);
+    $lrPerKm = (float) \App\Models\Setting::get('rider.per_km_fee', \App\Services\DeliveryFeeCalculator::DEFAULTS['rider.per_km_fee']);
+    $lrFreeKm = (float) \App\Models\Setting::get('rider.free_km', \App\Services\DeliveryFeeCalculator::DEFAULTS['rider.free_km']);
     $lrShare = (float) \App\Models\Setting::get('rider.rider_share_percent', 80);
     $lrDeposit = filter_var(\App\Models\Setting::get('rider.require_deposit', false), FILTER_VALIDATE_BOOLEAN);
     // 🛡️ เปิดผ่อนเงินประกันจากค่าวิ่ง → บอกยอดรวมบนหน้าสมัคร (2026-12-19)

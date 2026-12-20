@@ -190,6 +190,7 @@ class FreshMarketOrder extends Model implements RiderDeliverable
         'rider_bonus_amount',  // ไรเดอร์รอบ 2
         'delivery_subsidy_amount',  // ไรเดอร์รอบ 2
         'rider_package_size',  // ขนาดของ + โบนัสร้าน 2026-12-16
+        'rider_package_weight_kg',  // น้ำหนักของที่ร้านกรอกตอนเรียกไรเดอร์ 2026-12-20
         'settlement_deferred',  // ไรเดอร์รอบ 2
         'order_number',
         'buyer_id',
@@ -243,6 +244,7 @@ class FreshMarketOrder extends Model implements RiderDeliverable
 
     protected $casts = [
         'rider_bonus_amount' => 'decimal:2',  // ไรเดอร์รอบ 2
+        'rider_package_weight_kg' => 'decimal:2',  // น้ำหนักของ 2026-12-20
         'delivery_subsidy_amount' => 'decimal:2',  // ไรเดอร์รอบ 2
         'settlement_deferred' => 'boolean',  // ไรเดอร์รอบ 2
         'unit_price' => 'decimal:2',
@@ -868,6 +870,12 @@ class FreshMarketOrder extends Model implements RiderDeliverable
             'delivered_at' => $this->delivered_at?->toIso8601String(),
             'completed_at' => $this->completed_at?->toIso8601String(),
             'cancelled_at' => $this->cancelled_at?->toIso8601String(),
+            // 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์คนโปรด (null = ไม่ได้ล็อก) · pick_disabled = ร้านเลือกคนอื่นไม่ได้
+            'customer_rider_lock' => app(\App\Services\Rider\CustomerRiderLockService::class)->presentFor($this, $viewerRole === 'seller' ? 'store' : $viewerRole),
+            // 💛 ปุ่มไรเดอร์คนโปรดหลังส่งถึง (เฉพาะผู้ซื้อ — null = ยังไม่มีไรเดอร์ส่งสำเร็จ)
+            'favorite_rider' => $viewerRole === 'buyer' && auth()->user()
+                ? app(\App\Services\Rider\CustomerRiderLockService::class)->deliveredRiderFor($this, auth()->user())
+                : null,
         ];
 
         // ฝั่งผู้ขาย/แอดมิน: เห็นส่วนแบ่ง GP + ข้อมูลผู้ซื้อสำหรับติดต่อ

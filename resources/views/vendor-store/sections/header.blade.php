@@ -78,7 +78,8 @@
             <div style="flex:1; min-width:min(100%, 240px);">
                 <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
                     @if($layoutSettings->show_store_name)
-                        <h1 class="sf5-name">{{ $store->store_name }}</h1>
+                        {{-- 🏅 สีชื่อ + ป้ายเกียรติยศของเจ้าของร้าน (ไม่มี = ชื่อเดิม) --}}
+                        <h1 class="sf5-name"><x-gifts.decorated-name :name="$store->store_name" :user-id="$store->user_id" /></h1>
                     @endif
                     @if($store->is_verified ?? false)
                         <span class="sf5-verified"><img class="sf5-badge-ic" src="{{ \App\Support\Shop\CategoryIcons::section('verified', $template['key'] ?? null) }}" alt="" width="22" height="22" loading="lazy" decoding="async"> ร้านค้ายืนยันแล้ว</span>

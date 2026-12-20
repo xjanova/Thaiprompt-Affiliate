@@ -201,6 +201,8 @@ export interface SellerOrderDetail {
   rider_request_blocked_reason?: string | null;
   /** ขนาดของ + โบนัสไรเดอร์ (2026-12-16) — null = ไม่ได้ส่งด้วยไรเดอร์ · server รุ่นเก่าไม่ส่งมา */
   rider_boost?: RiderBoostOptions | null;
+  /** 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์คนโปรด (ค่าดิบ — normalizeCustomerLock) · null = ไม่ได้ล็อก / server เก่า */
+  customer_rider_lock?: unknown;
   /** แชทกับลูกค้า — unread = ข้อความลูกค้าที่ร้านยังไม่อ่าน · can_send=false เมื่อออเดอร์ยกเลิก/คืนเงิน */
   chat?: { unread: number; can_send: boolean; last_message_at: string | null };
 }
@@ -223,6 +225,43 @@ export interface RiderBoostOptions {
   job_open: boolean;
   bonus_raise_count: number;
   sizes: Array<{ value: RiderPackageSize | string; label: string; suggested_bonus: number }>;
+  /** ⚖️ น้ำหนักของ + ค่าของหนัก (2026-12-20 · server รุ่นเก่าไม่ส่งมา) */
+  weight?: RiderWeightQuote | null;
+}
+
+/**
+ * น้ำหนักของ + กติกาค่าของหนัก (RiderCargoService::shopQuote)
+ * แอปใช้ free_kg/per_kg/min_bonus คำนวณตัวอย่างตอนร้านแก้น้ำหนัก — server ตรวจซ้ำตอนเรียกไรเดอร์ (HEAVY_SURCHARGE_REQUIRED)
+ */
+export interface RiderWeightQuote {
+  item_count: number;
+  /** น้ำหนักรวมจากข้อมูลสินค้า (กก.) */
+  computed_weight_kg: number;
+  /** สินค้าทุกชิ้นมีน้ำหนัก */
+  weight_known: boolean;
+  /** จำนวนสินค้าที่ไม่ทราบน้ำหนัก (ให้ร้านกรอกน้ำหนักรวมเอง) */
+  missing_weight_count: number;
+  /** น้ำหนักที่ร้านกรอกไว้แล้ว */
+  entered_weight_kg: number | null;
+  weight_kg: number | null;
+  free_kg: number;
+  per_kg: number;
+  max_kg: number;
+  min_bonus: number;
+  surcharge: number;
+  required_bonus: number;
+  is_heavy: boolean;
+  is_overweight: boolean;
+  /** บังคับค่าของหนัก (ออเดอร์เงินพัก) — false = เตือนอย่างเดียว */
+  enforced: boolean;
+  /** ออเดอร์หักเงินร้านได้ (เงินพัก) = บังคับค่าของหนักเมื่อของหนัก · server รุ่นเก่าไม่ส่งมา */
+  enforceable?: boolean;
+  /** งบโบนัสสูงสุดจากรายได้ร้าน (บาทเต็ม) · null = ไม่บังคับ */
+  budget_max?: number | null;
+  /** รายได้ร้านไม่พอจ่ายค่าของหนัก (ตามน้ำหนักปัจจุบัน) — ข้อความเตือน · null = ไม่ติด */
+  blocked_text?: string | null;
+  warning: string | null;
+  max_input_kg: number;
 }
 
 export interface SellerOrderActionBody {
@@ -240,6 +279,8 @@ export interface SellerOrderActionBody {
   package_size?: string;
   /** request_rider / boost_rider — โบนัสรวมที่ต้องการ (บาท · ลดจากเดิมไม่ได้) */
   rider_bonus?: number;
+  /** request_rider (2026-12-20) — น้ำหนักรวมที่ร้านกรอก (กก.) · ของหนักต้องตั้งโบนัส ≥ ค่าของหนัก */
+  package_weight_kg?: number;
   /** request_rider (2026-12-19) — nearby = ยิงหาไรเดอร์ว่างใกล้ร้านทุกคน · rider = ให้สิทธิ์ pick_rider_id รับก่อน */
   rider_pick?: 'nearby' | 'rider';
   pick_rider_id?: number;
@@ -326,6 +367,8 @@ export interface StoreRiderCandidates {
   lock_seconds: number;
   available_count: number;
   riders: StoreRiderCandidate[];
+  /** 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์คนโปรดไว้ (ค่าดิบ — แปลงด้วย normalizeCustomerLock) · null = ไม่ได้ล็อก */
+  customer_lock?: unknown;
 }
 
 export interface StoreBannedRider extends StoreRiderCandidate {
@@ -337,6 +380,10 @@ export interface StoreBannedRider extends StoreRiderCandidate {
 /** GET /seller/orders/{id}/rider-candidates — ไรเดอร์ว่างใกล้ร้าน + คนโปรด (คนโปรดขึ้นก่อน) */
 export const getRiderCandidates = (orderId: number): Promise<ApiResult<StoreRiderCandidates>> =>
   apiGet<StoreRiderCandidates>(`/seller/orders/${orderId}/rider-candidates`);
+
+/** GET /fresh-market/seller/orders/{id}/rider-candidates — ร้านตลาดสดเลือกไรเดอร์ (2026-12-20 · รูปแบบเดียวกับร้านค้า) */
+export const getFmRiderCandidates = (orderId: number): Promise<ApiResult<StoreRiderCandidates>> =>
+  apiGet<StoreRiderCandidates>(`/fresh-market/seller/orders/${orderId}/rider-candidates`);
 
 /** GET /seller/riders — คนโปรด + ที่แบน */
 export const getStoreRiders = (): Promise<ApiResult<{ favorites: StoreRiderCandidate[]; banned: StoreBannedRider[] }>> =>

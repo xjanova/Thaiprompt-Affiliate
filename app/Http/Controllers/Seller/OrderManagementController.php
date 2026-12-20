@@ -123,6 +123,7 @@ class OrderManagementController extends Controller
             // ขนาดของ + โบนัสร้าน (2026-12-16): ใช้กับ request_rider / boost_rider
             'package_size' => 'nullable|in:small,medium,large',
             'rider_bonus' => 'nullable|numeric|min:0|max:100000',
+            'package_weight_kg' => 'nullable|numeric|min:0|max:500', // ⚖️ น้ำหนักของที่ร้านกรอก (2026-12-20)
             // 🛵 (2026-12-19) ร้านเลือกไรเดอร์: nearby = ยิงหาไรเดอร์ว่างใกล้ร้านทุกคน · rider = ให้สิทธิ์ไรเดอร์ที่เลือก (pick_rider_id) รับก่อน
             'rider_pick' => 'nullable|in:nearby,rider',
             'pick_rider_id' => 'nullable|required_if:rider_pick,rider|integer|min:1',
@@ -132,6 +133,7 @@ class OrderManagementController extends Controller
             'package_size.in' => 'ขนาดของไม่ถูกต้อง',
             'rider_bonus.numeric' => 'โบนัสต้องเป็นตัวเลข',
             'rider_bonus.min' => 'โบนัสต้องไม่ติดลบ',
+            'package_weight_kg.*' => 'น้ำหนักต้องเป็นตัวเลข 0 – 500 กก.',
             'rider_pick.in' => 'รูปแบบการเรียกไรเดอร์ไม่ถูกต้อง',
             'pick_rider_id.required_if' => 'กรุณาเลือกไรเดอร์',
             'action.in' => 'คำสั่งไม่ถูกต้อง',
@@ -146,7 +148,7 @@ class OrderManagementController extends Controller
         try {
             $this->sellerOrders->perform($order, $request->user(), (string) $request->input('action'), $request->only([
                 'tracking_number', 'shipping_provider_id', 'estimated_delivery_at', 'reason', 'code',
-                'package_size', 'rider_bonus', 'rider_pick', 'pick_rider_id',
+                'package_size', 'rider_bonus', 'rider_pick', 'pick_rider_id', 'package_weight_kg',
             ]));
         } catch (ShopException $e) {
             return back()->with('error', $e->getMessage());

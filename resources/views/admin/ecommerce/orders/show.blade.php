@@ -73,6 +73,7 @@
         </div>
         <div style="display:flex; gap:9px; flex-wrap:wrap;">
             <a href="{{ route('admin.ecommerce.orders.tracking', $order) }}" class="tp-btn tp-btn-sm tp-btn-primary"><i class="fas fa-truck"></i> จัดการพัสดุ / ข้อความ</a>
+            @include('admin.order-chat._order-link', ['chatType' => 'shop', 'chatOrderId' => $order->id])
             <a href="{{ route('admin.ecommerce.orders.index') }}" class="tp-btn tp-btn-sm"><i class="fas fa-arrow-left"></i> กลับรายการ</a>
         </div>
     </div>
@@ -160,6 +161,9 @@
             </div>
         </div>
     @endif
+
+    {{-- 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์คนโปรด: ใคร/เมื่อไร/สถานะล่าสุด (ไม่ได้ล็อก = ไม่แสดง) --}}
+    @include('admin.partials.customer-rider-lock', ['order' => $order])
 
     {{-- ===== รายการสินค้า ===== --}}
     <div class="tp-card" style="padding:0; overflow:hidden;">

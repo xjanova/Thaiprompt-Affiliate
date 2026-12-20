@@ -253,6 +253,8 @@ class MobileShopController extends Controller
             Log::warning('mobile store storefront payload failed', ['store_id' => $store->id, 'error' => $e->getMessage()]);
             $data['storefront'] = null;
         }
+        // 🏅 ของแต่งเกียรติยศของเจ้าของร้าน (หัวร้าน) — null = ไม่มี
+        $data['owner_cosmetics'] = app(\App\Services\Gifts\CosmeticService::class)->forUser((int) $store->user_id);
 
         return response()->json([
             'success' => true,

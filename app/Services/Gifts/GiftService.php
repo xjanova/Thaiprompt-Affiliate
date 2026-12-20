@@ -45,6 +45,14 @@ use Illuminate\Support\Facades\RateLimiter;
  *   - idempotency_key ไม่ซ้ำทั้งระบบ — กดซ้ำ/เน็ตหลุดแล้วส่งใหม่ = ได้รายการเดิม ไม่ตัดเงินซ้ำ
  *   - จำกัดความถี่ต่อคน + เพดานต่อครั้ง + เพดานต่อวัน (ตรวจหลังล็อกกระเป๋าผู้ส่ง)
  *   - ไม่ส่งข้อความ LINE ใดๆ — แจ้งผู้รับผ่านกล่องแจ้งเตือนในแอป + Expo push เท่านั้น
+ *   - 🔐 (2026-12-20) PIN กระเป๋าเงิน: ยอดเกิน gifts.pin_min_amount (ค่าเริ่มต้น 0 = ทุกการส่ง) ต้องใส่ PIN
+ *     ตรวจ "นอก" transaction ด้วย WalletService::verifyPinOrCountFailure — ผิดนับครั้ง ครบ 5 ล็อก 30 นาที (ตัวนับเดียวกับถอน/โอน)
+ *
+ * 🏅 ของแต่งเกียรติยศ (gift_items.kind = name_color|badge|frame, 2026-12-20):
+ *   - ใช้เส้นทางเงินเดียวกันทุกอย่าง (ล็อก/เพดาน/idempotency) · จำนวน 1 ชิ้นต่อครั้ง
+ *   - ซื้อให้ตัวเองไม่ได้ (SELF_PURCHASE) — ผู้รับหาจากบริบทเหมือนสติ๊กเกอร์
+ *   - เงิน: ผู้รับได้ gifts.cosmetic_recipient_percent (ค่าเริ่มต้น 0%) ที่เหลือเข้ากระเป๋า fee ของแพลตฟอร์ม
+ *   - ของเข้าตู้ผู้รับใน transaction เดียวกับเงิน (CosmeticService::grant) — เงินไม่ขยับ = ไม่ได้ของ
  */
 class GiftService
 {
@@ -71,12 +79,13 @@ class GiftService
         private readonly GiftSettings $settings,
         private readonly WalletService $wallets,
         private readonly LiveRealtime $realtime,
+        private readonly CosmeticService $cosmetics,
     ) {}
 
     /**
      * ส่งทิป/สติ๊กเกอร์ 1 ครั้ง
      *
-     * @param  array{recipient_role?: string, recipient_user_id?: int|string|null, context_type?: string, context_id?: int|string, gift_code?: string|null, gift_item_id?: int|string|null, quantity?: int|string|null, tip_amount?: float|int|string|null, message?: string|null, idempotency_key?: string}  $payload
+     * @param  array{recipient_role?: string, recipient_user_id?: int|string|null, context_type?: string, context_id?: int|string, gift_code?: string|null, gift_item_id?: int|string|null, quantity?: int|string|null, tip_amount?: float|int|string|null, message?: string|null, idempotency_key?: string, pin?: string|null}  $payload
      *
      * @throws GiftException
      */
@@ -107,13 +116,14 @@ class GiftService
 
         // ---- ราคา (คิดเป็นสตางค์) ----
         [$item, $unitCents, $quantity] = $this->resolvePrice($payload);
+        $cosmetic = $item !== null && $item->isCosmetic();
         $amountCents = $unitCents * $quantity;
         if ($amountCents > self::cents($this->settings->maxPerSend())) {
             throw GiftException::make(GiftException::LIMIT_EXCEEDED, 'ยอดต่อครั้งต้องไม่เกิน ฿'.number_format($this->settings->maxPerSend(), 2), 422);
         }
 
         // ---- ผู้รับ (หาเองจากบริบท) ----
-        [$recipient] = $this->resolveRecipient($sender, $role, $contextType, $contextId);
+        [$recipient] = $this->resolveRecipient($sender, $role, $contextType, $contextId, $cosmetic);
         $claimed = $payload['recipient_user_id'] ?? null;
         if ($claimed !== null && $claimed !== '' && (int) $claimed !== (int) $recipient->id) {
             throw GiftException::make(GiftException::NOT_ELIGIBLE, 'ผู้รับไม่ตรงกับออเดอร์นี้ กรุณาเปิดหน้าใหม่แล้วลองอีกครั้ง', 422);
@@ -123,12 +133,15 @@ class GiftService
         $message = $this->cleanMessage((string) ($payload['message'] ?? ''));
 
         // ---- ค่าธรรมเนียม ----
-        $feePercent = ($item !== null || $contextType === GiftSend::CONTEXT_LIVE_SESSION)
-            ? $this->settings->stickerFeePercent()
-            : $this->settings->tipFeePercent();
+        // ของแต่ง: ผู้รับได้ cosmetic_recipient_percent (ค่าเริ่มต้น 0%) ที่เหลือเป็นของแพลตฟอร์ม
+        $feePercent = match (true) {
+            $cosmetic => round(100 - $this->settings->cosmeticRecipientPercent(), 2),
+            $item !== null || $contextType === GiftSend::CONTEXT_LIVE_SESSION => $this->settings->stickerFeePercent(),
+            default => $this->settings->tipFeePercent(),
+        };
         $feeCents = (int) round($amountCents * $feePercent / 100, 0, PHP_ROUND_HALF_UP);
         $recipientCents = $amountCents - $feeCents;
-        if ($recipientCents <= 0) {
+        if ($recipientCents < 0 || ($recipientCents === 0 && ! $cosmetic)) {
             throw GiftException::make(GiftException::VALIDATION_ERROR, 'ยอดน้อยเกินไป', 422);
         }
 
@@ -139,6 +152,10 @@ class GiftService
                 'retry_after' => RateLimiter::availableIn($rateKey),
             ]);
         }
+
+        // ---- PIN (นอก transaction — ตัวนับกรอกผิดต้องไม่ถูก rollback) · กรอกผิดไม่กินโควตาความถี่ ----
+        $this->assertPin($sender, $amountCents, $payload['pin'] ?? null);
+
         RateLimiter::hit($rateKey, 60);
 
         try {
@@ -220,6 +237,8 @@ class GiftService
             'id' => (int) $send->id,
             'kind' => $snapshot ? 'gift' : 'tip',
             'gift' => $snapshot ?: null,
+            // 🏅 ของแต่ง (null = สติ๊กเกอร์/ทิป) — แอปรุ่นเก่าไม่อ่านคีย์นี้
+            'cosmetic_kind' => is_array($snapshot) && in_array($snapshot['kind'] ?? null, GiftItem::COSMETIC_KINDS, true) ? $snapshot['kind'] : null,
             'quantity' => (int) $send->quantity,
             'amount_total' => round((float) $send->amount_total, 2),
             'recipient_amount' => $showSplit ? round((float) $send->recipient_amount, 2) : null,
@@ -248,7 +267,8 @@ class GiftService
 
         return [
             'enabled' => $this->settings->enabled(),
-            'items' => GiftItem::active()->get()->map(fn (GiftItem $item) => [
+            // แอปรุ่นเก่าอ่าน items เป็นสติ๊กเกอร์ทั้งหมด → ของแต่งแยกไปคีย์ cosmetics
+            'items' => GiftItem::active()->stickers()->get()->map(fn (GiftItem $item) => [
                 'id' => (int) $item->id,
                 'code' => (string) $item->code,
                 'name_th' => (string) $item->name_th,
@@ -257,6 +277,7 @@ class GiftService
                 'price_thb' => round((float) $item->price_thb, 2),
                 'tier' => (string) $item->tier,
             ])->values()->all(),
+            'cosmetics' => GiftItem::active()->cosmetics()->get()->map(fn (GiftItem $item) => $this->presentCosmeticItem($item))->values()->all(),
             'tip' => [
                 'min' => $this->settings->tipMin(),
                 'max_per_send' => $this->settings->maxPerSend(),
@@ -269,8 +290,34 @@ class GiftService
             'fee' => [
                 'sticker_percent' => $this->settings->stickerFeePercent(),
                 'tip_percent' => $this->settings->tipFeePercent(),
+                'cosmetic_recipient_percent' => $this->settings->cosmeticRecipientPercent(),
             ],
             'wallet_balance' => $balance,
+            'pin' => $this->pinStatus($user),
+        ];
+    }
+
+    /**
+     * ของแต่ง 1 รายการในแคตตาล็อก
+     *
+     * @return array<string, mixed>
+     */
+    public function presentCosmeticItem(GiftItem $item): array
+    {
+        $style = CosmeticStyles::sanitize((string) $item->kind, (array) ($item->style ?? []));
+
+        return [
+            'id' => (int) $item->id,
+            'code' => (string) $item->code,
+            'kind' => (string) $item->kind,
+            'kind_label' => GiftItem::KIND_LABELS[$item->kind] ?? 'ของแต่ง',
+            'name_th' => (string) $item->name_th,
+            'emoji' => (string) $item->emoji,
+            'colors' => $style['colors'],
+            'effect' => $style['effect'],
+            'duration_days' => $item->duration_days !== null ? (int) $item->duration_days : null,
+            'price_thb' => round((float) $item->price_thb, 2),
+            'tier' => (string) $item->tier,
         ];
     }
 
@@ -341,7 +388,8 @@ class GiftService
         if (! $senderWallet->isActive()) {
             throw GiftException::make(GiftException::WALLET_INACTIVE, 'กระเป๋าเงินของคุณใช้งานไม่ได้ในขณะนี้', 403);
         }
-        if (! $recipientWallet->isActive()) {
+        // ของแต่งที่ผู้รับไม่ได้ส่วนแบ่งเงิน (0%) ไม่ต้องใช้กระเป๋าผู้รับ
+        if ($recipientCents > 0 && ! $recipientWallet->isActive()) {
             throw GiftException::make(GiftException::WALLET_INACTIVE, 'ผู้รับยังรับของขวัญไม่ได้ในขณะนี้', 409);
         }
         if ($blocked = DebtCollectionService::withdrawalBlockedMessage((int) $sender->id)) {
@@ -390,7 +438,8 @@ class GiftService
             'gift_snapshot' => $snapshot,
         ]);
 
-        $label = $snapshot ? $snapshot['emoji'].' '.$snapshot['name_th'].' x'.$quantity : 'ทิป';
+        $isCosmetic = $item !== null && $item->isCosmetic();
+        $label = $snapshot ? $snapshot['emoji'].' '.$snapshot['name_th'].($isCosmetic ? '' : ' x'.$quantity) : 'ทิป';
         $meta = [
             'gift_send_id' => (int) $send->id,
             'gift_code' => $snapshot['code'] ?? null,
@@ -410,15 +459,18 @@ class GiftService
             'transfer_out'
         );
 
-        $in = $this->wallets->deposit(
-            $recipientWallet,
-            $recipientCents / 100,
-            'ได้รับ'.$label.' จากลูกค้า'.($feeCents > 0 ? ' (หักค่าธรรมเนียม ฿'.number_format($feeCents / 100, 2).')' : ''),
-            self::REFERENCE_TYPE,
-            (int) $send->id,
-            $meta,
-            'transfer_in'
-        );
+        $in = null;
+        if ($recipientCents > 0) {
+            $in = $this->wallets->deposit(
+                $recipientWallet,
+                $recipientCents / 100,
+                'ได้รับ'.$label.' จากลูกค้า'.($feeCents > 0 ? ' (หักค่าธรรมเนียม ฿'.number_format($feeCents / 100, 2).')' : ''),
+                self::REFERENCE_TYPE,
+                (int) $send->id,
+                $meta,
+                'transfer_in'
+            );
+        }
 
         $platformTxId = null;
         if ($feeCents > 0) {
@@ -427,9 +479,14 @@ class GiftService
 
         $send->forceFill([
             'sender_wallet_transaction_id' => $out->id,
-            'recipient_wallet_transaction_id' => $in->id,
+            'recipient_wallet_transaction_id' => $in?->id,
             'platform_transaction_id' => $platformTxId,
         ])->save();
+
+        // 🏅 ของแต่ง → เข้าตู้ผู้รับ (transaction เดียวกับเงิน: เงินไม่ขยับ = ไม่ได้ของ)
+        if ($isCosmetic) {
+            $this->cosmetics->grant($send, $item, $recipient, $sender);
+        }
 
         // ของขวัญในไลฟ์ → เป็นบรรทัดคอมเมนต์ คนดูทุกคนเห็นผ่าน polling เดิม (ใน transaction เดียวกับเงิน)
         if ($contextType === GiftSend::CONTEXT_LIVE_SESSION) {
@@ -437,6 +494,67 @@ class GiftService
         }
 
         return $send;
+    }
+
+    /**
+     * 🔐 ตรวจ PIN กระเป๋าเงินของผู้ส่ง (เรียกนอก DB transaction เท่านั้น)
+     *
+     * ผิด = นับ failed_attempts ของกระเป๋า (ตัวเดียวกับถอน/โอน) ครบ 5 ครั้งล็อก 30 นาที
+     *
+     * @throws GiftException PIN_NOT_SET|PIN_REQUIRED|INVALID_PIN|WALLET_LOCKED
+     */
+    private function assertPin(User $sender, int $amountCents, mixed $pin): void
+    {
+        if (! $this->settings->pinNeededFor($amountCents / 100)) {
+            return;
+        }
+
+        $wallet = Wallet::where('user_id', $sender->id)->first();
+        if ($wallet && ! $wallet->isActive()) {
+            throw GiftException::make(GiftException::WALLET_LOCKED, 'กระเป๋าเงินถูกล็อกชั่วคราว (กรอก PIN ผิดหลายครั้งหรือถูกระงับ) กรุณาลองใหม่ภายหลัง', 403, [
+                'locked_until' => $wallet->locked_until?->toIso8601String(),
+            ]);
+        }
+        if (! $wallet || ! $wallet->hasPIN()) {
+            throw GiftException::make(GiftException::PIN_NOT_SET, 'กรุณาตั้ง PIN กระเป๋าเงินก่อนส่งของขวัญ (ใช้ยืนยันทุกครั้งที่ส่ง กันกดพลาด)', 422);
+        }
+
+        $pin = is_scalar($pin) ? trim((string) $pin) : '';
+        if ($pin === '') {
+            throw GiftException::make(GiftException::PIN_REQUIRED, 'กรุณาใส่ PIN กระเป๋าเงินเพื่อยืนยันการส่ง', 422);
+        }
+
+        try {
+            $this->wallets->verifyPinOrCountFailure($wallet, mb_substr($pin, 0, 20), 'Invalid PIN attempt (gift send)');
+        } catch (\Throwable $e) {
+            $wallet->refresh();
+            if (! $wallet->isActive()) {
+                throw GiftException::make(GiftException::WALLET_LOCKED, 'กรอก PIN ผิดหลายครั้ง กระเป๋าเงินถูกล็อกชั่วคราว 30 นาที', 403, [
+                    'locked_until' => $wallet->locked_until?->toIso8601String(),
+                ]);
+            }
+
+            throw GiftException::make(GiftException::INVALID_PIN, 'PIN ไม่ถูกต้อง', 403, [
+                'attempts_remaining' => max(0, 5 - (int) $wallet->failed_attempts),
+            ]);
+        }
+    }
+
+    /**
+     * สถานะ PIN ของผู้ใช้ (ให้หน้าเว็บ/แอปรู้ล่วงหน้าว่าต้องถาม PIN ไหม / ต้องพาไปตั้ง PIN ไหม)
+     *
+     * @return array{required: bool, min_amount: float, has_pin: bool, wallet_locked: bool}
+     */
+    public function pinStatus(?User $user): array
+    {
+        $wallet = $user ? Wallet::where('user_id', $user->id)->first() : null;
+
+        return [
+            'required' => $this->settings->pinRequired(),
+            'min_amount' => $this->settings->pinMinAmount(),
+            'has_pin' => (bool) $wallet?->hasPIN(),
+            'wallet_locked' => $wallet !== null && ! $wallet->isActive(),
+        ];
     }
 
     /**
@@ -460,6 +578,10 @@ class GiftService
                 throw GiftException::make(GiftException::VALIDATION_ERROR, 'จำนวนไม่ถูกต้อง', 422);
             }
             $quantity = (int) $rawQty;
+            // ของแต่งเกียรติยศมอบได้ครั้งละ 1 ชิ้น
+            if ($item->isCosmetic() && $quantity !== 1) {
+                throw GiftException::make(GiftException::VALIDATION_ERROR, 'ของแต่งมอบได้ครั้งละ 1 ชิ้น', 422);
+            }
             if ($quantity < 1 || $quantity > $this->settings->maxQuantity()) {
                 throw GiftException::make(GiftException::VALIDATION_ERROR, 'จำนวนต้องอยู่ระหว่าง 1–'.$this->settings->maxQuantity(), 422);
             }
@@ -491,7 +613,7 @@ class GiftService
      *
      * @throws GiftException NOT_ELIGIBLE
      */
-    private function resolveRecipient(User $sender, string $role, string $contextType, int $contextId): array
+    private function resolveRecipient(User $sender, string $role, string $contextType, int $contextId, bool $cosmetic = false): array
     {
         $deny = fn (string $message = 'คุณส่งของขวัญในรายการนี้ไม่ได้') => GiftException::make(GiftException::NOT_ELIGIBLE, $message, 403);
 
@@ -503,6 +625,10 @@ class GiftService
         };
 
         if ((int) $recipient->id === (int) $sender->id) {
+            if ($cosmetic) {
+                // ของแต่งเป็น "เกียรติ" ที่คนอื่นมอบให้เท่านั้น
+                throw GiftException::make(GiftException::SELF_PURCHASE, 'ของแต่งเกียรติยศซื้อให้ตัวเองไม่ได้ ต้องให้คนอื่นมอบให้เท่านั้น', 422);
+            }
             throw $deny('ส่งของขวัญให้ตัวเองไม่ได้');
         }
         if (method_exists($recipient, 'trashed') && $recipient->trashed()) {
@@ -710,9 +836,13 @@ class GiftService
             'amount_total' => round((float) $send->amount_total, 2),
             // ให้หน้าดูรู้ว่าบรรทัดไหนเป็นของที่ตัวเองเพิ่งส่ง (เล่นแอนิเมชันไปแล้ว ไม่เล่นซ้ำ)
             'send_id' => (int) $send->id,
+            // 🏅 ของแต่งเกียรติยศ (null = สติ๊กเกอร์/ทิป) — หน้าดูเขียน "มอบ" แทน "ส่ง xN"
+            'cosmetic_kind' => in_array($snapshot['kind'] ?? null, GiftItem::COSMETIC_KINDS, true) ? $snapshot['kind'] : null,
         ];
 
-        $body = $gift['emoji'].' ส่ง'.$gift['name_th'].($gift['quantity'] > 1 ? ' x'.$gift['quantity'] : '');
+        $body = $gift['cosmetic_kind'] !== null
+            ? $gift['emoji'].' มอบ'.$gift['name_th'].'ให้ผู้ไลฟ์'
+            : $gift['emoji'].' ส่ง'.$gift['name_th'].($gift['quantity'] > 1 ? ' x'.$gift['quantity'] : '');
         if ($send->message) {
             // ข้อความในห้องไลฟ์ผ่านตัวกรองเดียวกับคอมเมนต์ (คำต้องห้ามของร้าน)
             $clean = app(LiveCommentService::class)->clean($send->message);
@@ -755,10 +885,27 @@ class GiftService
             }
         }
 
+        $snapshot = $send->gift_snapshot;
+        $isCosmetic = is_array($snapshot) && in_array($snapshot['kind'] ?? null, GiftItem::COSMETIC_KINDS, true);
+        if ($isCosmetic) {
+            // ของใหม่อาจถูกสวมให้อัตโนมัติ → ล้างแคชให้เห็นทันที
+            $this->cosmetics->forget((int) $recipient->id);
+        }
+
         try {
-            $snapshot = $send->gift_snapshot;
-            $what = $snapshot ? $snapshot['emoji'].' '.$snapshot['name_th'].($send->quantity > 1 ? ' x'.$send->quantity : '') : '💸 ทิป';
-            $body = self::shortName($sender->name, 'ลูกค้า').' ส่ง'.$what.' ให้คุณ · ได้รับ ฿'.number_format((float) $send->recipient_amount, 2).' เข้ากระเป๋าแล้ว';
+            if ($isCosmetic) {
+                $days = $snapshot['duration_days'] ?? null;
+                $title = '🏅 คุณได้รับของแต่งเกียรติยศ!';
+                $body = self::shortName($sender->name, 'ลูกค้า').' มอบ '.$snapshot['emoji'].' '.$snapshot['name_th'].' ให้คุณ'
+                    .($days ? ' (ใช้ได้ '.$days.' วัน)' : ' (ถาวร)').' · เลือกสวมได้ที่ตู้ของแต่ง';
+                if ((float) $send->recipient_amount > 0) {
+                    $body .= ' · ได้รับ ฿'.number_format((float) $send->recipient_amount, 2).' เข้ากระเป๋าแล้ว';
+                }
+            } else {
+                $what = $snapshot ? $snapshot['emoji'].' '.$snapshot['name_th'].($send->quantity > 1 ? ' x'.$send->quantity : '') : '💸 ทิป';
+                $title = '🎁 คุณได้รับของขวัญ!';
+                $body = self::shortName($sender->name, 'ลูกค้า').' ส่ง'.$what.' ให้คุณ · ได้รับ ฿'.number_format((float) $send->recipient_amount, 2).' เข้ากระเป๋าแล้ว';
+            }
             if ($send->message) {
                 $body .= ' — "'.$send->message.'"';
             }
@@ -766,7 +913,7 @@ class GiftService
             app(NotificationService::class)->create(
                 $recipient,
                 'gift_received',
-                '🎁 คุณได้รับของขวัญ!',
+                $title,
                 $body,
                 [
                     'type' => 'gift_received',
@@ -775,7 +922,7 @@ class GiftService
                     'context_type' => $send->context_type,
                     'context_id' => (int) $send->context_id,
                     'amount' => round((float) $send->recipient_amount, 2),
-                    'screen' => $send->recipient_role === GiftSend::ROLE_RIDER ? 'rider-earnings' : 'wallet',
+                    'screen' => $isCosmetic ? 'gift-wardrobe' : ($send->recipient_role === GiftSend::ROLE_RIDER ? 'rider-earnings' : 'wallet'),
                 ],
             );
         } catch (\Throwable $e) {

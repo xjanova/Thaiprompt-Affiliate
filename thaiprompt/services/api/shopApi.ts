@@ -162,6 +162,8 @@ export interface StoreDetail {
   opening_hours?: StoreOpeningHours;
   /** 🎨 หน้าร้านที่ผู้ขายจัดเอง (เทมเพลต 3 แบบ ชุดเดียวกับเว็บ) — server รุ่นเก่าไม่ส่ง/ส่ง null = ใช้หน้าร้านแบบเดิม */
   storefront?: StorefrontPayload | null;
+  /** 🏅 ของแต่งเกียรติยศของเจ้าของร้าน (ค่าดิบ) — แปลงด้วย normalizeUserCosmetics (giftsApi) ก่อนแสดง */
+  owner_cosmetics?: unknown;
 }
 
 /** เทมเพลตหน้าร้าน (ตรงกับ App\Support\Shop\StorefrontTemplates) */
@@ -788,6 +790,10 @@ export interface ShopOrder {
   cancelled_at: string | null;
   /** QR ที่ยังรอชำระ (เฉพาะ GET /orders/{id}) */
   payment?: PaymentInstruction | null;
+  /** 💛 (2026-12-20) ไรเดอร์คนโปรดที่ล็อกไว้ตอนสั่ง (ค่าดิบ — normalizeCustomerLock) · null = ไม่ได้ล็อก / server เก่า */
+  customer_rider_lock?: unknown;
+  /** 💛 ไรเดอร์ที่ส่งถึงมือแล้ว → ปุ่มคนโปรด (ค่าดิบ — normalizeDeliveredFavorite) */
+  favorite_rider?: unknown;
 }
 
 export interface ShopOrderTracking {

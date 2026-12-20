@@ -277,6 +277,15 @@ export const FmOrderCard: React.FC<FmOrderCardProps> = ({ order, onAction, highl
           </View>
         </View>
 
+        {/* 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์คนโปรด — ล็อกยังมีผล + ไรเดอร์ว่าง = ร้านเลือกคนอื่นไม่ได้ (server ตัดสิน) */}
+        {!!order.customer_rider_lock && order.delivery_type === 'rider' && (
+          <MetaRow icon="heart" color={order.customer_rider_lock.pick_disabled ? colors.warning : colors.textMuted} lines={0}>
+            {`ลูกค้าเลือกไรเดอร์ ${order.customer_rider_lock.rider.display_name} · ${order.customer_rider_lock.status_label}${
+              order.customer_rider_lock.pick_disabled ? ' — ร้านเลือกไรเดอร์คนอื่นไม่ได้' : ''
+            }`}
+          </MetaRow>
+        )}
+
         {/* ---------- ปุ่ม ---------- */}
         {primary.length > 0 && (
           <View style={styles.actions}>

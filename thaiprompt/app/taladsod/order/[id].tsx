@@ -56,11 +56,13 @@ import {
   type FmOrder,
 } from '@/services/api/taladsodApi';
 import { HandoverEntryCard } from '@/components/handover/HandoverEntryCard';
+import { BuyerRiderLockCard } from '@/components/checkout/BuyerRiderLockCard';
 import { GiftTargetsCard } from '@/components/gifts';
 import { PartyModerationPanel } from '@/components/moderation/PartyModerationPanel';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
 import { LATE_CANCEL_REASON, buyerCancelView } from '@/utils/buyerCancel';
 import { useTheme, radii, spacing, typography } from '@/theme';
+import { OrderChatButton } from '@/components/order-chat/OrderChatButton';
 
 const ORDER_POLL_MS = 15000;
 const CANCEL_REASONS = ['เปลี่ยนใจไม่สั่งแล้ว', 'สั่งผิด อยากสั่งใหม่', 'รอนานเกินไป'];
@@ -305,6 +307,11 @@ export default function TaladsodOrderScreen() {
           )}
         </OrderStatusHero>
 
+        {/* ---------- 💛 ไรเดอร์คนโปรด: ล็อกที่เลือกไว้ตอนสั่ง + ปุ่มคนโปรดหลังส่งถึง (2026-12-20) ---------- */}
+        {isRider && (
+          <BuyerRiderLockCard lock={order.customer_rider_lock} delivered={order.favorite_rider} style={styles.handover} />
+        )}
+
         {/* ---------- รับของ: สแกน QR ใส่กันกับไรเดอร์ / ให้หัวใจหลังจบงาน ---------- */}
         {isRider && !!order.rider_job && (
           <HandoverEntryCard
@@ -316,6 +323,9 @@ export default function TaladsodOrderScreen() {
             style={styles.handover}
           />
         )}
+
+        {/* ---------- 💬📞 แชท + โทรในระบบ (ไม่ใช่ผู้ร่วมห้อง = ไม่แสดง) ---------- */}
+        <OrderChatButton type="fresh-market" orderId={order.id} />
 
         {/* ---------- คะแนน + รายงาน/บล็อก ร้านและไรเดอร์ของออเดอร์นี้ ---------- */}
         <PartyModerationPanel

@@ -7,6 +7,7 @@ use App\Models\LiveComment;
 use App\Models\LiveCommentBan;
 use App\Models\LiveSession;
 use App\Models\User;
+use App\Services\Gifts\CosmeticService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 
@@ -104,7 +105,10 @@ class LiveCommentService
             $rows = $query->orderByDesc('id')->limit($limit)->get()->reverse()->values();
         }
 
-        return $rows->map(fn (LiveComment $comment) => $this->present($comment))->all();
+        // 🏅 ของแต่งของทุกคนในชุดนี้ — อ่านแคชครั้งเดียว (กัน N+1)
+        $cosmetics = app(CosmeticService::class)->forUsers($rows->pluck('user_id'));
+
+        return $rows->map(fn (LiveComment $comment) => $this->present($comment, $cosmetics))->all();
     }
 
     /**
@@ -176,7 +180,10 @@ class LiveCommentService
     /**
      * @return array<string, mixed>
      */
-    private function present(LiveComment $comment): array
+    /**
+     * @param  array<int, array<string, mixed>|null>|null  $cosmetics  ของแต่งที่โหลดไว้แล้ว [userId => …] (null = โหลดเอง)
+     */
+    private function present(LiveComment $comment, ?array $cosmetics = null): array
     {
         $name = trim((string) ($comment->user?->name ?? ''));
 
@@ -188,6 +195,10 @@ class LiveCommentService
             'is_seller' => (bool) $comment->is_seller,
             // 🎁 บรรทัดของขวัญ (null = คอมเมนต์ปกติ) — หน้าดูเล่นแอนิเมชันเมื่อเจอบรรทัดใหม่ที่มีค่านี้
             'gift' => $comment->gift ?: null,
+            // 🏅 ของแต่งเกียรติยศที่ผู้คอมเมนต์สวมอยู่ {name_color, badges[], frame} (null = ไม่มี)
+            'cosmetics' => $cosmetics !== null
+                ? ($cosmetics[(int) $comment->user_id] ?? null)
+                : app(CosmeticService::class)->forUser((int) $comment->user_id),
             'created_at' => $comment->created_at?->toIso8601String(),
         ];
     }

@@ -239,3 +239,32 @@ describe('routeForNotification — ผลยืนยันตัวตน (eKYC
     expect(routeForNotification({ type: 'general', url: '/ekyc' })).toBe('/ekyc');
   });
 });
+
+describe('routeForNotification — 🎁 ของขวัญ / 🏅 ของแต่งเกียรติยศ', () => {
+  it('ได้รับของแต่ง (screen=gift-wardrobe) → ตู้ของแต่ง', () => {
+    expect(routeForNotification({ type: 'gift_received', screen: 'gift-wardrobe', gift_send_id: 3 })).toBe('/gift-wardrobe');
+  });
+
+  it('ไรเดอร์ได้ทิป → หน้ารายได้ไรเดอร์ · คนอื่น → ประวัติกระเป๋าเงิน', () => {
+    expect(routeForNotification({ type: 'gift_received', screen: 'rider-earnings' })).toBe('/rider-earnings');
+    expect(routeForNotification({ type: 'gift_received', screen: 'wallet' })).toBe('/wallet-history');
+  });
+});
+
+describe('routeForNotification — แชท/โทรระหว่างออเดอร์', () => {
+  it('ข้อความใหม่ / โทรไม่ได้รับ → ห้องแชทของออเดอร์', () => {
+    expect(routeForNotification({ type: 'order_chat_message', order_type: 'fresh-market', order_id: 15 })).toBe('/order-chat/fresh-market/15');
+    expect(routeForNotification({ type: 'order_call_missed', order_type: 'shop', order_id: '9', call_id: 3 })).toBe('/order-chat/shop/9');
+  });
+
+  it('สายเข้า → ห้องแชทพร้อมจอรับสาย', () => {
+    expect(routeForNotification({ type: 'order_call', event: 'ringing', order_type: 'shop', order_id: 9, call_id: 42 })).toBe(
+      '/order-chat/shop/9?call=42'
+    );
+  });
+
+  it('ชนิดออเดอร์แปลก / ไม่มีเลขออเดอร์ → หน้าแจ้งเตือน', () => {
+    expect(routeForNotification({ type: 'order_chat_message', order_type: 'evil', order_id: 1 })).toBe('/notifications');
+    expect(routeForNotification({ type: 'order_call', order_type: 'shop' })).toBe('/notifications');
+  });
+});

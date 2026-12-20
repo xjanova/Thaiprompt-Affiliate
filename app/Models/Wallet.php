@@ -137,8 +137,13 @@ class Wallet extends Model
     {
         $this->increment('failed_attempts');
 
+        // อ่านค่าล่าสุดจาก DB — ถ้ายิงหลายคำขอพร้อมกัน ค่าในหน่วยความจำจะเก่า (ทุกคำขอเห็น 0)
+        // แล้วไม่มีใครล็อกเลย ทำให้เดา PIN ได้เกิน 5 ครั้ง
+        $current = (int) static::query()->whereKey($this->getKey())->value('failed_attempts');
+        $this->setRawAttributes(array_merge($this->getAttributes(), ['failed_attempts' => $current]), true);
+
         // Lock wallet after 5 failed attempts
-        if ($this->failed_attempts >= 5) {
+        if ($current >= 5) {
             $this->lockTemporary(30);
         }
     }
