@@ -162,6 +162,9 @@ class ClassroomApiTest extends TestCase
         $this->assertSame([
             'id', 'role', 'role_label', 'title', 'description', 'rules_version', 'lesson_count', 'total_seconds',
             'completed_lessons', 'progress_pct', 'question_count', 'pass_score', 'points_reward', 'certified', 'certified_at', 'needs_refresh',
+            // (2026-12-20) หลักสูตรครบชุด — เพิ่มฟิลด์ท้ายเท่านั้น (แอปรุ่นเก่าไม่อ่าน)
+            'kind', 'audience', 'audience_label', 'category', 'level', 'level_label', 'cover_url', 'is_featured',
+            'xp_reward', 'certificate_enabled', 'estimated_seconds', 'lesson_types',
         ], array_keys($list[0]));
         $this->assertSame(2, $list[0]['lesson_count']);
         $this->assertSame(180, $list[0]['total_seconds']);
@@ -222,7 +225,9 @@ class ClassroomApiTest extends TestCase
         $this->assertCount(4, $quiz['questions']);
         $this->assertNotNull($quiz['expires_at']);
         foreach ($quiz['questions'] as $question) {
-            $this->assertSame(['id', 'question', 'choices'], array_keys($question));
+            // (2026-12-20) +type (single|multiple|true_false) — ข้อเดิมเป็น single
+            $this->assertSame(['id', 'question', 'type', 'choices'], array_keys($question));
+            $this->assertSame('single', $question['type']);
             $this->assertCount(4, $question['choices']);
         }
         $this->assertStringNotContainsString('correct_index', $response->getContent());
