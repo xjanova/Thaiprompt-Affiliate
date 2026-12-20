@@ -341,6 +341,13 @@ class RiderSenderBoostService
 
         $max = $reason === null ? $this->maxBonusFor($source, $current, (float) $weight['required_bonus']) : $current;
 
+        // โบนัสที่ตั้งใหม่ต้องถึง ฿10 (resolveTargetBonus) — เพดานต่ำกว่านั้น = ตั้งเพิ่มไม่ได้จริง
+        //   ถ้ายังเปิดช่องไว้ หน้าเว็บ/แอปเติมโบนัสแนะนำ (≤ เพดาน เช่น ฿7) แล้วกดเรียกไรเดอร์ไม่ผ่าน 422 วนซ้ำ
+        if ($reason === null && $max > $current && $max < \App\Services\ShippingService::MIN_CHARGE_FEE) {
+            $reason = 'รายได้ร้านจากออเดอร์นี้ไม่พอให้โบนัสขั้นต่ำ ฿'.number_format(\App\Services\ShippingService::MIN_CHARGE_FEE, 0).' เรียกไรเดอร์ได้ตามปกติโดยไม่ต้องเพิ่มโบนัส';
+            $max = $current;
+        }
+
         $sizes = [];
         foreach (DeliveryFeeCalculator::PACKAGE_SIZES as $value => $label) {
             $sizes[] = ['value' => $value, 'label' => $label, 'suggested_bonus' => $this->fees->sizeBonusHint($value)];

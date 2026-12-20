@@ -780,6 +780,8 @@ class SellerOrderApiController extends Controller
                 ])
                 ->values(),
             'allowed_actions' => $this->service->allowedActions($order, $sellerId),
+            // ปุ่มเรียกไรเดอร์ถูกซ่อนเพราะตั้งค่าร้านไม่พร้อม → บอกเหตุผล (null = ไม่ติด)
+            'rider_request_blocked_reason' => $this->service->riderRequestBlockedReason($order, $sellerId),
             // ขนาดของ + โบนัสร้าน (2026-12-16): ตัวเลือกให้แอปตอนกดเรียกไรเดอร์ / เพิ่มโบนัสระหว่างรอ · null = ไม่ได้ส่งด้วยไรเดอร์
             'rider_boost' => $order->isRiderDelivery() && $single
                 ? $this->service->riderBoostOptions($order)

@@ -3,8 +3,10 @@
 
     ตัวแปรจาก Admin\GpSplitSettingsController::index():
       $config          GpSplitService::config()
-      $pickerInit      ค่าเริ่มของตัวเลือก {ceo: แถวผู้ใช้|null, keymen: [แถวผู้ใช้]} (old input ก่อน ไม่งั้นค่าตั้ง)
-                       แถว = {id, name, email, phone, member_code, member_type, blocked} · หาไม่เจอ = {id, found: false}
+      $roleRows        ตารางบทบาท 1 คน = 1 แถว {id, name, email, phone, member_code, member_type, blocked, avatar,
+                       zone_claims, zone_profile, appointment, paid_total, roles:{ceo,keyman,zone}, saved:{ceo,keyman,zone}}
+                       (old input ก่อน ไม่งั้นค่าตั้ง) · หาไม่เจอ = found: false
+      $zoneOpenToAll   สวิตช์เปิดให้ทุกคนจองเขต (old input ก่อน)
       $totals          ยอดที่แบ่งแล้วต่อบทบาท [role => {total, orders}]
       $centralBalance  ยอดในกระเป๋ากลาง
       $recent          ส่วนแบ่งล่าสุด (paginate) · ดูทั้งหมด/กรอง/CSV ที่ admin.pricing.gp-split.payouts
@@ -106,68 +108,23 @@
             </div>
         </div>
 
-        {{-- ผู้รับ (2026-12-18) ค้นหาแล้วแตะเลือก แทนการพิมพ์ไอดีเอง — ฟอร์มยังส่งไอดีผ่าน hidden input 2 ช่องนี้เหมือนเดิม
-             ⚠️ x-show ห้ามอยู่บน element ที่ใส่ display ใน style เอง (Alpine ลบ display ทิ้งตอนแสดงกลับ) → ห่อ div ชั้นนอกแทน --}}
+        {{-- ตารางบทบาท (2026-12-20) แทนช่องเลือก CEO / คีย์แมน / ผู้จัดการเขต ที่เคยแยก 3 ช่อง — รายชื่อยังเก็บแยกเหมือนเดิม --}}
+        @include('admin.pricing.partials.gp-roles-table')
+
+        {{-- รากกลางผังผู้บริหาร --}}
         <div class="tp-card" style="padding:20px;">
-            <div class="tp-section-h" style="margin-bottom:4px;"><i class="fas fa-user-tie" style="color:var(--accent2);"></i> ผู้รับส่วนแบ่ง</div>
-            <div style="font-size:12px; color:var(--ink2); margin-bottom:14px;">
-                พิมพ์ชื่อ อีเมล เบอร์โทร รหัสสมาชิก หรือไอดีผู้ใช้ (อย่างน้อย 2 ตัวอักษร) แล้วแตะเลือกจากรายการ
-            </div>
-
-            <input type="hidden" name="ceo_user_id" value="{{ $pickerInit['ceo']['id'] ?? '' }}" :value="ceo ? ceo.id : ''">
-            <input type="hidden" name="keymen_user_ids" value="{{ implode(', ', array_column($pickerInit['keymen'], 'id')) }}" :value="keymenIdsText()">
-
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:18px;">
-                @foreach(['ceo' => 'CEO (1 คน)', 'keymen' => 'คีย์แมน (ฝ่ายบริหาร) — หลายคน · แบ่งเท่ากัน'] as $kind => $label)
-                    @include('admin.pricing.partials.gp-user-picker', ['kind' => $kind, 'label' => $label])
-                @endforeach
-            </div>
-
-            <div x-show="ceoAlsoKeyman()" x-cloak style="margin-top:12px; font-size:12.5px; color:var(--tp-warn, #d99a2b);">
-                <i class="fas fa-circle-exclamation"></i>
-                <span x-text="'#' + (ceo ? ceo.id : '') + ' เป็นทั้ง CEO และคีย์แมน — จะได้รับทั้งสองส่วน (บันทึกได้ ถ้าตั้งใจ)'"></span>
-            </div>
-
-            <div style="margin-top:14px;">
-                <label for="gs-root" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">รากกลางผังผู้บริหาร (รหัสสมาชิก)</label>
-                <input id="gs-root" type="text" name="management_root_code" maxlength="64" class="tp-input" value="{{ old('management_root_code', $rootMember?->member_code) }}" placeholder="เช่น AB12CD34" style="width:100%; min-height:44px;">
-                <div style="font-size:11.5px; color:var(--ink2); margin-top:6px;">
-                    @if($rootMember)
-                        ตอนนี้: {{ $rootMember->member_code }} {{ $rootMember->user?->name }}
-                        @unless($rootMember->isBusiness()) <span style="color:var(--tp-bad, #d9534f);">(ยังไม่ใช่นักธุรกิจ — ไม่ถูกใช้เป็นราก)</span> @endunless
-                    @else
-                        ยังไม่ได้ตั้ง — นักธุรกิจที่หานักธุรกิจด้านบนไม่เจอจะอยู่บนสุดของผัง
-                    @endif
-                    · นักธุรกิจใหม่ที่สายผู้แนะนำไม่มีนักธุรกิจเลย (หรืออัปเกรดโดยไม่กรอกรหัส) ต่อใต้คนนี้ · ถ้าคนนี้ยังเป็นผู้บริโภค ระบบตั้งเป็นนักธุรกิจให้ตอนบันทึก
-                </div>
+            <label for="gs-root" class="tp-section-h" style="display:block; margin-bottom:6px;"><i class="fas fa-seedling" style="color:var(--accent2);"></i> รากกลางผังผู้บริหาร (รหัสสมาชิก)</label>
+            <input id="gs-root" type="text" name="management_root_code" maxlength="64" class="tp-input" value="{{ old('management_root_code', $rootMember?->member_code) }}" placeholder="เช่น AB12CD34" style="width:100%; max-width:420px; min-height:44px;">
+            <div style="font-size:11.5px; color:var(--ink2); margin-top:6px;">
+                @if($rootMember)
+                    ตอนนี้: {{ $rootMember->member_code }} {{ $rootMember->user?->name }}
+                    @unless($rootMember->isBusiness()) <span style="color:var(--tp-bad, #d9534f);">(ยังไม่ใช่นักธุรกิจ — ไม่ถูกใช้เป็นราก)</span> @endunless
+                @else
+                    ยังไม่ได้ตั้ง — นักธุรกิจที่หานักธุรกิจด้านบนไม่เจอจะอยู่บนสุดของผัง
+                @endif
+                · นักธุรกิจใหม่ที่สายผู้แนะนำไม่มีนักธุรกิจเลย (หรืออัปเกรดโดยไม่กรอกรหัส) ต่อใต้คนนี้ · ถ้าคนนี้ยังเป็นผู้บริโภค ระบบตั้งเป็นนักธุรกิจให้ตอนบันทึก
             </div>
         </div>
-
-        {{-- ผู้จัดการเขต (เจ้าของตัดสิน 2026-12-19 ข้อ 5) — แยกจากคีย์แมน GP: อยู่ในรายชื่อนี้ = จองเขต/ปักหมุดบนแผนที่เขตได้
-             แต่ไม่ได้ส่วนแบ่ง GP · คีย์แมนที่ไม่อยู่ในรายชื่อนี้ = ได้ GP แต่จองเขตไม่ได้ --}}
-        <div class="tp-card" style="padding:20px;">
-            <div class="tp-section-h" style="margin-bottom:4px;"><i class="fas fa-map-location-dot" style="color:var(--accent2);"></i> ผู้จัดการเขต (แผนที่เขต)</div>
-            <div style="font-size:12px; color:var(--ink2); margin-bottom:14px;">
-                คนในรายชื่อนี้สมัครผู้จัดการเขต จองอำเภอ และปักหมุดออฟฟิศบนแผนที่เขตได้ · แยกจากคีย์แมน: อยู่ในรายชื่อนี้ไม่ได้ส่วนแบ่ง GP และไม่ทำให้ส่วนของคีย์แมนคนอื่นลดลง
-            </div>
-
-            {{-- เปิดให้ทุกคน (2026-12-19): ติ๊ก = สมาชิกทุกคนสมัคร/จองเขต/ปักหมุดได้ · ไม่ติ๊ก = เฉพาะรายชื่อด้านล่าง --}}
-            <label style="display:inline-flex; align-items:center; gap:10px; min-height:44px; cursor:pointer; margin-bottom:6px;">
-                <input type="hidden" name="zone_open_to_all" value="0">
-                <input type="checkbox" name="zone_open_to_all" value="1" @checked(old('zone_open_to_all', \App\Services\ZoneMapService::configuredOpenToAll()))>
-                <span style="font-weight:700;">เปิดให้สมาชิกทุกคนจองเขตได้</span>
-            </label>
-            <div style="font-size:12px; color:var(--ink2); margin-bottom:14px;">
-                ติ๊กไว้ = ทุกคนสมัครผู้จัดการเขต จองอำเภอ และปักหมุดออฟฟิศได้ · ไม่ติ๊ก = เฉพาะคนในรายชื่อด้านล่าง (คนอื่นเห็นแค่รายละเอียดและแชทติดต่อ) · หนังสือแต่งตั้งออกได้เฉพาะคนในรายชื่อเสมอ
-            </div>
-
-            <input type="hidden" name="zone_manager_user_ids" value="{{ implode(', ', array_column($pickerInit['zone'], 'id')) }}" :value="zoneIdsText()">
-
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:18px;">
-                @include('admin.pricing.partials.gp-user-picker', ['kind' => 'zone', 'label' => 'ผู้จัดการเขต — หลายคน'])
-            </div>
-        </div>
-
         {{-- ผังบริหารสายงาน --}}
         <div class="tp-card" style="padding:20px;">
             <div class="tp-section-h" style="margin-bottom:6px;"><i class="fas fa-sitemap" style="color:var(--accent2);"></i> ผังบริหารสายงาน (สัดส่วนต่อชั้น)</div>
@@ -422,51 +379,135 @@
             // ติ๊ก "ล้างตารางชั้น" (clear_levels) — ช่องชั้นถูกปิด ปุ่มบันทึกกดได้แม้ผลรวมเป็น 0
             clearLevels: @js((bool) old('clear_levels')),
 
-            // ผู้รับส่วนแบ่ง: ceo = แถวผู้ใช้ | null, keymen = [แถวผู้ใช้] (แถวที่ found === false = ไอดีที่หาผู้ใช้ไม่เจอ)
-            ceo: @js($pickerInit['ceo']),
-            keymen: @js($pickerInit['keymen']),
-            // ผู้จัดการเขต (ข้อ 5, 2026-12-19) — รายชื่อแยกจากคีย์แมน ไม่ได้ส่วนแบ่ง GP
-            zone: @js($pickerInit['zone']),
-            search: {
-                ceo: gpUserSearch(GP_USER_SEARCH_URL),
-                keymen: gpUserSearch(GP_USER_SEARCH_URL),
-                zone: gpUserSearch(GP_USER_SEARCH_URL),
+            // ตารางบทบาท (2026-12-20): 1 คน = 1 แถว · roles = ที่ติ๊กอยู่ในหน้า · saved = ค่าที่บันทึกอยู่
+            rows: @js($roleRows).map(r => ({ ...r, flash: false })),
+            zoneOpen: @js($zoneOpenToAll),
+            zoneOpenSaved: @js(\App\Services\ZoneMapService::configuredOpenToAll()),
+            notice: '',
+            search: { add: gpUserSearch(GP_USER_SEARCH_URL) },
+
+            roleLabel(role) {
+                return { ceo: 'CEO', keyman: 'คีย์แมน GP', zone: 'ผู้จัดการเขต' }[role] || role;
             },
-            chips(kind) {
-                if (kind === 'ceo') return this.ceo ? [this.ceo] : [];
-                return this[kind];
+            findRow(id) {
+                return this.rows.find(r => r.id === id) || null;
             },
-            isPicked(kind, u) {
-                if (kind === 'ceo') return !!this.ceo && this.ceo.id === u.id;
-                return this[kind].some(k => k.id === u.id);
+            ceoRow() {
+                return this.rows.find(r => r.roles.ceo) || null;
             },
-            // เลือกจากผลค้นหา: CEO = แทนที่คนเดิม · คีย์แมน/ผู้จัดการเขต = เพิ่ม (ซ้ำ = ไม่เพิ่ม) แล้วปิดรายการ
-            pick(kind, u) {
-                if (kind === 'ceo') {
-                    this.ceo = u;
-                } else if (!this[kind].some(k => k.id === u.id)) {
-                    this[kind].push(u);
+            countRole(role) {
+                return this.rows.filter(r => r.roles[role]).length;
+            },
+            // ค่าที่ส่งไปบันทึก: ceo = ไอดีเดียว · keyman / zone = ไอดีคั่นจุลภาค
+            idsText(role) {
+                return this.rows.filter(r => r.roles[role]).map(r => r.id).join(', ');
+            },
+            label(r) {
+                return '#' + r.id + ' ' + (r.found === false ? '(ไม่พบผู้ใช้)' : (r.name || ''));
+            },
+            initial(r) {
+                return (String(r.name || '?').trim().charAt(0) || '?').toUpperCase();
+            },
+            isDirty(r) {
+                return ['ceo', 'keyman', 'zone'].some(k => !!r.roles[k] !== !!r.saved[k]);
+            },
+            anyDirty() {
+                return this.zoneOpen !== this.zoneOpenSaved
+                    || this.rows.some(r => this.isDirty(r))
+                    || this.removedSaved.length > 0;
+            },
+            // แถวที่ลบไปแล้วแต่ยังมีสิทธิ์ที่บันทึกอยู่ (ยังนับว่าแก้แล้วยังไม่บันทึก)
+            removedSaved: [],
+
+            // ติ๊ก/เอาติ๊กออก: เอาสิทธิ์ที่บันทึกไว้ออก = ยืนยันก่อน · ติ๊ก CEO คนใหม่ = ยืนยันย้าย CEO จากคนเดิม
+            toggleRole(r, role, ev) {
+                const on = !r.roles[role];
+                if (!on && r.saved[role]
+                    && !confirm('เอาสิทธิ์ "' + this.roleLabel(role) + '" ของ ' + this.label(r) + ' ออก?\n' + this.loseText(role) + '\n(มีผลเมื่อกดบันทึก)')) {
+                    ev.preventDefault();
+                    return;
                 }
-                this.search[kind].reset();
+                if (on && role === 'ceo') {
+                    const old = this.ceoRow();
+                    if (old && old !== r) {
+                        if (!confirm('CEO มีได้ 1 คน — ย้าย CEO จาก ' + this.label(old) + ' ไปเป็น ' + this.label(r) + '?\n(มีผลเมื่อกดบันทึก)')) {
+                            ev.preventDefault();
+                            return;
+                        }
+                        old.roles.ceo = false;
+                    }
+                }
+                r.roles[role] = on;
             },
-            unpick(kind, id) {
-                if (kind === 'ceo') {
-                    this.ceo = null;
+            loseText(role) {
+                return {
+                    ceo: 'จะไม่ได้ส่วน CEO ของ GP อีก (ส่วนนี้เข้ากระเป๋ากลางถ้าไม่มี CEO)',
+                    keyman: 'จะไม่ได้ส่วนแบ่งคีย์แมนของ GP อีก',
+                    zone: 'จะจองเขต/ปักหมุดไม่ได้ (ยกเว้นตอนเปิดให้ทุกคน) และเขตที่จองไว้จะซ่อนจากแผนที่เมื่อปิดการเปิดให้ทุกคน',
+                }[role] || '';
+            },
+            removeRow(r) {
+                const had = ['ceo', 'keyman', 'zone'].filter(k => r.roles[k] || r.saved[k]);
+                if (had.length && !confirm('ลบ ' + this.label(r) + ' ออกจากตาราง?\nจะเอาสิทธิ์ออก: ' + had.map(k => this.roleLabel(k)).join(', ') + '\n(มีผลเมื่อกดบันทึก)')) {
+                    return;
+                }
+                if (['ceo', 'keyman', 'zone'].some(k => r.saved[k])) this.removedSaved.push(r.id);
+                this.rows = this.rows.filter(x => x !== r);
+            },
+            // เพิ่มจากผลค้นหา: มีแล้ว = กระพริบแถวเดิม · ไม่มี = เพิ่มแถวใหม่ยังไม่มีบทบาท (ให้แอดมินติ๊กเอง)
+            addRow(u) {
+                this.search.add.reset();
+                let r = this.findRow(u.id);
+                if (r) {
+                    this.notice = this.label(r) + ' อยู่ในตารางแล้ว';
                 } else {
-                    this[kind] = this[kind].filter(k => k.id !== id);
+                    const back = this.removedSaved.includes(u.id);
+                    this.removedSaved = this.removedSaved.filter(id => id !== u.id);
+                    r = { ...u, roles: { ceo: false, keyman: false, zone: false }, saved: { ceo: false, keyman: false, zone: false }, flash: false };
+                    if (back) r.saved = { ...r.saved, ...(this.savedOf[u.id] || {}) };
+                    this.rows.push(r);
+                    this.notice = 'เพิ่ม ' + this.label(r) + ' แล้ว — ติ๊กบทบาทที่ต้องการในแถว';
                 }
+                r = this.findRow(u.id);
+                r.flash = true;
+                setTimeout(() => { const x = this.findRow(u.id); if (x) x.flash = false; }, 2000);
             },
-            keymenIdsText() {
-                return this.keymen.map(k => k.id).join(', ');
-            },
-            zoneIdsText() {
-                return this.zone.map(k => k.id).join(', ');
-            },
+            // บทบาทที่บันทึกอยู่ของแต่ละไอดี (ไว้คืนค่า saved ตอนลบแถวแล้วเพิ่มกลับ)
+            savedOf: Object.fromEntries(@js($roleRows).map(r => [r.id, r.saved])),
+
             perKeymanPercent() {
-                return this.keymen.length ? (Number(this.parts.keymen_percent) || 0) / this.keymen.length : 0;
+                const n = this.countRole('keyman');
+                return n ? (Number(this.parts.keymen_percent) || 0) / n : 0;
             },
-            ceoAlsoKeyman() {
-                return !!this.ceo && this.keymen.some(k => k.id === this.ceo.id);
+            // คอลัมน์ "ได้อะไรตอนนี้" — คิดสดจากที่ติ๊กอยู่ + % ที่กรอกอยู่ในฟอร์ม
+            gets(r) {
+                const out = [];
+                if (r.found === false) out.push({ icon: 'fa-triangle-exclamation', text: 'ไม่พบผู้ใช้ — ลบแถวนี้ก่อนบันทึก', tone: 'bad' });
+                if (r.blocked && (r.roles.ceo || r.roles.keyman || r.roles.zone)) out.push({ icon: 'fa-ban', text: 'บัญชีถูกระงับ — บันทึกไม่ได้ เอาติ๊กออกก่อน', tone: 'bad' });
+                let pct = 0;
+                if (r.roles.ceo) pct += Number(this.parts.ceo_percent) || 0;
+                if (r.roles.keyman) pct += this.perKeymanPercent();
+                if (r.roles.ceo || r.roles.keyman) {
+                    const why = [r.roles.ceo ? 'CEO ' + this.fmt(this.parts.ceo_percent) + '%' : null,
+                        r.roles.keyman ? 'คีย์แมน ' + this.fmt(this.perKeymanPercent()) + '%' : null].filter(Boolean).join(' + ');
+                    out.push({ icon: 'fa-coins', text: 'ได้ ' + this.fmt(pct) + '% ของ GP ทุกออเดอร์ (' + why + ')', tone: 'ok' });
+                }
+                const canZone = r.roles.zone || this.zoneOpen;
+                if (r.roles.zone) {
+                    out.push({ icon: 'fa-map-location-dot', text: 'จองเขตได้ · จองอยู่ ' + r.zone_claims + ' อำเภอ' + (r.zone_profile ? '' : ' · ยังไม่ได้สมัครบนแผนที่'), tone: 'ok' });
+                    out.push(r.appointment
+                        ? { icon: 'fa-file-signature', text: 'หนังสือแต่งตั้ง ' + (r.appointment.no || '') + (r.appointment.active ? '' : ' (ถูกเพิกถอน)'), tone: r.appointment.active ? 'ok' : 'warn' }
+                        : { icon: 'fa-file-circle-question', text: 'ยังไม่มีหนังสือแต่งตั้ง', tone: '' });
+                } else if (r.zone_claims > 0 || r.zone_profile) {
+                    out.push(canZone
+                        ? { icon: 'fa-map-location-dot', text: 'จองเขตได้เพราะเปิดให้ทุกคน · จองอยู่ ' + r.zone_claims + ' อำเภอ · ออกหนังสือแต่งตั้งไม่ได้', tone: 'warn' }
+                        : { icon: 'fa-eye-slash', text: 'มีเขตที่จองไว้ ' + r.zone_claims + ' อำเภอ แต่ซ่อนจากแผนที่ (ไม่ได้ติ๊กผู้จัดการเขต)', tone: 'warn' });
+                }
+                if (r.paid_total > 0) out.push({ icon: 'fa-wallet', text: 'ได้รับ GP แล้วรวม ฿' + Number(r.paid_total).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), tone: '' });
+                if (!r.roles.ceo && !r.roles.keyman && !r.roles.zone && r.found !== false && !(r.zone_claims > 0 || r.zone_profile)) {
+                    out.push({ icon: 'fa-circle-minus', text: 'ยังไม่มีบทบาท — ติ๊กบทบาท หรือแถวนี้จะหายไปหลังบันทึก', tone: '' });
+                }
+                return out;
             },
             // บรรทัดรองใต้ชื่อ: รหัสสมาชิก · อีเมล (· เบอร์ ในรายการผลค้นหา)
             userSub(u, withPhone) {

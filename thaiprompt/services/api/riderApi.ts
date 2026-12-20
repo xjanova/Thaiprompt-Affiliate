@@ -335,6 +335,8 @@ export interface RiderJobSummary {
   route_polyline?: string | null;
   /** ลูกค้าประจำล็อกเรียกไรเดอร์คนนี้โดยตรง (ได้ข้อเสนอก่อนคนอื่นช่วงสั้นๆ) */
   locked_by_buyer?: boolean;
+  /** ร้านเลือกไรเดอร์คนนี้ให้รับก่อน (2026-12-19 · server รุ่นเก่าไม่ส่งมา) — ไม่ใช่ลูกค้าเรียก */
+  locked_by_store?: boolean;
   // ---------- ขนาดของ + โบนัสร้าน (2026-12-16 · optional — server รุ่นเก่าไม่ส่งมา) ----------
   /** ขนาดของที่ร้านเลือก: small = ชิ้นเล็ก · medium = ขนาดกลาง · large = ชิ้นใหญ่/หนัก */
   package_size?: RiderPackageSize | string | null;

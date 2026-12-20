@@ -1060,6 +1060,15 @@ export default function RiderJobDetailScreen() {
             style={styles.block}
           />
         )}
+        {job.status === 'pending' && !!job.locked_by_store && (
+          <NoticeCard
+            icon="storefront"
+            tone="gold"
+            title={`${job.pickup?.name || 'ร้าน'}เลือกคุณให้รับงานนี้`}
+            message="รับงานก่อนเปิดให้ไรเดอร์คนอื่น"
+            style={styles.block}
+          />
+        )}
         {job.status === 'pending' && !!job.locked_by_buyer && (
           <NoticeCard
             icon="heart"

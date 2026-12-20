@@ -182,6 +182,44 @@ class RiderScheduledCommandsTest extends TestCase
         $this->assertSame(1, (int) $rider->fresh()->completed_jobs);
     }
 
+    /**
+     * งานที่เคลียร์เงินไม่ได้ถาวรต้องไม่ขวางคิว — sweep วนรอบจนลองครบทุกงาน (เดิมเอาเก่าสุด 50 งานเสมอ)
+     */
+    public function test_settlement_retry_rotates_past_jobs_that_never_settle(): void
+    {
+        $rider = $this->makeRider();
+        Cache::forget(\App\Services\RiderEarningService::SWEEP_CURSOR_UNSETTLED);
+
+        $ids = [];
+        foreach (range(1, 5) as $i) {
+            $ids[] = (int) RiderJob::forceCreate([
+                'job_number' => 'RJTEST'.$i,
+                'title' => 'งานทดสอบ '.$i,
+                'status' => 'completed',
+                'rider_id' => $rider->id,
+                'pickup_address' => 'ร้าน',
+                'pickup_latitude' => self::PICKUP_LAT,
+                'pickup_longitude' => self::PICKUP_LNG,
+                'delivery_address' => 'บ้าน',
+                'delivery_latitude' => 13.74,
+                'delivery_longitude' => 100.53,
+                'cod_amount' => 0,
+                'completed_at' => now()->subDays(10 - $i),
+            ])->id;
+        }
+
+        $earnings = app(\App\Services\RiderEarningService::class);
+        $seen = [];
+        foreach (range(1, 3) as $round) {
+            $batch = $earnings->unsettledJobs(2)->pluck('id')->map(fn ($id) => (int) $id)->all();
+            $this->assertCount(2, $batch, 'แต่ละรอบต้องได้งานเต็มจำนวน');
+            $seen = array_merge($seen, $batch);
+        }
+
+        // 3 รอบ × 2 งาน ครอบคลุมครบทั้ง 5 งาน (เดิมได้ 2 งานแรกซ้ำทุกรอบ)
+        $this->assertEqualsCanonicalizing($ids, array_values(array_unique($seen)));
+    }
+
     // =====================================================
     // Helpers
     // =====================================================

@@ -825,6 +825,22 @@ class RiderJob extends Model
     }
 
     /**
+     * ล็อกแถวออเดอร์ต้นทางของงานนี้ (ต้องอยู่ใน transaction · ไม่มีต้นทาง = ไม่ทำอะไร)
+     *
+     * ลำดับล็อกเดียวกันทั้งระบบ: ออเดอร์ → (ไรเดอร์) → งาน → ส่งมอบ
+     * ยกเลิกออเดอร์ล็อกออเดอร์ก่อนแล้วค่อยล็อกงาน (Order::cancel → cancelJobsForSource) และกดรับงานก็ล็อกออเดอร์ก่อน
+     * ทางที่ล็อกงานก่อนแล้วค่อยแตะออเดอร์ (เปลี่ยนสถานะ/สแกนส่งมอบ/เคลียร์เงิน COD) ต้องเรียกตัวนี้ก่อน
+     * ไม่งั้นไรเดอร์กดพร้อมกับที่มีคนยกเลิกออเดอร์ → MySQL ตัดฝั่งหนึ่งทิ้ง (deadlock) ผู้ใช้เห็น error
+     */
+    public function lockSourceForUpdate(): void
+    {
+        $source = $this->deliverableSource();
+        if ($source instanceof Model) {
+            $source->newQuery()->whereKey($source->getKey())->lockForUpdate()->first();
+        }
+    }
+
+    /**
      * user_id ของผู้เกี่ยวข้องกับออเดอร์ (ผู้ซื้อ ผู้ขาย) — ใช้กันรับงานตัวเอง + ส่งแจ้งเตือน
      *
      * @return array<int, int>

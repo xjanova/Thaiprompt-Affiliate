@@ -187,4 +187,54 @@ class SellerShopFlowAuditTest extends TestCase
         $this->assertEqualsWithDelta(200.0, (float) $monthly->firstWhere('month', 'Feb 2026')['total'], 0.001);
         $this->assertEqualsWithDelta(300.0, (float) $monthly->firstWhere('month', 'Mar 2026')['total'], 0.001);
     }
+
+    /**
+     * ดีไซน์ v5 (2026-12-20): กราฟรายวัน 30 วัน + "สิ่งที่ต้องทำวันนี้" ต้องนับจากข้อมูลจริงของร้านนี้เท่านั้น
+     * และหน้าใหม่ (ธีมโนวา) เรนเดอร์ได้ทั้งตอนมีออเดอร์
+     */
+    public function test_seller_dashboard_v5_daily_revenue_and_todo_counts(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-20 12:00:00'));
+
+        [$seller, $store] = $this->makeSellerWithStore();
+        $seller->forceFill(['kyc_status' => 'approved'])->save();
+        $product = $this->makeProduct($seller, $store, ['price' => 100, 'stock_quantity' => 2, 'low_stock_threshold' => 5]);
+        $buyer = $this->makeBuyer();
+
+        $paid = ['store_id' => $store->id, 'status' => 'paid', 'payment_status' => 'paid', 'payment_method' => 'wallet', 'paid_at' => now()];
+
+        // วันนี้ 2 ชิ้น = 200 (ยังไม่มีเลขพัสดุ → นับเป็น "รอจัดส่ง") · 3 วันก่อน 1 ชิ้น = 100 · 40 วันก่อน (นอกกรอบ 30 วัน)
+        $this->makeOrder($buyer, [['product' => $product, 'qty' => 2]], $paid);
+        $old = $this->makeOrder($buyer, [['product' => $product, 'qty' => 1]], $paid + ['tracking_number' => 'TH123']);
+        Order::whereKey($old->id)->update(['created_at' => '2026-12-17 09:00:00']);
+        $outside = $this->makeOrder($buyer, [['product' => $product, 'qty' => 5]], $paid + ['tracking_number' => 'TH456']);
+        Order::whereKey($outside->id)->update(['created_at' => '2026-11-10 09:00:00']);
+        // ยังไม่จ่าย (ไม่ใช่ COD) → ไม่นับรายได้ ไม่นับรอจัดส่ง
+        $this->makeOrder($buyer, [['product' => $product, 'qty' => 9]], ['store_id' => $store->id]);
+
+        // ร้านอื่นต้องไม่ปนเข้ามา
+        [$other, $otherStore] = $this->makeSellerWithStore();
+        $otherProduct = $this->makeProduct($other, $otherStore, ['price' => 999]);
+        $this->makeOrder($buyer, [['product' => $otherProduct, 'qty' => 1]], ['store_id' => $otherStore->id] + $paid);
+
+        $response = $this->actingAs($seller->fresh())->get(route('seller.dashboard'))
+            ->assertOk()
+            ->assertSee('สิ่งที่ต้องทำวันนี้')
+            ->assertSee('คำสั่งซื้อล่าสุด')
+            ->assertSee('theme-nova/member/seller-dashboard.css', false);
+
+        $daily = collect($response->viewData('dailyRevenue'));
+        $this->assertCount(30, $daily);
+        $this->assertSame('2026-11-21', $daily->first()['date']);
+        $this->assertSame('2026-12-20', $daily->last()['date']);
+        $this->assertEqualsWithDelta(200.0, $daily->firstWhere('date', '2026-12-20')['total'], 0.001);
+        $this->assertEqualsWithDelta(100.0, $daily->firstWhere('date', '2026-12-17')['total'], 0.001);
+        $this->assertEqualsWithDelta(300.0, $daily->sum('total'), 0.001, 'นอกกรอบ 30 วัน / ยังไม่จ่าย / ร้านอื่น ต้องไม่ถูกนับ');
+
+        $todo = $response->viewData('todo');
+        $this->assertSame(1, $todo['ship']);
+        $this->assertSame(1, $todo['stock']);
+        $this->assertSame(0, $todo['reviews']);
+        $this->assertSame(0, $todo['chats']);
+    }
 }

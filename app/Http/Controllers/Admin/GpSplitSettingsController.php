@@ -8,6 +8,9 @@ use App\Models\MlmMember;
 use App\Models\PlatformWallet;
 use App\Models\Setting;
 use App\Models\User;
+use App\Models\ZoneClaim;
+use App\Models\ZoneManagerAppointment;
+use App\Models\ZoneManagerProfile;
 use App\Services\GpSplitService;
 use App\Services\ManagementTreeService;
 use App\Services\SettingAuditService;
@@ -37,7 +40,12 @@ class GpSplitSettingsController extends Controller
     /**
      * คอลัมน์ users ที่ตัวเลือกผู้รับใช้ (ห้ามเพิ่มรหัสผ่าน/โทเคน)
      */
-    private const PICKER_COLUMNS = ['id', 'name', 'email', 'phone', 'blocked_at'];
+    private const PICKER_COLUMNS = ['id', 'name', 'email', 'phone', 'blocked_at', 'profile_picture', 'line_picture_url'];
+
+    /**
+     * จำนวนแถว "จองเขตอยู่แต่ไม่มีบทบาท" สูงสุดที่แสดงในตารางบทบาท (ตอนเปิดให้ทุกคนจองเขต อาจมีหลายคน)
+     */
+    private const EXTRA_ZONE_ROWS = 100;
 
     /**
      * จำนวนผลค้นหาสูงสุดต่อครั้ง
@@ -65,25 +73,37 @@ class GpSplitSettingsController extends Controller
         // ผู้จัดการเขต (ข้อ 5, 2026-12-19) — รายชื่อแยกจากคีย์แมน
         $zoneIds = GpSplitService::normalizeUserIds($request->old('zone_manager_user_ids', implode(', ', ZoneMapService::configuredManagerIds())));
 
-        $pickerIds = array_values(array_unique(array_filter(array_merge([$ceoId], $keymenIds, $zoneIds))));
-        $rows = $pickerIds === [] ? [] : $this->pickerRows(User::whereIn('id', $pickerIds)->get(self::PICKER_COLUMNS));
+        // ตารางบทบาท (เจ้าของสั่ง 2026-12-20 "เห็นชัดว่าใครเป็นใคร ใครได้อะไร เป็นตารางแก้ไข")
+        // 1 คน = 1 แถว · ติ๊กบทบาท CEO / คีย์แมน GP / ผู้จัดการเขต แยกกัน · รายชื่อยังเก็บในค่าตั้งเดิมแยกกันเหมือนเดิม
+        // + คนที่จองเขต/ลงทะเบียนผู้จัดการเขตไว้แต่ไม่อยู่ในรายชื่อไหน (เช่น จองตอนเปิดให้ทุกคน) แสดงเป็นแถว "ไม่มีบทบาท"
+        $listed = array_values(array_unique(array_filter(array_merge([$ceoId], $keymenIds, $zoneIds))));
+        $extraIds = ZoneManagerProfile::query()->whereNotIn('user_id', $listed ?: [0])->pluck('user_id')
+            ->merge(ZoneClaim::query()->whereNotIn('user_id', $listed ?: [0])->distinct()->pluck('user_id'))
+            ->map(fn ($id) => (int) $id)->unique()->sort()->take(self::EXTRA_ZONE_ROWS)->values()->all();
 
-        // ไอดีที่หาผู้ใช้ไม่เจอ (ลบไปแล้ว/พิมพ์ผิดในค่าเก่า) → ชิป "ไม่พบผู้ใช้" ให้แอดมินเอาออกเอง
-        $toRow = fn (int $id): array => $rows[$id] ?? [
-            'id' => $id,
-            'name' => null,
-            'email' => null,
-            'phone' => null,
-            'member_code' => null,
-            'member_type' => null,
-            'blocked' => false,
-            'found' => false,
-        ];
-        $pickerInit = [
-            'ceo' => $ceoId ? $toRow($ceoId) : null,
-            'keymen' => array_map($toRow, $keymenIds),
-            'zone' => array_map($toRow, $zoneIds),
-        ];
+        $allIds = array_values(array_unique(array_merge($listed, $extraIds)));
+        $rows = $allIds === [] ? [] : $this->pickerRows(User::whereIn('id', $allIds)->get(self::PICKER_COLUMNS));
+
+        // ไอดีที่หาผู้ใช้ไม่เจอ (ลบไปแล้ว/พิมพ์ผิดในค่าเก่า) → แถว "ไม่พบผู้ใช้" ให้แอดมินลบแถวเอง
+        $toRow = fn (int $id): array => $rows[$id] ?? $this->missingRow($id);
+        $savedCeo = $config['ceo_user_id'] ? (int) $config['ceo_user_id'] : null;
+        $savedZone = ZoneMapService::configuredManagerIds();
+        $roleRows = [];
+        foreach ($allIds as $id) {
+            $roleRows[] = $toRow($id) + [
+                'roles' => [
+                    'ceo' => $id === $ceoId,
+                    'keyman' => in_array($id, $keymenIds, true),
+                    'zone' => in_array($id, $zoneIds, true),
+                ],
+                // บทบาทตามค่าที่บันทึกอยู่ (ไว้เทียบว่าแก้อะไรไปแล้วแต่ยังไม่กดบันทึก)
+                'saved' => [
+                    'ceo' => $id === $savedCeo,
+                    'keyman' => in_array($id, $config['keymen_user_ids'], true),
+                    'zone' => in_array($id, $savedZone, true),
+                ],
+            ];
+        }
 
         $totals = GpSplitPayout::query()
             ->where('status', '!=', GpSplitPayout::STATUS_REVERSED)
@@ -99,7 +119,8 @@ class GpSplitSettingsController extends Controller
         return view('admin.pricing.gp-split', [
             'config' => $config,
             'rootMember' => $rootMember,
-            'pickerInit' => $pickerInit,
+            'roleRows' => $roleRows,
+            'zoneOpenToAll' => (bool) $request->old('zone_open_to_all', ZoneMapService::configuredOpenToAll()),
             'totals' => $totals,
             // อ่านตาม slug ตรง ๆ — ไม่ใช้ GpSplitService::centralWallet() ที่สร้างกระเป๋าเมื่อยังไม่มี (หน้านี้เป็น GET)
             'centralBalance' => round((float) (PlatformWallet::query()->where('slug', GpSplitService::CENTRAL_WALLET_SLUG)->value('balance') ?? 0), 2),
@@ -359,10 +380,27 @@ class GpSplitSettingsController extends Controller
             ->unique('user_id')
             ->keyBy('user_id');
 
+        $ids = $users->pluck('id')->map(fn ($id) => (int) $id)->all();
+        // สิ่งที่แต่ละคนได้อยู่ตอนนี้: จำนวนอำเภอที่จอง · ลงทะเบียนผู้จัดการเขตแล้วหรือยัง · หนังสือแต่งตั้ง · ยอด GP ที่ได้รับแล้ว
+        $claims = ZoneClaim::query()->whereIn('user_id', $ids)->select('user_id', DB::raw('COUNT(*) as n'))->groupBy('user_id')->pluck('n', 'user_id');
+        $profiles = ZoneManagerProfile::query()->whereIn('user_id', $ids)->pluck('user_id')->map(fn ($id) => (int) $id)->flip();
+        $letters = ZoneManagerAppointment::query()->whereIn('user_id', $ids)
+            ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [ZoneManagerAppointment::STATUS_ACTIVE])
+            ->orderByDesc('id')
+            ->get(['user_id', 'appointment_no', 'status'])
+            ->unique('user_id')
+            ->keyBy('user_id');
+        $paid = GpSplitPayout::query()->whereIn('user_id', $ids)
+            ->where('status', '!=', GpSplitPayout::STATUS_REVERSED)
+            ->select('user_id', DB::raw('SUM(amount) as total'))
+            ->groupBy('user_id')
+            ->pluck('total', 'user_id');
+
         $rows = [];
         foreach ($users as $user) {
             $member = $members->get($user->id);
             $type = $member?->member_type;
+            $letter = $letters->get($user->id);
 
             $rows[(int) $user->id] = [
                 'id' => (int) $user->id,
@@ -372,10 +410,40 @@ class GpSplitSettingsController extends Controller
                 'member_code' => $member?->member_code,
                 'member_type' => in_array($type, MlmMember::TYPES, true) ? $type : null,
                 'blocked' => $user->isSuspended(),
+                // รูปจริงเท่านั้น (ไม่มีรูป = null → หน้าเว็บแสดงอักษรแรกของชื่อแทน ไม่เรียกรูปจากเว็บนอก)
+                'avatar' => ($user->profile_picture || $user->line_picture_url) ? $user->profile_picture_url : null,
+                'zone_claims' => (int) ($claims[$user->id] ?? 0),
+                'zone_profile' => $profiles->has((int) $user->id),
+                'appointment' => $letter ? ['no' => $letter->appointment_no, 'active' => $letter->status === ZoneManagerAppointment::STATUS_ACTIVE] : null,
+                'paid_total' => round((float) ($paid[$user->id] ?? 0), 2),
             ];
         }
 
         return $rows;
+    }
+
+    /**
+     * แถวของไอดีที่หาผู้ใช้ไม่เจอ (ถูกลบ/พิมพ์ผิดในค่าเก่า)
+     *
+     * @return array<string, mixed>
+     */
+    private function missingRow(int $id): array
+    {
+        return [
+            'id' => $id,
+            'name' => null,
+            'email' => null,
+            'phone' => null,
+            'member_code' => null,
+            'member_type' => null,
+            'blocked' => false,
+            'found' => false,
+            'avatar' => null,
+            'zone_claims' => 0,
+            'zone_profile' => false,
+            'appointment' => null,
+            'paid_total' => 0.0,
+        ];
     }
 
     /**

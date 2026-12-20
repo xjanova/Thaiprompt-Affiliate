@@ -108,7 +108,8 @@ export const RiderBoostSheet: React.FC<RiderBoostSheetProps> = ({
     setSize(value);
     const hint = sizes.find((s) => s.value === value)?.suggested_bonus ?? 0;
     const suggested = Math.min(Math.round(hint), maxBonus);
-    if (canBoost && suggested > bonus) setBonusText(String(suggested));
+    // โบนัสใหม่ต้องเริ่มที่ ฿10 — คำแนะนำที่ต่ำกว่านั้นไม่เติมให้ (ไม่งั้นปุ่มยืนยันติด error)
+    if (canBoost && suggested >= MIN_BONUS && suggested > bonus) setBonusText(String(suggested));
   };
 
   const error = useMemo(() => {

@@ -36,7 +36,8 @@
         canBoost: @js($canBoost),
         pickSize() {
             const hint = Math.min(this.hints[this.size] ?? 0, this.max);
-            if (hint > this.bonus) this.bonus = hint;
+            // โบนัสใหม่ต้องเริ่มที่ ฿10 — คำแนะนำที่ต่ำกว่านั้นไม่เติมให้ (ไม่งั้นกดเรียกไรเดอร์ไม่ผ่าน)
+            if (hint >= {{ \App\Services\ShippingService::MIN_CHARGE_FEE }} && hint > this.bonus) this.bonus = hint;
         },
         {{-- น้ำหนักที่ใช้คิด = max(จากสินค้า, ที่กรอก) — สูตรเดียวกับ DeliveryFeeCalculator::weightRule --}}
         weightKg() {
