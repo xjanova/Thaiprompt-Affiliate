@@ -58,6 +58,9 @@
                 <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">สั่งเมื่อ {{ $order->created_at?->thaidate('j M Y H:i') }} · {{ $order->payment_method_label }}</div>
             </div>
         </div>
+        <div style="display:flex; gap:9px; flex-wrap:wrap;">
+            @include('admin.order-chat._order-link', ['chatType' => 'fresh-market', 'chatOrderId' => $order->id])
+        </div>
     </div>
 
     @include('admin.riders.partials.flash')
