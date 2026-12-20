@@ -119,6 +119,13 @@ class DashboardController extends Controller
         $outOfStockProducts = Product::where('seller_id', $sellerId)->outOfStock()->count();
         $lowStockProducts = Product::where('seller_id', $sellerId)->lowStock()->count();
 
+        // 📈 (2026-12-20 · ดีไซน์ v5) รายได้รายวัน 30 วันล่าสุด — ให้ปุ่ม 7 วัน / 30 วัน บนกราฟ
+        //    คิวรีเดียว group ตามวันที่ของออเดอร์ (เงื่อนไขเดียวกับกราฟรายเดือน: ออเดอร์ชำระแล้ว + seller_earning)
+        $dailyRevenue = $this->dailyRevenue($sellerId, 30);
+
+        // ✅ (2026-12-20 · ดีไซน์ v5) "สิ่งที่ต้องทำวันนี้" — นับของที่ร้านต้องลงมือ แต่ละตัวพังเองได้ไม่ล้มทั้งหน้า
+        $todo = $this->todoCounts($sellerId, $store, (int) $lowStockProducts + (int) $outOfStockProducts);
+
         // Recent orders
         $recentOrders = Order::with(['items' => function ($q) use ($sellerId) {
             $q->where('seller_id', $sellerId);
@@ -127,14 +134,23 @@ class DashboardController extends Controller
                 $q->where('seller_id', $sellerId);
             })
             ->latest()
-            ->take(10)
+            ->take(6)
             ->get();
 
-        // Top selling products
-        $topProducts = Product::where('seller_id', $sellerId)
+        // Top selling products (โหลดรูปมาด้วย — เดิมหน้าเรียก images ทีละสินค้า = N+1)
+        $topProducts = Product::with('images')
+            ->where('seller_id', $sellerId)
             ->orderBy('sales_count', 'desc')
             ->take(5)
             ->get();
+
+        // 🎁 ยอดทิป/ของขวัญที่ร้านได้รับ (ทุกประเภท เหมือนการ์ดเดิม) — แสดงยอดรวมย่อในคอลัมน์ขวา
+        $giftTotals = ['count' => 0, 'amount' => 0.0];
+        try {
+            $giftTotals = app(\App\Services\Gifts\GiftService::class)->receivedTotals((int) $sellerId);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Seller dashboard: gift totals failed', ['user_id' => $sellerId, 'error' => $e->getMessage()]);
+        }
 
         // ผู้เยี่ยมชมร้าน 30 วันล่าสุด (นับผู้เยี่ยมชมไม่ซ้ำจาก vendor_store_visits — เดิมเป็นเลขสุ่ม audit SELLER-23)
         $totalVisitors = 0;
@@ -172,8 +188,87 @@ class DashboardController extends Controller
             'topProducts',
             'totalVisitors',
             'conversionRate',
-            'slogans'
+            'slogans',
+            'dailyRevenue',
+            'todo',
+            'giftTotals'
         ));
+    }
+
+    /**
+     * รายได้รายวันย้อนหลัง N วัน (รวมวันนี้) — วันที่ไม่มียอดเติม 0 ให้ครบทุกวัน
+     *
+     * @param  int  $sellerId  ผู้ขาย
+     * @param  int  $days  จำนวนวันย้อนหลัง
+     * @return array<int, array{date: string, total: float}> เรียงจากเก่าไปใหม่ date = Y-m-d
+     */
+    private function dailyRevenue(int $sellerId, int $days): array
+    {
+        $from = today()->subDays($days - 1);
+
+        $rows = [];
+        try {
+            $rows = OrderItem::query()
+                ->join('orders', 'orders.id', '=', 'order_items.order_id')
+                ->where('order_items.seller_id', $sellerId)
+                ->where('orders.payment_status', 'paid')
+                ->where('orders.created_at', '>=', $from)
+                ->selectRaw('DATE(orders.created_at) as d, SUM(order_items.seller_earning) as total')
+                ->groupBy('d')
+                ->pluck('total', 'd')
+                ->all();
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Seller dashboard: daily revenue failed', ['seller_id' => $sellerId, 'error' => $e->getMessage()]);
+        }
+
+        $out = [];
+        for ($i = 0; $i < $days; $i++) {
+            $d = $from->copy()->addDays($i)->toDateString();
+            $out[] = ['date' => $d, 'total' => round((float) ($rows[$d] ?? 0), 2)];
+        }
+
+        return $out;
+    }
+
+    /**
+     * ตัวเลข "สิ่งที่ต้องทำวันนี้" ของร้าน
+     *
+     * - ship: ออเดอร์ที่ต้องส่งแต่ยังไม่มีเลขพัสดุ (เงื่อนไขเดียวกับหน้า "รอจัดส่ง" รวมเก็บเงินปลายทาง)
+     * - stock: สินค้าใกล้หมด + หมดสต็อก
+     * - reviews: รีวิวร้านที่มีข้อความแต่ร้านยังไม่ตอบ
+     * - chats: บทสนทนาในออเดอร์ที่มีข้อความลูกค้ายังไม่อ่าน
+     *
+     * @return array{ship: int, stock: int, reviews: int, chats: int}
+     */
+    private function todoCounts(int $sellerId, VendorStore $store, int $stockAlerts): array
+    {
+        $count = function (string $key, callable $fn): int {
+            try {
+                return (int) $fn();
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning("Seller dashboard: todo {$key} failed", ['error' => $e->getMessage()]);
+
+                return 0;
+            }
+        };
+
+        $sellerOrders = fn () => Order::whereHas('items', fn ($q) => $q->where('seller_id', $sellerId));
+
+        return [
+            'ship' => $count('ship', fn () => $sellerOrders()
+                ->where(fn ($q) => $q->where('payment_status', 'paid')
+                    ->orWhere(fn ($cod) => $cod->where('payment_method', \App\Support\Shop\PaymentMethod::COD)->where('payment_status', 'pending')))
+                ->whereIn('status', ['pending', 'paid', 'processing'])
+                ->whereNull('tracking_number')
+                ->count()),
+            'stock' => $stockAlerts,
+            'reviews' => $count('reviews', fn () => \App\Models\StoreRating::where('store_id', $store->id)
+                ->approved()
+                ->whereNull('seller_response')
+                ->withComment()
+                ->count()),
+            'chats' => $count('chats', fn () => $sellerOrders()->where('has_unread_messages', true)->count()),
+        ];
     }
 
     /**
