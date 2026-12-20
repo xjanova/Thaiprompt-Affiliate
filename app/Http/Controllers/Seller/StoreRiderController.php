@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Seller;
 use App\Exceptions\RiderJobException;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Services\Moderation\ModerationException;
 use App\Services\Rider\StoreRiderPickerService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -94,6 +95,9 @@ class StoreRiderController extends Controller
             $on = $this->picker->setBanned($request->user(), $riderId, (bool) $data['banned'], $data['reason'] ?? null);
         } catch (RiderJobException $e) {
             return $this->fail($e);
+        } catch (ModerationException $e) {
+            // ระบบบล็อกกลางปฏิเสธ (แบนบัญชีตัวเอง / แบนครบเพดาน) → ตอบเป็นข้อความ ไม่ใช่ 500
+            return $e->toJsonResponse();
         }
 
         return response()->json([
