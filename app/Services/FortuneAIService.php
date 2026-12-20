@@ -1814,36 +1814,99 @@ G) **ห้ามเป็นผู้ช่วยความรู้ทั่
         //   chat provider, so Eve overriding to gemini still died with
         //   "ไม่พบ API Key สำหรับ Chat AI (groq)" — even though the pool held
         //   active gemini keys. Same lookup order as getChatAIApiKey() step 2.
+        //
+        // 🩹 (2026-12-19) น้อง Eve หน้าเว็บขัดข้อง — override ทางนี้พังสองชั้น:
+        //   1. หยิบ `first()` ของค่ายนั้นแบบไม่ดู purpose/ผลเทสต์ — ได้คีย์ tts หรือคีย์ที่ Google ตัด
+        //      free tier (403) แล้วยอมแพ้ทันที ทั้งที่ยังมีคีย์แชทดีๆ ของค่ายเดียวกันอยู่อีกหลายตัว
+        //   2. ไม่ได้ระบุ model → ใช้ model ของค่ายในตั้งค่า (เช่น claude-haiku) ยิงเข้า Gemini = พังแน่นอน
+        //   ⇒ ไล่คีย์แชทที่พร้อมใช้ของค่ายนั้นทีละตัว (สูงสุด 3) ตัวไหนพังบันทึก error ให้ Pool แล้วลองตัวถัดไป
+        //   ⇒ ค่ายไม่ตรงกับตั้งค่า + ไม่ระบุ model → ใช้ model ของคีย์/ค่าเริ่มต้นของค่าย
+        $settingsModelFits = $providerOverride === null
+            || $providerOverride === $this->settings->getChatAIProvider();
+
         $chatApiKey = $apiKeyOverride;
+        $poolCandidates = [];
         if (empty($chatApiKey) && $providerOverride !== null) {
             try {
-                $chatApiKey = AiApiKey::where('provider', $providerOverride)
-                    ->where('is_active', true)
-                    ->whereNull('disabled_until')
-                    ->orderBy('priority', 'desc')
-                    ->first()?->api_key;
+                $poolCandidates = AiApiKey::available()
+                    ->where('provider', $providerOverride)
+                    ->forPurpose('chat')
+                    ->orderByDesc('priority')
+                    ->orderBy('id')
+                    ->limit(3)
+                    ->get()
+                    ->all();
+
+                if ($poolCandidates === []) {
+                    // ไม่มีคีย์ที่ผ่านเทสต์ → แบบเดิม (คีย์ที่เปิดอยู่ตัวแรกของค่าย)
+                    $legacy = AiApiKey::where('provider', $providerOverride)
+                        ->where('is_active', true)
+                        ->whereNull('disabled_until')
+                        ->where(fn ($q) => $q->whereNull('purpose')->orWhereNotIn('purpose', ['tts', 'sensitive']))
+                        ->orderBy('priority', 'desc')
+                        ->orderBy('id')
+                        ->first();
+                    $poolCandidates = $legacy ? [$legacy] : [];
+                }
             } catch (\Throwable $e) {
                 // Pool table missing — fall through to settings resolution.
+                $poolCandidates = [];
             }
         }
-        if (empty($chatApiKey)) {
+        if (empty($chatApiKey) && $poolCandidates === []) {
             $chatApiKey = $this->settings->getChatAIApiKey();
         }
 
-        if (empty($chatApiKey)) {
+        if (empty($chatApiKey) && $poolCandidates === []) {
             throw new Exception("ไม่พบ API Key สำหรับ Chat AI ({$chatProvider})");
         }
 
         $config = array_merge(['temperature' => 0.7, 'max_tokens' => 600], $config);
 
-        try {
-            $rawResult = match ($chatProvider) {
-                'gemini' => $this->callChatGemini($userMessage, $systemMessage, $chatApiKey, $chatModel, $config),
-                'anthropic' => $this->callChatAnthropic($userMessage, $systemMessage, $chatApiKey, $chatModel, $config),
-                default => $this->callChatOpenAICompatible($userMessage, $systemMessage, $chatApiKey, $chatModel, $chatProvider, $config),
-            };
+        // null = ใช้ $chatApiKey ตรงๆ (คีย์ที่ส่งมา/คีย์จากตั้งค่า) ครั้งเดียวแบบเดิม
+        $attempts = $poolCandidates !== [] ? $poolCandidates : [null];
+        $lastIndex = count($attempts) - 1;
 
-            return $this->sanitizeChatResult($rawResult);
+        try {
+            foreach ($attempts as $i => $poolKey) {
+                $attemptKey = $poolKey !== null ? (string) $poolKey->api_key : (string) $chatApiKey;
+                $attemptModel = $modelOverride
+                    ?? ($settingsModelFits
+                        ? $chatModel
+                        : ($poolKey?->resolveModel() ?: (AiApiKey::MODELS_BY_PROVIDER[$chatProvider][0] ?? $chatModel)));
+
+                try {
+                    $rawResult = match ($chatProvider) {
+                        'gemini' => $this->callChatGemini($userMessage, $systemMessage, $attemptKey, $attemptModel, $config),
+                        'anthropic' => $this->callChatAnthropic($userMessage, $systemMessage, $attemptKey, $attemptModel, $config),
+                        default => $this->callChatOpenAICompatible($userMessage, $systemMessage, $attemptKey, $attemptModel, $chatProvider, $config),
+                    };
+
+                    return $this->sanitizeChatResult($rawResult);
+                } catch (\Throwable $e) {
+                    if ($poolKey === null) {
+                        throw $e;
+                    }
+
+                    // บอก Pool ว่าคีย์นี้พัง (403 free tier / เครดิตหมด → สะสม strike จนถูกพักเอง)
+                    try {
+                        $poolKey->recordSmartError(mb_substr($e->getMessage(), 0, 300), $attemptModel);
+                    } catch (\Throwable $ignored) {
+                    }
+
+                    if ($i === $lastIndex) {
+                        throw $e;
+                    }
+
+                    Log::warning('chatWithCustomSystemPrompt: คีย์ override ล้มเหลว → ลองคีย์ถัดไป', [
+                        'provider' => $chatProvider,
+                        'key_id' => $poolKey->id,
+                        'error' => mb_substr(\App\Support\SafeLog::redactSecrets($e->getMessage()), 0, 160),
+                    ]);
+                }
+            }
+
+            throw new Exception("Chat AI ({$chatProvider}) ไม่มีคีย์ที่ตอบได้");
         } finally {
             // 🪪 (2026-05-24) Clear customer context — see generateFortuneTelling.
             $this->callContext = null;

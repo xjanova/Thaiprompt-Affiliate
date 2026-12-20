@@ -25,7 +25,7 @@ use Tests\TestCase;
 /**
  * หน้าแผงผู้ขายธีม V4 (ส่วนที่ 1) — ต้องใช้ MySQL
  *
- * - ทุกหน้าเปิดได้ (200) ในเปลือก seller-v4 (มี tp-card) ทั้งตอนมีข้อมูลและตอนว่าง
+ * - ทุกหน้าเปิดได้ (200) ในเปลือก seller-v4 (มี tp-card) ทั้งตอนมีข้อมูลและตอนว่าง · แดชบอร์ดอยู่ในธีมโนวา (nvm-card)
  * - หน้าแจ้งเตือนของผู้ขายอยู่ในเปลือกผู้ขาย และฟอร์มยิงไป route ของผู้ขาย (GAP-23)
  * - วางแผนราคา: quote/plan ตอบ JSON จาก PricingEngine · "ใช้ราคานี้" แก้ได้เฉพาะสินค้าตัวเอง + บันทึกประวัติ + กดซ้ำไม่บันทึกซ้ำ
  * - ตั้งค่าร้าน: จด VAT ต้องมีเลขผู้เสียภาษี 13 หลัก + บันทึกประวัติการเปลี่ยน
@@ -172,8 +172,24 @@ class SellerCorePagesTest extends TestCase
         foreach ($pages as $url) {
             $response = $this->actingAs($this->seller)->get($url);
             $this->assertSame(200, $response->status(), "หน้า {$url} ต้องเปิดได้ (ได้ {$response->status()})");
-            $response->assertSee('tp-card', false);
+            $this->assertSellerShell($response, $url === route('seller.dashboard'));
         }
+    }
+
+    /**
+     * แดชบอร์ดผู้ขายย้ายไปธีมโนวา (ดีไซน์ v5, 2026-12-20: layouts.seller-nova + การ์ด nvm-card)
+     * หน้าอื่นของผู้ขายยังอยู่ในเปลือก seller-v4 (tp-card)
+     */
+    private function assertSellerShell($response, bool $isDashboard): void
+    {
+        if ($isDashboard) {
+            $response->assertSee('nvm-card', false)
+                ->assertSee('theme-nova/member/seller-dashboard.css', false);
+
+            return;
+        }
+
+        $response->assertSee('tp-card', false);
     }
 
     public function test_pages_render_when_the_store_is_empty(): void
@@ -185,7 +201,7 @@ class SellerCorePagesTest extends TestCase
         ] as $name) {
             $response = $this->actingAs($this->seller)->get(route($name));
             $this->assertSame(200, $response->status(), "หน้า {$name} (ร้านว่าง) ต้องเปิดได้");
-            $response->assertSee('tp-card', false);
+            $this->assertSellerShell($response, $name === 'seller.dashboard');
         }
     }
 
