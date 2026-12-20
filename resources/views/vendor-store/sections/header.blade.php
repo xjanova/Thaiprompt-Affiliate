@@ -42,6 +42,10 @@
         @if($vhCover)
             <img class="sf5-cover" src="{{ $vhCover }}" alt="" aria-hidden="true" onerror="this.remove()">
         @endif
+        {{-- ลายตกแต่งของเทมเพลต (มุมกรอบ + แถบขอบ) — CSS เลือกภาพ/ซ่อนตามเทมเพลต --}}
+        <i class="sf5-orn sf5-orn-tl" aria-hidden="true"></i>
+        <i class="sf5-orn sf5-orn-tr" aria-hidden="true"></i>
+        <i class="sf5-orn sf5-orn-band" aria-hidden="true"></i>
 
         <div class="sf5-head-body"
              x-data="{ following: @js((bool) ($isFollowing ?? false)), count: {{ $vhFollowers }}, busy: false,

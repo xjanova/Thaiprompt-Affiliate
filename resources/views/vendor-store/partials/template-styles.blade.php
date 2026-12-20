@@ -12,6 +12,10 @@
 <style>
     /* ───────── ตัวแปรของแต่ละเทมเพลต ───────── */
     .sf-tpl { background:var(--bg); color:var(--ink); --sf5-radius:22px; --sf5-gap:16px; }
+    /* ลายตกแต่งของแต่ละเทมเพลต (ภาพจาก ChatGPT: มุมกรอบ ตรา เส้นคั่น แถบขอบ) */
+@foreach(['royal_night', 'fresh_cream', 'gallery_minimal'] as $sfOrnSet)
+    .sf-tpl[data-sf-tpl="{{ $sfOrnSet }}"] { --sf5-orn-corner:url('{{ asset('images/store-templates/ornaments/'.$sfOrnSet.'/corner.webp') }}'); --sf5-orn-emblem:url('{{ asset('images/store-templates/ornaments/'.$sfOrnSet.'/emblem.webp') }}'); --sf5-orn-divider:url('{{ asset('images/store-templates/ornaments/'.$sfOrnSet.'/divider.webp') }}'); --sf5-orn-border:url('{{ asset('images/store-templates/ornaments/'.$sfOrnSet.'/border.webp') }}'); }
+@endforeach
     .sf-tpl[data-sf-tpl="royal_night"] {
         --bg:#0b1020; --surf:#111a30; --sd:#04070f; --sl:#1c2846;
         --ink:#f3ebd8; --ink2:#a9b0c4;
@@ -232,10 +236,32 @@
     [data-sf-tpl="gallery_minimal"] .sf-title > i, [data-sf-tpl="gallery_minimal"] .sf-kicker { display:none; }
     [data-sf-tpl="fresh_cream"] .sf-title > i { color:#e2a93b !important; }
 
+    /* ───────── ลายตกแต่ง (มุมหัวร้าน · แถบขอบใต้หัวร้าน · เส้นคั่นใต้หัวข้อ · ตราบนกล่องรีวิว) ───────── */
+    .sf5-orn { position:absolute; z-index:2; pointer-events:none; background-repeat:no-repeat; background-size:contain; }
+    .sf5-orn-tl, .sf5-orn-tr { top:8px; width:clamp(64px, 11vw, 132px); aspect-ratio:1/1; background-image:var(--sf5-orn-corner); }
+    .sf5-orn-tl { left:8px; background-position:left top; }
+    .sf5-orn-tr { right:8px; background-position:left top; transform:scaleX(-1); }
+    /* แถบลายอยู่กลางขอบบน ระหว่างลายมุมทั้งสอง (ไม่ทับชื่อร้าน/ตัวเลขที่อยู่ล่าง) */
+    .sf5-orn-band { left:50%; top:10px; width:min(420px, calc(100% - 2 * clamp(64px, 11vw, 132px) - 24px)); height:clamp(18px, 2.6vw, 32px); transform:translateX(-50%); background-image:var(--sf5-orn-border); background-position:center top; opacity:.9; }
+    [data-sf-tpl="fresh_cream"] .sf5-orn-tl, [data-sf-tpl="fresh_cream"] .sf5-orn-tr { width:clamp(70px, 12vw, 150px); }
+    [data-sf-tpl="fresh_cream"] .sf5-orn-band { display:none; }
+    [data-sf-tpl="gallery_minimal"] .sf5-orn-tl, [data-sf-tpl="gallery_minimal"] .sf5-orn-tr, [data-sf-tpl="gallery_minimal"] .sf5-orn-band { display:none; }
+    .sf-tpl .sf-section-h { position:relative; padding-bottom:18px; }
+    .sf-tpl .sf-section-h::after { content:''; position:absolute; left:0; bottom:0; width:min(250px, 60%); height:16px; background:var(--sf5-orn-divider) left center / contain no-repeat; pointer-events:none; }
+    [data-sf-tpl="gallery_minimal"] .sf-section-h::after { width:min(180px, 45%); height:12px; opacity:.9; }
+
+    @media (max-width: 640px) {
+        .sf5-orn-tl, .sf5-orn-tr { top:6px; }
+        .sf5-orn-tl { left:6px; } .sf5-orn-tr { right:6px; }
+        .sf5-orn-band { display:none; }
+    }
+
     /* ───────── รีวิวร้าน ───────── */
     .sf5-rev { display:grid; grid-template-columns:minmax(0, 260px) minmax(0, 1fr); gap:18px; align-items:start; }
     @media (max-width: 760px) { .sf5-rev { grid-template-columns:minmax(0, 1fr); } }
     .sf5-rev-sum { padding:20px; border-radius:18px; background:var(--card-bg); border:var(--card-border); box-shadow:var(--card-shadow); text-align:center; }
+    /* ตราลายของเทมเพลตวางบนพื้นการ์ด (ต้องเขียนหลังกฎ .sf5-rev-sum ที่ใช้ background ย่อ) */
+    .sf-tpl .sf5-rev-sum { padding-top:86px; background:var(--sf5-orn-emblem) center 16px / 58px 58px no-repeat, var(--card-bg); }
     .sf5-rev-avg { font-family:var(--tp-font-num); font-size:48px; font-weight:800; line-height:1; color:var(--ink); }
     .sf5-rev-bar { display:grid; grid-template-columns:24px 1fr 34px; gap:8px; align-items:center; font-size:12px; color:var(--ink2); }
     .sf5-rev-bar b { height:7px; border-radius:7px; background:var(--surf); box-shadow:var(--inset-sm); overflow:hidden; }
