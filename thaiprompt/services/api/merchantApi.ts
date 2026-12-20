@@ -252,6 +252,12 @@ export interface RiderWeightQuote {
   is_overweight: boolean;
   /** บังคับค่าของหนัก (ออเดอร์เงินพัก) — false = เตือนอย่างเดียว */
   enforced: boolean;
+  /** ออเดอร์หักเงินร้านได้ (เงินพัก) = บังคับค่าของหนักเมื่อของหนัก · server รุ่นเก่าไม่ส่งมา */
+  enforceable?: boolean;
+  /** งบโบนัสสูงสุดจากรายได้ร้าน (บาทเต็ม) · null = ไม่บังคับ */
+  budget_max?: number | null;
+  /** รายได้ร้านไม่พอจ่ายค่าของหนัก (ตามน้ำหนักปัจจุบัน) — ข้อความเตือน · null = ไม่ติด */
+  blocked_text?: string | null;
   warning: string | null;
   max_input_kg: number;
 }

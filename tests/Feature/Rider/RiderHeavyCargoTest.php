@@ -85,7 +85,9 @@ class RiderHeavyCargoTest extends TestCase
             ->assertJsonPath('data.rider_boost.weight.computed_weight_kg', 4.8)
             ->assertJsonPath('data.rider_boost.weight.required_bonus', 20)
             ->assertJsonPath('data.rider_boost.weight.is_heavy', true)
-            ->assertJsonPath('data.rider_boost.weight.enforced', true);
+            ->assertJsonPath('data.rider_boost.weight.enforced', true)
+            ->assertJsonPath('data.rider_boost.weight.budget_max', 300)
+            ->assertJsonPath('data.rider_boost.weight.blocked_text', null);
 
         // โบนัสต่ำกว่าค่าของหนัก → ปฏิเสธ ไม่สร้างงาน
         $this->postJson("/api/v1/seller/orders/{$order->id}/action", [
@@ -201,6 +203,22 @@ class RiderHeavyCargoTest extends TestCase
         // รายได้ร้าน 15 แต่ค่าของหนัก ฿20
         [$seller, $order] = $this->makeRiderOrder(['shipping_weight_kg' => 5.0], 1, ['seller_earning' => 15]);
         Sanctum::actingAs($seller);
+
+        // หน้าจอร้านรู้ก่อนกดเรียก: งบโบนัส ฿15 ไม่พอค่าของหนัก ฿20 → ข้อความเตือน (แอปปิดปุ่ม · เว็บขึ้นกล่องแดง)
+        $this->getJson("/api/v1/seller/orders/{$order->id}")
+            ->assertOk()
+            ->assertJsonPath('data.rider_boost.weight.enforceable', true)
+            ->assertJsonPath('data.rider_boost.weight.budget_max', 15)
+            ->assertJsonPath('data.rider_boost.weight.required_bonus', 20)
+            ->assertJsonPath('data.rider_boost.can_boost', true);
+        $this->assertStringContainsString('สูงสุด ฿15', (string) $this->getJson("/api/v1/seller/orders/{$order->id}")->json('data.rider_boost.weight.blocked_text'));
+
+        // หน้าเว็บร้าน (ฟอร์มเรียกไรเดอร์) มีช่องน้ำหนัก + กล่องเตือนงบไม่พอ
+        $html = view('seller.orders.partials.rider-boost-fields', [
+            'boost' => app(\App\Services\Rider\RiderSenderBoostService::class)->optionsFor($order->fresh()),
+        ])->render();
+        $this->assertStringContainsString('name="package_weight_kg"', $html);
+        $this->assertStringContainsString('ไม่พอจ่ายค่าของหนัก', $html);
 
         $this->postJson("/api/v1/seller/orders/{$order->id}/action", ['action' => 'request_rider', 'rider_bonus' => 20])
             ->assertStatus(422)

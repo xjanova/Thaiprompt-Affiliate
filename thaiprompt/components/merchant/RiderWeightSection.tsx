@@ -29,6 +29,15 @@ export const heavyRequiredBonus = (weight: RiderWeightQuote | null | undefined, 
   return fee > 0 ? Math.ceil(Math.round(Math.max(fee, Number(weight.min_bonus) || 10) * 100) / 100) : 0;
 };
 
+/**
+ * รายได้ร้านจากออเดอร์นี้ไม่พอจ่ายค่าของหนัก (budget_max จาก server) → server ปฏิเสธแน่นอน
+ * ใช้ปิดปุ่มเรียกไรเดอร์ + บอกเหตุผลก่อนกด · server รุ่นเก่าไม่ส่ง budget_max = ไม่บล็อก
+ */
+export const heavyBudgetBlocked = (weight: RiderWeightQuote | null | undefined, enteredKg: number | null): boolean => {
+  if (!weight?.enforceable || weight.budget_max == null) return false;
+  return heavyRequiredBonus(weight, enteredKg) > Number(weight.budget_max);
+};
+
 /** "2.5" → 2.5 · ว่าง/ผิด = null */
 export const parseKg = (text: string): number | null => {
   const cleaned = text.replace(/[^0-9.]/g, '');
@@ -57,6 +66,7 @@ export const RiderWeightSection: React.FC<RiderWeightSectionProps> = ({ weight, 
   const over = (Number(weight.max_kg) || 0) > 0 && kg > Number(weight.max_kg);
   const missing = Number(weight.missing_weight_count) || 0;
   const computed = Number(weight.computed_weight_kg) || 0;
+  const blocked = editable && heavyBudgetBlocked(weight, entered);
 
   return (
     <View style={styles.wrap}>
@@ -90,9 +100,17 @@ export const RiderWeightSection: React.FC<RiderWeightSectionProps> = ({ weight, 
             <Text style={[typography.caption, { color: colors.text }]}>
               {enforced
                 ? `ต้องให้โบนัสไรเดอร์อย่างน้อย ${formatBaht(required)} (ค่าของหนัก)`
-                : `ค่าของหนักที่ควรให้ไรเดอร์ ${formatBaht(required)}${editable ? ' (ออเดอร์นี้ระบบหักเงินร้านไม่ได้ กรุณาตกลงกับไรเดอร์)' : ''}`}
+                : `ค่าของหนักที่ควรให้ไรเดอร์ ${formatBaht(required)}${editable && !weight.enforceable ? ' (ออเดอร์นี้ระบบหักเงินร้านไม่ได้ กรุณาตกลงกับไรเดอร์)' : ''}`}
             </Text>
           )}
+        </View>
+      )}
+
+      {blocked && (
+        <View style={[styles.warn, { backgroundColor: colors.dangerSoft }]} accessible accessibilityRole="alert">
+          <Text style={[typography.bodySm, styles.bold, { color: colors.danger }]}>
+            {`⛔ รายได้ร้านจากออเดอร์นี้ตั้งโบนัสได้สูงสุด ${formatBaht(Math.floor(Number(weight.budget_max) || 0))} ไม่พอจ่ายค่าของหนัก ${formatBaht(required)} — ลดน้ำหนัก/แยกส่ง หรือติดต่อแอดมิน`}
+          </Text>
         </View>
       )}
     </View>

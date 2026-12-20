@@ -19,7 +19,7 @@ import { Field, FormSheet } from '@/components/shop';
 import type { RiderBoostOptions } from '@/services/api/merchantApi';
 import { useTheme, spacing, typography } from '@/theme';
 import { RiderPickerSection, type RiderPickValue } from './RiderPickerSection';
-import { RiderWeightSection, heavyRequiredBonus, parseKg } from './RiderWeightSection';
+import { RiderWeightSection, heavyBudgetBlocked, heavyRequiredBonus, parseKg } from './RiderWeightSection';
 
 export interface RiderBoostChoice {
   package_size: string;
@@ -97,6 +97,8 @@ export const RiderBoostSheet: React.FC<RiderBoostSheetProps> = ({
   const heavyRequired = canBoost && mode === 'request' ? Math.ceil(heavyRequiredBonus(weight, enteredKg)) : 0;
   const minBonus = Math.max(current, heavyRequired);
   const maxBonus = Math.max(max, heavyRequired);
+  // รายได้ร้านไม่พอจ่ายค่าของหนัก → server ปฏิเสธแน่นอน ปิดปุ่มไว้ (ข้อความอยู่ใน RiderWeightSection)
+  const heavyBlocked = mode === 'request' && heavyBudgetBlocked(weight, enteredKg);
 
   // น้ำหนักเพิ่มจนต้องจ่ายค่าของหนัก → เติมโบนัสขั้นต่ำให้เลย (ร้านเพิ่มเองต่อได้)
   useEffect(() => {
@@ -143,7 +145,7 @@ export const RiderBoostSheet: React.FC<RiderBoostSheetProps> = ({
           : 'บอกขนาดของให้ไรเดอร์รู้ก่อนรับงาน ของชิ้นใหญ่/หนักควรเพิ่มโบนัส ไม่งั้นอาจไม่มีไรเดอร์รับ'
       }
       submitLabel={submitLabel || (mode === 'boost' ? 'เพิ่มโบนัส' : 'เรียกไรเดอร์')}
-      submitDisabled={!!error || nothingChanged || (mode === 'boost' && !canBoost && !sizeChanged) || (showPicker && !pickReady)}
+      submitDisabled={!!error || heavyBlocked || nothingChanged || (mode === 'boost' && !canBoost && !sizeChanged) || (showPicker && !pickReady)}
       onSubmit={submit}
       busy={busy}
       cancelLabel="ปิด"
@@ -166,7 +168,7 @@ export const RiderBoostSheet: React.FC<RiderBoostSheetProps> = ({
         <RiderWeightSection
           weight={weight}
           editable={mode === 'request'}
-          enforced={canBoost && mode === 'request'}
+          enforced={(canBoost || !!weight.enforceable) && mode === 'request'}
           weightText={weightText}
           onChangeWeight={setWeightText}
         />

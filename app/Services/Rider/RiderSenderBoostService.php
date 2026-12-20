@@ -337,7 +337,15 @@ class RiderSenderBoostService
         // น้ำหนักของ + ค่าของหนักที่ต้องจ่าย (2026-12-20) — หน้าจอร้านเตือน + เติมโบนัสขั้นต่ำให้
         $weight = $this->cargo()->shopQuote($source);
         // บังคับค่าของหนักเฉพาะออเดอร์ที่หักเงินร้านได้ (เงินพัก) — ที่เหลือเตือนอย่างเดียว
-        $weight['enforced'] = $this->canBoostSource($source) && (float) $weight['required_bonus'] > 0;
+        $enforceable = $this->canBoostSource($source);
+        $weight['enforceable'] = $enforceable;
+        $weight['enforced'] = $enforceable && (float) $weight['required_bonus'] > 0;
+        // งบโบนัสจากรายได้ร้าน (บาทเต็ม) — หน้าจอใช้เช็คว่าน้ำหนักที่ร้านกรอกใหม่ยังจ่ายค่าของหนักไหวไหม
+        //   ไม่ไหว = server ปฏิเสธ HEAVY_SURCHARGE_REQUIRED อยู่แล้ว → บอกร้านก่อนกดเรียก
+        $weight['budget_max'] = $enforceable ? round(max($current, floor($this->shopBudget($source))), 2) : null;
+        $weight['blocked_text'] = $weight['enforced'] && $current < (float) $weight['required_bonus'] && (float) $weight['budget_max'] < (float) $weight['required_bonus']
+            ? RiderJobException::heavySurchargeRequired($weight, (float) $weight['budget_max'])->getMessage()
+            : null;
 
         $max = $reason === null ? $this->maxBonusFor($source, $current, (float) $weight['required_bonus']) : $current;
 

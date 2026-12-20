@@ -62,6 +62,11 @@
             const need = this.required();
             if (this.enforce && need > this.bonus) this.bonus = need;
         },
+        {{-- รายได้ร้านจากออเดอร์นี้ไม่พอจ่ายค่าของหนัก (budget_max) → server ปฏิเสธแน่นอน บอกก่อนกดเรียก --}}
+        blocked() {
+            return @js($weightInput) && !!this.w && !!this.w.enforceable && this.w.budget_max !== null
+                && this.required() > Number(this.w.budget_max);
+        },
      }"
      x-init="syncHeavy()"
      class="flex flex-col gap-2 {{ $compact ? 'text-xs' : 'text-sm' }}" style="margin-bottom:8px;">
@@ -102,8 +107,14 @@
                 <span x-show="!overweight()">⚖️ ของหนัก <span class="tp-num" x-text="weightKg().toFixed(1)"></span> กก.</span>
                 <span x-show="required() > 0">
                     · <span x-text="enforce ? 'ต้องให้โบนัสไรเดอร์อย่างน้อย' : 'ค่าของหนักที่ควรให้ไรเดอร์'"></span> <span class="tp-num" x-text="'฿' + required()"></span>
-                    @if(! $canBoost) (ออเดอร์นี้ระบบหักเงินร้านไม่ได้ — กรุณาตกลงค่าของหนักกับไรเดอร์เอง) @endif
+                    @if(empty($weight['enforceable'])) (ออเดอร์นี้ระบบหักเงินร้านไม่ได้ — กรุณาตกลงค่าของหนักกับไรเดอร์เอง) @endif
                 </span>
+            </div>
+            <div x-show="blocked()" x-cloak role="alert"
+                 class="rounded-lg border border-red-300 bg-red-50 px-3 py-2 font-semibold text-red-700 dark:border-red-700 dark:bg-red-900/30 dark:text-red-300"
+                 style="font-size:12px;">
+                ⛔ รายได้ร้านจากออเดอร์นี้ตั้งโบนัสได้สูงสุด <span class="tp-num" x-text="'฿' + Math.floor(Number(w?.budget_max) || 0)"></span>
+                ไม่พอจ่ายค่าของหนัก <span class="tp-num" x-text="'฿' + required()"></span> — ลดน้ำหนัก/แยกส่ง หรือติดต่อแอดมิน
             </div>
         </div>
     @endif
