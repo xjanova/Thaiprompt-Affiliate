@@ -357,6 +357,8 @@ class ClassroomPresenter
             'certified_at' => $cert?->certified_at?->toIso8601String(),
             'needs_refresh' => $cert !== null && (string) $cert->rules_version !== (string) $course->rules_version,
             'kind' => $course->isRoleTraining() ? 'role_training' : 'general',
+            'audience' => $course->audienceKey(),
+            'audience_label' => $course->audienceLabel(),
             'category' => $course->category_id ? self::categoryPayload($course->relationLoaded('category') ? $course->category : $course->category()->first()) : null,
             'level' => (string) ($course->level ?: 'beginner'),
             'level_label' => $course->levelLabel(),
@@ -372,13 +374,20 @@ class ClassroomPresenter
     /**
      * 📚 แคตตาล็อกหลักสูตรทั่วไป (role = general) + สถานะของผู้ใช้ · กรองหมวด/คำค้น/เฉพาะที่ลงทะเบียน
      *
-     * @param  array{category?: string|null, q?: string|null, mine?: bool}  $filters
-     * @return array{categories: array<int, array<string, mixed>>, courses: array<int, array<string, mixed>>}
+     * audience = ร้านค้า/ไรเดอร์/ผู้ซื้อ/พาร์ทเนอร์ → คอร์สของกลุ่มนั้น + คอร์ส "ทุกคน"
+     *
+     * @param  array{category?: string|null, q?: string|null, mine?: bool, audience?: string|null}  $filters
+     * @return array{audiences: array<int, array<string, mixed>>, categories: array<int, array<string, mixed>>, courses: array<int, array<string, mixed>>}
      */
     public function catalog(User $user, array $filters = []): array
     {
         $query = ClassroomCourse::query()->active()->general()->with(['activeLessons', 'category'])
             ->orderByDesc('is_featured')->ordered();
+
+        $audience = trim((string) ($filters['audience'] ?? ''));
+        if ($audience !== '' && $audience !== ClassroomCourse::AUDIENCE_ALL && array_key_exists($audience, ClassroomCourse::AUDIENCES)) {
+            $query->whereIn('audience', [$audience, ClassroomCourse::AUDIENCE_ALL]);
+        }
 
         $categorySlug = trim((string) ($filters['category'] ?? ''));
         if ($categorySlug !== '') {
@@ -399,7 +408,20 @@ class ClassroomPresenter
         $courses = $query->get();
         $progress = $this->progressFor($user, $courses->flatMap(fn (ClassroomCourse $c) => $c->activeLessons->pluck('id'))->all());
 
+        $audienceCounts = ClassroomCourse::query()->active()->general()
+            ->selectRaw('audience, COUNT(*) as aggregate')->groupBy('audience')->pluck('aggregate', 'audience');
+        $allCount = (int) ($audienceCounts[ClassroomCourse::AUDIENCE_ALL] ?? 0);
+
         return [
+            'audiences' => collect(ClassroomCourse::ROLES)
+                ->map(fn (string $key) => [
+                    'key' => $key,
+                    'label' => ClassroomCourse::AUDIENCES[$key],
+                    'course_count' => (int) ($audienceCounts[$key] ?? 0) + $allCount,
+                    'role_course_id' => ClassroomCourse::activeForRole($key)?->id,
+                ])
+                ->values()
+                ->all(),
             'categories' => ClassroomCategory::query()->active()->ordered()
                 ->withCount(['courses' => fn ($q) => $q->active()->general()])
                 ->get()

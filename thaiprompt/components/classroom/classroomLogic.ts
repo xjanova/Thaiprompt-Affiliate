@@ -392,6 +392,17 @@ const CATEGORY_ICON_BY_SLUG: Record<string, IconName> = {
 export const categoryIconName = (slug: string | null | undefined): IconName =>
   (slug && CATEGORY_ICON_BY_SLUG[slug]) || 'book-open';
 
+/** ไอคอนเส้นของกลุ่มผู้เรียน (2026-12-20: ร้านค้า / ไรเดอร์ / ผู้ซื้อ / พาร์ทเนอร์) */
+const AUDIENCE_ICON: Record<string, IconName> = {
+  seller: 'storefront',
+  rider: 'moped',
+  buyer: 'shopping-bag',
+  partner: 'handshake',
+};
+
+export const audienceIconName = (key: string | null | undefined): IconName =>
+  (key && AUDIENCE_ICON[key]) || 'users-three';
+
 /** "เรียนต่อเนื่อง 3 วัน" (0 = "ยังไม่เริ่มนับ") */
 export const streakLabel = (days: number): string =>
   Number.isFinite(days) && days > 0 ? `เรียนต่อเนื่อง ${Math.round(days)} วัน` : 'เริ่มเรียนวันนี้เพื่อนับวันต่อเนื่อง';

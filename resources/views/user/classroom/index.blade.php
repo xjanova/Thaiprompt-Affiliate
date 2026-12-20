@@ -20,7 +20,7 @@
 
 @php
     // ไอคอนตามบทบาทของคอร์ส (ชุดไอคอน nvm-i-*)
-    $crIcons = ['seller' => 'store', 'rider' => 'scooter', 'buyer' => 'basket'];
+    $crIcons = ['seller' => 'store', 'rider' => 'scooter', 'buyer' => 'basket', 'partner' => 'users'];
     $crDuration = fn (int $s) => \App\Models\ClassroomLesson::formatDuration($s);
 @endphp
 
@@ -76,29 +76,47 @@
     @php
         $catFilter = (string) ($filters['category'] ?? '');
         $qFilter = (string) ($filters['q'] ?? '');
+        $audFilter = (string) ($filters['audience'] ?? '');
     @endphp
     <section aria-labelledby="nvm-cv-cat-h" class="nvm-stack" id="catalog">
         <div class="nvm-cv-row nvm-cv-row--between">
             <h2 id="nvm-cv-cat-h" class="nvm-cv-title">🎒 หลักสูตรทั้งหมด</h2>
             <span class="nvm-help">เรียนฟรี เรียนจบรับ XP และใบประกาศ</span>
         </div>
+        @if(! empty($catalog['audiences']))
+            {{-- 👥 (2026-12-20) หลักสูตรแยกตามกลุ่ม ร้านค้า / ไรเดอร์ / ผู้ซื้อ / พาร์ทเนอร์ --}}
+            <ul class="nvm-cv-chips" aria-label="กลุ่มผู้เรียน">
+                <li><a href="{{ route('user.classroom.index', array_filter(['category' => $catFilter, 'q' => $qFilter])) }}#catalog" class="nvm-cv-chipbtn {{ $audFilter === '' ? 'is-on' : '' }}" @if($audFilter === '') aria-current="true" @endif>ทุกกลุ่ม</a></li>
+                @foreach($catalog['audiences'] as $aud)
+                    <li>
+                        <a href="{{ route('user.classroom.index', array_filter(['audience' => $aud['key'], 'category' => $catFilter, 'q' => $qFilter])) }}#catalog"
+                           class="nvm-cv-chipbtn {{ $audFilter === $aud['key'] ? 'is-on' : '' }}" @if($audFilter === $aud['key']) aria-current="true" @endif>
+                            <svg class="nvm-ico" aria-hidden="true"><use href="#nvm-i-{{ $crIcons[$aud['key']] ?? 'award' }}"/></svg>{{ $aud['label'] }} <small class="nvm-num">{{ $aud['course_count'] }}</small>
+                        </a>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
         <form method="GET" action="{{ route('user.classroom.index') }}#catalog" class="nvm-cv-search" role="search">
+            @if($audFilter !== '')
+                <input type="hidden" name="audience" value="{{ $audFilter }}">
+            @endif
             @if($catFilter !== '')
                 <input type="hidden" name="category" value="{{ $catFilter }}">
             @endif
             <label class="nvm-sr" for="cv-q">ค้นหาหลักสูตร</label>
             <input id="cv-q" type="search" name="q" value="{{ $qFilter }}" maxlength="100" class="nvm-input" placeholder="ค้นหาชื่อหลักสูตร หรือคำอธิบาย">
             <button type="submit" class="nvm-btn nvm-btn--gold"><svg class="nvm-ico"><use href="#nvm-i-search"/></svg>ค้นหา</button>
-            @if($qFilter !== '' || $catFilter !== '')
+            @if($qFilter !== '' || $catFilter !== '' || $audFilter !== '')
                 <a href="{{ route('user.classroom.index') }}#catalog" class="nvm-btn nvm-btn--line">ล้าง</a>
             @endif
         </form>
         @if(! empty($catalog['categories']))
             <ul class="nvm-cv-chips" aria-label="หมวดหลักสูตร">
-                <li><a href="{{ route('user.classroom.index', array_filter(['q' => $qFilter])) }}#catalog" class="nvm-cv-chipbtn {{ $catFilter === '' ? 'is-on' : '' }}" @if($catFilter === '') aria-current="true" @endif>ทั้งหมด</a></li>
+                <li><a href="{{ route('user.classroom.index', array_filter(['audience' => $audFilter, 'q' => $qFilter])) }}#catalog" class="nvm-cv-chipbtn {{ $catFilter === '' ? 'is-on' : '' }}" @if($catFilter === '') aria-current="true" @endif>ทั้งหมด</a></li>
                 @foreach($catalog['categories'] as $cat)
                     <li>
-                        <a href="{{ route('user.classroom.index', array_filter(['category' => $cat['slug'], 'q' => $qFilter])) }}#catalog"
+                        <a href="{{ route('user.classroom.index', array_filter(['audience' => $audFilter, 'category' => $cat['slug'], 'q' => $qFilter])) }}#catalog"
                            class="nvm-cv-chipbtn {{ $catFilter === $cat['slug'] ? 'is-on' : '' }}" @if($catFilter === $cat['slug']) aria-current="true" @endif>
                             @if($cat['icon'])<span aria-hidden="true">{{ $cat['icon'] }}</span>@endif{{ $cat['name'] }} <small class="nvm-num">{{ $cat['course_count'] }}</small>
                         </a>

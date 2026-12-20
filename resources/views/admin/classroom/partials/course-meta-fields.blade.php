@@ -6,10 +6,25 @@
 @php
     $metaCategory = (string) old('category_id', $course->category_id);
     $metaLevel = (string) old('level', $course->level ?? 'beginner');
+    $metaAudience = (string) old('audience', $course->audience ?? 'all');
+    $metaRoleTraining = $course->exists && $course->isRoleTraining();
     $metaCert = (bool) old('certificate_enabled', $course->certificate_enabled ?? true);
     $metaFeatured = (bool) old('is_featured', $course->is_featured ?? false);
 @endphp
 <div class="ac-form-grid">
+    <div>
+        <label class="ac-label" for="audience">หลักสูตรนี้สำหรับ</label>
+        @if($metaRoleTraining)
+            <input type="text" class="tp-input" value="{{ $course->audienceLabel() }} (ตามบทบาทของคอร์ส)" disabled>
+        @else
+            <select id="audience" name="audience" class="tp-input">
+                @foreach(\App\Models\ClassroomCourse::AUDIENCES as $audKey => $audLabel)
+                    <option value="{{ $audKey }}" @selected($metaAudience === $audKey)>{{ $audLabel }}</option>
+                @endforeach
+            </select>
+        @endif
+        @error('audience') <div class="ac-error">{{ $message }}</div> @enderror
+    </div>
     <div>
         <label class="ac-label" for="category_id">หมวด</label>
         <select id="category_id" name="category_id" class="tp-input">

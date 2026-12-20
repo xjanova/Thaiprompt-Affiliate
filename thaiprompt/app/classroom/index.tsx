@@ -25,7 +25,7 @@ import { TrainingSeal, VerifiedSeal } from '@/components/badges/TrustSeals';
 import { TRAINING_ROLES, parseTrainingRole, type TrainingRole } from '@/components/badges/trainingBadge';
 import { CourseCard } from '@/components/classroom/ClassroomKit';
 import { loadClassroomCourses, peekClassroomCourses } from '@/components/classroom/classroomCache';
-import { categoryIconName, lessonHref, orderCourses } from '@/components/classroom/classroomLogic';
+import { audienceIconName, categoryIconName, lessonHref, orderCourses } from '@/components/classroom/classroomLogic';
 import { LevelSummaryCard, LmsCourseCard, MyCourseRow } from '@/components/classroom/LmsKit';
 import { getLmsCatalog, getLmsMy, type LmsCatalog, type LmsCourseSummary, type LmsMy } from '@/components/classroom/lmsApi';
 import { useAuthStore } from '@/stores/authStore';
@@ -64,6 +64,8 @@ export default function ClassroomHomeScreen() {
   const [my, setMy] = useState<ExtraState<LmsMy>>({ kind: 'loading' });
   const [catalog, setCatalog] = useState<ExtraState<LmsCatalog>>({ kind: 'loading' });
   const [category, setCategory] = useState<string | null>(null);
+  // (2026-12-20) หลักสูตรแยกกลุ่ม ร้านค้า / ไรเดอร์ / ผู้ซื้อ / พาร์ทเนอร์
+  const [audience, setAudience] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const catalogSeqRef = useRef(0);
@@ -103,13 +105,13 @@ export default function ClassroomHomeScreen() {
 
   const loadCatalog = useCallback(async () => {
     const seq = ++catalogSeqRef.current;
-    const res = await getLmsCatalog({ category, q: debouncedQuery });
+    const res = await getLmsCatalog({ audience, category, q: debouncedQuery });
     // ผลของคำค้นเก่าที่ตอบช้ากว่า = ทิ้ง
     if (!mountedRef.current || seq !== catalogSeqRef.current) return;
     if (res.success) setCatalog({ kind: 'ready', data: res.data });
     else if (res.status === 404) setCatalog({ kind: 'unavailable' });
     else setCatalog((prev) => (prev.kind === 'ready' ? prev : { kind: 'error', message: res.message }));
-  }, [category, debouncedQuery]);
+  }, [audience, category, debouncedQuery]);
 
   useFocusEffect(
     useCallback(() => {
@@ -223,7 +225,7 @@ export default function ClassroomHomeScreen() {
   const openCertificates = () => router.push('/classroom/certificates' as never);
 
   const myCourses = my.kind === 'ready' ? my.data.courses : [];
-  const filtering = !!category || debouncedQuery.length > 0;
+  const filtering = !!audience || !!category || debouncedQuery.length > 0;
   // ไม่มีหลักสูตรทั่วไปเลย (และไม่ได้กรองอยู่) = ซ่อนทั้งส่วน
   const showCatalog =
     catalog.kind === 'loading' ||
@@ -352,6 +354,21 @@ export default function ClassroomHomeScreen() {
               </Pressable>
             )}
           </View>
+          {catalog.kind === 'ready' && catalog.data.audiences.length > 0 && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.chipScroll}>
+              <Chip label="ทุกกลุ่ม" selected={!audience} onPress={() => setAudience(null)} icon="users-three" />
+              {catalog.data.audiences.map((aud) => (
+                <Chip
+                  key={aud.key}
+                  label={aud.label}
+                  icon={audienceIconName(aud.key)}
+                  count={aud.course_count > 0 ? aud.course_count : undefined}
+                  selected={audience === aud.key}
+                  onPress={() => setAudience((prev) => (prev === aud.key ? null : aud.key))}
+                />
+              ))}
+            </ScrollView>
+          )}
           {!(catalog.kind === 'ready' && catalog.data.categories.length > 0) && <View style={styles.listGap} />}
           {catalog.kind === 'ready' && catalog.data.categories.length > 0 && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.chipScroll}>

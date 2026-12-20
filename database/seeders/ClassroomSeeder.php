@@ -8,7 +8,7 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * 🎓 ห้องเรียน — คอร์สตั้งต้น 3 บทบาท (ผู้ขาย / ไรเดอร์ / ผู้ซื้อ) + คลังข้อสอบเริ่มต้น
+ * 🎓 ห้องเรียน — คอร์สตั้งต้น 4 บทบาท (ผู้ขาย / ไรเดอร์ / ผู้ซื้อ / พาร์ทเนอร์ 2026-12-20) + คลังข้อสอบเริ่มต้น
  *
  * - ไม่ใส่บทเรียน (แอดมินวางลิงก์ YouTube เองในหลังบ้าน /admin/classroom)
  * - idempotent: คอร์สที่มีอยู่แล้วไม่ทับค่าที่แอดมินแก้ · คลังข้อสอบเติมเฉพาะคอร์สที่ยังไม่มีข้อสอบเลย
@@ -38,7 +38,7 @@ class ClassroomSeeder extends Seeder
                     'role' => $role,
                     'rules_version' => self::RULES_VERSION,
                     'is_active' => true,
-                ]));
+                ], Schema::hasColumn('classroom_courses', 'audience') ? ['audience' => $role] : []));
                 $this->command?->info('  ✅ สร้างคอร์ส'.ClassroomCourse::ROLE_LABELS[$role]);
             }
 
@@ -108,7 +108,22 @@ class ClassroomSeeder extends Seeder
                 ],
                 'questions' => self::buyerQuestions(),
             ],
+            // (2026-12-20) พาร์ทเนอร์ — เนื้อหาอยู่ใน data/ClassroomPartnerTraining.php
+            ClassroomCourse::ROLE_PARTNER => self::partnerCourse(),
         ];
+    }
+
+    /**
+     * คอร์สอบรมพาร์ทเนอร์ + คลังข้อสอบ 20 ข้อ (เขียนจากโค้ดระบบเครือข่ายจริง ไม่ใส่อัตราค่าคอม/ไม่สัญญารายได้)
+     *
+     * @return array{attributes: array<string, mixed>, questions: array<int, array{0: string, 1: array<int, string>, 2: int, 3: string}>}
+     */
+    private static function partnerCourse(): array
+    {
+        /** @var array{attributes: array<string, mixed>, questions: array<int, array{0: string, 1: array<int, string>, 2: int, 3: string}>} $data */
+        $data = require __DIR__.'/data/ClassroomPartnerTraining.php';
+
+        return $data;
     }
 
     /**

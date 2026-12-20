@@ -34,7 +34,7 @@ use Illuminate\Support\Facades\Log;
  * - GET  /classroom/guides/{slug}              → คู่มือเต็ม · 404 GUIDE_NOT_FOUND
  *
  * หลักสูตรครบชุด (2026-12-20):
- * - GET  /classroom/catalog?category=&q=&mine= → หลักสูตรทั่วไป + หมวด
+ * - GET  /classroom/catalog?audience=&category=&q=&mine= → หลักสูตรทั่วไป + กลุ่มผู้เรียน + หมวด
  * - GET  /classroom/my                         → คอร์สที่ลงทะเบียน + สรุป XP/เลเวล/ตรา/ใบประกาศ
  * - POST /classroom/courses/{id}/enroll        → ลงทะเบียนเรียน (ฟรี)
  * - GET  /classroom/lessons/{id}               → บทเรียนเต็ม (บทความ content_html / แบบฝึกหัดไม่มีเฉลย) + บทก่อน/ถัดไป
@@ -68,6 +68,7 @@ class ClassroomApiController extends Controller
 
         return $this->run(fn () => $this->ok($this->presenter->catalog($user, [
             'category' => is_string($request->query('category')) ? $request->query('category') : null,
+            'audience' => is_string($request->query('audience')) ? $request->query('audience') : null,
             'q' => is_string($request->query('q')) ? $request->query('q') : null,
             'mine' => $request->boolean('mine'),
         ])));

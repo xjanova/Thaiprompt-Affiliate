@@ -104,6 +104,7 @@ class ClassroomAdminController extends Controller
 
         $course = ClassroomCourse::create([
             'role' => ClassroomCourse::ROLE_GENERAL,
+            'audience' => $data['audience'] ?? ClassroomCourse::AUDIENCE_ALL,
             'title' => $data['title'],
             'description' => $data['description'] ?? null,
             'category_id' => $data['category_id'] ?? null,
@@ -204,6 +205,9 @@ class ClassroomAdminController extends Controller
 
         DB::transaction(function () use ($course, $data, $active, $request, $roleTraining) {
             $course->fill(collect($data)->except(['is_active', 'certificate_enabled', 'is_featured'])->all());
+            if ($roleTraining) {
+                $course->audience = (string) $course->role; // คอร์สอบรมตามบทบาท = กลุ่มของบทบาทนั้นเสมอ
+            }
             // ช่องติ๊กที่ไม่ได้ส่งมา (ฟอร์มรุ่นเก่า/เรียกจากที่อื่น) = คงค่าเดิม
             if ($request->has('certificate_enabled')) {
                 $course->certificate_enabled = $request->boolean('certificate_enabled');
@@ -533,6 +537,8 @@ class ClassroomAdminController extends Controller
             'title' => 'required|string|max:150',
             'description' => 'nullable|string|max:3000',
             'category_id' => 'nullable|integer|exists:classroom_categories,id',
+            // (2026-12-20) กลุ่มผู้เรียน ร้านค้า/ไรเดอร์/ผู้ซื้อ/พาร์ทเนอร์/ทุกคน (คอร์สอบรมตามบทบาทใช้บทบาทเสมอ)
+            'audience' => ['sometimes', 'string', Rule::in(array_keys(ClassroomCourse::AUDIENCES))],
             'level' => ['sometimes', 'string', Rule::in(array_keys(ClassroomCourse::LEVELS))],
             'cover_url' => 'nullable|string|max:500|url:http,https',
             'xp_reward' => 'sometimes|integer|min:0|max:1000',
@@ -553,6 +559,7 @@ class ClassroomAdminController extends Controller
             'category_id.exists' => 'ไม่พบหมวดที่เลือก',
             'category_id.integer' => 'ไม่พบหมวดที่เลือก',
             'level.in' => 'ระดับไม่ถูกต้อง',
+            'audience.in' => 'กลุ่มผู้เรียนไม่ถูกต้อง',
             'cover_url.url' => 'ลิงก์รูปปกต้องเป็น URL ที่ขึ้นต้นด้วย http:// หรือ https://',
             'cover_url.max' => 'ลิงก์รูปปกยาวเกิน 500 ตัวอักษร',
             'xp_reward.integer' => 'XP ต้องเป็นตัวเลข',

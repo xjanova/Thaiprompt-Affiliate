@@ -4,7 +4,7 @@
  * ต่อยอดจาก services/api/classroomApi.ts (ไม่แก้ไฟล์นั้น — แอปรุ่นเก่า/หน้าจออื่นยังใช้อยู่)
  * prefix /api/v1/classroom · ทุกคำตอบ {success, data, message, code?} · ทุกฟิลด์ผ่านตัวแปลง (ค่าหาย = ค่าปลอดภัย)
  *
- *   GET  /classroom/catalog?category=&q=&mine=1  → หมวด + หลักสูตรทั่วไป
+ *   GET  /classroom/catalog?audience=&category=&q=&mine=1  → กลุ่มผู้เรียน + หมวด + หลักสูตรทั่วไป
  *   GET  /classroom/my                           → สรุป XP/เลเวล/ตรา/ใบประกาศ + คอร์สที่ลงทะเบียน
  *   POST /classroom/courses/{id}/enroll          → รายละเอียดหลักสูตร
  *   GET  /classroom/lessons/{id}                 → บทเรียนเต็ม (เปิดแล้ว server เริ่มนับเวลาอ่านบทความ)
@@ -66,8 +66,21 @@ export interface LmsCertificate {
   verify_url: string | null;
 }
 
+/** กลุ่มผู้เรียน (2026-12-20) — server รุ่นเก่าไม่ส่ง = 'all' */
+export type LmsAudienceKey = 'seller' | 'rider' | 'buyer' | 'partner' | 'all';
+
+export interface LmsAudience {
+  key: LmsAudienceKey;
+  label: string;
+  course_count: number;
+  /** คอร์สอบรมตามบทบาทของกลุ่มนี้ (ป้าย "ผ่านการอบรม") · ไม่มี = null */
+  role_course_id: number | null;
+}
+
 export interface LmsCourseSummary extends ClassroomCourse {
   kind: LmsCourseKind;
+  audience: LmsAudienceKey;
+  audience_label: string | null;
   category: Omit<LmsCategory, 'course_count'> | null;
   level_label: string | null;
   cover_url: string | null;
@@ -251,6 +264,7 @@ export interface LmsMy {
 }
 
 export interface LmsCatalog {
+  audiences: LmsAudience[];
   categories: LmsCategory[];
   courses: LmsCourseSummary[];
 }
@@ -371,6 +385,8 @@ const lessonTypeCounts = (raw: unknown): Partial<Record<LmsLessonType, number>> 
 export const normalizeCourseSummary = (raw: any): LmsCourseSummary => ({
   ...normalizeCourse(raw),
   kind: parseCourseKind(raw?.kind),
+  audience: parseAudienceKey(raw?.audience),
+  audience_label: str(raw?.audience_label),
   category: normalizeCategoryRef(raw?.category),
   level_label: str(raw?.level_label),
   cover_url: httpsOrNull(raw?.cover_url),
@@ -636,7 +652,28 @@ export const normalizeMy = (raw: any): LmsMy => ({
   courses: courseSummaryList(raw?.courses),
 });
 
+const AUDIENCE_KEYS: readonly LmsAudienceKey[] = ['seller', 'rider', 'buyer', 'partner', 'all'];
+
+export const parseAudienceKey = (value: unknown): LmsAudienceKey =>
+  typeof value === 'string' && (AUDIENCE_KEYS as readonly string[]).includes(value) ? (value as LmsAudienceKey) : 'all';
+
+const normalizeAudience = (raw: any): LmsAudience | null => {
+  const key = parseAudienceKey(raw?.key);
+  const label = str(raw?.label);
+  if (key === 'all' || !label) return null;
+  const roleCourse = num(raw?.role_course_id, Number.NaN);
+  return {
+    key,
+    label,
+    course_count: nonNeg(raw?.course_count),
+    role_course_id: Number.isFinite(roleCourse) && roleCourse > 0 ? Math.round(roleCourse) : null,
+  };
+};
+
 export const normalizeCatalog = (raw: any): LmsCatalog => ({
+  audiences: (Array.isArray(raw?.audiences) ? raw.audiences : [])
+    .map(normalizeAudience)
+    .filter((a: LmsAudience | null): a is LmsAudience => a !== null),
   categories: (Array.isArray(raw?.categories) ? raw.categories : [])
     .map(normalizeCategory)
     .filter((c: LmsCategory | null): c is LmsCategory => c !== null),
@@ -682,8 +719,11 @@ export const waitSecondsFromFailure = (failure: { data?: any } | null | undefine
 const BASE = '/classroom';
 
 /** GET /classroom/catalog */
-export const getLmsCatalog = async (filters: { category?: string | null; q?: string | null; mine?: boolean } = {}): Promise<ApiResult<LmsCatalog>> => {
+export const getLmsCatalog = async (
+  filters: { audience?: string | null; category?: string | null; q?: string | null; mine?: boolean } = {},
+): Promise<ApiResult<LmsCatalog>> => {
   const params: Record<string, unknown> = {};
+  if (filters.audience) params.audience = filters.audience;
   if (filters.category) params.category = filters.category;
   const q = filters.q?.trim();
   if (q) params.q = q.slice(0, 100);

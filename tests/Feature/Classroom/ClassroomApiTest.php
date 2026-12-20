@@ -432,14 +432,15 @@ class ClassroomApiTest extends TestCase
         }
     }
 
-    public function test_seeder_creates_three_courses_with_question_banks_idempotently(): void
+    public function test_seeder_creates_four_role_courses_with_question_banks_idempotently(): void
     {
         (new ClassroomSeeder)->run();
         (new ClassroomSeeder)->run();
 
         $counts = \App\Models\ClassroomCourse::query()->withCount('questions')->get()->pluck('questions_count', 'role')->all();
-        $this->assertSame(['seller' => 30, 'rider' => 30, 'buyer' => 10], array_intersect_key($counts, ['seller' => 1, 'rider' => 1, 'buyer' => 1]));
-        $this->assertSame(3, \App\Models\ClassroomCourse::query()->count());
+        $this->assertSame(['seller' => 30, 'rider' => 30, 'buyer' => 10, 'partner' => 20], array_intersect_key($counts, ['seller' => 1, 'rider' => 1, 'buyer' => 1, 'partner' => 1]));
+        // (2026-12-20) +พาร์ทเนอร์ = 4 บทบาท
+        $this->assertSame(4, \App\Models\ClassroomCourse::query()->count());
         $this->assertSame(0, \App\Models\ClassroomLesson::query()->count(), 'ไม่ใส่บทเรียน — แอดมินวางลิงก์เอง');
 
         $rider = \App\Models\ClassroomCourse::query()->where('role', 'rider')->first();

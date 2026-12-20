@@ -237,6 +237,25 @@ describe('my / catalog / achievements', () => {
     expect(c.categories[0].course_count).toBe(2);
     expect(c.courses[0].kind).toBe('general');
     expect(c.courses[0].lesson_types).toEqual({ article: 2 });
+    // server รุ่นเก่าไม่ส่งกลุ่มผู้เรียน → ว่าง / 'all'
+    expect(c.audiences).toEqual([]);
+    expect(c.courses[0].audience).toBe('all');
+  });
+
+  it('normalizeCatalog: กลุ่มผู้เรียน 4 กลุ่ม (ค่าแปลก/all ถูกตัด)', () => {
+    const c = normalizeCatalog({
+      audiences: [
+        { key: 'seller', label: 'ร้านค้า', course_count: 3, role_course_id: 1 },
+        { key: 'partner', label: 'พาร์ทเนอร์', course_count: '2', role_course_id: null },
+        { key: 'admin', label: 'แอดมิน' },
+        { key: 'all', label: 'ทุกคน' },
+      ],
+      courses: [{ id: 5, title: 'Y', kind: 'general', audience: 'rider', audience_label: 'ไรเดอร์' }],
+    });
+    expect(c.audiences.map((a) => a.key)).toEqual(['seller', 'partner']);
+    expect(c.audiences[1]).toEqual({ key: 'partner', label: 'พาร์ทเนอร์', course_count: 2, role_course_id: null });
+    expect(c.courses[0].audience).toBe('rider');
+    expect(c.courses[0].audience_label).toBe('ไรเดอร์');
   });
 
   it('normalizeAchievements: อันดับเรียงตาม rank · ตราความคืบหน้าไม่เกินเป้า', () => {

@@ -28,6 +28,9 @@
         </span>
         <div class="nvm-cv-course__txt">
             <div class="nvm-cv-row">
+                @if(! empty($c['audience_label']) && ($c['audience'] ?? 'all') !== 'all')
+                    <span class="nvm-chip nvm-chip--gold">สำหรับ{{ $c['audience_label'] }}</span>
+                @endif
                 @if(! empty($c['category']))
                     <span class="nvm-chip nvm-chip--info">{{ $c['category']['name'] }}</span>
                 @endif

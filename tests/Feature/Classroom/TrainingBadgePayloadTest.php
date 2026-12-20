@@ -70,7 +70,7 @@ class TrainingBadgePayloadTest extends HandoverTestCase
         $this->certify($user, 'seller', '2026-01');
 
         Sanctum::actingAs($user);
-        $expected = ['seller' => self::badge('seller', true), 'rider' => null, 'buyer' => self::badge('buyer')];
+        $expected = ['seller' => self::badge('seller', true), 'rider' => null, 'buyer' => self::badge('buyer'), 'partner' => null];
 
         $this->assertSame($expected, $this->getJson('/api/v1/me')->assertOk()->json('data.training_badges'));
         $this->assertSame($expected, $this->getJson('/api/v1/profile')->assertOk()->json('data.training_badges'));
@@ -78,7 +78,7 @@ class TrainingBadgePayloadTest extends HandoverTestCase
 
         $stranger = $this->makeUser('ยังไม่ผ่าน');
         Sanctum::actingAs($stranger);
-        $this->assertSame(['seller' => null, 'rider' => null, 'buyer' => null], $this->getJson('/api/v1/me')->json('data.training_badges'));
+        $this->assertSame(['seller' => null, 'rider' => null, 'buyer' => null, 'partner' => null], $this->getJson('/api/v1/me')->json('data.training_badges'));
     }
 
     public function test_rider_and_buyer_cards_in_shop_order_payloads(): void

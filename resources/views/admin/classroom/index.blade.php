@@ -16,7 +16,7 @@
                  completed_enrollments_count, course_certificates_count), $certificateTotal
      ════════════════════════════════════════════════════════════ --}}
 @php
-    $acIcons = ['seller' => 'fa-store', 'rider' => 'fa-motorcycle', 'buyer' => 'fa-basket-shopping'];
+    $acIcons = ['seller' => 'fa-store', 'rider' => 'fa-motorcycle', 'buyer' => 'fa-basket-shopping', 'partner' => 'fa-users'];
 @endphp
 <div class="ac-scope">
     <div class="ac-row ac-between">
@@ -121,7 +121,7 @@
         @else
             <div class="ac-scroll">
                 <table class="ac-table">
-                    <thead><tr><th>หลักสูตร</th><th>หมวด</th><th>บทเรียน (เปิด/ทั้งหมด)</th><th>ผู้เรียน</th><th>เรียนจบ</th><th>สถานะ</th><th></th></tr></thead>
+                    <thead><tr><th>หลักสูตร</th><th>สำหรับ</th><th>หมวด</th><th>บทเรียน (เปิด/ทั้งหมด)</th><th>ผู้เรียน</th><th>เรียนจบ</th><th>สถานะ</th><th></th></tr></thead>
                     <tbody>
                         @foreach($generalCourses as $gc)
                             <tr @if(! $gc->is_active) style="opacity:.6;" @endif>
@@ -129,6 +129,7 @@
                                     <div style="font-weight:700; line-height:1.4;">{{ $gc->title }} @if($gc->is_featured) <span class="tp-pill ac-pill-navy">แนะนำ</span> @endif</div>
                                     <div class="tp-muted" style="font-size:.75rem;">ระดับ{{ $gc->levelLabel() }} · {{ number_format((int) $gc->xp_reward) }} XP · {{ $gc->certificate_enabled ? 'มีใบประกาศ' : 'ไม่มีใบประกาศ' }}</div>
                                 </td>
+                                <td>{{ $gc->audienceLabel() }}</td>
                                 <td>{{ $gc->category ? trim(($gc->category->icon ?? '').' '.$gc->category->name) : '—' }}</td>
                                 <td>{{ number_format($gc->active_lessons_count) }}<span class="tp-muted">/{{ number_format($gc->lessons_count) }}</span></td>
                                 <td>{{ number_format($gc->enrollments_count) }}</td>

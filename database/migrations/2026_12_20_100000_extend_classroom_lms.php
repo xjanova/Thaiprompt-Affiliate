@@ -10,8 +10,9 @@ use Illuminate\Support\Facades\Schema;
  *
  * ของใหม่:
  *  1) classroom_categories        หมวดหลักสูตร
- *  2) classroom_courses   +คอลัมน์ หมวด / ระดับ / ปก / XP / เปิดใบประกาศ / แนะนำ
- *     role = 'general' = หลักสูตรทั่วไป (มีได้หลายคอร์ส) · seller|rider|buyer = อบรมตามบทบาทเหมือนเดิม
+ *  2) classroom_courses   +คอลัมน์ กลุ่มผู้เรียน (audience) / หมวด / ระดับ / ปก / XP / เปิดใบประกาศ / แนะนำ
+ *     role = 'general' = หลักสูตรทั่วไป (มีได้หลายคอร์ส) · seller|rider|buyer|partner = อบรมตามบทบาท
+ *     audience แยกหลักสูตรตามกลุ่ม ร้านค้า / ไรเดอร์ / ผู้ซื้อ / พาร์ทเนอร์ / ทุกคน (เจ้าของสั่ง 2026-12-20)
  *  3) classroom_modules           หมวดย่อย (บท) ในคอร์ส — บทเรียนเดิมที่ไม่มีโมดูลยังใช้ได้
  *  4) classroom_lessons   +คอลัมน์ ชนิด video|article|exercise · เนื้อหาบทความ · เวลาอ่านขั้นต่ำ · XP
  *     youtube_id ยังเป็น NOT NULL — บทความ/แบบฝึกหัดเก็บ '' (ไม่ ALTER คอลัมน์เดิมบน prod)
@@ -46,6 +47,13 @@ return new class extends Migration
 
         if (Schema::hasTable('classroom_courses')) {
             Schema::table('classroom_courses', function (Blueprint $table) {
+                if (! Schema::hasColumn('classroom_courses', 'audience')) {
+                    $table->string('audience', 16)->default('all')->after('role')->comment('กลุ่มผู้เรียน seller|rider|buyer|partner|all');
+                }
+                if (! Schema::hasColumn('classroom_courses', 'seed_key')) {
+                    $table->string('seed_key', 60)->nullable()->after('audience')->comment('คอร์สตั้งต้นจาก seeder (กันใส่ซ้ำ)');
+                    $table->unique('seed_key', 'classroom_courses_seed_key_unique');
+                }
                 if (! Schema::hasColumn('classroom_courses', 'category_id')) {
                     $table->foreignId('category_id')->nullable()->after('role')
                         ->constrained('classroom_categories', 'id', 'classroom_courses_category_fk')->nullOnDelete();
@@ -262,12 +270,19 @@ return new class extends Migration
             }
         }
 
+        // คอร์สอบรมตามบทบาท → กลุ่มผู้เรียน = บทบาทนั้น
+        if (Schema::hasColumn('classroom_courses', 'audience')) {
+            foreach (['seller', 'rider', 'buyer', 'partner'] as $role) {
+                DB::table('classroom_courses')->where('role', $role)->update(['audience' => $role]);
+            }
+        }
+
         // คอร์สอบรมตามบทบาทที่มีอยู่แล้ว → ใส่หมวด "อบรมตามบทบาท" (เฉพาะคอร์สที่ยังไม่มีหมวด)
         if (Schema::hasColumn('classroom_courses', 'category_id')) {
             $roleCategoryId = DB::table('classroom_categories')->where('slug', 'role-training')->value('id');
             if ($roleCategoryId) {
                 DB::table('classroom_courses')
-                    ->whereIn('role', ['seller', 'rider', 'buyer'])
+                    ->whereIn('role', ['seller', 'rider', 'buyer', 'partner'])
                     ->whereNull('category_id')
                     ->update(['category_id' => $roleCategoryId]);
             }
@@ -319,7 +334,10 @@ return new class extends Migration
                     $table->dropForeign('classroom_courses_category_fk');
                     $table->dropColumn('category_id');
                 }
-                foreach (['level', 'cover_url', 'xp_reward', 'certificate_enabled', 'is_featured'] as $col) {
+                if (Schema::hasColumn('classroom_courses', 'seed_key')) {
+                    $table->dropUnique('classroom_courses_seed_key_unique');
+                }
+                foreach (['audience', 'seed_key', 'level', 'cover_url', 'xp_reward', 'certificate_enabled', 'is_featured'] as $col) {
                     if (Schema::hasColumn('classroom_courses', $col)) {
                         $table->dropColumn($col);
                     }

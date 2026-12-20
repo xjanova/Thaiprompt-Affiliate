@@ -2,8 +2,8 @@
  * ตรา "ผ่านการอบรม" (ห้องเรียน) — ชนิดข้อมูล + ตัวแปลงค่าจาก server + view model ของตรา (pure logic ไม่มี UI)
  *
  * สัญญา (CONTRACT.md "Badge payload") — server ใส่มาเป็น optional เสมอ ห้ามเดาเอง:
- *   training_badge  : { certified, role: 'seller'|'rider'|'buyer', label (ไทย), needs_refresh } | null
- *   training_badges : { seller: badge|null, rider: badge|null, buyer: badge|null }  (โปรไฟล์ของฉัน /me)
+ *   training_badge  : { certified, role: 'seller'|'rider'|'buyer'|'partner', label (ไทย), needs_refresh } | null
+ *   training_badges : { seller, rider, buyer, partner: badge|null }  (โปรไฟล์ของฉัน /me · partner เพิ่ม 2026-12-20)
  *
  * - ไม่มีคีย์ / ค่าแปลก / certified ไม่จริง → null = ไม่แสดงตรา (server รุ่นเก่าไม่ส่งมา)
  * - needs_refresh = เคยผ่าน แต่กฎเปลี่ยน (rules_version ใหม่) → ตราจาง + ป้าย "ต้องอบรมเพิ่ม"
@@ -13,7 +13,7 @@
  * {badge && <TrainingSeal size={15} needsRefresh={badge.needs_refresh} label={badge.label} />}
  */
 
-export type TrainingRole = 'seller' | 'rider' | 'buyer';
+export type TrainingRole = 'seller' | 'rider' | 'buyer' | 'partner';
 
 export interface TrainingBadge {
   certified: boolean;
@@ -28,16 +28,19 @@ export interface TrainingBadges {
   seller: TrainingBadge | null;
   rider: TrainingBadge | null;
   buyer: TrainingBadge | null;
+  /** (2026-12-20) พาร์ทเนอร์ — server รุ่นเก่าไม่ส่งมา = null */
+  partner: TrainingBadge | null;
 }
 
-/** ลำดับบทบาทมาตรฐาน (ร้าน → ไรเดอร์ → ผู้ซื้อ) */
-export const TRAINING_ROLES: readonly TrainingRole[] = ['seller', 'rider', 'buyer'];
+/** ลำดับบทบาทมาตรฐาน (ร้าน → ไรเดอร์ → ผู้ซื้อ → พาร์ทเนอร์) */
+export const TRAINING_ROLES: readonly TrainingRole[] = ['seller', 'rider', 'buyer', 'partner'];
 
 /** ชื่อบทบาทภาษาไทย */
 export const TRAINING_ROLE_NAME: Record<TrainingRole, string> = {
   seller: 'ร้านค้า',
   rider: 'ไรเดอร์',
   buyer: 'ผู้ซื้อ',
+  partner: 'พาร์ทเนอร์',
 };
 
 /** ข้อความตราเมื่อ server ไม่ส่ง label ภาษาไทยมา */
@@ -45,6 +48,7 @@ export const TRAINING_BADGE_LABEL: Record<TrainingRole, string> = {
   seller: 'ผ่านการอบรมร้านค้า',
   rider: 'ผ่านการอบรมไรเดอร์',
   buyer: 'ผ่านการอบรมผู้ซื้อ',
+  partner: 'ผ่านการอบรมพาร์ทเนอร์',
 };
 
 /** ป้ายเล็กใต้/ข้างตราที่ต้องอบรมเพิ่ม */
@@ -63,6 +67,7 @@ export const parseTrainingRole = (value: unknown): TrainingRole | null => {
   if (v === 'seller' || v === 'merchant' || v === 'shop') return 'seller';
   if (v === 'rider') return 'rider';
   if (v === 'buyer' || v === 'customer') return 'buyer';
+  if (v === 'partner' || v === 'affiliate') return 'partner';
   return null;
 };
 
@@ -93,6 +98,7 @@ export const parseTrainingBadges = (raw: unknown): TrainingBadges | null => {
     seller: parseTrainingBadge(obj.seller, 'seller'),
     rider: parseTrainingBadge(obj.rider, 'rider'),
     buyer: parseTrainingBadge(obj.buyer, 'buyer'),
+    partner: parseTrainingBadge(obj.partner, 'partner'),
   };
 };
 
