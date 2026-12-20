@@ -13,3 +13,7 @@ export type { GiftTargetsCardProps } from './GiftTargetsCard';
 
 export { ReceivedGiftsCard } from './ReceivedGiftsCard';
 export type { ReceivedGiftsCardProps } from './ReceivedGiftsCard';
+
+// 🏅 ของแต่งเกียรติยศ (สีชื่อ / ป้ายข้างชื่อ / กรอบรูป)
+export { DecoratedName, FramedAvatar, CosmeticBadge, cosmeticsA11yLabel } from './Cosmetics';
+export type { DecoratedNameProps, FramedAvatarProps } from './Cosmetics';
