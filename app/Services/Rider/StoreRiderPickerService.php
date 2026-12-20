@@ -2,8 +2,8 @@
 
 namespace App\Services\Rider;
 
-use App\Exceptions\RiderJobException;
 use App\Contracts\RiderDeliverable;
+use App\Exceptions\RiderJobException;
 use App\Models\Rider;
 use App\Models\RiderJob;
 use App\Models\StoreFavoriteRider;
