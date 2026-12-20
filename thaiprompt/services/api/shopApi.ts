@@ -94,6 +94,9 @@ export interface ShopCategory {
   slug: string;
   icon: string | null;
   image: string | null;
+  /** ไอคอนทอง 3D ชุดเดียวกับเว็บหลัก */
+  icon_key?: string;
+  icon_image?: string | null;
   parent_id: number | null;
   products_count: number;
 }
@@ -220,7 +223,20 @@ export interface StorefrontPayload {
   promotion: { image: string | null; text: string | null; link: string | null } | null;
   coupons: StorefrontCoupon[];
   categories_title: string;
-  categories: Array<{ id: number; name: string; slug: string; icon: string | null; image: string | null }>;
+  categories: Array<{
+    id: number;
+    name: string;
+    slug: string;
+    icon: string | null;
+    image: string | null;
+    /** ไอคอนชุดของเทมเพลต (ภาพจาก ChatGPT) — ใช้ก่อน icon/image */
+    icon_key?: string;
+    icon_image?: string | null;
+  }>;
+  /** ไอคอนปุ่ม "ทั้งหมด" ของชุดเทมเพลต */
+  categories_all_icon?: string | null;
+  /** ไอคอนหัวข้อส่วน: coupons categories featured products reviews promotion follow chat verified shipping store flash */
+  section_icons?: Partial<Record<string, string>>;
   featured_title: string;
   featured: ShopProduct[];
   reviews: {

@@ -10,6 +10,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Image } from 'expo-image';
 import {
   ActivityIndicator,
   FlatList,
@@ -282,6 +283,12 @@ export default function ShoppingScreen({ embedded = false }: { embedded?: boolea
             <Chip
               key={c.id}
               label={c.name}
+              // ไอคอนทอง 3D ชุดเดียวกับเว็บหลัก (ภาพจาก ChatGPT)
+              icon={
+                c.icon_image && /^https?:\/\//i.test(c.icon_image) ? (
+                  <Image source={{ uri: c.icon_image }} style={styles.chipIcon} contentFit="contain" />
+                ) : undefined
+              }
               selected={categoryId === c.id}
               onPress={() => setCategoryId(categoryId === c.id ? null : c.id)}
             />
@@ -455,6 +462,10 @@ const styles = StyleSheet.create({
   },
   categoryRow: {
     marginTop: spacing.lg,
+  },
+  chipIcon: {
+    width: 22,
+    height: 22,
   },
   chips: {
     gap: spacing.sm,

@@ -54,9 +54,9 @@
     @if($categories && $categories->count() > 0)
         <section class="sf-wrap" style="padding-top:16px;">
             <div class="sf-scroll">
-                <a href="{{ route('official-shop.index') }}" class="sf-chip is-on"><i class="fas fa-border-all"></i> ทั้งหมด</a>
+                <a href="{{ route('official-shop.index') }}" class="sf-chip is-on"><img class="sf-chip-ic" src="{{ \App\Support\Shop\CategoryIcons::url('all', \App\Support\Shop\CategoryIcons::MAIN_SITE_SET) }}" alt="" width="48" height="48" decoding="async"> ทั้งหมด</a>
                 @foreach($categories as $cat)
-                    <a href="{{ route('official-shop.category', $cat->slug) }}" class="sf-chip">{{ $cat->name }}</a>
+                    <a href="{{ route('official-shop.category', $cat->slug) }}" class="sf-chip"><img class="sf-chip-ic" src="{{ \App\Support\Shop\CategoryIcons::forCategory($cat, \App\Support\Shop\CategoryIcons::MAIN_SITE_SET) }}" alt="" width="48" height="48" loading="lazy" decoding="async">{{ $cat->name }}</a>
                 @endforeach
             </div>
         </section>

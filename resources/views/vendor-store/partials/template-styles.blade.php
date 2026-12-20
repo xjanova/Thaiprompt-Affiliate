@@ -12,6 +12,10 @@
 <style>
     /* ───────── ตัวแปรของแต่ละเทมเพลต ───────── */
     .sf-tpl { background:var(--bg); color:var(--ink); --sf5-radius:22px; --sf5-gap:16px; }
+    /* ลายตกแต่งของแต่ละเทมเพลต (ภาพจาก ChatGPT: มุมกรอบ ตรา เส้นคั่น แถบขอบ) */
+@foreach(['royal_night', 'fresh_cream', 'gallery_minimal'] as $sfOrnSet)
+    .sf-tpl[data-sf-tpl="{{ $sfOrnSet }}"] { --sf5-orn-corner:url('{{ asset('images/store-templates/ornaments/'.$sfOrnSet.'/corner.webp') }}'); --sf5-orn-emblem:url('{{ asset('images/store-templates/ornaments/'.$sfOrnSet.'/emblem.webp') }}'); --sf5-orn-divider:url('{{ asset('images/store-templates/ornaments/'.$sfOrnSet.'/divider.webp') }}'); --sf5-orn-border:url('{{ asset('images/store-templates/ornaments/'.$sfOrnSet.'/border.webp') }}'); }
+@endforeach
     .sf-tpl[data-sf-tpl="royal_night"] {
         --bg:#0b1020; --surf:#111a30; --sd:#04070f; --sl:#1c2846;
         --ink:#f3ebd8; --ink2:#a9b0c4;
@@ -138,6 +142,7 @@
     .sf5-coupons { display:flex; align-items:stretch; gap:12px; overflow-x:auto; padding:4px 2px 10px; -webkit-overflow-scrolling:touch; }
     .sf5-coupon-lead { flex:none; display:flex; align-items:center; gap:10px; padding:0 8px 0 4px; min-width:170px; }
     .sf5-coupon-lead i { font-size:26px; color:var(--store-a, var(--accent1)); }
+    .sf5-coupon-lead-ic { width:52px; height:52px; object-fit:contain; flex:none; }
     .sf5-coupon { position:relative; flex:none; min-width:250px; display:flex; align-items:center; gap:12px; padding:14px 16px; border-radius:16px; }
     .sf5-coupon-ic { width:42px; height:42px; flex:none; display:grid; place-items:center; border-radius:12px; font-size:18px; }
     .sf5-coupon-t { font-size:20px; font-weight:800; line-height:1.1; font-family:var(--tp-font-num); }
@@ -163,18 +168,22 @@
     .sf5-cats { display:flex; gap:12px; overflow-x:auto; padding:4px 2px 12px; -webkit-overflow-scrolling:touch; }
     .sf5-cat { flex:none; display:flex; flex-direction:column; align-items:center; gap:8px; text-decoration:none; text-align:center; color:var(--ink); font-size:13px; font-weight:700; }
     .sf5-cat-ic { display:grid; place-items:center; font-size:26px; overflow:hidden; }
-    .sf5-cat-ic img { width:100%; height:100%; object-fit:cover; }
+    .sf5-cat-ic img { width:100%; height:100%; object-fit:contain; transition:transform .25s ease; }
+    .sf5-cat:hover .sf5-cat-ic img, .sf5-cat.is-on .sf5-cat-ic img { transform:translateY(-2px) scale(1.06); }
     [data-sf-tpl="royal_night"] .sf5-cat { width:118px; padding:14px 8px; border-radius:16px; background:var(--card-bg); border:1px solid var(--sf5-line); transition:box-shadow .2s ease, transform .2s ease; }
     [data-sf-tpl="royal_night"] .sf5-cat:hover, [data-sf-tpl="royal_night"] .sf5-cat.is-on { border-color:#e9c675; box-shadow:0 0 0 1px #e9c675, 0 0 20px rgba(212,168,75,.3); }
-    [data-sf-tpl="royal_night"] .sf5-cat-ic { width:56px; height:56px; border-radius:16px; color:#f3d58a; background:radial-gradient(circle at 30% 25%, rgba(243,213,138,.35), rgba(212,168,75,.08)); }
+    [data-sf-tpl="royal_night"] .sf5-cat-ic { width:68px; height:68px; padding:6px; border-radius:18px; color:#f3d58a; background:radial-gradient(circle at 50% 40%, rgba(243,213,138,.28), rgba(212,168,75,.04) 70%); overflow:visible; }
+    [data-sf-tpl="royal_night"] .sf5-cat-ic img { filter:drop-shadow(0 6px 10px rgba(0,0,0,.45)); }
     [data-sf-tpl="fresh_cream"] .sf5-cat { width:104px; }
-    [data-sf-tpl="fresh_cream"] .sf5-cat-ic { width:84px; height:84px; border-radius:50%; color:#2f8a4c; background:#fff; border:3px solid #fff; box-shadow:0 0 0 2px #e6dcc6, 0 8px 18px rgba(120,96,50,.14); transition:box-shadow .2s ease; }
+    [data-sf-tpl="fresh_cream"] .sf5-cat-ic { width:84px; height:84px; padding:12px; border-radius:50%; color:#2f8a4c; background:radial-gradient(circle at 50% 35%, #fff, #fbf3e2); border:3px solid #fff; box-shadow:0 0 0 2px #e6dcc6, 0 8px 18px rgba(120,96,50,.14); transition:box-shadow .2s ease; }
     [data-sf-tpl="fresh_cream"] .sf5-cat:hover .sf5-cat-ic, [data-sf-tpl="fresh_cream"] .sf5-cat.is-on .sf5-cat-ic { box-shadow:0 0 0 3px #2f8a4c, 0 8px 18px rgba(120,96,50,.18); }
     [data-sf-tpl="gallery_minimal"] .sf5-cats { gap:clamp(18px,3vw,40px); border-bottom:1px solid var(--sf5-line); padding-bottom:0; }
-    [data-sf-tpl="gallery_minimal"] .sf5-cat { padding:12px 2px; font-weight:500; font-size:14.5px; color:var(--ink2); border-bottom:2px solid transparent; margin-bottom:-1px; }
+    [data-sf-tpl="gallery_minimal"] .sf5-cat { flex-direction:row; gap:8px; padding:12px 2px; font-weight:500; font-size:14.5px; color:var(--ink2); border-bottom:2px solid transparent; margin-bottom:-1px; }
     [data-sf-tpl="gallery_minimal"] .sf5-cat:hover { color:var(--ink); }
     [data-sf-tpl="gallery_minimal"] .sf5-cat.is-on { color:#a8843a; border-bottom-color:#c9a14a; font-weight:700; }
-    [data-sf-tpl="gallery_minimal"] .sf5-cat-ic { display:none; }
+    [data-sf-tpl="gallery_minimal"] .sf5-cat-ic { width:24px; height:24px; opacity:.85; }
+    [data-sf-tpl="gallery_minimal"] .sf5-cat.is-on .sf5-cat-ic { opacity:1; }
+    [data-sf-tpl="gallery_minimal"] .sf5-cat:hover .sf5-cat-ic img, [data-sf-tpl="gallery_minimal"] .sf5-cat.is-on .sf5-cat-ic img { transform:none; }
 
     /* ───────── สินค้าแนะนำ ───────── */
     .sf5-feat { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap:14px; }
@@ -215,18 +224,44 @@
         [data-sf-tpl="gallery_minimal"] .sf5-feat > .sf5-tile:first-child .sf5-price { font-size:26px; }
     }
 
-    /* ───────── หัวข้อของแต่ละส่วน ───────── */
-    .sf-tpl .sf-title { color:var(--ink); }
+    /* ───────── หัวข้อของแต่ละส่วน (ไอคอนชุดของเทมเพลต ภาพจาก ChatGPT) ───────── */
+    .sf-tpl .sf-title { color:var(--ink); display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+    .sf5-sec-ic { width:38px; height:38px; object-fit:contain; flex:none; }
+    .sf5-badge-ic { width:20px; height:20px; object-fit:contain; vertical-align:-5px; }
+    [data-sf-tpl="royal_night"] .sf5-sec-ic { filter:drop-shadow(0 4px 8px rgba(0,0,0,.45)); }
+    [data-sf-tpl="gallery_minimal"] .sf5-sec-ic { width:30px; height:30px; }
     [data-sf-tpl="royal_night"] .sf-title { color:#fff; }
     [data-sf-tpl="royal_night"] .sf-title > i { color:#e9c675 !important; }
     [data-sf-tpl="gallery_minimal"] .sf-title { font-size:clamp(22px,3.6vw,30px); letter-spacing:-.6px; }
     [data-sf-tpl="gallery_minimal"] .sf-title > i, [data-sf-tpl="gallery_minimal"] .sf-kicker { display:none; }
     [data-sf-tpl="fresh_cream"] .sf-title > i { color:#e2a93b !important; }
 
+    /* ───────── ลายตกแต่ง (มุมหัวร้าน · แถบขอบใต้หัวร้าน · เส้นคั่นใต้หัวข้อ · ตราบนกล่องรีวิว) ───────── */
+    .sf5-orn { position:absolute; z-index:2; pointer-events:none; background-repeat:no-repeat; background-size:contain; }
+    .sf5-orn-tl, .sf5-orn-tr { top:8px; width:clamp(64px, 11vw, 132px); aspect-ratio:1/1; background-image:var(--sf5-orn-corner); }
+    .sf5-orn-tl { left:8px; background-position:left top; }
+    .sf5-orn-tr { right:8px; background-position:left top; transform:scaleX(-1); }
+    /* แถบลายอยู่กลางขอบบน ระหว่างลายมุมทั้งสอง (ไม่ทับชื่อร้าน/ตัวเลขที่อยู่ล่าง) */
+    .sf5-orn-band { left:50%; top:10px; width:min(420px, calc(100% - 2 * clamp(64px, 11vw, 132px) - 24px)); height:clamp(18px, 2.6vw, 32px); transform:translateX(-50%); background-image:var(--sf5-orn-border); background-position:center top; opacity:.9; }
+    [data-sf-tpl="fresh_cream"] .sf5-orn-tl, [data-sf-tpl="fresh_cream"] .sf5-orn-tr { width:clamp(70px, 12vw, 150px); }
+    [data-sf-tpl="fresh_cream"] .sf5-orn-band { display:none; }
+    [data-sf-tpl="gallery_minimal"] .sf5-orn-tl, [data-sf-tpl="gallery_minimal"] .sf5-orn-tr, [data-sf-tpl="gallery_minimal"] .sf5-orn-band { display:none; }
+    .sf-tpl .sf-section-h { position:relative; padding-bottom:18px; }
+    .sf-tpl .sf-section-h::after { content:''; position:absolute; left:0; bottom:0; width:min(250px, 60%); height:16px; background:var(--sf5-orn-divider) left center / contain no-repeat; pointer-events:none; }
+    [data-sf-tpl="gallery_minimal"] .sf-section-h::after { width:min(180px, 45%); height:12px; opacity:.9; }
+
+    @media (max-width: 640px) {
+        .sf5-orn-tl, .sf5-orn-tr { top:6px; }
+        .sf5-orn-tl { left:6px; } .sf5-orn-tr { right:6px; }
+        .sf5-orn-band { display:none; }
+    }
+
     /* ───────── รีวิวร้าน ───────── */
     .sf5-rev { display:grid; grid-template-columns:minmax(0, 260px) minmax(0, 1fr); gap:18px; align-items:start; }
     @media (max-width: 760px) { .sf5-rev { grid-template-columns:minmax(0, 1fr); } }
     .sf5-rev-sum { padding:20px; border-radius:18px; background:var(--card-bg); border:var(--card-border); box-shadow:var(--card-shadow); text-align:center; }
+    /* ตราลายของเทมเพลตวางบนพื้นการ์ด (ต้องเขียนหลังกฎ .sf5-rev-sum ที่ใช้ background ย่อ) */
+    .sf-tpl .sf5-rev-sum { padding-top:86px; background:var(--sf5-orn-emblem) center 16px / 58px 58px no-repeat, var(--card-bg); }
     .sf5-rev-avg { font-family:var(--tp-font-num); font-size:48px; font-weight:800; line-height:1; color:var(--ink); }
     .sf5-rev-bar { display:grid; grid-template-columns:24px 1fr 34px; gap:8px; align-items:center; font-size:12px; color:var(--ink2); }
     .sf5-rev-bar b { height:7px; border-radius:7px; background:var(--surf); box-shadow:var(--inset-sm); overflow:hidden; }

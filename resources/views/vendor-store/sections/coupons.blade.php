@@ -25,7 +25,7 @@
                                setTimeout(() => { if (this.copied === code) this.copied = null; }, 2500);
                            } }">
                 <div class="sf5-coupon-lead">
-                    <i class="fas fa-ticket"></i>
+                    <img class="sf5-coupon-lead-ic" src="{{ \App\Support\Shop\CategoryIcons::section('coupons', $template['key'] ?? null) }}" alt="" width="56" height="56" loading="lazy" decoding="async">
                     <div>
                         <div style="font-weight:800; font-size:16px; color:var(--ink);">คูปองร้าน</div>
                         <div style="font-size:12px; color:var(--ink2);">กดคัดลอกโค้ด แล้วใช้ตอนชำระเงิน</div>
