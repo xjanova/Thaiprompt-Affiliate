@@ -23,6 +23,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, AppState, Pressable, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Text } from '@/components/ui/Text';
+import { TourTarget } from '@/components/eve/tour/EveTour';
 import {
   Button3D,
   Card3D,
@@ -752,7 +753,7 @@ export default function SellerLiveControlScreen() {
 
   // ---------- ส่วนย่อยที่ใช้ซ้ำตามสถานะ ----------
   const reportSection = (
-    <>
+    <TourTarget id="shop.live-ctl-app.report">
       <SectionHeader
         title={finished ? 'รายงานไลฟ์' : 'ยอดระหว่างไลฟ์'}
         subtitle={finished ? undefined : 'อัปเดตเองระหว่างไลฟ์'}
@@ -760,11 +761,11 @@ export default function SellerLiveControlScreen() {
         style={styles.section}
       />
       <ReportGrid session={session} />
-    </>
+    </TourTarget>
   );
 
   const outputsSection = showOutputs ? (
-    <>
+    <TourTarget id="shop.live-ctl-app.outputs">
       <SectionHeader
         title="ส่งต่อไปแพลตฟอร์มอื่น"
         icon="share-network"
@@ -827,11 +828,11 @@ export default function SellerLiveControlScreen() {
           </View>
         )}
       </Card3D>
-    </>
+    </TourTarget>
   ) : null;
 
   const productsSection = (
-    <>
+    <TourTarget id="shop.live-ctl-app.products">
       <SectionHeader
         title={`สินค้าในไลฟ์ (${products.length}/${LIVE_MAX_PRODUCTS})`}
         subtitle={finished ? undefined : 'ราคาไลฟ์ใช้ได้เฉพาะตอนกำลังไลฟ์ และต้องถูกกว่าราคาปกติ'}
@@ -877,11 +878,11 @@ export default function SellerLiveControlScreen() {
             </Text>
           ))}
       </Card3D>
-    </>
+    </TourTarget>
   );
 
   const commentsSection = (
-    <>
+    <TourTarget id="shop.live-ctl-app.comments">
       <SectionHeader
         title="คอมเมนต์"
         subtitle={comments.length > 0 ? `ล่าสุดอยู่บนสุด · เก็บไว้ ${formatCount(comments.length)} รายการ` : undefined}
@@ -922,12 +923,13 @@ export default function SellerLiveControlScreen() {
           />
         )}
       </Card3D>
-    </>
+    </TourTarget>
   );
 
   return (
     <Screen title={screenTitle} subtitle={session.title || 'ไลฟ์สด'} refreshing={refreshing} onRefresh={() => poll('refresh')}>
       {/* หัว: ชื่อ สถานะ ตัวเลข เวลา */}
+      <TourTarget id="shop.live-ctl-app.head">
       <Card3D padding={spacing.lg} radius={radii.xl} gradientBorder={isLive} style={styles.block}>
         <View style={styles.rowTop}>
           <ThumbImage uri={session.cover_image} size={64} radius={16} />
@@ -952,6 +954,7 @@ export default function SellerLiveControlScreen() {
         </View>
         {!!timeLine && <Text style={[typography.caption, styles.gapXs, { color: colors.textMuted }]}>{timeLine}</Text>}
         {isLive && <ElapsedClock startedAt={session.started_at} />}
+        <TourTarget id="shop.live-ctl-app.head-actions">
         <View style={styles.headActions}>
           {!finished && (
             <Button3D
@@ -971,7 +974,9 @@ export default function SellerLiveControlScreen() {
             onPress={() => router.push(`/live/${liveId}` as never)}
           />
         </View>
+        </TourTarget>
       </Card3D>
+      </TourTarget>
 
       {pollFailed && !finished && (
         <NoticeBanner tone="warning" text="การเชื่อมต่อสะดุด — ตัวเลขบนจออาจยังไม่อัปเดต กำลังลองใหม่…" style={styles.banner} />
@@ -988,6 +993,7 @@ export default function SellerLiveControlScreen() {
       ) : (
         <>
           {/* 1. ส่งภาพ */}
+          <TourTarget id="shop.live-ctl-app.ingest">
           <SectionHeader title="ส่งภาพเข้าไลฟ์" icon={session.ingest_mode === 'whip' ? 'camera' : 'broadcast'} style={styles.section} />
           <Card3D padding={spacing.lg} radius={radii.lg} style={styles.block}>
             {session.ingest_mode === 'whip' ? (
@@ -1081,8 +1087,10 @@ export default function SellerLiveControlScreen() {
               </>
             )}
           </Card3D>
+          </TourTarget>
 
           {/* 2. เริ่ม / จบ */}
+          <TourTarget id="shop.live-ctl-app.start">
           <SectionHeader
             title={isLive ? 'กำลังออกอากาศ' : 'เริ่มออกอากาศ'}
             icon={isLive ? 'broadcast' : 'play'}
@@ -1133,6 +1141,7 @@ export default function SellerLiveControlScreen() {
               style={styles.gapMd}
             />
           </Card3D>
+          </TourTarget>
 
           {productsSection}
           {commentsSection}

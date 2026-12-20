@@ -71,6 +71,7 @@ import {
   resultHaptic,
 } from '@/components/ui';
 import { useTheme, spacing, typography } from '@/theme';
+import { TourTarget } from '@/components/eve/tour/EveTour';
 
 /** ลิงก์หน้าสินค้าบนเว็บ (ไม่มีรหัสแนะนำ — แชร์แบบลิงก์สินค้าเฉยๆ) */
 const productWebUrl = (p: ShopProductDetail): string =>
@@ -393,6 +394,7 @@ export default function ProductDetailScreen() {
         contentContainerStyle={{ paddingBottom: bottomSpace }}
       >
         {/* ---------- รูปสินค้า (ชนขอบบน) ---------- */}
+        <TourTarget id="order.product.gallery">
         <View style={[styles.hero, { height: heroHeight, backgroundColor: colors.inset }]}>
           {images.length > 0 ? (
             <FlatList
@@ -446,6 +448,7 @@ export default function ProductDetailScreen() {
             </View>
           )}
         </View>
+        </TourTarget>
 
         <View style={[styles.body, { marginTop: -CARD_OVERLAP }]}>
           {/* ---------- ชื่อ + ราคา (การ์ดซ้อนรูป) ---------- */}
@@ -459,13 +462,16 @@ export default function ProductDetailScreen() {
             )}
             <Text style={[typography.serif, styles.name, { color: colors.textStrong }]}>{product.name}</Text>
 
-            <View style={styles.priceRow}>
-              <PriceText amount={product.price} size="xl" tone="gold" />
-              {hasDiscount && <PriceText amount={product.original_price} size="sm" tone="muted" strike bold={false} />}
-            </View>
-            {/* 🪙 ราคาเหรียญ TPIX ตามราคาจริงจาก DEX (ไม่มีข้อมูล = ไม่แสดง) */}
-            <TpixPrice tpix={product.tpix} variant="detailed" style={styles.tpixBox} />
+            <TourTarget id="order.product.price">
+              <View style={styles.priceRow}>
+                <PriceText amount={product.price} size="xl" tone="gold" />
+                {hasDiscount && <PriceText amount={product.original_price} size="sm" tone="muted" strike bold={false} />}
+              </View>
+              {/* 🪙 ราคาเหรียญ TPIX ตามราคาจริงจาก DEX (ไม่มีข้อมูล = ไม่แสดง) */}
+              <TpixPrice tpix={product.tpix} variant="detailed" style={styles.tpixBox} />
+            </TourTarget>
 
+            <TourTarget id="order.product.rating">
             <View style={styles.ratingRow}>
               {product.review_count > 0 ? (
                 <>
@@ -482,23 +488,29 @@ export default function ProductDetailScreen() {
                 </Text>
               )}
             </View>
+            </TourTarget>
 
             {canBuy && product.stock !== null && product.stock !== undefined && (
-              <MetaItem
-                icon="package"
-                text={Number(product.stock) <= 5 ? `เหลือเพียง ${product.stock} ชิ้น` : `มีสินค้า ${product.stock} ชิ้น`}
-                color={Number(product.stock) <= 5 ? colors.warning : colors.textMuted}
-                style={styles.stock}
-              />
+              <TourTarget id="order.product.stock">
+                <MetaItem
+                  icon="package"
+                  text={Number(product.stock) <= 5 ? `เหลือเพียง ${product.stock} ชิ้น` : `มีสินค้า ${product.stock} ชิ้น`}
+                  color={Number(product.stock) <= 5 ? colors.warning : colors.textMuted}
+                  style={styles.stock}
+                />
+              </TourTarget>
             )}
 
             {!!blockReason && !product.is_affiliate && (
-              <NoticeBanner tone="danger" text={blockReason} style={styles.blockReason} />
+              <TourTarget id="order.product.unavailable">
+                <NoticeBanner tone="danger" text={blockReason} style={styles.blockReason} />
+              </TourTarget>
             )}
           </Card3D>
 
           {/* ---------- ร้านค้า ---------- */}
           {product.store && (
+            <TourTarget id="order.product.shop">
             <Card3D
               onPress={() => router.push(`/store/${product.store!.id}` as never)}
               padding={spacing.md}
@@ -523,19 +535,22 @@ export default function ProductDetailScreen() {
                 </View>
               </View>
             </Card3D>
+            </TourTarget>
           )}
 
           {/* ---------- รายละเอียด ---------- */}
-          <SectionHeader title="รายละเอียดสินค้า" style={styles.section} />
-          <Card3D padding={spacing.lg} shadow="sm">
-            <Text style={[typography.body, { color: colors.text }]}>
-              {stripHtml(product.description_full || product.description) || 'ร้านยังไม่ได้ใส่รายละเอียดสินค้า'}
-            </Text>
-          </Card3D>
+          <TourTarget id="order.product.details">
+            <SectionHeader title="รายละเอียดสินค้า" style={styles.section} />
+            <Card3D padding={spacing.lg} shadow="sm">
+              <Text style={[typography.body, { color: colors.text }]}>
+                {stripHtml(product.description_full || product.description) || 'ร้านยังไม่ได้ใส่รายละเอียดสินค้า'}
+              </Text>
+            </Card3D>
+          </TourTarget>
 
           {/* ---------- รีวิว ---------- */}
           {product.reviews.length > 0 && (
-            <>
+            <TourTarget id="order.product.reviews">
               <SectionHeader title="รีวิวจากผู้ซื้อ" style={styles.section} />
               <Card3D padding={0} shadow="sm">
                 {product.reviews.slice(0, 5).map((r, index) => (
@@ -571,14 +586,16 @@ export default function ProductDetailScreen() {
                   </View>
                 ))}
               </Card3D>
-            </>
+            </TourTarget>
           )}
 
           {/* ---------- แชร์ (ลิงก์สินค้าเฉยๆ) ---------- */}
-          <View style={styles.shareRow}>
-            <Button3D title="แชร์สินค้า" icon="share-network" variant="secondary" size="sm" onPress={share} style={styles.flex} />
-            <Button3D title="คัดลอกลิงก์" icon="link" variant="secondary" size="sm" onPress={copyLink} style={styles.flex} />
-          </View>
+          <TourTarget id="order.product.save-share">
+            <View style={styles.shareRow}>
+              <Button3D title="แชร์สินค้า" icon="share-network" variant="secondary" size="sm" onPress={share} style={styles.flex} />
+              <Button3D title="คัดลอกลิงก์" icon="link" variant="secondary" size="sm" onPress={copyLink} style={styles.flex} />
+            </View>
+          </TourTarget>
         </View>
       </Animated.ScrollView>
 
@@ -588,6 +605,7 @@ export default function ProductDetailScreen() {
           <LinearGradient colors={gradients.hero} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={StyleSheet.absoluteFill} />
         </Animated.View>
         <OnHeaderProvider value>
+          <TourTarget id="order.product.topbar" pointerEvents="box-none">
           <View style={styles.topRow} pointerEvents="box-none">
             <View style={[styles.glassWrap, { backgroundColor: PHOTO_SCRIM }]}>
               <GlassIconButton icon="caret-left" weight="bold" size={42} accessibilityLabel="ย้อนกลับ" onPress={goBack} />
@@ -611,12 +629,14 @@ export default function ProductDetailScreen() {
               </View>
             )}
           </View>
+          </TourTarget>
         </OnHeaderProvider>
       </View>
 
       {/* ---------- แถบปุ่มล่าง ---------- */}
       <StickyBar>
         {canBuy && (
+          <TourTarget id="order.product.qty">
           <View style={styles.qtyRow}>
             <View style={styles.flex}>
               <Text style={[typography.caption, { color: colors.textMuted }]}>ราคารวม</Text>
@@ -625,29 +645,36 @@ export default function ProductDetailScreen() {
             </View>
             <QuantityStepper value={quantity} min={1} max={maxQty} onChange={setQuantity} />
           </View>
+          </TourTarget>
         )}
         <View style={styles.ctaRow}>
           {product.is_affiliate ? (
-            <Button3D title="ซื้อที่ร้านต้นทาง" icon="arrow-square-out" size="lg" fullWidth onPress={openAffiliate} />
+            <TourTarget id="order.product.affiliate-buy" style={styles.tourRow}>
+              <Button3D title="ซื้อที่ร้านต้นทาง" icon="arrow-square-out" size="lg" fullWidth onPress={openAffiliate} />
+            </TourTarget>
           ) : (
             <>
-              <Button3D
-                title="ใส่ตะกร้า"
-                icon="shopping-cart-simple"
-                variant="navy"
-                size="lg"
-                disabled={!canBuy}
-                onPress={handleAddToCart}
-                style={styles.flex}
-              />
-              <Button3D
-                title="ซื้อเลย"
-                icon="lightning"
-                size="lg"
-                disabled={!canBuy}
-                onPress={handleBuyNow}
-                style={styles.flex}
-              />
+              <TourTarget id="order.product.add-cart" style={styles.tourRow}>
+                <Button3D
+                  title="ใส่ตะกร้า"
+                  icon="shopping-cart-simple"
+                  variant="navy"
+                  size="lg"
+                  disabled={!canBuy}
+                  onPress={handleAddToCart}
+                  style={styles.flex}
+                />
+              </TourTarget>
+              <TourTarget id="order.product.buy-now" style={styles.tourRow}>
+                <Button3D
+                  title="ซื้อเลย"
+                  icon="lightning"
+                  size="lg"
+                  disabled={!canBuy}
+                  onPress={handleBuyNow}
+                  style={styles.flex}
+                />
+              </TourTarget>
             </>
           )}
         </View>
@@ -822,5 +849,10 @@ const styles = StyleSheet.create({
   ctaRow: {
     flexDirection: 'row',
     gap: spacing.md,
+  },
+  /** กรอบจุดสอนของน้อง Eve รอบปุ่มในแถวล่าง — กว้างเท่าปุ่มเดิม (ปุ่มยืด flex ตามแนวนอน) */
+  tourRow: {
+    flex: 1,
+    flexDirection: 'row',
   },
 });

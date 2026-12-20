@@ -19,6 +19,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/ui/Text';
+import { TourTarget } from '@/components/eve/tour/EveTour';
 import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useAuthStore } from '@/stores/authStore';
@@ -523,12 +524,13 @@ export default function MerchantOrderDetailScreen() {
 
   return (
     <Screen title="ออเดอร์" subtitle={order.order_number} refreshing={refreshing} onRefresh={() => load('refresh')}>
-      {tabs}
+      <TourTarget id="shop.order-app.tabs">{tabs}</TourTarget>
 
       {/* ---------- 💬📞 แชท + โทรกับลูกค้า/ไรเดอร์ในระบบ (เฉพาะออเดอร์ส่งด้วยไรเดอร์ — server ตัดสิน) ---------- */}
       <OrderChatButton type="shop" orderId={order.id} />
 
       {/* ---------- หัว ---------- */}
+      <TourTarget id="shop.order-app.status">
       <Card3D gradientBorder padding={spacing.lg} style={styles.block}>
         <View style={styles.rowBetween}>
           <IconTile icon="receipt" tone={statusTone} />
@@ -573,6 +575,7 @@ export default function MerchantOrderDetailScreen() {
           )}
         </View>
       </Card3D>
+      </TourTarget>
 
       {/* ---------- ข้อความใหม่จากลูกค้า ---------- */}
       {chatUnread > 0 && (
@@ -595,6 +598,7 @@ export default function MerchantOrderDetailScreen() {
 
       {/* ---------- ปุ่มดำเนินการ (ตาม allowed_actions) ---------- */}
       {allowed.size > 0 && (
+        <TourTarget id="shop.order-app.actions">
         <Card3D padding={spacing.lg} style={styles.block}>
           <View style={styles.titleRow}>
             <IconTile icon="hand-tap" tone="gold" size={36} />
@@ -605,10 +609,14 @@ export default function MerchantOrderDetailScreen() {
               <Button3D title="ยืนยันรับออเดอร์" icon="check-circle" size="lg" fullWidth loading={acting === 'confirm'} disabled={!!acting} onPress={confirmOrder} />
             )}
             {allowed.has('request_rider') && (
-              <Button3D title="เรียกไรเดอร์" icon="moped" variant="primary" size="lg" fullWidth loading={acting === 'request_rider'} disabled={!!acting} onPress={requestRider} />
+              <TourTarget id="shop.order-app.call-rider">
+                <Button3D title="เรียกไรเดอร์" icon="moped" variant="primary" size="lg" fullWidth loading={acting === 'request_rider'} disabled={!!acting} onPress={requestRider} />
+              </TourTarget>
             )}
             {allowed.has('ship') && (
-              <Button3D title="แจ้งจัดส่งพัสดุ" icon="package" size="lg" fullWidth loading={acting === 'ship'} disabled={!!acting} onPress={openShip} />
+              <TourTarget id="shop.order-app.ship">
+                <Button3D title="แจ้งจัดส่งพัสดุ" icon="package" size="lg" fullWidth loading={acting === 'ship'} disabled={!!acting} onPress={openShip} />
+              </TourTarget>
             )}
             {allowed.has('pickup_ready') && (
               <Button3D
@@ -665,6 +673,7 @@ export default function MerchantOrderDetailScreen() {
             )}
           </View>
         </Card3D>
+        </TourTarget>
       )}
       {/* ปุ่มเรียกไรเดอร์ถูกซ่อนเพราะตั้งค่าร้านไม่พร้อม → บอกเหตุผล + ทางไปแก้ */}
       {!!detail.rider_request_blocked_reason && isOpen && (
@@ -682,16 +691,19 @@ export default function MerchantOrderDetailScreen() {
         </Card3D>
       )}
       {allowed.size === 0 && isOpen && (
+        <TourTarget id="shop.order-app.waiting">
         <Card3D variant="flat" padding={spacing.md} style={styles.block}>
           <View style={styles.titleRow}>
             <IconTile icon={waiting.icon} tone="neutral" size={36} />
             <Text style={[typography.bodySm, styles.flex, { color: colors.textMuted }]}>{waiting.text}</Text>
           </View>
         </Card3D>
+        </TourTarget>
       )}
 
       {/* ---------- รับที่ร้าน ---------- */}
       {isPickup && (
+        <TourTarget id="shop.order-app.pickup">
         <Card3D padding={spacing.lg} style={styles.block}>
           <View style={styles.rowBetween}>
             <IconTile icon="storefront" tone={pickup?.status === 'ready' ? 'gold' : 'navy'} />
@@ -726,10 +738,12 @@ export default function MerchantOrderDetailScreen() {
             )}
           </View>
         </Card3D>
+        </TourTarget>
       )}
 
       {/* ---------- ไรเดอร์ ---------- */}
       {isRider && rider && (
+        <TourTarget id="shop.order-app.rider">
         <Card3D padding={spacing.lg} style={styles.block}>
           <View style={styles.rowBetween}>
             <IconTile icon="moped" tone={riderActive ? 'gold' : 'navy'} />
@@ -794,6 +808,7 @@ export default function MerchantOrderDetailScreen() {
             />
           )}
         </Card3D>
+        </TourTarget>
       )}
 
       {/* ---------- ให้ไรเดอร์สแกนรับของ (ไรเดอร์รับงานแล้ว ยังไม่ได้รับของ) ---------- */}
@@ -806,7 +821,7 @@ export default function MerchantOrderDetailScreen() {
 
       {/* ---------- ที่อยู่ลูกค้า ---------- */}
       {shipping && (
-        <>
+        <TourTarget id="shop.order-app.address">
           <SectionHeader title={isPickup ? 'ข้อมูลติดต่อลูกค้า' : 'ส่งถึง'} style={styles.section} />
           <Card3D padding={spacing.lg} style={styles.block}>
             <View style={styles.addressRow}>
@@ -840,7 +855,7 @@ export default function MerchantOrderDetailScreen() {
               )}
             </View>
           </Card3D>
-        </>
+        </TourTarget>
       )}
       {!!order.note && (
         <Card3D variant="flat" padding={spacing.md} style={styles.block}>
@@ -852,6 +867,7 @@ export default function MerchantOrderDetailScreen() {
       )}
 
       {/* ---------- สินค้า ---------- */}
+      <TourTarget id="shop.order-app.items">
       <SectionHeader title="สินค้าของร้านคุณ" style={styles.section} />
       <Card3D padding={spacing.lg} style={styles.block}>
         {detail.items.map((item, i) => (
@@ -874,10 +890,12 @@ export default function MerchantOrderDetailScreen() {
           </View>
         ))}
       </Card3D>
+      </TourTarget>
 
       {/* ---------- ยอด ---------- */}
       {/* 💰 (2026-11-13) มี payout จาก server → แสดง "ยอดที่ร้านได้รับจริง" ทีละบรรทัด (ทุกบรรทัดบวกลบกันลงตัว)
           เดิมโชว์ "รายรับสุทธิ" = ค่าสินค้าหลัง GP ซึ่งไม่หักโบนัสไรเดอร์/ค่าส่งที่ร้านออกแทน และไม่รวมค่าส่งพัสดุ */}
+      <TourTarget id="shop.order-app.earning">
       <Card3D variant="inset" padding={spacing.lg} style={styles.block}>
         {payout ? (
           <>
@@ -936,10 +954,11 @@ export default function MerchantOrderDetailScreen() {
           </Text>
         )}
       </Card3D>
+      </TourTarget>
 
       {/* ---------- การจัดส่งพัสดุ ---------- */}
       {!isRider && !isPickup && (!!detail.tracking.tracking_number || detail.tracking_history.length > 0) && (
-        <>
+        <TourTarget id="shop.order-app.tracking">
           <SectionHeader title="การจัดส่ง" style={styles.section} />
           <Card3D padding={spacing.lg} style={styles.block}>
             {!!detail.tracking.tracking_number && (
@@ -975,7 +994,7 @@ export default function MerchantOrderDetailScreen() {
               </View>
             ))}
           </Card3D>
-        </>
+        </TourTarget>
       )}
 
       {/* ---------- แจ้งจัดส่ง ---------- */}

@@ -57,6 +57,7 @@ import { DARK_THEME, useTheme, radii, spacing, typography } from '@/theme';
 import { TrainingSeal } from '@/components/badges/TrustSeals';
 import { parseTrainingBadges } from '@/components/badges/trainingBadge';
 import { TrainingInviteCard } from '@/components/classroom/ClassroomKit';
+import { TourTarget } from '@/components/eve/tour/EveTour';
 
 const POLL_MS = 30000;
 
@@ -412,6 +413,7 @@ export default function MerchantScreen() {
         return (
           <>
             {/* ร้าน + ยอดขาย (การ์ดน้ำเงินกรมท่า ตัวเลขเงินสีทอง) */}
+            <TourTarget id="shop.dash-app.hero">
             <HeroCard>
               <View style={styles.storeRow}>
                 {store?.logo ? (
@@ -447,6 +449,7 @@ export default function MerchantScreen() {
                 </View>
               </View>
 
+              <TourTarget id="shop.dash-app.sales">
               <View style={[styles.todayBox, { borderTopColor: colors.headerGlassBorder }]}>
                 <Text style={[typography.caption, { color: colors.onHeaderMuted }]}>ยอดขายวันนี้</Text>
                 <PriceText amount={sales.today} size="xl" style={[typography.moneyLg, { color: colors.goldLight }]} />
@@ -469,10 +472,13 @@ export default function MerchantScreen() {
                 <Text style={[typography.caption, styles.flex, { color: colors.onHeaderMuted }]}>ค่าธรรมเนียม GP เดือนนี้</Text>
                 <PriceText amount={sales.month_gp} size="sm" style={{ color: colors.onHeader }} />
               </View>
+              </TourTarget>
             </HeroCard>
+            </TourTarget>
 
             {/* ทางลัดพักร้าน / เปิดรับออเดอร์ */}
             {!!orderSwitch && (
+              <TourTarget id="shop.dash-app.switch">
               <Card3D padding={spacing.md} shadow="sm" style={styles.warning}>
                 <ToggleRow
                   icon={orderSwitch.accepting ? 'storefront' : 'pause'}
@@ -501,9 +507,11 @@ export default function MerchantScreen() {
                   onPress={() => router.push('/merchant/store-settings' as never)}
                 />
               </Card3D>
+              </TourTarget>
             )}
 
             {store?.rider_delivery_enabled && !store.has_pickup_location && (
+              <TourTarget id="shop.dash-app.pin">
               <Card3D padding={spacing.md} shadow="sm" style={styles.warning}>
                 <View style={styles.warningRow}>
                   <IconTile icon="map-pin" tone="warning" />
@@ -520,9 +528,11 @@ export default function MerchantScreen() {
                   onPress={() => router.push('/merchant/store-settings' as never)}
                 />
               </Card3D>
+              </TourTarget>
             )}
 
             {/* งานค้าง */}
+            <TourTarget id="shop.dash-app.counts">
             <SectionHeader title="ออเดอร์ที่ต้องจัดการ" actionLabel="ดูทั้งหมด" onAction={() => openOrders('all')} style={styles.sectionHeader} />
             <View style={styles.grid}>
               <StatTile label="รอยืนยัน" value={counts.to_confirm} icon="bell-ringing" tone="warning" style={styles.tile} onPress={() => openOrders('to_confirm')} />
@@ -538,8 +548,10 @@ export default function MerchantScreen() {
                 onPress={() => openOrders('awaiting_payment')}
               />
             </View>
+            </TourTarget>
 
             {/* ออเดอร์ใหม่ */}
+            <TourTarget id="shop.dash-app.new-orders">
             <SectionHeader
               title="ออเดอร์ใหม่รอยืนยัน"
               actionLabel={newOrders.length > 0 ? 'ทั้งหมด' : undefined}
@@ -558,7 +570,9 @@ export default function MerchantScreen() {
             ) : (
               newOrders.map((o) => <NewOrderRow key={o.id} order={o} />)
             )}
+            </TourTarget>
 
+            <TourTarget id="shop.dash-app.all-orders">
             <Button3D
               title="จัดการออเดอร์ทั้งหมด"
               icon="receipt"
@@ -568,6 +582,7 @@ export default function MerchantScreen() {
               onPress={() => openOrders('all')}
               style={styles.sectionHeader}
             />
+            </TourTarget>
 
             {/* ชวนอบรมร้านค้า (ห้องเรียน · ไม่บังคับ — ผ่านแล้ว/ยังไม่มีหลักสูตร = ซ่อนเอง) */}
             <TrainingInviteCard role="seller" style={styles.sectionHeader} />
@@ -576,6 +591,7 @@ export default function MerchantScreen() {
             <ReceivedGiftsCard title="ทิปและของขวัญจากลูกค้า" limit={3} style={styles.sectionHeader} />
 
             {/* จัดการร้านในแอป */}
+            <TourTarget id="shop.dash-app.manage">
             <SectionHeader title="จัดการร้าน" subtitle="สินค้า สต็อก และข้อมูลร้าน" style={styles.sectionHeader} />
             <Card3D padding={spacing.lg}>
               <Button3D
@@ -637,8 +653,10 @@ export default function MerchantScreen() {
                 <Icon name="caret-right" size={18} color={colors.textFaint} />
               </Pressable>
             </Card3D>
+            </TourTarget>
 
             {/* งานบนเว็บ */}
+            <TourTarget id="shop.dash-app.web">
             <SectionHeader title="เครื่องมือบนเว็บไซต์" subtitle="วางแผนราคา กลยุทธ์ GP คูปอง และวิเคราะห์ยอดขาย" style={styles.sectionHeader} />
             <Card3D padding={spacing.lg}>
               <WebsiteButton path="/seller/pricing/planner" label="วางแผนราคา & กลยุทธ์ GP" icon="chart-bar" variant="navy" fullWidth />
@@ -654,6 +672,7 @@ export default function MerchantScreen() {
                 </Text>
               </View>
             </Card3D>
+            </TourTarget>
           </>
         );
       }
@@ -664,13 +683,17 @@ export default function MerchantScreen() {
 
   return (
     <Screen title="ร้านของฉัน" subtitle="ออเดอร์และยอดขาย" refreshing={refreshing} onRefresh={onRefresh}>
-      <MerchantModeSwitch current="shop" />
+      <TourTarget id="shop.dash-app.mode">
+        <MerchantModeSwitch current="shop" />
+      </TourTarget>
       <View style={styles.bannerWrap}>
         <BannerSlider placement="merchant" height={140} autoPlay={false} />
       </View>
       {renderBody()}
       {state.kind !== 'loading' && state.kind !== 'not_seller' && (
-        <Button3D title="ช่วยเหลือร้านค้า" icon="lifebuoy" variant="ghost" size="sm" onPress={() => router.push('/support')} style={styles.help} />
+        <TourTarget id="shop.dash-app.help" style={{ alignSelf: 'center' }}>
+          <Button3D title="ช่วยเหลือร้านค้า" icon="lifebuoy" variant="ghost" size="sm" onPress={() => router.push('/support')} style={styles.help} />
+        </TourTarget>
       )}
     </Screen>
   );

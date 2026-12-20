@@ -19,6 +19,7 @@ import { Card3D, Chip, EmptyState, Icon, Pill, PriceText, Screen } from '@/compo
 import { FreshOrdersList, OrderSourceSwitch, type OrderSource } from '@/components/taladsod';
 import { MetaItem, ThumbImage } from '@/components/shop';
 import { KANOK_CREST_CLEARANCE } from '@/components/ui/KanokTabBar';
+import { TourTarget } from '@/components/eve/tour/EveTour';
 
 type Filter = 'all' | ShopOrderStatus;
 
@@ -214,14 +215,17 @@ export const MyOrdersScreen: React.FC<MyOrdersScreenProps> = ({ embedded = false
   };
 
   const sourceSwitch = (
-    <View style={styles.switchWrap}>
-      <OrderSourceSwitch value={source} onChange={setSource} />
-    </View>
+    <TourTarget id="order.my-orders.header">
+      <View style={styles.switchWrap}>
+        <OrderSourceSwitch value={source} onChange={setSource} />
+      </View>
+    </TourTarget>
   );
 
   const header = (
     <View>
       {sourceSwitch}
+      <TourTarget id="order.my-orders.tabs">
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -237,6 +241,7 @@ export const MyOrdersScreen: React.FC<MyOrdersScreenProps> = ({ embedded = false
           />
         ))}
       </ScrollView>
+      </TourTarget>
     </View>
   );
 
@@ -279,17 +284,27 @@ export const MyOrdersScreen: React.FC<MyOrdersScreenProps> = ({ embedded = false
       <FlatList
         data={orders}
         keyExtractor={(item) => String(item.id)}
-        renderItem={({ item }) => <OrderRow order={item} />}
+        renderItem={({ item, index }) =>
+          index === 0 ? (
+            <TourTarget id="order.my-orders.card">
+              <OrderRow order={item} />
+            </TourTarget>
+          ) : (
+            <OrderRow order={item} />
+          )
+        }
         ListHeaderComponent={header}
         ListEmptyComponent={
-          <EmptyState
-            compact
-            art="bag"
-            title={filter === 'all' ? 'ยังไม่มีคำสั่งซื้อ' : 'ไม่มีคำสั่งซื้อในสถานะนี้'}
-            message="ลองเลือกของดีจากร้านค้าหรือตลาดสดดูไหม"
-            actionLabel="ไปช้อปเลย"
-            onAction={() => router.push('/(tabs)/shop' as never)}
-          />
+          <TourTarget id="order.my-orders.empty">
+            <EmptyState
+              compact
+              art="bag"
+              title={filter === 'all' ? 'ยังไม่มีคำสั่งซื้อ' : 'ไม่มีคำสั่งซื้อในสถานะนี้'}
+              message="ลองเลือกของดีจากร้านค้าหรือตลาดสดดูไหม"
+              actionLabel="ไปช้อปเลย"
+              onAction={() => router.push('/(tabs)/shop' as never)}
+            />
+          </TourTarget>
         }
         ListFooterComponent={
           loadingMore ? <ActivityIndicator color={colors.gold} style={styles.footerLoader} /> : null

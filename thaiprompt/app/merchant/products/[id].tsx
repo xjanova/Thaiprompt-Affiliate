@@ -20,6 +20,7 @@ import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } fr
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { Text } from '@/components/ui/Text';
+import { TourTarget } from '@/components/eve/tour/EveTour';
 import { useAuthStore } from '@/stores/authStore';
 import { newIdempotencyKey, type ApiFailure } from '@/services/api/client';
 import {
@@ -736,6 +737,7 @@ export default function SellerProductEditorScreen() {
 
         {/* ---------- อ่านอย่างเดียว ---------- */}
         {readOnly && product && (
+          <TourTarget id="shop.product-app.readonly">
           <Card3D padding={spacing.lg} style={styles.block}>
             <View style={styles.row}>
               <IconTile icon={product.is_blocked ? 'prohibit' : 'list'} tone={product.is_blocked ? 'danger' : 'info'} size={44} />
@@ -754,9 +756,11 @@ export default function SellerProductEditorScreen() {
               <WebsiteButton path={product.web_edit_path} label="แก้ไขบนเว็บไซต์" icon="globe" size="sm" style={styles.gapMd} />
             )}
           </Card3D>
+          </TourTarget>
         )}
 
         {/* ---------- รูป ---------- */}
+        <TourTarget id="shop.product-app.images">
         <View style={styles.sectionHead}>
           <Text style={[typography.h3, { color: colors.textStrong }]}>รูปสินค้า</Text>
           <Text style={[typography.caption, { color: colors.textMuted }]}>
@@ -774,9 +778,11 @@ export default function SellerProductEditorScreen() {
           onRemove={onRemove}
         />
         {!!errors.images && <Text style={[typography.caption, styles.gapXs, { color: colors.danger }]}>{errors.images}</Text>}
+        </TourTarget>
 
         {/* ---------- ข้อมูลสินค้า ---------- */}
         <FormCard icon="tag" title="ข้อมูลสินค้า" style={styles.sectionGap}>
+          <TourTarget id="shop.product-app.name" filled={!!form.name.trim()}>
           <Field
             label="ชื่อสินค้า"
             required
@@ -787,6 +793,8 @@ export default function SellerProductEditorScreen() {
             maxLength={255}
             editable={!readOnly}
           />
+          </TourTarget>
+          <TourTarget id="shop.product-app.category" filled={!!form.category_id}>
           <Text style={[typography.caption, styles.label, { color: colors.textMuted }]}>
             หมวดหมู่ <Text style={{ color: colors.danger }}>*</Text>
           </Text>
@@ -811,6 +819,8 @@ export default function SellerProductEditorScreen() {
             {!readOnly && <Icon name="caret-down" size={16} color={colors.textMuted} />}
           </Pressable>
           {!!errors.category_id && <Text style={[typography.caption, styles.gapXs, { color: colors.danger }]}>{errors.category_id}</Text>}
+          </TourTarget>
+          <TourTarget id="shop.product-app.short-desc">
           <Field
             label="คำอธิบายสั้น"
             value={form.short_description}
@@ -821,6 +831,8 @@ export default function SellerProductEditorScreen() {
             maxLength={500}
             editable={!readOnly}
           />
+          </TourTarget>
+          <TourTarget id="shop.product-app.description">
           <Field
             label="รายละเอียดสินค้า"
             value={form.description}
@@ -831,10 +843,12 @@ export default function SellerProductEditorScreen() {
             maxLength={20000}
             editable={!readOnly}
           />
+          </TourTarget>
         </FormCard>
 
         {/* ---------- ราคา + รายได้ ---------- */}
         <FormCard icon="coins" title="ราคา" tone="gold">
+          <TourTarget id="shop.product-app.price" filled={!!form.price.trim()}>
           <View style={styles.fieldRow}>
             <Field
               label="ราคาขาย (บาท)"
@@ -863,6 +877,8 @@ export default function SellerProductEditorScreen() {
               ราคาก่อนลดควรสูงกว่าราคาขาย ไม่อย่างนั้นลูกค้าจะไม่เห็นป้ายลดราคา
             </Text>
           )}
+          </TourTarget>
+          <TourTarget id="shop.product-app.cost">
           <Field
             label="ต้นทุนต่อชิ้น (ใช้คำนวณกำไร ลูกค้าไม่เห็น)"
             value={form.cost_price}
@@ -872,8 +888,10 @@ export default function SellerProductEditorScreen() {
             placeholder="ไม่บังคับ"
             editable={!readOnly}
           />
+          </TourTarget>
 
           {/* GP / VAT (อ่านอย่างเดียว) */}
+          <TourTarget id="shop.product-app.fees">
           <View style={[styles.gpRow, { backgroundColor: colors.inset }]}>
             <Icon name="lock" size={15} color={colors.textMuted} />
             <View style={styles.flex}>
@@ -891,9 +909,11 @@ export default function SellerProductEditorScreen() {
               </Text>
             </View>
           </View>
+          </TourTarget>
 
           {/* รายได้ต่อชิ้น */}
           {(quote || quoteLoading) && (
+            <TourTarget id="shop.product-app.quote">
             <View style={[styles.quoteBox, { borderColor: colors.gold, backgroundColor: colors.goldSoft }]}>
               <View style={styles.row}>
                 <Text style={[typography.bodyStrong, styles.flex, { color: colors.textStrong }]}>ร้านได้รับต่อชิ้น</Text>
@@ -920,11 +940,13 @@ export default function SellerProductEditorScreen() {
                 </Text>
               ))}
             </View>
+            </TourTarget>
           )}
         </FormCard>
 
         {/* ---------- สต็อก ---------- */}
         <FormCard icon="package" title="สต็อกสินค้า">
+          <TourTarget id="shop.product-app.stock" filled={!!form.stock_quantity.trim()}>
           <Field
             label="จำนวนในสต็อก"
             required
@@ -935,6 +957,8 @@ export default function SellerProductEditorScreen() {
             editable={!readOnly}
             hint="ใส่ 0 = สินค้าหมด ลูกค้าจะสั่งไม่ได้จนกว่าจะเติม"
           />
+          </TourTarget>
+          <TourTarget id="shop.product-app.track">
           <ToggleRow
             icon="chart-bar"
             title="ติดตามสต็อก"
@@ -943,9 +967,11 @@ export default function SellerProductEditorScreen() {
             disabled={readOnly}
             onValueChange={(v) => setForm((prev) => ({ ...prev, track_inventory: v }))}
           />
+          </TourTarget>
         </FormCard>
 
         {/* ---------- การจัดส่ง ---------- */}
+        <TourTarget id="shop.product-app.shipping">
         <FormCard icon="truck" title="การจัดส่ง" subtitle="ส่งด้วยไรเดอร์ตั้งที่หน้าตั้งค่าร้าน">
           <View style={styles.chipRow}>
             {shippingMethods.map((m) => (
@@ -998,8 +1024,10 @@ export default function SellerProductEditorScreen() {
             />
           )}
         </FormCard>
+        </TourTarget>
 
         {/* ---------- รายละเอียดเพิ่มเติม (พับได้) ---------- */}
+        <TourTarget id="shop.product-app.more">
         <Card3D padding={spacing.lg} radius={20} style={styles.block}>
           <Pressable
             onPress={() => setShowMore((v) => !v)}
@@ -1053,14 +1081,18 @@ export default function SellerProductEditorScreen() {
             </>
           )}
         </Card3D>
+        </TourTarget>
 
         {/* ---------- สถานะการขาย / ลบ ---------- */}
         {isCreate ? (
+          <TourTarget id="shop.product-app.status">
           <View style={[styles.infoRow, { backgroundColor: colors.infoSoft }]}>
             <Icon name="info" size={16} color={colors.info} />
             <Text style={[typography.caption, styles.flex, { color: colors.text }]}>สินค้าจะเปิดขายทันทีหลังบันทึก ปิดการขายได้ภายหลัง</Text>
           </View>
+          </TourTarget>
         ) : product ? (
+          <TourTarget id="shop.product-app.status">
           <FormCard icon={product.is_active ? 'eye' : 'eye-slash'} title="สถานะการขาย" tone={product.is_active ? 'success' : 'neutral'}>
             <ToggleRow
               icon="storefront"
@@ -1080,6 +1112,7 @@ export default function SellerProductEditorScreen() {
               <Button3D title="ลบสินค้านี้" icon="trash" variant="danger" size="sm" style={styles.deleteBtn} onPress={confirmDelete} disabled={saving} />
             )}
           </FormCard>
+          </TourTarget>
         ) : null}
 
         {!!saveError && <ErrorNote text={saveError} />}
@@ -1088,6 +1121,7 @@ export default function SellerProductEditorScreen() {
 
       {!readOnly && (
         <StickyBar>
+          <TourTarget id="shop.product-app.save">
           <Button3D
             title={isCreate ? 'บันทึกและเปิดขาย' : dirty ? 'บันทึกการแก้ไข' : 'บันทึกแล้ว'}
             icon={isCreate || dirty ? 'check-circle' : 'seal-check'}
@@ -1099,6 +1133,7 @@ export default function SellerProductEditorScreen() {
             loadingText={isCreate && localImages.length > 0 ? 'กำลังอัปโหลดรูปและบันทึก...' : 'กำลังบันทึก...'}
             onPress={save}
           />
+          </TourTarget>
         </StickyBar>
       )}
 

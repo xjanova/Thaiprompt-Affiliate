@@ -1,0 +1,71 @@
+{
+  "id": "shop.live-restream-app",
+  "group": "shop",
+  "title": "ส่งต่อไลฟ์ไป Facebook YouTube TikTok",
+  "summary": "ดูค่าบริการส่งต่อไลฟ์ และเพิ่มหรือจัดการปลายทางของร้าน",
+  "pages": {
+    "web": [],
+    "app": [
+      "merchant/live/restream"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ส่งต่อไลฟ์",
+      "body": "ไลฟ์ครั้งเดียวออกหลายที่ ภาพจากไลฟ์ในแอปจะถูกส่งต่อไปยังบัญชี Facebook YouTube หรือ TikTok ของร้านเองค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "off",
+      "title": "ยังไม่เปิดให้บริการ",
+      "body": "บริการส่งต่อไลฟ์ยังไม่เปิด เมื่อเปิดแล้วจะเพิ่มปลายทางได้จากหน้านี้",
+      "target": {
+        "app": "shop.restream-app.off"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "notice",
+      "title": "ใช้ได้กับไลฟ์แบบไหน",
+      "body": "ส่งต่อได้เฉพาะไลฟ์ที่ส่งภาพผ่าน OBS หรือ Larix (RTMPS) ไลฟ์จากกล้องมือถือในแอปส่งต่อไม่ได้ เลือกปลายทางตอนกด เริ่มไลฟ์ ที่หน้าควบคุมไลฟ์",
+      "target": {
+        "app": "shop.restream-app.notice"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "billing",
+      "title": "ค่าบริการ",
+      "body": "บอกวิธีคิดเงิน เช่น ฟรี คิดตามนาทีหักจากกระเป๋าเงิน หรือแพ็กรายวัน พร้อมยอดกระเป๋าเงินและจำนวนปลายทางสูงสุดต่อไลฟ์ ปุ่มซื้อแพ็กจะหักเงินจากกระเป๋าหลังยืนยัน กดเมื่อต้องการใช้จริงเท่านั้น",
+      "target": {
+        "app": "shop.restream-app.billing"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "list",
+      "title": "ปลายทางของร้าน",
+      "body": "บัญชีปลายทางที่บันทึกไว้ สวิตช์ปิด = ไม่ให้เลือกตอนเริ่มไลฟ์ กด แก้ไข หรือ ลบ ได้ กด เพิ่มปลายทาง เพื่อเลือกแพลตฟอร์ม ตั้งชื่อ และวางคีย์สตรีมจากแพลตฟอร์มนั้น คีย์ถูกเข้ารหัสและแสดงแค่ 4 ตัวท้าย",
+      "target": {
+        "app": "shop.restream-app.list"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

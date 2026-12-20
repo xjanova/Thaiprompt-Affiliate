@@ -489,7 +489,7 @@ function eveWidget() {
         scroll() { this.$nextTick(() => { const l = this.$refs.list; if (l) l.scrollTop = l.scrollHeight; }); },
 
         // ── 🎓 โหมดสอนการใช้งาน (สปอตไลต์) — บทสอนเขียนไว้ล่วงหน้า ไม่เรียก AI ─────────
-        //    ตัวขับอยู่ที่ public/js/eve-tour.js (window.EveTour) ข้อมูลจาก x-eve.tour
+        //    ตัวขับอยู่ที่ public/eve/eve-tour.js (window.EveTour) ข้อมูลจาก x-eve.tour
         init() {
             // อ่านคำอธิบายแต่ละขั้นออกเสียงด้วย (ถ้าเปิดเสียงไว้) — ใช้พร็อกซี TTS ฟรีตัวเดิม ไม่ใช่ AI
             window.addEventListener('eve-tour:step', (e) => {

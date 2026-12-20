@@ -7,7 +7,9 @@
     "web": [
       "orders.index"
     ],
-    "app": []
+    "app": [
+      "orders"
+    ]
   },
   "steps": [
     {
@@ -17,19 +19,31 @@
       "action": "info",
       "require": false,
       "navigates": false,
-      "optional": false
+      "optional": false,
+      "override": {
+        "app": {
+          "body": "หน้านี้รวมคำสั่งซื้อทั้งหมดของคุณ ใช้ติดตามสถานะและเปิดดูรายละเอียดแต่ละคำสั่งซื้อ น้อง Eve จะพาดูทีละส่วนค่ะ"
+        }
+      }
     },
     {
       "id": "header",
       "title": "ภาพรวม",
       "body": "ตัวเลขคือจำนวนคำสั่งซื้อทั้งหมด ปุ่ม ช้อปต่อ พาไปหน้าร้านค้า ปุ่ม คำสั่งซื้อตลาดสด แยกไว้สำหรับของที่สั่งจากตลาดสด ซึ่งไม่แสดงในหน้านี้",
       "target": {
-        "web": "order.my-orders.header"
+        "web": "order.my-orders.header",
+        "app": "order.my-orders.header"
       },
       "action": "info",
       "require": false,
       "navigates": false,
-      "optional": false
+      "optional": false,
+      "override": {
+        "app": {
+          "title": "ร้านค้า หรือ ตลาดสด",
+          "body": "สวิตช์นี้สลับรายการ ร้านค้า คือของที่สั่งจากร้านค้าออนไลน์ ตลาดสด คือของที่สั่งจากตลาดสด บทนี้สอนฝั่ง ร้านค้า"
+        }
+      }
     },
     {
       "id": "pending-alert",
@@ -41,31 +55,46 @@
       "action": "info",
       "require": false,
       "navigates": false,
-      "optional": true
+      "optional": true,
+      "platforms": [
+        "web"
+      ]
     },
     {
       "id": "tabs",
       "title": "กรองตามสถานะ",
       "body": "แตะแท็บเพื่อดูเฉพาะสถานะนั้น\nรอชำระ ยังไม่ได้จ่าย\nกำลังเตรียม ร้านกำลังแพ็กของ\nกำลังจัดส่ง ของอยู่ระหว่างทาง\nสำเร็จ ได้รับของแล้ว\nตัวเลขคือจำนวนในแต่ละสถานะ ลองแตะ 1 แท็บ หรือกด ข้ามขั้นนี้",
       "target": {
-        "web": "order.my-orders.tabs"
+        "web": "order.my-orders.tabs",
+        "app": "order.my-orders.tabs"
       },
       "action": "click",
       "require": false,
       "navigates": true,
-      "optional": false
+      "optional": false,
+      "override": {
+        "app": {
+          "body": "แตะชิปเพื่อดูเฉพาะสถานะนั้น\nรอชำระ ยังไม่ได้จ่าย\nชำระแล้ว จ่ายเงินแล้ว\nกำลังเตรียม ร้านกำลังแพ็กของ\nกำลังจัดส่ง ของอยู่ระหว่างทาง\nส่งถึงแล้ว และ สำเร็จ ได้รับของแล้ว\nยกเลิก และ คืนเงิน\nลองแตะ 1 ชิป หรือกด ข้ามขั้นนี้"
+        }
+      }
     },
     {
       "id": "card",
       "title": "การ์ดคำสั่งซื้อ",
       "body": "การ์ด 1 ใบคือ 1 คำสั่งซื้อ แสดงรูปและชื่อสินค้าสูงสุด 3 รายการ ถ้ามีมากกว่านั้นจะบอกว่า และอีกกี่รายการ",
       "target": {
-        "web": "order.my-orders.card"
+        "web": "order.my-orders.card",
+        "app": "order.my-orders.card"
       },
       "action": "info",
       "require": false,
       "navigates": false,
-      "optional": true
+      "optional": true,
+      "override": {
+        "app": {
+          "body": "การ์ด 1 ใบคือ 1 คำสั่งซื้อ บรรทัดบนคือหมายเลขคำสั่งซื้อและวันเวลาที่สั่ง ป้ายสีด้านขวาคือสถานะ ไอคอนแชทสีแดงแปลว่ามีข้อความใหม่ ถัดมาคือรูปและชื่อสินค้าแรก บรรทัดล่างคือวิธีส่ง จำนวนชิ้น และยอดรวมสีทอง"
+        }
+      }
     },
     {
       "id": "status",
@@ -77,7 +106,10 @@
       "action": "info",
       "require": false,
       "navigates": false,
-      "optional": true
+      "optional": true,
+      "platforms": [
+        "web"
+      ]
     },
     {
       "id": "amount",
@@ -89,7 +121,10 @@
       "action": "info",
       "require": false,
       "navigates": false,
-      "optional": true
+      "optional": true,
+      "platforms": [
+        "web"
+      ]
     },
     {
       "id": "tracking",
@@ -101,7 +136,10 @@
       "action": "info",
       "require": false,
       "navigates": false,
-      "optional": true
+      "optional": true,
+      "platforms": [
+        "web"
+      ]
     },
     {
       "id": "actions",
@@ -113,31 +151,58 @@
       "action": "info",
       "require": false,
       "navigates": false,
-      "optional": true
+      "optional": true,
+      "platforms": [
+        "web"
+      ]
     },
     {
       "id": "empty",
       "title": "ยังไม่มีคำสั่งซื้อ",
       "body": "สถานะนี้ยังไม่มีคำสั่งซื้อ ลองแตะแท็บ ทั้งหมด หรือกด เริ่มช้อปปิ้ง เพื่อเลือกสินค้า",
       "target": {
-        "web": "order.my-orders.empty"
+        "web": "order.my-orders.empty",
+        "app": "order.my-orders.empty"
       },
       "action": "info",
       "require": false,
       "navigates": false,
-      "optional": true
+      "optional": true,
+      "override": {
+        "app": {
+          "body": "สถานะนี้ยังไม่มีคำสั่งซื้อ ลองแตะชิป ทั้งหมด หรือกด ไปช้อปเลย เพื่อเลือกสินค้า"
+        }
+      }
+    },
+    {
+      "id": "actions-app",
+      "title": "จ่ายเงิน ยืนยันรับของ และยกเลิก",
+      "body": "ปุ่มจ่ายเงินที่ค้าง ได้รับสินค้าแล้ว และยกเลิกคำสั่งซื้อ อยู่ในหน้ารายละเอียดของแต่ละคำสั่งซื้อ ดึงหน้าจอลงเพื่อโหลดสถานะล่าสุด",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true,
+      "platforms": [
+        "app"
+      ]
     },
     {
       "id": "detail",
       "title": "เปิดรายละเอียด",
       "body": "กด ดูรายละเอียด ของคำสั่งซื้อที่ต้องการ เมื่อเปิดแล้ว เรียกน้อง Eve เลือกเรื่อง รายละเอียดคำสั่งซื้อ เพื่อเรียนการติดตามพัสดุ แชทกับร้าน รีวิว และยกเลิก",
       "target": {
-        "web": "order.my-orders.detail"
+        "web": "order.my-orders.detail",
+        "app": "order.my-orders.card"
       },
       "action": "click",
       "require": false,
       "navigates": false,
-      "optional": true
+      "optional": true,
+      "override": {
+        "app": {
+          "body": "แตะการ์ดคำสั่งซื้อที่ต้องการเพื่อเปิดหน้ารายละเอียด เมื่อเปิดแล้ว กดปุ่ม สอน แล้วเลือกเรื่อง รายละเอียดคำสั่งซื้อ เพื่อเรียนการติดตาม แชทกับร้าน รีวิว และยกเลิก"
+        }
+      }
     }
   ]
 }

@@ -20,6 +20,7 @@ import { FRESH_FIX_MAX_AGE_MS, getCurrentCoords, isCoarseFix } from '@/services/
 import { router, useNavigation } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { Text } from '@/components/ui/Text';
+import { TourTarget } from '@/components/eve/tour/EveTour';
 import { useAuthStore } from '@/stores/authStore';
 import type { ApiFailure } from '@/services/api/client';
 import {
@@ -569,6 +570,7 @@ export default function StoreSettingsScreen() {
         {!!notice && <NoticeBanner tone="success" text={notice} style={styles.block} />}
 
         {/* ---------- แบนเนอร์ + โลโก้ ---------- */}
+        <TourTarget id="shop.store-app.images">
         <Card3D padding={0} radius={radii.xl} style={styles.block} contentStyle={styles.clip}>
           <Pressable
             onPress={() => changeImage('banner')}
@@ -620,6 +622,7 @@ export default function StoreSettingsScreen() {
             โลโก้ไม่เกิน 2MB · แบนเนอร์ไม่เกิน 4MB · JPG PNG WebP
           </Text>
         </Card3D>
+        </TourTarget>
 
         {/* ---------- สถานะร้าน & เวลาเปิด-ปิด ---------- */}
         <FormCard
@@ -631,6 +634,7 @@ export default function StoreSettingsScreen() {
           {!!store.order_block_reason && (
             <NoticeBanner tone="warning" text={`ตอนนี้ลูกค้ายังสั่งไม่ได้: ${store.order_block_reason}`} style={styles.gapSm} />
           )}
+          <TourTarget id="shop.store-app.accepting">
           <ToggleRow
             icon={form.accepting_orders ? 'storefront' : 'pause'}
             title="เปิดรับออเดอร์"
@@ -650,6 +654,8 @@ export default function StoreSettingsScreen() {
               containerStyle={styles.gapSm}
             />
           )}
+          </TourTarget>
+          <TourTarget id="shop.store-app.hours">
           <ToggleRow
             icon="calendar"
             title="กำหนดเวลาเปิด-ปิด"
@@ -713,11 +719,15 @@ export default function StoreSettingsScreen() {
               </Text>
             </View>
           )}
+          </TourTarget>
         </FormCard>
 
         {/* ---------- ข้อมูลร้าน ---------- */}
         <FormCard icon="storefront" title="ข้อมูลร้าน">
+          <TourTarget id="shop.store-app.name" filled={!!form.store_name.trim()}>
           <Field label="ชื่อร้าน" required value={form.store_name} onChangeText={(v) => setText('store_name', v)} error={errors.store_name} maxLength={255} />
+          </TourTarget>
+          <TourTarget id="shop.store-app.description">
           <Field
             label="รายละเอียดร้าน"
             value={form.store_description}
@@ -727,6 +737,8 @@ export default function StoreSettingsScreen() {
             multiline
             maxLength={5000}
           />
+          </TourTarget>
+          <TourTarget id="shop.store-app.contact">
           <View style={styles.fieldRow}>
             <Field
               label="เบอร์โทรร้าน"
@@ -749,9 +761,11 @@ export default function StoreSettingsScreen() {
               containerStyle={styles.flex}
             />
           </View>
+          </TourTarget>
         </FormCard>
 
         {/* ---------- ที่อยู่ ---------- */}
+        <TourTarget id="shop.store-app.address">
         <FormCard icon="house" title="ที่อยู่ร้าน">
           <Field label="ที่อยู่" value={form.store_address} onChangeText={(v) => setText('store_address', v)} error={errors.store_address} multiline maxLength={1000} />
           <View style={styles.fieldRow}>
@@ -768,8 +782,10 @@ export default function StoreSettingsScreen() {
             containerStyle={styles.postal}
           />
         </FormCard>
+        </TourTarget>
 
         {/* ---------- ธุรกิจและภาษี ---------- */}
+        <TourTarget id="shop.store-app.business">
         <FormCard icon="identification-card" title="ธุรกิจและภาษี">
           <View style={styles.chipRow}>
             <Chip label="บุคคลธรรมดา" icon="user" selected={!isCompany} onPress={() => setForm((p) => (p ? { ...p, business_type: 'individual' } : p))} />
@@ -799,9 +815,11 @@ export default function StoreSettingsScreen() {
             tone={form.vat_registered ? 'gold' : 'neutral'}
           />
         </FormCard>
+        </TourTarget>
 
         {/* ---------- การจัดส่งและชำระเงิน ---------- */}
         <FormCard icon="truck" title="การจัดส่งและชำระเงิน" subtitle="ใช้กับสินค้าที่ตั้ง 'ใช้ค่าเริ่มต้นของร้าน'">
+          <TourTarget id="shop.store-app.shipping-fees">
           <View style={styles.fieldRow}>
             <Field
               label="ค่าจัดส่ง (บาท)"
@@ -834,6 +852,8 @@ export default function StoreSettingsScreen() {
             ))}
           </View>
           <Text style={[typography.caption, { color: colors.textMuted }]}>{`ค่าจัดส่งเริ่มที่ ฿${MIN_CHARGE_FEE} · 0/ว่าง = ใช้ค่ามาตรฐานของระบบ`}</Text>
+          </TourTarget>
+          <TourTarget id="shop.store-app.min-order">
           <Field
             label="ยอดสั่งซื้อขั้นต่ำ (บาท)"
             value={form.minimum_order_amount}
@@ -842,6 +862,8 @@ export default function StoreSettingsScreen() {
             keyboardType="decimal-pad"
             placeholder="0 = ไม่มีขั้นต่ำ"
           />
+          </TourTarget>
+          <TourTarget id="shop.store-app.cod-reviews">
           <ToggleRow
             icon="hand-coins"
             title="รับเก็บเงินปลายทาง (COD)"
@@ -856,10 +878,12 @@ export default function StoreSettingsScreen() {
             value={form.enable_reviews}
             onValueChange={(v) => setFlag('enable_reviews', v)}
           />
+          </TourTarget>
         </FormCard>
 
         {/* ---------- ส่งด้วยไรเดอร์ + จุดรับของ ---------- */}
         <FormCard icon="moped" title="ส่งด้วยไรเดอร์" tone="gold" subtitle="ไรเดอร์ของแพลตฟอร์มมารับของที่ร้านไปส่งลูกค้าใกล้ๆ">
+          <TourTarget id="shop.store-app.rider-switch">
           <ToggleRow
             icon="moped"
             title="เปิดส่งด้วยไรเดอร์"
@@ -867,8 +891,10 @@ export default function StoreSettingsScreen() {
             value={form.rider_delivery_enabled}
             onValueChange={(v) => setFlag('rider_delivery_enabled', v)}
           />
+          </TourTarget>
           {/* รับที่ร้าน — server รุ่นเก่าไม่ส่ง store_pickup_enabled = ซ่อน (บันทึกไปก็ไม่มีผล) */}
           {!!store?.store_pickup_supported && (
+            <TourTarget id="shop.store-app.pickup-switch">
             <ToggleRow
               icon="storefront"
               title="เปิดให้ลูกค้ามารับที่ร้าน"
@@ -880,7 +906,9 @@ export default function StoreSettingsScreen() {
               value={form.store_pickup_enabled}
               onValueChange={(v) => setFlag('store_pickup_enabled', v)}
             />
+            </TourTarget>
           )}
+          <TourTarget id="shop.store-app.map">
           <Text style={[typography.bodyStrong, styles.pinTitle, { color: colors.textStrong }]}>จุดรับของ</Text>
           <Text style={[typography.caption, { color: colors.textMuted }]}>แตะบนแผนที่หรือลากหมุดไปยังหน้าร้าน</Text>
           <LiveMap
@@ -937,6 +965,8 @@ export default function StoreSettingsScreen() {
               />
             )}
           </View>
+          </TourTarget>
+          <TourTarget id="shop.store-app.pickup-address">
           <Field
             label="รายละเอียดจุดรับของ"
             value={form.pickup_address}
@@ -946,7 +976,9 @@ export default function StoreSettingsScreen() {
             multiline
             maxLength={500}
           />
+          </TourTarget>
           {/* 🛵 (2026-12-19) ร้านกำหนดระยะส่งไกลสุดเอง */}
+          <TourTarget id="shop.store-app.rider-distance">
           <Field
             label="ส่งได้ไกลสุด (กม.)"
             value={form.rider_max_distance_km}
@@ -967,6 +999,8 @@ export default function StoreSettingsScreen() {
               />
             ))}
           </View>
+          </TourTarget>
+          <TourTarget id="shop.store-app.riders-link">
           <Pressable
             onPress={() => router.push('/merchant/riders' as never)}
             accessibilityRole="button"
@@ -983,7 +1017,9 @@ export default function StoreSettingsScreen() {
             </View>
             <Icon name="caret-right" size={18} color={colors.textFaint} />
           </Pressable>
+          </TourTarget>
           {/* ค่าตอบแทนไรเดอร์ (ไรเดอร์รอบ 2) — หน้าแยก บันทึกแยกจากฟอร์มนี้ */}
+          <TourTarget id="shop.store-app.rider-pay-link">
           <Pressable
             onPress={() =>
               router.push(
@@ -1006,27 +1042,33 @@ export default function StoreSettingsScreen() {
             </View>
             <Icon name="caret-right" size={18} color={colors.textFaint} />
           </Pressable>
+          </TourTarget>
         </FormCard>
 
         {/* ---------- ช่องทางติดต่อ ---------- */}
+        <TourTarget id="shop.store-app.social">
         <FormCard icon="chats" title="ช่องทางติดต่อ" subtitle="แสดงในหน้าร้านให้ลูกค้าติดต่อ">
           <Field label="Facebook" value={form.facebook_url} onChangeText={(v) => setText('facebook_url', v.trim())} error={errors.facebook_url} placeholder="https://facebook.com/..." keyboardType="url" autoCapitalize="none" autoCorrect={false} maxLength={255} />
           <Field label="LINE OA" value={form.line_oa_id} onChangeText={(v) => setText('line_oa_id', v.trim())} error={errors.line_oa_id} placeholder="@yourshop" autoCapitalize="none" autoCorrect={false} maxLength={255} />
           <Field label="Instagram" value={form.instagram_url} onChangeText={(v) => setText('instagram_url', v.trim())} error={errors.instagram_url} placeholder="https://instagram.com/..." keyboardType="url" autoCapitalize="none" autoCorrect={false} maxLength={255} />
           <Field label="TikTok" value={form.tiktok_url} onChangeText={(v) => setText('tiktok_url', v.trim())} error={errors.tiktok_url} placeholder="https://tiktok.com/@..." keyboardType="url" autoCapitalize="none" autoCorrect={false} maxLength={255} />
         </FormCard>
+        </TourTarget>
 
         {/* ---------- เว็บ ---------- */}
+        <TourTarget id="shop.store-app.web">
         <Card3D variant="flat" padding={spacing.lg} style={styles.block}>
           <Text style={[typography.bodySm, { color: colors.textMuted }]}>สีร้าน เลย์เอาต์หน้าร้าน และ SEO ปรับได้บนเว็บไซต์</Text>
           <WebsiteButton path="/seller/store/layout" label="ปรับหน้าร้านบนเว็บ" icon="globe" size="sm" style={styles.webButton} />
         </Card3D>
+        </TourTarget>
 
         {!!saveError && <ErrorNote text={saveError} />}
         <View style={styles.bottomSpace} />
       </Screen>
 
       <StickyBar>
+        <TourTarget id="shop.store-app.save">
         <Button3D
           title={dirty ? 'บันทึกการตั้งค่า' : 'บันทึกแล้ว'}
           icon={dirty ? 'check-circle' : 'seal-check'}
@@ -1038,6 +1080,7 @@ export default function StoreSettingsScreen() {
           loadingText="กำลังบันทึก..."
           onPress={save}
         />
+        </TourTarget>
       </StickyBar>
 
       <ConsentSheet

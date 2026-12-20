@@ -7,7 +7,9 @@
     "web": [
       "seller.riders.index"
     ],
-    "app": []
+    "app": [
+      "merchant/riders"
+    ]
   },
   "steps": [
     {
@@ -29,26 +31,49 @@
       "action": "info",
       "require": false,
       "navigates": false,
-      "optional": false
+      "optional": false,
+      "platforms": [
+        "web"
+      ]
+    },
+    {
+      "id": "head-app",
+      "title": "ผลของรายชื่อ",
+      "body": "ไรเดอร์คนโปรดจะขึ้นก่อนในหน้าต่างเลือกไรเดอร์ ส่วนไรเดอร์ที่แบนจะไม่ได้รับแจ้งและรับงานของร้านคุณไม่ได้",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false,
+      "platforms": [
+        "app"
+      ]
     },
     {
       "id": "favorites",
       "title": "ไรเดอร์คนโปรด",
       "body": "แสดงคะแนน จำนวนงานที่ส่งสำเร็จ และประเภทรถ กด เอาออก เพื่อลบออกจากคนโปรด ระบบถามยืนยันก่อน การเพิ่มคนโปรดทำตอนกด เรียกไรเดอร์ แล้วเลือก เลือกไรเดอร์เอง และแตะรูปหัวใจ",
       "target": {
-        "web": "shop.riders.favorites"
+        "web": "shop.riders.favorites",
+        "app": "shop.riders.favorites"
       },
       "action": "info",
       "require": false,
       "navigates": false,
-      "optional": false
+      "optional": false,
+      "override": {
+        "app": {
+          "title": "ไรเดอร์คนโปรด",
+          "body": "แสดงคะแนน จำนวนงานที่ส่งสำเร็จ และคะแนนความน่าไว้ใจ กด เอาออก เพื่อลบออกจากคนโปรด ระบบถามยืนยันก่อน การเพิ่มคนโปรดทำตอนกด เรียกไรเดอร์ ในหน้าออเดอร์ แล้วเลือก เลือกไรเดอร์เอง และแตะรูปหัวใจ"
+        }
+      }
     },
     {
       "id": "banned",
       "title": "ไรเดอร์ที่แบน",
       "body": "แสดงเหตุผลที่แบน กด เลิกแบน ถ้าต้องการให้ไรเดอร์คนนั้นกลับมารับงานของร้านได้ แอดมินเห็นการแบนทุกครั้ง ถ้าไรเดอร์ทำผิดร้ายแรง ให้กด รายงาน ในหน้าคำสั่งซื้อด้วย",
       "target": {
-        "web": "shop.riders.banned"
+        "web": "shop.riders.banned",
+        "app": "shop.riders.banned"
       },
       "action": "info",
       "require": false,

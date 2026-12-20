@@ -23,6 +23,7 @@ import { ORDER_STATUS_TONE, formatThaiDateTime, toNumber } from '@/components/sh
 import { IconTile } from '@/components/merchant';
 import { useTheme, radii, spacing, typography } from '@/theme';
 import { TrainingBadgeSeal } from '@/components/badges/TrustSeals';
+import { TourTarget } from '@/components/eve/tour/EveTour';
 
 const FILTERS: Array<{ key: SellerOrderFilter; label: string; countKey?: string }> = [
   { key: 'to_confirm', label: 'รอยืนยัน', countKey: 'to_confirm' },
@@ -218,6 +219,7 @@ export default function MerchantOrdersScreen() {
   );
 
   const header = (
+    <TourTarget id="shop.orders-app.filters">
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
       {FILTERS.map((f) => (
         <Chip
@@ -230,6 +232,7 @@ export default function MerchantOrdersScreen() {
         />
       ))}
     </ScrollView>
+    </TourTarget>
   );
 
   const renderBody = () => {
@@ -277,7 +280,15 @@ export default function MerchantOrdersScreen() {
       <FlatList
         data={orders}
         keyExtractor={(item) => String(item.id)}
-        renderItem={({ item }) => <OrderRow order={item} openChat={filter === 'unread_chat'} />}
+        renderItem={({ item, index }) =>
+          index === 0 ? (
+            <TourTarget id="shop.orders-app.first">
+              <OrderRow order={item} openChat={filter === 'unread_chat'} />
+            </TourTarget>
+          ) : (
+            <OrderRow order={item} openChat={filter === 'unread_chat'} />
+          )
+        }
         ListHeaderComponent={header}
         ListEmptyComponent={
           initialLoading ? (

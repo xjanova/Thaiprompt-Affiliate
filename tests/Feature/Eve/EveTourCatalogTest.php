@@ -105,6 +105,40 @@ class EveTourCatalogTest extends TestCase
         $this->assertSame([], $missing, "เป้าที่ไม่มี data-tour ในหน้าเว็บ:\n".implode("\n", $missing));
     }
 
+    public function test_every_app_target_exists_in_the_app_code(): void
+    {
+        // แอป (thaiprompt/) ชี้เป้าด้วย <TourTarget id="..."> — บทสอนชี้ไปจุดที่ไม่มีในแอป = การ์ดลอยกลางจอ ไม่มีสปอตไลต์
+        $have = [];
+        foreach (File::allFiles(base_path('thaiprompt')) as $f) {
+            $path = $f->getPathname();
+            if (! str_ends_with($path, '.tsx') || str_contains($path, 'node_modules')) {
+                continue;
+            }
+            if (preg_match_all('/<TourTarget[^>]*?\bid="([^"]+)"/s', $f->getContents(), $m)) {
+                foreach ($m[1] as $k) {
+                    $have[$k] = true;
+                }
+            }
+        }
+
+        $missing = [];
+        foreach ($this->tourFiles() as $rel => $tour) {
+            $runsInApp = ! empty($tour['pages']['app'] ?? []);
+            foreach ($tour['steps'] as $step) {
+                $platforms = $step['platforms'] ?? EveTourCatalog::PLATFORMS;
+                $key = $step['target']['app'] ?? null;
+                if ($key && in_array('app', $platforms, true) && ! isset($have[$key])) {
+                    $missing[] = "{$rel} > {$step['id']} > {$key}";
+                }
+                // ขั้นที่มีเป้าบนเว็บแต่ไม่มีเป้าในแอป ต้องระบุว่าเป็นของเว็บเท่านั้น
+                if ($runsInApp && ! $key && ! empty($step['target']['web']) && in_array('app', $platforms, true)) {
+                    $missing[] = "{$rel} > {$step['id']}: web-only step needs \"platforms\": [\"web\"] or target.app";
+                }
+            }
+        }
+        $this->assertSame([], $missing, implode("\n", $missing));
+    }
+
     public function test_tour_text_has_no_emoji(): void
     {
         foreach ($this->tourFiles() as $rel => $tour) {
@@ -202,9 +236,13 @@ class EveTourCatalogTest extends TestCase
     {
         $html = (string) $this->blade('<x-eve.tour />');
         $this->assertStringContainsString('window.__EVE_TOURS__', $html);
-        $this->assertStringContainsString('js/eve-tour.js', $html);
+        $this->assertStringContainsString('eve/eve-tour.js', $html);
         $this->assertStringContainsString('id="eve-tour-ava"', $html);
-        $this->assertFileExists(public_path('js/eve-tour.js'));
+        $this->assertFileExists(public_path('eve/eve-tour.js'));
+
+        // ผู้เยี่ยมชม/ลูกค้า ไม่เห็นเมนูหลังร้านในสารบัญ (เช่น POS / API Key)
+        $this->assertStringNotContainsString('"shop.dashboard"', $html);
+        $this->assertStringNotContainsString('API Key', $html);
     }
 
     public function test_strip_emoji_removes_pictographs_and_keeps_thai(): void

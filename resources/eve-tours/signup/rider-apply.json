@@ -7,13 +7,65 @@
     "web": [
       "user.rider.register"
     ],
-    "app": []
+    "app": [
+      "rider"
+    ]
   },
   "steps": [
     {
       "id": "intro",
       "title": "หน้าสมัครเป็นไรเดอร์",
-      "body": "ไรเดอร์คือคนรับงานส่งของจากร้านค้าและตลาดในพื้นที่ รายได้ค่าส่งเข้ากระเป๋าเงินเมื่อส่งสำเร็จ\nหน้านี้คือใบสมัคร มีข้อมูลส่วนตัว ที่อยู่ ยานพาหนะ และการยินยอมเรื่องข้อมูล น้อง Eve จะพากรอกทีละช่องค่ะ"
+      "body": "ไรเดอร์คือคนรับงานส่งของจากร้านค้าและตลาดในพื้นที่ รายได้ค่าส่งเข้ากระเป๋าเงินเมื่อส่งสำเร็จ\nหน้านี้คือใบสมัคร มีข้อมูลส่วนตัว ที่อยู่ ยานพาหนะ และการยินยอมเรื่องข้อมูล น้อง Eve จะพากรอกทีละช่องค่ะ",
+      "override": {
+        "app": {
+          "body": "ไรเดอร์คือคนรับงานส่งของจากร้านค้าและตลาดในพื้นที่ รายได้ค่าส่งเข้ากระเป๋าเงินเมื่อส่งสำเร็จ\nในแอป อ่านข้อดีและสิ่งที่ต้องเตรียมก่อน แล้วกด สมัครเลย เพื่อเปิดใบสมัคร น้อง Eve จะพากรอกทีละช่องค่ะ"
+        }
+      }
+    },
+    {
+      "id": "benefits",
+      "title": "ทำไมต้องเป็นไรเดอร์",
+      "body": "การ์ดนี้สรุปข้อดี เห็นค่าส่งก่อนกดรับทุกงาน ออนไลน์หรือพักเมื่อไหร่ก็ได้ รับงานใกล้ตัว และรายได้เข้ากระเป๋าเงินในแอปทันทีที่ส่งสำเร็จ",
+      "target": {
+        "app": "signup.rider-apply.benefits"
+      },
+      "optional": true,
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "platforms": [
+        "app"
+      ]
+    },
+    {
+      "id": "prepare",
+      "title": "สิ่งที่ต้องเตรียม",
+      "body": "เตรียมบัตรประชาชน ใบขับขี่ (ถ้าใช้มอเตอร์ไซค์หรือรถยนต์) เล่มทะเบียนรถ และรูปหน้าตรง ต้องถ่ายรูปเอกสารเหล่านี้หลังส่งใบสมัคร\nแอปจะขอใช้ตำแหน่งตอนออนไลน์รับงาน และขอใช้กล้องตอนถ่ายเอกสารหรือหลักฐานการส่ง",
+      "target": {
+        "app": "signup.rider-apply.prepare"
+      },
+      "optional": true,
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "platforms": [
+        "app"
+      ]
+    },
+    {
+      "id": "start",
+      "title": "เปิดใบสมัคร",
+      "body": "แตะปุ่ม สมัครเลย เพื่อเปิดใบสมัคร แล้วน้อง Eve จะพากรอกต่อค่ะ",
+      "target": {
+        "app": "signup.rider-apply.start"
+      },
+      "action": "click",
+      "optional": true,
+      "require": false,
+      "navigates": false,
+      "platforms": [
+        "app"
+      ]
     },
     {
       "id": "nav",
@@ -22,7 +74,10 @@
       "target": {
         "web": "rider.nav"
       },
-      "optional": true
+      "optional": true,
+      "platforms": [
+        "web"
+      ]
     },
     {
       "id": "steps",
@@ -30,7 +85,10 @@
       "body": "การสมัครมี 4 ขั้น\n1. กรอกข้อมูลในหน้านี้\n2. อัปโหลดรูปเอกสาร\n3. ทีมงานตรวจสอบ\n4. เริ่มรับงาน\nแถบนี้บอกว่าตอนนี้คุณอยู่ขั้นไหน",
       "target": {
         "web": "signup.rider-apply.steps"
-      }
+      },
+      "platforms": [
+        "web"
+      ]
     },
     {
       "id": "notice",
@@ -39,92 +97,132 @@
       "target": {
         "web": "signup.rider-apply.notice"
       },
-      "optional": true
+      "optional": true,
+      "platforms": [
+        "web"
+      ]
     },
     {
       "id": "full-name",
       "title": "ชื่อ-นามสกุล",
       "body": "พิมพ์ชื่อและนามสกุลให้ตรงกับบัตรประชาชน ทีมงานจะเทียบกับรูปบัตรที่คุณอัปโหลดในขั้นถัดไป",
       "target": {
-        "web": "signup.rider-apply.full-name"
+        "web": "signup.rider-apply.full-name",
+        "app": "signup.rider-apply.full-name"
       },
       "action": "input",
-      "require": true
+      "require": true,
+      "optional": true
     },
     {
       "id": "phone",
       "title": "เบอร์มือถือ",
       "body": "ใส่เบอร์มือถือที่โทรติดต่อได้ ตัวเลข 9 หรือ 10 หลัก ขึ้นต้นด้วย 0 ลูกค้าและร้านจะใช้เบอร์นี้ติดต่อคุณระหว่างส่งงาน",
       "target": {
-        "web": "signup.rider-apply.phone"
+        "web": "signup.rider-apply.phone",
+        "app": "signup.rider-apply.phone"
       },
       "action": "input",
-      "require": true
+      "require": true,
+      "optional": true
     },
     {
       "id": "id-card",
       "title": "เลขบัตรประชาชน",
       "body": "พิมพ์เลข 13 หลักบนบัตรประชาชน ไม่ต้องใส่ขีด ระบบใส่ให้เอง ข้อความใต้ช่องจะบอกทันทีว่าเลขถูกต้องหรือไม่ เลขบัตร 1 ใบใช้สมัครไรเดอร์ได้บัญชีเดียว",
       "target": {
-        "web": "signup.rider-apply.id-card"
+        "web": "signup.rider-apply.id-card",
+        "app": "signup.rider-apply.id-card"
       },
       "action": "input",
-      "require": true
+      "require": true,
+      "optional": true,
+      "override": {
+        "app": {
+          "body": "พิมพ์เลข 13 หลักบนบัตรประชาชน ระบบใส่ขีดให้เอง เลขบัตร 1 ใบใช้สมัครไรเดอร์ได้บัญชีเดียว ถ้ากำลังแก้ใบสมัคร ต้องพิมพ์เลขบัตรอีกครั้งเพื่อยืนยัน"
+        }
+      }
     },
     {
       "id": "birth-date",
       "title": "วันเกิด",
       "body": "เลือกวันเกิดจากปฏิทินในเครื่อง ผู้สมัครต้องอายุ 18 ปีบริบูรณ์ขึ้นไป ใต้ช่องจะแสดงปี พ.ศ. และอายุให้ตรวจ",
       "target": {
-        "web": "signup.rider-apply.birth-date"
+        "web": "signup.rider-apply.birth-date",
+        "app": "signup.rider-apply.birth-date"
       },
       "action": "input",
-      "require": true
+      "require": true,
+      "optional": true,
+      "override": {
+        "app": {
+          "body": "พิมพ์วันเกิดแบบ วัน/เดือน/ปี พ.ศ. เช่น 05/08/2540 พิมพ์แค่ตัวเลข ระบบใส่เครื่องหมาย / ให้เอง ผู้สมัครต้องอายุ 18 ปีขึ้นไป"
+        }
+      }
     },
     {
       "id": "address",
       "title": "ที่อยู่ปัจจุบัน",
       "body": "พิมพ์บ้านเลขที่ ซอย ถนน และตำบลหรือแขวงที่อยู่ตอนนี้ อย่างน้อย 10 ตัวอักษร",
       "target": {
-        "web": "signup.rider-apply.address"
+        "web": "signup.rider-apply.address",
+        "app": "signup.rider-apply.address"
       },
       "action": "input",
-      "require": true
+      "require": true,
+      "optional": true
     },
     {
       "id": "district",
       "title": "อำเภอหรือเขต",
       "body": "พิมพ์ชื่ออำเภอหรือเขต ช่องนี้ไม่บังคับ แต่ช่วยให้จับคู่งานใกล้บ้านได้ดีขึ้น",
       "target": {
-        "web": "signup.rider-apply.district"
+        "web": "signup.rider-apply.district",
+        "app": "signup.rider-apply.district"
       },
-      "action": "input"
+      "action": "input",
+      "optional": true
     },
     {
       "id": "province",
       "title": "จังหวัด",
       "body": "เริ่มพิมพ์ชื่อจังหวัด แล้วเลือกจากรายการที่ขึ้นมาได้ ช่องนี้ไม่บังคับ",
       "target": {
-        "web": "signup.rider-apply.province"
+        "web": "signup.rider-apply.province",
+        "app": "signup.rider-apply.province"
       },
-      "action": "input"
+      "action": "input",
+      "optional": true,
+      "override": {
+        "app": {
+          "body": "พิมพ์ชื่อจังหวัด เช่น กรุงเทพฯ ช่องนี้ไม่บังคับ"
+        }
+      }
     },
     {
       "id": "vehicle",
       "title": "ยานพาหนะที่ใช้ส่งงาน",
       "body": "แตะเลือก 1 อย่าง มอเตอร์ไซค์ รถยนต์ จักรยาน หรือเดินเท้า\nถ้าเลือกมอเตอร์ไซค์หรือรถยนต์ ต้องกรอกทะเบียนรถ และต้องเตรียมใบขับขี่กับสำเนาทะเบียนรถเพิ่ม",
       "target": {
-        "web": "signup.rider-apply.vehicle"
+        "web": "signup.rider-apply.vehicle",
+        "app": "signup.rider-apply.vehicle"
       },
       "action": "select",
-      "require": true
+      "require": true,
+      "optional": true,
+      "override": {
+        "app": {
+          "body": "แตะเลือก 1 อย่าง มอเตอร์ไซค์ รถยนต์ จักรยาน หรือเดินเท้า\nถ้าเลือกมอเตอร์ไซค์หรือรถยนต์ จะมีช่องทะเบียนรถให้กรอกเพิ่ม และต้องเตรียมใบขับขี่กับสำเนาทะเบียนรถ"
+        }
+      }
     },
     {
       "id": "plate",
       "title": "ทะเบียนรถ",
       "body": "พิมพ์ทะเบียนรถตามป้าย พร้อมจังหวัด เช่น 1กข 1234 กรุงเทพฯ ช่องนี้บังคับเมื่อใช้มอเตอร์ไซค์หรือรถยนต์",
       "target": {
-        "web": "signup.rider-apply.plate"
+        "web": "signup.rider-apply.plate",
+        "app": "signup.rider-apply.plate"
       },
       "action": "input",
       "require": true,
@@ -135,18 +233,22 @@
       "title": "ยี่ห้อและรุ่นรถ",
       "body": "พิมพ์ยี่ห้อและรุ่น เช่น Honda Wave ไม่บังคับ แต่ช่วยให้ลูกค้าจำรถคุณได้ตอนรับของ",
       "target": {
-        "web": "signup.rider-apply.brand"
+        "web": "signup.rider-apply.brand",
+        "app": "signup.rider-apply.brand"
       },
-      "action": "input"
+      "action": "input",
+      "optional": true
     },
     {
       "id": "color",
       "title": "สีรถ",
       "body": "พิมพ์สีรถ เช่น แดง ไม่บังคับ ใช้คู่กับยี่ห้อเพื่อให้ลูกค้าหาคุณเจอง่ายขึ้น",
       "target": {
-        "web": "signup.rider-apply.color"
+        "web": "signup.rider-apply.color",
+        "app": "signup.rider-apply.color"
       },
-      "action": "input"
+      "action": "input",
+      "optional": true
     },
     {
       "id": "docs",
@@ -154,14 +256,24 @@
       "body": "รายการนี้คือรูปเอกสารที่ต้องอัปโหลดในขั้นถัดไป ถ่ายจากมือถือได้เลย ทุกคนต้องมีบัตรประชาชนและรูปถ่ายหน้าตรง รายการเปลี่ยนตามยานพาหนะที่เลือก รูปเอกสารเห็นเฉพาะคุณและทีมงานที่ตรวจ",
       "target": {
         "web": "signup.rider-apply.docs"
-      }
+      },
+      "platforms": [
+        "web"
+      ]
     },
     {
       "id": "pdpa",
       "title": "ความยินยอมเรื่องข้อมูลส่วนบุคคล (PDPA)",
       "body": "PDPA คือกฎหมายคุ้มครองข้อมูลส่วนบุคคล กดหัวข้อ อ่านรายละเอียด เพื่อดูว่าเก็บข้อมูลอะไรและใช้ทำอะไร ถ้ายินยอม ให้ติ๊กช่องด้านล่างด้วยตัวเอง ถ้าไม่ติ๊กจะส่งใบสมัครไม่ได้",
       "target": {
-        "web": "signup.rider-apply.pdpa"
+        "web": "signup.rider-apply.pdpa",
+        "app": "signup.rider-apply.pdpa"
+      },
+      "optional": true,
+      "override": {
+        "app": {
+          "body": "PDPA คือกฎหมายคุ้มครองข้อมูลส่วนบุคคล แตะ อ่านรายละเอียดว่าเราใช้ข้อมูลอะไร เพื่ออะไร เพื่อดูว่าเก็บข้อมูลอะไรและใครเห็นบ้าง ถ้ายินยอม ให้แตะช่องสี่เหลี่ยมด้วยตัวเอง ถ้าไม่ติ๊กจะส่งใบสมัครไม่ได้"
+        }
       }
     },
     {
@@ -169,7 +281,14 @@
       "title": "ส่งใบสมัคร",
       "body": "เมื่อตรวจข้อมูลครบแล้วค่อยกดปุ่มนี้ ระบบจะพาไปหน้าอัปโหลดเอกสารต่อ\nถ้ามีช่องผิด ระบบจะขึ้นข้อความสีแดงบอกว่าต้องแก้ตรงไหน",
       "target": {
-        "web": "signup.rider-apply.submit"
+        "web": "signup.rider-apply.submit",
+        "app": "signup.rider-apply.submit"
+      },
+      "optional": true,
+      "override": {
+        "app": {
+          "body": "ตรวจครบแล้วค่อยแตะ ส่งใบสมัคร (ถ้าแก้ใบสมัครจะเป็น ส่งใบสมัครอีกครั้ง) ส่งสำเร็จแล้วระบบจะชวนไปอัปโหลดเอกสารต่อ\nถ้าระบบแจ้งให้ยืนยันตัวตนก่อน ทำตามนั้นแล้วกลับมาส่ง ข้อมูลที่กรอกยังอยู่ ยังไม่พร้อม แตะ ยกเลิก"
+        }
       }
     }
   ]

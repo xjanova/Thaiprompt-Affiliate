@@ -1,0 +1,107 @@
+{
+  "id": "shop.rider-pay-app",
+  "group": "shop",
+  "title": "ค่าตอบแทนไรเดอร์",
+  "summary": "ตั้งโบนัสให้ไรเดอร์ โบนัสช่วงเร่งด่วน และส่งฟรี ให้มีคนรับงานไวขึ้น",
+  "pages": {
+    "web": [],
+    "app": [
+      "merchant/rider-pay"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ค่าตอบแทนไรเดอร์",
+      "body": "ค่าส่งของไรเดอร์ระบบคำนวณให้เองตามระยะทาง ร้านตั้งได้ 3 อย่าง คือ โบนัสให้ไรเดอร์ โบนัสช่วงเร่งด่วน และส่งฟรี ตั้งครั้งเดียวใช้กับทุกออเดอร์ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "advice",
+      "title": "คำแนะนำ",
+      "body": "ผู้ช่วย AI หรือระบบแนะนำโบนัสจากข้อมูลของร้าน กด ใช้คำแนะนำนี้ เพื่อเติมค่าที่แนะนำลงฟอร์ม (ยังต้องกดบันทึก) กด ดูเหตุผล เพื่ออ่านที่มาของคำแนะนำ AI ไม่เปลี่ยนราคาเอง",
+      "target": {
+        "app": "shop.rider-pay-app.advice"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "bands",
+      "title": "ค่าส่งตามระยะ",
+      "body": "ตารางนี้แสดงค่าส่งแต่ละช่วงระยะทางที่ระบบคำนวณ และโอกาสที่จะมีไรเดอร์รับงาน คำว่า ประมาณการ แปลว่างานจริงในระยะนั้นยังมีไม่พอ ถ้าตารางว่าง ให้ตรวจว่าเปิดส่งด้วยไรเดอร์และปักหมุดร้านแล้ว",
+      "target": {
+        "app": "shop.rider-pay-app.bands"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "bonus",
+      "title": "โบนัสที่ร้านเติมให้ไรเดอร์",
+      "body": "เลื่อนแถบเพื่อตั้งโบนัสต่อออเดอร์ กล่องสีเขียวบอกว่าโอกาสมีคนรับเปลี่ยนไปเท่าไร โบนัสหักจากรายรับของร้าน และไรเดอร์ได้เต็มจำนวน",
+      "target": {
+        "app": "shop.rider-pay-app.bonus"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "peak",
+      "title": "โบนัสช่วงเร่งด่วน",
+      "body": "โบนัสที่ใช้เฉพาะช่วงคนสั่งเยอะแต่ไรเดอร์ว่างน้อย ช่วงเวลาที่ใช้แสดงใต้หัวข้อ เลื่อนแถบเพื่อตั้งค่า",
+      "target": {
+        "app": "shop.rider-pay-app.peak"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "free",
+      "title": "รวมค่าส่งไว้ในราคาสินค้า",
+      "body": "ติ๊กช่องนี้ ลูกค้าจะเห็นป้าย ส่งฟรี และร้านจ่ายค่าส่งไรเดอร์ทั้งหมดแทน โดยหักจากรายรับของร้าน",
+      "target": {
+        "app": "shop.rider-pay-app.free"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "honest",
+      "title": "ที่มาของตัวเลข",
+      "body": "ตัวเลขเงินคิดด้วยสูตรที่ตรวจย้อนได้ จากระยะทาง เวลา ช่วงเวลา และจำนวนไรเดอร์ว่าง",
+      "target": {
+        "app": "shop.rider-pay-app.honest"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "save",
+      "title": "บันทึกการตั้งค่า",
+      "body": "ปรับครบแล้วกด บันทึกการตั้งค่า ค่าใหม่ใช้กับออเดอร์ถัดไป ถ้าออกจากหน้าโดยยังไม่บันทึก แอปจะถามก่อน",
+      "target": {
+        "app": "shop.rider-pay-app.save"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

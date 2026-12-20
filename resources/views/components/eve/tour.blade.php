@@ -1,6 +1,7 @@
 {{--
   น้อง Eve — โหมดสอนการใช้งาน (สปอตไลต์ทีละขั้น)
-  ฝังบทสอนของหน้านี้ + สารบัญทั้งระบบ แล้วโหลดตัวขับ public/js/eve-tour.js
+  ฝังบทสอนของหน้านี้ + สารบัญเรื่องที่เกี่ยวข้อง แล้วโหลดตัวขับ public/eve/eve-tour.js
+  (ไม่ใช้ public/js เพราะโฟลเดอร์นั้นถูก .gitignore)
   บทสอนมาจาก resources/eve-tours/*.json (ชุดเดียวกับแอป) — ไม่เรียก AI
   ใส่ไว้ในวิดเจ็ต Eve แล้ว ไม่ต้องใส่ซ้ำที่หน้าไหนอีก
 --}}
@@ -21,7 +22,21 @@
                 break;
             }
         }
+        // สารบัญเรื่องที่สอนได้ในหน้าอื่น — เฉพาะเรื่องที่คนนี้เกี่ยวข้อง (ลูกค้าไม่ต้องเห็นเมนูหลังร้าน)
+        //   shop = ผู้ขาย/แอดมินเท่านั้น · rider = สมาชิกที่ล็อกอิน · signup/order = ทุกคน
+        $eveTourTier = \App\Services\Eve\EveActor::fromRequest(request())->tier;
+        $eveTourGroups = ['signup', 'order'];
+        if ($eveTourTier !== \App\Services\Eve\EveActor::TIER_GUEST) {
+            $eveTourGroups[] = 'rider';
+        }
+        if (in_array($eveTourTier, [\App\Services\Eve\EveActor::TIER_SELLER, \App\Services\Eve\EveActor::TIER_ADMIN], true)) {
+            $eveTourGroups[] = 'shop';
+        }
         foreach ($eveTourCatalog->forPlatform('web') as $eveTourItem) {
+            $eveTourHere = in_array($eveTourRoute, $eveTourItem['pages'], true);
+            if (! $eveTourHere && ! in_array($eveTourItem['group'], $eveTourGroups, true)) {
+                continue;
+            }
             // ลิงก์ไปเริ่มสอนที่หน้าแรกของเรื่องนั้น (เฉพาะหน้าที่ไม่ต้องใส่พารามิเตอร์ เช่น /cart)
             $eveTourUrl = null;
             foreach ($eveTourItem['pages'] as $eveTourPage) {
@@ -34,6 +49,9 @@
                     // route ที่ต้องมีพารามิเตอร์ (เช่น /orders/{id}) ไปเองไม่ได้ — ข้าม
                 }
             }
+            if (! $eveTourHere && $eveTourUrl === null) {
+                continue;   // ไปเริ่มเองไม่ได้ (หน้าต้องมีพารามิเตอร์) — ไม่ต้องส่งมาให้หนักหน้า
+            }
             $eveTourData['index'][] = [
                 'id' => $eveTourItem['id'],
                 'group' => $eveTourItem['group'],
@@ -41,7 +59,7 @@
                 'title' => $eveTourItem['title'],
                 'summary' => $eveTourItem['summary'],
                 'url' => $eveTourUrl,
-                'here' => in_array($eveTourRoute, $eveTourItem['pages'], true),
+                'here' => $eveTourHere,
             ];
         }
     } catch (\Throwable $e) {
@@ -92,5 +110,5 @@ html.eve-touring .eve-w{display:none!important}
 </style>
 <template id="eve-tour-ava"><x-eve.avatar :size="46" crop /></template>
 <script>window.__EVE_TOURS__ = {{ Js::from($eveTourData) }};</script>
-<script src="{{ asset('js/eve-tour.js') }}?v={{ @filemtime(public_path('js/eve-tour.js')) ?: 1 }}" defer></script>
+<script src="{{ asset('eve/eve-tour.js') }}?v={{ @filemtime(public_path('eve/eve-tour.js')) ?: 1 }}" defer></script>
 @endonce
