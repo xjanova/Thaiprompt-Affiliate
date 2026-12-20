@@ -30,6 +30,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Group;
+use Tests\Feature\RiderR2\Concerns\PinsLegacyRiderFees;
 use Tests\Feature\Shop\Concerns\BuildsShopFixtures;
 use Tests\TestCase;
 
@@ -47,6 +48,7 @@ use Tests\TestCase;
 class RiderCostCapTest extends TestCase
 {
     use BuildsShopFixtures;
+    use PinsLegacyRiderFees;
     use RefreshDatabase;
 
     /** ~14.9 กม. ตามถนน (เส้นตรง 11.45 กม. × 1.3) → ค่าส่ง 30 + 12.89 × 10 ปัดขึ้น = ฿159 */
@@ -62,6 +64,7 @@ class RiderCostCapTest extends TestCase
         Cache::flush();
 
         $this->setGpRate(10);
+        $this->pinLegacyRiderFees(); // ตัวเลขในเทสคิดจากสูตรค่าส่งเดิม (฿30 รวม 2 กม.)
         Setting::set('pricing.referral_pool_percent', '0', 'float', 'pricing');
         Setting::set('pricing.fresh_market_gp_rate', '10', 'float', 'pricing');
         Setting::set('rider.max_distance_km', '15', 'float', 'rider');

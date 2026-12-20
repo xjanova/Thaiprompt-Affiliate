@@ -344,11 +344,42 @@ export interface RiderJobSummary {
   package_size_text?: string | null;
   /** ร้านกดเพิ่มโบนัสระหว่างรอไรเดอร์ (โชว์ป้าย "ร้านเพิ่มโบนัส") */
   bonus_raised?: boolean;
+  /** ของที่ต้องส่ง + น้ำหนัก (2026-12-20 · optional — server รุ่นเก่าไม่ส่งมา) — ไรเดอร์เห็นก่อนกดรับ */
+  cargo?: RiderJobCargo | null;
   /** ข้อมูลผู้ซื้อ (เฉพาะไรเดอร์ที่ได้รับข้อเสนอ/รับงานแล้ว) */
   buyer?: RiderJobBuyer | null;
 }
 
 export type RiderDistanceSource = 'valhalla' | 'google' | 'haversine';
+
+/** ของ 1 บรรทัดในงานไรเดอร์ (2026-12-20) */
+export interface RiderJobCargoItem {
+  name: string;
+  quantity: number;
+  unit: string | null;
+  /** https:// หรือ /storage/... (แสดงผ่าน fmImageUrl) */
+  image_url: string | null;
+  /** น้ำหนักรวมของบรรทัดนี้ (กก.) · null = ร้านไม่ได้กรอกน้ำหนักสินค้า */
+  weight_kg: number | null;
+}
+
+/** ของที่ต้องส่ง + น้ำหนัก + ค่าของหนัก (RiderCargoService::riderPayload) — ตัวเลขทั้งหมดมาจาก server */
+export interface RiderJobCargo {
+  items: RiderJobCargoItem[];
+  /** จำนวนบรรทัดทั้งหมด (items เก็บไม่เกิน 20) */
+  item_count: number;
+  /** น้ำหนักรวม (กก.) · null = ไม่ทราบ */
+  weight_kg: number | null;
+  /** น้ำหนักเชื่อได้ (สินค้าทุกชิ้นมีน้ำหนัก หรือร้านกรอกเอง) */
+  weight_known: boolean;
+  is_heavy: boolean;
+  /** เกินที่มอเตอร์ไซค์รับได้ */
+  is_overweight: boolean;
+  /** ค่าของหนักที่ร้านจ่าย (รวมอยู่ในโบนัสร้านแล้ว — ห้ามบวกซ้ำ) */
+  heavy_surcharge: number;
+  max_kg: number | null;
+  heavy_text: string | null;
+}
 
 /** ขนาดของที่ร้านเลือกตอนเรียกไรเดอร์ (2026-12-16) */
 export type RiderPackageSize = 'small' | 'medium' | 'large';

@@ -1151,6 +1151,7 @@ class FreshMarketApiController extends Controller
             // 🛵 (2026-12-20) ร้านเลือกวิธีเรียกไรเดอร์: nearby = ทุกคนที่ว่างใกล้ร้าน · rider = ให้สิทธิ์ pick_rider_id รับก่อน
             'rider_pick' => 'nullable|in:nearby,rider',
             'pick_rider_id' => 'nullable|required_if:rider_pick,rider|integer|min:1',
+            'package_weight_kg' => 'nullable|numeric|min:0|max:500', // ⚖️ น้ำหนักของที่ร้านกรอก (2026-12-20)
         ], [
             'reason.required_if' => 'กรุณาระบุเหตุผลที่ยกเลิก',
             'rider_pick.in' => 'วิธีเรียกไรเดอร์ไม่ถูกต้อง',
@@ -1158,6 +1159,7 @@ class FreshMarketApiController extends Controller
             'package_size.in' => 'ขนาดของไม่ถูกต้อง',
             'rider_bonus.numeric' => 'โบนัสต้องเป็นตัวเลข',
             'rider_bonus.min' => 'โบนัสต้องไม่ติดลบ',
+            'package_weight_kg.*' => 'น้ำหนักต้องเป็นตัวเลข 0 – 500 กก.',
         ]);
 
         $order = FreshMarketOrder::where('id', $id)->where('seller_id', $seller->id)->first();
@@ -1173,6 +1175,7 @@ class FreshMarketApiController extends Controller
                 'rider_bonus' => $data['rider_bonus'] ?? null,
                 'rider_pick' => $data['rider_pick'] ?? null,
                 'pick_rider_id' => $data['pick_rider_id'] ?? null,
+                'package_weight_kg' => $data['package_weight_kg'] ?? null,
             ]);
 
             return $this->ok($updated->toApiArray('seller'), FreshMarketOrder::actionLabel($data['action']).'เรียบร้อยแล้ว');

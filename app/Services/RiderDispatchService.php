@@ -1608,13 +1608,18 @@ class RiderDispatchService
      * ไรเดอร์รอบ 2: โบนัสที่ร้านจ่าย (ล็อกไว้บนออเดอร์ rider_bonus_amount) + ที่มาของระยะ + เส้นทางถนน → คอลัมน์ของงานใหม่
      *
      * @param  array<string, mixed>  $quote  ผลจาก DeliveryFeeCalculator::quote()
-     * @return array{shop_bonus: float, package_size: string, distance_source: ?string, route_polyline: ?string}
+     * @return array{package_weight_kg: ?float, cargo: array<string, mixed>, shop_bonus: float, package_size: string, distance_source: ?string, route_polyline: ?string}
      */
     private function routePricingAttributes(Model $source, array $quote): array
     {
         $bonus = $source->getAttribute('rider_bonus_amount');
 
+        // ของที่ต้องส่ง + น้ำหนัก (2026-12-20) — ไรเดอร์เห็นรายการ/รูป/ป้ายของหนักก่อนกดรับ
+        $cargo = app(\App\Services\Rider\RiderCargoService::class)->snapshotFor($source);
+
         return [
+            'package_weight_kg' => $cargo['package_weight_kg'],
+            'cargo' => $cargo['cargo'],
             'shop_bonus' => is_numeric($bonus) ? round(max(0.0, (float) $bonus), 2) : 0.0,
             // ขนาดของที่ร้านเลือกตอนเรียกไรเดอร์ (2026-12-16) — ไรเดอร์เห็นก่อนกดรับ
             'package_size' => DeliveryFeeCalculator::normalizePackageSize($source->getAttribute('rider_package_size')),

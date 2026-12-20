@@ -244,6 +244,7 @@ class RiderRefundClawbackTest extends HandoverTestCase
         FreshMarketSetting::clearCache();
         Setting::set('pricing.fresh_market_gp_rate', '10', 'float', 'pricing');
         Setting::set('rider.max_distance_km', '15', 'float', 'rider');
+        $this->pinLegacyRiderFees(); // ตัวเลขในเทสคิดจากสูตรค่าส่งเดิม (ขั้นต่ำ ฿30)
 
         $buyer = $this->makeUser('ผู้ซื้อตลาดสด', 1000);
         $sellerUser = $this->makeUser('ร้านผักส่งฟรี', $sellerBalance);

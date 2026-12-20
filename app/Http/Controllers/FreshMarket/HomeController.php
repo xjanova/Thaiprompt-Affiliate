@@ -282,8 +282,8 @@ class HomeController extends Controller
         $optionGroups = app(\App\Services\FreshMarketOptionService::class)->groupsForApi($listing, true, true);
 
         // ค่าส่งโดยประมาณ (ตัวเลขชุดเดียวกับ DeliveryFeeCalculator) — ค่าจริงคำนวณที่ /taladsod/api/delivery-quote
-        $deliveryBaseRate = (float) Setting::get('rider.base_fee', 30);
-        $deliveryPerKm = (float) Setting::get('rider.per_km_fee', 10);
+        $deliveryBaseRate = (float) Setting::get('rider.base_fee', \App\Services\DeliveryFeeCalculator::DEFAULTS['rider.base_fee']);
+        $deliveryPerKm = (float) Setting::get('rider.per_km_fee', \App\Services\DeliveryFeeCalculator::DEFAULTS['rider.per_km_fee']);
         $paymentMethods = $this->marketService->availablePaymentMethods();
         $riderEnabled = (bool) FreshMarketSetting::getSettings()->rider_enabled;
 
@@ -964,6 +964,7 @@ class HomeController extends Controller
             // 🛵 (2026-12-20) ร้านเลือกวิธีเรียกไรเดอร์: nearby = ทุกคนที่ว่างใกล้ร้าน · rider = ให้สิทธิ์ pick_rider_id รับก่อน
             'rider_pick' => 'nullable|in:nearby,rider',
             'pick_rider_id' => 'nullable|required_if:rider_pick,rider|integer|min:1',
+            'package_weight_kg' => 'nullable|numeric|min:0|max:500', // ⚖️ น้ำหนักของที่ร้านกรอก (2026-12-20)
             // กดจากหน้ารายการออเดอร์ → กลับไปหน้ารายการ (คงตัวกรองสถานะไว้)
             'return_to' => 'nullable|in:list,detail',
             'return_status' => 'nullable|string|max:30',
@@ -973,6 +974,7 @@ class HomeController extends Controller
             'pick_rider_id.required_if' => 'กรุณาเลือกไรเดอร์ 1 คน',
             'reason.max' => 'เหตุผลยาวได้ไม่เกิน 500 ตัวอักษร',
             'action.*' => 'คำสั่งไม่ถูกต้อง',
+            'package_weight_kg.*' => 'น้ำหนักต้องเป็นตัวเลข 0 – 500 กก.',
         ]);
 
         return $this->runOrderAction(function () use ($order, $validated) {
@@ -982,6 +984,7 @@ class HomeController extends Controller
                 'rider_bonus' => $validated['rider_bonus'] ?? null,
                 'rider_pick' => $validated['rider_pick'] ?? null,
                 'pick_rider_id' => $validated['pick_rider_id'] ?? null,
+                'package_weight_kg' => $validated['package_weight_kg'] ?? null,
             ]);
 
             $message = FreshMarketOrder::actionLabel($validated['action']).'เรียบร้อยแล้ว';
