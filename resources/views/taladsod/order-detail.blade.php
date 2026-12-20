@@ -129,6 +129,10 @@
             </div>
         </section>
 
+{{-- 💬📞 แชท + โทรในระบบระหว่างออเดอร์ (2026-12-20) — ไม่ใช่ผู้ร่วมห้อง/ออเดอร์ไม่มีห้อง = ไม่แสดง --}}
+@include('order-chat._widget', ['chatType' => 'fresh-market', 'chatOrderId' => $order->id])
+
+
         <div class="sf-2col" style="margin-top:16px;">
             <div class="sf-stack">
                 {{-- ════════ ติดตามไรเดอร์สด ════════ --}}

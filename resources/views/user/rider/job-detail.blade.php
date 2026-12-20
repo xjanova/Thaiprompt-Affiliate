@@ -83,6 +83,16 @@
         </div>
     </section>
 
+{{-- 💬📞 แชท + โทรในระบบระหว่างออเดอร์ (2026-12-20) — เฉพาะงานของฉันที่มาจากออเดอร์ร้านค้า/ตลาดสด --}}
+@php
+    $chatSource = $isMine ? $job->source : null;
+    $chatSourceType = $chatSource ? \App\Services\OrderChat\OrderChatResolver::typeOf($chatSource) : null;
+@endphp
+@if ($chatSourceType)
+    @include('order-chat._widget', ['chatType' => $chatSourceType, 'chatOrderId' => $chatSource->getKey()])
+@endif
+
+
     {{-- ── รับงาน/ทำงานส่งได้ในแอปเท่านั้น (งานที่ยังเปิดรับ หรือกำลังส่ง) ── --}}
     @if($isOpen || ($isMine && $isActive))
         @include('user.rider.partials.app-only-banner', [

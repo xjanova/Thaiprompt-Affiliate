@@ -61,6 +61,10 @@
     </div>
 </section>
 
+{{-- 💬📞 แชท + โทรในระบบระหว่างออเดอร์ (2026-12-20) — ไม่ใช่ผู้ร่วมห้อง/ออเดอร์ไม่มีห้อง = ไม่แสดง --}}
+@include('order-chat._widget', ['chatType' => 'fresh-market', 'chatOrderId' => $order->id])
+
+
 @include('taladsod.partials.seller-nav', ['seller' => $seller, 'active' => 'orders'])
 
 <section class="nvm-card nvm-alert nvm-alert--info" x-show="changed" x-cloak role="status">
