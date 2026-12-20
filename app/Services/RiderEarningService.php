@@ -83,6 +83,11 @@ class RiderEarningService
         $depositTaken = 0.0;
 
         DB::transaction(function () use ($job, &$codShortfall, &$credited, &$depositTaken) {
+            // งาน COD เคลียร์แล้วเรียก onRiderCodSettled ที่ล็อกออเดอร์ → ล็อกออเดอร์ก่อนงาน กัน deadlock กับการยกเลิก/คืนเงิน
+            if (round((float) $job->cod_amount, 2) > 0 && $job->cod_settled_at === null) {
+                $job->lockSourceForUpdate();
+            }
+
             /** @var RiderJob|null $locked */
             $locked = RiderJob::whereKey($job->id)->lockForUpdate()->first();
 
@@ -435,6 +440,21 @@ class RiderEarningService
         $since = self::failedHalfSince();
 
         return $since !== null && $job->failed_at->gte($since);
+    }
+
+    /**
+     * ข้อความบอกไรเดอร์/แอดมินว่าระบบจะโอนค่าวิ่งครึ่งหนึ่งให้อัตโนมัติ (null = งานนี้ไม่เข้าเกณฑ์)
+     *
+     * ใช้แทนข้อความเดิม "งานนี้ไม่มีรายได้ค่าส่ง" / "ทีมงานจะติดต่อเรื่องค่าวิ่ง" / "กรุณาตรวจสอบค่าวิ่งให้ไรเดอร์"
+     * ที่ขัดกับการจ่ายอัตโนมัติ (rider:sweep-pending → settleFailed) และชวนแอดมินจ่ายซ้ำ
+     */
+    public static function failedHalfFeeNotice(RiderJob $job): ?string
+    {
+        if (! self::failedHalfFeeApplies($job)) {
+            return null;
+        }
+
+        return 'ระบบจะโอนค่าวิ่งครึ่งหนึ่ง ฿'.number_format($job->failedHalfFee(), 2).' เข้ากระเป๋าไรเดอร์ให้อัตโนมัติ';
     }
 
     private static function failedHalfSince(): ?\Illuminate\Support\Carbon

@@ -110,4 +110,24 @@ class RiderFailedHalfFeeTest extends HandoverTestCase
         $this->assertFalse(app(RiderEarningService::class)->settleFailed($job->fresh()));
         $this->assertSame(0.0, $this->halfFeeCredits($job));
     }
+
+    public function test_order_cancelled_after_pickup_tells_rider_and_admins_half_fee_is_automatic(): void
+    {
+        [$order] = $this->makeDeferredShopOrder();
+        $rider = $this->makeRider();
+        $job = $this->makeHandoverJob($order, $rider);
+
+        $admin = User::factory()->create(['role' => 'admin']);
+        $order->fresh()->cancel('ลูกค้าขอยกเลิก', (int) $admin->id, 'admin');
+
+        $this->assertSame('failed', $job->fresh()->status);
+
+        $riderMessages = \App\Models\Notification::where('user_id', $rider->user_id)->pluck('message')->implode("\n");
+        $this->assertStringContainsString('ค่าวิ่งครึ่งหนึ่ง ฿16.00', $riderMessages, 'บอกไรเดอร์ว่าระบบโอนค่าวิ่งครึ่งหนึ่งให้เอง');
+        $this->assertStringNotContainsString('ทีมงานจะติดต่อเรื่องค่าวิ่ง', $riderMessages);
+        $this->assertStringNotContainsString('ไม่มีรายได้ค่าส่ง', $riderMessages);
+
+        $adminMessages = \App\Models\Notification::where('user_id', $admin->id)->pluck('message')->implode("\n");
+        $this->assertStringNotContainsString('กรุณาตรวจสอบค่าวิ่งให้ไรเดอร์', $adminMessages, 'ไม่ชวนแอดมินจ่ายซ้ำ');
+    }
 }
