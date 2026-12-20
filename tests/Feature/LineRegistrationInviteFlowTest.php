@@ -117,6 +117,9 @@ class LineRegistrationInviteFlowTest extends TestCase
         $response->assertOk();
         $response->assertSee('สมัครด้วย LINE');
         $response->assertSee(route('line.login', ['ref' => 'MLMSPON0001']), false);
+        // (2026-12-20) เลขขั้นตอนต้องตรงกัน: มีปุ่มสมัครด้วย LINE = ปุ่มคือขั้นที่ 1, QR เป็นทางสำรองของขั้นที่ 2
+        $response->assertSee('อีกทาง (ขั้นที่ 2): สแกนเพิ่มเพื่อน LINE OA');
+        $response->assertDontSee('ขั้นตอนที่ 1: เพิ่มเพื่อน LINE OA');
     }
 
     public function test_unknown_ref_links_to_line_login_without_ref(): void

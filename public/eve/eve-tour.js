@@ -69,8 +69,24 @@
         return !!el.querySelector('[aria-pressed="true"],[aria-checked="true"],[aria-selected="true"]');
     }
 
+    // มีกล่องที่เลื่อนได้จริง (ตามทิศ dy) อยู่ระหว่าง node กับ boundary ไหม — ไว้ตัดสินว่าให้เลื่อนในกรอบได้
+    function scrollableWithin(node, boundary, dy) {
+        for (var n = node; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+            var cs = window.getComputedStyle(n);
+            if (/(auto|scroll)/.test(cs.overflowY) && n.scrollHeight > n.clientHeight + 1) {
+                if (dy < 0 ? n.scrollTop > 0 : n.scrollTop + n.clientHeight < n.scrollHeight - 1) return true;
+            }
+            if (n === boundary) break;
+        }
+        return false;
+    }
+
+    var SCROLL_KEYS = { ' ': 1, PageUp: 1, PageDown: 1, Home: 1, End: 1, ArrowUp: 1, ArrowDown: 1 };
+
     var T = {
         sound: (function () { try { return localStorage.getItem('eve-tour-sound') !== '0'; } catch (e) { return true; } })(),
+        /** วิดเจ็ต Eve ตั้งค่านี้ระหว่างกำลังพูด — ระหว่างพูดจะไม่เตือนทับ */
+        speaking: false,
         tour: null, i: 0, el: null, rect: null, raf: 0, idle: 0, waitTimer: 0, done: false, satisfied: false,
         root: null, panes: null, ring: null, shield: null, card: null, exitBtn: null,
 
@@ -210,12 +226,40 @@
                 if (btn) btn.focus({ preventScroll: true });
             };
             this._resize = function () { self.scrollTo(false); };
+            // 🔒 ระหว่างสอนห้ามเลื่อนหน้าจอหนีจุดโฟกัส (เจ้าของสั่ง 2026-12-20)
+            //    เลื่อนได้เฉพาะ: ในการ์ดคำอธิบาย และกล่องที่เลื่อนได้จริงภายในกรอบที่สอน (เช่นรายการยาวในกรอบ)
+            //    ตัวขับยังเลื่อนหน้าไปหาจุดถัดไปเองได้ (window.scrollTo ไม่โดนบล็อก)
+            this._touchY = 0;
+            this._touchStart = function (e) { self._touchY = e.touches && e.touches[0] ? e.touches[0].clientY : 0; };
+            this._wheel = function (e) {
+                if (!self.tour) return;
+                var t = e.target, dy = e.deltaY;
+                if (e.type === 'touchmove') {
+                    var y = e.touches && e.touches[0] ? e.touches[0].clientY : self._touchY;
+                    dy = self._touchY - y;
+                    if (e.touches && e.touches.length > 1) return;   // ซูมสองนิ้วยังทำได้
+                }
+                if (self.card && self.card.contains(t) && scrollableWithin(t, self.card, dy)) return;
+                if (self.el && self.el.contains(t) && scrollableWithin(t, self.el, dy)) return;
+                if (e.cancelable) e.preventDefault();
+            };
+            this._keyScroll = function (e) {
+                if (!self.tour || !SCROLL_KEYS[e.key]) return;
+                var t = e.target;
+                if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;
+                if (t && t.tagName === 'BUTTON' && e.key === ' ') return;
+                e.preventDefault();
+            };
             document.addEventListener('keydown', this._key, true);
             document.addEventListener('click', this._click, true);
             document.addEventListener('input', this._change, true);
             document.addEventListener('change', this._change, true);
             document.addEventListener('focusin', this._focus, true);
             window.addEventListener('resize', this._resize);
+            document.addEventListener('wheel', this._wheel, { capture: true, passive: false });
+            document.addEventListener('touchstart', this._touchStart, { capture: true, passive: true });
+            document.addEventListener('touchmove', this._wheel, { capture: true, passive: false });
+            document.addEventListener('keydown', this._keyScroll, true);
         },
         unbind: function () {
             document.removeEventListener('keydown', this._key, true);
@@ -224,6 +268,10 @@
             document.removeEventListener('change', this._change, true);
             document.removeEventListener('focusin', this._focus, true);
             window.removeEventListener('resize', this._resize);
+            document.removeEventListener('wheel', this._wheel, { capture: true });
+            document.removeEventListener('touchstart', this._touchStart, { capture: true });
+            document.removeEventListener('touchmove', this._wheel, { capture: true });
+            document.removeEventListener('keydown', this._keyScroll, true);
         },
 
         isLeaving: function (node) {
@@ -344,6 +392,8 @@
             if (!s) return;
             this.idle = setTimeout(function () {
                 if (!self.tour || self.step() !== s) return;
+                // น้อง Eve ยังอ่านคำอธิบายไม่จบ → ยังไม่เตือน (ไม่พูดทับ) นับใหม่อีกรอบ
+                if (T.speaking) { self.armIdle(); return; }
                 var a = s.action || 'info';
                 var msg = a === 'click' ? 'ยังไม่ได้กดเลยค่ะ ลองกดตรงกรอบที่กระพริบอยู่ เพื่อไปขั้นต่อไป'
                     : a === 'input' ? (hasValue(self.el) ? 'กรอกครบแล้วกด ถัดไป ได้เลยค่ะ' : 'ลองพิมพ์ในช่องที่ไฮไลต์อยู่ แล้วกด ถัดไป ค่ะ')

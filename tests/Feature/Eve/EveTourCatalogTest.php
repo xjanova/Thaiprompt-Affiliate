@@ -245,6 +245,20 @@ class EveTourCatalogTest extends TestCase
         $this->assertStringNotContainsString('API Key', $html);
     }
 
+    public function test_widget_keeps_avatar_styles_outside_the_tour_template(): void
+    {
+        // prod 2026-12-20: x-eve.tour มาก่อนอวาตาร์ตัวแรก → <style> แบบ @once ของอวาตาร์ไปอยู่ใน <template>
+        // เบราว์เซอร์ไม่ใช้สไตล์ใน template → ไอคอน Eve ใหญ่ผิดรูป ตาหายทุกหน้า
+        $html = (string) $this->blade('<x-eve.widget surface="storefront" />');
+        $style = strpos($html, '.eve-ava{');
+        $tplOpen = strpos($html, '<template id="eve-tour-ava">');
+        $this->assertNotFalse($style, 'ต้องมีสไตล์อวาตาร์');
+        $this->assertNotFalse($tplOpen, 'ต้องมี template อวาตาร์ของโหมดสอน');
+        $this->assertLessThan($tplOpen, $style, 'สไตล์อวาตาร์ต้องอยู่ก่อนและนอก template ของโหมดสอน');
+        $tplBody = substr($html, $tplOpen, strpos($html, '</template>', $tplOpen) - $tplOpen);
+        $this->assertStringNotContainsString('<style', $tplBody);
+    }
+
     public function test_strip_emoji_removes_pictographs_and_keeps_thai(): void
     {
         $this->assertSame('ได้เลยค่ะ เจอ 3 รายการ', EveAssistantController::stripEmoji('ได้เลยค่ะ 😊 เจอ 3 รายการ ✨🛍️'));

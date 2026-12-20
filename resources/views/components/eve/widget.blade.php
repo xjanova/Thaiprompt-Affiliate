@@ -22,8 +22,6 @@
 @endphp
 
 @if ($eveEnabled)
-{{-- 🎓 โหมดสอนการใช้งานแบบสปอตไลต์ (บทสอนชุดเดียวกับแอป) --}}
-<x-eve.tour />
 @once
 <style>
 .eve-w{position:fixed;right:18px;bottom:18px;z-index:99990;font-family:inherit}
@@ -254,6 +252,11 @@
         </div>
     </div>
 </div>
+
+{{-- 🎓 โหมดสอนการใช้งานแบบสปอตไลต์ (บทสอนชุดเดียวกับแอป)
+     ⚠️ ต้องอยู่ "หลัง" อวาตาร์ตัวแรกของวิดเจ็ตเสมอ: x-eve.avatar ใส่ <style> แบบ @once ไว้ที่ตัวแรกที่ถูก render
+     ถ้า x-eve.tour มาก่อน สไตล์อวาตาร์จะไปอยู่ใน <template> (เบราว์เซอร์ไม่ใช้) → ไอคอน Eve ใหญ่ผิดรูป ตาหาย (เจอบน prod 2026-12-20) --}}
+<x-eve.tour />
 
 @push('scripts')
 <script>
@@ -491,13 +494,15 @@ function eveWidget() {
         // ── 🎓 โหมดสอนการใช้งาน (สปอตไลต์) — บทสอนเขียนไว้ล่วงหน้า ไม่เรียก AI ─────────
         //    ตัวขับอยู่ที่ public/eve/eve-tour.js (window.EveTour) ข้อมูลจาก x-eve.tour
         init() {
+            this.$watch('speaking', () => this.syncTourSpeaking());
             // อ่านคำอธิบายแต่ละขั้นออกเสียงด้วย (ถ้าเปิดเสียงไว้) — ใช้พร็อกซี TTS ฟรีตัวเดิม ไม่ใช่ AI
             window.addEventListener('eve-tour:step', (e) => {
                 const d = e.detail || {};
                 if (d.sound === false) { this.stopSpeak(); return; }
-                if (d.title || d.body) this.speak(((d.title || '') + ' ' + (d.body || '')).trim());
+                if (d.title || d.body) this.speak(((d.title || '') + '\n' + (d.body || '')).trim());
             });
-            window.addEventListener('eve-tour:idle', (e) => { if (e.detail && e.detail.message && e.detail.sound !== false) this.speak(e.detail.message); });
+            // คำเตือนตอนไม่ทำตาม: ห้ามพูดทับคำอธิบายที่ยังอ่านไม่จบ (เจ้าของสั่ง: เสียงต้องไม่ขาดหาย)
+            window.addEventListener('eve-tour:idle', (e) => { if (e.detail && e.detail.message && e.detail.sound !== false && !this.speaking) this.speak(e.detail.message); });
             window.addEventListener('eve-tour:sound', (e) => { if (!(e.detail && e.detail.on)) this.stopSpeak(); });
             window.addEventListener('eve-tour:end', (e) => {
                 this.stopSpeak();
@@ -521,6 +526,9 @@ function eveWidget() {
                 .replace(/ +\n/g, '\n')
                 .trim();
         },
+
+        // บอกตัวขับโหมดสอนว่ากำลังพูดอยู่ไหม (ระหว่างพูดจะไม่เตือนทับ)
+        syncTourSpeaking() { if (window.EveTour) window.EveTour.speaking = !!this.speaking; },
 
         pageTourCount() { return (window.__EVE_TOURS__?.topics || []).length; },
 
@@ -682,7 +690,15 @@ function eveWidget() {
             const capped = [];
             for (const c of out.filter(Boolean)) {
                 if (c.length <= 170) { capped.push(c); continue; }
-                for (let i = 0; i < c.length; i += 170) capped.push(c.slice(i, i + 170));
+                // ตัดที่ช่องว่างใกล้ 170 ที่สุด (ภาษาไทยเว้นวรรคระหว่างวลี) — ตัดดิบกลางคำทำให้เสียงขาดเป็นท่อนๆ
+                let rest = c;
+                while (rest.length > 170) {
+                    let cut = rest.lastIndexOf(' ', 170);
+                    if (cut < 60) cut = 170;
+                    capped.push(rest.slice(0, cut).trim());
+                    rest = rest.slice(cut).trim();
+                }
+                if (rest) capped.push(rest);
             }
             return capped.filter(c => c.trim());
         },
