@@ -142,7 +142,6 @@
                         <div style="display:flex; flex-wrap:wrap; gap:6px; justify-content:center;">
                             <span class="tp-pill tp-pill-soft"><i class="fas fa-wallet"></i> กระเป๋าเงิน</span>
                             <span class="tp-pill tp-pill-soft"><i class="fas fa-qrcode"></i> พร้อมเพย์</span>
-                            <span class="tp-pill tp-pill-soft"><i class="fas fa-motorcycle"></i> เก็บเงินปลายทาง (ไรเดอร์)</span>
                         </div>
                     </div>
                 </aside>
