@@ -1447,7 +1447,9 @@ class FreshMarketService
         if ($action === 'ready' && $role === 'seller' && $order->delivery_type === 'rider' && ! $order->rider_job_id
             && in_array($order->order_status, FreshMarketOrder::ACTIONS['ready']['from']['seller'], true)) {
             [$size, $bonus] = RiderSenderBoostService::inputFrom($payload);
-            $this->wrapRiderError(fn () => app(RiderSenderBoostService::class)->prepareSource($order, $size, $bonus));
+            // ⚖️ (2026-12-20) ของหนัก → โบนัสต้องไม่ต่ำกว่าค่าของหนัก (น้ำหนักจากหน่วยขาย/ที่ร้านกรอก package_weight_kg)
+            $weight = RiderSenderBoostService::weightFrom($payload);
+            $this->wrapRiderError(fn () => app(RiderSenderBoostService::class)->prepareSource($order, $size, $bonus, $weight));
         }
 
         return match ($action) {

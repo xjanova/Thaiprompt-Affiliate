@@ -230,6 +230,8 @@ class RiderJob extends Model
         'pickup_code_locked_until',  // สแกนรับของที่ร้าน 2026-12-17
         'pickup_method',  // สแกนรับของที่ร้าน 2026-12-17
         'pickup_distance_m',  // สแกนรับของที่ร้าน 2026-12-17
+        'package_weight_kg',  // น้ำหนักของ 2026-12-20
+        'cargo',  // รายการของ + ป้ายของหนัก (ไรเดอร์เห็นก่อนรับงาน) 2026-12-20
     ];
 
     /**
@@ -300,6 +302,8 @@ class RiderJob extends Model
         'pickup_code_attempts' => 'integer',  // สแกนรับของที่ร้าน
         'pickup_code_locked_until' => 'datetime',  // สแกนรับของที่ร้าน
         'pickup_distance_m' => 'integer',  // สแกนรับของที่ร้าน
+        'package_weight_kg' => 'decimal:2',  // น้ำหนักของ 2026-12-20
+        'cargo' => 'array',  // รายการของ 2026-12-20
     ];
 
     /**
@@ -1296,6 +1300,9 @@ class RiderJob extends Model
             'package_size' => DeliveryFeeCalculator::normalizePackageSize($this->package_size),
             'package_size_text' => DeliveryFeeCalculator::packageSizeLabel($this->package_size),
             'bonus_raised' => $this->bonus_raised_at !== null,
+            // ของที่ต้องส่ง + น้ำหนัก (2026-12-20): รายการ (ชื่อ จำนวน รูป) + ป้ายของหนัก/ค่าของหนัก — ไรเดอร์เห็นก่อนกดรับ
+            // ใช้ snapshot ตอนสร้างงานเท่านั้น (รายการงานไม่ query สินค้าเพิ่ม) · งานเก่า = items ว่าง
+            'cargo' => app(\App\Services\Rider\RiderCargoService::class)->riderPayload($this),
             'distance_source' => $this->distance_source,
             'route_polyline' => $revealDropoff ? $this->route_polyline : null,
             'allowed_actions' => $this->allowedActionsFor($viewer),
@@ -1353,6 +1360,10 @@ class RiderJob extends Model
 
         return array_merge($summary, [
             'description' => $this->description,
+            // หน้ารายละเอียด: งานเก่าที่ไม่มี snapshot อ่านรายการของจากออเดอร์ต้นทางสด ๆ
+            'cargo' => $this->cargo === null
+                ? app(\App\Services\Rider\RiderCargoService::class)->riderPayload($this, true)
+                : $summary['cargo'],
             // สแกนรับของที่ร้าน (2026-12-17): required = ปุ่ม "รับของแล้ว" ใช้ไม่ได้ ต้องสแกน QR ของร้าน · method = รับของด้วยวิธีไหน
             'pickup_scan' => [
                 'required' => in_array($this->status, ['accepted', 'picking_up'], true) && $this->pickupScanRequired(),

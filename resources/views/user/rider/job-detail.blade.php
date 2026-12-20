@@ -221,6 +221,8 @@
                 <p class="nvm-desc nvm-rd-pre">{{ $jobData['items_summary'] ?: $jobData['description'] }}</p>
             </div>
         @endif
+        {{-- ของที่ต้องส่ง + รูป + น้ำหนัก (2026-12-20) --}}
+        @include('user.rider.partials.job-cargo', ['cargo' => $jobData['cargo'] ?? [], 'compact' => false])
     </section>
 
     {{-- ── ผลงาน: ส่งไม่สำเร็จ / ยกเลิก ─────────────────────────── --}}

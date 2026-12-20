@@ -1148,11 +1148,13 @@ class FreshMarketApiController extends Controller
             // ขนาดของ + โบนัสร้าน (2026-12-16): ใช้กับ ready / boost_rider
             'package_size' => 'nullable|in:small,medium,large',
             'rider_bonus' => 'nullable|numeric|min:0|max:100000',
+            'package_weight_kg' => 'nullable|numeric|min:0|max:500', // ⚖️ น้ำหนักของที่ร้านกรอก (2026-12-20)
         ], [
             'reason.required_if' => 'กรุณาระบุเหตุผลที่ยกเลิก',
             'package_size.in' => 'ขนาดของไม่ถูกต้อง',
             'rider_bonus.numeric' => 'โบนัสต้องเป็นตัวเลข',
             'rider_bonus.min' => 'โบนัสต้องไม่ติดลบ',
+            'package_weight_kg.*' => 'น้ำหนักต้องเป็นตัวเลข 0 – 500 กก.',
         ]);
 
         $order = FreshMarketOrder::where('id', $id)->where('seller_id', $seller->id)->first();
@@ -1166,6 +1168,7 @@ class FreshMarketApiController extends Controller
                 'reason' => $data['reason'] ?? '',
                 'package_size' => $data['package_size'] ?? null,
                 'rider_bonus' => $data['rider_bonus'] ?? null,
+                'package_weight_kg' => $data['package_weight_kg'] ?? null,
             ]);
 
             return $this->ok($updated->toApiArray('seller'), FreshMarketOrder::actionLabel($data['action']).'เรียบร้อยแล้ว');

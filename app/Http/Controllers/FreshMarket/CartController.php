@@ -208,8 +208,8 @@ class CartController extends Controller
         $paymentMethods = app(FreshMarketService::class)->availablePaymentMethods();
         $riderEnabled = (bool) $settings->rider_enabled;
         $pickupAvailable = $shop?->hasPickupLocation() ?? false;
-        $deliveryBaseRate = (float) Setting::get('rider.base_fee', 30);
-        $deliveryPerKm = (float) Setting::get('rider.per_km_fee', 10);
+        $deliveryBaseRate = (float) Setting::get('rider.base_fee', \App\Services\DeliveryFeeCalculator::DEFAULTS['rider.base_fee']);
+        $deliveryPerKm = (float) Setting::get('rider.per_km_fee', \App\Services\DeliveryFeeCalculator::DEFAULTS['rider.per_km_fee']);
         $walletBalance = 0.0;
 
         try {

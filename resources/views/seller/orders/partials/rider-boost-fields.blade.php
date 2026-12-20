@@ -8,6 +8,10 @@
  |   $inputClass / $labelClass → คลาสของธีม (ร้านค้า v4 = tp-input/sv4-label · ตลาดสดโนวา = nvm-input)
  |
  | โบนัส = ยอดรวมที่ต้องการ (ไม่ใช่ยอดที่บวกเพิ่ม) · ลดต่ำกว่าเดิมไม่ได้ · หักจากรายได้ร้านตอนแบ่งเงิน
+ |
+ | ⚖️ น้ำหนักของ (2026-12-20): $boost['weight'] = RiderCargoService::shopQuote() + enforced
+ |   ตอนเรียกไรเดอร์ (ยังไม่มีงาน) ร้านกรอก/ยืนยันน้ำหนักได้ (package_weight_kg) · ของหนักต้องตั้งโบนัส ≥ ค่าของหนัก
+ |   ตัวเลขบนหน้าเป็นตัวอย่าง — server ตรวจซ้ำตอนกดเรียก (HEAVY_SURCHARGE_REQUIRED)
  --}}
 @php
     $compact = $compact ?? false;
@@ -17,6 +21,8 @@
     $current = (float) ($boost['current_bonus'] ?? 0);
     $max = (float) ($boost['max_bonus'] ?? $current);
     $canBoost = (bool) ($boost['can_boost'] ?? false);
+    $weight = is_array($boost['weight'] ?? null) ? $boost['weight'] : null;
+    $weightInput = $weight !== null && empty($boost['job_open']);
 @endphp
 
 <div x-data="{
@@ -25,11 +31,36 @@
         min: @js($current),
         max: @js($max),
         hints: @js($hints),
+        w: @js($weight),
+        kg: @js($weight['entered_weight_kg'] ?? null),
+        canBoost: @js($canBoost),
         pickSize() {
             const hint = Math.min(this.hints[this.size] ?? 0, this.max);
             if (hint > this.bonus) this.bonus = hint;
         },
+        {{-- น้ำหนักที่ใช้คิด = max(จากสินค้า, ที่กรอก) — สูตรเดียวกับ DeliveryFeeCalculator::weightRule --}}
+        weightKg() {
+            if (!this.w) return 0;
+            return Math.max(Number(this.w.computed_weight_kg) || 0, Number(this.kg) || 0);
+        },
+        required() {
+            if (!this.w) return 0;
+            const extra = Math.ceil(Math.round(Math.max(0, this.weightKg() - Number(this.w.free_kg)) * 1000) / 1000);
+            const fee = extra * Number(this.w.per_kg);
+            return fee > 0 ? Math.max(fee, Number(this.w.min_bonus) || 10) : 0;
+        },
+        overweight() {
+            return !!this.w && Number(this.w.max_kg) > 0 && this.weightKg() > Number(this.w.max_kg);
+        },
+        minBonus() {
+            return this.canBoost ? Math.max(this.min, this.required()) : this.min;
+        },
+        syncHeavy() {
+            const need = this.required();
+            if (this.canBoost && need > this.bonus) this.bonus = need;
+        },
      }"
+     x-init="syncHeavy()"
      class="flex flex-col gap-2 {{ $compact ? 'text-xs' : 'text-sm' }}" style="margin-bottom:8px;">
     <label class="flex flex-col gap-1">
         <span class="{{ $labelClass }}" style="margin:0;">📦 ขนาดของ</span>
@@ -42,23 +73,55 @@
         </select>
     </label>
 
+    @if($weight !== null)
+        {{-- ⚖️ น้ำหนักของ + ค่าของหนัก --}}
+        <div class="flex flex-col gap-1">
+            @if($weightInput)
+                <label class="flex flex-col gap-1">
+                    <span class="{{ $labelClass }}" style="margin:0;">⚖️ น้ำหนักรวมโดยประมาณ (กก.)</span>
+                    <input type="number" name="package_weight_kg" x-model.number="kg" @input="syncHeavy()" min="0" max="{{ (int) ($weight['max_input_kg'] ?? 500) }}" step="0.1"
+                           inputmode="decimal" placeholder="{{ (float) $weight['computed_weight_kg'] > 0 ? number_format((float) $weight['computed_weight_kg'], 2) : 'เช่น 2.5' }}"
+                           class="{{ $inputClass }} tp-num">
+                </label>
+            @endif
+            <div class="leading-relaxed text-gray-500 dark:text-gray-400" style="font-size:11.5px;">
+                น้ำหนักจากสินค้า {{ number_format((float) $weight['computed_weight_kg'], 2) }} กก.
+                @if(($weight['missing_weight_count'] ?? 0) > 0)
+                    · ไม่ทราบน้ำหนัก {{ (int) $weight['missing_weight_count'] }} รายการ — กรุณากรอกน้ำหนักรวมเอง
+                @endif
+                · เกิน {{ rtrim(rtrim(number_format((float) $weight['free_kg'], 2), '0'), '.') }} กก. คิดค่าของหนักกิโลละ ฿{{ number_format((float) $weight['per_kg'], 0) }} (ไรเดอร์ได้เต็ม)
+            </div>
+            <div x-show="required() > 0 || overweight()" x-cloak
+                 class="rounded-lg border px-3 py-2 font-semibold"
+                 :class="overweight() ? 'border-red-300 bg-red-50 text-red-700 dark:border-red-700 dark:bg-red-900/30 dark:text-red-300' : 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-300'"
+                 style="font-size:12px;">
+                <span x-show="overweight()">⚠️ ของหนัก <span class="tp-num" x-text="weightKg().toFixed(1)"></span> กก. เกินที่ไรเดอร์มอเตอร์ไซค์รับได้ ({{ rtrim(rtrim(number_format((float) $weight['max_kg'], 2), '0'), '.') }} กก.) — ควรแยกส่งหลายรอบ ไรเดอร์อาจไม่รับงาน</span>
+                <span x-show="!overweight()">⚖️ ของหนัก <span class="tp-num" x-text="weightKg().toFixed(1)"></span> กก.</span>
+                <span x-show="required() > 0">
+                    · ต้องให้โบนัสไรเดอร์อย่างน้อย <span class="tp-num" x-text="'฿' + required()"></span>
+                    @if(! $canBoost) (ออเดอร์นี้ระบบหักเงินร้านไม่ได้ — กรุณาตกลงค่าของหนักกับไรเดอร์เอง) @endif
+                </span>
+            </div>
+        </div>
+    @endif
+
     @if($canBoost)
         <label class="flex flex-col gap-1">
             <span class="{{ $labelClass }}" style="margin:0;">💰 โบนัสให้ไรเดอร์ (บาท)</span>
-            <input type="number" name="rider_bonus" x-model.number="bonus" :min="min" :max="max" step="1"
+            <input type="number" name="rider_bonus" x-model.number="bonus" :min="minBonus()" :max="Math.max(max, required())" step="1"
                    inputmode="numeric" class="{{ $inputClass }} tp-num">
         </label>
         {{-- ปุ่มลัดโบนัส (2026-12-19 เจ้าของ: เงินที่ตั้งเริ่มที่ ฿10) — ไม่ต่ำกว่าโบนัสเดิม ไม่เกินเพดาน --}}
         <div class="flex flex-wrap gap-1.5">
             @foreach([10, 20, 30, 50, 100] as $chip)
-                <button type="button" x-show="{{ $chip }} >= min && {{ $chip }} <= max"
+                <button type="button" x-show="{{ $chip }} >= minBonus() && {{ $chip }} <= Math.max(max, required())"
                         @click="bonus = {{ $chip }}"
                         class="rounded-full border px-2.5 py-1 text-xs font-semibold transition"
                         :class="bonus === {{ $chip }} ? 'border-amber-500 bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300' : 'border-gray-200 dark:border-gray-700'">
                     ฿{{ $chip }}
                 </button>
             @endforeach
-            <button type="button" x-show="bonus > 0 && min === 0" @click="bonus = 0"
+            <button type="button" x-show="bonus > 0 && minBonus() === 0" @click="bonus = 0"
                     class="rounded-full border border-gray-200 px-2.5 py-1 text-xs dark:border-gray-700">ไม่ให้โบนัส</button>
         </div>
         <div class="leading-relaxed" style="color:var(--ink2); font-size:11.5px;">

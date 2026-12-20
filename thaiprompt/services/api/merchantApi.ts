@@ -221,6 +221,37 @@ export interface RiderBoostOptions {
   job_open: boolean;
   bonus_raise_count: number;
   sizes: Array<{ value: RiderPackageSize | string; label: string; suggested_bonus: number }>;
+  /** ⚖️ น้ำหนักของ + ค่าของหนัก (2026-12-20 · server รุ่นเก่าไม่ส่งมา) */
+  weight?: RiderWeightQuote | null;
+}
+
+/**
+ * น้ำหนักของ + กติกาค่าของหนัก (RiderCargoService::shopQuote)
+ * แอปใช้ free_kg/per_kg/min_bonus คำนวณตัวอย่างตอนร้านแก้น้ำหนัก — server ตรวจซ้ำตอนเรียกไรเดอร์ (HEAVY_SURCHARGE_REQUIRED)
+ */
+export interface RiderWeightQuote {
+  item_count: number;
+  /** น้ำหนักรวมจากข้อมูลสินค้า (กก.) */
+  computed_weight_kg: number;
+  /** สินค้าทุกชิ้นมีน้ำหนัก */
+  weight_known: boolean;
+  /** จำนวนสินค้าที่ไม่ทราบน้ำหนัก (ให้ร้านกรอกน้ำหนักรวมเอง) */
+  missing_weight_count: number;
+  /** น้ำหนักที่ร้านกรอกไว้แล้ว */
+  entered_weight_kg: number | null;
+  weight_kg: number | null;
+  free_kg: number;
+  per_kg: number;
+  max_kg: number;
+  min_bonus: number;
+  surcharge: number;
+  required_bonus: number;
+  is_heavy: boolean;
+  is_overweight: boolean;
+  /** บังคับค่าของหนัก (ออเดอร์เงินพัก) — false = เตือนอย่างเดียว */
+  enforced: boolean;
+  warning: string | null;
+  max_input_kg: number;
 }
 
 export interface SellerOrderActionBody {
@@ -238,6 +269,8 @@ export interface SellerOrderActionBody {
   package_size?: string;
   /** request_rider / boost_rider — โบนัสรวมที่ต้องการ (บาท · ลดจากเดิมไม่ได้) */
   rider_bonus?: number;
+  /** request_rider (2026-12-20) — น้ำหนักรวมที่ร้านกรอก (กก.) · ของหนักต้องตั้งโบนัส ≥ ค่าของหนัก */
+  package_weight_kg?: number;
   /** request_rider (2026-12-19) — nearby = ยิงหาไรเดอร์ว่างใกล้ร้านทุกคน · rider = ให้สิทธิ์ pick_rider_id รับก่อน */
   rider_pick?: 'nearby' | 'rider';
   pick_rider_id?: number;

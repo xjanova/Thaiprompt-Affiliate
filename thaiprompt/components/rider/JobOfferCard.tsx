@@ -28,6 +28,7 @@ import {
 } from './riderHelpers';
 import { IconTile, MapTag, NavyCard, jobTypeIcon } from './RiderVisuals';
 import { RouteSketch, hasDrawableRoute } from './RouteSketch';
+import { JobCargoList, hasCargo } from './JobCargoList';
 
 export interface JobOfferCardProps {
   job: RiderJobSummary;
@@ -184,7 +185,7 @@ export const JobOfferCard: React.FC<JobOfferCardProps> = ({ job, accepting, disa
       padding={0}
       radius={radii.xl}
       gradientBorder={highlight}
-      accessibilityLabel={`${locked ? 'ลูกค้าล็อกเรียกคุณ ' : ''}งาน ${job.title}${isBigPackage(job.package_size) ? ` ${job.package_size_text || 'ของชิ้นใหญ่'}` : ''} ได้รับ ${total} บาท`}
+      accessibilityLabel={`${locked ? 'ลูกค้าล็อกเรียกคุณ ' : ''}งาน ${job.title}${isBigPackage(job.package_size) ? ` ${job.package_size_text || 'ของชิ้นใหญ่'}` : ''}${job.cargo?.is_heavy && job.cargo.weight_kg ? ` ของหนัก ${job.cargo.weight_kg} กิโลกรัม` : ''} ได้รับ ${total} บาท`}
       accessibilityHint="แตะเพื่อดูรายละเอียดงาน"
     >
       {hasRoute && (
@@ -226,7 +227,14 @@ export const JobOfferCard: React.FC<JobOfferCardProps> = ({ job, accepting, disa
           )}
         </View>
 
-        {!!job.items_summary && (
+        {/* ของที่ต้องส่ง + รูป + ป้ายของหนัก (2026-12-20) — เห็นก่อนกดรับ */}
+        {hasCargo(job.cargo) ? (
+          <View style={[styles.itemsRow, { borderTopColor: colors.divider }]}>
+            <View style={styles.flex}>
+              <JobCargoList cargo={job.cargo} compact />
+            </View>
+          </View>
+        ) : !!job.items_summary && (
           <View style={[styles.itemsRow, { borderTopColor: colors.divider }]}>
             <Icon name="receipt" size={16} color={colors.textMuted} />
             <Text style={[typography.bodySm, styles.flex, { color: colors.text }]} numberOfLines={2}>

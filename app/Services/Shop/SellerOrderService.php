@@ -367,9 +367,11 @@ class SellerOrderService
                 $size,
                 $bonus,
                 fn () => $this->dispatch->createJobForSource($order, 'shop_delivery', self::riderPickOptions($data, $sellerId)),
+                RiderSenderBoostService::weightFrom($data), // ⚖️ น้ำหนักที่ร้านกรอก → บังคับค่าของหนัก (2026-12-20)
             );
         } catch (RiderJobException $e) {
-            throw ShopException::make(ShopException::ACTION_NOT_ALLOWED, $e->getMessage(), 422, ['rider_code' => $e->errorCode]);
+            // context (เช่น required_bonus ของค่าของหนัก) ส่งกลับให้แอปเติมโบนัสขั้นต่ำได้
+            throw ShopException::make(ShopException::ACTION_NOT_ALLOWED, $e->getMessage(), 422, ['rider_code' => $e->errorCode] + $e->context);
         }
 
         return DB::transaction(function () use ($order, $sellerId, $job, $data) {

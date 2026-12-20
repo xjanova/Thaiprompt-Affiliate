@@ -675,13 +675,15 @@ export const fmSellerOrderAction = async (
   orderId: number,
   action: FmSellerAction,
   reason?: string,
-  rider?: { package_size?: string; rider_bonus?: number }
+  rider?: { package_size?: string; rider_bonus?: number; package_weight_kg?: number }
 ): Promise<ApiResult<FmSellerOrder>> => {
   const body: Record<string, unknown> = { action };
   if (action === 'cancel') body.reason = (reason || '').trim();
   if ((action === 'ready' || action === 'boost_rider') && rider) {
     if (rider.package_size) body.package_size = rider.package_size;
     if (typeof rider.rider_bonus === 'number') body.rider_bonus = rider.rider_bonus;
+    // ⚖️ น้ำหนักที่ร้านกรอก (2026-12-20) — เฉพาะตอนพร้อมส่ง
+    if (action === 'ready' && typeof rider.package_weight_kg === 'number') body.package_weight_kg = rider.package_weight_kg;
   }
   const result = await withSellerMessage(apiPost<any>(`/fresh-market/seller/orders/${orderId}/action`, body));
   return result.success ? { ...result, data: normalizeOrder(result.data) } : result;

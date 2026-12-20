@@ -19,6 +19,7 @@ import { Field, FormSheet } from '@/components/shop';
 import type { RiderBoostOptions } from '@/services/api/merchantApi';
 import { useTheme, spacing, typography } from '@/theme';
 import { RiderPickerSection, type RiderPickValue } from './RiderPickerSection';
+import { RiderWeightSection, heavyRequiredBonus, parseKg } from './RiderWeightSection';
 
 export interface RiderBoostChoice {
   package_size: string;
@@ -27,6 +28,8 @@ export interface RiderBoostChoice {
   /** (2026-12-19) วิธีเรียก — ส่งเฉพาะร้านค้าที่ส่ง orderId มา (ตลาดสดยังเรียกแบบเดิม) */
   rider_pick?: 'nearby' | 'rider';
   pick_rider_id?: number;
+  /** (2026-12-20) น้ำหนักรวมที่ร้านกรอก (กก.) — ส่งเฉพาะ mode request · ของหนักต้องตั้งโบนัส ≥ ค่าของหนัก */
+  package_weight_kg?: number;
 }
 
 /** โบนัสที่ให้ต้องเริ่มที่ ฿10 (เจ้าของ 2026-12-19: เงินที่ตั้งเริ่มที่ 10 บาท) — 0 = ไม่ให้ */
@@ -74,6 +77,8 @@ export const RiderBoostSheet: React.FC<RiderBoostSheetProps> = ({
   const [bonusText, setBonusText] = useState('');
   const [pick, setPick] = useState<RiderPickValue>({ rider_pick: 'nearby' });
   const [pickReady, setPickReady] = useState(true);
+  const [weightText, setWeightText] = useState('');
+  const weight = options?.weight ?? null;
   const showPicker = mode === 'request' && !!orderId;
 
   // เปิดแผ่นใหม่ทุกครั้ง = เริ่มจากค่าปัจจุบันของ server (ไม่ค้างค่าที่พิมพ์ไว้รอบก่อน)
@@ -81,25 +86,38 @@ export const RiderBoostSheet: React.FC<RiderBoostSheetProps> = ({
     if (!visible) return;
     setSize(String(options?.package_size || 'small'));
     setBonusText(current > 0 ? String(current) : '');
-  }, [visible, options?.package_size, current]);
+    setWeightText(options?.weight?.entered_weight_kg ? String(options.weight.entered_weight_kg) : '');
+  }, [visible, options?.package_size, current, options?.weight?.entered_weight_kg]);
 
   const sizes = options?.sizes ?? [];
   const bonus = toAmount(bonusText) ?? 0;
+  // ⚖️ ค่าของหนัก (2026-12-20): บังคับเมื่อออเดอร์หักเงินร้านได้ (canBoost) — server ตรวจซ้ำ
+  const enteredKg = mode === 'request' ? parseKg(weightText) : null;
+  const heavyRequired = canBoost ? Math.round(heavyRequiredBonus(weight, enteredKg)) : 0;
+  const minBonus = Math.max(current, heavyRequired);
+  const maxBonus = Math.max(max, heavyRequired);
+
+  // น้ำหนักเพิ่มจนต้องจ่ายค่าของหนัก → เติมโบนัสขั้นต่ำให้เลย (ร้านเพิ่มเองต่อได้)
+  useEffect(() => {
+    if (!visible || heavyRequired <= 0) return;
+    setBonusText((prev) => ((toAmount(prev) ?? 0) < heavyRequired ? String(heavyRequired) : prev));
+  }, [visible, heavyRequired]);
 
   const pickSize = (value: string) => {
     setSize(value);
     const hint = sizes.find((s) => s.value === value)?.suggested_bonus ?? 0;
-    const suggested = Math.min(Math.round(hint), max);
+    const suggested = Math.min(Math.round(hint), maxBonus);
     if (canBoost && suggested > bonus) setBonusText(String(suggested));
   };
 
   const error = useMemo(() => {
     if (!canBoost) return null;
     if (bonus < current) return `ลดโบนัสให้ต่ำกว่าเดิม (${formatBaht(current)}) ไม่ได้`;
+    if (heavyRequired > 0 && bonus < heavyRequired) return `ของหนักต้องให้โบนัสอย่างน้อย ${formatBaht(heavyRequired)}`;
     if (bonus !== current && bonus > 0 && bonus < MIN_BONUS) return `ให้โบนัสเริ่มที่ ${formatBaht(MIN_BONUS)} (ใส่ 0 ถ้าไม่ให้)`;
-    if (bonus > max) return `ตั้งได้สูงสุด ${formatBaht(max)}`;
+    if (bonus > maxBonus) return `ตั้งได้สูงสุด ${formatBaht(maxBonus)}`;
     return null;
-  }, [bonus, canBoost, current, max]);
+  }, [bonus, canBoost, current, maxBonus, heavyRequired]);
 
   const sizeChanged = size !== String(options?.package_size || 'small');
   const nothingChanged = mode === 'boost' && !sizeChanged && bonus === current;
@@ -108,6 +126,7 @@ export const RiderBoostSheet: React.FC<RiderBoostSheetProps> = ({
     onSubmit({
       package_size: size,
       ...(canBoost ? { rider_bonus: bonus } : {}),
+      ...(mode === 'request' && enteredKg !== null ? { package_weight_kg: enteredKg } : {}),
       ...(showPicker ? pick : {}),
     });
 
@@ -141,6 +160,10 @@ export const RiderBoostSheet: React.FC<RiderBoostSheetProps> = ({
         ))}
       </View>
 
+      {!!weight && (
+        <RiderWeightSection weight={weight} editable={mode === 'request'} weightText={weightText} onChangeWeight={setWeightText} />
+      )}
+
       {canBoost ? (
         <Field
           label="โบนัสให้ไรเดอร์ (บาท)"
@@ -149,7 +172,7 @@ export const RiderBoostSheet: React.FC<RiderBoostSheetProps> = ({
           keyboardType="number-pad"
           placeholder="0"
           error={error}
-          hint={`เริ่มที่ ${formatBaht(MIN_BONUS)} · สูงสุด ${formatBaht(max)} · หักจากรายได้ร้านตอนแบ่งเงิน${current > 0 ? ` · ตอนนี้ ${formatBaht(current)}` : ''}`}
+          hint={`เริ่มที่ ${formatBaht(Math.max(MIN_BONUS, minBonus))} · สูงสุด ${formatBaht(maxBonus)} · หักจากรายได้ร้านตอนแบ่งเงิน${current > 0 ? ` · ตอนนี้ ${formatBaht(current)}` : ''}`}
         />
       ) : (
         !!options?.boost_reason && (
@@ -159,7 +182,7 @@ export const RiderBoostSheet: React.FC<RiderBoostSheetProps> = ({
 
       {canBoost && (
         <View style={styles.chipWrap}>
-          {BONUS_CHIPS.filter((c) => c >= current && c <= max).map((c) => (
+          {BONUS_CHIPS.filter((c) => c >= minBonus && c <= maxBonus).map((c) => (
             <Chip key={c} label={formatBaht(c)} size="sm" selected={bonus === c} onPress={() => setBonusText(String(c))} />
           ))}
         </View>

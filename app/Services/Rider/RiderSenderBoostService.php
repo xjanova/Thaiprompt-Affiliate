@@ -40,20 +40,23 @@ class RiderSenderBoostService
     // =====================================================
 
     /**
-     * บันทึกขนาดของ + โบนัสที่ร้านเลือกลงออเดอร์ ก่อน RiderDispatchService::createJobForSource
+     * บันทึกขนาดของ + โบนัส + น้ำหนักที่ร้านเลือกลงออเดอร์ ก่อน RiderDispatchService::createJobForSource
+     *
+     * ของหนัก (2026-12-20): น้ำหนัก = max(จากสินค้า, ที่ร้านกรอก) เกิน rider.weight_free_kg
+     *   → โบนัสรวมต้องไม่ต่ำกว่าค่าของหนัก (required_bonus) — ไรเดอร์ได้เต็ม หักจากรายได้ร้านตอนแบ่งเงิน
+     *   - ร้านส่งโบนัสมาต่ำกว่า = ปฏิเสธ (HEAVY_SURCHARGE_REQUIRED) ให้หน้าจอเตือน
+     *   - ไม่ส่งโบนัสมาเลย (ช่องทางเก่า) = ตั้งค่าของหนักให้อัตโนมัติ (ไรเดอร์ต้องได้ค่าของหนักเสมอ)
+     *   - ออเดอร์ที่ไม่ใช่เงินพัก (หักเงินร้านไม่ได้) = เตือนอย่างเดียว ไม่บังคับ
      *
      * @param  string|null  $size  null = ไม่เปลี่ยน
      * @param  float|null  $bonus  โบนัสรวมที่ต้องการ (บาท) · null = ไม่เปลี่ยน
+     * @param  float|null  $weightKg  น้ำหนักรวมที่ร้านกรอก/ยืนยัน (กก.) · null = ใช้น้ำหนักจากสินค้า/ที่กรอกไว้เดิม
      *
      * @throws RiderJobException
      */
-    public function prepareSource(Order|FreshMarketOrder $source, ?string $size, ?float $bonus): void
+    public function prepareSource(Order|FreshMarketOrder $source, ?string $size, ?float $bonus, ?float $weightKg = null): void
     {
-        if ($size === null && $bonus === null) {
-            return;
-        }
-
-        DB::transaction(function () use ($source, $size, $bonus) {
+        DB::transaction(function () use ($source, $size, $bonus, $weightKg) {
             /** @var Order|FreshMarketOrder $locked */
             $locked = $source->newQuery()->whereKey($source->getKey())->lockForUpdate()->firstOrFail();
 
@@ -61,12 +64,44 @@ class RiderSenderBoostService
                 $locked->rider_package_size = DeliveryFeeCalculator::normalizePackageSize($size);
             }
 
+            if ($weightKg !== null) {
+                if ($weightKg < 0 || $weightKg > RiderCargoService::MAX_INPUT_KG) {
+                    throw RiderJobException::boostNotAllowed('น้ำหนักต้องอยู่ระหว่าง 0 – '.RiderCargoService::MAX_INPUT_KG.' กก.', 422);
+                }
+                $locked->rider_package_weight_kg = $weightKg > 0 ? round($weightKg, 2) : null;
+            }
+
+            // ค่าของหนักที่ร้านต้องจ่ายให้ไรเดอร์ (บังคับเฉพาะออเดอร์เงินพักที่หักเงินร้านได้)
+            $required = 0.0;
+            if ($this->canBoostSource($locked)) {
+                $rule = $this->fees->weightRule($this->cargo()->resolveWeight($locked));
+                $required = (float) $rule['required_bonus'];
+
+                if ($required > 0) {
+                    $current = round(max(0.0, (float) $locked->rider_bonus_amount), 2);
+
+                    if ($bonus === null) {
+                        $bonus = $current >= $required ? null : $required;
+                    } elseif (round($bonus, 2) < $required) {
+                        throw RiderJobException::heavySurchargeRequired($rule);
+                    }
+
+                    // รายได้ร้านจากออเดอร์นี้ไม่พอจ่ายค่าของหนัก → บอกชัด ๆ (ไม่ใช่ "โบนัสเกินเพดาน" ทั่วไป)
+                    $max = $this->maxBonusFor($locked, $current, $required);
+                    if ($max < $required) {
+                        throw RiderJobException::heavySurchargeRequired($rule, $max);
+                    }
+                }
+            }
+
             if ($bonus !== null) {
-                $target = $this->resolveTargetBonus($locked, $bonus);
+                $target = $this->resolveTargetBonus($locked, $bonus, null, $required);
                 $locked->rider_bonus_amount = $target;
             }
 
-            $locked->save();
+            if ($locked->isDirty()) {
+                $locked->save();
+            }
 
             $source->setRawAttributes($locked->getAttributes(), true);
         });
@@ -83,25 +118,37 @@ class RiderSenderBoostService
      *
      * @throws RiderJobException
      */
-    public function prepareThen(Order|FreshMarketOrder $source, ?string $size, ?float $bonus, callable $createJob): mixed
+    public function prepareThen(Order|FreshMarketOrder $source, ?string $size, ?float $bonus, callable $createJob, ?float $weightKg = null): mixed
     {
         $before = [
-            'rider_package_size' => $source->rider_package_size,
-            'rider_bonus_amount' => $source->rider_bonus_amount,
+            'rider_package_size' => $source->getRawOriginal('rider_package_size'),
+            'rider_bonus_amount' => $source->getRawOriginal('rider_bonus_amount'),
+            'rider_package_weight_kg' => $source->getRawOriginal('rider_package_weight_kg'),
         ];
 
-        $this->prepareSource($source, $size, $bonus);
+        $this->prepareSource($source, $size, $bonus, $weightKg);
 
         try {
             return $createJob();
         } catch (\Throwable $e) {
-            if ($size !== null || $bonus !== null) {
-                $source->newQuery()->whereKey($source->getKey())->update($before);
-                $source->forceFill($before)->syncOriginal();
-            }
+            // ค่าของหนักอาจถูกตั้งให้อัตโนมัติแม้ร้านไม่ได้ส่งโบนัส → คืนค่าเดิมทุกครั้งที่สร้างงานไม่สำเร็จ
+            $source->newQuery()->whereKey($source->getKey())->update($before);
+            $source->forceFill($before)->syncOriginal();
 
             throw $e;
         }
+    }
+
+    /**
+     * อ่านน้ำหนักที่ร้านกรอกจากคำขอ (package_weight_kg) — ว่าง/ไม่ใช่ตัวเลข = null (ใช้น้ำหนักจากสินค้า)
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public static function weightFrom(array $data): ?float
+    {
+        $value = $data['package_weight_kg'] ?? null;
+
+        return is_numeric($value) ? round((float) $value, 2) : null;
     }
 
     // =====================================================
@@ -273,7 +320,7 @@ class RiderSenderBoostService
      *
      * job_open = มีงานรอไรเดอร์อยู่ (แอปแสดงปุ่ม "เพิ่มโบนัส") · false + ไม่มีงาน = เลือกขนาด/โบนัสตอนเรียกไรเดอร์
      *
-     * @return array{package_size: string, package_size_text: string, current_bonus: float, max_bonus: float, can_boost: bool, boost_reason: ?string, job_open: bool, sizes: array<int, array{value: string, label: string, suggested_bonus: float}>, bonus_raise_count: int}
+     * @return array{package_size: string, package_size_text: string, current_bonus: float, max_bonus: float, can_boost: bool, boost_reason: ?string, job_open: bool, sizes: array<int, array{value: string, label: string, suggested_bonus: float}>, bonus_raise_count: int, weight: array<string, mixed>}
      */
     public function optionsFor(Order|FreshMarketOrder $source, ?RiderJob $job = null): array
     {
@@ -287,7 +334,12 @@ class RiderSenderBoostService
             $reason = 'มีไรเดอร์รับงานแล้ว';
         }
 
-        $max = $reason === null ? $this->maxBonusFor($source, $current) : $current;
+        // น้ำหนักของ + ค่าของหนักที่ต้องจ่าย (2026-12-20) — หน้าจอร้านเตือน + เติมโบนัสขั้นต่ำให้
+        $weight = $this->cargo()->shopQuote($source);
+        // บังคับค่าของหนักเฉพาะออเดอร์ที่หักเงินร้านได้ (เงินพัก) — ที่เหลือเตือนอย่างเดียว
+        $weight['enforced'] = $this->canBoostSource($source) && (float) $weight['required_bonus'] > 0;
+
+        $max = $reason === null ? $this->maxBonusFor($source, $current, (float) $weight['required_bonus']) : $current;
 
         $sizes = [];
         foreach (DeliveryFeeCalculator::PACKAGE_SIZES as $value => $label) {
@@ -304,6 +356,7 @@ class RiderSenderBoostService
             'job_open' => $job !== null && $job->isOpen(),
             'sizes' => $sizes,
             'bonus_raise_count' => (int) ($job?->bonus_raise_count ?? 0),
+            'weight' => $weight,
         ];
     }
 
@@ -341,11 +394,13 @@ class RiderSenderBoostService
 
     /**
      * โบนัสรวมสูงสุดที่ตั้งได้ = min(เพดานต่อออเดอร์, รายได้สุทธิร้าน − ต้นทุนไรเดอร์อื่นที่ร้านออก) · ไม่ต่ำกว่าโบนัสปัจจุบัน
+     *
+     * @param  float  $required  ค่าของหนักที่ต้องจ่าย (2026-12-20) — เพดานต่อออเดอร์ขยายให้ถึงยอดนี้ (ยังไม่เกินรายได้ร้าน)
      */
-    public function maxBonusFor(Order|FreshMarketOrder $source, float $current = 0.0): float
+    public function maxBonusFor(Order|FreshMarketOrder $source, float $current = 0.0, float $required = 0.0): float
     {
         $budget = $this->shopBudget($source);
-        $max = floor(min($this->fees->maxOrderBonus(), $budget));
+        $max = floor(min(max($this->fees->maxOrderBonus(), $required), $budget));
 
         return round(max($current, $max), 2);
     }
@@ -387,7 +442,7 @@ class RiderSenderBoostService
      *
      * @throws RiderJobException
      */
-    private function resolveTargetBonus(Order|FreshMarketOrder $source, float $bonus, ?float $current = null): float
+    private function resolveTargetBonus(Order|FreshMarketOrder $source, float $bonus, ?float $current = null, float $required = 0.0): float
     {
         $current ??= round(max(0.0, (float) $source->rider_bonus_amount), 2);
         $target = round($bonus, 2);
@@ -414,12 +469,17 @@ class RiderSenderBoostService
             throw RiderJobException::boostNotAllowed('ออเดอร์นี้ไม่ได้ส่งด้วยไรเดอร์แบบชำระล่วงหน้า จึงเพิ่มโบนัสไม่ได้', 422);
         }
 
-        $max = $this->maxBonusFor($source, $current);
+        $max = $this->maxBonusFor($source, $current, $required);
         if ($target > $max) {
             throw RiderJobException::bonusOverLimit($max);
         }
 
         return $target;
+    }
+
+    private function cargo(): RiderCargoService
+    {
+        return app(RiderCargoService::class);
     }
 
     private function packageSizeOf(RiderJob $job): string

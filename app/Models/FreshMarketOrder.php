@@ -190,6 +190,7 @@ class FreshMarketOrder extends Model implements RiderDeliverable
         'rider_bonus_amount',  // ไรเดอร์รอบ 2
         'delivery_subsidy_amount',  // ไรเดอร์รอบ 2
         'rider_package_size',  // ขนาดของ + โบนัสร้าน 2026-12-16
+        'rider_package_weight_kg',  // น้ำหนักของที่ร้านกรอกตอนเรียกไรเดอร์ 2026-12-20
         'settlement_deferred',  // ไรเดอร์รอบ 2
         'order_number',
         'buyer_id',
@@ -243,6 +244,7 @@ class FreshMarketOrder extends Model implements RiderDeliverable
 
     protected $casts = [
         'rider_bonus_amount' => 'decimal:2',  // ไรเดอร์รอบ 2
+        'rider_package_weight_kg' => 'decimal:2',  // น้ำหนักของ 2026-12-20
         'delivery_subsidy_amount' => 'decimal:2',  // ไรเดอร์รอบ 2
         'settlement_deferred' => 'boolean',  // ไรเดอร์รอบ 2
         'unit_price' => 'decimal:2',
