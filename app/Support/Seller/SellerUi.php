@@ -54,6 +54,23 @@ final class SellerUi
     }
 
     /**
+     * โทนชิปสถานะออเดอร์สำหรับธีมโนวา (คลาส nvm-chip--{tone}) — คู่กับ orderStatusColor() ของธีม V4
+     *
+     * @return string ok|warn|bad|info|gold|muted
+     */
+    public static function orderTone(?string $status): string
+    {
+        return match ($status) {
+            'pending' => 'warn',
+            'paid', 'processing' => 'info',
+            'shipped' => 'gold',
+            'delivered', 'completed' => 'ok',
+            'cancelled', 'refunded' => 'bad',
+            default => 'muted',
+        };
+    }
+
+    /**
      * ป้ายสถานะของรายการสินค้าในออเดอร์ (order_items.status)
      */
     public static function itemStatusLabel(?string $status): string

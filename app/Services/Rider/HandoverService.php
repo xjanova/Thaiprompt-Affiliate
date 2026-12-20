@@ -892,6 +892,9 @@ class HandoverService
         $handover = $job->handover()->first();
         $riderHoldsItem = $handover ? ! $this->itemLeftWithBuyer($job, $handover) : true;
         $riderUserId = $this->riderUserIdFor($job);
+        // งานล้มหลังรับของ → ระบบจ่ายค่าวิ่งครึ่งหนึ่งเอง (2026-12-19 ข้อ 9) · ข้อความต้องตรงกับที่จ่ายจริง
+        $halfNotice = RiderEarningService::failedHalfFeeNotice($job);
+        $riderPayText = $halfNotice ?? 'ทีมงานจะติดต่อเรื่องค่าวิ่ง';
 
         if ($riderUserId) {
             $this->notifier->notifyUsers(
@@ -899,8 +902,8 @@ class HandoverService
                 'handover_resolved',
                 'ออเดอร์ถูกยกเลิก',
                 $riderHoldsItem
-                    ? "ออเดอร์ของงาน #{$job->job_number} ถูกยกเลิกและคืนเงินผู้ซื้อแล้ว กรุณานำสินค้าคืนร้าน ทีมงานจะติดต่อเรื่องค่าวิ่ง"
-                    : "ออเดอร์ของงาน #{$job->job_number} ถูกยกเลิกและคืนเงินผู้ซื้อแล้ว ไม่ต้องนำสินค้าคืนร้าน ทีมงานจะติดต่อเรื่องค่าวิ่ง",
+                    ? "ออเดอร์ของงาน #{$job->job_number} ถูกยกเลิกและคืนเงินผู้ซื้อแล้ว กรุณานำสินค้าคืนร้าน {$riderPayText}"
+                    : "ออเดอร์ของงาน #{$job->job_number} ถูกยกเลิกและคืนเงินผู้ซื้อแล้ว ไม่ต้องนำสินค้าคืนร้าน {$riderPayText}",
                 $this->pushData($job, 'rider', ['resolution' => 'refund']),
                 null,
                 'high',
@@ -909,7 +912,8 @@ class HandoverService
 
         $this->notifier->notifyAdmins(
             'ปิดงานส่งมอบ: ออเดอร์ถูกยกเลิกก่อนปลดเงิน',
-            "งาน #{$job->job_number}: {$reason} — ไรเดอร์ยังไม่ได้ค่าส่ง กรุณาตรวจสอบค่าวิ่งให้ไรเดอร์"
+            "งาน #{$job->job_number}: {$reason} — "
+                .($halfNotice !== null ? $halfNotice.' ไม่ต้องจ่ายเพิ่มเอง' : 'ไรเดอร์ยังไม่ได้ค่าส่ง กรุณาตรวจสอบค่าวิ่งให้ไรเดอร์')
                 .($riderHoldsItem ? ' และประสานนำสินค้าคืนร้าน' : ' (สินค้าอยู่กับผู้ซื้อแล้ว)'),
             array_merge($this->pushBase($job), ['resolution' => 'refund']),
             $this->adminJobUrl($job),
@@ -1531,9 +1535,11 @@ class HandoverService
             $buyerMessage = $alreadyClosed
                 ? "ทีมงานปิดเรื่องร้องเรียนแล้ว {$orderText}ถูกยกเลิกและคืนเงินให้คุณไปก่อนหน้านี้ งาน #{$job->job_number}"
                 : "ทีมงานตรวจสอบแล้ว ยกเลิก{$orderText}และคืนเงินเต็มจำนวน (รวมค่าส่ง) เข้ากระเป๋าเงินของคุณแล้ว งาน #{$job->job_number}";
+            // งานล้มหลังรับของ → ระบบจ่ายค่าวิ่งครึ่งหนึ่งเอง · ไม่เข้าเกณฑ์ = ไม่มีรายได้ค่าส่งเหมือนเดิม
+            $riderPayText = RiderEarningService::failedHalfFeeNotice($job) ?? 'งานนี้ไม่มีรายได้ค่าส่ง';
             $riderMessage = $riderHoldsItem
-                ? "ทีมงานตัดสินคืนเงินผู้ซื้อ ออเดอร์ถูกยกเลิก กรุณานำสินค้าคืนร้าน งานนี้ไม่มีรายได้ค่าส่ง งาน #{$job->job_number}"
-                : "ทีมงานตัดสินคืนเงินผู้ซื้อ งานนี้ไม่มีรายได้ค่าส่ง งาน #{$job->job_number}";
+                ? "ทีมงานตัดสินคืนเงินผู้ซื้อ ออเดอร์ถูกยกเลิก กรุณานำสินค้าคืนร้าน {$riderPayText} งาน #{$job->job_number}"
+                : "ทีมงานตัดสินคืนเงินผู้ซื้อ {$riderPayText} งาน #{$job->job_number}";
             $sellerMessage = "ทีมงานตัดสินคืนเงินผู้ซื้อ {$orderText}ถูกยกเลิก ไม่มีรายได้จากออเดอร์นี้ งาน #{$job->job_number}";
         } else {
             $buyerMessage = "ทีมงานตรวจสอบแล้ว ยืนยันว่าส่งมอบสำเร็จ งาน #{$job->job_number}";
@@ -1566,6 +1572,9 @@ class HandoverService
      */
     private function lockPair(RiderJob $job): array
     {
+        // ออเดอร์ก่อนงาน: ปิดงาน/ปลดเงินแตะออเดอร์ต่อ (sourceClosed/completeLocked) · ยกเลิกออเดอร์ล็อกออเดอร์ก่อนเหมือนกัน
+        $job->lockSourceForUpdate();
+
         /** @var RiderJob|null $lockedJob */
         $lockedJob = RiderJob::whereKey($job->id)->lockForUpdate()->first();
         if (! $lockedJob) {
