@@ -288,6 +288,36 @@ class ProductVariantsTest extends TestCase
         $this->actingAs($buyer)->get(route('cart.index'))->assertOk()->assertSee('เสื้อยืดทดสอบ (แดง / M)');
     }
 
+    public function test_app_api_returns_options_and_app_cart_takes_a_variant(): void
+    {
+        $parent = $this->createWithOptions();
+        $redM = $this->child($parent, 'แดง / M');
+        $buyer = $this->makeBuyer();
+
+        $response = $this->getJson(route('api.v1.products.show', $parent->id))->assertOk();
+        $this->assertSame('กรุณาเลือกตัวเลือกสินค้า', $response->json('data.purchase_block_reason'), 'แอปรุ่นเก่าเห็นข้อความนี้');
+        $this->assertNull($response->json('data.options.block_reason'));
+        $this->assertSame(['สี', 'ขนาด'], collect($response->json('data.options.groups'))->pluck('name')->all());
+        $variants = collect($response->json('data.options.variants'))->keyBy('label');
+        $this->assertCount(4, $variants);
+        $this->assertSame($redM->id, $variants['แดง / M']['id']);
+        $this->assertTrue($variants['แดง / M']['buyable']);
+        $this->assertSame(3, $variants['แดง / M']['stock']);
+        $this->assertFalse($variants['ดำ / S']['buyable'], 'หมด');
+        $this->assertFalse($variants['ดำ / M']['buyable'], 'ปิดขาย');
+
+        // แถวตัวเลือกไม่มีหน้าในแอป (ซ่อนจากแคตตาล็อก)
+        $this->getJson(route('api.v1.products.show', $redM->id))->assertNotFound();
+
+        \Laravel\Sanctum\Sanctum::actingAs($buyer);
+        $this->postJson(route('api.v1.cart.items.store'), ['product_id' => $parent->id, 'quantity' => 1])
+            ->assertStatus(409)
+            ->assertJsonPath('message', 'กรุณาเลือกตัวเลือกสินค้า');
+        $this->postJson(route('api.v1.cart.items.store'), ['product_id' => $redM->id, 'quantity' => 2])
+            ->assertOk()
+            ->assertJsonPath('success', true);
+    }
+
     public function test_stock_deduction_on_a_variant_updates_the_parent_total(): void
     {
         $parent = $this->createWithOptions();

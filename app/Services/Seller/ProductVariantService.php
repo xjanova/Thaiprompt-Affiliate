@@ -450,7 +450,7 @@ class ProductVariantService
     /**
      * ข้อมูลตัวเลือกสำหรับหน้าสินค้าฝั่งลูกค้า
      *
-     * @return array{groups: array, variants: array<int, array<string, mixed>>}|null
+     * @return array{groups: array, variants: array<int, array<string, mixed>>, block_reason: string|null}|null
      */
     public function buyerPayload(Product $parent): ?array
     {
@@ -485,7 +485,12 @@ class ProductVariantService
             ->values()
             ->all();
 
-        return ['groups' => array_values((array) $parent->variant_options), 'variants' => $variants];
+        return [
+            'groups' => array_values((array) $parent->variant_options),
+            'variants' => $variants,
+            // เหตุผลที่ซื้อไม่ได้ทั้งสินค้า (ปิดขาย/ถูกระงับ/ร้านปิด) · null = ดูที่แต่ละตัวเลือก
+            'block_reason' => $parentReason,
+        ];
     }
 
     /**

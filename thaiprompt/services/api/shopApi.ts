@@ -86,6 +86,35 @@ export interface ShopProductDetail extends ShopProduct {
   store_detail: Record<string, unknown> | null;
   /** เหตุผลที่ซื้อไม่ได้ (null = ซื้อได้) */
   purchase_block_reason: string | null;
+  /** ตัวเลือกสินค้า (สี/ขนาด) — null/ไม่มี = สินค้าไม่มีตัวเลือก */
+  options?: ShopProductOptions | null;
+}
+
+export interface ShopProductOptionGroup {
+  name: string;
+  values: string[];
+}
+
+/** ตัวเลือกหนึ่งแบบ — ใส่ตะกร้าด้วย id นี้แทน id สินค้าหลัก */
+export interface ShopProductVariant {
+  id: number;
+  values: string[];
+  label: string;
+  price: number;
+  compare_at_price: number | null;
+  sku: string | null;
+  track_inventory: boolean;
+  /** null = ไม่นับสต็อก */
+  stock: number | null;
+  buyable: boolean;
+  reason: string | null;
+}
+
+export interface ShopProductOptions {
+  groups: ShopProductOptionGroup[];
+  variants: ShopProductVariant[];
+  /** เหตุผลที่ซื้อไม่ได้ทั้งสินค้า (null = ดูที่แต่ละตัวเลือก) */
+  block_reason: string | null;
 }
 
 export interface ShopCategory {
