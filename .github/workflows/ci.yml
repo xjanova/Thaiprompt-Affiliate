@@ -35,7 +35,51 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4.2.2
 
+      # ⏩ (2026-12-20) ด่านข้ามเทสต์ซ้ำตอน merge
+      #   เดิม: PR ผ่านเทสต์ทั้งชุด (~20 นาที) แล้วพอ merge เข้า claude/Main ต้องรันทั้งชุดอีกรอบ
+      #   ก่อน auto-release/auto-deploy ⇒ merge → prod ใช้ ~25 นาที ทั้งที่ deploy จริงใช้ 3 นาที
+      #   ตอนนี้: ตอน PR ผ่าน สเต็ป "Record tested tree" ท้าย job แปะ commit status
+      #   `ci/tested-tree` บน head ของ PR โดยใส่ tree SHA ของโค้ดที่ทดสอบจริง (refs/pull/N/merge)
+      #   ตอน push เข้า branch หลัก ด่านนี้หา PR ที่ merge commit นี้มาจาก แล้วเทียบ tree:
+      #   - tree ตรงกัน = โค้ดเหมือนที่เทสต์ผ่านมาทุกไฟล์ ⇒ ข้ามสเต็ปหนักทั้งหมด job ยังเขียว
+      #     auto-release/auto-deploy เดินต่อได้ทันที
+      #   - ไม่ตรง (มี PR อื่น merge แทรกก่อน / push ตรงไม่ผ่าน PR / หา status ไม่เจอ / API ล้ม)
+      #     ⇒ รันเทสต์เต็มเหมือนเดิม — ด่าน "เทสต์แดง = ไม่ deploy" ยังอยู่ครบ
+      #   เชื่อเฉพาะ status ที่ github-actions[bot] เป็นคนแปะ (PR จาก fork ได้ token อ่านอย่างเดียว
+      #   แปะ status ไม่ได้ จึงปลอมไม่ได้ ⇒ PR จาก fork เทสต์เต็มตอน merge เสมอ)
+      #   ใช้ github-script (node ที่มากับ runner) ไม่พึ่ง gh/jq ⇒ ใช้ได้ทั้ง ubuntu-latest และ
+      #   runner self-hosted ของเราเองถ้าย้ายกลับไปเป็น private
+      - name: Skip re-test if this exact code already passed on its PR
+        id: gate
+        if: github.event_name == 'push'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const skip = () => core.setOutput('skip', 'true');
+            try {
+              const tree = context.payload.head_commit && context.payload.head_commit.tree_id;
+              if (!tree) { core.info('No head_commit tree in the push payload: running the full suite.'); return; }
+              const branch = context.ref.replace('refs/heads/', '');
+              const { owner, repo } = context.repo;
+              const { data: prs } = await github.rest.repos.listPullRequestsAssociatedWithCommit({ owner, repo, commit_sha: context.sha });
+              const pr = prs.find(p => p.merged_at && p.base.ref === branch);
+              if (!pr) { core.info('Not a merged PR (direct push): running the full suite.'); return; }
+              const statuses = await github.paginate(github.rest.repos.listCommitStatusesForRef, { owner, repo, ref: pr.head.sha, per_page: 100 });
+              // API คืนค่าใหม่สุดก่อน ⇒ ตัวแรกของ context นี้คือผลล่าสุด
+              const s = statuses.find(x => x.context === 'ci/tested-tree');
+              const trusted = s && s.state === 'success' && s.creator && s.creator.login === 'github-actions[bot]';
+              if (trusted && s.description === tree) {
+                core.notice(`PR #${pr.number} already passed the full suite on tree ${tree}: skipping the re-test.`);
+                skip();
+              } else {
+                core.info(`PR #${pr.number}: tested tree ${s ? s.description : '(none)'} != pushed tree ${tree}: running the full suite.`);
+              }
+            } catch (e) {
+              core.warning(`Merge gate check failed (${e.message}): running the full suite.`);
+            }
+
       - name: Setup PHP
+        if: steps.gate.outputs.skip != 'true'
         uses: shivammathur/setup-php@2.37.1
         with:
           php-version: '8.3'
@@ -43,10 +87,12 @@ jobs:
           coverage: none
 
       - name: Get Composer cache directory
+        if: steps.gate.outputs.skip != 'true'
         id: composer-cache
         run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
 
       - name: Cache Composer dependencies
+        if: steps.gate.outputs.skip != 'true'
         uses: actions/cache@v4.2.4
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
@@ -54,21 +100,26 @@ jobs:
           restore-keys: ${{ runner.os }}-composer-
 
       - name: Install Composer dependencies
+        if: steps.gate.outputs.skip != 'true'
         run: composer install --prefer-dist --no-interaction --no-progress
 
       - name: Setup Node.js
+        if: steps.gate.outputs.skip != 'true'
         uses: actions/setup-node@v4.4.0
         with:
           node-version: '20'
           cache: 'npm'
 
       - name: Install NPM dependencies
+        if: steps.gate.outputs.skip != 'true'
         run: npm install --no-audit
 
       - name: Build assets
+        if: steps.gate.outputs.skip != 'true'
         run: npm run build
 
       - name: Check build output
+        if: steps.gate.outputs.skip != 'true'
         run: |
           if [ ! -f public/build/manifest.json ]; then
             echo "Build manifest not found!"
@@ -77,6 +128,7 @@ jobs:
           echo "✓ Build completed successfully"
 
       - name: Prepare Laravel application
+        if: steps.gate.outputs.skip != 'true'
         env:
           DB_CONNECTION: mysql
           DB_HOST: 127.0.0.1
@@ -97,6 +149,7 @@ jobs:
       #    ทำให้เทสต์ทั้งชุดรันบนฐานข้อมูลที่ไม่ครบ แล้วพ่น error หลายร้อยเคสที่อ่านไม่รู้เรื่อง
       #    ล้มตรงนี้เลยชัดกว่า และ migration ที่พังใน CI ก็มีแนวโน้มพังบน prod เหมือนกัน
       - name: Run database migrations
+        if: steps.gate.outputs.skip != 'true'
         env:
           DB_CONNECTION: mysql
           DB_HOST: 127.0.0.1
@@ -117,6 +170,7 @@ jobs:
       #   ⚠️ phpunit (RefreshDatabase → migrate:fresh) ในสเต็ปถัดไปจะโหลดไฟล์ที่เพิ่งสร้างนี้ทันที
       #      ⇒ ถ้า dump โหลดไม่ขึ้นบน MySQL 8.0 เทสต์จะแดงตั้งแต่ run นี้ ก่อนไฟล์จะถูก commit
       - name: Dump database schema (artifact)
+        if: steps.gate.outputs.skip != 'true'
         env:
           DB_CONNECTION: mysql
           DB_HOST: 127.0.0.1
@@ -133,6 +187,7 @@ jobs:
       #    โควตา artifact ของบัญชีเต็ม ("Artifact storage quota has been hit") ⇒ สเต็ปเทสถูกข้ามทุก PR
       #    continue-on-error เฉพาะสเต็ปนี้ — "Run all tests" ข้างล่างยังเป็นประตูจริงเหมือนเดิม
       - name: Upload schema dump
+        if: steps.gate.outputs.skip != 'true'
         continue-on-error: true
         uses: actions/upload-artifact@v4.6.2
         with:
@@ -154,6 +209,7 @@ jobs:
       #   ⚠️ ผลที่ตามมา: ตั้งแต่นี้ไป **เทสต์แดง = ไม่ deploy** ต้องซ่อมก่อนถึงจะขึ้น prod ได้
       #   ถ้าต้อง deploy ด่วนจริง ๆ ใช้ workflow_dispatch ของ deploy.yml (bypass ทางการ)
       - name: Run all tests
+        if: steps.gate.outputs.skip != 'true'
         env:
           APP_ENV: testing
           APP_KEY: base64:YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=
@@ -164,6 +220,26 @@ jobs:
           DB_USERNAME: root
           DB_PASSWORD: password
         run: vendor/bin/phpunit --testdox
+
+      # ⏩ คู่กับด่าน "Skip re-test" ด้านบน: จำ tree ของโค้ดที่เพิ่งเทสต์ผ่าน (refs/pull/N/merge)
+      #   ไว้บน head ของ PR ให้ตอน merge เทียบได้ — PR จาก fork แปะไม่ได้ (token อ่านอย่างเดียว)
+      #   จึง continue-on-error ไว้ ไม่ให้ทำ PR แดง ผลแค่ว่าตอน merge จะเทสต์เต็มตามเดิม
+      - name: Record tested tree for the merge gate
+        if: success() && github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const { data: commit } = await github.rest.git.getCommit({ owner, repo, commit_sha: context.sha });
+            await github.rest.repos.createCommitStatus({
+              owner, repo,
+              sha: context.payload.pull_request.head.sha,
+              state: 'success',
+              context: 'ci/tested-tree',
+              description: commit.tree.sha,
+            });
+            core.info(`Recorded tested tree ${commit.tree.sha} on ${context.payload.pull_request.head.sha}`);
 
   code-quality:
     name: Code Quality Checks
