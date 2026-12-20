@@ -127,6 +127,15 @@ class DeliveryFeeCalculatorTest extends TestCase
         $this->assertNull(DeliveryFeeCalculator::weightWarning($this->calc(['rider.weight_fee_per_kg' => 0])->weightRule(5)), 'ค่าของหนัก 0 = ไม่เตือน');
     }
 
+    public function test_required_bonus_rounds_up_to_whole_baht(): void
+    {
+        // กิโลละ ฿2.5 × 5 กิโล = 12.5 → ร้านต้องตั้งโบนัส ฿13 (ไรเดอร์ไม่ได้น้อยกว่าค่าของหนัก)
+        $rule = $this->calc(['rider.weight_fee_per_kg' => 2.5])->weightRule(6.0);
+
+        $this->assertSame(12.5, $rule['surcharge']);
+        $this->assertSame(13.0, $rule['required_bonus']);
+    }
+
     public function test_service_area_limit(): void
     {
         $calc = $this->calc(['rider.max_distance_km' => 10]);

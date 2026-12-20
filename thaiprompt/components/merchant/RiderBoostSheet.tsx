@@ -93,7 +93,8 @@ export const RiderBoostSheet: React.FC<RiderBoostSheetProps> = ({
   const bonus = toAmount(bonusText) ?? 0;
   // ⚖️ ค่าของหนัก (2026-12-20): บังคับเมื่อออเดอร์หักเงินร้านได้ (canBoost) — server ตรวจซ้ำ
   const enteredKg = mode === 'request' ? parseKg(weightText) : null;
-  const heavyRequired = canBoost ? Math.round(heavyRequiredBonus(weight, enteredKg)) : 0;
+  //   บังคับเฉพาะตอนเรียกไรเดอร์ (server บังคับที่จุดเดียวกัน) — ระหว่างรอไรเดอร์แสดงอย่างเดียว
+  const heavyRequired = canBoost && mode === 'request' ? Math.ceil(heavyRequiredBonus(weight, enteredKg)) : 0;
   const minBonus = Math.max(current, heavyRequired);
   const maxBonus = Math.max(max, heavyRequired);
 
@@ -161,7 +162,13 @@ export const RiderBoostSheet: React.FC<RiderBoostSheetProps> = ({
       </View>
 
       {!!weight && (
-        <RiderWeightSection weight={weight} editable={mode === 'request'} weightText={weightText} onChangeWeight={setWeightText} />
+        <RiderWeightSection
+          weight={weight}
+          editable={mode === 'request'}
+          enforced={canBoost && mode === 'request'}
+          weightText={weightText}
+          onChangeWeight={setWeightText}
+        />
       )}
 
       {canBoost ? (

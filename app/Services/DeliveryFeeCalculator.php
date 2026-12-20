@@ -580,7 +580,8 @@ class DeliveryFeeCalculator
             'max_kg' => $maxKg,
             'extra_kg' => $extraKg,
             'surcharge' => $surcharge,
-            'required_bonus' => $surcharge > 0 ? round(max($surcharge, (float) ShippingService::MIN_CHARGE_FEE), 2) : 0.0,
+            // ปัดขึ้นเป็นบาทเต็ม — โบนัสตั้งทีละบาท (ค่ากิโลละ ฿2.5 × 5 = 12.5 → ต้องตั้ง ฿13)
+            'required_bonus' => $surcharge > 0 ? (float) ceil(round(max($surcharge, (float) ShippingService::MIN_CHARGE_FEE), 2)) : 0.0,
             'is_heavy' => $extraKg > 0,
             'is_overweight' => $weight !== null && $maxKg > 0 && $weight > $maxKg,
         ];

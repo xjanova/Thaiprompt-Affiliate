@@ -47,17 +47,19 @@
             if (!this.w) return 0;
             const extra = Math.ceil(Math.round(Math.max(0, this.weightKg() - Number(this.w.free_kg)) * 1000) / 1000);
             const fee = extra * Number(this.w.per_kg);
-            return fee > 0 ? Math.max(fee, Number(this.w.min_bonus) || 10) : 0;
+            return fee > 0 ? Math.ceil(Math.round(Math.max(fee, Number(this.w.min_bonus) || 10) * 100) / 100) : 0;
         },
+        {{-- บังคับโบนัส ≥ ค่าของหนักเฉพาะตอนเรียกไรเดอร์ (server บังคับที่จุดเดียวกัน) · ระหว่างรอไรเดอร์แสดงอย่างเดียว --}}
+        enforce: @js($weightInput && $canBoost),
         overweight() {
             return !!this.w && Number(this.w.max_kg) > 0 && this.weightKg() > Number(this.w.max_kg);
         },
         minBonus() {
-            return this.canBoost ? Math.max(this.min, this.required()) : this.min;
+            return this.enforce ? Math.max(this.min, this.required()) : this.min;
         },
         syncHeavy() {
             const need = this.required();
-            if (this.canBoost && need > this.bonus) this.bonus = need;
+            if (this.enforce && need > this.bonus) this.bonus = need;
         },
      }"
      x-init="syncHeavy()"
@@ -98,7 +100,7 @@
                 <span x-show="overweight()">⚠️ ของหนัก <span class="tp-num" x-text="weightKg().toFixed(1)"></span> กก. เกินที่ไรเดอร์มอเตอร์ไซค์รับได้ ({{ rtrim(rtrim(number_format((float) $weight['max_kg'], 2), '0'), '.') }} กก.) — ควรแยกส่งหลายรอบ ไรเดอร์อาจไม่รับงาน</span>
                 <span x-show="!overweight()">⚖️ ของหนัก <span class="tp-num" x-text="weightKg().toFixed(1)"></span> กก.</span>
                 <span x-show="required() > 0">
-                    · ต้องให้โบนัสไรเดอร์อย่างน้อย <span class="tp-num" x-text="'฿' + required()"></span>
+                    · <span x-text="enforce ? 'ต้องให้โบนัสไรเดอร์อย่างน้อย' : 'ค่าของหนักที่ควรให้ไรเดอร์'"></span> <span class="tp-num" x-text="'฿' + required()"></span>
                     @if(! $canBoost) (ออเดอร์นี้ระบบหักเงินร้านไม่ได้ — กรุณาตกลงค่าของหนักกับไรเดอร์เอง) @endif
                 </span>
             </div>

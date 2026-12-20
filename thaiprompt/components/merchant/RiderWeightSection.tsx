@@ -25,7 +25,8 @@ export const heavyRequiredBonus = (weight: RiderWeightQuote | null | undefined, 
   const kg = effectiveWeightKg(weight, enteredKg);
   const extra = Math.ceil(Math.round(Math.max(0, kg - (Number(weight.free_kg) || 0)) * 1000) / 1000);
   const fee = extra * (Number(weight.per_kg) || 0);
-  return fee > 0 ? Math.max(fee, Number(weight.min_bonus) || 10) : 0;
+  // ปัดขึ้นเป็นบาทเต็ม (สูตรเดียวกับ server)
+  return fee > 0 ? Math.ceil(Math.round(Math.max(fee, Number(weight.min_bonus) || 10) * 100) / 100) : 0;
 };
 
 /** "2.5" → 2.5 · ว่าง/ผิด = null */
@@ -42,11 +43,13 @@ export interface RiderWeightSectionProps {
   weight: RiderWeightQuote;
   /** true = ร้านกรอกน้ำหนักได้ (ตอนเรียกไรเดอร์) · false = แสดงอย่างเดียว (ระหว่างรอไรเดอร์) */
   editable: boolean;
+  /** true = ร้านต้องตั้งโบนัส ≥ ค่าของหนัก (ออเดอร์หักเงินร้านได้ + กำลังเรียกไรเดอร์) · false = แนะนำอย่างเดียว */
+  enforced?: boolean;
   weightText: string;
   onChangeWeight: (text: string) => void;
 }
 
-export const RiderWeightSection: React.FC<RiderWeightSectionProps> = ({ weight, editable, weightText, onChangeWeight }) => {
+export const RiderWeightSection: React.FC<RiderWeightSectionProps> = ({ weight, editable, enforced = false, weightText, onChangeWeight }) => {
   const { colors } = useTheme();
   const entered = editable ? parseKg(weightText) : null;
   const kg = effectiveWeightKg(weight, entered);
@@ -85,9 +88,9 @@ export const RiderWeightSection: React.FC<RiderWeightSectionProps> = ({ weight, 
           </Text>
           {required > 0 && (
             <Text style={[typography.caption, { color: colors.text }]}>
-              {weight.enforced || editable
+              {enforced
                 ? `ต้องให้โบนัสไรเดอร์อย่างน้อย ${formatBaht(required)} (ค่าของหนัก)`
-                : `ค่าของหนักที่ควรให้ไรเดอร์ ${formatBaht(required)}`}
+                : `ค่าของหนักที่ควรให้ไรเดอร์ ${formatBaht(required)}${editable ? ' (ออเดอร์นี้ระบบหักเงินร้านไม่ได้ กรุณาตกลงกับไรเดอร์)' : ''}`}
             </Text>
           )}
         </View>
