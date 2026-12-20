@@ -14,6 +14,7 @@ use App\Services\Shop\ShopCartService;
 use App\Services\Shop\ShopCheckoutService;
 use App\Services\Shop\ShopPresenter;
 use App\Services\Shop\StorefrontService;
+use App\Support\Shop\CategoryIcons;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -98,6 +99,9 @@ class MobileShopController extends Controller
                 'slug' => (string) $c->slug,
                 'icon' => $c->icon,
                 'image' => ShopPresenter::imageUrl($c->image_url),
+                // ไอคอนทอง 3D ชุดเดียวกับเว็บหลัก (ภาพจาก ChatGPT)
+                'icon_key' => CategoryIcons::key($c->slug, $c->name),
+                'icon_image' => CategoryIcons::forCategory($c, CategoryIcons::MAIN_SITE_SET),
                 'parent_id' => $c->parent_id ? (int) $c->parent_id : null,
                 'products_count' => (int) $c->products_count,
             ])

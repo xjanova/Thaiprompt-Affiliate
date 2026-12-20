@@ -221,7 +221,8 @@
                         <span class="nv-tcard__media" aria-hidden="true">
                             @if($nvCatImg)<img src="{{ $nvCatImg }}" alt="" width="720" height="360" loading="lazy" decoding="async" draggable="false">@endif
                         </span>
-                        <span class="nv-tcard__icon" aria-hidden="true"><i class="{{ $nvMeta[2] ?? ($nvCatCover['icon'] ?? 'fas fa-tags') }}"></i></span>
+                        {{-- ไอคอนทอง 3D ชุด Royal Night (ภาพจาก ChatGPT) — ชุดเดียวกับหน้าร้านผู้ขายและแอป --}}
+                        <span class="nv-tcard__icon nv-tcard__icon--img" aria-hidden="true"><img src="{{ \App\Support\Shop\CategoryIcons::forCategory($cat, \App\Support\Shop\CategoryIcons::MAIN_SITE_SET) }}" alt="" width="96" height="96" loading="lazy" decoding="async" draggable="false"></span>
                         <span class="nv-tcard__title">{{ $cat->name }}</span>
                         <span class="nv-tcard__en" aria-hidden="true">{{ $nvCatEn }}</span>
                         <span class="nv-tcard__body">{{ $nvCatDesc }}</span>

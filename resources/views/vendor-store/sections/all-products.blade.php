@@ -73,7 +73,7 @@
 
         <div style="order:{{ $vaRight ? 1 : 2 }}; min-width:0;">
             <div class="sf-section-h" style="margin-bottom:12px;">
-                <h2 class="sf-title" style="font-size:20px;"><i class="fas fa-bag-shopping" style="color:var(--store-a);"></i> สินค้าทั้งหมด <span class="tp-muted tp-num" style="font-size:14px; font-weight:600;">({{ number_format($vaTotal) }})</span></h2>
+                <h2 class="sf-title" style="font-size:20px;"><img class="sf5-sec-ic" src="{{ \App\Support\Shop\CategoryIcons::section('products', $template['key'] ?? null) }}" alt="" width="34" height="34" loading="lazy" decoding="async"> สินค้าทั้งหมด <span class="tp-muted tp-num" style="font-size:14px; font-weight:600;">({{ number_format($vaTotal) }})</span></h2>
             </div>
             @if(isset($products) && $products->count() > 0)
                 <div class="sf-grid" style="--sf-min:{{ $vaMin }};">

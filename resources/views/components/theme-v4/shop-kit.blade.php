@@ -69,6 +69,7 @@
 
     .sf-chip { display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:8px 14px; border:0; border-radius:20px; cursor:pointer; font-family:inherit; font-size:12.5px; font-weight:600; white-space:nowrap; text-decoration:none; color:var(--ink); background:var(--surf); box-shadow:var(--raise); transition:transform .1s ease; }
     .sf-chip:active { transform:translateY(1px); box-shadow:var(--inset-sm); }
+    .sf-chip-ic { width:24px; height:24px; margin:-4px 0 -4px -6px; object-fit:contain; flex:none; }
     .sf-chip.is-on { color:var(--on-accent, #fff); background:linear-gradient(135deg, var(--accent1), var(--accent2)); text-shadow:0 1px 2px rgba(0,0,0,.14); }
     .sf-scroll { display:flex; gap:10px; overflow-x:auto; padding:4px 2px 12px; -webkit-overflow-scrolling:touch; }
 

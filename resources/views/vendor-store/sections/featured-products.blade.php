@@ -17,7 +17,7 @@
         <div class="sf-section-h">
             <div>
                 <div class="sf-kicker" style="color:var(--store-a);"><i class="fas fa-star"></i> แนะนำจากร้าน</div>
-                <h2 class="sf-title">{{ $layoutSettings->featured_title ?: 'สินค้าแนะนำ' }}</h2>
+                <h2 class="sf-title"><img class="sf5-sec-ic" src="{{ \App\Support\Shop\CategoryIcons::section('featured', $template['key'] ?? null) }}" alt="" width="34" height="34" loading="lazy" decoding="async"> {{ $layoutSettings->featured_title ?: 'สินค้าแนะนำ' }}</h2>
             </div>
             @if(! $vfPreview)
                 <a href="{{ route('store.show', $store->store_slug) }}#all-products" class="tp-btn" style="text-decoration:none;">ดูทั้งหมด <i class="fas fa-arrow-right"></i></a>

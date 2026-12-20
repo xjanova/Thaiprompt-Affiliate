@@ -104,7 +104,6 @@
         @php
             $chMode = $categoryCover['mode'] ?? 'glyph';
             $chUrls = array_values(array_filter((array) ($categoryCover['urls'] ?? [])));
-            $chIcon = $categoryCover['icon'] ?? 'fas fa-tags';
             $chTotal = method_exists($products, 'total') ? $products->total() : $products->count();
         @endphp
         <section class="sf-wrap" style="padding-top:22px;">
@@ -132,7 +131,7 @@
                         <span style="color:var(--ink); font-weight:700;">{{ $activeCategory->name }}</span>
                     </nav>
                     <div style="display:flex; align-items:flex-start; gap:14px; margin-top:10px;">
-                        <span class="tp-tile" style="width:54px; height:54px; border-radius:17px; font-size:22px;"><i class="{{ $chIcon }}"></i></span>
+                        <span class="tp-tile" style="width:58px; height:58px; border-radius:17px; padding:6px;"><img src="{{ \App\Support\Shop\CategoryIcons::forCategory($activeCategory, \App\Support\Shop\CategoryIcons::MAIN_SITE_SET) }}" alt="" width="96" height="96" style="width:100%; height:100%; object-fit:contain;" decoding="async"></span>
                         <div style="min-width:0;">
                             <h1 class="sf-h1">{{ $activeCategory->name }}</h1>
                             @if($activeCategory->description)
@@ -144,7 +143,7 @@
                     @if($activeCategory->children && $activeCategory->children->count() > 0)
                         <div class="sf-scroll" style="margin-top:14px;">
                             @foreach($activeCategory->children as $child)
-                                <a href="{{ route('storefront.index', ['category' => $child->slug]) }}" class="sf-chip">{{ $child->name }}</a>
+                                <a href="{{ route('storefront.index', ['category' => $child->slug]) }}" class="sf-chip"><img class="sf-chip-ic" src="{{ \App\Support\Shop\CategoryIcons::forCategory($child, \App\Support\Shop\CategoryIcons::MAIN_SITE_SET) }}" alt="" width="48" height="48" loading="lazy" decoding="async">{{ $child->name }}</a>
                             @endforeach
                         </div>
                     @endif

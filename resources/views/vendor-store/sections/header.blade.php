@@ -77,7 +77,7 @@
                         <h1 class="sf5-name">{{ $store->store_name }}</h1>
                     @endif
                     @if($store->is_verified ?? false)
-                        <span class="sf5-verified"><i class="fas fa-circle-check"></i> ร้านค้ายืนยันแล้ว</span>
+                        <span class="sf5-verified"><img class="sf5-badge-ic" src="{{ \App\Support\Shop\CategoryIcons::section('verified', $template['key'] ?? null) }}" alt="" width="22" height="22" loading="lazy" decoding="async"> ร้านค้ายืนยันแล้ว</span>
                     @endif
                 </div>
                 @if($layoutSettings->show_store_description && ($store->store_description ?? null))
@@ -94,7 +94,7 @@
                             <span><i class="fas fa-bag-shopping"></i> ขายแล้ว {{ number_format((int) $stats['total_sales']) }}</span>
                         @endif
                         @if($vhRider)
-                            <span><i class="fas fa-motorcycle"></i> ส่งด่วนด้วยไรเดอร์</span>
+                            <span><img class="sf5-badge-ic" src="{{ \App\Support\Shop\CategoryIcons::section('shipping', $template['key'] ?? null) }}" alt="" width="22" height="22" loading="lazy" decoding="async"> ส่งด่วนด้วยไรเดอร์</span>
                         @endif
                     </div>
                 @endif

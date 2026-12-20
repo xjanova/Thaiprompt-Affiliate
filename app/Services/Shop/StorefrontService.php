@@ -9,6 +9,7 @@ use App\Models\StoreFollower;
 use App\Models\StoreLayoutSetting;
 use App\Models\StoreRating;
 use App\Models\VendorStore;
+use App\Support\Shop\CategoryIcons;
 use App\Support\Shop\StorefrontTemplates;
 use App\Support\Shop\StoreTheme;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -383,6 +384,9 @@ class StorefrontService
                 'slug' => (string) $c->slug,
                 'icon' => $c->icon ?: null,
                 'image' => ShopPresenter::imageUrl($c->image_url ?? null),
+                // ไอคอนชุดของเทมเพลต (ภาพจาก ChatGPT) — แอปใช้ตัวนี้ก่อน icon/image
+                'icon_key' => CategoryIcons::key($c->slug, $c->name),
+                'icon_image' => CategoryIcons::forCategory($c, $template['key']),
             ])->values()->all();
         }
 
@@ -425,6 +429,9 @@ class StorefrontService
             'coupons' => $has('coupons') ? $this->coupons($store)->map(fn ($c) => $this->couponCard($c))->values()->all() : [],
             'categories_title' => $layout->categories_title ?: 'หมวดหมู่สินค้า',
             'categories' => $categories,
+            'categories_all_icon' => CategoryIcons::url(CategoryIcons::FALLBACK, $template['key']),
+            // ไอคอนหัวข้อส่วน (คูปอง หมวด แนะนำ รีวิว ฯลฯ) ชุดของเทมเพลต
+            'section_icons' => CategoryIcons::sectionMap($template['key']),
             'featured_title' => $layout->featured_title ?: 'สินค้าแนะนำ',
             'featured' => $featured,
             'reviews' => $reviews,

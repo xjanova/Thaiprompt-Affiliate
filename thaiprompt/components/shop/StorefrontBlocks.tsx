@@ -196,7 +196,17 @@ export const StorefrontSlides: React.FC<{ slides: StorefrontPayload['slides'] }>
 // คูปองร้าน
 // =====================================================
 
-export const StorefrontCoupons: React.FC<{ coupons: StorefrontPayload['coupons'] }> = ({ coupons }) => {
+/** URL ไอคอนจากเซิร์ฟเวอร์ใช้ได้ไหม (http/https เท่านั้น) */
+const isRemoteUrl = (url: unknown): url is string => typeof url === 'string' && /^https?:\/\//i.test(url);
+
+/** ไอคอนหัวข้อส่วนจากชุดของเทมเพลต (ภาพจาก ChatGPT) — ไม่มี URL ใช้ไอคอนเส้นเดิม */
+const secIcon = (url: string | null | undefined, fallback: string): React.ReactNode =>
+  isRemoteUrl(url) ? <Image source={{ uri: url }} style={styles.secIcon} contentFit="contain" /> : fallback;
+
+export const StorefrontCoupons: React.FC<{ coupons: StorefrontPayload['coupons']; iconUrl?: string | null }> = ({
+  coupons,
+  iconUrl,
+}) => {
   const { colors } = useTheme();
   const [copied, setCopied] = useState<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -224,7 +234,7 @@ export const StorefrontCoupons: React.FC<{ coupons: StorefrontPayload['coupons']
 
   return (
     <View style={styles.block}>
-      <SectionHeader title="คูปองร้าน" icon="ticket" subtitle="แตะเพื่อคัดลอกโค้ด แล้วใช้ตอนชำระเงิน" />
+      <SectionHeader title="คูปองร้าน" icon={secIcon(iconUrl, 'ticket')} subtitle="แตะเพื่อคัดลอกโค้ด แล้วใช้ตอนชำระเงิน" />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hList} style={styles.bleed}>
         {coupons.map((c) => {
           const done = copied === c.id;
@@ -275,11 +285,16 @@ export const StorefrontCategories: React.FC<{
   categories: StorefrontPayload['categories'];
   selected: number | null;
   onSelect: (id: number | null) => void;
-}> = ({ title, categories, selected, onSelect }) => {
+  /** ไอคอนหัวข้อ + ไอคอนปุ่ม "ทั้งหมด" ของชุดเทมเพลต */
+  iconUrl?: string | null;
+  allIconUrl?: string | null;
+}> = ({ title, categories, selected, onSelect, iconUrl, allIconUrl }) => {
   const { colors } = useTheme();
   if (!Array.isArray(categories) || categories.length === 0) return null;
 
-  const item = (id: number | null, name: string, image: string | null) => {
+  // ไอคอนชุดของเทมเพลตมาก่อน รองลงมาคือภาพหมวดที่แอดมินตั้งไว้
+  const item = (id: number | null, name: string, iconImage: string | null | undefined, image: string | null) => {
+    const art = isRemoteUrl(iconImage) ? iconImage : null;
     const on = selected === id;
     return (
       <Pressable
@@ -296,10 +311,14 @@ export const StorefrontCategories: React.FC<{
         <View
           style={[
             styles.catIcon,
-            { backgroundColor: on ? colors.gold : colors.card, borderColor: on ? colors.gold : colors.border },
+            art
+              ? { backgroundColor: colors.card, borderColor: on ? colors.gold : colors.border, borderWidth: on ? 2 : 1 }
+              : { backgroundColor: on ? colors.gold : colors.card, borderColor: on ? colors.gold : colors.border },
           ]}
         >
-          {image ? (
+          {art ? (
+            <Image source={{ uri: art }} style={styles.catArt} contentFit="contain" />
+          ) : image ? (
             <Image source={{ uri: image }} style={styles.catImage} contentFit="cover" />
           ) : (
             <Icon name={id === null ? 'squares-four' : 'tag'} size={22} color={on ? colors.textOnGold : colors.goldDeep} />
@@ -314,10 +333,10 @@ export const StorefrontCategories: React.FC<{
 
   return (
     <View style={styles.block}>
-      <SectionHeader title={title || 'หมวดหมู่สินค้า'} icon="squares-four" />
+      <SectionHeader title={title || 'หมวดหมู่สินค้า'} icon={secIcon(iconUrl, 'squares-four')} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hList} style={styles.bleed}>
-        {item(null, 'ทั้งหมด', null)}
-        {categories.map((c) => item(c.id, c.name, c.image))}
+        {item(null, 'ทั้งหมด', allIconUrl, null)}
+        {categories.map((c) => item(c.id, c.name, c.icon_image, c.image))}
       </ScrollView>
     </View>
   );
@@ -327,14 +346,18 @@ export const StorefrontCategories: React.FC<{
 // สินค้าแนะนำ
 // =====================================================
 
-export const StorefrontFeatured: React.FC<{ title: string; products: StorefrontPayload['featured'] }> = ({ title, products }) => {
+export const StorefrontFeatured: React.FC<{
+  title: string;
+  products: StorefrontPayload['featured'];
+  iconUrl?: string | null;
+}> = ({ title, products, iconUrl }) => {
   const { width } = useWindowDimensions();
   if (!Array.isArray(products) || products.length === 0) return null;
   const cardWidth = Math.min(200, Math.floor((width - spacing.screen * 2 - spacing.md) / 2.2));
 
   return (
     <View style={styles.block}>
-      <SectionHeader title={title || 'สินค้าแนะนำ'} icon="sparkle" />
+      <SectionHeader title={title || 'สินค้าแนะนำ'} icon={secIcon(iconUrl, 'sparkle')} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hList} style={styles.bleed}>
         {products.map((p) => (
           <ProductCard key={p.id} product={p} width={cardWidth} />
@@ -401,7 +424,10 @@ const Stars: React.FC<{ value: number; size?: number }> = ({ value, size = 13 })
   );
 };
 
-export const StorefrontReviews: React.FC<{ reviews: StorefrontPayload['reviews'] }> = ({ reviews }) => {
+export const StorefrontReviews: React.FC<{ reviews: StorefrontPayload['reviews']; iconUrl?: string | null }> = ({
+  reviews,
+  iconUrl,
+}) => {
   const { colors } = useTheme();
   if (!reviews || !reviews.total) return null;
   const items = Array.isArray(reviews.items) ? reviews.items.slice(0, 3) : [];
@@ -409,7 +435,7 @@ export const StorefrontReviews: React.FC<{ reviews: StorefrontPayload['reviews']
 
   return (
     <View style={styles.block}>
-      <SectionHeader title="รีวิวจากลูกค้า" icon="star" subtitle={`${reviews.total} รีวิว`} />
+      <SectionHeader title="รีวิวจากลูกค้า" icon={secIcon(iconUrl, 'star')} subtitle={`${reviews.total} รีวิว`} />
       <View style={[styles.revSummary, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <Text style={[typography.display, styles.revScore, { color: colors.textStrong }]}>{average.toFixed(1)}</Text>
         <View style={styles.flexOne}>
@@ -545,6 +571,14 @@ const styles = StyleSheet.create({
   catImage: {
     width: '100%',
     height: '100%',
+  },
+  catArt: {
+    width: 46,
+    height: 46,
+  },
+  secIcon: {
+    width: 30,
+    height: 30,
   },
   catName: {
     textAlign: 'center',

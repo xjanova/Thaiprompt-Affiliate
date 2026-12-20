@@ -252,7 +252,7 @@ export default function StoreDetailScreen() {
       case 'slider':
         return <StorefrontSlides key={key} slides={storefront.slides} />;
       case 'coupons':
-        return <StorefrontCoupons key={key} coupons={storefront.coupons} />;
+        return <StorefrontCoupons key={key} coupons={storefront.coupons} iconUrl={storefront.section_icons?.coupons} />;
       case 'categories':
         return (
           <StorefrontCategories
@@ -261,14 +261,23 @@ export default function StoreDetailScreen() {
             categories={storefront.categories}
             selected={categoryId}
             onSelect={setCategoryId}
+            iconUrl={storefront.section_icons?.categories}
+            allIconUrl={storefront.categories_all_icon}
           />
         );
       case 'featured_products':
-        return <StorefrontFeatured key={key} title={storefront.featured_title} products={storefront.featured} />;
+        return (
+          <StorefrontFeatured
+            key={key}
+            title={storefront.featured_title}
+            products={storefront.featured}
+            iconUrl={storefront.section_icons?.featured}
+          />
+        );
       case 'promotion':
         return <StorefrontPromotion key={key} promotion={storefront.promotion} />;
       case 'reviews':
-        return <StorefrontReviews key={key} reviews={storefront.reviews} />;
+        return <StorefrontReviews key={key} reviews={storefront.reviews} iconUrl={storefront.section_icons?.reviews} />;
       default:
         return null;
     }
