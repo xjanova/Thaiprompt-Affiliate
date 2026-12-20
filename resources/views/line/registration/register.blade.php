@@ -326,40 +326,24 @@
                     <div x-show="status === 'pending'" class="space-y-6">
                         {{-- ทางหลัก: สมัครด้วย LINE (LINE Login พร้อมรหัสผู้แนะนำ → ไปกรอกฟอร์มสมัครต่อ) --}}
                         @if($lineLoginUrl)
-                        <div class="bg-gradient-to-r from-green-500/20 to-emerald-500/20 border border-green-500/30 rounded-2xl p-6 text-center"
-                             x-data="{ memberType: 'consumer', baseUrl: @js($lineLoginUrl) }">
-                            {{-- 🧭 (2026-12-17) เลือกประเภทสมาชิก → แนบไปกับลิงก์ LINE Login แล้วฟอร์ม /register เลือกให้ล่วงหน้า --}}
-                            <fieldset class="mb-4 text-left">
-                                <legend class="block text-sm font-semibold text-white mb-2">สมัครเป็น</legend>
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                    <label class="flex items-start gap-3 px-4 py-3 rounded-xl border cursor-pointer transition-all"
-                                           :class="memberType === 'consumer' ? 'border-green-400 bg-green-500/10' : 'border-white/10 bg-white/5'">
-                                        <input type="radio" name="member_type" value="consumer" x-model="memberType" class="mt-1">
-                                        <span>
-                                            <span class="block text-sm font-semibold text-white">ผู้บริโภค</span>
-                                            <span class="block text-xs text-slate-300">ซื้อสินค้า สะสม PV รับคอมผังผู้บริโภค</span>
-                                        </span>
-                                    </label>
-                                    <label class="flex items-start gap-3 px-4 py-3 rounded-xl border cursor-pointer transition-all"
-                                           :class="memberType === 'business' ? 'border-green-400 bg-green-500/10' : 'border-white/10 bg-white/5'">
-                                        <input type="radio" name="member_type" value="business" x-model="memberType" class="mt-1">
-                                        <span>
-                                            <span class="block text-sm font-semibold text-white">นักธุรกิจ</span>
-                                            <span class="block text-xs text-slate-300">ได้ทั้งผังผู้บริโภค และต่อเข้าผังผู้บริหาร รับค่าบริหารสายงานจาก GP 20 ชั้น</span>
-                                        </span>
-                                    </label>
-                                </div>
-                            </fieldset>
-                            <a href="{{ $lineLoginUrl }}"
-                               :href="baseUrl + (baseUrl.includes('?') ? '&' : '?') + 'member_type=' + memberType"
-                               class="inline-flex items-center justify-center w-full sm:w-auto px-8 py-4 bg-[#06C755] hover:bg-[#05B34D] text-white font-bold text-lg rounded-xl transition-all shadow-lg hover:shadow-xl transform hover:-translate-y-0.5">
-                                <i class="fab fa-line text-2xl mr-2"></i>
-                                <span>สมัครด้วย LINE</span>
-                            </a>
-                            <p class="text-slate-300 text-sm mt-3">
-                                เข้าสู่ระบบด้วย LINE แล้วกรอกข้อมูลอีกเล็กน้อย ระบบจะบันทึกผู้แนะนำให้อัตโนมัติ
-                            </p>
-                        </div>
+                        {{-- 🧭 (2026-12-20) เลือก 2 ขั้นก่อนกด LINE: อยากใช้ทำอะไร (ผู้ใช้/ร้านค้า/ไรเดอร์) + แบบสมาชิก
+                             ลิงก์ LINE Login ได้ ?member_type= และ ?redirect= ไปหน้าสมัครร้าน/ไรเดอร์ต่อทันทีหลังสมัคร --}}
+                        @php($pickIntent = \App\Support\SignupIntent::normalize(request('as')) ?? \App\Support\SignupIntent::USER)
+                        @php($pickType = in_array(request('member_type'), \App\Models\MlmMember::TYPES, true) ? request('member_type') : 'consumer')
+                        <x-signup.role-picker :member-type="$pickType" :intent="$pickIntent">
+                            <div class="text-center">
+                                <a href="{{ $lineLoginUrl }}"
+                                   :href="withChoice(@js($lineLoginUrl))"
+                                   data-testid="signup-line-button"
+                                   class="inline-flex items-center justify-center w-full px-8 py-4 bg-[#06C755] hover:bg-[#05B34D] text-white font-bold text-lg rounded-xl transition-all shadow-lg hover:shadow-xl transform hover:-translate-y-0.5">
+                                    <i class="fab fa-line text-2xl mr-2"></i>
+                                    <span>สมัครด้วย LINE</span>
+                                </a>
+                                <p class="text-slate-300 text-sm mt-3">
+                                    กดครั้งเดียว ระบบสมัครให้อัตโนมัติ และบันทึกผู้แนะนำให้เลย
+                                </p>
+                            </div>
+                        </x-signup.role-picker>
                         @endif
 
                         {{-- Step 1: QR Code --}}

@@ -23,7 +23,7 @@ use Tests\TestCase;
  *
  * - ผู้ซื้อผู้บริโภค → ชั้น 1 = นักธุรกิจคนแรกบนสายผู้แนะนำจริง · ผู้บริโภคไม่นับชั้น
  * - สายที่ไม่มีนักธุรกิจเลย → ก้อนค่าบริหารสายงานเข้ากระเป๋ากลางทั้งหมด
- * - อัปเกรดเป็นนักธุรกิจ: มีรหัส / ไม่มีรหัส (→ รากกลาง) / รหัสผิด / ผังวน
+ * - อัปเกรดเป็นนักธุรกิจ: มีรหัส / ไม่มีรหัส (→ ผู้แนะนำที่เป็นนักธุรกิจ → รากกลาง) / รหัสผิด / ผังวน
  * - แอดมินเปลี่ยนนักธุรกิจเป็นผู้บริโภค → ลูกย้ายไปใต้แม่เดิม
  * - สมัครเลือกนักธุรกิจ → ต่อใต้ผู้แนะนำจริง (ไม่ใช่ตำแหน่งที่ล้นผัง)
  */
@@ -193,15 +193,30 @@ class ManagementTreeTest extends TestCase
         $this->assertSame($sponsor->id, (int) $me->fresh()->management_sponsor_id);
     }
 
-    public function test_upgrade_without_a_code_links_under_the_central_root(): void
+    public function test_upgrade_without_a_code_links_under_the_business_referrer(): void
     {
         $root = $this->member('MGROOT', null, MlmMember::TYPE_BUSINESS);
         Setting::set(ManagementTreeService::KEY_ROOT_MEMBER_ID, (string) $root->id, 'string', 'gp_split');
-        // ผู้แนะนำจริงเป็นนักธุรกิจ แต่อัปเกรดเองไม่กรอกรหัส → รากกลาง (ตามที่เจ้าของสั่ง)
+        // 🧭 (เจ้าของสั่ง 2026-12-20) ผู้แนะนำจริงเป็นนักธุรกิจ อัปเกรดเองไม่กรอกรหัส → ต่อใต้ผู้แนะนำ (เหมือนเลือกตอนสมัคร)
+        //    เดิมไปรากกลาง คนชวนเลยไม่ได้ค่าบริหารจากคนที่อัปเกรดทีหลัง
         $referrer = $this->member('MGREF', null, MlmMember::TYPE_BUSINESS);
-        $me = $this->member('MGNOCODE', $referrer);
+        $consumerBetween = $this->member('MGREFC', $referrer);
+        $me = $this->member('MGNOCODE', $consumerBetween);
 
         app(ManagementTreeService::class)->upgradeToBusiness($me->user, '');
+
+        // ผ่านผู้บริโภคที่คั่นกลางขึ้นไปหานักธุรกิจคนแรก
+        $this->assertSame($referrer->id, (int) $me->fresh()->management_sponsor_id);
+    }
+
+    public function test_upgrade_without_a_code_and_no_business_referrer_links_under_the_central_root(): void
+    {
+        $root = $this->member('MGROOT2', null, MlmMember::TYPE_BUSINESS);
+        Setting::set(ManagementTreeService::KEY_ROOT_MEMBER_ID, (string) $root->id, 'string', 'gp_split');
+        $consumerReferrer = $this->member('MGREF2');
+        $me = $this->member('MGNOCODE2', $consumerReferrer);
+
+        app(ManagementTreeService::class)->upgradeToBusiness($me->user, null);
 
         $this->assertSame($root->id, (int) $me->fresh()->management_sponsor_id);
     }

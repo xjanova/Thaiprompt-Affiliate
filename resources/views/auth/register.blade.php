@@ -299,6 +299,57 @@
                             $showLineRegister = $lineSettings && $lineSettings->login_channel_id && $lineSettings->channel_secret;
                         @endphp
 
+                        {{-- 🧭 (2026-12-20) ค่าที่เลือกไว้: กลับมาจากฟอร์มผิดพลาด (old) > ลิงก์ ?member_type= / ?as=shop|rider > ค่าเริ่มต้น --}}
+                        @php
+                            $selectedMemberType = in_array(old('member_type', request('member_type')), \App\Models\MlmMember::TYPES, true) ? old('member_type', request('member_type')) : 'consumer';
+                            $selectedIntent = \App\Support\SignupIntent::normalize(old('signup_intent', request('as'))) ?? \App\Support\SignupIntent::USER;
+                        @endphp
+
+                        {{-- Referral Code Notice - แสดงชื่อผู้เชิญ --}}
+                        @if (!empty($referralCode) && !empty($referrerName))
+                        <div class="mb-5 bg-gradient-to-r from-green-500/20 to-emerald-500/20 border border-green-500/30 rounded-xl p-4">
+                            <div class="flex items-center gap-4">
+                                {{-- รูปผู้เชิญ --}}
+                                @if(!empty($referrerPicture))
+                                    <img src="{{ $referrerPicture }}"
+                                         alt="{{ $referrerName }}"
+                                         class="w-12 h-12 rounded-full object-cover ring-2 ring-green-400/50 flex-shrink-0">
+                                @else
+                                    <div class="w-12 h-12 rounded-full bg-gradient-to-br from-green-400 to-emerald-600 flex items-center justify-center ring-2 ring-green-400/50 flex-shrink-0">
+                                        <i class="fas fa-user text-white text-lg"></i>
+                                    </div>
+                                @endif
+
+                                {{-- ข้อมูลผู้เชิญ --}}
+                                <div class="flex-1 min-w-0">
+                                    <p class="text-green-300 text-sm font-medium">
+                                        <i class="fas fa-handshake mr-1"></i>
+                                        คุณได้รับเชิญจาก
+                                    </p>
+                                    <p class="text-white font-bold text-lg truncate">{{ $referrerName }}</p>
+                                    <p class="text-green-400/70 text-xs">รหัส: {{ $referralCode }}</p>
+                                </div>
+
+                                {{-- ไอคอน --}}
+                                <div class="flex-shrink-0">
+                                    <div class="w-10 h-10 bg-green-500/30 rounded-full flex items-center justify-center">
+                                        <i class="fas fa-check text-green-400"></i>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        @elseif (!empty($referralCode))
+                        {{-- กรณีมีรหัสแต่หาชื่อไม่เจอ --}}
+                        <div class="mb-5 bg-green-500/20 border border-green-500/30 text-green-300 px-4 py-3 rounded-xl text-sm">
+                            <div class="flex items-center gap-2">
+                                <i class="fas fa-user-check"></i>
+                                <span>คุณถูกแนะนำโดยรหัส: <strong>{{ $referralCode }}</strong></span>
+                            </div>
+                        </div>
+                        @endif
+
+                        {{-- ตัวเลือก 2 ขั้นห่อทั้งฟอร์มและปุ่ม LINE/Google → ทุกทางสมัครได้ค่าที่เลือกเหมือนกัน --}}
+                        <x-signup.role-picker :member-type="$selectedMemberType" :intent="$selectedIntent">
                         {{-- 🔐 (2026-12-16) ถ้าเพิ่งล็อกอิน LINE มาแล้ว (มี line_temp_profile) ต้องเห็นฟอร์มสมัคร
                              เดิมแสดงแต่ปุ่ม LINE ซ้ำ → กดแล้ววนกลับมาหน้าเดิมไม่จบ --}}
                         @if($lineRequired && $showLineRegister && ! session()->has('line_temp_profile'))
@@ -349,6 +400,7 @@
 
                                 {{-- LINE Register Button --}}
                                 <a href="{{ is_string(request('ref')) && request('ref') !== '' ? route('line.login', ['ref' => request('ref')]) : route('line.login') }}"
+                                   :href="withChoice(@js(is_string(request('ref')) && request('ref') !== '' ? route('line.login', ['ref' => request('ref')]) : route('line.login')))"
                                    class="btn-shine block w-full px-6 py-4 bg-[#06C755] hover:bg-[#05B34D] text-white font-bold text-lg rounded-xl shadow-lg hover:shadow-green-500/25 transition-all">
                                     <svg class="w-6 h-6 inline-block mr-2" viewBox="0 0 24 24" fill="currentColor">
                                         <path d="M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63H17.61v1.125h1.755c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.386c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63h2.386c.346 0 .627.285.627.63 0 .349-.281.63-.63.63H17.61v1.125h1.755zm-3.855 3.016c0 .27-.174.51-.432.596-.064.021-.133.031-.199.031-.211 0-.391-.09-.51-.25l-2.443-3.317v2.94c0 .344-.279.629-.631.629-.346 0-.626-.285-.626-.629V8.108c0-.27.173-.51.43-.595.06-.023.136-.033.194-.033.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63.345 0 .63.285.63.63v4.771zm-5.741 0c0 .344-.282.629-.631.629-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63.346 0 .628.285.628.63v4.771zm-2.466.629H4.917c-.345 0-.63-.285-.63-.629V8.108c0-.345.285-.63.63-.63.348 0 .63.285.63.63v4.141h1.756c.348 0 .629.283.629.63 0 .344-.282.629-.629.629M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608.391.082.923.258 1.058.59.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645 1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314"/>
@@ -412,49 +464,6 @@
                                 </div>
                                 @endif
 
-                                {{-- Referral Code Notice - แสดงชื่อผู้เชิญ --}}
-                                @if (!empty($referralCode) && !empty($referrerName))
-                                <div class="bg-gradient-to-r from-green-500/20 to-emerald-500/20 border border-green-500/30 rounded-xl p-4">
-                                    <div class="flex items-center gap-4">
-                                        {{-- รูปผู้เชิญ --}}
-                                        @if(!empty($referrerPicture))
-                                            <img src="{{ $referrerPicture }}"
-                                                 alt="{{ $referrerName }}"
-                                                 class="w-12 h-12 rounded-full object-cover ring-2 ring-green-400/50 flex-shrink-0">
-                                        @else
-                                            <div class="w-12 h-12 rounded-full bg-gradient-to-br from-green-400 to-emerald-600 flex items-center justify-center ring-2 ring-green-400/50 flex-shrink-0">
-                                                <i class="fas fa-user text-white text-lg"></i>
-                                            </div>
-                                        @endif
-
-                                        {{-- ข้อมูลผู้เชิญ --}}
-                                        <div class="flex-1 min-w-0">
-                                            <p class="text-green-300 text-sm font-medium">
-                                                <i class="fas fa-handshake mr-1"></i>
-                                                คุณได้รับเชิญจาก
-                                            </p>
-                                            <p class="text-white font-bold text-lg truncate">{{ $referrerName }}</p>
-                                            <p class="text-green-400/70 text-xs">รหัส: {{ $referralCode }}</p>
-                                        </div>
-
-                                        {{-- ไอคอน --}}
-                                        <div class="flex-shrink-0">
-                                            <div class="w-10 h-10 bg-green-500/30 rounded-full flex items-center justify-center">
-                                                <i class="fas fa-check text-green-400"></i>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                                @elseif (!empty($referralCode))
-                                {{-- กรณีมีรหัสแต่หาชื่อไม่เจอ --}}
-                                <div class="bg-green-500/20 border border-green-500/30 text-green-300 px-4 py-3 rounded-xl text-sm">
-                                    <div class="flex items-center gap-2">
-                                        <i class="fas fa-user-check"></i>
-                                        <span>คุณถูกแนะนำโดยรหัส: <strong>{{ $referralCode }}</strong></span>
-                                    </div>
-                                </div>
-                                @endif
-
                                 {{-- Name Field --}}
                                 <div>
                                     <label for="name" class="block text-sm font-medium text-slate-300 mb-2">
@@ -466,8 +475,8 @@
                                            value="{{ old('name') }}"
                                            class="input-glow w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none transition-all @error('name') border-red-500 @enderror"
                                            placeholder="กรอกชื่อ-นามสกุลของคุณ"
-                                           required
-                                           autofocus>
+                                           required>
+                                    {{-- ไม่ใส่ autofocus: หน้าเลื่อนข้ามตัวเลือก "อยากใช้ทำอะไร" ด้านบน (มือถือไม่เห็นเลย) --}}
                                     @error('name')
                                         <p class="mt-1 text-xs text-red-400"><i class="fas fa-exclamation-circle mr-1"></i>{{ $message }}</p>
                                     @enderror
@@ -546,34 +555,15 @@
                                     @enderror
                                 </div>
 
-                                {{-- 🧭 ประเภทสมาชิก (2026-12-17): ผู้บริโภค (ค่าเริ่มต้น) | นักธุรกิจ (ต่อเข้าผังผู้บริหาร) --}}
-                                @php($selectedMemberType = in_array(old('member_type', request('member_type')), ['consumer', 'business'], true) ? old('member_type', request('member_type')) : 'consumer')
-                                <fieldset x-data="{ memberType: @js($selectedMemberType) }">
-                                    <legend class="block text-sm font-medium text-slate-300 mb-2">
-                                        <i class="fas fa-user-tag mr-2 text-cyan-400"></i>สมัครเป็น
-                                    </legend>
-                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                        <label class="flex items-start gap-3 px-4 py-3 rounded-xl border cursor-pointer transition-all"
-                                               :class="memberType === 'consumer' ? 'border-blue-500 bg-blue-500/10' : 'border-white/10 bg-white/5'">
-                                            <input type="radio" name="member_type" value="consumer" x-model="memberType" class="mt-1">
-                                            <span>
-                                                <span class="block text-sm font-semibold text-white">ผู้บริโภค</span>
-                                                <span class="block text-xs text-slate-400">ซื้อสินค้า สะสม PV รับคอมผังผู้บริโภค</span>
-                                            </span>
-                                        </label>
-                                        <label class="flex items-start gap-3 px-4 py-3 rounded-xl border cursor-pointer transition-all"
-                                               :class="memberType === 'business' ? 'border-purple-500 bg-purple-500/10' : 'border-white/10 bg-white/5'">
-                                            <input type="radio" name="member_type" value="business" x-model="memberType" class="mt-1">
-                                            <span>
-                                                <span class="block text-sm font-semibold text-white">นักธุรกิจ</span>
-                                                <span class="block text-xs text-slate-400">ได้ทั้งผังผู้บริโภค และต่อเข้าผังผู้บริหาร รับค่าบริหารสายงานจาก GP 20 ชั้น</span>
-                                            </span>
-                                        </label>
-                                    </div>
-                                    @error('member_type')
-                                        <p class="mt-1 text-xs text-red-400"><i class="fas fa-exclamation-circle mr-1"></i>{{ $message }}</p>
-                                    @enderror
-                                </fieldset>
+                                {{-- 🧭 ค่าจากตัวเลือกด้านบน (x-signup.role-picker): แบบสมาชิก + อยากใช้ทำอะไร --}}
+                                <input type="hidden" name="member_type" :value="memberType" value="{{ $selectedMemberType }}">
+                                <input type="hidden" name="signup_intent" :value="role" value="{{ $selectedIntent }}">
+                                @error('member_type')
+                                    <p class="text-xs text-red-400"><i class="fas fa-exclamation-circle mr-1"></i>{{ $message }}</p>
+                                @enderror
+                                @error('signup_intent')
+                                    <p class="text-xs text-red-400"><i class="fas fa-exclamation-circle mr-1"></i>{{ $message }}</p>
+                                @enderror
 
                                 {{-- Turnstile --}}
                                 @if(config('turnstile.enabled') && config('turnstile.site_key') && config('turnstile.points.register'))
@@ -603,6 +593,7 @@
                                 </div>
 
                                 <a href="{{ is_string(request('ref')) && request('ref') !== '' ? route('line.login', ['ref' => request('ref')]) : route('line.login') }}"
+                                   :href="withChoice(@js(is_string(request('ref')) && request('ref') !== '' ? route('line.login', ['ref' => request('ref')]) : route('line.login')))"
                                    class="w-full flex items-center justify-center gap-3 px-4 py-3 bg-[#06C755] hover:bg-[#05B34D] text-white font-semibold rounded-xl shadow-lg hover:shadow-green-500/25 hover:-translate-y-0.5 transition-all duration-300">
                                     <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
                                         <path d="M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63H17.61v1.125h1.755c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.386c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63h2.386c.346 0 .627.285.627.63 0 .349-.281.63-.63.63H17.61v1.125h1.755zm-3.855 3.016c0 .27-.174.51-.432.596-.064.021-.133.031-.199.031-.211 0-.391-.09-.51-.25l-2.443-3.317v2.94c0 .344-.279.629-.631.629-.346 0-.626-.285-.626-.629V8.108c0-.27.173-.51.43-.595.06-.023.136-.033.194-.033.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63.345 0 .63.285.63.63v4.771zm-5.741 0c0 .344-.282.629-.631.629-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63.346 0 .628.285.628.63v4.771zm-2.466.629H4.917c-.345 0-.63-.285-.63-.629V8.108c0-.345.285-.63.63-.63.348 0 .63.285.63.63v4.141h1.756c.348 0 .629.283.629.63 0 .344-.282.629-.629.629M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608.391.082.923.258 1.058.59.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645 1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314"/>
@@ -627,6 +618,7 @@
                                     </div>
                                 @endif
                                 <a href="{{ route('google.login', array_filter(['ref' => request('ref')])) }}"
+                                   :href="withChoice(@js(route('google.login', array_filter(['ref' => request('ref')]))))"
                                    class="w-full flex items-center justify-center gap-3 px-4 py-3 bg-white hover:bg-slate-100 text-slate-800 font-semibold rounded-xl shadow-lg hover:shadow-white/20 hover:-translate-y-0.5 transition-all duration-300">
                                     <svg class="w-5 h-5" viewBox="0 0 18 18" aria-hidden="true">
                                         <path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844a4.14 4.14 0 0 1-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.874 2.684-6.615z"/>
@@ -639,6 +631,7 @@
                             </div>
                             @endif
                         @endif
+                        </x-signup.role-picker>
 
                         {{-- Footer Links --}}
                         <div class="mt-6 pt-5 border-t border-white/10 text-center space-y-2">
