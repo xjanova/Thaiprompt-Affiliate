@@ -183,6 +183,8 @@ export interface SendGiftPayload {
 export interface LiveCommentGift extends GiftRef {
   quantity: number;
   amount_total: number;
+  /** 🏅 ของแต่งเกียรติยศ (null = สติ๊กเกอร์/ทิป) */
+  cosmetic_kind: CosmeticKind | null;
 }
 
 // =====================================================
@@ -403,6 +405,7 @@ export const normalizeLiveCommentGift = (raw: any): LiveCommentGift | null =>
         ...normalizeGiftRef(raw),
         quantity: Math.max(1, Math.floor(num(raw?.quantity, 1))),
         amount_total: num(raw?.amount_total),
+        cosmetic_kind: kindOf(raw?.cosmetic_kind),
       }
     : null;
 

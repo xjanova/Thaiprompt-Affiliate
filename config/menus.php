@@ -978,6 +978,16 @@ return [
             'permissions' => [],
         ],
 
+        // 🏅 (2026-12-20) ตู้ของแต่งเกียรติยศ — สีชื่อ/ป้าย/กรอบรูปที่คนอื่นมอบให้ เลือกสวมเอง
+        [
+            'id' => 'gift-wardrobe',
+            'label' => 'ตู้ของขวัญ / ของแต่ง',
+            'icon' => '🏅',
+            'route' => 'gifts.wardrobe',
+            'order' => 3.6,
+            'permissions' => [],
+        ],
+
         [
             'id' => 'tickets',
             'label' => 'Ticket Support',

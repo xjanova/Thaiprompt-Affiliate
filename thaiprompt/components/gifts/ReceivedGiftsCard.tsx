@@ -9,7 +9,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { Text } from '@/components/ui/Text';
 import { Button3D, Card3D, Icon, PriceText, formatBaht } from '@/components/ui';
 import { describeGiftSend, getReceivedGifts, type GiftHistory, type GiftSend } from '@/services/api/giftsApi';
@@ -166,12 +166,27 @@ export const ReceivedGiftsCard: React.FC<ReceivedGiftsCardProps> = ({
                   )}
                   <Text style={[typography.micro, { color: colors.textFaint }]}>{shortThaiDate(g.created_at)}</Text>
                 </View>
-                <Text style={[typography.bodyStrong, { color: colors.success }]}>
-                  +{formatBaht(g.recipient_amount ?? g.amount_total)}
-                </Text>
+                {g.cosmetic_kind && !(g.recipient_amount ?? 0) ? (
+                  // 🏅 ของแต่งที่ไม่ได้เป็นเงิน — ได้ "เกียรติ" ไปสวม
+                  <Text style={[typography.caption, { color: colors.goldDeep }]}>🏅 ของแต่ง</Text>
+                ) : (
+                  <Text style={[typography.bodyStrong, { color: colors.success }]}>
+                    +{formatBaht(g.recipient_amount ?? g.amount_total)}
+                  </Text>
+                )}
               </View>
             ))
           )}
+
+          {/* 🏅 ของแต่งเกียรติยศที่ได้รับ → เลือกสวมที่ตู้ของแต่ง */}
+          <Button3D
+            title="ตู้ของขวัญ / ของแต่ง"
+            icon="medal"
+            variant="ghost"
+            size="sm"
+            onPress={() => router.push('/gift-wardrobe' as never)}
+            style={styles.more}
+          />
 
           {hasMore && (
             <Button3D

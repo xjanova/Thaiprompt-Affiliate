@@ -159,6 +159,8 @@ export interface StoreDetail {
   opening_hours?: StoreOpeningHours;
   /** 🎨 หน้าร้านที่ผู้ขายจัดเอง (เทมเพลต 3 แบบ ชุดเดียวกับเว็บ) — server รุ่นเก่าไม่ส่ง/ส่ง null = ใช้หน้าร้านแบบเดิม */
   storefront?: StorefrontPayload | null;
+  /** 🏅 ของแต่งเกียรติยศของเจ้าของร้าน (ค่าดิบ) — แปลงด้วย normalizeUserCosmetics (giftsApi) ก่อนแสดง */
+  owner_cosmetics?: unknown;
 }
 
 /** เทมเพลตหน้าร้าน (ตรงกับ App\Support\Shop\StorefrontTemplates) */

@@ -102,6 +102,7 @@ export const INTERNAL_ROUTE_PREFIXES = [
   '/rider-documents',
   '/rider-earnings',
   '/riders',
+  '/gift-wardrobe',
   '/handover',
   '/profile-photo',
   '/ekyc',

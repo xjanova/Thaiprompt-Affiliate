@@ -55,6 +55,8 @@ import {
 import { VerifiedBadge, isVerifiedFlag } from '@/components/people/VerifiedBadge';
 import { TrainingSeal } from '@/components/badges/TrustSeals';
 import { parseTrainingBadge } from '@/components/badges/trainingBadge';
+import { DecoratedName } from '@/components/gifts';
+import { normalizeUserCosmetics } from '@/services/api/giftsApi';
 import { ThemeOverrideProvider, useTheme, shadowStyle, spacing, typography } from '@/theme';
 
 const PER_PAGE = 20;
@@ -82,6 +84,9 @@ export default function StoreDetailScreen() {
   // ธีมของเทมเพลตร้าน (null = ธีมแอปปกติ) — ครอบทั้งจอด้วย ThemeOverrideProvider ด้านล่าง
   const storefront = store?.storefront ?? null;
   const storeTheme = useMemo(() => storefrontTheme(storefront), [storefront]);
+  // 🏅 สีชื่อ/ป้าย/กรอบเกียรติยศของเจ้าของร้าน (null = หัวร้านแบบเดิม)
+  const ownerCosmetics = useMemo(() => normalizeUserCosmetics(store?.owner_cosmetics), [store?.owner_cosmetics]);
+  const logoFrameColors = ownerCosmetics?.frame?.colors ?? [];
   const { colors, gradients } = storeTheme ?? appTheme;
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [following, setFollowing] = useState(false);
@@ -300,9 +305,23 @@ export default function StoreDetailScreen() {
         </View>
         <View style={styles.heroBody}>
           <View style={styles.heroRow}>
-            <View style={[styles.logoFrame, { backgroundColor: colors.card }, shadowStyle('md', colors.shadowDark)]}>
-              <StoreLogo uri={store?.logo} size={72} radius={20} />
-            </View>
+            {logoFrameColors.length > 0 ? (
+              // 🏅 กรอบเกียรติยศรอบโลโก้ร้าน (ไล่สีตามของที่ได้รับ)
+              <LinearGradient
+                colors={(logoFrameColors.length === 1 ? [logoFrameColors[0], logoFrameColors[0]] : logoFrameColors) as [string, string, ...string[]]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={[styles.logoFrame, styles.logoFrameHonor, shadowStyle('md', colors.shadowDark)]}
+                accessible
+                accessibilityLabel={`กรอบ${ownerCosmetics!.frame!.name_th} ได้รับจาก ${ownerCosmetics!.frame!.given_by}`}
+              >
+                <StoreLogo uri={store?.logo} size={72} radius={20} />
+              </LinearGradient>
+            ) : (
+              <View style={[styles.logoFrame, { backgroundColor: colors.card }, shadowStyle('md', colors.shadowDark)]}>
+                <StoreLogo uri={store?.logo} size={72} radius={20} />
+              </View>
+            )}
             {!!store?.joinedAt && (
               <MetaItem
                 icon="calendar-blank"
@@ -314,9 +333,13 @@ export default function StoreDetailScreen() {
           </View>
 
           <View style={styles.nameRow}>
-            <Text numberOfLines={2} style={[typography.serif, styles.name, { color: colors.textStrong }]}>
-              {store?.name || 'ร้านค้า'}
-            </Text>
+            <DecoratedName
+              name={store?.name || 'ร้านค้า'}
+              cosmetics={ownerCosmetics}
+              numberOfLines={2}
+              badgeSize={22}
+              style={[typography.serif, styles.name, { color: colors.textStrong }]}
+            />
             {store?.is_verified && <Icon name="seal-check" size={20} color={colors.goldDeep} weight="fill" />}
           </View>
 
@@ -572,6 +595,10 @@ const styles = StyleSheet.create({
   logoFrame: {
     padding: 3,
     borderRadius: 23,
+  },
+  logoFrameHonor: {
+    padding: 4,
+    borderRadius: 24,
   },
   joined: {
     flex: 1,

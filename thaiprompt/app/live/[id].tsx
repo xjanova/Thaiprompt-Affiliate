@@ -34,8 +34,15 @@ import { Button3D, Card3D, EmptyState, Icon, Pill, PriceText, Screen, formatBaht
 import { CartButton } from '@/components/shop';
 import { LivePlayer } from '@/components/live/LivePlayer';
 import { LiveBadge, compactCount } from '@/components/live/LiveKit';
-import { GiftAnimationOverlay, GiftSheet, type GiftAnimationOverlayHandle, type GiftOverlayEvent } from '@/components/gifts';
-import type { GiftSend } from '@/services/api/giftsApi';
+import {
+  DecoratedName,
+  FramedAvatar,
+  GiftAnimationOverlay,
+  GiftSheet,
+  type GiftAnimationOverlayHandle,
+  type GiftOverlayEvent,
+} from '@/components/gifts';
+import type { GiftSend, UserCosmetics } from '@/services/api/giftsApi';
 import { useAuthStore } from '@/stores/authStore';
 import { useCartStore } from '@/stores/cartStore';
 import {
@@ -91,6 +98,8 @@ export default function LiveWatchScreen() {
   const [live, setLive] = useState<LiveState | null>(null);
   const [comments, setComments] = useState<LiveComment[]>([]);
   const [viewer, setViewer] = useState<{ is_host: boolean; notify_live: boolean }>({ is_host: false, notify_live: false });
+  // 🏅 ของแต่งเกียรติยศของผู้ไลฟ์ (หัวห้อง)
+  const [hostCosmetics, setHostCosmetics] = useState<UserCosmetics | null>(null);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [commentNote, setCommentNote] = useState<string | null>(null);
@@ -155,7 +164,7 @@ export default function LiveWatchScreen() {
         animation: c.gift.animation,
         tier: c.gift.tier,
         quantity: c.gift.quantity,
-        title: `${c.name} ส่ง ${c.gift.name_th} x${c.gift.quantity}`,
+        title: c.gift.cosmetic_kind ? `${c.name} มอบ ${c.gift.name_th}` : `${c.name} ส่ง ${c.gift.name_th} x${c.gift.quantity}`,
         subtitle: c.gift.amount_total > 0 ? formatBaht(c.gift.amount_total) : undefined,
       };
       if (overlayRef.current) overlayRef.current.play(event);
@@ -196,6 +205,7 @@ export default function LiveWatchScreen() {
     if (res.success) {
       setSession(res.data.session);
       setViewer(res.data.viewer);
+      setHostCosmetics(res.data.host.cosmetics);
       lastIdRef.current = 0;
       setComments([]);
       applyComments(res.data.comments, { initial: true, serverTime: res.data.state.server_time });
@@ -458,13 +468,19 @@ export default function LiveWatchScreen() {
           accessibilityLabel={`ไปหน้าร้าน ${session?.store?.name ?? ''}`}
         >
           {session?.store?.logo ? (
-            <Image source={{ uri: session.store.logo }} style={[styles.logo, { backgroundColor: colors.inset }]} contentFit="cover" />
+            // 🏅 กรอบรูปเกียรติยศของผู้ไลฟ์ (ไม่มี = รูปเดิม)
+            <FramedAvatar cosmetics={hostCosmetics} size={28}>
+              <Image source={{ uri: session.store.logo }} style={[styles.logo, { backgroundColor: colors.inset }]} contentFit="cover" />
+            </FramedAvatar>
           ) : (
             <Icon name="storefront" size={18} color={colors.textMuted} />
           )}
-          <Text numberOfLines={1} style={[typography.bodyStrong, styles.flex, { color: colors.text }]}>
-            {session?.store?.name ?? 'ร้านค้า'}
-          </Text>
+          <DecoratedName
+            name={session?.store?.name ?? 'ร้านค้า'}
+            cosmetics={hostCosmetics}
+            style={[typography.bodyStrong, { color: colors.text }]}
+            containerStyle={styles.flex}
+          />
         </Pressable>
         {isLive && (
           <View style={styles.stat}>
@@ -633,10 +649,15 @@ const CommentRow: React.FC<{ comment: LiveComment }> = React.memo(({ comment }) 
           {comment.gift.emoji}
         </Text>
         <Text style={[typography.bodySm, styles.flex, { color: colors.text }]}>
-          <Text style={[typography.bodySm, styles.commentName, { color: colors.textStrong }]}>{comment.name}</Text>
+          <DecoratedName
+            inline
+            name={comment.name}
+            cosmetics={comment.cosmetics}
+            style={[typography.bodySm, styles.commentName, { color: colors.textStrong }]}
+          />
           {'  '}
           <Text style={[typography.bodySm, styles.commentName, { color: colors.goldDeep }]}>
-            ส่ง {comment.gift.name_th} x{comment.gift.quantity}
+            {comment.gift.cosmetic_kind ? `มอบ ${comment.gift.name_th}` : `ส่ง ${comment.gift.name_th} x${comment.gift.quantity}`}
           </Text>
           {/* ข้อความแนบ (ข้ามถ้า server ใส่ชื่อของขวัญไว้ใน body ซ้ำ) */}
           {comment.body && !comment.body.includes(comment.gift.name_th) ? `  ${comment.body}` : ''}
@@ -647,10 +668,16 @@ const CommentRow: React.FC<{ comment: LiveComment }> = React.memo(({ comment }) 
   return (
     <View style={styles.comment}>
       <Text style={[typography.bodySm, { color: colors.text }]}>
-        <Text style={[typography.bodySm, styles.commentName, { color: comment.is_seller ? colors.goldDeep : colors.textStrong }]}>
-          {comment.name}
-          {comment.is_seller ? ' · ร้าน' : ''}
-        </Text>
+        {/* 🏅 สีชื่อ + ป้ายเกียรติยศ (inline = span ล้วน ไม่มีแอนิเมชัน เบาสำหรับรายการยาว) */}
+        <DecoratedName
+          inline
+          name={comment.name}
+          cosmetics={comment.cosmetics}
+          style={[typography.bodySm, styles.commentName, { color: comment.is_seller ? colors.goldDeep : colors.textStrong }]}
+        />
+        {comment.is_seller ? (
+          <Text style={[typography.bodySm, styles.commentName, { color: colors.goldDeep }]}> · ร้าน</Text>
+        ) : null}
         {'  '}
         {comment.body}
       </Text>

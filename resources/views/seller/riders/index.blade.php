@@ -10,6 +10,7 @@
  --}}
 
 @section('content')
+<x-gifts.cosmetic-assets />{{-- 🏅 สีชื่อ/ป้าย/กรอบเกียรติยศของไรเดอร์ (ต้องอยู่นอก template) --}}
 <div class="sv4-page" x-data="storeRiders({
         favUrl: @js(route('seller.riders.favorite', ['riderId' => '__ID__'])),
         banUrl: @js(route('seller.riders.ban', ['riderId' => '__ID__'])),
@@ -41,10 +42,12 @@
             <div class="flex flex-col gap-2">
                 <template x-for="r in favorites" :key="r.id">
                     <div class="flex items-center gap-3 rounded-xl border border-gray-200 p-3 dark:border-gray-700">
-                        <template x-if="r.photo_url"><img :src="r.photo_url" alt="" class="h-11 w-11 rounded-full object-cover" loading="lazy"></template>
-                        <template x-if="!r.photo_url"><div class="grid h-11 w-11 place-items-center rounded-full bg-gray-100 text-xl dark:bg-gray-700">🛵</div></template>
+                        <x-gifts.alpine-frame cosmetics="r.cosmetics">
+                            <template x-if="r.photo_url"><img :src="r.photo_url" alt="" class="h-11 w-11 rounded-full object-cover" loading="lazy"></template>
+                            <template x-if="!r.photo_url"><div class="grid h-11 w-11 place-items-center rounded-full bg-gray-100 text-xl dark:bg-gray-700">🛵</div></template>
+                        </x-gifts.alpine-frame>
                         <div class="min-w-0 flex-1">
-                            <div class="truncate font-bold text-gray-900 dark:text-white" x-text="r.display_name"></div>
+                            <div class="font-bold text-gray-900 dark:text-white"><x-gifts.alpine-name name="r.display_name" cosmetics="r.cosmetics" /></div>
                             <div class="flex flex-wrap gap-x-2 text-xs text-gray-500 dark:text-gray-400">
                                 <span x-text="r.rating !== null ? ('⭐ ' + r.rating.toFixed(1) + ' (' + r.rating_count + ')') : '⭐ ยังไม่มีคะแนน'"></span>
                                 <span x-text="'🏁 ' + r.completed_jobs + ' งาน'"></span>

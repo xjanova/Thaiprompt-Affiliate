@@ -7,6 +7,8 @@
  * - verified = ตรา "ยืนยันตัวตนแล้ว" มุมขวาล่าง (มีจุดออนไลน์อยู่แล้ว → ย้ายไปมุมขวาบน)
  * - training = ตรา "ผ่านการอบรม" (ห้องเรียน) มุมซ้ายของขอบเดียวกัน — ค่าดิบ training_badge จาก server
  *   รูปเป็นรูปอะไรก็ได้ที่ผู้ใช้เลือก ความน่าเชื่อถือดูจากป้ายนี้
+ * - frame = 🏅 กรอบรูปเกียรติยศที่คนอื่นมอบให้ (cosmetics.frame) → วงรอบรูปเป็นสีของกรอบแทนวงทอง หนาขึ้นเล็กน้อย
+ *   (ภาพนิ่ง ไม่ขยับ — ใช้ในรายการยาวได้ · จุดออนไลน์/ตรายังอยู่ตำแหน่งเดิม)
  *
  * @example
  * <PersonAvatar uri={rider.photo_url} name={rider.display_name} size={56} online />
@@ -22,6 +24,7 @@ import { useTheme, FONT } from '@/theme';
 import { VerifiedBadge } from './VerifiedBadge';
 import { TrainingBadgeSeal } from '@/components/badges/TrustSeals';
 import type { TrainingRole } from '@/components/badges/trainingBadge';
+import type { CosmeticRef } from '@/services/api/giftsApi';
 
 export interface PersonAvatarProps {
   uri?: string | null;
@@ -44,6 +47,8 @@ export interface PersonAvatarProps {
   training?: unknown;
   /** บทบาทของคนในรูป (ใช้เมื่อ server ไม่ส่ง role ในตรา) */
   trainingRole?: TrainingRole;
+  /** 🏅 กรอบรูปเกียรติยศ (null/ไม่ส่ง = วงทองปกติ) */
+  frame?: CosmeticRef | null;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -58,7 +63,7 @@ export const initialOfName = (name: string | null | undefined): string | null =>
 };
 
 export const PersonAvatar: React.FC<PersonAvatarProps> = memo(
-  ({ uri, name, size = 48, ring = 'gold', online, surfaceColor, verified = false, training, trainingRole, style }) => {
+  ({ uri, name, size = 48, ring = 'gold', online, surfaceColor, verified = false, training, trainingRole, frame, style }) => {
     const { colors, gradients } = useTheme();
     const [failed, setFailed] = useState(false);
 
@@ -67,8 +72,16 @@ export const PersonAvatar: React.FC<PersonAvatarProps> = memo(
       setFailed(false);
     }, [uri]);
 
-    const ringWidth = ring === 'gold' ? Math.max(2, Math.round(size * 0.045)) : 0;
-    const gap = ring === 'gold' ? Math.max(1.5, Math.round(size * 0.03)) : 0;
+    // 🏅 มีกรอบเกียรติยศ = แสดงวงเสมอ (แม้ ring='none') ด้วยสีของกรอบ
+    const framed = !!frame && frame.colors.length > 0;
+    const showRing = ring === 'gold' || framed;
+    const ringWidth = showRing ? Math.max(framed ? 3 : 2, Math.round(size * (framed ? 0.07 : 0.045))) : 0;
+    const gap = showRing ? Math.max(1.5, Math.round(size * 0.03)) : 0;
+    const ringColors = (framed
+      ? frame!.colors.length === 1
+        ? [frame!.colors[0], frame!.colors[0]]
+        : frame!.colors
+      : gradients.gold) as unknown as typeof gradients.gold;
     const inner = size - (ringWidth + gap) * 2;
     const dot = Math.max(10, Math.round(size * 0.24));
     const badge = Math.max(14, Math.round(size * 0.3));
@@ -114,11 +127,11 @@ export const PersonAvatar: React.FC<PersonAvatarProps> = memo(
         style={[{ width: size, height: size }, style]}
         accessible
         accessibilityRole="image"
-        accessibilityLabel={`รูปของ ${name || 'ผู้ใช้'}${verified ? ' ยืนยันตัวตนแล้ว' : ''}${online === true ? ' ออนไลน์อยู่' : ''}`}
+        accessibilityLabel={`รูปของ ${name || 'ผู้ใช้'}${verified ? ' ยืนยันตัวตนแล้ว' : ''}${online === true ? ' ออนไลน์อยู่' : ''}${framed ? ` · กรอบ${frame!.name_th} ได้รับจาก ${frame!.given_by}` : ''}`}
       >
-        {ring === 'gold' ? (
+        {showRing ? (
           <LinearGradient
-            colors={gradients.gold}
+            colors={ringColors}
             start={{ x: 0.1, y: 0 }}
             end={{ x: 0.9, y: 1 }}
             style={[styles.center, { width: size, height: size, borderRadius: size / 2 }]}

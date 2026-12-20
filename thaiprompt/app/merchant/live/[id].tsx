@@ -69,6 +69,7 @@ import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
 import { useAuthStore } from '@/stores/authStore';
 import type { ApiFailure } from '@/services/api/client';
 import type { LiveComment } from '@/services/api/liveApi';
+import { DecoratedName } from '@/components/gifts';
 import type { SellerProductListItem } from '@/services/api/sellerProductApi';
 import {
   LIVE_MAX_PRODUCTS,
@@ -1397,16 +1398,21 @@ const CommentRow: React.FC<CommentRowProps> = ({ comment: c, first, locked, hidi
   return (
     <View style={[styles.commentRow, !first && { borderTopColor: colors.divider, borderTopWidth: 1 }]}>
       <View style={styles.commentHead}>
-        <Text numberOfLines={1} style={[typography.bodySm, styles.bold, styles.flexShrink, { color: c.is_seller ? colors.goldDeep : colors.textStrong }]}>
-          {c.name}
-        </Text>
+        {/* 🏅 สีชื่อ + ป้ายเกียรติยศของผู้ชม */}
+        <DecoratedName
+          name={c.name}
+          cosmetics={c.cosmetics}
+          style={[typography.bodySm, styles.bold, { color: c.is_seller ? colors.goldDeep : colors.textStrong }]}
+          containerStyle={styles.flexShrink}
+          badgeSize={16}
+        />
         {c.is_seller && <Pill label="ร้าน" tone="gold" size="sm" />}
         {!!c.created_at && <Text style={[typography.micro, { color: colors.textFaint }]}>{formatClock(c.created_at)}</Text>}
       </View>
       {/* คอมเมนต์ของขวัญจากผู้ชม: อีโมจิ + "ส่ง {ชื่อ} x{จำนวน}" */}
       {!!c.gift && (
         <Text style={[typography.bodySm, styles.gapXs, styles.bold, { color: colors.goldDeep }]}>
-          {c.gift.emoji} ส่ง {c.gift.name_th} x{c.gift.quantity}
+          {c.gift.emoji} {c.gift.cosmetic_kind ? `มอบ ${c.gift.name_th}` : `ส่ง ${c.gift.name_th} x${c.gift.quantity}`}
         </Text>
       )}
       {!!c.body && (!c.gift || !c.body.includes(c.gift.name_th)) && (

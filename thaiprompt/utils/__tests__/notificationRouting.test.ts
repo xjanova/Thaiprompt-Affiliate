@@ -239,3 +239,14 @@ describe('routeForNotification — ผลยืนยันตัวตน (eKYC
     expect(routeForNotification({ type: 'general', url: '/ekyc' })).toBe('/ekyc');
   });
 });
+
+describe('routeForNotification — 🎁 ของขวัญ / 🏅 ของแต่งเกียรติยศ', () => {
+  it('ได้รับของแต่ง (screen=gift-wardrobe) → ตู้ของแต่ง', () => {
+    expect(routeForNotification({ type: 'gift_received', screen: 'gift-wardrobe', gift_send_id: 3 })).toBe('/gift-wardrobe');
+  });
+
+  it('ไรเดอร์ได้ทิป → หน้ารายได้ไรเดอร์ · คนอื่น → ประวัติกระเป๋าเงิน', () => {
+    expect(routeForNotification({ type: 'gift_received', screen: 'rider-earnings' })).toBe('/rider-earnings');
+    expect(routeForNotification({ type: 'gift_received', screen: 'wallet' })).toBe('/wallet-history');
+  });
+});

@@ -330,6 +330,12 @@ export const routeForNotification = (data: PushData | null | undefined): string 
       // ผลคำขอเปิดร้าน → หน้าร้านของฉัน (หน้านี้พาไปสมัคร/ดูสถานะเอง)
       path = '/merchant';
       break;
+    case 'gift_received': {
+      // 🎁 ได้รับทิป/ของขวัญ (GiftService::afterSent — data.screen) · 🏅 ของแต่ง → ตู้ของแต่ง (เลือกสวม)
+      const giftScreen = typeof data.screen === 'string' ? data.screen : '';
+      path = giftScreen === 'gift-wardrobe' ? '/gift-wardrobe' : giftScreen === 'rider-earnings' ? '/rider-earnings' : '/wallet-history';
+      break;
+    }
     case 'kyc_result':
       // ผลยืนยันตัวตน (อนุมัติ/ไม่ผ่าน/ให้ถ่ายใหม่) — หน้าผลดึง GET /ekyc/status เอง ไม่เชื่อค่าจาก payload
       path = '/ekyc/result';

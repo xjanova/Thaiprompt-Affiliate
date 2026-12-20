@@ -836,9 +836,11 @@ class GiftService
             'amount_total' => round((float) $send->amount_total, 2),
             // ให้หน้าดูรู้ว่าบรรทัดไหนเป็นของที่ตัวเองเพิ่งส่ง (เล่นแอนิเมชันไปแล้ว ไม่เล่นซ้ำ)
             'send_id' => (int) $send->id,
+            // 🏅 ของแต่งเกียรติยศ (null = สติ๊กเกอร์/ทิป) — หน้าดูเขียน "มอบ" แทน "ส่ง xN"
+            'cosmetic_kind' => in_array($snapshot['kind'] ?? null, GiftItem::COSMETIC_KINDS, true) ? $snapshot['kind'] : null,
         ];
 
-        $body = in_array($snapshot['kind'] ?? null, GiftItem::COSMETIC_KINDS, true)
+        $body = $gift['cosmetic_kind'] !== null
             ? $gift['emoji'].' มอบ'.$gift['name_th'].'ให้ผู้ไลฟ์'
             : $gift['emoji'].' ส่ง'.$gift['name_th'].($gift['quantity'] > 1 ? ' x'.$gift['quantity'] : '');
         if ($send->message) {

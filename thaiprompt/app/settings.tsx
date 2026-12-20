@@ -426,6 +426,14 @@ export default function SettingsScreen() {
         />
         {isAuthenticated && (
           <MenuRow
+            icon="medal"
+            title="ตู้ของขวัญ / ของแต่ง"
+            subtitle="สีชื่อ ป้ายวิบวับ กรอบรูป ที่คนอื่นมอบให้ — เลือกสวมได้"
+            onPress={() => router.push('/gift-wardrobe' as never)}
+          />
+        )}
+        {isAuthenticated && (
+          <MenuRow
             icon="shield"
             title="รายชื่อที่บล็อก & รายงาน"
             subtitle="ปลดบล็อก ดูคะแนนและรายงานที่คุณโดน"
