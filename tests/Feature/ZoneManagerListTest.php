@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\Order;
 use App\Models\Setting;
 use App\Models\User;
+use App\Models\ZoneClaim;
+use App\Models\ZoneManagerAppointment;
 use App\Services\GpSplitService;
 use App\Services\ZoneMapService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -129,7 +131,79 @@ class ZoneManagerListTest extends TestCase
             ->get(route('admin.pricing.gp-split'))
             ->assertOk()
             ->assertSee('name="zone_manager_user_ids"', false)
-            ->assertSee('ผู้จัดการเขต (แผนที่เขต)');
+            ->assertSee('name="keymen_user_ids"', false)
+            ->assertSee('name="ceo_user_id"', false)
+            ->assertSee('ใครเป็นใคร · ได้อะไร');
+    }
+
+    /**
+     * ตารางบทบาท (เจ้าของสั่ง 2026-12-20) — 1 คน = 1 แถว บอกบทบาทแยกกัน + สิ่งที่ได้ (เขตที่จอง หนังสือแต่งตั้ง ยอด GP)
+     * คนที่จองเขตไว้แต่ไม่อยู่ในรายชื่อไหน (เช่น จองตอนเปิดให้ทุกคน) ขึ้นเป็นแถว "ไม่มีบทบาท"
+     */
+    public function test_role_table_lists_each_person_once_with_roles_and_what_they_get(): void
+    {
+        $ceo = User::factory()->create(['name' => 'ซีอีโอ']);
+        $both = User::factory()->create(['name' => 'คีย์แมนและผู้จัดการเขต']);
+        $zoneOnly = User::factory()->create(['name' => 'ผู้จัดการเขตอย่างเดียว']);
+        $claimer = User::factory()->create(['name' => 'จองตอนเปิดให้ทุกคน']);
+
+        Setting::set(GpSplitService::KEY_CEO_USER_ID, (string) $ceo->id, 'string', 'gp_split');
+        Setting::set(GpSplitService::KEY_KEYMEN_USER_IDS, json_encode([$both->id]), 'json', 'gp_split');
+        Setting::set(ZoneMapService::KEY_MANAGER_USER_IDS, json_encode([$both->id, $zoneOnly->id]), 'json', 'zone_map');
+        Cache::flush();
+
+        ZoneClaim::create(['user_id' => $zoneOnly->id, 'amp_code' => '1001', 'pro_code' => '10']);
+        ZoneClaim::create(['user_id' => $zoneOnly->id, 'amp_code' => '1002', 'pro_code' => '10']);
+        ZoneClaim::create(['user_id' => $claimer->id, 'amp_code' => '1003', 'pro_code' => '10']);
+        ZoneManagerAppointment::create([
+            'user_id' => $zoneOnly->id,
+            'appointment_no' => 'ZM-TEST-001',
+            'verify_code' => Str::random(20),
+            'appointee_name' => 'ผู้จัดการเขตอย่างเดียว',
+            'position_title' => 'ผู้จัดการเขต',
+            'territory' => [],
+            'responsibilities' => [],
+            'effective_date' => now()->toDateString(),
+            'signer_name' => 'ผู้ลงนาม',
+            'signer_title' => 'CEO',
+        ]);
+
+        $response = $this->actingAs($this->admin())->get(route('admin.pricing.gp-split'))->assertOk();
+        $rows = collect($response->viewData('roleRows'))->keyBy('id');
+
+        $this->assertSame([$ceo->id, $both->id, $zoneOnly->id, $claimer->id], $rows->keys()->all());
+        $this->assertSame(['ceo' => true, 'keyman' => false, 'zone' => false], $rows[$ceo->id]['roles']);
+        $this->assertSame(['ceo' => false, 'keyman' => true, 'zone' => true], $rows[$both->id]['roles']);
+        $this->assertSame(['ceo' => false, 'keyman' => false, 'zone' => true], $rows[$zoneOnly->id]['roles']);
+        $this->assertSame(['ceo' => false, 'keyman' => false, 'zone' => false], $rows[$claimer->id]['roles']);
+        $this->assertSame($rows[$both->id]['roles'], $rows[$both->id]['saved']);
+
+        $this->assertSame(2, $rows[$zoneOnly->id]['zone_claims']);
+        $this->assertSame(['no' => 'ZM-TEST-001', 'active' => true], $rows[$zoneOnly->id]['appointment']);
+        $this->assertNull($rows[$both->id]['appointment']);
+        $this->assertSame(1, $rows[$claimer->id]['zone_claims']);
+
+        // ไม่มีรูป = null (หน้าเว็บแสดงอักษรแรก ไม่เรียกรูปจากเว็บนอก)
+        $this->assertNull($rows[$ceo->id]['avatar']);
+
+        // ค่าที่ส่งไปบันทึกยังแยก 3 ชุดเหมือนเดิม
+        $response->assertSee('name="keymen_user_ids" value="'.$both->id.'"', false)
+            ->assertSee('name="zone_manager_user_ids" value="'.$both->id.', '.$zoneOnly->id.'"', false)
+            ->assertSee('name="ceo_user_id" value="'.$ceo->id.'"', false);
+    }
+
+    public function test_user_search_returns_what_each_person_gets(): void
+    {
+        $user = User::factory()->create(['name' => 'คนค้นหาเจอ']);
+        ZoneClaim::create(['user_id' => $user->id, 'amp_code' => '1001', 'pro_code' => '10']);
+
+        $this->actingAs($this->admin())
+            ->getJson(route('admin.pricing.gp-split.users', ['q' => (string) $user->id]))
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $user->id)
+            ->assertJsonPath('data.0.zone_claims', 1)
+            ->assertJsonPath('data.0.appointment', null)
+            ->assertJsonPath('data.0.avatar', null);
     }
 
     public function test_admin_toggles_open_to_all_and_old_forms_keep_it(): void
