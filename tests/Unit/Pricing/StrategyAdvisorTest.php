@@ -175,15 +175,15 @@ class StrategyAdvisorTest extends TestCase
     {
         $plan = $this->advisor()->plan($this->baseInput(['delivery' => 'rider']));
 
-        // ค่าเริ่มต้น 30 บาท (2 กม.แรก) + 10 บาท/กม. × (3 − 2) = 40 บาท
-        $this->assertSame(40.0, $plan['delivery']['estimated_fee']);
-        // 2 × 40 ÷ 22.48% ≈ 355.9 (ราคาร้าน) × 1.15 ≈ 409.3 (ยอดบิลออนไลน์) → ปัดขึ้นทีละ 50 = 450
-        $this->assertSame(450.0, $plan['delivery']['free_delivery_threshold']);
-        // 450 ÷ 148.35 (ราคาออนไลน์ต่อชิ้น) = 3.03 → 4 ชิ้น
-        $this->assertSame(4, $plan['delivery']['units_for_free_delivery']);
+        // ค่าเริ่มต้น (2026-12-20) 10 บาท (1 กม.แรก) + 10 บาท/กม. × (3 − 1) = 30 บาท
+        $this->assertSame(30.0, $plan['delivery']['estimated_fee']);
+        // 2 × 30 ÷ 22.48% ≈ 266.9 (ราคาร้าน) × 1.15 ≈ 306.9 (ยอดบิลออนไลน์) → ปัดขึ้นทีละ 50 = 350
+        $this->assertSame(350.0, $plan['delivery']['free_delivery_threshold']);
+        // 350 ÷ 148.35 (ราคาออนไลน์ต่อชิ้น) = 2.36 → 3 ชิ้น
+        $this->assertSame(3, $plan['delivery']['units_for_free_delivery']);
 
         $joined = implode("\n", $plan['recommendations']);
-        $this->assertStringContainsString('ส่งฟรีเมื่อซื้อครบ 450', $joined);
+        $this->assertStringContainsString('ส่งฟรีเมื่อซื้อครบ 350', $joined);
     }
 
     public function test_rider_fee_follows_settings(): void
