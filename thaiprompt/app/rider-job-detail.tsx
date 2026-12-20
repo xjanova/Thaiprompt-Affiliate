@@ -69,7 +69,7 @@ import { RiderSheet } from '@/components/rider/RiderSheet';
 import { JobCompleteCelebration } from '@/components/rider/JobCompleteCelebration';
 import { RiderHandoverPanel } from '@/components/rider/RiderHandoverPanel';
 import { RiderPickupScanSheet } from '@/components/rider/RiderPickupScanSheet';
-import { CargoWeightPills, JobCargoList, hasCargo } from '@/components/rider/JobCargoList';
+import { CargoWeightPills, JobCargoList, hasCargo, hasCargoItems } from '@/components/rider/JobCargoList';
 import { PartyModerationPanel } from '@/components/moderation/PartyModerationPanel';
 import { clearHandoverCache } from '@/components/rider/handoverCache';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
@@ -1211,11 +1211,10 @@ export default function RiderJobDetailScreen() {
           <Card3D style={styles.block} padding={spacing.lg}>
             <CardHead icon="receipt" title="รายการ" />
             {/* ของที่ต้องส่ง + รูป + น้ำหนัก/ค่าของหนัก (2026-12-20) · ไม่มีรายการ = ข้อความสรุปแบบเดิม */}
-            {hasCargo(job.cargo) ? (
-              <JobCargoList cargo={job.cargo} />
-            ) : (
+            {!hasCargoItems(job.cargo) && (!!job.items_summary || !!job.description) && (
               <Text style={[typography.body, { color: colors.text }]}>{job.items_summary || job.description}</Text>
             )}
+            {hasCargo(job.cargo) && <JobCargoList cargo={job.cargo} />}
           </Card3D>
         )}
 

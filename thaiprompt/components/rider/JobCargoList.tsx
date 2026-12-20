@@ -29,6 +29,9 @@ const formatKg = (kg: number): string => String(Math.round(kg * 100) / 100);
 export const hasCargo = (cargo: RiderJobCargo | null | undefined): boolean =>
   !!cargo && ((cargo.items?.length ?? 0) > 0 || (typeof cargo.weight_kg === 'number' && cargo.weight_kg > 0));
 
+/** มีรายการสินค้าให้แสดงไหม (ไม่มี = ใช้ข้อความสรุป items_summary เดิมแทน) */
+export const hasCargoItems = (cargo: RiderJobCargo | null | undefined): boolean => (cargo?.items?.length ?? 0) > 0;
+
 /** ป้ายน้ำหนัก/ของหนัก (ใช้บนการ์ดข้อเสนองานและหน้ารายละเอียด) */
 export const CargoWeightPills: React.FC<{ cargo: RiderJobCargo | null | undefined }> = ({ cargo }) => {
   if (!cargo || typeof cargo.weight_kg !== 'number' || cargo.weight_kg <= 0) return null;

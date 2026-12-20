@@ -46,7 +46,8 @@
         @endif
     </div>
 
-    @if(!empty($job['items_summary']))
+    {{-- มีรายการของพร้อมรูปแล้ว = ไม่ต้องแสดงข้อความสรุปซ้ำ --}}
+    @if(!empty($job['items_summary']) && empty($job['cargo']['items']))
         <p class="nvm-desc">{{ \Illuminate\Support\Str::limit($job['items_summary'], 140) }}</p>
     @endif
     {{-- ของที่ต้องส่ง + รูป + ป้ายของหนัก (2026-12-20) --}}

@@ -28,7 +28,7 @@ import {
 } from './riderHelpers';
 import { IconTile, MapTag, NavyCard, jobTypeIcon } from './RiderVisuals';
 import { RouteSketch, hasDrawableRoute } from './RouteSketch';
-import { JobCargoList, hasCargo } from './JobCargoList';
+import { JobCargoList, hasCargo, hasCargoItems } from './JobCargoList';
 
 export interface JobOfferCardProps {
   job: RiderJobSummary;
@@ -228,13 +228,15 @@ export const JobOfferCard: React.FC<JobOfferCardProps> = ({ job, accepting, disa
         </View>
 
         {/* ของที่ต้องส่ง + รูป + ป้ายของหนัก (2026-12-20) — เห็นก่อนกดรับ */}
-        {hasCargo(job.cargo) ? (
+        {/*   ไม่มีรายการ (งานเก่า/อ่านรายการไม่ได้) แต่มีน้ำหนัก = ป้ายน้ำหนัก + ข้อความสรุปเดิม */}
+        {hasCargo(job.cargo) && (
           <View style={[styles.itemsRow, { borderTopColor: colors.divider }]}>
             <View style={styles.flex}>
               <JobCargoList cargo={job.cargo} compact />
             </View>
           </View>
-        ) : !!job.items_summary && (
+        )}
+        {!hasCargoItems(job.cargo) && !!job.items_summary && (
           <View style={[styles.itemsRow, { borderTopColor: colors.divider }]}>
             <Icon name="receipt" size={16} color={colors.textMuted} />
             <Text style={[typography.bodySm, styles.flex, { color: colors.text }]} numberOfLines={2}>
