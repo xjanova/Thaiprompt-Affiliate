@@ -18,6 +18,7 @@ use App\Services\ManagementTreeService;
 use App\Services\MlmBinaryService;
 use App\Services\MlmUnilevelService;
 use App\Services\ReferralShareService;
+use App\Support\SignupIntent;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -106,10 +107,13 @@ class RegisterController extends Controller
             'referral_code' => ['nullable', 'string', 'max:64'],
             // 🧭 (2026-12-17) ผู้บริโภค (ค่าเริ่มต้น) | นักธุรกิจ (ต่อเข้าผังผู้บริหารใต้ผู้แนะนำจริง)
             'member_type' => ['nullable', 'in:'.implode(',', MlmMember::TYPES)],
+            // 🧭 (2026-12-20) อยากใช้ทำอะไร: ผู้ใช้ทั่วไป | ร้านค้า | ไรเดอร์ → บอกว่าสมัครเสร็จพาไปหน้าไหนต่อ
+            'signup_intent' => ['nullable', 'in:'.implode(',', SignupIntent::ALL)],
         ];
 
         $validated = $request->validate($rules, [
             'member_type.in' => 'กรุณาเลือกประเภทสมาชิก: ผู้บริโภค หรือ นักธุรกิจ',
+            'signup_intent.in' => 'กรุณาเลือกว่าจะใช้งานเป็น ผู้ใช้ทั่วไป ร้านค้า หรือ ไรเดอร์',
         ]);
         $memberType = $validated['member_type'] ?? MlmMember::TYPE_CONSUMER;
 
@@ -203,8 +207,11 @@ class RegisterController extends Controller
 
         // เข้าแดชบอร์ดทันที + แนบปุ่มเพิ่มเพื่อน LINE OA ของ Thaiprompt (หน้า home แสดงการ์ดให้กด)
         // ใช้ basicId จริงจาก Messaging token — ไม่ใช่ OA ที่ผูกกับ Login channel (ซึ่งตอนนี้เป็นของจันทรา)
-        $redirect = redirect()->route('user.home')
-            ->with('success', 'ลงทะเบียนสำเร็จ! ยินดีต้อนรับสู่ระบบสายงาน');
+        // 🧭 เลือกร้านค้า/ไรเดอร์ไว้ → พาไปหน้ายื่นขอเปิดร้าน / ใบสมัครไรเดอร์ต่อเลย ไม่ต้องหาเมนูเอง
+        $intent = $validated['signup_intent'] ?? null;
+        $nextStep = SignupIntent::nextStepPath($intent);
+        $redirect = ($nextStep ? redirect($nextStep) : redirect()->route('user.home'))
+            ->with('success', SignupIntent::welcomeMessage($intent) ?? 'ลงทะเบียนสำเร็จ! ยินดีต้อนรับสู่ระบบสายงาน');
 
         $oaAddFriendUrl = app(LineService::class)->getOaAddFriendUrl();
         if ($oaAddFriendUrl) {
