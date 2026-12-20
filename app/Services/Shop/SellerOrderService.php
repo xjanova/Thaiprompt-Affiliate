@@ -358,10 +358,15 @@ class SellerOrderService
      */
     private function requestRider(Order $order, int $sellerId, array $data = []): Order
     {
+        // 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์ที่ว่างอยู่ไว้แล้ว → ร้านเลือกไรเดอร์คนอื่นไม่ได้ (สิทธิ์ลูกค้าเหนือกว่าร้าน)
+        //    ตอบรหัส CUSTOMER_RIDER_LOCKED (409) ตรงๆ ให้แอป/เว็บรู้ว่าต้องเรียกแบบไม่เลือกไรเดอร์
         try {
-            // 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์ที่ว่างอยู่ไว้แล้ว → ร้านเลือกไรเดอร์คนอื่นไม่ได้ (สิทธิ์ลูกค้าเหนือกว่าร้าน)
             app(\App\Services\Rider\CustomerRiderLockService::class)->assertShopPickAllowed($order, self::riderPickOptions($data, $sellerId));
+        } catch (RiderJobException $e) {
+            throw ShopException::make($e->errorCode, $e->getMessage(), $e->httpStatus, $e->context);
+        }
 
+        try {
             // ขนาดของ + โบนัสที่ร้านเลือก → ล็อกลงออเดอร์ก่อนสร้างงาน (งานคัดลอกไปให้ไรเดอร์เห็น)
             //   สร้างงานไม่สำเร็จ = คืนค่าเดิม (prepareThen)
             [$size, $bonus] = RiderSenderBoostService::inputFrom($data);

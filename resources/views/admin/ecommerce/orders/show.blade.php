@@ -161,6 +161,9 @@
         </div>
     @endif
 
+    {{-- 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์คนโปรด: ใคร/เมื่อไร/สถานะล่าสุด (ไม่ได้ล็อก = ไม่แสดง) --}}
+    @include('admin.partials.customer-rider-lock', ['order' => $order])
+
     {{-- ===== รายการสินค้า ===== --}}
     <div class="tp-card" style="padding:0; overflow:hidden;">
         <div style="padding:14px 18px; box-shadow:var(--inset-sm);">

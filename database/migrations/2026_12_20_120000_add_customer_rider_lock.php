@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Schema;
  *     preferred_rider_lock_status   locked | offered | declined | expired | offline | unavailable | released
  *     preferred_rider_lock_status_at เวลาที่สถานะล่าสุดเปลี่ยน
  *   (preferred_rider_id มีอยู่แล้วตั้งแต่ไรเดอร์รอบ 2)
+ * - rider_jobs.buyer_lock_fallback : วิธีเรียกของร้านที่พักไว้ระหว่างลูกค้าล็อก (ไรเดอร์ปฏิเสธ/หมดเวลา/ออฟไลน์ → ใช้ต่อ)
  */
 return new class extends Migration
 {
@@ -37,6 +38,13 @@ return new class extends Migration
             });
         }
 
+        // วิธีเรียกที่ร้านเลือกไว้ระหว่างที่ลูกค้าล็อกไรเดอร์ (JSON {pick, rider_id, by_user_id}) — ล็อกตก = ใช้วิธีนี้ต่อ
+        if (Schema::hasTable('rider_jobs')) {
+            Schema::table('rider_jobs', function (Blueprint $table) {
+                $this->safeAddColumn($table, 'rider_jobs', 'buyer_lock_fallback', fn ($t) => $t->string('buyer_lock_fallback', 120)->nullable());
+            });
+        }
+
         if (! Schema::hasTable('customer_favorite_riders')) {
             Schema::create('customer_favorite_riders', function (Blueprint $table) {
                 $table->id();
@@ -54,6 +62,8 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('customer_favorite_riders');
+
+        $this->safeDropColumn('rider_jobs', ['buyer_lock_fallback']);
 
         foreach (['orders', 'fresh_market_orders'] as $orders) {
             $this->safeDropColumn($orders, [

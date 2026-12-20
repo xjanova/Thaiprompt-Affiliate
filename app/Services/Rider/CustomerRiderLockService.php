@@ -470,13 +470,24 @@ class CustomerRiderLockService
             $accepted = $job !== null
                 && (int) $job->rider_id === $riderId
                 && ! in_array($job->status, ['cancelled', 'failed'], true);
+
+            // ข้อเสนอยังเป็นของไรเดอร์ที่ลูกค้าล็อกจริง (งานล่าสุดยังล็อกให้คนนี้ + ยังรอคนรับ)
+            $offerLive = $job !== null && $job->isOpen()
+                && $job->dispatch_type === 'locked'
+                && $job->preferred_by_role === 'buyer'
+                && (int) $job->preferred_rider_id === $riderId;
+
+            // 'offered' ค้างแต่ข้อเสนอไม่อยู่แล้ว (งานถูกยกเลิกแล้วสร้างใหม่โดยไม่ล็อกซ้ำ) → ไม่ใช่ "รอตอบรับ" แล้ว
+            if (! $accepted && $stored === 'offered' && ! $offerLive) {
+                $stored = 'released';
+            }
             $status = $accepted ? 'accepted' : $stored;
 
             // ล็อกยังมีผล = ยังรอร้านเรียกไรเดอร์ (locked) หรือส่งข้อเสนอให้ไรเดอร์แล้วและงานยังรอคนรับ (offered)
             // (ออเดอร์เก่าก่อนมีคอลัมน์สถานะ = null → 'locked' แต่มีงานวิ่งอยู่แล้ว = ล็อกหมดผลไปแล้ว)
             $pending = ! $accepted && (
                 ($stored === 'locked' && ($job === null || $job->isTerminal()))
-                || ($stored === 'offered' && $job !== null && $job->isOpen())
+                || ($stored === 'offered' && $offerLive)
             );
 
             $availability = null;
