@@ -377,7 +377,7 @@ export default function StoreDetailScreen() {
                 <TrainingSeal size={15} withLabel label={storeTraining.label} needsRefresh={storeTraining.needs_refresh} />
               )}
               {store?.rider_delivery && <Pill label="ไรเดอร์ส่ง" tone="gold" icon="moped" />}
-              {store?.cod_available && <Pill label="เก็บเงินปลายทาง" tone="info" icon="money" />}
+              {/* (2026-12-20) ไม่มีเก็บเงินปลายทางแล้วตั้งแต่ 2026-12-17 — เลิกแสดงป้ายนี้ */}
             </View>
           )}
 

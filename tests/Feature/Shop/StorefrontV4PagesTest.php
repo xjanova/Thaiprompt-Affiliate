@@ -145,6 +145,8 @@ class StorefrontV4PagesTest extends TestCase
         $cart = $this->get(route('cart.index'));
         $this->assertV4Public($cart);
         $cart->assertSee($product->name);
+        // (2026-12-20) ไม่มีเก็บเงินปลายทางแล้วตั้งแต่ 2026-12-17 — ห้ามโฆษณาในหน้าตะกร้า
+        $cart->assertDontSee('เก็บเงินปลายทาง (ไรเดอร์)');
 
         $checkout = $this->get(route('checkout.index'));
         $this->assertV4Public($checkout);
