@@ -107,6 +107,19 @@ class OrderChatWebTest extends TestCase
 
     }
 
+    public function test_rider_job_detail_points_the_app_to_the_order_chat_room(): void
+    {
+        ['order' => $order, 'rider' => $rider, 'job' => $job] = $this->activeFreshOrder();
+
+        \Laravel\Sanctum\Sanctum::actingAs($rider);
+        $this->getJson('/api/v1/rider/jobs/'.$job->id)
+            ->assertOk()
+            ->assertJsonPath('data.job.order_chat.type', 'fresh-market')
+            ->assertJsonPath('data.job.order_chat.order_id', $order->id);
+
+        $this->assertSame(['type' => 'fresh-market', 'order_id' => (int) $order->id], $job->fresh()->orderChatRef());
+    }
+
     public function test_call_engine_page_is_public_and_reports_capabilities(): void
     {
         $this->get('/order-chat/call-engine')

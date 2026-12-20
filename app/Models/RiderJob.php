@@ -1425,7 +1425,29 @@ class RiderJob extends Model
                 'training_badge' => \App\Services\Classroom\TrainingBadge::for((int) $rider->user_id, 'rider'),
             ] : null,
             'tracking_url' => $viewer === null ? $this->tracking_url : null,
+            // 💬📞 (2026-12-20) ห้องแชท/โทรของออเดอร์ต้นทาง — เฉพาะงานของไรเดอร์คนนี้ (สิทธิ์จริงตรวจซ้ำที่ /order-chat)
+            'order_chat' => ($viewer !== null && $isMine) ? $this->orderChatRef() : null,
         ]);
+    }
+
+    /**
+     * ชนิด + เลขออเดอร์ต้นทางสำหรับแชทออเดอร์ (ไม่ใช่ออเดอร์ร้านค้า/ตลาดสด = null) — ไม่ query เพิ่ม
+     *
+     * @return array{type: string, order_id: int}|null
+     */
+    public function orderChatRef(): ?array
+    {
+        if (! $this->source_type || ! $this->source_id) {
+            return null;
+        }
+
+        $type = match ($this->source_type) {
+            (new Order)->getMorphClass() => \App\Models\OrderConversation::TYPE_SHOP,
+            (new FreshMarketOrder)->getMorphClass() => \App\Models\OrderConversation::TYPE_FRESH_MARKET,
+            default => null,
+        };
+
+        return $type ? ['type' => $type, 'order_id' => (int) $this->source_id] : null;
     }
 
     /**

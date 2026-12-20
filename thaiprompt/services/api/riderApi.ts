@@ -416,6 +416,8 @@ export interface RiderJobDetail extends RiderJobSummary {
     has_profile_image: boolean;
   } | null;
   tracking_url?: string | null;
+  /** 💬📞 ห้องแชท/โทรของออเดอร์ต้นทาง (เฉพาะงานของฉัน · server รุ่นเก่า = ไม่มี) */
+  order_chat?: { type: 'shop' | 'fresh-market'; order_id: number } | null;
 }
 
 export interface AvailableJobsResponse {

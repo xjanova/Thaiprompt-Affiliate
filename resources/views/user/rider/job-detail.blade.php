@@ -85,11 +85,10 @@
 
 {{-- 💬📞 แชท + โทรในระบบระหว่างออเดอร์ (2026-12-20) — เฉพาะงานของฉันที่มาจากออเดอร์ร้านค้า/ตลาดสด --}}
 @php
-    $chatSource = $isMine ? $job->source : null;
-    $chatSourceType = $chatSource ? \App\Services\OrderChat\OrderChatResolver::typeOf($chatSource) : null;
+    $chatRef = $isMine ? $job->orderChatRef() : null;
 @endphp
-@if ($chatSourceType)
-    @include('order-chat._widget', ['chatType' => $chatSourceType, 'chatOrderId' => $chatSource->getKey()])
+@if ($chatRef)
+    @include('order-chat._widget', ['chatType' => $chatRef['type'], 'chatOrderId' => $chatRef['order_id']])
 @endif
 
 

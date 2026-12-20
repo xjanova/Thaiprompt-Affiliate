@@ -102,6 +102,7 @@ import {
   StopDot,
   TextAction,
 } from '@/components/rider/RiderVisuals';
+import { OrderChatButton } from '@/components/order-chat/OrderChatButton';
 
 const POLL_MS = 20_000;
 
@@ -1007,6 +1008,9 @@ export default function RiderJobDetailScreen() {
           />
         }
       >
+        {/* ---------- 💬📞 แชท + โทรกับร้าน/ลูกค้าในระบบ (ไม่เสียค่าโทร) ---------- */}
+        {isMine && !!job.order_chat && <OrderChatButton type={job.order_chat.type} orderId={job.order_chat.order_id} />}
+
         {/* ---------- ป้ายสถานะพิเศษ ---------- */}
         {params.accepted === '1' && job.status === 'accepted' && isMine && (
           <NoticeCard

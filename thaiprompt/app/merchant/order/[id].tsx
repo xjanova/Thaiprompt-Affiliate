@@ -67,6 +67,7 @@ import { VerifiedBadge, isVerifiedFlag } from '@/components/people/VerifiedBadge
 import { TrainingBadgeSeal } from '@/components/badges/TrustSeals';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
 import { useTheme, radii, spacing, typography } from '@/theme';
+import { OrderChatButton } from '@/components/order-chat/OrderChatButton';
 
 const CANCEL_REASONS = ['สินค้าหมด', 'ส่งไม่ได้ในพื้นที่นี้', 'ลูกค้าขอยกเลิก', 'ราคา/ข้อมูลสินค้าผิด'];
 const RIDER_POLL_MS = 15000;
@@ -520,6 +521,9 @@ export default function MerchantOrderDetailScreen() {
   return (
     <Screen title="ออเดอร์" subtitle={order.order_number} refreshing={refreshing} onRefresh={() => load('refresh')}>
       {tabs}
+
+      {/* ---------- 💬📞 แชท + โทรกับลูกค้า/ไรเดอร์ในระบบ (เฉพาะออเดอร์ส่งด้วยไรเดอร์ — server ตัดสิน) ---------- */}
+      <OrderChatButton type="shop" orderId={order.id} />
 
       {/* ---------- หัว ---------- */}
       <Card3D gradientBorder padding={spacing.lg} style={styles.block}>

@@ -90,6 +90,7 @@ import { getSellerOrder } from '@/services/api/merchantApi';
 import { normalizeTpixPayment, rememberTpixPayment } from '@/services/api/tpixApi';
 import { useTpixSpot } from '@/stores/tpixPriceStore';
 import { useTheme, radii, spacing, typography } from '@/theme';
+import { OrderChatButton } from '@/components/order-chat/OrderChatButton';
 
 type Tab = 'detail' | 'chat';
 
@@ -616,6 +617,9 @@ export default function OrderDetailScreen() {
       onRefresh={() => load('refresh')}
     >
       {tabs}
+
+      {/* ---------- 💬📞 แชท + โทรกับร้าน/ไรเดอร์ในระบบ (เฉพาะออเดอร์ส่งด้วยไรเดอร์ — server ตัดสิน) ---------- */}
+      <OrderChatButton type="shop" orderId={order.id} />
 
       {/* ---------- หัวคำสั่งซื้อ ---------- */}
       <Card3D gradientBorder shadow="lg" padding={spacing.lg} style={styles.block}>
