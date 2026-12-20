@@ -65,12 +65,12 @@
     </section>
 
     {{-- ── ขั้นตอน ────────────────────────────────────────────── --}}
-    <div class="nvm-card nvm-box">
+    <div class="nvm-card nvm-box" data-tour="signup.rider-apply.steps">
         @include('user.rider.partials.steps', ['steps' => $steps, 'stepsLabel' => 'ขั้นตอนการสมัคร'])
     </div>
 
     @if($isReapply)
-        <section class="nvm-card nvm-alert nvm-alert--bad" role="status">
+        <section class="nvm-card nvm-alert nvm-alert--bad" role="status" data-tour="signup.rider-apply.notice">
             <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-x"/></svg></span>
             <div class="nvm-alert__txt">
                 <b>ใบสมัครครั้งก่อนไม่ผ่าน</b>
@@ -79,7 +79,7 @@
             </div>
         </section>
     @elseif($isPendingEdit)
-        <section class="nvm-card nvm-alert nvm-alert--info" role="status">
+        <section class="nvm-card nvm-alert nvm-alert--info" role="status" data-tour="signup.rider-apply.notice">
             <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg></span>
             <div class="nvm-alert__txt"><b>ใบสมัครของคุณอยู่ระหว่างตรวจสอบ</b><p>แก้ไขข้อมูลได้ ข้อมูลใหม่จะแทนที่ของเดิม</p></div>
             <a class="nvm-btn nvm-btn--line nvm-btn--sm" href="{{ route('user.rider.status') }}">ดูสถานะ</a>
@@ -106,20 +106,20 @@
             <div class="nvm-rd-grid">
                 <div class="nvm-field">
                     <label for="full_name" class="nvm-label">ชื่อ-นามสกุล (ตามบัตรประชาชน) <em>*</em></label>
-                    <input id="full_name" type="text" name="full_name" required minlength="4" maxlength="255" autocomplete="name"
+                    <input id="full_name" data-tour="signup.rider-apply.full-name" type="text" name="full_name" required minlength="4" maxlength="255" autocomplete="name"
                            class="nvm-input {{ $errors->has('full_name') ? 'is-bad' : '' }}" value="{{ old('full_name', $rider?->full_name ?? $authUser?->name) }}" placeholder="เช่น สมชาย ใจดี">
                     @error('full_name')<span class="nvm-err">{{ $message }}</span>@enderror
                 </div>
                 <div class="nvm-field">
                     <label for="phone" class="nvm-label">เบอร์มือถือ <em>*</em></label>
-                    <input id="phone" type="tel" name="phone" required inputmode="tel" autocomplete="tel" maxlength="15"
+                    <input id="phone" data-tour="signup.rider-apply.phone" type="tel" name="phone" required inputmode="tel" autocomplete="tel" maxlength="15"
                            class="nvm-input {{ $errors->has('phone') ? 'is-bad' : '' }}" value="{{ old('phone', $rider?->phone ?? $authUser?->phone) }}" placeholder="0812345678">
                     <span class="nvm-help">ลูกค้าและร้านจะใช้เบอร์นี้ติดต่อคุณระหว่างส่งงาน</span>
                     @error('phone')<span class="nvm-err">{{ $message }}</span>@enderror
                 </div>
                 <div class="nvm-field">
                     <label for="id_card_number" class="nvm-label">เลขบัตรประชาชน 13 หลัก <em>*</em></label>
-                    <input id="id_card_number" type="text" name="id_card_number" required inputmode="numeric" autocomplete="off" maxlength="17"
+                    <input id="id_card_number" data-tour="signup.rider-apply.id-card" type="text" name="id_card_number" required inputmode="numeric" autocomplete="off" maxlength="17"
                            class="nvm-input nvm-num {{ $errors->has('id_card_number') ? 'is-bad' : '' }}"
                            :class="{ 'nvm-rd-ok': idState === 'ok', 'is-bad': idState === 'bad' || idState === 'long' }"
                            x-model="idCard" placeholder="1-2345-67890-12-3" value="{{ $regCfg['idCard'] }}">
@@ -128,7 +128,7 @@
                 </div>
                 <div class="nvm-field">
                     <label for="birth_date" class="nvm-label">วันเกิด (ต้องอายุ 18 ปีขึ้นไป) <em>*</em></label>
-                    <input id="birth_date" type="date" name="birth_date" required min="{{ $minBirthDate }}" max="{{ $maxBirthDate }}"
+                    <input id="birth_date" data-tour="signup.rider-apply.birth-date" type="date" name="birth_date" required min="{{ $minBirthDate }}" max="{{ $maxBirthDate }}"
                            class="nvm-input {{ $errors->has('birth_date') ? 'is-bad' : '' }}"
                            :class="{ 'nvm-rd-ok': age !== null && age >= 18, 'is-bad': age !== null && age < 18 }"
                            x-model="birth" value="{{ $regCfg['birth'] }}">
@@ -144,18 +144,18 @@
             <div class="nvm-rd-grid">
                 <div class="nvm-field nvm-rd-span">
                     <label for="address" class="nvm-label">ที่อยู่ <em>*</em></label>
-                    <textarea id="address" name="address" required minlength="10" maxlength="500" rows="3" autocomplete="street-address"
+                    <textarea id="address" data-tour="signup.rider-apply.address" name="address" required minlength="10" maxlength="500" rows="3" autocomplete="street-address"
                               class="nvm-input {{ $errors->has('address') ? 'is-bad' : '' }}" placeholder="บ้านเลขที่ ซอย ถนน ตำบล/แขวง">{{ old('address', $rider?->address) }}</textarea>
                     @error('address')<span class="nvm-err">{{ $message }}</span>@enderror
                 </div>
                 <div class="nvm-field">
                     <label for="district" class="nvm-label">อำเภอ/เขต</label>
-                    <input id="district" type="text" name="district" maxlength="100" class="nvm-input" value="{{ old('district', $rider?->district) }}" placeholder="เช่น บางรัก">
+                    <input id="district" data-tour="signup.rider-apply.district" type="text" name="district" maxlength="100" class="nvm-input" value="{{ old('district', $rider?->district) }}" placeholder="เช่น บางรัก">
                     @error('district')<span class="nvm-err">{{ $message }}</span>@enderror
                 </div>
                 <div class="nvm-field">
                     <label for="province" class="nvm-label">จังหวัด</label>
-                    <input id="province" type="text" name="province" maxlength="100" list="rd-provinces" class="nvm-input" value="{{ old('province', $rider?->province) }}" placeholder="เช่น กรุงเทพมหานคร">
+                    <input id="province" data-tour="signup.rider-apply.province" type="text" name="province" maxlength="100" list="rd-provinces" class="nvm-input" value="{{ old('province', $rider?->province) }}" placeholder="เช่น กรุงเทพมหานคร">
                     <datalist id="rd-provinces">
                         @foreach($provinces as $p)
                             <option value="{{ $p }}"></option>
@@ -169,7 +169,7 @@
         {{-- ── ยานพาหนะ ────────────────────────────────────────── --}}
         <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-veh-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Vehicle</small><h2 id="nvm-rd-veh-h">ยานพาหนะที่ใช้ส่งงาน</h2></div></div>
-            <div class="nvm-opts nvm-rd-opts" role="radiogroup" aria-label="ประเภทยานพาหนะ">
+            <div class="nvm-opts nvm-rd-opts" role="radiogroup" aria-label="ประเภทยานพาหนะ" data-tour="signup.rider-apply.vehicle">
                 @foreach($vehicleTypes as $value => $label)
                     <label class="nvm-opt">
                         <input type="radio" name="vehicle_type" value="{{ $value }}" required x-model="vehicle" @checked($vehicle === $value)>
@@ -181,7 +181,7 @@
             @error('vehicle_type')<span class="nvm-err">{{ $message }}</span>@enderror
 
             <div class="nvm-rd-grid nvm-rd-grid--3 nvm-gap-t">
-                <div class="nvm-field" x-show="needPlate" x-cloak>
+                <div class="nvm-field" x-show="needPlate" x-cloak data-tour="signup.rider-apply.plate">
                     <label for="vehicle_plate" class="nvm-label">ทะเบียนรถ <em>*</em></label>
                     <input id="vehicle_plate" type="text" name="vehicle_plate" maxlength="20" class="nvm-input {{ $errors->has('vehicle_plate') ? 'is-bad' : '' }}"
                            :required="needPlate" value="{{ old('vehicle_plate', $rider?->vehicle_plate) }}" placeholder="เช่น 1กข 1234 กรุงเทพฯ">
@@ -189,19 +189,19 @@
                 </div>
                 <div class="nvm-field">
                     <label for="vehicle_brand" class="nvm-label">ยี่ห้อ/รุ่น</label>
-                    <input id="vehicle_brand" type="text" name="vehicle_brand" maxlength="100" class="nvm-input" value="{{ old('vehicle_brand', $rider?->vehicle_brand) }}" placeholder="เช่น Honda Wave">
+                    <input id="vehicle_brand" data-tour="signup.rider-apply.brand" type="text" name="vehicle_brand" maxlength="100" class="nvm-input" value="{{ old('vehicle_brand', $rider?->vehicle_brand) }}" placeholder="เช่น Honda Wave">
                     @error('vehicle_brand')<span class="nvm-err">{{ $message }}</span>@enderror
                 </div>
                 <div class="nvm-field">
                     <label for="vehicle_color" class="nvm-label">สีรถ</label>
-                    <input id="vehicle_color" type="text" name="vehicle_color" maxlength="50" class="nvm-input" value="{{ old('vehicle_color', $rider?->vehicle_color) }}" placeholder="เช่น แดง">
+                    <input id="vehicle_color" data-tour="signup.rider-apply.color" type="text" name="vehicle_color" maxlength="50" class="nvm-input" value="{{ old('vehicle_color', $rider?->vehicle_color) }}" placeholder="เช่น แดง">
                     @error('vehicle_color')<span class="nvm-err">{{ $message }}</span>@enderror
                 </div>
             </div>
         </section>
 
         {{-- ── เอกสารที่ต้องเตรียม (อัปโหลดในขั้นถัดไป) ─────────────── --}}
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-prep-h">
+        <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-prep-h" data-tour="signup.rider-apply.docs">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Documents</small><h2 id="nvm-rd-prep-h">เอกสารที่ต้องเตรียม</h2></div></div>
             <p class="nvm-desc">หลังส่งใบสมัคร คุณจะอัปโหลดรูปเอกสารเหล่านี้ (ถ่ายจากมือถือได้เลย) — รายการเปลี่ยนตามยานพาหนะที่เลือก</p>
             <ul class="nvm-rd-list nvm-gap-t">
@@ -220,7 +220,7 @@
         </section>
 
         {{-- ── ความยินยอม PDPA ─────────────────────────────────── --}}
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-pdpa-h">
+        <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-pdpa-h" data-tour="signup.rider-apply.pdpa">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Privacy</small><h2 id="nvm-rd-pdpa-h">การเก็บและใช้ข้อมูลส่วนบุคคล (PDPA)</h2></div></div>
             <details class="nvm-rd-details">
                 <summary>อ่านรายละเอียดว่าเราใช้ข้อมูลอะไร เพื่ออะไร <svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></summary>
@@ -243,7 +243,7 @@
         </section>
 
         <div class="nvm-rd-sticky">
-            <button type="submit" class="nvm-btn nvm-btn--gold nvm-btn--block" :disabled="submitting">
+            <button type="submit" class="nvm-btn nvm-btn--gold nvm-btn--block" :disabled="submitting" data-tour="signup.rider-apply.submit">
                 <svg class="nvm-ico"><use href="#nvm-i-send"/></svg><span x-text="submitting ? 'กำลังส่ง…' : @js($submitLabel)">{{ $submitLabel }}</span>
             </button>
         </div>

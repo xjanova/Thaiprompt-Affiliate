@@ -51,7 +51,7 @@
     <section class="sf-wrap" style="padding-top:16px; max-width:980px;">
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap:16px; align-items:start;">
             <div class="tp-card sf-stack" style="gap:14px;">
-                <div style="display:flex; align-items:center; gap:12px;">
+                <div style="display:flex; align-items:center; gap:12px;" data-tour="order.payment.method">
                     <span class="tp-tile" style="width:48px; height:48px; border-radius:16px; font-size:20px;"><i class="fas {{ $pmIcon }}"></i></span>
                     <div>
                         <div class="tp-muted" style="font-size:12px;">วิธีชำระเงิน</div>
@@ -60,13 +60,13 @@
                 </div>
 
                 @if($pmMethod === 'cod')
-                    <div class="sf-note sf-note-info">
+                    <div class="sf-note sf-note-info" data-tour="order.payment.action">
                         <strong>ชำระเงินสดเมื่อได้รับสินค้า</strong><br>
                         ยอดที่ต้องจ่ายปลายทาง <strong class="tp-num">฿{{ number_format($pmTotal, 2) }}</strong> — ไม่ต้องทำรายการเพิ่มที่หน้านี้
                     </div>
                     <a href="{{ route('orders.show', $order->id) }}" class="sf-btn3d is-block">ดูสถานะคำสั่งซื้อ</a>
                 @else
-                    <form method="POST" action="{{ route('checkout.payment.process', $order->id) }}" class="sf-stack" style="gap:12px;"
+                    <form method="POST" action="{{ route('checkout.payment.process', $order->id) }}" class="sf-stack" style="gap:12px;" data-tour="order.payment.action"
                           x-data="{ busy: false }" @submit="if (busy) { $event.preventDefault(); } busy = true">
                         @csrf
 
@@ -109,10 +109,10 @@
                     </form>
                 @endif
 
-                <a href="{{ route('orders.show', $order->id) }}" class="tp-btn" style="text-decoration:none; height:46px;"><i class="fas fa-arrow-left"></i> กลับไปดูคำสั่งซื้อ</a>
+                <a href="{{ route('orders.show', $order->id) }}" class="tp-btn" style="text-decoration:none; height:46px;" data-tour="order.payment.back"><i class="fas fa-arrow-left"></i> กลับไปดูคำสั่งซื้อ</a>
             </div>
 
-            <div class="tp-card sf-stack" style="gap:12px;">
+            <div class="tp-card sf-stack" style="gap:12px;" data-tour="order.payment.summary">
                 <div class="tp-section-h">สรุปคำสั่งซื้อ</div>
                 @foreach($order->items as $item)
                     <div style="display:flex; gap:10px; align-items:center;">

@@ -1,0 +1,44 @@
+{
+  "id": "shop.achievements-premium",
+  "group": "shop",
+  "title": "สถานะร้าน Premium",
+  "summary": "ดูสถานะ Premium เกณฑ์แต่ละด้าน และสิทธิพิเศษ",
+  "pages": {
+    "web": [
+      "seller.achievements.premium-status"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ร้าน Premium",
+      "body": "ร้าน Premium ได้ป้ายพิเศษและมีโอกาสขึ้นหน้าร้านแนะนำ ระบบ AI คัดเลือกจากคะแนนร้านอัตโนมัติ ไม่ต้องสมัคร"
+    },
+    {
+      "id": "history",
+      "title": "สถานะล่าสุด",
+      "body": "แสดงสถานะ Premium ของร้าน วันที่อนุมัติ วันหมดอายุ และเหตุผลถ้าไม่ผ่าน",
+      "target": {
+        "web": "shop.ach.history"
+      },
+      "optional": true
+    },
+    {
+      "id": "premium",
+      "title": "เกณฑ์แต่ละด้าน",
+      "body": "คะแนนร้านเทียบกับเกณฑ์ และรายละเอียดแต่ละด้าน เช่น คะแนนรีวิว จำนวนรีวิว ยอดขาย ผู้ติดตาม จำนวนสินค้า อายุร้าน และแต้ม Trophy ด้านไหนยังไม่ถึง ควรเพิ่มด้านนั้นก่อน",
+      "target": {
+        "web": "shop.ach.premium"
+      }
+    },
+    {
+      "id": "benefits",
+      "title": "สิทธิพิเศษ",
+      "body": "สิ่งที่ร้าน Premium ได้รับ เช่น ป้าย Premium บนหน้าร้านและการ์ดสินค้า",
+      "target": {
+        "web": "shop.ach.benefits"
+      }
+    }
+  ]
+}

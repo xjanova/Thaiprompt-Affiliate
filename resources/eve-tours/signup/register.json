@@ -3,10 +3,10 @@
   "group": "signup",
   "title": "สมัครสมาชิก",
   "summary": "เลือกว่าจะใช้ทำอะไร เลือกแบบสมาชิก แล้วกรอกข้อมูลหรือสมัครด้วย LINE",
+  "autostart": "referral",
   "pages": {
     "web": [
-      "register",
-      "line.registration.register"
+      "register"
     ],
     "app": []
   },

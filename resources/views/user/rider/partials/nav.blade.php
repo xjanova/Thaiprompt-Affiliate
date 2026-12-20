@@ -27,7 +27,7 @@
     }
 @endphp
 @if(count($navItems) > 0)
-    <nav class="nvm-tabs" aria-label="เมนูไรเดอร์">
+    <nav class="nvm-tabs" aria-label="เมนูไรเดอร์" data-tour="rider.nav">
         @foreach($navItems as $item)
             <a href="{{ route($item['route']) }}" class="{{ $navActive === $item['key'] ? 'is-on' : '' }}" @if($navActive === $item['key']) aria-current="page" @endif>
                 <svg class="nvm-ico"><use href="#nvm-i-{{ $item['icon'] }}"/></svg>{{ $item['label'] }}

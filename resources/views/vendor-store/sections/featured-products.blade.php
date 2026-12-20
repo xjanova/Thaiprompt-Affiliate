@@ -23,7 +23,7 @@
                 <a href="{{ route('store.show', $store->store_slug) }}#all-products" class="tp-btn" style="text-decoration:none;">ดูทั้งหมด <i class="fas fa-arrow-right"></i></a>
             @endif
         </div>
-        <div class="sf5-feat">
+        <div class="sf5-feat" data-tour="order.store.featured">
             @foreach($vfTiles as $tile)
                 <article class="sf5-tile">
                     <span class="sf5-tile-img">

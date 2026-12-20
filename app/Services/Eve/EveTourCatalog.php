@@ -27,6 +27,13 @@ class EveTourCatalog
 
     public const ACTIONS = ['info', 'input', 'select', 'click'];
 
+    /**
+     * เริ่มสอนเองเมื่อเปิดหน้า (เจ้าของสั่ง 2026-12-20: หน้าสมัครที่มาจากลิงก์แนะนำ น้อง Eve ต้องสอนเสมอ แต่กดยกเลิกได้)
+     *   always   = ทุกครั้งที่เปิดหน้า (ยกเว้นผู้ใช้กดยกเลิก/เรียนจบแล้วในรอบเบราว์เซอร์นี้)
+     *   referral = เฉพาะเมื่อมาจากลิงก์แนะนำ (?ref= หรือมีรหัสผู้ชวนค้างใน session)
+     */
+    public const AUTOSTART = ['always', 'referral'];
+
     /** ชื่อกลุ่ม (ลำดับนี้ = ลำดับที่แสดงในเมนู) */
     public const GROUPS = [
         'signup' => 'การสมัคร',
@@ -114,6 +121,7 @@ class EveTourCatalog
                 'group_label' => self::GROUPS[$tour['group']] ?? $tour['group'],
                 'title' => $tour['title'],
                 'summary' => $tour['summary'] ?? '',
+                'autostart' => $platform === 'web' ? ($tour['autostart'] ?? null) : null,
                 'pages' => array_values($pages),
                 'steps' => $steps,
             ];
@@ -171,6 +179,9 @@ class EveTourCatalog
         }
         if (isset($tour['group']) && ! array_key_exists($tour['group'], self::GROUPS)) {
             $p[] = 'unknown group '.$tour['group'];
+        }
+        if (isset($tour['autostart']) && ! in_array($tour['autostart'], self::AUTOSTART, true)) {
+            $p[] = 'bad autostart';
         }
         if (! is_array($tour['pages'] ?? null) || empty(array_filter($tour['pages']))) {
             $p[] = 'pages empty';

@@ -1,0 +1,59 @@
+{
+  "id": "shop.wallet-withdrawals",
+  "group": "shop",
+  "title": "ประวัติการถอนเงิน",
+  "summary": "ดูคำขอถอนเงินทั้งหมด สถานะ ค่าธรรมเนียม สลิปโอน และยกเลิกคำขอที่ยังรออยู่",
+  "pages": {
+    "web": [
+      "seller.wallet.withdrawals"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ประวัติการถอนเงิน",
+      "body": "หน้านี้รวมคำขอถอนเงินทั้งหมดของร้าน ใช้ตรวจว่าเงินโอนเข้าบัญชีแล้วหรือยังค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "new",
+      "title": "ถอนเงินใหม่",
+      "body": "ปุ่ม ถอนเงินใหม่ ไปหน้าส่งคำขอถอนเงิน",
+      "target": {
+        "web": "shop.withdrawals.new"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "list",
+      "title": "ตารางคำขอ",
+      "body": "แสดงหมายเลขคำขอ วันที่ ช่องทางรับเงิน จำนวนเงิน และค่าธรรมเนียม (ถ้ามี) บนจอเล็กเลื่อนตารางซ้ายขวาเพื่อดูครบทุกคอลัมน์",
+      "target": {
+        "web": "shop.withdrawals.list"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "status",
+      "title": "สถานะและการจัดการ",
+      "body": "สถานะ เช่น รอดำเนินการ สำเร็จ หรือถูกปฏิเสธพร้อมเหตุผล คอลัมน์จัดการ: คำขอที่รอดำเนินการกด ยกเลิก ได้ เงินคืนเข้ากระเป๋า คำขอที่สำเร็จกด ดูสลิป เพื่อดูหลักฐานการโอน",
+      "target": {
+        "web": "shop.withdrawals.status"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

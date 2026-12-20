@@ -1,0 +1,201 @@
+{
+  "id": "order.order-detail",
+  "group": "order",
+  "title": "รายละเอียดคำสั่งซื้อ",
+  "summary": "ติดตามสถานะ พัสดุและไรเดอร์ แชทกับร้าน ยืนยันรับของ รีวิว และยกเลิกคำสั่งซื้อ",
+  "pages": {
+    "web": [
+      "orders.index",
+      "orders.show"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "รายละเอียดคำสั่งซื้อ",
+      "body": "หน้ารายละเอียดใช้ติดตามคำสั่งซื้อ 1 รายการ ตั้งแต่จ่ายเงินจนได้รับของ ถ้าเริ่มจากหน้ารายการ น้อง Eve จะให้เลือกคำสั่งซื้อก่อนค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "pick",
+      "title": "เลือกคำสั่งซื้อ",
+      "body": "กด ดูรายละเอียด ของคำสั่งซื้อที่ต้องการ น้อง Eve จะสอนต่อในหน้าถัดไป",
+      "target": {
+        "web": "order.my-orders.detail"
+      },
+      "action": "click",
+      "require": false,
+      "navigates": true,
+      "optional": true
+    },
+    {
+      "id": "header",
+      "title": "ภาพรวมคำสั่งซื้อ",
+      "body": "หมายเลขคำสั่งซื้อ วันเวลาที่สั่ง ป้ายสถานะ และยอดรวมทั้งหมด ป้าย ส่งด่วนด้วยไรเดอร์ หรือ รับที่ร้าน บอกวิธีรับของของคำสั่งซื้อนี้",
+      "target": {
+        "web": "order.order-detail.header"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "chat",
+      "title": "แชทและโทรในระบบ",
+      "body": "ถ้าคำสั่งซื้อนี้คุยกับร้านหรือไรเดอร์ได้ จะมีกล่อง แชท & โทรในระบบ ใต้ส่วนหัว กด เปิดแชท เพื่อส่งข้อความ รูป ข้อความเสียง หรือโทรผ่านเน็ตโดยไม่เสียค่าโทร เมื่อคำสั่งซื้อจบแล้วจะอ่านข้อความเก่าได้อย่างเดียว",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "pickup",
+      "title": "รับสินค้าที่ร้าน",
+      "body": "บอกสถานะว่าร้านเตรียมของพร้อมหรือยัง พร้อมที่อยู่ร้าน ตัวเลขใหญ่คือรหัสรับของ ยื่นให้ร้านตอนรับของ และห้ามบอกรหัสก่อนได้รับของครบ ปุ่ม แผนที่ไปร้าน ช่วยนำทาง",
+      "target": {
+        "web": "order.order-detail.pickup"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "rider",
+      "title": "ไรเดอร์ส่งของ",
+      "body": "บอกสถานะไรเดอร์ ชื่อ และทะเบียนรถ ปุ่ม โทรหาไรเดอร์ และ หน้าติดตามไรเดอร์ ใช้ได้เมื่อมีไรเดอร์รับงานแล้ว ระหว่างมาส่งจะมีแผนที่สด และปุ่มแชร์ตำแหน่งของคุณให้ไรเดอร์หาเจอง่ายขึ้น",
+      "target": {
+        "web": "order.order-detail.rider"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "timeline",
+      "title": "สถานะคำสั่งซื้อ",
+      "body": "เส้นเวลานี้เรียงขั้นตอนตั้งแต่สร้างคำสั่งซื้อจนสำเร็จ ขั้นที่ทำแล้วมีเครื่องหมายถูก ขั้นที่กำลังรอจะเด่นกว่าขั้นอื่น ถ้าคำสั่งซื้อถูกยกเลิก จะเห็นเหตุผลด้านบน",
+      "target": {
+        "web": "order.order-detail.timeline"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "track-link",
+      "title": "ติดตามพัสดุที่เว็บขนส่ง",
+      "body": "เมื่อร้านส่งพัสดุแล้ว ปุ่มนี้จะเปิดหน้าติดตามของบริษัทขนส่งในแท็บใหม่ โดยใช้เลขพัสดุของคำสั่งซื้อนี้",
+      "target": {
+        "web": "order.order-detail.track-link"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "confirm",
+      "title": "ยืนยันว่าได้รับสินค้าแล้ว",
+      "body": "ปุ่มนี้ขึ้นเมื่อสถานะเป็นส่งถึงแล้ว ตรวจของให้ครบก่อนกด ระบบจะถามยืนยันอีกครั้ง หลังยืนยัน คำสั่งซื้อจะเป็นสถานะสำเร็จ",
+      "target": {
+        "web": "order.order-detail.confirm"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "parcel",
+      "title": "ติดตามพัสดุเรียลไทม์",
+      "body": "ดึงเส้นทางพัสดุล่าสุดจากบริษัทขนส่งมาแสดงในหน้านี้ กด รีเฟรช เพื่อโหลดข้อมูลใหม่",
+      "target": {
+        "web": "order.order-detail.parcel"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "items",
+      "title": "รายการสินค้า",
+      "body": "สินค้าที่สั่ง ตัวเลือกที่เลือก จำนวน ราคาต่อชิ้น และยอดรวมแต่ละรายการ เมื่อได้รับของแล้ว ใต้สินค้าจะมีปุ่ม รีวิวสินค้า",
+      "target": {
+        "web": "order.order-detail.items"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "review",
+      "title": "รีวิวสินค้า",
+      "body": "กดเพื่อให้คะแนนและเขียนรีวิวสินค้าชิ้นนั้น รีวิวช่วยผู้ซื้อคนอื่นตัดสินใจ รายการที่รีวิวแล้วจะขึ้นป้าย รีวิวแล้ว",
+      "target": {
+        "web": "order.order-detail.review"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "summary",
+      "title": "สรุปยอด",
+      "body": "ยอดรวมสินค้า ส่วนลด ค่าจัดส่ง ภาษี (ถ้ามี) ยอดรวมทั้งหมด วิธีชำระเงิน และสถานะการชำระ",
+      "target": {
+        "web": "order.order-detail.summary"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "address",
+      "title": "ที่อยู่จัดส่ง",
+      "body": "ชื่อผู้รับ เบอร์โทร และที่อยู่ที่ร้านใช้ส่งของ รวมถึงหมายเหตุที่คุณเขียนถึงร้าน",
+      "target": {
+        "web": "order.order-detail.address"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "pay",
+      "title": "รอชำระเงิน",
+      "body": "คำสั่งซื้อนี้ยังไม่ได้จ่าย กด ชำระเงินตอนนี้ เมื่อพร้อม ถ้าระบบเปิดรับเหรียญ TPIX จะมีปุ่ม จ่ายด้วยเหรียญ TPIX ให้เลือกด้วย",
+      "target": {
+        "web": "order.order-detail.pay"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "cancel",
+      "title": "ยกเลิกคำสั่งซื้อ",
+      "body": "ยกเลิกได้เฉพาะคำสั่งซื้อที่ร้านยังไม่ได้ส่ง กรอกเหตุผลในช่อง แล้วกด ยืนยันยกเลิก ถ้าจ่ายเงินแล้ว ระบบคืนเงินเข้ากระเป๋าเงินอัตโนมัติ ระบบจะถามยืนยันก่อนยกเลิก",
+      "target": {
+        "web": "order.order-detail.cancel"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

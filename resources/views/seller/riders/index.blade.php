@@ -19,7 +19,7 @@
         favorites: @js($favorites),
         banned: @js($banned),
      })">
-    <div class="mb-5">
+    <div class="mb-5" data-tour="shop.riders.head">
         <h1 class="text-2xl font-extrabold text-gray-900 dark:text-white">🛵 ไรเดอร์ของร้าน</h1>
         <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
             ไรเดอร์คนโปรดขึ้นก่อนในหน้าต่างเลือกไรเดอร์ · ไรเดอร์ที่แบนจะไม่ได้รับแจ้งและรับงานของร้านคุณไม่ได้
@@ -31,7 +31,7 @@
 
     <div class="grid gap-5 lg:grid-cols-2">
         {{-- คนโปรด --}}
-        <section class="rounded-2xl border border-white/40 bg-white/80 p-5 shadow-sm backdrop-blur dark:border-gray-700 dark:bg-gray-800/80">
+        <section data-tour="shop.riders.favorites" class="rounded-2xl border border-white/40 bg-white/80 p-5 shadow-sm backdrop-blur dark:border-gray-700 dark:bg-gray-800/80">
             <h2 class="mb-3 text-lg font-bold text-gray-900 dark:text-white">💛 ไรเดอร์คนโปรด <span class="text-sm font-normal text-gray-500" x-text="'(' + favorites.length + ')'"></span></h2>
 
             <template x-if="favorites.length === 0">
@@ -64,7 +64,7 @@
         </section>
 
         {{-- ที่แบน --}}
-        <section class="rounded-2xl border border-white/40 bg-white/80 p-5 shadow-sm backdrop-blur dark:border-gray-700 dark:bg-gray-800/80">
+        <section data-tour="shop.riders.banned" class="rounded-2xl border border-white/40 bg-white/80 p-5 shadow-sm backdrop-blur dark:border-gray-700 dark:bg-gray-800/80">
             <h2 class="mb-3 text-lg font-bold text-gray-900 dark:text-white">🚫 ไรเดอร์ที่แบน <span class="text-sm font-normal text-gray-500" x-text="'(' + banned.length + ')'"></span></h2>
 
             <template x-if="banned.length === 0">

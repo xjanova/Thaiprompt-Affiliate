@@ -1,0 +1,59 @@
+{
+  "id": "shop.riders",
+  "group": "shop",
+  "title": "ไรเดอร์ของร้าน",
+  "summary": "ดูไรเดอร์คนโปรดและไรเดอร์ที่แบน เอาออกหรือเลิกแบนได้",
+  "pages": {
+    "web": [
+      "seller.riders.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ไรเดอร์ของร้าน",
+      "body": "หน้านี้เก็บรายชื่อไรเดอร์คนโปรดและไรเดอร์ที่ร้านแบนไว้ ใช้ร่วมกับการเรียกไรเดอร์มารับของจากหน้าคำสั่งซื้อค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "head",
+      "title": "ผลของรายชื่อ",
+      "body": "ไรเดอร์คนโปรดจะขึ้นก่อนในหน้าต่างเลือกไรเดอร์ ส่วนไรเดอร์ที่แบนจะไม่ได้รับแจ้งและรับงานของร้านคุณไม่ได้",
+      "target": {
+        "web": "shop.riders.head"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "favorites",
+      "title": "ไรเดอร์คนโปรด",
+      "body": "แสดงคะแนน จำนวนงานที่ส่งสำเร็จ และประเภทรถ กด เอาออก เพื่อลบออกจากคนโปรด ระบบถามยืนยันก่อน การเพิ่มคนโปรดทำตอนกด เรียกไรเดอร์ แล้วเลือก เลือกไรเดอร์เอง และแตะรูปหัวใจ",
+      "target": {
+        "web": "shop.riders.favorites"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "banned",
+      "title": "ไรเดอร์ที่แบน",
+      "body": "แสดงเหตุผลที่แบน กด เลิกแบน ถ้าต้องการให้ไรเดอร์คนนั้นกลับมารับงานของร้านได้ แอดมินเห็นการแบนทุกครั้ง ถ้าไรเดอร์ทำผิดร้ายแรง ให้กด รายงาน ในหน้าคำสั่งซื้อด้วย",
+      "target": {
+        "web": "shop.riders.banned"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

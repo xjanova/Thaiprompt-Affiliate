@@ -61,15 +61,15 @@
     <section class="nvm-ph" aria-labelledby="nvm-rd-job-h">
         <div class="nvm-ph__in">
             <div class="nvm-ph__txt">
-                <a class="nvm-ph__back" href="{{ route('user.rider.jobs', ['tab' => $isActive ? 'current' : ($isOpen ? 'available' : 'history')]) }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>กลับไปหน้างาน</a>
+                <a class="nvm-ph__back" data-tour="rider.job.back" href="{{ route('user.rider.jobs', ['tab' => $isActive ? 'current' : ($isOpen ? 'available' : 'history')]) }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>กลับไปหน้างาน</a>
                 <div class="nvm-eyebrow nvm-latin">{{ $jobData['job_type_text'] ?? 'ส่งของ' }} · {{ $ui::date($jobData['created_at'] ?? null) }}</div>
                 <h1 id="nvm-rd-job-h">งาน <span class="nvm-num">#{{ $jobData['job_number'] }}</span></h1>
-                <div class="nvm-bal">
+                <div class="nvm-bal" data-tour="rider.job.summary">
                     <small>รายได้ของคุณ</small>
                     <b class="nvm-foil nvm-num">฿{{ $ui::money($jobData['rider_earnings'] ?? 0) }}</b>
                     <em>{{ $ui::distance($jobData['distance_km'] ?? null) }} · ~{{ (int) ($jobData['estimated_duration_minutes'] ?? 0) }} นาที</em>
                 </div>
-                <div class="nvm-pills">
+                <div class="nvm-pills" data-tour="rider.job.status">
                     <span class="nvm-pill {{ $ui::novaPill($status) }}">{{ $jobData['status_text'] ?? '' }}</span>
                     @if(!empty($jobData['is_cod']))
                         <span class="nvm-pill nvm-pill--warn"><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg>COD ฿{{ $ui::money($codAmount) }}</span>
@@ -120,7 +120,7 @@
     @endif
 
     @if($isMine || !$isOpen)
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-prog-h">
+        <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-prog-h" data-tour="rider.job.progress">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Progress</small><h2 id="nvm-rd-prog-h">ความคืบหน้างาน</h2></div></div>
             @include('user.rider.partials.steps', ['steps' => $steps, 'stepsLabel' => 'ความคืบหน้างาน'])
         </section>
@@ -128,7 +128,7 @@
 
     {{-- ── จุดรับ / จุดส่ง ───────────────────────────────────────── --}}
     <div class="nvm-rd-2">
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-pick-h">
+        <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-pick-h" data-tour="rider.job.pickup">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Pick up</small><h2 id="nvm-rd-pick-h">จุดรับของ</h2></div></div>
             <ul class="nvm-rd-route">
                 <li>
@@ -151,7 +151,7 @@
             </div>
         </section>
 
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-drop-h">
+        <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-drop-h" data-tour="rider.job.dropoff">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Drop off</small><h2 id="nvm-rd-drop-h">จุดส่งของ</h2></div></div>
             @if($dropApprox)
                 <ul class="nvm-rd-route">
@@ -186,7 +186,7 @@
             {{-- ตำแหน่งสดของลูกค้า — มีเฉพาะเมื่อลูกค้ายินยอมแชร์ + งานยังวิ่ง + อัปเดตไม่เกิน 5 นาที --}}
             @if($customerLive)
                 @php $liveUrl = $ui::directionsUrl($customerLive['latitude'] ?? null, $customerLive['longitude'] ?? null); @endphp
-                <div class="nvm-status nvm-gap-t">
+                <div class="nvm-status nvm-gap-t" data-tour="rider.job.live">
                     <svg class="nvm-ico"><use href="#nvm-i-pin"/></svg>
                     <span>ลูกค้าแชร์ตำแหน่งสดกับคุณ<small class="nvm-num">อัปเดต {{ $ui::time($customerLive['updated_at'] ?? null) }} น.</small></span>
                 </div>
@@ -205,7 +205,7 @@
     @endif
 
     {{-- ── เงินของงานนี้ ───────────────────────────────────────── --}}
-    <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-fee-h">
+    <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-fee-h" data-tour="rider.job.fees">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Fees</small><h2 id="nvm-rd-fee-h">ค่าส่งและรายได้</h2></div></div>
         <div class="nvm-minis">
             <div class="nvm-mini"><small>ค่าส่งรวม</small><b class="nvm-num">฿{{ $ui::money($jobData['total_fee'] ?? 0) }}</b></div>
@@ -236,13 +236,13 @@
 
     {{-- ── ผลงาน: ส่งไม่สำเร็จ / ยกเลิก ─────────────────────────── --}}
     @if(!empty($jobData['failure']))
-        <section class="nvm-card nvm-alert nvm-alert--bad" role="status">
+        <section class="nvm-card nvm-alert nvm-alert--bad" role="status" data-tour="rider.job.result">
             <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
             <div class="nvm-alert__txt"><b>ส่งไม่สำเร็จ: {{ $jobData['failure']['reason_text'] ?? '' }}</b>@if(!empty($jobData['failure']['note']))<p>{{ $jobData['failure']['note'] }}</p>@endif</div>
         </section>
     @endif
     @if(!empty($jobData['cancellation']))
-        <section class="nvm-card nvm-alert" role="status">
+        <section class="nvm-card nvm-alert" role="status" data-tour="rider.job.result">
             <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-x"/></svg></span>
             <div class="nvm-alert__txt"><b>งานถูกยกเลิก</b>@if(!empty($jobData['cancellation']['reason']))<p>{{ $jobData['cancellation']['reason'] }}</p>@endif</div>
         </section>
@@ -251,7 +251,7 @@
     <div class="nvm-rd-2">
         {{-- ── รูปยืนยัน ─────────────────────────────────────── --}}
         @if(count($photoRows) > 0)
-            <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-photo-h">
+            <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-photo-h" data-tour="rider.job.photos">
                 <div class="nvm-sec-h"><div><small class="nvm-latin">Proof photos</small><h2 id="nvm-rd-photo-h">รูปยืนยัน</h2></div></div>
                 <div class="nvm-rd-photos">
                     @foreach($photoRows as [$label, $url])
@@ -266,7 +266,7 @@
 
         {{-- ── ไทม์ไลน์ ──────────────────────────────────────── --}}
         @if(count($timelineRows) > 0)
-            <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-tl-h">
+            <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-tl-h" data-tour="rider.job.timeline">
                 <div class="nvm-sec-h"><div><small class="nvm-latin">Timeline</small><h2 id="nvm-rd-tl-h">ไทม์ไลน์</h2></div></div>
                 <ul class="nvm-txs">
                     @foreach($timelineRows as [$label, $at, $icon, $tone])

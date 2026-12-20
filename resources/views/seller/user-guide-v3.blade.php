@@ -70,7 +70,7 @@
 
     {{-- (2026-12-19) คู่มือทีละขั้นพร้อมภาพหน้าจอจริงอยู่ในห้องเรียน --}}
     @if($link('user.classroom.index'))
-        <a href="{{ route('user.classroom.guide', 'seller-shop') }}" class="tp-card" style="padding:16px 18px; display:flex; align-items:center; gap:14px; text-decoration:none; color:inherit;">
+        <a href="{{ route('user.classroom.guide', 'seller-shop') }}" data-tour="shop.guide.classroom" class="tp-card" style="padding:16px 18px; display:flex; align-items:center; gap:14px; text-decoration:none; color:inherit;">
             <span aria-hidden="true" style="font-size:30px; line-height:1;">📖</span>
             <span style="flex:1; min-width:0;">
                 <b style="display:block; font-size:15px;">ดูคู่มือแบบภาพหน้าจอจริงทีละขั้น</b>
@@ -80,7 +80,7 @@
         </a>
     @endif
 
-    <div class="tp-card" style="padding:12px;">
+    <div class="tp-card" style="padding:12px;" data-tour="shop.guide.search">
         <div style="position:relative;">
             <span aria-hidden="true" style="position:absolute; left:14px; top:50%; transform:translateY(-50%); color:var(--ink2);"><i class="fas fa-magnifying-glass"></i></span>
             <input type="search" x-model="q" class="tp-input" style="padding-left:40px;" placeholder="ค้นหาในคู่มือ เช่น ถอนเงิน คูปอง เลขพัสดุ" aria-label="ค้นหาในคู่มือ">
@@ -89,7 +89,7 @@
 
     {{-- แท็บหมวด (ซ่อนเมื่อกำลังค้นหา — แสดงผลลัพธ์ทุกหมวดแทน) --}}
     <div x-show="q.trim() === ''">
-        <nav class="tp-card" style="padding:6px; display:flex; gap:4px; overflow-x:auto; scrollbar-width:none;" aria-label="หมวดคู่มือ">
+        <nav class="tp-card" style="padding:6px; display:flex; gap:4px; overflow-x:auto; scrollbar-width:none;" aria-label="หมวดคู่มือ" data-tour="shop.guide.tabs">
             @foreach($sections as [$sId, $sIcon, $sTitle])
                 <button type="button" @click="tab = @js($sId)"
                         style="flex:none; border:0; cursor:pointer; font-family:inherit; padding:9px 13px; border-radius:12px; font-size:12.5px; font-weight:700; white-space:nowrap;"
@@ -108,7 +108,7 @@
 
     {{-- เนื้อหาแต่ละหมวด --}}
     @foreach($sections as [$sId, $sIcon, $sTitle, $sItems])
-        <section x-show="q.trim() !== '' || tab === @js($sId)" aria-label="{{ $sTitle }}">
+        <section x-show="q.trim() !== '' || tab === @js($sId)" aria-label="{{ $sTitle }}" @if($loop->first) data-tour="shop.guide.section" @endif>
             <div class="tp-section-h" style="margin-bottom:10px;">{{ $sIcon }} {{ $sTitle }}</div>
             <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px;">
                 @foreach($sItems as $i => [$iTitle, $iText, $iRoute])

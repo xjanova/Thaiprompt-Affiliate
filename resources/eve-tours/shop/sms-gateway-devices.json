@@ -1,0 +1,45 @@
+{
+  "id": "shop.sms-gateway-devices",
+  "group": "shop",
+  "title": "อุปกรณ์ SMS Checker",
+  "summary": "ดาวน์โหลดแอป เพิ่มอุปกรณ์ และจับคู่มือถือด้วย QR Code",
+  "pages": {
+    "web": [
+      "seller.sms-gateway.devices"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "อุปกรณ์ SMS Checker",
+      "body": "อุปกรณ์คือมือถือ Android ที่รับ SMS แจ้งเงินเข้าจากธนาคารของบัญชีร้าน ต้องจับคู่กับร้านก่อนจึงจะยืนยันยอดให้อัตโนมัติได้"
+    },
+    {
+      "id": "app",
+      "title": "ดาวน์โหลดแอป",
+      "body": "ถ้ามือถือยังไม่มีแอป SMS Checker กดปุ่ม ดาวน์โหลด APK บนมือถือเครื่องนั้นเพื่อติดตั้ง",
+      "target": {
+        "web": "shop.sms-dev.app"
+      }
+    },
+    {
+      "id": "add",
+      "title": "เพิ่มอุปกรณ์ใหม่",
+      "body": "พิมพ์ชื่อที่จำง่าย เช่น มือถือ Samsung A54 แล้วกด เพิ่มอุปกรณ์ ระบบจะแสดง QR Code ด้านบน ให้เปิดแอป SMS Checker แล้วสแกนเพื่อจับคู่",
+      "target": {
+        "web": "shop.sms-dev.add"
+      },
+      "action": "input",
+      "optional": true
+    },
+    {
+      "id": "list",
+      "title": "รายการอุปกรณ์",
+      "body": "อุปกรณ์ที่จับคู่แล้ว พร้อมเวลาที่ใช้งานล่าสุด ถ้าเลิกใช้มือถือเครื่องไหน กด ลบ เพื่อยกเลิกการจับคู่",
+      "target": {
+        "web": "shop.sms-dev.list"
+      }
+    }
+  ]
+}

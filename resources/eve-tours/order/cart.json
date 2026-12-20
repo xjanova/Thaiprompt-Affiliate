@@ -1,0 +1,107 @@
+{
+  "id": "order.cart",
+  "group": "order",
+  "title": "ตะกร้าสินค้า",
+  "summary": "ตรวจสินค้าในตะกร้า ปรับจำนวน ลบสินค้า ดูยอดรวม แล้วไปชำระเงิน",
+  "pages": {
+    "web": [
+      "cart.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ตะกร้าสินค้า",
+      "body": "ตะกร้าเก็บสินค้าที่คุณเลือกไว้ก่อนสั่งซื้อ ยังไม่มีการตัดเงินในหน้านี้ น้อง Eve จะพาดูวิธีตรวจรายการ ปรับจำนวน และไปหน้าชำระเงินค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "empty",
+      "title": "ตะกร้ายังว่าง",
+      "body": "ยังไม่มีสินค้าในตะกร้า กด เริ่มช้อปปิ้ง เพื่อไปเลือกสินค้า หรือ ไปตลาดสด เพื่อสั่งของสดจากร้านใกล้บ้าน",
+      "target": {
+        "web": "order.cart.empty"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "items",
+      "title": "รายการในตะกร้า",
+      "body": "แต่ละรายการแสดงรูป ชื่อ ตัวเลือกที่เลือกไว้ (ถ้ามี) ราคาต่อชิ้น และราคารวมของรายการ ป้าย ราคาไลฟ์ คือราคาพิเศษจากไลฟ์สดของร้าน\nรายการที่มีกรอบสีแดงคือสินค้าหมดหรือมีไม่พอ ต้องลบหรือลดจำนวนก่อนชำระเงิน",
+      "target": {
+        "web": "order.cart.items"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "qty",
+      "title": "ปรับจำนวน",
+      "body": "กด + หรือ − หรือพิมพ์ตัวเลขในช่อง ระบบบันทึกจำนวนใหม่ให้ทันทีและคำนวณราคารวมใหม่ จำนวนสูงสุดเท่ากับของที่ร้านมี",
+      "target": {
+        "web": "order.cart.qty"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "remove",
+      "title": "ลบสินค้าออก",
+      "body": "ปุ่มรูปถังขยะลบรายการนั้นออกจากตะกร้า ระบบจะถามยืนยันก่อนลบ",
+      "target": {
+        "web": "order.cart.remove"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "more-actions",
+      "title": "ช้อปต่อหรือล้างตะกร้า",
+      "body": "เลือกซื้อสินค้าต่อ พากลับไปหน้าร้านค้า สินค้าในตะกร้ายังอยู่ครบ\nล้างตะกร้า ลบสินค้าทุกชิ้นออกพร้อมกัน ย้อนกลับไม่ได้ ระบบจะถามยืนยันก่อน",
+      "target": {
+        "web": "order.cart.more-actions"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "summary",
+      "title": "สรุปคำสั่งซื้อ",
+      "body": "ยอดรวมสินค้าเปลี่ยนทันทีเมื่อปรับจำนวน ค่าจัดส่งยังไม่คิดในหน้านี้ จะคำนวณในหน้าชำระเงินตามที่อยู่และวิธีส่งที่เลือก บางร้านส่งฟรีเมื่อซื้อครบยอดตามเงื่อนไขร้าน",
+      "target": {
+        "web": "order.cart.summary"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "checkout",
+      "title": "ไปชำระเงิน",
+      "body": "ตรวจรายการครบแล้ว กด ไปชำระเงิน เพื่อเลือกที่อยู่ วิธีส่ง และวิธีจ่าย ถ้าปุ่มเป็นสีเทาแปลว่ายังมีสินค้าที่สั่งไม่ได้\nอยากให้น้อง Eve พาทำต่อจนสั่งเสร็จ ให้เลือกเรื่อง สั่งซื้อและชำระเงิน",
+      "target": {
+        "web": "order.cart.checkout"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

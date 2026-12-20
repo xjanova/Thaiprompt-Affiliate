@@ -36,7 +36,7 @@
             <div class="nvm-eyebrow nvm-latin">Open your store</div>
             <h1 id="nvm-um-sa-h">เปิดร้านค้าบนไทยพร๊อมท์</h1>
             <p class="nvm-ph__lead">ขายสินค้าให้สมาชิกทั่วประเทศ ส่งพัสดุหรือให้ไรเดอร์ในพื้นที่ไปส่งก็ได้</p>
-            <div class="nvm-pills">
+            <div class="nvm-pills" data-tour="signup.seller-apply.status">
                 <span class="nvm-pill nvm-pill--{{ $pill[0] }}"><svg class="nvm-ico"><use href="#nvm-i-{{ $pill[1] }}"/></svg>{{ $pill[2] }}</span>
                 @if($kycApproved)
                     <span class="nvm-pill nvm-pill--ok"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg>ยืนยันตัวตนแล้ว</span>
@@ -51,7 +51,7 @@
 
 {{-- ── สถานะคำขอ ─────────────────────────────────────── --}}
 @if(in_array($state, ['seller', 'approved'], true))
-    <section class="nvm-card nvm-box" aria-labelledby="nvm-um-sa-ok">
+    <section class="nvm-card nvm-box" aria-labelledby="nvm-um-sa-ok" data-tour="signup.seller-apply.result">
         <div class="nvm-status">
             <svg class="nvm-ico"><use href="#nvm-i-check"/></svg>
             <span id="nvm-um-sa-ok">คุณเป็นผู้ขายแล้ว<small>ร้านของคุณได้รับการอนุมัติแล้ว เข้าหลังร้านเพื่อยืนยันตัวตน (KYC) และเริ่มลงสินค้า</small></span>
@@ -61,7 +61,7 @@
         @endif
     </section>
 @elseif($state === 'pending')
-    <section class="nvm-card nvm-box" aria-labelledby="nvm-um-sa-wait">
+    <section class="nvm-card nvm-box" aria-labelledby="nvm-um-sa-wait" data-tour="signup.seller-apply.result">
         <div class="nvm-status is-warn">
             <svg class="nvm-ico"><use href="#nvm-i-clock"/></svg>
             <span id="nvm-um-sa-wait">คำขอของคุณกำลังรอตรวจสอบ<small>ทีมงานจะแจ้งผลผ่านการแจ้งเตือน (ในเว็บและแอป)</small></span>
@@ -77,7 +77,7 @@
         @endunless
     </section>
 @elseif($state === 'role_not_eligible')
-    <section class="nvm-card nvm-box" aria-labelledby="nvm-um-sa-role">
+    <section class="nvm-card nvm-box" aria-labelledby="nvm-um-sa-role" data-tour="signup.seller-apply.result">
         <div class="nvm-status is-warn">
             <svg class="nvm-ico"><use href="#nvm-i-info"/></svg>
             <span id="nvm-um-sa-role">บัญชีประเภทนี้สมัครเปิดร้านเองไม่ได้<small>บัญชีของคุณมีบทบาทเฉพาะอยู่แล้ว หากต้องการเปิดร้านค้าด้วย กรุณาติดต่อทีมงาน</small></span>
@@ -91,7 +91,7 @@
 {{-- ── ฟอร์มสมัคร (ยื่นครั้งแรก หรือยื่นใหม่หลังถูกปฏิเสธ) ── --}}
 @if($canApply)
     @if($state === 'rejected' && $store?->suspension_reason)
-        <section class="nvm-card nvm-alert nvm-alert--bad" role="alert">
+        <section class="nvm-card nvm-alert nvm-alert--bad" role="alert" data-tour="signup.seller-apply.rejected">
             <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-x"/></svg></span>
             <div class="nvm-alert__txt">
                 <b>คำขอครั้งก่อนยังไม่ผ่านการอนุมัติ</b>
@@ -121,13 +121,13 @@
 
                 <div class="nvm-field">
                     <label class="nvm-label" for="sa-store_name">ชื่อร้าน <em>*</em></label>
-                    <input type="text" id="sa-store_name" name="store_name" class="nvm-input @error('store_name') is-bad @enderror" maxlength="100" required value="{{ $field('store_name') }}" placeholder="เช่น ร้านผักป้าแดง">
+                    <input type="text" data-tour="signup.seller-apply.store-name" id="sa-store_name" name="store_name" class="nvm-input @error('store_name') is-bad @enderror" maxlength="100" required value="{{ $field('store_name') }}" placeholder="เช่น ร้านผักป้าแดง">
                     @error('store_name')<span class="nvm-err">{{ $message }}</span>@enderror
                 </div>
 
                 <div class="nvm-field">
                     <span class="nvm-label" id="sa-bt-lbl">ประเภทผู้ขาย <em>*</em></span>
-                    <div class="nvm-opts nvm-opts--2" role="radiogroup" aria-labelledby="sa-bt-lbl">
+                    <div class="nvm-opts nvm-opts--2" role="radiogroup" aria-labelledby="sa-bt-lbl" data-tour="signup.seller-apply.business-type">
                         <label class="nvm-opt">
                             <input type="radio" name="business_type" value="individual" x-model="businessType">
                             <span class="nvm-um-ic"><svg class="nvm-ico"><use href="#nvm-i-user"/></svg></span>
@@ -142,7 +142,7 @@
                     @error('business_type')<span class="nvm-err">{{ $message }}</span>@enderror
                 </div>
 
-                <div class="nvm-um-2col" x-show="businessType === 'company'" x-cloak>
+                <div class="nvm-um-2col" x-show="businessType === 'company'" x-cloak data-tour="signup.seller-apply.company">
                     <div class="nvm-field">
                         <label class="nvm-label" for="sa-company_name">ชื่อบริษัท <em>*</em></label>
                         <input type="text" id="sa-company_name" name="company_name" class="nvm-input @error('company_name') is-bad @enderror" maxlength="255" value="{{ $field('company_name') }}">
@@ -157,13 +157,13 @@
 
                 <div class="nvm-field">
                     <label class="nvm-label" for="sa-store_phone">เบอร์โทรร้าน <em>*</em></label>
-                    <input type="tel" id="sa-store_phone" name="store_phone" class="nvm-input nvm-num @error('store_phone') is-bad @enderror" inputmode="numeric" maxlength="10" required value="{{ $field('store_phone', $user->phone) }}" placeholder="0812345678">
+                    <input type="tel" data-tour="signup.seller-apply.phone" id="sa-store_phone" name="store_phone" class="nvm-input nvm-num @error('store_phone') is-bad @enderror" inputmode="numeric" maxlength="10" required value="{{ $field('store_phone', $user->phone) }}" placeholder="0812345678">
                     @error('store_phone')<span class="nvm-err">{{ $message }}</span>@enderror
                 </div>
 
                 <div class="nvm-field">
                     <label class="nvm-label" for="sa-store_description">รายละเอียดร้าน</label>
-                    <textarea id="sa-store_description" name="store_description" class="nvm-input nvm-textarea @error('store_description') is-bad @enderror" rows="3" maxlength="1000" placeholder="ขายอะไร จุดเด่นของร้าน">{{ $field('store_description') }}</textarea>
+                    <textarea data-tour="signup.seller-apply.description" id="sa-store_description" name="store_description" class="nvm-input nvm-textarea @error('store_description') is-bad @enderror" rows="3" maxlength="1000" placeholder="ขายอะไร จุดเด่นของร้าน">{{ $field('store_description') }}</textarea>
                     @error('store_description')<span class="nvm-err">{{ $message }}</span>@enderror
                 </div>
 
@@ -171,11 +171,11 @@
 
                 <div class="nvm-field">
                     <label class="nvm-label" for="sa-store_address">ที่อยู่ <em>*</em></label>
-                    <textarea id="sa-store_address" name="store_address" class="nvm-input nvm-textarea nvm-um-textarea-sm @error('store_address') is-bad @enderror" rows="2" maxlength="500" required placeholder="บ้านเลขที่ ถนน ตำบล">{{ $field('store_address') }}</textarea>
+                    <textarea data-tour="signup.seller-apply.address" id="sa-store_address" name="store_address" class="nvm-input nvm-textarea nvm-um-textarea-sm @error('store_address') is-bad @enderror" rows="2" maxlength="500" required placeholder="บ้านเลขที่ ถนน ตำบล">{{ $field('store_address') }}</textarea>
                     @error('store_address')<span class="nvm-err">{{ $message }}</span>@enderror
                 </div>
 
-                <div class="nvm-um-3col">
+                <div class="nvm-um-3col" data-tour="signup.seller-apply.area">
                     <div class="nvm-field">
                         <label class="nvm-label" for="sa-store_city">อำเภอ/เขต <em>*</em></label>
                         <input type="text" id="sa-store_city" name="store_city" class="nvm-input @error('store_city') is-bad @enderror" maxlength="100" required value="{{ $field('store_city') }}">
@@ -193,7 +193,7 @@
                     </div>
                 </div>
 
-                <label class="nvm-check nvm-um-terms">
+                <label class="nvm-check nvm-um-terms" data-tour="signup.seller-apply.terms">
                     <input type="checkbox" name="accept_terms" value="1" {{ old('accept_terms') ? 'checked' : '' }} required>
                     <span>ฉันยืนยันว่าข้อมูลถูกต้อง และยอมรับ
                         <a class="nvm-link" href="{{ route('terms-of-service') }}" target="_blank" rel="noopener">ข้อกำหนดการใช้บริการ</a>
@@ -203,7 +203,7 @@
                 @error('accept_terms')<span class="nvm-err">{{ $message }}</span>@enderror
 
                 <div>
-                    <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="submitting">
+                    <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="submitting" data-tour="signup.seller-apply.submit">
                         <svg class="nvm-ico"><use href="#nvm-i-send"/></svg>
                         <span x-text="submitting ? 'กำลังส่ง…' : @js($state === 'rejected' ? 'ยื่นคำขอใหม่' : 'ส่งคำขอเปิดร้าน')">{{ $state === 'rejected' ? 'ยื่นคำขอใหม่' : 'ส่งคำขอเปิดร้าน' }}</span>
                     </button>
@@ -211,7 +211,7 @@
             </form>
         </section>
 
-        <aside class="nvm-card nvm-box" aria-labelledby="nvm-um-sa-how">
+        <aside class="nvm-card nvm-box" aria-labelledby="nvm-um-sa-how" data-tour="signup.seller-apply.how">
             <div class="nvm-sec-h"><div><small class="nvm-latin">How it works</small><h2 id="nvm-um-sa-how">ขั้นตอนหลังส่งคำขอ</h2></div></div>
             <ol class="nvm-steps">
                 <li>ทีมงานตรวจสอบข้อมูลร้านของคุณ</li>

@@ -12,13 +12,13 @@
 
     <x-seller-kit.header title="อุปกรณ์ POS" icon="📱" crumb="ร้านค้า · POS"
                          subtitle="อุปกรณ์ขายหน้าร้านทั้งหมดของร้าน (รวมหน้าขายบนเว็บที่ระบบสร้างให้อัตโนมัติ)">
-        <a href="{{ route('seller.pos.terminals') }}" class="tp-btn tp-btn-sm">🖥️ ลงทะเบียนเครื่อง POS</a>
+        <a href="{{ route('seller.pos.terminals') }}" class="tp-btn tp-btn-sm" data-tour="shop.pos-dev.register">🖥️ ลงทะเบียนเครื่อง POS</a>
     </x-seller-kit.header>
 
     @include('seller.pos.partials.nav')
 
     @if($devices->count() > 0)
-        <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:16px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:16px;" data-tour="shop.pos-dev.list">
             @foreach($devices as $device)
                 @php
                     [$subLabel, $subTone] = $subMap[$device->subscription_status] ?? [$device->subscription_status ?: 'ไม่ระบุ', 'muted'];
@@ -26,7 +26,7 @@
                     $todayCount = (clone $todayQuery)->count();
                     $todaySales = (float) (clone $todayQuery)->sum('total_amount');
                 @endphp
-                <div class="tp-card" style="padding:18px; display:flex; flex-direction:column; gap:12px;">
+                <div class="tp-card" style="padding:18px; display:flex; flex-direction:column; gap:12px;" @if($loop->first) data-tour="shop.pos-dev.card" @endif>
                     <div style="display:flex; align-items:center; gap:12px;">
                         <span class="tp-tile" style="width:46px; height:46px; font-size:22px; border-radius:14px;" aria-hidden="true">{{ $typeIcons[$device->device_type] ?? '📱' }}</span>
                         <div style="min-width:0; flex:1;">
@@ -64,7 +64,7 @@
                         </div>
                     </div>
 
-                    <a href="{{ route('seller.pos.devices.show', $device) }}" class="tp-btn tp-btn-sm" style="width:100%;">ดูรายละเอียด →</a>
+                    <a href="{{ route('seller.pos.devices.show', $device) }}" class="tp-btn tp-btn-sm" style="width:100%;" @if($loop->first) data-tour="shop.pos-dev.detail" @endif>ดูรายละเอียด →</a>
                 </div>
             @endforeach
         </div>
@@ -74,10 +74,10 @@
         @endif
     @else
         <div class="tp-card">
-            <x-seller-kit.empty icon="📱" title="ยังไม่มีอุปกรณ์ POS" text="เปิดหน้าขายหน้าร้านครั้งแรกระบบจะสร้างอุปกรณ์ “Web POS” ให้อัตโนมัติ หรือเชื่อมโปรแกรม POS บนคอมพิวเตอร์ด้วย API Key">
+            <div data-tour="shop.pos-dev.empty"><x-seller-kit.empty icon="📱" title="ยังไม่มีอุปกรณ์ POS" text="เปิดหน้าขายหน้าร้านครั้งแรกระบบจะสร้างอุปกรณ์ “Web POS” ให้อัตโนมัติ หรือเชื่อมโปรแกรม POS บนคอมพิวเตอร์ด้วย API Key">
                 <a href="{{ route('seller.pos.terminal') }}" class="tp-btn tp-btn-primary tp-btn-sm">🛒 เปิดหน้าขาย</a>
                 <a href="{{ route('seller.pos.terminals') }}" class="tp-btn tp-btn-sm">🖥️ สร้าง API Key</a>
-            </x-seller-kit.empty>
+            </x-seller-kit.empty></div>
         </div>
     @endif
 </div>

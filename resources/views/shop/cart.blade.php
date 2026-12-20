@@ -52,7 +52,7 @@
     <section class="sf-wrap" style="padding-top:16px;">
         @if($cartItems->count() > 0)
             <div class="sf-2col" x-data="tpCartPage({{ \Illuminate\Support\Js::from(['lines' => $ctLines, 'url' => $ctUpdateUrl]) }})">
-                <div class="sf-stack">
+                <div class="sf-stack" data-tour="order.cart.items">
                     @if($ctBlocked)
                         <div class="sf-note sf-note-err" role="alert"><i class="fas fa-triangle-exclamation"></i> มีสินค้าบางรายการหมดหรือไม่พร้อมขาย กรุณาลบหรือลดจำนวนก่อนชำระเงิน</div>
                     @endif
@@ -89,7 +89,7 @@
                                     <span style="font-size:12px; font-weight:700; color:var(--deep2);"><i class="fas fa-fire"></i> เหลือเพียง {{ (int) $ctProduct->stock_quantity }} ชิ้น</span>
                                 @endif
                                 <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-top:4px;">
-                                    <div class="sf-qty" role="group" aria-label="จำนวนสินค้า">
+                                    <div class="sf-qty" role="group" aria-label="จำนวนสินค้า" data-tour="order.cart.qty">
                                         <button type="button" @click="change({{ (int) $item->id }}, -1)" :disabled="busy[{{ (int) $item->id }}]" aria-label="ลดจำนวน">−</button>
                                         <input type="number" min="1" :max="line({{ (int) $item->id }}).max" inputmode="numeric" aria-label="จำนวน"
                                                :value="line({{ (int) $item->id }}).qty"
@@ -105,12 +105,12 @@
                             <form method="POST" action="{{ route('cart.remove', $item->id) }}" onsubmit="return confirm(@js('ลบสินค้านี้ออกจากตะกร้า?'))" style="margin:0;">
                                 @csrf
                                 @method('DELETE')
-                                <button type="submit" class="tp-icon-btn" style="width:44px; height:44px; color:var(--sf-sale, #e0564f);" aria-label="ลบออกจากตะกร้า" title="ลบออกจากตะกร้า"><i class="fas fa-trash-can"></i></button>
+                                <button type="submit" class="tp-icon-btn" style="width:44px; height:44px; color:var(--sf-sale, #e0564f);" data-tour="order.cart.remove" aria-label="ลบออกจากตะกร้า" title="ลบออกจากตะกร้า"><i class="fas fa-trash-can"></i></button>
                             </form>
                         </article>
                     @endforeach
 
-                    <div style="display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between;">
+                    <div style="display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between;" data-tour="order.cart.more-actions">
                         <a href="{{ route('storefront.index') }}" class="tp-btn" style="text-decoration:none; height:46px;"><i class="fas fa-arrow-left"></i> เลือกซื้อสินค้าต่อ</a>
                         <form method="POST" action="{{ route('cart.clear') }}" onsubmit="return confirm(@js('ล้างสินค้าทั้งหมดในตะกร้า? การกระทำนี้ย้อนกลับไม่ได้'))" style="margin:0;">
                             @csrf
@@ -121,7 +121,7 @@
                 </div>
 
                 <aside class="sf-sticky">
-                    <div class="tp-card sf-stack" style="gap:12px;">
+                    <div class="tp-card sf-stack" style="gap:12px;" data-tour="order.cart.summary">
                         <div class="tp-section-h">สรุปคำสั่งซื้อ</div>
                         <div class="sf-row"><span>ยอดรวมสินค้า</span><strong class="tp-num" x-text="money(subtotal())">฿{{ number_format((float) $subtotal, 2) }}</strong></div>
                         <div class="sf-row"><span>ค่าจัดส่ง</span><span>คำนวณตอนชำระเงิน</span></div>
@@ -135,9 +135,9 @@
                             <div style="text-align:right; margin-top:-4px;" x-show="Math.abs(subtotal() - {{ $ctTpixThb }}) < 0.005"><x-tpix-price :thb="$ctTpixThb" /></div>
                         @endunless
                         @if($ctBlocked)
-                            <button type="button" class="sf-btn3d is-block is-disabled" disabled>ชำระเงินไม่ได้ — มีสินค้าที่สั่งไม่ได้</button>
+                            <button type="button" class="sf-btn3d is-block is-disabled" disabled data-tour="order.cart.checkout">ชำระเงินไม่ได้ — มีสินค้าที่สั่งไม่ได้</button>
                         @else
-                            <a href="{{ route('checkout.index') }}" class="sf-btn3d is-block" style="min-height:54px; font-size:15.5px;" :class="anyBusy() && 'is-disabled'" @click="if (anyBusy()) { $event.preventDefault(); window.tpShop.notify('กำลังบันทึกจำนวนสินค้า รอสักครู่', 'info'); }"><i class="fas fa-lock"></i> ไปชำระเงิน</a>
+                            <a href="{{ route('checkout.index') }}" class="sf-btn3d is-block" style="min-height:54px; font-size:15.5px;" data-tour="order.cart.checkout" :class="anyBusy() && 'is-disabled'" @click="if (anyBusy()) { $event.preventDefault(); window.tpShop.notify('กำลังบันทึกจำนวนสินค้า รอสักครู่', 'info'); }"><i class="fas fa-lock"></i> ไปชำระเงิน</a>
                         @endif
                         <div style="display:flex; flex-wrap:wrap; gap:6px; justify-content:center;">
                             <span class="tp-pill tp-pill-soft"><i class="fas fa-wallet"></i> กระเป๋าเงิน</span>
@@ -148,7 +148,7 @@
                 </aside>
             </div>
         @else
-            <div class="tp-card" style="text-align:center; padding:clamp(32px, 6vw, 60px) 16px;">
+            <div class="tp-card" style="text-align:center; padding:clamp(32px, 6vw, 60px) 16px;" data-tour="order.cart.empty">
                 <div style="font-size:64px;" aria-hidden="true">🛒</div>
                 <h2 style="margin:12px 0 6px; font-size:22px; font-weight:800; color:var(--ink);">ตะกร้าสินค้าว่างเปล่า</h2>
                 <p class="tp-muted" style="margin:0 0 18px;">ยังไม่มีสินค้าในตะกร้า เริ่มช้อปกันเลย</p>

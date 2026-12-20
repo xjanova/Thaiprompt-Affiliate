@@ -1,0 +1,131 @@
+{
+  "id": "shop.products",
+  "group": "shop",
+  "title": "จัดการสินค้า",
+  "summary": "ค้นหาสินค้า อ่านสต็อก เปิดหรือปิดการขาย แก้ไข และเพิ่มสินค้าใหม่",
+  "pages": {
+    "web": [
+      "seller.products.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "หน้ารายการสินค้า",
+      "body": "หน้านี้รวมสินค้าทั้งหมดของร้าน ใช้ค้นหา ดูสต็อก เปิดหรือปิดการขาย แก้ไข และเพิ่มสินค้าใหม่ น้อง Eve จะพาดูทีละส่วนค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "stats",
+      "title": "สรุปสินค้า",
+      "body": "การ์ด 4 ใบ: สินค้าทั้งหมด เปิดขายอยู่ สต็อกใกล้หมด และสินค้าหมด กดการ์ดใบไหน ระบบจะกรองรายการให้เหลือเฉพาะกลุ่มนั้น",
+      "target": {
+        "web": "shop.products.stats"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "search",
+      "title": "ค้นหาสินค้า",
+      "body": "พิมพ์ชื่อสินค้าหรือ SKU (รหัสสินค้าของร้าน) แล้วกดปุ่ม ค้นหา ลองพิมพ์ดูได้ค่ะ",
+      "target": {
+        "web": "shop.products.search"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "filters",
+      "title": "ตัวกรอง",
+      "body": "เลือกสถานะ เปิดขาย หรือ ปิดขาย และเลือกสต็อก มีสินค้า สต็อกต่ำ หรือสินค้าหมด แล้วกด ค้นหา ถ้ากรองอยู่จะมีปุ่ม ล้างตัวกรอง ให้กลับไปดูทั้งหมด",
+      "target": {
+        "web": "shop.products.filters"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "list",
+      "title": "รายการสินค้า",
+      "body": "แต่ละแถวคือสินค้า 1 รายการ แสดงรูป ชื่อ SKU ราคา และสต็อก บนจอใหญ่มีหมวดหมู่และจำนวนที่ขายแล้วด้วย ราคาขีดฆ่าคือราคาก่อนลด ป้าย ถูกระงับโดยแอดมิน แปลว่าลูกค้ายังไม่เห็นสินค้านั้น",
+      "target": {
+        "web": "shop.products.list"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "stock",
+      "title": "อ่านสต็อก",
+      "body": "ตัวเลขสีส้มพร้อมคำว่า ใกล้หมด คือเหลือถึงจำนวนเตือน สีแดงพร้อมคำว่า หมด คือเหลือ 0 ชิ้น ควรเติมสต็อกก่อนลูกค้าสั่งไม่ได้",
+      "target": {
+        "web": "shop.products.stock"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "toggle",
+      "title": "เปิดหรือปิดการขาย",
+      "body": "ปุ่มนี้บอกสถานะขาย เปิดขาย แปลว่าลูกค้าเห็นและสั่งได้ ปิดอยู่ แปลว่าซ่อนจากหน้าร้าน กดหนึ่งครั้งเพื่อสลับสถานะ",
+      "target": {
+        "web": "shop.products.toggle"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "row-actions",
+      "title": "ปุ่มจัดการ",
+      "body": "แก้ไข: เปิดหน้าแก้ข้อมูลสินค้า\nปุ่มรูปหลอดไฟ: วางแผนราคาของสินค้านี้\nปุ่มรูปถังขยะ: ลบสินค้า ระบบถามยืนยันก่อน และลบแล้วกู้คืนเองไม่ได้",
+      "target": {
+        "web": "shop.products.row-actions"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "planner",
+      "title": "วางแผนราคา",
+      "body": "ปุ่ม วางแผนราคา ช่วยคำนวณราคาขายที่ยังมีกำไรหลังหักค่า GP (ส่วนแบ่งที่แพลตฟอร์มเก็บจากยอดขาย)",
+      "target": {
+        "web": "shop.products.planner"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "add",
+      "title": "เพิ่มสินค้าใหม่",
+      "body": "กดปุ่ม เพิ่มสินค้าใหม่ เพื่อไปหน้าลงสินค้า เมื่อไปถึงแล้วกด สอนการใช้งานหน้านี้ เพื่อเรียนกรอกทีละช่อง ถ้าจำนวนสินค้าเต็มตามแพ็กเกจ ระบบจะแจ้งและให้อยู่หน้านี้",
+      "target": {
+        "web": "shop.products.add"
+      },
+      "action": "click",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

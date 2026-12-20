@@ -32,7 +32,7 @@
 
     <x-seller-kit.header title="โฆษณาจอลูกค้า" icon="📺" crumb="ร้านค้า · POS"
                          subtitle="รูปภาพหรือโปรโมชั่นที่หมุนแสดงบนจอฝั่งลูกค้าของเครื่อง POS ระหว่างรอชำระเงิน">
-        <button type="button" class="tp-btn tp-btn-primary" @click="openCreate()">＋ เพิ่มโฆษณา</button>
+        <button type="button" class="tp-btn tp-btn-primary" @click="openCreate()" data-tour="shop.pos-ads.add">＋ เพิ่มโฆษณา</button>
     </x-seller-kit.header>
 
     @include('seller.pos.partials.nav')
@@ -40,7 +40,7 @@
     <x-seller-kit.errors />
 
     @if($advertisements->count() > 0)
-        <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:16px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:16px;" data-tour="shop.pos-ads.list">
             @foreach($advertisements as $ad)
                 @php
                     [$typeLabel, $typeTone] = $typeLabels[$ad->type] ?? [$ad->type, 'muted'];
@@ -104,7 +104,7 @@
 
             <div id="ad-modal-title" style="font-size:18px; font-weight:800;" x-text="editing ? '✏️ แก้ไขโฆษณา' : '＋ เพิ่มโฆษณาใหม่'"></div>
 
-            <div>
+            <div data-tour="shop.pos-ads.title">
                 <label for="ad-title" style="font-size:12.5px; font-weight:700;">ชื่อโฆษณา <span style="color:var(--tp-bad, #d9534f);">*</span></label>
                 <input id="ad-title" type="text" name="title" x-model="form.title" required maxlength="255" class="tp-input" style="margin-top:6px;">
             </div>
@@ -112,7 +112,7 @@
                 <label for="ad-desc" style="font-size:12.5px; font-weight:700;">คำอธิบาย</label>
                 <textarea id="ad-desc" name="description" x-model="form.description" rows="3" class="tp-input" style="margin-top:6px; resize:vertical;"></textarea>
             </div>
-            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px;">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px;" data-tour="shop.pos-ads.type">
                 <div>
                     <label for="ad-type" style="font-size:12.5px; font-weight:700;">ประเภท</label>
                     <select id="ad-type" name="type" x-model="form.type" required class="tp-input" style="margin-top:6px;">
@@ -131,7 +131,7 @@
                     <input id="ad-order" type="number" name="order" x-model.number="form.order" min="0" class="tp-input tp-num" style="margin-top:6px;">
                 </div>
             </div>
-            <div>
+            <div data-tour="shop.pos-ads.image">
                 <label for="ad-image" style="font-size:12.5px; font-weight:700;">รูปภาพ <span style="font-weight:500; color:var(--ink2);" x-text="editing ? '(เว้นว่าง = ใช้รูปเดิม)' : ''"></span></label>
                 <input id="ad-image" type="file" name="image" accept="image/*" class="tp-input" style="margin-top:6px;">
                 <div style="font-size:11.5px; color:var(--ink2); margin-top:4px;">ไฟล์ภาพไม่เกิน 5MB แนะนำอัตราส่วน 16:9</div>
@@ -144,7 +144,7 @@
 
             <div style="display:grid; grid-template-columns:1fr 1.4fr; gap:10px; margin-top:4px;">
                 <button type="button" class="tp-btn" @click="open = false">ยกเลิก</button>
-                <button type="submit" class="tp-btn tp-btn-primary" :disabled="saving" :style="{ opacity: saving ? .6 : 1 }">
+                <button type="submit" class="tp-btn tp-btn-primary" data-tour="shop.pos-ads.save" :disabled="saving" :style="{ opacity: saving ? .6 : 1 }">
                     <span x-text="saving ? 'กำลังบันทึก…' : 'บันทึก'"></span>
                 </button>
             </div>

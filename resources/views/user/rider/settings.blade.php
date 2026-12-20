@@ -63,14 +63,14 @@
         <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-veh-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Vehicle & contact</small><h2 id="nvm-rd-veh-h">ยานพาหนะและการติดต่อ</h2></div></div>
             <div class="nvm-form">
-                <div class="nvm-field">
+                <div class="nvm-field" data-tour="rider.settings.phone">
                     <label for="phone" class="nvm-label">เบอร์โทรศัพท์ที่ลูกค้าและร้านติดต่อได้ <em>*</em></label>
                     <input id="phone" type="tel" name="phone" inputmode="tel" autocomplete="tel" maxlength="15" required
                            class="nvm-input {{ $errors->has('phone') ? 'is-bad' : '' }}" value="{{ old('phone', $rider->phone) }}" placeholder="0812345678">
                     @error('phone')<span class="nvm-err">{{ $message }}</span>@enderror
                 </div>
 
-                <div class="nvm-field">
+                <div class="nvm-field" data-tour="rider.settings.vehicle">
                     <span class="nvm-label" id="nvm-rd-vt">ประเภทยานพาหนะ <em>*</em></span>
                     <div class="nvm-opts nvm-rd-opts" role="radiogroup" aria-labelledby="nvm-rd-vt">
                         @foreach($vehicleTypes as $value => $label)
@@ -88,7 +88,7 @@
                 </div>
 
                 @if($isApproved)
-                    <div class="nvm-status is-warn" x-show="vehicle !== initialVehicle" x-cloak>
+                    <div class="nvm-status is-warn" x-show="vehicle !== initialVehicle" x-cloak data-tour="rider.settings.vehicle-warn">
                         <svg class="nvm-ico"><use href="#nvm-i-info"/></svg>
                         <span>เปลี่ยนยานพาหนะแล้วต้องรอทีมงานตรวจเอกสารใหม่ ระหว่างนั้นรับงานไม่ได้
                             <small x-show="vehicle === 'motorcycle' || vehicle === 'car'">และต้องอัปโหลดใบขับขี่ + ทะเบียนรถของคันใหม่</small>
@@ -96,7 +96,7 @@
                     </div>
                 @endif
 
-                <div class="nvm-rd-grid nvm-rd-grid--3">
+                <div class="nvm-rd-grid nvm-rd-grid--3" data-tour="rider.settings.vehicle-info">
                     <div class="nvm-field">
                         <label for="vehicle_plate" class="nvm-label">ทะเบียนรถ <em x-show="vehicle === 'motorcycle' || vehicle === 'car'">*</em></label>
                         <input id="vehicle_plate" type="text" name="vehicle_plate" maxlength="20" class="nvm-input {{ $errors->has('vehicle_plate') ? 'is-bad' : '' }}"
@@ -123,7 +123,7 @@
             <p class="nvm-desc">ระบบจะเสนองานที่ตรงกับความชอบของคุณก่อน — ไม่ตั้งค่า = รับทุกงานตามปกติ</p>
 
             <div class="nvm-form nvm-gap-t">
-                <div class="nvm-field">
+                <div class="nvm-field" data-tour="rider.settings.radius">
                     <label class="nvm-check">
                         <input type="checkbox" x-model="useRadius">
                         <span class="nvm-label">กำหนดรัศมีรับงานเอง</span>
@@ -139,14 +139,14 @@
                     @error('preferred_radius_km')<span class="nvm-err">{{ $message }}</span>@enderror
                 </div>
 
-                <div class="nvm-field">
+                <div class="nvm-field" data-tour="rider.settings.min-fee">
                     <label for="preferred_min_fee" class="nvm-label">ค่าส่งขั้นต่ำที่อยากรับ (บาท)</label>
                     <input id="preferred_min_fee" type="number" name="preferred_min_fee" min="0" max="1000" step="any" inputmode="decimal" class="nvm-input nvm-rd-fee"
                            value="{{ old('preferred_min_fee', $preferences['min_fee'] !== null ? rtrim(rtrim(number_format((float) $preferences['min_fee'], 2, '.', ''), '0'), '.') : '') }}" placeholder="เว้นว่าง = รับทุกราคา">
                     @error('preferred_min_fee')<span class="nvm-err">{{ $message }}</span>@enderror
                 </div>
 
-                <div class="nvm-field">
+                <div class="nvm-field" data-tour="rider.settings.job-types">
                     <span class="nvm-label" id="nvm-rd-jt">ประเภทงาน (เลือกได้หลายอย่าง · ไม่เลือก = รับทุกประเภท)</span>
                     <div class="nvm-opts nvm-rd-opts" role="group" aria-labelledby="nvm-rd-jt">
                         @foreach($jobTypeOptions as $value => $label)
@@ -163,7 +163,7 @@
             </div>
         </section>
 
-        <div class="nvm-rd-sticky">
+        <div class="nvm-rd-sticky" data-tour="rider.settings.save">
             <button type="submit" class="nvm-btn nvm-btn--gold nvm-btn--block" :disabled="saving">
                 <svg class="nvm-ico"><use href="#nvm-i-check"/></svg><span x-text="saving ? 'กำลังบันทึก…' : 'บันทึกการตั้งค่า'">บันทึกการตั้งค่า</span>
             </button>
@@ -172,7 +172,7 @@
 
     <div class="nvm-rd-2">
         {{-- ── ความเป็นส่วนตัว: แชร์ตำแหน่งกับลูกค้า ─────────────── --}}
-        <section class="nvm-card nvm-box" id="consent" aria-labelledby="nvm-rd-cs-h" x-data="{ ask: false }" @keydown.escape.window="ask = false">
+        <section class="nvm-card nvm-box" id="consent" data-tour="rider.settings.consent" aria-labelledby="nvm-rd-cs-h" x-data="{ ask: false }" @keydown.escape.window="ask = false">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Location sharing</small><h2 id="nvm-rd-cs-h">แชร์ตำแหน่งกับลูกค้าระหว่างส่งงาน</h2></div></div>
             <p class="nvm-desc">ลูกค้าเห็นตำแหน่งของคุณเฉพาะออเดอร์ของเขา ตั้งแต่รับงานจนส่งของเสร็จ แล้วหยุดแชร์อัตโนมัติ — ต้องยินยอมก่อนรับงาน</p>
             @if($hasConsent)
@@ -217,7 +217,7 @@
         </section>
 
         {{-- ── การแจ้งเตือน ─────────────────────────────────────── --}}
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-nt-h">
+        <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-nt-h" data-tour="rider.settings.notify">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Notifications</small><h2 id="nvm-rd-nt-h">การแจ้งเตือน</h2></div></div>
             <div class="nvm-txs nvm-tks">
                 <div class="nvm-tx">
@@ -251,7 +251,7 @@
     </div>
 
     {{-- ── ข้อมูลผู้สมัคร (อ่านอย่างเดียว) ─────────────────────── --}}
-    <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-info-h">
+    <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-info-h" data-tour="rider.settings.profile">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Rider profile</small><h2 id="nvm-rd-info-h">ข้อมูลไรเดอร์</h2></div></div>
         <dl class="nvm-kv">
             <dt>ชื่อ-นามสกุล</dt><dd>{{ $rider->full_name }}</dd>

@@ -11,6 +11,16 @@
         $eveTourRoute = \Illuminate\Support\Facades\Route::currentRouteName();
         $eveTourData['page'] = $eveTourRoute;
         $eveTourData['topics'] = $eveTourCatalog->forRoute($eveTourRoute);
+        // เริ่มสอนเองเมื่อเปิดหน้า (เช่นหน้าสมัครจากลิงก์แนะนำ) — ตัวขับไม่เริ่มซ้ำถ้าผู้ใช้เคยกดยกเลิกในรอบนี้
+        $eveTourFromReferral = request()->filled('ref') || request()->filled('referral_code')
+            || \App\Support\PendingReferral::get() !== null;
+        foreach ($eveTourData['topics'] as $eveTourTopic) {
+            $eveTourAuto = $eveTourTopic['autostart'] ?? null;
+            if ($eveTourAuto === 'always' || ($eveTourAuto === 'referral' && $eveTourFromReferral)) {
+                $eveTourData['autostart'] = $eveTourTopic['id'];
+                break;
+            }
+        }
         foreach ($eveTourCatalog->forPlatform('web') as $eveTourItem) {
             // ลิงก์ไปเริ่มสอนที่หน้าแรกของเรื่องนั้น (เฉพาะหน้าที่ไม่ต้องใส่พารามิเตอร์ เช่น /cart)
             $eveTourUrl = null;

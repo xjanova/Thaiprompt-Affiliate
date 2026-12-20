@@ -168,6 +168,20 @@ class EveTourCatalogTest extends TestCase
 
         $this->assertSame([], (new EveTourCatalog($dir))->all());
         File::deleteDirectory($dir);
+
+        $ok = ['id' => 'x', 'group' => 'signup', 'title' => 't', 'pages' => ['web' => ['register']], 'steps' => [['id' => 'a', 'title' => 't', 'body' => 'b']]];
+        $this->assertSame([], EveTourCatalog::problems($ok + ['autostart' => 'referral']));
+        $this->assertContains('bad autostart', EveTourCatalog::problems($ok + ['autostart' => 'sometimes']));
+    }
+
+    public function test_referral_signup_pages_start_teaching_by_themselves(): void
+    {
+        // เจ้าของสั่ง: หน้าสมัครจากลิงก์แนะนำ น้อง Eve สอนเองเสมอ (กดยกเลิกได้)
+        $auto = collect(app(EveTourCatalog::class)->forPlatform('web'))->pluck('autostart', 'id');
+        $this->assertSame('always', $auto['signup.line-invite'] ?? null);
+        $this->assertSame('referral', $auto['signup.register'] ?? null);
+        // แอปไม่ได้รับค่านี้ (แอปตัดสินเองตอนทำชั้นสอนของแอป)
+        $this->assertNull(collect(app(EveTourCatalog::class)->forPlatform('app'))->firstWhere('id', 'signup.register')['autostart'] ?? null);
     }
 
     public function test_api_serves_tours_for_the_app(): void

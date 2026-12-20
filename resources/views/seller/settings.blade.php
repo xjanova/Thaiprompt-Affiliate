@@ -28,7 +28,7 @@
 
     <x-seller-v4.header title="ตั้งค่า" subtitle="จัดการร้านค้า บัญชี และระบบต่างๆ ของคุณ" icon="⚙️" />
 
-    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:14px;">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:14px;" data-tour="shop.settings.shortcuts">
         @foreach($shortcuts as [$icon, $title, $desc, $routeName])
             @if(\Illuminate\Support\Facades\Route::has($routeName))
                 <a href="{{ route($routeName) }}" class="tp-card tp-card-hover" style="padding:18px; display:flex; gap:13px; align-items:flex-start; text-decoration:none; color:var(--ink);">
@@ -45,7 +45,7 @@
         @endforeach
     </div>
 
-    <div class="tp-card" style="padding:20px;">
+    <div class="tp-card" style="padding:20px;" data-tour="shop.settings.account">
         <div class="sv4-h2">🧾 ข้อมูลบัญชี</div>
         <div style="margin-top:10px;">
             <div class="sv4-kv"><span>ชื่อ</span><span>{{ $user->name }}</span></div>

@@ -23,13 +23,13 @@
 
     <x-seller-kit.header title="วิเคราะห์ยอดขาย" icon="📊" crumb="ร้านค้า · วิเคราะห์"
                          :subtitle="'ช่วงวันที่ '.\Carbon\Carbon::parse($startDate)->format('d/m/Y').' – '.\Carbon\Carbon::parse($endDate)->format('d/m/Y')">
-        <a href="{{ route('seller.analytics.export', request()->query()) }}" class="tp-btn tp-btn-sm">📥 ดาวน์โหลด CSV</a>
+        <a href="{{ route('seller.analytics.export', request()->query()) }}" class="tp-btn tp-btn-sm" data-tour="shop.analytics.export">📥 ดาวน์โหลด CSV</a>
     </x-seller-kit.header>
 
     @include('seller.analytics.partials.nav')
 
     {{-- ตัวกรอง --}}
-    <form method="GET" action="{{ route('seller.analytics.index') }}" class="tp-card" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; align-items:end;">
+    <form method="GET" action="{{ route('seller.analytics.index') }}" class="tp-card" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; align-items:end;" data-tour="shop.analytics.filter">
         <div>
             <label for="an-start" style="font-size:12px; font-weight:700; color:var(--ink2);">วันที่เริ่มต้น</label>
             <input id="an-start" type="date" name="start_date" value="{{ $startDate }}" class="tp-input" style="margin-top:6px;">
@@ -57,7 +57,7 @@
     </form>
 
     {{-- วันนี้แบบเรียลไทม์ --}}
-    <div class="tp-card" style="background:linear-gradient(120deg, color-mix(in srgb, var(--accent1) 20%, var(--card-bg)), var(--card-bg) 70%);">
+    <div class="tp-card" style="background:linear-gradient(120deg, color-mix(in srgb, var(--accent1) 20%, var(--card-bg)), var(--card-bg) 70%);" data-tour="shop.analytics.realtime">
         <div class="tp-section-h" style="display:flex; align-items:center; gap:8px;"><span style="width:8px; height:8px; border-radius:50%; background:var(--tp-ok, #5aa07e); animation:tpPulse 1.6s infinite;"></span> วันนี้แบบเรียลไทม์</div>
         <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; margin-top:12px;">
             @foreach([
@@ -75,7 +75,7 @@
         </div>
     </div>
 
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:14px;">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:14px;" data-tour="shop.analytics.summary">
         <x-seller-kit.stat label="การเข้าชมทั้งหมด" :value="number_format((int) $summary['total_page_views'])" icon="👁️" tone="info" />
         <x-seller-kit.stat label="ผู้เยี่ยมชมไม่ซ้ำ" :value="number_format((int) $summary['total_unique_visitors'])" icon="👥" tone="ok" />
         <x-seller-kit.stat label="ออเดอร์ทั้งหมด" :value="number_format((int) $summary['total_orders'])" icon="🛒" tone="warn" />
@@ -86,7 +86,7 @@
     </div>
 
     @if(count($dates) > 0)
-        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:16px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:16px;" data-tour="shop.analytics.charts">
             <div class="tp-card">
                 <div class="tp-section-h">💰 รายได้รายวัน</div>
                 <div style="overflow-x:auto; margin-top:14px;">
@@ -127,7 +127,7 @@
     @endif
 
     {{-- ตารางรายวัน --}}
-    <div class="tp-card" style="padding:0; overflow:hidden;">
+    <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="shop.analytics.daily">
         <div class="tp-section-h" style="padding:16px 18px;">📅 ข้อมูลรายวัน</div>
         @if($dailyAnalytics->count() > 0)
             <div style="overflow-x:auto;">

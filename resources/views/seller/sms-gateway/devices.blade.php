@@ -22,7 +22,7 @@
     @endif
 
     {{-- ดาวน์โหลดแอป --}}
-    <div class="tp-card" style="padding:16px 20px; background:color-mix(in srgb, #5aa07e 10%, transparent); border:1px solid color-mix(in srgb, #5aa07e 28%, transparent);">
+    <div class="tp-card" data-tour="shop.sms-dev.app" style="padding:16px 20px; background:color-mix(in srgb, #5aa07e 10%, transparent); border:1px solid color-mix(in srgb, #5aa07e 28%, transparent);">
         <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
             <div>
                 <p style="font-size:14px; font-weight:700; color:var(--ink); margin:0;">ยังไม่มีแอป SMS Checker?</p>
@@ -34,7 +34,7 @@
 
     {{-- เพิ่มอุปกรณ์ --}}
     @if($status['can_add_device'] ?? false)
-        <div class="tp-card" style="padding:20px 22px;">
+        <div class="tp-card" style="padding:20px 22px;" data-tour="shop.sms-dev.add">
             <h3 class="tp-section-h" style="margin:0 0 12px;">เพิ่มอุปกรณ์ใหม่</h3>
             <form action="{{ route('seller.sms-gateway.devices.create') }}" method="POST" style="display:flex; flex-wrap:wrap; gap:10px;">
                 @csrf
@@ -46,7 +46,7 @@
     @endif
 
     {{-- รายการอุปกรณ์ --}}
-    <div class="tp-card" style="padding:0; overflow:hidden;">
+    <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="shop.sms-dev.list">
         <div style="padding:16px 20px; border-bottom:1px solid color-mix(in srgb, var(--ink2) 13%, transparent);">
             <h3 class="tp-section-h" style="margin:0;">รายการอุปกรณ์ ({{ $devices->count() }})</h3>
         </div>

@@ -85,7 +85,7 @@
         <div class="nvm-ph__in">
             <div class="nvm-ph__txt">
                 <div class="nvm-eyebrow nvm-latin">Rider · Thai Prompt</div>
-                <div class="nvm-rd-who">
+                <div class="nvm-rd-who" data-tour="rider.dashboard.profile">
                     @if($profileUrl)
                         <img src="{{ $profileUrl }}" alt="รูปโปรไฟล์ไรเดอร์" class="nvm-rd-avatar" width="64" height="64" loading="lazy">
                     @else
@@ -104,7 +104,7 @@
                     @endif
                 </div>
                 {{-- สถานะรับงาน: บนเว็บปิดรับงานได้อย่างเดียว (เปิดรับงานในแอป) --}}
-                <div class="nvm-hero__actions">
+                <div class="nvm-hero__actions" data-tour="rider.dashboard.availability">
                     @if($availability === 'online')
                         <button type="button" class="nvm-btn nvm-btn--ghost" x-on:click="goOffline()" :disabled="busy" aria-label="ปิดรับงาน">
                             <svg class="nvm-ico"><use href="#nvm-i-out"/></svg>
@@ -124,7 +124,7 @@
 
     {{-- ── แจ้งเตือนสถานะบัญชี ─────────────────────────────────── --}}
     @if($rider->status === 'suspended')
-        <section class="nvm-card nvm-alert nvm-alert--bad" role="alert">
+        <section class="nvm-card nvm-alert nvm-alert--bad" role="alert" data-tour="rider.dashboard.alert">
             <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-lock"/></svg></span>
             <div class="nvm-alert__txt">
                 <b>บัญชีไรเดอร์ถูกระงับชั่วคราว</b>
@@ -133,7 +133,7 @@
             <a class="nvm-btn nvm-btn--line nvm-btn--sm" href="{{ route('user.tickets.create') }}">ติดต่อทีมงาน</a>
         </section>
     @elseif($onlineBlock)
-        <section class="nvm-card nvm-alert" role="status">
+        <section class="nvm-card nvm-alert" role="status" data-tour="rider.dashboard.alert">
             <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
             <div class="nvm-alert__txt">
                 <b>ยังเปิดรับงานไม่ได้</b>
@@ -150,7 +150,7 @@
 
     {{-- ── 🛡️ เงินประกันไรเดอร์: เลือกยอดหักต่อบิล + เติมเอง · ครบแล้วสีเขียว ───────── --}}
     @if($depShow)
-        <section class="nvm-card nvm-box {{ $depComplete ? 'nvm-alert--ok' : '' }}" aria-labelledby="nvm-rd-dep-h">
+        <section class="nvm-card nvm-box {{ $depComplete ? 'nvm-alert--ok' : '' }}" aria-labelledby="nvm-rd-dep-h" data-tour="rider.dashboard.deposit">
             <div class="nvm-sec-h">
                 <div><small class="nvm-latin">Rider deposit</small><h2 id="nvm-rd-dep-h">เงินประกันไรเดอร์</h2></div>
                 @if($depComplete)
@@ -168,7 +168,7 @@
                     ขาดอีก <b>฿{{ $ui::money($dep['remaining'] ?? 0) }}</b> — ระบบหักจากค่าวิ่งทุกบิลตามยอดที่คุณเลือก จนกว่าจะครบ
                     (ไม่หักเกินยอดที่ขาด และไม่เกินรายได้ของบิลนั้น)
                 </p>
-                <div class="nvm-field nvm-gap-t">
+                <div class="nvm-field nvm-gap-t" data-tour="rider.dashboard.deposit-plan">
                     <label for="nvm-rd-dep-bill" class="nvm-label">หักต่อบิล (บาท) · ฿{{ $ui::money($dep['installment']['min_per_bill'] ?? 1) }}–฿{{ $ui::money($dep['installment']['max_per_bill'] ?? $depTarget) }}</label>
                     <input id="nvm-rd-dep-bill" type="number" inputmode="decimal" step="1" class="nvm-input" x-model="depositPerBill"
                            min="{{ $dep['installment']['min_per_bill'] ?? 1 }}" max="{{ $dep['installment']['max_per_bill'] ?? $depTarget }}" placeholder="เช่น 20">
@@ -180,7 +180,7 @@
             @if(($dep['order_cap'] ?? null) !== null)
                 <p class="nvm-note">รับงานบิลรวมได้ไม่เกิน ฿{{ $ui::money($dep['order_cap']) }} ({{ rtrim(rtrim(number_format((float) ($dep['order_multiplier'] ?? 0), 2), '0'), '.') }} เท่าของเงินประกัน) · บิลต่ำกว่า ฿{{ $ui::money($dep['free_order_limit'] ?? 0) }} รับได้ทุกงาน</p>
             @endif
-            <div class="nvm-field nvm-gap-t">
+            <div class="nvm-field nvm-gap-t" data-tour="rider.dashboard.deposit-topup">
                 <label for="nvm-rd-dep-topup" class="nvm-label">เติมเงินประกันเองจากยอดในกระเป๋า (เพิ่มวงเงินรับงานบิลใหญ่)</label>
                 <input id="nvm-rd-dep-topup" type="number" inputmode="decimal" step="1" min="1" class="nvm-input" x-model="topupAmount" placeholder="เช่น 100">
             </div>
@@ -192,7 +192,7 @@
 
     {{-- ── ความยินยอมแชร์ตำแหน่ง (ครั้งเดียว ก่อนรับงานแรก) ───────── --}}
     @if(!$hasConsent && $rider->status === 'approved')
-        <section class="nvm-card nvm-box nvm-rd-consent" x-ref="consentCard" x-show="!consent" x-transition aria-labelledby="nvm-rd-consent-h">
+        <section class="nvm-card nvm-box nvm-rd-consent" data-tour="rider.dashboard.consent" x-ref="consentCard" x-show="!consent" x-transition aria-labelledby="nvm-rd-consent-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Location sharing</small><h2 id="nvm-rd-consent-h">ยินยอมให้ลูกค้าเห็นตำแหน่งของคุณระหว่างส่งงาน</h2></div></div>
             <p class="nvm-desc">
                 ต้องยินยอมก่อนรับงานแรก (ครั้งเดียวพอ) — ลูกค้าจะเห็นตำแหน่งของคุณบนแผนที่<b>เฉพาะออเดอร์ของเขา</b>
@@ -210,7 +210,7 @@
     @endif
 
     {{-- ── ตัวเลขรายได้ ───────────────────────────────────────── --}}
-    <section class="nvm-kpis" aria-label="สรุปรายได้ไรเดอร์">
+    <section class="nvm-kpis" aria-label="สรุปรายได้ไรเดอร์" data-tour="rider.dashboard.kpis">
         @foreach($kpis as [$label, $en, $value, $img, $foot, $href])
             @if($href)
                 <a class="nvm-card nvm-kpi" href="{{ $href }}">
@@ -241,7 +241,7 @@
     @if($activeJobData)
         @include('user.rider.partials.current-job', ['jobData' => $activeJobData])
     @else
-        <section class="nvm-stack" aria-labelledby="nvm-rd-near-h">
+        <section class="nvm-stack" aria-labelledby="nvm-rd-near-h" data-tour="rider.dashboard.near">
             <div class="nvm-sec-h">
                 <div><small class="nvm-latin">Near you</small><h2 id="nvm-rd-near-h">งานใกล้คุณ</h2></div>
                 <a href="{{ route('user.rider.jobs') }}">ดูงานทั้งหมด<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
@@ -252,7 +252,7 @@
 
     <div class="nvm-split">
         {{-- ── งานล่าสุด ─────────────────────────────────────── --}}
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-recent-h">
+        <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-recent-h" data-tour="rider.dashboard.recent">
             <div class="nvm-sec-h">
                 <div><small class="nvm-latin">Recent jobs</small><h2 id="nvm-rd-recent-h">งานล่าสุด</h2></div>
                 <a href="{{ route('user.rider.jobs', ['tab' => 'history']) }}">ประวัติทั้งหมด<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
@@ -273,7 +273,7 @@
         </section>
 
         {{-- ── กราฟรายได้สัปดาห์นี้ ───────────────────────────── --}}
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-week-h">
+        <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-week-h" data-tour="rider.dashboard.week">
             <div class="nvm-sec-h">
                 <div><small class="nvm-latin">This week</small><h2 id="nvm-rd-week-h">รายได้สัปดาห์นี้</h2></div>
                 <a href="{{ route('user.rider.earnings', ['period' => 'week']) }}">รายละเอียด<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>

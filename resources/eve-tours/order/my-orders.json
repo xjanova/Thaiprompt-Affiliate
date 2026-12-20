@@ -1,0 +1,143 @@
+{
+  "id": "order.my-orders",
+  "group": "order",
+  "title": "คำสั่งซื้อของฉัน",
+  "summary": "ดูคำสั่งซื้อทั้งหมด กรองตามสถานะ อ่านป้ายสถานะ และใช้ปุ่มจ่ายเงิน ยืนยันรับของ หรือยกเลิก",
+  "pages": {
+    "web": [
+      "orders.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "คำสั่งซื้อของฉัน",
+      "body": "หน้านี้รวมคำสั่งซื้อจากร้านค้าออนไลน์ทั้งหมดของคุณ ใช้ติดตามสถานะ จ่ายเงินที่ค้าง และยืนยันเมื่อได้รับของ น้อง Eve จะพาดูทีละส่วนค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "header",
+      "title": "ภาพรวม",
+      "body": "ตัวเลขคือจำนวนคำสั่งซื้อทั้งหมด ปุ่ม ช้อปต่อ พาไปหน้าร้านค้า ปุ่ม คำสั่งซื้อตลาดสด แยกไว้สำหรับของที่สั่งจากตลาดสด ซึ่งไม่แสดงในหน้านี้",
+      "target": {
+        "web": "order.my-orders.header"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "pending-alert",
+      "title": "มีคำสั่งซื้อรอชำระ",
+      "body": "แถบนี้เตือนว่ามีคำสั่งซื้อที่ยังไม่ได้จ่าย ร้านจะยังไม่เตรียมของจนกว่าจะจ่าย แตะแถบเพื่อดูเฉพาะรายการที่รอชำระ",
+      "target": {
+        "web": "order.my-orders.pending-alert"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "tabs",
+      "title": "กรองตามสถานะ",
+      "body": "แตะแท็บเพื่อดูเฉพาะสถานะนั้น\nรอชำระ ยังไม่ได้จ่าย\nกำลังเตรียม ร้านกำลังแพ็กของ\nกำลังจัดส่ง ของอยู่ระหว่างทาง\nสำเร็จ ได้รับของแล้ว\nตัวเลขคือจำนวนในแต่ละสถานะ ลองแตะ 1 แท็บ หรือกด ข้ามขั้นนี้",
+      "target": {
+        "web": "order.my-orders.tabs"
+      },
+      "action": "click",
+      "require": false,
+      "navigates": true,
+      "optional": false
+    },
+    {
+      "id": "card",
+      "title": "การ์ดคำสั่งซื้อ",
+      "body": "การ์ด 1 ใบคือ 1 คำสั่งซื้อ แสดงรูปและชื่อสินค้าสูงสุด 3 รายการ ถ้ามีมากกว่านั้นจะบอกว่า และอีกกี่รายการ",
+      "target": {
+        "web": "order.my-orders.card"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "status",
+      "title": "เลขคำสั่งซื้อและสถานะ",
+      "body": "ตัวเลขหลังเครื่องหมาย # คือหมายเลขคำสั่งซื้อ ป้ายสีถัดมาคือสถานะ ป้าย ไรเดอร์ แปลว่าส่งด่วนด้วยไรเดอร์ บรรทัดล่างคือวันเวลาที่สั่ง จำนวนชิ้น และวิธีชำระเงิน",
+      "target": {
+        "web": "order.my-orders.status"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "amount",
+      "title": "ยอดรวม",
+      "body": "ยอดเงินรวมของคำสั่งซื้อนี้ รวมค่าส่งและหักส่วนลดแล้ว",
+      "target": {
+        "web": "order.my-orders.amount"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "tracking",
+      "title": "เลขพัสดุ",
+      "body": "เมื่อร้านส่งพัสดุแล้วจะมีเลขพัสดุ ใช้ติดตามกับบริษัทขนส่ง หรือเปิดหน้ารายละเอียดเพื่อดูเส้นทางพัสดุ",
+      "target": {
+        "web": "order.my-orders.tracking"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "actions",
+      "title": "ปุ่มจัดการคำสั่งซื้อ",
+      "body": "ปุ่มที่เห็นขึ้นกับสถานะ\nดูรายละเอียด เปิดหน้าติดตามสถานะ\nชำระเงินตอนนี้ เมื่อยังไม่ได้จ่าย\nได้รับสินค้าแล้ว กดเมื่อได้รับของครบเท่านั้น\nยกเลิก พาไปกรอกเหตุผลในหน้ารายละเอียด",
+      "target": {
+        "web": "order.my-orders.actions"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "empty",
+      "title": "ยังไม่มีคำสั่งซื้อ",
+      "body": "สถานะนี้ยังไม่มีคำสั่งซื้อ ลองแตะแท็บ ทั้งหมด หรือกด เริ่มช้อปปิ้ง เพื่อเลือกสินค้า",
+      "target": {
+        "web": "order.my-orders.empty"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "detail",
+      "title": "เปิดรายละเอียด",
+      "body": "กด ดูรายละเอียด ของคำสั่งซื้อที่ต้องการ เมื่อเปิดแล้ว เรียกน้อง Eve เลือกเรื่อง รายละเอียดคำสั่งซื้อ เพื่อเรียนการติดตามพัสดุ แชทกับร้าน รีวิว และยกเลิก",
+      "target": {
+        "web": "order.my-orders.detail"
+      },
+      "action": "click",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

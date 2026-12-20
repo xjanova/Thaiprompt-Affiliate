@@ -31,13 +31,13 @@
     <x-seller-kit.header :title="$live->title" icon="🎥" crumb="ร้านค้า · ไลฟ์สด"
                          :subtitle="$live->isLive() ? 'กำลังออกอากาศ — ควบคุมไลฟ์จากแอปได้เต็มรูปแบบ หน้านี้ใช้ดูแลสินค้าและคอมเมนต์' : null">
         <x-seller-kit.pill :tone="$tone">{{ $statusLabel }}</x-seller-kit.pill>
-        <a href="{{ route('live.show', $live->id) }}" target="_blank" rel="noopener" class="tp-btn tp-btn-sm">👁️ ดูหน้าลูกค้า</a>
+        <a href="{{ route('live.show', $live->id) }}" target="_blank" rel="noopener" class="tp-btn tp-btn-sm" data-tour="shop.live-show.public">👁️ ดูหน้าลูกค้า</a>
         <a href="{{ route('seller.live.index') }}" class="tp-btn tp-btn-sm">← ไลฟ์ทั้งหมด</a>
         @if(! $finished)
             <form method="POST" action="{{ route('seller.live.end', $live->id) }}"
                   onsubmit="return confirm(@js($live->isLive() ? 'จบไลฟ์นี้เลยใช่ไหม? คนดูจะหลุดทันที และราคาไลฟ์จะสิ้นสุด' : 'ยกเลิกไลฟ์นี้ใช่ไหม? ยกเลิกแล้วเปิดกลับไม่ได้'));">
                 @csrf
-                <button type="submit" class="tp-btn tp-btn-sm" style="color:var(--tp-bad, #d9534f);">
+                <button type="submit" class="tp-btn tp-btn-sm" style="color:var(--tp-bad, #d9534f);" data-tour="shop.live-show.end">
                     {{ $live->isLive() ? '⏹ จบไลฟ์' : '✖ ยกเลิกไลฟ์' }}
                 </button>
             </form>
@@ -47,13 +47,13 @@
     <x-seller-kit.errors />
 
     @if($live->isScheduled())
-        <div class="tp-card" role="status" style="padding:14px 18px; border-left:4px solid var(--accent1); font-size:13px; line-height:1.7;">
+        <div class="tp-card" role="status" data-tour="shop.live-show.howto" style="padding:14px 18px; border-left:4px solid var(--accent1); font-size:13px; line-height:1.7;">
             <strong>พร้อมแล้วเริ่มไลฟ์จากแอป</strong> — เปิดแอป Thaiprompt › ร้านของฉัน › ไลฟ์สด แล้วเลือกไลฟ์นี้เพื่อเริ่มออกอากาศ
         </div>
     @endif
 
     {{-- รายงาน --}}
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:14px;">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:14px;" data-tour="shop.live-show.report">
         <x-seller-kit.stat label="ยอดขายจากไลฟ์" :value="'฿'.number_format((float) $report['sales_amount'], 2)" icon="💰" tone="gold"
                            :hint="'ชำระแล้ว ฿'.number_format((float) $report['paid_sales_amount'], 2)" />
         <x-seller-kit.stat label="ออเดอร์" :value="number_format((int) $report['orders_count'])" icon="🧾" tone="ok"
@@ -68,7 +68,7 @@
     </div>
 
     {{-- สินค้าในไลฟ์ --}}
-    <div class="tp-card" style="display:flex; flex-direction:column; gap:14px;">
+    <div class="tp-card" style="display:flex; flex-direction:column; gap:14px;" data-tour="shop.live-show.products">
         <div style="display:flex; justify-content:space-between; align-items:baseline; gap:10px; flex-wrap:wrap;">
             <div style="font-size:15px; font-weight:800;">🛍️ สินค้าในไลฟ์ <span class="tp-num" style="color:var(--ink2); font-weight:600;">({{ count($products) }}/{{ $maxProducts }})</span></div>
             <div style="font-size:11.5px; color:var(--ink2);">ราคาไลฟ์ใช้ได้เฉพาะตอนกำลังไลฟ์ และต้องถูกกว่าราคาปกติ</div>
@@ -95,7 +95,7 @@
                 </div>
 
                 @if(! $finished)
-                    <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end;">
+                    <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end;" @if($loop->first) data-tour="shop.live-show.item" @endif>
                         <form method="POST" action="{{ route('seller.live.products.save', $live->id) }}" style="display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; flex:1 1 320px;">
                             @csrf
                             <input type="hidden" name="product_id" value="{{ (int) $item['id'] }}">
@@ -137,7 +137,7 @@
 
         @if(! $finished)
             @if($candidates->isNotEmpty() && count($products) < $maxProducts)
-                <form method="POST" action="{{ route('seller.live.products.save', $live->id) }}"
+                <form method="POST" action="{{ route('seller.live.products.save', $live->id) }}" data-tour="shop.live-show.add"
                       style="display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; border-top:1px dashed var(--sd, rgba(0,0,0,.12)); padding-top:14px;">
                     @csrf
                     <label style="font-size:11.5px; font-weight:700; flex:2 1 220px;">เพิ่มสินค้า
@@ -188,7 +188,7 @@
 
     {{-- รายละเอียด --}}
     @if(! $finished)
-        <div>
+        <div data-tour="shop.live-show.details">
             <div style="font-size:15px; font-weight:800; margin-bottom:10px;">📝 รายละเอียดไลฟ์</div>
             @include('seller.live.partials.form', [
                 'live' => $live,
@@ -200,7 +200,7 @@
     @endif
 
     {{-- คอมเมนต์ --}}
-    <div class="tp-card" style="display:flex; flex-direction:column; gap:10px;">
+    <div class="tp-card" style="display:flex; flex-direction:column; gap:10px;" data-tour="shop.live-show.comments">
         <div style="font-size:15px; font-weight:800;">💬 คอมเมนต์ล่าสุด</div>
         @forelse($comments as $comment)
             <div class="tp-inset-sm" style="border-radius:12px; padding:10px 12px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; {{ $comment->is_hidden ? 'opacity:.55;' : '' }}">

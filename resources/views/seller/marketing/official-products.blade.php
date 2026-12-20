@@ -21,7 +21,7 @@
 
     @include('seller.marketing.partials.nav')
 
-    <div class="tp-card" style="padding:0; overflow:hidden;">
+    <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="shop.official.table">
         @if($products->count() > 0)
             <div style="overflow-x:auto;">
                 <table style="width:100%; border-collapse:collapse; min-width:760px;">

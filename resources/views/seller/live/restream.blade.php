@@ -25,12 +25,12 @@
     <x-seller-kit.errors />
 
     @if(! $billing['enabled'])
-        <div class="tp-card" role="status" style="padding:14px 18px; border-left:4px solid var(--tp-warn, #d9a441); font-size:13px; line-height:1.7;">
+        <div class="tp-card" role="status" data-tour="shop.restream.off" style="padding:14px 18px; border-left:4px solid var(--tp-warn, #d9a441); font-size:13px; line-height:1.7;">
             <strong>บริการส่งต่อไลฟ์ยังไม่เปิดให้บริการ</strong> — เมื่อเปิดแล้วจะเพิ่มปลายทางได้จากหน้านี้
         </div>
     @else
         {{-- ค่าบริการ --}}
-        <div class="tp-card" style="display:flex; flex-direction:column; gap:10px;">
+        <div class="tp-card" style="display:flex; flex-direction:column; gap:10px;" data-tour="shop.restream.billing">
             <div style="font-size:15px; font-weight:800;">💳 ค่าบริการ</div>
             <div style="font-size:13px; line-height:1.8;">
                 @if($billing['mode'] === 'per_minute')
@@ -65,7 +65,7 @@
         </div>
 
         {{-- ปลายทางที่บันทึกไว้ --}}
-        <div class="tp-card" style="display:flex; flex-direction:column; gap:12px;">
+        <div class="tp-card" style="display:flex; flex-direction:column; gap:12px;" data-tour="shop.restream.list">
             <div style="font-size:15px; font-weight:800;">🎯 ปลายทางของร้าน</div>
 
             @forelse($destinations as $destination)
@@ -114,7 +114,7 @@
         </div>
 
         {{-- เพิ่มปลายทาง --}}
-        <form method="POST" action="{{ route('seller.live.destinations.store') }}" class="tp-card"
+        <form method="POST" action="{{ route('seller.live.destinations.store') }}" data-tour="shop.restream.add" class="tp-card"
               style="display:flex; flex-direction:column; gap:14px;"
               x-data="{ platform: @js(old('platform', 'facebook')), urls: @js($defaultUrls), saving: false }" @submit="saving = true">
             @csrf
