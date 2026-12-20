@@ -256,7 +256,7 @@ class ManagementTreeService
      * ผู้บริโภคอัปเกรดตัวเองเป็นนักธุรกิจ (ผู้ใช้กดเอง)
      *
      * รหัสที่กรอก (ไม่บังคับ) ต้องเป็นของนักธุรกิจที่ active ไม่ใช่ตัวเอง และไม่อยู่ใต้ตัวเองในผังผู้บริหาร
-     * เว้นว่าง → ต่อใต้รากกลาง (ไม่ได้ตั้ง = บนสุดของผัง)
+     * เว้นว่าง → ต่อใต้นักธุรกิจคนแรกบนสายผู้แนะนำจริง (เหมือน linkAsBusiness ตอนสมัคร) → ไม่มี = รากกลาง → ไม่ได้ตั้ง = บนสุดของผัง
      *
      * @return array{status: 'upgraded'|'already_business', message: string, member: MlmMember}
      *
@@ -295,8 +295,19 @@ class ManagementTreeService
                 throw ValidationException::withMessages(['referral_code' => 'ใช้รหัสของคนที่อยู่ในสายงานใต้คุณไม่ได้ กรุณาใช้รหัสอื่น']);
             }
         } else {
-            $root = $this->rootMember();
-            $parent = $root && $this->usableParent($member, $root) ? $root : null;
+            // 🧭 (เจ้าของสั่ง 2026-12-20 "แก้เลย") ไม่กรอกรหัส → ต่อใต้คนชวนเหมือนตอนเลือกนักธุรกิจตอนสมัคร
+            //    นักธุรกิจคนแรกบนสายผู้แนะนำจริง → ไม่มี/ใช้ไม่ได้ ค่อยรากกลาง → บนสุด
+            //    (เดิมเว้นว่าง = รากกลางเสมอ คนชวนเลยไม่ได้ค่าบริหารจากคนที่อัปเกรดทีหลัง เช่น ไรเดอร์ที่สมัครแบบผู้บริโภคไว้ก่อน)
+            $visited = [];
+            $parent = $this->nearestBusinessInReferrerChain($member, $visited);
+            // active เท่านั้น — กติกาเดียวกับกรอกรหัสเอง และตรงกับรหัสที่ฟอร์มเติมให้ (suggestedSponsorCode)
+            if ($parent && ($parent->status !== 'active' || ! $this->usableParent($member, $parent))) {
+                $parent = null;
+            }
+            if (! $parent) {
+                $root = $this->rootMember();
+                $parent = $root && $this->usableParent($member, $root) ? $root : null;
+            }
         }
 
         $result = DB::transaction(function () use ($member, $parent) {
@@ -872,7 +883,8 @@ class ManagementTreeService
     /**
      * รหัสนักธุรกิจคนแรกบนสายผู้แนะนำตัวจริง สำหรับเติมไว้ในฟอร์มอัปเกรด (เว็บ + แอป ใช้ตัวเดียวกัน)
      *
-     * null = เป็นนักธุรกิจแล้ว / ไม่มีนักธุรกิจที่ใช้งานอยู่ในสาย (เว้นว่าง = ต่อใต้รหัสกลาง ตามที่บอสสั่ง 2026-12-17)
+     * null = เป็นนักธุรกิจแล้ว / ไม่มีนักธุรกิจที่ใช้งานอยู่ในสาย (เว้นว่าง = ต่อใต้รหัสกลาง)
+     * มีรหัส = ต่อใต้คนนี้ ไม่ว่าจะเว้นว่างหรือกรอกไว้ (upgradeToBusiness ไล่สายเดียวกัน — บอสสั่ง 2026-12-20)
      * ตัวไล่สายโหลดมาแค่บางคอลัมน์ จึงดึง member_code ตาม id อีกที
      * เติมให้เฉพาะนักธุรกิจที่ active — upgradeToBusiness ปฏิเสธรหัสที่ไม่ active อยู่แล้ว ไม่ให้ฟอร์มเติมรหัสที่กดแล้ว error
      */

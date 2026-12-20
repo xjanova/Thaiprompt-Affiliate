@@ -130,9 +130,9 @@
                            placeholder="รหัสนักธุรกิจที่แนะนำคุณ (ไม่บังคับ)" autocomplete="off">
                     @error('referral_code')<p class="nvt-err">{{ $message }}</p>@enderror
                     @if (! empty($suggestedCode))
-                        <p class="nvt-okmsg">ระบบเติมรหัสนักธุรกิจที่แนะนำคุณไว้ให้แล้ว (ตามสายผู้แนะนำตัวจริง) · ถ้าลบออก ระบบจะต่อสายใต้รหัสกลาง</p>
+                        <p class="nvt-okmsg">ระบบเติมรหัสนักธุรกิจที่แนะนำคุณไว้ให้แล้ว (ตามสายผู้แนะนำตัวจริง) · เว้นว่างไว้ ระบบก็ต่อสายใต้คนนี้ให้เหมือนกัน</p>
                     @else
-                        <p class="nvt-okmsg">ไม่ใส่รหัส ระบบจะต่อสายให้ใต้รหัสกลางของผังผู้บริหาร</p>
+                        <p class="nvt-okmsg">สายผู้แนะนำของคุณยังไม่มีนักธุรกิจ · ไม่ใส่รหัส ระบบจะต่อสายให้ใต้รหัสกลางของผังผู้บริหาร</p>
                     @endif
                     <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="busy">
                         <span x-show="! busy">อัปเกรดเป็นนักธุรกิจ</span><span x-show="busy" x-cloak>กำลังอัปเกรด…</span>
