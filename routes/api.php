@@ -112,6 +112,9 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])
         ->middleware(['throttle.login', 'throttle:6,1,api-login']);
 
+    // 🎓 บทสอนการใช้งานของน้อง Eve (public) — ดู routes/api_v1/eve_tours.php
+    require __DIR__.'/api_v1/eve_tours.php';
+
     // Register (public - for mobile app)
     Route::post('/register', [\App\Http\Controllers\Api\V1\MobileApiController::class, 'register'])
         ->middleware('throttle:6,1,api-register');

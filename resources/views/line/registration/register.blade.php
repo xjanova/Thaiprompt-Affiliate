@@ -665,6 +665,10 @@
         </div>
     </div>
 
+    {{-- 🎓 น้อง Eve — กด "สอนการใช้งานหน้านี้" ให้พาสมัครผ่าน LINE ทีละขั้นได้ --}}
+    <x-eve.widget surface="storefront" />
+    @stack('scripts')
+
     {{-- Alpine.js Component --}}
     <script>
         function lineRegistration() {

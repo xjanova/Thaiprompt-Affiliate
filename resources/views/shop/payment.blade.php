@@ -163,4 +163,6 @@
 </main>
 
 <x-theme-v4.public-footer />
+{{-- 🎓 น้อง Eve — ถาม/ให้สอนการสั่งซื้อทีละขั้นได้ในหน้านี้ --}}
+<x-eve.widget surface="storefront" />
 @endsection
