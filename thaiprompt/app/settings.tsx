@@ -426,6 +426,14 @@ export default function SettingsScreen() {
         />
         {isAuthenticated && (
           <MenuRow
+            icon="heart"
+            title="ไรเดอร์คนโปรด"
+            subtitle="เลือกให้มาส่งออเดอร์ของคุณได้เมื่อเขาว่าง"
+            onPress={() => router.push('/favorite-riders' as never)}
+          />
+        )}
+        {isAuthenticated && (
+          <MenuRow
             icon="shield"
             title="รายชื่อที่บล็อก & รายงาน"
             subtitle="ปลดบล็อก ดูคะแนนและรายงานที่คุณโดน"

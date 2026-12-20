@@ -32,3 +32,17 @@ Route::post('/orders/{source}/{id}/heart', [RiderSocialApiController::class, 'he
     ->whereNumber('id')
     ->middleware('throttle:30,1,api-order-heart')
     ->name('api.v1.orders.heart');
+
+// 💛 (2026-12-20) ไรเดอร์คนโปรดของลูกค้า (เพิ่มได้เฉพาะคนที่เคยส่งของให้) + ตัวเลือกล็อกไรเดอร์ตอนสั่ง (ว่างตอนนี้ / เวลาที่น่าจะว่าง)
+Route::get('/riders/my-favorites', [\App\Http\Controllers\Rider\CustomerFavoriteRiderController::class, 'list'])
+    ->middleware('throttle:60,1,api-riders-my-favorites')
+    ->name('api.v1.riders.my-favorites');
+
+Route::post('/riders/{riderId}/favorite', [\App\Http\Controllers\Rider\CustomerFavoriteRiderController::class, 'toggle'])
+    ->whereNumber('riderId')
+    ->middleware('throttle:30,1,api-riders-favorite')
+    ->name('api.v1.riders.favorite');
+
+Route::get('/riders/lock-options', [\App\Http\Controllers\Rider\CustomerFavoriteRiderController::class, 'lockOptions'])
+    ->middleware('throttle:60,1,api-riders-lock-options')
+    ->name('api.v1.riders.lock-options');

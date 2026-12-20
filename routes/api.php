@@ -864,6 +864,9 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             Route::get('/seller/orders', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'sellerOrders'])->name('seller.orders');
             Route::get('/seller/orders/{id}', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'sellerOrderShow'])->whereNumber('id')->name('seller.orders.show');
             Route::post('/seller/orders/{id}/action', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'sellerOrderAction'])->whereNumber('id')->name('seller.orders.action');
+            // 🛵 (2026-12-20) ร้านตลาดสดเลือกไรเดอร์ตอนเรียก (ว่างใกล้ร้าน + คนโปรด + ล็อกของลูกค้า)
+            Route::get('/seller/orders/{orderId}/rider-candidates', [\App\Http\Controllers\Seller\StoreRiderController::class, 'freshMarketCandidates'])
+                ->whereNumber('orderId')->middleware('throttle:60,1')->name('seller.orders.rider-candidates');
             Route::get('/seller/dashboard', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'sellerDashboard'])->name('seller.dashboard');
 
             // (2026-09-26) ร้านรถเข็น/ตลาดนัด: เปิดร้านที่นี่วันนี้ / ตำแหน่งสด / ปิดร้าน + ผู้ซื้อติดตามร้าน

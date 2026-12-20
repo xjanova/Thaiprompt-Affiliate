@@ -192,6 +192,12 @@
                                 </div>
                             </template>
 
+                            {{-- 💛 (2026-12-20) ล็อกไรเดอร์คนโปรด — สั่งจากร้านเดียวเท่านั้น · เฉพาะคนที่ว่างตอนนี้ --}}
+                            <x-rider.lock-picker source="shop"
+                                                 store-expr="physicalStores().length === 1 ? physicalStores()[0].store_id : null"
+                                                 active-expr="delivery === 'rider' && riderAvailable()" />
+                            <p class="tp-muted" style="font-size:12px;" x-show="delivery === 'rider' && physicalStores().length > 1" x-cloak>💛 ล็อกไรเดอร์คนโปรดได้เมื่อสั่งจากร้านเดียวต่อครั้ง</p>
+
                             {{-- 🏪 รับที่ร้าน: ไม่มีค่าส่ง ไปรับเองแล้วยื่นรหัส/QR ในหน้าคำสั่งซื้อให้ร้านสแกน --}}
                             <button type="button" class="sf-opt" :class="{ 'is-on': delivery === 'pickup', 'is-disabled': !pickupAvailable() || legacyPayment() }" @click="setDelivery('pickup')" :aria-disabled="(!pickupAvailable() || legacyPayment()).toString()">
                                 <span class="sf-radio"></span>

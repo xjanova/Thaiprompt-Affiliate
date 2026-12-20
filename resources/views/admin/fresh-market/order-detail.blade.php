@@ -154,6 +154,8 @@
                     @else
                         <p style="font-size:12.5px; color:var(--ink2); margin:12px 0 0;">ยังไม่มีงานไรเดอร์ — ระบบสร้างงานเมื่อร้านกด "พร้อมส่ง"</p>
                     @endif
+                    {{-- 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์คนโปรด: ใคร/เมื่อไร/สถานะล่าสุด --}}
+                    @include('admin.partials.customer-rider-lock', ['order' => $order, 'crlStyle' => 'margin-top:14px;'])
                 @else
                     <p style="font-size:13px; color:var(--ink2); margin:0;">ผู้ซื้อมารับที่ร้านเอง — ร้านกด "ส่งมอบสินค้าแล้ว" เมื่อผู้ซื้อรับของ</p>
                 @endif

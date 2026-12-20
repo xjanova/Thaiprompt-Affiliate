@@ -772,6 +772,10 @@ export interface ShopOrder {
   cancelled_at: string | null;
   /** QR ที่ยังรอชำระ (เฉพาะ GET /orders/{id}) */
   payment?: PaymentInstruction | null;
+  /** 💛 (2026-12-20) ไรเดอร์คนโปรดที่ล็อกไว้ตอนสั่ง (ค่าดิบ — normalizeCustomerLock) · null = ไม่ได้ล็อก / server เก่า */
+  customer_rider_lock?: unknown;
+  /** 💛 ไรเดอร์ที่ส่งถึงมือแล้ว → ปุ่มคนโปรด (ค่าดิบ — normalizeDeliveredFavorite) */
+  favorite_rider?: unknown;
 }
 
 export interface ShopOrderTracking {

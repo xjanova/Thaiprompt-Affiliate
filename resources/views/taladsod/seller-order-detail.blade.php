@@ -33,6 +33,14 @@
     // ขนาดของ + โบนัสร้าน (2026-12-16): ตัวเลือกตอนกดพร้อมส่ง / เพิ่มโบนัสระหว่างรอไรเดอร์
     $boost = $isRider ? app(\App\Services\Rider\RiderSenderBoostService::class)->optionsFor($order, $job && ! $job->isTerminal() ? $job : null) : null;
 
+    // 🛵 (2026-12-20) ตัวเลือกไรเดอร์ของร้านตลาดสด — ใช้ partial เดียวกับร้านค้า แต่ชี้ URL ของตลาดสด
+    $riderPickVars = [
+        'order' => $order,
+        'pickUrl' => route('taladsod.seller.orders.rider-candidates', $order->id),
+        'favUrl' => route('taladsod.seller.riders.favorite', ['riderId' => '__ID__']),
+        'banUrl' => route('taladsod.seller.riders.ban', ['riderId' => '__ID__']),
+    ];
+
     $cfg = [
         'pollUrl' => route('taladsod.seller.orders.poll'),
         'lastUpdated' => $lastUpdatedRaw ? \Illuminate\Support\Carbon::parse($lastUpdatedRaw)->toIso8601String() : null,
@@ -84,6 +92,10 @@
                     @if($action === 'ready' && $boost && ! $job)
                         @include('seller.orders.partials.rider-boost-fields', ['boost' => $boost, 'inputClass' => 'nvm-input', 'labelClass' => 'nvm-td-muted'])
                     @endif
+                    {{-- 🛵 (2026-12-20) ร้านตลาดสดเลือกไรเดอร์เองได้เหมือนร้านค้า (ลูกค้าล็อกคนโปรดไว้ → แสดงป้ายแทน) --}}
+                    @if($action === 'ready' && $isRider && ! $job)
+                        @include('seller.orders.partials.rider-pick-fields', $riderPickVars)
+                    @endif
                     <button type="submit" class="nvm-btn nvm-btn--gold"><svg class="nvm-ico"><use href="#nvm-i-{{ $ui::novaActionIcon($action) }}"/></svg>{{ $actionLabels[$action] ?? $action }}</button>
                 </form>
             @endforeach
@@ -108,6 +120,7 @@
             @csrf
             @method('PUT')
             <input type="hidden" name="action" value="call_rider">
+            @include('seller.orders.partials.rider-pick-fields', $riderPickVars)
             <button type="submit" class="nvm-btn nvm-btn--gold"><svg class="nvm-ico"><use href="#nvm-i-send"/></svg>เรียกไรเดอร์ใหม่</button>
         </form>
     @endif

@@ -26,6 +26,12 @@ import {
 } from './client';
 import { normalizeTpixPayment, normalizeTpixTag, type TpixPayment, type TpixPriceTag } from './tpixApi';
 import { parseTrainingBadge, type TrainingBadge } from '@/components/badges/trainingBadge';
+import {
+  normalizeCustomerLock,
+  normalizeDeliveredFavorite,
+  type CustomerRiderLock,
+  type DeliveredFavoriteRider,
+} from './riderSocialApi';
 
 const BASE = '/fresh-market';
 
@@ -838,6 +844,10 @@ export interface FmOrder {
    * (เช่น กด push delivery_update ที่ส่งหาทั้งผู้ซื้อและร้าน) · รายการออเดอร์ไม่มีค่านี้ = null
    */
   viewer_role: 'buyer' | 'seller' | null;
+  /** 💛 (2026-12-20) ไรเดอร์คนโปรดที่ผู้ซื้อล็อกไว้ตอนสั่ง + สถานะ (null = ไม่ได้ล็อก / server เก่า) */
+  customer_rider_lock: CustomerRiderLock | null;
+  /** 💛 ไรเดอร์ที่ส่งออเดอร์นี้ถึงมือแล้ว → ปุ่มเพิ่มเป็นคนโปรด (null = ยังไม่ส่งถึง) */
+  favorite_rider: DeliveredFavoriteRider | null;
 }
 
 const normalizeOrderItem = (raw: any): FmOrderItem => ({
@@ -938,6 +948,8 @@ export const normalizeFmOrder = (raw: any): FmOrder => {
     completed_at: str(raw?.completed_at),
     cancelled_at: str(raw?.cancelled_at),
     viewer_role: raw?.viewer_role === 'seller' ? 'seller' : raw?.viewer_role === 'buyer' ? 'buyer' : null,
+    customer_rider_lock: normalizeCustomerLock(raw?.customer_rider_lock),
+    favorite_rider: normalizeDeliveredFavorite(raw?.favorite_rider),
   };
 };
 

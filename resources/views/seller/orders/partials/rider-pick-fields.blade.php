@@ -11,11 +11,19 @@
  --}}
 @php
     $compact = $compact ?? false;
-    $pickUrl = route('seller.orders.rider-candidates', $order->id);
-    $favUrl = route('seller.riders.favorite', ['riderId' => '__ID__']);
-    $banUrl = route('seller.riders.ban', ['riderId' => '__ID__']);
+    // ตลาดสดส่ง URL ของตัวเองมา (taladsod.seller.*) · ร้านค้าใช้ค่าเดิม
+    $pickUrl = $pickUrl ?? route('seller.orders.rider-candidates', $order->id);
+    $favUrl = $favUrl ?? route('seller.riders.favorite', ['riderId' => '__ID__']);
+    $banUrl = $banUrl ?? route('seller.riders.ban', ['riderId' => '__ID__']);
+    // 💛 ลูกค้าล็อกไรเดอร์คนโปรดไว้และเขาว่างอยู่ → ร้านเลือกเองไม่ได้ (ซ่อนตัวเลือก ส่ง nearby = ระบบส่งให้คนที่ลูกค้าล็อกก่อน)
+    $customerLock = app(\App\Services\Rider\CustomerRiderLockService::class)->presentFor($order, 'store');
 @endphp
 
+@include('seller.orders.partials.rider-customer-lock-banner', ['lock' => $customerLock])
+
+@if($customerLock['pick_disabled'] ?? false)
+    <input type="hidden" name="rider_pick" value="nearby">
+@else
 <div x-data="riderPicker({ url: @js($pickUrl), favUrl: @js($favUrl), banUrl: @js($banUrl), token: @js(csrf_token()) })"
      class="flex flex-col gap-2 {{ $compact ? 'text-xs' : 'text-sm' }}" style="margin-bottom:8px;">
     <input type="hidden" name="rider_pick" :value="mode">
@@ -110,6 +118,7 @@
         <div x-show="!picked && riders.length > 0" style="color:var(--ink2); font-size:11.5px;">แตะเลือกไรเดอร์ที่ "ว่าง พร้อมรับงาน" 1 คน</div>
     </div>
 </div>
+@endif
 
 @once
     @push('scripts')

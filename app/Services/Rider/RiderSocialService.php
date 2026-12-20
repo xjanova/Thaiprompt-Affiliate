@@ -142,6 +142,21 @@ class RiderSocialService
     }
 
     /**
+     * ผู้ซื้อคนนี้มีสิทธิ์ล็อกไรเดอร์คนนี้หรือไม่ (2026-12-20)
+     * = เป็นไรเดอร์คนโปรดของผู้ซื้อ (CustomerRiderLockService) หรือให้หัวใจครบ rider.lock_min_hearts (กติกาเดิม)
+     * ไม่ได้ตรวจว่าว่างตอนนี้ — ตรวจแยกที่ CustomerRiderLockService::availability / RiderDispatchService::lockableRider
+     */
+    public function buyerMayLock(Rider $rider, int $buyerId): bool
+    {
+        if (! $this->riderLockable($rider) || (int) $rider->user_id === $buyerId) {
+            return false;
+        }
+
+        return app(CustomerRiderLockService::class)->isFavorite($buyerId, (int) $rider->id)
+            || $this->pairHearts((int) $rider->id, $buyerId) >= $this->lockMinHearts();
+    }
+
+    /**
      * ไรเดอร์อยู่ในสถานะที่ถูกล็อกเรียกได้ (อนุมัติแล้ว ไม่ถูกระงับ เป็นไรเดอร์ส่งของ บัญชีผู้ใช้ไม่ถูกบล็อก)
      */
     public function riderLockable(Rider $rider): bool
@@ -158,13 +173,16 @@ class RiderSocialService
     /**
      * ตรวจคำขอล็อกเรียกไรเดอร์ตอนสั่งซื้อ (แอป: ตะกร้าร้านค้า + ออเดอร์ตลาดสด)
      *
+     * (2026-12-20) ล็อกได้เมื่อเป็นไรเดอร์คนโปรดของผู้ซื้อ หรือให้หัวใจครบ · ส่งร้านมา ($store) = ไรเดอร์ต้องว่างกับร้านนั้นตอนนี้ด้วย
+     *
      * @param  mixed  $preferredRiderId  ค่าจากคำขอ (ว่าง = ไม่ได้ขอล็อก)
      * @param  bool  $riderDelivery  เลือกส่งด้วยไรเดอร์หรือไม่
+     * @param  Model|null  $store  ร้าน (VendorStore | FreshMarketSeller) — null = ยังไม่รู้ร้าน (ตรวจว่างทีหลัง)
      * @return int|null id ไรเดอร์ที่ล็อกได้ · null = ไม่ได้ขอล็อก
      *
      * @throws RiderSocialException RIDER_LOCK_NOT_ALLOWED (422)
      */
-    public function resolveCheckoutLock(User $buyer, mixed $preferredRiderId, bool $riderDelivery): ?int
+    public function resolveCheckoutLock(User $buyer, mixed $preferredRiderId, bool $riderDelivery, ?Model $store = null): ?int
     {
         if ($preferredRiderId === null || $preferredRiderId === '' || $preferredRiderId === false) {
             return null;
@@ -181,12 +199,13 @@ class RiderSocialService
         $riderId = (int) $preferredRiderId;
         $min = $this->lockMinHearts();
         $hearts = $this->pairHearts($riderId, (int) $buyer->id);
+        $favorite = app(CustomerRiderLockService::class)->isFavorite((int) $buyer->id, $riderId);
 
-        // ตรวจหัวใจก่อน: ไรเดอร์ที่ไม่มีอยู่จริงได้ 0 ดวงเหมือนกัน (ไม่บอกว่ามี id นี้หรือไม่)
-        if ($hearts < $min) {
+        // ตรวจสิทธิ์ก่อน: ไรเดอร์ที่ไม่มีอยู่จริงไม่ใช่คนโปรดและได้ 0 ดวงเหมือนกัน (ไม่บอกว่ามี id นี้หรือไม่)
+        if (! $favorite && $hearts < $min) {
             throw RiderSocialException::make(
                 self::LOCK_NOT_ALLOWED,
-                "ล็อกเรียกไรเดอร์คนนี้ได้เมื่อคุณให้หัวใจครบ {$min} ดวง (ตอนนี้ {$hearts} ดวง)",
+                "ล็อกได้เฉพาะไรเดอร์คนโปรดของคุณ (กด 💛 หลังไรเดอร์ส่งของถึงมือ) หรือเมื่อให้หัวใจครบ {$min} ดวง (ตอนนี้ {$hearts} ดวง)",
                 422,
                 ['hearts_from_me' => $hearts, 'lock_min_hearts' => $min]
             );
@@ -200,6 +219,11 @@ class RiderSocialService
                 422,
                 ['hearts_from_me' => $hearts, 'lock_min_hearts' => $min]
             );
+        }
+
+        // (2026-12-20) ล็อกได้เฉพาะไรเดอร์ที่ว่างกับร้านนี้ตอนนี้ (ออนไลน์ ไม่ติดงาน ไม่ถูกแบน/บล็อก อยู่ในระยะส่ง)
+        if ($store !== null) {
+            app(CustomerRiderLockService::class)->assertLockableNow($buyer, $riderId, $store);
         }
 
         return $riderId;
@@ -337,6 +361,12 @@ class RiderSocialService
             ->limit(self::FAVORITES_LIMIT)
             ->get();
 
+        // (2026-12-20) ไรเดอร์คนโปรดที่ลูกค้ากด 💛 เอง (ยังไม่เคยให้หัวใจ) ต่อท้ายรายการ
+        $favoriteIds = app(CustomerRiderLockService::class)->favoriteRiderIds((int) $viewer->id);
+        foreach (array_diff($favoriteIds, $rows->pluck('rider_id')->map(fn ($id) => (int) $id)->all()) as $favoriteId) {
+            $rows->push((object) ['rider_id' => $favoriteId, 'hearts' => 0, 'last_heart_at' => null]);
+        }
+
         $riderIds = $rows->pluck('rider_id')->map(fn ($id) => (int) $id)->all();
         if ($riderIds === []) {
             return ['riders' => [], 'lock_min_hearts' => $this->lockMinHearts()];
@@ -363,9 +393,15 @@ class RiderSocialService
 
             $lastAt = $lastOrders->get((int) $row->rider_id);
 
-            $out[] = array_merge($this->personCard($rider, $viewer, (int) $row->hearts), [
+            $card = $this->personCard($rider, $viewer, (int) $row->hearts);
+            $isFavorite = in_array((int) $row->rider_id, $favoriteIds, true);
+
+            $out[] = array_merge($card, [
                 'online' => $this->isVisibleOnline($rider),
                 'last_order_at' => $lastAt ? Carbon::parse($lastAt)->toIso8601String() : null,
+                'is_favorite' => $isFavorite,
+                // คนโปรด = ล็อกได้ (ยังต้องว่างตอนสั่ง — ตรวจที่ /riders/lock-options)
+                'can_lock' => $card['can_lock'] || ($isFavorite && $this->riderLockable($rider)),
             ]);
         }
 

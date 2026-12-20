@@ -414,6 +414,9 @@
         @endif
 
         {{-- 🚩 คะแนน + รายงาน/บล็อก ร้านและไรเดอร์ของออเดอร์นี้ --}}
+        {{-- 💛 (2026-12-20) ไรเดอร์ที่ลูกค้าล็อกไว้ + ปุ่มไรเดอร์คนโปรดหลังส่งถึง --}}
+        <x-rider.buyer-order-card :order="$order" />
+
         <x-moderation.source-parties source-type="shop" :source-id="$order->id" />
     </aside>
 </div>

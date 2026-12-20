@@ -272,6 +272,8 @@ class CartController extends Controller
             'buyer_longitude' => 'required_if:delivery_type,rider|nullable|numeric|between:-180,180',
             'delivery_address' => 'required_if:delivery_type,rider|nullable|string|max:500',
             'delivery_notes' => 'nullable|string|max:500',
+            // 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์คนโปรด (ตรวจสิทธิ์ + ว่างตอนนี้ที่ FreshMarketService)
+            'preferred_rider_id' => 'nullable|integer|min:1',
         ], [
             'buyer_latitude.required_if' => 'กรุณาปักหมุดตำแหน่งจัดส่ง',
             'buyer_longitude.required_if' => 'กรุณาปักหมุดตำแหน่งจัดส่ง',
@@ -294,6 +296,7 @@ class CartController extends Controller
                 'buyer_longitude' => $data['buyer_longitude'] ?? null,
                 'delivery_address' => $data['delivery_address'] ?? null,
                 'delivery_notes' => $data['delivery_notes'] ?? null,
+                'preferred_rider_id' => $data['preferred_rider_id'] ?? null,
                 'channel' => 'web',
             ]);
 
@@ -330,6 +333,7 @@ class CartController extends Controller
                 'buyer_longitude' => $data['buyer_longitude'] ?? null,
                 'delivery_address' => $data['delivery_address'] ?? null,
                 'delivery_notes' => $data['delivery_notes'] ?? null,
+                'preferred_rider_id' => $data['preferred_rider_id'] ?? null,
                 'channel' => 'web',
             ], $cartItemIds);
         } catch (\App\Services\TpixPay\TpixPayException $e) {

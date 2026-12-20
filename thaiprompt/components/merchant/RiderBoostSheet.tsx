@@ -16,7 +16,9 @@ import { StyleSheet, View } from 'react-native';
 import { Text } from '@/components/ui/Text';
 import { Chip, formatBaht } from '@/components/ui';
 import { Field, FormSheet } from '@/components/shop';
-import type { RiderBoostOptions } from '@/services/api/merchantApi';
+import type { RiderBoostOptions, StoreRiderCandidates } from '@/services/api/merchantApi';
+import type { ApiResult } from '@/services/api/client';
+import type { CustomerRiderLock } from '@/services/api/riderSocialApi';
 import { useTheme, spacing, typography } from '@/theme';
 import { RiderPickerSection, type RiderPickValue } from './RiderPickerSection';
 
@@ -24,7 +26,7 @@ export interface RiderBoostChoice {
   package_size: string;
   /** ไม่ส่ง = ไม่เปลี่ยนโบนัส (ออเดอร์ที่เพิ่มโบนัสไม่ได้) */
   rider_bonus?: number;
-  /** (2026-12-19) วิธีเรียก — ส่งเฉพาะร้านค้าที่ส่ง orderId มา (ตลาดสดยังเรียกแบบเดิม) */
+  /** (2026-12-19) วิธีเรียก — ส่งเมื่อส่ง orderId มา (ร้านค้า + ตลาดสดตั้งแต่ 2026-12-20) */
   rider_pick?: 'nearby' | 'rider';
   pick_rider_id?: number;
 }
@@ -41,8 +43,14 @@ export interface RiderBoostSheetProps {
   /** ชื่อปุ่ม/หัวข้อแบบกำหนดเอง (เช่น ตลาดสด "พร้อมส่ง + เรียกไรเดอร์") */
   title?: string;
   submitLabel?: string;
-  /** ส่งมา (ร้านค้า + mode request) = แสดงส่วน "เลือกไรเดอร์" */
+  /** ส่งมา (mode request) = แสดงส่วน "เลือกไรเดอร์" */
   orderId?: number;
+  /** 💛 ลูกค้าล็อกไรเดอร์คนโปรดไว้ (จากรายละเอียดออเดอร์) */
+  customerLock?: CustomerRiderLock | null;
+  /** โหลดรายชื่อไรเดอร์ (ตลาดสดส่งเส้นของตัวเอง · ไม่ส่ง = ร้านค้า) */
+  loadCandidates?: (orderId: number) => Promise<ApiResult<StoreRiderCandidates>>;
+  /** เลือกแค่วิธีเรียกไรเดอร์ (ไม่ถามขนาดของ/โบนัส — เช่น ตลาดสด "เรียกไรเดอร์ใหม่") */
+  pickOnly?: boolean;
   onSubmit: (choice: RiderBoostChoice) => unknown;
   onClose: () => void;
 }
@@ -62,13 +70,17 @@ export const RiderBoostSheet: React.FC<RiderBoostSheetProps> = ({
   title,
   submitLabel,
   orderId,
+  customerLock = null,
+  loadCandidates,
+  pickOnly = false,
   onSubmit,
   onClose,
 }) => {
   const { colors } = useTheme();
   const current = Math.round(options?.current_bonus ?? 0);
   const max = Math.round(options?.max_bonus ?? current);
-  const canBoost = !!options?.can_boost;
+  // เลือกแค่วิธีเรียก = ไม่แตะโบนัส/ขนาดของ
+  const canBoost = !pickOnly && !!options?.can_boost;
 
   const [size, setSize] = useState<string>('small');
   const [bonusText, setBonusText] = useState('');
@@ -120,7 +132,9 @@ export const RiderBoostSheet: React.FC<RiderBoostSheetProps> = ({
       description={
         mode === 'boost'
           ? 'ยังไม่มีไรเดอร์รับงาน? เพิ่มโบนัสแล้วระบบจะแจ้งไรเดอร์ใกล้ร้านอีกรอบด้วยรายได้ใหม่'
-          : 'บอกขนาดของให้ไรเดอร์รู้ก่อนรับงาน ของชิ้นใหญ่/หนักควรเพิ่มโบนัส ไม่งั้นอาจไม่มีไรเดอร์รับ'
+          : pickOnly
+            ? 'เลือกวิธีเรียกไรเดอร์: แจ้งทุกคนที่ว่างใกล้ร้าน หรือเลือกไรเดอร์เอง'
+            : 'บอกขนาดของให้ไรเดอร์รู้ก่อนรับงาน ของชิ้นใหญ่/หนักควรเพิ่มโบนัส ไม่งั้นอาจไม่มีไรเดอร์รับ'
       }
       submitLabel={submitLabel || (mode === 'boost' ? 'เพิ่มโบนัส' : 'เรียกไรเดอร์')}
       submitDisabled={!!error || nothingChanged || (mode === 'boost' && !canBoost && !sizeChanged) || (showPicker && !pickReady)}
@@ -129,9 +143,9 @@ export const RiderBoostSheet: React.FC<RiderBoostSheetProps> = ({
       cancelLabel="ปิด"
       onClose={onClose}
     >
-      <Text style={[typography.caption, styles.gapTop, { color: colors.textMuted }]}>ขนาดของ</Text>
+      {!pickOnly && <Text style={[typography.caption, styles.gapTop, { color: colors.textMuted }]}>ขนาดของ</Text>}
       <View style={styles.chipWrap}>
-        {sizes.map((s) => (
+        {!pickOnly && sizes.map((s) => (
           <Chip
             key={String(s.value)}
             label={s.suggested_bonus > 0 ? `${s.label} · แนะนำ ${formatBaht(s.suggested_bonus)}` : s.label}
@@ -153,6 +167,7 @@ export const RiderBoostSheet: React.FC<RiderBoostSheetProps> = ({
           hint={`เริ่มที่ ${formatBaht(MIN_BONUS)} · สูงสุด ${formatBaht(max)} · หักจากรายได้ร้านตอนแบ่งเงิน${current > 0 ? ` · ตอนนี้ ${formatBaht(current)}` : ''}`}
         />
       ) : (
+        !pickOnly &&
         !!options?.boost_reason && (
           <Text style={[typography.caption, styles.gapTop, { color: colors.textMuted }]}>{options.boost_reason}</Text>
         )
@@ -170,6 +185,8 @@ export const RiderBoostSheet: React.FC<RiderBoostSheetProps> = ({
         <RiderPickerSection
           orderId={orderId as number}
           visible={visible}
+          customerLock={customerLock}
+          loadCandidates={loadCandidates}
           onChange={(value, ready) => {
             setPick(value);
             setPickReady(ready);

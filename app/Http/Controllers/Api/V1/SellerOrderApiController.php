@@ -755,6 +755,8 @@ class SellerOrderApiController extends Controller
                 'estimated_delivery_at' => $order->estimated_delivery_at?->toISOString(),
             ],
             'rider' => ShopPresenter::riderSummary($order),
+            // 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์คนโปรด — pick_disabled = ร้านเลือกไรเดอร์คนอื่นไม่ได้
+            'customer_rider_lock' => app(\App\Services\Rider\CustomerRiderLockService::class)->presentFor($order, 'store'),
             // 🏪 รับที่ร้าน (ไม่มีรหัสของผู้ซื้อ — ร้านต้องได้จาก QR/การบอกของผู้ซื้อที่หน้าร้านเท่านั้น)
             'pickup' => ShopPresenter::sellerPickup($order),
             'tracking_history' => $order->trackingHistory
