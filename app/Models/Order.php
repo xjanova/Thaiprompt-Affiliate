@@ -1107,6 +1107,8 @@ class Order extends Model implements RiderDeliverable
                 'stock_deductions' => json_encode((object) $deductions),
             ]);
             $this->syncStockDeductedAt($now, $deductions);
+            // ตัวเลือกสินค้า (สี/ขนาด): อัปเดตสต็อกรวมที่สินค้าหลัก (ค่าแสดงผล)
+            app(\App\Services\Seller\ProductVariantService::class)->refreshParentsOf(array_keys($deductions));
 
             return true;
         });
@@ -1184,6 +1186,8 @@ class Order extends Model implements RiderDeliverable
 
             static::whereKey($fresh->id)->update(['stock_deducted_at' => null, 'stock_deductions' => null]);
             $this->syncStockDeductedAt(null, null);
+            // ตัวเลือกสินค้า (สี/ขนาด): อัปเดตสต็อกรวมที่สินค้าหลัก (ค่าแสดงผล)
+            app(\App\Services\Seller\ProductVariantService::class)->refreshParentsOf(array_keys($plan));
 
             return true;
         });

@@ -274,9 +274,11 @@ class SellerProductService
      */
     public function listQuery(User $seller, string $filter, ?string $search): Builder
     {
+        // แถวตัวเลือก (สี/ขนาด) อยู่ใต้สินค้าหลัก ไม่แสดงเป็นสินค้าแยก
         $query = Product::query()
             ->with(['category:id,name', 'images'])
-            ->where('seller_id', $seller->id);
+            ->where('seller_id', $seller->id)
+            ->whereNull('parent_product_id');
 
         if ($search !== null && trim($search) !== '') {
             // escape ตัว wildcard ของ LIKE — คำค้นเป็นข้อความธรรมดาเสมอ
@@ -300,7 +302,7 @@ class SellerProductService
     {
         $counts = [];
         foreach (self::FILTERS as $filter) {
-            $query = Product::query()->where('seller_id', $seller->id);
+            $query = Product::query()->where('seller_id', $seller->id)->whereNull('parent_product_id');
             $this->applyFilter($query, $filter);
             $counts[$filter] = (int) $query->count();
         }
@@ -761,6 +763,8 @@ class SellerProductService
      */
     public function delete(Product $product): void
     {
+        // ลบสินค้าหลัก = ลบตัวเลือก (สี/ขนาด) ทั้งหมดด้วย (กู้คืนได้ ออเดอร์เก่ายังอ้างอิงได้)
+        app(ProductVariantService::class)->deleteChildren($product);
         $product->delete();
     }
 

@@ -114,10 +114,10 @@ class DashboardController extends Controller
         }
 
         // Product stats
-        $totalProducts = Product::where('seller_id', $sellerId)->count();
-        $activeProducts = Product::where('seller_id', $sellerId)->where('is_active', true)->count();
-        $outOfStockProducts = Product::where('seller_id', $sellerId)->outOfStock()->count();
-        $lowStockProducts = Product::where('seller_id', $sellerId)->lowStock()->count();
+        $totalProducts = Product::where('seller_id', $sellerId)->whereNull('parent_product_id')->count();
+        $activeProducts = Product::where('seller_id', $sellerId)->whereNull('parent_product_id')->where('is_active', true)->count();
+        $outOfStockProducts = Product::where('seller_id', $sellerId)->whereNull('parent_product_id')->outOfStock()->count();
+        $lowStockProducts = Product::where('seller_id', $sellerId)->whereNull('parent_product_id')->lowStock()->count();
 
         // 📈 (2026-12-20 · ดีไซน์ v5) รายได้รายวัน 30 วันล่าสุด — ให้ปุ่ม 7 วัน / 30 วัน บนกราฟ
         //    คิวรีเดียว group ตามวันที่ของออเดอร์ (เงื่อนไขเดียวกับกราฟรายเดือน: ออเดอร์ชำระแล้ว + seller_earning)

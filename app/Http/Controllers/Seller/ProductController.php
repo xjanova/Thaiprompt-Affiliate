@@ -8,6 +8,7 @@ use App\Models\ProductCategory;
 use App\Models\ProductImage;
 use App\Services\ImageUploadService;
 use App\Services\Pricing\PricingEngine;
+use App\Services\Seller\ProductVariantService;
 use App\Services\Seller\SellerProductService;
 use App\Services\ShippingService;
 use Illuminate\Http\Request;
@@ -34,8 +35,10 @@ class ProductController extends Controller
      */
     public function index(Request $request)
     {
+        // แถวตัวเลือก (สี/ขนาด) แก้ในหน้าสินค้าหลัก ไม่แสดงเป็นสินค้าแยก
         $query = Product::with(['category'])
-            ->where('seller_id', auth()->id());
+            ->where('seller_id', auth()->id())
+            ->whereNull('parent_product_id');
 
         // Search
         if ($request->filled('search')) {
@@ -69,11 +72,12 @@ class ProductController extends Controller
         $products = $query->latest()->paginate(20);
 
         // Statistics
+        $own = fn () => Product::where('seller_id', auth()->id())->whereNull('parent_product_id');
         $stats = [
-            'total' => Product::where('seller_id', auth()->id())->count(),
-            'active' => Product::where('seller_id', auth()->id())->where('is_active', true)->count(),
-            'out_of_stock' => Product::where('seller_id', auth()->id())->outOfStock()->count(),
-            'low_stock' => Product::where('seller_id', auth()->id())->lowStock()->count(),
+            'total' => $own()->count(),
+            'active' => $own()->where('is_active', true)->count(),
+            'out_of_stock' => $own()->outOfStock()->count(),
+            'low_stock' => $own()->lowStock()->count(),
         ];
 
         return view('seller.products.index', compact('products', 'stats'));
@@ -88,7 +92,8 @@ class ProductController extends Controller
 
         return view('seller.products.create', array_merge(
             compact('categories'),
-            $this->pricingContext(null)
+            $this->pricingContext(null),
+            ['variantEditor' => app(ProductVariantService::class)->editorState(null)]
         ));
     }
 
@@ -129,6 +134,9 @@ class ProductController extends Controller
         $products = app(SellerProductService::class);
         // ราคาที่ผู้ขายกรอก = ราคาร้าน (ฟอร์มเก่าส่ง price มา = ราคาร้านเช่นกัน)
         $storePrice = $products->resolveStorePrice($request->only(['store_price', 'price']));
+        // ตัวเลือกสินค้า (สี/ขนาด) — ตรวจก่อนเริ่มบันทึก
+        $variantService = app(ProductVariantService::class);
+        $variants = $variantService->parsePayload($request->input('variants_json'), $storePrice);
 
         DB::beginTransaction();
 
@@ -202,6 +210,11 @@ class ProductController extends Controller
                 }
             }
 
+            // ตัวเลือกสินค้า: สร้างแถวตัวเลือก + สต็อกรวม/ราคาต่ำสุดของสินค้าหลัก (หลังบันทึก PV เพื่อส่ง PV ต่อ)
+            if ($variants['enabled']) {
+                $variantService->sync($product, $variants);
+            }
+
             // Handle additional images with optimization
             if ($request->hasFile('images')) {
                 $sortOrder = 1;
@@ -226,6 +239,17 @@ class ProductController extends Controller
             return redirect()->route('seller.products.index')
                 ->with('success', 'เพิ่มสินค้าเรียบร้อยแล้ว');
 
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            DB::rollBack();
+            if (! empty($mainImageUrl)) {
+                try {
+                    $this->imageUploadService->deleteImage($mainImageUrl);
+                } catch (\Throwable $cleanupError) {
+                    \Illuminate\Support\Facades\Log::warning('Seller product create: orphan image cleanup failed', ['error' => $cleanupError->getMessage()]);
+                }
+            }
+
+            throw $e;
         } catch (\Exception $e) {
             DB::rollBack();
 
@@ -258,11 +282,17 @@ class ProductController extends Controller
             ->where('seller_id', auth()->id())
             ->firstOrFail();
 
+        // แถวตัวเลือก → แก้ที่สินค้าหลัก
+        if ($product->parent_product_id) {
+            return redirect()->route('seller.products.edit', $product->parent_product_id);
+        }
+
         $categories = ProductCategory::active()->orderBy('name')->get();
 
         return view('seller.products.edit', array_merge(
             compact('product', 'categories'),
-            $this->pricingContext($product)
+            $this->pricingContext($product),
+            ['variantEditor' => app(ProductVariantService::class)->editorState($product)]
         ));
     }
 
@@ -273,6 +303,7 @@ class ProductController extends Controller
     {
         $product = Product::where('id', $id)
             ->where('seller_id', auth()->id())
+            ->whereNull('parent_product_id')
             ->firstOrFail();
 
         $request->validate(array_merge($this->priceRules($request), [
@@ -307,6 +338,11 @@ class ProductController extends Controller
         $products = app(SellerProductService::class);
         // ราคาร้าน — ฟอร์ม/สคริปต์เก่าส่ง price = ราคาออนไลน์เดิมกลับมา (ไม่ได้แก้ราคา) → คงราคาร้านเดิม
         $storePrice = $products->resolveStorePrice($request->only(['store_price', 'price']), $product);
+        // ตัวเลือกสินค้า (สี/ขนาด) — ฟอร์มเก่าที่ไม่มีช่องนี้ = ไม่แตะตัวเลือกเดิม
+        $variantService = app(ProductVariantService::class);
+        $variants = $request->has('variants_json')
+            ? $variantService->parsePayload($request->input('variants_json'), $storePrice)
+            : null;
 
         DB::beginTransaction();
 
@@ -321,7 +357,10 @@ class ProductController extends Controller
                 'stock_status' => $request->stock_quantity > 0 ? 'in_stock' : 'out_of_stock',
             ];
 
-            if ($request->filled('original_stock_quantity')) {
+            // มีตัวเลือก = สต็อกสินค้าหลักคือผลรวมของตัวเลือก (คำนวณใหม่หลังบันทึก) ไม่เขียนจากช่องนี้
+            if (($variants['enabled'] ?? $product->hasVariantOptions()) === true) {
+                $stockFields = [];
+            } elseif ($request->filled('original_stock_quantity')) {
                 $originalStock = (int) $request->original_stock_quantity;
                 $currentStock = (int) Product::whereKey($product->id)->lockForUpdate()->value('stock_quantity');
 
@@ -416,6 +455,14 @@ class ProductController extends Controller
                 }
             }
 
+            // ตัวเลือกสินค้า: บันทึกตาราง หรือส่งค่าใหม่ของสินค้าหลัก (ชื่อ/หมวด/ค่าส่ง/PV) ไปทุกตัวเลือก
+            if ($variants !== null) {
+                $variantService->sync($product->refresh(), $variants);
+            } elseif ($product->hasVariantOptions()) {
+                $variantService->propagate($product);
+                $variantService->refreshParent($product);
+            }
+
             // Handle deleted images
             if ($request->filled('deleted_images')) {
                 $deletedIds = explode(',', $request->input('deleted_images'));
@@ -454,6 +501,10 @@ class ProductController extends Controller
             return redirect()->route('seller.products.index')
                 ->with('success', 'อัพเดตสินค้าเรียบร้อยแล้ว');
 
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            DB::rollBack();
+
+            throw $e;
         } catch (\Exception $e) {
             DB::rollBack();
 
@@ -475,6 +526,10 @@ class ProductController extends Controller
         $product = Product::where('id', $id)
             ->where('seller_id', auth()->id())
             ->firstOrFail();
+
+        // แถวตัวเลือกลบที่ตารางตัวเลือกในหน้าแก้ไขสินค้าหลัก
+        abort_if($product->parent_product_id, 404);
+        app(ProductVariantService::class)->deleteChildren($product);
 
         // 🐛 แก้ 2026-12-18: ไม่ลบไฟล์รูปแล้ว — ลบสินค้าเป็น soft delete ประวัติคำสั่งซื้อ/การกู้คืนยังใช้รูปเดิม
         //    (ตรงกับ SellerProductService::delete ของแอป) · เดิมลบรูปหลัก+รูปเพิ่มเติมทิ้ง → ออเดอร์เก่ารูปหาย
@@ -541,6 +596,15 @@ class ProductController extends Controller
         $product = Product::where('id', $id)
             ->where('seller_id', auth()->id())
             ->firstOrFail();
+
+        // สินค้ามีตัวเลือก: สต็อกรวมคำนวณจากตัวเลือก แก้รายตัวเลือกในหน้าแก้ไขสินค้า
+        if ($product->hasVariantOptions() || $product->parent_product_id) {
+            return response()->json([
+                'success' => false,
+                'code' => 'HAS_VARIANTS',
+                'message' => 'สินค้านี้มีตัวเลือก กรุณาแก้สต็อกของแต่ละตัวเลือกในหน้าแก้ไขสินค้า',
+            ], 422);
+        }
 
         // 🐛 แก้ 2026-12-18: เขียนสต็อกใต้ล็อกแถว + ตรวจค่าก่อนหน้า (เหมือน SellerProductService::setStock)
         //    เดิมเขียนทับจาก instance ที่อ่านไว้ก่อน → มีคนซื้อระหว่างผู้ขายแก้สต็อก = ยอดที่ขายไปหายกลับมา (ขายเกิน)

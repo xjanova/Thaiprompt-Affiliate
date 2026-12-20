@@ -50,6 +50,12 @@ class Product extends Model
         'attributes',
         'has_variants',
         'parent_product_id',
+        // ระบบตัวเลือกสินค้า (2026-12-20) — ดู ProductVariantService
+        'variant_options',
+        'variant_values',
+        'variant_label',
+        'variant_signature',
+        'variant_sort',
         'commission_rate',
         'customer_cashback',
         'cashback_percentage',
@@ -111,6 +117,9 @@ class Product extends Model
         'image_urls' => 'array',
         'attributes' => 'array',
         'has_variants' => 'boolean',
+        'variant_options' => 'array',
+        'variant_values' => 'array',
+        'variant_sort' => 'integer',
         'commission_rate' => 'decimal:2',
         'customer_cashback' => 'decimal:2',
         'cashback_percentage' => 'decimal:2',
@@ -246,6 +255,78 @@ class Product extends Model
         if (method_exists($this, 'trashed') && $this->trashed()) {
             return 'สินค้านี้ถูกลบแล้ว';
         }
+
+        // 🎨 ตัวเลือกสินค้า (2026-12-20): สินค้าหลักที่มีตัวเลือก ซื้อตรงไม่ได้ ต้องเลือกตัวเลือกก่อน
+        //    ส่วนแถวตัวเลือก (ซ่อนจากรายการเสมอ) ใช้สถานะของสินค้าหลักแทนของตัวเอง
+        if ($this->hasVariantOptions()) {
+            return 'กรุณาเลือกตัวเลือกสินค้า';
+        }
+        if ($this->isVariant()) {
+            if (! $this->is_active) {
+                return 'ตัวเลือกนี้ปิดการขายแล้ว';
+            }
+            $parent = $this->variantParent();
+            if (! $parent) {
+                return 'สินค้านี้ถูกลบแล้ว';
+            }
+
+            return $parent->purchaseBlockReasonForVariant();
+        }
+
+        return $this->ownPurchaseBlockReason();
+    }
+
+    /**
+     * เหตุผลที่ซื้อแถวตัวเลือกของสินค้านี้ไม่ได้ (ใช้สถานะของสินค้าหลัก ข้ามเงื่อนไข "ต้องเลือกตัวเลือก")
+     */
+    public function purchaseBlockReasonForVariant(): ?string
+    {
+        if (method_exists($this, 'trashed') && $this->trashed()) {
+            return 'สินค้านี้ถูกลบแล้ว';
+        }
+
+        return $this->ownPurchaseBlockReason();
+    }
+
+    /**
+     * แถวนี้เป็นตัวเลือกย่อยของสินค้าหลักหรือไม่
+     */
+    public function isVariant(): bool
+    {
+        return ! empty($this->parent_product_id);
+    }
+
+    /**
+     * สินค้าหลักที่ตั้งกลุ่มตัวเลือกไว้ (ต้องเลือกตัวเลือกก่อนซื้อ)
+     */
+    public function hasVariantOptions(): bool
+    {
+        return ! $this->isVariant() && is_array($this->variant_options) && count($this->variant_options) > 0;
+    }
+
+    /**
+     * สินค้าหลักของแถวตัวเลือก (รวมที่ถูกลบแล้ว เพื่อบอกเหตุผลได้ถูก)
+     */
+    public function variantParent(): ?Product
+    {
+        if (! $this->isVariant()) {
+            return null;
+        }
+        if ($this->relationLoaded('parentProduct')) {
+            return $this->getRelation('parentProduct');
+        }
+
+        $parent = static::withTrashed()->find($this->parent_product_id);
+        $this->setRelation('parentProduct', $parent);
+
+        return $parent;
+    }
+
+    /**
+     * เหตุผลที่ซื้อไม่ได้จากสถานะของแถวนี้เอง (ปิดขาย/ซ่อน/ถูกบล็อก/ร้านปิด ฯลฯ)
+     */
+    protected function ownPurchaseBlockReason(): ?string
+    {
         if (! $this->is_active) {
             return 'สินค้านี้ปิดการขายแล้ว';
         }

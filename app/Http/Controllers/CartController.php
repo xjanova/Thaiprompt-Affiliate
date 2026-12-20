@@ -86,6 +86,28 @@ class CartController extends Controller
                 ->with('error', $message);
         }
 
+        // 🎨 สินค้าที่มีตัวเลือก (สี/ขนาด) ต้องเลือกตัวเลือกที่หน้าสินค้าก่อน · แถวตัวเลือกซื้อได้ตามสถานะสินค้าหลัก
+        if ($product->hasVariantOptions()) {
+            $message = 'กรุณาเลือกตัวเลือกสินค้าก่อนเพิ่มลงตะกร้า';
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $message,
+                    'redirect' => route('shop.show', $product->slug ?: $product->id),
+                ], 422);
+            }
+
+            return redirect()->route('shop.show', $product->slug ?: $product->id)->with('error', $message);
+        }
+        if ($product->isVariant() && ($reason = $product->purchaseBlockReason())) {
+            if ($request->expectsJson()) {
+                return response()->json(['success' => false, 'message' => $reason], 400);
+            }
+
+            return back()->with('error', $reason);
+        }
+
         // Check if product is available
         if (! $product->isInStock()) {
             if ($request->expectsJson()) {
@@ -110,11 +132,19 @@ class CartController extends Controller
             return back()->with('error', 'สินค้ามีจำนวนไม่เพียงพอ');
         }
 
-        // Check if item already exists in cart
+        // 🐛 แก้ 2026-12-20: เดิมอ่าน $request->attributes (ถุงค่าภายในของ Symfony ไม่ใช่ข้อมูลที่ส่งมา)
+        //    → ตัวเลือกที่ส่งมาไม่เคยถูกเก็บ · ตอนนี้อ่านจากข้อมูลคำขอ และเทียบแถวเดิมใน PHP (ว่าง = ว่าง)
+        $attributes = array_filter((array) $request->input('attributes', []), fn ($v) => is_scalar($v) && trim((string) $v) !== '');
+        ksort($attributes);
         $cartItem = ShoppingCart::where('user_id', auth()->id())
             ->where('product_id', $request->product_id)
-            ->where('selected_attributes', json_encode($request->attributes ?? []))
-            ->first();
+            ->get()
+            ->first(function (ShoppingCart $row) use ($attributes) {
+                $saved = array_filter((array) ($row->selected_attributes ?? []), fn ($v) => is_scalar($v) && trim((string) $v) !== '');
+                ksort($saved);
+
+                return $saved == $attributes;
+            });
 
         if ($cartItem) {
             // Update quantity
@@ -138,7 +168,7 @@ class CartController extends Controller
                 'user_id' => auth()->id(),
                 'product_id' => $request->product_id,
                 'quantity' => $request->quantity,
-                'selected_attributes' => $request->attributes,
+                'selected_attributes' => $attributes ?: null,
             ]);
         }
 

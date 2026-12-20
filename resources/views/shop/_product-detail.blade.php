@@ -29,6 +29,23 @@
     $pdInStock = $product->isInStock() && ($product->stock_status ?? 'in_stock') === 'in_stock' && $product->purchaseBlockReason() === null;
     $pdMaxQty = $product->track_inventory ? max(1, (int) $product->stock_quantity) : 99;
     $pdLowStock = $product->track_inventory && $pdInStock && (int) $product->stock_quantity < (int) ($product->low_stock_threshold ?? 5);
+    $pdBlockReason = $product->purchaseBlockReason();
+
+    // 🎨 ตัวเลือกสินค้า (สี/ขนาด) — ลูกค้าเลือกครบทุกกลุ่มแล้วจึงซื้อได้ · ตะกร้าใช้ id ของตัวเลือกที่เลือก
+    $pdVariants = $pdAffiliate ? null : app(\App\Services\Seller\ProductVariantService::class)->buyerPayload($product);
+    $pdVariantPrices = [];
+    if ($pdVariants) {
+        $pdBuyable = collect($pdVariants['variants'])->where('buyable', true);
+        $pdPool = $pdBuyable->isNotEmpty() ? $pdBuyable : collect($pdVariants['variants']);
+        $pdVariantPrices = [(float) $pdPool->min('price'), (float) $pdPool->max('price')];
+        $pdPrice = $pdVariantPrices[0];
+        $pdOnSale = $pdCompare !== null && $pdCompare > $pdPrice;
+        $pdDiscount = $pdOnSale && $pdCompare > 0 ? (int) round(($pdCompare - $pdPrice) / $pdCompare * 100) : 0;
+        $pdInStock = $pdBuyable->isNotEmpty();
+        $pdLowStock = false;
+        $pdBlockReason = $product->purchaseBlockReasonForVariant() ?? ($pdInStock ? null : 'สินค้าหมด');
+        $pdRangeText = '฿'.number_format($pdVariantPrices[0], 2).($pdVariantPrices[1] > $pdVariantPrices[0] ? ' - ฿'.number_format($pdVariantPrices[1], 2) : '');
+    }
     $pdRating = (float) ($product->rating_average ?? 0);
     $pdReviews = $product->approvedReviews ?? collect();
     $pdDist = [];
@@ -117,7 +134,42 @@
             </div>
 
             {{-- ── ข้อมูลสินค้า ── --}}
-            <div class="sf-stack" style="gap:14px;" x-data="{ qty: 1, max: {{ (int) $pdMaxQty }} }">
+            <div class="sf-stack" style="gap:14px;" x-data="{
+                    qty: 1,
+                    max: {{ (int) $pdMaxQty }},
+                    vg: {{ \Illuminate\Support\Js::from($pdVariants['groups'] ?? []) }},
+                    vv: {{ \Illuminate\Support\Js::from($pdVariants['variants'] ?? []) }},
+                    pick: [],
+                    vWarn: false,
+                    get hasOptions() { return this.vg.length > 0; },
+                    get variant() {
+                        if (!this.hasOptions) return null;
+                        for (let i = 0; i < this.vg.length; i++) { if (this.pick[i] === undefined || this.pick[i] === null) return null; }
+                        return this.vv.find((v) => v.values.every((x, i) => x === this.pick[i])) || null;
+                    },
+                    can(gi, value) {
+                        return this.vv.some((v) => v.buyable && v.values[gi] === value && v.values.every((x, i) => i === gi || this.pick[i] === undefined || this.pick[i] === null || x === this.pick[i]));
+                    },
+                    choose(gi, value) {
+                        const next = this.pick.slice();
+                        next[gi] = next[gi] === value ? null : value;
+                        this.pick = next;
+                        this.vWarn = false;
+                        const v = this.variant;
+                        this.max = v ? (v.track_inventory ? Math.max(1, v.stock || 0) : 99) : {{ (int) $pdMaxQty }};
+                        this.qty = Math.min(this.qty, this.max);
+                    },
+                    money(n) { return '฿' + Number(n).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); },
+                    buy(button, redirect) {
+                        if (this.hasOptions) {
+                            const v = this.variant;
+                            if (!v) { this.vWarn = true; return; }
+                            if (!v.buyable) { window.tpShop.notify(v.reason || 'ตัวเลือกนี้สั่งซื้อไม่ได้ในขณะนี้', 'error'); return; }
+                            return window.tpShop.addToCart(v.id, this.qty, { button: button, redirect: redirect || null });
+                        }
+                        return window.tpShop.addToCart({{ (int) $product->id }}, this.qty, { button: button, redirect: redirect || null });
+                    }
+                 }">
                 <div style="display:flex; flex-wrap:wrap; gap:6px;">
                     @if($product->category)
                         <a href="{{ route('storefront.index', ['category' => $product->category->slug]) }}" class="tp-pill tp-pill-soft" style="text-decoration:none; padding:7px 12px;"><i class="fas fa-layer-group"></i> {{ $product->category->name }}</a>
@@ -148,7 +200,12 @@
                             <span class="sf-badge sf-badge-sale">ประหยัด ฿{{ number_format($pdCompare - $pdPrice, 2) }}</span>
                         </div>
                     @endif
-                    <div class="tp-num" style="font-size:clamp(30px, 5vw, 42px); font-weight:800; line-height:1.15; color:var(--deep1); margin-top:4px;">฿{{ number_format($pdPrice, 2) }}</div>
+                    @if($pdVariants)
+                        <div class="tp-num" style="font-size:clamp(30px, 5vw, 42px); font-weight:800; line-height:1.15; color:var(--deep1); margin-top:4px;"
+                             x-text="variant ? money(variant.price) : @js($pdRangeText)">{{ $pdRangeText }}</div>
+                    @else
+                        <div class="tp-num" style="font-size:clamp(30px, 5vw, 42px); font-weight:800; line-height:1.15; color:var(--deep1); margin-top:4px;">฿{{ number_format($pdPrice, 2) }}</div>
+                    @endif
                     {{-- 🪙 ราคาเป็นเหรียญ TPIX (ไม่รู้ราคา = ไม่แสดง) · สินค้า affiliate จ่ายที่แพลตฟอร์มนอก จึงไม่โชว์ --}}
                     @unless($pdAffiliate)
                         <x-tpix-price :product="$product" size="lg" style="display:block; margin-top:8px;" />
@@ -184,7 +241,7 @@
                     @elseif($pdInStock)
                         <span class="tp-pill" style="padding:7px 12px; color:var(--on-accent, #fff); background:linear-gradient(135deg, var(--sf-ok, #4f9e7e), var(--sf-ok2, #3b8467));"><i class="fas fa-circle-check"></i> มีสินค้าพร้อมส่ง</span>
                     @else
-                        <span class="tp-pill" style="padding:7px 12px; color:var(--on-accent, #fff); background:linear-gradient(135deg, var(--sf-sale, #e0564f), var(--sf-sale2, #c43d63));"><i class="fas fa-ban"></i> {{ $product->purchaseBlockReason() ?? 'สินค้าหมด' }}</span>
+                        <span class="tp-pill" style="padding:7px 12px; color:var(--on-accent, #fff); background:linear-gradient(135deg, var(--sf-sale, #e0564f), var(--sf-sale2, #c43d63));"><i class="fas fa-ban"></i> {{ $pdBlockReason ?? 'สินค้าหมด' }}</span>
                     @endif
                     @if($product->sku)
                         <span class="tp-muted" style="font-size:12px;">SKU: <span class="tp-num" style="color:var(--ink); font-weight:700;">{{ $product->sku }}</span></span>
@@ -206,6 +263,32 @@
                         @endif
                     </p>
                 @elseif($pdInStock)
+                    @if($pdVariants)
+                        <div class="sf-stack" style="gap:12px;" data-tour="order.product.options">
+                            <template x-for="(group, gi) in vg" :key="gi">
+                                <div>
+                                    <div style="font-weight:700; color:var(--ink); margin-bottom:8px;">
+                                        <span x-text="group.name"></span>
+                                        <span class="tp-muted" style="font-weight:600; font-size:12.5px;" x-show="pick[gi]" x-text="': ' + (pick[gi] || '')"></span>
+                                    </div>
+                                    <div style="display:flex; flex-wrap:wrap; gap:8px;" role="group" :aria-label="group.name">
+                                        <template x-for="value in group.values" :key="value">
+                                            <button type="button" class="tp-pill" @click="choose(gi, value)"
+                                                    :aria-pressed="pick[gi] === value ? 'true' : 'false'"
+                                                    :style="(pick[gi] === value
+                                                        ? 'color:var(--on-accent, #fff); background:linear-gradient(135deg, var(--accent1), var(--accent2));'
+                                                        : 'color:var(--ink); background:var(--surf); box-shadow:var(--raise);')
+                                                        + 'padding:9px 14px; border:0; cursor:pointer; font-weight:700;'
+                                                        + (can(gi, value) ? '' : 'opacity:.45; text-decoration:line-through;')"
+                                                    x-text="value"></button>
+                                        </template>
+                                    </div>
+                                </div>
+                            </template>
+                            <div class="sf-note" x-show="vWarn" x-cloak style="font-weight:700;"><i class="fas fa-hand-pointer"></i> กรุณาเลือก <span x-text="vg.filter((g, i) => !pick[i]).map((g) => g.name).join(' และ ')"></span> ก่อน</div>
+                            <div class="tp-muted" style="font-size:12.5px;" x-show="variant && !variant.buyable" x-cloak x-text="variant ? (variant.reason || 'ตัวเลือกนี้สั่งซื้อไม่ได้ในขณะนี้') : ''"></div>
+                        </div>
+                    @endif
                     <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;" data-tour="order.product.qty">
                         <span style="font-weight:700; color:var(--ink);">จำนวน</span>
                         <div class="sf-qty" role="group" aria-label="จำนวนสินค้า">
@@ -214,17 +297,19 @@
                                    @change="qty = Math.min(max, Math.max(1, parseInt(qty) || 1))">
                             <button type="button" @click="qty = Math.min(max, qty + 1)" aria-label="เพิ่มจำนวน">+</button>
                         </div>
-                        @if($product->track_inventory)
+                        @if($pdVariants)
+                            <span class="tp-muted" style="font-size:12.5px;" x-show="variant && variant.track_inventory" x-cloak x-text="variant ? 'คงเหลือ ' + Number(variant.stock || 0).toLocaleString('th-TH') + ' ชิ้น' : ''"></span>
+                        @elseif($product->track_inventory)
                             <span class="tp-muted" style="font-size:12.5px;">คงเหลือ {{ number_format((int) $product->stock_quantity) }} ชิ้น</span>
                         @endif
                     </div>
                     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px;">
                         <button type="button" class="sf-btn3d is-soft" style="min-height:52px;" data-tour="order.product.add-cart"
-                                @click="window.tpShop.addToCart({{ (int) $product->id }}, qty, { button: $el })">
+                                @click="buy($el)">
                             <i class="fas fa-cart-plus"></i> เพิ่มลงตะกร้า
                         </button>
                         <button type="button" class="sf-btn3d" style="min-height:52px;" data-tour="order.product.buy-now"
-                                @click="window.tpShop.addToCart({{ (int) $product->id }}, qty, { button: $el, redirect: @js(route('checkout.index')) })">
+                                @click="buy($el, @js(route('checkout.index')))">
                             <i class="fas fa-bolt"></i> ซื้อทันที
                         </button>
                     </div>

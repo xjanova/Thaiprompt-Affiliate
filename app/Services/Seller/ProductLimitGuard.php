@@ -32,7 +32,8 @@ class ProductLimitGuard
         }
 
         $limit = (int) $limit;
-        $count = Product::where('seller_id', $user->id)->count();
+        // ตัวเลือกสินค้า (สี/ขนาด) ไม่นับเป็นสินค้าแยก
+        $count = Product::where('seller_id', $user->id)->whereNull('parent_product_id')->count();
 
         if ($count < $limit) {
             return null;
