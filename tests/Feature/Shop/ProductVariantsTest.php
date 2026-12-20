@@ -318,6 +318,66 @@ class ProductVariantsTest extends TestCase
             ->assertJsonPath('success', true);
     }
 
+    public function test_seller_app_creates_and_edits_options(): void
+    {
+        $category = $this->makeCategory();
+        \Laravel\Sanctum\Sanctum::actingAs($this->seller);
+
+        $response = $this->postJson('/api/v1/seller/products', [
+            'name' => 'รองเท้าแอป',
+            'category_id' => $category->id,
+            'price' => 500,
+            'stock_quantity' => 0,
+            'shipping_method' => 'store_default',
+            'variants_json' => $this->variantsJson([
+                ['values' => ['40'], 'price' => 500, 'stock' => 2, 'active' => true],
+                ['values' => ['41'], 'price' => 520, 'stock' => 4, 'active' => true],
+            ], [['name' => 'ไซส์', 'values' => ['40', '41']]]),
+        ])->assertCreated();
+
+        $id = (int) $response->json('data.id');
+        $this->assertFalse($response->json('data.read_only'), 'สินค้าหลักที่มีตัวเลือกแก้ในแอปได้');
+        $this->assertTrue($response->json('data.options.enabled'));
+        $this->assertSame(6, (int) $response->json('data.stock_quantity'));
+        $this->assertCount(2, $response->json('data.options.rows'));
+
+        // ข้อมูลตัวเลือกผิด → 422 ข้อความไทย ไม่บันทึก
+        $this->putJson("/api/v1/seller/products/{$id}", [
+            'name' => 'รองเท้าแอป',
+            'category_id' => $category->id,
+            'price' => 500,
+            'stock_quantity' => 6,
+            'variants_json' => $this->variantsJson([['values' => ['40'], 'price' => 0, 'stock' => 1]], [['name' => 'ไซส์', 'values' => ['40']]]),
+        ])->assertStatus(422)->assertJsonPath('code', 'VALIDATION_ERROR');
+
+        // แก้: ปิดไซส์ 40 ราคาไซส์ 41 ใหม่
+        $this->putJson("/api/v1/seller/products/{$id}", [
+            'name' => 'รองเท้าแอป',
+            'category_id' => $category->id,
+            'price' => 500,
+            'stock_quantity' => 6,
+            'expected_stock_quantity' => 6,
+            'variants_json' => $this->variantsJson([
+                ['values' => ['40'], 'price' => 500, 'stock' => 2, 'orig_stock' => 2, 'active' => false],
+                ['values' => ['41'], 'price' => 550, 'stock' => 4, 'orig_stock' => 4, 'active' => true],
+            ], [['name' => 'ไซส์', 'values' => ['40', '41']]]),
+        ])->assertOk()->assertJsonPath('data.stock_quantity', 4);
+
+        $size41 = Product::where('parent_product_id', $id)->where('variant_label', '41')->firstOrFail();
+        $this->assertEquals(550.0, (float) $size41->store_price);
+
+        // ปรับสต็อกตรงที่สินค้าหลักไม่ได้ · แถวตัวเลือกแก้ในแอปไม่ได้
+        $this->postJson("/api/v1/seller/products/{$id}/stock", ['stock_quantity' => 99])
+            ->assertStatus(422)->assertJsonPath('code', 'HAS_VARIANTS');
+        $this->getJson("/api/v1/seller/products/{$size41->id}")
+            ->assertOk()->assertJsonPath('data.read_only_code', 'VARIANTS_WEB_ONLY');
+
+        // รายการสินค้าในแอป: แสดงเฉพาะสินค้าหลัก
+        $ids = collect($this->getJson('/api/v1/seller/products')->assertOk()->json('data.products'))->pluck('id')->all();
+        $this->assertContains($id, $ids);
+        $this->assertNotContains($size41->id, $ids);
+    }
+
     public function test_stock_deduction_on_a_variant_updates_the_parent_total(): void
     {
         $parent = $this->createWithOptions();

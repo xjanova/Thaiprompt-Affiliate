@@ -262,7 +262,8 @@ export default function SellerProductsScreen() {
             {item.is_blocked ? 'ถูกระงับ' : item.is_active ? 'เปิดขาย' : 'ปิดขาย'}
           </Text>
         </View>
-        {!item.read_only && item.track_inventory && (
+        {/* สินค้ามีตัวเลือก: สต็อกแก้รายตัวเลือกในหน้าแก้ไข */}
+        {!item.read_only && item.track_inventory && !item.has_variants && (
           <Button3D title="ปรับสต็อก" icon="package" size="sm" variant="secondary" onPress={() => openStock(item)} />
         )}
         <Button3D title={item.read_only ? 'ดู' : 'แก้ไข'} icon={item.read_only ? 'eye' : 'pencil-simple'} size="sm" variant="ghost" onPress={() => openEditor(item.id)} />
