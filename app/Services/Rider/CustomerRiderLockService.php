@@ -426,7 +426,7 @@ class CustomerRiderLockService
         $isFresh = $source instanceof FreshMarketOrder;
         $url = null;
         try {
-            $url = $isFresh ? route('taladsod.orders.show', $source->getKey()) : route('shop.orders.show', $source->getKey());
+            $url = $isFresh ? route('taladsod.orders.show', $source->getKey()) : route('orders.show', $source->getKey());
         } catch (\Throwable) {
             $url = null;
         }
