@@ -395,14 +395,15 @@ class SellerOrderService
 
             // ร้านเลือกไรเดอร์เองสำเร็จ = งานล็อกให้ไรเดอร์คนนั้นก่อน · ไม่ว่าง = ยิงหาทุกคนใกล้ร้านแทน
             $pickedRider = $job->dispatch_type === 'locked' && $job->preferred_by_role === 'store';
+            // 💛 ผู้ซื้อล็อกเรียกไรเดอร์คนโปรดไว้แล้ว → สิทธิ์ผู้ซื้อมาก่อน (applyStorePick ไม่ทับ) ไม่ใช่ "ไรเดอร์ที่ร้านเลือกไม่ว่าง"
+            $buyerLocked = $job->dispatch_type === 'locked' && $job->preferred_by_role !== 'store';
             $wantedRider = ($data['rider_pick'] ?? null) === 'rider';
-            $buyerLocked = $job->dispatch_type === 'locked' && $job->preferred_by_role === 'buyer'; // 💛 ไรเดอร์ที่ลูกค้าเลือก
             OrderTrackingHistory::createEntry($locked, 'rider_requested', 'ร้านเรียกไรเดอร์แล้ว', [
                 'description' => $buyerLocked
-                    ? 'ส่งงานให้ไรเดอร์ที่ลูกค้าเลือกไว้รับก่อน ถ้าไม่รับทันเวลาระบบจะหาไรเดอร์ใกล้ร้านต่อให้'
+                    ? 'ลูกค้าเลือกไรเดอร์คนโปรดไว้แล้ว ระบบส่งงานให้ไรเดอร์คนนั้นก่อน ถ้าไม่รับทันเวลาจะหาไรเดอร์ใกล้ร้านต่อให้'
                     : ($pickedRider
                         ? 'ส่งงานให้ไรเดอร์ที่ร้านเลือกรับก่อน ถ้าไม่รับทันเวลาระบบจะหาไรเดอร์ใกล้ร้านต่อให้'
-                        : ($wantedRider ? 'ไรเดอร์ที่เลือกไม่ว่างตอนนี้ ระบบจึงแจ้งไรเดอร์ว่างใกล้ร้านทุกคนแทน' : 'กำลังหาไรเดอร์ใกล้ร้าน')),
+                        :($wantedRider ? 'ไรเดอร์ที่เลือกไม่ว่างตอนนี้ ระบบจึงแจ้งไรเดอร์ว่างใกล้ร้านทุกคนแทน' : 'กำลังหาไรเดอร์ใกล้ร้าน')),
                 'created_by' => $sellerId,
                 'created_by_type' => 'seller',
                 'meta_data' => ['rider_job_id' => $job->id, 'seller_id' => $sellerId],
@@ -638,6 +639,39 @@ class SellerOrderService
                 ['allowed_actions' => []]
             );
         }
+    }
+
+    /**
+     * เหตุผลที่ปุ่ม "เรียกไรเดอร์" ไม่ขึ้นทั้งที่ถึงขั้นเรียกไรเดอร์แล้ว (ตั้งค่าร้านไม่พร้อม) · null = ไม่ติดเรื่องนี้
+     *
+     * allowedActions() ซ่อนปุ่มเงียบๆ เมื่อร้านปิดส่งด้วยไรเดอร์/ยังไม่ปักหมุดจุดรับของ/ร้านถูกระงับ
+     * → แอปเหลือแค่ปุ่มยกเลิกและไม่มีคำอธิบาย · ส่งเหตุผลไปให้ร้านรู้ว่าต้องแก้ตรงไหน
+     */
+    public function riderRequestBlockedReason(Order $order, int $sellerId): ?string
+    {
+        if (! $order->isRiderDelivery()
+            || ! in_array($order->status, ['pending', 'paid', 'processing'], true)
+            || ! $order->isReadyForFulfilment()
+            || $this->sellerItems($order, $sellerId)->isEmpty()
+            || $order->activeRiderJob() !== null) {
+            return null;
+        }
+
+        $store = $order->resolveStore();
+        if ($store === null) {
+            return 'ไม่พบร้านของออเดอร์นี้ จึงเรียกไรเดอร์ไม่ได้ กรุณาติดต่อแอดมิน';
+        }
+        if ($store->canUseRiderDelivery()) {
+            return null;
+        }
+        if (! (bool) $store->rider_delivery_enabled) {
+            return 'ร้านปิดตัวเลือก "ส่งด้วยไรเดอร์" อยู่ เปิดได้ที่ตั้งค่าร้าน แล้วกลับมากดเรียกไรเดอร์';
+        }
+        if (! $store->hasPickupLocation()) {
+            return 'ร้านยังไม่ได้ปักหมุดจุดรับของ ปักหมุดได้ที่ตั้งค่าร้าน แล้วกลับมากดเรียกไรเดอร์';
+        }
+
+        return 'ร้านถูกปิดหรือระงับอยู่ จึงเรียกไรเดอร์ไม่ได้ กรุณาติดต่อแอดมิน';
     }
 
     private function storeCanDispatch(Order $order): bool

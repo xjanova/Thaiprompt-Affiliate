@@ -213,15 +213,23 @@ return [
         ],
 
         // 🎓 (2026-10-13) ห้องเรียน — อบรมผู้ขาย/ไรเดอร์/ผู้ซื้อ (วิดีโอ YouTube + แบบทดสอบ) → ป้าย "ผ่านการอบรม"
+        // (2026-12-20) + หลักสูตรทั่วไป · หมวด · ตราสัญลักษณ์ · ใบประกาศ
         [
             'id' => 'classroom',
             'label' => 'ห้องเรียน',
             'icon' => '🎓',
-            'route' => 'admin.classroom.index',
+            'route' => null,
             'order' => 5.85,
             'permissions' => [],
             'badge' => 'NEW',
             'badge_color' => 'bg-gradient-to-r from-blue-700 to-amber-500',
+            'submenu' => [
+                ['label' => '📚 คอร์สทั้งหมด', 'route' => 'admin.classroom.index', 'description' => 'อบรมตามบทบาท + หลักสูตรทั่วไป'],
+                ['label' => '➕ สร้างหลักสูตรใหม่', 'route' => 'admin.classroom.courses.create'],
+                ['label' => '🗂️ หมวดหลักสูตร', 'route' => 'admin.classroom.categories.index'],
+                ['label' => '🏅 ตราสัญลักษณ์', 'route' => 'admin.classroom.badges.index'],
+                ['label' => '📜 ใบประกาศ', 'route' => 'admin.classroom.certificates.index'],
+            ],
         ],
 
         [

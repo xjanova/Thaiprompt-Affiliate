@@ -1,7 +1,15 @@
 /**
- * เล่นบทเรียน (ห้องเรียน) — วิดีโอ YouTube (unlisted) ผ่าน IFrame API ใน WebView + นับเวลาดูกับ server
+ * เปิดบทเรียน (ห้องเรียน) — /classroom/lesson/{lessonId}?courseId={courseId}
  *
- * เปิดด้วย /classroom/lesson/{lessonId}?courseId={courseId} (ดึงรายละเอียดหลักสูตรเพื่อรู้บทนี้/บทถัดไป)
+ * (2026-12-20) บทเรียนมี 3 ชนิด: ถาม GET /classroom/lessons/{id} ก่อนแล้วแยกหน้าตามชนิด
+ *   - video    → หน้าเล่นวิดีโอเดิม (VideoLessonScreen ด้านล่าง ไม่เปลี่ยนการทำงาน)
+ *   - article  → ArticleLesson (อ่าน + นับถอยหลัง + "อ่านจบแล้ว")
+ *   - exercise → ExerciseLesson (ทำแบบฝึกหัด + เฉลย + ทำใหม่)
+ *   server รุ่นเก่ายังไม่มี GET /lessons/{id} (404 ที่ไม่ใช่ LESSON_NOT_FOUND) → ใช้หน้าวิดีโอเดิมทันที
+ *
+ * ---------- หน้าเล่นวิดีโอ (เดิม) ----------
+ * วิดีโอ YouTube (unlisted) ผ่าน IFrame API ใน WebView + นับเวลาดูกับ server
+ * ดึงรายละเอียดหลักสูตรเพื่อรู้บทนี้/บทถัดไป
  *
  * การนับเวลาดู (กันข้าม):
  *   - เริ่มเล่น → ส่ง heartbeat ทันที (ตั้งจุดเริ่มนับ) แล้วทุก 10 วิระหว่างเล่น {position_seconds, playing:true}
@@ -23,6 +31,19 @@ import { ProgressBar } from '@/components/classroom/ClassroomKit';
 import { LessonPlayer, type LessonPlayerHandle } from '@/components/classroom/LessonPlayer';
 import { YT_STATE, type PlayerMessage } from '@/components/classroom/playerHtml';
 import { invalidateClassroomCourses } from '@/components/classroom/classroomCache';
+import { ArticleLesson } from '@/components/classroom/ArticleLesson';
+import { ExerciseLesson } from '@/components/classroom/ExerciseLesson';
+import {
+  getLmsCourse,
+  getLmsLesson,
+  isMissingEndpoint,
+  postLmsLessonProgress,
+  type LmsBadge,
+  type LmsCourseDetail,
+  type LmsLessonDetail,
+  type LmsProgressResult,
+} from '@/components/classroom/lmsApi';
+import { RewardBanner } from '@/components/classroom/LmsKit';
 import {
   formatClock,
   lessonStates,
@@ -31,12 +52,7 @@ import {
   nextLessonOf,
   playerWindow,
 } from '@/components/classroom/classroomLogic';
-import {
-  getClassroomCourse,
-  postLessonProgress,
-  type ClassroomCourseDetail,
-  type LessonProgressResult,
-} from '@/services/api/classroomApi';
+import type { LessonProgressResult } from '@/services/api/classroomApi';
 import { useTheme, radii, spacing, typography } from '@/theme';
 
 /** ส่ง heartbeat ทุกกี่มิลลิวินาทีระหว่างเล่น (ตามสัญญา 10 วิ) */
@@ -47,14 +63,93 @@ const AUTO_ADVANCE_KEY = 'classroom.autoAdvance';
 
 type LoadState =
   | { kind: 'loading' }
-  | { kind: 'ready'; course: ClassroomCourseDetail }
+  | { kind: 'ready'; course: LmsCourseDetail }
   | { kind: 'error'; message: string };
 
+type DispatchState =
+  | { kind: 'loading' }
+  | { kind: 'video'; courseId: number }
+  | { kind: 'article'; lesson: LmsLessonDetail }
+  | { kind: 'exercise'; lesson: LmsLessonDetail }
+  | { kind: 'error'; message: string };
+
+/** หน้าบทเรียน: ถามชนิดบทจาก server แล้วเปิดหน้าตามชนิด */
 export default function ClassroomLessonScreen() {
-  const { colors } = useTheme();
   const params = useLocalSearchParams<{ id?: string; courseId?: string }>();
   const lessonId = Number(params.id) || 0;
-  const courseId = Number(params.courseId) || 0;
+  const paramCourseId = Number(params.courseId) || 0;
+  const [state, setState] = useState<DispatchState>({ kind: 'loading' });
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const load = useCallback(async () => {
+    if (!lessonId) {
+      setState({ kind: 'error', message: 'ไม่พบบทเรียนนี้' });
+      return;
+    }
+    setState({ kind: 'loading' });
+    const res = await getLmsLesson(lessonId);
+    if (!mountedRef.current) return;
+    if (res.success) {
+      const courseId = res.data.course.id || paramCourseId;
+      if (res.data.type === 'article') setState({ kind: 'article', lesson: res.data });
+      else if (res.data.type === 'exercise') setState({ kind: 'exercise', lesson: res.data });
+      else setState({ kind: 'video', courseId });
+      return;
+    }
+    // server รุ่นเก่ายังไม่มีเส้นนี้ → บทเรียนมีแต่วิดีโอ ใช้หน้าเดิม
+    if (isMissingEndpoint(res) && paramCourseId) {
+      setState({ kind: 'video', courseId: paramCourseId });
+      return;
+    }
+    setState({ kind: 'error', message: res.message });
+  }, [lessonId, paramCourseId]);
+
+  useEffect(() => {
+    load().catch(() => {});
+  }, [load]);
+
+  switch (state.kind) {
+    case 'video':
+      return <VideoLessonScreen key={`v-${lessonId}`} lessonId={lessonId} courseId={state.courseId} />;
+    case 'article':
+      return <ArticleLesson key={`a-${lessonId}`} lesson={state.lesson} />;
+    case 'exercise':
+      return <ExerciseLesson key={`e-${lessonId}`} lesson={state.lesson} />;
+    case 'error':
+      return (
+        <Screen title="บทเรียน" scroll={false}>
+          <EmptyState
+            variant="error"
+            message={state.message}
+            actionLabel="ลองใหม่"
+            onAction={load}
+            secondaryActionLabel="กลับ"
+            onSecondaryAction={() => router.back()}
+          />
+        </Screen>
+      );
+    default:
+      return (
+        <Screen title="บทเรียน">
+          <View accessibilityLabel="กำลังโหลดบทเรียน">
+            <SkeletonCard lines={1} style={styles.skeletonVideo} />
+            <SkeletonCard lines={3} />
+          </View>
+        </Screen>
+      );
+  }
+}
+
+/** หน้าเล่นวิดีโอ (เดิม) — ใช้กับบทชนิดวิดีโอ และ server รุ่นเก่า */
+function VideoLessonScreen({ lessonId, courseId }: { lessonId: number; courseId: number }) {
+  const { colors } = useTheme();
 
   const [loadState, setLoadState] = useState<LoadState>({ kind: 'loading' });
   // ความคืบหน้าจาก server
@@ -71,6 +166,8 @@ export default function ClassroomLessonScreen() {
   // ไปบทถัดไปอัตโนมัติ
   const [autoAdvance, setAutoAdvance] = useState(true);
   const [advanceIn, setAdvanceIn] = useState<number | null>(null);
+  // รางวัลเมื่อดูจบ (XP / ตราใหม่) — server รุ่นเก่าไม่ส่ง = ไม่แสดง
+  const [reward, setReward] = useState<{ xp: number; badges: LmsBadge[]; courseCompleted: boolean } | null>(null);
 
   const playerRef = useRef<LessonPlayerHandle>(null);
   const mountedRef = useRef(true);
@@ -115,7 +212,8 @@ export default function ClassroomLessonScreen() {
       setLoadState({ kind: 'error', message: 'ไม่พบบทเรียนนี้' });
       return;
     }
-    const result = await getClassroomCourse(courseId);
+    // รายละเอียดชุดเต็ม (ตัวเดียวกับ getClassroomCourse เดิม + has_exam) — รูปคำตอบ server เดิมยังใช้ได้
+    const result = await getLmsCourse(courseId);
     if (!mountedRef.current) return;
     if (!result.success) {
       setLoadState({ kind: 'error', message: result.message });
@@ -167,7 +265,7 @@ export default function ClassroomLessonScreen() {
   const lessonDuration = lesson?.duration_seconds || videoDuration;
 
   // ---------- heartbeat ----------
-  const applyResult = useCallback((r: LessonProgressResult) => {
+  const applyResult = useCallback((r: LmsProgressResult) => {
     if (!mountedRef.current) return;
     setWatched((prev) => Math.max(prev, r.watched_seconds));
     if (r.completed && !completedRef.current) {
@@ -178,6 +276,13 @@ export default function ClassroomLessonScreen() {
       resultHaptic('success');
     }
     if (r.course_quiz_unlocked) setQuizUnlocked(true);
+    if (r.xp_awarded > 0 || r.badges.length > 0 || r.course_completed) {
+      setReward((prev) => ({
+        xp: (prev?.xp ?? 0) + r.xp_awarded,
+        badges: [...(prev?.badges ?? []), ...r.badges],
+        courseCompleted: (prev?.courseCompleted ?? false) || r.course_completed,
+      }));
+    }
   }, []);
 
   const sendBeat = useCallback(
@@ -191,7 +296,7 @@ export default function ClassroomLessonScreen() {
       inFlightRef.current = true;
       let out: LessonProgressResult | null = null;
       try {
-        const res = await postLessonProgress(lessonId, { position_seconds: posRef.current, playing });
+        const res = await postLmsLessonProgress(lessonId, { position_seconds: posRef.current, playing });
         // เน็ตหลุด/server ขัดข้อง = เงียบ รอบถัดไปส่งใหม่เอง
         if (res.success) {
           out = res.data;
@@ -480,6 +585,16 @@ export default function ClassroomLessonScreen() {
         )}
       </Card3D>
 
+      {!!reward && (
+        <RewardBanner
+          xp={reward.xp}
+          badges={reward.badges}
+          courseCompleted={reward.courseCompleted}
+          onOpenCertificates={() => router.push('/classroom/certificates' as never)}
+          style={styles.block}
+        />
+      )}
+
       {/* ---------- ไปต่อ ---------- */}
       {advanceIn !== null && nextLesson && (
         <Card3D padding={spacing.lg} style={styles.block} gradientBorder>
@@ -508,7 +623,7 @@ export default function ClassroomLessonScreen() {
               fullWidth
               onPress={goNext}
             />
-          ) : quizUnlocked ? (
+          ) : quizUnlocked && course?.has_exam !== false ? (
             <Button3D
               title="ดูครบแล้ว ทำแบบทดสอบ"
               icon="exam"

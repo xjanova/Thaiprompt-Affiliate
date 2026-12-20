@@ -7,15 +7,18 @@
  * - ผ่าน = การ์ดฉลองพร้อมตรา "ผ่านการอบรม" + "+N คะแนนความประพฤติ" · รีเฟรชโปรไฟล์ให้ตราขึ้นทุกจุด
  * - ไม่ผ่าน = เฉลยเฉพาะข้อที่ผิดพร้อมคำอธิบาย + นับถอยหลังทำใหม่
  * - ออกกลางคัน → ถามยืนยันก่อน (คำตอบที่เลือกไว้จะหาย)
+ *
+ * (2026-12-20) คำถาม 3 ชนิด: ข้อเดียว · ถูก/ผิด · หลายคำตอบ (ส่งเป็น array) · เฉลยข้อหลายคำตอบแสดงครบทุกตัว
+ * ผ่าน → XP / ตราใหม่ / ใบประกาศ (การ์ดรางวัล) · หลักสูตรทั่วไป (kind = general) ไม่มีตรา "ผ่านการอบรม" ใช้ใบประกาศแทน
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { Text } from '@/components/ui/Text';
-import { Button3D, Card3D, EmptyState, Icon, Pill, Screen, resultHaptic, selectionHaptic } from '@/components/ui';
+import { Button3D, Card3D, EmptyState, Icon, Pill, Screen, resultHaptic } from '@/components/ui';
 import { SkeletonCard } from '@/components/merchant/SkeletonBlock';
 import { TrainingSeal } from '@/components/badges/TrustSeals';
 import { TRAINING_ROLE_NAME } from '@/components/badges/trainingBadge';
@@ -23,36 +26,36 @@ import { ProgressBar } from '@/components/classroom/ClassroomKit';
 import { useCountdownMs } from '@/components/classroom/useCountdown';
 import { invalidateClassroomCourses } from '@/components/classroom/classroomCache';
 import {
-  answeredCount,
-  checkAnswers,
+  answeredQuestionCount,
+  buildAnswersPayload,
+  checkAllAnswered,
   formatCountdown,
-  isValidChoice,
+  isQuestionAnswered,
   missingAnswersMessage,
   pointsLabel,
+  toggleAnswer,
 } from '@/components/classroom/classroomLogic';
+import { cooldownFromFailure } from '@/services/api/classroomApi';
 import {
-  cooldownFromFailure,
-  getClassroomCourse,
-  startClassroomQuiz,
-  submitClassroomQuiz,
-  type ClassroomCourseDetail,
-  type QuizAnswers,
-  type QuizStart,
-  type QuizSubmitResult,
-} from '@/services/api/classroomApi';
+  getLmsCourse,
+  startLmsQuiz,
+  submitLmsQuiz,
+  type LmsAnswers,
+  type LmsCourseDetail,
+  type LmsQuizResult,
+  type LmsQuizStart,
+} from '@/components/classroom/lmsApi';
+import { ChoiceList, ResultReviewCard, RewardBanner } from '@/components/classroom/LmsKit';
 import { thaiMessageForCode } from '@/services/api/client';
 import { useAuthStore } from '@/stores/authStore';
 import { useTheme, radii, spacing, typography } from '@/theme';
-
-/** ตัวอักษรนำหน้าตัวเลือก */
-const CHOICE_MARKS = ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ'];
 
 type Phase =
   | { kind: 'loading' }
   | { kind: 'error'; message: string }
   | { kind: 'intro' }
-  | { kind: 'answering'; attempt: QuizStart }
-  | { kind: 'result'; attempt: QuizStart; answers: QuizAnswers; result: QuizSubmitResult }
+  | { kind: 'answering'; attempt: LmsQuizStart }
+  | { kind: 'result'; attempt: LmsQuizStart; answers: LmsAnswers; result: LmsQuizResult }
   | { kind: 'expired' };
 
 export default function ClassroomQuizScreen() {
@@ -61,14 +64,14 @@ export default function ClassroomQuizScreen() {
   const params = useLocalSearchParams<{ courseId?: string }>();
   const courseId = Number(params.courseId) || 0;
 
-  const [course, setCourse] = useState<ClassroomCourseDetail | null>(null);
+  const [course, setCourse] = useState<LmsCourseDetail | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
   const [retryAt, setRetryAt] = useState<string | null>(null);
   const [introError, setIntroError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   // ระหว่างตอบ
   const [index, setIndex] = useState(0);
-  const [answers, setAnswers] = useState<QuizAnswers>({});
+  const [answers, setAnswers] = useState<LmsAnswers>({});
   const [inlineError, setInlineError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -112,7 +115,8 @@ export default function ClassroomQuizScreen() {
       setPhase({ kind: 'error', message: 'ไม่พบหลักสูตรนี้' });
       return;
     }
-    const result = await getClassroomCourse(courseId);
+    // รายละเอียดชุดเต็ม (เหมือน getClassroomCourse เดิม + kind/has_exam)
+    const result = await getLmsCourse(courseId);
     if (!mountedRef.current) return;
     if (result.success) {
       setCourse(result.data);
@@ -138,7 +142,7 @@ export default function ClassroomQuizScreen() {
     setStarting(true);
     setIntroError(null);
     try {
-      const res = await startClassroomQuiz(courseId);
+      const res = await startLmsQuiz(courseId);
       if (!mountedRef.current) return;
       if (res.success) {
         if (res.data.questions.length === 0 || res.data.attempt_id <= 0) {
@@ -169,16 +173,15 @@ export default function ClassroomQuizScreen() {
   };
 
   // ---------- ตอบ ----------
-  const choose = (questionId: number, choice: number) => {
-    selectionHaptic();
-    setAnswers((prev) => ({ ...prev, [questionId]: choice }));
+  const choose = (question: LmsQuizStart['questions'][number], choice: number) => {
+    setAnswers((prev) => toggleAnswer(prev, question, choice));
     setInlineError(null);
   };
 
   const goNext = () => {
     if (phase.kind !== 'answering') return;
     const q = phase.attempt.questions[index];
-    if (!isValidChoice(q, answers[q.id])) {
+    if (!isQuestionAnswered(q, answers[q.id])) {
       setInlineError('เลือกคำตอบก่อนไปข้อถัดไปนะ');
       resultHaptic('warning');
       return;
@@ -192,13 +195,14 @@ export default function ClassroomQuizScreen() {
     setIndex((i) => Math.max(0, i - 1));
   };
 
-  const doSubmit = async (attempt: QuizStart) => {
+  const doSubmit = async (attempt: LmsQuizStart) => {
     if (submittingRef.current) return;
     submittingRef.current = true;
     setSubmitting(true);
     setInlineError(null);
     try {
-      const res = await submitClassroomQuiz(attempt.attempt_id, answers);
+      // ข้อหลายคำตอบส่งเป็น array · ข้อเดียว/ถูกผิดส่งเป็นตัวเลข (เหมือนเดิม)
+      const res = await submitLmsQuiz(attempt.attempt_id, buildAnswersPayload(attempt.questions, answers));
       if (!mountedRef.current) return;
       if (res.success) {
         inProgressRef.current = false;
@@ -239,7 +243,7 @@ export default function ClassroomQuizScreen() {
 
   const submit = () => {
     if (phase.kind !== 'answering' || submittingRef.current) return;
-    const check = checkAnswers(phase.attempt.questions, answers);
+    const check = checkAllAnswered(phase.attempt.questions, answers);
     if (!check.ok) {
       if (check.firstMissingIndex >= 0) setIndex(check.firstMissingIndex);
       setInlineError(missingAnswersMessage(check.missingNumbers));
@@ -258,7 +262,9 @@ export default function ClassroomQuizScreen() {
   // =====================================================
 
   const roleName = course?.role ? TRAINING_ROLE_NAME[course.role] : null;
-  const title = roleName ? `แบบทดสอบ${roleName}` : 'แบบทดสอบ';
+  const isGeneral = course?.kind === 'general';
+  const title = roleName && !isGeneral ? `แบบทดสอบ${roleName}` : 'แบบทดสอบ';
+  const openCertificates = () => router.push('/classroom/certificates' as never);
 
   if (phase.kind === 'loading') {
     return (
@@ -305,10 +311,11 @@ export default function ClassroomQuizScreen() {
     const wrong = result.results.filter((r) => !r.correct);
     const questionById = new Map(attempt.questions.map((q) => [q.id, q]));
     const passScore = result.pass_score || course?.pass_score || 0;
+    const certificate = result.certificate;
 
     return (
       <Screen title={title} subtitle="ผลแบบทดสอบ">
-        {result.passed ? (
+        {result.passed && !isGeneral ? (
           <Animated.View entering={FadeInDown.springify().damping(16)}>
             <LinearGradient colors={gradients.navy} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.celebrate}>
               <Animated.View entering={ZoomIn.delay(150).springify().damping(10)}>
@@ -328,6 +335,34 @@ export default function ClassroomQuizScreen() {
                   <Icon name="seal-check" size={18} color={colors.goldLight} weight="fill" />
                   <Text style={[typography.bodyStrong, { color: colors.onHeader }]}>ต่ออายุตราเรียบร้อย</Text>
                 </View>
+              )}
+            </LinearGradient>
+          </Animated.View>
+        ) : result.passed ? (
+          <Animated.View entering={FadeInDown.springify().damping(16)}>
+            <LinearGradient colors={gradients.navy} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.celebrate}>
+              <Animated.View
+                entering={ZoomIn.delay(150).springify().damping(10)}
+                style={[styles.certBadge, { backgroundColor: colors.headerGlass, borderColor: colors.gold }]}
+              >
+                <Icon name="certificate" size={56} color={colors.goldLight} />
+              </Animated.View>
+              <Text style={[typography.serif, styles.centerText, styles.gapTop, { color: colors.goldLight }]}>ยินดีด้วย สอบผ่านแล้ว</Text>
+              <Text style={[typography.bodySm, styles.centerText, { color: colors.onHeaderMuted }]}>
+                ตอบถูก {result.score} จาก {result.total} ข้อ
+                {certificate ? ' · ได้รับใบประกาศนียบัตรแล้ว' : ''}
+              </Text>
+              {!!certificate?.verify_url && (
+                <Button3D
+                  title="เปิดใบประกาศ"
+                  icon="arrow-square-out"
+                  size="sm"
+                  variant="primary"
+                  onPress={() => {
+                    if (certificate.verify_url) Linking.openURL(certificate.verify_url).catch(() => {});
+                  }}
+                  style={styles.gapTop}
+                />
               )}
             </LinearGradient>
           </Animated.View>
@@ -366,39 +401,39 @@ export default function ClassroomQuizScreen() {
           </Card3D>
         )}
 
+        {/* XP / ตราใหม่ / ใบประกาศ (server รุ่นเก่าไม่ส่ง = ไม่แสดง) */}
+        {result.passed && (
+          <RewardBanner
+            xp={result.xp_awarded}
+            badges={result.badges}
+            courseCompleted={result.course_completed}
+            hasCertificate={!!certificate}
+            onOpenCertificates={openCertificates}
+            style={styles.block}
+          />
+        )}
+
         {/* เฉลยข้อที่ผิด */}
         {wrong.length > 0 && (
           <>
             <Text style={[typography.h2, styles.sectionTitle, { color: colors.textStrong }]}>เฉลยข้อที่ตอบผิด ({wrong.length} ข้อ)</Text>
-            {wrong.map((r) => {
+            {wrong.map((r, wi) => {
               const q = questionById.get(r.question_id);
               const qNo = attempt.questions.findIndex((x) => x.id === r.question_id) + 1;
+              // server รุ่นเก่าไม่ส่งคำตอบที่เลือกกลับมา → ใช้คำตอบในเครื่อง
               const mine = phase.answers[r.question_id];
+              const item =
+                r.chosen_indexes.length > 0 || mine === undefined
+                  ? r
+                  : { ...r, chosen_indexes: (Array.isArray(mine) ? mine : [mine]).slice().sort((a, b) => a - b) };
               return (
-                <Card3D key={r.question_id} padding={spacing.lg} style={styles.reviewCard}>
-                  <Text style={[typography.micro, { color: colors.textFaint }]}>ข้อ {qNo > 0 ? qNo : '-'}</Text>
-                  <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>{q?.question ?? 'คำถาม'}</Text>
-                  {q && isValidChoice(q, mine) && (
-                    <View style={styles.reviewLine}>
-                      <Icon name="x-circle" size={16} color={colors.danger} weight="fill" />
-                      <Text style={[typography.bodySm, styles.flex, { color: colors.danger }]}>คำตอบของคุณ: {q.choices[mine]}</Text>
-                    </View>
-                  )}
-                  {q && r.correct_index !== null && r.correct_index < q.choices.length && (
-                    <View style={styles.reviewLine}>
-                      <Icon name="check-circle" size={16} color={colors.success} weight="fill" />
-                      <Text style={[typography.bodySm, styles.flex, { color: colors.success }]}>
-                        คำตอบที่ถูก: {q.choices[r.correct_index]}
-                      </Text>
-                    </View>
-                  )}
-                  {!!r.explanation && (
-                    <View style={[styles.explain, { backgroundColor: colors.inset }]}>
-                      <Icon name="info" size={15} color={colors.info} />
-                      <Text style={[typography.caption, styles.flex, { color: colors.text }]}>{r.explanation}</Text>
-                    </View>
-                  )}
-                </Card3D>
+                <ResultReviewCard
+                  key={r.question_id}
+                  number={qNo > 0 ? qNo : wi + 1}
+                  item={q && !item.question ? { ...item, type: q.type } : item}
+                  fallbackQuestion={q?.question}
+                  fallbackChoices={q?.choices}
+                />
               );
             })}
           </>
@@ -427,10 +462,16 @@ export default function ClassroomQuizScreen() {
         <LinearGradient colors={gradients.navy} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.introHero}>
           {/* ยังล็อก = ตราจาง (ยังไม่ถึงขั้นสอบ) */}
           <View style={!unlocked ? styles.dimmed : undefined}>
-            <TrainingSeal size={64} />
+            {isGeneral ? (
+              <View style={[styles.certBadgeSm, { backgroundColor: colors.headerGlass, borderColor: colors.gold }]}>
+                <Icon name="certificate" size={34} color={colors.goldLight} />
+              </View>
+            ) : (
+              <TrainingSeal size={64} />
+            )}
           </View>
           <Text style={[typography.serifSm, styles.centerText, styles.gapTop, { color: colors.onHeader }]}>
-            ทำแบบทดสอบให้ผ่าน รับตรา "ผ่านการอบรม"
+            {isGeneral ? 'แบบทดสอบท้ายหลักสูตร ทำให้ผ่านเพื่อจบหลักสูตร' : 'ทำแบบทดสอบให้ผ่าน รับตรา "ผ่านการอบรม"'}
           </Text>
           {!!points && (
             <View style={[styles.pointsTag, { backgroundColor: colors.headerGlass, borderColor: colors.headerGlassBorder }]}>
@@ -443,7 +484,7 @@ export default function ClassroomQuizScreen() {
         <Card3D padding={spacing.lg} style={styles.block}>
           {[
             { icon: 'exam' as const, text: `มีทั้งหมด ${course?.question_count ?? 0} ข้อ ตอบถูก ${course?.pass_score ?? 0} ข้อขึ้นไปถือว่าผ่าน` },
-            { icon: 'hand-tap' as const, text: 'ตอบทีละข้อ ต้องเลือกคำตอบก่อนไปข้อถัดไป ย้อนกลับไปแก้ได้ก่อนส่ง' },
+            { icon: 'hand-tap' as const, text: 'ตอบทีละข้อ ต้องเลือกคำตอบก่อนไปข้อถัดไป ย้อนกลับไปแก้ได้ก่อนส่ง · บางข้อเลือกได้หลายคำตอบ' },
             { icon: 'timer' as const, text: 'ถ้ายังไม่ผ่าน รอสักครู่แล้วทำใหม่ได้ ไม่จำกัดจำนวนครั้ง' },
           ].map((row) => (
             <View key={row.icon} style={styles.ruleRow}>
@@ -458,7 +499,9 @@ export default function ClassroomQuizScreen() {
         {!unlocked && (
           <View style={[styles.notice, { backgroundColor: colors.warningSoft }]}>
             <Icon name="lock" size={16} color={colors.warning} weight="fill" />
-            <Text style={[typography.bodySm, styles.flex, { color: colors.text }]}>{thaiMessageForCode('QUIZ_LOCKED')}</Text>
+            <Text style={[typography.bodySm, styles.flex, { color: colors.text }]}>
+              {isGeneral ? 'เรียนให้ครบทุกบทก่อน แล้วค่อยทำแบบทดสอบนะ' : thaiMessageForCode('QUIZ_LOCKED')}
+            </Text>
           </View>
         )}
         {cooling && (
@@ -497,7 +540,7 @@ export default function ClassroomQuizScreen() {
   const questions = phase.attempt.questions;
   const q = questions[Math.min(index, questions.length - 1)];
   const isLast = index >= questions.length - 1;
-  const answered = answeredCount(questions, answers);
+  const answered = answeredQuestionCount(questions, answers);
   const progressPct = (answered / questions.length) * 100;
 
   return (
@@ -520,7 +563,7 @@ export default function ClassroomQuizScreen() {
       {/* จุดบอกข้อ (แตะเพื่อกระโดดไปข้อนั้น) */}
       <View style={styles.dots}>
         {questions.map((item, i) => {
-          const done = isValidChoice(item, answers[item.id]);
+          const done = isQuestionAnswered(item, answers[item.id]);
           const current = i === index;
           return (
             <Pressable
@@ -550,40 +593,7 @@ export default function ClassroomQuizScreen() {
         <Card3D padding={spacing.lg} style={styles.block}>
           <Text style={[typography.overline, { color: colors.goldDeep }]}>ข้อ {index + 1}</Text>
           <Text style={[typography.h3, styles.question, { color: colors.textStrong }]}>{q.question}</Text>
-          <View accessibilityRole="radiogroup">
-            {q.choices.map((choice, ci) => {
-              const selected = answers[q.id] === ci;
-              return (
-                <Pressable
-                  key={ci}
-                  onPress={() => choose(q.id, ci)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: selected }}
-                  accessibilityLabel={`${CHOICE_MARKS[ci] ?? ci + 1}. ${choice}`}
-                  style={({ pressed }) => [
-                    styles.choice,
-                    {
-                      backgroundColor: selected ? colors.goldSoft : pressed ? colors.inset : colors.card,
-                      borderColor: selected ? colors.gold : colors.border,
-                    },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.choiceMark,
-                      { backgroundColor: selected ? colors.navyFill : colors.inset, borderColor: selected ? colors.gold : colors.border },
-                    ]}
-                  >
-                    <Text style={[styles.choiceMarkText, { color: selected ? colors.goldLight : colors.textMuted }]}>
-                      {CHOICE_MARKS[ci] ?? ci + 1}
-                    </Text>
-                  </View>
-                  <Text style={[typography.body, styles.flex, { color: colors.textStrong }]}>{choice}</Text>
-                  {selected && <Icon name="check-circle" size={20} color={colors.goldDeep} weight="fill" />}
-                </Pressable>
-              );
-            })}
-          </View>
+          <ChoiceList question={q} value={answers[q.id]} onPick={(ci) => choose(q, ci)} disabled={submitting} />
           {!!inlineError && (
             <View style={[styles.inlineError, { backgroundColor: colors.dangerSoft }]} accessibilityLiveRegion="assertive">
               <Icon name="warning-circle" size={16} color={colors.danger} weight="fill" />
@@ -702,30 +712,6 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
     marginBottom: spacing.md,
   },
-  choice: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    minHeight: 54,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 2,
-    borderRadius: radii.md,
-    borderWidth: 1.5,
-    marginTop: spacing.sm,
-  },
-  choiceMark: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  choiceMarkText: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: '700',
-  },
   inlineError: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -738,6 +724,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.md,
     marginTop: spacing.lg,
+  },
+  certBadge: {
+    width: 104,
+    height: 104,
+    borderRadius: 52,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  certBadgeSm: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   celebrate: {
     alignItems: 'center',
@@ -764,22 +766,5 @@ const styles = StyleSheet.create({
   sectionTitle: {
     marginTop: spacing.xxl,
     marginBottom: spacing.sm,
-  },
-  reviewCard: {
-    marginTop: spacing.md,
-  },
-  reviewLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  explain: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-    marginTop: spacing.md,
-    padding: spacing.sm + 2,
-    borderRadius: radii.md,
   },
 });

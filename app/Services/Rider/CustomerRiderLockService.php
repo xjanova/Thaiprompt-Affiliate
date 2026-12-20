@@ -373,6 +373,13 @@ class CustomerRiderLockService
      */
     public function markJobLock(RiderJob $job, string $status): void
     {
+        // ลำดับล็อกทั้งระบบ = ออเดอร์ → งาน (RiderLockOrderTest) · ผู้เรียกอาจถือล็อกแถวงานอยู่ใน transaction
+        //   → เขียนแถวออเดอร์ + แจ้งลูกค้าหลัง commit (ไม่มี transaction = ทำทันที) กัน deadlock กับการยกเลิกออเดอร์
+        DB::afterCommit(fn () => $this->writeJobLock($job, $status));
+    }
+
+    private function writeJobLock(RiderJob $job, string $status): void
+    {
         try {
             $source = $job->deliverableSource();
             if (! ($source instanceof Order || $source instanceof FreshMarketOrder) || (int) $source->preferred_rider_id <= 0) {

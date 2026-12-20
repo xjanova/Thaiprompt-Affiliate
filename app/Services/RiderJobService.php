@@ -854,7 +854,8 @@ class RiderJobService
                 $rider,
                 $fresh,
                 'ออเดอร์ถูกยกเลิก กรุณานำของคืนร้าน',
-                "ออเดอร์ของงาน #{$fresh->job_number} ถูกยกเลิกระหว่างจัดส่ง กรุณานำสินค้าคืนร้านค้า ทีมงานจะติดต่อเรื่องค่าวิ่ง",
+                "ออเดอร์ของงาน #{$fresh->job_number} ถูกยกเลิกระหว่างจัดส่ง กรุณานำสินค้าคืนร้านค้า "
+                    .(RiderEarningService::failedHalfFeeNotice($fresh) ?? 'ทีมงานจะติดต่อเรื่องค่าวิ่ง'),
                 'order_cancelled'
             );
 
@@ -914,6 +915,7 @@ class RiderJobService
         $oldRiderId = null;
 
         $fresh = DB::transaction(function () use ($job, $newRider, $admin, &$oldRiderId) {
+            $job->lockSourceForUpdate(); // ออเดอร์ก่อนงาน (callSourceHook ด้านล่างแตะออเดอร์) กัน deadlock กับการยกเลิก
             $locked = $this->lockJob($job);
 
             if ($locked->isTerminal() || in_array($locked->status, ['delivered', RiderJob::STATUS_AWAITING_RELEASE], true)) {
@@ -1100,6 +1102,10 @@ class RiderJobService
         ?callable $afterSave = null,
     ): array {
         return DB::transaction(function () use ($job, $to, $actor, $mutate, $alreadyDone, $notifySource, $afterSave) {
+            // hook ของออเดอร์จะล็อกออเดอร์ต่อ → ล็อกออเดอร์ก่อนงาน (ลำดับเดียวกับยกเลิกออเดอร์/กดรับงาน) กัน deadlock
+            if ($notifySource) {
+                $job->lockSourceForUpdate();
+            }
             $locked = $this->lockJob($job);
 
             if ($alreadyDone && $alreadyDone($locked)) {

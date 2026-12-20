@@ -58,7 +58,7 @@ import {
   toNumber,
 } from '@/components/shop';
 import { OrderChatPanel } from '@/components/shop/OrderChatPanel';
-import { IconTile, RiderBoostSheet, type RiderBoostChoice } from '@/components/merchant';
+import { IconTile, NoticeBanner, RiderBoostSheet, type RiderBoostChoice } from '@/components/merchant';
 import { QrScannerSheet } from '@/components/handover/QrScannerSheet';
 import { looksLikePickupQr, normalizeSellerPickup, pickupLockMinutesLeft } from '@/utils/storePickup';
 import { RiderPickupQrCard } from '@/components/merchant/RiderPickupQrCard';
@@ -257,7 +257,10 @@ export default function MerchantOrderDetailScreen() {
     }
     if (!res.success) {
       resultHaptic('error');
-      if (res.code === 'ACTION_NOT_ALLOWED') {
+      if (res.code === 'ACTION_NOT_ALLOWED' && res.data?.rider_code) {
+        // ระบบไรเดอร์ปฏิเสธ (เช่น นอกพื้นที่ / พิกัดไม่ถูกต้อง / COD เกินวงเงิน) — สถานะออเดอร์ไม่ได้เปลี่ยน
+        Alert.alert('เรียกไรเดอร์ไม่สำเร็จ', res.message);
+      } else if (res.code === 'ACTION_NOT_ALLOWED') {
         Alert.alert('ทำรายการนี้ไม่ได้แล้ว', `${res.message}\nสถานะออเดอร์อาจเปลี่ยนไป กำลังโหลดใหม่ให้`);
         load('silent');
       } else {
@@ -657,6 +660,21 @@ export default function MerchantOrderDetailScreen() {
               />
             )}
           </View>
+        </Card3D>
+      )}
+      {/* ปุ่มเรียกไรเดอร์ถูกซ่อนเพราะตั้งค่าร้านไม่พร้อม → บอกเหตุผล + ทางไปแก้ */}
+      {!!detail.rider_request_blocked_reason && isOpen && (
+        <Card3D padding={spacing.md} style={styles.block}>
+          <NoticeBanner tone="warning" text={detail.rider_request_blocked_reason} />
+          <Button3D
+            title="ไปตั้งค่าร้าน"
+            icon="gear-six"
+            variant="secondary"
+            size="md"
+            fullWidth
+            style={{ marginTop: spacing.sm }}
+            onPress={() => router.push('/merchant/store-settings' as never)}
+          />
         </Card3D>
       )}
       {allowed.size === 0 && isOpen && (

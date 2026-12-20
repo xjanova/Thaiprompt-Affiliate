@@ -197,6 +197,8 @@ export interface SellerOrderDetail {
   /** รับที่ร้าน (ค่าดิบ — ใช้ normalizeSellerPickup ก่อน · ไม่มีรหัสลูกค้า) · null/ไม่มี = ไม่ใช่รับที่ร้าน */
   pickup?: unknown;
   allowed_actions: SellerOrderAction[];
+  /** ปุ่มเรียกไรเดอร์ถูกซ่อนเพราะตั้งค่าร้านไม่พร้อม (ปิดส่งด้วยไรเดอร์/ยังไม่ปักหมุด/ร้านถูกระงับ) · null/ไม่มี = ไม่ติด */
+  rider_request_blocked_reason?: string | null;
   /** ขนาดของ + โบนัสไรเดอร์ (2026-12-16) — null = ไม่ได้ส่งด้วยไรเดอร์ · server รุ่นเก่าไม่ส่งมา */
   rider_boost?: RiderBoostOptions | null;
   /** 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์คนโปรด (ค่าดิบ — normalizeCustomerLock) · null = ไม่ได้ล็อก / server เก่า */

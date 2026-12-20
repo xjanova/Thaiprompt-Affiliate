@@ -97,6 +97,7 @@ describe('parseTrainingBadges + pickProfileBadge + certifiedRoles', () => {
       buyer: null,
     });
     expect(badges?.buyer).toBeNull();
+    expect(badges?.partner).toBeNull();
     expect(pickProfileBadge(badges)?.role).toBe('rider');
     expect(certifiedRoles(badges)).toEqual(['rider']);
   });
@@ -117,5 +118,15 @@ describe('trainingBadgeA11yLabel', () => {
   it('ต่อท้าย "ต้องอบรมเพิ่ม" เมื่อหมดอายุ', () => {
     expect(trainingBadgeA11yLabel({ label: 'ผ่านการอบรม', needs_refresh: false })).toBe('ผ่านการอบรม');
     expect(trainingBadgeA11yLabel({ label: 'ผ่านการอบรม', needs_refresh: true })).toBe('ผ่านการอบรม · ต้องอบรมเพิ่ม');
+  });
+});
+
+describe('พาร์ทเนอร์ (2026-12-20)', () => {
+  it('อ่านตราพาร์ทเนอร์จาก server ได้ และรู้จักคำพ้อง affiliate', () => {
+    expect(parseTrainingRole('partner')).toBe('partner');
+    expect(parseTrainingRole('affiliate')).toBe('partner');
+    const badges = parseTrainingBadges({ partner: { certified: true } });
+    expect(badges?.partner?.label).toBe(TRAINING_BADGE_LABEL.partner);
+    expect(certifiedRoles(badges)).toEqual(['partner']);
   });
 });

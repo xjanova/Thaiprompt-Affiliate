@@ -41,6 +41,48 @@ Route::prefix('classroom')->name('api.v1.classroom.')->controller(ClassroomApiCo
         ->middleware('throttle:60,1,api-classroom-read')
         ->name('guides.show');
 
+    // 📚 (2026-12-20) หลักสูตรครบชุด: แคตตาล็อก / ลงทะเบียน / บทความ / แบบฝึกหัด / ตรา / ใบประกาศ
+    Route::get('/catalog', 'catalog')
+        ->middleware('throttle:60,1,api-classroom-read')
+        ->name('catalog');
+
+    Route::get('/my', 'my')
+        ->middleware('throttle:60,1,api-classroom-read')
+        ->name('my');
+
+    Route::post('/courses/{id}/enroll', 'enroll')
+        ->whereNumber('id')
+        ->middleware('throttle:20,1,api-classroom-enroll')
+        ->name('courses.enroll');
+
+    Route::get('/lessons/{id}', 'lesson')
+        ->whereNumber('id')
+        ->middleware('throttle:60,1,api-classroom-read')
+        ->name('lessons.show');
+
+    Route::post('/lessons/{id}/complete', 'completeLesson')
+        ->whereNumber('id')
+        ->middleware('throttle:20,1,api-classroom-complete')
+        ->name('lessons.complete');
+
+    Route::post('/lessons/{id}/exercise', 'exercise')
+        ->whereNumber('id')
+        ->middleware('throttle:20,1,api-classroom-exercise')
+        ->name('lessons.exercise');
+
+    Route::get('/achievements', 'achievements')
+        ->middleware('throttle:60,1,api-classroom-read')
+        ->name('achievements');
+
+    Route::get('/certificates', 'certificates')
+        ->middleware('throttle:60,1,api-classroom-read')
+        ->name('certificates.index');
+
+    Route::get('/certificates/{code}', 'certificate')
+        ->where('code', '[A-Za-z0-9-]{4,20}')
+        ->middleware('throttle:60,1,api-classroom-read')
+        ->name('certificates.show');
+
     Route::post('/attempts/{id}/submit', 'submit')
         ->whereNumber('id')
         ->middleware('throttle:10,1,api-classroom-quiz-submit')

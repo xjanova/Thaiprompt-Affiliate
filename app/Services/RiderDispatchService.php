@@ -354,7 +354,13 @@ class RiderDispatchService
             $job->refresh();
         }
 
-        $mode = $job->dispatch_type === 'cascade' ? 'cascade' : $this->config->dispatchMode();
+        // ร้านเลือก "ทุกคนที่ว่างใกล้ร้าน" (หรือไรเดอร์ที่ร้านเลือกไม่ว่าง/หมดสิทธิ์) → แจ้งทุกคนพร้อมกัน
+        //   แม้แอดมินตั้งโหมดเสนอทีละคน (cascade) — ตามที่หน้าเลือกไรเดอร์บอกร้านไว้
+        $mode = match (true) {
+            $job->dispatch_type === 'cascade' => 'cascade',
+            $job->preferred_by_role === 'store' => 'broadcast',
+            default => $this->config->dispatchMode(),
+        };
 
         if ($mode === 'cascade') {
             return $this->cascadeOffer($job) ? 1 : 0;
@@ -1138,7 +1144,8 @@ class RiderDispatchService
 
         try {
             if ($pick === 'nearby') {
-                $job->forceFill(['dispatch_type' => 'broadcast'])->save();
+                // preferred_by_role = store โดยไม่มี preferred_rider_id = ร้านสั่ง "แจ้งทุกคนใกล้ร้าน" (dispatch() ใช้ broadcast เสมอ)
+                $job->forceFill(['dispatch_type' => 'broadcast', 'preferred_by_role' => 'store'])->save();
 
                 return;
             }
@@ -1148,7 +1155,7 @@ class RiderDispatchService
 
             if (! $rider) {
                 Log::info('RiderDispatch: store pick skipped (rider not available), broadcasting', ['job_id' => $job->id, 'rider_id' => $riderId]);
-                $job->forceFill(['dispatch_type' => 'broadcast'])->save();
+                $job->forceFill(['dispatch_type' => 'broadcast', 'preferred_by_role' => 'store'])->save();
 
                 return;
             }
@@ -1270,7 +1277,8 @@ class RiderDispatchService
             unset($attempt);
 
             $locked->forceFill([
-                'dispatch_type' => $this->config->dispatchMode(),
+                // ร้านเลือกไรเดอร์แล้วไม่รับ/หมดเวลา → แจ้งทุกคนใกล้ร้านต่อทันที (ตามที่หน้าเลือกไรเดอร์บอกร้าน) แม้ระบบตั้งโหมดทีละคน
+                'dispatch_type' => $locked->preferred_by_role === 'store' ? 'broadcast' : $this->config->dispatchMode(),
                 // ปิดสิทธิ์ทันที (เก็บ preferred_rider_id ไว้เป็นประวัติว่าผู้ซื้อเคยล็อก)
                 'preferred_until' => $locked->preferred_until !== null && $locked->preferred_until->isFuture() ? now() : $locked->preferred_until,
                 'current_offer_rider_id' => null,
