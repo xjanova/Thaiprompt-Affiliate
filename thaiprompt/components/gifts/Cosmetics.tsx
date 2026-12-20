@@ -175,8 +175,9 @@ export const DecoratedName: React.FC<DecoratedNameProps> = ({
   }
 
   if (!nameColor && badges.length === 0) {
+    // ไม่มีของแต่ง = Text เดิม · ใช้ containerStyle ด้วย (flex/flexShrink) ให้เลย์เอาต์เหมือนตอนมีของแต่ง
     return (
-      <Text numberOfLines={numberOfLines} style={style}>
+      <Text numberOfLines={numberOfLines} style={[containerStyle as StyleProp<TextStyle>, style]}>
         {name}
       </Text>
     );

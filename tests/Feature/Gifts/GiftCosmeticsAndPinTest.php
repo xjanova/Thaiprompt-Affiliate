@@ -338,6 +338,16 @@ class GiftCosmeticsAndPinTest extends TestCase
         $hostComment = collect($res->json('data.comments'))->firstWhere('user_id', $seller->id);
         $this->assertSame('bd_crown', $hostComment['cosmetics']['badges'][0]['code']);
 
+        // บรรทัดของขวัญบอกว่าเป็นของแต่ง (หน้าดูเขียน "มอบ" ไม่ใช่ "ส่ง xN")
+        $giftLine = collect($res->json('data.comments'))->first(fn ($c) => ! empty($c['gift']));
+        $this->assertSame('badge', $giftLine['gift']['cosmetic_kind']);
+
+        // แอป: หน้าไลฟ์ได้ของแต่งของผู้ไลฟ์ (หัวห้อง)
+        Sanctum::actingAs($viewer);
+        $this->getJson('/api/v1/live/'.$live->id)->assertOk()
+            ->assertJsonPath('data.host.user_id', $seller->id)
+            ->assertJsonPath('data.host.cosmetics.badges.0.code', 'bd_crown');
+
         $this->actingAs($viewer)->get(route('live.show', $live->id))->assertOk()->assertSee('tp-cos-badge', false);
     }
 
@@ -388,6 +398,36 @@ class GiftCosmeticsAndPinTest extends TestCase
         $this->postJson('/api/v1/gifts/send', $sticker(['pin' => '482916']))->assertStatus(403)->assertJsonPath('code', 'WALLET_LOCKED');
         $this->assertSame(1, GiftSend::count());
         $this->assertSame(8.00, $this->walletBalance($riderUser)); // ได้แค่ครั้งที่ PIN ถูก (หัวใจ ฿10 หัก 20%)
+    }
+
+    /**
+     * กันกับดัก "self-test ≠ ความพยายามจริง": แค่ถาม PIN (ไม่ได้ใส่) ไม่นับเป็นกรอกผิด
+     * และ PIN ผิดไม่กินโควตาความถี่การส่ง — คนที่พิมพ์ผิดแล้วใส่ถูกยังส่งได้ทันที
+     */
+    public function test_pin_prompts_do_not_count_as_wrong_attempts_or_send_quota(): void
+    {
+        app(GiftSettings::class)->set('gifts.pin_required', true);
+        app(GiftSettings::class)->set('gifts.rate_per_minute', 2);
+        $buyer = $this->makeBuyer(500);
+        [, $job] = $this->riderJobFor($buyer);
+        $wallet = app(WalletService::class)->getOrCreateWallet($buyer);
+        $wallet->setPIN('482916');
+
+        for ($i = 0; $i < 3; $i++) {
+            $this->expectGiftError('PIN_REQUIRED', fn () => $this->gifts()->send($buyer, $this->cosmeticPayload($job, 'heart')));
+        }
+        $this->assertSame(0, (int) $wallet->fresh()->failed_attempts);
+
+        for ($i = 0; $i < 2; $i++) {
+            $this->expectGiftError('INVALID_PIN', fn () => $this->gifts()->send($buyer, $this->cosmeticPayload($job, 'heart', ['pin' => '000000'])));
+        }
+        $this->assertSame(2, (int) $wallet->fresh()->failed_attempts);
+
+        // โควตา 2 ครั้ง/นาที ยังเต็ม — PIN ถูก 2 ครั้งผ่านทั้งคู่ + ตัวนับกรอกผิดกลับเป็น 0
+        $this->gifts()->send($buyer, $this->cosmeticPayload($job, 'heart', ['pin' => '482916']));
+        $this->gifts()->send($buyer, $this->cosmeticPayload($job, 'heart', ['pin' => '482916']));
+        $this->assertSame(2, GiftSend::count());
+        $this->assertSame(0, (int) $wallet->fresh()->failed_attempts);
     }
 
     public function test_pin_threshold_lets_small_gifts_through(): void
