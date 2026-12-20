@@ -58,6 +58,7 @@ import { parseTrainingBadge } from '@/components/badges/trainingBadge';
 import { DecoratedName } from '@/components/gifts';
 import { normalizeUserCosmetics } from '@/services/api/giftsApi';
 import { ThemeOverrideProvider, useTheme, shadowStyle, spacing, typography } from '@/theme';
+import { TourTarget } from '@/components/eve/tour/EveTour';
 
 const PER_PAGE = 20;
 
@@ -257,32 +258,42 @@ export default function StoreDetailScreen() {
       case 'slider':
         return <StorefrontSlides key={key} slides={storefront.slides} />;
       case 'coupons':
-        return <StorefrontCoupons key={key} coupons={storefront.coupons} iconUrl={storefront.section_icons?.coupons} />;
+        return (
+          <TourTarget key={key} id="order.store.coupons">
+            <StorefrontCoupons coupons={storefront.coupons} iconUrl={storefront.section_icons?.coupons} />
+          </TourTarget>
+        );
       case 'categories':
         return (
-          <StorefrontCategories
-            key={key}
-            title={storefront.categories_title}
-            categories={storefront.categories}
-            selected={categoryId}
-            onSelect={setCategoryId}
-            iconUrl={storefront.section_icons?.categories}
-            allIconUrl={storefront.categories_all_icon}
-          />
+          <TourTarget key={key} id="order.store.categories">
+            <StorefrontCategories
+              title={storefront.categories_title}
+              categories={storefront.categories}
+              selected={categoryId}
+              onSelect={setCategoryId}
+              iconUrl={storefront.section_icons?.categories}
+              allIconUrl={storefront.categories_all_icon}
+            />
+          </TourTarget>
         );
       case 'featured_products':
         return (
-          <StorefrontFeatured
-            key={key}
-            title={storefront.featured_title}
-            products={storefront.featured}
-            iconUrl={storefront.section_icons?.featured}
-          />
+          <TourTarget key={key} id="order.store.featured">
+            <StorefrontFeatured
+              title={storefront.featured_title}
+              products={storefront.featured}
+              iconUrl={storefront.section_icons?.featured}
+            />
+          </TourTarget>
         );
       case 'promotion':
         return <StorefrontPromotion key={key} promotion={storefront.promotion} />;
       case 'reviews':
-        return <StorefrontReviews key={key} reviews={storefront.reviews} iconUrl={storefront.section_icons?.reviews} />;
+        return (
+          <TourTarget key={key} id="order.store.reviews">
+            <StorefrontReviews reviews={storefront.reviews} iconUrl={storefront.section_icons?.reviews} />
+          </TourTarget>
+        );
       default:
         return null;
     }
@@ -295,6 +306,7 @@ export default function StoreDetailScreen() {
   const header = (
     <View>
       {/* หัวร้าน */}
+      <TourTarget id="order.store.header">
       <Card3D padding={0} radius={HERO_RADIUS} gradientBorder shadow="lg" style={styles.hero}>
         <View style={styles.bannerBox}>
           {storefront?.header?.cover || store?.banner ? (
@@ -399,6 +411,7 @@ export default function StoreDetailScreen() {
           )}
 
           {!!storefront && (!storefront.is_owner || !!storefront.contact) && (
+            <TourTarget id="order.store.actions">
             <View style={styles.actions}>
               {!storefront.is_owner && (
               <Button3D
@@ -423,6 +436,7 @@ export default function StoreDetailScreen() {
                 />
               )}
             </View>
+            </TourTarget>
           )}
           {!!followError && (
             <Text accessibilityRole="alert" style={[typography.caption, styles.followError, { color: colors.danger }]}>
@@ -455,20 +469,23 @@ export default function StoreDetailScreen() {
           )}
         </View>
       </Card3D>
+      </TourTarget>
 
       {/* ส่วนที่ร้านจัดไว้ก่อน "สินค้าทั้งหมด" */}
       {sectionsBefore.map(renderSection)}
 
       {/* ค้นหาในร้าน */}
-      <SearchField
-        value={searchInput}
-        onChangeText={setSearchInput}
-        placeholder="ค้นหาสินค้าในร้านนี้"
-        returnKeyType="search"
-        onSubmitEditing={() => setSearch(searchInput.trim())}
-        accessibilityLabel="ค้นหาสินค้าในร้าน"
-        maxLength={100}
-      />
+      <TourTarget id="order.store.filter">
+        <SearchField
+          value={searchInput}
+          onChangeText={setSearchInput}
+          placeholder="ค้นหาสินค้าในร้านนี้"
+          returnKeyType="search"
+          onSubmitEditing={() => setSearch(searchInput.trim())}
+          accessibilityLabel="ค้นหาสินค้าในร้าน"
+          maxLength={100}
+        />
+      </TourTarget>
 
       <SectionHeader
         title={search ? `ผลการค้นหา "${search}"` : activeCategory ? `หมวด ${activeCategory.name}` : 'สินค้าในร้าน'}
@@ -478,6 +495,7 @@ export default function StoreDetailScreen() {
       />
 
       {/* เรียงลำดับ */}
+      <TourTarget id="order.store.sort">
       <View style={styles.sortRow}>
         <View style={[styles.sortIcon, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Icon name="sliders-horizontal" size={16} color={colors.goldDeep} weight="bold" />
@@ -488,6 +506,7 @@ export default function StoreDetailScreen() {
           ))}
         </ScrollView>
       </View>
+      </TourTarget>
     </View>
   );
 
@@ -499,7 +518,15 @@ export default function StoreDetailScreen() {
         keyExtractor={(item) => String(item.id)}
         numColumns={2}
         columnWrapperStyle={styles.column}
-        renderItem={({ item }) => <ProductCard product={item} width={cardWidth} />}
+        renderItem={({ item, index }) =>
+          index === 0 ? (
+            <TourTarget id="order.store.grid">
+              <ProductCard product={item} width={cardWidth} />
+            </TourTarget>
+          ) : (
+            <ProductCard product={item} width={cardWidth} />
+          )
+        }
         ListHeaderComponent={header}
         ListEmptyComponent={
           loading ? (
@@ -507,12 +534,14 @@ export default function StoreDetailScreen() {
           ) : productsError ? (
             <EmptyState compact variant="error" message={productsError} onAction={() => loadProducts('initial', 1)} />
           ) : (
-            <EmptyState
-              compact
-              art="bag"
-              title={search ? 'ไม่พบสินค้าที่ค้นหา' : activeCategory ? 'หมวดนี้ยังไม่มีสินค้า' : 'ร้านนี้ยังไม่มีสินค้า'}
-              message={search ? 'ลองใช้คำค้นอื่นนะ' : activeCategory ? 'ลองดูหมวดอื่นของร้านนะ' : 'แวะมาดูใหม่เร็วๆ นี้นะ'}
-            />
+            <TourTarget id="order.store.empty">
+              <EmptyState
+                compact
+                art="bag"
+                title={search ? 'ไม่พบสินค้าที่ค้นหา' : activeCategory ? 'หมวดนี้ยังไม่มีสินค้า' : 'ร้านนี้ยังไม่มีสินค้า'}
+                message={search ? 'ลองใช้คำค้นอื่นนะ' : activeCategory ? 'ลองดูหมวดอื่นของร้านนะ' : 'แวะมาดูใหม่เร็วๆ นี้นะ'}
+              />
+            </TourTarget>
           )
         }
         ListFooterComponent={

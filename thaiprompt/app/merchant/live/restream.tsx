@@ -19,6 +19,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, StyleSheet, Switch, View, type AlertButton } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Text } from '@/components/ui/Text';
+import { TourTarget } from '@/components/eve/tour/EveTour';
 import { Button3D, Card3D, EmptyState, Icon, Pill, Screen, SectionHeader, resultHaptic, type IconName } from '@/components/ui';
 import { IconTile, NoticeBanner } from '@/components/merchant';
 import { ProductListSkeleton, SellerGateNotice, isGateFailure } from '@/components/seller';
@@ -355,6 +356,7 @@ export default function SellerLiveRestreamScreen() {
   if (!billing.enabled) {
     return (
       <Screen title={title} subtitle={subtitle} refreshing={refreshing} onRefresh={onRefresh}>
+        <TourTarget id="shop.restream-app.off">
         <Card3D padding={spacing.lg} style={styles.block}>
           <View style={styles.rowTop}>
             <IconTile icon="share-network" tone="warning" />
@@ -374,6 +376,7 @@ export default function SellerLiveRestreamScreen() {
             style={styles.gapMd}
           />
         </Card3D>
+        </TourTarget>
       </Screen>
     );
   }
@@ -388,13 +391,16 @@ export default function SellerLiveRestreamScreen() {
         ไลฟ์ครั้งเดียวออกหลายที่ — ภาพจากไลฟ์ในแอปถูกส่งต่อไปยังบัญชี Facebook / YouTube / TikTok ของร้านเอง
       </Text>
 
+      <TourTarget id="shop.restream-app.notice">
       <NoticeBanner
         tone="info"
         text="ส่งต่อได้เฉพาะไลฟ์ที่ส่งภาพผ่านโปรแกรม OBS / Larix (โหมด RTMPS) เท่านั้น — ไลฟ์จากกล้องมือถือในแอป (WebRTC) ส่งต่อไม่ได้ · เลือกปลายทางตอนกดเริ่มไลฟ์ที่หน้าควบคุมไลฟ์"
         style={styles.block}
       />
+      </TourTarget>
 
       {/* ค่าบริการ */}
+      <TourTarget id="shop.restream-app.billing">
       <Card3D padding={spacing.lg} style={styles.block}>
         <View style={styles.rowCenter}>
           <IconTile icon="credit-card" tone="gold" />
@@ -456,8 +462,10 @@ export default function SellerLiveRestreamScreen() {
           />
         )}
       </Card3D>
+      </TourTarget>
 
       {/* ปลายทางของร้าน */}
+      <TourTarget id="shop.restream-app.list">
       <SectionHeader
         title="ปลายทางของร้าน"
         subtitle={`${count}/${MAX_DESTINATIONS} รายการ · ปิดสวิตช์ = ไม่ให้เลือกตอนเริ่มไลฟ์`}
@@ -504,6 +512,7 @@ export default function SellerLiveRestreamScreen() {
           )}
         </>
       )}
+      </TourTarget>
 
       <View style={styles.footRow}>
         <Icon name="lock" size={14} color={colors.textFaint} />

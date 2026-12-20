@@ -15,7 +15,7 @@
 @if($vcpCoupons !== [])
     <section class="sf-wrap sf-section" style="padding-top:14px;">
         <div class="sf5-coupon-wrap">
-            <div class="sf5-coupons" role="list"
+            <div class="sf5-coupons" role="list" data-tour="order.store.coupons"
                  x-data="{ copied: null,
                            async copy(code) {
                                @if($isPreview ?? false) return; @endif

@@ -55,7 +55,7 @@
                 <div class="nvm-eyebrow nvm-latin">Rider application</div>
                 <h1 id="nvm-rd-st-h">สถานะใบสมัครไรเดอร์</h1>
                 <p class="nvm-ph__lead">ติดตามขั้นตอนการตรวจใบสมัครและเอกสารของคุณ</p>
-                <div class="nvm-pills">
+                <div class="nvm-pills" data-tour="signup.rider-status.pill">
                     <span class="nvm-pill nvm-pill--{{ $cur['pill'] }}"><svg class="nvm-ico"><use href="#nvm-i-{{ $cur['icon'] }}"/></svg>{{ $cur['label'] }}</span>
                 </div>
             </div>
@@ -63,7 +63,7 @@
         </div>
     </section>
 
-    <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-cur-h">
+    <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-cur-h" data-tour="signup.rider-status.current">
         <div class="nvm-rd-head">
             <span class="nvm-rd-badge {{ $cur['badge'] }}"><svg class="nvm-ico"><use href="#nvm-i-{{ $cur['icon'] }}"/></svg></span>
             <div>
@@ -71,7 +71,7 @@
                 <p>{{ $cur['desc'] }}</p>
             </div>
         </div>
-        <div class="nvm-rd-acts nvm-gap-t">
+        <div class="nvm-rd-acts nvm-gap-t" data-tour="signup.rider-status.actions">
             @if($canReapply)
                 <a href="{{ route('user.rider.register') }}" class="nvm-btn nvm-btn--gold"><svg class="nvm-ico"><use href="#nvm-i-send"/></svg>แก้ไขและส่งใบสมัครใหม่</a>
             @elseif(!$docsComplete)
@@ -86,17 +86,17 @@
     </section>
 
     {{-- ── ขั้นตอนการสมัคร ──────────────────────────────────── --}}
-    <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-steps-h">
+    <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-steps-h" data-tour="signup.rider-status.steps">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Steps</small><h2 id="nvm-rd-steps-h">ขั้นตอนการสมัคร</h2></div></div>
         @include('user.rider.partials.steps', ['steps' => $steps, 'stepsLabel' => 'ขั้นตอนการสมัคร'])
     </section>
 
     <div class="nvm-split">
         {{-- ── เอกสาร ────────────────────────────────────────── --}}
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-docs-h">
+        <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-docs-h" data-tour="signup.rider-status.docs">
             <div class="nvm-sec-h">
                 <div><small class="nvm-latin">Documents</small><h2 id="nvm-rd-docs-h">เอกสาร</h2></div>
-                <a href="{{ route('user.rider.documents') }}">จัดการเอกสาร<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
+                <a href="{{ route('user.rider.documents') }}" data-tour="signup.rider-status.manage-docs">จัดการเอกสาร<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
             </div>
             @if(!$docsComplete)
                 <div class="nvm-status is-warn">
@@ -121,7 +121,7 @@
 
         <div class="nvm-stack">
             {{-- ── ข้อมูลการสมัคร ─────────────────────────────── --}}
-            <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-app-h">
+            <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-app-h" data-tour="signup.rider-status.application">
                 <div class="nvm-sec-h"><div><small class="nvm-latin">Application</small><h2 id="nvm-rd-app-h">ข้อมูลการสมัคร</h2></div></div>
                 <dl class="nvm-kv">
                     <dt>ชื่อ-นามสกุล</dt><dd>{{ $rider->full_name ?: '—' }}</dd>
@@ -132,7 +132,7 @@
             </section>
 
             {{-- ── ช่วยเหลือ ──────────────────────────────────── --}}
-            <a class="nvm-card nvm-alert nvm-alert--info" href="{{ route('user.tickets.create') }}">
+            <a class="nvm-card nvm-alert nvm-alert--info" href="{{ route('user.tickets.create') }}" data-tour="signup.rider-status.help">
                 <img class="nvm-alert__img" src="{{ asset('images/nova/account/support.webp') }}" alt="" width="58" height="58" loading="lazy">
                 <div class="nvm-alert__txt"><b>มีคำถามเรื่องการสมัคร?</b><p>ติดต่อทีมงานได้ทันที เราพร้อมช่วยให้คุณเริ่มรับงานได้เร็วที่สุด</p></div>
             </a>

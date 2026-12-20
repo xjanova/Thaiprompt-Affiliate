@@ -34,7 +34,7 @@
     <x-seller-v4.errors />
 
     {{-- ขั้นตอน --}}
-    <div class="tp-card" style="padding:18px 20px;">
+    <div class="tp-card" style="padding:18px 20px;" data-tour="signup.seller-onboarding.progress">
         <div style="display:flex; align-items:center; gap:8px;">
             @foreach($steps as $n => [$icon, $label])
                 @php
@@ -57,7 +57,7 @@
 
     @if($currentStep == 1)
         {{-- ── ขั้นที่ 1: KYC ─────────────────────────────────── --}}
-        <div class="tp-card" style="padding:26px 22px; text-align:center;">
+        <div class="tp-card" style="padding:26px 22px; text-align:center;" data-tour="signup.seller-onboarding.kyc">
             <span class="tp-tile" style="width:74px; height:74px; border-radius:22px; font-size:34px; margin:0 auto;">🪪</span>
             <h2 style="font-size:20px; font-weight:800; margin:14px 0 4px;">ยืนยันตัวตน (KYC)</h2>
             <div style="font-size:13px; color:var(--ink2);">เพื่อความปลอดภัยของผู้ซื้อและร้านค้า กรุณายืนยันตัวตนก่อนเปิดร้าน</div>
@@ -96,7 +96,7 @@
         <div x-data="sellerOnboarding(@js($onboardingConfig))" style="display:flex; flex-direction:column; gap:18px;">
 
             @if($store)
-                <div class="tp-card" style="padding:18px 20px; display:flex; align-items:center; gap:14px;">
+                <div class="tp-card" style="padding:18px 20px; display:flex; align-items:center; gap:14px;" data-tour="signup.seller-onboarding.store-card">
                     @if($store->logo_url)
                         <img src="{{ $store->logo_url }}" alt="โลโก้ {{ $store->store_name }}" style="width:54px; height:54px; border-radius:16px; object-fit:cover; box-shadow:var(--inset-sm);">
                     @else
@@ -110,23 +110,23 @@
             @else
                 <div class="tp-card" style="padding:18px 20px;">
                     <label for="onb_store_name" class="sv4-label">ชื่อร้านค้า <span class="req">*</span></label>
-                    <input type="text" id="onb_store_name" x-model="storeName" maxlength="255" class="tp-input" placeholder="เช่น ร้านผ้าไหมคุณแม่">
+                    <input type="text" data-tour="signup.seller-onboarding.store-name" id="onb_store_name" x-model="storeName" maxlength="255" class="tp-input" placeholder="เช่น ร้านผ้าไหมคุณแม่">
                     <div class="sv4-hint">แก้ไขภายหลังได้ที่หน้าตั้งค่าร้าน</div>
                 </div>
             @endif
 
             @if($gpPromoActive)
-                <div class="sv4-note" style="--c:{{ SellerUi::OK }};">🎉 ช่วงเปิดตัวไม่เก็บค่า GP ทุกแพ็กเกจ</div>
+                <div class="sv4-note" style="--c:{{ SellerUi::OK }};" data-tour="signup.seller-onboarding.gp-promo">🎉 ช่วงเปิดตัวไม่เก็บค่า GP ทุกแพ็กเกจ</div>
             @endif
 
             <div style="display:flex; justify-content:center;">
-                <div class="sv4-tabs" style="display:inline-flex;">
+                <div class="sv4-tabs" style="display:inline-flex;" data-tour="signup.seller-onboarding.cycle">
                     <button type="button" class="sv4-tab" :class="subscriptionType === 'monthly' && 'on'" @click="subscriptionType = 'monthly'">รายเดือน</button>
                     <button type="button" class="sv4-tab" :class="subscriptionType === 'yearly' && 'on'" @click="subscriptionType = 'yearly'">รายปี (ประหยัดกว่า)</button>
                 </div>
             </div>
 
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px; padding-top:8px;">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px; padding-top:8px;" data-tour="signup.seller-onboarding.packages">
                 @foreach($packages as $package)
                     @php
                         $isCustom = $subscriptionService->isCustomPricing($package);
@@ -135,7 +135,7 @@
                     @endphp
                     <div class="sv4-choice" style="position:relative; flex-direction:column; gap:10px; padding:20px; {{ $isCustom ? 'cursor:default;' : '' }}"
                          :class="selected === {{ (int) $package->id }} && 'on'"
-                         @if(! $isCustom) @click="select({{ (int) $package->id }})" role="button" tabindex="0" @keydown.enter.prevent="select({{ (int) $package->id }})" @endif>
+                         @if(! $isCustom) @click="select({{ (int) $package->id }})" role="button" tabindex="0" :aria-pressed="selected === {{ (int) $package->id }} ? 'true' : 'false'" @keydown.enter.prevent="select({{ (int) $package->id }})" @endif>
                         @if($package->badge)
                             <span class="sv4-pill tp-pill-gold" style="position:absolute; top:-10px; right:16px; color:var(--tp-on-accent, #fff);">{{ $package->badge }}</span>
                         @endif
@@ -187,7 +187,7 @@
                 @endforeach
             </div>
 
-            <div class="sv4-note" style="--c:{{ SellerUi::INFO }};" x-show="selectedIsPaid()" x-cloak>
+            <div class="sv4-note" style="--c:{{ SellerUi::INFO }};" x-show="selectedIsPaid()" x-cloak data-tour="signup.seller-onboarding.paid-note">
                 💳 แพ็กเกจเสียเงิน: ระบบเปิดร้านด้วยแพ็กเกจฟรีให้ก่อน แล้วพาไปหน้าชำระเงิน (ชำระด้วยยอดในกระเป๋า) แพ็กเกจเปลี่ยนทันทีหลังชำระสำเร็จ
             </div>
 
@@ -197,14 +197,14 @@
                     <input type="hidden" name="store_name" :value="storeName">
                     <input type="hidden" name="package_id" :value="selected">
                     <input type="hidden" name="subscription_type" :value="subscriptionType">
-                    <button type="submit" class="tp-btn tp-btn-primary" style="height:48px; padding:0 26px; font-size:14px;" :disabled="!canSubmit() || busy">
+                    <button type="submit" class="tp-btn tp-btn-primary" style="height:48px; padding:0 26px; font-size:14px;" :disabled="!canSubmit() || busy" data-tour="signup.seller-onboarding.start">
                         <span x-show="!busy" x-text="selectedIsPaid() ? '🚀 ดำเนินการต่อ (ไปชำระเงิน)' : '🚀 เริ่มใช้งานร้านค้า'"></span>
                         <span x-show="busy" x-cloak>กำลังดำเนินการ…</span>
                     </button>
                 </form>
                 <form action="{{ route('seller.onboarding.skip-package') }}" method="POST" x-data="{ b: false }" @submit="b = true">
                     @csrf
-                    <button type="submit" class="tp-btn" style="height:48px; padding:0 22px;" :disabled="b">⏭️ ใช้แพ็กเกจฟรีก่อน</button>
+                    <button type="submit" class="tp-btn" style="height:48px; padding:0 22px;" :disabled="b" data-tour="signup.seller-onboarding.skip">⏭️ ใช้แพ็กเกจฟรีก่อน</button>
                 </form>
             </div>
             <div class="sv4-hint" style="text-align:center;" x-show="!hasStore && !storeName.trim()">กรอกชื่อร้านและเลือกแพ็กเกจก่อนกดเริ่มใช้งาน</div>
@@ -212,7 +212,7 @@
 
     @else
         {{-- ── ขั้นที่ 3: พร้อมใช้งาน ─────────────────────────── --}}
-        <div class="tp-card" style="padding:30px 22px; text-align:center;">
+        <div class="tp-card" style="padding:30px 22px; text-align:center;" data-tour="signup.seller-onboarding.ready">
             <span style="width:84px; height:84px; border-radius:50%; margin:0 auto; display:grid; place-items:center; font-size:40px; color:var(--tp-on-accent, #fff); background:{{ SellerUi::OK }}; box-shadow:var(--raise);">✓</span>
             <h2 style="font-size:22px; font-weight:800; margin:16px 0 6px;">ร้านของคุณพร้อมขายแล้ว!</h2>
             <div style="font-size:13px; color:var(--ink2);">เพิ่มสินค้าแรก แล้วแชร์ลิงก์หน้าร้านให้ลูกค้าได้เลย</div>
@@ -224,7 +224,7 @@
     @endif
 
     {{-- ความช่วยเหลือ --}}
-    <div class="tp-card" style="padding:18px 20px;">
+    <div class="tp-card" style="padding:18px 20px;" data-tour="signup.seller-onboarding.help">
         <div class="sv4-h2">🙋 ต้องการความช่วยเหลือ?</div>
         <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;">
             <a href="{{ route('seller.user-guide.index') }}" class="tp-btn tp-btn-sm">📘 คู่มือการใช้งาน</a>

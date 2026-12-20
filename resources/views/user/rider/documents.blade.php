@@ -61,7 +61,7 @@
                         — ใช้{{ $rider->vehicle_type_text }} ไม่ต้องใช้ใบขับขี่และทะเบียนรถ
                     @endif
                 </p>
-                <div class="nvm-pills">
+                <div class="nvm-pills" data-tour="rider.documents.summary">
                     <span class="nvm-pill" :class="complete ? 'nvm-pill--ok' : 'nvm-pill--warn'">
                         <svg class="nvm-ico"><use href="#nvm-i-id"/></svg>
                         <span>อัปโหลดแล้ว <span class="nvm-num" x-text="uploadedCount() + '/' + requiredCount()">{{ $requiredUploaded }}/{{ count($requiredDocs) }}</span> รายการ</span>
@@ -73,7 +73,7 @@
         </div>
     </section>
 
-    <div class="nvm-card nvm-box">
+    <div class="nvm-card nvm-box" data-tour="rider.documents.progress">
         <div class="nvm-meter">
             <div class="nvm-meter__row"><span>ความครบของเอกสารที่ต้องมี</span><b class="nvm-num" x-text="percent() + '%'">{{ $percent }}%</b></div>
             <div class="nvm-meter__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="percent()" aria-valuenow="{{ $percent }}" aria-label="ความครบของเอกสาร">
@@ -84,7 +84,7 @@
 
     {{-- ── สถานะ ──────────────────────────────────────────────── --}}
     @if($rider->status === 'rejected')
-        <section class="nvm-card nvm-alert nvm-alert--bad" role="alert">
+        <section class="nvm-card nvm-alert nvm-alert--bad" role="alert" data-tour="rider.documents.alert">
             <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-x"/></svg></span>
             <div class="nvm-alert__txt">
                 <b>ใบสมัครไม่ผ่านการอนุมัติ</b>
@@ -94,31 +94,31 @@
             <a class="nvm-btn nvm-btn--line nvm-btn--sm" href="{{ route('user.rider.register') }}">ส่งใบสมัครใหม่</a>
         </section>
     @elseif($documentsPendingReview)
-        <section class="nvm-card nvm-alert" role="status">
+        <section class="nvm-card nvm-alert" role="status" data-tour="rider.documents.alert">
             <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg></span>
             <div class="nvm-alert__txt"><b>เอกสารที่เปลี่ยนใหม่รอทีมงานตรวจสอบ</b><p>ระหว่างนี้ยังเปิดรับงานไม่ได้ ทีมงานจะแจ้งผลผ่านการแจ้งเตือน</p></div>
         </section>
     @endif
 
     <template x-if="complete && {{ $rider->status === 'pending' ? 'true' : 'false' }}">
-        <section class="nvm-card nvm-alert nvm-alert--ok" role="status">
+        <section class="nvm-card nvm-alert nvm-alert--ok" role="status" data-tour="rider.documents.complete">
             <img class="nvm-alert__img" src="{{ asset('images/nova/mascot/present.webp') }}" alt="" width="58" height="58">
             <div class="nvm-alert__txt"><b>เอกสารครบแล้ว!</b><p>ทีมงานกำลังตรวจสอบใบสมัครของคุณ จะแจ้งผลผ่านการแจ้งเตือนโดยเร็ว</p></div>
             <a :href="cfg.statusUrl" class="nvm-btn nvm-btn--gold nvm-btn--sm"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg>ดูสถานะใบสมัคร</a>
         </section>
     </template>
     <template x-if="!complete">
-        <section class="nvm-card nvm-alert" role="status">
+        <section class="nvm-card nvm-alert" role="status" data-tour="rider.documents.missing">
             <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg></span>
             <div class="nvm-alert__txt"><b>ยังขาดเอกสาร: <span x-text="missingLabels()">{{ $missingDocumentLabels }}</span></b><p>อัปโหลดให้ครบเพื่อให้ทีมงานตรวจอนุมัติได้</p></div>
         </section>
     </template>
     @if($isApproved)
-        <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>อัปโหลดใหม่ได้เมื่อเอกสารหมดอายุหรือเปลี่ยนแปลง — การเปลี่ยนบัตรประชาชน ใบขับขี่ หรือทะเบียนรถหลังอนุมัติ ต้องรอทีมงานตรวจใหม่ และระบบจะปิดรับงานชั่วคราว</p>
+        <p class="nvm-note" data-tour="rider.documents.approved-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>อัปโหลดใหม่ได้เมื่อเอกสารหมดอายุหรือเปลี่ยนแปลง — การเปลี่ยนบัตรประชาชน ใบขับขี่ หรือทะเบียนรถหลังอนุมัติ ต้องรอทีมงานตรวจใหม่ และระบบจะปิดรับงานชั่วคราว</p>
     @endif
 
     {{-- ── การ์ดเอกสาร ────────────────────────────────────────── --}}
-    <div class="nvm-rd-docs">
+    <div class="nvm-rd-docs" data-tour="rider.documents.cards">
         @foreach($documents as $doc)
             @php
                 $type = $doc['type'];
@@ -130,7 +130,7 @@
                 @csrf
                 <input type="hidden" name="document_type" value="{{ $type }}">
 
-                <div class="nvm-rd-job__head">
+                <div class="nvm-rd-job__head" data-tour="rider.documents.card-head">
                     <div class="nvm-rd-job__who">
                         <span class="nvm-rd-ic"><svg class="nvm-ico"><use href="#nvm-i-{{ $ui::novaDocumentIcon($type) }}"/></svg></span>
                         <div>
@@ -164,7 +164,7 @@
                     </noscript>
                 </div>
 
-                <div class="nvm-field">
+                <div class="nvm-field" data-tour="rider.documents.file">
                     <label for="doc-{{ $type }}" class="nvm-label">เลือกรูป (jpg, png, webp, heic ไม่เกิน 10MB)</label>
                     <input id="doc-{{ $type }}" type="file" name="document" required class="nvm-input"
                            accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
@@ -176,7 +176,7 @@
                     <div class="nvm-rd-progress" role="progressbar" aria-label="กำลังอัปโหลด" :aria-valuenow="progress[{{ $tj }}]" aria-valuemin="0" aria-valuemax="100"><i :style="'--w:' + progress[{{ $tj }}] + '%'"></i></div>
                 </template>
 
-                <button type="submit" class="nvm-btn nvm-btn--gold nvm-btn--block" :disabled="busy !== null">
+                <button type="submit" class="nvm-btn nvm-btn--gold nvm-btn--block" :disabled="busy !== null" data-tour="rider.documents.upload">
                     <svg class="nvm-ico"><use href="#nvm-i-up"/></svg>
                     <span x-text="busy === {{ $tj }} ? 'กำลังอัปโหลด...' : (docs[{{ $tj }}].uploaded ? 'อัปโหลดใหม่' : 'อัปโหลด')">{{ $doc['uploaded'] ? 'อัปโหลดใหม่' : 'อัปโหลด' }}</span>
                 </button>
@@ -186,7 +186,7 @@
 
     <div class="nvm-split">
         {{-- ── เคล็ดลับถ่ายรูปเอกสาร ─────────────────────────────── --}}
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-tip-h">
+        <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-tip-h" data-tour="rider.documents.tips">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Photo tips</small><h2 id="nvm-rd-tip-h">เคล็ดลับให้ผ่านการตรวจเร็ว</h2></div></div>
             <ol class="nvm-steps">
                 <li>ถ่ายในที่แสงสว่าง ไม่มีแสงสะท้อน</li>
@@ -195,7 +195,7 @@
                 <li>ชื่อในเอกสารตรงกับใบสมัคร</li>
             </ol>
         </section>
-        <aside class="nvm-card nvm-box" aria-labelledby="nvm-rd-next-h">
+        <aside class="nvm-card nvm-box" aria-labelledby="nvm-rd-next-h" data-tour="rider.documents.next">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Next</small><h2 id="nvm-rd-next-h">ไปต่อ</h2></div></div>
             <p class="nvm-desc">เอกสารเก็บแบบส่วนตัว เปิดดูได้เฉพาะคุณและทีมงานที่ตรวจสอบเท่านั้น</p>
             @if($isApproved)

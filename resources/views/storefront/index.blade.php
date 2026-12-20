@@ -107,7 +107,7 @@
             $chTotal = method_exists($products, 'total') ? $products->total() : $products->count();
         @endphp
         <section class="sf-wrap" style="padding-top:22px;">
-            <div style="position:relative; overflow:hidden; border-radius:24px; box-shadow:var(--card-shadow); background:var(--card-bg);">
+            <div data-tour="order.browse.category-head" style="position:relative; overflow:hidden; border-radius:24px; box-shadow:var(--card-shadow); background:var(--card-bg);">
                 <div aria-hidden="true" style="position:absolute; inset:0; opacity:.35;">
                     @if($chMode === 'image' && ! empty($chUrls[0]))
                         <img src="{{ $chUrls[0] }}" alt="" style="width:100%; height:100%; object-fit:cover;" loading="lazy" onerror="this.style.display='none';">
@@ -141,7 +141,7 @@
                         </div>
                     </div>
                     @if($activeCategory->children && $activeCategory->children->count() > 0)
-                        <div class="sf-scroll" style="margin-top:14px;">
+                        <div class="sf-scroll" style="margin-top:14px;" data-tour="order.browse.categories">
                             @foreach($activeCategory->children as $child)
                                 <a href="{{ route('storefront.index', ['category' => $child->slug]) }}" class="sf-chip"><img class="sf-chip-ic" src="{{ \App\Support\Shop\CategoryIcons::forCategory($child, \App\Support\Shop\CategoryIcons::MAIN_SITE_SET) }}" alt="" width="48" height="48" loading="lazy" decoding="async">{{ $child->name }}</a>
                             @endforeach
@@ -157,7 +157,7 @@
     {{-- ════════ หมวดหมู่ (หน้าแรก) — ธีมโนวาใช้การ์ดหมวดหมู่ในแถบกลางคืนแทน ════════ --}}
 
     {{-- ════════ ร้านค้าแนะนำ ════════ --}}
-    <section class="sf-wrap sf-section">
+    <section class="sf-wrap sf-section" data-tour="order.browse.stores">
         <div class="sf-section-h">
             <div>
                 <div class="sf-kicker">FEATURED STORES</div>
@@ -176,7 +176,7 @@
     {{-- ════════ ตัวกรองที่ใช้อยู่ ════════ --}}
     @if($sfTag !== '' || $sfSearch !== '' || $sfCategory !== '' || request()->boolean('deals'))
         <section class="sf-wrap" style="padding-top:18px;">
-            <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px;" data-tour="order.browse.filters">
                 <span class="tp-muted" style="font-size:12.5px; font-weight:600;">กำลังกรอง:</span>
                 @if($sfSearch !== '')
                     <a href="{{ route('storefront.index', array_filter(request()->except(['search', 'q', 'page']))) }}" class="sf-chip is-on" title="ลบตัวกรองนี้">ค้นหา: “{{ \Illuminate\Support\Str::limit($sfSearch, 30) }}” <i class="fas fa-xmark"></i></a>
@@ -208,7 +208,7 @@
         @endif
         <div class="tp-card" style="padding:clamp(14px, 2.4vw, 22px);">
             <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px;">
-                <div class="sf-scroll" style="padding-bottom:4px;" role="tablist" aria-label="ประเภทร้าน">
+                <div class="sf-scroll" style="padding-bottom:4px;" role="tablist" aria-label="ประเภทร้าน" data-tour="order.browse.tabs">
                     @foreach($sfTabs as $tabKey => $tab)
                         <a href="{{ $sfTabUrl($tabKey) }}#products" role="tab" aria-selected="{{ $sfShopType === $tabKey ? 'true' : 'false' }}"
                            class="sf-chip {{ $sfShopType === $tabKey ? 'is-on' : '' }}">
@@ -217,7 +217,7 @@
                         </a>
                     @endforeach
                 </div>
-                <form method="GET" action="{{ route('storefront.index') }}#products" style="display:flex; align-items:center; gap:8px;">
+                <form method="GET" action="{{ route('storefront.index') }}#products" style="display:flex; align-items:center; gap:8px;" data-tour="order.browse.sort">
                     @foreach(request()->except(['sort_by', 'page']) as $qk => $qv)
                         @if(is_scalar($qv))
                             <input type="hidden" name="{{ $qk }}" value="{{ $qv }}">
@@ -241,7 +241,7 @@
                         'total' => $products->total(),
                         'shown' => $products->count(),
                     ]) }})">
-                <div class="sf-grid">
+                <div class="sf-grid" data-tour="order.browse.grid">
                     @foreach($products as $product)
                         <x-theme-v4.product-card :product="$product" :favorited="in_array((int) $product->id, $sfFavIds, true)" />
                     @endforeach
@@ -282,7 +282,7 @@
                     </template>
                 </div>
 
-                    <div style="display:flex; flex-direction:column; align-items:center; gap:10px; margin-top:18px;">
+                    <div style="display:flex; flex-direction:column; align-items:center; gap:10px; margin-top:18px;" data-tour="order.browse.more">
                         <button type="button" class="sf-btn3d" x-show="hasMore" @click="loadMore()" :disabled="loading">
                             <i class="fas" :class="loading ? 'fa-spinner fa-spin' : 'fa-chevron-down'"></i>
                             <span x-text="loading ? 'กำลังโหลด...' : 'โหลดสินค้าเพิ่มเติม'"></span>
@@ -292,7 +292,7 @@
                     </div>
                 </div>
             @else
-                <div style="text-align:center; padding:40px 12px;">
+                <div style="text-align:center; padding:40px 12px;" data-tour="order.browse.empty">
                     <div style="font-size:46px;" aria-hidden="true">🔎</div>
                     <h3 style="margin:10px 0 6px; font-size:18px; font-weight:800; color:var(--ink);">ไม่พบสินค้า</h3>
                     <p class="tp-muted" style="margin:0 0 16px; font-size:13.5px;">ลองค้นหาด้วยคำอื่น หรือล้างตัวกรอง</p>

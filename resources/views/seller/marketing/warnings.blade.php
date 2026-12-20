@@ -15,7 +15,7 @@
     @include('seller.marketing.partials.nav')
 
     @if($warnings->count() > 0)
-        <div style="display:flex; flex-direction:column; gap:12px;">
+        <div style="display:flex; flex-direction:column; gap:12px;" data-tour="shop.mkt-warnings.list">
             @foreach($warnings as $warning)
                 @php
                     $gap = max(0, (float) $warning->required_score - (float) $warning->current_score);
@@ -38,7 +38,7 @@
                             <div style="font-size:12px; margin-top:6px;"><span style="color:var(--ink2);">หมายเหตุ:</span> {{ $warning->resolution_note }}</div>
                         @endif
                     </div>
-                    <div class="tp-inset-sm" style="border-radius:14px; padding:12px 14px; min-width:200px;">
+                    <div class="tp-inset-sm" style="border-radius:14px; padding:12px 14px; min-width:200px;" @if($loop->first) data-tour="shop.mkt-warnings.score" @endif>
                         <div style="display:flex; justify-content:space-between; font-size:12px;"><span style="color:var(--ink2);">คะแนนตอนนี้</span><span class="tp-num" style="font-weight:800;">{{ number_format((float) $warning->current_score, 1) }}</span></div>
                         <div style="display:flex; justify-content:space-between; font-size:12px; margin-top:4px;"><span style="color:var(--ink2);">คะแนนที่ต้องการ</span><span class="tp-num" style="font-weight:800;">{{ number_format((float) $warning->required_score, 1) }}</span></div>
                         @if($isPending && $gap > 0)
@@ -60,7 +60,7 @@
         </div>
     @endif
 
-    <div class="tp-card" style="background:linear-gradient(120deg, color-mix(in srgb, var(--accent1) 14%, transparent), transparent 70%);">
+    <div class="tp-card" style="background:linear-gradient(120deg, color-mix(in srgb, var(--accent1) 14%, transparent), transparent 70%);" data-tour="shop.mkt-warnings.tips">
         <div class="tp-section-h">💡 วิธีเพิ่มคะแนน</div>
         <ul style="margin:8px 0 0; padding-left:18px; font-size:13px; line-height:1.8;">
             <li>ตอบรีวิวและจัดส่งให้ไว เพื่อให้ได้คะแนนรีวิวที่ดี</li>

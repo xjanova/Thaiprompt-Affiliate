@@ -13,19 +13,19 @@
 
     <x-seller-kit.header title="พิมพ์ฉลากบาร์โค้ด" icon="🏷️" crumb="ร้านค้า · POS"
                          subtitle="พิมพ์ฉลากราคาและบาร์โค้ดติดสินค้า เพื่อสแกนขายที่หน้าร้านได้รวดเร็ว">
-        <a href="{{ route('seller.pos.labels.history') }}" class="tp-btn tp-btn-sm">📜 ประวัติการพิมพ์</a>
+        <a href="{{ route('seller.pos.labels.history') }}" class="tp-btn tp-btn-sm" data-tour="shop.labels.history">📜 ประวัติการพิมพ์</a>
     </x-seller-kit.header>
 
     @include('seller.pos.partials.nav')
 
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px;">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px;" data-tour="shop.labels.stats">
         <x-seller-kit.stat label="การพิมพ์ทั้งหมด" :value="number_format($stats['total_prints'])" icon="🖨️" tone="info" />
         <x-seller-kit.stat label="พิมพ์วันนี้" :value="number_format($stats['today_prints'])" icon="📅" tone="ok" />
         <x-seller-kit.stat label="พิมพ์เดือนนี้" :value="number_format($stats['this_month_prints'])" icon="🗓️" tone="violet" />
         <x-seller-kit.stat label="ฉลากทั้งหมด" :value="number_format((int) $stats['total_labels']).' ดวง'" icon="🏷️" tone="gold" />
     </div>
 
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px;">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px;" data-tour="shop.labels.choose">
         <a href="{{ route('seller.pos.labels.print-product') }}" class="tp-card tp-card-hover" style="text-decoration:none; color:var(--ink); display:flex; align-items:center; gap:16px; padding:22px; background:linear-gradient(120deg, color-mix(in srgb, var(--accent1) 22%, var(--card-bg)), var(--card-bg) 70%);">
             <span class="tp-tile" style="width:58px; height:58px; font-size:26px; border-radius:18px;" aria-hidden="true">🏷️</span>
             <span style="flex:1;">
@@ -46,7 +46,7 @@
 
     <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px;">
         {{-- การพิมพ์ล่าสุด --}}
-        <div class="tp-card" style="padding:0; overflow:hidden;">
+        <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="shop.labels.recent">
             <div style="display:flex; justify-content:space-between; align-items:center; padding:16px 18px;">
                 <div class="tp-section-h">🕘 การพิมพ์ล่าสุด</div>
                 @if($recentPrints->count() > 0)
@@ -70,7 +70,7 @@
         </div>
 
         {{-- Template ยอดนิยม --}}
-        <div class="tp-card" style="padding:0; overflow:hidden;">
+        <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="shop.labels.templates">
             <div class="tp-section-h" style="padding:16px 18px;">⭐ Template ที่ใช้บ่อย</div>
             @forelse($popularTemplates as $template)
                 <div style="display:flex; align-items:center; gap:12px; padding:12px 18px; border-top:1px solid color-mix(in srgb, var(--ink2) 13%, transparent);">

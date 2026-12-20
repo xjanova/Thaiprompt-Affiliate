@@ -51,7 +51,7 @@
             <div class="nvm-eyebrow nvm-latin">Identity check</div>
             <h1 id="nvm-ky-h">ยืนยันตัวตน (KYC)</h1>
             <p class="nvm-ph__lead">ยืนยันด้วยบัตรประชาชนหรือใบขับขี่ เพื่อถอนเงินและใช้งานได้ครบทุกฟีเจอร์</p>
-            <div class="nvm-pills">
+            <div class="nvm-pills" data-tour="signup.kyc.pill">
                 <span class="nvm-pill nvm-pill--{{ $pill[0] }}"><svg class="nvm-ico"><use href="#nvm-i-{{ $pill[1] }}"/></svg>{{ $pill[2] }}</span>
             </div>
         </div>
@@ -90,7 +90,7 @@
 @endif
 
 <div class="nvm-split">
-    <section class="nvm-card nvm-box" aria-labelledby="nvm-ky-st-h">
+    <section class="nvm-card nvm-box" aria-labelledby="nvm-ky-st-h" data-tour="signup.kyc.status">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Status</small><h2 id="nvm-ky-st-h">สถานะของคุณ</h2></div></div>
 
         @if($state === 'approved')
@@ -133,7 +133,7 @@
                 @endif
             </div>
             @if($state === 'rejected' && $kycVerification?->rejection_reason)
-                <div class="nvm-ky-reason">
+                <div class="nvm-ky-reason" data-tour="signup.kyc.reason">
                     <b>เหตุผลจากทีมงาน</b>
                     <p>{{ $kycVerification->rejection_reason }}</p>
                 </div>
@@ -142,7 +142,7 @@
                 @if($kycVerification)
                     <a class="nvm-btn nvm-btn--line" href="{{ route('user.kyc.show', $kycVerification) }}">ดูเอกสารเดิม</a>
                 @endif
-                <a class="nvm-btn nvm-btn--gold" href="{{ route('user.kyc.create') }}"><svg class="nvm-ico"><use href="#nvm-i-up"/></svg>ส่งเอกสารใหม่</a>
+                <a class="nvm-btn nvm-btn--gold" href="{{ route('user.kyc.create') }}" data-tour="signup.kyc.start"><svg class="nvm-ico"><use href="#nvm-i-up"/></svg>ส่งเอกสารใหม่</a>
             </div>
 
         @else
@@ -150,12 +150,12 @@
                 <img src="{{ $nvArt('idcard', 'deco/scroll') }}" alt="" width="86" height="86" loading="lazy">
                 <b>คุณยังไม่ได้ยืนยันตัวตน</b>
                 ใช้เวลาไม่ถึง 2 นาที เตรียมบัตรประชาชนหรือใบขับขี่ไว้ให้พร้อม
-                <div><a class="nvm-btn nvm-btn--gold" href="{{ route('user.kyc.create') }}"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg>เริ่มยืนยันตัวตน</a></div>
+                <div><a class="nvm-btn nvm-btn--gold" href="{{ route('user.kyc.create') }}" data-tour="signup.kyc.start"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg>เริ่มยืนยันตัวตน</a></div>
             </div>
         @endif
     </section>
 
-    <aside class="nvm-card nvm-box" aria-labelledby="nvm-ky-how-h">
+    <aside class="nvm-card nvm-box" aria-labelledby="nvm-ky-how-h" data-tour="signup.kyc.how">
         <div class="nvm-sec-h"><div><small class="nvm-latin">How it works</small><h2 id="nvm-ky-how-h">ขั้นตอนการยืนยัน</h2></div></div>
         <ol class="nvm-steps">
             <li>ถ่ายรูปบัตรประชาชนหรือใบขับขี่ที่ยังไม่หมดอายุ ให้เห็นข้อความครบ</li>

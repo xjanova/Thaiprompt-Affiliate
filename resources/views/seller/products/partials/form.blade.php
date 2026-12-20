@@ -105,21 +105,21 @@
                 <div class="sv4-h2">📝 ข้อมูลพื้นฐาน</div>
                 <div class="sv4-sub">ชื่อและรายละเอียดที่ลูกค้าจะเห็น</div>
                 <div style="display:flex; flex-direction:column; gap:14px; margin-top:14px;">
-                    <div>
+                    <div data-tour="shop.product.name">
                         <label for="name" class="sv4-label">ชื่อสินค้า <span class="req">*</span></label>
                         <input type="text" name="name" id="name" required maxlength="255" class="tp-input"
                                value="{{ old('name', $isEdit ? $product->name : '') }}" placeholder="เช่น ผ้าไหมไทยทอมือ ลายดอกพิกุล 2 เมตร">
                         <div class="sv4-hint">ใส่ยี่ห้อ รุ่น ขนาด สี ให้ครบ ลูกค้าค้นหาเจอง่ายขึ้น</div>
                         @error('name')<div class="sv4-err">{{ $message }}</div>@enderror
                     </div>
-                    <div>
+                    <div data-tour="shop.product.short-desc">
                         <label for="short_description" class="sv4-label">คำอธิบายสั้น</label>
                         <textarea name="short_description" id="short_description" rows="2" maxlength="500" class="tp-input"
                                   placeholder="สรุปจุดเด่นของสินค้าในประโยคเดียว">{{ old('short_description', $isEdit ? $product->short_description : '') }}</textarea>
                         <div class="sv4-hint">แสดงในหน้ารายการสินค้า (แนะนำไม่เกิน 150 ตัวอักษร)</div>
                         @error('short_description')<div class="sv4-err">{{ $message }}</div>@enderror
                     </div>
-                    <div>
+                    <div data-tour="shop.product.description">
                         <label for="description" class="sv4-label">รายละเอียดสินค้า</label>
                         <textarea name="description" id="description" rows="6" class="tp-input"
                                   placeholder="คุณสมบัติ วัสดุ วิธีใช้ สิ่งที่ได้รับในกล่อง ฯลฯ">{{ old('description', $isEdit ? $product->description : '') }}</textarea>
@@ -135,23 +135,23 @@
                         <div class="sv4-h2">💰 ราคาและต้นทุน</div>
                         <div class="sv4-sub">ราคาที่ลูกค้าเห็นรวม VAT แล้ว — ดูรายได้สุทธิแบบสดที่แผงด้านขวา</div>
                     </div>
-                    <a href="{{ route('seller.pricing.planner', $isEdit ? ['product_id' => $product->id] : []) }}" class="tp-btn tp-btn-sm">💡 วางแผนราคา & กลยุทธ์</a>
+                    <a href="{{ route('seller.pricing.planner', $isEdit ? ['product_id' => $product->id] : []) }}" class="tp-btn tp-btn-sm" data-tour="shop.product.planner">💡 วางแผนราคา & กลยุทธ์</a>
                 </div>
                 <div class="sv4-grid" style="margin-top:14px;">
-                    <div>
+                    <div data-tour="shop.product.price">
                         <label for="price" class="sv4-label">ราคาขาย (บาท) <span class="req">*</span></label>
                         <input type="number" name="price" id="price" required min="0" step="0.01" inputmode="decimal" class="tp-input tp-num"
                                x-model="price" value="{{ old('price', $isEdit ? $product->price : '') }}" placeholder="0.00">
                         @error('price')<div class="sv4-err">{{ $message }}</div>@enderror
                     </div>
-                    <div>
+                    <div data-tour="shop.product.compare-price">
                         <label for="compare_at_price" class="sv4-label">ราคาก่อนลด (บาท)</label>
                         <input type="number" name="compare_at_price" id="compare_at_price" min="0" step="0.01" inputmode="decimal" class="tp-input tp-num"
                                value="{{ old('compare_at_price', $isEdit ? $product->compare_at_price : '') }}" placeholder="ไม่บังคับ">
                         <div class="sv4-hint">ต้องเป็นราคาที่เคยขายจริง (ห้ามตั้งสูงเกินจริงให้ดูลดเยอะ)</div>
                         @error('compare_at_price')<div class="sv4-err">{{ $message }}</div>@enderror
                     </div>
-                    <div>
+                    <div data-tour="shop.product.cost">
                         <label for="cost_price" class="sv4-label">ต้นทุนต่อชิ้น (บาท)</label>
                         <input type="number" name="cost_price" id="cost_price" min="0" step="0.01" inputmode="decimal" class="tp-input tp-num"
                                x-model="cost" value="{{ old('cost_price', $isEdit ? $product->cost_price : '') }}" placeholder="ใช้คำนวณกำไร">
@@ -161,7 +161,7 @@
                 </div>
 
                 {{-- GP / VAT อ่านอย่างเดียว (แพลตฟอร์มกำหนด) --}}
-                <div class="sv4-grid" style="margin-top:14px;">
+                <div class="sv4-grid" style="margin-top:14px;" data-tour="shop.product.fees">
                     <div class="sv4-well">
                         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
                             <span style="font-size:12px; font-weight:700; color:var(--ink2);">🔒 ค่า GP แพลตฟอร์ม</span>
@@ -186,7 +186,7 @@
                     </div>
                     @if($mlmEnabled ?? false)
                         {{-- ค่าแนะนำ (PV) — ฟีเจอร์เฉพาะเว็บ แสดงเมื่อแพลตฟอร์มเปิดระบบแนะนำเท่านั้น --}}
-                        <div>
+                        <div data-tour="shop.product.pv">
                             <label for="pv_value" class="sv4-label">ค่าแนะนำ (PV ต่อชิ้น)</label>
                             <input type="number" name="pv_value" id="pv_value" min="0" step="0.01" inputmode="decimal" class="tp-input tp-num"
                                    x-model="pv" value="{{ old('pv_value', $pvValue ?? 0) }}" placeholder="0">
@@ -201,7 +201,7 @@
             <div class="tp-card" style="padding:20px;">
                 <div class="sv4-h2">📊 สต็อกสินค้า</div>
                 <div class="sv4-grid" style="margin-top:14px;">
-                    <div>
+                    <div data-tour="shop.product.sku">
                         <label for="sku" class="sv4-label">SKU (รหัสสินค้า)</label>
                         <div style="display:flex; gap:8px;">
                             <input type="text" name="sku" id="sku" maxlength="100" class="tp-input tp-num" x-model="sku"
@@ -210,14 +210,14 @@
                         </div>
                         @error('sku')<div class="sv4-err">{{ $message }}</div>@enderror
                     </div>
-                    <div>
+                    <div data-tour="shop.product.stock">
                         <label for="stock_quantity" class="sv4-label">จำนวนในสต็อก <span class="req">*</span></label>
                         <input type="number" name="stock_quantity" id="stock_quantity" required min="0" step="1" inputmode="numeric" class="tp-input tp-num"
                                value="{{ old('stock_quantity', $isEdit ? $product->stock_quantity : 0) }}">
                         @error('stock_quantity')<div class="sv4-err">{{ $message }}</div>@enderror
                     </div>
                 </div>
-                <label class="sv4-well" style="display:flex; align-items:center; gap:12px; margin-top:14px; cursor:pointer;">
+                <label class="sv4-well" style="display:flex; align-items:center; gap:12px; margin-top:14px; cursor:pointer;" data-tour="shop.product.track">
                     <input type="hidden" name="track_inventory" value="0">
                     <span class="sv4-switch">
                         <input type="checkbox" name="track_inventory" value="1" @checked(old('track_inventory', $isEdit ? $product->track_inventory : true))>
@@ -240,7 +240,7 @@
                     </div>
                     <a href="{{ route('seller.store.settings') }}#sales" class="tp-btn tp-btn-sm">⚙️ ค่าส่งของร้าน</a>
                 </div>
-                <div style="margin-top:14px;">
+                <div style="margin-top:14px;" data-tour="shop.product.shipping-method">
                     <label for="shipping_method" class="sv4-label">วิธีคิดค่าจัดส่ง</label>
                     <select name="shipping_method" id="shipping_method" class="tp-input" x-model="shippingMethod">
                         <option value="store_default">ใช้ค่าส่งของร้าน (ต่อออเดอร์)</option>
@@ -290,7 +290,7 @@
                     </div>
                 </div>
 
-                <div class="sv4-note" style="margin-top:14px; --c:var(--accent1);">
+                <div class="sv4-note" style="margin-top:14px; --c:var(--accent1);" data-tour="shop.product.shipping-note">
                     <span x-show="shippingMethod === 'store_default'">
                         ค่าส่งของร้าน ฿{{ number_format((float) ($ss['flat_fee'] ?? 50)) }} ต่อออเดอร์{{ ($ss['flat_fee_is_custom'] ?? false) ? '' : ' (ค่ามาตรฐานระบบ)' }}
                         · ส่งฟรีเมื่อซื้อจากร้านครบ ฿{{ number_format((float) ($ss['free_threshold'] ?? 500)) }}{{ ($ss['free_threshold_is_custom'] ?? false) ? '' : ' (ค่ามาตรฐานระบบ)' }}
@@ -318,7 +318,7 @@
                 <div class="sv4-sub">JPG, PNG, WebP ไม่เกิน 5MB ต่อรูป · แนะนำ 1200×1200 พิกเซล</div>
 
                 <div style="display:flex; flex-wrap:wrap; gap:18px; margin-top:14px;">
-                    <div style="flex:0 0 auto;">
+                    <div style="flex:0 0 auto;" data-tour="shop.product.main-image">
                         <label for="main_image" class="sv4-label">รูปหลัก @unless($isEdit)<span class="req">*</span>@endunless</label>
                         <label for="main_image" style="display:grid; place-items:center; width:170px; height:170px; border-radius:18px; box-shadow:var(--inset); cursor:pointer; overflow:hidden; background:var(--surf);">
                             <img x-show="mainPreview" :src="mainPreview" alt="ตัวอย่างรูปหลัก" style="width:100%; height:100%; object-fit:cover;">
@@ -332,7 +332,7 @@
                         @error('main_image')<div class="sv4-err">{{ $message }}</div>@enderror
                     </div>
 
-                    <div style="flex:1 1 260px; min-width:0;">
+                    <div style="flex:1 1 260px; min-width:0;" data-tour="shop.product.gallery">
                         <label for="images" class="sv4-label">รูปเพิ่มเติม (สูงสุด 10 รูป)</label>
                         <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(84px, 1fr)); gap:10px;">
                             <template x-for="img in gallery" :key="'e' + img.id">
@@ -372,7 +372,7 @@
                 <div class="sv4-h2">🏷️ หมวดหมู่และรายละเอียด</div>
                 <div class="sv4-grid" style="margin-top:14px;">
                     {{-- หมวดหมู่ 2 ขั้น: เลือกว่าจะขายอะไร (หมวดหลัก) ก่อน แล้วค่อยเลือกประเภทย่อย → ตัวเลือกสั้นลง --}}
-                    <div style="grid-column:1 / -1;">
+                    <div style="grid-column:1 / -1;" data-tour="shop.product.category">
                         <input type="hidden" name="category_id" :value="categoryId">
                         <div class="sv4-grid">
                             <div>
@@ -397,19 +397,19 @@
                         </div>
                         @error('category_id')<div class="sv4-err">{{ $message }}</div>@enderror
                     </div>
-                    <div>
+                    <div data-tour="shop.product.brand">
                         <label for="brand" class="sv4-label">แบรนด์</label>
                         <input type="text" name="brand" id="brand" maxlength="100" class="tp-input"
                                value="{{ old('brand', $isEdit ? $product->brand : '') }}" placeholder="ชื่อแบรนด์หรือผู้ผลิต">
                         @error('brand')<div class="sv4-err">{{ $message }}</div>@enderror
                     </div>
-                    <div>
+                    <div data-tour="shop.product.weight">
                         <label for="weight" class="sv4-label">น้ำหนัก (กรัม)</label>
                         <input type="number" name="weight" id="weight" min="0" step="0.01" class="tp-input tp-num"
                                x-model="weightGrams" placeholder="0">
                         @error('weight')<div class="sv4-err">{{ $message }}</div>@enderror
                     </div>
-                    <div>
+                    <div data-tour="shop.product.dimensions">
                         <label for="dimensions" class="sv4-label">ขนาด</label>
                         <input type="text" name="dimensions" id="dimensions" maxlength="100" class="tp-input"
                                value="{{ old('dimensions', $isEdit ? $product->dimensions : '') }}" placeholder="เช่น 10 × 20 × 5 ซม.">
@@ -418,7 +418,7 @@
                 </div>
             </div>
 
-            <div style="display:flex; flex-wrap:wrap; gap:10px; padding-bottom:8px;">
+            <div style="display:flex; flex-wrap:wrap; gap:10px; padding-bottom:8px;" data-tour="shop.product.save">
                 <button type="submit" class="tp-btn tp-btn-primary" style="height:48px; padding:0 26px; font-size:14px;" :disabled="submitting">
                     <span x-show="!submitting">💾 {{ $isEdit ? 'บันทึกการแก้ไข' : 'บันทึกสินค้า' }}</span>
                     <span x-show="submitting" x-cloak>กำลังบันทึก…</span>
@@ -430,7 +430,7 @@
         {{-- ── แผงรายได้สด (PricingEngine) ──────────────────── --}}
         <aside style="flex:1 1 300px; min-width:0; position:sticky; top:84px; display:flex; flex-direction:column; gap:14px;">
             {{-- ราคาหน้าร้าน: สิ่งที่ลูกค้าเห็นและจ่ายจริง (ราคาสินค้า + ค่าส่งพัสดุ ตามสูตรตะกร้าจริง) --}}
-            <div class="tp-card" style="padding:20px;">
+            <div class="tp-card" style="padding:20px;" data-tour="shop.product.storefront-price">
                 <div class="sv4-row">
                     <div class="sv4-h2">🏪 ราคาหน้าร้าน</div>
                     <span class="sv4-pill tp-pill-soft" x-show="sf" x-text="sf ? sf.label_th : ''"></span>
@@ -472,7 +472,7 @@
                 </template>
             </div>
 
-            <div class="tp-card" style="padding:20px;">
+            <div class="tp-card" style="padding:20px;" data-tour="shop.product.net">
                 <div class="sv4-row">
                     <div class="sv4-h2">🧮 คุณจะได้รับ</div>
                     <span class="sv4-pill tp-pill-soft" x-show="loading" x-cloak>กำลังคำนวณ…</span>

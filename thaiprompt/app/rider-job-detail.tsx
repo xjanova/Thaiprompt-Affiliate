@@ -20,7 +20,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/ui/Text';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -40,6 +40,7 @@ import {
   resultHaptic,
   type IconName,
 } from '@/components/ui';
+import { TourScrollView, TourTarget } from '@/components/eve/tour/EveTour';
 import { num } from '@/services/api/client';
 import {
   deliverRiderJob,
@@ -995,7 +996,7 @@ export default function RiderJobDetailScreen() {
       scroll={false}
       right={<Pill label={job.status_text || JOB_STATUS_LABEL[job.status]} tone={JOB_STATUS_TONE[job.status] || 'neutral'} />}
     >
-      <ScrollView
+      <TourScrollView
         style={styles.flex}
         contentContainerStyle={[styles.content, { paddingBottom: showActionBar ? 220 + insets.bottom : spacing.xxxl }]}
         showsVerticalScrollIndicator={false}
@@ -1010,7 +1011,11 @@ export default function RiderJobDetailScreen() {
         }
       >
         {/* ---------- 💬📞 แชท + โทรกับร้าน/ลูกค้าในระบบ (ไม่เสียค่าโทร) ---------- */}
-        {isMine && !!job.order_chat && <OrderChatButton type={job.order_chat.type} orderId={job.order_chat.order_id} />}
+        {isMine && !!job.order_chat && (
+          <TourTarget id="rider.app.job.chat">
+            <OrderChatButton type={job.order_chat.type} orderId={job.order_chat.order_id} />
+          </TourTarget>
+        )}
 
         {/* ---------- ป้ายสถานะพิเศษ ---------- */}
         {params.accepted === '1' && job.status === 'accepted' && isMine && (
@@ -1089,106 +1094,118 @@ export default function RiderJobDetailScreen() {
 
         {/* ---------- ส่งมอบของ: สแกน QR ใส่กัน / ทางสำรองรูป 2 รอบ ---------- */}
         {showHandover && !goneWhileViewing && (
-          <RiderHandoverPanel
-            key={job.id}
-            job={job}
-            ensureLocation={flow.ensureForeground}
-            onCompleted={handleHandoverCompleted}
-            onAwaitingRelease={handleAwaitingRelease}
-            onJobChanged={() => load('poll')}
-          />
+          <TourTarget id="rider.app.job.handover">
+            <RiderHandoverPanel
+              key={job.id}
+              job={job}
+              ensureLocation={flow.ensureForeground}
+              onCompleted={handleHandoverCompleted}
+              onAwaitingRelease={handleAwaitingRelease}
+              onJobChanged={() => load('poll')}
+            />
+          </TourTarget>
         )}
 
         {/* ---------- ฮีโร่: ค่าส่ง + ความคืบหน้า ---------- */}
-        <NavyCard goldBorder padding={0} style={styles.block}>
-          <View style={styles.heroTop}>
-            <View style={styles.heroHead}>
-              <Text style={[typography.caption, { color: colors.onHeaderMuted }]}>
-                {job.status === 'completed'
-                  ? 'ค่าส่งที่คุณได้รับ'
-                  : job.status === 'cancelled' || job.status === 'failed'
-                    ? 'ค่าส่งของงานนี้ (ไม่ได้รับ — งานไม่สำเร็จ)'
-                    : 'ค่าส่งที่คุณจะได้รับ'}
-              </Text>
-              {job.status === 'completed' && (
-                <Pill
-                  label={job.earnings_settled ? 'เข้ากระเป๋าแล้ว' : 'กำลังโอนเข้ากระเป๋า'}
-                  tone={job.earnings_settled ? 'success' : 'info'}
-                  icon="wallet"
-                />
+        <TourTarget id="rider.app.job.hero">
+          <NavyCard goldBorder padding={0} style={styles.block}>
+            <View style={styles.heroTop}>
+              <View style={styles.heroHead}>
+                <Text style={[typography.caption, { color: colors.onHeaderMuted }]}>
+                  {job.status === 'completed'
+                    ? 'ค่าส่งที่คุณได้รับ'
+                    : job.status === 'cancelled' || job.status === 'failed'
+                      ? 'ค่าส่งของงานนี้ (ไม่ได้รับ — งานไม่สำเร็จ)'
+                      : 'ค่าส่งที่คุณจะได้รับ'}
+                </Text>
+                {job.status === 'completed' && (
+                  <Pill
+                    label={job.earnings_settled ? 'เข้ากระเป๋าแล้ว' : 'กำลังโอนเข้ากระเป๋า'}
+                    tone={job.earnings_settled ? 'success' : 'info'}
+                    icon="wallet"
+                  />
+                )}
+              </View>
+              <PriceText amount={riderTotal} size="xl" style={[typography.moneyLg, { color: colors.goldLight }]} />
+              {shopBonus > 0 && (
+                <Text style={[typography.caption, { color: colors.onHeaderMuted }]}>
+                  รวมโบนัสจากร้าน {formatBaht(shopBonus)}
+                  {job.bonus_raised ? ' (ร้านเพิ่มให้ระหว่างรอ)' : ''}
+                </Text>
+              )}
+              {/* ขนาดของ (2026-12-16): ร้านบอกว่าของใหญ่/หนัก → เตรียมกล่อง/ที่วางก่อนไปรับ */}
+              {(job.package_size === 'medium' || job.package_size === 'large') && (
+                <Pill label={job.package_size_text || 'ของชิ้นใหญ่'} tone="warning" icon="package" />
+              )}
+              {/* ⚖️ ของหนัก/หนักมาก + ค่าของหนักที่ร้านจ่าย (2026-12-20) */}
+              {!!job.cargo?.is_heavy || !!job.cargo?.is_overweight ? (
+                <View style={styles.cargoPills}>
+                  <CargoWeightPills cargo={job.cargo} />
+                </View>
+              ) : null}
+              {heroStats.length > 0 && (
+                <View style={[styles.heroStats, { borderTopColor: colors.headerGlassBorder }]}>
+                  {heroStats.map((stat, index) => (
+                    <View
+                      key={stat.key}
+                      style={[
+                        styles.heroStat,
+                        index > 0 && { borderLeftWidth: 1, borderLeftColor: colors.headerGlassBorder },
+                      ]}
+                    >
+                      <Text numberOfLines={1} style={[typography.bodyStrong, { color: colors.onHeader }]}>
+                        {stat.value}
+                      </Text>
+                      <Text numberOfLines={1} style={[typography.micro, { color: colors.onHeaderMuted }]}>
+                        {stat.label}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
               )}
             </View>
-            <PriceText amount={riderTotal} size="xl" style={[typography.moneyLg, { color: colors.goldLight }]} />
-            {shopBonus > 0 && (
-              <Text style={[typography.caption, { color: colors.onHeaderMuted }]}>
-                รวมโบนัสจากร้าน {formatBaht(shopBonus)}
-                {job.bonus_raised ? ' (ร้านเพิ่มให้ระหว่างรอ)' : ''}
-              </Text>
+
+            {job.status !== 'pending' && (
+              <TourTarget id="rider.app.job.progress">
+                <StepProgress job={job} />
+              </TourTarget>
             )}
-            {/* ขนาดของ (2026-12-16): ร้านบอกว่าของใหญ่/หนัก → เตรียมกล่อง/ที่วางก่อนไปรับ */}
-            {(job.package_size === 'medium' || job.package_size === 'large') && (
-              <Pill label={job.package_size_text || 'ของชิ้นใหญ่'} tone="warning" icon="package" />
-            )}
-            {/* ⚖️ ของหนัก/หนักมาก + ค่าของหนักที่ร้านจ่าย (2026-12-20) */}
-            {!!job.cargo?.is_heavy || !!job.cargo?.is_overweight ? (
-              <View style={styles.cargoPills}>
-                <CargoWeightPills cargo={job.cargo} />
-              </View>
-            ) : null}
-            {heroStats.length > 0 && (
-              <View style={[styles.heroStats, { borderTopColor: colors.headerGlassBorder }]}>
-                {heroStats.map((stat, index) => (
-                  <View
-                    key={stat.key}
-                    style={[
-                      styles.heroStat,
-                      index > 0 && { borderLeftWidth: 1, borderLeftColor: colors.headerGlassBorder },
-                    ]}
-                  >
-                    <Text numberOfLines={1} style={[typography.bodyStrong, { color: colors.onHeader }]}>
-                      {stat.value}
-                    </Text>
-                    <Text numberOfLines={1} style={[typography.micro, { color: colors.onHeaderMuted }]}>
-                      {stat.label}
-                    </Text>
+
+            {job.is_cod && (
+              <TourTarget id="rider.app.job.cod">
+                <View style={[styles.codBar, { backgroundColor: colors.warningSoft }]}>
+                  <View style={styles.codLeft}>
+                    <Icon name="money" size={19} color={colors.warning} weight="fill" />
+                    <Text style={[typography.bodyStrong, { color: colors.text }]}>เก็บเงินสดจากลูกค้า</Text>
                   </View>
-                ))}
-              </View>
+                  <PriceText amount={job.cod_amount} size="lg" tone="strong" />
+                </View>
+              </TourTarget>
             )}
-          </View>
-
-          {job.status !== 'pending' && <StepProgress job={job} />}
-
-          {job.is_cod && (
-            <View style={[styles.codBar, { backgroundColor: colors.warningSoft }]}>
-              <View style={styles.codLeft}>
-                <Icon name="money" size={19} color={colors.warning} weight="fill" />
-                <Text style={[typography.bodyStrong, { color: colors.text }]}>เก็บเงินสดจากลูกค้า</Text>
-              </View>
-              <PriceText amount={job.cod_amount} size="lg" tone="strong" />
-            </View>
-          )}
-        </NavyCard>
+          </NavyCard>
+        </TourTarget>
 
         {/* ---------- ตำแหน่งสดของลูกค้า (เฉพาะเมื่อแชร์มา) ---------- */}
         {!!live && (
-          <NoticeCard
-            icon="broadcast"
-            tone="success"
-            title="ลูกค้าแชร์ตำแหน่งสด"
-            message={`อัปเดต ${formatAgo(live.updated_at)}`}
-            gradientBorder={gradients.success}
-            style={styles.block}
-          >
-            <Button3D
-              title="นำทางไปหาลูกค้า"
-              icon="navigation-arrow"
-              variant="primary"
-              size="sm"
-              onPress={() => openNavigation({ latitude: live.latitude, longitude: live.longitude })}
-              style={styles.alignStart}
-            />
-          </NoticeCard>
+          <TourTarget id="rider.app.job.live">
+            <NoticeCard
+              icon="broadcast"
+              tone="success"
+              title="ลูกค้าแชร์ตำแหน่งสด"
+              message={`อัปเดต ${formatAgo(live.updated_at)}`}
+              gradientBorder={gradients.success}
+              style={styles.block}
+            >
+              <Button3D
+                title="นำทางไปหาลูกค้า"
+                icon="navigation-arrow"
+                variant="primary"
+                size="sm"
+                onPress={() => openNavigation({ latitude: live.latitude, longitude: live.longitude })}
+                style={styles.alignStart}
+              />
+            </NoticeCard>
+          </TourTarget>
         )}
 
         {/* ---------- จุดรับ / จุดส่ง ---------- */}
@@ -1203,21 +1220,23 @@ export default function RiderJobDetailScreen() {
             style={styles.block}
           />
         )}
-        <Card3D style={styles.block} padding={spacing.lg}>
-          <StopBlock
-            kind="pickup"
-            point={job.pickup}
-            canContact={isMine && !finished}
-            current={destination === 'pickup'}
-          />
-          <StopBlock
-            kind="dropoff"
-            point={job.dropoff}
-            canContact={isMine && !finished}
-            current={destination === 'dropoff'}
-            isLast
-          />
-        </Card3D>
+        <TourTarget id="rider.app.job.stops">
+          <Card3D style={styles.block} padding={spacing.lg}>
+            <StopBlock
+              kind="pickup"
+              point={job.pickup}
+              canContact={isMine && !finished}
+              current={destination === 'pickup'}
+            />
+            <StopBlock
+              kind="dropoff"
+              point={job.dropoff}
+              canContact={isMine && !finished}
+              current={destination === 'dropoff'}
+              isLast
+            />
+          </Card3D>
+        </TourTarget>
 
         {/* ---------- รายการของ / ค่าส่ง ---------- */}
         {(!!job.items_summary || !!job.description || hasCargo(job.cargo)) && (
@@ -1231,39 +1250,41 @@ export default function RiderJobDetailScreen() {
           </Card3D>
         )}
 
-        <Card3D variant="inset" style={styles.block} padding={spacing.lg}>
-          <CardHead icon="coins" title="ค่าส่งงานนี้" tone="gold" />
-          <View style={styles.feeRow}>
-            <Text style={[typography.bodySm, { color: colors.textMuted }]}>ค่าส่งรวม</Text>
-            <PriceText amount={job.total_fee} size="sm" />
-          </View>
-          {job.platform_fee > 0 && (
+        <TourTarget id="rider.app.job.fees">
+          <Card3D variant="inset" style={styles.block} padding={spacing.lg}>
+            <CardHead icon="coins" title="ค่าส่งงานนี้" tone="gold" />
             <View style={styles.feeRow}>
-              <Text style={[typography.bodySm, { color: colors.textMuted }]}>ค่าบริการระบบ</Text>
-              <PriceText amount={-job.platform_fee} size="sm" tone="muted" />
+              <Text style={[typography.bodySm, { color: colors.textMuted }]}>ค่าส่งรวม</Text>
+              <PriceText amount={job.total_fee} size="sm" />
             </View>
-          )}
-          {shopBonus > 0 && (
-            <View style={styles.feeRow}>
-              <Text style={[typography.bodySm, { color: colors.textMuted }]}>โบนัสจากร้าน (ได้เต็ม)</Text>
-              <PriceText amount={shopBonus} size="sm" tone="success" signed />
-            </View>
-          )}
-          <View style={[styles.feeRow, styles.feeTotal, { borderTopColor: colors.divider }]}>
-            <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>
-              {job.status === 'cancelled' || job.status === 'failed' ? 'ยอดของงาน (ไม่ได้รับ)' : 'คุณได้รับ'}
-            </Text>
-            <PriceText amount={riderTotal} size="lg" tone="gold" />
-          </View>
-          {handoverRequired && !job.is_cod && (
-            <View style={styles.inlineRow}>
-              <Icon name="lock" size={14} color={colors.textMuted} />
-              <Text style={[typography.caption, styles.flex, { color: colors.textMuted }]}>
-                ลูกค้าจ่ายแล้ว เงินพักไว้ในระบบ จ่ายให้คุณเมื่อส่งมอบของสำเร็จ
+            {job.platform_fee > 0 && (
+              <View style={styles.feeRow}>
+                <Text style={[typography.bodySm, { color: colors.textMuted }]}>ค่าบริการระบบ</Text>
+                <PriceText amount={-job.platform_fee} size="sm" tone="muted" />
+              </View>
+            )}
+            {shopBonus > 0 && (
+              <View style={styles.feeRow}>
+                <Text style={[typography.bodySm, { color: colors.textMuted }]}>โบนัสจากร้าน (ได้เต็ม)</Text>
+                <PriceText amount={shopBonus} size="sm" tone="success" signed />
+              </View>
+            )}
+            <View style={[styles.feeRow, styles.feeTotal, { borderTopColor: colors.divider }]}>
+              <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>
+                {job.status === 'cancelled' || job.status === 'failed' ? 'ยอดของงาน (ไม่ได้รับ)' : 'คุณได้รับ'}
               </Text>
+              <PriceText amount={riderTotal} size="lg" tone="gold" />
             </View>
-          )}
-        </Card3D>
+            {handoverRequired && !job.is_cod && (
+              <View style={styles.inlineRow}>
+                <Icon name="lock" size={14} color={colors.textMuted} />
+                <Text style={[typography.caption, styles.flex, { color: colors.textMuted }]}>
+                  ลูกค้าจ่ายแล้ว เงินพักไว้ในระบบ จ่ายให้คุณเมื่อส่งมอบของสำเร็จ
+                </Text>
+              </View>
+            )}
+          </Card3D>
+        </TourTarget>
 
         {/* ---------- รูปหลักฐาน ---------- */}
         {proofPhotos.length > 0 && (
@@ -1287,44 +1308,46 @@ export default function RiderJobDetailScreen() {
 
         {/* ---------- สถานะการแชร์ตำแหน่ง ---------- */}
         {active && trackingMode !== null && (
-          <Card3D variant="inset" style={styles.block} padding={spacing.md}>
-            {trackingMode === 'background' ? (
-              <View style={styles.trackRow}>
-                <IconTile icon="broadcast" tone="success" size={36} />
-                <Text style={[typography.bodySm, styles.flex, { color: colors.text }]}>
-                  กำลังแชร์ตำแหน่งให้ลูกค้า (ทำงานแม้ปิดหน้าจอ) · หยุดเองเมื่อจบงาน
-                </Text>
-              </View>
-            ) : trackingMode === 'foreground' ? (
-              <>
+          <TourTarget id="rider.app.job.tracking">
+            <Card3D variant="inset" style={styles.block} padding={spacing.md}>
+              {trackingMode === 'background' ? (
                 <View style={styles.trackRow}>
-                  <IconTile icon="broadcast" tone="warning" size={36} />
+                  <IconTile icon="broadcast" tone="success" size={36} />
                   <Text style={[typography.bodySm, styles.flex, { color: colors.text }]}>
-                    แชร์ตำแหน่งเฉพาะตอนเปิดแอปไว้ — ถ้าปิดหน้าจอหรือสลับไปแอปอื่น ตำแหน่งจะหยุดส่ง
-                    และถ้าหยุดส่งนานก่อนรับของ ระบบจะคืนงานนี้ให้ไรเดอร์คนอื่น
+                    กำลังแชร์ตำแหน่งให้ลูกค้า (ทำงานแม้ปิดหน้าจอ) · หยุดเองเมื่อจบงาน
                   </Text>
                 </View>
-                <Button3D
-                  title="ให้ติดตามต่อแม้ปิดหน้าจอ"
-                  icon="broadcast"
-                  size="sm"
-                  variant="secondary"
-                  onPress={upgradeToBackground}
-                  style={styles.gapTop}
-                />
-              </>
-            ) : trackingMode === 'none' ? (
-              <>
-                <View style={styles.trackRow}>
-                  <IconTile icon="warning" tone="danger" size={36} />
-                  <Text style={[typography.bodySm, styles.flex, { color: colors.danger }]}>
-                    ยังไม่ได้แชร์ตำแหน่ง ลูกค้าจะไม่เห็นว่าคุณอยู่ไหน
-                  </Text>
-                </View>
-                <Button3D title="อนุญาตตำแหน่ง" icon="map-pin" size="sm" onPress={enableLocation} style={styles.gapTop} />
-              </>
-            ) : null}
-          </Card3D>
+              ) : trackingMode === 'foreground' ? (
+                <>
+                  <View style={styles.trackRow}>
+                    <IconTile icon="broadcast" tone="warning" size={36} />
+                    <Text style={[typography.bodySm, styles.flex, { color: colors.text }]}>
+                      แชร์ตำแหน่งเฉพาะตอนเปิดแอปไว้ — ถ้าปิดหน้าจอหรือสลับไปแอปอื่น ตำแหน่งจะหยุดส่ง
+                      และถ้าหยุดส่งนานก่อนรับของ ระบบจะคืนงานนี้ให้ไรเดอร์คนอื่น
+                    </Text>
+                  </View>
+                  <Button3D
+                    title="ให้ติดตามต่อแม้ปิดหน้าจอ"
+                    icon="broadcast"
+                    size="sm"
+                    variant="secondary"
+                    onPress={upgradeToBackground}
+                    style={styles.gapTop}
+                  />
+                </>
+              ) : trackingMode === 'none' ? (
+                <>
+                  <View style={styles.trackRow}>
+                    <IconTile icon="warning" tone="danger" size={36} />
+                    <Text style={[typography.bodySm, styles.flex, { color: colors.danger }]}>
+                      ยังไม่ได้แชร์ตำแหน่ง ลูกค้าจะไม่เห็นว่าคุณอยู่ไหน
+                    </Text>
+                  </View>
+                  <Button3D title="อนุญาตตำแหน่ง" icon="map-pin" size="sm" onPress={enableLocation} style={styles.gapTop} />
+                </>
+              ) : null}
+            </Card3D>
+          </TourTarget>
         )}
 
         {/* ---------- คะแนน + รายงาน/บล็อก ผู้ซื้อและร้านของงานนี้ (เฉพาะงานของฉัน) ---------- */}
@@ -1335,7 +1358,7 @@ export default function RiderJobDetailScreen() {
             สร้างงาน {formatThaiDateTime(job.created_at)} · {job.job_number}
           </Text>
         )}
-      </ScrollView>
+      </TourScrollView>
 
       {/* ---------- แถบปุ่มด้านล่าง ---------- */}
       {showActionBar && (
@@ -1353,29 +1376,33 @@ export default function RiderJobDetailScreen() {
             </View>
           )}
           {!!primary && (
-            <Button3D
-              title={ACTION_LOOK[primary].title}
-              icon={ACTION_LOOK[primary].icon}
-              variant={ACTION_LOOK[primary].variant === 'ghost' ? 'primary' : ACTION_LOOK[primary].variant}
-              size="lg"
-              fullWidth
-              loading={primary === 'accept' && acceptingId === job.id}
-              loadingText={primary === 'accept' ? 'กำลังรับงาน...' : undefined}
-              onPress={onAction(primary)}
-            />
+            <TourTarget id="rider.app.job.primary">
+              <Button3D
+                title={ACTION_LOOK[primary].title}
+                icon={ACTION_LOOK[primary].icon}
+                variant={ACTION_LOOK[primary].variant === 'ghost' ? 'primary' : ACTION_LOOK[primary].variant}
+                size="lg"
+                fullWidth
+                loading={primary === 'accept' && acceptingId === job.id}
+                loadingText={primary === 'accept' ? 'กำลังรับงาน...' : undefined}
+                onPress={onAction(primary)}
+              />
+            </TourTarget>
           )}
           {!!secondary && (
-            <Button3D
-              title={ACTION_LOOK[secondary].title}
-              icon={ACTION_LOOK[secondary].icon}
-              variant="secondary"
-              fullWidth
-              onPress={onAction(secondary)}
-              style={styles.gapTop}
-            />
+            <TourTarget id="rider.app.job.secondary">
+              <Button3D
+                title={ACTION_LOOK[secondary].title}
+                icon={ACTION_LOOK[secondary].icon}
+                variant="secondary"
+                fullWidth
+                onPress={onAction(secondary)}
+                style={styles.gapTop}
+              />
+            </TourTarget>
           )}
           {hasSideActions && (
-            <View style={styles.sideRow}>
+            <TourTarget id="rider.app.job.side" style={styles.sideRow}>
               {allowed.has('release') && (
                 <TextAction icon="arrow-counter-clockwise" title="คืนงาน" onPress={onAction('release')} />
               )}
@@ -1385,16 +1412,18 @@ export default function RiderJobDetailScreen() {
               {allowed.has('fail') && (
                 <TextAction icon="warning" title="ส่งไม่สำเร็จ" onPress={onAction('fail')} color={colors.danger} />
               )}
-            </View>
+            </TourTarget>
           )}
           {isMine && finished && flowActions.length === 0 && (
-            <Button3D
-              title="หางานต่อ"
-              icon="moped"
-              size="lg"
-              fullWidth
-              onPress={() => router.replace('/rider-jobs' as never)}
-            />
+            <TourTarget id="rider.app.job.next-job">
+              <Button3D
+                title="หางานต่อ"
+                icon="moped"
+                size="lg"
+                fullWidth
+                onPress={() => router.replace('/rider-jobs' as never)}
+              />
+            </TourTarget>
           )}
           {!isMine && job.status === 'pending' && flowActions.length === 0 && (
             <Text style={[typography.caption, styles.hint, { color: colors.textMuted }]}>

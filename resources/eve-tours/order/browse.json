@@ -1,0 +1,167 @@
+{
+  "id": "order.browse",
+  "group": "order",
+  "title": "เลือกซื้อและค้นหาสินค้า",
+  "summary": "ค้นหาสินค้า เลือกหมวด กรองและเรียงสินค้า แล้วเปิดดูสินค้าที่สนใจ",
+  "pages": {
+    "web": [
+      "storefront.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "หน้าร้านค้ารวม",
+      "body": "หน้านี้รวมสินค้าจากทุกร้านในระบบ น้อง Eve จะพาดูวิธีเลือกหมวด กรอง เรียง และเปิดดูสินค้าค่ะ\nถ้ารู้ชื่อสินค้าอยู่แล้ว ใช้ช่องค้นหาที่แถบด้านบน (บางหน้าเป็นไอคอนแว่นขยาย) พิมพ์ชื่อแล้วกด Enter",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "services",
+      "title": "บริการทั้งหมดในระบบ",
+      "body": "การ์ดชุดนี้คือบริการของ Thai Prompt เช่น ช้อปปิ้ง ตลาดสด รถเข็นใกล้ฉัน สมัครไรเดอร์ และเปิดร้าน แตะการ์ดเพื่อไปยังบริการนั้นได้ภายหลัง บทนี้เน้นการซื้อสินค้าออนไลน์",
+      "target": {
+        "web": "order.browse.services"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "deals",
+      "title": "ดีลเด็ด",
+      "body": "สินค้าลดราคาที่ระบบตรวจราคาแล้ว ตัวนับเวลาบอกว่าจะตรวจราคารอบถัดไปเมื่อไร ถ้าอยากเห็นดีลทั้งหมด กด ดูดีลทั้งหมด ที่หัวส่วนนี้",
+      "target": {
+        "web": "order.browse.deals"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "categories",
+      "title": "เลือกหมวดหมู่",
+      "body": "แตะหมวดที่สนใจ 1 หมวด ระบบจะแสดงเฉพาะสินค้าในหมวดนั้น แล้วน้อง Eve จะสอนต่อในหน้าหมวด\nถ้ายังไม่อยากเลือก กด ข้ามขั้นนี้",
+      "target": {
+        "web": "order.browse.categories"
+      },
+      "action": "click",
+      "require": false,
+      "navigates": true,
+      "optional": true
+    },
+    {
+      "id": "category-head",
+      "title": "หมวดที่กำลังดู",
+      "body": "ส่วนนี้บอกชื่อหมวดและจำนวนสินค้าในหมวด แถวบนสุดคือเส้นทาง กด ร้านค้า เพื่อกลับหน้าหลัก ถ้ามีหมวดย่อย จะเป็นปุ่มเรียงอยู่ด้านล่างให้เลือกต่อ",
+      "target": {
+        "web": "order.browse.category-head"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "stores",
+      "title": "ร้านค้าแนะนำ",
+      "body": "ร้านที่ระบบแนะนำ การ์ดแรกคือร้านค้าทางการของ Thai Prompt แตะการ์ดร้านเพื่อดูสินค้าทั้งหมดของร้านนั้น หรือกด ดูร้านทั้งหมด เพื่อดูรายชื่อร้านทุกร้าน",
+      "target": {
+        "web": "order.browse.stores"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "filters",
+      "title": "ตัวกรองที่ใช้อยู่",
+      "body": "ป้ายเหล่านี้คือเงื่อนไขที่กำลังกรองสินค้า เช่น คำค้นหาหรือหมวด แตะป้ายเพื่อลบเงื่อนไขนั้นออก หรือกด ล้างตัวกรองทั้งหมด เพื่อกลับไปดูสินค้าทุกชิ้น",
+      "target": {
+        "web": "order.browse.filters"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "tabs",
+      "title": "เลือกประเภทร้าน",
+      "body": "ทั้งหมด แสดงสินค้าทุกร้าน\nร้านทางการ แสดงเฉพาะร้านทางการ\nเรตติ้งสูง แสดงสินค้าที่ได้คะแนนรีวิวดี\nตัวเลขข้างชื่อคือจำนวนสินค้า แตะเพื่อสลับได้หลังจบการสอน",
+      "target": {
+        "web": "order.browse.tabs"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "sort",
+      "title": "เรียงลำดับสินค้า",
+      "body": "กล่อง เรียงตาม ใช้จัดลำดับสินค้า เช่น ใหม่ล่าสุด ยอดนิยม ราคาต่ำไปสูง ราคาสูงไปต่ำ คะแนนสูงสุด หรือลดราคามากสุด เลือกแล้วหน้าจะโหลดใหม่ทันที",
+      "target": {
+        "web": "order.browse.sort"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "grid",
+      "title": "การ์ดสินค้า",
+      "body": "แต่ละการ์ดมีรูป ชื่อ ราคา ป้ายส่วนลด คะแนนรีวิว ยอดขาย และคะแนนสะสมที่จะได้เมื่อซื้อ\nรูปหัวใจ คือบันทึกเป็นรายการโปรด\nปุ่ม ใส่ตะกร้า เพิ่มสินค้า 1 ชิ้นลงตะกร้าทันที",
+      "target": {
+        "web": "order.browse.grid"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "more",
+      "title": "โหลดสินค้าเพิ่ม",
+      "body": "บรรทัดนี้บอกว่าแสดงอยู่กี่รายการจากทั้งหมด ถ้ายังมีสินค้าอีก จะมีปุ่ม โหลดสินค้าเพิ่มเติม ให้กด ระบบไม่โหลดเพิ่มเองตอนเลื่อนจอ",
+      "target": {
+        "web": "order.browse.more"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "empty",
+      "title": "ไม่พบสินค้า",
+      "body": "ไม่มีสินค้าตรงกับเงื่อนไขที่เลือก ลองค้นหาด้วยคำอื่น หรือกด ดูสินค้าทั้งหมด เพื่อล้างเงื่อนไข",
+      "target": {
+        "web": "order.browse.empty"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "open",
+      "title": "เปิดดูสินค้า",
+      "body": "แตะรูปหรือชื่อสินค้าที่สนใจ 1 ชิ้นเพื่อเปิดหน้ารายละเอียด เมื่อเปิดแล้ว เรียกน้อง Eve อีกครั้งแล้วเลือกเรื่อง ดูรายละเอียดสินค้าและใส่ตะกร้า เพื่อเรียนต่อค่ะ",
+      "target": {
+        "web": "order.browse.grid"
+      },
+      "action": "click",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

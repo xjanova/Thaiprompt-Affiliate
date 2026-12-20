@@ -13,7 +13,7 @@
         <div class="sf-section-h">
             <h2 class="sf-title"><img class="sf5-sec-ic" src="{{ \App\Support\Shop\CategoryIcons::section('reviews', $template['key'] ?? null) }}" alt="" width="34" height="34" loading="lazy" decoding="async"> รีวิวร้าน</h2>
         </div>
-        <div class="sf5-rev">
+        <div class="sf5-rev" data-tour="order.store.reviews">
             <div class="sf5-rev-sum">
                 <div class="sf5-rev-avg">{{ number_format((float) ($vrStats['average'] ?? 0), 1) }}</div>
                 <div style="margin:6px 0 4px; color:var(--sf-star, #e6b347); letter-spacing:2px;" aria-hidden="true">

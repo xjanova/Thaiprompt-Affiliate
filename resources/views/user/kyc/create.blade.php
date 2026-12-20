@@ -62,7 +62,7 @@
             @csrf
 
             @foreach($slots as $name => [$label, $hint, $art])
-                <div class="nvm-field">
+                <div class="nvm-field" @if($name === 'id_card_image') data-tour="signup.kyc.id-card" @else data-tour="signup.kyc.selfie" @endif>
                     <span class="nvm-label" id="{{ $name }}-lbl">{{ $label }} <em>*</em></span>
                     <label class="nvm-drop-zone nvm-ky-drop" :class="{ 'has-file': files.{{ $name }}, 'is-bad': errors.{{ $name }} }">
                         <template x-if="! files.{{ $name }}">
@@ -92,13 +92,13 @@
 
             <div class="nvm-filter__btns">
                 <a class="nvm-btn nvm-btn--line" href="{{ route('user.kyc.index') }}">ยกเลิก</a>
-                <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="busy"><svg class="nvm-ico"><use href="#nvm-i-send"/></svg><span x-text="busy ? 'กำลังส่งเอกสาร…' : 'ส่งเอกสาร'">ส่งเอกสาร</span></button>
+                <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="busy" data-tour="signup.kyc.submit"><svg class="nvm-ico"><use href="#nvm-i-send"/></svg><span x-text="busy ? 'กำลังส่งเอกสาร…' : 'ส่งเอกสาร'">ส่งเอกสาร</span></button>
             </div>
             <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-lock"/></svg>รูปเอกสารเก็บในพื้นที่ส่วนตัว เปิดดูได้เฉพาะคุณและทีมงานที่ตรวจ</p>
         </form>
     </section>
 
-    <aside class="nvm-card nvm-box" aria-labelledby="nvm-kyc-tip-h">
+    <aside class="nvm-card nvm-box" aria-labelledby="nvm-kyc-tip-h" data-tour="signup.kyc.tips">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Photo tips</small><h2 id="nvm-kyc-tip-h">ถ่ายรูปให้ผ่านในครั้งเดียว</h2></div></div>
         <ol class="nvm-steps">
             <li>ใช้บัตรประชาชนหรือใบขับขี่ที่ยังไม่หมดอายุ</li>

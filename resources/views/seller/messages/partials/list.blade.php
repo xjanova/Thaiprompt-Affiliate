@@ -10,7 +10,7 @@
                 $statusColor = \App\Support\Seller\SellerUi::orderStatusColor($order->status);
                 $unread = (bool) $order->has_unread_messages;
             @endphp
-            <a href="{{ route('seller.orders.tracking', ['orderId' => $order->id, 'tab' => 'chat']) }}"
+            <a href="{{ route('seller.orders.tracking', ['orderId' => $order->id, 'tab' => 'chat']) }}" @if($loop->first) data-tour="shop.messages.row" @endif
                style="display:flex; gap:12px; align-items:flex-start; padding:15px 18px; text-decoration:none; color:var(--ink); border-top:1px solid color-mix(in srgb, var(--ink2) 13%, transparent);
                       {{ $unread ? 'background:color-mix(in srgb, var(--accent1) 8%, transparent);' : '' }}">
                 <span class="tp-tile" style="width:44px; height:44px; border-radius:14px; font-size:16px; font-weight:800; position:relative;">

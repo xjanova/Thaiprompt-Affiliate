@@ -34,7 +34,7 @@
 
 @section('content')
 
-<section class="nvm-ph" aria-labelledby="nvm-os-oi-h">
+<section class="nvm-ph" aria-labelledby="nvm-os-oi-h" data-tour="order.my-orders.header">
     <div class="nvm-ph__in">
         <div class="nvm-ph__txt">
             <div class="nvm-eyebrow nvm-latin">My orders</div>
@@ -58,7 +58,7 @@
 </section>
 
 @if(($statusCounts['pending'] ?? 0) > 0 && $oiStatus !== 'pending')
-    <a class="nvm-card nvm-alert" href="{{ route('orders.index', ['status' => 'pending']) }}">
+    <a class="nvm-card nvm-alert" href="{{ route('orders.index', ['status' => 'pending']) }}" data-tour="order.my-orders.pending-alert">
         <img class="nvm-alert__img" src="{{ asset('images/nova/wallet/hourglass.webp') }}" alt="" width="56" height="56" loading="lazy">
         <div class="nvm-alert__txt">
             <b>มีคำสั่งซื้อรอชำระ {{ number_format((int) $statusCounts['pending']) }} รายการ</b>
@@ -71,7 +71,7 @@
 <section class="nvm-card nvm-box" aria-labelledby="nvm-os-oil-h">
     <div class="nvm-sec-h">
         <div><small class="nvm-latin">Orders</small><h2 id="nvm-os-oil-h">รายการคำสั่งซื้อ</h2></div>
-        <nav class="nvm-tabs" aria-label="กรองสถานะคำสั่งซื้อ">
+        <nav class="nvm-tabs" aria-label="กรองสถานะคำสั่งซื้อ" data-tour="order.my-orders.tabs">
             @foreach($oiTabs as $key => [$label, $count])
                 <a href="{{ route('orders.index', $key === '' ? [] : ['status' => $key]) }}" class="{{ $oiStatus === $key ? 'is-on' : '' }}" @if($oiStatus === $key) aria-current="page" @endif>
                     {{ $label }}<span class="nvm-chip nvm-num">{{ number_format((int) $count) }}</span>
@@ -88,10 +88,10 @@
                     $oiCanPay = $order->canRetryPayment() && ! $order->isCod();
                     $oiTn = $oiTone((string) $order->status);
                 @endphp
-                <article class="nvm-card nvm-os-order" aria-label="คำสั่งซื้อ #{{ $order->order_number }}">
+                <article class="nvm-card nvm-os-order" aria-label="คำสั่งซื้อ #{{ $order->order_number }}" data-tour="order.my-orders.card">
                     <div class="nvm-os-order__head">
                         <div>
-                            <div class="nvm-os-order__no">
+                            <div class="nvm-os-order__no" data-tour="order.my-orders.status">
                                 <a class="nvm-num" href="{{ route('orders.show', $order->id) }}">#{{ $order->order_number }}</a>
                                 <span class="nvm-chip {{ $oiTn ? 'nvm-chip--'.$oiTn : '' }}">{{ $order->status_label }}</span>
                                 @if($order->isRiderDelivery())
@@ -102,7 +102,7 @@
                                 {{ $oiFmt($order->created_at) }} · {{ number_format((int) $order->total_items) }} ชิ้น · {{ \App\Support\Shop\PaymentMethod::labelTh($order->payment_method) }}
                             </div>
                         </div>
-                        <div class="nvm-os-order__amt">
+                        <div class="nvm-os-order__amt" data-tour="order.my-orders.amount">
                             <small>ยอดรวม</small>
                             <b class="nvm-num">฿{{ number_format((float) $order->total_amount, 2) }}</b>
                         </div>
@@ -123,11 +123,11 @@
                     @endif
 
                     @if($order->tracking_number)
-                        <span class="nvm-os-tag"><svg class="nvm-ico"><use href="#nvm-i-scooter"/></svg>เลขพัสดุ <b class="nvm-num">{{ $order->tracking_number }}</b></span>
+                        <span class="nvm-os-tag" data-tour="order.my-orders.tracking"><svg class="nvm-ico"><use href="#nvm-i-scooter"/></svg>เลขพัสดุ <b class="nvm-num">{{ $order->tracking_number }}</b></span>
                     @endif
 
-                    <div class="nvm-os-acts">
-                        <a class="nvm-btn nvm-btn--line nvm-btn--sm" href="{{ route('orders.show', $order->id) }}"><svg class="nvm-ico"><use href="#nvm-i-search"/></svg>ดูรายละเอียด</a>
+                    <div class="nvm-os-acts" data-tour="order.my-orders.actions">
+                        <a class="nvm-btn nvm-btn--line nvm-btn--sm" href="{{ route('orders.show', $order->id) }}" data-tour="order.my-orders.detail"><svg class="nvm-ico"><use href="#nvm-i-search"/></svg>ดูรายละเอียด</a>
                         @if($oiCanPay)
                             <form method="POST" action="{{ route('orders.retry-payment', $order->id) }}" x-data="{ busy: false }" @submit="if (busy) { $event.preventDefault(); } busy = true">
                                 @csrf
@@ -153,7 +153,7 @@
             <div class="nvm-pager nvm-gap-t">{{ $orders->withQueryString()->links() }}</div>
         @endif
     @else
-        <div class="nvm-empty">
+        <div class="nvm-empty" data-tour="order.my-orders.empty">
             <img src="{{ asset('images/nova/icons/cart.webp') }}" alt="" width="86" height="86" loading="lazy">
             <b>{{ $oiStatus === '' ? 'ยังไม่มีคำสั่งซื้อ' : 'ไม่มีคำสั่งซื้อในสถานะนี้' }}</b>
             {{ $oiStatus === '' ? 'เลือกซื้อสินค้าคุณภาพจากร้านค้าออนไลน์ได้เลย' : 'ลองเลือกสถานะอื่น' }}

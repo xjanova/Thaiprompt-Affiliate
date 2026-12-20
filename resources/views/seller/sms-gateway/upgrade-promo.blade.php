@@ -26,7 +26,7 @@
     <x-seller-v4.header title="รับชำระเงินเข้าบัญชีตนเอง" subtitle="เพิ่มยอดขายด้วยระบบรับชำระเงินตรง พร้อมยืนยันอัตโนมัติ" icon="🏦" />
 
     {{-- ป้ายใหญ่ --}}
-    <div class="tp-card" style="padding:26px 26px 28px; position:relative; overflow:hidden; background:linear-gradient(125deg, color-mix(in srgb, var(--accent1) 30%, transparent), transparent 78%);">
+    <div class="tp-card" data-tour="shop.sms.promo" style="padding:26px 26px 28px; position:relative; overflow:hidden; background:linear-gradient(125deg, color-mix(in srgb, var(--accent1) 30%, transparent), transparent 78%);">
         <div aria-hidden="true" style="position:absolute; top:-8px; right:6px; font-size:110px; line-height:1; opacity:.12;">👑</div>
         <div style="position:relative;">
             <span class="tp-pill tp-pill-gold">Enterprise Package Only</span>

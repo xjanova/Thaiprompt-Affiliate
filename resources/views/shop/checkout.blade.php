@@ -110,10 +110,10 @@
 
                     {{-- ── 1) ที่อยู่จัดส่ง ── --}}
                     @if($hasPhysicalProducts)
-                        <div class="tp-card sf-stack" style="gap:12px;">
+                        <div class="tp-card sf-stack" style="gap:12px;" data-tour="order.checkout.address">
                             <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
                                 <div class="tp-section-h"><span class="tp-tile" style="width:30px; height:30px; display:inline-grid; font-size:13px; margin-right:6px;">1</span>ที่อยู่จัดส่ง</div>
-                                <a href="{{ route('shipping-addresses.create') }}" class="tp-btn tp-btn-sm" style="text-decoration:none;"><i class="fas fa-plus"></i> เพิ่มที่อยู่ใหม่</a>
+                                <a href="{{ route('shipping-addresses.create') }}" class="tp-btn tp-btn-sm" style="text-decoration:none;" data-tour="order.checkout.add-address"><i class="fas fa-plus"></i> เพิ่มที่อยู่ใหม่</a>
                             </div>
 
                             @forelse($addresses as $address)
@@ -134,7 +134,7 @@
                                         </span>
                                         <span class="tp-muted" style="display:block; font-size:12.5px; margin-top:4px;">{{ $address->phone_number }}</span>
                                         <span style="display:block; font-size:13px; line-height:1.55; margin-top:2px; overflow-wrap:anywhere;">{{ $address->full_address }}</span>
-                                        <button type="button" class="tp-btn tp-btn-sm" style="margin-top:8px;" @click.prevent="openPin({{ (int) $address->id }})">
+                                        <button type="button" class="tp-btn tp-btn-sm" style="margin-top:8px;" data-tour="order.checkout.pin" @click.prevent="openPin({{ (int) $address->id }})">
                                             <i class="fas fa-map-pin"></i> <span x-text="hasPin({{ (int) $address->id }}) ? 'แก้ไขหมุดตำแหน่ง' : 'ปักหมุดตำแหน่ง (สำหรับไรเดอร์)'"></span>
                                         </button>
                                     </span>
@@ -152,7 +152,7 @@
                         </div>
 
                         {{-- ── 2) วิธีจัดส่ง ── --}}
-                        <div class="tp-card sf-stack" style="gap:12px;">
+                        <div class="tp-card sf-stack" style="gap:12px;" data-tour="order.checkout.delivery">
                             <div class="tp-section-h"><span class="tp-tile" style="width:30px; height:30px; display:inline-grid; font-size:13px; margin-right:6px;">2</span>วิธีจัดส่ง</div>
 
                             <button type="button" class="sf-opt" :class="delivery === 'parcel' && 'is-on'" @click="setDelivery('parcel')">
@@ -228,7 +228,7 @@
                             </template>
                         </div>
                     @else
-                        <div class="tp-card" style="display:flex; align-items:center; gap:14px;">
+                        <div class="tp-card" style="display:flex; align-items:center; gap:14px;" data-tour="order.checkout.digital">
                             <span class="tp-tile" style="width:46px; height:46px; font-size:20px;"><i class="fas fa-cloud-arrow-down"></i></span>
                             <span>
                                 <strong style="display:block; color:var(--ink);">สินค้าดิจิทัล — ไม่ต้องจัดส่ง</strong>
@@ -238,7 +238,7 @@
                     @endif
 
                     {{-- ── 3) วิธีชำระเงิน ── --}}
-                    <div class="tp-card sf-stack" style="gap:12px;">
+                    <div class="tp-card sf-stack" style="gap:12px;" data-tour="order.checkout.payment">
                         <div class="tp-section-h"><span class="tp-tile" style="width:30px; height:30px; display:inline-grid; font-size:13px; margin-right:6px;">{{ $hasPhysicalProducts ? 3 : 1 }}</span>วิธีชำระเงิน</div>
                         <input type="hidden" name="payment_method" :value="payment || ''">
 
@@ -310,7 +310,7 @@
                     </div>
 
                     {{-- ── คูปอง ── --}}
-                    <div class="tp-card sf-stack" style="gap:10px;" x-show="!legacyPayment()">
+                    <div class="tp-card sf-stack" style="gap:10px;" x-show="!legacyPayment()" data-tour="order.checkout.coupon">
                         <div class="tp-section-h"><i class="fas fa-ticket" style="color:var(--deep1);"></i> คูปองส่วนลด</div>
                         <div style="display:flex; gap:8px; flex-wrap:wrap;">
                             <label for="co-coupon" style="position:absolute; left:-9999px;">โค้ดคูปอง</label>
@@ -328,7 +328,7 @@
                     </div>
 
                     {{-- ── หมายเหตุ ── --}}
-                    <div class="tp-card sf-stack" style="gap:10px;">
+                    <div class="tp-card sf-stack" style="gap:10px;" data-tour="order.checkout.notes">
                         <label for="co-notes" class="tp-section-h"><i class="fas fa-note-sticky" style="color:var(--deep1);"></i> หมายเหตุถึงร้าน (ถ้ามี)</label>
                         <textarea id="co-notes" name="customer_notes" rows="3" maxlength="500" class="tp-input" placeholder="เช่น เวลาที่สะดวกรับของ จุดสังเกตหน้าบ้าน">{{ old('customer_notes') }}</textarea>
                         @error('customer_notes')
@@ -339,7 +339,7 @@
 
                 {{-- ── สรุปคำสั่งซื้อ ── --}}
                 <aside class="sf-sticky">
-                    <div class="tp-card sf-stack" style="gap:12px;">
+                    <div class="tp-card sf-stack" style="gap:12px;" data-tour="order.checkout.summary">
                         <div class="tp-section-h">สรุปคำสั่งซื้อ</div>
 
                         <div style="display:flex; flex-direction:column; gap:10px; max-height:260px; overflow-y:auto; padding-right:4px;">
@@ -395,7 +395,7 @@
                             </div>
                         @endif
 
-                        <div class="sf-total">
+                        <div class="sf-total" data-tour="order.checkout.total">
                             <span style="font-weight:800; color:var(--ink);">ยอดชำระ</span>
                             <span class="tp-num" x-text="money(grand())">฿{{ number_format((float) $total, 2) }}</span>
                         </div>
@@ -404,7 +404,7 @@
                         <x-turnstile point="checkout" />
 
                         <p x-show="blockReason()" x-cloak x-text="blockReason()" class="sf-note sf-note-warn" style="margin:0; font-size:12.5px;"></p>
-                        <button type="submit" class="sf-btn3d is-block" style="min-height:56px; font-size:16px;" :class="(!canSubmit() || submitting) && 'is-disabled'" :disabled="submitting">
+                        <button type="submit" class="sf-btn3d is-block" style="min-height:56px; font-size:16px;" data-tour="order.checkout.submit" :class="(!canSubmit() || submitting) && 'is-disabled'" :disabled="submitting">
                             <i class="fas" :class="submitting ? 'fa-spinner fa-spin' : 'fa-lock'"></i>
                             <span x-text="submitting ? 'กำลังสร้างคำสั่งซื้อ...' : submitLabel()">ยืนยันคำสั่งซื้อ</span>
                         </button>
@@ -442,6 +442,8 @@
 </main>
 
 <x-theme-v4.public-footer />
+{{-- 🎓 น้อง Eve — ถาม/ให้สอนการสั่งซื้อทีละขั้นได้ในหน้านี้ --}}
+<x-eve.widget surface="storefront" />
 @endsection
 
 @push('scripts')

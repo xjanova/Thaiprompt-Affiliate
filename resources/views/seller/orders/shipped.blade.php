@@ -16,12 +16,12 @@
 
     @include('seller.orders.partials.shipping-tabs', ['active' => 'shipped'])
 
-    <div class="sv4-stats">
+    <div class="sv4-stats" data-tour="shop.shipping.stats">
         <x-seller-v4.stat label="กำลังจัดส่ง" :value="number_format($stats['shipped'] ?? 0)" icon="🚚" :color="\App\Support\Seller\SellerUi::VIOLET" hint="คำสั่งซื้อ" />
         <x-seller-v4.stat label="อยู่ระหว่างทาง" :value="number_format($stats['in_transit'] ?? 0)" icon="📍" :color="\App\Support\Seller\SellerUi::INFO" hint="พัสดุ" />
     </div>
 
-    <div class="tp-card" style="padding:0; overflow:hidden;">
+    <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="shop.shipping.list">
         <div style="padding:16px 20px; display:flex; align-items:center; gap:9px;">
             <span style="width:10px; height:10px; border-radius:50%; background:{{ \App\Support\Seller\SellerUi::VIOLET }}; animation:tpPulse 1.6s ease-in-out infinite;"></span>
             <div class="sv4-h2">คำสั่งซื้อที่กำลังจัดส่ง</div>

@@ -42,7 +42,7 @@
                 <div class="nvm-eyebrow nvm-latin">Rider earnings</div>
                 <h1 id="nvm-rd-earn-h">รายได้ของคุณ</h1>
                 <p class="nvm-ph__lead">รายได้ค่าส่งจากงานที่ส่งสำเร็จ · {{ $periodLabel }}</p>
-                <div class="nvm-bal">
+                <div class="nvm-bal" data-tour="rider.earnings.total">
                     <small>รายได้{{ $periodLabel }}</small>
                     <b class="nvm-foil nvm-num">฿{{ $ui::money($gross) }}</b>
                 </div>
@@ -60,21 +60,21 @@
     {{-- 🎁 (2026-12-19) ทิปและสติ๊กเกอร์ที่ลูกค้าส่งให้ (เข้ากระเป๋าทันที แยกจากค่าส่ง) --}}
     <x-gifts.received-card role="rider" title="ทิปจากลูกค้า" />
 
-    <nav class="nvm-tabs" aria-label="เลือกช่วงเวลา">
+    <nav class="nvm-tabs" aria-label="เลือกช่วงเวลา" data-tour="rider.earnings.period">
         @foreach($periodOptions as $key => $label)
             <a href="{{ route('user.rider.earnings', ['period' => $key]) }}" class="{{ $period === $key ? 'is-on' : '' }}" @if($period === $key) aria-current="page" @endif>{{ $label }}</a>
         @endforeach
     </nav>
 
     {{-- ── กระเป๋าเงิน + ถอนเงิน ──────────────────────────────── --}}
-    <section class="nvm-card nvm-alert nvm-alert--ok" aria-label="ยอดในกระเป๋าเงิน">
+    <section class="nvm-card nvm-alert nvm-alert--ok" aria-label="ยอดในกระเป๋าเงิน" data-tour="rider.earnings.wallet">
         <img class="nvm-alert__img" src="{{ asset('images/nova/icons/wallet.webp') }}" alt="" width="58" height="58" loading="lazy">
         <div class="nvm-alert__txt">
             <b>ยอดในกระเป๋าเงิน</b>
             <p>รายได้ค่าส่งเข้ากระเป๋าเงินของคุณหลังส่งสำเร็จ</p>
         </div>
         <div class="nvm-alert__side"><b class="nvm-num">฿{{ $ui::money($walletBalance) }}</b></div>
-        <div class="nvm-rd-acts">
+        <div class="nvm-rd-acts" data-tour="rider.earnings.wallet-actions">
             @if($kycVerified)
                 <a href="{{ route('user.wallet.withdraw') }}" class="nvm-btn nvm-btn--gold nvm-btn--sm"><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg>ถอนเงิน</a>
             @else
@@ -84,7 +84,7 @@
         </div>
     </section>
 
-    <section class="nvm-kpis nvm-kpis--3" aria-label="สรุปรายได้">
+    <section class="nvm-kpis nvm-kpis--3" aria-label="สรุปรายได้" data-tour="rider.earnings.kpis">
         @foreach($kpis as [$label, $en, $value, $img, $foot])
             <div class="nvm-card nvm-kpi">
                 <img class="nvm-kpi__img" src="{{ asset('images/nova/'.$img.'.webp') }}" alt="" width="78" height="78" loading="lazy">
@@ -97,14 +97,14 @@
     </section>
 
     @if(!$kycVerified)
-        <a class="nvm-card nvm-alert nvm-alert--info" href="{{ route('user.kyc.index') }}">
+        <a class="nvm-card nvm-alert nvm-alert--info" href="{{ route('user.kyc.index') }}" data-tour="rider.earnings.kyc">
             <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg></span>
             <div class="nvm-alert__txt"><b>ถอนรายได้ต้องยืนยันตัวตน (KYC) ก่อน</b><p>ทำครั้งเดียว ใช้เวลาไม่กี่นาที — แตะเพื่อยืนยันตัวตนตอนนี้</p></div>
         </a>
     @endif
 
     @if((int) ($summary['unsettled_jobs'] ?? 0) > 0)
-        <section class="nvm-card nvm-alert" role="status">
+        <section class="nvm-card nvm-alert" role="status" data-tour="rider.earnings.unsettled">
             <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg></span>
             <div class="nvm-alert__txt">
                 <b>มี {{ number_format((int) $summary['unsettled_jobs']) }} งานที่ระบบกำลังเคลียร์เงิน</b>
@@ -114,7 +114,7 @@
     @endif
 
     {{-- ── กราฟรายได้รายวัน ─────────────────────────────────────── --}}
-    <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-daily-h">
+    <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-daily-h" data-tour="rider.earnings.daily">
         <div class="nvm-sec-h">
             <div><small class="nvm-latin">Daily</small><h2 id="nvm-rd-daily-h">รายได้รายวัน</h2></div>
             @if($bestDay && $bestDay['earnings'] > 0)
@@ -137,7 +137,7 @@
     </section>
 
     {{-- ── รายการงานที่ได้รายได้ ───────────────────────────────── --}}
-    <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-paid-h">
+    <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-paid-h" data-tour="rider.earnings.jobs">
         <div class="nvm-sec-h">
             <div><small class="nvm-latin">Completed jobs</small><h2 id="nvm-rd-paid-h">งานที่ส่งสำเร็จ</h2></div>
             <span class="nvm-chip nvm-num">ทั้งหมด {{ number_format($recentJobs->total()) }} งาน</span>

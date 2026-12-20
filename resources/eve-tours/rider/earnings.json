@@ -1,0 +1,131 @@
+{
+  "id": "rider.earnings",
+  "group": "rider",
+  "title": "หน้ารายได้ไรเดอร์",
+  "summary": "ดูรายได้ตามช่วงเวลา ยอดในกระเป๋า วิธีถอนเงิน และรายการงานที่ได้เงิน",
+  "pages": {
+    "web": [
+      "user.rider.earnings"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "รายได้ของคุณ",
+      "body": "หน้านี้สรุปรายได้ค่าส่งจากงานที่ส่งสำเร็จ ดูยอดในกระเป๋า และไปถอนเงินได้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "total",
+      "title": "รายได้ช่วงที่เลือก",
+      "body": "ตัวเลขใหญ่คือรายได้ในช่วงเวลาที่เลือก ป้ายด้านล่างบอกจำนวนงานและรายได้เฉลี่ยต่องาน",
+      "target": {
+        "web": "rider.earnings.total"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "period",
+      "title": "เลือกช่วงเวลา",
+      "body": "กดเลือก วันนี้ สัปดาห์นี้ เดือนนี้ หรือ ทั้งหมด ค่าเริ่มต้นคือสัปดาห์นี้\nยอดรายได้ด้านบน การ์ดงานเก็บเงินปลายทาง และกราฟรายวันจะเปลี่ยนตามช่วงที่เลือก",
+      "target": {
+        "web": "rider.earnings.period"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "wallet",
+      "title": "ยอดในกระเป๋าเงิน",
+      "body": "รายได้ค่าส่งเข้ากระเป๋าเงินหลังส่งงานสำเร็จ ตัวเลขด้านขวาคือยอดที่มีตอนนี้ เงินในกระเป๋ายังใช้หักยอดนำส่งของงานเก็บเงินปลายทางด้วย",
+      "target": {
+        "web": "rider.earnings.wallet"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "wallet-actions",
+      "title": "ถอนเงินและดูประวัติ",
+      "body": "ถ้ายืนยันตัวตนแล้ว จะเห็นปุ่ม ถอนเงิน ถ้ายังไม่ยืนยัน จะเห็นปุ่ม ยืนยันตัวตนก่อนถอน\nกด ประวัติกระเป๋า เพื่อดูเงินเข้าออกทั้งหมด",
+      "target": {
+        "web": "rider.earnings.wallet-actions"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "kpis",
+      "title": "สรุปตัวเลข",
+      "body": "รายได้เดือนนี้ นับจากวันที่ 1 ของเดือน\nรายได้สะสมทั้งหมด ตั้งแต่เริ่มเป็นไรเดอร์\nงานเก็บเงินปลายทาง จำนวนงาน COD ในช่วงที่เลือก ยอดที่เก็บจากลูกค้า และยอดที่นำส่งเข้าระบบ",
+      "target": {
+        "web": "rider.earnings.kpis"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "kyc",
+      "title": "ยืนยันตัวตนก่อนถอน",
+      "body": "การถอนรายได้ต้องยืนยันตัวตน (KYC) ก่อน ทำครั้งเดียว แตะกล่องนี้เพื่อไปหน้ายืนยันตัวตน",
+      "target": {
+        "web": "rider.earnings.kyc"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "unsettled",
+      "title": "งานที่กำลังเคลียร์เงิน",
+      "body": "บางงานยังเคลียร์เงินไม่เสร็จ เช่น รอหักยอดนำส่งเงินปลายทาง ระบบจะลองใหม่เอง ให้คงเงินในกระเป๋าไว้ให้พอ",
+      "target": {
+        "web": "rider.earnings.unsettled"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "daily",
+      "title": "กราฟรายได้รายวัน",
+      "body": "แต่ละแท่งคือรายได้ 1 วัน แท่งที่เน้นคือวันนี้ ป้ายมุมขวาบอกวันที่ได้มากที่สุด กราฟแสดงเมื่อเลือก สัปดาห์นี้ หรือ เดือนนี้",
+      "target": {
+        "web": "rider.earnings.daily"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "jobs",
+      "title": "งานที่ส่งสำเร็จ",
+      "body": "รายการงานที่ได้รายได้ ล่าสุดอยู่บน แต่ละแถวบอกวันที่ ค่าส่ง ยอด COD และรายได้ของคุณ\nป้าย เข้ากระเป๋าแล้ว คือเงินเข้าแล้ว ป้าย กำลังเคลียร์เงิน คือยังรอระบบ แตะแถวเพื่อดูรายละเอียดงาน",
+      "target": {
+        "web": "rider.earnings.jobs"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

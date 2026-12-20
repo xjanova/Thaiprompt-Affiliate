@@ -47,7 +47,7 @@
 
 <main style="flex:1; padding-bottom:40px; --store-a: {{ $bsPrimary }}; --store-b: {{ $bsSecondary }};">
     <section class="sf-wrap" style="padding-top:22px;">
-        <div class="tp-card" style="padding:0; overflow:hidden;">
+        <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="order.store.header">
             <div style="position:relative; height:clamp(140px, 22vw, 230px); background:linear-gradient(135deg, var(--store-a), var(--store-b));">
                 @if($bsBanner)
                     <img src="{{ $bsBanner }}" alt="" aria-hidden="true" fetchpriority="high"
@@ -141,7 +141,7 @@
 
     <section class="sf-wrap sf-section" id="products">
         <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px;">
-            <div class="sf-scroll" style="padding-bottom:4px; max-width:100%;">
+            <div class="sf-scroll" style="padding-bottom:4px; max-width:100%;" data-tour="order.store.categories">
                 <a href="{{ request()->fullUrlWithQuery(['category' => null, 'page' => null]) }}#products" class="sf-chip {{ $bsCategory === '' ? 'is-on' : '' }}">ทั้งหมด</a>
                 @foreach($storeCategories ?? [] as $cat)
                     <a href="{{ request()->fullUrlWithQuery(['category' => $cat->slug, 'page' => null]) }}#products" class="sf-chip {{ $bsCategory === $cat->slug ? 'is-on' : '' }}">
@@ -149,7 +149,7 @@
                     </a>
                 @endforeach
             </div>
-            <form method="GET" action="{{ url()->current() }}" style="display:flex; align-items:center; gap:6px;">
+            <form method="GET" action="{{ url()->current() }}" style="display:flex; align-items:center; gap:6px;" data-tour="order.store.sort">
                 @if($bsCategory !== '')
                     <input type="hidden" name="category" value="{{ $bsCategory }}">
                 @endif
@@ -163,7 +163,7 @@
         </div>
 
         @if($products->count() > 0)
-            <div class="sf-grid">
+            <div class="sf-grid" data-tour="order.store.grid">
                 @foreach($products as $product)
                     <x-theme-v4.product-card :product="$product" :favorited="in_array((int) $product->id, $bsFavIds, true)" />
                 @endforeach
@@ -174,7 +174,7 @@
                 </div>
             @endif
         @else
-            <div class="tp-card" style="text-align:center; padding:40px 16px;">
+            <div class="tp-card" style="text-align:center; padding:40px 16px;" data-tour="order.store.empty">
                 <div style="font-size:44px;" aria-hidden="true">📦</div>
                 <h2 style="margin:10px 0 6px; font-size:18px; font-weight:800; color:var(--ink);">ยังไม่มีสินค้าในหมวดนี้</h2>
                 <a href="{{ url()->current() }}" class="sf-btn3d" style="margin-top:8px;">ดูสินค้าทั้งหมดของร้าน</a>
@@ -183,7 +183,7 @@
     </section>
 
     <section class="sf-wrap sf-section">
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:14px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:14px;" data-tour="order.store.info">
             <div class="tp-card">
                 <div class="tp-section-h" style="margin-bottom:10px;"><i class="fas fa-address-card" style="color:var(--deep1);"></i> ติดต่อร้าน</div>
                 <div style="display:flex; flex-direction:column; gap:8px; font-size:13.5px; color:var(--ink2);">

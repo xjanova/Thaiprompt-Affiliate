@@ -17,7 +17,7 @@
     @include('seller.marketing.partials.nav')
 
     @unless($canPromote)
-        <div class="tp-card" style="border-left:4px solid var(--tp-warn, #e0a52e);">
+        <div class="tp-card" style="border-left:4px solid var(--tp-warn, #e0a52e);" data-tour="shop.promote.blocked">
             <div style="font-weight:800;">⏳ {{ $promoCheck['reason'] ?? 'ยังใช้สิทธิ์โปรโมทไม่ได้ตอนนี้' }}</div>
             @if($availableAt)
                 <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">ใช้สิทธิ์ได้อีกครั้ง {{ \Illuminate\Support\Carbon::parse($availableAt)->format('d/m/Y H:i') }} ({{ \Illuminate\Support\Carbon::parse($availableAt)->diffForHumans() }})</div>
@@ -26,7 +26,7 @@
     @endunless
 
     @if($products->count() > 0)
-        <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:16px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:16px;" data-tour="shop.promote.list">
             @foreach($products as $product)
                 <div class="tp-card" style="padding:0; overflow:hidden; display:flex; flex-direction:column;">
                     <div class="tp-inset-sm" style="aspect-ratio:4/3; display:grid; place-items:center; overflow:hidden; border-radius:0; font-size:40px;">
@@ -41,11 +41,11 @@
                         <div class="tp-num" style="font-weight:800; color:var(--deep1);">฿{{ number_format((float) $product->price, 2) }}</div>
                         <div style="font-size:11.5px; color:var(--ink2);">ลงขายเมื่อ {{ optional($product->created_at)->diffForHumans() }}</div>
                         <div style="display:flex; gap:8px; margin-top:auto; flex-wrap:wrap;">
-                            <button type="button" class="tp-btn tp-btn-sm" style="flex:1;" @click="open(@js(route('seller.marketing.preview-score', $product)), @js($product->name))">📊 คะแนน AI</button>
+                            <button type="button" class="tp-btn tp-btn-sm" style="flex:1;" @if($loop->first) data-tour="shop.promote.score" @endif @click="open(@js(route('seller.marketing.preview-score', $product)), @js($product->name))">📊 คะแนน AI</button>
                             <form method="POST" action="{{ route('seller.marketing.promote', $product) }}" style="flex:1;"
                                   onsubmit="return confirm('ใช้สิทธิ์โปรโมทสินค้านี้ {{ \App\Models\NewProductPromotion::PROMOTION_DAYS }} วัน? ระหว่างโปรโมทจะแก้ไขสินค้าไม่ได้ และสินค้าชิ้นนี้ใช้สิทธิ์ได้ครั้งเดียว');">
                                 @csrf
-                                <button type="submit" class="tp-btn tp-btn-primary tp-btn-sm" style="width:100%; {{ $canPromote ? '' : 'opacity:.5; cursor:not-allowed;' }}" @disabled(! $canPromote)>🚀 โปรโมท</button>
+                                <button type="submit" @if($loop->first) data-tour="shop.promote.submit" @endif class="tp-btn tp-btn-primary tp-btn-sm" style="width:100%; {{ $canPromote ? '' : 'opacity:.5; cursor:not-allowed;' }}" @disabled(! $canPromote)>🚀 โปรโมท</button>
                             </form>
                         </div>
                     </div>
@@ -57,9 +57,9 @@
         @endif
     @else
         <div class="tp-card">
-            <x-seller-kit.empty icon="📦" title="ไม่มีสินค้าที่ใช้สิทธิ์ได้" text="สินค้าที่เปิดขายและยังไม่เคยโปรโมทจะแสดงที่นี่">
+            <div data-tour="shop.promote.empty"><x-seller-kit.empty icon="📦" title="ไม่มีสินค้าที่ใช้สิทธิ์ได้" text="สินค้าที่เปิดขายและยังไม่เคยโปรโมทจะแสดงที่นี่">
                 <a href="{{ route('seller.products.create') }}" class="tp-btn tp-btn-primary tp-btn-sm">➕ เพิ่มสินค้าใหม่</a>
-            </x-seller-kit.empty>
+            </x-seller-kit.empty></div>
         </div>
     @endif
 

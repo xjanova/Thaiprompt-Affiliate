@@ -1,0 +1,239 @@
+{
+  "id": "shop.order-detail",
+  "group": "shop",
+  "title": "รายละเอียดคำสั่งซื้อ: ยืนยัน จัดส่ง และเรียกไรเดอร์",
+  "summary": "ทำตามขั้นตอนของออเดอร์ ตั้งแต่ยืนยันรับ จัดส่ง เรียกไรเดอร์ พิมพ์ใบส่งของ จนถึงแชทกับลูกค้า",
+  "pages": {
+    "web": [
+      "seller.orders.show"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "จัดการออเดอร์ทีละขั้น",
+      "body": "ขั้นตอนปกติคือ ยืนยันรับคำสั่งซื้อ แล้วกรอกเลขพัสดุหรือเรียกไรเดอร์ จากนั้นสินค้าส่งถึงลูกค้า ปุ่มจะแสดงเฉพาะขั้นที่ทำได้ตอนนั้นค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "status",
+      "title": "สถานะออเดอร์",
+      "body": "ป้ายนี้คือสถานะปัจจุบันของออเดอร์ ด้านบนยังบอกวันที่สั่งและวิธีชำระเงิน",
+      "target": {
+        "web": "shop.order.status-pill"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "unpaid",
+      "title": "ยังไม่ได้ชำระเงิน",
+      "body": "ลูกค้ายังไม่ได้ชำระเงิน จึงยังไม่ต้องเตรียมของ เมื่อลูกค้าชำระแล้ว ปุ่มจัดการจะขึ้นมาเอง",
+      "target": {
+        "web": "shop.order.unpaid"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "actions",
+      "title": "จัดการคำสั่งซื้อ",
+      "body": "กล่องนี้รวมปุ่มของขั้นตอนที่ทำได้ตอนนี้ ข้อความใต้หัวข้อบอกลำดับงานของออเดอร์นี้ ระบบตรวจซ้ำทุกครั้งที่กดว่าทำได้จริง",
+      "target": {
+        "web": "shop.order.actions"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "confirm",
+      "title": "ยืนยันรับคำสั่งซื้อ",
+      "body": "กดเมื่อตรวจแล้วว่ามีของพร้อมส่ง สถานะจะเปลี่ยนเป็นกำลังเตรียม และลูกค้าจะรู้ว่าร้านรับออเดอร์แล้ว",
+      "target": {
+        "web": "shop.order.confirm"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "call-rider",
+      "title": "เรียกไรเดอร์มารับของ",
+      "body": "ใช้เมื่อลูกค้าเลือกส่งด้วยไรเดอร์ เลือก ทุกคนที่ว่างใกล้ร้าน (เร็วที่สุด) หรือ เลือกไรเดอร์เอง เพื่อดูคะแนนแล้วเลือกคนที่ไว้ใจ เตรียมของให้พร้อมก่อนกด ระบบจะถามยืนยันอีกครั้ง",
+      "target": {
+        "web": "shop.order.call-rider"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "ship-form",
+      "title": "กรอกเลขพัสดุ",
+      "body": "เลือกบริษัทขนส่ง กรอกเลขพัสดุ และวันที่คาดว่าจะถึง (ไม่บังคับ) แล้วกด บันทึกเลขพัสดุ สถานะจะเปลี่ยนเป็นจัดส่งแล้ว และลูกค้าติดตามพัสดุได้",
+      "target": {
+        "web": "shop.order.ship-form"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "deliver",
+      "title": "ยืนยันส่งถึงแล้ว",
+      "body": "กดเมื่อลูกค้าได้รับสินค้าจริง ระบบถามยืนยันก่อน หลังยืนยันจะเริ่มนับวันปล่อยรายได้เข้ากระเป๋าร้าน",
+      "target": {
+        "web": "shop.order.deliver"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "pickup-ready",
+      "title": "พร้อมให้รับที่ร้าน",
+      "body": "ลูกค้าเลือกมารับที่ร้าน เตรียมของเสร็จแล้วกดปุ่มนี้ ระบบจะแจ้งลูกค้าว่ามารับได้",
+      "target": {
+        "web": "shop.order.pickup-ready"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "pickup-code",
+      "title": "รหัสรับของ",
+      "body": "ลูกค้ามาถึงแล้ว ขอรหัสรับของ 6 หลักจากแอปของลูกค้า กรอกในช่องนี้แล้วกด ยืนยันส่งมอบที่ร้าน รหัสถูกเงินเข้ากระเป๋าร้านทันที กรอกผิด 5 ครั้งระบบล็อก 10 นาที",
+      "target": {
+        "web": "shop.order.pickup-code"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "cancel",
+      "title": "ยกเลิกคำสั่งซื้อ",
+      "body": "ใช้เมื่อส่งไม่ได้ เช่น สินค้าหมด ต้องพิมพ์เหตุผลซึ่งลูกค้าจะเห็น ถ้าลูกค้าชำระแล้วระบบคืนเงินและคืนสต็อกให้ การยกเลิกย้อนกลับไม่ได้ จึงควรใช้เมื่อจำเป็นเท่านั้น",
+      "target": {
+        "web": "shop.order.cancel"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "rider",
+      "title": "ส่งด้วยไรเดอร์",
+      "body": "แสดงสถานะงาน เลขงาน ชื่อและทะเบียนรถไรเดอร์ ปุ่มโทร และลิงก์ติดตามแบบสด ถ้ายังไม่มีคนรับงาน เพิ่มโบนัสได้ โดยโบนัสหักจากรายได้ร้านของออเดอร์นี้",
+      "target": {
+        "web": "shop.order.rider"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "items",
+      "title": "สินค้าในออเดอร์",
+      "body": "รายการสินค้าของร้านคุณในออเดอร์นี้ พร้อมราคา จำนวน และสถานะของแต่ละรายการ ใช้เป็นรายการเตรียมของ",
+      "target": {
+        "web": "shop.order.items"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "earning",
+      "title": "สรุปเงินของร้าน",
+      "body": "ยอดขายของร้าน หักค่า GP แพลตฟอร์ม เหลือรายได้สุทธิ รายได้เข้ากระเป๋าหลังลูกค้าได้รับสินค้าและครบระยะพักเงิน",
+      "target": {
+        "web": "shop.order.earning"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "customer",
+      "title": "ข้อมูลลูกค้า",
+      "body": "ชื่อ เบอร์โทร และอีเมลของลูกค้า กดเบอร์เพื่อโทร ปุ่ม แชทกับลูกค้า เปิดหน้าคุยกับลูกค้าของออเดอร์นี้",
+      "target": {
+        "web": "shop.order.customer"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "address",
+      "title": "ที่อยู่จัดส่ง",
+      "body": "ที่อยู่ตามที่ลูกค้ากรอกตอนสั่ง ถ้าลูกค้าแก้ที่อยู่ภายหลังจะไม่กระทบออเดอร์นี้ ถ้ามีพิกัดจะมีปุ่ม เปิดแผนที่",
+      "target": {
+        "web": "shop.order.address"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "summary",
+      "title": "สถานะและการชำระเงิน",
+      "body": "สรุปสถานะ วันที่สั่ง วิธีชำระเงิน สถานะการชำระ และวิธีส่งว่าเป็นไรเดอร์หรือพัสดุ",
+      "target": {
+        "web": "shop.order.summary"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "print",
+      "title": "พิมพ์ใบส่งของ",
+      "body": "เปิดใบส่งของในแท็บใหม่ สำหรับพิมพ์แปะกล่อง",
+      "target": {
+        "web": "shop.order.print"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "tracking",
+      "title": "การจัดส่ง & แชท",
+      "body": "เปิดหน้าอัปเดตสถานะการส่งระหว่างทาง และแชทกับลูกค้าของออเดอร์นี้",
+      "target": {
+        "web": "shop.order.tracking"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

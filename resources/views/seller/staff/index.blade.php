@@ -13,18 +13,18 @@
 
     <x-seller-kit.header title="พนักงานร้าน" icon="👥" crumb="ร้านค้า · พนักงาน"
                          subtitle="ระบบพนักงานฟรีทุกร้าน — เก็บข้อมูลพนักงาน แผนก กะงาน และรหัส PIN สำหรับเข้าเครื่อง POS">
-        <a href="{{ route('seller.staff.create') }}" class="tp-btn tp-btn-primary">＋ เพิ่มพนักงาน</a>
+        <a href="{{ route('seller.staff.create') }}" class="tp-btn tp-btn-primary" data-tour="shop.staff.add">＋ เพิ่มพนักงาน</a>
     </x-seller-kit.header>
 
     @include('seller.staff.partials.nav')
 
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px;">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px;" data-tour="shop.staff.stats">
         <x-seller-kit.stat label="พนักงานทั้งหมด" :value="number_format((int) $stats['total'])" icon="👥" tone="info" />
         <x-seller-kit.stat label="ทำงานอยู่" :value="number_format((int) $stats['active'])" icon="✅" tone="ok" />
         <x-seller-kit.stat label="ทดลองงาน" :value="number_format((int) $stats['probation'])" icon="⏳" tone="warn" />
     </div>
 
-    <form method="GET" action="{{ route('seller.staff.index') }}" class="tp-card" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; align-items:end;">
+    <form method="GET" action="{{ route('seller.staff.index') }}" class="tp-card" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; align-items:end;" data-tour="shop.staff.filter">
         <div style="min-width:0;">
             <label for="st-q" style="font-size:12px; font-weight:700; color:var(--ink2);">ค้นหา</label>
             <input id="st-q" type="search" name="search" value="{{ request('search') }}" placeholder="ชื่อ รหัสพนักงาน หรือเบอร์โทร" class="tp-input" style="margin-top:6px;">
@@ -54,7 +54,7 @@
         </div>
     </form>
 
-    <div class="tp-card" style="padding:0; overflow:hidden;">
+    <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="shop.staff.table">
         @if($employees->count() > 0)
             <div style="overflow-x:auto;">
                 <table style="width:100%; border-collapse:collapse; min-width:760px;">
@@ -93,7 +93,7 @@
                                 <td style="{{ $td }} text-align:center;">
                                     <x-seller-kit.pill :tone="($employee->posAssignment && $employee->posAssignment->is_active) ? 'ok' : 'muted'">{{ ($employee->posAssignment && $employee->posAssignment->is_active) ? '🔑 มี PIN' : 'ไม่ได้ใช้' }}</x-seller-kit.pill>
                                 </td>
-                                <td style="{{ $td }} text-align:right; white-space:nowrap;">
+                                <td style="{{ $td }} text-align:right; white-space:nowrap;" @if($loop->first) data-tour="shop.staff.actions" @endif>
                                     <a href="{{ route('seller.staff.show', $employee) }}" class="tp-btn tp-btn-sm">ดู</a>
                                     <a href="{{ route('seller.staff.edit', $employee) }}" class="tp-btn tp-btn-sm">แก้ไข</a>
                                     <form method="POST" action="{{ route('seller.staff.destroy', $employee) }}" style="display:inline;"

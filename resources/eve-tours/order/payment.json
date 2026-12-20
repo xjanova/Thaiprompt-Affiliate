@@ -1,0 +1,156 @@
+{
+  "id": "order.payment",
+  "group": "order",
+  "title": "ชำระเงินและผลการสั่งซื้อ",
+  "summary": "จ่ายเงินของคำสั่งซื้อที่ค้างอยู่ อ่านผลการสั่งซื้อ และไปดูสถานะต่อ",
+  "pages": {
+    "web": [
+      "checkout.payment",
+      "checkout.success"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "หลังสร้างคำสั่งซื้อ",
+      "body": "หน้านี้แสดงหลังกดยืนยันคำสั่งซื้อแล้ว ใช้จ่ายเงินที่ยังค้างอยู่ หรือดูผลการสั่งซื้อ น้อง Eve จะอธิบายแต่ละส่วนค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "method",
+      "title": "วิธีชำระเงินที่เลือกไว้",
+      "body": "วิธีจ่ายถูกเลือกไว้ตั้งแต่หน้าชำระเงิน หน้านี้ใช้จ่ายตามวิธีนั้น บรรทัดใต้หัวข้อหน้าบอกหมายเลขคำสั่งซื้อและยอดที่ต้องจ่าย",
+      "target": {
+        "web": "order.payment.method"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "action",
+      "title": "ทำรายการจ่าย",
+      "body": "กล่องนี้เปลี่ยนตามวิธีจ่าย\nกระเป๋าเงิน บอกยอดคงเหลือและยอดหลังจ่าย ถ้าไม่พอ กด เติมเงินกระเป๋า\nพร้อมเพย์หรือโอนธนาคาร ต้องโอนให้ตรงยอดรวมเศษสตางค์ ระบบจึงยืนยันเองอัตโนมัติ\nบัตร จะไปจ่ายที่หน้าของ Stripe\nกดปุ่มในกล่องเมื่อพร้อมจ่ายเท่านั้น",
+      "target": {
+        "web": "order.payment.action"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "summary",
+      "title": "สรุปคำสั่งซื้อ",
+      "body": "รายการสินค้า ยอดรวม ค่าส่ง ส่วนลด และที่อยู่จัดส่ง ด้านล่างสุดคือเลขรายการและเวลาหมดอายุ ถ้ารายการหมดอายุ เปิดหน้านี้ใหม่ ระบบจะออกรายการใหม่ให้",
+      "target": {
+        "web": "order.payment.summary"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "back",
+      "title": "ยังไม่สะดวกจ่าย",
+      "body": "กด กลับไปดูคำสั่งซื้อ เพื่อไปหน้ารายละเอียด แล้วกลับมาจ่ายภายหลังได้จากปุ่ม ชำระเงินตอนนี้ ในหน้านั้น ร้านจะเริ่มเตรียมของหลังจ่ายเรียบร้อย",
+      "target": {
+        "web": "order.payment.back"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "status",
+      "title": "ผลการสั่งซื้อ",
+      "body": "หัวข้อบอกผล เช่น สั่งซื้อและชำระเงินสำเร็จ หรือ สร้างคำสั่งซื้อแล้ว รอชำระเงิน ใต้หัวข้อคือหมายเลขคำสั่งซื้อ ใช้เลขนี้อ้างอิงเวลาติดต่อร้านหรือทีมงาน",
+      "target": {
+        "web": "order.payment.status"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "facts",
+      "title": "ข้อมูลสำคัญ",
+      "body": "การ์ด 4 ใบบอกวิธีชำระเงิน สถานะการชำระ วิธีจัดส่ง และวันเวลาที่สั่งซื้อ",
+      "target": {
+        "web": "order.payment.facts"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "rider",
+      "title": "ส่งด่วนด้วยไรเดอร์",
+      "body": "เมื่อร้านเตรียมของเสร็จ ระบบจะเรียกไรเดอร์ใกล้ร้านมารับ เมื่อมีปุ่ม ติดตามไรเดอร์ ขึ้นมา กดเพื่อดูตำแหน่งไรเดอร์แบบสด",
+      "target": {
+        "web": "order.payment.rider"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "items",
+      "title": "รายการสินค้าและยอดเงิน",
+      "body": "สินค้าที่สั่ง จำนวน ราคาต่อชิ้น และยอดรวมทั้งหมดของคำสั่งซื้อนี้",
+      "target": {
+        "web": "order.payment.items"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "siblings",
+      "title": "คำสั่งซื้อจากร้านอื่น",
+      "body": "สั่งจากหลายร้านพร้อมกัน ระบบแยกเป็นคำสั่งซื้อละร้าน รายการนี้คือคำสั่งซื้ออื่นจากการสั่งครั้งเดียวกัน แตะเพื่อดูหรือจ่ายแต่ละคำสั่งซื้อ",
+      "target": {
+        "web": "order.payment.siblings"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "pay-now",
+      "title": "ชำระเงินตอนนี้",
+      "body": "คำสั่งซื้อนี้ยังไม่ได้จ่าย กดปุ่มนี้เมื่อพร้อม ระบบจะพาไปหน้าชำระเงิน ร้านจะเริ่มเตรียมของหลังจ่ายเรียบร้อย",
+      "target": {
+        "web": "order.payment.pay-now"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "detail",
+      "title": "ไปดูสถานะคำสั่งซื้อ",
+      "body": "กด ดูรายละเอียดคำสั่งซื้อ เพื่อติดตามสถานะ เลขพัสดุ และไรเดอร์ เมื่อเปิดแล้วเรียกน้อง Eve เลือกเรื่อง รายละเอียดคำสั่งซื้อ เพื่อเรียนต่อ",
+      "target": {
+        "web": "order.payment.detail"
+      },
+      "action": "click",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

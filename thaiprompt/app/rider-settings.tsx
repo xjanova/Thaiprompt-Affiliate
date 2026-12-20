@@ -39,6 +39,7 @@ import {
   selectionHaptic,
   type IconName,
 } from '@/components/ui';
+import { TourTarget } from '@/components/eve/tour/EveTour';
 import { Field, StickyBar } from '@/components/shop';
 import { IconTile, NoticeBanner } from '@/components/merchant';
 import { SkeletonCard } from '@/components/merchant/SkeletonBlock';
@@ -366,47 +367,49 @@ export default function RiderSettingsScreen() {
 
       {/* ---------- หัวใจจากลูกค้า + การมองเห็นบนแผนที่ ---------- */}
       {(hearts !== null || d.showOnNearby !== null) && (
-        <Card3D padding={spacing.lg} style={styles.sectionBottom}>
-          {hearts !== null && (
-            <View style={styles.head} accessible accessibilityLabel={`หัวใจจากลูกค้า ${hearts} ดวง`}>
-              <IconTile icon="heart" tone="danger" />
-              <View style={styles.flex}>
-                <Text style={[typography.h3, { color: colors.textStrong }]}>
-                  หัวใจจากลูกค้า{' '}
-                  <Text style={[typography.h3, { color: colors.danger }]}>{hearts.toLocaleString('th-TH')}</Text> ดวง
-                </Text>
-                <Text style={[typography.caption, { color: colors.textMuted }]}>
-                  ลูกค้าให้หัวใจหลังส่งสำเร็จ ลูกค้าประจำที่ให้หัวใจคุณมากพอ เรียกคุณมาส่งของได้โดยตรง
-                </Text>
+        <TourTarget id="rider.app.settings.visibility">
+          <Card3D padding={spacing.lg} style={styles.sectionBottom}>
+            {hearts !== null && (
+              <View style={styles.head} accessible accessibilityLabel={`หัวใจจากลูกค้า ${hearts} ดวง`}>
+                <IconTile icon="heart" tone="danger" />
+                <View style={styles.flex}>
+                  <Text style={[typography.h3, { color: colors.textStrong }]}>
+                    หัวใจจากลูกค้า{' '}
+                    <Text style={[typography.h3, { color: colors.danger }]}>{hearts.toLocaleString('th-TH')}</Text> ดวง
+                  </Text>
+                  <Text style={[typography.caption, { color: colors.textMuted }]}>
+                    ลูกค้าให้หัวใจหลังส่งสำเร็จ ลูกค้าประจำที่ให้หัวใจคุณมากพอ เรียกคุณมาส่งของได้โดยตรง
+                  </Text>
+                </View>
               </View>
-            </View>
-          )}
-          {d.showOnNearby !== null && (
-            <View style={[styles.switchRow, hearts === null && styles.switchRowFirst, { borderTopColor: colors.divider }]}>
-              <View style={styles.flex}>
-                <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>
-                  ให้ลูกค้าเห็นฉันบนแผนที่ไรเดอร์ใกล้ฉัน
-                </Text>
-                <Text style={[typography.caption, { color: colors.textMuted }]}>
-                  {d.showOnNearby
-                    ? 'ลูกค้าเห็นตำแหน่งโดยประมาณ (ไม่ใช่จุดจริง) เฉพาะตอนคุณออนไลน์'
-                    : 'ซ่อนจากแผนที่ ยังรับงานได้ตามปกติ'}
-                </Text>
+            )}
+            {d.showOnNearby !== null && (
+              <View style={[styles.switchRow, hearts === null && styles.switchRowFirst, { borderTopColor: colors.divider }]}>
+                <View style={styles.flex}>
+                  <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>
+                    ให้ลูกค้าเห็นฉันบนแผนที่ไรเดอร์ใกล้ฉัน
+                  </Text>
+                  <Text style={[typography.caption, { color: colors.textMuted }]}>
+                    {d.showOnNearby
+                      ? 'ลูกค้าเห็นตำแหน่งโดยประมาณ (ไม่ใช่จุดจริง) เฉพาะตอนคุณออนไลน์'
+                      : 'ซ่อนจากแผนที่ ยังรับงานได้ตามปกติ'}
+                  </Text>
+                </View>
+                <Switch
+                  value={d.showOnNearby}
+                  onValueChange={(v) => {
+                    selectionHaptic();
+                    update({ showOnNearby: v });
+                  }}
+                  disabled={saving}
+                  trackColor={{ false: colors.border, true: colors.success }}
+                  thumbColor={colors.card}
+                  accessibilityLabel="ให้ลูกค้าเห็นฉันบนแผนที่ไรเดอร์ใกล้ฉัน"
+                />
               </View>
-              <Switch
-                value={d.showOnNearby}
-                onValueChange={(v) => {
-                  selectionHaptic();
-                  update({ showOnNearby: v });
-                }}
-                disabled={saving}
-                trackColor={{ false: colors.border, true: colors.success }}
-                thumbColor={colors.card}
-                accessibilityLabel="ให้ลูกค้าเห็นฉันบนแผนที่ไรเดอร์ใกล้ฉัน"
-              />
-            </View>
-          )}
-        </Card3D>
+            )}
+          </Card3D>
+        </TourTarget>
       )}
 
       {/* ---------- ยานพาหนะและการติดต่อ ---------- */}
@@ -415,40 +418,44 @@ export default function RiderSettingsScreen() {
           <IconTile icon="moped" />
           <Text style={[typography.h3, styles.flex, { color: colors.textStrong }]}>ยานพาหนะและการติดต่อ</Text>
         </View>
-        <Field
-          label="เบอร์โทรที่ลูกค้าและร้านติดต่อได้"
-          required
-          value={d.phone}
-          onChangeText={(t) => update({ phone: t.replace(/[^\d-]/g, '').slice(0, 12) }, 'phone')}
-          keyboardType="phone-pad"
-          textContentType="telephoneNumber"
-          placeholder="08x-xxx-xxxx"
-          editable={!saving}
-          error={errors.phone}
-        />
+        <TourTarget id="rider.app.settings.phone">
+          <Field
+            label="เบอร์โทรที่ลูกค้าและร้านติดต่อได้"
+            required
+            value={d.phone}
+            onChangeText={(t) => update({ phone: t.replace(/[^\d-]/g, '').slice(0, 12) }, 'phone')}
+            keyboardType="phone-pad"
+            textContentType="telephoneNumber"
+            placeholder="08x-xxx-xxxx"
+            editable={!saving}
+            error={errors.phone}
+          />
+        </TourTarget>
 
-        <Text style={[typography.caption, styles.label, { color: colors.textMuted }]}>
-          ประเภทยานพาหนะ<Text style={{ color: colors.danger }}> *</Text>
-        </Text>
-        <View style={styles.chips}>
-          {VEHICLES.map((v) => {
-            const locked = hasActiveJob && v.value !== r.vehicle_type;
-            return (
-              <Chip
-                key={v.value}
-                label={v.label}
-                icon={v.icon}
-                tone="gold"
-                selected={d.vehicle_type === v.value}
-                disabled={saving || locked}
-                onPress={() => {
-                  selectionHaptic();
-                  update({ vehicle_type: v.value }, 'vehicle_plate');
-                }}
-              />
-            );
-          })}
-        </View>
+        <TourTarget id="rider.app.settings.vehicle">
+          <Text style={[typography.caption, styles.label, { color: colors.textMuted }]}>
+            ประเภทยานพาหนะ<Text style={{ color: colors.danger }}> *</Text>
+          </Text>
+          <View style={styles.chips}>
+            {VEHICLES.map((v) => {
+              const locked = hasActiveJob && v.value !== r.vehicle_type;
+              return (
+                <Chip
+                  key={v.value}
+                  label={v.label}
+                  icon={v.icon}
+                  tone="gold"
+                  selected={d.vehicle_type === v.value}
+                  disabled={saving || locked}
+                  onPress={() => {
+                    selectionHaptic();
+                    update({ vehicle_type: v.value }, 'vehicle_plate');
+                  }}
+                />
+              );
+            })}
+          </View>
+        </TourTarget>
         {hasActiveJob && (
           <View style={styles.inlineNote}>
             <Icon name="lock" size={14} color={colors.textMuted} />
@@ -464,19 +471,21 @@ export default function RiderSettingsScreen() {
         )}
 
         {needsPlate(d.vehicle_type) && (
-          <Field
-            label="ทะเบียนรถ"
-            required
-            value={d.vehicle_plate}
-            onChangeText={(t) => update({ vehicle_plate: t }, 'vehicle_plate')}
-            placeholder="เช่น 1กข 1234"
-            maxLength={20}
-            editable={!saving}
-            error={errors.vehicle_plate}
-          />
+          <TourTarget id="rider.app.settings.plate">
+            <Field
+              label="ทะเบียนรถ"
+              required
+              value={d.vehicle_plate}
+              onChangeText={(t) => update({ vehicle_plate: t }, 'vehicle_plate')}
+              placeholder="เช่น 1กข 1234"
+              maxLength={20}
+              editable={!saving}
+              error={errors.vehicle_plate}
+            />
+          </TourTarget>
         )}
         {d.vehicle_type !== 'walk' && (
-          <View style={styles.row}>
+          <TourTarget id="rider.app.settings.brand-color" style={styles.row}>
             <Field
               label="ยี่ห้อ/รุ่น"
               value={d.vehicle_brand}
@@ -497,7 +506,7 @@ export default function RiderSettingsScreen() {
               error={errors.vehicle_color}
               containerStyle={styles.flex}
             />
-          </View>
+          </TourTarget>
         )}
       </Card3D>
 
@@ -511,24 +520,26 @@ export default function RiderSettingsScreen() {
           </View>
         </View>
 
-        <View style={[styles.switchRow, { borderTopColor: colors.divider }]}>
-          <View style={styles.flex}>
-            <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>กำหนดรัศมีรับงานเอง</Text>
-            <Text style={[typography.caption, { color: colors.textMuted }]}>
-              {d.useRadius ? `รับงานไม่เกิน ${d.radius} กม. จากตำแหน่งคุณ` : 'ใช้รัศมีมาตรฐานของระบบ'}
-            </Text>
+        <TourTarget id="rider.app.settings.radius">
+          <View style={[styles.switchRow, { borderTopColor: colors.divider }]}>
+            <View style={styles.flex}>
+              <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>กำหนดรัศมีรับงานเอง</Text>
+              <Text style={[typography.caption, { color: colors.textMuted }]}>
+                {d.useRadius ? `รับงานไม่เกิน ${d.radius} กม. จากตำแหน่งคุณ` : 'ใช้รัศมีมาตรฐานของระบบ'}
+              </Text>
+            </View>
+            <Switch
+              value={d.useRadius}
+              onValueChange={(v) => update({ useRadius: v }, 'radius')}
+              disabled={saving}
+              trackColor={{ false: colors.border, true: colors.success }}
+              thumbColor={colors.card}
+              accessibilityLabel="กำหนดรัศมีรับงานเอง"
+            />
           </View>
-          <Switch
-            value={d.useRadius}
-            onValueChange={(v) => update({ useRadius: v }, 'radius')}
-            disabled={saving}
-            trackColor={{ false: colors.border, true: colors.success }}
-            thumbColor={colors.card}
-            accessibilityLabel="กำหนดรัศมีรับงานเอง"
-          />
-        </View>
+        </TourTarget>
         {d.useRadius && (
-          <>
+          <TourTarget id="rider.app.settings.radius-value">
             <View style={styles.stepper}>
               <Pressable
                 onPress={() => update({ radius: Math.max(RADIUS_MIN, d.radius - 1) }, 'radius')}
@@ -567,49 +578,55 @@ export default function RiderSettingsScreen() {
               ))}
             </View>
             {!!errors.radius && <Text style={[typography.caption, styles.errorText, { color: colors.danger }]}>{errors.radius}</Text>}
-          </>
+          </TourTarget>
         )}
 
-        <Field
-          label="ค่าส่งขั้นต่ำที่อยากรับ (บาท)"
-          value={d.minFeeText}
-          onChangeText={(t) => update({ minFeeText: t.replace(/[^0-9.]/g, '').slice(0, 7) }, 'minFeeText')}
-          keyboardType="decimal-pad"
-          placeholder="เว้นว่าง = รับทุกราคา"
-          editable={!saving}
-          error={errors.minFeeText}
-        />
+        <TourTarget id="rider.app.settings.min-fee">
+          <Field
+            label="ค่าส่งขั้นต่ำที่อยากรับ (บาท)"
+            value={d.minFeeText}
+            onChangeText={(t) => update({ minFeeText: t.replace(/[^0-9.]/g, '').slice(0, 7) }, 'minFeeText')}
+            keyboardType="decimal-pad"
+            placeholder="เว้นว่าง = รับทุกราคา"
+            editable={!saving}
+            error={errors.minFeeText}
+          />
+        </TourTarget>
 
-        <Text style={[typography.caption, styles.label, { color: colors.textMuted }]}>ประเภทงาน (เลือกได้หลายอย่าง · ไม่เลือก = รับทุกประเภท)</Text>
-        <View style={styles.chips}>
-          {JOB_TYPES.map((j) => {
-            const on = d.jobTypes.includes(j.value);
-            return (
-              <Chip
-                key={j.value}
-                label={j.label}
-                icon={j.icon}
-                size="sm"
-                selected={on}
-                disabled={saving}
-                onPress={() => {
-                  selectionHaptic();
-                  update({ jobTypes: on ? d.jobTypes.filter((x) => x !== j.value) : [...d.jobTypes, j.value] }, 'jobTypes');
-                }}
-              />
-            );
-          })}
-        </View>
+        <TourTarget id="rider.app.settings.job-types">
+          <Text style={[typography.caption, styles.label, { color: colors.textMuted }]}>ประเภทงาน (เลือกได้หลายอย่าง · ไม่เลือก = รับทุกประเภท)</Text>
+          <View style={styles.chips}>
+            {JOB_TYPES.map((j) => {
+              const on = d.jobTypes.includes(j.value);
+              return (
+                <Chip
+                  key={j.value}
+                  label={j.label}
+                  icon={j.icon}
+                  size="sm"
+                  selected={on}
+                  disabled={saving}
+                  onPress={() => {
+                    selectionHaptic();
+                    update({ jobTypes: on ? d.jobTypes.filter((x) => x !== j.value) : [...d.jobTypes, j.value] }, 'jobTypes');
+                  }}
+                />
+              );
+            })}
+          </View>
+        </TourTarget>
         {!!errors.jobTypes && <Text style={[typography.caption, styles.errorText, { color: colors.danger }]}>{errors.jobTypes}</Text>}
       </Card3D>
 
-      <View style={[styles.statusRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <Icon name="identification-card" size={16} color={colors.textMuted} />
-        <Text style={[typography.caption, styles.flex, { color: colors.textMuted }]}>
-          สถานะบัญชี: {r.status_text} · เอกสาร {r.documents_complete ? 'ครบแล้ว' : `ยังขาด ${r.documents_missing.length} รายการ`}
-        </Text>
-        <Button3D title="เอกสาร" size="sm" variant="ghost" onPress={() => router.push('/rider-documents' as never)} />
-      </View>
+      <TourTarget id="rider.app.settings.status">
+        <View style={[styles.statusRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Icon name="identification-card" size={16} color={colors.textMuted} />
+          <Text style={[typography.caption, styles.flex, { color: colors.textMuted }]}>
+            สถานะบัญชี: {r.status_text} · เอกสาร {r.documents_complete ? 'ครบแล้ว' : `ยังขาด ${r.documents_missing.length} รายการ`}
+          </Text>
+          <Button3D title="เอกสาร" size="sm" variant="ghost" onPress={() => router.push('/rider-documents' as never)} />
+        </View>
+      </TourTarget>
     </>
   );
 
@@ -631,17 +648,19 @@ export default function RiderSettingsScreen() {
       {ready && (
         <StickyBar style={styles.bar}>
           {!!formError && <NoticeBanner tone="danger" text={formError} />}
-          <Button3D
-            title={dirty ? 'บันทึกการตั้งค่า' : 'บันทึกแล้ว'}
-            icon={dirty ? 'check-circle' : 'seal-check'}
-            variant={dirty ? 'primary' : 'secondary'}
-            size="lg"
-            fullWidth
-            disabled={!dirty}
-            loading={saving}
-            loadingText="กำลังบันทึก…"
-            onPress={save}
-          />
+          <TourTarget id="rider.app.settings.save">
+            <Button3D
+              title={dirty ? 'บันทึกการตั้งค่า' : 'บันทึกแล้ว'}
+              icon={dirty ? 'check-circle' : 'seal-check'}
+              variant={dirty ? 'primary' : 'secondary'}
+              size="lg"
+              fullWidth
+              disabled={!dirty}
+              loading={saving}
+              loadingText="กำลังบันทึก…"
+              onPress={save}
+            />
+          </TourTarget>
         </StickyBar>
       )}
     </KeyboardAvoidingView>

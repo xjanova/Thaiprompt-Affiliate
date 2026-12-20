@@ -17,12 +17,12 @@
 
     <x-seller-kit.header title="ศูนย์การตลาด" icon="📢" crumb="ร้านค้า · การตลาด"
                          :subtitle="'เครื่องมือเพิ่มยอดขายของ '.($store->store_name ?? 'ร้านคุณ').' — คูปอง โปรโมทสินค้าใหม่ และพื้นที่ Official Shop'">
-        <a href="{{ route('seller.coupons.create') }}" class="tp-btn tp-btn-primary tp-btn-sm">🎟️ สร้างคูปอง</a>
+        <a href="{{ route('seller.coupons.create') }}" class="tp-btn tp-btn-primary tp-btn-sm" data-tour="shop.marketing.coupon">🎟️ สร้างคูปอง</a>
     </x-seller-kit.header>
 
     @include('seller.marketing.partials.nav')
 
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px;">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px;" data-tour="shop.marketing.stats">
         <x-seller-kit.stat label="สินค้าใน Official Shop" :value="number_format($stats['in_official_shop'])" icon="🏅" tone="gold" />
         <x-seller-kit.stat label="AI แนะนำ" :value="number_format($stats['ai_featured'])" icon="🤖" tone="violet" />
         <x-seller-kit.stat label="สินค้าใหม่" :value="number_format($stats['as_new_product'])" icon="🆕" tone="info" />
@@ -32,7 +32,7 @@
 
     <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px;">
         {{-- โปรโมทสินค้าใหม่ --}}
-        <div class="tp-card" style="display:flex; flex-direction:column; gap:12px; background:linear-gradient(140deg, color-mix(in srgb, var(--accent1) 18%, var(--card-bg)), var(--card-bg) 70%);">
+        <div data-tour="shop.marketing.promo" class="tp-card" style="display:flex; flex-direction:column; gap:12px; background:linear-gradient(140deg, color-mix(in srgb, var(--accent1) 18%, var(--card-bg)), var(--card-bg) 70%);">
             <div class="tp-section-h">🚀 โปรโมทสินค้าใหม่ (ฟรี)</div>
             @if($activePromotion)
                 <div style="display:flex; gap:12px; align-items:center;">
@@ -59,7 +59,7 @@
         </div>
 
         {{-- การแจ้งเตือน --}}
-        <div class="tp-card" style="display:flex; flex-direction:column; gap:10px;">
+        <div class="tp-card" style="display:flex; flex-direction:column; gap:10px;" data-tour="shop.marketing.warnings">
             <div style="display:flex; justify-content:space-between; align-items:center;">
                 <div class="tp-section-h">⚠️ สินค้าที่ต้องปรับปรุง</div>
                 <a href="{{ route('seller.marketing.warnings') }}" style="font-size:12.5px; font-weight:700; color:var(--deep1); text-decoration:none;">ทั้งหมด →</a>
@@ -76,7 +76,7 @@
     </div>
 
     {{-- สินค้าใน Official Shop --}}
-    <div class="tp-card" style="padding:0; overflow:hidden;">
+    <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="shop.marketing.official">
         <div style="display:flex; justify-content:space-between; align-items:center; padding:16px 18px;">
             <div class="tp-section-h">🏅 สินค้าที่อยู่ใน Official Shop</div>
             <a href="{{ route('seller.marketing.official-products') }}" style="font-size:12.5px; font-weight:700; color:var(--deep1); text-decoration:none;">ดูทั้งหมด →</a>
@@ -103,7 +103,7 @@
     </div>
 
     {{-- ทางลัดเครื่องมือการตลาด --}}
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px;">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px;" data-tour="shop.marketing.shortcuts">
         @foreach([
             ['🎟️', 'คูปองร้าน', 'แจกส่วนลด ดึงลูกค้าใหม่ และปิดการขาย', route('seller.coupons.index')],
             ['⭐', 'คะแนนและรีวิวร้าน', 'ตอบรีวิวลูกค้าให้ร้านน่าเชื่อถือ', route('seller.store-rating.index')],

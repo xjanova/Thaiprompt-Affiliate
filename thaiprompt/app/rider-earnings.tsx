@@ -49,6 +49,7 @@ import {
 import { JOB_STATUS_LABEL, JOB_STATUS_TONE, formatThaiDateTime, riderTotalOf } from '@/components/rider/riderHelpers';
 import { IconTile, NavyCard, NoticeCard, type TileTone } from '@/components/rider/RiderVisuals';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
+import { TourTarget } from '@/components/eve/tour/EveTour';
 import { ReceivedGiftsCard } from '@/components/gifts';
 
 const PERIODS: Array<{ key: EarningsPeriod; label: string; heading: string }> = [
@@ -420,57 +421,63 @@ export default function RiderEarningsScreen() {
   const header = (
     <View>
       {/* ---------- ยอดรวม ---------- */}
-      <NavyCard goldBorder padding={0} style={styles.block}>
-        <View style={styles.heroBody}>
-          <PeriodSwitch value={period} onChange={setPeriod} />
-          <View style={styles.heroMain}>
-            <View style={styles.flex}>
-              <View style={styles.heroLabelRow}>
-                <Text style={[typography.caption, { color: colors.onHeaderMuted }]}>{heading}</Text>
-                {summaryLoading && !!summary && <ActivityIndicator size="small" color={colors.goldLight} />}
-              </View>
-              {summaryLoading && !summary ? (
-                <ActivityIndicator color={colors.goldLight} style={styles.heroLoader} />
-              ) : summaryError && !summary ? (
-                <View style={styles.heroError}>
-                  <Text style={[typography.bodySm, { color: colors.onHeader }]}>{summaryError.message}</Text>
-                  <Button3D
-                    title="ลองใหม่"
-                    size="sm"
-                    variant="secondary"
-                    icon="arrows-clockwise"
-                    onPress={() => loadSummary(period)}
-                  />
+      <TourTarget id="rider.app.earnings.total">
+        <NavyCard goldBorder padding={0} style={styles.block}>
+          <View style={styles.heroBody}>
+            <TourTarget id="rider.app.earnings.period">
+              <PeriodSwitch value={period} onChange={setPeriod} />
+            </TourTarget>
+            <View style={styles.heroMain}>
+              <View style={styles.flex}>
+                <View style={styles.heroLabelRow}>
+                  <Text style={[typography.caption, { color: colors.onHeaderMuted }]}>{heading}</Text>
+                  {summaryLoading && !!summary && <ActivityIndicator size="small" color={colors.goldLight} />}
                 </View>
-              ) : (
-                <>
-                  <PriceText
-                    amount={summary?.gross_earnings ?? 0}
-                    size="xl"
-                    style={[typography.moneyLg, { color: colors.goldLight }]}
-                  />
-                  <Text style={[typography.bodySm, { color: colors.onHeader }]}>
-                    ส่งสำเร็จ {completedJobs.toLocaleString('th-TH')} งาน
-                    {completedJobs > 0 ? ' — เก่งมาก!' : ''}
-                  </Text>
-                </>
-              )}
+                {summaryLoading && !summary ? (
+                  <ActivityIndicator color={colors.goldLight} style={styles.heroLoader} />
+                ) : summaryError && !summary ? (
+                  <View style={styles.heroError}>
+                    <Text style={[typography.bodySm, { color: colors.onHeader }]}>{summaryError.message}</Text>
+                    <Button3D
+                      title="ลองใหม่"
+                      size="sm"
+                      variant="secondary"
+                      icon="arrows-clockwise"
+                      onPress={() => loadSummary(period)}
+                    />
+                  </View>
+                ) : (
+                  <>
+                    <PriceText
+                      amount={summary?.gross_earnings ?? 0}
+                      size="xl"
+                      style={[typography.moneyLg, { color: colors.goldLight }]}
+                    />
+                    <Text style={[typography.bodySm, { color: colors.onHeader }]}>
+                      ส่งสำเร็จ {completedJobs.toLocaleString('th-TH')} งาน
+                      {completedJobs > 0 ? ' — เก่งมาก!' : ''}
+                    </Text>
+                  </>
+                )}
+              </View>
+              {!showChart && <BrandArt name="wallet" size={84} style={styles.heroArt} />}
             </View>
-            {!showChart && <BrandArt name="wallet" size={84} style={styles.heroArt} />}
           </View>
-        </View>
-        {showChart && !!summary && <DailyBars daily={summary.daily} />}
-      </NavyCard>
+          {showChart && !!summary && <DailyBars daily={summary.daily} />}
+        </NavyCard>
+      </TourTarget>
 
       {/* ---------- รอปลดเงิน (ทางสำรองรูป 2 รอบ) ---------- */}
       {!!summary && num(summary.pending_release_jobs) > 0 && (
-        <NoticeCard
-          icon="hourglass"
-          tone="gold"
-          title={`รอปลดเงิน ${formatBaht(summary.pending_release_amount ?? 0)}`}
-          message={`จาก ${num(summary.pending_release_jobs).toLocaleString('th-TH')} งานที่วางของไว้ให้ลูกค้า ระบบปลดเงินเข้ากระเป๋าอัตโนมัติภายใน 24 ชม. หลังส่ง ถ้าลูกค้าไม่ร้องเรียน`}
-          style={styles.block}
-        />
+        <TourTarget id="rider.app.earnings.pending">
+          <NoticeCard
+            icon="hourglass"
+            tone="gold"
+            title={`รอปลดเงิน ${formatBaht(summary.pending_release_amount ?? 0)}`}
+            message={`จาก ${num(summary.pending_release_jobs).toLocaleString('th-TH')} งานที่วางของไว้ให้ลูกค้า ระบบปลดเงินเข้ากระเป๋าอัตโนมัติภายใน 24 ชม. หลังส่ง ถ้าลูกค้าไม่ร้องเรียน`}
+            style={styles.block}
+          />
+        </TourTarget>
       )}
 
       {/* ---------- รายการงานรอปลดเงิน (§A7) ---------- */}
@@ -484,7 +491,7 @@ export default function RiderEarningsScreen() {
       )}
 
       {!!summary && (
-        <View style={styles.grid}>
+        <TourTarget id="rider.app.earnings.kpis" style={styles.grid}>
           <StatTile
             label="ยอดในกระเป๋า"
             icon="wallet"
@@ -516,7 +523,7 @@ export default function RiderEarningsScreen() {
             caption="งาน"
             style={styles.gridItem}
           />
-        </View>
+        </TourTarget>
       )}
 
       {/* ---------- ทิปและของขวัญจากลูกค้า ---------- */}

@@ -22,6 +22,8 @@
 @endphp
 
 @if ($eveEnabled)
+{{-- 🎓 โหมดสอนการใช้งานแบบสปอตไลต์ (บทสอนชุดเดียวกับแอป) --}}
+<x-eve.tour />
 @once
 <style>
 .eve-w{position:fixed;right:18px;bottom:18px;z-index:99990;font-family:inherit}
@@ -98,17 +100,35 @@
 @keyframes eve-idea{0%{transform:translateY(0) scale(.2);opacity:0}16%{opacity:1;transform:translateY(-4px) scale(1.3)}32%{transform:translateY(-8px) scale(1)}56%{transform:translateY(-13px) scale(1.14)}100%{transform:translateY(-122px) scale(.9);opacity:0}}
 @media (prefers-reduced-motion:reduce){.eve-float{animation-duration:.01ms;opacity:0}}
 
+/* ── ปุ่ม "สอนการใช้งานหน้านี้" + เมนูเลือกเรื่องที่จะสอน ── */
+.eve-teachbar{display:flex;gap:8px;padding:8px 10px;background:#f6f1ff;border-bottom:1px solid #ece2fb}
+.eve-teachbar button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid rgba(122,92,255,.35);background:#fff;color:#5b3fe0;font-weight:700;font-size:12.5px;border-radius:10px;padding:7px 10px;cursor:pointer;font-family:inherit}
+.eve-teachbar button:hover{background:#7a5cff;color:#fff}
+.eve-teachbar svg{width:15px;height:15px;flex:0 0 15px}
+.eve-tours{display:flex;flex-direction:column;gap:6px;align-self:stretch}
+.eve-tour-btn{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;border:1px solid #e2d7f7;background:#fff;border-radius:12px;padding:8px 11px;cursor:pointer;font-family:inherit;color:#3a2b5e;transition:border-color .12s,box-shadow .12s}
+.eve-tour-btn:hover{border-color:#9b7bff;box-shadow:0 4px 12px rgba(90,60,180,.14)}
+.eve-tour-btn b{font-size:13px}
+.eve-tour-btn small{font-size:11.5px;color:#7b6f9c;line-height:1.4}
+.eve-tour-grp{font-size:11px;font-weight:800;color:#8a80a8;margin:6px 2px 0;letter-spacing:.2px}
+.eve-tour-links{display:flex;flex-wrap:wrap;gap:6px}
+.eve-tour-links a{font-size:12px;padding:5px 10px;border-radius:999px;text-decoration:none;border:1px solid rgba(122,92,255,.35);color:#6d4dff;background:rgba(122,92,255,.08)}
+.eve-tour-fab{position:absolute;right:0;bottom:calc(100% + 8px);white-space:nowrap;border:1px solid rgba(122,92,255,.4);background:#fff;color:#5b3fe0;font-weight:700;font-size:12px;border-radius:999px;padding:6px 12px;cursor:pointer;box-shadow:0 6px 16px rgba(90,60,180,.22);font-family:inherit}
+.eve-tour-fab:hover{background:#7a5cff;color:#fff}
+
 [x-cloak]{display:none!important}
 </style>
 @endonce
 
 <div class="eve-w" x-data="eveWidget()" x-cloak style="--eve-b-mobile:{{ (int) $mobileOffset }}px">
     {{-- ปุ่มลอย --}}
+    {{-- ทางลัด: กดสอนการใช้งานหน้านี้ได้เลยโดยไม่ต้องเปิดแชทก่อน --}}
+    <button class="eve-tour-fab" x-show="!open && pageTourCount() > 0" @click="openTourMenu(true)" type="button">สอนการใช้งานหน้านี้</button>
     <button class="eve-fab" x-show="!open" @click="toggle()" type="button">
         <x-eve.avatar :size="46" crop />
         <span style="text-align:left">
             <span class="eve-fab-txt">{{ $eveName }}</span><br>
-            <span class="eve-fab-sub">ผู้ช่วยหาของให้ค่ะ</span>
+            <span class="eve-fab-sub">หาของ ตอบคำถาม สอนการใช้งาน</span>
         </span>
     </button>
 
@@ -125,6 +145,13 @@
                 <button type="button" @click="ttsEnabled=!ttsEnabled; if(!ttsEnabled) stopSpeak()" :title="ttsEnabled ? 'ปิดเสียง' : 'เปิดเสียง'" x-text="ttsEnabled ? '🔊' : '🔇'"></button>
                 <button type="button" @click="toggle()" title="ปิด">✕</button>
             </div>
+        </div>
+
+        <div class="eve-teachbar">
+            <button type="button" @click="openTourMenu()" :disabled="busy">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>
+                สอนการใช้งานหน้านี้
+            </button>
         </div>
 
         <div class="eve-body">
@@ -145,7 +172,7 @@
                     {{-- 🔎 บอกตรงๆ ว่าค้นด้วยคำว่าอะไร เจอกี่ชิ้น — ลูกค้าเห็นแล้วแก้คำค้นเองได้เลย --}}
                     <template x-if="m.search && m.search.query">
                         <div class="eve-qchip"
-                             x-text="'🔎 ค้นหา: ' + m.search.query
+                             x-text="'ค้นหา: ' + m.search.query
                                      + (m.search.budget ? ' · งบ ฿' + Number(m.search.budget).toLocaleString('th-TH') : '')
                                      + ' · ' + (m.search.count ? 'เจอ ' + m.search.count + ' รายการ' : 'ยังไม่เจอในร้าน')"></div>
                     </template>
@@ -159,6 +186,33 @@
                                     <div class="eve-card-pr" x-text="'฿' + (p.price||0).toLocaleString('th-TH')"></div>
                                     <div class="eve-card-btn">ดูสินค้า</div>
                                 </a>
+                            </template>
+                        </div>
+                    </template>
+
+                    {{-- 🎓 เมนูเลือกเรื่องที่จะสอน — บทสอนของหน้านี้ กดแล้วเริ่มสปอตไลต์ทันที --}}
+                    <template x-if="m.tours && m.tours.length">
+                        <div class="eve-tours">
+                            <template x-for="t in m.tours" :key="t.id">
+                                <button type="button" class="eve-tour-btn" @click="startTour(t.id)">
+                                    <b x-text="t.title"></b>
+                                    <small x-show="t.summary" x-text="t.summary"></small>
+                                </button>
+                            </template>
+                        </div>
+                    </template>
+                    {{-- เรื่องที่สอนได้ที่หน้าอื่น — ลิงก์ไปหน้านั้นแล้วเริ่มสอนอัตโนมัติ (?eve_tour=) --}}
+                    <template x-if="m.others && m.others.length">
+                        <div class="eve-tours">
+                            <template x-for="g in m.others" :key="g.label">
+                                <div>
+                                    <div class="eve-tour-grp" x-text="g.label"></div>
+                                    <div class="eve-tour-links">
+                                        <template x-for="t in g.items" :key="t.id">
+                                            <a :href="t.url" x-text="t.title"></a>
+                                        </template>
+                                    </div>
+                                </div>
                             </template>
                         </div>
                     </template>
@@ -310,7 +364,7 @@ function eveWidget() {
 
                 for (const t of turns) {
                     if (!t || !t.content) continue;
-                    this.messages.push({ role: t.role === 'assistant' ? 'assistant' : 'user', content: t.content });
+                    this.messages.push({ role: t.role === 'assistant' ? 'assistant' : 'user', content: t.role === 'assistant' ? this.noEmoji(t.content) : t.content });
                 }
 
                 return true;
@@ -340,8 +394,8 @@ function eveWidget() {
                 //    ทั้งสามเคส res.ok อย่างเดียวไม่พอ ต้องเช็ค success ด้วย
                 if (!res.ok || data?.success !== true) {
                     const msg = res.status === 419
-                        ? 'หน้านี้เปิดค้างไว้นานค่ะ 🙏 รบกวนรีเฟรชหน้าแล้วลองใหม่นะคะ'
-                        : (data?.message || 'ลบไม่สำเร็จค่ะ ลองใหม่อีกครั้งนะคะ 🙏');
+                        ? 'หน้านี้เปิดค้างไว้นานค่ะ รบกวนรีเฟรชหน้าแล้วลองใหม่นะคะ'
+                        : (data?.message || 'ลบไม่สำเร็จค่ะ ลองใหม่อีกครั้งนะคะ');
                     this.messages.push({ role: 'assistant', content: msg });
                     this.scroll();
                     return;
@@ -350,11 +404,11 @@ function eveWidget() {
                 this.stopSpeak();
                 this.messages = [];
                 this._memoryLoaded = false;
-                this.messages.push({ role: 'assistant', content: data?.message || 'ล้างความจำเรียบร้อยแล้วค่ะ 🌸' });
+                this.messages.push({ role: 'assistant', content: data?.message || 'ล้างความจำเรียบร้อยแล้วค่ะ' });
                 this.emotion = 'happy';
                 this.scroll();
             } catch (e) {
-                this.messages.push({ role: 'assistant', content: 'ลบไม่สำเร็จค่ะ ลองใหม่อีกครั้งนะคะ 🙏' });
+                this.messages.push({ role: 'assistant', content: 'ลบไม่สำเร็จค่ะ ลองใหม่อีกครั้งนะคะ' });
             }
         },
 
@@ -375,10 +429,10 @@ function eveWidget() {
 
                 if (this.messages.length === 0) {
                     // ข้อความทักทาย — แอดมินตั้งเองได้ที่หน้า "ตั้งค่าน้อง Eve" (ว่าง = ใช้มาตรฐาน)
-                    const greeting = {{ Js::from($eveGreeting !== '' ? $eveGreeting : 'สวัสดีค่ะ '.$eveName.' เองค่ะ 🌸 อยากได้สินค้าแบบไหน หรือมีอะไรให้ช่วยไหมคะ?') }};
-                    this.messages.push({ role: 'assistant', content: greeting });
+                    const greeting = {{ Js::from($eveGreeting !== '' ? $eveGreeting : 'สวัสดีค่ะ '.$eveName.' ยินดีช่วยค่ะ บอกสินค้าที่อยากได้ ถามเรื่องการใช้งาน หรือกด สอนการใช้งานหน้านี้ ให้ Eve พาทำทีละขั้นก็ได้ค่ะ') }};
+                    this.messages.push({ role: 'assistant', content: this.noEmoji(greeting) });
                     this.emotion = 'happy';
-                    this.speak(greeting.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').trim());
+                    this.speak(this.noEmoji(greeting));
                     this.pop('👋'); setTimeout(() => this.pop('🌸'), 480);
                     setTimeout(() => { if (!this.speaking) this.emotion = 'idle'; }, 2600);
                 }
@@ -434,12 +488,99 @@ function eveWidget() {
 
         scroll() { this.$nextTick(() => { const l = this.$refs.list; if (l) l.scrollTop = l.scrollHeight; }); },
 
+        // ── 🎓 โหมดสอนการใช้งาน (สปอตไลต์) — บทสอนเขียนไว้ล่วงหน้า ไม่เรียก AI ─────────
+        //    ตัวขับอยู่ที่ public/eve/eve-tour.js (window.EveTour) ข้อมูลจาก x-eve.tour
+        init() {
+            // อ่านคำอธิบายแต่ละขั้นออกเสียงด้วย (ถ้าเปิดเสียงไว้) — ใช้พร็อกซี TTS ฟรีตัวเดิม ไม่ใช่ AI
+            window.addEventListener('eve-tour:step', (e) => {
+                const d = e.detail || {};
+                if (d.sound === false) { this.stopSpeak(); return; }
+                if (d.title || d.body) this.speak(((d.title || '') + ' ' + (d.body || '')).trim());
+            });
+            window.addEventListener('eve-tour:idle', (e) => { if (e.detail && e.detail.message && e.detail.sound !== false) this.speak(e.detail.message); });
+            window.addEventListener('eve-tour:sound', (e) => { if (!(e.detail && e.detail.on)) this.stopSpeak(); });
+            window.addEventListener('eve-tour:end', (e) => {
+                this.stopSpeak();
+                const d = e.detail || {};
+                const t = (window.EveTour?.index() || []).find(x => x.id === d.tour);
+                this.messages.push({
+                    role: 'assistant',
+                    content: d.finished
+                        ? 'สอนเรื่อง ' + (t ? t.title : 'นี้') + ' ครบแล้วค่ะ ถ้าอยากทบทวนหรือให้สอนเรื่องอื่น กดปุ่ม สอนการใช้งานหน้านี้ ได้ตลอด'
+                        : 'ออกจากโหมดสอนแล้วค่ะ อยากให้สอนต่อเมื่อไหร่ กดปุ่ม สอนการใช้งานหน้านี้ ได้เลย',
+                });
+                this.scroll();
+            });
+        },
+
+        // เจ้าของสั่ง (2026-12-20): ข้อความของน้อง Eve ห้ามมีอีโมจิ — กันไว้อีกชั้นเผื่อ AI/ค่าที่แอดมินตั้งเผลอใส่มา
+        noEmoji(t) {
+            return String(t || '')
+                .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}\u{20E3}\u{E0020}-\u{E007F}]/gu, '')
+                .replace(/[ \t]{2,}/g, ' ')
+                .replace(/ +\n/g, '\n')
+                .trim();
+        },
+
+        pageTourCount() { return (window.__EVE_TOURS__?.topics || []).length; },
+
+        /**
+         * น้อง Eve ถามว่า "อยากให้สอนเรื่องไหน" แล้วโชว์รายการให้เลือก
+         * - มีบทสอนของหน้านี้ → ปุ่มเริ่มสอนทันที
+         * - ไม่มี → บอกตรงๆ ว่าหน้านี้ยังสอนไม่ได้ + ลิงก์ไปเรื่องที่สอนได้ในหน้าอื่น
+         */
+        async openTourMenu(fromFab = false) {
+            if (fromFab && !this.open) await this.toggle();
+            const topics = window.__EVE_TOURS__?.topics || [];
+            const index = window.__EVE_TOURS__?.index || [];
+            const groups = {};
+            for (const t of index) {
+                if (t.here || !t.url) continue;
+                (groups[t.group_label] = groups[t.group_label] || []).push(t);
+            }
+            const others = Object.keys(groups).map(label => ({ label, items: groups[label] }));
+            const content = topics.length
+                ? 'อยากให้น้อง Eve สอนเรื่องไหนคะ เลือกได้เลย แล้ว Eve จะพาทำทีละขั้นบนหน้านี้'
+                : 'ตอนนี้หน้านี้ น้อง Eve ยังสอนไม่ได้ค่ะ' + (others.length ? ' แต่สอนเรื่องเหล่านี้ได้ กดเรื่องที่ต้องการ Eve จะพาไปหน้านั้นแล้วเริ่มสอนให้' : '');
+            this.stopSpeak();
+            this.messages.push({ role: 'assistant', content, tours: topics.map(t => ({ id: t.id, title: t.title, summary: t.summary })), others: topics.length ? [] : others });
+            this.emotion = 'happy';
+            this.scroll();
+            this.speak(content);
+        },
+
+        startTour(id) {
+            if (!window.EveTour) return;
+            this.stopSpeak();
+            this.open = false;
+            this.stopAmbient();
+            this.floats = [];
+            if (!window.EveTour.start(id)) {
+                this.open = true;
+                this.messages.push({ role: 'assistant', content: 'ขออภัยค่ะ บทสอนเรื่องนี้เปิดไม่ได้ตอนนี้ ลองรีเฟรชหน้าแล้วกดใหม่อีกครั้งนะคะ' });
+                this.scroll();
+            }
+        },
+
+        // พิมพ์ขอให้สอน ("สอนหน่อย" "หน้านี้ใช้ยังไง") → เปิดเมนูสอนเลย ไม่ต้องยิง AI
+        looksLikeTourRequest(text) {
+            const t = (text || '').trim();
+            if (!t) return false;
+            return /(สอน|วิธีใช้|ใช้งานยังไง|ใช้งานอย่างไร|ใช้ยังไง|ใช้อย่างไร|ใช้ไม่เป็น|แนะนำการใช้งาน|หน้านี้ทำอะไร|หน้านี้คืออะไร|ต้องกดตรงไหน|กดตรงไหน)/.test(t);
+        },
+
         async send() {
             const text = this.input.trim();
             if (!text || this.busy) return;
             this.input = '';
             this.stopSpeak();
             this.messages.push({ role: 'user', content: text });
+
+            // 🎓 ขอให้สอนการใช้งาน → เมนูบทสอน (ข้อมูลเขียนไว้แล้ว ไม่เปลือง AI)
+            if (this.looksLikeTourRequest(text) && window.__EVE_TOURS__) {
+                this.openTourMenu();
+                return;
+            }
             this.busy = true; this.emotion = 'thinking'; this.startDots(); this.scroll();
 
             // ขอหาของ → แผงค้นหา + แว่นขยาย 🔎 / คุยทั่วไป → บัลลูนความคิด 💭
@@ -472,22 +613,24 @@ function eveWidget() {
                 // ⚠️ ต้องเช็ค res.ok ก่อน — ไม่งั้น 429 จะเอาข้อความ "Too Many Attempts."
                 //    มาแสดงเป็นคำพูดของ Eve แล้ว TTS ก็อ่านออกเสียงเป็นภาษาไทยด้วย
                 if (!res.ok) {
-                    const msg = res.status === 429 ? 'ช่วงนี้มีคนคุยเยอะค่ะ 🙏 รอสักครู่แล้วลองใหม่นะคะ'
-                              : res.status === 419 ? 'เซสชันหมดอายุค่ะ รบกวนรีเฟรชหน้าแล้วคุยต่อนะคะ 🙏'
-                              : res.status >= 500  ? 'ระบบขัดข้องชั่วคราวค่ะ ลองใหม่อีกครั้งนะคะ 🙏'
-                              : 'ตอนนี้น้อง Eve ตอบไม่ได้ค่ะ ลองใหม่อีกครั้งนะคะ 🙏';
+                    const msg = res.status === 429 ? 'ช่วงนี้มีคนคุยเยอะค่ะ รอสักครู่แล้วลองใหม่นะคะ'
+                              : res.status === 419 ? 'เซสชันหมดอายุค่ะ รบกวนรีเฟรชหน้าแล้วคุยต่อนะคะ'
+                              : res.status >= 500  ? 'ระบบขัดข้องชั่วคราวค่ะ ลองใหม่อีกครั้งนะคะ'
+                              : 'ตอนนี้น้อง Eve ตอบไม่ได้ค่ะ ลองใหม่อีกครั้งนะคะ';
                     this.messages.push({ role: 'assistant', content: msg });
                     this.emotion = 'idle'; this.pop('🙏'); this.scroll();
                     return;
                 }
 
                 const data = await res.json();
-                const reply = data?.data?.reply || data?.message || 'ขออภัยค่ะ ตอนนี้น้อง Eve ตอบไม่ได้ ลองใหม่อีกครั้งนะคะ';
+                const reply = this.noEmoji(data?.data?.reply || data?.message || '') || 'ขออภัยค่ะ ตอนนี้น้อง Eve ตอบไม่ได้ ลองใหม่อีกครั้งนะคะ';
                 const prods = data?.data?.products || [];
                 const acts  = data?.data?.actions || [];
                 // meta การค้น (คำค้นที่ใช้จริง/งบ/จำนวนที่เจอ) — null เมื่อรอบนี้ไม่ได้ค้น
                 const srch  = data?.data?.search || null;
-                this.messages.push({ role: 'assistant', content: reply, products: prods, actions: acts, search: srch });
+                // tours = บทสอนของหน้านี้ที่เซิร์ฟเวอร์แนบมาเมื่อถามวิธีใช้ (กดแล้วเริ่มสปอตไลต์)
+                const tours = data?.data?.tours || [];
+                this.messages.push({ role: 'assistant', content: reply, products: prods, actions: acts, search: srch, tours });
                 this.emotion = this.moodToEmotion(data?.data?.mood);
                 this.scroll();
                 this.speak(reply);
@@ -500,8 +643,8 @@ function eveWidget() {
                 this.messages.push({
                     role: 'assistant',
                     content: timedOut
-                        ? 'ขออภัยค่ะ รอบนี้ค้นนานผิดปกติจนต้องหยุดก่อน 🙏 รบกวนพิมพ์คำค้นอีกครั้งนะคะ เดี๋ยว Eve ลองใหม่ให้ค่ะ'
-                        : 'ขออภัยค่ะ การเชื่อมต่อมีปัญหา ลองใหม่อีกครั้งนะคะ 🙏',
+                        ? 'ขออภัยค่ะ รอบนี้ค้นนานผิดปกติจนต้องหยุดก่อน รบกวนพิมพ์คำค้นอีกครั้งนะคะ เดี๋ยว Eve ลองใหม่ให้ค่ะ'
+                        : 'ขออภัยค่ะ การเชื่อมต่อมีปัญหา ลองใหม่อีกครั้งนะคะ',
                 });
                 this.emotion = 'idle';
                 this.pop('🙏');

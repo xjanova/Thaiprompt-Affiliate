@@ -22,11 +22,11 @@
 <div style="display:flex; flex-direction:column; gap:18px;">
 
     <x-seller-v4.header title="รายงานยอดขาย" subtitle="รายงานและวิเคราะห์ยอดขายของคุณ" icon="📊" :back="route('seller.dashboard')">
-        <a href="{{ route('seller.analytics.index') }}" class="tp-btn tp-btn-primary" style="padding:10px 18px; text-decoration:none; font-weight:700; font-size:13.5px;">ดู Analytics</a>
+        <a href="{{ route('seller.analytics.index') }}" class="tp-btn tp-btn-primary" data-tour="shop.sales.analytics" style="padding:10px 18px; text-decoration:none; font-weight:700; font-size:13.5px;">ดู Analytics</a>
     </x-seller-v4.header>
 
     {{-- ตัวเลขสรุป --}}
-    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:14px;">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:14px;" data-tour="shop.sales.stats">
         @foreach([
             ['💰', 'ยอดขายรวม', '฿'.number_format($srPaidTotal, 2)],
             ['📦', 'รายการทั้งหมด', number_format($salesData->total())],
@@ -44,7 +44,7 @@
     </div>
 
     {{-- ตารางรายการขาย --}}
-    <div class="tp-card" style="padding:0; overflow:hidden;">
+    <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="shop.sales.table">
         <div style="padding:18px 20px 12px;">
             <h2 class="tp-section-h" style="margin:0;">📝 รายการขาย</h2>
         </div>
@@ -80,7 +80,7 @@
                                 <td style="padding:14px 16px; text-align:center;">
                                     <span class="tp-pill tp-pill-soft tp-num">{{ $item->quantity }}</span>
                                 </td>
-                                <td style="padding:14px 16px; text-align:right;">
+                                <td style="padding:14px 16px; text-align:right;" @if($loop->first) data-tour="shop.sales.earning" @endif>
                                     <p class="tp-num" style="font-weight:800; color:#5aa07e; margin:0;">฿{{ number_format($item->seller_earning, 2) }}</p>
                                     <p style="font-size:11.5px; color:var(--ink2); margin:2px 0 0;">ราคา: ฿{{ number_format($item->price * $item->quantity, 2) }}</p>
                                 </td>

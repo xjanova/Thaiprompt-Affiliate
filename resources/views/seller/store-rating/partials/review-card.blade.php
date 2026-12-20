@@ -8,7 +8,7 @@
     $ratingTone = (int) $rating->rating >= 4 ? 'ok' : ((int) $rating->rating === 3 ? 'warn' : 'bad');
 @endphp
 
-<div class="tp-card" style="display:flex; flex-direction:column; gap:10px;" x-data="{ reply: false }">
+<div class="tp-card" style="display:flex; flex-direction:column; gap:10px;" x-data="{ reply: false }" @if($loop->first ?? true) data-tour="shop.rating.card" @endif>
     <div style="display:flex; justify-content:space-between; gap:10px; align-items:flex-start; flex-wrap:wrap;">
         <div style="display:flex; gap:10px; align-items:center; min-width:0;">
             <span class="tp-tile" style="width:40px; height:40px; font-size:16px; border-radius:50%;" aria-hidden="true">{{ mb_substr($rating->reviewer_name ?? 'ล', 0, 1) }}</span>
@@ -48,7 +48,7 @@
     @endif
 
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button type="button" class="tp-btn tp-btn-sm" @click="reply = !reply">{{ $rating->seller_response ? '✏️ แก้คำตอบ' : '💬 ตอบกลับ' }}</button>
+        <button type="button" class="tp-btn tp-btn-sm" @click="reply = !reply" @if($loop->first ?? true) data-tour="shop.rating.reply" @endif>{{ $rating->seller_response ? '✏️ แก้คำตอบ' : '💬 ตอบกลับ' }}</button>
         @if($showLink)
             <a href="{{ route('seller.store-rating.show', $rating) }}" class="tp-btn tp-btn-sm">ดูรายละเอียด</a>
         @endif
@@ -60,10 +60,10 @@
     <form x-show="reply" x-cloak method="POST" action="{{ route('seller.store-rating.respond', $rating) }}" x-data="{ sending: false, text: @js((string) ($rating->seller_response ?? '')) }" @submit="sending = true">
         @csrf
         <label for="resp-{{ $rating->id }}" style="font-size:12.5px; font-weight:700;">คำตอบของร้าน (ลูกค้าและผู้ซื้อคนอื่นจะเห็น)</label>
-        <textarea id="resp-{{ $rating->id }}" name="response" x-model="text" required maxlength="1000" rows="3" class="tp-input" style="margin-top:6px; resize:vertical;" placeholder="ขอบคุณลูกค้า และบอกสิ่งที่ร้านจะปรับปรุง"></textarea>
+        <textarea @if($loop->first ?? true) data-tour="shop.rating.reply-text" @endif id="resp-{{ $rating->id }}" name="response" x-model="text" required maxlength="1000" rows="3" class="tp-input" style="margin-top:6px; resize:vertical;" placeholder="ขอบคุณลูกค้า และบอกสิ่งที่ร้านจะปรับปรุง"></textarea>
         <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; gap:8px;">
             <span class="tp-num" style="font-size:11px; color:var(--ink2);" x-text="text.length + ' / 1000'"></span>
-            <button type="submit" class="tp-btn tp-btn-primary tp-btn-sm" :disabled="sending" :style="{ opacity: sending ? .6 : 1 }"><span x-text="sending ? 'กำลังส่ง…' : 'ส่งคำตอบ'"></span></button>
+            <button type="submit" class="tp-btn tp-btn-primary tp-btn-sm" @if($loop->first ?? true) data-tour="shop.rating.reply-send" @endif :disabled="sending" :style="{ opacity: sending ? .6 : 1 }"><span x-text="sending ? 'กำลังส่ง…' : 'ส่งคำตอบ'"></span></button>
         </div>
     </form>
 </div>

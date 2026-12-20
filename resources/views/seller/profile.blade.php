@@ -23,7 +23,7 @@
         @method('PUT')
 
         {{-- รูปโปรไฟล์ --}}
-        <div class="tp-card" style="padding:20px; display:flex; flex-wrap:wrap; align-items:center; gap:18px;">
+        <div class="tp-card" style="padding:20px; display:flex; flex-wrap:wrap; align-items:center; gap:18px;" data-tour="shop.profile.avatar">
             <label for="profile_picture" style="position:relative; cursor:pointer; flex:none;" title="เปลี่ยนรูปโปรไฟล์">
                 <img :src="avatarPreview || @js($user->profile_picture_url ?: $avatarFallback)" alt="รูปโปรไฟล์ {{ $user->name }}"
                      onerror="this.onerror=null; this.src=this.dataset.fallback;" data-fallback="{{ $avatarFallback }}"
@@ -49,12 +49,12 @@
         <div class="tp-card" style="padding:20px;">
             <div class="sv4-h2">📝 ข้อมูลส่วนตัว</div>
             <div class="sv4-grid" style="margin-top:14px;">
-                <div>
+                <div data-tour="shop.profile.name">
                     <label for="name" class="sv4-label">ชื่อ-นามสกุล <span class="req">*</span></label>
                     <input type="text" name="name" id="name" required maxlength="255" class="tp-input" value="{{ old('name', $user->name) }}">
                     @error('name')<div class="sv4-err">{{ $message }}</div>@enderror
                 </div>
-                <div>
+                <div data-tour="shop.profile.email">
                     <label for="email" class="sv4-label">อีเมล <span class="req">*</span></label>
                     {{-- 🔒 เปลี่ยนอีเมลต้องยืนยันตัวตน — ทำได้ที่หน้าโปรไฟล์สมาชิกเท่านั้น --}}
                     <input type="email" name="email" id="email" required maxlength="255" class="tp-input" value="{{ $user->email }}" readonly aria-describedby="email-change-hint">
@@ -63,7 +63,7 @@
                     </div>
                     @error('email')<div class="sv4-err">{{ $message }}</div>@enderror
                 </div>
-                <div>
+                <div data-tour="shop.profile.phone">
                     <label for="phone" class="sv4-label">เบอร์โทรศัพท์</label>
                     <input type="tel" name="phone" id="phone" maxlength="20" class="tp-input tp-num" value="{{ old('phone', $user->phone) }}">
                     @error('phone')<div class="sv4-err">{{ $message }}</div>@enderror
@@ -72,7 +72,7 @@
         </div>
 
         {{-- เปลี่ยนรหัสผ่าน --}}
-        <div class="tp-card" style="padding:20px;" x-data="{ show: false }">
+        <div class="tp-card" style="padding:20px;" x-data="{ show: false }" data-tour="shop.profile.password">
             <div class="sv4-row" style="flex-wrap:wrap;">
                 <div>
                     <div class="sv4-h2">🔐 เปลี่ยนรหัสผ่าน</div>
@@ -100,7 +100,7 @@
 
         <div style="display:flex; flex-wrap:wrap; gap:10px; justify-content:flex-end;">
             <a href="{{ route('seller.dashboard') }}" class="tp-btn">ยกเลิก</a>
-            <button type="submit" class="tp-btn tp-btn-primary" style="padding:0 24px;" :disabled="busy">
+            <button type="submit" class="tp-btn tp-btn-primary" style="padding:0 24px;" :disabled="busy" data-tour="shop.profile.submit">
                 <span x-show="!busy">💾 บันทึกโปรไฟล์</span>
                 <span x-show="busy" x-cloak>กำลังบันทึก…</span>
             </button>

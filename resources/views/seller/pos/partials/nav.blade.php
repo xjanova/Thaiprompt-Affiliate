@@ -1,4 +1,5 @@
 {{-- เมนูย่อยของระบบ POS (ใช้ร่วมทุกหน้าในโฟลเดอร์ seller/pos) --}}
+<div data-tour="shop.pos.nav">
 <x-seller-kit.nav :items="[
     ['label' => 'ภาพรวม', 'route' => 'seller.pos.index', 'icon' => '🏠'],
     ['label' => 'ขายหน้าร้าน', 'route' => 'seller.pos.terminal', 'icon' => '🛒'],
@@ -12,3 +13,4 @@
     ['label' => 'รายงาน', 'route' => 'seller.pos.analytics', 'icon' => '📈'],
     ['label' => 'ตั้งค่า', 'route' => 'seller.pos.settings', 'icon' => '⚙️'],
 ]" />
+</div>

@@ -27,7 +27,7 @@
     <div style="display:grid; grid-template-columns:{{ $vaSidebar ? ($vaRight ? 'minmax(0, 1fr) 290px' : '290px minmax(0, 1fr)') : 'minmax(0, 1fr)' }}; gap:18px; align-items:start;" class="va-layout">
         @if($vaSidebar)
             <aside style="order:{{ $vaRight ? 2 : 1 }};" class="sf-sticky">
-                <form method="GET" action="{{ $vaPreview ? '#' : route('store.show', $store->store_slug) }}#all-products" class="tp-card sf-stack" style="gap:12px;"
+                <form method="GET" action="{{ $vaPreview ? '#' : route('store.show', $store->store_slug) }}#all-products" class="tp-card sf-stack" style="gap:12px;" data-tour="order.store.filter"
                       @if($vaPreview) onsubmit="return false;" @endif>
                     <div class="tp-section-h"><i class="fas fa-filter" style="color:var(--store-a);"></i> ค้นหา &amp; กรอง</div>
                     <label style="display:flex; flex-direction:column; gap:4px;">
@@ -76,7 +76,7 @@
                 <h2 class="sf-title" style="font-size:20px;"><img class="sf5-sec-ic" src="{{ \App\Support\Shop\CategoryIcons::section('products', $template['key'] ?? null) }}" alt="" width="34" height="34" loading="lazy" decoding="async"> สินค้าทั้งหมด <span class="tp-muted tp-num" style="font-size:14px; font-weight:600;">({{ number_format($vaTotal) }})</span></h2>
             </div>
             @if(isset($products) && $products->count() > 0)
-                <div class="sf-grid" style="--sf-min:{{ $vaMin }};">
+                <div class="sf-grid" style="--sf-min:{{ $vaMin }};" data-tour="order.store.grid">
                     @foreach($products as $product)
                         <x-theme-v4.product-card :product="$product" :preview="$vaPreview"
                             :favorited="in_array((int) ($product->id ?? 0), $vaFav, true)"
@@ -87,7 +87,7 @@
                     <div style="margin-top:20px;">{{ $products->fragment('all-products')->links(view()->exists('vendor.pagination.tp-v4') ? 'vendor.pagination.tp-v4' : null) }}</div>
                 @endif
             @else
-                <div class="tp-card" style="text-align:center; padding:40px 16px;">
+                <div class="tp-card" style="text-align:center; padding:40px 16px;" data-tour="order.store.empty">
                     <div style="font-size:44px;" aria-hidden="true">🔎</div>
                     <h3 style="margin:10px 0 6px; font-size:18px; font-weight:800; color:var(--ink);">ไม่พบสินค้า</h3>
                     <p class="tp-muted" style="margin:0;">ลองค้นหาด้วยคำอื่น หรือเลือกหมวดหมู่อื่น</p>

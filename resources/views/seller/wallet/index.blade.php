@@ -34,17 +34,17 @@
                 </div>
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:8px;">
-                <a href="{{ route('seller.wallet.withdraw') }}" class="tp-btn tp-btn-primary">💸 ถอนเงิน</a>
+                <a href="{{ route('seller.wallet.withdraw') }}" class="tp-btn tp-btn-primary" data-tour="shop.wallet.withdraw-btn">💸 ถอนเงิน</a>
             </div>
         </div>
-        <div class="sv4-well" style="margin-top:16px; padding:20px 22px;">
+        <div class="sv4-well" style="margin-top:16px; padding:20px 22px;" data-tour="shop.wallet.balance">
             <div style="font-size:12px; color:var(--ink2);">ยอดเงินคงเหลือ (ถอนได้)</div>
             <div class="tp-num" style="font-size:clamp(34px,7vw,50px); font-weight:800; line-height:1.1; color:var(--deep1);">฿{{ number_format((float) $balance, 2) }}</div>
         </div>
     </div>
 
     @if(isset($pendingWithdrawals) && $pendingWithdrawals > 0)
-        <div class="sv4-note" style="--c:{{ SellerUi::WARN }};">
+        <div class="sv4-note" style="--c:{{ SellerUi::WARN }};" data-tour="shop.wallet.pending">
             ⏳ มีคำขอถอนเงิน <b class="tp-num">฿{{ number_format((float) $pendingWithdrawals, 2) }}</b> กำลังรอดำเนินการ
             · <a href="{{ route('seller.wallet.withdrawals') }}" class="sv4-link">ดูรายละเอียด</a>
         </div>
@@ -52,14 +52,14 @@
 
     {{-- ── รายได้จากการขาย (รอโอน / โอนแล้ว) ─────────────────── --}}
     @if($summary)
-        <div class="sv4-stats">
+        <div class="sv4-stats" data-tour="shop.wallet.earnings">
             <x-seller-v4.stat label="รายได้รอโอน" :value="'฿' . number_format((float) $summary['pending_amount'], 2)" icon="⏳" :color="SellerUi::WARN"
                               :hint="number_format((int) $summary['pending_count']) . ' ออเดอร์' . ((int) $summary['waiting_delivery_count'] > 0 ? ' · รอส่งถึง ' . (int) $summary['waiting_delivery_count'] : '')"
                               :href="route('seller.commissions')" />
             <x-seller-v4.stat label="โอนเข้ากระเป๋าแล้ว" :value="'฿' . number_format((float) $summary['paid_amount'], 2)" icon="✅" :color="SellerUi::OK"
                               :hint="number_format((int) $summary['paid_count']) . ' ออเดอร์'" :href="route('seller.commissions')" />
         </div>
-        <div class="sv4-note" style="--c:var(--accent1);">
+        <div class="sv4-note" style="--c:var(--accent1);" data-tour="shop.wallet.release">
             💡 รายได้จากการขายเข้ากระเป๋าอัตโนมัติหลังลูกค้าได้รับสินค้า + พักเงิน {{ (int) $summary['holding_days'] }} วัน
             @if(! empty($summary['next_release_at']))
                 · รอบถัดไปประมาณ <b>{{ \Illuminate\Support\Carbon::parse($summary['next_release_at'])->timezone(config('app.timezone'))->format('d/m/Y H:i') }}</b>
@@ -68,7 +68,7 @@
     @endif
 
     {{-- ── เมนูด่วน ─────────────────────────────────────────── --}}
-    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:14px;">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:14px;" data-tour="shop.wallet.quick">
         @foreach($quickActions as [$routeName, $icon, $label])
             @if(\Illuminate\Support\Facades\Route::has($routeName))
                 <a href="{{ route($routeName) }}" class="tp-card tp-card-hover" style="padding:18px 14px; text-align:center; text-decoration:none; color:var(--ink);">
@@ -81,7 +81,7 @@
 
     {{-- ── รายได้ล่าสุดจากการขาย ─────────────────────────────── --}}
     @if(isset($recentEarnings) && $recentEarnings->count() > 0)
-        <div class="tp-card" style="padding:0; overflow:hidden;">
+        <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="shop.wallet.recent-earnings">
             <div class="sv4-row" style="padding:16px 20px;">
                 <div class="sv4-h2">🛒 รายได้จากการขายล่าสุด</div>
                 <a href="{{ route('seller.commissions') }}" class="tp-btn tp-btn-sm">ดูทั้งหมด →</a>
@@ -112,7 +112,7 @@
     @endif
 
     {{-- ── ธุรกรรมล่าสุดในกระเป๋า ───────────────────────────── --}}
-    <div class="tp-card" style="padding:20px;">
+    <div class="tp-card" style="padding:20px;" data-tour="shop.wallet.transactions">
         <div class="sv4-h2">📝 ธุรกรรมล่าสุดในกระเป๋า</div>
         @if(empty($transactions) || count($transactions) === 0)
             <x-seller-v4.empty icon="💼" title="ยังไม่มีธุรกรรม" text="เงินเข้า-ออกของกระเป๋าร้านจะแสดงที่นี่" />

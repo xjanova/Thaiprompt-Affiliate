@@ -11,7 +11,7 @@
 
     @include('seller.marketing.partials.nav')
 
-    <form method="GET" action="{{ route('seller.store-rating.all') }}" class="tp-card" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; align-items:end;">
+    <form method="GET" action="{{ route('seller.store-rating.all') }}" class="tp-card" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; align-items:end;" data-tour="shop.rating.filter">
         <div>
             <label for="r-rating" style="font-size:12px; font-weight:700; color:var(--ink2);">คะแนน</label>
             <select id="r-rating" name="rating" class="tp-input" style="margin-top:6px;">
@@ -39,7 +39,7 @@
             </select>
         </div>
         <div style="display:flex; gap:8px;">
-            <button type="submit" class="tp-btn tp-btn-primary" style="flex:1;">🔍 กรอง</button>
+            <button type="submit" class="tp-btn tp-btn-primary" style="flex:1;" data-tour="shop.rating.filter-go">🔍 กรอง</button>
             <a href="{{ route('seller.store-rating.all') }}" class="tp-btn">ล้าง</a>
         </div>
     </form>

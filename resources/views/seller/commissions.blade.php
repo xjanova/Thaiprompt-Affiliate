@@ -20,10 +20,10 @@
 
     <x-seller-v4.header title="รายได้จากการขาย / ค่าแนะนำ" subtitle="ทุกบาทที่ร้านได้รับ แยกค่า GP, VAT และค่าแนะนำให้เห็นชัด" icon="💵">
         <a href="{{ route('seller.wallet.index') }}" class="tp-btn tp-btn-sm">👛 กระเป๋าเงิน</a>
-        <a href="{{ route('seller.wallet.withdraw') }}" class="tp-btn tp-btn-sm tp-btn-primary">💸 ถอนเงิน</a>
+        <a href="{{ route('seller.wallet.withdraw') }}" class="tp-btn tp-btn-sm tp-btn-primary" data-tour="shop.commissions.withdraw">💸 ถอนเงิน</a>
     </x-seller-v4.header>
 
-    <div class="sv4-stats">
+    <div class="sv4-stats" data-tour="shop.commissions.stats">
         <x-seller-v4.stat label="รายได้รอโอน" :value="'฿' . number_format((float) $summary['pending_amount'], 2)" icon="⏳" :color="SellerUi::WARN"
                           :hint="number_format((int) $summary['pending_count']) . ' รายการ' . ((int) $summary['waiting_delivery_count'] > 0 ? ' · รอส่งถึง ' . (int) $summary['waiting_delivery_count'] : '')" />
         <x-seller-v4.stat label="โอนเข้ากระเป๋าแล้ว" :value="'฿' . number_format((float) $summary['paid_amount'], 2)" icon="✅" :color="SellerUi::OK"
@@ -32,20 +32,20 @@
         <x-seller-v4.stat label="ค่าแนะนำที่ได้รับแล้ว" :value="'฿' . number_format((float) $referral['paid_amount'], 2)" icon="🎁" :color="SellerUi::VIOLET" />
     </div>
 
-    <div class="sv4-note" style="--c:var(--accent1);">
+    <div class="sv4-note" style="--c:var(--accent1);" data-tour="shop.commissions.note">
         💡 รายได้จากการขายเข้ากระเป๋าอัตโนมัติหลังลูกค้าได้รับสินค้า + พักเงิน {{ (int) $summary['holding_days'] }} วัน
         @if(! empty($summary['next_release_at']))
             · รอบถัดไปประมาณ <b>{{ \Illuminate\Support\Carbon::parse($summary['next_release_at'])->timezone(config('app.timezone'))->format('d/m/Y H:i') }}</b>
         @endif
     </div>
 
-    <nav class="sv4-tabs" aria-label="ประเภทรายได้">
+    <nav class="sv4-tabs" aria-label="ประเภทรายได้" data-tour="shop.commissions.tabs">
         @foreach($tabs as $key => $label)
             <a href="{{ route('seller.commissions', ['type' => $key]) }}" class="sv4-tab {{ $currentType === $key ? 'on' : '' }}">{{ $label }}</a>
         @endforeach
     </nav>
 
-    <div class="tp-card" style="padding:0; overflow:hidden;">
+    <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="shop.commissions.table">
         @if($earnings->count() > 0)
             <div class="sv4-table-wrap">
                 <table class="sv4-table">

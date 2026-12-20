@@ -1,0 +1,179 @@
+{
+  "id": "shop.store-delivery-app",
+  "group": "shop",
+  "title": "ตั้งค่าร้าน ตอนที่ 2: ค่าส่ง ไรเดอร์ และช่องทางติดต่อ",
+  "summary": "ตั้งค่าส่งพัสดุ ยอดขั้นต่ำ COD เปิดส่งด้วยไรเดอร์ ปักหมุดจุดรับของ และบันทึก",
+  "pages": {
+    "web": [],
+    "app": [
+      "merchant/store-settings"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "การขายและการจัดส่ง",
+      "body": "ตอนนี้สอนค่าส่งพัสดุ ยอดขั้นต่ำ การรับเงินปลายทาง การส่งด้วยไรเดอร์ และช่องทางติดต่อ แล้วจบที่ปุ่มบันทึกค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "shipping-fees",
+      "title": "ค่าจัดส่งของร้าน",
+      "body": "ค่าจัดส่งพัสดุเริ่มต้นของร้าน ใช้กับสินค้าที่ตั้ง ใช้ค่าเริ่มต้นของร้าน แตะปุ่มราคาด้านล่างเพื่อเลือกเร็ว ส่งฟรีเมื่อซื้อครบ เว้นว่างได้ ใส่ 0 หรือเว้นว่างคือใช้ค่ามาตรฐานของระบบ",
+      "target": {
+        "app": "shop.store-app.shipping-fees"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "min-order",
+      "title": "ยอดสั่งซื้อขั้นต่ำ",
+      "body": "ลูกค้าต้องซื้อครบยอดนี้ถึงจะสั่งได้ ใส่ 0 ถ้าไม่มีขั้นต่ำ",
+      "target": {
+        "app": "shop.store-app.min-order"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "cod-reviews",
+      "title": "COD และรีวิว",
+      "body": "รับเก็บเงินปลายทาง (COD): ลูกค้าจ่ายเงินตอนรับของ\nเปิดรีวิวสินค้า: ลูกค้าให้คะแนนและเขียนรีวิวหลังได้รับของ",
+      "target": {
+        "app": "shop.store-app.cod-reviews"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "rider-switch",
+      "title": "เปิดส่งด้วยไรเดอร์",
+      "body": "ไรเดอร์ของแพลตฟอร์มมารับของที่ร้านไปส่งลูกค้าใกล้ๆ ต้องปักหมุดจุดรับของด้านล่างก่อนจึงเปิดได้",
+      "target": {
+        "app": "shop.store-app.rider-switch"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "pickup-switch",
+      "title": "ให้ลูกค้ามารับที่ร้าน",
+      "body": "เปิดแล้วลูกค้าเลือก รับที่ร้าน ได้โดยไม่มีค่าส่ง ตอนส่งมอบให้สแกน QR ของลูกค้า ต้องปักหมุดจุดรับของก่อน",
+      "target": {
+        "app": "shop.store-app.pickup-switch"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "map",
+      "title": "ปักหมุดจุดรับของ",
+      "body": "แตะบนแผนที่หรือลากหมุดไปที่หน้าร้าน หรือกด ใช้ตำแหน่งปัจจุบัน (ถ้าปักแล้วคือ ปักที่ตำแหน่งปัจจุบัน) ตอนยืนอยู่ที่ร้าน แอปจะอธิบายก่อนขอสิทธิ์ตำแหน่ง ถ้ายังไม่ปักหมุด ไรเดอร์จะรับงานของร้านไม่ได้",
+      "target": {
+        "app": "shop.store-app.map"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "pickup-address",
+      "title": "รายละเอียดจุดรับของ",
+      "body": "บอกไรเดอร์ให้หาร้านง่าย เช่น หน้าร้าน ตึกสีฟ้า ใกล้ร้านสะดวกซื้อ",
+      "target": {
+        "app": "shop.store-app.pickup-address"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "rider-distance",
+      "title": "ส่งได้ไกลสุด",
+      "body": "ระยะทางไกลสุดที่ร้านรับส่งด้วยไรเดอร์ เป็นกิโลเมตร ลูกค้าที่อยู่ไกลกว่านี้เลือกส่งด้วยไรเดอร์ไม่ได้ เว้นว่างคือใช้เพดานของระบบ แตะปุ่มระยะด้านล่างเพื่อเลือกเร็ว",
+      "target": {
+        "app": "shop.store-app.rider-distance"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "riders-link",
+      "title": "ไรเดอร์ของร้าน",
+      "body": "เปิดรายชื่อไรเดอร์คนโปรดและไรเดอร์ที่แบนไว้ คนโปรดขึ้นก่อนตอนเลือกไรเดอร์ ส่วนคนที่แบนจะรับงานของร้านไม่ได้",
+      "target": {
+        "app": "shop.store-app.riders-link"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "rider-pay-link",
+      "title": "ค่าตอบแทนไรเดอร์",
+      "body": "เปิดหน้าตั้งโบนัสให้ไรเดอร์รับงานไวขึ้น หรือเปิดส่งฟรี หน้านั้นบันทึกแยกจากหน้านี้",
+      "target": {
+        "app": "shop.store-app.rider-pay-link"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "social",
+      "title": "ช่องทางติดต่อ",
+      "body": "ใส่ลิงก์ Facebook Instagram TikTok และ LINE OA ของร้าน จะแสดงในหน้าร้านให้ลูกค้าติดต่อ ไม่กรอกก็ได้",
+      "target": {
+        "app": "shop.store-app.social"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "web",
+      "title": "ปรับหน้าร้านบนเว็บ",
+      "body": "สีร้าน เลย์เอาต์หน้าร้าน และ SEO ปรับได้บนเว็บไซต์ กดปุ่มนี้แล้วแอปจะเปิดเบราว์เซอร์ให้",
+      "target": {
+        "app": "shop.store-app.web"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "save",
+      "title": "บันทึกการตั้งค่า",
+      "body": "แก้ครบแล้วกด บันทึกการตั้งค่า ระบบบันทึกเฉพาะช่องที่เปลี่ยน ถ้ามีช่องผิดจะมีข้อความสีแดงใต้ช่อง ถ้าออกจากหน้าโดยยังไม่บันทึก แอปจะถามก่อน",
+      "target": {
+        "app": "shop.store-app.save"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

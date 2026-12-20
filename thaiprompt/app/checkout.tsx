@@ -95,6 +95,7 @@ import {
 import { useTpixPriceStore, useTpixSpot } from '@/stores/tpixPriceStore';
 import { canConfirmWithQuote, quoteFreshness, quoteParamsKey } from '@/utils/checkoutQuote';
 import { useTheme, spacing, typography } from '@/theme';
+import { TourTarget } from '@/components/eve/tour/EveTour';
 
 type Step = 'form' | 'payment' | 'done';
 
@@ -1021,6 +1022,7 @@ export default function CheckoutScreen() {
               : 'ร้านได้รับคำสั่งซื้อแล้ว ติดตามสถานะได้ที่หน้าคำสั่งซื้อ';
     return (
       <Screen title="สั่งซื้อสำเร็จ" onBack={goOrders}>
+        <TourTarget id="order.payment.status">
         <Card3D gradientBorder shadow="lg" padding={spacing.xl} style={styles.block}>
           <View style={[styles.medalOuter, { backgroundColor: colors.successSoft }]}>
             <LinearGradient colors={gradients.success} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.medalInner}>
@@ -1039,7 +1041,9 @@ export default function CheckoutScreen() {
             )}
           </View>
         </Card3D>
+        </TourTarget>
 
+        <TourTarget id="order.payment.orders">
         {result.orders.map((order) => (
           <Card3D
             key={order.id}
@@ -1064,8 +1068,11 @@ export default function CheckoutScreen() {
             </View>
           </Card3D>
         ))}
+        </TourTarget>
 
-        <Button3D title="ดูคำสั่งซื้อ" icon="receipt" size="lg" fullWidth onPress={goOrders} style={styles.gapTop} />
+        <TourTarget id="order.payment.detail">
+          <Button3D title="ดูคำสั่งซื้อ" icon="receipt" size="lg" fullWidth onPress={goOrders} style={styles.gapTop} />
+        </TourTarget>
         <Button3D
           title="ช้อปต่อ"
           icon="shopping-bag-open"
@@ -1094,6 +1101,7 @@ export default function CheckoutScreen() {
             style={styles.block}
           />
         )}
+        <TourTarget id="order.payment.qr">
         {payments.map((p, index) => {
           const key = paymentKey(p, index);
           const state = payStates[key] || 'waiting';
@@ -1119,6 +1127,7 @@ export default function CheckoutScreen() {
             </View>
           );
         })}
+        </TourTarget>
 
         {pollTimedOut && anyWaiting && (
           <NoticeBanner
@@ -1143,21 +1152,25 @@ export default function CheckoutScreen() {
         )}
 
         {anyWaiting && (
-          <View style={[styles.waitingRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <ActivityIndicator color={colors.gold} />
-            <Text style={[typography.caption, { color: colors.textMuted }]}>กำลังรอยืนยันยอดโอนอัตโนมัติ...</Text>
-          </View>
+          <TourTarget id="order.payment.waiting">
+            <View style={[styles.waitingRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <ActivityIndicator color={colors.gold} />
+              <Text style={[typography.caption, { color: colors.textMuted }]}>กำลังรอยืนยันยอดโอนอัตโนมัติ...</Text>
+            </View>
+          </TourTarget>
         )}
 
-        <Button3D
-          title="ชำระภายหลัง / ดูคำสั่งซื้อ"
-          icon="receipt"
-          variant="secondary"
-          size="md"
-          fullWidth
-          onPress={goOrders}
-          style={styles.gapTop}
-        />
+        <TourTarget id="order.payment.back">
+          <Button3D
+            title="ชำระภายหลัง / ดูคำสั่งซื้อ"
+            icon="receipt"
+            variant="secondary"
+            size="md"
+            fullWidth
+            onPress={goOrders}
+            style={styles.gapTop}
+          />
+        </TourTarget>
       </Screen>
     );
   }
@@ -1216,6 +1229,7 @@ export default function CheckoutScreen() {
         )}
 
         {/* ---------- 1 ที่อยู่ (รับที่ร้าน = จุดรับของของแต่ละร้าน ไม่ต้องเลือกที่อยู่) ---------- */}
+        <TourTarget id="order.checkout.address">
         <SectionHeader
           title={delivery === 'pickup' ? 'จุดรับของ' : 'ที่อยู่จัดส่ง'}
           icon={<StepBadge n={1} />}
@@ -1243,20 +1257,22 @@ export default function CheckoutScreen() {
               </View>
             </View>
             {!selectedAddress.has_location && (
-              <NoticeBanner
-                tone="warning"
-                icon="map-pin"
-                text="ยังไม่ปักหมุด — ปักหมุดแล้วเลือกส่งด้วยไรเดอร์ได้"
-                action={
-                  <Button3D
-                    title="ปักหมุด"
-                    size="sm"
-                    variant="secondary"
-                    onPress={() => router.push(`/addresses/edit?id=${selectedAddress.id}` as never)}
-                  />
-                }
-                style={styles.pinWarn}
-              />
+              <TourTarget id="order.checkout.pin">
+                <NoticeBanner
+                  tone="warning"
+                  icon="map-pin"
+                  text="ยังไม่ปักหมุด — ปักหมุดแล้วเลือกส่งด้วยไรเดอร์ได้"
+                  action={
+                    <Button3D
+                      title="ปักหมุด"
+                      size="sm"
+                      variant="secondary"
+                      onPress={() => router.push(`/addresses/edit?id=${selectedAddress.id}` as never)}
+                    />
+                  }
+                  style={styles.pinWarn}
+                />
+              </TourTarget>
             )}
           </Card3D>
         ) : (
@@ -1278,8 +1294,10 @@ export default function CheckoutScreen() {
             />
           </Card3D>
         )}
+        </TourTarget>
 
         {/* ---------- 2 วิธีจัดส่ง ---------- */}
+        <TourTarget id="order.checkout.delivery">
         <SectionHeader title="วิธีจัดส่ง" icon={<StepBadge n={2} />} style={styles.section} />
         <OptionCard
           icon="package"
@@ -1330,9 +1348,11 @@ export default function CheckoutScreen() {
             right={pickupInfo.available ? <Text style={[typography.caption, styles.free, { color: colors.success }]}>ฟรี</Text> : null}
           />
         )}
+        </TourTarget>
 
         {/* ---------- ส่งด้วยไรเดอร์: เส้นทางจริง + เลือกไรเดอร์ ---------- */}
         {delivery === 'rider' && riderInfo.available && (
+          <TourTarget id="order.checkout.rider">
           <Card3D padding={spacing.lg} radius={20} style={styles.block}>
             {quote.stores
               .filter((s) => s.rider.available)
@@ -1357,9 +1377,11 @@ export default function CheckoutScreen() {
               disabled={submitting}
             />
           </Card3D>
+          </TourTarget>
         )}
 
         {/* ---------- 3 วิธีชำระเงิน ---------- */}
+        <TourTarget id="order.checkout.payment">
         <SectionHeader title="วิธีชำระเงิน" icon={<StepBadge n={3} />} style={styles.section} />
         <OptionCard
           icon="wallet"
@@ -1413,9 +1435,11 @@ export default function CheckoutScreen() {
             style={styles.block}
           />
         )}
+        </TourTarget>
         {/* 🚫 (2026-12-17) ยกเลิกเก็บเงินปลายทางทุกช่องทาง — ผู้ซื้อต้องเติมเงินเข้ากระเป๋าก่อนสั่ง */}
 
         {/* ---------- 4 คูปอง ---------- */}
+        <TourTarget id="order.checkout.coupon">
         <SectionHeader title="โค้ดส่วนลด" icon={<StepBadge n={4} />} style={styles.section} />
         <Card3D padding={spacing.lg} radius={20} style={styles.block}>
           {appliedCoupon ? (
@@ -1452,8 +1476,10 @@ export default function CheckoutScreen() {
             </View>
           )}
         </Card3D>
+        </TourTarget>
 
         {/* ---------- 5 รายการตามร้าน ---------- */}
+        <TourTarget id="order.checkout.summary">
         <SectionHeader title="สรุปคำสั่งซื้อ" icon={<StepBadge n={5} />} style={styles.section} />
         {quote.stores.map((store) => {
           const items = availableItems.filter((i) => (i.store?.id ?? null) === store.store_id);
@@ -1508,6 +1534,7 @@ export default function CheckoutScreen() {
             </Card3D>
           );
         })}
+        </TourTarget>
         {summary.unavailable_count > 0 && (
           <NoticeBanner
             tone="danger"
@@ -1519,6 +1546,7 @@ export default function CheckoutScreen() {
         )}
 
         {/* ---------- หมายเหตุ ---------- */}
+        <TourTarget id="order.checkout.notes">
         <Card3D padding={spacing.lg} radius={20} style={styles.block}>
           <Field
             label="หมายเหตุถึงร้าน (ถ้ามี)"
@@ -1530,8 +1558,10 @@ export default function CheckoutScreen() {
             containerStyle={styles.noTop}
           />
         </Card3D>
+        </TourTarget>
 
         {/* ---------- ยอดรวม ---------- */}
+        <TourTarget id="order.checkout.total">
         <Card3D variant="inset" padding={spacing.lg} radius={20} style={styles.block}>
           <View style={styles.rowBetween}>
             <Text style={[typography.body, { color: colors.text }]}>ค่าสินค้า</Text>
@@ -1567,6 +1597,7 @@ export default function CheckoutScreen() {
             <TpixTotal thb={summary.grand_total} lines={tpixLines} showRate size="sm" align="right" style={styles.gapTopSm} />
           )}
         </Card3D>
+        </TourTarget>
 
         {delivery === 'rider' && <EscrowNotice style={styles.block} />}
       </Screen>
@@ -1574,6 +1605,7 @@ export default function CheckoutScreen() {
       {/* ---------- แถบยืนยัน ---------- */}
       <StickyBar style={styles.bottomBar}>
         <View style={styles.flex}>
+          <TourTarget id="order.checkout.bar-total">
           <Text style={[typography.caption, { color: quoteFailed ? colors.danger : colors.textMuted }]}>
             {quoteLoading || quoteState === 'stale'
               ? 'กำลังคำนวณยอด...'
@@ -1591,7 +1623,9 @@ export default function CheckoutScreen() {
               {payment === 'tpix' && <TpixTotal thb={summary.grand_total} lines={tpixLines} size="xs" />}
             </>
           )}
+          </TourTarget>
         </View>
+        <TourTarget id="order.checkout.submit">
         <Button3D
           title={quoteFailed ? 'คำนวณยอดใหม่' : 'ยืนยันสั่งซื้อ'}
           icon={quoteFailed ? 'arrows-clockwise' : 'check-circle'}
@@ -1602,6 +1636,7 @@ export default function CheckoutScreen() {
           onPress={quoteFailed ? fetchQuote : confirmAndSubmit}
           style={styles.submit}
         />
+        </TourTarget>
       </StickyBar>
 
       {/* ---------- เลือกที่อยู่ ---------- */}

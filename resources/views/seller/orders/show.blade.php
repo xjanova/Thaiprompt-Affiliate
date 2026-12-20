@@ -27,9 +27,9 @@
     <x-seller-v4.header :title="'คำสั่งซื้อ #' . $order->order_number"
                         :subtitle="'สั่งเมื่อ ' . $order->created_at->format('d/m/Y H:i') . ' · ' . $paymentMethodLabel"
                         icon="🧾" :back="route('seller.orders.index')">
-        <span class="sv4-pill" style="{{ SellerUi::pill($statusColor) }} font-size:12px; padding:7px 12px;">{{ $order->status_label }}</span>
-        <a href="{{ route('seller.orders.tracking', $order->id) }}" class="tp-btn tp-btn-sm">📍 การจัดส่ง & แชท</a>
-        <a href="{{ route('seller.orders.print', $order) }}" target="_blank" rel="noopener" class="tp-btn tp-btn-sm">🖨️ พิมพ์ใบส่งของ</a>
+        <span class="sv4-pill" style="{{ SellerUi::pill($statusColor) }} font-size:12px; padding:7px 12px;" data-tour="shop.order.status-pill">{{ $order->status_label }}</span>
+        <a href="{{ route('seller.orders.tracking', $order->id) }}" class="tp-btn tp-btn-sm" data-tour="shop.order.tracking">📍 การจัดส่ง & แชท</a>
+        <a href="{{ route('seller.orders.print', $order) }}" target="_blank" rel="noopener" class="tp-btn tp-btn-sm" data-tour="shop.order.print">🖨️ พิมพ์ใบส่งของ</a>
     </x-seller-v4.header>
 
     <x-seller-v4.errors />
@@ -45,7 +45,7 @@
 
             {{-- ปุ่มจัดการออเดอร์ (แสดงเฉพาะปุ่มที่ทำได้จริงตามสถานะ — ตรวจซ้ำฝั่งเซิร์ฟเวอร์) --}}
             @if(! empty($actions))
-                <div class="tp-card" style="padding:20px;">
+                <div class="tp-card" style="padding:20px;" data-tour="shop.order.actions">
                     <div class="sv4-h2">⚡ จัดการคำสั่งซื้อ</div>
                     @if($order->isStorePickup())
                         <div class="sv4-sub">🏪 ลูกค้ามารับที่ร้าน: เตรียมของ → กด "พร้อมให้รับ" → ลูกค้ามาถึงให้กรอกรหัสรับของ 6 หลักจากแอปของลูกค้า → เงินเข้ากระเป๋าร้านทันที</div>
@@ -59,7 +59,7 @@
                                   x-data="{ busy: false }" @submit="busy = true">
                                 @csrf
                                 <input type="hidden" name="action" value="confirm">
-                                <button type="submit" class="tp-btn tp-btn-primary" :disabled="busy">✅ ยืนยันรับคำสั่งซื้อ</button>
+                                <button type="submit" class="tp-btn tp-btn-primary" :disabled="busy" data-tour="shop.order.confirm">✅ ยืนยันรับคำสั่งซื้อ</button>
                             </form>
                         @endif
 
@@ -67,7 +67,7 @@
                             <x-seller-v4.confirm-form :action="route('seller.orders.action', $order->id)"
                                                       title="เรียกไรเดอร์ตอนนี้?"
                                                       message="ระบบจะแจ้งไรเดอร์ที่อยู่ใกล้ร้านให้มารับสินค้าที่จุดรับของ กรุณาเตรียมสินค้าให้พร้อมก่อนกด"
-                                                      confirm-label="🛵 เรียกไรเดอร์">
+                                                      confirm-label="🛵 เรียกไรเดอร์" data-tour="shop.order.call-rider">
                                 <input type="hidden" name="action" value="request_rider">
                                 @if($boost)
                                     @include('seller.orders.partials.rider-boost-fields', ['boost' => $boost])
@@ -83,7 +83,7 @@
                                                       message="หลังยืนยัน ระบบจะเริ่มนับวันปล่อยรายได้เข้ากระเป๋าของร้าน"
                                                       confirm-label="📦 ยืนยันส่งถึง">
                                 <input type="hidden" name="action" value="deliver">
-                                <button type="submit" class="tp-btn">📦 ยืนยันส่งถึงแล้ว</button>
+                                <button type="submit" class="tp-btn" data-tour="shop.order.deliver">📦 ยืนยันส่งถึงแล้ว</button>
                             </x-seller-v4.confirm-form>
                         @endif
 
@@ -92,7 +92,7 @@
                                   x-data="{ busy: false }" @submit="busy = true">
                                 @csrf
                                 <input type="hidden" name="action" value="pickup_ready">
-                                <button type="submit" class="tp-btn sv4-btn-ok" :disabled="busy">🏪 แจ้งลูกค้าว่าพร้อมให้รับแล้ว</button>
+                                <button type="submit" class="tp-btn sv4-btn-ok" :disabled="busy" data-tour="shop.order.pickup-ready">🏪 แจ้งลูกค้าว่าพร้อมให้รับแล้ว</button>
                             </form>
                         @endif
                     </div>
@@ -100,7 +100,7 @@
                     @if(in_array('pickup_complete', $actions, true))
                         <hr class="sv4-divider" style="margin:18px 0;">
                         <form action="{{ route('seller.orders.action', $order->id) }}" method="POST"
-                              x-data="{ busy: false }" @submit="busy = true" style="display:flex; flex-direction:column; gap:10px;">
+                              x-data="{ busy: false }" @submit="busy = true" style="display:flex; flex-direction:column; gap:10px;" data-tour="shop.order.pickup-code">
                             @csrf
                             <input type="hidden" name="action" value="pickup_complete">
                             <label for="pickup_code" class="sv4-label" style="margin:0;">🔑 ลูกค้ามาถึงแล้ว — กรอกรหัสรับของ 6 หลักจากแอปของลูกค้า</label>
@@ -120,7 +120,7 @@
                     @if(in_array('ship', $actions, true))
                         <hr class="sv4-divider" style="margin:18px 0;">
                         <form action="{{ route('seller.orders.action', $order->id) }}" method="POST"
-                              x-data="{ busy: false }" @submit="busy = true" style="display:flex; flex-direction:column; gap:14px;">
+                              x-data="{ busy: false }" @submit="busy = true" style="display:flex; flex-direction:column; gap:14px;" data-tour="shop.order.ship-form">
                             @csrf
                             <input type="hidden" name="action" value="ship">
                             <div class="sv4-h2" style="font-size:14px;">🚚 กรอกเลขพัสดุและเปลี่ยนเป็น "จัดส่งแล้ว"</div>
@@ -162,7 +162,7 @@
                         <x-seller-v4.confirm-form :action="route('seller.orders.action', $order->id)"
                                                   title="ยกเลิกคำสั่งซื้อนี้?"
                                                   message="ถ้าลูกค้าชำระเงินแล้ว ระบบจะคืนเงินให้ลูกค้าทันที และคืนสต็อกสินค้า การยกเลิกย้อนกลับไม่ได้"
-                                                  confirm-label="ยกเลิกคำสั่งซื้อ" danger
+                                                  confirm-label="ยกเลิกคำสั่งซื้อ" danger data-tour="shop.order.cancel"
                                                   style="display:flex; flex-direction:column; gap:10px;">
                             <input type="hidden" name="action" value="cancel">
                             <label for="cancel_reason" class="sv4-label" style="margin:0;">ยกเลิกคำสั่งซื้อ <span style="font-weight:500; color:var(--ink2);">(เช่น สินค้าหมด)</span></label>
@@ -174,14 +174,14 @@
                     @endif
                 </div>
             @elseif(! in_array($order->status, ['cancelled', 'refunded', 'completed', 'delivered', 'shipped'], true) && $order->payment_status !== 'paid' && ! $order->isCod())
-                <div class="sv4-note" style="--c:{{ SellerUi::WARN }};">
+                <div class="sv4-note" style="--c:{{ SellerUi::WARN }};" data-tour="shop.order.unpaid">
                     ⏳ คำสั่งซื้อนี้ยังไม่ได้ชำระเงิน — รอลูกค้าชำระก่อน จึงเตรียมและจัดส่งสินค้าได้
                 </div>
             @endif
 
             {{-- ส่งด้วยไรเดอร์ --}}
             @if($riderSummary)
-                <div class="tp-card" style="padding:20px;">
+                <div class="tp-card" style="padding:20px;" data-tour="shop.order.rider">
                     <div class="sv4-row" style="flex-wrap:wrap;">
                         <div class="sv4-h2">🛵 ส่งด้วยไรเดอร์</div>
                         <span class="sv4-pill" style="{{ SellerUi::pill(SellerUi::riderStatusColor($riderStatus)) }}">{{ $riderSummary['status_label'] ?? '-' }}</span>
@@ -235,7 +235,7 @@
             @endif
 
             {{-- รายการสินค้าของร้าน --}}
-            <div class="tp-card" style="padding:20px;">
+            <div class="tp-card" style="padding:20px;" data-tour="shop.order.items">
                 <div class="sv4-h2">📦 รายการสินค้าของร้านคุณ</div>
                 <div style="display:flex; flex-direction:column; gap:12px; margin-top:14px;">
                     @foreach($sellerItems as $item)
@@ -263,7 +263,7 @@
                     @endforeach
                 </div>
 
-                <div class="sv4-well" style="margin-top:16px;">
+                <div class="sv4-well" style="margin-top:16px;" data-tour="shop.order.earning">
                     <div class="sv4-kv"><span>ยอดขายของร้าน</span><span class="tp-num">฿{{ number_format($sellerTotal, 2) }}</span></div>
                     <div class="sv4-kv"><span>ค่า GP แพลตฟอร์ม</span>
                         <span class="tp-num" style="color:{{ $sellerCommission > 0 ? SellerUi::BAD : SellerUi::OK }};">
@@ -298,7 +298,7 @@
 
         {{-- ── คอลัมน์ขวา: ลูกค้า / ที่อยู่ / สถานะ ────────────── --}}
         <div style="display:flex; flex-direction:column; gap:18px; min-width:0; flex:1 1 300px;">
-            <div class="tp-card" style="padding:20px;">
+            <div class="tp-card" style="padding:20px;" data-tour="shop.order.customer">
                 <div class="sv4-h2">👤 ข้อมูลลูกค้า</div>
                 <div style="margin-top:10px;">
                     <div class="sv4-kv"><span>ชื่อ</span><span>{{ $order->user->name ?? '-' }}</span></div>
@@ -313,7 +313,7 @@
             </div>
 
             {{-- ที่อยู่จัดส่ง (snapshot ณ เวลาสั่ง — ลูกค้าแก้ที่อยู่ทีหลังไม่กระทบออเดอร์นี้) --}}
-            <div class="tp-card" style="padding:20px;">
+            <div class="tp-card" style="padding:20px;" data-tour="shop.order.address">
                 <div class="sv4-h2">📍 ที่อยู่จัดส่ง</div>
                 @if($ship)
                     <div style="margin-top:10px; font-size:13px; line-height:1.7;">
@@ -337,7 +337,7 @@
                 @endif
             </div>
 
-            <div class="tp-card" style="padding:20px;">
+            <div class="tp-card" style="padding:20px;" data-tour="shop.order.summary">
                 <div class="sv4-h2">📋 สถานะคำสั่งซื้อ</div>
                 <div style="margin-top:10px;">
                     <div class="sv4-kv"><span>สถานะ</span><span><span class="sv4-pill" style="{{ SellerUi::pill($statusColor) }}">{{ $order->status_label }}</span></span></div>

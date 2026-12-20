@@ -22,6 +22,7 @@ import { useAuthStore } from '@/stores/authStore';
 import type { ApiFailure } from '@/services/api/client';
 import { getSellerLives, type SellerLiveList } from '@/services/api/sellerLiveApi';
 import { useTheme, spacing, typography } from '@/theme';
+import { TourTarget } from '@/components/eve/tour/EveTour';
 
 type LoadState =
   | { kind: 'loading' }
@@ -125,12 +126,15 @@ export default function SellerLiveListScreen() {
   return (
     <Screen title="ไลฟ์สดขายของ" subtitle="ร้านของฉัน" refreshing={refreshing} onRefresh={onRefresh}>
       {!data.enabled ? (
+        <TourTarget id="shop.live-app.notice">
         <NoticeBanner
           tone="warning"
           text="ระบบไลฟ์สดยังไม่เปิดให้บริการ — เมื่อเปิดแล้วร้านจะสร้างไลฟ์และเริ่มออกอากาศได้จากหน้านี้"
           style={styles.block}
         />
+        </TourTarget>
       ) : !data.allowed ? (
+        <TourTarget id="shop.live-app.notice">
         <Card3D padding={spacing.lg} style={styles.block}>
           <View style={styles.rowTop}>
             <IconTile icon="lock" tone="warning" />
@@ -150,7 +154,9 @@ export default function SellerLiveListScreen() {
             style={styles.gapMd}
           />
         </Card3D>
+        </TourTarget>
       ) : (
+        <TourTarget id="shop.live-app.create">
         <Button3D
           title="สร้างไลฟ์ใหม่"
           icon="plus"
@@ -160,9 +166,11 @@ export default function SellerLiveListScreen() {
           onPress={() => router.push('/merchant/live/form' as never)}
           style={styles.block}
         />
+        </TourTarget>
       )}
 
       {data.enabled && data.restream.enabled && (
+        <TourTarget id="shop.live-app.restream">
         <Card3D padding={spacing.md} style={styles.block}>
           <Pressable
             onPress={() => router.push('/merchant/live/restream' as never)}
@@ -180,8 +188,10 @@ export default function SellerLiveListScreen() {
             <Icon name="caret-right" size={18} color={colors.textFaint} />
           </Pressable>
         </Card3D>
+        </TourTarget>
       )}
 
+      <TourTarget id="shop.live-app.list">
       {data.sessions.length === 0 ? (
         <EmptyState
           icon="broadcast"
@@ -221,6 +231,7 @@ export default function SellerLiveListScreen() {
           </Text>
         </>
       )}
+      </TourTarget>
     </Screen>
   );
 }

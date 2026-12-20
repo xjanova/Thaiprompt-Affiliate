@@ -38,7 +38,7 @@
 @endphp
 
 <section class="sf-wrap" style="padding-top:20px;">
-    <div class="sf5-head" style="--sf5-head-h: {{ $vhHeight }}px;">
+    <div class="sf5-head" style="--sf5-head-h: {{ $vhHeight }}px;" data-tour="order.store.header">
         @if($vhCover)
             <img class="sf5-cover" src="{{ $vhCover }}" alt="" aria-hidden="true" onerror="this.remove()">
         @endif
@@ -105,7 +105,7 @@
                 @endif
             </div>
 
-            <div class="sf5-actions">
+            <div class="sf5-actions" data-tour="order.store.actions">
                 @unless($vhOwnStore)
                 <button type="button" class="sf5-btn" :class="following ? 'sf5-btn-line' : 'sf5-btn-solid'" @click="toggle()" :disabled="busy">
                     <i class="fas" :class="following ? 'fa-check' : 'fa-plus'"></i>

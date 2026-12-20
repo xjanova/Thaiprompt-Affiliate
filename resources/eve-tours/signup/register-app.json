@@ -1,0 +1,203 @@
+{
+  "id": "signup.register-app",
+  "group": "signup",
+  "title": "สมัครสมาชิก",
+  "summary": "กรอกข้อมูล ตั้งรหัสผ่าน เลือกแบบสมาชิก แล้วกดสมัครในแอป",
+  "pages": {
+    "web": [],
+    "app": [
+      "register"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "เริ่มสมัครสมาชิก",
+      "body": "การสมัครในแอปมี 3 ขั้น คือ กรอกข้อมูล ตั้งรหัสผ่าน แล้วตรวจและกดสมัคร\nสมัครฟรี ใช้เวลาประมาณ 2 นาที น้อง Eve จะพาทำทีละช่องค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "progress",
+      "title": "แถบขั้นตอน",
+      "body": "แถบสีทองด้านบนบอกว่าตอนนี้อยู่ขั้นไหนใน 3 ขั้น ขั้นที่ทำเสร็จแล้วจะมีเครื่องหมายถูก",
+      "target": {
+        "app": "signup.app.progress"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "have-account",
+      "title": "มีบัญชีอยู่แล้ว",
+      "body": "ถ้าเคยสมัครแล้ว กดปุ่ม มีบัญชีแล้ว เพื่อไปหน้าเข้าสู่ระบบ\nหน้านั้นยังมีปุ่มสมัครด้วย LINE, Facebook หรือ Google ถ้าระบบเปิดใช้ไว้ สำหรับคนที่ไม่อยากกรอกเอง",
+      "target": {
+        "app": "signup.app.have-account"
+      },
+      "optional": true,
+      "action": "info",
+      "require": false,
+      "navigates": false
+    },
+    {
+      "id": "invite",
+      "title": "คำชวนจากเพื่อน",
+      "body": "ป้ายนี้แสดงรหัสของคนที่ชวนคุณมา รหัสนี้ถูกใส่ไว้ในขั้นสุดท้ายให้แล้ว สมัครเสร็จคุณจะอยู่ในสายงานของคนนี้",
+      "target": {
+        "app": "signup.app.invite"
+      },
+      "optional": true,
+      "action": "info",
+      "require": false,
+      "navigates": false
+    },
+    {
+      "id": "name",
+      "title": "ชื่อ-นามสกุล",
+      "body": "พิมพ์ชื่อและนามสกุลจริง อย่างน้อย 2 ตัวอักษร ชื่อนี้ใช้ตอนรับเงินและยืนยันตัวตน จึงควรตรงกับบัตรประชาชน",
+      "target": {
+        "app": "signup.app.name"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "email",
+      "title": "อีเมล",
+      "body": "พิมพ์อีเมลที่ใช้งานอยู่ เช่น example@email.com ใช้สำหรับเข้าสู่ระบบ และรับลิงก์ตั้งรหัสผ่านใหม่ถ้าลืมรหัส",
+      "target": {
+        "app": "signup.app.email"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "phone",
+      "title": "เบอร์โทรศัพท์",
+      "body": "ช่องนี้ไม่บังคับ ถ้าใส่ ต้องขึ้นต้นด้วย 0 และมี 9 ถึง 10 หลัก",
+      "target": {
+        "app": "signup.app.phone"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "next1",
+      "title": "ไปขั้นตั้งรหัสผ่าน",
+      "body": "แตะปุ่ม ถัดไป ถ้าข้อมูลถูกต้องจะไปขั้นตั้งรหัสผ่าน ถ้ามีข้อความสีแดงใต้ช่องไหน ให้แก้ช่องนั้นแล้วแตะ ถัดไป อีกครั้ง",
+      "target": {
+        "app": "signup.app.next1"
+      },
+      "action": "click",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "password",
+      "title": "ตั้งรหัสผ่าน",
+      "body": "ตั้งรหัสผ่าน 8 ถึง 128 ตัวอักษร แถบใต้ช่องบอกความแข็งแรง ผสมตัวพิมพ์ใหญ่ ตัวเลข และสัญลักษณ์จะปลอดภัยกว่า แตะรูปตาเพื่อดูสิ่งที่พิมพ์",
+      "target": {
+        "app": "signup.app.password"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "confirm",
+      "title": "ยืนยันรหัสผ่าน",
+      "body": "พิมพ์รหัสผ่านเดิมซ้ำอีกครั้ง ต้องตรงกับช่องด้านบนทุกตัว",
+      "target": {
+        "app": "signup.app.confirm"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "next2",
+      "title": "ไปขั้นตรวจและยืนยัน",
+      "body": "แตะ ถัดไป เพื่อไปขั้นสุดท้าย ถ้าอยากแก้ชื่อหรืออีเมล แตะ ย้อนกลับ",
+      "target": {
+        "app": "signup.app.next2"
+      },
+      "action": "click",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "summary",
+      "title": "ตรวจข้อมูลของคุณ",
+      "body": "กล่องนี้สรุปชื่อ อีเมล และเบอร์โทรที่กรอกไว้ ถ้าผิด แตะปุ่ม แก้ เพื่อกลับไปแก้ในขั้นแรก",
+      "target": {
+        "app": "signup.app.summary"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "referral",
+      "title": "รหัสชวนเพื่อน",
+      "body": "ถ้ามีคนชวนคุณมา ใส่รหัสของเขาที่นี่ ถ้าเปิดจากลิงก์ชวน รหัสจะเติมไว้ให้แล้ว ถ้าไม่มีปล่อยว่างได้ ถ้ารหัสใช้ไม่ได้ ระบบจะแจ้งใต้ช่องนี้",
+      "target": {
+        "app": "signup.app.referral"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "member-type",
+      "title": "เลือกว่าจะสมัครเป็นอะไร",
+      "body": "ผู้บริโภค เหมาะกับคนที่ซื้อของใช้เอง สะสม PV (แต้มจากยอดซื้อ) และรับรายได้เมื่อชวนเพื่อน\nนักธุรกิจ ได้สิทธิ์ทุกอย่างของผู้บริโภค และรับค่าบริหารสายงานเพิ่ม\nยังไม่แน่ใจ เลือกผู้บริโภคไว้ก่อนได้ค่ะ",
+      "target": {
+        "app": "signup.app.member-type"
+      },
+      "action": "select",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "terms",
+      "title": "ยอมรับเงื่อนไข",
+      "body": "แตะคำสีทองเพื่ออ่านเงื่อนไขการใช้งานและนโยบายความเป็นส่วนตัว อ่านแล้วแตะช่องสี่เหลี่ยมเพื่อยอมรับ ปุ่ม สมัครเลย จะกดได้เมื่อติ๊กช่องนี้แล้ว",
+      "target": {
+        "app": "signup.app.terms"
+      },
+      "action": "select",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "submit",
+      "title": "กดสมัครเลย",
+      "body": "ตรวจครบแล้วแตะ สมัครเลย ระบบจะสร้างบัญชีและเข้าสู่ระบบให้ทันที ถ้ามีข้อมูลผิด เช่น อีเมลนี้เคยสมัครแล้ว ระบบจะพากลับไปขั้นที่ต้องแก้",
+      "target": {
+        "app": "signup.app.submit"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

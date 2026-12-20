@@ -21,6 +21,15 @@
         ['route' => 'user.wallet.index', 'label' => 'กระเป๋า', 'icon' => 'wallet', 'match' => ['user.wallet.']],
         ['route' => 'user.mlm.team', 'label' => 'ทีม', 'icon' => 'users', 'match' => ['user.mlm.team', 'user.mlm.genealogy']],
     ])->filter(fn ($t) => \Illuminate\Support\Facades\Route::has($t['route']));
+
+    // จุดชี้ของน้อง Eve โหมดสอน (data-tour) — ฝั่งร้านค้าใช้คีย์เดียวกับเมนูข้าง (จอไหนเห็นอันไหนก็ชี้อันนั้น)
+    $nvmTabTour = $area === 'seller' ? [
+        'seller.dashboard' => 'data-tour="shop.nav.dashboard"',
+        'seller.products.index' => 'data-tour="shop.nav.products"',
+        'seller.products.create' => 'data-tour="shop.nav.add-product"',
+        'seller.orders.index' => 'data-tour="shop.nav.orders"',
+        'seller.wallet.index' => 'data-tour="shop.nav.wallet"',
+    ] : [];
 @endphp
 
 @if($nvmTabs->isNotEmpty())
@@ -31,7 +40,7 @@
             @php
                 $tabOn = collect($tab['match'])->contains(fn ($m) => str_ends_with($m, '.') ? str_starts_with($nvmTabRoute, $m) : $nvmTabRoute === $m);
             @endphp
-            <a class="nvm-tab {{ ! empty($tab['mid']) ? 'nvm-tab--mid' : '' }} {{ $tabOn ? 'is-on' : '' }}" href="{{ route($tab['route']) }}" @if($tabOn) aria-current="page" @endif>
+            <a class="nvm-tab {{ ! empty($tab['mid']) ? 'nvm-tab--mid' : '' }} {{ $tabOn ? 'is-on' : '' }}" href="{{ route($tab['route']) }}" {!! $nvmTabTour[$tab['route']] ?? '' !!} @if($tabOn) aria-current="page" @endif>
                 @if(! empty($tab['mid']))
                     <span class="nvm-tab__m"><img src="{{ asset('images/nova/brand/tabbar-kanok-medallion.webp') }}" alt=""><svg class="nvm-ico"><use href="#nvm-i-{{ $tab['icon'] }}"/></svg></span>
                 @else

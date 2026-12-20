@@ -35,7 +35,7 @@
 
     <x-seller-kit.errors />
 
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:14px;">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:14px;" data-tour="shop.pos-terms.stats">
         <x-seller-kit.stat label="API Key ทั้งหมด" :value="number_format($stats['total_api_keys'])" icon="🔑" tone="info" />
         <x-seller-kit.stat label="Key ใช้งานได้" :value="number_format($stats['active_api_keys'])" icon="✅" tone="ok" />
         <x-seller-kit.stat label="เครื่องที่ลงทะเบียน" :value="number_format($stats['total_terminals'])" icon="🖥️" tone="violet" />
@@ -65,7 +65,7 @@
 
     <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px;">
         {{-- สร้าง API Key --}}
-        <form method="POST" action="{{ route('seller.pos.api-keys.store') }}" class="tp-card" style="display:flex; flex-direction:column; gap:12px;"
+        <form method="POST" action="{{ route('seller.pos.api-keys.store') }}" data-tour="shop.pos-terms.create" class="tp-card" style="display:flex; flex-direction:column; gap:12px;"
               x-data="{ busy: false }" @submit="busy = true">
             @csrf
             <div class="tp-section-h">➕ สร้าง API Key ใหม่</div>
@@ -81,7 +81,7 @@
         </form>
 
         {{-- วิธีเชื่อมเครื่อง --}}
-        <div class="tp-card" style="background:linear-gradient(120deg, color-mix(in srgb, var(--accent1) 14%, transparent), transparent 70%);">
+        <div class="tp-card" style="background:linear-gradient(120deg, color-mix(in srgb, var(--accent1) 14%, transparent), transparent 70%);" data-tour="shop.pos-terms.howto">
             <div class="tp-section-h">📖 วิธีเชื่อมโปรแกรม POS</div>
             <ol style="margin:10px 0 0; padding-left:20px; font-size:13px; line-height:1.9;">
                 <li>กด “สร้าง API Key” แล้วคัดลอก Key ที่ได้</li>
@@ -94,7 +94,7 @@
     </div>
 
     {{-- ตาราง API Keys --}}
-    <div class="tp-card" style="padding:0; overflow:hidden;">
+    <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="shop.pos-terms.keys">
         <div class="tp-section-h" style="padding:16px 18px;">🔑 API Keys ของร้าน</div>
         @if($apiKeys->count() > 0)
             <div style="overflow-x:auto;">
@@ -145,7 +145,7 @@
     </div>
 
     {{-- ตารางเครื่อง POS --}}
-    <div class="tp-card" style="padding:0; overflow:hidden;">
+    <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="shop.pos-terms.machines">
         <div class="tp-section-h" style="padding:16px 18px;">🖥️ เครื่อง POS ที่ลงทะเบียนแล้ว</div>
         @if($terminals->count() > 0)
             <div style="overflow-x:auto;">

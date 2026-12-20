@@ -1,0 +1,36 @@
+{
+  "id": "shop.achievements-trophies",
+  "group": "shop",
+  "title": "Trophy ทั้งหมด",
+  "summary": "ดู Trophy ทุกระดับ และอันที่ร้านได้แล้ว",
+  "pages": {
+    "web": [
+      "seller.achievements.trophies"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "Trophy ทั้งหมด",
+      "body": "ทุกครั้งที่เปิดหน้านี้ ระบบจะตรวจว่าร้านทำได้ถึงเกณฑ์ Trophy ใหม่หรือยัง ถ้าได้จะแสดงกล่องแสดงความยินดีด้านบน"
+    },
+    {
+      "id": "tier",
+      "title": "Trophy แยกตามระดับ",
+      "body": "Trophy จัดเป็นกลุ่มตามระดับ อันที่ร้านได้แล้วจะแสดงชัด อันที่ยังไม่ได้จะจางกว่าพร้อมเงื่อนไข",
+      "target": {
+        "web": "shop.ach.tier"
+      },
+      "optional": true
+    },
+    {
+      "id": "nav",
+      "title": "เมนูการตลาด",
+      "body": "กลับไปหน้ารางวัลร้านเพื่อเลือกว่าจะโชว์ Trophy ไหนบนหน้าร้าน ได้จากเมนู รางวัลร้าน",
+      "target": {
+        "web": "shop.marketing.nav"
+      }
+    }
+  ]
+}

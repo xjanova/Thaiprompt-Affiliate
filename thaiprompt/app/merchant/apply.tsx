@@ -30,6 +30,7 @@ import { ErrorNote, FormCard, FormSkeleton } from '@/components/seller';
 import { isProfilePhotoRequired, promptProfilePhoto } from '@/components/people/profilePhotoPrompt';
 import { guardKycRequired } from '@/services/ekyc/kycGate';
 import { useTheme, radii, spacing, typography } from '@/theme';
+import { TourTarget } from '@/components/eve/tour/EveTour';
 
 type FormKey =
   | 'store_name'
@@ -350,105 +351,117 @@ export default function SellerApplyScreen() {
         onRefresh={dirty ? undefined : () => load('refresh')}
         right={dirty ? <Pill label="ยังไม่ส่ง" tone="warning" /> : undefined}
       >
-        {!showForm && renderStatus()}
+        {!showForm && <TourTarget id="signup.seller-apply.result">{renderStatus()}</TourTarget>}
 
         {showForm && (
           <>
             {/* หัว: ภาพร้าน + ขั้นตอน */}
-            <Card3D padding={spacing.lg} style={styles.block}>
-              <View style={styles.introRow}>
-                <BrandArt name="store" size={72} />
-                <View style={styles.flex}>
-                  <Text style={[typography.h3, { color: colors.textStrong }]}>เปิดร้านบนไทยพร๊อมท์</Text>
-                  <Text style={[typography.caption, { color: colors.textMuted }]}>
-                    ส่งพัสดุหรือให้ไรเดอร์ในพื้นที่ไปส่งก็ได้
-                  </Text>
-                </View>
-              </View>
-              <View style={[styles.steps, { borderTopColor: colors.divider }]}>
-                {['ส่งคำขอ', 'ทีมงานตรวจสอบ', 'ยืนยันตัวตน', 'เริ่มขาย'].map((label, i) => (
-                  <View key={label} style={styles.step}>
-                    <View style={[styles.stepBadge, { backgroundColor: colors.navyFill }]}>
-                      <Text style={[typography.micro, { color: colors.goldLight }]}>{i + 1}</Text>
-                    </View>
-                    <Text numberOfLines={2} style={[typography.micro, styles.centerText, { color: colors.textMuted }]}>
-                      {label}
+            <TourTarget id="signup.seller-apply.how">
+              <Card3D padding={spacing.lg} style={styles.block}>
+                <View style={styles.introRow}>
+                  <BrandArt name="store" size={72} />
+                  <View style={styles.flex}>
+                    <Text style={[typography.h3, { color: colors.textStrong }]}>เปิดร้านบนไทยพร๊อมท์</Text>
+                    <Text style={[typography.caption, { color: colors.textMuted }]}>
+                      ส่งพัสดุหรือให้ไรเดอร์ในพื้นที่ไปส่งก็ได้
                     </Text>
                   </View>
-                ))}
-              </View>
-            </Card3D>
-
-            {status.state === 'rejected' && (
-              <Card3D padding={spacing.lg} style={styles.block}>
-                <View style={styles.statusHead}>
-                  <IconTile icon="x-circle" tone="danger" size={44} />
-                  <View style={styles.flex}>
-                    <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>คำขอครั้งก่อนยังไม่ผ่านการอนุมัติ</Text>
-                    {!!status.rejection_reason && (
-                      <Text style={[typography.bodySm, styles.gapXs, { color: colors.danger }]}>เหตุผล: {status.rejection_reason}</Text>
-                    )}
-                    <Text style={[typography.caption, styles.gapXs, { color: colors.textMuted }]}>แก้ไขข้อมูลด้านล่างแล้วยื่นใหม่ได้เลย</Text>
-                  </View>
+                </View>
+                <View style={[styles.steps, { borderTopColor: colors.divider }]}>
+                  {['ส่งคำขอ', 'ทีมงานตรวจสอบ', 'ยืนยันตัวตน', 'เริ่มขาย'].map((label, i) => (
+                    <View key={label} style={styles.step}>
+                      <View style={[styles.stepBadge, { backgroundColor: colors.navyFill }]}>
+                        <Text style={[typography.micro, { color: colors.goldLight }]}>{i + 1}</Text>
+                      </View>
+                      <Text numberOfLines={2} style={[typography.micro, styles.centerText, { color: colors.textMuted }]}>
+                        {label}
+                      </Text>
+                    </View>
+                  ))}
                 </View>
               </Card3D>
+            </TourTarget>
+
+            {status.state === 'rejected' && (
+              <TourTarget id="signup.seller-apply.rejected">
+                <Card3D padding={spacing.lg} style={styles.block}>
+                  <View style={styles.statusHead}>
+                    <IconTile icon="x-circle" tone="danger" size={44} />
+                    <View style={styles.flex}>
+                      <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>คำขอครั้งก่อนยังไม่ผ่านการอนุมัติ</Text>
+                      {!!status.rejection_reason && (
+                        <Text style={[typography.bodySm, styles.gapXs, { color: colors.danger }]}>เหตุผล: {status.rejection_reason}</Text>
+                      )}
+                      <Text style={[typography.caption, styles.gapXs, { color: colors.textMuted }]}>แก้ไขข้อมูลด้านล่างแล้วยื่นใหม่ได้เลย</Text>
+                    </View>
+                  </View>
+                </Card3D>
+              </TourTarget>
             )}
 
             <FormCard icon="storefront" title="ข้อมูลร้าน">
-              <Field
-                label="ชื่อร้าน"
-                required
-                value={form.store_name}
-                onChangeText={(v) => setField('store_name', v)}
-                error={errors.store_name}
-                placeholder="เช่น ร้านผักป้าแดง"
-                maxLength={100}
-              />
-              <Field
-                label="เบอร์โทรร้าน"
-                required
-                value={form.store_phone}
-                onChangeText={(v) => setField('store_phone', v.replace(/[^0-9]/g, '').slice(0, 10))}
-                error={errors.store_phone}
-                placeholder="08xxxxxxxx"
-                keyboardType="phone-pad"
-                maxLength={10}
-                autoComplete="tel"
-              />
-              <Field
-                label="รายละเอียดร้าน (ถ้ามี)"
-                value={form.store_description}
-                onChangeText={(v) => setField('store_description', v)}
-                error={errors.store_description}
-                placeholder="ขายอะไร จุดเด่นของร้าน"
-                multiline
-                maxLength={1000}
-              />
+              <TourTarget id="signup.seller-apply.store-name">
+                <Field
+                  label="ชื่อร้าน"
+                  required
+                  value={form.store_name}
+                  onChangeText={(v) => setField('store_name', v)}
+                  error={errors.store_name}
+                  placeholder="เช่น ร้านผักป้าแดง"
+                  maxLength={100}
+                />
+              </TourTarget>
+              <TourTarget id="signup.seller-apply.phone">
+                <Field
+                  label="เบอร์โทรร้าน"
+                  required
+                  value={form.store_phone}
+                  onChangeText={(v) => setField('store_phone', v.replace(/[^0-9]/g, '').slice(0, 10))}
+                  error={errors.store_phone}
+                  placeholder="08xxxxxxxx"
+                  keyboardType="phone-pad"
+                  maxLength={10}
+                  autoComplete="tel"
+                />
+              </TourTarget>
+              <TourTarget id="signup.seller-apply.description">
+                <Field
+                  label="รายละเอียดร้าน (ถ้ามี)"
+                  value={form.store_description}
+                  onChangeText={(v) => setField('store_description', v)}
+                  error={errors.store_description}
+                  placeholder="ขายอะไร จุดเด่นของร้าน"
+                  multiline
+                  maxLength={1000}
+                />
+              </TourTarget>
             </FormCard>
 
             <FormCard icon="identification-card" title="ประเภทผู้ขาย">
-              <View style={styles.chipRow}>
-                <Chip
-                  label="บุคคลธรรมดา"
-                  icon="user"
-                  selected={!isCompany}
-                  onPress={() => {
-                    setBusinessType('individual');
-                    setDirty(true);
-                  }}
-                />
-                <Chip
-                  label="นิติบุคคล"
-                  icon="buildings"
-                  selected={isCompany}
-                  onPress={() => {
-                    setBusinessType('company');
-                    setDirty(true);
-                  }}
-                />
-              </View>
+              <TourTarget id="signup.seller-apply.business-type">
+                <View style={styles.chipRow}>
+                  <Chip
+                    label="บุคคลธรรมดา"
+                    icon="user"
+                    selected={!isCompany}
+                    onPress={() => {
+                      setBusinessType('individual');
+                      setDirty(true);
+                    }}
+                  />
+                  <Chip
+                    label="นิติบุคคล"
+                    icon="buildings"
+                    selected={isCompany}
+                    onPress={() => {
+                      setBusinessType('company');
+                      setDirty(true);
+                    }}
+                  />
+                </View>
+              </TourTarget>
               {isCompany && (
-                <>
+                <TourTarget id="signup.seller-apply.company">
                   <Field
                     label="ชื่อบริษัท / หจก."
                     required
@@ -466,101 +479,109 @@ export default function SellerApplyScreen() {
                     keyboardType="number-pad"
                     maxLength={13}
                   />
-                </>
+                </TourTarget>
               )}
             </FormCard>
 
             <FormCard icon="map-pin" title="ที่อยู่ร้าน">
-              <Field
-                label="ที่อยู่"
-                required
-                value={form.store_address}
-                onChangeText={(v) => setField('store_address', v)}
-                error={errors.store_address}
-                placeholder="บ้านเลขที่ หมู่ ถนน ตำบล"
-                multiline
-                maxLength={500}
-              />
-              <View style={styles.fieldRow}>
+              <TourTarget id="signup.seller-apply.address">
                 <Field
-                  label="อำเภอ / เขต"
+                  label="ที่อยู่"
                   required
-                  value={form.store_city}
-                  onChangeText={(v) => setField('store_city', v)}
-                  error={errors.store_city}
-                  containerStyle={styles.flex}
-                  maxLength={100}
+                  value={form.store_address}
+                  onChangeText={(v) => setField('store_address', v)}
+                  error={errors.store_address}
+                  placeholder="บ้านเลขที่ หมู่ ถนน ตำบล"
+                  multiline
+                  maxLength={500}
                 />
+              </TourTarget>
+              <TourTarget id="signup.seller-apply.area">
+                <View style={styles.fieldRow}>
+                  <Field
+                    label="อำเภอ / เขต"
+                    required
+                    value={form.store_city}
+                    onChangeText={(v) => setField('store_city', v)}
+                    error={errors.store_city}
+                    containerStyle={styles.flex}
+                    maxLength={100}
+                  />
+                  <Field
+                    label="จังหวัด"
+                    required
+                    value={form.store_state}
+                    onChangeText={(v) => setField('store_state', v)}
+                    error={errors.store_state}
+                    containerStyle={styles.flex}
+                    maxLength={100}
+                  />
+                </View>
                 <Field
-                  label="จังหวัด"
+                  label="รหัสไปรษณีย์"
                   required
-                  value={form.store_state}
-                  onChangeText={(v) => setField('store_state', v)}
-                  error={errors.store_state}
-                  containerStyle={styles.flex}
-                  maxLength={100}
+                  value={form.store_postal_code}
+                  onChangeText={(v) => setField('store_postal_code', v.replace(/[^0-9]/g, '').slice(0, 5))}
+                  error={errors.store_postal_code}
+                  keyboardType="number-pad"
+                  maxLength={5}
+                  containerStyle={styles.postal}
+                  autoComplete="postal-code"
                 />
-              </View>
-              <Field
-                label="รหัสไปรษณีย์"
-                required
-                value={form.store_postal_code}
-                onChangeText={(v) => setField('store_postal_code', v.replace(/[^0-9]/g, '').slice(0, 5))}
-                error={errors.store_postal_code}
-                keyboardType="number-pad"
-                maxLength={5}
-                containerStyle={styles.postal}
-                autoComplete="postal-code"
-              />
+              </TourTarget>
             </FormCard>
 
-            {kycHint ? <View style={styles.block}>{kycHint}</View> : null}
+            {kycHint ? <TourTarget id="signup.seller-apply.kyc-hint" style={styles.block}>{kycHint}</TourTarget> : null}
 
             {/* ยอมรับเงื่อนไข */}
-            <Pressable
-              onPress={() => {
-                setAccepted((v) => !v);
-                setErrors((prev) => ({ ...prev, accept_terms: undefined }));
-                setDirty(true);
-              }}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: accepted }}
-              accessibilityLabel="ยืนยันว่าข้อมูลถูกต้อง และยอมรับข้อกำหนดการใช้บริการและนโยบายความเป็นส่วนตัว"
-              style={[
-                styles.terms,
-                { backgroundColor: colors.card, borderColor: errors.accept_terms ? colors.danger : accepted ? colors.gold : colors.border },
-              ]}
-            >
-              <View style={[styles.checkbox, { borderColor: accepted ? colors.gold : colors.border, backgroundColor: accepted ? colors.gold : 'transparent' }]}>
-                {accepted && <Icon name="check" size={14} color={colors.textOnGold} weight="bold" />}
-              </View>
-              <Text style={[typography.bodySm, styles.flex, { color: colors.text }]}>
-                ฉันยืนยันว่าข้อมูลถูกต้อง และยอมรับ{' '}
-                <Text style={[typography.bodySm, { color: colors.goldDeep }]} onPress={() => router.push('/terms')}>
-                  ข้อกำหนดการใช้บริการ
-                </Text>{' '}
-                และ{' '}
-                <Text style={[typography.bodySm, { color: colors.goldDeep }]} onPress={() => router.push('/privacy')}>
-                  นโยบายความเป็นส่วนตัว
+            <TourTarget id="signup.seller-apply.terms">
+              <Pressable
+                onPress={() => {
+                  setAccepted((v) => !v);
+                  setErrors((prev) => ({ ...prev, accept_terms: undefined }));
+                  setDirty(true);
+                }}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: accepted }}
+                accessibilityLabel="ยืนยันว่าข้อมูลถูกต้อง และยอมรับข้อกำหนดการใช้บริการและนโยบายความเป็นส่วนตัว"
+                style={[
+                  styles.terms,
+                  { backgroundColor: colors.card, borderColor: errors.accept_terms ? colors.danger : accepted ? colors.gold : colors.border },
+                ]}
+              >
+                <View style={[styles.checkbox, { borderColor: accepted ? colors.gold : colors.border, backgroundColor: accepted ? colors.gold : 'transparent' }]}>
+                  {accepted && <Icon name="check" size={14} color={colors.textOnGold} weight="bold" />}
+                </View>
+                <Text style={[typography.bodySm, styles.flex, { color: colors.text }]}>
+                  ฉันยืนยันว่าข้อมูลถูกต้อง และยอมรับ{' '}
+                  <Text style={[typography.bodySm, { color: colors.goldDeep }]} onPress={() => router.push('/terms')}>
+                    ข้อกำหนดการใช้บริการ
+                  </Text>{' '}
+                  และ{' '}
+                  <Text style={[typography.bodySm, { color: colors.goldDeep }]} onPress={() => router.push('/privacy')}>
+                    นโยบายความเป็นส่วนตัว
+                  </Text>
                 </Text>
-              </Text>
-            </Pressable>
+              </Pressable>
+            </TourTarget>
             {!!errors.accept_terms && (
               <Text style={[typography.caption, styles.gapXs, { color: colors.danger }]}>{errors.accept_terms}</Text>
             )}
 
             {!!submitError && <ErrorNote text={submitError} />}
 
-            <Button3D
-              title={status.state === 'rejected' ? 'ยื่นคำขอใหม่' : 'ส่งคำขอเปิดร้าน'}
-              icon="paper-plane-tilt"
-              size="lg"
-              fullWidth
-              loading={submitting}
-              loadingText="กำลังส่งคำขอ..."
-              onPress={submit}
-              style={styles.cta}
-            />
+            <TourTarget id="signup.seller-apply.submit">
+              <Button3D
+                title={status.state === 'rejected' ? 'ยื่นคำขอใหม่' : 'ส่งคำขอเปิดร้าน'}
+                icon="paper-plane-tilt"
+                size="lg"
+                fullWidth
+                loading={submitting}
+                loadingText="กำลังส่งคำขอ..."
+                onPress={submit}
+                style={styles.cta}
+              />
+            </TourTarget>
             <Text style={[typography.caption, styles.centerText, styles.gapSm, { color: colors.textFaint }]}>
               ทีมงานตรวจสอบภายใน 1-2 วันทำการ และแจ้งผลทางการแจ้งเตือน
             </Text>

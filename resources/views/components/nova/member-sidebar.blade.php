@@ -62,13 +62,28 @@
         }
     }
 
+    // จุดชี้ของน้อง Eve โหมดสอน (data-tour) — เฉพาะเมนูหลักฝั่งร้านค้า เขียนเป็นข้อความตรงตัวให้เทสต์ค้นเจอ
+    $nvmTour = $nvmArea === 'seller' ? [
+        'dashboard' => 'data-tour="shop.nav.dashboard"',
+        'marketing' => 'data-tour="shop.nav.marketing"',
+        'notifications' => 'data-tour="shop.nav.notifications"',
+        'products' => 'data-tour="shop.nav.products"',
+        'pos' => 'data-tour="shop.nav.pos"',
+        'sales' => 'data-tour="shop.nav.orders"',
+        'shipping' => 'data-tour="shop.nav.shipping"',
+        'customer-chat' => 'data-tour="shop.nav.chat"',
+        'wallet' => 'data-tour="shop.nav.wallet"',
+        'analytics' => 'data-tour="shop.nav.analytics"',
+        'settings' => 'data-tour="shop.nav.settings"',
+    ] : [];
+
     // ไอคอนใน config เป็นอีโมจิหรือคลาส Font Awesome — แสดงได้ทั้งสองแบบ
     $nvmIcon = fn ($icon) => str_contains((string) $icon, 'fa-')
         ? '<i class="'.e($icon).'" aria-hidden="true"></i>'
         : e($icon ?: '•');
 @endphp
 
-<nav id="nvm-side" class="nvm-side" :class="menuOpen ? 'is-open' : ''" aria-label="{{ $nvmArea === 'seller' ? 'เมนูร้านค้า' : 'เมนูสมาชิก' }}"
+<nav id="nvm-side" class="nvm-side" :class="menuOpen ? 'is-open' : ''" aria-label="{{ $nvmArea === 'seller' ? 'เมนูร้านค้า' : 'เมนูสมาชิก' }}" @if($nvmArea === 'seller') data-tour="shop.nav.menu" @endif
      x-data="{ openId: @js($nvmActiveGroup) }"
      x-init="$nextTick(() => {
          {{-- เลื่อนเฉพาะในเมนู (ไม่ใช้ scrollIntoView เพราะจะลากทั้งหน้าเลื่อนตาม) และเลื่อนเมื่อเมนูที่เปิดอยู่ตกขอบล่างเท่านั้น --}}
@@ -110,7 +125,7 @@
         @endphp
 
         @if($subs)
-            <button type="button" class="nvm-side__item {{ $gOn ? 'is-on' : '' }}"
+            <button type="button" class="nvm-side__item {{ $gOn ? 'is-on' : '' }}" {!! $nvmTour[$gid] ?? '' !!}
                     @click="openId = openId === @js($gid) ? '' : @js($gid)"
                     :aria-expanded="openId === @js($gid)" aria-controls="nvm-sub-{{ $gid }}">
                 <span class="nvm-side__ic">{!! $nvmIcon($group['icon'] ?? null) !!}</span>
@@ -145,7 +160,7 @@
                 @endforeach
             </div>
         @else
-            <a class="nvm-side__item {{ $gOn ? 'is-on' : '' }}" href="{{ $gUrl }}"
+            <a class="nvm-side__item {{ $gOn ? 'is-on' : '' }}" href="{{ $gUrl }}" {!! $nvmTour[$gid] ?? '' !!}
                @if($gOn) aria-current="page" data-nvm-active @endif
                @if($gExternal) target="_blank" rel="noopener" @else @click="closeMenu()" @endif>
                 <span class="nvm-side__ic">{!! $nvmIcon($group['icon'] ?? null) !!}</span>

@@ -1,0 +1,143 @@
+{
+  "id": "shop.wallet-withdraw",
+  "group": "shop",
+  "title": "ถอนเงิน",
+  "summary": "เลือกช่องทางรับเงิน กรอกจำนวน อ่านเงื่อนไข แล้วส่งคำขอถอนเงิน",
+  "pages": {
+    "web": [
+      "seller.wallet.withdraw"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ส่งคำขอถอนเงิน",
+      "body": "หน้านี้ใช้ส่งคำขอถอนเงินจากกระเป๋าเข้าบัญชีของคุณ น้อง Eve จะอธิบายแต่ละช่อง การถอนจะเกิดเมื่อคุณกดยืนยันเองเท่านั้นค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "balance",
+      "title": "ยอดที่ถอนได้",
+      "body": "จำนวนที่ถอนต้องไม่เกินยอดนี้",
+      "target": {
+        "web": "shop.withdraw.balance"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "no-method",
+      "title": "ยังไม่มีช่องทางรับเงิน",
+      "body": "ต้องเพิ่มบัญชีรับเงินก่อน กดปุ่ม เพิ่มช่องทางรับเงิน แล้วกลับมาที่หน้านี้อีกครั้ง",
+      "target": {
+        "web": "shop.withdraw.no-method"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "no-balance",
+      "title": "ยังไม่มียอดให้ถอน",
+      "body": "ตอนนี้ยอดเงินเป็น 0 บาท จึงยังถอนไม่ได้ เมื่อมีรายได้เข้ากระเป๋าแล้วกลับมาที่หน้านี้อีกครั้ง",
+      "target": {
+        "web": "shop.withdraw.no-balance"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "method",
+      "title": "ช่องทางรับเงิน",
+      "body": "เลือกบัญชีที่บันทึกไว้ เช่น บัญชีธนาคาร หรือพร้อมเพย์ ตรวจชื่อบัญชีและเลข 4 หลักท้ายให้ถูกต้อง",
+      "target": {
+        "web": "shop.withdraw.method"
+      },
+      "action": "select",
+      "require": true,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "amount",
+      "title": "จำนวนเงิน",
+      "body": "จำนวนที่ต้องการถอนเป็นบาท ใต้ช่องบอกยอดขั้นต่ำและสูงสุดที่ถอนได้",
+      "target": {
+        "web": "shop.withdraw.amount"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "note",
+      "title": "หมายเหตุ",
+      "body": "ข้อความถึงทีมงาน ไม่บังคับ ไม่เกิน 500 ตัวอักษร",
+      "target": {
+        "web": "shop.withdraw.note"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "pin",
+      "title": "PIN กระเป๋าเงิน",
+      "body": "กระเป๋านี้ตั้ง PIN ไว้ ต้องกรอก PIN ของคุณเองเพื่อยืนยันการถอน",
+      "target": {
+        "web": "shop.withdraw.pin"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "terms",
+      "title": "เงื่อนไขการถอนเงิน",
+      "body": "อ่านเงื่อนไขก่อนส่งคำขอ เช่น ยอดขั้นต่ำ และระยะเวลาตรวจสอบและโอน",
+      "target": {
+        "web": "shop.withdraw.terms"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "submit",
+      "title": "ส่งคำขอ",
+      "body": "ตรวจครบแล้วกด ยืนยันการถอนเงิน ยอดจะถูกหักจากกระเป๋าไว้ก่อน ถ้ายกเลิกคำขอที่ยังรอดำเนินการ เงินจะคืนเข้ากระเป๋า ปุ่ม ยกเลิก กลับโดยไม่ถอน",
+      "target": {
+        "web": "shop.withdraw.submit"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "recent",
+      "title": "คำขอล่าสุด",
+      "body": "คำขอถอนเงินล่าสุดพร้อมสถานะ กด ดูทั้งหมด เพื่อไปหน้าประวัติการถอนเงิน",
+      "target": {
+        "web": "shop.withdraw.recent"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

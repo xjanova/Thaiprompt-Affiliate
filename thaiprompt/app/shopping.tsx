@@ -40,6 +40,7 @@ import { BannerCard, Chip, EmptyState, Icon, Screen, SectionHeader, tapHaptic, u
 import { CartButton, ProductCard, SearchField, StoreLogo } from '@/components/shop';
 import { useTheme, shadowStyle, spacing, typography } from '@/theme';
 import { KANOK_CREST_CLEARANCE } from '@/components/ui/KanokTabBar';
+import { TourTarget } from '@/components/eve/tour/EveTour';
 
 const PER_PAGE = 20;
 const BANNER_MARKET = require('@/assets/images/taladsod/banner-market.webp');
@@ -223,34 +224,38 @@ export default function ShoppingScreen({ embedded = false }: { embedded?: boolea
   // ---------- ส่วนหัวของรายการ ----------
   const header = (
     <View>
-      <SearchField
-        value={searchInput}
-        onChangeText={setSearchInput}
-        placeholder="ค้นหาสินค้า แบรนด์"
-        returnKeyType="search"
-        onSubmitEditing={() => setSearch(searchInput.trim())}
-        accessibilityLabel="ค้นหาสินค้า"
-        maxLength={100}
-        style={styles.search}
-      />
+      <TourTarget id="order.browse.search">
+        <SearchField
+          value={searchInput}
+          onChangeText={setSearchInput}
+          placeholder="ค้นหาสินค้า แบรนด์"
+          returnKeyType="search"
+          onSubmitEditing={() => setSearch(searchInput.trim())}
+          accessibilityLabel="ค้นหาสินค้า"
+          maxLength={100}
+          style={styles.search}
+        />
+      </TourTarget>
 
       {!search && isFeatureEnabled('TALADSOD_ENABLED') && (
-        <BannerCard
-          image={BANNER_MARKET}
-          title="ตลาดสดใกล้บ้าน"
-          subtitle="ของสด อาหารร้อนๆ ไรเดอร์ส่งถึงหน้าบ้าน"
-          ctaLabel="ไปตลาดสด"
-          height={140}
-          onPress={() => router.push('/taladsod' as never)}
-          style={styles.banner}
-        />
+        <TourTarget id="order.browse.market">
+          <BannerCard
+            image={BANNER_MARKET}
+            title="ตลาดสดใกล้บ้าน"
+            subtitle="ของสด อาหารร้อนๆ ไรเดอร์ส่งถึงหน้าบ้าน"
+            ctaLabel="ไปตลาดสด"
+            height={140}
+            onPress={() => router.push('/taladsod' as never)}
+            style={styles.banner}
+          />
+        </TourTarget>
       )}
 
       {/* ไลฟ์สดขายของ — ซ่อนเองเมื่อไม่มีไลฟ์ (ระบบไลฟ์ปิด = ไม่เห็น) */}
       {!search && <LiveStrip style={styles.section} bleedStyle={styles.bleed} />}
 
       {!search && stores.length > 0 && (
-        <>
+        <TourTarget id="order.browse.stores">
           <SectionHeader
             title="ร้านแนะนำ"
             subtitle="ร้านเด่นที่คัดมาให้"
@@ -268,10 +273,11 @@ export default function ShoppingScreen({ embedded = false }: { embedded?: boolea
               <StoreBubble key={s.id} store={s} />
             ))}
           </ScrollView>
-        </>
+        </TourTarget>
       )}
 
       {categories.length > 0 && (
+        <TourTarget id="order.browse.categories">
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -294,6 +300,7 @@ export default function ShoppingScreen({ embedded = false }: { embedded?: boolea
             />
           ))}
         </ScrollView>
+        </TourTarget>
       )}
 
       <SectionHeader
@@ -302,6 +309,7 @@ export default function ShoppingScreen({ embedded = false }: { embedded?: boolea
       />
 
       {/* เรียงลำดับ */}
+      <TourTarget id="order.browse.sort">
       <View style={styles.sortRow}>
         <View style={[styles.sortIcon, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Icon name="sliders-horizontal" size={16} color={colors.goldDeep} weight="bold" />
@@ -312,6 +320,7 @@ export default function ShoppingScreen({ embedded = false }: { embedded?: boolea
           ))}
         </ScrollView>
       </View>
+      </TourTarget>
     </View>
   );
 
@@ -334,7 +343,15 @@ export default function ShoppingScreen({ embedded = false }: { embedded?: boolea
         keyExtractor={(item) => String(item.id)}
         numColumns={2}
         columnWrapperStyle={styles.column}
-        renderItem={({ item }) => <ProductCard product={item} width={cardWidth} />}
+        renderItem={({ item, index }) =>
+          index === 0 ? (
+            <TourTarget id="order.browse.product">
+              <ProductCard product={item} width={cardWidth} />
+            </TourTarget>
+          ) : (
+            <ProductCard product={item} width={cardWidth} />
+          )
+        }
         ListHeaderComponent={header}
         ListEmptyComponent={
           initialLoading ? (
@@ -342,6 +359,7 @@ export default function ShoppingScreen({ embedded = false }: { embedded?: boolea
           ) : error ? (
             <EmptyState compact variant="error" message={error} onAction={() => loadProducts('initial', 1)} />
           ) : (
+            <TourTarget id="order.browse.empty">
             <EmptyState
               compact
               art="bag"
@@ -358,6 +376,7 @@ export default function ShoppingScreen({ embedded = false }: { embedded?: boolea
                   : undefined
               }
             />
+            </TourTarget>
           )
         }
         ListFooterComponent={loadingMore ? <ActivityIndicator color={colors.gold} style={styles.footer} /> : <View style={styles.footerSpace} />}
@@ -385,7 +404,13 @@ export default function ShoppingScreen({ embedded = false }: { embedded?: boolea
       subtitle="ของดีจากร้านค้าทั่วไทย"
       showBack={!embedded}
       scroll={false}
-      right={isAuthenticated ? <CartButton /> : undefined}
+      right={
+        isAuthenticated ? (
+          <TourTarget id="order.browse.cart">
+            <CartButton />
+          </TourTarget>
+        ) : undefined
+      }
     >
       {renderBody()}
     </Screen>

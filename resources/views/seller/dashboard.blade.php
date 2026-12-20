@@ -123,7 +123,7 @@
 <div class="nvm-stack">
 
 {{-- ════════ หัวร้าน ════════ --}}
-<section class="nvm-card nvm-sd-head" aria-labelledby="sd-store-h">
+<section class="nvm-card nvm-sd-head" aria-labelledby="sd-store-h" data-tour="shop.dashboard.head">
     @if($store->store_logo && $store->logo_url)
         <img class="nvm-sd-logo" src="{{ $store->logo_url }}" alt="โลโก้ {{ $store->store_name }}" width="64" height="64">
     @else
@@ -131,7 +131,7 @@
     @endif
     <div class="nvm-sd-head__txt">
         <h1 id="sd-store-h">{{ $store->store_name }}</h1>
-        <div class="nvm-sd-tags">
+        <div class="nvm-sd-tags" data-tour="shop.dashboard.tags">
             <a class="nvm-chip nvm-sd-slug nvm-num" href="{{ $store->store_url }}" target="_blank" rel="noopener" title="เปิดหน้าร้าน">
                 <svg class="nvm-ico"><use href="#nvm-sd-i-link"/></svg>{{ $store->store_slug }}
             </a>
@@ -148,7 +148,7 @@
             @endif
         </div>
     </div>
-    <div class="nvm-sd-head__acts">
+    <div class="nvm-sd-head__acts" data-tour="shop.dashboard.actions">
         <a href="{{ route('seller.store.settings') }}" class="nvm-btn nvm-btn--line nvm-btn--sm"><svg class="nvm-ico"><use href="#nvm-i-gear"/></svg>ตั้งค่าร้าน</a>
         <a href="{{ $store->store_url }}" target="_blank" rel="noopener" class="nvm-btn nvm-btn--line nvm-btn--sm"><svg class="nvm-ico"><use href="#nvm-sd-i-eye"/></svg>ดูหน้าร้าน</a>
         <a href="{{ route('seller.products.create') }}" class="nvm-btn nvm-btn--gold nvm-btn--sm"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>เพิ่มสินค้า</a>
@@ -161,7 +161,7 @@
     <div class="nvm-sd-col">
 
         {{-- ── KPI 4 ใบ ── --}}
-        <section class="nvm-sd-kpis nvm-sd-o1" aria-label="สรุปตัวเลขร้าน">
+        <section class="nvm-sd-kpis nvm-sd-o1" aria-label="สรุปตัวเลขร้าน" data-tour="shop.dashboard.kpis">
             @foreach($kpis as $i => [$label, $icon, $value, $href, $spark])
                 <a class="nvm-card nvm-sd-kpi" href="{{ $href }}">
                     <div class="nvm-sd-kpi__top">
@@ -196,7 +196,7 @@
         </section>
 
         {{-- ── กราฟรายได้ ── --}}
-        <section class="nvm-card nvm-sd-chart nvm-sd-o4" aria-labelledby="sd-chart-h"
+        <section class="nvm-card nvm-sd-chart nvm-sd-o4" aria-labelledby="sd-chart-h" data-tour="shop.dashboard.chart"
                  x-data="sdChart({{ \Illuminate\Support\Js::from($chartDaily) }}, {{ \Illuminate\Support\Js::from($chartMonthly) }})">
             <div class="nvm-sec-h">
                 <div><small class="nvm-latin">Revenue</small><h2 id="sd-chart-h">รายได้</h2></div>
@@ -233,7 +233,7 @@
         </section>
 
         {{-- ── คำสั่งซื้อล่าสุด ── --}}
-        <section class="nvm-card nvm-box nvm-sd-o5" aria-labelledby="sd-orders-h">
+        <section class="nvm-card nvm-box nvm-sd-o5" aria-labelledby="sd-orders-h" data-tour="shop.dashboard.recent-orders">
             <div class="nvm-sec-h">
                 <div><small class="nvm-latin">Recent orders</small><h2 id="sd-orders-h">คำสั่งซื้อล่าสุด</h2></div>
                 <a href="{{ route('seller.orders.index') }}">ดูทั้งหมด<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
@@ -271,7 +271,7 @@
 
         {{-- ── สินค้าขายดี Top 5 ── --}}
         @if($topProducts->isNotEmpty())
-            <section class="nvm-card nvm-box nvm-sd-o6" aria-labelledby="sd-top-h">
+            <section class="nvm-card nvm-box nvm-sd-o6" aria-labelledby="sd-top-h" data-tour="shop.dashboard.top-products">
                 <div class="nvm-sec-h">
                     <div><small class="nvm-latin">Best sellers</small><h2 id="sd-top-h">สินค้าขายดี Top 5</h2></div>
                     <a href="{{ route('seller.products.index') }}">ดูทั้งหมด<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
@@ -303,7 +303,7 @@
     <aside class="nvm-sd-col nvm-sd-col--side" aria-label="งานและทางลัดของร้าน">
 
         {{-- ── สิ่งที่ต้องทำวันนี้ ── --}}
-        <section class="nvm-card nvm-box nvm-sd-o2" aria-labelledby="sd-todo-h">
+        <section class="nvm-card nvm-box nvm-sd-o2" aria-labelledby="sd-todo-h" data-tour="shop.dashboard.todo">
             <div class="nvm-sec-h"><div><small class="nvm-latin">To-do today</small><h2 id="sd-todo-h">สิ่งที่ต้องทำวันนี้</h2></div></div>
             @if($todoTotal === 0)
                 <p class="nvm-sd-allok"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>เรียบร้อยดี ไม่มีงานค้าง</p>
@@ -323,7 +323,7 @@
         </section>
 
         {{-- ── ทางลัด ── --}}
-        <section class="nvm-card nvm-box nvm-sd-o3" aria-labelledby="sd-acts-h">
+        <section class="nvm-card nvm-box nvm-sd-o3" aria-labelledby="sd-acts-h" data-tour="shop.dashboard.shortcuts">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Shortcuts</small><h2 id="sd-acts-h">ทางลัด</h2></div></div>
             <div class="nvm-sd-acts">
                 @foreach($shortcuts as [$icon, $label, $href, $blank])
@@ -335,7 +335,7 @@
         </section>
 
         {{-- ── สถิติร้าน ── --}}
-        <section class="nvm-card nvm-sd-stats nvm-sd-o7" aria-label="สถิติร้าน">
+        <section class="nvm-card nvm-sd-stats nvm-sd-o7" aria-label="สถิติร้าน" data-tour="shop.dashboard.stats">
             <div class="nvm-sd-stat">
                 <svg class="nvm-ico" aria-hidden="true"><use href="#nvm-i-users"/></svg>
                 <small>ผู้เยี่ยมชม 30 วัน</small>
@@ -359,7 +359,7 @@
         </section>
 
         {{-- ── ทิปและของขวัญ ── --}}
-        <section class="nvm-card nvm-sd-gift nvm-sd-o8" aria-label="ทิปและของขวัญจากลูกค้า">
+        <section class="nvm-card nvm-sd-gift nvm-sd-o8" aria-label="ทิปและของขวัญจากลูกค้า" data-tour="shop.dashboard.gifts">
             <span class="nvm-sd-tile"><svg class="nvm-ico" aria-hidden="true"><use href="#nvm-i-gift"/></svg></span>
             <div class="nvm-sd-gift__txt">
                 <b>ทิปและของขวัญจากลูกค้า</b>
