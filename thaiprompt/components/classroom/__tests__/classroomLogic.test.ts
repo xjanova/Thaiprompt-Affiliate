@@ -6,8 +6,26 @@
 
 import { describe, expect, it } from '@jest/globals';
 import {
+  LESSON_TYPE_LOOK,
   allLessonsDone,
   answeredCount,
+  answeredQuestionCount,
+  badgeIconName,
+  badgeProgressPct,
+  buildAnswersPayload,
+  categoryIconName,
+  checkAllAnswered,
+  choicesText,
+  formatXp,
+  isChoiceSelected,
+  isQuestionAnswered,
+  lessonHref,
+  levelProgress,
+  questionTypeHint,
+  streakLabel,
+  toggleAnswer,
+  xpGainLabel,
+  type AnswerableQuestion,
   checkAnswers,
   cooldownRemainingMs,
   courseProgressPct,
@@ -26,6 +44,7 @@ import {
   pointsLabel,
 } from '../classroomLogic';
 import type { QuizQuestion } from '@/services/api/classroomApi';
+import type { LmsAnswers } from '../lmsApi';
 
 describe('lessonWatchPct', () => {
   it('คิดเป็น % ปัดเศษ ไม่เกิน 100', () => {
@@ -201,5 +220,164 @@ describe('หลักสูตร', () => {
     expect(courseStatus({ ...base, progress_pct: 100, completed_lessons: 3 })).toBe('quiz_ready');
     expect(courseStatus({ ...base, certified: true, progress_pct: 100 })).toBe('certified');
     expect(courseStatus({ ...base, certified: true, needs_refresh: true })).toBe('needs_refresh');
+  });
+});
+
+// =====================================================
+// หลักสูตรครบชุด (2026-12-20)
+// =====================================================
+
+const single: AnswerableQuestion = { id: 1, type: 'single', choices: ['ก', 'ข', 'ค'] };
+const tf: AnswerableQuestion = { id: 2, type: 'true_false', choices: ['ถูก', 'ผิด'] };
+const multi: AnswerableQuestion = { id: 3, type: 'multiple', choices: ['a', 'b', 'c', 'd'] };
+
+describe('toggleAnswer', () => {
+  it('ข้อเดียว / ถูกผิด = แทนที่', () => {
+    let a: LmsAnswers = {};
+    a = toggleAnswer(a, single, 1);
+    expect(a[1]).toBe(1);
+    a = toggleAnswer(a, single, 2);
+    expect(a[1]).toBe(2);
+    a = toggleAnswer(a, tf, 0);
+    expect(a[2]).toBe(0);
+  });
+
+  it('หลายคำตอบ = สลับเลือก เรียงน้อยไปมาก · ไม่เหลือ = ลบข้อ', () => {
+    let a: LmsAnswers = {};
+    a = toggleAnswer(a, multi, 2);
+    a = toggleAnswer(a, multi, 0);
+    expect(a[3]).toEqual([0, 2]);
+    a = toggleAnswer(a, multi, 2);
+    expect(a[3]).toEqual([0]);
+    a = toggleAnswer(a, multi, 0);
+    expect(a).not.toHaveProperty('3');
+  });
+
+  it('index นอกช่วง = คืนชุดเดิม (ไม่แก้ของเดิม)', () => {
+    const a: LmsAnswers = { 1: 0 };
+    expect(toggleAnswer(a, single, 5)).toBe(a);
+    expect(toggleAnswer(a, multi, -1)).toBe(a);
+    const b = toggleAnswer(a, single, 2);
+    expect(a[1]).toBe(0);
+    expect(b[1]).toBe(2);
+  });
+
+  it('ค่าเดิมของข้อหลายคำตอบเป็นตัวเลขเดี่ยว → แปลงเป็น array', () => {
+    expect(toggleAnswer({ 3: 1 }, multi, 3)[3]).toEqual([1, 3]);
+  });
+});
+
+describe('isChoiceSelected / isQuestionAnswered', () => {
+  it('เลือกอยู่ไหม', () => {
+    expect(isChoiceSelected(1, 1)).toBe(true);
+    expect(isChoiceSelected([0, 2], 2)).toBe(true);
+    expect(isChoiceSelected([0, 2], 1)).toBe(false);
+    expect(isChoiceSelected(undefined, 0)).toBe(false);
+  });
+
+  it('ตอบแล้ว', () => {
+    expect(isQuestionAnswered(single, 0)).toBe(true);
+    expect(isQuestionAnswered(single, 3)).toBe(false);
+    expect(isQuestionAnswered(single, undefined)).toBe(false);
+    expect(isQuestionAnswered(multi, [])).toBe(false);
+    expect(isQuestionAnswered(multi, [1, 3])).toBe(true);
+    expect(isQuestionAnswered(multi, [1, 9])).toBe(false);
+    expect(isQuestionAnswered(multi, 2)).toBe(true);
+  });
+});
+
+describe('checkAllAnswered / answeredQuestionCount', () => {
+  const qs = [single, tf, multi];
+  it('ครบ', () => {
+    const a: LmsAnswers = { 1: 0, 2: 1, 3: [0, 1] };
+    expect(checkAllAnswered(qs, a)).toEqual({ ok: true, missingNumbers: [], firstMissingIndex: -1 });
+    expect(answeredQuestionCount(qs, a)).toBe(3);
+  });
+  it('ไม่ครบ → ลำดับข้อที่ขาด', () => {
+    const a: LmsAnswers = { 2: 1, 3: [] };
+    expect(checkAllAnswered(qs, a)).toEqual({ ok: false, missingNumbers: [1, 3], firstMissingIndex: 0 });
+    expect(answeredQuestionCount(qs, a)).toBe(1);
+  });
+  it('ไม่มีคำถาม = ไม่ ok', () => {
+    expect(checkAllAnswered([], {}).ok).toBe(false);
+  });
+});
+
+describe('buildAnswersPayload', () => {
+  it('ข้อเดียวเป็นตัวเลข · หลายคำตอบเป็น array เรียง ไม่ซ้ำ · คีย์เป็นข้อความ', () => {
+    const payload = buildAnswersPayload([single, tf, multi], { 1: 2, 2: 0, 3: [3, 1, 3] });
+    expect(payload).toEqual({ '1': 2, '2': 0, '3': [1, 3] });
+  });
+  it('ข้อที่ยังไม่ตอบ/ค่าผิดรูป = ไม่ส่ง', () => {
+    expect(buildAnswersPayload([single, multi], { 1: 7, 3: [] })).toEqual({});
+  });
+  it('ข้อหลายคำตอบที่เก็บเป็นตัวเลขเดี่ยว → ส่งเป็น array', () => {
+    expect(buildAnswersPayload([multi], { 3: 2 })).toEqual({ '3': [2] });
+  });
+});
+
+describe('ข้อความของคำถาม', () => {
+  it('questionTypeHint', () => {
+    expect(questionTypeHint('multiple')).toContain('หลายข้อ');
+    expect(questionTypeHint('true_false')).toContain('ถูก');
+    expect(questionTypeHint('single')).toContain('1 ข้อ');
+  });
+  it('choicesText ข้าม index นอกช่วง', () => {
+    expect(choicesText(['ก', 'ข', 'ค'], [0, 2, 9])).toBe('ก · ค');
+    expect(choicesText(['ก'], [])).toBe('');
+  });
+});
+
+describe('XP / เลเวล', () => {
+  it('formatXp / xpGainLabel', () => {
+    expect(formatXp(1234)).toBe('1,234 XP');
+    expect(formatXp(-5)).toBe('0 XP');
+    expect(formatXp(Number.NaN)).toBe('0 XP');
+    expect(xpGainLabel(15)).toBe('+15 XP');
+    expect(xpGainLabel(0)).toBe('');
+  });
+
+  it('levelProgress ในช่วงเลเวล', () => {
+    const v = levelProgress({ level: 2, xp: 150, level_floor: 100, next_level_xp: 300 });
+    expect(v.pct).toBe(25);
+    expect(v.toNext).toBe(150);
+    expect(v.title).toBe('เลเวล 2');
+    expect(v.caption).toBe('อีก 150 XP ถึงเลเวล 3');
+  });
+
+  it('levelProgress ค่าแปลก (ช่วงเป็น 0 / XP ต่ำกว่าพื้น) ไม่ล้ม', () => {
+    expect(levelProgress({ level: 5, xp: 500, level_floor: 500, next_level_xp: 500 }).pct).toBe(100);
+    const low = levelProgress({ level: 1, xp: 0, level_floor: 0, next_level_xp: 100 });
+    expect(low.pct).toBe(0);
+    expect(low.toNext).toBe(100);
+    expect(levelProgress({ level: 1, xp: 120, level_floor: 0, next_level_xp: 100 }).pct).toBe(100);
+  });
+
+  it('badgeProgressPct', () => {
+    expect(badgeProgressPct(3, 10)).toBe(30);
+    expect(badgeProgressPct(20, 10)).toBe(100);
+    expect(badgeProgressPct(1, 0)).toBe(0);
+  });
+
+  it('streakLabel', () => {
+    expect(streakLabel(3)).toBe('เรียนต่อเนื่อง 3 วัน');
+    expect(streakLabel(0)).toContain('เริ่มเรียน');
+  });
+});
+
+describe('ไอคอน / เส้นทาง', () => {
+  it('ไอคอนตราตามกฎ (ไม่ใช้อีโมจิจาก server)', () => {
+    expect(badgeIconName({ key: 'streak-7', rule: 'streak_days' })).toBe('fire');
+    expect(badgeIconName({ key: 'first-lesson', rule: 'lessons_completed' })).toBe('plant');
+    expect(badgeIconName({ key: 'x', rule: 'unknown' })).toBe('medal');
+  });
+  it('ไอคอนหมวด', () => {
+    expect(categoryIconName('marketing')).toBe('megaphone');
+    expect(categoryIconName(null)).toBe('book-open');
+  });
+  it('ชนิดบทเรียน + ลิงก์บทเรียน', () => {
+    expect(LESSON_TYPE_LOOK.article.icon).toBe('file-text');
+    expect(LESSON_TYPE_LOOK.video.icon).toBe('play');
+    expect(lessonHref(12, 3)).toBe('/classroom/lesson/12?courseId=3');
   });
 });

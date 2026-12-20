@@ -3,6 +3,7 @@
     Controller: User\ClassroomController@attempt
     ตัวแปร: course (ClassroomCourse), quiz (ClassroomPresenter::attemptQuestions — เหมือน POST /api/v1/classroom/courses/{id}/quiz/start), pageTitle
     ส่งคำตอบ: answers[<question_id>] = ตำแหน่งตัวเลือก (เริ่ม 0) → POST user.classroom.attempt.submit
+    (2026-12-20) ข้อเลือกได้หลายคำตอบ (type = multiple) = checkbox answers[<question_id>][] · ข้อถูก/ผิด (true_false) = radio 2 ตัวเลือก
 --}}
 @extends('layouts.user-nova')
 
@@ -28,7 +29,7 @@
 
     <section class="nvm-card nvm-cv-quizbar nvm-cv-sticky" aria-label="สถานะการทำข้อสอบ">
         <div>
-            <div class="nvm-help">แบบทดสอบ{{ $course?->roleLabel() ? 'คอร์ส'.$course->roleLabel() : '' }}</div>
+            <div class="nvm-help">{{ $course?->isRoleTraining() ? 'แบบทดสอบคอร์ส'.$course->roleLabel() : 'แบบทดสอบท้ายหลักสูตร'.($course ? ' '.\Illuminate\Support\Str::limit($course->title, 40) : '') }}</div>
             <b>ตอบแล้ว <span class="nvm-num" x-text="answered">0</span>/{{ count($quiz['questions']) }} · ต้องถูก {{ $quiz['pass_score'] }} ข้อ</b>
         </div>
         <span class="nvm-cv-clock" :class="{ 'is-low': left <= 300 }" aria-live="polite">
@@ -37,13 +38,26 @@
     </section>
 
     @foreach($quiz['questions'] as $n => $q)
+        @php $multi = ($q['type'] ?? 'single') === 'multiple'; @endphp
         <fieldset class="nvm-card nvm-box nvm-cv-q">
             <legend class="nvm-cv-q__t"><span class="nvm-cv-q__n nvm-num">{{ $n + 1 }}.</span> {{ $q['question'] }}</legend>
+            @if($multi)
+                <p class="nvm-help">เลือกได้มากกว่า 1 ข้อ (ต้องเลือกให้ครบทุกข้อที่ถูก)</p>
+            @elseif(($q['type'] ?? '') === 'true_false')
+                <p class="nvm-help">ตอบ ถูก หรือ ผิด</p>
+            @endif
             @foreach($q['choices'] as $ci => $choice)
-                <label class="nvm-cv-choice" :class="{ 'is-picked': picked[{{ $q['id'] }}] === {{ $ci }} }">
-                    <input type="radio" name="answers[{{ $q['id'] }}]" value="{{ $ci }}" x-on:change="pick({{ $q['id'] }}, {{ $ci }})" required>
-                    <span>{{ $choice }}</span>
-                </label>
+                @if($multi)
+                    <label class="nvm-cv-choice" :class="{ 'is-picked': (picked[{{ $q['id'] }}] || []).includes({{ $ci }}) }">
+                        <input type="checkbox" name="answers[{{ $q['id'] }}][]" value="{{ $ci }}" x-on:change="toggle({{ $q['id'] }}, {{ $ci }}, $event.target.checked)">
+                        <span>{{ $choice }}</span>
+                    </label>
+                @else
+                    <label class="nvm-cv-choice" :class="{ 'is-picked': picked[{{ $q['id'] }}] === {{ $ci }} }">
+                        <input type="radio" name="answers[{{ $q['id'] }}]" value="{{ $ci }}" x-on:change="pick({{ $q['id'] }}, {{ $ci }})" required>
+                        <span>{{ $choice }}</span>
+                    </label>
+                @endif
             @endforeach
         </fieldset>
     @endforeach
@@ -83,6 +97,18 @@
 
             pick(qid, index) {
                 this.picked[qid] = index;
+                this.answered = Object.keys(this.picked).length;
+            },
+
+            // ข้อเลือกได้หลายคำตอบ: เก็บเป็นรายการ · ติ๊กออกหมด = ยังไม่ได้ตอบ
+            toggle(qid, index, on) {
+                const list = (this.picked[qid] || []).filter((i) => i !== index);
+                if (on) list.push(index);
+                if (list.length) {
+                    this.picked[qid] = list;
+                } else {
+                    delete this.picked[qid];
+                }
                 this.answered = Object.keys(this.picked).length;
             },
 

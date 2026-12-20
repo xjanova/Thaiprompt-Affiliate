@@ -1220,3 +1220,9 @@ Route::get('/fortune/track/fb-group/{psid}', [\App\Http\Controllers\Frontend\For
     ->middleware('signed')
     ->name('fortune.track.fb-group')
     ->where('psid', '[A-Za-z0-9_-]+');
+
+// 📜 (2026-12-20) ตรวจสอบใบประกาศเรียนจบหลักสูตรห้องเรียน — สาธารณะ ไม่ต้องล็อกอิน (ลิงก์/QR บนใบประกาศ)
+Route::get('/classroom/verify/{code}', [\App\Http\Controllers\ClassroomCertificateVerifyController::class, 'show'])
+    ->where('code', '[A-Za-z0-9-]{4,20}')
+    ->middleware('throttle:30,1,classroom-verify')
+    ->name('classroom.verify');

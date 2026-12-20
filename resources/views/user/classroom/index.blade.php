@@ -1,8 +1,11 @@
 {{--
-    ห้องเรียน (user.classroom.index) — คอร์สผู้ขาย / ไรเดอร์ / ผู้ซื้อ · ธีมโนวาเต็ม
+    ห้องเรียน (user.classroom.index) — สรุปผู้เรียน · คอร์สของฉัน · หลักสูตรทั่วไป · คอร์สผู้ขาย / ไรเดอร์ / ผู้ซื้อ · ธีมโนวาเต็ม
     Controller: User\ClassroomController@index
     ตัวแปร: courses (ClassroomPresenter::courseList — เหมือน GET /api/v1/classroom/courses),
-            guides (ClassroomGuideCatalog::all — คู่มือทีละขั้นจากหน้าจอจริง), pageTitle
+            guides (ClassroomGuideCatalog::all — คู่มือทีละขั้นจากหน้าจอจริง),
+            summary (ClassroomRewardService::summary), myCourses (ไม่เกิน 4) + myCourseTotal,
+            catalog (ClassroomPresenter::catalog — เหมือน GET /api/v1/classroom/catalog), filters {category, q},
+            hasGeneral (มีหลักสูตรทั่วไปเปิดอยู่ไหม — ไม่สนตัวกรอง), pageTitle
 --}}
 @extends('layouts.user-nova')
 
@@ -29,7 +32,7 @@
         <div class="nvm-ph__txt">
             <div class="nvm-eyebrow nvm-latin">Thai Prompt Classroom</div>
             <h1 id="nvm-cv-h">ห้องเรียน Thai Prompt</h1>
-            <p class="nvm-ph__lead">ดูวิดีโอให้ครบทุกบท แล้วทำแบบทดสอบให้ผ่าน รับป้าย "ผ่านการอบรม" แสดงข้างป้ายยืนยันตัวตน พร้อมคะแนนความประพฤติ</p>
+            <p class="nvm-ph__lead">เรียนฟรีทั้งวิดีโอ บทความ และแบบฝึกหัด สะสม XP เก็บตราสัญลักษณ์ รับใบประกาศเมื่อเรียนจบ · คอร์สอบรมตามบทบาทสอบผ่านแล้วรับป้าย "ผ่านการอบรม" แสดงข้างป้ายยืนยันตัวตน</p>
             <div class="nvm-pills">
                 <span class="nvm-pill nvm-pill--glass"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ไม่บังคับ เปิดร้าน รับงาน หรือสั่งของได้ทันทีเหมือนเดิม</span>
             </div>
@@ -45,21 +48,84 @@
     </section>
 @endif
 
-@if(! empty($guides))
-    <section aria-labelledby="nvm-cg-list-h" class="nvm-stack">
+{{-- สรุปผู้เรียน (XP ใช้จัดอันดับ/เลเวลเท่านั้น ไม่ใช่เงิน) --}}
+@include('user.classroom.partials.stats', ['summary' => $summary])
+<div class="nvm-cv-row">
+    <a href="{{ route('user.classroom.my') }}" class="nvm-btn nvm-btn--line nvm-btn--sm"><svg class="nvm-ico"><use href="#nvm-i-grid"/></svg>คอร์สของฉัน</a>
+    <a href="{{ route('user.classroom.achievements') }}" class="nvm-btn nvm-btn--line nvm-btn--sm"><svg class="nvm-ico"><use href="#nvm-i-award"/></svg>ตราและอันดับ</a>
+    <a href="{{ route('user.classroom.certificates') }}" class="nvm-btn nvm-btn--line nvm-btn--sm"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg>ใบประกาศของฉัน</a>
+</div>
+
+@if(! empty($myCourses))
+    <section aria-labelledby="nvm-cv-my-h" class="nvm-stack">
         <div class="nvm-cv-row nvm-cv-row--between">
-            <h2 id="nvm-cg-list-h" class="nvm-cv-title">📖 คู่มือใช้งานจากหน้าจอจริง</h2>
-            <span class="nvm-help">ไม่ต้องสอบ อ่านทบทวนได้ทุกเมื่อ</span>
+            <h2 id="nvm-cv-my-h" class="nvm-cv-title">📚 คอร์สของฉัน · เรียนต่อ</h2>
+            @if($myCourseTotal > count($myCourses))
+                <a href="{{ route('user.classroom.my') }}" class="nvm-cv-go">ดูทั้งหมด {{ $myCourseTotal }} คอร์ส<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
+            @endif
         </div>
         <div class="nvm-cv-grid">
-            @foreach($guides as $g)
-                @include('user.classroom.partials.guide-card', ['g' => $g])
+            @foreach($myCourses as $c)
+                @include('user.classroom.partials.course-card', ['c' => $c])
             @endforeach
         </div>
     </section>
 @endif
 
-@if(empty($courses))
+@if($hasGeneral)
+    @php
+        $catFilter = (string) ($filters['category'] ?? '');
+        $qFilter = (string) ($filters['q'] ?? '');
+    @endphp
+    <section aria-labelledby="nvm-cv-cat-h" class="nvm-stack" id="catalog">
+        <div class="nvm-cv-row nvm-cv-row--between">
+            <h2 id="nvm-cv-cat-h" class="nvm-cv-title">🎒 หลักสูตรทั้งหมด</h2>
+            <span class="nvm-help">เรียนฟรี เรียนจบรับ XP และใบประกาศ</span>
+        </div>
+        <form method="GET" action="{{ route('user.classroom.index') }}#catalog" class="nvm-cv-search" role="search">
+            @if($catFilter !== '')
+                <input type="hidden" name="category" value="{{ $catFilter }}">
+            @endif
+            <label class="nvm-sr" for="cv-q">ค้นหาหลักสูตร</label>
+            <input id="cv-q" type="search" name="q" value="{{ $qFilter }}" maxlength="100" class="nvm-input" placeholder="ค้นหาชื่อหลักสูตร หรือคำอธิบาย">
+            <button type="submit" class="nvm-btn nvm-btn--gold"><svg class="nvm-ico"><use href="#nvm-i-search"/></svg>ค้นหา</button>
+            @if($qFilter !== '' || $catFilter !== '')
+                <a href="{{ route('user.classroom.index') }}#catalog" class="nvm-btn nvm-btn--line">ล้าง</a>
+            @endif
+        </form>
+        @if(! empty($catalog['categories']))
+            <ul class="nvm-cv-chips" aria-label="หมวดหลักสูตร">
+                <li><a href="{{ route('user.classroom.index', array_filter(['q' => $qFilter])) }}#catalog" class="nvm-cv-chipbtn {{ $catFilter === '' ? 'is-on' : '' }}" @if($catFilter === '') aria-current="true" @endif>ทั้งหมด</a></li>
+                @foreach($catalog['categories'] as $cat)
+                    <li>
+                        <a href="{{ route('user.classroom.index', array_filter(['category' => $cat['slug'], 'q' => $qFilter])) }}#catalog"
+                           class="nvm-cv-chipbtn {{ $catFilter === $cat['slug'] ? 'is-on' : '' }}" @if($catFilter === $cat['slug']) aria-current="true" @endif>
+                            @if($cat['icon'])<span aria-hidden="true">{{ $cat['icon'] }}</span>@endif{{ $cat['name'] }} <small class="nvm-num">{{ $cat['course_count'] }}</small>
+                        </a>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+
+        @if(empty($catalog['courses']))
+            <section class="nvm-card nvm-box">
+                <div class="nvm-empty">
+                    <img src="{{ asset('images/nova/cat/books.webp') }}" alt="" width="86" height="86" loading="lazy">
+                    <b>ไม่พบหลักสูตรที่ตรงกับการค้นหา</b>
+                    ลองเปลี่ยนคำค้น หรือเลือกหมวด "ทั้งหมด"
+                </div>
+            </section>
+        @else
+            <div class="nvm-cv-grid">
+                @foreach($catalog['courses'] as $c)
+                    @include('user.classroom.partials.course-card', ['c' => $c])
+                @endforeach
+            </div>
+        @endif
+    </section>
+@endif
+
+@if(empty($courses) && ! $hasGeneral)
     <section class="nvm-card nvm-box">
         <div class="nvm-empty">
             <img src="{{ asset('images/nova/cat/books.webp') }}" alt="" width="86" height="86" loading="lazy">
@@ -67,7 +133,11 @@
             แอดมินกำลังเตรียมบทเรียน กลับมาดูใหม่เร็วๆ นี้
         </div>
     </section>
-@else
+@elseif(! empty($courses))
+    <div class="nvm-cv-row nvm-cv-row--between">
+        <h2 class="nvm-cv-title">🎓 อบรมตามบทบาท</h2>
+        <span class="nvm-help">สอบผ่านรับป้าย "ผ่านการอบรม" (ไม่บังคับ)</span>
+    </div>
     <div class="nvm-cv-grid">
         @foreach($courses as $course)
             @php
@@ -119,6 +189,20 @@
             </a>
         @endforeach
     </div>
+@endif
+
+@if(! empty($guides))
+    <section aria-labelledby="nvm-cg-list-h" class="nvm-stack">
+        <div class="nvm-cv-row nvm-cv-row--between">
+            <h2 id="nvm-cg-list-h" class="nvm-cv-title">📖 คู่มือใช้งานจากหน้าจอจริง</h2>
+            <span class="nvm-help">ไม่ต้องสอบ อ่านทบทวนได้ทุกเมื่อ</span>
+        </div>
+        <div class="nvm-cv-grid">
+            @foreach($guides as $g)
+                @include('user.classroom.partials.guide-card', ['g' => $g])
+            @endforeach
+        </div>
+    </section>
 @endif
 
 </div>

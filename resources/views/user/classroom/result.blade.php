@@ -2,6 +2,7 @@
     ผลสอบ (user.classroom.result) — คะแนน + ป้ายผ่านการอบรม + เฉลยรายข้อ · ธีมโนวาเต็ม
     Controller: User\ClassroomController@result
     ตัวแปร: course (ClassroomCourse), result (ClassroomPresenter::attemptResult — เหมือน POST /api/v1/classroom/attempts/{id}/submit), pageTitle
+    (2026-12-20) ข้อหลายคำตอบ (chosen_indexes / correct_indexes) · ใบประกาศเรียนจบ · XP / ตราที่ได้จากการส่งครั้งนี้ (XP ไม่ใช่เงิน)
 --}}
 @extends('layouts.user-nova')
 
@@ -17,6 +18,9 @@
     $retryLeft = $retryAt ? max(0, $retryAt->getTimestamp() - now()->getTimestamp()) : 0;
     $scorePct = $result['total'] > 0 ? (int) round($result['score'] * 100 / $result['total']) : 0;
     $certBadge = $cert ? ['certified' => true, 'role' => $cert['role'], 'label' => $cert['label'], 'needs_refresh' => false] : null;
+    $courseCert = $result['certificate'] ?? null;
+    $xpAwarded = (int) ($result['xp_awarded'] ?? 0);
+    $badgesAwarded = is_array($result['badges_awarded'] ?? null) ? $result['badges_awarded'] : [];
 @endphp
 
 @section('content')
@@ -68,6 +72,26 @@
         <div class="nvm-meter__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $scorePct }}" aria-label="คะแนนที่ได้"><i style="--w: {{ $scorePct }}%"></i></div>
     </div>
 
+    @if($xpAwarded > 0 || $badgesAwarded !== [])
+        <div class="nvm-cv-reward">
+            @if($xpAwarded > 0)
+                <span class="nvm-chip nvm-chip--gold"><svg class="nvm-ico"><use href="#nvm-i-award"/></svg>+{{ number_format($xpAwarded) }} XP</span>
+            @endif
+            @foreach($badgesAwarded as $b)
+                <span class="nvm-chip nvm-chip--ok">{{ $b['icon'] ?? '🏅' }} ได้ตรา {{ $b['name'] ?? '' }}</span>
+            @endforeach
+        </div>
+    @endif
+    @if(! empty($result['course_completed']))
+        <div class="nvm-status"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg><span>ยินดีด้วย! คุณเรียนจบหลักสูตรนี้แล้ว</span></div>
+    @endif
+    @if($courseCert)
+        <div class="nvm-cv-row">
+            <a href="{{ route('user.classroom.certificate', $courseCert['code']) }}" class="nvm-btn nvm-btn--gold"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg>เปิดใบประกาศ</a>
+            <span class="nvm-help">รหัสตรวจสอบ <span class="nvm-num">{{ $courseCert['code'] }}</span></span>
+        </div>
+    @endif
+
     @if(! $result['passed'])
         <div x-data="{ left: {{ $retryLeft }} }" x-init="setInterval(() => { if (left > 0) left-- }, 1000)" class="nvm-cv-result">
             <span x-show="left > 0" class="nvm-chip nvm-chip--warn"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg>สอบใหม่ได้ในอีก <span class="nvm-num" x-text="left">{{ $retryLeft }}</span> วินาที</span>
@@ -86,20 +110,28 @@
     <div class="nvm-sec-h"><div><small class="nvm-latin">Answers</small><h2 id="nvm-cv-ans-h">เฉลยและคำอธิบาย</h2></div></div>
     @foreach($result['results'] as $n => $row)
         <article class="nvm-card nvm-box">
+            @php
+                // รองรับข้อหลายคำตอบ (รายการ) — ข้อมูลรุ่นเก่ามีแค่ตัวเลขตัวเดียว
+                $rChosen = array_map('intval', (array) ($row['chosen_indexes'] ?? ($row['chosen_index'] === null ? [] : [$row['chosen_index']])));
+                $rRight = array_map('intval', (array) ($row['correct_indexes'] ?? ($row['correct_index'] === null ? [] : [$row['correct_index']])));
+            @endphp
             <div class="nvm-cv-row nvm-cv-row--between">
                 <p class="nvm-cv-q__t"><span class="nvm-cv-q__n nvm-num">{{ $n + 1 }}.</span> {{ $row['question'] }}</p>
                 @if($row['correct'])
                     <span class="nvm-chip nvm-chip--ok"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>ถูก</span>
-                @elseif($row['chosen_index'] === null)
+                @elseif($rChosen === [])
                     <span class="nvm-chip">ไม่ได้ตอบ</span>
                 @else
                     <span class="nvm-chip nvm-chip--bad"><svg class="nvm-ico"><use href="#nvm-i-x"/></svg>ผิด</span>
                 @endif
             </div>
+            @if(($row['type'] ?? 'single') === 'multiple')
+                <p class="nvm-help">ข้อนี้มีคำตอบที่ถูกมากกว่า 1 ข้อ ต้องเลือกให้ครบและไม่เกิน</p>
+            @endif
             @foreach($row['choices'] as $ci => $choice)
                 @php
-                    $isCorrect = $row['correct_index'] === $ci;
-                    $isChosen = $row['chosen_index'] === $ci;
+                    $isCorrect = in_array($ci, $rRight, true);
+                    $isChosen = in_array($ci, $rChosen, true);
                 @endphp
                 <div class="nvm-cv-choice is-static {{ $isCorrect ? 'is-correct' : ($isChosen ? 'is-wrong' : '') }}">
                     @if($isCorrect)

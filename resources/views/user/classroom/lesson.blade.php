@@ -26,6 +26,8 @@
         'completed' => $lesson['completed'],
         'startAt' => $lesson['completed'] ? 0 : $lesson['last_position_seconds'],
         'quizUnlocked' => $quizUnlocked,
+        // (2026-12-20) หลักสูตรทั่วไปที่ไม่มีสอบท้ายคอร์ส → บทสุดท้ายไม่ชวนไปทำแบบทดสอบ
+        'hasExam' => $course->hasExam(),
     ];
     $startPct = $lesson['completed'] ? 100 : min(100, (int) floor($lesson['watched_seconds'] * 100 / max(1, $lesson['required_seconds'])));
 @endphp
@@ -76,8 +78,8 @@
                         บทถัดไป<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg>
                     </a>
                 @else
-                    <a href="{{ route('user.classroom.course', $course->id) }}" class="nvm-btn" :class="quizUnlocked ? 'nvm-btn--gold' : 'nvm-btn--line'">
-                        <span x-text="quizUnlocked ? 'ไปทำแบบทดสอบ' : 'กลับหน้าคอร์ส'">กลับหน้าคอร์ส</span><svg class="nvm-ico"><use href="#nvm-i-chev"/></svg>
+                    <a href="{{ route('user.classroom.course', $course->id) }}" class="nvm-btn" :class="(quizUnlocked || (completed && !hasExam)) ? 'nvm-btn--gold' : 'nvm-btn--line'">
+                        <span x-text="(quizUnlocked && hasExam) ? 'ไปทำแบบทดสอบ' : 'กลับหน้าคอร์ส'">กลับหน้าคอร์ส</span><svg class="nvm-ico"><use href="#nvm-i-chev"/></svg>
                     </a>
                 @endif
             </div>
@@ -95,6 +97,7 @@
             required: Math.max(1, cfg.required),
             completed: !!cfg.completed,
             quizUnlocked: !!cfg.quizUnlocked,
+            hasExam: cfg.hasExam !== false,
             error: '',
             player: null,
             timer: null,
@@ -168,6 +171,10 @@
                         this.completed = json.data.completed;
                         this.quizUnlocked = json.data.course_quiz_unlocked;
                         this.error = '';
+                        // (2026-12-20) เพิ่งดูจบบท → แจ้ง XP ที่ได้ (XP ใช้จัดอันดับ/เลเวล ไม่ใช่เงิน)
+                        if ((json.data.xp_awarded | 0) > 0) {
+                            window.showNotification('ดูจบบทแล้ว ได้ +' + (json.data.xp_awarded | 0) + ' XP', 'success');
+                        }
                     } else if (res.status !== 429) {
                         this.error = json.message || 'บันทึกเวลาดูไม่สำเร็จ';
                     }
