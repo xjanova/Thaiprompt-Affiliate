@@ -34,6 +34,10 @@
 
     <x-seller-v4.errors />
 
+{{-- 💬📞 แชท + โทรในระบบระหว่างออเดอร์ (2026-12-20) — ไม่ใช่ผู้ร่วมห้อง/ออเดอร์ไม่มีห้อง = ไม่แสดง --}}
+@include('order-chat._widget', ['chatType' => 'shop', 'chatOrderId' => $order->id])
+
+
     <div style="display:flex; flex-wrap:wrap; gap:18px; align-items:flex-start;">
 
         {{-- ── คอลัมน์ซ้าย: สินค้า + การจัดการ ───────────────── --}}

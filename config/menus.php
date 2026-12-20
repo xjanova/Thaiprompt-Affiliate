@@ -209,6 +209,7 @@ return [
                 ['label' => '📈 สถิติงาน', 'route' => 'admin.rider-jobs.statistics'],
                 ['label' => '⚙️ ตั้งค่าค่าส่ง', 'route' => 'admin.riders.settings', 'description' => 'ค่าส่ง ส่วนแบ่งไรเดอร์ การกระจายงาน COD GPS'],
                 ['label' => '🚩 รายงาน & แบน (ผู้ซื้อ/ร้าน/ไรเดอร์)', 'route' => 'admin.moderation.reports.index', 'description' => 'รายงานข้ามฝ่าย ตัดสิน ปลดคะแนน แบน และดูการบล็อกทั้งหมด'],
+                ['label' => '💬 แชท & โทรระหว่างออเดอร์', 'route' => 'admin.order-chat.settings', 'description' => 'เปิด/ปิดแชท-โทรในระบบ วันเก็บรูป/เสียง เวลาโทรสูงสุด'],
             ],
         ],
 

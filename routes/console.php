@@ -1102,6 +1102,25 @@ Schedule::command('profile-photo:purge-cache --keep-days=1')
     ->runInBackground();
 
 // ════════════════════════════════════════════════════════════════
+// 💬📞 (2026-12-20) แชท + โทรระหว่างออเดอร์
+// ════════════════════════════════════════════════════════════════
+// ลบรูป/ข้อความเสียงเก่ากว่า N วัน (หน้าแอดมิน · ค่าเริ่มต้น 30) + ล้าง SDP/ICE ของสายที่จบแล้ว — ตัวข้อความยังอยู่
+Schedule::command('order-chat:purge-media')
+    ->dailyAt('04:20')
+    ->withoutOverlapping(60)
+    ->onOneServer()
+    ->name('order-chat-purge-media')
+    ->runInBackground();
+
+// จบสายที่ค้าง (ไม่มีคนรับ/หลุด/ครบเวลา) ให้แจ้งเตือน "โทรไม่ได้รับ" + บันทึกการโทรยังเกิด — ไม่มีสายค้าง = query เดียวจบ
+Schedule::command('order-chat:sweep-calls')
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->onOneServer()
+    ->name('order-chat-sweep-calls')
+    ->runInBackground();
+
+// ════════════════════════════════════════════════════════════════
 // 🪪 (2026-10-04) AI eKYC: ลบรอบยืนยันตัวตนที่ทำค้างจนหมดอายุ (แถว + รูปบัตรเข้ารหัส) — PDPA เก็บเท่าที่จำเป็น
 // ════════════════════════════════════════════════════════════════
 Schedule::command('ekyc:purge-stale')

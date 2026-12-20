@@ -73,6 +73,7 @@
         </div>
         <div style="display:flex; gap:9px; flex-wrap:wrap;">
             <a href="{{ route('admin.ecommerce.orders.tracking', $order) }}" class="tp-btn tp-btn-sm tp-btn-primary"><i class="fas fa-truck"></i> จัดการพัสดุ / ข้อความ</a>
+            @include('admin.order-chat._order-link', ['chatType' => 'shop', 'chatOrderId' => $order->id])
             <a href="{{ route('admin.ecommerce.orders.index') }}" class="tp-btn tp-btn-sm"><i class="fas fa-arrow-left"></i> กลับรายการ</a>
         </div>
     </div>

@@ -953,6 +953,8 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         require __DIR__.'/api_v1/live.php';
         // 🎁 ทิป / สติ๊กเกอร์ของขวัญ (2026-12-19) — ทิปไรเดอร์/ร้าน + ของขวัญไลฟ์สด
         require __DIR__.'/api_v1/gifts.php';
+        // 💬📞 แชท + โทรในระบบระหว่างออเดอร์ (2026-12-20) — ผู้ซื้อ · ร้าน · ไรเดอร์
+        require __DIR__.'/api_v1/order_chat.php';
     });
 });
 

@@ -62,6 +62,7 @@ import { PartyModerationPanel } from '@/components/moderation/PartyModerationPan
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
 import { LATE_CANCEL_REASON, buyerCancelView } from '@/utils/buyerCancel';
 import { useTheme, radii, spacing, typography } from '@/theme';
+import { OrderChatButton } from '@/components/order-chat/OrderChatButton';
 
 const ORDER_POLL_MS = 15000;
 const CANCEL_REASONS = ['เปลี่ยนใจไม่สั่งแล้ว', 'สั่งผิด อยากสั่งใหม่', 'รอนานเกินไป'];
@@ -322,6 +323,9 @@ export default function TaladsodOrderScreen() {
             style={styles.handover}
           />
         )}
+
+        {/* ---------- 💬📞 แชท + โทรในระบบ (ไม่ใช่ผู้ร่วมห้อง = ไม่แสดง) ---------- */}
+        <OrderChatButton type="fresh-market" orderId={order.id} />
 
         {/* ---------- คะแนน + รายงาน/บล็อก ร้านและไรเดอร์ของออเดอร์นี้ ---------- */}
         <PartyModerationPanel

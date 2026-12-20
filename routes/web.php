@@ -610,6 +610,9 @@ Route::middleware(['auth', 'role:seller,super_admin'])->prefix('seller')->name('
     require __DIR__.'/seller.php';
 });
 
+// 💬📞 แชท + โทรในระบบระหว่างออเดอร์ (2026-12-20) — ผู้ซื้อ · ร้าน · ไรเดอร์ + หน้าแอดมิน
+require __DIR__.'/order_chat_web.php';
+
 // POS Public Routes (ไม่ต้อง auth - สำหรับ health check และ MAUI App)
 Route::prefix('pos')->name('pos.')->group(function () {
     // Health Check API - สำหรับ MAUI App ตรวจสอบการเชื่อมต่อ
