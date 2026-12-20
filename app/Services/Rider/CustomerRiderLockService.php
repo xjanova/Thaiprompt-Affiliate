@@ -254,11 +254,13 @@ class CustomerRiderLockService
 
         $riders = $ids === [] ? collect() : Rider::with('user')->whereIn('id', $ids)->get();
         TrainingBadge::prime($riders->pluck('user_id'));
+        // รายชื่อล็อกได้ = คนโปรด + คนที่ให้หัวใจครบ → ติดป้ายคนโปรดเฉพาะคนที่กดเป็นคนโปรดจริง
+        $favoriteIds = array_flip($this->favoriteRiderIds((int) $buyer->id));
 
         $rows = $riders
             ->reject(fn (Rider $r) => (int) $r->user_id === (int) $buyer->id)
             ->map(fn (Rider $rider) => array_merge($this->card($rider, $buyer), [
-                'is_favorite' => true,
+                'is_favorite' => isset($favoriteIds[(int) $rider->id]),
                 'availability' => $this->availability($rider, $ctx),
             ]))
             // ว่างก่อน → ติดงาน (ว่างเร็วก่อน) → ที่เหลือ

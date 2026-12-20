@@ -1443,6 +1443,16 @@ class FreshMarketService
             throw FreshMarketException::make('FORBIDDEN', 'ไม่มีสิทธิ์ทำรายการนี้', 403);
         }
 
+        // 🛵 (2026-12-20) ร้านตลาดสดเลือกวิธีเรียกไรเดอร์เองได้เหมือนร้านค้า (rider_pick = nearby | rider + pick_rider_id)
+        //   ลูกค้าล็อกไรเดอร์ที่ว่างอยู่ไว้แล้ว → ร้านเลือกไรเดอร์คนอื่นไม่ได้ (CUSTOMER_RIDER_LOCKED) — ตรวจก่อนบันทึกโบนัส/น้ำหนัก และก่อนเปลี่ยนสถานะ (ถูกปฏิเสธ = ออเดอร์ไม่เปลี่ยน)
+        $riderOptions = [];
+        if ($role === 'seller' && in_array($action, ['ready', 'call_rider'], true) && $order->delivery_type === 'rider') {
+            $riderOptions = \App\Services\Shop\SellerOrderService::riderPickOptions($payload, (int) ($actor?->id ?? 0));
+            if ($riderOptions !== []) {
+                $this->wrapRiderError(fn () => app(\App\Services\Rider\CustomerRiderLockService::class)->assertShopPickAllowed($order, $riderOptions));
+            }
+        }
+
         // ขนาดของ + โบนัสร้าน (2026-12-16): ร้านเลือกตอนกด "พร้อมส่ง" (ก่อนสร้างงานไรเดอร์) — กดซ้ำหลังพร้อมแล้วไม่แก้ค่า
         //   เฉพาะเมื่อกดพร้อมส่งได้จริงจากสถานะนี้ (ไม่ให้โบนัสค้างบนออเดอร์ที่เปลี่ยนสถานะไม่ได้)
         if ($action === 'ready' && $role === 'seller' && $order->delivery_type === 'rider' && ! $order->rider_job_id
@@ -1451,16 +1461,6 @@ class FreshMarketService
             // ⚖️ (2026-12-20) ของหนัก → โบนัสต้องไม่ต่ำกว่าค่าของหนัก (น้ำหนักจากหน่วยขาย/ที่ร้านกรอก package_weight_kg)
             $weight = RiderSenderBoostService::weightFrom($payload);
             $this->wrapRiderError(fn () => app(RiderSenderBoostService::class)->prepareSource($order, $size, $bonus, $weight));
-        }
-
-        // 🛵 (2026-12-20) ร้านตลาดสดเลือกวิธีเรียกไรเดอร์เองได้เหมือนร้านค้า (rider_pick = nearby | rider + pick_rider_id)
-        //   ลูกค้าล็อกไรเดอร์ที่ว่างอยู่ไว้แล้ว → ร้านเลือกไรเดอร์คนอื่นไม่ได้ (CUSTOMER_RIDER_LOCKED) — ตรวจก่อนเปลี่ยนสถานะ
-        $riderOptions = [];
-        if ($role === 'seller' && in_array($action, ['ready', 'call_rider'], true) && $order->delivery_type === 'rider') {
-            $riderOptions = \App\Services\Shop\SellerOrderService::riderPickOptions($payload, (int) ($actor?->id ?? 0));
-            if ($riderOptions !== []) {
-                $this->wrapRiderError(fn () => app(\App\Services\Rider\CustomerRiderLockService::class)->assertShopPickAllowed($order, $riderOptions));
-            }
         }
 
         return match ($action) {
