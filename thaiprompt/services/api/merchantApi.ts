@@ -199,6 +199,8 @@ export interface SellerOrderDetail {
   allowed_actions: SellerOrderAction[];
   /** ขนาดของ + โบนัสไรเดอร์ (2026-12-16) — null = ไม่ได้ส่งด้วยไรเดอร์ · server รุ่นเก่าไม่ส่งมา */
   rider_boost?: RiderBoostOptions | null;
+  /** 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์คนโปรด (ค่าดิบ — normalizeCustomerLock) · null = ไม่ได้ล็อก / server เก่า */
+  customer_rider_lock?: unknown;
   /** แชทกับลูกค้า — unread = ข้อความลูกค้าที่ร้านยังไม่อ่าน · can_send=false เมื่อออเดอร์ยกเลิก/คืนเงิน */
   chat?: { unread: number; can_send: boolean; last_message_at: string | null };
 }
@@ -324,6 +326,8 @@ export interface StoreRiderCandidates {
   lock_seconds: number;
   available_count: number;
   riders: StoreRiderCandidate[];
+  /** 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์คนโปรดไว้ (ค่าดิบ — แปลงด้วย normalizeCustomerLock) · null = ไม่ได้ล็อก */
+  customer_lock?: unknown;
 }
 
 export interface StoreBannedRider extends StoreRiderCandidate {
@@ -335,6 +339,10 @@ export interface StoreBannedRider extends StoreRiderCandidate {
 /** GET /seller/orders/{id}/rider-candidates — ไรเดอร์ว่างใกล้ร้าน + คนโปรด (คนโปรดขึ้นก่อน) */
 export const getRiderCandidates = (orderId: number): Promise<ApiResult<StoreRiderCandidates>> =>
   apiGet<StoreRiderCandidates>(`/seller/orders/${orderId}/rider-candidates`);
+
+/** GET /fresh-market/seller/orders/{id}/rider-candidates — ร้านตลาดสดเลือกไรเดอร์ (2026-12-20 · รูปแบบเดียวกับร้านค้า) */
+export const getFmRiderCandidates = (orderId: number): Promise<ApiResult<StoreRiderCandidates>> =>
+  apiGet<StoreRiderCandidates>(`/fresh-market/seller/orders/${orderId}/rider-candidates`);
 
 /** GET /seller/riders — คนโปรด + ที่แบน */
 export const getStoreRiders = (): Promise<ApiResult<{ favorites: StoreRiderCandidate[]; banned: StoreBannedRider[] }>> =>

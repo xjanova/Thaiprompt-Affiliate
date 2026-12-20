@@ -66,6 +66,7 @@ import { PartyModerationPanel } from '@/components/moderation/PartyModerationPan
 import { VerifiedBadge, isVerifiedFlag } from '@/components/people/VerifiedBadge';
 import { TrainingBadgeSeal } from '@/components/badges/TrustSeals';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
+import { normalizeCustomerLock } from '@/services/api/riderSocialApi';
 import { useTheme, radii, spacing, typography } from '@/theme';
 
 const CANCEL_REASONS = ['สินค้าหมด', 'ส่งไม่ได้ในพื้นที่นี้', 'ลูกค้าขอยกเลิก', 'ราคา/ข้อมูลสินค้าผิด'];
@@ -451,6 +452,8 @@ export default function MerchantOrderDetailScreen() {
   }
 
   const allowed = new Set(detail.allowed_actions || []);
+  // 💛 ลูกค้าล็อกไรเดอร์คนโปรด → แผ่นเรียกไรเดอร์แสดง "ลูกค้าเลือกไรเดอร์ไว้แล้ว" แทนตัวเลือก
+  const customerLock = normalizeCustomerLock(detail.customer_rider_lock);
   const shipping = detail.shipping;
   const totals = detail.totals;
   const isRider = order.delivery_method === 'rider';
@@ -998,6 +1001,7 @@ export default function MerchantOrderDetailScreen() {
         mode={boostSheet === 'boost' ? 'boost' : 'request'}
         options={detail.rider_boost}
         orderId={order.id}
+        customerLock={customerLock}
         busy={acting === 'request_rider' || acting === 'boost_rider'}
         onSubmit={submitBoost}
         onClose={() => setBoostSheet(null)}
