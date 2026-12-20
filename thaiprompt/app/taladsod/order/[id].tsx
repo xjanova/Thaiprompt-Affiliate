@@ -56,6 +56,7 @@ import {
   type FmOrder,
 } from '@/services/api/taladsodApi';
 import { HandoverEntryCard } from '@/components/handover/HandoverEntryCard';
+import { BuyerRiderLockCard } from '@/components/checkout/BuyerRiderLockCard';
 import { GiftTargetsCard } from '@/components/gifts';
 import { PartyModerationPanel } from '@/components/moderation/PartyModerationPanel';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
@@ -304,6 +305,11 @@ export default function TaladsodOrderScreen() {
             <Button3D title="โทรหาร้าน" icon="phone" size="sm" variant="secondary" onPress={() => callPhone(seller.phone)} />
           )}
         </OrderStatusHero>
+
+        {/* ---------- 💛 ไรเดอร์คนโปรด: ล็อกที่เลือกไว้ตอนสั่ง + ปุ่มคนโปรดหลังส่งถึง (2026-12-20) ---------- */}
+        {isRider && (
+          <BuyerRiderLockCard lock={order.customer_rider_lock} delivered={order.favorite_rider} style={styles.handover} />
+        )}
 
         {/* ---------- รับของ: สแกน QR ใส่กันกับไรเดอร์ / ให้หัวใจหลังจบงาน ---------- */}
         {isRider && !!order.rider_job && (

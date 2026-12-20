@@ -152,7 +152,13 @@ export interface RiderChoiceBlockProps {
    * ไรเดอร์คนโปรดที่ล็อกได้ — (2026-12-20) มี availability = มาจาก GET /riders/lock-options
    * ล็อกได้เฉพาะคนที่ว่างตอนนี้ (availability.lockable) · ติดงานแสดงเวลาที่น่าจะว่าง แตะเลือกไม่ได้
    */
-  lockable: (PersonCard & { availability?: RiderAvailability })[];
+  lockable: (PersonCard & {
+    availability?: RiderAvailability;
+    /** ดาวเฉลี่ย (null = ยังไม่มีคะแนน) · ไม่ส่ง = ไม่แสดงบรรทัดคะแนน */
+    rating?: number | null;
+    rating_count?: number;
+    completed_jobs?: number;
+  })[];
   /** id ที่เลือก (null = จับคู่อัตโนมัติ) */
   selectedId: number | null;
   onSelect: (riderId: number | null) => void;
@@ -170,6 +176,13 @@ export interface RiderChoiceBlockProps {
 
 /** จำนวนคนโปรดที่แสดงในหน้าชำระเงิน */
 const MAX_LOCK_OPTIONS = 4;
+
+/** "⭐ 4.8 (12) · ส่งแล้ว 30 งาน" — ไม่มีข้อมูลคะแนนเลย (server เก่า) = null */
+const ratingText = (r: { rating?: number | null; rating_count?: number; completed_jobs?: number }): string | null => {
+  if (r.rating === undefined && r.completed_jobs === undefined) return null;
+  const stars = typeof r.rating === 'number' ? `⭐ ${r.rating.toFixed(1)} (${r.rating_count ?? 0})` : '⭐ ยังไม่มีคะแนน';
+  return (r.completed_jobs ?? 0) > 0 ? `${stars} · ส่งแล้ว ${r.completed_jobs} งาน` : stars;
+};
 
 export const RiderChoiceBlock: React.FC<RiderChoiceBlockProps> = ({
   lockable,
@@ -205,7 +218,7 @@ export const RiderChoiceBlock: React.FC<RiderChoiceBlockProps> = ({
             radius={18}
             style={!canPick ? styles.dim : undefined}
             accessibilityRole="radio"
-            accessibilityState={{ checked: selected, disabled: disabled || !canPick }}
+            accessibilityState={{ checked: selected }}
             accessibilityLabel={`เรียกคนโปรด ${rider.display_name}${statusText ? ` ${statusText}` : ''}`}
           >
             <View style={styles.choiceRow}>
@@ -215,6 +228,11 @@ export const RiderChoiceBlock: React.FC<RiderChoiceBlockProps> = ({
                 <Text numberOfLines={1} style={[typography.bodyStrong, { color: colors.textStrong }]}>
                   💛 {rider.display_name}
                 </Text>
+                {ratingText(rider) !== null && (
+                  <Text numberOfLines={1} style={[typography.caption, { color: colors.textMuted }]}>
+                    {ratingText(rider)}
+                  </Text>
+                )}
                 {statusText ? (
                   <Text style={[typography.caption, { color: availability?.status === 'busy' ? colors.warning : colors.textMuted }]}>
                     {statusText}

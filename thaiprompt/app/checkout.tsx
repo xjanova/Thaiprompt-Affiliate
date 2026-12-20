@@ -465,7 +465,8 @@ export default function CheckoutScreen() {
       if (known.availability?.lockable !== false) setPreferredRiderId(preferredChoice.rider.id);
     } else if (preferredChoice.rider.can_lock && favoritesLoadedRef.current) {
       // ไม่อยู่ในรายการ (เช่น โหลดรายการไม่ได้) แต่ server บอกว่าล็อกได้ → เพิ่มเป็นตัวเลือก (server ตรวจว่างตอนสั่ง)
-      const extra: LockOptionRider = { ...preferredChoice.rider, rating: null, rating_count: 0, completed_jobs: 0, is_favorite: false };
+      // ไม่รู้คะแนน = ไม่แสดงบรรทัดดาว (ไม่ใส่ 0 ให้ดูเหมือนไม่มีคะแนน)
+      const extra = { ...preferredChoice.rider, is_favorite: false } as LockOptionRider;
       setLockable((prev) => [extra, ...prev.filter((r) => r.id !== extra.id)]);
       setPreferredRiderId(preferredChoice.rider.id);
     }
