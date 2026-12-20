@@ -306,7 +306,9 @@ class OrderChatService
             }
         }
 
-        $this->hitRateLimit("order-chat:msg:{$context->conversation->id}:{$senderId}", (int) config('order_chat.limits.messages_per_minute', 20), 60);
+        // ตรวจโควตาก่อน แต่ "นับ" หลังสร้างข้อความสำเร็จ — ข้อความที่ถูกปฏิเสธ (ตำแหน่งผิด/ไฟล์ผิด) ไม่กินโควตา
+        $msgKey = "order-chat:msg:{$context->conversation->id}:{$senderId}";
+        $this->ensureNotRateLimited($msgKey, (int) config('order_chat.limits.messages_per_minute', 20));
 
         $attributes = $this->buildAttributes($context, $type, $input, $file, $senderId);
 
@@ -338,6 +340,10 @@ class OrderChatService
         });
 
         if ($message->wasRecentlyCreated) {
+            RateLimiter::hit($msgKey, 60);
+            if ($message->hasMedia()) {
+                RateLimiter::hit($this->mediaLimitKey($context, $senderId), 600);
+            }
             PollingOrderChatRealtime::resolve()->messageCreated($context->conversation, $message);
             $this->notifier->messageSent($context, $message);
         }
@@ -483,6 +489,18 @@ class OrderChatService
      */
     public function hitRateLimit(string $key, int $max, int $decaySeconds): void
     {
+        $this->ensureNotRateLimited($key, $max);
+
+        RateLimiter::hit($key, $decaySeconds);
+    }
+
+    /**
+     * เกินโควตาแล้ว = 429 (ไม่นับครั้ง — ผู้เรียกนับเองหลังทำสำเร็จ)
+     *
+     * @throws OrderChatException
+     */
+    public function ensureNotRateLimited(string $key, int $max): void
+    {
         if (RateLimiter::tooManyAttempts($key, $max)) {
             $wait = RateLimiter::availableIn($key);
 
@@ -493,8 +511,6 @@ class OrderChatService
                 ['retry_after' => $wait]
             );
         }
-
-        RateLimiter::hit($key, $decaySeconds);
     }
 
     // =====================================================
@@ -677,7 +693,8 @@ class OrderChatService
             throw OrderChatException::make(OrderChatException::INVALID_MEDIA, 'ไม่พบไฟล์ที่แนบมา ลองเลือกใหม่อีกครั้งนะ');
         }
 
-        $mime = strtolower((string) $file->getMimeType());
+        // ตรวจชนิดจากเนื้อไฟล์จริงด้วย finfo (ไม่เชื่อนามสกุล/Content-Type ที่ผู้ส่งบอก)
+        $mime = $this->sniffMime($file);
         if (! isset($allowed[$mime])) {
             throw OrderChatException::make(OrderChatException::INVALID_MEDIA, 'ส่งได้เฉพาะ'.$label);
         }
@@ -691,15 +708,39 @@ class OrderChatService
     }
 
     /**
+     * ชนิดไฟล์จากเนื้อไฟล์ (magic bytes) — อ่านไม่ได้ = สตริงว่าง (ถูกปฏิเสธ)
+     */
+    private function sniffMime(UploadedFile $file): string
+    {
+        $path = $file->getRealPath();
+        if (! is_string($path) || $path === '' || ! is_file($path)) {
+            return '';
+        }
+
+        try {
+            $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($path);
+        } catch (\Throwable) {
+            return '';
+        }
+
+        return is_string($mime) ? strtolower($mime) : '';
+    }
+
+    /**
      * @throws OrderChatException
      */
     private function hitMediaLimit(OrderChatContext $context, int $senderId): void
     {
-        $this->hitRateLimit(
-            'order-chat:media:'.$context->conversation->id.':'.$senderId,
-            (int) config('order_chat.limits.media_per_10_minutes', 12),
-            600
+        // ตรวจก่อนเก็บไฟล์ · นับใน send() หลังสร้างข้อความสำเร็จ
+        $this->ensureNotRateLimited(
+            $this->mediaLimitKey($context, $senderId),
+            (int) config('order_chat.limits.media_per_10_minutes', 12)
         );
+    }
+
+    private function mediaLimitKey(OrderChatContext $context, int $senderId): string
+    {
+        return 'order-chat:media:'.$context->conversation->id.':'.$senderId;
     }
 
     /**

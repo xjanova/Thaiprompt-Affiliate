@@ -9,6 +9,9 @@ use Illuminate\Support\Facades\Cache;
  * สวิตช์แอดมินของแชท/โทรออเดอร์ (ตาราง settings คีย์ order_chat.*) — ค่าเริ่มต้นอยู่ที่ config/order_chat.php
  *
  * จำค่าไว้ 60 วินาที (หน้าแชทดึงทุก 3 วินาที — ไม่อ่าน settings ทุกครั้ง) · บันทึกผ่าน save() ล้างค่าที่จำไว้ทันที
+ *
+ * ค่าที่จำในหน่วยความจำเป็น static + อายุสั้น (MEMO_SECONDS) — controller ถูกเก็บไว้บน Route ข้ามคำขอได้
+ * (เทสต์ / queue worker / Octane) อินสแตนซ์เก่าจึงต้องไม่ถือค่าเก่าไว้ตลอด และ save()/forget() ของอินสแตนซ์ใดก็ล้างให้ทุกตัว
  */
 class OrderChatSettings
 {
@@ -23,8 +26,12 @@ class OrderChatSettings
         'read_only_after_hours' => ['integer', 1, 168],
     ];
 
+    private const MEMO_SECONDS = 5;
+
     /** @var array<string, mixed>|null */
-    private ?array $memo = null;
+    private static ?array $memo = null;
+
+    private static float $memoAt = 0.0;
 
     /**
      * ค่าทั้งหมด (ค่าเริ่มต้น + ที่แอดมินตั้ง)
@@ -33,8 +40,8 @@ class OrderChatSettings
      */
     public function all(): array
     {
-        if ($this->memo !== null) {
-            return $this->memo;
+        if (self::$memo !== null && (microtime(true) - self::$memoAt) < self::MEMO_SECONDS) {
+            return self::$memo;
         }
 
         $load = function (): array {
@@ -53,12 +60,13 @@ class OrderChatSettings
         };
 
         try {
-            $this->memo = Cache::remember(self::CACHE_KEY, 60, $load);
+            self::$memo = Cache::remember(self::CACHE_KEY, 60, $load);
         } catch (\Throwable) {
-            $this->memo = $load();
+            self::$memo = $load();
         }
+        self::$memoAt = microtime(true);
 
-        return $this->memo;
+        return self::$memo;
     }
 
     public function enabled(): bool
@@ -106,7 +114,7 @@ class OrderChatSettings
 
     public function forget(): void
     {
-        $this->memo = null;
+        self::$memo = null;
         try {
             Cache::forget(self::CACHE_KEY);
         } catch (\Throwable) {

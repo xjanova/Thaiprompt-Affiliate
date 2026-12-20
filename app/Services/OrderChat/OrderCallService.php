@@ -583,7 +583,8 @@ class OrderCallService
             throw OrderChatException::make(OrderChatException::INVALID_MESSAGE, 'ข้อมูลเชื่อมต่อสายไม่ถูกต้อง ลองโทรใหม่อีกครั้งนะ');
         }
 
-        return $sdp;
+        // middleware TrimStrings ตัด CRLF ท้าย SDP ทิ้ง — SDP ทุกบรรทัดต้องจบด้วย CRLF (Safari/libwebrtc บางรุ่นไม่ยอมรับถ้าขาด)
+        return rtrim($sdp, "\r\n")."\r\n";
     }
 
     /**
