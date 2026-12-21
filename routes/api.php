@@ -335,6 +335,11 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
                 ->whereNumber('id')
                 ->middleware('throttle:20,1,api-bank-account-default')
                 ->name('api.v1.wallet.bank-accounts.default');
+            // 🏦 (2026-12-21) ส่งรูปหน้าสมุดบัญชีให้แอดมินยืนยัน — ถอนได้เฉพาะบัญชีที่ยืนยันแล้ว
+            Route::post('/bank-accounts/{id}/proof', [\App\Http\Controllers\Api\V1\WalletWithdrawalApiController::class, 'uploadBankAccountProof'])
+                ->whereNumber('id')
+                ->middleware('throttle:10,1,api-bank-account-proof')
+                ->name('api.v1.wallet.bank-accounts.proof');
             Route::post('/pin', [\App\Http\Controllers\Api\V1\WalletWithdrawalApiController::class, 'setPin'])
                 ->middleware('throttle:5,1,api-wallet-pin')
                 ->name('api.v1.wallet.pin');

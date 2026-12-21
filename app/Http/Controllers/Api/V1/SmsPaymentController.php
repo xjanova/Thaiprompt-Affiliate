@@ -1450,6 +1450,15 @@ class SmsPaymentController extends Controller
         // ใช้ DB transaction ครอบทั้งหมดเพื่อให้ rollback ได้ถ้า completePayment ล้มเหลว
         try {
             \DB::transaction(function () use ($model) {
+                // 🧾 (2026-12-21) บิลเติมเงินแบบแนบสลิป: จองเลขอ้างอิงสลิป (ถ้า SlipOK เคยอ่านได้) ก่อนเติม
+                //    เลขนี้ถูกใช้กับรายการอื่นแล้ว (บอทแม่หมอ/จันทรา/เติมกระเป๋าอีกบิล) = ห้ามอนุมัติ แม้เป็น force approve
+                if ($model->payment_method === \App\Services\PaymentGatewayService::BANK_SLIP_METHOD) {
+                    $locked = PaymentTransaction::whereKey($model->id)->lockForUpdate()->first();
+                    if ($locked && app(\App\Services\Wallet\WalletSlipAutoApprover::class)->claimFromLastCheck($locked) === 'taken') {
+                        throw new \RuntimeException('เลขอ้างอิงในสลิปนี้ถูกใช้กับรายการอื่นไปแล้ว — ไม่อนุมัติ');
+                    }
+                }
+
                 // 🩹 (2026-05-05) Mark UPA as used — รวมทุก status (force approve)
                 //   เดิม: filter เฉพาะ reserved/expired → admin force approve UPA cancelled ไม่อัปเดต
                 //   ใหม่: รวม cancelled, used (idempotent) — admin ตัดสินใจอัปเดตให้ตรงกับการรับเงินจริง

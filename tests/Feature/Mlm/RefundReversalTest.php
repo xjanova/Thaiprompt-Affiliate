@@ -326,6 +326,8 @@ class RefundReversalTest extends TestCase
             'type' => 'bank_transfer', 'name' => 'บัญชีหลัก', 'account_name' => 'S',
             'account_number' => '1234567890', 'bank_name' => 'กสิกรไทย', 'is_active' => true,
         ]);
+        // 🏦 (2026-12-21) ถอนได้เฉพาะบัญชีที่แอดมินยืนยันแล้ว — เทสต์นี้ไม่ได้ทดสอบด่านนั้น จึงตั้งเป็นยืนยันแล้ว
+        $method->forceFill(['is_verified' => true, 'verified_at' => now(), 'verification_status' => 'verified'])->save();
         try {
             app(\App\Services\WithdrawalService::class)->createWithdrawalRequest($sUser->fresh(), 50, $method->id);
             $this->fail('มีหนี้ค้างต้องถอนไม่ได้');
@@ -359,6 +361,8 @@ class RefundReversalTest extends TestCase
             'type' => 'bank_transfer', 'name' => 'บัญชีหลัก', 'account_name' => 'S',
             'account_number' => '1234567890', 'bank_name' => 'กสิกรไทย', 'is_active' => true,
         ]);
+        // 🏦 (2026-12-21) ถอนได้เฉพาะบัญชีที่แอดมินยืนยันแล้ว — เทสต์นี้ไม่ได้ทดสอบด่านนั้น จึงตั้งเป็นยืนยันแล้ว
+        $method->forceFill(['is_verified' => true, 'verified_at' => now(), 'verification_status' => 'verified'])->save();
         $service = app(\App\Services\WithdrawalService::class);
         $request = $service->createWithdrawalRequest($user->fresh(), 200, $method->id);
         WalletDebt::createDebt($user->id, 120, 'MlmClawback', 1, 'ทดสอบหนี้ดึงคืนคอม');
@@ -604,6 +608,8 @@ class RefundReversalTest extends TestCase
             'type' => 'bank_transfer', 'name' => 'บัญชีหลัก', 'account_name' => 'S',
             'account_number' => '1234567890', 'bank_name' => 'กสิกรไทย', 'is_active' => true,
         ]);
+        // 🏦 (2026-12-21) ถอนได้เฉพาะบัญชีที่แอดมินยืนยันแล้ว — เทสต์นี้ไม่ได้ทดสอบด่านนั้น จึงตั้งเป็นยืนยันแล้ว
+        $method->forceFill(['is_verified' => true, 'verified_at' => now(), 'verification_status' => 'verified'])->save();
         $this->assertNotNull(app(\App\Services\WithdrawalService::class)->createWithdrawalRequest($user->fresh(), 100, $method->id));
     }
 

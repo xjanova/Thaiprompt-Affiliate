@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Wallet;
 
+use App\Models\PaymentBankAccount;
 use App\Models\PaymentTransaction;
 use App\Models\SmsCheckerDevice;
 use App\Models\SmsPaymentNotification;
@@ -50,13 +51,26 @@ class BankTransferSlipDepositTest extends TestCase
         Cache::flush();
     }
 
-    /** เปิด/ปิดช่องทางโอนธนาคาร (แถวมาจาก migration ใหม่ ค่าเริ่มต้นปิด) */
+    /**
+     * เปิด/ปิดช่องทางโอนธนาคาร (แถวมาจาก migration ใหม่ ค่าเริ่มต้นปิด)
+     * 🏦 (2026-12-21) เปิดได้จริงต้องมีบัญชีรับโอนของบริษัทด้วย — เปิดแล้วสร้างบัญชีให้
+     */
     private function setBankTransferEnabled(bool $on): void
     {
         WalletSetting::updateOrCreate(
             ['key' => 'bank_transfer_enabled'],
             ['group' => 'payment_methods', 'value' => $on ? '1' : '0', 'type' => 'boolean', 'label' => 'โอนธนาคาร', 'is_active' => true]
         );
+        if ($on && ! PaymentBankAccount::exists()) {
+            PaymentBankAccount::create([
+                'bank_code' => 'KBANK',
+                'bank_name' => 'ธนาคารกสิกรไทย',
+                'account_number' => '123-4-55514-6',
+                'account_name' => 'บริษัท ทดสอบ จำกัด',
+                'is_active' => true,
+                'is_default' => true,
+            ]);
+        }
         Cache::forget('wallet_settings');
     }
 
@@ -141,7 +155,8 @@ class BankTransferSlipDepositTest extends TestCase
         $res = $this->submit($user, 500, $this->slip());
 
         $txn = PaymentTransaction::sole();
-        $res->assertRedirect(route('user.wallet.index'));
+        // 🧾 (2026-12-21) ไปหน้าสถานะ (ระบบตรวจสลิปอัตโนมัติ แล้วหน้าสถานะเช็คผลให้เอง)
+        $res->assertRedirect(route('user.wallet.topup.status', $txn->transaction_id));
         $res->assertSessionHas('success', fn ($msg) => str_contains($msg, $txn->transaction_id));
 
         $this->assertSame($user->id, $txn->user_id);
