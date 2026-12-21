@@ -120,8 +120,20 @@ class WithdrawVerifiedBankTest extends TestCase
 
     public function test_migration_adds_the_switch_turned_on(): void
     {
+        // รัน up() ตรง ๆ — ทั้งชุดเทสต์มีไฟล์อื่นล้างตาราง wallet_settings ทิ้ง (TRUNCATE commit ทันที)
+        // จึงพึ่งแถวที่ migrate ไว้ตอนเริ่มไม่ได้ (คอลัมน์มีอยู่แล้ว safeAddColumn/safeAddIndex จึงไม่รัน DDL)
+        $migration = require database_path('migrations/2026_12_21_120000_add_verification_columns_to_payment_methods.php');
+        WalletSetting::where('key', PayoutAccountVerificationService::SETTING_KEY)->delete();
+
+        $migration->up();
         $this->assertDatabaseHas('wallet_settings', ['key' => 'withdraw_require_verified_bank', 'value' => '1']);
         $this->assertTrue(PayoutAccountVerificationService::requiredForWithdrawal());
+
+        // แอดมินปิดไว้แล้ว รันซ้ำต้องไม่ทับค่าเดิม
+        WalletSetting::where('key', PayoutAccountVerificationService::SETTING_KEY)->update(['value' => '0']);
+        $migration->up();
+        $this->assertSame(1, WalletSetting::where('key', PayoutAccountVerificationService::SETTING_KEY)->count());
+        $this->assertSame('0', WalletSetting::where('key', PayoutAccountVerificationService::SETTING_KEY)->value('value'));
     }
 
     public function test_service_blocks_unverified_account_and_keeps_the_money(): void
