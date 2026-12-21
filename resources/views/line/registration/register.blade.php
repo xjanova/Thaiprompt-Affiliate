@@ -335,7 +335,7 @@
                                 <a href="{{ $lineLoginUrl }}"
                                    :href="withChoice(@js($lineLoginUrl))"
                                    data-testid="signup-line-button"
-                                   data-tour="signup.line-invite.line-button"
+                                   data-tour="signup.line-invite.line-button" data-tour-pass
                                    class="inline-flex items-center justify-center w-full px-8 py-4 bg-[#06C755] hover:bg-[#05B34D] text-white font-bold text-lg rounded-xl transition-all shadow-lg hover:shadow-xl transform hover:-translate-y-0.5">
                                     <i class="fab fa-line text-2xl mr-2"></i>
                                     <span>สมัครด้วย LINE</span>
@@ -368,7 +368,7 @@
                                 <p class="text-slate-400 text-sm mb-4">สแกน QR Code ด้วยแอพ LINE</p>
 
                                 @if($addFriendUrl)
-                                <a href="{{ $addFriendUrl }}"
+                                <a href="{{ $addFriendUrl }}" data-tour-pass
                                    target="_blank"
                                    @click="recordAddFriendClick()"
                                    class="inline-flex items-center px-6 py-3 bg-[#06C755] hover:bg-[#05B34D] text-white font-bold rounded-xl transition-all shadow-lg hover:shadow-xl transform hover:-translate-y-0.5">

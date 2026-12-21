@@ -192,8 +192,19 @@
             exit.onclick = function () { self.stop(); };
             card.querySelector('.evt-prev').onclick = function () { self.go(self.i - 1); };
             card.querySelector('.evt-next').onclick = function () { self.next(); };
-            panes.forEach(function (p) { p.addEventListener('click', function (e) { e.preventDefault(); self.outside(); }); });
-            shield.addEventListener('click', function (e) { e.preventDefault(); self.outside(true); });
+            // 🟢 ปุ่มที่ติด data-tour-pass กดได้เสมอแม้อยู่ใต้ฉากมืด (เช่น ปุ่มสมัครด้วย LINE — เจ้าของสั่ง 2026-12-21)
+            panes.forEach(function (p) {
+                p.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    var pass = self.passAt(e.clientX, e.clientY);
+                    if (pass) self.pass(pass); else self.outside();
+                });
+            });
+            shield.addEventListener('click', function (e) {
+                e.preventDefault();
+                var pass = self.passAt(e.clientX, e.clientY);
+                if (pass) self.pass(pass); else self.outside(true);
+            });
 
             this.root = root; this.panes = panes; this.ring = ring; this.shield = shield; this.card = card; this.exitBtn = exit;
         },
@@ -274,6 +285,26 @@
             document.removeEventListener('keydown', this._keyScroll, true);
         },
 
+        /** ปุ่ม data-tour-pass ที่อยู่ใต้ฉากมืดตรงจุดที่กด (null = ไม่มี) */
+        passAt: function (x, y) {
+            if (!this.root) return null;
+            var root = this.root, found = null;
+            root.style.visibility = 'hidden';
+            try {
+                var el = document.elementFromPoint(x, y);
+                found = el && el.closest ? el.closest('[data-tour-pass]') : null;
+            } finally {
+                root.style.visibility = '';
+            }
+            return found;
+        },
+        /** กดปุ่ม data-tour-pass แทนผู้ใช้ — ปุ่มที่พาออกจากหน้า (เช่นสมัครด้วย LINE) = จบการสอนก่อน */
+        pass: function (el) {
+            var a = el.closest('a');
+            var newTab = a && (a.getAttribute('target') || '').toLowerCase() === '_blank';
+            if (!newTab && this.isLeaving(el)) this.stop();
+            el.click();
+        },
         isLeaving: function (node) {
             var a = node.closest && node.closest('a[href],button[type=submit],input[type=submit]');
             if (!a) return false;
