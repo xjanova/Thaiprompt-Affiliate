@@ -356,6 +356,7 @@ return [
                 ['label' => 'ประวัติการถอน', 'route' => 'admin.withdrawals.index', 'icon' => 'fas fa-money-bill-wave'],
                 ['label' => 'สลิปเติมเงินรอตรวจ', 'route' => 'admin.wallet-topup-slips.index', 'icon' => 'fas fa-receipt', 'description' => 'โอนธนาคาร + แนบสลิป ที่ SlipOK ตรวจเองไม่ได้ · อนุมัติ/ปฏิเสธ/ตรวจซ้ำ · ยอดโอนเกิน'],
                 ['label' => 'ยืนยันบัญชีรับเงิน', 'route' => 'admin.payout-accounts.index', 'icon' => 'fas fa-user-check', 'description' => 'ตรวจรูปหน้าสมุดบัญชีก่อนให้ถอนเงิน · เทียบชื่อกับ KYC'],
+                ['label' => 'โอนเงินถอนผ่าน SCB', 'route' => 'admin.bank-payout.index', 'icon' => 'fas fa-university', 'description' => 'กรอก API SCB · โอนอัตโนมัติหลังอนุมัติ · ดูผลการโอนล่าสุด'],
                 ['label' => 'ตั้งค่า Payment Gateway', 'route' => 'admin.payment-gateways.index', 'icon' => 'fas fa-credit-card'],
                 ['label' => 'รับชำระด้วยเหรียญ TPIX', 'route' => 'admin.tpix-pay.index', 'icon' => 'fas fa-coins', 'description' => 'กระเป๋ารับเงิน · ราคาจริงจาก TPIX DEX · รายการชำระบนเชน 4289'],
                 ['label' => 'รายงาน TPIX', 'route' => 'admin.tpix-pay.reports', 'icon' => 'fas fa-chart-line', 'description' => 'ยอดรับรายวัน · ราคา/สภาพคล่องพูล · ผู้จ่ายสูงสุด · ส่งออก CSV'],
