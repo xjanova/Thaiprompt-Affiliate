@@ -12,6 +12,7 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
 import { getTpixPrice, type TpixSpot } from '@/services/api/tpixApi';
+import { IS_PLAY_BUILD } from '@/config/distribution';
 
 const MAX_AGE_MS = 60_000;
 /** โหลดไม่สำเร็จ → รอสักพักก่อนลองใหม่ (กันยิงถี่ตอนเปิดหลายหน้า) */
@@ -36,6 +37,8 @@ let inflight: Promise<void> | null = null;
 
 export const useTpixPriceStore = create<TpixPriceState>((set, get) => {
   const load = async (): Promise<void> => {
+    // build Google Play: ซ่อนการชำระ/แสดงเหรียญ TPIX ทั้งหมด (ยื่นนโยบายคริปโตกับ Play ทีหลัง) — config/distribution.ts
+    if (IS_PLAY_BUILD) return;
     if (inflight) return inflight;
     set({ loading: true });
     inflight = (async () => {
@@ -62,8 +65,8 @@ export const useTpixPriceStore = create<TpixPriceState>((set, get) => {
 
   return {
     spot: null,
-    paymentsEnabled: null,
-    showPrices: true,
+    paymentsEnabled: IS_PLAY_BUILD ? false : null,
+    showPrices: !IS_PLAY_BUILD,
     fetchedAt: null,
     attemptedAt: null,
     loading: false,

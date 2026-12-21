@@ -81,6 +81,7 @@ import { promptProfilePhoto } from '@/components/people/profilePhotoPrompt';
 import { guardKycRequired } from '@/services/ekyc/kycGate';
 import { estimateTpixTotal, formatTpix, rememberTpixPayment } from '@/services/api/tpixApi';
 import { useTpixSpot } from '@/stores/tpixPriceStore';
+import { IS_PLAY_BUILD } from '@/config/distribution';
 import { useTheme, radii, spacing, typography } from '@/theme';
 
 type Pin = { latitude: number; longitude: number; source: 'gps' | 'saved' | 'map' };
@@ -356,7 +357,8 @@ export default function TaladsodCheckoutScreen() {
   const { spot: tpixSpot } = useTpixSpot(isAuthenticated);
   const tpixMax = config?.tpix.max_per_payment_thb ?? null;
   const tpixOverCap = tpixMax !== null && total > tpixMax;
-  const tpixOn = !!config?.tpix.enabled && !!tpixSpot;
+  // build Google Play: ซ่อนการชำระ/แสดงเหรียญ TPIX ทั้งหมด (ยื่นนโยบายคริปโตกับ Play ทีหลัง) — config/distribution.ts
+  const tpixOn = !IS_PLAY_BUILD && !!config?.tpix.enabled && !!tpixSpot;
   const tpixEstimate = estimateTpixTotal(total, tpixSpot?.price_thb ?? null);
   const tpixCaption = tpixOverCap
     ? `จ่ายด้วยเหรียญได้ไม่เกิน ${formatBaht(tpixMax ?? 0)} ต่อรายการ`

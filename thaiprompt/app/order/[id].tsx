@@ -91,6 +91,7 @@ import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
 import { getSellerOrder } from '@/services/api/merchantApi';
 import { normalizeTpixPayment, rememberTpixPayment } from '@/services/api/tpixApi';
 import { useTpixSpot } from '@/stores/tpixPriceStore';
+import { IS_PLAY_BUILD } from '@/config/distribution';
 import { useTheme, radii, spacing, typography } from '@/theme';
 import { OrderChatButton } from '@/components/order-chat/OrderChatButton';
 import { TourTarget } from '@/components/eve/tour/EveTour';
@@ -241,7 +242,8 @@ export default function OrderDetailScreen() {
 
   // 🪙 เหรียญ TPIX: เปิดรับไหม (GET /tpix/price) + ใบเสนอยอดที่ค้างของออเดอร์นี้
   const { paymentsEnabled: tpixPaymentsEnabled } = useTpixSpot(isAuthenticated);
-  const tpixAvailable = tpixPaymentsEnabled === true || order?.payment_method === 'tpix';
+  // build Google Play: ซ่อนการชำระ/แสดงเหรียญ TPIX ทั้งหมด (ยื่นนโยบายคริปโตกับ Play ทีหลัง) — config/distribution.ts
+  const tpixAvailable = !IS_PLAY_BUILD && (tpixPaymentsEnabled === true || order?.payment_method === 'tpix');
   const tpixPending = useMemo(
     () => (payment?.payment_method === 'tpix' ? normalizeTpixPayment(payment.tpix) : null),
     [payment]
@@ -652,7 +654,7 @@ export default function OrderDetailScreen() {
       </TourTarget>
 
       {/* ---------- ชำระเงินที่ค้าง ---------- */}
-      {payment && order.payment_status !== 'paid' && payment.payment_method === 'tpix' && (
+      {!IS_PLAY_BUILD && payment && order.payment_status !== 'paid' && payment.payment_method === 'tpix' && (
         <TourTarget id="order.order-detail.pay">
           {/* 🪙 ใบเสนอยอดเหรียญ TPIX ที่ค้าง → เปิดหน้าจ่าย TPIX (QR/ที่อยู่/เลขธุรกรรมอยู่ในหน้านั้น) */}
           <Card3D gradientBorder padding={spacing.lg} style={styles.block}>
