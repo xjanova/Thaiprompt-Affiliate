@@ -30,6 +30,7 @@ import { FONT_ASSETS, setFontsEnabled, useTheme } from '@/theme';
 import { KycGateHost } from '@/components/ekyc/KycGateHost';
 import { AppUpdateHost } from '@/components/appUpdate/AppUpdateHost';
 import { useEkycStore } from '@/stores/ekycStore';
+import { refreshAllWidgets, resetWidgetsOnLogout } from '@/widgets/widgetTaskHandler';
 
 // ซ่อน native splash screen ทันทีเพื่อให้เห็น custom loading screen
 SplashScreen.hideAsync().catch(() => {});
@@ -284,6 +285,8 @@ export default function RootLayout() {
         sendHeartbeat().catch(() => {});
         // 📍 ไรเดอร์ที่กำลังติดตามตำแหน่งงานอยู่ → ตรวจกับ server ว่างานยังไม่จบ (ไม่มีการติดตาม = ไม่เรียก API)
         syncJobTrackingWithServer({ onlyIfTracking: true }).catch(() => {});
+        // 📱 วิดเจ็ตหน้าจอหลัก (Android): โหลดตัวเลขออเดอร์/งานไรเดอร์ใหม่ทุกครั้งที่กลับเข้าแอป
+        refreshAllWidgets().catch(() => {});
       }
       appState.current = nextAppState;
     });
@@ -421,6 +424,10 @@ export default function RootLayout() {
       stopJobTracking().catch(() => {});
       // ข้อมูลยืนยันตัวตน (รูปบัตร/ใบหน้าชั่วคราว + สถานะ) ห้ามค้างข้ามบัญชี
       useEkycStore.getState().resetAll();
+      // 📱 วิดเจ็ตหน้าจอหลักห้ามค้างยอด/ชื่อร้านของบัญชีเดิม — ล้างแคช + วาดเป็น "เข้าสู่ระบบ" (รอให้ token ถูกลบก่อนเล็กน้อย)
+      setTimeout(() => {
+        resetWidgetsOnLogout().catch(() => {});
+      }, 600);
       return;
     }
     syncJobTrackingWithServer({ onlyIfTracking: true }).catch(() => {});
@@ -431,6 +438,8 @@ export default function RootLayout() {
   useEffect(() => {
     if (!appIsReady || !isAuthenticated || !userId) return;
     registerForPushNotifications().catch(() => {});
+    // 📱 ล็อกอิน/สลับบัญชี → วิดเจ็ตหน้าจอหลักดึงข้อมูลของบัญชีนี้ทันที
+    refreshAllWidgets().catch(() => {});
   }, [appIsReady, isAuthenticated, userId]);
 
   // รอ app + ฟอนต์พร้อม

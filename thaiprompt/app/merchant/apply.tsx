@@ -16,6 +16,7 @@ import { router, useNavigation } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { Text } from '@/components/ui/Text';
 import { useAuthStore } from '@/stores/authStore';
+import { resetSellerCache } from '@/services/api/merchantApi';
 import {
   getSellerApplication,
   submitSellerApplication,
@@ -107,6 +108,13 @@ export default function SellerApplyScreen() {
       mountedRef.current = false;
     };
   }, []);
+
+  // 🏪 เปิดร้านแล้ว (แอดมินเปิด "อนุมัติอัตโนมัติ" ได้ตั้งแต่ 2026-12-21 → ส่งคำขอแล้วเป็นร้านทันที)
+  // ล้างแคช "ไม่ใช่ร้าน" ไม่งั้นเมนู "ร้านของฉัน" ซ่อนอยู่อีกสูงสุด 5 นาที
+  const approvedState = status?.state === 'approved' || status?.state === 'seller';
+  useEffect(() => {
+    if (approvedState) resetSellerCache();
+  }, [approvedState]);
 
   /** เติมข้อมูลคำขอเดิม (ยื่นใหม่หลังไม่ผ่าน) — ครั้งเดียว ไม่ทับที่ผู้ใช้กำลังพิมพ์ */
   const prefill = (s: SellerApplicationStatus) => {

@@ -166,7 +166,7 @@ const validate = (f: FormState, meta: SellerProductMeta | null, imageCount: numb
   if (!name) e.name = 'กรุณากรอกชื่อสินค้า';
   else if (name.length > 255) e.name = 'ชื่อสินค้าต้องไม่เกิน 255 ตัวอักษร';
   if (!f.category_id) e.category_id = 'กรุณาเลือกหมวดหมู่สินค้า';
-  money('price', 'ราคาขาย', true);
+  money('price', 'ราคาร้าน', true);
   money('compare_at_price', 'ราคาก่อนลด');
   money('cost_price', 'ต้นทุน');
 
@@ -837,7 +837,8 @@ export default function SellerProductEditorScreen() {
         <FormCard icon="coins" title="ราคา" tone="gold">
           <View style={styles.fieldRow}>
             <Field
-              label="ราคาขาย (บาท)"
+              label="ราคาร้าน (บาท)"
+              hint="ราคาที่คุณตั้ง = ราคารับที่ร้าน/หน้าร้าน · ราคาที่ลูกค้าเห็นตอนสั่งออนไลน์ ระบบบวก GP ให้เอง"
               required
               value={form.price}
               onChangeText={setMoneyText('price')}
@@ -911,6 +912,24 @@ export default function SellerProductEditorScreen() {
                     <PriceText amount={line.amount} size="xs" tone={line.amount < 0 ? 'muted' : 'default'} signed />
                   </View>
                 ))}
+              {/* ราคาที่ลูกค้าเห็น + ร้านได้รับแต่ละช่องทาง (ราคาร้าน vs ราคาออนไลน์) */}
+              {!!quote && quote.online_price !== null && quote.store_price !== null && quote.online_price > quote.store_price && (
+                <View style={[styles.quoteLine, styles.gapXs]}>
+                  <Text style={[typography.caption, styles.flex, { color: colors.textStrong }]}>ลูกค้าสั่งออนไลน์เห็นราคา</Text>
+                  <PriceText amount={quote.online_price} size="xs" tone="gold" />
+                </View>
+              )}
+              {!!quote && quote.channels.length > 0 && (
+                <View style={styles.gapXs}>
+                  <Text style={[typography.micro, { color: colors.textMuted }]}>ร้านได้รับต่อชิ้น แยกตามช่องทาง</Text>
+                  {quote.channels.map((c) => (
+                    <View key={c.channel} style={styles.quoteLine}>
+                      <Text style={[typography.caption, styles.flex, { color: colors.textMuted }]}>{c.label}</Text>
+                      <PriceText amount={c.seller_net} size="xs" tone="default" />
+                    </View>
+                  ))}
+                </View>
+              )}
               {quote?.is_loss && (
                 <Text style={[typography.caption, styles.gapXs, { color: colors.danger }]}>ราคานี้ขาดทุนเมื่อเทียบกับต้นทุน</Text>
               )}
