@@ -169,7 +169,11 @@ export const buildRiderModel = (
       ? {
           title: text(job.title, 40) || text(job.job_type_text, 30) || 'งานที่กำลังส่ง',
           statusText: text(job.status_text, 30),
-          fee: money(job.rider_earnings),
+          // ยอดที่ไรเดอร์ได้จริง = ส่วนแบ่งค่าส่ง + โบนัสร้าน (rider_total) · server รุ่นเก่าไม่มี breakdown → ใช้ rider_earnings
+          fee:
+            isObj(job.earnings_breakdown) && job.earnings_breakdown.rider_total !== undefined && job.earnings_breakdown.rider_total !== null
+              ? money(job.earnings_breakdown.rider_total)
+              : money(job.rider_earnings),
         }
       : null,
     availableJobs,

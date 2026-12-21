@@ -114,6 +114,16 @@ describe('buildRiderModel', () => {
     expect(JSON.stringify(m)).not.toContain('0812345678');
   });
 
+  it('งานที่มีโบนัสร้าน → ค่าส่งที่แสดง = rider_total (ยอดที่เข้ากระเป๋าจริง)', () => {
+    const m = buildRiderModel(
+      approved,
+      null,
+      { has_job: true, job: { title: 'งาน', rider_earnings: 40, earnings_breakdown: { rider_earnings: 40, shop_bonus: 20, rider_total: 60 } } },
+      null
+    );
+    expect(m && m.kind === 'rider' && m.current && m.current.fee).toBe(60);
+  });
+
   it('available reason (offline/no_location) = ไม่ทราบจำนวน (null)', () => {
     const m = buildRiderModel(approved, null, null, { reason: 'no_location', jobs: [] });
     expect(m && m.kind === 'rider' && m.availableJobs).toBeNull();

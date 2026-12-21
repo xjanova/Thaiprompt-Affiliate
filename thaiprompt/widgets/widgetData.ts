@@ -121,6 +121,19 @@ export const writeHideAmounts = async (hide: boolean): Promise<void> => {
 // โหลดโมเดล
 // =====================================================
 
+/** token ตอนนี้ยังเป็นตัวเดียวกับที่ใช้ยิงคำขอไหม (ออกจากระบบ/สลับบัญชีระหว่างรอ = ไม่ใช่) */
+const isSameToken = async (token: string): Promise<boolean> => (await readToken()) === token;
+
+/**
+ * ผลของบัญชีเดิมมาถึงหลังเปลี่ยนบัญชี: ลองใหม่ 1 ครั้งด้วย token ปัจจุบัน (สลับบัญชี)
+ * ไม่มี token แล้ว = loader รอบใหม่จะล้างแคชและคืน "เข้าสู่ระบบ" เอง
+ */
+const loggedOutOrRetry = async <T>(retry: boolean, again: (retry: boolean) => Promise<WidgetState<T>>): Promise<WidgetState<T>> => {
+  if (retry) return again(false);
+  await clearWidgetCache();
+  return { model: { kind: 'logged_out' } as T, at: Date.now(), fromCache: false };
+};
+
 export interface WidgetState<T> {
   model: T;
   /** epoch ms ของข้อมูล (ไม่ใช่เวลาที่วาด) — logged_out = เวลาปัจจุบัน */
@@ -130,7 +143,7 @@ export interface WidgetState<T> {
 }
 
 /** ออเดอร์: ร้านค้า → สรุปร้าน · ไม่ใช่ร้าน → ออเดอร์ล่าสุดของผู้ซื้อ */
-export const loadOrderWidget = async (): Promise<WidgetState<OrderWidgetModel>> => {
+export const loadOrderWidget = async (retry = true): Promise<WidgetState<OrderWidgetModel>> => {
   const token = await readToken();
   if (!token) {
     await clearWidgetCache();
@@ -165,6 +178,9 @@ export const loadOrderWidget = async (): Promise<WidgetState<OrderWidgetModel>> 
     model = buildBuyerModel(buyer.data);
   }
 
+  // ออกจากระบบ/สลับบัญชีระหว่างรอผล → ผลนี้เป็นของบัญชีเดิม ห้ามเก็บ/วาด
+  if (!(await isSameToken(token))) return loggedOutOrRetry(retry, loadOrderWidget);
+
   const stamped: Stamped<OrderWidgetModel> = { model, at: Date.now() };
   await writeCache(CACHE_ORDER, stamped);
   return { ...stamped, fromCache: false };
@@ -177,7 +193,7 @@ const fallbackOrder = async (): Promise<WidgetState<OrderWidgetModel>> => {
 };
 
 /** ไรเดอร์: 4 เส้นพร้อมกัน — เส้นสถานะล้มเหลว = ใช้แคช · เส้นอื่นล้มเหลว = ใช้ค่าปลอดภัย */
-export const loadRiderWidget = async (): Promise<WidgetState<RiderWidgetModel>> => {
+export const loadRiderWidget = async (retry = true): Promise<WidgetState<RiderWidgetModel>> => {
   const token = await readToken();
   if (!token) {
     await clearWidgetCache();
@@ -217,6 +233,8 @@ export const loadRiderWidget = async (): Promise<WidgetState<RiderWidgetModel>> 
     if (cached) return { ...cached, fromCache: true };
     return { model: { kind: 'error', message: 'เชื่อมต่อไม่ได้ แตะเพื่อลองใหม่' }, at: Date.now(), fromCache: false };
   }
+
+  if (!(await isSameToken(token))) return loggedOutOrRetry(retry, loadRiderWidget);
 
   const stamped: Stamped<RiderWidgetModel> = { model, at: Date.now() };
   await writeCache(CACHE_RIDER, stamped);
