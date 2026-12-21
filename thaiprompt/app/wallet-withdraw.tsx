@@ -27,6 +27,7 @@ import {
 } from 'react-native';
 import { Text, TextInput } from '@/components/ui/Text';
 import { router } from 'expo-router';
+import * as ImagePicker from 'expo-image-picker';
 import { guardKycRequired } from '@/services/ekyc/kycGate';
 import { useAuthStore } from '@/stores/authStore';
 import {
@@ -38,6 +39,7 @@ import {
   previewWithdraw,
   setDefaultPayoutAccount,
   setWalletPin,
+  uploadPayoutAccountProof,
   withdraw,
   type PayoutAccount,
   type WithdrawInfo,
@@ -185,6 +187,19 @@ const FormHead = ({ icon, title, lead }: { icon: IconName; title: string; lead?:
 // ตั้ง PIN
 // =====================================================
 
+/**
+ * (2026-12-21) ถอนได้เฉพาะบัญชีที่แอดมินยืนยันแล้ว — สถานะยืนยันของบัญชี (null = ยืนยันแล้ว/server ไม่บังคับ)
+ */
+const accountVerifyState = (
+  m: PayoutAccount,
+  required: boolean
+): { label: string; tone: 'warning' | 'danger' | 'info' } | null => {
+  if (!required || m.is_verified || m.verification_status === 'verified') return null;
+  if (m.verification_status === 'rejected') return { label: 'ไม่ผ่าน ส่งรูปใหม่', tone: 'danger' };
+  if (m.verification_status === 'pending' || m.has_proof) return { label: 'รอตรวจ', tone: 'info' };
+  return { label: 'ยังไม่ยืนยัน', tone: 'warning' };
+};
+
 const PinSetupCard = ({ onDone }: { onDone: () => void }) => {
   const [pin, setPin] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -229,7 +244,7 @@ const PinSetupCard = ({ onDone }: { onDone: () => void }) => {
 // เพิ่มบัญชีรับเงิน
 // =====================================================
 
-const AddAccountCard = ({ onDone, onCancel }: { onDone: () => void; onCancel?: () => void }) => {
+const AddAccountCard = ({ onDone, onCancel }: { onDone: (created?: PayoutAccount) => void; onCancel?: () => void }) => {
   const { colors } = useTheme();
   const [type, setType] = useState<'bank_transfer' | 'promptpay'>('bank_transfer');
   const [bankName, setBankName] = useState('');
@@ -266,7 +281,7 @@ const AddAccountCard = ({ onDone, onCancel }: { onDone: () => void; onCancel?: (
     });
     if (result.success) {
       resultHaptic('success');
-      onDone();
+      onDone(result.data);
     } else {
       resultHaptic('error');
       setError(result.message);
@@ -374,6 +389,8 @@ export default function WalletWithdrawScreen() {
   const [removeError, setRemoveError] = useState<string | null>(null);
   /** กันกดตั้งบัญชีหลัก/ลบซ้อนกัน */
   const accountBusyRef = useRef(false);
+  /** กำลังส่งรูปหน้าสมุดบัญชี (id บัญชี) */
+  const [proofUploadingId, setProofUploadingId] = useState<number | null>(null);
 
   const mountedRef = useRef(true);
   const previewReq = useRef(0);
@@ -465,9 +482,13 @@ export default function WalletWithdrawScreen() {
     [info, accountId]
   );
 
+  const requireVerifiedBank = info?.require_verified_bank === true;
+  const selectedVerify = selectedAccount ? accountVerifyState(selectedAccount, requireVerifiedBank) : null;
+
   const canContinue =
     !!info &&
     !!selectedAccount &&
+    !selectedVerify &&
     amountNum > 0 &&
     !previewLoading &&
     !!preview &&
@@ -537,6 +558,20 @@ export default function WalletWithdrawScreen() {
         setPin('');
         guardKycRequired(result, 'withdraw');
         return;
+      case 'BANK_NOT_VERIFIED': {
+        // บัญชีนี้แอดมินยังไม่ยืนยัน → ชวนส่งรูปหน้าสมุดบัญชี
+        setPinSheet(false);
+        setPin('');
+        loadInfo('refresh');
+        const targetId = Number(result.data?.payment_method_id) || selectedAccount.id;
+        const reason =
+          typeof result.data?.rejection_reason === 'string' && result.data.rejection_reason ? `\nเหตุผล: ${result.data.rejection_reason}` : '';
+        Alert.alert('บัญชียังไม่ผ่านการยืนยัน', `${result.message}${reason}`, [
+          { text: 'ไว้ก่อน', style: 'cancel' },
+          { text: 'ส่งรูปหน้าสมุดบัญชี', onPress: () => sendProof(targetId) },
+        ]);
+        return;
+      }
       case 'PIN_NOT_SET':
       case 'PAYMENT_METHOD_REQUIRED':
       case 'WALLET_LOCKED':
@@ -670,8 +705,38 @@ export default function WalletWithdrawScreen() {
     if (result.code === 'WALLET_LOCKED' || result.code === 'NOT_FOUND' || result.code === 'PIN_NOT_SET') loadInfo('refresh');
   };
 
+  /** เลือกรูปหน้าสมุดบัญชี → ส่งให้แอดมินยืนยัน (ตัวเลือกรูปของระบบ ไม่ต้องขอสิทธิ์อ่านรูปทั้งเครื่อง) */
+  const sendProof = async (id: number) => {
+    if (proofUploadingId !== null) return;
+    let uri: string;
+    try {
+      const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
+      if (picked.canceled || !picked.assets?.[0]?.uri) return;
+      uri = picked.assets[0].uri;
+    } catch {
+      Alert.alert('เปิดรูปไม่ได้', 'ลองใหม่อีกครั้งนะ');
+      return;
+    }
+    if (!mountedRef.current) return;
+    setProofUploadingId(id);
+    const result = await uploadPayoutAccountProof(id, uri);
+    if (!mountedRef.current) return;
+    setProofUploadingId(null);
+    resultHaptic(result.success ? 'success' : 'error');
+    if (result.success) {
+      Alert.alert('ส่งรูปแล้ว', 'แอดมินจะตรวจหน้าสมุดบัญชี ยืนยันแล้วจึงถอนเข้าบัญชีนี้ได้');
+      loadInfo('refresh');
+    } else {
+      Alert.alert('ส่งรูปไม่สำเร็จ', result.message);
+      if (result.code === 'ALREADY_VERIFIED' || result.code === 'NOT_FOUND') loadInfo('refresh');
+    }
+  };
+
   const manageAccount = (m: PayoutAccount) => {
     const buttons: Array<{ text: string; style?: 'cancel' | 'destructive'; onPress?: () => void }> = [];
+    if (accountVerifyState(m, requireVerifiedBank)) {
+      buttons.push({ text: 'ส่งรูปหน้าสมุดบัญชี', onPress: () => sendProof(m.id) });
+    }
     if (!m.is_default) {
       buttons.push({
         text: 'ตั้งเป็นบัญชีหลัก',
@@ -757,9 +822,15 @@ export default function WalletWithdrawScreen() {
     if (info.payment_methods.length === 0 || showAddAccount) {
       return (
         <AddAccountCard
-          onDone={() => {
+          onDone={(created) => {
             setShowAddAccount(false);
             loadInfo('refresh');
+            if (created && requireVerifiedBank && !created.is_verified) {
+              Alert.alert('ยืนยันบัญชีก่อนถอนเงิน', 'ส่งรูปหน้าสมุดบัญชีที่เห็นชื่อและเลขบัญชีชัดเจน ให้แอดมินยืนยันก่อนถอนเข้าบัญชีนี้', [
+                { text: 'ไว้ก่อน', style: 'cancel' },
+                { text: 'ส่งรูปเลย', onPress: () => sendProof(created.id) },
+              ]);
+            }
           }}
           onCancel={info.payment_methods.length > 0 ? () => setShowAddAccount(false) : undefined}
         />
@@ -836,6 +907,10 @@ export default function WalletWithdrawScreen() {
                       {m.account_name} · {m.account_number_masked}
                     </Text>
                   </View>
+                  {(() => {
+                    const v = accountVerifyState(m, requireVerifiedBank);
+                    return v ? <Pill label={proofUploadingId === m.id ? 'กำลังส่งรูป…' : v.label} tone={v.tone} /> : null;
+                  })()}
                   {m.is_default && <Pill label="หลัก" tone="gold" />}
                   <Radio checked={selected} />
                 </Pressable>
@@ -852,6 +927,26 @@ export default function WalletWithdrawScreen() {
             );
           })}
         </Card3D>
+        {selectedAccount && selectedVerify && (
+          <Card3D padding={spacing.lg} style={styles.sectionHeader}>
+            <Text style={[typography.body, { color: colors.text }]}>
+              {selectedVerify.tone === 'info'
+                ? 'ส่งรูปหน้าสมุดบัญชีแล้ว รอแอดมินตรวจ ยืนยันแล้วจึงถอนเข้าบัญชีนี้ได้'
+                : selectedVerify.tone === 'danger'
+                  ? `รูปหน้าสมุดบัญชีไม่ผ่าน${selectedAccount.rejection_reason ? ` (${selectedAccount.rejection_reason})` : ''} ส่งรูปใหม่เพื่อถอนเข้าบัญชีนี้`
+                  : 'บัญชีนี้ยังไม่ยืนยัน ส่งรูปหน้าสมุดบัญชีให้แอดมินตรวจก่อนถอนเงิน'}
+            </Text>
+            <Button3D
+              title={selectedVerify.tone === 'info' ? 'ส่งรูปใหม่' : 'ส่งรูปหน้าสมุดบัญชี'}
+              icon="image"
+              variant={selectedVerify.tone === 'info' ? 'ghost' : 'primary'}
+              size="sm"
+              loading={proofUploadingId === selectedAccount.id}
+              onPress={() => sendProof(selectedAccount.id)}
+              style={styles.sectionHeader}
+            />
+          </Card3D>
+        )}
 
         {/* จำนวนเงิน */}
         <SectionHeader title="จำนวนเงิน" style={styles.sectionHeader} />
