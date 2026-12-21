@@ -33,6 +33,9 @@ class OrderChatException extends RuntimeException
 
     public const CALL_BLOCKED = 'CALL_BLOCKED';
 
+    /** ออเดอร์จบแล้ว (ส่งถึง/ยกเลิก) — โทรได้เฉพาะตอนออเดอร์เปิดอยู่ */
+    public const CALL_ORDER_CLOSED = 'CALL_ORDER_CLOSED';
+
     public const CALL_NOT_FOUND = 'CALL_NOT_FOUND';
 
     public const CALL_INVALID_STATE = 'CALL_INVALID_STATE';

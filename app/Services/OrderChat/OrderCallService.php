@@ -65,8 +65,9 @@ class OrderCallService
         if (! $this->settings->callsEnabled()) {
             throw OrderChatException::make(OrderChatException::CALLS_DISABLED, 'ระบบโทรผ่านแอปปิดอยู่ชั่วคราว ส่งข้อความแทนได้นะ', 503);
         }
-        if (! $context->writable()) {
-            throw OrderChatException::make(OrderChatException::READ_ONLY, 'ออเดอร์นี้จบแล้ว โทรผ่านระบบไม่ได้', 409);
+        // โทรได้เฉพาะตอนออเดอร์ยังเปิดอยู่ (แชทยังพิมพ์ต่อได้อีกระยะหลังจบ แต่โทรไม่ได้แล้ว)
+        if (! $context->callable()) {
+            throw OrderChatException::make(OrderChatException::CALL_ORDER_CLOSED, 'ออเดอร์นี้จบแล้ว โทรผ่านระบบไม่ได้ ส่งข้อความในแชทแทนได้นะ', 409);
         }
         if ($calleeUserId === $callerId || ! $context->isParticipant($calleeUserId)) {
             throw OrderChatException::make(OrderChatException::INVALID_CALLEE, 'เลือกคนที่จะโทรหาไม่ถูกต้อง', 422);

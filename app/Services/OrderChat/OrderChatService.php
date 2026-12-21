@@ -136,8 +136,16 @@ class OrderChatService
             'available' => true,
             'unread' => $context->conversation ? $this->unreadCount($context->conversation, (int) $user->id) : 0,
             'writable' => $context->writable(),
-            'calls_enabled' => $this->settings->callsEnabled() && $context->writable(),
+            'calls_enabled' => $this->callsOpen($context),
         ];
+    }
+
+    /**
+     * ห้องนี้โทรผ่านระบบได้ตอนนี้ไหม — สวิตช์แอดมินเปิด + ออเดอร์ยังไม่จบ (โทรนอกออเดอร์ไม่ได้)
+     */
+    public function callsOpen(OrderChatContext $context): bool
+    {
+        return $this->settings->callsEnabled() && $context->callable();
     }
 
     // =====================================================
@@ -186,7 +194,7 @@ class OrderChatService
             'participants' => $participants,
             'writable' => $context->writable(),
             'closes_at' => $context->closesAt()?->toIso8601String(),
-            'calls_enabled' => $this->settings->callsEnabled() && $context->writable(),
+            'calls_enabled' => $this->callsOpen($context),
             'max_call_minutes' => $this->settings->maxCallMinutes(),
             'quick_replies' => self::QUICK_REPLIES[$role] ?? [],
             'limits' => [
@@ -249,7 +257,7 @@ class OrderChatService
             'unread' => $this->unreadCount($context->conversation, $viewerId),
             'writable' => $context->writable(),
             'closes_at' => $context->closesAt()?->toIso8601String(),
-            'calls_enabled' => $this->settings->callsEnabled() && $context->writable(),
+            'calls_enabled' => $this->callsOpen($context),
         ];
     }
 
@@ -269,7 +277,7 @@ class OrderChatService
             $call ? $call->id.':'.$call->status.':'.$call->updated_at?->timestamp : '-',
             implode(',', array_keys($context->participants)),
             $context->writable() ? 'w' : 'r',
-            $this->settings->callsEnabled() ? 'c' : 'n',
+            $this->callsOpen($context) ? 'c' : 'n',
         ]));
     }
 
