@@ -276,7 +276,22 @@ class WithdrawalService
                 'info',
                 ['request_id' => $request->id, 'admin_id' => $admin?->id]
             );
+
+            // 🏦 (2026-12-21) โอนผ่าน SCB API อัตโนมัติ (ถ้าเปิดไว้ + ยอดไม่เกินเพดาน) — ยิงหลัง commit เท่านั้น
+            //    รวมคำขอที่ระบบอนุมัติเอง (ยอดต่ำกว่าเกณฑ์ต้องอนุมัติ) ซึ่งเรียกจากใน transaction ของการยื่นคำขอ
+            app(\App\Services\Payout\WithdrawalPayoutService::class)->queueAfterApproval($request);
         });
+    }
+
+    /**
+     * 🏦 (2026-12-21) คำขอที่กำลังโอนผ่าน SCB หรือโอนสำเร็จแล้ว ห้ามตีกลับ/ปิดด้วยสลิป — กันจ่ายซ้ำหรือคืนเงินทั้งที่เงินออกไปแล้ว
+     * เรียกหลัง lockForUpdate แถวคำขอ (ฝั่งสั่งโอนก็ lock แถวเดียวกันก่อนสร้างรายการโอน)
+     */
+    protected function assertNoActiveBankPayout(WithdrawalRequest $locked): void
+    {
+        if (\App\Models\WithdrawalPayout::blocksWithdrawal((int) $locked->id)) {
+            throw new Exception('คำขอนี้กำลังโอนผ่าน SCB หรือโอนสำเร็จแล้ว — รอผลจากธนาคารก่อน (ถ้าธนาคารแจ้งว่าไม่สำเร็จ ระบบจะปลดให้เอง)');
+        }
     }
 
     /**
@@ -297,6 +312,7 @@ class WithdrawalService
             if (! $locked || (! $locked->isPending() && ! $locked->isProcessing() && ! $locked->isApproved())) {
                 throw new Exception('คำขอถอนเงินนี้ไม่สามารถปฏิเสธได้');
             }
+            $this->assertNoActiveBankPayout($locked);
             $wasApproved = $locked->isApproved();
             $request->setRawAttributes($locked->getAttributes(), true);
 
@@ -356,6 +372,7 @@ class WithdrawalService
             if (! $locked || ! $locked->isApproved()) {
                 throw new Exception('คำขอถอนเงินนี้ยังไม่ได้รับการอนุมัติ หรือถูกดำเนินการไปแล้ว');
             }
+            $this->assertNoActiveBankPayout($locked);
             $request->setRawAttributes($locked->getAttributes(), true);
 
             // 🛡️ แยกหน้าที่: แอดมินห้ามยืนยันโอนคำขอถอนเงินของตัวเอง
@@ -455,6 +472,10 @@ class WithdrawalService
             $details['account_number'] = $method->account_number;
             if ($method->bank_name) {
                 $details['bank_name'] = $method->bank_name;
+            }
+            // 🏦 (2026-12-21) รหัสธนาคาร (ถ้ามี) — ใช้ตอนโอนผ่าน API ธนาคาร
+            if ($method->bank_code) {
+                $details['bank_code'] = $method->bank_code;
             }
         } elseif ($method->isPayPal()) {
             $details['paypal_email'] = $method->paypal_email;

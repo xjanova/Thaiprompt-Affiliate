@@ -392,6 +392,25 @@ Route::prefix('withdrawals')->name('withdrawals.')->group(function () {
     Route::post('/{withdrawal}/reject', [WithdrawalController::class, 'reject'])->name('reject');
     Route::post('/{withdrawal}/complete', [WithdrawalController::class, 'complete'])->name('complete');
     Route::post('/batch-approve', [WithdrawalController::class, 'batchApprove'])->name('batch-approve');
+    // 🏦 (2026-12-21) โอนผ่าน SCB API
+    Route::post('/{withdrawal}/bank-payout', [WithdrawalController::class, 'bankPayout'])
+        ->whereNumber('withdrawal')
+        ->middleware('throttle:20,1')
+        ->name('bank-payout');
+    Route::post('/{withdrawal}/bank-payout/{payout}/reconcile', [WithdrawalController::class, 'bankPayoutReconcile'])
+        ->whereNumber(['withdrawal', 'payout'])
+        ->middleware('throttle:30,1')
+        ->name('bank-payout.reconcile');
+    Route::post('/{withdrawal}/bank-payout/{payout}/resolve', [WithdrawalController::class, 'bankPayoutResolve'])
+        ->whereNumber(['withdrawal', 'payout'])
+        ->name('bank-payout.resolve');
+});
+
+// 🏦 (2026-12-21) ตั้งค่าโอนเงินถอนผ่าน SCB API (สิทธิ์ manage_payment_gateways)
+Route::prefix('bank-payout')->name('bank-payout.')->controller(\App\Http\Controllers\Admin\BankPayoutSettingsController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::post('/', 'update')->name('update');
+    Route::post('/test', 'test')->middleware('throttle:10,1')->name('test');
 });
 
 // 🧾 สลิปเติมเงินรอตรวจ (2026-12-21) — บิลโอนธนาคาร + แนบสลิป ที่ SlipOK ตัดสินเองไม่ได้

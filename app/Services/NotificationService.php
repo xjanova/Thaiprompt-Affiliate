@@ -383,6 +383,30 @@ class NotificationService
     }
 
     /**
+     * 🏦 (2026-12-21) แจ้งแอดมินว่าการโอนเงินถอนผ่าน SCB API มีปัญหา (ล้ม / รอผลนาน / สถานะไม่ตรง)
+     * แจ้งในกล่องแจ้งเตือนเท่านั้น ไม่ส่ง LINE (โควต้า push)
+     */
+    public function notifyAdminPayoutProblem($withdrawalRequest, string $message): void
+    {
+        foreach ($this->adminRecipients(['approve_withdrawals']) as $admin) {
+            $this->create(
+                $admin,
+                'withdrawal',
+                'โอนเงินถอนผ่าน SCB ต้องตรวจ',
+                'คำขอ '.$withdrawalRequest->request_id.' — '.$message,
+                ['withdrawal_request_id' => $withdrawalRequest->id],
+                route('admin.withdrawals.show', $withdrawalRequest->id),
+                'เปิดคำขอ',
+                'high',
+                true,
+                true,
+                '🏦',
+                'orange'
+            );
+        }
+    }
+
+    /**
      * 💳 (F12) แจ้งแอดมินในระบบว่าบิลดูดวงที่จ่ายด้วยบัตรถูกคืนเงินบางส่วน/ถูกโต้แย้ง — ต้องตรวจเอง
      *
      * ระบบไม่ยกเลิกบิลอัตโนมัติในเคสนี้ (คืนเต็มจำนวนเท่านั้นที่ void อัตโนมัติ) · แจ้งในกล่องแจ้งเตือนเท่านั้น ไม่ส่ง LINE

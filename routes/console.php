@@ -59,6 +59,18 @@ Schedule::command('lazada-hub:auto-import --limit=5')
     ->runInBackground();
 
 // ════════════════════════════════════════════════════════════════
+// 🏦 (2026-12-21) โอนเงินถอนผ่าน SCB API — ถามสถานะรายการที่ยังไม่ได้ผล
+// ════════════════════════════════════════════════════════════════
+// confirm แล้วธนาคารตอบไม่ชัด → ห้ามยิงซ้ำ ให้ inquiry ตัดสิน (SCB: สถานะสุดท้ายภายใน 45 นาที)
+// ไม่มีรายการค้าง = query เดียวแล้วจบ ไม่เรียกธนาคาร
+Schedule::command('payouts:reconcile')
+    ->everyFiveMinutes()
+    ->withoutOverlapping(10)
+    ->onOneServer()
+    ->name('withdrawal-payouts-reconcile')
+    ->runInBackground();
+
+// ════════════════════════════════════════════════════════════════
 // ⚡ (2026-09-09) Flash Deals — กวาดของที่ Lazada จัดโปรจริงขึ้นหน้าแรก
 // ════════════════════════════════════════════════════════════════
 // เดิมแถบ Flash Deals หน้าแรกคัดจาก compare_at_price > price OR is_featured
