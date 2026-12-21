@@ -260,7 +260,11 @@ class JuntraServerCapacityTest extends TestCase
                 $route->gatherMiddleware(),
                 fn ($m) => is_string($m) && str_starts_with($m, 'throttle:'),
             ));
-            $this->assertContains('throttle:'.JuntraServerRateLimits::SERVER, $throttles, $route->getName());
+            // ทางลัดดูผัง (web-links/redeem) ตั้งใจแยกถัง jwlink ไม่อยู่ใต้ jwsrv — คำขอจากหน้าสาธารณะต้องไม่กินโควตาแชท/สลิป
+            $expected = $route->getName() === 'api.juntra.server.web-links.redeem'
+                ? JuntraServerRateLimits::LINK
+                : JuntraServerRateLimits::SERVER;
+            $this->assertContains('throttle:'.$expected, $throttles, $route->getName());
 
             foreach ($throttles as $t) {
                 $this->assertNotNull(RateLimiter::limiter(substr($t, 9)), $route->getName()." uses {$t}");
