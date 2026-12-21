@@ -39,6 +39,11 @@ class BankTransferProvider implements PaymentProviderInterface
             throw new Exception('Invalid payment amount');
         }
 
+        // 🏦 (2026-12-21) ยังไม่ได้ตั้งบัญชีรับโอนของบริษัท → ห้ามสร้างบิลให้ลูกค้าโอน (เดิมโชว์ "ไม่ได้ระบุเลขบัญชี")
+        if (! app(CompanyBankAccount::class)->isConfigured()) {
+            throw new Exception('ช่องทางโอนผ่านธนาคารยังไม่พร้อมให้บริการ — กรุณาใช้พร้อมเพย์');
+        }
+
         // ตรวจสอบ limits ถ้ามี gateway config
         if ($this->gateway) {
             $limits = $this->gateway->limits ?? [];
@@ -62,12 +67,17 @@ class BankTransferProvider implements PaymentProviderInterface
      */
     public function process(PaymentTransaction $transaction, array $data): array
     {
-        // ดึงข้อมูลบัญชีธนาคารจาก credentials
-        $bankName = $this->gateway?->getCredential('bank_name') ?? config('payment.bank_transfer.bank_name', 'ไม่ได้ระบุธนาคาร');
-        $bankCode = $this->gateway?->getCredential('bank_code') ?? '';
-        $accountNumber = $this->gateway?->getCredential('account_number') ?? 'ไม่ได้ระบุเลขบัญชี';
-        $accountName = $this->gateway?->getCredential('account_name') ?? config('app.name');
-        $branch = $this->gateway?->getCredential('branch') ?? '';
+        // 🏦 (2026-12-21) บัญชีรับโอนมาจากที่เดียวกับหน้าเว็บ (CompanyBankAccount)
+        //    เดิมอ่าน credentials ของเกตเวย์อย่างเดียว + ใส่ "ไม่ได้ระบุเลขบัญชี" ให้ลูกค้าเห็นเมื่อยังไม่ตั้งค่า
+        $account = app(CompanyBankAccount::class)->resolve();
+        if (! $account) {
+            throw new Exception('ช่องทางโอนผ่านธนาคารยังไม่พร้อมให้บริการ — กรุณาใช้พร้อมเพย์');
+        }
+        $bankName = $account['bank_name'];
+        $bankCode = $account['bank_code'] ?? '';
+        $accountNumber = $account['account_number'];
+        $accountName = $account['account_name'];
+        $branch = $account['branch'] ?? '';
 
         // สร้าง reference number
         $refNo = 'BT-'.strtoupper(substr($transaction->transaction_id, -8));
@@ -140,16 +150,17 @@ class BankTransferProvider implements PaymentProviderInterface
      */
     public function getBankAccountInfo(): array
     {
-        if (! $this->gateway) {
+        $account = app(CompanyBankAccount::class)->resolve();
+        if (! $account) {
             return [];
         }
 
         return [
-            'bank_name' => $this->gateway->getCredential('bank_name'),
-            'bank_code' => $this->gateway->getCredential('bank_code'),
-            'account_number' => $this->gateway->getCredential('account_number'),
-            'account_name' => $this->gateway->getCredential('account_name'),
-            'branch' => $this->gateway->getCredential('branch'),
+            'bank_name' => $account['bank_name'],
+            'bank_code' => $account['bank_code'],
+            'account_number' => $account['account_number'],
+            'account_name' => $account['account_name'],
+            'branch' => $account['branch'],
         ];
     }
 }

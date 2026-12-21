@@ -151,6 +151,8 @@ Route::prefix('wallet')->name('wallet.')->middleware('require.line.uid:soft')->g
     Route::get('/deposit', [WalletController::class, 'deposit'])->name('deposit');
     Route::post('/deposit/promptpay', [WalletController::class, 'depositPromptPay'])->name('deposit.promptpay');
     Route::post('/deposit/bank-transfer', [WalletController::class, 'depositBankTransfer'])->name('deposit.bank-transfer');
+    // QR พร้อมเพย์ของบัญชีรับโอนบริษัท ตามยอดที่ลูกค้าพิมพ์ (หน้าฝากเงินแบบโอนธนาคาร)
+    Route::get('/deposit/bank-qr', [WalletController::class, 'depositBankQr'])->middleware('throttle:30,1')->name('deposit.bank-qr');
     Route::post('/deposit/stripe', [WalletController::class, 'depositStripe'])->name('deposit.stripe');
     Route::post('/deposit/paypal', [WalletController::class, 'depositPayPal'])->name('deposit.paypal');
     Route::get('/deposit/verify/{reference}', [WalletController::class, 'verifyDeposit'])->name('deposit.verify');

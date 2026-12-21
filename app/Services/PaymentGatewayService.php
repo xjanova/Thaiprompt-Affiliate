@@ -3,10 +3,12 @@
 namespace App\Services;
 
 use App\Events\NewTransactionCreated;
+use App\Jobs\VerifyWalletTopupSlipJob;
 use App\Models\PaymentTransaction;
 use App\Models\User;
 use App\Models\VendorStore;
 use App\Models\WalletSetting;
+use App\Services\Payment\CompanyBankAccount;
 use App\Services\Payment\PaymentService;
 use App\Services\Payment\PromptPayProvider;
 use Exception;
@@ -65,9 +67,12 @@ class PaymentGatewayService
      */
     public function verifyPromptPayPayment(string $reference): bool
     {
-        // In production, integrate with PromptPay API to verify payment
-        // For now, return true for demonstration
-        return true;
+        // 🐛 (2026-12-21) เดิม return true เสมอ → หน้า /wallet/deposit/verify/{ref} บอก "ชำระเงินสำเร็จ" ทุกเลขที่ใส่มา
+        //    ตอนนี้ตอบตามสถานะจริงของบิลเติมเงิน (completed เท่านั้น)
+        return PaymentTransaction::where('transaction_id', $reference)
+            ->where('type', 'wallet_topup')
+            ->where('status', 'completed')
+            ->exists();
     }
 
     /**
@@ -198,9 +203,12 @@ class PaymentGatewayService
      */
     public function processBankTransfer(User $user, float $amount, $slipFile, array $metadata = []): array
     {
-        if (! WalletSetting::isPaymentMethodEnabled('bank_transfer')) {
+        // 🏦 (2026-12-21) ต้องเปิดสวิตช์ + ตั้งบัญชีรับโอนของบริษัทแล้ว (ไม่มีบัญชี = ลูกค้าไม่รู้ว่าต้องโอนไปไหน)
+        $company = app(CompanyBankAccount::class);
+        if (! $company->bankTransferAvailable()) {
             throw new Exception('ช่องทางโอนผ่านธนาคารยังไม่เปิดให้บริการ — กรุณาใช้พร้อมเพย์');
         }
+        $receiving = $company->resolve();
 
         // Validate amount
         $errors = WalletSetting::validateDepositAmount($amount);
@@ -252,6 +260,13 @@ class PaymentGatewayService
                     'note' => isset($metadata['note']) ? mb_substr((string) $metadata['note'], 0, 500) : null,
                     'ip_address' => $metadata['ip_address'] ?? null,
                     'requires_admin_review' => true,
+                    // บัญชีที่โชว์ให้ลูกค้าโอนตอนส่งคำขอ (ไว้ตรวจย้อนหลัง — เลขบัญชีเก็บแค่ 4 หลักท้าย)
+                    'receiving_account' => [
+                        'source' => $receiving['source'] ?? null,
+                        'id' => $receiving['id'] ?? null,
+                        'bank_name' => $receiving['bank_name'] ?? null,
+                        'account_last4' => substr(preg_replace('/\D/', '', (string) ($receiving['account_number'] ?? '')), -4),
+                    ],
                 ],
             ]);
         } catch (Exception $e) {
@@ -273,6 +288,16 @@ class PaymentGatewayService
             NewTransactionCreated::dispatch($transaction);
         } catch (\Throwable $e) {
             Log::warning('Bank transfer deposit: FCM dispatch failed', [
+                'transaction_id' => $transaction->transaction_id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
+        // 🧾 (2026-12-21) ตรวจสลิปด้วย SlipOK หลังตอบหน้าเว็บ — ผ่านครบ = เงินเข้าเอง · ไม่ผ่าน/ตรวจไม่ได้ = รอแอดมิน
+        try {
+            VerifyWalletTopupSlipJob::dispatchAfterResponse($transaction->id);
+        } catch (\Throwable $e) {
+            Log::warning('Bank transfer deposit: นัดตรวจสลิปไม่สำเร็จ', [
                 'transaction_id' => $transaction->transaction_id,
                 'error' => $e->getMessage(),
             ]);
@@ -350,19 +375,23 @@ class PaymentGatewayService
      */
     public function getAvailablePaymentMethods(): array
     {
+        // 🏦 (2026-12-21) พร้อมเพย์/โอนธนาคาร อ่านสวิตช์ผ่าน CompanyBankAccount — ชุดเดียวกับที่ POST ใช้ตรวจ
+        //    โอนธนาคารต้องตั้งบัญชีรับโอนของบริษัทแล้วด้วย (ไม่มีบัญชี = ไม่โชว์ช่องทางนี้)
+        $company = app(CompanyBankAccount::class);
+
         return [
             'promptpay' => [
-                'enabled' => WalletSetting::isPaymentMethodEnabled('promptpay'),
+                'enabled' => $company->topupMethodEnabled('promptpay'),
                 'name' => 'พร้อมเพย์',
                 'icon' => '💳',
                 'description' => 'ชำระเงินผ่าน QR Code พร้อมเพย์',
             ],
             'bank_transfer' => [
                 // 🐛 (2026-11-09) เดิม hardcode true → ฟอร์มโอนธนาคารโชว์แม้แอดมินไม่ได้เปิด
-                'enabled' => WalletSetting::isPaymentMethodEnabled('bank_transfer'),
+                'enabled' => $company->bankTransferAvailable(),
                 'name' => 'โอนผ่านธนาคาร',
                 'icon' => '🏦',
-                'description' => 'โอนเงินผ่านธนาคารและอัพโหลดสลิป',
+                'description' => 'โอนเข้าบัญชีบริษัทแล้วแนบสลิป ระบบตรวจสลิปอัตโนมัติ',
             ],
             'stripe' => [
                 'enabled' => WalletSetting::isPaymentMethodEnabled('stripe'),

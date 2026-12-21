@@ -394,6 +394,16 @@ Route::prefix('withdrawals')->name('withdrawals.')->group(function () {
     Route::post('/batch-approve', [WithdrawalController::class, 'batchApprove'])->name('batch-approve');
 });
 
+// 🧾 สลิปเติมเงินรอตรวจ (2026-12-21) — บิลโอนธนาคาร + แนบสลิป ที่ SlipOK ตัดสินเองไม่ได้
+Route::prefix('wallet-topup-slips')->name('wallet-topup-slips.')->controller(\App\Http\Controllers\Admin\WalletTopupSlipController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/{id}/slip', 'slip')->whereNumber('id')->name('slip');
+    Route::post('/{id}/approve', 'approve')->whereNumber('id')->name('approve');
+    Route::post('/{id}/reject', 'reject')->whereNumber('id')->name('reject');
+    Route::post('/{id}/recheck', 'recheck')->whereNumber('id')->middleware('throttle:20,1')->name('recheck');
+    Route::post('/{id}/resolve-overpay', 'resolveOverpay')->whereNumber('id')->name('resolve-overpay');
+});
+
 // Wallet Settings Management
 Route::prefix('wallet-settings')->name('wallet-settings.')->group(function () {
     Route::get('/', [WalletSettingsController::class, 'index'])->name('index');

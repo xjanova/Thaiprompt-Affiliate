@@ -452,6 +452,23 @@ class PromptPayProvider implements PaymentProviderInterface
     }
 
     /**
+     * สร้าง QR พร้อมเพย์ของบัญชีที่ระบุ (ไม่ใช้บัญชีที่ provider เลือกเอง)
+     *
+     * ใช้กับบัญชีรับโอนของบริษัท (CompanyBankAccount) — หน้าฝากเงินแบบโอนธนาคารต้องโชว์ QR
+     * ของบัญชีเดียวกับที่โชว์เลขบัญชี ไม่งั้นลูกค้าสแกนแล้วเงินไปเข้าอีกบัญชี
+     *
+     * @return string data URI ของ QR หรือ '' ถ้าไม่มี ID
+     */
+    public function generateQrDataUriFor(string $promptPayId, string $type, float $amount): string
+    {
+        if (trim($promptPayId) === '' || $amount <= 0) {
+            return '';
+        }
+
+        return $this->renderQrCodeToDataUri($this->buildPromptPayPayload($promptPayId, $type, $amount));
+    }
+
+    /**
      * Mask PromptPay ID for display
      *
      * เบอร์โทร: 081***5678

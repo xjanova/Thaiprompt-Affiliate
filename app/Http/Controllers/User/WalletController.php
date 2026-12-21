@@ -11,6 +11,7 @@ use App\Models\WalletDebt;
 use App\Models\WalletSetting;
 use App\Services\CashbackService;
 use App\Services\DebtCollectionService;
+use App\Services\Payment\CompanyBankAccount;
 use App\Services\Payment\PaymentService;
 use App\Services\PaymentGatewayService;
 use App\Services\WalletService;
@@ -257,10 +258,11 @@ class WalletController extends Controller
 
         // ดึง payment gateways ที่พร้อมใช้งาน
         $paymentGateways = $this->topupGateways();
+        $allowedTopupCodes = $this->allowedTopupCodes();
 
         $wallet = $this->walletService->getOrCreateWallet($user);
 
-        return view('user.wallet.topup-payment', compact('transaction', 'paymentGateways', 'wallet'));
+        return view('user.wallet.topup-payment', compact('transaction', 'paymentGateways', 'wallet', 'allowedTopupCodes'));
     }
 
     /**
@@ -272,7 +274,8 @@ class WalletController extends Controller
     {
         // 🔒 (2026-10-29) เดิมรับ payment_method เป็นข้อความอะไรก็ได้ → ยิงช่องทางที่แอดมินปิดไว้ได้
         //    ตอนนี้รับเฉพาะเกตเวย์ที่เปิดอยู่ (หรือช่องทางสำรองที่หน้าเว็บแสดงเมื่อยังไม่ตั้งเกตเวย์)
-        $allowedMethods = PaymentGateway::topupMethodCodes();
+        // 🏦 (2026-12-21) + สวิตช์กระเป๋า promptpay_enabled / bank_transfer_enabled (เดิมหน้านี้ไม่อ่าน)
+        $allowedMethods = $this->allowedTopupCodes();
         $request->validate([
             'payment_method' => ['required', 'string', \Illuminate\Validation\Rule::in($allowedMethods)],
         ], [
@@ -369,7 +372,22 @@ class WalletController extends Controller
             ->where('type', 'wallet_topup')
             ->firstOrFail();
 
-        return view('user.wallet.topup-status', compact('transaction'));
+        // 🏦 (2026-12-21) บิลโอนธนาคาร (จับคู่ด้วย SMS) ที่ยังรอจ่าย → โชว์บัญชีบริษัท + QR ยอดตรงทุกสตางค์
+        $companyAccount = null;
+        $companyQr = '';
+        if ($transaction->payment_method === 'bank_transfer'
+            && in_array($transaction->status, ['pending', 'processing'], true)
+            && ! $transaction->isExpired()) {
+            $company = app(CompanyBankAccount::class);
+            $companyAccount = $company->resolve();
+            $companyQr = $companyAccount ? $company->promptPayQr((float) $transaction->amount) : '';
+        }
+
+        // 🧾 บิลแนบสลิป: ผลตรวจ SlipOK ในภาษาที่ลูกค้าเข้าใจ (ไม่โชว์เหตุผลภายใน)
+        $slipCheck = data_get($transaction->metadata, 'slip_check');
+        $slipMessage = \App\Services\Wallet\WalletSlipAutoApprover::customerMessage(is_array($slipCheck) ? $slipCheck : null);
+
+        return view('user.wallet.topup-status', compact('transaction', 'companyAccount', 'companyQr', 'slipCheck', 'slipMessage'));
     }
 
     /**
@@ -401,6 +419,8 @@ class WalletController extends Controller
                 'is_expired' => $transaction->isExpired(),
                 'amount' => $transaction->amount,
                 'paid_at' => $transaction->paid_at?->toIso8601String(),
+                // 🧾 (2026-12-21) บิลแนบสลิป: ตรวจ SlipOK เสร็จหรือยัง (หน้าสถานะรีโหลดเมื่อมีผล)
+                'slip_check' => data_get($transaction->metadata, 'slip_check.decision'),
             ],
         ]);
     }
@@ -414,7 +434,42 @@ class WalletController extends Controller
         $wallet = $this->walletService->getOrCreateWallet($user);
         $availableGateways = $this->paymentGatewayService->getAvailablePaymentMethods();
 
-        return view('user.wallet.deposit', compact('wallet', 'availableGateways'));
+        // 🏦 (2026-12-21) บัญชีรับโอนของบริษัท — โชว์เฉพาะตอนเปิดช่องทางโอนธนาคารได้จริง (ไม่มีบัญชี = ไม่มีฟอร์ม)
+        $company = app(CompanyBankAccount::class);
+        $companyAccount = ! empty($availableGateways['bank_transfer']['enabled']) ? $company->resolve() : null;
+
+        // แอดมินเปิดสวิตช์โอนธนาคารแต่ยังไม่ตั้งบัญชีรับโอน → เตือนเฉพาะแอดมิน (ลูกค้าแค่ไม่เห็นช่องทางนี้)
+        $bankAccountMissing = (bool) WalletSetting::get('bank_transfer_enabled', false)
+            && ! $company->isConfigured()
+            && $user->hasRole(['admin', 'super_admin']);
+
+        return view('user.wallet.deposit', compact('wallet', 'availableGateways', 'companyAccount', 'bankAccountMissing'));
+    }
+
+    /**
+     * QR พร้อมเพย์ของบัญชีรับโอนบริษัท ฝังยอดเงิน (หน้าฝากเงินแบบโอนธนาคาร เรียกตอนลูกค้าพิมพ์ยอด)
+     *
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function depositBankQr(Request $request)
+    {
+        $request->validate(['amount' => 'required|numeric|min:1|max:1000000']);
+
+        $company = app(CompanyBankAccount::class);
+        if (! $company->bankTransferAvailable()) {
+            return response()->json(['success' => false, 'message' => 'ช่องทางโอนผ่านธนาคารยังไม่เปิดให้บริการ'], 404);
+        }
+
+        $qr = $company->promptPayQr((float) $request->amount);
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                // รับเฉพาะรูปที่สร้างในเครื่อง (data URI) — ไม่ส่ง payload ไปให้บริการภายนอกสร้างรูป
+                'qr' => str_starts_with($qr, 'data:image/') ? $qr : null,
+                'amount' => round((float) $request->amount, 2),
+            ],
+        ]);
     }
 
     /**
@@ -744,6 +799,13 @@ class WalletController extends Controller
             'amount.max' => 'จำนวนเงินสูงสุด 1,000,000 บาท',
         ]);
 
+        // 🏦 (2026-12-21) เดิมไม่อ่านสวิตช์ promptpay_enabled — แอดมินปิดแล้วยังยิง POST ตรงได้
+        if (! app(CompanyBankAccount::class)->topupMethodEnabled('promptpay')) {
+            return redirect()->back()
+                ->with('error', 'ช่องทางพร้อมเพย์ปิดให้บริการชั่วคราว')
+                ->withInput();
+        }
+
         try {
             $user = auth()->user();
             $amount = (float) $request->amount;
@@ -853,8 +915,9 @@ class WalletController extends Controller
             );
 
             // รหัสอ้างอิง = เลขบิลจริงใน payment_transactions (แอดมินค้นเจอในแอป SMS Checker)
-            return redirect()->route('user.wallet.index')
-                ->with('success', 'ส่งคำขอฝากเงินเรียบร้อย รหัสอ้างอิง: '.$result['reference'].' กรุณารอแอดมินตรวจสลิป 1-24 ชั่วโมง');
+            // 🧾 (2026-12-21) ไปหน้าสถานะ — ระบบตรวจสลิปด้วย SlipOK หลังตอบหน้านี้ หน้าสถานะเช็คผลให้เอง
+            return redirect()->route('user.wallet.topup.status', $result['reference'])
+                ->with('success', 'ส่งคำขอฝากเงินเรียบร้อย รหัสอ้างอิง: '.$result['reference'].' ระบบกำลังตรวจสลิปอัตโนมัติ');
         } catch (Exception $e) {
             // service โยนเฉพาะข้อความไทยที่แสดงลูกค้าได้ (ไม่มี error ดิบของระบบ)
             return redirect()->back()->with('error', $e->getMessage())->withInput();
@@ -916,23 +979,30 @@ class WalletController extends Controller
      */
     public function verifyDeposit($reference)
     {
-        try {
-            // For PromptPay verification
-            $verified = $this->paymentGatewayService->verifyPromptPayPayment($reference);
+        // 🐛 (2026-12-21) เดิมเรียก verifyPromptPayPayment() ที่ return true เสมอ → ตอบ "ชำระเงินสำเร็จ" ทุกเลขอ้างอิง
+        //    ตอนนี้อ่านสถานะจริงของบิลเติมเงิน "ของผู้ใช้คนนี้" เท่านั้น
+        $transaction = PaymentTransaction::where('transaction_id', (string) $reference)
+            ->where('user_id', auth()->id())
+            ->where('type', 'wallet_topup')
+            ->first();
 
-            if ($verified) {
-                // Process the deposit
-                // This would typically be called by a webhook in production
-                return redirect()->route('user.wallet.index')
-                    ->with('success', 'ชำระเงินสำเร็จ กำลังดำเนินการเติมเงินเข้ากระเป๋า');
-            }
-
+        if (! $transaction) {
             return redirect()->route('user.wallet.index')
-                ->with('error', 'ไม่พบการชำระเงิน กรุณาลองใหม่อีกครั้ง');
-        } catch (Exception $e) {
-            return redirect()->route('user.wallet.index')
-                ->with('error', $e->getMessage());
+                ->with('error', 'ไม่พบรายการเติมเงินนี้');
         }
+
+        if ($transaction->isCompleted()) {
+            return redirect()->route('user.wallet.index')
+                ->with('success', 'ชำระเงินสำเร็จ เงินเข้ากระเป๋าแล้ว');
+        }
+
+        if (in_array($transaction->status, ['pending', 'processing'], true) && ! $transaction->isExpired()) {
+            return redirect()->route('user.wallet.topup.status', $transaction->transaction_id)
+                ->with('info', 'ยังไม่ได้รับการชำระเงินสำหรับรายการนี้ ระบบจะอัปเดตให้อัตโนมัติ');
+        }
+
+        return redirect()->route('user.wallet.index')
+            ->with('error', 'รายการนี้ไม่สำเร็จหรือหมดอายุแล้ว กรุณาสร้างรายการใหม่');
     }
 
     /**
@@ -1341,7 +1411,22 @@ class WalletController extends Controller
     private function topupGateways()
     {
         // แหล่งเดียวกับที่ API เติมเงินของแอปใช้ตรวจ (PaymentGateway::topupMethodCodes)
-        return PaymentGateway::topupGateways();
+        // + สวิตช์ของกระเป๋า (พร้อมเพย์/โอนธนาคาร) ผ่าน CompanyBankAccount
+        $company = app(CompanyBankAccount::class);
+
+        return PaymentGateway::topupGateways()
+            ->filter(fn ($gateway) => $company->topupMethodEnabled((string) $gateway->code))
+            ->values();
+    }
+
+    /**
+     * รหัสช่องทางที่ยอมให้เติมเงินผ่านหน้าเว็บ (เกตเวย์ที่เปิด ∩ สวิตช์กระเป๋า) — ชุดเดียวกับ API มือถือ
+     *
+     * @return array<int, string>
+     */
+    private function allowedTopupCodes(): array
+    {
+        return app(CompanyBankAccount::class)->filterTopupMethods(PaymentGateway::topupMethodCodes());
     }
 
     /**
