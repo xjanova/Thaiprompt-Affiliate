@@ -8,7 +8,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Platform, Pressable, StyleSheet, Switch, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text, TextInput } from '@/components/ui/Text';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
@@ -45,6 +45,8 @@ import {
   type AppTheme,
 } from '@/theme';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
+import { readHideAmounts, writeHideAmounts } from '@/widgets/widgetData';
+import { refreshAllWidgets } from '@/widgets/widgetTaskHandler';
 import { AppUpdateBadge, useAppUpdateSummary } from '@/components/appUpdate/AppUpdateBadge';
 
 // =====================================================
@@ -239,6 +241,55 @@ const deleteStyles = StyleSheet.create({
 
 type DeleteStep = 'closed' | 'warning' | 'confirm';
 
+/**
+ * แถวตั้งค่า "ซ่อนยอดเงินบนวิดเจ็ต" (Android เท่านั้น — iOS ยังไม่มีวิดเจ็ต)
+ * วิดเจ็ตอยู่บนหน้าจอหลัก คนข้างๆ เห็นได้ → ให้เลือกซ่อนยอดขาย/ค่าส่งเป็น ฿ ••• ได้ · เปลี่ยนแล้ววิดเจ็ตวาดใหม่ทันที
+ */
+const WidgetPrivacyRow: React.FC = () => {
+  const { colors } = useTheme();
+  const [hide, setHide] = useState(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    readHideAmounts()
+      .then((v) => {
+        if (mountedRef.current) setHide(v);
+      })
+      .catch(() => {});
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  if (Platform.OS !== 'android') return null;
+
+  const onChange = (next: boolean) => {
+    setHide(next);
+    selectionHaptic();
+    writeHideAmounts(next)
+      .then(() => refreshAllWidgets())
+      .catch(() => {});
+  };
+
+  return (
+    <MenuRow
+      icon="eye-slash"
+      title="ซ่อนยอดเงินบนวิดเจ็ต"
+      subtitle="วิดเจ็ตหน้าจอหลักจะแสดง ฿ ••• แทนยอดขาย/ค่าส่ง"
+      right={
+        <Switch
+          value={hide}
+          onValueChange={onChange}
+          trackColor={{ false: colors.border, true: colors.gold }}
+          thumbColor="#FFFFFF"
+          accessibilityLabel="ซ่อนยอดเงินบนวิดเจ็ต"
+        />
+      }
+    />
+  );
+};
+
 export default function SettingsScreen() {
   // ข้อมูลส่วนตัว/การเงิน — กันแคปหน้าจอและอัดหน้าจอ (ไรเดอร์รอบ 2)
   useSensitiveScreen('settings');
@@ -406,6 +457,7 @@ export default function SettingsScreen() {
           <ThemePicker current={themeMode} onChange={setThemeMode} />
         </View>
         <MenuRow icon="translate" title="ภาษา" subtitle="ภาษาไทย" right={null} />
+        {isAuthenticated && <WidgetPrivacyRow />}
       </MenuGroup>
 
       {/* ---------- บัญชี / การแจ้งเตือน ---------- */}

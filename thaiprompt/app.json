@@ -65,6 +65,35 @@
       "expo-router",
       "expo-secure-store",
       [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "NpOrders",
+              "label": "ออเดอร์ Thai Prompt",
+              "description": "ร้านค้า: ออเดอร์รอยืนยัน/รอส่ง/กำลังส่ง + ยอดขายวันนี้ · ผู้ซื้อ: สถานะออเดอร์ล่าสุด",
+              "minWidth": "180dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "NpRider",
+              "label": "ไรเดอร์ Thai Prompt",
+              "description": "สถานะออนไลน์ งานที่กำลังส่ง งานว่างใกล้คุณ และค่าส่งวันนี้",
+              "minWidth": "180dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            }
+          ]
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "image": "./assets/images/splash-icon.png",

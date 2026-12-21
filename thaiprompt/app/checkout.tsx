@@ -93,6 +93,7 @@ import {
   type TpixGroupEntry,
 } from '@/services/api/tpixApi';
 import { useTpixPriceStore, useTpixSpot } from '@/stores/tpixPriceStore';
+import { IS_PLAY_BUILD } from '@/config/distribution';
 import { canConfirmWithQuote, quoteFreshness, quoteParamsKey } from '@/utils/checkoutQuote';
 import { useTheme, spacing, typography } from '@/theme';
 import { TourTarget } from '@/components/eve/tour/EveTour';
@@ -231,7 +232,8 @@ export default function CheckoutScreen() {
   const { spot: tpixSpot, paymentsEnabled: tpixPaymentsEnabled } = useTpixSpot(isAuthenticated);
   /** เสนอตัวเลือก TPIX เมื่อ server เปิดรับ (รายการวิธีจ่าย หรือ /tpix/price บอก) */
   // ตะกร้าที่มีสินค้า Lazada จ่ายด้วย TPIX ไม่ได้ (server ส่ง summary.tpix_payable = false)
-  const tpixAvailable = (tpixMethodEnabled === true || (tpixMethodEnabled !== false && tpixPaymentsEnabled === true))
+  // build Google Play: ซ่อนการชำระ/แสดงเหรียญ TPIX ทั้งหมด (ยื่นนโยบายคริปโตกับ Play ทีหลัง) — config/distribution.ts
+  const tpixAvailable = !IS_PLAY_BUILD && (tpixMethodEnabled === true || (tpixMethodEnabled !== false && tpixPaymentsEnabled === true))
     && quote?.summary.tpix_payable !== false;
 
   // ---------- ผลการสั่ง ----------

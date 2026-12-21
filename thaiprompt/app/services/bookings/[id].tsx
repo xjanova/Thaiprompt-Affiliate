@@ -7,6 +7,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { IS_PLAY_BUILD } from '@/config/distribution';
 import { Alert, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
@@ -360,7 +361,7 @@ export default function ServiceBookingDetailScreen() {
         <InfoRow
           icon="credit-card"
           label="ชำระเงิน"
-          value={`${booking.payment_method === 'tpix' ? 'เหรียญ TPIX' : booking.payment_method === 'promptpay' ? 'พร้อมเพย์' : booking.payment_method === 'wallet' ? 'กระเป๋าเงิน' : booking.payment_method || '-'}${
+          value={`${booking.payment_method === 'tpix' ? (IS_PLAY_BUILD ? 'ชำระทางเว็บไซต์' : 'เหรียญ TPIX') : booking.payment_method === 'promptpay' ? 'พร้อมเพย์' : booking.payment_method === 'wallet' ? 'กระเป๋าเงิน' : booking.payment_method || '-'}${
             booking.payment_status === 'paid' ? ' · ชำระแล้ว' : booking.payment_status === 'refunded' ? ' · คืนเงินแล้ว' : ''
           }`}
           last

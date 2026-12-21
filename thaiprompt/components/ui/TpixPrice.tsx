@@ -31,6 +31,7 @@ import {
   type TpixPriceTag,
 } from '@/services/api/tpixApi';
 import { useTpixPriceStore } from '@/stores/tpixPriceStore';
+import { IS_PLAY_BUILD } from '@/config/distribution';
 import { useTheme, radii, spacing, typography, withAlpha } from '@/theme';
 
 type TpixSize = 'xs' | 'sm' | 'md';
@@ -180,6 +181,7 @@ export const TpixPrice: React.FC<TpixPriceProps> = ({
   const spot = useTpixPriceStore((s) => (spotFallback ? s.spot : null));
   const showPrices = useTpixPriceStore((s) => s.showPrices);
 
+  if (IS_PLAY_BUILD) return null;
   const tag = normalizeTpixTag(tpix);
   const qty = Math.max(1, Math.floor(Number(quantity) || 1));
   const thbAmount = typeof thb === 'number' && Number.isFinite(thb) && thb > 0 ? thb : null;
@@ -265,7 +267,7 @@ export const TpixTotal: React.FC<TpixTotalProps> = ({
   const spot = useTpixPriceStore((s) => s.spot);
   const showPrices = useTpixPriceStore((s) => s.showPrices);
 
-  if (!showPrices) return null;
+  if (!showPrices || IS_PLAY_BUILD) return null;
   // ราคาสดก่อน · ไม่มี → ราคาจากป้ายของรายการ (ทุกป้ายมาจากราคาเดียวกันของ server)
   let rate: number | null = spot?.price_thb ?? null;
   let rateText: string | null = spot?.price_thb_display ?? null;

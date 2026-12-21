@@ -40,6 +40,7 @@ import {
 } from '@/components/ui';
 import { Field, IconTile, NoticeBanner, openHttpsLink } from '@/components/shop';
 import { payOrder } from '@/services/api/shopApi';
+import { IS_PLAY_BUILD } from '@/config/distribution';
 import { useTaladsodCartStore } from '@/stores/taladsodCartStore';
 import {
   TPIX_ACTIVE_STATUSES,
@@ -128,7 +129,28 @@ const deadlineOf = (p: TpixPayment | null): number | null => {
   return null;
 };
 
-export default function TpixPayScreen() {
+/**
+ * build Google Play: ซ่อนการชำระด้วยเหรียญ TPIX (ยื่นนโยบายคริปโตกับ Play ทีหลัง)
+ * ลิงก์เก่า/แจ้งเตือนที่พามาหน้านี้ → บอกให้ชำระบนเว็บไซต์แทน
+ */
+export default function TpixPayRoute() {
+  if (IS_PLAY_BUILD) {
+    return (
+      <Screen title="ชำระเงิน" scroll={false} showBack>
+        <EmptyState
+          icon="globe"
+          title="ชำระรายการนี้บนเว็บไซต์"
+          message="วิธีชำระนี้ใช้ได้บนเว็บไซต์ Thai Prompt · ในแอปเลือกวิธีชำระอื่นได้"
+          actionLabel="กลับ"
+          onAction={() => (router.canGoBack() ? router.back() : router.replace('/' as never))}
+        />
+      </Screen>
+    );
+  }
+  return <TpixPayScreen />;
+}
+
+function TpixPayScreen() {
   const params = useLocalSearchParams<{ reference?: string; group?: string; from?: string }>();
   const reference = String(params.reference || '').trim().toUpperCase();
   const groupId = typeof params.group === 'string' && params.group ? params.group : null;

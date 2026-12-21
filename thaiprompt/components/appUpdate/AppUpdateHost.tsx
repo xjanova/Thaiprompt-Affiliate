@@ -30,6 +30,7 @@ import {
   type AppUpdateLatest,
 } from '@/services/appUpdate';
 import { setAppUpdateRequiredHandler } from '@/services/api/client';
+import { IS_PLAY_BUILD } from '@/config/distribution';
 import { radii, shadowStyle, spacing, typography, useTheme, withAlpha } from '@/theme';
 import { UpdateGauge } from './UpdateGauge';
 import { GlassCard, GlassTag, GoldEmblem, NoteList, TrustLine, VersionJump } from './UpdateParts';
@@ -199,7 +200,8 @@ export const AppUpdateHost: React.FC = () => {
   pathnameRef.current = pathname;
   const forceNavAtRef = useRef(0);
   useEffect(() => {
-    if (!supported) return undefined;
+    // build Google Play: ไม่มีระบบอัปเดตในตัว แต่ยังพาไปหน้าอัปเดต (ปุ่มเปิด Play Store) ได้
+    if (!supported && !IS_PLAY_BUILD) return undefined;
     setAppUpdateRequiredHandler(() => {
       if (pathnameRef.current?.startsWith(APP_UPDATE_ROUTE)) return;
       const t = Date.now();

@@ -110,6 +110,7 @@ export const INTERNAL_ROUTE_PREFIXES = [
   '/ekyc',
   '/taladsod',
   '/merchant',
+  '/classroom',
   '/services',
   '/provider',
   '/tarot',

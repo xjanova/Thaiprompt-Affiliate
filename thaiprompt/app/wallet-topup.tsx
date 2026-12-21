@@ -65,6 +65,7 @@ import { useTheme, LIGHT_THEME, radii, shadowStyle, spacing, typography, withAlp
 import { isThaiText } from '@/services/api/client';
 import { estimateTpixTotal, formatTpix, normalizeTpixPayment, rememberTpixPayment } from '@/services/api/tpixApi';
 import { useTpixSpot } from '@/stores/tpixPriceStore';
+import { IS_PLAY_BUILD } from '@/config/distribution';
 
 // จำนวนเงินด่วน
 const QUICK_AMOUNTS = [100, 300, 500, 1000, 2000, 5000, 10000];
@@ -837,7 +838,7 @@ export default function WalletTopupScreen() {
       )}
 
       {/* 🪙 เหรียญ TPIX — แสดงเมื่อ server เปิดรับ · ยอดเหรียญโดยประมาณจากราคาจริงบน DEX */}
-      {!loadingMethods && tpixEnabled === true && (
+      {!IS_PLAY_BUILD && !loadingMethods && tpixEnabled === true && (
         <View style={[styles.methodList, styles.tpixMethod]}>
           <MethodCard
             method={tpixMethod}

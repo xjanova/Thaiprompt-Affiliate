@@ -21,6 +21,7 @@ import { getAddresses, type Address } from '@/services/api/shopApi';
 import { getWallet } from '@/services/api';
 import { normalizeTpixPayment, rememberTpixPayment } from '@/services/api/tpixApi';
 import { useTpixSpot } from '@/stores/tpixPriceStore';
+import { IS_PLAY_BUILD } from '@/config/distribution';
 import { newIdempotencyKey } from '@/services/api/client';
 import {
   calculateServicePrice,
@@ -57,7 +58,8 @@ export default function BookServiceScreen() {
   const user = useAuthStore((s) => s.user);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const { paymentsEnabled: tpixPaymentsEnabled } = useTpixSpot(isAuthenticated);
-  const tpixAvailable = tpixPaymentsEnabled === true;
+  // build Google Play: ซ่อนการชำระ/แสดงเหรียญ TPIX ทั้งหมด (ยื่นนโยบายคริปโตกับ Play ทีหลัง) — config/distribution.ts
+  const tpixAvailable = !IS_PLAY_BUILD && tpixPaymentsEnabled === true;
   const [walletBalance, setWalletBalance] = useState<number | null>(null);
   const params = useLocalSearchParams<{ id?: string }>();
   const serviceId = Number(params.id);

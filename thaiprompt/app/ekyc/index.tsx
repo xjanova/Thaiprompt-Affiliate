@@ -28,6 +28,7 @@ import {
   type EkycDocumentOption,
 } from '@/services/api/ekycApi';
 import { APP_UPDATE_ROUTE, isAppUpdateSupported } from '@/services/appUpdate';
+import { IS_PLAY_BUILD, openPlayStoreListing } from '@/config/distribution';
 import { goResultForCode } from '@/services/ekyc/flow';
 import { isKycGateContext, KYC_GATE_COPY, type KycGateContext } from '@/services/ekyc/kycGate';
 import { glowStyle, radii, spacing, typography, useTheme } from '@/theme';
@@ -104,7 +105,12 @@ export default function EkycIntroScreen() {
         Alert.alert(
           'อัปเดตแอปก่อนนะ',
           EKYC_APP_OUTDATED_MESSAGE,
-          isAppUpdateSupported()
+          IS_PLAY_BUILD
+            ? [
+                { text: 'ไว้ก่อน', style: 'cancel' },
+                { text: 'อัปเดตใน Play Store', onPress: () => openPlayStoreListing().catch(() => {}) },
+              ]
+            : isAppUpdateSupported()
             ? [
                 { text: 'ไว้ก่อน', style: 'cancel' },
                 { text: 'อัปเดตแอป', onPress: () => router.push(APP_UPDATE_ROUTE as never) },

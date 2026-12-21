@@ -110,7 +110,26 @@ export interface SellerProductMeta {
   };
 }
 
+/**
+ * ตัวอย่างเงินแต่ละช่องทางขาย (2026-12-19 — ราคาร้าน vs ราคาออนไลน์): ลูกค้าจ่ายเท่าไร / ร้านได้จริงเท่าไร
+ * channel = online (สั่งออนไลน์ ส่งไรเดอร์/พัสดุ) · pickup (สั่งในแอปแล้วรับที่ร้าน) · pos (ขายหน้าร้าน)
+ */
+export interface SellerChannelPreview {
+  channel: string;
+  label: string;
+  /** ราคาสินค้าต่อชิ้นในช่องทางนี้ (ออนไลน์ = ราคาร้าน + GP · รับที่ร้าน/POS = ราคาร้าน) */
+  unit_price: number;
+  customer_pays: number;
+  seller_net: number;
+}
+
 export interface SellerProductQuote {
+  /** ราคาร้านที่คิดให้ (null = server รุ่นเก่าไม่ส่ง) */
+  store_price: number | null;
+  /** ราคาที่ลูกค้าเห็นตอนสั่งออนไลน์ = ราคาร้าน + GP (null = server รุ่นเก่าไม่ส่ง) */
+  online_price: number | null;
+  /** ตัวอย่างทุกช่องทาง (ว่าง = server รุ่นเก่า → ซ่อนส่วนนี้) */
+  channels: SellerChannelPreview[];
   unit_price: number;
   gp_rate: number;
   gp_amount: number;
@@ -325,6 +344,25 @@ export const getSellerProductMeta = async (): Promise<ApiResult<SellerProductMet
 export const getSellerProduct = async (id: number): Promise<ApiResult<SellerProductDetail>> =>
   mapDetail(await apiGet<any>(`/seller/products/${id}`, undefined, { fallbackMessage: 'โหลดสินค้าไม่สำเร็จ ลองใหม่อีกครั้งนะ' }));
 
+/** channel_preview ของ server เป็น object ตามชื่อช่องทาง — แปลงเป็นรายการเรียง online → pickup → pos (ช่องทางแปลกถูกข้าม) */
+export const normalizeChannelPreview = (raw: unknown): SellerChannelPreview[] => {
+  if (!raw || typeof raw !== 'object') return [];
+  const order = ['online', 'pickup', 'pos'];
+  const source = raw as Record<string, any>;
+  return order
+    .filter((key) => source[key] && typeof source[key] === 'object')
+    .map((key) => {
+      const c = source[key];
+      return {
+        channel: key,
+        label: typeof c.label_th === 'string' && c.label_th !== '' ? c.label_th : key,
+        unit_price: num(c.unit_price),
+        customer_pays: num(c.customer_pays),
+        seller_net: num(c.seller_net),
+      };
+    });
+};
+
 export const quoteSellerProduct = async (
   body: { price: number; cost?: number | null; product_id?: number | null },
   signal?: AbortSignal
@@ -343,6 +381,9 @@ export const quoteSellerProduct = async (
   return {
     ...result,
     data: {
+      store_price: numOrNull(d.store_price),
+      online_price: numOrNull(d.online_price),
+      channels: normalizeChannelPreview(d.channel_preview),
       unit_price: num(d.unit_price),
       gp_rate: num(d.gp_rate),
       gp_amount: num(d.gp_amount),

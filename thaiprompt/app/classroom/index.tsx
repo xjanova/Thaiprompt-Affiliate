@@ -24,6 +24,8 @@ import { SkeletonCard } from '@/components/merchant/SkeletonBlock';
 import { TrainingSeal, VerifiedSeal } from '@/components/badges/TrustSeals';
 import { TRAINING_ROLES, parseTrainingRole, type TrainingRole } from '@/components/badges/trainingBadge';
 import { CourseCard } from '@/components/classroom/ClassroomKit';
+import { GuideCard } from '@/components/classroom/GuideKit';
+import { getGuides, guideProgressPct, loadGuideProgress, type GuideSummary } from '@/components/classroom/guideApi';
 import { loadClassroomCourses, peekClassroomCourses } from '@/components/classroom/classroomCache';
 import { audienceIconName, categoryIconName, lessonHref, orderCourses } from '@/components/classroom/classroomLogic';
 import { LevelSummaryCard, LmsCourseCard, MyCourseRow } from '@/components/classroom/LmsKit';
@@ -70,6 +72,9 @@ export default function ClassroomHomeScreen() {
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const catalogSeqRef = useRef(0);
   const mountedRef = useRef(true);
+  // 📖 คู่มือใช้งานทีละขั้น (อ่านอย่างเดียว) — ว่าง/server รุ่นเก่า = ซ่อนทั้งส่วน
+  const [guides, setGuides] = useState<GuideSummary[]>([]);
+  const [guideProgress, setGuideProgress] = useState<Record<string, number>>({});
 
   useEffect(() => {
     mountedRef.current = true;
@@ -103,6 +108,19 @@ export default function ClassroomHomeScreen() {
     else setMy((prev) => (prev.kind === 'ready' ? prev : { kind: 'error', message: res.message }));
   }, []);
 
+  const loadGuides = useCallback(async () => {
+    const res = await getGuides();
+    if (!mountedRef.current || !res.success) return;
+    setGuides(res.data);
+    const entries = await Promise.all(
+      res.data.map(async (g) => {
+        const done = await loadGuideProgress(g.slug);
+        return [g.slug, guideProgressPct(g.chapters.map((c) => c.slug), done)] as const;
+      })
+    );
+    if (mountedRef.current) setGuideProgress(Object.fromEntries(entries));
+  }, []);
+
   const loadCatalog = useCallback(async () => {
     const seq = ++catalogSeqRef.current;
     const res = await getLmsCatalog({ audience, category, q: debouncedQuery });
@@ -117,7 +135,8 @@ export default function ClassroomHomeScreen() {
     useCallback(() => {
       load(false).catch(() => {});
       loadMy().catch(() => {});
-    }, [load, loadMy])
+      loadGuides().catch(() => {});
+    }, [load, loadMy, loadGuides])
   );
 
   // แคตตาล็อก: โหลดเมื่อเปิดหน้า และเมื่อเปลี่ยนหมวด/คำค้น
@@ -163,7 +182,7 @@ export default function ClassroomHomeScreen() {
   const onRefresh = async () => {
     setRefreshing(true);
     try {
-      await Promise.all([load(true), loadMy(), loadCatalog()]);
+      await Promise.all([load(true), loadMy(), loadCatalog(), loadGuides()]);
     } finally {
       if (mountedRef.current) setRefreshing(false);
     }
@@ -322,6 +341,21 @@ export default function ClassroomHomeScreen() {
         style={styles.section}
       />
       {renderBody()}
+
+      {/* ---------- คู่มือใช้งานทีละขั้น (จากหน้าจอจริง) ---------- */}
+      {guides.length > 0 && (
+        <>
+          <SectionHeader title="คู่มือใช้งาน" subtitle="ทีละขั้น จากหน้าจอจริง ไม่ต้องสอบ อ่านทบทวนได้ทุกเมื่อ" style={styles.section} />
+          {guides.map((guide) => (
+            <GuideCard
+              key={guide.slug}
+              guide={guide}
+              progressPct={guideProgress[guide.slug]}
+              onPress={() => router.push(`/classroom/guide/${guide.slug}` as never)}
+            />
+          ))}
+        </>
+      )}
 
       {/* ---------- หลักสูตรทั่วไป ---------- */}
       {showCatalog && (

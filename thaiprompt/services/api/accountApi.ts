@@ -3,7 +3,7 @@
  * (contract F-platform + E2-money)
  */
 
-import { apiDelete, apiGet, apiPost, newIdempotencyKey, type ApiResult, type Pagination } from './client';
+import { apiDelete, apiGet, apiPost, apiUpload, fileFromUri, newIdempotencyKey, type ApiResult, type Pagination } from './client';
 import type { ReferralCheck } from '@/utils/referralCode';
 
 // =====================================================
@@ -123,6 +123,14 @@ export interface PayoutAccount {
   is_default: boolean;
   is_verified: boolean;
   created_at: string;
+  /**
+   * (2026-12-21) สถานะยืนยันบัญชีโดยแอดมิน: verified · pending (ส่งรูปแล้ว รอตรวจ) · rejected · needs_proof (ยังไม่ส่งรูป)
+   * server รุ่นเก่าไม่ส่ง = ดูจาก is_verified
+   */
+  verification_status?: 'verified' | 'pending' | 'rejected' | 'needs_proof' | string | null;
+  verification_label?: string | null;
+  rejection_reason?: string | null;
+  has_proof?: boolean;
 }
 
 export interface WithdrawInfo {
@@ -136,6 +144,8 @@ export interface WithdrawInfo {
    * server รุ่นเก่าไม่ส่ง = ถือว่าผ่าน
    */
   email_ready?: boolean;
+  /** (2026-12-21) true = ถอนได้เฉพาะบัญชีที่แอดมินยืนยันแล้ว (ส่งรูปหน้าสมุดบัญชี) · server รุ่นเก่าไม่ส่ง = ไม่บังคับ */
+  require_verified_bank?: boolean;
   limits: { min_amount: number; max_amount: number };
   fee: { type: 'percentage' | 'fixed'; amount: number; min: number | null; max: number | null };
   pending_withdrawal_amount: number;
@@ -233,6 +243,18 @@ export const addPayoutAccount = (body: AddPayoutAccountBody): Promise<ApiResult<
 /** POST /wallet/bank-accounts/{id}/delete {pin} — IN_USE เมื่อมีคำขอถอนค้าง */
 export const deletePayoutAccount = (id: number, pin: string): Promise<ApiResult<{ id: number }>> =>
   apiPost<{ id: number }>(`/wallet/bank-accounts/${id}/delete`, { pin });
+
+/**
+ * POST /wallet/bank-accounts/{id}/proof (multipart verification_proof) — ส่งรูปหน้าสมุดบัญชีให้แอดมินยืนยัน
+ * jpeg/png/webp ไม่เกิน 5MB · error: NOT_FOUND · ALREADY_VERIFIED · UPLOAD_FAILED · VALIDATION_ERROR
+ */
+export const uploadPayoutAccountProof = (id: number, uri: string): Promise<ApiResult<PayoutAccount>> => {
+  const form = new FormData();
+  form.append('verification_proof', fileFromUri(uri, `bank-proof-${id}`) as unknown as Blob);
+  return apiUpload<PayoutAccount>(`/wallet/bank-accounts/${id}/proof`, form, {
+    fallbackMessage: 'ส่งรูปหน้าสมุดบัญชีไม่สำเร็จ ลองใหม่อีกครั้งนะ',
+  });
+};
 
 /** POST /wallet/bank-accounts/{id}/default */
 export const setDefaultPayoutAccount = (id: number): Promise<ApiResult<PayoutAccount>> =>

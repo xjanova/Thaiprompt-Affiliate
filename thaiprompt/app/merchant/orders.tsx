@@ -125,6 +125,11 @@ export default function MerchantOrdersScreen() {
   const [filter, setFilter] = useState<SellerOrderFilter>(
     params.status && VALID.has(params.status) ? (params.status as SellerOrderFilter) : 'to_confirm'
   );
+  // ลิงก์เข้าหน้านี้ซ้ำขณะหน้ายังเปิดอยู่ (เช่น แตะช่อง "รอส่ง" บนวิดเจ็ตหน้าจอหลัก) → เปลี่ยนแท็บตามลิงก์ใหม่
+  useEffect(() => {
+    const next = params.status;
+    if (next && VALID.has(next)) setFilter(next as SellerOrderFilter);
+  }, [params.status]);
   const [orders, setOrders] = useState<SellerOrderListItem[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [page, setPage] = useState(1);
