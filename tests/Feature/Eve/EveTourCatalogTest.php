@@ -279,4 +279,23 @@ class EveTourCatalogTest extends TestCase
             }
         }
     }
+    /**
+     * เจ้าของสั่ง 2026-12-21: ระหว่างโหมดสอนหน้าสมัคร ต้องกดปุ่มสมัครด้วย LINE ได้เสมอ
+     * ปุ่มติด data-tour-pass → ตัวขับส่งการกดบนฉากมืดต่อให้ปุ่มนั้น
+     */
+    public function test_line_signup_buttons_stay_clickable_during_a_tour(): void
+    {
+        $register = file_get_contents(resource_path('views/auth/register.blade.php'));
+        $this->assertStringContainsString('data-tour="signup.line-button" data-tour-pass', $register);
+        $this->assertStringContainsString('data-tour="signup.line-alt" data-tour-pass', $register);
+        $this->assertStringContainsString('onclick="addLineFriend(event)" data-tour-pass', $register);
+
+        $invite = file_get_contents(resource_path('views/line/registration/register.blade.php'));
+        $this->assertStringContainsString('data-tour="signup.line-invite.line-button" data-tour-pass', $invite);
+        $this->assertStringContainsString('<a href="{{ $addFriendUrl }}" data-tour-pass', $invite);
+
+        $engine = file_get_contents(public_path('eve/eve-tour.js'));
+        $this->assertStringContainsString("closest('[data-tour-pass]')", $engine);
+        $this->assertStringContainsString('passAt: function', $engine);
+    }
 }
