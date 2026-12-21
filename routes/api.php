@@ -1757,6 +1757,10 @@ Route::prefix('v1/juntra/server')
     ->middleware(['juntra.server', 'throttle:jwsrv'])
     ->name('api.juntra.server.')
     ->group(function () {
+        // 🌳 (2026-12-21) ทางลัดดูผังจากแชท LINE/FB — เว็บจันทราแลก token ของลิงก์เป็น authorization code
+        Route::post('/web-links/redeem', [\App\Http\Controllers\Api\Juntra\Server\WebLinkController::class, 'redeem'])
+            ->name('web-links.redeem');
+
         Route::middleware('throttle:jwpay')->group(function () {
             Route::post('/slips/verify', [\App\Http\Controllers\Api\Juntra\Server\SlipController::class, 'verify'])
                 ->name('slips.verify');

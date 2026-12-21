@@ -162,14 +162,24 @@ class FortuneWebLinkService
         return $this->settings->isFortuneAffiliateEnabled();
     }
 
+    /** ทางลัดบนเว็บจันทราที่รับลิงก์ดูผังจากแชท (juntraweb route go.network) */
+    public const JUNTRA_NETWORK_SHORTCUT = '/go/mlm';
+
     /**
      * Magic Link พาไปหน้าผังแม่หมอบนเว็บจันทรา (ล็อกอินอัตโนมัติด้วยตัวตนแชท)
+     *
+     * 🌳 (2026-12-21 เจ้าของสั่ง) ลิงก์ชี้ จันทรา.online/go/mlm ตรง ๆ — ไม่อ้อมผ่าน main.thaiprompt.online
+     *    เว็บจันทราส่ง token กลับมาตรวจที่ /api/v1/juntra/server/web-links/redeem (เซิร์ฟเวอร์ต่อเซิร์ฟเวอร์)
+     *    token ตัวเดิม (HMAC + อายุ + platform) — ลิงก์นี้ยังเปิดผ่าน /web-fortune/go ได้เหมือนเดิม
      *
      * @param  string  $to  path ในหน้าผัง (ต้องเป็น /mlm หรือ /mlm/...) — ไม่ใช่ = ใช้ /mlm
      */
     public function generateNetworkLink(string $platform, string $platformUserId, string $to = self::NETWORK_PATH): string
     {
-        return $this->generateChatLink($platform, $platformUserId, self::isNetworkPath($to) ? $to : self::NETWORK_PATH);
+        $token = $this->generateToken($platform, $platformUserId, self::isNetworkPath($to) ? $to : self::NETWORK_PATH);
+        $base = rtrim((string) config('services.juntra.url', 'https://xn--82c4af5bzdj.online'), '/');
+
+        return $base.self::JUNTRA_NETWORK_SHORTCUT.'?tk='.$token;
     }
 
     /**
