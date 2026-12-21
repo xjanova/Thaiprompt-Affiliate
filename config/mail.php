@@ -115,8 +115,23 @@ return [
     |
     */
 
+    /*
+    |--------------------------------------------------------------------------
+    | แบรนด์ที่ลูกค้าเห็นในอีเมล
+    |--------------------------------------------------------------------------
+    |
+    | ชื่อนี้ใช้ในหัวเรื่อง/ส่วนท้ายของอีเมลทุกฉบับ (แยกจาก app.name ซึ่งเป็นชื่อระบบภายใน "TP-Affiliate")
+    | แม่แบบ: resources/views/emails/layouts/thaiprompt.blade.php · ภาพ: public/images/email/
+    |
+    */
+
+    'brand' => [
+        'name' => env('MAIL_BRAND_NAME', 'Thaiprompt'),
+    ],
+
     'markdown' => [
-        'theme' => env('MAIL_MARKDOWN_THEME', 'default'),
+        // thaiprompt = ธีมแบรนด์ (resources/views/vendor/mail/html/themes/thaiprompt.css) ใช้กับอีเมลแจ้งเตือนของ Laravel ทั้งหมด
+        'theme' => env('MAIL_MARKDOWN_THEME', 'thaiprompt'),
 
         'paths' => [
             resource_path('views/vendor/mail'),

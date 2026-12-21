@@ -319,7 +319,7 @@ class AccountDeletionService
         }
 
         $result = app(EmailOtpService::class)->sendOtp((string) $user->email, $this->emailCodePurpose($user), [
-            'มีคำขอลบบัญชี '.config('app.name').' ('.$user->name.') อย่างถาวร',
+            'มีคำขอลบบัญชี '.config('mail.brand.name', 'Thaiprompt').' ('.$user->name.') อย่างถาวร',
             'ถ้าคุณไม่ได้ขอลบบัญชี อย่าบอกรหัสนี้กับใคร และเปลี่ยนรหัสผ่านทันที',
         ]);
 
