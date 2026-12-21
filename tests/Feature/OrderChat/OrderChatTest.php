@@ -240,10 +240,45 @@ class OrderChatTest extends TestCase
             ->assertJsonPath('data.calls_enabled', false);
         $this->startCall($rider, $buyer, $order)->assertStatus(409)->assertJsonPath('code', 'CALL_ORDER_CLOSED');
 
+        $this->getJson($this->url($order))->assertOk()
+            ->assertJsonPath('data.participants.0.can_call', false)
+            ->assertJsonPath('data.participants.1.can_call', false)
+            ->assertJsonPath('data.participants.2.can_call', false);
+
         // ยกเลิกแล้วก็โทรไม่ได้เช่นกัน
         $order->forceFill(['order_status' => 'cancelled', 'cancelled_at' => now()])->save();
         $this->startCall($buyer, $rider, $order)->assertStatus(409)->assertJsonPath('code', 'CALL_ORDER_CLOSED');
         $this->assertSame(1, OrderCall::query()->count());
+    }
+
+    /**
+     * ออเดอร์จบระหว่างสายเรียกเข้า/คุยอยู่ = วางสายให้ทันที (รับสายไม่ได้ · คุยต่อไม่ได้)
+     */
+    public function test_order_closing_ends_ringing_and_connected_calls(): void
+    {
+        ['order' => $order, 'buyer' => $buyer, 'rider' => $rider] = $this->activeFreshOrder();
+
+        // ไรเดอร์โทรหาผู้ซื้อ (กำลังเรียก) → ไรเดอร์กดส่งถึง → ผู้ซื้อกดรับไม่ได้ และจอสายเข้าหาย
+        $ringing = $this->startCall($rider, $buyer, $order)->assertStatus(201)->json('data.id');
+        $order->forceFill(['order_status' => 'delivered', 'delivered_at' => now()])->save();
+        Sanctum::actingAs($buyer);
+        $this->postJson('/api/v1/order-chat/calls/'.$ringing.'/accept', ['answer_sdp' => self::SDP])
+            ->assertStatus(409)->assertJsonPath('code', 'CALL_ORDER_CLOSED');
+        $this->assertSame('cancelled', OrderCall::query()->whereKey($ringing)->value('status'));
+        $this->assertSame('order_closed', OrderCall::query()->whereKey($ringing)->value('end_reason'));
+        $this->getJson('/api/v1/order-chat/calls/incoming')->assertOk()->assertJsonPath('data', null);
+
+        // สายที่รับแล้วกำลังคุย → ออเดอร์ถูกยกเลิก → ถามสถานะครั้งถัดไปได้ "วางสายแล้ว"
+        $order->forceFill(['order_status' => 'delivering', 'delivered_at' => null])->save();
+        $connected = $this->startCall($rider, $buyer, $order)->assertStatus(201)->json('data.id');
+        Sanctum::actingAs($buyer);
+        $this->postJson('/api/v1/order-chat/calls/'.$connected.'/accept', ['answer_sdp' => self::SDP])
+            ->assertOk()->assertJsonPath('data.status', 'accepted');
+        $order->forceFill(['order_status' => 'cancelled', 'cancelled_at' => now()])->save();
+        Sanctum::actingAs($rider);
+        $this->getJson('/api/v1/order-chat/calls/'.$connected)->assertOk()
+            ->assertJsonPath('data.status', 'ended')
+            ->assertJsonPath('data.end_reason', 'order_closed');
     }
 
     public function test_quick_reply_location_and_rate_limit(): void

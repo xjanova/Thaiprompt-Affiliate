@@ -179,7 +179,7 @@ class OrderChatService
                 'role_label' => PartyCatalog::roleLabel($p['role']),
                 'name' => $p['name'],
                 'is_me' => $p['user_id'] === $viewerId,
-                'can_call' => $p['user_id'] !== $viewerId && $this->canCallBetween($context, $viewerId, $p['user_id']),
+                'can_call' => $p['user_id'] !== $viewerId && $this->callsOpen($context) && $this->canCallBetween($context, $viewerId, $p['user_id']),
             ];
         }
 

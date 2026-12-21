@@ -206,6 +206,10 @@ class OrderCallService
         if ($call->callee_user_id !== (int) $user->id) {
             throw OrderChatException::make(OrderChatException::CALL_INVALID_STATE, 'รับสายนี้ไม่ได้', 403);
         }
+        // ออเดอร์จบระหว่างที่สายเรียกเข้า — load() วางสายให้แล้ว แจ้งเหตุผลให้ชัด
+        if (! $context->callable()) {
+            throw OrderChatException::make(OrderChatException::CALL_ORDER_CLOSED, 'ออเดอร์นี้จบแล้ว รับสายผ่านระบบไม่ได้ ส่งข้อความในแชทแทนได้นะ', 409);
+        }
 
         $answerSdp = $this->cleanSdp($answerSdp);
 
@@ -368,6 +372,13 @@ class OrderCallService
     {
         if (! $call->isActive()) {
             return $call;
+        }
+
+        // ออเดอร์จบ (ส่งถึง/ยกเลิก) ระหว่างเรียกสายหรือคุยอยู่ = วางสายทันที — โทรได้เฉพาะตอนออเดอร์เปิดอยู่
+        if (! $context->callable()) {
+            return $call->status === OrderCall::STATUS_RINGING
+                ? $this->transition($call, $context, OrderCall::STATUS_CANCELLED, 'order_closed', null)
+                : $this->transition($call, $context, OrderCall::STATUS_ENDED, 'order_closed', null);
         }
 
         if ($call->status === OrderCall::STATUS_RINGING && $call->ring_expires_at && $call->ring_expires_at->isPast()) {
