@@ -109,8 +109,8 @@ class WebFortuneGatewayController extends Controller
             return $this->badToken($linkService, $token);
         }
 
-        // สวิตช์ของแพลตฟอร์มนี้ปิด → พฤติกรรมเดิม (ส่งไป SSO เฉย ๆ ไม่ auto-login)
-        if (! $linkService->isEnabledFor($payload['p'])) {
+        // สวิตช์ของแพลตฟอร์มนี้ปิด → พฤติกรรมเดิม (ส่งไป SSO เฉย ๆ ไม่ auto-login) · ยกเว้นลิงก์ดูผัง
+        if (! $linkService->allowsAutoLogin($payload)) {
             return redirect()->away($linkService->getSsoUrl());
         }
 
@@ -149,7 +149,7 @@ class WebFortuneGatewayController extends Controller
             return $this->badToken($linkService, $token);
         }
 
-        if (! $linkService->isEnabledFor($payload['p'])) {
+        if (! $linkService->allowsAutoLogin($payload)) {
             return redirect()->away($ssoUrl);
         }
 
@@ -457,11 +457,6 @@ class WebFortuneGatewayController extends Controller
         }
         RateLimiter::hit($limitKey, 60);
 
-        // ปิดระบบอยู่ → พาไปหน้า SSO เฉย ๆ (ลูกค้าล็อกอินเองได้ ไม่ dead-end)
-        if (! $linkService->isEnabled()) {
-            return redirect()->away($ssoUrl);
-        }
-
         // ตรวจ token (ลายเซ็น + วันหมดอายุ + platform)
         $payload = $linkService->verifyToken($token !== '' ? $token : null);
         if (! $payload) {
@@ -469,6 +464,12 @@ class WebFortuneGatewayController extends Controller
                 'ip' => $request->ip(),
             ]);
 
+            return redirect()->away($ssoUrl);
+        }
+
+        // ปิดระบบอยู่ → พาไปหน้า SSO เฉย ๆ (ลูกค้าล็อกอินเองได้ ไม่ dead-end)
+        // 🌳 (2026-12-21) ยกเว้นลิงก์ดูผังแม่หมอ (/mlm) — ใช้ได้เมื่อระบบค่าแนะนำเปิด แม้สวิตช์ดูดวงบนเว็บปิด
+        if (! $linkService->allowsAutoLogin($payload)) {
             return redirect()->away($ssoUrl);
         }
 

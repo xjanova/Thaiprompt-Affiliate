@@ -29144,6 +29144,35 @@ PROMPT;
     }
 
     /**
+     * 🌳 (2026-12-21) URL ปุ่ม "ผังสายงาน"/"รายได้" ในแชท
+     *
+     * ลูกค้ามีบัญชีแล้ว + LINE/FB + ระบบค่าแนะนำเปิด → Magic Link ไปหน้าผังแม่หมอบนเว็บจันทรา
+     * (ล็อกอินอัตโนมัติด้วยตัวตนแชท — ผังเดียวกับที่บอทจ่ายค่าแนะนำ)
+     * ไม่เข้าเงื่อนไข / สร้างลิงก์ไม่ได้ → URL เดิมบน Thaiprompt
+     *
+     * @param  string  $to  path บนเว็บจันทรา (/mlm หรือ /mlm/...)
+     * @param  string  $fallbackPath  path เดิมบน Thaiprompt
+     */
+    protected function networkButtonUrl(?\App\Models\User $user, string $platformUserId, string $to, string $fallbackPath): string
+    {
+        if ($user && in_array($this->currentPlatform, ['line', 'facebook'], true)) {
+            try {
+                $linkService = app(\App\Services\FortuneWebLinkService::class);
+                if ($linkService->networkLinksEnabled()) {
+                    return $linkService->generateNetworkLink($this->currentPlatform, $platformUserId, $to);
+                }
+            } catch (\Throwable $e) {
+                Log::warning('Fortune: สร้างลิงก์ผังแม่หมอไม่สำเร็จ — ใช้ลิงก์เดิม', [
+                    'platform' => $this->currentPlatform,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        return url($fallbackPath);
+    }
+
+    /**
      * จัดการคำสั่ง "สายงาน" — แสดงรายชื่อ direct referrals
      */
     protected function handleDownlineRequest(string $facebookUserId): array
@@ -29151,9 +29180,9 @@ PROMPT;
         try {
             $user = $this->findUserByPlatformId($facebookUserId);
 
-            // URL สำหรับปุ่มกด
-            $treeUrl = url('/user/fortune-referral/tree');
-            $commissionUrl = url('/user/fortune-referral/commissions');
+            // URL สำหรับปุ่มกด — 🌳 (2026-12-21) มีบัญชีแล้ว = Magic Link ไปผังแม่หมอบนเว็บจันทรา (ล็อกอินอัตโนมัติ)
+            $treeUrl = $this->networkButtonUrl($user, $facebookUserId, '/mlm', '/user/fortune-referral/tree');
+            $commissionUrl = $this->networkButtonUrl($user, $facebookUserId, '/mlm/commissions', '/user/fortune-referral/commissions');
             $commissionAmount = $this->getLevel1CommissionText();
 
             if ($user) {
@@ -29281,9 +29310,9 @@ PROMPT;
         try {
             $user = $this->findUserByPlatformId($facebookUserId);
 
-            // URL สำหรับปุ่มกด
-            $commissionUrl = url('/user/fortune-referral/commissions');
-            $treeUrl = url('/user/fortune-referral/tree');
+            // URL สำหรับปุ่มกด — 🌳 (2026-12-21) มีบัญชีแล้ว = Magic Link ไปผังแม่หมอบนเว็บจันทรา (ล็อกอินอัตโนมัติ)
+            $commissionUrl = $this->networkButtonUrl($user, $facebookUserId, '/mlm/commissions', '/user/fortune-referral/commissions');
+            $treeUrl = $this->networkButtonUrl($user, $facebookUserId, '/mlm', '/user/fortune-referral/tree');
             $commissionAmount = $this->getLevel1CommissionText();
 
             if ($user) {
