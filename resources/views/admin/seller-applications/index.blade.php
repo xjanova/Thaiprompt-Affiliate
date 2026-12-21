@@ -22,6 +22,35 @@
         </a>
     </div>
 
+    {{-- ── โหมดอนุมัติ: อัตโนมัติ / รอแอดมิน (มีผลกับคำขอใหม่เท่านั้น) ── --}}
+    <div class="tp-card" x-data="{ busy: false }">
+        <div style="display:flex; gap:16px; flex-wrap:wrap; align-items:center; justify-content:space-between;">
+            <div style="flex:1; min-width:240px;">
+                <div class="tp-section-h">โหมดอนุมัติคำขอเปิดร้าน</div>
+                <p class="tp-muted" style="margin:4px 0 0; font-size:.86rem; line-height:1.6;">
+                    @if($autoApprove)
+                        <strong style="color:var(--ink);">อนุมัติอัตโนมัติ</strong> — สมาชิกที่ยื่นคำขอจะเปิดร้านได้ทันที (ยังต้องผ่าน KYC ก่อนลงสินค้า) และแอดมินจะได้รับแจ้งเตือนที่กระดิ่ง
+                    @else
+                        <strong style="color:var(--ink);">รอแอดมินอนุมัติ</strong> — คำขอใหม่จะเข้าคิวด้านล่างจนกว่าแอดมินจะกดอนุมัติ
+                    @endif
+                    <br>การเปลี่ยนโหมดมีผลกับคำขอที่ยื่นหลังจากนี้ ส่วนคำขอที่ค้างอยู่ต้องกดอนุมัติเอง
+                </p>
+            </div>
+            <form method="POST" action="{{ route('admin.seller-applications.settings') }}" @submit="busy = true"
+                  style="display:flex; gap:8px; flex-wrap:wrap;">
+                @csrf
+                <button type="submit" name="auto_approve" value="0" :disabled="busy"
+                        class="tp-btn tp-btn-sm {{ $autoApprove ? '' : 'tp-btn-primary' }}" @disabled(! $autoApprove)>
+                    <i class="fas fa-user-check"></i> <span>รอแอดมินอนุมัติ</span>
+                </button>
+                <button type="submit" name="auto_approve" value="1" :disabled="busy"
+                        class="tp-btn tp-btn-sm {{ $autoApprove ? 'tp-btn-primary' : '' }}" @disabled($autoApprove)>
+                    <i class="fas fa-bolt"></i> <span>อนุมัติอัตโนมัติ</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
     {{-- ── KPI ── --}}
     <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px;">
         <div class="tp-card">

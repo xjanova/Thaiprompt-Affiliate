@@ -738,6 +738,7 @@ class NotificationService
             'alert' => '⚠️',
             'announcement' => '📢',
             'debt' => '🔴',
+            'seller_application' => '🏪',
             default => '🔔',
         };
     }
