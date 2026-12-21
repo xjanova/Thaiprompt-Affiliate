@@ -16,6 +16,14 @@
         'paypal' => ['transfer', 'PayPal', 'อีเมลบัญชี PayPal'],
     ];
     $activeCount = $paymentMethods->where('is_active', true)->count();
+    // 🏦 (2026-12-21) สถานะการยืนยันบัญชี → [คลาสป้าย, ข้อความ]
+    $vPill = [
+        'verified' => ['nvm-pill--ok', 'ยืนยันแล้ว'],
+        'pending' => ['nvm-pill--warn', 'รอตรวจสอบ'],
+        'rejected' => ['nvm-pill--bad', 'ไม่ผ่าน'],
+        'needs_proof' => ['nvm-pill--warn', 'ยังไม่ได้ส่งรูป'],
+    ];
+    $proofAccept = 'image/jpeg,image/png,image/webp';
 @endphp
 
 @section('content')
@@ -30,7 +38,7 @@
             @endif
             <div class="nvm-eyebrow nvm-latin">Payout accounts</div>
             <h1 id="nvm-pmp-h">บัญชีรับเงิน</h1>
-            <p class="nvm-ph__lead">บัญชีที่ใช้รับเงินตอนถอน · ชื่อบัญชีต้องตรงกับชื่อที่ยืนยันตัวตน (KYC)</p>
+            <p class="nvm-ph__lead">บัญชีที่ใช้รับเงินตอนถอน · ชื่อบัญชีต้องตรงกับชื่อที่ยืนยันตัวตน (KYC) · แอดมินตรวจรูปหน้าสมุดบัญชีก่อนจึงถอนได้</p>
             <div class="nvm-bal">
                 <small>บัญชีที่ใช้งานได้</small>
                 <b class="nvm-foil nvm-num">{{ $activeCount }}<span> บัญชี</span></b>
@@ -43,11 +51,12 @@
     </div>
 </section>
 
-@if($errors->any())
+@if($errors->any() || session('error'))
     <section class="nvm-card nvm-alert nvm-alert--bad" role="alert">
         <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
         <div class="nvm-alert__txt">
-            <b>เพิ่มบัญชีไม่สำเร็จ</b>
+            <b>บันทึกไม่สำเร็จ</b>
+            @if(session('error'))<p>{{ session('error') }}</p>@endif
             @foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach
         </div>
     </section>
@@ -58,7 +67,7 @@
         {{-- ── ฟอร์มเพิ่มบัญชี ── ช่องของประเภทที่ไม่ได้เลือกถูก disable (ไม่ถูกส่งไปเลย) --}}
         <section class="nvm-card nvm-box" x-show="open" x-cloak x-ref="form" aria-labelledby="nvm-pmf-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">New account</small><h2 id="nvm-pmf-h">เพิ่มบัญชีรับเงิน</h2></div></div>
-            <form method="POST" action="{{ route('user.wallet.payment-method.store') }}" class="nvm-form" @submit="busy = true">
+            <form method="POST" action="{{ route('user.wallet.payment-method.store') }}" enctype="multipart/form-data" class="nvm-form" @submit="busy = true">
                 @csrf
                 <div class="nvm-field">
                     <span class="nvm-label" id="nvm-pmt-lbl">ประเภทบัญชี <em>*</em></span>
@@ -111,6 +120,13 @@
                     </div>
                 </template>
 
+                {{-- 🏦 (2026-12-21) หลักฐานบัญชี — แอดมินเทียบชื่อ/เลขบัญชีกับชื่อที่ผ่าน KYC ก่อนให้ถอนเงิน --}}
+                <div class="nvm-field">
+                    <label class="nvm-label" for="pm-proof">รูปหน้าสมุดบัญชี หรือภาพหน้าจอแอปธนาคาร <em>*</em></label>
+                    <input id="pm-proof" type="file" name="verification_proof" required accept="{{ $proofAccept }}" class="nvm-input @error('verification_proof') is-bad @enderror">
+                    <span class="nvm-help">ต้องเห็นชื่อเจ้าของบัญชีและเลขบัญชีชัดเจน (JPG, PNG, WEBP ไม่เกิน 5MB) · แอดมินตรวจแล้วจึงใช้ถอนเงินได้</span>
+                </div>
+
                 <label class="nvm-check">
                     <input type="checkbox" name="is_default" value="1" @checked(old('is_default'))>
                     <span>ตั้งเป็นบัญชีค่าเริ่มต้นตอนถอนเงิน</span>
@@ -152,6 +168,10 @@
                                 @elseif(! $method->is_active)
                                     <span class="nvm-pill">ปิดใช้งาน</span>
                                 @endif
+                                @if($method->is_active)
+                                    @php [$vCls, $vTxt] = $vPill[$method->verification_state] ?? $vPill['pending']; @endphp
+                                    <span class="nvm-pill {{ $vCls }}">{{ $vTxt }}</span>
+                                @endif
                             </div>
                             <div class="nvm-pm__name">{{ $method->name }}</div>
                             @if($method->type === 'bank_transfer')
@@ -162,6 +182,29 @@
                                 <div class="nvm-pm__no nvm-num">{{ $maskNo($method->account_number) }}</div>
                             @elseif($method->type === 'paypal')
                                 <div class="nvm-pm__sub">{{ $method->paypal_email }}</div>
+                            @endif
+                            @if($method->is_active && ! $method->is_verified)
+                                {{-- ยังไม่ยืนยัน → บอกเหตุผล + ส่งรูปใหม่ได้ทันที --}}
+                                <div class="nvm-pm__sub">
+                                    @if($method->verification_state === 'rejected')
+                                        ไม่ผ่านการตรวจ: {{ $method->rejection_reason ?: 'ไม่ระบุเหตุผล' }} — ส่งรูปใหม่ได้ด้านล่าง
+                                    @elseif($method->verification_state === 'needs_proof')
+                                        ส่งรูปหน้าสมุดบัญชีเพื่อให้แอดมินยืนยัน{{ $requireVerifiedBank ? ' — ยังใช้ถอนเงินไม่ได้' : '' }}
+                                    @else
+                                        ส่งรูปแล้ว{{ $method->verification_submitted_at ? ' เมื่อ '.$method->verification_submitted_at->format('d/m/Y H:i') : '' }} · รอแอดมินตรวจสอบ
+                                    @endif
+                                    @if(filled($method->verification_proof_path))
+                                        · <a class="nvm-link" href="{{ route('user.wallet.payment-method.proof.show', $method->id) }}" target="_blank" rel="noopener">ดูรูปที่ส่ง</a>
+                                    @endif
+                                </div>
+                                @if($method->verification_state !== 'pending')
+                                    <form method="POST" action="{{ route('user.wallet.payment-method.proof', $method->id) }}" enctype="multipart/form-data" class="nvm-form" x-data="{ sending: false }" @submit="sending = true" @pageshow.window="sending = false">
+                                        @csrf
+                                        <label class="nvm-label" for="pm-proof-{{ $method->id }}">รูปหน้าสมุดบัญชี / ภาพหน้าจอแอปธนาคาร</label>
+                                        <input id="pm-proof-{{ $method->id }}" type="file" name="verification_proof" required accept="{{ $proofAccept }}" class="nvm-input">
+                                        <button type="submit" class="nvm-btn nvm-btn--gold nvm-btn--sm" :disabled="sending"><span x-text="sending ? 'กำลังส่ง…' : 'ส่งรูปให้แอดมินตรวจ'">ส่งรูปให้แอดมินตรวจ</span></button>
+                                    </form>
+                                @endif
                             @endif
                             <div class="nvm-pm__acts" x-data="{ ask: false, busy: false }">
                                 @if(! $method->is_default && $method->is_active)
@@ -192,6 +235,8 @@
         <ol class="nvm-steps">
             <li>บัญชีรับเงินใช้สำหรับถอนเงินเท่านั้น มีได้หลายบัญชี</li>
             <li>ชื่อเจ้าของบัญชีต้องตรงกับชื่อที่ยืนยันตัวตน (KYC)</li>
+            <li>แนบรูปหน้าสมุดบัญชีหรือภาพหน้าจอแอปธนาคาร แอดมินตรวจแล้วบัญชีจะขึ้น "ยืนยันแล้ว" จึงใช้ถอนเงินได้</li>
+            <li>เปลี่ยนเลขบัญชี/ธนาคาร/ชื่อบัญชี ต้องตรวจใหม่ทุกครั้ง</li>
             <li>บัญชีค่าเริ่มต้นจะถูกเลือกไว้ให้ตอนถอนเงิน</li>
             <li>ลบบัญชีได้ตลอด — คำขอถอนที่ยื่นไปแล้วยังโอนตามข้อมูลเดิม</li>
         </ol>

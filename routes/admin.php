@@ -394,6 +394,21 @@ Route::prefix('withdrawals')->name('withdrawals.')->group(function () {
     Route::post('/batch-approve', [WithdrawalController::class, 'batchApprove'])->name('batch-approve');
 });
 
+// 🏦 (2026-12-21) คิวยืนยันบัญชีรับเงิน — ตรวจรูปหน้าสมุดบัญชีก่อนให้ถอนเงิน (สิทธิ์ approve_withdrawals)
+Route::prefix('payout-accounts')->name('payout-accounts.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Admin\PayoutAccountVerificationController::class, 'index'])->name('index');
+    Route::get('/{paymentMethod}/proof', [\App\Http\Controllers\Admin\PayoutAccountVerificationController::class, 'proof'])
+        ->whereNumber('paymentMethod')
+        ->middleware('throttle:120,1,admin-payout-proof')
+        ->name('proof');
+    Route::post('/{paymentMethod}/verify', [\App\Http\Controllers\Admin\PayoutAccountVerificationController::class, 'verify'])
+        ->whereNumber('paymentMethod')
+        ->name('verify');
+    Route::post('/{paymentMethod}/reject', [\App\Http\Controllers\Admin\PayoutAccountVerificationController::class, 'reject'])
+        ->whereNumber('paymentMethod')
+        ->name('reject');
+});
+
 // Wallet Settings Management
 Route::prefix('wallet-settings')->name('wallet-settings.')->group(function () {
     Route::get('/', [WalletSettingsController::class, 'index'])->name('index');

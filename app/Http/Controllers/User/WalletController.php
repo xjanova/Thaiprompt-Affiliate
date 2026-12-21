@@ -442,6 +442,8 @@ class WalletController extends Controller
 
         $wallet = $this->walletService->getOrCreateWallet($user);
         $paymentMethods = $user->paymentMethods()->active()->get();
+        // 🏦 (2026-12-21) เปิดอยู่ = เลือกได้เฉพาะบัญชีที่แอดมินยืนยันแล้ว (หน้าเว็บปิดตัวเลือกอื่นพร้อมบอกสถานะ)
+        $requireVerifiedBank = \App\Services\PayoutAccountVerificationService::requiredForWithdrawal();
 
         // นโยบายค่าธรรมเนียม/ภาษี — ส่งให้หน้าเว็บแสดงยอดสุทธิก่อนกดยืนยัน
         // (เดิมหน้าเว็บไม่บอกค่าธรรมเนียมเลย ลูกค้าจะงงว่าทำไมได้เงินไม่เต็ม)
@@ -457,7 +459,7 @@ class WalletController extends Controller
             'tax_percentage' => (float) \App\Models\WalletSetting::get('tax_percentage', 0),
         ];
 
-        return view('user.wallet.withdraw', compact('wallet', 'paymentMethods', 'feePolicy'));
+        return view('user.wallet.withdraw', compact('wallet', 'paymentMethods', 'feePolicy', 'requireVerifiedBank'));
     }
 
     /**
@@ -616,8 +618,9 @@ class WalletController extends Controller
     {
         $user = auth()->user();
         $paymentMethods = $user->paymentMethods()->latest()->get();
+        $requireVerifiedBank = \App\Services\PayoutAccountVerificationService::requiredForWithdrawal();
 
-        return view('user.wallet.payment-methods', compact('paymentMethods'));
+        return view('user.wallet.payment-methods', compact('paymentMethods', 'requireVerifiedBank'));
     }
 
     /**
@@ -635,7 +638,9 @@ class WalletController extends Controller
             'bank_name' => 'nullable|required_if:type,bank_transfer|string|max:255',
             'paypal_email' => 'nullable|required_if:type,paypal|email|max:255',
             'is_default' => 'boolean',
-        ], [
+            // 🏦 (2026-12-21) รูปหน้าสมุดบัญชี/ภาพหน้าจอแอปธนาคาร — แอดมินใช้ยืนยันบัญชีก่อนให้ถอนเงิน
+            'verification_proof' => array_merge(['required'], \App\Services\PayoutAccountVerificationService::PROOF_RULES),
+        ], array_merge(\App\Services\PayoutAccountVerificationService::proofMessages(), [
             'type.required' => 'กรุณาเลือกประเภทบัญชีรับเงิน',
             'name.required' => 'กรุณาตั้งชื่อเรียกบัญชีนี้',
             'account_name.required_if' => 'กรุณากรอกชื่อเจ้าของบัญชี',
@@ -644,7 +649,9 @@ class WalletController extends Controller
             'bank_name.required_if' => 'กรุณาเลือกธนาคาร',
             'paypal_email.required_if' => 'กรุณากรอกอีเมล PayPal',
             'paypal_email.email' => 'อีเมล PayPal ไม่ถูกต้อง',
-        ]);
+        ]));
+        // ไฟล์ไม่ใช่ข้อมูลบัญชี — เอาออกก่อน create (เก็บผ่าน PayoutAccountVerificationService)
+        unset($validated['verification_proof']);
 
         // เก็บเฉพาะช่องของประเภทที่เลือก — ไม่ให้ค่าค้างข้ามประเภท
         $keep = match ($validated['type']) {
@@ -662,18 +669,52 @@ class WalletController extends Controller
         $validated['is_active'] = true;
 
         try {
-            // 🔒 (2026-07-15) ใช้ $validated ไม่ใช่ $request->all()
-            //    PaymentMethod::$fillable มี is_verified/verified_at อยู่ด้วย และ validator
-            //    ไม่ตัด key ที่ไม่ได้ประกาศออกจาก all() → เดิมผู้ใช้ยิง is_verified=1 มาเอง
-            //    แล้วรับรองบัญชีธนาคารตัวเองว่าผ่านการตรวจแล้วได้
-            //    (ยังไม่มีโค้ดไหนอ่าน is_verified — แต่ถ้าวันไหนบังคับใช้ตอนถอนเงิน
-            //     ช่องนี้จะกลายเป็นทางข้ามทันที)
-            $paymentMethod = auth()->user()->paymentMethods()->create($validated);
+            // 🔒 (2026-07-15) ใช้ $validated ไม่ใช่ $request->all() — เดิมผู้ใช้ยิง is_verified=1 มาเอง
+            //    แล้วรับรองบัญชีธนาคารตัวเองได้ · (2026-12-21) ตอนนี้ is_verified ถูกบังคับใช้ตอนถอนเงินแล้ว
+            //    และเอาออกจาก PaymentMethod::$fillable ด้วย (กันสองชั้น) — แอดมินยืนยันผ่าน PayoutAccountVerificationService เท่านั้น
+            // สร้างบัญชี + เก็บรูปใน transaction เดียว — เก็บรูปไม่สำเร็จ = ไม่มีบัญชีไร้หลักฐานค้าง (ค่าเริ่มต้นเดิมก็ไม่ถูกล้าง)
+            DB::transaction(function () use ($validated, $request) {
+                $paymentMethod = auth()->user()->paymentMethods()->create($validated);
 
-            return redirect()->back()->with('success', 'เพิ่มช่องทางการรับเงินเรียบร้อยแล้ว');
+                app(\App\Services\PayoutAccountVerificationService::class)
+                    ->storeProof($paymentMethod, $request->file('verification_proof'));
+            });
+
+            return redirect()->back()->with('success', 'เพิ่มบัญชีรับเงินแล้ว — รอแอดมินตรวจสอบรูปหน้าสมุดบัญชี เมื่อยืนยันแล้วจึงจะใช้ถอนเงินได้');
+        } catch (Exception $e) {
+            return redirect()->back()->withInput($request->except('verification_proof'))->with('error', $this->userErrorText($e));
+        }
+    }
+
+    /**
+     * 🏦 (2026-12-21) ส่งรูปหน้าสมุดบัญชีให้บัญชีเดิม (บัญชีเก่าที่ยังไม่มีรูป / บัญชีที่ไม่ผ่านแล้วส่งใหม่)
+     */
+    public function uploadPaymentMethodProof(Request $request, $id)
+    {
+        $request->validate([
+            'verification_proof' => array_merge(['required'], \App\Services\PayoutAccountVerificationService::PROOF_RULES),
+        ], \App\Services\PayoutAccountVerificationService::proofMessages());
+
+        $paymentMethod = auth()->user()->paymentMethods()->active()->findOrFail($id);
+
+        try {
+            app(\App\Services\PayoutAccountVerificationService::class)
+                ->storeProof($paymentMethod, $request->file('verification_proof'));
+
+            return redirect()->back()->with('success', 'ส่งรูปหน้าสมุดบัญชีแล้ว รอแอดมินตรวจสอบ');
         } catch (Exception $e) {
             return redirect()->back()->with('error', $this->userErrorText($e));
         }
+    }
+
+    /**
+     * 🏦 (2026-12-21) เปิดรูปหน้าสมุดบัญชีของตัวเอง (private disk) — บัญชีคนอื่น = 404
+     */
+    public function paymentMethodProof($id)
+    {
+        $paymentMethod = auth()->user()->paymentMethods()->findOrFail($id);
+
+        return app(\App\Services\PayoutAccountVerificationService::class)->proofResponse($paymentMethod);
     }
 
     /**

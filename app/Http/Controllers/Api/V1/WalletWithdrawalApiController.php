@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Exceptions\PayoutAccountNotVerifiedException;
 use App\Http\Controllers\Controller;
 use App\Models\PaymentMethod;
 use App\Models\User;
@@ -9,6 +10,7 @@ use App\Models\Wallet;
 use App\Models\WalletSetting;
 use App\Models\WithdrawalRequest;
 use App\Services\NotificationService;
+use App\Services\PayoutAccountVerificationService;
 use App\Services\WalletService;
 use App\Services\WithdrawalService;
 use Illuminate\Http\JsonResponse;
@@ -51,6 +53,8 @@ class WalletWithdrawalApiController extends Controller
             'kyc_verified' => $user->isKycVerified(),
             // 📧 (2026-12-18) ต้องมีอีเมลจริงก่อนถอน — false = แอปพาไปหน้าแก้อีเมล
             'email_ready' => WithdrawalService::hasRequiredEmail($user),
+            // 🏦 (2026-12-21) true = ถอนได้เฉพาะบัญชีที่ verification_status = verified (แอปปิดปุ่มบัญชีอื่น)
+            'require_verified_bank' => PayoutAccountVerificationService::requiredForWithdrawal(),
             'limits' => [
                 'min_amount' => (float) WalletSetting::get('withdrawal_min_amount', 0),
                 'max_amount' => (float) WalletSetting::get('withdrawal_max_amount', 999999999),
@@ -143,6 +147,17 @@ class WalletWithdrawalApiController extends Controller
         $method = $this->resolvePaymentMethod($user, $request->input('payment_method_id'), $request->input('payment_method'));
         if (! $method) {
             return $this->error('กรุณาเพิ่มบัญชีรับเงินก่อนถอนเงิน', 'PAYMENT_METHOD_REQUIRED', 422);
+        }
+
+        // 🏦 (2026-12-21) บัญชียังไม่ผ่านการยืนยัน → บอกสถานะก่อนตรวจ PIN (ไม่กินจำนวนครั้ง PIN)
+        //    WithdrawalService ตรวจซ้ำอีกชั้นใต้ lock
+        if (PayoutAccountVerificationService::requiredForWithdrawal() && ! $method->is_verified) {
+            return $this->bankNotVerifiedError(new PayoutAccountNotVerifiedException(
+                PayoutAccountVerificationService::blockedMessage($method),
+                $method->verification_state,
+                (int) $method->id,
+                $method->rejection_reason
+            ));
         }
 
         $rangeErrors = WalletSetting::validateWithdrawalAmount($amount);
@@ -250,6 +265,8 @@ class WalletWithdrawalApiController extends Controller
      * POST /api/v1/wallet/bank-accounts — เพิ่มบัญชีรับเงิน (ต้องยืนยัน PIN)
      *
      * body: type (bank_transfer|promptpay), account_name, account_number, bank_name (บังคับเมื่อ bank_transfer), bank_code?, name?, is_default?, pin
+     *       verification_proof? (multipart รูปหน้าสมุดบัญชี/ภาพหน้าจอแอปธนาคาร — ไม่บังคับเพื่อให้แอปรุ่นเก่ายังเพิ่มบัญชีได้
+     *       แต่บัญชีจะถอนไม่ได้จนกว่าจะส่งรูป (POST /bank-accounts/{id}/proof หรือหน้าเว็บ) และแอดมินยืนยัน)
      */
     public function storeBankAccount(Request $request): JsonResponse
     {
@@ -262,7 +279,8 @@ class WalletWithdrawalApiController extends Controller
             'name' => 'nullable|string|max:255',
             'is_default' => 'nullable|boolean',
             'pin' => 'required|string|max:20',
-        ], [
+            'verification_proof' => array_merge(['nullable'], PayoutAccountVerificationService::PROOF_RULES),
+        ], array_merge(PayoutAccountVerificationService::proofMessages(), [
             'type.required' => 'กรุณาเลือกประเภทบัญชี',
             'type.in' => 'ประเภทบัญชีไม่ถูกต้อง',
             'account_name.required' => 'กรุณากรอกชื่อบัญชี',
@@ -270,7 +288,7 @@ class WalletWithdrawalApiController extends Controller
             'account_number.regex' => 'เลขบัญชีหรือเบอร์พร้อมเพย์ไม่ถูกต้อง',
             'bank_name.required_if' => 'กรุณาเลือกธนาคาร',
             'pin.required' => 'กรุณากรอก PIN กระเป๋าเงิน',
-        ]);
+        ]));
         if ($validator->fails()) {
             return $this->validationError($validator->errors()->toArray());
         }
@@ -305,7 +323,7 @@ class WalletWithdrawalApiController extends Controller
         $isFirst = ! PaymentMethod::where('user_id', $user->id)->where('is_active', true)->exists();
         $bankName = $type === 'promptpay' ? 'พร้อมเพย์' : trim((string) $request->input('bank_name'));
 
-        // ไม่รับ is_verified จาก client — แอดมินเป็นผู้ยืนยันบัญชี
+        // ไม่รับ is_verified จาก client — แอดมินเป็นผู้ยืนยันบัญชี (PayoutAccountVerificationService)
         $method = new PaymentMethod;
         $method->forceFill([
             'user_id' => $user->id,
@@ -318,11 +336,58 @@ class WalletWithdrawalApiController extends Controller
             'is_active' => true,
             'is_default' => $isFirst || (bool) $request->boolean('is_default'),
             'is_verified' => false,
+            'verification_status' => PaymentMethod::STATUS_PENDING,
         ])->save();
 
         $this->notifySecurityChange($user, 'เพิ่มบัญชีรับเงินใหม่', 'มีการเพิ่มบัญชีรับเงิน '.$method->bank_name.' ลงท้าย '.substr($number, -4).' ถ้าไม่ใช่คุณ กรุณาติดต่อทีมงานทันที');
 
-        return $this->ok('เพิ่มบัญชีรับเงินสำเร็จ', $this->serializePaymentMethod($method->fresh()), 201);
+        $message = 'เพิ่มบัญชีรับเงินสำเร็จ — กรุณาส่งรูปหน้าสมุดบัญชีเพื่อให้แอดมินยืนยันก่อนถอนเงิน';
+        if ($request->hasFile('verification_proof')) {
+            try {
+                app(PayoutAccountVerificationService::class)->storeProof($method, $request->file('verification_proof'));
+                $message = 'เพิ่มบัญชีรับเงินสำเร็จ — รอแอดมินตรวจสอบหน้าสมุดบัญชีก่อนจึงจะถอนเงินเข้าบัญชีนี้ได้';
+            } catch (\Throwable $e) {
+                // บัญชีถูกสร้างแล้ว — รูปส่งใหม่ได้ที่ POST /bank-accounts/{id}/proof
+                Log::warning('API bank account proof upload failed', ['payment_method_id' => $method->id, 'error' => $e->getMessage()]);
+                $message = 'เพิ่มบัญชีรับเงินสำเร็จ แต่อัปโหลดรูปหน้าสมุดบัญชีไม่สำเร็จ กรุณาส่งรูปอีกครั้ง';
+            }
+        }
+
+        return $this->ok($message, $this->serializePaymentMethod($method->fresh()), 201);
+    }
+
+    /**
+     * POST /api/v1/wallet/bank-accounts/{id}/proof — ส่งรูปหน้าสมุดบัญชี/ภาพหน้าจอแอปธนาคาร ให้แอดมินยืนยัน
+     *
+     * body (multipart): verification_proof — ใช้กับบัญชีเดิมที่ยังไม่มีรูป หรือบัญชีที่ไม่ผ่านแล้วส่งรูปใหม่
+     * ไม่ต้องใช้ PIN: ไม่ได้เปลี่ยนปลายทางเงิน (บัญชีที่ส่งรูปใหม่ต้องรอแอดมินตรวจอีกครั้งเสมอ)
+     */
+    public function uploadBankAccountProof(Request $request, int $id): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'verification_proof' => array_merge(['required'], PayoutAccountVerificationService::PROOF_RULES),
+        ], PayoutAccountVerificationService::proofMessages());
+        if ($validator->fails()) {
+            return $this->validationError($validator->errors()->toArray());
+        }
+
+        $method = PaymentMethod::where('user_id', $request->user()->id)->where('is_active', true)->find($id);
+        if (! $method) {
+            return $this->error('ไม่พบบัญชีรับเงินนี้', 'NOT_FOUND', 404);
+        }
+        if ($method->is_verified) {
+            return $this->error('บัญชีนี้ยืนยันแล้ว ไม่ต้องส่งรูปใหม่', 'ALREADY_VERIFIED', 409);
+        }
+
+        try {
+            app(PayoutAccountVerificationService::class)->storeProof($method, $request->file('verification_proof'));
+        } catch (\Throwable $e) {
+            Log::warning('API bank account proof upload failed', ['payment_method_id' => $id, 'error' => $e->getMessage()]);
+
+            return $this->error('อัปโหลดรูปหน้าสมุดบัญชีไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 'UPLOAD_FAILED', 422);
+        }
+
+        return $this->ok('ส่งรูปหน้าสมุดบัญชีแล้ว รอแอดมินตรวจสอบ', $this->serializePaymentMethod($method->fresh()));
     }
 
     /**
@@ -494,6 +559,9 @@ class WalletWithdrawalApiController extends Controller
             return (clone $base)->find((int) $id);
         }
 
+        // ไม่ได้ระบุ id → เลือกบัญชีที่ยืนยันแล้วก่อน (ค่อยตามด้วยบัญชีหลัก)
+        $base->orderByDesc('is_verified');
+
         $mapped = match ($type) {
             'bank', 'bank_transfer' => 'bank_transfer',
             'promptpay' => 'promptpay',
@@ -540,6 +608,14 @@ class WalletWithdrawalApiController extends Controller
             'account_last4' => substr($number, -4),
             'is_default' => (bool) $m->is_default,
             'is_verified' => (bool) $m->is_verified,
+            // 🏦 (2026-12-21) สถานะการยืนยันบัญชี: verified | pending | rejected | needs_proof (ยังไม่ส่งรูป)
+            'verification_status' => $m->verification_state,
+            'verification_label' => $m->verification_label,
+            'rejection_reason' => $m->verification_state === PaymentMethod::STATUS_REJECTED ? $m->rejection_reason : null,
+            'has_proof' => filled($m->verification_proof_path),
+            'proof_submitted_at' => $m->verification_submitted_at?->toIso8601String(),
+            'verified_at' => $m->verified_at?->toIso8601String(),
+            'can_withdraw' => (bool) $m->is_active && ((bool) $m->is_verified || ! PayoutAccountVerificationService::requiredForWithdrawal()),
             'created_at' => $m->created_at?->toIso8601String(),
         ];
     }
@@ -588,6 +664,10 @@ class WalletWithdrawalApiController extends Controller
         $message = $e->getMessage();
         Log::warning('API withdraw failed', ['error' => $message]);
 
+        if ($e instanceof PayoutAccountNotVerifiedException) {
+            return $this->bankNotVerifiedError($e);
+        }
+
         return match (true) {
             $message === WithdrawalService::EMAIL_REQUIRED_MESSAGE => $this->error($message, 'EMAIL_REQUIRED', 403),
             str_contains($message, 'KYC') => $this->error('กรุณายืนยันตัวตน (KYC) ก่อนถอนเงิน', 'KYC_REQUIRED', 403),
@@ -597,6 +677,18 @@ class WalletWithdrawalApiController extends Controller
             str_contains($message, 'ไม่สามารถใช้งานได้'), $message === 'Wallet is not active' => $this->error('กระเป๋าเงินถูกล็อกชั่วคราว', 'WALLET_LOCKED', 403),
             default => $this->error('ส่งคำขอถอนเงินไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 'WITHDRAW_FAILED', 500),
         };
+    }
+
+    /**
+     * บัญชีรับเงินยังไม่ผ่านการยืนยัน — รหัส BANK_NOT_VERIFIED + สถานะ ให้แอปพาไปหน้าส่งรูป
+     */
+    private function bankNotVerifiedError(PayoutAccountNotVerifiedException $e): JsonResponse
+    {
+        return $this->error($e->getMessage(), 'BANK_NOT_VERIFIED', 422, [
+            'payment_method_id' => $e->paymentMethodId,
+            'verification_status' => $e->state,
+            'rejection_reason' => $e->state === PaymentMethod::STATUS_REJECTED ? $e->rejectionReason : null,
+        ]);
     }
 
     private function notifySecurityChange(User $user, string $title, string $message): void

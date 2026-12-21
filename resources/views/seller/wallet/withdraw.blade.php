@@ -58,6 +58,28 @@
                     <a href="{{ route('user.wallet.payment-methods') }}" class="tp-btn" style="display:inline-block; padding:11px 22px; border-radius:13px; background:linear-gradient(135deg, var(--accent1), var(--accent2)); color:#fff; font-weight:700; font-size:14px; box-shadow:var(--raise);">เพิ่มช่องทางรับเงิน</a>
                 @endif
             </div>
+        @elseif(! empty($withdrawalSettings['require_verified_bank']) && $paymentMethods->where('is_verified', true)->isEmpty())
+            {{-- 🏦 (2026-12-21) มีบัญชีแต่ยังไม่มีบัญชีไหนผ่านการยืนยัน → บอกสถานะทีละบัญชี + ทางไปส่งรูป --}}
+            <div class="tp-card" style="padding:28px 24px; box-shadow:var(--inset-sm);" data-tour="shop.withdraw.unverified">
+                <div style="text-align:center;">
+                    <span style="font-size:44px; display:block; margin-bottom:10px;">🏦</span>
+                    <h3 style="font-size:16px; font-weight:800; color:var(--ink); margin:0 0 6px;">บัญชีรับเงินยังไม่ผ่านการยืนยัน</h3>
+                    <p style="color:var(--ink2); font-size:13.5px; margin:0 0 14px;">ถอนเงินได้เฉพาะบัญชีที่แอดมินตรวจรูปหน้าสมุดบัญชีแล้ว</p>
+                </div>
+                <ul style="margin:0 0 16px; padding-left:18px; color:var(--ink2); font-size:13px; display:flex; flex-direction:column; gap:6px;">
+                    @foreach($paymentMethods as $method)
+                        <li>
+                            <b style="color:var(--ink);">{{ $method->bank_name ?: $method->name }} ({{ substr((string) $method->account_number, -4) }})</b> —
+                            {{ $method->verification_label }}@if($method->verification_state === 'rejected' && $method->rejection_reason): {{ $method->rejection_reason }}@endif
+                        </li>
+                    @endforeach
+                </ul>
+                @if(\Illuminate\Support\Facades\Route::has('user.wallet.payment-methods'))
+                    <div style="text-align:center;">
+                        <a href="{{ route('user.wallet.payment-methods') }}" class="tp-btn" style="display:inline-block; padding:11px 22px; border-radius:13px; background:linear-gradient(135deg, var(--accent1), var(--accent2)); color:#fff; font-weight:700; font-size:14px; box-shadow:var(--raise);">ส่งรูป / ดูสถานะบัญชีรับเงิน</a>
+                    </div>
+                @endif
+            </div>
         @elseif($balance <= 0)
             <div class="tp-card" style="padding:32px 24px; text-align:center; box-shadow:var(--inset-sm);" data-tour="shop.withdraw.no-balance">
                 <span style="font-size:48px; display:block; margin-bottom:12px;">💰</span>
@@ -75,7 +97,8 @@
                             style="width:100%; padding:12px 14px; border-radius:12px; background:var(--surf); box-shadow:var(--inset-sm); border:1px solid transparent; color:var(--ink); font-size:14px;">
                         <option value="">-- เลือกช่องทางรับเงิน --</option>
                         @foreach($paymentMethods as $method)
-                            <option value="{{ $method->id }}" {{ old('payment_method_id') == $method->id ? 'selected' : '' }}>
+                            @php $canPick = empty($withdrawalSettings['require_verified_bank']) || $method->is_verified; @endphp
+                            <option value="{{ $method->id }}" {{ $canPick && old('payment_method_id') == $method->id ? 'selected' : '' }} @disabled(! $canPick)>
                                 @if($method->type === 'bank_transfer')
                                     🏦 {{ $method->bank_name }} - {{ $method->account_name }} ({{ substr($method->account_number, -4) }})
                                 @elseif($method->type === 'promptpay')
@@ -86,6 +109,7 @@
                                     📌 {{ $method->type }} - {{ $method->account_name }}
                                 @endif
                                 @if($method->is_default) ⭐ (ค่าเริ่มต้น) @endif
+                                @if(! $canPick) — {{ $method->verification_label }} (ยังเลือกไม่ได้) @endif
                             </option>
                         @endforeach
                     </select>
@@ -128,6 +152,9 @@
                         <li>จำนวนเงินขั้นต่ำในการถอนคือ {{ number_format($withdrawalSettings['min_amount']) }} บาท</li>
                         <li>ระบบจะตรวจสอบและดำเนินการภายใน 1-3 วันทำการ</li>
                         <li>กรุณาตรวจสอบข้อมูลบัญชีให้ถูกต้อง</li>
+                        @if(!empty($withdrawalSettings['require_verified_bank']))
+                            <li>ถอนได้เฉพาะบัญชีที่แอดมินยืนยันหน้าสมุดบัญชีแล้ว (บัญชีที่ยังไม่ผ่านจะเลือกไม่ได้)</li>
+                        @endif
                         <li>หากพบปัญหา กรุณาติดต่อฝ่ายสนับสนุน</li>
                     </ul>
                 </div>

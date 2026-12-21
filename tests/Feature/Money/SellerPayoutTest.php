@@ -118,6 +118,8 @@ class SellerPayoutTest extends MoneyTestCase
             'is_active' => true,
             'is_default' => true,
         ]);
+        // 🏦 (2026-12-21) ถอนได้เฉพาะบัญชีที่แอดมินยืนยันแล้ว — เทสต์นี้ไม่ได้ทดสอบด่านนั้น จึงตั้งเป็นยืนยันแล้ว
+        $method->forceFill(['is_verified' => true, 'verified_at' => now(), 'verification_status' => 'verified'])->save();
 
         $service = app(WithdrawalService::class);
         $request = $service->createWithdrawalRequest($seller->fresh(), 300, $method->id, 'ถอนรายได้', null);
