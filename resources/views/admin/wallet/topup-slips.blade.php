@@ -72,7 +72,7 @@
                     [$dLabel, $dClass] = $decisionLabel[$check['decision'] ?? ''] ?? ['ยังไม่ได้ตรวจ', 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300'];
                 @endphp
                 <article class="p-5 grid grid-cols-1 lg:grid-cols-[160px_minmax(0,1fr)_minmax(0,320px)] gap-5"
-                         x-data="{ showReject: false, showApprove: false, busy: false }">
+                         x-data="{ showReject: false, showApprove: false, busy: false }" @pageshow.window="busy = false">
                     {{-- รูปสลิป --}}
                     <a href="{{ route('admin.wallet-topup-slips.slip', $txn->id) }}" target="_blank" rel="noopener" class="block">
                         <img src="{{ route('admin.wallet-topup-slips.slip', $txn->id) }}" alt="สลิปของ {{ $txn->transaction_id }}" loading="lazy"

@@ -184,6 +184,13 @@ class WalletSlipAutoApprover
             return $this->review($txn, 'passed_manual', 'สลิปผ่านครบทุกด่าน แต่ปิดการอนุมัติอัตโนมัติไว้ — ตรวจแล้วกดอนุมัติได้เลย', $slip);
         }
 
+        // ── ด่าน 5.5: บิลที่แอดมินอนุมัติมือโดยไม่มีเลขอ้างอิง (SlipOK อ่านไม่ได้ตอนนั้น) ─────
+        //    ไม่ได้ลงทะเบียนกลาง → ลูกค้าแคปสลิปรายการเดิมใหม่ (ไฟล์ไม่ซ้ำ) อาจได้เงินซ้ำ
+        //    ยอดตรงกับบิลแบบนั้นของคนเดียวกันในช่วงอายุสลิป = ให้แอดมินดูก่อน
+        if ($other = $this->unclaimedManualApprovalLike($txn, $paid)) {
+            return $this->review($txn, 'possible_manual_duplicate', 'ยอดตรงกับบิล '.$other->transaction_id.' ที่แอดมินอนุมัติไปโดยไม่มีเลขอ้างอิงสลิป — ตรวจว่าเป็นการโอนคนละครั้งก่อนอนุมัติ', $slip);
+        }
+
         // ── ด่าน 6: จองเลขอ้างอิง + เติมเงิน (ล็อกบิล) ────────────────────────────────
         return $this->claimAndCredit($txn, $slip, $credit, $overpaid, $trigger, $admin, $slipok, $userKey);
     }
@@ -359,6 +366,37 @@ class WalletSlipAutoApprover
         }
     }
 
+    /**
+     * บิลสลิปอื่นของผู้ใช้คนเดียวกันที่เติมเงินแล้วโดยไม่มีเลขอ้างอิงในทะเบียนกลาง และยอดเท่ากับสลิปนี้
+     */
+    private function unclaimedManualApprovalLike(PaymentTransaction $txn, float $paid): ?PaymentTransaction
+    {
+        return PaymentTransaction::query()
+            ->where('user_id', $txn->user_id)
+            ->where('type', 'wallet_topup')
+            ->where('payment_method', PaymentGatewayService::BANK_SLIP_METHOD)
+            ->where('status', 'completed')
+            ->whereKeyNot($txn->id)
+            ->where('created_at', '>=', now()->subDays(SlipOkService::MAX_SLIP_AGE_DAYS + 1))
+            ->latest()
+            ->limit(50)
+            ->get()
+            ->first(function (PaymentTransaction $other) use ($paid) {
+                $ref = data_get($other->gateway_response, 'slipok_trans_ref') ?: data_get($other->metadata, 'slip_check.trans_ref');
+                if (! empty($ref)) {
+                    return false; // มีเลขอ้างอิง = ทะเบียนกลางกันซ้ำให้แล้ว
+                }
+
+                foreach ([data_get($other->metadata, 'original_amount'), $other->amount, data_get($other->metadata, 'slip_check.slip_amount')] as $amount) {
+                    if ($amount !== null && abs(round((float) $amount, 2) - $paid) < 0.005) {
+                        return true;
+                    }
+                }
+
+                return false;
+            });
+    }
+
     /** เลขอ้างอิงนี้ถูกจองให้บิลนี้เอง (ตรวจซ้ำบิลเดิม ไม่ใช่การใช้ซ้ำ) */
     private function isOwnClaim(string $transRef, PaymentTransaction $txn): bool
     {
@@ -375,8 +413,8 @@ class WalletSlipAutoApprover
     /**
      * บัญชีปลายทางในสลิปตรงกับบัญชีบริษัทไหม
      *
-     * SlipOK ปิดเลขบางหลัก (เช่น "xxx-x-x5514-x") → เทียบทีละตำแหน่งเมื่อความยาวเท่ากัน
-     * ไม่งั้นเทียบชุดตัวเลขที่เห็น (≥4 หลัก) ว่าอยู่ในเลขของเรา หรือ 4 หลักท้ายตรงกัน
+     * SlipOK ปิดเลขบางหลัก (เช่น "xxx-x-x5514-x") → เทียบทีละตำแหน่ง ต้องยาวเท่ากันและเลขที่เห็น ≥4 หลักตรงทุกตัว
+     * ความยาวไม่เท่า = ถือว่าไม่ตรง (ส่งแอดมิน)
      * สลิปที่มีเลขแต่ไม่ตรง = บัญชีอื่นแน่นอน · ไม่มีตัวเลขเลย (proxy เป็นชื่อ) → เชื่อได้เฉพาะตอน
      * SlipOK เปิด log (SlipOK เช็คบัญชีผู้รับเองแล้วตอบ 1014 ถ้าไม่ใช่) — กติกาเดียวกับบอท/จันทรา
      */
@@ -424,17 +462,9 @@ class WalletSlipAutoApprover
             return $matched >= 4;
         }
 
-        // ความยาวไม่เท่า (ธนาคารปิดเลขคนละแบบ) → ชุดเลขที่เห็นต้องอยู่ในเลขของเรา
-        preg_match_all('/\d{4,}/', $pattern, $runs);
-        foreach ($runs[0] as $run) {
-            if (str_contains($number, $run)) {
-                return true;
-            }
-        }
-
-        $digits = preg_replace('/\D/', '', $masked);
-
-        return strlen($digits) >= 4 && substr($digits, -4) === substr($number, -4);
+        // ความยาวไม่เท่า (ธนาคารปิดเลขคนละแบบ) → ไม่เดา: ชุดเลข 4 หลักที่บังเอิญอยู่ในเลขเรา
+        // หรือ 4 หลักท้ายตรงกัน อาจเป็นบัญชีคนอื่นได้ → ให้แอดมินดูเอง (เงินเข้าช้าลง ดีกว่าเติมผิด)
+        return false;
     }
 
     /** @return array{trans_ref:string, amount:?float, sender_name:?string, receiver_account:?string, receiver_name:?string, sending_bank:?string, receiving_bank:?string, trans_timestamp:?string} */

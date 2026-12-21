@@ -12,6 +12,7 @@ use App\Services\Payment\CompanyBankAccount;
 use App\Services\Payment\PaymentService;
 use App\Services\Payment\PromptPayProvider;
 use Exception;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
@@ -330,14 +331,30 @@ class PaymentGatewayService
             throw new Exception('บิลนี้ไม่ใช่คำขอฝากเงินแบบโอนธนาคาร');
         }
 
-        $metadata = $transaction->metadata ?? [];
-        if ($admin && empty($metadata['approved_by'])) {
-            $metadata['approved_by'] = $admin->id;
-            $metadata['approved_at'] = now()->toIso8601String();
-            $transaction->update(['metadata' => $metadata]);
-        }
+        // 🧾 (2026-12-21) ล็อกบิล + จองเลขอ้างอิงสลิป (ถ้า SlipOK อ่านได้) ก่อนเติม — เส้นทางแอป SMS Checker
+        //    ต้องกันสลิปใบเดียวกันไปใช้ซ้ำในระบบอื่นเหมือนปุ่มอนุมัติบนเว็บ
+        return DB::transaction(function () use ($transaction, $admin) {
+            $locked = PaymentTransaction::whereKey($transaction->id)->lockForUpdate()->first();
+            if (! $locked) {
+                throw new Exception('ไม่พบบิลฝากเงินนี้');
+            }
+            if ($locked->isCompleted()) {
+                return true;
+            }
 
-        return (bool) app(PaymentService::class)->completePayment($transaction);
+            if (app(\App\Services\Wallet\WalletSlipAutoApprover::class)->claimFromLastCheck($locked) === 'taken') {
+                throw new Exception('เลขอ้างอิงในสลิปนี้ถูกใช้กับรายการอื่นไปแล้ว — ไม่อนุมัติ');
+            }
+
+            $metadata = $locked->metadata ?? [];
+            if ($admin && empty($metadata['approved_by'])) {
+                $metadata['approved_by'] = $admin->id;
+                $metadata['approved_at'] = now()->toIso8601String();
+                $locked->update(['metadata' => $metadata]);
+            }
+
+            return (bool) app(PaymentService::class)->completePayment($locked);
+        });
     }
 
     /**

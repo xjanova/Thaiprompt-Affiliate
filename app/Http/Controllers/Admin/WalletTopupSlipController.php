@@ -21,10 +21,22 @@ use Illuminate\Support\Facades\Storage;
  * อนุมัติ (เติมเงินผ่าน PaymentService::completePayment ครั้งเดียว) / ปฏิเสธ / สั่งตรวจซ้ำได้บนเว็บ
  * ทุกปุ่มล็อกแถวบิลแล้วเช็คซ้ำว่ายังรออยู่ (กดซ้ำ/สองคนกดพร้อมกัน/SlipOK อนุมัติไปก่อน = ไม่เติมซ้ำ)
  *
- * สิทธิ์: อยู่ในกลุ่ม route แอดมิน (auth + role:admin,super_admin) เหมือนหน้ากระเป๋าเงินอื่น
+ * สิทธิ์: กลุ่ม route แอดมิน (auth + role:admin,super_admin) + ต้องมีสิทธิ์ approve_withdrawals
+ *         (สิทธิ์เดียวกับหน้าคำขอถอนเงิน — ปุ่มบนหน้านี้ขยับเงินจริง)
  */
 class WalletTopupSlipController extends Controller
 {
+    public function __construct()
+    {
+        $this->middleware(function ($request, $next) {
+            if (! $request->user()?->hasPermission('approve_withdrawals')) {
+                abort(403, 'คุณไม่มีสิทธิ์ตรวจสลิปเติมเงิน');
+            }
+
+            return $next($request);
+        });
+    }
+
     /**
      * รายการรอตรวจ + รายการที่โอนเกินยอด (เติมแล้ว ส่วนเกินรอแอดมินจัดการ)
      */

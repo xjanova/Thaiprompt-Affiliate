@@ -124,7 +124,10 @@ class PayoutAccountVerificationController extends Controller
     {
         $this->authorizeReviewer();
 
-        $request->validate(['fingerprint' => 'nullable|string|size:64']);
+        // fingerprint บังคับ — ไม่ส่งมา = ข้ามด่านกันข้อมูลเปลี่ยนระหว่างตรวจไม่ได้
+        $request->validate(['fingerprint' => 'required|string|size:64'], [
+            'fingerprint.required' => 'ข้อมูลหน้าตรวจไม่ครบ กรุณาโหลดหน้าใหม่แล้วตรวจอีกครั้ง',
+        ]);
 
         try {
             $this->verifications->verify($paymentMethod, $request->user(), $request->input('fingerprint'));
@@ -144,8 +147,9 @@ class PayoutAccountVerificationController extends Controller
 
         $request->validate([
             'reason' => 'required|string|max:500',
-            'fingerprint' => 'nullable|string|size:64',
+            'fingerprint' => 'required|string|size:64',
         ], [
+            'fingerprint.required' => 'ข้อมูลหน้าตรวจไม่ครบ กรุณาโหลดหน้าใหม่แล้วตรวจอีกครั้ง',
             'reason.required' => 'กรุณาระบุเหตุผลที่ไม่ผ่าน (ผู้ใช้จะเห็นข้อความนี้)',
             'reason.max' => 'เหตุผลยาวได้ไม่เกิน 500 ตัวอักษร',
         ]);

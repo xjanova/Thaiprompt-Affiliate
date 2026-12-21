@@ -69,7 +69,7 @@
             $hasProof = filled($account->verification_proof_path);
         @endphp
         <div class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-6"
-             x-data="{ rejecting: false, busy: false }">
+             x-data="{ rejecting: false, busy: false }" @pageshow.window="busy = false">
             <div class="grid gap-5 lg:grid-cols-3">
                 {{-- รูปหลักฐาน --}}
                 <div>

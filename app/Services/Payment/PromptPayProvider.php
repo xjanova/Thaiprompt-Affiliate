@@ -373,7 +373,7 @@ class PromptPayProvider implements PaymentProviderInterface
                         new \BaconQrCode\Renderer\Color\Rgb(0, 0, 0)
                     )
                 ),
-                new \BaconQrCode\Renderer\Image\SvgImageBackEnd()
+                new \BaconQrCode\Renderer\Image\SvgImageBackEnd
             );
 
             $writer = new \BaconQrCode\Writer($renderer);

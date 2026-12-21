@@ -49,7 +49,9 @@ class WalletSlipAutoApproveTest extends TestCase
         FortuneTellingSetting::clearSettingsCache();
         // รูปทดสอบไม่มี QR จริง — ปิดด่านถอด QR เอง ให้ผลมาจาก SlipOK (ปลอม) อย่างเดียว
         config(['smschecker.local_qr_precheck' => false]);
-        Http::fake(['api.slipok.com/*' => Http::response([], 500)]);
+        // ห้ามยิงออกเน็ตจริง — ไม่ fake ตรงนี้ เพราะ Http::fake ตัวแรกที่ match ชนะเสมอ
+        // (ถ้า fake 500 ไว้ที่นี่ slipOk() ในแต่ละเทสต์จะไม่มีผล) · เทสต์ที่ไม่ได้เรียก slipOk() = SlipOK ล้ม → รอแอดมิน
+        Http::preventStrayRequests();
     }
 
     protected function tearDown(): void
@@ -125,6 +127,15 @@ class WalletSlipAutoApproveTest extends TestCase
         }
 
         Http::fake(['api.slipok.com/*' => Http::response($body, 200)]);
+    }
+
+    /** แอดมินที่มีสิทธิ์ approve_withdrawals (super admin มีทุกสิทธิ์) */
+    private function superAdmin(): User
+    {
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        $admin->forceFill(['is_super_admin' => true])->save();
+
+        return $admin->fresh();
     }
 
     private function member(float $balance = 0): array
@@ -221,6 +232,38 @@ class WalletSlipAutoApproveTest extends TestCase
         $this->assertSame('receiver_mismatch', $txn->metadata['slip_check']['code']);
         $this->assertTrue($txn->metadata['requires_admin_review']);
         $this->assertEquals(0.0, (float) $wallet->fresh()->balance);
+        $this->assertSame(0, SlipVerification::count());
+    }
+
+    public function test_receiver_masked_in_a_different_format_goes_to_admin(): void
+    {
+        $this->ready();
+        // ความยาวไม่เท่าเลขบริษัท แม้ 4 หลักท้ายตรงกัน → ไม่เดา ให้แอดมินดู
+        $this->slipOk(['receiver' => ['displayName' => 'บจก. อื่น', 'account' => ['value' => 'xxx-x-5514-6']]]);
+        [$user, $wallet] = $this->member();
+        $txn = $this->slipBill($user);
+
+        $this->assertSame(WalletSlipAutoApprover::REVIEW, $this->check($txn)['decision']);
+        $this->assertSame('receiver_mismatch', $txn->fresh()->metadata['slip_check']['code']);
+        $this->assertEquals(0.0, (float) $wallet->fresh()->balance);
+    }
+
+    public function test_same_amount_as_a_manual_approval_without_reference_goes_to_admin(): void
+    {
+        $this->ready();
+        $this->slipOk();
+        [$user, $wallet] = $this->member();
+
+        // บิลแรก: SlipOK อ่านเลขอ้างอิงไม่ได้ แอดมินอนุมัติมือ (ไม่มีเลขในทะเบียนกลาง)
+        $first = $this->slipBill($user, 500);
+        app(PaymentGatewayService::class)->approveBankTransfer($first, User::factory()->create(['role' => 'super_admin']));
+        $this->assertEquals(500.0, (float) $wallet->fresh()->balance);
+
+        // บิลสอง: แคปสลิปรายการเดิมใหม่ ยอดเท่ากัน → ไม่เติมเอง
+        $second = $this->slipBill($user, 500);
+        $this->assertSame(WalletSlipAutoApprover::REVIEW, $this->check($second)['decision']);
+        $this->assertSame('possible_manual_duplicate', $second->fresh()->metadata['slip_check']['code']);
+        $this->assertEquals(500.0, (float) $wallet->fresh()->balance);
         $this->assertSame(0, SlipVerification::count());
     }
 
@@ -358,7 +401,7 @@ class WalletSlipAutoApproveTest extends TestCase
     {
         $this->setting('bank_transfer_enabled', true);
         $this->companyAccount();
-        $admin = User::factory()->create(['role' => 'admin']);
+        $admin = $this->superAdmin();
         [$user, $wallet] = $this->member();
         $toApprove = $this->slipBill($user, 300);
         $toReject = $this->slipBill($user, 700);
@@ -390,7 +433,7 @@ class WalletSlipAutoApproveTest extends TestCase
 
     public function test_admin_approval_refuses_a_slip_reference_used_elsewhere(): void
     {
-        $admin = User::factory()->create(['role' => 'admin']);
+        $admin = $this->superAdmin();
         [$user, $wallet] = $this->member();
         $txn = $this->slipBill($user, 500);
         $txn->update(['metadata' => array_merge($txn->metadata, ['slip_check' => ['decision' => 'review', 'code' => 'x', 'trans_ref' => self::REF]])]);
@@ -410,6 +453,11 @@ class WalletSlipAutoApproveTest extends TestCase
         $this->assertNotSame(200, $index->status());
         $approve = $this->actingAs($user)->post(route('admin.wallet-topup-slips.approve', $txn->id));
         $this->assertNotSame(200, $approve->status());
+
+        // แอดมินที่ไม่มีสิทธิ์ approve_withdrawals — ปุ่มบนหน้านี้ขยับเงินจริง
+        $plainAdmin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($plainAdmin)->get(route('admin.wallet-topup-slips.index'))->assertForbidden();
+        $this->actingAs($plainAdmin)->post(route('admin.wallet-topup-slips.approve', $txn->id))->assertForbidden();
 
         $this->assertSame('pending', $txn->fresh()->status);
         $this->assertEquals(0.0, (float) $wallet->fresh()->balance);

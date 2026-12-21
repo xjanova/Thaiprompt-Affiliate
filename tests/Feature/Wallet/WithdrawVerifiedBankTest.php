@@ -370,7 +370,10 @@ class WithdrawVerifiedBankTest extends TestCase
             ->assertSessionHasErrors('reason');
 
         $this->actingAs($admin)
-            ->post(route('admin.payout-accounts.reject', $method->id), ['reason' => 'ชื่อบัญชีไม่ตรงกับชื่อที่ยืนยันตัวตน'])
+            ->post(route('admin.payout-accounts.reject', $method->id), [
+                'reason' => 'ชื่อบัญชีไม่ตรงกับชื่อที่ยืนยันตัวตน',
+                'fingerprint' => PayoutAccountVerificationService::fingerprint($method),
+            ])
             ->assertSessionHas('success');
 
         $method->refresh();
@@ -402,6 +405,18 @@ class WithdrawVerifiedBankTest extends TestCase
         $this->assertFalse($method->fresh()->is_verified);
     }
 
+    public function test_verify_without_fingerprint_is_refused(): void
+    {
+        $admin = $this->superAdmin();
+        $method = $this->bankAccount($this->member(), verified: false);
+
+        // ยิง POST เองโดยไม่ส่ง fingerprint = ข้ามด่านกันข้อมูลเปลี่ยนระหว่างตรวจไม่ได้
+        $this->actingAs($admin)
+            ->post(route('admin.payout-accounts.verify', $method->id))
+            ->assertSessionHasErrors('fingerprint');
+        $this->assertFalse($method->fresh()->is_verified);
+    }
+
     public function test_non_admin_and_unprivileged_admin_cannot_verify(): void
     {
         $user = $this->member();
@@ -424,7 +439,9 @@ class WithdrawVerifiedBankTest extends TestCase
         $method = $this->bankAccount($admin, verified: false);
 
         $this->actingAs($admin)
-            ->post(route('admin.payout-accounts.verify', $method->id))
+            ->post(route('admin.payout-accounts.verify', $method->id), [
+                'fingerprint' => PayoutAccountVerificationService::fingerprint($method),
+            ])
             ->assertSessionHas('error', fn ($msg) => str_contains($msg, 'ของตัวเอง'));
         $this->assertFalse($method->fresh()->is_verified);
     }
