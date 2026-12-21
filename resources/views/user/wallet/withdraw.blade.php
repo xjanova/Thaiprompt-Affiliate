@@ -13,8 +13,19 @@
     $turnstile = config('turnstile.enabled') && config('turnstile.site_key') && config('turnstile.points.withdrawal_request');
     $last4 = fn ($no) => substr(preg_replace('/[^0-9A-Za-z]/', '', (string) $no), -4);
     $pct = fn ($n) => rtrim(rtrim(number_format((float) $n, 2), '0'), '.');
-    // ส่งไม่ผ่านแล้วกลับมา → เลือกบัญชีเดิม ไม่งั้นใช้บัญชีค่าเริ่มต้น
-    $pickedMethod = (string) old('payment_method_id', optional($paymentMethods->firstWhere('is_default', true) ?? $paymentMethods->first())->id);
+    // 🏦 (2026-12-21) บัญชีที่เลือกได้ = ยืนยันแล้ว (เมื่อสวิตช์บังคับเปิด) — บัญชีอื่นโชว์สถานะแต่กดเลือกไม่ได้
+    $requireVerifiedBank = $requireVerifiedBank ?? true;
+    $usable = fn ($m) => ! $requireVerifiedBank || $m->is_verified;
+    $usableMethods = $paymentMethods->filter($usable);
+    $hasUsable = $usableMethods->isNotEmpty();
+    // ส่งไม่ผ่านแล้วกลับมา → เลือกบัญชีเดิม ไม่งั้นใช้บัญชีค่าเริ่มต้น (เฉพาะบัญชีที่เลือกได้)
+    $pickedMethod = (string) old('payment_method_id', optional($usableMethods->firstWhere('is_default', true) ?? $usableMethods->first())->id);
+    $vChip = [
+        'verified' => ['nvm-chip--ok', 'ยืนยันแล้ว'],
+        'pending' => ['nvm-chip--warn', 'รอตรวจสอบ'],
+        'rejected' => ['nvm-chip--bad', 'ไม่ผ่าน'],
+        'needs_proof' => ['nvm-chip--warn', 'ยังไม่ได้ส่งรูปหน้าสมุดบัญชี'],
+    ];
 @endphp
 
 @push('scripts')
@@ -53,6 +64,20 @@
     </section>
 @endif
 
+@if($paymentMethods->isNotEmpty() && ! $hasUsable)
+    {{-- มีบัญชีแต่ยังไม่มีบัญชีไหนผ่านการยืนยัน → บอกตรง ๆ ว่าทำไมยังถอนไม่ได้ + ทางไปส่งรูป --}}
+    <section class="nvm-card nvm-alert" role="status">
+        <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
+        <div class="nvm-alert__txt">
+            <b>บัญชีรับเงินยังไม่ผ่านการยืนยัน</b>
+            <p>ถอนเงินได้เฉพาะบัญชีที่แอดมินตรวจรูปหน้าสมุดบัญชีแล้ว — ส่งรูปหรือดูสถานะได้ที่หน้าบัญชีรับเงิน</p>
+            @if($nvR('user.wallet.payment-methods'))
+                <p><a class="nvm-link" href="{{ route('user.wallet.payment-methods') }}">ไปหน้าบัญชีรับเงิน →</a></p>
+            @endif
+        </div>
+    </section>
+@endif
+
 @if($errors->any() || session('error'))
     <section class="nvm-card nvm-alert nvm-alert--bad" role="alert">
         <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
@@ -80,7 +105,7 @@
         @else
             {{-- นโยบายค่าธรรมเนียม → Alpine ผ่าน Js::from (ห้าม @json กับ closure) --}}
             <form method="POST" action="{{ route('user.wallet.withdraw.submit') }}" class="nvm-form"
-                  x-data="nvmWithdraw({ policy: {{ \Illuminate\Support\Js::from($feePolicy) }}, amount: @js((string) old('amount', '')), max: {{ $maxAmount }}, can: @js($canWithdraw) })"
+                  x-data="nvmWithdraw({ policy: {{ \Illuminate\Support\Js::from($feePolicy) }}, amount: @js((string) old('amount', '')), max: {{ $maxAmount }}, can: @js($canWithdraw && $hasUsable) })"
                   @submit="busy = true" @pageshow.window="busy = false">
                 @csrf
 
@@ -88,8 +113,12 @@
                     <span class="nvm-label" id="nvm-pm-lbl">บัญชีรับเงิน <em>*</em></span>
                     <div class="nvm-opts" role="radiogroup" aria-labelledby="nvm-pm-lbl">
                         @foreach($paymentMethods as $method)
-                            <label class="nvm-opt">
-                                <input type="radio" name="payment_method_id" value="{{ $method->id }}" required @checked($pickedMethod === (string) $method->id)>
+                            @php
+                                $canPick = $usable($method);
+                                [$vCls, $vTxt] = $vChip[$method->verification_state] ?? $vChip['pending'];
+                            @endphp
+                            <label class="nvm-opt {{ $canPick ? '' : 'opacity-60 cursor-not-allowed' }}" @if(! $canPick) aria-disabled="true" @endif>
+                                <input type="radio" name="payment_method_id" value="{{ $method->id }}" required @checked($canPick && $pickedMethod === (string) $method->id) @disabled(! $canPick)>
                                 <img src="{{ asset('images/nova/wallet/'.($method->type === 'promptpay' ? 'qr' : ($method->type === 'paypal' ? 'transfer' : 'bank')).'.webp') }}" alt="" width="44" height="44" loading="lazy">
                                 <span>
                                     @if($method->type === 'bank_transfer')
@@ -105,6 +134,18 @@
                                         <b>{{ $method->name }}</b>
                                     @endif
                                     @if($method->is_default)<span class="nvm-chip nvm-chip--gold">ค่าเริ่มต้น</span>@endif
+                                    <span class="nvm-chip {{ $vCls }}">{{ $vTxt }}</span>
+                                    @if(! $canPick)
+                                        <small>
+                                            @if($method->verification_state === 'rejected')
+                                                ไม่ผ่านการตรวจ: {{ $method->rejection_reason ?: 'ไม่ระบุเหตุผล' }} — ส่งรูปใหม่ที่หน้าบัญชีรับเงิน
+                                            @elseif($method->verification_state === 'needs_proof')
+                                                ส่งรูปหน้าสมุดบัญชีที่หน้าบัญชีรับเงินก่อน จึงจะใช้ถอนได้
+                                            @else
+                                                รอแอดมินตรวจสอบหน้าสมุดบัญชี — ยังเลือกไม่ได้
+                                            @endif
+                                        </small>
+                                    @endif
                                 </span>
                             </label>
                         @endforeach
@@ -181,6 +222,9 @@
                 @endif
                 <li>ตรวจและโอนเข้าบัญชีเป็นรอบ วันที่ 2 และ 17 ของทุกเดือน</li>
                 <li>ชื่อบัญชีรับเงินต้องตรงกับชื่อที่ยืนยันตัวตน (KYC)</li>
+                @if($requireVerifiedBank)
+                    <li>ถอนได้เฉพาะบัญชีที่แอดมินยืนยันหน้าสมุดบัญชีแล้ว</li>
+                @endif
                 {{-- (2026-10-29) เดิมเขียน "รีเซ็ตได้ที่หน้าโปรไฟล์" แต่หน้าเว็บไม่มีที่ตั้ง/รีเซ็ต PIN — รีเซ็ตได้ทางแอดมินเท่านั้น --}}
                 <li>เก็บ PIN เป็นความลับ · ลืม PIN แจ้งฝ่ายสนับสนุนเพื่อรีเซ็ต</li>
                 <li>พบปัญหาการถอนเงิน ติดต่อฝ่ายสนับสนุน</li>

@@ -523,6 +523,8 @@ class DashboardController extends Controller
             'fee_amount' => (float) WalletSetting::get('withdrawal_fee_amount', 0),
             'requires_pin' => $wallet->hasPIN(),
             'kyc_verified' => $user->isKycVerified(),
+            // 🏦 (2026-12-21) เปิดอยู่ = ถอนได้เฉพาะบัญชีที่แอดมินยืนยันหน้าสมุดบัญชีแล้ว (ตรวจจริงใน WithdrawalService)
+            'require_verified_bank' => \App\Services\PayoutAccountVerificationService::requiredForWithdrawal(),
         ];
 
         return view('seller.wallet.withdraw', compact(

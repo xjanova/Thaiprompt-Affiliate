@@ -204,6 +204,15 @@ Route::prefix('wallet')->name('wallet.')->middleware('require.line.uid:soft')->g
     Route::delete('/payment-method/{id}', [WalletController::class, 'deletePaymentMethod'])
         ->middleware('two-factor:payment_method_change')
         ->name('payment-method.delete');
+    // 🏦 (2026-12-21) รูปหน้าสมุดบัญชี — ส่งให้แอดมินยืนยันบัญชีก่อนถอน · เปิดดูได้เฉพาะเจ้าของ
+    Route::post('/payment-method/{id}/proof', [WalletController::class, 'uploadPaymentMethodProof'])
+        ->whereNumber('id')
+        ->middleware('throttle:10,1')
+        ->name('payment-method.proof');
+    Route::get('/payment-method/{id}/proof', [WalletController::class, 'paymentMethodProof'])
+        ->whereNumber('id')
+        ->middleware('throttle:60,1')
+        ->name('payment-method.proof.show');
 });
 
 // NFC Card Management (User) - Tap to Pay

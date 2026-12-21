@@ -404,6 +404,21 @@ Route::prefix('wallet-topup-slips')->name('wallet-topup-slips.')->controller(\Ap
     Route::post('/{id}/resolve-overpay', 'resolveOverpay')->whereNumber('id')->name('resolve-overpay');
 });
 
+// 🏦 (2026-12-21) คิวยืนยันบัญชีรับเงิน — ตรวจรูปหน้าสมุดบัญชีก่อนให้ถอนเงิน (สิทธิ์ approve_withdrawals)
+Route::prefix('payout-accounts')->name('payout-accounts.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Admin\PayoutAccountVerificationController::class, 'index'])->name('index');
+    Route::get('/{paymentMethod}/proof', [\App\Http\Controllers\Admin\PayoutAccountVerificationController::class, 'proof'])
+        ->whereNumber('paymentMethod')
+        ->middleware('throttle:120,1,admin-payout-proof')
+        ->name('proof');
+    Route::post('/{paymentMethod}/verify', [\App\Http\Controllers\Admin\PayoutAccountVerificationController::class, 'verify'])
+        ->whereNumber('paymentMethod')
+        ->name('verify');
+    Route::post('/{paymentMethod}/reject', [\App\Http\Controllers\Admin\PayoutAccountVerificationController::class, 'reject'])
+        ->whereNumber('paymentMethod')
+        ->name('reject');
+});
+
 // Wallet Settings Management
 Route::prefix('wallet-settings')->name('wallet-settings.')->group(function () {
     Route::get('/', [WalletSettingsController::class, 'index'])->name('index');

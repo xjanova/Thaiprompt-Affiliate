@@ -117,27 +117,34 @@ class WithdrawalService
             throw new Exception('ยอดเงินในกระเป๋าไม่เพียงพอ');
         }
 
+        // Get payment method
+        $paymentMethod = null;
+
+        if ($paymentMethodId) {
+            $paymentMethod = PaymentMethod::where('id', $paymentMethodId)
+                ->where('user_id', $user->id)
+                ->where('is_active', true)
+                ->first();
+
+            if (! $paymentMethod) {
+                throw new Exception('ไม่พบบัญชีรับเงินที่เลือก หรือบัญชีถูกปิดใช้งานแล้ว');
+            }
+        }
+
+        // 🏦 (2026-12-21) กฎเจ้าของ: ถอนได้เฉพาะเข้าบัญชีที่แอดมินยืนยันหน้าสมุดบัญชีแล้ว
+        //    ด่านเดียวของทุกเส้นทาง (เว็บสมาชิก/ร้านค้า/แอป/ไรเดอร์) · ตรวจก่อน PIN — บัญชียังไม่ผ่านไม่กินจำนวนครั้ง PIN
+        //    ปิดได้ที่สวิตช์ withdraw_require_verified_bank (Admin → ตั้งค่ากระเป๋าเงิน)
+        $requireVerifiedBank = PayoutAccountVerificationService::requiredForWithdrawal();
+        if ($requireVerifiedBank) {
+            PayoutAccountVerificationService::assertUsableForWithdrawal($paymentMethod, $user);
+        }
+
         // ตรวจ PIN นอก DB transaction — ให้ failed attempts ถูกนับจริง
         // (ถ้าตรวจข้างในแล้ว throw จะ rollback ตัวนับไปด้วย = brute-force ได้ฟรี)
         // กระเป๋าที่ไม่ได้ตั้ง PIN ข้ามการตรวจ (ลูกค้าบอทไม่มี PIN)
         if ($wallet->hasPIN() && ! $wallet->verifyPIN((string) $pin)) {
             $wallet->incrementFailedAttempts();
             throw new Exception('PIN ไม่ถูกต้อง กรุณาลองใหม่');
-        }
-
-        // Get payment method
-        $paymentMethod = null;
-        $paymentType = null;
-        $paymentDetails = null;
-
-        if ($paymentMethodId) {
-            $paymentMethod = PaymentMethod::where('id', $paymentMethodId)
-                ->where('user_id', $user->id)
-                ->where('is_active', true)
-                ->firstOrFail();
-
-            $paymentType = $paymentMethod->type;
-            $paymentDetails = $this->getPaymentMethodDetails($paymentMethod);
         }
 
         return DB::transaction(function () use (
@@ -148,11 +155,28 @@ class WithdrawalService
             $tax,
             $netAmount,
             $paymentMethod,
-            $paymentType,
-            $paymentDetails,
+            $requireVerifiedBank,
             $userNote,
             $pin
         ) {
+            $paymentType = null;
+            $paymentDetails = null;
+
+            if ($paymentMethod) {
+                // 🔒 lock แถวบัญชีแล้วตรวจซ้ำ — แอดมินเพิกถอน/ผู้ใช้แก้เลขบัญชีระหว่างทาง ต้องไม่หลุดด่าน
+                //    และเก็บรายละเอียดบัญชีจากแถวที่ lock แล้ว (ชุดเดียวกับที่ผ่านการยืนยัน)
+                $paymentMethod = PaymentMethod::whereKey($paymentMethod->id)->lockForUpdate()->first();
+
+                if ($requireVerifiedBank) {
+                    PayoutAccountVerificationService::assertUsableForWithdrawal($paymentMethod, $user);
+                } elseif (! $paymentMethod || ! $paymentMethod->is_active) {
+                    throw new Exception('ไม่พบบัญชีรับเงินที่เลือก หรือบัญชีถูกปิดใช้งานแล้ว');
+                }
+
+                $paymentType = $paymentMethod->type;
+                $paymentDetails = $this->getPaymentMethodDetails($paymentMethod);
+            }
+
             // Create withdrawal request
             $request = WithdrawalRequest::create([
                 'user_id' => $user->id,
