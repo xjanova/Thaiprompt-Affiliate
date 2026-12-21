@@ -23,6 +23,9 @@
  *    build ปกติ (ไม่ตั้ง EXPO_PUBLIC_API_URL หรือเป็น https) = ไม่แตะ manifest เลย
  *
  * 5. ล็อกเวอร์ชัน Google ML Kit (eKYC) — แพ็กเกจขอแบบลอย 16.+ / 17.+ → plugins/withMlkitVersionPin.js
+ *
+ * 6. EXPO_PUBLIC_DISTRIBUTION=play — build ที่ส่งขึ้น Google Play: บล็อก REQUEST_INSTALL_PACKAGES
+ *    และแอปปิดระบบดาวน์โหลด-ติดตั้ง APK ในตัว (นโยบาย Play ห้ามอัปเดตตัวเองนอก Play)
  */
 
 const fs = require('fs');
@@ -82,6 +85,8 @@ function withJuntraPackageQuery(config) {
 const buildProfile = process.env.EAS_BUILD_PROFILE || '';
 const isDevelopmentVariant =
   process.env.APP_VARIANT === 'development' || buildProfile === 'development';
+// build ที่ส่งขึ้น Google Play (ไม่ตั้ง = APK แจกผ่านเว็บ มีระบบอัปเดตในตัว)
+const isPlayDistribution = (process.env.EXPO_PUBLIC_DISTRIBUTION || '').trim() === 'play';
 
 /**
  * หา path ของ google-services.json
@@ -125,6 +130,11 @@ module.exports = ({ config }) => {
     (permission) =>
       !(isDevelopmentVariant && permission === 'android.permission.SYSTEM_ALERT_WINDOW')
   );
+  // 6. build Google Play (EXPO_PUBLIC_DISTRIBUTION=play): ห้ามอัปเดตตัวเองนอก Play → ตัดสิทธิ์ติดตั้งแพ็กเกจ
+  //    (JS ฝั่งแอปปิดระบบอัปเดตในตัวด้วยค่าเดียวกัน — config/distribution.ts)
+  if (isPlayDistribution && !blockedPermissions.includes('android.permission.REQUEST_INSTALL_PACKAGES')) {
+    blockedPermissions.push('android.permission.REQUEST_INSTALL_PACKAGES');
+  }
 
   const finalConfig = {
     ...config,

@@ -19,6 +19,7 @@ import * as Application from 'expo-application';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as IntentLauncher from 'expo-intent-launcher';
 import { APP_REQUEST_BUILD } from '@/config/appConfig';
+import { IS_PLAY_BUILD } from '@/config/distribution';
 import { UPDATE_DIR_NAME } from './core';
 
 /** ผลดาวน์โหลด (null = ถูกหยุด/ยกเลิก) */
@@ -76,7 +77,8 @@ const FLAG_GRANT_READ_URI_PERMISSION = 1;
 const APK_MIME = 'application/vnd.android.package-archive';
 
 export const nativeAppUpdate: AppUpdateNative = {
-  supported: Platform.OS === 'android',
+  // build Google Play: ห้ามอัปเดตตัวเองนอก Play (นโยบาย Play) → ปิดระบบดาวน์โหลด-ติดตั้ง APK ทั้งหมด
+  supported: Platform.OS === 'android' && !IS_PLAY_BUILD,
   nativeBuildVersion: Application.nativeBuildVersion ?? null,
   nativeVersionName: Application.nativeApplicationVersion ?? null,
 
