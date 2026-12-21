@@ -46,6 +46,12 @@ class JuntraServerRateLimits
     /** 🌟 (2026-11-30) บทสรุปสุดท้าย — เว็บถามผลซ้ำระหว่างรอคิว จึงแยกถังจากคำทำนาย (jwread) */
     public const FINALE = 'jwfinale';
 
+    /**
+     * 🌳 (2026-12-21) ทางลัดดูผังจากแชท (web-links/redeem) — ต้นทางคือหน้าเว็บสาธารณะ (จันทรา.online/go/mlm)
+     * ถังแยกและ "ไม่อยู่ใต้ jwsrv" — คำขอขยะจากหน้านั้นต้องไม่กินโควตาแชท/สลิปของลูกค้าทั้งเว็บ
+     */
+    public const LINK = 'jwlink';
+
     /** รูปแบบ user_ref เดียวกับที่ ChatController validate — นอกเหนือจากนี้ไปถังเดียวกัน (คำขอจะโดน 422 อยู่แล้ว) */
     private const USER_REF_PATTERN = '/^[A-Za-z0-9_-]{1,64}$/';
 
@@ -99,6 +105,10 @@ class JuntraServerRateLimits
         RateLimiter::for(self::FINALE, fn (Request $request) => Limit::perMinute(self::setting('finale', 240))
             ->by('all')
             ->response(self::responder('finale')));
+
+        RateLimiter::for(self::LINK, fn (Request $request) => Limit::perMinute(self::setting('link', 60))
+            ->by('all')
+            ->response(self::responder('link')));
     }
 
     /** เพดานคำขอเสียงต่อลูกค้า 1 คนต่อนาที (ถอดเสียง + ขอเสียงรวมกัน) */
