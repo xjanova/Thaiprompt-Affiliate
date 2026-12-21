@@ -166,6 +166,14 @@ class SellerPayoutTest extends MoneyTestCase
         $this->assertTrue($account['is_default']);
         $this->assertSame('3210', $account['account_last4']);
 
+        // 🏦 (2026-12-21) บัญชีใหม่ยังไม่ผ่านการยืนยันจากแอดมิน → ถอนไม่ได้ (บอกก่อนตรวจ PIN)
+        $this->postJson('/api/v1/wallet/withdraw', ['amount' => 500, 'pin' => '000001', 'payment_method' => 'bank'])
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'BANK_NOT_VERIFIED')
+            ->assertJsonPath('data.verification_status', 'needs_proof');
+        \App\Models\PaymentMethod::findOrFail($account['id'])
+            ->forceFill(['is_verified' => true, 'verified_at' => now(), 'verification_status' => 'verified'])->save();
+
         // PIN ผิด
         $this->postJson('/api/v1/wallet/withdraw', ['amount' => 500, 'pin' => '000001', 'payment_method' => 'bank'])
             ->assertStatus(403)
