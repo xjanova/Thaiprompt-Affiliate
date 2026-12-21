@@ -127,6 +127,68 @@ class FortuneWebLinkService
         return $this->isEnabled();
     }
 
+    // ============================================================
+    // 🌳 (2026-12-21) ลิงก์ "ดูผังแม่หมอ" — แยกจากสวิตช์ดูดวงบนเว็บ
+    // ============================================================
+
+    /** หน้าผังแม่หมอบนเว็บจันทรา (juntraweb: route mlm.dashboard) */
+    public const NETWORK_PATH = '/mlm';
+
+    /**
+     * path นี้เป็นหน้าผังแม่หมอ (/mlm หรือ /mlm/...) หรือไม่
+     *
+     * @example
+     * FortuneWebLinkService::isNetworkPath('/mlm');              // true
+     * FortuneWebLinkService::isNetworkPath('/mlm/commissions');  // true
+     * FortuneWebLinkService::isNetworkPath('/mlmx');             // false
+     */
+    public static function isNetworkPath(?string $to): bool
+    {
+        if ($to === null || ! preg_match(self::TO_PATH_REGEX, $to)) {
+            return false;
+        }
+
+        return $to === self::NETWORK_PATH || str_starts_with($to, self::NETWORK_PATH.'/');
+    }
+
+    /**
+     * ลิงก์ดูผังแม่หมอใช้ได้ไหม — ขึ้นกับระบบค่าแนะนำดูดวง (fortune_affiliate_enabled) เท่านั้น
+     *
+     * เหตุผล: เดิมผูกกับ enable_web_fortune_button (สวิตช์ "ดูดวงบนเว็บ") ซึ่งบน prod ปิดอยู่
+     * ⇒ ลูกค้า LINE กดปุ่ม "ผังงาน" แล้วได้แค่ข้อความ "กำลังเตรียมเปิด" ทั้งที่ผังเปิดใช้แล้ว
+     */
+    public function networkLinksEnabled(): bool
+    {
+        return $this->settings->isFortuneAffiliateEnabled();
+    }
+
+    /**
+     * Magic Link พาไปหน้าผังแม่หมอบนเว็บจันทรา (ล็อกอินอัตโนมัติด้วยตัวตนแชท)
+     *
+     * @param  string  $to  path ในหน้าผัง (ต้องเป็น /mlm หรือ /mlm/...) — ไม่ใช่ = ใช้ /mlm
+     */
+    public function generateNetworkLink(string $platform, string $platformUserId, string $to = self::NETWORK_PATH): string
+    {
+        return $this->generateChatLink($platform, $platformUserId, self::isNetworkPath($to) ? $to : self::NETWORK_PATH);
+    }
+
+    /**
+     * token ที่ผ่านการตรวจแล้วนี้ ใช้ล็อกอินอัตโนมัติได้ไหม
+     *
+     * - สวิตช์ของแพลตฟอร์มเปิด (เหมือนเดิม) หรือ
+     * - ปลายทางเป็นหน้าผังแม่หมอ และระบบค่าแนะนำเปิดอยู่
+     *
+     * @param  array  $payload  ผลจาก verifyToken()
+     */
+    public function allowsAutoLogin(array $payload): bool
+    {
+        if ($this->isEnabledFor($payload['p'] ?? null)) {
+            return true;
+        }
+
+        return self::isNetworkPath($payload['to'] ?? null) && $this->networkLinksEnabled();
+    }
+
     /**
      * URL ปลายทาง SSO ของเว็บจันทรา
      */

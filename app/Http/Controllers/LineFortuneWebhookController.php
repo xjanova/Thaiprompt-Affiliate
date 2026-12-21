@@ -1519,8 +1519,9 @@ class LineFortuneWebhookController extends Controller
         try {
             $linkService = app(\App\Services\FortuneWebLinkService::class);
 
-            if (! $linkService->isEnabled()) {
-                Log::warning('LINE view_network: enable_web_fortune_button ปิดอยู่ — แจ้งลูกค้าแทนส่งลิงก์', [
+            // 🌳 (2026-12-21) ไม่ผูกกับสวิตช์ดูดวงบนเว็บแล้ว — ผังใช้ได้เมื่อระบบค่าแนะนำเปิด
+            if (! $linkService->networkLinksEnabled()) {
+                Log::warning('LINE view_network: ระบบค่าแนะนำดูดวงปิดอยู่ — แจ้งลูกค้าแทนส่งลิงก์', [
                     'user_id' => $userId,
                 ]);
                 $this->lineService->sendMessageWithReplyFallback(
@@ -1532,7 +1533,7 @@ class LineFortuneWebhookController extends Controller
                 return;
             }
 
-            $magicLink = $linkService->generateChatLink('line', $userId, '/mlm');
+            $magicLink = $linkService->generateNetworkLink('line', $userId);
 
             $flex = [
                 'type' => 'bubble',
