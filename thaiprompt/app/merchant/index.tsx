@@ -57,6 +57,7 @@ import { DARK_THEME, useTheme, radii, spacing, typography } from '@/theme';
 import { TrainingSeal } from '@/components/badges/TrustSeals';
 import { parseTrainingBadges } from '@/components/badges/trainingBadge';
 import { TrainingInviteCard } from '@/components/classroom/ClassroomKit';
+import { GuideInviteCard } from '@/components/classroom/GuideKit';
 
 const POLL_MS = 30000;
 
@@ -571,6 +572,7 @@ export default function MerchantScreen() {
 
             {/* ชวนอบรมร้านค้า (ห้องเรียน · ไม่บังคับ — ผ่านแล้ว/ยังไม่มีหลักสูตร = ซ่อนเอง) */}
             <TrainingInviteCard role="seller" style={styles.sectionHeader} />
+            <GuideInviteCard role="seller" />
 
             {/* ทิปและสติ๊กเกอร์ของขวัญจากลูกค้า/ผู้ชมไลฟ์ (โหลดใหม่ทุกครั้งที่กลับมาหน้านี้) */}
             <ReceivedGiftsCard title="ทิปและของขวัญจากลูกค้า" limit={3} style={styles.sectionHeader} />

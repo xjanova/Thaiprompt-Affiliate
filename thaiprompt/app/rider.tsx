@@ -57,6 +57,7 @@ import { purgeHandoverCache } from '@/components/rider/handoverCache';
 import { RiderRegisterForm } from '@/components/rider/RiderRegisterForm';
 import { RiderDepositCard } from '@/components/rider/RiderDepositCard';
 import { TrainingInviteCard } from '@/components/classroom/ClassroomKit';
+import { GuideInviteCard } from '@/components/classroom/GuideKit';
 
 /** ส่งตำแหน่งทุกกี่มิลลิวินาทีตอนออนไลน์และเปิดหน้านี้อยู่ (กัน server ปิดรับงานอัตโนมัติ) */
 const ONLINE_PING_MS = 45_000;
@@ -705,6 +706,7 @@ export default function RiderScreen() {
 
       {/* ---------- ชวนอบรมไรเดอร์ (ห้องเรียน · ไม่บังคับ — ผ่านแล้ว/ยังไม่มีหลักสูตร = ซ่อนเอง) ---------- */}
       <TrainingInviteCard role="rider" style={styles.section} />
+      <GuideInviteCard role="rider" />
 
       {/* ---------- เมนูลัด ---------- */}
       <SectionHeader title="เมนูไรเดอร์" style={styles.section} />
