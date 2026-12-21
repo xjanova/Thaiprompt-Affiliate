@@ -1753,6 +1753,12 @@ Route::prefix('v1/juntra')->middleware(['juntra.user'])->name('api.juntra.')->gr
 //    เพดานต่อลูกค้าอยู่ฝั่งเว็บ (throttle:chat-send / throttle:reading ต่อ user) — ที่นี่คือด่านกันรั่วรวม
 // 🚦 (2026-11-03 FB web-only) ใช้ named limiter แทนตัวเลข (นิยามที่ App\Support\JuntraServerRateLimits)
 //    แต่ละชื่อ = ถังแยกกันอยู่แล้ว · jwchat นับต่อลูกค้า (user_ref) + เพดานรวม · ตัวเลขอยู่ที่ config/ratelimit.php
+// 🌳 (2026-12-21) ทางลัดดูผังจากแชท LINE/FB — เว็บจันทราแลก token ของลิงก์เป็น authorization code
+//    ถังแยก jwlink และไม่อยู่ใต้ jwsrv: ต้นทางคือหน้าสาธารณะ จันทรา.online/go/mlm — คำขอขยะต้องไม่กินโควตาแชท/สลิป
+Route::post('v1/juntra/server/web-links/redeem', [\App\Http\Controllers\Api\Juntra\Server\WebLinkController::class, 'redeem'])
+    ->middleware(['juntra.server', 'throttle:jwlink'])
+    ->name('api.juntra.server.web-links.redeem');
+
 Route::prefix('v1/juntra/server')
     ->middleware(['juntra.server', 'throttle:jwsrv'])
     ->name('api.juntra.server.')

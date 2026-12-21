@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\FortuneTellingSetting;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -162,14 +164,69 @@ class FortuneWebLinkService
         return $this->settings->isFortuneAffiliateEnabled();
     }
 
+    /** ทางลัดบนเว็บจันทราที่รับลิงก์ดูผังจากแชท (juntraweb route go.network) */
+    public const JUNTRA_NETWORK_SHORTCUT = '/go/mlm';
+
     /**
      * Magic Link พาไปหน้าผังแม่หมอบนเว็บจันทรา (ล็อกอินอัตโนมัติด้วยตัวตนแชท)
+     *
+     * 🌳 (2026-12-21 เจ้าของสั่ง) ลิงก์ชี้ จันทรา.online/go/mlm ตรง ๆ — ไม่อ้อมผ่าน main.thaiprompt.online
+     *    เว็บจันทราส่ง token กลับมาตรวจที่ /api/v1/juntra/server/web-links/redeem (เซิร์ฟเวอร์ต่อเซิร์ฟเวอร์)
+     *    token ตัวเดิม (HMAC + อายุ + platform) — ลิงก์นี้ยังเปิดผ่าน /web-fortune/go ได้เหมือนเดิม
      *
      * @param  string  $to  path ในหน้าผัง (ต้องเป็น /mlm หรือ /mlm/...) — ไม่ใช่ = ใช้ /mlm
      */
     public function generateNetworkLink(string $platform, string $platformUserId, string $to = self::NETWORK_PATH): string
     {
-        return $this->generateChatLink($platform, $platformUserId, self::isNetworkPath($to) ? $to : self::NETWORK_PATH);
+        $to = self::isNetworkPath($to) ? $to : self::NETWORK_PATH;
+
+        // ทางลัดบนเว็บจันทรายังไม่ขึ้น (deploy ไม่พร้อมกัน) / ปิดด้วย env → ลิงก์ gateway เดิม (ใช้ได้เสมอ)
+        if (! $this->juntraShortcutLive()) {
+            return $this->generateChatLink($platform, $platformUserId, $to);
+        }
+
+        return $this->juntraBase().self::JUNTRA_NETWORK_SHORTCUT.'?tk='.$this->generateToken($platform, $platformUserId, $to);
+    }
+
+    /** cache ผลตรวจทางลัด — พร้อมแล้วจำนาน · ยังไม่พร้อมตรวจใหม่เร็ว */
+    public const SHORTCUT_PROBE_CACHE = 'juntra:go-mlm-live';
+
+    /**
+     * ทางลัด จันทรา.online/go/mlm ใช้ได้แล้วหรือยัง
+     *
+     * - ปิดได้ด้วย env JUNTRA_DIRECT_NETWORK_LINKS=false (ถอยไปลิงก์ gateway เดิมทันที)
+     * - ตรวจจริง: GET /go/mlm ไม่มี tk → เว็บจันทราที่มีทางลัดแล้วตอบ 302 ไป /auth/thaiprompt/redirect
+     *   (ยังไม่ deploy = 404) · ผลพร้อมจำ 1 ชม. · ไม่พร้อม/ต่อไม่ได้จำ 2 นาที
+     */
+    public function juntraShortcutLive(): bool
+    {
+        if (! (bool) config('services.juntra.direct_network_links', true)) {
+            return false;
+        }
+
+        $cached = Cache::get(self::SHORTCUT_PROBE_CACHE);
+        if ($cached !== null) {
+            return (bool) $cached;
+        }
+
+        $live = false;
+        try {
+            $response = Http::withoutRedirecting()->connectTimeout(2)->timeout(3)
+                ->get($this->juntraBase().self::JUNTRA_NETWORK_SHORTCUT);
+            $live = $response->status() === 302
+                && str_contains((string) $response->header('Location'), '/auth/thaiprompt/redirect');
+        } catch (\Throwable $e) {
+            Log::info('Juntra shortcut probe failed — ใช้ลิงก์ gateway เดิม', ['error' => $e->getMessage()]);
+        }
+
+        Cache::put(self::SHORTCUT_PROBE_CACHE, $live, $live ? now()->addHour() : now()->addMinutes(2));
+
+        return $live;
+    }
+
+    protected function juntraBase(): string
+    {
+        return rtrim((string) config('services.juntra.url', 'https://xn--82c4af5bzdj.online'), '/');
     }
 
     /**
