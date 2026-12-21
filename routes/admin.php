@@ -256,6 +256,8 @@ Route::post('users/{user}/unsuspend', [UserController::class, 'unsuspend'])->nam
 // 🏪 (2026-09-25) คำขอเปิดร้านค้าจากสมาชิกทั่วไป (SELLER-07) — อนุมัติแล้วผู้ใช้กลายเป็น seller
 Route::prefix('seller-applications')->name('seller-applications.')->group(function () {
     Route::get('/', [\App\Http\Controllers\Admin\SellerApplicationController::class, 'index'])->name('index');
+    // โหมดอนุมัติ: อัตโนมัติ / รอแอดมิน (ต้องมาก่อน /{store}/... กันชนกับ route ที่มีพารามิเตอร์)
+    Route::post('/settings', [\App\Http\Controllers\Admin\SellerApplicationController::class, 'updateSettings'])->name('settings');
     Route::post('/{store}/approve', [\App\Http\Controllers\Admin\SellerApplicationController::class, 'approve'])->name('approve');
     Route::post('/{store}/reject', [\App\Http\Controllers\Admin\SellerApplicationController::class, 'reject'])->name('reject');
 });

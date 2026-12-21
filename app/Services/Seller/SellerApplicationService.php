@@ -3,6 +3,7 @@
 namespace App\Services\Seller;
 
 use App\Models\Role;
+use App\Models\Setting;
 use App\Models\User;
 use App\Models\VendorPackage;
 use App\Models\VendorStore;
@@ -36,6 +37,25 @@ class SellerApplicationService
 
     /** สถานะที่ยื่นคำขอได้ */
     public const SUBMITTABLE_STATES = ['can_apply', 'rejected'];
+
+    /** คีย์ตั้งค่า: เปิด = อนุมัติคำขอเปิดร้านอัตโนมัติทันทีที่ยื่น · ปิด (ค่าเริ่มต้น) = รอแอดมินกดอนุมัติ */
+    public const SETTING_AUTO_APPROVE = 'seller.auto_approve_applications';
+
+    /**
+     * อนุมัติคำขอเปิดร้านอัตโนมัติอยู่หรือไม่ (ค่าเริ่มต้น: ปิด = รอแอดมิน)
+     */
+    public function autoApproveEnabled(): bool
+    {
+        return (bool) Setting::get(self::SETTING_AUTO_APPROVE, false);
+    }
+
+    /**
+     * ตั้งโหมดอนุมัติคำขอเปิดร้าน (true = อัตโนมัติ, false = รอแอดมิน)
+     */
+    public function setAutoApprove(bool $enabled): void
+    {
+        Setting::set(self::SETTING_AUTO_APPROVE, $enabled ? '1' : '0', 'boolean', 'seller');
+    }
 
     /**
      * ร้านล่าสุดของผู้ใช้ (ใช้แสดงสถานะคำขอ)
@@ -142,8 +162,11 @@ class SellerApplicationService
     /**
      * ยื่นคำขอเปิดร้าน (หรือยื่นใหม่หลังถูกปฏิเสธ) — ล็อกแถวร้านเดิมกันกดส่งซ้ำพร้อมกัน
      *
+     * เปิดโหมดอนุมัติอัตโนมัติ → อนุมัติต่อทันทีหลังบันทึกคำขอ (ใช้ตรรกะ approve() ชุดเดียวกับแอดมินกด)
+     * ถ้าอนุมัติอัตโนมัติไม่ผ่าน (เช่น บทบาทเปลี่ยนเป็นผู้ขายไม่ได้ / บัญชีถูกระงับ) คำขอยังเป็น pending รอแอดมินตามเดิม
+     *
      * @param  array<string, mixed>  $validated  ค่าที่ผ่าน rules() แล้ว
-     * @return array{ok: bool, state?: string, store?: VendorStore, resubmitted?: bool}
+     * @return array{ok: bool, state?: string, store?: VendorStore, resubmitted?: bool, auto_approved?: bool}
      *
      * @throws \Throwable เมื่อบันทึกไม่สำเร็จ (ผู้เรียก log + ตอบภาษาไทย)
      */
@@ -190,9 +213,28 @@ class SellerApplicationService
             return ['ok' => true, 'store' => $store, 'resubmitted' => false];
         });
 
-        if ($result['ok']) {
-            $this->notifyAdmins($user, $result['store']);
+        if (! $result['ok']) {
+            return $result;
         }
+
+        $result['auto_approved'] = false;
+
+        // โหมดอนุมัติอัตโนมัติ — ทำนอกทรานแซกชันของการยื่น เพื่อให้คำขอถูกบันทึกก่อนเสมอ แม้อนุมัติล้มก็ไม่หาย
+        if ($this->autoApproveEnabled()) {
+            try {
+                $approval = $this->approve($result['store'], null);
+                if ($approval['ok']) {
+                    $result['auto_approved'] = true;
+                    $result['store'] = $approval['store'];
+                } else {
+                    Log::info('Seller application auto-approve skipped', ['store_id' => $result['store']->id, 'code' => $approval['code']]);
+                }
+            } catch (\Throwable $e) {
+                Log::error('Seller application auto-approve failed', ['store_id' => $result['store']->id, 'error' => $e->getMessage()]);
+            }
+        }
+
+        $this->notifyAdmins($user, $result['store'], $result['auto_approved']);
 
         return $result;
     }
@@ -395,8 +437,10 @@ class SellerApplicationService
 
     /**
      * แจ้งแอดมินว่ามีคำขอใหม่ (in-app + push ผ่าน NotificationService) — ล้มไม่เป็นไร
+     *
+     * @param  bool  $autoApproved  true = ระบบอนุมัติให้แล้ว (แจ้งให้ทราบเฉยๆ ไม่ต้องกดอนุมัติ)
      */
-    public function notifyAdmins(User $applicant, VendorStore $store): void
+    public function notifyAdmins(User $applicant, VendorStore $store, bool $autoApproved = false): void
     {
         try {
             $admins = User::query()
@@ -412,11 +456,15 @@ class SellerApplicationService
                 $service->create(
                     $admin,
                     'seller_application',
-                    'มีคำขอเปิดร้านค้าใหม่',
-                    'ร้าน "'.$store->store_name.'" โดย '.$applicant->name.' รอการอนุมัติ',
-                    ['store_id' => $store->id, 'user_id' => $applicant->id],
+                    $autoApproved ? 'เปิดร้านค้าใหม่ (อนุมัติอัตโนมัติ)' : 'มีคำขอเปิดร้านค้าใหม่',
+                    $autoApproved
+                        ? 'ร้าน "'.$store->store_name.'" โดย '.$applicant->name.' เปิดร้านแล้วโดยระบบอนุมัติอัตโนมัติ'
+                        : 'ร้าน "'.$store->store_name.'" โดย '.$applicant->name.' รอการอนุมัติ',
+                    ['store_id' => $store->id, 'user_id' => $applicant->id, 'auto_approved' => $autoApproved],
                     route('admin.seller-applications.index'),
-                    'ตรวจสอบคำขอ'
+                    $autoApproved ? 'ดูร้านค้า' : 'ตรวจสอบคำขอ',
+                    $autoApproved ? 'normal' : 'high',
+                    ! $autoApproved
                 );
             }
         } catch (\Throwable $e) {
