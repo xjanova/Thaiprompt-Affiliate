@@ -23,7 +23,7 @@ class AccountEmailChangedMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'อีเมลบัญชีของคุณถูกเปลี่ยน',
+            subject: 'อีเมลบัญชีของคุณถูกเปลี่ยน - '.config('mail.brand.name', 'Thaiprompt'),
         );
     }
 

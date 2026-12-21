@@ -298,24 +298,30 @@ class EmailOtpService
      */
     private function sendOtpEmail(string $email, string $otp, string $purpose, array $details = []): void
     {
+        $brand = config('mail.brand.name', 'Thaiprompt');
+
         // purpose ที่ผูกกับบัญชี/เป้าหมายจะมี ":…" ต่อท้าย (เช่น email_change:12:ab34) — ดูแค่ส่วนหน้า
-        $subject = match (strtok($purpose, ':')) {
-            'signup' => 'ยืนยันอีเมลสำหรับการสมัครสมาชิก',
-            'login' => 'รหัส OTP สำหรับเข้าสู่ระบบ',
-            'reset_password' => 'รหัส OTP สำหรับรีเซ็ตรหัสผ่าน',
-            'email_change' => 'รหัสยืนยันการเปลี่ยนอีเมลบัญชี',
-            'account_delete' => 'รหัสยืนยันการลบบัญชี',
-            default => 'รหัส OTP ของคุณ',
+        // [หัวเรื่องในกล่องจดหมาย, หัวข้อใหญ่ในอีเมล, คำอธิบายใต้หัวข้อ, ไอคอน]
+        [$subject, $heading, $subheading, $icon] = match (strtok($purpose, ':')) {
+            'signup' => ['ยืนยันอีเมลสำหรับการสมัครสมาชิก', 'รหัสยืนยันของคุณ', "ใช้รหัสนี้เพื่อยืนยันอีเมลและสมัครสมาชิก {$brand}", 'otp'],
+            'login' => ['รหัส OTP สำหรับเข้าสู่ระบบ', 'รหัสเข้าสู่ระบบ', "ใช้รหัสนี้เพื่อเข้าสู่ระบบ {$brand}", 'otp'],
+            'reset_password' => ['รหัส OTP สำหรับรีเซ็ตรหัสผ่าน', 'รหัสรีเซ็ตรหัสผ่าน', 'ใช้รหัสนี้เพื่อตั้งรหัสผ่านใหม่ของบัญชีคุณ', 'security'],
+            'email_change' => ['รหัสยืนยันการเปลี่ยนอีเมลบัญชี', 'ยืนยันการเปลี่ยนอีเมล', 'ใช้รหัสนี้เพื่อยืนยันว่าคุณเป็นคนขอเปลี่ยนอีเมลบัญชี', 'security'],
+            'account_delete' => ['รหัสยืนยันการลบบัญชี', 'ยืนยันการลบบัญชี', 'ใช้รหัสนี้เพื่อยืนยันการลบบัญชีอย่างถาวร', 'security'],
+            default => ['รหัส OTP ของคุณ', 'รหัสยืนยันของคุณ', "ใช้รหัสนี้เพื่อยืนยันตัวตนในระบบ {$brand}", 'otp'],
         };
 
-        $message = $details ? implode("\n", $details)."\n\n" : '';
-        $message .= "รหัส OTP ของคุณคือ: {$otp}\n\n";
-        $message .= 'รหัสนี้จะหมดอายุใน '.(self::OTP_VALIDITY / 60)." นาที ห้ามบอกรหัสนี้กับใคร รวมถึงคนที่อ้างว่าเป็นทีมงาน\n\n";
-        $message .= 'หากคุณไม่ได้ทำการนี้ กรุณาเพิกเฉยต่ออีเมลนี้';
-
-        Mail::raw($message, function ($mail) use ($email, $subject) {
+        // HTML ตามแม่แบบแบรนด์ + ฉบับข้อความล้วน — ใช้ Mail::send แบบ view (ไม่ใช่ Mailable) เหมือน Mail::raw เดิม
+        Mail::send(['html' => 'emails.otp', 'text' => 'emails.otp-text'], [
+            'otp' => $otp,
+            'minutes' => intdiv(self::OTP_VALIDITY, 60),
+            'heading' => $heading,
+            'subheading' => $subheading,
+            'icon' => $icon,
+            'details' => array_values(array_filter(array_map('strval', $details), fn ($line) => trim($line) !== '')),
+        ], function ($mail) use ($email, $subject, $brand) {
             $mail->to($email)
-                ->subject($subject);
+                ->subject($subject.' - '.$brand);
         });
     }
 
