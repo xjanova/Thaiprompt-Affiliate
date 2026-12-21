@@ -41,11 +41,29 @@ class ScbPayoutClient
     public function baseUrl(): string
     {
         $custom = rtrim(trim((string) $this->settings->base_url), '/');
-        if ($custom !== '') {
+        if ($custom !== '' && self::isAllowedBaseUrl($custom)) {
             return $custom;
         }
 
         return $this->settings->isSandbox() ? self::SANDBOX_BASE_URL : self::PRODUCTION_BASE_URL;
+    }
+
+    /**
+     * อนุญาตเฉพาะ https://*.partners.scb — กันไม่ให้ใครเปลี่ยน URL แล้วดักคีย์/ความลับไปเซิร์ฟเวอร์อื่น
+     */
+    public static function isAllowedBaseUrl(string $url): bool
+    {
+        $parts = parse_url(trim($url));
+        if (! is_array($parts) || strtolower((string) ($parts['scheme'] ?? '')) !== 'https') {
+            return false;
+        }
+        if (isset($parts['user']) || isset($parts['pass']) || isset($parts['port'])) {
+            return false;
+        }
+
+        $host = strtolower((string) ($parts['host'] ?? ''));
+
+        return $host === 'partners.scb' || str_ends_with($host, '.partners.scb');
     }
 
     /**

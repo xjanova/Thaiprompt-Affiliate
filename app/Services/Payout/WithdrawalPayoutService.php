@@ -176,23 +176,32 @@ class WithdrawalPayoutService
                 'initiated_at' => now(),
             ])->save();
 
+            // บันทึกลง DB ก่อนยิง confirm เสมอ: confirmed_at = "ส่งคำยืนยันออกไปแล้ว"
+            // ถ้าโปรเซสตาย/timeout ระหว่าง confirm แถวนี้จะไม่ถูกปิดเป็น "ล้ม" เอง (กันจ่ายซ้ำ/คืนเงินทั้งที่เงินออกไปแล้ว)
+            $payout->fill([
+                'status' => WithdrawalPayout::STATUS_PROCESSING,
+                'confirmed_at' => now(),
+            ])->save();
+
             $confirm = $client->confirm((string) $payout->tokenizer_id);
             $payout->appendLog('confirm', $this->logFields($confirm));
-            $payout->confirmed_at = now();
 
             if ($confirm['ok']) {
-                $payout->save();
                 $this->markCompleted($payout);
 
                 return;
             }
 
             // ไม่รู้ผลแน่ชัด — ห้ามยิงซ้ำ ให้ inquiry ตัดสิน
-            $payout->fill([
-                'status' => WithdrawalPayout::STATUS_PROCESSING,
-                'error_code' => $this->clip((string) ($confirm['code'] ?? ''), 50) ?: null,
-                'error_message' => $this->clip('ยืนยันรายการแล้วยังไม่ได้ผลชัด: '.($confirm['message'] ?? '-'), 500),
-            ])->save();
+            // เขียนแบบมีเงื่อนไข: ถ้า reconcile ปิดผลไปแล้ว (เช่นล็อกหมดอายุ) ห้ามทับสถานะ
+            WithdrawalPayout::whereKey($payout->id)
+                ->whereIn('status', WithdrawalPayout::OPEN_STATUSES)
+                ->update([
+                    'error_code' => $this->clip((string) ($confirm['code'] ?? ''), 50) ?: null,
+                    'error_message' => $this->clip('ยืนยันรายการแล้วยังไม่ได้ผลชัด: '.($confirm['message'] ?? '-'), 500),
+                    'log' => json_encode($payout->log, JSON_UNESCAPED_UNICODE),
+                    'updated_at' => now(),
+                ]);
         } catch (\Throwable $e) {
             // ล้มระหว่างทาง: ยังไม่มี tokenizer = ยังไม่ได้ confirm → ไม่มีการตัดเงิน · มีแล้ว = ให้ inquiry ตัดสิน
             Log::error('WithdrawalPayoutService: โอนผ่าน SCB สะดุด', ['payout_id' => $payout->id, 'error' => $e->getMessage()]);
@@ -245,7 +254,24 @@ class WithdrawalPayoutService
                 return $payout->fresh();
             }
 
-            $client = new ScbPayoutClient($settings ?? BankPayoutSetting::current());
+            // ได้เลขอ้างอิงแต่ไม่เคยส่ง confirm (confirmed_at ว่าง) = ธนาคารไม่มีทางตัดเงิน
+            // เลยหน้าต่าง confirm 10 นาทีของ SCB แล้ว → ปิดเป็นล้มได้เลย ไม่ต้องรอ inquiry (แม้ inquiry จะเรียกไม่ติด)
+            if ($payout->confirmed_at === null && $ageMinutes >= self::UNCONFIRMED_GIVE_UP_MINUTES) {
+                $this->markFailed($payout, 'not_confirmed', 'ยังไม่ได้ส่งคำยืนยันให้ธนาคารภายในเวลา — ไม่มีการตัดเงิน');
+
+                return $payout->fresh();
+            }
+
+            $settings ??= BankPayoutSetting::current();
+            if ($payout->environment && $settings->environment !== $payout->environment) {
+                // ตั้งค่าถูกสลับ sandbox/production ระหว่างรอผล — ห้ามถามผิดเซิร์ฟเวอร์ (คำตอบ "ไม่พบ/ล้ม" จะหลอกให้คืนเงินผิด)
+                $payout->appendLog('inquiry_skipped', ['reason' => 'environment_changed', 'current' => $settings->environment]);
+                $payout->save();
+
+                return $payout->fresh();
+            }
+
+            $client = new ScbPayoutClient($settings);
             $res = $client->inquiry((string) $payout->tokenizer_id, $startedAt ?? now());
             $payout->appendLog('inquiry', $this->logFields($res) + ['bank_status' => $res['status'] ?? null]);
             $payout->inquiry_attempts = (int) $payout->inquiry_attempts + 1;
@@ -259,9 +285,6 @@ class WithdrawalPayoutService
             } elseif (in_array($bankStatus, ['CONFIRM_FAILED', 'CANCELED', 'CANCELLED'], true)) {
                 $reason = trim(($res['error_message'] ?? '').(isset($res['error_code']) ? " (code {$res['error_code']})" : ''));
                 $this->markFailed($payout, (string) ($res['error_code'] ?? $bankStatus), 'ธนาคารแจ้งว่าโอนไม่สำเร็จ'.($reason !== '' ? ': '.$reason : ''));
-            } elseif ($bankStatus === 'INITIATE_COMPLETED' && $ageMinutes >= self::UNCONFIRMED_GIVE_UP_MINUTES) {
-                // ธนาคารไม่เคยได้รับ confirm และเลยเวลาที่ confirm ได้แล้ว → ไม่มีเงินออก
-                $this->markFailed($payout, 'not_confirmed', 'ธนาคารไม่ได้รับคำยืนยันภายในเวลา — ไม่มีการตัดเงิน');
             } elseif ($ageMinutes >= self::STUCK_MINUTES && ! $this->hasLogStep($payout, 'stuck_notified')) {
                 $payout->appendLog('stuck_notified');
                 $payout->error_message = $this->clip('รอผลจากธนาคารเกิน '.self::STUCK_MINUTES.' นาที — ตรวจรายการเดินบัญชีบริษัทแล้วปิดผลเองในหน้าคำขอ', 500);

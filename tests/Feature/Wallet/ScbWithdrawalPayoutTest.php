@@ -8,6 +8,7 @@ use App\Models\Notification;
 use App\Models\User;
 use App\Models\WithdrawalPayout;
 use App\Models\WithdrawalRequest;
+use App\Services\Payout\ScbPayoutClient;
 use App\Services\Payout\WithdrawalPayoutService;
 use App\Services\WalletService;
 use App\Services\WithdrawalService;
@@ -329,6 +330,89 @@ class ScbWithdrawalPayoutTest extends TestCase
         $this->assertSame(0, $this->countCalls('/credit/confirm'), 'ห้าม confirm ย้อนหลัง');
     }
 
+    public function test_confirm_already_sent_is_never_auto_failed_even_if_bank_still_says_initiated(): void
+    {
+        $this->configure();
+        $w = $this->withdrawal();
+        $admin = $this->superAdmin();
+
+        // confirm ส่งออกไปแล้ว (confirmed_at มีค่า) แต่ไม่รู้ผล — เช่น timeout / โปรเซสตายกลางทาง
+        $payout = WithdrawalPayout::create([
+            'withdrawal_request_id' => $w->id,
+            'active_withdrawal_id' => $w->id,
+            'partner_transaction_id' => 'TPTEST'.Str::upper(Str::random(10)),
+            'tokenizer_id' => 'TKZ-8',
+            'status' => WithdrawalPayout::STATUS_PROCESSING,
+            'environment' => 'sandbox',
+            'amount' => 490,
+            'payee_bank_code' => '004',
+            'payee_account_no' => '1234567890',
+            'initiated_at' => now()->subMinutes(20),
+            'confirmed_at' => now()->subMinutes(20),
+        ]);
+        WithdrawalPayout::whereKey($payout->id)->update(['updated_at' => now()->subMinutes(20)]);
+
+        Http::fake([
+            self::TOKEN => Http::response($this->tokenOk()),
+            self::INQUIRY => Http::response($this->inquiryStatus('INITIATE_COMPLETED')),
+        ]);
+
+        $this->artisan('payouts:reconcile')->assertSuccessful();
+        $this->assertSame(WithdrawalPayout::STATUS_PROCESSING, $payout->fresh()->status, 'ส่ง confirm แล้ว ห้ามปิดเป็นล้มเอง');
+        $this->assertSame($w->id, $payout->fresh()->active_withdrawal_id);
+        $this->assertStringContainsString('SCB', $this->errorOf(fn () => app(WithdrawalService::class)->rejectWithdrawal($w->fresh(), $admin, 'ลองตีกลับ')));
+
+        // เกิน 60 นาที → แจ้งแอดมินให้ตรวจเอง แต่ยังไม่ปิดผลเอง
+        WithdrawalPayout::whereKey($payout->id)->update(['initiated_at' => now()->subMinutes(70), 'updated_at' => now()->subMinutes(10)]);
+        $this->artisan('payouts:reconcile')->assertSuccessful();
+        $this->assertSame(WithdrawalPayout::STATUS_PROCESSING, $payout->fresh()->status);
+        $this->assertTrue(Notification::where('user_id', $admin->id)->where('title', 'โอนเงินถอนผ่าน SCB ต้องตรวจ')->exists());
+    }
+
+    public function test_confirm_is_recorded_as_sent_before_the_bank_call(): void
+    {
+        $this->configure();
+        $w = $this->withdrawal();
+        $admin = $this->superAdmin();
+
+        Http::fake([
+            self::TOKEN => Http::response($this->tokenOk()),
+            self::INITIATE => Http::response($this->ok(['tokenizerId' => 'TKZ-2'])),
+            self::CONFIRM => fn () => throw new \Illuminate\Http\Client\ConnectionException('timeout'),
+            self::INQUIRY => Http::response($this->inquiryStatus('CONFIRM_PROCESSING')),
+        ]);
+
+        $payout = app(WithdrawalPayoutService::class)->start($w, 'manual', $admin);
+
+        $this->assertSame(WithdrawalPayout::STATUS_PROCESSING, $payout->status);
+        $this->assertNotNull($payout->confirmed_at, 'ต้องบันทึกว่าส่ง confirm แล้วก่อนยิงจริง');
+        $this->assertSame('approved', $w->fresh()->status);
+    }
+
+    public function test_reconcile_skips_inquiry_when_environment_was_switched(): void
+    {
+        $this->configure(['environment' => 'production', 'cert_path' => 'x', 'key_path' => 'y']);
+        $w = $this->withdrawal();
+
+        $payout = WithdrawalPayout::create([
+            'withdrawal_request_id' => $w->id,
+            'active_withdrawal_id' => $w->id,
+            'partner_transaction_id' => 'TPTEST'.Str::upper(Str::random(10)),
+            'tokenizer_id' => 'TKZ-7',
+            'status' => WithdrawalPayout::STATUS_PROCESSING,
+            'environment' => 'sandbox',
+            'amount' => 490,
+            'initiated_at' => now()->subMinutes(5),
+            'confirmed_at' => now()->subMinutes(5),
+        ]);
+
+        Http::fake();
+        app(WithdrawalPayoutService::class)->reconcile($payout);
+
+        Http::assertNothingSent();
+        $this->assertSame(WithdrawalPayout::STATUS_PROCESSING, $payout->fresh()->status);
+    }
+
     public function test_reconcile_command_does_nothing_without_open_payouts(): void
     {
         Http::fake();
@@ -498,6 +582,50 @@ class ScbWithdrawalPayoutTest extends TestCase
 
         // ความลับต้องไม่หลุดไปในหน้าเว็บ
         $this->actingAs($admin)->get(route('admin.bank-payout.index'))->assertOk()->assertDontSee('my-secret-456')->assertDontSee('my-api-key-123');
+    }
+
+    public function test_base_url_must_be_an_scb_host(): void
+    {
+        $admin = $this->superAdmin();
+
+        foreach (['https://evil.example.com/partners', 'https://partners.scb.evil.com', 'http://api.partners.scb/partners', 'https://user@api.partners.scb'] as $bad) {
+            $this->actingAs($admin)->post(route('admin.bank-payout.update'), [
+                'environment' => 'sandbox',
+                'base_url' => $bad,
+            ])->assertSessionHasErrors('base_url');
+        }
+        $this->assertNull(BankPayoutSetting::current()->base_url);
+
+        $this->actingAs($admin)->post(route('admin.bank-payout.update'), [
+            'environment' => 'sandbox',
+            'base_url' => 'https://api-uat.partners.scb/partners/sandbox',
+        ])->assertSessionHas('success');
+        $this->assertSame('https://api-uat.partners.scb/partners/sandbox', BankPayoutSetting::current()->base_url);
+
+        // ค่าเก่าในฐานข้อมูลที่ไม่ใช่โดเมน SCB ต้องไม่ถูกใช้
+        BankPayoutSetting::current()->forceFill(['base_url' => 'https://evil.example.com'])->save();
+        $this->assertSame(ScbPayoutClient::SANDBOX_BASE_URL, ScbPayoutClient::make()->baseUrl());
+    }
+
+    public function test_environment_cannot_switch_while_a_payout_is_open(): void
+    {
+        $this->configure();
+        $admin = $this->superAdmin();
+        $w = $this->withdrawal();
+        WithdrawalPayout::create([
+            'withdrawal_request_id' => $w->id,
+            'active_withdrawal_id' => $w->id,
+            'partner_transaction_id' => 'TPTEST'.Str::upper(Str::random(10)),
+            'tokenizer_id' => 'TKZ-6',
+            'status' => WithdrawalPayout::STATUS_PROCESSING,
+            'environment' => 'sandbox',
+            'amount' => 490,
+        ]);
+
+        $this->actingAs($admin)->post(route('admin.bank-payout.update'), [
+            'environment' => 'production',
+        ])->assertSessionHas('error');
+        $this->assertSame('sandbox', BankPayoutSetting::current()->environment);
     }
 
     public function test_enabling_with_missing_fields_is_refused(): void

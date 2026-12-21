@@ -80,12 +80,25 @@ class BankPayoutSettingsController extends Controller
             'key_file.max' => 'ไฟล์กุญแจใหญ่เกินไป',
         ]);
 
+        $baseUrl = trim((string) ($validated['base_url'] ?? ''));
+        if ($baseUrl !== '' && ! ScbPayoutClient::isAllowedBaseUrl($baseUrl)) {
+            return back()->withInput()->withErrors(['base_url' => 'URL ต้องเป็นโดเมนของ SCB เท่านั้น (https://….partners.scb)']);
+        }
+
         $settings = BankPayoutSetting::current();
+
+        // มีรายการโอนค้างอยู่ = ห้ามสลับ sandbox/production หรือเปลี่ยน URL — ไม่งั้นจะไปถามสถานะผิดเซิร์ฟเวอร์
+        $openPayouts = WithdrawalPayout::whereIn('status', WithdrawalPayout::OPEN_STATUSES)->exists();
+        $envChanged = $validated['environment'] !== $settings->environment
+            || rtrim($baseUrl, '/') !== rtrim(trim((string) $settings->base_url), '/');
+        if ($openPayouts && $envChanged) {
+            return back()->withInput()->with('error', 'ยังมีรายการโอนที่รอผลจากธนาคาร — เปลี่ยนสภาพแวดล้อม/URL ได้หลังรายการเหล่านั้นปิดผลแล้ว');
+        }
 
         $data = [
             'provider' => 'scb',
             'environment' => $validated['environment'],
-            'base_url' => trim((string) ($validated['base_url'] ?? '')) ?: null,
+            'base_url' => $baseUrl ?: null,
             'corporate_id' => trim((string) ($validated['corporate_id'] ?? '')) ?: null,
             'payer_account_no' => $validated['payer_account_no'] ?? null,
             'payer_bank_code' => '014',
@@ -167,7 +180,8 @@ class BankPayoutSettingsController extends Controller
         // ลบเฉพาะไฟล์ที่ระบบเก็บเองในโฟลเดอร์ใบรับรอง — ไม่แตะ path อื่นที่อาจกรอกมือ
         $root = Storage::disk('local')->path(self::CERT_DIR);
         $real = realpath($absolutePath);
-        if ($real !== false && str_starts_with(str_replace('\\', '/', $real), str_replace('\\', '/', realpath($root) ?: $root))) {
+        $rootPrefix = rtrim(str_replace('\\', '/', realpath($root) ?: $root), '/').'/';
+        if ($real !== false && is_file($real) && str_starts_with(str_replace('\\', '/', $real), $rootPrefix)) {
             @unlink($real);
         }
     }
