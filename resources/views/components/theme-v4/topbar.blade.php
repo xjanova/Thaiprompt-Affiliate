@@ -69,6 +69,8 @@
                 <span class="tp-num" style="font-size:12px; font-weight:700;">{{ number_format($tpCoinBalance, 0) }}</span>
             </a>
         @endif
+        {{-- 🔔 กระดิ่งแจ้งเตือน (แอดมิน/ร้านค้า/ผู้ใช้ — เลือก route ตามหน้าปัจจุบัน) --}}
+        <x-theme-v4.notification-bell :prefix="$isSeller ? 'seller' : ($isUser ? 'user' : (($isAdmin || $hasAdminAccess) ? 'admin' : 'user'))" />
         {{-- ตะกร้าสินค้า (จำนวนดึงสดจาก cart.count) --}}
         @if($tpCartUrl)
             <a href="{{ $tpCartUrl }}" class="tp-icon-btn" style="position:relative;" title="ตะกร้าสินค้า"
