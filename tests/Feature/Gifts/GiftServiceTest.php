@@ -53,6 +53,10 @@ class GiftServiceTest extends TestCase
 
         // CI โหลดฐานจาก schema dump (มีแต่โครงตาราง ไม่มีแถวที่ migration ใส่ไว้) → ใส่สติ๊กเกอร์ชุดเริ่มต้นเอง
         \Database\Seeders\GiftItemSeeder::seedDefaults();
+
+        // เทสต์ชุดนี้ดูเส้นทางเงิน — PIN ทดสอบแยกใน GiftCosmeticsAndPinTest (prod ค่าเริ่มต้นเปิด PIN)
+        app(GiftSettings::class)->set('gifts.pin_required', false);
+        \App\Services\Gifts\CosmeticService::flushMemo();
     }
 
     private function gifts(): GiftService

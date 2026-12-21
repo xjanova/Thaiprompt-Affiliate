@@ -22,6 +22,8 @@
  *   - service_booking_* {booking_id}          → ลูกค้า /services/bookings/{id}
  *   - service_provider_approved / _rejected {provider_id} → /provider
  *   - seller_application                      → /merchant
+ *   - 💬📞 order_chat_message / order_call_missed {order_type, order_id} → ห้องแชท /order-chat/{type}/{id}
+ *   - 💬📞 order_call {event: ringing, call_id, order_type, order_id}   → ห้องแชท + จอรับสาย ?call={id}
  *
  * ไรเดอร์รอบ 2 (2026-10-04) — ผู้รับบอกด้วย data.role (หรือ recipient / audience) = buyer | rider | seller
  *   push ส่งมอบของ (handover_*) และสถานะไรเดอร์ (delivery_update) ตัดสินตามลำดับ (FIXES §A5 / L2):
@@ -330,6 +332,26 @@ export const routeForNotification = (data: PushData | null | undefined): string 
       // ผลคำขอเปิดร้าน → หน้าร้านของฉัน (หน้านี้พาไปสมัคร/ดูสถานะเอง)
       path = '/merchant';
       break;
+    case 'gift_received': {
+      // 🎁 ได้รับทิป/ของขวัญ (GiftService::afterSent — data.screen) · 🏅 ของแต่ง → ตู้ของแต่ง (เลือกสวม)
+      const giftScreen = typeof data.screen === 'string' ? data.screen : '';
+      path = giftScreen === 'gift-wardrobe' ? '/gift-wardrobe' : giftScreen === 'rider-earnings' ? '/rider-earnings' : '/wallet-history';
+      break;
+    }
+    case 'order_chat_message':
+    case 'order_call_missed':
+    case 'order_call': {
+      // แชท/โทรระหว่างออเดอร์ (OrderChatNotifier) — ห้องเดียวสำหรับทุกบทบาท server ตัดสินสิทธิ์เอง
+      const chatType = data.order_type === 'shop' || data.order_type === 'fresh-market' ? data.order_type : null;
+      const callId = toId(data.call_id);
+      if (chatType && orderId) {
+        path = `/order-chat/${chatType}/${orderId}`;
+        if (type === 'order_call' && callId) path += `?call=${callId}`;
+      } else {
+        path = null;
+      }
+      break;
+    }
     case 'kyc_result':
       // ผลยืนยันตัวตน (อนุมัติ/ไม่ผ่าน/ให้ถ่ายใหม่) — หน้าผลดึง GET /ekyc/status เอง ไม่เชื่อค่าจาก payload
       path = '/ekyc/result';

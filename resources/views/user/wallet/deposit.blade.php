@@ -31,7 +31,7 @@
             @endif
             <div class="nvm-eyebrow nvm-latin">Top up</div>
             <h1 id="nvm-dep-h">ฝากเงินเข้ากระเป๋า</h1>
-            <p class="nvm-ph__lead">เลือกช่องทางที่สะดวก พร้อมเพย์เข้าทันที · โอนธนาคารแนบสลิปรอตรวจไม่เกิน 24 ชม.</p>
+            <p class="nvm-ph__lead">เลือกช่องทางที่สะดวก พร้อมเพย์เข้าทันที · โอนธนาคารแนบสลิป ระบบตรวจสลิปให้อัตโนมัติ</p>
             <div class="nvm-bal">
                 <small>ยอดเงินปัจจุบัน</small>
                 <b class="nvm-foil nvm-num">฿{{ $balInt }}<span>.{{ $balDec }}</span></b>
@@ -40,6 +40,17 @@
         <img class="nvm-ph__art" src="{{ asset('images/nova/wallet/deposit.webp') }}" alt="" width="200" height="200">
     </div>
 </section>
+
+@if(! empty($bankAccountMissing))
+    {{-- เห็นเฉพาะแอดมิน: เปิดสวิตช์โอนธนาคารไว้แต่ยังไม่ตั้งบัญชีรับโอน → ลูกค้าไม่เห็นช่องทางนี้ --}}
+    <section class="nvm-card nvm-alert nvm-alert--bad" role="alert">
+        <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
+        <div class="nvm-alert__txt">
+            <b>แอดมิน: ช่องทางโอนธนาคารถูกซ่อนจากลูกค้า</b>
+            <p>เปิดสวิตช์โอนผ่านธนาคารไว้แล้ว แต่ยังไม่ได้ตั้งบัญชีรับโอนของบริษัท@if(\Illuminate\Support\Facades\Route::has('admin.payment-bank-accounts.index')) — <a class="nvm-link" href="{{ route('admin.payment-bank-accounts.index') }}">ตั้งค่าบัญชีธนาคาร</a>@endif</p>
+        </div>
+    </section>
+@endif
 
 @if($errors->any())
     <section class="nvm-card nvm-alert nvm-alert--bad" role="alert">
@@ -68,7 +79,7 @@
                                 @if($key === 'promptpay')
                                     <span class="nvm-chip nvm-chip--ok">เข้าทันที</span>
                                 @elseif($key === 'bank_transfer')
-                                    <span class="nvm-chip nvm-chip--warn">รออนุมัติ</span> <span class="nvm-chip nvm-chip--bad">ขั้นต่ำ ฿{{ $bankMin }}</span>
+                                    <span class="nvm-chip nvm-chip--info">ตรวจสลิปอัตโนมัติ</span> <span class="nvm-chip nvm-chip--bad">ขั้นต่ำ ฿{{ $bankMin }}</span>
                                 @endif
                             </span>
                         </label>
@@ -122,6 +133,9 @@
                         <div class="nvm-amount"><span>฿</span><input id="bt-amount" type="number" name="amount" step="0.01" min="{{ $bankMin }}" inputmode="decimal" required class="nvm-input @error('amount') is-bad @enderror" placeholder="ขั้นต่ำ {{ $bankMin }}" x-model="amount"></div>
                         <span class="nvm-help">ขั้นต่ำ ฿{{ $bankMin }}@isset($gateways['promptpay']) — ยอดน้อยกว่านี้ใช้<button type="button" class="nvm-link" @click="method = 'promptpay'; reveal()">พร้อมเพย์</button>แทน@endisset</span>
                     </div>
+                    @if(! empty($companyAccount))
+                        @include('user.wallet.partials.company-account', ['account' => $companyAccount, 'amount' => null, 'qr' => null])
+                    @endif
                     <div class="nvm-field">
                         <label class="nvm-label" for="bt-slip">สลิปการโอนเงิน <em>*</em></label>
                         <input id="bt-slip" type="file" name="slip" accept="image/*" required class="nvm-input nvm-file @error('slip') is-bad @enderror">
@@ -131,7 +145,7 @@
                         <label class="nvm-label" for="bt-note">หมายเหตุ (ถ้ามี)</label>
                         <textarea id="bt-note" name="note" rows="3" class="nvm-input" placeholder="เช่น โอนจากบัญชีชื่ออะไร">{{ old('note') }}</textarea>
                     </div>
-                    <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg><span>แอดมินตรวจสลิปและอนุมัติภายใน 24 ชั่วโมง ดูสถานะได้ที่ประวัติธุรกรรม</span></p>
+                    <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg><span>ระบบตรวจสลิปอัตโนมัติ ส่วนใหญ่เงินเข้าภายในไม่กี่นาที · ถ้าตรวจอัตโนมัติไม่ได้ แอดมินตรวจและอนุมัติภายใน 24 ชั่วโมง</span></p>
                     <div class="nvm-filter__btns">
                         <button type="button" class="nvm-btn nvm-btn--line" @click="method = null">ยกเลิก</button>
                         <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="busy"><svg class="nvm-ico"><use href="#nvm-i-send"/></svg><span x-text="busy ? 'กำลังส่ง…' : 'ส่งคำขอฝากเงิน'">ส่งคำขอฝากเงิน</span></button>
@@ -161,7 +175,7 @@
         <ol class="nvm-steps">
             <li>ตรวจจำนวนเงินให้ถูกต้องก่อนกดยืนยัน</li>
             <li>พร้อมเพย์: สแกน QR จากแอปธนาคาร ยอดเข้ากระเป๋าอัตโนมัติ</li>
-            <li>โอนธนาคาร: แนบสลิปที่ชัด เห็นยอดและเวลาโอน</li>
+            <li>โอนธนาคาร: โอนเข้าบัญชีบริษัทที่แสดงในฟอร์มเท่านั้น แล้วแนบสลิปที่ชัด เห็น QR ยอด และเวลาโอน</li>
             <li>ทุกรายการถูกบันทึกในประวัติธุรกรรม มีปัญหาติดต่อฝ่ายสนับสนุนได้เลย</li>
         </ol>
         @if($nvR('user.wallet.transactions'))

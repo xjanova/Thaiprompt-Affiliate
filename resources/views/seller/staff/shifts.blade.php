@@ -17,15 +17,15 @@
     <x-seller-kit.errors />
 
     <div style="display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start;">
-        <form method="POST" action="{{ route('seller.staff.shifts.store') }}" class="tp-card" style="flex:1 1 280px; display:flex; flex-direction:column; gap:12px;"
+        <form method="POST" action="{{ route('seller.staff.shifts.store') }}" data-tour="shop.staff-shift.form" class="tp-card" style="flex:1 1 280px; display:flex; flex-direction:column; gap:12px;"
               x-data="{ saving: false }" @submit="saving = true">
             @csrf
             <div class="tp-section-h">＋ เพิ่มกะ</div>
-            <div>
+            <div data-tour="shop.staff-shift.name">
                 <label for="s-name" style="font-size:12.5px; font-weight:700;">ชื่อกะ <span style="color:var(--tp-bad, #d9534f);">*</span></label>
                 <input id="s-name" type="text" name="name" required maxlength="255" value="{{ old('name') }}" placeholder="เช่น กะเช้า" class="tp-input" style="margin-top:6px;">
             </div>
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;" data-tour="shop.staff-shift.time">
                 <div>
                     <label for="s-start" style="font-size:12.5px; font-weight:700;">เริ่ม <span style="color:var(--tp-bad, #d9534f);">*</span></label>
                     <input id="s-start" type="time" name="start_time" required value="{{ old('start_time', '08:00') }}" class="tp-input tp-num" style="margin-top:6px;">
@@ -35,7 +35,7 @@
                     <input id="s-end" type="time" name="end_time" required value="{{ old('end_time', '17:00') }}" class="tp-input tp-num" style="margin-top:6px;">
                 </div>
             </div>
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;" data-tour="shop.staff-shift.break">
                 <div>
                     <label for="s-break" style="font-size:12.5px; font-weight:700;">พัก (นาที)</label>
                     <input id="s-break" type="number" name="break_duration_minutes" min="0" value="{{ old('break_duration_minutes', 60) }}" class="tp-input tp-num" style="margin-top:6px;">
@@ -50,10 +50,10 @@
                 <input id="s-color" type="color" name="color" value="{{ old('color', '#e6b347') }}" class="tp-input" style="margin-top:6px; height:44px; padding:4px;">
             </div>
             <div style="font-size:11.5px; color:var(--ink2);">ถ้าเวลาเลิกน้อยกว่าเวลาเริ่ม ระบบถือว่าเป็นกะข้ามคืนให้อัตโนมัติ</div>
-            <button type="submit" class="tp-btn tp-btn-primary" :disabled="saving" :style="{ opacity: saving ? .6 : 1 }">บันทึกกะ</button>
+            <button type="submit" class="tp-btn tp-btn-primary" data-tour="shop.staff-shift.save" :disabled="saving" :style="{ opacity: saving ? .6 : 1 }">บันทึกกะ</button>
         </form>
 
-        <div class="tp-card" style="flex:2 1 360px; padding:0; overflow:hidden;">
+        <div class="tp-card" style="flex:2 1 360px; padding:0; overflow:hidden;" data-tour="shop.staff-shift.list">
             <div class="tp-section-h" style="padding:16px 18px;">🕘 กะทั้งหมด ({{ number_format($shifts->count()) }})</div>
             @forelse($shifts as $shift)
                 <div style="display:flex; align-items:center; gap:12px; padding:12px 18px; border-top:1px solid color-mix(in srgb, var(--ink2) 13%, transparent);">

@@ -6,7 +6,7 @@
 @php
     $appDownloadUrl = url((string) config('rider.app_download_path', '/app/download'));
 @endphp
-<section class="nvm-card nvm-alert nvm-alert--info" role="note">
+<section class="nvm-card nvm-alert nvm-alert--info" role="note" data-tour="rider.app-banner">
     <img class="nvm-alert__img" src="{{ asset('images/nova/svc/rider.webp') }}" alt="" width="58" height="58" loading="lazy">
     <div class="nvm-alert__txt">
         <b>{{ \App\Exceptions\RiderJobException::APP_ONLY_MESSAGE }}</b>

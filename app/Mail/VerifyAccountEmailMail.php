@@ -25,7 +25,7 @@ class VerifyAccountEmailMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'ยืนยันอีเมลบัญชีของคุณ',
+            subject: 'ยืนยันอีเมลบัญชีของคุณ - '.config('mail.brand.name', 'Thaiprompt'),
         );
     }
 

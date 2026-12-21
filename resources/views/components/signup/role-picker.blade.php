@@ -97,7 +97,7 @@
             </div>
         </div>
 
-        <div class="sgp-roles" role="radiogroup" aria-labelledby="sgp-role-title">
+        <div class="sgp-roles" data-tour="signup.role" role="radiogroup" aria-labelledby="sgp-role-title">
             @foreach($roles as $key => $r)
                 <button type="button" role="radio" class="sgp-role sgp-role--{{ $key }}"
                         :class="{ 'is-on': role === '{{ $key }}' }"
@@ -133,7 +133,7 @@
             </div>
         </div>
 
-        <div class="sgp-plans" role="radiogroup" aria-labelledby="sgp-plan-title">
+        <div class="sgp-plans" data-tour="signup.plan" role="radiogroup" aria-labelledby="sgp-plan-title">
             @foreach($plans as $key => $p)
                 <button type="button" role="radio" class="sgp-plan"
                         :class="{ 'is-on': memberType === '{{ $key }}' }"
@@ -160,7 +160,7 @@
     </section>
 
     {{-- สรุปสิ่งที่เลือก + ขั้นต่อไป (อ่านจบรู้เลยว่ากดแล้วเกิดอะไร) --}}
-    <div class="sgp-summary" aria-live="polite">
+    <div class="sgp-summary" data-tour="signup.summary" aria-live="polite">
         <i class="fas fa-circle-check" aria-hidden="true"></i>
         <p>
             สมัครเป็น <strong x-text="roleNames[role]">{{ $roles[$intent]['title'] }}</strong>

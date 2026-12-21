@@ -206,7 +206,7 @@
                                            show() { this.open = true; this.$nextTick(() => { const v = this.$refs.vid; if (v) { v.play().catch(() => {}); } }); },
                                            hide() { const v = this.$refs.vid; if (v) { v.pause(); } this.open = false; } }"
                                  @keydown.escape.window="open && hide()">
-                                <button type="button" @click="show()"
+                                <button type="button" @click="show()" data-tour="signup.video"
                                         class="mt-4 w-full flex items-center gap-3 p-2 pr-4 rounded-2xl bg-white/5 hover:bg-white/10 border border-amber-400/40 hover:border-amber-400 transition text-left group">
                                     <span class="relative shrink-0 w-14 h-20 rounded-xl overflow-hidden bg-slate-800">
                                         <img src="{{ $signupPoster }}" alt="" loading="lazy" class="w-full h-full object-cover">
@@ -307,7 +307,7 @@
 
                         {{-- Referral Code Notice - แสดงชื่อผู้เชิญ --}}
                         @if (!empty($referralCode) && !empty($referrerName))
-                        <div class="mb-5 bg-gradient-to-r from-green-500/20 to-emerald-500/20 border border-green-500/30 rounded-xl p-4">
+                        <div class="mb-5 bg-gradient-to-r from-green-500/20 to-emerald-500/20 border border-green-500/30 rounded-xl p-4" data-tour="signup.referrer">
                             <div class="flex items-center gap-4">
                                 {{-- รูปผู้เชิญ --}}
                                 @if(!empty($referrerPicture))
@@ -365,7 +365,7 @@
                                     <p class="text-slate-400 text-sm mb-4">กรุณาทำตามขั้นตอนด้านล่าง</p>
 
                                     {{-- Steps --}}
-                                    <div class="space-y-3 text-left">
+                                    <div class="space-y-3 text-left" data-tour="signup.line-steps">
                                         <div class="flex items-center gap-3 bg-white/5 rounded-lg p-3">
                                             <div class="w-8 h-8 bg-green-500 text-white rounded-full flex items-center justify-center font-bold text-sm flex-shrink-0">1</div>
                                             <div>
@@ -381,7 +381,7 @@
                                                      alt="LINE QR Code"
                                                      class="w-36 h-36">
                                             </div>
-                                            <a href="#" onclick="addLineFriend(event)"
+                                            <a href="#" onclick="addLineFriend(event)" data-tour-pass
                                                class="mt-3 px-6 py-3 bg-[#06C755] hover:bg-[#05B34D] text-white font-semibold rounded-xl transition-all">
                                                 <i class="fas fa-user-plus mr-2"></i>เพิ่มเพื่อน LINE
                                             </a>
@@ -401,6 +401,7 @@
                                 {{-- LINE Register Button --}}
                                 <a href="{{ is_string(request('ref')) && request('ref') !== '' ? route('line.login', ['ref' => request('ref')]) : route('line.login') }}"
                                    :href="withChoice(@js(is_string(request('ref')) && request('ref') !== '' ? route('line.login', ['ref' => request('ref')]) : route('line.login')))"
+                                   data-tour="signup.line-button" data-tour-pass
                                    class="btn-shine block w-full px-6 py-4 bg-[#06C755] hover:bg-[#05B34D] text-white font-bold text-lg rounded-xl shadow-lg hover:shadow-green-500/25 transition-all">
                                     <svg class="w-6 h-6 inline-block mr-2" viewBox="0 0 24 24" fill="currentColor">
                                         <path d="M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63H17.61v1.125h1.755c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.386c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63h2.386c.346 0 .627.285.627.63 0 .349-.281.63-.63.63H17.61v1.125h1.755zm-3.855 3.016c0 .27-.174.51-.432.596-.064.021-.133.031-.199.031-.211 0-.391-.09-.51-.25l-2.443-3.317v2.94c0 .344-.279.629-.631.629-.346 0-.626-.285-.626-.629V8.108c0-.27.173-.51.43-.595.06-.023.136-.033.194-.033.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63.345 0 .63.285.63.63v4.771zm-5.741 0c0 .344-.282.629-.631.629-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63.346 0 .628.285.628.63v4.771zm-2.466.629H4.917c-.345 0-.63-.285-.63-.629V8.108c0-.345.285-.63.63-.63.348 0 .63.285.63.63v4.141h1.756c.348 0 .629.283.629.63 0 .344-.282.629-.629.629M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608.391.082.923.258 1.058.59.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645 1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314"/>
@@ -472,6 +473,7 @@
                                     <input type="text"
                                            name="name"
                                            id="name"
+                                           data-tour="signup.name"
                                            value="{{ old('name') }}"
                                            class="input-glow w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none transition-all @error('name') border-red-500 @enderror"
                                            placeholder="กรอกชื่อ-นามสกุลของคุณ"
@@ -489,6 +491,7 @@
                                     </label>
                                     <input type="email"
                                            name="email"
+                                           data-tour="signup.email"
                                            id="email"
                                            value="{{ old('email') }}"
                                            class="input-glow w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none transition-all @error('email') border-red-500 @enderror"
@@ -500,7 +503,7 @@
                                 </div>
 
                                 {{-- Password Fields --}}
-                                <div class="grid sm:grid-cols-2 gap-4">
+                                <div class="grid sm:grid-cols-2 gap-4" data-tour="signup.password">
                                     <div x-data="{ show: false }">
                                         <label for="password" class="block text-sm font-medium text-slate-300 mb-2">
                                             <i class="fas fa-lock mr-2 text-purple-400"></i>รหัสผ่าน
@@ -547,6 +550,7 @@
                                     <input type="text"
                                            name="referral_code"
                                            id="referral_code"
+                                           data-tour="signup.referral"
                                            value="{{ old('referral_code', $referralCode ?? '') }}"
                                            class="input-glow w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none transition-all @error('referral_code') border-red-500 @enderror"
                                            placeholder="กรอกรหัสแนะนำจากผู้แนะนำ">
@@ -567,7 +571,7 @@
 
                                 {{-- Turnstile --}}
                                 @if(config('turnstile.enabled') && config('turnstile.site_key') && config('turnstile.points.register'))
-                                <div class="flex justify-center">
+                                <div class="flex justify-center" data-tour="signup.captcha">
                                     <div class="cf-turnstile"
                                          data-sitekey="{{ config('turnstile.site_key') }}"
                                          data-theme="dark"
@@ -577,7 +581,7 @@
                                 @endif
 
                                 {{-- Submit Button --}}
-                                <button type="submit"
+                                <button type="submit" data-tour="signup.submit"
                                         class="btn-shine w-full bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 hover:from-blue-500 hover:via-purple-500 hover:to-pink-500 text-white py-3.5 rounded-xl font-bold text-lg shadow-lg hover:shadow-purple-500/25 hover:-translate-y-0.5 transition-all duration-300">
                                     <i class="fas fa-rocket mr-2"></i>
                                     สมัครสมาชิกเลย!
@@ -594,6 +598,7 @@
 
                                 <a href="{{ is_string(request('ref')) && request('ref') !== '' ? route('line.login', ['ref' => request('ref')]) : route('line.login') }}"
                                    :href="withChoice(@js(is_string(request('ref')) && request('ref') !== '' ? route('line.login', ['ref' => request('ref')]) : route('line.login')))"
+                                   data-tour="signup.line-alt" data-tour-pass
                                    class="w-full flex items-center justify-center gap-3 px-4 py-3 bg-[#06C755] hover:bg-[#05B34D] text-white font-semibold rounded-xl shadow-lg hover:shadow-green-500/25 hover:-translate-y-0.5 transition-all duration-300">
                                     <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
                                         <path d="M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63H17.61v1.125h1.755c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.386c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63h2.386c.346 0 .627.285.627.63 0 .349-.281.63-.63.63H17.61v1.125h1.755zm-3.855 3.016c0 .27-.174.51-.432.596-.064.021-.133.031-.199.031-.211 0-.391-.09-.51-.25l-2.443-3.317v2.94c0 .344-.279.629-.631.629-.346 0-.626-.285-.626-.629V8.108c0-.27.173-.51.43-.595.06-.023.136-.033.194-.033.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63.345 0 .63.285.63.63v4.771zm-5.741 0c0 .344-.282.629-.631.629-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63.346 0 .628.285.628.63v4.771zm-2.466.629H4.917c-.345 0-.63-.285-.63-.629V8.108c0-.345.285-.63.63-.63.348 0 .63.285.63.63v4.141h1.756c.348 0 .629.283.629.63 0 .344-.282.629-.629.629M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608.391.082.923.258 1.058.59.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645 1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314"/>
@@ -795,6 +800,10 @@
             </div>
         </div>
     </div>
+
+    {{-- 🎓 น้อง Eve — กด "สอนการใช้งานหน้านี้" ให้พาสมัครทีละขั้นได้ (ต้องอยู่ก่อน Alpine) --}}
+    <x-eve.widget surface="storefront" />
+    @stack('scripts')
 
     {{-- Alpine.js --}}
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>

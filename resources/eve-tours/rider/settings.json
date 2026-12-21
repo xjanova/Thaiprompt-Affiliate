@@ -1,0 +1,155 @@
+{
+  "id": "rider.settings",
+  "group": "rider",
+  "title": "หน้าตั้งค่าไรเดอร์",
+  "summary": "แก้ยานพาหนะและเบอร์ติดต่อ ตั้งงานที่อยากรับ จัดการความยินยอมแชร์ตำแหน่ง และการแจ้งเตือน",
+  "pages": {
+    "web": [
+      "user.rider.settings"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ตั้งค่าไรเดอร์",
+      "body": "หน้านี้ใช้แก้ข้อมูลยานพาหนะ เบอร์ติดต่อ และงานที่อยากรับ แล้วกดบันทึกครั้งเดียวด้านล่าง ส่วนล่างของหน้าคือความยินยอมแชร์ตำแหน่ง การแจ้งเตือน และข้อมูลไรเดอร์",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "phone",
+      "title": "เบอร์โทรศัพท์",
+      "body": "เบอร์ที่ลูกค้าและร้านใช้ติดต่อคุณระหว่างส่งงาน พิมพ์ตัวเลข 9-10 หลัก ขึ้นต้นด้วย 0 เช่น 0812345678",
+      "target": {
+        "web": "rider.settings.phone"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "vehicle",
+      "title": "ประเภทยานพาหนะ",
+      "body": "แตะเลือก มอเตอร์ไซค์ รถยนต์ จักรยาน หรือ เดินเท้า ถ้าใช้จักรยานหรือเดินเท้า ไม่ต้องมีใบขับขี่และทะเบียนรถ ระหว่างมีงานค้างจะเปลี่ยนไม่ได้",
+      "target": {
+        "web": "rider.settings.vehicle"
+      },
+      "action": "select",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "vehicle-warn",
+      "title": "เมื่อเปลี่ยนยานพาหนะ",
+      "body": "หลังอนุมัติแล้ว ถ้าเปลี่ยนยานพาหนะ ต้องรอทีมงานตรวจเอกสารใหม่ ระหว่างนั้นรับงานไม่ได้ ถ้าเปลี่ยนเป็นมอเตอร์ไซค์หรือรถยนต์ ต้องอัปโหลดใบขับขี่และทะเบียนรถของคันใหม่ที่หน้าเอกสาร",
+      "target": {
+        "web": "rider.settings.vehicle-warn"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "vehicle-info",
+      "title": "ทะเบียน ยี่ห้อ และสี",
+      "body": "ทะเบียนรถ ต้องกรอกเมื่อใช้มอเตอร์ไซค์หรือรถยนต์ เช่น 1กข 1234 กรุงเทพฯ\nยี่ห้อ/รุ่น และ สีรถ ไม่บังคับ แต่ช่วยให้ร้านและลูกค้าจำรถของคุณได้",
+      "target": {
+        "web": "rider.settings.vehicle-info"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "radius",
+      "title": "รัศมีรับงาน",
+      "body": "ติ๊ก กำหนดรัศมีรับงานเอง แล้วเลื่อนแถบเพื่อเลือกระยะ 1 ถึง 50 กิโลเมตร ถ้าไม่ติ๊ก ระบบเสนองานตามปกติ",
+      "target": {
+        "web": "rider.settings.radius"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "min-fee",
+      "title": "ค่าส่งขั้นต่ำ",
+      "body": "พิมพ์ค่าส่งต่ำสุดที่อยากรับ เป็นบาท ตั้งได้ 0 ถึง 1,000 เว้นว่างไว้คือรับทุกราคา",
+      "target": {
+        "web": "rider.settings.min-fee"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "job-types",
+      "title": "ประเภทงานที่อยากรับ",
+      "body": "ติ๊กได้หลายอย่าง เช่น ส่งอาหาร หรือ ส่งของตลาดสด ถ้าไม่เลือกเลย ถือว่ารับทุกประเภท ระบบจะเสนองานที่ตรงกับที่เลือกก่อน",
+      "target": {
+        "web": "rider.settings.job-types"
+      },
+      "action": "select",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "save",
+      "title": "บันทึกการตั้งค่า",
+      "body": "แก้ครบแล้วกดปุ่ม บันทึกการตั้งค่า ระบบจะแจ้งผลด้านบน ถ้าเปลี่ยนเป็นยานพาหนะที่ต้องใช้เอกสารเพิ่ม ระบบจะบอกให้อัปโหลดเอกสารที่ขาด",
+      "target": {
+        "web": "rider.settings.save"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "consent",
+      "title": "แชร์ตำแหน่งกับลูกค้า",
+      "body": "ต้องยินยอมก่อนรับงาน ลูกค้าเห็นตำแหน่งของคุณเฉพาะออเดอร์ของเขา ตั้งแต่รับงานจนส่งเสร็จ\nถ้ายังไม่ยินยอม ติ๊กช่องแล้วกด ยินยอม ถ้ายินยอมแล้ว กด ถอนความยินยอม ได้เมื่อไม่มีงานค้าง แต่จะรับงานใหม่ไม่ได้จนกว่าจะยินยอมอีกครั้ง",
+      "target": {
+        "web": "rider.settings.consent"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "notify",
+      "title": "การแจ้งเตือน",
+      "body": "แจ้งเตือนงานใหม่และสิทธิ์ตำแหน่ง (GPS) ตั้งค่าในแอป ป้ายด้านขวาบอกว่าเปิดอยู่หรือยัง\nกล่องแจ้งเตือน ดูแจ้งเตือนย้อนหลัง\nการแจ้งเตือนทางอีเมล เลือกเรื่องที่อยากรับทางอีเมล",
+      "target": {
+        "web": "rider.settings.notify"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "profile",
+      "title": "ข้อมูลไรเดอร์",
+      "body": "ชื่อ เลขบัตรประชาชน (แสดงบางส่วน) สถานะ และวันที่เริ่มเป็นไรเดอร์ แก้เองไม่ได้ ถ้าต้องแก้ชื่อหรือเลขบัตร กด ติดต่อทีมงาน พร้อมเอกสารยืนยัน",
+      "target": {
+        "web": "rider.settings.profile"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

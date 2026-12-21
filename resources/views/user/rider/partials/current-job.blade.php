@@ -15,7 +15,7 @@
         ? $ui::directionsUrl($cjPickup['latitude'] ?? null, $cjPickup['longitude'] ?? null, $cjPickup['address'] ?? null)
         : $ui::directionsUrl($cjDrop['latitude'] ?? null, $cjDrop['longitude'] ?? null, $cjDrop['address'] ?? null);
 @endphp
-<section class="nvm-card nvm-box nvm-rd-live nvm-rd-job" aria-labelledby="nvm-rd-cj-{{ $cjId }}">
+<section class="nvm-card nvm-box nvm-rd-live nvm-rd-job" aria-labelledby="nvm-rd-cj-{{ $cjId }}" data-tour="rider.current-job">
     <div class="nvm-sec-h">
         <div><small class="nvm-latin">On the road</small><h2 id="nvm-rd-cj-{{ $cjId }}">งานที่กำลังทำ</h2></div>
         <span class="nvm-chip {{ $ui::novaChip($cjStatus) }}"><span class="nvm-rd-dot" aria-hidden="true"></span>{{ $jobData['status_text'] ?? '' }}</span>
@@ -53,7 +53,7 @@
 
     <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>อัปเดตสถานะ ส่งมอบของ และส่งตำแหน่ง GPS ของงานนี้ในแอป Thai Prompt APP</p>
 
-    <div class="nvm-rd-acts">
+    <div class="nvm-rd-acts" data-tour="rider.current-job.actions">
         <a href="{{ route('user.rider.jobs.show', $cjId) }}" class="nvm-btn nvm-btn--gold nvm-btn--sm"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ดูรายละเอียดงาน</a>
         @if($cjNavTarget)
             <a href="{{ $cjNavTarget }}" target="_blank" rel="noopener noreferrer" class="nvm-btn nvm-btn--line nvm-btn--sm">

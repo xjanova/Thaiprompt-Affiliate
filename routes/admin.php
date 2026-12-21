@@ -394,6 +394,50 @@ Route::prefix('withdrawals')->name('withdrawals.')->group(function () {
     Route::post('/{withdrawal}/reject', [WithdrawalController::class, 'reject'])->name('reject');
     Route::post('/{withdrawal}/complete', [WithdrawalController::class, 'complete'])->name('complete');
     Route::post('/batch-approve', [WithdrawalController::class, 'batchApprove'])->name('batch-approve');
+    // 🏦 (2026-12-21) โอนผ่าน SCB API
+    Route::post('/{withdrawal}/bank-payout', [WithdrawalController::class, 'bankPayout'])
+        ->whereNumber('withdrawal')
+        ->middleware('throttle:20,1')
+        ->name('bank-payout');
+    Route::post('/{withdrawal}/bank-payout/{payout}/reconcile', [WithdrawalController::class, 'bankPayoutReconcile'])
+        ->whereNumber(['withdrawal', 'payout'])
+        ->middleware('throttle:30,1')
+        ->name('bank-payout.reconcile');
+    Route::post('/{withdrawal}/bank-payout/{payout}/resolve', [WithdrawalController::class, 'bankPayoutResolve'])
+        ->whereNumber(['withdrawal', 'payout'])
+        ->name('bank-payout.resolve');
+});
+
+// 🏦 (2026-12-21) ตั้งค่าโอนเงินถอนผ่าน SCB API (สิทธิ์ manage_payment_gateways)
+Route::prefix('bank-payout')->name('bank-payout.')->controller(\App\Http\Controllers\Admin\BankPayoutSettingsController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::post('/', 'update')->name('update');
+    Route::post('/test', 'test')->middleware('throttle:10,1')->name('test');
+});
+
+// 🧾 สลิปเติมเงินรอตรวจ (2026-12-21) — บิลโอนธนาคาร + แนบสลิป ที่ SlipOK ตัดสินเองไม่ได้
+Route::prefix('wallet-topup-slips')->name('wallet-topup-slips.')->controller(\App\Http\Controllers\Admin\WalletTopupSlipController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/{id}/slip', 'slip')->whereNumber('id')->name('slip');
+    Route::post('/{id}/approve', 'approve')->whereNumber('id')->name('approve');
+    Route::post('/{id}/reject', 'reject')->whereNumber('id')->name('reject');
+    Route::post('/{id}/recheck', 'recheck')->whereNumber('id')->middleware('throttle:20,1')->name('recheck');
+    Route::post('/{id}/resolve-overpay', 'resolveOverpay')->whereNumber('id')->name('resolve-overpay');
+});
+
+// 🏦 (2026-12-21) คิวยืนยันบัญชีรับเงิน — ตรวจรูปหน้าสมุดบัญชีก่อนให้ถอนเงิน (สิทธิ์ approve_withdrawals)
+Route::prefix('payout-accounts')->name('payout-accounts.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Admin\PayoutAccountVerificationController::class, 'index'])->name('index');
+    Route::get('/{paymentMethod}/proof', [\App\Http\Controllers\Admin\PayoutAccountVerificationController::class, 'proof'])
+        ->whereNumber('paymentMethod')
+        ->middleware('throttle:120,1,admin-payout-proof')
+        ->name('proof');
+    Route::post('/{paymentMethod}/verify', [\App\Http\Controllers\Admin\PayoutAccountVerificationController::class, 'verify'])
+        ->whereNumber('paymentMethod')
+        ->name('verify');
+    Route::post('/{paymentMethod}/reject', [\App\Http\Controllers\Admin\PayoutAccountVerificationController::class, 'reject'])
+        ->whereNumber('paymentMethod')
+        ->name('reject');
 });
 
 // Wallet Settings Management
@@ -1668,6 +1712,11 @@ Route::prefix('gifts')->name('gifts.')->controller(\App\Http\Controllers\Admin\G
     Route::post('/items', 'storeItem')->name('items.store');
     Route::put('/items/{item}', 'updateItem')->whereNumber('item')->name('items.update');
     Route::delete('/items/{item}', 'destroyItem')->whereNumber('item')->name('items.destroy');
+    // 🏅 ของแต่งเกียรติยศ (2026-12-20) — แคตตาล็อก · ใครมีอะไร · เพิกถอน (ลบ/ปิดขายใช้ items.destroy เดิม)
+    Route::get('/cosmetics', 'cosmetics')->name('cosmetics.index');
+    Route::post('/cosmetics', 'storeCosmetic')->name('cosmetics.store');
+    Route::put('/cosmetics/{item}', 'updateCosmetic')->whereNumber('item')->name('cosmetics.update');
+    Route::post('/cosmetics/owned/{cosmetic}/revoke', 'revokeCosmetic')->whereNumber('cosmetic')->name('cosmetics.revoke');
 });
 
 // =====================================================

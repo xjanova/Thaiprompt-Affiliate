@@ -33,6 +33,7 @@ import {
 import { IconTile } from '@/components/profile';
 import { useTheme, DARK_THEME, radii, spacing, typography } from '@/theme';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
+import { TourTarget } from '@/components/eve/tour/EveTour';
 
 type KycStatus = 'not_submitted' | 'pending' | 'approved' | 'rejected';
 type ImageType = 'id_card' | 'selfie';
@@ -399,36 +400,38 @@ export default function KycScreen() {
   if (status === 'rejected') {
     return (
       <Screen title="ยืนยันตัวตน">
-        <Card3D padding={spacing.xl} style={styles.block} contentStyle={styles.rejected}>
-          <View style={[styles.bigIcon, { backgroundColor: colors.dangerSoft }]}>
-            <Icon name="note-pencil" size={36} color={colors.danger} />
-          </View>
-          <Text style={[typography.serif, styles.center, { color: colors.textStrong }]}>เอกสารยังไม่ผ่าน</Text>
-          <Text style={[typography.body, styles.center, { color: colors.textMuted }]}>
-            ไม่เป็นไร แก้ตามนี้แล้วส่งใหม่ได้เลย
-          </Text>
-          {!!rejectionReason && (
-            <View style={[styles.reason, { backgroundColor: colors.dangerSoft }]}>
-              <Icon name="warning-circle" size={20} color={colors.danger} weight="fill" />
-              <View style={styles.flex}>
-                <Text style={[typography.caption, { color: colors.textMuted }]}>เหตุผลจากทีมงาน</Text>
-                <Text style={[typography.bodyStrong, { color: colors.danger }]}>{rejectionReason}</Text>
-              </View>
+        <TourTarget id="signup.kyc-app.rejected">
+          <Card3D padding={spacing.xl} style={styles.block} contentStyle={styles.rejected}>
+            <View style={[styles.bigIcon, { backgroundColor: colors.dangerSoft }]}>
+              <Icon name="note-pencil" size={36} color={colors.danger} />
             </View>
-          )}
-          <Button3D
-            title="ส่งเอกสารใหม่"
-            icon="arrows-clockwise"
-            size="lg"
-            fullWidth
-            style={styles.gapTopLg}
-            onPress={() => {
-              setStatus('not_submitted');
-              setHas({ id_card: false, selfie: false });
-              setUris({ id_card: null, selfie: null });
-            }}
-          />
-        </Card3D>
+            <Text style={[typography.serif, styles.center, { color: colors.textStrong }]}>เอกสารยังไม่ผ่าน</Text>
+            <Text style={[typography.body, styles.center, { color: colors.textMuted }]}>
+              ไม่เป็นไร แก้ตามนี้แล้วส่งใหม่ได้เลย
+            </Text>
+            {!!rejectionReason && (
+              <View style={[styles.reason, { backgroundColor: colors.dangerSoft }]}>
+                <Icon name="warning-circle" size={20} color={colors.danger} weight="fill" />
+                <View style={styles.flex}>
+                  <Text style={[typography.caption, { color: colors.textMuted }]}>เหตุผลจากทีมงาน</Text>
+                  <Text style={[typography.bodyStrong, { color: colors.danger }]}>{rejectionReason}</Text>
+                </View>
+              </View>
+            )}
+            <Button3D
+              title="ส่งเอกสารใหม่"
+              icon="arrows-clockwise"
+              size="lg"
+              fullWidth
+              style={styles.gapTopLg}
+              onPress={() => {
+                setStatus('not_submitted');
+                setHas({ id_card: false, selfie: false });
+                setUris({ id_card: null, selfie: null });
+              }}
+            />
+          </Card3D>
+        </TourTarget>
       </Screen>
     );
   }
@@ -437,51 +440,61 @@ export default function KycScreen() {
 
   return (
     <Screen title="ยืนยันตัวตน" subtitle="ใช้เวลาไม่ถึง 2 นาที">
-      <StepBar done={[has.id_card, has.selfie, false]} />
+      <TourTarget id="signup.kyc-app.steps">
+        <StepBar done={[has.id_card, has.selfie, false]} />
+      </TourTarget>
 
-      <Card3D padding={spacing.md} shadow="sm" style={styles.block}>
-        <View style={styles.safeRow}>
-          <IconTile icon="lock-key" tone="success" />
-          <View style={styles.flex}>
-            <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>ข้อมูลของคุณปลอดภัย</Text>
-            <Text style={[typography.bodySm, { color: colors.textMuted }]}>
-              รูปใช้ยืนยันตัวตนเพื่อความปลอดภัยของการถอนเงินเท่านั้น ทีมงานที่ได้รับอนุญาตเท่านั้นที่เห็น
-            </Text>
+      <TourTarget id="signup.kyc-app.safe">
+        <Card3D padding={spacing.md} shadow="sm" style={styles.block}>
+          <View style={styles.safeRow}>
+            <IconTile icon="lock-key" tone="success" />
+            <View style={styles.flex}>
+              <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>ข้อมูลของคุณปลอดภัย</Text>
+              <Text style={[typography.bodySm, { color: colors.textMuted }]}>
+                รูปใช้ยืนยันตัวตนเพื่อความปลอดภัยของการถอนเงินเท่านั้น ทีมงานที่ได้รับอนุญาตเท่านั้นที่เห็น
+              </Text>
+            </View>
           </View>
-        </View>
-      </Card3D>
+        </Card3D>
+      </TourTarget>
 
-      <UploadCard
-        type="id_card"
-        step={1}
-        done={has.id_card}
-        uri={uris.id_card}
-        uploading={uploading.id_card}
-        onCamera={() => openCamera('id_card')}
-        onGallery={() => pickFromGallery('id_card')}
-      />
-      <UploadCard
-        type="selfie"
-        step={2}
-        done={has.selfie}
-        uri={uris.selfie}
-        uploading={uploading.selfie}
-        onCamera={() => openCamera('selfie')}
-        onGallery={() => pickFromGallery('selfie')}
-      />
+      <TourTarget id="signup.kyc-app.id-card">
+        <UploadCard
+          type="id_card"
+          step={1}
+          done={has.id_card}
+          uri={uris.id_card}
+          uploading={uploading.id_card}
+          onCamera={() => openCamera('id_card')}
+          onGallery={() => pickFromGallery('id_card')}
+        />
+      </TourTarget>
+      <TourTarget id="signup.kyc-app.selfie">
+        <UploadCard
+          type="selfie"
+          step={2}
+          done={has.selfie}
+          uri={uris.selfie}
+          uploading={uploading.selfie}
+          onCamera={() => openCamera('selfie')}
+          onGallery={() => pickFromGallery('selfie')}
+        />
+      </TourTarget>
 
-      <Button3D
-        title={ready ? 'ส่งเอกสารให้ตรวจ' : 'อัปโหลดให้ครบ 2 รูปก่อนนะ'}
-        icon="shield-check"
-        variant="primary"
-        size="lg"
-        fullWidth
-        disabled={!ready || uploading.id_card || uploading.selfie}
-        loading={submitting}
-        loadingText="กำลังส่ง..."
-        onPress={submit}
-        style={styles.gapTopLg}
-      />
+      <TourTarget id="signup.kyc-app.submit">
+        <Button3D
+          title={ready ? 'ส่งเอกสารให้ตรวจ' : 'อัปโหลดให้ครบ 2 รูปก่อนนะ'}
+          icon="shield-check"
+          variant="primary"
+          size="lg"
+          fullWidth
+          disabled={!ready || uploading.id_card || uploading.selfie}
+          loading={submitting}
+          loadingText="กำลังส่ง..."
+          onPress={submit}
+          style={styles.gapTopLg}
+        />
+      </TourTarget>
       <View style={styles.footRow}>
         <Icon name="clock" size={14} color={colors.textFaint} />
         <Text style={[typography.caption, { color: colors.textFaint }]}>ตรวจภายใน 24–48 ชั่วโมง ผลจะแจ้งเตือนมาที่แอป</Text>

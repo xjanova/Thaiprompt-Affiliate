@@ -358,6 +358,14 @@ class SellerOrderService
      */
     private function requestRider(Order $order, int $sellerId, array $data = []): Order
     {
+        // 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์ที่ว่างอยู่ไว้แล้ว → ร้านเลือกไรเดอร์คนอื่นไม่ได้ (สิทธิ์ลูกค้าเหนือกว่าร้าน)
+        //    ตอบรหัส CUSTOMER_RIDER_LOCKED (409) ตรงๆ ให้แอป/เว็บรู้ว่าต้องเรียกแบบไม่เลือกไรเดอร์
+        try {
+            app(\App\Services\Rider\CustomerRiderLockService::class)->assertShopPickAllowed($order, self::riderPickOptions($data, $sellerId));
+        } catch (RiderJobException $e) {
+            throw ShopException::make($e->errorCode, $e->getMessage(), $e->httpStatus, $e->context);
+        }
+
         try {
             // ขนาดของ + โบนัสที่ร้านเลือก → ล็อกลงออเดอร์ก่อนสร้างงาน (งานคัดลอกไปให้ไรเดอร์เห็น)
             //   สร้างงานไม่สำเร็จ = คืนค่าเดิม (prepareThen)
@@ -367,9 +375,11 @@ class SellerOrderService
                 $size,
                 $bonus,
                 fn () => $this->dispatch->createJobForSource($order, 'shop_delivery', self::riderPickOptions($data, $sellerId)),
+                RiderSenderBoostService::weightFrom($data), // ⚖️ น้ำหนักที่ร้านกรอก → บังคับค่าของหนัก (2026-12-20)
             );
         } catch (RiderJobException $e) {
-            throw ShopException::make(ShopException::ACTION_NOT_ALLOWED, $e->getMessage(), 422, ['rider_code' => $e->errorCode]);
+            // context (เช่น required_bonus ของค่าของหนัก) ส่งกลับให้แอปเติมโบนัสขั้นต่ำได้
+            throw ShopException::make(ShopException::ACTION_NOT_ALLOWED, $e->getMessage(), 422, ['rider_code' => $e->errorCode] + $e->context);
         }
 
         return DB::transaction(function () use ($order, $sellerId, $job, $data) {
@@ -387,14 +397,14 @@ class SellerOrderService
 
             // ร้านเลือกไรเดอร์เองสำเร็จ = งานล็อกให้ไรเดอร์คนนั้นก่อน · ไม่ว่าง = ยิงหาทุกคนใกล้ร้านแทน
             $pickedRider = $job->dispatch_type === 'locked' && $job->preferred_by_role === 'store';
-            // ผู้ซื้อล็อกเรียกไรเดอร์คนโปรดไว้แล้ว → สิทธิ์ผู้ซื้อมาก่อน (applyStorePick ไม่ทับ) ไม่ใช่ "ไรเดอร์ที่ร้านเลือกไม่ว่าง"
+            // 💛 ผู้ซื้อล็อกเรียกไรเดอร์คนโปรดไว้แล้ว → สิทธิ์ผู้ซื้อมาก่อน (applyStorePick ไม่ทับ) ไม่ใช่ "ไรเดอร์ที่ร้านเลือกไม่ว่าง"
             $buyerLocked = $job->dispatch_type === 'locked' && $job->preferred_by_role !== 'store';
             $wantedRider = ($data['rider_pick'] ?? null) === 'rider';
             OrderTrackingHistory::createEntry($locked, 'rider_requested', 'ร้านเรียกไรเดอร์แล้ว', [
-                'description' => $pickedRider
-                    ? 'ส่งงานให้ไรเดอร์ที่ร้านเลือกรับก่อน ถ้าไม่รับทันเวลาระบบจะหาไรเดอร์ใกล้ร้านต่อให้'
-                    : ($buyerLocked
-                        ? 'ลูกค้าเลือกไรเดอร์คนโปรดไว้แล้ว ระบบส่งงานให้ไรเดอร์คนนั้นก่อน ถ้าไม่รับทันเวลาจะหาไรเดอร์ใกล้ร้านต่อให้'
+                'description' => $buyerLocked
+                    ? 'ลูกค้าเลือกไรเดอร์คนโปรดไว้แล้ว ระบบส่งงานให้ไรเดอร์คนนั้นก่อน ถ้าไม่รับทันเวลาจะหาไรเดอร์ใกล้ร้านต่อให้'
+                    : ($pickedRider
+                        ? 'ส่งงานให้ไรเดอร์ที่ร้านเลือกรับก่อน ถ้าไม่รับทันเวลาระบบจะหาไรเดอร์ใกล้ร้านต่อให้'
                         : ($wantedRider ? 'ไรเดอร์ที่เลือกไม่ว่างตอนนี้ ระบบจึงแจ้งไรเดอร์ว่างใกล้ร้านทุกคนแทน' : 'กำลังหาไรเดอร์ใกล้ร้าน')),
                 'created_by' => $sellerId,
                 'created_by_type' => 'seller',

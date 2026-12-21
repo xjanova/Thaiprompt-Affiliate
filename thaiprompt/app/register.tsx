@@ -11,12 +11,11 @@
  * - เลือกประเภทสมาชิกในขั้น 3 (2026-12-17): ผู้บริโภค (ค่าเริ่มต้น) | นักธุรกิจ (ต่อเข้าผังผู้บริหาร) → ส่ง member_type
  */
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
   Pressable,
-  ScrollView,
   StatusBar,
   StyleSheet,
   View,
@@ -35,6 +34,7 @@ import { AuthField } from '@/components/auth/AuthField';
 import { AuthHero, AUTH_OVERLAP } from '@/components/auth/AuthHero';
 import { IconTile } from '@/components/wallet/WalletKit';
 import { useTheme, radii, spacing, typography, type Tone } from '@/theme';
+import { TourScrollView, TourTarget, useEveTour } from '@/components/eve/tour/EveTour';
 
 const isValidEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 const PHONE_RE = /^0\d{8,9}$/;
@@ -149,6 +149,14 @@ export default function RegisterScreen() {
   const submittingRef = useRef(false);
 
   const strength = strengthOf(password);
+
+  // เปิดจากลิงก์ชวนเพื่อน (?ref=) → น้อง Eve เริ่มสอนการสมัครเองครั้งเดียว (กด ยกเลิกการสอน ได้)
+  const hasReferralLink = typeof ref === 'string' && ref.trim().length > 0;
+  const eve = useEveTour();
+  useEffect(() => {
+    if (hasReferralLink && eve) eve.autoStart('signup.register-app');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasReferralLink, eve?.tours.length]);
 
   const clearError = (key: string) => {
     if (errors[key]) setErrors((prev) => ({ ...prev, [key]: '' }));
@@ -274,7 +282,7 @@ export default function RegisterScreen() {
       <View style={[styles.topFill, { backgroundColor: gradients.hero[0] }]} />
 
       <KeyboardAvoidingView style={styles.flex} behavior="padding">
-        <ScrollView
+        <TourScrollView
           contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + spacing.xxxl }]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -285,17 +293,21 @@ export default function RegisterScreen() {
             onBack={back}
             iconSize={64}
             right={
-              <Button3D
-                title="มีบัญชีแล้ว"
-                variant="ghost"
-                size="sm"
-                // พารหัสชวนเพื่อนไปด้วย — หน้าเข้าสู่ระบบมีปุ่มสมัครด้วย LINE / Facebook / Google
-                onPress={() => router.replace(referral.trim() ? { pathname: '/login', params: { ref: referral.trim() } } : '/login')}
-              />
+              <TourTarget id="signup.app.have-account">
+                <Button3D
+                  title="มีบัญชีแล้ว"
+                  variant="ghost"
+                  size="sm"
+                  // พารหัสชวนเพื่อนไปด้วย — หน้าเข้าสู่ระบบมีปุ่มสมัครด้วย LINE / Facebook / Google
+                  onPress={() => router.replace(referral.trim() ? { pathname: '/login', params: { ref: referral.trim() } } : '/login')}
+                />
+              </TourTarget>
             }
           >
             {/* ---------- ขั้นตอน ---------- */}
-            <StepProgress step={step} />
+            <TourTarget id="signup.app.progress" style={styles.tourStretch}>
+              <StepProgress step={step} />
+            </TourTarget>
           </AuthHero>
 
           <View style={styles.body}>
@@ -305,87 +317,99 @@ export default function RegisterScreen() {
                   {step === 1 && (
                     <>
                       {!!referral && (
-                        <Pill label={`ได้รับคำชวนจากเพื่อน · รหัส ${referral}`} icon="gift" tone="gold" size="md" style={styles.refPill} />
+                        <TourTarget id="signup.app.invite" style={styles.tourStart}>
+                          <Pill label={`ได้รับคำชวนจากเพื่อน · รหัส ${referral}`} icon="gift" tone="gold" size="md" style={styles.refPill} />
+                        </TourTarget>
                       )}
                       <Text style={[typography.h2, { color: colors.textStrong }]}>ข้อมูลของคุณ</Text>
-                      <AuthField
-                        label="ชื่อ-นามสกุล"
-                        icon="user"
-                        value={name}
-                        onChangeText={(t) => {
-                          setName(t);
-                          clearError('name');
-                        }}
-                        placeholder="ชื่อจริง นามสกุลจริง"
-                        autoComplete="name"
-                        textContentType="name"
-                        returnKeyType="next"
-                        onSubmitEditing={() => emailRef.current?.focus()}
-                        maxLength={100}
-                        error={errors.name}
-                      />
-                      <AuthField
-                        ref={emailRef}
-                        label="อีเมล"
-                        icon="envelope"
-                        value={email}
-                        onChangeText={(t) => {
-                          setEmail(t);
-                          clearError('email');
-                        }}
-                        placeholder="example@email.com"
-                        keyboardType="email-address"
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                        autoComplete="email"
-                        textContentType="emailAddress"
-                        returnKeyType="next"
-                        onSubmitEditing={() => phoneRef.current?.focus()}
-                        error={errors.email}
-                      />
-                      <AuthField
-                        ref={phoneRef}
-                        label="เบอร์โทรศัพท์ (ไม่บังคับ)"
-                        icon="device-mobile"
-                        value={phone}
-                        onChangeText={(t) => {
-                          setPhone(t);
-                          clearError('phone');
-                        }}
-                        placeholder="08X-XXX-XXXX"
-                        keyboardType="phone-pad"
-                        autoComplete="tel"
-                        textContentType="telephoneNumber"
-                        returnKeyType="done"
-                        onSubmitEditing={next}
-                        maxLength={15}
-                        error={errors.phone}
-                      />
-                      <Button3D title="ถัดไป" iconRight="arrow-right" size="lg" fullWidth onPress={next} style={styles.primary} />
+                      <TourTarget id="signup.app.name" filled={name.trim().length >= 2}>
+                        <AuthField
+                          label="ชื่อ-นามสกุล"
+                          icon="user"
+                          value={name}
+                          onChangeText={(t) => {
+                            setName(t);
+                            clearError('name');
+                          }}
+                          placeholder="ชื่อจริง นามสกุลจริง"
+                          autoComplete="name"
+                          textContentType="name"
+                          returnKeyType="next"
+                          onSubmitEditing={() => emailRef.current?.focus()}
+                          maxLength={100}
+                          error={errors.name}
+                        />
+                      </TourTarget>
+                      <TourTarget id="signup.app.email" filled={isValidEmail(email.trim())}>
+                        <AuthField
+                          ref={emailRef}
+                          label="อีเมล"
+                          icon="envelope"
+                          value={email}
+                          onChangeText={(t) => {
+                            setEmail(t);
+                            clearError('email');
+                          }}
+                          placeholder="example@email.com"
+                          keyboardType="email-address"
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          autoComplete="email"
+                          textContentType="emailAddress"
+                          returnKeyType="next"
+                          onSubmitEditing={() => phoneRef.current?.focus()}
+                          error={errors.email}
+                        />
+                      </TourTarget>
+                      <TourTarget id="signup.app.phone">
+                        <AuthField
+                          ref={phoneRef}
+                          label="เบอร์โทรศัพท์ (ไม่บังคับ)"
+                          icon="device-mobile"
+                          value={phone}
+                          onChangeText={(t) => {
+                            setPhone(t);
+                            clearError('phone');
+                          }}
+                          placeholder="08X-XXX-XXXX"
+                          keyboardType="phone-pad"
+                          autoComplete="tel"
+                          textContentType="telephoneNumber"
+                          returnKeyType="done"
+                          onSubmitEditing={next}
+                          maxLength={15}
+                          error={errors.phone}
+                        />
+                      </TourTarget>
+                      <TourTarget id="signup.app.next1">
+                        <Button3D title="ถัดไป" iconRight="arrow-right" size="lg" fullWidth onPress={next} style={styles.primary} />
+                      </TourTarget>
                     </>
                   )}
 
                   {step === 2 && (
                     <>
                       <Text style={[typography.h2, { color: colors.textStrong }]}>ตั้งรหัสผ่าน</Text>
-                      <AuthField
-                        label="รหัสผ่าน"
-                        icon="lock"
-                        value={password}
-                        onChangeText={(t) => {
-                          setPassword(t);
-                          clearError('password');
-                        }}
-                        placeholder="อย่างน้อย 8 ตัวอักษร"
-                        secureTextEntry={!showPassword}
-                        autoCapitalize="none"
-                        autoComplete="password-new"
-                        textContentType="newPassword"
-                        returnKeyType="next"
-                        onSubmitEditing={() => confirmRef.current?.focus()}
-                        error={errors.password}
-                        right={eyeToggle}
-                      />
+                      <TourTarget id="signup.app.password" filled={password.length >= 8}>
+                        <AuthField
+                          label="รหัสผ่าน"
+                          icon="lock"
+                          value={password}
+                          onChangeText={(t) => {
+                            setPassword(t);
+                            clearError('password');
+                          }}
+                          placeholder="อย่างน้อย 8 ตัวอักษร"
+                          secureTextEntry={!showPassword}
+                          autoCapitalize="none"
+                          autoComplete="password-new"
+                          textContentType="newPassword"
+                          returnKeyType="next"
+                          onSubmitEditing={() => confirmRef.current?.focus()}
+                          error={errors.password}
+                          right={eyeToggle}
+                        />
+                      </TourTarget>
                       {strength.level > 0 && (
                         <View style={styles.strengthRow}>
                           {[1, 2, 3].map((n) => (
@@ -409,32 +433,35 @@ export default function RegisterScreen() {
                           <Text style={[typography.caption, styles.strengthText, { color: colors.textMuted }]}>{strength.text}</Text>
                         </View>
                       )}
-                      <AuthField
-                        ref={confirmRef}
-                        label="ยืนยันรหัสผ่าน"
-                        icon="shield-check"
-                        value={confirm}
-                        onChangeText={(t) => {
-                          setConfirm(t);
-                          clearError('confirm');
-                        }}
-                        placeholder="พิมพ์รหัสผ่านอีกครั้ง"
-                        secureTextEntry={!showPassword}
-                        autoCapitalize="none"
-                        returnKeyType="done"
-                        onSubmitEditing={next}
-                        error={errors.confirm}
-                      />
-                      <View style={styles.row}>
+                      <TourTarget id="signup.app.confirm" filled={confirm.length > 0 && confirm === password}>
+                        <AuthField
+                          ref={confirmRef}
+                          label="ยืนยันรหัสผ่าน"
+                          icon="shield-check"
+                          value={confirm}
+                          onChangeText={(t) => {
+                            setConfirm(t);
+                            clearError('confirm');
+                          }}
+                          placeholder="พิมพ์รหัสผ่านอีกครั้ง"
+                          secureTextEntry={!showPassword}
+                          autoCapitalize="none"
+                          returnKeyType="done"
+                          onSubmitEditing={next}
+                          error={errors.confirm}
+                        />
+                      </TourTarget>
+                      <TourTarget id="signup.app.next2" style={styles.row}>
                         <Button3D title="ย้อนกลับ" variant="secondary" size="lg" onPress={back} style={styles.flex} />
                         <Button3D title="ถัดไป" iconRight="arrow-right" size="lg" onPress={next} style={styles.flex} />
-                      </View>
+                      </TourTarget>
                     </>
                   )}
 
                   {step === 3 && (
                     <>
                       <Text style={[typography.h2, { color: colors.textStrong }]}>ตรวจแล้วกดสมัคร</Text>
+                      <TourTarget id="signup.app.summary">
                       <Card3D variant="inset" padding={spacing.md} style={styles.summary}>
                         <View style={styles.summaryRow}>
                           <IconTile icon="user" tone="navy" />
@@ -450,21 +477,25 @@ export default function RegisterScreen() {
                           <Button3D title="แก้" icon="pencil-simple" size="sm" variant="ghost" onPress={() => setStep(1)} />
                         </View>
                       </Card3D>
+                      </TourTarget>
 
-                      <AuthField
-                        label="รหัสชวนเพื่อน (ไม่บังคับ)"
-                        icon="gift"
-                        value={referral}
-                        onChangeText={(t) => {
-                          setReferral(t.replace(/\s/g, '').slice(0, 30));
-                          clearError('referral');
-                        }}
-                        placeholder="ใส่ถ้ามีเพื่อนชวนมา"
-                        error={errors.referral}
-                        autoCapitalize="characters"
-                        autoCorrect={false}
-                      />
+                      <TourTarget id="signup.app.referral">
+                        <AuthField
+                          label="รหัสชวนเพื่อน (ไม่บังคับ)"
+                          icon="gift"
+                          value={referral}
+                          onChangeText={(t) => {
+                            setReferral(t.replace(/\s/g, '').slice(0, 30));
+                            clearError('referral');
+                          }}
+                          placeholder="ใส่ถ้ามีเพื่อนชวนมา"
+                          error={errors.referral}
+                          autoCapitalize="characters"
+                          autoCorrect={false}
+                        />
+                      </TourTarget>
 
+                      <TourTarget id="signup.app.member-type">
                       <Text style={[typography.bodyStrong, styles.typeHeading, { color: colors.textStrong }]}>สมัครเป็น</Text>
                       <View accessibilityRole="radiogroup" style={styles.typeList}>
                         {MEMBER_TYPES.map((t) => {
@@ -496,7 +527,9 @@ export default function RegisterScreen() {
                           );
                         })}
                       </View>
+                      </TourTarget>
 
+                      <TourTarget id="signup.app.terms" filled={accept}>
                       <Pressable
                         onPress={() => {
                           selectionHaptic();
@@ -528,6 +561,7 @@ export default function RegisterScreen() {
                           </Text>
                         </Text>
                       </Pressable>
+                      </TourTarget>
 
                       {!!serverError && (
                         <View style={[styles.errorBox, { backgroundColor: colors.dangerSoft }]} accessibilityRole="alert">
@@ -536,7 +570,7 @@ export default function RegisterScreen() {
                         </View>
                       )}
 
-                      <View style={styles.row}>
+                      <TourTarget id="signup.app.submit" style={styles.row}>
                         <Button3D title="ย้อนกลับ" variant="secondary" size="lg" onPress={back} style={styles.flex} />
                         <Button3D
                           title="สมัครเลย"
@@ -547,14 +581,14 @@ export default function RegisterScreen() {
                           onPress={register}
                           style={styles.flex}
                         />
-                      </View>
+                      </TourTarget>
                     </>
                   )}
                 </Animated.View>
               </Card3D>
             </Animated.View>
           </View>
-        </ScrollView>
+        </TourScrollView>
       </KeyboardAvoidingView>
     </View>
   );
@@ -611,6 +645,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
+  // ครอบจุดสอนของน้อง Eve โดยไม่เปลี่ยนเลย์เอาต์
+  tourStretch: {
+    alignSelf: 'stretch',
+  },
+  tourStart: {
+    alignSelf: 'flex-start',
+  },
   refPill: {
     alignSelf: 'flex-start',
     marginBottom: spacing.md,

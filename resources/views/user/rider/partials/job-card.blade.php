@@ -8,7 +8,7 @@
     $pickup = $job['pickup'] ?? [];
     $dropoff = $job['dropoff'] ?? [];
 @endphp
-<article class="nvm-card nvm-box nvm-rd-job">
+<article class="nvm-card nvm-box nvm-rd-job" data-tour="rider.job-card">
     <div class="nvm-rd-job__head">
         <div class="nvm-rd-job__who">
             <span class="nvm-rd-ic"><svg class="nvm-ico"><use href="#nvm-i-{{ $ui::novaJobIcon($job['job_type'] ?? null) }}"/></svg></span>
@@ -17,10 +17,10 @@
                 <small class="nvm-num">#{{ $job['job_number'] }} · {{ $ui::shortDate($job['created_at'] ?? null) }}</small>
             </div>
         </div>
-        <div class="nvm-rd-earn"><small>รายได้ของคุณ</small><b class="nvm-num">฿{{ $ui::money($job['rider_earnings'] ?? 0) }}</b></div>
+        <div class="nvm-rd-earn" data-tour="rider.job-card.earn"><small>รายได้ของคุณ</small><b class="nvm-num">฿{{ $ui::money($job['rider_earnings'] ?? 0) }}</b></div>
     </div>
 
-    <ul class="nvm-rd-route">
+    <ul class="nvm-rd-route" data-tour="rider.job-card.route">
         <li>
             <small>รับของที่</small>
             <b>{{ ($pickup['name'] ?? null) ?: 'จุดรับของ' }}</b>
@@ -33,7 +33,7 @@
         </li>
     </ul>
 
-    <div class="nvm-rd-meta">
+    <div class="nvm-rd-meta" data-tour="rider.job-card.meta">
         @if(isset($job['distance_to_pickup_km']) && $job['distance_to_pickup_km'] !== null)
             <span class="nvm-chip"><svg class="nvm-ico"><use href="#nvm-i-pin"/></svg>ห่างคุณ {{ $ui::distance($job['distance_to_pickup_km']) }}</span>
         @endif
@@ -46,12 +46,15 @@
         @endif
     </div>
 
-    @if(!empty($job['items_summary']))
+    {{-- มีรายการของพร้อมรูปแล้ว = ไม่ต้องแสดงข้อความสรุปซ้ำ --}}
+    @if(!empty($job['items_summary']) && empty($job['cargo']['items']))
         <p class="nvm-desc">{{ \Illuminate\Support\Str::limit($job['items_summary'], 140) }}</p>
     @endif
+    {{-- ของที่ต้องส่ง + รูป + ป้ายของหนัก (2026-12-20) --}}
+    @include('user.rider.partials.job-cargo', ['cargo' => $job['cargo'] ?? [], 'compact' => true])
 
     <div class="nvm-rd-foot">
         <span><svg class="nvm-ico"><use href="#nvm-i-scooter"/></svg>รับงานได้ในแอป Thai Prompt APP</span>
-        <a href="{{ route('user.rider.jobs.show', $jobId) }}" class="nvm-btn nvm-btn--line nvm-btn--sm">รายละเอียด<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
+        <a href="{{ route('user.rider.jobs.show', $jobId) }}" class="nvm-btn nvm-btn--line nvm-btn--sm" data-tour="rider.job-card.detail">รายละเอียด<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
     </div>
 </article>

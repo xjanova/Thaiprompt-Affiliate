@@ -27,12 +27,12 @@
 <div class="sv4-page">
 
     <x-seller-v4.header title="จัดการคำสั่งซื้อ" subtitle="ออเดอร์ทั้งหมดที่มีสินค้าของร้านคุณ" icon="🧾">
-        <a href="{{ route('seller.orders.pending-shipping') }}" class="tp-btn tp-btn-sm">📋 รอจัดส่ง</a>
+        <a href="{{ route('seller.orders.pending-shipping') }}" class="tp-btn tp-btn-sm" data-tour="shop.orders.to-ship">📋 รอจัดส่ง</a>
         <a href="{{ route('seller.orders.shipped') }}" class="tp-btn tp-btn-sm">🚚 จัดส่งแล้ว</a>
         <a href="{{ route('seller.orders.delivered') }}" class="tp-btn tp-btn-sm">✅ สำเร็จ</a>
     </x-seller-v4.header>
 
-    <div class="sv4-stats">
+    <div class="sv4-stats" data-tour="shop.orders.stats">
         <x-seller-v4.stat label="คำสั่งซื้อทั้งหมด" :value="number_format($stats['total'] ?? 0)" icon="📦" />
         <x-seller-v4.stat label="รอดำเนินการ" :value="number_format($stats['pending'] ?? 0)" icon="⏳" :color="SellerUi::WARN"
                           :href="route('seller.orders.index', ['status' => 'pending'])" />
@@ -42,14 +42,14 @@
                           :href="route('seller.orders.index', ['status' => 'shipped'])" />
     </div>
 
-    <nav class="sv4-tabs" aria-label="กรองตามสถานะ">
+    <nav class="sv4-tabs" aria-label="กรองตามสถานะ" data-tour="shop.orders.tabs">
         @foreach($tabs as $value => $label)
             <a href="{{ $value === '' ? route('seller.orders.index') : route('seller.orders.index', ['status' => $value]) }}"
                class="sv4-tab {{ $currentStatus === $value ? 'on' : '' }}">{{ $label }}</a>
         @endforeach
     </nav>
 
-    <div class="tp-card" style="padding:0; overflow:hidden;">
+    <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="shop.orders.list">
         @if($orders->count() > 0)
             <div class="sv4-table-wrap">
                 <table class="sv4-table">
@@ -72,7 +72,7 @@
                                 $statusColor = SellerUi::orderStatusColor($order->status);
                             @endphp
                             <tr>
-                                <td style="white-space:nowrap;">
+                                <td style="white-space:nowrap;" @if($loop->first) data-tour="shop.orders.number" @endif>
                                     <a href="{{ route('seller.orders.show', $order) }}" class="sv4-link tp-num">#{{ $order->order_number }}</a>
                                     <div style="display:flex; gap:5px; margin-top:4px; flex-wrap:wrap;">
                                         @if($order->isRiderDelivery())
@@ -97,7 +97,7 @@
                                 </td>
                                 <td class="sv4-hide-sm">{{ $sellerItems->count() }} รายการ</td>
                                 <td class="tp-num" style="text-align:right; white-space:nowrap; font-weight:800;">฿{{ number_format($sellerNet, 2) }}</td>
-                                <td style="text-align:center;">
+                                <td style="text-align:center;" @if($loop->first) data-tour="shop.orders.status" @endif>
                                     <span class="sv4-pill" style="{{ SellerUi::pill($statusColor) }}">{{ $order->status_label }}</span>
                                 </td>
                                 <td class="sv4-hide-sm tp-num" style="text-align:right; white-space:nowrap;">
@@ -105,7 +105,7 @@
                                     <div style="font-size:11px; color:var(--ink2);">{{ $order->created_at->format('H:i') }}</div>
                                 </td>
                                 <td style="text-align:right;">
-                                    <a href="{{ route('seller.orders.show', $order) }}" class="tp-btn tp-btn-sm">ดู</a>
+                                    <a href="{{ route('seller.orders.show', $order) }}" class="tp-btn tp-btn-sm" @if($loop->first) data-tour="shop.orders.view" @endif>ดู</a>
                                 </td>
                             </tr>
                         @endforeach

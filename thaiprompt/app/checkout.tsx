@@ -79,8 +79,7 @@ import {
   type RiderQuoteView,
 } from '@/components/checkout/RiderDeliveryPanel';
 import { PickupPointBlock } from '@/components/shop/PickupPointBlock';
-import { getFavoriteRiders, DEFAULT_LOCK_MIN_HEARTS } from '@/services/api/riderSocialApi';
-import type { PersonCard } from '@/services/api/handoverApi';
+import { getRiderLockOptions, DEFAULT_LOCK_MIN_HEARTS, type LockOptionRider } from '@/services/api/riderSocialApi';
 import type { CartRiderQuote } from '@/services/api/shopApi';
 import { isPreferredChoiceValid, usePreferredRiderStore } from '@/stores/preferredRiderStore';
 import { promptProfilePhoto } from '@/components/people/profilePhotoPrompt';
@@ -96,6 +95,7 @@ import {
 import { useTpixPriceStore, useTpixSpot } from '@/stores/tpixPriceStore';
 import { canConfirmWithQuote, quoteFreshness, quoteParamsKey } from '@/utils/checkoutQuote';
 import { useTheme, spacing, typography } from '@/theme';
+import { TourTarget } from '@/components/eve/tour/EveTour';
 
 type Step = 'form' | 'payment' | 'done';
 
@@ -193,11 +193,13 @@ export default function CheckoutScreen() {
   const userId = useAuthStore((s) => s.user?.id ?? null);
 
   // ---------- ไรเดอร์คนโปรด (ล็อกเรียก) ----------
-  const [lockable, setLockable] = useState<PersonCard[]>([]);
+  // 💛 (2026-12-20) คนโปรดที่ล็อกกับร้านนี้ได้ + สถานะว่างตอนนี้ (GET /riders/lock-options) — ล็อกได้เฉพาะคนที่ว่าง
+  const [lockable, setLockable] = useState<LockOptionRider[]>([]);
   const [favoritesLoading, setFavoritesLoading] = useState(false);
-  const [lockMinHearts, setLockMinHearts] = useState(DEFAULT_LOCK_MIN_HEARTS);
+  const [lockOfferSeconds, setLockOfferSeconds] = useState(60);
   const [preferredRiderId, setPreferredRiderId] = useState<number | null>(null);
-  const favoritesLoadedRef = useRef(false);
+  /** ร้านที่โหลดตัวเลือกล็อกไว้แล้ว (null = ยังไม่โหลด / ต้องโหลดใหม่) */
+  const favoritesLoadedRef = useRef<number | null>(null);
 
   // ---------- ข้อมูลฟอร์ม ----------
   const [addresses, setAddresses] = useState<Address[]>([]);
@@ -422,41 +424,51 @@ export default function CheckoutScreen() {
   // ไรเดอร์คนโปรด: โหลดเมื่อเลือกส่งด้วยไรเดอร์ (ครั้งแรก + กลับมาจากหน้าไรเดอร์ใกล้ฉัน)
   // =====================================================
 
+  // ล็อกไรเดอร์ได้ทีละร้าน (server ตรวจซ้ำ) — สั่งหลายร้านที่ต้องจัดส่ง = ล็อกไม่ได้
+  const physicalStores = (quote?.stores ?? []).filter((s) => s.has_physical === true);
+  const lockStoreId = physicalStores.length === 1 ? physicalStores[0].store_id : null;
+  const lockNotice = physicalStores.length > 1 ? 'ล็อกไรเดอร์คนโปรดได้เมื่อสั่งจากร้านเดียวต่อครั้ง' : null;
+
   const loadFavorites = useCallback(async () => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated || !lockStoreId) return;
+    favoritesLoadedRef.current = lockStoreId;
     setFavoritesLoading(true);
-    const res = await getFavoriteRiders();
+    const res = await getRiderLockOptions('shop', lockStoreId);
     if (!mountedRef.current) return;
     setFavoritesLoading(false);
-    favoritesLoadedRef.current = true;
     if (!res.success) return; // โหลดไม่ได้ = จับคู่อัตโนมัติอย่างเดียว (ไม่ขวางการสั่ง)
-    setLockMinHearts(res.data.lock_min_hearts);
-    const list = res.data.riders.filter((r) => r.can_lock);
+    setLockOfferSeconds(res.data.lock_seconds);
+    const list = res.data.riders;
     setLockable(list);
-    // ที่เลือกไว้จากหน้า "ไรเดอร์ใกล้ฉัน" → เลือกให้เลย (ถ้ายังล็อกได้)
+    const free = (id: number) => list.some((r) => r.id === id && r.availability?.lockable !== false);
+    // ที่เลือกไว้จากหน้า "ไรเดอร์ใกล้ฉัน" → เลือกให้เลย (ถ้ายังว่างอยู่)
     const stored = usePreferredRiderStore.getState().validFor(userId);
     setPreferredRiderId((prev) => {
-      if (prev && list.some((r) => r.id === prev)) return prev;
-      if (stored && list.some((r) => r.id === stored.rider.id)) return stored.rider.id;
+      if (prev && free(prev)) return prev;
+      if (stored && free(stored.rider.id)) return stored.rider.id;
       return null;
     });
-  }, [isAuthenticated, userId]);
+  }, [isAuthenticated, userId, lockStoreId]);
 
   useEffect(() => {
-    if (delivery !== 'rider' || favoritesLoadedRef.current) return;
+    if (delivery !== 'rider' || !lockStoreId || favoritesLoadedRef.current === lockStoreId) return;
     loadFavorites();
-  }, [delivery, loadFavorites]);
+  }, [delivery, lockStoreId, loadFavorites]);
 
   // กลับจากหน้าไรเดอร์ใกล้ฉัน (กดล็อกเรียกคนใหม่) → อัปเดตตัวเลือก
   const preferredChoice = usePreferredRiderStore((s) => s.choice);
   useEffect(() => {
     // ของบัญชีนี้ + ไม่เกิน 2 ชั่วโมง (เกณฑ์เดียวกับ validFor — M5)
     if (!isPreferredChoiceValid(preferredChoice, userId)) return;
-    if (lockable.some((r) => r.id === preferredChoice.rider.id)) {
-      setPreferredRiderId(preferredChoice.rider.id);
+    const known = lockable.find((r) => r.id === preferredChoice.rider.id);
+    if (known) {
+      // อยู่ในรายการแต่ไม่ว่างตอนนี้ (ติดงาน/ออฟไลน์) → เลือกไม่ได้
+      if (known.availability?.lockable !== false) setPreferredRiderId(preferredChoice.rider.id);
     } else if (preferredChoice.rider.can_lock && favoritesLoadedRef.current) {
-      // ไม่อยู่ในรายการคนโปรด (เช่น โหลดรายการไม่ได้) แต่ server บอกว่าล็อกได้ → เพิ่มเป็นตัวเลือก
-      setLockable((prev) => [preferredChoice.rider, ...prev.filter((r) => r.id !== preferredChoice.rider.id)]);
+      // ไม่อยู่ในรายการ (เช่น โหลดรายการไม่ได้) แต่ server บอกว่าล็อกได้ → เพิ่มเป็นตัวเลือก (server ตรวจว่างตอนสั่ง)
+      // ไม่รู้คะแนน = ไม่แสดงบรรทัดดาว (ไม่ใส่ 0 ให้ดูเหมือนไม่มีคะแนน)
+      const extra = { ...preferredChoice.rider, is_favorite: false } as LockOptionRider;
+      setLockable((prev) => [extra, ...prev.filter((r) => r.id !== extra.id)]);
       setPreferredRiderId(preferredChoice.rider.id);
     }
   }, [preferredChoice, userId, lockable]);
@@ -533,7 +545,7 @@ export default function CheckoutScreen() {
   quoteGuardRef.current = { usable: quoteUsable, total: grandTotal };
 
   /** ชุดข้อมูลที่กดสั่ง — เปลี่ยน = คีย์ใหม่ (ไม่เปลี่ยน = ใช้คีย์เดิมตอนลองใหม่ กันสั่งซ้ำ) */
-  const lockRiderId = delivery === 'rider' && preferredRiderId ? preferredRiderId : null;
+  const lockRiderId = delivery === 'rider' && lockStoreId && preferredRiderId ? preferredRiderId : null;
   const signature = JSON.stringify({
     a: shipAddressId,
     d: delivery,
@@ -595,7 +607,7 @@ export default function CheckoutScreen() {
       case 'RIDER_LOCK_NOT_ALLOWED':
         // สิทธิ์ล็อกเรียกเปลี่ยนไปแล้ว → กลับไปจับคู่อัตโนมัติ ให้ผู้ซื้อกดยืนยันใหม่เอง
         chooseRider(null);
-        favoritesLoadedRef.current = false;
+        favoritesLoadedRef.current = null;
         loadFavorites();
         Alert.alert(
           'ล็อกเรียกไรเดอร์คนนี้ไม่ได้',
@@ -1010,6 +1022,7 @@ export default function CheckoutScreen() {
               : 'ร้านได้รับคำสั่งซื้อแล้ว ติดตามสถานะได้ที่หน้าคำสั่งซื้อ';
     return (
       <Screen title="สั่งซื้อสำเร็จ" onBack={goOrders}>
+        <TourTarget id="order.payment.status">
         <Card3D gradientBorder shadow="lg" padding={spacing.xl} style={styles.block}>
           <View style={[styles.medalOuter, { backgroundColor: colors.successSoft }]}>
             <LinearGradient colors={gradients.success} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.medalInner}>
@@ -1028,7 +1041,9 @@ export default function CheckoutScreen() {
             )}
           </View>
         </Card3D>
+        </TourTarget>
 
+        <TourTarget id="order.payment.orders">
         {result.orders.map((order) => (
           <Card3D
             key={order.id}
@@ -1053,8 +1068,11 @@ export default function CheckoutScreen() {
             </View>
           </Card3D>
         ))}
+        </TourTarget>
 
-        <Button3D title="ดูคำสั่งซื้อ" icon="receipt" size="lg" fullWidth onPress={goOrders} style={styles.gapTop} />
+        <TourTarget id="order.payment.detail">
+          <Button3D title="ดูคำสั่งซื้อ" icon="receipt" size="lg" fullWidth onPress={goOrders} style={styles.gapTop} />
+        </TourTarget>
         <Button3D
           title="ช้อปต่อ"
           icon="shopping-bag-open"
@@ -1083,6 +1101,7 @@ export default function CheckoutScreen() {
             style={styles.block}
           />
         )}
+        <TourTarget id="order.payment.qr">
         {payments.map((p, index) => {
           const key = paymentKey(p, index);
           const state = payStates[key] || 'waiting';
@@ -1108,6 +1127,7 @@ export default function CheckoutScreen() {
             </View>
           );
         })}
+        </TourTarget>
 
         {pollTimedOut && anyWaiting && (
           <NoticeBanner
@@ -1132,21 +1152,25 @@ export default function CheckoutScreen() {
         )}
 
         {anyWaiting && (
-          <View style={[styles.waitingRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <ActivityIndicator color={colors.gold} />
-            <Text style={[typography.caption, { color: colors.textMuted }]}>กำลังรอยืนยันยอดโอนอัตโนมัติ...</Text>
-          </View>
+          <TourTarget id="order.payment.waiting">
+            <View style={[styles.waitingRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <ActivityIndicator color={colors.gold} />
+              <Text style={[typography.caption, { color: colors.textMuted }]}>กำลังรอยืนยันยอดโอนอัตโนมัติ...</Text>
+            </View>
+          </TourTarget>
         )}
 
-        <Button3D
-          title="ชำระภายหลัง / ดูคำสั่งซื้อ"
-          icon="receipt"
-          variant="secondary"
-          size="md"
-          fullWidth
-          onPress={goOrders}
-          style={styles.gapTop}
-        />
+        <TourTarget id="order.payment.back">
+          <Button3D
+            title="ชำระภายหลัง / ดูคำสั่งซื้อ"
+            icon="receipt"
+            variant="secondary"
+            size="md"
+            fullWidth
+            onPress={goOrders}
+            style={styles.gapTop}
+          />
+        </TourTarget>
       </Screen>
     );
   }
@@ -1205,6 +1229,7 @@ export default function CheckoutScreen() {
         )}
 
         {/* ---------- 1 ที่อยู่ (รับที่ร้าน = จุดรับของของแต่ละร้าน ไม่ต้องเลือกที่อยู่) ---------- */}
+        <TourTarget id="order.checkout.address">
         <SectionHeader
           title={delivery === 'pickup' ? 'จุดรับของ' : 'ที่อยู่จัดส่ง'}
           icon={<StepBadge n={1} />}
@@ -1232,20 +1257,22 @@ export default function CheckoutScreen() {
               </View>
             </View>
             {!selectedAddress.has_location && (
-              <NoticeBanner
-                tone="warning"
-                icon="map-pin"
-                text="ยังไม่ปักหมุด — ปักหมุดแล้วเลือกส่งด้วยไรเดอร์ได้"
-                action={
-                  <Button3D
-                    title="ปักหมุด"
-                    size="sm"
-                    variant="secondary"
-                    onPress={() => router.push(`/addresses/edit?id=${selectedAddress.id}` as never)}
-                  />
-                }
-                style={styles.pinWarn}
-              />
+              <TourTarget id="order.checkout.pin">
+                <NoticeBanner
+                  tone="warning"
+                  icon="map-pin"
+                  text="ยังไม่ปักหมุด — ปักหมุดแล้วเลือกส่งด้วยไรเดอร์ได้"
+                  action={
+                    <Button3D
+                      title="ปักหมุด"
+                      size="sm"
+                      variant="secondary"
+                      onPress={() => router.push(`/addresses/edit?id=${selectedAddress.id}` as never)}
+                    />
+                  }
+                  style={styles.pinWarn}
+                />
+              </TourTarget>
             )}
           </Card3D>
         ) : (
@@ -1267,8 +1294,10 @@ export default function CheckoutScreen() {
             />
           </Card3D>
         )}
+        </TourTarget>
 
         {/* ---------- 2 วิธีจัดส่ง ---------- */}
+        <TourTarget id="order.checkout.delivery">
         <SectionHeader title="วิธีจัดส่ง" icon={<StepBadge n={2} />} style={styles.section} />
         <OptionCard
           icon="package"
@@ -1319,9 +1348,11 @@ export default function CheckoutScreen() {
             right={pickupInfo.available ? <Text style={[typography.caption, styles.free, { color: colors.success }]}>ฟรี</Text> : null}
           />
         )}
+        </TourTarget>
 
         {/* ---------- ส่งด้วยไรเดอร์: เส้นทางจริง + เลือกไรเดอร์ ---------- */}
         {delivery === 'rider' && riderInfo.available && (
+          <TourTarget id="order.checkout.rider">
           <Card3D padding={spacing.lg} radius={20} style={styles.block}>
             {quote.stores
               .filter((s) => s.rider.available)
@@ -1339,13 +1370,18 @@ export default function CheckoutScreen() {
               selectedId={lockRiderId}
               onSelect={chooseRider}
               loading={favoritesLoading}
-              lockMinHearts={lockMinHearts}
+              lockOfferSeconds={lockOfferSeconds}
+              lockMinHearts={DEFAULT_LOCK_MIN_HEARTS}
+              notice={lockNotice}
+              onRefresh={loadFavorites}
               disabled={submitting}
             />
           </Card3D>
+          </TourTarget>
         )}
 
         {/* ---------- 3 วิธีชำระเงิน ---------- */}
+        <TourTarget id="order.checkout.payment">
         <SectionHeader title="วิธีชำระเงิน" icon={<StepBadge n={3} />} style={styles.section} />
         <OptionCard
           icon="wallet"
@@ -1399,9 +1435,11 @@ export default function CheckoutScreen() {
             style={styles.block}
           />
         )}
+        </TourTarget>
         {/* 🚫 (2026-12-17) ยกเลิกเก็บเงินปลายทางทุกช่องทาง — ผู้ซื้อต้องเติมเงินเข้ากระเป๋าก่อนสั่ง */}
 
         {/* ---------- 4 คูปอง ---------- */}
+        <TourTarget id="order.checkout.coupon">
         <SectionHeader title="โค้ดส่วนลด" icon={<StepBadge n={4} />} style={styles.section} />
         <Card3D padding={spacing.lg} radius={20} style={styles.block}>
           {appliedCoupon ? (
@@ -1438,8 +1476,10 @@ export default function CheckoutScreen() {
             </View>
           )}
         </Card3D>
+        </TourTarget>
 
         {/* ---------- 5 รายการตามร้าน ---------- */}
+        <TourTarget id="order.checkout.summary">
         <SectionHeader title="สรุปคำสั่งซื้อ" icon={<StepBadge n={5} />} style={styles.section} />
         {quote.stores.map((store) => {
           const items = availableItems.filter((i) => (i.store?.id ?? null) === store.store_id);
@@ -1494,6 +1534,7 @@ export default function CheckoutScreen() {
             </Card3D>
           );
         })}
+        </TourTarget>
         {summary.unavailable_count > 0 && (
           <NoticeBanner
             tone="danger"
@@ -1505,6 +1546,7 @@ export default function CheckoutScreen() {
         )}
 
         {/* ---------- หมายเหตุ ---------- */}
+        <TourTarget id="order.checkout.notes">
         <Card3D padding={spacing.lg} radius={20} style={styles.block}>
           <Field
             label="หมายเหตุถึงร้าน (ถ้ามี)"
@@ -1516,8 +1558,10 @@ export default function CheckoutScreen() {
             containerStyle={styles.noTop}
           />
         </Card3D>
+        </TourTarget>
 
         {/* ---------- ยอดรวม ---------- */}
+        <TourTarget id="order.checkout.total">
         <Card3D variant="inset" padding={spacing.lg} radius={20} style={styles.block}>
           <View style={styles.rowBetween}>
             <Text style={[typography.body, { color: colors.text }]}>ค่าสินค้า</Text>
@@ -1553,6 +1597,7 @@ export default function CheckoutScreen() {
             <TpixTotal thb={summary.grand_total} lines={tpixLines} showRate size="sm" align="right" style={styles.gapTopSm} />
           )}
         </Card3D>
+        </TourTarget>
 
         {delivery === 'rider' && <EscrowNotice style={styles.block} />}
       </Screen>
@@ -1560,6 +1605,7 @@ export default function CheckoutScreen() {
       {/* ---------- แถบยืนยัน ---------- */}
       <StickyBar style={styles.bottomBar}>
         <View style={styles.flex}>
+          <TourTarget id="order.checkout.bar-total">
           <Text style={[typography.caption, { color: quoteFailed ? colors.danger : colors.textMuted }]}>
             {quoteLoading || quoteState === 'stale'
               ? 'กำลังคำนวณยอด...'
@@ -1577,7 +1623,9 @@ export default function CheckoutScreen() {
               {payment === 'tpix' && <TpixTotal thb={summary.grand_total} lines={tpixLines} size="xs" />}
             </>
           )}
+          </TourTarget>
         </View>
+        <TourTarget id="order.checkout.submit">
         <Button3D
           title={quoteFailed ? 'คำนวณยอดใหม่' : 'ยืนยันสั่งซื้อ'}
           icon={quoteFailed ? 'arrows-clockwise' : 'check-circle'}
@@ -1588,6 +1636,7 @@ export default function CheckoutScreen() {
           onPress={quoteFailed ? fetchQuote : confirmAndSubmit}
           style={styles.submit}
         />
+        </TourTarget>
       </StickyBar>
 
       {/* ---------- เลือกที่อยู่ ---------- */}

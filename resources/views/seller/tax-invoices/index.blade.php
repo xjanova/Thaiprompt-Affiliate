@@ -24,7 +24,7 @@
     @endif
 
     @unless($canRequest)
-        <div class="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-4 text-sm text-amber-900 dark:text-amber-200">
+        <div data-tour="shop.tax.notice" class="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-4 text-sm text-amber-900 dark:text-amber-200">
             ร้านของคุณยังไม่ได้ตั้งเป็น "จดทะเบียน VAT" — ร้านที่ไม่ได้จด VAT ไม่ต้องขอเอกสารนี้ (แพลตฟอร์มนำส่ง VAT แทนให้แล้ว)
             ถ้าร้านจด VAT แล้ว กรุณาแจ้งแอดมินพร้อมเอกสาร ภ.พ.20
         </div>
@@ -38,7 +38,7 @@
         @if($periods->isEmpty())
             <p class="text-sm text-gray-500 dark:text-gray-400">ยังไม่มีรายการ VAT ที่ขอได้</p>
         @else
-            <div class="overflow-x-auto">
+            <div class="overflow-x-auto" data-tour="shop.tax.periods">
                 <table class="min-w-full text-sm">
                     <thead>
                         <tr class="text-left text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">
@@ -70,7 +70,7 @@
         @endif
 
         @if($canRequest && $periods->isNotEmpty())
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4" data-tour="shop.tax.taxpayer">
                 <label class="block text-sm">
                     <span class="text-gray-700 dark:text-gray-300">เลขประจำตัวผู้เสียภาษี (13 หลัก)</span>
                     <input type="text" name="tax_id" inputmode="numeric" maxlength="20" required value="{{ old('tax_id', $store?->tax_id) }}"
@@ -97,14 +97,14 @@
                     @foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach
                 </ul>
             @endif
-            <button type="submit" :disabled="picked.length === 0" x-data="{ sending: false }" @click="sending = true" :class="{ 'opacity-50': picked.length === 0 }"
+            <button type="submit" data-tour="shop.tax.submit" :disabled="picked.length === 0" x-data="{ sending: false }" @click="sending = true" :class="{ 'opacity-50': picked.length === 0 }"
                     class="w-full md:w-auto px-6 py-3 rounded-lg bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 text-white font-semibold transition">
                 ส่งคำขอใบกำกับภาษี
             </button>
         @endif
     </form>
 
-    <div class="rounded-2xl bg-white dark:bg-gray-800 shadow p-5">
+    <div class="rounded-2xl bg-white dark:bg-gray-800 shadow p-5" data-tour="shop.tax.history">
         <h2 class="text-lg font-semibold text-gray-900 dark:text-white mb-3">ประวัติคำขอ</h2>
         @forelse($requests as $r)
             <a href="{{ route('seller.tax-invoices.show', $r) }}"

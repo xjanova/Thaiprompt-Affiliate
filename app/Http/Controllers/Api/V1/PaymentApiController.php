@@ -449,7 +449,11 @@ class PaymentApiController extends Controller
      */
     private function allowedTopupMethods(): array
     {
-        $methods = array_merge(PaymentGateway::topupMethodCodes(), [PaymentMethod::TPIX]);
+        // 🏦 (2026-12-21) + สวิตช์กระเป๋า promptpay_enabled / bank_transfer_enabled (+ ต้องตั้งบัญชีรับโอนแล้ว) — ชุดเดียวกับหน้าเว็บ
+        $methods = array_merge(
+            app(\App\Services\Payment\CompanyBankAccount::class)->filterTopupMethods(PaymentGateway::topupMethodCodes()),
+            [PaymentMethod::TPIX]
+        );
 
         return array_values(array_diff($methods, [PaymentMethod::WALLET]));
     }

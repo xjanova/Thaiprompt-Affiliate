@@ -65,6 +65,7 @@ class Order extends Model implements RiderDeliverable
         'rider_bonus_amount',  // ไรเดอร์รอบ 2
         'delivery_subsidy_amount',  // ไรเดอร์รอบ 2
         'rider_package_size',  // ขนาดของ + โบนัสร้าน 2026-12-16
+        'rider_package_weight_kg',  // น้ำหนักของที่ร้านกรอกตอนเรียกไรเดอร์ 2026-12-20
         'settlement_deferred',  // ไรเดอร์รอบ 2
         'order_number',
         'checkout_group',
@@ -119,6 +120,7 @@ class Order extends Model implements RiderDeliverable
         'pickup_code_locked_until' => 'datetime',  // 🏪 รับที่ร้าน
         'pickup_code_attempts' => 'integer',  // 🏪 รับที่ร้าน
         'rider_bonus_amount' => 'decimal:2',  // ไรเดอร์รอบ 2
+        'rider_package_weight_kg' => 'decimal:2',  // น้ำหนักของ 2026-12-20
         'delivery_subsidy_amount' => 'decimal:2',  // ไรเดอร์รอบ 2
         'settlement_deferred' => 'boolean',  // ไรเดอร์รอบ 2
         'subtotal' => 'decimal:2',
@@ -1105,6 +1107,8 @@ class Order extends Model implements RiderDeliverable
                 'stock_deductions' => json_encode((object) $deductions),
             ]);
             $this->syncStockDeductedAt($now, $deductions);
+            // ตัวเลือกสินค้า (สี/ขนาด): อัปเดตสต็อกรวมที่สินค้าหลัก (ค่าแสดงผล)
+            app(\App\Services\Seller\ProductVariantService::class)->refreshParentsOf(array_keys($deductions));
 
             return true;
         });
@@ -1182,6 +1186,8 @@ class Order extends Model implements RiderDeliverable
 
             static::whereKey($fresh->id)->update(['stock_deducted_at' => null, 'stock_deductions' => null]);
             $this->syncStockDeductedAt(null, null);
+            // ตัวเลือกสินค้า (สี/ขนาด): อัปเดตสต็อกรวมที่สินค้าหลัก (ค่าแสดงผล)
+            app(\App\Services\Seller\ProductVariantService::class)->refreshParentsOf(array_keys($plan));
 
             return true;
         });

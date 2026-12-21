@@ -1,0 +1,119 @@
+{
+  "id": "shop.packages",
+  "group": "shop",
+  "title": "แพ็กเกจร้านค้า",
+  "summary": "เปรียบเทียบแพ็กเกจ ดูค่า GP และสิทธิ์ของแต่ละแบบ และวิธีสมัคร",
+  "pages": {
+    "web": [
+      "seller.packages"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "แพ็กเกจคืออะไร",
+      "body": "แพ็กเกจกำหนดว่าร้านลงสินค้าได้กี่ชิ้น รับออเดอร์ได้เท่าไร ได้เครื่องมือเสริมอะไร และอัตราค่า GP น้อง Eve จะอธิบายวิธีอ่านและเลือกค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "promo",
+      "title": "โปรโมชันช่วงเปิดตัว",
+      "body": "ช่วงนี้ยังไม่เก็บค่า GP ทุกแพ็กเกจ อัตราที่เห็นในการ์ดจะเริ่มใช้หลังหมดโปรโมชัน",
+      "target": {
+        "web": "shop.packages.promo"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "current",
+      "title": "แพ็กเกจปัจจุบัน",
+      "body": "แพ็กเกจที่ร้านใช้อยู่ พร้อมสถานะ เช่น ทดลองใช้ หรือใช้งานได้ถึงวันไหน",
+      "target": {
+        "web": "shop.packages.current"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "cancel",
+      "title": "ยกเลิกแพ็กเกจ",
+      "body": "หยุดการต่ออายุ ร้านยังใช้ได้ถึงวันหมดอายุของรอบที่จ่ายแล้ว จากนั้นกลับเป็นแพ็กเกจฟรี ระบบถามยืนยันก่อน",
+      "target": {
+        "web": "shop.packages.cancel"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "list",
+      "title": "การ์ดแพ็กเกจ",
+      "body": "แต่ละใบบอกชื่อแพ็กเกจ ราคาต่อเดือนหรือต่อปี ป้ายแนะนำ และสิทธิ์ที่ได้ เลื่อนดูให้ครบก่อนตัดสินใจ",
+      "target": {
+        "web": "shop.packages.list"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "gp",
+      "title": "ค่า GP ต่อยอดขาย",
+      "body": "เปอร์เซ็นต์ที่แพลตฟอร์มหักจากยอดขายของแต่ละออเดอร์ แต่ละแพ็กเกจอาจมีอัตราไม่เท่ากัน",
+      "target": {
+        "web": "shop.packages.gp"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "features",
+      "title": "สิทธิ์ของแพ็กเกจ",
+      "body": "เช่น จำนวนสินค้าที่ลงได้ จำนวนรูปต่อสินค้า จำนวนออเดอร์ต่อเดือน และเครื่องมือเสริม บางแพ็กเกจมีช่วงทดลองใช้ฟรี",
+      "target": {
+        "web": "shop.packages.features"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "buttons",
+      "title": "วิธีสมัคร",
+      "body": "แพ็กเกจฟรีกด เริ่มใช้ฟรี เปลี่ยนได้ทันที แพ็กเกจที่มีค่าใช้จ่ายกด สมัครรายเดือน หรือ สมัครรายปี ระบบพาไปหน้าชำระเงินก่อน ยังไม่หักเงินจนกว่าคุณกดชำระเอง แบบราคาพิเศษกด ติดต่อทีมงาน",
+      "target": {
+        "web": "shop.packages.buttons"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "payment-note",
+      "title": "การชำระค่าแพ็กเกจ",
+      "body": "ค่าแพ็กเกจชำระจากยอดเงินในกระเป๋า ถ้าเงินไม่พอ เติมเงินด้วย PromptPay หรือโอนเงินได้จากลิงก์ในกล่องนี้",
+      "target": {
+        "web": "shop.packages.payment-note"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

@@ -20,23 +20,23 @@
 
     <x-seller-kit.header title="ไลฟ์สดขายของ" icon="🎥" crumb="ร้านค้า · ไลฟ์สด"
                          subtitle="เตรียมไลฟ์ เลือกสินค้า ตั้งราคาไลฟ์ได้ที่นี่ — กดเริ่มออกอากาศจากแอป Thaiprompt บนมือถือ">
-        <a href="{{ route('seller.live.restream') }}" class="tp-btn tp-btn-sm">📡 ส่งต่อไป Facebook / YouTube / TikTok</a>
+        <a href="{{ route('seller.live.restream') }}" class="tp-btn tp-btn-sm" data-tour="shop.live.restream">📡 ส่งต่อไป Facebook / YouTube / TikTok</a>
         @if($liveEnabled && $storeAllowed)
-            <a href="{{ route('seller.live.create') }}" class="tp-btn tp-btn-primary">＋ สร้างไลฟ์</a>
+            <a href="{{ route('seller.live.create') }}" class="tp-btn tp-btn-primary" data-tour="shop.live.create">＋ สร้างไลฟ์</a>
         @endif
     </x-seller-kit.header>
 
     @if(! $liveEnabled)
-        <div class="tp-card" role="status" style="padding:14px 18px; border-left:4px solid var(--tp-warn, #d9a441); font-size:13px; line-height:1.7;">
+        <div data-tour="shop.live.notice" class="tp-card" role="status" style="padding:14px 18px; border-left:4px solid var(--tp-warn, #d9a441); font-size:13px; line-height:1.7;">
             <strong>ระบบไลฟ์สดยังไม่เปิดให้บริการ</strong> — เมื่อเปิดแล้วร้านจะสร้างไลฟ์ได้จากหน้านี้และจากแอป
         </div>
     @elseif(! $storeAllowed)
-        <div class="tp-card" role="status" style="padding:14px 18px; border-left:4px solid var(--tp-warn, #d9a441); font-size:13px; line-height:1.7;">
+        <div data-tour="shop.live.notice" class="tp-card" role="status" style="padding:14px 18px; border-left:4px solid var(--tp-warn, #d9a441); font-size:13px; line-height:1.7;">
             <strong>ร้านของคุณยังไม่ได้รับสิทธิ์ไลฟ์สด</strong> — ช่วงนี้เปิดให้เฉพาะร้านที่ได้รับเชิญ กรุณาติดต่อทีมงาน
         </div>
     @endif
 
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px;">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px;" data-tour="shop.live.stats">
         <x-seller-kit.stat label="ไลฟ์ทั้งหมด" :value="number_format((int) $stats['total'])" icon="🎥" tone="info" />
         <x-seller-kit.stat label="ตั้งเวลาไว้" :value="number_format((int) $stats['scheduled'])" icon="🗓️" tone="violet" />
         <x-seller-kit.stat label="ไลฟ์จบแล้ว" :value="number_format((int) $stats['ended'])" icon="✅" tone="ok" />
@@ -44,7 +44,7 @@
     </div>
 
     @if($sessions->count() > 0)
-        <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(290px,1fr)); gap:16px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(290px,1fr)); gap:16px;" data-tour="shop.live.list">
             @foreach($sessions as $session)
                 @php [$tone, $label] = $statusPills[$session->status] ?? ['muted', $session->status]; @endphp
                 <a href="{{ route('seller.live.show', $session->id) }}" class="tp-card tp-card-hover"

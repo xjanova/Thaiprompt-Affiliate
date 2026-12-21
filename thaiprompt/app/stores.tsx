@@ -17,6 +17,7 @@ import { getFeaturedStores, getOfficialStores, getStores, isStoreClosed, type St
 import { Card3D, EmptyState, Icon, Pill, Screen, SectionHeader } from '@/components/ui';
 import { CartButton, SearchField, StoreLogo } from '@/components/shop';
 import { useTheme, spacing, typography } from '@/theme';
+import { TourTarget } from '@/components/eve/tour/EveTour';
 
 const PER_PAGE = 20;
 const SEARCH_DEBOUNCE_MS = 400;
@@ -251,17 +252,22 @@ export default function StoresScreen() {
 
   const header = (
     <View>
-      <SearchField
-        value={query}
-        onChangeText={setQuery}
-        placeholder="ค้นหาชื่อร้าน"
-        returnKeyType="search"
-        onSubmitEditing={() => setSearch(query.trim())}
-        maxLength={100}
-        style={styles.search}
-      />
-      {!searching &&
-        strips.map((s) => <StoreStrip key={s.key} title={s.title} icon={s.icon} stores={s.data} />)}
+      <TourTarget id="order.stores.search">
+        <SearchField
+          value={query}
+          onChangeText={setQuery}
+          placeholder="ค้นหาชื่อร้าน"
+          returnKeyType="search"
+          onSubmitEditing={() => setSearch(query.trim())}
+          maxLength={100}
+          style={styles.search}
+        />
+      </TourTarget>
+      {!searching && (featured.length > 0 || official.length > 0) && (
+        <TourTarget id="order.stores.strips">
+          {strips.map((s) => <StoreStrip key={s.key} title={s.title} icon={s.icon} stores={s.data} />)}
+        </TourTarget>
+      )}
       {(stores.length > 0 || searching) && (
         <SectionHeader
           title={searching ? `ผลการค้นหา "${search}"` : 'ร้านทั้งหมด'}
@@ -304,7 +310,15 @@ export default function StoresScreen() {
       <FlatList
         data={stores}
         keyExtractor={(item) => String(item.id)}
-        renderItem={({ item }) => <StoreRow store={item} />}
+        renderItem={({ item, index }) =>
+          index === 0 ? (
+            <TourTarget id="order.stores.row">
+              <StoreRow store={item} />
+            </TourTarget>
+          ) : (
+            <StoreRow store={item} />
+          )
+        }
         ListHeaderComponent={header}
         ListFooterComponent={footer}
         ListEmptyComponent={

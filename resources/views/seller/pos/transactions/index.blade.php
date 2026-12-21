@@ -22,7 +22,7 @@
 
     @include('seller.pos.partials.nav')
 
-    <form method="GET" action="{{ route('seller.pos.transactions') }}" class="tp-card" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; align-items:end;">
+    <form method="GET" action="{{ route('seller.pos.transactions') }}" class="tp-card" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; align-items:end;" data-tour="shop.pos-tx.filter">
         <div>
             <label for="f-device" style="font-size:12px; font-weight:700; color:var(--ink2);">อุปกรณ์</label>
             <select id="f-device" name="device_id" class="tp-input" style="margin-top:6px;">
@@ -46,7 +46,7 @@
         </div>
     </form>
 
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px;">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px;" data-tour="shop.pos-tx.summary">
         <x-seller-kit.stat label="จำนวนรายการ" :value="number_format($sum['count'])" icon="🧾" tone="info" hint="ตามตัวกรองปัจจุบัน" />
         <x-seller-kit.stat label="ยอดขายรวม" :value="'฿'.number_format($sum['total'], 2)" icon="💰" tone="gold" />
         <x-seller-kit.stat label="เงินสด" :value="'฿'.number_format($by['cash']['total'] ?? 0, 2)" icon="💵" tone="ok" :hint="number_format($by['cash']['count'] ?? 0).' รายการ'" />
@@ -55,13 +55,13 @@
     </div>
 
     {{-- 🧾 VAT ที่แพลตฟอร์มหัก (รวมในราคาแล้ว นำส่งแทนร้าน) และเงินที่ร้านได้จริง — เฉพาะบิลที่สำเร็จ --}}
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px;">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px;" data-tour="shop.pos-tx.vat">
         <x-seller-kit.stat label="ยอดขายที่สำเร็จ" :value="'฿'.number_format($sum['completed_sales'] ?? 0, 2)" icon="✅" tone="gold" hint="ไม่รวมบิลที่คืนเงิน/ยกเลิก" />
         <x-seller-kit.stat label="VAT ที่แพลตฟอร์มหัก" :value="'฿'.number_format($sum['vat_withheld'] ?? 0, 2)" icon="🏛️" tone="info" hint="นำส่งแทนร้าน หักจากรายได้รอบถัดไป" />
         <x-seller-kit.stat label="ร้านได้จริง" :value="'฿'.number_format($sum['shop_net'] ?? 0, 2)" icon="💵" tone="ok" hint="ยอดขาย − VAT ที่แพลตฟอร์มหัก" />
     </div>
 
-    <div class="tp-card" style="padding:0; overflow:hidden;">
+    <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="shop.pos-tx.table">
         @if($transactions->count() > 0)
             <div style="overflow-x:auto;">
                 <table style="width:100%; border-collapse:collapse; min-width:860px;">

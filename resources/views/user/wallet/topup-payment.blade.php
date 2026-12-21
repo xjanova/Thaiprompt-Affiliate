@@ -31,6 +31,8 @@
             ['code' => 'promptpay', 'name' => 'พร้อมเพย์ (PromptPay)', 'desc' => 'สแกน QR จากแอปธนาคาร เข้าอัตโนมัติ', 'fees' => []],
             ['code' => 'bank_transfer', 'name' => 'โอนผ่านธนาคาร', 'desc' => 'โอนแล้วรอตรวจสอบ', 'fees' => []],
         ];
+        // 🏦 (2026-12-21) ช่องทางสำรองต้องผ่านสวิตช์กระเป๋าด้วย (ปิดโอนธนาคาร/ยังไม่ตั้งบัญชีรับโอน = ไม่โชว์)
+        $options = array_values(array_filter($options, fn ($o) => in_array($o['code'], $allowedTopupCodes ?? ['promptpay'], true)));
     }
     $picked = old('payment_method', count($options) === 1 ? $options[0]['code'] : null);
 @endphp

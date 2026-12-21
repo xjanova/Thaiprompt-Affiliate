@@ -102,7 +102,7 @@
     @include('shop.orders.partials.map')
 @endif
 
-<section class="nvm-ph" aria-labelledby="nvm-os-od-h">
+<section class="nvm-ph" aria-labelledby="nvm-os-od-h" data-tour="order.order-detail.header">
     <div class="nvm-ph__in">
         <div class="nvm-ph__txt">
             <a class="nvm-ph__back" href="{{ route('orders.index') }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>คำสั่งซื้อของฉัน</a>
@@ -127,6 +127,10 @@
     </div>
 </section>
 
+{{-- 💬📞 แชท + โทรในระบบระหว่างออเดอร์ (2026-12-20) — ไม่ใช่ผู้ร่วมห้อง/ออเดอร์ไม่มีห้อง = ไม่แสดง --}}
+@include('order-chat._widget', ['chatType' => 'shop', 'chatOrderId' => $order->id])
+
+
 {{-- ข้อความสำเร็จ/ผิดพลาด (session flash) แสดงเป็น toast จาก layouts.user-nova ที่เดียว ไม่ซ้ำในหน้า --}}
 
 <div class="nvm-split">
@@ -134,7 +138,7 @@
 
         {{-- ── 🏪 รับที่ร้าน ── --}}
         @if($odPickup)
-            <section class="nvm-card nvm-box" aria-labelledby="nvm-os-od-pk-h">
+            <section class="nvm-card nvm-box" aria-labelledby="nvm-os-od-pk-h" data-tour="order.order-detail.pickup">
                 <div class="nvm-sec-h"><div><small class="nvm-latin">Store pickup</small><h2 id="nvm-os-od-pk-h">รับสินค้าที่ร้าน</h2></div></div>
                 <div class="nvm-os-who">
                     <span class="nvm-os-who__av"><svg class="nvm-ico"><use href="#nvm-i-store"/></svg></span>
@@ -166,7 +170,7 @@
 
         {{-- ── ไรเดอร์ (ส่งด่วน) ── --}}
         @if($odRider)
-            <section class="nvm-card nvm-box" aria-labelledby="nvm-os-od-rd-h">
+            <section class="nvm-card nvm-box" aria-labelledby="nvm-os-od-rd-h" data-tour="order.order-detail.rider">
                 <div class="nvm-sec-h"><div><small class="nvm-latin">Rider</small><h2 id="nvm-os-od-rd-h">ไรเดอร์ส่งของ</h2></div></div>
                 <div class="nvm-os-who">
                     <span class="nvm-os-who__av"><svg class="nvm-ico"><use href="#nvm-i-scooter"/></svg></span>
@@ -222,7 +226,7 @@
         <x-gifts.tip-panel context-type="order" :context-id="$order->id" />
 
         {{-- ── ไทม์ไลน์ ── --}}
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-os-od-tl-h">
+        <section class="nvm-card nvm-box" aria-labelledby="nvm-os-od-tl-h" data-tour="order.order-detail.timeline">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Status</small><h2 id="nvm-os-od-tl-h">สถานะคำสั่งซื้อ</h2></div></div>
             @if($odCancelled)
                 <div class="nvm-status is-bad">
@@ -249,13 +253,13 @@
             @if($odTrackingUrl || $order->status === 'delivered')
                 <div class="nvm-os-acts nvm-gap-t">
                     @if($odTrackingUrl)
-                        <a class="nvm-btn nvm-btn--line" href="{{ $odTrackingUrl }}" target="_blank" rel="noopener noreferrer"><svg class="nvm-ico"><use href="#nvm-i-out"/></svg>ติดตามพัสดุที่เว็บขนส่ง</a>
+                        <a class="nvm-btn nvm-btn--line" href="{{ $odTrackingUrl }}" target="_blank" rel="noopener noreferrer" data-tour="order.order-detail.track-link"><svg class="nvm-ico"><use href="#nvm-i-out"/></svg>ติดตามพัสดุที่เว็บขนส่ง</a>
                     @endif
                     @if($order->status === 'delivered')
                         <form method="POST" action="{{ route('orders.confirm-received', $order->id) }}" x-data="{ busy: false }"
                               @submit="if (busy || ! confirm(@js('ยืนยันว่าได้รับสินค้าครบถ้วนแล้ว?'))) { $event.preventDefault(); return; } busy = true">
                             @csrf
-                            <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="busy"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>ยืนยันว่าได้รับสินค้าแล้ว</button>
+                            <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="busy" data-tour="order.order-detail.confirm"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>ยืนยันว่าได้รับสินค้าแล้ว</button>
                         </form>
                     @endif
                 </div>
@@ -264,7 +268,7 @@
 
         {{-- ── ติดตามพัสดุเรียลไทม์ (มีเลขพัสดุ) ── --}}
         @if($order->tracking_number && in_array($order->status, ['shipped', 'in_transit', 'out_for_delivery', 'delivered'], true))
-            <section class="nvm-card nvm-box" aria-labelledby="nvm-os-od-pt-h" x-data="nvmOsParcel(@js(route('orders.tracking.realtime', $order->id)))">
+            <section class="nvm-card nvm-box" aria-labelledby="nvm-os-od-pt-h" data-tour="order.order-detail.parcel" x-data="nvmOsParcel(@js(route('orders.tracking.realtime', $order->id)))">
                 <div class="nvm-sec-h">
                     <div><small class="nvm-latin">Parcel tracking</small><h2 id="nvm-os-od-pt-h">ติดตามพัสดุเรียลไทม์</h2></div>
                     <button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm" @click="load(true)" :disabled="loading"><svg class="nvm-ico"><use href="#nvm-i-swap"/></svg><span x-text="loading ? 'กำลังโหลด…' : 'รีเฟรช'">รีเฟรช</span></button>
@@ -299,7 +303,7 @@
         @endif
 
         {{-- ── รายการสินค้า ── --}}
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-os-od-it-h">
+        <section class="nvm-card nvm-box" aria-labelledby="nvm-os-od-it-h" data-tour="order.order-detail.items">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Items</small><h2 id="nvm-os-od-it-h">รายการสินค้า ({{ $order->items->count() }})</h2></div></div>
             @foreach($order->items as $item)
                 @php
@@ -326,7 +330,7 @@
                                 @if($odReviewed)
                                     <span class="nvm-chip nvm-chip--ok"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>รีวิวแล้ว</span>
                                 @else
-                                    <a class="nvm-btn nvm-btn--gold nvm-btn--sm" href="{{ route('orders.review.form', [$order->id, $item->id]) }}"><svg class="nvm-ico"><use href="#nvm-i-award"/></svg>รีวิวสินค้า</a>
+                                    <a class="nvm-btn nvm-btn--gold nvm-btn--sm" href="{{ route('orders.review.form', [$order->id, $item->id]) }}" data-tour="order.order-detail.review"><svg class="nvm-ico"><use href="#nvm-i-award"/></svg>รีวิวสินค้า</a>
                                 @endif
                             </div>
                         @endif
@@ -338,7 +342,7 @@
 
     {{-- ── สรุป / ที่อยู่ / ชำระ / ยกเลิก ── --}}
     <aside class="nvm-stack">
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-os-od-sum-h">
+        <section class="nvm-card nvm-box" aria-labelledby="nvm-os-od-sum-h" data-tour="order.order-detail.summary">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Summary</small><h2 id="nvm-os-od-sum-h">สรุปคำสั่งซื้อ</h2></div></div>
             <dl class="nvm-kv">
                 <dt>ยอดรวมสินค้า</dt><dd class="nvm-num">฿{{ number_format((float) $order->subtotal, 2) }}</dd>
@@ -355,7 +359,7 @@
             </dl>
         </section>
 
-        <section class="nvm-card nvm-box" aria-labelledby="nvm-os-od-ad-h">
+        <section class="nvm-card nvm-box" aria-labelledby="nvm-os-od-ad-h" data-tour="order.order-detail.address">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Ship to</small><h2 id="nvm-os-od-ad-h">ที่อยู่จัดส่ง</h2></div></div>
             @if($odShipping)
                 <ul class="nvm-os-lines">
@@ -373,7 +377,7 @@
         </section>
 
         @if($odCanPay)
-            <section class="nvm-card nvm-alert" aria-labelledby="nvm-os-od-pay-h">
+            <section class="nvm-card nvm-alert" aria-labelledby="nvm-os-od-pay-h" data-tour="order.order-detail.pay">
                 <img class="nvm-alert__img" src="{{ asset('images/nova/wallet/hourglass.webp') }}" alt="" width="56" height="56" loading="lazy">
                 <div class="nvm-alert__txt">
                     <b id="nvm-os-od-pay-h">รอชำระเงิน</b>
@@ -395,7 +399,7 @@
         @endif
 
         @if($order->canBeCancelled())
-            <section class="nvm-card nvm-box" id="cancel" aria-labelledby="nvm-os-od-cc-h" x-data="{ reason: @js((string) old('reason', '')), busy: false }">
+            <section class="nvm-card nvm-box" id="cancel" aria-labelledby="nvm-os-od-cc-h" data-tour="order.order-detail.cancel" x-data="{ reason: @js((string) old('reason', '')), busy: false }">
                 <div class="nvm-sec-h"><div><small class="nvm-latin">Cancel</small><h2 id="nvm-os-od-cc-h">ยกเลิกคำสั่งซื้อ</h2></div></div>
                 @if($order->payment_status === 'paid')
                     <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>คำสั่งซื้อนี้ชำระเงินแล้ว — หากยกเลิก ระบบจะคืนเงินเข้ากระเป๋าเงินอัตโนมัติ</p>
@@ -414,6 +418,9 @@
         @endif
 
         {{-- 🚩 คะแนน + รายงาน/บล็อก ร้านและไรเดอร์ของออเดอร์นี้ --}}
+        {{-- 💛 (2026-12-20) ไรเดอร์ที่ลูกค้าล็อกไว้ + ปุ่มไรเดอร์คนโปรดหลังส่งถึง --}}
+        <x-rider.buyer-order-card :order="$order" />
+
         <x-moderation.source-parties source-type="shop" :source-id="$order->id" />
     </aside>
 </div>

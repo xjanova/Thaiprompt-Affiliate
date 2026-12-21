@@ -209,6 +209,7 @@ return [
                 ['label' => '📈 สถิติงาน', 'route' => 'admin.rider-jobs.statistics'],
                 ['label' => '⚙️ ตั้งค่าค่าส่ง', 'route' => 'admin.riders.settings', 'description' => 'ค่าส่ง ส่วนแบ่งไรเดอร์ การกระจายงาน COD GPS'],
                 ['label' => '🚩 รายงาน & แบน (ผู้ซื้อ/ร้าน/ไรเดอร์)', 'route' => 'admin.moderation.reports.index', 'description' => 'รายงานข้ามฝ่าย ตัดสิน ปลดคะแนน แบน และดูการบล็อกทั้งหมด'],
+                ['label' => '💬 แชท & โทรระหว่างออเดอร์', 'route' => 'admin.order-chat.settings', 'description' => 'เปิด/ปิดแชท-โทรในระบบ วันเก็บรูป/เสียง เวลาโทรสูงสุด'],
             ],
         ],
 
@@ -250,6 +251,8 @@ return [
                 ['label' => 'ไลฟ์สดขายของ', 'route' => 'admin.live.index', 'icon' => 'fas fa-video', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-red-500 to-orange-500', 'description' => 'เปิด/ปิดระบบ · Cloudflare Stream · ค่าบริการส่งต่อ · ไลฟ์ที่กำลังออกอากาศ'],
                 // 🎁 (2026-12-19) ทิปไรเดอร์/ร้าน + ของขวัญไลฟ์สด — ค่าธรรมเนียม เพดาน แคตตาล็อกสติ๊กเกอร์ สมุดบัญชี
                 ['label' => 'ทิป & สติ๊กเกอร์ของขวัญ', 'route' => 'admin.gifts.index', 'icon' => 'fas fa-gift', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-pink-500 to-amber-500', 'description' => 'ค่าธรรมเนียม · เพดานต่อครั้ง/ต่อวัน · แคตตาล็อกสติ๊กเกอร์ · ประวัติการส่ง'],
+                // 🏅 (2026-12-20) ของแต่งเกียรติยศ — สีชื่อ/ป้าย/กรอบรูป ที่ซื้อมอบให้คนอื่น · ใครมีอะไร · เพิกถอน
+                ['label' => 'ของแต่งเกียรติยศ', 'route' => 'admin.gifts.cosmetics.index', 'icon' => 'fas fa-crown', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-amber-500 to-pink-500', 'description' => 'สีชื่อ · ป้ายข้างชื่อ · กรอบรูป · ราคา/วันใช้งาน · เพิกถอน'],
                 ['label' => 'หมวดหมู่', 'route' => 'admin.ecommerce.categories.index', 'icon' => 'fas fa-tags'],
                 ['label' => 'รีวิวสินค้า', 'route' => 'admin.ecommerce.reviews.index', 'icon' => 'fas fa-star'],
                 // 🏪 (2026-09-25) GAP-12: ร้านค้า vendor / คำขอเปิดร้าน / ร้านแนะนำ / ตั้งค่าหน้าร้าน (เดิมเข้าได้แค่พิมพ์ URL)
@@ -351,6 +354,9 @@ return [
                 ['label' => 'ประวัติธุรกรรม', 'route' => 'admin.wallet.transactions', 'icon' => 'fas fa-history'],
                 ['label' => 'คำขอถอนเงิน', 'route' => 'admin.withdrawals.pending', 'icon' => 'fas fa-clock'],
                 ['label' => 'ประวัติการถอน', 'route' => 'admin.withdrawals.index', 'icon' => 'fas fa-money-bill-wave'],
+                ['label' => 'สลิปเติมเงินรอตรวจ', 'route' => 'admin.wallet-topup-slips.index', 'icon' => 'fas fa-receipt', 'description' => 'โอนธนาคาร + แนบสลิป ที่ SlipOK ตรวจเองไม่ได้ · อนุมัติ/ปฏิเสธ/ตรวจซ้ำ · ยอดโอนเกิน'],
+                ['label' => 'ยืนยันบัญชีรับเงิน', 'route' => 'admin.payout-accounts.index', 'icon' => 'fas fa-user-check', 'description' => 'ตรวจรูปหน้าสมุดบัญชีก่อนให้ถอนเงิน · เทียบชื่อกับ KYC'],
+                ['label' => 'โอนเงินถอนผ่าน SCB', 'route' => 'admin.bank-payout.index', 'icon' => 'fas fa-university', 'description' => 'กรอก API SCB · โอนอัตโนมัติหลังอนุมัติ · ดูผลการโอนล่าสุด'],
                 ['label' => 'ตั้งค่า Payment Gateway', 'route' => 'admin.payment-gateways.index', 'icon' => 'fas fa-credit-card'],
                 ['label' => 'รับชำระด้วยเหรียญ TPIX', 'route' => 'admin.tpix-pay.index', 'icon' => 'fas fa-coins', 'description' => 'กระเป๋ารับเงิน · ราคาจริงจาก TPIX DEX · รายการชำระบนเชน 4289'],
                 ['label' => 'รายงาน TPIX', 'route' => 'admin.tpix-pay.reports', 'icon' => 'fas fa-chart-line', 'description' => 'ยอดรับรายวัน · ราคา/สภาพคล่องพูล · ผู้จ่ายสูงสุด · ส่งออก CSV'],
@@ -984,6 +990,16 @@ return [
             'permissions' => [],
         ],
 
+        // 🏅 (2026-12-20) ตู้ของแต่งเกียรติยศ — สีชื่อ/ป้าย/กรอบรูปที่คนอื่นมอบให้ เลือกสวมเอง
+        [
+            'id' => 'gift-wardrobe',
+            'label' => 'ตู้ของขวัญ / ของแต่ง',
+            'icon' => '🏅',
+            'route' => 'gifts.wardrobe',
+            'order' => 3.6,
+            'permissions' => [],
+        ],
+
         [
             'id' => 'tickets',
             'label' => 'Ticket Support',
@@ -1162,6 +1178,16 @@ return [
             'icon' => '🚩',
             'route' => 'user.moderation.index',
             'order' => 7.55,
+            'permissions' => [],
+        ],
+
+        // 💛 (2026-12-20) ไรเดอร์คนโปรด — ล็อกให้ส่งออเดอร์ตอนชำระเงินได้เมื่อเขาว่าง
+        [
+            'id' => 'favorite-riders',
+            'label' => 'ไรเดอร์คนโปรด',
+            'icon' => '💛',
+            'route' => 'user.favorite-riders.index',
+            'order' => 7.56,
             'permissions' => [],
         ],
 

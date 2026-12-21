@@ -21,6 +21,7 @@ import {
   type StoreRiderCandidate,
 } from '@/services/api/merchantApi';
 import { useTheme, radii, spacing, typography } from '@/theme';
+import { TourTarget } from '@/components/eve/tour/EveTour';
 
 export default function MerchantRidersScreen() {
   const { colors } = useTheme();
@@ -103,6 +104,7 @@ export default function MerchantRidersScreen() {
     <Screen title="ไรเดอร์ของร้าน" subtitle="คนโปรดและไรเดอร์ที่แบน" refreshing={refreshing} onRefresh={() => load('refresh')}>
       {!!error && <Text style={[typography.caption, styles.error, { color: colors.danger }]}>{error}</Text>}
 
+      <TourTarget id="shop.riders.favorites">
       <SectionHeader title={`💛 ไรเดอร์คนโปรด (${favorites.length})`} />
       {loaded && favorites.length === 0 ? (
         <EmptyState
@@ -132,7 +134,9 @@ export default function MerchantRidersScreen() {
           </Card3D>
         ))
       )}
+      </TourTarget>
 
+      <TourTarget id="shop.riders.banned">
       <SectionHeader title={`🚫 ไรเดอร์ที่แบน (${banned.length})`} />
       {loaded && banned.length === 0 ? (
         <Text style={[typography.caption, styles.muted, { color: colors.textMuted }]}>ยังไม่ได้แบนไรเดอร์คนใด</Text>
@@ -156,6 +160,7 @@ export default function MerchantRidersScreen() {
           </Card3D>
         ))
       )}
+      </TourTarget>
       <Text style={[typography.caption, styles.muted, { color: colors.textFaint }]}>
         การแบนทุกครั้งแอดมินเห็น · ไรเดอร์ทำผิดร้ายแรงให้กด "รายงาน" ในหน้าคำสั่งซื้อด้วย แอดมินจะตรวจสอบ
       </Text>

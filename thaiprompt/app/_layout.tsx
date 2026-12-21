@@ -29,6 +29,7 @@ import { router } from 'expo-router';
 import { FONT_ASSETS, setFontsEnabled, useTheme } from '@/theme';
 import { KycGateHost } from '@/components/ekyc/KycGateHost';
 import { AppUpdateHost } from '@/components/appUpdate/AppUpdateHost';
+import { EveTourProvider, EveTourHost } from '@/components/eve/tour/EveTour';
 import { useEkycStore } from '@/stores/ekycStore';
 import { refreshAllWidgets, resetWidgetsOnLogout } from '@/widgets/widgetTaskHandler';
 
@@ -448,6 +449,7 @@ export default function RootLayout() {
   }
 
   return (
+    <EveTourProvider>
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <Stack
@@ -517,6 +519,9 @@ export default function RootLayout() {
       <KycGateHost />
       {/* ตรวจเวอร์ชันใหม่เบื้องหลัง → bottom sheet "มีเวอร์ชันใหม่" / หน้าบังคับอัปเดต (Android เท่านั้น) */}
       <AppUpdateHost />
+      {/* 🎓 น้อง Eve สอนการใช้งานแบบสปอตไลต์ (บทสอนชุดเดียวกับเว็บ) — ต้องอยู่บนสุดของทุกจอ */}
+      <EveTourHost />
     </View>
+    </EveTourProvider>
   );
 }

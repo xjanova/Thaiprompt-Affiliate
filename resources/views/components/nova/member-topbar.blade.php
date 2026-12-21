@@ -62,7 +62,7 @@
 
 <header class="nvm-top">
     <div class="nvm-top__in">
-        <button class="nvm-ibtn nvm-top__burger" type="button" @click="openMenu()" aria-label="เปิดเมนู" aria-controls="nvm-side" :aria-expanded="menuOpen">
+        <button class="nvm-ibtn nvm-top__burger" type="button" @if($nvmIsSeller) data-tour="shop.nav.burger" @endif @click="openMenu()" aria-label="เปิดเมนู" aria-controls="nvm-side" :aria-expanded="menuOpen">
             <svg class="nvm-ico"><use href="#nvm-i-menu"/></svg>
         </button>
 
@@ -71,7 +71,7 @@
         </a>
 
         {{-- ค้นหาเมนู --}}
-        <div class="nvm-top__search"
+        <div class="nvm-top__search" @if($nvmIsSeller) data-tour="shop.nav.search" @endif
              x-data="{ q: '', all: @js($nvmSearch), get hits() { const k = this.q.trim().toLowerCase(); return k ? this.all.filter(i => (i.label + ' ' + i.group).toLowerCase().includes(k)).slice(0, 8) : []; }, go() { const h = this.hits[0]; if (h) { h.ext ? window.open(h.url, '_blank', 'noopener') : (location.href = h.url); } } }"
              @keydown.escape="q = ''" @click.outside="q = ''">
             <label class="nvm-sr" for="nvm-search">ค้นหาเมนู</label>
@@ -91,7 +91,7 @@
 
         <div class="nvm-top__right">
             @if($nvmWalletUrl)
-                <a class="nvm-wchip" href="{{ $nvmWalletUrl }}" title="กระเป๋าเงิน">
+                <a class="nvm-wchip" href="{{ $nvmWalletUrl }}" title="กระเป๋าเงิน" @if($nvmIsSeller) data-tour="shop.nav.balance" @endif>
                     <img src="{{ asset('images/nova/icons/wallet.webp') }}" alt="" width="30" height="30">
                     <span><small>ยอดเงิน</small><b class="nvm-num">฿{{ number_format($nvmWallet, 2) }}</b></span>
                 </a>
@@ -112,7 +112,7 @@
             </button>
 
             @if($nvmNotiUrl)
-                <a class="nvm-ibtn" href="{{ $nvmNotiUrl }}" aria-label="การแจ้งเตือน{{ $nvmUnread > 0 ? ' ยังไม่อ่าน '.$nvmUnread.' รายการ' : '' }}">
+                <a class="nvm-ibtn" href="{{ $nvmNotiUrl }}" @if($nvmIsSeller) data-tour="shop.nav.bell" @endif aria-label="การแจ้งเตือน{{ $nvmUnread > 0 ? ' ยังไม่อ่าน '.$nvmUnread.' รายการ' : '' }}">
                     <svg class="nvm-ico"><use href="#nvm-i-bell"/></svg>
                     @if($nvmUnread > 0)
                         <span class="nvm-ibtn__count nvm-num">{{ $nvmUnread > 99 ? '99+' : $nvmUnread }}</span>
@@ -122,7 +122,7 @@
 
             @if($nvmUser)
                 <div style="position:relative" x-data="{ open: false }" @keydown.escape.window="open = false" @click.outside="open = false">
-                    <button class="nvm-me" type="button" @click="open = !open" :aria-expanded="open" aria-haspopup="menu" aria-label="บัญชีของฉัน">
+                    <button class="nvm-me" type="button" @if($nvmIsSeller) data-tour="shop.nav.account" @endif @click="open = !open" :aria-expanded="open" aria-haspopup="menu" aria-label="บัญชีของฉัน">
                         <span class="nvm-avatar">
                             {{ $nvmInitial }}
                             <img src="{{ $nvmUser->profile_picture_url }}" alt="" onerror="this.remove()">

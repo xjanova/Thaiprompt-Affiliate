@@ -23,13 +23,15 @@ class ResetPasswordThai extends ResetPassword
         ], false));
         $minutes = (int) config('auth.passwords.'.config('auth.defaults.passwords').'.expire', 60);
 
+        $brand = config('mail.brand.name', 'Thaiprompt');
+
         return (new MailMessage)
-            ->subject('ตั้งรหัสผ่านใหม่ - '.config('app.name'))
+            ->subject('ตั้งรหัสผ่านใหม่ - '.$brand)
             ->greeting('สวัสดีค่ะ')
             ->line('เราได้รับคำขอตั้งรหัสผ่านใหม่สำหรับบัญชีของคุณ')
             ->action('ตั้งรหัสผ่านใหม่', $url)
             ->line('ลิงก์นี้ใช้ได้ภายใน '.$minutes.' นาที')
             ->line('ถ้าคุณไม่ได้ขอตั้งรหัสผ่านใหม่ ไม่ต้องทำอะไร รหัสผ่านเดิมยังใช้ได้ตามปกติ')
-            ->salutation('ทีมงาน '.config('app.name'));
+            ->salutation('ทีมงาน '.$brand);
     }
 }

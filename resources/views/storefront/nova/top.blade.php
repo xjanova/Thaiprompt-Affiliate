@@ -116,7 +116,7 @@
     </div>
 
     <div class="nv-g3d">
-        <div class="nv-tgrid" id="nv-svc-grid">
+        <div class="nv-tgrid" id="nv-svc-grid" data-tour="order.browse.services">
             @foreach($nvServices as $i => $s)
                 <a href="{{ $s['href'] }}" class="nv-tcard nv-rv" data-i="{{ $i }}" data-name="{{ $s['th'] }}" data-say="{{ $s['say'] }}" style="--accent:{{ $s['accent'] }};--d:{{ $i }};">
                     <span class="nv-tcard__media" aria-hidden="true">
@@ -170,7 +170,7 @@
                     </span>
                     <a href="{{ route('storefront.index', ['deals' => 1, 'sort_by' => 'discount']) }}" class="nv-more">ดูดีลทั้งหมด <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
                 </div>
-                <div class="nv-rail">
+                <div class="nv-rail" data-tour="order.browse.deals">
                     @foreach($nvDeals as $deal)
                         <div><x-theme-v4.product-card :product="$deal" :favorited="in_array((int) $deal->id, $sfFavIds, true)" /></div>
                     @endforeach
@@ -203,7 +203,7 @@
             </header>
         </div>
         <div class="nv-g3d">
-            <div class="nv-tgrid" id="nv-cat-grid">
+            <div class="nv-tgrid" id="nv-cat-grid" data-tour="order.browse.categories">
                 @foreach($categories->take(12) as $ci => $cat)
                     @php
                         $nvKey = $nvCatKey($cat);

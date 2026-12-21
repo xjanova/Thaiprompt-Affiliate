@@ -1,0 +1,140 @@
+{
+  "id": "rider.jobs",
+  "group": "rider",
+  "title": "หน้างาน: งานรอรับ",
+  "summary": "ดูงานรอรับใกล้คุณ อ่านการ์ดงานให้เข้าใจ และรู้ว่าต้องกดรับงานที่ไหน",
+  "pages": {
+    "web": [
+      "user.rider.jobs"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "หน้างานไรเดอร์",
+      "body": "หน้านี้มี 3 แท็บ คือ งานรอรับ งานปัจจุบัน และประวัติ บทนี้สอนแท็บงานรอรับและวิธีอ่านการ์ดงาน\nบนเว็บดูงานได้อย่างเดียว การกดรับงานทำในแอป Thai Prompt APP",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "app-banner",
+      "title": "รับงานได้ในแอปเท่านั้น",
+      "body": "การเปิดรับงาน กดรับงาน อัปเดตสถานะ และส่งงาน ทำได้ในแอป Thai Prompt APP เท่านั้น บนเว็บใช้ดูข้อมูลและตั้งค่า ถ้ายังไม่มีแอป กดปุ่ม ดาวน์โหลดแอป ในกล่องนี้ได้ค่ะ",
+      "target": {
+        "web": "rider.app-banner"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "availability",
+      "title": "สถานะรับงานของคุณ",
+      "body": "ป้ายนี้บอกสถานะรับงานตอนนี้ เช่น พร้อมรับงาน หรือ ปิดรับงาน ต้องเปิดรับงานในแอปก่อน งานใกล้คุณจึงจะแสดง",
+      "target": {
+        "web": "rider.jobs.availability"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "tabs",
+      "title": "แท็บประเภทงาน",
+      "body": "งานรอรับ คืองานที่ยังไม่มีไรเดอร์รับ ใกล้ตำแหน่งของคุณ\nงานปัจจุบัน คืองานที่คุณรับไว้และกำลังส่ง\nประวัติ คืองานที่จบแล้ว\nตัวเลขข้างแท็บคือจำนวนงานในแท็บนั้น",
+      "target": {
+        "web": "rider.jobs.tabs"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "open-available",
+      "title": "เปิดแท็บงานรอรับ",
+      "body": "กดแท็บ งานรอรับ เพื่อเปิดรายการงาน แล้วน้อง Eve จะสอนต่อค่ะ",
+      "target": {
+        "web": "rider.jobs.tab-available"
+      },
+      "action": "click",
+      "require": false,
+      "navigates": true,
+      "optional": true
+    },
+    {
+      "id": "available",
+      "title": "รายการงานรอรับ",
+      "body": "ถ้ามีงาน การ์ดจะเรียงจากใกล้คุณที่สุด และมีปุ่ม รีเฟรช ไว้โหลดงานใหม่\nถ้ายังไม่มีงาน กล่องนี้จะบอกเหตุผล เช่น คุณปิดรับงานอยู่ ยังไม่ทราบตำแหน่ง หรือมีงานที่ต้องส่งให้เสร็จก่อน",
+      "target": {
+        "web": "rider.available"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "card-earn",
+      "title": "รายได้ของงาน",
+      "body": "ตัวเลขนี้คือเงินที่คุณจะได้เมื่อส่งงานนี้สำเร็จ ด้านซ้ายของการ์ดคือประเภทงาน เลขที่งาน และวันที่สร้างงาน",
+      "target": {
+        "web": "rider.job-card.earn"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "card-route",
+      "title": "จุดรับและจุดส่ง",
+      "body": "รับของที่ คือชื่อและที่อยู่ร้านหรือผู้ส่ง\nส่งที่ แสดงเพียงพื้นที่โดยประมาณ ชื่อ ที่อยู่ และเบอร์ลูกค้าจะแสดงหลังรับงานแล้ว เพื่อความปลอดภัยของลูกค้า",
+      "target": {
+        "web": "rider.job-card.route"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "card-meta",
+      "title": "ระยะทางและเงื่อนไข",
+      "body": "ป้ายเหล่านี้บอกระยะจากคุณถึงจุดรับ ระยะส่ง และเวลาโดยประมาณ ถ้ามีป้าย เก็บเงินปลายทาง แปลว่าต้องรับเงินสดจากลูกค้าตามยอดนั้น (COD)\nใต้ป้ายอาจมีรายการของ น้ำหนัก และป้ายบอกว่าเป็นของหนัก",
+      "target": {
+        "web": "rider.job-card.meta"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "card-detail",
+      "title": "ดูรายละเอียดงาน",
+      "body": "กด รายละเอียด เพื่อดูข้อมูลเต็มของงาน ในหน้านั้นกด สอนการใช้งานหน้านี้ เพื่อให้น้อง Eve อธิบายต่อได้",
+      "target": {
+        "web": "rider.job-card.detail"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "done",
+      "title": "จบบทงานรอรับ",
+      "body": "การรับงานจริง ให้เปิดแอป Thai Prompt APP เปิดรับงาน แล้วกดรับจากรายการงานใกล้คุณ\nถ้าอยากรู้เรื่องงานที่กำลังส่งและประวัติงาน เลือกหัวข้อ หน้างาน: งานปัจจุบันและประวัติ จากน้อง Eve ได้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

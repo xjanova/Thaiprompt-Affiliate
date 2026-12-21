@@ -1,0 +1,188 @@
+{
+  "id": "shop.product-create-app",
+  "group": "shop",
+  "title": "เพิ่มสินค้า ตอนที่ 1: รูป ข้อมูล ราคา และสต็อก",
+  "summary": "ใส่รูป กรอกชื่อ เลือกหมวดหมู่ ตั้งราคา ดูเงินที่ร้านได้ และกรอกสต็อก",
+  "pages": {
+    "web": [],
+    "app": [
+      "merchant/products/[id]"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ลงสินค้าใหม่",
+      "body": "หน้านี้ใช้เพิ่มหรือแก้ไขสินค้า ช่องที่มีดอกจันสีแดงต้องกรอก ตอนที่ 1 สอนรูป ข้อมูล ราคา และสต็อก ส่วนการจัดส่ง รายละเอียดเพิ่มเติม และการบันทึกอยู่ในตอนที่ 2 ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "readonly",
+      "title": "แก้ในแอปไม่ได้",
+      "body": "สินค้านี้แก้ในแอปไม่ได้ เหตุผลแสดงในกล่องนี้ ถ้าถูกระงับให้กด ติดต่อทีมงาน ถ้ามีตัวเลือกย่อยให้กด แก้ไขบนเว็บไซต์",
+      "target": {
+        "app": "shop.product-app.readonly"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "images",
+      "title": "รูปสินค้า",
+      "body": "แตะช่องเพิ่มรูปเพื่อเลือกรูปจากเครื่อง รูปแรกที่มีขอบทองคือรูปหลัก แตะรูปเพื่อตั้งเป็นรูปหลัก เลื่อน หรือลบ ไฟล์ละไม่เกิน 5MB สินค้าใหม่ต้องมีรูปอย่างน้อย 1 รูป",
+      "target": {
+        "app": "shop.product-app.images"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "name",
+      "title": "ชื่อสินค้า",
+      "body": "พิมพ์ชื่อที่ลูกค้าจะเห็น ใส่ยี่ห้อ รุ่น ขนาด หรือสีให้ครบ เช่น เสื้อยืดผ้าฝ้ายลายไทย ไซซ์ L สีครีม ลูกค้าจะค้นหาเจอง่ายขึ้น",
+      "target": {
+        "app": "shop.product-app.name"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "category",
+      "title": "หมวดหมู่",
+      "body": "แตะช่องนี้เพื่อเปิดรายการหมวดหมู่ พิมพ์ค้นหาได้ แล้วแตะหมวดที่ตรงกับสินค้า หมวดหมู่ช่วยให้ลูกค้าค้นหาสินค้าเจอ",
+      "target": {
+        "app": "shop.product-app.category"
+      },
+      "action": "select",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "short-desc",
+      "title": "คำอธิบายสั้น",
+      "body": "สรุปจุดเด่นของสินค้าในประโยคเดียว ไม่เกิน 500 ตัวอักษร ไม่กรอกก็ได้",
+      "target": {
+        "app": "shop.product-app.short-desc"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "description",
+      "title": "รายละเอียดสินค้า",
+      "body": "เขียนให้ครบ เช่น วัสดุ ขนาด วิธีใช้ และการรับประกัน ยิ่งละเอียด ลูกค้ายิ่งตัดสินใจง่าย",
+      "target": {
+        "app": "shop.product-app.description"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "price",
+      "title": "ราคาขายและราคาก่อนลด",
+      "body": "ราคาขาย (บาท) ต้องกรอก ใส่ตัวเลขเท่านั้น ราคาก่อนลดไม่บังคับ ถ้ากรอกต้องสูงกว่าราคาขาย ลูกค้าจะเห็นเป็นราคาขีดฆ่า ใช้ราคาที่เคยขายจริงเท่านั้น",
+      "target": {
+        "app": "shop.product-app.price"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "cost",
+      "title": "ต้นทุนต่อชิ้น",
+      "body": "ใช้คำนวณกำไรเท่านั้น ลูกค้าไม่เห็นตัวเลขนี้ ไม่กรอกก็ได้",
+      "target": {
+        "app": "shop.product-app.cost"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "fees",
+      "title": "ค่า GP และ VAT",
+      "body": "ค่า GP คือส่วนแบ่งที่แพลตฟอร์มเก็บจากยอดขาย ร้านเปลี่ยนเองไม่ได้ บรรทัดล่างบอกว่า VAT (ภาษีมูลค่าเพิ่ม) ของร้านคิดอย่างไร แก้สถานะ VAT ได้ที่หน้าตั้งค่าร้าน",
+      "target": {
+        "app": "shop.product-app.fees"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "quote",
+      "title": "ร้านได้รับต่อชิ้น",
+      "body": "หลังกรอกราคา กล่องนี้คำนวณเงินที่ร้านได้ต่อชิ้น พร้อมรายการหักแต่ละอย่าง ด้วยสูตรเดียวกับตอนแบ่งเงินจริง ถ้ามีข้อความสีแดงหรือส้ม ควรแก้ราคาก่อนบันทึก",
+      "target": {
+        "app": "shop.product-app.quote"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "stock",
+      "title": "จำนวนในสต็อก",
+      "body": "จำนวนสินค้าที่พร้อมขาย ใส่เป็นจำนวนเต็ม ถ้าใส่ 0 ลูกค้าจะสั่งไม่ได้จนกว่าจะเติม",
+      "target": {
+        "app": "shop.product-app.stock"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "track",
+      "title": "ติดตามสต็อก",
+      "body": "เปิดสวิตช์นี้ไว้ ระบบจะตัดสต็อกทุกครั้งที่ขาย และหยุดรับออเดอร์เมื่อสินค้าหมด แนะนำให้เปิดไว้",
+      "target": {
+        "app": "shop.product-app.track"
+      },
+      "action": "select",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "options",
+      "title": "ตัวเลือกสินค้า เช่น สี หรือ ขนาด",
+      "body": "ถ้าสินค้ามีหลายสีหรือหลายขนาด เปิดสวิตช์ใช้ตัวเลือกสินค้า ตั้งชื่อกลุ่ม แล้วเพิ่มตัวเลือกทีละค่า ระบบสร้างรายการให้ตั้งราคาและสต็อกของแต่ละแบบ ถ้าไม่มีตัวเลือก ปล่อยสวิตช์ปิดไว้ได้เลยค่ะ",
+      "target": {
+        "app": "shop.product-app.options"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "end",
+      "title": "จบตอนที่ 1",
+      "body": "ต่อไปกดแถบ สอน แล้วเลือก เพิ่มสินค้า ตอนที่ 2 เพื่อตั้งการจัดส่ง รายละเอียดเพิ่มเติม และบันทึกสินค้าค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

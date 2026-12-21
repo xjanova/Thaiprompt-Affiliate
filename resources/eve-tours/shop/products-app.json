@@ -1,0 +1,96 @@
+{
+  "id": "shop.products-app",
+  "group": "shop",
+  "title": "สินค้าของร้าน",
+  "summary": "ค้นหาสินค้า กรองตามสถานะ เปิดหรือปิดขาย ปรับสต็อก และเพิ่มสินค้าใหม่",
+  "pages": {
+    "web": [],
+    "app": [
+      "merchant/products",
+      "merchant/products/index"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "สินค้าของร้าน",
+      "body": "หน้านี้รวมสินค้าทั้งหมดของร้าน ใช้ค้นหา ดูสต็อก เปิดหรือปิดขาย แก้ไข และเพิ่มสินค้าใหม่ น้อง Eve จะพาดูทีละส่วนค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "search",
+      "title": "ค้นหาสินค้า",
+      "body": "พิมพ์ชื่อสินค้าหรือ SKU (รหัสสินค้าของร้าน) รายการจะกรองให้เองหลังพิมพ์ ลองพิมพ์ดูได้ค่ะ",
+      "target": {
+        "app": "shop.products-app.search"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "filters",
+      "title": "แท็บกรอง",
+      "body": "ทั้งหมด ขายอยู่ ปิดขาย สินค้าหมด ใกล้หมด และ ถูกระงับ ตัวเลขบนแท็บคือจำนวนสินค้า แท็บสีแดงหรือส้มเตือนว่ามีสินค้าที่ต้องดูแล",
+      "target": {
+        "app": "shop.products-app.filters"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "add",
+      "title": "เพิ่มสินค้าใหม่",
+      "body": "ปุ่มนี้เปิดหน้าลงสินค้า น้อง Eve จะชี้ให้ดูก่อน แล้วค่อยกดหลังดูรายการครบ",
+      "target": {
+        "app": "shop.products-app.add"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "card",
+      "title": "การ์ดสินค้า",
+      "body": "แต่ละการ์ดคือสินค้า 1 รายการ: รูป ชื่อ หมวดหมู่ SKU ราคา (ราคาขีดฆ่าคือราคาก่อนลด) ป้ายสต็อก เช่น เหลือ ใกล้หมด สินค้าหมด หรือ ไม่นับสต็อก ป้าย ถูกระงับ แปลว่าลูกค้ายังไม่เห็นสินค้านั้น แตะการ์ดเพื่อแก้ไข",
+      "target": {
+        "app": "shop.products-app.first"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "foot",
+      "title": "เปิดขายและปรับสต็อก",
+      "body": "สวิตช์: เปิดขาย ลูกค้าเห็นและสั่งได้ ปิดขาย ซ่อนจากหน้าร้าน\nปรับสต็อก: แก้จำนวนคงเหลือเร็วๆ แล้วกด บันทึกสต็อก\nแก้ไข: เปิดหน้าแก้ข้อมูลสินค้า (สินค้าที่แก้ในแอปไม่ได้จะเป็นปุ่ม ดู)",
+      "target": {
+        "app": "shop.products-app.foot"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "go-add",
+      "title": "ไปหน้าเพิ่มสินค้า",
+      "body": "กดปุ่ม เพิ่มสินค้าใหม่ เพื่อไปหน้าลงสินค้า เมื่อไปถึงแล้วกดแถบ สอน แล้วเลือก เพิ่มสินค้า ตอนที่ 1 เพื่อเรียนกรอกทีละช่อง",
+      "target": {
+        "app": "shop.products-app.add"
+      },
+      "action": "click",
+      "require": false,
+      "navigates": true,
+      "optional": false
+    }
+  ]
+}

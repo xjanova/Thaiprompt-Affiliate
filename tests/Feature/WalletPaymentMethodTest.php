@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\PaymentMethod;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
@@ -20,12 +22,21 @@ class WalletPaymentMethodTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** ฟอร์มส่งทุกช่องมาเสมอ (ช่องที่ไม่ใช้เป็นค่าว่าง) — จำลองแบบเดียวกับเบราว์เซอร์ */
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // 🏦 (2026-12-21) รูปหน้าสมุดบัญชีเก็บบน private disk
+        Storage::fake('local');
+    }
+
+    /** ฟอร์มส่งทุกช่องมาเสมอ (ช่องที่ไม่ใช้เป็นค่าว่าง) — จำลองแบบเดียวกับเบราว์เซอร์ + รูปหน้าสมุดบัญชี (บังคับตั้งแต่ 2026-12-21) */
     private function formPayload(array $override): array
     {
         return array_merge([
             'type' => '', 'name' => '', 'account_name' => '', 'account_number' => '',
             'bank_name' => '', 'paypal_email' => '',
+            'verification_proof' => UploadedFile::fake()->image('book-bank.jpg', 600, 400),
         ], $override);
     }
 

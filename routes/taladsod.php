@@ -105,6 +105,14 @@ Route::prefix('taladsod')->name('taladsod.')->group(function () {
         Route::get('/seller/earnings', [HomeController::class, 'sellerEarnings'])->name('seller.earnings');
         Route::get('/seller/orders/{order}', [HomeController::class, 'sellerOrderShow'])->name('seller.orders.show');
         Route::put('/seller/orders/{order}/status', [HomeController::class, 'sellerOrderAction'])->name('seller.orders.status');
+        // 🛵 (2026-12-20) ร้านตลาดสดเลือกไรเดอร์ตอนเรียก + ไรเดอร์คนโปรด/ที่แบนของร้าน (ใช้ StoreRiderController ร่วมกับร้านค้า)
+        Route::get('/seller/orders/{orderId}/rider-candidates', [\App\Http\Controllers\Seller\StoreRiderController::class, 'freshMarketCandidates'])
+            ->whereNumber('orderId')->middleware('throttle:60,1')->name('seller.orders.rider-candidates');
+        Route::get('/seller/riders', [\App\Http\Controllers\Seller\StoreRiderController::class, 'freshMarketIndex'])->name('seller.riders');
+        Route::post('/seller/riders/{riderId}/favorite', [\App\Http\Controllers\Seller\StoreRiderController::class, 'favorite'])
+            ->whereNumber('riderId')->middleware('throttle:30,1')->name('seller.riders.favorite');
+        Route::post('/seller/riders/{riderId}/ban', [\App\Http\Controllers\Seller\StoreRiderController::class, 'ban'])
+            ->whereNumber('riderId')->middleware('throttle:20,1')->name('seller.riders.ban');
 
         // ตั้งค่าร้าน + สมาชิกรายเดือน
         Route::get('/seller/profile', [HomeController::class, 'sellerProfile'])->name('seller.profile');

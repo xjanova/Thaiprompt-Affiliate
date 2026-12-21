@@ -49,7 +49,7 @@
 
     <x-seller-kit.header title="ขายหน้าร้าน" icon="🛒" crumb="ร้านค้า · POS"
                          :subtitle="($store->store_name ?? 'ร้านของฉัน').' · '.$device->device_name">
-        <span class="tp-pill tp-pill-soft">🔐 เซสชัน #{{ $session->id }}</span>
+        <span class="tp-pill tp-pill-soft" data-tour="shop.pos-term.session">🔐 เซสชัน #{{ $session->id }}</span>
         <a href="{{ route('seller.pos.transactions') }}" class="tp-btn tp-btn-sm">🧾 รายการขาย</a>
         <a href="{{ route('seller.pos.index') }}" class="tp-btn tp-btn-sm">← ภาพรวม POS</a>
     </x-seller-kit.header>
@@ -58,7 +58,7 @@
 
         {{-- ─────────── ฝั่งสินค้า ─────────── --}}
         <div class="tp-card" style="padding:16px; min-width:0; flex:2 1 460px;">
-            <div style="position:relative;">
+            <div style="position:relative;" data-tour="shop.pos-term.search">
                 <span aria-hidden="true" style="position:absolute; left:14px; top:50%; transform:translateY(-50%); color:var(--ink2);"><i class="fas fa-magnifying-glass"></i></span>
                 <input type="search" x-ref="search" x-model="search" @keydown.enter.prevent="scanEnter()"
                        class="tp-input" style="padding-left:40px;" autocomplete="off"
@@ -66,7 +66,7 @@
             </div>
 
             {{-- หมวดหมู่ --}}
-            <div style="display:flex; gap:6px; overflow-x:auto; padding:12px 2px 4px; scrollbar-width:none;">
+            <div style="display:flex; gap:6px; overflow-x:auto; padding:12px 2px 4px; scrollbar-width:none;" data-tour="shop.pos-term.categories">
                 <button type="button" class="tp-btn tp-btn-sm" @click="category = null"
                         :class="category === null ? 'tp-btn-primary' : ''">ทั้งหมด</button>
                 @foreach($categories as $category)
@@ -77,7 +77,7 @@
             </div>
 
             {{-- กริดสินค้า --}}
-            <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(138px,1fr)); gap:12px; margin-top:10px; max-height:68vh; overflow-y:auto; padding:4px;">
+            <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(138px,1fr)); gap:12px; margin-top:10px; max-height:68vh; overflow-y:auto; padding:4px;" data-tour="shop.pos-term.products">
                 <template x-for="p in filtered" :key="p.id">
                     <button type="button" @click="add(p)" class="tp-card tp-card-hover"
                             :disabled="isSoldOut(p)"
@@ -108,7 +108,7 @@
                 <button type="button" x-show="cart.length" @click="clearCart()" class="tp-btn tp-btn-sm" style="color:var(--tp-bad, #d9534f);">ล้างทั้งหมด</button>
             </div>
 
-            <div style="display:flex; flex-direction:column; gap:8px; margin-top:12px; max-height:42vh; overflow-y:auto; padding:2px;">
+            <div style="display:flex; flex-direction:column; gap:8px; margin-top:12px; max-height:42vh; overflow-y:auto; padding:2px;" data-tour="shop.pos-term.cart">
                 <template x-if="cart.length === 0">
                     <div style="text-align:center; padding:26px 8px; color:var(--ink2); font-size:13px;">
                         <div style="font-size:34px;" aria-hidden="true">🛒</div>
@@ -136,7 +136,7 @@
 
             <hr class="tp-divider" style="margin:14px 0;">
 
-            <div style="display:flex; flex-direction:column; gap:8px; font-size:13px;">
+            <div style="display:flex; flex-direction:column; gap:8px; font-size:13px;" data-tour="shop.pos-term.totals">
                 <div style="display:flex; justify-content:space-between;"><span style="color:var(--ink2);">ยอดรวม</span><span class="tp-num" x-text="money(subtotal)"></span></div>
                 <template x-if="cfg.allowDiscount">
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
@@ -164,7 +164,7 @@
                 </div>
             </div>
 
-            <button type="button" class="tp-btn tp-btn-primary" style="width:100%; height:52px; font-size:15px; margin-top:14px;"
+            <button type="button" data-tour="shop.pos-term.pay" class="tp-btn tp-btn-primary" style="width:100%; height:52px; font-size:15px; margin-top:14px;"
                     :disabled="cart.length === 0" :style="{ opacity: cart.length === 0 ? .5 : 1, cursor: cart.length === 0 ? 'not-allowed' : 'pointer' }"
                     @click="openPay()">💳 ชำระเงิน</button>
         </div>

@@ -31,7 +31,7 @@
     @endif
 
     @forelse($groups as $tier => $trophies)
-        <div>
+        <div @if($loop->first) data-tour="shop.ach.tier" @endif>
             <div class="tp-section-h" style="margin-bottom:10px;">{{ \App\Models\StoreTrophy::TIERS[$tier]['name_th'] ?? $tier }} ({{ $trophies->count() }})</div>
             <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:14px;">
                 @foreach($trophies as $trophy)

@@ -1,0 +1,119 @@
+{
+  "id": "shop.live-control-app",
+  "group": "shop",
+  "title": "หน้าควบคุมไลฟ์",
+  "summary": "เตรียมช่องส่งภาพ เริ่มหรือจบไลฟ์ จัดการสินค้า ดูแลคอมเมนต์ และอ่านรายงาน",
+  "pages": {
+    "web": [],
+    "app": [
+      "merchant/live/[id]"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "หน้าควบคุมไลฟ์",
+      "body": "หน้านี้ใช้ดูแลไลฟ์ 1 รายการ ทั้งการส่งภาพ การเริ่มและจบไลฟ์ สินค้า คอมเมนต์ และรายงาน ระหว่างไลฟ์ตัวเลขอัปเดตเองค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "head",
+      "title": "หัวไลฟ์",
+      "body": "ชื่อไลฟ์ ป้ายสถานะ วิธีส่งภาพ คนดูตอนนี้ ยอดถูกใจ และเวลานัดหรือเวลาที่ไลฟ์มาแล้ว",
+      "target": {
+        "app": "shop.live-ctl-app.head"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "head-actions",
+      "title": "แก้รายละเอียดและดูหน้าลูกค้า",
+      "body": "แก้รายละเอียด: แก้ชื่อ เวลา และการเปิดคอมเมนต์\nดูหน้าลูกค้า: เปิดหน้าไลฟ์แบบที่ลูกค้าเห็น ใช้ตรวจว่าสินค้าและราคาแสดงถูกต้อง",
+      "target": {
+        "app": "shop.live-ctl-app.head-actions"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "ingest",
+      "title": "ส่งภาพเข้าไลฟ์",
+      "body": "กล้องมือถือ: กด เตรียมกล้อง แล้วกด เริ่มส่งภาพ ในหน้ากล้อง ต้องเปิดหน้ากล้องค้างไว้ตลอดไลฟ์\nOBS หรือ Larix: กด เตรียมช่องส่งภาพ เพื่อรับที่อยู่เซิร์ฟเวอร์และคีย์สตรีม แล้วทำตามวิธีใช้ที่แสดง ห้ามส่งคีย์สตรีมให้ใคร",
+      "target": {
+        "app": "shop.live-ctl-app.ingest"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "start",
+      "title": "เริ่มหรือจบไลฟ์",
+      "body": "ส่งภาพพร้อมแล้วค่อยกด เริ่มไลฟ์ ลูกค้าจะเห็นทันทีและผู้ติดตามร้านได้รับแจ้งเตือน ปุ่มล่างคือ จบไลฟ์ หรือ ยกเลิกไลฟ์ ถ้ายังไม่เริ่ม ระบบถามยืนยันก่อน และย้อนกลับไม่ได้",
+      "target": {
+        "app": "shop.live-ctl-app.start"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "products",
+      "title": "สินค้าในไลฟ์",
+      "body": "ตัวเลขในวงเล็บคือจำนวนสินค้าที่ใส่แล้วเทียบกับที่ใส่ได้ แต่ละชิ้นกด ปักหมุด เพื่อให้ขึ้นเด่นในห้องไลฟ์ กด แก้ราคา เพื่อแก้ราคาไลฟ์ จำนวน และจำกัดต่อคน กด นำออก เพื่อเอาออกจากไลฟ์ ปุ่ม เพิ่มสินค้าในไลฟ์ อยู่ท้ายกล่อง",
+      "target": {
+        "app": "shop.live-ctl-app.products"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "comments",
+      "title": "คอมเมนต์",
+      "body": "คอมเมนต์ล่าสุดอยู่บนสุด กด ซ่อน เพื่อซ่อนข้อความไม่เหมาะสม กด แบนผู้ใช้ เพื่อไม่ให้คนนั้นคอมเมนต์ ระบบถามก่อนแบน ถ้าปิดคอมเมนต์อยู่ เปิดได้ที่ แก้รายละเอียด",
+      "target": {
+        "app": "shop.live-ctl-app.comments"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "outputs",
+      "title": "ส่งต่อไปแพลตฟอร์มอื่น",
+      "body": "สถานะการส่งต่อไปแต่ละปลายทาง ระหว่างไลฟ์กด เริ่มส่งต่อ หรือ หยุด ได้ และอาจมีค่าบริการตามที่แสดง ปุ่ม จัดการปลายทาง พาไปเพิ่มหรือแก้บัญชีปลายทาง",
+      "target": {
+        "app": "shop.live-ctl-app.outputs"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "report",
+      "title": "รายงานไลฟ์",
+      "body": "ยอดขายจากไลฟ์ จำนวนออเดอร์ คนดู และตัวเลขอื่นๆ ระหว่างไลฟ์อัปเดตเอง เมื่อจบไลฟ์จะเป็นรายงานสรุป",
+      "target": {
+        "app": "shop.live-ctl-app.report"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

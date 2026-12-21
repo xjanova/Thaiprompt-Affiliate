@@ -44,7 +44,7 @@
 
     @include('seller.pos.partials.nav')
 
-    <form method="GET" action="{{ route('seller.pos.analytics') }}" class="tp-card" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; align-items:end;">
+    <form method="GET" action="{{ route('seller.pos.analytics') }}" data-tour="shop.pos-an.filter" class="tp-card" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; align-items:end;">
         <div>
             <label for="a-from" style="font-size:12px; font-weight:700; color:var(--ink2);">ตั้งแต่วันที่</label>
             <input id="a-from" type="date" name="date_from" value="{{ $dateFrom->format('Y-m-d') }}" class="tp-input" style="margin-top:6px;">
@@ -59,7 +59,7 @@
         </div>
     </form>
 
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:14px;">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:14px;" data-tour="shop.pos-an.stats">
         <x-seller-kit.stat label="ยอดขายรวม" :value="'฿'.number_format($grandTotal, 2)" icon="💰" tone="gold" />
         <x-seller-kit.stat label="จำนวนบิล" :value="number_format($grandCount)" icon="🧾" tone="info" />
         <x-seller-kit.stat label="เฉลี่ยต่อบิล" :value="'฿'.number_format($avgTicket, 2)" icon="🧮" tone="violet" />
@@ -76,7 +76,7 @@
     @else
         <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px;">
             {{-- สัดส่วนวิธีชำระ (โดนัท CSS) --}}
-            <div class="tp-card">
+            <div class="tp-card" data-tour="shop.pos-an.methods">
                 <div class="tp-section-h">💳 สัดส่วนวิธีชำระเงิน</div>
                 <div style="display:flex; flex-wrap:wrap; align-items:center; gap:20px; margin-top:14px;">
                     <div style="position:relative; width:150px; height:150px; flex:none;">
@@ -105,7 +105,7 @@
             </div>
 
             {{-- ยอดขายรายชั่วโมง --}}
-            <div class="tp-card">
+            <div class="tp-card" data-tour="shop.pos-an.hourly">
                 <div class="tp-section-h">🕐 ยอดขายรายชั่วโมง</div>
                 <div style="overflow-x:auto; margin-top:14px;">
                     <div class="tp-bars" style="height:170px; gap:4px; min-width:520px;">
@@ -128,7 +128,7 @@
 
         {{-- อุปกรณ์ --}}
         @if($byDevice->count() > 0)
-            <div class="tp-card" style="padding:0; overflow:hidden;">
+            <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="shop.pos-an.devices">
                 <div class="tp-section-h" style="padding:16px 18px;">🏆 ยอดขายแยกตามอุปกรณ์</div>
                 <div style="overflow-x:auto;">
                     <table style="width:100%; border-collapse:collapse; min-width:560px;">
@@ -165,7 +165,7 @@
             @php
                 $topMax = (float) ($topProducts->max('total_sales') ?: 1);
             @endphp
-            <div class="tp-card">
+            <div class="tp-card" data-tour="shop.pos-an.top">
                 <div class="tp-section-h">🌟 สินค้าขายดี (สูงสุด 20 รายการ)</div>
                 <div style="display:flex; flex-direction:column; gap:10px; margin-top:14px;">
                     @foreach($topProducts as $i => $p)

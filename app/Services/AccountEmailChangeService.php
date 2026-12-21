@@ -67,7 +67,7 @@ class AccountEmailChangeService
         $target = $this->mode($user) === self::MODE_PASSWORD ? (string) $user->email : $newEmail;
 
         $result = $this->otp->sendOtp($target, $this->purpose($user, $newEmail), [
-            'มีคำขอเปลี่ยนอีเมลของบัญชี '.config('app.name').' ('.$user->name.')',
+            'มีคำขอเปลี่ยนอีเมลของบัญชี '.config('mail.brand.name', 'Thaiprompt').' ('.$user->name.')',
             'อีเมลใหม่ที่ขอ: '.$newEmail,
             $target === $newEmail
                 ? 'กรอกรหัสด้านล่างในหน้าโปรไฟล์เพื่อยืนยันว่าอีเมลนี้เป็นของคุณ'

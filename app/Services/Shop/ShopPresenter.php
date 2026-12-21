@@ -470,6 +470,9 @@ class ShopPresenter
             'shipped_at' => $order->shipped_at?->toISOString(),
             'delivered_at' => $order->delivered_at?->toISOString(),
             'cancelled_at' => $order->cancelled_at?->toISOString(),
+            // 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์คนโปรด (null = ไม่ได้ล็อก) + ปุ่มไรเดอร์คนโปรดหลังส่งถึง
+            'customer_rider_lock' => app(\App\Services\Rider\CustomerRiderLockService::class)->presentFor($order, 'buyer'),
+            'favorite_rider' => auth()->user() ? app(\App\Services\Rider\CustomerRiderLockService::class)->deliveredRiderFor($order, auth()->user()) : null,
         ];
     }
 

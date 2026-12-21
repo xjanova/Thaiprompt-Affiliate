@@ -1,0 +1,285 @@
+/* ธีมอีเมลแบรนด์ Thaiprompt — Laravel แปลงเป็น inline style ให้เอง (CssToInlineStyles)
+   สี: กรมท่า #0B1A3F · ทอง #C8A24A / #F2D27A · ฟ้า #2F6BFF · พื้นนอก #00144A */
+
+body,
+body *:not(html):not(style):not(br):not(tr):not(code) {
+    box-sizing: border-box;
+    font-family: 'Prompt', 'Sarabun', 'Leelawadee UI', 'Leelawadee', 'Tahoma', Arial, sans-serif;
+    position: relative;
+}
+
+body {
+    -webkit-text-size-adjust: none;
+    background-color: #00144A;
+    color: #26324D;
+    height: 100%;
+    line-height: 1.6;
+    margin: 0;
+    padding: 0;
+    width: 100% !important;
+}
+
+p,
+ul,
+ol,
+blockquote {
+    line-height: 1.75;
+    text-align: left;
+}
+
+a {
+    color: #2F6BFF;
+}
+
+a img {
+    border: none;
+}
+
+/* Typography */
+
+h1 {
+    color: #0B1A3F;
+    font-size: 26px;
+    font-weight: bold;
+    margin-top: 0;
+    text-align: center;
+}
+
+h2 {
+    color: #0B1A3F;
+    font-size: 20px;
+    font-weight: bold;
+    margin-top: 0;
+    text-align: left;
+}
+
+h3 {
+    color: #0B1A3F;
+    font-size: 17px;
+    font-weight: bold;
+    margin-top: 0;
+    text-align: left;
+}
+
+p {
+    font-size: 16px;
+    line-height: 1.75em;
+    margin-top: 0;
+    text-align: left;
+    color: #26324D;
+}
+
+p.sub {
+    font-size: 13px;
+}
+
+img {
+    max-width: 100%;
+}
+
+/* Layout */
+
+.wrapper {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    background-color: #00144A;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+}
+
+.content {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+}
+
+/* Header */
+
+.header {
+    padding: 0;
+    text-align: center;
+}
+
+.header-table {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 600px;
+    margin: 0 auto;
+    width: 600px;
+}
+
+/* Body */
+
+.body {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    background-color: transparent;
+    border: hidden !important;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+}
+
+.inner-body {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 600px;
+    background-color: #ffffff;
+    border-left: 1px solid #C8A24A;
+    border-right: 1px solid #C8A24A;
+    margin: 0 auto;
+    padding: 0;
+    width: 600px;
+}
+
+/* Subcopy */
+
+.subcopy {
+    border-top: 1px solid #E6E0CC;
+    margin-top: 25px;
+    padding-top: 20px;
+}
+
+.subcopy p {
+    font-size: 13px;
+    color: #6B7896;
+}
+
+/* Footer */
+
+.footer {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 600px;
+    margin: 0 auto;
+    padding: 0;
+    text-align: center;
+    width: 600px;
+}
+
+.footer-band {
+    background-color: #002165;
+    border: 1px solid #C8A24A;
+    border-top: 0;
+    border-radius: 0 0 18px 18px;
+    padding: 24px 76px;
+}
+
+.footer-band p {
+    color: #C9D3EE;
+    font-size: 14px;
+    text-align: center;
+    margin: 0;
+}
+
+.footer-band strong {
+    color: #F2D27A;
+    font-size: 20px;
+}
+
+.footer-band a {
+    color: #F2D27A;
+    text-decoration: underline;
+}
+
+.footer-note {
+    color: #8C9BC4;
+    font-size: 12px;
+    padding: 16px 10px 0;
+    text-align: center;
+}
+
+/* Tables */
+
+.table table {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    margin: 30px auto;
+    width: 100%;
+}
+
+.table th {
+    border-bottom: 2px solid #C8A24A;
+    color: #0B1A3F;
+    margin: 0;
+    padding-bottom: 8px;
+}
+
+.table td {
+    color: #26324D;
+    font-size: 15px;
+    line-height: 18px;
+    margin: 0;
+    padding: 10px 0;
+    border-bottom: 1px solid #EEF1F7;
+}
+
+.content-cell {
+    max-width: 100vw;
+    padding: 34px 44px 14px;
+}
+
+/* Buttons */
+
+.action {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    margin: 28px auto;
+    padding: 0;
+    text-align: center;
+    width: 100%;
+    float: unset;
+}
+
+.button {
+    -webkit-text-size-adjust: none;
+    border-radius: 14px;
+    display: inline-block;
+    font-size: 19px;
+    font-weight: bold;
+    line-height: 1.2;
+    overflow: hidden;
+    padding: 15px 40px;
+    text-decoration: none;
+}
+
+/* Panels */
+
+.panel {
+    border-left: #C8A24A solid 4px;
+    margin: 21px 0;
+}
+
+.panel-content {
+    background-color: #F4F6FB;
+    border-radius: 0 10px 10px 0;
+    color: #26324D;
+    padding: 16px;
+}
+
+.panel-content p {
+    color: #26324D;
+}
+
+.panel-item {
+    padding: 0;
+}
+
+.panel-item p:last-of-type {
+    margin-bottom: 0;
+    padding-bottom: 0;
+}
+
+/* Utilities */
+
+.break-all {
+    word-break: break-all;
+}

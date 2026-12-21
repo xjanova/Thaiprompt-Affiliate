@@ -75,6 +75,9 @@ class RiderJobException extends RuntimeException
     /** (2026-12-16) โบนัสเกินเพดาน (เพดานต่อออเดอร์ หรือเกินรายได้สุทธิของร้านจากออเดอร์นี้) */
     public const BONUS_OVER_LIMIT = 'BONUS_OVER_LIMIT';
 
+    /** (2026-12-20) ของหนัก — โบนัสที่ร้านตั้งต่ำกว่าค่าของหนักที่ต้องจ่ายให้ไรเดอร์ */
+    public const HEAVY_SURCHARGE_REQUIRED = 'HEAVY_SURCHARGE_REQUIRED';
+
     /** ข้อความ "ใช้แอปเท่านั้น" ชุดเดียวทุกช่องทาง (เว็บ / LINE) */
     public const APP_ONLY_MESSAGE = 'รับงานและทำงานส่งได้ผ่านแอป Thai Prompt APP เท่านั้น';
 
@@ -272,6 +275,29 @@ class RiderJobException extends RuntimeException
             422,
             ['max_bonus' => $max]
         );
+    }
+
+    /**
+     * ของหนักแต่โบนัสไรเดอร์ต่ำกว่าค่าของหนัก (2026-12-20) → 422 พร้อมยอดขั้นต่ำ
+     *
+     * @param  array<string, mixed>  $rule  ผลจาก DeliveryFeeCalculator::weightRule()
+     * @param  float|null  $max  เพดานโบนัสของออเดอร์ (ส่งมาเมื่อรายได้ร้านไม่พอจ่ายค่าของหนัก)
+     */
+    public static function heavySurchargeRequired(array $rule, ?float $max = null): self
+    {
+        $kg = rtrim(rtrim(number_format((float) ($rule['weight_kg'] ?? 0), 2), '0'), '.');
+        $need = (float) ($rule['required_bonus'] ?? 0);
+
+        $message = $max !== null && $max < $need
+            ? "ของหนัก {$kg} กก. ต้องจ่ายค่าของหนักให้ไรเดอร์ ฿".number_format($need, 0).' แต่ออเดอร์นี้ตั้งโบนัสได้สูงสุด ฿'.number_format($max, 0).' — ลดน้ำหนัก/แยกส่ง หรือติดต่อแอดมิน'
+            : "ของหนัก {$kg} กก. ต้องเพิ่มโบนัสไรเดอร์อย่างน้อย ฿".number_format($need, 0).' (ค่าของหนัก กิโลละ ฿'.number_format((float) ($rule['per_kg'] ?? 0), 0).' เกิน '.rtrim(rtrim(number_format((float) ($rule['free_kg'] ?? 0), 2), '0'), '.').' กก.)';
+
+        return new self(self::HEAVY_SURCHARGE_REQUIRED, $message, 422, [
+            'weight_kg' => $rule['weight_kg'] ?? null,
+            'heavy_surcharge' => (float) ($rule['surcharge'] ?? 0),
+            'required_bonus' => $need,
+            'max_bonus' => $max,
+        ]);
     }
 
     /**

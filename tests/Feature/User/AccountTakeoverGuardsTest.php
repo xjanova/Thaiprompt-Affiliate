@@ -88,7 +88,7 @@ class AccountTakeoverGuardsTest extends TestCase
 
         Mail::assertSent(VerifyAccountEmailMail::class, fn ($mail) => $mail->hasTo('owner.new@gmail.com'));
         Mail::assertSent(AccountEmailChangedMail::class, function ($mail) {
-            return $mail->hasTo('owner@gmail.com') && $mail->envelope()->subject === 'อีเมลบัญชีของคุณถูกเปลี่ยน';
+            return $mail->hasTo('owner@gmail.com') && $mail->envelope()->subject === 'อีเมลบัญชีของคุณถูกเปลี่ยน - '.config('mail.brand.name');
         });
     }
 

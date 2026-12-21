@@ -8,6 +8,9 @@
  * - "เลือกไรเดอร์เอง" = โหลดรายชื่อ (คนโปรดขึ้นก่อน) แสดงดาว/งานที่ส่ง/หัวใจ/คะแนนความน่าเชื่อถือ
  *   ไรเดอร์ที่เลือกได้สิทธิ์รับก่อน lock_seconds วินาที ไม่รับ/ไม่ว่าง → server ยิงหาทุกคนต่อให้เอง
  * - แตะ 🤍 = เพิ่มคนโปรด · แตะ 🚫 = แบน (ยืนยันก่อน · แอดมินเห็น)
+ * - 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์คนโปรดไว้และเขาว่าง (pick_disabled) → "ลูกค้าเลือกไรเดอร์ไว้แล้ว" ซ่อนตัวเลือก
+ *   ส่ง nearby = ระบบส่งงานให้คนที่ลูกค้าเลือกก่อน (server ปฏิเสธถ้าร้านเลือกคนอื่น: 409 CUSTOMER_RIDER_LOCKED)
+ * - ใช้ได้ทั้งร้านค้าและร้านตลาดสด (loadCandidates = เส้นของตลาดสด)
  * ตัวเลขทั้งหมดมาจาก server — แอปไม่คำนวณเอง
  */
 
@@ -21,7 +24,10 @@ import {
   setBannedRider,
   setFavoriteRider,
   type StoreRiderCandidate,
+  type StoreRiderCandidates,
 } from '@/services/api/merchantApi';
+import type { ApiResult } from '@/services/api/client';
+import { availabilityText, normalizeCustomerLock, type CustomerRiderLock } from '@/services/api/riderSocialApi';
 import { useTheme, radii, spacing, typography } from '@/theme';
 
 export interface RiderPickValue {
@@ -33,12 +39,25 @@ export interface RiderPickerSectionProps {
   orderId: number;
   visible: boolean;
   onChange: (value: RiderPickValue, ready: boolean) => void;
+  /** 💛 ล็อกของลูกค้าจากรายละเอียดออเดอร์ (null/ไม่ส่ง = ไม่ได้ล็อก) */
+  customerLock?: CustomerRiderLock | null;
+  /** โหลดรายชื่อไรเดอร์ (ไม่ส่ง = เส้นของร้านค้า) */
+  loadCandidates?: (orderId: number) => Promise<ApiResult<StoreRiderCandidates>>;
 }
 
 const stars = (r: StoreRiderCandidate) => (r.rating !== null ? `⭐ ${r.rating.toFixed(1)} (${r.rating_count})` : '⭐ ยังไม่มีคะแนน');
 
-export const RiderPickerSection: React.FC<RiderPickerSectionProps> = ({ orderId, visible, onChange }) => {
+export const RiderPickerSection: React.FC<RiderPickerSectionProps> = ({
+  orderId,
+  visible,
+  onChange,
+  customerLock = null,
+  loadCandidates = getRiderCandidates,
+}) => {
   const { colors } = useTheme();
+  const [lock, setLock] = useState<CustomerRiderLock | null>(customerLock);
+  /** ลูกค้าล็อกไรเดอร์ที่ว่างอยู่ไว้แล้ว → ร้านเลือกเองไม่ได้ */
+  const locked = !!lock?.pick_disabled;
   const [mode, setMode] = useState<'nearby' | 'rider'>('nearby');
   const [riders, setRiders] = useState<StoreRiderCandidate[]>([]);
   const [lockSeconds, setLockSeconds] = useState(60);
@@ -61,28 +80,43 @@ export const RiderPickerSection: React.FC<RiderPickerSectionProps> = ({ orderId,
     setPicked(null);
     setRiders([]);
     setError(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, orderId]);
 
+  // ข้อมูลล็อกจากหน้าออเดอร์เปลี่ยน (รีเฟรช) → อัปเดตป้าย (ไม่ล้างไรเดอร์ที่ร้านกำลังเลือก)
   useEffect(() => {
-    if (mode === 'nearby') onChange({ rider_pick: 'nearby' }, true);
+    setLock(customerLock);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [customerLock?.rider.id, customerLock?.status, customerLock?.pick_disabled, customerLock?.pending]);
+
+  useEffect(() => {
+    if (locked || mode === 'nearby') onChange({ rider_pick: 'nearby' }, true);
     else onChange({ rider_pick: 'rider', pick_rider_id: picked ?? undefined }, picked !== null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, picked]);
+  }, [mode, picked, locked]);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
-    const res = await getRiderCandidates(orderId);
+    const res = await loadCandidates(orderId);
     if (!mounted.current) return;
     setLoading(false);
     if (!res.success) {
       setError(res.message);
       return;
     }
+    // ลูกค้าเพิ่งล็อก/ไรเดอร์ของลูกค้าเพิ่งว่าง → ร้านเลือกเองไม่ได้แล้ว
+    const fresh = normalizeCustomerLock(res.data.customer_lock);
+    if (fresh) setLock(fresh);
+    if (fresh?.pick_disabled) {
+      setMode('nearby');
+      setPicked(null);
+      return;
+    }
     setRiders(res.data.riders);
     setLockSeconds(res.data.lock_seconds);
     setPicked((prev) => (prev !== null && res.data.riders.some((r) => r.id === prev && r.selectable) ? prev : null));
-  }, [orderId]);
+  }, [orderId, loadCandidates]);
 
   const chooseRider = () => {
     setMode('rider');
@@ -129,9 +163,45 @@ export const RiderPickerSection: React.FC<RiderPickerSectionProps> = ({ orderId,
 
   const selected = riders.find((r) => r.id === picked);
 
+  const lockBanner = lock ? (
+    <View
+      style={[styles.lockCard, { borderColor: locked ? colors.warning : colors.border, backgroundColor: colors.inset }]}
+      accessible
+      accessibilityLabel={`ลูกค้าเลือกไรเดอร์ไว้แล้ว ${lock.rider.display_name} ${lock.status_label}`}
+    >
+      {lock.rider.photo_url ? (
+        <Image source={{ uri: lock.rider.photo_url }} style={styles.avatar} contentFit="cover" />
+      ) : (
+        <View style={[styles.avatar, styles.avatarEmpty, { backgroundColor: colors.card }]}>
+          <Text>🛵</Text>
+        </View>
+      )}
+      <View style={styles.info}>
+        <Text style={[typography.bodyStrong, { color: colors.textStrong }]} numberOfLines={1}>
+          💛 ลูกค้าเลือกไรเดอร์ไว้แล้ว · {lock.rider.display_name}
+        </Text>
+        <Text style={[typography.caption, { color: colors.textMuted }]}>{lock.status_label}</Text>
+        {locked ? (
+          <Text style={[typography.caption, { color: colors.text }]}>
+            {`กดเรียกไรเดอร์แล้วระบบส่งงานให้คนนี้รับก่อน ${lock.lock_seconds} วินาที — ร้านเลือกไรเดอร์คนอื่นไม่ได้ ถ้าไม่รับ/ไม่ว่าง ระบบหาไรเดอร์ใกล้ร้านต่อให้`}
+          </Text>
+        ) : lock.pending ? (
+          <Text style={[typography.caption, { color: colors.text }]}>
+            {`ตอนนี้: ${availabilityText(lock.availability) ?? 'รับงานไม่ได้'} — เลือกวิธีเรียกได้ตามปกติ ระบบแจ้งลูกค้าให้เอง`}
+          </Text>
+        ) : null}
+      </View>
+    </View>
+  ) : null;
+
+  if (locked) {
+    return <View style={styles.wrap}>{lockBanner}</View>;
+  }
+
   return (
     <View style={styles.wrap}>
-      <Text style={[typography.caption, { color: colors.textMuted }]}>วิธีเรียกไรเดอร์</Text>
+      {lockBanner}
+      <Text style={[typography.caption, lockBanner ? styles.gapTop : null, { color: colors.textMuted }]}>วิธีเรียกไรเดอร์</Text>
       <View style={styles.chipWrap}>
         <Chip label="📡 ทุกคนที่ว่างใกล้ร้าน" size="sm" selected={mode === 'nearby'} onPress={() => setMode('nearby')} />
         <Chip label="⭐ เลือกไรเดอร์เอง" size="sm" selected={mode === 'rider'} onPress={chooseRider} />
@@ -245,6 +315,14 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   dim: { opacity: 0.55 },
+  lockCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderWidth: 1.5,
+    borderRadius: radii.md,
+    padding: spacing.sm,
+  },
   avatar: { width: 44, height: 44, borderRadius: 22 },
   avatarEmpty: { alignItems: 'center', justifyContent: 'center' },
   info: { flex: 1, minWidth: 0 },

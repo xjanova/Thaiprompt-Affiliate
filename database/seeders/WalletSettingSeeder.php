@@ -207,9 +207,21 @@ class WalletSettingSeeder extends Seeder
                 'value' => '0',
                 'type' => 'boolean',
                 'label' => 'เปิดใช้งานโอนผ่านธนาคาร (แนบสลิป)',
-                'description' => 'ให้ผู้ใช้โอนเงินแล้วแนบสลิป — ทุกรายการรอแอดมินอนุมัติในแอป SMS Checker ก่อนเงินเข้า',
+                'description' => 'ให้ผู้ใช้โอนเงินเข้าบัญชีบริษัทแล้วแนบสลิป — ตรวจด้วย SlipOK อัตโนมัติ ตรวจไม่ผ่านรอแอดมินอนุมัติ (ต้องตั้งบัญชีรับโอนในหน้าบัญชีธนาคารก่อน)',
                 'is_active' => true,
                 'is_public' => true,
+                'sort_order' => 13,
+            ],
+            [
+                // 🆕 (2026-12-21) สลิปที่ผ่าน SlipOK ครบทุกด่าน เติมเงินให้เอง (ปิด = รอแอดมินทุกใบ)
+                'key' => 'topup_auto_approve_slip',
+                'group' => 'payment_methods',
+                'value' => '1',
+                'type' => 'boolean',
+                'label' => 'อนุมัติเติมเงินอัตโนมัติด้วยสลิป (SlipOK)',
+                'description' => 'สลิปโอนธนาคารที่ตรวจผ่าน SlipOK ครบทุกด่าน เติมเงินเข้ากระเป๋าทันที — ปิดแล้วทุกสลิปรอแอดมินอนุมัติ',
+                'is_active' => true,
+                'is_public' => false,
                 'sort_order' => 13,
             ],
             [

@@ -23,6 +23,7 @@ import {
   type FmSellerAction,
   type FmSellerOrder,
 } from '@/services/api/taladsodSellerApi';
+import { getFmRiderCandidates } from '@/services/api/merchantApi';
 import { addNotificationReceivedListener } from '@/services/notifications';
 import { Button3D, Chip, EmptyState, Icon, Screen, formatBaht, resultHaptic } from '@/components/ui';
 import { FormSheet, Field } from '@/components/shop';
@@ -84,8 +85,11 @@ export default function TaladsodSellerOrdersScreen() {
   const [now, setNow] = useState(Date.now());
 
   const [cancelTarget, setCancelTarget] = useState<FmSellerOrder | null>(null);
-  /** ขนาดของ + โบนัส (2026-12-16): ready = กดพร้อมส่ง (เรียกไรเดอร์) · boost_rider = เพิ่มโบนัสระหว่างรอ */
-  const [boostTarget, setBoostTarget] = useState<{ order: FmSellerOrder; action: 'ready' | 'boost_rider' } | null>(null);
+  /**
+   * ขนาดของ + โบนัส (2026-12-16): ready = กดพร้อมส่ง (เรียกไรเดอร์) · boost_rider = เพิ่มโบนัสระหว่างรอ
+   * call_rider (2026-12-20) = เรียกไรเดอร์ใหม่ เลือกวิธีเรียกได้ (ทุกคนใกล้ร้าน / เลือกเอง) — ลูกค้าล็อกไว้ = ร้านเลือกคนอื่นไม่ได้
+   */
+  const [boostTarget, setBoostTarget] = useState<{ order: FmSellerOrder; action: 'ready' | 'boost_rider' | 'call_rider' } | null>(null);
   const [boostBusy, setBoostBusy] = useState(false);
   const [cancelChoice, setCancelChoice] = useState<string | null>(null);
   const [cancelText, setCancelText] = useState('');
@@ -237,7 +241,7 @@ export default function TaladsodSellerOrdersScreen() {
       }
       resultHaptic('error');
       Alert.alert('ทำรายการไม่สำเร็จ', res.message);
-      if (['INVALID_TRANSITION', 'CONFLICT', 'ORDER_NOT_FOUND', 'VALIDATION_ERROR'].includes(res.code)) {
+      if (['INVALID_TRANSITION', 'CONFLICT', 'ORDER_NOT_FOUND', 'VALIDATION_ERROR', 'CUSTOMER_RIDER_LOCKED'].includes(res.code)) {
         load('silent', filter, 1);
       }
       return false;
@@ -256,6 +260,11 @@ export default function TaladsodSellerOrdersScreen() {
     // ส่งด้วยไรเดอร์ + server ใหม่: เลือกขนาด/โบนัสก่อนกดพร้อมส่ง และตอนเพิ่มโบนัส (server เก่า = กดพร้อมส่งตามเดิม)
     if ((action === 'ready' && order.delivery_type === 'rider' && order.rider_boost && !order.rider_job) || action === 'boost_rider') {
       if (!order.rider_boost) return;
+      setBoostTarget({ order, action });
+      return;
+    }
+    // 🛵 เรียกไรเดอร์ใหม่ (2026-12-20): ให้ร้านเลือกวิธีเรียก (ร้านตลาดสดเลือกไรเดอร์ได้เหมือนร้านค้า)
+    if (action === 'call_rider' && order.delivery_type === 'rider') {
       setBoostTarget({ order, action });
       return;
     }
@@ -415,8 +424,13 @@ export default function TaladsodSellerOrdersScreen() {
         mode={boostTarget?.action === 'boost_rider' ? 'boost' : 'request'}
         options={boostTarget?.order.rider_boost}
         busy={boostBusy}
-        title={boostTarget?.action === 'ready' ? 'ของพร้อมแล้ว เรียกไรเดอร์' : undefined}
+        title={boostTarget?.action === 'ready' ? 'ของพร้อมแล้ว เรียกไรเดอร์' : boostTarget?.action === 'call_rider' ? 'เรียกไรเดอร์ใหม่' : undefined}
         submitLabel={boostTarget?.action === 'ready' ? 'พร้อมส่ง + เรียกไรเดอร์' : undefined}
+        // 🛵 (2026-12-20) เลือกไรเดอร์ได้ตอนเรียก (ทุกคนที่ว่างใกล้ร้าน / เลือกเอง + ดาว) · ลูกค้าล็อกไว้ = แสดงป้ายแทนตัวเลือก
+        orderId={boostTarget && boostTarget.action !== 'boost_rider' ? boostTarget.order.id : undefined}
+        customerLock={boostTarget?.order.customer_rider_lock ?? null}
+        loadCandidates={getFmRiderCandidates}
+        pickOnly={boostTarget?.action === 'call_rider'}
         onSubmit={submitBoost}
         onClose={() => setBoostTarget(null)}
       />

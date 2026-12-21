@@ -1,0 +1,189 @@
+{
+  "id": "shop.product-create",
+  "group": "shop",
+  "title": "เพิ่มสินค้า ตอนที่ 1: ข้อมูล ราคา และสต็อก",
+  "summary": "กรอกชื่อ รายละเอียด ราคา ต้นทุน และจำนวนสต็อกของสินค้า",
+  "pages": {
+    "web": [
+      "seller.products.create",
+      "seller.products.edit"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ลงสินค้าใหม่",
+      "body": "หน้านี้ใช้ลงสินค้าใหม่หรือแก้ไขสินค้า ช่องที่มีดอกจันสีแดงต้องกรอก ตอนที่ 1 สอนข้อมูล ราคา และสต็อก ส่วนค่าส่ง รูป หมวดหมู่ และการบันทึกอยู่ในตอนที่ 2 ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "name",
+      "title": "ชื่อสินค้า",
+      "body": "พิมพ์ชื่อที่ลูกค้าจะเห็น ใส่ยี่ห้อ รุ่น ขนาด หรือสีให้ครบ เช่น ผ้าไหมไทยทอมือ ลายดอกพิกุล 2 เมตร ลูกค้าจะค้นหาเจอง่ายขึ้น",
+      "target": {
+        "web": "shop.product.name"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "short-desc",
+      "title": "คำอธิบายสั้น",
+      "body": "สรุปจุดเด่นของสินค้าในประโยคเดียว แสดงในหน้ารายการสินค้า แนะนำไม่เกิน 150 ตัวอักษร ไม่กรอกก็ได้",
+      "target": {
+        "web": "shop.product.short-desc"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "description",
+      "title": "รายละเอียดสินค้า",
+      "body": "เขียนให้ครบ เช่น คุณสมบัติ วัสดุ วิธีใช้ และสิ่งที่ได้รับในกล่อง ยิ่งละเอียด ลูกค้ายิ่งตัดสินใจง่าย",
+      "target": {
+        "web": "shop.product.description"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "price",
+      "title": "ราคาขาย",
+      "body": "ราคาขายต่อชิ้นเป็นบาท ใส่ตัวเลขเท่านั้น เมื่อกรอกแล้ว แผง ราคาหน้าร้าน และ คุณจะได้รับ จะคำนวณราคาที่ลูกค้าจ่ายและเงินที่ร้านได้ให้ทันที",
+      "target": {
+        "web": "shop.product.price"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "compare",
+      "title": "ราคาก่อนลด",
+      "body": "ไม่บังคับ ถ้ากรอก ระบบจะแสดงเป็นราคาเดิมแบบขีดฆ่าคู่กับราคาขาย ต้องเป็นราคาที่เคยขายจริงเท่านั้น ห้ามตั้งสูงเกินจริงให้ดูลดเยอะ",
+      "target": {
+        "web": "shop.product.compare-price"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "cost",
+      "title": "ต้นทุนต่อชิ้น",
+      "body": "ใช้คำนวณกำไรในแผง คุณจะได้รับ เท่านั้น ลูกค้าไม่เห็นตัวเลขนี้ ไม่กรอกก็ได้",
+      "target": {
+        "web": "shop.product.cost"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "planner",
+      "title": "วางแผนราคา",
+      "body": "ปุ่ม วางแผนราคา & กลยุทธ์ เปิดเครื่องมือช่วยตั้งราคาให้มีกำไร ถ้ายังไม่แน่ใจว่าจะตั้งราคาเท่าไร ลองใช้ได้หลังจบการสอน",
+      "target": {
+        "web": "shop.product.planner"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "fees",
+      "title": "ค่า GP และ VAT",
+      "body": "ค่า GP คือส่วนแบ่งที่แพลตฟอร์มเก็บจากยอดขาย ร้านเปลี่ยนเองไม่ได้ กล่อง VAT (ภาษีมูลค่าเพิ่ม) บอกว่าระบบคิดภาษีของร้านอย่างไร กดคำว่า ตั้งค่า เพื่อแก้สถานะ VAT ของร้าน",
+      "target": {
+        "web": "shop.product.fees"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "pv",
+      "title": "ค่าแนะนำ (PV)",
+      "body": "PV คือคะแนนต่อชิ้นที่ใช้จ่ายค่าแนะนำให้คนที่ช่วยแนะนำสินค้า ใส่ 0 ถ้าไม่ต้องการ ตั้งได้ไม่เกินเพดานที่บอกใต้ช่อง",
+      "target": {
+        "web": "shop.product.pv"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "sku",
+      "title": "SKU (รหัสสินค้า)",
+      "body": "SKU คือรหัสสินค้าของร้าน ใช้ค้นหาและนับสต็อก เว้นว่างไว้ระบบจะสร้างให้อัตโนมัติ หรือกดปุ่มรูปลูกเต๋าข้างช่องเพื่อสุ่มรหัส",
+      "target": {
+        "web": "shop.product.sku"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "stock",
+      "title": "จำนวนในสต็อก",
+      "body": "จำนวนสินค้าที่พร้อมขาย ใส่เป็นจำนวนเต็ม ถ้าใส่ 0 สินค้าจะแสดงว่าหมด",
+      "target": {
+        "web": "shop.product.stock"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "track",
+      "title": "ติดตามสต็อก",
+      "body": "เปิดสวิตช์นี้ไว้ ระบบจะตัดสต็อกทุกครั้งที่ขาย และหยุดรับออเดอร์เมื่อสินค้าหมด แนะนำให้เปิดไว้",
+      "target": {
+        "web": "shop.product.track"
+      },
+      "action": "select",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "variants",
+      "title": "ตัวเลือกสินค้า เช่น สี หรือ ขนาด",
+      "body": "ถ้าสินค้ามีหลายสีหรือหลายขนาด เปิดสวิตช์นี้ ตั้งชื่อกลุ่ม แล้วพิมพ์ตัวเลือกทีละค่า ระบบสร้างตารางให้ตั้งราคาและสต็อกของแต่ละแบบ สต็อกรวมด้านบนจะคำนวณให้เอง ถ้าไม่มีตัวเลือก ปล่อยสวิตช์ปิดไว้ได้เลยค่ะ",
+      "target": {
+        "web": "shop.product.variants"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "end",
+      "title": "จบตอนที่ 1",
+      "body": "ต่อไปเลือกหัวข้อ เพิ่มสินค้า ตอนที่ 2 ในน้อง Eve เพื่อตั้งค่าส่ง ใส่รูป เลือกหมวดหมู่ และบันทึกสินค้าค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

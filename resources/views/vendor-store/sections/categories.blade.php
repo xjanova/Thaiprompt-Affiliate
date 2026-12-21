@@ -16,7 +16,7 @@
         <div class="sf-section-h">
             <h2 class="sf-title"><img class="sf5-sec-ic" src="{{ \App\Support\Shop\CategoryIcons::section('categories', $template['key'] ?? null) }}" alt="" width="34" height="34" loading="lazy" decoding="async"> {{ $layoutSettings->categories_title ?: 'หมวดหมู่สินค้า' }}</h2>
         </div>
-        <nav class="sf5-cats" aria-label="หมวดหมู่สินค้า">
+        <nav class="sf5-cats" aria-label="หมวดหมู่สินค้า" data-tour="order.store.categories">
             @if($vcGallery)
                 <a href="{{ $vcUrl(null) }}" class="sf5-cat {{ $vcActive === '' ? 'is-on' : '' }}">
                     <span class="sf5-cat-ic"><img src="{{ \App\Support\Shop\CategoryIcons::url('all', $vcTpl) }}" alt="" width="96" height="96" loading="lazy" decoding="async"></span>

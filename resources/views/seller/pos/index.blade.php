@@ -25,14 +25,14 @@
 
     <x-seller-kit.header title="ระบบขายหน้าร้าน (POS)" icon="🏪" crumb="ร้านค้า · POS"
                          subtitle="ขายหน้าร้าน ดูยอดขาย และจัดการอุปกรณ์ทั้งหมดของร้านในที่เดียว">
-        <a href="{{ route('seller.pos.terminal') }}" class="tp-btn tp-btn-primary">🛒 เปิดหน้าขาย</a>
+        <a href="{{ route('seller.pos.terminal') }}" class="tp-btn tp-btn-primary" data-tour="shop.pos.open-terminal">🛒 เปิดหน้าขาย</a>
         <a href="{{ route('seller.pos.analytics') }}" class="tp-btn">📈 รายงาน</a>
     </x-seller-kit.header>
 
     @include('seller.pos.partials.nav')
 
     {{-- สถิติหลัก --}}
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px;">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px;" data-tour="shop.pos.stats">
         <x-seller-kit.stat label="อุปกรณ์ทั้งหมด" :value="number_format($stats['total_devices'])" icon="📱" tone="info" hint="จำนวนอุปกรณ์ที่ลงทะเบียน" />
         <x-seller-kit.stat label="ออนไลน์ / พร้อมใช้" :value="number_format($stats['online_devices']).' / '.number_format($stats['active_devices'])" icon="✅" tone="ok" :hint="'เซสชันที่เปิดอยู่ '.number_format($stats['active_sessions'])" />
         <x-seller-kit.stat label="ยอดขายวันนี้" :value="'฿'.number_format($stats['today_sales'], 2)" icon="💰" tone="gold" :hint="number_format($stats['today_transactions']).' รายการ'" />
@@ -40,7 +40,7 @@
     </div>
 
     {{-- 🧾 VAT ที่แพลตฟอร์มหัก + เงินที่ร้านได้จริง (เฉพาะบิลที่สำเร็จ) --}}
-    <div class="tp-card" style="padding:16px 18px; display:flex; flex-direction:column; gap:12px;">
+    <div class="tp-card" style="padding:16px 18px; display:flex; flex-direction:column; gap:12px;" data-tour="shop.pos.vat">
         <div class="tp-section-h">🧾 VAT และเงินที่ร้านได้จริง</div>
         <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px;">
             <x-seller-kit.stat label="VAT ที่แพลตฟอร์มหัก (วันนี้)" :value="'฿'.number_format($stats['today_vat'], 2)" icon="🏛️" tone="info" hint="นำส่งแทนร้าน หักจากรายได้รอบถัดไป" />
@@ -60,7 +60,7 @@
     </div>
 
     {{-- เมนูด่วน --}}
-    <div class="tp-card" style="padding:18px 20px;">
+    <div class="tp-card" style="padding:18px 20px;" data-tour="shop.pos.quick">
         <div class="tp-section-h" style="margin-bottom:12px;">⚡ เมนูด่วน</div>
         <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:12px;">
             @foreach($quick as [$qIcon, $qLabel, $qUrl])
@@ -74,7 +74,7 @@
 
     {{-- เซสชันที่เปิดอยู่ --}}
     @if($activeSessions->count() > 0)
-        <div class="tp-card" style="padding:0; overflow:hidden;">
+        <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="shop.pos.sessions">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:16px 18px;">
                 <div class="tp-section-h">🔐 เซสชันที่เปิดอยู่</div>
                 <a href="{{ route('seller.pos.sessions') }}" style="font-size:12.5px; font-weight:700; color:var(--deep1); text-decoration:none;">ดูทั้งหมด →</a>
@@ -108,7 +108,7 @@
     @endif
 
     {{-- รายการขายล่าสุด --}}
-    <div class="tp-card" style="padding:0; overflow:hidden;">
+    <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="shop.pos.recent">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:16px 18px;">
             <div class="tp-section-h">💰 รายการขายล่าสุด</div>
             @if($recentTransactions->count() > 0)

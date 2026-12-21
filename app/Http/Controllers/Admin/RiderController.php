@@ -97,6 +97,10 @@ class RiderController extends Controller
         'size_bonus_hint_medium' => ['key' => 'rider.size_bonus_hint_medium', 'type' => 'float', 'min' => 0, 'max' => 500, 'label' => 'โบนัสที่แนะนำ — ของขนาดกลาง', 'unit' => 'บาท'],
         'size_bonus_hint_large' => ['key' => 'rider.size_bonus_hint_large', 'type' => 'float', 'min' => 0, 'max' => 1000, 'label' => 'โบนัสที่แนะนำ — ของชิ้นใหญ่/หนัก', 'unit' => 'บาท'],
         'boost_nudge_minutes' => ['key' => 'rider.boost_nudge_minutes', 'type' => 'integer', 'min' => 0, 'max' => 120, 'label' => 'ยังไม่มีคนรับเกินเวลานี้ แจ้งร้านให้เพิ่มโบนัส (0 = ไม่แจ้ง)', 'unit' => 'นาที'],
+        // ===== น้ำหนักของ (2026-12-20) =====
+        'weight_free_kg' => ['key' => 'rider.weight_free_kg', 'type' => 'float', 'min' => 0, 'max' => 50, 'label' => 'น้ำหนักที่ไม่คิดค่าของหนัก', 'unit' => 'กก.'],
+        'weight_fee_per_kg' => ['key' => 'rider.weight_fee_per_kg', 'type' => 'float', 'min' => 0, 'max' => 500, 'label' => 'ค่าของหนักต่อกิโลที่เกิน', 'unit' => 'บาท/กก.'],
+        'weight_max_kg' => ['key' => 'rider.weight_max_kg', 'type' => 'float', 'min' => 1, 'max' => 500, 'label' => 'น้ำหนักสูงสุดที่มอเตอร์ไซค์รับได้', 'unit' => 'กก.'],
     ];
 
     public function __construct(
@@ -944,6 +948,10 @@ class RiderController extends Controller
 
             if ((float) $value('max_offer_radius_km') < (float) $value('offer_radius_km')) {
                 $v->errors()->add('settings.max_offer_radius_km', 'รัศมีกระจายงานสูงสุดต้องไม่น้อยกว่ารัศมีรอบแรก');
+            }
+
+            if ((float) $value('weight_max_kg') < (float) $value('weight_free_kg')) {
+                $v->errors()->add('settings.weight_max_kg', 'น้ำหนักสูงสุดต้องไม่น้อยกว่าน้ำหนักที่ไม่คิดค่าของหนัก');
             }
 
             if ((float) $value('min_fee') > 0 && (float) $value('base_fee') > (float) $value('min_fee') * 10) {

@@ -1,0 +1,81 @@
+{
+  "id": "shop.live-app",
+  "group": "shop",
+  "title": "ไลฟ์สดขายของ",
+  "summary": "รู้จักหน้ารายการไลฟ์ของร้าน วิธีสร้างไลฟ์ และการส่งต่อไลฟ์ไปแพลตฟอร์มอื่น",
+  "pages": {
+    "web": [],
+    "app": [
+      "merchant/live",
+      "merchant/live/index"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ไลฟ์สดขายของ",
+      "body": "ร้านไลฟ์สดให้ลูกค้าดูและกดซื้อจากห้องไลฟ์ได้เลย การสร้างไลฟ์ เลือกสินค้า ตั้งราคาไลฟ์ และเริ่มออกอากาศ ทำได้จากแอปนี้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "notice",
+      "title": "ยังใช้ไลฟ์ไม่ได้",
+      "body": "กล่องนี้บอกเหตุผลที่ร้านยังสร้างไลฟ์ไม่ได้ เช่น ระบบยังไม่เปิด หรือร้านยังไม่ได้รับสิทธิ์ ถ้าต้องการสิทธิ์ให้กด ติดต่อทีมงาน",
+      "target": {
+        "app": "shop.live-app.notice"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "create",
+      "title": "สร้างไลฟ์ใหม่",
+      "body": "ปุ่มนี้เปิดหน้ากรอกชื่อ เวลา และวิธีส่งภาพของไลฟ์ สร้างแล้วยังไม่ออกอากาศจนกว่าจะกด เริ่มไลฟ์",
+      "target": {
+        "app": "shop.live-app.create"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "restream",
+      "title": "ส่งต่อไปแพลตฟอร์มอื่น",
+      "body": "พาไปตั้งค่าส่งภาพไลฟ์ต่อไป Facebook YouTube หรือ TikTok ของร้าน ใช้ได้เฉพาะไลฟ์ที่ส่งภาพผ่าน OBS หรือ Larix และอาจมีค่าบริการตามที่แสดงในหน้านั้น",
+      "target": {
+        "app": "shop.live-app.restream"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "list",
+      "title": "รายการไลฟ์",
+      "body": "ไลฟ์แบ่งเป็น กำลังไลฟ์ ยังไม่เริ่ม และ จบแล้ว แต่ละการ์ดคือไลฟ์ 1 ครั้ง แตะการ์ดเพื่อเปิดหน้าควบคุม ไลฟ์ที่ยังไม่เริ่มใช้เตรียมกล้องและเริ่มออกอากาศ ไลฟ์ที่จบแล้วดูยอดขายและรายงานได้",
+      "target": {
+        "app": "shop.live-app.list"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "end",
+      "title": "ขั้นต่อไป",
+      "body": "กด สร้างไลฟ์ใหม่ แล้วกดแถบ สอน อีกครั้งเพื่อเรียนวิธีกรอกค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

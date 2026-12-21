@@ -79,6 +79,8 @@ import {
 import { OrderChatPanel } from '@/components/shop/OrderChatPanel';
 import { RiderTracker } from '@/components/taladsod';
 import { HandoverEntryCard } from '@/components/handover/HandoverEntryCard';
+import { BuyerRiderLockCard } from '@/components/checkout/BuyerRiderLockCard';
+import { normalizeCustomerLock, normalizeDeliveredFavorite } from '@/services/api/riderSocialApi';
 import { GiftTargetsCard } from '@/components/gifts';
 import { PickupOrderCard } from '@/components/shop/PickupOrderCard';
 import { PartyModerationPanel } from '@/components/moderation/PartyModerationPanel';
@@ -90,6 +92,8 @@ import { getSellerOrder } from '@/services/api/merchantApi';
 import { normalizeTpixPayment, rememberTpixPayment } from '@/services/api/tpixApi';
 import { useTpixSpot } from '@/stores/tpixPriceStore';
 import { useTheme, radii, spacing, typography } from '@/theme';
+import { OrderChatButton } from '@/components/order-chat/OrderChatButton';
+import { TourTarget } from '@/components/eve/tour/EveTour';
 
 type Tab = 'detail' | 'chat';
 
@@ -615,9 +619,15 @@ export default function OrderDetailScreen() {
       refreshing={refreshing}
       onRefresh={() => load('refresh')}
     >
-      {tabs}
+      <TourTarget id="order.order-detail.tabs">{tabs}</TourTarget>
+
+      {/* ---------- 💬📞 แชท + โทรกับร้าน/ไรเดอร์ในระบบ (เฉพาะออเดอร์ส่งด้วยไรเดอร์ — server ตัดสิน) ---------- */}
+      <TourTarget id="order.order-detail.chat">
+        <OrderChatButton type="shop" orderId={order.id} />
+      </TourTarget>
 
       {/* ---------- หัวคำสั่งซื้อ ---------- */}
+      <TourTarget id="order.order-detail.header">
       <Card3D gradientBorder shadow="lg" padding={spacing.lg} style={styles.block}>
         <View style={styles.rowBetween}>
           <IconTile icon="receipt" tone="gold" size={48} weight="fill" />
@@ -639,10 +649,11 @@ export default function OrderDetailScreen() {
           <MetaItem icon="clock" text={`สั่งเมื่อ ${formatThaiDateTime(order.created_at)}`} color={colors.textFaint} />
         </View>
       </Card3D>
+      </TourTarget>
 
       {/* ---------- ชำระเงินที่ค้าง ---------- */}
       {payment && order.payment_status !== 'paid' && payment.payment_method === 'tpix' && (
-        <>
+        <TourTarget id="order.order-detail.pay">
           {/* 🪙 ใบเสนอยอดเหรียญ TPIX ที่ค้าง → เปิดหน้าจ่าย TPIX (QR/ที่อยู่/เลขธุรกรรมอยู่ในหน้านั้น) */}
           <Card3D gradientBorder padding={spacing.lg} style={styles.block}>
             <View style={styles.rowBetween}>
@@ -679,10 +690,10 @@ export default function OrderDetailScreen() {
           {payState !== 'paid' && (
             <Button3D title="จ่ายด้วยกระเป๋าเงินแทน" icon="wallet" variant="ghost" size="sm" onPress={payWithWallet} style={styles.center} />
           )}
-        </>
+        </TourTarget>
       )}
       {payment && order.payment_status !== 'paid' && payment.payment_method !== 'tpix' && (
-        <>
+        <TourTarget id="order.order-detail.pay">
           <PromptPayQR payment={payment} state={payState} onRenew={() => startPay('promptpay')} />
           {payState !== 'paid' && (
             <Button3D title="จ่ายด้วยกระเป๋าเงินแทน" icon="wallet" variant="ghost" size="sm" onPress={payWithWallet} style={styles.center} />
@@ -690,9 +701,10 @@ export default function OrderDetailScreen() {
           {payState !== 'paid' && tpixAvailable && (
             <Button3D title="จ่ายด้วยเหรียญ TPIX แทน" icon="coins" variant="ghost" size="sm" onPress={startTpix} style={styles.center} />
           )}
-        </>
+        </TourTarget>
       )}
       {!payment && order.can_pay && (
+        <TourTarget id="order.order-detail.pay">
         <Card3D padding={spacing.lg} radius={20} style={styles.block}>
           <View style={styles.rowBetween}>
             <IconTile icon="hourglass" tone="warning" />
@@ -720,6 +732,7 @@ export default function OrderDetailScreen() {
             />
           )}
         </Card3D>
+        </TourTarget>
       )}
       {codWaiting && (
         <NoticeBanner tone="info" icon="money" text="รอยืนยันยอดเก็บปลายทางจากไรเดอร์" style={styles.block} />
@@ -727,6 +740,7 @@ export default function OrderDetailScreen() {
 
       {/* ---------- รับที่ร้าน: จุดรับของ + สถานะ + QR/รหัส 6 หลักให้ร้านสแกน ---------- */}
       {isPickup && (
+        <TourTarget id="order.order-detail.pickup">
         <PickupOrderCard
           pickup={
             pickup ?? {
@@ -742,16 +756,28 @@ export default function OrderDetailScreen() {
           storeName={order.store?.name}
           style={styles.block}
         />
+        </TourTarget>
       )}
 
       {/* ---------- รับของ: สแกน QR ใส่กันกับไรเดอร์ / ให้หัวใจหลังจบงาน ---------- */}
       {isRider && !!rider?.job_id && (
+        <TourTarget id="order.order-detail.handover">
         <HandoverEntryCard
           source="shop"
           orderId={order.id}
           orderNumber={order.order_number}
           riderJobStatus={rider.status}
           orderCompleted={order.status === 'completed'}
+          style={styles.block}
+        />
+        </TourTarget>
+      )}
+
+      {/* ---------- 💛 ไรเดอร์คนโปรด: ล็อกที่เลือกไว้ตอนสั่ง + ปุ่มคนโปรดหลังส่งถึง (2026-12-20) ---------- */}
+      {isRider && (
+        <BuyerRiderLockCard
+          lock={normalizeCustomerLock(order.customer_rider_lock)}
+          delivered={normalizeDeliveredFavorite(order.favorite_rider)}
           style={styles.block}
         />
       )}
@@ -761,6 +787,7 @@ export default function OrderDetailScreen() {
 
       {/* ---------- ไรเดอร์ ---------- */}
       {isRider && rider && (
+        <TourTarget id="order.order-detail.rider">
         <Card3D padding={spacing.lg} radius={20} style={styles.block}>
           <View style={styles.rowBetween}>
             <IconTile icon="moped" weight="fill" />
@@ -828,6 +855,7 @@ export default function OrderDetailScreen() {
             <MetaItem icon="arrows-clockwise" text="อัปเดตสถานะอัตโนมัติทุก 15 วินาที" color={colors.textFaint} style={styles.gapTopSm} />
           )}
         </Card3D>
+        </TourTarget>
       )}
 
       {/* ---------- ให้ทิป / ส่งสติ๊กเกอร์ (server บอกว่าให้ใครได้ — ไม่มีสิทธิ์ = การ์ดไม่แสดง) ---------- */}
@@ -840,6 +868,7 @@ export default function OrderDetailScreen() {
 
       {/* ---------- พัสดุ ---------- */}
       {!isRider && !isPickup && (!!order.tracking_number || history.length > 0) && (
+        <TourTarget id="order.order-detail.parcel">
         <Card3D padding={spacing.lg} radius={20} style={styles.block}>
           <View style={styles.rowBetween}>
             <IconTile icon="package" weight="fill" />
@@ -857,14 +886,16 @@ export default function OrderDetailScreen() {
             </View>
           )}
           {!!order.tracking_url && (
-            <Button3D
-              title="ติดตามพัสดุ"
-              icon="magnifying-glass"
-              size="sm"
-              variant="secondary"
-              onPress={() => openHttpsLink(order.tracking_url, 'ติดตามพัสดุ')}
-              style={styles.gapTop}
-            />
+            <TourTarget id="order.order-detail.track-link">
+              <Button3D
+                title="ติดตามพัสดุ"
+                icon="magnifying-glass"
+                size="sm"
+                variant="secondary"
+                onPress={() => openHttpsLink(order.tracking_url, 'ติดตามพัสดุ')}
+                style={styles.gapTop}
+              />
+            </TourTarget>
           )}
           {history.length > 0 && (
             <View style={styles.gapTop}>
@@ -883,15 +914,19 @@ export default function OrderDetailScreen() {
             </View>
           )}
         </Card3D>
+        </TourTarget>
       )}
 
       {/* ---------- ไทม์ไลน์ ---------- */}
-      <SectionHeader title="สถานะคำสั่งซื้อ" icon="clock" style={styles.section} />
-      <Card3D padding={spacing.lg} radius={20} style={styles.block}>
-        <StatusTimeline steps={timeline} />
-      </Card3D>
+      <TourTarget id="order.order-detail.timeline">
+        <SectionHeader title="สถานะคำสั่งซื้อ" icon="clock" style={styles.section} />
+        <Card3D padding={spacing.lg} radius={20} style={styles.block}>
+          <StatusTimeline steps={timeline} />
+        </Card3D>
+      </TourTarget>
 
       {/* ---------- สินค้า ---------- */}
+      <TourTarget id="order.order-detail.items">
       <SectionHeader title="สินค้า" icon="shopping-bag-open" style={styles.section} />
       <Card3D padding={0} radius={20} style={styles.block}>
         {order.items.map((item, i) => (
@@ -918,10 +953,11 @@ export default function OrderDetailScreen() {
           </View>
         ))}
       </Card3D>
+      </TourTarget>
 
       {/* ---------- ที่อยู่ ---------- */}
       {order.shipping && !isPickup && (
-        <>
+        <TourTarget id="order.order-detail.address">
           <SectionHeader title="ที่อยู่จัดส่ง" icon="map-pin" style={styles.section} />
           <Card3D padding={spacing.lg} radius={20} style={styles.block}>
             <View style={styles.addressRow}>
@@ -945,10 +981,11 @@ export default function OrderDetailScreen() {
               </View>
             )}
           </Card3D>
-        </>
+        </TourTarget>
       )}
 
       {/* ---------- ยอดเงิน ---------- */}
+      <TourTarget id="order.order-detail.summary">
       <Card3D variant="inset" padding={spacing.lg} radius={20} style={styles.block}>
         <View style={styles.rowBetween}>
           <Text style={[typography.body, { color: colors.text }]}>ค่าสินค้า</Text>
@@ -980,11 +1017,16 @@ export default function OrderDetailScreen() {
           <PriceText amount={order.total_amount} decimals={2} size="lg" tone="gold" />
         </View>
       </Card3D>
+      </TourTarget>
 
       {/* ---------- ปุ่มดำเนินการ ---------- */}
       {order.can_confirm_received && (
-        <Button3D title="ได้รับสินค้าแล้ว" icon="check-circle" variant="primary" size="lg" fullWidth onPress={confirmReceived} style={styles.gapTop} />
+        <TourTarget id="order.order-detail.confirm">
+          <Button3D title="ได้รับสินค้าแล้ว" icon="check-circle" variant="primary" size="lg" fullWidth onPress={confirmReceived} style={styles.gapTop} />
+        </TourTarget>
       )}
+      {(cancelView.late || cancelView.show) && (
+      <TourTarget id="order.order-detail.cancel">
       {cancelView.late ? (
         // ออเดอร์ล่าช้า (ร้านเตรียมของนาน / หาไรเดอร์ไม่ได้) → บอกเหตุผล + ปุ่มยกเลิกเด่นขึ้น
         <NoticeBanner
@@ -1009,14 +1051,18 @@ export default function OrderDetailScreen() {
           <Button3D title="ยกเลิกคำสั่งซื้อ" variant="ghost" size="md" fullWidth onPress={openCancel} style={styles.gapTop} />
         )
       )}
-      <Button3D
-        title="ต้องการความช่วยเหลือ"
-        icon="headset"
-        variant="ghost"
-        size="sm"
-        onPress={() => router.push('/support' as never)}
-        style={[styles.center, styles.gapTop]}
-      />
+      </TourTarget>
+      )}
+      <TourTarget id="order.order-detail.help">
+        <Button3D
+          title="ต้องการความช่วยเหลือ"
+          icon="headset"
+          variant="ghost"
+          size="sm"
+          onPress={() => router.push('/support' as never)}
+          style={[styles.center, styles.gapTop]}
+        />
+      </TourTarget>
 
       {/* ---------- ยกเลิก ---------- */}
       <FormSheet

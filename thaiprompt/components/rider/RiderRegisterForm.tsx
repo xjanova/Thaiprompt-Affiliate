@@ -23,6 +23,7 @@ import {
   type RiderVehicleType,
 } from '@/services/api/riderApi';
 import { guardKycRequired } from '@/services/ekyc/kycGate';
+import { TourTarget } from '@/components/eve/tour/EveTour';
 import {
   VEHICLES,
   ageFromIsoDate,
@@ -301,63 +302,73 @@ export const RiderRegisterForm: React.FC<RiderRegisterFormProps> = ({
       </View>
 
       <FormSection icon="user" title="ข้อมูลส่วนตัว" />
-      <Field
-        label="ชื่อ-นามสกุล"
-        required
-        value={form.full_name}
-        onChangeText={(t) => set('full_name', t)}
-        placeholder="เช่น สมชาย ใจดี"
-        error={errors.full_name}
-        maxLength={120}
-      />
-      <Field
-        label="เบอร์มือถือ"
-        required
-        value={form.phone}
-        onChangeText={(t) => set('phone', t.replace(/[^\d-]/g, '').slice(0, 12))}
-        placeholder="08X-XXX-XXXX"
-        keyboardType="phone-pad"
-        error={errors.phone}
-      />
-      <Field
-        label="เลขบัตรประชาชน"
-        required
-        value={form.id_card_number}
-        onChangeText={(t) => set('id_card_number', formatThaiIdInput(t))}
-        placeholder="X-XXXX-XXXXX-XX-X"
-        keyboardType="number-pad"
-        maxLength={17}
-        error={errors.id_card_number}
-        hint={
-          isReapply && rider?.id_card_number_masked
-            ? `เลขเดิม ${rider.id_card_number_masked} — กรอกใหม่อีกครั้งเพื่อยืนยัน`
-            : 'ใช้ยืนยันตัวตนไรเดอร์เท่านั้น ไม่แสดงให้ผู้อื่นเห็น'
-        }
-      />
-      <Field
-        label="วันเกิด"
-        required
-        value={form.birth_date}
-        onChangeText={(t) => set('birth_date', formatBirthDateInput(t))}
-        placeholder="วว/ดด/ปปปป (พ.ศ.)"
-        keyboardType="number-pad"
-        maxLength={10}
-        error={errors.birth_date}
-        hint="ต้องมีอายุ 18 ปีขึ้นไป"
-      />
+      <TourTarget id="signup.rider-apply.full-name" filled={form.full_name.trim().length >= 4}>
+        <Field
+          label="ชื่อ-นามสกุล"
+          required
+          value={form.full_name}
+          onChangeText={(t) => set('full_name', t)}
+          placeholder="เช่น สมชาย ใจดี"
+          error={errors.full_name}
+          maxLength={120}
+        />
+      </TourTarget>
+      <TourTarget id="signup.rider-apply.phone" filled={isValidThaiPhone(form.phone)}>
+        <Field
+          label="เบอร์มือถือ"
+          required
+          value={form.phone}
+          onChangeText={(t) => set('phone', t.replace(/[^\d-]/g, '').slice(0, 12))}
+          placeholder="08X-XXX-XXXX"
+          keyboardType="phone-pad"
+          error={errors.phone}
+        />
+      </TourTarget>
+      <TourTarget id="signup.rider-apply.id-card" filled={isValidThaiId(form.id_card_number)}>
+        <Field
+          label="เลขบัตรประชาชน"
+          required
+          value={form.id_card_number}
+          onChangeText={(t) => set('id_card_number', formatThaiIdInput(t))}
+          placeholder="X-XXXX-XXXXX-XX-X"
+          keyboardType="number-pad"
+          maxLength={17}
+          error={errors.id_card_number}
+          hint={
+            isReapply && rider?.id_card_number_masked
+              ? `เลขเดิม ${rider.id_card_number_masked} — กรอกใหม่อีกครั้งเพื่อยืนยัน`
+              : 'ใช้ยืนยันตัวตนไรเดอร์เท่านั้น ไม่แสดงให้ผู้อื่นเห็น'
+          }
+        />
+      </TourTarget>
+      <TourTarget id="signup.rider-apply.birth-date" filled={!!parseBirthDate(form.birth_date)}>
+        <Field
+          label="วันเกิด"
+          required
+          value={form.birth_date}
+          onChangeText={(t) => set('birth_date', formatBirthDateInput(t))}
+          placeholder="วว/ดด/ปปปป (พ.ศ.)"
+          keyboardType="number-pad"
+          maxLength={10}
+          error={errors.birth_date}
+          hint="ต้องมีอายุ 18 ปีขึ้นไป"
+        />
+      </TourTarget>
       <FormSection icon="map-pin" title="ที่อยู่" />
-      <Field
-        label="ที่อยู่ปัจจุบัน"
-        required
-        value={form.address}
-        onChangeText={(t) => set('address', t)}
-        placeholder="บ้านเลขที่ ซอย ถนน ตำบล"
-        multiline
-        maxLength={500}
-        error={errors.address}
-      />
+      <TourTarget id="signup.rider-apply.address" filled={form.address.trim().length >= 10}>
+        <Field
+          label="ที่อยู่ปัจจุบัน"
+          required
+          value={form.address}
+          onChangeText={(t) => set('address', t)}
+          placeholder="บ้านเลขที่ ซอย ถนน ตำบล"
+          multiline
+          maxLength={500}
+          error={errors.address}
+        />
+      </TourTarget>
       <View style={styles.row}>
-        <View style={styles.flex}>
+        <TourTarget id="signup.rider-apply.district" style={styles.flex}>
           <Field
             label="อำเภอ/เขต"
             value={form.district}
@@ -366,8 +377,8 @@ export const RiderRegisterForm: React.FC<RiderRegisterFormProps> = ({
             maxLength={100}
             error={errors.district}
           />
-        </View>
-        <View style={styles.flex}>
+        </TourTarget>
+        <TourTarget id="signup.rider-apply.province" style={styles.flex}>
           <Field
             label="จังหวัด"
             value={form.province}
@@ -376,11 +387,11 @@ export const RiderRegisterForm: React.FC<RiderRegisterFormProps> = ({
             maxLength={100}
             error={errors.province}
           />
-        </View>
+        </TourTarget>
       </View>
 
       <FormSection icon="moped" title="การเดินทาง" />
-      <View style={styles.field}>
+      <TourTarget id="signup.rider-apply.vehicle" style={styles.field}>
         <Text style={[typography.bodySm, styles.label, { color: colors.textStrong }]}>
           ยานพาหนะ<Text style={{ color: colors.danger }}> *</Text>
         </Text>
@@ -396,22 +407,24 @@ export const RiderRegisterForm: React.FC<RiderRegisterFormProps> = ({
             />
           ))}
         </View>
-      </View>
+      </TourTarget>
 
       {vehicle.needsPlate && (
-        <Field
-          label="ทะเบียนรถ"
-          required
-          value={form.vehicle_plate}
-          onChangeText={(t) => set('vehicle_plate', t)}
-          placeholder="เช่น 1กข 1234"
-          maxLength={20}
-          error={errors.vehicle_plate}
-        />
+        <TourTarget id="signup.rider-apply.plate" filled={form.vehicle_plate.trim().length >= 2}>
+          <Field
+            label="ทะเบียนรถ"
+            required
+            value={form.vehicle_plate}
+            onChangeText={(t) => set('vehicle_plate', t)}
+            placeholder="เช่น 1กข 1234"
+            maxLength={20}
+            error={errors.vehicle_plate}
+          />
+        </TourTarget>
       )}
       {form.vehicle_type !== 'walk' && (
         <View style={styles.row}>
-          <View style={styles.flex}>
+          <TourTarget id="signup.rider-apply.brand" style={styles.flex}>
             <Field
               label="ยี่ห้อ/รุ่น"
               value={form.vehicle_brand}
@@ -420,8 +433,8 @@ export const RiderRegisterForm: React.FC<RiderRegisterFormProps> = ({
               maxLength={50}
               error={errors.vehicle_brand}
             />
-          </View>
-          <View style={styles.flex}>
+          </TourTarget>
+          <TourTarget id="signup.rider-apply.color" style={styles.flex}>
             <Field
               label="สี"
               value={form.vehicle_color}
@@ -430,66 +443,68 @@ export const RiderRegisterForm: React.FC<RiderRegisterFormProps> = ({
               maxLength={30}
               error={errors.vehicle_color}
             />
-          </View>
+          </TourTarget>
         </View>
       )}
 
       <FormSection icon="shield-check" title="การเก็บและใช้ข้อมูลส่วนบุคคล (PDPA)" />
-      <View style={[styles.privacy, { backgroundColor: colors.inset, borderColor: colors.border }]}>
-        <Pressable
-          onPress={() => setPdpaOpen((v) => !v)}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: pdpaOpen }}
-          style={styles.pdpaToggle}
-        >
-          <Text style={[typography.bodySm, styles.flex, styles.label, { color: colors.goldDeep }]}>
-            อ่านรายละเอียดว่าเราใช้ข้อมูลอะไร เพื่ออะไร
-          </Text>
-          <Icon name={pdpaOpen ? 'caret-up' : 'caret-down'} size={16} color={colors.goldDeep} />
-        </Pressable>
-        {pdpaOpen && (
-          <View style={styles.pdpaBody}>
-            {PDPA_DETAILS.map((row) => (
-              <View key={row.title} style={styles.pdpaRow}>
-                <Text style={[typography.caption, styles.label, { color: colors.textStrong }]}>{row.title}</Text>
-                <Text style={[typography.caption, { color: colors.textMuted }]}>{row.body}</Text>
-              </View>
-            ))}
-            <Text
-              style={[typography.caption, styles.link, { color: colors.goldDeep }]}
-              onPress={() => router.push('/privacy' as never)}
-              suppressHighlighting
-            >
-              อ่านนโยบายความเป็นส่วนตัวฉบับเต็ม
+      <TourTarget id="signup.rider-apply.pdpa">
+        <View style={[styles.privacy, { backgroundColor: colors.inset, borderColor: colors.border }]}>
+          <Pressable
+            onPress={() => setPdpaOpen((v) => !v)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: pdpaOpen }}
+            style={styles.pdpaToggle}
+          >
+            <Text style={[typography.bodySm, styles.flex, styles.label, { color: colors.goldDeep }]}>
+              อ่านรายละเอียดว่าเราใช้ข้อมูลอะไร เพื่ออะไร
             </Text>
-          </View>
-        )}
-      </View>
-      <Pressable
-        onPress={() => {
-          selectionHaptic();
-          setPdpaConsent((v) => !v);
-          setErrors((prev) => (prev.pdpa_consent ? { ...prev, pdpa_consent: undefined } : prev));
-        }}
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: pdpaConsent }}
-        accessibilityLabel="ยืนยันว่าข้อมูลเป็นความจริง และยินยอมให้เก็บและใช้ข้อมูลส่วนบุคคล"
-        style={styles.consentRow}
-      >
-        <View
-          style={[
-            styles.checkbox,
-            pdpaConsent
-              ? { borderColor: colors.gold, backgroundColor: colors.gold }
-              : { borderColor: errors.pdpa_consent ? colors.danger : colors.border, backgroundColor: colors.inset },
-          ]}
-        >
-          {pdpaConsent && <Icon name="check" size={15} color={colors.textOnGold} weight="bold" />}
+            <Icon name={pdpaOpen ? 'caret-up' : 'caret-down'} size={16} color={colors.goldDeep} />
+          </Pressable>
+          {pdpaOpen && (
+            <View style={styles.pdpaBody}>
+              {PDPA_DETAILS.map((row) => (
+                <View key={row.title} style={styles.pdpaRow}>
+                  <Text style={[typography.caption, styles.label, { color: colors.textStrong }]}>{row.title}</Text>
+                  <Text style={[typography.caption, { color: colors.textMuted }]}>{row.body}</Text>
+                </View>
+              ))}
+              <Text
+                style={[typography.caption, styles.link, { color: colors.goldDeep }]}
+                onPress={() => router.push('/privacy' as never)}
+                suppressHighlighting
+              >
+                อ่านนโยบายความเป็นส่วนตัวฉบับเต็ม
+              </Text>
+            </View>
+          )}
         </View>
-        <Text style={[typography.bodySm, styles.flex, { color: colors.text }]}>
-          ฉันยืนยันว่าข้อมูลเป็นความจริง และยินยอมให้เก็บและใช้ข้อมูลส่วนบุคคลตามรายละเอียดข้างต้น
-        </Text>
-      </Pressable>
+        <Pressable
+          onPress={() => {
+            selectionHaptic();
+            setPdpaConsent((v) => !v);
+            setErrors((prev) => (prev.pdpa_consent ? { ...prev, pdpa_consent: undefined } : prev));
+          }}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: pdpaConsent }}
+          accessibilityLabel="ยืนยันว่าข้อมูลเป็นความจริง และยินยอมให้เก็บและใช้ข้อมูลส่วนบุคคล"
+          style={styles.consentRow}
+        >
+          <View
+            style={[
+              styles.checkbox,
+              pdpaConsent
+                ? { borderColor: colors.gold, backgroundColor: colors.gold }
+                : { borderColor: errors.pdpa_consent ? colors.danger : colors.border, backgroundColor: colors.inset },
+            ]}
+          >
+            {pdpaConsent && <Icon name="check" size={15} color={colors.textOnGold} weight="bold" />}
+          </View>
+          <Text style={[typography.bodySm, styles.flex, { color: colors.text }]}>
+            ฉันยืนยันว่าข้อมูลเป็นความจริง และยินยอมให้เก็บและใช้ข้อมูลส่วนบุคคลตามรายละเอียดข้างต้น
+          </Text>
+        </Pressable>
+      </TourTarget>
       {!!errors.pdpa_consent && (
         <View style={styles.messageRow}>
           <Icon name="warning-circle" size={14} color={colors.danger} weight="fill" />
@@ -497,15 +512,17 @@ export const RiderRegisterForm: React.FC<RiderRegisterFormProps> = ({
         </View>
       )}
 
-      <Button3D
-        title={isReapply ? 'ส่งใบสมัครอีกครั้ง' : 'ส่งใบสมัคร'}
-        icon="paper-plane-tilt"
-        size="lg"
-        fullWidth
-        onPress={submit}
-        loadingText="กำลังส่ง..."
-        style={styles.submit}
-      />
+      <TourTarget id="signup.rider-apply.submit">
+        <Button3D
+          title={isReapply ? 'ส่งใบสมัครอีกครั้ง' : 'ส่งใบสมัคร'}
+          icon="paper-plane-tilt"
+          size="lg"
+          fullWidth
+          onPress={submit}
+          loadingText="กำลังส่ง..."
+          style={styles.submit}
+        />
+      </TourTarget>
       {!!onCancel && <Button3D title="ยกเลิก" variant="ghost" size="sm" onPress={onCancel} style={styles.cancel} />}
     </Card3D>
   );

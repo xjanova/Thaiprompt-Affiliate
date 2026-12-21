@@ -15,6 +15,7 @@ import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { Text } from '@/components/ui/Text';
+import { TourTarget } from '@/components/eve/tour/EveTour';
 import { Button3D, Card3D, Chip, EmptyState, Icon, PriceText, Screen, resultHaptic } from '@/components/ui';
 import { Field, RadioMark, ThumbImage } from '@/components/shop';
 import { ErrorNote, FormCard, FormSkeleton, SellerGateNotice, ToggleRow, isGateFailure } from '@/components/seller';
@@ -352,6 +353,7 @@ export default function SellerLiveFormScreen() {
     <Screen title={screenTitle} subtitle={isEdit ? session?.title : 'ไลฟ์สดขายของ'}>
       {/* รายละเอียด */}
       <FormCard icon="note-pencil" title="รายละเอียดไลฟ์">
+        <TourTarget id="shop.live-form-app.title" filled={!!title.trim()}>
         <Field
           label="ชื่อไลฟ์"
           required
@@ -365,6 +367,8 @@ export default function SellerLiveFormScreen() {
           error={errors.title}
           hint={`${title.length}/${LIVE_TITLE_MAX}`}
         />
+        </TourTarget>
+        <TourTarget id="shop.live-form-app.desc">
         <Field
           label="รายละเอียด"
           value={description}
@@ -378,9 +382,11 @@ export default function SellerLiveFormScreen() {
           error={errors.description}
           hint={`${description.length.toLocaleString('th-TH')}/${LIVE_DESCRIPTION_MAX.toLocaleString('th-TH')}`}
         />
+        </TourTarget>
       </FormCard>
 
       {/* วันเวลา */}
+      <TourTarget id="shop.live-form-app.time">
       <FormCard icon="calendar" title="วันเวลาที่จะไลฟ์" subtitle={'ตั้งเวลาไว้ ลูกค้าจะเห็นในหน้า "ไลฟ์ที่กำลังจะมา"'}>
         {timeLocked ? (
           <Text style={[typography.bodySm, styles.gapMd, { color: colors.textMuted }]}>กำลังไลฟ์อยู่ เปลี่ยนเวลาไม่ได้</Text>
@@ -429,9 +435,11 @@ export default function SellerLiveFormScreen() {
           </>
         )}
       </FormCard>
+      </TourTarget>
 
       {/* วิธีส่งภาพ */}
       <FormCard icon="broadcast" title="วิธีส่งภาพ" subtitle={modeLocked ? 'เตรียมช่องส่งภาพแล้ว เปลี่ยนวิธีส่งภาพไม่ได้' : undefined}>
+        <TourTarget id="shop.live-form-app.mode">
         {INGEST_MODE_OPTIONS.map((opt) => {
           const selected = mode === opt.key;
           const disabled = modeLocked && !selected;
@@ -463,6 +471,8 @@ export default function SellerLiveFormScreen() {
             </Pressable>
           );
         })}
+        </TourTarget>
+        <TourTarget id="shop.live-form-app.comments">
         <ToggleRow
           icon="chat-circle-dots"
           title="เปิดให้คนดูคอมเมนต์"
@@ -470,10 +480,12 @@ export default function SellerLiveFormScreen() {
           value={commentsOn}
           onValueChange={setCommentsOn}
         />
+        </TourTarget>
       </FormCard>
 
       {/* สินค้า (ตอนสร้าง) */}
       {!isEdit ? (
+        <TourTarget id="shop.live-form-app.products">
         <FormCard
           icon="shopping-bag"
           title={`สินค้าในไลฟ์ (${products.length}/${LIVE_MAX_PRODUCTS})`}
@@ -549,7 +561,9 @@ export default function SellerLiveFormScreen() {
             </Text>
           )}
         </FormCard>
+        </TourTarget>
       ) : (
+        <TourTarget id="shop.live-form-app.products">
         <Card3D padding={spacing.md} radius={radii.lg} style={styles.noteCard}>
           <View style={styles.modeTitleRow}>
             <Icon name="info" size={16} color={colors.textMuted} />
@@ -558,10 +572,12 @@ export default function SellerLiveFormScreen() {
             </Text>
           </View>
         </Card3D>
+        </TourTarget>
       )}
 
       {!!formError && <ErrorNote text={formError} style={styles.formError} />}
 
+      <TourTarget id="shop.live-form-app.submit">
       <Button3D
         title={isEdit ? 'บันทึกการแก้ไข' : 'สร้างไลฟ์'}
         icon={isEdit ? 'check' : 'broadcast'}
@@ -573,6 +589,7 @@ export default function SellerLiveFormScreen() {
         onPress={submit}
         style={styles.submit}
       />
+      </TourTarget>
       {!isEdit && (
         <Text style={[typography.caption, styles.submitNote, { color: colors.textFaint }]}>
           สร้างแล้วยังไม่ออกอากาศ — ลูกค้าจะเห็นไลฟ์เมื่อคุณกด &quot;เริ่มไลฟ์&quot; ที่หน้าควบคุม

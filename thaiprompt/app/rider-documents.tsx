@@ -26,6 +26,7 @@ import {
 import { pickFromGallery, takePhoto } from '@/components/rider/photo';
 import { NavyCard, ProgressRing, useRiderTones } from '@/components/rider/RiderVisuals';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
+import { TourTarget } from '@/components/eve/tour/EveTour';
 
 type UploadState = { status: 'idle' | 'uploading' | 'error'; localUri?: string; error?: string };
 
@@ -182,32 +183,34 @@ export default function RiderDocumentsScreen() {
       refreshing={refreshing}
     >
       {/* ---------- สรุปความคืบหน้า ---------- */}
-      <NavyCard goldBorder style={styles.block}>
-        <View style={styles.row}>
-          <ProgressRing
-            progress={progress}
-            size={76}
-            stroke={7}
-            color={data.complete ? colors.success : colors.gold}
-            track={colors.headerGlassBorder}
-          >
-            <Text style={[typography.h3, { color: colors.onHeader }]}>
-              {requiredDone}/{requiredDocs.length}
-            </Text>
-            <Text style={[typography.micro, { color: colors.onHeaderMuted }]}>จำเป็น</Text>
-          </ProgressRing>
-          <View style={styles.flex}>
-            <View style={styles.summaryTitle}>
-              <Icon name={summary.icon} size={18} color={data.complete ? colors.success : colors.goldLight} weight="fill" />
-              <Text style={[typography.h3, styles.flex, { color: colors.onHeader }]}>{summary.title}</Text>
+      <TourTarget id="rider.app.docs.summary">
+        <NavyCard goldBorder style={styles.block}>
+          <View style={styles.row}>
+            <ProgressRing
+              progress={progress}
+              size={76}
+              stroke={7}
+              color={data.complete ? colors.success : colors.gold}
+              track={colors.headerGlassBorder}
+            >
+              <Text style={[typography.h3, { color: colors.onHeader }]}>
+                {requiredDone}/{requiredDocs.length}
+              </Text>
+              <Text style={[typography.micro, { color: colors.onHeaderMuted }]}>จำเป็น</Text>
+            </ProgressRing>
+            <View style={styles.flex}>
+              <View style={styles.summaryTitle}>
+                <Icon name={summary.icon} size={18} color={data.complete ? colors.success : colors.goldLight} weight="fill" />
+                <Text style={[typography.h3, styles.flex, { color: colors.onHeader }]}>{summary.title}</Text>
+              </View>
+              <Text style={[typography.bodySm, { color: colors.onHeaderMuted }]}>{summary.text}</Text>
             </View>
-            <Text style={[typography.bodySm, { color: colors.onHeaderMuted }]}>{summary.text}</Text>
           </View>
-        </View>
-      </NavyCard>
+        </NavyCard>
+      </TourTarget>
 
       {/* ---------- เช็กลิสต์เอกสาร ---------- */}
-      {docs.map((doc) => {
+      {docs.map((doc, index) => {
         const info = DOC_INFO[doc.type] || { icon: 'file-text' as IconName, label: doc.label, hint: '' };
         const state = uploads[doc.type];
         const uploading = state?.status === 'uploading';
@@ -235,7 +238,7 @@ export default function RiderDocumentsScreen() {
                 ? { icon: 'warning', color: colors.warning }
                 : null;
 
-        return (
+        const card = (
           <Card3D key={doc.type} style={styles.block} padding={spacing.md + 2} radius={radii.lg + 1}>
             <View style={styles.row}>
               <View>
@@ -301,6 +304,14 @@ export default function RiderDocumentsScreen() {
               />
             </View>
           </Card3D>
+        );
+        // น้อง Eve สอนจากการ์ดเอกสารใบแรก
+        return index === 0 ? (
+          <TourTarget key={doc.type} id="rider.app.docs.card">
+            {card}
+          </TourTarget>
+        ) : (
+          card
         );
       })}
 

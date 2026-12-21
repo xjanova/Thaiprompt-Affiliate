@@ -12,7 +12,7 @@
     ];
 @endphp
 
-<div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px;">
+<div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px;" data-tour="shop.rating.summary">
     <div class="tp-card" style="display:flex; align-items:center; gap:18px; background:linear-gradient(140deg, color-mix(in srgb, var(--accent1) 22%, var(--card-bg)), var(--card-bg) 70%);">
         <div style="text-align:center; flex:none;">
             <div class="tp-num" style="font-size:48px; font-weight:800; line-height:1; color:var(--deep1);">{{ number_format($avg, 1) }}</div>

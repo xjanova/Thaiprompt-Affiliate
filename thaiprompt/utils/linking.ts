@@ -85,6 +85,8 @@ export const INTERNAL_ROUTE_PREFIXES = [
   '/addresses',
   '/orders',
   '/order',
+  // 💬📞 แชท + โทรในระบบระหว่างออเดอร์ (/order-chat/{shop|fresh-market}/{id})
+  '/order-chat',
   '/wallet',
   '/wallet-topup',
   '/wallet-withdraw',
@@ -102,6 +104,7 @@ export const INTERNAL_ROUTE_PREFIXES = [
   '/rider-documents',
   '/rider-earnings',
   '/riders',
+  '/gift-wardrobe',
   '/handover',
   '/profile-photo',
   '/ekyc',

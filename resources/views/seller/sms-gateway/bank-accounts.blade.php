@@ -16,7 +16,7 @@
     @include('seller.sms-gateway.partials.flash')
 
     {{-- ฟอร์มเพิ่มบัญชี --}}
-    <div class="tp-card" style="padding:20px 22px;" x-data="{ showForm: false }">
+    <div class="tp-card" style="padding:20px 22px;" x-data="{ showForm: false }" data-tour="shop.sms-bank.add">
         <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
             <h3 class="tp-section-h" style="margin:0;">เพิ่มบัญชีธนาคาร</h3>
             <button type="button" @click="showForm = !showForm" class="tp-btn" :class="showForm ? '' : 'tp-btn-primary'" style="padding:9px 16px; font-size:13px; font-weight:700;">
@@ -74,7 +74,7 @@
     </div>
 
     {{-- รายการบัญชี --}}
-    <div class="tp-card" style="padding:0; overflow:hidden;">
+    <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="shop.sms-bank.list">
         <div style="padding:16px 20px; border-bottom:1px solid color-mix(in srgb, var(--ink2) 13%, transparent);">
             <h3 class="tp-section-h" style="margin:0;">บัญชีธนาคารของร้าน ({{ $accounts->count() }})</h3>
         </div>
@@ -112,7 +112,7 @@
     </div>
 
     {{-- คำเตือน --}}
-    <div class="tp-card" style="padding:14px 18px; background:color-mix(in srgb, #e0a52e 11%, transparent); border:1px solid color-mix(in srgb, #e0a52e 32%, transparent);">
+    <div class="tp-card" data-tour="shop.sms-bank.warn" style="padding:14px 18px; background:color-mix(in srgb, #e0a52e 11%, transparent); border:1px solid color-mix(in srgb, #e0a52e 32%, transparent);">
         <p style="font-size:13.5px; color:var(--ink); margin:0;">
             <strong>สำคัญ:</strong> ตรวจสอบให้แน่ใจว่าบัญชีธนาคารที่เพิ่มถูกต้อง เพราะลูกค้าจะโอนเงินเข้าบัญชีเหล่านี้โดยตรง
         </p>

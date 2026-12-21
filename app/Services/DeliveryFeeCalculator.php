@@ -57,10 +57,13 @@ class DeliveryFeeCalculator
     public const DEFAULTS = [
         'rider.dispatch_mode' => 'broadcast',
         'rider.require_deposit' => false,
-        'rider.base_fee' => 30.0,
+        // (2026-12-20 เจ้าของ: ค่าส่งขั้นต่ำของระบบ ฿10) — 1 กม.แรก ฿10 แล้วกิโลละ ฿10
+        //   1 กม. = 10 · 2 กม. = 20 · 3 กม. = 30 · 5 กม. = 50 · 10 กม. = 100 · 15 กม. = 150
+        //   (เดิม 30 บาทรวม 2 กม.แรก + 10/กม. → ระยะสั้นแพงเกิน · ระยะไกลเท่าเดิมลบ 10 บาท)
+        'rider.base_fee' => 10.0,
         'rider.per_km_fee' => 10.0,
-        'rider.free_km' => 2.0,
-        'rider.min_fee' => 30.0,
+        'rider.free_km' => 1.0,
+        'rider.min_fee' => 10.0,
         'rider.max_distance_km' => 15.0,
         'rider.road_factor' => 1.3,
         'rider.rider_share_percent' => 80.0,
@@ -129,6 +132,12 @@ class DeliveryFeeCalculator
         // รับงานบิลรวมได้ไม่เกิน N เท่าของเงินประกันที่วางแล้ว (0 = ไม่จำกัด) · บิลต่ำกว่า free_order_limit รับได้ทุกคน
         'rider.deposit_order_multiplier' => 2.0,
         'rider.deposit_free_order_limit' => 200.0,
+        // ===== น้ำหนักของ (2026-12-20) =====
+        // ของหนักเกิน weight_free_kg → ร้านต้องเพิ่มค่าของหนักให้ไรเดอร์ กิโลละ weight_fee_per_kg (นับเศษเป็นกิโลเต็ม)
+        // เกิน weight_max_kg = เกินที่มอเตอร์ไซค์รับได้ → เตือนร้านแรง ๆ (ไม่บล็อก)
+        'rider.weight_free_kg' => 1.0,
+        'rider.weight_fee_per_kg' => 5.0,
+        'rider.weight_max_kg' => 20.0,
     ];
 
     /**
@@ -538,6 +547,75 @@ class DeliveryFeeCalculator
             'large' => round(max(0.0, $this->floatSetting('rider.size_bonus_hint_large')), 2),
             default => 0.0,
         };
+    }
+
+    /**
+     * กติกาน้ำหนักของ (2026-12-20) — ค่าของหนักที่ร้านต้องจ่ายเพิ่มให้ไรเดอร์
+     *
+     * เจ้าของ: "ถ้าของหนัก ร้านต้องเพิ่มค่าไรเดอร์ และระบบต้องเตือน เช่นเกิน 1 กก. คิดกิโลละ..."
+     *   extra_kg       = น้ำหนักส่วนที่เกิน weight_free_kg ปัดขึ้นเป็นกิโลเต็ม (1.2 กก. → 1 กิโล)
+     *   surcharge      = extra_kg × weight_fee_per_kg
+     *   required_bonus = โบนัสไรเดอร์ขั้นต่ำที่ร้านต้องตั้ง = max(surcharge, ฿10) เมื่อมีค่าของหนัก
+     *                    (โบนัสที่ร้านตั้งเริ่มที่ ShippingService::MIN_CHARGE_FEE อยู่แล้ว)
+     *   is_overweight  = เกิน weight_max_kg (เกินที่มอเตอร์ไซค์รับได้) → เตือนแรง ไม่บล็อก
+     *
+     * @param  float|null  $weightKg  น้ำหนักรวม (กก.) · null/0 = ไม่ทราบหรือเบา
+     * @return array{weight_kg: ?float, free_kg: float, per_kg: float, max_kg: float, extra_kg: int, surcharge: float, required_bonus: float, is_heavy: bool, is_overweight: bool}
+     */
+    public function weightRule(?float $weightKg): array
+    {
+        $freeKg = round(max(0.0, $this->floatSetting('rider.weight_free_kg')), 2);
+        $perKg = round(max(0.0, $this->floatSetting('rider.weight_fee_per_kg')), 2);
+        $maxKg = round(max(0.0, $this->floatSetting('rider.weight_max_kg')), 2);
+        $weight = $weightKg !== null && $weightKg > 0 ? round($weightKg, 2) : null;
+
+        // ปัดเศษ 3 ตำแหน่งก่อน ceil กันเศษทศนิยมลอย (2.0000001 → 2 ไม่ใช่ 3)
+        $extraKg = $weight !== null ? (int) ceil(round(max(0.0, $weight - $freeKg), 3)) : 0;
+        $surcharge = round($extraKg * $perKg, 2);
+
+        return [
+            'weight_kg' => $weight,
+            'free_kg' => $freeKg,
+            'per_kg' => $perKg,
+            'max_kg' => $maxKg,
+            'extra_kg' => $extraKg,
+            'surcharge' => $surcharge,
+            // ปัดขึ้นเป็นบาทเต็ม — โบนัสตั้งทีละบาท (ค่ากิโลละ ฿2.5 × 5 = 12.5 → ต้องตั้ง ฿13)
+            'required_bonus' => $surcharge > 0 ? (float) ceil(round(max($surcharge, (float) ShippingService::MIN_CHARGE_FEE), 2)) : 0.0,
+            'is_heavy' => $extraKg > 0,
+            'is_overweight' => $weight !== null && $maxKg > 0 && $weight > $maxKg,
+        ];
+    }
+
+    /**
+     * ข้อความเตือนร้านเรื่องน้ำหนัก (null = ไม่ต้องเตือน)
+     *
+     * @param  array<string, mixed>  $rule  ผลจาก weightRule()
+     */
+    public static function weightWarning(array $rule): ?string
+    {
+        if (empty($rule['is_heavy']) && empty($rule['is_overweight'])) {
+            return null;
+        }
+
+        $kg = rtrim(rtrim(number_format((float) $rule['weight_kg'], 2), '0'), '.');
+        $need = number_format((float) $rule['required_bonus'], 0);
+
+        if (! empty($rule['is_overweight'])) {
+            $max = rtrim(rtrim(number_format((float) $rule['max_kg'], 2), '0'), '.');
+            $fee = (float) $rule['required_bonus'] > 0 ? " · ต้องเพิ่มค่าของหนักให้ไรเดอร์อย่างน้อย ฿{$need}" : '';
+
+            return "⚠️ ของหนัก {$kg} กก. เกินที่ไรเดอร์มอเตอร์ไซค์รับได้ ({$max} กก.) — ควรแยกส่งหลายรอบ ไรเดอร์อาจไม่รับงาน{$fee}";
+        }
+
+        if ((float) $rule['required_bonus'] <= 0) {
+            return null; // แอดมินตั้งค่าของหนักเป็น 0 = ไม่เก็บเพิ่ม ไม่ต้องเตือน
+        }
+
+        $free = rtrim(rtrim(number_format((float) $rule['free_kg'], 2), '0'), '.');
+        $per = number_format((float) $rule['per_kg'], 0);
+
+        return "ของหนัก {$kg} กก. (เกิน {$free} กก.) — ต้องเพิ่มค่าของหนักให้ไรเดอร์อย่างน้อย ฿{$need} (กิโลละ ฿{$per})";
     }
 
     /**

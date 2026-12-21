@@ -276,6 +276,8 @@ class CheckoutController extends Controller
             'idempotency_key' => ['nullable', 'string', 'max:100'],
             // ยอดที่ผู้ซื้อเห็นบนหน้าชำระเงิน (ฟอร์มผูกกับใบเสนอราคาล่าสุด) — ว่าง = ไม่ตรวจ
             'expected_total' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+            // 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์คนโปรด (ตรวจสิทธิ์ + ว่างตอนนี้ที่ ShopCheckoutService)
+            'preferred_rider_id' => ['nullable', 'integer', 'min:1'],
         ]);
 
         $user = $request->user();
@@ -293,6 +295,7 @@ class CheckoutController extends Controller
                     'source' => 'web',
                     // 🔴 ราคาเปลี่ยนตั้งแต่ผู้ซื้อเปิดหน้านี้ (เช่น ราคาไลฟ์หมดโควตา/ไลฟ์จบ) → PRICE_CHANGED เด้งกลับให้เห็นยอดใหม่ก่อน
                     'expected_total' => $validated['expected_total'] ?? null,
+                    'preferred_rider_id' => $validated['preferred_rider_id'] ?? null,
                 ],
                 $validated['idempotency_key'] ?? null,
                 fn () => $webCart->lockedSource($user)

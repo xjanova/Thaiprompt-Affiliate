@@ -3,10 +3,14 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\BankPayoutSetting;
+use App\Models\WithdrawalPayout;
 use App\Models\WithdrawalRequest;
+use App\Services\Payout\WithdrawalPayoutService;
 use App\Services\WithdrawalService;
 use Exception;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 class WithdrawalController extends Controller
 {
@@ -60,7 +64,12 @@ class WithdrawalController extends Controller
         $withdrawal = WithdrawalRequest::with(['user', 'wallet', 'paymentMethod', 'approvedBy', 'rejectedBy'])
             ->findOrFail($id);
 
-        return view('admin.withdrawals.show', compact('withdrawal'));
+        // 🏦 (2026-12-21) การโอนผ่าน SCB API ของคำขอนี้ (ล่าสุดก่อน)
+        $bankPayouts = WithdrawalPayout::where('withdrawal_request_id', $withdrawal->id)->latest('id')->get();
+        $bankPayoutSettings = BankPayoutSetting::current();
+        $bankPayoutStuckMinutes = WithdrawalPayoutService::STUCK_MINUTES;
+
+        return view('admin.withdrawals.show', compact('withdrawal', 'bankPayouts', 'bankPayoutSettings', 'bankPayoutStuckMinutes'));
     }
 
     /**
@@ -136,6 +145,83 @@ class WithdrawalController extends Controller
 
             return redirect()->route('admin.withdrawals.show', $id)
                 ->with('success', 'ดำเนินการโอนเงินเรียบร้อยแล้ว');
+        } catch (Exception $e) {
+            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+        }
+    }
+
+    /**
+     * 🏦 (2026-12-21) สั่งโอนคำขอที่อนุมัติแล้วผ่าน SCB API (ปุ่มในหน้าคำขอ — ใช้เมื่อปิดโอนอัตโนมัติ / เกินเพดาน / รอบก่อนล้ม)
+     */
+    public function bankPayout(Request $request, $id, WithdrawalPayoutService $payouts)
+    {
+        if (! auth()->user()->hasPermission('approve_withdrawals')) {
+            return redirect()->back()->with('error', 'คุณไม่มีสิทธิ์ดำเนินการนี้');
+        }
+
+        $lock = Cache::lock('admin-bank-payout:'.(int) $id, 30);
+        if (! $lock->get()) {
+            return redirect()->back()->with('error', 'กำลังสั่งโอนรายการนี้อยู่ กรุณารอสักครู่');
+        }
+
+        try {
+            $withdrawal = WithdrawalRequest::findOrFail($id);
+            $payout = $payouts->start($withdrawal, 'manual', auth()->user());
+
+            $flash = match (true) {
+                $payout->isCompleted() => ['success', 'โอนผ่าน SCB สำเร็จ · เลขอ้างอิง '.$payout->partner_transaction_id],
+                $payout->isFailed() => ['error', 'โอนผ่าน SCB ไม่สำเร็จ: '.$payout->error_message],
+                default => ['success', 'ส่งคำสั่งโอนแล้ว กำลังรอผลจากธนาคาร (ระบบจะเช็กสถานะให้ทุก 5 นาที)'],
+            };
+
+            return redirect()->route('admin.withdrawals.show', $id)->with($flash[0], $flash[1]);
+        } catch (Exception $e) {
+            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * 🏦 ถามสถานะการโอนกับ SCB ตอนนี้เลย (ไม่ต้องรอรอบ 5 นาที)
+     */
+    public function bankPayoutReconcile($id, $payoutId, WithdrawalPayoutService $payouts)
+    {
+        if (! auth()->user()->hasPermission('approve_withdrawals')) {
+            return redirect()->back()->with('error', 'คุณไม่มีสิทธิ์ดำเนินการนี้');
+        }
+
+        $payout = WithdrawalPayout::where('withdrawal_request_id', $id)->findOrFail($payoutId);
+        $payout = $payouts->reconcile($payout);
+
+        return redirect()->route('admin.withdrawals.show', $id)->with(
+            $payout->isFailed() ? 'error' : 'success',
+            'สถานะล่าสุด: '.$payout->status_label.($payout->error_message ? ' — '.$payout->error_message : '')
+        );
+    }
+
+    /**
+     * 🏦 ปิดผลการโอนเอง — เมื่อธนาคารไม่ตอบสถานะเกิน 60 นาที (แอดมินตรวจรายการเดินบัญชีบริษัทก่อน)
+     */
+    public function bankPayoutResolve(Request $request, $id, $payoutId, WithdrawalPayoutService $payouts)
+    {
+        if (! auth()->user()->hasPermission('approve_withdrawals')) {
+            return redirect()->back()->with('error', 'คุณไม่มีสิทธิ์ดำเนินการนี้');
+        }
+
+        $validated = $request->validate([
+            'outcome' => 'required|in:completed,failed',
+            'note' => 'required|string|min:5|max:300',
+        ], [
+            'note.required' => 'กรุณาระบุสิ่งที่ตรวจพบในรายการเดินบัญชี',
+            'note.min' => 'กรุณาระบุสิ่งที่ตรวจพบให้ชัดเจน',
+        ]);
+
+        try {
+            $payout = WithdrawalPayout::where('withdrawal_request_id', $id)->findOrFail($payoutId);
+            $payouts->resolveManually($payout, $validated['outcome'], auth()->user(), $validated['note']);
+
+            return redirect()->route('admin.withdrawals.show', $id)->with('success', 'ปิดผลการโอนเรียบร้อย');
         } catch (Exception $e) {
             return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
         }

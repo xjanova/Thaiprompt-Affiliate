@@ -24,7 +24,7 @@
     <div style="display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start;">
         {{-- รายการสินค้าของร้าน --}}
         <div class="tp-card" style="padding:0; overflow:hidden; flex:2 1 440px; min-width:0;">
-            <div style="display:flex; flex-wrap:wrap; gap:10px; padding:14px 16px;">
+            <div style="display:flex; flex-wrap:wrap; gap:10px; padding:14px 16px;" data-tour="shop.label-print.search">
                 <input type="search" x-model="search" @input.debounce.400ms="fetchProducts(1)" class="tp-input" style="flex:1 1 220px;" placeholder="ค้นหาชื่อ บาร์โค้ด หรือ SKU" aria-label="ค้นหาสินค้า">
                 <select x-model.number="perPage" @change="fetchProducts(1)" class="tp-input" style="width:auto;" aria-label="จำนวนต่อหน้า">
                     <option value="20">20 รายการ</option>
@@ -33,7 +33,7 @@
                 </select>
             </div>
 
-            <div style="max-height:60vh; overflow-y:auto;">
+            <div style="max-height:60vh; overflow-y:auto;" data-tour="shop.label-print.products">
                 <template x-if="loading">
                     <div style="padding:40px; text-align:center; color:var(--ink2); font-size:13px;"><i class="fas fa-spinner fa-spin"></i> กำลังโหลดสินค้า…</div>
                 </template>
@@ -72,7 +72,7 @@
         <div class="tp-card" style="flex:1 1 300px; min-width:0; position:sticky; top:12px; display:flex; flex-direction:column; gap:12px;">
             <div class="tp-section-h">🧾 สินค้าที่เลือก <span class="tp-pill tp-pill-soft" x-text="selected.length + ' รายการ'"></span></div>
 
-            <div style="display:flex; flex-direction:column; gap:8px; max-height:36vh; overflow-y:auto; padding:2px;">
+            <div style="display:flex; flex-direction:column; gap:8px; max-height:36vh; overflow-y:auto; padding:2px;" data-tour="shop.label-print.selected">
                 <template x-if="selected.length === 0">
                     <div style="text-align:center; padding:20px 0; color:var(--ink2); font-size:13px;">ยังไม่ได้เลือกสินค้า</div>
                 </template>
@@ -90,7 +90,7 @@
                 </template>
             </div>
 
-            <div>
+            <div data-tour="shop.label-print.template">
                 <label for="lbl-template" style="font-size:12.5px; font-weight:700;">Template</label>
                 <select id="lbl-template" x-model="template" class="tp-input" style="margin-top:6px;">
                     <option value="">— เลือก Template —</option>
@@ -108,7 +108,7 @@
                 <span class="tp-num" style="font-weight:800;" x-text="totalLabels + ' ดวง'"></span>
             </div>
 
-            <button type="button" class="tp-btn tp-btn-primary" style="height:48px;" @click="print()"
+            <button type="button" class="tp-btn tp-btn-primary" style="height:48px;" data-tour="shop.label-print.print" @click="print()"
                     :disabled="busy || selected.length === 0 || !template" :style="{ opacity: (busy || selected.length === 0 || !template) ? .5 : 1 }">
                 <span x-text="busy ? 'กำลังเตรียม…' : '🖨️ พิมพ์ฉลาก'"></span>
             </button>

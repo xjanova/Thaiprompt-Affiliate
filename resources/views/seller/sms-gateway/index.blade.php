@@ -33,7 +33,7 @@
     </div>
 
     {{-- ตัวเลขสรุป --}}
-    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px;">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px;" data-tour="shop.sms.stats">
         <div class="tp-card" style="padding:18px 20px;">
             <div style="font-size:12.5px; color:var(--ink2); font-weight:600;">อุปกรณ์ที่ใช้งาน</div>
             <div class="tp-num" style="font-size:28px; font-weight:800; color:var(--ink); margin-top:2px;">{{ $status['current_devices'] ?? 0 }}</div>
@@ -54,7 +54,7 @@
     </div>
 
     {{-- ขั้นตอนการตั้งค่า --}}
-    <div class="tp-card" style="padding:20px 22px;">
+    <div class="tp-card" style="padding:20px 22px;" data-tour="shop.sms.steps">
         <h3 class="tp-section-h" style="margin:0 0 16px;">ขั้นตอนการตั้งค่า</h3>
         <div style="display:flex; flex-direction:column; gap:16px;">
             @foreach($smsSteps as [$smsNo, $smsTitle, $smsText, $smsUrl, $smsBtn, $smsNewTab])
@@ -74,7 +74,7 @@
     </div>
 
     {{-- คำอธิบายระบบ --}}
-    <div class="tp-card" style="padding:18px 22px; background:color-mix(in srgb, #5689b8 9%, transparent); border:1px solid color-mix(in srgb, #5689b8 26%, transparent);">
+    <div class="tp-card" data-tour="shop.sms.how" style="padding:18px 22px; background:color-mix(in srgb, #5689b8 9%, transparent); border:1px solid color-mix(in srgb, #5689b8 26%, transparent);">
         <h3 style="font-weight:800; color:var(--ink); margin:0 0 8px; font-size:15px;">ระบบทำงานอย่างไร?</h3>
         <ul style="font-size:13.5px; color:var(--ink2); margin:0; padding-left:20px; list-style:disc; display:flex; flex-direction:column; gap:4px;">
             <li>ลูกค้าสั่งซื้อสินค้าและเลือกโอนเงินเข้าบัญชีร้านคุณ</li>

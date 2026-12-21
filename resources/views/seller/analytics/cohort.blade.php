@@ -19,7 +19,7 @@
     @include('seller.analytics.partials.nav')
 
     @if($cohortRows->isNotEmpty())
-        <div class="tp-card" style="padding:0; overflow:hidden;">
+        <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="shop.an-cohort.table">
             <div style="overflow-x:auto;">
                 <table style="width:100%; border-collapse:separate; border-spacing:4px; min-width:620px; padding:8px;">
                     <thead>
@@ -52,7 +52,7 @@
             </div>
         </div>
 
-        <div class="tp-card" style="background:linear-gradient(120deg, color-mix(in srgb, var(--accent1) 14%, transparent), transparent 70%);">
+        <div class="tp-card" style="background:linear-gradient(120deg, color-mix(in srgb, var(--accent1) 14%, transparent), transparent 70%);" data-tour="shop.an-cohort.howto">
             <div class="tp-section-h">📖 วิธีอ่านตาราง</div>
             <ul style="margin:8px 0 0; padding-left:18px; font-size:13px; line-height:1.8;">
                 <li>แต่ละแถว = กลุ่มออเดอร์ที่เริ่มซื้อในเดือนนั้น</li>

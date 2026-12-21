@@ -76,6 +76,8 @@ export interface SellerProductDetail extends SellerProductListItem {
   images: SellerProductImage[];
   web_edit_path: string;
   created_at: string | null;
+  /** ตัวเลือกสินค้า (สี/ขนาด) สำหรับตัวแก้ไข — เซิร์ฟเวอร์รุ่นเก่าไม่ส่งมา */
+  options?: import('@/components/seller/ProductOptionsEditor').ApiOptionsState | null;
 }
 
 export type SellerProductCounts = Record<SellerProductFilter, number>;
@@ -168,6 +170,8 @@ export interface SellerProductInput {
    * แก้สต็อกแต่สต็อกจริงเปลี่ยนไปแล้ว = 409 STOCK_CHANGED (data.stock_quantity = สต็อกตอนนี้)
    */
   expected_stock_quantity?: number;
+  /** ตัวเลือกสินค้า (สี/ขนาด) เป็น JSON — ไม่ส่ง = ไม่แตะตัวเลือกเดิม · ดู optionsToJson */
+  variants_json?: string;
 }
 
 /** รหัสด่านผู้ขาย (403) — ใช้ตัดสินใจแสดง SellerGateNotice */

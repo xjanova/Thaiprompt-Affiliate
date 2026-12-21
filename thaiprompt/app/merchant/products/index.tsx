@@ -28,6 +28,7 @@ import type { ApiFailure } from '@/services/api/client';
 import { Button3D, Card3D, Chip, EmptyState, Pill, PriceText, Screen, resultHaptic, tapHaptic } from '@/components/ui';
 import { Field, FormSheet, SearchField, ThumbImage } from '@/components/shop';
 import { ProductListSkeleton, SellerGateNotice, isGateFailure, parseInteger } from '@/components/seller';
+import { TourTarget } from '@/components/eve/tour/EveTour';
 import { useTheme, radii, spacing, typography } from '@/theme';
 
 const FILTERS: { key: SellerProductFilter; label: string }[] = [
@@ -235,7 +236,7 @@ export default function SellerProductsScreen() {
     router.push(`/merchant/products/${id}` as never);
   };
 
-  const renderItem = ({ item }: { item: SellerProductListItem }) => {
+  const renderItem = ({ item, index }: { item: SellerProductListItem; index: number }) => {
     const stockPill = !item.track_inventory ? (
       <Pill label="ไม่นับสต็อก" tone="neutral" />
     ) : item.is_out_of_stock ? (
@@ -246,7 +247,29 @@ export default function SellerProductsScreen() {
       <Pill label={`เหลือ ${item.stock_quantity.toLocaleString('th-TH')}`} tone="neutral" />
     );
 
-    return (
+    const foot = (
+      <View style={[styles.cardFoot, { borderTopColor: colors.divider }]}>
+        <View style={styles.switchWrap}>
+          <Switch
+            value={item.is_active}
+            onValueChange={(next) => toggleActive(item, next)}
+            disabled={item.is_blocked}
+            trackColor={{ false: colors.border, true: colors.success }}
+            thumbColor={colors.card}
+            accessibilityLabel={`${item.name} เปิดขาย`}
+          />
+          <Text style={[typography.caption, { color: item.is_active ? colors.success : colors.textMuted }]}>
+            {item.is_blocked ? 'ถูกระงับ' : item.is_active ? 'เปิดขาย' : 'ปิดขาย'}
+          </Text>
+        </View>
+        {/* สินค้ามีตัวเลือก: สต็อกแก้รายตัวเลือกในหน้าแก้ไข */}
+        {!item.read_only && item.track_inventory && !item.has_variants && (
+          <Button3D title="ปรับสต็อก" icon="package" size="sm" variant="secondary" onPress={() => openStock(item)} />
+        )}
+        <Button3D title={item.read_only ? 'ดู' : 'แก้ไข'} icon={item.read_only ? 'eye' : 'pencil-simple'} size="sm" variant="ghost" onPress={() => openEditor(item.id)} />
+      </View>
+    );
+    const card = (
       <Card3D padding={0} radius={radii.xl} shadow="sm" style={styles.card} contentStyle={styles.clip}>
         <Pressable
           onPress={() => openEditor(item.id)}
@@ -280,27 +303,10 @@ export default function SellerProductsScreen() {
             </View>
           </View>
         </Pressable>
-        <View style={[styles.cardFoot, { borderTopColor: colors.divider }]}>
-          <View style={styles.switchWrap}>
-            <Switch
-              value={item.is_active}
-              onValueChange={(next) => toggleActive(item, next)}
-              disabled={item.is_blocked}
-              trackColor={{ false: colors.border, true: colors.success }}
-              thumbColor={colors.card}
-              accessibilityLabel={`${item.name} เปิดขาย`}
-            />
-            <Text style={[typography.caption, { color: item.is_active ? colors.success : colors.textMuted }]}>
-              {item.is_blocked ? 'ถูกระงับ' : item.is_active ? 'เปิดขาย' : 'ปิดขาย'}
-            </Text>
-          </View>
-          {!item.read_only && item.track_inventory && (
-            <Button3D title="ปรับสต็อก" icon="package" size="sm" variant="secondary" onPress={() => openStock(item)} />
-          )}
-          <Button3D title={item.read_only ? 'ดู' : 'แก้ไข'} icon={item.read_only ? 'eye' : 'pencil-simple'} size="sm" variant="ghost" onPress={() => openEditor(item.id)} />
-        </View>
+        {index === 0 ? <TourTarget id="shop.products-app.foot">{foot}</TourTarget> : foot}
       </Card3D>
     );
+    return index === 0 ? <TourTarget id="shop.products-app.first">{card}</TourTarget> : card;
   };
 
   // =====================================================
@@ -325,6 +331,7 @@ export default function SellerProductsScreen() {
 
   const header = (
     <View>
+      <TourTarget id="shop.products-app.search">
       <SearchField
         value={searchText}
         onChangeText={setSearchText}
@@ -333,6 +340,8 @@ export default function SellerProductsScreen() {
         maxLength={100}
         style={styles.search}
       />
+      </TourTarget>
+      <TourTarget id="shop.products-app.filters">
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
         {FILTERS.map((f) => (
           <Chip
@@ -346,7 +355,10 @@ export default function SellerProductsScreen() {
           />
         ))}
       </ScrollView>
+      </TourTarget>
+      <TourTarget id="shop.products-app.add">
       <Button3D title="เพิ่มสินค้าใหม่" icon="plus" size="lg" fullWidth onPress={() => openEditor('new')} style={styles.create} />
+      </TourTarget>
       {!!error && products.length > 0 && (
         <Text style={[typography.caption, styles.inlineError, { color: colors.danger }]} accessibilityRole="alert">
           {error}

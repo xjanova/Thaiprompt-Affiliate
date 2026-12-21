@@ -23,3 +23,13 @@ export { parseMoney, parseInteger, formatInputNumber } from './formNumbers';
 
 export { ProductImageStrip } from './ProductImageStrip';
 export type { ProductImageStripProps, StripImage } from './ProductImageStrip';
+
+export {
+  ProductOptionsEditor,
+  emptyOptions,
+  optionsFromApi,
+  optionsToJson,
+  optionsTotalStock,
+  validateOptions,
+} from './ProductOptionsEditor';
+export type { ApiOptionsState, OptionsState, ProductOptionsEditorProps } from './ProductOptionsEditor';

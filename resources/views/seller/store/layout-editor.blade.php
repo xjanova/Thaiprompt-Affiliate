@@ -196,24 +196,24 @@
 <div class="sv4-page sb" x-data="storeBuilder(@js($sbConfig))" x-init="init()">
     <x-seller-v4.header title="ปรับแต่งหน้าร้าน" subtitle="เลือกเทมเพลต จัดเรียงส่วนต่าง ๆ แล้วดูผลได้ทันที — บันทึกอัตโนมัติ" icon="🎨" :back="$sbRoute('seller.store.settings')">
         <div class="sb-top">
-            <span class="sb-status" :class="'is-' + status" aria-live="polite">
+            <span class="sb-status" :class="'is-' + status" aria-live="polite" data-tour="shop.layout.status">
                 <template x-if="status === 'saved'"><span><i class="fas fa-circle-check"></i> บันทึกอัตโนมัติแล้ว</span></template>
                 <template x-if="status === 'pending' || status === 'saving'"><span><i class="fas fa-spinner fa-spin"></i> กำลังบันทึก…</span></template>
                 <template x-if="status === 'error'"><span><i class="fas fa-triangle-exclamation"></i> บันทึกไม่สำเร็จ</span></template>
             </span>
-            <div class="sb-dev" role="group" aria-label="ขนาดหน้าจอตัวอย่าง">
+            <div class="sb-dev" role="group" aria-label="ขนาดหน้าจอตัวอย่าง" data-tour="shop.layout.devices">
                 <button type="button" :class="device === 'desktop' && 'on'" @click="setDevice('desktop')" aria-label="เดสก์ท็อป" title="เดสก์ท็อป"><i class="fas fa-desktop"></i></button>
                 <button type="button" :class="device === 'tablet' && 'on'" @click="setDevice('tablet')" aria-label="แท็บเล็ต" title="แท็บเล็ต"><i class="fas fa-tablet-screen-button"></i></button>
                 <button type="button" :class="device === 'mobile' && 'on'" @click="setDevice('mobile')" aria-label="มือถือ" title="มือถือ"><i class="fas fa-mobile-screen"></i></button>
             </div>
             @if($store && $store->store_slug)
-                <a href="{{ route('store.show', $store->store_slug) }}" target="_blank" rel="noopener" class="tp-btn tp-btn-primary"><i class="fas fa-arrow-up-right-from-square"></i> ดูหน้าร้านจริง</a>
+                <a href="{{ route('store.show', $store->store_slug) }}" target="_blank" rel="noopener" class="tp-btn tp-btn-primary" data-tour="shop.layout.view-store"><i class="fas fa-arrow-up-right-from-square"></i> ดูหน้าร้านจริง</a>
             @endif
         </div>
     </x-seller-v4.header>
 
     {{-- แท็บสลับคอลัมน์บนจอเล็ก --}}
-    <div class="sv4-tabs sb-mtabs" role="tablist">
+    <div class="sv4-tabs sb-mtabs" role="tablist" data-tour="shop.layout.mtabs">
         <button type="button" class="sv4-tab" :class="pane === 'list' && 'on'" @click="pane = 'list'"><i class="fas fa-layer-group"></i> ส่วนของร้าน</button>
         <button type="button" class="sv4-tab" :class="pane === 'edit' && 'on'" @click="pane = 'edit'"><i class="fas fa-sliders"></i> ตั้งค่า: <span x-text="defs[selected]?.label"></span></button>
         <button type="button" class="sv4-tab sb-mtab-preview" :class="pane === 'preview' && 'on'" @click="pane = 'preview'; $nextTick(() => fit())"><i class="fas fa-eye"></i> ตัวอย่าง</button>
@@ -224,16 +224,16 @@
         <aside class="sb-col tp-card" data-col="list" style="padding:0;" :class="(pane === 'list' || (pane === 'preview' && wide2)) && 'is-active'">
             <div style="padding:12px 12px 0;">
                 <div class="sv4-tabs" role="tablist">
-                    <button type="button" class="sv4-tab" :class="tab === 'sections' && 'on'" @click="tab = 'sections'">ส่วนต่าง ๆ</button>
-                    <button type="button" class="sv4-tab" :class="tab === 'template' && 'on'" @click="tab = 'template'">เทมเพลต</button>
-                    <button type="button" class="sv4-tab" :class="tab === 'theme' && 'on'" @click="tab = 'theme'">ธีม & SEO</button>
+                    <button type="button" class="sv4-tab" :class="tab === 'sections' && 'on'" @click="tab = 'sections'" data-tour="shop.layout.tab-sections">ส่วนต่าง ๆ</button>
+                    <button type="button" class="sv4-tab" :class="tab === 'template' && 'on'" @click="tab = 'template'" data-tour="shop.layout.tab-template">เทมเพลต</button>
+                    <button type="button" class="sv4-tab" :class="tab === 'theme' && 'on'" @click="tab = 'theme'" data-tour="shop.layout.tab-theme">ธีม & SEO</button>
                 </div>
             </div>
 
             {{-- ส่วนต่าง ๆ --}}
             <div class="sb-panel" x-show="tab === 'sections'">
                 <div class="sv4-hint" style="margin:0;"><i class="fas fa-grip-vertical"></i> ลากเพื่อจัดลำดับ · สวิตช์เปิด/ปิดการแสดง · แตะเพื่อตั้งค่า</div>
-                <ul class="sb-list" x-ref="list">
+                <ul class="sb-list" x-ref="list" data-tour="shop.layout.sections">
                     @foreach($sectionsOrder as $key)
                         @php $def = $sectionDefs[$key]; @endphp
                         <li class="sb-item" data-key="{{ $key }}" :class="{ 'on': selected === '{{ $key }}', 'is-off': !vis['{{ $key }}'] }" @click="select('{{ $key }}')">
@@ -257,7 +257,7 @@
             </div>
 
             {{-- เทมเพลต --}}
-            <div class="sb-panel" x-show="tab === 'template'" x-cloak>
+            <div class="sb-panel" x-show="tab === 'template'" x-cloak data-tour="shop.layout.templates">
                 @foreach($templates as $t)
                     <div class="sb-tpl" :class="tpl === '{{ $t['key'] }}' && 'on'">
                         <img src="{{ $t['preview'] }}" alt="ตัวอย่างเทมเพลต {{ $t['name'] }}" loading="lazy">
@@ -281,7 +281,7 @@
             </div>
 
             {{-- ธีม & SEO --}}
-            <div class="sb-panel" x-show="tab === 'theme'" x-cloak>
+            <div class="sb-panel" x-show="tab === 'theme'" x-cloak data-tour="shop.layout.theme">
                 <div class="sv4-h2" style="font-size:14px; font-weight:800; color:var(--ink);">สีของร้าน</div>
                 @foreach(['primary_color' => 'สีหลัก (ปุ่ม/ไฮไลต์)', 'secondary_color' => 'สีรอง (ไล่สี/จุดสไลด์)', 'accent_color' => 'สีเน้น (ป้ายลดราคา)'] as $field => $label)
                     <div class="sb-field">
@@ -313,12 +313,12 @@
                 </details>
 
                 <div class="sv4-divider"></div>
-                <button type="button" class="tp-btn sv4-btn-danger" @click="askReset()"><i class="fas fa-trash-arrow-up"></i> รีเซ็ตหน้าร้านเป็นค่าเริ่มต้น</button>
+                <button type="button" class="tp-btn sv4-btn-danger" @click="askReset()" data-tour="shop.layout.reset"><i class="fas fa-trash-arrow-up"></i> รีเซ็ตหน้าร้านเป็นค่าเริ่มต้น</button>
             </div>
         </aside>
 
         {{-- ───────── กลาง: ตัวอย่าง ───────── --}}
-        <section class="sb-col" data-col="preview" :class="pane === 'preview' && 'is-active'" aria-label="ตัวอย่างหน้าร้าน">
+        <section class="sb-col" data-col="preview" :class="pane === 'preview' && 'is-active'" aria-label="ตัวอย่างหน้าร้าน" data-tour="shop.layout.preview">
             <div class="sb-stage" x-ref="stage">
                 <div class="sb-stage-in" :style="stageStyle">
                     <iframe x-ref="frame" :src="previewUrl" title="ตัวอย่างหน้าร้าน" @load="loading = false; focusFrame(true)"></iframe>
@@ -328,7 +328,7 @@
         </section>
 
         {{-- ───────── ขวา: ตั้งค่าส่วนที่เลือก ───────── --}}
-        <aside class="sb-col tp-card" data-col="edit" style="padding:0;" :class="pane === 'edit' && 'is-active'">
+        <aside class="sb-col tp-card" data-col="edit" style="padding:0;" :class="pane === 'edit' && 'is-active'" data-tour="shop.layout.edit">
             <div class="sb-panel">
                 <div style="display:flex; align-items:center; gap:10px;">
                     <span class="sb-item-ic"><i class="fas" :class="defs[selected]?.icon"></i></span>

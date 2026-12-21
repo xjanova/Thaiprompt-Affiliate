@@ -37,7 +37,7 @@
         @method('PUT')
 
         {{-- การแสดงผลร้าน + ใบเสร็จ --}}
-        <div class="tp-card" style="display:flex; flex-direction:column; gap:14px;">
+        <div class="tp-card" style="display:flex; flex-direction:column; gap:14px;" data-tour="shop.pos-set.receipt">
             <div class="tp-section-h">🧾 ร้านค้าและใบเสร็จ</div>
             <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px;">
                 <div>
@@ -76,7 +76,7 @@
         </div>
 
         {{-- ภาษี + ค่าบริการ --}}
-        <div class="tp-card" style="display:flex; flex-direction:column; gap:14px;">
+        <div class="tp-card" style="display:flex; flex-direction:column; gap:14px;" data-tour="shop.pos-set.tax">
             <div class="tp-section-h">🏛️ ภาษีและค่าบริการ</div>
 
             {{-- VAT ขายหน้าร้านแพลตฟอร์มเป็นผู้กำหนด (เจ้าของสั่ง 2026-12-19) — แสดงอย่างเดียว ร้านแก้ไม่ได้ --}}
@@ -113,7 +113,7 @@
         </div>
 
         {{-- ส่วนลด + วิธีชำระเงิน --}}
-        <div class="tp-card" style="display:flex; flex-direction:column; gap:14px;">
+        <div class="tp-card" style="display:flex; flex-direction:column; gap:14px;" data-tour="shop.pos-set.discount">
             <div class="tp-section-h">💳 ส่วนลดและวิธีชำระเงิน</div>
             <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px;">
                 <label style="display:flex; align-items:center; gap:10px; font-size:13px; font-weight:700; cursor:pointer;">
@@ -126,7 +126,7 @@
                     <input id="s-maxdisc" type="number" name="max_discount_percentage" step="0.01" min="0" max="100" value="{{ $val('max_discount_percentage', 100) }}" class="tp-input tp-num" style="margin-top:6px;">
                 </div>
             </div>
-            <div>
+            <div data-tour="shop.pos-set.payments">
                 <div style="font-size:12.5px; font-weight:700; margin-bottom:8px;">วิธีชำระเงินที่รับในหน้าขาย</div>
                 <div style="display:flex; flex-wrap:wrap; gap:10px;">
                     @foreach($payOptions as $pKey => $pLabel)
@@ -140,7 +140,7 @@
         </div>
 
         {{-- ฟีเจอร์เครื่อง POS --}}
-        <div class="tp-card" style="display:flex; flex-direction:column; gap:14px;">
+        <div class="tp-card" style="display:flex; flex-direction:column; gap:14px;" data-tour="shop.pos-set.features">
             <div class="tp-section-h">🧩 การทำงานของหน้าขาย</div>
             <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:10px;">
                 @foreach($featureToggles as [$fKey, $fLabel, $fHint, $fDefault])
@@ -162,7 +162,7 @@
 
         <div class="tp-card" style="display:flex; justify-content:flex-end; flex-wrap:wrap; gap:10px;">
             <a href="{{ route('seller.pos.index') }}" class="tp-btn">ยกเลิก</a>
-            <button type="submit" class="tp-btn tp-btn-primary" :disabled="saving" :style="{ opacity: saving ? .6 : 1 }">
+            <button type="submit" class="tp-btn tp-btn-primary" data-tour="shop.pos-set.submit" :disabled="saving" :style="{ opacity: saving ? .6 : 1 }">
                 <span x-text="saving ? 'กำลังบันทึก…' : '💾 บันทึกการตั้งค่า'"></span>
             </button>
         </div>

@@ -62,6 +62,8 @@ class WithdrawalFlowTest extends TestCase
             'bank_name' => 'กสิกรไทย',
             'is_active' => true,
         ]);
+        // 🏦 (2026-12-21) ถอนได้เฉพาะบัญชีที่แอดมินยืนยันแล้ว — เทสต์นี้ไม่ได้ทดสอบด่านนั้น จึงตั้งเป็นยืนยันแล้ว
+        $method->forceFill(['is_verified' => true, 'verified_at' => now(), 'verification_status' => 'verified'])->save();
 
         return [$wallet->fresh(), $method];
     }

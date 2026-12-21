@@ -149,7 +149,10 @@ class MobileShopController extends Controller
             'weight' => $product->weight !== null ? (float) $product->weight : null,
             'reviews' => $reviews,
             'store_detail' => $store ? ShopPresenter::store($store) : null,
+            // แอปรุ่นเก่า: สินค้าที่มีตัวเลือกได้ "กรุณาเลือกตัวเลือกสินค้า" (ซื้อในแอปไม่ได้จนกว่าจะอัปเดต)
             'purchase_block_reason' => $product->purchaseBlockReason(),
+            // 🎨 ตัวเลือกสินค้า (สี/ขนาด) — null = ไม่มีตัวเลือก · ใส่ตะกร้าด้วย variants[].id
+            'options' => app(\App\Services\Seller\ProductVariantService::class)->buyerPayload($product),
         ];
 
         return response()->json(['success' => true, 'data' => $data]);
@@ -253,6 +256,8 @@ class MobileShopController extends Controller
             Log::warning('mobile store storefront payload failed', ['store_id' => $store->id, 'error' => $e->getMessage()]);
             $data['storefront'] = null;
         }
+        // 🏅 ของแต่งเกียรติยศของเจ้าของร้าน (หัวร้าน) — null = ไม่มี
+        $data['owner_cosmetics'] = app(\App\Services\Gifts\CosmeticService::class)->forUser((int) $store->user_id);
 
         return response()->json([
             'success' => true,

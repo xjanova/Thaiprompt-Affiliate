@@ -1,0 +1,165 @@
+{
+  "id": "shop.dashboard-app",
+  "group": "shop",
+  "title": "ภาพรวมร้านของฉัน",
+  "summary": "อ่านยอดขาย งานค้าง ออเดอร์ใหม่ และรู้จักทางไปหน้าจัดการร้านในแอป",
+  "pages": {
+    "web": [],
+    "app": [
+      "merchant",
+      "merchant/index"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "หน้าร้านของฉัน",
+      "body": "หน้านี้คือหน้าแรกของร้านในแอป รวมยอดขาย ออเดอร์ที่ต้องจัดการ และทางไปหน้าจัดการสินค้า ตั้งค่าร้าน และไลฟ์สด น้อง Eve จะพาดูทีละส่วนค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "mode",
+      "title": "สลับประเภทร้าน",
+      "body": "แถบนี้สลับระหว่าง ร้านค้าออนไลน์ กับ ร้านตลาดสด ทั้งสองเป็นคนละระบบ ออเดอร์ สินค้า และรายได้แยกกัน ตอนนี้คุณอยู่ฝั่งร้านค้าออนไลน์",
+      "target": {
+        "app": "shop.dash-app.mode"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "hero",
+      "title": "การ์ดร้าน",
+      "body": "แสดงโลโก้และชื่อร้าน ป้ายใต้ชื่อบอกว่าร้านยืนยันแล้วหรือยัง ร้านส่งด้วยไรเดอร์ได้หรือส่งพัสดุ และถ้าร้านปิดอยู่จะมีป้าย ปิดร้านอยู่",
+      "target": {
+        "app": "shop.dash-app.hero"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "sales",
+      "title": "ยอดขาย",
+      "body": "ยอดขายวันนี้ อยู่บนสุด ถัดมาคือยอดขายเดือนนี้ และค่าสินค้าหลังหัก GP เดือนนี้ คือเงินค่าสินค้าที่ร้านได้หลังหักค่า GP (ส่วนแบ่งที่แพลตฟอร์มเก็บจากยอดขาย) แถบล่างสุดคือค่า GP รวมของเดือนนี้",
+      "target": {
+        "app": "shop.dash-app.sales"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "switch",
+      "title": "เปิดรับหรือพักร้าน",
+      "body": "สวิตช์นี้เปิดหรือปิดการรับออเดอร์ได้ทันที ตอนพักร้าน ลูกค้ายังเห็นร้านแต่สั่งซื้อไม่ได้ ปุ่ม ตั้งเวลาเปิด-ปิด พาไปหน้าตั้งค่าร้านเพื่อกำหนดเวลารับออเดอร์รายวัน",
+      "target": {
+        "app": "shop.dash-app.switch"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "pin",
+      "title": "ยังไม่ได้ปักหมุดจุดรับของ",
+      "body": "ร้านเปิดส่งด้วยไรเดอร์ไว้แต่ยังไม่ได้ปักหมุด ไรเดอร์จึงยังรับงานของร้านไม่ได้ กด ปักหมุดจุดรับของ เพื่อไปปักหมุดในหน้าตั้งค่าร้าน",
+      "target": {
+        "app": "shop.dash-app.pin"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "counts",
+      "title": "ออเดอร์ที่ต้องจัดการ",
+      "body": "ตัวเลขงานค้างแยกตามขั้น: รอยืนยัน รอจัดส่ง กำลังจัดส่ง และรอลูกค้าชำระ แตะช่องไหนจะเปิดหน้าออเดอร์ที่กรองสถานะนั้นไว้ให้ ปุ่ม ดูทั้งหมด เปิดออเดอร์ทุกสถานะ",
+      "target": {
+        "app": "shop.dash-app.counts"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "new-orders",
+      "title": "ออเดอร์ใหม่รอยืนยัน",
+      "body": "ออเดอร์ล่าสุดที่ยังไม่ได้ยืนยันจะขึ้นตรงนี้ แตะแถวเพื่อเปิดรายละเอียดแล้วกดยืนยัน เมื่อมีออเดอร์ใหม่ แอปจะแจ้งเตือนทันที",
+      "target": {
+        "app": "shop.dash-app.new-orders"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "all-orders",
+      "title": "จัดการออเดอร์ทั้งหมด",
+      "body": "ปุ่มนี้เปิดหน้ารายการออเดอร์ของร้าน มีแท็บกรองตามสถานะ เปิดแล้วกดแถบ สอน เพื่อให้น้อง Eve สอนหน้านั้นต่อได้",
+      "target": {
+        "app": "shop.dash-app.all-orders"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "manage",
+      "title": "จัดการร้าน",
+      "body": "สินค้าของร้าน: ดู แก้ไข เปิดหรือปิดขาย\nเพิ่มสินค้า: ลงสินค้าใหม่\nตั้งค่าร้าน: ข้อมูลร้าน เวลาเปิด-ปิด ค่าส่ง และไรเดอร์\nค่าตอบแทนไรเดอร์: ตั้งโบนัสไรเดอร์และส่งฟรี\nไลฟ์สดขายของ: สร้างไลฟ์และเริ่มออกอากาศจากแอป",
+      "target": {
+        "app": "shop.dash-app.manage"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "web",
+      "title": "เครื่องมือบนเว็บไซต์",
+      "body": "วางแผนราคา คูปองส่วนลด และวิเคราะห์ยอดขาย ยังใช้บนเว็บไซต์ กดแล้วแอปจะเปิดเบราว์เซอร์และเข้าสู่ระบบให้อัตโนมัติ",
+      "target": {
+        "app": "shop.dash-app.web"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "help",
+      "title": "ช่วยเหลือร้านค้า",
+      "body": "ติดขัดตรงไหน กดปุ่มนี้เพื่อไปหน้าช่วยเหลือและติดต่อทีมงาน",
+      "target": {
+        "app": "shop.dash-app.help"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "end",
+      "title": "จบการแนะนำ",
+      "body": "อยากเรียนหน้าอื่นต่อ ให้เปิดหน้านั้นแล้วกดแถบ สอน ที่ขอบจอขวา น้อง Eve จะแสดงหัวข้อของหน้านั้นให้เลือกค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

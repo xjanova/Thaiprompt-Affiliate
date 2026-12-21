@@ -18,6 +18,8 @@
         ['key' => 'orders', 'label' => 'ออเดอร์', 'icon' => 'bag', 'href' => route('taladsod.seller.orders'), 'badge' => true],
         ['key' => 'listings', 'label' => 'สินค้า/เมนู', 'icon' => 'basket', 'href' => route('taladsod.seller.listings')],
         ['key' => 'earnings', 'label' => 'รายได้', 'icon' => 'cash', 'href' => route('taladsod.seller.earnings')],
+        // 🛵 (2026-12-20) ไรเดอร์คนโปรด/ที่แบนของร้าน (ใช้ตอนกดเรียกไรเดอร์)
+        ['key' => 'riders', 'label' => 'ไรเดอร์ของร้าน', 'icon' => 'scooter', 'href' => route('taladsod.seller.riders')],
         ['key' => 'profile', 'label' => 'ตั้งค่าร้าน', 'icon' => 'gear', 'href' => route('taladsod.seller.profile')],
     ];
 @endphp
