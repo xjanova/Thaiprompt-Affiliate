@@ -10,7 +10,7 @@
         'info' => 'var(--tr-info)',
         'mute' => 'var(--ink2)',
     ];
-    $pill = fn (string $color) => "background:color-mix(in srgb, {$color} 16%, transparent); color:color-mix(in srgb, {$color} 74%, var(--ink));";
+    $pill = fn (string $color) => "background:color-mix(in srgb, {$color} 16%, transparent); color:{$color};";
     $row = 'display:flex; justify-content:space-between; gap:12px; font-size:13px; padding:7px 0; border-top:1px dashed color-mix(in srgb, var(--ink2) 16%, transparent);';
 
     // อัตรา GP ที่ใช้คิดเงินจริง (จาก PricingEngine — แหล่งเดียวกับตอนแบ่งเงิน)

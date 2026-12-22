@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\KycVerification;
 use App\Models\PaymentMethod;
 use App\Services\PayoutAccountVerificationService;
+use App\Support\AdminErrorText;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -135,7 +136,7 @@ class PayoutAccountVerificationController extends Controller
 
             return back()->with('success', 'ยืนยันบัญชีรับเงินของ '.($paymentMethod->user?->name ?? 'ผู้ใช้').' แล้ว — ใช้ถอนเงินได้ทันที');
         } catch (Exception $e) {
-            return back()->with('error', $e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -160,7 +161,7 @@ class PayoutAccountVerificationController extends Controller
 
             return back()->with('success', 'ตีกลับบัญชีรับเงินแล้ว — แจ้งผู้ใช้พร้อมเหตุผลเรียบร้อย');
         } catch (Exception $e) {
-            return back()->with('error', $e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 

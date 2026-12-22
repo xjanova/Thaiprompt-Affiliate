@@ -74,7 +74,7 @@ html.tr-theme.dark { --tr-violet: #C3A9F2; --tr-navy: #192943; }
 .tr-content .tp-bars .bar.a { background: var(--tr-chart); }
 .tr-content .tp-bars .bar.b { background: var(--tr-gold-line); }
 
-/* หน้าระบบสายงาน (public/theme-v4/admin-mlm.css): ช่องไอคอนและหัวข้อให้เข้าชุด */
+/* หน้าระบบสายงาน: ช่องไอคอนและหัวข้อให้เข้าชุด */
 .tr-content :is(.mld-kpi__ic, .mld-tier__ic) { background: var(--tr-raised); color: var(--tr-gold-ink); border: 1px solid var(--tr-gold-line); border-radius: 10px; box-shadow: none; }
 .tr-content .mld-tier::after { display: none; }
 .tr-content .mld-title { font-family: var(--tr-font); font-size: 25px; font-weight: 600; }

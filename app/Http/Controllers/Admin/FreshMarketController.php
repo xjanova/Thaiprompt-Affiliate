@@ -16,6 +16,7 @@ use App\Models\WalletTransaction;
 use App\Services\FreshMarketOrderNotifier;
 use App\Services\FreshMarketService;
 use App\Services\Marketplace\MarketTimeouts;
+use App\Support\AdminErrorText;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -828,7 +829,7 @@ class FreshMarketController extends Controller
 
             return redirect()->route('admin.fresh-market.orders.show', $order)->with('success', $message);
         } catch (FreshMarketException $e) {
-            return redirect()->back()->with('error', $e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e));
         } catch (\Throwable $e) {
             Log::error('FreshMarket admin: ทำรายการออเดอร์ล้มเหลว', [
                 'order_id' => $order->id,

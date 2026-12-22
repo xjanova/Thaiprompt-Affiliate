@@ -10,6 +10,7 @@ use App\Services\Ekyc\EkycException;
 use App\Services\Ekyc\EkycService;
 use App\Services\Kyc\KycDocumentStorage;
 use App\Services\KycAutoCheckService;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -411,7 +412,7 @@ class KycController extends Controller
         try {
             app(EkycService::class)->adminDecide($kyc, $request->user(), $decision, $note);
         } catch (EkycException $e) {
-            return back()->with('error', $e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         } catch (\Throwable $e) {
             Log::error('Admin eKYC: decide failed', ['kyc_id' => $kyc->id, 'error' => class_basename($e)]);
 

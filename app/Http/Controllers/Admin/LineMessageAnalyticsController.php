@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Services\LineMessageAnalyticsService;
+use App\Support\AdminErrorText;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -148,7 +149,7 @@ class LineMessageAnalyticsController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'ล้าง cache ล้มเหลว: '.$e->getMessage(),
+                'message' => AdminErrorText::from($e, 'ล้าง cache ล้มเหลว'),
             ], 500);
         }
     }

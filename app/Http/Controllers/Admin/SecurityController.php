@@ -140,9 +140,13 @@ class SecurityController extends Controller
     }
 
     /**
-     * Update .env file with Turnstile settings
+     * เขียนค่าตั้งลง .env — ค่า null (ช่องที่เว้นว่าง) = คงค่าเดิมไว้
+     *
+     * เดิมช่องตัวเลขที่เว้นว่างถูกเขียนเป็นค่าว่าง ทำให้ตัวจำกัดการเข้าสู่ระบบล้ม ไม่มีใครล็อกอินได้ (2026-12-22)
+     *
+     * @param  array<string, string|int|null>  $settings
      */
-    protected function updateEnvFile(Request $request)
+    private function writeEnv(array $settings): void
     {
         $envPath = base_path('.env');
 
@@ -152,26 +156,17 @@ class SecurityController extends Controller
 
         $envContent = file_get_contents($envPath);
 
-        $envSettings = [
-            'CLOUDFLARE_TURNSTILE_ENABLED' => $request->has('turnstile_enabled') ? 'true' : 'false',
-            'CLOUDFLARE_TURNSTILE_SITE_KEY' => $request->input('turnstile_site_key', ''),
-            'CLOUDFLARE_TURNSTILE_SECRET_KEY' => $request->input('turnstile_secret_key', ''),
-            'CLOUDFLARE_TURNSTILE_BYPASS_ADMIN' => $request->has('turnstile_bypass_admin') ? 'true' : 'false',
-            'CLOUDFLARE_TURNSTILE_THEME' => $request->input('turnstile_theme', 'auto'),
-            'CLOUDFLARE_TURNSTILE_SIZE' => $request->input('turnstile_size', 'normal'),
-            'CLOUDFLARE_TURNSTILE_LOGIN' => $request->has('turnstile_login') ? 'true' : 'false',
-            'CLOUDFLARE_TURNSTILE_REGISTER' => $request->has('turnstile_register') ? 'true' : 'false',
-            'CLOUDFLARE_TURNSTILE_PASSWORD_CHANGE' => $request->has('turnstile_password_change') ? 'true' : 'false',
-            'CLOUDFLARE_TURNSTILE_PROFILE_UPDATE' => $request->has('turnstile_profile_update') ? 'true' : 'false',
-            'CLOUDFLARE_TURNSTILE_WITHDRAWAL' => $request->has('turnstile_withdrawal') ? 'true' : 'false',
-            'CLOUDFLARE_TURNSTILE_AFFILIATE_APP' => $request->has('turnstile_affiliate_app') ? 'true' : 'false',
-        ];
+        foreach ($settings as $key => $value) {
+            if ($value === null) {
+                continue;
+            }
 
-        foreach ($envSettings as $key => $value) {
+            $line = "{$key}={$value}";
             if (preg_match("/^{$key}=/m", $envContent)) {
-                $envContent = preg_replace("/^{$key}=.*/m", "{$key}={$value}", $envContent);
+                // ใช้ callback — ค่าที่มี $ หรือ \ ต้องไม่ถูกตีความเป็นกลุ่มของ regex
+                $envContent = preg_replace_callback("/^{$key}=.*/m", fn () => $line, $envContent);
             } else {
-                $envContent .= "\n{$key}={$value}";
+                $envContent .= "\n{$line}";
             }
         }
 
@@ -182,37 +177,37 @@ class SecurityController extends Controller
     }
 
     /**
+     * Update .env file with Turnstile settings
+     */
+    protected function updateEnvFile(Request $request)
+    {
+        $this->writeEnv([
+            'CLOUDFLARE_TURNSTILE_ENABLED' => $request->has('turnstile_enabled') ? 'true' : 'false',
+            'CLOUDFLARE_TURNSTILE_SITE_KEY' => (string) $request->input('turnstile_site_key'),
+            'CLOUDFLARE_TURNSTILE_SECRET_KEY' => (string) $request->input('turnstile_secret_key'),
+            'CLOUDFLARE_TURNSTILE_BYPASS_ADMIN' => $request->has('turnstile_bypass_admin') ? 'true' : 'false',
+            'CLOUDFLARE_TURNSTILE_THEME' => $request->input('turnstile_theme'),
+            'CLOUDFLARE_TURNSTILE_SIZE' => $request->input('turnstile_size'),
+            'CLOUDFLARE_TURNSTILE_LOGIN' => $request->has('turnstile_login') ? 'true' : 'false',
+            'CLOUDFLARE_TURNSTILE_REGISTER' => $request->has('turnstile_register') ? 'true' : 'false',
+            'CLOUDFLARE_TURNSTILE_PASSWORD_CHANGE' => $request->has('turnstile_password_change') ? 'true' : 'false',
+            'CLOUDFLARE_TURNSTILE_PROFILE_UPDATE' => $request->has('turnstile_profile_update') ? 'true' : 'false',
+            'CLOUDFLARE_TURNSTILE_WITHDRAWAL' => $request->has('turnstile_withdrawal') ? 'true' : 'false',
+            'CLOUDFLARE_TURNSTILE_AFFILIATE_APP' => $request->has('turnstile_affiliate_app') ? 'true' : 'false',
+        ]);
+    }
+
+    /**
      * Update .env file with Rate Limiting settings
      */
     protected function updateEnvFileRateLimit(Request $request)
     {
-        $envPath = base_path('.env');
-
-        if (! file_exists($envPath)) {
-            return;
-        }
-
-        $envContent = file_get_contents($envPath);
-
-        $envSettings = [
+        $this->writeEnv([
             'RATE_LIMITING_ENABLED' => $request->has('rate_limiting_enabled') ? 'true' : 'false',
-            'RATE_LIMIT_LOGIN_MAX_ATTEMPTS' => $request->input('rate_limit_login_max_attempts', 5),
-            'RATE_LIMIT_LOGIN_DECAY_MINUTES' => $request->input('rate_limit_login_decay_minutes', 15),
-            'RATE_LIMIT_LOGIN_LOCKOUT_MINUTES' => $request->input('rate_limit_login_lockout_minutes', 30),
-        ];
-
-        foreach ($envSettings as $key => $value) {
-            if (preg_match("/^{$key}=/m", $envContent)) {
-                $envContent = preg_replace("/^{$key}=.*/m", "{$key}={$value}", $envContent);
-            } else {
-                $envContent .= "\n{$key}={$value}";
-            }
-        }
-
-        file_put_contents($envPath, $envContent);
-
-        // ลบ config cache ไม่งั้นค่าใหม่ไม่มีผลจนกว่า deploy รอบหน้า
-        \App\Support\EnvFileConfigCache::forget();
+            'RATE_LIMIT_LOGIN_MAX_ATTEMPTS' => $request->input('rate_limit_login_max_attempts'),
+            'RATE_LIMIT_LOGIN_DECAY_MINUTES' => $request->input('rate_limit_login_decay_minutes'),
+            'RATE_LIMIT_LOGIN_LOCKOUT_MINUTES' => $request->input('rate_limit_login_lockout_minutes'),
+        ]);
     }
 
     /**
@@ -448,49 +443,28 @@ class SecurityController extends Controller
      */
     protected function updateEnvFileAutoBan(Request $request)
     {
-        $envPath = base_path('.env');
-
-        if (! file_exists($envPath)) {
-            return;
-        }
-
-        $envContent = file_get_contents($envPath);
-
-        $envSettings = [
+        $this->writeEnv([
             'AUTO_BAN_ENABLED' => $request->has('auto_ban_enabled') ? 'true' : 'false',
             // Failed Login
             'AUTO_BAN_FAILED_LOGIN_ENABLED' => $request->has('auto_ban_failed_login_enabled') ? 'true' : 'false',
-            'AUTO_BAN_FAILED_LOGIN_THRESHOLD' => $request->input('auto_ban_failed_login_threshold', 10),
-            'AUTO_BAN_FAILED_LOGIN_TIME_WINDOW' => $request->input('auto_ban_failed_login_time_window', 30),
-            'AUTO_BAN_FAILED_LOGIN_BAN_DURATION' => $request->input('auto_ban_failed_login_ban_duration', 1440),
+            'AUTO_BAN_FAILED_LOGIN_THRESHOLD' => $request->input('auto_ban_failed_login_threshold'),
+            'AUTO_BAN_FAILED_LOGIN_TIME_WINDOW' => $request->input('auto_ban_failed_login_time_window'),
+            'AUTO_BAN_FAILED_LOGIN_BAN_DURATION' => $request->input('auto_ban_failed_login_ban_duration'),
             // Turnstile
             'AUTO_BAN_TURNSTILE_ENABLED' => $request->has('auto_ban_turnstile_enabled') ? 'true' : 'false',
-            'AUTO_BAN_TURNSTILE_THRESHOLD' => $request->input('auto_ban_turnstile_threshold', 15),
-            'AUTO_BAN_TURNSTILE_TIME_WINDOW' => $request->input('auto_ban_turnstile_time_window', 60),
-            'AUTO_BAN_TURNSTILE_BAN_DURATION' => $request->input('auto_ban_turnstile_ban_duration', 720),
+            'AUTO_BAN_TURNSTILE_THRESHOLD' => $request->input('auto_ban_turnstile_threshold'),
+            'AUTO_BAN_TURNSTILE_TIME_WINDOW' => $request->input('auto_ban_turnstile_time_window'),
+            'AUTO_BAN_TURNSTILE_BAN_DURATION' => $request->input('auto_ban_turnstile_ban_duration'),
             // Rate Limit
             'AUTO_BAN_RATE_LIMIT_ENABLED' => $request->has('auto_ban_rate_limit_enabled') ? 'true' : 'false',
-            'AUTO_BAN_RATE_LIMIT_THRESHOLD' => $request->input('auto_ban_rate_limit_threshold', 20),
-            'AUTO_BAN_RATE_LIMIT_TIME_WINDOW' => $request->input('auto_ban_rate_limit_time_window', 60),
-            'AUTO_BAN_RATE_LIMIT_BAN_DURATION' => $request->input('auto_ban_rate_limit_ban_duration', 480),
+            'AUTO_BAN_RATE_LIMIT_THRESHOLD' => $request->input('auto_ban_rate_limit_threshold'),
+            'AUTO_BAN_RATE_LIMIT_TIME_WINDOW' => $request->input('auto_ban_rate_limit_time_window'),
+            'AUTO_BAN_RATE_LIMIT_BAN_DURATION' => $request->input('auto_ban_rate_limit_ban_duration'),
             // Notifications
             'AUTO_BAN_NOTIFICATIONS_ENABLED' => $request->has('auto_ban_notifications_enabled') ? 'true' : 'false',
             'AUTO_BAN_EMAIL_ENABLED' => $request->has('auto_ban_email_enabled') ? 'true' : 'false',
-            'AUTO_BAN_EMAIL_RECIPIENTS' => $request->input('auto_ban_email_recipients', 'admin@example.com'),
-        ];
-
-        foreach ($envSettings as $key => $value) {
-            if (preg_match("/^{$key}=/m", $envContent)) {
-                $envContent = preg_replace("/^{$key}=.*/m", "{$key}={$value}", $envContent);
-            } else {
-                $envContent .= "\n{$key}={$value}";
-            }
-        }
-
-        file_put_contents($envPath, $envContent);
-
-        // ลบ config cache ไม่งั้นค่าใหม่ไม่มีผลจนกว่า deploy รอบหน้า
-        \App\Support\EnvFileConfigCache::forget();
+            'AUTO_BAN_EMAIL_RECIPIENTS' => $request->input('auto_ban_email_recipients'),
+        ]);
     }
 
     /**
@@ -862,30 +836,9 @@ class SecurityController extends Controller
      */
     protected function updateEnvFileThreatSettings(Request $request)
     {
-        $envPath = base_path('.env');
-
-        if (! file_exists($envPath)) {
-            return;
-        }
-
-        $envContent = file_get_contents($envPath);
-
-        $envSettings = [
-            'ABUSEIPDB_API_KEY' => $request->input('abuseipdb_api_key', ''),
-            'IPQUALITYSCORE_API_KEY' => $request->input('ipqualityscore_api_key', ''),
-        ];
-
-        foreach ($envSettings as $key => $value) {
-            if (preg_match("/^{$key}=/m", $envContent)) {
-                $envContent = preg_replace("/^{$key}=.*/m", "{$key}={$value}", $envContent);
-            } else {
-                $envContent .= "\n{$key}={$value}";
-            }
-        }
-
-        file_put_contents($envPath, $envContent);
-
-        // ลบ config cache ไม่งั้นค่าใหม่ไม่มีผลจนกว่า deploy รอบหน้า
-        \App\Support\EnvFileConfigCache::forget();
+        $this->writeEnv([
+            'ABUSEIPDB_API_KEY' => (string) $request->input('abuseipdb_api_key'),
+            'IPQUALITYSCORE_API_KEY' => (string) $request->input('ipqualityscore_api_key'),
+        ]);
     }
 }

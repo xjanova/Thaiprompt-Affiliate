@@ -7,6 +7,7 @@ use App\Jobs\SendScheduledBroadcast;
 use App\Models\LineBroadcastMessage;
 use App\Models\LineFlexMessageTemplate;
 use App\Models\User;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -82,7 +83,7 @@ class LineBroadcastController extends Controller
                 ->with('success', 'ส่งคำสั่งไปยัง Queue แล้ว! ระบบจะเริ่มส่งข้อความในไม่ช้า');
 
         } catch (\Exception $e) {
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -114,7 +115,7 @@ class LineBroadcastController extends Controller
                 ->with('success', 'เริ่มการส่งซ้ำแล้ว!');
 
         } catch (\Exception $e) {
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 

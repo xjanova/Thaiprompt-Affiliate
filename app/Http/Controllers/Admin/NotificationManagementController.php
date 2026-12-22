@@ -7,6 +7,7 @@ use App\Models\Notification;
 use App\Models\NotificationTemplate;
 use App\Models\User;
 use App\Services\NotificationService;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 
 class NotificationManagementController extends Controller
@@ -149,7 +150,7 @@ class NotificationManagementController extends Controller
             return redirect()
                 ->back()
                 ->withInput()
-                ->with('error', 'เกิดข้อผิดพลาดในการส่งการแจ้งเตือน: '.$e->getMessage());
+                ->with('error', AdminErrorText::from($e, 'เกิดข้อผิดพลาดในการส่งการแจ้งเตือน'));
         }
     }
 

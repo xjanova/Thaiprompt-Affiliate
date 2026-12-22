@@ -11,6 +11,7 @@ use App\Services\AI\DocumentProcessorService;
 use App\Services\AI\EmbeddingService;
 use App\Services\AI\RagService;
 use App\Services\AI\TextChunkingService;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -140,7 +141,7 @@ class KnowledgeBaseController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return back()->with('error', 'Failed to create knowledge base: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 

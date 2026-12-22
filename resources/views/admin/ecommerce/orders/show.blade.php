@@ -13,7 +13,7 @@
         'violet' => 'var(--tr-gold-ink)',
         'mute' => 'var(--ink2)',
     ];
-    $pill = fn (string $color) => "background:color-mix(in srgb, {$color} 16%, transparent); color:color-mix(in srgb, {$color} 74%, var(--ink));";
+    $pill = fn (string $color) => "background:color-mix(in srgb, {$color} 16%, transparent); color:{$color};";
     $statusColor = [
         'pending' => $c['warn'], 'paid' => $c['info'], 'processing' => $c['info'],
         'shipped' => $c['violet'], 'delivered' => $c['ok'], 'completed' => $c['ok'],

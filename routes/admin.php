@@ -131,7 +131,6 @@ use App\Http\Controllers\Admin\SiteSettingsController;
 use App\Http\Controllers\Admin\SloganController;
 use App\Http\Controllers\Admin\SmsCheckerAdminController;
 use App\Http\Controllers\Admin\StorefrontSettingsController;
-use App\Http\Controllers\Admin\SuperAdminHotelController;
 use App\Http\Controllers\Admin\TarotManagementController;
 use App\Http\Controllers\Admin\TeamTransferController;
 use App\Http\Controllers\Admin\ThaipromptRichMenuController;
@@ -1768,17 +1767,6 @@ Route::prefix('hotel-owners')->name('hotel-owners.')->group(function () {
     Route::post('/{id}/assign-hotel', [HotelOwnerController::class, 'assignHotel'])->name('assign-hotel');
     Route::delete('/{id}/unassign-hotel', [HotelOwnerController::class, 'unassignHotel'])->name('unassign-hotel');
     Route::get('/api/statistics', [HotelOwnerController::class, 'statistics'])->name('api.statistics');
-});
-
-// Hotel Management API (Super Admin) - Provides additional endpoints for hotel management
-// Note: These routes extend the main hotels routes defined above (line 1069)
-Route::prefix('hotels')->name('hotels.api.')->group(function () {
-    Route::get('/statistics', [SuperAdminHotelController::class, 'statistics'])->name('statistics');
-    Route::get('/cities', [SuperAdminHotelController::class, 'getCities'])->name('cities');
-    Route::get('/available-owners', [SuperAdminHotelController::class, 'getAvailableOwners'])->name('available-owners');
-    Route::patch('/{id}/toggle-active', [SuperAdminHotelController::class, 'toggleActive'])->name('toggle-active');
-    Route::patch('/{id}/toggle-featured', [SuperAdminHotelController::class, 'toggleFeatured'])->name('toggle-featured');
-    Route::delete('/{id}/gallery-image', [SuperAdminHotelController::class, 'removeGalleryImage'])->name('remove-gallery-image');
 });
 
 // ========================================

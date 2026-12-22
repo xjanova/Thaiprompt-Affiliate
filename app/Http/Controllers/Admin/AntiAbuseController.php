@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Models\UserBlock;
 use App\Models\UserTrustScore;
 use App\Services\AntiAbuseService;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -585,7 +586,7 @@ class AntiAbuseController extends Controller
         } catch (\DomainException $e) {
             return redirect()
                 ->route('admin.anti-abuse.penalties')
-                ->with('error', $e->getMessage());
+                ->with('error', AdminErrorText::from($e));
         } catch (\Exception $e) {
             Log::error('Failed to charge penalty', [
                 'penalty_id' => $penalty->id,
