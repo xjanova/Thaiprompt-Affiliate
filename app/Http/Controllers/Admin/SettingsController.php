@@ -475,7 +475,8 @@ class SettingsController extends Controller
         ]);
 
         // Update enabled status
-        Setting::set('google_vision_enabled', $request->has('google_vision_enabled') || $request->boolean('google_vision_enabled') ? '1' : '0', 'boolean', 'ocr');
+        // ใช้ค่าจริง (เดิมเช็คแค่ has() ทำให้ส่ง false มาก็ยังเปิดอยู่)
+        Setting::set('google_vision_enabled', $request->boolean('google_vision_enabled') ? '1' : '0', 'boolean', 'ocr');
 
         // Update project ID
         if ($request->filled('google_vision_project_id')) {
@@ -483,7 +484,10 @@ class SettingsController extends Controller
         }
 
         // Update Cloud Vision API Key (ใหม่)
-        if ($request->has('cloud_vision_api_key')) {
+        // ช่องว่าง = คงคีย์เดิม (หน้าเว็บไม่ส่งคีย์เดิมกลับไป) ลบคีย์ต้องติ๊กสั่งลบ
+        if ($request->boolean('clear_cloud_vision_api_key')) {
+            Setting::set('cloud_vision_api_key', '', 'string', 'ocr');
+        } elseif ($request->filled('cloud_vision_api_key')) {
             Setting::set('cloud_vision_api_key', $request->cloud_vision_api_key, 'string', 'ocr');
         }
 
@@ -654,7 +658,8 @@ class SettingsController extends Controller
         // Validation rules
         $validated = $request->validate([
             // API Key
-            'google_maps_api_key' => ['nullable', 'string', 'max:500'],
+            // จำกัดอักขระ เพราะค่านี้ถูกเขียนลง .env
+            'google_maps_api_key' => ['nullable', 'string', 'max:500', 'regex:/^[A-Za-z0-9_\-]+$/'],
 
             // Enable/Disable Features
             'google_maps_enabled' => ['nullable', 'boolean'],

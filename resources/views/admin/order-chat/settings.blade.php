@@ -2,126 +2,76 @@
     แอดมิน: ตั้งค่าแชท + โทรในระบบระหว่างออเดอร์ (admin.order-chat.settings)
     ตัวแปร: values (OrderChatSettings::all()), mediaDisk (r2|local), turnConfigured, stats
 --}}
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'แชท & โทรระหว่างออเดอร์')
 
-@section('own-errors', '1')
-
 @section('content')
-<div class="" x-data="{ enabled: @js((bool) old('enabled', $values['enabled'])), calls: @js((bool) old('calls_enabled', $values['calls_enabled'])) }">
-    <div class="mb-6">
-        <h1 class="text-2xl font-bold text-tr-ink">💬📞 แชท & โทรระหว่างออเดอร์</h1>
-        <p class="mt-1 text-sm text-tr-muted">
-            ผู้ซื้อ · ร้าน · ไรเดอร์ คุยกันในห้องของออเดอร์ ส่งรูป ข้อความเสียง ปักหมุด และโทรผ่านแอป/เว็บได้ฟรี (ไม่ใช้เบอร์โทร)
-        </p>
-    </div>
+<x-royal.page-header title="แชท & โทรระหว่างออเดอร์" icon="fa-comments" sub="ผู้ซื้อ · ร้าน · ไรเดอร์ คุยกันในห้องของออเดอร์ ส่งรูป ข้อความเสียง ปักหมุด และโทรผ่านแอป/เว็บได้ฟรี (ไม่ใช้เบอร์โทร)" />
 
-    @if(session('success'))
-        <div class="mb-4 rounded-xl border border-tr-success px-4 py-3 text-sm text-tr-success bg-tr-success-soft">{{ session('success') }}</div>
-    @endif
-    @if($errors->any())
-        <div class="mb-4 rounded-xl border border-tr-danger px-4 py-3 text-sm text-tr-danger bg-tr-danger-soft">
-            @foreach($errors->all() as $error)<div>{{ $error }}</div>@endforeach
-        </div>
-    @endif
-
+<div class="space-y-4 md:space-y-5" x-data="{ enabled: @js((bool) old('enabled', $values['enabled'])), calls: @js((bool) old('calls_enabled', $values['calls_enabled'])) }">
     {{-- สถิติ 7 วัน --}}
-    <div class="mb-6 grid grid-cols-2 gap-3 md:grid-cols-5">
-        @foreach([
-            ['ห้องแชททั้งหมด', $stats['conversations']],
-            ['ข้อความ 7 วัน', $stats['messages_7d']],
-            ['สายโทร 7 วัน', $stats['calls_7d']],
-            ['นาทีโทร 7 วัน', $stats['call_minutes_7d']],
-            ['ไฟล์ที่เก็บอยู่', $stats['media_files']],
-        ] as [$label, $value])
-            <div class="rounded-xl p-4 ring-1 ring-tr-border bg-tr-surface">
-                <p class="text-xs text-tr-muted">{{ $label }}</p>
-                <p class="text-2xl font-bold text-tr-ink">{{ number_format((int) $value) }}</p>
-            </div>
-        @endforeach
+    <div class="grid grid-cols-2 xl:grid-cols-5 gap-3 md:gap-4">
+        <x-royal.kpi label="ห้องแชททั้งหมด" :value="number_format((int) $stats['conversations'])" icon="fa-comments" />
+        <x-royal.kpi label="ข้อความ 7 วัน" :value="number_format((int) $stats['messages_7d'])" icon="fa-message" tone="info" />
+        <x-royal.kpi label="สายโทร 7 วัน" :value="number_format((int) $stats['calls_7d'])" icon="fa-phone" tone="success" />
+        <x-royal.kpi label="นาทีโทร 7 วัน" :value="number_format((int) $stats['call_minutes_7d'])" icon="fa-clock" />
+        <x-royal.kpi label="ไฟล์ที่เก็บอยู่" :value="number_format((int) $stats['media_files'])" icon="fa-folder-open" class="col-span-2 xl:col-span-1" />
     </div>
 
-    <form method="POST" action="{{ route('admin.order-chat.settings.save') }}" class="space-y-6 rounded-xl p-6 ring-1 ring-tr-border bg-tr-surface">
+    <form method="POST" action="{{ route('admin.order-chat.settings.save') }}" class="grid grid-cols-1 xl:grid-cols-3 gap-4 md:gap-5 items-start">
         @csrf
 
-        {{-- สวิตช์ --}}
-        <div class="grid gap-4 md:grid-cols-2">
-            <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-tr-border p-4 transition hover:bg-tr-sunken">
-                <input type="hidden" name="enabled" :value="enabled ? 1 : 0">
-                <button type="button" role="switch" :aria-checked="enabled.toString()" @click="enabled = !enabled"
-                        class="relative mt-0.5 inline-flex h-6 w-11 shrink-0 rounded-full transition"
-                        :class="enabled ? 'bg-tr-success-fill' : 'bg-tr-border'">
-                    <span class="absolute top-0.5 h-5 w-5 rounded-full shadow transition bg-tr-surface" :class="enabled ? 'left-5' : 'left-0.5'"></span>
-                </button>
-                <span>
-                    <span class="block font-semibold text-tr-ink">เปิดแชทออเดอร์</span>
-                    <span class="block text-xs text-tr-muted">ปิด = ปุ่มแชทหายจากทุกหน้า (ข้อความเดิมยังเก็บไว้)</span>
-                </span>
-            </label>
-
-            <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-tr-border p-4 transition hover:bg-tr-sunken"
-                   :class="!enabled && 'opacity-50'">
-                <input type="hidden" name="calls_enabled" :value="calls ? 1 : 0">
-                <button type="button" role="switch" :aria-checked="calls.toString()" @click="calls = !calls"
-                        class="relative mt-0.5 inline-flex h-6 w-11 shrink-0 rounded-full transition"
-                        :class="calls ? 'bg-tr-success-fill' : 'bg-tr-border'">
-                    <span class="absolute top-0.5 h-5 w-5 rounded-full shadow transition bg-tr-surface" :class="calls ? 'left-5' : 'left-0.5'"></span>
-                </button>
-                <span>
-                    <span class="block font-semibold text-tr-ink">เปิดโทรผ่านระบบ</span>
-                    <span class="block text-xs text-tr-muted">โทรเสียงผ่านเน็ต (WebRTC) ไม่บันทึกเสียง · ต้องเปิดแชทด้วย</span>
-                </span>
-            </label>
-        </div>
-
-        {{-- ตัวเลข --}}
-        <div class="grid gap-4 md:grid-cols-3">
-            <div>
-                <label for="media_retention_days" class="mb-1 block text-sm font-medium text-tr-ink">เก็บรูป/ข้อความเสียง (วัน)</label>
-                <input id="media_retention_days" type="number" name="media_retention_days" min="1" max="365" required
-                       value="{{ old('media_retention_days', $values['media_retention_days']) }}"
-                       class="w-full rounded-lg border-tr-field">
-                <p class="mt-1 text-xs text-tr-muted">เกินแล้วลบไฟล์อัตโนมัติ (ตัวข้อความยังอยู่)</p>
-            </div>
-            <div>
-                <label for="max_call_minutes" class="mb-1 block text-sm font-medium text-tr-ink">โทรได้นานสุด (นาทีต่อสาย)</label>
-                <input id="max_call_minutes" type="number" name="max_call_minutes" min="1" max="120" required
-                       value="{{ old('max_call_minutes', $values['max_call_minutes']) }}"
-                       class="w-full rounded-lg border-tr-field">
-                <p class="mt-1 text-xs text-tr-muted">ครบเวลาแล้วตัดสายเอง (คุมค่า TURN)</p>
-            </div>
-            <div>
-                <label for="read_only_after_hours" class="mb-1 block text-sm font-medium text-tr-ink">ปิดห้องหลังออเดอร์จบ (ชั่วโมง)</label>
-                <input id="read_only_after_hours" type="number" name="read_only_after_hours" min="1" max="168" required
-                       value="{{ old('read_only_after_hours', $values['read_only_after_hours']) }}"
-                       class="w-full rounded-lg border-tr-field">
-                <p class="mt-1 text-xs text-tr-muted">ส่งถึง/ยกเลิกแล้วเกินนี้ = อ่านอย่างเดียว</p>
-            </div>
-        </div>
-
-        {{-- สถานะโครงสร้าง --}}
-        <div class="grid gap-3 rounded-xl p-4 text-sm md:grid-cols-2 bg-tr-sunken">
-            <div class="flex items-start gap-2">
-                <span class="mt-0.5">{{ $mediaDisk === 'r2' ? '🟢' : '🟡' }}</span>
-                <div>
-                    <p class="font-medium text-tr-ink">ที่เก็บไฟล์: {{ $mediaDisk === 'r2' ? 'Cloudflare R2 (ส่วนตัว)' : 'ดิสก์ของเซิร์ฟเวอร์' }}</p>
-                    <p class="text-xs text-tr-muted">ตั้ง ORDER_CHAT_R2_BUCKET ใน .env เพื่อย้ายไป R2 · ลิงก์เปิดไฟล์ลงชื่อ อายุ {{ (int) config('order_chat.media.url_ttl_minutes', 60) }} นาที</p>
+        <div class="xl:col-span-2 space-y-4 md:space-y-5">
+            <x-royal.card title="การเปิดใช้งาน" icon="fa-toggle-on">
+                <div class="grid gap-3 md:grid-cols-2">
+                    <label class="tr-option">
+                        {{-- ส่งค่า 1/0 เสมอผ่าน hidden (กติกา required|boolean) --}}
+                        <input type="hidden" name="enabled" :value="enabled ? 1 : 0">
+                        <input type="checkbox" class="tr-switch" x-model="enabled">
+                        <span><b class="block">เปิดแชทออเดอร์</b><span class="tr-hint">ปิด = ปุ่มแชทหายจากทุกหน้า (ข้อความเดิมยังเก็บไว้)</span></span>
+                    </label>
+                    <label class="tr-option" :class="!enabled && 'opacity-50'">
+                        <input type="hidden" name="calls_enabled" :value="calls ? 1 : 0">
+                        <input type="checkbox" class="tr-switch" x-model="calls">
+                        <span><b class="block">เปิดโทรผ่านระบบ</b><span class="tr-hint">โทรเสียงผ่านเน็ต (WebRTC) ไม่บันทึกเสียง · ต้องเปิดแชทด้วย</span></span>
+                    </label>
                 </div>
-            </div>
-            <div class="flex items-start gap-2">
-                <span class="mt-0.5">{{ $turnConfigured ? '🟢' : '🟡' }}</span>
-                <div>
-                    <p class="font-medium text-tr-ink">ตัวช่วยต่อสาย: {{ $turnConfigured ? 'STUN + Cloudflare TURN' : 'STUN อย่างเดียว' }}</p>
-                    <p class="text-xs text-tr-muted">{{ $turnConfigured ? 'โทรติดได้แทบทุกเครือข่าย' : 'บางเครือข่ายมือถืออาจโทรไม่ติด — ตั้ง CLOUDFLARE_TURN_KEY_ID + CLOUDFLARE_TURN_KEY_API_TOKEN' }}</p>
+            </x-royal.card>
+
+            <x-royal.card title="ระยะเวลาและขีดจำกัด" icon="fa-clock">
+                <div class="grid gap-4 md:grid-cols-3">
+                    <div>
+                        <label for="media_retention_days" class="tr-label">เก็บรูป/ข้อความเสียง (วัน)</label>
+                        <input id="media_retention_days" type="number" name="media_retention_days" min="1" max="365" required value="{{ old('media_retention_days', $values['media_retention_days']) }}" class="tr-input">
+                        <p class="tr-help">เกินแล้วลบไฟล์อัตโนมัติ (ตัวข้อความยังอยู่)</p>
+                    </div>
+                    <div>
+                        <label for="max_call_minutes" class="tr-label">โทรได้นานสุด (นาทีต่อสาย)</label>
+                        <input id="max_call_minutes" type="number" name="max_call_minutes" min="1" max="120" required value="{{ old('max_call_minutes', $values['max_call_minutes']) }}" class="tr-input">
+                        <p class="tr-help">ครบเวลาแล้วตัดสายเอง (คุมค่า TURN)</p>
+                    </div>
+                    <div>
+                        <label for="read_only_after_hours" class="tr-label">ปิดห้องหลังออเดอร์จบ (ชั่วโมง)</label>
+                        <input id="read_only_after_hours" type="number" name="read_only_after_hours" min="1" max="168" required value="{{ old('read_only_after_hours', $values['read_only_after_hours']) }}" class="tr-input">
+                        <p class="tr-help">ส่งถึง/ยกเลิกแล้วเกินนี้ = อ่านอย่างเดียว</p>
+                    </div>
                 </div>
-            </div>
+            </x-royal.card>
         </div>
 
-        <div class="flex justify-end">
-            <button type="submit" class="w-full rounded-xl px-6 py-3 font-semibold transition md:w-auto bg-tr-primary text-tr-on-primary">
-                บันทึกการตั้งค่า
-            </button>
+        <div class="space-y-4 md:space-y-5">
+            <x-royal.card title="สถานะโครงสร้าง" icon="fa-server">
+                <div class="space-y-3">
+                    <x-royal.alert :tone="$mediaDisk === 'r2' ? 'success' : 'warning'" :title="'ที่เก็บไฟล์: '.($mediaDisk === 'r2' ? 'Cloudflare R2 (ส่วนตัว)' : 'ดิสก์ของเซิร์ฟเวอร์')">
+                        <span class="tr-hint">ตั้ง ORDER_CHAT_R2_BUCKET ใน .env เพื่อย้ายไป R2 · ลิงก์เปิดไฟล์ลงชื่อ อายุ {{ (int) config('order_chat.media.url_ttl_minutes', 60) }} นาที</span>
+                    </x-royal.alert>
+                    <x-royal.alert :tone="$turnConfigured ? 'success' : 'warning'" :title="'ตัวช่วยต่อสาย: '.($turnConfigured ? 'STUN + Cloudflare TURN' : 'STUN อย่างเดียว')">
+                        <span class="tr-hint">{{ $turnConfigured ? 'โทรติดได้แทบทุกเครือข่าย' : 'บางเครือข่ายมือถืออาจโทรไม่ติด — ตั้ง CLOUDFLARE_TURN_KEY_ID + CLOUDFLARE_TURN_KEY_API_TOKEN' }}</span>
+                    </x-royal.alert>
+                    <button type="submit" class="tr-btn tr-btn-primary tr-btn-block"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึกการตั้งค่า</button>
+                </div>
+            </x-royal.card>
         </div>
     </form>
 </div>

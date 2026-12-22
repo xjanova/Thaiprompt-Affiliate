@@ -84,13 +84,15 @@
                         <span class="text-tr-danger">*</span>
                     </label>
                     <input
-                        type="text"
+                        type="password"
+                        autocomplete="off"
                         x-model="form.google_maps_api_key"
                         class="input-glass w-full font-mono text-sm"
-                        placeholder="AIzaSy..."
+                        aria-label="Google Maps API Key"
+                        placeholder="{{ ($settings['google_maps_api_key']->value ?? '') !== '' ? 'บันทึกคีย์ไว้แล้ว — เว้นว่างถ้าไม่เปลี่ยน' : 'AIzaSy...' }}"
                     >
                     <p class="text-tr-muted text-xs mt-1">
-                        ⚠️ API Key จะถูกเก็บใน database และ .env file
+                        <i class="fas fa-triangle-exclamation text-tr-warning mr-1" aria-hidden="true"></i>API Key จะถูกเก็บใน database และ .env file
                     </p>
                 </div>
 
@@ -471,27 +473,27 @@
                     <div>
                         <label class="block text-tr-muted font-medium mb-2">โหมดการเดินทางเริ่มต้น</label>
                         <select x-model="form.google_maps_default_mode" class="input-glass w-full">
-                            <option value="driving">🚗 ขับรถ (Driving)</option>
-                            <option value="walking">🚶 เดิน (Walking)</option>
-                            <option value="bicycling">🚴 ปั่นจักรยาน (Bicycling)</option>
-                            <option value="transit">🚌 ขนส่งสาธารณะ (Transit)</option>
+                            <option value="driving">ขับรถ (Driving)</option>
+                            <option value="walking">เดิน (Walking)</option>
+                            <option value="bicycling">ปั่นจักรยาน (Bicycling)</option>
+                            <option value="transit">ขนส่งสาธารณะ (Transit)</option>
                         </select>
                     </div>
 
                     <div>
                         <label class="block text-tr-muted font-medium mb-2">ภาษา</label>
                         <select x-model="form.google_maps_geocoding_language" class="input-glass w-full">
-                            <option value="th">🇹🇭 ไทย (Thai)</option>
-                            <option value="en">🇺🇸 อังกฤษ (English)</option>
+                            <option value="th">ไทย (Thai)</option>
+                            <option value="en">อังกฤษ (English)</option>
                         </select>
                     </div>
 
                     <div>
                         <label class="block text-tr-muted font-medium mb-2">ภูมิภาค</label>
                         <select x-model="form.google_maps_geocoding_region" class="input-glass w-full">
-                            <option value="TH">🇹🇭 ประเทศไทย (TH)</option>
-                            <option value="US">🇺🇸 สหรัฐอเมริกา (US)</option>
-                            <option value="GB">🇬🇧 สหราชอาณาจักร (GB)</option>
+                            <option value="TH">ประเทศไทย (TH)</option>
+                            <option value="US">สหรัฐอเมริกา (US)</option>
+                            <option value="GB">สหราชอาณาจักร (GB)</option>
                         </select>
                     </div>
 
@@ -550,7 +552,8 @@ function googleMapsSettings() {
         ],
 
         form: {
-            google_maps_api_key: '{{ $settings["google_maps_api_key"]->value ?? "" }}',
+            // ไม่ส่งคีย์ที่บันทึกไว้ออกมาใน HTML — ค่าว่าง = ใช้คีย์เดิม
+            google_maps_api_key: '',
             google_maps_enabled: {{ ($settings["google_maps_enabled"]->value ?? 1) ? 'true' : 'false' }},
             google_maps_geocoding_enabled: {{ ($settings["google_maps_geocoding_enabled"]->value ?? 1) ? 'true' : 'false' }},
             google_maps_directions_enabled: {{ ($settings["google_maps_directions_enabled"]->value ?? 1) ? 'true' : 'false' }},
@@ -717,22 +720,18 @@ function googleMapsSettings() {
 
         getStatusText(status) {
             const statusMap = {
-                'enabled': '✓ เปิดใช้งาน',
-                'available': '⚡ พร้อมใช้',
-                'disabled': '✗ ปิดใช้งาน',
-                'unknown': '? ไม่ทราบ',
-                'error': '⚠ ข้อผิดพลาด',
+                'enabled': 'เปิดใช้งาน',
+                'available': 'พร้อมใช้',
+                'disabled': 'ปิดใช้งาน',
+                'unknown': 'ไม่ทราบ',
+                'error': 'ข้อผิดพลาด',
             };
             return statusMap[status] || status;
         },
 
         showToast(type, message) {
-            // ใช้ระบบ toast ของ admin-v3 layout
-            if (window.showNotification) {
-                window.showNotification(type, message);
-            } else {
-                alert(message);
-            }
+            // ใช้ระบบ toast ของโครงหลัก
+            window.dispatchEvent(new CustomEvent('notify', { detail: { type, message } }));
         },
     };
 }

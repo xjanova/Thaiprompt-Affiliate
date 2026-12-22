@@ -1,570 +1,155 @@
 {{--
     Admin GPS Monitoring Dashboard
-    แสดงตำแหน่ง GPS ทั้งหมดบนแผนที่แบบ Real-time
-    รองรับการกรองตามเงื่อนไขต่างๆ
+    แสดงตำแหน่ง GPS ทั้งหมดบนแผนที่แบบ Real-time รองรับการกรองตามเงื่อนไขต่างๆ
 --}}
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
-@section('title', 'GPS Monitoring Center')
+@section('title', 'ศูนย์ติดตาม GPS')
 
 @push('styles')
 <style>
-    /* Futuristic Radar Animation */
-    @keyframes radar-sweep {
-        0% { transform: rotate(0deg); }
-        100% { transform: rotate(360deg); }
-    }
-
-    @keyframes pulse-ring {
-        0% { transform: scale(0.8); opacity: 1; }
-        100% { transform: scale(2); opacity: 0; }
-    }
-
-    @keyframes data-flow {
-        0% { background-position: 0% 50%; }
-        50% { background-position: 100% 50%; }
-        100% { background-position: 0% 50%; }
-    }
-
-    .radar-sweep {
-        animation: radar-sweep 4s linear infinite;
-    }
-
-    .pulse-ring {
-        animation: pulse-ring 2s ease-out infinite;
-    }
-
-    .data-flow-bg {
-        background: linear-gradient(270deg, #10b981, #3b82f6, #8b5cf6, #10b981);
-        background-size: 400% 400%;
-        animation: data-flow 8s ease infinite;
-    }
-
-    /* Glassmorphism Panels */
-    .glass-panel {
-        background: rgba(255, 255, 255, 0.1);
-        backdrop-filter: blur(20px);
-        border: 1px solid rgba(255, 255, 255, 0.2);
-    }
-
-    .dark .glass-panel {
-        background: rgba(0, 0, 0, 0.3);
-        border: 1px solid rgba(255, 255, 255, 0.1);
-    }
-
-    /* Neon Glow Effects */
-    .neon-green { box-shadow: 0 0 10px #10b981, 0 0 20px rgba(16, 185, 129, 0.5); }
-    .neon-blue { box-shadow: 0 0 10px #3b82f6, 0 0 20px rgba(59, 130, 246, 0.5); }
-    .neon-purple { box-shadow: 0 0 10px #8b5cf6, 0 0 20px rgba(139, 92, 246, 0.5); }
-    .neon-red { box-shadow: 0 0 10px #ef4444, 0 0 20px rgba(239, 68, 68, 0.5); }
-
-    /* Map Container */
-    #gps-monitor-map {
-        height: calc(100vh - 200px);
-        min-height: 600px;
-    }
-
-    /* Custom Scrollbar */
-    .custom-scrollbar::-webkit-scrollbar {
-        width: 6px;
-    }
-    .custom-scrollbar::-webkit-scrollbar-track {
-        background: rgba(0, 0, 0, 0.1);
-        border-radius: 3px;
-    }
-    .custom-scrollbar::-webkit-scrollbar-thumb {
-        background: rgba(139, 92, 246, 0.5);
-        border-radius: 3px;
-    }
-
-    /* Fullscreen Mode */
-    .gps-fullscreen-mode {
-        position: fixed !important;
-        top: 0 !important;
-        left: 0 !important;
-        right: 0 !important;
-        bottom: 0 !important;
-        width: 100vw !important;
-        height: 100vh !important;
-        z-index: 9999 !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        max-width: none !important;
-        max-height: none !important;
-        border-radius: 0 !important;
-    }
-
-    .gps-fullscreen-mode #gps-monitor-map {
-        height: 100vh !important;
-        min-height: 100vh !important;
-        border-radius: 0 !important;
-    }
-
-    .gps-fullscreen-mode .gps-header-section {
-        display: none !important;
-    }
-
-    .gps-fullscreen-mode .gps-sidebar-section {
-        position: fixed;
-        left: 0;
-        top: 0;
-        bottom: 0;
-        z-index: 10001;
-        transition: transform 0.3s ease;
-    }
-
-    .gps-fullscreen-mode .gps-sidebar-section.sidebar-hidden {
-        transform: translateX(-100%);
-    }
-
-    .gps-fullscreen-mode .gps-map-section {
-        position: fixed;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        width: 100vw;
-        height: 100vh;
-    }
-
-    /* Fullscreen Exit Button (ปุ่มลอยที่มุมบนขวา) */
-    .fullscreen-exit-btn {
-        position: fixed;
-        top: 20px;
-        right: 20px;
-        z-index: 10002;
-        padding: 12px 20px;
-        background: linear-gradient(135deg, rgba(239, 68, 68, 0.9), rgba(220, 38, 38, 0.9));
-        backdrop-filter: blur(10px);
-        border: 1px solid rgba(255, 255, 255, 0.2);
-        border-radius: 12px;
-        color: white;
-        font-weight: 600;
-        cursor: pointer;
-        transition: all 0.3s ease;
-        box-shadow: 0 4px 20px rgba(239, 68, 68, 0.4);
-    }
-
-    .fullscreen-exit-btn:hover {
-        transform: scale(1.05);
-        box-shadow: 0 6px 30px rgba(239, 68, 68, 0.6);
-    }
-
-    /* Fullscreen Toggle Sidebar Button */
-    .fullscreen-toggle-sidebar {
-        position: fixed;
-        top: 50%;
-        left: 0;
-        transform: translateY(-50%);
-        z-index: 10001;
-        padding: 16px 8px;
-        background: rgba(139, 92, 246, 0.9);
-        backdrop-filter: blur(10px);
-        border: 1px solid rgba(255, 255, 255, 0.2);
-        border-left: none;
-        border-radius: 0 12px 12px 0;
-        color: white;
-        cursor: pointer;
-        transition: all 0.3s ease;
-    }
-
-    .fullscreen-toggle-sidebar:hover {
-        background: rgba(139, 92, 246, 1);
-        padding-right: 12px;
-    }
-
-    /* Fullscreen button active state */
-    .fullscreen-btn-active {
-        ring: 2px;
-        ring-color: #a855f7;
-        background: rgba(139, 92, 246, 0.3) !important;
-    }
+    #gps-monitor-map { height: calc(100vh - 340px); min-height: 480px; }
+    /* โหมดเต็มจอ: ใช้ได้ทั้ง Fullscreen API และ fallback แบบ CSS */
+    .gps-fullscreen-mode { position: fixed; inset: 0; z-index: 9999; background: var(--tr-page); overflow: auto; padding: 12px; }
+    .gps-fullscreen-mode .gps-header-section { display: none; }
+    .gps-fullscreen-mode #gps-monitor-map { height: calc(100vh - 24px); min-height: 0; }
+    .gps-fullscreen-mode .sidebar-hidden { display: none; }
 </style>
 @endpush
 
 @section('content')
-<div class="gps-monitor-wrapper"
-     x-data="gpsMonitoringCenter()"
-     :class="{ 'gps-fullscreen-mode': isFullscreen }">
-    {{-- Header --}}
-    <div class="sticky top-0 z-50 data-flow-bg gps-header-section">
-        <div class="bg-black/50 backdrop-blur-xl border-b border-white/10">
-            <div class="max-w-full mx-auto px-6 py-4">
-                <div class="flex items-center justify-between">
-                    {{-- Title --}}
-                    <div class="flex items-center gap-4">
-                        <div class="relative">
-                            <div class="w-12 h-12 rounded-full flex items-center justify-center bg-tr-raised border border-tr-gold-line text-tr-gold-ink">
-                                <i class="fas fa-satellite text-tr-gold-ink text-xl"></i>
-                            </div>
-                            <div class="absolute inset-0 w-12 h-12 rounded-full pulse-ring bg-tr-raised border border-tr-gold-line text-tr-gold-ink"></div>
-                        </div>
-                        <div>
-                            <h1 class="text-2xl font-bold text-white flex items-center gap-2">
-                                <span>GPS Monitoring Center</span>
-                                <span class="px-2 py-1 text-tr-success text-xs rounded-full border border-tr-success bg-tr-success-soft">
-                                    LIVE
-                                </span>
-                            </h1>
-                            <p class="text-white/80 text-sm">Real-time GPS Tracking Dashboard</p>
-                        </div>
-                    </div>
+<div x-data="gpsMonitoringCenter()" :class="{ 'gps-fullscreen-mode': isFullscreen }">
+    <div class="gps-header-section">
+        <x-royal.page-header title="ศูนย์ติดตาม GPS" icon="fa-location-dot" sub="ตำแหน่งผู้ให้บริการและผู้ใช้ระหว่างงาน อัปเดตแบบเรียลไทม์">
+            <span class="tr-hint">อัปเดตล่าสุด <span x-text="lastRefresh">-</span></span>
+            <button type="button" class="tr-btn" @click="refreshData()" :disabled="loading"><i class="fas fa-rotate" :class="loading && 'fa-spin'" aria-hidden="true"></i> รีเฟรช</button>
+        </x-royal.page-header>
 
-                    {{-- Quick Stats --}}
-                    <div class="flex items-center gap-6">
-                        <div class="text-center">
-                            <p class="text-3xl font-bold text-tr-gold" x-text="stats.activeProviders">0</p>
-                            <p class="text-xs text-white/80">Providers Online</p>
-                        </div>
-                        <div class="text-center">
-                            <p class="text-3xl font-bold text-tr-gold" x-text="stats.activeUsers">0</p>
-                            <p class="text-xs text-white/80">Users Tracking</p>
-                        </div>
-                        <div class="text-center">
-                            <p class="text-3xl font-bold text-tr-gold" x-text="stats.activeBookings">0</p>
-                            <p class="text-xs text-white/80">Active Bookings</p>
-                        </div>
-                        <div class="text-center">
-                            <p class="text-3xl font-bold text-tr-gold" x-text="stats.totalUpdates">0</p>
-                            <p class="text-xs text-white/80">Updates/min</p>
-                        </div>
-                    </div>
-
-                    {{-- Refresh Control --}}
-                    <div class="flex items-center gap-3">
-                        <span class="text-white/80 text-sm">
-                            อัพเดทล่าสุด: <span x-text="lastRefresh" class="text-tr-gold">-</span>
-                        </span>
-                        <button @click="refreshData()"
-                                class="p-3 hover:bg-white/20 rounded-xl transition bg-white/15"
-                                :class="{ 'animate-spin': loading }">
-                            <i class="fas fa-sync-alt text-white"></i>
-                        </button>
-                    </div>
+        <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4 mb-4 md:mb-5">
+            @foreach([['ผู้ให้บริการออนไลน์', 'activeProviders', 'fa-motorcycle'], ['ผู้ใช้ที่แชร์ตำแหน่ง', 'activeUsers', 'fa-users'], ['งานที่กำลังดำเนินการ', 'activeBookings', 'fa-calendar-check'], ['อัปเดตตำแหน่ง/นาที', 'totalUpdates', 'fa-satellite-dish']] as [$label, $key, $icon])
+                <div class="tr-card tr-kpi">
+                    <span class="tr-kpi-ic" aria-hidden="true"><i class="fas {{ $icon }}"></i></span>
+                    <span class="min-w-0 block">
+                        <span class="tr-kpi-label block">{{ $label }}</span>
+                        <span class="tr-kpi-value block" x-text="stats.{{ $key }}">0</span>
+                    </span>
                 </div>
-            </div>
+            @endforeach
         </div>
     </div>
 
-    <div class="flex">
-        {{-- Sidebar Filters --}}
-        <div class="w-80 flex-shrink-0 h-[calc(100vh-100px)] overflow-y-auto custom-scrollbar p-4 space-y-4 gps-sidebar-section"
-             :class="{ 'sidebar-hidden': isFullscreen && sidebarHidden }">
-            {{-- Entity Type Filter --}}
-            <div class="p-4 tr-card">
-                <h3 class="text-tr-ink font-semibold mb-3 flex items-center gap-2">
-                    <i class="fas fa-filter text-tr-gold-ink"></i>
-                    ประเภทที่แสดง
-                </h3>
+    <div class="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)] gap-4 md:gap-5 items-start">
+        {{-- ตัวกรอง + รายการจอง --}}
+        <div class="space-y-4 order-2 lg:order-1 min-w-0" :class="{ 'sidebar-hidden': isFullscreen && sidebarHidden }">
+            <x-royal.card title="ประเภทที่แสดง" icon="fa-filter">
                 <div class="space-y-2">
-                    <label class="flex items-center gap-3 p-2 rounded-lg hover:bg-tr-sunken cursor-pointer transition">
-                        <input type="checkbox" x-model="filters.showProviders"
-                               class="w-5 h-5 rounded border-tr-field text-tr-success focus:ring-tr-gold-line bg-tr-surface">
-                        <div class="w-4 h-4 rounded-full neon-green bg-tr-success-fill"></div>
-                        <span class="text-tr-muted">ผู้ให้บริการ</span>
-                        <span class="ml-auto text-tr-success text-sm" x-text="'(' + providerMarkers.length + ')'"></span>
-                    </label>
-                    <label class="flex items-center gap-3 p-2 rounded-lg hover:bg-tr-sunken cursor-pointer transition">
-                        <input type="checkbox" x-model="filters.showUsers"
-                               class="w-5 h-5 rounded border-tr-field text-tr-info focus:ring-tr-gold-line bg-tr-surface">
-                        <div class="w-4 h-4 rounded-full neon-blue bg-tr-info-fill"></div>
-                        <span class="text-tr-muted">ผู้ใช้บริการ</span>
-                        <span class="ml-auto text-tr-info text-sm" x-text="'(' + userMarkers.length + ')'"></span>
-                    </label>
-                    <label class="flex items-center gap-3 p-2 rounded-lg hover:bg-tr-sunken cursor-pointer transition">
-                        <input type="checkbox" x-model="filters.showServiceLocations"
-                               class="w-5 h-5 rounded border-tr-field text-tr-danger focus:ring-tr-gold-line bg-tr-surface">
-                        <div class="w-4 h-4 neon-red bg-tr-danger-fill" style="clip-path: polygon(50% 0%, 100% 100%, 0% 100%);"></div>
-                        <span class="text-tr-muted">สถานที่ให้บริการ</span>
-                    </label>
-                    <label class="flex items-center gap-3 p-2 rounded-lg hover:bg-tr-sunken cursor-pointer transition">
-                        <input type="checkbox" x-model="filters.showRoutes"
-                               class="w-5 h-5 rounded border-tr-field text-tr-gold-ink focus:ring-tr-gold-line bg-tr-surface">
-                        <div class="w-4 h-2 rounded-full bg-tr-navy"></div>
-                        <span class="text-tr-muted">เส้นทางเดินทาง</span>
-                    </label>
+                    <label class="tr-option"><input type="checkbox" class="tr-check" x-model="filters.showProviders"><span class="w-3 h-3 rounded-full bg-tr-success"></span><span class="flex-1">ผู้ให้บริการ</span><span class="tr-hint" x-text="'(' + providerMarkers.length + ')'"></span></label>
+                    <label class="tr-option"><input type="checkbox" class="tr-check" x-model="filters.showUsers"><span class="w-3 h-3 rounded-full bg-tr-info"></span><span class="flex-1">ผู้ใช้บริการ</span><span class="tr-hint" x-text="'(' + userMarkers.length + ')'"></span></label>
+                    <label class="tr-option"><input type="checkbox" class="tr-check" x-model="filters.showServiceLocations"><span class="w-3 h-3 rounded-full bg-tr-danger"></span><span class="flex-1">สถานที่ให้บริการ</span></label>
+                    <label class="tr-option"><input type="checkbox" class="tr-check" x-model="filters.showRoutes"><span class="w-3 h-1 rounded-full bg-tr-navy"></span><span class="flex-1">เส้นทางเดินทาง</span></label>
                 </div>
-            </div>
+            </x-royal.card>
 
-            {{-- Booking Status Filter --}}
-            <div class="p-4 tr-card">
-                <h3 class="text-tr-ink font-semibold mb-3 flex items-center gap-2">
-                    <i class="fas fa-tasks text-tr-info"></i>
-                    สถานะการจอง
-                </h3>
+            <x-royal.card title="สถานะการจอง" icon="fa-list-check">
                 <div class="space-y-2">
                     <template x-for="status in bookingStatuses" :key="status.value">
-                        <label class="flex items-center gap-3 p-2 rounded-lg hover:bg-tr-sunken cursor-pointer transition">
-                            <input type="checkbox" :value="status.value" x-model="filters.statuses"
-                                   class="w-5 h-5 rounded border-tr-field focus:ring-tr-gold-line bg-tr-surface"
-                                   :class="'text-' + status.color + '-500'">
-                            <span class="w-3 h-3 rounded-full" :class="'bg-' + status.color + '-500'"></span>
-                            <span class="text-tr-muted" x-text="status.label"></span>
+                        <label class="tr-option">
+                            <input type="checkbox" class="tr-check" :value="status.value" x-model="filters.statuses">
+                            <span class="w-3 h-3 rounded-full" :class="status.dot"></span>
+                            <span x-text="status.label"></span>
                         </label>
                     </template>
                 </div>
-            </div>
+            </x-royal.card>
 
-            {{-- Limit & Time Filter --}}
-            <div class="p-4 tr-card">
-                <h3 class="text-tr-ink font-semibold mb-3 flex items-center gap-2">
-                    <i class="fas fa-sliders-h text-tr-warning"></i>
-                    ตัวกรองเพิ่มเติม
-                </h3>
-
-                {{-- Limit --}}
-                <div class="mb-4">
-                    <label class="text-tr-muted text-sm block mb-2">จำนวนที่แสดง</label>
-                    <select x-model="filters.limit"
-                            class="w-full border border-tr-field rounded-lg px-3 py-2 text-tr-ink focus:ring-tr-gold-line focus:border-tr-gold-line bg-tr-surface">
-                        <option value="10">10 รายการ</option>
-                        <option value="25">25 รายการ</option>
-                        <option value="50">50 รายการ</option>
-                        <option value="100">100 รายการ</option>
-                        <option value="all">ทั้งหมด</option>
-                    </select>
+            <x-royal.card title="ตัวกรองเพิ่มเติม" icon="fa-sliders">
+                <div class="space-y-3">
+                    <div>
+                        <label class="tr-label" for="gps-limit">จำนวนที่แสดง</label>
+                        <select id="gps-limit" x-model="filters.limit" class="tr-select">
+                            <option value="10">10 รายการ</option>
+                            <option value="25">25 รายการ</option>
+                            <option value="50">50 รายการ</option>
+                            <option value="100">100 รายการ</option>
+                            <option value="all">ทั้งหมด</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="tr-label" for="gps-range">ช่วงเวลา</label>
+                        <select id="gps-range" x-model="filters.timeRange" class="tr-select">
+                            <option value="live">สด (2 ชั่วโมงล่าสุด)</option>
+                            <option value="1h">1 ชั่วโมงที่ผ่านมา</option>
+                            <option value="3h">3 ชั่วโมงที่ผ่านมา</option>
+                            <option value="today">วันนี้</option>
+                            <option value="yesterday">ตั้งแต่เมื่อวาน</option>
+                            <option value="week">7 วันที่ผ่านมา</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="tr-label" for="gps-refresh">รีเฟรชอัตโนมัติ</label>
+                        <select id="gps-refresh" x-model="filters.refreshInterval" @change="setupAutoRefresh()" class="tr-select">
+                            <option value="0">ปิด</option>
+                            <option value="5">ทุก 5 วินาที</option>
+                            <option value="10">ทุก 10 วินาที</option>
+                            <option value="30">ทุก 30 วินาที</option>
+                            <option value="60">ทุก 1 นาที</option>
+                        </select>
+                    </div>
+                    <button type="button" @click="applyFilters()" class="tr-btn tr-btn-primary tr-btn-block"><i class="fas fa-check" aria-hidden="true"></i> ใช้ตัวกรอง</button>
                 </div>
+            </x-royal.card>
 
-                {{-- Time Range --}}
-                <div class="mb-4">
-                    <label class="text-tr-muted text-sm block mb-2">ช่วงเวลา</label>
-                    <select x-model="filters.timeRange"
-                            class="w-full border border-tr-field rounded-lg px-3 py-2 text-tr-ink focus:ring-tr-gold-line focus:border-tr-gold-line bg-tr-surface">
-                        <option value="live">Live (ตอนนี้)</option>
-                        <option value="1h">1 ชั่วโมงที่ผ่านมา</option>
-                        <option value="3h">3 ชั่วโมงที่ผ่านมา</option>
-                        <option value="today">วันนี้</option>
-                        <option value="yesterday">เมื่อวาน</option>
-                        <option value="week">7 วันที่ผ่านมา</option>
-                    </select>
-                </div>
-
-                {{-- Auto Refresh --}}
-                <div class="mb-4">
-                    <label class="text-tr-muted text-sm block mb-2">รีเฟรชอัตโนมัติ</label>
-                    <select x-model="filters.refreshInterval"
-                            @change="setupAutoRefresh()"
-                            class="w-full border border-tr-field rounded-lg px-3 py-2 text-tr-ink focus:ring-tr-gold-line focus:border-tr-gold-line bg-tr-surface">
-                        <option value="0">ปิด</option>
-                        <option value="5">ทุก 5 วินาที</option>
-                        <option value="10">ทุก 10 วินาที</option>
-                        <option value="30">ทุก 30 วินาที</option>
-                        <option value="60">ทุก 1 นาที</option>
-                    </select>
-                </div>
-
-                {{-- Apply Button --}}
-                <button @click="applyFilters()"
-                        class="w-full py-3 rounded-xl font-semibold transition bg-tr-primary text-tr-on-primary">
-                    <i class="fas fa-check mr-2"></i>
-                    ใช้ตัวกรอง
-                </button>
-            </div>
-
-            {{-- Active Bookings List --}}
-            <div class="p-4 tr-card">
-                <h3 class="text-tr-ink font-semibold mb-3 flex items-center gap-2">
-                    <i class="fas fa-list text-tr-success"></i>
-                    การจองที่กำลังดำเนินการ
-                </h3>
-                <div class="space-y-2 max-h-64 overflow-y-auto custom-scrollbar">
+            <x-royal.card title="การจองที่กำลังดำเนินการ" icon="fa-list">
+                <div class="space-y-2 max-h-72 overflow-y-auto">
                     <template x-for="booking in activeBookings" :key="booking.id">
-                        <div @click="focusOnBooking(booking)"
-                             class="p-3 hover:bg-tr-sunken rounded-xl cursor-pointer transition border border-transparent hover:border-tr-gold-line bg-tr-sunken">
-                            <div class="flex items-center justify-between mb-1">
-                                <span class="text-tr-ink font-medium text-sm" x-text="'#' + booking.booking_number"></span>
-                                <span class="px-2 py-0.5 text-xs rounded-full"
-                                      :class="getStatusBadgeClass(booking.status)"
-                                      x-text="booking.status_label"></span>
-                            </div>
-                            <div class="text-tr-muted text-xs">
-                                <p x-text="booking.service_name"></p>
-                                <p class="flex items-center gap-1 mt-1">
-                                    <i class="fas fa-user text-tr-info"></i>
-                                    <span x-text="booking.user_name"></span>
-                                </p>
-                                <p class="flex items-center gap-1">
-                                    <i class="fas fa-motorcycle text-tr-success"></i>
-                                    <span x-text="booking.provider_name || 'รอผู้ให้บริการ'"></span>
-                                </p>
-                            </div>
-                        </div>
+                        <button type="button" @click="focusOnBooking(booking)" class="block w-full text-left p-3 rounded-xl bg-tr-sunken border border-transparent hover:border-tr-gold-line">
+                            <span class="flex items-center justify-between gap-2">
+                                <b class="text-sm" x-text="'#' + booking.booking_number"></b>
+                                <span class="tr-pill" :class="getStatusBadgeClass(booking.status)" x-text="booking.status_label"></span>
+                            </span>
+                            <span class="block tr-hint" x-text="booking.service_name"></span>
+                            <span class="block tr-hint"><i class="fas fa-user" aria-hidden="true"></i> <span x-text="booking.user_name"></span></span>
+                            <span class="block tr-hint"><i class="fas fa-motorcycle" aria-hidden="true"></i> <span x-text="booking.provider_name || 'รอผู้ให้บริการ'"></span></span>
+                        </button>
                     </template>
-                    <div x-show="activeBookings.length === 0" class="text-center text-tr-muted py-4">
-                        <i class="fas fa-inbox text-2xl mb-2"></i>
-                        <p class="text-sm">ไม่มีการจองที่กำลังดำเนินการ</p>
+                    <div x-show="activeBookings.length === 0">
+                        <x-royal.empty icon="fa-inbox" title="ไม่มีการจองที่กำลังดำเนินการ" />
                     </div>
                 </div>
-            </div>
+            </x-royal.card>
         </div>
 
-        {{-- Main Map Area --}}
-        <div class="flex-1 relative gps-map-section">
-            {{-- Map --}}
-            <div id="gps-monitor-map" class="w-full rounded-l-3xl overflow-hidden border-l border-white/10"></div>
+        {{-- แผนที่ --}}
+        <div class="relative order-1 lg:order-2 min-w-0">
+            <div id="gps-monitor-map" class="tr-card w-full overflow-hidden"></div>
 
-            {{-- Fullscreen Exit Button (แสดงเฉพาะตอน fullscreen) --}}
-            <button x-show="isFullscreen"
-                    x-cloak
-                    @click="toggleFullscreen()"
-                    class="fullscreen-exit-btn flex items-center gap-2"
-                    x-transition:enter="transition ease-out duration-300"
-                    x-transition:enter-start="opacity-0 scale-90"
-                    x-transition:enter-end="opacity-100 scale-100">
-                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M8 3v3a2 2 0 0 1-2 2H3"/>
-                    <path d="M21 8h-3a2 2 0 0 1-2-2V3"/>
-                    <path d="M3 16h3a2 2 0 0 1 2 2v3"/>
-                    <path d="M16 21v-3a2 2 0 0 1 2-2h3"/>
-                </svg>
-                <span>ออกจากเต็มจอ (ESC)</span>
-            </button>
-
-            {{-- Fullscreen Toggle Sidebar Button (แสดงเฉพาะตอน fullscreen) --}}
-            <button x-show="isFullscreen"
-                    x-cloak
-                    @click="sidebarHidden = !sidebarHidden"
-                    class="fullscreen-toggle-sidebar"
-                    x-transition>
-                <i class="fas" :class="sidebarHidden ? 'fa-chevron-right' : 'fa-chevron-left'"></i>
-            </button>
-
-            {{-- Floating Radar Overlay --}}
-            <div class="absolute top-4 right-4 w-32 h-32 pointer-events-none">
-                <div class="relative w-full h-full">
-                    {{-- Radar Background --}}
-                    <div class="absolute inset-0 rounded-full border border-tr-success bg-tr-success-soft"></div>
-                    <div class="absolute inset-2 rounded-full border border-tr-success bg-tr-success-soft"></div>
-                    <div class="absolute inset-4 rounded-full border border-tr-success bg-tr-success-soft"></div>
-
-                    {{-- Radar Sweep --}}
-                    <div class="absolute inset-0 rounded-full overflow-hidden">
-                        <div class="radar-sweep absolute inset-0 origin-center"
-                             style="background: conic-gradient(from 0deg, transparent 0deg, rgba(16, 185, 129, 0.3) 30deg, transparent 60deg);"></div>
-                    </div>
-
-                    {{-- Center Dot --}}
-                    <div class="absolute inset-0 flex items-center justify-center">
-                        <div class="w-2 h-2 rounded-full bg-tr-success-fill"></div>
-                    </div>
-
-                    {{-- Blips (Active Markers) --}}
-                    <template x-for="(blip, index) in radarBlips.slice(0, 8)" :key="index">
-                        <div class="absolute w-1.5 h-1.5 rounded-full animate-pulse"
-                             :class="blip.type === 'provider' ? 'bg-tr-success-fill' : 'bg-tr-info-fill'"
-                             :style="{ top: blip.y + '%', left: blip.x + '%' }"></div>
-                    </template>
-                </div>
+            <div class="absolute top-3 right-3 flex flex-wrap justify-end gap-2">
+                <button type="button" class="tr-btn tr-btn-sm" @click="toggleFullscreen()" :aria-pressed="isFullscreen.toString()">
+                    <i class="fas" :class="isFullscreen ? 'fa-compress' : 'fa-expand'" aria-hidden="true"></i>
+                    <span x-text="isFullscreen ? 'ออกจากเต็มจอ (ESC)' : 'เต็มจอ'">เต็มจอ</span>
+                </button>
+                <button type="button" x-show="isFullscreen" x-cloak class="tr-btn tr-btn-sm" @click="sidebarHidden = !sidebarHidden; resizeMapAfterFullscreen()"><i class="fas fa-filter" aria-hidden="true"></i> ตัวกรอง</button>
+                <button type="button" class="tr-btn tr-btn-sm" @click="fitAllMarkers()"><i class="fas fa-up-down-left-right" aria-hidden="true"></i> ทั้งหมด</button>
+                <button type="button" class="tr-btn tr-btn-sm" @click="centerOnBangkok()"><i class="fas fa-crosshairs" aria-hidden="true"></i> กรุงเทพฯ</button>
+                <button type="button" class="tr-btn tr-btn-sm" :class="showHeatmap && 'tr-btn-primary'" @click="toggleHeatmap()" :aria-pressed="showHeatmap.toString()"><i class="fas fa-fire" aria-hidden="true"></i> ความหนาแน่น</button>
             </div>
 
-            {{-- Map Controls --}}
-            <div class="absolute bottom-4 right-4 flex flex-col gap-2">
-                {{-- Fullscreen Button --}}
-                <button @click="toggleFullscreen()"
-                        class="p-3 hover:bg-tr-sunken rounded-xl transition bg-tr-surface border border-tr-border text-tr-ink"
-                        :class="{ 'ring-2 ring-tr-gold-line bg-tr-raised': isFullscreen }"
-                        :title="isFullscreen ? 'ออกจากเต็มจอ (ESC)' : 'เต็มจอ'">
-                    {{-- Enter Fullscreen Icon --}}
-                    <svg x-show="!isFullscreen" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M8 3H5a2 2 0 0 0-2 2v3"/>
-                        <path d="M21 8V5a2 2 0 0 0-2-2h-3"/>
-                        <path d="M3 16v3a2 2 0 0 0 2 2h3"/>
-                        <path d="M16 21h3a2 2 0 0 0 2-2v-3"/>
-                    </svg>
-                    {{-- Exit Fullscreen Icon --}}
-                    <svg x-show="isFullscreen" x-cloak class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M8 3v3a2 2 0 0 1-2 2H3"/>
-                        <path d="M21 8h-3a2 2 0 0 1-2-2V3"/>
-                        <path d="M3 16h3a2 2 0 0 1 2 2v3"/>
-                        <path d="M16 21v-3a2 2 0 0 1 2-2h3"/>
-                    </svg>
-                </button>
-                <div class="h-px my-1 bg-white/15"></div>
-                <button @click="fitAllMarkers()"
-                        class="p-3 hover:bg-tr-sunken rounded-xl transition bg-tr-surface border border-tr-border text-tr-ink"
-                        title="แสดงทั้งหมด">
-                    <i class="fas fa-expand-arrows-alt"></i>
-                </button>
-                <button @click="centerOnBangkok()"
-                        class="p-3 hover:bg-tr-sunken rounded-xl transition bg-tr-surface border border-tr-border text-tr-ink"
-                        title="กรุงเทพฯ">
-                    <i class="fas fa-crosshairs"></i>
-                </button>
-                <button @click="toggleHeatmap()"
-                        class="p-3 hover:bg-tr-sunken rounded-xl transition bg-tr-surface border border-tr-border text-tr-ink"
-                        :class="{ 'ring-2 ring-tr-gold-line': showHeatmap }"
-                        title="Heatmap">
-                    <i class="fas fa-fire"></i>
-                </button>
-                <button @click="toggleClustering()"
-                        class="p-3 hover:bg-tr-sunken rounded-xl transition bg-tr-surface border border-tr-border text-tr-ink"
-                        :class="{ 'ring-2 ring-tr-gold-line': useClustering }"
-                        title="Clustering">
-                    <i class="fas fa-object-group"></i>
-                </button>
-            </div>
-
-            {{-- Selected Booking Info Panel --}}
-            <div x-show="selectedBooking"
-                 x-cloak
-                 x-transition:enter="transition ease-out duration-300"
-                 x-transition:enter-start="opacity-0 translate-x-4"
-                 x-transition:enter-end="opacity-100 translate-x-0"
-                 x-transition:leave="transition ease-in duration-200"
-                 x-transition:leave-start="opacity-100 translate-x-0"
-                 x-transition:leave-end="opacity-0 translate-x-4"
-                 class="absolute top-4 left-4 w-80 p-4 tr-card">
+            {{-- รายละเอียดการจองที่เลือก --}}
+            <div x-show="selectedBooking" x-cloak class="absolute bottom-3 left-3 w-80 max-w-[calc(100%-24px)] p-4 tr-card">
                 <div class="flex items-center justify-between mb-3">
-                    <h4 class="text-tr-ink font-bold">รายละเอียดการจอง</h4>
-                    <button @click="selectedBooking = null" class="text-tr-muted hover:text-tr-ink">
-                        <i class="fas fa-times"></i>
-                    </button>
+                    <h2 class="font-bold">รายละเอียดการจอง</h2>
+                    <button type="button" @click="selectedBooking = null" class="tr-btn tr-btn-sm" aria-label="ปิดรายละเอียด" title="ปิด"><i class="fas fa-xmark" aria-hidden="true"></i></button>
                 </div>
                 <template x-if="selectedBooking">
-                    <div class="space-y-3">
-                        <div class="flex items-center justify-between">
-                            <span class="text-tr-muted">หมายเลข</span>
-                            <span class="text-tr-ink font-mono" x-text="'#' + selectedBooking.booking_number"></span>
-                        </div>
-                        <div class="flex items-center justify-between">
-                            <span class="text-tr-muted">สถานะ</span>
-                            <span class="px-2 py-1 text-xs rounded-full"
-                                  :class="getStatusBadgeClass(selectedBooking.status)"
-                                  x-text="selectedBooking.status_label"></span>
-                        </div>
-                        <div class="flex items-center justify-between">
-                            <span class="text-tr-muted">บริการ</span>
-                            <span class="text-tr-ink" x-text="selectedBooking.service_name"></span>
-                        </div>
-                        <div class="border-t border-tr-border pt-3">
-                            <div class="flex items-center gap-2 mb-2">
-                                <div class="w-8 h-8 rounded-full flex items-center justify-center bg-tr-info-soft">
-                                    <i class="fas fa-user text-tr-info text-sm"></i>
-                                </div>
-                                <div>
-                                    <p class="text-tr-ink text-sm" x-text="selectedBooking.user_name"></p>
-                                    <p class="text-tr-muted text-xs">ผู้ใช้บริการ</p>
-                                </div>
-                            </div>
-                            <div class="flex items-center gap-2">
-                                <div class="w-8 h-8 rounded-full flex items-center justify-center bg-tr-success-soft">
-                                    <i class="fas fa-motorcycle text-tr-success text-sm"></i>
-                                </div>
-                                <div>
-                                    <p class="text-tr-ink text-sm" x-text="selectedBooking.provider_name || 'รอผู้ให้บริการ'"></p>
-                                    <p class="text-tr-muted text-xs">ผู้ให้บริการ</p>
-                                </div>
-                            </div>
-                        </div>
+                    <div class="space-y-2 text-sm">
+                        <div class="flex justify-between gap-2"><span class="text-tr-muted">หมายเลข</span><b x-text="'#' + selectedBooking.booking_number"></b></div>
+                        <div class="flex justify-between gap-2"><span class="text-tr-muted">สถานะ</span><span class="tr-pill" :class="getStatusBadgeClass(selectedBooking.status)" x-text="selectedBooking.status_label"></span></div>
+                        <div class="flex justify-between gap-2"><span class="text-tr-muted">บริการ</span><span x-text="selectedBooking.service_name"></span></div>
+                        <div class="flex justify-between gap-2"><span class="text-tr-muted"><i class="fas fa-user" aria-hidden="true"></i> ผู้ใช้บริการ</span><span x-text="selectedBooking.user_name"></span></div>
+                        <div class="flex justify-between gap-2"><span class="text-tr-muted"><i class="fas fa-motorcycle" aria-hidden="true"></i> ผู้ให้บริการ</span><span x-text="selectedBooking.provider_name || 'รอผู้ให้บริการ'"></span></div>
                         <div class="flex gap-2 pt-2">
-                            <a :href="'/admin/service-bookings/' + selectedBooking.id"
-                               class="flex-1 py-2 hover:bg-tr-primary-hover text-center rounded-lg transition text-sm bg-tr-primary text-tr-on-primary">
-                                <i class="fas fa-eye mr-1"></i> ดูรายละเอียด
-                            </a>
-                            <button @click="focusOnBooking(selectedBooking)"
-                                    class="px-4 py-2 hover:bg-tr-primary-hover rounded-lg transition text-sm bg-tr-primary text-tr-on-primary">
-                                <i class="fas fa-crosshairs"></i>
-                            </button>
+                            <a :href="'/admin/service-bookings/' + selectedBooking.id" class="tr-btn tr-btn-primary tr-btn-sm flex-1"><i class="fas fa-eye" aria-hidden="true"></i> ดูรายละเอียด</a>
+                            <button type="button" @click="focusOnBooking(selectedBooking)" class="tr-btn tr-btn-sm" aria-label="เลื่อนแผนที่ไปยังงานนี้" title="ไปยังตำแหน่ง"><i class="fas fa-crosshairs" aria-hidden="true"></i></button>
                         </div>
                     </div>
                 </template>
@@ -584,8 +169,6 @@ function gpsMonitoringCenter() {
         map: null,
         heatmap: null,
         showHeatmap: false,
-        useClustering: true,
-        markerClusterer: null,
         isFullscreen: false,
         sidebarHidden: false,
         wrapper: null,
@@ -597,7 +180,6 @@ function gpsMonitoringCenter() {
         routePolylines: [],
         activeBookings: [],
         selectedBooking: null,
-        radarBlips: [],
 
         // Stats
         stats: {
@@ -621,12 +203,12 @@ function gpsMonitoringCenter() {
 
         // Booking Statuses
         bookingStatuses: [
-            { value: 'pending', label: 'รอยืนยัน', color: 'yellow' },
-            { value: 'confirmed', label: 'ยืนยันแล้ว', color: 'blue' },
-            { value: 'provider_accepted', label: 'ผู้ให้บริการรับงาน', color: 'purple' },
-            { value: 'provider_on_way', label: 'กำลังเดินทาง', color: 'indigo' },
-            { value: 'in_progress', label: 'กำลังดำเนินการ', color: 'green' },
-            { value: 'completed', label: 'เสร็จสิ้น', color: 'gray' },
+            { value: 'pending', label: 'รอยืนยัน', dot: 'bg-tr-warning' },
+            { value: 'confirmed', label: 'ยืนยันแล้ว', dot: 'bg-tr-info' },
+            { value: 'provider_accepted', label: 'ผู้ให้บริการรับงาน', dot: 'bg-tr-gold' },
+            { value: 'provider_on_way', label: 'กำลังเดินทาง', dot: 'bg-tr-navy' },
+            { value: 'in_progress', label: 'กำลังดำเนินการ', dot: 'bg-tr-success' },
+            { value: 'completed', label: 'เสร็จสิ้น', dot: 'bg-tr-border' },
         ],
 
         // Refresh interval ID
@@ -796,25 +378,9 @@ function gpsMonitoringCenter() {
         },
 
         initMap() {
-            // Dark mode map style
-            const darkStyle = [
-                { elementType: "geometry", stylers: [{ color: "#1a1a2e" }] },
-                { elementType: "labels.text.fill", stylers: [{ color: "#8b5cf6" }] },
-                { elementType: "labels.text.stroke", stylers: [{ color: "#1a1a2e" }] },
-                { featureType: "administrative", elementType: "geometry", stylers: [{ color: "#4a5568" }] },
-                { featureType: "poi", elementType: "geometry", stylers: [{ color: "#2d3748" }] },
-                { featureType: "poi", elementType: "labels.text.fill", stylers: [{ color: "#6b7280" }] },
-                { featureType: "road", elementType: "geometry", stylers: [{ color: "#374151" }] },
-                { featureType: "road", elementType: "geometry.stroke", stylers: [{ color: "#1a1a2e" }] },
-                { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#4a5568" }] },
-                { featureType: "transit", elementType: "geometry", stylers: [{ color: "#2d3748" }] },
-                { featureType: "water", elementType: "geometry", stylers: [{ color: "#0f172a" }] },
-            ];
-
             this.map = new google.maps.Map(document.getElementById('gps-monitor-map'), {
                 center: { lat: 13.7563, lng: 100.5018 }, // Bangkok
                 zoom: 11,
-                styles: darkStyle,
                 disableDefaultUI: true,
                 zoomControl: true,
                 gestureHandling: 'greedy',
@@ -825,7 +391,7 @@ function gpsMonitoringCenter() {
         },
 
         async refreshData() {
-            if (this.loading) return;
+            if (this.loading || !this.map) return;
             this.loading = true;
 
             try {
@@ -850,7 +416,6 @@ function gpsMonitoringCenter() {
                     this.updateMarkers(data.data);
                     this.activeBookings = data.data.bookings || [];
                     this.stats = data.data.stats || this.stats;
-                    this.updateRadarBlips();
                 }
 
                 this.lastRefresh = new Date().toLocaleTimeString('th-TH');
@@ -1003,22 +568,6 @@ function gpsMonitoringCenter() {
             this.routePolylines = [];
         },
 
-        updateRadarBlips() {
-            const blips = [];
-            const allMarkers = [...this.providerMarkers, ...this.userMarkers];
-
-            allMarkers.forEach((marker, index) => {
-                // Random position in radar (simplified)
-                blips.push({
-                    x: 20 + Math.random() * 60,
-                    y: 20 + Math.random() * 60,
-                    type: index < this.providerMarkers.length ? 'provider' : 'user',
-                });
-            });
-
-            this.radarBlips = blips;
-        },
-
         setupAutoRefresh() {
             if (this.refreshIntervalId) {
                 clearInterval(this.refreshIntervalId);
@@ -1036,6 +585,7 @@ function gpsMonitoringCenter() {
 
         focusOnBooking(booking) {
             this.selectedBooking = booking;
+            if (!this.map) return;
 
             if (booking.provider_latitude && booking.provider_longitude) {
                 this.map.panTo({
@@ -1068,6 +618,7 @@ function gpsMonitoringCenter() {
         },
 
         fitAllMarkers() {
+            if (!this.map) return;
             const bounds = new google.maps.LatLngBounds();
             let hasMarkers = false;
 
@@ -1082,11 +633,13 @@ function gpsMonitoringCenter() {
         },
 
         centerOnBangkok() {
+            if (!this.map) return;
             this.map.panTo({ lat: 13.7563, lng: 100.5018 });
             this.map.setZoom(11);
         },
 
         toggleHeatmap() {
+            if (!this.map) return;
             this.showHeatmap = !this.showHeatmap;
 
             if (this.showHeatmap) {
@@ -1131,22 +684,17 @@ function gpsMonitoringCenter() {
             }
         },
 
-        toggleClustering() {
-            this.useClustering = !this.useClustering;
-            this.refreshData();
-        },
-
         getStatusBadgeClass(status) {
             const classes = {
-                pending: 'text-tr-warning border border-tr-warning bg-tr-warning-soft',
-                confirmed: 'text-tr-info border border-tr-info bg-tr-info-soft',
-                provider_accepted: 'text-tr-gold-ink border border-tr-gold-line bg-tr-raised',
-                provider_on_way: 'text-tr-info border border-tr-info bg-tr-info-soft',
-                in_progress: 'text-tr-success border border-tr-success bg-tr-success-soft',
-                completed: 'text-tr-muted border border-tr-border bg-tr-surface',
-                cancelled: 'text-tr-danger border border-tr-danger bg-tr-danger-soft',
+                pending: 'is-warning',
+                confirmed: 'is-info',
+                provider_accepted: '',
+                provider_on_way: 'is-info',
+                in_progress: 'is-success',
+                completed: '',
+                cancelled: 'is-danger',
             };
-            return classes[status] || classes.pending;
+            return classes[status] ?? 'is-warning';
         },
 
         destroy() {

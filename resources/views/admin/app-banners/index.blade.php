@@ -13,23 +13,23 @@
       $apiUrl            GET /api/v1/banners
     ปุ่ม: POST admin.app-banners.toggle / admin.app-banners.move {direction: up|down} / DELETE admin.app-banners.destroy (ยืนยันก่อนลบ)
 --}}
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', $pageTitle ?? 'แบนเนอร์แคมเปญแอป')
 
 @push('styles')
 <style>
     .ab-page {
-        --ab-ok: var(--tp-ok, #4f9e7e);
-        --ab-bad: var(--tp-bad, #d9534f);
-        --ab-warn: var(--tp-warn, #d99a2b);
-        --ab-info: var(--tp-info, #5b87c9);
+        --ab-ok: var(--tp-ok, var(--tr-success));
+        --ab-bad: var(--tp-bad, var(--tr-danger));
+        --ab-warn: var(--tp-warn, var(--tr-warning));
+        --ab-info: var(--tp-info, var(--tr-info));
         --ab-on: var(--tp-on-accent, #fff);
     }
     .ab-tab { display:inline-flex; align-items:center; gap:7px; min-height:40px; padding:0 14px; border-radius:13px; font-size:12.5px; font-weight:700; text-decoration:none; color:var(--ink2); background:var(--surf); box-shadow:var(--raise); white-space:nowrap; }
-    .ab-tab.on { color:var(--ab-on); background:var(--tr-gold); }
+    .ab-tab.on { color:#10223F; background:var(--tr-gold); }
     .ab-tab .n { font-family:var(--tp-font-num); font-size:11px; padding:2px 7px; border-radius:10px; background:color-mix(in srgb, var(--ink2) 16%, transparent); }
-    .ab-tab.on .n { background:rgba(255,255,255,.25); }
+    .ab-tab.on .n { background:rgba(255,255,255,.55); }
     .ab-thumb { position:relative; flex:0 0 260px; max-width:100%; aspect-ratio:2 / 1; overflow:hidden; background:var(--surf); }
     .ab-thumb img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
     .ab-thumb .scrim { position:absolute; inset:0; background:linear-gradient(90deg, rgba(0,0,0,.62), rgba(0,0,0,.18) 60%, rgba(0,0,0,0)); }
@@ -54,7 +54,7 @@
     <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
         <div>
             <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · แอปมือถือ · แบนเนอร์แคมเปญ</div>
-            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">แบนเนอร์แคมเปญแอป 📣</h1>
+            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;"><i class="fas fa-bullhorn" aria-hidden="true" style="color:var(--deep1);"></i> แบนเนอร์แคมเปญแอป</h1>
             <div style="font-size:12.5px; color:var(--ink2); margin-top:4px; max-width:640px;">
                 แบนเนอร์บนหน้าแรก ตลาดสด ไรเดอร์ และร้านค้าในแอป — รูปไม่มีตัวหนังสือ แอปวางหัวข้อ ข้อความ และปุ่มทับให้เอง
             </div>
@@ -64,16 +64,6 @@
         </a>
     </div>
 
-    @if(session('success'))
-        <div class="tp-card" style="padding:14px 18px; border-left:4px solid var(--ab-ok);">
-            <i class="fas fa-circle-check" style="color:var(--ab-ok);"></i> {{ session('success') }}
-        </div>
-    @endif
-    @if(session('error'))
-        <div class="tp-card" style="padding:14px 18px; border-left:4px solid var(--ab-bad);">
-            <i class="fas fa-circle-exclamation" style="color:var(--ab-bad);"></i> {{ session('error') }}
-        </div>
-    @endif
 
     {{-- ===== KPI ===== --}}
     <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:16px;">
@@ -219,7 +209,7 @@
         {{-- ===== พรีวิวในแอป ===== --}}
         <div style="flex:0 1 340px; min-width:0; display:flex; flex-direction:column; gap:14px; position:sticky; top:84px;">
             <div class="tp-card" style="padding:18px;">
-                <div class="tp-section-h" style="margin-bottom:10px;"><i class="fas fa-mobile-screen" style="color:var(--accent1);"></i> ตัวอย่างในแอป</div>
+                <div class="tp-section-h" style="margin-bottom:10px;"><i class="fas fa-mobile-screen" style="color:var(--deep1);"></i> ตัวอย่างในแอป</div>
                 <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px;">
                     @foreach($placements as $key => $label)
                         <button type="button" class="tp-btn tp-btn-sm" style="min-height:36px;"
@@ -232,7 +222,7 @@
             </div>
 
             <div class="tp-card" style="padding:16px;">
-                <div style="font-weight:700; font-size:13px; margin-bottom:6px;"><i class="fas fa-plug" style="color:var(--accent2);"></i> API สำหรับแอป</div>
+                <div style="font-weight:700; font-size:13px; margin-bottom:6px;"><i class="fas fa-plug" style="color:var(--deep1);"></i> API สำหรับแอป</div>
                 <div class="tp-inset-sm tp-num" style="padding:10px 12px; border-radius:12px; font-size:11.5px; word-break:break-all;">
                     GET {{ $apiUrl }}?placement=home
                 </div>

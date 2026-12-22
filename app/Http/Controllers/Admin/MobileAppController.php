@@ -264,7 +264,8 @@ class MobileAppController extends Controller
             'total' => MobilePushNotification::count(),
             'sent' => MobilePushNotification::where('status', 'sent')->count(),
             'failed' => MobilePushNotification::where('status', 'failed')->count(),
-            'pending' => MobilePushNotification::where('status', 'pending')->count(),
+            // รวมที่ตั้งเวลาไว้ (scheduled) ด้วย — เดิมไม่ถูกนับในการ์ดใดเลย
+            'pending' => MobilePushNotification::whereIn('status', ['pending', 'scheduled'])->count(),
         ];
 
         return view('admin.mobile-app.push.index', compact('notifications', 'stats'));

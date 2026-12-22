@@ -13,7 +13,7 @@
     ฟิลด์: title, subtitle, image (ไฟล์), image_path, placement, audience, cta_type (''|screen|url), cta_label,
            cta_value, starts_at, ends_at (datetime-local), is_active (hidden 0 + checkbox 1), sort_order
 --}}
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('own-errors', '1')
 
@@ -22,8 +22,8 @@
 @push('styles')
 <style>
     .abf-page {
-        --abf-ok: var(--tp-ok, #4f9e7e);
-        --abf-bad: var(--tp-bad, #d9534f);
+        --abf-ok: var(--tp-ok, var(--tr-success));
+        --abf-bad: var(--tp-bad, var(--tr-danger));
         --ab-on: var(--tp-on-accent, #fff);
     }
     .abf-label { display:block; font-size:12.5px; font-weight:700; color:var(--ink); margin-bottom:6px; }
@@ -32,7 +32,7 @@
     .abf-count { font-size:11px; color:var(--ink2); float:right; font-family:var(--tp-font-num); }
     .abf-choice { position:relative; display:flex; align-items:center; gap:8px; min-height:44px; padding:8px 14px; border-radius:13px; cursor:pointer; font-size:12.5px; font-weight:700; color:var(--ink2); background:var(--surf); box-shadow:var(--raise); }
     .abf-choice input { position:absolute; opacity:0; width:1px; height:1px; }
-    .abf-choice.on { color:var(--ab-on); background:var(--tr-gold); }
+    .abf-choice.on { color:#10223F; background:var(--tr-gold); }
     .abf-choice:focus-within { outline:2px solid var(--accent1); outline-offset:2px; }
     .abf-drop { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-height:120px; padding:16px; border-radius:16px; text-align:center; cursor:pointer; color:var(--ink2); background:var(--surf); box-shadow:var(--inset); }
     .abf-drop input { position:absolute; opacity:0; width:1px; height:1px; }
@@ -57,7 +57,7 @@
                 หลังบ้าน · แอปมือถือ · <a href="{{ route('admin.app-banners.index') }}" style="color:inherit;">แบนเนอร์แคมเปญ</a>
             </div>
             <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">
-                {{ $isEdit ? 'แก้ไขแบนเนอร์' : 'สร้างแบนเนอร์ใหม่' }} 🖼️
+                <i class="fas fa-image" aria-hidden="true" style="color:var(--deep1);"></i> {{ $isEdit ? 'แก้ไขแบนเนอร์' : 'สร้างแบนเนอร์ใหม่' }}
             </h1>
             @if($isEdit)
                 <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">
@@ -80,11 +80,6 @@
             </ul>
         </div>
     @endif
-    @if(session('error'))
-        <div class="tp-card" style="padding:14px 18px; border-left:4px solid var(--abf-bad);">
-            <i class="fas fa-circle-exclamation" style="color:var(--abf-bad);"></i> {{ session('error') }}
-        </div>
-    @endif
 
     <div style="display:flex; flex-wrap:wrap; gap:18px; align-items:flex-start;">
 
@@ -98,7 +93,7 @@
 
             {{-- ข้อความบนแบนเนอร์ --}}
             <div class="tp-card" style="padding:20px;">
-                <div class="tp-section-h" style="margin-bottom:14px;"><i class="fas fa-font" style="color:var(--accent2);"></i> ข้อความบนแบนเนอร์</div>
+                <div class="tp-section-h" style="margin-bottom:14px;"><i class="fas fa-font" style="color:var(--deep1);"></i> ข้อความบนแบนเนอร์</div>
 
                 <div style="margin-bottom:14px;">
                     <label class="abf-label" for="abf-title">หัวข้อ <span style="color:var(--abf-bad);">*</span>
@@ -121,12 +116,12 @@
 
             {{-- รูป --}}
             <div class="tp-card" style="padding:20px;">
-                <div class="tp-section-h" style="margin-bottom:6px;"><i class="fas fa-image" style="color:var(--accent2);"></i> รูปแบนเนอร์</div>
+                <div class="tp-section-h" style="margin-bottom:6px;"><i class="fas fa-image" style="color:var(--deep1);"></i> รูปแบนเนอร์</div>
                 <div class="abf-help" style="margin:0 0 12px;">รูปไม่มีตัวหนังสือ สัดส่วน 2:1 (เช่น 1200×600) JPG/PNG/WEBP ไม่เกิน 4 MB — ข้อความไทยแอปจะวางทับให้เอง</div>
 
                 <label class="abf-drop" style="position:relative;">
                     <input type="file" name="image" accept="image/jpeg,image/png,image/webp" @change="onFile($event)">
-                    <i class="fas fa-cloud-arrow-up" style="font-size:26px; color:var(--accent1);"></i>
+                    <i class="fas fa-cloud-arrow-up" style="font-size:26px; color:var(--deep1);"></i>
                     <span style="font-weight:700; color:var(--ink);" x-text="fileName || @js($isEdit ? 'แตะเพื่อเปลี่ยนรูป' : 'แตะเพื่อเลือกรูป')">{{ $isEdit ? 'แตะเพื่อเปลี่ยนรูป' : 'แตะเพื่อเลือกรูป' }}</span>
                     <span style="font-size:11.5px;">หรือใส่ที่อยู่รูปด้านล่าง</span>
                 </label>
@@ -144,7 +139,7 @@
 
             {{-- ปุ่ม CTA --}}
             <div class="tp-card" style="padding:20px;">
-                <div class="tp-section-h" style="margin-bottom:12px;"><i class="fas fa-hand-pointer" style="color:var(--accent2);"></i> ปุ่มกด (CTA)</div>
+                <div class="tp-section-h" style="margin-bottom:12px;"><i class="fas fa-hand-pointer" style="color:var(--deep1);"></i> ปุ่มกด (CTA)</div>
 
                 <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px;" role="radiogroup" aria-label="ชนิดปุ่ม">
                     <label class="abf-choice" :class="ctaType === '' ? 'on' : ''">
@@ -190,7 +185,7 @@
 
             {{-- ตำแหน่ง + กลุ่มผู้ชม --}}
             <div class="tp-card" style="padding:20px;">
-                <div class="tp-section-h" style="margin-bottom:12px;"><i class="fas fa-location-dot" style="color:var(--accent2);"></i> แสดงที่ไหน ให้ใครเห็น</div>
+                <div class="tp-section-h" style="margin-bottom:12px;"><i class="fas fa-location-dot" style="color:var(--deep1);"></i> แสดงที่ไหน ให้ใครเห็น</div>
 
                 <div class="abf-label">ตำแหน่งในแอป <span style="color:var(--abf-bad);">*</span></div>
                 <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px;" role="radiogroup" aria-label="ตำแหน่งในแอป">
@@ -224,7 +219,7 @@
 
             {{-- ตารางเวลา --}}
             <div class="tp-card" style="padding:20px;">
-                <div class="tp-section-h" style="margin-bottom:12px;"><i class="fas fa-calendar-days" style="color:var(--accent2);"></i> ตารางเวลา</div>
+                <div class="tp-section-h" style="margin-bottom:12px;"><i class="fas fa-calendar-days" style="color:var(--deep1);"></i> ตารางเวลา</div>
                 <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px;">
                     <div>
                         <label class="abf-label" for="abf-starts">เริ่มแสดง</label>
@@ -262,7 +257,7 @@
         {{-- ===== พรีวิวสด ===== --}}
         <div style="flex:0 1 340px; min-width:0; position:sticky; top:84px;">
             <div class="tp-card" style="padding:18px;">
-                <div class="tp-section-h" style="margin-bottom:12px;"><i class="fas fa-mobile-screen" style="color:var(--accent1);"></i> พรีวิวในแอป</div>
+                <div class="tp-section-h" style="margin-bottom:12px;"><i class="fas fa-mobile-screen" style="color:var(--deep1);"></i> พรีวิวในแอป</div>
                 @include('admin.app-banners._phone')
                 <div style="font-size:11.5px; color:var(--ink2); margin-top:12px; text-align:center;">เปลี่ยนข้อความ/รูปในฟอร์มแล้วดูผลได้ทันที</div>
             </div>

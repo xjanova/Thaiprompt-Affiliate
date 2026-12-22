@@ -363,7 +363,7 @@
                                 <span style="position:absolute; left:14px; top:30px; bottom:0; width:2px; background:color-mix(in srgb, var(--ink2) 25%, transparent);"></span>
                             @endif
                             <span style="width:30px; height:30px; flex:none; border-radius:50%; display:grid; place-items:center; font-size:12px; z-index:1;
-                                         {{ $stepAt ? 'color:var(--w-on); background:linear-gradient(135deg, var(--w-'.($stepTone === 'mute' ? 'info' : $stepTone).'), color-mix(in srgb, var(--w-'.($stepTone === 'mute' ? 'info' : $stepTone).') 70%, var(--ink)));' : 'color:var(--ink2); box-shadow:var(--inset-sm);' }}">
+                                         {{ $stepAt ? 'color:var(--w-on); background:var(--w-'.($stepTone === 'mute' ? 'info' : $stepTone).');' : 'color:var(--ink2); box-shadow:var(--inset-sm);' }}">
                                 <i class="fas {{ $stepIcon }}"></i>
                             </span>
                             <div style="min-width:0;">
@@ -388,7 +388,7 @@
                         <div style="min-width:0;">
                             <a href="{{ route('admin.riders.show', $job->rider) }}" class="w1-link" style="color:var(--ink); font-size:14px;">{{ $job->rider->full_name }}</a>
                             <div style="font-size:12.5px;"><a href="tel:{{ $job->rider->phone }}" class="w1-link">{{ $job->rider->phone }}</a></div>
-                            <div style="font-size:11.5px; color:var(--ink2);">{{ $job->rider->vehicle_type_text }} {{ $job->rider->vehicle_plate }} · <i class="fas fa-star" style="color:var(--accent1);"></i> {{ number_format((float) $job->rider->rating, 1) }}</div>
+                            <div style="font-size:11.5px; color:var(--ink2);">{{ $job->rider->vehicle_type_text }} {{ $job->rider->vehicle_plate }} · <i class="fas fa-star" style="color:var(--deep1);"></i> {{ number_format((float) $job->rider->rating, 1) }}</div>
                         </div>
                     </div>
                     @if ($job->isTrackable())

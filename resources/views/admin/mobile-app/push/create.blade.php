@@ -1,154 +1,71 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'ส่ง Push Notification')
 
 @section('content')
-<div class="">
-    {{-- Header --}}
-    <div class="mb-8">
-        <h1 class="text-2xl font-bold text-tr-ink flex items-center gap-3">
-            <span class="text-4xl">📢</span>
-            ส่ง Push Notification
-        </h1>
-        <p class="text-tr-muted mt-2">
-            ส่งข้อความถึงผู้ใช้แอพมือถือ
-        </p>
+<x-royal.page-header title="ส่ง Push Notification" icon="fa-paper-plane" sub="ส่งข้อความถึงผู้ใช้แอปมือถือ" :back="route('admin.mobile-app.push.index')" />
+
+<div class="space-y-4 md:space-y-5">
+    <div class="grid grid-cols-3 gap-3 md:gap-4">
+        <x-royal.kpi label="เครื่องที่รับได้" :value="number_format($totalDevices)" icon="fa-mobile-screen" />
+        <x-royal.kpi label="iOS" :value="number_format($iosDevices)" icon="fa-mobile" tone="info" />
+        <x-royal.kpi label="Android" :value="number_format($androidDevices)" icon="fa-robot" tone="success" />
     </div>
 
-    {{-- Device Count Info --}}
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-        <div class="rounded-xl p-4 border border-tr-info bg-tr-info-soft">
-            <div class="text-sm text-tr-info">เครื่องทั้งหมด</div>
-            <div class="text-2xl font-bold text-tr-info">{{ number_format($totalDevices) }}</div>
-        </div>
-        <div class="rounded-xl p-4 border border-tr-border bg-tr-sunken">
-            <div class="text-sm text-tr-muted"> iOS</div>
-            <div class="text-2xl font-bold text-tr-ink">{{ number_format($iosDevices) }}</div>
-        </div>
-        <div class="rounded-xl p-4 border border-tr-success bg-tr-success-soft">
-            <div class="text-sm text-tr-success">🤖 Android</div>
-            <div class="text-2xl font-bold text-tr-success">{{ number_format($androidDevices) }}</div>
-        </div>
-    </div>
-
-    {{-- Form --}}
-    <form action="{{ route('admin.mobile-app.push.store') }}" method="POST"
-          class="rounded-xl border border-tr-border p-6 bg-tr-surface">
+    <form action="{{ route('admin.mobile-app.push.store') }}" method="POST" class="grid grid-cols-1 xl:grid-cols-3 gap-4 md:gap-5 items-start"
+          data-confirm-title="ยืนยันการส่ง Push" data-confirm="ส่งข้อความนี้ถึงผู้ใช้แอปตามกลุ่มที่เลือก? (ถ้าตั้งเวลาไว้จะส่งตามเวลานั้น) ส่งแล้วเรียกคืนไม่ได้" data-confirm-ok="ส่ง">
         @csrf
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {{-- Title --}}
-            <div class="md:col-span-2">
-                <label class="block text-sm font-medium text-tr-ink mb-2">
-                    หัวข้อ <span class="text-tr-danger">*</span>
-                </label>
-                <input type="text" name="title" value="{{ old('title') }}" required
-                       class="w-full px-4 py-3 border border-tr-field rounded-lg text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent bg-tr-surface"
-                       placeholder="เช่น โปรโมชั่นพิเศษ! ลด 50%">
-                @error('title')
-                    <p class="mt-1 text-sm text-tr-danger">{{ $message }}</p>
-                @enderror
-            </div>
-
-            {{-- Body --}}
-            <div class="md:col-span-2">
-                <label class="block text-sm font-medium text-tr-ink mb-2">
-                    ข้อความ <span class="text-tr-danger">*</span>
-                </label>
-                <textarea name="body" rows="4" required
-                          class="w-full px-4 py-3 border border-tr-field rounded-lg text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent bg-tr-surface"
-                          placeholder="ข้อความที่ต้องการส่ง...">{{ old('body') }}</textarea>
-                @error('body')
-                    <p class="mt-1 text-sm text-tr-danger">{{ $message }}</p>
-                @enderror
-            </div>
-
-            {{-- Image URL --}}
-            <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">
-                    รูปภาพ (URL)
-                </label>
-                <input type="url" name="image" value="{{ old('image') }}"
-                       class="w-full px-4 py-3 border border-tr-field rounded-lg text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent bg-tr-surface"
-                       placeholder="https://example.com/image.jpg">
-                @error('image')
-                    <p class="mt-1 text-sm text-tr-danger">{{ $message }}</p>
-                @enderror
-            </div>
-
-            {{-- Action URL --}}
-            <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">
-                    Action URL (เมื่อแตะ notification)
-                </label>
-                <input type="text" name="action_url" value="{{ old('action_url') }}"
-                       class="w-full px-4 py-3 border border-tr-field rounded-lg text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent bg-tr-surface"
-                       placeholder="เช่น /shopping หรือ /product/123">
-                @error('action_url')
-                    <p class="mt-1 text-sm text-tr-danger">{{ $message }}</p>
-                @enderror
-            </div>
-
-            {{-- Target Platform --}}
-            <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">
-                    ส่งถึง <span class="text-tr-danger">*</span>
-                </label>
-                <select name="target" required
-                        class="w-full px-4 py-3 border border-tr-field rounded-lg text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent bg-tr-surface">
-                    <option value="all" {{ old('target') === 'all' ? 'selected' : '' }}>
-                        ทุกเครื่อง ({{ number_format($totalDevices) }})
-                    </option>
-                    <option value="ios" {{ old('target') === 'ios' ? 'selected' : '' }}>
-                        iOS เท่านั้น ({{ number_format($iosDevices) }})
-                    </option>
-                    <option value="android" {{ old('target') === 'android' ? 'selected' : '' }}>
-                        Android เท่านั้น ({{ number_format($androidDevices) }})
-                    </option>
-                </select>
-                @error('target')
-                    <p class="mt-1 text-sm text-tr-danger">{{ $message }}</p>
-                @enderror
-            </div>
-
-            {{-- Schedule --}}
-            <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">
-                    ตั้งเวลาส่ง (ถ้าต้องการ)
-                </label>
-                <input type="datetime-local" name="schedule_at" value="{{ old('schedule_at') }}"
-                       class="w-full px-4 py-3 border border-tr-field rounded-lg text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent bg-tr-surface">
-                <p class="mt-1 text-xs text-tr-muted">
-                    ถ้าไม่กำหนด จะส่งทันที
-                </p>
-                @error('schedule_at')
-                    <p class="mt-1 text-sm text-tr-danger">{{ $message }}</p>
-                @enderror
-            </div>
-        </div>
-
-        {{-- Info Box --}}
-        <div class="mt-6 rounded-xl p-4 border border-tr-warning bg-tr-warning-soft">
-            <div class="flex items-start gap-3">
-                <span class="text-xl">💡</span>
-                <div class="text-sm text-tr-warning">
-                    <strong>หมายเหตุ:</strong> Push Notification จะถูกส่งไปยังเครื่องที่มี Push Token เท่านั้น
-                    หากเครื่องไม่มีเน็ต จะถูกเก็บไว้และส่งใหม่เมื่อเครื่องเชื่อมต่อ
+        <x-royal.card title="เนื้อหา" icon="fa-message" class="xl:col-span-2">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="md:col-span-2">
+                    <label class="tr-label" for="title">หัวข้อ <span class="req">*</span></label>
+                    <input type="text" name="title" id="title" value="{{ old('title') }}" required maxlength="100" class="tr-input" placeholder="เช่น โปรโมชั่นพิเศษ! ลด 50%">
+                    @error('title')<p class="tr-error">{{ $message }}</p>@enderror
+                </div>
+                <div class="md:col-span-2">
+                    <label class="tr-label" for="body">ข้อความ <span class="req">*</span></label>
+                    <textarea name="body" id="body" rows="4" required maxlength="500" class="tr-textarea" placeholder="ข้อความที่ต้องการส่ง...">{{ old('body') }}</textarea>
+                    @error('body')<p class="tr-error">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label class="tr-label" for="image"><i class="fas fa-image" aria-hidden="true"></i> รูปภาพ (URL)</label>
+                    <input type="url" name="image" id="image" value="{{ old('image') }}" maxlength="500" class="tr-input" placeholder="https://example.com/image.jpg">
+                    @error('image')<p class="tr-error">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label class="tr-label" for="action_url"><i class="fas fa-link" aria-hidden="true"></i> Action URL (เมื่อแตะ notification)</label>
+                    <input type="text" name="action_url" id="action_url" value="{{ old('action_url') }}" maxlength="500" class="tr-input" placeholder="เช่น /shopping หรือ /product/123">
+                    @error('action_url')<p class="tr-error">{{ $message }}</p>@enderror
                 </div>
             </div>
-        </div>
+        </x-royal.card>
 
-        {{-- Buttons --}}
-        <div class="mt-6 flex justify-end gap-3">
-            <a href="{{ route('admin.mobile-app.push.index') }}"
-               class="px-6 py-3 hover:bg-tr-sunken text-tr-ink rounded-lg transition bg-tr-sunken">
-                ยกเลิก
-            </a>
-            <button type="submit"
-                    class="px-6 py-3 hover:bg-tr-primary-hover rounded-lg transition bg-tr-primary text-tr-on-primary">
-                📢 ส่ง Push Notification
-            </button>
-        </div>
+        <x-royal.card title="การส่ง" icon="fa-paper-plane">
+            <div class="space-y-4">
+                <div>
+                    <label class="tr-label" for="target">ส่งถึง <span class="req">*</span></label>
+                    <select name="target" id="target" required class="tr-select">
+                        <option value="all" {{ old('target') === 'all' ? 'selected' : '' }}>ทุกเครื่อง ({{ number_format($totalDevices) }})</option>
+                        <option value="ios" {{ old('target') === 'ios' ? 'selected' : '' }}>iOS เท่านั้น ({{ number_format($iosDevices) }})</option>
+                        <option value="android" {{ old('target') === 'android' ? 'selected' : '' }}>Android เท่านั้น ({{ number_format($androidDevices) }})</option>
+                    </select>
+                    @error('target')<p class="tr-error">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label class="tr-label" for="schedule_at"><i class="fas fa-calendar" aria-hidden="true"></i> ตั้งเวลาส่ง (ถ้าต้องการ)</label>
+                    <input type="datetime-local" name="schedule_at" id="schedule_at" value="{{ old('schedule_at') }}" class="tr-input">
+                    <p class="tr-help">ถ้าไม่กำหนด จะส่งทันที</p>
+                    @error('schedule_at')<p class="tr-error">{{ $message }}</p>@enderror
+                </div>
+                <x-royal.alert tone="warning">
+                    <strong>หมายเหตุ:</strong> Push Notification จะถูกส่งไปยังเครื่องที่มี Push Token เท่านั้น
+                    หากเครื่องไม่มีเน็ต จะถูกเก็บไว้และส่งใหม่เมื่อเครื่องเชื่อมต่อ
+                </x-royal.alert>
+                <button type="submit" class="tr-btn tr-btn-primary tr-btn-block"><i class="fas fa-paper-plane" aria-hidden="true"></i> ส่ง Push Notification</button>
+                <a href="{{ route('admin.mobile-app.push.index') }}" class="tr-btn tr-btn-block">ยกเลิก</a>
+            </div>
+        </x-royal.card>
     </form>
 </div>
 @endsection

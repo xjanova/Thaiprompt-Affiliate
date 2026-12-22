@@ -48,7 +48,7 @@
             <a href="{{ route('admin.rider-jobs.index') }}" class="tp-icon-btn" title="กลับหน้ารายการงาน"><i class="fas fa-arrow-left"></i></a>
             <div>
                 <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · งานไรเดอร์ · สถิติ</div>
-                <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">สถิติงานไรเดอร์ 📈</h1>
+                <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;"><i class="fas fa-chart-line" aria-hidden="true" style="color:var(--deep1);"></i> สถิติงานไรเดอร์</h1>
                 <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">{{ \Illuminate\Support\Carbon::parse($startDate)->thaidate('j M Y') }} – {{ \Illuminate\Support\Carbon::parse($endDate)->thaidate('j M Y') }} · {{ $period === 'monthly' ? 'รายเดือน' : 'รายวัน' }}</div>
             </div>
         </div>
@@ -101,8 +101,8 @@
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px;">
                     <div class="tp-section-h"><i class="fas fa-chart-column"></i> จำนวนงาน</div>
                     <div style="display:flex; gap:10px; font-size:11.5px; color:var(--ink2);">
-                        <span><span style="display:inline-block; width:10px; height:10px; border-radius:3px; background:linear-gradient(180deg, var(--accent1), var(--deep1));"></span> สำเร็จ</span>
-                        <span><span style="display:inline-block; width:10px; height:10px; border-radius:3px; background:linear-gradient(180deg, var(--w-bad), color-mix(in srgb, var(--w-bad) 70%, var(--ink)));"></span> ยกเลิก/ไม่สำเร็จ</span>
+                        <span><span style="display:inline-block; width:10px; height:10px; border-radius:3px; background:var(--accent1);"></span> สำเร็จ</span>
+                        <span><span style="display:inline-block; width:10px; height:10px; border-radius:3px; background:var(--w-bad);"></span> ยกเลิก/ไม่สำเร็จ</span>
                     </div>
                 </div>
                 <div style="overflow-x:auto; padding-bottom:4px;">
@@ -111,7 +111,7 @@
                             <div class="col" title="{{ $row['label'] }}: สำเร็จ {{ $row['completed'] }} · ยกเลิก {{ $row['cancelled'] }} · ไม่สำเร็จ {{ $row['failed'] }}">
                                 <div class="stack">
                                     <i class="bar a" style="height:{{ max(2, round($row['completed'] / $maxJobs * 100)) }}%;"></i>
-                                    <i class="bar" style="height:{{ max(2, round(($row['cancelled'] + $row['failed']) / $maxJobs * 100)) }}%; background:linear-gradient(180deg, var(--w-bad), color-mix(in srgb, var(--w-bad) 70%, var(--ink)));"></i>
+                                    <i class="bar" style="height:{{ max(2, round(($row['cancelled'] + $row['failed']) / $maxJobs * 100)) }}%; background:var(--w-bad);"></i>
                                 </div>
                                 <span class="lbl">{{ $shortLabel($row['label']) }}</span>
                             </div>
@@ -125,8 +125,8 @@
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px;">
                     <div class="tp-section-h"><i class="fas fa-sack-dollar"></i> ค่าส่ง (งานสำเร็จ)</div>
                     <div style="display:flex; gap:10px; font-size:11.5px; color:var(--ink2);">
-                        <span><span style="display:inline-block; width:10px; height:10px; border-radius:3px; background:linear-gradient(180deg, var(--accent2), var(--deep2));"></span> ค่าส่งรวม</span>
-                        <span><span style="display:inline-block; width:10px; height:10px; border-radius:3px; background:linear-gradient(180deg, var(--w-ok), color-mix(in srgb, var(--w-ok) 70%, var(--ink)));"></span> ไรเดอร์ได้</span>
+                        <span><span style="display:inline-block; width:10px; height:10px; border-radius:3px; background:var(--accent2);"></span> ค่าส่งรวม</span>
+                        <span><span style="display:inline-block; width:10px; height:10px; border-radius:3px; background:var(--w-ok);"></span> ไรเดอร์ได้</span>
                     </div>
                 </div>
                 <div style="overflow-x:auto; padding-bottom:4px;">
@@ -135,7 +135,7 @@
                             <div class="col" title="{{ $row['label'] }}: ค่าส่ง ฿{{ number_format($row['revenue'], 2) }} · ไรเดอร์ ฿{{ number_format($row['rider_earnings'], 2) }}">
                                 <div class="stack">
                                     <i class="bar b" style="height:{{ max(2, round($row['revenue'] / $maxMoney * 100)) }}%;"></i>
-                                    <i class="bar" style="height:{{ max(2, round($row['rider_earnings'] / $maxMoney * 100)) }}%; background:linear-gradient(180deg, var(--w-ok), color-mix(in srgb, var(--w-ok) 70%, var(--ink)));"></i>
+                                    <i class="bar" style="height:{{ max(2, round($row['rider_earnings'] / $maxMoney * 100)) }}%; background:var(--w-ok);"></i>
                                 </div>
                                 <span class="lbl">{{ $shortLabel($row['label']) }}</span>
                             </div>
@@ -183,7 +183,7 @@
 
     {{-- ===== ไรเดอร์ยอดเยี่ยม ===== --}}
     <div class="tp-card" style="padding:0; overflow:hidden;">
-        <div class="tp-section-h" style="padding:14px 18px;"><i class="fas fa-trophy" style="color:var(--accent1);"></i> ไรเดอร์ส่งสำเร็จมากที่สุด</div>
+        <div class="tp-section-h" style="padding:14px 18px;"><i class="fas fa-trophy" style="color:var(--deep1);"></i> ไรเดอร์ส่งสำเร็จมากที่สุด</div>
         @if ($topRiders->count() > 0)
             <div style="overflow-x:auto;">
                 <table style="width:100%; min-width:560px; border-collapse:collapse; font-size:13px;">
@@ -199,13 +199,13 @@
                     <tbody>
                         @foreach ($topRiders as $index => $rider)
                             <tr class="w1-row" style="box-shadow:inset 0 1px 0 color-mix(in srgb, var(--ink2) 14%, transparent);">
-                                <td style="padding:10px 18px; font-size:18px;">{{ ['🥇', '🥈', '🥉'][$index] ?? '#'.($index + 1) }}</td>
+                                <td style="padding:10px 18px; font-size:18px;">@if($index < 3)<i class="fas fa-medal" style="color:var(--deep1);" aria-hidden="true"></i> @endif#{{ $index + 1 }}</td>
                                 <td style="padding:10px 12px;">
                                     <a href="{{ route('admin.riders.show', $rider) }}" class="w1-link" style="color:var(--ink);">{{ $rider->full_name }}</a>
                                     <div style="font-size:11.5px; color:var(--ink2);">{{ $rider->phone }}</div>
                                 </td>
                                 <td style="padding:10px 12px; text-align:right;" class="tp-num"><b>{{ number_format($rider->completed_jobs_count) }}</b> งาน</td>
-                                <td style="padding:10px 12px; text-align:right;" class="tp-num"><i class="fas fa-star" style="color:var(--accent1);"></i> {{ number_format((float) $rider->rating, 1) }}</td>
+                                <td style="padding:10px 12px; text-align:right;" class="tp-num"><i class="fas fa-star" style="color:var(--deep1);"></i> {{ number_format((float) $rider->rating, 1) }}</td>
                                 <td style="padding:10px 18px; text-align:right;" class="tp-num">฿{{ number_format((float) $rider->total_earnings, 2) }}</td>
                             </tr>
                         @endforeach

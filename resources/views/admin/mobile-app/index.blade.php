@@ -1,263 +1,89 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
-@section('title', 'Mobile App Dashboard')
+@section('title', 'แอปมือถือ')
 
 @section('content')
-<div class="">
-    {{-- Header --}}
-    <div class="mb-8">
-        <h1 class="text-2xl font-bold text-tr-ink flex items-center gap-3">
-            <span class="text-4xl">📱</span>
-            Mobile App Dashboard
-        </h1>
-        <p class="text-tr-muted mt-2">
-            จัดการแอพมือถือ - Admin ควบคุมได้ 3 อย่างเท่านั้น
-        </p>
+<x-royal.page-header title="แอปมือถือ" icon="fa-mobile-screen" sub="จัดการแอปมือถือ — แอดมินควบคุมได้ 3 อย่างเท่านั้น" />
+
+<div class="space-y-4 md:space-y-5">
+    <x-royal.alert tone="info" title="แอปเป็น Standalone">
+        แอปมือถือถูกออกแบบให้เป็นอิสระจากเซิร์ฟเวอร์ การตั้งค่าส่วนใหญ่อยู่ในแอปโดยตรง
+        แอดมินควบคุมได้เฉพาะ <strong>Push Notifications</strong>, <strong>แบนเนอร์โฆษณา</strong> และดู <strong>Device Analytics</strong> เท่านั้น
+    </x-royal.alert>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-5">
+        {{-- เครื่องที่ลงทะเบียน --}}
+        <x-royal.card title="Device Analytics" icon="fa-chart-line" class="flex flex-col">
+            <x-slot:actions><a href="{{ route('admin.mobile-app.analytics.index') }}" class="tr-btn tr-btn-sm"><i class="fas fa-eye" aria-hidden="true"></i> ดูทั้งหมด</a></x-slot:actions>
+            <dl class="tr-dl">
+                <div><dt>เครื่องทั้งหมด</dt><dd class="tr-num text-xl">{{ number_format($deviceStats['total'] ?? 0) }}</dd></div>
+                <div><dt>ใช้งานใน 7 วัน</dt><dd class="tr-num text-tr-success">{{ number_format($deviceStats['active'] ?? 0) }}</dd></div>
+                <div><dt>ลงทะเบียนวันนี้</dt><dd class="tr-num text-tr-info">+{{ number_format($deviceStats['today'] ?? 0) }}</dd></div>
+                <div><dt><i class="fab fa-apple" aria-hidden="true"></i> iOS</dt><dd class="tr-num">{{ number_format($deviceStats['ios'] ?? 0) }}</dd></div>
+                <div><dt><i class="fab fa-android" aria-hidden="true"></i> Android</dt><dd class="tr-num">{{ number_format($deviceStats['android'] ?? 0) }}</dd></div>
+            </dl>
+        </x-royal.card>
+
+        {{-- Push --}}
+        <x-royal.card title="Push Notifications" icon="fa-bullhorn">
+            <x-slot:actions><a href="{{ route('admin.mobile-app.push.index') }}" class="tr-btn tr-btn-sm"><i class="fas fa-eye" aria-hidden="true"></i> ดูทั้งหมด</a></x-slot:actions>
+            <dl class="tr-dl">
+                <div><dt>ส่งทั้งหมด</dt><dd class="tr-num text-xl">{{ number_format($pushStats['total_sent'] ?? 0) }}</dd></div>
+                <div><dt>เดือนนี้</dt><dd class="tr-num">{{ number_format($pushStats['this_month'] ?? 0) }}</dd></div>
+                <div><dt>อัตราส่งสำเร็จ</dt><dd class="tr-num text-tr-success">{{ $pushStats['success_rate'] ?? 0 }}%</dd></div>
+            </dl>
+            <a href="{{ route('admin.mobile-app.push.create') }}" class="tr-btn tr-btn-primary tr-btn-block mt-4"><i class="fas fa-paper-plane" aria-hidden="true"></i> ส่ง Push ใหม่</a>
+        </x-royal.card>
+
+        {{-- แบนเนอร์ --}}
+        <x-royal.card title="แบนเนอร์โฆษณา" icon="fa-images">
+            <x-slot:actions><a href="{{ route('admin.mobile-app.banners.index') }}" class="tr-btn tr-btn-sm"><i class="fas fa-eye" aria-hidden="true"></i> ดูทั้งหมด</a></x-slot:actions>
+            <dl class="tr-dl">
+                <div><dt>เปิดใช้งาน</dt><dd class="tr-num text-xl">{{ number_format($bannerStats['active'] ?? 0) }}</dd></div>
+                <div><dt>ยอดเข้าชม</dt><dd class="tr-num">{{ number_format($bannerStats['total_views'] ?? 0) }}</dd></div>
+                <div><dt>อัตราคลิก (CTR)</dt><dd class="tr-num text-tr-success">{{ $bannerStats['ctr'] ?? 0 }}%</dd></div>
+            </dl>
+            <a href="{{ route('admin.mobile-app.banners.create') }}" class="tr-btn tr-btn-primary tr-btn-block mt-4"><i class="fas fa-plus" aria-hidden="true"></i> สร้างแบนเนอร์ใหม่</a>
+        </x-royal.card>
     </div>
 
-    {{-- Info Banner --}}
-    <div class="rounded-xl p-6 mb-8 text-white bg-tr-navy">
-        <div class="flex items-start gap-4">
-            <div class="text-4xl">💡</div>
-            <div>
-                <h3 class="text-xl font-bold mb-2">แอพเป็น Standalone</h3>
-                <p class="text-white/85">
-                    แอพมือถือถูกออกแบบให้เป็นอิสระจากเซิร์ฟเวอร์ การตั้งค่าส่วนใหญ่อยู่ในแอพโดยตรง
-                    Admin ควบคุมได้เฉพาะ: <strong>Push Notifications</strong>, <strong>Banner โฆษณา</strong>,
-                    และดู <strong>Device Analytics</strong> เท่านั้น
-                </p>
-            </div>
+    <x-royal.card title="ทางลัด" icon="fa-bolt">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <a href="{{ route('admin.mobile-app.push.create') }}" class="tr-option no-underline text-tr-ink">
+                <i class="fas fa-paper-plane mt-1 text-tr-gold-ink" aria-hidden="true"></i>
+                <span><b class="block">ส่ง Push Notification</b><span class="tr-hint">ส่งข้อความถึงผู้ใช้แอป</span></span>
+            </a>
+            <a href="{{ route('admin.mobile-app.banners.create') }}" class="tr-option no-underline text-tr-ink">
+                <i class="fas fa-image mt-1 text-tr-gold-ink" aria-hidden="true"></i>
+                <span><b class="block">สร้างแบนเนอร์โฆษณา</b><span class="tr-hint">เพิ่มแบนเนอร์ในหน้าช้อปปิ้ง</span></span>
+            </a>
+            <a href="{{ route('admin.mobile-app.analytics.export') }}" class="tr-option no-underline text-tr-ink">
+                <i class="fas fa-file-export mt-1 text-tr-gold-ink" aria-hidden="true"></i>
+                <span><b class="block">ส่งออกข้อมูลเครื่อง</b><span class="tr-hint">ดาวน์โหลดข้อมูลเครื่องเป็น CSV</span></span>
+            </a>
         </div>
-    </div>
+    </x-royal.card>
 
-    {{-- Stats Overview --}}
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        {{-- Device Stats Card --}}
-        <div class="rounded-xl p-6 border border-tr-border bg-tr-surface">
-            <div class="flex items-center justify-between mb-4">
-                <h3 class="text-lg font-semibold text-tr-ink">📊 Device Analytics</h3>
-                <a href="{{ route('admin.mobile-app.analytics.index') }}"
-                   class="text-tr-info hover:text-tr-info text-sm font-medium">
-                    ดูทั้งหมด →
-                </a>
-            </div>
-            <div class="space-y-3">
-                <div class="flex justify-between items-center">
-                    <span class="text-tr-muted">เครื่องทั้งหมด</span>
-                    <span class="text-2xl font-bold text-tr-ink">
-                        {{ number_format($deviceStats['total'] ?? 0) }}
-                    </span>
-                </div>
-                <div class="flex justify-between items-center">
-                    <span class="text-tr-muted">Active (7 วัน)</span>
-                    <span class="text-lg font-semibold text-tr-success">
-                        {{ number_format($deviceStats['active'] ?? 0) }}
-                    </span>
-                </div>
-                <div class="flex justify-between items-center">
-                    <span class="text-tr-muted">วันนี้</span>
-                    <span class="text-lg font-semibold text-tr-info">
-                        +{{ number_format($deviceStats['today'] ?? 0) }}
-                    </span>
-                </div>
-                <div class="flex gap-4 mt-4 pt-4 border-t border-tr-border">
-                    <div class="flex items-center gap-2">
-                        <span class="text-xl"></span>
-                        <span class="text-sm text-tr-muted">
-                            {{ number_format($deviceStats['ios'] ?? 0) }}
-                        </span>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <span class="text-xl">🤖</span>
-                        <span class="text-sm text-tr-muted">
-                            {{ number_format($deviceStats['android'] ?? 0) }}
-                        </span>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        {{-- Push Notification Stats Card --}}
-        <div class="rounded-xl p-6 border border-tr-border bg-tr-surface">
-            <div class="flex items-center justify-between mb-4">
-                <h3 class="text-lg font-semibold text-tr-ink">📢 Push Notifications</h3>
-                <a href="{{ route('admin.mobile-app.push.index') }}"
-                   class="text-tr-info hover:text-tr-info text-sm font-medium">
-                    ดูทั้งหมด →
-                </a>
-            </div>
-            <div class="space-y-3">
-                <div class="flex justify-between items-center">
-                    <span class="text-tr-muted">ส่งทั้งหมด</span>
-                    <span class="text-2xl font-bold text-tr-ink">
-                        {{ number_format($pushStats['total_sent'] ?? 0) }}
-                    </span>
-                </div>
-                <div class="flex justify-between items-center">
-                    <span class="text-tr-muted">เดือนนี้</span>
-                    <span class="text-lg font-semibold text-tr-gold-ink">
-                        {{ number_format($pushStats['this_month'] ?? 0) }}
-                    </span>
-                </div>
-                <div class="flex justify-between items-center">
-                    <span class="text-tr-muted">Success Rate</span>
-                    <span class="text-lg font-semibold text-tr-success">
-                        {{ $pushStats['success_rate'] ?? 0 }}%
-                    </span>
-                </div>
-            </div>
-            <div class="mt-4 pt-4 border-t border-tr-border">
-                <a href="{{ route('admin.mobile-app.push.create') }}"
-                   class="w-full inline-flex items-center justify-center gap-2 px-4 py-2 hover:bg-tr-primary-hover rounded-lg transition bg-tr-primary text-tr-on-primary">
-                    <span>➕</span>
-                    <span>ส่ง Push ใหม่</span>
-                </a>
-            </div>
-        </div>
-
-        {{-- Banner Stats Card --}}
-        <div class="rounded-xl p-6 border border-tr-border bg-tr-surface">
-            <div class="flex items-center justify-between mb-4">
-                <h3 class="text-lg font-semibold text-tr-ink">🖼️ Banner โฆษณา</h3>
-                <a href="{{ route('admin.mobile-app.banners.index') }}"
-                   class="text-tr-info hover:text-tr-info text-sm font-medium">
-                    ดูทั้งหมด →
-                </a>
-            </div>
-            <div class="space-y-3">
-                <div class="flex justify-between items-center">
-                    <span class="text-tr-muted">Active</span>
-                    <span class="text-2xl font-bold text-tr-ink">
-                        {{ number_format($bannerStats['active'] ?? 0) }}
-                    </span>
-                </div>
-                <div class="flex justify-between items-center">
-                    <span class="text-tr-muted">Total Views</span>
-                    <span class="text-lg font-semibold text-tr-info">
-                        {{ number_format($bannerStats['total_views'] ?? 0) }}
-                    </span>
-                </div>
-                <div class="flex justify-between items-center">
-                    <span class="text-tr-muted">CTR</span>
-                    <span class="text-lg font-semibold text-tr-success">
-                        {{ $bannerStats['ctr'] ?? 0 }}%
-                    </span>
-                </div>
-            </div>
-            <div class="mt-4 pt-4 border-t border-tr-border">
-                <a href="{{ route('admin.mobile-app.banners.create') }}"
-                   class="w-full inline-flex items-center justify-center gap-2 px-4 py-2 hover:opacity-90 text-white rounded-lg transition bg-tr-warning-fill">
-                    <span>➕</span>
-                    <span>สร้าง Banner ใหม่</span>
-                </a>
-            </div>
-        </div>
-    </div>
-
-    {{-- Quick Actions --}}
-    <div class="rounded-xl p-6 border border-tr-border bg-tr-surface">
-        <h3 class="text-lg font-semibold text-tr-ink mb-4">⚡ Quick Actions</h3>
+    <x-royal.card title="ขอบเขตที่แอดมินควบคุมได้" icon="fa-circle-info">
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <a href="{{ route('admin.mobile-app.push.create') }}"
-               class="flex items-center gap-4 p-4 rounded-xl hover:bg-tr-raised transition group bg-tr-raised">
-                <div class="w-12 h-12 rounded-xl flex items-center justify-center text-tr-gold-ink text-xl bg-tr-raised border border-tr-gold-line">
-                    📢
+            @foreach([
+                ['Push Notifications', 'ส่งข้อความ โปรโมชั่น ข่าวสารถึงผู้ใช้'],
+                ['แบนเนอร์โฆษณา', 'จัดการแบนเนอร์ในหน้าช้อปปิ้ง'],
+                ['Device Analytics', 'ดูสถิติเครื่องที่ลงทะเบียน, DAU, MAU'],
+            ] as [$name, $desc])
+                <div class="flex items-start gap-3">
+                    <i class="fas fa-circle-check mt-1 text-tr-success" aria-hidden="true"></i>
+                    <div><b class="block">{{ $name }}</b><span class="tr-hint">{{ $desc }}</span></div>
                 </div>
-                <div>
-                    <h4 class="font-semibold text-tr-ink group-hover:text-tr-gold-ink">
-                        ส่ง Push Notification
-                    </h4>
-                    <p class="text-sm text-tr-muted">
-                        ส่งข้อความถึงผู้ใช้แอพ
-                    </p>
-                </div>
-            </a>
-
-            <a href="{{ route('admin.mobile-app.banners.create') }}"
-               class="flex items-center gap-4 p-4 rounded-xl hover:bg-tr-warning-soft transition group bg-tr-warning-soft">
-                <div class="w-12 h-12 rounded-xl flex items-center justify-center text-tr-gold-ink text-xl bg-tr-raised border border-tr-gold-line">
-                    🖼️
-                </div>
-                <div>
-                    <h4 class="font-semibold text-tr-ink group-hover:text-tr-warning">
-                        สร้าง Banner โฆษณา
-                    </h4>
-                    <p class="text-sm text-tr-muted">
-                        เพิ่ม banner ในหน้าช้อปปิ้ง
-                    </p>
-                </div>
-            </a>
-
-            <a href="{{ route('admin.mobile-app.analytics.export') }}"
-               class="flex items-center gap-4 p-4 rounded-xl hover:bg-tr-success-soft transition group bg-tr-success-soft">
-                <div class="w-12 h-12 rounded-xl flex items-center justify-center text-tr-gold-ink text-xl bg-tr-raised border border-tr-gold-line">
-                    📥
-                </div>
-                <div>
-                    <h4 class="font-semibold text-tr-ink group-hover:text-tr-success">
-                        Export Device Data
-                    </h4>
-                    <p class="text-sm text-tr-muted">
-                        ดาวน์โหลดข้อมูลเครื่องเป็น CSV
-                    </p>
-                </div>
-            </a>
+            @endforeach
         </div>
-    </div>
-
-    {{-- Admin Control Info --}}
-    <div class="mt-8 rounded-xl p-6 bg-tr-sunken">
-        <h3 class="text-lg font-semibold text-tr-ink mb-4">ℹ️ สิ่งที่ Admin ควบคุมได้</h3>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div class="flex items-start gap-3">
-                <span class="text-2xl">✅</span>
-                <div>
-                    <h4 class="font-medium text-tr-ink">Push Notifications</h4>
-                    <p class="text-sm text-tr-muted">
-                        ส่งข้อความ, โปรโมชั่น, ข่าวสารถึงผู้ใช้
-                    </p>
-                </div>
-            </div>
-            <div class="flex items-start gap-3">
-                <span class="text-2xl">✅</span>
-                <div>
-                    <h4 class="font-medium text-tr-ink">Banner โฆษณา</h4>
-                    <p class="text-sm text-tr-muted">
-                        จัดการ banner ในหน้าช้อปปิ้ง
-                    </p>
-                </div>
-            </div>
-            <div class="flex items-start gap-3">
-                <span class="text-2xl">✅</span>
-                <div>
-                    <h4 class="font-medium text-tr-ink">Device Analytics</h4>
-                    <p class="text-sm text-tr-muted">
-                        ดูสถิติเครื่องที่ลงทะเบียน, DAU, MAU
-                    </p>
-                </div>
-            </div>
+        <hr class="tr-divider">
+        <p class="font-semibold mb-2"><i class="fas fa-ban text-tr-danger" aria-hidden="true"></i> สิ่งที่แอดมินควบคุมไม่ได้ (ตั้งค่าในแอป)</p>
+        <div class="flex flex-wrap gap-2">
+            @foreach(['Feature Flags', 'Theme/Colors', 'Rank Configuration', 'Network Settings', 'UI Configuration'] as $item)
+                <span class="tr-pill">{{ $item }}</span>
+            @endforeach
         </div>
-
-        <div class="mt-6 pt-6 border-t border-tr-border">
-            <h4 class="font-medium text-tr-ink mb-3">❌ สิ่งที่ Admin ควบคุมไม่ได้ (ตั้งค่าในแอพ)</h4>
-            <div class="flex flex-wrap gap-2">
-                <span class="px-3 py-1 text-tr-muted rounded-full text-sm bg-tr-sunken">
-                    Feature Flags
-                </span>
-                <span class="px-3 py-1 text-tr-muted rounded-full text-sm bg-tr-sunken">
-                    Theme/Colors
-                </span>
-                <span class="px-3 py-1 text-tr-muted rounded-full text-sm bg-tr-sunken">
-                    Rank Configuration
-                </span>
-                <span class="px-3 py-1 text-tr-muted rounded-full text-sm bg-tr-sunken">
-                    Network Settings
-                </span>
-                <span class="px-3 py-1 text-tr-muted rounded-full text-sm bg-tr-sunken">
-                    UI Configuration
-                </span>
-            </div>
-        </div>
-    </div>
+    </x-royal.card>
 </div>
 @endsection

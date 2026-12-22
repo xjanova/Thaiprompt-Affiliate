@@ -7,23 +7,14 @@
  */
 --}}
 
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'คู่มือการตั้งค่า Google Maps API')
 @section('page-title', 'Google Maps Setup Guide')
 
 @section('content')
 <div class="space-y-6">
-    {{-- Header --}}
-    <div class="text-center">
-        <h1 class="text-2xl font-bold text-tr-ink drop-shadow-lg mb-2">
-            <i class="fas fa-map-marked-alt mr-3"></i>
-            คู่มือการตั้งค่า Google Maps API
-        </h1>
-        <p class="text-tr-muted text-lg">
-            ขั้นตอนการสร้าง API Key และเปิดใช้งาน Google Maps Platform
-        </p>
-    </div>
+    <x-royal.page-header title="คู่มือการตั้งค่า Google Maps API" icon="fa-map-location-dot" sub="ขั้นตอนการสร้าง API Key และเปิดใช้งาน Google Maps Platform" :back="route('admin.settings.google-maps')" />
 
     {{-- Step 1: Create Google Cloud Project --}}
     <div class="p-8 tr-card">
@@ -31,8 +22,8 @@
             <div class="flex-shrink-0 w-12 h-12 rounded-full flex items-center justify-center text-tr-gold-ink text-xl font-bold bg-tr-raised border border-tr-gold-line">
                 1
             </div>
-            <div class="flex-1">
-                <h2 class="text-2xl font-bold text-tr-ink mb-3">
+            <div class="flex-1 min-w-0">
+                <h2 class="text-lg font-bold text-tr-ink mb-3 break-words">
                     สร้าง Google Cloud Project
                 </h2>
                 <div class="space-y-3 text-tr-muted">
@@ -56,8 +47,8 @@
             <div class="flex-shrink-0 w-12 h-12 rounded-full flex items-center justify-center text-tr-gold-ink text-xl font-bold bg-tr-raised border border-tr-gold-line">
                 2
             </div>
-            <div class="flex-1">
-                <h2 class="text-2xl font-bold text-tr-ink mb-3">
+            <div class="flex-1 min-w-0">
+                <h2 class="text-lg font-bold text-tr-ink mb-3 break-words">
                     เปิดใช้งาน APIs ที่จำเป็น
                 </h2>
                 <div class="space-y-3 text-tr-muted">
@@ -111,19 +102,19 @@
             <div class="flex-shrink-0 w-12 h-12 rounded-full flex items-center justify-center text-tr-gold-ink text-xl font-bold bg-tr-raised border border-tr-gold-line">
                 3
             </div>
-            <div class="flex-1">
-                <h2 class="text-2xl font-bold text-tr-ink mb-3">
+            <div class="flex-1 min-w-0">
+                <h2 class="text-lg font-bold text-tr-ink mb-3 break-words">
                     สร้าง API Key
                 </h2>
                 <div class="space-y-3 text-tr-muted">
                     <p>3.1 ไปที่ "APIs & Services" → "Credentials"</p>
                     <p>3.2 คลิก "+ CREATE CREDENTIALS" → "API key"</p>
-                    <p>3.3 คัดลอก API Key ที่ได้ เช่น: <code class="bg-black/30 px-2 py-1 rounded font-mono text-sm">AIzaSyBxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</code></p>
+                    <p>3.3 คัดลอก API Key ที่ได้ เช่น: <code class="bg-tr-sunken text-tr-ink break-all px-2 py-1 rounded font-mono text-sm">AIzaSyBxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</code></p>
                 </div>
                 <div class="mt-4 p-4 border border-tr-danger rounded-lg bg-tr-danger-soft">
                     <p class="text-tr-danger text-sm">
                         <i class="fas fa-exclamation-triangle mr-2"></i>
-                        <strong>⚠️ สำคัญมาก:</strong> อย่าเปิดเผย API Key ให้ผู้อื่น และควรจำกัดการใช้งานด้วย API restrictions
+                        <strong>สำคัญมาก:</strong> อย่าเปิดเผย API Key ให้ผู้อื่น และควรจำกัดการใช้งานด้วย API restrictions
                     </p>
                 </div>
             </div>
@@ -136,8 +127,8 @@
             <div class="flex-shrink-0 w-12 h-12 rounded-full flex items-center justify-center text-tr-gold-ink text-xl font-bold bg-tr-raised border border-tr-gold-line">
                 4
             </div>
-            <div class="flex-1">
-                <h2 class="text-2xl font-bold text-tr-ink mb-3">
+            <div class="flex-1 min-w-0">
+                <h2 class="text-lg font-bold text-tr-ink mb-3 break-words">
                     จำกัดการใช้งาน API Key (Recommended)
                 </h2>
                 <div class="space-y-3 text-tr-muted">
@@ -150,7 +141,7 @@
                     <p>4.3 ในส่วน "Application restrictions" (ถ้าใช้ในเว็บ):</p>
                     <ul class="list-disc list-inside pl-4 space-y-1">
                         <li>เลือก "HTTP referrers"</li>
-                        <li>เพิ่ม domain ของคุณ เช่น <code class="bg-black/30 px-1 rounded text-sm">https://yourdomain.com/*</code></li>
+                        <li>เพิ่ม domain ของคุณ เช่น <code class="bg-tr-sunken text-tr-ink break-all px-1 rounded text-sm">https://yourdomain.com/*</code></li>
                     </ul>
                     <p>4.4 คลิก "Save"</p>
                 </div>
@@ -164,8 +155,8 @@
             <div class="flex-shrink-0 w-12 h-12 rounded-full flex items-center justify-center text-tr-gold-ink text-xl font-bold bg-tr-raised border border-tr-gold-line">
                 5
             </div>
-            <div class="flex-1">
-                <h2 class="text-2xl font-bold text-tr-ink mb-3">
+            <div class="flex-1 min-w-0">
+                <h2 class="text-lg font-bold text-tr-ink mb-3 break-words">
                     ตั้งค่าใน Laravel Application
                 </h2>
                 <div class="space-y-4 text-tr-muted">
@@ -179,7 +170,7 @@
                     </div>
                     <div>
                         <p class="mb-2">5.2 วิธีที่ 2: แก้ไข .env file โดยตรง</p>
-                        <div class="bg-black/50 rounded-lg p-4 font-mono text-sm overflow-x-auto">
+                        <div class="bg-tr-sunken border border-tr-border rounded-lg p-4 font-mono text-sm overflow-x-auto">
                             <pre class="text-tr-success">GOOGLE_MAPS_API_KEY=<span class="text-tr-warning">AIzaSyBxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</span>
 GOOGLE_MAPS_GEOCODING_ENABLED=<span class="text-tr-info">true</span>
 GOOGLE_MAPS_DIRECTIONS_ENABLED=<span class="text-tr-info">true</span>
@@ -224,7 +215,7 @@ GOOGLE_MAPS_CACHE_TTL=<span class="text-tr-gold-ink">86400</span></pre>
             <div class="mt-4 p-4 border border-tr-success rounded-lg bg-tr-success-soft">
                 <p class="text-tr-success text-sm">
                     <i class="fas fa-lightbulb mr-2"></i>
-                    <strong>💡 เทคนิคประหยัดค่าใช้จ่าย:</strong> เปิดใช้งาน Cache เพื่อลดจำนวนครั้งที่เรียก API (แนะนำ TTL: 24 ชั่วโมง)
+                    <strong>เทคนิคประหยัดค่าใช้จ่าย:</strong> เปิดใช้งาน Cache เพื่อลดจำนวนครั้งที่เรียก API (แนะนำ TTL: 24 ชั่วโมง)
                 </p>
             </div>
         </div>

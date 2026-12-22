@@ -1,36 +1,20 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
-@section('title', 'Floating Tools Settings')
+@section('title', 'ตั้งค่า Floating Tools')
 
 @section('content')
-<div class="">
-    <div class="">
-        <!-- Header -->
-        <div class="mb-8">
-            <h1 class="text-2xl font-bold text-tr-ink mb-2">
-                การตั้งค่า Floating Tools
-            </h1>
-            <p class="text-tr-muted">
-                จัดการปุ่มลอยและเครื่องมือต่างๆ ที่แสดงบนหน้าเว็บ
-            </p>
-        </div>
-
-        <!-- Success Message -->
-        @if(session('success'))
-        <div class="mb-6 border border-tr-success text-tr-success px-4 py-3 rounded relative bg-tr-success-soft">
-            <span class="block sm:inline">{{ session('success') }}</span>
-        </div>
-        @endif
+<div class="space-y-4 md:space-y-5">
+    <x-royal.page-header title="การตั้งค่า Floating Tools" icon="fa-screwdriver-wrench" sub="จัดการปุ่มลอยและเครื่องมือต่างๆ ที่แสดงบนหน้าเว็บ" />
 
         <!-- Settings Form -->
-        <form method="POST" action="{{ route('admin.floating-tools.update') }}" class="rounded-lg p-6 bg-tr-surface">
+        <form method="POST" action="{{ route('admin.floating-tools.update') }}" class="tr-card p-5">
             @csrf
 
-            <div class="space-y-6">
+            <div class="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
                 <!-- Enable/Disable Features -->
                 <div>
                     <h3 class="text-lg font-semibold text-tr-ink mb-4">
-                        เครื่องมือที่เปิดใช้งาน
+                        <i class="fas fa-toggle-on text-tr-gold-ink mr-2" aria-hidden="true"></i>เครื่องมือที่เปิดใช้งาน
                     </h3>
 
                     <div class="space-y-3">
@@ -45,7 +29,7 @@
                             >
                             <div class="ml-3">
                                 <div class="text-sm font-medium text-tr-ink">
-                                    🌙 Dark Mode Toggle
+                                    <i class="fas fa-moon fa-fw text-tr-gold-ink mr-1" aria-hidden="true"></i>Dark Mode Toggle
                                 </div>
                                 <div class="text-xs text-tr-muted">
                                     ปุ่มสลับโหมดมืด/สว่าง
@@ -64,7 +48,7 @@
                             >
                             <div class="ml-3">
                                 <div class="text-sm font-medium text-tr-ink">
-                                    ⬆️ Scroll to Top
+                                    <i class="fas fa-arrow-up fa-fw text-tr-gold-ink mr-1" aria-hidden="true"></i>Scroll to Top
                                 </div>
                                 <div class="text-xs text-tr-muted">
                                     ปุ่มเลื่อนขึ้นด้านบน
@@ -83,7 +67,7 @@
                             >
                             <div class="ml-3">
                                 <div class="text-sm font-medium text-tr-ink">
-                                    💬 AI ChatBot
+                                    <i class="fas fa-comments fa-fw text-tr-gold-ink mr-1" aria-hidden="true"></i>AI ChatBot
                                 </div>
                                 <div class="text-xs text-tr-muted">
                                     ปุ่มเปิดแชทบอท AI
@@ -102,7 +86,7 @@
                             >
                             <div class="ml-3">
                                 <div class="text-sm font-medium text-tr-ink">
-                                    🌐 Language Switcher
+                                    <i class="fas fa-globe fa-fw text-tr-gold-ink mr-1" aria-hidden="true"></i>Language Switcher
                                 </div>
                                 <div class="text-xs text-tr-muted">
                                     ปุ่มสลับภาษา
@@ -112,6 +96,7 @@
                     </div>
                 </div>
 
+                <div class="space-y-5">
                 <!-- FAB Icon -->
                 <div>
                     <label class="block text-sm font-medium text-tr-ink mb-2">
@@ -122,7 +107,7 @@
                         name="floating_fab_icon"
                         value="{{ $settings['floating_fab_icon'] }}"
                         maxlength="10"
-                        class="w-full px-4 py-2 border border-tr-field rounded-lg focus:ring-2 focus:ring-tr-gold-line"
+                        class="tr-input"
                         placeholder="⚙️"
                     >
                     <p class="mt-1 text-xs text-tr-muted">
@@ -137,7 +122,7 @@
                     </label>
                     <select
                         name="floating_fab_position"
-                        class="w-full px-4 py-2 border border-tr-field rounded-lg focus:ring-2 focus:ring-tr-gold-line"
+                        class="tr-select"
                     >
                         <option value="bottom-right" {{ $settings['floating_fab_position'] === 'bottom-right' ? 'selected' : '' }}>
                             มุมขวาล่าง
@@ -155,7 +140,7 @@
                     </label>
                     <div class="grid grid-cols-5 gap-3">
                         @foreach(['green' => 'เขียว', 'blue' => 'น้ำเงิน', 'purple' => 'ม่วง', 'red' => 'แดง', 'orange' => 'ส้ม'] as $color => $label)
-                        <label class="flex flex-col items-center p-3 border-2 rounded-lg cursor-pointer transition {{ $settings['floating_fab_color'] === $color ? 'border-'.$color.'-500 bg-'.$color.'-50' : 'border-tr-border hover:border-'.$color.'-300' }}">
+                        <label class="flex flex-col items-center p-3 border-2 border-tr-border rounded-lg cursor-pointer has-[:checked]:border-tr-gold-line has-[:checked]:bg-tr-raised has-[:focus-visible]:ring-2">
                             <input
                                 type="radio"
                                 name="floating_fab_color"
@@ -170,36 +155,37 @@
                     </div>
                 </div>
 
+                </div>
+
                 <!-- Submit Button -->
-                <div class="flex items-center justify-end space-x-3 pt-6 border-t">
+                <div class="xl:col-span-2 flex items-center justify-end gap-3 pt-4 border-t border-tr-border">
                     <a
                         href="{{ route('admin.dashboard') }}"
-                        class="px-6 py-2 border border-tr-border rounded-lg text-tr-ink hover:bg-tr-sunken transition"
+                        class="tr-btn"
                     >
                         ยกเลิก
                     </a>
                     <button
                         type="submit"
-                        class="px-6 py-2 text-white rounded-lg hover:opacity-90 transition bg-tr-success-fill"
+                        class="tr-btn tr-btn-primary"
                     >
-                        บันทึกการตั้งค่า
+                        <i class="fas fa-floppy-disk" aria-hidden="true"></i>บันทึกการตั้งค่า
                     </button>
                 </div>
             </div>
         </form>
 
         <!-- Preview -->
-        <div class="mt-8 border border-tr-info rounded-lg p-6 bg-tr-info-soft">
+        <div class="border border-tr-info rounded-lg p-6 bg-tr-info-soft">
             <h3 class="text-lg font-semibold text-tr-info mb-3">
-                💡 วิธีใช้งาน
+                <i class="fas fa-circle-info mr-2" aria-hidden="true"></i>วิธีใช้งาน
             </h3>
-            <ul class="space-y-2 text-sm text-tr-info">
-                <li>• เลื่อนเมาส์ไปที่ปุ่มลอย (มุมขวาล่าง) เพื่อดูเมนูเครื่องมือ</li>
-                <li>• ปุ่มจะโผล่ออกมาเมื่อ hover และหายไปเมื่อเมาส์ออก</li>
-                <li>• ปุ่ม Scroll to Top จะแสดงเมื่อเลื่อนหน้าลงไปมากกว่า 300px</li>
-                <li>• สามารถเปิด/ปิดเครื่องมือแต่ละตัวได้อิสระ</li>
+            <ul class="space-y-2 text-sm text-tr-info list-disc pl-5">
+                <li>เลื่อนเมาส์ไปที่ปุ่มลอย (มุมขวาล่าง) เพื่อดูเมนูเครื่องมือ</li>
+                <li>ปุ่มจะโผล่ออกมาเมื่อ hover และหายไปเมื่อเมาส์ออก</li>
+                <li>ปุ่ม Scroll to Top จะแสดงเมื่อเลื่อนหน้าลงไปมากกว่า 300px</li>
+                <li>สามารถเปิด/ปิดเครื่องมือแต่ละตัวได้อิสระ</li>
             </ul>
         </div>
-    </div>
 </div>
 @endsection

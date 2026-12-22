@@ -161,11 +161,16 @@
                         Cloud Vision API Key
                     </label>
                     <input
-                        type="text"
+                        type="password"
+                        autocomplete="off"
                         x-model="form.cloud_vision_api_key"
                         class="input-glass w-full font-mono text-sm"
-                        placeholder="AIzaSy..."
+                        aria-label="Cloud Vision API Key"
+                        placeholder="{{ ($ocrSettings['cloud_vision_api_key']->value ?? '') !== '' ? 'บันทึกคีย์ไว้แล้ว — เว้นว่างถ้าไม่เปลี่ยน' : 'AIzaSy...' }}"
                     >
+                    @if(($ocrSettings['cloud_vision_api_key']->value ?? '') !== '')
+                        <label class="tr-check mt-2"><input type="checkbox" x-model="form.clear_cloud_vision_api_key">ลบคีย์ที่บันทึกไว้</label>
+                    @endif
                     <p class="text-tr-muted text-xs mt-1">
                         <i class="fas fa-info-circle mr-1"></i>
                         หากไม่ระบุ ระบบจะใช้ Google Maps API Key แทน (ถ้ามี)
@@ -385,7 +390,9 @@ function ocrSettings() {
         ],
 
         form: {
-            cloud_vision_api_key: '{{ $ocrSettings["cloud_vision_api_key"]->value ?? "" }}',
+            // ไม่ส่งคีย์ที่บันทึกไว้ออกมาใน HTML — ค่าว่าง = ใช้คีย์เดิม
+            cloud_vision_api_key: '',
+            clear_cloud_vision_api_key: false,
             google_vision_enabled: {{ ($ocrSettings["google_vision_enabled"]->value ?? 0) ? 'true' : 'false' }},
         },
 
@@ -448,12 +455,8 @@ function ocrSettings() {
         },
 
         showToast(type, message) {
-            // ใช้ระบบ toast ของ admin-v3 layout
-            if (window.showNotification) {
-                window.showNotification(type, message);
-            } else {
-                alert(message);
-            }
+            // ใช้ระบบ toast ของโครงหลัก
+            window.dispatchEvent(new CustomEvent('notify', { detail: { type, message } }));
         },
     };
 }
