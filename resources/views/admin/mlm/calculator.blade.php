@@ -27,17 +27,10 @@
     ]))">
 
     {{-- ===== หัวหน้า ===== --}}
-    <div class="mld-head">
-        <div>
-            <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · เครื่องคิดเลข</div>
-            <h1 class="mld-title">เครื่องคิดเลขสายงาน 🧮</h1>
-            <p class="mld-sub">ใส่ยอดขายกับค่า GP ของออเดอร์ แล้วดูว่าคอม PV ผังผู้บริโภค {{ $maxConsumerLevels }} ชั้น และการแบ่ง GP ผังผู้บริหาร {{ $mgMax }} ชั้น จ่ายใครเท่าไร ตามค่าตั้งตอนนี้</p>
-        </div>
-        <div class="mld-actions">
-            <a href="{{ route('admin.mlm.settings.index') }}" class="tp-btn"><i class="fas fa-sliders"></i> ตั้งค่าคอม PV</a>
-            <a href="{{ route('admin.pricing.gp-split') }}" class="tp-btn"><i class="fas fa-crown"></i> ตั้งการแบ่ง GP</a>
-        </div>
-    </div>
+    <x-royal.page-header title="เครื่องคิดเลขสายงาน" icon="fa-calculator" class="!mb-0" :sub="'ใส่ยอดขายกับค่า GP ของออเดอร์ แล้วดูว่าคอม PV ผังผู้บริโภค '.$maxConsumerLevels.' ชั้น และการแบ่ง GP ผังผู้บริหาร '.$mgMax.' ชั้น จ่ายใครเท่าไร ตามค่าตั้งตอนนี้'">
+        <a href="{{ route('admin.mlm.settings.index') }}" class="tr-btn"><i class="fas fa-sliders" aria-hidden="true"></i> ตั้งค่าคอม PV</a>
+        <a href="{{ route('admin.pricing.gp-split') }}" class="tr-btn"><i class="fas fa-crown" aria-hidden="true"></i> ตั้งการแบ่ง GP</a>
+    </x-royal.page-header>
 
     {{-- ===== สถานะค่าตั้งที่ทำให้ตัวเลขเป็น 0 / ใช้ไม่ได้ ===== --}}
     @if(! $unilevelEnabled)

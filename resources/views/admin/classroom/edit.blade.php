@@ -1,4 +1,4 @@
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('own-errors', '1')
 
@@ -56,25 +56,14 @@
     $issuedCertificates = $roleTraining ? 0 : $certifiedCount;
 @endphp
 <div class="ac-scope">
-    <div class="ac-row ac-between">
-        <div style="flex:1; min-width:240px;">
-            <div class="ac-eyebrow">หลังบ้าน · ห้องเรียน · {{ $courseKind }}</div>
-            <h1 class="ac-h1">{{ $course->title }}</h1>
-        </div>
-        <div class="ac-row">
-            <a href="{{ route('admin.classroom.index') }}" class="tp-btn tp-btn-sm"><i class="fas fa-arrow-left"></i> ทุกคอร์ส</a>
-            <a href="{{ route('admin.classroom.questions.index', $course) }}" class="tp-btn tp-btn-sm"><i class="fas fa-list-check"></i> คลังข้อสอบ</a>
-            <a href="{{ route('admin.classroom.learners', $course) }}" class="tp-btn tp-btn-sm"><i class="fas fa-users"></i> ผู้เรียน</a>
-            <a href="{{ route('admin.classroom.stats', $course) }}" class="tp-btn tp-btn-sm"><i class="fas fa-chart-simple"></i> สถิติ</a>
-        </div>
-    </div>
+    <x-royal.page-header icon="fa-graduation-cap" :back="route('admin.classroom.index')" class="!mb-0" title="">
+        <x-slot:title>{{ $course->title }}</x-slot:title>
+        <x-slot:sub>{{ $courseKind }}</x-slot:sub>
+            <a href="{{ route('admin.classroom.questions.index', $course) }}" class="tr-btn"><i class="fas fa-list-check"></i> คลังข้อสอบ</a>
+            <a href="{{ route('admin.classroom.learners', $course) }}" class="tr-btn"><i class="fas fa-users"></i> ผู้เรียน</a>
+            <a href="{{ route('admin.classroom.stats', $course) }}" class="tr-btn"><i class="fas fa-chart-simple"></i> สถิติ</a>
+    </x-royal.page-header>
 
-    @if(session('success'))
-        <div class="tp-card ac-flash">{{ session('success') }}</div>
-    @endif
-    @if(session('error'))
-        <div class="tp-card ac-flash-bad">{{ session('error') }}</div>
-    @endif
     @if($errors->any())
         <div class="tp-card ac-flash-bad">{{ $errors->first() }}</div>
     @endif
@@ -151,7 +140,7 @@
 
         @if($roleTraining)
             <div x-show="version.trim() !== original" x-cloak class="tp-card ac-flash-bad" style="box-shadow:none; padding:12px 14px;">
-                ⚠️ กำลังเปลี่ยนรุ่นกติกาจาก <strong x-text="original"></strong> เป็น <strong x-text="version"></strong> —
+                <i class="fas fa-triangle-exclamation" aria-hidden="true"></i> กำลังเปลี่ยนรุ่นกติกาจาก <strong x-text="original"></strong> เป็น <strong x-text="version"></strong> —
                 ผู้ผ่านการอบรม{{ $course->roleLabel() }} {{ number_format($certifiedCount) }} คนจะขึ้นว่า "ควรทบทวน" จนกว่าจะสอบผ่านรุ่นใหม่ (ป้ายและคะแนนเดิมยังอยู่)
             </div>
         @endif
@@ -201,7 +190,7 @@
                     <div class="ac-row" style="gap:6px;">
                         <button type="button" class="tp-btn tp-btn-sm" x-on:click="edit = !edit"><i class="fas fa-pen"></i> เปลี่ยนชื่อ</button>
                         <form method="POST" action="{{ route('admin.classroom.modules.destroy', $mod) }}"
-                              x-on:submit="if (!confirm({{ \Illuminate\Support\Js::from($modDeleteConfirm) }})) $event.preventDefault()">
+                              data-confirm="{{ $modDeleteConfirm }}" data-confirm-ok="ลบ" data-confirm-tone="danger" data-once>
                             @csrf
                             @method('DELETE')
                             <button type="submit" class="tp-btn tp-btn-sm ac-danger"><i class="fas fa-trash"></i> ลบ</button>
@@ -309,7 +298,7 @@
                 @php $courseDeleteConfirm = 'ลบหลักสูตร "'.$course->title.'" ถาวร? โมดูล บทเรียน ข้อสอบ และความคืบหน้าของผู้เรียนทั้งหมดจะหายด้วย ย้อนกลับไม่ได้'; @endphp
                 <p class="tp-muted" style="margin:0; font-size:.85rem;">ลบแล้วโมดูล บทเรียน ข้อสอบ และความคืบหน้าของผู้เรียนหายทั้งหมด ย้อนกลับไม่ได้ — ถ้าแค่ไม่อยากให้เห็น ให้ปิดหลักสูตรแทน</p>
                 <form method="POST" action="{{ route('admin.classroom.courses.destroy', $course) }}" class="ac-row" style="justify-content:flex-end;"
-                      x-data x-on:submit="if (!confirm({{ \Illuminate\Support\Js::from($courseDeleteConfirm) }})) $event.preventDefault()">
+                      x-data data-confirm="{{ $courseDeleteConfirm }}" data-confirm-ok="ลบ" data-confirm-tone="danger" data-once>
                     @csrf
                     @method('DELETE')
                     <button type="submit" class="tp-btn tp-btn-sm ac-danger"><i class="fas fa-trash"></i> ลบหลักสูตรนี้</button>

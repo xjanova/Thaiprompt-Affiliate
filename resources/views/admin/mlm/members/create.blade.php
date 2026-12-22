@@ -6,7 +6,7 @@
             · เลือกระดับสมาชิก (ผู้บริโภค / นักธุรกิจ) ได้ทันที · ไม่เลือกขา Binary (ระบบเดิม วางเองตอนต่อสาย)
     ตัวแปร: $plan (?MlmPlan), $root (?MlmMember)
 --}}
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('own-errors', '1')
 
@@ -19,16 +19,7 @@
 @section('content')
 <div class="mld" x-data="{ type: @js(old('member_type', 'consumer')), busy: false }" @pageshow.window="busy = false">
 
-    <header class="mld-head">
-        <div>
-            <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · สมาชิก</div>
-            <h1 class="mld-title">เพิ่มสมาชิกเอง</h1>
-            <p class="mld-sub">ใช้กับผู้ใช้ที่มีบัญชีแล้วแต่ยังไม่อยู่ในสายงาน — ระบบวางตำแหน่งในผังผู้บริโภคตามกติกาความกว้างเดียวกับตอนสมัครเอง</p>
-        </div>
-        <div class="mld-actions">
-            <a href="{{ route('admin.mlm.members.index') }}" class="tp-btn"><i class="fas fa-arrow-left"></i> กลับรายชื่อ</a>
-        </div>
-    </header>
+    <x-royal.page-header title="เพิ่มสมาชิกเอง" icon="fa-plus" class="!mb-0" sub="ใช้กับผู้ใช้ที่มีบัญชีแล้วแต่ยังไม่อยู่ในสายงาน — ระบบวางตำแหน่งในผังผู้บริโภคตามกติกาความกว้างเดียวกับตอนสมัครเอง" :back="route('admin.mlm.members.index')" />
 
     @if($errors->any())
         <div class="mld-alert mld-alert--bad" role="alert">
@@ -44,10 +35,11 @@
         </div>
     @endunless
 
-    <form method="POST" action="{{ route('admin.mlm.members.store') }}" class="tp-card mld-card" @submit="if (busy) { $event.preventDefault(); } else { busy = true; }">
+    <form method="POST" action="{{ route('admin.mlm.members.store') }}" class="tr-card" @submit="if (busy) { $event.preventDefault(); } else { busy = true; }">
         @csrf
 
-        <div class="mld-h"><span><i class="fas fa-user-plus"></i> ข้อมูลสมาชิกใหม่</span></div>
+        <x-royal.section title="ข้อมูลสมาชิกใหม่" icon="fa-user-plus">
+
 
         <div class="mld-form">
             <div class="mld-field">
@@ -85,16 +77,17 @@
             @endif
             · ย้ายแม่ภายหลังได้ที่หน้ารายละเอียดสมาชิก
         </p>
-
-        <div class="tp-divider mld-gap-t"></div>
-        <div class="mld-actions mld-gap-t">
-            <button type="submit" class="tp-btn tp-btn-primary" :disabled="busy || {{ $plan ? 'false' : 'true' }}">
+        </x-royal.section>
+        <div class="tr-savebar">
+            <span class="tr-hint flex-1 min-w-0">
+                @if($plan)
+                <span class="mld-hint">แผน: {{ $plan->name_th ?: $plan->name }} (แผนหลักของระบบ)</span>
+            @endif
+            </span>
+            <button type="submit" class="tr-btn tr-btn-primary" :disabled="busy || {{ $plan ? 'false' : 'true' }}">
                 <i class="fas" :class="busy ? 'fa-spinner fa-spin' : 'fa-user-plus'"></i>
                 <span x-text="busy ? 'กำลังเพิ่ม…' : 'เพิ่มสมาชิก'">เพิ่มสมาชิก</span>
             </button>
-            @if($plan)
-                <span class="mld-hint">แผน: {{ $plan->name_th ?: $plan->name }} (แผนหลักของระบบ)</span>
-            @endif
         </div>
     </form>
 </div>

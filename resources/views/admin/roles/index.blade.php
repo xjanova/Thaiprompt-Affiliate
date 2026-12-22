@@ -4,15 +4,15 @@
 
 @section('content')
 <div class="space-y-5">
-    <x-royal.page-header title="จัดการบทบาทและสิทธิ์" icon="fa-user-shield" sub="กำหนดและจัดการบทบาทและสิทธิ์ของผู้ใช้ในระบบ">
+    <x-royal.page-header title="บทบาทและสิทธิ์" icon="fa-user-shield" sub="กำหนดและจัดการบทบาทและสิทธิ์ของผู้ใช้ในระบบ">
         <a href="{{ route('admin.roles.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus"></i> สร้างบทบาทใหม่</a>
     </x-royal.page-header>
 
-    <div class="grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-4">
-        <x-royal.kpi label="จำนวนบทบาท" :value="number_format($roles->count())" icon="fa-user-tag" />
-        <x-royal.kpi label="บทบาทระบบ" :value="number_format($roles->where('is_system_role', true)->count())" icon="fa-gear" tone="warning" />
-        <x-royal.kpi label="ผู้ใช้ทั้งหมด" :value="number_format($roles->sum('users_count'))" icon="fa-users" tone="success" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'จำนวนบทบาท', 'value' => number_format($roles->count()), 'icon' => 'fa-user-tag'],
+        ['label' => 'บทบาทระบบ', 'value' => number_format($roles->where('is_system_role', true)->count()), 'icon' => 'fa-gear', 'tone' => 'warning'],
+        ['label' => 'ผู้ใช้ที่มีบทบาท', 'value' => number_format($roles->sum('users_count')), 'icon' => 'fa-users', 'tone' => 'success'],
+    ]" />
 
     <x-royal.card flush>
         <div class="tr-table-wrap">

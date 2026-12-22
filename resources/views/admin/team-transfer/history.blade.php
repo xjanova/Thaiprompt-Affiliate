@@ -4,7 +4,7 @@
     🐛 แก้: ตัวเลขสรุปเดิมนับจาก 20 แถวของหน้าปัจจุบัน → นับทุกคำขอของสมาชิก (controller)
     เพิ่ม: หัวหน้าบอกว่าเป็นประวัติของใคร + แม่ทีมปัจจุบันในผังผู้บริโภค
 --}}
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', 'ประวัติการย้ายทีม'.($member?->user?->name ? ' · '.$member->user->name : ''))
 
@@ -31,19 +31,12 @@
 
 @section('content')
 <div class="mld">
-    <div class="mld-head">
-        <div>
-            <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · ย้ายทีม · ประวัติ</div>
-            <h1 class="mld-title">ประวัติการย้ายทีม</h1>
-            <p class="mld-sub">คำขอย้ายทีมทั้งหมดที่สมาชิกคนนี้ส่ง (ย้ายแม่ทีมในผังผู้บริโภค) · การย้ายโดยตรงของแอดมินไม่ได้บันทึกเป็นคำขอ จึงไม่อยู่ในรายการนี้</p>
-        </div>
-        <div class="mld-actions">
+    <x-royal.page-header icon="fa-right-left" :back="route('admin.team-transfer.index')" class="!mb-0" title="ประวัติการย้ายทีม">
+        <x-slot:sub>คำขอย้ายทีมทั้งหมดที่สมาชิกคนนี้ส่ง (ย้ายแม่ทีมในผังผู้บริโภค) · การย้ายโดยตรงของแอดมินไม่ได้บันทึกเป็นคำขอ จึงไม่อยู่ในรายการนี้</x-slot:sub>
             @if($member)
-                <a href="{{ route('admin.team-transfer.direct', ['member_id' => $member->id]) }}" class="tp-btn"><i class="fas fa-right-left"></i> ย้ายทีมคนนี้โดยตรง</a>
+                <a href="{{ route('admin.team-transfer.direct', ['member_id' => $member->id]) }}" class="tr-btn"><i class="fas fa-right-left"></i> ย้ายทีมคนนี้โดยตรง</a>
             @endif
-            <a href="{{ route('admin.team-transfer.index') }}" class="tp-btn"><i class="fas fa-arrow-left"></i> กลับรายการคำขอ</a>
-        </div>
-    </div>
+    </x-royal.page-header>
 
     {{-- ===== สมาชิก ===== --}}
     <section class="tp-card mld-profile" aria-label="สมาชิก">
@@ -71,19 +64,12 @@
         @endif
     </section>
 
-    <div class="mld-kpis">
-        @foreach([
-            ['คำขอทั้งหมด', $total, 'fa-list', 'mld-tc-info'],
-            ['ย้ายสำเร็จ', $count('completed'), 'fa-circle-check', 'mld-tree-pv'],
-            ['ยังไม่จบ', $count('pending', 'approved', 'paid', 'processing'), 'fa-hourglass-half', 'mld-tc-warn'],
-            ['ปฏิเสธ / ยกเลิก', $count('rejected', 'cancelled'), 'fa-circle-xmark', 'mld-tree-mg'],
-        ] as [$label, $val, $icon, $tone])
-            <div class="tp-card mld-kpi {{ $tone }}">
-                <div class="mld-kpi__ic"><i class="fas {{ $icon }}"></i></div>
-                <div><div class="mld-kpi__lbl">{{ $label }}</div><div class="mld-kpi__val">{{ number_format($val) }}</div></div>
-            </div>
-        @endforeach
-    </div>
+    <x-royal.stats :items="collect([
+        ['คำขอทั้งหมด', $total, 'fa-list', 'mld-tc-info'],
+        ['ย้ายสำเร็จ', $count('completed'), 'fa-circle-check', 'mld-tree-pv'],
+        ['ยังไม่จบ', $count('pending', 'approved', 'paid', 'processing'), 'fa-hourglass-half', 'mld-tc-warn'],
+        ['ปฏิเสธ / ยกเลิก', $count('rejected', 'cancelled'), 'fa-circle-xmark', 'mld-tree-mg'],
+    ])->map(fn ($r) => ['label' => $r[0], 'value' => number_format($r[1]), 'icon' => $r[2]])->all()" />
 
     <div class="tp-card mld-card">
         <div class="mld-scroll">

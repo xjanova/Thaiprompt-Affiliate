@@ -1,4 +1,4 @@
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', 'ตราสัญลักษณ์ห้องเรียน')
 
@@ -16,21 +16,11 @@
     $badgeColors = ['amber' => '#b7791f', 'teal' => '#2c7a7b', 'violet' => '#6b46c1', 'rose' => '#c53030', 'sky' => '#2b6cb0', 'emerald' => '#2f855a'];
 @endphp
 <div class="ac-scope">
-    <div class="ac-row ac-between">
-        <div style="flex:1; min-width:240px;">
-            <div class="ac-eyebrow">หลังบ้าน · ห้องเรียน</div>
-            <h1 class="ac-h1">🏅 ตราสัญลักษณ์</h1>
-            <p class="tp-muted" style="margin:6px 0 0; font-size:.85rem;">ผู้เรียนได้ตราอัตโนมัติเมื่อทำตามกติกาครบ · XP จากตราเป็นแต้มประสบการณ์ ไม่ใช่เงิน</p>
-        </div>
-        <div class="ac-row">
-            <a href="{{ route('admin.classroom.index') }}" class="tp-btn tp-btn-sm"><i class="fas fa-arrow-left"></i> ทุกคอร์ส</a>
-            <a href="{{ route('admin.classroom.badges.create') }}" class="tp-btn tp-btn-primary tp-btn-sm"><i class="fas fa-plus"></i> เพิ่มตรา</a>
-        </div>
-    </div>
+    <x-royal.page-header icon="fa-medal" :back="route('admin.classroom.index')" class="!mb-0" title="ตราสัญลักษณ์">
+        <x-slot:sub>ผู้เรียนได้ตราอัตโนมัติเมื่อทำตามกติกาครบ · XP จากตราเป็นแต้มประสบการณ์ ไม่ใช่เงิน</x-slot:sub>
+            <a href="{{ route('admin.classroom.badges.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus"></i> เพิ่มตรา</a>
+    </x-royal.page-header>
 
-    @if(session('success'))
-        <div class="tp-card ac-flash">{{ session('success') }}</div>
-    @endif
 
     @if($badges->isEmpty())
         <div class="tp-card" style="text-align:center; padding:28px;">
@@ -61,7 +51,7 @@
                             <div style="font-weight:700; color:var(--ink); font-size:.85rem; line-height:1.4;">
                                 {{ $badge->ruleLabel() }}
                                 @if($badge->rule === \App\Models\ClassroomBadge::RULE_COURSE)
-                                    <div class="tp-muted" style="font-size:.75rem; font-weight:600;">{{ $badge->course?->title ?? '⚠️ หลักสูตรถูกลบแล้ว' }}</div>
+                                    <div class="tp-muted" style="font-size:.75rem; font-weight:600;">{{ $badge->course?->title ?? 'หลักสูตรถูกลบแล้ว' }}</div>
                                 @endif
                             </div>
                         </div>
@@ -77,7 +67,7 @@
                             <button type="submit" class="tp-btn tp-btn-sm">{{ $badge->is_active ? 'ปิด' : 'เปิด' }}</button>
                         </form>
                         <form method="POST" action="{{ route('admin.classroom.badges.destroy', $badge) }}"
-                              x-data x-on:submit="if (!confirm({{ \Illuminate\Support\Js::from($deleteConfirm) }})) $event.preventDefault()">
+                              x-data data-confirm="{{ $deleteConfirm }}" data-confirm-ok="ลบ" data-confirm-tone="danger" data-once>
                             @csrf
                             @method('DELETE')
                             <button type="submit" class="tp-btn tp-btn-sm ac-danger"><i class="fas fa-trash"></i> ลบ</button>

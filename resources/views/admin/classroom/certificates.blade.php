@@ -1,4 +1,4 @@
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', 'ใบประกาศห้องเรียน')
 
@@ -14,14 +14,9 @@
      ════════════════════════════════════════════════════════════ --}}
 @php $tz = config('app.timezone'); @endphp
 <div class="ac-scope">
-    <div class="ac-row ac-between">
-        <div style="flex:1; min-width:240px;">
-            <div class="ac-eyebrow">หลังบ้าน · ห้องเรียน</div>
-            <h1 class="ac-h1">📜 ใบประกาศ</h1>
-            <p class="tp-muted" style="margin:6px 0 0; font-size:.85rem;">ออกแล้วทั้งหมด {{ number_format($total) }} ใบ · ชื่อผู้รับและชื่อหลักสูตรเป็นสำเนา ณ วันออกใบ</p>
-        </div>
-        <a href="{{ route('admin.classroom.index') }}" class="tp-btn tp-btn-sm"><i class="fas fa-arrow-left"></i> ทุกคอร์ส</a>
-    </div>
+    <x-royal.page-header icon="fa-certificate" :back="route('admin.classroom.index')" class="!mb-0" title="ใบประกาศ">
+        <x-slot:sub>ออกแล้วทั้งหมด {{ number_format($total) }} ใบ · ชื่อผู้รับและชื่อหลักสูตรเป็นสำเนา ณ วันออกใบ</x-slot:sub>
+    </x-royal.page-header>
 
     <form method="GET" class="tp-card ac-row">
         <input name="q" value="{{ $search }}" class="tp-input" style="flex:1; min-width:200px;" placeholder="ค้นหารหัสใบประกาศ (TPC-XXXX-XXXX) หรือชื่อผู้รับ">

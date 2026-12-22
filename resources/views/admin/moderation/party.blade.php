@@ -2,7 +2,7 @@
     แอดมิน: โปรไฟล์คะแนนรายคนรายบทบาท (admin.moderation.party)
     ตัวแปร: role, subject (User), displayName, summary, hasRole, reportsAgainst, reportsBy, blocksBy, blockedBy, bans
 --}}
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', $pageTitle)
 
@@ -12,7 +12,7 @@
     $modActiveBan = $bans->first(fn ($b) => $b->isActive());
 @endphp
 <div class="">
-    @include('admin.moderation.partials.nav', ['heading' => '👤 '.$displayName.' ('.$modCatalog::roleLabel($role).')'])
+    @include('admin.moderation.partials.nav', ['heading' => $displayName.' ('.$modCatalog::roleLabel($role).')', 'icon' => 'fa-user'])
 
     <div class="mb-4 flex flex-wrap gap-2">
         @foreach($modCatalog::ROLE_LABELS as $modRole => $modLabel)
@@ -23,7 +23,7 @@
 
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div class="space-y-6">
-            <section class="rounded-xl p-6 bg-tr-surface">
+            <section class="tr-card p-4 md:p-6">
                 <p class="text-sm text-tr-muted">ผู้ใช้ ID {{ $subject->id }} · {{ $subject->email }}</p>
                 @unless($hasRole)
                     <p class="mt-2 rounded-lg p-2 text-xs text-tr-warning bg-tr-warning-soft">ผู้ใช้นี้ยังไม่มีบทบาท{{ $modCatalog::roleLabel($role) }}บนแพลตฟอร์ม</p>
@@ -41,8 +41,8 @@
                 'banReason' => '',
             ])
 
-            <section class="rounded-xl p-6 bg-tr-surface">
-                <h2 class="mb-3 text-base font-bold text-tr-ink">ประวัติแบน</h2>
+            <section class="tr-card p-4 md:p-6">
+                <h2 class="mb-3 text-base font-bold text-tr-ink"><i class="fas fa-ban mr-2 text-tr-gold-ink" aria-hidden="true"></i>ประวัติแบน</h2>
                 @forelse($bans as $modBan)
                     <div class="border-b border-tr-border py-2 text-sm last:border-0">
                         <p class="text-tr-ink">{{ $modBan->reason }}</p>
@@ -58,8 +58,8 @@
         </div>
 
         <div class="space-y-6 lg:col-span-2">
-            <section class="rounded-xl p-6 bg-tr-surface">
-                <h2 class="mb-3 text-base font-bold text-tr-ink">รายงานถึงคนนี้ ({{ $reportsAgainst->count() }})</h2>
+            <section class="tr-card p-4 md:p-6">
+                <h2 class="mb-3 text-base font-bold text-tr-ink"><i class="fas fa-flag mr-2 text-tr-gold-ink" aria-hidden="true"></i>รายงานถึงคนนี้ ({{ $reportsAgainst->count() }})</h2>
                 @forelse($reportsAgainst as $modReport)
                     <a href="{{ route('admin.moderation.reports.show', $modReport) }}" class="flex items-center justify-between gap-2 border-b border-tr-border py-2 text-sm last:border-0 hover:bg-tr-sunken">
                         <span class="text-tr-ink">#{{ $modReport->id }} · {{ $modReport->category_label }} · -{{ $modReport->penalty_points }} · จาก{{ $modCatalog::roleLabel($modReport->reporter_role) }} {{ $modReport->reporter?->name }} · {{ $modReport->created_at?->format('d/m/Y') }}</span>
@@ -70,8 +70,8 @@
                 @endforelse
             </section>
 
-            <section class="rounded-xl p-6 bg-tr-surface">
-                <h2 class="mb-3 text-base font-bold text-tr-ink">รายงานที่คนนี้ส่ง ({{ $reportsBy->count() }})</h2>
+            <section class="tr-card p-4 md:p-6">
+                <h2 class="mb-3 text-base font-bold text-tr-ink"><i class="fas fa-paper-plane mr-2 text-tr-gold-ink" aria-hidden="true"></i>รายงานที่คนนี้ส่ง ({{ $reportsBy->count() }})</h2>
                 @forelse($reportsBy as $modReport)
                     <a href="{{ route('admin.moderation.reports.show', $modReport) }}" class="flex items-center justify-between gap-2 border-b border-tr-border py-2 text-sm last:border-0 hover:bg-tr-sunken">
                         <span class="text-tr-ink">#{{ $modReport->id }} · {{ $modCatalog::roleLabel($modReport->target_role) }} {{ $modReport->target?->name }} · {{ $modReport->category_label }}</span>
@@ -83,16 +83,16 @@
             </section>
 
             <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
-                <section class="rounded-xl p-6 bg-tr-surface">
-                    <h2 class="mb-3 text-base font-bold text-tr-ink">คนนี้บล็อก ({{ $blocksBy->count() }})</h2>
+                <section class="tr-card p-4 md:p-6">
+                    <h2 class="mb-3 text-base font-bold text-tr-ink"><i class="fas fa-user-slash mr-2 text-tr-gold-ink" aria-hidden="true"></i>คนนี้บล็อก ({{ $blocksBy->count() }})</h2>
                     @forelse($blocksBy as $modBlock)
                         <p class="border-b border-tr-border py-1.5 text-sm text-tr-ink last:border-0">{{ $modCatalog::roleLabel($modBlock->blocked_role) }} {{ $modBlock->blocked?->name ?? '#'.$modBlock->blocked_user_id }}</p>
                     @empty
                         <p class="text-sm text-tr-muted">ไม่มี</p>
                     @endforelse
                 </section>
-                <section class="rounded-xl p-6 bg-tr-surface">
-                    <h2 class="mb-3 text-base font-bold text-tr-ink">ถูกบล็อกโดย ({{ $blockedBy->count() }})</h2>
+                <section class="tr-card p-4 md:p-6">
+                    <h2 class="mb-3 text-base font-bold text-tr-ink"><i class="fas fa-user-lock mr-2 text-tr-gold-ink" aria-hidden="true"></i>ถูกบล็อกโดย ({{ $blockedBy->count() }})</h2>
                     @forelse($blockedBy as $modBlock)
                         <p class="border-b border-tr-border py-1.5 text-sm text-tr-ink last:border-0">{{ $modCatalog::roleLabel($modBlock->blocker_role) }} {{ $modBlock->blocker?->name ?? '#'.$modBlock->blocker_user_id }} @if($modBlock->reason)<span class="text-xs text-tr-muted">— {{ $modBlock->reason }}</span>@endif</p>
                     @empty

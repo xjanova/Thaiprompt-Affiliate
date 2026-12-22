@@ -10,7 +10,7 @@
       → เปลี่ยนด้วยปุ่ม "ตั้งเป็นหลัก" ที่แม่แบบอื่น · ไม่ส่ง is_default เมื่อเป็นแม่แบบหลักอยู่แล้ว (ค่าไม่เปลี่ยน)
     หมายเหตุ: ฟอร์มชุดเดียวกับ create.blade.php แก้ช่องไหนให้แก้ทั้งสองไฟล์
 --}}
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('own-errors', '1')
 
@@ -31,22 +31,12 @@
 
 @section('content')
 <div class="mld">
-    <div class="mld-head">
-        <div>
-            <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · แม่แบบหน้ารับสมัคร · แก้ไข</div>
-            <h1 class="mld-title">แก้ไขแม่แบบ</h1>
-            <p class="mld-sub">{{ $template->title }} · แก้แล้วมีผลกับหน้ารับสมัครของแม่ทีมที่ใช้แม่แบบนี้ทุกคน ({{ number_format($usedCount) }} คน)</p>
-        </div>
-        <div class="mld-actions">
-            <a href="{{ route('admin.recruit-templates.preview', $template) }}" target="_blank" rel="noopener" class="tp-btn"><i class="fas fa-eye"></i> ดูตัวอย่าง</a>
-            <a href="{{ route('admin.recruit-templates.show', $template) }}" class="tp-btn"><i class="fas fa-circle-info"></i> รายละเอียด</a>
-            <a href="{{ route('admin.recruit-templates.index') }}" class="tp-btn"><i class="fas fa-arrow-left"></i> กลับรายการ</a>
-        </div>
-    </div>
+    <x-royal.page-header icon="fa-file-lines" :back="route('admin.recruit-templates.index')" class="!mb-0" title="แก้ไขแม่แบบ">
+        <x-slot:sub>{{ $template->title }} · แก้แล้วมีผลกับหน้ารับสมัครของแม่ทีมที่ใช้แม่แบบนี้ทุกคน ({{ number_format($usedCount) }} คน)</x-slot:sub>
+            <a href="{{ route('admin.recruit-templates.preview', $template) }}" target="_blank" rel="noopener" class="tr-btn"><i class="fas fa-eye"></i> ดูตัวอย่าง</a>
+            <a href="{{ route('admin.recruit-templates.show', $template) }}" class="tr-btn"><i class="fas fa-circle-info"></i> รายละเอียด</a>
+    </x-royal.page-header>
 
-    @if(session('error'))
-        <div class="mld-alert mld-alert--bad" role="alert"><i class="fas fa-circle-exclamation"></i><div>{{ session('error') }}</div></div>
-    @endif
     @if($errors->any())
         <div class="mld-alert mld-alert--bad" role="alert">
             <i class="fas fa-circle-exclamation"></i>
@@ -63,9 +53,9 @@
 
         <div class="mld-gp">
             <div class="mld-col">
+                <section class="tr-card">
                 {{-- ===== ข้อมูลแม่แบบ ===== --}}
-                <div class="tp-card mld-card">
-                    <div class="mld-h"><span><i class="fas fa-file-lines"></i> ข้อมูลแม่แบบ</span></div>
+                <x-royal.section title="ข้อมูลแม่แบบ" icon="fa-file-lines">
                     <div class="mld-form">
                         <label class="mld-field mld-field--full">
                             <span class="mld-label">ชื่อแม่แบบ *</span>
@@ -78,11 +68,10 @@
                             @error('description')<span class="mld-err">{{ $message }}</span>@enderror
                         </label>
                     </div>
-                </div>
+                </x-royal.section>
 
                 {{-- ===== ข้อความ ===== --}}
-                <div class="tp-card mld-card">
-                    <div class="mld-h"><span><i class="fas fa-comment-dots"></i> ข้อความบนหน้ารับสมัคร</span></div>
+                <x-royal.section title="ข้อความบนหน้ารับสมัคร" icon="fa-comment-dots">
                     <div class="mld-form">
                         <label class="mld-field mld-field--full">
                             <span class="mld-label">ข้อความต้อนรับ *</span>
@@ -97,15 +86,14 @@
                             @error('pitch_message')<span class="mld-err">{{ $message }}</span>@enderror
                         </label>
                     </div>
-                </div>
+                </x-royal.section>
 
                 {{-- ===== รายการประโยชน์ / ฟีเจอร์ ===== --}}
                 @foreach([
                     'benefits' => ['ประโยชน์ที่ได้รับ', 'fa-gift', 'เช่น รายได้ไม่จำกัด', 'ประโยชน์'],
                     'features' => ['ฟีเจอร์ที่ได้รับ', 'fa-wand-magic-sparkles', 'เช่น รับ QR Code และลิงก์ส่วนตัว', 'ฟีเจอร์'],
                 ] as $listKey => [$listTitle, $listIcon, $listPlaceholder, $listNoun])
-                    <div class="tp-card mld-card">
-                        <div class="mld-h"><span><i class="fas {{ $listIcon }}"></i> {{ $listTitle }}</span><small>ข้อที่เว้นว่างจะไม่ถูกบันทึก</small></div>
+                    <x-royal.section :title="$listTitle" :icon="$listIcon" hint="ข้อที่เว้นว่างจะไม่ถูกบันทึก">
                         <div class="mld-items">
                             <template x-for="(item, i) in {{ $listKey }}" :key="i">
                                 <div class="mld-actions">
@@ -123,8 +111,9 @@
                         {{-- ส่งเฉพาะข้อที่มีข้อความ · ว่างทั้งหมด = ส่งค่าว่าง (ล้างรายการเดิม) --}}
                         <template x-for="value in filled('{{ $listKey }}')"><input type="hidden" name="{{ $listKey }}[]" :value="value"></template>
                         <template x-if="filled('{{ $listKey }}').length === 0"><input type="hidden" name="{{ $listKey }}" value=""></template>
-                    </div>
+                </x-royal.section>
                 @endforeach
+                </section>
             </div>
 
             <div class="mld-col">
@@ -184,12 +173,13 @@
             </div>
         </div>
 
-        <div class="mld-actions">
-            <button type="submit" class="tp-btn tp-btn-primary" :disabled="busy">
+        <div class="tr-savebar">
+            <span class="flex-1"></span>
+            <a href="{{ route('admin.recruit-templates.show', $template) }}" class="tr-btn">ยกเลิก</a>
+            <button type="submit" class="tr-btn tr-btn-primary" :disabled="busy">
                 <i class="fas" :class="busy ? 'fa-spinner fa-spin' : 'fa-floppy-disk'"></i>
                 <span x-text="busy ? 'กำลังบันทึก…' : 'บันทึกการแก้ไข'">บันทึกการแก้ไข</span>
             </button>
-            <a href="{{ route('admin.recruit-templates.show', $template) }}" class="tp-btn">ยกเลิก</a>
         </div>
     </form>
 </div>

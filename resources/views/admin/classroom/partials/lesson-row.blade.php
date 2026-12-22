@@ -79,7 +79,7 @@
                 <button type="submit" class="tp-btn tp-btn-sm">{{ $lesson->is_active ? 'ปิด' : 'เปิด' }}</button>
             </form>
             <form method="POST" action="{{ route('admin.classroom.lessons.destroy', $lesson) }}"
-                  x-on:submit="if (!confirm({{ \Illuminate\Support\Js::from($deleteConfirm) }})) $event.preventDefault()">
+                  data-confirm="{{ $deleteConfirm }}" data-confirm-ok="ลบ" data-confirm-tone="danger" data-once>
                 @csrf
                 @method('DELETE')
                 <button type="submit" class="tp-btn tp-btn-sm ac-danger"><i class="fas fa-trash"></i> ลบ</button>

@@ -1,10 +1,10 @@
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', 'นโยบาย SLA')
 
 @section('content')
 {{--
-    นโยบาย SLA (ธีม V4 นวลทองคำ)
+    นโยบาย SLA
 
     ปรับปรุงเพิ่มจากของเดิม:
     - ปุ่มแก้ไขเดิมแค่ alert("will be implemented") ทั้งที่ route PUT มีอยู่จริง
@@ -27,42 +27,25 @@
     $prioLabels = ['critical' => 'วิกฤต', 'high' => 'สูง', 'medium' => 'ปานกลาง', 'low' => 'ต่ำ'];
 @endphp
 
-<div x-data="slaPolicies()" style="display:flex; flex-direction:column; gap:18px;">
+<div x-data="slaPolicies()" class="space-y-4 md:space-y-5">
 
     {{-- ===== Header ===== --}}
-    <x-royal.page-header title="นโยบาย SLA" icon="fa-clock" sub="กำหนดเวลาตอบกลับและเวลาปิดงานที่รับประกัน" :back="route('admin.tickets.index')">
+    <x-royal.page-header title="นโยบาย SLA" icon="fa-clock" sub="กำหนดเวลาตอบกลับและเวลาปิดงานที่รับประกัน">
         <button type="button" class="tr-btn tr-btn-primary" @click="openCreate()">
             <i class="fas fa-plus"></i> เพิ่มนโยบาย
         </button>
     </x-royal.page-header>
 
-    {{-- ===== KPI ===== --}}
-    @php
-        $kpis = [
-            [$polList->count(),                            'นโยบายทั้งหมด',       'fa-file-contract', null],
-            [$polList->where('is_active', true)->count(),  'เปิดใช้งาน',           'fa-circle-check',  '#5aa07e'],
-            [$polList->where('business_hours_only', true)->count(), 'เฉพาะเวลาทำการ', 'fa-business-time', '#e0a52e'],
-            [$polList->avg('first_response_time') ? round($polList->avg('first_response_time')) : 0, 'ตอบกลับเฉลี่ย (นาที)', 'fa-hourglass-start', '#5689b8'],
-        ];
-    @endphp
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:16px;">
-        @foreach($kpis as [$value, $label, $icon, $color])
-            <div class="tp-card" style="padding:18px;">
-                <div style="display:flex; align-items:center; gap:12px;">
-                    <div class="tp-tile" style="width:42px; height:42px; border-radius:12px; font-size:18px; display:flex; align-items:center; justify-content:center;{{ $color ? ' background:'.$color.';' : '' }}">
-                        <i class="fas {{ $icon }}"></i>
-                    </div>
-                    <div>
-                        <div class="tp-num" style="font-size:26px; font-weight:800; line-height:1;">{{ number_format($value) }}</div>
-                        <div style="font-size:12px; color:var(--ink2); margin-top:3px;">{{ $label }}</div>
-                    </div>
-                </div>
-            </div>
-        @endforeach
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'นโยบายทั้งหมด', 'value' => number_format($polList->count()), 'icon' => 'fa-file-contract'],
+        ['label' => 'เปิดใช้งาน', 'value' => number_format($polList->where('is_active', true)->count()), 'icon' => 'fa-circle-check', 'tone' => 'success'],
+        ['label' => 'เฉพาะเวลาทำการ', 'value' => number_format($polList->where('business_hours_only', true)->count()), 'icon' => 'fa-business-time', 'tone' => 'warning'],
+        ['label' => 'ตอบกลับเฉลี่ย (นาที)', 'value' => number_format(round((float) $polList->avg('first_response_time'))), 'icon' => 'fa-hourglass-start', 'tone' => 'info'],
+    ]" />
 
     {{-- ===== ตาราง ===== --}}
-    <div class="tp-card" style="padding:0; overflow:hidden;">
+    <section class="tr-card">
+        @include('admin.tickets._tabs', ['current' => 'sla'])
         <div class="tr-table-wrap">
             <table class="tr-table">
                 <thead>
@@ -122,9 +105,9 @@
                             {{-- สถานะ --}}
                             <td data-label="สถานะ">
                                 @if($policy->is_active ?? true)
-                                    <span class="tp-pill" style="background:rgba(90,160,126,.18); color:var(--tr-success);">● เปิดใช้งาน</span>
+                                    <span class="tr-pill is-success"><i class="fas fa-circle-check" aria-hidden="true"></i> เปิดใช้งาน</span>
                                 @else
-                                    <span class="tp-pill" style="background:color-mix(in srgb, var(--ink2) 18%, transparent); color:var(--ink2);">● ปิดใช้งาน</span>
+                                    <span class="tr-pill is-neutral"><i class="fas fa-circle-pause" aria-hidden="true"></i> ปิดใช้งาน</span>
                                 @endif
                             </td>
                             {{-- จัดการ --}}
@@ -158,7 +141,7 @@
                 </tbody>
             </table>
         </div>
-    </div>
+    </section>
 
     {{-- ===== โมดัลสร้าง/แก้ไข ===== --}}
     <div x-show="open" x-cloak style="position:fixed; inset:0; z-index:50; overflow-y:auto;">
@@ -172,7 +155,7 @@
                         <input type="hidden" name="_method" value="PUT">
                     </template>
 
-                    <div style="padding:18px 20px; background:linear-gradient(120deg, color-mix(in srgb, #d9534f 22%, transparent), transparent 75%); display:flex; align-items:center; justify-content:space-between; gap:12px;">
+                    <div style="padding:18px 20px; border-bottom:1px solid var(--tr-line); display:flex; align-items:center; justify-content:space-between; gap:12px;">
                         <div class="tp-section-h" style="margin:0;">
                             <i class="fas fa-clock"></i>
                             <span x-text="editingId ? 'แก้ไขนโยบาย SLA' : 'เพิ่มนโยบาย SLA'"></span>

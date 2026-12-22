@@ -83,28 +83,15 @@
 <div class="mld">
 
     {{-- หัวข้อ --}}
-    <header class="mld-head">
-        <div>
-            <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · สมาชิก</div>
-            <h1 class="mld-title">รายละเอียดสมาชิก</h1>
-        </div>
-        <div class="mld-actions">
-            <a href="{{ route('admin.mlm.members.genealogy', $member) }}" class="tp-btn"><i class="fas fa-leaf"></i> ผังผู้บริโภคของคนนี้</a>
-            @if($isBiz)
-                <a href="{{ $mgPageUrl }}" class="tp-btn"><i class="fas fa-crown"></i> ผังผู้บริหารของคนนี้</a>
-                {{-- พีระมิด 20 ชั้น หน้าตาเดียวกับหน้าสมาชิก (MlmManagementTreeController) --}}
-                <a href="{{ route('admin.mlm.reports.management', ['member' => $member->id]) }}" class="tp-btn"><i class="fas fa-layer-group"></i> ดูแบบพีระมิด</a>
-            @endif
-            <a href="{{ route('admin.mlm.members.index') }}" class="tp-btn"><i class="fas fa-arrow-left"></i> กลับรายชื่อ</a>
-        </div>
-    </header>
+    <x-royal.page-header title="รายละเอียดสมาชิก" icon="fa-user" class="!mb-0" :back="route('admin.mlm.members.index')">
+        <a href="{{ route('admin.mlm.members.genealogy', $member) }}" class="tr-btn"><i class="fas fa-leaf" aria-hidden="true"></i> ผังผู้บริโภคของคนนี้</a>
+        @if($isBiz)
+            <a href="{{ $mgPageUrl }}" class="tr-btn"><i class="fas fa-crown" aria-hidden="true"></i> ผังผู้บริหารของคนนี้</a>
+            {{-- พีระมิด 20 ชั้น หน้าตาเดียวกับหน้าสมาชิก (MlmManagementTreeController) --}}
+            <a href="{{ route('admin.mlm.reports.management', ['member' => $member->id]) }}" class="tr-btn"><i class="fas fa-layer-group" aria-hidden="true"></i> ดูแบบพีระมิด</a>
+        @endif
+    </x-royal.page-header>
 
-    @if(session('success'))
-        <div class="mld-alert mld-alert--ok" role="status"><i class="fas fa-circle-check"></i><div>{{ session('success') }}</div></div>
-    @endif
-    @if(session('error'))
-        <div class="mld-alert mld-alert--bad" role="alert"><i class="fas fa-circle-xmark"></i><div>{{ session('error') }}</div></div>
-    @endif
 
     {{-- โปรไฟล์ --}}
     <section class="tp-card mld-profile" aria-label="ข้อมูลสมาชิก">
@@ -199,48 +186,13 @@
     @endif
 
     {{-- ตัวเลขหลัก — แยกแหล่งเงินชัดเจน (คอม PV ≠ ค่าบริหารสายงาน GP) --}}
-    <div class="mld-kpis">
-        <div class="tp-card mld-kpi mld-tree-pv">
-            <span class="mld-kpi__ic"><i class="fas fa-gem"></i></span>
-            <div>
-                <div class="mld-kpi__lbl">PV สะสม</div>
-                <div class="mld-kpi__val">{{ number_format((float) $member->total_pv, 2) }}</div>
-                <div class="mld-kpi__sub">เดือนนี้ {{ number_format((float) ($ret['monthly_pv'] ?? 0), 2) }} PV</div>
-            </div>
-        </div>
-        <div class="tp-card mld-kpi mld-tree-pv">
-            <span class="mld-kpi__ic"><i class="fas fa-coins"></i></span>
-            <div>
-                <div class="mld-kpi__lbl">คอม PV สะสม (จ่ายแล้ว)</div>
-                <div class="mld-kpi__val">{{ $baht($pvCommission['paid']) }}</div>
-                <div class="mld-kpi__sub">รอจ่าย {{ $baht($pvCommission['waiting']) }}</div>
-            </div>
-        </div>
-        <div class="tp-card mld-kpi mld-tree-mg">
-            <span class="mld-kpi__ic"><i class="fas fa-crown"></i></span>
-            <div>
-                <div class="mld-kpi__lbl">ค่าบริหารสายงาน (GP)</div>
-                <div class="mld-kpi__val">{{ $baht($mgPay['all_time'] ?? 0) }}</div>
-                <div class="mld-kpi__sub">เดือนนี้ {{ $baht($mgPay['this_month'] ?? 0) }} · รายได้ GP ทุกบทบาท {{ $baht($gpIncome) }}</div>
-            </div>
-        </div>
-        <div class="tp-card mld-kpi mld-tree-pv">
-            <span class="mld-kpi__ic"><i class="fas fa-users"></i></span>
-            <div>
-                <div class="mld-kpi__lbl">ทีมผู้บริโภค 5 ชั้น</div>
-                <div class="mld-kpi__val">{{ $num($consumerTeamTotal) }}</div>
-                <div class="mld-kpi__sub">แนะนำตรง {{ $num($directReferrals) }} คน</div>
-            </div>
-        </div>
-        <div class="tp-card mld-kpi mld-tree-mg">
-            <span class="mld-kpi__ic"><i class="fas fa-sitemap"></i></span>
-            <div>
-                <div class="mld-kpi__lbl">ทีมนักธุรกิจ {{ $maxLevels }} ชั้น</div>
-                <div class="mld-kpi__val">{{ $num($management['total_downline'] ?? 0) }}</div>
-                <div class="mld-kpi__sub">{{ $isBiz ? 'ลูกตรง '.$num($managementChildrenCount).' คน' : 'ยังไม่อยู่ในผังผู้บริหาร' }}</div>
-            </div>
-        </div>
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'PV สะสม', 'value' => number_format((float) $member->total_pv, 2), 'icon' => 'fa-gem', 'note' => 'เดือนนี้ '.number_format((float) ($ret['monthly_pv'] ?? 0), 2).' PV'],
+        ['label' => 'คอม PV สะสม (จ่ายแล้ว)', 'value' => $baht($pvCommission['paid']), 'icon' => 'fa-coins', 'note' => 'รอจ่าย '.$baht($pvCommission['waiting'])],
+        ['label' => 'ค่าบริหารสายงาน (GP)', 'value' => $baht($mgPay['all_time'] ?? 0), 'icon' => 'fa-crown', 'note' => 'เดือนนี้ '.$baht($mgPay['this_month'] ?? 0).' · รายได้ GP ทุกบทบาท '.$baht($gpIncome)],
+        ['label' => 'ทีมผู้บริโภค 5 ชั้น', 'value' => $num($consumerTeamTotal), 'icon' => 'fa-users', 'note' => 'แนะนำตรง '.$num($directReferrals).' คน'],
+        ['label' => 'ทีมนักธุรกิจ '.$maxLevels.' ชั้น', 'value' => $num($management['total_downline'] ?? 0), 'icon' => 'fa-sitemap', 'note' => $isBiz ? 'ลูกตรง '.$num($managementChildrenCount).' คน' : 'ยังไม่อยู่ในผังผู้บริหาร'],
+    ]" />
 
     <div class="mld-two">
         {{-- ===== ผังผู้บริโภค (PV) ===== --}}

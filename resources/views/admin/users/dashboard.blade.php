@@ -15,12 +15,12 @@
         <a href="{{ route('admin.users.show', $user) }}" class="tr-btn"><i class="fas fa-id-card"></i> รายละเอียดผู้ใช้</a>
     </x-royal.page-header>
 
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="คอมมิชชั่นทั้งหมด" :value="number_format($stats['total_commissions'])" unit="รายการ" icon="fa-list" />
-        <x-royal.kpi label="รอดำเนินการ" :value="number_format($stats['pending_commissions'])" unit="รายการ" icon="fa-clock" tone="warning" />
-        <x-royal.kpi label="อนุมัติแล้ว" :value="number_format($stats['approved_commissions'])" unit="รายการ" icon="fa-circle-check" tone="info" />
-        <x-royal.kpi label="รายได้ทั้งหมด (จ่ายแล้ว)" :value="'฿' . number_format($stats['total_earnings'], 2)" icon="fa-coins" tone="success" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'คอมมิชชั่นทั้งหมด', 'value' => number_format($stats['total_commissions']), 'icon' => 'fa-list', 'unit' => 'รายการ'],
+        ['label' => 'รอดำเนินการ', 'value' => number_format($stats['pending_commissions']), 'icon' => 'fa-clock', 'tone' => 'warning', 'unit' => 'รายการ'],
+        ['label' => 'อนุมัติแล้ว', 'value' => number_format($stats['approved_commissions']), 'icon' => 'fa-circle-check', 'tone' => 'info', 'unit' => 'รายการ'],
+        ['label' => 'รายได้ทั้งหมด (จ่ายแล้ว)', 'value' => '฿' . number_format($stats['total_earnings'], 2), 'icon' => 'fa-coins', 'tone' => 'success'],
+    ]" />
 
     <div class="grid xl:grid-cols-3 gap-4 items-start">
         <x-royal.card title="คอมมิชชั่นรายเดือน" hint="(6 เดือนล่าสุด)" icon="fa-chart-column" class="xl:col-span-2">

@@ -1,4 +1,4 @@
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', 'ห้องเรียน')
 
@@ -19,34 +19,20 @@
     $acIcons = ['seller' => 'fa-store', 'rider' => 'fa-motorcycle', 'buyer' => 'fa-basket-shopping', 'partner' => 'fa-users'];
 @endphp
 <div class="ac-scope">
-    <div class="ac-row ac-between">
-        <div style="flex:1; min-width:240px;">
-            <div class="ac-eyebrow">หลังบ้าน · ตลาด · การอบรม</div>
-            <h1 class="ac-h1">🎓 ห้องเรียน</h1>
-            <p class="tp-muted" style="margin:6px 0 0; font-size:.85rem;">
-                อบรมตามบทบาท: ดูวิดีโอครบ + สอบผ่าน → ป้าย "ผ่านการอบรม" ข้างป้ายยืนยันตัวตน และคะแนนความประพฤติ · ไม่บังคับ (ไม่ใช่ด่านเปิดร้าน/รับงาน/สั่งของ) · หลักสูตรทั่วไป: เรียนจบได้ใบประกาศ + XP
-            </p>
-        </div>
-        <div class="ac-row">
-            <a href="{{ route('admin.classroom.categories.index') }}" class="tp-btn tp-btn-sm"><i class="fas fa-folder-tree"></i> หมวด</a>
-            <a href="{{ route('admin.classroom.badges.index') }}" class="tp-btn tp-btn-sm"><i class="fas fa-medal"></i> ตราสัญลักษณ์</a>
-            <a href="{{ route('admin.classroom.certificates.index') }}" class="tp-btn tp-btn-sm"><i class="fas fa-certificate"></i> ใบประกาศ ({{ number_format($certificateTotal) }})</a>
-            <a href="{{ route('admin.classroom.courses.create') }}" class="tp-btn tp-btn-primary tp-btn-sm"><i class="fas fa-plus"></i> สร้างหลักสูตรใหม่</a>
-        </div>
-    </div>
+    <x-royal.page-header icon="fa-graduation-cap" class="!mb-0" title="ห้องเรียน">
+        <x-slot:sub>อบรมตามบทบาท: ดูวิดีโอครบ + สอบผ่าน → ป้าย "ผ่านการอบรม" ข้างป้ายยืนยันตัวตน และคะแนนความประพฤติ · ไม่บังคับ (ไม่ใช่ด่านเปิดร้าน/รับงาน/สั่งของ) · หลักสูตรทั่วไป: เรียนจบได้ใบประกาศ + XP</x-slot:sub>
+            <a href="{{ route('admin.classroom.categories.index') }}" class="tr-btn"><i class="fas fa-folder-tree"></i> หมวด</a>
+            <a href="{{ route('admin.classroom.badges.index') }}" class="tr-btn"><i class="fas fa-medal"></i> ตราสัญลักษณ์</a>
+            <a href="{{ route('admin.classroom.certificates.index') }}" class="tr-btn"><i class="fas fa-certificate"></i> ใบประกาศ ({{ number_format($certificateTotal) }})</a>
+            <a href="{{ route('admin.classroom.courses.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus"></i> สร้างหลักสูตรใหม่</a>
+    </x-royal.page-header>
 
-    @if(session('success'))
-        <div class="tp-card ac-flash">{{ session('success') }}</div>
-    @endif
-    @if(session('error'))
-        <div class="tp-card ac-flash-bad">{{ session('error') }}</div>
-    @endif
 
     <h2 class="ac-h2"><i class="fas fa-user-graduate" style="color:var(--deep1);"></i> อบรมตามบทบาท</h2>
 
     @if($courses->isEmpty())
         <div class="tp-card" style="text-align:center; padding:32px;">
-            <div style="font-size:2rem;">📚</div>
+            <div class="text-tr-gold-ink" style="font-size:2rem;"><i class="fas fa-book" aria-hidden="true"></i></div>
             <p class="tp-muted">ยังไม่มีคอร์ส — รัน <code>php artisan db:seed --class=ClassroomSeeder</code> เพื่อสร้างคอร์สตั้งต้น 3 บทบาท</p>
         </div>
     @else
@@ -88,10 +74,10 @@
                     </div>
 
                     @if($course->active_lessons_count === 0)
-                        <div class="tp-muted" style="font-size:.78rem;">⚠️ ยังไม่มีบทเรียน — ผู้ใช้ยังสอบไม่ได้จนกว่าจะเพิ่มวิดีโออย่างน้อย 1 บท</div>
+                        <div class="tp-muted" style="font-size:.78rem;"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> ยังไม่มีบทเรียน — ผู้ใช้ยังสอบไม่ได้จนกว่าจะเพิ่มวิดีโออย่างน้อย 1 บท</div>
                     @endif
                     @if($short)
-                        <div class="tp-muted" style="font-size:.78rem;">⚠️ ข้อสอบที่เปิดน้อยกว่าจำนวนที่สุ่ม — ระบบจะสุ่มเท่าที่มีและลดเกณฑ์ผ่านตามสัดส่วน</div>
+                        <div class="tp-muted" style="font-size:.78rem;"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> ข้อสอบที่เปิดน้อยกว่าจำนวนที่สุ่ม — ระบบจะสุ่มเท่าที่มีและลดเกณฑ์ผ่านตามสัดส่วน</div>
                     @endif
 
                     <div class="ac-row" style="margin-top:auto;">
@@ -114,7 +100,7 @@
 
         @if($generalCourses->isEmpty())
             <div style="text-align:center; padding:20px;">
-                <div style="font-size:2rem;">📘</div>
+                <div class="text-tr-gold-ink" style="font-size:2rem;"><i class="fas fa-book-open" aria-hidden="true"></i></div>
                 <p class="tp-muted" style="margin:6px 0 12px;">ยังไม่มีหลักสูตรทั่วไป</p>
                 <a href="{{ route('admin.classroom.courses.create') }}" class="tp-btn tp-btn-primary tp-btn-sm"><i class="fas fa-plus"></i> สร้างหลักสูตรใหม่</a>
             </div>

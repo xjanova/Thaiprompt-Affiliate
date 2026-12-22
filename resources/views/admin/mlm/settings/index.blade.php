@@ -27,17 +27,10 @@
     ]))">
 
     {{-- ===== หัวหน้า ===== --}}
-    <div class="mld-head">
-        <div>
-            <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · ตั้งค่า</div>
-            <h1 class="mld-title">ตั้งค่าระบบสายงาน ⚙️</h1>
-            <p class="mld-sub">อัตราคอม PV ของผังผู้บริโภค · ค่าแนะนำตรง · ระบบรักษายอด — ระบบใช้แผนคอมมิชชันเดียวทั้งระบบ ส่วนค่าบริหารสายงานของผังผู้บริหาร (จาก GP) ตั้งที่หน้าแบ่ง GP</p>
-        </div>
-        <div class="mld-actions">
-            <a href="{{ route('admin.mlm.calculator') }}" class="tp-btn"><i class="fas fa-calculator"></i> เครื่องคิดเลขคอม PV</a>
-            <a href="{{ route('admin.pricing.gp-split') }}" class="tp-btn"><i class="fas fa-crown"></i> แบ่ง GP · ผังผู้บริหาร</a>
-        </div>
-    </div>
+    <x-royal.page-header title="ตั้งค่าระบบสายงาน" icon="fa-gear" class="!mb-0" sub="อัตราคอม PV ของผังผู้บริโภค · ค่าแนะนำตรง · ระบบรักษายอด — ระบบใช้แผนคอมมิชชันเดียวทั้งระบบ ส่วนค่าบริหารสายงานของผังผู้บริหาร (จาก GP) ตั้งที่หน้าแบ่ง GP">
+        <a href="{{ route('admin.mlm.calculator') }}" class="tr-btn"><i class="fas fa-calculator" aria-hidden="true"></i> เครื่องคิดเลขคอม PV</a>
+        <a href="{{ route('admin.pricing.gp-split') }}" class="tr-btn"><i class="fas fa-crown" aria-hidden="true"></i> แบ่ง GP · ผังผู้บริหาร</a>
+    </x-royal.page-header>
 
     @foreach(['info' => 'warn', 'success' => 'ok', 'error' => 'bad'] as $key => $tone)
         @if(session($key))

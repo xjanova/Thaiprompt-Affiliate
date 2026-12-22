@@ -5,7 +5,7 @@
     ส่วน Binary แสดงเฉพาะเมื่อเปิด binary_enabled และคำขอมีข้อมูล Binary
     🐛 แก้: วันที่ปฏิเสธ/ดำเนินการที่ว่าง เคยทำหน้าพัง (เรียก ->locale() บน null)
 --}}
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', 'คำขอย้ายทีม #'.$request->id)
 
@@ -34,26 +34,15 @@
 
 @section('content')
 <div class="mld">
-    <div class="mld-head">
-        <div>
-            <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · ย้ายทีม · รายละเอียด</div>
-            <h1 class="mld-title">คำขอย้ายทีม #{{ $request->id }}</h1>
-            <p class="mld-sub">ส่งคำขอเมื่อ {{ $thDate($request->created_at) }}@if($stHint) · {{ $stHint }}@endif</p>
-        </div>
-        <div class="mld-actions">
+    <x-royal.page-header icon="fa-right-left" :back="route('admin.team-transfer.index')" class="!mb-0" title="">
+        <x-slot:title>คำขอย้ายทีม #{{ $request->id }}</x-slot:title>
+        <x-slot:sub>ส่งคำขอเมื่อ {{ $thDate($request->created_at) }}@if($stHint) · {{ $stHint }}@endif</x-slot:sub>
             @if($request->canBeProcessed())
-                <a href="{{ route('admin.team-transfer.edit', $request) }}" class="tp-btn tp-btn-primary"><i class="fas fa-right-left"></i> ดำเนินการย้ายทีม</a>
+                <a href="{{ route('admin.team-transfer.edit', $request) }}" class="tr-btn tr-btn-primary"><i class="fas fa-right-left"></i> ดำเนินการย้ายทีม</a>
             @endif
-            <a href="{{ route('admin.team-transfer.history', $request->mlm_member_id) }}" class="tp-btn"><i class="fas fa-clock-rotate-left"></i> ประวัติของสมาชิกนี้</a>
-            <a href="{{ route('admin.team-transfer.index') }}" class="tp-btn"><i class="fas fa-arrow-left"></i> กลับรายการ</a>
-        </div>
-    </div>
+            <a href="{{ route('admin.team-transfer.history', $request->mlm_member_id) }}" class="tr-btn"><i class="fas fa-clock-rotate-left"></i> ประวัติของสมาชิกนี้</a>
+    </x-royal.page-header>
 
-    @foreach(['success' => 'ok', 'error' => 'bad'] as $key => $tone)
-        @if(session($key))
-            <div class="mld-alert mld-alert--{{ $tone }}" role="{{ $tone === 'ok' ? 'status' : 'alert' }}"><i class="fas {{ $tone === 'ok' ? 'fa-circle-check' : 'fa-circle-exclamation' }}"></i><div>{{ session($key) }}</div></div>
-        @endif
-    @endforeach
 
     {{-- ===== สมาชิกที่ขอย้าย ===== --}}
     <section class="tp-card mld-profile" aria-label="สมาชิกที่ขอย้าย">

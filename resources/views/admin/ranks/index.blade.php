@@ -6,13 +6,9 @@
       - ปุ่มลบมี confirm + กันกดซ้ำ · ยศที่ยังมีสมาชิกถืออยู่ไม่แสดงปุ่มลบ (controller กันซ้ำอีกชั้น)
     คำศัพท์: "ยศ" = Rank — ไม่ใช่ "ระดับสมาชิก" (ผู้บริโภค/นักธุรกิจ ซึ่งตั้งที่หน้าสมาชิก)
 --}}
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', 'ยศสมาชิก')
-
-@push('styles')
-    @include('admin.mlm.partials.styles')
-@endpush
 
 @php
     // ตัวเลขทศนิยม: ตัดศูนย์ท้าย (5.00 → 5)
@@ -21,94 +17,74 @@
 @endphp
 
 @section('content')
-<div class="mld">
-    <div class="mld-head">
-        <div>
-            <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · ยศสมาชิก</div>
-            <h1 class="mld-title">ยศสมาชิก 🏅</h1>
-            <p class="mld-sub">ยศ (Bronze, Silver, Gold …) กำหนดอัตราคอมและเงื่อนไขการเลื่อนยศ — คนละเรื่องกับระดับสมาชิก ผู้บริโภค/นักธุรกิจ ที่ตั้งในหน้าสมาชิก</p>
-        </div>
-        <div class="mld-actions">
-            <a href="{{ route('admin.ranks.promotions.index') }}" class="tp-btn"><i class="fas fa-arrow-up"></i> การเลื่อนยศ</a>
-            <a href="{{ route('admin.ranks.avatar-frames') }}" class="tp-btn"><i class="fas fa-image-portrait"></i> กรอบอวาต้าร์</a>
-            <a href="{{ route('admin.ranks.create') }}" class="tp-btn tp-btn-primary"><i class="fas fa-plus"></i> สร้างยศใหม่</a>
-        </div>
-    </div>
+    <x-royal.page-header title="ยศสมาชิก" icon="fa-medal" sub="ยศ (Bronze, Silver, Gold …) กำหนดอัตราคอมและเงื่อนไขการเลื่อนยศ — คนละเรื่องกับระดับสมาชิก ผู้บริโภค/นักธุรกิจ ที่ตั้งในหน้าสมาชิก">
+        <a href="{{ route('admin.ranks.promotions.index') }}" class="tr-btn"><i class="fas fa-arrow-up" aria-hidden="true"></i> การเลื่อนยศ</a>
+        <a href="{{ route('admin.ranks.avatar-frames') }}" class="tr-btn"><i class="fas fa-image-portrait" aria-hidden="true"></i> กรอบอวาต้าร์</a>
+        <a href="{{ route('admin.ranks.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> สร้างยศใหม่</a>
+    </x-royal.page-header>
 
-    @foreach(['success' => 'ok', 'error' => 'bad'] as $key => $tone)
-        @if(session($key))
-            <div class="mld-alert mld-alert--{{ $tone }}" role="{{ $tone === 'ok' ? 'status' : 'alert' }}"><i class="fas {{ $tone === 'ok' ? 'fa-circle-check' : 'fa-circle-exclamation' }}"></i><div>{{ session($key) }}</div></div>
-        @endif
-    @endforeach
+<div class="space-y-4 md:space-y-5">
+    <x-royal.stats :items="[
+        ['label' => 'จำนวนยศ', 'value' => number_format($ranks->count()), 'icon' => 'fa-medal'],
+        ['label' => 'เปิดใช้งาน', 'value' => number_format($ranks->where('is_active', true)->count()), 'icon' => 'fa-circle-check', 'tone' => 'success'],
+        ['label' => 'สมาชิกที่มียศ', 'value' => number_format((int) $ranks->sum('users_count')), 'icon' => 'fa-users', 'tone' => 'info'],
+        ['label' => 'ยศสูงสุด', 'value' => $topRank ? ($topRank->name_th ?: $topRank->name) : '—', 'icon' => 'fa-crown', 'tone' => 'warning'],
+    ]" />
 
-    <div class="mld-kpis">
-        @foreach([
-            ['จำนวนยศ', number_format($ranks->count()), 'fa-medal', 'mld-tree-mg', false],
-            ['เปิดใช้งาน', number_format($ranks->where('is_active', true)->count()), 'fa-circle-check', 'mld-tree-pv', false],
-            ['สมาชิกที่มียศ', number_format((int) $ranks->sum('users_count')), 'fa-users', 'mld-tc-info', false],
-            ['ยศสูงสุด', $topRank ? ($topRank->name_th ?: $topRank->name) : '—', 'fa-crown', 'mld-tc-warn', true],
-        ] as [$label, $val, $icon, $tone, $isText])
-            <div class="tp-card mld-kpi {{ $tone }}">
-                <div class="mld-kpi__ic"><i class="fas {{ $icon }}"></i></div>
-                <div><div class="mld-kpi__lbl">{{ $label }}</div><div class="mld-kpi__val {{ $isText ? 'is-text' : '' }}">{{ $val }}</div></div>
-            </div>
-        @endforeach
-    </div>
-
-    <div class="tp-card mld-card">
-        <div class="mld-scroll">
-            <table class="mld-table">
+    <section class="tr-card">
+        <div class="tr-table-wrap">
+            <table class="tr-table">
                 <thead>
                     <tr>
-                        <th>ลำดับ</th>
+                        <th class="num">ลำดับ</th>
                         <th>ยศ</th>
-                        <th class="r">อัตราคอม</th>
+                        <th class="num">อัตราคอม</th>
                         <th>เงื่อนไขขั้นต่ำ</th>
-                        <th class="r">สมาชิก</th>
+                        <th class="num">สมาชิก</th>
                         <th>สถานะ</th>
-                        <th class="r">จัดการ</th>
+                        <th class="act">จัดการ</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse($ranks as $rank)
                         @php $rankName = $rank->name_th ?: $rank->name; @endphp
                         <tr>
-                            <td class="r"><b>{{ $rank->level }}</b></td>
-                            <td>
-                                <div class="mld-person mld-person--flat mld-maxw">
+                            <td data-label="ลำดับ" class="num"><b>{{ $rank->level }}</b></td>
+                            <td data-label="ยศ">
+                                <div class="flex items-center gap-3 min-w-0">
                                     <x-rank-icon :rank="$rank" size="md" />
-                                    <div class="mld-person__txt">
+                                    <div class="min-w-0">
                                         <b>{{ $rankName }}</b>
-                                        <small>{{ $rank->name }} · {{ str_repeat('★', max(1, min(10, (int) ($rank->stars ?? 1)))) }}</small>
+                                        <span class="sub">{{ $rank->name }} · {{ str_repeat('★', max(1, min(10, (int) ($rank->stars ?? 1)))) }}</span>
                                     </div>
                                 </div>
                             </td>
-                            <td class="r">
+                            <td data-label="อัตราคอม" class="num">
                                 <b>{{ $fmt($rank->commission_rate) }}%</b>
-                                <small>ตัวคูณโบนัส ×{{ $fmt($rank->bonus_multiplier) }}</small>
+                                <span class="sub">ตัวคูณโบนัส ×{{ $fmt($rank->bonus_multiplier) }}</span>
                             </td>
-                            <td>
-                                <span class="mld-nowrap">ยอดขาย ฿{{ number_format((float) $rank->min_sales) }}</span>
-                                <small>แนะนำ {{ number_format((int) $rank->min_referrals) }} คน · {{ number_format((int) $rank->min_points) }} คะแนน</small>
+                            <td data-label="เงื่อนไขขั้นต่ำ">
+                                <span class="whitespace-nowrap">ยอดขาย ฿{{ number_format((float) $rank->min_sales) }}</span>
+                                <span class="sub">แนะนำ {{ number_format((int) $rank->min_referrals) }} คน · {{ number_format((int) $rank->min_points) }} คะแนน</span>
                             </td>
-                            <td class="r">{{ number_format((int) $rank->users_count) }} คน</td>
-                            <td>
-                                <span class="mld-tag {{ $rank->is_active ? 'mld-tag--ok' : 'mld-tag--off' }}">{{ $rank->is_active ? 'เปิดใช้งาน' : 'ปิดใช้งาน' }}</span>
+                            <td data-label="สมาชิก" class="num">{{ number_format((int) $rank->users_count) }} คน</td>
+                            <td data-label="สถานะ">
+                                <x-royal.status :tone="$rank->is_active ? 'success' : 'neutral'" :icon="$rank->is_active ? 'fa-circle-check' : 'fa-circle-pause'" :label="$rank->is_active ? 'เปิดใช้งาน' : 'ปิดใช้งาน'" />
                             </td>
-                            <td class="r">
-                                <div class="mld-actions mld-actions--end">
-                                    <a href="{{ route('admin.ranks.settings', $rank) }}" class="tp-btn tp-btn-sm" title="เงื่อนไข รางวัล และสิทธิพิเศษของยศนี้">
+                            <td class="act">
+                                <div class="flex flex-wrap justify-end gap-2">
+                                    <a href="{{ route('admin.ranks.settings', $rank) }}" class="tr-btn tr-btn-sm" title="เงื่อนไข รางวัล และสิทธิพิเศษของยศนี้">
                                         <i class="fas fa-list-check"></i> เงื่อนไข · รางวัล
-                                        <span class="mld-tag mld-tag--off">{{ (int) $rank->requirements_count }} · {{ (int) $rank->bonuses_count }}</span>
+                                        <span class="tr-count">{{ (int) $rank->requirements_count }} · {{ (int) $rank->bonuses_count }}</span>
                                     </a>
-                                    <a href="{{ route('admin.ranks.edit', $rank) }}" class="tp-btn tp-btn-sm"><i class="fas fa-pen"></i> แก้ไข</a>
+                                    <a href="{{ route('admin.ranks.edit', $rank) }}" class="tr-btn tr-btn-sm"><i class="fas fa-pen"></i> แก้ไข</a>
                                     @if((int) $rank->users_count === 0)
                                         <form method="POST" action="{{ route('admin.ranks.destroy', $rank) }}"
                                               x-data="{ busy: false }" @pageshow.window="busy = false"
-                                              @submit="if (busy || !confirm(@js('ลบยศ '.$rankName.' ? ลบแล้วเงื่อนไขและรางวัลของยศนี้จะหายไปด้วย'))) { $event.preventDefault(); return; } busy = true">
+                                              data-confirm="{{ 'ลบยศ '.$rankName.' ? ลบแล้วเงื่อนไขและรางวัลของยศนี้จะหายไปด้วย' }}" data-confirm-tone="danger" data-confirm-ok="ลบ">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="tp-btn tp-btn-sm" :disabled="busy"><i class="fas" :class="busy ? 'fa-spinner fa-spin' : 'fa-trash'"></i> ลบ</button>
+                                            <button type="submit" class="tr-btn tr-btn-sm" :disabled="busy"><i class="fas" :class="busy ? 'fa-spinner fa-spin' : 'fa-trash'"></i> ลบ</button>
                                         </form>
                                     @endif
                                 </div>
@@ -116,8 +92,10 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7">
-                                <p class="mld-empty">ยังไม่มียศในระบบ — <a class="mld-link" href="{{ route('admin.ranks.create') }}">สร้างยศแรก</a></p>
+                            <td colspan="7" class="full">
+                                <x-royal.empty icon="fa-medal" title="ยังไม่มียศในระบบ">
+                                    <a class="tr-btn tr-btn-primary" href="{{ route('admin.ranks.create') }}"><i class="fas fa-plus" aria-hidden="true"></i> สร้างยศแรก</a>
+                                </x-royal.empty>
                             </td>
                         </tr>
                     @endforelse
@@ -125,8 +103,8 @@
             </table>
         </div>
         @if($ranks->isNotEmpty())
-            <p class="mld-muted mld-gap-t">ยศที่ยังมีสมาชิกถืออยู่ลบไม่ได้ — ปิดใช้งานแทนได้ที่ปุ่มแก้ไข</p>
+            <p class="tr-hint m-0 p-4">ยศที่ยังมีสมาชิกถืออยู่ลบไม่ได้ — ปิดใช้งานแทนได้ที่ปุ่มแก้ไข</p>
         @endif
-    </div>
+    </section>
 </div>
 @endsection

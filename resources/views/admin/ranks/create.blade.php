@@ -5,7 +5,7 @@
     - ตัวอย่างป้ายยศเปลี่ยนตามที่กรอก · กันกดบันทึกซ้ำ · ส่งไม่ผ่านแล้วค่าที่กรอกยังอยู่ (old())
     คำศัพท์: "ยศ" = Rank (ไม่ใช่ "ระดับสมาชิก")
 --}}
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('own-errors', '1')
 
@@ -17,20 +17,8 @@
 
 @section('content')
 <div class="mld">
-    <div class="mld-head">
-        <div>
-            <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · ยศสมาชิก · สร้าง</div>
-            <h1 class="mld-title">สร้างยศใหม่</h1>
-            <p class="mld-sub">ตั้งชื่อ ลำดับ อัตราคอม และเงื่อนไขขั้นต่ำของยศ — บันทึกแล้วเพิ่มเงื่อนไขละเอียด รางวัล และสิทธิพิเศษต่อได้ที่หน้าเงื่อนไขของยศ</p>
-        </div>
-        <div class="mld-actions">
-            <a href="{{ route('admin.ranks.index') }}" class="tp-btn"><i class="fas fa-arrow-left"></i> กลับรายการยศ</a>
-        </div>
-    </div>
+    <x-royal.page-header title="สร้างยศใหม่" icon="fa-medal" class="!mb-0" sub="ตั้งชื่อ ลำดับ อัตราคอม และเงื่อนไขขั้นต่ำของยศ — บันทึกแล้วเพิ่มเงื่อนไขละเอียด รางวัล และสิทธิพิเศษต่อได้ที่หน้าเงื่อนไขของยศ" :back="route('admin.ranks.index')" />
 
-    @if(session('error'))
-        <div class="mld-alert mld-alert--bad" role="alert"><i class="fas fa-circle-exclamation"></i><div>{{ session('error') }}</div></div>
-    @endif
     @if($errors->any())
         <div class="mld-alert mld-alert--bad" role="alert">
             <i class="fas fa-circle-exclamation"></i>
@@ -53,9 +41,9 @@
 
         <div class="mld-gp">
             <div class="mld-col">
+                <section class="tr-card">
                 {{-- ===== ข้อมูลยศ ===== --}}
-                <div class="tp-card mld-card">
-                    <div class="mld-h"><span><i class="fas fa-medal"></i> ข้อมูลยศ</span></div>
+                <x-royal.section title="ข้อมูลยศ" icon="fa-medal">
                     <div class="mld-form">
                         <label class="mld-field">
                             <span class="mld-label">ชื่อยศ (อังกฤษ) *</span>
@@ -100,11 +88,10 @@
                             @error('icon')<span class="mld-err">{{ $message }}</span>@enderror
                         </label>
                     </div>
-                </div>
+                </x-royal.section>
 
                 {{-- ===== คำอธิบาย ===== --}}
-                <div class="tp-card mld-card">
-                    <div class="mld-h"><span><i class="fas fa-align-left"></i> คำอธิบาย</span></div>
+                <x-royal.section title="คำอธิบาย" icon="fa-align-left">
                     <div class="mld-form">
                         <label class="mld-field">
                             <span class="mld-label">คำอธิบาย (ไทย)</span>
@@ -117,11 +104,10 @@
                             @error('description')<span class="mld-err">{{ $message }}</span>@enderror
                         </label>
                     </div>
-                </div>
+                </x-royal.section>
 
                 {{-- ===== ผลประโยชน์ ===== --}}
-                <div class="tp-card mld-card mld-card--mg">
-                    <div class="mld-h"><span><i class="fas fa-coins"></i> ผลประโยชน์</span></div>
+                <x-royal.section title="ผลประโยชน์" icon="fa-coins">
                     <div class="mld-form">
                         <label class="mld-field">
                             <span class="mld-label">อัตราคอมมิชชั่น (%) *</span>
@@ -135,11 +121,10 @@
                             @error('bonus_multiplier')<span class="mld-err">{{ $message }}</span>@enderror
                         </label>
                     </div>
-                </div>
+                </x-royal.section>
 
                 {{-- ===== เงื่อนไขขั้นต่ำ ===== --}}
-                <div class="tp-card mld-card mld-card--pv">
-                    <div class="mld-h"><span><i class="fas fa-list-check"></i> เงื่อนไขขั้นต่ำ</span><small>ต้องถึงทุกข้อจึงเลื่อนเป็นยศนี้</small></div>
+                <x-royal.section title="เงื่อนไขขั้นต่ำ" icon="fa-list-check" hint="ต้องถึงทุกข้อจึงเลื่อนเป็นยศนี้">
                     <div class="mld-form">
                         <label class="mld-field">
                             <span class="mld-label">ยอดขายขั้นต่ำ (บาท) *</span>
@@ -157,7 +142,8 @@
                             @error('min_points')<span class="mld-err">{{ $message }}</span>@enderror
                         </label>
                     </div>
-                </div>
+                </x-royal.section>
+                </section>
             </div>
 
             {{-- ===== ตัวอย่างป้ายยศ ===== --}}
@@ -175,12 +161,13 @@
             </div>
         </div>
 
-        <div class="mld-actions">
-            <button type="submit" class="tp-btn tp-btn-primary" :disabled="busy">
+        <div class="tr-savebar">
+            <span class="flex-1"></span>
+            <a href="{{ route('admin.ranks.index') }}" class="tr-btn">ยกเลิก</a>
+            <button type="submit" class="tr-btn tr-btn-primary" :disabled="busy">
                 <i class="fas" :class="busy ? 'fa-spinner fa-spin' : 'fa-floppy-disk'"></i>
                 <span x-text="busy ? 'กำลังบันทึก…' : 'สร้างยศ'">สร้างยศ</span>
             </button>
-            <a href="{{ route('admin.ranks.index') }}" class="tp-btn">ยกเลิก</a>
         </div>
     </form>
 </div>

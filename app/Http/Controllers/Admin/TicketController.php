@@ -698,7 +698,13 @@ class TicketController extends Controller
 
         $categories = TicketCategory::active()->ordered()->get();
 
-        return view('admin.tickets.kb-articles', compact('articles', 'categories'));
+        // ตัวเลขสรุปนับทั้งคลัง ไม่ใช่เฉพาะหน้าที่แสดง
+        $totals = [
+            'views' => (int) KbArticle::sum('view_count'),
+            'helpful' => (int) KbArticle::sum('helpful_count'),
+        ];
+
+        return view('admin.tickets.kb-articles', compact('articles', 'categories', 'totals'));
     }
 
     /**

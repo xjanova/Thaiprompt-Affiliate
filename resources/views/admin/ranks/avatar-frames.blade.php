@@ -36,16 +36,7 @@
 
 @section('content')
 <div class="mld">
-    <div class="mld-head">
-        <div>
-            <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · ยศสมาชิก · กรอบอวาต้าร์</div>
-            <h1 class="mld-title">กรอบอวาต้าร์ประจำยศ 🖼️</h1>
-            <p class="mld-sub">กรอบรอบรูปโปรไฟล์ของสมาชิกตามยศที่ถือ — ยศที่ไม่ได้อัปโหลดกรอบเองจะใช้กรอบสำเร็จรูปของระบบ</p>
-        </div>
-        <div class="mld-actions">
-            <a href="{{ route('admin.ranks.index') }}" class="tp-btn"><i class="fas fa-arrow-left"></i> กลับรายการยศ</a>
-        </div>
-    </div>
+    <x-royal.page-header title="กรอบอวาต้าร์ประจำยศ" icon="fa-image-portrait" class="!mb-0" sub="กรอบรอบรูปโปรไฟล์ของสมาชิกตามยศที่ถือ — ยศที่ไม่ได้อัปโหลดกรอบเองจะใช้กรอบสำเร็จรูปของระบบ" :back="route('admin.ranks.index')" />
 
     @foreach(['success' => 'ok', 'error' => 'bad'] as $key => $tone)
         @if(session($key))
@@ -134,7 +125,7 @@
                         @if($hasCustom)
                             <form method="POST" action="{{ route('admin.ranks.delete-frame', $rank) }}"
                                   x-data="{ busy: false }" @pageshow.window="busy = false"
-                                  @submit="if (busy || !confirm(@js('ลบกรอบที่อัปโหลดของยศ '.$rankName.' ? ยศนี้จะกลับไปใช้กรอบสำเร็จรูป'))) { $event.preventDefault(); return; } busy = true">
+                                  data-confirm="{{ 'ลบกรอบที่อัปโหลดของยศ '.$rankName.' ? ยศนี้จะกลับไปใช้กรอบสำเร็จรูป' }}" data-confirm-tone="danger" data-confirm-ok="ลบ">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="tp-btn" :disabled="busy"><i class="fas" :class="busy ? 'fa-spinner fa-spin' : 'fa-trash'"></i> ลบกรอบ</button>

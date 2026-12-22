@@ -12,7 +12,7 @@
       - ส่งไม่ผ่านแล้วกลับมา ต้องค้นหาใหม่หมด → เติมค่าที่เลือกไว้คืน
       - กดปุ่มซ้ำได้ / ไม่มีการยืนยัน → ยืนยันพร้อมสรุปชื่อ + ปุ่มค้าง "กำลังย้าย" ระหว่างส่ง
 --}}
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('own-errors', '1')
 
@@ -33,23 +33,10 @@
         'positionsUrl' => route('admin.team-transfer.direct.binary-positions', '__ID__'),
         'picked' => $picked,
     ]))">
-    <div class="mld-head">
-        <div>
-            <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · ย้ายทีม · ย้ายโดยตรง</div>
-            <h1 class="mld-title">ย้ายทีมโดยตรง</h1>
-            <p class="mld-sub">แอดมินย้ายสมาชิกไปอยู่ใต้แม่ทีมใหม่ในผังผู้บริโภคได้ทันที ไม่ต้องรอคำขอ · ลูกทีมทั้งสายย้ายตาม · ผังผู้บริหารไม่เปลี่ยน</p>
-        </div>
-        <div class="mld-actions">
-            <a href="{{ route('admin.team-transfer.index') }}" class="tp-btn"><i class="fas fa-arrow-left"></i> รายการคำขอย้ายทีม</a>
-        </div>
-    </div>
+    <x-royal.page-header icon="fa-right-left" :back="route('admin.team-transfer.index')" class="!mb-0" title="ย้ายทีมโดยตรง">
+        <x-slot:sub>แอดมินย้ายสมาชิกไปอยู่ใต้แม่ทีมใหม่ในผังผู้บริโภคได้ทันที ไม่ต้องรอคำขอ · ลูกทีมทั้งสายย้ายตาม · ผังผู้บริหารไม่เปลี่ยน</x-slot:sub>
+    </x-royal.page-header>
 
-    @if(session('success'))
-        <div class="mld-alert mld-alert--ok" role="status"><i class="fas fa-circle-check"></i><div>{{ session('success') }}</div></div>
-    @endif
-    @if(session('error'))
-        <div class="mld-alert mld-alert--bad" role="alert"><i class="fas fa-circle-exclamation"></i><div>{{ session('error') }}</div></div>
-    @endif
     @if($errors->any())
         <div class="mld-alert mld-alert--bad" role="alert">
             <i class="fas fa-circle-exclamation"></i>

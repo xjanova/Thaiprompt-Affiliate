@@ -18,6 +18,8 @@
 .mlg-chart { height:calc(100vh - 360px); min-height:460px; max-height:820px; padding:0; overflow:hidden; }
 @media (max-width: 768px) { .mlg-chart { height:calc(100vh - 280px); min-height:380px; } }
 .mlg-chart > div { width:100%; height:100%; }
+/* ตัวเลขจำนวนคน/ชั้นของตัววาดผัง ซ้ำกับการ์ดสรุปด้านล่าง → ซ่อน */
+.mlg-chart .n8n-stats { display:none !important; }
 .mlg-ctrl { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:14px 16px; }
 .mlg-ctrl label { font-size:12px; font-weight:700; color:var(--ink2); display:flex; align-items:center; gap:8px; }
 .mlg-ctrl select { min-width:130px; }
@@ -36,25 +38,9 @@
 @section('content')
 <div class="mld">
 
-    <header class="mld-head">
-        <div>
-            <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · สมาชิก · ผัง</div>
-            <h1 class="mld-title">{{ $isBinary ? 'ผัง Binary' : 'ผังผู้บริโภค (PV)' }} ของ {{ $name }}</h1>
-            <p class="mld-sub">
-                {{ $member->member_code }} ·
-                @if($isBiz)
-                    <span class="mld-tag mld-tag--mg"><i class="fas fa-crown"></i> นักธุรกิจ</span>
-                @else
-                    <span class="mld-tag mld-tag--pv"><i class="fas fa-leaf"></i> ผู้บริโภค</span>
-                @endif
-                · แตะกล่องสมาชิกเพื่อดูรายละเอียด
-            </p>
-        </div>
-        <div class="mld-actions">
-            <a href="{{ route('admin.mlm.members.show', $member) }}" class="tp-btn"><i class="fas fa-id-card"></i> หน้าสมาชิก</a>
-            <a href="{{ route('admin.mlm.members.index') }}" class="tp-btn"><i class="fas fa-arrow-left"></i> กลับรายชื่อ</a>
-        </div>
-    </header>
+    <x-royal.page-header :title="($isBinary ? 'ผัง Binary' : 'ผังผู้บริโภค (PV)').' ของ '.$name" icon="fa-sitemap" class="!mb-0" :sub="$member->member_code.' · '.($isBiz ? 'นักธุรกิจ' : 'ผู้บริโภค').' · แตะกล่องสมาชิกเพื่อดูรายละเอียด'" :back="route('admin.mlm.members.index')">
+        <a href="{{ route('admin.mlm.members.show', $member) }}" class="tr-btn"><i class="fas fa-id-card" aria-hidden="true"></i> หน้าสมาชิก</a>
+    </x-royal.page-header>
 
     <nav class="mld-tabs" aria-label="เลือกผัง">
         <a href="{{ route('admin.mlm.members.genealogy', ['member' => $member, 'depth' => $maxDepth]) }}" class="{{ $isBinary ? '' : 'is-on' }}" @if(! $isBinary) aria-current="page" @endif>

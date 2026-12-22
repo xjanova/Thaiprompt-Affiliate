@@ -1,4 +1,4 @@
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('own-errors', '1')
 
@@ -23,16 +23,12 @@
     $colorLabels = ['amber' => 'เหลืองอำพัน', 'teal' => 'เขียวน้ำทะเล', 'violet' => 'ม่วง', 'rose' => 'ชมพูแดง', 'sky' => 'ฟ้า', 'emerald' => 'เขียวมรกต'];
 @endphp
 <div class="ac-scope" style="">
-    <div class="ac-row ac-between">
-        <div style="flex:1; min-width:240px;">
-            <div class="ac-eyebrow">หลังบ้าน · ห้องเรียน · ตราสัญลักษณ์</div>
-            <h1 class="ac-h1">{{ $badge->exists ? 'แก้ไขตรา "'.$badge->name.'"' : 'เพิ่มตราสัญลักษณ์' }}</h1>
-            @if($badge->exists)
-                <p class="tp-muted" style="margin:6px 0 0; font-size:.85rem;">ได้รับแล้ว {{ number_format($awardedCount ?? 0) }} คน · แก้กติกาแล้วผู้ที่ได้ไปแล้วยังเก็บตราไว้</p>
-            @endif
-        </div>
-        <a href="{{ route('admin.classroom.badges.index') }}" class="tp-btn tp-btn-sm"><i class="fas fa-arrow-left"></i> ตราทั้งหมด</a>
-    </div>
+    <x-royal.page-header icon="fa-graduation-cap" :back="route('admin.classroom.badges.index')" class="!mb-0" title="">
+        <x-slot:title>{{ $badge->exists ? 'แก้ไขตรา "'.$badge->name.'"' : 'เพิ่มตราสัญลักษณ์' }}</x-slot:title>
+        <x-slot:sub>@if($badge->exists)
+                ได้รับแล้ว {{ number_format($awardedCount ?? 0) }} คน · แก้กติกาแล้วผู้ที่ได้ไปแล้วยังเก็บตราไว้
+            @endif</x-slot:sub>
+    </x-royal.page-header>
 
     @if($errors->any())
         <div class="tp-card ac-flash-bad">{{ $errors->first() }}</div>

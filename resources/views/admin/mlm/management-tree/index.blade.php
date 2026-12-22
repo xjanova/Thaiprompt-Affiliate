@@ -39,6 +39,11 @@
 @section('content')
 <x-nova.member-icons />
 
+<x-royal.page-header title="ผังผู้บริหารแบบพีระมิด" icon="fa-layer-group" sub="หน้าตาเดียวกับผังของสมาชิก — เลือกดูผังของนักธุรกิจคนไหนก็ได้">
+    <a href="{{ route('admin.mlm.genealogy.management', $member ? ['member' => $member->id] : []) }}" class="tr-btn"><i class="fas fa-list" aria-hidden="true"></i> ดูแบบรายการ</a>
+    <a href="{{ route('admin.mlm.reports.dashboard') }}" class="tr-btn"><i class="fas fa-chart-pie" aria-hidden="true"></i> แดชบอร์ดสายงาน</a>
+</x-royal.page-header>
+
 <div class="nvm-body">
 <div class="nvt nvt--mg"
      @if($member) x-data="nvtManagement(@js(route('admin.mlm.reports.management.level', $member)), @js(route('admin.mlm.reports.management.search', $member)), @js($isBiz ? $firstLevel : null), @js($treeUrl))" @endif>
@@ -48,7 +53,6 @@
              x-data="mgtPicker(@js(route('admin.mlm.reports.management-search')), @js($treeUrl))">
         <h2 class="nvt-h" id="mgt-pick-h">
             <span><svg class="nvm-ico"><use href="#nvm-i-crown"/></svg>ผังผู้บริหาร · เลือกดูผังของนักธุรกิจ</span>
-            <small><a href="{{ route('admin.mlm.genealogy.management', $member ? ['member' => $member->id] : []) }}">ดูแบบรายการ</a> · <a href="{{ route('admin.mlm.reports.dashboard') }}">แดชบอร์ดสายงาน</a></small>
         </h2>
 
         <div class="nvt-tools">

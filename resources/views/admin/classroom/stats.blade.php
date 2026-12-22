@@ -1,4 +1,4 @@
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', 'สถิติห้องเรียน'.($course->isRoleTraining() ? $course->roleLabel() : ': '.$course->title))
 
@@ -14,17 +14,12 @@
        $passRate, $avgScore, $certified (paginate ใบรับรอง + user), $certifiedTotal, $needsRefresh
      ════════════════════════════════════════════════════════════ --}}
 <div class="ac-scope">
-    <div class="ac-row ac-between">
-        <div style="flex:1; min-width:240px;">
-            <div class="ac-eyebrow">หลังบ้าน · ห้องเรียน · {{ $course->isRoleTraining() ? 'คอร์ส'.$course->roleLabel().' · กติการุ่น '.$course->rules_version : 'หลักสูตรทั่วไป' }}</div>
-            <h1 class="ac-h1">สถิติ: {{ $course->title }}</h1>
-        </div>
-        <div class="ac-row">
-            <a href="{{ route('admin.classroom.index') }}" class="tp-btn tp-btn-sm"><i class="fas fa-arrow-left"></i> ทุกคอร์ส</a>
-            <a href="{{ route('admin.classroom.courses.edit', $course) }}" class="tp-btn tp-btn-sm"><i class="fas fa-pen"></i> คอร์ส &amp; บทเรียน</a>
-            <a href="{{ route('admin.classroom.learners', $course) }}" class="tp-btn tp-btn-sm"><i class="fas fa-users"></i> ผู้เรียน</a>
-        </div>
-    </div>
+    <x-royal.page-header icon="fa-graduation-cap" :back="route('admin.classroom.index')" class="!mb-0" title="">
+        <x-slot:title>สถิติ: {{ $course->title }}</x-slot:title>
+        <x-slot:sub>{{ $course->isRoleTraining() ? 'คอร์ส'.$course->roleLabel().' · กติการุ่น '.$course->rules_version : 'หลักสูตรทั่วไป' }}</x-slot:sub>
+            <a href="{{ route('admin.classroom.courses.edit', $course) }}" class="tr-btn"><i class="fas fa-pen"></i> คอร์ส &amp; บทเรียน</a>
+            <a href="{{ route('admin.classroom.learners', $course) }}" class="tr-btn"><i class="fas fa-users"></i> ผู้เรียน</a>
+    </x-royal.page-header>
 
     <div class="ac-kpis">
         <div class="tp-card"><div class="tp-muted" style="font-size:.8rem;">ผู้เรียนทั้งหมด</div><div class="ac-kpi-v">{{ number_format($enrolled) }}</div></div>

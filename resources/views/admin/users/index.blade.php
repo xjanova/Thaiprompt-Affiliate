@@ -13,48 +13,32 @@
 {{-- sel = ฟอร์มระงับบัญชีที่เลือกอยู่ (หน้าต่างเดียวใช้ร่วมทุกแถว) --}}
 <div class="space-y-5" x-data="{ sel: null }">
 
-    <x-royal.page-header title="จัดการผู้ใช้งาน" icon="fa-users" sub="หลังบ้าน · ผู้ใช้งานระบบ">
+    <x-royal.page-header title="รายชื่อผู้ใช้" icon="fa-users" sub="ค้นหา แก้ไข และระงับบัญชีผู้ใช้">
         <a href="{{ route('admin.roles.index') }}" class="tr-btn"><i class="fas fa-user-shield"></i> บทบาท</a>
         <a href="{{ route('admin.users.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-user-plus"></i> เพิ่มผู้ใช้</a>
     </x-royal.page-header>
 
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="ผู้ใช้ทั้งหมด" :value="number_format($users->total())" icon="fa-users" />
-        <x-royal.kpi label="ใช้งาน (หน้านี้)" :value="number_format($stActive)" icon="fa-circle-check" tone="success" />
-        <x-royal.kpi label="ยืนยันอีเมล (หน้านี้)" :value="number_format($stVerified)" icon="fa-envelope-circle-check" tone="info" />
-        <x-royal.kpi label="บทบาททั้งหมด" :value="number_format($roles->count())" icon="fa-user-shield" :href="route('admin.roles.index')" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'ผู้ใช้ทั้งหมด', 'value' => number_format($users->total()), 'icon' => 'fa-users'],
+        ['label' => 'ใช้งาน (หน้านี้)', 'value' => number_format($stActive), 'icon' => 'fa-circle-check', 'tone' => 'success'],
+        ['label' => 'ยืนยันอีเมล (หน้านี้)', 'value' => number_format($stVerified), 'icon' => 'fa-envelope-circle-check', 'tone' => 'info'],
+        ['label' => 'บทบาททั้งหมด', 'value' => number_format($roles->count()), 'icon' => 'fa-user-shield', 'href' => route('admin.roles.index')],
+    ]" />
 
     <div class="tr-card overflow-hidden">
-        <form method="GET" action="{{ route('admin.users.index') }}" class="tr-filter md:grid-cols-[minmax(0,1fr)_240px_130px_auto]">
-            <div>
-                <label for="f-search" class="tr-label">ค้นหา</label>
-                <input type="search" id="f-search" name="search" value="{{ request('search') }}" placeholder="ชื่อ · อีเมล · เลขสมาชิก…" class="tr-input">
-            </div>
-            <div>
-                <label for="f-role" class="tr-label">บทบาท</label>
-                <select id="f-role" name="role" class="tr-select">
-                    <option value="">ทุกบทบาท</option>
-                    @foreach($roles as $role)
-                        <option value="{{ $role->id }}" @selected(request('role') == $role->id)>{{ $role->display_name }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label for="f-per" class="tr-label">ต่อหน้า</label>
-                <select id="f-per" name="per_page" class="tr-select">
-                    @foreach([10, 25, 50, 100] as $pp)
-                        <option value="{{ $pp }}" @selected(request('per_page', 10) == $pp)>{{ $pp }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="flex gap-2">
-                <button type="submit" class="tr-btn tr-btn-primary flex-1"><i class="fas fa-magnifying-glass"></i> กรอง</button>
-                @if(request()->anyFilled(['search', 'role']))
-                    <a href="{{ route('admin.users.index') }}" class="tr-btn">ล้าง</a>
-                @endif
-            </div>
-        </form>
+        <x-royal.toolbar :action="route('admin.users.index')" search="search" placeholder="ชื่อ อีเมล เลขสมาชิก">
+            <select name="role" class="tr-select" aria-label="บทบาท">
+                <option value="">ทุกบทบาท</option>
+                @foreach($roles as $role)
+                    <option value="{{ $role->id }}" @selected(request('role') == $role->id)>{{ $role->display_name }}</option>
+                @endforeach
+            </select>
+            <select name="per_page" class="tr-select" aria-label="จำนวนต่อหน้า">
+                @foreach([10, 25, 50, 100] as $pp)
+                    <option value="{{ $pp }}" @selected(request('per_page', 10) == $pp)>{{ $pp }} ต่อหน้า</option>
+                @endforeach
+            </select>
+        </x-royal.toolbar>
 
         <div class="tr-table-wrap">
             <table class="tr-table">
@@ -144,10 +128,9 @@
             </table>
         </div>
 
-        @if($users->hasPages())
-            <div class="p-4 flex justify-center">{{ $users->withQueryString()->links('components.royal.pagination') }}</div>
-        @endif
     </div>
+
+    {{ $users->withQueryString()->links('components.royal.pagination') }}
 
     {{-- หน้าต่างระงับบัญชี (แทน prompt() เดิม — ช่อง reason ไม่บังคับ สูงสุด 500) --}}
     <div class="tr-modal" x-show="sel" x-cloak @keydown.escape.window="sel = null" @click.self="sel = null">

@@ -59,17 +59,9 @@
         'addBonus' => $formKey === 'bonus-new',
     ]))">
 
-    <div class="mld-head">
-        <div>
-            <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · ยศสมาชิก · เงื่อนไข</div>
-            <h1 class="mld-title">ยศ {{ $rankName }} {{ $rank->badge_icon }}</h1>
-            <p class="mld-sub">เงื่อนไขการเลื่อนยศ โบนัส/รางวัล และสิทธิพิเศษของยศลำดับ {{ $rank->level }} — อัตราคอมและเงื่อนไขขั้นต่ำหลักแก้ที่หน้าแก้ไขยศ</p>
-        </div>
-        <div class="mld-actions">
-            <a href="{{ route('admin.ranks.edit', $rank) }}" class="tp-btn"><i class="fas fa-pen"></i> แก้ไขข้อมูลยศ</a>
-            <a href="{{ route('admin.ranks.index') }}" class="tp-btn"><i class="fas fa-arrow-left"></i> กลับรายการยศ</a>
-        </div>
-    </div>
+    <x-royal.page-header :title="trim('ยศ '.$rankName.' '.$rank->badge_icon)" icon="fa-list-check" class="!mb-0" :sub="'เงื่อนไขการเลื่อนยศ โบนัส/รางวัล และสิทธิพิเศษของยศลำดับ '.$rank->level.' — อัตราคอมและเงื่อนไขขั้นต่ำหลักแก้ที่หน้าแก้ไขยศ'" :back="route('admin.ranks.index')">
+        <a href="{{ route('admin.ranks.edit', $rank) }}" class="tr-btn"><i class="fas fa-pen" aria-hidden="true"></i> แก้ไขข้อมูลยศ</a>
+    </x-royal.page-header>
 
     @foreach(['success' => 'ok', 'error' => 'bad'] as $key => $tone)
         @if(session($key))
@@ -80,19 +72,12 @@
         <div class="mld-alert mld-alert--bad" role="alert"><i class="fas fa-circle-exclamation"></i><div>บันทึกไม่สำเร็จ — ดูรายละเอียดในฟอร์มที่เปิดค้างไว้ด้านล่าง ค่าที่กรอกยังอยู่</div></div>
     @endif
 
-    <div class="mld-kpis">
-        @foreach([
-            ['เงื่อนไข', $rank->requirements->count(), 'fa-list-check', 'mld-tree-pv'],
-            ['โบนัส / รางวัล', $rank->bonuses->count(), 'fa-gift', 'mld-tree-mg'],
-            ['สิทธิพิเศษ', count((array) ($rank->privileges ?? [])), 'fa-star', 'mld-tc-warn'],
-            ['สมาชิกที่ถือยศนี้', $usersCount, 'fa-users', 'mld-tc-info'],
-        ] as [$label, $val, $icon, $tone])
-            <div class="tp-card mld-kpi {{ $tone }}">
-                <div class="mld-kpi__ic"><i class="fas {{ $icon }}"></i></div>
-                <div><div class="mld-kpi__lbl">{{ $label }}</div><div class="mld-kpi__val">{{ number_format($val) }}</div></div>
-            </div>
-        @endforeach
-    </div>
+    <x-royal.stats :items="collect([
+        ['เงื่อนไข', $rank->requirements->count(), 'fa-list-check', 'mld-tree-pv'],
+        ['โบนัส / รางวัล', $rank->bonuses->count(), 'fa-gift', 'mld-tree-mg'],
+        ['สิทธิพิเศษ', count((array) ($rank->privileges ?? [])), 'fa-star', 'mld-tc-warn'],
+        ['สมาชิกที่ถือยศนี้', $usersCount, 'fa-users', 'mld-tc-info'],
+    ])->map(fn ($r) => ['label' => $r[0], 'value' => number_format($r[1]), 'icon' => $r[2]])->all()" />
 
     <div class="tp-card mld-card">
         <nav class="mld-tabs mld-tabs--lg" role="tablist" aria-label="ส่วนตั้งค่ายศ">
@@ -146,7 +131,7 @@
                                 <button type="button" class="tp-btn tp-btn-sm" @click="editing = !editing" :aria-expanded="editing.toString()"><i class="fas fa-pen"></i> <span x-text="editing ? 'ปิด' : 'แก้ไข'">แก้ไข</span></button>
                                 <form method="POST" action="{{ route('admin.ranks.requirements.destroy', $req) }}"
                                       x-data="{ busy: false }" @pageshow.window="busy = false"
-                                      @submit="if (busy || !confirm(@js('ลบเงื่อนไข '.($req->name_th ?: $req->name).' ?'))) { $event.preventDefault(); return; } busy = true">
+                                      data-confirm="{{ 'ลบเงื่อนไข '.($req->name_th ?: $req->name).' ?' }}" data-confirm-tone="danger" data-confirm-ok="ลบ">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="tp-btn tp-btn-sm" :disabled="busy"><i class="fas" :class="busy ? 'fa-spinner fa-spin' : 'fa-trash'"></i> ลบ</button>
@@ -274,7 +259,7 @@
                                 <button type="button" class="tp-btn tp-btn-sm" @click="editing = !editing" :aria-expanded="editing.toString()"><i class="fas fa-pen"></i> <span x-text="editing ? 'ปิด' : 'แก้ไข'">แก้ไข</span></button>
                                 <form method="POST" action="{{ route('admin.ranks.bonuses.destroy', $bonus) }}"
                                       x-data="{ busy: false }" @pageshow.window="busy = false"
-                                      @submit="if (busy || !confirm(@js('ลบโบนัส/รางวัล '.($bonus->name_th ?: $bonus->name).' ?'))) { $event.preventDefault(); return; } busy = true">
+                                      data-confirm="{{ 'ลบโบนัส/รางวัล '.($bonus->name_th ?: $bonus->name).' ?' }}" data-confirm-tone="danger" data-confirm-ok="ลบ">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="tp-btn tp-btn-sm" :disabled="busy"><i class="fas" :class="busy ? 'fa-spinner fa-spin' : 'fa-trash'"></i> ลบ</button>

@@ -1,4 +1,4 @@
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('own-errors', '1')
 
@@ -18,14 +18,9 @@
     $course = new \App\Models\ClassroomCourse(['level' => 'beginner', 'xp_reward' => 50, 'certificate_enabled' => true, 'is_featured' => false]);
 @endphp
 <div class="ac-scope" style="">
-    <div class="ac-row ac-between">
-        <div style="flex:1; min-width:240px;">
-            <div class="ac-eyebrow">หลังบ้าน · ห้องเรียน · หลักสูตรทั่วไป</div>
-            <h1 class="ac-h1">สร้างหลักสูตรใหม่</h1>
-            <p class="tp-muted" style="margin:6px 0 0; font-size:.85rem;">กรอกข้อมูลหลักสูตรก่อน แล้วค่อยเพิ่มโมดูล บทเรียน (วิดีโอ/บทความ/แบบฝึกหัด) ในหน้าถัดไป</p>
-        </div>
-        <a href="{{ route('admin.classroom.index') }}" class="tp-btn tp-btn-sm"><i class="fas fa-arrow-left"></i> ทุกคอร์ส</a>
-    </div>
+    <x-royal.page-header icon="fa-graduation-cap" :back="route('admin.classroom.index')" class="!mb-0" title="สร้างหลักสูตรใหม่">
+        <x-slot:sub>กรอกข้อมูลหลักสูตรก่อน แล้วค่อยเพิ่มโมดูล บทเรียน (วิดีโอ/บทความ/แบบฝึกหัด) ในหน้าถัดไป</x-slot:sub>
+    </x-royal.page-header>
 
     @if($errors->any())
         <div class="tp-card ac-flash-bad">{{ $errors->first() }}</div>

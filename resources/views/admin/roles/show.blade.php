@@ -13,11 +13,11 @@
         <a href="{{ route('admin.roles.edit', $role) }}" class="tr-btn tr-btn-primary"><i class="fas fa-pen"></i> แก้ไข</a>
     </x-royal.page-header>
 
-    <div class="grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-4">
-        <x-royal.kpi label="สิทธิ์ทั้งหมด" :value="number_format($role->permissions->count())" icon="fa-shield-halved" />
-        <x-royal.kpi label="ผู้ใช้ที่มีบทบาทนี้" :value="number_format($users->total())" icon="fa-users" tone="success" />
-        <x-royal.kpi label="ประเภทบทบาท" :value="$role->is_system_role ? 'ระบบ' : 'กำหนดเอง'" icon="fa-gear" tone="warning" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'สิทธิ์ทั้งหมด', 'value' => number_format($role->permissions->count()), 'icon' => 'fa-shield-halved'],
+        ['label' => 'ผู้ใช้ที่มีบทบาทนี้', 'value' => number_format($users->total()), 'icon' => 'fa-users', 'tone' => 'success'],
+        ['label' => 'ประเภทบทบาท', 'value' => $role->is_system_role ? 'ระบบ' : 'กำหนดเอง', 'icon' => 'fa-gear', 'tone' => 'warning'],
+    ]" />
 
     <div class="grid xl:grid-cols-3 gap-4 items-start">
         <x-royal.card title="ข้อมูลพื้นฐาน" icon="fa-circle-info">

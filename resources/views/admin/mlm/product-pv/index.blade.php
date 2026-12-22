@@ -3,7 +3,7 @@
     ระบบใช้แผนคอมมิชชันเดียว จึงเอาตัวกรอง/คอลัมน์ "แผน MLM" ออก · สถิตินับทั้งตาราง ไม่ใช่เฉพาะหน้านี้
     สินค้าที่ไม่มีแถวนี้ จะใช้ PV จากข้อมูลสินค้า (products.pv_value)
 --}}
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', 'PV สินค้า')
 
@@ -17,57 +17,23 @@
 
 @section('content')
 <div class="mld">
-    <div class="mld-head">
-        <div>
-            <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · PV สินค้า</div>
-            <h1 class="mld-title">PV สินค้า 💎</h1>
-            <p class="mld-sub">PV คือคะแนนของสินค้าที่ใช้คิดคอม PV ให้ผังผู้บริโภค — สินค้าที่ไม่ได้กำหนดที่นี่จะใช้ค่า PV ในข้อมูลสินค้าแทน · คอมต่อ PV กลางตอนนี้ ฿{{ $fmt($globalRate) }}</p>
-        </div>
-        <div class="mld-actions">
-            <a href="{{ route('admin.mlm.product-pv.create') }}" class="tp-btn tp-btn-primary"><i class="fas fa-plus"></i> กำหนด PV สินค้า</a>
-        </div>
-    </div>
+    <x-royal.page-header title="PV สินค้า" icon="fa-tags" class="!mb-0" :sub="'PV คือคะแนนของสินค้าที่ใช้คิดคอม PV ให้ผังผู้บริโภค — สินค้าที่ไม่ได้กำหนดที่นี่จะใช้ค่า PV ในข้อมูลสินค้าแทน · คอมต่อ PV กลางตอนนี้ ฿'.$fmt($globalRate)">
+        <a href="{{ route('admin.mlm.product-pv.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> กำหนด PV สินค้า</a>
+    </x-royal.page-header>
 
-    @foreach(['success' => 'ok', 'error' => 'bad'] as $key => $tone)
-        @if(session($key))
-            <div class="mld-alert mld-alert--{{ $tone }}"><i class="fas {{ $tone === 'ok' ? 'fa-circle-check' : 'fa-circle-exclamation' }}"></i><div>{{ session($key) }}</div></div>
-        @endif
-    @endforeach
+    <x-royal.stats :items="collect([
+        ['สินค้าที่กำหนด PV', number_format($stats['total']), 'fa-box', 'mld-tree-pv'],
+        ['PV เฉลี่ยต่อชิ้น', $fmt($stats['avg_pv']), 'fa-gem', 'mld-tc-info'],
+        ['ใช้คอมต่อ PV กลาง', number_format($stats['global']), 'fa-globe', 'mld-tc-warn'],
+        ['ตั้งคอมต่อ PV เอง', number_format($stats['custom']), 'fa-star', 'mld-tree-mg'],
+    ])->map(fn ($r) => ['label' => $r[0], 'value' => $r[1], 'icon' => $r[2]])->all()" />
 
-    <div class="mld-kpis">
-        @foreach([
-            ['สินค้าที่กำหนด PV', number_format($stats['total']), 'fa-box', 'mld-tree-pv'],
-            ['PV เฉลี่ยต่อชิ้น', $fmt($stats['avg_pv']), 'fa-gem', 'mld-tc-info'],
-            ['ใช้คอมต่อ PV กลาง', number_format($stats['global']), 'fa-globe', 'mld-tc-warn'],
-            ['ตั้งคอมต่อ PV เอง', number_format($stats['custom']), 'fa-star', 'mld-tree-mg'],
-        ] as [$label, $val, $icon, $tone])
-            <div class="tp-card mld-kpi {{ $tone }}">
-                <div class="mld-kpi__ic"><i class="fas {{ $icon }}"></i></div>
-                <div><div class="mld-kpi__lbl">{{ $label }}</div><div class="mld-kpi__val">{{ $val }}</div></div>
-            </div>
-        @endforeach
-    </div>
-
-    <div class="tp-card mld-card">
-        <form method="GET" action="{{ route('admin.mlm.product-pv.index') }}" class="mld-form">
-            <label class="mld-field">
-                <span class="mld-label">ค้นหาสินค้า</span>
-                <input type="search" name="search" value="{{ request('search') }}" class="mld-input" placeholder="ชื่อสินค้า หรือ SKU">
-            </label>
-            <div class="mld-actions">
-                <button type="submit" class="tp-btn tp-btn-primary"><i class="fas fa-magnifying-glass"></i> ค้นหา</button>
-                @if(request()->filled('search'))
-                    <a href="{{ route('admin.mlm.product-pv.index') }}" class="tp-btn">ล้าง</a>
-                @endif
-            </div>
-        </form>
-    </div>
-
-    <div class="tp-card mld-card">
-        <div class="mld-scroll">
-            <table class="mld-table">
+    <section class="tr-card">
+        <x-royal.toolbar :action="route('admin.mlm.product-pv.index')" search="search" placeholder="ชื่อสินค้า หรือ SKU" />
+        <div class="tr-table-wrap">
+            <table class="tr-table">
                 <thead>
-                    <tr><th>สินค้า</th><th class="r">PV ต่อชิ้น</th><th>คอมต่อ PV</th><th>แสดงที่หน้าสินค้า</th><th class="r">จัดการ</th></tr>
+                    <tr><th>สินค้า</th><th class="num">PV ต่อชิ้น</th><th>คอมต่อ PV</th><th>แสดงที่หน้าสินค้า</th><th class="act">จัดการ</th></tr>
                 </thead>
                 <tbody>
                     @forelse($productPvs as $row)
@@ -77,70 +43,69 @@
                             $img = $product?->images?->first()?->image_path;
                         @endphp
                         <tr>
-                            <td>
-                                <div class="mld-person mld-person--flat">
+                            <td data-label="สินค้า">
+                                <div class="flex items-center gap-3 min-w-0">
                                     @if($img)
-                                        <img src="{{ $img }}" alt="" class="mld-av mld-av--img" loading="lazy">
+                                        <img src="{{ $img }}" alt="" class="w-10 h-10 rounded-lg object-cover shrink-0" loading="lazy">
                                     @else
-                                        <div class="mld-av mld-av--pv"><i class="fas fa-box"></i></div>
+                                        <span class="tr-page-ic shrink-0" style="width:40px;height:40px;font-size:16px;" aria-hidden="true"><i class="fas fa-box"></i></span>
                                     @endif
-                                    <div class="mld-person__txt">
+                                    <div class="min-w-0">
                                         <b>{{ $product?->name ?? 'สินค้าถูกลบแล้ว (#'.$row->product_id.')' }}</b>
-                                        <small>{{ $product?->sku ? 'SKU '.$product->sku.' · ' : '' }}ราคา ฿{{ number_format($price, 2) }}</small>
+                                        <span class="sub">{{ $product?->sku ? 'SKU '.$product->sku.' · ' : '' }}ราคา ฿{{ number_format($price, 2) }}</span>
                                     </div>
                                 </div>
                             </td>
-                            <td class="r">
+                            <td data-label="PV ต่อชิ้น" class="num">
                                 <b>{{ $fmt($row->pv_value) }} PV</b>
-                                <small>{{ $price > 0 ? $fmt(((float) $row->pv_value / $price) * 100, 1).'% ของราคา' : '—' }}</small>
+                                <span class="sub">{{ $price > 0 ? $fmt(((float) $row->pv_value / $price) * 100, 1).'% ของราคา' : '—' }}</span>
                             </td>
-                            <td>
+                            <td data-label="คอมต่อ PV">
                                 @if($row->use_global_rate)
-                                    <span class="mld-tag mld-tag--off"><i class="fas fa-globe"></i> อัตรากลาง</span>
-                                    <small>฿{{ $fmt($globalRate) }} / PV</small>
+                                    <x-royal.status tone="neutral" icon="fa-globe" label="อัตรากลาง" />
+                                    <span class="sub">฿{{ $fmt($globalRate) }} / PV</span>
                                 @else
-                                    <span class="mld-tag mld-tag--mg"><i class="fas fa-star"></i> ตั้งเอง</span>
-                                    <small>฿{{ $fmt($row->custom_commission_per_pv) }} / PV</small>
+                                    <x-royal.status tone="warning" icon="fa-star" label="ตั้งเอง" />
+                                    <span class="sub">฿{{ $fmt($row->custom_commission_per_pv) }} / PV</span>
                                 @endif
                             </td>
-                            <td>
-                                <span class="mld-tag {{ $row->show_pv_on_product_page ? 'mld-tag--ok' : 'mld-tag--off' }}">{{ $row->show_pv_on_product_page ? 'แสดง PV' : 'ไม่แสดง PV' }}</span>
+                            <td data-label="แสดงที่หน้าสินค้า">
+                                <span class="tr-pill {{ $row->show_pv_on_product_page ? 'is-success' : 'is-neutral' }}">{{ $row->show_pv_on_product_page ? 'แสดง PV' : 'ไม่แสดง PV' }}</span>
                                 @if($row->show_commission_preview)
-                                    <span class="mld-tag mld-tag--pv">แสดงค่าคอม</span>
+                                    <span class="tr-pill is-info">แสดงค่าคอม</span>
                                 @endif
                             </td>
-                            <td class="r">
-                                <div class="mld-actions mld-actions--end">
-                                    <a href="{{ route('admin.mlm.product-pv.edit', $row) }}" class="tp-btn tp-btn-sm" title="แก้ไข"><i class="fas fa-pen"></i> แก้ไข</a>
+                            <td class="act">
+                                <div class="flex justify-end gap-2">
+                                    <a href="{{ route('admin.mlm.product-pv.edit', $row) }}" class="tr-btn tr-btn-sm" title="แก้ไข"><i class="fas fa-pen"></i> แก้ไข</a>
                                     <form method="POST" action="{{ route('admin.mlm.product-pv.destroy', $row) }}"
                                           x-data="{ busy: false }"
-                                          @submit="if (busy || !confirm(@js('ลบการกำหนด PV ของ '.($product?->name ?? 'สินค้านี้').' ? สินค้าจะกลับไปใช้ PV ในข้อมูลสินค้า'))) { $event.preventDefault(); return; } busy = true">
+                                          data-confirm="{{ 'ลบการกำหนด PV ของ '.($product?->name ?? 'สินค้านี้').' ? สินค้าจะกลับไปใช้ PV ในข้อมูลสินค้า' }}" data-confirm-tone="danger" data-confirm-ok="ลบ">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="tp-btn tp-btn-sm" :disabled="busy" title="ลบ"><i class="fas fa-trash"></i> ลบ</button>
+                                        <button type="submit" class="tr-btn tr-btn-sm" :disabled="busy" title="ลบ"><i class="fas fa-trash"></i> ลบ</button>
                                     </form>
                                 </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5">
-                                <p class="mld-empty">
-                                    @if(request()->filled('search'))
-                                        ไม่พบสินค้าที่ตรงกับ “{{ request('search') }}”
-                                    @else
-                                        ยังไม่มีการกำหนด PV สินค้า — <a class="mld-link" href="{{ route('admin.mlm.product-pv.create') }}">กำหนดชิ้นแรก</a>
-                                    @endif
-                                </p>
+                            <td colspan="5" class="full">
+                                @if(request()->filled('search'))
+                                    <x-royal.empty icon="fa-box" :title="'ไม่พบสินค้าที่ตรงกับ “'.request('search').'”'" />
+                                @else
+                                    <x-royal.empty icon="fa-box" title="ยังไม่มีการกำหนด PV สินค้า">
+                                        <a class="tr-btn tr-btn-primary" href="{{ route('admin.mlm.product-pv.create') }}"><i class="fas fa-plus" aria-hidden="true"></i> กำหนดชิ้นแรก</a>
+                                    </x-royal.empty>
+                                @endif
                             </td>
                         </tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
-        @if($productPvs->hasPages())
-            <div class="mld-gap-t">{{ $productPvs->links('components.royal.pagination') }}</div>
-        @endif
-    </div>
+    </section>
+
+    {{ $productPvs->links('components.royal.pagination') }}
 </div>
 @endsection

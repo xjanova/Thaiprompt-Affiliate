@@ -1,4 +1,4 @@
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', ($lesson ? ($question->exists ? 'แก้ไขข้อแบบฝึกหัด' : 'เพิ่มข้อแบบฝึกหัด') : ($question->exists ? 'แก้ไขข้อสอบ' : 'เพิ่มข้อสอบ')))
 
@@ -33,17 +33,11 @@
     $courseKind = $course->isRoleTraining() ? 'คอร์ส'.$course->roleLabel() : 'หลักสูตรทั่วไป';
 @endphp
 <div class="ac-scope" style="">
-    <div class="ac-row ac-between">
-        <div style="flex:1; min-width:240px;">
-            <div class="ac-eyebrow">หลังบ้าน · ห้องเรียน · {{ $courseKind }} · {{ $lesson ? 'แบบฝึกหัด "'.$lesson->title.'"' : 'คลังข้อสอบท้ายคอร์ส' }}</div>
-            <h1 class="ac-h1">{{ $question->exists ? 'แก้ไข'.$noun.' #'.$question->id : 'เพิ่ม'.$noun }}</h1>
-        </div>
-        <a href="{{ route('admin.classroom.questions.index', $listParams) }}" class="tp-btn tp-btn-sm"><i class="fas fa-arrow-left"></i> {{ $lesson ? 'ข้อแบบฝึกหัด' : 'คลังข้อสอบ' }}</a>
-    </div>
+    <x-royal.page-header icon="fa-graduation-cap" :back="route('admin.classroom.questions.index', $listParams)" class="!mb-0" title="">
+        <x-slot:title>{{ $question->exists ? 'แก้ไข'.$noun.' #'.$question->id : 'เพิ่ม'.$noun }}</x-slot:title>
+        <x-slot:sub>{{ $courseKind }} · {{ $course->title }} · {{ $lesson ? 'แบบฝึกหัด "'.$lesson->title.'"' : 'คลังข้อสอบท้ายคอร์ส' }}</x-slot:sub>
+    </x-royal.page-header>
 
-    @if(session('success'))
-        <div class="tp-card ac-flash">{{ session('success') }}</div>
-    @endif
 
     <form method="POST" action="{{ $action }}" class="tp-card" style="display:flex; flex-direction:column; gap:14px;"
           x-data="{ type: {{ \Illuminate\Support\Js::from($currentType) }} }">

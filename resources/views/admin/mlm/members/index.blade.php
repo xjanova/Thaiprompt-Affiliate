@@ -1,4 +1,4 @@
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', 'จัดการสมาชิก')
 
@@ -38,182 +38,136 @@
         ];
     })->values();
 
+    // สถานะ → [ข้อความ, โทนสีของป้าย]
     $statusMeta = [
-        'active'    => ['label' => 'ใช้งาน',   'color' => '#5aa07e'],
-        'inactive'  => ['label' => 'ไม่ใช้งาน', 'color' => '#9a8f7c'],
-        'suspended' => ['label' => 'ระงับ',     'color' => '#d9534f'],
+        'active'    => ['ใช้งาน', 'success'],
+        'inactive'  => ['ไม่ใช้งาน', 'neutral'],
+        'suspended' => ['ระงับ', 'danger'],
     ];
 @endphp
 
 @section('content')
-<div style="display:flex; flex-direction:column; gap:18px;"
-     x-data="tpMembers(@js($memberData))">
+<div class="space-y-4 md:space-y-5" x-data="tpMembers(@js($memberData))">
 
-    {{-- หัวข้อ --}}
-    <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
-        <div>
-            <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · ระบบสายงาน · สมาชิก</div>
-            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">จัดการสมาชิก</h1>
-        </div>
-        <a href="{{ route('admin.mlm.members.create') }}" class="tp-btn tp-btn-primary">
-            <i class="fas fa-user-plus"></i> เพิ่มสมาชิก
-        </a>
-    </div>
+    <x-royal.page-header title="จัดการสมาชิก" icon="fa-users" sub="สมาชิกในสายงาน — เลือกชื่อเพื่อดูข้อมูลย่อ">
+        <a href="{{ route('admin.mlm.members.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่มสมาชิก</a>
+    </x-royal.page-header>
 
-    {{-- KPI --}}
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:16px;">
-        @php
-            $cards = [
-                ['สมาชิกทั้งหมด', 'Total Members', number_format($stTotal), 'fa-users'],
-                ['ใช้งาน', 'Active', number_format($stActive), 'fa-circle-check'],
-                ['PV (หน้านี้)', 'Page PV', number_format($stPv, 0), 'fa-gem'],
-                ['รายได้ (หน้านี้)', 'Page Earnings', '฿' . number_format($stEarnings, 0), 'fa-coins'],
-            ];
-        @endphp
-        @foreach($cards as [$label, $en, $val, $icon])
-            <div class="tp-card" style="padding:18px; display:flex; align-items:center; gap:14px;">
-                <span class="tp-tile" style="width:46px; height:46px; border-radius:14px; font-size:18px;"><i class="fas {{ $icon }}"></i></span>
-                <div style="min-width:0;">
-                    <div style="font-size:12px; color:var(--ink2); font-weight:600;">{{ $label }}</div>
-                    <div class="tp-num" style="font-size:24px; font-weight:800; line-height:1.1;">{{ $val }}</div>
-                    <div style="font-size:10px; color:var(--ink2); opacity:.8;">{{ $en }}</div>
-                </div>
-            </div>
-        @endforeach
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'สมาชิกทั้งหมด', 'value' => number_format($stTotal), 'icon' => 'fa-users', 'unit' => 'คน'],
+        ['label' => 'ใช้งาน', 'value' => number_format($stActive), 'icon' => 'fa-circle-check', 'tone' => 'success', 'unit' => 'คน'],
+        ['label' => 'PV (หน้านี้)', 'value' => number_format($stPv, 0), 'icon' => 'fa-gem'],
+        ['label' => 'รายได้ (หน้านี้)', 'value' => '฿'.number_format($stEarnings, 0), 'icon' => 'fa-coins'],
+    ]" />
 
-    {{-- master-detail --}}
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(330px,1fr)); gap:16px; align-items:start;">
-
+    <div class="grid xl:grid-cols-3 gap-4 md:gap-5 items-start">
         {{-- ซ้าย: ค้นหา + กรอง + รายชื่อ --}}
-        <div class="tp-card" style="padding:16px; display:flex; flex-direction:column; gap:14px;">
-            {{-- ค้นหา + แผน (GET form, ตัด field ว่างก่อนส่ง) --}}
-            <form method="GET" action="{{ route('admin.mlm.members.index') }}"
-                  onsubmit="for (const el of this.elements) { if (el.name && !el.value) el.disabled = true; }">
-                <input type="hidden" name="status" value="{{ $curStatus }}">
-                <div class="tp-well" style="display:flex; align-items:center; gap:10px; padding:11px 15px;">
-                    <i class="fas fa-magnifying-glass" style="color:var(--ink2); font-size:13px;"></i>
-                    <input type="text" name="search" value="{{ request('search') }}" placeholder="ค้นหาชื่อ · อีเมล · รหัสสมาชิก…" class="tp-input" style="box-shadow:none; background:transparent; padding:0;">
-                </div>
-                <div style="display:flex; gap:8px; margin-top:10px;">
-                    <select name="member_type" class="tp-well tp-input" style="flex:1; padding:9px 12px; font-size:12.5px;" aria-label="ประเภทสมาชิก">
-                        <option value="">ทุกประเภท</option>
-                        <option value="consumer" @selected(request('member_type') === 'consumer')>ผู้บริโภค (ผังผู้บริโภคเท่านั้น)</option>
-                        <option value="business" @selected(request('member_type') === 'business')>นักธุรกิจ (อยู่ในผังผู้บริหาร)</option>
-                    </select>
-                    <button type="submit" class="tp-btn tp-btn-primary tp-btn-sm" style="flex:none;">กรอง</button>
-                </div>
-            </form>
+        <section class="tr-card min-w-0">
+            <div class="p-4 space-y-3 border-b border-tr-border">
+                {{-- GET form — ตัดช่องว่างก่อนส่ง --}}
+                <form method="GET" action="{{ route('admin.mlm.members.index') }}" class="space-y-2"
+                      onsubmit="for (const el of this.elements) { if (el.name && !el.value) el.disabled = true; }">
+                    <input type="hidden" name="status" value="{{ $curStatus }}">
+                    <input type="search" name="search" value="{{ request('search') }}" placeholder="ค้นหาชื่อ · อีเมล · รหัสสมาชิก" aria-label="ค้นหาสมาชิก" class="tr-input">
+                    <div class="flex gap-2">
+                        <select name="member_type" class="tr-select flex-1 min-w-0" aria-label="ประเภทสมาชิก">
+                            <option value="">ทุกประเภท</option>
+                            <option value="consumer" @selected(request('member_type') === 'consumer')>ผู้บริโภค (ผังผู้บริโภคเท่านั้น)</option>
+                            <option value="business" @selected(request('member_type') === 'business')>นักธุรกิจ (อยู่ในผังผู้บริหาร)</option>
+                        </select>
+                        <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</button>
+                    </div>
+                </form>
 
-            {{-- ชิปสถานะ (ลิงก์, คงค่าค้นหา/แผนเดิมไว้) --}}
-            <div style="display:flex; flex-wrap:wrap; gap:7px;">
-                @php
-                    $chips = ['' => 'ทั้งหมด', 'active' => 'ใช้งาน', 'suspended' => 'ระงับ', 'inactive' => 'ไม่ใช้งาน'];
-                @endphp
-                @foreach($chips as $val => $label)
-                    @php $on = $curStatus === $val; @endphp
-                    <a href="{{ request()->fullUrlWithQuery(['status' => $val === '' ? null : $val, 'page' => null]) }}"
-                       class="tp-btn tp-btn-sm" style="{{ $on ? 'box-shadow:var(--inset); color:var(--deep1);' : '' }}">{{ $label }}</a>
-                @endforeach
+                {{-- สถานะ (ลิงก์ คงคำค้น/ประเภทเดิมไว้) --}}
+                <div class="flex flex-wrap gap-2">
+                    @foreach(['' => ['ทั้งหมด', 'fa-users'], 'active' => ['ใช้งาน', 'fa-circle-check'], 'suspended' => ['ระงับ', 'fa-ban'], 'inactive' => ['ไม่ใช้งาน', 'fa-circle-minus']] as $val => [$label, $chipIcon])
+                        <a href="{{ request()->fullUrlWithQuery(['status' => $val === '' ? null : $val, 'page' => null]) }}"
+                           class="tr-btn tr-btn-sm {{ $curStatus === $val ? 'tr-btn-primary' : '' }}" @if($curStatus === $val) aria-current="true" @endif>
+                            <i class="fas {{ $chipIcon }}" aria-hidden="true"></i> {{ $label }}</a>
+                    @endforeach
+                </div>
             </div>
 
-            {{-- รายชื่อ --}}
-            <div style="display:flex; flex-direction:column; gap:7px; max-height:560px; overflow-y:auto; padding-right:2px;">
+            <div class="max-h-[560px] overflow-y-auto">
                 @forelse($memberData as $i => $m)
                     <button type="button" @click="select({{ $i }})"
-                            class="tp-card" :style="sel.id === {{ $m['id'] }} ? 'box-shadow:var(--inset);' : 'box-shadow:var(--raise);'"
-                            style="cursor:pointer; text-align:left; display:flex; align-items:center; gap:11px; padding:10px 12px; border-radius:15px;">
-                        <span class="tp-tile" style="width:38px; height:38px; border-radius:11px; font-size:15px;">{{ $m['initial'] }}</span>
-                        <div style="flex:1; min-width:0;">
-                            <div style="font-size:13px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ $m['name'] }}</div>
-                            <div class="tp-num" style="font-size:11px; color:var(--ink2);">{{ $m['code'] }}</div>
-                        </div>
-                        <div style="text-align:right; flex:none;">
-                            <span class="tp-pill {{ $m['business'] ? 'tp-pill-gold' : 'tp-pill-soft' }}" style="font-size:9.5px;">@if($m['business'])<i class="fas fa-crown"></i> @endif{{ $m['type'] }}</span>
-                            <div style="display:flex; align-items:center; gap:5px; justify-content:flex-end; margin-top:5px;">
-                                <span style="width:7px; height:7px; border-radius:50%; background:{{ $statusMeta[$m['status']]['color'] ?? '#9a8f7c' }};"></span>
-                                <span style="font-size:10px; color:var(--ink2);">{{ $statusMeta[$m['status']]['label'] ?? $m['status'] }}</span>
-                            </div>
-                        </div>
+                            class="w-full flex items-center gap-3 px-4 py-3 text-left border-b border-tr-line hover:bg-tr-raised"
+                            :class="sel.id === {{ $m['id'] }} ? 'bg-tr-sunken' : ''" :aria-pressed="sel.id === {{ $m['id'] }}">
+                        <span class="flex-none w-10 h-10 grid place-items-center rounded-full border border-tr-border bg-tr-raised text-tr-gold-ink font-semibold" aria-hidden="true">{{ $m['initial'] }}</span>
+                        <span class="flex-1 min-w-0">
+                            <span class="block font-semibold truncate">{{ $m['name'] }}</span>
+                            <span class="block text-xs text-tr-muted tr-num">{{ $m['code'] }} · <i class="fas {{ $m['business'] ? 'fa-crown' : 'fa-leaf' }}" aria-hidden="true"></i> {{ $m['type'] }}</span>
+                        </span>
+                        <x-royal.status :value="$m['status']" :tone="$statusMeta[$m['status']][1] ?? 'neutral'" :label="$statusMeta[$m['status']][0] ?? $m['status']" />
                     </button>
                 @empty
-                    <div style="text-align:center; color:var(--ink2); padding:40px 0; font-size:13px;">
-                        <i class="fas fa-inbox" style="font-size:32px; display:block; margin-bottom:8px; opacity:.5;"></i>
-                        ไม่พบข้อมูลสมาชิก
-                    </div>
+                    <x-royal.empty title="ไม่พบข้อมูลสมาชิก" icon="fa-users" />
                 @endforelse
             </div>
 
-            {{-- pagination --}}
             @if($members->hasPages())
-                <div class="tp-num" style="display:flex; justify-content:center;">{{ $members->withQueryString()->links('components.royal.pagination') }}</div>
+                <div class="p-4 border-t border-tr-border">{{ $members->withQueryString()->links('components.royal.pagination') }}</div>
             @endif
-        </div>
+        </section>
 
         {{-- ขวา: รายละเอียด --}}
-        <div class="tp-card" style="padding:22px;" x-show="sel" x-cloak>
-            <div style="display:flex; align-items:center; gap:14px;">
-                <span class="tp-tile" style="width:64px; height:64px; border-radius:18px; font-size:26px;" x-text="sel.initial"></span>
-                <div style="flex:1; min-width:0;">
-                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                        <span style="font-size:19px; font-weight:800;" x-text="sel.name"></span>
-                        <span class="tp-pill" :class="sel.business ? 'tp-pill-gold' : 'tp-pill-soft'" x-text="sel.type"></span>
+        <section class="tr-card tr-card-body xl:col-span-2 xl:sticky xl:top-4 min-w-0" x-ref="detail" x-show="sel" x-cloak>
+            <div class="flex items-center gap-4">
+                <span class="flex-none w-16 h-16 grid place-items-center rounded-full border border-tr-border bg-tr-raised text-tr-gold-ink text-2xl font-bold" x-text="sel?.initial" aria-hidden="true"></span>
+                <div class="flex-1 min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2 class="m-0 text-xl font-semibold break-words" x-text="sel?.name"></h2>
+                        <span class="tr-pill"><i class="fas" :class="sel?.business ? 'fa-crown' : 'fa-leaf'" aria-hidden="true"></i><span x-text="sel?.type"></span></span>
                     </div>
-                    <div class="tp-num" style="font-size:12px; color:var(--ink2); margin-top:3px;">
-                        <span x-text="sel.code"></span> · เข้าร่วม <span x-text="sel.joined"></span>
-                    </div>
+                    <div class="text-tr-muted text-sm tr-num"><span x-text="sel?.code"></span> · เข้าร่วม <span x-text="sel?.joined"></span></div>
                 </div>
             </div>
 
-            <div style="display:flex; gap:9px; margin-top:16px; flex-wrap:wrap;">
-                <a :href="sel.showUrl" class="tp-btn tp-btn-primary tp-btn-sm"><i class="fas fa-id-card"></i> จัดการ</a>
-                <a :href="sel.treeUrl" class="tp-btn tp-btn-sm"><i class="fas fa-sitemap"></i> ผังสายงาน</a>
-                <button type="button" @click="toggleStatus()" class="tp-btn tp-btn-sm"
-                        :style="sel.status === 'active' ? 'color:var(--tr-danger);' : 'color:var(--tr-success);'">
-                    <i class="fas" :class="sel.status === 'active' ? 'fa-ban' : 'fa-circle-check'"></i>
-                    <span x-text="sel.status === 'active' ? 'ระงับ' : 'เปิดใช้งาน'"></span>
+            <div class="flex flex-wrap gap-2 mt-4">
+                <a :href="sel?.showUrl" class="tr-btn tr-btn-primary"><i class="fas fa-user" aria-hidden="true"></i> จัดการ</a>
+                <a :href="sel?.treeUrl" class="tr-btn"><i class="fas fa-sitemap" aria-hidden="true"></i> ผังสายงาน</a>
+                <button type="button" @click="toggleStatus()" class="tr-btn" :class="sel?.status === 'active' ? 'tr-btn-danger-outline' : ''">
+                    <i class="fas" :class="sel?.status === 'active' ? 'fa-ban' : 'fa-circle-check'" aria-hidden="true"></i>
+                    <span x-text="sel?.status === 'active' ? 'ระงับ' : 'เปิดใช้งาน'"></span>
                 </button>
             </div>
 
-            {{-- mini stats --}}
-            <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:18px;">
-                <div class="tp-well" style="padding:12px; border-radius:14px; text-align:center;">
-                    <div class="tp-num" style="font-size:17px; font-weight:800; color:var(--deep1);" x-text="sel.pv"></div>
-                    <div style="font-size:10.5px; color:var(--ink2); margin-top:2px;">PV สะสม</div>
+            <dl class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-5">
+                <div class="rounded-[10px] bg-tr-sunken p-3 text-center">
+                    <dt class="text-xs text-tr-muted"><i class="fas fa-gem" aria-hidden="true"></i> PV สะสม</dt>
+                    <dd class="m-0 text-lg font-bold tr-num" x-text="sel?.pv"></dd>
                 </div>
-                <div class="tp-well" style="padding:12px; border-radius:14px; text-align:center;">
-                    <div class="tp-num" style="font-size:17px; font-weight:800; color:var(--deep1);">฿<span x-text="sel.earnings"></span></div>
-                    <div style="font-size:10.5px; color:var(--ink2); margin-top:2px;">รายได้</div>
+                <div class="rounded-[10px] bg-tr-sunken p-3 text-center">
+                    <dt class="text-xs text-tr-muted"><i class="fas fa-coins" aria-hidden="true"></i> รายได้</dt>
+                    <dd class="m-0 text-lg font-bold tr-num">฿<span x-text="sel?.earnings"></span></dd>
                 </div>
-                <div class="tp-well" style="padding:12px; border-radius:14px; text-align:center;">
-                    <div class="tp-num" style="font-size:17px; font-weight:800; color:var(--deep1);" x-text="sel.refs"></div>
-                    <div style="font-size:10.5px; color:var(--ink2); margin-top:2px;">ผู้แนะนำตรง</div>
+                <div class="rounded-[10px] bg-tr-sunken p-3 text-center">
+                    <dt class="text-xs text-tr-muted"><i class="fas fa-users" aria-hidden="true"></i> ผู้แนะนำตรง</dt>
+                    <dd class="m-0 text-lg font-bold tr-num" x-text="sel?.refs"></dd>
                 </div>
-            </div>
+            </dl>
 
-            {{-- ข้อมูลติดต่อ --}}
-            <div class="tp-divider" style="margin:18px 0;"></div>
-            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:14px;">
+            <dl class="grid sm:grid-cols-2 gap-x-6 gap-y-4 mt-5 pt-5 border-t border-tr-line">
                 <div>
-                    <div style="font-size:10.5px; color:var(--ink2); font-weight:600;"><i class="fas fa-phone" style="margin-right:5px;"></i>โทรศัพท์</div>
-                    <div class="tp-num" style="font-size:13.5px; font-weight:600; margin-top:3px;" x-text="sel.phone"></div>
+                    <dt class="text-xs text-tr-muted"><i class="fas fa-phone" aria-hidden="true"></i> โทรศัพท์</dt>
+                    <dd class="m-0 font-semibold tr-num" x-text="sel?.phone"></dd>
+                </div>
+                <div class="min-w-0">
+                    <dt class="text-xs text-tr-muted"><i class="fas fa-envelope" aria-hidden="true"></i> อีเมล</dt>
+                    <dd class="m-0 font-semibold break-all" x-text="sel?.email"></dd>
                 </div>
                 <div>
-                    <div style="font-size:10.5px; color:var(--ink2); font-weight:600;"><i class="fas fa-envelope" style="margin-right:5px;"></i>อีเมล</div>
-                    <div style="font-size:13px; font-weight:600; margin-top:3px; overflow:hidden; text-overflow:ellipsis;" x-text="sel.email"></div>
+                    <dt class="text-xs text-tr-muted"><i class="fas fa-location-dot" aria-hidden="true"></i> จังหวัด</dt>
+                    <dd class="m-0 font-semibold" x-text="sel?.province"></dd>
                 </div>
                 <div>
-                    <div style="font-size:10.5px; color:var(--ink2); font-weight:600;"><i class="fas fa-location-dot" style="margin-right:5px;"></i>จังหวัด</div>
-                    <div style="font-size:13.5px; font-weight:600; margin-top:3px;" x-text="sel.province"></div>
+                    <dt class="text-xs text-tr-muted"><i class="fas fa-circle-info" aria-hidden="true"></i> สถานะ</dt>
+                    <dd class="m-0 font-semibold" :class="sel?.status === 'active' ? 'text-tr-success' : sel?.status === 'suspended' ? 'text-tr-danger' : 'text-tr-muted'"
+                        x-text="sel?.status === 'active' ? 'ใช้งาน' : sel?.status === 'suspended' ? 'ระงับ' : 'ไม่ใช้งาน'"></dd>
                 </div>
-                <div>
-                    <div style="font-size:10.5px; color:var(--ink2); font-weight:600;"><i class="fas fa-circle-info" style="margin-right:5px;"></i>สถานะ</div>
-                    <div style="font-size:13.5px; font-weight:700; margin-top:3px;"
-                         :style="'color:' + (sel.status === 'active' ? '#5aa07e' : sel.status === 'suspended' ? '#d9534f' : '#9a8f7c')"
-                         x-text="sel.status === 'active' ? 'ใช้งาน' : sel.status === 'suspended' ? 'ระงับ' : 'ไม่ใช้งาน'"></div>
-                </div>
-            </div>
-        </div>
+            </dl>
+        </section>
     </div>
 </div>
 
@@ -223,10 +177,15 @@
         return {
             members: list,
             sel: list.length ? list[0] : null,
-            select(i) { this.sel = this.members[i]; },
+            select(i) {
+                this.sel = this.members[i];
+                // จอแคบ: แผงรายละเอียดอยู่ใต้รายชื่อ → เลื่อนไปให้เห็น
+                if (window.innerWidth < 1280) this.$nextTick(() => this.$refs.detail.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+            },
             toggleStatus() {
                 if (!this.sel) return;
                 const next = this.sel.status === 'active' ? 'suspended' : 'active';
+                if (next === 'suspended' && !confirm('ระงับสมาชิก ' + this.sel.name + ' (' + this.sel.code + ') ?')) return;
                 fetch(this.sel.statusUrl, {
                     method: 'POST',
                     headers: {
@@ -239,7 +198,7 @@
                 .then(r => r.json())
                 .then(d => {
                     if (d && d.success) {
-                        this.$dispatch('notify', { type: 'success', message: 'อัปเดตสถานะเป็น ' + next + ' แล้ว' });
+                        this.$dispatch('notify', { type: 'success', message: next === 'active' ? 'เปิดใช้งานสมาชิกแล้ว' : 'ระงับสมาชิกแล้ว' });
                         setTimeout(() => window.location.reload(), 700);
                     } else {
                         this.$dispatch('notify', { type: 'error', message: 'อัปเดตสถานะไม่สำเร็จ' });

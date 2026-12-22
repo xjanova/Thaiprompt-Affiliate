@@ -30,12 +30,12 @@
 
     // สัดส่วนแบ่ง GP (สีเดียวกับหน้าผังผู้บริหารของสมาชิก)
     $split = [
-        ['platform', 'แพลตฟอร์ม', (float) $config['platform_percent'], '#3b6ea5', 'fa-building-columns', 'แพลตฟอร์มเก็บ'],
-        ['ceo', 'CEO', (float) $config['ceo_percent'], '#14b8a6', 'fa-star',
+        ['platform', 'แพลตฟอร์ม', (float) $config['platform_percent'], '#1761A0', 'fa-building-columns', 'แพลตฟอร์มเก็บ'],
+        ['ceo', 'CEO', (float) $config['ceo_percent'], '#0F766E', 'fa-star',
             $ceo ? (($ceo['name'] ?? 'ไอดี #'.$ceo['id']).(! $ceo['usable'] ? ' ('.$ceo['problem'].' → กระเป๋ากลาง)' : '')) : 'ยังไม่ได้ตั้ง → กระเป๋ากลาง'],
-        ['keyman', 'คีย์แมน (โบนัสผู้บริหาร)', (float) $config['keymen_percent'], '#8a6cff', 'fa-user-tie',
+        ['keyman', 'คีย์แมน (โบนัสผู้บริหาร)', (float) $config['keymen_percent'], '#6B4AA8', 'fa-user-tie',
             count($keymen) ? count($keymen).' คน · คนละ '.$pct($appointees['keymen_each_percent']) : 'ยังไม่ได้ตั้ง → กระเป๋ากลาง'],
-        ['management', 'ค่าบริหารสายงาน', (float) $config['management_percent'], '#d4a64a', 'fa-crown',
+        ['management', 'ค่าบริหารสายงาน', (float) $config['management_percent'], '#8A6212', 'fa-crown',
             $tiers['business'] > 0 ? 'นักธุรกิจ '.$num($tiers['business']).' คน · '.$maxLevels.' ชั้น' : 'ยังไม่มีนักธุรกิจ → กระเป๋ากลาง'],
     ];
 
@@ -54,23 +54,12 @@
 <div class="mld">
 
     {{-- ================= หัวหน้า ================= --}}
-    <header class="mld-head">
-        <div>
-            <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · แดชบอร์ด</div>
-            <h1 class="mld-title">แดชบอร์ดสายงาน 💎</h1>
-            <p class="mld-sub">
-                สองผังแยกกันชัดเจน — <b>ผังผู้บริโภค (PV)</b> สมาชิกทุกคน รับคอมจากคะแนน PV {{ count($c['rates']) ?: 5 }} ชั้น ·
-                <b>ผังผู้บริหาร (GP)</b> เฉพาะนักธุรกิจ รับค่าบริหารสายงานจากค่า GP {{ $maxLevels }} ชั้น ·
-                <b>CEO และคีย์แมน</b> เป็นตำแหน่งที่แอดมินแต่งตั้ง ไม่อยู่ในผังไหน
-            </p>
-        </div>
-        <div class="mld-actions">
-            <a href="{{ route('admin.pricing.gp-split') }}" class="tp-btn tp-btn-primary"><i class="fas fa-user-tie"></i> ตั้ง CEO · คีย์แมน · แบ่ง GP</a>
-            <a href="{{ route('admin.mlm.settings.index') }}" class="tp-btn"><i class="fas fa-gear"></i> ตั้งค่าคอม PV</a>
-            <a href="{{ route('admin.mlm.reports.export-members') }}" class="tp-btn"><i class="fas fa-file-csv"></i> Export สมาชิก</a>
-            <a href="{{ route('admin.mlm.reports.export-commissions') }}" class="tp-btn"><i class="fas fa-file-csv"></i> Export คอม PV</a>
-        </div>
-    </header>
+    <x-royal.page-header title="แดชบอร์ดสายงาน" icon="fa-chart-pie" class="!mb-0" :sub="'สองผังแยกกันชัดเจน — ผังผู้บริโภค (PV) สมาชิกทุกคน รับคอมจากคะแนน PV '.(count($c['rates']) ?: 5).' ชั้น · ผังผู้บริหาร (GP) เฉพาะนักธุรกิจ รับค่าบริหารสายงานจากค่า GP '.$maxLevels.' ชั้น · CEO และคีย์แมน เป็นตำแหน่งที่แอดมินแต่งตั้ง ไม่อยู่ในผังไหน'">
+        <a href="{{ route('admin.pricing.gp-split') }}" class="tr-btn tr-btn-primary"><i class="fas fa-user-tie" aria-hidden="true"></i> ตั้ง CEO · คีย์แมน · แบ่ง GP</a>
+        <a href="{{ route('admin.mlm.settings.index') }}" class="tr-btn"><i class="fas fa-gear" aria-hidden="true"></i> ตั้งค่าคอม PV</a>
+        <a href="{{ route('admin.mlm.reports.export-members') }}" class="tr-btn"><i class="fas fa-file-csv" aria-hidden="true"></i> Export สมาชิก</a>
+        <a href="{{ route('admin.mlm.reports.export-commissions') }}" class="tr-btn"><i class="fas fa-file-csv" aria-hidden="true"></i> Export คอม PV</a>
+    </x-royal.page-header>
 
     {{-- ================= ความพร้อมของระบบแบ่งเงิน ================= --}}
     <section class="tp-card" aria-labelledby="mld-check-h">
@@ -205,7 +194,7 @@
             <div class="mld-people">
                 <p class="mld-sublbl">CEO</p>
                 @if($ceo)
-                    <div class="mld-person {{ ! $ceo['usable'] ? 'is-bad' : '' }}" style="--ac:#14b8a6">
+                    <div class="mld-person {{ ! $ceo['usable'] ? 'is-bad' : '' }}" style="--ac:#0F766E">
                         <span class="mld-av">{{ $initial($ceo['name']) }}</span>
                         <div class="mld-person__txt">
                             <b>{{ $ceo['name'] ?? 'ไม่พบผู้ใช้' }}</b>
@@ -219,7 +208,7 @@
 
                 <p class="mld-sublbl">คีย์แมน ({{ count($keymen) }} คน)</p>
                 @forelse($keymen as $k)
-                    <div class="mld-person {{ ! $k['usable'] ? 'is-bad' : '' }}" style="--ac:#8a6cff">
+                    <div class="mld-person {{ ! $k['usable'] ? 'is-bad' : '' }}" style="--ac:#6B4AA8">
                         <span class="mld-av">{{ $initial($k['name']) }}</span>
                         <div class="mld-person__txt">
                             <b>{{ $k['name'] ?? 'ไม่พบผู้ใช้' }}</b>

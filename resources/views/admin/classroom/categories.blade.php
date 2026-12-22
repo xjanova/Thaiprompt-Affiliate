@@ -1,4 +1,4 @@
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', 'หมวดหลักสูตร')
 
@@ -16,18 +16,10 @@
     $newErrors = $errors->getBag('category');
 @endphp
 <div class="ac-scope" style="">
-    <div class="ac-row ac-between">
-        <div style="flex:1; min-width:240px;">
-            <div class="ac-eyebrow">หลังบ้าน · ห้องเรียน</div>
-            <h1 class="ac-h1">🗂️ หมวดหลักสูตร</h1>
-            <p class="tp-muted" style="margin:6px 0 0; font-size:.85rem;">ใช้จัดกลุ่มหลักสูตรในหน้าห้องเรียน · slug เว้นว่างได้ ระบบสร้างให้เอง</p>
-        </div>
-        <a href="{{ route('admin.classroom.index') }}" class="tp-btn tp-btn-sm"><i class="fas fa-arrow-left"></i> ทุกคอร์ส</a>
-    </div>
+    <x-royal.page-header icon="fa-folder-tree" :back="route('admin.classroom.index')" class="!mb-0" title="หมวดหลักสูตร">
+        <x-slot:sub>ใช้จัดกลุ่มหลักสูตรในหน้าห้องเรียน · slug เว้นว่างได้ ระบบสร้างให้เอง</x-slot:sub>
+    </x-royal.page-header>
 
-    @if(session('success'))
-        <div class="tp-card ac-flash">{{ session('success') }}</div>
-    @endif
 
     <div class="tp-card" style="display:flex; flex-direction:column; gap:12px;">
         <h2 class="ac-h2"><i class="fas fa-folder-tree" style="color:var(--deep1);"></i> หมวดทั้งหมด ({{ $categories->count() }})</h2>
@@ -41,7 +33,7 @@
             <div x-data="{ edit: {{ $editing ? 'true' : 'false' }} }" class="tp-inset-sm" style="padding:10px 12px; border-radius:16px; display:flex; flex-direction:column; gap:10px; @if(! $cat->is_active) opacity:.65; @endif">
                 <div class="ac-row ac-between">
                     <div class="ac-row" style="gap:10px; flex:1; min-width:200px;">
-                        <span class="tp-tile" style="width:40px; height:40px; border-radius:12px; font-size:1.2rem;">{{ $cat->icon ?: '📁' }}</span>
+                        <span class="tp-tile" style="width:40px; height:40px; border-radius:12px; font-size:1.2rem;">@if($cat->icon){{ $cat->icon }}@else<i class="fas fa-folder" aria-hidden="true"></i>@endif</span>
                         <div style="min-width:0;">
                             <div style="font-weight:700; color:var(--ink);">{{ $cat->name }}</div>
                             <div class="tp-muted" style="font-size:.75rem;"><code>{{ $cat->slug }}</code> · ลำดับ {{ $cat->sort_order }} · {{ number_format($cat->courses_count) }} หลักสูตร</div>
@@ -51,7 +43,7 @@
                         <span class="tp-pill {{ $cat->is_active ? 'ac-pill-ok' : 'ac-pill-off' }}">{{ $cat->is_active ? 'แสดง' : 'ซ่อน' }}</span>
                         <button type="button" class="tp-btn tp-btn-sm" x-on:click="edit = !edit"><i class="fas fa-pen"></i> แก้ไข</button>
                         <form method="POST" action="{{ route('admin.classroom.categories.destroy', $cat) }}"
-                              x-on:submit="if (!confirm({{ \Illuminate\Support\Js::from($deleteConfirm) }})) $event.preventDefault()">
+                              data-confirm="{{ $deleteConfirm }}" data-confirm-ok="ลบ" data-confirm-tone="danger" data-once>
                             @csrf
                             @method('DELETE')
                             <button type="submit" class="tp-btn tp-btn-sm ac-danger"><i class="fas fa-trash"></i> ลบ</button>

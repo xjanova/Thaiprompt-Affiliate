@@ -1,45 +1,28 @@
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', 'ฐานความรู้')
 
 @section('content')
-{{-- ฐานความรู้ (ธีม V4 นวลทองคำ) — คง route toggle/edit/destroy เดิม 100% --}}
-<div style="display:flex; flex-direction:column; gap:18px;">
+{{-- ฐานความรู้ — คง route toggle/edit/destroy เดิม 100% --}}
+<div class="space-y-4 md:space-y-5">
 
     {{-- ===== Header ===== --}}
-    <x-royal.page-header title="ฐานความรู้" icon="fa-book" sub="บทความช่วยเหลือที่ผู้ใช้ค้นหาได้เอง ลดจำนวน Ticket" :back="route('admin.tickets.index')">
+    <x-royal.page-header title="ฐานความรู้" icon="fa-book" sub="บทความช่วยเหลือที่ผู้ใช้ค้นหาได้เอง ลดจำนวน Ticket">
         <a href="{{ route('admin.tickets.kb-articles.create') }}" class="tr-btn tr-btn-primary">
             <i class="fas fa-plus"></i> เขียนบทความ
         </a>
     </x-royal.page-header>
 
-    {{-- ===== KPI ===== --}}
-    @php
-        $kpis = [
-            [$articles->total(),                             'บทความทั้งหมด', 'fa-file-lines', null],
-            [$articles->where('is_public', true)->count(),   'สาธารณะ (หน้านี้)', 'fa-globe',  '#5aa07e'],
-            [$articles->sum('view_count'),                   'ยอดเข้าชม',     'fa-eye',        '#5689b8'],
-            [$articles->sum('helpful_count'),                'โหวตว่ามีประโยชน์', 'fa-thumbs-up', '#e0a52e'],
-        ];
-    @endphp
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:16px;">
-        @foreach($kpis as [$value, $label, $icon, $color])
-            <div class="tp-card" style="padding:18px;">
-                <div style="display:flex; align-items:center; gap:12px;">
-                    <div class="tp-tile" style="width:42px; height:42px; border-radius:12px; font-size:18px; display:flex; align-items:center; justify-content:center;{{ $color ? ' background:'.$color.';' : '' }}">
-                        <i class="fas {{ $icon }}"></i>
-                    </div>
-                    <div>
-                        <div class="tp-num" style="font-size:26px; font-weight:800; line-height:1;">{{ number_format($value) }}</div>
-                        <div style="font-size:12px; color:var(--ink2); margin-top:3px;">{{ $label }}</div>
-                    </div>
-                </div>
-            </div>
-        @endforeach
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'บทความทั้งหมด', 'value' => number_format($articles->total()), 'icon' => 'fa-file-lines'],
+        ['label' => 'สาธารณะ (หน้านี้)', 'value' => number_format($articles->where('is_public', true)->count()), 'icon' => 'fa-globe', 'tone' => 'success'],
+        ['label' => 'ยอดเข้าชม', 'value' => number_format($totals['views']), 'icon' => 'fa-eye', 'tone' => 'info'],
+        ['label' => 'โหวตว่ามีประโยชน์', 'value' => number_format($totals['helpful']), 'icon' => 'fa-thumbs-up', 'tone' => 'warning'],
+    ]" />
 
     {{-- ===== ตาราง ===== --}}
-    <div class="tp-card" style="padding:0; overflow:hidden;">
+    <section class="tr-card">
+        @include('admin.tickets._tabs', ['current' => 'kb'])
         <div class="tr-table-wrap">
             <table class="tr-table">
                 <thead>
@@ -114,7 +97,7 @@
                             {{-- แก้ไขล่าสุด --}}
                             <td data-label="แก้ไขล่าสุด">
                                 <div style="font-size:13px; color:var(--ink);">{{ $article->updated_at->format('d/m/Y') }}</div>
-                                <div style="font-size:11.5px; color:var(--ink2);">{{ $article->updated_at->format('H:i') }}</div>
+                                <div style="font-size:11.5px; color:var(--ink2);">{{ $article->updated_at->format('H:i') }} น.</div>
                             </td>
                             {{-- จัดการ --}}
                             <td class="act">
@@ -147,7 +130,7 @@
                 </tbody>
             </table>
         </div>
-    </div>
+    </section>
 
     {{-- ===== Pagination ===== --}}
     @if($articles->hasPages())

@@ -1,4 +1,4 @@
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', $lesson ? 'ข้อแบบฝึกหัด: '.$lesson->title : 'คลังข้อสอบ'.($course->isRoleTraining() ? $course->roleLabel() : ''))
 
@@ -20,39 +20,26 @@
     $noun = $lesson ? 'ข้อแบบฝึกหัด' : 'ข้อสอบ';
 @endphp
 <div class="ac-scope">
-    <div class="ac-row ac-between">
-        <div style="flex:1; min-width:240px;">
-            <div class="ac-eyebrow">หลังบ้าน · ห้องเรียน · {{ $courseKind }} · {{ $course->title }}</div>
+    <x-royal.page-header icon="fa-list-check" :back="route('admin.classroom.courses.edit', $course)" class="!mb-0" :title="$lesson ? 'ข้อแบบฝึกหัด: '.$lesson->title : 'คลังข้อสอบท้ายคอร์ส'">
+        <x-slot:sub>{{ $courseKind }} · {{ $course->title }} —
             @if($lesson)
-                <h1 class="ac-h1">ข้อแบบฝึกหัด: {{ $lesson->title }}</h1>
-                <p class="tp-muted" style="margin:6px 0 0; font-size:.85rem;">
-                    เปิดใช้ {{ number_format($activeCount) }} ข้อ · ผู้เรียนทำทุกข้อที่เปิด ต้องตอบถูกอย่างน้อย {{ (int) $lesson->pass_percent }}% · ทำซ้ำได้ไม่จำกัด · ไม่ปนกับข้อสอบท้ายคอร์ส
-                </p>
+                เปิดใช้ {{ number_format($activeCount) }} ข้อ · ผู้เรียนทำทุกข้อที่เปิด ต้องตอบถูกอย่างน้อย {{ (int) $lesson->pass_percent }}% · ทำซ้ำได้ไม่จำกัด · ไม่ปนกับข้อสอบท้ายคอร์ส
             @else
-                <h1 class="ac-h1">คลังข้อสอบท้ายคอร์ส</h1>
-                <p class="tp-muted" style="margin:6px 0 0; font-size:.85rem;">
-                    เปิดใช้ {{ number_format($activeCount) }} ข้อ · สุ่มออกสอบครั้งละ {{ $course->question_count }} ข้อ (ผ่าน {{ $course->pass_score }}) · ตอนสอบระบบสลับลำดับตัวเลือกให้เอง
-                </p>
+                เปิดใช้ {{ number_format($activeCount) }} ข้อ · สุ่มออกสอบครั้งละ {{ $course->question_count }} ข้อ (ผ่าน {{ $course->pass_score }}) · ตอนสอบระบบสลับลำดับตัวเลือกให้เอง
             @endif
-        </div>
-        <div class="ac-row">
-            <a href="{{ route('admin.classroom.courses.edit', $course) }}" class="tp-btn tp-btn-sm"><i class="fas fa-arrow-left"></i> คอร์ส</a>
+        </x-slot:sub>
             @if($lesson)
-                <a href="{{ route('admin.classroom.questions.index', $course) }}" class="tp-btn tp-btn-sm"><i class="fas fa-list-check"></i> ข้อสอบท้ายคอร์ส</a>
+                <a href="{{ route('admin.classroom.questions.index', $course) }}" class="tr-btn"><i class="fas fa-list-check"></i> ข้อสอบท้ายคอร์ส</a>
             @endif
-            <a href="{{ route('admin.classroom.questions.create', $listParams) }}" class="tp-btn tp-btn-primary tp-btn-sm"><i class="fas fa-plus"></i> เพิ่ม{{ $noun }}</a>
-        </div>
-    </div>
+            <a href="{{ route('admin.classroom.questions.create', $listParams) }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus"></i> เพิ่ม{{ $noun }}</a>
+    </x-royal.page-header>
 
-    @if(session('success'))
-        <div class="tp-card ac-flash">{{ session('success') }}</div>
-    @endif
     @if(! $lesson && $course->isRoleTraining() && $activeCount < $course->question_count)
-        <div class="tp-card ac-flash-bad">⚠️ ข้อสอบที่เปิดใช้ ({{ $activeCount }}) น้อยกว่าจำนวนที่สุ่มต่อครั้ง ({{ $course->question_count }}) — ระบบจะสุ่มเท่าที่มีและลดเกณฑ์ผ่านตามสัดส่วน</div>
+        <div class="tp-card ac-flash-bad"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> ข้อสอบที่เปิดใช้ ({{ $activeCount }}) น้อยกว่าจำนวนที่สุ่มต่อครั้ง ({{ $course->question_count }}) — ระบบจะสุ่มเท่าที่มีและลดเกณฑ์ผ่านตามสัดส่วน</div>
     @elseif(! $lesson && ! $course->isRoleTraining() && $activeCount === 0)
         <div class="tp-card ac-flash">ℹ️ หลักสูตรนี้ยังไม่มีข้อสอบท้ายหลักสูตร — ผู้เรียนเรียนครบทุกบทก็จบหลักสูตร (เพิ่มข้อสอบเมื่อต้องการให้สอบก่อนรับใบประกาศ)</div>
     @elseif($lesson && $activeCount === 0)
-        <div class="tp-card ac-flash-bad">⚠️ บทแบบฝึกหัดนี้ยังไม่มีข้อที่เปิดใช้ — ผู้เรียนจะยังทำบทนี้ไม่ได้</div>
+        <div class="tp-card ac-flash-bad"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> บทแบบฝึกหัดนี้ยังไม่มีข้อที่เปิดใช้ — ผู้เรียนจะยังทำบทนี้ไม่ได้</div>
     @endif
 
     @if($exerciseLessons->isNotEmpty())
@@ -96,7 +83,7 @@
                     @endforeach
                 </ol>
                 @unless($question->isUsable())
-                    <div class="tp-muted" style="font-size:.78rem; color:var(--tr-warning);">⚠️ ข้อนี้ยังใช้ไม่ได้ (ตัวเลือกไม่พอหรือไม่มีคำตอบที่ถูก) — ระบบจะข้ามข้อนี้</div>
+                    <div class="tp-muted" style="font-size:.78rem; color:var(--tr-warning);"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> ข้อนี้ยังใช้ไม่ได้ (ตัวเลือกไม่พอหรือไม่มีคำตอบที่ถูก) — ระบบจะข้ามข้อนี้</div>
                 @endunless
                 @if($question->explanation)
                     <div class="tp-muted" style="font-size:.8rem;"><i class="fas fa-lightbulb"></i> {{ $question->explanation }}</div>
@@ -108,7 +95,7 @@
                         <button type="submit" class="tp-btn tp-btn-sm">{{ $question->is_active ? 'ปิดข้อนี้' : 'เปิดใช้' }}</button>
                     </form>
                     <form method="POST" action="{{ route('admin.classroom.questions.destroy', $question) }}"
-                          x-data x-on:submit="if (!confirm('ลบ{{ $noun }} #{{ $question->id }} ถาวร? (ถ้าแค่ไม่อยากให้ใช้ ใช้ปุ่มปิดข้อนี้แทน)')) $event.preventDefault()">
+                          x-data data-confirm="ลบ{{ $noun }} #{{ $question->id }} ถาวร? (ถ้าแค่ไม่อยากให้ใช้ ใช้ปุ่มปิดข้อนี้แทน)" data-confirm-ok="ลบ" data-confirm-tone="danger" data-once>
                         @csrf
                         @method('DELETE')
                         <button type="submit" class="tp-btn tp-btn-sm ac-danger"><i class="fas fa-trash"></i> ลบ</button>

@@ -188,29 +188,27 @@
 .gnw-meta span { font-family:var(--tp-font-num); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
 .gnw-meta b { font-family:var(--tp-font-num); color:var(--gnp-pv); white-space:nowrap; }
 </style>
+@include('admin.mlm.partials.genealogy-theme')
 @endpush
 
 @section('content')
 <div class="gnp" x-data="gnFlowPage(@js($gnCfg))">
 
     {{-- ================= หัวหน้า + สลับมุมมอง ================= --}}
-    <header class="gnp-head">
-        <div>
-            <div class="gnp-crumb">หลังบ้าน · ระบบสายงาน · ผัง</div>
-            <h1 class="gnp-title">ผังงาน · ผังผู้บริโภค (PV)</h1>
-            <p class="gnp-sub">ผังเดียวกับผังหลักในรูปแบบผังงาน ลากการ์ดจัดตำแหน่งได้อิสระ ซูม เลื่อน และส่งออกเป็นไฟล์ได้ — ตำแหน่งที่ลากไม่บันทึกลงระบบ</p>
-        </div>
-        <nav class="gnp-views" aria-label="สลับมุมมองผัง">
-            @foreach($gnViews as [$gnRoute, $gnLabel, $gnIcon, $gnUrl])
-                <a href="{{ $gnUrl }}" :href="viewUrl(@js($gnUrl))"
-                   class="gnp-view {{ $gnRoute === $gnCurrent ? 'is-on' : '' }}"
-                   @if($gnRoute === $gnCurrent) aria-current="page" @endif>
-                    <i class="fas {{ $gnIcon }}" aria-hidden="true"></i> {{ $gnLabel }}
-                </a>
-            @endforeach
-            <a href="{{ $gnManagementUrl }}" class="gnp-view gnp-view--mg"><i class="fas fa-crown" aria-hidden="true"></i> ผังผู้บริหาร</a>
-        </nav>
-    </header>
+    <x-royal.page-header title="ผังงาน · ผังผู้บริโภค (PV)" icon="fa-sitemap" class="!mb-0" sub="ผังเดียวกับผังหลักในรูปแบบผังงาน ลากการ์ดจัดตำแหน่งได้อิสระ ซูม เลื่อน และส่งออกเป็นไฟล์ได้ — ตำแหน่งที่ลากไม่บันทึกลงระบบ" />
+
+    <div class="flex">
+    <nav class="gnp-views" aria-label="สลับมุมมองผัง">
+        @foreach($gnViews as [$gnRoute, $gnLabel, $gnIcon, $gnUrl])
+            <a href="{{ $gnUrl }}" :href="viewUrl(@js($gnUrl))"
+               class="gnp-view {{ $gnRoute === $gnCurrent ? 'is-on' : '' }}"
+               @if($gnRoute === $gnCurrent) aria-current="page" @endif>
+                <i class="fas {{ $gnIcon }}" aria-hidden="true"></i> {{ $gnLabel }}
+            </a>
+        @endforeach
+        <a href="{{ $gnManagementUrl }}" class="gnp-view gnp-view--mg"><i class="fas fa-crown" aria-hidden="true"></i> ผังผู้บริหาร</a>
+    </nav>
+    </div>
 
     @if($memberNotFound)
         <p class="gnp-note" role="status">

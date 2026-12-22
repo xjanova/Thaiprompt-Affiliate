@@ -1,7 +1,7 @@
 {{--
     ช่องข้อมูลหลักสูตร (หมวด · ระดับ · ปก · XP · ใบประกาศ · แนะนำ) — ใช้ทั้งหน้าสร้างและหน้าแก้ไขคอร์ส
     ต้องส่ง: $categories (ClassroomCategory ทั้งหมด), $course (ClassroomCourse — หน้าสร้างส่งตัวเปล่า)
-    ⚠️ XP เป็นแต้มประสบการณ์ ไม่ใช่เงิน
+    <i class="fas fa-triangle-exclamation" aria-hidden="true"></i> XP เป็นแต้มประสบการณ์ ไม่ใช่เงิน
 --}}
 @php
     $metaCategory = (string) old('category_id', $course->category_id);

@@ -9,7 +9,7 @@
       - ชำระเงินแล้วแต่ไม่มีวันที่ชำระ → หน้าพัง (->locale() บน null)
     เตือนเพิ่ม: แม่ทีมปัจจุบันไม่ตรงกับแม่ทีมเดิมในคำขอ (ถูกย้ายไปแล้ว) · ไม่พบสมาชิก/แม่ทีมใหม่ → ปิดปุ่มยืนยัน
 --}}
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('own-errors', '1')
 
@@ -42,20 +42,11 @@
 
 @section('content')
 <div class="mld">
-    <div class="mld-head">
-        <div>
-            <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · ย้ายทีม · ดำเนินการ</div>
-            <h1 class="mld-title">ดำเนินการย้ายทีม #{{ $request->id }}</h1>
-            <p class="mld-sub">สมาชิกจ่ายค่าธรรมเนียมแล้ว — ตรวจข้อมูลด้านล่าง ติ๊กยืนยันให้ครบ แล้วกดย้ายทีม</p>
-        </div>
-        <div class="mld-actions">
-            <a href="{{ route('admin.team-transfer.show', $request) }}" class="tp-btn"><i class="fas fa-arrow-left"></i> กลับรายละเอียด</a>
-        </div>
-    </div>
+    <x-royal.page-header icon="fa-right-left" :back="route('admin.team-transfer.show', $request)" class="!mb-0" title="">
+        <x-slot:title>ดำเนินการย้ายทีม #{{ $request->id }}</x-slot:title>
+        <x-slot:sub>สมาชิกจ่ายค่าธรรมเนียมแล้ว — ตรวจข้อมูลด้านล่าง ติ๊กยืนยันให้ครบ แล้วกดย้ายทีม</x-slot:sub>
+    </x-royal.page-header>
 
-    @if(session('error'))
-        <div class="mld-alert mld-alert--bad" role="alert"><i class="fas fa-circle-exclamation"></i><div>{{ session('error') }}</div></div>
-    @endif
     @if($errors->any())
         <div class="mld-alert mld-alert--bad" role="alert">
             <i class="fas fa-circle-exclamation"></i>

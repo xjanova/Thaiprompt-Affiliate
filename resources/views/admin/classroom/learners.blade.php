@@ -1,4 +1,4 @@
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', 'ผู้เรียน: '.$course->title)
 
@@ -18,17 +18,12 @@
     $tz = config('app.timezone');
 @endphp
 <div class="ac-scope">
-    <div class="ac-row ac-between">
-        <div style="flex:1; min-width:240px;">
-            <div class="ac-eyebrow">หลังบ้าน · ห้องเรียน · {{ $courseKind }}</div>
-            <h1 class="ac-h1">ผู้เรียน: {{ $course->title }}</h1>
-        </div>
-        <div class="ac-row">
-            <a href="{{ route('admin.classroom.index') }}" class="tp-btn tp-btn-sm"><i class="fas fa-arrow-left"></i> ทุกคอร์ส</a>
-            <a href="{{ route('admin.classroom.courses.edit', $course) }}" class="tp-btn tp-btn-sm"><i class="fas fa-pen"></i> คอร์ส &amp; บทเรียน</a>
-            <a href="{{ route('admin.classroom.stats', $course) }}" class="tp-btn tp-btn-sm"><i class="fas fa-chart-simple"></i> สถิติ</a>
-        </div>
-    </div>
+    <x-royal.page-header icon="fa-graduation-cap" :back="route('admin.classroom.index')" class="!mb-0" title="">
+        <x-slot:title>ผู้เรียน: {{ $course->title }}</x-slot:title>
+        <x-slot:sub>{{ $courseKind }}</x-slot:sub>
+            <a href="{{ route('admin.classroom.courses.edit', $course) }}" class="tr-btn"><i class="fas fa-pen"></i> คอร์ส &amp; บทเรียน</a>
+            <a href="{{ route('admin.classroom.stats', $course) }}" class="tr-btn"><i class="fas fa-chart-simple"></i> สถิติ</a>
+    </x-royal.page-header>
 
     <div class="ac-kpis">
         <div class="tp-card"><div class="tp-muted" style="font-size:.8rem;">ลงทะเบียนเรียน</div><div class="ac-kpi-v">{{ number_format($enrolledTotal) }}</div></div>

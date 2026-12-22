@@ -1,4 +1,4 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'บัตรของ ' . $user->name)
 
@@ -23,62 +23,21 @@
     $rankStars = $currentRank?->stars ?? 1;
 @endphp
 
-<div class="space-y-6">
-    {{-- Header --}}
-    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div class="flex items-center gap-4">
-            <a href="{{ url()->previous() }}"
-               class="p-2 text-tr-muted hover:text-tr-ink">
-                <i class="fas fa-arrow-left text-xl"></i>
-            </a>
-            <div>
-                <h1 class="text-2xl font-bold text-tr-ink flex items-center gap-3">
-                    <i class="fas fa-id-card text-tr-gold-ink"></i>
-                    บัตรประจำตัวของ {{ $user->name }}
-                </h1>
-                <p class="text-tr-muted mt-1">
-                    ระดับ: {{ $rankNameTh }} (Level {{ $rankLevel }})
-                </p>
-            </div>
-        </div>
-        <div class="flex gap-3">
-            <a href="{{ route('admin.id-card.designer', ['rank_level' => $rankLevel]) }}"
-               class="inline-flex items-center gap-2 px-4 py-2 text-tr-ink rounded-xl hover:bg-tr-sunken transition-colors bg-tr-sunken">
-                <i class="fas fa-paint-brush"></i>
-                แก้ไขดีไซน์
-            </a>
-        </div>
-    </div>
+<div class="space-y-4 md:space-y-5">
+    <x-royal.page-header :title="'บัตรประจำตัวของ '.$user->name" icon="fa-id-card" :sub="'ระดับ: '.$rankNameTh.' (Level '.$rankLevel.')'" :back="url()->previous()" class="!mb-0">
+        <a href="{{ route('admin.id-card.designer', ['rank_level' => $rankLevel]) }}" class="tr-btn tr-btn-primary"><i class="fas fa-pen-ruler" aria-hidden="true"></i> แก้ไขดีไซน์</a>
+    </x-royal.page-header>
 
-    {{-- User Info Card --}}
-    <div class="rounded-xl p-6 bg-tr-surface">
-        <div class="flex items-center gap-6">
-            {{-- ใช้ component เพื่อความสอดคล้องทั้งระบบ --}}
-            <x-user-avatar :user="$user" size="xl" :ring="false" class="" />
-            <div>
-                <h2 class="text-xl font-bold text-tr-ink">{{ $user->name }}</h2>
-                <p class="text-tr-muted">{{ $user->email }}</p>
-                <div class="flex items-center gap-4 mt-2 text-sm">
-                    <span class="text-tr-muted">
-                        <i class="fas fa-id-badge mr-1"></i>
-                        {{ $user->member_number ?? 'TP' . str_pad($user->id, 6, '0', STR_PAD_LEFT) }}
-                    </span>
-                    <span class="text-tr-muted">
-                        <i class="fas fa-star mr-1 text-tr-warning"></i>
-                        {{ number_format($user->rank_points ?? 0) }} คะแนน
-                    </span>
-                    <span class="text-tr-muted">
-                        <i class="fas fa-calendar mr-1"></i>
-                        สมาชิกตั้งแต่ {{ $user->created_at->locale('th')->translatedFormat('d M Y') }}
-                    </span>
-                </div>
-            </div>
-        </div>
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'ระดับปัจจุบัน', 'value' => $rankNameTh, 'icon' => 'fa-award'],
+        ['label' => 'คะแนนสะสม (Rank Points)', 'value' => number_format($user->rank_points ?? 0), 'icon' => 'fa-star'],
+        ['label' => 'จำนวนวันที่เป็นสมาชิก', 'value' => number_format((int) $user->created_at->diffInDays(now())), 'icon' => 'fa-calendar', 'unit' => 'วัน'],
+        ['label' => 'รหัสสมาชิก', 'value' => $user->member_number ?? 'TP'.str_pad($user->id, 6, '0', STR_PAD_LEFT), 'icon' => 'fa-id-badge', 'note' => $user->email],
+    ]" />
 
     {{-- ID Card Display --}}
-    <div class="flex justify-center">
-        <div class="relative" id="id-card-container">
+    <div class="flex justify-center overflow-hidden py-4" x-data="{ scale: 1 }" x-init="scale = Math.min(1, $el.clientWidth / 450)" @resize.window="scale = Math.min(1, $el.clientWidth / 450)">
+        <div class="relative flex-none" id="id-card-container" :style="'zoom:' + scale">
             {{-- ID Card --}}
             <div id="virtual-id-card" class="relative w-[450px] h-[280px] rounded-xl overflow-hidden transform transition-all duration-500 {{ $rankLevel >= 8 ? 'animate-glow-legend' : '' }}
                 {{ $rankLevel >= 6 ? 'ring-4 ring-tr-gold-line' : '' }}">
@@ -92,13 +51,13 @@
                     <div class="flex justify-between items-start">
                         {{-- Logo & Title --}}
                         <div class="flex items-center gap-3">
-                            <div class="w-12 h-12 rounded-xl flex items-center justify-center bg-tr-sunken">
+                            <div class="w-12 h-12 rounded-xl flex items-center justify-center bg-white/20">
                                 <img src="{{ asset('images/brand/thaiprompt-mark.png') }}" alt="Thai Prompt" class="w-8 h-8 object-contain"
                                      onerror="this.src='https://ui-avatars.com/api/?name=TP&background=8B5CF6&color=fff&bold=true'">
                             </div>
                             <div>
-                                <div class="text-tr-muted text-xs font-medium tracking-wider uppercase">Member ID Card</div>
-                                <div class="text-tr-ink text-lg font-bold tracking-wide">Thai Prompt</div>
+                                <div class="text-white/80 text-xs font-medium tracking-wider uppercase">Member ID Card</div>
+                                <div class="text-white text-lg font-bold tracking-wide">Thai Prompt</div>
                             </div>
                         </div>
 
@@ -107,7 +66,7 @@
                             <div class="text-4xl mb-1 {{ $rankLevel >= 5 ? 'animate-bounce-slow' : '' }}">
                                 {{ $rankBadge }}
                             </div>
-                            <div class="text-tr-ink text-xs font-bold tracking-wider uppercase {{ $rankLevel >= 8 ? 'animate-pulse' : '' }}">
+                            <div class="text-white text-xs font-bold tracking-wider uppercase {{ $rankLevel >= 8 ? 'animate-pulse' : '' }}">
                                 {{ $rankName }}
                             </div>
                         </div>
@@ -135,7 +94,7 @@
                                             <i class="fas fa-star"></i>
                                         @endfor
                                         @if($rankStars > 5)
-                                            <span class="ml-1 text-tr-ink">+{{ $rankStars - 5 }}</span>
+                                            <span class="ml-1 text-white">+{{ $rankStars - 5 }}</span>
                                         @endif
                                     </div>
                                 </div>
@@ -143,15 +102,15 @@
 
                             {{-- Name & Details --}}
                             <div class="space-y-1">
-                                <div class="text-tr-ink font-bold text-xl tracking-wide drop-shadow-lg">
+                                <div class="text-white font-bold text-xl tracking-wide drop-shadow-lg">
                                     {{ Str::limit($user->name, 20) }}
                                 </div>
-                                <div class="text-tr-muted text-sm font-medium">
+                                <div class="text-white/80 text-sm font-medium">
                                     <i class="fas fa-award mr-1"></i>
                                     ระดับ {{ $rankNameTh }}
                                 </div>
                                 @if($user->member_number)
-                                <div class="text-tr-muted text-xs font-mono tracking-widest">
+                                <div class="text-white/80 text-xs font-mono tracking-widest">
                                     ID: {{ $user->member_number }}
                                 </div>
                                 @endif
@@ -160,15 +119,15 @@
 
                         {{-- QR Code & Member Since --}}
                         <div class="text-right">
-                            <div class="rounded-lg p-1.5 inline-block mb-2 bg-tr-surface">
-                                <div class="w-14 h-14 flex items-center justify-center text-xs text-tr-muted bg-tr-sunken">
-                                    <i class="fas fa-qrcode text-2xl text-tr-muted"></i>
+                            <div class="rounded-lg p-1.5 inline-block mb-2 bg-white">
+                                <div class="w-14 h-14 flex items-center justify-center text-xs bg-gray-100">
+                                    <i class="fas fa-qrcode text-2xl text-gray-500"></i>
                                 </div>
                             </div>
-                            <div class="text-tr-muted text-xs">
+                            <div class="text-white/80 text-xs">
                                 เป็นสมาชิกตั้งแต่
                             </div>
-                            <div class="text-tr-muted text-sm font-semibold">
+                            <div class="text-white/80 text-sm font-semibold">
                                 {{ $user->created_at->locale('th')->translatedFormat('M Y') }}
                             </div>
                         </div>
@@ -192,30 +151,6 @@
         </div>
     </div>
 
-    {{-- Stats Cards --}}
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mt-8">
-        <div class="rounded-xl p-6 text-center bg-tr-surface">
-            <div class="text-5xl mb-3">{{ $rankBadge }}</div>
-            <h3 class="text-xl font-bold text-tr-ink">{{ $rankNameTh }}</h3>
-            <p class="text-sm text-tr-muted">ระดับปัจจุบัน</p>
-        </div>
-
-        <div class="rounded-xl p-6 text-center bg-tr-surface">
-            <div class="text-4xl font-bold text-tr-gold-ink mb-2">
-                {{ number_format($user->rank_points ?? 0) }}
-            </div>
-            <h3 class="text-lg font-semibold text-tr-ink">คะแนนสะสม</h3>
-            <p class="text-sm text-tr-muted">Rank Points</p>
-        </div>
-
-        <div class="rounded-xl p-6 text-center bg-tr-surface">
-            <div class="text-4xl font-bold text-tr-success mb-2">
-                {{ $user->created_at->diffInDays(now()) }}
-            </div>
-            <h3 class="text-lg font-semibold text-tr-ink">วันที่เป็นสมาชิก</h3>
-            <p class="text-sm text-tr-muted">ตั้งแต่ {{ $user->created_at->locale('th')->translatedFormat('d M Y') }}</p>
-        </div>
-    </div>
 </div>
 
 <style>

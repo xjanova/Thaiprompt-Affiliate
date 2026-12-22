@@ -7,7 +7,7 @@
       - ติ๊ก "เปิดใช้งาน" ออกแล้วบันทึกไม่ได้ (checkbox ที่ไม่ติ๊กไม่ถูกส่ง) → มี hidden 0 นำหน้า
     คำศัพท์: "ยศ" = Rank (ไม่ใช่ "ระดับสมาชิก")
 --}}
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('own-errors', '1')
 
@@ -24,17 +24,9 @@
 
 @section('content')
 <div class="mld">
-    <div class="mld-head">
-        <div>
-            <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · ยศสมาชิก · แก้ไข</div>
-            <h1 class="mld-title">แก้ไขยศ {{ $rankName }}</h1>
-            <p class="mld-sub">แก้อัตราคอมหรือตัวคูณโบนัสมีผลกับสมาชิกทุกคนที่ถือยศนี้ ({{ number_format($usersCount) }} คน)</p>
-        </div>
-        <div class="mld-actions">
-            <a href="{{ route('admin.ranks.settings', $rank) }}" class="tp-btn"><i class="fas fa-list-check"></i> เงื่อนไข · รางวัล</a>
-            <a href="{{ route('admin.ranks.index') }}" class="tp-btn"><i class="fas fa-arrow-left"></i> กลับรายการยศ</a>
-        </div>
-    </div>
+    <x-royal.page-header :title="'แก้ไขยศ '.$rankName" icon="fa-pen" class="!mb-0" :sub="'แก้อัตราคอมหรือตัวคูณโบนัสมีผลกับสมาชิกทุกคนที่ถือยศนี้ ('.number_format($usersCount).' คน)'" :back="route('admin.ranks.index')">
+        <a href="{{ route('admin.ranks.settings', $rank) }}" class="tr-btn"><i class="fas fa-list-check" aria-hidden="true"></i> เงื่อนไข · รางวัล</a>
+    </x-royal.page-header>
 
     @foreach(['success' => 'ok', 'error' => 'bad'] as $key => $tone)
         @if(session($key))
@@ -64,9 +56,9 @@
 
         <div class="mld-gp">
             <div class="mld-col">
+                <section class="tr-card">
                 {{-- ===== ข้อมูลยศ ===== --}}
-                <div class="tp-card mld-card">
-                    <div class="mld-h"><span><i class="fas fa-medal"></i> ข้อมูลยศ</span></div>
+                <x-royal.section title="ข้อมูลยศ" icon="fa-medal">
                     <div class="mld-form">
                         <label class="mld-field">
                             <span class="mld-label">ชื่อยศ (อังกฤษ) *</span>
@@ -111,11 +103,10 @@
                             @error('icon')<span class="mld-err">{{ $message }}</span>@enderror
                         </label>
                     </div>
-                </div>
+                </x-royal.section>
 
                 {{-- ===== คำอธิบาย ===== --}}
-                <div class="tp-card mld-card">
-                    <div class="mld-h"><span><i class="fas fa-align-left"></i> คำอธิบาย</span></div>
+                <x-royal.section title="คำอธิบาย" icon="fa-align-left">
                     <div class="mld-form">
                         <label class="mld-field">
                             <span class="mld-label">คำอธิบาย (ไทย)</span>
@@ -128,11 +119,10 @@
                             @error('description')<span class="mld-err">{{ $message }}</span>@enderror
                         </label>
                     </div>
-                </div>
+                </x-royal.section>
 
                 {{-- ===== ผลประโยชน์ ===== --}}
-                <div class="tp-card mld-card mld-card--mg">
-                    <div class="mld-h"><span><i class="fas fa-coins"></i> ผลประโยชน์</span></div>
+                <x-royal.section title="ผลประโยชน์" icon="fa-coins">
                     <div class="mld-form">
                         <label class="mld-field">
                             <span class="mld-label">อัตราคอมมิชชั่น (%) *</span>
@@ -146,11 +136,10 @@
                             @error('bonus_multiplier')<span class="mld-err">{{ $message }}</span>@enderror
                         </label>
                     </div>
-                </div>
+                </x-royal.section>
 
                 {{-- ===== เงื่อนไขขั้นต่ำ ===== --}}
-                <div class="tp-card mld-card mld-card--pv">
-                    <div class="mld-h"><span><i class="fas fa-list-check"></i> เงื่อนไขขั้นต่ำ</span><small>ต้องถึงทุกข้อจึงเลื่อนเป็นยศนี้</small></div>
+                <x-royal.section title="เงื่อนไขขั้นต่ำ" icon="fa-list-check" hint="ต้องถึงทุกข้อจึงเลื่อนเป็นยศนี้">
                     <div class="mld-form">
                         <label class="mld-field">
                             <span class="mld-label">ยอดขายขั้นต่ำ (บาท) *</span>
@@ -168,7 +157,8 @@
                             @error('min_points')<span class="mld-err">{{ $message }}</span>@enderror
                         </label>
                     </div>
-                </div>
+                </x-royal.section>
+                </section>
             </div>
 
             <div class="mld-col">
@@ -210,12 +200,13 @@
             </div>
         </div>
 
-        <div class="mld-actions">
-            <button type="submit" class="tp-btn tp-btn-primary" :disabled="busy">
+        <div class="tr-savebar">
+            <span class="flex-1"></span>
+            <a href="{{ route('admin.ranks.index') }}" class="tr-btn">ยกเลิก</a>
+            <button type="submit" class="tr-btn tr-btn-primary" :disabled="busy">
                 <i class="fas" :class="busy ? 'fa-spinner fa-spin' : 'fa-floppy-disk'"></i>
                 <span x-text="busy ? 'กำลังบันทึก…' : 'บันทึกการเปลี่ยนแปลง'">บันทึกการเปลี่ยนแปลง</span>
             </button>
-            <a href="{{ route('admin.ranks.index') }}" class="tp-btn">ยกเลิก</a>
         </div>
     </form>
 
@@ -225,7 +216,7 @@
         @if($usersCount === 0)
             <form method="POST" action="{{ route('admin.ranks.destroy', $rank) }}" class="mld-actions"
                   x-data="{ busy: false }" @pageshow.window="busy = false"
-                  @submit="if (busy || !confirm(@js('ลบยศ '.$rankName.' ? ลบแล้วเงื่อนไขและรางวัลของยศนี้จะหายไปด้วย และกู้คืนไม่ได้'))) { $event.preventDefault(); return; } busy = true">
+                  data-confirm="{{ 'ลบยศ '.$rankName.' ? ลบแล้วเงื่อนไขและรางวัลของยศนี้จะหายไปด้วย และกู้คืนไม่ได้' }}" data-confirm-tone="danger" data-confirm-ok="ลบ">
                 @csrf
                 @method('DELETE')
                 <button type="submit" class="tp-btn" :disabled="busy"><i class="fas" :class="busy ? 'fa-spinner fa-spin' : 'fa-trash'"></i> ลบยศนี้</button>

@@ -42,15 +42,7 @@
 
 @section('content')
 <div class="mld">
-    <div class="mld-head">
-        <div>
-            <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · ผู้มุ่งหวัง · รายละเอียด</div>
-            <h1 class="mld-title">รายละเอียดผู้มุ่งหวัง</h1>
-        </div>
-        <div class="mld-actions">
-            <a href="{{ route('admin.mlm-prospects.index') }}" class="tp-btn"><i class="fas fa-arrow-left"></i> กลับรายการ</a>
-        </div>
-    </div>
+    <x-royal.page-header title="รายละเอียดผู้มุ่งหวัง" icon="fa-user-clock" class="!mb-0" :back="route('admin.mlm-prospects.index')" />
 
     @foreach(['success' => 'ok', 'error' => 'bad'] as $key => $tone)
         @if(session($key))
@@ -84,24 +76,11 @@
         </div>
     </section>
 
-    <div class="mld-kpis">
-        <div class="tp-card mld-kpi mld-tc-info">
-            <span class="mld-kpi__ic"><i class="fas fa-arrow-pointer"></i></span>
-            <div><div class="mld-kpi__lbl">เปิดลิงก์</div><div class="mld-kpi__val">{{ number_format((int) $prospect->visit_count) }}</div><div class="mld-kpi__sub">ครั้ง</div></div>
-        </div>
-        <div class="tp-card mld-kpi mld-tree-pv">
-            <span class="mld-kpi__ic"><i class="fas fa-list-ol"></i></span>
-            <div>
-                <div class="mld-kpi__lbl">ความคืบหน้าการสมัคร</div>
-                <div class="mld-kpi__val">{{ $progress }}%</div>
-                <div class="mld-kpi__sub">{{ (int) $prospect->conversation_completed_steps }} / {{ (int) $prospect->conversation_total_steps }} ขั้นตอน</div>
-            </div>
-        </div>
-        <div class="tp-card mld-kpi mld-tree-mg">
-            <span class="mld-kpi__ic"><i class="fas fa-comments"></i></span>
-            <div><div class="mld-kpi__lbl">ข้อความในบทสนทนา</div><div class="mld-kpi__val">{{ number_format((int) $prospect->conversation_message_count) }}</div><div class="mld-kpi__sub">ถามซ้ำ {{ number_format((int) $prospect->conversation_retry_count) }} ครั้ง</div></div>
-        </div>
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'เปิดลิงก์', 'value' => number_format((int) $prospect->visit_count), 'icon' => 'fa-arrow-pointer', 'note' => 'ครั้ง'],
+        ['label' => 'ความคืบหน้าการสมัคร', 'value' => $progress.'%', 'icon' => 'fa-list-ol', 'note' => ((int) $prospect->conversation_completed_steps).' / '.((int) $prospect->conversation_total_steps).' ขั้นตอน'],
+        ['label' => 'ข้อความในบทสนทนา', 'value' => number_format((int) $prospect->conversation_message_count), 'icon' => 'fa-comments', 'note' => 'ถามซ้ำ '.number_format((int) $prospect->conversation_retry_count).' ครั้ง'],
+    ]" />
 
     <div class="mld-gp">
         <div class="mld-col">

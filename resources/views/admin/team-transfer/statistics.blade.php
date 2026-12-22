@@ -7,7 +7,7 @@
     สิ่งที่เปลี่ยน: ปุ่มช่วงเวลาลัด 7/30/90 วัน · ตัวเลขหลักด้านบน · อัตราสำเร็จ/ปฏิเสธคิดจากคำขอที่จบแล้วเท่านั้น
                    (เดิมหารด้วยคำขอทั้งหมดรวมที่ยังค้าง ทำให้อัตราดูต่ำผิดจริง) · ชื่อแม่ทีมกดไปหน้ารายละเอียดสมาชิกได้
 --}}
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', 'สถิติการย้ายทีม')
 
@@ -45,16 +45,9 @@
 
 @section('content')
 <div class="mld">
-    <div class="mld-head">
-        <div>
-            <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · ย้ายทีม · สถิติ</div>
-            <h1 class="mld-title">สถิติการย้ายทีม</h1>
-            <p class="mld-sub">นับจากคำขอย้ายทีมที่สมาชิกส่งเข้ามา ช่วง {{ $thDate($startDate) }} – {{ $thDate($endDate) }} · การย้ายทีมโดยตรงของแอดมินไม่มีคำขอ จึงไม่นับในหน้านี้</p>
-        </div>
-        <div class="mld-actions">
-            <a href="{{ route('admin.team-transfer.index') }}" class="tp-btn"><i class="fas fa-arrow-left"></i> รายการคำขอ</a>
-        </div>
-    </div>
+    <x-royal.page-header icon="fa-right-left" :back="route('admin.team-transfer.index')" class="!mb-0" title="สถิติการย้ายทีม">
+        <x-slot:sub>นับจากคำขอย้ายทีมที่สมาชิกส่งเข้ามา ช่วง {{ $thDate($startDate) }} – {{ $thDate($endDate) }} · การย้ายทีมโดยตรงของแอดมินไม่มีคำขอ จึงไม่นับในหน้านี้</x-slot:sub>
+    </x-royal.page-header>
 
     {{-- ===== ช่วงเวลา ===== --}}
     <div class="tp-card mld-card">
@@ -85,19 +78,12 @@
     </div>
 
     {{-- ===== ตัวเลขหลัก ===== --}}
-    <div class="mld-kpis">
-        @foreach([
-            ['คำขอในช่วงนี้', number_format($total), 'fa-list', 'mld-tc-info', 'ทุกสถานะ'],
-            ['ย้ายสำเร็จ', number_format($completed), 'fa-circle-check', 'mld-tree-pv', $closed > 0 ? 'อัตราสำเร็จ '.$pct($completed, $closed).'% ของคำขอที่จบแล้ว' : 'ยังไม่มีคำขอที่จบ'],
-            ['ปฏิเสธ', number_format($rejected), 'fa-circle-xmark', 'mld-tc-warn', $closed > 0 ? $pct($rejected, $closed).'% ของคำขอที่จบแล้ว' : 'ยังไม่มีคำขอที่จบ'],
-            ['ยังค้างอยู่', number_format($total - $closed), 'fa-hourglass-half', 'mld-tree-mg', 'รออนุมัติ '.number_format($counts->get('pending', 0)).' · รอแอดมินย้าย '.number_format($counts->get('paid', 0))],
-        ] as [$label, $val, $icon, $tone, $sub])
-            <div class="tp-card mld-kpi {{ $tone }}">
-                <div class="mld-kpi__ic"><i class="fas {{ $icon }}"></i></div>
-                <div><div class="mld-kpi__lbl">{{ $label }}</div><div class="mld-kpi__val">{{ $val }}</div><div class="mld-kpi__sub">{{ $sub }}</div></div>
-            </div>
-        @endforeach
-    </div>
+    <x-royal.stats :items="collect([
+        ['คำขอในช่วงนี้', number_format($total), 'fa-list', 'mld-tc-info', 'ทุกสถานะ'],
+        ['ย้ายสำเร็จ', number_format($completed), 'fa-circle-check', 'mld-tree-pv', $closed > 0 ? 'อัตราสำเร็จ '.$pct($completed, $closed).'% ของคำขอที่จบแล้ว' : 'ยังไม่มีคำขอที่จบ'],
+        ['ปฏิเสธ', number_format($rejected), 'fa-circle-xmark', 'mld-tc-warn', $closed > 0 ? $pct($rejected, $closed).'% ของคำขอที่จบแล้ว' : 'ยังไม่มีคำขอที่จบ'],
+        ['ยังค้างอยู่', number_format($total - $closed), 'fa-hourglass-half', 'mld-tree-mg', 'รออนุมัติ '.number_format($counts->get('pending', 0)).' · รอแอดมินย้าย '.number_format($counts->get('paid', 0))],
+    ])->map(fn ($r) => ['label' => $r[0], 'value' => $r[1], 'icon' => $r[2], 'note' => $r[4]])->all()" />
 
     <div class="mld-two">
         {{-- ===== ตามสถานะ ===== --}}

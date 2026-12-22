@@ -2,7 +2,7 @@
     กำหนด PV สินค้า — ธีม V4 (2026-12-18 ยกจาก v3)
     เลือกสินค้าด้วยการค้นหา (?q=) แทน dropdown ที่โหลดสินค้าทั้งร้าน · ไม่มีช่องเลือกแผน (ระบบแผนเดียว — controller ใส่ให้)
 --}}
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', 'กำหนด PV สินค้า')
 
@@ -22,20 +22,8 @@
 
 @section('content')
 <div class="mld">
-    <div class="mld-head">
-        <div>
-            <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · PV สินค้า · เพิ่ม</div>
-            <h1 class="mld-title">กำหนด PV สินค้า</h1>
-            <p class="mld-sub">เลือกสินค้าที่ยังไม่ได้กำหนด PV แล้วใส่ค่า PV ต่อชิ้น — สินค้าหนึ่งชิ้นมี PV ได้ค่าเดียว ใช้กับทั้งระบบ</p>
-        </div>
-        <div class="mld-actions">
-            <a href="{{ route('admin.mlm.product-pv.index') }}" class="tp-btn"><i class="fas fa-arrow-left"></i> กลับรายการ</a>
-        </div>
-    </div>
+    <x-royal.page-header title="กำหนด PV สินค้า" icon="fa-tags" class="!mb-0" sub="เลือกสินค้าที่ยังไม่ได้กำหนด PV แล้วใส่ค่า PV ต่อชิ้น — สินค้าหนึ่งชิ้นมี PV ได้ค่าเดียว ใช้กับทั้งระบบ" :back="route('admin.mlm.product-pv.index')" />
 
-    @if(session('error'))
-        <div class="mld-alert mld-alert--bad"><i class="fas fa-circle-exclamation"></i><div>{{ session('error') }}</div></div>
-    @endif
     @unless($hasPlan)
         <div class="mld-alert mld-alert--warn"><i class="fas fa-triangle-exclamation"></i><div>ยังไม่มีแผนคอมมิชชันในระบบ — <a class="mld-link" href="{{ route('admin.mlm.settings.index') }}">ตั้งค่าสายงาน</a> ก่อน</div></div>
     @endunless
@@ -85,16 +73,18 @@
             @endif
         </div>
 
-        <div class="tp-card mld-card mld-card--pv">
-            <div class="mld-h"><span><i class="fas fa-gem"></i> 2. ค่า PV</span></div>
+        <section class="tr-card">
+        <x-royal.section title="2. ค่า PV" icon="fa-gem">
             @include('admin.mlm.product-pv._fields', ['pv' => null, 'globalRate' => $globalRate])
-        </div>
+                </x-royal.section>
+        </section>
 
-        <div class="mld-actions">
-            <button type="submit" class="tp-btn tp-btn-primary" :disabled="busy || {{ ($hasPlan && $list->isNotEmpty()) ? 'false' : 'true' }}">
+        <div class="tr-savebar">
+            <span class="flex-1"></span>
+            <a href="{{ route('admin.mlm.product-pv.index') }}" class="tr-btn">ยกเลิก</a>
+            <button type="submit" class="tr-btn tr-btn-primary" :disabled="busy || {{ ($hasPlan && $list->isNotEmpty()) ? 'false' : 'true' }}">
                 <i class="fas" :class="busy ? 'fa-spinner fa-spin' : 'fa-floppy-disk'"></i> บันทึก
             </button>
-            <a href="{{ route('admin.mlm.product-pv.index') }}" class="tp-btn">ยกเลิก</a>
         </div>
     </form>
 </div>

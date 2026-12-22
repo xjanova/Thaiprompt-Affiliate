@@ -1,10 +1,10 @@
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', 'กฎการมอบหมาย Ticket')
 
 @section('content')
 {{--
-    กฎการมอบหมาย Ticket อัตโนมัติ (ธีม V4 นวลทองคำ)
+    กฎการมอบหมาย Ticket อัตโนมัติ
 
     ปรับปรุงเพิ่มจากของเดิม:
     - ปุ่มแก้ไขเดิมแค่ alert("will be implemented") ทั้งที่ route PUT มีอยู่จริง
@@ -26,42 +26,25 @@
     $prioLabels = ['critical' => 'วิกฤต', 'high' => 'สูง', 'medium' => 'ปานกลาง', 'low' => 'ต่ำ'];
 @endphp
 
-<div x-data="assignmentRules()" style="display:flex; flex-direction:column; gap:18px;">
+<div x-data="assignmentRules()" class="space-y-4 md:space-y-5">
 
     {{-- ===== Header ===== --}}
-    <x-royal.page-header title="กฎการมอบหมาย" icon="fa-user-check" sub="มอบหมาย Ticket ให้เจ้าหน้าที่โดยอัตโนมัติตามเงื่อนไข" :back="route('admin.tickets.index')">
+    <x-royal.page-header title="กฎการมอบหมาย" icon="fa-user-check" sub="มอบหมาย Ticket ให้เจ้าหน้าที่โดยอัตโนมัติตามเงื่อนไข">
         <button type="button" class="tr-btn tr-btn-primary" @click="openCreate()">
             <i class="fas fa-plus"></i> เพิ่มกฎ
         </button>
     </x-royal.page-header>
 
-    {{-- ===== KPI ===== --}}
-    @php
-        $kpis = [
-            [$ruleList->count(),                           'กฎทั้งหมด',    'fa-list-check',    null],
-            [$ruleList->where('is_active', true)->count(), 'เปิดใช้งาน',    'fa-circle-check',  '#5aa07e'],
-            [$ruleList->where('is_active', false)->count(),'ปิดใช้งาน',     'fa-circle-pause',  '#9a8f7c'],
-            [$ruleList->unique('assign_to_user_id')->count(), 'เจ้าหน้าที่ที่ถูกมอบหมาย', 'fa-user-check', '#5689b8'],
-        ];
-    @endphp
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:16px;">
-        @foreach($kpis as [$value, $label, $icon, $color])
-            <div class="tp-card" style="padding:18px;">
-                <div style="display:flex; align-items:center; gap:12px;">
-                    <div class="tp-tile" style="width:42px; height:42px; border-radius:12px; font-size:18px; display:flex; align-items:center; justify-content:center;{{ $color ? ' background:'.$color.';' : '' }}">
-                        <i class="fas {{ $icon }}"></i>
-                    </div>
-                    <div>
-                        <div class="tp-num" style="font-size:26px; font-weight:800; line-height:1;">{{ number_format($value) }}</div>
-                        <div style="font-size:12px; color:var(--ink2); margin-top:3px;">{{ $label }}</div>
-                    </div>
-                </div>
-            </div>
-        @endforeach
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'กฎทั้งหมด', 'value' => number_format($ruleList->count()), 'icon' => 'fa-list-check'],
+        ['label' => 'เปิดใช้งาน', 'value' => number_format($ruleList->where('is_active', true)->count()), 'icon' => 'fa-circle-check', 'tone' => 'success'],
+        ['label' => 'ปิดใช้งาน', 'value' => number_format($ruleList->where('is_active', false)->count()), 'icon' => 'fa-circle-pause'],
+        ['label' => 'เจ้าหน้าที่ที่ถูกมอบหมาย', 'value' => number_format($ruleList->pluck('assign_to_user_id')->filter()->unique()->count()), 'icon' => 'fa-user-check', 'tone' => 'info'],
+    ]" />
 
     {{-- ===== ตาราง ===== --}}
-    <div class="tp-card" style="padding:0; overflow:hidden;">
+    <section class="tr-card">
+        @include('admin.tickets._tabs', ['current' => 'rules'])
         <div class="tr-table-wrap">
             <table class="tr-table">
                 <thead>
@@ -115,9 +98,9 @@
                             {{-- สถานะ --}}
                             <td data-label="สถานะ">
                                 @if($rule->is_active)
-                                    <span class="tp-pill" style="background:rgba(90,160,126,.18); color:var(--tr-success);">● เปิดใช้งาน</span>
+                                    <span class="tr-pill is-success"><i class="fas fa-circle-check" aria-hidden="true"></i> เปิดใช้งาน</span>
                                 @else
-                                    <span class="tp-pill" style="background:color-mix(in srgb, var(--ink2) 18%, transparent); color:var(--ink2);">● ปิดใช้งาน</span>
+                                    <span class="tr-pill is-neutral"><i class="fas fa-circle-pause" aria-hidden="true"></i> ปิดใช้งาน</span>
                                 @endif
                             </td>
                             {{-- จัดการ --}}
@@ -160,7 +143,7 @@
                 </tbody>
             </table>
         </div>
-    </div>
+    </section>
 
     {{-- ===== โมดัลสร้าง/แก้ไข ===== --}}
     <div x-show="open" x-cloak style="position:fixed; inset:0; z-index:50; overflow-y:auto;">
@@ -174,7 +157,7 @@
                         <input type="hidden" name="_method" value="PUT">
                     </template>
 
-                    <div style="padding:18px 20px; background:linear-gradient(120deg, color-mix(in srgb, #4fa3a3 24%, transparent), transparent 75%); display:flex; align-items:center; justify-content:space-between; gap:12px;">
+                    <div style="padding:18px 20px; border-bottom:1px solid var(--tr-line); display:flex; align-items:center; justify-content:space-between; gap:12px;">
                         <div class="tp-section-h" style="margin:0;">
                             <i class="fas fa-user-check"></i>
                             <span x-text="editingId ? 'แก้ไขกฎการมอบหมาย' : 'เพิ่มกฎการมอบหมาย'"></span>

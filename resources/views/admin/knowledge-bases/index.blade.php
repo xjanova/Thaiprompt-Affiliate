@@ -17,12 +17,12 @@
         </x-royal.alert>
     @endunless
 
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="คลังความรู้ที่พร้อมใช้" :value="number_format($stats['knowledge_bases'])" icon="fa-book" />
-        <x-royal.kpi label="ชิ้นส่วนเนื้อหา" :value="number_format($stats['total_chunks'])" icon="fa-file-lines" />
-        <x-royal.kpi label="จำนวนครั้งที่ค้น" :value="$stats['total_usage'] === null ? '–' : number_format($stats['total_usage'])" icon="fa-magnifying-glass" />
-        <x-royal.kpi label="ความใกล้เคียงเฉลี่ย" :value="$stats['avg_similarity'] === null ? '–' : number_format($stats['avg_similarity'], 2)" icon="fa-bullseye" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'คลังความรู้ที่พร้อมใช้', 'value' => number_format($stats['knowledge_bases']), 'icon' => 'fa-book'],
+        ['label' => 'ชิ้นส่วนเนื้อหา', 'value' => number_format($stats['total_chunks']), 'icon' => 'fa-file-lines'],
+        ['label' => 'จำนวนครั้งที่ค้น', 'value' => $stats['total_usage'] === null ? '–' : number_format($stats['total_usage']), 'icon' => 'fa-magnifying-glass'],
+        ['label' => 'ความใกล้เคียงเฉลี่ย', 'value' => $stats['avg_similarity'] === null ? '–' : number_format($stats['avg_similarity'], 2), 'icon' => 'fa-bullseye'],
+    ]" />
 
     <x-royal.card title="รายการคลังความรู้" icon="fa-list" flush>
         @if($knowledgeBases->isEmpty())

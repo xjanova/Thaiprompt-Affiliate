@@ -45,7 +45,8 @@ class IdCardController extends Controller
      */
     public function designer(Request $request)
     {
-        $rankLevel = $request->get('rank_level', 1);
+        // บังคับเป็นตัวเลข: ค่านี้ถูกแทรกลงใน <script> ของหน้า designer
+        $rankLevel = max(1, (int) $request->get('rank_level', 1));
 
         // ดึง setting สำหรับ rank นี้ หรือสร้างใหม่
         $setting = IdCardSetting::where('rank_level', $rankLevel)->first();

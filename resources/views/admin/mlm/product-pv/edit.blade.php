@@ -1,7 +1,7 @@
 {{--
     แก้ไข PV สินค้า — ธีม V4 (2026-12-18 ยกจาก v3) · ช่องกรอกใช้ร่วมกับหน้าเพิ่ม (_fields)
 --}}
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', 'แก้ไข PV สินค้า')
 
@@ -16,20 +16,8 @@
 
 @section('content')
 <div class="mld">
-    <div class="mld-head">
-        <div>
-            <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · PV สินค้า · แก้ไข</div>
-            <h1 class="mld-title">แก้ไข PV สินค้า</h1>
-            <p class="mld-sub">{{ $product?->name ?? 'สินค้าถูกลบแล้ว (#'.$productPv->product_id.')' }}{{ $product?->sku ? ' · SKU '.$product->sku : '' }} · ราคา ฿{{ number_format($price, 2) }}</p>
-        </div>
-        <div class="mld-actions">
-            <a href="{{ route('admin.mlm.product-pv.index') }}" class="tp-btn"><i class="fas fa-arrow-left"></i> กลับรายการ</a>
-        </div>
-    </div>
+    <x-royal.page-header title="แก้ไข PV สินค้า" icon="fa-pen" class="!mb-0" :sub="($product?->name ?? 'สินค้าถูกลบแล้ว (#'.$productPv->product_id.')').($product?->sku ? ' · SKU '.$product->sku : '').' · ราคา ฿'.number_format($price, 2)" :back="route('admin.mlm.product-pv.index')" />
 
-    @if(session('error'))
-        <div class="mld-alert mld-alert--warn"><i class="fas fa-circle-info"></i><div>{{ session('error') }}</div></div>
-    @endif
 
     <form method="POST" action="{{ route('admin.mlm.product-pv.update', $productPv) }}" class="mld-panel"
           x-data="mldPvForm(@js([
@@ -43,16 +31,18 @@
         @csrf
         @method('PUT')
 
-        <div class="tp-card mld-card mld-card--pv">
-            <div class="mld-h"><span><i class="fas fa-gem"></i> ค่า PV</span></div>
+        <section class="tr-card">
+        <x-royal.section title="ค่า PV" icon="fa-gem">
             @include('admin.mlm.product-pv._fields', ['pv' => $productPv, 'globalRate' => $globalRate])
-        </div>
+                </x-royal.section>
+        </section>
 
-        <div class="mld-actions">
-            <button type="submit" class="tp-btn tp-btn-primary" :disabled="busy">
+        <div class="tr-savebar">
+            <span class="flex-1"></span>
+            <a href="{{ route('admin.mlm.product-pv.index') }}" class="tr-btn">ยกเลิก</a>
+            <button type="submit" class="tr-btn tr-btn-primary" :disabled="busy">
                 <i class="fas" :class="busy ? 'fa-spinner fa-spin' : 'fa-floppy-disk'"></i> บันทึก
             </button>
-            <a href="{{ route('admin.mlm.product-pv.index') }}" class="tp-btn">ยกเลิก</a>
         </div>
     </form>
 </div>

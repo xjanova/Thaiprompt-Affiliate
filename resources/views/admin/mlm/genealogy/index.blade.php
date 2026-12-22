@@ -241,29 +241,27 @@
 @media (max-width: 640px) { .gnx-minimap { display:none; } }
 @media (prefers-reduced-motion: reduce) { .gnx-edge-hot, .gnx-status.is-active { animation:none; } }
 </style>
+@include('admin.mlm.partials.genealogy-theme')
 @endpush
 
 @section('content')
 <div class="gnp" x-data="genealogyNexus(@js($gnCfg))">
 
     {{-- ================= หัวหน้า + สลับมุมมอง ================= --}}
-    <header class="gnp-head">
-        <div>
-            <div class="gnp-crumb">หลังบ้าน · ระบบสายงาน · ผัง</div>
-            <h1 class="gnp-title">ผังผู้บริโภค (PV)</h1>
-            <p class="gnp-sub">ผังที่จ่ายคอมจากคะแนน PV ของสินค้า — สมาชิกทุกคนอยู่ในผังนี้ ลากการ์ด ซูม หรือแตะเพื่อดูข้อมูลและเจาะดูสายงานของแต่ละคน</p>
-        </div>
-        <nav class="gnp-views" aria-label="สลับมุมมองผัง">
-            @foreach($gnViews as [$gnRoute, $gnLabel, $gnIcon, $gnUrl])
-                <a href="{{ $gnUrl }}" :href="viewUrl(@js($gnUrl))"
-                   class="gnp-view {{ $gnRoute === $gnCurrent ? 'is-on' : '' }}"
-                   @if($gnRoute === $gnCurrent) aria-current="page" @endif>
-                    <i class="fas {{ $gnIcon }}" aria-hidden="true"></i> {{ $gnLabel }}
-                </a>
-            @endforeach
-            <a href="{{ $gnManagementUrl }}" class="gnp-view gnp-view--mg"><i class="fas fa-crown" aria-hidden="true"></i> ผังผู้บริหาร</a>
-        </nav>
-    </header>
+    <x-royal.page-header title="ผังผู้บริโภค (PV)" icon="fa-diagram-project" class="!mb-0" sub="ผังที่จ่ายคอมจากคะแนน PV ของสินค้า — สมาชิกทุกคนอยู่ในผังนี้ ลากการ์ด ซูม หรือแตะเพื่อดูข้อมูลและเจาะดูสายงานของแต่ละคน" />
+
+    <div class="flex">
+    <nav class="gnp-views" aria-label="สลับมุมมองผัง">
+        @foreach($gnViews as [$gnRoute, $gnLabel, $gnIcon, $gnUrl])
+            <a href="{{ $gnUrl }}" :href="viewUrl(@js($gnUrl))"
+               class="gnp-view {{ $gnRoute === $gnCurrent ? 'is-on' : '' }}"
+               @if($gnRoute === $gnCurrent) aria-current="page" @endif>
+                <i class="fas {{ $gnIcon }}" aria-hidden="true"></i> {{ $gnLabel }}
+            </a>
+        @endforeach
+        <a href="{{ $gnManagementUrl }}" class="gnp-view gnp-view--mg"><i class="fas fa-crown" aria-hidden="true"></i> ผังผู้บริหาร</a>
+    </nav>
+    </div>
 
     @if($memberNotFound)
         <p class="gnp-note" role="status">

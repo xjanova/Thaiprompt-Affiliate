@@ -59,12 +59,12 @@
 <div class="space-y-5">
     <x-royal.page-header title="จัดการสิทธิ์การเข้าถึง" icon="fa-shield-halved" :sub="$user->name . ' · ' . $user->email" :back="route('admin.users.index')" />
 
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="สิทธิ์ที่ได้รับ" :value="$grantedPermissions" icon="fa-circle-check" tone="success" />
-        <x-royal.kpi label="สิทธิ์ทั้งหมด" :value="$totalPermissions" icon="fa-list" />
-        <x-royal.kpi label="ระดับการเข้าถึง" :value="($totalPermissions ? round($grantedPermissions / $totalPermissions * 100) : 0) . '%'" icon="fa-percent" tone="info" />
-        <x-royal.kpi label="ประเภทบัญชี" :value="$user->is_super_admin ? 'Super Admin' : $user->getRoleDisplayName()" :icon="$user->is_super_admin ? 'fa-crown' : 'fa-user'" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'สิทธิ์ที่ได้รับ', 'value' => $grantedPermissions, 'icon' => 'fa-circle-check', 'tone' => 'success'],
+        ['label' => 'สิทธิ์ทั้งหมด', 'value' => $totalPermissions, 'icon' => 'fa-list'],
+        ['label' => 'ระดับการเข้าถึง', 'value' => ($totalPermissions ? round($grantedPermissions / $totalPermissions * 100) : 0) . '%', 'icon' => 'fa-percent', 'tone' => 'info'],
+        ['label' => 'ประเภทบัญชี', 'value' => $user->is_super_admin ? 'Super Admin' : $user->getRoleDisplayName(), 'icon' => $user->is_super_admin ? 'fa-crown' : 'fa-user'],
+    ]" />
 
     @if($isDisabled)
         <div class="tr-alert is-warning">

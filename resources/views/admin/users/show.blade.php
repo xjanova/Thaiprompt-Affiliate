@@ -17,12 +17,12 @@
         <a href="{{ route('admin.users.edit', $user) }}" class="tr-btn tr-btn-primary"><i class="fas fa-pen"></i> แก้ไขข้อมูล</a>
     </x-royal.page-header>
 
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="การยืนยันอีเมล" :value="$user->email_verified_at ? 'ยืนยันแล้ว' : 'รอยืนยัน'" icon="fa-envelope-circle-check" :tone="$user->email_verified_at ? 'success' : 'warning'" />
-        <x-royal.kpi label="PV ส่วนตัว" :value="$mlmMember ? number_format($mlmMember->total_pv, 2) : '—'" icon="fa-star" :note="$mlmMember ? null : 'ไม่ได้เป็นสมาชิกสายงาน'" />
-        <x-royal.kpi label="PV ทีม" :value="$mlmMember ? number_format($mlmMember->total_team_pv, 2) : '—'" icon="fa-users" tone="info" :note="$mlmMember ? null : 'ไม่ได้เป็นสมาชิกสายงาน'" />
-        <x-royal.kpi label="คอมมิชชั่นสายงาน" :value="number_format($user->mlmCommissions->count())" unit="รายการ" icon="fa-money-bill-wave" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'การยืนยันอีเมล', 'value' => $user->email_verified_at ? 'ยืนยันแล้ว' : 'รอยืนยัน', 'icon' => 'fa-envelope-circle-check', 'tone' => $user->email_verified_at ? 'success' : 'warning'],
+        ['label' => 'PV ส่วนตัว', 'value' => $mlmMember ? number_format($mlmMember->total_pv, 2) : '—', 'icon' => 'fa-star', 'note' => $mlmMember ? null : 'ไม่ได้เป็นสมาชิกสายงาน'],
+        ['label' => 'PV ทีม', 'value' => $mlmMember ? number_format($mlmMember->total_team_pv, 2) : '—', 'icon' => 'fa-users', 'tone' => 'info', 'note' => $mlmMember ? null : 'ไม่ได้เป็นสมาชิกสายงาน'],
+        ['label' => 'คอมมิชชั่นสายงาน', 'value' => number_format($user->mlmCommissions->count()), 'icon' => 'fa-money-bill-wave', 'unit' => 'รายการ'],
+    ]" />
 
     <div class="grid lg:grid-cols-2 gap-4 items-start">
         <x-royal.card title="ข้อมูลผู้ใช้" icon="fa-id-card">

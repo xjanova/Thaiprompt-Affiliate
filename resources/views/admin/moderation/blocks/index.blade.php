@@ -2,71 +2,68 @@
     แอดมิน: การบล็อกข้ามฝ่ายทั้งหมด (admin.moderation.blocks.index)
     ตัวแปร: blocks (paginator), userId, role
 --}}
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'การบล็อกข้ามฝ่าย')
 
 @section('content')
 @php $modCatalog = \App\Services\Moderation\PartyCatalog::class; @endphp
 <div class="">
-    @include('admin.moderation.partials.nav', ['heading' => '🚫 การบล็อกข้ามฝ่าย'])
+    @include('admin.moderation.partials.nav', ['heading' => 'การบล็อกข้ามฝ่าย', 'icon' => 'fa-user-slash'])
 
-    <form method="GET" action="{{ route('admin.moderation.blocks.index') }}" class="mb-6 grid grid-cols-1 gap-3 rounded-xl p-4 md:grid-cols-4 bg-tr-surface">
-        <input type="number" name="user_id" min="1" value="{{ $userId }}" placeholder="User ID (ผู้บล็อก/ผู้ถูกบล็อก)" class="rounded-lg border-tr-field text-sm">
-        <select name="role" class="rounded-lg border-tr-field text-sm">
-            <option value="">ผู้ถูกบล็อก: ทุกบทบาท</option>
-            @foreach($modCatalog::ROLE_LABELS as $modRole => $modLabel)
-                <option value="{{ $modRole }}" @selected($role === $modRole)>{{ $modLabel }}</option>
-            @endforeach
-        </select>
-        <button type="submit" class="rounded-lg px-4 py-2 text-sm font-semibold hover:bg-tr-primary-hover bg-tr-primary text-tr-on-primary">กรอง</button>
-        <a href="{{ route('admin.moderation.blocks.index') }}" class="rounded-lg px-4 py-2 text-center text-sm text-tr-ink hover:bg-tr-sunken bg-tr-sunken">ล้าง</a>
-    </form>
-
-    <div class="overflow-hidden rounded-xl bg-tr-surface">
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-tr-line text-sm">
-                <thead class="bg-tr-sunken">
-                    <tr class="text-left text-xs font-medium uppercase text-tr-muted">
-                        <th class="px-4 py-3">ผู้บล็อก</th>
-                        <th class="px-4 py-3"></th>
-                        <th class="px-4 py-3">ผู้ถูกบล็อก</th>
-                        <th class="px-4 py-3">เหตุผล</th>
-                        <th class="px-4 py-3">เมื่อ</th>
-                        <th class="px-4 py-3 text-right">จัดการ</th>
+    <section class="tr-card">
+        <x-royal.toolbar :action="route('admin.moderation.blocks.index')">
+            <input type="number" name="user_id" aria-label="User ID" min="1" value="{{ $userId }}" placeholder="User ID (ผู้บล็อก/ผู้ถูกบล็อก)" class="tr-input">
+            <select name="role" aria-label="บทบาทผู้ถูกบล็อก" class="tr-select">
+                <option value="">ผู้ถูกบล็อก: ทุกบทบาท</option>
+                @foreach($modCatalog::ROLE_LABELS as $modRole => $modLabel)
+                    <option value="{{ $modRole }}" @selected($role === $modRole)>{{ $modLabel }}</option>
+                @endforeach
+            </select>
+        </x-royal.toolbar>
+        <div class="tr-table-wrap">
+            <table class="tr-table">
+                <thead>
+                    <tr>
+                        <th>ผู้บล็อก</th>
+                        <th></th>
+                        <th>ผู้ถูกบล็อก</th>
+                        <th>เหตุผล</th>
+                        <th>เมื่อ</th>
+                        <th class="act">จัดการ</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-tr-line">
+                <tbody>
                     @forelse($blocks as $modBlock)
                         <tr>
-                            <td class="px-4 py-3">
+                            <td data-label="ผู้บล็อก">
                                 <span class="text-xs text-tr-muted">{{ $modCatalog::roleLabel($modBlock->blocker_role) }}</span><br>
                                 <a class="text-tr-ink hover:underline" href="{{ route('admin.moderation.party', [$modBlock->blocker_role, $modBlock->blocker_user_id]) }}">{{ $modBlock->blocker?->name ?? '#'.$modBlock->blocker_user_id }}</a>
                             </td>
-                            <td class="px-2 py-3 text-tr-muted">⛔→</td>
-                            <td class="px-4 py-3">
+                            <td data-label="บล็อก"><i class="fas fa-ban" aria-label="บล็อก"></i></td>
+                            <td data-label="ผู้ถูกบล็อก">
                                 <span class="text-xs text-tr-muted">{{ $modCatalog::roleLabel($modBlock->blocked_role) }}</span><br>
                                 <a class="font-semibold text-tr-ink hover:underline" href="{{ route('admin.moderation.party', [$modBlock->blocked_role, $modBlock->blocked_user_id]) }}">{{ $modBlock->blocked?->name ?? '#'.$modBlock->blocked_user_id }}</a>
                             </td>
-                            <td class="px-4 py-3 text-tr-ink">{{ $modBlock->reason ?? '-' }}</td>
-                            <td class="px-4 py-3 text-xs text-tr-muted">{{ $modBlock->created_at?->format('d/m/Y H:i') }}</td>
-                            <td class="px-4 py-3 text-right">
-                                <form method="POST" action="{{ route('admin.moderation.blocks.destroy', $modBlock) }}" x-data="{ busy: false }"
-                                      @submit="if (busy || ! confirm('ลบการบล็อกนี้? ทั้งสองฝ่ายจะถูกจับคู่กันได้อีก')) { $event.preventDefault(); return; } busy = true">
+                            <td data-label="เหตุผล">{{ $modBlock->reason ?? '-' }}</td>
+                            <td data-label="เมื่อ">{{ $modBlock->created_at?->format('d/m/Y H:i') }}</td>
+                            <td class="act">
+                                <form method="POST" action="{{ route('admin.moderation.blocks.destroy', $modBlock) }}"
+                                      data-confirm="ลบการบล็อกนี้? ทั้งสองฝ่ายจะถูกจับคู่กันได้อีก" data-confirm-ok="ลบ" data-confirm-tone="danger" data-once>
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" :disabled="busy" class="font-semibold text-tr-danger hover:underline disabled:opacity-60">ลบ</button>
+                                    <button type="submit" class="tr-btn tr-btn-sm tr-btn-danger-outline"><i class="fas fa-trash" aria-hidden="true"></i> ลบ</button>
                                 </form>
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" class="px-4 py-12 text-center text-tr-muted">ไม่มีการบล็อก</td></tr>
+                        <tr><td colspan="6"><x-royal.empty icon="fa-user-slash" title="ไม่มีการบล็อก" /></td></tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
-    </div>
+    </section>
 
-    <div class="mt-6">{{ $blocks->links('components.royal.pagination') }}</div>
+    <div class="mt-4">{{ $blocks->links('components.royal.pagination') }}</div>
 </div>
 @endsection
