@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\BankPayoutSetting;
 use App\Models\WithdrawalPayout;
 use App\Models\WithdrawalRequest;
+use App\Services\DebtCollectionService;
 use App\Services\Payout\WithdrawalPayoutService;
 use App\Services\WithdrawalService;
 use Exception;
@@ -63,7 +64,15 @@ class WithdrawalController extends Controller
         ];
         $statusCounts = $this->statusCounts();
 
-        return view('admin.withdrawals.pending', compact('withdrawals', 'summary', 'statusCounts'));
+        // เหตุผลที่กฎฝั่งเซิร์ฟเวอร์ (WithdrawalService::approveWithdrawal) จะไม่ให้อนุมัติ → ปิดปุ่มไว้ก่อน ไม่ต้องกดแล้วเจอ error
+        $debtors = $withdrawals->pluck('user_id')->unique()->filter(fn ($userId) => DebtCollectionService::hasActiveDebt((int) $userId));
+        $blocked = $withdrawals->mapWithKeys(fn ($w) => [$w->id => match (true) {
+            (int) $w->user_id === (int) auth()->id() => 'เป็นคำขอของคุณเอง ต้องให้แอดมินคนอื่นอนุมัติ',
+            $debtors->contains($w->user_id) => 'ผู้ใช้มียอดค้างชำระ อนุมัติไม่ได้ ให้ปฏิเสธเพื่อคืนเงินเข้ากระเป๋า',
+            default => null,
+        }])->filter()->all();
+
+        return view('admin.withdrawals.pending', compact('withdrawals', 'summary', 'statusCounts', 'blocked'));
     }
 
     /**

@@ -7,9 +7,29 @@
     <a href="{{ route('admin.withdrawals.index') }}" class="tr-btn"><i class="fas fa-clock-rotate-left" aria-hidden="true"></i> ประวัติการถอน</a>
 </x-royal.page-header>
 
+@php
+    // จุดที่ต้องระวังต่อรายการ: ใช้เตือนในหน้าต่างยืนยันตอนอนุมัติหลายรายการ
+    $risks = $withdrawals->mapWithKeys(function ($w) {
+        $why = array_filter([
+            $w->paymentMethod ? null : 'ไม่มีข้อมูลบัญชี',
+            $w->paymentMethod && ! $w->paymentMethod->is_verified ? 'บัญชียังไม่ยืนยัน' : null,
+            match ($w->accountNameCheck()['matched']) { false => 'ชื่อบัญชีไม่ตรงกับ KYC', null => 'เทียบชื่อกับ KYC ไม่ได้', default => null },
+        ]);
+
+        return [$w->id => $why ? $w->request_id.' '.($w->user->name ?? '—').': '.implode(', ', $why) : null];
+    })->filter();
+@endphp
 <div class="space-y-4 md:space-y-5"
      x-data="{
-        net: @js($withdrawals->mapWithKeys(fn ($w) => [$w->id => (float) $w->net_amount])),
+        net: @js($withdrawals->reject(fn ($w) => isset($blocked[$w->id]))->mapWithKeys(fn ($w) => [$w->id => (float) $w->net_amount])),
+        risks: @js((object) $risks->all()),
+        get ask() {
+            const bad = this.selectedIds.filter(id => this.risks[id]).map(id => '• ' + this.risks[id]);
+            const head = 'อนุมัติคำขอถอนเงิน ' + this.selectedIds.length + ' รายการพร้อมกัน';
+            if (!bad.length) return head + '\nบัญชียืนยันแล้วและชื่อตรงกับ KYC ทุกรายการ';
+            return head + '\n\nต้องตรวจก่อน ' + bad.length + ' รายการ\n' + bad.join('\n');
+        },
+        get risky() { return this.selectedIds.some(id => this.risks[id]); },
         selectedIds: [],
         get all() { const n = Object.keys(this.net).length; return n > 0 && n === this.selectedIds.length; },
         get sum() { return '฿' + this.selectedIds.reduce((t, id) => t + this.net[id], 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); },
@@ -48,7 +68,7 @@
                         @foreach($withdrawals as $withdrawal)
                             @php $pm = $withdrawal->paymentMethod; @endphp
                             <tr data-row="{{ $withdrawal->id }}">
-                                <td><input type="checkbox" class="tr-check" value="{{ $withdrawal->id }}" x-model="selectedIds" aria-label="เลือกคำขอ {{ $withdrawal->request_id }}"></td>
+                                <td><input type="checkbox" class="tr-check" value="{{ $withdrawal->id }}" x-model="selectedIds" aria-label="เลือกคำขอ {{ $withdrawal->request_id }}" @if(isset($blocked[$withdrawal->id])) disabled title="{{ $blocked[$withdrawal->id] }}" @endif></td>
                                 <td data-label="คำขอ"><button type="button" class="tr-rowlink" data-open="{{ $withdrawal->id }}" title="{{ $withdrawal->request_id }}">{{ Str::limit($withdrawal->request_id, 14) }}</button></td>
                                 <td data-label="ผู้ขอ"><span>{{ $withdrawal->user->name ?? '—' }}@if($withdrawal->user_note) <i class="fas fa-comment text-tr-gold-ink" title="มีหมายเหตุจากผู้ขอ" aria-label="มีหมายเหตุจากผู้ขอ"></i>@endif</span></td>
                                 <td data-label="บัญชีรับเงิน">
@@ -84,6 +104,9 @@
                             <x-royal.status :value="$withdrawal->status" :label="$withdrawal->status_label" />
                         </div>
 
+                        @if(isset($blocked[$withdrawal->id]))
+                            <x-royal.alert tone="danger" title="อนุมัติรายการนี้ไม่ได้">{{ $blocked[$withdrawal->id] }}</x-royal.alert>
+                        @endif
                         @if(! $pm)
                             <x-royal.alert tone="danger" title="ไม่มีข้อมูลบัญชี">คำขอนี้ไม่มีบัญชีรับเงินผูกอยู่ ตรวจสอบก่อนอนุมัติ</x-royal.alert>
                         @elseif(! $pm->is_verified)
@@ -139,7 +162,7 @@
                               data-confirm-ok="อนุมัติ">
                             @csrf
                             <input type="hidden" name="return" value="queue">
-                            <button type="submit" class="tr-btn tr-btn-success"><i class="fas fa-check" aria-hidden="true"></i> อนุมัติ</button>
+                            <button type="submit" class="tr-btn tr-btn-success" @disabled(isset($blocked[$withdrawal->id]))><i class="fas fa-check" aria-hidden="true"></i> อนุมัติ</button>
                         </form>
                     </div>
                     <div class="tr-desk-f" x-show="rejecting" x-cloak>
@@ -154,7 +177,7 @@
     {{-- อนุมัติหลายรายการ --}}
     <form action="{{ route('admin.withdrawals.batch-approve') }}" method="POST" class="tr-bulk" x-show="selectedIds.length > 0" x-cloak
           data-confirm-title="อนุมัติคำขอที่เลือก"
-          :data-confirm-amount="sum" :data-confirm="'อนุมัติคำขอถอนเงิน ' + selectedIds.length + ' รายการพร้อมกัน ตรวจบัญชีปลายทางครบทุกรายการแล้วใช่ไหม'"
+          :data-confirm-amount="sum" :data-confirm="ask" :data-confirm-tone="risky ? 'danger' : ''"
           data-confirm-ok="อนุมัติทั้งหมด">
         @csrf
         <template x-for="id in selectedIds" :key="id"><input type="hidden" name="withdrawal_ids[]" :value="id"></template>
