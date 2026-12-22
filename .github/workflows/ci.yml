@@ -352,8 +352,18 @@ jobs:
             CURRENT="0.0.0"
           fi
 
-          # Bump patch version
-          NEW=$(semver -i patch "$CURRENT")
+          # เลขเวอร์ชันหลัก: ถ้ายังต่ำกว่านี้ รอบนี้ขึ้นเป็น X.0.0 จากนั้นนับ patch ต่อตามปกติ
+          RELEASE_MAJOR=5
+          next_version() {
+            if [ "${1%%.*}" -lt "$RELEASE_MAJOR" ]; then
+              echo "$RELEASE_MAJOR.0.0"
+            else
+              semver -i patch "$1"
+            fi
+          }
+
+          # Bump version
+          NEW=$(next_version "$CURRENT")
           echo "new=$NEW" >> $GITHUB_OUTPUT
           echo "current=$CURRENT" >> $GITHUB_OUTPUT
 
@@ -387,7 +397,7 @@ jobs:
               # Re-read current version from remote and bump again
               git reset --hard "origin/$TARGET_BRANCH"
               REMOTE_VER=$(cat VERSION 2>/dev/null | tr -d '[:space:]' || echo "0.0.0")
-              NEW=$(semver -i patch "$REMOTE_VER")
+              NEW=$(next_version "$REMOTE_VER")
               echo "new=$NEW" >> $GITHUB_OUTPUT
               echo "$NEW" > VERSION
               npm version $NEW --no-git-tag-version --allow-same-version 2>/dev/null || true
