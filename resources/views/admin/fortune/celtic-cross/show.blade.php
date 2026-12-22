@@ -115,7 +115,7 @@
                             <p class="tr-hint">[{{ $pos }}] {{ $positions[$pos]['name'] ?? '?' }}</p>
                             @if($card)
                                 @if(! empty($card['image_url']))
-                                    <img src="{{ $card['image_url'] }}" alt="{{ $card['card_name_th'] ?? '' }}" class="mx-auto my-2 rounded-lg" style="max-height:190px;" loading="lazy">
+                                    <img src="{{ $card['image_url'] }}" alt="{{ $card['card_name_th'] ?? '' }}" class="mx-auto my-2 rounded-lg max-h-[190px]" loading="lazy">
                                 @endif
                                 <p class="font-semibold">{{ $card['card_name_th'] ?? '?' }}</p>
                                 <p class="tr-hint">{{ $card['card_name_en'] ?? '' }}</p>
@@ -215,7 +215,7 @@
                                             </div>
                                             <div class="flex items-center gap-2 mt-2">
                                                 <label class="inline-flex items-center gap-2"><input type="checkbox" class="tr-check" x-model="custom"> กำหนดเอง</label>
-                                                <input type="number" name="minutes" x-model.number="minutes" :readonly="!custom" min="1" max="300" required class="tr-input" style="width:110px" aria-label="จำนวนนาที">
+                                                <input type="number" name="minutes" x-model.number="minutes" :readonly="!custom" min="1" max="300" required class="tr-input w-[110px]" aria-label="จำนวนนาที">
                                                 <span class="tr-hint">นาที (1-300)</span>
                                             </div>
                                         </div>

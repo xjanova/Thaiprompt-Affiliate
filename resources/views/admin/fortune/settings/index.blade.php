@@ -141,7 +141,7 @@
         @method('PUT')
 
         {{-- Status Card --}}
-        <div class="tr-card p-5 mb-6" data-fortune-tab="platform" style="border-left:4px solid var(--tr-gold-line);">
+        <div class="tr-card p-5 mb-6 border-l-4 border-l-tr-gold-line" data-fortune-tab="platform">
             <div class="flex items-center justify-between">
                 <div>
                     <h3 class="text-xl font-bold mb-2 text-tr-ink"><i class="fas fa-power-off text-tr-gold-ink" aria-hidden="true"></i> สถานะระบบ</h3>

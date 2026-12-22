@@ -19,20 +19,20 @@
     {{-- หมายเหตุ: x-show+x-cloak ครอบ wrapper เปล่า (default block) — กริดอยู่ชั้นใน
          เพื่อกัน gotcha theme-v4: inline display:grid + x-show จะถูก Alpine cache แล้วคืนเป็น block (กริดหาย) --}}
     <div x-show="activeTab === 'config'" x-cloak>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:18px;">
+    <div class="grid grid-cols-[repeat(auto-fit,minmax(min(420px,100%),1fr))] gap-4">
 
         {{-- Editor Panel (ซ้าย) --}}
-        <div style="display:flex;flex-direction:column;gap:18px;">
+        <div class="flex flex-col gap-4">
 
             {{-- Theme Settings --}}
             <div class="tr-card p-4 md:p-5">
                 <h2 class="flex items-center gap-2 mb-4 text-base font-semibold text-tr-ink"><i class="fas fa-palette text-tr-gold-ink" aria-hidden="true"></i> ตั้งค่า Theme</h2>
 
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;">
+                <div class="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3.5">
                     {{-- Gradient Start --}}
                     <div>
                         <label class="tr-label">สีพื้นหลัง (บน)</label>
-                        <div style="display:flex;align-items:center;gap:8px;">
+                        <div class="flex items-center gap-2">
                             <input type="color" class="h-10 w-11 shrink-0 cursor-pointer rounded-lg border border-tr-border" x-model="config.theme.bg_gradient_start">
                             <div class="flex-1 min-w-0">
                                 <input class="tr-input tr-code" type="text" x-model="config.theme.bg_gradient_start">
@@ -43,7 +43,7 @@
                     {{-- Gradient End --}}
                     <div>
                         <label class="tr-label">สีพื้นหลัง (ล่าง)</label>
-                        <div style="display:flex;align-items:center;gap:8px;">
+                        <div class="flex items-center gap-2">
                             <input type="color" class="h-10 w-11 shrink-0 cursor-pointer rounded-lg border border-tr-border" x-model="config.theme.bg_gradient_end">
                             <div class="flex-1 min-w-0">
                                 <input class="tr-input tr-code" type="text" x-model="config.theme.bg_gradient_end">
@@ -54,7 +54,7 @@
                     {{-- Grid Line Color --}}
                     <div>
                         <label class="tr-label">สีเส้นแบ่ง</label>
-                        <div style="display:flex;align-items:center;gap:8px;">
+                        <div class="flex items-center gap-2">
                             <input type="color" class="h-10 w-11 shrink-0 cursor-pointer rounded-lg border border-tr-border" x-model="config.theme.grid_line_color">
                             <div class="flex-1 min-w-0">
                                 <input class="tr-input tr-code" type="text" x-model="config.theme.grid_line_color">
@@ -65,7 +65,7 @@
                     {{-- Branding Color --}}
                     <div>
                         <label class="tr-label">สี Branding</label>
-                        <div style="display:flex;align-items:center;gap:8px;">
+                        <div class="flex items-center gap-2">
                             <input type="color" class="h-10 w-11 shrink-0 cursor-pointer rounded-lg border border-tr-border" x-model="config.theme.branding_color">
                             <div class="flex-1 min-w-0">
                                 <input class="tr-input tr-code" type="text" x-model="config.theme.branding_color">
@@ -75,7 +75,7 @@
                 </div>
 
                 {{-- Branding Text --}}
-                <div style="margin-top:14px;">
+                <div class="mt-3.5">
                     <label class="tr-label">ข้อความ Branding</label>
                     <div>
                         <input class="tr-input" type="text" x-model="config.theme.branding_text">
@@ -83,13 +83,13 @@
                 </div>
 
                 {{-- Toggles --}}
-                <div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:22px;">
-                    <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                <div class="mt-3.5 flex flex-wrap gap-5">
+                    <label class="flex items-center gap-2 cursor-pointer">
                         <input type="checkbox" x-model="config.theme.show_stars"
                                class="tr-check">
                         <span>แสดงดาว</span>
                     </label>
-                    <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                    <label class="flex items-center gap-2 cursor-pointer">
                         <input type="checkbox" x-model="config.theme.show_moon"
                                class="tr-check">
                         <span>แสดงพระจันทร์</span>
@@ -102,12 +102,12 @@
                 <h2 class="flex items-center gap-2 mb-4 text-base font-semibold text-tr-ink"><i class="fas fa-toggle-on text-tr-gold-ink" aria-hidden="true"></i> แก้ไขปุ่ม (<span x-text="config.buttons.length"></span> ปุ่ม)</h2>
 
                 {{-- Button Tabs --}}
-                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+                <div class="flex flex-wrap gap-2 mb-3.5">
                     <template x-for="(btn, idx) in config.buttons" :key="idx">
                         <button type="button" @click="activeButton = idx"
                                 :class="activeButton === idx ? 'tr-btn tr-btn-sm tr-btn-primary' : 'tr-btn tr-btn-sm'">
                             <span x-text="'ปุ่ม ' + (idx + 1)"></span>
-                            <span style="opacity:.75;" x-text="': ' + (btn.label || '-')"></span>
+                            <span class="opacity-75" x-text="': ' + (btn.label || '-')"></span>
                         </button>
                     </template>
                 </div>
@@ -116,7 +116,7 @@
                 <template x-if="config.buttons[activeButton]">
                     <div class="flex flex-col gap-3.5 rounded-xl border border-tr-border p-4">
                         {{-- Label + Subtitle --}}
-                        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;">
+                        <div class="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3.5">
                             <div>
                                 <label class="tr-label">ข้อความหลัก</label>
                                 <div>
@@ -140,7 +140,7 @@
                         </div>
 
                         {{-- Icon + Glow --}}
-                        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;">
+                        <div class="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3.5">
                             <div>
                                 <label class="tr-label">ไอคอน</label>
                                 <div>
@@ -155,8 +155,8 @@
                                     </select>
                                 </div>
                             </div>
-                            <div style="display:flex;align-items:flex-end;">
-                                <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                            <div class="flex items-end">
+                                <label class="flex items-center gap-2 cursor-pointer">
                                     <input type="checkbox" x-model="config.buttons[activeButton].glow"
                                            class="tr-check">
                                     <span>เอฟเฟกต์เรืองแสง (Glow)</span>
@@ -165,10 +165,10 @@
                         </div>
 
                         {{-- Colors --}}
-                        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;">
+                        <div class="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3.5">
                             <div>
                                 <label class="tr-label">สีข้อความ</label>
-                                <div style="display:flex;align-items:center;gap:8px;">
+                                <div class="flex items-center gap-2">
                                     <input type="color" class="h-10 w-11 shrink-0 cursor-pointer rounded-lg border border-tr-border" x-model="config.buttons[activeButton].text_color">
                                     <div class="flex-1 min-w-0">
                                         <input class="tr-input tr-code" type="text" x-model="config.buttons[activeButton].text_color">
@@ -177,7 +177,7 @@
                             </div>
                             <div>
                                 <label class="tr-label">สี Subtitle</label>
-                                <div style="display:flex;align-items:center;gap:8px;">
+                                <div class="flex items-center gap-2">
                                     <input type="color" class="h-10 w-11 shrink-0 cursor-pointer rounded-lg border border-tr-border" x-model="config.buttons[activeButton].subtitle_color">
                                     <div class="flex-1 min-w-0">
                                         <input class="tr-input tr-code" type="text" x-model="config.buttons[activeButton].subtitle_color">
@@ -186,7 +186,7 @@
                             </div>
                             <div>
                                 <label class="tr-label">สีพื้นปุ่ม</label>
-                                <div style="display:flex;align-items:center;gap:8px;">
+                                <div class="flex items-center gap-2">
                                     <input type="color" class="h-10 w-11 shrink-0 cursor-pointer rounded-lg border border-tr-border"
                                            :value="config.buttons[activeButton].bg_color || '#000000'"
                                            @input="config.buttons[activeButton].bg_color = $event.target.value">
@@ -197,33 +197,33 @@
                                                placeholder="ไม่มี">
                                     </div>
                                 </div>
-                                <button @click="config.buttons[activeButton].bg_color = null"
-                                        style="margin-top:5px;font-size:12px;color:var(--tr-danger);background:transparent;border:0;cursor:pointer;">ล้างสีพื้น</button>
+                                <button class="mt-1 text-xs text-tr-danger bg-transparent border-0 cursor-pointer" @click="config.buttons[activeButton].bg_color = null"
+                                       >ล้างสีพื้น</button>
                             </div>
                         </div>
 
                         {{-- Font Sizes --}}
-                        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;">
+                        <div class="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3.5">
                             <div>
                                 <label class="tr-label">
-                                    ขนาดตัวอักษร: <span style="font-family:monospace;color:var(--tr-gold-ink);" x-text="config.buttons[activeButton].font_size + 'px'"></span>
+                                    ขนาดตัวอักษร: <span class="font-mono text-tr-gold-ink" x-text="config.buttons[activeButton].font_size + 'px'"></span>
                                 </label>
-                                <input type="range" x-model.number="config.buttons[activeButton].font_size"
+                                <input class="w-full h-2 rounded-lg cursor-pointer" type="range" x-model.number="config.buttons[activeButton].font_size"
                                        min="24" max="96" step="2"
-                                       style="width:100%;height:8px;border-radius:8px;cursor:pointer;accent-color:var(--tr-gold-ink);">
+                                       style="accent-color:var(--tr-gold-ink)">
                             </div>
                             <div>
                                 <label class="tr-label">
-                                    ขนาด Subtitle: <span style="font-family:monospace;color:var(--tr-gold-ink);" x-text="config.buttons[activeButton].subtitle_size + 'px'"></span>
+                                    ขนาด Subtitle: <span class="font-mono text-tr-gold-ink" x-text="config.buttons[activeButton].subtitle_size + 'px'"></span>
                                 </label>
-                                <input type="range" x-model.number="config.buttons[activeButton].subtitle_size"
+                                <input class="w-full h-2 rounded-lg cursor-pointer" type="range" x-model.number="config.buttons[activeButton].subtitle_size"
                                        min="16" max="64" step="2"
-                                       style="width:100%;height:8px;border-radius:8px;cursor:pointer;accent-color:var(--tr-gold-ink);">
+                                       style="accent-color:var(--tr-gold-ink)">
                             </div>
                         </div>
 
                         {{-- Action --}}
-                        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;">
+                        <div class="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3.5">
                             <div>
                                 <label class="tr-label">Action Type</label>
                                 <div>
@@ -254,32 +254,32 @@
         </div>
 
         {{-- Preview Panel (ขวา) --}}
-        <div style="display:flex;flex-direction:column;gap:18px;">
-            <div class="tr-card p-4 md:p-5" style="position:sticky;top:84px;">
+        <div class="flex flex-col gap-4">
+            <div class="tr-card p-4 md:p-5 sticky" style="top:84px">
                 <h2 class="flex items-center gap-2 mb-4 text-base font-semibold text-tr-ink"><i class="fas fa-eye text-tr-gold-ink" aria-hidden="true"></i> Live Preview</h2>
 
                 {{-- Preview Image --}}
-                <div class="rounded-xl bg-tr-sunken" style="overflow:hidden;min-height:200px;display:flex;align-items:center;justify-content:center;padding:0;">
+                <div class="rounded-xl bg-tr-sunken overflow-hidden min-h-[200px] flex items-center justify-center p-0">
                     <template x-if="previewUrl">
-                        <img :src="previewUrl + '?t=' + Date.now()" alt="Preview Rich Menu"
-                             style="width:100%;border-radius:14px;display:block;">
+                        <img class="w-full rounded-xl block" :src="previewUrl + '?t=' + Date.now()" alt="Preview Rich Menu"
+                            >
                     </template>
                     <template x-if="!previewUrl && !previewLoading">
-                        <div style="text-align:center;padding:48px 12px;" class="text-tr-muted">
-                            <div style="font-size:34px;margin-bottom:8px;"><i class="fas fa-image"></i></div>
+                        <div class="text-tr-muted text-center py-12 px-3">
+                            <div class="text-4xl mb-2"><i class="fas fa-image"></i></div>
                             <p>กด "Preview" เพื่อดูตัวอย่าง</p>
                         </div>
                     </template>
                     <template x-if="previewLoading">
-                        <div style="text-align:center;padding:48px 12px;">
-                            <i class="fas fa-spinner fa-spin" style="font-size:28px;color:var(--tr-gold-ink);margin-bottom:10px;"></i>
-                            <p class="text-tr-muted" style="font-size:14px;">กำลังสร้าง preview...</p>
+                        <div class="text-center py-12 px-3">
+                            <i class="fas fa-spinner fa-spin text-2xl text-tr-gold-ink mb-2.5"></i>
+                            <p class="text-tr-muted text-sm">กำลังสร้าง preview...</p>
                         </div>
                     </template>
                 </div>
 
                 {{-- Action Buttons --}}
-                <div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:10px;">
+                <div class="mt-3.5 flex flex-wrap gap-2.5">
                     <button @click="generatePreview()" :disabled="loading"
                             class="tr-btn flex-1">
                         <template x-if="previewLoading"><i class="fas fa-spinner fa-spin"></i></template>
@@ -289,7 +289,7 @@
                             class="tr-btn flex-1">
                         <i class="fas fa-floppy-disk"></i> Save Draft
                     </button>
-                    <form class="flex-1" style="min-width:180px;" @submit.prevent="deployFromEditor('config')" data-confirm="ยืนยันการ Deploy Rich Menu จาก Config?&#10;&#10;Rich Menu เดิมจะถูกแทนที่" data-confirm-ok="Deploy">
+                    <form class="flex-1 min-w-[180px]" @submit.prevent="deployFromEditor('config')" data-confirm="ยืนยันการ Deploy Rich Menu จาก Config?&#10;&#10;Rich Menu เดิมจะถูกแทนที่" data-confirm-ok="Deploy">
                         <button type="submit" :disabled="loading"
                             class="tr-btn tr-btn-primary w-full">
                         <template x-if="deployLoading"><i class="fas fa-spinner fa-spin"></i></template>
@@ -305,17 +305,17 @@
     {{-- ========== Tab 2: Custom Upload ========== --}}
     {{-- กัน gotcha เดียวกัน: x-show ครอบ wrapper เปล่า, กริดอยู่ชั้นใน --}}
     <div x-show="activeTab === 'custom'" x-cloak>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:18px;">
+    <div class="grid grid-cols-[repeat(auto-fit,minmax(min(420px,100%),1fr))] gap-4">
 
         {{-- Upload Panel (ซ้าย) --}}
-        <div style="display:flex;flex-direction:column;gap:18px;">
+        <div class="flex flex-col gap-4">
 
             {{-- Upload Zone --}}
             <div class="tr-card p-4 md:p-5">
                 <h2 class="flex items-center gap-2 mb-4 text-base font-semibold text-tr-ink"><i class="fas fa-folder-open text-tr-gold-ink" aria-hidden="true"></i> อัปโหลดภาพ Rich Menu</h2>
 
-                <div class="bg-tr-sunken"
-                     style="border:2px dashed var(--tr-field);border-radius:14px;padding:32px;text-align:center;cursor:pointer;transition:border-color .2s;"
+                <div class="bg-tr-sunken rounded-xl p-8 text-center cursor-pointer"
+                     style="border:2px dashed var(--tr-field); transition:border-color .2s"
                      @click="$refs.fileInput.click()"
                      @dragover.prevent="dragOver = true"
                      @dragleave.prevent="dragOver = false"
@@ -323,22 +323,22 @@
                      :style="dragOver ? 'border-color:var(--tr-gold-line);' : ''">
                     <input type="file" x-ref="fileInput" @change="handleFileSelect($event)"
                            accept="image/png,image/jpeg" style="display:none;">
-                    <div style="font-size:34px;margin-bottom:12px;color:var(--tr-gold-ink);"><i class="fas fa-upload"></i></div>
-                    <p style="color:var(--tr-ink);font-weight:600;">คลิกหรือลากไฟล์มาวาง</p>
-                    <p class="text-tr-muted" style="font-size:13px;margin-top:4px;">PNG/JPG ขนาด 2500x1686 หรือ 2500x843</p>
+                    <div class="text-4xl mb-3 text-tr-gold-ink"><i class="fas fa-upload"></i></div>
+                    <p class="text-tr-ink font-semibold">คลิกหรือลากไฟล์มาวาง</p>
+                    <p class="text-tr-muted text-sm mt-1">PNG/JPG ขนาด 2500x1686 หรือ 2500x843</p>
                 </div>
 
                 <template x-if="uploadLoading">
-                    <div style="margin-top:14px;display:flex;align-items:center;gap:10px;color:var(--tr-gold-ink);">
+                    <div class="mt-3.5 flex items-center gap-2.5 text-tr-gold-ink">
                         <i class="fas fa-spinner fa-spin"></i>
-                        <span style="font-size:14px;font-weight:600;">กำลังอัปโหลด...</span>
+                        <span class="text-sm font-semibold">กำลังอัปโหลด...</span>
                     </div>
                 </template>
             </div>
 
             {{-- Areas Editor --}}
             <div class="tr-card p-4 md:p-5">
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
+                <div class="flex items-center justify-between gap-3 mb-3.5 flex-wrap">
                     <h2 class="flex items-center gap-2 mb-4 text-base font-semibold text-tr-ink"><i class="fas fa-vector-square text-tr-gold-ink" aria-hidden="true"></i> พื้นที่คลิก (Areas)</h2>
                     <button @click="useDefaultAreas()" class="tr-btn tr-btn-sm">
                         ใช้ Default 6 ปุ่ม
@@ -346,16 +346,16 @@
                 </div>
 
                 {{-- Areas List --}}
-                <div style="display:flex;flex-direction:column;gap:12px;max-height:384px;overflow-y:auto;">
+                <div class="flex flex-col gap-3 max-h-[384px] overflow-y-auto">
                     <template x-for="(area, idx) in customAreas" :key="idx">
                         <div class="flex items-start gap-3 rounded-xl border border-tr-border p-3">
-                            <div style="flex:1;display:flex;flex-direction:column;gap:8px;">
-                                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                            <div class="flex-1 flex flex-col gap-2">
+                                <div class="flex items-center gap-2 flex-wrap">
                                     <span class="tr-pill" x-text="'Area ' + (idx + 1)"></span>
-                                    <span class="text-tr-muted" style="font-size:11px;font-family:monospace;"
+                                    <span class="text-tr-muted text-xs font-mono"
                                           x-text="area.bounds.x + ',' + area.bounds.y + ' ' + area.bounds.width + 'x' + area.bounds.height"></span>
                                 </div>
-                                <div style="display:grid;grid-template-columns:1fr 2fr;gap:8px;">
+                                <div class="grid grid-cols-[1fr_2fr] gap-2">
                                     <div>
                                         <select class="tr-select" x-model="area.action.type">
                                             <option value="message">Message</option>
@@ -379,46 +379,46 @@
                 </div>
 
                 <template x-if="customAreas.length === 0">
-                    <p class="text-tr-muted" style="font-size:13px;text-align:center;padding:16px 0;">ยังไม่มี area — กด "ใช้ Default 6 ปุ่ม" หรือวาดบนภาพ</p>
+                    <p class="text-tr-muted text-sm text-center py-4 px-0">ยังไม่มี area — กด "ใช้ Default 6 ปุ่ม" หรือวาดบนภาพ</p>
                 </template>
             </div>
         </div>
 
         {{-- Preview + Canvas Panel (ขวา) --}}
-        <div style="display:flex;flex-direction:column;gap:18px;">
-            <div class="tr-card p-4 md:p-5" style="position:sticky;top:84px;">
+        <div class="flex flex-col gap-4">
+            <div class="tr-card p-4 md:p-5 sticky" style="top:84px">
                 <h2 class="flex items-center gap-2 mb-4 text-base font-semibold text-tr-ink"><i class="fas fa-image text-tr-gold-ink" aria-hidden="true"></i> ภาพที่อัปโหลด</h2>
 
                 {{-- Canvas Area --}}
-                <div class="rounded-xl bg-tr-sunken" style="position:relative;overflow:hidden;min-height:200px;padding:0;">
+                <div class="rounded-xl bg-tr-sunken relative overflow-hidden min-h-[200px] p-0">
                     <template x-if="customImageUrl">
-                        <div style="position:relative;">
-                            <img :src="customImageUrl" alt="Custom Rich Menu" style="width:100%;border-radius:14px;display:block;"
+                        <div class="relative">
+                            <img class="w-full rounded-xl block" :src="customImageUrl" alt="Custom Rich Menu"
                                  x-ref="customImage"
                                  @load="canvasReady = true">
 
                             {{-- Area Overlays --}}
                             <template x-for="(area, idx) in customAreas" :key="'overlay-' + idx">
-                                <div style="position:absolute;border:2px solid var(--tr-danger);background:rgba(217,83,79,.1);display:flex;align-items:center;justify-content:center;cursor:pointer;"
+                                <div class="absolute flex items-center justify-center cursor-pointer border-2 border-tr-danger bg-tr-danger-soft"
                                      :style="getAreaOverlayStyle(area.bounds)"
                                      :title="'Area ' + (idx + 1) + ': ' + (area.action.text || area.action.data || '')">
-                                    <span style="color:var(--tr-danger);font-weight:700;font-size:12px;background:rgba(255,255,255,.85);padding:0 4px;border-radius:4px;"
+                                    <span class="text-tr-danger font-bold text-xs py-0 px-1 rounded-md" style="background:rgba(255,255,255,.85)"
                                           x-text="idx + 1"></span>
                                 </div>
                             </template>
                         </div>
                     </template>
                     <template x-if="!customImageUrl">
-                        <div style="text-align:center;padding:48px 12px;" class="text-tr-muted">
-                            <div style="font-size:34px;margin-bottom:8px;"><i class="fas fa-image"></i></div>
+                        <div class="text-tr-muted text-center py-12 px-3">
+                            <div class="text-4xl mb-2"><i class="fas fa-image"></i></div>
                             <p>อัปโหลดภาพเพื่อดูตัวอย่าง</p>
                         </div>
                     </template>
                 </div>
 
                 {{-- Deploy Custom --}}
-                <div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:10px;">
-                    <form class="flex-1" style="min-width:180px;" @submit.prevent="deployFromEditor('custom')" data-confirm="ยืนยันการ Deploy ภาพ Custom Rich Menu?&#10;&#10;Rich Menu เดิมจะถูกแทนที่" data-confirm-ok="Deploy">
+                <div class="mt-3.5 flex flex-wrap gap-2.5">
+                    <form class="flex-1 min-w-[180px]" @submit.prevent="deployFromEditor('custom')" data-confirm="ยืนยันการ Deploy ภาพ Custom Rich Menu?&#10;&#10;Rich Menu เดิมจะถูกแทนที่" data-confirm-ok="Deploy">
                         <button type="submit"
                             :disabled="loading || !customImagePath || customAreas.length === 0"
                             class="tr-btn tr-btn-primary w-full">
@@ -429,7 +429,7 @@
                 </div>
 
                 <template x-if="!customImagePath || customAreas.length === 0">
-                    <p class="text-tr-muted" style="margin-top:8px;font-size:12px;">
+                    <p class="text-tr-muted mt-2 text-xs">
                         <template x-if="!customImagePath">
                             <span>กรุณาอัปโหลดภาพก่อน</span>
                         </template>
@@ -445,12 +445,12 @@
 
     {{-- ========== Messages (toast — คง logic เดิม) ========== --}}
     <div x-show="successMessage" x-cloak x-transition
-         class="tr-card p-4"
-         style="position:fixed;bottom:24px;right:24px;z-index:50;max-width:380px;border-left:4px solid var(--tr-success);">
-        <div style="display:flex;align-items:flex-start;gap:12px;">
-            <span style="color:var(--tr-success);font-size:20px;"><i class="fas fa-circle-check"></i></span>
-            <div style="flex:1;">
-                <p style="color:var(--tr-ink);font-weight:600;font-size:14px;" x-text="successMessage"></p>
+         class="tr-card p-4 max-w-[380px] fixed border-l-4 border-l-tr-success"
+         style="bottom:24px; right:24px; z-index:50">
+        <div class="flex items-start gap-3">
+            <span class="text-tr-success text-xl"><i class="fas fa-circle-check"></i></span>
+            <div class="flex-1">
+                <p class="text-tr-ink font-semibold text-sm" x-text="successMessage"></p>
             </div>
             <button @click="successMessage = null" type="button" class="tr-btn tr-btn-sm tr-btn-ghost" aria-label="ปิด" title="ปิด">
                 <i class="fas fa-xmark"></i>
@@ -459,12 +459,12 @@
     </div>
 
     <div x-show="errorMessage" x-cloak x-transition
-         class="tr-card p-4"
-         style="position:fixed;bottom:24px;right:24px;z-index:50;max-width:380px;border-left:4px solid var(--tr-danger);">
-        <div style="display:flex;align-items:flex-start;gap:12px;">
-            <span style="color:var(--tr-danger);font-size:20px;"><i class="fas fa-circle-xmark"></i></span>
-            <div style="flex:1;">
-                <p style="color:var(--tr-ink);font-weight:600;font-size:14px;" x-text="errorMessage"></p>
+         class="tr-card p-4 max-w-[380px] fixed border-l-4 border-l-tr-danger"
+         style="bottom:24px; right:24px; z-index:50">
+        <div class="flex items-start gap-3">
+            <span class="text-tr-danger text-xl"><i class="fas fa-circle-xmark"></i></span>
+            <div class="flex-1">
+                <p class="text-tr-ink font-semibold text-sm" x-text="errorMessage"></p>
             </div>
             <button @click="errorMessage = null" type="button" class="tr-btn tr-btn-sm tr-btn-ghost" aria-label="ปิด" title="ปิด">
                 <i class="fas fa-xmark"></i>

@@ -165,7 +165,7 @@
                     </template>
                     <div>
                         <div class="tr-hint">Caption:</div>
-                        <div class="break-words" style="white-space:pre-wrap;" x-text="modalPost.caption || '-'"></div>
+                        <div class="break-words whitespace-pre-wrap" x-text="modalPost.caption || '-'"></div>
                     </div>
                     <template x-if="modalPost.image_prompt">
                         <div>

@@ -5,7 +5,7 @@
 @php
     $percent = $free['cap'] > 0 ? min(100, (int) round($free['used'] * 100 / $free['cap'])) : 0;
 @endphp
-<div class="tp-card p-5 md:p-6 mb-6" x-data="googleFreeVoice()">
+<div class="tr-card p-5 md:p-6 mb-6" x-data="googleFreeVoice()">
     <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
         <div>
             <h2 class="text-lg font-bold text-tr-ink"><i class="fas fa-volume-high" aria-hidden="true"></i> เสียงอ่านฟรี (Google Cloud)</h2>
@@ -62,7 +62,7 @@
         <div class="md:col-span-3">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <span class="text-sm font-medium text-tr-ink">เสียงไทยของแต่ละห้อง</span>
-                <button type="button" @click="loadVoices()" class="tp-btn" :disabled="testing">
+                <button type="button" @click="loadVoices()" class="tr-btn" :disabled="testing">
                     <span x-text="testing ? 'กำลังทดสอบ…' : 'ทดสอบกุญแจ + ดึงรายชื่อเสียง'"></span>
                 </button>
             </div>
@@ -79,7 +79,7 @@
                                 <option :value="v.name" x-text="v.name + (v.gender ? ' · ' + (v.gender === 'female' ? 'หญิง' : v.gender === 'male' ? 'ชาย' : v.gender) : '')"></option>
                             </template>
                         </select>
-                        <button type="button" @click="playSample('{{ $pKey }}')" class="tp-btn w-full justify-center mt-2"
+                        <button type="button" @click="playSample('{{ $pKey }}')" class="tr-btn w-full justify-center mt-2"
                                 :disabled="busy['{{ $pKey }}'] || !hasKey">
                             <span x-show="busy['{{ $pKey }}']" x-cloak>กำลังสร้าง…</span>
                             <span x-show="!busy['{{ $pKey }}']"><i class="fas fa-play" aria-hidden="true"></i> ฟังตัวอย่าง</span>
@@ -94,7 +94,7 @@
         </div>
 
         <div class="md:col-span-3 flex justify-end">
-            <button type="submit" class="tp-btn"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึกเสียงอ่านฟรี</button>
+            <button type="submit" class="tr-btn"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึกเสียงอ่านฟรี</button>
         </div>
     </form>
 

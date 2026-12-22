@@ -72,7 +72,7 @@
                     </div>
                 </template>
 
-                <div x-show="flashMessage" x-transition x-cloak class="tr-alert" :class="flashType === 'success' ? 'is-success' : 'is-danger'" style="white-space:pre-line;" role="status">
+                <div x-show="flashMessage" x-transition x-cloak class="tr-alert whitespace-pre-line" :class="flashType === 'success' ? 'is-success' : 'is-danger'" role="status">
                     <span x-text="flashMessage"></span>
                 </div>
             </div>
@@ -139,7 +139,7 @@
                     @if($reading->{$tpField})
                         <details class="ml-auto max-w-[85%] rounded-xl border border-tr-gold-line px-4 py-3">
                             <summary class="cursor-pointer font-semibold"><i class="fas fa-wand-magic-sparkles text-tr-gold-ink" aria-hidden="true"></i> {{ $tpTitle }}</summary>
-                            <div class="mt-2 break-words" style="white-space:pre-wrap;">{{ $reading->{$tpField} }}</div>
+                            <div class="mt-2 break-words whitespace-pre-wrap">{{ $reading->{$tpField} }}</div>
                         </details>
                     @endif
                 @endforeach
@@ -148,7 +148,7 @@
                     @if($log->message)
                         <div class="ml-auto max-w-[85%] rounded-xl border border-tr-gold-line px-4 py-3">
                             <span class="block tr-hint">{{ $log->user?->name ?? 'ระบบ' }} · {{ $tpClean($log->getActionLabel()) }} · {{ $log->created_at->format('d/m/Y H:i') }} น.</span>
-                            <div class="break-words" style="white-space:pre-wrap;">{{ $log->message }}</div>
+                            <div class="break-words whitespace-pre-wrap">{{ $log->message }}</div>
                         </div>
                     @else
                         <p class="tr-hint text-center">
@@ -160,7 +160,7 @@
                 <template x-for="(m, i) in sent" :key="i">
                     <div class="ml-auto max-w-[85%] rounded-xl border border-tr-gold-line px-4 py-3">
                         <span class="block tr-hint">เพิ่งส่ง</span>
-                        <div class="break-words" style="white-space:pre-wrap;" x-text="m"></div>
+                        <div class="break-words whitespace-pre-wrap" x-text="m"></div>
                     </div>
                 </template>
 

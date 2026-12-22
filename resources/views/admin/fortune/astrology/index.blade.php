@@ -31,7 +31,7 @@
                 </button>
 
                 {{-- ผลลัพธ์การคำนวณ --}}
-                <div x-show="testResult" x-cloak x-transition class="space-y-2 pt-3" style="border-top:1px solid var(--tr-line);">
+                <div x-show="testResult" x-cloak x-transition class="space-y-2 pt-3 border-t border-t-tr-line">
                     <p><i class="fas fa-calendar-day" aria-hidden="true"></i> <span x-text="testResult?.birth_date"></span> — วัน<span x-text="testResult?.day_of_week"></span></p>
                     <p>
                         <i class="fas fa-star" aria-hidden="true"></i> ดาวเจ้าชนะ:
@@ -55,7 +55,7 @@
                             <p class="font-semibold mb-2"><i class="fas fa-landmark-dome" aria-hidden="true"></i> ตำแหน่งดาวในภพ:</p>
                             <div class="grid grid-cols-3 sm:grid-cols-4 gap-2">
                                 <template x-for="pos in testResult.planet_positions" :key="pos.house_number">
-                                    <div class="rounded-lg p-2 text-center" style="border:1px solid var(--tr-line);">
+                                    <div class="rounded-lg p-2 text-center border border-tr-line">
                                         <div class="tr-hint" x-text="pos.house_name"></div>
                                         <template x-if="pos.planets.length > 0">
                                             <div>
@@ -171,7 +171,7 @@
                 <tbody>
                     @foreach($planets as $key => $planet)
                         <tr>
-                            <td data-label="สัญลักษณ์"><span style="font-size:1.25rem;">{{ $planet['symbol'] }}</span></td>
+                            <td data-label="สัญลักษณ์"><span class="text-xl">{{ $planet['symbol'] }}</span></td>
                             <td data-label="ชื่อ"><b>{{ $planet['name'] }}</b></td>
                             <td data-label="วัน">
                                 @if(isset($planet['day']))
@@ -181,7 +181,7 @@
                                 @endif
                             </td>
                             {{-- สีประจำดาว (ข้อมูลโหราศาสตร์จริง) --}}
-                            <td data-label="สี"><span class="inline-block w-5 h-5 rounded-full align-middle" style="background:{{ $planet['color'] }}; border:1px solid var(--tr-border);" title="{{ $planet['color'] }}"></span></td>
+                            <td data-label="สี"><span class="inline-block w-5 h-5 rounded-full align-middle border border-tr-border" style="background:{{ $planet['color'] }}" title="{{ $planet['color'] }}"></span></td>
                             <td data-label="รหัส"><span class="tr-code">{{ $key }}</span></td>
                         </tr>
                     @endforeach

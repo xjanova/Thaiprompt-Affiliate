@@ -26,7 +26,7 @@
 <div class="grid xl:grid-cols-3 gap-4 md:gap-5 items-start">
     <div class="xl:col-span-2 space-y-4 min-w-0">
         <section class="tr-card">
-            <div class="tr-card-h pb-3"><i class="fas fa-scroll" aria-hidden="true"></i><h2>ประวัติการดูดวง <span class="tr-hint" style="font-weight:400;">{{ number_format($readings->total()) }} รายการ</span></h2></div>
+            <div class="tr-card-h pb-3"><i class="fas fa-scroll" aria-hidden="true"></i><h2>ประวัติการดูดวง <span class="tr-hint font-normal">{{ number_format($readings->total()) }} รายการ</span></h2></div>
             @forelse($readings as $reading)
                 @php
                     // 🔲 (2026-09-13) ป้าย+สีสถานะ = ขั้นกรวยชุดเดียวกับ Warroom (App\Support\FortuneFunnelStage)

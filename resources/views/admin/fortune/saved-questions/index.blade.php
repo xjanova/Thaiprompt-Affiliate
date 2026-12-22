@@ -76,19 +76,19 @@
                         </div>
                         <div>
                             <span class="tr-hint">คำถาม</span>
-                            <p class="break-words" style="white-space:pre-wrap;">{{ $q->question }}</p>
+                            <p class="break-words whitespace-pre-wrap">{{ $q->question }}</p>
                         </div>
                         @if($q->ai_response)
                             <div class="rounded-lg border border-tr-border p-3">
                                 <span class="tr-hint"><i class="fas fa-robot" aria-hidden="true"></i> AI ตอบ</span>
-                                <p class="break-words" style="white-space:pre-wrap;">{{ $q->ai_response }}</p>
+                                <p class="break-words whitespace-pre-wrap">{{ $q->ai_response }}</p>
                             </div>
                         @endif
                         {{-- แถวที่ AI ตอบตามหลังไม่มี admin_reply — คำตอบอยู่ในกล่อง AI ตอบ ด้านบน --}}
                         @if($q->is_replied && $q->admin_reply)
                             <div class="rounded-lg border border-tr-gold-line p-3">
                                 <span class="tr-hint"><i class="fas fa-user-shield" aria-hidden="true"></i> แอดมินตอบ@if($q->replied_at) · {{ $q->replied_at->diffForHumans() }}@endif</span>
-                                <p class="break-words" style="white-space:pre-wrap;">{{ $q->admin_reply }}</p>
+                                <p class="break-words whitespace-pre-wrap">{{ $q->admin_reply }}</p>
                                 @if($q->is_sent_to_user)<x-royal.status tone="success" icon="fa-paper-plane" label="ส่งถึงผู้ใช้แล้ว" />
                                 @else<x-royal.status tone="warning" icon="fa-triangle-exclamation" label="ยังไม่ได้ส่ง" />@endif
                             </div>

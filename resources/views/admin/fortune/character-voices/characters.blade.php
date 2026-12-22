@@ -24,7 +24,7 @@
     <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
         @foreach($characters as $c)
             <form method="POST" action="{{ route('admin.fortune.character-voices.characters.update', $c) }}"
-                  class="tp-card p-5 space-y-3 {{ $c->is_active ? '' : 'opacity-70' }}">
+                  class="tr-card p-5 space-y-3 {{ $c->is_active ? '' : 'opacity-70' }}">
                 @csrf
                 @method('PUT')
                 <div class="flex flex-wrap items-start justify-between gap-2">
@@ -94,9 +94,9 @@
                     <div class="flex gap-2 w-full sm:w-auto">
                         @unless($c->is_builtin)
                             <button type="submit" form="del-character-{{ $c->id }}"
-                                    class="tp-btn flex-1 sm:flex-none justify-center text-tr-danger"><i class="fas fa-trash" aria-hidden="true"></i> ลบ</button>
+                                    class="tr-btn flex-1 sm:flex-none justify-center text-tr-danger"><i class="fas fa-trash" aria-hidden="true"></i> ลบ</button>
                         @endunless
-                        <button type="submit" class="tp-btn flex-1 sm:flex-none justify-center"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึก</button>
+                        <button type="submit" class="tr-btn flex-1 sm:flex-none justify-center"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึก</button>
                     </div>
                 </div>
             </form>
@@ -111,7 +111,7 @@
     </div>
 
     {{-- ═══ เพิ่มตัวละครใหม่ ═══ --}}
-    <form method="POST" action="{{ route('admin.fortune.character-voices.characters.store') }}" class="tp-card p-5 md:p-6 mt-6 space-y-3">
+    <form method="POST" action="{{ route('admin.fortune.character-voices.characters.store') }}" class="tr-card p-5 md:p-6 mt-6 space-y-3">
         @csrf
         <h2 class="text-lg font-bold text-tr-ink"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่มตัวละครใหม่</h2>
         <p class="text-sm text-tr-muted -mt-1">สำหรับห้องพยากรณ์ใหม่ — รหัสใช้อ้างอิงจากห้องและตั้งแล้วเปลี่ยนไม่ได้</p>
@@ -163,7 +163,7 @@
                       placeholder="[softly] สวัสดีจ้ะ … (ใช้ฟังเทียบเสียงในหน้าตั้งค่า)" class="{{ $input }}">{{ old('sample_text') }}</textarea>
         </div>
         <div class="flex justify-end">
-            <button type="submit" class="tp-btn w-full md:w-auto justify-center"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่มตัวละคร</button>
+            <button type="submit" class="tr-btn w-full md:w-auto justify-center"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่มตัวละคร</button>
         </div>
     </form>
 </div>

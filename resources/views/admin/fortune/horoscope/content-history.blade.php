@@ -33,8 +33,8 @@
         <i class="fas fa-calendar-day" aria-hidden="true"></i>
         <h2>วันที่ {{ $selectedDate->format('d/m/') }}{{ $selectedDate->year + 543 }} <span class="tr-hint">· พบ {{ $contents->count() }} รายการ</span></h2>
         <form method="GET" action="{{ route('admin.fortune.horoscope.content-history', $campaign) }}" class="tr-card-act">
-            <label class="tr-label" for="f-date" style="margin:0;">วันที่</label>
-            <input id="f-date" type="date" name="date" value="{{ $selectedDate->format('Y-m-d') }}" onchange="this.form.submit()" class="tr-input" style="width:auto;">
+            <label class="tr-label m-0" for="f-date">วันที่</label>
+            <input id="f-date" type="date" name="date" value="{{ $selectedDate->format('Y-m-d') }}" onchange="this.form.submit()" class="tr-input w-auto">
         </form>
     </div>
 

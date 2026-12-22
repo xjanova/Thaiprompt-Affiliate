@@ -77,7 +77,7 @@
                         @if($campaign->getMessageToSend())
                             <div>
                                 <span class="tr-hint">ข้อความที่จะส่ง</span>
-                                <p class="break-words" style="white-space:pre-wrap;">{{ $campaign->getMessageToSend() }}</p>
+                                <p class="break-words whitespace-pre-wrap">{{ $campaign->getMessageToSend() }}</p>
                             </div>
                         @endif
                         <div class="space-y-2">

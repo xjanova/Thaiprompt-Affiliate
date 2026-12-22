@@ -56,7 +56,7 @@
 
         @if($reading->user_image_url)
             <x-royal.card title="รูปภาพจากผู้ใช้" icon="fa-image">
-                <img src="{{ $reading->user_image_url }}" alt="รูปจากผู้ใช้" class="max-w-full rounded-lg" style="max-height:24rem;" loading="lazy">
+                <img src="{{ $reading->user_image_url }}" alt="รูปจากผู้ใช้" class="max-w-full rounded-lg max-h-[24rem]" loading="lazy">
             </x-royal.card>
         @endif
 
@@ -97,7 +97,7 @@
                         @endif
                     </div>
                     <div x-show="expanded" x-cloak>
-                        <div x-ref="deepText" class="whitespace-pre-wrap overflow-y-auto pr-2" style="max-height:600px;">{{ $reading->deep_response }}</div>
+                        <div x-ref="deepText" class="whitespace-pre-wrap overflow-y-auto pr-2 max-h-[600px]">{{ $reading->deep_response }}</div>
                     </div>
                 </div>
             @endif
@@ -143,7 +143,7 @@
                                 <strong>AI กำลังสร้างคำทำนาย</strong> <span class="tr-pill">{{ $primaryProvider }}</span>
                                 <p>ระบบกำลังประมวลผลคำทำนายเชิงลึก — <b>แอดมินไม่ต้องทำอะไร</b> หน้าจะรีเฟรชอัตโนมัติเมื่อเสร็จ</p>
                                 <p class="tr-hint">รอมาแล้ว <span id="ai-elapsed">{{ $paidElapsedSec }}</span> วินาที (ปกติใช้ 30-60 วินาที)</p>
-                                <div class="tr-share mt-2"><i id="ai-progress-bar" style="width:5%;--c:var(--tr-gold-line);"></i></div>
+                                <div class="tr-share mt-2"><i class="w-[5%]" id="ai-progress-bar" style="--c:var(--tr-gold-line)"></i></div>
                             </div>
                         </div>
                     @endif
@@ -310,7 +310,7 @@
 
         @if($reading->reading_image_url)
             <x-royal.card title="Birth Chart" icon="fa-chart-pie" hint="ภาพดวงดาวที่ส่งให้ผู้ใช้">
-                <img src="{{ $reading->reading_image_url }}" alt="Birth Chart" class="max-w-full mx-auto rounded-lg" style="max-height:20rem;" loading="lazy">
+                <img src="{{ $reading->reading_image_url }}" alt="Birth Chart" class="max-w-full mx-auto rounded-lg max-h-[20rem]" loading="lazy">
             </x-royal.card>
         @endif
 

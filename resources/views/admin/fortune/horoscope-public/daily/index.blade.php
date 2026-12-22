@@ -28,7 +28,7 @@
                 <input id="f-date" type="date" name="target_date" value="{{ today()->format('Y-m-d') }}" class="tr-input">
             </div>
             <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> สร้างดวงรายวัน</button>
-            <p class="tr-hint flex-1 min-w-0" style="min-width:240px;">ใช้เมื่อรอบอัตโนมัติล้ม — ใบที่มีอยู่แล้วจะถูกข้าม ไม่ยิง AI ซ้ำ (ถ้าอยากให้สร้างใหม่จริง ให้ลบใบนั้นก่อน)</p>
+            <p class="tr-hint flex-1 min-w-0 min-w-[240px]">ใช้เมื่อรอบอัตโนมัติล้ม — ใบที่มีอยู่แล้วจะถูกข้าม ไม่ยิง AI ซ้ำ (ถ้าอยากให้สร้างใหม่จริง ให้ลบใบนั้นก่อน)</p>
         </form>
     </x-royal.card>
 

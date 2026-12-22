@@ -193,7 +193,7 @@
                 <div class="flex flex-wrap gap-2">
                     @foreach(\App\Models\FortuneHoroscopeCampaign::THAI_DAYS as $idx => $dayName)
                         @continue($idx > 6){{-- วันที่โพสคือวันตามปฏิทิน 0-6 (พุธกลางคืนใช้กับวันเกิดเท่านั้น) --}}
-                        <label class="tr-option" style="width:auto;">
+                        <label class="tr-option w-auto">
                             <input type="checkbox" class="tr-check" name="active_days[]" value="{{ $idx }}" @checked(is_array($activeDays) && in_array($idx, $activeDays))>
                             <span>{{ $dayName }}</span>
                         </label>
@@ -205,7 +205,7 @@
                 @php $targetBirthDays = old('target_birth_days', $campaign->target_birth_days ?? []); @endphp
                 <div class="flex flex-wrap gap-2">
                     @foreach(\App\Models\FortuneHoroscopeCampaign::THAI_DAYS as $idx => $dayName)
-                        <label class="tr-option" style="width:auto;">
+                        <label class="tr-option w-auto">
                             <input type="checkbox" class="tr-check" name="target_birth_days[]" value="{{ $idx }}" @checked(is_array($targetBirthDays) && in_array($idx, $targetBirthDays))>
                             <span>{{ $dayName }}</span>
                         </label>

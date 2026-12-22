@@ -29,7 +29,7 @@
     $selectClass = 'w-full rounded-lg border-tr-border text-sm';
 @endphp
 
-<div class="tp-card p-5 md:p-6 mt-6">
+<div class="tr-card p-5 md:p-6 mt-6">
     <div class="flex flex-wrap items-start justify-between gap-2 mb-2">
         <h2 class="text-lg font-bold text-tr-ink"><i class="fas fa-sliders" aria-hidden="true"></i> จูนเสียงละเอียด (ElevenLabs)</h2>
         <span class="px-3 py-1 rounded-full text-xs font-semibold text-tr-info bg-tr-info-soft">
@@ -198,7 +198,7 @@
                     <div class="pt-3 border-t border-tr-border space-y-2">
                         <button type="button" @click="previewTuning('{{ $pKey }}', $el.closest('form'))"
                                 :disabled="tuningPreview['{{ $pKey }}'].busy"
-                                class="tp-btn w-full justify-center disabled:opacity-60 disabled:cursor-wait">
+                                class="tr-btn w-full justify-center disabled:opacity-60 disabled:cursor-wait">
                             <span x-show="!tuningPreview['{{ $pKey }}'].busy"><i class="fas fa-headphones" aria-hidden="true"></i> ลองฟังค่าที่ตั้งตอนนี้</span>
                             <span x-show="tuningPreview['{{ $pKey }}'].busy" x-cloak><i class="fas fa-hourglass-half" aria-hidden="true"></i> ElevenLabs กำลังสร้างเสียง…</span>
                         </button>
@@ -219,7 +219,7 @@
             <p class="text-xs text-tr-muted">
                 รายชื่อเอฟเฟกต์: {{ $audioEffects['live'] ? 'ดึงสดจากบัญชี ElevenLabs' : 'รายชื่อสำรอง (ดึงสดไม่ได้)' }}
             </p>
-            <button type="submit" class="tp-btn w-full md:w-auto justify-center"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึกค่าจูนเสียง</button>
+            <button type="submit" class="tr-btn w-full md:w-auto justify-center"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึกค่าจูนเสียง</button>
         </div>
     </form>
 </div>

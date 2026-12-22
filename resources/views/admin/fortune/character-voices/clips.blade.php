@@ -28,7 +28,7 @@
     @include('admin.fortune.character-voices._flash')
 
     {{-- ═══ ตัวกรอง ═══ --}}
-    <form method="GET" action="{{ route('admin.fortune.character-voices.clips.index') }}" class="tp-card p-4 mb-4 grid grid-cols-2 md:grid-cols-6 gap-3 items-end">
+    <form method="GET" action="{{ route('admin.fortune.character-voices.clips.index') }}" class="tr-card p-4 mb-4 grid grid-cols-2 md:grid-cols-6 gap-3 items-end">
         <div>
             <label class="block text-xs text-tr-muted mb-1">ตัวละคร</label>
             <select name="persona" class="{{ $input }}">
@@ -70,8 +70,8 @@
             <input type="search" name="q" value="{{ $filters['q'] ?? '' }}" maxlength="100" class="{{ $input }}">
         </div>
         <div class="col-span-2 md:col-span-1 flex gap-2">
-            <button type="submit" class="tp-btn flex-1 justify-center"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> กรอง</button>
-            <a href="{{ route('admin.fortune.character-voices.clips.index') }}" class="tp-btn justify-center">ล้าง</a>
+            <button type="submit" class="tr-btn flex-1 justify-center"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> กรอง</button>
+            <a href="{{ route('admin.fortune.character-voices.clips.index') }}" class="tr-btn justify-center">ล้าง</a>
         </div>
     </form>
 
@@ -85,12 +85,12 @@
             @csrf
             @method('DELETE')
             <template x-for="id in selected" :key="id"><input type="hidden" name="ids[]" :value="id"></template>
-            <button type="submit" class="tp-btn text-tr-danger" :disabled="!selected.length"><i class="fas fa-trash" aria-hidden="true"></i> ลบที่เลือก (<span x-text="selected.length"></span>)</button>
+            <button type="submit" class="tr-btn text-tr-danger" :disabled="!selected.length"><i class="fas fa-trash" aria-hidden="true"></i> ลบที่เลือก (<span x-text="selected.length"></span>)</button>
         </form>
     </div>
 
     {{-- ═══ ตาราง ═══ --}}
-    <div class="tp-card overflow-hidden">
+    <div class="tr-card overflow-hidden">
         <div class="overflow-x-auto">
             <table class="tr-table">
                 <thead class="text-xs text-tr-muted bg-tr-sunken">

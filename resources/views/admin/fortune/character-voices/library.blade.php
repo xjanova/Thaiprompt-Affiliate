@@ -39,7 +39,7 @@
 
     @if($character)
         {{-- ═══ แผงสั่งสร้าง ═══ --}}
-        <div class="tp-card p-5 mb-4 space-y-4">
+        <div class="tr-card p-5 mb-4 space-y-4">
             <div class="flex flex-wrap items-start justify-between gap-2">
                 <div>
                     <h2 class="text-lg font-bold text-tr-ink">{{ $character['label'] }} <code class="text-xs font-normal text-tr-muted">{{ $persona }}</code></h2>
@@ -82,16 +82,16 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
-                <button type="button" class="tp-btn" :disabled="running || !selectedLines().length" @click="generateMany(selectedLines())">
+                <button type="button" class="tr-btn" :disabled="running || !selectedLines().length" @click="generateMany(selectedLines())">
                     <i class="fas fa-microphone" aria-hidden="true"></i> สร้างที่เลือก (<span x-text="selectedLines().length"></span>)
                 </button>
-                <button type="button" class="tp-btn" :disabled="running || !missingLines().length" @click="generateMany(missingLines())">
+                <button type="button" class="tr-btn" :disabled="running || !missingLines().length" @click="generateMany(missingLines())">
                     <i class="fas fa-microphone" aria-hidden="true"></i> สร้างที่ยังไม่มีเสียง (<span x-text="missingLines().length"></span>)
                 </button>
-                <button type="button" class="tp-btn" :disabled="running || !activeLines().length" @click="generateMany(activeLines())">
+                <button type="button" class="tr-btn" :disabled="running || !activeLines().length" @click="generateMany(activeLines())">
                     <i class="fas fa-microphone" aria-hidden="true"></i> สร้างทั้งหมด (<span x-text="activeLines().length"></span>)
                 </button>
-                <button type="button" x-show="running" class="tp-btn text-tr-danger" @click="stop = true"><i class="fas fa-stop" aria-hidden="true"></i> หยุด</button>
+                <button type="button" x-show="running" class="tr-btn text-tr-danger" @click="stop = true"><i class="fas fa-stop" aria-hidden="true"></i> หยุด</button>
                 <span x-show="running" class="text-sm text-tr-muted" x-text="progress"></span>
             </div>
             <p class="text-xs text-tr-muted">
@@ -100,7 +100,7 @@
         </div>
 
         {{-- ═══ ตารางบท ═══ --}}
-        <div class="tp-card overflow-hidden">
+        <div class="tr-card overflow-hidden">
             <div class="overflow-x-auto">
                 <table class="tr-table">
                     <thead class="text-xs text-tr-muted bg-tr-sunken">
@@ -153,9 +153,9 @@
                                     <p x-show="line.error" class="text-xs text-tr-danger" x-text="line.error"></p>
                                 </td>
                                 <td data-label="จัดการ" class="px-3 py-3 whitespace-nowrap space-y-1 text-right">
-                                    <button type="button" class="tp-btn w-full justify-center text-xs" :disabled="running || busy[line.id]" @click="generateOne(line)"><i class="fas fa-microphone" aria-hidden="true"></i> สร้าง</button>
-                                    <button type="button" x-show="line.dirty" class="tp-btn w-full justify-center text-xs" @click="saveLine(line)"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึก</button>
-                                    <button type="button" class="tp-btn w-full justify-center text-xs text-tr-danger" :disabled="running" @click="deleteLine(line)"><i class="fas fa-trash" aria-hidden="true"></i> ลบ</button>
+                                    <button type="button" class="tr-btn w-full justify-center text-xs" :disabled="running || busy[line.id]" @click="generateOne(line)"><i class="fas fa-microphone" aria-hidden="true"></i> สร้าง</button>
+                                    <button type="button" x-show="line.dirty" class="tr-btn w-full justify-center text-xs" @click="saveLine(line)"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึก</button>
+                                    <button type="button" class="tr-btn w-full justify-center text-xs text-tr-danger" :disabled="running" @click="deleteLine(line)"><i class="fas fa-trash" aria-hidden="true"></i> ลบ</button>
                                 </td>
                             </tr>
                         </template>
@@ -168,7 +168,7 @@
         </div>
 
         {{-- ═══ เพิ่มบท ═══ --}}
-        <form method="POST" action="{{ route('admin.fortune.character-voices.library.lines.store') }}" class="tp-card p-5 mt-4 space-y-3"
+        <form method="POST" action="{{ route('admin.fortune.character-voices.library.lines.store') }}" class="tr-card p-5 mt-4 space-y-3"
               x-data="{ cat: @js(old('category', 'ack')), custom: '' }">
             @csrf
             <input type="hidden" name="persona" value="{{ $persona }}">
@@ -210,11 +210,11 @@
                 <textarea name="script" rows="2" required maxlength="{{ \App\Services\Fortune\FortuneCharacterVoiceService::MAX_SAMPLE_CHARS }}" class="{{ $input }}">{{ old('script') }}</textarea>
             </div>
             <div class="flex justify-end">
-                <button type="submit" class="tp-btn w-full md:w-auto justify-center"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่มบท</button>
+                <button type="submit" class="tr-btn w-full md:w-auto justify-center"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่มบท</button>
             </div>
         </form>
     @else
-        <div class="tp-card p-10 text-center text-tr-muted">ยังไม่มีตัวละคร — เพิ่มในแท็บ "ตัวละคร"</div>
+        <div class="tr-card p-10 text-center text-tr-muted">ยังไม่มีตัวละคร — เพิ่มในแท็บ "ตัวละคร"</div>
     @endif
 
     <div x-show="toast" x-transition class="fixed bottom-4 right-4 z-50 max-w-sm px-4 py-3 rounded-xl text-sm text-tr-ink"

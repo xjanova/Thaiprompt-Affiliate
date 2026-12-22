@@ -36,17 +36,17 @@
             </x-slot:actions>
             <div class="flex flex-wrap gap-4 text-xs text-tr-muted mb-3">
                 <span class="inline-flex items-center gap-2"><i class="inline-block w-3 h-3 rounded-sm" style="background:var(--tr-chart)" aria-hidden="true"></i> ทำนายฝัน</span>
-                <span class="inline-flex items-center gap-2"><i class="inline-block w-3 h-3 rounded-sm" style="background:var(--tr-gold-line)" aria-hidden="true"></i> เลขศาสตร์</span>
-                <span class="inline-flex items-center gap-2"><i class="inline-block w-3 h-3 rounded-sm" style="background:var(--tr-success)" aria-hidden="true"></i> ดวงรายวัน (เข้าชม)</span>
+                <span class="inline-flex items-center gap-2"><i class="inline-block w-3 h-3 rounded-sm bg-tr-gold-line" aria-hidden="true"></i> เลขศาสตร์</span>
+                <span class="inline-flex items-center gap-2"><i class="inline-block w-3 h-3 rounded-sm bg-tr-success" aria-hidden="true"></i> ดวงรายวัน (เข้าชม)</span>
             </div>
             <div class="overflow-x-auto">
-                <div class="flex items-stretch gap-1" style="height:240px; min-width:520px;">
+                <div class="flex items-stretch gap-1 h-[240px] min-w-[520px]">
                     <template x-for="(col, i) in columns" :key="i">
                         <div class="flex-1 min-w-0 flex flex-col">
                             <div class="flex-1 flex items-end justify-center gap-px border-b border-tr-border">
-                                <i class="block rounded-t" style="width:28%;background:var(--tr-chart)" :style="{height: col.h0 + '%'}" :title="col.label + ' ทำนายฝัน: ' + col.v0"></i>
-                                <i class="block rounded-t" style="width:28%;background:var(--tr-gold-line)" :style="{height: col.h1 + '%'}" :title="col.label + ' เลขศาสตร์: ' + col.v1"></i>
-                                <i class="block rounded-t" style="width:28%;background:var(--tr-success)" :style="{height: col.h2 + '%'}" :title="col.label + ' ดวงรายวัน: ' + col.v2"></i>
+                                <i class="block rounded-t w-[28%]" style="background:var(--tr-chart)" :style="{height: col.h0 + '%'}" :title="col.label + ' ทำนายฝัน: ' + col.v0"></i>
+                                <i class="block rounded-t w-[28%] bg-tr-gold-line" :style="{height: col.h1 + '%'}" :title="col.label + ' เลขศาสตร์: ' + col.v1"></i>
+                                <i class="block rounded-t w-[28%] bg-tr-success" :style="{height: col.h2 + '%'}" :title="col.label + ' ดวงรายวัน: ' + col.v2"></i>
                             </div>
                             <span class="block text-center text-[11px] text-tr-muted whitespace-nowrap overflow-hidden" x-text="chartDays > 10 && i % 5 ? '' : col.label"></span>
                         </div>
@@ -92,7 +92,7 @@
                 <div class="flex items-center gap-3 py-2">
                     <div class="flex-1 min-w-0">
                         <span class="block font-medium">{{ $typeLabels[$type->reading_type] ?? $type->reading_type }}</span>
-                        <span class="block h-2 rounded-full bg-tr-sunken overflow-hidden mt-1"><span class="block h-full rounded-full" style="width:{{ $numerologyStats['total_readings'] > 0 ? $type->count / $numerologyStats['total_readings'] * 100 : 0 }}%;background:var(--tr-gold-line)"></span></span>
+                        <span class="block h-2 rounded-full bg-tr-sunken overflow-hidden mt-1"><span class="block h-full rounded-full bg-tr-gold-line" style="width:{{ $numerologyStats['total_readings'] > 0 ? $type->count / $numerologyStats['total_readings'] * 100 : 0 }}%"></span></span>
                     </div>
                     <span class="tr-num text-tr-muted text-sm whitespace-nowrap">{{ number_format($type->count) }} ครั้ง</span>
                 </div>

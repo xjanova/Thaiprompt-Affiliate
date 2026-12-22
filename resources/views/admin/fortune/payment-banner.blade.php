@@ -32,7 +32,7 @@
                     </div>
                 </x-royal.section>
                 <x-royal.section title="ตำแหน่ง + ขนาด QR ใน Banner" icon="fa-up-down-left-right" hint="X=0, Y=0 = ระบบคำนวณกลางอัตโนมัติ">
-                    <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(5.5rem,1fr));">
+                    <div class="grid gap-3 grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))]">
                         <div>
                             <label class="tr-label" for="pb-x">X (px)</label>
                             <input id="pb-x" type="number" name="payment_banner_qr_x" min="0" max="2000" value="{{ $settings->payment_banner_qr_x ?? 100 }}" class="tr-input">

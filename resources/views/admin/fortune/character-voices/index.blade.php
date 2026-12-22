@@ -59,7 +59,7 @@
     @endif
 
     {{-- ════════════════ ElevenLabs key ════════════════ --}}
-    <div class="tp-card p-5 md:p-6 mb-6">
+    <div class="tr-card p-5 md:p-6 mb-6">
         <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
             <div>
                 <h2 class="text-lg font-bold text-tr-ink"><i class="fas fa-key" aria-hidden="true"></i> ElevenLabs API key</h2>
@@ -112,9 +112,9 @@
                 <p class="text-xs text-tr-muted mt-1">วันนี้ใช้ไป {{ number_format($usedToday) }} / {{ number_format($dailyLimit) }} ตัวอักษร (นับเฉพาะที่สั่งสร้างใหม่ ไม่นับที่เล่นจากแคช)</p>
             </div>
             <div class="flex flex-col justify-end gap-2">
-                <button type="submit" class="tp-btn w-full justify-center"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึก</button>
+                <button type="submit" class="tr-btn w-full justify-center"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึก</button>
                 @if($hasKey)
-                    <button type="button" @click="checkCredits()" class="tp-btn w-full justify-center" :disabled="creditsLoading">
+                    <button type="button" @click="checkCredits()" class="tr-btn w-full justify-center" :disabled="creditsLoading">
                         <span x-text="creditsLoading ? 'กำลังเช็ค…' : 'เช็คโควต้า'"></span>
                     </button>
                 @endif
@@ -195,7 +195,7 @@
                 <div class="flex flex-wrap gap-2">
                     <form method="POST" action="{{ route('admin.fortune.character-voices.refresh-voices') }}">
                         @csrf
-                        <button type="submit" class="tp-btn"><i class="fas fa-rotate" aria-hidden="true"></i> รีเฟรชรายชื่อเสียง</button>
+                        <button type="submit" class="tr-btn"><i class="fas fa-rotate" aria-hidden="true"></i> รีเฟรชรายชื่อเสียง</button>
                     </form>
                     <form method="POST" action="{{ route('admin.fortune.character-voices.key.delete') }}"
                           data-confirm="ลบ ElevenLabs key ใช่ไหมคะ? เสียงตัวละครจะหยุดสร้างใหม่ (ไฟล์ที่เก็บไว้ยังเล่นได้)" data-confirm-tone="danger" data-confirm-ok="ลบ key">
@@ -230,7 +230,7 @@
 
     <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
         <template x-for="(p, pKey) in personas" :key="pKey">
-            <div class="tp-card p-5 md:p-6">
+            <div class="tr-card p-5 md:p-6">
                 <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
                     <div>
                         <h2 class="text-lg font-bold text-tr-ink" ><i class="fas text-tr-gold-ink" aria-hidden="true" :class="{ maemor: 'fa-hat-wizard', busaba: 'fa-spa', kunsai: 'fa-fire' }[pKey] || 'fa-user'"></i> <span x-text="p.label"></span></h2>
@@ -249,7 +249,7 @@
                         <span x-text="[...p.text].length"></span> ตัวอักษร/เสียง · ข้อความ+เสียงเดิมกดซ้ำไม่เสียโควต้าซ้ำ
                     </span>
                     @if($hasKey)
-                        <button type="button" class="tp-btn" @click="generateAll(pKey)" :disabled="p.busyAll">
+                        <button type="button" class="tr-btn" @click="generateAll(pKey)" :disabled="p.busyAll">
                             <span x-text="p.busyAll ? 'กำลังสร้างทีละเสียง…' : 'สร้างเสียงตัวอย่างทุกเสียงที่แสดง'"></span>
                         </button>
                     @endif

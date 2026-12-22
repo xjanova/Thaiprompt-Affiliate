@@ -39,8 +39,8 @@
             <div id="current-member-info" class="tr-card-act tr-hint" style="display:none;">กำลังดู: <span id="current-member-name"></span></div>
         </div>
         <div class="px-4 pb-4">
-            <div id="org-chart-shell" class="rounded-xl border border-tr-border overflow-hidden" style="height:calc(100vh - 320px);min-height:520px;">
-                <div id="fortune-tree-container" style="width:100%;height:100%;"></div>
+            <div id="org-chart-shell" class="rounded-xl border border-tr-border overflow-hidden min-h-[520px]" style="height:calc(100vh - 320px)">
+                <div class="w-full h-full" id="fortune-tree-container"></div>
             </div>
             <p class="tr-help">ลากเพื่อเลื่อน · scroll หรือบีบนิ้วเพื่อซูม · L1 = สายตรง, L2 = ผู้แนะนำของผู้แนะนำ</p>
         </div>

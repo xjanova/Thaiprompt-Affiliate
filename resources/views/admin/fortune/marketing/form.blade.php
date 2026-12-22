@@ -54,12 +54,12 @@
                         </button>
                         <div x-show="aiPreview" x-cloak class="rounded-lg border border-tr-border p-3">
                             <span class="tr-hint">ตัวอย่างจาก AI</span>
-                            <p class="break-words" style="white-space:pre-wrap;" x-text="aiPreview"></p>
+                            <p class="break-words whitespace-pre-wrap" x-text="aiPreview"></p>
                         </div>
                         @if($campaign?->ai_generated_message)
                             <div class="rounded-lg border border-tr-gold-line p-3">
                                 <span class="tr-hint">ข้อความ AI ที่สร้างไว้</span>
-                                <p class="break-words" style="white-space:pre-wrap;">{{ $campaign->ai_generated_message }}</p>
+                                <p class="break-words whitespace-pre-wrap">{{ $campaign->ai_generated_message }}</p>
                             </div>
                         @endif
                     </div>

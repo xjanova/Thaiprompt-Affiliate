@@ -33,7 +33,7 @@
                     </div>
                     <div>
                         <label class="tr-label" for="fb-order">ลำดับการแสดง</label>
-                        <input id="fb-order" type="number" name="sort_order" min="0" value="{{ old('sort_order', $banner->sort_order) }}" class="tr-input" style="max-width:12rem;">
+                        <input id="fb-order" type="number" name="sort_order" min="0" value="{{ old('sort_order', $banner->sort_order) }}" class="tr-input max-w-[12rem]">
                     </div>
                     <label class="tr-option">
                         <input type="checkbox" class="tr-switch" name="is_active" value="1" @checked(old('is_active', $banner->is_active))>

@@ -92,7 +92,7 @@
                     <div class="flex flex-wrap items-center gap-2 mt-2 pl-4">
                         <label for="f-voice" class="text-sm">โมเดลเสียงที่ใช้เจน "รหัส"</label>
                         @php $bmVp = $settings->consent_audio_code_voice_provider ?? 'minimax'; @endphp
-                        <select id="f-voice" name="consent_audio_code_voice_provider" class="tr-select" style="width:auto">
+                        <select id="f-voice" name="consent_audio_code_voice_provider" class="tr-select w-auto">
                             <option value="minimax" @selected($bmVp === 'minimax')>MiniMax (32kHz — แนะนำ ตรงกับเสียงกติกา)</option>
                             <option value="openai_tts" @selected($bmVp === 'openai_tts')>OpenAI TTS</option>
                             <option value="google_tts" @selected($bmVp === 'google_tts')>Google Cloud TTS</option>
@@ -102,7 +102,7 @@
                     </div>
                     <div class="flex flex-wrap items-center gap-2 mt-2 pl-4">
                         <label for="f-consent_audio_code_min_unpaid_bills" class="text-sm">บังคับเฉพาะคนที่มีบิลค้างไม่จ่าย ≥</label>
-                        <input id="f-consent_audio_code_min_unpaid_bills" type="number" name="consent_audio_code_min_unpaid_bills" min="0" max="99" step="1" class="tr-input" style="width:100px" value="{{ (int) ($settings->consent_audio_code_min_unpaid_bills ?? 0) }}">
+                        <input id="f-consent_audio_code_min_unpaid_bills" type="number" name="consent_audio_code_min_unpaid_bills" min="0" max="99" step="1" class="tr-input w-[100px]" value="{{ (int) ($settings->consent_audio_code_min_unpaid_bills ?? 0) }}">
                         <span class="text-sm">บิล</span>
                         <span class="tr-hint">0 = บังคับทุกบิลทุกคน / เช่น 2 = เฉพาะคนเคยสร้างบิลแล้วไม่จ่าย ≥ 2 บิล — ลูกค้าใหม่/ดีไม่ต้องกรอก</span>
                     </div>
@@ -118,13 +118,13 @@
                     </label>
                     <div class="flex flex-wrap items-center gap-2 mt-2 pl-4">
                         <label for="f-consent_quiz_min_unpaid_bills" class="text-sm">บังคับเฉพาะคนที่มีบิลค้างไม่จ่าย ≥</label>
-                        <input id="f-consent_quiz_min_unpaid_bills" type="number" name="consent_quiz_min_unpaid_bills" min="0" max="99" step="1" class="tr-input" style="width:100px" value="{{ (int) ($settings->consent_quiz_min_unpaid_bills ?? 2) }}">
+                        <input id="f-consent_quiz_min_unpaid_bills" type="number" name="consent_quiz_min_unpaid_bills" min="0" max="99" step="1" class="tr-input w-[100px]" value="{{ (int) ($settings->consent_quiz_min_unpaid_bills ?? 2) }}">
                         <span class="text-sm">บิล</span>
                         <span class="tr-hint">0 = ทุกคน / เช่น 2 = เฉพาะคนเคยสร้างบิลแล้วไม่จ่าย ≥ 2 บิล</span>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 mt-2 pl-4">
                         <label for="f-consent_quiz_ban_days" class="text-sm">ยอมรับแล้วไม่จ่าย → แบน</label>
-                        <input id="f-consent_quiz_ban_days" type="number" name="consent_quiz_ban_days" min="1" max="365" step="1" class="tr-input" style="width:100px" value="{{ (int) ($settings->consent_quiz_ban_days ?? 7) }}">
+                        <input id="f-consent_quiz_ban_days" type="number" name="consent_quiz_ban_days" min="1" max="365" step="1" class="tr-input w-[100px]" value="{{ (int) ($settings->consent_quiz_ban_days ?? 7) }}">
                         <span class="text-sm">วัน</span>
                         <span class="tr-hint">เลขนี้จะโชว์ในคำถามข้อ 5 ด้วย — แบนหมดอายุเองอัตโนมัติ</span>
                     </div>

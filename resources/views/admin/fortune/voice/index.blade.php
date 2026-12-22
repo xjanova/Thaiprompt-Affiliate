@@ -29,7 +29,7 @@
 
     {{-- ════════════════ ตั้งค่าเครื่องเสียง + เสียงทำนาย ════════════════ --}}
     <form method="POST" action="{{ route('admin.fortune.voice.settings.update') }}"
-          class="tp-card p-6 mb-6">
+          class="tr-card p-6 mb-6">
         @csrf
         @method('PUT')
 
@@ -229,14 +229,14 @@
                 <i class="fas fa-lightbulb" aria-hidden="true"></i> API key ตั้งที่ <a href="{{ route('admin.fortune.settings.index') }}#tts" class="underline">ตั้งค่า</a>
                 หรือ <a href="{{ url('/admin/ai-api-keys') }}" class="underline">AI API Keys</a>
             </p>
-            <button type="submit" class="tp-btn tp-btn-primary">
+            <button type="submit" class="tr-btn tr-btn-primary">
                 <i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึกการตั้งค่า
             </button>
         </div>
     </form>
 
     {{-- ════════════════ พรีวิวเสียง ════════════════ --}}
-    <div class="tp-card p-6 mb-6">
+    <div class="tr-card p-6 mb-6">
         <h2 class="text-lg font-bold text-tr-ink mb-3"><i class="fas fa-play text-tr-gold-ink" aria-hidden="true"></i> ทดลองฟังเสียง (ก่อนบันทึก)</h2>
         <textarea x-model="previewTextValue" rows="2" placeholder="พิมพ์ข้อความที่อยากฟัง..."
                   class="w-full rounded-lg border-tr-field text-sm mb-2"></textarea>
@@ -266,7 +266,7 @@
     </div>
 
     {{-- ════════════════ คลังเสียงระบบ ════════════════ --}}
-    <div class="tp-card p-6">
+    <div class="tr-card p-6">
         <h2 class="text-lg font-bold text-tr-ink mb-1"><i class="fas fa-folder-tree" aria-hidden="true"></i> คลังเสียงระบบ (ข้อความกลาง)</h2>
         <p class="text-sm text-tr-muted mb-5">
             แก้ข้อความ → กด <b><i class="fas fa-microphone" aria-hidden="true"></i> สร้างเสียง</b> เพื่อสร้างไฟล์เก็บไว้ (ใช้ซ้ำทุกคน ไม่สร้างใหม่) ·
@@ -401,7 +401,7 @@
     </div>
 
     {{-- ════════════════ 🩺 ตรวจระบบ (รวมจาก Voice Diagnostic) ════════════════ --}}
-    <div id="diagnostic" class="mt-6 tp-card p-6">
+    <div id="diagnostic" class="mt-6 tr-card p-6">
         <h2 class="text-lg font-bold text-tr-ink mb-4"><i class="fas fa-stethoscope" aria-hidden="true"></i> ตรวจระบบเสียง (Diagnostic)</h2>
 
         {{-- stats + storage --}}

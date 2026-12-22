@@ -30,7 +30,7 @@
                     </div>
                     <div>
                         <label class="tr-label" for="fb-order">ลำดับการแสดง</label>
-                        <input type="number" id="fb-order" name="sort_order" min="0" value="{{ old('sort_order', 0) }}" class="tr-input" style="max-width:12rem;">
+                        <input type="number" id="fb-order" name="sort_order" min="0" value="{{ old('sort_order', 0) }}" class="tr-input max-w-[12rem]">
                         <p class="tr-help">เลขน้อย = มาก่อน</p>
                         @error('sort_order')<p class="tr-help text-tr-danger">{{ $message }}</p>@enderror
                     </div>

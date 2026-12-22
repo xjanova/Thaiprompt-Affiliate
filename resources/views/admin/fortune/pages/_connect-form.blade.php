@@ -1,8 +1,8 @@
 {{-- 🔑 กล่องเชื่อมบัญชีเจ้าของเพจ — ใช้ทั้งตอนยังไม่เชื่อม และตอนเปลี่ยนบัญชี --}}
 {{-- 🔗 ทางหลัก — กดปุ่มเดียวจบ ไม่ต้องไปก็อป token เอง
      (ทางวาง token มือยังอยู่ข้างล่าง เผื่อ OAuth มีปัญหา) --}}
-<a href="{{ route('admin.fortune.pages.connect-oauth') }}" class="tr-btn tr-btn-primary mt-2"
-   style="background:#1877F2; border-color:#1877F2; color:#fff;">
+<a href="{{ route('admin.fortune.pages.connect-oauth') }}" class="tr-btn tr-btn-primary mt-2 text-white"
+   style="background:#1877F2; border-color:#1877F2">
     <i class="fab fa-facebook"></i> Connect Facebook Page
 </a>
 <div class="tr-hint mt-2">

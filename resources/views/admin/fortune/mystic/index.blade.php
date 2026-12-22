@@ -49,7 +49,7 @@
                 <div x-data="{ slots: {{ \Illuminate\Support\Js::from(array_values($scheduleSlots)) }} }" class="space-y-2">
                     <template x-for="(slot, idx) in slots" :key="idx">
                         <div class="flex items-center gap-2">
-                            <input type="time" :name="'mystic_content_schedule[' + idx + ']'" x-model="slots[idx]" :aria-label="'เวลาโพสช่วงที่ ' + (idx + 1)" class="tr-input" style="max-width:12rem;">
+                            <input type="time" :name="'mystic_content_schedule[' + idx + ']'" x-model="slots[idx]" :aria-label="'เวลาโพสช่วงที่ ' + (idx + 1)" class="tr-input max-w-[12rem]">
                             <button type="button" @click="slots.splice(idx, 1)" class="tr-btn tr-btn-danger-outline" title="ลบช่วงเวลา" aria-label="ลบช่วงเวลา"><i class="fas fa-trash" aria-hidden="true"></i></button>
                         </div>
                     </template>
@@ -112,7 +112,7 @@
             @csrf
             <div>
                 <label class="tr-label" for="my-slot">Slot Hour (0-23)</label>
-                <input id="my-slot" type="number" name="slot" value="{{ now('Asia/Bangkok')->hour }}" min="0" max="23" class="tr-input" style="max-width:9rem;">
+                <input id="my-slot" type="number" name="slot" value="{{ now('Asia/Bangkok')->hour }}" min="0" max="23" class="tr-input max-w-[9rem]">
             </div>
             <label class="tr-option">
                 <input type="hidden" name="force" value="0">
@@ -130,10 +130,10 @@
                 <x-royal.empty title="ยังไม่มีหมวด" icon="fa-book-open" />
             @endif
             @foreach($topics as $topic)
-                <details class="rounded-xl" style="border:1px solid var(--tr-line);">
+                <details class="rounded-xl border border-tr-line">
                     <summary class="flex items-center justify-between gap-3 p-3 cursor-pointer">
                         <span class="flex items-center gap-3 min-w-0">
-                            <span style="font-size:1.35rem;" aria-hidden="true">{{ $topic->emoji }}</span>
+                            <span class="text-xl" aria-hidden="true">{{ $topic->emoji }}</span>
                             <span class="min-w-0">
                                 <span class="block font-semibold">{{ $topic->name_th }}</span>
                                 <span class="tr-hint block">{{ count($topic->sub_topic_pool ?? []) }} sub-topics · ใช้ไป {{ $topic->use_count }} ครั้ง @if($topic->last_used_at) · ล่าสุด {{ $topic->last_used_at->diffForHumans() }} @endif</span>
@@ -141,7 +141,7 @@
                         </span>
                         <x-royal.status :value="$topic->is_enabled ? 'active' : 'inactive'" :label="$topic->is_enabled ? 'เปิด' : 'ปิด'" />
                     </summary>
-                    <form action="{{ route('admin.fortune.mystic.topics.update', $topic) }}" method="POST" class="p-3 space-y-3" style="border-top:1px solid var(--tr-line);" data-once>
+                    <form action="{{ route('admin.fortune.mystic.topics.update', $topic) }}" method="POST" class="p-3 space-y-3 border-t border-t-tr-line" data-once>
                         @csrf
                         @method('PUT')
                         <div class="grid sm:grid-cols-4 gap-3">
@@ -179,7 +179,7 @@
                             </label>
                             <label class="flex items-center gap-2">
                                 <span>ลำดับ:</span>
-                                <input type="number" name="sort_order" value="{{ $topic->sort_order }}" min="0" class="tr-input" style="max-width:7rem;">
+                                <input type="number" name="sort_order" value="{{ $topic->sort_order }}" min="0" class="tr-input max-w-[7rem]">
                             </label>
                             <button type="submit" class="tr-btn tr-btn-primary ml-auto"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึกหมวดนี้</button>
                         </div>
@@ -235,7 +235,7 @@
 
     {{-- หน้าต่างรายละเอียดโพส --}}
     <div x-show="modalOpen" x-cloak class="tr-modal" @click.self="modalOpen = false">
-        <div class="tr-modal-box" style="width:min(720px,100%);" role="dialog" aria-modal="true" aria-label="รายละเอียดโพส">
+        <div class="tr-modal-box w-[min(720px,100%)]" role="dialog" aria-modal="true" aria-label="รายละเอียดโพส">
             <div class="tr-modal-h">
                 <i class="fas fa-eye" aria-hidden="true"></i>
                 <h3>รายละเอียดโพส</h3>
@@ -250,7 +250,7 @@
                         <div x-show="currentPost.image_url"><img :src="currentPost.image_url" alt="ภาพประกอบโพส" class="max-w-full rounded-lg"></div>
                         <div>
                             <b>Caption:</b>
-                            <pre x-text="currentPost.caption" class="rounded-lg p-3" style="border:1px solid var(--tr-line); white-space:pre-wrap; font-family:inherit;"></pre>
+                            <pre x-text="currentPost.caption" class="rounded-lg p-3 whitespace-pre-wrap border border-tr-line" style="font-family:inherit"></pre>
                         </div>
                         <div x-show="currentPost.sources && currentPost.sources.length > 0">
                             <b>แหล่งอ้างอิง (<span x-text="currentPost.search_provider"></span>):</b>

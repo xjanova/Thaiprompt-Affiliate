@@ -56,7 +56,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2 px-4 md:px-5 py-3">
                 <strong><i class="fas fa-comments" aria-hidden="true"></i> หมอดูประจำเพจ</strong>
                 <div class="flex items-center gap-2">
-                    <select x-model="readingType" class="tr-select" style="width:auto;" aria-label="ระดับคำทำนาย">
+                    <select x-model="readingType" class="tr-select w-auto" aria-label="ระดับคำทำนาย">
                         <option value="basic">ทำนายพื้นฐาน</option>
                         <option value="deep">ทำนายเชิงลึก</option>
                     </select>
@@ -71,10 +71,10 @@
 
                 <template x-for="(msg, index) in messages" :key="index">
                     <div class="flex" :class="msg.role === 'user' ? 'justify-end' : 'justify-start'">
-                        <div style="max-width:85%; border:1px solid var(--tr-border); border-radius:14px; padding:10px 14px;"
+                        <div class="max-w-[85%] rounded-xl py-2.5 px-3.5 border border-tr-border"
                              :style="{ background: msg.role === 'user' ? 'var(--tr-gold)' : 'var(--tr-sunken)', color: msg.role === 'user' ? '#3a2c10' : 'var(--tr-ink)' }">
                             <div x-show="msg.role === 'assistant'" class="tr-hint">หมอดูประจำเพจ</div>
-                            <div class="break-words" style="white-space:pre-wrap;" x-text="msg.content"></div>
+                            <div class="break-words whitespace-pre-wrap" x-text="msg.content"></div>
                             <div x-show="msg.debug" class="tr-hint mt-2">
                                 <div x-show="msg.debug?.provider" x-text="'Provider: ' + msg.debug?.provider"></div>
                                 <div x-show="msg.debug?.model" x-text="'Model: ' + msg.debug?.model"></div>
@@ -217,14 +217,14 @@
                     </dl>
                     <div>
                         <p class="tr-label">คำทำนาย</p>
-                        <div class="break-words" style="white-space:pre-wrap;" x-text="deepResult?.response"></div>
+                        <div class="break-words whitespace-pre-wrap" x-text="deepResult?.response"></div>
                     </div>
                     <p class="tr-hint" x-show="deepResult?.response">
                         ตัวอักษร: <span x-text="(deepResult?.response || '').length"></span> | คำ: <span x-text="(deepResult?.response || '').split(/\s+/).filter(w => w).length"></span>
                     </p>
                     <details x-show="deepResult?.prompt">
-                        <summary class="tr-link" style="cursor:pointer;">ดู prompt ที่ส่งให้ AI (<span x-text="deepResult?.prompt_length"></span> ตัวอักษร)</summary>
-                        <pre class="mt-2 overflow-auto break-words" style="white-space:pre-wrap; max-height:360px; font-size:12px;" x-text="deepResult?.prompt"></pre>
+                        <summary class="tr-link cursor-pointer">ดู prompt ที่ส่งให้ AI (<span x-text="deepResult?.prompt_length"></span> ตัวอักษร)</summary>
+                        <pre class="mt-2 overflow-auto break-words whitespace-pre-wrap max-h-[360px] text-xs" x-text="deepResult?.prompt"></pre>
                     </details>
                     <button type="button" @click="deepResult=null; deepError=null" class="tr-btn"><i class="fas fa-trash-can" aria-hidden="true"></i> ล้างผลลัพธ์</button>
                 </div>
