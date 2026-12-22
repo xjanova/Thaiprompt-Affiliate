@@ -14,7 +14,7 @@ import synth
 from app import card as C
 from app import service as S
 from app.config import load_settings
-from app.tess import Tesseract
+from app.tess import Tesseract, prep, word_spans
 
 TZ = Tesseract(threads=2, tessdata=os.environ.get('EKYC_TEST_TESSDATA') or None)
 needs_tess = pytest.mark.skipif(not TZ.available, reason='tesseract with tha+eng not installed')
@@ -65,6 +65,62 @@ def test_thai_id_read_by_tesseract_alone():
     assert f['birth_date'] == '1995-01-12' and f['expiry_date'] == '2029-01-11'
     assert res['ocr_confidence'] >= 0.8
     assert stats['engines'] == ['tesseract'] and e.ocr.called == 0   # ครบแล้วไม่ต้องรอ EasyOCR
+
+
+class _GluedName(Tesseract):
+    """Tesseract จริง แต่บรรทัดชื่อไทยของการอ่านทั้งใบถูกทำให้ติดกันเป็นก้อนเดียวแบบที่เจอบนบัตรจริง (prod 2026-11-11)"""
+
+    def lines(self, *a, **k):
+        out = []
+        for b in super().lines(*a, **k):
+            if 0.15 * C.CARD_H < b.cy < 0.31 * C.CARD_H and any('ก' <= ch <= '๙' for ch in b.text):
+                b.text = 'ชอตวและชอสกลxนฺ' + b.text.replace(' ', '').replace('นาย', 'นฺาบ')
+            out.append(b)
+        return out
+
+
+MALEE = dict(title_th='นาง', first_th='มาลี', last_th='ศรีสุข', title_en='Mrs.', first_en='Malee', last_en='Srisuk')
+SIRIPORN = dict(title_th='นางสาว', first_th='ศิริพร', last_th='แสงจันทร์', title_en='Miss', first_en='Siriporn',
+                last_en='Saengchan')
+
+
+@needs_tess
+@needs_font
+def test_glued_name_line_is_read_again_from_the_name_row():
+    e = engine()
+    e.tess = _GluedName(threads=2, tessdata=os.environ.get('EKYC_TEST_TESSDATA') or None)
+    res, stats = e._read_thai(warp(J(synth.render_card(synth.CardSpec(**MALEE)))), 'thai_id', True)
+    assert stats.get('name_row') and res['fields']['name_th'] == 'นาง มาลี ศรีสุข'
+    assert res['fields']['name_en'] == 'Mrs. Malee Srisuk'
+    assert res['ocr_confidence'] >= 0.8
+    assert e.ocr.called == 0                     # ชื่อครบจากแถบชื่อแล้ว ไม่ต้องรอ EasyOCR
+
+
+@needs_tess
+@needs_font
+def test_name_row_stays_blank_when_the_english_name_is_someone_else():
+    e = engine()
+    spec = synth.CardSpec(**{**MALEE, 'first_en': 'Somying'})
+    named, words = e._read_name_row(warp(J(synth.render_card(spec))), S._empty_result())
+    assert named is None and len(words) == 3
+
+
+@needs_tess
+@needs_font
+@pytest.mark.parametrize('who', [MALEE, SIRIPORN])
+def test_word_spans_split_title_first_last(who):
+    img = warp(J(synth.render_card(synth.CardSpec(**who))))
+    x0, x1, y0, y1 = S.Engine.NAME_ZONE
+    zone = img[int(y0 * C.CARD_H):int(y1 * C.CARD_H), int(x0 * C.CARD_W):int(x1 * C.CARD_W)]
+    assert len(word_spans(prep(zone, target_h=140)[0])) == 3
+
+
+def test_word_spans_blank_or_even_gaps_is_empty():
+    img = np.full((140, 1200), 235, np.uint8)
+    assert word_spans(img) == []
+    for i in range(10):                          # ช่องว่างเท่ากันหมด = ไม่รู้ว่าคำจบตรงไหน
+        cv2.rectangle(img, (40 + i * 90, 40), (90 + i * 90, 100), 20, -1)
+    assert word_spans(img) == []
 
 
 @needs_tess
