@@ -2,7 +2,7 @@
 
 @section('own-errors', '1')
 
-@section('title', '🎭 เสียงพากย์ตัวละคร')
+@section('title', 'ElevenLabs (เสียงตัวละคร)')
 
 @php
     // ข้อมูลตัวละครสำหรับ Alpine — samples/busy เป็น object (คีย์ = voice_id) ไม่ใช่ array
@@ -28,34 +28,30 @@
 @section('content')
 <div x-data="characterVoices()" x-cloak>
 
-    {{-- Header --}}
-    <div class="flex flex-wrap items-end justify-between gap-3 mb-5">
-        <div>
-            <div class="text-xs font-semibold text-gray-500 dark:text-gray-400 tracking-wide">หลังบ้าน · ระบบดูดวง · จัดการเสียง</div>
-            <h1 class="text-2xl md:text-3xl font-extrabold text-gray-900 dark:text-white mt-1">🎭 เสียงพากย์ตัวละคร</h1>
-            <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                แม่หมอจันทรา · น้องบุษบา · แม่หมอโหมดคุณไสย และตัวละครที่เพิ่มเอง · ElevenLabs (ต่อตรงด้วย key ของเรา) ·
+    <x-royal.page-header title="ElevenLabs (เสียงตัวละคร)" icon="fa-masks-theater" sub="ตั้งค่า ElevenLabs และเสียงของตัวละครบนเว็บ" :back="route('admin.fortune.voice.index')">
+        <a href="{{ route('admin.fortune.voice.index') }}" class="tr-btn"><i class="fas fa-headphones" aria-hidden="true"></i> จัดการเสียง</a>
+    </x-royal.page-header>
+    <p class="text-sm text-tr-muted mb-4" style="max-width:110ch;">
+        แม่หมอจันทรา · น้องบุษบา · แม่หมอโหมดคุณไสย และตัวละครที่เพิ่มเอง · ElevenLabs (ต่อตรงด้วย key ของเรา) ·
                 สร้างเสียงเฉพาะตอนมีคนกดฟัง แล้วเก็บไฟล์ไว้ใช้ซ้ำ
-            </p>
-        </div>
-        <a href="{{ route('admin.fortune.voice.index') }}" class="tp-btn">← จัดการเสียง</a>
-    </div>
+    </p>
+
 
     @include('admin.fortune.character-voices._tabs')
 
     {{-- Flash --}}
     @if(session('success'))
-        <div class="mb-4 p-4 rounded-lg bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 text-sm">
+        <div class="mb-4 p-4 rounded-lg border border-tr-success text-tr-success text-sm bg-tr-success-soft">
             {{ session('success') }}
         </div>
     @endif
     @if(session('error'))
-        <div class="mb-4 p-4 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-300 dark:border-red-700 text-red-800 dark:text-red-200 text-sm">
+        <div class="mb-4 p-4 rounded-lg border border-tr-danger text-tr-danger text-sm bg-tr-danger-soft">
             {{ session('error') }}
         </div>
     @endif
     @if($errors->any())
-        <div class="mb-4 p-4 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-300 dark:border-red-700 text-red-800 dark:text-red-200 text-sm">
+        <div class="mb-4 p-4 rounded-lg border border-tr-danger text-tr-danger text-sm bg-tr-danger-soft">
             <ul class="list-disc list-inside">
                 @foreach($errors->all() as $err)<li>{{ $err }}</li>@endforeach
             </ul>
@@ -66,17 +62,17 @@
     <div class="tp-card p-5 md:p-6 mb-6">
         <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
             <div>
-                <h2 class="text-lg font-bold text-gray-900 dark:text-white">🔑 ElevenLabs API key</h2>
-                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                    สร้าง key ได้ที่ <a href="https://elevenlabs.io/app/developers/api-keys" target="_blank" rel="noopener" class="text-sky-600 dark:text-sky-400 underline">elevenlabs.io → Developers → API Keys</a>
+                <h2 class="text-lg font-bold text-tr-ink"><i class="fas fa-key" aria-hidden="true"></i> ElevenLabs API key</h2>
+                <p class="text-xs text-tr-muted mt-1">
+                    สร้าง key ได้ที่ <a href="https://elevenlabs.io/app/developers/api-keys" target="_blank" rel="noopener" class="text-tr-info underline">elevenlabs.io → Developers → API Keys</a>
                     (เปิดสิทธิ์ Text to Speech + Voices read) · เก็บแบบเข้ารหัส ไม่แสดง key เต็มที่ไหนอีก · ใช้โควต้าตัวอักษรของบัญชี ElevenLabs
                 </p>
             </div>
             <div class="text-right">
                 @if($hasKey)
-                    <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300">✅ ตั้งแล้ว <code class="font-mono">{{ $maskedKey }}</code></span>
+                    <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold text-tr-success bg-tr-success-soft"><i class="fas fa-circle-check" aria-hidden="true"></i> ตั้งแล้ว <code class="font-mono">{{ $maskedKey }}</code></span>
                 @else
-                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">❗ ยังไม่ได้ตั้ง key</span>
+                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold text-tr-warning bg-tr-warning-soft"><i class="fas fa-circle-exclamation" aria-hidden="true"></i> ยังไม่ได้ตั้ง key</span>
                 @endif
             </div>
         </div>
@@ -85,19 +81,19 @@
             @csrf
             @method('PUT')
             <div class="md:col-span-3">
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                <label class="block text-sm font-medium text-tr-ink mb-1">
                     {{ $hasKey ? 'เปลี่ยน key (เว้นว่าง = ใช้ key เดิม)' : 'วาง key ที่นี่' }}
                 </label>
                 <input type="password" name="elevenlabs_api_key" autocomplete="new-password" spellcheck="false"
                        placeholder="sk_…"
-                       class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-sm font-mono">
-                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">ระบบทดสอบ key กับ ElevenLabs (เช็คโควต้า ไม่เสียโควต้า) ก่อนบันทึก</p>
+                       class="w-full rounded-lg border-tr-field text-sm font-mono">
+                <p class="text-xs text-tr-muted mt-1">ระบบทดสอบ key กับ ElevenLabs (เช็คโควต้า ไม่เสียโควต้า) ก่อนบันทึก</p>
             </div>
             <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">โมเดลเสียง</label>
+                <label class="block text-sm font-medium text-tr-ink mb-1">โมเดลเสียง</label>
                 @php($selectedModel = old('elevenlabs_tts_model', $model))
                 <select name="elevenlabs_tts_model" x-model="tuneModel"
-                        class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-sm">
+                        class="w-full rounded-lg border-tr-field text-sm">
                     @foreach($models as $m)
                         <option value="{{ $m['id'] }}" @selected($m['id'] === $selectedModel)>
                             {{ $m['name'] }} — {{ $fmtCost($m['cost']) }} เครดิต/ตัวอักษร{{ $m['id'] === $model ? ' (ใช้อยู่)' : '' }}
@@ -105,21 +101,21 @@
                     @endforeach
                 </select>
                 @error('elevenlabs_tts_model')
-                    <p class="text-xs text-red-600 dark:text-red-400 mt-1">{{ $message }}</p>
+                    <p class="text-xs text-tr-danger mt-1">{{ $message }}</p>
                 @enderror
-                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">แสดงเฉพาะโมเดลที่พูดไทยได้ในบัญชี ElevenLabs — เปลี่ยนโมเดลแล้วเสียงจะสร้างใหม่ (เสียงเดิมที่แคชไว้ไม่ถูกใช้ซ้ำ)</p>
+                <p class="text-xs text-tr-muted mt-1">แสดงเฉพาะโมเดลที่พูดไทยได้ในบัญชี ElevenLabs — เปลี่ยนโมเดลแล้วเสียงจะสร้างใหม่ (เสียงเดิมที่แคชไว้ไม่ถูกใช้ซ้ำ)</p>
             </div>
             <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">เพดานตัวอักษรต่อวัน (ห้องแชท)</label>
+                <label class="block text-sm font-medium text-tr-ink mb-1">เพดานตัวอักษรต่อวัน (ห้องแชท)</label>
                 <input type="number" min="1000" max="2000000" name="character_voice_daily_char_limit" value="{{ old('character_voice_daily_char_limit', $dailyLimit) }}"
-                       class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-sm">
-                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">วันนี้ใช้ไป {{ number_format($usedToday) }} / {{ number_format($dailyLimit) }} ตัวอักษร (นับเฉพาะที่สั่งสร้างใหม่ ไม่นับที่เล่นจากแคช)</p>
+                       class="w-full rounded-lg border-tr-field text-sm">
+                <p class="text-xs text-tr-muted mt-1">วันนี้ใช้ไป {{ number_format($usedToday) }} / {{ number_format($dailyLimit) }} ตัวอักษร (นับเฉพาะที่สั่งสร้างใหม่ ไม่นับที่เล่นจากแคช)</p>
             </div>
             <div class="flex flex-col justify-end gap-2">
-                <button type="submit" class="tp-btn w-full justify-center">💾 บันทึก</button>
+                <button type="submit" class="tp-btn w-full justify-center"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึก</button>
                 @if($hasKey)
                     <button type="button" @click="checkCredits()" class="tp-btn w-full justify-center" :disabled="creditsLoading">
-                        <span x-text="creditsLoading ? 'กำลังเช็ค…' : '💳 เช็คโควต้า'"></span>
+                        <span x-text="creditsLoading ? 'กำลังเช็ค…' : 'เช็คโควต้า'"></span>
                     </button>
                 @endif
             </div>
@@ -127,10 +123,10 @@
 
         {{-- 💳 ค่าใช้จ่ายแต่ละโมเดล — เครดิตต่อตัวอักษรอ่านสดจาก /v1/models · เงินประมาณจากราคาแพ็กของบัญชี --}}
         <div class="mt-5">
-            <h3 class="text-sm font-semibold text-gray-800 dark:text-gray-200 mb-2">💳 ค่าใช้จ่ายแต่ละโมเดล</h3>
-            <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
+            <h3 class="text-sm font-semibold text-tr-ink mb-2"><i class="fas fa-credit-card" aria-hidden="true"></i> ค่าใช้จ่ายแต่ละโมเดล</h3>
+            <div class="overflow-x-auto rounded-lg border border-tr-border">
                 <table class="min-w-full text-sm">
-                    <thead class="bg-gray-50 dark:bg-gray-700/60 text-xs text-gray-600 dark:text-gray-300">
+                    <thead class="text-xs text-tr-muted bg-tr-sunken">
                         <tr>
                             <th class="px-3 py-2 text-left font-medium">โมเดล</th>
                             <th class="px-3 py-2 text-right font-medium">เครดิต / ตัวอักษร</th>
@@ -141,33 +137,33 @@
                             <th class="px-3 py-2 text-left font-medium">จูนได้</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                    <tbody class="divide-y divide-tr-line">
                         @foreach($models as $m)
-                            <tr class="transition" :class="tuneModel === @js($m['id']) ? 'bg-violet-50 dark:bg-violet-900/20' : ''">
-                                <td class="px-3 py-2 text-gray-900 dark:text-gray-100 whitespace-nowrap">
+                            <tr class="transition" :class="tuneModel === @js($m['id']) ? 'bg-tr-raised' : ''">
+                                <td class="px-3 py-2 text-tr-ink whitespace-nowrap">
                                     {{ $m['name'] }}
                                     @if($m['id'] === $model)
-                                        <span class="ml-1 px-1.5 py-0.5 rounded text-[11px] bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300">ใช้อยู่</span>
+                                        <span class="ml-1 px-1.5 py-0.5 rounded text-[11px] text-tr-success bg-tr-success-soft">ใช้อยู่</span>
                                     @endif
                                     <span x-show="tuneModel === @js($m['id']) && tuneModel !== savedModel" x-cloak
-                                          class="ml-1 px-1.5 py-0.5 rounded text-[11px] bg-violet-100 text-violet-800 dark:bg-violet-900/40 dark:text-violet-200">เลือกอยู่ (ยังไม่บันทึก)</span>
+                                          class="ml-1 px-1.5 py-0.5 rounded text-[11px] text-tr-gold-ink bg-tr-raised">เลือกอยู่ (ยังไม่บันทึก)</span>
                                 </td>
-                                <td class="px-3 py-2 text-right font-mono text-gray-900 dark:text-gray-100">
+                                <td class="px-3 py-2 text-right font-mono text-tr-ink">
                                     {{ $fmtCost($m['cost']) }}
                                     @if($m['cost'] < 1)
-                                        <span class="ml-1 text-[11px] font-sans text-emerald-700 dark:text-emerald-300">ครึ่งราคา</span>
+                                        <span class="ml-1 text-[11px] font-sans text-tr-success">ครึ่งราคา</span>
                                     @endif
                                 </td>
-                                <td class="px-3 py-2 text-right whitespace-nowrap text-gray-700 dark:text-gray-300">
+                                <td class="px-3 py-2 text-right whitespace-nowrap text-tr-ink">
                                     {{ number_format($m['cost'] * 1000) }} เครดิต
                                     @if($usdPerCredit)
-                                        <span class="text-gray-500 dark:text-gray-400">≈ ${{ number_format($m['cost'] * 1000 * $usdPerCredit, 2) }}</span>
+                                        <span class="text-tr-muted">≈ ${{ number_format($m['cost'] * 1000 * $usdPerCredit, 2) }}</span>
                                     @endif
                                 </td>
                                 @if($plan)
-                                    <td class="px-3 py-2 text-right whitespace-nowrap text-gray-700 dark:text-gray-300">≈ {{ number_format($plan['limit'] / max($m['cost'], 0.01)) }} ตัวอักษร</td>
+                                    <td class="px-3 py-2 text-right whitespace-nowrap text-tr-ink">≈ {{ number_format($plan['limit'] / max($m['cost'], 0.01)) }} ตัวอักษร</td>
                                 @endif
-                                <td class="px-3 py-2 text-xs text-gray-600 dark:text-gray-400">
+                                <td class="px-3 py-2 text-xs text-tr-muted">
                                     {{ collect($modelSettings[$m['id']] ?? [])->map(fn ($f) => $settingNames[$f] ?? $f)->implode(' · ') }}
                                 </td>
                             </tr>
@@ -175,7 +171,7 @@
                     </tbody>
                 </table>
             </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400 mt-2">
+            <p class="text-xs text-tr-muted mt-2">
                 @if($plan)
                     แพ็ก {{ $plan['tier'] ?? 'ElevenLabs' }}: {{ number_format($plan['limit']) }} เครดิตต่อเดือน
                     @if($plan['price_usd'])
@@ -188,24 +184,24 @@
         </div>
 
         <div class="mt-3 text-sm" x-show="creditsText" x-text="creditsText"
-             :class="creditsOk ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-700 dark:text-red-300'"></div>
+             :class="creditsOk ? 'text-tr-success' : 'text-tr-danger'"></div>
 
         @if($hasKey)
-            <div class="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700 flex flex-wrap items-center justify-between gap-3">
-                <p class="text-xs text-gray-500 dark:text-gray-400">
+            <div class="mt-4 pt-4 border-t border-tr-border flex flex-wrap items-center justify-between gap-3">
+                <p class="text-xs text-tr-muted">
                     ไฟล์เสียงในห้องแชทที่เก็บไว้แล้ว {{ number_format($chatClipCount) }} ไฟล์ ·
                     รายชื่อเสียง: {{ $voices['live'] ? 'ดึงสดจากบัญชี ElevenLabs' : 'รายชื่อสำรอง (ดึงสดไม่ได้)' }}
                 </p>
                 <div class="flex flex-wrap gap-2">
                     <form method="POST" action="{{ route('admin.fortune.character-voices.refresh-voices') }}">
                         @csrf
-                        <button type="submit" class="tp-btn">🔄 รีเฟรชรายชื่อเสียง</button>
+                        <button type="submit" class="tp-btn"><i class="fas fa-rotate" aria-hidden="true"></i> รีเฟรชรายชื่อเสียง</button>
                     </form>
                     <form method="POST" action="{{ route('admin.fortune.character-voices.key.delete') }}"
-                          onsubmit="return confirm('ลบ ElevenLabs key ใช่ไหมคะ? เสียงตัวละครจะหยุดสร้างใหม่ (ไฟล์ที่เก็บไว้ยังเล่นได้)')">
+                          data-confirm="ลบ ElevenLabs key ใช่ไหมคะ? เสียงตัวละครจะหยุดสร้างใหม่ (ไฟล์ที่เก็บไว้ยังเล่นได้)" data-confirm-tone="danger" data-confirm-ok="ลบ key">
                         @csrf
                         @method('DELETE')
-                        <button type="submit" class="px-4 py-2 rounded-lg text-sm font-semibold bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 dark:bg-red-900/20 dark:text-red-300 dark:border-red-800 dark:hover:bg-red-900/40 transition">🗑️ ลบ key</button>
+                        <button type="submit" class="px-4 py-2 rounded-lg text-sm font-semibold text-tr-danger border border-tr-danger hover:bg-tr-danger-soft transition bg-tr-danger-soft"><i class="fas fa-trash" aria-hidden="true"></i> ลบ key</button>
                     </form>
                 </div>
             </div>
@@ -217,17 +213,17 @@
 
     {{-- ════════════════ ตัวละคร ════════════════ --}}
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <p class="text-sm text-gray-600 dark:text-gray-300">
+        <p class="text-sm text-tr-muted">
             กด <b>สร้างเสียงตัวอย่าง</b> ทีละเสียง (หรือทั้งหมด) ฟังเทียบ แล้วกด <b>เลือกเสียงนี้</b> ·
             แท็กอารมณ์ของ v3 เช่น <code>[softly]</code> <code>[laughs]</code> <code>[whispers]</code> <code>[sighs]</code> <code>[excited]</code> จะกลายเป็นน้ำเสียง ไม่ถูกอ่านออกมา
         </p>
-        <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-            <input type="checkbox" x-model="showMale" class="rounded text-sky-600"> แสดงเสียงผู้ชายด้วย
+        <label class="inline-flex items-center gap-2 text-sm text-tr-ink">
+            <input type="checkbox" x-model="showMale" class="rounded text-tr-info"> แสดงเสียงผู้ชายด้วย
         </label>
     </div>
 
     @unless($hasKey)
-        <div class="mb-4 p-4 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200 text-sm">
+        <div class="mb-4 p-4 rounded-lg border border-tr-warning text-tr-warning text-sm bg-tr-warning-soft">
             ตั้ง ElevenLabs key ด้านบนก่อน จึงจะสร้างเสียงตัวอย่างได้ (ระหว่างนี้กดฟังเสียงต้นฉบับภาษาอังกฤษได้ฟรี)
         </div>
     @endunless
@@ -237,24 +233,24 @@
             <div class="tp-card p-5 md:p-6">
                 <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
                     <div>
-                        <h2 class="text-lg font-bold text-gray-900 dark:text-white" x-text="({ maemor: '🔮 ', busaba: '🌸 ', kunsai: '🕯️ ' }[pKey] || '') + p.label"></h2>
-                        <p class="text-xs text-gray-500 dark:text-gray-400" x-text="p.brief"></p>
+                        <h2 class="text-lg font-bold text-tr-ink" ><i class="fas text-tr-gold-ink" aria-hidden="true" :class="{ maemor: 'fa-hat-wizard', busaba: 'fa-spa', kunsai: 'fa-fire' }[pKey] || 'fa-user'"></i> <span x-text="p.label"></span></h2>
+                        <p class="text-xs text-tr-muted" x-text="p.brief"></p>
                     </div>
-                    <span class="px-3 py-1 rounded-full text-xs font-semibold bg-violet-100 text-violet-800 dark:bg-violet-900/30 dark:text-violet-300">
+                    <span class="px-3 py-1 rounded-full text-xs font-semibold text-tr-gold-ink bg-tr-raised">
                         ใช้อยู่: <span x-text="voiceName(p.selected_voice)"></span>
                     </span>
                 </div>
 
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">ประโยคตัวอย่าง</label>
+                <label class="block text-sm font-medium text-tr-ink mb-1">ประโยคตัวอย่าง</label>
                 <textarea x-model="p.text" rows="3" maxlength="{{ \App\Services\Fortune\FortuneCharacterVoiceService::MAX_SAMPLE_CHARS }}"
-                          class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-sm"></textarea>
+                          class="w-full rounded-lg border-tr-field text-sm"></textarea>
                 <div class="flex flex-wrap items-center justify-between gap-2 mt-2 mb-4">
-                    <span class="text-xs text-gray-500 dark:text-gray-400">
+                    <span class="text-xs text-tr-muted">
                         <span x-text="[...p.text].length"></span> ตัวอักษร/เสียง · ข้อความ+เสียงเดิมกดซ้ำไม่เสียโควต้าซ้ำ
                     </span>
                     @if($hasKey)
                         <button type="button" class="tp-btn" @click="generateAll(pKey)" :disabled="p.busyAll">
-                            <span x-text="p.busyAll ? 'กำลังสร้างทีละเสียง…' : '✨ สร้างเสียงตัวอย่างทุกเสียงที่แสดง'"></span>
+                            <span x-text="p.busyAll ? 'กำลังสร้างทีละเสียง…' : 'สร้างเสียงตัวอย่างทุกเสียงที่แสดง'"></span>
                         </button>
                     @endif
                 </div>
@@ -263,31 +259,31 @@
                     <template x-for="v in visibleVoices()" :key="pKey + v.id">
                         <div class="p-3 rounded-xl border transition"
                              :class="p.selected_voice === v.id
-                                ? 'border-violet-400 bg-violet-50/70 dark:border-violet-500 dark:bg-violet-900/20'
-                                : 'border-gray-200 dark:border-gray-700 bg-white/60 dark:bg-gray-800/40'">
+                                ? 'border-tr-gold-line bg-tr-raised'
+                                : 'border-tr-border bg-tr-sunken'">
                             <div class="flex flex-wrap items-center justify-between gap-2">
-                                <div class="text-sm font-semibold text-gray-900 dark:text-white">
+                                <div class="text-sm font-semibold text-tr-ink">
                                     <span x-text="v.name"></span>
-                                    <span x-show="p.selected_voice === v.id" class="ml-1 text-xs text-violet-700 dark:text-violet-300">✔ เสียงที่ใช้</span>
+                                    <span x-show="p.selected_voice === v.id" class="ml-1 text-xs text-tr-gold-ink"><i class="fas fa-check" aria-hidden="true"></i> เสียงที่ใช้</span>
                                 </div>
                                 <div class="flex flex-wrap gap-2">
                                     <a :href="'https://static.aiquickdraw.com/elevenlabs/voice/' + v.id + '.mp3'" target="_blank" rel="noopener"
-                                       class="px-3 py-1.5 rounded-lg text-xs border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700">🎧 ต้นฉบับ (อังกฤษ ฟรี)</a>
+                                       class="px-3 py-1.5 rounded-lg text-xs border border-tr-border text-tr-ink hover:bg-tr-sunken"><i class="fas fa-headphones" aria-hidden="true"></i> ต้นฉบับ (อังกฤษ ฟรี)</a>
                                     @if($hasKey)
                                         <button type="button" @click="generate(pKey, v.id)" :disabled="isBusy(pKey, v.id)"
-                                                class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white disabled:opacity-50">
+                                                class="px-3 py-1.5 rounded-lg text-xs font-semibold hover:bg-tr-primary-hover disabled:opacity-50 bg-tr-primary text-tr-on-primary">
                                             <span x-text="isBusy(pKey, v.id) ? 'กำลังสร้าง…' : 'สร้างเสียงตัวอย่าง'"></span>
                                         </button>
                                     @endif
                                     <button type="button" @click="select(pKey, v.id)" x-show="p.selected_voice !== v.id"
-                                            class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-violet-600 hover:bg-violet-700 text-white">เลือกเสียงนี้</button>
+                                            class="px-3 py-1.5 rounded-lg text-xs font-semibold hover:bg-tr-primary-hover bg-tr-primary text-tr-on-primary">เลือกเสียงนี้</button>
                                 </div>
                             </div>
                             <template x-if="sample(pKey, v.id)?.url">
                                 <audio controls preload="none" class="w-full mt-2 h-10" :src="sample(pKey, v.id).url"></audio>
                             </template>
-                            <p x-show="sample(pKey, v.id)?.status === 'pending'" class="text-xs text-amber-700 dark:text-amber-300 mt-1">⏳ ElevenLabs กำลังสร้างเสียง…</p>
-                            <p x-show="sample(pKey, v.id)?.error" class="text-xs text-red-700 dark:text-red-300 mt-1" x-text="sample(pKey, v.id)?.error"></p>
+                            <p x-show="sample(pKey, v.id)?.status === 'pending'" class="text-xs text-tr-warning mt-1"><i class="fas fa-hourglass-half" aria-hidden="true"></i> ElevenLabs กำลังสร้างเสียง…</p>
+                            <p x-show="sample(pKey, v.id)?.error" class="text-xs text-tr-danger mt-1" x-text="sample(pKey, v.id)?.error"></p>
                         </div>
                     </template>
                 </div>
@@ -299,8 +295,8 @@
     @include('admin.fortune.character-voices._elevenlabs-tuning')
 
     {{-- toast --}}
-    <div x-show="toast" x-transition class="fixed bottom-4 right-4 z-50 max-w-sm px-4 py-3 rounded-xl shadow-lg text-sm text-white"
-         :class="toastOk ? 'bg-emerald-600' : 'bg-red-600'" x-text="toast"></div>
+    <div x-show="toast" x-transition class="fixed bottom-4 right-4 z-50 max-w-sm px-4 py-3 rounded-xl text-sm text-tr-ink"
+         :class="toastOk ? 'bg-tr-success-fill' : 'bg-tr-danger-fill'" x-text="toast"></div>
 </div>
 
 <script>
@@ -366,7 +362,7 @@
                     const { ok, body } = await this.request(@json(route('admin.fortune.character-voices.credits')), { method: 'POST' });
                     this.creditsOk = ok;
                     this.creditsText = ok
-                        ? (body.balance === null ? '💳 key นี้ไม่มีสิทธิ์ดูโควต้า (สร้างเสียงได้ตามปกติ)' : `💳 เหลือ ${Number(body.balance).toLocaleString('th-TH')} / ${Number(body.limit).toLocaleString('th-TH')} ตัวอักษรในรอบบิลนี้`)
+                        ? (body.balance === null ? 'key นี้ไม่มีสิทธิ์ดูโควต้า (สร้างเสียงได้ตามปกติ)' : `เหลือ ${Number(body.balance).toLocaleString('th-TH')} / ${Number(body.limit).toLocaleString('th-TH')} ตัวอักษรในรอบบิลนี้`)
                         : (body.error || 'เช็คโควต้าไม่สำเร็จ');
                 } catch (e) {
                     this.creditsOk = false;

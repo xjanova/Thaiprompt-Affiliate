@@ -39,7 +39,7 @@ class FortuneReadingsController extends Controller
         $reading->delete();
 
         return redirect()
-            ->route('admin.fortune.readings.index')
+            ->route('admin.fortune.bills.index') // ไปหน้าศูนย์บิลตรง ๆ — ผ่าน readings.index จะ redirect ซ้อนแล้วข้อความแจ้งผลหาย
             ->with('success', 'ลบการทำนายสำเร็จ');
     }
 

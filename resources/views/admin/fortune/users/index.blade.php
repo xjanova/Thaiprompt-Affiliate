@@ -1,380 +1,173 @@
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', 'ผู้ใช้ดูดวง')
 
 @section('content')
-{{-- ====================================================================
-     ผู้ใช้ดูดวง — รายการ (ธีม V4 นวลทองคำ)
-     - master-detail / data-table: ค้นหา/กรอง + ส่งข้อความ + เพิ่มเครดิตด่วน
-     - คงฟอร์มเดิม 100%: send-message / broadcast / quick-add-credits
-     - Alpine ย้ายไป @push('scripts')
-==================================================================== --}}
-<div x-data="fortuneUsers()" style="display:flex; flex-direction:column; gap:18px;">
+{{-- ผู้ใช้ดูดวง — รายการ: แท็บช่องทาง + ค้นหา + ตาราง · ฟอร์ม send-message / broadcast / quick-add-credits คงเดิม --}}
+@php
+    $tpPlat = (string) request('platform');
+    $tpQ = fn (?string $p) => request()->fullUrlWithQuery(['platform' => $p, 'page' => null]);
+    $tpPlatforms = [
+        'facebook' => ['Facebook', 'fab fa-facebook-f'],
+        'line' => ['LINE', 'fab fa-line'],
+        'telegram' => ['Telegram', 'fab fa-telegram'],
+    ];
+    // ส่งรายคนไม่ผ่าน (controller ส่งกลับพร้อมข้อความเดิม) → เปิดฟอร์มค้างไว้
+    $tpOldSend = old('facebook_user_id') !== null;
+    $tpOldCast = old('target') !== null;
+@endphp
+<div x-data="fortuneUsers()">
+<x-royal.page-header title="ผู้ใช้ดูดวง" icon="fa-users" sub="ทุกคนที่เคยดูดวง แยกตามช่องทาง">
+    <button type="button" class="tr-btn" @click="showBroadcast = !showBroadcast; showSendMessage = false">
+        <i class="fas fa-bullhorn" aria-hidden="true"></i> ส่งถึงทุกคน
+    </button>
+    <button type="button" class="tr-btn tr-btn-primary" @click="showSendMessage = !showSendMessage; showBroadcast = false">
+        <i class="fas fa-comment-dots" aria-hidden="true"></i> ส่งข้อความรายคน
+    </button>
+</x-royal.page-header>
 
-    {{-- ========================= HEADER ========================= --}}
-    <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
-        <div>
-            <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · ระบบดูดวง · ผู้ใช้</div>
-            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">ผู้ใช้ดูดวง 👥</h1>
-        </div>
-        <div style="display:flex; align-items:center; gap:9px;">
-            {{-- เปิดฟอร์ม Broadcast --}}
-            <button type="button" @click="showBroadcast = !showBroadcast; showSendMessage = false"
-                    class="tp-btn">
-                <i class="fas fa-bullhorn"></i>
-                <span>ส่งถึงทุกคน</span>
-            </button>
-            {{-- เปิดฟอร์มส่งรายคน --}}
-            <button type="button" @click="showSendMessage = !showSendMessage; showBroadcast = false"
-                    class="tp-btn tp-btn-primary">
-                <i class="fas fa-comment-dots"></i>
-                <span>ส่งข้อความรายคน</span>
-            </button>
-        </div>
-    </div>
+<div class="space-y-4 md:space-y-5">
+    <x-royal.stats :items="[
+        ['label' => 'ผู้ใช้ทั้งหมด', 'value' => number_format($stats['total_users']), 'unit' => 'คน', 'icon' => 'fa-users'],
+        ['label' => 'ลูกค้าจ่ายเงิน', 'value' => number_format($stats['paying_users']), 'unit' => 'คน', 'icon' => 'fa-hand-holding-dollar', 'tone' => 'success'],
+        ['label' => 'รายได้รวม', 'value' => '฿'.number_format($stats['total_revenue'], 2), 'icon' => 'fa-coins'],
+    ]" />
 
-    {{-- ========================= KPI GRID ========================= --}}
-    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px,1fr)); gap:14px;">
-        {{-- ผู้ใช้ทั้งหมด --}}
-        <div class="tp-card tp-card-hover" style="display:flex; align-items:center; gap:14px;">
-            <div class="tp-tile"><i class="fas fa-users"></i></div>
-            <div>
-                <div class="tp-muted" style="font-size:12px;">ผู้ใช้ทั้งหมด</div>
-                <div class="tp-num" style="font-size:24px; font-weight:800;">{{ number_format($stats['total_users']) }}</div>
-            </div>
-        </div>
-        {{-- Facebook --}}
-        <div class="tp-card tp-card-hover" style="display:flex; align-items:center; gap:14px;">
-            <div class="tp-tile" style="color:var(--tr-info);"><i class="fab fa-facebook-f"></i></div>
-            <div>
-                <div class="tp-muted" style="font-size:12px;">Facebook</div>
-                <div class="tp-num" style="font-size:24px; font-weight:800;">{{ number_format($stats['facebook_users']) }}</div>
-            </div>
-        </div>
-        {{-- LINE --}}
-        <div class="tp-card tp-card-hover" style="display:flex; align-items:center; gap:14px;">
-            <div class="tp-tile" style="color:var(--tr-success);"><i class="fab fa-line"></i></div>
-            <div>
-                <div class="tp-muted" style="font-size:12px;">LINE</div>
-                <div class="tp-num" style="font-size:24px; font-weight:800;">{{ number_format($stats['line_users']) }}</div>
-            </div>
-        </div>
-        {{-- Telegram (ช่องทางที่ 3 — 2026-09-13) --}}
-        <div class="tp-card tp-card-hover" style="display:flex; align-items:center; gap:14px;">
-            <div class="tp-tile" style="color:var(--tr-info);"><i class="fab fa-telegram"></i></div>
-            <div>
-                <div class="tp-muted" style="font-size:12px;">Telegram</div>
-                <div class="tp-num" style="font-size:24px; font-weight:800;">{{ number_format($stats['telegram_users'] ?? 0) }}</div>
-            </div>
-        </div>
-        {{-- ลูกค้าจ่ายเงิน --}}
-        <div class="tp-card tp-card-hover" style="display:flex; align-items:center; gap:14px;">
-            <div class="tp-tile" style="color:var(--tr-warning);"><i class="fas fa-hand-holding-dollar"></i></div>
-            <div>
-                <div class="tp-muted" style="font-size:12px;">ลูกค้าจ่ายเงิน</div>
-                <div class="tp-num" style="font-size:24px; font-weight:800;">{{ number_format($stats['paying_users']) }}</div>
-            </div>
-        </div>
-        {{-- รายได้รวม --}}
-        <div class="tp-card tp-card-hover" style="display:flex; align-items:center; gap:14px;">
-            <div class="tp-tile"><i class="fas fa-coins"></i></div>
-            <div>
-                <div class="tp-muted" style="font-size:12px;">รายได้รวม</div>
-                <div class="tp-num" style="font-size:24px; font-weight:800; color:var(--tr-success);">฿{{ number_format($stats['total_revenue'], 0) }}</div>
-            </div>
-        </div>
-    </div>
-
-    {{-- ========================= SEND MESSAGE FORM (รายคน) ========================= --}}
-    <div x-show="showSendMessage" x-cloak class="tp-card" style="border:1px solid var(--a1soft);">
-        <div class="tp-section-h" style="margin-bottom:14px;">
-            <i class="fas fa-comment-dots" style="color:var(--accent1);"></i>
-            <span>ส่งข้อความรายคน</span>
-        </div>
-        <form action="{{ route('admin.fortune.users.send-message') }}" method="POST">
+    {{-- ส่งข้อความรายคน --}}
+    <section class="tr-card" x-show="showSendMessage" x-cloak x-ref="sendCard">
+        <div class="tr-card-h"><i class="fas fa-comment-dots" aria-hidden="true"></i><h2>ส่งข้อความรายคน</h2></div>
+        <form action="{{ route('admin.fortune.users.send-message') }}" method="POST" class="tr-card-body space-y-4" data-once>
             @csrf
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px,1fr)); gap:14px; margin-bottom:14px;">
-                {{-- Platform --}}
+            <div class="grid md:grid-cols-3 gap-4">
                 <div>
-                    <label class="tp-muted" style="display:block; font-size:12px; font-weight:600; margin-bottom:6px;">Platform *</label>
-                    <div class="tp-well tp-input" style="padding:0;">
-                        <select name="platform" x-model="sendPlatform"
-                                style="width:100%; background:transparent; border:0; outline:0; padding:11px 14px; color:var(--ink); font-size:14px; cursor:pointer;">
-                            <option value="facebook">Facebook Messenger</option>
-                            <option value="line">LINE</option>
-                            <option value="telegram">Telegram</option>
-                        </select>
-                    </div>
+                    <label class="tr-label" for="send-platform">Platform <span class="req">*</span></label>
+                    <select id="send-platform" name="platform" x-model="sendPlatform" class="tr-select">
+                        <option value="facebook">Facebook Messenger</option>
+                        <option value="line">LINE</option>
+                        <option value="telegram">Telegram</option>
+                    </select>
                 </div>
-                {{-- User ID --}}
-                <div style="grid-column:span 2; min-width:0;">
-                    <label class="tp-muted" style="display:block; font-size:12px; font-weight:600; margin-bottom:6px;">User ID *</label>
-                    <div class="tp-well tp-input">
-                        <input type="text" name="facebook_user_id" x-model="sendUserId" required
-                               placeholder="Facebook/LINE User ID หรือ Telegram tg_…"
-                               style="width:100%; background:transparent; border:0; outline:0; color:var(--ink); font-size:14px;">
-                    </div>
+                <div class="md:col-span-2">
+                    <label class="tr-label" for="send-user">User ID <span class="req">*</span></label>
+                    <input id="send-user" type="text" name="facebook_user_id" x-model="sendUserId" required class="tr-input" placeholder="Facebook/LINE User ID หรือ Telegram tg_…">
                 </div>
             </div>
-            <div style="margin-bottom:14px;">
-                <label class="tp-muted" style="display:block; font-size:12px; font-weight:600; margin-bottom:6px;">ข้อความ *</label>
-                <div class="tp-well tp-input">
-                    <textarea name="message" rows="4" required maxlength="2000"
-                              placeholder="พิมพ์ข้อความที่ต้องการส่ง..."
-                              style="width:100%; background:transparent; border:0; outline:0; color:var(--ink); font-size:14px; resize:vertical;"></textarea>
-                </div>
+            <div>
+                <label class="tr-label" for="send-message">ข้อความ <span class="req">*</span></label>
+                <textarea id="send-message" name="message" rows="4" required maxlength="2000" class="tr-textarea" placeholder="พิมพ์ข้อความที่ต้องการส่ง...">{{ $tpOldSend ? old('message') : '' }}</textarea>
             </div>
-            <div style="display:flex; gap:10px;">
-                <button type="submit" class="tp-btn tp-btn-primary">
-                    <i class="fas fa-paper-plane"></i><span>ส่งข้อความ</span>
-                </button>
-                <button type="button" @click="showSendMessage = false" class="tp-btn">
-                    <i class="fas fa-xmark"></i><span>ยกเลิก</span>
-                </button>
+            <div class="flex gap-2">
+                <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-paper-plane" aria-hidden="true"></i> ส่งข้อความ</button>
+                <button type="button" class="tr-btn" @click="showSendMessage = false">ยกเลิก</button>
             </div>
         </form>
-    </div>
+    </section>
 
-    {{-- ========================= BROADCAST FORM ========================= --}}
-    <div x-show="showBroadcast" x-cloak class="tp-card" style="border:1px solid var(--a2soft);">
-        <div class="tp-section-h" style="margin-bottom:14px;">
-            <i class="fas fa-bullhorn" style="color:var(--accent2);"></i>
-            <span>ส่งข้อความถึงทุกคน (Broadcast)</span>
-        </div>
-        <form action="{{ route('admin.fortune.users.broadcast') }}" method="POST"
-              onsubmit="return confirm('ยืนยันส่งข้อความ Broadcast? จะส่งไปทุกคนตามเงื่อนไขที่เลือก')">
+    {{-- Broadcast --}}
+    <section class="tr-card" x-show="showBroadcast" x-cloak>
+        <div class="tr-card-h"><i class="fas fa-bullhorn" aria-hidden="true"></i><h2>ส่งข้อความถึงทุกคน (Broadcast)</h2></div>
+        <form action="{{ route('admin.fortune.users.broadcast') }}" method="POST" class="tr-card-body space-y-4" data-once
+              data-confirm="ยืนยันส่งข้อความ Broadcast? จะส่งไปทุกคนตามเงื่อนไขที่เลือก" data-confirm-ok="ส่ง Broadcast">
             @csrf
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px,1fr)); gap:14px; margin-bottom:14px;">
-                {{-- ช่องทาง --}}
+            <div class="grid md:grid-cols-2 gap-4">
                 <div>
-                    <label class="tp-muted" style="display:block; font-size:12px; font-weight:600; margin-bottom:6px;">ช่องทาง</label>
-                    <div class="tp-well tp-input" style="padding:0;">
-                        <select name="platform"
-                                style="width:100%; background:transparent; border:0; outline:0; padding:11px 14px; color:var(--ink); font-size:14px; cursor:pointer;">
-                            <option value="all">ทุกช่องทาง</option>
-                            <option value="facebook">Facebook เท่านั้น</option>
-                            <option value="line">LINE เท่านั้น</option>
-                            <option value="telegram">Telegram เท่านั้น</option>
-                        </select>
-                    </div>
+                    <label class="tr-label" for="cast-platform">ช่องทาง</label>
+                    <select id="cast-platform" name="platform" class="tr-select">
+                        @foreach(['all' => 'ทุกช่องทาง', 'facebook' => 'Facebook เท่านั้น', 'line' => 'LINE เท่านั้น', 'telegram' => 'Telegram เท่านั้น'] as $v => $l)
+                            <option value="{{ $v }}" @selected($tpOldCast && old('platform') === $v)>{{ $l }}</option>
+                        @endforeach
+                    </select>
                 </div>
-                {{-- กลุ่มเป้าหมาย --}}
                 <div>
-                    <label class="tp-muted" style="display:block; font-size:12px; font-weight:600; margin-bottom:6px;">กลุ่มเป้าหมาย</label>
-                    <div class="tp-well tp-input" style="padding:0;">
-                        <select name="target"
-                                style="width:100%; background:transparent; border:0; outline:0; padding:11px 14px; color:var(--ink); font-size:14px; cursor:pointer;">
-                            <option value="all">ทุกคนที่เคยดูดวง</option>
-                            <option value="paid">เฉพาะลูกค้าจ่ายเงิน</option>
-                            <option value="recent">ดูดวงภายใน 7 วันล่าสุด</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
-            <div style="margin-bottom:14px;">
-                <label class="tp-muted" style="display:block; font-size:12px; font-weight:600; margin-bottom:6px;">ข้อความ *</label>
-                <div class="tp-well tp-input">
-                    <textarea name="message" rows="4" required maxlength="2000"
-                              placeholder="พิมพ์ข้อความ Broadcast..."
-                              style="width:100%; background:transparent; border:0; outline:0; color:var(--ink); font-size:14px; resize:vertical;"></textarea>
-                </div>
-            </div>
-            <div style="display:flex; gap:10px;">
-                <button type="submit" class="tp-btn tp-btn-primary">
-                    <i class="fas fa-paper-plane"></i><span>ส่ง Broadcast</span>
-                </button>
-                <button type="button" @click="showBroadcast = false" class="tp-btn">
-                    <i class="fas fa-xmark"></i><span>ยกเลิก</span>
-                </button>
-            </div>
-        </form>
-    </div>
-
-    {{-- ========================= SEARCH & FILTER ========================= --}}
-    <div class="tp-card">
-        <form method="GET" action="{{ route('admin.fortune.users.index') }}"
-              style="display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end;">
-            {{-- ค้นหา --}}
-            <div style="flex:1; min-width:200px;">
-                <label class="tp-muted" style="display:block; font-size:12px; font-weight:600; margin-bottom:6px;">ค้นหา</label>
-                <div class="tp-well tp-input" style="display:flex; align-items:center; gap:8px;">
-                    <i class="fas fa-magnifying-glass tp-muted" style="font-size:13px;"></i>
-                    <input type="text" name="search" value="{{ request('search') }}"
-                           placeholder="User ID หรือชื่อ..."
-                           style="width:100%; background:transparent; border:0; outline:0; color:var(--ink); font-size:14px;">
-                </div>
-            </div>
-            {{-- Platform --}}
-            <div style="min-width:150px;">
-                <label class="tp-muted" style="display:block; font-size:12px; font-weight:600; margin-bottom:6px;">Platform</label>
-                <div class="tp-well tp-input" style="padding:0;">
-                    <select name="platform"
-                            style="width:100%; background:transparent; border:0; outline:0; padding:11px 14px; color:var(--ink); font-size:14px; cursor:pointer;">
-                        <option value="">ทุก Platform</option>
-                        <option value="facebook" {{ request('platform') === 'facebook' ? 'selected' : '' }}>Facebook</option>
-                        <option value="line" {{ request('platform') === 'line' ? 'selected' : '' }}>LINE</option>
-                        <option value="telegram" {{ request('platform') === 'telegram' ? 'selected' : '' }}>Telegram</option>
+                    <label class="tr-label" for="cast-target">กลุ่มเป้าหมาย</label>
+                    <select id="cast-target" name="target" class="tr-select">
+                        @foreach(['all' => 'ทุกคนที่เคยดูดวง', 'paid' => 'เฉพาะลูกค้าจ่ายเงิน', 'recent' => 'ดูดวงภายใน 7 วันล่าสุด'] as $v => $l)
+                            <option value="{{ $v }}" @selected(old('target') === $v)>{{ $l }}</option>
+                        @endforeach
                     </select>
                 </div>
             </div>
-            {{-- เรียงลำดับ --}}
-            <div style="min-width:150px;">
-                <label class="tp-muted" style="display:block; font-size:12px; font-weight:600; margin-bottom:6px;">เรียงลำดับ</label>
-                <div class="tp-well tp-input" style="padding:0;">
-                    <select name="sort"
-                            style="width:100%; background:transparent; border:0; outline:0; padding:11px 14px; color:var(--ink); font-size:14px; cursor:pointer;">
-                        <option value="last_reading_at" {{ request('sort') === 'last_reading_at' ? 'selected' : '' }}>ล่าสุด</option>
-                        <option value="total_readings" {{ request('sort') === 'total_readings' ? 'selected' : '' }}>จำนวนดู</option>
-                        <option value="total_spent" {{ request('sort') === 'total_spent' ? 'selected' : '' }}>ยอดจ่าย</option>
-                    </select>
-                </div>
+            <div>
+                <label class="tr-label" for="cast-message">ข้อความ <span class="req">*</span></label>
+                <textarea id="cast-message" name="message" rows="4" required maxlength="2000" class="tr-textarea" placeholder="พิมพ์ข้อความ Broadcast...">{{ $tpOldCast ? old('message') : '' }}</textarea>
             </div>
-            {{-- จ่ายเงินแล้ว + ปุ่ม --}}
-            <div style="display:flex; gap:10px; align-items:center;">
-                <label class="tp-pill tp-pill-soft" style="cursor:pointer; display:inline-flex; align-items:center; gap:7px; white-space:nowrap;">
-                    <input type="checkbox" name="paid_only" value="1" {{ request('paid_only') ? 'checked' : '' }}
-                           style="accent-color:var(--accent1); width:15px; height:15px;">
-                    <span>จ่ายเงินแล้ว</span>
-                </label>
-                <button type="submit" class="tp-btn tp-btn-primary">
-                    <i class="fas fa-magnifying-glass"></i><span>ค้นหา</span>
-                </button>
-                @if(request()->hasAny(['search', 'platform', 'paid_only', 'sort']))
-                    <a href="{{ route('admin.fortune.users.index') }}" class="tp-btn">
-                        <i class="fas fa-eraser"></i><span>ล้าง</span>
-                    </a>
-                @endif
+            <div class="flex gap-2">
+                <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-paper-plane" aria-hidden="true"></i> ส่ง Broadcast</button>
+                <button type="button" class="tr-btn" @click="showBroadcast = false">ยกเลิก</button>
             </div>
         </form>
-    </div>
+    </section>
 
-    {{-- ========================= USERS TABLE ========================= --}}
-    <div class="tp-card" style="overflow-x:auto;">
-        <table style="width:100%; border-collapse:separate; border-spacing:0 8px; min-width:760px;">
-            <thead>
-                <tr style="text-align:left;">
-                    <th style="padding:6px 12px; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px;">ผู้ใช้</th>
-                    <th style="padding:6px 12px; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px; text-align:center;">Platform</th>
-                    <th style="padding:6px 12px; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px; text-align:center;">ดูดวง</th>
-                    <th style="padding:6px 12px; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px; text-align:center;">จ่ายเงิน</th>
-                    <th style="padding:6px 12px; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px; text-align:right;">ยอดจ่ายรวม</th>
-                    <th style="padding:6px 12px; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px;">ดูล่าสุด</th>
-                    <th style="padding:6px 12px; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px; text-align:right;">จัดการ</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse($users as $user)
-                    <tr style="box-shadow:var(--inset-sm); border-radius:12px;">
-                        {{-- ผู้ใช้ --}}
-                        <td style="padding:12px; border-radius:12px 0 0 12px;">
-                            <a href="{{ route('admin.fortune.users.show', ['platform' => $user->platform ?? 'facebook', 'userId' => $user->facebook_user_id]) }}"
-                               style="text-decoration:none; display:block;">
-                                <div class="tp-num" style="font-size:14px; font-weight:700; color:var(--accent1);">
-                                    {{ $user->facebook_user_name ?? '-' }}
-                                </div>
-                                <div class="tp-muted" style="font-size:11px; font-family:monospace; word-break:break-all;">
-                                    {{ $user->facebook_user_id }}
-                                </div>
-                            </a>
-                        </td>
+    <section class="tr-card">
+        <x-royal.tabs label="ช่องทาง" :items="[
+            ['label' => 'ทั้งหมด', 'href' => $tpQ(null), 'active' => $tpPlat === '', 'count' => $stats['total_users'], 'icon' => 'fa-users'],
+            ['label' => 'Facebook', 'href' => $tpQ('facebook'), 'active' => $tpPlat === 'facebook', 'count' => $stats['facebook_users'], 'icon' => 'fa-comment'],
+            ['label' => 'LINE', 'href' => $tpQ('line'), 'active' => $tpPlat === 'line', 'count' => $stats['line_users'], 'icon' => 'fa-comment-dots'],
+            ['label' => 'Telegram', 'href' => $tpQ('telegram'), 'active' => $tpPlat === 'telegram', 'count' => $stats['telegram_users'] ?? 0, 'icon' => 'fa-paper-plane'],
+        ]" />
+        <x-royal.toolbar :action="route('admin.fortune.users.index')" search="search" placeholder="User ID หรือชื่อ" :keep="['platform']">
+            <select name="sort" class="tr-select" aria-label="เรียงลำดับ">
+                <option value="last_reading_at" @selected(request('sort') === 'last_reading_at')>ล่าสุด</option>
+                <option value="total_readings" @selected(request('sort') === 'total_readings')>จำนวนดู</option>
+                <option value="total_spent" @selected(request('sort') === 'total_spent')>ยอดจ่าย</option>
+            </select>
+            <label class="tr-check-row"><input type="checkbox" name="paid_only" value="1" class="tr-check" @checked(request('paid_only'))> จ่ายเงินแล้ว</label>
+        </x-royal.toolbar>
 
-                        {{-- Platform --}}
-                        <td style="padding:12px; text-align:center;">
-                            @if(($user->platform ?? 'facebook') === 'line')
-                                <span class="tp-pill" style="color:var(--tr-success);"><i class="fab fa-line"></i> LINE</span>
-                            @elseif($user->platform === 'telegram')
-                                <span class="tp-pill" style="color:var(--tr-info);"><i class="fab fa-telegram"></i> Telegram</span>
-                            @else
-                                <span class="tp-pill" style="color:var(--tr-info);"><i class="fab fa-facebook-f"></i> Facebook</span>
-                            @endif
-                        </td>
-
-                        {{-- จำนวนดูดวง --}}
-                        <td style="padding:12px; text-align:center;">
-                            <div class="tp-num" style="font-size:14px; font-weight:800;">{{ $user->total_readings }}</div>
-                            @if($user->deep_readings > 0)
-                                <div style="font-size:11px; color:var(--tr-violet); font-weight:600;">{{ $user->deep_readings }} ละเอียด</div>
-                            @endif
-                        </td>
-
-                        {{-- จ่ายเงิน --}}
-                        <td style="padding:12px; text-align:center;">
-                            @if($user->paid_readings > 0)
-                                <span class="tp-pill" style="color:var(--tr-success);">{{ $user->paid_readings }} ครั้ง</span>
-                            @else
-                                <span class="tp-muted" style="font-size:11px;">ฟรี</span>
-                            @endif
-                        </td>
-
-                        {{-- ยอดจ่ายรวม --}}
-                        <td style="padding:12px; text-align:right;">
-                            @if($user->total_spent > 0)
-                                <span class="tp-num" style="font-size:14px; font-weight:800; color:var(--tr-success);">฿{{ number_format($user->total_spent, 0) }}</span>
-                            @else
-                                <span class="tp-muted" style="font-size:11px;">-</span>
-                            @endif
-                        </td>
-
-                        {{-- ดูล่าสุด --}}
-                        <td style="padding:12px;">
-                            <div style="font-size:13px; color:var(--ink);">
-                                {{ \Carbon\Carbon::parse($user->last_reading_at)->diffForHumans() }}
-                            </div>
-                            <div class="tp-muted" style="font-size:11px;">
-                                {{ \Carbon\Carbon::parse($user->last_reading_at)->format('d/m/Y H:i') }}
-                            </div>
-                        </td>
-
-                        {{-- จัดการ --}}
-                        <td style="padding:12px; border-radius:0 12px 12px 0;">
-                            <div style="display:flex; justify-content:flex-end; gap:7px;">
-                                {{-- ส่งข้อความ --}}
-                                <button type="button"
-                                        @click="openSendTo('{{ $user->platform ?? 'facebook' }}', '{{ $user->facebook_user_id }}', '{{ addslashes($user->facebook_user_name ?? '') }}')"
-                                        class="tp-icon-btn" title="ส่งข้อความ">
-                                    <i class="fas fa-comment-dots" style="color:var(--accent1);"></i>
-                                </button>
-
-                                {{-- เพิ่มเครดิต --}}
-                                <form action="{{ route('admin.fortune.users.quick-add-credits') }}" method="POST" style="display:inline;">
-                                    @csrf
-                                    <input type="hidden" name="facebook_user_id" value="{{ $user->facebook_user_id }}">
-                                    <input type="hidden" name="platform" value="{{ $user->platform ?? 'facebook' }}">
-                                    <input type="hidden" name="facebook_user_name" value="{{ $user->facebook_user_name }}">
-                                    <input type="hidden" name="amount" value="3">
-                                    <button type="submit" class="tp-icon-btn" title="เพิ่ม 3 เครดิตฟรี"
-                                            style="color:var(--tr-success); font-weight:700; font-size:12px; gap:2px;">
-                                        <i class="fas fa-gift"></i>+3
-                                    </button>
-                                </form>
-
-                                {{-- ดูประวัติ --}}
-                                <a href="{{ route('admin.fortune.users.show', ['platform' => $user->platform ?? 'facebook', 'userId' => $user->facebook_user_id]) }}"
-                                   class="tp-icon-btn" title="ดูประวัติ">
-                                    <i class="fas fa-clipboard-list" style="color:var(--ink2);"></i>
-                                </a>
-                            </div>
-                        </td>
-                    </tr>
-                @empty
-                    <tr>
-                        <td colspan="7" style="padding:48px 12px; text-align:center;">
-                            <div style="font-size:42px; color:var(--ink2); margin-bottom:10px;"><i class="fas fa-inbox"></i></div>
-                            <p style="font-size:16px; font-weight:700; color:var(--ink); margin:0;">ยังไม่มีผู้ใช้ดูดวง</p>
-                            <p class="tp-muted" style="font-size:13px; margin:4px 0 0;">เมื่อมีคนเริ่มดูดวง ข้อมูลจะแสดงที่นี่</p>
-                        </td>
-                    </tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-
-    {{-- ========================= PAGINATION ========================= --}}
-    @if($users->hasPages())
-        <div>
-            {{ $users->links('components.royal.pagination') }}
+        <div class="tr-table-wrap">
+            <table class="tr-table">
+                <thead>
+                    <tr><th>ผู้ใช้</th><th>ช่องทาง</th><th class="num">ดูดวง</th><th class="num">จ่ายเงิน</th><th class="num">ยอดจ่ายรวม</th><th>ดูล่าสุด</th><th class="act">จัดการ</th></tr>
+                </thead>
+                <tbody>
+                    @forelse($users as $user)
+                        @php
+                            $tpP = $user->platform ?? 'facebook';
+                            $tpPf = $tpPlatforms[$tpP] ?? $tpPlatforms['facebook'];
+                            $tpUid = (string) $user->facebook_user_id;
+                            $tpLast = \Carbon\Carbon::parse($user->last_reading_at);
+                        @endphp
+                        <tr>
+                            <td data-label="ผู้ใช้">
+                                <span>
+                                    {{-- บิลลอยไม่มีรหัสผู้ใช้ → ไม่มีหน้ารายละเอียด --}}
+                                    @if($tpUid !== '')
+                                        <a class="tr-link" href="{{ route('admin.fortune.users.show', ['platform' => $tpP, 'userId' => $tpUid]) }}">{{ $user->facebook_user_name ?? '-' }}</a>
+                                        <span class="sub tr-code">{{ $tpUid }}</span>
+                                    @else
+                                        <span class="text-tr-muted">ไม่ทราบเจ้าของ (บิลลอย)</span>
+                                    @endif
+                                </span>
+                            </td>
+                            <td data-label="ช่องทาง" class="whitespace-nowrap"><span><i class="{{ $tpPf[1] }}" aria-hidden="true"></i> {{ $tpPf[0] }}</span></td>
+                            <td data-label="ดูดวง" class="num"><span>{{ number_format($user->total_readings) }}@if($user->deep_readings > 0)<span class="sub">{{ number_format($user->deep_readings) }} ละเอียด</span>@endif</span></td>
+                            <td data-label="จ่ายเงิน" class="num">{{ $user->paid_readings > 0 ? number_format($user->paid_readings).' ครั้ง' : 'ฟรี' }}</td>
+                            <td data-label="ยอดจ่ายรวม" class="num">{{ $user->total_spent > 0 ? '฿'.number_format($user->total_spent, 2) : '—' }}</td>
+                            <td data-label="ดูล่าสุด" class="whitespace-nowrap"><span>{{ $tpLast->format('d/m/Y') }}<span class="sub">{{ $tpLast->format('H:i') }} น.</span></span></td>
+                            <td class="act">
+                                @if($tpUid !== '')
+                                    <button type="button" class="tr-btn tr-btn-sm" @click="openSendTo(@js($tpP), @js($tpUid))"><i class="fas fa-comment-dots" aria-hidden="true"></i> ส่งข้อความ</button>
+                                    <form action="{{ route('admin.fortune.users.quick-add-credits') }}" method="POST" class="inline" data-once>
+                                        @csrf
+                                        <input type="hidden" name="facebook_user_id" value="{{ $tpUid }}">
+                                        <input type="hidden" name="platform" value="{{ $tpP }}">
+                                        <input type="hidden" name="facebook_user_name" value="{{ $user->facebook_user_name }}">
+                                        <input type="hidden" name="amount" value="3">
+                                        <button type="submit" class="tr-btn tr-btn-sm" title="เพิ่ม 3 เครดิตฟรี" aria-label="เพิ่ม 3 เครดิตฟรี"><i class="fas fa-gift" aria-hidden="true"></i> +3</button>
+                                    </form>
+                                @endif
+                            </td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="7" class="full"><x-royal.empty icon="fa-users" title="ยังไม่มีผู้ใช้ดูดวง" text="เมื่อมีคนเริ่มดูดวง ข้อมูลจะแสดงที่นี่" /></td></tr>
+                    @endforelse
+                </tbody>
+            </table>
         </div>
-    @endif
+    </section>
+
+    {{ $users->links('components.royal.pagination') }}
+</div>
 </div>
 @endsection
 
@@ -383,18 +176,18 @@
     // คอมโพเนนต์ Alpine จัดการฟอร์มส่งข้อความรายคน/Broadcast
     function fortuneUsers() {
         return {
-            showSendMessage: false,
-            showBroadcast: false,
-            sendPlatform: 'facebook',
-            sendUserId: '',
+            showSendMessage: @js($tpOldSend),
+            showBroadcast: @js($tpOldCast),
+            sendPlatform: @js($tpOldSend ? old('platform', 'facebook') : 'facebook'),
+            sendUserId: @js($tpOldSend ? old('facebook_user_id') : ''),
 
             // เปิดฟอร์มส่งข้อความ พร้อมเติม platform + userId ของผู้ใช้ที่เลือก
-            openSendTo(platform, userId, name) {
+            openSendTo(platform, userId) {
                 this.sendPlatform = platform;
                 this.sendUserId = userId;
                 this.showSendMessage = true;
                 this.showBroadcast = false;
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                this.$nextTick(() => this.$refs.sendCard.scrollIntoView({ behavior: 'smooth', block: 'start' }));
             }
         }
     }

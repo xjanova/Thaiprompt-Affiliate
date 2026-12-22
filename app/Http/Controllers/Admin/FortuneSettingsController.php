@@ -104,7 +104,7 @@ class FortuneSettingsController extends Controller
         // สถิติตามหมวดหมู่
         $categoryStats = FortuneReading::whereNotNull('categories')
             ->where('categories', '!=', '[]')
-            ->get()
+            ->get(['categories'])
             ->pluck('categories')
             ->flatten()
             ->countBy()
@@ -546,6 +546,19 @@ class FortuneSettingsController extends Controller
         }
 
         $settings = FortuneTellingSetting::getSettings();
+
+        // ฟอร์มเติม prompt ค่าเริ่มต้นลงช่องให้เมื่อยังไม่เคยตั้งเอง — ส่งกลับมาเหมือนเดิมต้องไม่บันทึก
+        // ไม่งั้นการกดบันทึกเรื่องอื่นจะตรึงค่าเริ่มต้นลงฐานข้อมูล แล้วค่าเริ่มต้นรุ่นใหม่ในโค้ดไม่ถูกใช้อีก
+        $normalizePrompt = fn ($text) => trim(str_replace("\r\n", "\n", (string) $text));
+        foreach ([
+            'basic_prompt_template' => fn () => FortuneConversationService::getDefaultBasicPrompt(),
+            'deep_prompt_template' => fn () => FortuneConversationService::getDefaultDeepPrompt(),
+        ] as $field => $default) {
+            if ($settings->{$field} === null && array_key_exists($field, $validated)
+                && $normalizePrompt($validated[$field]) === $normalizePrompt($default())) {
+                unset($validated[$field]);
+            }
+        }
 
         // จัดการ checkbox fields (ถ้าไม่ส่งมา = false)
         $checkboxFields = [

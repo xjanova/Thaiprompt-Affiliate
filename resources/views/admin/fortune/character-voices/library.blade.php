@@ -1,10 +1,11 @@
 @extends('layouts.admin-v4')
+@section('own-errors', '1')
 
-@section('title', '🗂️ คลังบทพูด & สร้างเสียง')
+@section('title', 'คลังบทพูด & สร้างเสียง')
 
 @php
-    $input = 'w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-sm';
-    $label = 'block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1';
+    $input = 'w-full rounded-lg border-tr-border text-sm';
+    $label = 'block text-sm font-medium text-tr-ink mb-1';
     $voiceOptions = collect($voices)->map(fn ($v) => ['id' => $v['id'], 'name' => explode(' — ', $v['name'])[0].(($v['gender'] ?? '') === 'male' ? ' (ชาย)' : '')])->values()->all();
     $modelOptions = collect($models)->map(fn ($m) => ['id' => $m['id'], 'name' => $m['name'], 'cost' => (float) $m['cost']])->values()->all();
     $characterModel = $character['model'] ?? null;
@@ -12,14 +13,12 @@
 
 @section('content')
 <div x-data="voiceLibrary()" x-cloak>
-    <div class="mb-5">
-        <div class="text-xs font-semibold text-gray-500 dark:text-gray-400 tracking-wide">หลังบ้าน · ระบบดูดวง · เสียงพากย์ตัวละคร</div>
-        <h1 class="text-2xl md:text-3xl font-extrabold text-gray-900 dark:text-white mt-1">🗂️ คลังบทพูด & สร้างเสียง</h1>
-        <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
-            บทสั้นที่อัดไว้ใช้ซ้ำในโหมดคุยด้วยเสียง (คำรับ ชวนเล่า ขอคิด ลาก่อน …) — เล่นจากไฟล์ ไม่เสียเครดิตตอนลูกค้าฟัง ·
+    <x-royal.page-header title="คลังบทพูด & สร้างเสียง" icon="fa-folder-tree" sub="บทพูดของแต่ละตัวละคร และการสร้างเสียง"></x-royal.page-header>
+    <p class="text-sm text-tr-muted mb-4" style="max-width:110ch;">
+        บทสั้นที่อัดไว้ใช้ซ้ำในโหมดคุยด้วยเสียง (คำรับ ชวนเล่า ขอคิด ลาก่อน …) — เล่นจากไฟล์ ไม่เสียเครดิตตอนลูกค้าฟัง ·
             ข้อความ+เสียง+โมเดลเดิม = ไฟล์เดิม กดซ้ำไม่เสียเครดิตซ้ำ
-        </p>
-    </div>
+    </p>
+
 
     @include('admin.fortune.character-voices._tabs')
     @include('admin.fortune.character-voices._flash')
@@ -30,12 +29,12 @@
             <a href="{{ route('admin.fortune.character-voices.library', ['persona' => $key]) }}"
                @class([
                    'px-3 py-1.5 rounded-full text-sm font-semibold border transition',
-                   'bg-violet-600 border-violet-600 text-white' => $key === $persona,
-                   'border-gray-300 text-gray-700 hover:bg-violet-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700' => $key !== $persona,
+                   'bg-tr-navy border-tr-gold-line text-white' => $key === $persona,
+                   'border-tr-border text-tr-ink hover:bg-tr-sunken' => $key !== $persona,
                    'opacity-60' => ! $c['active'],
                ])>{{ $c['label'] }}@unless($c['active']) (ปิด)@endunless</a>
         @endforeach
-        <a href="{{ route('admin.fortune.character-voices.characters') }}" class="px-3 py-1.5 rounded-full text-sm border border-dashed border-gray-400 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700">➕ เพิ่มตัวละคร</a>
+        <a href="{{ route('admin.fortune.character-voices.characters') }}" class="px-3 py-1.5 rounded-full text-sm border border-dashed border-tr-border text-tr-muted hover:bg-tr-sunken"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่มตัวละคร</a>
     </div>
 
     @if($character)
@@ -43,22 +42,22 @@
         <div class="tp-card p-5 mb-4 space-y-4">
             <div class="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                    <h2 class="text-lg font-bold text-gray-900 dark:text-white">{{ $character['label'] }} <code class="text-xs font-normal text-gray-500">{{ $persona }}</code></h2>
-                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                    <h2 class="text-lg font-bold text-tr-ink">{{ $character['label'] }} <code class="text-xs font-normal text-tr-muted">{{ $persona }}</code></h2>
+                    <p class="text-xs text-tr-muted mt-0.5">
                         ค่าของตัวละคร: เสียง <b x-text="voiceName(characterVoice)"></b> · โมเดล <b x-text="characterModel || globalModel"></b>
-                        · <a href="{{ route('admin.fortune.character-voices.characters') }}" class="text-violet-700 dark:text-violet-300 hover:underline">เปลี่ยน</a>
+                        · <a href="{{ route('admin.fortune.character-voices.characters') }}" class="text-tr-gold-ink hover:underline">เปลี่ยน</a>
                     </p>
                 </div>
-                <div class="text-sm text-gray-700 dark:text-gray-300">
+                <div class="text-sm text-tr-ink">
                     มีเสียงแล้ว <b x-text="lines.filter(l => hasAudio(l)).length"></b> / <span x-text="lines.length"></span> บท
                 </div>
             </div>
 
             @unless($hasKey)
-                <p class="text-sm text-amber-700 dark:text-amber-300">❗ ยังไม่ได้ตั้ง ElevenLabs key — ตั้งในแท็บ "ตั้งค่า & เลือกเสียง" ก่อนสร้างเสียง</p>
+                <p class="text-sm text-tr-warning"><i class="fas fa-circle-exclamation" aria-hidden="true"></i> ยังไม่ได้ตั้ง ElevenLabs key — ตั้งในแท็บ "ตั้งค่า & เลือกเสียง" ก่อนสร้างเสียง</p>
             @endunless
             @unless($character['active'])
-                <p class="text-sm text-amber-700 dark:text-amber-300">❗ ตัวละครนี้ปิดอยู่ — เปิดในแท็บ "ตัวละคร" ก่อนสร้างเสียง</p>
+                <p class="text-sm text-tr-warning"><i class="fas fa-circle-exclamation" aria-hidden="true"></i> ตัวละครนี้ปิดอยู่ — เปิดในแท็บ "ตัวละคร" ก่อนสร้างเสียง</p>
             @endunless
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -84,18 +83,18 @@
 
             <div class="flex flex-wrap items-center gap-2">
                 <button type="button" class="tp-btn" :disabled="running || !selectedLines().length" @click="generateMany(selectedLines())">
-                    🎙️ สร้างที่เลือก (<span x-text="selectedLines().length"></span>)
+                    <i class="fas fa-microphone" aria-hidden="true"></i> สร้างที่เลือก (<span x-text="selectedLines().length"></span>)
                 </button>
                 <button type="button" class="tp-btn" :disabled="running || !missingLines().length" @click="generateMany(missingLines())">
-                    🎙️ สร้างที่ยังไม่มีเสียง (<span x-text="missingLines().length"></span>)
+                    <i class="fas fa-microphone" aria-hidden="true"></i> สร้างที่ยังไม่มีเสียง (<span x-text="missingLines().length"></span>)
                 </button>
                 <button type="button" class="tp-btn" :disabled="running || !activeLines().length" @click="generateMany(activeLines())">
-                    🎙️ สร้างทั้งหมด (<span x-text="activeLines().length"></span>)
+                    <i class="fas fa-microphone" aria-hidden="true"></i> สร้างทั้งหมด (<span x-text="activeLines().length"></span>)
                 </button>
-                <button type="button" x-show="running" class="tp-btn text-red-700 dark:text-red-300" @click="stop = true">⏹️ หยุด</button>
-                <span x-show="running" class="text-sm text-gray-600 dark:text-gray-300" x-text="progress"></span>
+                <button type="button" x-show="running" class="tp-btn text-tr-danger" @click="stop = true"><i class="fas fa-stop" aria-hidden="true"></i> หยุด</button>
+                <span x-show="running" class="text-sm text-tr-muted" x-text="progress"></span>
             </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400">
+            <p class="text-xs text-tr-muted">
                 สร้างทีละบทตามลำดับ (ไม่ยิงพร้อมกัน) · ประเมินเครดิตให้ก่อนกดยืนยัน · บทที่เคยสร้างด้วยเสียง/โมเดลเดียวกันจะได้ไฟล์เดิมทันที ไม่เสียเครดิต
             </p>
         </div>
@@ -103,65 +102,65 @@
         {{-- ═══ ตารางบท ═══ --}}
         <div class="tp-card overflow-hidden">
             <div class="overflow-x-auto">
-                <table class="min-w-full text-sm">
-                    <thead class="bg-gray-50 dark:bg-gray-700/60 text-xs text-gray-600 dark:text-gray-300">
+                <table class="tr-table">
+                    <thead class="text-xs text-tr-muted bg-tr-sunken">
                         <tr>
-                            <th class="px-3 py-2 text-left"><input type="checkbox" class="rounded text-violet-600" :checked="lines.length && selected.length === lines.length" @change="selected = $event.target.checked ? lines.map(l => l.id) : []" aria-label="เลือกทั้งหมด"></th>
+                            <th class="px-3 py-2 text-left"><input type="checkbox" class="rounded text-tr-gold-ink" :checked="lines.length && selected.length === lines.length" @change="selected = $event.target.checked ? lines.map(l => l.id) : []" aria-label="เลือกทั้งหมด"></th>
                             <th class="px-3 py-2 text-left font-medium">บท</th>
-                            <th class="px-3 py-2 text-left font-medium min-w-[16rem]">ข้อความ</th>
+                            <th class="px-3 py-2 text-left font-medium min-w-[12rem]">ข้อความ</th>
                             <th class="px-3 py-2 text-left font-medium">เสียง / โมเดลของบทนี้</th>
-                            <th class="px-3 py-2 text-left font-medium min-w-[14rem]">ไฟล์เสียง</th>
+                            <th class="px-3 py-2 text-left font-medium min-w-[11rem]">ไฟล์เสียง</th>
                             <th class="px-3 py-2"></th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                    <tbody class="divide-y divide-tr-line">
                         <template x-for="line in lines" :key="line.id">
                             <tr :class="line.is_active ? '' : 'opacity-50'" class="align-top">
-                                <td class="px-3 py-3"><input type="checkbox" class="rounded text-violet-600" :value="line.id" x-model.number="selected" :aria-label="'เลือก ' + line.line_key"></td>
-                                <td class="px-3 py-3 whitespace-nowrap">
-                                    <code class="text-xs text-gray-800 dark:text-gray-100" x-text="line.line_key"></code>
-                                    <div class="text-[11px] text-gray-500 dark:text-gray-400" x-text="categories[line.category] || line.category"></div>
+                                <td data-label="เลือก" class="px-3 py-3"><input type="checkbox" class="rounded text-tr-gold-ink" :value="line.id" x-model.number="selected" :aria-label="'เลือก ' + line.line_key"></td>
+                                <td data-label="บท" class="px-3 py-3 whitespace-nowrap">
+                                    <code class="text-xs text-tr-ink" x-text="line.line_key"></code>
+                                    <div class="text-[11px] text-tr-muted" x-text="categories[line.category] || line.category"></div>
                                 </td>
-                                <td class="px-3 py-3">
+                                <td data-label="ข้อความ" class="max-md:!block max-md:!text-left px-3 py-3">
                                     <textarea rows="2" x-model="line.script" @input="line.dirty = true"
-                                              class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-sm"></textarea>
-                                    <div class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                                              class="w-full rounded-lg border-tr-field text-sm"></textarea>
+                                    <div class="text-[11px] text-tr-muted mt-0.5">
                                         <span x-text="plainLength(line.script)"></span> ตัวอักษร ≈ <span x-text="estimate([line])"></span> เครดิต
                                     </div>
                                 </td>
-                                <td class="px-3 py-3 space-y-1 min-w-[12rem]">
-                                    <select x-model="line.voice_id" @change="line.dirty = true" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-xs">
+                                <td data-label="เสียง / โมเดล" class="max-md:!block max-md:!text-left px-3 py-3 space-y-1 md:min-w-[10rem]">
+                                    <select x-model="line.voice_id" @change="line.dirty = true" class="w-full rounded-lg border-tr-field text-xs">
                                         <option value="">เสียงของตัวละคร</option>
                                         <template x-for="v in voices" :key="v.id"><option :value="v.id" x-text="v.name" :selected="v.id === line.voice_id"></option></template>
                                     </select>
-                                    <select x-model="line.model" @change="line.dirty = true" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-xs">
+                                    <select x-model="line.model" @change="line.dirty = true" class="w-full rounded-lg border-tr-field text-xs">
                                         <option value="">โมเดลของตัวละคร</option>
                                         <template x-for="m in models" :key="m.id"><option :value="m.id" x-text="m.name" :selected="m.id === line.model"></option></template>
                                     </select>
-                                    <label class="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-400">
-                                        <input type="checkbox" x-model="line.is_active" @change="line.dirty = true" class="rounded text-violet-600"> ใช้ในห้องแชท
+                                    <label class="flex items-center gap-1 text-xs text-tr-muted">
+                                        <input type="checkbox" x-model="line.is_active" @change="line.dirty = true" class="rounded text-tr-gold-ink"> ใช้ในห้องแชท
                                     </label>
                                 </td>
-                                <td class="px-3 py-3">
+                                <td data-label="ไฟล์เสียง" class="max-md:!block max-md:!text-left px-3 py-3">
                                     <template x-if="hasAudio(line)">
                                         <div>
                                             <audio controls preload="none" class="w-full h-9" :src="line.clip.url"></audio>
-                                            <div class="text-[11px] text-gray-500 dark:text-gray-400" x-text="voiceName(line.clip.voice_id) + ' · ' + (line.clip.model || '')"></div>
+                                            <div class="text-[11px] text-tr-muted" x-text="voiceName(line.clip.voice_id) + ' · ' + (line.clip.model || '')"></div>
                                         </div>
                                     </template>
-                                    <p x-show="!hasAudio(line) && !busy[line.id] && !line.error" class="text-xs text-gray-500 dark:text-gray-400">ยังไม่มีเสียง</p>
-                                    <p x-show="busy[line.id]" class="text-xs text-violet-700 dark:text-violet-300">⏳ กำลังสร้าง…</p>
-                                    <p x-show="line.error" class="text-xs text-red-700 dark:text-red-300" x-text="line.error"></p>
+                                    <p x-show="!hasAudio(line) && !busy[line.id] && !line.error" class="text-xs text-tr-muted">ยังไม่มีเสียง</p>
+                                    <p x-show="busy[line.id]" class="text-xs text-tr-gold-ink"><i class="fas fa-hourglass-half" aria-hidden="true"></i> กำลังสร้าง…</p>
+                                    <p x-show="line.error" class="text-xs text-tr-danger" x-text="line.error"></p>
                                 </td>
-                                <td class="px-3 py-3 whitespace-nowrap space-y-1 text-right">
-                                    <button type="button" class="tp-btn w-full justify-center text-xs" :disabled="running || busy[line.id]" @click="generateOne(line)">🎙️ สร้าง</button>
-                                    <button type="button" x-show="line.dirty" class="tp-btn w-full justify-center text-xs" @click="saveLine(line)">💾 บันทึก</button>
-                                    <button type="button" class="tp-btn w-full justify-center text-xs text-red-700 dark:text-red-300" :disabled="running" @click="deleteLine(line)">🗑️ ลบ</button>
+                                <td data-label="จัดการ" class="px-3 py-3 whitespace-nowrap space-y-1 text-right">
+                                    <button type="button" class="tp-btn w-full justify-center text-xs" :disabled="running || busy[line.id]" @click="generateOne(line)"><i class="fas fa-microphone" aria-hidden="true"></i> สร้าง</button>
+                                    <button type="button" x-show="line.dirty" class="tp-btn w-full justify-center text-xs" @click="saveLine(line)"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึก</button>
+                                    <button type="button" class="tp-btn w-full justify-center text-xs text-tr-danger" :disabled="running" @click="deleteLine(line)"><i class="fas fa-trash" aria-hidden="true"></i> ลบ</button>
                                 </td>
                             </tr>
                         </template>
                         <tr x-show="!lines.length">
-                            <td colspan="6" class="px-3 py-10 text-center text-gray-500 dark:text-gray-400">ยังไม่มีบทในคลังของตัวละครนี้ — เพิ่มด้านล่าง</td>
+                            <td colspan="6" class="px-3 py-10 text-center text-tr-muted">ยังไม่มีบทในคลังของตัวละครนี้ — เพิ่มด้านล่าง</td>
                         </tr>
                     </tbody>
                 </table>
@@ -173,7 +172,7 @@
               x-data="{ cat: @js(old('category', 'ack')), custom: '' }">
             @csrf
             <input type="hidden" name="persona" value="{{ $persona }}">
-            <h2 class="text-lg font-bold text-gray-900 dark:text-white">➕ เพิ่มบท</h2>
+            <h2 class="text-lg font-bold text-tr-ink"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่มบท</h2>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div>
                     <label class="{{ $label }}">หมวด</label>
@@ -211,15 +210,15 @@
                 <textarea name="script" rows="2" required maxlength="{{ \App\Services\Fortune\FortuneCharacterVoiceService::MAX_SAMPLE_CHARS }}" class="{{ $input }}">{{ old('script') }}</textarea>
             </div>
             <div class="flex justify-end">
-                <button type="submit" class="tp-btn w-full md:w-auto justify-center">➕ เพิ่มบท</button>
+                <button type="submit" class="tp-btn w-full md:w-auto justify-center"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่มบท</button>
             </div>
         </form>
     @else
-        <div class="tp-card p-10 text-center text-gray-500 dark:text-gray-400">ยังไม่มีตัวละคร — เพิ่มในแท็บ "ตัวละคร"</div>
+        <div class="tp-card p-10 text-center text-tr-muted">ยังไม่มีตัวละคร — เพิ่มในแท็บ "ตัวละคร"</div>
     @endif
 
-    <div x-show="toast" x-transition class="fixed bottom-4 right-4 z-50 max-w-sm px-4 py-3 rounded-xl shadow-lg text-sm text-white"
-         :class="toastOk ? 'bg-emerald-600' : 'bg-red-600'" x-text="toast"></div>
+    <div x-show="toast" x-transition class="fixed bottom-4 right-4 z-50 max-w-sm px-4 py-3 rounded-xl text-sm text-tr-ink"
+         :class="toastOk ? 'bg-tr-success-fill' : 'bg-tr-danger-fill'" x-text="toast"></div>
 </div>
 
 <script>
@@ -278,7 +277,7 @@
                 return { ok: res.ok, body };
             },
             async generateOne(line) {
-                if (line.dirty && !confirm('บทนี้แก้แล้วยังไม่บันทึก — บันทึกก่อนแล้วค่อยสร้างไหม?')) return;
+                if (line.dirty && ! (await trAsk('บทนี้แก้แล้วยังไม่บันทึก — บันทึกก่อนแล้วค่อยสร้างไหม?'))) return;
                 if (line.dirty && !(await this.saveLine(line))) return;
                 await this.generate(line);
             },
@@ -308,8 +307,8 @@
             },
             async generateMany(list) {
                 list = list.filter(l => !l.dirty);
-                if (!list.length) { this.notify('บทที่เลือกยังมีที่แก้ไม่ได้บันทึก — กด 💾 ก่อน', false); return; }
-                if (!confirm(`สร้างเสียง ${list.length} บท — ใช้ไม่เกินราว ${this.estimate(list)} เครดิต (บทที่เคยสร้างแบบเดียวกันไม่เสียซ้ำ)\nเริ่มเลยไหม?`)) return;
+                if (!list.length) { this.notify('บทที่เลือกยังมีที่แก้ไม่ได้บันทึก — กดบันทึก ก่อน', false); return; }
+                if (! (await trAsk(`สร้างเสียง ${list.length} บท — ใช้ไม่เกินราว ${this.estimate(list)} เครดิต (บทที่เคยสร้างแบบเดียวกันไม่เสียซ้ำ)\nเริ่มเลยไหม?`))) return;
                 this.running = true;
                 this.stop = false;
                 let ok = 0;
@@ -336,7 +335,7 @@
                 return true;
             },
             async deleteLine(line) {
-                if (!confirm(`ลบบท ${line.line_key}?\n"${line.script}"\nไฟล์เสียงที่สร้างไว้ยังอยู่ในตารางคลิป`)) return;
+                if (! (await trAsk(`ลบบท ${line.line_key}?\n"${line.script}"\nไฟล์เสียงที่สร้างไว้ยังอยู่ในตารางคลิป`, { tone: 'danger' }))) return;
                 const { ok, body } = await this.request(`${this.URL}/library/lines/${line.id}`, 'DELETE');
                 if (!ok) { this.notify(body.error || 'ลบไม่สำเร็จ', false); return; }
                 this.lines = this.lines.filter(l => l.id !== line.id);

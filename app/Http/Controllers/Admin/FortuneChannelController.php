@@ -260,7 +260,7 @@ class FortuneChannelController extends Controller
 
         return redirect()
             ->route('admin.fortune.channels.index')
-            ->with('success', 'บันทึกบอทแจ้งเตือนแล้ว — ส่งข้อความทดสอบไปที่ Telegram ของคุณเรียบร้อย ✈️');
+            ->with('success', 'บันทึกบอทแจ้งเตือนแล้ว — ส่งข้อความทดสอบไปที่ Telegram ของคุณเรียบร้อย');
     }
 
     /**

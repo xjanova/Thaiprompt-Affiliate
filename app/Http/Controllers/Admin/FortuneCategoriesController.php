@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\FortuneCategory;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 /**
  * Fortune Categories Controller
@@ -55,6 +56,7 @@ class FortuneCategoriesController extends Controller
 
         // จัดการ checkbox (ถ้าไม่ส่งมา = false)
         $validated['is_active'] = $request->boolean('is_active');
+        $validated['slug'] = $this->resolveSlug($validated['slug'] ?? null, $validated['name']);
 
         FortuneCategory::create($validated);
 
@@ -93,6 +95,7 @@ class FortuneCategoriesController extends Controller
 
         // จัดการ checkbox (ถ้าไม่ส่งมา = false)
         $validated['is_active'] = $request->boolean('is_active');
+        $validated['slug'] = $this->resolveSlug($validated['slug'] ?? null, $validated['name'], $category->id);
 
         $category->update($validated);
 
@@ -111,5 +114,24 @@ class FortuneCategoriesController extends Controller
         return redirect()
             ->route('admin.fortune.categories.index')
             ->with('success', 'ลบหมวดหมู่สำเร็จ');
+    }
+
+    /**
+     * slug ที่ผู้ใช้กรอก หรือสร้างจากชื่อให้ไม่ซ้ำ
+     * (ชื่อไทยล้วนทำให้ Str::slug ได้ค่าว่าง/ซ้ำ แล้วชน unique index เป็น HTTP 500)
+     */
+    private function resolveSlug(?string $slug, string $name, ?int $ignoreId = null): string
+    {
+        if (filled($slug)) {
+            return $slug;
+        }
+
+        $base = Str::limit(Str::slug($name) ?: 'category', 90, '');
+        $candidate = $base;
+        for ($n = 2; FortuneCategory::withTrashed()->where('slug', $candidate)->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))->exists(); $n++) {
+            $candidate = $base.'-'.$n;
+        }
+
+        return $candidate;
     }
 }

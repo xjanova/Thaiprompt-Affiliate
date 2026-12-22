@@ -1,72 +1,59 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
-@section('title', 'Analytics - Tarot System')
+@section('title', 'สถิติไพ่ทาโร่ต์')
 
 @section('content')
-<div class="">
-    <h1 class="text-2xl font-bold mb-8">สถิติและการวิเคราะห์</h1>
+<x-royal.page-header title="สถิติไพ่ทาโร่ต์" icon="fa-chart-line" sub="สรุปการทำนายทั้งหมด" />
 
-    <!-- Summary Stats -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
-        <div class="shadow p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-            <p class="text-tr-muted text-sm">การทำนายทั้งหมด</p>
-            <p class="text-3xl font-bold">{{ number_format($stats['total_readings']) }}</p>
-        </div>
-        <div class="shadow p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-            <p class="text-tr-muted text-sm">ฟรี</p>
-            <p class="text-3xl font-bold text-tr-success">{{ number_format($stats['free_readings']) }}</p>
-        </div>
-        <div class="shadow p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-            <p class="text-tr-muted text-sm">จ่ายเงิน</p>
-            <p class="text-3xl font-bold text-tr-info">{{ number_format($stats['paid_readings']) }}</p>
-        </div>
-        <div class="shadow p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-            <p class="text-tr-muted text-sm">รายได้รวม</p>
-            <p class="text-2xl font-bold text-tr-success">฿{{ number_format($stats['total_revenue'], 2) }}</p>
-        </div>
-        <div class="shadow p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-            <p class="text-tr-muted text-sm">ค่าเฉลี่ย</p>
-            <p class="text-2xl font-bold">฿{{ number_format($stats['avg_reading_price'] ?? 0, 2) }}</p>
-        </div>
-    </div>
+<div class="space-y-4 md:space-y-5">
+    @include('admin.tarot._tabs')
 
-    <!-- Charts Grid -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <!-- By Category -->
-        <div class="shadow p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-            <h3 class="text-lg font-bold mb-4">การทำนายแยกตามหมวดหมู่</h3>
-            <div class="space-y-3">
-                @foreach($readingsByCategory as $item)
-                <div>
-                    <div class="flex justify-between mb-1">
-                        <span class="text-sm font-medium">{{ $item->category->name_th }}</span>
-                        <span class="text-sm text-tr-muted">{{ $item->count }} ครั้ง (฿{{ number_format($item->revenue ?? 0) }})</span>
-                    </div>
-                    <div class="w-full rounded-full h-2 bg-tr-sunken">
-                        <div class="h-2 rounded-full bg-tr-info-fill" style="width: {{ ($item->count / $stats['total_readings']) * 100 }}%"></div>
-                    </div>
+<x-royal.stats :items="[
+    ['label' => 'การทำนายทั้งหมด', 'value' => number_format($stats['total_readings']), 'unit' => 'ครั้ง', 'icon' => 'fa-eye'],
+    ['label' => 'ฟรี', 'value' => number_format($stats['free_readings']), 'unit' => 'ครั้ง', 'icon' => 'fa-gift', 'tone' => 'success'],
+    ['label' => 'เสียเงิน', 'value' => number_format($stats['paid_readings']), 'unit' => 'ครั้ง', 'icon' => 'fa-coins', 'tone' => 'info'],
+]" />
+
+<div class="tr-report">
+    <x-royal.card title="แยกตามหมวดหมู่" icon="fa-folder-open">
+        @forelse($readingsByCategory as $item)
+            <div class="mb-3 last:mb-0">
+                <div class="flex justify-between gap-3 mb-1 text-sm">
+                    <span class="font-medium text-tr-ink">{{ $item->category->name_th ?? 'หมวดที่ถูกลบ' }}</span>
+                    <span class="text-tr-muted whitespace-nowrap">{{ number_format($item->count) }} ครั้ง (฿{{ number_format($item->revenue ?? 0) }})</span>
                 </div>
-                @endforeach
+                <div class="w-full h-2 rounded-full bg-tr-sunken" aria-hidden="true">
+                    <div class="h-2 rounded-full bg-tr-info-fill" style="width: {{ $stats['total_readings'] > 0 ? ($item->count / $stats['total_readings']) * 100 : 0 }}%"></div>
+                </div>
+            </div>
+        @empty
+            <x-royal.empty title="ยังไม่มีการทำนาย" />
+        @endforelse
+    </x-royal.card>
+
+    <x-royal.card title="สรุปรายได้" icon="fa-sack-dollar">
+        <p class="tr-hero"><span>รายได้รวม</span><b>฿{{ number_format($stats['total_revenue'], 2) }}</b></p>
+        <dl class="tr-dl">
+            <div><dt>การทำนายแบบเสียเงิน</dt><dd class="tr-num">{{ number_format($stats['paid_readings']) }} ครั้ง</dd></div>
+            <div><dt>ค่าบริการเฉลี่ย</dt><dd class="tr-num">฿{{ number_format($stats['avg_reading_price'] ?? 0, 2) }}</dd></div>
+        </dl>
+    </x-royal.card>
+</div>
+
+<x-royal.card title="แยกตามรูปแบบเปิดไพ่" icon="fa-table-cells-large">
+    @forelse($readingsBySpread as $item)
+        <div class="mb-3 last:mb-0">
+            <div class="flex justify-between gap-3 mb-1 text-sm">
+                <span class="font-medium text-tr-ink">{{ $item->spreadType->name_th ?? 'รูปแบบที่ถูกลบ' }}</span>
+                <span class="text-tr-muted whitespace-nowrap">{{ number_format($item->count) }} ครั้ง</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-tr-sunken" aria-hidden="true">
+                <div class="h-2 rounded-full bg-tr-navy" style="width: {{ $stats['total_readings'] > 0 ? ($item->count / $stats['total_readings']) * 100 : 0 }}%"></div>
             </div>
         </div>
-
-        <!-- By Spread Type -->
-        <div class="shadow p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-            <h3 class="text-lg font-bold mb-4">การทำนายแยกตามรูปแบบ</h3>
-            <div class="space-y-3">
-                @foreach($readingsBySpread as $item)
-                <div>
-                    <div class="flex justify-between mb-1">
-                        <span class="text-sm font-medium">{{ $item->spreadType->name_th }}</span>
-                        <span class="text-sm text-tr-muted">{{ $item->count }} ครั้ง</span>
-                    </div>
-                    <div class="w-full rounded-full h-2 bg-tr-sunken">
-                        <div class="h-2 rounded-full bg-tr-navy" style="width: {{ ($item->count / $stats['total_readings']) * 100 }}%"></div>
-                    </div>
-                </div>
-                @endforeach
-            </div>
-        </div>
-    </div>
+    @empty
+        <x-royal.empty title="ยังไม่มีการทำนาย" />
+    @endforelse
+</x-royal.card>
 </div>
 @endsection

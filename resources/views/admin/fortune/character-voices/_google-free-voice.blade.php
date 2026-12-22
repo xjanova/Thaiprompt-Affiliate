@@ -8,7 +8,7 @@
 <div class="tp-card p-5 md:p-6 mb-6" x-data="googleFreeVoice()">
     <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
         <div>
-            <h2 class="text-lg font-bold text-tr-ink">🔊 เสียงอ่านฟรี (Google Cloud)</h2>
+            <h2 class="text-lg font-bold text-tr-ink"><i class="fas fa-volume-high" aria-hidden="true"></i> เสียงอ่านฟรี (Google Cloud)</h2>
             <p class="text-xs text-tr-muted mt-1">
                 อ่านคำทำนายให้ลูกค้าที่ไม่ได้ซื้อเสียงสมจริง · สร้างกุญแจที่
                 <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener" class="text-tr-info underline">Google Cloud Console → Credentials</a>
@@ -17,11 +17,11 @@
         </div>
         <div class="text-right">
             @if($free['hasKey'])
-                <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold text-tr-success bg-tr-success-soft">✅ ตั้งแล้ว <code class="font-mono">{{ $free['maskedKey'] }}</code></span>
+                <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold text-tr-success bg-tr-success-soft"><i class="fas fa-circle-check" aria-hidden="true"></i> ตั้งแล้ว <code class="font-mono">{{ $free['maskedKey'] }}</code></span>
             @elseif($free['envKey'])
                 <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold text-tr-info bg-tr-info-soft">ใช้กุญแจจาก .env</span>
             @else
-                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold text-tr-warning bg-tr-warning-soft">❗ ยังไม่มีกุญแจ (ใช้ gTTS)</span>
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold text-tr-warning bg-tr-warning-soft"><i class="fas fa-circle-exclamation" aria-hidden="true"></i> ยังไม่มีกุญแจ (ใช้ gTTS)</span>
             @endif
         </div>
     </div>
@@ -63,7 +63,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <span class="text-sm font-medium text-tr-ink">เสียงไทยของแต่ละห้อง</span>
                 <button type="button" @click="loadVoices()" class="tp-btn" :disabled="testing">
-                    <span x-text="testing ? 'กำลังทดสอบ…' : '🔌 ทดสอบกุญแจ + ดึงรายชื่อเสียง'"></span>
+                    <span x-text="testing ? 'กำลังทดสอบ…' : 'ทดสอบกุญแจ + ดึงรายชื่อเสียง'"></span>
                 </button>
             </div>
             <p class="text-sm mb-3" x-show="testText" x-text="testText"
@@ -81,7 +81,8 @@
                         </select>
                         <button type="button" @click="playSample('{{ $pKey }}')" class="tp-btn w-full justify-center mt-2"
                                 :disabled="busy['{{ $pKey }}'] || !hasKey">
-                            <span x-text="busy['{{ $pKey }}'] ? 'กำลังสร้าง…' : '▶️ ฟังตัวอย่าง'"></span>
+                            <span x-show="busy['{{ $pKey }}']" x-cloak>กำลังสร้าง…</span>
+                            <span x-show="!busy['{{ $pKey }}']"><i class="fas fa-play" aria-hidden="true"></i> ฟังตัวอย่าง</span>
                         </button>
                         <template x-if="samples['{{ $pKey }}']">
                             <audio controls autoplay preload="none" class="w-full mt-2 h-10" :src="samples['{{ $pKey }}']"></audio>
@@ -93,17 +94,17 @@
         </div>
 
         <div class="md:col-span-3 flex justify-end">
-            <button type="submit" class="tp-btn">💾 บันทึกเสียงอ่านฟรี</button>
+            <button type="submit" class="tp-btn"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึกเสียงอ่านฟรี</button>
         </div>
     </form>
 
     @if($free['hasKey'])
         <div class="mt-4 pt-4 border-t border-tr-border flex justify-end">
             <form method="POST" action="{{ route('admin.fortune.character-voices.google.key.delete') }}"
-                  onsubmit="return confirm('ลบกุญแจ Google Cloud ใช่ไหมคะ? เสียงอ่านคำทำนายฟรีจะกลับไปใช้ gTTS')">
+                  data-confirm="ลบกุญแจ Google Cloud ใช่ไหมคะ? เสียงอ่านคำทำนายฟรีจะกลับไปใช้ gTTS" data-confirm-tone="danger" data-confirm-ok="ลบกุญแจ">
                 @csrf
                 @method('DELETE')
-                <button type="submit" class="px-4 py-2 rounded-lg text-sm font-semibold text-tr-danger border border-tr-danger hover:bg-tr-danger-soft transition bg-tr-danger-soft">🗑️ ลบกุญแจ</button>
+                <button type="submit" class="px-4 py-2 rounded-lg text-sm font-semibold text-tr-danger border border-tr-danger hover:bg-tr-danger-soft transition bg-tr-danger-soft"><i class="fas fa-trash" aria-hidden="true"></i> ลบกุญแจ</button>
             </form>
         </div>
     @endif
@@ -151,7 +152,7 @@
                     this.testOk = ok;
                     if (ok) {
                         this.voices = body.voices;
-                        this.testText = `✅ กุญแจใช้ได้ · พบเสียงไทย ${body.voices.length} เสียง`;
+                        this.testText = `กุญแจใช้ได้ · พบเสียงไทย ${body.voices.length} เสียง`;
                     } else {
                         this.testText = body.error || 'ทดสอบกุญแจไม่สำเร็จ';
                     }

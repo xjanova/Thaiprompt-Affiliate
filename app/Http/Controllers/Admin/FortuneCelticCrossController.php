@@ -206,6 +206,7 @@ class FortuneCelticCrossController extends Controller
             'cards' => $cards,
             'positions' => FortuneReading::CELTIC_POSITIONS,
             'maxQuestions' => (int) ($settings->celtic_cross_max_questions ?? 0), // 0 = ไม่จำกัด
+            'settings' => $settings, // view ใช้ celtic_cross_qa_window_minutes
             'pageTitle' => "Celtic Cross #{$reading->id}",
         ]);
     }

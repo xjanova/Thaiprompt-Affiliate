@@ -41,6 +41,11 @@ class HoroscopeAnalyticsController extends Controller
         $dailyStats = [
             'total_predictions' => HoroscopeDailyPrediction::count(),
             'generated_today' => HoroscopeDailyPrediction::where('target_date', $today)->count(),
+            // ใบดวง "วันเกิด" ของวันนี้ที่สร้างเสร็จจริง (ตัวเทียบกับ expected_today)
+            'ready_today' => HoroscopeDailyPrediction::where('target_date', $today)
+                ->where('prediction_type', 'birth_day')
+                ->where('status', 'generated')
+                ->count(),
             'total_views' => HoroscopeDailyPrediction::sum('view_count'),
             // คาดว่าควรมีกี่ใบต่อวัน (7 วัน + พุธกลางคืน)
             'expected_today' => count(DailyArticleMirror::allBirthDays()),
@@ -94,9 +99,6 @@ class HoroscopeAnalyticsController extends Controller
 
     /**
      * ดึงข้อมูลกราฟ (AJAX)
-     *
-     * @param Request $request
-     * @return JsonResponse
      */
     public function getData(Request $request): JsonResponse
     {
@@ -116,10 +118,6 @@ class HoroscopeAnalyticsController extends Controller
 
     /**
      * สร้างข้อมูลกราฟ
-     *
-     * @param Carbon $startDate
-     * @param Carbon $endDate
-     * @return array
      */
     private function buildChartData(Carbon $startDate, Carbon $endDate): array
     {

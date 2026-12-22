@@ -24,26 +24,26 @@
     // ค่าที่โมเดลรับ = ซ่อนไว้ก่อนด้วย x-cloak กันป้ายกะพริบตอนโหลด
     $unusedBadge = fn (string $field, string $extra = '') => new \Illuminate\Support\HtmlString(
         "<span x-show=\"!supports('$field')\"".(in_array($field, $supportedSettings, true) ? ' x-cloak' : '')
-        .' class="'.$extra.'px-1.5 py-0.5 rounded text-[11px] bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300">โมเดลนี้ไม่ใช้</span>'
+        .' class="'.$extra.'px-1.5 py-0.5 rounded text-[11px] bg-tr-sunken text-tr-muted">โมเดลนี้ไม่ใช้</span>'
     );
     $selectClass = 'w-full rounded-lg border-tr-border text-sm';
 @endphp
 
 <div class="tp-card p-5 md:p-6 mt-6">
     <div class="flex flex-wrap items-start justify-between gap-2 mb-2">
-        <h2 class="text-lg font-bold text-tr-ink">🎚️ จูนเสียงละเอียด (ElevenLabs)</h2>
+        <h2 class="text-lg font-bold text-tr-ink"><i class="fas fa-sliders" aria-hidden="true"></i> จูนเสียงละเอียด (ElevenLabs)</h2>
         <span class="px-3 py-1 rounded-full text-xs font-semibold text-tr-info bg-tr-info-soft">
             โมเดลที่เลือก: <code x-text="tuneModel">{{ $model }}</code>
         </span>
     </div>
     <p x-show="tuneModel !== savedModel" x-cloak
        class="mb-3 px-3 py-2 rounded-lg text-xs text-tr-gold-ink bg-tr-raised">
-        เลือกโมเดลใหม่แล้วแต่ยังไม่บันทึก — ป้ายด้านล่างกับปุ่ม 🎧 ลองฟัง ใช้โมเดลที่เลือกแล้ว
-        แต่ห้องแชทจริงยังใช้ <code x-text="savedModel">{{ $model }}</code> จนกว่าจะกด 💾 บันทึก ในกล่องตั้งค่าด้านบน
+        เลือกโมเดลใหม่แล้วแต่ยังไม่บันทึก — ป้ายด้านล่างกับปุ่ม <i class="fas fa-headphones" aria-hidden="true"></i> ลองฟัง ใช้โมเดลที่เลือกแล้ว
+        แต่ห้องแชทจริงยังใช้ <code x-text="savedModel">{{ $model }}</code> จนกว่าจะกด <i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึก ในกล่องตั้งค่าด้านบน
     </p>
     <p class="text-sm text-tr-muted mb-4">
         ปรับได้ทุกค่าที่ ElevenLabs เปิดให้ — ค่าที่โมเดลที่เลือกไม่ใช้จะมีป้าย <span class="px-1.5 py-0.5 rounded text-[11px] text-tr-muted bg-tr-sunken">โมเดลนี้ไม่ใช้</span>
-        (เก็บไว้ให้ ใช้ได้ทันทีถ้าเปลี่ยนโมเดล) · กด <b>🎧 ลองฟัง</b> ท้ายกล่องตัวละครเพื่อฟังค่าที่ตั้งอยู่ได้เลยโดยยังไม่บันทึก — ค่าใหม่ = ไฟล์เสียงใหม่ เสียโควต้าตามจำนวนตัวอักษร (ค่าเดิมกดซ้ำไม่เสียซ้ำ)
+        (เก็บไว้ให้ ใช้ได้ทันทีถ้าเปลี่ยนโมเดล) · กด <b><i class="fas fa-headphones" aria-hidden="true"></i> ลองฟัง</b> ท้ายกล่องตัวละครเพื่อฟังค่าที่ตั้งอยู่ได้เลยโดยยังไม่บันทึก — ค่าใหม่ = ไฟล์เสียงใหม่ เสียโควต้าตามจำนวนตัวอักษร (ค่าเดิมกดซ้ำไม่เสียซ้ำ)
         <span x-show="tuneModel.startsWith('eleven_v3')" @unless($isV3) x-cloak @endunless>
             <br><span class="text-tr-warning">v3 รับความนิ่งแค่ 3 ระดับ (0 สร้างสรรค์ / 0.5 ธรรมชาติ / 1 นิ่ง) — ระบบปัดให้อัตโนมัติ</span>
         </span>
@@ -98,7 +98,7 @@
                 <fieldset x-data="{{ \Illuminate\Support\Js::from($state) }}"
                           class="p-4 rounded-xl border border-tr-border space-y-4 bg-tr-sunken">
                     <legend class="px-2 text-base font-bold text-tr-ink">
-                        {{ ['maemor' => '🔮 ', 'busaba' => '🌸 ', 'kunsai' => '🕯️ '][$pKey] ?? '' }}{{ $persona['label'] }}
+                        <i class="fas {{ ['maemor' => 'fa-hat-wizard', 'busaba' => 'fa-spa', 'kunsai' => 'fa-fire'][$pKey] ?? 'fa-user' }} text-tr-gold-ink" aria-hidden="true"></i> {{ $persona['label'] }}
                     </legend>
 
                     {{-- น้ำเสียง --}}
@@ -152,7 +152,7 @@
 
                     {{-- เอฟเฟกต์ --}}
                     <div class="pt-3 border-t border-tr-border space-y-3">
-                        <p class="text-sm font-semibold text-tr-ink">✨ เอฟเฟกต์ (ไม่เสียโควต้าเพิ่ม)</p>
+                        <p class="text-sm font-semibold text-tr-ink"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> เอฟเฟกต์ (ไม่เสียโควต้าเพิ่ม)</p>
                         <div>
                             <label class="block text-xs text-tr-muted mb-1">ฟิลเตอร์เสียง</label>
                             <select name="{{ $p }}[filter_preset_id]" class="{{ $selectClass }}">
@@ -199,11 +199,11 @@
                         <button type="button" @click="previewTuning('{{ $pKey }}', $el.closest('form'))"
                                 :disabled="tuningPreview['{{ $pKey }}'].busy"
                                 class="tp-btn w-full justify-center disabled:opacity-60 disabled:cursor-wait">
-                            <span x-show="!tuningPreview['{{ $pKey }}'].busy">🎧 ลองฟังค่าที่ตั้งตอนนี้</span>
-                            <span x-show="tuningPreview['{{ $pKey }}'].busy" x-cloak>⏳ ElevenLabs กำลังสร้างเสียง…</span>
+                            <span x-show="!tuningPreview['{{ $pKey }}'].busy"><i class="fas fa-headphones" aria-hidden="true"></i> ลองฟังค่าที่ตั้งตอนนี้</span>
+                            <span x-show="tuningPreview['{{ $pKey }}'].busy" x-cloak><i class="fas fa-hourglass-half" aria-hidden="true"></i> ElevenLabs กำลังสร้างเสียง…</span>
                         </button>
                         <p class="text-[11px] text-tr-muted">
-                            ใช้เสียงที่เลือกไว้ของ{{ $persona['label'] }} อ่านข้อความทดสอบในกล่องด้านบน · ยังไม่บันทึกค่า กด 💾 ด้านล่างเมื่อพอใจ
+                            ใช้เสียงที่เลือกไว้ของ{{ $persona['label'] }} อ่านข้อความทดสอบในกล่องด้านบน · ยังไม่บันทึกค่า กด <i class="fas fa-floppy-disk" aria-hidden="true"></i> ด้านล่างเมื่อพอใจ
                         </p>
                         <template x-if="tuningPreview['{{ $pKey }}'].clip?.url">
                             <audio controls autoplay class="w-full h-10" :src="tuningPreview['{{ $pKey }}'].clip.url"></audio>
@@ -219,7 +219,7 @@
             <p class="text-xs text-tr-muted">
                 รายชื่อเอฟเฟกต์: {{ $audioEffects['live'] ? 'ดึงสดจากบัญชี ElevenLabs' : 'รายชื่อสำรอง (ดึงสดไม่ได้)' }}
             </p>
-            <button type="submit" class="tp-btn w-full md:w-auto justify-center">💾 บันทึกค่าจูนเสียง</button>
+            <button type="submit" class="tp-btn w-full md:w-auto justify-center"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึกค่าจูนเสียง</button>
         </div>
     </form>
 </div>

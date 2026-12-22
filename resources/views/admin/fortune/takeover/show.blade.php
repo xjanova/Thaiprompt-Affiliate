@@ -1,17 +1,20 @@
-@extends('layouts.admin-v4')
-
-@section('own-errors', '1')
+@extends('layouts.admin-royal')
 
 @section('title', 'เทคโอเวอร์: ' . ($reading->facebook_user_name ?? 'ไม่ระบุชื่อ'))
 
 @section('content')
 {{--
-    หน้าเทคโอเวอร์ห้องแชท (ธีม V4 นวลทองคำ)
-    🔴 หน้านี้เป็น live-chat + polling — คง endpoint/payload/interval เดิมเป๊ะ
-    เปลี่ยนแค่ markup/สไตล์ ไม่แตะ JS logic การส่ง/รับข้อความ
+    ห้องแชทเทคโอเวอร์: บทสนทนา + ช่องพิมพ์ (ซ้าย) · สถานะ/ลูกค้า/แบน (ขวา — บนมือถืออยู่บน)
+    🔴 live-chat + polling — คง endpoint/payload/interval เดิม
 --}}
-<div style="display:flex; flex-direction:column; gap:18px;"
-     x-data="takeoverPanel({
+@php
+    $tpPfName = $reading->platform === 'line' ? 'LINE' : ($reading->platform === 'telegram' ? 'Telegram' : 'Facebook Messenger');
+    $tpUid = $reading->platform_user_id ?: $reading->facebook_user_id;
+    // ป้ายจากระบบมีอีโมจินำหน้า — ตัดออกตอนแสดง
+    $tpClean = fn ($t) => trim((string) preg_replace('/[\p{So}\p{Sk}\x{FE0F}\x{200D}]+/u', '', (string) $t));
+    $tpLogs = $reading->takeoverLogs->sortBy([['created_at', 'asc'], ['id', 'asc']]);
+@endphp
+<div x-data="takeoverPanel({
         readingId: {{ $reading->id }},
         isActive: {{ $reading->isAdminTakenOver() ? 'true' : 'false' }},
         remainingSeconds: {{ $reading->takeoverRemainingSeconds() }},
@@ -25,384 +28,163 @@
      })"
      x-init="init()">
 
-    {{-- ===== Header ===== --}}
-    <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
-        <div>
-            <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">
-                หลังบ้าน · ระบบดูดวง · เทคโอเวอร์ห้องแชท
+<x-royal.page-header :title="$reading->facebook_user_name ?? 'ไม่ระบุชื่อ'" icon="fa-headset" :back="route('admin.fortune.takeover.index')"
+                     :sub="$tpPfName.' · '.$tpUid.($reading->bill_reference ? ' · บิล '.$reading->bill_reference : '')" />
+
+<div class="grid xl:grid-cols-3 gap-4 md:gap-5 items-start">
+    {{-- ===== ควบคุมและข้อมูลลูกค้า ===== --}}
+    <div class="space-y-4 min-w-0 xl:order-2">
+        <section class="tr-card">
+            <div class="tr-card-h">
+                <i class="fas fa-headset" aria-hidden="true"></i>
+                <h2 x-text="isActive ? 'กำลังเทคโอเวอร์' : 'AI กำลังทำงาน'">{{ $reading->isAdminTakenOver() ? 'กำลังเทคโอเวอร์' : 'AI กำลังทำงาน' }}</h2>
             </div>
-            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">
-                {{ $reading->facebook_user_name ?? 'ไม่ระบุชื่อ' }} 💬
-            </h1>
-            <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-top:8px;">
-                @if($reading->platform === 'line')
-                    <span class="tp-pill" style="color:var(--tr-success);">💚 LINE</span>
-                @elseif($reading->platform === 'telegram')
-                    <span class="tp-pill" style="color:var(--tr-info);">✈️ Telegram</span>
-                @else
-                    <span class="tp-pill" style="color:var(--tr-info);">🔵 Facebook</span>
-                @endif
-                <span class="tp-pill tp-pill-soft tp-num" style="font-size:12px;">{{ $reading->platform_user_id ?: $reading->facebook_user_id }}</span>
-                @if($reading->bill_reference)
-                    <span class="tp-pill tp-pill-soft tp-num">Bill: {{ $reading->bill_reference }}</span>
-                @endif
-            </div>
-        </div>
-        <div style="display:flex; align-items:center; gap:9px;">
-            <a href="{{ route('admin.fortune.takeover.index') }}" class="tp-btn">
-                <i class="fas fa-arrow-left"></i> กลับไปรายการ
-            </a>
-        </div>
-    </div>
-
-    {{-- ===== Flash messages (session-based — สำหรับ ban redirect) ===== --}}
-    @if (session('success'))
-        <div class="tp-card" style="border-left:4px solid var(--tr-success); padding:14px 18px; color:var(--ink); font-size:14px;">
-            <i class="fas fa-circle-check" style="color:var(--tr-success); margin-right:8px;"></i>{{ session('success') }}
-        </div>
-    @endif
-    @if (session('error'))
-        <div class="tp-card" style="border-left:4px solid var(--tr-danger); padding:14px 18px; color:var(--ink); font-size:14px;">
-            <i class="fas fa-circle-exclamation" style="color:var(--tr-danger); margin-right:8px;"></i>{{ session('error') }}
-        </div>
-    @endif
-    @if ($errors->any())
-        <div class="tp-card" style="border-left:4px solid var(--tr-danger); padding:14px 18px; color:var(--ink);">
-            <ul style="list-style:disc; padding-left:20px; font-size:14px; margin:0;">
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
-
-    {{-- ===== master-detail grid ===== --}}
-    <div class="tp-takeover-grid">
-        {{-- ================= LEFT: Control Panel ================= --}}
-        <div style="display:flex; flex-direction:column; gap:18px;">
-
-            {{-- ----- Status Card ----- --}}
-            <div class="tp-card" style="padding:0; overflow:hidden;">
-                {{-- ส่วนสถานะ (เปลี่ยนสีตาม active) --}}
-                <div style="padding:22px;"
-                     :style="isActive
-                        ? 'background:linear-gradient(135deg,var(--deep1),var(--deep2));'
-                        : ''">
-                    {{-- กำลังเทคโอเวอร์ --}}
-                    <template x-if="isActive">
-                        <div>
-                            <div style="font-size:12px; color:#fff; opacity:.85; font-weight:600;">สถานะ</div>
-                            <div style="font-size:22px; font-weight:800; margin-top:4px; color:#fff;">🎯 กำลังเทคโอเวอร์</div>
-                            <div style="display:flex; align-items:baseline; gap:8px; margin-top:14px;">
-                                <span class="tp-num" style="font-size:40px; font-weight:800; color:#fff;" x-text="formatRemaining()"></span>
-                                <span style="font-size:13px; color:#fff; opacity:.85;">เหลือ</span>
-                            </div>
-                        </div>
-                    </template>
-                    {{-- AI ทำงานปกติ --}}
-                    <template x-if="! isActive">
-                        <div>
-                            <div style="font-size:12px; color:var(--ink2); font-weight:600;">สถานะ</div>
-                            <div style="font-size:22px; font-weight:800; margin-top:4px; color:var(--ink);">🤖 AI กำลังทำงาน</div>
-                            <div style="font-size:13px; color:var(--ink2); margin-top:14px; line-height:1.6;">
-                                กดปุ่มด้านล่างเพื่อเทคโอเวอร์ AI จะหยุดตอบให้แอดมินคุยเอง
-                            </div>
-                        </div>
-                    </template>
-                </div>
-
-                <div style="padding:18px; display:flex; flex-direction:column; gap:12px;">
-                    {{-- Takeover (ถ้ายังไม่ active) --}}
-                    <template x-if="! isActive">
-                        <div style="display:flex; flex-direction:column; gap:10px;">
-                            <label style="font-size:12px; font-weight:600; color:var(--ink2);">ระยะเวลา (นาที)</label>
-                            <div class="tp-well tp-input">
-                                <input type="number" x-model.number="minutesInput" min="1" max="1440"
-                                       class="tp-num"
-                                       style="width:100%; background:transparent; border:0; outline:0; color:var(--ink); font-size:14px;">
-                            </div>
-                            <button @click="doTakeover()"
-                                    :disabled="busy"
-                                    class="tp-btn tp-btn-primary"
-                                    style="width:100%; justify-content:center;"
-                                    :style="busy ? 'opacity:.5; cursor:not-allowed;' : ''">
-                                🎯 เทคโอเวอร์ — หยุด AI
-                            </button>
-                        </div>
-                    </template>
-
-                    {{-- Extend + Resume (ถ้า active) --}}
-                    <template x-if="isActive">
-                        <div style="display:flex; flex-direction:column; gap:10px;">
-                            <div style="display:flex; gap:8px;">
-                                <div class="tp-well tp-input" style="flex:1;">
-                                    <input type="number" x-model.number="extendInput" min="1" max="1440" placeholder="นาที"
-                                           class="tp-num"
-                                           style="width:100%; background:transparent; border:0; outline:0; color:var(--ink); font-size:14px;">
-                                </div>
-                                <button @click="doExtend()"
-                                        :disabled="busy"
-                                        class="tp-btn"
-                                        style="white-space:nowrap; color:var(--tr-info);"
-                                        :style="busy ? 'opacity:.5;' : ''">
-                                    ⏱ ต่อเวลา
-                                </button>
-                            </div>
-                            <button @click="doResume()"
-                                    :disabled="busy"
-                                    class="tp-btn"
-                                    style="width:100%; justify-content:center; color:var(--tr-success);"
-                                    :style="busy ? 'opacity:.5;' : ''">
-                                ✨ ให้ AI กลับมาทำงาน
-                            </button>
-                        </div>
-                    </template>
-
-                    {{-- Flash Message (in-panel จาก AJAX) --}}
-                    <div x-show="flashMessage"
-                         x-transition
-                         x-cloak
-                         class="tp-inset-sm"
-                         style="padding:12px 14px; border-radius:12px; font-size:13px; white-space:pre-line;"
-                         :style="flashType === 'success'
-                            ? 'color:var(--tr-success);'
-                            : 'color:var(--tr-danger);'">
-                        <span x-text="flashMessage"></span>
+            <div class="tr-card-body space-y-3">
+                <template x-if="isActive">
+                    <div class="tr-total">
+                        <span class="text-tr-muted">เวลาที่เหลือ</span>
+                        <b x-text="formatRemaining()"></b>
                     </div>
+                </template>
+                <template x-if="! isActive">
+                    <p class="tr-hint">กดปุ่มด้านล่างเพื่อเทคโอเวอร์ AI จะหยุดตอบให้แอดมินคุยเอง</p>
+                </template>
+
+                <template x-if="! isActive">
+                    <div class="space-y-3">
+                        <div>
+                            <label class="tr-label" for="tk-minutes">ระยะเวลา (นาที)</label>
+                            <input id="tk-minutes" type="number" x-model.number="minutesInput" min="1" max="1440" class="tr-input">
+                        </div>
+                        <button type="button" @click="doTakeover()" :disabled="busy" class="tr-btn tr-btn-primary tr-btn-block"><i class="fas fa-hand" aria-hidden="true"></i> เทคโอเวอร์ — หยุด AI</button>
+                    </div>
+                </template>
+
+                <template x-if="isActive">
+                    <div class="space-y-3">
+                        <div class="flex gap-2">
+                            <input type="number" x-model.number="extendInput" min="1" max="1440" placeholder="นาที" aria-label="จำนวนนาทีที่ต่อ" class="tr-input flex-1 min-w-0">
+                            <button type="button" @click="doExtend()" :disabled="busy" class="tr-btn"><i class="fas fa-clock" aria-hidden="true"></i> ต่อเวลา</button>
+                        </div>
+                        <form @submit.prevent="doResume()" data-confirm="ให้ AI กลับมาทำงานตอนนี้?">
+                            <button type="submit" :disabled="busy" class="tr-btn tr-btn-block"><i class="fas fa-robot" aria-hidden="true"></i> ให้ AI กลับมาทำงาน</button>
+                        </form>
+                    </div>
+                </template>
+
+                <div x-show="flashMessage" x-transition x-cloak class="tr-alert" :class="flashType === 'success' ? 'is-success' : 'is-danger'" style="white-space:pre-line;" role="status">
+                    <span x-text="flashMessage"></span>
                 </div>
             </div>
+        </section>
 
-            {{-- ----- Customer Info ----- --}}
-            <div class="tp-card">
-                <div class="tp-section-h" style="margin-bottom:14px;">
-                    <i class="fas fa-user-circle" style="color:var(--accent1);"></i> ข้อมูลลูกค้า
-                </div>
-                <div style="display:flex; flex-direction:column; gap:10px; font-size:14px;">
-                    <div style="display:flex; justify-content:space-between; gap:10px;">
-                        <span class="tp-muted">สถานะ Conversation</span>
-                        {{-- (2026-09-13) ป้ายชุดเดียวกับ Warroom — รหัสดิบอยู่ใน title --}}
-                        @php
-                            $takeoverStageDetail = \App\Support\FortuneFunnelStage::detail($reading);
-                        @endphp
-                        <span style="font-weight:600; color:var(--ink); text-align:right;" title="{{ $reading->conversation_status }}">
-                            {{ \App\Support\FortuneFunnelStage::label($reading) }}
-                            @if($takeoverStageDetail)
-                                <span class="tp-muted" style="display:block; font-weight:500; font-size:12px;">{{ $takeoverStageDetail }}</span>
+        <section class="tr-card">
+            <div class="tr-card-h"><i class="fas fa-user" aria-hidden="true"></i><h2>ข้อมูลลูกค้า</h2></div>
+            <div class="tr-card-body">
+                {{-- (2026-09-13) ป้ายชุดเดียวกับ Warroom — รหัสดิบอยู่ใน title --}}
+                @php $takeoverStageDetail = \App\Support\FortuneFunnelStage::detail($reading); @endphp
+                <dl class="tr-dl">
+                    <div><dt>สถานะบทสนทนา</dt><dd title="{{ $reading->conversation_status }}">{{ $tpClean(\App\Support\FortuneFunnelStage::label($reading)) }}@if($takeoverStageDetail)<span class="block tr-hint">{{ $tpClean($takeoverStageDetail) }}</span>@endif</dd></div>
+                    @if($reading->birth_date)<div><dt>วันเกิด</dt><dd>{{ $reading->birth_date->format('d/m/Y') }}</dd></div>@endif
+                    @if($reading->is_paid)<div><dt>ชำระแล้ว</dt><dd class="tr-num">฿{{ number_format($reading->amount_paid, 2) }}</dd></div>@endif
+                    <div><dt>สร้างเมื่อ</dt><dd>{{ $reading->created_at->format('d/m/Y H:i') }}</dd></div>
+                    @if($reading->takeoverAdmin)
+                        <div><dt>เทคโอเวอร์ล่าสุดโดย</dt><dd>{{ $reading->takeoverAdmin->name }}
+                            @if($reading->admin_takeover_reason)
+                                <span class="block tr-hint">เหตุผล: {{ match($reading->admin_takeover_reason) { 'manual' => 'กดเทคเอง', 'auto_reply' => 'แอดมินพิมพ์ตอบ', 'customer_request' => 'ลูกค้าขอ', default => $reading->admin_takeover_reason } }}</span>
                             @endif
-                        </span>
-                    </div>
-                    @if($reading->birth_date)
-                    <div style="display:flex; justify-content:space-between; gap:10px;">
-                        <span class="tp-muted">วันเกิด</span>
-                        <span class="tp-num" style="font-weight:600; color:var(--ink);">{{ $reading->birth_date->format('d/m/Y') }}</span>
-                    </div>
+                        </dd></div>
                     @endif
-                    @if($reading->is_paid)
-                    <div style="display:flex; justify-content:space-between; gap:10px;">
-                        <span class="tp-muted">ชำระแล้ว</span>
-                        <span class="tp-num" style="font-weight:700; color:var(--tr-success);">{{ number_format($reading->amount_paid, 2) }} ฿</span>
-                    </div>
-                    @endif
-                    <div style="display:flex; justify-content:space-between; gap:10px;">
-                        <span class="tp-muted">สร้างเมื่อ</span>
-                        <span class="tp-num" style="font-weight:600; color:var(--ink);">{{ $reading->created_at->format('d/m/Y H:i') }}</span>
-                    </div>
-                </div>
+                </dl>
+            </div>
+        </section>
 
-                @if($reading->takeoverAdmin)
-                <div class="tp-divider" style="margin:14px 0;"></div>
+        {{-- 🚫 (2026-05-23) แบน user — พับไว้ กันกดพลาด --}}
+        <details class="tr-card">
+            <summary class="tr-card-h pb-3 cursor-pointer"><i class="fas fa-ban" aria-hidden="true"></i><h2 class="text-tr-danger">แบน user คนนี้</h2></summary>
+            <form method="POST" action="{{ route('admin.fortune.takeover.ban', $reading) }}" class="tr-card-body space-y-3" data-once
+                  data-confirm="ยืนยันการแบน user คนนี้?" data-confirm-tone="danger" data-confirm-ok="ยืนยันแบน">
+                @csrf
+                <input type="hidden" name="from" value="show">
+                <p class="tr-hint">บอทจะไม่ตอบ user คนนี้อีก (admin ยังคุยผ่าน Page Inbox / LINE OA ได้)</p>
                 <div>
-                    <p class="tp-muted" style="font-size:12px; margin:0;">เทคโอเวอร์ล่าสุดโดย</p>
-                    <p style="font-size:14px; font-weight:600; color:var(--ink); margin:2px 0 0;">{{ $reading->takeoverAdmin->name }}</p>
-                    @if($reading->admin_takeover_reason)
-                    <p class="tp-muted" style="font-size:12px; margin:2px 0 0;">
-                        เหตุผล: {{ match($reading->admin_takeover_reason) {
-                            'manual' => 'กดเทคเอง',
-                            'auto_reply' => 'แอดมินพิมพ์ตอบ',
-                            'customer_request' => 'ลูกค้าขอ',
-                            default => $reading->admin_takeover_reason,
-                        } }}
-                    </p>
-                    @endif
+                    <label class="tr-label" for="ban-duration">ระยะเวลาแบน</label>
+                    <select id="ban-duration" name="duration" class="tr-select">
+                        @foreach(['10m' => '10 นาที — เตือนสั้นๆ', '1h' => '1 ชั่วโมง', '24h' => '24 ชั่วโมง', '7d' => '7 วัน', 'permanent' => 'ถาวร'] as $v => $l)
+                            <option value="{{ $v }}" @selected($v === 'permanent')>{{ $l }}</option>
+                        @endforeach
+                    </select>
                 </div>
+                <button type="submit" class="tr-btn tr-btn-danger tr-btn-block"><i class="fas fa-ban" aria-hidden="true"></i> ยืนยันแบน user คนนี้</button>
+            </form>
+        </details>
+    </div>
+
+    {{-- ===== ห้องแชท ===== --}}
+    <div class="xl:col-span-2 xl:order-1 space-y-4 min-w-0">
+        <section class="tr-card flex flex-col">
+            <div class="tr-card-h pb-3"><i class="fas fa-comments" aria-hidden="true"></i><h2>บทสนทนาและประวัติเทคโอเวอร์</h2></div>
+            <div x-ref="chat" class="overflow-y-auto border-t border-tr-border px-4 md:px-5 py-4 space-y-3" style="height:clamp(280px, calc(100vh - 500px), 720px);">
+                @if(! empty($reading->questions))
+                    <div class="mr-auto max-w-[85%] rounded-xl border border-tr-border px-4 py-3">
+                        <span class="block tr-hint">คำถามของลูกค้า</span>
+                        <ul class="list-disc pl-5">
+                            @foreach($reading->questions as $question)
+                                <li class="break-words">{{ is_string($question) ? $question : json_encode($question, JSON_UNESCAPED_UNICODE) }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+                @foreach(['basic_response' => 'คำทำนายพื้นฐาน', 'deep_response' => 'คำทำนายเชิงลึก'] as $tpField => $tpTitle)
+                    @if($reading->{$tpField})
+                        <details class="ml-auto max-w-[85%] rounded-xl border border-tr-gold-line px-4 py-3">
+                            <summary class="cursor-pointer font-semibold"><i class="fas fa-wand-magic-sparkles text-tr-gold-ink" aria-hidden="true"></i> {{ $tpTitle }}</summary>
+                            <div class="mt-2 break-words" style="white-space:pre-wrap;">{{ $reading->{$tpField} }}</div>
+                        </details>
+                    @endif
+                @endforeach
+
+                @foreach($tpLogs as $log)
+                    @if($log->message)
+                        <div class="ml-auto max-w-[85%] rounded-xl border border-tr-gold-line px-4 py-3">
+                            <span class="block tr-hint">{{ $log->user?->name ?? 'ระบบ' }} · {{ $tpClean($log->getActionLabel()) }} · {{ $log->created_at->format('d/m/Y H:i') }} น.</span>
+                            <div class="break-words" style="white-space:pre-wrap;">{{ $log->message }}</div>
+                        </div>
+                    @else
+                        <p class="tr-hint text-center">
+                            {{ $tpClean($log->getActionLabel()) }} · {{ $log->user?->name ?? 'ระบบ' }}@if($log->reason) · {{ $tpClean($log->getReasonLabel()) }}@endif @if($log->duration_minutes) · {{ $log->duration_minutes }} นาที @endif · {{ $log->created_at->format('d/m/Y H:i') }} น.
+                        </p>
+                    @endif
+                @endforeach
+
+                <template x-for="(m, i) in sent" :key="i">
+                    <div class="ml-auto max-w-[85%] rounded-xl border border-tr-gold-line px-4 py-3">
+                        <span class="block tr-hint">เพิ่งส่ง</span>
+                        <div class="break-words" style="white-space:pre-wrap;" x-text="m"></div>
+                    </div>
+                </template>
+
+                @if(empty($reading->questions) && ! $reading->basic_response && ! $reading->deep_response && $tpLogs->isEmpty())
+                    <div x-show="sent.length === 0"><x-royal.empty icon="fa-comments" title="ยังไม่มีข้อความ" /></div>
                 @endif
             </div>
 
-            {{-- ----- 🚫 (2026-05-23) Ban Danger Zone ----- --}}
-            <div x-data="{ banDuration: 'permanent' }"
-                 class="tp-card" style="padding:0; overflow:hidden; border:2px solid rgba(217,83,79,.35);">
-                <div style="background:rgba(217,83,79,.1); padding:14px 18px; border-bottom:1px solid rgba(217,83,79,.25);">
-                    <div style="font-weight:700; color:var(--tr-danger); display:flex; align-items:center; gap:8px;">
-                        🚫 ระบบคุก — แบน user คนนี้
-                    </div>
-                    <p style="font-size:12px; color:var(--tr-danger); opacity:.85; margin:4px 0 0;">
-                        บอทจะไม่ตอบ user คนนี้อีก (admin ยังคุยผ่าน Page Inbox / LINE OA ได้)
-                    </p>
-                </div>
-                <form method="POST" action="{{ route('admin.fortune.takeover.ban', $reading) }}"
-                      onsubmit="return confirm('ยืนยันการแบน user คนนี้?');">
-                    @csrf
-                    <input type="hidden" name="from" value="show">
-
-                    <div style="padding:18px; display:flex; flex-direction:column; gap:12px;">
-                        <div>
-                            <label style="display:block; font-size:12px; font-weight:600; color:var(--ink2); margin-bottom:10px;">
-                                ระยะเวลาแบน
-                            </label>
-                            <div style="display:flex; flex-direction:column; gap:8px;">
-                                <template x-for="opt in [
-                                    {value: '10m', label: '⏱ 10 นาที — เตือนสั้นๆ', danger: false},
-                                    {value: '1h', label: '⏰ 1 ชั่วโมง', danger: false},
-                                    {value: '24h', label: '📅 24 ชั่วโมง', danger: false},
-                                    {value: '7d', label: '🗓️ 7 วัน', danger: false},
-                                    {value: 'permanent', label: '🔒 ถาวร', danger: true}
-                                ]" :key="opt.value">
-                                    <label style="display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:12px; cursor:pointer; font-size:14px; transition:.15s; border:2px solid transparent;"
-                                           :style="banDuration === opt.value
-                                                ? 'border-color:var(--tr-danger); background:rgba(217,83,79,.1);'
-                                                : 'box-shadow:var(--inset-sm);'">
-                                        <input type="radio" name="duration" :value="opt.value" x-model="banDuration"
-                                               style="accent-color:var(--tr-danger);">
-                                        <span :style="opt.danger ? 'font-weight:700; color:var(--tr-danger);' : 'color:var(--ink);'"
-                                              x-text="opt.label"></span>
-                                    </label>
-                                </template>
-                            </div>
-                        </div>
-
-                        <button type="submit"
-                                class="tp-btn"
-                                style="width:100%; justify-content:center; background:var(--tr-danger-fill); color:#fff; font-weight:700; border:0;">
-                            🚫 ยืนยันแบน user คนนี้
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-
-        {{-- ================= RIGHT: Conversation + Reply Box ================= --}}
-        <div style="display:flex; flex-direction:column; gap:18px;">
-
-            {{-- ----- Questions ----- --}}
-            @if(! empty($reading->questions))
-            <div class="tp-card">
-                <div class="tp-section-h" style="margin-bottom:12px;">
-                    💭 คำถามของลูกค้า
-                </div>
-                <ul style="list-style:disc; padding-left:20px; display:flex; flex-direction:column; gap:6px; font-size:14px; color:var(--ink); margin:0;">
-                    @foreach($reading->questions as $question)
-                        <li>{{ $question }}</li>
-                    @endforeach
-                </ul>
-            </div>
-            @endif
-
-            {{-- ----- AI Responses ----- --}}
-            @if($reading->basic_response)
-            <div class="tp-card">
-                <div class="tp-section-h" style="margin-bottom:12px;">
-                    🔮 คำทำนายพื้นฐาน
-                </div>
-                <div class="tp-inset" style="padding:16px; border-radius:14px; font-size:14px; line-height:1.7; color:var(--ink); white-space:pre-wrap;">{{ $reading->basic_response }}</div>
-            </div>
-            @endif
-
-            @if($reading->deep_response)
-            <div class="tp-card">
-                <div class="tp-section-h" style="margin-bottom:12px;">
-                    ✨ คำทำนายเชิงลึก
-                </div>
-                <div class="tp-inset" style="padding:16px; border-radius:14px; font-size:14px; line-height:1.7; color:var(--ink); white-space:pre-wrap;">{{ $reading->deep_response }}</div>
-            </div>
-            @endif
-
-            {{-- ----- Send Message Box ----- --}}
-            <div class="tp-card">
-                <div class="tp-section-h" style="margin-bottom:10px;">
-                    💬 ส่งข้อความถึงลูกค้า
-                </div>
-                <p class="tp-muted" style="font-size:12px; margin:0 0 12px; line-height:1.6;">
-                    ข้อความจะส่งผ่าน {{ $reading->platform === 'line' ? 'LINE' : ($reading->platform === 'telegram' ? 'Telegram' : 'Facebook Messenger') }} —
-                    ถ้ายังไม่ได้เทคโอเวอร์ ระบบจะเทคโอเวอร์ให้อัตโนมัติก่อนส่ง
-                </p>
-                <div class="tp-well tp-input" style="padding:0;">
-                    <textarea x-model="messageText"
-                              rows="4"
-                              placeholder="พิมพ์ข้อความที่อยากส่ง..."
-                              style="width:100%; background:transparent; border:0; outline:0; padding:12px 14px; color:var(--ink); font-size:14px; resize:vertical; font-family:inherit;"></textarea>
-                </div>
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px;">
-                    <p class="tp-muted tp-num" style="font-size:12px; margin:0;" x-text="`${messageText.length} / 2000`"></p>
-                    <button @click="doSendMessage()"
-                            :disabled="busy || messageText.trim().length === 0 || messageText.length > 2000"
-                            class="tp-btn tp-btn-primary"
-                            :style="(busy || messageText.trim().length === 0 || messageText.length > 2000) ? 'opacity:.5; cursor:not-allowed;' : ''">
-                        ส่งข้อความ <i class="fas fa-arrow-right"></i>
-                    </button>
+            <div class="border-t border-tr-gold-line p-4 md:px-5 space-y-2">
+                <textarea x-model="messageText" rows="3" class="tr-textarea" aria-label="ข้อความถึงลูกค้า" placeholder="พิมพ์ข้อความที่อยากส่ง..."></textarea>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <p class="tr-hint flex-1 min-w-[220px]">ส่งผ่าน {{ $tpPfName }} — ถ้ายังไม่ได้เทคโอเวอร์ ระบบจะเทคโอเวอร์ให้อัตโนมัติก่อนส่ง · <span x-text="`${messageText.length} / 2000`"></span></p>
+                    <button type="button" @click="doSendMessage()" :disabled="busy || messageText.trim().length === 0 || messageText.length > 2000" class="tr-btn tr-btn-primary"><i class="fas fa-paper-plane" aria-hidden="true"></i> ส่งข้อความ</button>
                 </div>
             </div>
-
-            {{-- ----- Takeover History ----- --}}
-            @if($reading->takeoverLogs->isNotEmpty())
-            <div class="tp-card">
-                <div class="tp-section-h" style="margin-bottom:14px;">
-                    📜 ประวัติการเทคโอเวอร์
-                </div>
-                <div style="display:flex; flex-direction:column; gap:10px; max-height:420px; overflow-y:auto;">
-                    @foreach($reading->takeoverLogs as $log)
-                    <div class="tp-inset-sm" style="padding:12px 14px; border-radius:12px; font-size:14px;">
-                        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-                            <span style="font-weight:600; color:var(--ink);">{{ $log->getActionLabel() }}</span>
-                            <span class="tp-muted" style="font-size:12px;">{{ $log->created_at->diffForHumans() }}</span>
-                        </div>
-                        <div class="tp-muted" style="font-size:12px; margin-top:6px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                            @if($log->user)
-                                <span>👤 {{ $log->user->name }}</span>
-                            @else
-                                <span>🤖 ระบบ</span>
-                            @endif
-                            @if($log->reason)
-                                <span>• {{ $log->getReasonLabel() }}</span>
-                            @endif
-                            @if($log->duration_minutes)
-                                <span class="tp-num">• {{ $log->duration_minutes }} นาที</span>
-                            @endif
-                        </div>
-                        @if($log->message)
-                            <div class="tp-inset" style="margin-top:8px; font-size:12px; color:var(--ink); font-style:italic; padding:8px 10px; border-radius:10px;">
-                                "{{ Str::limit($log->message, 200) }}"
-                            </div>
-                        @endif
-                    </div>
-                    @endforeach
-                </div>
-            </div>
-            @endif
-        </div>
+        </section>
     </div>
+</div>
 </div>
 @endsection
 
 @push('scripts')
-{{-- CSS เฉพาะหน้า (ใส่ใน @push('scripts') เพื่อให้ render ท้าย body ทำงานได้) --}}
-<style>
-    /* master-detail grid — mobile-first */
-    .tp-takeover-grid {
-        display: grid;
-        grid-template-columns: 1fr;
-        gap: 18px;
-    }
-    @media (min-width: 1024px) {
-        .tp-takeover-grid {
-            grid-template-columns: minmax(330px, 1fr) minmax(330px, 1.6fr);
-        }
-    }
-    [x-cloak] { display: none !important; }
-</style>
-
 {{--
-    Alpine Component — ⚠️ ห้ามแตะ logic การส่ง/รับข้อความ
-    คง endpoint/payload/interval เดิมเป๊ะ (poll 15s, countdown 1s)
+    Alpine Component — ⚠️ คง logic การส่ง/รับข้อความ (endpoint/payload/poll 15s/countdown 1s)
 --}}
 <script>
 function takeoverPanel(config) {
@@ -413,6 +195,7 @@ function takeoverPanel(config) {
         minutesInput: config.defaultMinutes,
         extendInput: 15,
         messageText: '',
+        sent: [],
         busy: false,
         flashMessage: '',
         flashType: 'success',
@@ -428,6 +211,9 @@ function takeoverPanel(config) {
         csrfToken: config.csrfToken,
 
         init() {
+            // เปิดมาให้เห็นข้อความล่าสุดก่อน
+            this.$nextTick(() => { if (this.$refs.chat) this.$refs.chat.scrollTop = this.$refs.chat.scrollHeight; });
+
             // นับถอยหลังทุก 1 วิ
             this.countdownTimer = setInterval(() => {
                 if (this.isActive && this.remainingSeconds > 0) {
@@ -510,7 +296,6 @@ function takeoverPanel(config) {
         },
 
         async doResume() {
-            if (! confirm('ให้ AI กลับมาทำงานตอนนี้?')) return;
             try {
                 const data = await this.postJson(this.resumeUrl);
                 this.isActive = false;
@@ -536,6 +321,8 @@ function takeoverPanel(config) {
             if (! msg) return;
             try {
                 const data = await this.postJson(this.sendMessageUrl, { message: msg });
+                this.sent.push(msg);
+                this.$nextTick(() => { if (this.$refs.chat) this.$refs.chat.scrollTop = this.$refs.chat.scrollHeight; });
                 this.messageText = '';
                 // อัพเดต state (ส่งข้อความจะเทคโอเวอร์อัตโนมัติถ้ายังไม่ active)
                 await this.refreshStatus();

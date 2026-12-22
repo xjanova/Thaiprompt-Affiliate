@@ -1,34 +1,19 @@
 {{-- หน้าจัดการช่องทางรับส่งข้อความ — ธีม V4 "นวลทองคำ" (Nuan Gold Clay) --}}
 @extends('layouts.admin-v4')
 
-@section('title', 'จัดการช่องทางดูดวง')
+@section('title', 'ช่องทาง FB / LINE / Telegram')
 
 @section('content')
 {{-- คอนเทนเนอร์หลัก: ผูก Alpine state เดิม (fortuneChannels) ทั้งหมด --}}
 <div x-data="fortuneChannels()" style="display:flex; flex-direction:column; gap:18px;">
 
-    {{-- ===== HEADER ===== --}}
-    <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
-        <div>
-            <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">
-                หลังบ้าน · ระบบดูดวง · ช่องทางรับข้อความ
-            </div>
-            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">
-                ช่องทางรับส่งข้อความ 📱
-            </h1>
-            <p class="tp-muted" style="font-size:12.5px; margin:6px 0 0;">
-                เชื่อมต่อช่องทางต่างๆ เพื่อรับคำถามดูดวงจากผู้ใช้ — รองรับ Facebook Messenger, LINE Official Account และ Telegram
-            </p>
-        </div>
-        <div style="display:flex; align-items:center; gap:9px;">
-            {{-- ลิงก์ไปหน้าตั้งค่า (ห่อ Route::has กันพัง) --}}
-            @if(Route::has('admin.fortune.settings.index'))
-            <a href="{{ route('admin.fortune.settings.index') }}" class="tp-btn tp-btn-sm">
-                <i class="fas fa-gear"></i>&nbsp; ไปหน้าตั้งค่า
-            </a>
-            @endif
-        </div>
-    </div>
+    <x-royal.page-header title="ช่องทาง FB / LINE / Telegram" icon="fa-inbox" style="margin-bottom:0;"
+                         sub="เชื่อมต่อช่องทางต่างๆ เพื่อรับคำถามดูดวงจากผู้ใช้ — รองรับ Facebook Messenger, LINE Official Account และ Telegram">
+        {{-- ลิงก์ไปหน้าตั้งค่า (ห่อ Route::has กันพัง) --}}
+        @if(Route::has('admin.fortune.settings.index'))
+            <a href="{{ route('admin.fortune.settings.index') }}" class="tr-btn"><i class="fas fa-gear" aria-hidden="true"></i> ไปหน้าตั้งค่า</a>
+        @endif
+    </x-royal.page-header>
 
     {{-- ===== KPI / สถานะช่องทาง (Facebook + LINE) ===== --}}
     <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:18px;">
@@ -308,7 +293,7 @@
                     {{-- ลบ token = ปิดบอททันที → ต้องยืนยันก่อน --}}
                     <button type="submit" name="telegram_clear_token" value="1" class="tp-btn"
                             style="color:var(--tr-danger);"
-                            onclick="return confirm('ลบ Bot Token และปิด Telegram ทันที?\nลูกค้าที่คุยค้างอยู่จะไม่ได้รับคำตอบจนกว่าจะกรอก token ใหม่');">
+                            data-confirm="ลบ Bot Token และปิด Telegram ทันที?&#10;ลูกค้าที่คุยค้างอยู่จะไม่ได้รับคำตอบจนกว่าจะกรอก token ใหม่" data-confirm-tone="danger" data-confirm-ok="ลบ Token">
                         <i class="fas fa-trash"></i>&nbsp; ลบ Token
                     </button>
                 @endif
@@ -409,8 +394,7 @@
                 @if($telegramAlert['configured'])
                     <button type="submit" name="telegram_alert_clear" value="1" class="tp-btn"
                             style="color:var(--tr-danger);"
-                            onclick="return confirm('ลบบอทแจ้งเตือน?
-ระบบจะกลับไปเตือนผ่าน LINE OA ซึ่งกินโควตา push');">
+                            data-confirm="ลบบอทแจ้งเตือน?&#10;ระบบจะกลับไปเตือนผ่าน LINE OA ซึ่งกินโควตา push" data-confirm-tone="danger" data-confirm-ok="ลบ">
                         <i class="fas fa-trash"></i>&nbsp; ลบ
                     </button>
                 @endif
@@ -967,9 +951,9 @@ function fortuneChannels() {
                 this.facebookSetupResult = data;
 
                 if (data.success) {
-                    alert('✅ ' + data.message + '\n\nผู้ใช้จะเห็นปุ่ม "เริ่มต้นใช้งาน" และเมนูถาวรใน Messenger แล้ว');
+                    window.dispatchEvent(new CustomEvent('notify', { detail: { type: 'success', message: data.message + ' — ผู้ใช้จะเห็นปุ่ม "เริ่มต้นใช้งาน" และเมนูถาวรใน Messenger แล้ว' } }));
                 } else {
-                    alert('❌ ' + data.message);
+                    window.dispatchEvent(new CustomEvent('notify', { detail: { type: 'error', message: data.message } }));
                 }
 
             } catch (error) {
@@ -977,7 +961,7 @@ function fortuneChannels() {
                     success: false,
                     message: 'เกิดข้อผิดพลาดในการเชื่อมต่อ: ' + error.message
                 };
-                alert('❌ ' + this.facebookSetupResult.message);
+                window.dispatchEvent(new CustomEvent('notify', { detail: { type: 'error', message: this.facebookSetupResult.message } }));
             } finally {
                 this.setupingFacebook = false;
             }

@@ -10,32 +10,13 @@
      ตัวแปรจาก controller: $settings, $fbStats, $commentStats --}}
 <div style="display:flex;flex-direction:column;gap:18px;" x-data="facebookPageMgmt()">
 
-    {{-- ===== HEADER ===== --}}
-    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;">
-        <div>
-            <div class="tp-muted" style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px;">
-                หลังบ้าน · ระบบดูดวง · จัดการ Facebook Page
-            </div>
-            <h1 class="tp-num" style="font-size:26px;margin:0;display:flex;align-items:center;gap:10px;">
-                <i class="fab fa-facebook" style="color:var(--tr-info);"></i> จัดการ Facebook Page Integration
-            </h1>
-            <p class="tp-muted" style="margin:6px 0 0;font-size:13px;">
-                เชื่อมต่อ Facebook Page เพื่อให้บริการดูดวงผ่าน Messenger และตอบกลับ Comment อัตโนมัติ
-            </p>
-        </div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;">
-            @if(Route::has('admin.fortune.channels.index'))
-                <a href="{{ route('admin.fortune.channels.index') }}" class="tp-btn">
-                    <i class="fas fa-arrow-left"></i> กลับ
-                </a>
-            @endif
-            @if(Route::has('admin.fortune.settings.index'))
-                <a href="{{ route('admin.fortune.settings.index') }}" class="tp-btn tp-btn-primary">
-                    <i class="fas fa-gear"></i> ตั้งค่าการเชื่อมต่อ
-                </a>
-            @endif
-        </div>
-    </div>
+    <x-royal.page-header title="จัดการ Facebook Page Integration" icon="fa-flag" style="margin-bottom:0;"
+                         :back="Route::has('admin.fortune.channels.index') ? route('admin.fortune.channels.index') : null"
+                         sub="เชื่อมต่อ Facebook Page เพื่อให้บริการดูดวงผ่าน Messenger และตอบกลับ Comment อัตโนมัติ">
+        @if(Route::has('admin.fortune.settings.index'))
+            <a href="{{ route('admin.fortune.settings.index') }}" class="tr-btn tr-btn-primary"><i class="fas fa-gear" aria-hidden="true"></i> ตั้งค่าการเชื่อมต่อ</a>
+        @endif
+    </x-royal.page-header>
 
     {{-- ===== Section 1: Pages List (pages_show_list) ===== --}}
     <div class="tp-card">
@@ -500,8 +481,8 @@
                     </div>
                     <div class="tp-inset-sm" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:12px;">
                         <span class="tp-muted" style="font-size:13px;">Admin Handover</span>
-                        <span style="font-size:13px;color:{{ ($settings->admin_handover_enabled ?? false) ? '#5aa07e' : 'var(--ink2)' }};">
-                            {{ ($settings->admin_handover_enabled ?? false) ? 'เปิด' : 'ปิด' }}
+                        <span style="font-size:13px;color:{{ ($settings->admin_handover_enabled ?? false) ? 'var(--tr-success)' : 'var(--ink2)' }};">
+                            <i class="fas {{ ($settings->admin_handover_enabled ?? false) ? 'fa-circle-check' : 'fa-circle-minus' }}" aria-hidden="true"></i> {{ ($settings->admin_handover_enabled ?? false) ? 'เปิด' : 'ปิด' }}
                         </span>
                     </div>
                     <div class="tp-inset-sm" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:12px;">

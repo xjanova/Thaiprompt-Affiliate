@@ -1,54 +1,56 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'ประวัติการทำนาย')
 
 @section('content')
-<div class="">
-    <h1 class="text-2xl font-bold mb-6">ประวัติการทำนายทั้งหมด</h1>
+<x-royal.page-header title="ประวัติการทำนาย" icon="fa-clock-rotate-left" :sub="'ทั้งหมด '.number_format($readings->total()).' รายการ'" />
 
-    <div class="shadow overflow-x-auto tr-card" border border-white/20 dark:border-white/10>
-        <table class="min-w-full">
-            <thead class="dark:bg-gray-800/50/50 bg-tr-sunken">
-                <tr>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">ID</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">ผู้ใช้</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">หมวดหมู่</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">รูปแบบ</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">ราคา</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">วันที่</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">จัดการ</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y">
-                @foreach($readings as $reading)
-                <tr>
-                    <td class="px-6 py-4">#{{ $reading->id }}</td>
-                    <td class="px-6 py-4">{{ $reading->user->name ?? 'Guest' }}</td>
-                    <td class="px-6 py-4">{{ $reading->category->name_th }}</td>
-                    <td class="px-6 py-4">{{ $reading->spreadType->name_th }}</td>
-                    <td class="px-6 py-4">
-                        @if($reading->is_free)
-                            <span class="text-tr-success">ฟรี</span>
-                        @else
-                            ฿{{ number_format($reading->amount_paid) }}
-                        @endif
-                    </td>
-                    <td class="px-6 py-4">{{ $reading->created_at->format('d/m/Y H:i') }}</td>
-                    <td class="px-6 py-4">
-                        <a href="{{ route('admin.tarot.readings.show', $reading->id) }}" class="text-tr-info hover:text-tr-info">ดู</a>
-                        <form action="{{ route('admin.tarot.readings.destroy', $reading->id) }}" method="POST" class="inline ml-2">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="text-tr-danger hover:text-tr-danger" onclick="return confirm('ลบ?')">ลบ</button>
-                        </form>
-                    </td>
-                </tr>
-                @endforeach
-            </tbody>
-        </table>
-        <div class="px-6 py-4">
-            {{ $readings->links('components.royal.pagination') }}
+<div class="space-y-4 md:space-y-5">
+    @include('admin.tarot._tabs')
+
+<section class="tr-card">
+    @if($readings->isEmpty())
+        <x-royal.empty title="ยังไม่มีการทำนาย" />
+    @else
+        <div class="tr-table-wrap">
+            <table class="tr-table">
+                <thead>
+                    <tr><th>เลขที่</th><th>ผู้ใช้</th><th>หมวดหมู่</th><th>รูปแบบ</th><th>ค่าบริการ</th><th>วันที่</th><th class="act">จัดการ</th></tr>
+                </thead>
+                <tbody>
+                    @foreach($readings as $reading)
+                        <tr>
+                            <td data-label="เลขที่">#{{ $reading->id }}</td>
+                            <td data-label="ผู้ใช้">{{ $reading->user->name ?? 'ผู้เยี่ยมชม' }}</td>
+                            <td data-label="หมวดหมู่">{{ $reading->category->name_th ?? '-' }}</td>
+                            <td data-label="รูปแบบ">{{ $reading->spreadType->name_th ?? '-' }}</td>
+                            <td data-label="ค่าบริการ">
+                                @if($reading->is_free)
+                                    <x-royal.status tone="success" icon="fa-gift" label="ฟรี" />
+                                @else
+                                    <x-royal.status tone="warning" icon="fa-coins" :label="'฿'.number_format($reading->amount_paid)" />
+                                @endif
+                            </td>
+                            <td data-label="วันที่">{{ $reading->created_at->format('d/m/Y H:i') }}</td>
+                            <td data-label="จัดการ" class="act">
+                                <a href="{{ route('admin.tarot.readings.show', $reading->id) }}" class="tr-btn tr-btn-sm"><i class="fas fa-eye" aria-hidden="true"></i> ดู</a>
+                                <form action="{{ route('admin.tarot.readings.destroy', $reading->id) }}" method="POST" class="inline"
+                                      data-confirm="ลบประวัติการทำนาย #{{ $reading->id }}? ลบแล้วกู้คืนไม่ได้" data-confirm-tone="danger" data-confirm-ok="ลบ">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="tr-btn tr-btn-sm tr-btn-danger-outline"><i class="fas fa-trash" aria-hidden="true"></i> ลบ</button>
+                                </form>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
         </div>
-    </div>
+    @endif
+</section>
+
+@if($readings->hasPages())
+    {{ $readings->links('components.royal.pagination') }}
+@endif
 </div>
 @endsection

@@ -149,55 +149,6 @@ class FortuneVoiceDiagnosticController extends Controller
     // Helpers
     // ============================================================
 
-    /**
-     * เช็คทุก provider — return array พร้อม status สำหรับแสดงในหน้า
-     *
-     * @return array<int, array{name: string, label: string, available: bool, hint: string, ...}>
-     */
-    protected function checkAllProviders(FortuneTellingSetting $settings): array
-    {
-        $list = [
-            ['name' => 'minimax', 'label' => '🎙️ MiniMax (premium, primary)'],
-            ['name' => 'openai_tts', 'label' => '🎙️ OpenAI TTS (paid)'],
-            ['name' => 'google_tts', 'label' => '🎙️ Google Cloud TTS (free 1M chars/เดือน)'],
-            ['name' => 'gtts', 'label' => '🆓 gTTS (Google Translate, ไม่ต้องตั้ง key)'],
-            ['name' => 'xdreamer', 'label' => '🎭 X-DREAMER · ElevenLabs V3 (เสียงแม่หมอ)'],
-        ];
-
-        $checks = [];
-        foreach ($list as $row) {
-            $instance = $this->resolveProvider($row['name'], $settings);
-            $available = $instance && $instance->isAvailable();
-
-            $hint = match ($row['name']) {
-                'minimax' => $available
-                    ? '✅ MiniMax key ตั้งแล้ว'
-                    : '❗ ตั้ง MiniMax API key ที่ Voice section หรือ /admin/ai-api-keys (provider=minimax, purpose=tts)',
-                'openai_tts' => $available
-                    ? '✅ OpenAI key พร้อม'
-                    : '❗ ต้องมี key ใน pool: /admin/ai-api-keys (provider=openai, purpose=tts หรือ any)',
-                'google_tts' => $available
-                    ? '✅ Google credentials พร้อม'
-                    : '❗ ต้องตั้ง GOOGLE_TTS_API_KEY หรือ GOOGLE_TRANSLATE_API_KEY ใน .env (หรือ service account JSON)',
-                'gtts' => '✅ ไม่ต้องตั้งค่า (ใช้เป็น fallback สุดท้าย)',
-                'xdreamer' => $available
-                    ? '✅ X-DREAMER key ตั้งแล้ว'
-                    : '❗ ตั้ง X-DREAMER key ที่หน้า "เสียงพากย์ตัวละคร"',
-                default => '',
-            };
-
-            $checks[] = array_merge($row, [
-                'available' => $available,
-                'hint' => $hint,
-                'is_primary' => ($settings->voice_summary_primary_provider ?? 'minimax') === $row['name'],
-                'in_fallback' => is_array($settings->voice_summary_fallback_providers)
-                    && in_array($row['name'], $settings->voice_summary_fallback_providers, true),
-            ]);
-        }
-
-        return $checks;
-    }
-
     protected function resolveProvider(string $name, FortuneTellingSetting $settings)
     {
         return match ($name) {
