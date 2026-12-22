@@ -15,7 +15,9 @@ class LineBotAiController extends Controller
     {
         $aiSettings = LineBotAiSetting::with('knowledgeBases')->get();
 
-        return view('admin.line-bot.ai.index', compact('aiSettings'));
+        $todayConversations = \App\Models\LineBotConversation::whereDate('created_at', today())->count();
+
+        return view('admin.line-bot.ai.index', compact('aiSettings', 'todayConversations'));
     }
 
     public function create()
@@ -174,6 +176,7 @@ class LineBotAiController extends Controller
     public function conversations()
     {
         $conversations = \App\Models\LineBotConversation::with(['user', 'aiSetting'])
+            ->withCount('messages')
             ->latest()
             ->paginate(20);
 

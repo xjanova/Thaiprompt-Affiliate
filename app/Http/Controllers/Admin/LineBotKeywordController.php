@@ -31,7 +31,8 @@ class LineBotKeywordController extends Controller
                 return $query->where('keyword', 'like', '%'.request('search').'%');
             })
             ->orderBy('priority', 'desc')
-            ->paginate(15);
+            ->paginate(15)
+            ->withQueryString();
 
         $stats = [
             'total_keywords' => LineBotKeyword::count(),

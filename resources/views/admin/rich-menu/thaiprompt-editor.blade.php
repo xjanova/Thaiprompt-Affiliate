@@ -4,135 +4,93 @@
     Pattern เดียวกับ Fortune Rich Menu Editor
 --}}
 
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'Rich Menu Editor - ไทยพร๊อม OA')
 
 @section('content')
-<div class="" x-data="thaipromptRichMenuEditor()" x-init="loadConfig()">
-    {{-- Header --}}
-    <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-8">
-        <div>
-            <h1 class="text-2xl font-bold text-tr-ink">
-                📱 Rich Menu Editor — ไทยพร๊อม OA
-            </h1>
-            <p class="text-tr-muted mt-1">แก้ไขและ Deploy Rich Menu สำหรับ LINE Thaiprompt OA หลัก</p>
-        </div>
-        <div class="flex gap-3 mt-4 md:mt-0">
-            <a href="{{ route('admin.line-bot.rich-menu.index') }}"
-               class="flex items-center gap-2 px-4 py-2 border border-tr-border rounded-xl shadow-sm hover:shadow transition text-sm bg-tr-surface">
-                <span>📋</span> Rich Menu ทั้งหมด
-            </a>
-        </div>
+<div class="space-y-4 md:space-y-5" x-data="thaipromptRichMenuEditor()" x-init="loadConfig()">
+    <x-royal.page-header title="Rich Menu ไทยพร๊อม OA" icon="fa-table-cells-large" sub="แก้ไขและเผยแพร่เมนูของ LINE OA หลัก">
+        <a href="{{ route('admin.line-bot.rich-menu.index') }}" class="tr-btn"><i class="fas fa-list" aria-hidden="true"></i> Rich Menu ทั้งหมด</a>
+    </x-royal.page-header>
+
+    <div class="tr-tabs" role="tablist">
+        <button type="button" class="tr-tab" :class="activeTab === 'config' && 'is-active'" @click="activeTab = 'config'"><i class="fas fa-sliders" aria-hidden="true"></i> ตั้งค่าปุ่ม</button>
+        <button type="button" class="tr-tab" :class="activeTab === 'custom' && 'is-active'" @click="activeTab = 'custom'"><i class="fas fa-file-arrow-up" aria-hidden="true"></i> อัปโหลดภาพเอง</button>
     </div>
 
-    {{-- Tab Navigation --}}
-    <div class="flex border-b border-tr-border mb-6">
-        <button @click="activeTab = 'config'"
-                :class="activeTab === 'config'
-                    ? 'border-tr-info text-tr-info'
-                    : 'border-transparent text-tr-muted'"
-                class="px-6 py-3 text-sm font-semibold border-b-2 transition">
-            ✏️ Config Editor
-        </button>
-        <button @click="activeTab = 'custom'"
-                :class="activeTab === 'custom'
-                    ? 'border-tr-info text-tr-info'
-                    : 'border-transparent text-tr-muted'"
-                class="px-6 py-3 text-sm font-semibold border-b-2 transition">
-            🖼️ Custom Upload
-        </button>
+    <div class="tr-alert" :class="statusSuccess ? 'is-success' : 'is-danger'" x-show="statusMessage" x-cloak role="status">
+        <i class="fas" :class="statusSuccess ? 'fa-circle-check' : 'fa-circle-xmark'" aria-hidden="true"></i><div x-text="statusMessage"></div>
     </div>
 
-    {{-- ========== Tab 1: Config Editor ========== --}}
     <div x-show="activeTab === 'config'" x-cloak>
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {{-- Editor Panel (ซ้าย) --}}
-            <div class="space-y-6">
-                {{-- Theme Settings --}}
-                <div class="rounded-xl p-6 border border-tr-border bg-tr-surface">
-                    <h3 class="text-lg font-bold text-tr-ink mb-4">🎨 ตั้งค่า Theme</h3>
-                    <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 md:gap-5 items-start">
+            <div class="space-y-4 md:space-y-5 min-w-0">
+                <x-royal.card title="สีพื้นหลัง" icon="fa-palette">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-sm font-medium text-tr-ink mb-1">สีพื้นหลัง (บน)</label>
+                            <span class="tr-label">สีบน</span>
                             <div class="flex items-center gap-2">
-                                <input type="color" x-model="config.theme.bg_gradient_start" class="w-10 h-10 rounded cursor-pointer">
-                                <input type="text" x-model="config.theme.bg_gradient_start" class="flex-1 px-3 py-2 rounded-lg border border-tr-field text-sm font-mono">
+                                <input type="color" x-model="config.theme.bg_gradient_start" class="w-10 h-10 shrink-0 rounded cursor-pointer" aria-label="สีบน">
+                                <input type="text" x-model="config.theme.bg_gradient_start" class="tr-input tr-code min-w-0 flex-1" aria-label="สีบน (รหัสสี)">
                             </div>
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-tr-ink mb-1">สีพื้นหลัง (ล่าง)</label>
+                            <span class="tr-label">สีล่าง</span>
                             <div class="flex items-center gap-2">
-                                <input type="color" x-model="config.theme.bg_gradient_end" class="w-10 h-10 rounded cursor-pointer">
-                                <input type="text" x-model="config.theme.bg_gradient_end" class="flex-1 px-3 py-2 rounded-lg border border-tr-field text-sm font-mono">
+                                <input type="color" x-model="config.theme.bg_gradient_end" class="w-10 h-10 shrink-0 rounded cursor-pointer" aria-label="สีล่าง">
+                                <input type="text" x-model="config.theme.bg_gradient_end" class="tr-input tr-code min-w-0 flex-1" aria-label="สีล่าง (รหัสสี)">
                             </div>
                         </div>
                     </div>
-                </div>
+                </x-royal.card>
 
-                {{-- Button Settings --}}
                 <template x-for="(btn, i) in config.buttons" :key="i">
-                    <div class="rounded-xl p-6 border border-tr-border bg-tr-surface">
-                        <h3 class="text-lg font-bold text-tr-ink mb-4">
-                            <span x-text="'ปุ่ม ' + (i + 1) + ': ' + btn.label"></span>
-                        </h3>
-                        <div class="grid grid-cols-2 gap-4">
+                    <section class="tr-card p-4">
+                        <h3 class="font-bold mb-3"><i class="fas fa-hand-pointer text-tr-gold-ink" aria-hidden="true"></i> <span x-text="'ปุ่ม ' + (i + 1) + ': ' + btn.label"></span></h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div><label class="tr-label">ข้อความ</label><input type="text" x-model="btn.label" class="tr-input"></div>
+                            <div><label class="tr-label">คำอธิบาย</label><input type="text" x-model="btn.subtitle" class="tr-input"></div>
                             <div>
-                                <label class="block text-sm font-medium text-tr-ink mb-1">ข้อความ</label>
-                                <input type="text" x-model="btn.label" class="w-full px-3 py-2 rounded-lg border border-tr-field text-sm">
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium text-tr-ink mb-1">คำอธิบาย</label>
-                                <input type="text" x-model="btn.subtitle" class="w-full px-3 py-2 rounded-lg border border-tr-field text-sm">
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium text-tr-ink mb-1">ประเภท Action</label>
-                                <select x-model="btn.action_type" class="w-full px-3 py-2 rounded-lg border border-tr-field text-sm">
-                                    <option value="uri">URI (เปิดลิ้งค์)</option>
+                                <label class="tr-label">ประเภท Action</label>
+                                <select x-model="btn.action_type" class="tr-select">
+                                    <option value="uri">URI (เปิดลิงก์)</option>
                                     <option value="message">Message (ส่งข้อความ)</option>
                                     <option value="postback">Postback</option>
                                 </select>
                             </div>
+                            <div><label class="tr-label">Action Data</label><input type="text" x-model="btn.action_data" class="tr-input tr-code"></div>
                             <div>
-                                <label class="block text-sm font-medium text-tr-ink mb-1">Action Data</label>
-                                <input type="text" x-model="btn.action_data" class="w-full px-3 py-2 rounded-lg border border-tr-field text-sm font-mono">
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium text-tr-ink mb-1">สีข้อความ</label>
-                                <div class="flex items-center gap-2">
-                                    <input type="color" x-model="btn.text_color" class="w-8 h-8 rounded cursor-pointer">
-                                    <input type="text" x-model="btn.text_color" class="flex-1 px-3 py-2 rounded-lg border border-tr-field text-xs font-mono">
-                                </div>
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium text-tr-ink mb-1">สีคำอธิบาย</label>
-                                <div class="flex items-center gap-2">
-                                    <input type="color" x-model="btn.subtitle_color" class="w-8 h-8 rounded cursor-pointer">
-                                    <input type="text" x-model="btn.subtitle_color" class="flex-1 px-3 py-2 rounded-lg border border-tr-field text-xs font-mono">
-                                </div>
+                            <span class="tr-label">สีข้อความ</span>
+                            <div class="flex items-center gap-2">
+                                <input type="color" x-model="btn.text_color" class="w-10 h-10 shrink-0 rounded cursor-pointer" aria-label="สีข้อความ">
+                                <input type="text" x-model="btn.text_color" class="tr-input tr-code min-w-0 flex-1" aria-label="สีข้อความ (รหัสสี)">
                             </div>
                         </div>
-                    </div>
+                            <div>
+                            <span class="tr-label">สีคำอธิบาย</span>
+                            <div class="flex items-center gap-2">
+                                <input type="color" x-model="btn.subtitle_color" class="w-10 h-10 shrink-0 rounded cursor-pointer" aria-label="สีคำอธิบาย">
+                                <input type="text" x-model="btn.subtitle_color" class="tr-input tr-code min-w-0 flex-1" aria-label="สีคำอธิบาย (รหัสสี)">
+                            </div>
+                        </div>
+                        </div>
+                    </section>
                 </template>
             </div>
 
-            {{-- Preview Panel (ขวา) --}}
-            <div class="lg:sticky lg:top-8 self-start">
-                <div class="rounded-xl p-6 border border-tr-border bg-tr-surface">
-                    <h3 class="text-lg font-bold text-tr-ink mb-4">👁️ Preview</h3>
-
-                    {{-- Preview Image --}}
+            <div class="xl:sticky xl:top-20 min-w-0">
+                <x-royal.card title="ตัวอย่าง" icon="fa-eye">
                     <div x-show="previewUrl" class="mb-4">
-                        <img :src="previewUrl" alt="Rich Menu Preview" class="w-full rounded-lg shadow">
+                        <img :src="previewUrl" alt="ตัวอย่าง Rich Menu" class="w-full rounded-xl border border-tr-border">
                     </div>
 
-                    {{-- Preview Grid (CSS) --}}
-                    <div x-show="!previewUrl" class="rounded-lg overflow-hidden border border-tr-border"
+                    {{-- ตัวอย่างใช้สีจริงของเมนูจาก config --}}
+                    <div x-show="!previewUrl" class="rounded-xl overflow-hidden border border-tr-border"
                          :style="'background: linear-gradient(to bottom, ' + config.theme.bg_gradient_start + ', ' + config.theme.bg_gradient_end + ')'">
                         <div class="grid grid-cols-3 aspect-[2500/1686]">
                             <template x-for="(btn, i) in config.buttons" :key="'preview-' + i">
-                                <div class="flex flex-col items-center justify-center p-2 border border-tr-border"
-                                     :style="'border-color: ' + config.theme.grid_line_color">
+                                <div class="flex flex-col items-center justify-center p-2 border text-center min-w-0" :style="'border-color: ' + config.theme.grid_line_color">
                                     <span class="font-bold text-xs sm:text-sm" :style="'color: ' + btn.text_color" x-text="btn.label"></span>
                                     <span class="text-xs mt-1 opacity-80" :style="'color: ' + btn.subtitle_color" x-text="btn.subtitle"></span>
                                 </div>
@@ -141,69 +99,46 @@
                     </div>
 
                     {{-- 🎨 (2026-12-19) ใช้ค่าเริ่มต้น: ค่าที่บันทึกไว้อาจเป็นข้อความ/สีชุดเก่า — กดแล้วแก้แค่ในหน้านี้ ยังไม่ Deploy --}}
-                    <div class="mt-6">
-                        <button type="button" @click="resetToDefault()"
-                                :disabled="deploying"
-                                class="w-full py-3 border border-tr-border hover:bg-tr-sunken text-tr-ink font-semibold rounded-xl transition disabled:opacity-50 disabled:cursor-not-allowed bg-tr-surface">
-                            ↺ ใช้ข้อความและสีค่าเริ่มต้น (ยังไม่ Deploy)
+                    <div class="grid gap-2 mt-4">
+                        <button type="button" @click="resetToDefault()" :disabled="deploying" class="tr-btn tr-btn-block">
+                            <i class="fas fa-rotate-left" aria-hidden="true"></i> ใช้ข้อความและสีค่าเริ่มต้น (ยังไม่ Deploy)
                         </button>
+                        {{-- ถามยืนยันก่อน: เผยแพร่ขึ้น LINE จริง --}}
+                        <form @submit.prevent="deploy()" data-confirm="เมนูนี้จะขึ้น LINE OA จริง ลูกค้าทุกคนจะเห็นเมนูใหม่ ยืนยันหรือไม่?" data-confirm-ok="Deploy">
+                            <button type="submit" :disabled="deploying" class="tr-btn tr-btn-primary tr-btn-block">
+                                <i class="fas" :class="deploying ? 'fa-spinner fa-spin' : 'fa-paper-plane'" aria-hidden="true"></i>
+                                <span x-text="deploying ? 'กำลัง Deploy...' : 'Deploy ไป LINE API'"></span>
+                            </button>
+                        </form>
                     </div>
-
-                    {{-- Deploy Button --}}
-                    <div class="mt-3">
-                        <button @click="deploy()"
-                                :disabled="deploying"
-                                class="w-full py-4 font-bold rounded-xl transition disabled:opacity-50 disabled:cursor-not-allowed bg-tr-primary text-tr-on-primary">
-                            <span x-show="!deploying">🚀 Deploy ไป LINE API</span>
-                            <span x-show="deploying" class="flex items-center justify-center gap-2">
-                                <svg class="animate-spin w-5 h-5" fill="none" viewBox="0 0 24 24">
-                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
-                                </svg>
-                                กำลัง Deploy...
-                            </span>
-                        </button>
-                    </div>
-
-                    {{-- Status Message --}}
-                    <div x-show="statusMessage" x-transition class="mt-4 p-4 rounded-lg text-sm"
-                         :class="statusSuccess ? 'text-tr-success bg-tr-success-soft' : 'text-tr-danger bg-tr-danger-soft'"
-                         x-text="statusMessage">
-                    </div>
-                </div>
+                </x-royal.card>
             </div>
         </div>
     </div>
 
-    {{-- ========== Tab 2: Custom Upload ========== --}}
     <div x-show="activeTab === 'custom'" x-cloak>
-        <div class="rounded-xl p-6 border border-tr-border max-w-2xl mx-auto bg-tr-surface">
-            <h3 class="text-lg font-bold text-tr-ink mb-4">🖼️ อัปโหลดภาพ Rich Menu</h3>
-            <p class="text-tr-muted mb-6">
-                อัปโหลดภาพ PNG ขนาด 2500x1686 พิกเซล ระบบจะใช้ areas ตำแหน่ง 6 ปุ่ม default
-            </p>
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 md:gap-5 items-start">
+            <x-royal.card title="อัปโหลดภาพ Rich Menu" icon="fa-file-arrow-up">
+                <p class="text-tr-muted">ภาพ PNG/JPEG ขนาด 2500×1686 พิกเซล ไม่เกิน 2MB ระบบใช้ตำแหน่งกด 6 ปุ่มตามค่าเริ่มต้น</p>
+                <label class="tr-label" for="custom-image-input">เลือกภาพ</label>
+                <input type="file" accept="image/png,image/jpeg" @change="uploadCustomImage($event)" id="custom-image-input" class="tr-input">
+            </x-royal.card>
 
-            <div class="border-2 border-dashed border-tr-border rounded-xl p-8 text-center">
-                <input type="file" accept="image/png,image/jpeg" @change="uploadCustomImage($event)"
-                       class="hidden" id="custom-image-input">
-                <label for="custom-image-input" class="cursor-pointer">
-                    <div class="text-4xl mb-2">📤</div>
-                    <p class="text-tr-muted">คลิกเพื่อเลือกภาพ (PNG/JPEG, สูงสุด 2MB)</p>
-                </label>
-            </div>
-
-            <div x-show="customImageUrl" class="mt-6">
-                <img :src="customImageUrl" alt="Custom Rich Menu" class="w-full rounded-lg shadow">
-                <button @click="deployCustom()"
-                        :disabled="deploying"
-                        class="w-full mt-4 py-4 font-bold rounded-xl transition disabled:opacity-50 bg-tr-primary text-tr-on-primary">
-                    <span x-show="!deploying">🚀 Deploy ภาพนี้ไป LINE API</span>
-                    <span x-show="deploying">กำลัง Deploy...</span>
-                </button>
+            <div x-show="customImageUrl" x-cloak>
+                <x-royal.card title="ภาพที่อัปโหลด" icon="fa-eye">
+                    <img :src="customImageUrl" alt="ภาพ Rich Menu ที่อัปโหลด" class="w-full rounded-xl border border-tr-border">
+                    <form @submit.prevent="deployCustom()" class="mt-4" data-confirm="เมนูนี้จะขึ้น LINE OA จริง ลูกค้าทุกคนจะเห็นเมนูใหม่ ยืนยันหรือไม่?" data-confirm-ok="Deploy">
+                        <button type="submit" :disabled="deploying" class="tr-btn tr-btn-primary tr-btn-block">
+                            <i class="fas" :class="deploying ? 'fa-spinner fa-spin' : 'fa-paper-plane'" aria-hidden="true"></i>
+                            <span x-text="deploying ? 'กำลัง Deploy...' : 'Deploy ภาพนี้ไป LINE API'"></span>
+                        </button>
+                    </form>
+                </x-royal.card>
             </div>
         </div>
     </div>
 </div>
+@endsection
 
 @push('scripts')
 <script>
@@ -277,7 +212,7 @@ function thaipromptRichMenuEditor() {
             try {
                 const res = await fetch('{{ route("admin.line-bot.rich-menu.thaiprompt.upload-image") }}', {
                     method: 'POST',
-                    headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content },
+                    headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content },
                     body: formData,
                 });
 
@@ -285,6 +220,9 @@ function thaipromptRichMenuEditor() {
                 if (data.success) {
                     this.customImageUrl = data.url;
                     this.customImagePath = data.path;
+                } else {
+                    this.statusMessage = data.error || data.message || 'อัปโหลดภาพไม่สำเร็จ';
+                    this.statusSuccess = false;
                 }
             } catch (e) {
                 this.statusMessage = 'อัปโหลดภาพไม่สำเร็จ: ' + e.message;
@@ -324,4 +262,3 @@ function thaipromptRichMenuEditor() {
 }
 </script>
 @endpush
-@endsection

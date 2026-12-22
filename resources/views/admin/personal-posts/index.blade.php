@@ -11,9 +11,9 @@
     $statusColor = [
         'ready' => '#16a34a',
         'posted' => $fb,
-        'generating' => '#d97706',
+        'generating' => 'var(--tr-warning)',
         'draft' => 'var(--ink2)',
-        'failed' => '#dc2626',
+        'failed' => 'var(--tr-danger)',
         'skipped' => 'var(--ink2)',
     ];
     $hasBusy = $preparing || $drafts->contains(fn ($d) => $d->status === 'generating');
@@ -34,8 +34,8 @@
     <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
         <div>
             <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · โพสต์ส่วนตัว</div>
-            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0; color:{{ $fb }};">
-                <i class="fab fa-facebook"></i> โพสต์เฟซบุ๊กส่วนตัว
+            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">
+                <i class="fab fa-facebook" style="color:{{ $fb }};" aria-hidden="true"></i> โพสต์เฟซบุ๊กส่วนตัว
             </h1>
             <div style="font-size:12.5px; color:var(--ink2); margin-top:4px; max-width:620px;">
                 ระบบเตรียมบทความและภาพไว้วันละ 4 โพสต์ จากเทรนด์ Google และข่าวเทคของวันนั้น
@@ -51,7 +51,7 @@
                 </button>
             </form>
             <form method="POST" action="{{ route('admin.personal-posts.prepare') }}"
-                  @submit="if (!confirm('เลือกหัวข้อใหม่และสร้างใหม่ทุกช่อง? บทความที่แก้ไว้จะถูกแทนที่ (ช่องที่โพสต์แล้วไม่ถูกแตะ)')) $event.preventDefault()">
+                  data-confirm="เลือกหัวข้อใหม่และสร้างใหม่ทุกช่อง? บทความที่แก้ไว้จะถูกแทนที่ (ช่องที่โพสต์แล้วไม่ถูกแตะ)" data-confirm-ok="สร้างใหม่" data-once>
                 @csrf
                 <input type="hidden" name="date" value="{{ $date->toDateString() }}">
                 <input type="hidden" name="force" value="1">
@@ -101,8 +101,8 @@
         </div>
     </div>
 
-    <div x-show="busy" x-cloak class="tp-card" style="padding:12px 16px; border-left:4px solid #d97706; font-size:13px; display:flex; align-items:center; gap:10px;">
-        <i class="fas fa-spinner fa-spin" style="color:#d97706;"></i>
+    <div x-show="busy" x-cloak class="tp-card" style="padding:12px 16px; border-left:4px solid var(--tr-warning); font-size:13px; display:flex; align-items:center; gap:10px;">
+        <i class="fas fa-spinner fa-spin" style="color:var(--tr-warning);"></i>
         กำลังสร้างบทความและภาพ ใช้เวลาช่องละประมาณ 1 นาที — หน้านี้จะอัปเดตเองเมื่อเสร็จ
     </div>
 
@@ -113,7 +113,7 @@
 
             @if(! $draft)
                 <div class="tp-card" style="padding:28px 18px; text-align:center; color:var(--ink2);">
-                    <div style="font-size:30px; opacity:.5;">📝</div>
+                    <div style="font-size:30px; opacity:.5;"><i class="fas fa-pen-to-square" aria-hidden="true"></i></div>
                     <div style="font-weight:700; margin-top:6px;">ช่องที่ {{ $slot }} ยังว่าง</div>
                     <div style="font-size:12px; margin-top:4px;">กด "เตรียมช่องที่ยังว่าง" ด้านบน หรือรอระบบเตรียมให้ตอนเช้า</div>
                 </div>
@@ -125,7 +125,7 @@
                 {{-- หัวการ์ด --}}
                 <div style="padding:12px 16px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; border-bottom:1px solid color-mix(in srgb, var(--ink2) 12%, transparent);">
                     <span class="tp-num" style="font-weight:800; color:{{ $fb }};">#{{ $slot }}</span>
-                    <span class="tp-pill tp-pill-soft" style="font-size:10.5px;">{{ $draft->source_type === 'tech_news' ? '💻' : '📈' }} {{ $draft->source_label }}</span>
+                    <span class="tp-pill tp-pill-soft" style="font-size:10.5px;"><i class="fas {{ $draft->source_type === 'tech_news' ? 'fa-laptop-code' : 'fa-arrow-trend-up' }}" aria-hidden="true"></i> {{ $draft->source_label }}</span>
                     <span style="font-size:11.5px; font-weight:700; color:{{ $statusColor[$draft->status] ?? 'var(--ink2)' }};">
                         @if($draft->status === 'generating')<i class="fas fa-spinner fa-spin"></i>@endif
                         {{ $draft->status_label }}
@@ -165,7 +165,7 @@
                 {{-- บทความ --}}
                 <div style="padding:12px 16px; flex:1;">
                     @if($draft->error)
-                        <div style="font-size:12px; color:{{ $draft->status === 'failed' ? '#dc2626' : '#d97706' }}; margin-bottom:8px;">⚠️ {{ $draft->error }}</div>
+                        <div style="font-size:12px; color:{{ $draft->status === 'failed' ? 'var(--tr-danger)' : 'var(--tr-warning)' }}; margin-bottom:8px;"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> {{ $draft->error }}</div>
                     @endif
 
                     <div x-show="!editing" style="white-space:pre-wrap; font-size:13.5px; line-height:1.65; max-height:320px; overflow:auto;"
@@ -220,7 +220,7 @@
                             </button>
                             @foreach(['text' => ['fa-file-lines', 'เขียนใหม่'], 'image' => ['fa-image', 'ภาพใหม่'], 'both' => ['fa-arrows-rotate', 'ใหม่ทั้งคู่']] as $mode => [$icon, $label])
                                 <form method="POST" action="{{ route('admin.personal-posts.regenerate', $draft) }}"
-                                      @submit="if (!confirm(@js("สร้าง{$label}ให้ช่องที่ {$slot}? ของเดิมจะถูกแทนที่"))) $event.preventDefault()">
+                                      data-confirm="สร้าง{{ $label }}ให้ช่องที่ {{ $slot }}? ของเดิมจะถูกแทนที่" data-once>
                                     @csrf
                                     <input type="hidden" name="mode" value="{{ $mode }}">
                                     <button type="submit" class="tp-btn tp-btn-sm" @disabled($draft->status === 'generating')><i class="fas {{ $icon }}"></i> {{ $label }}</button>
@@ -245,9 +245,9 @@
     {{-- ===== วิธีใช้ ===== --}}
     <div class="tp-card" style="padding:16px; font-size:12.5px; color:var(--ink2); line-height:1.7;">
         <div style="font-weight:700; color:var(--ink); margin-bottom:4px;">วิธีโพสต์</div>
-        <div>💻 <b>คอม:</b> กด "เปิดพร้อมโพสต์" → ระบบคัดลอกบทความ ดาวน์โหลดภาพ และเปิดหน้าโปรไฟล์ → กดช่องโพสต์ วาง (Ctrl+V) แนบภาพ แล้วกดโพสต์</div>
-        <div>📱 <b>มือถือ:</b> กด "แชร์เข้าแอป" → เลือกแอป Facebook → ภาพแนบให้แล้ว แตะค้างในช่องข้อความแล้ววาง → กดโพสต์</div>
-        <div>✅ โพสต์เสร็จกด "โพสต์แล้ว" เพื่อจำว่าช่องไหนลงไปแล้ว · ภาพสร้างด้วย AI ควรเปิด "ป้าย AI" ตอนโพสต์</div>
+        <div><i class="fas fa-desktop" aria-hidden="true"></i> <b>คอม:</b> กด "เปิดพร้อมโพสต์" → ระบบคัดลอกบทความ ดาวน์โหลดภาพ และเปิดหน้าโปรไฟล์ → กดช่องโพสต์ วาง (Ctrl+V) แนบภาพ แล้วกดโพสต์</div>
+        <div><i class="fas fa-mobile-screen" aria-hidden="true"></i> <b>มือถือ:</b> กด "แชร์เข้าแอป" → เลือกแอป Facebook → ภาพแนบให้แล้ว แตะค้างในช่องข้อความแล้ววาง → กดโพสต์</div>
+        <div><i class="fas fa-circle-check" aria-hidden="true"></i> โพสต์เสร็จกด "โพสต์แล้ว" เพื่อจำว่าช่องไหนลงไปแล้ว · ภาพสร้างด้วย AI ควรเปิด "ป้าย AI" ตอนโพสต์</div>
     </div>
 
     {{-- ===== ตั้งค่า ===== --}}

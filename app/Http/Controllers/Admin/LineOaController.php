@@ -96,11 +96,11 @@ class LineOaController extends Controller
         $query = \App\Models\LineLoginLog::with('user')
             ->orderBy('created_at', 'desc');
 
-        if ($request->has('action')) {
+        if ($request->filled('action')) {
             $query->where('action', $request->action);
         }
 
-        if ($request->has('search')) {
+        if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
                 $q->where('line_user_id', 'like', '%'.$request->search.'%')
                     ->orWhereHas('user', function ($q) use ($request) {
@@ -110,7 +110,7 @@ class LineOaController extends Controller
             });
         }
 
-        $logs = $query->paginate(50);
+        $logs = $query->paginate(50)->withQueryString();
 
         return view('admin.line-oa.logs', compact('logs'));
     }
