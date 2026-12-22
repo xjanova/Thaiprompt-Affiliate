@@ -181,6 +181,37 @@ class CryptoManagementController extends Controller
     }
 
     /**
+     * ปิดคำขอที่ค้างตรวจการส่ง หลังแอดมินตรวจบนบล็อกเชนแล้ว
+     */
+    public function resolveSendReview(Request $request, $id)
+    {
+        $data = $request->validate([
+            'outcome' => 'required|in:sent,not_sent',
+            'note' => 'required|string|min:10|max:500',
+            'checked' => 'accepted',
+            'tx_hash' => ['nullable', 'string', 'regex:/^\s*(0x)?[0-9a-fA-F]{64}\s*$/'],
+        ], [
+            'note.required' => 'กรุณาเขียนสิ่งที่ตรวจพบบนบล็อกเชน',
+            'note.min' => 'กรุณาเขียนสิ่งที่ตรวจพบอย่างน้อย :min ตัวอักษร',
+            'checked.accepted' => 'กรุณาติ๊กยืนยันว่าตรวจบนบล็อกเชนแล้ว',
+            'tx_hash.regex' => 'รูปแบบ tx hash ไม่ถูกต้อง (ตัวเลขและ a-f 64 ตัว)',
+        ]);
+
+        $withdrawal = CryptoWithdrawalRequest::findOrFail($id);
+        $sent = $data['outcome'] === 'sent';
+
+        try {
+            $this->withdrawalService->resolveSendReview($withdrawal, $sent, $request->user(), $data['note'], $data['tx_hash'] ?? null);
+        } catch (\Exception $e) {
+            return back()->withInput()->with('error', AdminErrorText::from($e));
+        }
+
+        return back()->with('success', $sent
+            ? 'ปิดคำขอ #'.$withdrawal->id.' แล้ว: ส่งสำเร็จ ไม่มีการคืนยอด'
+            : 'ปิดคำขอ #'.$withdrawal->id.' แล้ว: คืนยอดเข้ากระเป๋าผู้ใช้เรียบร้อย');
+    }
+
+    /**
      * Transaction Monitor
      */
     public function transactions(Request $request)

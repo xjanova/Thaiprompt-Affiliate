@@ -4,6 +4,7 @@ namespace App\Services\Crypto;
 
 use App\Models\CryptoAddress;
 use App\Models\CryptoWithdrawalRequest;
+use App\Models\User;
 use App\Support\SafeLog;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -411,6 +412,68 @@ class WithdrawalProcessingService
         foreach ($stuck as $withdrawal) {
             $this->markForSendReview($withdrawal, 'Send started but no result was recorded');
         }
+    }
+
+    /**
+     * แอดมินปิดคำขอที่ค้างตรวจ หลังตรวจบนบล็อกเชนด้วยตัวเองแล้ว
+     *
+     * @param  bool  $sent  true = ธุรกรรมสำเร็จบนเชน (ตัดยอดที่กันไว้ ไม่คืน) · false = เหรียญไม่ได้ออก (คืนยอดที่กันไว้)
+     * @param  string  $note  หลักฐานที่ตรวจพบ เก็บไว้กับคำขอพร้อมชื่อผู้ปิดและเวลา
+     * @param  string|null  $txHash  ต้องใส่เมื่อ $sent และระบบยังไม่มี tx hash (ค่าที่ระบบเก็บไว้แล้วจะไม่ถูกแทน)
+     *
+     * @throws \RuntimeException ปิดไม่ได้ (ข้อความไทย แสดงให้แอดมินได้)
+     */
+    public function resolveSendReview(CryptoWithdrawalRequest $withdrawal, bool $sent, User $admin, string $note, ?string $txHash = null): void
+    {
+        DB::transaction(function () use ($withdrawal, $sent, $admin, $note, $txHash) {
+            $row = $this->lockRequest($withdrawal);
+            $this->assertStatus($row, [CryptoWithdrawalRequest::STATUS_SEND_REVIEW], 'ปิดรายการไม่ได้ เพราะสถานะคำขอเปลี่ยนไปแล้ว');
+
+            // แยกหน้าที่เหมือนถอนเงินบาท: ห้ามตัดสินเงินของตัวเอง
+            if ((int) $row->user_id === (int) $admin->id) {
+                throw new \RuntimeException('ห้ามปิดคำขอถอนของตัวเอง');
+            }
+
+            if ($sent) {
+                $hash = $row->tx_hash ?: strtolower(trim((string) $txHash));
+                if ($hash === '') {
+                    throw new \RuntimeException('ต้องใส่ tx hash ของธุรกรรมที่ส่งสำเร็จ');
+                }
+                // เทียบทั้งแบบมีและไม่มี 0x เพราะเป็นธุรกรรมเดียวกัน
+                $bare = preg_replace('/^0x/i', '', $hash);
+                if (CryptoWithdrawalRequest::withTrashed()->whereIn('tx_hash', [$bare, '0x'.$bare])->whereKeyNot($row->id)->exists()) {
+                    throw new \RuntimeException('tx hash นี้เป็นของคำขออื่นแล้ว กรุณาตรวจอีกครั้ง');
+                }
+
+                $values = [
+                    'status' => 'completed',
+                    'tx_hash' => $hash,
+                    'locked_amount' => '0',
+                    'processed_at' => $row->processed_at ?? now(),
+                    'completed_at' => now(),
+                ];
+            } else {
+                $this->unlockWithdrawalBalance($row);
+                $values = ['status' => 'failed', 'failed_at' => now()];
+            }
+
+            $this->save($withdrawal, $row, $values + [
+                'metadata' => array_merge($row->metadata ?? [], ['send_review' => [
+                    'result' => $sent ? 'sent' : 'not_sent',
+                    'note' => $note,
+                    'admin_id' => $admin->id,
+                    'admin_name' => $admin->name,
+                    'at' => now()->toDateTimeString(),
+                ]]),
+            ]);
+        });
+
+        Log::warning('Crypto withdrawal send review closed', [
+            'withdrawal_id' => $withdrawal->id,
+            'result' => $sent ? 'sent' : 'not_sent',
+            'tx_hash' => $withdrawal->tx_hash,
+            'admin_id' => $admin->id,
+        ]);
     }
 
     /**

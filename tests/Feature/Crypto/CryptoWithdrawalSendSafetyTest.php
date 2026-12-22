@@ -417,6 +417,111 @@ class CryptoWithdrawalSendSafetyTest extends TestCase
         $this->actingAs($unknown->user)->get(route('user.crypto-wallet.withdrawals'))->assertOk()->assertSee('กำลังตรวจสอบการส่ง');
     }
 
+    /** คำขอที่ค้างตรวจการส่ง (มีหรือไม่มี tx hash) */
+    private function underReview(?string $hash = null): CryptoWithdrawalRequest
+    {
+        $w = $this->approved();
+        $w->forceFill(['status' => 'send_review', 'tx_hash' => $hash, 'send_started_at' => now()])->save();
+
+        return $w;
+    }
+
+    private function resolve(CryptoWithdrawalRequest $w, string $outcome, array $extra = []): \Illuminate\Testing\TestResponse
+    {
+        return $this->post(route('admin.crypto.withdrawals.resolve', $w->id), $extra + [
+            'withdrawal_id' => $w->id, 'outcome' => $outcome, 'checked' => '1', 'note' => 'ตรวจบนบล็อกเชนแล้วตรงกับคำขอ',
+        ]);
+    }
+
+    public function test_admin_closes_a_review_as_sent_without_refunding(): void
+    {
+        $this->actingAs($admin = $this->admin());
+        $hash = '0x'.str_repeat('Ab', 32);
+
+        $w = $this->underReview();
+        $this->resolve($w, 'sent')->assertSessionHas('error', 'ต้องใส่ tx hash ของธุรกรรมที่ส่งสำเร็จ');
+        $this->resolve($w, 'sent', ['tx_hash' => '0x123'])->assertSessionHasErrors('tx_hash');
+        $this->assertSame('send_review', $w->fresh()->status);
+        $this->assertMoney($w, '4.5', '5.5');
+
+        $this->resolve($w, 'sent', ['tx_hash' => $hash])->assertSessionHas('success');
+        $row = $w->fresh();
+        $this->assertSame('completed', $row->status);
+        $this->assertSame(strtolower($hash), $row->tx_hash);
+        $this->assertNotNull($row->completed_at);
+        $this->assertSame($admin->id, $row->metadata['send_review']['admin_id']);
+        $this->assertSame('sent', $row->metadata['send_review']['result']);
+        $this->assertMoney($w, '4.5', '0');
+
+        // ปิดแล้วเปลี่ยนใจคืนยอดไม่ได้
+        $this->resolve($w, 'not_sent')->assertSessionHas('error');
+        $this->assertSame('completed', $w->fresh()->status);
+        $this->assertMoney($w, '4.5', '0');
+
+        // tx hash เดียวใช้ปิดสองคำขอไม่ได้ แม้พิมพ์แบบไม่มี 0x
+        $other = $this->underReview();
+        $this->resolve($other, 'sent', ['tx_hash' => substr($hash, 2)])->assertSessionHas('error', fn ($m) => str_contains($m, 'คำขออื่น'));
+        $this->assertSame('send_review', $other->fresh()->status);
+
+        // hash ที่ระบบเก็บไว้เองไม่ถูกแทนด้วยค่าที่ส่งมา
+        $known = $this->underReview(self::HASH);
+        $this->resolve($known, 'sent', ['tx_hash' => '0x'.str_repeat('c', 64)])->assertSessionHas('success');
+        $this->assertSame(self::HASH, $known->fresh()->tx_hash);
+        $this->assertSame(0, $this->chain->sends);
+    }
+
+    public function test_admin_closes_a_review_as_not_sent_and_refunds_once(): void
+    {
+        $this->actingAs($this->admin());
+        $w = $this->underReview();
+
+        $this->resolve($w, 'not_sent')->assertSessionHas('success');
+        $this->assertSame('failed', $w->fresh()->status);
+        $this->assertNotNull($w->fresh()->failed_at);
+        $this->assertMoney($w, '10', '0');
+
+        foreach (['not_sent', 'sent'] as $outcome) {
+            $this->resolve($w, $outcome, ['tx_hash' => '0x'.str_repeat('d', 64)])->assertSessionHas('error');
+        }
+        $this->assertSame('failed', $w->fresh()->status);
+        $this->assertMoney($w, '10', '0');
+    }
+
+    public function test_a_review_cannot_be_closed_without_evidence_by_its_owner_or_by_a_normal_user(): void
+    {
+        $admin = $this->admin();
+        $w = $this->underReview();
+
+        $this->actingAs($admin);
+        $this->resolve($w, 'not_sent', ['checked' => '0'])->assertSessionHasErrors('checked');
+        $this->resolve($w, 'not_sent', ['note' => 'สั้น'])->assertSessionHasErrors('note');
+        $this->resolve($w, 'other')->assertSessionHasErrors('outcome');
+
+        // แอดมินปิดคำขอของตัวเองไม่ได้ และหน้าจอไม่ให้ปุ่ม
+        $own = $this->underReview();
+        $own->forceFill(['user_id' => $admin->id])->save();
+        $this->resolve($own, 'not_sent')->assertSessionHas('error', 'ห้ามปิดคำขอถอนของตัวเอง');
+        $this->get(route('admin.crypto.withdrawals', ['status' => 'send_review']))->assertOk()
+            ->assertSee(route('admin.crypto.withdrawals.resolve', $w->id))
+            ->assertDontSee(route('admin.crypto.withdrawals.resolve', $own->id))
+            ->assertSee('ต้องให้แอดมินคนอื่นตรวจ');
+
+        // คำขอที่ไม่ได้ค้างตรวจ ปิดด้วยปุ่มนี้ไม่ได้
+        $approved = $this->approved();
+        $this->resolve($approved, 'not_sent')->assertSessionHas('error');
+        $this->assertSame('approved', $approved->fresh()->status);
+
+        $this->actingAs($w->user);
+        $response = $this->resolve($w, 'not_sent');
+        $this->assertContains($response->status(), [302, 403]);
+        $response->assertSessionMissing('success');
+
+        foreach ([$w, $own, $approved] as $row) {
+            $this->assertMoney($row, '4.5', '5.5');
+        }
+        $this->assertSame('send_review', $w->fresh()->status);
+    }
+
     public static function nodeAnswers(): array
     {
         $timeout = fn () => throw new ConnectException('cURL error 28: timed out', new Request('POST', 'http://fake'));

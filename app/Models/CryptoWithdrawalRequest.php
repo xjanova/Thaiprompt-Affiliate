@@ -328,6 +328,14 @@ class CryptoWithdrawalRequest extends Model
     }
 
     /**
+     * ที่อยู่ที่ถูกหักยอดไว้ให้คำขอนี้ (รวมที่ผู้ใช้ลบไปแล้ว)
+     */
+    public function lockedAddress()
+    {
+        return $this->belongsTo(CryptoAddress::class, 'locked_address_id')->withTrashed();
+    }
+
+    /**
      * Admin who approved
      */
     public function approver()
