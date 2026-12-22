@@ -89,7 +89,11 @@ class CoinExchangeRequest extends Model
                 'แลก '.number_format((float) $locked->coins_amount, 2).' เหรียญวิดีโอเป็นเงิน',
                 'CoinExchangeRequest',
                 (int) $locked->id,
-                ['coins' => (float) $locked->coins_amount],
+                [
+                    'coins' => (float) $locked->coins_amount,
+                    'approved_by' => (int) $adminId, // ใครกดจ่าย
+                    'first_approved_by' => $locked->approved_by ? (int) $locked->approved_by : null, // คนที่อนุมัติไว้ก่อน (คำขอค้างจากบั๊กเดิม)
+                ],
                 'bonus',
                 true // เหรียญถูกหักไปแล้วตั้งแต่ส่งคำขอ — กระเป๋าถูกล็อกอยู่ก็ต้องได้เงิน
             );
@@ -114,7 +118,18 @@ class CoinExchangeRequest extends Model
     public function canBeApproved(): bool
     {
         return $this->status === 'pending'
-            || ($this->status === 'approved' && ! $this->wallet_transaction_id);
+            || ($this->status === 'approved' && ! $this->wallet_transaction_id && ! $this->hasPaidTransaction());
+    }
+
+    /**
+     * มีรายการเงินเข้ากระเป๋าของคำขอนี้แล้วหรือยัง — ด่านกันจ่ายซ้ำชั้นที่สอง
+     * เผื่อเงินเข้าแล้วแต่คำขอไม่ได้ผูกเลขรายการไว้
+     */
+    public function hasPaidTransaction(): bool
+    {
+        return WalletTransaction::whereIn('reference_type', ['CoinExchangeRequest', static::class])
+            ->where('reference_id', $this->id)
+            ->exists();
     }
 
     /**

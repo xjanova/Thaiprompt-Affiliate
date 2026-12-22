@@ -59,7 +59,7 @@ class VideoRewardAdminController extends Controller
 
             return view('admin.video-rewards.exchange-requests', [
                 'status' => $status,
-                'requests' => CoinExchangeRequest::with('user')->where('status', $status)->latest()->paginate(20)->withQueryString(),
+                'requests' => CoinExchangeRequest::with(['user', 'approver'])->where('status', $status)->latest()->paginate(20)->withQueryString(),
                 'counts' => CoinExchangeRequest::selectRaw('status, count(*) as c')->groupBy('status')->pluck('c', 'status'),
                 'pendingSum' => (float) CoinExchangeRequest::where('status', 'pending')->sum('money_amount'),
             ]);

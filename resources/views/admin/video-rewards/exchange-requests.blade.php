@@ -80,6 +80,7 @@
                             <div><dt>อัตราแลก</dt><dd class="tr-num">{{ $num($item->exchange_rate) }}</dd></div>
                             <div><dt>ส่งคำขอ</dt><dd>{{ $item->created_at?->format('d/m/Y H:i') }}</dd></div>
                             @if($item->approved_at)<div><dt>ดำเนินการเมื่อ</dt><dd>{{ $item->approved_at->format('d/m/Y H:i') }}</dd></div>@endif
+                            @if($item->approver)<div><dt>ดำเนินการโดย</dt><dd>{{ $item->approver->name }}</dd></div>@endif
                             @if($item->admin_note)<div><dt>หมายเหตุ</dt><dd>{{ $item->admin_note }}</dd></div>@endif
                         </dl>
 

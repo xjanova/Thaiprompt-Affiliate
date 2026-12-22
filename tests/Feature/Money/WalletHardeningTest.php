@@ -254,6 +254,65 @@ class WalletHardeningTest extends MoneyTestCase
         $this->assertEquals(100.0, $this->walletBalance($user));
     }
 
+    public function test_two_admins_approving_the_same_exchange_pay_once_and_record_who(): void
+    {
+        $user = $this->makeUser();
+        [$first, $second] = [$this->admin(), $this->admin()];
+        $request = $this->exchangeRequest($user);
+
+        // ทั้งสองคนเปิดหน้าไว้ตอนยังรอตรวจ (สำเนาในหน่วยความจำยังเป็น pending ทั้งคู่)
+        $a = CoinExchangeRequest::findOrFail($request->id);
+        $b = CoinExchangeRequest::findOrFail($request->id);
+        $a->approve($first->id);
+        try {
+            $b->approve($second->id);
+            $this->fail('คนที่สองต้องจ่ายไม่ได้');
+        } catch (\DomainException $e) {
+            $this->assertSame('คำขอนี้ถูกดำเนินการไปแล้ว', $e->getMessage());
+        }
+
+        $this->assertEquals(50.0, $this->walletBalance($user));
+        $tx = WalletTransaction::where('reference_type', 'CoinExchangeRequest')->where('reference_id', $request->id)->sole();
+        $this->assertSame((int) $first->id, (int) $tx->metadata['approved_by']);
+        $this->assertSame((int) $first->id, (int) $request->fresh()->approved_by);
+        $this->assertNotNull($request->fresh()->approved_at);
+    }
+
+    public function test_paid_exchange_without_a_linked_transaction_cannot_be_paid_or_refunded_again(): void
+    {
+        $user = $this->makeUser();
+        VideoCoin::create(['user_id' => $user->id, 'balance' => 0, 'lifetime_earned' => 500, 'lifetime_spent' => 500, 'lifetime_exchanged' => 500]);
+        $admin = $this->admin();
+        $request = $this->exchangeRequest($user);
+        $request->approve($admin->id);
+        // จำลองคำขอที่เงินเข้าแล้วแต่สถานะ/เลขรายการไม่ถูกบันทึก
+        $request->forceFill(['status' => 'approved', 'wallet_transaction_id' => null])->save();
+
+        $this->actingAs($admin)->get(route('admin.video-rewards.exchange.requests', ['status' => 'approved']))
+            ->assertOk()->assertDontSee(route('admin.video-rewards.exchange.approve', $request->id));
+        $this->actingAs($admin)->postJson(route('admin.video-rewards.exchange.approve', $request->id))->assertStatus(400);
+        $this->actingAs($admin)->postJson(route('admin.video-rewards.exchange.reject', $request->id))->assertStatus(400);
+
+        $this->assertEquals(50.0, $this->walletBalance($user));
+        $this->assertEquals(0.0, (float) VideoCoin::where('user_id', $user->id)->value('balance'));
+    }
+
+    public function test_repaying_a_stuck_exchange_keeps_both_admins_on_record(): void
+    {
+        $user = $this->makeUser();
+        [$first, $second] = [$this->admin(), $this->admin()];
+        $stuck = $this->exchangeRequest($user, 'approved');
+        $stuck->forceFill(['approved_by' => $first->id])->save();
+
+        $this->actingAs($second)->postJson(route('admin.video-rewards.exchange.approve', $stuck->id))->assertOk();
+        $this->actingAs($first)->postJson(route('admin.video-rewards.exchange.approve', $stuck->id))->assertStatus(400);
+
+        $tx = WalletTransaction::where('reference_type', 'CoinExchangeRequest')->where('reference_id', $stuck->id)->sole();
+        $this->assertSame((int) $second->id, (int) $tx->metadata['approved_by']);
+        $this->assertSame((int) $first->id, (int) $tx->metadata['first_approved_by']);
+        $this->assertEquals(50.0, $this->walletBalance($user));
+    }
+
     public function test_rejecting_a_coin_exchange_returns_the_coins_once(): void
     {
         $user = $this->makeUser();
