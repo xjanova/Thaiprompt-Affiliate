@@ -182,7 +182,7 @@
 <div class="tp-sub-head">{{ $slabel }}</div>
 @else
 {{-- ลิงก์ย่อย + ปุ่มปักหมุด (ปุ่มเป็น sibling ของ <a> เพราะห้าม button ซ้อนใน a) --}}
-<div class="tp-mrow"><a href="{{ $surl }}" class="tp-sub-link{{ $sActive ? ' is-active' : '' }}"@if($sActive) data-tpactive @endif @if(! empty($sub['external'])) target="_blank" rel="noopener" @endif><span class="tp-sub-dot"></span><span class="tp-sub-label" data-name>{{ $slabel }}</span>@if(! empty($sub['external']))<i class="fas fa-arrow-up-right-from-square tp-sub-ext" title="เปิดเว็บจันทรา"></i>@endif @if(! empty($sub['badge']))<span class="tp-pill tp-pill-soft tp-sub-badge">{{ $sub['badge'] }}</span>@endif</a><button type="button" title="ปักหมุด" class="tp-pin-btn" data-pin><i class="fas fa-thumbtack"></i></button></div>
+<div class="tp-mrow"><a href="{{ $surl }}" class="tp-sub-link{{ $sActive ? ' is-active' : '' }}"@if($sActive) data-tpactive @endif @if(! empty($sub['external'])) target="_blank" rel="noopener" @endif>@if($type === 'admin' && str_contains($sub['icon'] ?? '', 'fa-'))<i class="{{ $sub['icon'] }} fa-fw tp-sub-ico" aria-hidden="true"></i>@else<span class="tp-sub-dot"></span>@endif<span class="tp-sub-label" data-name>{{ $slabel }}</span>@if(! empty($sub['external']))<i class="fas fa-arrow-up-right-from-square tp-sub-ext" title="เปิดเว็บจันทรา"></i>@endif @if(! empty($sub['badge']))<span class="tp-pill tp-pill-soft tp-sub-badge">{{ $sub['badge'] }}</span>@endif</a><button type="button" title="ปักหมุด" class="tp-pin-btn" data-pin><i class="fas fa-thumbtack"></i></button></div>
 @endif
 @endforeach
 </div>

@@ -164,6 +164,10 @@ html.dark .tr-side { --bg: #0A1529; --tr-side-bg: #0A1529; }
 .tr-side .tp-subwrap { margin: 2px 0 6px 23px; padding-left: 12px; animation: none; }
 .tr-side .tp-subwrap::before { width: 1px; top: 2px; bottom: 2px; background: #FFFFFF2E; box-shadow: none; animation: none; }
 .tr-side .tp-sub-link { min-height: 38px; padding: 7px 28px 7px 10px; border-radius: 8px; animation: none; color: #CBD5E5; }
+/* ไอคอนเมนูย่อย — ขนาดเดียวกันทุกแถว สีตามสถานะของแถว */
+.tr-side .tp-sub-ico { flex: none; width: 18px; font-size: 13px; text-align: center; color: #9FB0CB; }
+.tr-side .tp-sub-link:hover .tp-sub-ico { color: #E8BE5E; }
+.tr-side .tp-sub-link.is-active .tp-sub-ico { color: #10223F; }
 .tr-side .tp-sub-link:hover { background: #FFFFFF12; color: #FFFFFF; }
 .tr-side .tp-sub-link.is-active:hover { background: #F0C96A; color: #10223F; }
 .tr-side .tp-sub-label { font-size: 13px; }
