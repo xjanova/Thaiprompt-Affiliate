@@ -25,7 +25,7 @@ from .liveness import TURN_LABELS, FrameMeasure, evaluate, match_score, same_per
 from .mrz import find_mrz
 from .ocr import OcrEngine
 from .tess import Tesseract, prep
-from .thai_id import Box, complete, extract_fields, merge_results
+from .thai_id import Box, complete, extract_fields, merge_results, with_name_row
 
 log = logging.getLogger('ekyc')
 BKK = timezone(timedelta(hours=7))   # ประเทศไทยไม่มี DST
@@ -135,7 +135,30 @@ class Engine:
     # ------------------------------------------------------------------ อ่านข้อความ
     # โซนเลขประจำตัวประชาชนบนบัตรประชาชนด้านหน้า (x0, x1, y0, y1) — อ่านซ้ำแบบตัวเลขล้วนเมื่อ checksum ไม่ผ่าน
     ID_ZONE = (0.36, 1.00, 0.06, 0.27)
+    # แถบชื่อ-สกุลภาษาไทย (ไม่รวมป้าย "ชื่อตัวและชื่อสกุล" ทางซ้าย) — ตำแหน่งจากแม่แบบบัตรจริงชุดเดียวกับ KEY_ZONES
+    NAME_ZONE = (0.275, 0.94, 0.183, 0.308)
     MRZ_WHITELIST = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<'
+
+    def _read_name_row(self, cardimg: np.ndarray, res: dict) -> tuple[dict | None, list[tuple[str, float]]]:
+        """
+        อ่านซ้ำเฉพาะแถบชื่อไทยแบบบรรทัดเดียว ภาษาไทยล้วน (อ่านทั้งใบแล้วป้าย+คำนำหน้า+ชื่อติดกันเป็นก้อนเดียว
+        และมีอักษรอังกฤษจากลายพื้นหลังปน — prod 2026-11 ชื่อไทยว่างทุกใบที่ตรวจ)
+        ลองสองขนาดตัวอักษร หยุดที่อันแรกที่แยกชื่อได้ · คืน (ผลที่เติมชื่อแล้วหรือ None, ข้อความดิบทุกครั้งที่อ่าน)
+        """
+        H, W = cardimg.shape[:2]
+        x0, x1, y0, y1 = self.NAME_ZONE
+        zone = cardimg[int(y0 * H):int(y1 * H), int(x0 * W):int(x1 * W)]
+        rows: list[tuple[str, float]] = []
+        for target_h in (90, 140):
+            g, _ = prep(zone, target_h=target_h)
+            text, conf = self.tess.line_text(g, 'tha', psm=7)
+            if not text:
+                continue
+            rows.append((text, conf))
+            named = with_name_row(res, text, conf)
+            if named:
+                return named, rows
+        return None, rows
 
     def _read_thai(self, cardimg: np.ndarray, layout: str, card_like: bool) -> tuple[dict, dict]:
         """
@@ -162,6 +185,13 @@ class Engine:
                     extra = Box(text, conf, x0 * W, y0 * H, x1 * W, y1 * H)
                     results.append(extract_fields(tboxes + [extra], W, H, today, layout))
         merged = merge_results(results, today) if results else _empty_result()
+        name_rows: list[tuple[str, float]] = []
+        if results and layout == 'thai_id' and card_like and not merged['fields']['name_th']:
+            named, name_rows = self._read_name_row(cardimg, merged)
+            if named:
+                merged = named
+                results.append(named)
+                stats['name_row'] = True
         if complete(merged):
             return merged, stats
 
@@ -175,7 +205,14 @@ class Engine:
             stats['ocr_second_pass'] = True
         stats['engines'].append('easyocr')
         stats['ocr_boxes'] += len(eboxes)
-        return merge_results(results + [eres], today), stats
+        merged = merge_results(results + [eres], today)
+        if not merged['fields']['name_th']:
+            # คำนำหน้าอังกฤษเพิ่งอ่านได้จาก EasyOCR → ลองแยกแถบชื่อที่อ่านไว้แล้วอีกครั้ง (ไม่อ่านภาพซ้ำ)
+            named = next((n for n in (with_name_row(merged, t, c) for t, c in name_rows) if n), None)
+            if named:
+                merged = named
+                stats['name_row'] = True
+        return merged, stats
 
     def _mrz_lines(self, im: np.ndarray) -> list[str]:
         g, _ = prep(im, target_h=max(300, min(1400, im.shape[0] * 2)))
@@ -321,7 +358,7 @@ class Engine:
                 'quad_found': view.quad_found, 'precropped': view.precropped, 'rotation': view.rotation,
                 'laplacian_var': round(lapvar, 1), 'glare_ratio': round(glare_ratio, 4), **real_dbg,
                 'ocr_boxes': stats['ocr_boxes'], 'ocr_second_pass': stats['ocr_second_pass'],
-                'ocr_engines': stats['engines'],
+                'ocr_engines': stats['engines'], 'name_row': bool(stats.get('name_row')),
             },
             'timing': timing,
         }

@@ -41,6 +41,14 @@ TH_TITLES = [
 # regex ของคำนำหน้า: ยอมให้มีช่องว่างแทรกระหว่างตัวอักษร (OCR ชอบเว้นวรรคหลังจุด)
 _TITLE_RE = {raw: r'\s?'.join(re.escape(ch) for ch in raw) for raw, _ in TH_TITLES}
 EN_TITLES = {'mr': 'Mr.', 'mrs': 'Mrs.', 'miss': 'Miss', 'ms': 'Ms.', 'master': 'Master'}
+# คำนำหน้าไทยที่เป็นไปได้เมื่อรู้คำนำหน้าอังกฤษบนบัตรใบเดียวกัน — ใช้ยืนยันคำนำหน้าไทยที่ OCR อ่านเพี้ยน 1 ตัว
+EN_TO_TH_TITLES = {
+    'Mr.': ('นาย',), 'Mrs.': ('นาง',), 'Ms.': ('นางสาว', 'นาง'),
+    'Miss': ('นางสาว', 'เด็กหญิง', 'ด.ญ.'), 'Master': ('เด็กชาย', 'ด.ช.'),
+}
+# ชื่อที่ได้จาก "การเดาคำนำหน้า" หรือ "การอ่านซ้ำเฉพาะแถบชื่อ" ต้องมั่นใจอย่างน้อยเท่านี้
+# ต่ำกว่านี้ = เว้นว่างไว้ให้ผู้ใช้กรอกเองแล้วแอดมินตรวจ (ห้ามปล่อยชื่อเพี้ยนไปอนุมัติอัตโนมัติ)
+NAME_TH_MIN_CONF = 0.60
 
 LIFELONG_TH = ('ตลอดชีพ', 'ตลอดชีวิต')
 LIFELONG_EN = ('lifelong', 'life long')
@@ -166,19 +174,22 @@ _RE_TH_NAME_LABEL = re.compile(r'^\s*ช[ัิ-ฺ็-๎]*อ\s*ต[ัิ-ฺ
                                r'.{0,14}?ส\s*ก\s*[ุู]?\s*ล')
 
 
-def parse_thai_name(text: str) -> dict | None:
-    """'ชื่อตัวและชื่อสกุล นาย สมชาย ใจดี' → {title:'นาย', first:'สมชาย', last:'ใจดี'}"""
+def _strip_name_label(text: str) -> str:
+    """ตัดป้าย "ชื่อตัวและชื่อสกุล" ออก (รวมแบบที่ OCR อ่านติดกับคำนำหน้า/ตกวรรณยุกต์ เช่น "ชือตัวและชือสกุลนาย ...")"""
     t = normalize_text(text)
-    # ป้าย "ชื่อตัวและชื่อสกุล" ที่ OCR อ่านติดกับคำนำหน้า/ตกวรรณยุกต์ เช่น "ชือตัวและชือสกุลนาย ..."
     m = _RE_TH_NAME_LABEL.match(t)
     if m:
-        t = t[m.end():].strip()
-    else:
-        for lab in _TH_LABELS:
-            idx = t.find(lab)
-            if idx >= 0:
-                t = (t[:idx] + ' ' + t[idx + len(lab):]).strip()
-                break
+        return t[m.end():].strip()
+    for lab in _TH_LABELS:
+        idx = t.find(lab)
+        if idx >= 0:
+            return (t[:idx] + ' ' + t[idx + len(lab):]).strip()
+    return t
+
+
+def parse_thai_name(text: str) -> dict | None:
+    """'ชื่อตัวและชื่อสกุล นาย สมชาย ใจดี' → {title:'นาย', first:'สมชาย', last:'ใจดี'}"""
+    t = _strip_name_label(text)
     # เก็บเฉพาะอักษรไทย จุด และช่องว่าง
     t = re.sub(r'[^฀-๿.\s]', ' ', t)
     t = re.sub(r'\s+', ' ', t).strip()
@@ -195,6 +206,42 @@ def parse_thai_name(text: str) -> dict | None:
             parts = [p for p in rest.split(' ') if p and p != '.']
             if parts:
                 return {'title': norm, 'first': parts[0], 'last': ' '.join(parts[1:]) or None}
+    return None
+
+
+def _off_by_one(a: str, b: str) -> bool:
+    """ต่างกันไม่เกิน 1 ตัวอักษร (เปลี่ยน / เกิน / ขาด)"""
+    if a == b:
+        return True
+    if abs(len(a) - len(b)) > 1:
+        return False
+    if len(a) == len(b):
+        return sum(x != y for x, y in zip(a, b)) == 1
+    short, long_ = sorted((a, b), key=len)
+    return any(long_[:i] + long_[i + 1:] == short for i in range(len(long_)))
+
+
+def parse_thai_name_fuzzy(text: str, en_title: str | None) -> dict | None:
+    """
+    คำนำหน้าไทยอ่านเพี้ยน 1 ตัว ('นาบ สมชาย ใจดี') — รับเฉพาะเมื่อครบทุกข้อ:
+    - คำนำหน้าอังกฤษบนบัตรใบเดียวกันยืนยัน (Mr. = นาย, Mrs. = นาง, Miss = นางสาว ...)
+    - คำนำหน้าแยกเป็นคำของตัวเอง (ติดกับชื่อ = ไม่รู้ว่าตัดตรงไหน ไม่เดา)
+    - มีทั้งชื่อและนามสกุล เป็นอักษรไทยล้วน (มีอักษรอังกฤษ/ตัวเลขปน = อ่านลายพื้นหลังติดมา)
+    """
+    allowed = EN_TO_TH_TITLES.get(en_title or '')
+    if not allowed:
+        return None
+    toks = _strip_name_label(text).split(' ')
+    for i, tok in enumerate(toks[:2]):          # คำแรกอาจเป็นเศษของป้ายที่ตัดไม่หมด
+        rest = toks[i + 1:]
+        if len(rest) < 2 or not all(re.fullmatch(r'[ก-ฮเ-ไ][ก-ฺเ-๎]+', x) for x in rest):
+            continue
+        bare = tok.replace('.', '')
+        for raw, norm in TH_TITLES:
+            want = raw.replace('.', '')
+            # ตัวย่อ 2 ตัวอักษร (ด.ช. / น.ส.) เพี้ยน 1 ตัว = เหลือหลักฐานครึ่งเดียว ไม่เดา
+            if norm in allowed and len(want) >= 3 and _off_by_one(bare, want):
+                return {'title': norm, 'first': rest[0], 'last': ' '.join(rest[1:])}
     return None
 
 
@@ -360,6 +407,40 @@ def _pick_date(hits: list[_DateHit]) -> tuple[date | None, float, bool, bool]:
     return best.d, best.conf, False, False
 
 
+def _name_value(parts: dict | None, conf: float) -> tuple[str | None, float]:
+    """ส่วนของชื่อไทย + ความมั่นใจ OCR → (ชื่อเต็ม, ความมั่นใจของช่อง)"""
+    if not parts:
+        return None, 0.0
+    name = ' '.join(x for x in (parts['title'], parts['first'], parts['last']) if x)
+    structure = 1.0 if (parts['first'] and parts['last']) else 0.5
+    return name, 0.6 * conf + 0.4 * structure
+
+
+def _overall(fc: dict) -> float:
+    """ocr_confidence = ค่าเฉลี่ย 4 ช่องบังคับ (ช่องที่อ่านไม่ได้ = 0)"""
+    return round((fc['id_number'] + fc['name_th'] + fc['birth_date'] + fc['expiry_date']) / 4.0, 3)
+
+
+def with_name_row(res: dict, text: str, conf: float) -> dict | None:
+    """
+    เติมชื่อไทยจากข้อความของ "แถบชื่อ" ที่อ่านซ้ำแยกต่างหาก (res ต้องยังไม่มีชื่อไทย)
+    คืนผลชุดใหม่ หรือ None เมื่อความมั่นใจต่ำ / ไม่ครบชื่อ+นามสกุล / แยกคำนำหน้าไม่ได้ / ขัดกับคำนำหน้าอังกฤษ
+    """
+    if conf < NAME_TH_MIN_CONF:
+        return None
+    en_title = ((res['name_parts'] or {}).get('en') or {}).get('title')
+    parts = parse_thai_name(text)
+    if parts and en_title and parts['title'] not in EN_TO_TH_TITLES[en_title]:
+        parts = None
+    parts = parts or parse_thai_name_fuzzy(text, en_title)
+    if not parts or not parts['last'] or len(parts['first']) < 2:
+        return None
+    name, name_conf = _name_value(parts, conf)
+    fc = {**res['field_confidence'], 'name_th': round(name_conf, 3)}
+    return {**res, 'fields': {**res['fields'], 'name_th': name}, 'field_confidence': fc,
+            'ocr_confidence': _overall(fc), 'name_parts': {**res['name_parts'], 'th': parts}}
+
+
 def extract_fields(boxes: list[Box], width: float, height: float, today: date, layout: str = 'thai_id') -> dict:
     """
     boxes: กล่อง OCR บนภาพบัตรที่ตัด/ปรับมุมแล้ว (แนวนอน)
@@ -384,23 +465,6 @@ def extract_fields(boxes: list[Box], width: float, height: float, today: date, l
     checksum = bool(id_best and id_best[2])
     id_conf = (0.5 * id_best[1] + 0.5 * (1.0 if checksum else 0.0)) if id_best else 0.0
 
-    # ---- ชื่อไทย ----
-    th_name = None
-    th_conf = 0.0
-    for b in sorted(lines, key=lambda x: x.cy):
-        if b.cy > 0.75 * H:
-            continue
-        p = parse_thai_name(b.text)
-        if p:
-            th_name, th_conf = p, b.conf
-            break
-    name_th = None
-    name_th_conf = 0.0
-    if th_name:
-        name_th = ' '.join(x for x in (th_name['title'], th_name['first'], th_name['last']) if x)
-        structure = 1.0 if (th_name['first'] and th_name['last']) else 0.5
-        name_th_conf = 0.6 * th_conf + 0.4 * structure
-
     # ---- ชื่ออังกฤษ ----
     en_parts: dict = {}
     en_confs: list[float] = []
@@ -422,6 +486,30 @@ def extract_fields(boxes: list[Box], width: float, height: float, today: date, l
     if en_parts.get('first') or en_parts.get('last'):
         name_en = ' '.join(x for x in (en_parts.get('title'), en_parts.get('first'), en_parts.get('last')) if x)
     name_en_conf = (sum(en_confs) / len(en_confs)) if en_confs else 0.0
+
+    # ---- ชื่อไทย ----
+    th_name = None
+    th_conf = 0.0
+    for b in sorted(lines, key=lambda x: x.cy):
+        if b.cy > 0.75 * H:
+            continue
+        p = parse_thai_name(b.text)
+        if p:
+            th_name, th_conf = p, b.conf
+            break
+    # คำนำหน้าไทยไม่เจอ หรือขัดกับคำนำหน้าอังกฤษ ("นางสาา มาลี" ถูกอ่านเป็น นาง + "สาา") → ลองแบบเพี้ยน 1 ตัว
+    en_title = en_parts.get('title')
+    if not th_name or (en_title and th_name['title'] not in EN_TO_TH_TITLES[en_title]):
+        for ln in _line_groups(norm):
+            # ใช้กล่องที่มั่นใจน้อยสุดของบรรทัด — ป้ายที่อ่านชัดต้องไม่ดันค่าเฉลี่ยให้ชื่อที่อ่านไม่ชัดผ่าน
+            line, weakest = _merge(sorted(ln, key=lambda x: x.x0)), min(x.conf for x in ln)
+            if line.cy > 0.45 * H or weakest < NAME_TH_MIN_CONF:
+                continue
+            p = parse_thai_name_fuzzy(line.text, en_title)
+            if p:
+                th_name, th_conf = p, weakest
+                break
+    name_th, name_th_conf = _name_value(th_name, th_conf)
 
     # ---- วันที่ ----
     # วันที่: อ่านจากทั้ง "วลี" (กล่องติดกันในบรรทัด — วันที่ที่ถูกตัดเป็นหลายกล่อง) และกล่องเดี่ยว
@@ -538,7 +626,7 @@ def extract_fields(boxes: list[Box], width: float, height: float, today: date, l
         'name_en': round(name_en_conf, 3),
         'issue_date': round(issue_conf, 3),
     }
-    ocr_confidence = round((fc['id_number'] + fc['name_th'] + fc['birth_date'] + fc['expiry_date']) / 4.0, 3)
+    ocr_confidence = _overall(fc)
     return {
         'fields': {
             'id_number': id_number,
@@ -611,7 +699,7 @@ def merge_results(results: list[dict], today: date) -> dict:
         'fields': fields,
         'license_no': next((r.get('license_no') for r in results if r.get('license_no')), None),
         'field_confidence': fc,
-        'ocr_confidence': round((fc['id_number'] + fc['name_th'] + fc['birth_date'] + fc['expiry_date']) / 4.0, 3),
+        'ocr_confidence': _overall(fc),
         'id_checksum_ok': checksum,
         'lifelong': lifelong,
         'name_parts': {'th': th_src['name_parts']['th'], 'en': en_src['name_parts']['en']},

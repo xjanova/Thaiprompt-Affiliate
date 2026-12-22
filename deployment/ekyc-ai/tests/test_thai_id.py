@@ -5,7 +5,7 @@ from datetime import date
 import pytest
 
 from app.thai_id import (Box, extract_fields, id_candidates, id_checksum_ok, is_lifelong, parse_english_date,
-                         parse_english_name_line, parse_thai_date, parse_thai_name)
+                         parse_english_name_line, parse_thai_date, parse_thai_name, parse_thai_name_fuzzy, with_name_row)
 from synth import make_id
 
 TODAY = date(2026, 10, 4)
@@ -105,6 +105,23 @@ def test_parse_thai_name_none():
     assert parse_thai_name('ศาสนา พุทธ') is None
 
 
+@pytest.mark.parametrize('text,en_title,expected', [
+    ('นาบ สมชาย ใจดี', 'Mr.', ('นาย', 'สมชาย', 'ใจดี')),            # เปลี่ยน 1 ตัว
+    ('นาาง มาลี ศรีสุข', 'Mrs.', ('นาง', 'มาลี', 'ศรีสุข')),           # เกิน 1 ตัว
+    ('นางสา มาลี ศรีสุข', 'Miss', ('นางสาว', 'มาลี', 'ศรีสุข')),       # ขาด 1 ตัว (ห้ามกลายเป็น "นาง")
+    ('ชือตัวและชือสกุล นาบ สมชาย ณ อยุธยา', 'Mr.', None),            # นามสกุลหลายคำที่มีคำ 1 ตัวอักษร = ไม่เดา
+    ('นาบ สมชาย ใจดี', None, None),                                # ไม่มีคำนำหน้าอังกฤษยืนยัน
+    ('นาบ สมชาย ใจดี', 'Miss', None),                              # ขัดกับคำนำหน้าอังกฤษ
+    ('นาบ สมชาย', 'Mr.', None),                                   # ไม่มีนามสกุล
+    ('นาบสมชาย ใจดี', 'Mr.', None),                               # คำนำหน้าติดชื่อ ไม่รู้ว่าตัดตรงไหน
+    ('นาบ สมxชาย ใจดี', 'Mr.', None),                             # อักษรอังกฤษปน
+    ('ศาสนา พุทธ ไทย', 'Mr.', None),
+])
+def test_parse_thai_name_fuzzy_needs_english_title(text, en_title, expected):
+    p = parse_thai_name_fuzzy(text, en_title)
+    assert (p and (p['title'], p['first'], p['last'])) == expected
+
+
 def test_parse_english_name_lines():
     assert parse_english_name_line('Name Mr. Somchai') == ('name', {'title': 'Mr.', 'first': 'Somchai'})
     assert parse_english_name_line('Name Miss Malee') == ('name', {'title': 'Miss', 'first': 'Malee'})
@@ -158,6 +175,69 @@ def test_extract_fields_full_card():
     # ไทย/อังกฤษตรงกัน + checksum ผ่าน → ความมั่นใจสูง
     assert r['ocr_confidence'] >= 0.85
     assert r['name_parts']['th'] == {'title': 'นาย', 'first': 'สมชาย', 'last': 'ใจดี'}
+
+
+def _with_name(text, conf=0.9, en_title='Mr.'):
+    """บัตรเต็มใบที่บรรทัดชื่อไทยอ่านได้เป็น text (None = ไม่มีบรรทัดนั้น)"""
+    boxes, W, H = _card_boxes(make_id('110370207181'))
+    out = []
+    for b in boxes:
+        if b.text == 'นาย สมชาย ใจดี':
+            if text is None:
+                continue
+            b = Box(text, conf, b.x0, b.y0, b.x1, b.y1)
+        elif b.text == 'Name Mr. Somchai':
+            b = Box(f'Name {en_title} Somchai', b.conf, b.x0, b.y0, b.x1, b.y1)
+        out.append(b)
+    return extract_fields(out, W, H, TODAY)
+
+
+def test_missing_thai_name_can_never_reach_the_auto_approve_line():
+    """ที่มาของ 1.1.3: ชื่อไทยว่าง = ocr_confidence ไม่เกิน 0.75 เสมอ (backend ต้องการ 0.80)"""
+    r = _with_name(None, conf=1.0)
+    assert r['fields']['name_th'] is None and r['ocr_confidence'] <= 0.75
+
+
+def test_title_off_by_one_is_accepted_only_with_enough_confidence():
+    r = _with_name('นาบ สมชาย ใจดี')
+    assert r['fields']['name_th'] == 'นาย สมชาย ใจดี' and r['ocr_confidence'] >= 0.80
+    low = _with_name('นาบ สมชาย ใจดี', conf=0.30)         # EasyOCR บนบัตรจริงได้ ~0.3
+    assert low['fields']['name_th'] is None and low['ocr_confidence'] <= 0.75
+
+
+def test_miss_is_not_shortened_to_mrs():
+    r = _with_name('นางสาา สมหญิง ใจดี', en_title='Miss')
+    assert r['fields']['name_th'] == 'นางสาว สมหญิง ใจดี'
+
+
+def test_exact_title_is_unchanged_even_when_english_title_differs():
+    assert _with_name('นาย สมชาย ใจดี', en_title='Miss')['fields']['name_th'] == 'นาย สมชาย ใจดี'
+
+
+def test_name_row_fills_only_the_name():
+    base = _with_name(None)
+    r = with_name_row(base, 'นาย สมชาย ใจดี', 0.8)
+    assert r['fields']['name_th'] == 'นาย สมชาย ใจดี' and r['name_parts']['th']['last'] == 'ใจดี'
+    assert {k: v for k, v in r['fields'].items() if k != 'name_th'} == \
+        {k: v for k, v in base['fields'].items() if k != 'name_th'}
+    assert r['ocr_confidence'] >= 0.80 and base['fields']['name_th'] is None      # ผลเดิมไม่ถูกแก้
+    assert with_name_row(base, 'นาบ สมชาย ใจดี', 0.8)['fields']['name_th'] == 'นาย สมชาย ใจดี'
+
+
+@pytest.mark.parametrize('text,conf', [
+    ('นาย สมชาย ใจดี', 0.59),           # มั่นใจไม่พอ
+    ('นาย สมชาย', 0.9),                # ไม่มีนามสกุล
+    ('สมชาย ใจดี', 0.9),                # ไม่มีคำนำหน้า
+    ('', 0.9),
+])
+def test_name_row_rejects_weak_reads(text, conf):
+    assert with_name_row(_with_name(None), text, conf) is None
+
+
+def test_name_row_title_follows_the_english_title():
+    # "นาง" กับ Mr. ขัดกัน และห่างจาก "นาย" 1 ตัว → คำนำหน้าอังกฤษตัดสิน
+    assert with_name_row(_with_name(None), 'นาง สมชาย ใจดี', 0.9)['fields']['name_th'] == 'นาย สมชาย ใจดี'
+    assert with_name_row(_with_name(None, en_title='Miss'), 'นาย สมชาย ใจดี', 0.9) is None
 
 
 def test_extract_fields_lifelong():

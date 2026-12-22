@@ -67,6 +67,66 @@ def test_thai_id_read_by_tesseract_alone():
     assert stats['engines'] == ['tesseract'] and e.ocr.called == 0   # ครบแล้วไม่ต้องรอ EasyOCR
 
 
+class _GluedName(Tesseract):
+    """Tesseract จริง แต่บรรทัดชื่อไทยของการอ่านทั้งใบถูกทำให้ติดกันเป็นก้อนเดียวแบบที่เจอบนบัตรจริง (prod 2026-11-11)"""
+
+    def lines(self, *a, **k):
+        out = []
+        for b in super().lines(*a, **k):
+            if 0.15 * C.CARD_H < b.cy < 0.31 * C.CARD_H and any('ก' <= ch <= '๙' for ch in b.text):
+                b.text = 'ชอตวและชอสกลxนฺ' + b.text.replace(' ', '').replace('นาย', 'นฺาบ')
+            out.append(b)
+        return out
+
+
+@needs_tess
+@needs_font
+def test_glued_name_line_is_read_again_from_the_name_row():
+    e = engine()
+    e.tess = _GluedName(threads=2, tessdata=os.environ.get('EKYC_TEST_TESSDATA') or None)
+    spec = synth.CardSpec()
+    res, stats = e._read_thai(warp(J(synth.render_card(spec))), 'thai_id', True)
+    assert stats.get('name_row') and res['fields']['name_th'] == 'นาย สมชาย ใจดี'
+    assert res['ocr_confidence'] >= 0.8
+    assert e.ocr.called == 0                     # ชื่อครบจากแถบชื่อแล้ว ไม่ต้องรอ EasyOCR
+
+
+class _StubTess:
+    """คุมผลอ่านเอง: lines = ทั้งใบ (ไม่มีชื่อไทย), line_text = แถบชื่อ"""
+    available = True
+
+    def __init__(self, boxes, reads):
+        self.boxes, self.reads, self.langs_used = boxes, list(reads), []
+
+    def lines(self, *a, **k):
+        return self.boxes
+
+    def line_text(self, gray, lang, whitelist=None, psm=7):
+        self.langs_used.append(lang)
+        return self.reads.pop(0) if self.reads else ('', 0.0)
+
+
+def _boxes_without_thai_name():
+    from test_thai_id import _card_boxes
+    return [b for b in _card_boxes(synth.make_id('110370207181'))[0] if b.text != 'นาย สมชาย ใจดี']
+
+
+def test_name_row_stops_at_first_good_read_and_skips_easyocr():
+    e = engine()
+    e.tess = _StubTess(_boxes_without_thai_name(), [('นาย สมชาย', 0.9), ('นาย สมชาย ใจดี', 0.9)])
+    res, _ = e._read_thai(np.full((C.CARD_H, C.CARD_W, 3), 230, np.uint8), 'thai_id', True)
+    assert res['fields']['name_th'] == 'นาย สมชาย ใจดี' and e.ocr.called == 0
+    assert e.tess.langs_used == ['tha', 'tha']
+
+
+def test_weak_name_row_stays_blank_for_admin_review():
+    e = engine()
+    e.tess = _StubTess(_boxes_without_thai_name(), [('นาย สมชาย ใจดี', 0.3), ('กขค', 0.9)])
+    res, stats = e._read_thai(np.full((C.CARD_H, C.CARD_W, 3), 230, np.uint8), 'thai_id', True)
+    assert res['fields']['name_th'] is None and res['ocr_confidence'] <= 0.75
+    assert e.ocr.called == 1 and 'name_row' not in stats
+
+
 @needs_tess
 @needs_font
 def test_thai_driving_licence_layout():

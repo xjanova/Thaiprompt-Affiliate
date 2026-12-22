@@ -38,11 +38,12 @@ export const restartEkycSession = async (target: 'card' | 'face'): Promise<Resta
   if (target === 'card' || !card) return { kind: 'capture' };
 
   const sessionId = started.data.session_id;
-  const uploaded = await uploadEkycIdCard(sessionId, card.uri);
+  // ต้องส่งชนิดเอกสารที่ผู้ใช้เลือกไว้ด้วย — ไม่ส่ง = server อ่านพาสปอร์ต/ใบขับขี่เป็นบัตรประชาชน แล้วไม่ผ่าน
+  const uploaded = await uploadEkycIdCard(sessionId, card.uri, useEkycStore.getState().docType);
   if (!uploaded.success || uploaded.data.status !== 'ok') return { kind: 'capture' };
   useEkycStore.getState().setCardResult(uploaded.data, sessionId);
 
-  if (keepCorrections.name_th || keepCorrections.birth_date) {
+  if (keepCorrections.name_th || keepCorrections.name_en || keepCorrections.birth_date) {
     const fixed = await correctEkycIdCard(sessionId, keepCorrections);
     if (!fixed.success) return { kind: 'capture' };
     useEkycStore.getState().setCorrections(keepCorrections);
