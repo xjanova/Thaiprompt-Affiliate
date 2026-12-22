@@ -5,10 +5,11 @@
 
 @section('content')
 <div x-data="debugTools()">
-<x-royal.page-header title="เครื่องมือตรวจปัญหา" icon="fa-bug" sub="ดู laravel.log และทดสอบ AI ได้ในหน้านี้ ไม่ต้อง SSH เข้าเซิร์ฟเวอร์" />
+<x-royal.page-header title="เครื่องมือตรวจปัญหา" icon="fa-bug" :sub="Gate::allows('view-system-log') ? 'ดู laravel.log และทดสอบ AI ได้ในหน้านี้ ไม่ต้อง SSH เข้าเซิร์ฟเวอร์' : 'ทดสอบ AI และสลับแพ็กเกจบิลได้ในหน้านี้'" />
 
 <div class="space-y-4 md:space-y-5">
-    {{-- ===== ส่วนที่ 1 — Tail laravel.log ===== --}}
+    {{-- ===== ส่วนที่ 1 — Tail laravel.log (เฉพาะ Super Admin) ===== --}}
+    @can('view-system-log')
     <x-royal.card title="Tail laravel.log" icon="fa-scroll">
         <div class="space-y-3">
             <p class="tr-hint font-mono break-all"><i class="fas fa-folder-open" aria-hidden="true"></i> {{ $logPath }}</p>
@@ -60,9 +61,16 @@
         </div>
     </x-royal.card>
 
+    @else
+    <div class="tr-alert is-info">
+        <i class="fas fa-lock" aria-hidden="true"></i>
+        <div>{{ \App\Policies\SystemSecurityPolicy::SYSTEM_LOG_DENIED_MESSAGE }}</div>
+    </div>
+    @endcan
+
     {{-- ===== ส่วนที่ 2 — ทดสอบ AI ทำนาย (sync) ===== --}}
     <x-royal.card title="ทดสอบ AI ทำนาย (sync)" icon="fa-flask">
-        <p class="tr-hint mb-4">เรียก AI ตรงๆ ไม่ผ่าน background — เห็น response/error ในหน้านี้ทันที + log แสดงด้านบน</p>
+        <p class="tr-hint mb-4">เรียก AI ตรงๆ ไม่ผ่าน background — เห็น response/error ในหน้านี้ทันที</p>
 
         <form class="space-y-4" @submit.prevent="runTestAi()"
               :data-confirm="test.push_to_customer ? 'ยืนยันส่งคำตอบ AI ให้ลูกค้าจริง?\nลูกค้าจะเห็น [DEBUG TEST] นำหน้า' : null"
@@ -253,6 +261,7 @@
 /* Alpine component สำหรับ Debug Tools — คงลอจิก/endpoint/payload/interval เดิมเป๊ะ */
 function debugTools() {
     return {
+        canViewLog: @js(Gate::allows('view-system-log')),
         autoRefresh: false,
         refreshTimer: null,
         log: {
@@ -310,6 +319,7 @@ function debugTools() {
         },
 
         async fetchLog() {
+            if (!this.canViewLog) return;
             this.log.loading = true;
             this.log.error = null;
             try {

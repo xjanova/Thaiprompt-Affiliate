@@ -16,6 +16,9 @@ class User extends Authenticatable
     //    งานล้างข้อมูลทดสอบ/รีเซ็ตระบบที่ตั้งใจลบถาวรจริง ต้องเรียก forceDelete() เอง
     use HasApiTokens, HasFactory, Notifiable, SoftDeletes;
 
+    /** บทบาทที่ถือว่าเป็นทีมงาน (ใช้ผ่าน isStaffAccount) */
+    public const STAFF_ROLES = ['admin', 'super_admin', 'moderator'];
+
     /**
      * ฟิลด์ที่อนุญาตให้ mass assignment (ปลอดภัย)
      *
@@ -254,6 +257,19 @@ class User extends Authenticatable
     public function isSuperAdmin(): bool
     {
         return $this->is_super_admin === true;
+    }
+
+    /**
+     * บัญชีทีมงาน (ธง super admin หรือบทบาท admin / super_admin / moderator)
+     *
+     * นิยามเดียวของทั้งระบบ: แก้ไข ลบ ระงับบัญชีกลุ่มนี้ได้เฉพาะ super admin (UserPolicy, UserSuspensionService)
+     * ดูทั้งคอลัมน์ role และบทบาทจาก role_id เพราะผู้ใช้เก่าบางรายสองค่านี้ไม่ตรงกัน และ hasRole() เชื่อ role_id ก่อน
+     */
+    public function isStaffAccount(): bool
+    {
+        return $this->is_super_admin
+            || in_array($this->role, self::STAFF_ROLES, true)
+            || in_array($this->roleModel?->name, self::STAFF_ROLES, true);
     }
 
     /**

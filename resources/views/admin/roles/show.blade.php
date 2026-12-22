@@ -9,9 +9,15 @@
 @section('content')
 <div class="space-y-5">
     <x-royal.page-header :title="$role->display_name" icon="fa-user-shield" sub="รายละเอียดบทบาทและสิทธิ์การเข้าถึง" :back="route('admin.roles.index')">
-        <a href="{{ route('admin.roles.permissions', $role) }}" class="tr-btn"><i class="fas fa-key"></i> จัดการสิทธิ์</a>
-        <a href="{{ route('admin.roles.edit', $role) }}" class="tr-btn tr-btn-primary"><i class="fas fa-pen"></i> แก้ไข</a>
+        @can('update', $role)
+            <a href="{{ route('admin.roles.permissions', $role) }}" class="tr-btn"><i class="fas fa-key"></i> จัดการสิทธิ์</a>
+            <a href="{{ route('admin.roles.edit', $role) }}" class="tr-btn tr-btn-primary"><i class="fas fa-pen"></i> แก้ไข</a>
+        @endcan
     </x-royal.page-header>
+
+    @cannot('update', $role)
+        @include('admin.roles._locked')
+    @endcannot
 
     <x-royal.stats :items="[
         ['label' => 'สิทธิ์ทั้งหมด', 'value' => number_format($role->permissions->count()), 'icon' => 'fa-shield-halved'],

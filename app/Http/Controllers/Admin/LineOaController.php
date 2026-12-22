@@ -11,6 +11,15 @@ use Illuminate\Http\Request;
 class LineOaController extends Controller
 {
     /**
+     * ค่าเชื่อมต่อ LINE — แก้ได้เฉพาะ Super Admin (gate manage-login-security)
+     */
+    private const CONNECTION_FIELDS = [
+        'login_channel_id', 'channel_secret', 'clear_channel_secret', 'redirect_uri',
+        'mobile_login_channel_id', 'mobile_login_channel_secret', 'clear_mobile_login_channel_secret',
+        'messaging_channel_id', 'channel_access_token', 'clear_channel_access_token',
+    ];
+
+    /**
      * Show LINE OA settings page
      */
     public function index()
@@ -25,6 +34,11 @@ class LineOaController extends Controller
      */
     public function update(Request $request)
     {
+        // 🔒 หน้าจอของแอดมินธรรมดาไม่ส่งช่องกลุ่มนี้มา (ช่องที่ไม่ส่ง = คงค่าเดิม) · ส่งมา = ต้องเป็น Super Admin
+        if ($request->hasAny(self::CONNECTION_FIELDS)) {
+            $this->authorize('manage-login-security');
+        }
+
         $validated = $request->validate([
             'login_channel_id' => ['nullable', 'string', 'max:255'],
             'channel_secret' => ['nullable', 'string', 'max:255'],

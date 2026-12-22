@@ -30,13 +30,15 @@
                                 <td data-label="ประเภท">{{ $provider->type === 'api' ? 'API' : 'SMTP' }} · ลำดับ {{ $provider->priority }}</td>
                                 <td data-label="สถานะ"><x-royal.status :value="$provider->is_active ? 'active' : 'inactive'" /></td>
                                 <td data-label="ส่งวันนี้" class="num">{{ $provider->daily_limit ? $provider->sent_today.' / '.$provider->daily_limit : $provider->sent_today }}</td>
-                                <td data-label="จัดการ" class="num"><a href="{{ route('admin.email.providers.edit', $provider) }}" class="tr-btn tr-btn-sm">แก้ไข</a></td>
+                                <td data-label="จัดการ" class="num">@can('manage-login-security')<a href="{{ route('admin.email.providers.edit', $provider) }}" class="tr-btn tr-btn-sm">แก้ไข</a>@else<span class="tr-hint" title="{{ \App\Policies\SystemSecurityPolicy::LOGIN_SECURITY_DENIED_MESSAGE }}"><i class="fas fa-lock" aria-hidden="true"></i> เฉพาะ Super Admin</span>@endcan</td>
                             </tr>
                         @empty
                             <tr>
                                 <td colspan="5" class="full">
                                     <x-royal.empty title="ยังไม่มีผู้ให้บริการอีเมล">
-                                        <a href="{{ route('admin.email.providers.create') }}" class="tr-btn tr-btn-primary">เพิ่มผู้ให้บริการแรก</a>
+                                        @can('manage-login-security')
+                                            <a href="{{ route('admin.email.providers.create') }}" class="tr-btn tr-btn-primary">เพิ่มผู้ให้บริการแรก</a>
+                                        @endcan
                                     </x-royal.empty>
                                 </td>
                             </tr>

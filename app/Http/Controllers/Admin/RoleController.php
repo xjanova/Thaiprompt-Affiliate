@@ -8,6 +8,11 @@ use App\Models\Role;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * จัดการบทบาทและสิทธิ์ของบทบาท
+ *
+ * 🔒 ทุก action ที่เปลี่ยนข้อมูล (และหน้าฟอร์มของมัน) ผ่าน RolePolicy = เฉพาะ Super Admin
+ */
 class RoleController extends Controller
 {
     /**
@@ -25,6 +30,8 @@ class RoleController extends Controller
      */
     public function create()
     {
+        $this->authorize('create', Role::class);
+
         $permissions = Permission::all()->groupBy('category');
 
         return view('admin.roles.create', compact('permissions'));
@@ -35,6 +42,8 @@ class RoleController extends Controller
      */
     public function store(Request $request)
     {
+        $this->authorize('create', Role::class);
+
         $validated = $request->validate([
             'name' => 'required|string|max:255|unique:roles,name',
             'display_name' => 'required|string|max:255',
@@ -88,6 +97,8 @@ class RoleController extends Controller
      */
     public function edit(Role $role)
     {
+        $this->authorize('update', $role);
+
         $permissions = Permission::all()->groupBy('category');
         $rolePermissions = $role->permissions->pluck('id')->toArray();
 
@@ -99,6 +110,8 @@ class RoleController extends Controller
      */
     public function update(Request $request, Role $role)
     {
+        $this->authorize('update', $role);
+
         $validated = $request->validate([
             'name' => 'required|string|max:255|unique:roles,name,'.$role->id,
             'display_name' => 'required|string|max:255',
@@ -142,6 +155,8 @@ class RoleController extends Controller
      */
     public function destroy(Role $role)
     {
+        $this->authorize('delete', $role);
+
         // Prevent deletion of system roles
         if ($role->is_system_role) {
             return back()->with('error', 'ไม่สามารถลบบทบาทของระบบได้');
@@ -164,6 +179,8 @@ class RoleController extends Controller
      */
     public function permissions(Role $role)
     {
+        $this->authorize('update', $role);
+
         $permissions = Permission::all()->groupBy('category');
         $rolePermissions = $role->permissions->pluck('id')->toArray();
 
@@ -175,6 +192,8 @@ class RoleController extends Controller
      */
     public function updatePermissions(Request $request, Role $role)
     {
+        $this->authorize('update', $role);
+
         $validated = $request->validate([
             'permissions' => 'nullable|array',
             'permissions.*' => 'exists:permissions,id',

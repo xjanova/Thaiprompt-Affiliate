@@ -141,8 +141,8 @@ class SettingsController extends Controller
             'app_name' => ['nullable', 'string', 'max:255'],
             // Cloudflare Turnstile Settings
             'turnstile_enabled' => ['nullable', 'boolean'],
-            'turnstile_site_key' => ['nullable', 'string'],
-            'turnstile_secret_key' => ['nullable', 'string'],
+            'turnstile_site_key' => ['nullable', 'string', 'not_regex:/[\r\n]/'], // ค่านี้ถูกเขียนลง .env ห้ามขึ้นบรรทัดใหม่
+            'turnstile_secret_key' => ['nullable', 'string', 'not_regex:/[\r\n]/'], // ค่านี้ถูกเขียนลง .env ห้ามขึ้นบรรทัดใหม่
             'turnstile_bypass_admin' => ['nullable', 'boolean'],
             'turnstile_theme' => ['nullable', 'string', 'in:auto,light,dark'],
             'turnstile_size' => ['nullable', 'string', 'in:normal,compact'],

@@ -706,15 +706,15 @@ Route::prefix('email')->name('email.')->group(function () {
     Route::get('/logs', [EmailController::class, 'logs'])->name('logs');
     Route::get('/logs/{log}', [EmailController::class, 'showLog'])->name('logs.show');
 
-    // Email Providers
+    // Email Providers — แก้ได้เฉพาะ Super Admin
     Route::get('/providers', [EmailController::class, 'providers'])->name('providers');
-    Route::get('/providers/create', [EmailController::class, 'createProvider'])->name('providers.create');
-    Route::post('/providers', [EmailController::class, 'storeProvider'])->name('providers.store');
-    Route::get('/providers/{provider}/edit', [EmailController::class, 'editProvider'])->name('providers.edit');
-    Route::put('/providers/{provider}', [EmailController::class, 'updateProvider'])->name('providers.update');
-    Route::delete('/providers/{provider}', [EmailController::class, 'destroyProvider'])->name('providers.destroy');
+    Route::get('/providers/create', [EmailController::class, 'createProvider'])->middleware('can:manage-login-security')->name('providers.create');
+    Route::post('/providers', [EmailController::class, 'storeProvider'])->middleware('can:manage-login-security')->name('providers.store');
+    Route::get('/providers/{provider}/edit', [EmailController::class, 'editProvider'])->middleware('can:manage-login-security')->name('providers.edit');
+    Route::put('/providers/{provider}', [EmailController::class, 'updateProvider'])->middleware('can:manage-login-security')->name('providers.update');
+    Route::delete('/providers/{provider}', [EmailController::class, 'destroyProvider'])->middleware('can:manage-login-security')->name('providers.destroy');
     Route::post('/providers/{provider}/test', [EmailController::class, 'testProvider'])->name('providers.test');
-    Route::post('/providers/{provider}/set-default', [EmailController::class, 'setDefaultProvider'])->name('providers.set-default');
+    Route::post('/providers/{provider}/set-default', [EmailController::class, 'setDefaultProvider'])->middleware('can:manage-login-security')->name('providers.set-default');
 
     // Email Templates
     Route::get('/templates', [EmailController::class, 'templates'])->name('templates.index');
@@ -734,14 +734,14 @@ Route::prefix('auth')->name('auth.')->group(function () {
     // Facebook OAuth Login Settings (DB-backed config)
     Route::prefix('facebook-oauth')->name('facebook-oauth.')->group(function () {
         Route::get('/', [FacebookOAuthController::class, 'index'])->name('index');
-        Route::put('/', [FacebookOAuthController::class, 'update'])->name('update');
+        Route::put('/', [FacebookOAuthController::class, 'update'])->middleware('can:manage-login-security')->name('update');
         Route::post('/test', [FacebookOAuthController::class, 'test'])->name('test');
     });
 
     // Google OAuth Login Settings (DB-backed · client secret เข้ารหัส) — ใช้ทั้งเว็บและแอป
     Route::prefix('google-oauth')->name('google-oauth.')->group(function () {
         Route::get('/', [GoogleOAuthController::class, 'index'])->name('index');
-        Route::put('/', [GoogleOAuthController::class, 'update'])->name('update');
+        Route::put('/', [GoogleOAuthController::class, 'update'])->middleware('can:manage-login-security')->name('update');
         Route::post('/test', [GoogleOAuthController::class, 'test'])->name('test');
     });
 });
@@ -928,14 +928,14 @@ Route::prefix('mlm-prospects')->name('mlm-prospects.')->group(function () {
 // OTP Settings Management
 Route::prefix('otp')->name('otp.')->group(function () {
     Route::get('/settings', [OtpSettingsController::class, 'index'])->name('settings');
-    Route::put('/settings', [OtpSettingsController::class, 'update'])->name('settings.update');
+    Route::put('/settings', [OtpSettingsController::class, 'update'])->middleware('can:manage-login-security')->name('settings.update');
     Route::post('/test', [OtpSettingsController::class, 'test'])->name('test');
 });
 
 // Two-Factor Authentication Settings
 Route::prefix('two-factor')->name('two-factor.')->group(function () {
     Route::get('/settings', [TwoFactorSettingsController::class, 'index'])->name('settings');
-    Route::post('/settings', [TwoFactorSettingsController::class, 'update'])->name('settings.update');
+    Route::post('/settings', [TwoFactorSettingsController::class, 'update'])->middleware('can:manage-login-security')->name('settings.update');
 });
 
 // AI Provider Management
@@ -2571,7 +2571,7 @@ Route::prefix('fortune')->name('fortune.')->group(function () {
     Route::get('/settings/diagnose', [FortuneSettingsController::class, 'diagnose'])->name('settings.diagnose');
     Route::post('/settings/run-migrations', [FortuneSettingsController::class, 'runMigrations'])->name('settings.run-migrations');
     if (config('app.debug')) {
-        Route::get('/settings/debug-engagement', [FortuneSettingsController::class, 'debugEngagement'])->name('settings.debug-engagement');
+        Route::get('/settings/debug-engagement', [FortuneSettingsController::class, 'debugEngagement'])->middleware('can:view-system-log')->name('settings.debug-engagement');
     }
 
     // Affiliate Commission Preview (AJAX)
@@ -3034,7 +3034,7 @@ Route::prefix('fortune')->name('fortune.')->group(function () {
     // ========================================
     Route::prefix('debug-tools')->name('debug-tools.')->group(function () {
         Route::get('/', [FortuneDebugToolsController::class, 'index'])->name('index');
-        Route::get('/logs', [FortuneDebugToolsController::class, 'tailLog'])->name('logs');
+        Route::get('/logs', [FortuneDebugToolsController::class, 'tailLog'])->middleware('can:view-system-log')->name('logs');
         Route::post('/test-ai', [FortuneDebugToolsController::class, 'testAi'])->name('test-ai');
         // 🔀 (2026-07-03) สลับแพ็กเกจบิล 39 (Deep) ↔ 99 (Celtic) — แอดมินแก้เคสลูกค้าเปิดผิดแพ็กเกจ
         Route::get('/bill-info', [FortuneDebugToolsController::class, 'billInfo'])->name('bill-info');

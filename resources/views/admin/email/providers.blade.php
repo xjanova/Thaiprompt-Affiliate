@@ -4,10 +4,15 @@
 
 @section('content')
 <x-royal.page-header title="ผู้ให้บริการอีเมล" icon="fa-plug" sub="ตั้งค่าบริการส่งอีเมลและระบบสำรอง (Failover)" :back="route('admin.email.index')">
-    <a href="{{ route('admin.email.providers.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่มผู้ให้บริการ</a>
+    @can('manage-login-security')
+        <a href="{{ route('admin.email.providers.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่มผู้ให้บริการ</a>
+    @endcan
 </x-royal.page-header>
 
 <div class="space-y-4 md:space-y-5">
+    @cannot('manage-login-security')
+        @include('admin.settings._login-security-locked')
+    @endcannot
     <div class="tr-alert is-info">
         <i class="fas fa-circle-info" aria-hidden="true"></i>
         <div><strong>ระบบสำรองอัตโนมัติ (Auto Failover)</strong><p>ระบบจะเลือกผู้ให้บริการตาม Priority (สูงสุดก่อน) และสลับอัตโนมัติเมื่อส่งล้มเหลวหรือถึง Limit</p></div>
@@ -16,7 +21,9 @@
     @if($providers->isEmpty())
         <x-royal.card>
             <x-royal.empty title="ยังไม่มีผู้ให้บริการอีเมล">
-                <a href="{{ route('admin.email.providers.create') }}" class="tr-btn tr-btn-primary">เพิ่มผู้ให้บริการแรก</a>
+                @can('manage-login-security')
+                    <a href="{{ route('admin.email.providers.create') }}" class="tr-btn tr-btn-primary">เพิ่มผู้ให้บริการแรก</a>
+                @endcan
             </x-royal.empty>
         </x-royal.card>
     @else
@@ -56,8 +63,10 @@
                                     <i class="fas" :class="busy ? 'fa-spinner fa-spin' : 'fa-vial'" aria-hidden="true"></i> ทดสอบ
                                 </button>
                             </form>
-                            <a href="{{ route('admin.email.providers.edit', $provider) }}" class="tr-btn tr-btn-sm tr-btn-primary">แก้ไข</a>
-                            @if(!$provider->is_default)
+                            @can('manage-login-security')
+                                <a href="{{ route('admin.email.providers.edit', $provider) }}" class="tr-btn tr-btn-sm tr-btn-primary">แก้ไข</a>
+                            @endcan
+                            @if(! $provider->is_default && Gate::allows('manage-login-security'))
                                 <form action="{{ route('admin.email.providers.set-default', $provider) }}" method="POST" data-once>
                                     @csrf
                                     <button type="submit" class="tr-btn tr-btn-sm"><i class="fas fa-star" aria-hidden="true"></i> ตั้งเป็นค่าเริ่มต้น</button>

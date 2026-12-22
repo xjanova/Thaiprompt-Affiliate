@@ -112,9 +112,10 @@ class GoogleLoginTest extends TestCase
             ->assertDontSee(self::CLIENT_SECRET);
     }
 
-    public function test_admin_saves_credentials_and_blank_secret_keeps_the_old_one(): void
+    public function test_super_admin_saves_credentials_and_blank_secret_keeps_the_old_one(): void
     {
-        $admin = User::factory()->create(['role' => 'admin']);
+        // แก้ได้เฉพาะ super admin (gate manage-login-security) — ฝั่งแอดมินธรรมดาอยู่ที่ AdminLoginSecuritySettingsTest
+        $admin = User::factory()->create(['role' => 'admin', 'is_super_admin' => true]);
 
         // เปิดใช้โดยยังไม่มี secret → ไม่ยอม (ปุ่มจะพัง)
         $this->actingAs($admin)
