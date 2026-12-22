@@ -11,6 +11,8 @@ class OrderItem extends Model
     protected $fillable = [
         'order_id',
         'product_id',
+        // ซอฟต์แวร์จากใบเสนอราคา (software_products คนละตารางกับ products) — บรรทัดแบบนี้ product_id = null
+        'software_product_id',
         'seller_id',
         'product_name',
         'product_sku',
@@ -60,6 +62,22 @@ class OrderItem extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class, 'product_id');
+    }
+
+    /**
+     * ซอฟต์แวร์ของรายการนี้ (เฉพาะออเดอร์ที่แปลงจากใบเสนอราคา)
+     */
+    public function softwareProduct(): BelongsTo
+    {
+        return $this->belongsTo(SoftwareProduct::class, 'software_product_id');
+    }
+
+    /**
+     * รีวิวได้เฉพาะสินค้าร้านค้า — product_reviews.product_id ชี้ products รายการซอฟต์แวร์จึงไม่มีที่เก็บรีวิว
+     */
+    public function isReviewable(): bool
+    {
+        return $this->product_id !== null;
     }
 
     /**

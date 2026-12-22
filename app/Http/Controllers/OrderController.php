@@ -163,6 +163,11 @@ class OrderController extends Controller
 
         $item = $order->items()->findOrFail($itemId);
 
+        if (! $item->isReviewable()) {
+            return redirect()->route('orders.show', $orderId)
+                ->with('error', 'รายการนี้ยังไม่เปิดให้รีวิว');
+        }
+
         // Check if already reviewed
         if ($item->hasReview()) {
             return redirect()->route('orders.show', $orderId)
@@ -192,6 +197,11 @@ class OrderController extends Controller
             ->firstOrFail();
 
         $item = $order->items()->findOrFail($itemId);
+
+        if (! $item->isReviewable()) {
+            return redirect()->route('orders.show', $orderId)
+                ->with('error', 'รายการนี้ยังไม่เปิดให้รีวิว');
+        }
 
         // Check if already reviewed
         if ($item->hasReview()) {

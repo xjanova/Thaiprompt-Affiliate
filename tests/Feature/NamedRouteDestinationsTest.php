@@ -10,6 +10,7 @@ use App\Models\LineBroadcastMessage;
 use App\Models\LineRegistrationSession;
 use App\Models\Notification;
 use App\Models\Order;
+use App\Models\Product;
 use App\Models\Service;
 use App\Models\ServiceBookingDispute;
 use App\Models\ServiceBookingPenalty;
@@ -358,16 +359,16 @@ class NamedRouteDestinationsTest extends TestCase
     }
 
     /**
-     * แปลงใบเสนอราคาเป็นออเดอร์แล้วต้องไปหน้าออเดอร์ที่เพิ่งสร้าง
-     *
-     * 🚨 convertToOrder ส่ง payment_method = 'pending' ซึ่งไม่อยู่ใน enum ของ orders จึงพังก่อนถึง redirect
-     *    (ยังไม่แก้ เพราะเป็นเรื่องการจ่ายเงิน รายงานไว้ใน PR) เทสต์นี้ล้างค่าให้เพื่อไปถึงบรรทัด redirect
+     * แปลงใบเสนอราคาเป็นออเดอร์แล้วต้องไปหน้าชำระเงินของออเดอร์ที่เพิ่งสร้าง และกดซ้ำพาไปหน้าออเดอร์เดิม
      */
     public function test_converting_a_quotation_redirects_to_the_new_order(): void
     {
-        Order::creating(fn (Order $order) => $order->payment_method = null);
+        // getOfficialSellerId() จำ id ไว้ใน static ข้ามเทสต์ (แถวผู้ใช้ถูก rollback ไปแล้ว) → สร้างผู้ใช้ด้วย id นั้นถ้ายังไม่มี
+        $officialId = Product::getOfficialSellerId();
+        User::find($officialId) ?? User::factory()->create(['id' => $officialId]);
 
         $user = User::factory()->create();
+        Wallet::create(['user_id' => $user->id, 'balance' => 1070, 'currency' => 'THB', 'status' => 'active']);
         $quotation = SoftwareQuotation::create([
             'quotation_number' => 'QT-'.Str::random(6),
             'user_id' => $user->id,
@@ -378,10 +379,14 @@ class NamedRouteDestinationsTest extends TestCase
             'total_amount' => 1070,
             'status' => 'accepted',
         ]);
+        $quotation->items()->create(['item_name' => 'ระบบทดสอบ', 'quantity' => 1, 'unit_price' => 1000, 'subtotal' => 1000]);
 
-        $response = $this->actingAs($user)->post(route('quotations.convert', $quotation));
+        $response = $this->actingAs($user)->post(route('quotations.convert', $quotation), ['payment_method' => 'wallet']);
 
         $order = Order::where('user_id', $user->id)->firstOrFail();
-        $response->assertRedirect(route('orders.show', $order->id));
+        $response->assertRedirect(route('checkout.payment', $order->id));
+
+        $this->actingAs($user)->post(route('quotations.convert', $quotation), ['payment_method' => 'wallet'])
+            ->assertRedirect(route('orders.show', $order->id));
     }
 }
