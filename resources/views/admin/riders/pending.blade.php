@@ -21,7 +21,7 @@
     ]" />
 
     @if($riders->isEmpty())
-        <section class="tr-card tp-card">
+        <section class="tr-card tr-card p-5">
             <x-royal.toolbar :action="route('admin.riders.pending')" search="search" placeholder="ค้นหาชื่อ หรือเบอร์โทร" />
             <x-royal.empty icon="fa-circle-check" :title="request('search') ? 'ไม่พบใบสมัครตามคำค้น' : 'ไม่มีใบสมัครรอตรวจ'" text="ใบสมัครทั้งหมดได้รับการตรวจเรียบร้อยแล้ว">
                 <a href="{{ route('admin.riders.index') }}" class="tr-btn"><i class="fas fa-arrow-left" aria-hidden="true"></i> กลับรายชื่อไรเดอร์</a>
@@ -29,7 +29,7 @@
         </section>
     @else
     <x-royal.desk :ids="$riders->pluck('id')" title="ตรวจใบสมัคร" icon="fa-motorcycle">
-        <section class="tr-card tp-card">
+        <section class="tr-card tr-card p-5">
             <x-royal.toolbar :action="route('admin.riders.pending')" search="search" placeholder="ค้นหาชื่อ หรือเบอร์โทร" />
             <div class="tr-table-wrap">
                 <table class="tr-table">

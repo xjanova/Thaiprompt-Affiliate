@@ -9,8 +9,8 @@
     @csrf
     @method('PUT')
 
-    <div class="grid xl:grid-cols-3 gap-5 items-start">
-        <x-royal.card title="ข้อมูลพื้นฐาน" icon="fa-address-card" class="xl:col-span-2">
+<section class="tr-card">
+        <x-royal.section title="ข้อมูลพื้นฐาน" icon="fa-address-card">
             <div class="grid md:grid-cols-2 gap-4">
                 <div>
                     <span class="tr-label">ผู้ใช้</span>
@@ -32,9 +32,9 @@
                     @error('email')<p class="tr-error">{{ $message }}</p>@enderror
                 </div>
             </div>
-        </x-royal.card>
+        </x-royal.section>
 
-        <x-royal.card title="รายละเอียด" icon="fa-align-left">
+        <x-royal.section title="รายละเอียด" icon="fa-align-left">
             <div class="grid gap-4">
                 <div>
                     <label class="tr-label" for="sp-address">ที่อยู่</label>
@@ -47,12 +47,9 @@
                     @error('description')<p class="tr-error">{{ $message }}</p>@enderror
                 </div>
             </div>
-        </x-royal.card>
-    </div>
+        </x-royal.section>
+</section>
 
-    <div class="flex flex-wrap justify-end gap-3 mt-5">
-        <a href="{{ route('admin.service-providers.show', $provider) }}" class="tr-btn">ยกเลิก</a>
-        <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึกการเปลี่ยนแปลง</button>
-    </div>
+    <x-royal.savebar label="บันทึกการเปลี่ยนแปลง" :cancel="route('admin.service-providers.show', $provider)" />
 </form>
 @endsection

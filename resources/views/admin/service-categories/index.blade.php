@@ -8,11 +8,11 @@
         <a href="{{ route('admin.service-categories.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่มหมวดหมู่ใหม่</a>
     </x-royal.page-header>
 
-    <div class="grid grid-cols-2 xl:grid-cols-3 gap-3 md:gap-4 mb-5">
-        <x-royal.kpi label="หมวดหมู่ทั้งหมด" :value="number_format($stats['total'] ?? 0)" icon="fa-layer-group" />
-        <x-royal.kpi label="หมวดหมู่ที่เปิดใช้งาน" :value="number_format($stats['active'] ?? 0)" icon="fa-circle-check" tone="success" />
-        <x-royal.kpi label="บริการทั้งหมด" :value="number_format($stats['total_services'] ?? 0)" icon="fa-bell-concierge" tone="info" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'หมวดหมู่ทั้งหมด', 'value' => number_format($stats['total'] ?? 0), 'icon' => 'fa-layer-group'],
+        ['label' => 'หมวดหมู่ที่เปิดใช้งาน', 'value' => number_format($stats['active'] ?? 0), 'icon' => 'fa-circle-check', 'tone' => 'success'],
+        ['label' => 'บริการทั้งหมด', 'value' => number_format($stats['total_services'] ?? 0), 'icon' => 'fa-bell-concierge', 'tone' => 'info'],
+    ]" />
 
     <x-royal.card title="รายการหมวดหมู่บริการ" icon="fa-list" flush class="overflow-hidden">
         @if($categories->isEmpty())

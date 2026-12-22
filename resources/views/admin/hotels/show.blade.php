@@ -8,12 +8,12 @@
     <a href="{{ route('hotels.show', $hotel->slug) }}" target="_blank" rel="noopener" class="tr-btn"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i> ดูหน้าเว็บ</a>
 </x-royal.page-header>
 
-<div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4 mb-5">
-    <x-royal.kpi label="จำนวนการดู" :value="number_format($hotel->view_count ?? 0)" icon="fa-eye" />
-    <x-royal.kpi label="จำนวนการจอง" :value="number_format($hotel->bookings->count())" icon="fa-calendar-check" tone="info" />
-    <x-royal.kpi label="รายได้รวม" :value="'฿'.number_format($hotel->bookings->where('status', 'completed')->sum('total_amount'))" icon="fa-coins" tone="success" />
-    <x-royal.kpi label="คะแนนรีวิว" :value="number_format($hotel->rating, 1).'/5.0'" icon="fa-star" tone="warning" :note="$hotel->reviews->count().' รีวิว'" />
-</div>
+<x-royal.stats class="mb-4 md:mb-5" :items="[
+    ['label' => 'จำนวนการดู', 'value' => number_format($hotel->view_count ?? 0), 'icon' => 'fa-eye'],
+    ['label' => 'จำนวนการจอง', 'value' => number_format($hotel->bookings->count()), 'icon' => 'fa-calendar-check', 'tone' => 'info'],
+    ['label' => 'รายได้รวม', 'value' => '฿'.number_format($hotel->bookings->where('status', 'completed')->sum('total_amount')), 'icon' => 'fa-coins', 'tone' => 'success'],
+    ['label' => 'คะแนนรีวิว', 'value' => number_format($hotel->rating, 1).'/5.0', 'icon' => 'fa-star', 'note' => $hotel->reviews->count().' รีวิว', 'tone' => 'warning'],
+]" />
 
 <div class="grid xl:grid-cols-3 gap-5 items-start">
     <div class="xl:col-span-2 grid gap-5 min-w-0">

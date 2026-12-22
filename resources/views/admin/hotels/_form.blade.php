@@ -1,7 +1,6 @@
 {{-- ฟอร์มโรงแรม ใช้ร่วมกันระหว่างหน้าเพิ่มและแก้ไข ($hotel เป็น null ตอนเพิ่ม) --}}
-<div class="grid xl:grid-cols-3 gap-5 items-start">
-    <div class="xl:col-span-2 grid gap-5 min-w-0">
-        <x-royal.card title="ข้อมูลพื้นฐานของโรงแรม" icon="fa-circle-info">
+<section class="tr-card">
+        <x-royal.section title="ข้อมูลพื้นฐานของโรงแรม" icon="fa-circle-info">
             <div class="grid md:grid-cols-2 gap-4">
                     <div>
                         <label class="tr-label" for="h-name">ชื่อโรงแรม <span class="req">*</span></label>
@@ -47,9 +46,9 @@
                     </div>
                 </div>
             </div>
-        </x-royal.card>
+        </x-royal.section>
 
-        <x-royal.card title="ที่ตั้งและแผนที่" icon="fa-location-dot">
+        <x-royal.section title="ที่ตั้งและแผนที่" icon="fa-location-dot">
             <div class="grid gap-4">
                     <div>
                         <label class="tr-label" for="h-address">ที่อยู่ <span class="req">*</span></label>
@@ -86,9 +85,9 @@
                     </div>
                     </div>
             </div>
-        </x-royal.card>
+        </x-royal.section>
 
-        <x-royal.card title="ข้อมูลติดต่อ" icon="fa-phone">
+        <x-royal.section title="ข้อมูลติดต่อ" icon="fa-phone">
             <div class="grid md:grid-cols-3 gap-4">
                     <div>
                         <label class="tr-label" for="h-phone">เบอร์โทรศัพท์</label>
@@ -106,9 +105,9 @@
                         @error('website')<p class="tr-error">{{ $message }}</p>@enderror
                     </div>
             </div>
-        </x-royal.card>
+        </x-royal.section>
 
-        <x-royal.card title="นโยบายและกฎระเบียบ" icon="fa-file-contract">
+        <x-royal.section title="นโยบายและกฎระเบียบ" icon="fa-file-contract">
             <div class="grid md:grid-cols-2 gap-4">
                     <div>
                         <label class="tr-label" for="h-check_in_time">เวลาเช็คอิน</label>
@@ -141,9 +140,9 @@
                     </div>
                 </div>
             </div>
-        </x-royal.card>
+        </x-royal.section>
 
-        <x-royal.card title="การตั้งค่า SEO" icon="fa-magnifying-glass">
+        <x-royal.section title="การตั้งค่า SEO" icon="fa-magnifying-glass">
             <p class="tr-help mt-0 mb-4">ข้อมูล SEO จะช่วยให้โรงแรมของคุณปรากฏในผลการค้นหาของ Google และ Search Engine อื่นๆ</p>
             <div class="grid gap-4">
                     <div>
@@ -163,11 +162,9 @@
                         @error('meta_keywords')<p class="tr-error">{{ $message }}</p>@enderror
                     </div>
             </div>
-        </x-royal.card>
-    </div>
+        </x-royal.section>
 
-    <div class="grid gap-5 min-w-0">
-        <x-royal.card title="รูปภาพและสื่อ" icon="fa-images">
+        <x-royal.section title="รูปภาพและสื่อ" icon="fa-images">
             <div class="grid gap-4">
                 <div>
                     <label class="tr-label" for="h-main_image">รูปหลัก</label>
@@ -185,9 +182,9 @@
                     <p class="tr-help">เลือกหลายรูปพร้อมกัน (Ctrl+Click)</p>
                 </div>
             </div>
-        </x-royal.card>
+        </x-royal.section>
 
-        <x-royal.card title="สิ่งอำนวยความสะดวก" icon="fa-bell-concierge">
+        <x-royal.section title="สิ่งอำนวยความสะดวก" icon="fa-bell-concierge">
             @php($checkedFacilities = old('facilities', $hotel ? $hotel->facilities->pluck('id')->all() : []))
             <div class="max-h-96 overflow-y-auto grid sm:grid-cols-2 xl:grid-cols-1 gap-2 pr-1">
                 @forelse($facilities as $facility)
@@ -199,9 +196,9 @@
                     <p class="tr-hint">ยังไม่มีรายการสิ่งอำนวยความสะดวก</p>
                 @endforelse
             </div>
-        </x-royal.card>
+        </x-royal.section>
 
-        <x-royal.card title="การตั้งค่า" icon="fa-gear">
+        <x-royal.section title="การตั้งค่า" icon="fa-gear">
             <div class="grid gap-4">
                 <label class="flex items-start gap-3 cursor-pointer">
                     <input type="hidden" name="is_active" value="0">
@@ -237,14 +234,10 @@
                         @error('gp_rate')<p class="tr-error">{{ $message }}</p>@enderror
                     </div>
             </div>
-        </x-royal.card>
+        </x-royal.section>
+</section>
+<x-royal.savebar :label="$hotel ? 'บันทึกการแก้ไข' : 'บันทึกโรงแรม'" :cancel="$hotel ? route('admin.hotels.show', $hotel->id) : route('admin.hotels.index')" />
 
-        <div class="grid gap-3">
-            <button type="submit" class="tr-btn tr-btn-primary tr-btn-block"><i class="fas fa-floppy-disk" aria-hidden="true"></i> {{ $hotel ? 'บันทึกการแก้ไข' : 'บันทึกโรงแรม' }}</button>
-            <a href="{{ $hotel ? route('admin.hotels.show', $hotel->id) : route('admin.hotels.index') }}" class="tr-btn tr-btn-block">ยกเลิก</a>
-        </div>
-    </div>
-</div>
 
 @push('scripts')
 <script>

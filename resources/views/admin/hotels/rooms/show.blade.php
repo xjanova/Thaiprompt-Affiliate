@@ -13,14 +13,16 @@
     </form>
 </x-royal.page-header>
 
-<div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4 mb-5">
-    <x-royal.kpi label="จำนวนห้องทั้งหมด" :value="number_format($roomType->total_rooms)" icon="fa-door-closed" />
-    <x-royal.kpi label="ผู้เข้าพักสูงสุด" :value="$roomType->max_occupancy" icon="fa-users" tone="info" />
-    <x-royal.kpi label="การจองทั้งหมด" :value="number_format($stats['total_bookings'])" icon="fa-calendar-check" tone="success" />
-    <x-royal.kpi label="รายได้ที่ชำระแล้ว" :value="'฿'.number_format($stats['total_revenue'])" icon="fa-coins" tone="success" />
-</div>
+<x-royal.stats class="mb-4 md:mb-5" :items="[
+    ['label' => 'จำนวนห้องทั้งหมด', 'value' => number_format($roomType->total_rooms), 'icon' => 'fa-door-closed'],
+    ['label' => 'ผู้เข้าพักสูงสุด', 'value' => $roomType->max_occupancy, 'icon' => 'fa-users', 'tone' => 'info'],
+    ['label' => 'การจองทั้งหมด', 'value' => number_format($stats['total_bookings']), 'icon' => 'fa-calendar-check', 'tone' => 'success'],
+    ['label' => 'รายได้ที่ชำระแล้ว', 'value' => '฿'.number_format($stats['total_revenue']), 'icon' => 'fa-coins', 'tone' => 'success'],
+]" />
 
+@php($hasMedia = $roomType->main_image || $roomType->gallery_images || $roomType->description || $roomType->amenities)
 <div class="grid xl:grid-cols-3 gap-5 items-start">
+    @if($hasMedia)
     <div class="xl:col-span-2 grid gap-5 min-w-0">
         @if($roomType->main_image || $roomType->gallery_images)
             <x-royal.card title="รูปภาพห้องพัก" icon="fa-images">
@@ -53,8 +55,9 @@
             </x-royal.card>
         @endif
     </div>
+    @endif
 
-    <div class="grid gap-5 min-w-0">
+    <div class="grid gap-5 min-w-0 {{ $hasMedia ? '' : 'xl:col-span-3 md:grid-cols-3 items-start' }}">
         <x-royal.card title="ข้อมูลห้องพัก" icon="fa-circle-info">
             <dl class="tr-dl">
                 <div><dt>สถานะห้อง</dt><dd><x-royal.status :value="$roomType->is_active ? 'active' : 'inactive'" :label="$roomType->is_active ? 'เปิดใช้งาน' : 'ปิดใช้งาน'" />@if($roomType->is_popular) <span class="tr-pill">ห้องยอดนิยม</span>@endif</dd></div>

@@ -239,17 +239,21 @@ class AppServiceProvider extends ServiceProvider
                 9 => 'กันยายน', 10 => 'ตุลาคม', 11 => 'พฤศจิกายน', 12 => 'ธันวาคม',
             ];
 
-            $result = $this->format($format);
+            // แปลงทีละตัวรูปแบบ — ห้ามแทนที่ในข้อความที่จัดรูปแบบแล้ว เพราะเลขปีสองหลักไปทับวันที่/เวลา
+            // (ปี 2026: วันที่ 26 เคยแสดงเป็น 69 และ 13:26 เป็น 13:69)
             $month = (int) $this->format('n');
-            $thaiYear = $this->format('Y') + 543;
-
-            // แทนที่ชื่อเดือนแบบเต็ม (F)
-            $result = str_replace($this->format('F'), $thaiMonthsFull[$month], $result);
-            // แทนที่ชื่อเดือนแบบย่อ (M)
-            $result = str_replace($this->format('M'), $thaiMonths[$month], $result);
-            // แทนที่ปี ค.ศ. เป็น พ.ศ. (Y หรือ y)
-            $result = str_replace($this->format('Y'), $thaiYear, $result);
-            $result = str_replace($this->format('y'), substr($thaiYear, -2), $result);
+            $thaiYear = (string) ((int) $this->format('Y') + 543);
+            $result = '';
+            foreach (preg_split('/(\\\\.)|/u', $format, -1, PREG_SPLIT_NO_EMPTY | PREG_SPLIT_DELIM_CAPTURE) as $token) {
+                $result .= match (true) {
+                    $token === 'F' => $thaiMonthsFull[$month],
+                    $token === 'M' => $thaiMonths[$month],
+                    $token === 'Y' => $thaiYear,
+                    $token === 'y' => substr($thaiYear, -2),
+                    strlen($token) === 1 || $token[0] === '\\' => $this->format($token),
+                    default => $token,
+                };
+            }
 
             return $result;
         });

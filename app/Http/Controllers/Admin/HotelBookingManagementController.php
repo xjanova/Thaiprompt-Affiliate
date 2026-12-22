@@ -8,6 +8,7 @@ use App\Models\HotelBooking;
 use App\Models\RoomType;
 use App\Models\User;
 use App\Services\HotelBookingService;
+use App\Support\AdminErrorText;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -75,7 +76,10 @@ class HotelBookingManagementController extends Controller
             'total_revenue' => HotelBooking::where('payment_status', 'paid')->sum('total_amount'),
         ];
 
-        return view('admin.hotels.bookings.index', compact('bookings', 'hotels', 'stats'));
+        // จำนวนต่อแท็บสถานะ
+        $statusCounts = HotelBooking::selectRaw('status, count(*) as c')->groupBy('status')->pluck('c', 'status');
+
+        return view('admin.hotels.bookings.index', compact('bookings', 'hotels', 'stats', 'statusCounts'));
     }
 
     /**
@@ -87,7 +91,7 @@ class HotelBookingManagementController extends Controller
             'hotel',
             'roomType',
             'user',
-            'affiliate',
+            'mlmMember',
             'paymentTransaction',
             'review',
         ])->findOrFail($id);
@@ -138,9 +142,9 @@ class HotelBookingManagementController extends Controller
                 $booking->update(['internal_notes' => $request->internal_notes]);
             }
 
-            return back()->with('success', 'Booking status updated successfully.');
+            return back()->with('success', 'อัปเดตสถานะการจองแล้ว');
         } catch (\Exception $e) {
-            return back()->with('error', $e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -165,9 +169,9 @@ class HotelBookingManagementController extends Controller
                 $refundAmount
             );
 
-            return back()->with('success', 'Booking cancelled successfully.');
+            return back()->with('success', 'ยกเลิกการจองแล้ว');
         } catch (\Exception $e) {
-            return back()->with('error', $e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -221,11 +225,11 @@ class HotelBookingManagementController extends Controller
 
             return redirect()
                 ->route('admin.hotels.bookings.show', $booking->id)
-                ->with('success', 'Booking created successfully!');
+                ->with('success', 'สร้างการจองแล้ว');
         } catch (\Exception $e) {
             return back()
                 ->withInput()
-                ->with('error', $e->getMessage());
+                ->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -235,7 +239,7 @@ class HotelBookingManagementController extends Controller
     public function export(Request $request)
     {
         // TODO: Implement export functionality (CSV/Excel)
-        return back()->with('info', 'Export feature coming soon.');
+        return back()->with('info', 'ยังไม่รองรับการส่งออกข้อมูลการจองโรงแรม');
     }
 
     /**

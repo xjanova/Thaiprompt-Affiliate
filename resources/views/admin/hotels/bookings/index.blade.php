@@ -10,50 +10,33 @@
         <a href="{{ route('admin.hotels.bookings.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> จองแบบ Manual</a>
     </x-royal.page-header>
 
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4 mb-5">
-        <x-royal.kpi label="การจองทั้งหมด" :value="number_format($stats['total'])" icon="fa-calendar-check" />
-        <x-royal.kpi label="รอชำระเงิน" :value="number_format($stats['pending'])" icon="fa-clock" tone="warning" />
-        <x-royal.kpi label="ยืนยันแล้ว" :value="number_format($stats['confirmed'])" icon="fa-circle-check" tone="success" />
-        <x-royal.kpi label="รายได้รวม" :value="'฿'.number_format($stats['total_revenue'])" icon="fa-coins" tone="info" />
-    </div>
+<div class="space-y-4 md:space-y-5">
 
-    <div class="tr-card mb-5">
-        <form method="GET" action="{{ route('admin.hotels.bookings.index') }}" class="tr-filter md:grid-cols-3 xl:grid-cols-[minmax(0,1fr)_180px_240px_170px_170px_auto]">
-            <div>
-                <label class="tr-label" for="hb-search">ค้นหา</label>
-                <input type="text" id="hb-search" name="search" value="{{ request('search') }}" placeholder="ค้นหาเลขที่จอง, ชื่อผู้จอง..." class="tr-input">
-            </div>
-            <div>
-                <label class="tr-label" for="hb-status">สถานะ</label>
-                <select id="hb-status" name="status" class="tr-select">
-                    <option value="all">สถานะทั้งหมด</option>
-                    @foreach(['pending' => 'รอชำระเงิน', 'confirmed' => 'ยืนยันแล้ว', 'checked_in' => 'เช็คอินแล้ว', 'checked_out' => 'เช็คเอาท์แล้ว', 'cancelled' => 'ยกเลิกแล้ว', 'completed' => 'เสร็จสิ้น'] as $value => $text)
-                        <option value="{{ $value }}" @selected(request('status') === $value)>{{ $text }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label class="tr-label" for="hb-hotel">โรงแรม</label>
-                <select id="hb-hotel" name="hotel_id" class="tr-select">
-                    <option value="">โรงแรมทั้งหมด</option>
-                    @foreach($hotels as $hotel)
-                        <option value="{{ $hotel->id }}" @selected(request('hotel_id') == $hotel->id)>{{ $hotel->name }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label class="tr-label" for="hb-from">เช็คอินตั้งแต่</label>
-                <input type="date" id="hb-from" name="date_from" value="{{ request('date_from') }}" class="tr-input">
-            </div>
-            <div>
-                <label class="tr-label" for="hb-to">เช็คเอาท์ถึง</label>
-                <input type="date" id="hb-to" name="date_to" value="{{ request('date_to') }}" class="tr-input">
-            </div>
-            <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</button>
-        </form>
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'การจองทั้งหมด', 'value' => number_format($stats['total']), 'icon' => 'fa-calendar-check'],
+        ['label' => 'รอชำระเงิน', 'value' => number_format($stats['pending']), 'icon' => 'fa-clock', 'tone' => 'warning'],
+        ['label' => 'ยืนยันแล้ว', 'value' => number_format($stats['confirmed']), 'icon' => 'fa-circle-check', 'tone' => 'success'],
+        ['label' => 'รายได้รวม', 'value' => '฿'.number_format($stats['total_revenue']), 'icon' => 'fa-coins', 'tone' => 'info'],
+    ]" />
 
-    <x-royal.card title="รายการจอง" icon="fa-list" flush class="overflow-hidden">
+    <section class="tr-card">
+        @php
+            $trTabs = [['label' => 'ทั้งหมด', 'href' => route('admin.hotels.bookings.index'), 'active' => in_array(request('status'), [null, '', 'all'], true), 'count' => $stats['total'], 'icon' => 'fa-list']];
+            foreach (['pending' => ['รอชำระเงิน', 'fa-clock'], 'confirmed' => ['ยืนยันแล้ว', 'fa-circle-check'], 'checked_in' => ['เช็คอินแล้ว', 'fa-door-open'], 'checked_out' => ['เช็คเอาท์แล้ว', 'fa-door-closed'], 'completed' => ['เสร็จสิ้น', 'fa-flag-checkered'], 'cancelled' => ['ยกเลิกแล้ว', 'fa-ban']] as $v => [$l, $ic]) {
+                $trTabs[] = ['label' => $l, 'href' => route('admin.hotels.bookings.index', ['status' => $v]), 'active' => request('status') === $v, 'count' => (int) ($statusCounts[$v] ?? 0), 'icon' => $ic];
+            }
+        @endphp
+        <x-royal.tabs label="สถานะการจอง" :items="$trTabs" />
+        <x-royal.toolbar :action="route('admin.hotels.bookings.index')" search="search" placeholder="เลขที่จอง หรือชื่อผู้จอง" :keep="['status', 'payment_status']">
+            <select name="hotel_id" class="tr-select" aria-label="โรงแรม">
+                <option value="">โรงแรมทั้งหมด</option>
+                @foreach($hotels as $hotel)
+                    <option value="{{ $hotel->id }}" @selected(request('hotel_id') == $hotel->id)>{{ $hotel->name }}</option>
+                @endforeach
+            </select>
+            <input type="date" name="date_from" value="{{ request('date_from') }}" class="tr-input" aria-label="เช็คอินตั้งแต่" title="เช็คอินตั้งแต่">
+            <input type="date" name="date_to" value="{{ request('date_to') }}" class="tr-input" aria-label="เช็คเอาท์ถึง" title="เช็คเอาท์ถึง">
+        </x-royal.toolbar>
         @if($bookings->count())
             <div class="tr-table-wrap">
                 <table class="tr-table">
@@ -83,14 +66,15 @@
                 </table>
             </div>
         @else
-            <x-royal.empty title="ไม่พบข้อมูลการจอง" icon="fa-calendar-xmark" />
+            <x-royal.empty title="ไม่พบข้อมูลการจอง" icon="fa-calendar-xmark">
+                <a href="{{ route('admin.hotels.bookings.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> จองแบบ Manual</a>
+            </x-royal.empty>
         @endif
-    </x-royal.card>
+    </section>
 
-    @if($bookings->hasPages())
-        <div class="mt-5">{{ $bookings->links('components.royal.pagination') }}</div>
-    @endif
+    {{ $bookings->links('components.royal.pagination') }}
 
     @include('admin.hotels.bookings._cancel')
+</div>
 </div>
 @endsection

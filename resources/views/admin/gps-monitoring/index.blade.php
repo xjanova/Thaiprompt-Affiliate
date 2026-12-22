@@ -25,16 +25,23 @@
             <button type="button" class="tr-btn" @click="refreshData()" :disabled="loading"><i class="fas fa-rotate" :class="loading && 'fa-spin'" aria-hidden="true"></i> รีเฟรช</button>
         </x-royal.page-header>
 
-        <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4 mb-4 md:mb-5">
-            @foreach([['ผู้ให้บริการออนไลน์', 'activeProviders', 'fa-motorcycle'], ['ผู้ใช้ที่แชร์ตำแหน่ง', 'activeUsers', 'fa-users'], ['งานที่กำลังดำเนินการ', 'activeBookings', 'fa-calendar-check'], ['อัปเดตตำแหน่ง/นาที', 'totalUpdates', 'fa-satellite-dish']] as [$label, $key, $icon])
-                <div class="tr-card tr-kpi">
-                    <span class="tr-kpi-ic" aria-hidden="true"><i class="fas {{ $icon }}"></i></span>
-                    <span class="min-w-0 block">
-                        <span class="tr-kpi-label block">{{ $label }}</span>
-                        <span class="tr-kpi-value block" x-text="stats.{{ $key }}">0</span>
-                    </span>
-                </div>
-            @endforeach
+        <div class="tr-card tr-stats mb-4 md:mb-5">
+            <div class="tr-stat">
+                <i class="fas fa-motorcycle" aria-hidden="true"></i>
+                <span class="tr-stat-t"><span class="tr-stat-l">ผู้ให้บริการออนไลน์</span><span class="tr-stat-v"><b x-text="stats.activeProviders">0</b></span></span>
+            </div>
+            <div class="tr-stat">
+                <i class="fas fa-users" aria-hidden="true"></i>
+                <span class="tr-stat-t"><span class="tr-stat-l">ผู้ใช้ที่แชร์ตำแหน่ง</span><span class="tr-stat-v"><b x-text="stats.activeUsers">0</b></span></span>
+            </div>
+            <div class="tr-stat">
+                <i class="fas fa-calendar-check" aria-hidden="true"></i>
+                <span class="tr-stat-t"><span class="tr-stat-l">งานที่กำลังดำเนินการ</span><span class="tr-stat-v"><b x-text="stats.activeBookings">0</b></span></span>
+            </div>
+            <div class="tr-stat">
+                <i class="fas fa-satellite-dish" aria-hidden="true"></i>
+                <span class="tr-stat-t"><span class="tr-stat-l">อัปเดตตำแหน่ง/นาที</span><span class="tr-stat-v"><b x-text="stats.totalUpdates">0</b></span></span>
+            </div>
         </div>
     </div>
 

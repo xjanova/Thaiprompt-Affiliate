@@ -1,5 +1,6 @@
 {{-- ช่องกรอกร่วมของหน้าสร้าง/แก้ไขบริการ · $service = null ตอนสร้าง · ต้องอยู่ใน <form x-data="serviceForm()"> --}}
-<x-royal.card title="ข้อมูลพื้นฐาน" icon="fa-circle-info">
+<section class="tr-card">
+<x-royal.section title="ข้อมูลพื้นฐาน" icon="fa-circle-info">
     <div class="grid md:grid-cols-2 gap-4">
         <div>
             <label class="tr-label" for="sv-category">หมวดหมู่บริการ <span class="req">*</span></label>
@@ -29,9 +30,9 @@
             @error('description')<p class="tr-error">{{ $message }}</p>@enderror
         </div>
     </div>
-</x-royal.card>
+</x-royal.section>
 
-<x-royal.card title="ราคาและค่าธรรมเนียม" icon="fa-baht-sign">
+<x-royal.section title="ราคาและค่าธรรมเนียม" icon="fa-baht-sign">
     <div class="grid md:grid-cols-2 gap-4">
         <div>
             <label class="tr-label" for="sv-price">ราคาพื้นฐาน (บาท) <span class="req">*</span></label>
@@ -43,11 +44,6 @@
             <input type="number" id="sv-duration" name="duration_minutes" value="{{ old('duration_minutes', $service?->duration_minutes ?? 60) }}" required min="1" step="1" class="tr-input tr-num" @error('duration_minutes') aria-invalid="true" @enderror>
             @error('duration_minutes')<p class="tr-error">{{ $message }}</p>@enderror
         </div>
-    </div>
-
-    <div class="tr-alert is-warning mt-5">
-        <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
-        <div>ช่องด้านล่าง (ค่าแพลตฟอร์ม, Provider PV, Cashback, VAT, PV Value) <strong>ระบบยังไม่บันทึกค่าจากหน้านี้</strong></div>
     </div>
 
     <div class="grid md:grid-cols-2 2xl:grid-cols-3 gap-4 mt-4">
@@ -62,12 +58,13 @@
                 <label class="tr-label" for="sv-{{ $field }}">{{ $label }}</label>
                 <input type="number" id="sv-{{ $field }}" name="{{ $field }}" x-model.number="{{ $model }}" value="{{ old($field, $service?->{$field} ?? $default) }}" min="0" @if($max) max="{{ $max }}" @endif step="0.01" class="tr-input tr-num">
                 <p class="tr-help">{{ $help }}</p>
+                @error($field)<p class="tr-error">{{ $message }}</p>@enderror
             </div>
         @endforeach
     </div>
-</x-royal.card>
+</x-royal.section>
 
-<x-royal.card title="การตั้งค่า" icon="fa-gear">
+<x-royal.section title="การตั้งค่า" icon="fa-gear">
     <div class="grid md:grid-cols-2 gap-4">
         {{-- hidden 0 ส่งค่าเมื่อปิดสวิตช์ ไม่เช่นนั้นปิดแล้วค่าเดิมค้าง --}}
         <label class="tr-option">
@@ -81,7 +78,8 @@
             <span><b class="block">เปิดใช้งานบริการ</b><span class="tr-hint">บริการที่ปิดใช้งานจะไม่แสดงในหน้าเว็บไซต์</span></span>
         </label>
     </div>
-</x-royal.card>
+</x-royal.section>
+</section>
 
 @push('scripts')
 <script>

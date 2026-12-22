@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Hotel;
 use App\Models\RoomType;
 use App\Services\RoomAvailabilityService;
+use App\Support\AdminErrorText;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -101,11 +102,11 @@ class RoomTypeManagementController extends Controller
 
             return redirect()
                 ->route('admin.hotels.rooms.show', [$hotel->id, $roomType->id])
-                ->with('success', 'Room type created successfully!');
+                ->with('success', 'เพิ่มประเภทห้องแล้ว');
         } catch (\Exception $e) {
             return back()
                 ->withInput()
-                ->with('error', 'Failed to create room type: '.$e->getMessage());
+                ->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -200,11 +201,11 @@ class RoomTypeManagementController extends Controller
 
             return redirect()
                 ->route('admin.hotels.rooms.show', [$hotel->id, $roomType->id])
-                ->with('success', 'Room type updated successfully!');
+                ->with('success', 'บันทึกประเภทห้องแล้ว');
         } catch (\Exception $e) {
             return back()
                 ->withInput()
-                ->with('error', 'Failed to update room type: '.$e->getMessage());
+                ->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -218,14 +219,14 @@ class RoomTypeManagementController extends Controller
 
         // Check if has active bookings
         if ($roomType->bookings()->whereIn('status', ['pending', 'confirmed', 'checked_in'])->exists()) {
-            return back()->with('error', 'Cannot delete room type with active bookings.');
+            return back()->with('error', 'ลบไม่ได้ ประเภทห้องนี้ยังมีการจองค้างอยู่');
         }
 
         $roomType->delete();
 
         return redirect()
             ->route('admin.hotels.rooms.index', $hotelId)
-            ->with('success', 'Room type deleted successfully.');
+            ->with('success', 'ลบประเภทห้องแล้ว');
     }
 
     /**
@@ -293,7 +294,7 @@ class RoomTypeManagementController extends Controller
 
             return back()->with('success', $message);
         } catch (\Exception $e) {
-            return back()->with('error', $e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 

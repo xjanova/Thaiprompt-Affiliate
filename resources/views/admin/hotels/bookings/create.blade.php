@@ -9,9 +9,8 @@
       x-data="{ hotel: @js((string) old('hotel_id', '')), checkIn: @js(old('check_in_date', '')), checkOut: @js(old('check_out_date', '')),
                 get nights() { const d = (new Date(this.checkOut) - new Date(this.checkIn)) / 86400000; return d > 0 ? Math.ceil(d) : 0; } }">
     @csrf
-    <div class="grid xl:grid-cols-3 gap-5 items-start">
-        <div class="grid gap-5 min-w-0">
-            <x-royal.card title="โรงแรมและห้องพัก" icon="fa-hotel">
+<section class="tr-card">
+            <x-royal.section title="โรงแรมและห้องพัก" icon="fa-hotel">
                 <div class="grid gap-4">
                 <div>
                     <label class="tr-label" for="bc-hotel_id">เลือกโรงแรม <span class="req">*</span></label>
@@ -38,9 +37,9 @@
                     @error('number_of_rooms')<p class="tr-error">{{ $message }}</p>@enderror
                 </div>
                 </div>
-            </x-royal.card>
+            </x-royal.section>
 
-            <x-royal.card title="วันที่เข้าพัก" icon="fa-calendar-days">
+            <x-royal.section title="วันที่เข้าพัก" icon="fa-calendar-days">
                 <div class="grid md:grid-cols-2 gap-4">
                 <div>
                     <label class="tr-label" for="bc-check_in_date">วันเช็คอิน <span class="req">*</span></label>
@@ -54,10 +53,9 @@
                 </div>
                 </div>
                 <div class="tr-total mt-4"><span class="tr-hint">จำนวนคืน</span><b><span x-text="nights">0</span> คืน</b></div>
-            </x-royal.card>
-        </div>
+            </x-royal.section>
 
-        <x-royal.card title="ข้อมูลผู้เข้าพัก" icon="fa-user">
+        <x-royal.section title="ข้อมูลผู้เข้าพัก" icon="fa-user">
             <div class="grid gap-4">
                 <div>
                     <label class="tr-label" for="bc-guest_name">ชื่อผู้เข้าพัก <span class="req">*</span></label>
@@ -96,10 +94,9 @@
                 </div>
                 </div>
             </div>
-        </x-royal.card>
+        </x-royal.section>
 
-        <div class="grid gap-5 min-w-0">
-            <x-royal.card title="การชำระเงินและสถานะ" icon="fa-credit-card">
+            <x-royal.section title="การชำระเงินและสถานะ" icon="fa-credit-card">
                 <div class="grid gap-4">
                 <div>
                     <label class="tr-label" for="bc-payment_method">วิธีชำระเงิน <span class="req">*</span></label>
@@ -126,18 +123,14 @@
                 </div>
                 <p class="tr-help m-0">สถานะ "ยืนยันแล้ว" ระบบจะบันทึกเป็นชำระแล้วด้วย · วิธีชำระเงินยังไม่ถูกบันทึกลงการจอง</p>
                 </div>
-            </x-royal.card>
+            </x-royal.section>
 
-            <x-royal.card title="คำขอพิเศษ" icon="fa-comment">
+            <x-royal.section title="คำขอพิเศษ" icon="fa-comment">
                 <label class="tr-sr" for="bc-special">คำขอพิเศษ</label>
                 <textarea id="bc-special" name="special_requests" rows="4" class="tr-textarea" placeholder="กรอกคำขอพิเศษ เช่น ชั้นสูง, เตียงเสริม, ห้องปลอดบุหรี่ ฯลฯ">{{ old('special_requests') }}</textarea>
-            </x-royal.card>
+            </x-royal.section>
+</section>
+<x-royal.savebar label="สร้างการจอง" :cancel="route('admin.hotels.bookings.index')" />
 
-            <div class="grid gap-3">
-                <button type="submit" class="tr-btn tr-btn-primary tr-btn-block"><i class="fas fa-floppy-disk" aria-hidden="true"></i> สร้างการจอง</button>
-                <a href="{{ route('admin.hotels.bookings.index') }}" class="tr-btn tr-btn-block">ยกเลิก</a>
-            </div>
-        </div>
-    </div>
 </form>
 @endsection

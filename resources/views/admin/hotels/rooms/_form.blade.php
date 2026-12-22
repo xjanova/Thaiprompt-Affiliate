@@ -1,7 +1,6 @@
 {{-- ฟอร์มห้องพัก ใช้ร่วมกันระหว่างหน้าเพิ่มและแก้ไข ($roomType เป็น null ตอนเพิ่ม) --}}
-<div class="grid xl:grid-cols-3 gap-5 items-start">
-    <div class="xl:col-span-2 grid gap-5 min-w-0">
-        <x-royal.card title="ข้อมูลพื้นฐาน" icon="fa-circle-info">
+<section class="tr-card">
+        <x-royal.section title="ข้อมูลพื้นฐาน" icon="fa-circle-info">
             <div class="grid md:grid-cols-2 gap-4">
                 <div>
                     <label class="tr-label" for="name">ชื่อห้องพัก <span class="req">*</span></label>
@@ -37,9 +36,9 @@
                     </select>
                 </div>
             </div>
-        </x-royal.card>
+        </x-royal.section>
 
-        <x-royal.card title="จำนวนผู้เข้าพักและเตียง" icon="fa-users">
+        <x-royal.section title="จำนวนผู้เข้าพักและเตียง" icon="fa-users">
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <div>
                     <label class="tr-label" for="max_adults">ผู้ใหญ่สูงสุด <span class="req">*</span></label>
@@ -80,9 +79,9 @@
                 </template>
                 <button type="button" class="tr-btn tr-btn-sm" @click="beds.push({ type: '', count: 1 })"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่มเตียง</button>
             </fieldset>
-        </x-royal.card>
+        </x-royal.section>
 
-        <x-royal.card title="ราคา" icon="fa-tag">
+        <x-royal.section title="ราคา" icon="fa-tag">
             <div class="grid md:grid-cols-2 gap-4">
                 <div>
                     <label class="tr-label" for="base_price">ราคาพื้นฐาน (บาท/คืน) <span class="req">*</span></label>
@@ -97,9 +96,9 @@
                 </div>
             </div>
             <x-hotel-price-preview :hotel="$hotel" input="base_price" />
-        </x-royal.card>
+        </x-royal.section>
 
-        <x-royal.card title="สิ่งอำนวยความสะดวก" icon="fa-bell-concierge">
+        <x-royal.section title="สิ่งอำนวยความสะดวก" icon="fa-bell-concierge">
             @php
                 $amenityOptions = ['Free WiFi' => 'Free WiFi', 'Air Conditioning' => 'เครื่องปรับอากาศ', 'TV' => 'ทีวี', 'Minibar' => 'มินิบาร์', 'Safe' => 'ตู้เซฟ', 'Balcony' => 'ระเบียง', 'Bathtub' => 'อ่างอาบน้ำ', 'Desk' => 'โต๊ะทำงาน', 'Coffee Maker' => 'เครื่องชงกาแฟ', 'Hairdryer' => 'ไดร์เป่าผม', 'Shower' => 'ฝักบัว', 'Telephone' => 'โทรศัพท์'];
                 $checkedAmenities = old('_token') ? old('amenities', []) : ($roomType->amenities ?? []);
@@ -116,11 +115,9 @@
                     </label>
                 @endforeach
             </div>
-        </x-royal.card>
-    </div>
+        </x-royal.section>
 
-    <div class="grid gap-5 min-w-0">
-        <x-royal.card title="รูปภาพ" icon="fa-images">
+        <x-royal.section title="รูปภาพ" icon="fa-images">
             <div class="grid gap-4">
                 <div>
                     <label class="tr-label" for="main_image">รูปหลัก</label>
@@ -150,9 +147,9 @@
                     </div>
                 </div>
             </div>
-        </x-royal.card>
+        </x-royal.section>
 
-        <x-royal.card title="การตั้งค่า" icon="fa-gear">
+        <x-royal.section title="การตั้งค่า" icon="fa-gear">
             <div class="grid gap-4">
                 <label class="flex items-start justify-between gap-3 cursor-pointer">
                     <span><b class="block">เปิดใช้งาน</b><span class="tr-hint">ห้องพักนี้จะแสดงให้ลูกค้าเห็นและสามารถจองได้</span></span>
@@ -163,14 +160,10 @@
                     <span><input type="hidden" name="is_popular" value="0"><input type="checkbox" name="is_popular" value="1" id="is_popular" class="tr-switch" @checked(old('is_popular', $roomType->is_popular ?? false))></span>
                 </label>
             </div>
-        </x-royal.card>
+        </x-royal.section>
+</section>
+<x-royal.savebar :label="$roomType ? 'บันทึกการแก้ไข' : 'บันทึกห้องพัก'" :cancel="route('admin.hotels.rooms.index', $hotel->id)" />
 
-        <div class="grid gap-3">
-            <button type="submit" class="tr-btn tr-btn-primary tr-btn-block"><i class="fas fa-floppy-disk" aria-hidden="true"></i> {{ $roomType ? 'บันทึกการแก้ไข' : 'บันทึกห้องพัก' }}</button>
-            <a href="{{ route('admin.hotels.rooms.index', $hotel->id) }}" class="tr-btn tr-btn-block">ยกเลิก</a>
-        </div>
-    </div>
-</div>
 
 @push('scripts')
 @php

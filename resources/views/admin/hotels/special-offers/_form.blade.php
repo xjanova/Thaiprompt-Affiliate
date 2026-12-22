@@ -1,7 +1,6 @@
 {{-- ฟอร์มโปรโมชั่น ใช้ร่วมกันระหว่างหน้าสร้างและแก้ไข ($offer เป็น null ตอนสร้าง) --}}
-<div class="grid xl:grid-cols-3 gap-5 items-start">
-    <div class="xl:col-span-2 grid gap-5 min-w-0">
-        <x-royal.card title="ข้อมูลพื้นฐาน" icon="fa-circle-info">
+<section class="tr-card">
+        <x-royal.section title="ข้อมูลพื้นฐาน" icon="fa-circle-info">
             <div class="grid md:grid-cols-2 gap-4">
                 <div class="md:col-span-2">
                     <label class="tr-label" for="hotel_id">โรงแรม <span class="req">*</span></label>
@@ -30,9 +29,9 @@
                     @error('description')<p class="tr-error">{{ $message }}</p>@enderror
                 </div>
             </div>
-        </x-royal.card>
+        </x-royal.section>
 
-        <x-royal.card title="การตั้งค่าส่วนลด" icon="fa-percent">
+        <x-royal.section title="การตั้งค่าส่วนลด" icon="fa-percent">
             <div class="grid md:grid-cols-2 gap-4">
                 <div>
                     <label class="tr-label" for="discount_type">ประเภทส่วนลด <span class="req">*</span></label>
@@ -66,9 +65,9 @@
                     @error('min_amount')<p class="tr-error">{{ $message }}</p>@enderror
                 </div>
             </div>
-        </x-royal.card>
+        </x-royal.section>
 
-        <x-royal.card title="ระยะเวลาและข้อจำกัด" icon="fa-calendar-days">
+        <x-royal.section title="ระยะเวลาและข้อจำกัด" icon="fa-calendar-days">
             <div class="grid md:grid-cols-3 gap-4">
                 <div>
                     <label class="tr-label" for="valid_from">วันที่เริ่มต้น <span class="req">*</span></label>
@@ -100,11 +99,9 @@
                     <p class="tr-help">หากไม่เลือก จะใช้ได้ทุกวัน</p>
                 </fieldset>
             </div>
-        </x-royal.card>
-    </div>
+        </x-royal.section>
 
-    <div class="grid gap-5 min-w-0">
-        <x-royal.card title="สถานะ" icon="fa-toggle-on">
+        <x-royal.section title="สถานะ" icon="fa-toggle-on">
             <div class="grid gap-3">
                 <label class="flex items-center justify-between gap-3 cursor-pointer">
                     <span>เปิดใช้งาน</span>
@@ -115,9 +112,9 @@
                     <input type="checkbox" id="is_featured" name="is_featured" value="1" class="tr-switch" @checked(old('_token') ? old('is_featured') : ($offer->is_featured ?? false))>
                 </label>
             </div>
-        </x-royal.card>
+        </x-royal.section>
 
-        <x-royal.card title="รูปแบนเนอร์" icon="fa-image">
+        <x-royal.section title="รูปแบนเนอร์" icon="fa-image">
             @if($offer?->banner_image)
                 <img src="{{ Storage::url($offer->banner_image) }}" alt="แบนเนอร์ปัจจุบัน" class="w-full rounded-lg mb-3" x-show="!bannerPreview">
             @endif
@@ -126,9 +123,9 @@
             <input type="file" id="banner_image" name="banner_image" accept="image/*" class="tr-input" @change="previewBanner($event)">
             <p class="tr-help">รองรับไฟล์ JPG, PNG (สูงสุด 5MB)</p>
             @error('banner_image')<p class="tr-error">{{ $message }}</p>@enderror
-        </x-royal.card>
+        </x-royal.section>
 
-        <x-royal.card title="ห้องพักที่ใช้ได้" icon="fa-bed">
+        <x-royal.section title="ห้องพักที่ใช้ได้" icon="fa-bed">
             <p class="tr-hint m-0" x-show="!hotelId">กรุณาเลือกโรงแรมก่อน</p>
             <p class="tr-hint m-0" x-show="hotelId && rooms.length === 0" x-cloak>ไม่มีห้องพัก</p>
             <div class="grid gap-2 max-h-80 overflow-y-auto">
@@ -140,14 +137,10 @@
                 </template>
             </div>
             <p class="tr-help">หากไม่เลือก จะใช้ได้กับทุกห้อง</p>
-        </x-royal.card>
+        </x-royal.section>
+</section>
+<x-royal.savebar :label="$offer ? 'บันทึกการแก้ไข' : 'บันทึกโปรโมชั่น'" :cancel="route('admin.hotels.special-offers.index')" />
 
-        <div class="grid gap-3">
-            <button type="submit" class="tr-btn tr-btn-primary tr-btn-block"><i class="fas fa-floppy-disk" aria-hidden="true"></i> {{ $offer ? 'บันทึกการแก้ไข' : 'บันทึกโปรโมชั่น' }}</button>
-            <a href="{{ route('admin.hotels.special-offers.index') }}" class="tr-btn tr-btn-block">ยกเลิก</a>
-        </div>
-    </div>
-</div>
 
 @push('scripts')
 <script>

@@ -3,44 +3,32 @@
 @section('title', 'จัดการโปรโมชั่นพิเศษ')
 
 @section('content')
-<x-royal.page-header title="โปรโมชั่นพิเศษ" icon="fa-tags">
+<x-royal.page-header title="โปรโมชั่นพิเศษ" icon="fa-tags" sub="ส่วนลดและโค้ดโปรโมชั่นของโรงแรม">
     <a href="{{ route('admin.hotels.special-offers.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> สร้างโปรโมชั่น</a>
 </x-royal.page-header>
 
-<div class="grid grid-cols-2 xl:grid-cols-3 gap-3 md:gap-4 mb-5">
-    <x-royal.kpi label="โปรโมชั่นทั้งหมด" :value="number_format($stats['total'])" icon="fa-tags" />
-    <x-royal.kpi label="เปิดใช้งาน" :value="number_format($stats['active'])" icon="fa-circle-check" tone="success" />
-    <x-royal.kpi label="หมดอายุ" :value="number_format($stats['expired'])" icon="fa-hourglass-end" tone="warning" />
-</div>
+<div class="space-y-4 md:space-y-5">
 
-<div class="tr-card mb-5">
-    <form method="GET" class="tr-filter md:grid-cols-[minmax(0,1fr)_280px_200px_auto]">
-        <div>
-            <label class="tr-label" for="so-search">ค้นหา</label>
-            <input type="text" id="so-search" name="search" value="{{ request('search') }}" class="tr-input" placeholder="ชื่อ โค้ด หรือคำอธิบาย...">
-        </div>
-        <div>
-            <label class="tr-label" for="so-hotel">โรงแรม</label>
-            <select id="so-hotel" name="hotel_id" class="tr-select">
-                <option value="">ทุกโรงแรม</option>
-                @foreach($hotels as $hotel)
-                    <option value="{{ $hotel->id }}" @selected(request('hotel_id') == $hotel->id)>{{ $hotel->name }}</option>
-                @endforeach
-            </select>
-        </div>
-        <div>
-            <label class="tr-label" for="so-status">สถานะ</label>
-            <select id="so-status" name="status" class="tr-select">
-                <option value="">ทั้งหมด</option>
-                <option value="active" @selected(request('status') === 'active')>เปิดใช้งาน</option>
-                <option value="inactive" @selected(request('status') === 'inactive')>ปิดใช้งาน</option>
-            </select>
-        </div>
-        <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</button>
-    </form>
-</div>
+<x-royal.stats :items="[
+    ['label' => 'โปรโมชั่นทั้งหมด', 'value' => number_format($stats['total']), 'icon' => 'fa-tags'],
+    ['label' => 'เปิดใช้งาน', 'value' => number_format($stats['active']), 'icon' => 'fa-circle-check', 'tone' => 'success'],
+    ['label' => 'หมดอายุ', 'value' => number_format($stats['expired']), 'icon' => 'fa-hourglass-end', 'tone' => 'warning'],
+]" />
 
-<x-royal.card flush class="overflow-hidden">
+<section class="tr-card">
+    <x-royal.tabs label="สถานะโปรโมชั่น" :items="[
+        ['label' => 'ทั้งหมด', 'href' => route('admin.hotels.special-offers.index'), 'active' => ! request()->filled('status'), 'count' => $stats['total'], 'icon' => 'fa-list'],
+        ['label' => 'เปิดใช้งาน', 'href' => route('admin.hotels.special-offers.index', ['status' => 'active']), 'active' => request('status') === 'active', 'count' => $stats['active'], 'icon' => 'fa-circle-check'],
+        ['label' => 'ปิดใช้งาน', 'href' => route('admin.hotels.special-offers.index', ['status' => 'inactive']), 'active' => request('status') === 'inactive', 'count' => $stats['total'] - $stats['active'], 'icon' => 'fa-circle-pause'],
+    ]" />
+    <x-royal.toolbar :action="route('admin.hotels.special-offers.index')" search="search" placeholder="ชื่อ โค้ด หรือคำอธิบาย" :keep="['status']">
+        <select name="hotel_id" class="tr-select" aria-label="โรงแรม">
+            <option value="">ทุกโรงแรม</option>
+            @foreach($hotels as $hotel)
+                <option value="{{ $hotel->id }}" @selected(request('hotel_id') == $hotel->id)>{{ $hotel->name }}</option>
+            @endforeach
+        </select>
+    </x-royal.toolbar>
     @if($offers->count())
         <div class="tr-table-wrap">
             <table class="tr-table">
@@ -73,11 +61,12 @@
             </table>
         </div>
     @else
-        <x-royal.empty title="ยังไม่มีโปรโมชั่น" icon="fa-tags" />
+        <x-royal.empty title="ยังไม่มีโปรโมชั่น" icon="fa-tags">
+            <a href="{{ route('admin.hotels.special-offers.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> สร้างโปรโมชั่น</a>
+        </x-royal.empty>
     @endif
-</x-royal.card>
+</section>
 
-@if($offers->hasPages())
-    <div class="mt-5">{{ $offers->links('components.royal.pagination') }}</div>
-@endif
+{{ $offers->links('components.royal.pagination') }}
+</div>
 @endsection

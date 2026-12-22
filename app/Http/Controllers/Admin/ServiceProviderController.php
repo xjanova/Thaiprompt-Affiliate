@@ -20,7 +20,7 @@ class ServiceProviderController extends Controller
      */
     public function index(Request $request)
     {
-        $query = ServiceProvider::with(['user', 'services']);
+        $query = ServiceProvider::with(['user', 'categories']);
 
         // กรองตามสถานะการยืนยัน
         if ($request->filled('status')) {
@@ -112,7 +112,6 @@ class ServiceProviderController extends Controller
     {
         $serviceProvider->load([
             'user',
-            'services',
             'bookings' => fn ($q) => $q->latest()->limit(10),
         ]);
 

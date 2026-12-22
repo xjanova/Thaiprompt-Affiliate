@@ -8,6 +8,8 @@
     <a href="{{ route('admin.hotels.rooms.create', $hotel->id) }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่มห้องพัก</a>
 </x-royal.page-header>
 
+<div class="space-y-4 md:space-y-5">
+
 <x-royal.card flush class="overflow-hidden">
     @if($roomTypes->count())
         <div class="tr-table-wrap">
@@ -57,7 +59,6 @@
     @endif
 </x-royal.card>
 
-@if($roomTypes->hasPages())
-    <div class="mt-5">{{ $roomTypes->links('components.royal.pagination') }}</div>
-@endif
+{{ $roomTypes->links('components.royal.pagination') }}
+</div>
 @endsection

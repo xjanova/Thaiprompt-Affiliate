@@ -125,7 +125,7 @@ return [
             'id' => 'moderation',
             'section' => 'daily',
             'label' => 'รายงานและแบน',
-            'route' => 'admin.moderation.reports.index',
+            'route' => 'admin.moderation.reports.index', 'covers' => ['admin.moderation.'],
             'icon' => 'fas fa-flag',
             'description' => 'รายงานข้ามฝ่าย ตัดสิน ปลดคะแนน แบน และดูการบล็อกทั้งหมด',
             'order' => 105,
@@ -258,7 +258,7 @@ return [
             'order' => 206,
             'permissions' => [],
             'submenu' => [
-                ['label' => 'ภาพรวม TPIX', 'route' => 'admin.tpix.dashboard', 'icon' => 'fas fa-gauge-high'],
+                ['label' => 'ภาพรวม TPIX', 'route' => 'admin.tpix.dashboard', 'covers' => ['admin.tpix.network-status'], 'icon' => 'fas fa-gauge-high'],
                 ['label' => 'กระเป๋า TPIX', 'route' => 'admin.tpix.wallets', 'icon' => 'fas fa-wallet'],
                 ['label' => 'ธุรกรรม TPIX', 'route' => 'admin.tpix.transactions', 'icon' => 'fas fa-right-left'],
                 ['label' => 'รายการโทเคน', 'route' => 'admin.tokens.index', 'icon' => 'fas fa-layer-group'],
@@ -317,7 +317,7 @@ return [
             'submenu' => [
                 ['label' => 'สมาชิกและระดับ', 'route' => 'admin.mlm.members.index', 'icon' => 'fas fa-users-cog', 'description' => 'ผู้บริโภค / นักธุรกิจ · เลื่อนระดับ · ย้ายแม่ในผังผู้บริหาร'],
                 ['label' => 'ผังผู้บริโภค (PV)', 'route' => 'admin.mlm.genealogy.index', 'icon' => 'fas fa-leaf', 'description' => 'คอมจากคะแนน PV 5 ชั้น · ผังหลัก · ผังงาน · สายเลือด'],
-                ['label' => 'ผังผู้บริหาร', 'route' => 'admin.mlm.genealogy.management', 'icon' => 'fas fa-crown', 'description' => 'นักธุรกิจ · ค่าบริหารสายงานจาก GP 20 ชั้น'],
+                ['label' => 'ผังผู้บริหาร', 'route' => 'admin.mlm.genealogy.management', 'covers' => ['admin.mlm.reports.management'], 'icon' => 'fas fa-crown', 'description' => 'นักธุรกิจ · ค่าบริหารสายงานจาก GP 20 ชั้น'],
                 ['label' => 'ผู้มุ่งหวัง', 'route' => 'admin.mlm-prospects.index', 'icon' => 'fas fa-user-plus'],
                 ['label' => 'คำขอโอนย้ายทีม', 'route' => 'admin.team-transfer.index', 'icon' => 'fas fa-exchange-alt', 'description' => 'ย้ายสายงาน'],
                 ['label' => 'ย้ายทีมโดยตรง', 'route' => 'admin.team-transfer.direct', 'icon' => 'fas fa-random', 'description' => 'ย้ายทีมแบบตรง'],
@@ -425,6 +425,11 @@ return [
                 ['label' => 'Flash Deals หน้าแรก', 'route' => 'admin.lazada-hub.flash-deals.index', 'icon' => 'fas fa-bolt'],
                 ['label' => 'แม่หมอเสนอสินค้า', 'route' => 'admin.lazada-hub.mu-offer.index', 'icon' => 'fas fa-basket-shopping'],
                 ['label' => 'ของที่ลูกค้าอยากได้', 'route' => 'admin.lazada-hub.wishes.index', 'icon' => 'fas fa-lightbulb'],
+                // หน้าข้อมูลจาก API ร้าน (ก่อนหน้านี้ไม่มีเมนู เข้าได้จากหน้าสถิติเท่านั้น)
+                ['label' => 'ออเดอร์จากมาร์เก็ตเพลส', 'route' => 'admin.marketplace.orders.index', 'icon' => 'fas fa-receipt'],
+                ['label' => 'คอมมิชชันจากออเดอร์', 'route' => 'admin.marketplace.commissions.index', 'icon' => 'fas fa-hand-holding-dollar'],
+                ['label' => 'สินค้าที่ซิงค์มา', 'route' => 'admin.marketplace.products.index', 'icon' => 'fas fa-boxes-stacked'],
+                ['label' => 'บัญชีร้านมาร์เก็ตเพลส', 'route' => 'admin.marketplace.accounts.index', 'icon' => 'fas fa-store'],
                 ['label' => 'สถิติ', 'route' => 'admin.lazada-hub.analytics.index', 'icon' => 'fas fa-chart-line'],
                 ['label' => 'บันทึกการคลิก', 'route' => 'admin.lazada-hub.analytics.clicks', 'icon' => 'fas fa-hand-pointer'],
                 ['label' => '---', 'route' => null],
@@ -466,7 +471,7 @@ return [
                 ['label' => 'ไลฟ์สดขายของ', 'route' => 'admin.live.index', 'icon' => 'fas fa-video', 'description' => 'เปิด/ปิดระบบ · Cloudflare Stream · ค่าบริการส่งต่อ · ไลฟ์ที่กำลังออกอากาศ'],
                 ['label' => 'ทิป & สติ๊กเกอร์ของขวัญ', 'route' => 'admin.gifts.index', 'icon' => 'fas fa-gift', 'description' => 'ค่าธรรมเนียม · เพดานต่อครั้ง/ต่อวัน · แคตตาล็อกสติ๊กเกอร์ · ประวัติการส่ง'],
                 ['label' => 'ของแต่งเกียรติยศ', 'route' => 'admin.gifts.cosmetics.index', 'icon' => 'fas fa-crown', 'description' => 'สีชื่อ · ป้ายข้างชื่อ · กรอบรูป · ราคา/วันใช้งาน · เพิกถอน'],
-                ['label' => 'วิดีโอรางวัล', 'route' => 'admin.video-rewards.dashboard', 'icon' => 'fas fa-circle-play'],
+                ['label' => 'วิดีโอรางวัล', 'route' => 'admin.video-rewards.dashboard', 'covers' => ['admin.video-rewards.'], 'icon' => 'fas fa-circle-play'],
             ],
         ],
 
@@ -560,7 +565,7 @@ return [
             'permissions' => [],
             'submenu' => [
                 ['label' => 'ภาพรวม', 'route' => 'admin.fortune.dashboard', 'icon' => 'fas fa-gauge-high', 'description' => 'สถิติภาพรวม กราฟ รายได้'],
-                ['label' => 'ศูนย์รวมบิล', 'route' => 'admin.fortune.bills.index', 'icon' => 'fas fa-receipt', 'description' => 'บิลทุกแพคเกจ ทุกช่องทาง ที่เดียว — Deep 39 / Celtic 99 / ฟรี · กรอง Facebook-LINE · ยืนยัน/ยกเลิก/อนุมัติ/คืนเงิน ครบในหน้าเดียว'],
+                ['label' => 'ศูนย์รวมบิล', 'route' => 'admin.fortune.bills.index', 'covers' => ['admin.fortune.billing.', 'admin.fortune.readings.'], 'icon' => 'fas fa-receipt', 'description' => 'บิลทุกแพคเกจ ทุกช่องทาง ที่เดียว — Deep 39 / Celtic 99 / ฟรี · กรอง Facebook-LINE · ยืนยัน/ยกเลิก/อนุมัติ/คืนเงิน ครบในหน้าเดียว'],
                 ['label' => 'แม่หมอคุยเอง (เทคโอเวอร์)', 'route' => 'admin.fortune.takeover.index', 'icon' => 'fas fa-headset', 'description' => 'หยุด AI ให้แม่หมอ/แอดมินคุยเอง — LINE + Facebook'],
                 ['label' => 'คำถามรอตอบ', 'route' => 'admin.fortune.saved-questions.index', 'icon' => 'fas fa-circle-question', 'description' => 'คำถามที่ AI ตอบไม่ได้ รอแอดมินตอบกลับ'],
                 ['label' => 'กู้คำทำนาย Celtic', 'route' => 'admin.fortune.celtic-cross.emergency-recover', 'icon' => 'fas fa-triangle-exclamation', 'description' => 'กู้บิล Celtic ด่วน — ใส่เลขบิลแล้วระบบ re-push prompt ทันที'],
@@ -649,7 +654,7 @@ return [
                 ['label' => 'ElevenLabs (เสียงตัวละคร)', 'route' => 'admin.fortune.character-voices.index', 'icon' => 'fas fa-microphone', 'description' => 'key ElevenLabs + เลือกโมเดลเสียง (v4 / v4 Turbo / v3)'],
                 ['label' => 'บัญชีตรวจสลิป SlipOK', 'route' => 'admin.fortune.slipok-accounts.index', 'icon' => 'fas fa-building-columns', 'description' => 'หลายบัญชี SlipOK หมุนเวียนกัน quota ฟรีตัน — failover + balance'],
                 ['label' => '---', 'route' => null],
-                ['label' => 'ตั้งค่าระบบดูดวง', 'route' => 'admin.fortune.settings.index', 'icon' => 'fas fa-gear', 'description' => 'ตั้งค่า Facebook, AI, ระบบ Freemium'],
+                ['label' => 'ตั้งค่าระบบดูดวง', 'route' => 'admin.fortune.settings.index', 'covers' => ['admin.fortune.playground'], 'icon' => 'fas fa-gear', 'description' => 'ตั้งค่า Facebook, AI, ระบบ Freemium'],
             ],
         ],
 
@@ -854,6 +859,7 @@ return [
                 ['label' => 'คลังไอคอน', 'route' => 'admin.icons.index', 'icon' => 'fas fa-icons', 'description' => 'จัดการไอคอนระบบ'],
                 ['label' => 'เครื่องมือลอย', 'route' => 'admin.floating-tools.index', 'icon' => 'fas fa-toolbox', 'description' => 'Floating Widgets'],
                 ['label' => 'แคช', 'route' => 'admin.cache.index', 'icon' => 'fas fa-database'],
+                ['label' => 'คู่มือผู้ดูแลระบบ', 'route' => 'admin.user-guide.index', 'icon' => 'fas fa-book-open'],
             ],
         ],
     ],

@@ -7,35 +7,23 @@
     <a href="{{ route('admin.services.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่มบริการใหม่</a>
 </x-royal.page-header>
 
-<div class="tr-card mb-5">
-    <form method="GET" class="tr-filter md:grid-cols-[minmax(0,1fr)_220px_180px_auto]">
-        <div>
-            <label class="tr-label" for="sv-search">ค้นหา</label>
-            <input type="text" id="sv-search" name="search" value="{{ request('search') }}" class="tr-input" placeholder="ชื่อบริการ...">
-        </div>
-        <div>
-            <label class="tr-label" for="sv-cat">หมวดหมู่</label>
-            <select id="sv-cat" name="category_id" class="tr-select">
-                <option value="">ทั้งหมด</option>
-                @foreach($categories as $category)
-                    <option value="{{ $category->id }}" @selected(request('category_id') == $category->id)>{{ $category->name }}</option>
-                @endforeach
-            </select>
-        </div>
-        <div>
-            <label class="tr-label" for="sv-status">สถานะ</label>
-            <select id="sv-status" name="status" class="tr-select">
-                <option value="">ทั้งหมด</option>
-                <option value="active" @selected(request('status') === 'active')>เปิดใช้งาน</option>
-                <option value="inactive" @selected(request('status') === 'inactive')>ปิดใช้งาน</option>
-                <option value="featured" @selected(request('status') === 'featured')>บริการแนะนำ</option>
-            </select>
-        </div>
-        <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</button>
-    </form>
-</div>
+<div class="space-y-4 md:space-y-5">
 
-<x-royal.card flush class="overflow-hidden">
+<section class="tr-card">
+    <x-royal.tabs label="สถานะบริการ" :items="[
+        ['label' => 'ทั้งหมด', 'href' => route('admin.services.index'), 'active' => ! request()->filled('status'), 'count' => $counts['all'], 'icon' => 'fa-list'],
+        ['label' => 'เปิดใช้งาน', 'href' => route('admin.services.index', ['status' => 'active']), 'active' => request('status') === 'active', 'count' => $counts['active'], 'icon' => 'fa-circle-check'],
+        ['label' => 'ปิดใช้งาน', 'href' => route('admin.services.index', ['status' => 'inactive']), 'active' => request('status') === 'inactive', 'count' => $counts['inactive'], 'icon' => 'fa-circle-pause'],
+        ['label' => 'บริการแนะนำ', 'href' => route('admin.services.index', ['status' => 'featured']), 'active' => request('status') === 'featured', 'count' => $counts['featured'], 'icon' => 'fa-star'],
+    ]" />
+    <x-royal.toolbar :action="route('admin.services.index')" search="search" placeholder="ชื่อบริการ" :keep="['status']">
+        <select name="category_id" class="tr-select" aria-label="หมวดหมู่">
+            <option value="">ทุกหมวดหมู่</option>
+            @foreach($categories as $category)
+                <option value="{{ $category->id }}" @selected(request('category_id') == $category->id)>{{ $category->name }}</option>
+            @endforeach
+        </select>
+    </x-royal.toolbar>
     @if($services->count())
         <div class="tr-table-wrap">
             <table class="tr-table">
@@ -77,11 +65,12 @@
             </table>
         </div>
     @else
-        <x-royal.empty title="ไม่มีบริการ" icon="fa-bell-concierge" />
+        <x-royal.empty title="ไม่มีบริการ" icon="fa-bell-concierge">
+            <a href="{{ route('admin.services.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่มบริการใหม่</a>
+        </x-royal.empty>
     @endif
-</x-royal.card>
+</section>
 
-@if($services->hasPages())
-    <div class="mt-5">{{ $services->links('components.royal.pagination') }}</div>
-@endif
+{{ $services->links('components.royal.pagination') }}
+</div>
 @endsection

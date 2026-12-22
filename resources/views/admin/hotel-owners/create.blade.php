@@ -7,8 +7,8 @@
 
 <form method="POST" action="{{ route('admin.hotel-owners.store') }}" data-once>
     @csrf
-    <div class="grid xl:grid-cols-3 gap-5 items-start">
-        <x-royal.card title="ข้อมูลส่วนตัว" icon="fa-address-card">
+<section class="tr-card">
+        <x-royal.section title="ข้อมูลส่วนตัว" icon="fa-address-card">
             <div class="grid gap-4">
                 <div>
                     <label class="tr-label" for="name">ชื่อ-นามสกุล <span class="req">*</span></label>
@@ -26,9 +26,9 @@
                     @error('phone')<p class="tr-error">{{ $message }}</p>@enderror
                 </div>
             </div>
-        </x-royal.card>
+        </x-royal.section>
 
-        <x-royal.card title="ตั้งค่ารหัสผ่าน" icon="fa-key">
+        <x-royal.section title="ตั้งค่ารหัสผ่าน" icon="fa-key">
             <div class="grid gap-4">
                 <div>
                     <label class="tr-label" for="password">รหัสผ่าน <span class="req">*</span></label>
@@ -41,9 +41,9 @@
                     @error('password_confirmation')<p class="tr-error">{{ $message }}</p>@enderror
                 </div>
             </div>
-        </x-royal.card>
+        </x-royal.section>
 
-        <x-royal.card title="กำหนดโรงแรม (ไม่บังคับ)" icon="fa-hotel">
+        <x-royal.section title="กำหนดโรงแรม (ไม่บังคับ)" icon="fa-hotel">
             <label class="tr-label" for="managed_hotel_id">เลือกโรงแรมที่ต้องการมอบหมาย</label>
             <select name="managed_hotel_id" id="managed_hotel_id" class="tr-select" @error('managed_hotel_id') aria-invalid="true" @enderror>
                 <option value="">-- ไม่กำหนดโรงแรม --</option>
@@ -56,12 +56,9 @@
             @if($availableHotels->isEmpty())
                 <div class="tr-alert is-warning mt-3"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i><div>ขณะนี้ไม่มีโรงแรมที่ยังไม่มีเจ้าของ คุณสามารถกำหนดโรงแรมทีหลังได้</div></div>
             @endif
-        </x-royal.card>
-    </div>
+        </x-royal.section>
+</section>
 
-    <div class="flex flex-wrap justify-end gap-3 mt-5">
-        <a href="{{ route('admin.hotel-owners.index') }}" class="tr-btn">ยกเลิก</a>
-        <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึกข้อมูล</button>
-    </div>
+    <x-royal.savebar label="บันทึกข้อมูล" :cancel="route('admin.hotel-owners.index')" />
 </form>
 @endsection

@@ -15,12 +15,12 @@
     <a href="{{ route('admin.service-providers.edit', $provider) }}" class="tr-btn tr-btn-primary"><i class="fas fa-pen" aria-hidden="true"></i> แก้ไข</a>
 </x-royal.page-header>
 
-<div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4 mb-5">
-    <x-royal.kpi label="งานทั้งหมด" :value="number_format($provider->total_bookings ?? 0)" icon="fa-briefcase" tone="info" />
-    <x-royal.kpi label="รายได้รวม" :value="'฿'.number_format($provider->total_earnings ?? 0, 0)" icon="fa-coins" tone="success" />
-    <x-royal.kpi label="อัตราการรับงาน" :value="($provider->acceptance_rate ?? 0).'%'" icon="fa-handshake" />
-    <x-royal.kpi label="คะแนนเฉลี่ย" :value="number_format($provider->rating ?? 0, 1)" :note="number_format($provider->total_reviews ?? 0).' รีวิว'" icon="fa-star" />
-</div>
+<x-royal.stats class="mb-4 md:mb-5" :items="[
+    ['label' => 'งานทั้งหมด', 'value' => number_format($provider->total_bookings ?? 0), 'icon' => 'fa-briefcase', 'tone' => 'info'],
+    ['label' => 'รายได้รวม', 'value' => '฿'.number_format($provider->total_earnings ?? 0, 0), 'icon' => 'fa-coins', 'tone' => 'success'],
+    ['label' => 'อัตราการรับงาน', 'value' => ($provider->acceptance_rate ?? 0).'%', 'icon' => 'fa-handshake'],
+    ['label' => 'คะแนนเฉลี่ย', 'value' => number_format($provider->rating ?? 0, 1), 'icon' => 'fa-star', 'note' => number_format($provider->total_reviews ?? 0).' รีวิว'],
+]" />
 
 <div class="grid xl:grid-cols-3 gap-5 items-start">
     <div class="xl:col-span-2 grid gap-5">

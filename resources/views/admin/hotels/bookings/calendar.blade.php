@@ -7,12 +7,12 @@
     <a href="{{ route('admin.hotels.bookings.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> สร้างการจอง</a>
 </x-royal.page-header>
 
-<div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4 mb-5">
-    <x-royal.kpi label="การจองวันนี้" :value="number_format($todayBookings ?? 0)" icon="fa-calendar-check" />
-    <x-royal.kpi label="เช็คอินวันนี้" :value="number_format($todayCheckIns ?? 0)" icon="fa-door-open" tone="success" />
-    <x-royal.kpi label="เช็คเอาท์วันนี้" :value="number_format($todayCheckOuts ?? 0)" icon="fa-door-closed" tone="info" />
-    <x-royal.kpi label="อัตราการเข้าพัก" :value="($occupancyRate ?? 0).'%'" icon="fa-percent" tone="warning" />
-</div>
+<x-royal.stats class="mb-4 md:mb-5" :items="[
+    ['label' => 'การจองวันนี้', 'value' => number_format($todayBookings ?? 0), 'icon' => 'fa-calendar-check'],
+    ['label' => 'เช็คอินวันนี้', 'value' => number_format($todayCheckIns ?? 0), 'icon' => 'fa-door-open', 'tone' => 'success'],
+    ['label' => 'เช็คเอาท์วันนี้', 'value' => number_format($todayCheckOuts ?? 0), 'icon' => 'fa-door-closed', 'tone' => 'info'],
+    ['label' => 'อัตราการเข้าพัก', 'value' => ($occupancyRate ?? 0).'%', 'icon' => 'fa-percent', 'tone' => 'warning'],
+]" />
 
 <x-royal.card class="mb-5">
     <div class="flex flex-wrap gap-2 mb-4" aria-label="สีสถานะการจอง">
@@ -41,6 +41,7 @@
     --fc-button-active-border-color: var(--tr-gold-line);
 }
 #calendar .fc-event { cursor: pointer; }
+#calendar .fc-event-title, #calendar .fc-event-time { color: var(--tr-surface); }
 #calendar .fc-toolbar-title { font-size: 1.25rem; font-weight: 700; }
 @media (max-width: 640px) { #calendar .fc-toolbar { flex-direction: column; gap: .5rem; } }
 </style>
@@ -72,6 +73,7 @@ document.addEventListener('DOMContentLoaded', function () {
         url: `${showUrl}/${b.id}`,
         backgroundColor: statusColors[b.status] || token('--tr-muted'),
         borderColor: statusColors[b.status] || token('--tr-muted'),
+        textColor: token('--tr-surface'),
         extendedProps: b
     }));
 

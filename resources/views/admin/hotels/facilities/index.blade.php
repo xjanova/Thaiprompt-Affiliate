@@ -11,12 +11,12 @@
         <button type="button" class="tr-btn tr-btn-primary" @click="$refs.addModal.showModal()"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่มสิ่งอำนวยความสะดวก</button>
     </x-royal.page-header>
 
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4 mb-5">
-        <x-royal.kpi label="ทั้งหมด" :value="number_format($stats['total'])" icon="fa-list" />
-        <x-royal.kpi label="เปิดใช้งาน" :value="number_format($stats['active'])" icon="fa-circle-check" tone="success" />
-        <x-royal.kpi label="ปิดใช้งาน" :value="number_format($stats['inactive'])" icon="fa-circle-pause" tone="warning" />
-        <x-royal.kpi label="หมวดหมู่" :value="number_format($stats['categories'])" icon="fa-tags" tone="info" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'ทั้งหมด', 'value' => number_format($stats['total']), 'icon' => 'fa-list'],
+        ['label' => 'เปิดใช้งาน', 'value' => number_format($stats['active']), 'icon' => 'fa-circle-check', 'tone' => 'success'],
+        ['label' => 'ปิดใช้งาน', 'value' => number_format($stats['inactive']), 'icon' => 'fa-circle-pause', 'tone' => 'warning'],
+        ['label' => 'หมวดหมู่', 'value' => number_format($stats['categories']), 'icon' => 'fa-tags', 'tone' => 'info'],
+    ]" />
 
     <x-royal.card title="รายการสิ่งอำนวยความสะดวก" icon="fa-grip" flush class="overflow-hidden">
         <x-slot:actions>

@@ -19,17 +19,23 @@
         <span class="tr-pill"><i class="fas fa-clock" aria-hidden="true"></i><span x-text="formatDuration(totalDuration)">-</span></span>
     </x-royal.page-header>
 
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4 mb-4 md:mb-5">
-        <x-royal.kpi label="ผู้ใช้บริการ" :value="$booking->user->name ?? 'ไม่ระบุ'" icon="fa-user" />
-        <x-royal.kpi label="ผู้ให้บริการ" :value="$booking->provider->display_name ?? 'ไม่ระบุ'" icon="fa-motorcycle" />
-        <x-royal.kpi label="สถานะ" :value="$booking->status_text ?? $booking->status" icon="fa-circle-info" :tone="$booking->status === 'completed' ? 'success' : 'info'" />
-        <div class="tr-card tr-kpi">
-            <span class="tr-kpi-ic" aria-hidden="true"><i class="fas fa-route"></i></span>
-            <span class="min-w-0 block">
-                <span class="tr-kpi-label block">ระยะทางรวม</span>
-                <span class="tr-kpi-value block" x-text="formatDistance(totalDistance)">-</span>
-            </span>
-        </div>
+    <div class="tr-card tr-stats mb-4 md:mb-5">
+            <div class="tr-stat">
+                <i class="fas fa-user" aria-hidden="true"></i>
+                <span class="tr-stat-t"><span class="tr-stat-l">ผู้ใช้บริการ</span><span class="tr-stat-v"><b>{{ $booking->user->name ?? 'ไม่ระบุ' }}</b></span></span>
+            </div>
+            <div class="tr-stat">
+                <i class="fas fa-motorcycle" aria-hidden="true"></i>
+                <span class="tr-stat-t"><span class="tr-stat-l">ผู้ให้บริการ</span><span class="tr-stat-v"><b>{{ $booking->provider->display_name ?? 'ไม่ระบุ' }}</b></span></span>
+            </div>
+            <div class="tr-stat">
+                <i class="fas fa-circle-info" aria-hidden="true"></i>
+                <span class="tr-stat-t"><span class="tr-stat-l">สถานะ</span><span class="tr-stat-v"><b>{{ $booking->status_text ?? $booking->status }}</b></span></span>
+            </div>
+            <div class="tr-stat">
+                <i class="fas fa-route" aria-hidden="true"></i>
+                <span class="tr-stat-t"><span class="tr-stat-l">ระยะทางรวม</span><span class="tr-stat-v"><b x-text="formatDistance(totalDistance)">-</b></span></span>
+            </div>
     </div>
 
     <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px] gap-4 md:gap-5 items-start">

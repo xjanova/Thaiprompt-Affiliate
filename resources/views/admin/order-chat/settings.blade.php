@@ -19,11 +19,11 @@
         ['label' => 'ไฟล์ที่เก็บอยู่', 'value' => number_format((int) $stats['media_files']), 'icon' => 'fa-folder-open'],
     ]" />
 
-    <form method="POST" action="{{ route('admin.order-chat.settings.save') }}" class="grid grid-cols-1 xl:grid-cols-3 gap-4 md:gap-5 items-start">
+    <form method="POST" action="{{ route('admin.order-chat.settings.save') }}" >
         @csrf
 
-        <div class="xl:col-span-2 space-y-4 md:space-y-5">
-            <x-royal.card title="การเปิดใช้งาน" icon="fa-toggle-on">
+        <section class="tr-card">
+            <x-royal.section title="การเปิดใช้งาน" icon="fa-toggle-on">
                 <div class="grid gap-3 md:grid-cols-2">
                     <label class="tr-option">
                         {{-- ส่งค่า 1/0 เสมอผ่าน hidden (กติกา required|boolean) --}}
@@ -37,9 +37,9 @@
                         <span><b class="block">เปิดโทรผ่านระบบ</b><span class="tr-hint">โทรเสียงผ่านเน็ต (WebRTC) ไม่บันทึกเสียง · ต้องเปิดแชทด้วย</span></span>
                     </label>
                 </div>
-            </x-royal.card>
+            </x-royal.section>
 
-            <x-royal.card title="ระยะเวลาและขีดจำกัด" icon="fa-clock">
+            <x-royal.section title="ระยะเวลาและขีดจำกัด" icon="fa-clock">
                 <div class="grid gap-4 md:grid-cols-3">
                     <div>
                         <label for="media_retention_days" class="tr-label">เก็บรูป/ข้อความเสียง (วัน)</label>
@@ -57,11 +57,9 @@
                         <p class="tr-help">ส่งถึง/ยกเลิกแล้วเกินนี้ = อ่านอย่างเดียว</p>
                     </div>
                 </div>
-            </x-royal.card>
-        </div>
+            </x-royal.section>
 
-        <div class="space-y-4 md:space-y-5">
-            <x-royal.card title="สถานะโครงสร้าง" icon="fa-server">
+            <x-royal.section title="สถานะโครงสร้าง" icon="fa-server">
                 <div class="space-y-3">
                     <x-royal.alert :tone="$mediaDisk === 'r2' ? 'success' : 'warning'" :title="'ที่เก็บไฟล์: '.($mediaDisk === 'r2' ? 'Cloudflare R2 (ส่วนตัว)' : 'ดิสก์ของเซิร์ฟเวอร์')">
                         <span class="tr-hint">ตั้ง ORDER_CHAT_R2_BUCKET ใน .env เพื่อย้ายไป R2 · ลิงก์เปิดไฟล์ลงชื่อ อายุ {{ (int) config('order_chat.media.url_ttl_minutes', 60) }} นาที</span>
@@ -69,10 +67,11 @@
                     <x-royal.alert :tone="$turnConfigured ? 'success' : 'warning'" :title="'ตัวช่วยต่อสาย: '.($turnConfigured ? 'STUN + Cloudflare TURN' : 'STUN อย่างเดียว')">
                         <span class="tr-hint">{{ $turnConfigured ? 'โทรติดได้แทบทุกเครือข่าย' : 'บางเครือข่ายมือถืออาจโทรไม่ติด — ตั้ง CLOUDFLARE_TURN_KEY_ID + CLOUDFLARE_TURN_KEY_API_TOKEN' }}</span>
                     </x-royal.alert>
-                    <button type="submit" class="tr-btn tr-btn-primary tr-btn-block"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึกการตั้งค่า</button>
                 </div>
-            </x-royal.card>
-        </div>
+            </x-royal.section>
+        </section>
+
+        <x-royal.savebar label="บันทึกการตั้งค่า" :cancel="route('admin.order-chat.settings')" />
     </form>
 </div>
 @endsection

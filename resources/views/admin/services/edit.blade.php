@@ -24,14 +24,11 @@
 
 <div class="grid xl:grid-cols-3 gap-5 items-start">
     <div class="xl:col-span-2 grid gap-5 min-w-0">
-        <form action="{{ route('admin.services.update', $service) }}" method="POST" class="grid gap-5" x-data="serviceForm()" data-once>
+        <form action="{{ route('admin.services.update', $service) }}" method="POST" x-data="serviceForm()" data-once>
             @csrf
             @method('PUT')
             @include('admin.services._form', ['service' => $service])
-            <div class="flex flex-wrap justify-end gap-3">
-                <a href="{{ route('admin.services.index') }}" class="tr-btn">ยกเลิก</a>
-                <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึกการเปลี่ยนแปลง</button>
-            </div>
+            <x-royal.savebar label="บันทึกการเปลี่ยนแปลง" :cancel="route('admin.services.index')" />
         </form>
 
         {{-- บล็อก/ปลดบล็อก: อยู่นอกฟอร์มแก้ไข (ฟอร์มซ้อนกันทำให้ปุ่มส่งผิดฟอร์ม) --}}

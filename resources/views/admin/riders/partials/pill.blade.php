@@ -4,15 +4,6 @@
  |   $pillTone ok|warn|bad|info|violet|gold|mute, $pillText, $pillIcon (ไม่บังคับ เช่น fa-check), $pillTitle (ไม่บังคับ)
 --}}
 @php
-    $pillVar = [
-        'ok' => '--w-ok',
-        'warn' => '--w-warn',
-        'bad' => '--w-bad',
-        'info' => '--w-info',
-        'violet' => '--w-violet',
-        'gold' => '--accent1',
-        'mute' => '--ink2',
-    ][$pillTone ?? 'mute'] ?? '--ink2';
+    $pillClass = ['ok' => 'is-success', 'warn' => 'is-warning', 'bad' => 'is-danger', 'info' => 'is-info', 'violet' => 'is-info'][$pillTone ?? 'mute'] ?? '';
 @endphp
-<span class="tp-pill" @if(! empty($pillTitle)) title="{{ $pillTitle }}" @endif
-      style="white-space:nowrap; background:color-mix(in srgb, var({{ $pillVar }}) 17%, transparent); color:color-mix(in srgb, var({{ $pillVar }}) 74%, var(--ink));">@if(! empty($pillIcon))<i class="fas {{ $pillIcon }}"></i>@endif{{ $pillText ?? '' }}</span>
+<span class="tr-pill {{ $pillClass }} whitespace-nowrap" @if(! empty($pillTitle)) title="{{ $pillTitle }}" @endif>@if(! empty($pillIcon))<i class="fas {{ $pillIcon }}" aria-hidden="true"></i>@endif{{ $pillText ?? '' }}</span>

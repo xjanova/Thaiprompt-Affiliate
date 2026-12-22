@@ -6,7 +6,7 @@
  | ฟอร์ม POST $updateUrl ฟิลด์ settings[<field>] — boolean ส่ง hidden 0 + checkbox 1
  | ตัวคำนวณค่าส่งสดใช้สูตรเดียวกับ DeliveryFeeCalculator::quoteForDistance (ปัดขึ้นเป็นบาทเต็ม, ไม่ต่ำกว่าค่าส่งขั้นต่ำ)
 --}}
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', $pageTitle ?? 'ตั้งค่าระบบไรเดอร์')
 
@@ -87,45 +87,21 @@
         };
     }
 @endphp
-<div x-data="w1RiderSettings(@js($initial), @js($settings))" style="display:flex; flex-direction:column; gap:18px;">
+<x-royal.page-header title="ตั้งค่าค่าส่งและระบบไรเดอร์" icon="fa-sliders" sub="ปรับตัวเลขแล้วดูผลค่าส่งจริงได้ทันทีก่อนกดบันทึก" :back="route('admin.riders.index')">
+    @if (\Illuminate\Support\Facades\Route::has('admin.pricing.settings'))
+        <a href="{{ route('admin.pricing.settings') }}" class="tr-btn"><i class="fas fa-percent" aria-hidden="true"></i> ส่วนแบ่งรายได้ & GP</a>
+    @endif
+</x-royal.page-header>
 
-    {{-- ===== หัวเรื่อง ===== --}}
-    <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
-        <div style="display:flex; align-items:center; gap:14px;">
-            <a href="{{ route('admin.riders.index') }}" class="tp-icon-btn" title="กลับหน้ารายชื่อไรเดอร์"><i class="fas fa-arrow-left"></i></a>
-            <div>
-                <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · ไรเดอร์ · ตั้งค่าค่าส่ง</div>
-                <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">ตั้งค่าค่าส่งและระบบไรเดอร์ ⚙️</h1>
-                <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">ปรับตัวเลขแล้วดูผลค่าส่งจริงได้ทันทีก่อนกดบันทึก</div>
-            </div>
-        </div>
-        <div style="display:flex; flex-wrap:wrap; gap:8px;">
-            @if (\Illuminate\Support\Facades\Route::has('admin.pricing.settings'))
-                <a href="{{ route('admin.pricing.settings') }}" class="tp-btn tp-btn-sm"><i class="fas fa-percent"></i> ส่วนแบ่งรายได้ & GP</a>
-            @endif
-            <a href="{{ route('admin.riders.monitor') }}" class="tp-btn tp-btn-sm"><i class="fas fa-satellite-dish"></i> มอนิเตอร์สด</a>
-        </div>
-    </div>
-
-    @include('admin.riders.partials.flash')
-
-    <form method="POST" action="{{ $updateUrl }}" @submit="submitting = true" style="display:flex; flex-direction:column; gap:18px;">
+<div class="space-y-4 md:space-y-5" x-data="w1RiderSettings(@js($initial), @js($settings))">
+    <form method="POST" action="{{ $updateUrl }}" @submit="submitting = true">
         @csrf
 
+        <section class="tr-card tp-card !p-0">
         @foreach ($groups as $groupKey => $group)
-            <section class="tp-card" style="padding:20px;">
-                <div style="display:flex; align-items:flex-start; gap:12px; margin-bottom:14px;">
-                    <span class="tp-tile" style="width:38px; height:38px; font-size:15px;"><i class="fas {{ $group['icon'] }}"></i></span>
-                    <div>
-                        <div class="tp-section-h">{{ $group['title'] }}</div>
-                        @if ($group['hint'])
-                            <div style="font-size:12px; color:var(--ink2); margin-top:2px;">{{ $group['hint'] }}</div>
-                        @endif
-                    </div>
-                </div>
-
-                <div style="display:flex; flex-wrap:wrap; gap:18px; align-items:flex-start;">
-                    <div style="flex:3 1 420px; min-width:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:14px;">
+            <x-royal.section :title="$group['title']" :icon="$group['icon']" :hint="$group['hint']">
+                <div class="flex flex-wrap gap-4 items-start">
+                    <div class="min-w-0 grid grid-cols-[repeat(auto-fit,minmax(min(100%,210px),1fr))] gap-3.5" style="flex:3 1 420px">
                         @foreach ($group['fields'] as $field)
                             @continue(! isset($spec[$field]))
                             @php
@@ -133,42 +109,42 @@
                                 $name = "settings[{$field}]";
                                 $hasError = $errors->has("settings.{$field}");
                             @endphp
-                            <div style="display:flex; flex-direction:column; min-width:0;">
+                            <div class="flex flex-col min-w-0">
                                 @if ($item['type'] === 'boolean')
                                     <input type="hidden" name="{{ $name }}" value="0">
-                                    <label style="display:flex; align-items:center; gap:10px; padding:11px 13px; border-radius:13px; box-shadow:var(--inset-sm); cursor:pointer; min-height:44px;">
-                                        <input type="checkbox" name="{{ $name }}" value="1" x-model="s.{{ $field }}" style="width:18px; height:18px; accent-color:var(--accent1);">
-                                        <span style="font-size:13px; font-weight:600;">{{ $item['label'] }}</span>
+                                    <label class="border border-tr-border bg-tr-sunken flex items-center gap-2.5 py-2.5 px-3 rounded-xl cursor-pointer min-h-[44px]">
+                                        <input class="tr-check w-[18px] h-[18px]" type="checkbox" name="{{ $name }}" value="1" x-model="s.{{ $field }}">
+                                        <span class="text-sm font-semibold">{{ $item['label'] }}</span>
                                     </label>
                                 @elseif ($item['type'] === 'string')
-                                    <label for="setting-{{ $field }}" style="font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">{{ $item['label'] }}</label>
-                                    <select id="setting-{{ $field }}" name="{{ $name }}" class="tp-input" x-model="s.{{ $field }}"
-                                            @if ($hasError) style="box-shadow:var(--inset), 0 0 0 2px var(--w-bad);" @endif>
+                                    <label class="text-xs text-tr-muted font-semibold mb-1.5" for="setting-{{ $field }}">{{ $item['label'] }}</label>
+                                    <select id="setting-{{ $field }}" name="{{ $name }}" class="tr-select" x-model="s.{{ $field }}"
+                                            @if ($hasError) aria-invalid="true" data-invalid @endif>
                                         @foreach ($item['options'] ?? [] as $option)
                                             <option value="{{ $option }}">{{ $optionLabels[$field][$option] ?? $option }}</option>
                                         @endforeach
                                     </select>
                                 @else
-                                    <label for="setting-{{ $field }}" style="font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px; display:flex; justify-content:space-between; gap:6px;">
-                                        <span>{{ $item['label'] }} @isset($item['unit'])<span style="font-weight:500;">({{ $item['unit'] }})</span>@endisset</span>
-                                        <span x-show="changed('{{ $field }}')" x-cloak class="tp-pill tp-pill-soft" style="font-size:9.5px; padding:2px 7px;">แก้ไขแล้ว</span>
+                                    <label class="text-xs text-tr-muted font-semibold mb-1.5 flex justify-between gap-1.5" for="setting-{{ $field }}">
+                                        <span>{{ $item['label'] }} @isset($item['unit'])<span class="font-medium">({{ $item['unit'] }})</span>@endisset</span>
+                                        <span x-show="changed('{{ $field }}')" x-cloak class="tr-pill text-xs py-0.5 px-1.5">แก้ไขแล้ว</span>
                                     </label>
-                                    <input id="setting-{{ $field }}" type="number" name="{{ $name }}" class="tp-input"
+                                    <input id="setting-{{ $field }}" type="number" name="{{ $name }}" class="tr-input"
                                            x-model.number="s.{{ $field }}"
                                            step="{{ $item['type'] === 'integer' ? '1' : '0.01' }}"
                                            @isset($item['min']) min="{{ $item['min'] }}" @endisset
                                            @isset($item['max']) max="{{ $item['max'] }}" @endisset
                                            inputmode="decimal"
-                                           @if ($hasError) style="box-shadow:var(--inset), 0 0 0 2px var(--w-bad);" @endif>
+                                           @if ($hasError) aria-invalid="true" data-invalid @endif>
                                     @isset($item['min'], $item['max'])
-                                        <span style="font-size:11px; color:var(--ink2); margin-top:4px;">ตั้งได้ {{ $item['min'] }} – {{ number_format((float) $item['max']) }}</span>
+                                        <span class="text-xs text-tr-muted mt-1">ตั้งได้ {{ $item['min'] }} – {{ number_format((float) $item['max']) }}</span>
                                     @endisset
                                 @endif
                                 @if (! empty($fieldHints[$field]))
-                                    <span style="font-size:11px; color:var(--ink2); margin-top:3px;">{{ $fieldHints[$field] }}</span>
+                                    <span class="text-xs text-tr-muted mt-0.5">{{ $fieldHints[$field] }}</span>
                                 @endif
                                 @error("settings.{$field}")
-                                    <span style="font-size:12px; color:var(--w-bad); margin-top:4px;">{{ $message }}</span>
+                                    <span class="text-tr-danger text-xs mt-1">{{ $message }}</span>
                                 @enderror
                             </div>
                         @endforeach
@@ -176,55 +152,55 @@
 
                     @if ($groupKey === 'fees')
                         {{-- ===== ตัวคำนวณค่าส่งสด (ใช้ค่าที่กำลังแก้ ยังไม่บันทึก) ===== --}}
-                        <div class="tp-well" style="flex:2 1 300px; min-width:0; padding:16px; border-radius:18px;">
-                            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
-                                <div class="tp-section-h" style="font-size:14px;"><i class="fas fa-calculator"></i> ทดลองคำนวณค่าส่ง</div>
-                                <span class="tp-pill tp-pill-soft">ค่าที่กำลังแก้</span>
+                        <div class="border border-tr-border bg-tr-sunken min-w-0 p-4 rounded-xl" style="flex:2 1 300px">
+                            <div class="flex justify-between items-center gap-2 mb-2.5">
+                                <div class="font-semibold text-sm"><i class="fas fa-calculator"></i> ทดลองคำนวณค่าส่ง</div>
+                                <span class="tr-pill">ค่าที่กำลังแก้</span>
                             </div>
-                            <label style="display:block; font-size:12px; color:var(--ink2); font-weight:600;">
-                                ระยะทางตามถนน: <b class="tp-num" style="color:var(--ink);" x-text="km.toFixed(1) + ' กม.'"></b>
+                            <label class="block text-xs text-tr-muted font-semibold">
+                                ระยะทางตามถนน: <b class="tr-num text-tr-ink" x-text="km.toFixed(1) + ' กม.'"></b>
                             </label>
-                            <input type="range" class="tp-range" min="0.5" :max="Math.max(5, (Number(s.max_distance_km) || 15) + 5)" step="0.5" x-model.number="km" style="margin:8px 0 4px;">
-                            <div style="font-size:11px; color:var(--ink2);">
-                                = เส้นตรงบนแผนที่ประมาณ <span class="tp-num" x-text="(km / Math.max(1, Number(s.road_factor) || 1)).toFixed(2)"></span> กม. × ตัวคูณ <span class="tp-num" x-text="Number(s.road_factor || 1).toFixed(2)"></span>
+                            <input type="range" class="w-full accent-tr-gold mt-2 mb-1" min="0.5" :max="Math.max(5, (Number(s.max_distance_km) || 15) + 5)" step="0.5" x-model.number="km">
+                            <div class="text-xs text-tr-muted">
+                                = เส้นตรงบนแผนที่ประมาณ <span class="tr-num" x-text="(km / Math.max(1, Number(s.road_factor) || 1)).toFixed(2)"></span> กม. × ตัวคูณ <span class="tr-num" x-text="Number(s.road_factor || 1).toFixed(2)"></span>
                             </div>
 
-                            <div style="display:grid; grid-template-columns:1fr auto; gap:6px 12px; font-size:13px; margin-top:12px;">
-                                <span style="color:var(--ink2);">ค่าส่งเริ่มต้น</span><b class="tp-num" x-text="'฿' + money(quote(km).base_fee)"></b>
-                                <span style="color:var(--ink2);">ค่าระยะทางเพิ่ม</span><b class="tp-num" x-text="'฿' + money(quote(km).distance_fee)"></b>
-                                <span style="font-weight:700;">ลูกค้าจ่าย</span><b class="tp-num" style="font-size:17px;" x-text="'฿' + money(quote(km).total_fee)"></b>
+                            <div class="gap-x-3 gap-y-1.5 grid grid-cols-[1fr_auto] text-sm mt-3">
+                                <span class="text-tr-muted">ค่าส่งเริ่มต้น</span><b class="tr-num" x-text="'฿' + money(quote(km).base_fee)"></b>
+                                <span class="text-tr-muted">ค่าระยะทางเพิ่ม</span><b class="tr-num" x-text="'฿' + money(quote(km).distance_fee)"></b>
+                                <span class="font-bold">ลูกค้าจ่าย</span><b class="tr-num text-base" x-text="'฿' + money(quote(km).total_fee)"></b>
                             </div>
 
                             {{-- แท่งส่วนแบ่ง ไรเดอร์ / แพลตฟอร์ม --}}
-                            <div style="display:flex; height:12px; border-radius:12px; overflow:hidden; margin:12px 0 6px; box-shadow:var(--inset-sm);">
-                                <span :style="{ width: share() + '%', background: 'linear-gradient(90deg, var(--w-ok), color-mix(in srgb, var(--w-ok) 70%, var(--ink)))' }"></span>
+                            <div class="border border-tr-border bg-tr-sunken flex h-3 rounded-xl overflow-hidden mt-3 mb-1.5">
+                                <span :style="{ width: share() + '%', background: 'var(--tr-success-fill)' }"></span>
                                 <span :style="{ width: (100 - share()) + '%', background: 'var(--tr-gold)' }"></span>
                             </div>
-                            <div style="display:grid; grid-template-columns:1fr auto; gap:6px 12px; font-size:13px;">
-                                <span><i class="fas fa-motorcycle" style="color:var(--w-ok);"></i> ไรเดอร์ได้ (<span x-text="share()"></span>%)</span><b class="tp-num" x-text="'฿' + money(quote(km).rider_earnings)"></b>
-                                <span><i class="fas fa-building" style="color:var(--accent1);"></i> แพลตฟอร์มได้</span><b class="tp-num" x-text="'฿' + money(quote(km).platform_fee)"></b>
-                                <span style="color:var(--ink2);">เวลาโดยประมาณ</span><b class="tp-num" x-text="quote(km).estimated_duration_minutes + ' นาที'"></b>
+                            <div class="gap-x-3 gap-y-1.5 grid grid-cols-[1fr_auto] text-sm">
+                                <span><i class="text-tr-success fas fa-motorcycle"></i> ไรเดอร์ได้ (<span x-text="share()"></span>%)</span><b class="tr-num" x-text="'฿' + money(quote(km).rider_earnings)"></b>
+                                <span><i class="fas fa-building text-tr-gold-ink"></i> แพลตฟอร์มได้</span><b class="tr-num" x-text="'฿' + money(quote(km).platform_fee)"></b>
+                                <span class="text-tr-muted">เวลาโดยประมาณ</span><b class="tr-num" x-text="quote(km).estimated_duration_minutes + ' นาที'"></b>
                             </div>
-                            <div x-show="!quote(km).within_service_area" x-cloak style="margin-top:10px; font-size:12px; color:var(--w-bad);">
+                            <div class="text-tr-danger mt-2.5 text-xs" x-show="!quote(km).within_service_area" x-cloak>
                                 <i class="fas fa-triangle-exclamation"></i> เกินระยะส่งสูงสุด <span x-text="s.max_distance_km"></span> กม. — ลูกค้าจะสั่งแบบไรเดอร์ไม่ได้
                             </div>
 
-                            <div class="tp-divider" style="margin:14px 0 10px;"></div>
-                            <div style="font-size:12px; font-weight:700; margin-bottom:6px;">ตัวอย่างตามระยะ (ค่าที่กำลังแก้)</div>
-                            <div style="overflow-x:auto;">
-                                <table style="width:100%; border-collapse:collapse; font-size:12px;">
+                            <div class="h-px bg-tr-line mt-3.5 mb-2.5"></div>
+                            <div class="text-xs font-bold mb-1.5">ตัวอย่างตามระยะ (ค่าที่กำลังแก้)</div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full border-collapse text-xs">
                                     <thead>
-                                        <tr style="color:var(--ink2); text-align:right;">
-                                            <th style="text-align:left; padding:4px 0;">ระยะ</th><th style="padding:4px;">ลูกค้าจ่าย</th><th style="padding:4px;">ไรเดอร์</th><th style="padding:4px 0;">แพลตฟอร์ม</th>
+                                        <tr class="text-tr-muted text-right">
+                                            <th class="text-left py-1 px-0">ระยะ</th><th class="p-1">ลูกค้าจ่าย</th><th class="p-1">ไรเดอร์</th><th class="py-1 px-0">แพลตฟอร์ม</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         <template x-for="d in [1, 3, 5, 8, 12]" :key="d">
-                                            <tr style="text-align:right;" :style="{ opacity: quote(d).within_service_area ? 1 : .45 }">
-                                                <td style="text-align:left; padding:4px 0;" class="tp-num" x-text="d + ' กม.'"></td>
-                                                <td style="padding:4px;" class="tp-num" x-text="'฿' + money(quote(d).total_fee)"></td>
-                                                <td style="padding:4px;" class="tp-num" x-text="'฿' + money(quote(d).rider_earnings)"></td>
-                                                <td style="padding:4px 0;" class="tp-num" x-text="'฿' + money(quote(d).platform_fee)"></td>
+                                            <tr class="text-right" :style="{ opacity: quote(d).within_service_area ? 1 : .45 }">
+                                                <td class="tr-num text-left py-1 px-0" x-text="d + ' กม.'"></td>
+                                                <td class="tr-num p-1" x-text="'฿' + money(quote(d).total_fee)"></td>
+                                                <td class="tr-num p-1" x-text="'฿' + money(quote(d).rider_earnings)"></td>
+                                                <td class="tr-num py-1 px-0" x-text="'฿' + money(quote(d).platform_fee)"></td>
                                             </tr>
                                         </template>
                                     </tbody>
@@ -233,18 +209,19 @@
                         </div>
                     @endif
                 </div>
-            </section>
+            </x-royal.section>
         @endforeach
+        </section>
 
         {{-- ===== แถบบันทึก ===== --}}
-        <div class="tp-card" style="padding:14px 18px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; position:sticky; bottom:12px; z-index:5;">
-            <div style="font-size:13px; color:var(--ink2);">
+        <div class="tr-savebar">
+            <div class="tr-hint flex-1 min-w-0">
                 <span x-show="changedCount() === 0">ยังไม่มีการแก้ไข</span>
-                <span x-show="changedCount() > 0" x-cloak>แก้ไข <b class="tp-num" style="color:var(--ink);" x-text="changedCount()"></b> ค่า — มีผลกับงานใหม่ทันทีหลังบันทึก (งานที่สร้างไปแล้วไม่เปลี่ยน)</span>
+                <span x-show="changedCount() > 0" x-cloak>แก้ไข <b class="tr-num text-tr-ink" x-text="changedCount()"></b> ค่า — มีผลกับงานใหม่ทันทีหลังบันทึก (งานที่สร้างไปแล้วไม่เปลี่ยน)</span>
             </div>
-            <div style="display:flex; gap:9px;">
-                <button type="button" class="tp-btn" @click="reset()" x-show="changedCount() > 0" x-cloak><i class="fas fa-rotate-left"></i> คืนค่าเดิม</button>
-                <button type="submit" class="tp-btn tp-btn-primary" :disabled="submitting">
+            <div class="flex gap-2">
+                <button type="button" class="tr-btn" @click="reset()" x-show="changedCount() > 0" x-cloak><i class="fas fa-rotate-left"></i> คืนค่าเดิม</button>
+                <button type="submit" class="tr-btn tr-btn-primary" :disabled="submitting">
                     <i class="fas" :class="submitting ? 'fa-spinner fa-spin' : 'fa-floppy-disk'"></i>
                     <span x-text="submitting ? 'กำลังบันทึก...' : 'บันทึกการตั้งค่า'"></span>
                 </button>
@@ -253,37 +230,37 @@
     </form>
 
     {{-- ===== ค่าส่งจริงตอนนี้ (ค่าที่บันทึกแล้ว — คำนวณฝั่งเซิร์ฟเวอร์) ===== --}}
-    <section class="tp-card" style="padding:0; overflow:hidden;">
-        <div style="padding:16px 18px 6px;">
-            <div class="tp-section-h"><i class="fas fa-receipt"></i> ค่าส่งที่ลูกค้าจ่ายจริงตอนนี้</div>
-            <div style="font-size:12px; color:var(--ink2); margin-top:2px;">คำนวณจากค่าที่บันทึกล่าสุดด้วย DeliveryFeeCalculator (ตัวเดียวกับหน้าชำระเงิน)</div>
+    <section class="tr-card !p-0 overflow-hidden">
+        <div class="p-4">
+            <div class="text-base font-semibold"><i class="fas fa-receipt"></i> ค่าส่งที่ลูกค้าจ่ายจริงตอนนี้</div>
+            <div class="text-xs text-tr-muted mt-0.5">คำนวณจากค่าที่บันทึกล่าสุดด้วย DeliveryFeeCalculator (ตัวเดียวกับหน้าชำระเงิน)</div>
         </div>
-        <div style="overflow-x:auto;">
-            <table style="width:100%; min-width:620px; border-collapse:collapse; font-size:13px;">
+        <div class="tr-table-wrap">
+            <table class="tr-table">
                 <thead>
-                    <tr style="text-align:right; font-size:11px; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px;">
-                        <th style="padding:10px 18px; text-align:left;">ระยะทาง</th>
-                        <th style="padding:10px 12px;">ลูกค้าจ่าย</th>
-                        <th style="padding:10px 12px;">ไรเดอร์ได้</th>
-                        <th style="padding:10px 12px;">แพลตฟอร์มได้</th>
-                        <th style="padding:10px 12px;">เวลาโดยประมาณ</th>
-                        <th style="padding:10px 18px; text-align:center;">พื้นที่บริการ</th>
+                    <tr>
+                        <th>ระยะทาง</th>
+                        <th class="num">ลูกค้าจ่าย</th>
+                        <th class="num">ไรเดอร์ได้</th>
+                        <th class="num">แพลตฟอร์มได้</th>
+                        <th class="num">เวลาโดยประมาณ</th>
+                        <th>พื้นที่บริการ</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse ($feeExamples as $example)
-                        <tr class="w1-row" style="text-align:right; box-shadow:inset 0 1px 0 color-mix(in srgb, var(--ink2) 14%, transparent);">
-                            <td style="padding:10px 18px; text-align:left;" class="tp-num">{{ number_format((float) $example['distance_km'], 1) }} กม.</td>
-                            <td style="padding:10px 12px; font-weight:700;" class="tp-num">฿{{ number_format((float) $example['total_fee'], 2) }}</td>
-                            <td style="padding:10px 12px; color:color-mix(in srgb, var(--w-ok) 74%, var(--ink));" class="tp-num">฿{{ number_format((float) $example['rider_earnings'], 2) }}</td>
-                            <td style="padding:10px 12px;" class="tp-num">฿{{ number_format((float) $example['platform_fee'], 2) }}</td>
-                            <td style="padding:10px 12px;" class="tp-num">{{ (int) $example['estimated_duration_minutes'] }} นาที</td>
-                            <td style="padding:10px 18px; text-align:center;">
+                        <tr>
+                            <td data-label="ระยะทาง" class="tr-num">{{ number_format((float) $example['distance_km'], 1) }} กม.</td>
+                            <td data-label="ลูกค้าจ่าย" class="num font-bold">฿{{ number_format((float) $example['total_fee'], 2) }}</td>
+                            <td data-label="ไรเดอร์ได้" class="num text-tr-success">฿{{ number_format((float) $example['rider_earnings'], 2) }}</td>
+                            <td data-label="แพลตฟอร์มได้" class="num">฿{{ number_format((float) $example['platform_fee'], 2) }}</td>
+                            <td data-label="เวลาโดยประมาณ" class="num">{{ (int) $example['estimated_duration_minutes'] }} นาที</td>
+                            <td data-label="พื้นที่บริการ">
                                 @include('admin.riders.partials.pill', ['pillTone' => ! empty($example['within_service_area']) ? 'ok' : 'bad', 'pillText' => ! empty($example['within_service_area']) ? 'ส่งได้' : 'เกินระยะ', 'pillIcon' => null, 'pillTitle' => null])
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" style="padding:28px; text-align:center; color:var(--ink2);">ยังคำนวณตัวอย่างไม่ได้</td></tr>
+                        <tr><td class="full" colspan="6">ยังคำนวณตัวอย่างไม่ได้</td></tr>
                     @endforelse
                 </tbody>
             </table>

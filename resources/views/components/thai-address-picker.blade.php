@@ -68,7 +68,6 @@
         countryField: @js((string) $countryField),
         initialCountry: @js((string) $countryValue),
      })"
-     x-init="init()"
      class="grid grid-cols-1 md:grid-cols-2 gap-4">
 
     {{-- ประเทศ (แสดงเฉพาะเมื่อตั้ง countryField) --}}
@@ -76,8 +75,8 @@
     <div class="md:col-span-2">
         <label :for="'tap-country-' + _uid"
                class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-            <i class="fas fa-globe mr-1 text-blue-500"></i>
-            ประเทศ @if($required)<span class="text-red-500">*</span>@endif
+            <i class="fas fa-globe mr-1 {{ request()->is('admin/*') ? 'text-tr-gold-ink' : 'text-blue-500' }}"></i>
+            ประเทศ @if($required)<span class="{{ request()->is('admin/*') ? 'text-tr-danger' : 'text-red-500' }}">*</span>@endif
         </label>
         <select name="{{ $countryField }}"
                 :id="'tap-country-' + _uid"
@@ -114,7 +113,7 @@
         <div>
             <label :for="'tap-province-' + _uid"
                    class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                จังหวัด @if($required)<span class="text-red-500">*</span>@endif
+                จังหวัด @if($required)<span class="{{ request()->is('admin/*') ? 'text-tr-danger' : 'text-red-500' }}">*</span>@endif
             </label>
             <div class="relative">
                 <select :name="provinceField"
@@ -160,7 +159,7 @@
         <div>
             <label :for="'tap-district-' + _uid"
                    class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                อำเภอ/เขต @if($required)<span class="text-red-500">*</span>@endif
+                อำเภอ/เขต @if($required)<span class="{{ request()->is('admin/*') ? 'text-tr-danger' : 'text-red-500' }}">*</span>@endif
             </label>
             <div class="relative">
                 <select :name="districtField"
@@ -208,7 +207,7 @@
         <div>
             <label :for="'tap-subdistrict-' + _uid"
                    class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                ตำบล/แขวง @if($required)<span class="text-red-500">*</span>@endif
+                ตำบล/แขวง @if($required)<span class="{{ request()->is('admin/*') ? 'text-tr-danger' : 'text-red-500' }}">*</span>@endif
             </label>
             <div class="relative">
                 <select :name="subDistrictField"
@@ -256,7 +255,7 @@
         <div>
             <label :for="'tap-postal-' + _uid"
                    class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                รหัสไปรษณีย์ @if($required)<span class="text-red-500">*</span>@endif
+                รหัสไปรษณีย์ @if($required)<span class="{{ request()->is('admin/*') ? 'text-tr-danger' : 'text-red-500' }}">*</span>@endif
             </label>
             <div class="relative">
                 <input type="text"
@@ -293,7 +292,7 @@
         <div>
             <label :for="'tap-province-manual-' + _uid"
                    class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                จังหวัด/รัฐ @if($required)<span class="text-red-500">*</span>@endif
+                จังหวัด/รัฐ @if($required)<span class="{{ request()->is('admin/*') ? 'text-tr-danger' : 'text-red-500' }}">*</span>@endif
             </label>
             <input type="text"
                    :name="provinceField"
@@ -315,7 +314,7 @@
         <div>
             <label :for="'tap-district-manual-' + _uid"
                    class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                เมือง/อำเภอ @if($required)<span class="text-red-500">*</span>@endif
+                เมือง/อำเภอ @if($required)<span class="{{ request()->is('admin/*') ? 'text-tr-danger' : 'text-red-500' }}">*</span>@endif
             </label>
             <input type="text"
                    :name="districtField"
@@ -358,7 +357,7 @@
         <div>
             <label :for="'tap-postal-manual-' + _uid"
                    class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                รหัสไปรษณีย์ @if($required)<span class="text-red-500">*</span>@endif
+                รหัสไปรษณีย์ @if($required)<span class="{{ request()->is('admin/*') ? 'text-tr-danger' : 'text-red-500' }}">*</span>@endif
             </label>
             <input type="text"
                    :name="postalCodeField"

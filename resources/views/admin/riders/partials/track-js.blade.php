@@ -42,8 +42,8 @@
                 });
             },
             arrowIcon(heading) {
-                const html = '<span style="display:grid; place-items:center; width:30px; height:30px; border-radius:50%; background:linear-gradient(135deg, var(--accent1), var(--accent2)); color:var(--w-on); border:3px solid var(--surf); box-shadow:0 6px 14px rgba(0,0,0,.3);">'
-                    + '<i class="fas fa-location-arrow" style="transform:rotate(' + ((Number(heading) || 0) - 45) + 'deg);"></i></span>';
+                const html = '<span class="bg-tr-gold" style="display:grid; place-items:center; width:30px; height:30px; border-radius:50%; border:3px solid var(--surf); box-shadow:0 6px 14px rgba(0,0,0,.3)">'
+                    + '<i class="fas fa-location-arrow" style="transform:rotate(' + ((Number(heading) || 0) - 45) + 'deg)"></i></span>';
                 return L.divIcon({ className: 'w1-pin', html: html, iconSize: [30, 30], iconAnchor: [15, 15] });
             },
             current() {

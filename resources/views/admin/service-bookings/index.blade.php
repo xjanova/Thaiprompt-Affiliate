@@ -7,39 +7,32 @@
     <a href="{{ route('admin.service-bookings.analytics') }}" class="tr-btn"><i class="fas fa-chart-line" aria-hidden="true"></i> รายงานและสถิติ</a>
 </x-royal.page-header>
 
-<div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 md:gap-4 mb-5">
-    <x-royal.kpi label="ทั้งหมด" :value="number_format($stats['total'] ?? 0)" icon="fa-calendar-check" />
-    <x-royal.kpi label="รอชำระเงิน" :value="number_format($stats['pending'] ?? 0)" icon="fa-clock" tone="warning" />
-    <x-royal.kpi label="รอช่างตอบรับ" :value="number_format($stats['waiting_provider'] ?? 0)" icon="fa-hourglass-half" tone="warning" />
-    <x-royal.kpi label="กำลังทำ" :value="number_format($stats['active'] ?? 0)" icon="fa-screwdriver-wrench" tone="info" />
-    <x-royal.kpi label="เสร็จสิ้น" :value="number_format($stats['completed'] ?? 0)" icon="fa-circle-check" tone="success" />
-    <x-royal.kpi label="ยกเลิก" :value="number_format($stats['cancelled'] ?? 0)" icon="fa-ban" tone="danger" />
-</div>
+<div class="space-y-4 md:space-y-5">
 
-<div class="tr-card mb-5">
-    <form method="GET" class="tr-filter md:grid-cols-[minmax(0,1fr)_240px_200px_auto]">
-        <div>
-            <label class="tr-label" for="bk-search">ค้นหา</label>
-            <input type="text" id="bk-search" name="search" value="{{ request('search') }}" class="tr-input" placeholder="เลขที่จอง หรือชื่อลูกค้า...">
-        </div>
-        <div>
-            <label class="tr-label" for="bk-status">สถานะ</label>
-            <select id="bk-status" name="status" class="tr-select">
-                <option value="">ทั้งหมด</option>
-                @foreach(['pending' => 'รอชำระเงิน', 'paid' => 'ชำระเงินแล้ว', 'notifying_provider' => 'กำลังแจ้งเตือนผู้ให้บริการ', 'waiting_provider' => 'รอผู้ให้บริการตอบกลับ', 'provider_accepted' => 'ผู้ให้บริการรับงาน', 'provider_rejected' => 'ผู้ให้บริการปฏิเสธ', 'provider_on_way' => 'กำลังเดินทาง', 'in_progress' => 'กำลังให้บริการ', 'completed' => 'เสร็จสิ้น', 'cancelled' => 'ยกเลิก'] as $value => $text)
-                    <option value="{{ $value }}" @selected(request('status') === $value)>{{ $text }}</option>
-                @endforeach
-            </select>
-        </div>
-        <div>
-            <label class="tr-label" for="bk-date">วันที่นัดหมาย</label>
-            <input type="date" id="bk-date" name="date" value="{{ request('date') }}" class="tr-input">
-        </div>
-        <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</button>
-    </form>
-</div>
+<x-royal.stats :items="[
+    ['label' => 'ทั้งหมด', 'value' => number_format($stats['total'] ?? 0), 'icon' => 'fa-calendar-check'],
+    ['label' => 'รอช่างตอบรับ', 'value' => number_format($stats['waiting_provider'] ?? 0), 'icon' => 'fa-hourglass-half', 'tone' => 'warning'],
+    ['label' => 'กำลังทำ', 'value' => number_format($stats['active'] ?? 0), 'icon' => 'fa-screwdriver-wrench', 'tone' => 'info'],
+    ['label' => 'เสร็จสิ้น', 'value' => number_format($stats['completed'] ?? 0), 'icon' => 'fa-circle-check', 'tone' => 'success'],
+]" />
 
-<x-royal.card flush class="overflow-hidden">
+<section class="tr-card">
+    @php
+        $trTabs = [['label' => 'ทั้งหมด', 'href' => route('admin.service-bookings.index'), 'active' => ! request()->filled('status'), 'count' => $stats['total'] ?? 0, 'icon' => 'fa-list']];
+        foreach (['pending' => ['รอชำระเงิน', 'fa-clock'], 'waiting_provider' => ['รอช่างตอบรับ', 'fa-hourglass-half'], 'in_progress' => ['กำลังให้บริการ', 'fa-screwdriver-wrench'], 'completed' => ['เสร็จสิ้น', 'fa-circle-check'], 'cancelled' => ['ยกเลิก', 'fa-ban']] as $v => [$l, $ic]) {
+            $trTabs[] = ['label' => $l, 'href' => route('admin.service-bookings.index', ['status' => $v]), 'active' => request('status') === $v, 'count' => (int) ($statusCounts[$v] ?? 0), 'icon' => $ic];
+        }
+    @endphp
+    <x-royal.tabs label="สถานะการจอง" :items="$trTabs" />
+    <x-royal.toolbar :action="route('admin.service-bookings.index')" search="search" placeholder="เลขที่จอง หรือชื่อลูกค้า">
+        <select name="status" class="tr-select" aria-label="สถานะ">
+            <option value="">ทุกสถานะ</option>
+            @foreach(['pending' => 'รอชำระเงิน', 'paid' => 'ชำระเงินแล้ว', 'notifying_provider' => 'กำลังแจ้งเตือนผู้ให้บริการ', 'waiting_provider' => 'รอผู้ให้บริการตอบกลับ', 'provider_accepted' => 'ผู้ให้บริการรับงาน', 'provider_rejected' => 'ผู้ให้บริการปฏิเสธ', 'provider_on_way' => 'กำลังเดินทาง', 'in_progress' => 'กำลังให้บริการ', 'completed' => 'เสร็จสิ้น', 'cancelled' => 'ยกเลิก'] as $value => $text)
+                <option value="{{ $value }}" @selected(request('status') === $value)>{{ $text }}</option>
+            @endforeach
+        </select>
+        <input type="date" name="date" value="{{ request('date') }}" class="tr-input" aria-label="วันที่นัดหมาย" title="วันที่นัดหมาย">
+    </x-royal.toolbar>
     @if($bookings->count())
         <div class="tr-table-wrap">
             <table class="tr-table">
@@ -64,9 +57,8 @@
     @else
         <x-royal.empty title="ไม่มีการจอง" icon="fa-calendar-xmark" />
     @endif
-</x-royal.card>
+</section>
 
-@if($bookings->hasPages())
-    <div class="mt-5">{{ $bookings->links('components.royal.pagination') }}</div>
-@endif
+{{ $bookings->links('components.royal.pagination') }}
+</div>
 @endsection

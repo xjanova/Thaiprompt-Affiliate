@@ -89,12 +89,8 @@ class ServiceCategoryController extends Controller
      */
     public function show(ServiceCategory $serviceCategory)
     {
-        $serviceCategory->loadCount('services', 'activeServices');
-
-        return view('admin.service-categories.show', [
-            'category' => $serviceCategory,
-            'pageTitle' => 'หมวดหมู่: '.$serviceCategory->name,
-        ]);
+        // ยังไม่มีหน้ารายละเอียดแยก — ใช้หน้าแก้ไขแทน (เดิมล้มด้วย 500 เพราะไม่มี view)
+        return redirect()->route('admin.service-categories.edit', $serviceCategory);
     }
 
     /**

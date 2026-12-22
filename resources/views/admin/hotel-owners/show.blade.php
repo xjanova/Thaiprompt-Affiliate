@@ -43,14 +43,13 @@
                 </x-royal.card>
 
                 @if($statistics)
-                    <div class="grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-4">
-                        <x-royal.kpi label="การจองทั้งหมด" :value="number_format($statistics['total_bookings'])" icon="fa-calendar-check" />
-                        <x-royal.kpi label="เสร็จสิ้นแล้ว" :value="number_format($statistics['completed_bookings'])" icon="fa-circle-check" tone="success" />
-                        <x-royal.kpi label="รายได้รวม" :value="'฿'.number_format($statistics['total_revenue'], 2)" icon="fa-coins" tone="success" />
-                        <x-royal.kpi label="คะแนนเฉลี่ย" :value="$statistics['average_rating']" icon="fa-star" />
-                        <x-royal.kpi label="รีวิวทั้งหมด" :value="number_format($statistics['total_reviews'])" icon="fa-comments" tone="info" />
-                        <x-royal.kpi label="ห้องพักทั้งหมด" :value="number_format($statistics['total_rooms'])" icon="fa-bed" />
-                    </div>
+                    <x-royal.stats :items="[
+                        ['label' => 'การจองทั้งหมด', 'value' => number_format($statistics['total_bookings']), 'icon' => 'fa-calendar-check'],
+                        ['label' => 'เสร็จสิ้นแล้ว', 'value' => number_format($statistics['completed_bookings']), 'icon' => 'fa-circle-check', 'tone' => 'success'],
+                        ['label' => 'รายได้รวม', 'value' => '฿'.number_format($statistics['total_revenue'], 2), 'icon' => 'fa-coins', 'tone' => 'success'],
+                        ['label' => 'คะแนนเฉลี่ย', 'value' => $statistics['average_rating'], 'icon' => 'fa-star', 'note' => number_format($statistics['total_reviews']).' รีวิว'],
+                        ['label' => 'ห้องพักทั้งหมด', 'value' => number_format($statistics['total_rooms']), 'icon' => 'fa-bed'],
+                    ]" />
                 @endif
             @else
                 <x-royal.card>

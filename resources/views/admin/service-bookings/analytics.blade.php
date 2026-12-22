@@ -19,13 +19,13 @@
     </form>
 </div>
 
-<div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 md:gap-4 mb-5">
-    <x-royal.kpi label="จองทั้งหมด" :value="number_format($stats['total_bookings'] ?? 0)" icon="fa-calendar-check" />
-    <x-royal.kpi label="รายได้รวม" :value="'฿'.number_format($stats['total_revenue'] ?? 0, 0)" icon="fa-baht-sign" tone="success" />
-    <x-royal.kpi label="เสร็จสมบูรณ์" :value="number_format($stats['completed_bookings'] ?? 0)" icon="fa-circle-check" tone="success" />
-    <x-royal.kpi label="ยกเลิก" :value="number_format($stats['cancelled_bookings'] ?? 0)" icon="fa-circle-xmark" tone="danger" />
-    <x-royal.kpi label="คะแนนเฉลี่ย" :value="number_format($stats['average_rating'] ?? 0, 1)" icon="fa-star" />
-</div>
+<x-royal.stats class="mb-4 md:mb-5" :items="[
+    ['label' => 'จองทั้งหมด', 'value' => number_format($stats['total_bookings'] ?? 0), 'icon' => 'fa-calendar-check'],
+    ['label' => 'รายได้รวม', 'value' => '฿'.number_format($stats['total_revenue'] ?? 0, 0), 'icon' => 'fa-baht-sign', 'tone' => 'success'],
+    ['label' => 'เสร็จสมบูรณ์', 'value' => number_format($stats['completed_bookings'] ?? 0), 'icon' => 'fa-circle-check', 'tone' => 'success'],
+    ['label' => 'ยกเลิก', 'value' => number_format($stats['cancelled_bookings'] ?? 0), 'icon' => 'fa-circle-xmark', 'tone' => 'danger'],
+    ['label' => 'คะแนนเฉลี่ย', 'value' => number_format($stats['average_rating'] ?? 0, 1), 'icon' => 'fa-star'],
+]" />
 
 <div class="grid xl:grid-cols-2 gap-5 mb-5">
     <x-royal.card title="การจองรายวัน" icon="fa-chart-column">

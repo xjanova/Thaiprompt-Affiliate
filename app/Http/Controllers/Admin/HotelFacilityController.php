@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\HotelFacility;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 
 class HotelFacilityController extends Controller
@@ -51,9 +52,9 @@ class HotelFacilityController extends Controller
         try {
             HotelFacility::create($validated);
 
-            return back()->with('success', 'Facility created successfully!');
+            return back()->with('success', 'เพิ่มสิ่งอำนวยความสะดวกแล้ว');
         } catch (\Exception $e) {
-            return back()->with('error', 'Failed to create facility: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -80,9 +81,9 @@ class HotelFacilityController extends Controller
         try {
             $facility->update($validated);
 
-            return back()->with('success', 'Facility updated successfully!');
+            return back()->with('success', 'บันทึกสิ่งอำนวยความสะดวกแล้ว');
         } catch (\Exception $e) {
-            return back()->with('error', 'Failed to update facility: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -95,15 +96,15 @@ class HotelFacilityController extends Controller
 
         // Check if facility is in use
         if ($facility->hotels()->count() > 0) {
-            return back()->with('error', 'Cannot delete facility that is in use by hotels.');
+            return back()->with('error', 'ลบไม่ได้ มีโรงแรมใช้สิ่งอำนวยความสะดวกนี้อยู่');
         }
 
         try {
             $facility->delete();
 
-            return back()->with('success', 'Facility deleted successfully.');
+            return back()->with('success', 'ลบสิ่งอำนวยความสะดวกแล้ว');
         } catch (\Exception $e) {
-            return back()->with('error', 'Failed to delete facility: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -124,7 +125,7 @@ class HotelFacilityController extends Controller
 
             return response()->json(['success' => true, 'message' => 'Facilities reordered successfully']);
         } catch (\Exception $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+            return response()->json(['success' => false, 'message' => AdminErrorText::from($e)], 500);
         }
     }
 }

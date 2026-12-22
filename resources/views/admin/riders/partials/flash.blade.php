@@ -4,9 +4,9 @@
 --}}
 @foreach (['success' => ['--w-ok', 'fa-circle-check'], 'error' => ['--w-bad', 'fa-circle-exclamation'], 'warning' => ['--w-warn', 'fa-triangle-exclamation']] as $flashKey => [$flashVar, $flashIcon])
     @if (session($flashKey))
-        <div class="tp-card" role="alert" style="padding:14px 18px; border-left:4px solid var({{ $flashVar }});">
-            <div style="display:flex; align-items:flex-start; gap:10px; font-size:13.5px; color:var(--ink); line-height:1.6;">
-                <i class="fas {{ $flashIcon }}" style="color:var({{ $flashVar }}); margin-top:3px;"></i>
+        <div class="tr-card py-3.5 px-4" role="alert" style="border-left:4px solid var({{ $flashVar }})">
+            <div class="flex items-start gap-2.5 text-sm text-tr-ink leading-relaxed">
+                <i class="fas {{ $flashIcon }} mt-0.5" style="color:var({{ $flashVar }})"></i>
                 <span>{{ session($flashKey) }}</span>
             </div>
         </div>
@@ -14,11 +14,11 @@
 @endforeach
 
 @if ($errors->any())
-    <div class="tp-card" role="alert" style="padding:14px 18px; border-left:4px solid var(--w-bad);">
-        <div style="font-size:13.5px; font-weight:700; color:var(--ink); margin-bottom:6px;">
-            <i class="fas fa-triangle-exclamation" style="color:var(--w-bad);"></i> บันทึกไม่สำเร็จ กรุณาตรวจสอบข้อมูล
+    <div class="border-l-4 border-l-tr-danger tr-card py-3.5 px-4" role="alert">
+        <div class="text-sm font-bold text-tr-ink mb-1.5">
+            <i class="text-tr-danger fas fa-triangle-exclamation"></i> บันทึกไม่สำเร็จ กรุณาตรวจสอบข้อมูล
         </div>
-        <ul style="margin:0; padding-left:20px; font-size:13px; color:var(--ink2); line-height:1.7;">
+        <ul class="m-0 pl-5 text-sm text-tr-muted leading-relaxed">
             @foreach ($errors->all() as $flashError)
                 <li>{{ $flashError }}</li>
             @endforeach

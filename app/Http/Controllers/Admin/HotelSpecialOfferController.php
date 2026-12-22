@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Hotel;
 use App\Models\HotelSpecialOffer;
 use App\Models\RoomType;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -114,11 +115,11 @@ class HotelSpecialOfferController extends Controller
 
             return redirect()
                 ->route('admin.hotels.special-offers.index')
-                ->with('success', 'Special offer created successfully!');
+                ->with('success', 'สร้างโปรโมชันแล้ว');
         } catch (\Exception $e) {
             return back()
                 ->withInput()
-                ->with('error', 'Failed to create special offer: '.$e->getMessage());
+                ->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -206,11 +207,11 @@ class HotelSpecialOfferController extends Controller
 
             return redirect()
                 ->route('admin.hotels.special-offers.show', $offer->id)
-                ->with('success', 'Special offer updated successfully!');
+                ->with('success', 'บันทึกโปรโมชันแล้ว');
         } catch (\Exception $e) {
             return back()
                 ->withInput()
-                ->with('error', 'Failed to update special offer: '.$e->getMessage());
+                ->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -231,9 +232,9 @@ class HotelSpecialOfferController extends Controller
 
             return redirect()
                 ->route('admin.hotels.special-offers.index')
-                ->with('success', 'Special offer deleted successfully.');
+                ->with('success', 'ลบโปรโมชันแล้ว');
         } catch (\Exception $e) {
-            return back()->with('error', 'Failed to delete special offer: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -245,7 +246,7 @@ class HotelSpecialOfferController extends Controller
         $offer = HotelSpecialOffer::findOrFail($id);
         $offer->update(['is_active' => ! $offer->is_active]);
 
-        return back()->with('success', 'Offer status updated.');
+        return back()->with('success', 'อัปเดตสถานะโปรโมชันแล้ว');
     }
 
     /**
@@ -256,7 +257,7 @@ class HotelSpecialOfferController extends Controller
         $offer = HotelSpecialOffer::findOrFail($id);
         $offer->update(['is_featured' => ! $offer->is_featured]);
 
-        return back()->with('success', 'Featured status updated.');
+        return back()->with('success', 'อัปเดตสถานะแนะนำแล้ว');
     }
 
     /**

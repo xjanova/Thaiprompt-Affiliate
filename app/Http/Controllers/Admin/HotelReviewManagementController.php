@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Hotel;
 use App\Models\HotelReview;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 
 class HotelReviewManagementController extends Controller
@@ -84,7 +85,7 @@ class HotelReviewManagementController extends Controller
         // Update hotel rating
         $review->hotel->updateRating();
 
-        return back()->with('success', 'Review approved successfully!');
+        return back()->with('success', 'อนุมัติรีวิวแล้ว');
     }
 
     /**
@@ -98,7 +99,7 @@ class HotelReviewManagementController extends Controller
         // Update hotel rating
         $review->hotel->updateRating();
 
-        return back()->with('success', 'Review rejected successfully!');
+        return back()->with('success', 'ไม่อนุมัติรีวิวแล้ว');
     }
 
     /**
@@ -109,7 +110,7 @@ class HotelReviewManagementController extends Controller
         $review = HotelReview::findOrFail($id);
         $review->update(['is_featured' => ! $review->is_featured]);
 
-        return back()->with('success', 'Featured status updated successfully!');
+        return back()->with('success', 'อัปเดตสถานะแนะนำแล้ว');
     }
 
     /**
@@ -128,7 +129,7 @@ class HotelReviewManagementController extends Controller
             'hotel_response_date' => now(),
         ]);
 
-        return back()->with('success', 'Response added successfully!');
+        return back()->with('success', 'บันทึกคำตอบแล้ว');
     }
 
     /**
@@ -145,9 +146,9 @@ class HotelReviewManagementController extends Controller
             // Update hotel rating
             $hotel->updateRating();
 
-            return back()->with('success', 'Review deleted successfully.');
+            return back()->with('success', 'ลบรีวิวแล้ว');
         } catch (\Exception $e) {
-            return back()->with('error', 'Failed to delete review: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 }

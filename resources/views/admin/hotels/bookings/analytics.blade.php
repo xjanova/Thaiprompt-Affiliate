@@ -30,13 +30,13 @@
     </form>
 </div>
 
-<div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 md:gap-4 mb-5">
-    <x-royal.kpi label="การจองทั้งหมด" :value="number_format($stats['total_bookings'])" icon="fa-calendar-check" />
-    <x-royal.kpi label="ยืนยันแล้ว" :value="number_format($stats['confirmed_bookings'])" icon="fa-circle-check" tone="success" />
-    <x-royal.kpi label="ยกเลิกแล้ว" :value="number_format($stats['cancelled_bookings'])" icon="fa-ban" tone="danger" />
-    <x-royal.kpi label="รายได้รวม" :value="'฿'.number_format($stats['total_revenue'])" icon="fa-coins" tone="success" />
-    <x-royal.kpi label="ยอดเฉลี่ย/การจอง" :value="'฿'.number_format($stats['average_booking_value'] ?? 0)" icon="fa-calculator" tone="info" />
-</div>
+<x-royal.stats class="mb-4 md:mb-5" :items="[
+    ['label' => 'การจองทั้งหมด', 'value' => number_format($stats['total_bookings']), 'icon' => 'fa-calendar-check'],
+    ['label' => 'ยืนยันแล้ว', 'value' => number_format($stats['confirmed_bookings']), 'icon' => 'fa-circle-check', 'tone' => 'success'],
+    ['label' => 'ยกเลิกแล้ว', 'value' => number_format($stats['cancelled_bookings']), 'icon' => 'fa-ban', 'tone' => 'danger'],
+    ['label' => 'รายได้รวม', 'value' => '฿'.number_format($stats['total_revenue']), 'icon' => 'fa-coins', 'tone' => 'success'],
+    ['label' => 'ยอดเฉลี่ย/การจอง', 'value' => '฿'.number_format($stats['average_booking_value'] ?? 0), 'icon' => 'fa-calculator', 'tone' => 'info'],
+]" />
 
 <div class="grid xl:grid-cols-3 gap-5 mb-5">
     <x-royal.card title="การจองแต่ละวัน" icon="fa-chart-line" class="xl:col-span-2">

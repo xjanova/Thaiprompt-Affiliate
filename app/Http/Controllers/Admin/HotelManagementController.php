@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Hotel;
 use App\Models\HotelFacility;
 use App\Models\User;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -139,11 +140,11 @@ class HotelManagementController extends Controller
 
             return redirect()
                 ->route('admin.hotels.show', $hotel->id)
-                ->with('success', 'Hotel created successfully!');
+                ->with('success', 'เพิ่มโรงแรมแล้ว');
         } catch (\Exception $e) {
             return back()
                 ->withInput()
-                ->with('error', 'Failed to create hotel: '.$e->getMessage());
+                ->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -252,11 +253,11 @@ class HotelManagementController extends Controller
 
             return redirect()
                 ->route('admin.hotels.show', $hotel->id)
-                ->with('success', 'Hotel updated successfully!');
+                ->with('success', 'บันทึกข้อมูลโรงแรมแล้ว');
         } catch (\Exception $e) {
             return back()
                 ->withInput()
-                ->with('error', 'Failed to update hotel: '.$e->getMessage());
+                ->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -269,7 +270,7 @@ class HotelManagementController extends Controller
 
         // Check if hotel has bookings
         if ($hotel->bookings()->whereIn('status', ['pending', 'confirmed', 'checked_in'])->exists()) {
-            return back()->with('error', 'Cannot delete hotel with active bookings.');
+            return back()->with('error', 'ลบไม่ได้ โรงแรมนี้ยังมีการจองค้างอยู่');
         }
 
         try {
@@ -288,9 +289,9 @@ class HotelManagementController extends Controller
 
             return redirect()
                 ->route('admin.hotels.index')
-                ->with('success', 'Hotel deleted successfully.');
+                ->with('success', 'ลบโรงแรมแล้ว');
         } catch (\Exception $e) {
-            return back()->with('error', 'Failed to delete hotel: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -302,7 +303,7 @@ class HotelManagementController extends Controller
         $hotel = Hotel::findOrFail($id);
         $hotel->update(['is_active' => ! $hotel->is_active]);
 
-        return back()->with('success', 'Hotel status updated.');
+        return back()->with('success', 'อัปเดตสถานะโรงแรมแล้ว');
     }
 
     /**
@@ -313,7 +314,7 @@ class HotelManagementController extends Controller
         $hotel = Hotel::findOrFail($id);
         $hotel->update(['is_featured' => ! $hotel->is_featured]);
 
-        return back()->with('success', 'Featured status updated.');
+        return back()->with('success', 'อัปเดตสถานะแนะนำแล้ว');
     }
 
     /**

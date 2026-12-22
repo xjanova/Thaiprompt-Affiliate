@@ -7,39 +7,24 @@
     <a href="{{ route('admin.hotel-owners.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่มเจ้าของโรงแรมใหม่</a>
 </x-royal.page-header>
 
-<div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4 mb-5">
-    <x-royal.kpi label="เจ้าของโรงแรมทั้งหมด" :value="number_format($stats['total'])" icon="fa-users" />
-    <x-royal.kpi label="ใช้งานปกติ" :value="number_format($stats['active'])" icon="fa-circle-check" tone="success" />
-    <x-royal.kpi label="ถูกบล็อก" :value="number_format($stats['blocked'])" icon="fa-ban" tone="danger" />
-    <x-royal.kpi label="มีโรงแรมดูแล" :value="number_format($stats['with_hotel'])" icon="fa-hotel" tone="info" />
-</div>
+<div class="space-y-4 md:space-y-5">
 
-<div class="tr-card mb-5">
-    <form method="GET" action="{{ route('admin.hotel-owners.index') }}" class="tr-filter md:grid-cols-[minmax(0,1fr)_240px_auto]">
-        <div>
-            <label class="tr-label" for="ho-search">ค้นหา</label>
-            <input type="text" id="ho-search" name="search" value="{{ request('search') }}" placeholder="ค้นหาชื่อ, อีเมล, เบอร์โทร..." class="tr-input">
-        </div>
-        <div>
-            <label class="tr-label" for="ho-status">สถานะ</label>
-            <select id="ho-status" name="status" class="tr-select">
-                <option value="">สถานะทั้งหมด</option>
-                <option value="active" {{ request('status') == 'active' ? 'selected' : '' }}>ใช้งานปกติ</option>
-                <option value="blocked" {{ request('status') == 'blocked' ? 'selected' : '' }}>ถูกบล็อก</option>
-                <option value="verified" {{ request('status') == 'verified' ? 'selected' : '' }}>ยืนยันอีเมลแล้ว</option>
-                <option value="unverified" {{ request('status') == 'unverified' ? 'selected' : '' }}>ยังไม่ยืนยันอีเมล</option>
-            </select>
-        </div>
-        <div class="flex gap-2">
-            <button type="submit" class="tr-btn tr-btn-primary flex-1"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</button>
-            @if(request()->hasAny(['search', 'status']))
-                <a href="{{ route('admin.hotel-owners.index') }}" class="tr-btn">ล้าง</a>
-            @endif
-        </div>
-    </form>
-</div>
+<x-royal.stats :items="[
+    ['label' => 'เจ้าของโรงแรมทั้งหมด', 'value' => number_format($stats['total']), 'icon' => 'fa-users'],
+    ['label' => 'ใช้งานปกติ', 'value' => number_format($stats['active']), 'icon' => 'fa-circle-check', 'tone' => 'success'],
+    ['label' => 'ถูกบล็อก', 'value' => number_format($stats['blocked']), 'icon' => 'fa-ban', 'tone' => 'danger'],
+    ['label' => 'มีโรงแรมดูแล', 'value' => number_format($stats['with_hotel']), 'icon' => 'fa-hotel', 'tone' => 'info'],
+]" />
 
-<x-royal.card flush class="overflow-hidden">
+<section class="tr-card">
+    <x-royal.tabs label="สถานะเจ้าของโรงแรม" :items="[
+        ['label' => 'ทั้งหมด', 'href' => route('admin.hotel-owners.index'), 'active' => ! request()->filled('status'), 'count' => $stats['total'], 'icon' => 'fa-list'],
+        ['label' => 'ใช้งานปกติ', 'href' => route('admin.hotel-owners.index', ['status' => 'active']), 'active' => request('status') === 'active', 'count' => $stats['active'], 'icon' => 'fa-circle-check'],
+        ['label' => 'ถูกบล็อก', 'href' => route('admin.hotel-owners.index', ['status' => 'blocked']), 'active' => request('status') === 'blocked', 'count' => $stats['blocked'], 'icon' => 'fa-ban'],
+        ['label' => 'ยืนยันอีเมลแล้ว', 'href' => route('admin.hotel-owners.index', ['status' => 'verified']), 'active' => request('status') === 'verified', 'icon' => 'fa-envelope-circle-check'],
+        ['label' => 'ยังไม่ยืนยันอีเมล', 'href' => route('admin.hotel-owners.index', ['status' => 'unverified']), 'active' => request('status') === 'unverified', 'icon' => 'fa-envelope'],
+    ]" />
+    <x-royal.toolbar :action="route('admin.hotel-owners.index')" search="search" placeholder="ค้นหาชื่อ อีเมล เบอร์โทร" :keep="['status']" />
     @if($hotelOwners->count())
         <div class="tr-table-wrap">
             <table class="tr-table">
@@ -93,11 +78,12 @@
             </table>
         </div>
     @else
-        <x-royal.empty title="ไม่พบข้อมูลเจ้าของโรงแรม" text="ลองค้นหาด้วยคำค้นอื่น หรือเพิ่มเจ้าของโรงแรมใหม่" icon="fa-user-tie" />
+        <x-royal.empty title="ไม่พบข้อมูลเจ้าของโรงแรม" text="ลองค้นหาด้วยคำค้นอื่น หรือเพิ่มเจ้าของโรงแรมใหม่" icon="fa-user-tie">
+            <a href="{{ route('admin.hotel-owners.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่มเจ้าของโรงแรมใหม่</a>
+        </x-royal.empty>
     @endif
-</x-royal.card>
+</section>
 
-@if($hotelOwners->hasPages())
-    <div class="mt-5">{{ $hotelOwners->links('components.royal.pagination') }}</div>
-@endif
+{{ $hotelOwners->links('components.royal.pagination') }}
+</div>
 @endsection

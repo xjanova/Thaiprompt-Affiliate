@@ -7,41 +7,29 @@
     <a href="{{ route('admin.hotels.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่มโรงแรมใหม่</a>
 </x-royal.page-header>
 
-<div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4 mb-5">
-    <x-royal.kpi label="โรงแรมทั้งหมด" :value="number_format($stats['total'])" icon="fa-hotel" />
-    <x-royal.kpi label="เปิดใช้งาน" :value="number_format($stats['active'])" icon="fa-circle-check" tone="success" />
-    <x-royal.kpi label="แนะนำ" :value="number_format($stats['featured'])" icon="fa-star" tone="warning" />
-    <x-royal.kpi label="ห้องทั้งหมด" :value="number_format($stats['total_rooms'])" icon="fa-bed" tone="info" />
-</div>
+<div class="space-y-4 md:space-y-5">
 
-<div class="tr-card mb-5">
-    <form method="GET" action="{{ route('admin.hotels.index') }}" class="tr-filter md:grid-cols-[minmax(0,1fr)_220px_220px_auto]">
-        <div>
-            <label class="tr-label" for="ht-search">ค้นหา</label>
-            <input type="text" id="ht-search" name="search" value="{{ request('search') }}" placeholder="ชื่อโรงแรม เมือง หรือที่อยู่..." class="tr-input">
-        </div>
-        <div>
-            <label class="tr-label" for="ht-type">ประเภท</label>
-            <select id="ht-type" name="type" class="tr-select">
-                <option value="">ประเภททั้งหมด</option>
-                @foreach(['hotel' => 'โรงแรม', 'resort' => 'รีสอร์ท', 'hostel' => 'โฮสเทล', 'apartment' => 'อพาร์ทเมนท์', 'villa' => 'วิลล่า', 'guesthouse' => 'เกสต์เฮาส์'] as $value => $text)
-                    <option value="{{ $value }}" @selected(request('type') === $value)>{{ $text }}</option>
-                @endforeach
-            </select>
-        </div>
-        <div>
-            <label class="tr-label" for="ht-status">สถานะ</label>
-            <select id="ht-status" name="status" class="tr-select">
-                <option value="">สถานะทั้งหมด</option>
-                <option value="active" @selected(request('status') === 'active')>เปิดใช้งาน</option>
-                <option value="inactive" @selected(request('status') === 'inactive')>ปิดใช้งาน</option>
-            </select>
-        </div>
-        <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</button>
-    </form>
-</div>
+<x-royal.stats :items="[
+    ['label' => 'โรงแรมทั้งหมด', 'value' => number_format($stats['total']), 'icon' => 'fa-hotel'],
+    ['label' => 'เปิดใช้งาน', 'value' => number_format($stats['active']), 'icon' => 'fa-circle-check', 'tone' => 'success'],
+    ['label' => 'แนะนำ', 'value' => number_format($stats['featured']), 'icon' => 'fa-star', 'tone' => 'warning'],
+    ['label' => 'ห้องทั้งหมด', 'value' => number_format($stats['total_rooms']), 'icon' => 'fa-bed', 'tone' => 'info'],
+]" />
 
-<x-royal.card title="รายการโรงแรม" icon="fa-list" flush class="overflow-hidden">
+<section class="tr-card">
+    <x-royal.tabs label="สถานะโรงแรม" :items="[
+        ['label' => 'ทั้งหมด', 'href' => route('admin.hotels.index'), 'active' => ! request()->filled('status'), 'count' => $stats['total'], 'icon' => 'fa-list'],
+        ['label' => 'เปิดใช้งาน', 'href' => route('admin.hotels.index', ['status' => 'active']), 'active' => request('status') === 'active', 'count' => $stats['active'], 'icon' => 'fa-circle-check'],
+        ['label' => 'ปิดใช้งาน', 'href' => route('admin.hotels.index', ['status' => 'inactive']), 'active' => request('status') === 'inactive', 'count' => $stats['total'] - $stats['active'], 'icon' => 'fa-circle-pause'],
+    ]" />
+    <x-royal.toolbar :action="route('admin.hotels.index')" search="search" placeholder="ชื่อโรงแรม เมือง หรือที่อยู่" :keep="['status']">
+        <select name="type" class="tr-select" aria-label="ประเภท">
+            <option value="">ประเภททั้งหมด</option>
+            @foreach(['hotel' => 'โรงแรม', 'resort' => 'รีสอร์ท', 'hostel' => 'โฮสเทล', 'apartment' => 'อพาร์ทเมนท์', 'villa' => 'วิลล่า', 'guesthouse' => 'เกสต์เฮาส์'] as $value => $text)
+                <option value="{{ $value }}" @selected(request('type') === $value)>{{ $text }}</option>
+            @endforeach
+        </select>
+    </x-royal.toolbar>
     @if($hotels->count())
         <div class="tr-table-wrap">
             <table class="tr-table">
@@ -97,11 +85,12 @@
             </table>
         </div>
     @else
-        <x-royal.empty title="ไม่พบข้อมูลโรงแรม" icon="fa-hotel" />
+        <x-royal.empty title="ไม่พบข้อมูลโรงแรม" icon="fa-hotel">
+            <a href="{{ route('admin.hotels.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่มโรงแรมใหม่</a>
+        </x-royal.empty>
     @endif
-</x-royal.card>
+</section>
 
-@if($hotels->hasPages())
-    <div class="mt-5">{{ $hotels->links('components.royal.pagination') }}</div>
-@endif
+{{ $hotels->links('components.royal.pagination') }}
+</div>
 @endsection

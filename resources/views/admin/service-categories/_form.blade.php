@@ -1,6 +1,6 @@
 {{-- ช่องกรอกร่วมของหน้าสร้าง/แก้ไขหมวดหมู่บริการ · $category = null ตอนสร้าง --}}
-<div class="grid xl:grid-cols-3 gap-5 items-start" x-data="categoryForm()">
-    <x-royal.card title="ข้อมูลพื้นฐาน" icon="fa-circle-info" class="xl:col-span-2">
+<section class="tr-card" x-data="categoryForm()">
+    <x-royal.section title="ข้อมูลพื้นฐาน" icon="fa-circle-info">
         <div class="grid md:grid-cols-2 gap-4">
             <div>
                 <label class="tr-label" for="name">ชื่อหมวดหมู่ <span class="req">*</span></label>
@@ -21,10 +21,9 @@
                 @error('description')<p class="tr-error">{{ $message }}</p>@enderror
             </div>
         </div>
-    </x-royal.card>
+    </x-royal.section>
 
-    <div class="grid gap-5">
-        <x-royal.card title="การแสดงผล" icon="fa-palette">
+        <x-royal.section title="การแสดงผล" icon="fa-palette">
             <div class="grid gap-4">
                 <div>
                     <label class="tr-label" for="icon">ไอคอน (Emoji)</label>
@@ -42,9 +41,9 @@
                     @error('color')<p class="tr-error">{{ $message }}</p>@enderror
                 </div>
             </div>
-        </x-royal.card>
+        </x-royal.section>
 
-        <x-royal.card title="การตั้งค่า" icon="fa-gear">
+        <x-royal.section title="การตั้งค่า" icon="fa-gear">
             <div class="grid gap-4">
                 <div>
                     <label class="tr-label" for="sort_order">ลำดับการแสดงผล</label>
@@ -65,9 +64,8 @@
                     </dl>
                 @endif
             </div>
-        </x-royal.card>
-    </div>
-</div>
+        </x-royal.section>
+</section>
 
 @push('scripts')
 <script>

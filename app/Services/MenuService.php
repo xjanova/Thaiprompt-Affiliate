@@ -459,6 +459,13 @@ class MenuService
             }
         }
 
+        // หน้าลูกที่ชื่อ route คนละกลุ่มกับเมนู (เข้าจากปุ่มในหน้านั้น) — ประกาศไว้ที่ 'covers' ใน config/menus.php
+        foreach ($route ? ($item['covers'] ?? []) : [] as $prefix) {
+            if (str_starts_with($route, $prefix)) {
+                $best = max($best, 200000 + strlen($prefix));
+            }
+        }
+
         // 2) เทียบ path ของ URL — ตัดโฮสต์/คิวรีทิ้งก่อน (config บางรายการเก็บ url แบบ relative)
         $url = $item['url'] ?? null;
         if ($url && $url !== '#') {
