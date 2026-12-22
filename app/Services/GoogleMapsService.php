@@ -353,34 +353,32 @@ class GoogleMapsService
     }
 
     /**
-     * Get place details by place ID
+     * รายละเอียดสถานที่จาก place ID
+     *
+     * ไม่ cache: เงื่อนไข Places API ให้เก็บได้เฉพาะ place_id (ถาวร) กับพิกัด (ไม่เกิน 30 วัน)
      */
     public function getPlaceDetails(string $placeId): array
     {
         $this->ensureApiKey();
 
-        $cacheKey = "place:details:{$placeId}";
+        $response = Http::get("{$this->baseUrl}/place/details/json", [
+            'place_id' => $placeId,
+            'key' => $this->apiKey,
+            'language' => 'th',
+            'fields' => 'name,formatted_address,geometry,address_components,type,rating,user_ratings_total,photos',
+        ]);
 
-        return Cache::remember($cacheKey, 86400, function () use ($placeId) {
-            $response = Http::get("{$this->baseUrl}/place/details/json", [
-                'place_id' => $placeId,
-                'key' => $this->apiKey,
-                'language' => 'th',
-                'fields' => 'name,formatted_address,geometry,address_components,type,rating,user_ratings_total,photos',
-            ]);
+        if (! $response->successful()) {
+            throw new \Exception('Google Maps API request failed');
+        }
 
-            if (! $response->successful()) {
-                throw new \Exception('Google Maps API request failed');
-            }
+        $data = $response->json();
 
-            $data = $response->json();
+        if ($data['status'] !== 'OK') {
+            throw new \Exception("Place details failed: {$data['status']}");
+        }
 
-            if ($data['status'] !== 'OK') {
-                throw new \Exception("Place details failed: {$data['status']}");
-            }
-
-            return $data['result'];
-        });
+        return $data['result'];
     }
 
     /**
@@ -438,6 +436,11 @@ class GoogleMapsService
         }
 
         $data = $response->json();
+
+        // ไม่เจอร้านในรัศมี = ผลว่าง ไม่ใช่ข้อผิดพลาด
+        if ($data['status'] === 'ZERO_RESULTS') {
+            return [];
+        }
 
         if ($data['status'] !== 'OK') {
             throw new \Exception("Nearby search failed: {$data['status']}");
