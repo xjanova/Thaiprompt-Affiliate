@@ -25,7 +25,7 @@
 @endphp
 
 @if($bellOk)
-<div x-data="tpBell(@js($bellConfig))" x-init="init()" @click.outside="open = false" @keydown.escape.window="open = false"
+<div x-data="tpBell(@js($bellConfig))" @click.outside="open = false" @keydown.escape.window="open = false"
      style="position:relative;">
     <button type="button" class="tp-icon-btn" style="position:relative;" @click="toggle()"
             :aria-expanded="open.toString()" aria-haspopup="true"

@@ -29,7 +29,6 @@
 @endphp
 
 <div x-data="lineQuickSettings()"
-     x-init="init()"
      @keydown.escape.window="isOpen = false"
      class="fixed bottom-20 right-6 z-40">
 
