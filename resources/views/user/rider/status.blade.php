@@ -2,7 +2,7 @@
     ติดตามสถานะการสมัครไรเดอร์ (user.rider.status) — ธีมโนวาเต็ม
     Controller: User\RiderController@status (อนุมัติแล้ว → แดชบอร์ด)
     ตัวแปร: rider, riderData, documents [{type,label,uploaded,required,url}], missingDocuments, missingDocumentLabels,
-            canReapply, pageTitle
+            canReapply, needsKyc, needsPdpa, kycVerified, kycPending, pageTitle
 --}}
 @extends('layouts.user-nova')
 
@@ -15,11 +15,20 @@
 @php
     $ui = \App\Support\RiderWebUi::class;
     $docsComplete = count($missingDocuments) === 0;
+    // ทีมงานเริ่มตรวจได้เมื่อผู้สมัครทำส่วนของตัวเองครบ: เอกสาร + ยืนยันตัวตน + ยินยอม PDPA
+    $readyForReview = $docsComplete && ! $needsKyc && ! $needsPdpa;
+    $pendingDesc = match (true) {
+        ! $docsComplete => 'อัปโหลดเอกสารให้ครบ ทีมงานจึงจะเริ่มตรวจใบสมัครได้',
+        $needsPdpa => 'ใบสมัครนี้ยังไม่มีความยินยอม PDPA กดส่งใบสมัครอีกครั้ง ทีมงานจึงจะอนุมัติได้',
+        $needsKyc && $kycPending => 'ทีมงานกำลังตรวจการยืนยันตัวตนของคุณ เมื่อผ่านแล้วจึงจะอนุมัติใบสมัครได้',
+        $needsKyc => 'เหลือยืนยันตัวตน ทีมงานจึงจะอนุมัติใบสมัครได้',
+        default => 'ทีมงานกำลังตรวจสอบใบสมัครและเอกสารของคุณ จะแจ้งผลผ่านการแจ้งเตือนโดยเร็ว',
+    };
 
     // สถานะ → ไอคอน / โทนสี (pill + badge) / ข้อความ
     $statusMap = [
         'pending' => ['icon' => 'clock', 'pill' => 'warn', 'badge' => '', 'label' => 'รอตรวจสอบ',
-            'desc' => $docsComplete ? 'ทีมงานกำลังตรวจสอบใบสมัครและเอกสารของคุณ จะแจ้งผลผ่านการแจ้งเตือนโดยเร็ว' : 'อัปโหลดเอกสารให้ครบ ทีมงานจึงจะเริ่มตรวจใบสมัครได้'],
+            'desc' => $pendingDesc],
         'rejected' => ['icon' => 'x', 'pill' => 'bad', 'badge' => 'is-bad', 'label' => 'ไม่ผ่านการอนุมัติ',
             'desc' => $rider->rejection_reason ?: 'กรุณาแก้ไขข้อมูลแล้วส่งใบสมัครใหม่ หรือติดต่อทีมงานเพื่อสอบถาม'],
         'suspended' => ['icon' => 'lock', 'pill' => 'bad', 'badge' => 'is-bad', 'label' => 'ถูกระงับ',
@@ -31,14 +40,19 @@
     ];
     $cur = $statusMap[$rider->status] ?? $statusMap['pending'];
 
-    // ขั้นตอนการสมัคร 4 ขั้น
+    // ขั้นตอนการสมัคร 5 ขั้น
     $steps = [
         ['label' => 'ส่งใบสมัคร', 'state' => 'done', 'sub' => $ui::date($rider->created_at, false)],
         ['label' => 'อัปโหลดเอกสาร', 'state' => $docsComplete ? 'done' : 'current', 'sub' => $docsComplete ? 'ครบแล้ว' : 'ยังขาด '.count($missingDocuments).' รายการ'],
+        ['label' => 'ยืนยันตัวตน', 'state' => match (true) {
+            $kycVerified => 'done',
+            $needsKyc && $docsComplete => 'current',
+            default => 'todo',
+        }, 'sub' => $kycVerified ? 'ผ่านแล้ว' : ($kycPending ? 'รอทีมงานตรวจ' : 'ยังไม่ยืนยัน')],
         ['label' => 'ทีมงานตรวจสอบ', 'state' => match ($rider->status) {
             'approved' => 'done',
             'rejected', 'suspended', 'inactive' => 'stopped',
-            default => $docsComplete ? 'current' : 'todo',
+            default => $readyForReview ? 'current' : 'todo',
         }, 'sub' => $cur['label']],
         ['label' => 'เริ่มรับงาน', 'state' => $rider->status === 'approved' ? 'done' : 'todo', 'sub' => null],
     ];
@@ -84,6 +98,33 @@
             @endif
         </div>
     </section>
+
+    {{-- ── ยังอนุมัติไม่ได้เพราะผู้สมัครต้องทำเอง: ยืนยันตัวตน / ยินยอม PDPA ── --}}
+    @if($needsKyc)
+        <section class="nvm-card nvm-alert" role="status" data-tour="signup.rider-status.kyc">
+            <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg></span>
+            <div class="nvm-alert__txt">
+                @if($kycPending)
+                    <b>กำลังตรวจการยืนยันตัวตน</b>
+                    <p>ทีมงานได้รับเอกสารแล้ว จะแจ้งผลผ่านการแจ้งเตือน</p>
+                @else
+                    <b>ยืนยันตัวตนก่อน ทีมงานจึงจะอนุมัติได้</b>
+                    <p>ทำในแอป (มีเฉพาะ Android) หรือส่งรูปบัตรบนเว็บให้ทีมงานตรวจก็ได้</p>
+                @endif
+            </div>
+            <x-ekyc-verify-actions :user="$rider->user" />
+        </section>
+    @endif
+    @if($needsPdpa)
+        <section class="nvm-card nvm-alert" role="status" data-tour="signup.rider-status.pdpa">
+            <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
+            <div class="nvm-alert__txt">
+                <b>ใบสมัครนี้ยังไม่มีความยินยอม PDPA</b>
+                <p>เปิดใบสมัคร ติ๊กยินยอม แล้วกดส่งอีกครั้ง ข้อมูลและเอกสารเดิมยังอยู่</p>
+            </div>
+            <a class="nvm-btn nvm-btn--gold nvm-btn--sm" href="{{ route('user.rider.register') }}"><svg class="nvm-ico"><use href="#nvm-i-send"/></svg>เปิดใบสมัคร</a>
+        </section>
+    @endif
 
     {{-- ── ขั้นตอนการสมัคร ──────────────────────────────────── --}}
     <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-steps-h" data-tour="signup.rider-status.steps">

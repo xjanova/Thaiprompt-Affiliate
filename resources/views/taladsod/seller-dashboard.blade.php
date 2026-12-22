@@ -77,12 +77,12 @@
 @include('taladsod.partials.seller-nav', ['seller' => $seller, 'active' => 'dashboard'])
 
 @if(! $visible)
-    {{-- สถานะร้าน: ถูกระงับ / รอเจ้าของร้านยืนยันตัวตนในแอป (eKYC) / รอแอดมินยืนยัน — ข้อความเดียวกับแอปและ LINE --}}
+    {{-- สถานะร้าน: ถูกระงับ / รอเจ้าของร้านยืนยันตัวตน (ในแอปหรือบนเว็บ) / รอแอดมินยืนยัน — ข้อความเดียวกับแอปและ LINE --}}
     <section class="nvm-card nvm-alert" role="status">
         <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg></span>
         <div class="nvm-alert__txt"><b>ลูกค้ายังไม่เห็นร้านของคุณ</b><p>{{ $seller->sellingStatusMessage() }}</p></div>
         @if($seller->needsOwnerKyc())
-            <a href="{{ \App\Services\Ekyc\EkycGate::downloadUrl() }}" class="nvm-btn nvm-btn--gold nvm-btn--sm"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg>ยืนยันตัวตนในแอป Thai Prompt APP</a>
+            <x-ekyc-verify-actions />
         @endif
     </section>
 @endif

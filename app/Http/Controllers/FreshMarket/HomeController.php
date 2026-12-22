@@ -810,8 +810,9 @@ class HomeController extends Controller
 
         $message = match (true) {
             (bool) $seller->is_verified => 'สมัครเป็นผู้ขายสำเร็จ! 🎉',
-            // 🪪 สมัครได้ทุกช่องทาง แต่ขายได้เมื่อเจ้าของร้านยืนยันตัวตนในแอปแล้ว
-            $seller->needsOwnerKyc() => 'สมัครเป็นผู้ขายสำเร็จ! '.EkycGate::SELLER_PENDING_KYC_MESSAGE.' ดาวน์โหลดแอปได้ที่ '.EkycGate::downloadUrl(),
+            // 🪪 สมัครได้ทุกช่องทาง แต่ขายได้เมื่อเจ้าของร้านยืนยันตัวตนแล้ว (ในแอปหรือบนเว็บ)
+            $seller->needsOwnerKyc() => 'สมัครเป็นผู้ขายสำเร็จ! '.EkycGate::SELLER_PENDING_KYC_MESSAGE
+                .' ทำในแอป (Android) ที่ '.EkycGate::downloadUrl().' หรือส่งเอกสารบนเว็บที่ '.EkycGate::webVerifyUrl(),
             default => 'สมัครเป็นผู้ขายสำเร็จ! ร้านของคุณรอแอดมินยืนยันก่อนสินค้าจะแสดงต่อผู้ซื้อ',
         };
 

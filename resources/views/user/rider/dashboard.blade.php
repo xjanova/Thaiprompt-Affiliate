@@ -139,9 +139,12 @@
                 <b>ยังเปิดรับงานไม่ได้</b>
                 <p>{{ $onlineBlock['message'] }}</p>
                 @if(($onlineBlock['code'] ?? '') === 'KYC_REQUIRED')
-                    <p>ยืนยันตัวตนด้วยบัตรประชาชน + ใบหน้าได้ในแอป Thai Prompt APP</p>
+                    <p>ยืนยันด้วยบัตรประชาชนและใบหน้าในแอป หรือส่งรูปบนเว็บให้ทีมงานตรวจก็ได้</p>
                 @endif
             </div>
+            @if(($onlineBlock['code'] ?? '') === 'KYC_REQUIRED')
+                <x-ekyc-verify-actions />
+            @endif
             @if(($onlineBlock['code'] ?? '') === 'DOCUMENTS_REVIEW_PENDING' || !empty($rd['documents_missing']))
                 <a class="nvm-btn nvm-btn--line nvm-btn--sm" href="{{ route('user.rider.documents') }}"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg>ตรวจสอบเอกสาร</a>
             @endif
