@@ -650,7 +650,10 @@ class Order extends Model implements RiderDeliverable
             && $this->payment_status === 'paid'
             && ! $this->isRiderDelivery()
             && ! $this->isStorePickup()
-            && ! $this->settlement_deferred;
+            && ! $this->settlement_deferred
+            // ออเดอร์เก่าที่รวมหลายร้าน: ยังมีร้านที่ไม่ได้ส่ง → ปิดทั้งใบไม่ได้ (ร้านนั้นจะส่งของต่อไม่ได้ แต่ได้เงิน)
+            // ร้านเดียวไม่ต้องเช็ค — แอดมินใส่เลขพัสดุให้ = ออเดอร์เป็นจัดส่งแล้ว โดยรายการสินค้ายังเป็นรอส่ง
+            && ! ($this->isMultiSeller() && $this->items()->whereIn('status', ['pending', 'processing'])->exists());
     }
 
     /**

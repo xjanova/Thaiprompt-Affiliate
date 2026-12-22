@@ -145,6 +145,9 @@ class FreshMarketConversation extends Model
         'rider_category' => 10,
     ];
 
+    /** พิกัดที่ส่งมาตอนค้นหา ใช้เป็นจุดส่งของได้ภายในกี่นาที (เก่ากว่านี้ = ถามตำแหน่งใหม่ ผู้ซื้ออาจย้ายที่แล้ว) */
+    public const SEARCH_PIN_FRESH_MINUTES = 60;
+
     /**
      * ข้อมูล step/total/label ต่อสถานะ
      */
@@ -516,6 +519,24 @@ class FreshMarketConversation extends Model
             'last_search_latitude' => $lat,
             'last_search_longitude' => $lng,
             'last_search_radius_km' => $radius ?? FreshMarketSetting::getSettings()->default_search_radius_km,
+            'preferences' => array_merge($this->preferences ?? [], ['search_pin_at' => now()->toIso8601String()]),
         ]);
+    }
+
+    /**
+     * พิกัดค้นหาที่เพิ่งส่งมา (ใช้แทนจุดส่งของได้) — null = ไม่มี หรือเก่าเกินไป
+     *
+     * @return array{0: float, 1: float}|null
+     */
+    public function recentSearchPin(): ?array
+    {
+        $sentAt = $this->preferences['search_pin_at'] ?? null;
+
+        if (! $sentAt || ! $this->last_search_latitude || ! $this->last_search_longitude
+            || Carbon::parse($sentAt)->lt(now()->subMinutes(self::SEARCH_PIN_FRESH_MINUTES))) {
+            return null;
+        }
+
+        return [(float) $this->last_search_latitude, (float) $this->last_search_longitude];
     }
 }

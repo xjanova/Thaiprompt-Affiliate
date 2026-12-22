@@ -621,6 +621,7 @@ class GpSplitService
      *
      * 📦 (2026-12-22) $days นับจากเหตุการณ์ล่าสุดของออเดอร์ (จ่ายเงิน / ส่งพัสดุ / ส่งถึง) ไม่ใช่วันจ่ายเงินอย่างเดียว
      *    เดิมพัสดุที่ถึงช้ากว่า 60 วันหลังจ่ายเงิน หลุดช่วงค้นหาไปถาวร
+     *    และยาวกว่าเวลาปล่อยเงินที่แอดมินตั้งเสมอ (ตั้งปล่อยพัสดุ 60 วัน + พักเงิน 7 วัน = เงินปล่อยวันที่ 67)
      *
      * @return int จำนวนออเดอร์ที่แบ่งสำเร็จ
      */
@@ -628,9 +629,10 @@ class GpSplitService
     {
         $done = 0;
         $holding = $this->payouts()->holdingDays();
+        $autoRelease = $holding + $this->payouts()->shippedAutoReleaseDays();
         $deliveredBefore = now()->subDays($holding);
-        $shippedBefore = now()->subDays($holding + $this->payouts()->shippedAutoReleaseDays());
-        $since = now()->subDays($days);
+        $shippedBefore = now()->subDays($autoRelease);
+        $since = now()->subDays(max($days, $autoRelease + 30));
 
         $orderIds = PlatformTransaction::query()
             ->leftJoin('gp_split_attempts', 'gp_split_attempts.order_id', '=', 'platform_transactions.source_id')

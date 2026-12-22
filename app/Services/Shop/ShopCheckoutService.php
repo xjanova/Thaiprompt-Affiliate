@@ -194,6 +194,21 @@ class ShopCheckoutService
     }
 
     /**
+     * ยอดต่ำสุด/สูงสุดต่อออเดอร์ของวิธีชำระที่จ่ายต่อบนหน้าเว็บ (null = ไม่จำกัด / ตรวจที่จุดอื่น)
+     *
+     * @return array{0: float|int|null, 1: float|int|null}
+     */
+    private function paymentAmountLimits(string $paymentMethod): array
+    {
+        return match ($paymentMethod) {
+            PaymentMethod::CREDIT_CARD => [\App\Services\Payment\OrderStripeService::MIN_ORDER_BAHT, null],
+            PaymentMethod::BANK_TRANSFER, PaymentMethod::PAYSOLUTIONS => app(\App\Services\Payment\PaymentService::class)
+                ->getProvider(PaymentMethod::providerKey($paymentMethod))->amountLimits(),
+            default => [null, null],
+        };
+    }
+
+    /**
      * สร้างออเดอร์ทั้งหมด (อยู่ใน transaction ของผู้เรียก)
      *
      * @return array<int, Order>
@@ -349,17 +364,21 @@ class ShopCheckoutService
         }
         $grandTotal = round($grandTotal, 2);
 
-        // 💳 บัตรจ่ายแยกทีละร้าน: ร้านไหนยอดต่ำกว่าขั้นต่ำของบัตร = จ่ายไม่ได้ → บอกก่อนสร้างออเดอร์
-        if ($paymentMethod === PaymentMethod::CREDIT_CARD) {
-            $min = \App\Services\Payment\OrderStripeService::MIN_ORDER_BAHT;
-            foreach ($plans as $plan) {
-                if ((float) $plan['total'] < $min) {
-                    throw ShopException::make(
-                        ShopException::PAYMENT_METHOD_UNAVAILABLE,
-                        "ร้าน {$plan['group']['store_name']}: ยอด ฿".number_format((float) $plan['total'], 2)." ต่ำกว่าขั้นต่ำของบัตร ({$min} บาท) กรุณาเลือกวิธีชำระอื่น",
-                        422
-                    );
-                }
+        // 💳 บัตร/โอนธนาคารจ่ายแยกทีละร้าน: ร้านไหนยอดต่ำ/สูงกว่าที่ช่องทางนั้นรับ = จ่ายไม่ได้ → บอกก่อนสร้างออเดอร์
+        [$min, $max] = $this->paymentAmountLimits($paymentMethod);
+        foreach ($plans as $plan) {
+            $total = (float) $plan['total'];
+            $problem = match (true) {
+                $min !== null && $total < $min => 'ต่ำกว่าขั้นต่ำของการชำระด้วย'.PaymentMethod::labelTh($paymentMethod)." ({$min} บาท)",
+                $max !== null && $total > $max => 'เกินยอดสูงสุดของการชำระด้วย'.PaymentMethod::labelTh($paymentMethod)." ({$max} บาท)",
+                default => null,
+            };
+            if ($problem !== null) {
+                throw ShopException::make(
+                    ShopException::PAYMENT_METHOD_UNAVAILABLE,
+                    "ร้าน {$plan['group']['store_name']}: ยอด ฿".number_format($total, 2)." {$problem} กรุณาเลือกวิธีชำระอื่น",
+                    422
+                );
             }
         }
 

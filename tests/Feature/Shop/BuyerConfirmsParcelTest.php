@@ -116,6 +116,41 @@ class BuyerConfirmsParcelTest extends TestCase
         $this->assertSame('shipped', $order->fresh()->status);
     }
 
+    /** ออเดอร์เก่าที่รวมหลายร้านในใบเดียว: ร้านหนึ่งส่งแล้วแต่อีกร้านยังไม่ส่ง */
+    public function test_an_old_mixed_order_waits_until_every_store_has_shipped(): void
+    {
+        $order = $this->order();
+        [$sellerB, $storeB] = $this->makeSellerWithStore();
+        $b = $this->makeProduct($sellerB, $storeB);
+        $order->items()->update(['status' => 'shipped']);
+        $waiting = $order->items()->firstOrFail()->replicate()->fill(['product_id' => $b->id, 'seller_id' => $sellerB->id]);
+        $waiting->forceFill(['status' => 'processing'])->save();
+
+        Sanctum::actingAs($this->buyer);
+        $this->getJson('/api/v1/orders/'.$order->id)->assertOk()->assertJsonPath('data.can_confirm_received', false);
+        $this->postJson('/api/v1/orders/'.$order->id.'/confirm-received')->assertStatus(409);
+        $this->assertSame('shipped', $order->fresh()->status);
+
+        $waiting->forceFill(['status' => 'shipped'])->save();
+        $this->postJson('/api/v1/orders/'.$order->id.'/confirm-received')->assertOk();
+        $this->assertSame('completed', $order->fresh()->status);
+    }
+
+    /** แอดมินตั้งเวลาปล่อยเงินได้ถึง 60 วัน — ช่วงค้นหาของ GP ต้องยาวตาม */
+    public function test_gp_is_still_split_when_the_auto_release_is_set_to_the_maximum(): void
+    {
+        Setting::set(SellerPayoutService::SETTING_SHIPPED_AUTO_RELEASE_DAYS, '60', 'integer', 'money');
+        $order = $this->withGp($this->order());
+
+        $this->travel(66)->days();
+        $this->assertSame(0, app(GpSplitService::class)->processPending());
+
+        $this->travel(2)->days();
+        $this->assertTrue(app(SellerPayoutService::class)->isOrderReleasable($order->fresh()));
+        $this->assertSame(1, app(GpSplitService::class)->processPending(30), 'เรียกด้วยช่วงสั้นก็ต้องเจอ');
+        $this->assertSame(30.0, $this->split($order));
+    }
+
     public function test_gp_of_a_parcel_never_marked_delivered_is_split_with_the_seller_money(): void
     {
         $order = $this->withGp($this->order());

@@ -3,6 +3,8 @@
 namespace Tests\Feature\Shop;
 
 use App\Models\Order;
+use App\Models\PaymentBankAccount;
+use App\Models\PaymentGateway;
 use App\Models\PaymentTransaction;
 use App\Models\Product;
 use App\Models\ShippingAddress;
@@ -13,6 +15,7 @@ use App\Services\Payment\OrderStripeService;
 use App\Services\Payment\PaymentService;
 use App\Services\SmsPaymentService;
 use App\Support\Shop\PaymentMethod;
+use Database\Seeders\PaymentGatewaySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -117,10 +120,78 @@ class WebCardCheckoutTest extends TestCase
         $this->submit($buyer, $products, 'credit_card')->assertRedirect(route('checkout.index'))->assertSessionHas('error');
         $this->assertSame(0, Order::count());
 
-        // โอนธนาคารไม่มีขั้นต่ำ
+        // โอนธนาคารที่ไม่ได้ตั้งยอดขั้นต่ำไว้ = ไม่จำกัด
         ShoppingCart::where('user_id', $buyer->id)->delete();
         $this->submit($buyer, $products, 'bank_transfer');
         $this->assertSame(2, Order::count());
+    }
+
+    private function bankGateway(): void
+    {
+        $this->seed(PaymentGatewaySeeder::class);
+        PaymentGateway::where('code', 'bank_transfer')->update(['is_active' => true]);
+        PaymentBankAccount::create([
+            'bank_code' => 'KBANK', 'bank_name' => 'ธนาคารกสิกรไทย', 'account_number' => '123-4-55514-6',
+            'account_name' => 'บริษัท ทดสอบ จำกัด', 'is_active' => true, 'is_default' => true,
+        ]);
+    }
+
+    /** ตะกร้าหลายร้านแยกเป็นหลายใบ → ร้านที่ยอดไม่ถึงขั้นต่ำของโอนธนาคารจะได้ออเดอร์ที่จ่ายไม่ได้ */
+    public function test_bank_transfer_outside_the_configured_amounts_is_refused_before_an_order_exists(): void
+    {
+        $this->bankGateway();
+        $limits = PaymentGateway::findByCode('bank_transfer')->limits;
+        $buyer = $this->makeBuyer(0);
+
+        foreach ([$limits['min_deposit'] / 2, $limits['max_deposit'] + 1] as $price) {
+            ShoppingCart::where('user_id', $buyer->id)->delete();
+            $this->submit($buyer, [$this->product(200), $this->product($price)], 'bank_transfer')
+                ->assertRedirect(route('checkout.index'))->assertSessionHas('error', fn ($m) => str_contains($m, 'โอนเงินผ่านธนาคาร'));
+            $this->assertSame(0, Order::count(), (string) $price);
+        }
+
+        ShoppingCart::where('user_id', $buyer->id)->delete();
+        $this->submit($buyer, [$this->product($limits['min_deposit'])], 'bank_transfer');
+        $this->assertSame(1, Order::count());
+    }
+
+    public function test_the_next_store_link_on_the_transfer_page_opens_a_page_that_can_be_paid(): void
+    {
+        $this->bankGateway();
+        $buyer = $this->makeBuyer(0);
+        $first = $this->submit($buyer, [$this->product(200), $this->product(300)], 'bank_transfer');
+        [$a, $b] = Order::orderBy('id')->get()->all();
+        $this->get($first->headers->get('Location'))->assertOk();
+        $this->post(route('checkout.payment.process', $a->id))->assertRedirect(route('checkout.processing', $a->id));
+
+        $this->get(route('checkout.processing', $a->id))->assertOk()
+            ->assertSee(route('checkout.payment', $b->id), false)->assertDontSee(route('checkout.processing', $b->id), false);
+        $this->get(route('checkout.payment', $b->id))->assertOk();
+        $this->post(route('checkout.payment.process', $b->id))->assertRedirect(route('checkout.processing', $b->id));
+    }
+
+    /** ย้อนกลับไปหน้าเดิมแล้วกดสั่งด้วยวิธีชำระอื่น = ออเดอร์เดิม ต้องไม่บอกว่าจ่ายแล้ว */
+    public function test_submitting_the_same_form_again_with_another_method_tells_the_truth(): void
+    {
+        $buyer = $this->makeBuyer(5000);
+        $product = $this->product(200);
+        $this->submit($buyer, [$product], 'credit_card', ['idempotency_key' => 'form-1'])->assertSessionHas('success');
+        $order = Order::firstOrFail();
+
+        foreach (['wallet', 'promptpay'] as $method) {
+            $this->submit($buyer, [], $method, ['idempotency_key' => 'form-1'])
+                ->assertRedirect(route('orders.show', $order->id))
+                ->assertSessionHas('info', fn ($m) => str_contains($m, 'บัตรเครดิต') && str_contains($m, 'ชำระต่อได้'));
+        }
+        $this->assertSame(1, Order::count());
+        $this->assertSame('pending', $order->fresh()->payment_status);
+        $this->assertSame(5000.0, $this->walletBalance($buyer));
+        $this->get(route('orders.show', $order->id))->assertOk()->assertSee(route('orders.retry-payment', $order->id));
+
+        $order->forceFill(['payment_status' => 'paid', 'status' => 'paid', 'paid_at' => now()])->save();
+        $this->submit($buyer, [], 'wallet', ['idempotency_key' => 'form-1'])->assertSessionHas('info', fn ($m) => str_contains($m, 'ไปแล้ว'));
+        // วิธีเดิม = ไปหน้าชำระเงินตามปกติ
+        $this->submit($buyer, [], 'credit_card', ['idempotency_key' => 'form-1'])->assertRedirect(route('checkout.payment', $order->id));
     }
 
     public function test_web_only_methods_stay_out_of_the_app_checkout_and_unknown_methods_are_refused(): void

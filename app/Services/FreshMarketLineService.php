@@ -431,6 +431,8 @@ class FreshMarketLineService
         $total = $order['total'] ?? ($subtotal + $deliveryFee);
         $deliveryLabel = $order['delivery_type_label'] ?? '🏪 นัดรับเอง';
         $unit = $order['unit'] ?? 'ชิ้น';
+        // รหัสของใบสรุปนี้ — ปุ่มใช้ได้เฉพาะใบล่าสุดที่ยังไม่ได้กด (การ์ดเก่าในแชทกดแล้วไม่สั่ง/ไม่ยกเลิกอย่างอื่น)
+        $reviewToken = '&r='.urlencode((string) ($order['review_token'] ?? ''));
 
         // สร้างรายละเอียดราคา
         $priceRows = [
@@ -497,7 +499,7 @@ class FreshMarketLineService
                         'action' => [
                             'type' => 'postback',
                             'label' => '✅ ยืนยันสั่งซื้อ',
-                            'data' => 'action=confirm_order&order_id=' . ($order['id'] ?? 0),
+                            'data' => 'action=confirm_order&order_id=' . ($order['id'] ?? 0) . $reviewToken,
                             'displayText' => 'ยืนยัน',
                         ],
                     ],
@@ -508,7 +510,7 @@ class FreshMarketLineService
                         'action' => [
                             'type' => 'postback',
                             'label' => '❌ ยกเลิก',
-                            'data' => 'action=cancel_order&order_id=' . ($order['id'] ?? 0),
+                            'data' => 'action=cancel_order&order_id=' . ($order['id'] ?? 0) . $reviewToken,
                             'displayText' => 'ยกเลิก',
                         ],
                     ],

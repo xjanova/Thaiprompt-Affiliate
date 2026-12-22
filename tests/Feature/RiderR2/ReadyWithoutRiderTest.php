@@ -4,6 +4,7 @@ namespace Tests\Feature\RiderR2;
 
 use App\Events\Marketplace\NoRiderOrderCancelled;
 use App\Models\FreshMarketOrder;
+use App\Models\FreshMarketSetting;
 use App\Models\Notification;
 use App\Models\Rider;
 use App\Models\RiderJob;
@@ -121,6 +122,30 @@ class ReadyWithoutRiderTest extends HandoverTestCase
         $this->travel(41)->minutes();
         $this->sweep();
         $this->assertSame(FreshMarketOrder::STATUS_CANCELLED, $order->fresh()->order_status);
+    }
+
+    /** ร้านกดเรียกไรเดอร์แล้วเรียกไม่สำเร็จ (เช่น ปิดระบบไรเดอร์อยู่) = ไม่มีไรเดอร์เพิ่ม → เวลาของผู้ซื้อต้องเดินต่อ */
+    public function test_a_failed_call_for_a_rider_does_not_restart_the_clock(): void
+    {
+        [$order, $buyer, $job, $seller] = $this->readyOrder();
+        app(RiderJobService::class)->cancel($job, 'admin', 'ทดสอบ');
+        FreshMarketSetting::query()->update(['rider_enabled' => false]);
+        FreshMarketSetting::clearCache();
+
+        foreach ([20, 11] as $minutes) {
+            $this->travel($minutes)->minutes();
+            Sanctum::actingAs($seller);
+            $this->postJson("/api/v1/fresh-market/seller/orders/{$order->id}/action", ['action' => 'call_rider'])->assertStatus(422);
+        }
+        $this->assertSame(1, RiderJob::forSource($order)->count());
+
+        Sanctum::actingAs($buyer);
+        $this->getJson("/api/v1/fresh-market/orders/{$order->id}")->assertOk()->assertJsonPath('data.buyer_can_cancel', true);
+
+        $this->travel(29)->minutes();
+        $this->sweep();
+        $this->assertSame(FreshMarketOrder::STATUS_CANCELLED, $order->fresh()->order_status, '60 นาทีหลังไม่มีไรเดอร์');
+        $this->assertEqualsWithDelta(1000.0, $this->walletOf($buyer), 0.001);
     }
 
     private function riderAtShop(RiderJob $job): Rider

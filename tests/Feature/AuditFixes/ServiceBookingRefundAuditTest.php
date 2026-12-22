@@ -102,4 +102,28 @@ class ServiceBookingRefundAuditTest extends TestCase
 
         $this->assertEquals(1000.0, $this->balance($customer));
     }
+
+    /** ใส่ PIN ผิดจนล็อกชั่วคราว = ยังรับเงินคืนได้ · ถูกระงับจริง = บอกเหตุผล ไม่ปิดการจองแบบไม่ได้เงิน */
+    public function test_refund_reaches_a_pin_locked_wallet_but_not_a_suspended_one(): void
+    {
+        $customer = User::factory()->create();
+        $wallet = app(WalletService::class)->getOrCreateWallet($customer);
+        $booking = $this->paidBooking($customer, 'wallet', now()->addDays(5), 800.0, 'paid');
+
+        $wallet->forceFill(['status' => 'suspended'])->save();
+        try {
+            app(ServiceBookingService::class)->refundPayment($booking);
+            $this->fail('ต้องปฏิเสธ');
+        } catch (\DomainException $e) {
+            $this->assertStringContainsString('ระงับ', $e->getMessage());
+        }
+        $this->assertSame('paid', $booking->fresh()->payment_status);
+        $this->assertEquals(0.0, $this->balance($customer));
+
+        $wallet->forceFill(['status' => 'active'])->save();
+        $wallet->lockTemporary(30);
+        app(ServiceBookingService::class)->cancelBooking($booking->fresh(), 'ลูกค้ายกเลิก');
+        $this->assertSame('refunded', $booking->fresh()->payment_status);
+        $this->assertEquals(800.0, $this->balance($customer));
+    }
 }

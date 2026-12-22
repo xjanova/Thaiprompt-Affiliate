@@ -150,20 +150,24 @@ class MarketTimeouts
             return null;
         }
 
-        $job = $order->rider_job_id ? $order->riderJob : null;
+        // redispatchRider ล้าง rider_job_id ทิ้ง → หางานล่าสุดจากออเดอร์
+        $job = ($order->rider_job_id ? $order->riderJob : null) ?? RiderJob::forSource($order)->latest('id')->first();
         if ($job && ! $job->isTerminal()) {
             return null;
         }
 
-        // เรียกไรเดอร์ใหม่ (ร้าน/แอดมิน) = เริ่มนับใหม่ — redispatchRider ล้าง rider_job_id ทิ้ง จึงต้องอ่านเวลาจากประวัติ
-        // (ออเดอร์ที่เคยส่งไม่สำเร็จแล้วแอดมินเรียกใหม่ ready_at เก่าหลายชั่วโมง ถ้าไม่นับใหม่จะถูกยกเลิกทันที)
-        $redispatched = collect($order->status_history ?? [])
-            ->filter(fn ($h) => is_array($h) && ($h['action'] ?? null) === 'redispatch' && ! empty($h['at']))
+        // เริ่มนับใหม่เมื่องานไรเดอร์ล่าสุดจบ (ถูกยกเลิก/ล้ม)
+        // ⚠️ กด "เรียกไรเดอร์ใหม่" แล้วเรียกไม่สำเร็จ (ไม่มีงานเกิดขึ้น) ห้ามเริ่มนับใหม่ ไม่งั้นร้านกดซ้ำ ๆ = ผู้ซื้อยกเลิกไม่ได้ตลอดไป
+
+        // ส่งไม่สำเร็จแล้วแอดมินส่งกลับมา "พร้อมส่ง" = เริ่มนับจากตอนนั้น (ready_at เก่าหลายชั่วโมง ถ้าไม่นับใหม่จะถูกยกเลิกทันที)
+        $reopened = collect($order->status_history ?? [])
+            ->filter(fn ($h) => is_array($h) && ($h['action'] ?? null) === 'redispatch'
+                && ($h['from'] ?? null) === FreshMarketOrder::STATUS_DELIVERY_FAILED && ! empty($h['at']))
             ->map(fn ($h) => rescue(fn () => Carbon::parse($h['at']), null, false))
             ->filter()
             ->last();
 
-        return collect([$order->ready_at, $job?->cancelled_at, $job?->failed_at, $redispatched])
+        return collect([$order->ready_at, $job?->cancelled_at, $job?->failed_at, $reopened])
             ->filter()
             ->map(fn ($at) => Carbon::instance($at))
             ->sortByDesc(fn (Carbon $at) => $at->getTimestamp())

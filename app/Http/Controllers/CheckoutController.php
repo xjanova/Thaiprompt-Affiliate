@@ -322,6 +322,19 @@ class CheckoutController extends Controller
             return redirect()->route('orders.index')->with('success', 'สั่งซื้อเรียบร้อยแล้ว');
         }
 
+        // กดสั่งซ้ำจากหน้าเดิม (ปุ่มย้อนกลับ) ด้วยวิธีชำระอื่น = ได้ออเดอร์เดิมที่เลือกวิธีชำระไว้แล้ว → บอกตามจริง ห้ามบอกว่าจ่ายแล้ว/ให้สแกน QR
+        $placed = Order::find($firstOrderId);
+        $placedMethod = PaymentMethod::normalize((string) $placed?->payment_method) ?? $paymentMethod;
+        if ($placedMethod !== $paymentMethod) {
+            $label = PaymentMethod::labelTh($placedMethod);
+
+            return redirect()->route('orders.show', $firstOrderId)->with('info', match (true) {
+                $placed->payment_status === 'paid' => "คุณสั่งซื้อรายการนี้และชำระด้วย{$label}ไปแล้ว ระบบไม่ได้สั่งซ้ำ",
+                $placed->canRetryPayment() => "คุณสั่งซื้อรายการนี้ไว้แล้วโดยเลือกชำระด้วย{$label} ชำระต่อได้จากหน้านี้ หรือยกเลิกแล้วสั่งใหม่หากต้องการเปลี่ยนวิธีชำระ",
+                default => 'คำสั่งซื้อนี้ถูกสร้างไว้แล้วและปิดไปแล้ว ระบบไม่ได้สั่งซ้ำ กรุณาเลือกสินค้าแล้วสั่งใหม่',
+            });
+        }
+
         $splitNote = count($orderIds) > 1
             ? ' (แยกเป็น '.count($orderIds).' คำสั่งซื้อตามร้านค้า)'
             : '';

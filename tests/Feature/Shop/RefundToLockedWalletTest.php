@@ -2,12 +2,15 @@
 
 namespace Tests\Feature\Shop;
 
+use App\Models\CashbackSetting;
 use App\Models\FreshMarketListing;
 use App\Models\FreshMarketOrder;
 use App\Models\FreshMarketSeller;
 use App\Models\FreshMarketSetting;
 use App\Models\Order;
 use App\Models\User;
+use App\Models\WalletDebt;
+use App\Services\WalletService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -100,6 +103,29 @@ class RefundToLockedWalletTest extends TestCase
 
         $this->assertSame(1000.0, $this->walletBalance($this->buyer));
         $this->assertTrue($this->buyer->wallet()->firstOrFail()->isLocked(), 'รับเงินคืนได้แต่ยังใช้จ่ายไม่ได้');
+    }
+
+    /** Cash Back ของออเดอร์ที่คืนเงินต้องถูกหักกลับจากกระเป๋าใบเดียวกัน ไม่ใช่กลายเป็นหนี้ */
+    public function test_cashback_is_taken_back_even_when_the_pin_is_locked(): void
+    {
+        CashbackSetting::create(['type' => 'global', 'value_type' => 'percentage', 'value' => 10, 'is_active' => true]);
+
+        $this->cancelShopOrder()->assertOk();
+
+        $this->assertGreaterThan(0, (float) Order::latest('id')->value('cashback_amount'));
+        $this->assertSame(1000.0, $this->walletBalance($this->buyer), 'กลับมาเท่าก่อนซื้อพอดี');
+        $this->assertSame(0, WalletDebt::where('user_id', $this->buyer->id)->count());
+        $this->assertTrue($this->buyer->wallet()->firstOrFail()->isLocked());
+    }
+
+    /** ล็อก PIN ยังกันการใช้จ่ายปกติเหมือนเดิม */
+    public function test_a_pin_locked_wallet_still_cannot_pay(): void
+    {
+        $wallet = $this->buyer->wallet()->firstOrFail();
+        $wallet->lockTemporary(30);
+
+        $this->expectException(\Exception::class);
+        app(WalletService::class)->deductForService($wallet, 10, 'จ่ายค่าบริการ', 'Test', 1);
     }
 
     public function test_food_order_can_be_cancelled_and_refunded(): void

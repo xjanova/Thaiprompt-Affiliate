@@ -4,12 +4,14 @@ namespace Tests\Feature\FreshMarket;
 
 use App\Models\FreshMarketConversation;
 use App\Models\FreshMarketListing;
+use App\Models\FreshMarketMessage;
 use App\Models\FreshMarketOrder;
 use App\Models\FreshMarketSeller;
 use App\Models\FreshMarketSetting;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\FreshMarketChannelManager;
+use App\Services\FreshMarketService;
 use App\Services\WalletService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -30,7 +32,14 @@ class FreshMarketLineOrderTest extends TestCase
 
     private User $buyer;
 
+    private User $owner;
+
     private FreshMarketListing $listing;
+
+    private FreshMarketListing $other;
+
+    /** คำตอบล่าสุดของบอทจากการกดปุ่ม */
+    private array $reply = [];
 
     protected function setUp(): void
     {
@@ -43,24 +52,34 @@ class FreshMarketLineOrderTest extends TestCase
         FreshMarketSetting::clearCache();
         FreshMarketSetting::create([
             'brand_name' => 'ตลาดสดทดสอบ', 'ai_provider' => 'groq', 'ai_model' => 'x', 'platform_fee_percentage' => 0, 'fee_mode' => 'percentage',
-            'escrow_enabled' => true, 'cod_enabled' => false, 'rider_enabled' => false, 'cashback_enabled' => false, 'mlm_commission_enabled' => false,
+            'escrow_enabled' => true, 'cod_enabled' => false, 'rider_enabled' => true, 'cashback_enabled' => false, 'mlm_commission_enabled' => false,
         ]);
         FreshMarketSetting::clearCache();
         Setting::set('pricing.fresh_market_gp_rate', '0', 'float', 'pricing');
+        Setting::set('rider.max_distance_km', '15', 'float', 'rider');
 
-        $owner = User::factory()->create();
+        $this->owner = User::factory()->create();
         $shop = FreshMarketSeller::create([
-            'user_id' => $owner->id, 'shop_name' => 'ร้านลุง', 'phone' => '0812345678', 'address' => 'ตลาด', 'latitude' => 13.75, 'longitude' => 100.5,
+            'user_id' => $this->owner->id, 'shop_name' => 'ร้านลุง', 'phone' => '0812345678', 'address' => 'ตลาด', 'latitude' => 13.75, 'longitude' => 100.5,
             'is_active' => true, 'is_suspended' => false, 'is_verified' => true, 'subscription_type' => 'free',
         ]);
-        $this->listing = FreshMarketListing::create([
-            'seller_id' => $shop->id, 'title' => 'ข้าวผัด', 'price' => 50, 'unit' => 'จาน', 'quantity_available' => 10,
+        $listing = fn (string $title, float $price) => FreshMarketListing::create([
+            'seller_id' => $shop->id, 'title' => $title, 'price' => $price, 'unit' => 'จาน', 'quantity_available' => 10,
             'latitude' => 13.75, 'longitude' => 100.5, 'status' => 'active', 'is_available' => true, 'created_via' => 'web',
         ])->fresh();
+        $this->listing = $listing('ข้าวผัด', 50);
+        $this->other = $listing('ปลาทอด', 300);
 
         $this->buyer = User::factory()->create();
         $this->buyer->forceFill(['kyc_status' => 'approved', 'kyc_verified_at' => now(), 'line_user_id' => self::LINE_ID])->save();
         app(WalletService::class)->getOrCreateWallet($this->buyer)->forceFill(['balance' => 500, 'status' => 'active'])->save();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->travelBack();
+
+        parent::tearDown();
     }
 
     private function conversation(string $state, array $context = []): FreshMarketConversation
@@ -115,5 +134,222 @@ class FreshMarketLineOrderTest extends TestCase
         $order = $conversation->fresh()->context['order'];
         $this->assertSame($this->listing->id, $order['listing_id']);
         $this->assertArrayNotHasKey('quantity', $order, 'จำนวนของรายการเก่าต้องไม่ติดมา');
+    }
+
+    // =====================================================
+    // ใบสรุปคำสั่งซื้อ (ปุ่มยืนยัน/ยกเลิกบนการ์ด)
+    // =====================================================
+
+    /** กดปุ่มบนการ์ด (postback) แล้วคืนข้อความที่บอทตอบ */
+    private function press(string $data): string
+    {
+        $bot = new class extends FreshMarketChannelManager
+        {
+            public array $last = [];
+
+            protected function sendReply(string $replyToken, array $result): void
+            {
+                $this->last = $result;
+            }
+        };
+        $bot->handlePostback(self::LINE_ID, $data, ['reply_token' => 'r']);
+        $this->reply = $bot->last;
+
+        return (string) ($this->reply['text'] ?? '');
+    }
+
+    /** พิมพ์ข้อความ แล้วคืนปุ่ม [ยืนยัน, ยกเลิก] ที่อยู่บนการ์ดสรุป */
+    private function review(string $text): array
+    {
+        $result = app(FreshMarketChannelManager::class)->processMessage(self::LINE_ID, $text);
+        $this->reply = $result;
+
+        return array_map(fn (array $b) => $b['action']['data'], $result['flex']['footer']['contents'] ?? []);
+    }
+
+    private function pick(FreshMarketListing $listing): void
+    {
+        $this->press('action=order&listing_id='.$listing->id);
+    }
+
+    private function balance(): float
+    {
+        return (float) $this->buyer->wallet()->value('balance');
+    }
+
+    private function sendPin(float $lat, float $lng): string
+    {
+        return (string) (app(FreshMarketChannelManager::class)->processLocation(self::LINE_ID, $lat, $lng)['text'] ?? '');
+    }
+
+    public function test_an_old_review_card_cannot_buy_the_item_chosen_after_it(): void
+    {
+        $this->conversation('idle');
+        $this->pick($this->listing);
+        [$oldConfirm, $oldCancel] = $this->review('2 นัดรับ');
+        $this->pick($this->other);
+
+        $this->assertStringContainsString('ใช้ไม่ได้แล้ว', $this->press($oldConfirm));
+        $this->assertStringContainsString('ใช้ไม่ได้แล้ว', $this->press('action=confirm_order&order_id=0'), 'การ์ดไม่มีรหัส');
+        $this->assertStringContainsString('ใช้ไม่ได้แล้ว', $this->press($oldCancel));
+        $this->assertSame(0, FreshMarketOrder::count());
+        $this->assertSame(500.0, $this->balance());
+
+        // การ์ดเก่าไม่ล้มสิ่งที่กำลังเลือกอยู่ และใบใหม่สั่งได้ครั้งเดียว
+        [$confirm] = $this->review('1 นัดรับ');
+        $this->assertStringContainsString('สั่งซื้อสำเร็จ', $this->press($confirm));
+        $this->assertStringContainsString('ใช้ไม่ได้แล้ว', $this->press($confirm));
+        $this->assertSame([$this->other->id], FreshMarketOrder::pluck('listing_id')->all());
+        $this->assertSame(200.0, $this->balance());
+    }
+
+    public function test_two_confirms_handled_at_the_same_time_make_one_order(): void
+    {
+        $this->conversation('idle');
+        $this->pick($this->listing);
+        $this->review('2 นัดรับ');
+
+        // สองคำขออ่านบทสนทนาตอนยัง "รอยืนยัน" ทั้งคู่
+        $bot = new class extends FreshMarketChannelManager
+        {
+            public function confirm(FreshMarketConversation $conversation): string
+            {
+                return (string) $this->createOrderFromContext($conversation)['text'];
+            }
+        };
+        [$first, $second] = [FreshMarketConversation::firstOrFail(), FreshMarketConversation::firstOrFail()];
+
+        $this->assertStringContainsString('สั่งซื้อสำเร็จ', $bot->confirm($first));
+        $this->assertStringContainsString('ใช้ไม่ได้แล้ว', $bot->confirm($second));
+        $this->assertSame(1, FreshMarketOrder::count());
+        $this->assertSame(400.0, $this->balance());
+        $this->assertSame('order_tracking', FreshMarketConversation::value('conversation_state'));
+    }
+
+    public function test_a_price_raised_after_the_review_is_shown_again_before_charging(): void
+    {
+        $this->conversation('idle');
+        $this->pick($this->listing);
+        $this->review('2 นัดรับ');
+        FreshMarketListing::whereKey($this->listing->id)->update(['price' => 90]);
+
+        [$confirm] = $this->review('ยืนยัน');
+
+        $this->assertStringContainsString('ยังไม่หักเงิน', (string) $this->reply['text']);
+        $this->assertStringContainsString('180', (string) $this->reply['text']);
+        $this->assertSame(0, FreshMarketOrder::count());
+        $this->assertSame(500.0, $this->balance());
+
+        $this->assertStringContainsString('สั่งซื้อสำเร็จ', $this->press($confirm));
+        $this->assertSame(320.0, $this->balance());
+    }
+
+    public function test_a_review_card_expires_like_a_typed_answer(): void
+    {
+        $this->conversation('idle');
+        $this->pick($this->listing);
+        [$confirm] = $this->review('2 นัดรับ');
+        $this->travel(26)->hours();
+
+        $this->assertStringContainsString('หมดเวลา', $this->press($confirm));
+        $this->assertSame(0, FreshMarketOrder::count());
+    }
+
+    public function test_cancel_after_paying_really_cancels_and_refunds(): void
+    {
+        foreach (['พิมพ์', 'การ์ด'] as $i => $how) {
+            $this->conversation('idle');
+            $this->pick($this->listing);
+            [$confirm, $cancel] = $this->review('2 นัดรับ');
+            $this->press($confirm);
+            $order = FreshMarketOrder::latest('id')->firstOrFail();
+            $this->assertSame(400.0, $this->balance());
+
+            $text = $how === 'พิมพ์' ? $this->say('ยกเลิก') : $this->press($cancel);
+            $this->assertStringContainsString('ยืนยันยกเลิกออเดอร์ #'.$order->order_number, $text, $how);
+            $this->assertSame('pending', $order->fresh()->order_status, 'ถามก่อน ยังไม่ยกเลิก');
+
+            $this->press("action=buyer_cancel_order&order_id={$order->id}&confirm=1");
+            $this->assertSame('cancelled', $order->fresh()->order_status);
+            $this->assertSame(500.0, $this->balance(), 'เงินกลับครบ');
+            $this->assertSame($i + 1, FreshMarketOrder::count());
+        }
+
+        // ร้านรับออเดอร์แล้ว = บอกว่ายกเลิกไม่ได้ ห้ามตอบว่ายกเลิกแล้ว
+        $this->conversation('idle');
+        $this->pick($this->listing);
+        $this->review('1 นัดรับ');
+        $this->say('ยืนยัน');
+        app(FreshMarketService::class)->applyAction(FreshMarketOrder::latest('id')->firstOrFail(), 'accept', 'seller', $this->owner);
+        $this->assertStringContainsString('ยกเลิกไม่ได้', $this->say('ยกเลิก'));
+    }
+
+    public function test_cancel_before_confirming_only_drops_the_review(): void
+    {
+        $this->conversation('idle');
+        $this->pick($this->listing);
+        [$confirm, $cancel] = $this->review('2 นัดรับ');
+
+        $this->assertStringContainsString('ยกเลิกคำสั่งซื้อเรียบร้อย', $this->press($cancel));
+        $this->assertStringContainsString('ใช้ไม่ได้แล้ว', $this->press($confirm));
+
+        $this->pick($this->listing);
+        $this->review('2 นัดรับ');
+        $this->assertStringContainsString('ยกเลิกแล้ว', $this->say('ยกเลิก'));
+        $this->assertSame('idle', FreshMarketConversation::value('conversation_state'));
+        $this->assertSame(0, FreshMarketOrder::count());
+    }
+
+    public function test_a_delivery_pin_sent_before_the_quantity_is_kept(): void
+    {
+        $this->conversation('idle');
+        $this->pick($this->listing);
+        $this->assertStringContainsString('กี่ จาน', $this->sendPin(13.76, 100.51));
+
+        [$confirm] = $this->review('2');
+        $this->assertStringContainsString('ให้ส่ง', (string) $this->reply['text']);
+        $this->assertStringContainsString('13.76,100.51', (string) $this->reply['text'], 'ต้องเห็นจุดส่งก่อนจ่าย');
+        $this->assertStringNotContainsString('13.76,100.51', (string) FreshMarketMessage::latest('id')->value('content'), 'ประวัติแชทที่ส่งให้ AI ไม่มีพิกัดบ้าน');
+        $this->press($confirm);
+
+        $order = FreshMarketOrder::firstOrFail();
+        $this->assertSame('rider', $order->delivery_type);
+        $this->assertEqualsWithDelta(13.76, (float) $order->buyer_latitude, 0.00001);
+        $this->assertGreaterThan(0, (float) $order->delivery_fee);
+        $this->assertEqualsWithDelta(500 - 100 - (float) $order->delivery_fee, $this->balance(), 0.001);
+    }
+
+    public function test_an_old_search_pin_is_never_used_as_the_delivery_address(): void
+    {
+        $this->conversation('search_location');
+        $this->sendPin(13.76, 100.51);
+        $this->pick($this->listing);
+        $this->review('1 ส่ง');
+        $this->assertStringContainsString('13.76,100.51', (string) $this->reply['text'], 'เพิ่งส่งพิกัดมาค้นหา = ใช้ส่งของได้');
+
+        $this->travel(2)->hours();
+        $this->pick($this->listing);
+        $this->assertStringContainsString('ส่งที่ไหน', $this->say('1 ส่ง'));
+
+        $this->sendPin(13.77, 100.52);
+        $this->say('ยืนยัน');
+        $this->assertEqualsWithDelta(13.77, (float) FreshMarketOrder::firstOrFail()->buyer_latitude, 0.00001);
+    }
+
+    public function test_asking_for_status_later_shows_the_order_not_an_expiry_message(): void
+    {
+        $this->conversation('idle');
+        $this->pick($this->listing);
+        $this->review('1 นัดรับ');
+        $this->say('ยืนยัน');
+        $order = FreshMarketOrder::firstOrFail();
+        app(FreshMarketService::class)->applyAction($order, 'accept', 'seller', $this->owner);
+
+        $this->travel(62)->minutes();
+        foreach (['ครั้งแรก', 'ครั้งที่สอง'] as $time) {
+            $text = $this->say('สถานะ');
+            $this->assertStringContainsString('#'.$order->order_number, $text, $time);
+            $this->assertStringNotContainsString('หมดเวลา', $text, $time);
+        }
     }
 }
