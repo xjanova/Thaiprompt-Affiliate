@@ -16,7 +16,7 @@
                    เพราะ API สายเลือดส่ง children ทั้งสองแบบ แต่ตัววาดโหมด binary อ่าน left/right
                  · การ์ด/แผงข้อมูลภาษาไทย (เดิม Active / refs / View Details) · ข้อความผิดพลาดค้างในหน้าแทน alert()
 --}}
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', 'สายเลือด · ผังผู้บริโภค (PV)')
 
@@ -45,28 +45,15 @@
 
 @push('styles')
 <style>
-/* ===== สายเลือด — คลาส gnp-* (ส่วนหน้า) / gnb-* (การ์ดบนผัง) ใช้ตัวแปรธีม V4 รองรับโหมดมืด ===== */
+/* ===== สายเลือด — คลาส gnp-* (ส่วนหน้า) / gnb-* (การ์ดบนผัง) ใช้โทเคน --tr-* รองรับโหมดมืด ===== */
 .gnp { --gnp-pv:#2f9b6c; --gnp-mg:#7b5bd6; --gnp-ok:#5aa07e; --gnp-warn:#e0a52e; --gnp-bad:#d9534f;
        display:flex; flex-direction:column; gap:16px; }
 
-/* หัวหน้า + ตัวสลับมุมมอง */
-.gnp-head { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px; }
-.gnp-crumb { font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px; }
-.gnp-title { font-family:var(--tp-font-num); font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0; }
-.gnp-sub { font-size:12.5px; color:var(--ink2); margin:6px 0 0; max-width:720px; line-height:1.6; }
-.gnp-views { display:flex; flex-wrap:wrap; gap:6px; padding:5px; border-radius:16px; box-shadow:var(--inset-sm); }
-.gnp-view { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:44px; padding:0 13px; border-radius:12px;
-            font-size:12.5px; font-weight:600; color:var(--ink2); text-decoration:none; transition:box-shadow .15s ease, color .15s ease; }
-.gnp-view:hover { color:var(--ink); }
-.gnp-view.is-on { color:var(--deep1); background:var(--surf); box-shadow:var(--raise); }
-.gnp-view--mg { color:var(--gnp-mg); }
-.gnp-view--mg i { color:var(--accent1); }
-@media (max-width: 640px) { .gnp-views { width:100%; } .gnp-view { flex:1 1 calc(50% - 6px); } }
 
 /* แถบควบคุม */
 .gnp-bar { position:relative; z-index:30; display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:12px; }
 .gnp-search { position:relative; flex:1 1 260px; min-width:0; }
-.gnp-search__box { display:flex; align-items:center; gap:10px; padding:0 14px; min-height:46px; }
+.gnp-search__box { border:1px solid var(--tr-field); border-radius:10px; background:var(--tr-surface); display:flex; align-items:center; gap:10px; padding:0 14px; min-height:46px; }
 .gnp-search__box > i { color:var(--ink2); font-size:13px; }
 .gnp-search__box input { flex:1; min-width:0; min-height:44px; border:0; outline:0; background:transparent; color:var(--ink); font-family:inherit; font-size:13.5px; }
 .gnp-search__box input::placeholder { color:var(--ink2); }
@@ -75,12 +62,12 @@
 .gnp-opt { width:100%; display:flex; align-items:center; gap:10px; min-height:48px; padding:6px 10px; border:0; border-radius:12px;
            background:transparent; color:var(--ink); font-family:inherit; text-align:left; cursor:pointer; }
 .gnp-opt:hover, .gnp-opt:focus-visible { box-shadow:var(--inset-sm); outline:0; }
-.gnp-av { flex:none; width:34px; height:34px; border-radius:11px; display:grid; place-items:center; color:#fff; font-weight:700; font-size:13px;
+.gnp-av { flex:none; width:34px; height:34px; border-radius:11px; display:grid; place-items:center; color:#10223F; font-weight:700; font-size:13px;
           background:var(--tr-gold); }
 .gnp-opt__txt { flex:1; min-width:0; }
 .gnp-opt__txt b, .gnp-opt__txt small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .gnp-opt__txt b { font-size:13px; }
-.gnp-opt__txt small { font-size:11px; color:var(--ink2); font-family:var(--tp-font-num); }
+.gnp-opt__txt small { font-size:11px; color:var(--ink2); font-family:var(--tr-font-num); }
 .gnp-drop__empty { margin:0; padding:12px; font-size:12.5px; color:var(--ink2); line-height:1.6; }
 .gnp-pill-xs { font-size:9.5px; padding:3px 8px; flex:none; }
 .gnp-seg { display:inline-flex; gap:4px; padding:4px; border-radius:14px; box-shadow:var(--inset-sm); }
@@ -112,7 +99,7 @@
                    font-family:inherit; font-size:12px; font-weight:600; color:var(--ink); background:var(--surf); box-shadow:var(--raise); }
 .gnp-path button span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
 .gnp-path button i { color:var(--accent1); flex:none; }
-.gnp-path button.is-target { color:#fff; background:var(--tr-gold); }
+.gnp-path button.is-target { color:#10223F; background:var(--tr-gold); }
 .gnp-path button.is-target i { color:#fff; }
 
 /* พื้นที่ผัง */
@@ -126,7 +113,7 @@
            padding:10px 12px 10px 14px; border-radius:15px; background:var(--surf); box-shadow:var(--card-shadow); font-size:12.5px; }
 .gnp-err > i { color:var(--gnp-bad); }
 .gnp-err > span { flex:1 1 200px; min-width:0; }
-.gnp-err .tp-btn { min-height:44px; }
+.gnp-err .tr-btn { min-height:44px; }
 
 /* แผงรายละเอียดสมาชิก */
 .gnp-panel { position:absolute; top:0; right:0; bottom:0; z-index:50; width:min(100%, 360px); padding:10px; }
@@ -134,12 +121,12 @@
 .gnp-panel__head { position:relative; display:flex; align-items:center; gap:14px; padding:18px 58px 14px 18px; }
 .gnp-panel__x { position:absolute; top:10px; right:10px; width:44px; height:44px; border:0; border-radius:13px; cursor:pointer;
                 color:var(--ink2); background:var(--surf); box-shadow:var(--raise); }
-.gnp-panel__av { flex:none; width:58px; height:58px; border-radius:18px; display:grid; place-items:center; color:#fff; font-size:22px; font-weight:800;
+.gnp-panel__av { flex:none; width:58px; height:58px; border-radius:18px; display:grid; place-items:center; color:#10223F; font-size:22px; font-weight:800;
                  background:var(--tr-gold); box-shadow:var(--raise); }
 .gnp-panel__who { min-width:0; }
 .gnp-panel__name { margin:0; font-size:17px; font-weight:800; line-height:1.3; overflow-wrap:anywhere;
                    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
-.gnp-panel__code { font-family:var(--tp-font-num); font-size:11.5px; color:var(--ink2); }
+.gnp-panel__code { font-family:var(--tr-font-num); font-size:11.5px; color:var(--ink2); }
 .gnp-panel__pills { display:flex; flex-wrap:wrap; gap:6px; margin-top:7px; }
 .gnp-st { color:#fff; }
 .gnp-st.is-active { background:var(--gnp-ok); }
@@ -149,21 +136,21 @@
 .gnp-stats { display:grid; grid-template-columns:1fr 1fr; gap:9px; }
 .gnp-stat { padding:11px 12px; border-radius:14px; box-shadow:var(--inset-sm); min-width:0; }
 .gnp-stat small { display:block; font-size:11px; color:var(--ink2); }
-.gnp-stat b { display:block; margin-top:2px; font-family:var(--tp-font-num); font-size:17px; font-weight:800; color:var(--deep1); overflow:hidden; text-overflow:ellipsis; }
+.gnp-stat b { display:block; margin-top:2px; font-family:var(--tr-font-num); font-size:17px; font-weight:800; color:var(--deep1); overflow:hidden; text-overflow:ellipsis; }
 .gnp-panel__foot { display:flex; flex-direction:column; gap:8px; padding:12px 18px 16px; }
-.gnp-panel__foot .tp-btn { width:100%; min-height:44px; text-decoration:none; }
+.gnp-panel__foot .tr-btn { width:100%; min-height:44px; text-decoration:none; }
 
 /* อธิบายสั้นๆ */
 .gnp-info { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:14px; }
 .gnp-info__item { display:flex; gap:12px; align-items:flex-start; }
-.gnp-info__item .tp-tile { width:40px; height:40px; border-radius:12px; font-size:16px; }
+.gnp-info__item .gnp-tile { width:40px; height:40px; border-radius:12px; font-size:16px; }
 .gnp-info__item b { display:block; font-size:13.5px; }
 .gnp-info__item p { margin:3px 0 0; font-size:12px; line-height:1.6; color:var(--ink2); }
 
 /* ===== ตัววาด OrgChartViewer — ทับสีเดิมด้วยตัวแปรธีม (specificity 3 คลาส ชนะสไตล์ในตัววาด รวมถึง .dark) ===== */
-.gnp .gnp-stage .n8n-chart-wrapper { --n8n-bg:var(--surf); --n8n-node-bg:color-mix(in srgb, var(--sl) 55%, var(--surf)); --n8n-text:var(--ink);
+.gnp .gnp-stage .n8n-chart-wrapper { --n8n-bg:var(--surf); --n8n-node-bg:var(--tr-raised); --n8n-text:var(--ink);
        --n8n-text-muted:var(--ink2); --n8n-border:color-mix(in srgb, var(--ink2) 28%, transparent); --n8n-primary:var(--accent2);
-       min-height:0; border-radius:0; font-family:var(--tp-font); }
+       min-height:0; border-radius:0; font-family:var(--tr-font); }
 .gnp .gnp-stage .n8n-loading { background:color-mix(in srgb, var(--surf) 88%, transparent); }
 .gnp .gnp-stage .n8n-loading p { color:var(--ink2); }
 .gnp .gnp-stage .n8n-connection { stroke:color-mix(in srgb, var(--gnp-pv) 70%, transparent); }
@@ -172,8 +159,8 @@
 /* การ์ดสมาชิก (วาดเองใน GnOrg.drawNode) */
 .gnb-node { cursor:pointer; }
 .gnb-card { box-sizing:border-box; width:100%; height:100%; display:flex; flex-direction:column; justify-content:space-between; gap:4px; padding:8px 10px 8px 13px;
-            border-radius:14px; overflow:hidden; position:relative; color:var(--ink); font-family:var(--tp-font);
-            background:color-mix(in srgb, var(--sl) 55%, var(--surf)); border:1.5px solid color-mix(in srgb, var(--ink2) 30%, transparent);
+            border-radius:14px; overflow:hidden; position:relative; color:var(--ink); font-family:var(--tr-font);
+            background:var(--tr-raised); border:1.5px solid color-mix(in srgb, var(--ink2) 30%, transparent);
             transition:border-color .2s ease, transform .2s ease; }
 .gnb-card::before { content:''; position:absolute; left:0; top:10px; bottom:10px; width:4px; border-radius:3px; background:var(--ink2); }
 .gnb-card--active::before { background:var(--gnp-ok); }
@@ -188,19 +175,19 @@
 .gnb-card--grace .gnb-st { color:var(--gnp-warn); }
 .gnb-card--inactive .gnb-st { color:var(--gnp-bad); }
 .gnb-biz { display:inline-flex; align-items:center; gap:3px; padding:2px 7px; border-radius:999px; font-size:9.5px; font-weight:800; line-height:1.3;
-           white-space:nowrap; color:#fff; background:var(--tr-gold); }
+           white-space:nowrap; color:#10223F; background:var(--tr-gold); }
 .gnb-who { display:flex; align-items:center; gap:8px; min-width:0; }
 .gnb-av { flex:none; width:30px; height:30px; border-radius:9px; display:grid; place-items:center; color:#fff; font-size:12px; font-weight:800;
-          background:linear-gradient(135deg, var(--accent1), var(--deep2)); }
+          background:var(--tr-primary); color:var(--tr-on-primary); }
 .gnb-txt { min-width:0; flex:1; }
 .gnb-txt b, .gnb-txt small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .gnb-txt b { font-size:13px; }
-.gnb-txt small { font-family:var(--tp-font-num); font-size:10.5px; color:var(--ink2); }
+.gnb-txt small { font-family:var(--tr-font-num); font-size:10.5px; color:var(--ink2); }
 .gnb-meta { display:flex; flex-wrap:wrap; gap:2px 10px; font-size:10.5px; color:var(--ink2); }
-.gnb-meta b { font-family:var(--tp-font-num); color:var(--gnp-pv); }
+.gnb-meta b { font-family:var(--tr-font-num); color:var(--gnp-pv); }
 .gnp .gnb-port { fill:var(--surf); stroke:var(--gnp-pv); stroke-width:2; }
 .gnp .gnb-port--out { fill:var(--gnp-pv); stroke:var(--surf); }
-.gnp .gnb-you { fill:var(--deep2); font-family:var(--tp-font); font-size:12px; font-weight:800; }
+.gnp .gnb-you { fill:var(--deep2); font-family:var(--tr-font); font-size:12px; font-weight:800; }
 </style>
 @include('admin.mlm.partials.genealogy-theme')
 @endpush
@@ -211,18 +198,16 @@
     {{-- ================= หัวหน้า + สลับมุมมอง ================= --}}
     <x-royal.page-header title="สายเลือด" icon="fa-route" class="!mb-0" sub="เส้นทางจากบนสุดของสาย ลงมาถึงสมาชิกที่เลือก ในผังผู้บริโภค (PV) — เห็นว่าใครแนะนำต่อกันมาจนถึงคนนี้" />
 
-    <div class="flex">
-    <nav class="gnp-views" aria-label="สลับมุมมองผัง">
+    <nav class="tr-tabs" aria-label="สลับมุมมองผัง">
         @foreach($gnViews as [$gnRoute, $gnLabel, $gnIcon, $gnUrl])
             <a href="{{ $gnUrl }}" :href="viewUrl(@js($gnUrl))"
-               class="gnp-view {{ $gnRoute === $gnCurrent ? 'is-on' : '' }}"
+               class="tr-tab"
                @if($gnRoute === $gnCurrent) aria-current="page" @endif>
                 <i class="fas {{ $gnIcon }}" aria-hidden="true"></i> {{ $gnLabel }}
             </a>
         @endforeach
-        <a href="{{ $gnManagementUrl }}" class="gnp-view gnp-view--mg"><i class="fas fa-crown" aria-hidden="true"></i> ผังผู้บริหาร</a>
+        <a href="{{ $gnManagementUrl }}" class="tr-tab"><i class="fas fa-crown" aria-hidden="true"></i> ผังผู้บริหาร</a>
     </nav>
-    </div>
 
     @if($memberNotFound)
         <p class="gnp-note" role="status">
@@ -232,9 +217,9 @@
     @endif
 
     {{-- ================= แถบควบคุม ================= --}}
-    <section class="tp-card gnp-bar" aria-label="ตัวควบคุมสายเลือด">
+    <section class="tr-card gnp-bar" aria-label="ตัวควบคุมสายเลือด">
         <div class="gnp-search" @click.outside="searchOpen = false">
-            <label class="tp-well gnp-search__box">
+            <label class="gnp-search__box">
                 <i class="fas fa-magnifying-glass" aria-hidden="true"></i>
                 <input type="search" x-model="search" autocomplete="off" aria-label="ค้นหาสมาชิก"
                        placeholder="ค้นหาชื่อ หรือ รหัสสมาชิก…"
@@ -246,7 +231,7 @@
                     <button type="button" class="gnp-opt" role="option" @click="pickMember(m)">
                         <span class="gnp-av" x-text="initial(m.name)"></span>
                         <span class="gnp-opt__txt"><b x-text="m.name"></b><small x-text="m.code"></small></span>
-                        <span class="tp-pill tp-pill-gold gnp-pill-xs" x-show="m.business"><i class="fas fa-crown" aria-hidden="true"></i> นักธุรกิจ</span>
+                        <span class="tr-pill is-warning gnp-pill-xs" x-show="m.business"><i class="fas fa-crown" aria-hidden="true"></i> นักธุรกิจ</span>
                     </button>
                 </template>
                 <p class="gnp-drop__empty" x-show="!filteredMembers().length" x-text="emptyHint()"></p>
@@ -266,7 +251,7 @@
 
     {{-- คำอธิบายสัญลักษณ์ (บรรทัดเดียว) --}}
     <p class="gnp-legend">
-        <span><span class="tp-pill tp-pill-gold gnp-pill-xs"><i class="fas fa-crown" aria-hidden="true"></i> นักธุรกิจ</span> อยู่ในผังผู้บริหารด้วย · การ์ดไม่มีป้าย = ผู้บริโภค</span>
+        <span><span class="tr-pill is-warning gnp-pill-xs"><i class="fas fa-crown" aria-hidden="true"></i> นักธุรกิจ</span> อยู่ในผังผู้บริหารด้วย · การ์ดไม่มีป้าย = ผู้บริโภค</span>
         <span><i class="gnp-dot is-active"></i>รักษายอด</span>
         <span><i class="gnp-dot is-grace"></i>ผ่อนผัน</span>
         <span><i class="gnp-dot is-inactive"></i>ไม่รักษายอด</span>
@@ -274,7 +259,7 @@
     </p>
 
     {{-- ================= เส้นทาง (แถวป้ายชื่อ) ================= --}}
-    <section class="tp-card gnp-path" x-show="path.length" x-cloak aria-label="เส้นทางสายเลือด">
+    <section class="tr-card gnp-path" x-show="path.length" x-cloak aria-label="เส้นทางสายเลือด">
         <h2 class="gnp-path__h">
             <span><i class="fas fa-route" aria-hidden="true"></i> เส้นทางจากบนสุด</span>
             <small x-text="pathSummary()"></small>
@@ -303,7 +288,7 @@
         <div class="gnp-err" x-show="loadError" x-cloak role="alert">
             <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
             <span x-text="loadError"></span>
-            <button type="button" class="tp-btn tp-btn-sm" @click="retry()" x-show="pendingId"><i class="fas fa-rotate-right" aria-hidden="true"></i> ลองใหม่</button>
+            <button type="button" class="tr-btn tr-btn-sm" @click="retry()" x-show="pendingId"><i class="fas fa-rotate-right" aria-hidden="true"></i> ลองใหม่</button>
         </div>
 
         {{-- แผงรายละเอียด --}}
@@ -316,10 +301,10 @@
                         <h3 class="gnp-panel__name" :title="selected && selected.name" x-text="(selected && selected.name) || 'ไม่ระบุชื่อ'"></h3>
                         <div class="gnp-panel__code" x-text="selected && selected.member_code"></div>
                         <div class="gnp-panel__pills">
-                            <span class="tp-pill tp-pill-gold" x-show="isBusiness(selected)"><i class="fas fa-crown" aria-hidden="true"></i> นักธุรกิจ</span>
-                            <span class="tp-pill tp-pill-soft" x-show="!isBusiness(selected)">ผู้บริโภค</span>
-                            <span class="tp-pill gnp-st" :class="statusOf(selected).cls" x-text="statusOf(selected).label"></span>
-                            <span class="tp-pill tp-pill-soft" x-show="selected && selected.rank_name" x-text="selected && selected.rank_name"></span>
+                            <span class="tr-pill is-warning" x-show="isBusiness(selected)"><i class="fas fa-crown" aria-hidden="true"></i> นักธุรกิจ</span>
+                            <span class="tr-pill" x-show="!isBusiness(selected)">ผู้บริโภค</span>
+                            <span class="tr-pill gnp-st" :class="statusOf(selected).cls" x-text="statusOf(selected).label"></span>
+                            <span class="tr-pill" x-show="selected && selected.rank_name" x-text="selected && selected.rank_name"></span>
                         </div>
                     </div>
                 </div>
@@ -332,27 +317,27 @@
                     </div>
                 </div>
                 <div class="gnp-panel__foot">
-                    <button type="button" class="tp-btn tp-btn-primary" @click="openBloodline(selected)" x-show="selected && !selected.is_target">
+                    <button type="button" class="tr-btn tr-btn-primary" @click="openBloodline(selected)" x-show="selected && !selected.is_target">
                         <i class="fas fa-route" aria-hidden="true"></i> ดูสายเลือดของคนนี้
                     </button>
-                    <a class="tp-btn" :href="linkWithMember(cfgUrl('indexUrl'), selected && selected.id)"><i class="fas fa-diagram-project" aria-hidden="true"></i> ดูผังใต้คนนี้</a>
-                    <a class="tp-btn" :href="memberShowUrl(selected)"><i class="fas fa-id-card" aria-hidden="true"></i> โปรไฟล์สมาชิก</a>
+                    <a class="tr-btn" :href="linkWithMember(cfgUrl('indexUrl'), selected && selected.id)"><i class="fas fa-diagram-project" aria-hidden="true"></i> ดูผังใต้คนนี้</a>
+                    <a class="tr-btn" :href="memberShowUrl(selected)"><i class="fas fa-id-card" aria-hidden="true"></i> โปรไฟล์สมาชิก</a>
                 </div>
             </div>
         </aside>
     </section>
 
     {{-- ================= อธิบายสั้นๆ ================= --}}
-    <section class="tp-card gnp-info" aria-label="สายเลือดคืออะไร">
+    <section class="tr-card gnp-info" aria-label="สายเลือดคืออะไร">
         <div class="gnp-info__item">
-            <span class="tp-tile"><i class="fas fa-route" aria-hidden="true"></i></span>
+            <span class="gnp-tile"><i class="fas fa-route" aria-hidden="true"></i></span>
             <div>
                 <b>สายเลือด</b>
                 <p>ไล่ขึ้นจากคนที่เลือกไปหาผู้แนะนำทีละชั้นจนถึงบนสุด — ใช้ตรวจว่าสมาชิกมาจากสายไหน ใครแนะนำต่อกันมา</p>
             </div>
         </div>
         <div class="gnp-info__item">
-            <span class="tp-tile"><i class="fas fa-diagram-project" aria-hidden="true"></i></span>
+            <span class="gnp-tile"><i class="fas fa-diagram-project" aria-hidden="true"></i></span>
             <div>
                 <b>ผังหลัก / ผังงาน</b>
                 <p>ไล่ลงจากคนที่เลือก — แสดงทีมที่อยู่ใต้คนนั้น ว่ามีใครบ้าง กี่ชั้น</p>

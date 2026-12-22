@@ -1,17 +1,13 @@
 {{--
-    ผังผู้บริหาร (แอดมิน · ทั้งระบบ) — MlmReportController::managementPage · ธีม V4 (คลาส mld-* ใน public/theme-v4/admin-mlm.css)
+    ผังผู้บริหาร (แอดมิน · ทั้งระบบ) — MlmReportController::managementPage · ธีม admin-royal (tr-*)
 
     ผังนี้มีเฉพาะนักธุรกิจ (mlm_members.member_type = business) · เงินมาจากค่า GP ของออเดอร์ที่ส่งสำเร็จ แบ่งสูงสุด 20 ชั้น
     แยกจากผังผู้บริโภค (PV) ชัดเจน — ผังผู้บริโภคอยู่ที่ admin.mlm.genealogy.index
     ตัวแปร: $config (GpSplitService::config) · $management (MlmAdminOverviewService::managementTree) · $focus (?MlmMember) · $focusNote · $maxLevels
 --}}
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', 'ผังผู้บริหาร')
-
-@push('styles')
-@include('admin.mlm.partials.styles')
-@endpush
 
 @php
     $baht = fn ($v) => '฿'.number_format((float) $v, 2);
@@ -22,7 +18,7 @@
 @endphp
 
 @section('content')
-<div class="mld">
+<div class="space-y-4 md:space-y-5">
 
     <x-royal.page-header title="ผังผู้บริหาร" icon="fa-crown" class="!mb-0" :sub="'ผังของนักธุรกิจเท่านั้น — ได้ค่าบริหารสายงาน '.$pct($config['management_percent']).' ของค่า GP แบ่งสูงสุด '.$maxLevels.' ชั้น · ผู้บริโภคไม่อยู่ในผังนี้และไม่นับเป็นชั้น · เลื่อนสมาชิกเป็นนักธุรกิจได้ที่หน้ารายละเอียดสมาชิก'">
         <a href="{{ route('admin.pricing.gp-split') }}" class="tr-btn"><i class="fas fa-sliders" aria-hidden="true"></i> ตั้งค่า GP · CEO · คีย์แมน · รากกลาง</a>
@@ -31,24 +27,24 @@
         <a href="{{ route('admin.mlm.reports.management', $focus ? ['member' => $focus->id] : []) }}" class="tr-btn"><i class="fas fa-layer-group" aria-hidden="true"></i> ดูแบบพีระมิด</a>
     </x-royal.page-header>
 
-    <nav class="mld-tabs" aria-label="เลือกผัง">
-        <a href="{{ route('admin.mlm.genealogy.index') }}"><i class="fas fa-leaf"></i> ผังผู้บริโภค (PV)</a>
-        <a href="{{ route('admin.mlm.genealogy.management') }}" class="is-on" aria-current="page"><i class="fas fa-crown"></i> ผังผู้บริหาร</a>
+    <nav class="tr-tabs" aria-label="เลือกผัง">
+        <a class="tr-tab" href="{{ route('admin.mlm.genealogy.index') }}"><i class="fas fa-leaf"></i> ผังผู้บริโภค (PV)</a>
+        <a href="{{ route('admin.mlm.genealogy.management') }}" class="tr-tab" aria-current="page"><i class="fas fa-crown"></i> ผังผู้บริหาร</a>
     </nav>
 
     @if($focusNote)
-        <div class="mld-alert mld-alert--warn" role="status"><i class="fas fa-triangle-exclamation"></i><div>{{ $focusNote }}</div></div>
+        <div class="tr-alert is-warning" role="status"><i class="fas fa-triangle-exclamation"></i><div>{{ $focusNote }}</div></div>
     @endif
 
     @if(! $root)
-        <div class="mld-alert mld-alert--warn" role="status">
+        <div class="tr-alert is-warning" role="status">
             <i class="fas fa-triangle-exclamation"></i>
-            <div>ยังไม่ได้ตั้ง <b>รากกลางผังผู้บริหาร</b> — คนที่อัปเกรดโดยไม่กรอกรหัสและไม่มีนักธุรกิจบนสายผู้แนะนำ จะอยู่บนสุดของผังเอง · <a class="mld-link" href="{{ route('admin.pricing.gp-split') }}">ตั้งรากกลาง</a></div>
+            <div>ยังไม่ได้ตั้ง <b>รากกลางผังผู้บริหาร</b> — คนที่อัปเกรดโดยไม่กรอกรหัสและไม่มีนักธุรกิจบนสายผู้แนะนำ จะอยู่บนสุดของผังเอง · <a class="tr-link" href="{{ route('admin.pricing.gp-split') }}">ตั้งรากกลาง</a></div>
         </div>
     @elseif(! $root['usable'])
-        <div class="mld-alert mld-alert--bad" role="alert">
+        <div class="tr-alert is-danger" role="alert">
             <i class="fas fa-circle-xmark"></i>
-            <div>รากกลาง {{ $root['name'] }} ({{ $root['code'] }}) ใช้ไม่ได้แล้ว (ถูกลบ หรือถูกเปลี่ยนเป็นผู้บริโภค) — <a class="mld-link" href="{{ route('admin.pricing.gp-split') }}">ตั้งรากกลางใหม่</a></div>
+            <div>รากกลาง {{ $root['name'] }} ({{ $root['code'] }}) ใช้ไม่ได้แล้ว (ถูกลบ หรือถูกเปลี่ยนเป็นผู้บริโภค) — <a class="tr-link" href="{{ route('admin.pricing.gp-split') }}">ตั้งรากกลางใหม่</a></div>
         </div>
     @endif
 
@@ -60,7 +56,7 @@
     ]" />
 
     @if($focus)
-        <p class="mld-muted"><i class="fas fa-location-crosshairs"></i> เปิดที่สายของ <b>{{ $focus->user?->name ?? $focus->member_code }}</b> ({{ $focus->member_code }}) — กด "บนสุดของผัง" เพื่อดูทั้งระบบ</p>
+        <p class="tr-hint"><i class="fas fa-location-crosshairs"></i> เปิดที่สายของ <b>{{ $focus->user?->name ?? $focus->member_code }}</b> ({{ $focus->member_code }}) — กด "บนสุดของผัง" เพื่อดูทั้งระบบ</p>
     @endif
 
     @include('admin.mlm.partials.management-browser', [
@@ -70,25 +66,25 @@
     ])
 
     {{-- อัตราต่อชั้น (อ่านอย่างเดียว — แก้ที่หน้าแบ่งค่า GP) --}}
-    <section class="tp-card mld-card" aria-labelledby="mg-rate-h">
-        <div class="mld-h">
-            <span id="mg-rate-h"><i class="fas fa-award"></i> อัตราค่าบริหารต่อชั้น</span>
-            <small>% ของก้อนค่าบริหารสายงาน · แก้ได้ที่หน้าแบ่งค่า GP</small>
+    <section class="tr-card" aria-labelledby="mg-rate-h">
+        <div class="tr-card-body flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <h2 id="mg-rate-h" class="flex items-center gap-2 text-base font-bold"><i class="fas fa-award text-tr-gold-ink" aria-hidden="true"></i> อัตราค่าบริหารต่อชั้น</h2>
+            <span class="tr-hint">% ของก้อนค่าบริหารสายงาน · แก้ได้ที่หน้าแบ่งค่า GP</span>
         </div>
         @if($mg['levels_set'] === 0)
-            <p class="mld-empty">ยังไม่ได้ตั้งอัตรารายชั้น — ค่าบริหารสายงานทั้งก้อนเข้ากระเป๋ากลาง</p>
+            <p class="tr-empty">ยังไม่ได้ตั้งอัตรารายชั้น — ค่าบริหารสายงานทั้งก้อนเข้ากระเป๋ากลาง</p>
         @else
-            <div class="mld-scroll">
-                <table class="mld-table">
-                    <thead><tr><th>ชั้น</th><th class="r">สัดส่วนของก้อน</th><th class="r">% ของ GP ทั้งออเดอร์</th><th class="r">จ่ายเดือนนี้</th></tr></thead>
+            <div class="tr-table-wrap">
+                <table class="tr-table">
+                    <thead><tr><th>ชั้น</th><th class="num">สัดส่วนของก้อน</th><th class="num">% ของ GP ทั้งออเดอร์</th><th class="num">จ่ายเดือนนี้</th></tr></thead>
                     <tbody>
                         @foreach($mg['levels'] as $row)
                             @continue($row['share'] <= 0 && $row['paid_month'] <= 0)
                             <tr>
-                                <td>ชั้น {{ $row['level'] }}</td>
-                                <td class="r">{{ $pct($row['share']) }}</td>
-                                <td class="r">{{ $pct($row['gp_percent']) }}</td>
-                                <td class="r">{{ $baht($row['paid_month']) }}<small>{{ $num($row['payouts_month']) }} รายการ</small></td>
+                                <td data-label="ชั้น">ชั้น {{ $row['level'] }}</td>
+                                <td class="num" data-label="สัดส่วนของก้อน">{{ $pct($row['share']) }}</td>
+                                <td class="num" data-label="% ของ GP ทั้งออเดอร์">{{ $pct($row['gp_percent']) }}</td>
+                                <td class="num" data-label="จ่ายเดือนนี้">{{ $baht($row['paid_month']) }}<small class="block text-tr-muted">{{ $num($row['payouts_month']) }} รายการ</small></td>
                             </tr>
                         @endforeach
                     </tbody>

@@ -7,45 +7,76 @@
       $startId      ?int       เปิดที่ลูกทีมของนักธุรกิจคนนี้ (null = เริ่มจากบนสุดของผัง)
       $browserTitle ?string    หัวข้อการ์ด
 --}}
+@once
+@push('styles')
+<style>
+/* ตัวสำรวจผังผู้บริหาร (โหลดทีละชั้น) — สีจากโทเคน --tr-* */
+.gmt-search { display:flex; align-items:center; gap:10px; }
+.gmt-search > i { color:var(--tr-muted); }
+.gmt-search input { flex:1; min-width:0; }
+.gmt-crumbs { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; margin:12px 0; }
+.gmt-crumbs button { max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.gmt-crumbs button.is-cur { border-color:var(--tr-gold-line); background:var(--tr-raised); }
+.gmt-crumbs i { color:var(--tr-muted); font-size:10px; }
+.gmt-contents { display:contents; }
+.gmt-nodes { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr)); gap:10px; }
+.gmt-node { display:flex; align-items:center; gap:10px; min-width:0; padding:10px 12px; border:1px solid var(--tr-border); border-radius:10px; background:var(--tr-surface); color:var(--tr-ink); }
+.gmt-node.is-owner { grid-column:1 / -1; border-color:var(--tr-gold-line); background:var(--tr-raised); }
+.gmt-node__main { flex:1; min-width:0; min-height:44px; display:flex; align-items:center; gap:10px; padding:0; border:0; background:transparent; color:inherit; font-family:inherit; text-align:left; cursor:pointer; }
+.gmt-node__main[disabled] { cursor:default; }
+.gmt-av { flex:none; width:38px; height:38px; border-radius:10px; display:grid; place-items:center; font-weight:700; background:var(--tr-primary); color:var(--tr-on-primary); }
+.gmt-av--mg { background:var(--tr-violet-fill); color:#fff; }
+.gmt-node__txt { flex:1; min-width:0; }
+.gmt-node__txt b, .gmt-node__txt small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.gmt-node__txt b { font-size:14px; }
+.gmt-node__txt small { font-size:12px; color:var(--tr-muted); }
+.gmt-node__meta { flex:none; text-align:right; font-size:12px; color:var(--tr-muted); }
+.gmt-node__meta b, .gmt-node__meta span { display:block; }
+.gmt-node__meta b { color:var(--tr-ink); }
+.gmt-pager { display:flex; align-items:center; justify-content:center; gap:10px; margin-top:12px; font-size:13px; color:var(--tr-muted); }
+</style>
+@endpush
+@endonce
+
 @php
     $startId = isset($startId) && (int) $startId > 0 ? (int) $startId : null;
     $browserTitle = $browserTitle ?? 'สำรวจผังผู้บริหารทั้งระบบ';
 @endphp
-<section class="tp-card" aria-labelledby="mld-br-h"
+<section class="tr-card tr-card-body" aria-labelledby="gmt-h"
          x-data="mldMgTree(@js(route('admin.mlm.reports.management-tree')), @js(route('admin.mlm.reports.management-search')), {{ $hasBusiness ? 'true' : 'false' }}, @js($startId))">
-    <div class="mld-h">
-        <span id="mld-br-h"><i class="fas fa-sitemap"></i> {{ $browserTitle }}</span>
-        <small>เริ่มจากนักธุรกิจบนสุด · แตะชื่อเพื่อกางลูกทีมนักธุรกิจ</small>
+    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mb-3">
+        <h2 id="gmt-h" class="flex items-center gap-2 text-base font-bold"><i class="fas fa-sitemap text-tr-gold-ink" aria-hidden="true"></i> {{ $browserTitle }}</h2>
+        <span class="tr-hint">เริ่มจากนักธุรกิจบนสุด · แตะชื่อเพื่อกางลูกทีมนักธุรกิจ</span>
     </div>
 
     <template x-if="! hasBusiness">
-        <p class="mld-empty">ยังไม่มีนักธุรกิจในผังผู้บริหาร — ค่าบริหารสายงานทั้งก้อนเข้ากระเป๋ากลางจนกว่าจะมีนักธุรกิจ</p>
+        <p class="tr-empty">ยังไม่มีนักธุรกิจในผังผู้บริหาร — ค่าบริหารสายงานทั้งก้อนเข้ากระเป๋ากลางจนกว่าจะมีนักธุรกิจ</p>
     </template>
 
     <div x-show="hasBusiness">
-        <label class="mld-search tp-well">
+        <label class="gmt-search">
             <i class="fas fa-magnifying-glass" aria-hidden="true"></i>
             <span class="sr-only">ค้นหานักธุรกิจในผังผู้บริหาร</span>
-            <input type="search" x-model="q" @input.debounce.350ms="search()" @keydown.enter.prevent="search()" maxlength="60"
+            <input type="search" class="tr-input" x-model="q" @input.debounce.350ms="search()" @keydown.enter.prevent="search()" maxlength="60"
                    placeholder="ค้นหานักธุรกิจ: ชื่อ · อีเมล · เบอร์ · รหัสสมาชิก" autocomplete="off">
         </label>
 
         {{-- ผลค้นหา --}}
-        <div class="mld-gap-t" x-show="q.trim().length >= 2" x-cloak>
-            <p class="mld-muted" x-show="searching">กำลังค้นหา…</p>
-            <p class="mld-empty" x-show="! searching && hits.length === 0">ไม่พบนักธุรกิจที่ตรงกับคำค้น</p>
-            <div class="mld-nodes" x-show="hits.length">
+        <div class="mt-3" x-show="q.trim().length >= 2" x-cloak>
+            <p class="tr-hint" x-show="searching">กำลังค้นหา…</p>
+            <p class="tr-empty" x-show="! searching && hits.length === 0">ไม่พบนักธุรกิจที่ตรงกับคำค้น</p>
+            <div class="gmt-nodes" x-show="hits.length">
                 <template x-for="h in hits" :key="'s' + h.id">
-                    <div class="mld-node">
-                        <button type="button" class="mld-node__main" @click="open(h.id)" :aria-label="'เปิดสายงานของ ' + h.name">
-                            <span class="mld-av mld-av--mg" x-text="ini(h.name)"></span>
-                            <span class="mld-node__txt">
+                    <div class="gmt-node">
+                        <button type="button" class="gmt-node__main" @click="open(h.id)" :aria-label="'เปิดสายงานของ ' + h.name">
+                            <span class="gmt-av gmt-av--mg" x-text="ini(h.name)"></span>
+                            <span class="gmt-node__txt">
                                 <b x-text="h.name"></b>
                                 <small x-text="(h.code || '-') + ' · แม่: ' + (h.parent ? h.parent.name + ' (' + (h.parent.code || '-') + ')' : 'บนสุดของผัง')"></small>
                             </span>
-                            <span class="mld-node__meta"><b x-text="h.children"></b>ลูกทีม</span>
+                            <span class="gmt-node__meta"><b x-text="h.children"></b>ลูกทีม</span>
                         </button>
-                        <a class="mld-node__go" :href="h.url" title="เปิดหน้าสมาชิก" :aria-label="'เปิดหน้าสมาชิก ' + h.name"><i class="fas fa-id-card"></i></a>
+                        <a class="tr-btn" :href="h.url" title="เปิดหน้าสมาชิก" :aria-label="'เปิดหน้าสมาชิก ' + h.name"><i class="fas fa-id-card"></i></a>
                     </div>
                 </template>
             </div>
@@ -53,56 +84,56 @@
 
         {{-- สายงาน --}}
         <div x-show="q.trim().length < 2">
-            <nav class="mld-crumbs" aria-label="ตำแหน่งในผัง">
-                <button type="button" :class="{ 'is-cur': ! data || ! data.owner }" @click="load(null)"><i class="fas fa-house"></i> บนสุดของผัง</button>
+            <nav class="gmt-crumbs" aria-label="ตำแหน่งในผัง">
+                <button type="button" class="tr-btn tr-btn-sm" :class="{ 'is-cur': ! data || ! data.owner }" @click="load(null)"><i class="fas fa-house"></i> บนสุดของผัง</button>
                 <template x-for="p in (data ? data.path : [])" :key="'p' + p.id">
-                    <span class="mld-contents"><i class="fas fa-chevron-right" aria-hidden="true"></i><button type="button" @click="load(p.id)" x-text="p.name"></button></span>
+                    <span class="gmt-contents"><i class="fas fa-chevron-right" aria-hidden="true"></i><button type="button" class="tr-btn tr-btn-sm" @click="load(p.id)" x-text="p.name"></button></span>
                 </template>
                 <template x-if="data && data.owner">
-                    <span class="mld-contents"><i class="fas fa-chevron-right" aria-hidden="true"></i><button type="button" class="is-cur" x-text="data.owner.name"></button></span>
+                    <span class="gmt-contents"><i class="fas fa-chevron-right" aria-hidden="true"></i><button type="button" class="tr-btn tr-btn-sm is-cur" x-text="data.owner.name"></button></span>
                 </template>
             </nav>
 
-            <p class="mld-muted" x-show="loading">กำลังโหลด…</p>
-            <p class="mld-err" x-show="err" x-text="err"></p>
+            <p class="tr-hint" x-show="loading">กำลังโหลด…</p>
+            <p class="tr-error" x-show="err" x-text="err"></p>
 
-            <div class="mld-nodes" x-show="! loading && data">
+            <div class="gmt-nodes" x-show="! loading && data">
                 <template x-if="data && data.owner">
-                    <div class="mld-node is-owner">
-                        <span class="mld-av" x-text="ini(data.owner.name)"></span>
-                        <span class="mld-node__txt">
-                            <b><span x-text="data.owner.name"></span> <span class="tp-pill tp-pill-gold mld-badge-root" x-show="data.owner.is_root">รากกลาง</span></b>
+                    <div class="gmt-node is-owner">
+                        <span class="gmt-av" x-text="ini(data.owner.name)"></span>
+                        <span class="gmt-node__txt">
+                            <b><span x-text="data.owner.name"></span> <span class="tr-pill is-warning" x-show="data.owner.is_root">รากกลาง</span></b>
                             <small x-text="(data.owner.code || '-') + (data.owner.email ? ' · ' + data.owner.email : '') + ' · ลูกทีมนักธุรกิจ ' + data.total + ' คน'"></small>
                         </span>
-                        <span class="mld-node__meta"><b x-text="baht(data.owner.paid_month)"></b>เดือนนี้</span>
-                        <a class="mld-node__go" :href="data.owner.url" title="เปิดหน้าสมาชิก"><i class="fas fa-id-card"></i></a>
+                        <span class="gmt-node__meta"><b x-text="baht(data.owner.paid_month)"></b>เดือนนี้</span>
+                        <a class="tr-btn" :href="data.owner.url" title="เปิดหน้าสมาชิก"><i class="fas fa-id-card"></i></a>
                     </div>
                 </template>
 
                 <template x-for="n in (data ? data.items : [])" :key="'n' + n.id">
-                    <div class="mld-node">
-                        <button type="button" class="mld-node__main" :disabled="n.children === 0" @click="load(n.id)"
+                    <div class="gmt-node">
+                        <button type="button" class="gmt-node__main" :disabled="n.children === 0" @click="load(n.id)"
                                 :aria-label="n.children ? ('กางลูกทีมของ ' + n.name) : (n.name + ' ยังไม่มีลูกทีมนักธุรกิจ')">
-                            <span class="mld-av mld-av--mg" x-text="ini(n.name)"></span>
-                            <span class="mld-node__txt">
-                                <b><span x-text="n.name"></span> <span class="tp-pill tp-pill-gold mld-badge-root" x-show="n.is_root">รากกลาง</span></b>
+                            <span class="gmt-av gmt-av--mg" x-text="ini(n.name)"></span>
+                            <span class="gmt-node__txt">
+                                <b><span x-text="n.name"></span> <span class="tr-pill is-warning" x-show="n.is_root">รากกลาง</span></b>
                                 <small x-text="(n.code || '-') + ' · ' + statusTh(n.status) + (n.since ? ' · ตั้งแต่ ' + n.since : '')"></small>
                             </span>
-                            <span class="mld-node__meta"><b x-text="n.children"></b>ลูกทีม<template x-if="n.paid_month > 0"><span class="mld-block" x-text="baht(n.paid_month)"></span></template></span>
-                            <i class="fas fa-chevron-right mld-ink2" x-show="n.children > 0" aria-hidden="true"></i>
+                            <span class="gmt-node__meta"><b x-text="n.children"></b>ลูกทีม<template x-if="n.paid_month > 0"><span x-text="baht(n.paid_month)"></span></template></span>
+                            <i class="fas fa-chevron-right text-tr-muted" x-show="n.children > 0" aria-hidden="true"></i>
                         </button>
-                        <a class="mld-node__go" :href="n.url" title="เปิดหน้าสมาชิก" :aria-label="'เปิดหน้าสมาชิก ' + n.name"><i class="fas fa-id-card"></i></a>
+                        <a class="tr-btn" :href="n.url" title="เปิดหน้าสมาชิก" :aria-label="'เปิดหน้าสมาชิก ' + n.name"><i class="fas fa-id-card"></i></a>
                     </div>
                 </template>
             </div>
 
-            <p class="mld-empty" x-show="! loading && data && data.items.length === 0"
+            <p class="tr-empty" x-show="! loading && data && data.items.length === 0"
                x-text="data && data.owner ? 'คนนี้ยังไม่มีลูกทีมนักธุรกิจ' : 'ไม่พบนักธุรกิจบนสุดของผัง'"></p>
 
-            <div class="mld-pager" x-show="data && data.last_page > 1">
-                <button type="button" class="tp-btn tp-btn-sm" :disabled="loading || !data || data.page <= 1" @click="data && load(cur, data.page - 1)">ก่อนหน้า</button>
+            <div class="gmt-pager" x-show="data && data.last_page > 1">
+                <button type="button" class="tr-btn tr-btn-sm" :disabled="loading || !data || data.page <= 1" @click="data && load(cur, data.page - 1)">ก่อนหน้า</button>
                 <span x-text="data ? ('หน้า ' + data.page + ' / ' + data.last_page + ' · ' + data.total + ' คน') : ''"></span>
-                <button type="button" class="tp-btn tp-btn-sm" :disabled="loading || !data || data.page >= data.last_page" @click="data && load(cur, data.page + 1)">ถัดไป</button>
+                <button type="button" class="tr-btn tr-btn-sm" :disabled="loading || !data || data.page >= data.last_page" @click="data && load(cur, data.page + 1)">ถัดไป</button>
             </div>
         </div>
     </div>
