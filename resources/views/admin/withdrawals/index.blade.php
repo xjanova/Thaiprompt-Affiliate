@@ -1,82 +1,36 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'คำขอถอนเงิน')
 
 @section('content')
-<div class="space-y-6">
-    <!-- Header with Stats -->
-    <div class="bg-gradient-to-br from-purple-600 via-indigo-600 to-blue-600 rounded-2xl shadow-2xl p-8 text-white">
-        <div class="mb-6">
-            <h2 class="text-3xl font-bold mb-2">คำขอถอนเงินทั้งหมด</h2>
-            <p class="text-indigo-100 text-sm">จัดการและอนุมัติคำขอถอนเงินจากผู้ใช้</p>
-        </div>
+<x-royal.page-header title="คำขอถอนเงินทั้งหมด" icon="fa-building-columns" sub="จัดการและอนุมัติคำขอถอนเงินจากผู้ใช้" />
 
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
-            <!-- Pending Count -->
-            <div class="glass-fusion backdrop-blur-sm rounded-xl p-6" border border-white/20 dark:border-white/10>
-                <div class="flex items-center justify-between mb-2">
-                    <span class="text-indigo-100">รอดำเนินการ</span>
-                    <span class="text-2xl">⏳</span>
-                </div>
-                <p class="text-4xl font-bold">{{ number_format($stats['pending_count']) }}</p>
-                <p class="text-sm text-indigo-100 mt-1">รายการ</p>
-            </div>
-
-            <!-- Pending Amount -->
-            <div class="glass-fusion backdrop-blur-sm rounded-xl p-6" border border-white/20 dark:border-white/10>
-                <div class="flex items-center justify-between mb-2">
-                    <span class="text-indigo-100">ยอดรอถอน</span>
-                    <span class="text-2xl">💰</span>
-                </div>
-                <p class="text-3xl font-bold">{{ number_format($stats['pending_amount'], 2) }}</p>
-                <p class="text-sm text-indigo-100 mt-1">THB</p>
-            </div>
-
-            <!-- Approved Today -->
-            <div class="glass-fusion backdrop-blur-sm rounded-xl p-6" border border-white/20 dark:border-white/10>
-                <div class="flex items-center justify-between mb-2">
-                    <span class="text-indigo-100">อนุมัติวันนี้</span>
-                    <span class="text-2xl">✅</span>
-                </div>
-                <p class="text-4xl font-bold">{{ number_format($stats['approved_today']) }}</p>
-                <p class="text-sm text-indigo-100 mt-1">รายการ</p>
-            </div>
-
-            <!-- Completed Today -->
-            <div class="glass-fusion backdrop-blur-sm rounded-xl p-6" border border-white/20 dark:border-white/10>
-                <div class="flex items-center justify-between mb-2">
-                    <span class="text-indigo-100">โอนวันนี้</span>
-                    <span class="text-2xl">✨</span>
-                </div>
-                <p class="text-4xl font-bold">{{ number_format($stats['completed_today']) }}</p>
-                <p class="text-sm text-indigo-100 mt-1">รายการ</p>
-            </div>
-        </div>
+<div class="space-y-4 md:space-y-5">
+    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
+        <x-royal.kpi label="รอดำเนินการ" :value="number_format($stats['pending_count'])" unit="รายการ" icon="fa-clock" tone="warning" />
+        <x-royal.kpi label="ยอดรอถอน" :value="'฿'.number_format($stats['pending_amount'], 2)" icon="fa-coins" />
+        <x-royal.kpi label="อนุมัติวันนี้" :value="number_format($stats['approved_today'])" unit="รายการ" icon="fa-circle-check" tone="info" />
+        <x-royal.kpi label="โอนวันนี้" :value="number_format($stats['completed_today'])" unit="รายการ" icon="fa-money-bill-transfer" tone="success" />
     </div>
 
-    <!-- Quick Actions -->
-    <div class="flex flex-wrap gap-4">
-        <a href="{{ route('admin.withdrawals.pending') }}" class="inline-flex items-center px-6 py-3 bg-gradient-to-r from-yellow-500 to-orange-600 hover:from-yellow-600 hover:to-orange-700 text-white font-semibold rounded-xl shadow-lg transition-all transform hover:scale-105">
-            <span class="mr-2">⏳</span>
-            รอดำเนินการ ({{ $stats['pending_count'] }})
+    {{-- ทางลัดตามสถานะ --}}
+    <nav class="tr-tabs" aria-label="ทางลัดตามสถานะ">
+        <a href="{{ route('admin.withdrawals.pending') }}" class="tr-tab">
+            <i class="fas fa-clock" aria-hidden="true"></i> รอดำเนินการ ({{ $stats['pending_count'] }})
         </a>
-        <a href="{{ route('admin.withdrawals.index', ['status' => 'approved']) }}" class="inline-flex items-center px-6 py-3 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white font-semibold rounded-xl shadow-lg transition-all transform hover:scale-105">
-            <span class="mr-2">✅</span>
-            อนุมัติแล้ว
+        <a href="{{ route('admin.withdrawals.index', ['status' => 'approved']) }}" class="tr-tab" @if($filters['status'] == 'approved') aria-current="page" @endif>
+            <i class="fas fa-circle-check" aria-hidden="true"></i> อนุมัติแล้ว
         </a>
-        <a href="{{ route('admin.withdrawals.index', ['status' => 'completed']) }}" class="inline-flex items-center px-6 py-3 bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white font-semibold rounded-xl shadow-lg transition-all transform hover:scale-105">
-            <span class="mr-2">✨</span>
-            โอนเรียบร้อย
+        <a href="{{ route('admin.withdrawals.index', ['status' => 'completed']) }}" class="tr-tab" @if($filters['status'] == 'completed') aria-current="page" @endif>
+            <i class="fas fa-money-bill-transfer" aria-hidden="true"></i> โอนเรียบร้อย
         </a>
-    </div>
+    </nav>
 
-    <!-- Filters -->
-    <div class="glass-fusion dark:bg-slate-800 rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-        <h3 class="text-lg font-bold text-gray-900 dark:text-white dark:text-white mb-4">กรองข้อมูล</h3>
-        <form method="GET" action="{{ route('admin.withdrawals.index') }}" class="grid grid-cols-1 md:grid-cols-5 gap-4">
+    <x-royal.card title="กรองข้อมูล" icon="fa-filter" flush>
+        <form method="GET" action="{{ route('admin.withdrawals.index') }}" class="tr-filter sm:grid-cols-2 xl:grid-cols-5">
             <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 dark:text-gray-300 mb-2">สถานะ</label>
-                <select name="status" class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded-xl focus:ring-2 focus:ring-indigo-500">
+                <label class="tr-label" for="f-status">สถานะ</label>
+                <select id="f-status" name="status" class="tr-select">
                     <option value="">ทั้งหมด</option>
                     <option value="pending" {{ $filters['status'] == 'pending' ? 'selected' : '' }}>รอดำเนินการ</option>
                     <option value="processing" {{ $filters['status'] == 'processing' ? 'selected' : '' }}>กำลังดำเนินการ</option>
@@ -85,20 +39,17 @@
                     <option value="rejected" {{ $filters['status'] == 'rejected' ? 'selected' : '' }}>ปฏิเสธ</option>
                 </select>
             </div>
-
             <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 dark:text-gray-300 mb-2">วันที่เริ่มต้น</label>
-                <input type="date" name="date_from" value="{{ $filters['date_from'] }}" class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded-xl focus:ring-2 focus:ring-indigo-500">
+                <label class="tr-label" for="f-date-from">วันที่เริ่มต้น</label>
+                <input id="f-date-from" type="date" name="date_from" value="{{ $filters['date_from'] }}" class="tr-input">
             </div>
-
             <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 dark:text-gray-300 mb-2">วันที่สิ้นสุด</label>
-                <input type="date" name="date_to" value="{{ $filters['date_to'] }}" class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded-xl focus:ring-2 focus:ring-indigo-500">
+                <label class="tr-label" for="f-date-to">วันที่สิ้นสุด</label>
+                <input id="f-date-to" type="date" name="date_to" value="{{ $filters['date_to'] }}" class="tr-input">
             </div>
-
             <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 dark:text-gray-300 mb-2">ช่องทางรับเงิน</label>
-                <select name="payment_type" class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded-xl focus:ring-2 focus:ring-indigo-500">
+                <label class="tr-label" for="f-type">ช่องทางรับเงิน</label>
+                <select id="f-type" name="payment_type" class="tr-select">
                     <option value="">ทั้งหมด</option>
                     <option value="promptpay" {{ $filters['payment_type'] == 'promptpay' ? 'selected' : '' }}>PromptPay</option>
                     <option value="bank_transfer" {{ $filters['payment_type'] == 'bank_transfer' ? 'selected' : '' }}>โอนธนาคาร</option>
@@ -106,96 +57,47 @@
                     <option value="paypal" {{ $filters['payment_type'] == 'paypal' ? 'selected' : '' }}>PayPal</option>
                 </select>
             </div>
-
-            <div class="flex items-end">
-                <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-4 rounded-xl transition">
-                    🔍 ค้นหา
-                </button>
-            </div>
+            <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</button>
         </form>
-    </div>
+    </x-royal.card>
 
-    <!-- Withdrawal Requests Table -->
-    <div class="glass-fusion dark:bg-slate-800 rounded-xl shadow-lg overflow-hidden" border border-white/20 dark:border-white/10>
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-200 dark:divide-slate-700">
-                <thead class="bg-gray-100/50 dark:bg-gray-800/50/50 dark:bg-gray-800/50 dark:bg-slate-700">
+    <section class="tr-card">
+        <div class="tr-table-wrap">
+            <table class="tr-table">
+                <thead>
                     <tr>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 dark:text-gray-400 uppercase tracking-wider">รหัสคำขอ</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 dark:text-gray-400 uppercase tracking-wider">ผู้ขอถอน</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 dark:text-gray-400 uppercase tracking-wider">จำนวน</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 dark:text-gray-400 uppercase tracking-wider">ช่องทาง</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 dark:text-gray-400 uppercase tracking-wider">สถานะ</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 dark:text-gray-400 uppercase tracking-wider">วันที่</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 dark:text-gray-400 uppercase tracking-wider">การจัดการ</th>
+                        <th>รหัสคำขอ</th><th>ผู้ขอถอน</th><th class="num">จำนวน</th><th>ช่องทาง</th><th>สถานะ</th><th>วันที่</th><th class="act">การจัดการ</th>
                     </tr>
                 </thead>
-                <tbody class="glass-fusion dark:bg-slate-800 divide-y divide-gray-200 dark:divide-slate-700">
+                <tbody>
                     @forelse($withdrawals as $withdrawal)
-                    <tr class="hover:bg-gray-100/50 dark:bg-gray-800/50/50 dark:bg-gray-800/50 dark:hover:bg-slate-700 transition">
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            <span class="text-sm font-bold text-gray-900 dark:text-white">{{ $withdrawal->request_id }}</span>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            <div>
-                                <div class="text-sm font-medium text-gray-900 dark:text-white">{{ $withdrawal->user->name }}</div>
-                                <div class="text-xs text-gray-500 dark:text-gray-400 dark:text-gray-400">{{ $withdrawal->user->email }}</div>
-                            </div>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="text-sm">
-                                <div class="font-bold text-indigo-600">{{ number_format($withdrawal->amount, 2) }} THB</div>
-                                <div class="text-xs text-gray-500 dark:text-gray-400 dark:text-gray-400">สุทธิ: {{ number_format($withdrawal->net_amount, 2) }}</div>
-                            </div>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            <span class="text-sm text-gray-900 dark:text-white">
+                        <tr>
+                            <td data-label="รหัสคำขอ"><b class="tr-code">{{ $withdrawal->request_id }}</b></td>
+                            <td data-label="ผู้ขอถอน"><span>{{ $withdrawal->user->name }}<span class="sub">{{ $withdrawal->user->email }}</span></span></td>
+                            <td data-label="จำนวน" class="num">
+                                <span><b>฿{{ number_format($withdrawal->amount, 2) }}</b><span class="sub">สุทธิ: ฿{{ number_format($withdrawal->net_amount, 2) }}</span></span>
+                            </td>
+                            <td data-label="ช่องทาง">
                                 @if($withdrawal->paymentMethod)
                                     {{ $withdrawal->paymentMethod->type_label }}
                                 @else
                                     -
                                 @endif
-                            </span>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            <span class="px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full
-                                @if($withdrawal->status == 'pending') bg-yellow-100 text-yellow-800
-                                @elseif($withdrawal->status == 'approved') bg-green-100 text-green-800
-                                @elseif($withdrawal->status == 'completed') bg-blue-100 text-blue-800
-                                @elseif($withdrawal->status == 'rejected') bg-red-100 text-red-800
-                                @else bg-gray-100/50 dark:bg-gray-800/50 text-gray-900 dark:text-white
-                                @endif">
-                                {{ $withdrawal->status_label }}
-                            </span>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400 dark:text-gray-400">
-                            {{ $withdrawal->created_at->format('d/m/Y H:i') }}
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                            <a href="{{ route('admin.withdrawals.show', $withdrawal->id) }}" class="text-indigo-600 hover:text-indigo-900">
-                                ดูรายละเอียด →
-                            </a>
-                        </td>
-                    </tr>
+                            </td>
+                            <td data-label="สถานะ"><x-royal.status :value="$withdrawal->status" :label="$withdrawal->status_label" /></td>
+                            <td data-label="วันที่" class="whitespace-nowrap">{{ $withdrawal->created_at->format('d/m/Y H:i') }}</td>
+                            <td class="act">
+                                <a href="{{ route('admin.withdrawals.show', $withdrawal->id) }}" class="tr-btn tr-btn-sm"><i class="fas fa-eye" aria-hidden="true"></i> ดูรายละเอียด</a>
+                            </td>
+                        </tr>
                     @empty
-                    <tr>
-                        <td colspan="7" class="px-6 py-8 text-center">
-                            <div class="text-gray-400 dark:text-gray-500 dark:text-gray-400">
-                                <div class="text-4xl mb-2">📭</div>
-                                <p>ไม่มีคำขอถอนเงิน</p>
-                            </div>
-                        </td>
-                    </tr>
+                        <tr><td colspan="7" class="full"><x-royal.empty title="ไม่มีคำขอถอนเงิน" /></td></tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
+    </section>
 
-        @if($withdrawals->hasPages())
-        <div class="px-6 py-4 bg-gray-100/50 dark:bg-gray-800/50/50 dark:bg-gray-800/50 dark:bg-slate-700">
-            {{ $withdrawals->links() }}
-        </div>
-        @endif
-    </div>
+    {{ $withdrawals->links('components.royal.pagination') }}
 </div>
 @endsection

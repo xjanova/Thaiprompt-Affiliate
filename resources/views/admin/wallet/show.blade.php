@@ -1,259 +1,164 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'รายละเอียดกระเป๋าเงิน')
 
+@php
+    // ไอคอนตามประเภทธุรกรรม (แทนอีโมจิของโมเดล)
+    $typeIcons = [
+        'deposit' => 'fa-money-bill-wave', 'withdrawal' => 'fa-money-bill-transfer', 'transfer_in' => 'fa-arrow-down', 'transfer_out' => 'fa-arrow-up',
+        'commission' => 'fa-coins', 'refund' => 'fa-rotate-left', 'fee' => 'fa-credit-card', 'bonus' => 'fa-gift', 'cashback' => 'fa-percent',
+    ];
+@endphp
+
 @section('content')
-<div class="space-y-6">
-    <!-- Header -->
-    <div class="flex items-center justify-between">
-        <div>
-            <h2 class="text-3xl font-bold text-gray-900 dark:text-white">รายละเอียดกระเป๋าเงิน</h2>
-            <p class="text-gray-600 dark:text-gray-400 mt-1 font-mono">{{ $wallet->wallet_address }}</p>
+<x-royal.page-header title="รายละเอียดกระเป๋าเงิน" icon="fa-wallet" :back="route('admin.wallet.all')">
+    <span class="tr-code text-tr-muted">{{ $wallet->wallet_address }}</span>
+</x-royal.page-header>
+
+{{-- ผลการทำรายการเงิน (success/info/error และ validation) แสดงค้างไว้ที่ layout --}}
+<div class="space-y-4 md:space-y-5">
+
+    {{-- เจ้าของกระเป๋า + ยอดคงเหลือ + สถานะ --}}
+    <x-royal.card>
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div class="flex items-center gap-3 min-w-0">
+                <span class="flex-none w-12 h-12 rounded-full grid place-items-center text-lg font-bold bg-tr-sunken text-tr-gold-ink" aria-hidden="true">{{ mb_substr($wallet->user->name, 0, 1) }}</span>
+                <div class="min-w-0">
+                    <p class="m-0 text-lg font-semibold">{{ $wallet->user->name }}</p>
+                    <p class="m-0 text-tr-muted break-all">{{ $wallet->user->email }}</p>
+                    <a href="{{ route('admin.users.show', $wallet->user->id) }}" class="tr-link">ดูโปรไฟล์ผู้ใช้</a>
+                </div>
+            </div>
+            <div class="tr-total md:text-right md:min-w-[260px]">
+                <span class="tr-hint">ยอดคงเหลือ ({{ $wallet->currency }})</span>
+                <b>฿{{ number_format($wallet->balance, 2) }}</b>
+                <span class="inline-flex items-center gap-2">
+                    <span class="tr-hint">สถานะ:</span>
+                    @if($wallet->isActive())
+                        <x-royal.status tone="success" icon="fa-circle-check" label="ใช้งานได้" />
+                    @elseif($wallet->isLocked())
+                        <x-royal.status tone="danger" icon="fa-lock" label="ถูกล็อก" />
+                    @elseif($wallet->status == 'suspended')
+                        <x-royal.status tone="danger" icon="fa-pause" label="ระงับชั่วคราว" />
+                    @else
+                        <x-royal.status tone="neutral" icon="fa-circle-question" :label="$wallet->status" />
+                    @endif
+                </span>
+            </div>
         </div>
-        <a href="{{ route('admin.wallet.all') }}" class="px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-xl hover:bg-gray-200 dark:hover:bg-gray-600 transition">
-            ← กลับ
-        </a>
+    </x-royal.card>
+
+    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
+        <x-royal.kpi label="รายรับทั้งหมด" :value="'฿'.number_format($statistics['total_income'] ?? 0, 2)" icon="fa-arrow-trend-up" tone="success"
+                     :note="'30 วันล่าสุด: ฿'.number_format($statistics['last_30_days_income'] ?? 0, 2)" />
+        <x-royal.kpi label="รายจ่ายทั้งหมด" :value="'฿'.number_format($statistics['total_expense'] ?? 0, 2)" icon="fa-arrow-trend-down" tone="danger"
+                     :note="'30 วันล่าสุด: ฿'.number_format($statistics['last_30_days_expense'] ?? 0, 2)" />
+        <x-royal.kpi label="ธุรกรรมทั้งหมด" :value="number_format($statistics['transactions_count'] ?? 0)" unit="รายการ" icon="fa-list" tone="info" />
+        <x-royal.kpi label="PIN กระเป๋า" :value="$wallet->hasPIN() ? 'ตั้งแล้ว' : 'ยังไม่ตั้ง'" icon="fa-key" :tone="$wallet->hasPIN() ? 'success' : 'warning'" />
     </div>
 
-    {{-- ผลการทำรายการเงิน — แสดงค้างไว้ (toast หายใน 3 วิ แต่เรื่องเงินแอดมินต้องเห็นชัด) --}}
-    @if(session('success'))
-        <div class="rounded-xl border border-green-300 dark:border-green-700 bg-green-50 dark:bg-green-900/30 px-4 py-3 text-sm text-green-800 dark:text-green-200" role="status">✅ {{ session('success') }}</div>
-    @endif
-    @if(session('info'))
-        <div class="rounded-xl border border-blue-300 dark:border-blue-700 bg-blue-50 dark:bg-blue-900/30 px-4 py-3 text-sm text-blue-800 dark:text-blue-200" role="status">ℹ️ {{ session('info') }}</div>
-    @endif
-    @if(session('error'))
-        <div class="rounded-xl border border-red-300 dark:border-red-700 bg-red-50 dark:bg-red-900/30 px-4 py-3 text-sm text-red-800 dark:text-red-200" role="alert">⚠️ {{ session('error') }}</div>
-    @endif
-    @if($errors->any())
-        <div class="rounded-xl border border-red-300 dark:border-red-700 bg-red-50 dark:bg-red-900/30 px-4 py-3 text-sm text-red-800 dark:text-red-200" role="alert">
-            <p class="font-semibold mb-1">ยังไม่ได้ทำรายการ — กรุณาแก้ไข:</p>
-            <ul class="list-disc pl-5 space-y-0.5">
-                @foreach($errors->all() as $err)<li>{{ $err }}</li>@endforeach
-            </ul>
-        </div>
-    @endif
-
-    <!-- Wallet Overview -->
-    <div class="bg-gradient-to-br from-purple-600 via-indigo-600 to-blue-600 rounded-2xl shadow-2xl p-8 text-white">
-        <div class="flex items-center justify-between mb-6">
-            <div>
-                <h3 class="text-2xl font-bold mb-2">{{ $wallet->user->name }}</h3>
-                <p class="opacity-80 text-sm">{{ $wallet->user->email }}</p>
-            </div>
-            <div class="text-right">
-                <div class="inline-flex items-center px-4 py-2 bg-white/20 backdrop-blur-sm rounded-full">
-                    <span class="text-sm font-medium">สถานะ:</span>
-                    <span class="ml-2 text-sm font-bold">
-                        @if($wallet->isActive())
-                            ✅ ใช้งานได้
-                        @elseif($wallet->isLocked())
-                            🔒 ถูกล็อก
-                        @elseif($wallet->status == 'suspended')
-                            ⏸️ ระงับชั่วคราว
-                        @else
-                            ❓ {{ $wallet->status }}
-                        @endif
-                    </span>
-                </div>
-            </div>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <!-- Balance -->
-            <div class="bg-white/20 backdrop-blur-sm rounded-xl p-6">
-                <div class="flex items-center justify-between mb-2">
-                    <span class="text-indigo-100">ยอดคงเหลือ</span>
-                    <span class="text-2xl">💰</span>
-                </div>
-                <p class="text-4xl font-bold">{{ number_format($wallet->balance, 2) }}</p>
-                <p class="text-sm text-indigo-100 mt-1">{{ $wallet->currency }}</p>
-            </div>
-
-            <!-- Total Income -->
-            <div class="bg-white/20 backdrop-blur-sm rounded-xl p-6">
-                <div class="flex items-center justify-between mb-2">
-                    <span class="text-indigo-100">รายรับทั้งหมด</span>
-                    <span class="text-2xl">📈</span>
-                </div>
-                <p class="text-3xl font-bold">{{ number_format($statistics['total_income'], 2) }}</p>
-                <p class="text-sm text-indigo-100 mt-1">30 วันล่าสุด: {{ number_format($statistics['last_30_days_income'], 2) }}</p>
-            </div>
-
-            <!-- Total Expense -->
-            <div class="bg-white/20 backdrop-blur-sm rounded-xl p-6">
-                <div class="flex items-center justify-between mb-2">
-                    <span class="text-indigo-100">รายจ่ายทั้งหมด</span>
-                    <span class="text-2xl">📉</span>
-                </div>
-                <p class="text-3xl font-bold">{{ number_format($statistics['total_expense'], 2) }}</p>
-                <p class="text-sm text-indigo-100 mt-1">30 วันล่าสุด: {{ number_format($statistics['last_30_days_expense'], 2) }}</p>
-            </div>
-        </div>
-    </div>
-
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <!-- Main Content -->
-        <div class="lg:col-span-2 space-y-6">
-            <!-- Recent Transactions -->
+    <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 md:gap-5 items-start">
+        {{-- ประวัติ (ซ้าย) --}}
+        <div class="xl:col-span-2 space-y-4 md:space-y-5 min-w-0">
             {{-- x-data ว่างเพื่อให้ปุ่ม "ย้อน" ใช้ $dispatch ได้ → ส่งไปหน้าต่างยืนยันในคอมโพเนนต์จัดการเงิน --}}
-            <div x-data class="glass-fusion rounded-xl shadow-lg p-6 border border-white/20 dark:border-white/10">
-                <div class="flex items-center justify-between mb-6">
-                    <h3 class="text-xl font-bold text-gray-900 dark:text-white">ธุรกรรมล่าสุด</h3>
-                    <a href="{{ route('admin.wallet.all-transactions', ['wallet_id' => $wallet->id]) }}" class="text-indigo-600 dark:text-indigo-400 hover:underline text-sm">
-                        ดูทั้งหมด →
-                    </a>
-                </div>
-
-                <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                        <thead>
-                            <tr>
-                                <th class="px-4 py-3 bg-gray-50 dark:bg-gray-800 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">ประเภท</th>
-                                <th class="px-4 py-3 bg-gray-50 dark:bg-gray-800 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">จำนวน</th>
-                                <th class="px-4 py-3 bg-gray-50 dark:bg-gray-800 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">รายละเอียด</th>
-                                <th class="px-4 py-3 bg-gray-50 dark:bg-gray-800 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">วันที่</th>
-                                <th class="px-4 py-3 bg-gray-50 dark:bg-gray-800 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">จัดการ</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+            <x-royal.card title="ธุรกรรมล่าสุด" icon="fa-clock-rotate-left" flush x-data="">
+                <x-slot:actions><a class="tr-link" href="{{ route('admin.wallet.all-transactions', ['wallet_id' => $wallet->id]) }}">ดูทั้งหมด</a></x-slot:actions>
+                <div class="tr-table-wrap">
+                    <table class="tr-table">
+                        <thead><tr><th>ประเภท</th><th class="num">จำนวน</th><th>รายละเอียด</th><th>วันที่</th><th class="act">จัดการ</th></tr></thead>
+                        <tbody>
                             @forelse($recentTransactions as $transaction)
-                            <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition">
-                                <td class="px-4 py-3 whitespace-nowrap">
-                                    <div class="flex items-center">
-                                        <span class="text-xl mr-2">{{ $transaction->type_icon }}</span>
-                                        <span class="text-sm text-gray-900 dark:text-white">{{ $transaction->type_label }}</span>
-                                    </div>
-                                </td>
-                                <td class="px-4 py-3 whitespace-nowrap">
-                                    <span class="text-sm font-bold {{ in_array($transaction->type, ['deposit', 'transfer_in', 'commission', 'bonus', 'refund']) ? 'text-green-600' : 'text-red-600' }}">
-                                        {{ $transaction->formatted_amount }}
-                                    </span>
-                                </td>
-                                <td class="px-4 py-3">
-                                    <span class="text-sm text-gray-600 dark:text-gray-400">{{ Str::limit($transaction->description, 30) }}</span>
-                                </td>
-                                <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
-                                    {{ $transaction->created_at->format('d/m/Y H:i') }}
-                                </td>
-                                <td class="px-4 py-3 whitespace-nowrap text-right">
-                                    {{-- ย้อนได้เฉพาะรายการที่แอดมินเติม/หักเอง (คำนวณใน controller ด้วยกติกาเดียวกับ service) --}}
-                                    @if(in_array((int) $transaction->id, $rollbackableIds ?? [], true))
-                                        <button type="button"
-                                            @click="$dispatch('wallet-rollback', { id: {{ (int) $transaction->id }}, txid: @js($transaction->transaction_id), amount: {{ json_encode(round((float) $transaction->amount, 2)) }}, isCredit: {{ in_array($transaction->type, \App\Services\WalletService::CREDIT_TYPES, true) ? 'true' : 'false' }} })"
-                                            class="text-xs px-3 py-1.5 rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 hover:bg-amber-200 dark:hover:bg-amber-900/60 transition">
-                                            ↩ ย้อน
-                                        </button>
-                                    @elseif(in_array((int) $transaction->id, $rolledBackIds ?? [], true))
-                                        <span class="text-xs text-gray-400 dark:text-gray-500">ย้อนแล้ว</span>
-                                    @endif
-                                </td>
-                            </tr>
+                                <tr>
+                                    <td data-label="ประเภท" class="whitespace-nowrap">
+                                        <span><i class="fas {{ $typeIcons[$transaction->type] ?? 'fa-receipt' }} w-5 text-center text-tr-gold-ink" aria-hidden="true"></i> {{ $transaction->type_label }}</span>
+                                    </td>
+                                    <td data-label="จำนวน" class="num">
+                                        <b class="{{ in_array($transaction->type, ['deposit', 'transfer_in', 'commission', 'bonus', 'refund']) ? 'text-tr-success' : 'text-tr-danger' }}">{{ $transaction->formatted_amount }}</b>
+                                    </td>
+                                    <td data-label="รายละเอียด">{{ Str::limit($transaction->description, 30) }}</td>
+                                    <td data-label="วันที่" class="whitespace-nowrap">{{ $transaction->created_at->format('d/m/Y H:i') }}</td>
+                                    <td class="act">
+                                        {{-- ย้อนได้เฉพาะรายการที่แอดมินเติม/หักเอง (คำนวณใน controller ด้วยกติกาเดียวกับ service) --}}
+                                        @if(in_array((int) $transaction->id, $rollbackableIds ?? [], true))
+                                            <button type="button"
+                                                @click="$dispatch('wallet-rollback', { id: {{ (int) $transaction->id }}, txid: @js($transaction->transaction_id), amount: {{ json_encode(round((float) $transaction->amount, 2)) }}, isCredit: {{ in_array($transaction->type, \App\Services\WalletService::CREDIT_TYPES, true) ? 'true' : 'false' }} })"
+                                                class="tr-btn tr-btn-sm tr-btn-danger-outline">
+                                                <i class="fas fa-rotate-left" aria-hidden="true"></i> ย้อน
+                                            </button>
+                                        @elseif(in_array((int) $transaction->id, $rolledBackIds ?? [], true))
+                                            <span class="tr-hint">ย้อนแล้ว</span>
+                                        @endif
+                                    </td>
+                                </tr>
                             @empty
-                            <tr>
-                                <td colspan="5" class="px-4 py-8 text-center text-gray-500 dark:text-gray-400">ไม่มีธุรกรรม</td>
-                            </tr>
+                                <tr><td colspan="5" class="full"><x-royal.empty icon="fa-receipt" title="ไม่มีธุรกรรม" /></td></tr>
                             @endforelse
                         </tbody>
                     </table>
                 </div>
-            </div>
+            </x-royal.card>
 
-            <!-- ประวัติการปรับยอดโดยแอดมิน (audit trail) -->
-            <div class="glass-fusion rounded-xl shadow-lg p-6 border border-white/20 dark:border-white/10">
-                <div class="flex items-center justify-between mb-4 gap-3">
-                    <h3 class="text-xl font-bold text-gray-900 dark:text-white">ประวัติการปรับยอดโดยแอดมิน</h3>
-                    <a href="{{ route('admin.wallet.adjustments', ['wallet_id' => $wallet->id]) }}" class="text-indigo-600 dark:text-indigo-400 hover:underline text-sm shrink-0">ดูทั้งหมด →</a>
-                </div>
-                <div class="space-y-2">
-                    @forelse($adminAdjustments as $adj)
-                        <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3 p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                            <span class="text-sm font-bold {{ $adj->is_credit ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400' }} sm:w-28 shrink-0">
-                                {{ $adj->is_credit ? '+' : '−' }}฿{{ number_format((float) $adj->amount, 2) }}
-                            </span>
-                            <div class="flex-1 min-w-0">
-                                <p class="text-sm text-gray-900 dark:text-white truncate">
-                                    <span class="font-semibold">{{ $adj->action_label }}</span> · {{ $adj->reason }}
-                                </p>
-                                <p class="text-xs text-gray-500 dark:text-gray-400">
-                                    {{ $adj->admin_name ?? 'ไม่ทราบ' }} · {{ $adj->created_at->format('d/m/Y H:i:s') }}
-                                    · ฿{{ number_format((float) $adj->balance_before, 2) }} → ฿{{ number_format((float) $adj->balance_after, 2) }}
-                                </p>
-                            </div>
-                        </div>
-                    @empty
-                        <p class="text-center text-gray-500 dark:text-gray-400 py-4">ยังไม่มีการปรับยอดโดยแอดมิน</p>
-                    @endforelse
-                </div>
-            </div>
-
-            <!-- Activity Logs -->
-            <div class="glass-fusion rounded-xl shadow-lg p-6 border border-white/20 dark:border-white/10">
-                <div class="flex items-center justify-between mb-6">
-                    <h3 class="text-xl font-bold text-gray-900 dark:text-white">Activity Logs</h3>
-                    <a href="{{ route('admin.wallet.all-logs', ['wallet_id' => $wallet->id]) }}" class="text-indigo-600 dark:text-indigo-400 hover:underline text-sm">
-                        ดูทั้งหมด →
-                    </a>
-                </div>
-
-                <div class="space-y-3">
-                    @forelse($recentLogs as $log)
-                    <div class="flex items-start p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                        <span class="flex-shrink-0 mr-3">
-                            @if($log->severity == 'critical') 🚨
-                            @elseif($log->severity == 'warning') ⚠️
-                            @else ℹ️
-                            @endif
-                        </span>
-                        <div class="flex-1">
-                            <p class="text-sm text-gray-900 dark:text-white">{{ $log->description }}</p>
-                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">{{ $log->created_at->format('d/m/Y H:i:s') }}</p>
+            {{-- ประวัติการปรับยอดโดยแอดมิน (audit trail) --}}
+            <x-royal.card title="ประวัติการปรับยอดโดยแอดมิน" icon="fa-user-shield">
+                <x-slot:actions><a class="tr-link" href="{{ route('admin.wallet.adjustments', ['wallet_id' => $wallet->id]) }}">ดูทั้งหมด</a></x-slot:actions>
+                @forelse($adminAdjustments as $adj)
+                    <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3 py-3 {{ $loop->first ? '' : 'border-t border-tr-border' }}">
+                        <b class="tr-num sm:w-32 shrink-0 {{ $adj->is_credit ? 'text-tr-success' : 'text-tr-danger' }}">
+                            {{ $adj->is_credit ? '+' : '−' }}฿{{ number_format((float) $adj->amount, 2) }}
+                        </b>
+                        <div class="flex-1 min-w-0">
+                            <p class="m-0 break-words"><b>{{ $adj->action_label }}</b> · {{ $adj->reason }}</p>
+                            <p class="m-0 tr-hint">
+                                {{ $adj->admin_name ?? 'ไม่ทราบ' }} · {{ $adj->created_at->format('d/m/Y H:i:s') }}
+                                · <span class="tr-num">฿{{ number_format((float) $adj->balance_before, 2) }} → ฿{{ number_format((float) $adj->balance_after, 2) }}</span>
+                            </p>
                         </div>
                     </div>
-                    @empty
-                    <p class="text-center text-gray-500 dark:text-gray-400 py-4">ไม่มี logs</p>
-                    @endforelse
-                </div>
-            </div>
+                @empty
+                    <x-royal.empty icon="fa-user-shield" title="ยังไม่มีการปรับยอดโดยแอดมิน" />
+                @endforelse
+            </x-royal.card>
 
-            <!-- Wallet Info -->
-            <div class="glass-fusion rounded-xl shadow-lg p-6 border border-white/20 dark:border-white/10">
-                <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">ข้อมูลกระเป๋าเงิน</h3>
-                <div class="space-y-3">
-                    <div class="flex justify-between py-2 border-b border-gray-200 dark:border-gray-700">
-                        <span class="text-gray-600 dark:text-gray-400">Wallet Address</span>
-                        <span class="font-mono font-semibold text-gray-900 dark:text-white">{{ $wallet->wallet_address }}</span>
+            <x-royal.card title="บันทึกกิจกรรม" icon="fa-clipboard-list">
+                <x-slot:actions><a class="tr-link" href="{{ route('admin.wallet.all-logs', ['wallet_id' => $wallet->id]) }}">ดูทั้งหมด</a></x-slot:actions>
+                @forelse($recentLogs as $log)
+                    <div class="flex items-start gap-3 py-3 {{ $loop->first ? '' : 'border-t border-tr-border' }}">
+                        @if($log->severity == 'critical')
+                            <i class="fas fa-circle-exclamation mt-1 text-tr-danger" role="img" aria-label="วิกฤต"></i>
+                        @elseif($log->severity == 'warning')
+                            <i class="fas fa-triangle-exclamation mt-1 text-tr-gold-ink" role="img" aria-label="คำเตือน"></i>
+                        @else
+                            <i class="fas fa-circle-info mt-1 text-tr-muted" role="img" aria-label="ข้อมูล"></i>
+                        @endif
+                        <div class="flex-1 min-w-0">
+                            <p class="m-0 break-words">{{ $log->description }}</p>
+                            <p class="m-0 tr-hint">{{ $log->created_at->format('d/m/Y H:i:s') }}</p>
+                        </div>
                     </div>
-                    <div class="flex justify-between py-2 border-b border-gray-200 dark:border-gray-700">
-                        <span class="text-gray-600 dark:text-gray-400">สกุลเงิน</span>
-                        <span class="font-semibold text-gray-900 dark:text-white">{{ $wallet->currency }}</span>
+                @empty
+                    <x-royal.empty icon="fa-clipboard-list" title="ไม่มีบันทึกกิจกรรม" />
+                @endforelse
+            </x-royal.card>
+
+            <x-royal.card title="ข้อมูลกระเป๋าเงิน" icon="fa-circle-info">
+                <dl class="tr-dl">
+                    <div><dt>Wallet Address</dt><dd class="tr-code">{{ $wallet->wallet_address }}</dd></div>
+                    <div><dt>สกุลเงิน</dt><dd>{{ $wallet->currency }}</dd></div>
+                    <div>
+                        <dt>มี PIN</dt>
+                        <dd class="{{ $wallet->hasPIN() ? 'text-tr-success' : 'text-tr-danger' }}">{{ $wallet->hasPIN() ? 'ตั้งแล้ว' : 'ยังไม่ตั้ง' }}</dd>
                     </div>
-                    <div class="flex justify-between py-2 border-b border-gray-200 dark:border-gray-700">
-                        <span class="text-gray-600 dark:text-gray-400">มี PIN</span>
-                        <span class="font-semibold {{ $wallet->hasPIN() ? 'text-green-600' : 'text-red-600' }}">
-                            {{ $wallet->hasPIN() ? '✅ ตั้งแล้ว' : '❌ ยังไม่ตั้ง' }}
-                        </span>
-                    </div>
-                    <div class="flex justify-between py-2 border-b border-gray-200 dark:border-gray-700">
-                        <span class="text-gray-600 dark:text-gray-400">สร้างเมื่อ</span>
-                        <span class="font-semibold text-gray-900 dark:text-white">{{ $wallet->created_at->format('d/m/Y H:i') }}</span>
-                    </div>
-                    <div class="flex justify-between py-2 border-b border-gray-200 dark:border-gray-700">
-                        <span class="text-gray-600 dark:text-gray-400">อัปเดตล่าสุด</span>
-                        <span class="font-semibold text-gray-900 dark:text-white">{{ $wallet->updated_at->format('d/m/Y H:i') }}</span>
-                    </div>
+                    <div><dt>สร้างเมื่อ</dt><dd>{{ $wallet->created_at->format('d/m/Y H:i') }}</dd></div>
+                    <div><dt>อัปเดตล่าสุด</dt><dd>{{ $wallet->updated_at->format('d/m/Y H:i') }}</dd></div>
                     @if($wallet->two_factor_enabled)
-                    <div class="flex justify-between py-2">
-                        <span class="text-gray-600 dark:text-gray-400">Two-Factor Authentication</span>
-                        <span class="font-semibold text-green-600">✅ เปิดใช้งาน</span>
-                    </div>
+                        <div><dt>Two-Factor Authentication</dt><dd class="text-tr-success">เปิดใช้งาน</dd></div>
                     @endif
-                </div>
-            </div>
+                </dl>
+            </x-royal.card>
         </div>
 
-        <!-- Sidebar Actions -->
-        <div class="space-y-6">
+        {{-- แผงดำเนินการ (ขวา) --}}
+        <div class="space-y-4 md:space-y-5 min-w-0">
             <script>
                 // 🛡️ คอมโพเนนต์จัดการเงินโดยแอดมิน — ประกาศก่อน element (สคริปต์ inline รันก่อน Alpine เริ่ม)
                 window.walletAdminActions = window.walletAdminActions || function (opts) {
@@ -370,14 +275,13 @@
                     };
                 };
             </script>
-            <!-- Admin Actions -->
             {{--
                 🛡️ (2026-11-04) จัดการเงินโดยแอดมิน — ทุกฟอร์มต้องผ่าน "หน้าต่างยืนยัน" ที่แสดงยอดก่อน → หลัง
                 - ทิศทาง (เติม/หัก) ส่งแยกจากจำนวนเงิน (ฟอร์มเดิมเลือก "หัก" แล้วพิมพ์จำนวนทีหลัง = เติมเงินแทน)
                 - idempotency_key ต่อฟอร์ม: กดซ้ำ/ย้อนกลับแล้วส่งเดิม ระบบไม่ทำซ้ำ
                 - expected_balance: ยอดเปลี่ยนระหว่างยืนยัน → ระบบปฏิเสธให้ยืนยันใหม่
             --}}
-            <div x-data="walletAdminActions({
+            <section x-data="walletAdminActions({
                     balance: {{ json_encode(round((float) $wallet->balance, 2)) }},
                     maxAmount: {{ (int) \App\Services\WalletService::ADMIN_MAX_AMOUNT }},
                     walletId: {{ (int) $wallet->id }},
@@ -387,24 +291,29 @@
                     refundables: @js($refundableDebits->map(fn ($d) => ['id' => (int) $d->id, 'txid' => $d->transaction_id, 'remaining' => round((float) $d->refundable_remaining, 2)])->values()),
                 })"
                 @wallet-rollback.window="openRollback($event.detail)"
-                class="glass-fusion rounded-xl shadow-lg p-6 border border-white/20 dark:border-white/10">
-                <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-1">การจัดการเงิน (Admin)</h3>
-                <p class="text-xs text-gray-500 dark:text-gray-400 mb-4">ทุกรายการถูกบันทึกชื่อแอดมิน เวลา ยอดก่อน/หลัง และเหตุผล</p>
+                class="tr-card">
+                <div class="tr-card-h">
+                    <i class="fas fa-sack-dollar" aria-hidden="true"></i>
+                    <h2>การจัดการเงิน (Admin)</h2>
+                </div>
+                <div class="tr-card-body">
+                    <p class="tr-help mt-0 mb-3">ทุกรายการถูกบันทึกชื่อแอดมิน เวลา ยอดก่อน/หลัง และเหตุผล</p>
 
-                @if(! $wallet->isActive())
-                    <div class="mb-4 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/30 px-4 py-3 text-sm text-amber-800 dark:text-amber-200">
-                        ⚠️ กระเป๋านี้ไม่ได้อยู่ในสถานะใช้งาน ({{ $wallet->status }}) — แอดมินยังปรับยอดได้ แต่เจ้าของใช้เงินไม่ได้จนกว่าจะปลดล็อก
+                    @if(! $wallet->isActive())
+                        <x-royal.alert tone="warning" class="mb-3">
+                            กระเป๋านี้ไม่ได้อยู่ในสถานะใช้งาน ({{ $wallet->status }}) — แอดมินยังปรับยอดได้ แต่เจ้าของใช้เงินไม่ได้จนกว่าจะปลดล็อก
+                        </x-royal.alert>
+                    @endif
+
+                    <div class="tr-tabs" role="tablist" aria-label="ประเภทการทำรายการ">
+                        <button type="button" role="tab" class="tr-tab" @click="toggle('adjust')" :aria-selected="panel === 'adjust'"><i class="fas fa-money-bill-wave" aria-hidden="true"></i> เติม/หัก</button>
+                        <button type="button" role="tab" class="tr-tab" @click="toggle('refund')" :aria-selected="panel === 'refund'"><i class="fas fa-rotate-left" aria-hidden="true"></i> คืนเงิน</button>
+                        <button type="button" role="tab" class="tr-tab" @click="toggle('transfer')" :aria-selected="panel === 'transfer'"><i class="fas fa-right-left" aria-hidden="true"></i> โอนเงิน</button>
                     </div>
-                @endif
+                    <p class="tr-help mb-0" x-show="!panel">เลือกรายการที่ต้องการทำจากแท็บด้านบน</p>
 
-                <div class="space-y-3">
-                    <!-- เติม / หัก -->
-                    <button type="button" @click="toggle('adjust')" :aria-expanded="panel === 'adjust'"
-                        class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-4 rounded-xl transition flex items-center justify-center min-h-[44px]">
-                        💵 เติมเงิน / หักเงิน
-                    </button>
-
-                    <div x-show="panel === 'adjust'" x-cloak x-transition class="bg-gray-50 dark:bg-gray-800 rounded-xl p-4">
+                    {{-- เติม / หัก --}}
+                    <div x-show="panel === 'adjust'" x-cloak x-transition class="pt-4" role="tabpanel">
                         <form x-ref="adjustForm" action="{{ route('admin.wallet.adjust-balance', $wallet->id) }}" method="POST" class="space-y-4" @submit.prevent="review('adjust')" novalidate>
                             @csrf
                             <input type="hidden" name="_panel" value="adjust">
@@ -414,40 +323,32 @@
                             <input type="hidden" name="direction" :value="adjust.direction">
 
                             <div>
-                                <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">ประเภท</span>
-                                <div class="grid grid-cols-2 gap-2" role="radiogroup">
+                                <span class="tr-label">ประเภท</span>
+                                <div class="grid grid-cols-2 gap-2" role="radiogroup" aria-label="ประเภท">
                                     <button type="button" role="radio" :aria-checked="adjust.direction === 'credit'" @click="adjust.direction = 'credit'"
-                                        :class="adjust.direction === 'credit' ? 'bg-green-600 text-white border-green-600' : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 border-gray-300 dark:border-gray-600'"
-                                        class="py-2 rounded-xl border font-semibold transition min-h-[44px]">➕ เติมเงิน</button>
+                                        class="tr-btn" :class="adjust.direction === 'credit' && 'tr-btn-success'"><i class="fas fa-plus" aria-hidden="true"></i> เติมเงิน</button>
                                     <button type="button" role="radio" :aria-checked="adjust.direction === 'debit'" @click="adjust.direction = 'debit'"
-                                        :class="adjust.direction === 'debit' ? 'bg-red-600 text-white border-red-600' : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 border-gray-300 dark:border-gray-600'"
-                                        class="py-2 rounded-xl border font-semibold transition min-h-[44px]">➖ หักเงิน</button>
+                                        class="tr-btn" :class="adjust.direction === 'debit' && 'tr-btn-danger'"><i class="fas fa-minus" aria-hidden="true"></i> หักเงิน</button>
                                 </div>
                             </div>
                             <div>
-                                <label for="adjust_amount" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">จำนวนเงิน (บาท)</label>
-                                <input id="adjust_amount" type="text" inputmode="decimal" name="amount" x-model.trim="adjust.amount" autocomplete="off"
-                                    class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-white" placeholder="0.00">
+                                <label for="adjust_amount" class="tr-label">จำนวนเงิน (บาท)</label>
+                                <div class="tr-affix">
+                                    <span>฿</span>
+                                    <input id="adjust_amount" type="text" inputmode="decimal" name="amount" x-model.trim="adjust.amount" autocomplete="off" class="tr-input tr-num" placeholder="0.00">
+                                </div>
                             </div>
                             <div>
-                                <label for="adjust_reason" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">เหตุผล / หมายเหตุ <span class="text-red-500">*</span></label>
-                                <textarea id="adjust_reason" name="reason" rows="2" maxlength="500" x-model="adjust.reason"
-                                    class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-white" placeholder="เช่น ชดเชยออเดอร์ #1234 ที่ระบบตัดเงินซ้ำ"></textarea>
+                                <label for="adjust_reason" class="tr-label">เหตุผล / หมายเหตุ <span class="req">*</span></label>
+                                <textarea id="adjust_reason" name="reason" rows="2" maxlength="500" x-model="adjust.reason" class="tr-textarea" placeholder="เช่น ชดเชยออเดอร์ #1234 ที่ระบบตัดเงินซ้ำ"></textarea>
                             </div>
-                            <p x-show="errors.adjust" x-text="errors.adjust" class="text-sm text-red-600 dark:text-red-400" role="alert"></p>
-                            <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-4 rounded-xl transition min-h-[44px]">
-                                ตรวจสอบก่อนยืนยัน →
-                            </button>
+                            <p x-show="errors.adjust" x-text="errors.adjust" class="tr-error" role="alert"></p>
+                            <button type="submit" class="tr-btn tr-btn-primary tr-btn-block">ตรวจสอบก่อนยืนยัน <i class="fas fa-arrow-right" aria-hidden="true"></i></button>
                         </form>
                     </div>
 
-                    <!-- คืนเงิน -->
-                    <button type="button" @click="toggle('refund')" :aria-expanded="panel === 'refund'"
-                        class="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-3 px-4 rounded-xl transition flex items-center justify-center min-h-[44px]">
-                        🔄 คืนเงิน (Refund)
-                    </button>
-
-                    <div x-show="panel === 'refund'" x-cloak x-transition class="bg-gray-50 dark:bg-gray-800 rounded-xl p-4">
+                    {{-- คืนเงิน --}}
+                    <div x-show="panel === 'refund'" x-cloak x-transition class="pt-4" role="tabpanel">
                         <form x-ref="refundForm" action="{{ route('admin.wallet.refund', $wallet->id) }}" method="POST" class="space-y-4" @submit.prevent="review('refund')" novalidate>
                             @csrf
                             <input type="hidden" name="_panel" value="refund">
@@ -456,12 +357,11 @@
                             <input type="hidden" name="confirmed" value="1">
                             {{-- คืนเงินต้องอ้างรายการหักของกระเป๋านี้ คืนรวมไม่เกินยอดที่หัก (เซิร์ฟเวอร์ตรวจซ้ำหลัง lock) --}}
                             <div>
-                                <label for="refund_tx" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">คืนเงินให้รายการหักเงิน <span class="text-red-500">*</span></label>
+                                <label for="refund_tx" class="tr-label">คืนเงินให้รายการหักเงิน <span class="req">*</span></label>
                                 @if($refundableDebits->isEmpty())
-                                    <p class="text-sm text-gray-500 dark:text-gray-400">ไม่มีรายการหักค่าบริการ/หักโดยแอดมินที่ยังคืนได้ — รายการถอนเงิน ชำระออเดอร์ และโอน มีขั้นตอนคืนเงินของตัวเอง</p>
+                                    <p class="tr-help">ไม่มีรายการหักค่าบริการ/หักโดยแอดมินที่ยังคืนได้ — รายการถอนเงิน ชำระออเดอร์ และโอน มีขั้นตอนคืนเงินของตัวเอง</p>
                                 @else
-                                    <select id="refund_tx" name="transaction_id" x-model="refund.txId"
-                                        class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
+                                    <select id="refund_tx" name="transaction_id" x-model="refund.txId" class="tr-select">
                                         <option value="">— เลือกรายการ —</option>
                                         @foreach($refundableDebits as $debit)
                                             <option value="{{ $debit->id }}">{{ $debit->created_at->format('d/m/Y H:i') }} · {{ Str::limit($debit->description, 40) }} · คืนได้ ฿{{ number_format((float) $debit->refundable_remaining, 2) }}</option>
@@ -470,29 +370,23 @@
                                 @endif
                             </div>
                             <div>
-                                <label for="refund_amount" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">จำนวนเงินคืน (บาท)</label>
-                                <input id="refund_amount" type="text" inputmode="decimal" name="amount" x-model.trim="refund.amount" autocomplete="off"
-                                    class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-white" placeholder="0.00">
+                                <label for="refund_amount" class="tr-label">จำนวนเงินคืน (บาท)</label>
+                                <div class="tr-affix">
+                                    <span>฿</span>
+                                    <input id="refund_amount" type="text" inputmode="decimal" name="amount" x-model.trim="refund.amount" autocomplete="off" class="tr-input tr-num" placeholder="0.00">
+                                </div>
                             </div>
                             <div>
-                                <label for="refund_reason" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">เหตุผล <span class="text-red-500">*</span></label>
-                                <textarea id="refund_reason" name="reason" rows="2" maxlength="500" x-model="refund.reason"
-                                    class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-white" placeholder="ระบุเหตุผลในการคืนเงิน..."></textarea>
+                                <label for="refund_reason" class="tr-label">เหตุผล <span class="req">*</span></label>
+                                <textarea id="refund_reason" name="reason" rows="2" maxlength="500" x-model="refund.reason" class="tr-textarea" placeholder="ระบุเหตุผลในการคืนเงิน..."></textarea>
                             </div>
-                            <p x-show="errors.refund" x-text="errors.refund" class="text-sm text-red-600 dark:text-red-400" role="alert"></p>
-                            <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded-xl transition min-h-[44px]">
-                                ตรวจสอบก่อนยืนยัน →
-                            </button>
+                            <p x-show="errors.refund" x-text="errors.refund" class="tr-error" role="alert"></p>
+                            <button type="submit" class="tr-btn tr-btn-primary tr-btn-block">ตรวจสอบก่อนยืนยัน <i class="fas fa-arrow-right" aria-hidden="true"></i></button>
                         </form>
                     </div>
 
-                    <!-- โอนโดยแอดมิน -->
-                    <button type="button" @click="toggle('transfer')" :aria-expanded="panel === 'transfer'"
-                        class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-4 rounded-xl transition flex items-center justify-center min-h-[44px]">
-                        ↔️ โอนเงิน (Admin)
-                    </button>
-
-                    <div x-show="panel === 'transfer'" x-cloak x-transition class="bg-gray-50 dark:bg-gray-800 rounded-xl p-4">
+                    {{-- โอนโดยแอดมิน --}}
+                    <div x-show="panel === 'transfer'" x-cloak x-transition class="pt-4" role="tabpanel">
                         <form x-ref="transferForm" action="{{ route('admin.wallet.admin-transfer') }}" method="POST" class="space-y-4" @submit.prevent="review('transfer')" novalidate>
                             @csrf
                             <input type="hidden" name="_panel" value="transfer">
@@ -502,27 +396,26 @@
                             <input type="hidden" name="from_wallet_id" value="{{ $wallet->id }}">
                             <input type="hidden" name="to_wallet_id" :value="transfer.to ? transfer.to.id : ''">
                             <div>
-                                <label for="transfer_q" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">โอนไปยังกระเป๋า</label>
+                                <label for="transfer_q" class="tr-label">โอนไปยังกระเป๋า</label>
                                 <template x-if="transfer.to">
-                                    <div class="flex items-center justify-between gap-2 px-4 py-2 rounded-xl border border-blue-300 dark:border-blue-700 bg-blue-50 dark:bg-blue-900/30">
+                                    <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-tr-border bg-tr-sunken">
                                         <div class="min-w-0">
-                                            <p class="text-sm font-semibold text-gray-900 dark:text-white truncate" x-text="transfer.to.user_name"></p>
-                                            <p class="text-xs font-mono text-gray-500 dark:text-gray-400 truncate" x-text="transfer.to.wallet_address"></p>
+                                            <p class="m-0 font-semibold truncate" x-text="transfer.to.user_name"></p>
+                                            <p class="m-0 tr-code text-tr-muted truncate" x-text="transfer.to.wallet_address"></p>
                                         </div>
-                                        <button type="button" @click="transfer.to = null" class="text-sm text-blue-700 dark:text-blue-300 hover:underline shrink-0">เปลี่ยน</button>
+                                        <button type="button" @click="transfer.to = null" class="tr-btn tr-btn-sm shrink-0">เปลี่ยน</button>
                                     </div>
                                 </template>
                                 <div x-show="!transfer.to" class="relative">
-                                    <input id="transfer_q" type="search" x-model="transfer.q" @input.debounce.350ms="searchWallets()" autocomplete="off"
-                                        class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-white" placeholder="พิมพ์ชื่อ อีเมล หรือ Wallet Address">
-                                    <p x-show="transfer.loading" class="text-xs text-gray-500 dark:text-gray-400 mt-1">กำลังค้นหา...</p>
-                                    <p x-show="transfer.searched && !transfer.loading && transfer.results.length === 0" class="text-xs text-gray-500 dark:text-gray-400 mt-1">ไม่พบกระเป๋าที่ตรงกับคำค้น</p>
-                                    <ul x-show="transfer.results.length" class="mt-1 max-h-56 overflow-y-auto rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 divide-y divide-gray-100 dark:divide-gray-700">
+                                    <input id="transfer_q" type="search" x-model="transfer.q" @input.debounce.350ms="searchWallets()" autocomplete="off" class="tr-input" placeholder="พิมพ์ชื่อ อีเมล หรือ Wallet Address">
+                                    <p x-show="transfer.loading" class="tr-help">กำลังค้นหา...</p>
+                                    <p x-show="transfer.searched && !transfer.loading && transfer.results.length === 0" class="tr-help">ไม่พบกระเป๋าที่ตรงกับคำค้น</p>
+                                    <ul x-show="transfer.results.length" class="mt-1 max-h-56 overflow-y-auto rounded-xl border border-tr-border bg-tr-surface" style="list-style:none; padding:0;">
                                         <template x-for="w in transfer.results" :key="w.id">
-                                            <li>
-                                                <button type="button" @click="transfer.to = w; transfer.results = []" class="w-full text-left px-4 py-2 hover:bg-gray-50 dark:hover:bg-gray-700">
-                                                    <span class="block text-sm font-semibold text-gray-900 dark:text-white" x-text="w.user_name"></span>
-                                                    <span class="block text-xs text-gray-500 dark:text-gray-400 font-mono" x-text="w.wallet_address + ' · ฿' + w.balance + (w.status !== 'active' ? ' · ' + w.status : '')"></span>
+                                            <li class="border-b border-tr-border">
+                                                <button type="button" @click="transfer.to = w; transfer.results = []" class="tr-btn tr-btn-ghost tr-btn-block" style="display:block; text-align:left; white-space:normal;">
+                                                    <span class="block text-tr-ink" x-text="w.user_name"></span>
+                                                    <span class="block tr-code text-tr-muted" x-text="w.wallet_address + ' · ฿' + w.balance + (w.status !== 'active' ? ' · ' + w.status : '')"></span>
                                                 </button>
                                             </li>
                                         </template>
@@ -530,24 +423,23 @@
                                 </div>
                             </div>
                             <div>
-                                <label for="transfer_amount" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">จำนวนเงิน (บาท)</label>
-                                <input id="transfer_amount" type="text" inputmode="decimal" name="amount" x-model.trim="transfer.amount" autocomplete="off"
-                                    class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-white" placeholder="0.00">
-                                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">ยอดคงเหลือ: ฿<span x-text="fmt(balance)"></span></p>
+                                <label for="transfer_amount" class="tr-label">จำนวนเงิน (บาท)</label>
+                                <div class="tr-affix">
+                                    <span>฿</span>
+                                    <input id="transfer_amount" type="text" inputmode="decimal" name="amount" x-model.trim="transfer.amount" autocomplete="off" class="tr-input tr-num" placeholder="0.00">
+                                </div>
+                                <p class="tr-help">ยอดคงเหลือ: ฿<span x-text="fmt(balance)"></span></p>
                             </div>
                             <div>
-                                <label for="transfer_reason" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">เหตุผล <span class="text-red-500">*</span></label>
-                                <textarea id="transfer_reason" name="reason" rows="2" maxlength="500" x-model="transfer.reason"
-                                    class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-white" placeholder="ระบุเหตุผลในการโอน..."></textarea>
+                                <label for="transfer_reason" class="tr-label">เหตุผล <span class="req">*</span></label>
+                                <textarea id="transfer_reason" name="reason" rows="2" maxlength="500" x-model="transfer.reason" class="tr-textarea" placeholder="ระบุเหตุผลในการโอน..."></textarea>
                             </div>
-                            <p x-show="errors.transfer" x-text="errors.transfer" class="text-sm text-red-600 dark:text-red-400" role="alert"></p>
-                            <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-xl transition min-h-[44px]">
-                                ตรวจสอบก่อนยืนยัน →
-                            </button>
+                            <p x-show="errors.transfer" x-text="errors.transfer" class="tr-error" role="alert"></p>
+                            <button type="submit" class="tr-btn tr-btn-primary tr-btn-block">ตรวจสอบก่อนยืนยัน <i class="fas fa-arrow-right" aria-hidden="true"></i></button>
                         </form>
                     </div>
 
-                    <!-- ฟอร์มย้อนรายการ (เปิดจากปุ่มในตารางธุรกรรม) -->
+                    {{-- ฟอร์มย้อนรายการ (เปิดจากปุ่มในตารางธุรกรรม) --}}
                     <form x-ref="rollbackForm" action="{{ route('admin.wallet.rollback-transaction', $wallet->id) }}" method="POST" class="hidden">
                         @csrf
                         <input type="hidden" name="_panel" value="rollback">
@@ -557,194 +449,133 @@
                         <input type="hidden" name="transaction_id" :value="rollback.tx ? rollback.tx.id : ''">
                         <input type="hidden" name="reason" :value="rollback.reason">
                     </form>
+                </div>
 
-                    <!-- หน้าต่างยืนยัน (teleport ไป body — กัน position:fixed ติดอยู่ใน card ที่มี backdrop-filter) -->
-                    <template x-teleport="body">
+                {{-- หน้าต่างยืนยัน (teleport ไป body — กัน position:fixed ติดอยู่ใน card) --}}
+                <template x-teleport="body">
                     <div x-show="confirm.open" x-cloak x-transition.opacity
-                        class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+                        class="tr-modal"
                         role="dialog" aria-modal="true" aria-labelledby="wallet-confirm-title"
                         @keydown.escape.window="if (!submitting) confirm.open = false">
-                        <div @click.outside="if (!submitting) confirm.open = false"
-                            class="w-full max-w-md rounded-2xl bg-white dark:bg-gray-900 shadow-2xl border border-gray-200 dark:border-gray-700 p-6 space-y-4">
-                            <h4 id="wallet-confirm-title" class="text-lg font-bold text-gray-900 dark:text-white" x-text="confirm.title"></h4>
+                        <div @click.outside="if (!submitting) confirm.open = false" class="tr-modal-box">
+                            <div class="tr-modal-h" :class="confirm.isCredit ? '' : 'is-danger'">
+                                <i class="fas fa-circle-question" aria-hidden="true"></i>
+                                <h2 id="wallet-confirm-title" x-text="confirm.title"></h2>
+                            </div>
 
-                            <dl class="rounded-xl bg-gray-50 dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700 text-sm">
-                                <div class="flex justify-between gap-3 px-4 py-2">
-                                    <dt class="text-gray-500 dark:text-gray-400">เจ้าของกระเป๋า</dt>
-                                    <dd class="font-semibold text-gray-900 dark:text-white text-right">{{ $wallet->user->name }}</dd>
-                                </div>
-                                <template x-if="confirm.target">
-                                    <div class="flex justify-between gap-3 px-4 py-2">
-                                        <dt class="text-gray-500 dark:text-gray-400">ผู้รับ</dt>
-                                        <dd class="font-semibold text-gray-900 dark:text-white text-right" x-text="confirm.target"></dd>
+                            <div class="tr-modal-b space-y-4">
+                                <dl class="tr-dl">
+                                    <div>
+                                        <dt>เจ้าของกระเป๋า</dt>
+                                        <dd>{{ $wallet->user->name }}</dd>
+                                    </div>
+                                    <template x-if="confirm.target">
+                                        <div>
+                                            <dt>ผู้รับ</dt>
+                                            <dd x-text="confirm.target"></dd>
+                                        </div>
+                                    </template>
+                                    <div>
+                                        <dt>จำนวน</dt>
+                                        <dd class="tr-num text-lg" :class="confirm.isCredit ? 'text-tr-success' : 'text-tr-danger'"
+                                            x-text="(confirm.isCredit ? '+' : '−') + '฿' + fmt(confirm.amount)"></dd>
+                                    </div>
+                                    <div>
+                                        <dt>ยอดก่อน → ยอดหลัง</dt>
+                                        <dd class="tr-num">฿<span x-text="fmt(balance)"></span> → ฿<span x-text="fmt(confirm.after)"></span></dd>
+                                    </div>
+                                </dl>
+
+                                <template x-if="confirm.form === 'rollback'">
+                                    <div>
+                                        <label for="rollback_reason" class="tr-label">เหตุผลที่ย้อนรายการ <span class="req">*</span></label>
+                                        <textarea id="rollback_reason" rows="2" maxlength="500" x-model="rollback.reason" class="tr-textarea" placeholder="เช่น ระบบเติมเงินผิดออเดอร์"></textarea>
                                     </div>
                                 </template>
-                                <div class="flex justify-between gap-3 px-4 py-2">
-                                    <dt class="text-gray-500 dark:text-gray-400">จำนวน</dt>
-                                    <dd class="font-bold text-right" :class="confirm.isCredit ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'"
-                                        x-text="(confirm.isCredit ? '+' : '−') + '฿' + fmt(confirm.amount)"></dd>
-                                </div>
-                                <div class="flex justify-between gap-3 px-4 py-2">
-                                    <dt class="text-gray-500 dark:text-gray-400">ยอดก่อน → ยอดหลัง</dt>
-                                    <dd class="font-semibold text-gray-900 dark:text-white text-right">
-                                        ฿<span x-text="fmt(balance)"></span> → ฿<span x-text="fmt(confirm.after)"></span>
-                                    </dd>
-                                </div>
-                            </dl>
+                                <template x-if="confirm.form !== 'rollback'">
+                                    <p class="m-0 break-words"><b>เหตุผล:</b> <span x-text="confirm.reason"></span></p>
+                                </template>
 
-                            <template x-if="confirm.form === 'rollback'">
-                                <div>
-                                    <label for="rollback_reason" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">เหตุผลที่ย้อนรายการ <span class="text-red-500">*</span></label>
-                                    <textarea id="rollback_reason" rows="2" maxlength="500" x-model="rollback.reason"
-                                        class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-white" placeholder="เช่น ระบบเติมเงินผิดออเดอร์"></textarea>
-                                </div>
-                            </template>
-                            <template x-if="confirm.form !== 'rollback'">
-                                <p class="text-sm text-gray-600 dark:text-gray-300"><span class="font-medium">เหตุผล:</span> <span x-text="confirm.reason"></span></p>
-                            </template>
+                                <label class="tr-option">
+                                    <input type="checkbox" x-model="confirm.checked" class="tr-check">
+                                    <span>ฉันตรวจสอบจำนวนเงินและกระเป๋าแล้ว รายการนี้มีผลทันทีและถูกบันทึกในชื่อของฉัน</span>
+                                </label>
+                                <p x-show="errors.confirm" x-text="errors.confirm" class="tr-error" role="alert"></p>
+                            </div>
 
-                            <label class="flex items-start gap-3 text-sm text-gray-700 dark:text-gray-300 cursor-pointer">
-                                <input type="checkbox" x-model="confirm.checked" class="mt-1 h-5 w-5 rounded border-gray-300 dark:border-gray-600">
-                                <span>ฉันตรวจสอบจำนวนเงินและกระเป๋าแล้ว รายการนี้มีผลทันทีและถูกบันทึกในชื่อของฉัน</span>
-                            </label>
-                            <p x-show="errors.confirm" x-text="errors.confirm" class="text-sm text-red-600 dark:text-red-400" role="alert"></p>
-
-                            <div class="grid grid-cols-2 gap-3">
-                                <button type="button" @click="confirm.open = false" :disabled="submitting"
-                                    class="py-3 rounded-xl bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 font-semibold hover:bg-gray-200 dark:hover:bg-gray-600 transition disabled:opacity-50 min-h-[44px]">ยกเลิก</button>
+                            <div class="tr-modal-f">
+                                <button type="button" @click="confirm.open = false" :disabled="submitting" class="tr-btn">ยกเลิก</button>
                                 <button type="button" @click="submitConfirmed()" :disabled="submitting || !confirm.checked"
-                                    class="py-3 rounded-xl text-white font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed min-h-[44px]"
-                                    :class="confirm.isCredit ? 'bg-green-600 hover:bg-green-700' : 'bg-red-600 hover:bg-red-700'">
+                                    class="tr-btn" :class="confirm.isCredit ? 'tr-btn-success' : 'tr-btn-danger'">
                                     <span x-show="!submitting">ยืนยันทำรายการ</span>
                                     <span x-show="submitting">กำลังบันทึก...</span>
                                 </button>
                             </div>
                         </div>
                     </div>
-                    </template>
+                </template>
+            </section>
 
-                    <hr class="border-gray-200 dark:border-gray-700 my-4">
-
-                    <!-- Lock/Unlock Wallet -->
+            {{-- ล็อก / ระงับ / รีเซ็ต PIN --}}
+            <x-royal.card title="ความปลอดภัยกระเป๋า" icon="fa-shield-halved" x-data="{ showSuspend: false }">
+                <div class="space-y-3">
                     @if($wallet->isActive())
-                    <form action="{{ route('admin.wallet.lock-user', $wallet->id) }}" method="POST">
-                        @csrf
-                        <button type="submit" onclick="return confirm('คุณแน่ใจหรือไม่ว่าต้องการล็อกกระเป๋าเงินนี้?')" class="w-full bg-red-600 hover:bg-red-700 text-white font-semibold py-3 px-4 rounded-xl transition">
-                            🔒 ล็อกกระเป๋าเงิน
-                        </button>
-                    </form>
-                    @elseif($wallet->isLocked())
-                    <form action="{{ route('admin.wallet.unlock-user', $wallet->id) }}" method="POST">
-                        @csrf
-                        <button type="submit" onclick="return confirm('คุณแน่ใจหรือไม่ว่าต้องการปลดล็อกกระเป๋าเงินนี้?')" class="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-3 px-4 rounded-xl transition">
-                            🔓 ปลดล็อกกระเป๋าเงิน
-                        </button>
-                    </form>
-                    @endif
-
-                    <!-- Suspend/Unsuspend -->
-                    @if($wallet->status != 'suspended' && $wallet->isActive())
-                    <button @click="showSuspend = !showSuspend; showAdjust = false; showRefund = false; showTransfer = false; showRollback = false;" class="w-full bg-yellow-500 hover:bg-yellow-600 text-white font-semibold py-3 px-4 rounded-xl transition flex items-center justify-center">
-                        ⏸️ ระงับกระเป๋าชั่วคราว
-                    </button>
-
-                    <div x-show="showSuspend" x-transition class="bg-gray-50 dark:bg-gray-800 rounded-xl p-4">
-                        <form action="{{ route('admin.wallet.suspend-user', $wallet->id) }}" method="POST" class="space-y-4">
+                        <form action="{{ route('admin.wallet.lock-user', $wallet->id) }}" method="POST"
+                              data-confirm="คุณแน่ใจหรือไม่ว่าต้องการล็อกกระเป๋าเงินนี้?" data-confirm-tone="danger">
                             @csrf
-                            <div>
-                                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">เหตุผลในการระงับ <span class="text-red-500">*</span></label>
-                                <textarea name="reason" rows="2" required class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-white" placeholder="ระบุเหตุผลในการระงับ..."></textarea>
-                            </div>
-                            <button type="submit" onclick="return confirm('คุณแน่ใจหรือไม่ว่าต้องการระงับกระเป๋าเงินนี้?')" class="w-full bg-yellow-500 hover:bg-yellow-600 text-white font-semibold py-2 px-4 rounded-xl transition">
-                                ⏸️ ยืนยันการระงับ
-                            </button>
+                            <button type="submit" class="tr-btn tr-btn-danger-outline tr-btn-block"><i class="fas fa-lock" aria-hidden="true"></i> ล็อกกระเป๋าเงิน</button>
                         </form>
-                    </div>
+                    @elseif($wallet->isLocked())
+                        <form action="{{ route('admin.wallet.unlock-user', $wallet->id) }}" method="POST"
+                              data-confirm="คุณแน่ใจหรือไม่ว่าต้องการปลดล็อกกระเป๋าเงินนี้?">
+                            @csrf
+                            <button type="submit" class="tr-btn tr-btn-success tr-btn-block"><i class="fas fa-lock-open" aria-hidden="true"></i> ปลดล็อกกระเป๋าเงิน</button>
+                        </form>
+                    @endif
+
+                    @if($wallet->status != 'suspended' && $wallet->isActive())
+                        <button type="button" @click="showSuspend = !showSuspend" :aria-expanded="showSuspend" class="tr-btn tr-btn-danger-outline tr-btn-block">
+                            <i class="fas fa-pause" aria-hidden="true"></i> ระงับกระเป๋าชั่วคราว
+                        </button>
+
+                        <div x-show="showSuspend" x-cloak x-transition>
+                            <form action="{{ route('admin.wallet.suspend-user', $wallet->id) }}" method="POST" class="space-y-3"
+                                  data-confirm="คุณแน่ใจหรือไม่ว่าต้องการระงับกระเป๋าเงินนี้?" data-confirm-tone="danger">
+                                @csrf
+                                <div>
+                                    <label for="suspend_reason" class="tr-label">เหตุผลในการระงับ <span class="req">*</span></label>
+                                    <textarea id="suspend_reason" name="reason" rows="2" required class="tr-textarea" placeholder="ระบุเหตุผลในการระงับ..."></textarea>
+                                </div>
+                                <button type="submit" class="tr-btn tr-btn-danger tr-btn-block"><i class="fas fa-pause" aria-hidden="true"></i> ยืนยันการระงับ</button>
+                            </form>
+                        </div>
                     @elseif($wallet->status == 'suspended')
-                    <form action="{{ route('admin.wallet.unsuspend-user', $wallet->id) }}" method="POST">
-                        @csrf
-                        <button type="submit" onclick="return confirm('คุณแน่ใจหรือไม่ว่าต้องการยกเลิกการระงับกระเป๋าเงินนี้?')" class="w-full bg-green-500 hover:bg-green-600 text-white font-semibold py-3 px-4 rounded-xl transition">
-                            ▶️ ยกเลิกการระงับ
-                        </button>
-                    </form>
+                        <form action="{{ route('admin.wallet.unsuspend-user', $wallet->id) }}" method="POST"
+                              data-confirm="คุณแน่ใจหรือไม่ว่าต้องการยกเลิกการระงับกระเป๋าเงินนี้?">
+                            @csrf
+                            <button type="submit" class="tr-btn tr-btn-success tr-btn-block"><i class="fas fa-play" aria-hidden="true"></i> ยกเลิกการระงับ</button>
+                        </form>
                     @endif
 
-                    <!-- Reset PIN (Super Admin Only) -->
+                    {{-- รีเซ็ต PIN (Super Admin เท่านั้น) --}}
                     @if(auth()->user()->isSuperAdmin() && $wallet->hasPIN())
-                    <hr class="border-gray-200 dark:border-gray-700 my-4">
-                    <form action="{{ route('admin.wallet.reset-pin', $wallet->id) }}" method="POST">
-                        @csrf
-                        <button type="submit" onclick="return confirm('คุณแน่ใจหรือไม่ว่าต้องการรีเซ็ต PIN? ผู้ใช้จะต้องตั้ง PIN ใหม่')" class="w-full bg-orange-500 hover:bg-orange-600 text-white font-semibold py-3 px-4 rounded-xl transition">
-                            🔑 รีเซ็ต PIN
-                        </button>
-                    </form>
+                        <hr class="tr-divider">
+                        <form action="{{ route('admin.wallet.reset-pin', $wallet->id) }}" method="POST"
+                              data-confirm="คุณแน่ใจหรือไม่ว่าต้องการรีเซ็ต PIN? ผู้ใช้จะต้องตั้ง PIN ใหม่" data-confirm-tone="danger">
+                            @csrf
+                            <button type="submit" class="tr-btn tr-btn-danger-outline tr-btn-block"><i class="fas fa-key" aria-hidden="true"></i> รีเซ็ต PIN</button>
+                        </form>
                     @endif
                 </div>
-            </div>
+            </x-royal.card>
 
-            <!-- User Info -->
-            <div class="glass-fusion rounded-xl shadow-lg p-6 border border-white/20 dark:border-white/10">
-                <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">ข้อมูลเจ้าของกระเป๋า</h3>
-                <div class="space-y-3">
-                    <div class="flex items-center space-x-3">
-                        <div class="flex-shrink-0 h-12 w-12 bg-indigo-100 dark:bg-indigo-900 rounded-full flex items-center justify-center">
-                            <span class="text-indigo-600 dark:text-indigo-300 font-bold text-lg">{{ substr($wallet->user->name, 0, 1) }}</span>
-                        </div>
-                        <div>
-                            <p class="font-semibold text-gray-900 dark:text-white">{{ $wallet->user->name }}</p>
-                            <p class="text-sm text-gray-600 dark:text-gray-400">{{ $wallet->user->email }}</p>
-                        </div>
-                    </div>
-                    <div class="border-t border-gray-200 dark:border-gray-700 pt-3">
-                        <a href="{{ route('admin.users.show', $wallet->user->id) }}" class="text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 text-sm font-semibold">
-                            ดูโปรไฟล์ผู้ใช้ →
-                        </a>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Statistics -->
-            <div class="glass-fusion rounded-xl shadow-lg p-6 border border-white/20 dark:border-white/10">
-                <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">สถิติ</h3>
-                <div class="space-y-3">
-                    <div class="flex justify-between items-center py-2">
-                        <span class="text-gray-600 dark:text-gray-400 text-sm">ธุรกรรมทั้งหมด</span>
-                        <span class="font-bold text-gray-900 dark:text-white">{{ number_format($statistics['transactions_count'] ?? 0) }}</span>
-                    </div>
-                    <div class="flex justify-between items-center py-2 border-t border-gray-200 dark:border-gray-700">
-                        <span class="text-gray-600 dark:text-gray-400 text-sm">รายรับ 30 วัน</span>
-                        <span class="font-bold text-green-600">{{ number_format($statistics['last_30_days_income'] ?? 0, 2) }}</span>
-                    </div>
-                    <div class="flex justify-between items-center py-2 border-t border-gray-200 dark:border-gray-700">
-                        <span class="text-gray-600 dark:text-gray-400 text-sm">รายจ่าย 30 วัน</span>
-                        <span class="font-bold text-red-600">{{ number_format($statistics['last_30_days_expense'] ?? 0, 2) }}</span>
-                    </div>
-                    <div class="flex justify-between items-center py-2 border-t border-gray-200 dark:border-gray-700">
-                        <span class="text-gray-600 dark:text-gray-400 text-sm">รายรับทั้งหมด</span>
-                        <span class="font-bold text-green-600">{{ number_format($statistics['total_income'] ?? 0, 2) }}</span>
-                    </div>
-                    <div class="flex justify-between items-center py-2 border-t border-gray-200 dark:border-gray-700">
-                        <span class="text-gray-600 dark:text-gray-400 text-sm">รายจ่ายทั้งหมด</span>
-                        <span class="font-bold text-red-600">{{ number_format($statistics['total_expense'] ?? 0, 2) }}</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Quick Links -->
-            <div class="glass-fusion rounded-xl shadow-lg p-6 border border-white/20 dark:border-white/10">
-                <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">ลิงก์ด่วน</h3>
+            <x-royal.card title="ลิงก์ด่วน" icon="fa-bolt">
                 <div class="space-y-2">
-                    <a href="{{ route('admin.wallet.all-transactions', ['wallet_id' => $wallet->id]) }}" class="block px-4 py-2 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-lg text-gray-700 dark:text-gray-300 transition">
-                        📊 ดูธุรกรรมทั้งหมด
-                    </a>
-                    <a href="{{ route('admin.wallet.all-logs', ['wallet_id' => $wallet->id]) }}" class="block px-4 py-2 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-lg text-gray-700 dark:text-gray-300 transition">
-                        📋 ดู Activity Logs
-                    </a>
-                    <a href="{{ route('admin.wallet.all') }}" class="block px-4 py-2 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-lg text-gray-700 dark:text-gray-300 transition">
-                        💼 กระเป๋าทั้งหมด
-                    </a>
+                    <a href="{{ route('admin.wallet.all-transactions', ['wallet_id' => $wallet->id]) }}" class="tr-btn tr-btn-block"><i class="fas fa-list" aria-hidden="true"></i> ดูธุรกรรมทั้งหมด</a>
+                    <a href="{{ route('admin.wallet.all-logs', ['wallet_id' => $wallet->id]) }}" class="tr-btn tr-btn-block"><i class="fas fa-clipboard-list" aria-hidden="true"></i> ดู Activity Logs</a>
+                    <a href="{{ route('admin.wallet.all') }}" class="tr-btn tr-btn-block"><i class="fas fa-wallet" aria-hidden="true"></i> กระเป๋าทั้งหมด</a>
                 </div>
-            </div>
+            </x-royal.card>
         </div>
     </div>
 </div>

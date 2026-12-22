@@ -35,7 +35,7 @@
                     <tr>
                         <th><input type="checkbox" class="tr-check" aria-label="เลือกทั้งหมดในหน้านี้" :checked="all" @change="toggleAll($event.target.checked)"></th>
                         <th>คำขอ</th><th>ผู้ขอ</th><th>บัญชีรับเงิน</th>
-                        <th class="num">ยอดถอน</th><th class="num">ค่าธรรมเนียม</th><th class="num">ภาษี</th><th class="num">ยอดสุทธิ</th>
+                        <th class="num">ยอดถอน</th><th class="num">ค่าธรรมเนียม / ภาษี</th><th class="num">ยอดสุทธิ</th>
                         <th class="act">ดำเนินการ</th>
                     </tr>
                 </thead>
@@ -50,7 +50,7 @@
                                 </label>
                             </td>
                             <td data-label="วันที่ขอ">
-                                <span class="md:block md:max-w-[130px]"><b class="hidden md:block tr-code">{{ $withdrawal->request_id }}</b>
+                                <span class="md:block md:max-w-[116px]"><b class="hidden md:block tr-code">{{ $withdrawal->request_id }}</b>
                                 <span class="md:text-tr-muted md:text-xs whitespace-nowrap">{{ $withdrawal->created_at->format('d/m/Y H:i') }}</span></span>
                             </td>
                             <td data-label="ผู้ขอ">
@@ -59,7 +59,7 @@
                             </td>
                             <td data-label="บัญชีรับเงิน">
                                 @if($pm)
-                                    <span class="md:block md:min-w-[170px]">{{ $pm->type_label }}@if($pm->bank_name) · {{ $pm->bank_name }}@endif
+                                    <span class="md:block md:min-w-[150px]">{{ $pm->type_label }}@if($pm->bank_name) · {{ $pm->bank_name }}@endif
                                         @if($pm->account_number)<span class="block tr-num">{{ $pm->masked_account_number }}</span>@endif
                                         @if($pm->account_name)<span class="sub">{{ $pm->account_name }}</span>@endif
                                         @if($pm->is_verified)<x-royal.status value="verified" />@else<x-royal.status tone="danger" icon="fa-circle-xmark" label="ยังไม่ยืนยัน" />@endif
@@ -69,8 +69,7 @@
                                 @endif
                             </td>
                             <td data-label="ยอดถอน" class="num">฿{{ number_format($withdrawal->amount, 2) }}</td>
-                            <td data-label="ค่าธรรมเนียม" class="num">฿{{ number_format($withdrawal->fee, 2) }}</td>
-                            <td data-label="ภาษี" class="num">฿{{ number_format($withdrawal->tax, 2) }}</td>
+                            <td data-label="ค่าธรรมเนียม / ภาษี" class="num"><span>฿{{ number_format($withdrawal->fee, 2) }}<span class="sub">ภาษี ฿{{ number_format($withdrawal->tax, 2) }}</span></span></td>
                             <td data-label="ยอดสุทธิ" class="num"><b class="text-lg md:text-sm">฿{{ number_format($withdrawal->net_amount, 2) }}</b></td>
                             <td class="act">
                                 <form action="{{ route('admin.withdrawals.approve', $withdrawal->id) }}" method="POST" class="inline-block"

@@ -1,241 +1,238 @@
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', 'รับชำระด้วยเหรียญ TPIX')
 
 @section('content')
 {{-- ════════════════════════════════════════════════════════════
-     หน้า: รับชำระด้วยเหรียญ TPIX (ธีม V4)
+     หน้า: รับชำระด้วยเหรียญ TPIX
      ข้อมูลจาก Admin\TpixPayAdminController@index:
        $settings, $paymentsEnabled, $spot|null, $twap|null, $lastSnapshot, $payments (paginate), $stats, $status, $search, $statuses
      ════════════════════════════════════════════════════════════ --}}
 @php
     $tpxFmt = fn ($v, $d = 4) => \App\Services\TpixPay\TpixAmount::display((string) $v, $d);
+    // สถานะ: [โทนสี, ไอคอน, ข้อความ]
     $tpxBadge = [
-        'pending' => ['#b7791f', 'รอโอน'],
-        'confirming' => ['#2b6cb0', 'รอยืนยันบนเชน'],
-        'paid' => ['#2f855a', 'ชำระแล้ว'],
-        'credited_wallet' => ['#2c7a7b', 'เติมเข้ากระเป๋า'],
-        'late' => ['#c05621', 'โอนหลังหมดเวลา'],
-        'expired' => ['#718096', 'หมดเวลา'],
-        'cancelled' => ['#718096', 'ยกเลิก'],
-        'failed' => ['#c53030', 'ไม่ผ่าน'],
+        'pending' => ['warning', 'fa-clock', 'รอโอน'],
+        'confirming' => ['info', 'fa-spinner', 'รอยืนยันบนเชน'],
+        'paid' => ['success', 'fa-circle-check', 'ชำระแล้ว'],
+        'credited_wallet' => ['success', 'fa-wallet', 'เติมเข้ากระเป๋า'],
+        'late' => ['warning', 'fa-triangle-exclamation', 'โอนหลังหมดเวลา'],
+        'expired' => ['neutral', 'fa-hourglass-end', 'หมดเวลา'],
+        'cancelled' => ['neutral', 'fa-ban', 'ยกเลิก'],
+        'failed' => ['danger', 'fa-circle-xmark', 'ไม่ผ่าน'],
     ];
 @endphp
-<div style="max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:18px;">
 
-    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
-        <div style="flex:1;min-width:240px;">
-            <div class="tp-muted" style="font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px;">หลังบ้าน · การเงิน · TPIX Chain {{ config('tpix_pay.chain_id') }}</div>
-            <h1 class="tp-num" style="font-size:1.6rem;font-weight:800;color:var(--ink);margin:0;">🪙 รับชำระด้วยเหรียญ TPIX</h1>
-        </div>
-        <a href="{{ route('admin.tpix-pay.reports') }}" class="tp-btn">📊 รายงาน TPIX</a>
-        <span class="tp-pill" style="background:{{ $paymentsEnabled ? '#2f855a' : '#718096' }};color:#fff;">{{ $paymentsEnabled ? 'เปิดรับชำระอยู่' : 'ปิดรับชำระ' }}</span>
-    </div>
+<x-royal.page-header title="รับชำระด้วยเหรียญ TPIX" icon="fa-coins" :sub="'หลังบ้าน · การเงิน · TPIX Chain '.config('tpix_pay.chain_id')">
+    <x-royal.status :tone="$paymentsEnabled ? 'success' : 'neutral'" :icon="$paymentsEnabled ? 'fa-circle-check' : 'fa-circle-minus'" :label="$paymentsEnabled ? 'เปิดรับชำระอยู่' : 'ปิดรับชำระ'" />
+    <a href="{{ route('admin.tpix-pay.reports') }}" class="tr-btn"><i class="fas fa-chart-column" aria-hidden="true"></i> รายงาน TPIX</a>
+</x-royal.page-header>
 
-    @if(session('success'))
-        <div class="tp-card" style="border-left:4px solid #2f855a;">{{ session('success') }}</div>
-    @endif
-    @if(session('error'))
-        <div class="tp-card" style="border-left:4px solid #c53030;">{{ session('error') }}</div>
-    @endif
+<div class="space-y-4 md:space-y-5">
 
     {{-- ── ราคาจริงตอนนี้ ── --}}
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;">
-        <div class="tp-card">
-            <div class="tp-muted" style="font-size:.8rem;">ราคา TPIX ตอนนี้ (พูล DEX)</div>
+    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
+        <x-royal.kpi label="ราคา TPIX ตอนนี้ (พูล DEX)" icon="fa-tag" :tone="$spot ? 'gold' : 'danger'"
+                     :value="$spot ? \App\Services\TpixPay\TpixPriceService::formatRate($spot['price_thb']) : 'ดึงราคาไม่ได้'">
             @if($spot)
-                <div class="tp-num" style="font-size:1.5rem;font-weight:800;color:var(--ink);">{{ \App\Services\TpixPay\TpixPriceService::formatRate($spot['price_thb']) }}</div>
-                <div class="tp-muted" style="font-size:.78rem;">${{ $tpxFmt($spot['price_usd'], 6) }} × ฿{{ $tpxFmt($spot['usd_thb'], 4) }}/USD · {{ date('H:i:s', $spot['at']) }}</div>
+                <span class="tr-kpi-note block tr-num">${{ $tpxFmt($spot['price_usd'], 6) }} × ฿{{ $tpxFmt($spot['usd_thb'], 4) }}/USD · {{ date('H:i:s', $spot['at']) }}</span>
             @else
-                <div style="font-weight:800;color:#c53030;">ดึงราคาไม่ได้</div>
-                <div class="tp-muted" style="font-size:.78rem;">RPC ล่ม / พูลบางเกิน / ไม่มีอัตราแลกเปลี่ยน — ระบบซ่อนราคาและไม่ออกยอดใหม่</div>
+                <span class="tr-kpi-note block">RPC ล่ม / พูลบางเกิน / ไม่มีอัตราแลกเปลี่ยน — ระบบซ่อนราคาและไม่ออกยอดใหม่</span>
             @endif
-        </div>
-        <div class="tp-card">
-            <div class="tp-muted" style="font-size:.8rem;">ค่าเฉลี่ย {{ config('tpix_pay.twap_minutes') }} นาที (ใช้คิดเงินถ้าต่ำกว่า)</div>
-            <div class="tp-num" style="font-size:1.5rem;font-weight:800;color:var(--ink);">{{ $twap ? \App\Services\TpixPay\TpixPriceService::formatRate($twap) : '—' }}</div>
-            <div class="tp-muted" style="font-size:.78rem;">กันการปั่นพูลบางให้ได้ยอดเหรียญน้อย</div>
-        </div>
-        <div class="tp-card">
-            <div class="tp-muted" style="font-size:.8rem;">สภาพคล่องในพูล</div>
-            @if($spot)
-                <div class="tp-num" style="font-size:1.2rem;font-weight:800;color:var(--ink);">{{ $tpxFmt($spot['reserve_tpix'], 2) }} TPIX</div>
-                <div class="tp-num tp-muted" style="font-size:.85rem;">{{ $tpxFmt($spot['reserve_usdt'], 2) }} USDT</div>
-            @else
-                <div>—</div>
-            @endif
-        </div>
-        <div class="tp-card">
-            <div class="tp-muted" style="font-size:.8rem;">รับแล้ว 30 วัน</div>
-            <div class="tp-num" style="font-size:1.2rem;font-weight:800;color:var(--ink);">฿{{ number_format($stats['paid_thb'], 2) }}</div>
-            <div class="tp-muted tp-num" style="font-size:.8rem;">{{ $stats['paid_count'] }} รายการ · {{ $tpxFmt($stats['paid_tpix'] ?: '0', 2) }} TPIX · เปิดอยู่ {{ $stats['open_count'] }}</div>
-        </div>
+        </x-royal.kpi>
+        <x-royal.kpi :label="'ค่าเฉลี่ย '.config('tpix_pay.twap_minutes').' นาที (ใช้คิดเงินถ้าต่ำกว่า)'" icon="fa-chart-line"
+                     :value="$twap ? \App\Services\TpixPay\TpixPriceService::formatRate($twap) : '—'"
+                     note="กันการปั่นพูลบางให้ได้ยอดเหรียญน้อย" />
+        <x-royal.kpi label="สภาพคล่องในพูล" icon="fa-water"
+                     :value="$spot ? $tpxFmt($spot['reserve_tpix'], 2).' TPIX' : '—'"
+                     :note="$spot ? $tpxFmt($spot['reserve_usdt'], 2).' USDT' : null" />
+        <x-royal.kpi label="รับแล้ว 30 วัน" icon="fa-sack-dollar" tone="success"
+                     :value="'฿'.number_format($stats['paid_thb'], 2)"
+                     :note="$stats['paid_count'].' รายการ · '.$tpxFmt($stats['paid_tpix'] ?: '0', 2).' TPIX · เปิดอยู่ '.$stats['open_count']" />
     </div>
 
     @if($stats['review_count'] > 0)
-        <div class="tp-card" style="border-left:4px solid #c05621;">
+        <x-royal.alert tone="warning" role="alert">
             <strong>มี {{ $stats['review_count'] }} รายการรอแอดมินอนุมัติ</strong> — เหรียญเข้ามาแล้วแต่ติดเพดานต่อวัน (โอนช้า/โอนซ้ำ) ตรวจแล้วกด "อนุมัติเติมเข้ากระเป๋า" ในตารางด้านล่าง
-        </div>
+        </x-royal.alert>
     @endif
 
     @if($spot && (float) $spot['reserve_usdt'] < 1000)
-        <div class="tp-card" style="border-left:4px solid #c05621;font-size:.88rem;line-height:1.6;">
-            <strong>⚠️ ความเสี่ยงสภาพคล่อง:</strong> พูล TPIX DEX มีเงินฝั่ง USDT เพียง {{ $tpxFmt($spot['reserve_usdt'], 2) }} USDT —
+        <x-royal.alert tone="warning">
+            <strong>ความเสี่ยงสภาพคล่อง:</strong> พูล TPIX DEX มีเงินฝั่ง USDT เพียง {{ $tpxFmt($spot['reserve_usdt'], 2) }} USDT —
             เหรียญที่รับชำระมาอาจขายคืนเป็นเงินบาทตามราคานี้ได้ไม่หมด จึงตั้งเพดานต่อรายการ/ต่อวันไว้ ปรับได้ด้านล่าง
-        </div>
+        </x-royal.alert>
     @endif
 
     {{-- ── ตั้งค่า ── --}}
-    <form method="POST" action="{{ route('admin.tpix-pay.update') }}" class="tp-card" style="display:flex;flex-direction:column;gap:16px;">
-        @csrf
-        <h2 style="margin:0;font-size:1.05rem;font-weight:800;color:var(--ink);">ตั้งค่า</h2>
+    <x-royal.card title="ตั้งค่า" icon="fa-gear">
+        <form method="POST" action="{{ route('admin.tpix-pay.update') }}" class="space-y-4">
+            @csrf
 
-        <label style="display:flex;align-items:center;gap:10px;font-weight:700;color:var(--ink);">
-            <input type="checkbox" name="enabled" value="1" @checked(old('enabled', $settings['enabled']))>
-            เปิดรับชำระด้วยเหรียญ TPIX (ร้านค้า · แอป · เติมเงินเข้ากระเป๋า)
-        </label>
-        <label style="display:flex;align-items:center;gap:10px;font-weight:700;color:var(--ink);">
-            <input type="checkbox" name="show_prices" value="1" @checked(old('show_prices', $settings['show_prices']))>
-            แสดงราคาเป็น TPIX บนหน้าสินค้าทุกหน้า (เว็บ + แอป)
-        </label>
+            <div class="grid md:grid-cols-2 gap-3">
+                <label class="tr-option items-center">
+                    <input type="checkbox" class="tr-switch" name="enabled" value="1" @checked(old('enabled', $settings['enabled']))>
+                    <span>เปิดรับชำระด้วยเหรียญ TPIX (ร้านค้า · แอป · เติมเงินเข้ากระเป๋า)</span>
+                </label>
+                <label class="tr-option items-center">
+                    <input type="checkbox" class="tr-switch" name="show_prices" value="1" @checked(old('show_prices', $settings['show_prices']))>
+                    <span>แสดงราคาเป็น TPIX บนหน้าสินค้าทุกหน้า (เว็บ + แอป)</span>
+                </label>
+            </div>
 
-        <div>
-            <label for="tpx-addr" style="display:block;font-weight:700;font-size:.85rem;margin-bottom:6px;color:var(--ink);">กระเป๋ารับเงิน TPIX (บนเชน TPIX {{ config('tpix_pay.chain_id') }})</label>
-            <input id="tpx-addr" name="receive_address" type="text" class="tp-input tp-num" style="width:100%;" maxlength="42"
-                   placeholder="0x…" value="{{ old('receive_address', $settings['receive_address']) }}">
-            <div class="tp-muted" style="font-size:.78rem;margin-top:4px;">ใช้กระเป๋าที่คุณถือคีย์เอง (เช่น MetaMask / กระเป๋าคลัง) — ระบบไม่เก็บคีย์ส่วนตัว และไม่โอนออกจากกระเป๋านี้</div>
-            @error('receive_address')<div style="color:#c53030;font-size:.8rem;margin-top:4px;">{{ $message }}</div>@enderror
-        </div>
+            <div>
+                <label for="tpx-addr" class="tr-label">กระเป๋ารับเงิน TPIX (บนเชน TPIX {{ config('tpix_pay.chain_id') }})</label>
+                <input id="tpx-addr" name="receive_address" type="text" class="tr-input tr-num" maxlength="42"
+                       placeholder="0x…" value="{{ old('receive_address', $settings['receive_address']) }}" @error('receive_address') aria-invalid="true" @enderror>
+                <p class="tr-help">ใช้กระเป๋าที่คุณถือคีย์เอง (เช่น MetaMask / กระเป๋าคลัง) — ระบบไม่เก็บคีย์ส่วนตัว และไม่โอนออกจากกระเป๋านี้</p>
+                @error('receive_address')<p class="tr-error">{{ $message }}</p>@enderror
+            </div>
 
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;">
-            <div>
-                <label for="tpx-conf" style="display:block;font-weight:700;font-size:.85rem;margin-bottom:6px;color:var(--ink);">จำนวน confirmation</label>
-                <input id="tpx-conf" name="confirmations" type="number" min="1" max="64" class="tp-input tp-num" style="width:100%;" value="{{ old('confirmations', $settings['confirmations']) }}">
-                <div class="tp-muted" style="font-size:.78rem;margin-top:4px;">บล็อกละ ~2 วินาที · 3 = ~6 วินาที</div>
-            </div>
-            <div>
-                <label for="tpx-max1" style="display:block;font-weight:700;font-size:.85rem;margin-bottom:6px;color:var(--ink);">เพดานต่อรายการ (บาท)</label>
-                <input id="tpx-max1" name="max_per_payment_thb" type="number" min="0" step="0.01" class="tp-input tp-num" style="width:100%;" value="{{ old('max_per_payment_thb', $settings['max_per_payment_thb']) }}">
-                <div class="tp-muted" style="font-size:.78rem;margin-top:4px;">0 = ไม่จำกัด</div>
-            </div>
-            <div>
-                <label for="tpx-max2" style="display:block;font-weight:700;font-size:.85rem;margin-bottom:6px;color:var(--ink);">เพดานต่อผู้ใช้ต่อ 24 ชม. (บาท)</label>
-                <input id="tpx-max2" name="max_per_user_day_thb" type="number" min="0" step="0.01" class="tp-input tp-num" style="width:100%;" value="{{ old('max_per_user_day_thb', $settings['max_per_user_day_thb']) }}">
-                <div class="tp-muted" style="font-size:.78rem;margin-top:4px;">0 = ไม่จำกัด</div>
-            </div>
-            <div>
-                <label for="tpx-pool" style="display:block;font-weight:700;font-size:.85rem;margin-bottom:6px;color:var(--ink);">เพดานตามสภาพคล่อง (เท่าของพูล)</label>
-                <input id="tpx-pool" name="max_pool_ratio" type="number" min="0" step="0.1" class="tp-input tp-num" style="width:100%;" value="{{ old('max_pool_ratio', $settings['max_pool_ratio']) }}">
-                <div class="tp-muted" style="font-size:.78rem;margin-top:4px;">
-                    ยอดต่อรายการ ≤ ค่านี้ × มูลค่า USDT ในพูล · 0 = ไม่จำกัด
-                    @if($spot && $settings['max_pool_ratio'] > 0)
-                        · ตอนนี้สูงสุด ฿{{ number_format((float) $spot['reserve_usdt'] * (float) $spot['usd_thb'] * $settings['max_pool_ratio'], 2) }}
-                    @endif
+            <div class="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                <div>
+                    <label for="tpx-conf" class="tr-label">จำนวน confirmation</label>
+                    <input id="tpx-conf" name="confirmations" type="number" min="1" max="64" class="tr-input tr-num" value="{{ old('confirmations', $settings['confirmations']) }}">
+                    <p class="tr-help">บล็อกละ ~2 วินาที · 3 = ~6 วินาที</p>
+                </div>
+                <div>
+                    <label for="tpx-max1" class="tr-label">เพดานต่อรายการ (บาท)</label>
+                    <input id="tpx-max1" name="max_per_payment_thb" type="number" min="0" step="0.01" class="tr-input tr-num" value="{{ old('max_per_payment_thb', $settings['max_per_payment_thb']) }}">
+                    <p class="tr-help">0 = ไม่จำกัด</p>
+                </div>
+                <div>
+                    <label for="tpx-max2" class="tr-label">เพดานต่อผู้ใช้ต่อ 24 ชม. (บาท)</label>
+                    <input id="tpx-max2" name="max_per_user_day_thb" type="number" min="0" step="0.01" class="tr-input tr-num" value="{{ old('max_per_user_day_thb', $settings['max_per_user_day_thb']) }}">
+                    <p class="tr-help">0 = ไม่จำกัด</p>
+                </div>
+                <div>
+                    <label for="tpx-pool" class="tr-label">เพดานตามสภาพคล่อง (เท่าของพูล)</label>
+                    <input id="tpx-pool" name="max_pool_ratio" type="number" min="0" step="0.1" class="tr-input tr-num" value="{{ old('max_pool_ratio', $settings['max_pool_ratio']) }}">
+                    <p class="tr-help">
+                        ยอดต่อรายการ ≤ ค่านี้ × มูลค่า USDT ในพูล · 0 = ไม่จำกัด
+                        @if($spot && $settings['max_pool_ratio'] > 0)
+                            · ตอนนี้สูงสุด ฿{{ number_format((float) $spot['reserve_usdt'] * (float) $spot['usd_thb'] * $settings['max_pool_ratio'], 2) }}
+                        @endif
+                    </p>
                 </div>
             </div>
-        </div>
 
-        <div class="tp-muted" style="font-size:.8rem;line-height:1.6;">
-            ราคา: พูล TPIX DEX (WTPIX/USDT {{ config('tpix_pay.dex.pair') }}) × อัตรา USD/THB · ใบเสนอยอดใช้ราคาที่ต่ำกว่าระหว่างราคาตอนนี้กับค่าเฉลี่ย {{ config('tpix_pay.twap_minutes') }} นาที ·
-            ยอดมีเลขท้ายเฉพาะใบ (ทศนิยม 5–8) · หมดเวลา {{ config('tpix_pay.quote_ttl_minutes') }} นาที · ตัวสแกน <code>tpix:pay-scan</code> ทำงานทุกนาที
-        </div>
+            <p class="tr-hint m-0">
+                ราคา: พูล TPIX DEX (WTPIX/USDT {{ config('tpix_pay.dex.pair') }}) × อัตรา USD/THB · ใบเสนอยอดใช้ราคาที่ต่ำกว่าระหว่างราคาตอนนี้กับค่าเฉลี่ย {{ config('tpix_pay.twap_minutes') }} นาที ·
+                ยอดมีเลขท้ายเฉพาะใบ (ทศนิยม 5–8) · หมดเวลา {{ config('tpix_pay.quote_ttl_minutes') }} นาที · ตัวสแกน <code class="tr-code">tpix:pay-scan</code> ทำงานทุกนาที
+            </p>
 
-        <div><button type="submit" class="tp-btn tp-btn-primary">บันทึก</button></div>
-    </form>
+            <div><button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึก</button></div>
+        </form>
+    </x-royal.card>
 
     {{-- ── รายการชำระ ── --}}
-    <div class="tp-card" style="display:flex;flex-direction:column;gap:12px;">
-        <form method="GET" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-            <h2 style="margin:0;font-size:1.05rem;font-weight:800;color:var(--ink);flex:1;min-width:160px;">รายการชำระด้วย TPIX</h2>
-            <select name="status" class="tp-input" style="min-width:170px;">
-                <option value="">ทุกสถานะ</option>
-                @foreach($statuses as $st)
-                    <option value="{{ $st }}" @selected($status === $st)>{{ $tpxBadge[$st][1] ?? $st }}</option>
-                @endforeach
-            </select>
-            <input type="search" name="q" value="{{ $search }}" placeholder="รหัส / tx hash / กระเป๋า / เลขคำสั่งซื้อ" class="tp-input" style="min-width:240px;">
-            <button type="submit" class="tp-btn">ค้นหา</button>
+    <x-royal.card title="รายการชำระด้วย TPIX" icon="fa-receipt" flush>
+        <form method="GET" class="flex flex-wrap items-center gap-3 px-4 md:px-5 pb-4">
+            <div class="w-full sm:w-52">
+                <select name="status" class="tr-select" aria-label="กรองตามสถานะ">
+                    <option value="">ทุกสถานะ</option>
+                    @foreach($statuses as $st)
+                        <option value="{{ $st }}" @selected($status === $st)>{{ $tpxBadge[$st][2] ?? $st }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="flex-1 min-w-[240px]">
+                <input type="search" name="q" value="{{ $search }}" placeholder="รหัส / tx hash / กระเป๋า / เลขคำสั่งซื้อ" aria-label="ค้นหารายการ" class="tr-input">
+            </div>
+            <button type="submit" class="tr-btn tr-btn-primary w-full sm:w-auto"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</button>
         </form>
 
-        <div style="overflow-x:auto;">
-            <table style="width:100%;border-collapse:collapse;font-size:.85rem;">
+        <div class="tr-table-wrap">
+            <table class="tr-table">
                 <thead>
-                    <tr class="tp-muted" style="text-align:left;">
-                        <th style="padding:8px;">รายการ</th>
-                        <th style="padding:8px;">ผู้ใช้</th>
-                        <th style="padding:8px;text-align:right;">บาท</th>
-                        <th style="padding:8px;text-align:right;">TPIX</th>
-                        <th style="padding:8px;">สถานะ</th>
-                        <th style="padding:8px;">ธุรกรรม</th>
-                        <th style="padding:8px;">เวลา</th>
-                        <th style="padding:8px;"></th>
+                    <tr>
+                        <th>รายการ</th>
+                        <th>ผู้ใช้</th>
+                        <th class="num">บาท</th>
+                        <th class="num">TPIX</th>
+                        <th>สถานะ</th>
+                        <th>ธุรกรรม</th>
+                        <th>เวลา</th>
+                        <th class="act">ดำเนินการ</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse($payments as $p)
-                        <tr style="border-top:1px solid var(--line, rgba(0,0,0,.08));vertical-align:top;">
-                            <td style="padding:8px;">
-                                <div class="tp-num" style="font-weight:700;color:var(--ink);">{{ $p->reference }}</div>
-                                <div class="tp-muted" style="font-size:.78rem;">
-                                    @if($p->purpose === 'order')
-                                        คำสั่งซื้อ #{{ $p->meta['order_number'] ?? $p->payable_id }}
-                                    @elseif($p->isCheckoutPurpose())
-                                        {{ $p->meta['title'] ?? ($p->purpose === 'fresh_market' ? 'ตลาดสด' : 'จองบริการ') }}
-                                        @php($tpxF = $p->fulfilmentStatus())
-                                        @if($tpxF === 'placed') · สั่งสำเร็จ {{ $p->meta['fulfilment']['result_number'] ?? '' }}
-                                        @elseif($tpxF === 'failed') · สั่งไม่สำเร็จ (เงินอยู่ในกระเป๋า)
-                                        @elseif($tpxF) · กำลังสั่ง ({{ $tpxF }})
+                        <tr>
+                            <td data-label="รายการ">
+                                <span class="block md:min-w-[150px]">
+                                    <b class="tr-num">{{ $p->reference }}</b>
+                                    <span class="sub">
+                                        @if($p->purpose === 'order')
+                                            คำสั่งซื้อ #{{ $p->meta['order_number'] ?? $p->payable_id }}
+                                        @elseif($p->isCheckoutPurpose())
+                                            {{ $p->meta['title'] ?? ($p->purpose === 'fresh_market' ? 'ตลาดสด' : 'จองบริการ') }}
+                                            @php($tpxF = $p->fulfilmentStatus())
+                                            @if($tpxF === 'placed') · สั่งสำเร็จ {{ $p->meta['fulfilment']['result_number'] ?? '' }}
+                                            @elseif($tpxF === 'failed') · สั่งไม่สำเร็จ (เงินอยู่ในกระเป๋า)
+                                            @elseif($tpxF) · กำลังสั่ง ({{ $tpxF }})
+                                            @endif
+                                        @else
+                                            เติมเงินเข้ากระเป๋า
                                         @endif
-                                    @else
-                                        เติมเงินเข้ากระเป๋า
-                                    @endif
-                                    @if(! empty($p->meta['late'])) · โอนช้า @endif
-                                    @if(! empty($p->meta['duplicate_of'])) · โอนซ้ำของ {{ $p->meta['duplicate_of'] }} @endif
-                                </div>
+                                        @if(! empty($p->meta['late'])) · โอนช้า @endif
+                                        @if(! empty($p->meta['duplicate_of'])) · โอนซ้ำของ {{ $p->meta['duplicate_of'] }} @endif
+                                    </span>
+                                </span>
                             </td>
-                            <td style="padding:8px;">{{ $p->user?->name ?? '—' }}<div class="tp-muted" style="font-size:.75rem;">#{{ $p->user_id }}</div></td>
-                            <td class="tp-num" style="padding:8px;text-align:right;">฿{{ number_format((float) $p->amount_thb, 2) }}</td>
-                            <td class="tp-num" style="padding:8px;text-align:right;">{{ $tpxFmt($p->amount_tpix, 8) }}<div class="tp-muted" style="font-size:.72rem;">@ {{ \App\Services\TpixPay\TpixPriceService::formatRate((string) $p->rate_thb) }}</div></td>
-                            <td style="padding:8px;">
-                                <span class="tp-pill" style="background:{{ $tpxBadge[$p->status][0] ?? '#718096' }};color:#fff;">{{ $tpxBadge[$p->status][1] ?? $p->status }}</span>
-                                @if($p->failure_reason)<div class="tp-muted" style="font-size:.72rem;max-width:220px;">{{ $p->failure_reason }}</div>@endif
+                            <td data-label="ผู้ใช้"><span class="block">{{ $p->user?->name ?? '—' }}<span class="sub">#{{ $p->user_id }}</span></span></td>
+                            <td data-label="บาท" class="num">฿{{ number_format((float) $p->amount_thb, 2) }}</td>
+                            <td data-label="TPIX" class="num"><span class="block">{{ $tpxFmt($p->amount_tpix, 8) }}<span class="sub">{{ '@' }} {{ \App\Services\TpixPay\TpixPriceService::formatRate((string) $p->rate_thb) }}</span></span></td>
+                            <td data-label="สถานะ">
+                                <span class="block md:max-w-[220px]">
+                                    <x-royal.status :tone="$tpxBadge[$p->status][0] ?? 'neutral'" :icon="$tpxBadge[$p->status][1] ?? 'fa-circle'" :label="$tpxBadge[$p->status][2] ?? $p->status" />
+                                    @if($p->failure_reason)<span class="sub">{{ $p->failure_reason }}</span>@endif
+                                </span>
                             </td>
-                            <td style="padding:8px;max-width:200px;">
+                            <td data-label="ธุรกรรม">
                                 @if($p->tx_hash)
-                                    <a href="{{ $p->explorerTxUrl() }}" target="_blank" rel="noopener" class="tp-num" style="font-size:.75rem;word-break:break-all;">{{ \Illuminate\Support\Str::limit($p->tx_hash, 22) }}</a>
-                                    <div class="tp-muted" style="font-size:.72rem;">conf {{ $p->confirmations }} · จาก {{ \Illuminate\Support\Str::limit((string) $p->from_address, 14) }}</div>
+                                    <span class="block md:max-w-[200px]">
+                                        <a href="{{ $p->explorerTxUrl() }}" target="_blank" rel="noopener" class="tr-link tr-code break-all">{{ \Illuminate\Support\Str::limit($p->tx_hash, 22) }}</a>
+                                        <span class="sub">conf {{ $p->confirmations }} · จาก {{ \Illuminate\Support\Str::limit((string) $p->from_address, 14) }}</span>
+                                    </span>
                                 @else
-                                    <span class="tp-muted">—</span>
+                                    <span class="text-tr-muted">—</span>
                                 @endif
                             </td>
-                            <td class="tp-muted" style="padding:8px;font-size:.75rem;white-space:nowrap;">
-                                {{ $p->created_at?->format('d/m H:i') }}
-                                @if($p->paid_at)<div>จ่าย {{ $p->paid_at->format('d/m H:i') }}</div>@endif
+                            <td data-label="เวลา" class="whitespace-nowrap">
+                                <span class="block text-tr-muted">
+                                    {{ $p->created_at?->format('d/m H:i') }}
+                                    @if($p->paid_at)<span class="sub">จ่าย {{ $p->paid_at->format('d/m H:i') }}</span>@endif
+                                </span>
                             </td>
-                            <td style="padding:8px;min-width:200px;">
+                            <td class="act">
                                 @if($p->status === 'late' && ! empty($p->meta['needs_review']))
-                                    <form method="POST" action="{{ route('admin.tpix-pay.approve', $p->id) }}" style="margin-bottom:6px;"
-                                          onsubmit="return confirm('ยืนยันเติมมูลค่า TPIX ที่ได้รับ (ตามราคาปัจจุบัน) เข้ากระเป๋าผู้ใช้?');">
+                                    <form method="POST" action="{{ route('admin.tpix-pay.approve', $p->id) }}" class="md:mb-1.5"
+                                          data-confirm-title="อนุมัติรายการ {{ $p->reference }}"
+                                          data-confirm-amount="{{ $tpxFmt($p->amount_tpix, 8) }} TPIX"
+                                          data-confirm="ยืนยันเติมมูลค่า TPIX ที่ได้รับ (ตามราคาปัจจุบัน) เข้ากระเป๋าผู้ใช้?"
+                                          data-confirm-ok="อนุมัติ">
                                         @csrf
-                                        <button type="submit" class="tp-btn tp-btn-sm tp-btn-primary">อนุมัติเติมเข้ากระเป๋า</button>
+                                        <button type="submit" class="tr-btn tr-btn-sm tr-btn-success"><i class="fas fa-check" aria-hidden="true"></i> อนุมัติเติมเข้ากระเป๋า</button>
                                     </form>
                                 @endif
                                 @if(! $p->isSettled())
-                                    <form method="POST" action="{{ route('admin.tpix-pay.recheck', $p->id) }}" style="display:flex;gap:6px;flex-wrap:wrap;">
+                                    <form method="POST" action="{{ route('admin.tpix-pay.recheck', $p->id) }}" class="flex flex-col gap-1.5 md:w-44 md:ml-auto">
                                         @csrf
-                                        <input type="text" name="tx_hash" placeholder="tx hash (ถ้ามี)" class="tp-input tp-num" style="width:130px;font-size:.75rem;">
-                                        <button type="submit" class="tp-btn tp-btn-sm">ตรวจบนเชน</button>
+                                        <input type="text" name="tx_hash" placeholder="tx hash (ถ้ามี)" aria-label="tx hash ของรายการ {{ $p->reference }} (ถ้ามี)" class="tr-input tr-num">
+                                        <button type="submit" class="tr-btn tr-btn-sm"><i class="fas fa-rotate" aria-hidden="true"></i> ตรวจบนเชน</button>
                                     </form>
                                 @endif
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="8" class="tp-muted" style="padding:24px;text-align:center;">ยังไม่มีรายการ</td></tr>
+                        <tr><td colspan="8" class="full"><x-royal.empty title="ยังไม่มีรายการ" icon="fa-receipt" /></td></tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
-        <div>{{ $payments->links() }}</div>
-    </div>
+    </x-royal.card>
+
+    {{ $payments->links('components.royal.pagination') }}
 </div>
 @endsection

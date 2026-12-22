@@ -1,186 +1,166 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'สลิปเติมเงินรอตรวจ')
 
 @php
-    // ป้ายผลตรวจ SlipOK ล่าสุดของแต่ละบิล
+    // ป้ายผลตรวจ SlipOK ล่าสุดของแต่ละบิล [ข้อความ, โทนสี, ไอคอน]
     $decisionLabel = [
-        'review' => ['รอแอดมิน', 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'],
-        'duplicate' => ['สลิปถูกใช้แล้ว', 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'],
-        'approved' => ['ผ่าน (เติมแล้ว)', 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'],
+        'review' => ['รอแอดมิน', 'warning', 'fa-clock'],
+        'duplicate' => ['สลิปถูกใช้แล้ว', 'danger', 'fa-triangle-exclamation'],
+        'approved' => ['ผ่าน (เติมแล้ว)', 'success', 'fa-circle-check'],
     ];
 @endphp
 
 @section('content')
 {{-- 🧾 คิวสลิปเติมเงิน (โอนธนาคาร + แนบสลิป) ที่ SlipOK ตัดสินเองไม่ได้ — อนุมัติ/ปฏิเสธ/ตรวจซ้ำ --}}
-<div class="space-y-6">
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-            <h2 class="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">สลิปเติมเงินรอตรวจ</h2>
-            <p class="text-gray-600 dark:text-gray-400 mt-1 text-sm">ลูกค้าโอนเข้าบัญชีบริษัทแล้วแนบสลิป — ระบบตรวจด้วย SlipOK ก่อน ผ่านครบเติมเงินเอง รายการที่เหลืออยู่ในหน้านี้</p>
-        </div>
-        <div class="flex flex-wrap gap-2">
-            @if(Route::has('admin.payment-bank-accounts.index'))
-                <a href="{{ route('admin.payment-bank-accounts.index') }}" class="px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-xl hover:bg-gray-200 dark:hover:bg-gray-600 transition text-center">🏦 บัญชีธนาคาร</a>
-            @endif
-            @if(Route::has('admin.wallet-settings.index'))
-                <a href="{{ route('admin.wallet-settings.index') }}" class="px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-xl hover:bg-gray-200 dark:hover:bg-gray-600 transition text-center">⚙️ ตั้งค่ากระเป๋าเงิน</a>
-            @endif
-        </div>
-    </div>
+<x-royal.page-header title="สลิปเติมเงินรอตรวจ" icon="fa-receipt"
+                     sub="ลูกค้าโอนเข้าบัญชีบริษัทแล้วแนบสลิป — ระบบตรวจด้วย SlipOK ก่อน ผ่านครบเติมเงินเอง รายการที่เหลืออยู่ในหน้านี้">
+    @if(Route::has('admin.payment-bank-accounts.index'))
+        <a href="{{ route('admin.payment-bank-accounts.index') }}" class="tr-btn"><i class="fas fa-building-columns" aria-hidden="true"></i> บัญชีธนาคาร</a>
+    @endif
+    @if(Route::has('admin.wallet-settings.index'))
+        <a href="{{ route('admin.wallet-settings.index') }}" class="tr-btn"><i class="fas fa-gear" aria-hidden="true"></i> ตั้งค่ากระเป๋าเงิน</a>
+    @endif
+</x-royal.page-header>
 
+<div class="space-y-4 md:space-y-5">
     {{-- สถานะระบบ --}}
     @if(! $companyAccount)
-        <div class="rounded-xl border border-red-300 dark:border-red-700 bg-red-50 dark:bg-red-900/30 p-4 text-red-800 dark:text-red-200" role="alert">
-            <p class="font-semibold">ยังไม่ได้ตั้งบัญชีรับโอนของบริษัท</p>
-            <p class="text-sm mt-1">ลูกค้าจะไม่เห็นช่องทางโอนธนาคารจนกว่าจะเพิ่มบัญชีที่เปิดใช้งาน (มีเลขบัญชีและชื่อบัญชี) ในหน้า "บัญชีธนาคาร"@if($bankTransferOn) — ตอนนี้เปิดสวิตช์โอนธนาคารไว้แล้ว@endif</p>
-        </div>
+        <x-royal.alert tone="danger" title="ยังไม่ได้ตั้งบัญชีรับโอนของบริษัท" role="alert">
+            ลูกค้าจะไม่เห็นช่องทางโอนธนาคารจนกว่าจะเพิ่มบัญชีที่เปิดใช้งาน (มีเลขบัญชีและชื่อบัญชี) ในหน้า "บัญชีธนาคาร"@if($bankTransferOn) — ตอนนี้เปิดสวิตช์โอนธนาคารไว้แล้ว@endif
+        </x-royal.alert>
     @else
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div class="glass-fusion rounded-xl shadow-lg p-5 border border-white/20 dark:border-white/10">
-                <p class="text-sm text-gray-500 dark:text-gray-400">บัญชีรับโอนที่ลูกค้าเห็น</p>
-                <p class="font-bold text-gray-900 dark:text-white mt-1">{{ $companyAccount['bank_name'] }} · <span class="font-mono">{{ $companyAccount['account_number'] }}</span></p>
-                <p class="text-sm text-gray-600 dark:text-gray-300">{{ $companyAccount['account_name'] }}</p>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-4">
+            <div class="tr-card p-4 min-w-0 break-words">
+                <p class="tr-hint m-0">บัญชีรับโอนที่ลูกค้าเห็น</p>
+                <p class="font-bold mt-1 mb-0">{{ $companyAccount['bank_name'] }} · <span class="tr-num">{{ $companyAccount['account_number'] }}</span></p>
+                <p class="text-tr-muted m-0">{{ $companyAccount['account_name'] }}</p>
             </div>
-            <div class="glass-fusion rounded-xl shadow-lg p-5 border border-white/20 dark:border-white/10">
-                <p class="text-sm text-gray-500 dark:text-gray-400">ช่องทางโอนธนาคาร</p>
-                <p class="text-lg font-bold mt-1 {{ $bankTransferOn ? 'text-green-600 dark:text-green-400' : 'text-gray-500 dark:text-gray-400' }}">{{ $bankTransferOn ? 'เปิดให้ลูกค้าใช้' : 'ปิดอยู่' }}</p>
+            <div class="tr-card p-4">
+                <p class="tr-hint mb-2 mt-0">ช่องทางโอนธนาคาร</p>
+                <x-royal.status :tone="$bankTransferOn ? 'success' : 'neutral'" :icon="$bankTransferOn ? 'fa-circle-check' : 'fa-circle-minus'" :label="$bankTransferOn ? 'เปิดให้ลูกค้าใช้' : 'ปิดอยู่'" />
             </div>
-            <div class="glass-fusion rounded-xl shadow-lg p-5 border border-white/20 dark:border-white/10">
-                <p class="text-sm text-gray-500 dark:text-gray-400">อนุมัติอัตโนมัติด้วยสลิป (SlipOK)</p>
-                <p class="text-lg font-bold mt-1 {{ $autoApproveOn ? 'text-green-600 dark:text-green-400' : 'text-amber-600 dark:text-amber-400' }}">{{ $autoApproveOn ? 'เปิด' : 'ปิด — ทุกสลิปรอแอดมิน' }}</p>
+            <div class="tr-card p-4">
+                <p class="tr-hint mb-2 mt-0">อนุมัติอัตโนมัติด้วยสลิป (SlipOK)</p>
+                <x-royal.status :tone="$autoApproveOn ? 'success' : 'warning'" :icon="$autoApproveOn ? 'fa-circle-check' : 'fa-triangle-exclamation'" :label="$autoApproveOn ? 'เปิด' : 'ปิด — ทุกสลิปรอแอดมิน'" />
             </div>
-        </div>
-    @endif
-
-    @if($errors->any())
-        <div class="rounded-xl border border-red-300 dark:border-red-700 bg-red-50 dark:bg-red-900/30 p-4 text-sm text-red-800 dark:text-red-200" role="alert">
-            @foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach
         </div>
     @endif
 
     {{-- รอตรวจ --}}
-    <section class="glass-fusion rounded-xl shadow-lg border border-white/20 dark:border-white/10 overflow-hidden">
-        <div class="px-5 py-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
-            <h3 class="text-lg font-semibold text-gray-900 dark:text-white">รอตรวจ <span class="text-sm font-normal text-gray-500 dark:text-gray-400">({{ number_format($pending->total()) }} รายการ · เก่าสุดก่อน)</span></h3>
-        </div>
-        <div class="divide-y divide-gray-200 dark:divide-gray-700">
+    <x-royal.card title="รอตรวจ" icon="fa-clock" hint="({{ number_format($pending->total()) }} รายการ · เก่าสุดก่อน)" flush>
+        <div class="divide-y divide-tr-border">
             @forelse($pending as $txn)
                 @php
                     $check = (array) data_get($txn->metadata, 'slip_check', []);
                     $requested = (float) data_get($txn->metadata, 'original_amount', $txn->amount);
-                    [$dLabel, $dClass] = $decisionLabel[$check['decision'] ?? ''] ?? ['ยังไม่ได้ตรวจ', 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300'];
+                    [$dLabel, $dTone, $dIcon] = $decisionLabel[$check['decision'] ?? ''] ?? ['ยังไม่ได้ตรวจ', 'neutral', 'fa-circle'];
                 @endphp
-                <article class="p-5 grid grid-cols-1 lg:grid-cols-[160px_minmax(0,1fr)_minmax(0,320px)] gap-5"
-                         x-data="{ showReject: false, showApprove: false, busy: false }" @pageshow.window="busy = false">
+                <article class="p-4 md:p-5 grid grid-cols-1 lg:grid-cols-[160px_minmax(0,1fr)_minmax(0,320px)] gap-5"
+                         x-data="{ showReject: false, showApprove: false, busy: false, credit: '' }" @pageshow.window="busy = false">
                     {{-- รูปสลิป --}}
                     <a href="{{ route('admin.wallet-topup-slips.slip', $txn->id) }}" target="_blank" rel="noopener" class="block">
                         <img src="{{ route('admin.wallet-topup-slips.slip', $txn->id) }}" alt="สลิปของ {{ $txn->transaction_id }}" loading="lazy"
-                             class="w-full max-w-[160px] h-56 object-cover rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-800">
-                        <span class="block text-xs text-center text-indigo-600 dark:text-indigo-400 mt-1">เปิดรูปเต็ม</span>
+                             class="w-full max-w-[160px] h-56 object-cover rounded-lg border border-tr-border">
+                        <span class="tr-link block text-xs text-center mt-1">เปิดรูปเต็ม</span>
                     </a>
 
                     {{-- รายละเอียด --}}
-                    <div class="min-w-0 space-y-2 text-sm">
+                    <div class="min-w-0 space-y-2">
                         <div class="flex flex-wrap items-center gap-2">
-                            <span class="font-mono font-semibold text-gray-900 dark:text-white">{{ $txn->transaction_id }}</span>
-                            <span class="px-2 py-0.5 rounded-full text-xs font-semibold {{ $dClass }}">{{ $dLabel }}</span>
+                            <b class="tr-code">{{ $txn->transaction_id }}</b>
+                            <x-royal.status :tone="$dTone" :icon="$dIcon" :label="$dLabel" />
                         </div>
-                        <p class="text-gray-700 dark:text-gray-300">
-                            <span class="font-semibold">{{ $txn->user->name ?? 'ผู้ใช้ #'.$txn->user_id }}</span>
-                            <span class="text-gray-400 dark:text-gray-500">{{ $txn->user->email ?? '' }}</span>
+                        <p class="m-0 break-words">
+                            <b>{{ $txn->user->name ?? 'ผู้ใช้ #'.$txn->user_id }}</b>
+                            <span class="text-tr-muted">{{ $txn->user->email ?? '' }}</span>
                         </p>
-                        <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
-                            <dt class="text-gray-500 dark:text-gray-400">ยอดที่แจ้ง</dt><dd class="font-bold text-gray-900 dark:text-white">฿{{ number_format($requested, 2) }}</dd>
+                        <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 m-0 break-words">
+                            <dt class="text-tr-muted">ยอดที่แจ้ง</dt><dd class="tr-num font-bold">฿{{ number_format($requested, 2) }}</dd>
                             @isset($check['slip_amount'])
-                                <dt class="text-gray-500 dark:text-gray-400">ยอดในสลิป</dt>
-                                <dd class="font-bold {{ abs((float) $check['slip_amount'] - $requested) >= 0.01 ? 'text-amber-600 dark:text-amber-400' : 'text-gray-900 dark:text-white' }}">฿{{ number_format((float) $check['slip_amount'], 2) }}</dd>
+                                <dt class="text-tr-muted">ยอดในสลิป</dt>
+                                <dd class="tr-num font-bold {{ abs((float) $check['slip_amount'] - $requested) >= 0.01 ? 'text-tr-danger' : '' }}">฿{{ number_format((float) $check['slip_amount'], 2) }}</dd>
                             @endisset
-                            @if(! empty($check['sender_name']))<dt class="text-gray-500 dark:text-gray-400">ผู้โอน</dt><dd class="text-gray-900 dark:text-white">{{ $check['sender_name'] }}</dd>@endif
-                            @if(! empty($check['receiver_account']))<dt class="text-gray-500 dark:text-gray-400">บัญชีปลายทาง</dt><dd class="font-mono text-gray-900 dark:text-white">{{ $check['receiver_account'] }} {{ $check['receiver_name'] ?? '' }}</dd>@endif
-                            @if(! empty($check['trans_ref']))<dt class="text-gray-500 dark:text-gray-400">เลขอ้างอิง</dt><dd class="font-mono text-gray-900 dark:text-white break-all">{{ $check['trans_ref'] }}</dd>@endif
-                            @if(! empty($check['trans_timestamp']))<dt class="text-gray-500 dark:text-gray-400">เวลาในสลิป</dt><dd class="text-gray-900 dark:text-white">{{ \Illuminate\Support\Carbon::parse($check['trans_timestamp'])->setTimezone('Asia/Bangkok')->format('d/m/Y H:i') }}</dd>@endif
-                            <dt class="text-gray-500 dark:text-gray-400">ส่งเมื่อ</dt><dd class="text-gray-900 dark:text-white">{{ $txn->created_at->format('d/m/Y H:i') }} <span class="text-gray-400 dark:text-gray-500">({{ $txn->created_at->diffForHumans() }})</span></dd>
-                            @if(! empty(data_get($txn->metadata, 'note')))<dt class="text-gray-500 dark:text-gray-400">หมายเหตุลูกค้า</dt><dd class="text-gray-900 dark:text-white break-words">{{ data_get($txn->metadata, 'note') }}</dd>@endif
+                            @if(! empty($check['sender_name']))<dt class="text-tr-muted">ผู้โอน</dt><dd>{{ $check['sender_name'] }}</dd>@endif
+                            @if(! empty($check['receiver_account']))<dt class="text-tr-muted">บัญชีปลายทาง</dt><dd class="tr-num">{{ $check['receiver_account'] }} {{ $check['receiver_name'] ?? '' }}</dd>@endif
+                            @if(! empty($check['trans_ref']))<dt class="text-tr-muted">เลขอ้างอิง</dt><dd class="tr-code break-all">{{ $check['trans_ref'] }}</dd>@endif
+                            @if(! empty($check['trans_timestamp']))<dt class="text-tr-muted">เวลาในสลิป</dt><dd>{{ \Illuminate\Support\Carbon::parse($check['trans_timestamp'])->setTimezone('Asia/Bangkok')->format('d/m/Y H:i') }}</dd>@endif
+                            <dt class="text-tr-muted">ส่งเมื่อ</dt><dd>{{ $txn->created_at->format('d/m/Y H:i') }} <span class="text-tr-muted">({{ $txn->created_at->diffForHumans() }})</span></dd>
+                            @if(! empty(data_get($txn->metadata, 'note')))<dt class="text-tr-muted">หมายเหตุลูกค้า</dt><dd class="break-words">{{ data_get($txn->metadata, 'note') }}</dd>@endif
                         </dl>
-                        <p class="rounded-lg bg-gray-50 dark:bg-gray-800 px-3 py-2 text-gray-700 dark:text-gray-300">
-                            <span class="font-semibold">ผลตรวจ SlipOK:</span> {{ $check['reason'] ?? 'ยังไม่มีผลตรวจ (ระบบอาจยังตรวจไม่เสร็จ หรือหยุดกลางทาง — กด "ตรวจซ้ำ")' }}
-                            @if(! empty($check['checked_at']))<span class="block text-xs text-gray-400 dark:text-gray-500 mt-0.5">ตรวจเมื่อ {{ \Illuminate\Support\Carbon::parse($check['checked_at'])->format('d/m/Y H:i') }}</span>@endif
-                        </p>
+                        <x-royal.alert>
+                            <strong>ผลตรวจ SlipOK:</strong> {{ $check['reason'] ?? 'ยังไม่มีผลตรวจ (ระบบอาจยังตรวจไม่เสร็จ หรือหยุดกลางทาง — กด "ตรวจซ้ำ")' }}
+                            @if(! empty($check['checked_at']))<span class="block tr-hint">ตรวจเมื่อ {{ \Illuminate\Support\Carbon::parse($check['checked_at'])->format('d/m/Y H:i') }}</span>@endif
+                        </x-royal.alert>
                     </div>
 
                     {{-- ปุ่มจัดการ --}}
-                    <div class="space-y-2">
-                        <form method="POST" action="{{ route('admin.wallet-topup-slips.recheck', $txn->id) }}" @submit="busy = true">
+                    <div class="min-w-0 space-y-2">
+                        <form method="POST" action="{{ route('admin.wallet-topup-slips.recheck', $txn->id) }}" @submit="busy = true" data-once>
                             @csrf
-                            <button type="submit" :disabled="busy" class="w-full min-h-[44px] px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-semibold">
-                                <span x-text="busy ? 'กำลังตรวจกับ SlipOK…' : '🔄 ตรวจซ้ำด้วย SlipOK'">🔄 ตรวจซ้ำด้วย SlipOK</span>
+                            <button type="submit" :disabled="busy" class="tr-btn tr-btn-block">
+                                <i class="fas fa-rotate" aria-hidden="true"></i>
+                                <span x-text="busy ? 'กำลังตรวจกับ SlipOK…' : 'ตรวจซ้ำด้วย SlipOK'">ตรวจซ้ำด้วย SlipOK</span>
                             </button>
                         </form>
 
-                        <button type="button" @click="showApprove = ! showApprove; showReject = false" class="w-full min-h-[44px] px-4 py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white font-semibold">✅ อนุมัติ (เติมเงิน)</button>
+                        <button type="button" @click="showApprove = ! showApprove; showReject = false" :aria-expanded="showApprove" class="tr-btn tr-btn-success tr-btn-block"><i class="fas fa-check" aria-hidden="true"></i> อนุมัติ (เติมเงิน)</button>
+                        {{-- ยอดบนหน้าต่างยืนยันตามช่อง "ยอดที่จะเติม" (ว่าง = ยอดที่แจ้ง) --}}
                         <form method="POST" action="{{ route('admin.wallet-topup-slips.approve', $txn->id) }}" x-show="showApprove" x-cloak x-transition
-                              class="space-y-2 rounded-xl border border-green-200 dark:border-green-800 p-3"
-                              @submit="if (! confirm('ยืนยันเติมเงินเข้ากระเป๋าลูกค้า?')) { $event.preventDefault(); return; } busy = true">
+                              class="space-y-2 rounded-xl border border-tr-success p-3"
+                              data-confirm="ยืนยันเติมเงินเข้ากระเป๋าลูกค้า?"
+                              data-confirm-amount="฿{{ number_format($requested, 2) }}"
+                              :data-confirm-amount="'฿' + Number(credit || {{ round($requested, 2) }}).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })"
+                              @submit="busy = true">
                             @csrf
-                            <label class="block text-xs font-medium text-gray-700 dark:text-gray-300" for="credit-{{ $txn->id }}">ยอดที่จะเติม (ว่าง = ยอดที่แจ้ง ฿{{ number_format($requested, 2) }})</label>
-                            <input id="credit-{{ $txn->id }}" type="number" name="credit_amount" step="0.01" min="1" inputmode="decimal" placeholder="{{ number_format($requested, 2, '.', '') }}"
-                                   class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
-                            <button type="submit" :disabled="busy" class="w-full min-h-[44px] px-4 py-2 rounded-xl bg-green-700 hover:bg-green-800 disabled:opacity-60 text-white font-semibold">ยืนยันอนุมัติ</button>
+                            <label class="tr-label" for="credit-{{ $txn->id }}">ยอดที่จะเติม (ว่าง = ยอดที่แจ้ง ฿{{ number_format($requested, 2) }})</label>
+                            <div class="tr-affix"><span>฿</span><input id="credit-{{ $txn->id }}" type="number" name="credit_amount" step="0.01" min="1" inputmode="decimal" x-model="credit"
+                                   placeholder="{{ number_format($requested, 2, '.', '') }}" class="tr-input tr-num"></div>
+                            <button type="submit" :disabled="busy" class="tr-btn tr-btn-success tr-btn-block">ยืนยันอนุมัติ</button>
                         </form>
 
-                        <button type="button" @click="showReject = ! showReject; showApprove = false" class="w-full min-h-[44px] px-4 py-2 rounded-xl bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/50 font-semibold">✖ ปฏิเสธ</button>
+                        <button type="button" @click="showReject = ! showReject; showApprove = false" :aria-expanded="showReject" class="tr-btn tr-btn-danger-outline tr-btn-block"><i class="fas fa-xmark" aria-hidden="true"></i> ปฏิเสธ</button>
                         <form method="POST" action="{{ route('admin.wallet-topup-slips.reject', $txn->id) }}" x-show="showReject" x-cloak x-transition
-                              class="space-y-2 rounded-xl border border-red-200 dark:border-red-800 p-3" @submit="busy = true">
+                              class="space-y-2 rounded-xl border border-tr-danger p-3" @submit="busy = true" data-once>
                             @csrf
-                            <label class="block text-xs font-medium text-gray-700 dark:text-gray-300" for="reason-{{ $txn->id }}">เหตุผล (ลูกค้าเห็นข้อความนี้)</label>
-                            <textarea id="reason-{{ $txn->id }}" name="reason" rows="2" required minlength="3" maxlength="500" placeholder="เช่น ไม่พบยอดเข้าบัญชีบริษัท"
-                                      class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-white"></textarea>
-                            <button type="submit" :disabled="busy" class="w-full min-h-[44px] px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white font-semibold">ยืนยันปฏิเสธ</button>
+                            <label class="tr-label" for="reason-{{ $txn->id }}">เหตุผล (ลูกค้าเห็นข้อความนี้)</label>
+                            <textarea id="reason-{{ $txn->id }}" name="reason" rows="2" required minlength="3" maxlength="500" placeholder="เช่น ไม่พบยอดเข้าบัญชีบริษัท" class="tr-textarea"></textarea>
+                            <button type="submit" :disabled="busy" class="tr-btn tr-btn-danger tr-btn-block">ยืนยันปฏิเสธ</button>
                         </form>
                     </div>
                 </article>
             @empty
-                <div class="px-5 py-12 text-center text-gray-500 dark:text-gray-400">ไม่มีสลิปรอตรวจ 🎉</div>
+                <x-royal.empty icon="fa-circle-check" title="ไม่มีสลิปรอตรวจ" />
             @endforelse
         </div>
-        @if($pending->hasPages())
-            <div class="px-5 py-4 border-t border-gray-200 dark:border-gray-700">{{ $pending->links() }}</div>
-        @endif
-    </section>
+    </x-royal.card>
+
+    {{ $pending->links('components.royal.pagination') }}
 
     {{-- โอนเกินยอด --}}
     @if($overpaid->isNotEmpty())
-        <section class="glass-fusion rounded-xl shadow-lg border border-amber-300/60 dark:border-amber-700/60 overflow-hidden">
-            <div class="px-5 py-4 border-b border-gray-200 dark:border-gray-700">
-                <h3 class="text-lg font-semibold text-gray-900 dark:text-white">โอนเกินยอด — รอจัดการส่วนเกิน</h3>
-                <p class="text-sm text-gray-600 dark:text-gray-400">ระบบเติมตามยอดที่ลูกค้าแจ้งแล้ว ส่วนเกินให้ติดต่อลูกค้าเพื่อเติมเพิ่ม (หน้าจัดการกระเป๋า) หรือคืนเงิน แล้วกดบันทึก</p>
-            </div>
-            <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700 text-sm">
-                    <thead class="bg-gray-50 dark:bg-gray-800">
+        <x-royal.card title="โอนเกินยอด — รอจัดการส่วนเกิน" icon="fa-scale-unbalanced" flush>
+            <p class="text-tr-muted px-4 md:px-[22px] mt-2 mb-3">ระบบเติมตามยอดที่ลูกค้าแจ้งแล้ว ส่วนเกินให้ติดต่อลูกค้าเพื่อเติมเพิ่ม (หน้าจัดการกระเป๋า) หรือคืนเงิน แล้วกดบันทึก</p>
+            <div class="tr-table-wrap">
+                <table class="tr-table">
+                    <thead>
                         <tr>
-                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400">รหัส / ลูกค้า</th>
-                            <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400">เติมแล้ว</th>
-                            <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400">ยอดในสลิป</th>
-                            <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400">ส่วนเกิน</th>
-                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400">จัดการ</th>
+                            <th>รหัส / ลูกค้า</th><th class="num">เติมแล้ว</th><th class="num">ยอดในสลิป</th><th class="num">ส่วนเกิน</th><th class="act">จัดการ</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                    <tbody>
                         @foreach($overpaid as $txn)
-                            <tr class="align-top">
-                                <td class="px-4 py-3"><span class="font-mono text-gray-900 dark:text-white">{{ $txn->transaction_id }}</span><p class="text-gray-600 dark:text-gray-300">{{ $txn->user->name ?? 'ผู้ใช้ #'.$txn->user_id }}</p></td>
-                                <td class="px-4 py-3 text-right text-gray-900 dark:text-white">฿{{ number_format((float) data_get($txn->metadata, 'original_amount', $txn->amount), 2) }}</td>
-                                <td class="px-4 py-3 text-right text-gray-900 dark:text-white">฿{{ number_format((float) data_get($txn->metadata, 'slip_check.slip_amount', 0), 2) }}</td>
-                                <td class="px-4 py-3 text-right font-bold text-amber-600 dark:text-amber-400">฿{{ number_format((float) data_get($txn->metadata, 'overpay.amount', 0), 2) }}</td>
-                                <td class="px-4 py-3">
-                                    <form method="POST" action="{{ route('admin.wallet-topup-slips.resolve-overpay', $txn->id) }}" class="flex flex-col sm:flex-row gap-2"
-                                          x-data @submit="if (! confirm('บันทึกว่าจัดการส่วนเกินเรียบร้อยแล้ว?')) $event.preventDefault()">
+                            <tr>
+                                <td data-label="รหัส / ลูกค้า"><span><span class="tr-code">{{ $txn->transaction_id }}</span><span class="sub">{{ $txn->user->name ?? 'ผู้ใช้ #'.$txn->user_id }}</span></span></td>
+                                <td data-label="เติมแล้ว" class="num">฿{{ number_format((float) data_get($txn->metadata, 'original_amount', $txn->amount), 2) }}</td>
+                                <td data-label="ยอดในสลิป" class="num">฿{{ number_format((float) data_get($txn->metadata, 'slip_check.slip_amount', 0), 2) }}</td>
+                                <td data-label="ส่วนเกิน" class="num"><b class="text-tr-gold-ink">฿{{ number_format((float) data_get($txn->metadata, 'overpay.amount', 0), 2) }}</b></td>
+                                <td class="act">
+                                    <form method="POST" action="{{ route('admin.wallet-topup-slips.resolve-overpay', $txn->id) }}" class="flex flex-col sm:flex-row sm:justify-end gap-2"
+                                          data-confirm="บันทึกว่าจัดการส่วนเกินเรียบร้อยแล้ว?">
                                         @csrf
-                                        <input type="text" name="note" maxlength="300" placeholder="เช่น เติมเพิ่มแล้ว / คืนเงินแล้ว"
-                                               class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
-                                        <button type="submit" class="min-h-[44px] px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold whitespace-nowrap">จัดการแล้ว</button>
+                                        <input type="text" name="note" maxlength="300" placeholder="เช่น เติมเพิ่มแล้ว / คืนเงินแล้ว" aria-label="บันทึกการจัดการส่วนเกิน" class="tr-input sm:!w-60">
+                                        <button type="submit" class="tr-btn tr-btn-primary">จัดการแล้ว</button>
                                     </form>
                                 </td>
                             </tr>
@@ -188,25 +168,17 @@
                     </tbody>
                 </table>
             </div>
-        </section>
+        </x-royal.card>
     @endif
 
     {{-- ล่าสุดที่ปิดไปแล้ว --}}
-    <section class="glass-fusion rounded-xl shadow-lg border border-white/20 dark:border-white/10 overflow-hidden">
-        <div class="px-5 py-4 border-b border-gray-200 dark:border-gray-700">
-            <h3 class="text-lg font-semibold text-gray-900 dark:text-white">ปิดไปล่าสุด</h3>
-        </div>
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700 text-sm">
-                <thead class="bg-gray-50 dark:bg-gray-800">
-                    <tr>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400">รหัส / ลูกค้า</th>
-                        <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400">ยอด</th>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400">ผล</th>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400">โดย</th>
-                    </tr>
+    <x-royal.card title="ปิดไปล่าสุด" icon="fa-clock-rotate-left" flush>
+        <div class="tr-table-wrap mt-3">
+            <table class="tr-table">
+                <thead>
+                    <tr><th>รหัส / ลูกค้า</th><th class="num">ยอด</th><th>ผล</th><th>โดย</th></tr>
                 </thead>
-                <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                <tbody>
                     @forelse($recent as $txn)
                         @php
                             $by = data_get($txn->metadata, 'auto_approved') ? 'SlipOK อัตโนมัติ'
@@ -214,24 +186,23 @@
                                     ?? (data_get($txn->metadata, 'approved_by') ? 'แอดมิน (แอป SMS Checker)' : '-'));
                         @endphp
                         <tr>
-                            <td class="px-4 py-3"><span class="font-mono text-gray-900 dark:text-white">{{ $txn->transaction_id }}</span><p class="text-gray-600 dark:text-gray-300">{{ $txn->user->name ?? 'ผู้ใช้ #'.$txn->user_id }}</p></td>
-                            <td class="px-4 py-3 text-right text-gray-900 dark:text-white">฿{{ number_format((float) data_get($txn->metadata, 'original_amount', $txn->amount), 2) }}</td>
-                            <td class="px-4 py-3">
+                            <td data-label="รหัส / ลูกค้า"><span><span class="tr-code">{{ $txn->transaction_id }}</span><span class="sub">{{ $txn->user->name ?? 'ผู้ใช้ #'.$txn->user_id }}</span></span></td>
+                            <td data-label="ยอด" class="num">฿{{ number_format((float) data_get($txn->metadata, 'original_amount', $txn->amount), 2) }}</td>
+                            <td data-label="ผล">
                                 @if($txn->status === 'completed')
-                                    <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300">เติมแล้ว</span>
+                                    <x-royal.status tone="success" icon="fa-circle-check" label="เติมแล้ว" />
                                 @else
-                                    <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300">ปฏิเสธ</span>
-                                    @if($txn->notes)<p class="text-xs text-gray-500 dark:text-gray-400 mt-1">{{ $txn->notes }}</p>@endif
+                                    <span><x-royal.status value="rejected" />@if($txn->notes)<span class="sub">{{ $txn->notes }}</span>@endif</span>
                                 @endif
                             </td>
-                            <td class="px-4 py-3 text-gray-700 dark:text-gray-300">{{ $by }} <span class="block text-xs text-gray-400 dark:text-gray-500">{{ $txn->updated_at->format('d/m/Y H:i') }}</span></td>
+                            <td data-label="โดย"><span>{{ $by }}<span class="sub">{{ $txn->updated_at->format('d/m/Y H:i') }}</span></span></td>
                         </tr>
                     @empty
-                        <tr><td colspan="4" class="px-4 py-8 text-center text-gray-500 dark:text-gray-400">ยังไม่มีรายการ</td></tr>
+                        <tr><td colspan="4" class="full"><x-royal.empty title="ยังไม่มีรายการ" /></td></tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
-    </section>
+    </x-royal.card>
 </div>
 @endsection
