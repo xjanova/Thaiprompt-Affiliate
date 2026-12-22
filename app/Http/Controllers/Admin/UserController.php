@@ -123,11 +123,8 @@ class UserController extends Controller
      */
     public function update(Request $request, User $user)
     {
-        // ✅ ตรวจสอบสิทธิ์ก่อนอัพเดท
+        // ✅ ตรวจสอบสิทธิ์ก่อนอัพเดท (บัญชีทีมงานคนอื่น รวมรหัสผ่าน แก้ได้เฉพาะ Super Admin)
         $this->authorize('update', $user);
-
-        // ⚠️ SECURITY: แก้บัญชี Super Admin (รวมรหัสผ่าน) ได้เฉพาะ Super Admin ด้วยกัน
-        abort_if($user->is_super_admin && ! auth()->user()->is_super_admin, 403, 'เฉพาะ Super Admin เท่านั้นที่แก้บัญชีนี้ได้');
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],

@@ -14,8 +14,14 @@
         @if($mlmMember)
             <a href="{{ route('admin.mlm.members.show', $mlmMember) }}" class="tr-btn"><i class="fas fa-network-wired"></i> ดูข้อมูลสมาชิกสายงาน</a>
         @endif
-        <a href="{{ route('admin.users.edit', $user) }}" class="tr-btn tr-btn-primary"><i class="fas fa-pen"></i> แก้ไขข้อมูล</a>
+        @can('update', $user)
+            <a href="{{ route('admin.users.edit', $user) }}" class="tr-btn tr-btn-primary"><i class="fas fa-pen"></i> แก้ไขข้อมูล</a>
+        @endcan
     </x-royal.page-header>
+
+    @cannot('update', $user)
+        @include('admin.users._staff-locked')
+    @endcannot
 
     <x-royal.stats :items="[
         ['label' => 'การยืนยันอีเมล', 'value' => $user->email_verified_at ? 'ยืนยันแล้ว' : 'รอยืนยัน', 'icon' => 'fa-envelope-circle-check', 'tone' => $user->email_verified_at ? 'success' : 'warning'],

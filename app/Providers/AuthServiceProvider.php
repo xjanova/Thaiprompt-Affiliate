@@ -35,6 +35,7 @@ class AuthServiceProvider extends ServiceProvider
 
         // ✅ เพิ่ม Admin Resource Policies
         \App\Models\User::class => \App\Policies\UserPolicy::class,
+        \App\Models\Role::class => \App\Policies\RolePolicy::class,
         \App\Models\Wallet::class => \App\Policies\WalletPolicy::class,
         \App\Models\NFCCard::class => \App\Policies\NFCCardPolicy::class,
         \App\Models\NFCReader::class => \App\Policies\NFCReaderPolicy::class,

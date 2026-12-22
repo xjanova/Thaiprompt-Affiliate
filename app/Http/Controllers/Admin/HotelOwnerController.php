@@ -20,7 +20,7 @@ class HotelOwnerController extends Controller
     public function index(Request $request)
     {
         $query = User::where('is_hotel_admin', true)
-            ->with(['managedHotel']);
+            ->with(['managedHotel', 'roleModel']); // roleModel ใช้ตรวจสิทธิ์ปุ่มรายแถว
 
         // ค้นหา
         if ($request->has('search')) {
@@ -162,6 +162,9 @@ class HotelOwnerController extends Controller
             ->with('managedHotel')
             ->findOrFail($id);
 
+        // 🔒 เจ้าของโรงแรมบางรายเป็นทีมงานด้วย → ใช้กฎบัญชีเดียวกับหน้าจัดการผู้ใช้ (UserPolicy)
+        $this->authorize('update', $hotelOwner);
+
         // ดึงรายการโรงแรมที่ยังไม่มีเจ้าของ หรือเป็นโรงแรมที่เจ้าของคนนี้จัดการอยู่
         $availableHotels = Hotel::where(function ($query) use ($hotelOwner) {
             $query->whereNull('owner_id')
@@ -213,6 +216,9 @@ class HotelOwnerController extends Controller
         $hotelOwner = User::where('is_hotel_admin', true)
             ->findOrFail($id);
 
+        // 🔒 เจ้าของโรงแรมบางรายเป็นทีมงานด้วย → ใช้กฎบัญชีเดียวกับหน้าจัดการผู้ใช้ (UserPolicy)
+        $this->authorize('update', $hotelOwner);
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => ['required', 'email', Rule::unique('users')->ignore($hotelOwner->id), new NotReservedEmailDomain],
@@ -261,6 +267,9 @@ class HotelOwnerController extends Controller
         $hotelOwner = User::where('is_hotel_admin', true)
             ->findOrFail($id);
 
+        // 🔒 เจ้าของโรงแรมบางรายเป็นทีมงานด้วย → ใช้กฎบัญชีเดียวกับหน้าจัดการผู้ใช้ (UserPolicy)
+        $this->authorize('update', $hotelOwner);
+
         if ($hotelOwner->blocked_at) {
             return response()->json([
                 'success' => false,
@@ -299,6 +308,9 @@ class HotelOwnerController extends Controller
         $hotelOwner = User::where('is_hotel_admin', true)
             ->findOrFail($id);
 
+        // 🔒 เจ้าของโรงแรมบางรายเป็นทีมงานด้วย → ใช้กฎบัญชีเดียวกับหน้าจัดการผู้ใช้ (UserPolicy)
+        $this->authorize('update', $hotelOwner);
+
         if (! $hotelOwner->blocked_at) {
             return response()->json([
                 'success' => false,
@@ -325,6 +337,14 @@ class HotelOwnerController extends Controller
     {
         $hotelOwner = User::where('is_hotel_admin', true)
             ->findOrFail($id);
+
+        // 🔒 เจ้าของโรงแรมบางรายเป็นทีมงานด้วย → ใช้กฎบัญชีเดียวกับหน้าจัดการผู้ใช้ (UserPolicy)
+        $this->authorize('delete', $hotelOwner);
+
+        // Policy ปล่อย super admin ผ่านทุกอย่าง → กันลบตัวเอง/ลบ super admin ซ้ำที่นี่ (เหมือน UserController::destroy)
+        if (auth()->id() === $hotelOwner->id || $hotelOwner->is_super_admin) {
+            return back()->with('error', 'ลบบัญชีของตัวเองหรือผู้ดูแลระบบสูงสุดไม่ได้');
+        }
 
         // ตรวจสอบว่ามีโรงแรมที่จัดการอยู่หรือไม่
         if ($hotelOwner->managedHotel) {

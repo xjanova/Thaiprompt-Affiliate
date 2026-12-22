@@ -21,9 +21,6 @@ use Illuminate\Support\Facades\Log;
  */
 class UserSuspensionService
 {
-    /** role ที่ถือว่าเป็นทีมงาน — ระงับ/ยกเลิกระงับได้เฉพาะ super admin */
-    public const STAFF_ROLES = ['admin', 'super_admin', 'moderator'];
-
     /**
      * ระงับบัญชี (ย้อนกลับได้) — เพิกถอน token แอปทั้งหมด + ปล่อยงานไรเดอร์ (User::suspend)
      *
@@ -37,7 +34,7 @@ class UserSuspensionService
         if ($target->is_super_admin) {
             return $this->result(false, 'error', 'CANNOT_SUSPEND_SUPER_ADMIN', 'ไม่สามารถระงับผู้ดูแลระบบสูงสุดได้', 409);
         }
-        if ($this->isStaff($target) && ! $admin->is_super_admin) {
+        if ($target->isStaffAccount() && ! $admin->is_super_admin) {
             return $this->result(false, 'error', 'STAFF_REQUIRES_SUPER_ADMIN', 'ระงับบัญชีทีมงาน (แอดมิน/ผู้ดูแล) ได้เฉพาะผู้ดูแลระบบสูงสุดเท่านั้น', 403);
         }
         if ($target->isSuspended()) {
@@ -62,7 +59,7 @@ class UserSuspensionService
      */
     public function unsuspend(User $target, User $admin): array
     {
-        if ($this->isStaff($target) && ! $admin->is_super_admin) {
+        if ($target->isStaffAccount() && ! $admin->is_super_admin) {
             return $this->result(false, 'error', 'STAFF_REQUIRES_SUPER_ADMIN', 'ยกเลิกการระงับบัญชีทีมงาน (แอดมิน/ผู้ดูแล) ได้เฉพาะผู้ดูแลระบบสูงสุดเท่านั้น', 403);
         }
         if (! $target->isSuspended()) {
@@ -77,14 +74,6 @@ class UserSuspensionService
         ]);
 
         return $this->result(true, 'success', 'UNSUSPENDED', 'ยกเลิกการระงับบัญชี '.$target->name.' เรียบร้อย');
-    }
-
-    /**
-     * บัญชีทีมงาน (admin / super_admin / moderator หรือธง super admin)
-     */
-    public function isStaff(User $user): bool
-    {
-        return (bool) $user->is_super_admin || in_array($user->role, self::STAFF_ROLES, true);
     }
 
     /**
