@@ -60,7 +60,11 @@ class MarketplaceAccountController extends Controller
             'total_commission' => MarketplaceAccount::sum('total_commission'),
         ];
 
+        // จำนวนต่อแท็บสถานะ (นับทั้งระบบ)
+        $statusCounts = MarketplaceAccount::selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
+
         return view('admin.marketplace.accounts.index', compact(
+            'statusCounts',
             'accounts',
             'platforms',
             'stats'
@@ -274,7 +278,7 @@ class MarketplaceAccountController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
+                'message' => 'ทดสอบการเชื่อมต่อไม่สำเร็จ กรุณาตรวจคีย์ของร้านแล้วลองใหม่ (รายละเอียดอยู่ใน log)',
             ], 500);
         }
     }
@@ -308,7 +312,7 @@ class MarketplaceAccountController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'Sync ล้มเหลว: '.$e->getMessage(),
+                'message' => 'ซิงก์ข้อมูลไม่สำเร็จ กรุณาตรวจการเชื่อมต่อของร้านแล้วลองใหม่ (รายละเอียดอยู่ใน log)',
             ], 500);
         }
     }
@@ -342,7 +346,7 @@ class MarketplaceAccountController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'Sync ล้มเหลว: '.$e->getMessage(),
+                'message' => 'ซิงก์ข้อมูลไม่สำเร็จ กรุณาตรวจการเชื่อมต่อของร้านแล้วลองใหม่ (รายละเอียดอยู่ใน log)',
             ], 500);
         }
     }
@@ -380,7 +384,7 @@ class MarketplaceAccountController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'Sync ล้มเหลว: '.$e->getMessage(),
+                'message' => 'ซิงก์ข้อมูลไม่สำเร็จ กรุณาตรวจการเชื่อมต่อของร้านแล้วลองใหม่ (รายละเอียดอยู่ใน log)',
             ], 500);
         }
     }

@@ -138,7 +138,7 @@
                                 <i class="fas fa-lock mr-1 text-tr-danger"></i>
                                 App Secret <span class="text-tr-danger">*</span>
                             </label>
-                            <input type="password" name="app_secret" value="{{ old('app_secret') }}" required
+                            <input type="password" name="app_secret" autocomplete="new-password" required
                                    placeholder="API App Secret"
                                    class="w-full px-4 py-3 border-2 border-tr-field rounded-xl focus:border-tr-gold-line focus:ring-4 focus:ring-tr-gold-line transition-all font-mono text-sm bg-tr-surface">
                             @error('app_secret')
@@ -152,7 +152,7 @@
                                 <i class="fas fa-ticket-alt mr-1 text-tr-success"></i>
                                 Access Token
                             </label>
-                            <input type="text" name="access_token" value="{{ old('access_token') }}"
+                            <input type="text" name="access_token" autocomplete="new-password"
                                    placeholder="OAuth Access Token (ถ้ามี)"
                                    class="w-full px-4 py-3 border-2 border-tr-field rounded-xl focus:border-tr-gold-line focus:ring-4 focus:ring-tr-gold-line transition-all font-mono text-sm bg-tr-surface">
                         </div>
@@ -188,7 +188,7 @@
                                 <label class="block text-sm font-semibold text-tr-ink mb-2">
                                     Partner Key (Shopee)
                                 </label>
-                                <input type="password" name="partner_key" value="{{ old('partner_key') }}"
+                                <input type="password" name="partner_key" autocomplete="new-password"
                                        placeholder="Shopee Partner Key"
                                        class="w-full px-4 py-3 border-2 border-tr-field rounded-xl focus:border-tr-gold-line focus:ring-4 focus:ring-tr-gold-line transition-all font-mono text-sm bg-tr-surface">
                             </div>

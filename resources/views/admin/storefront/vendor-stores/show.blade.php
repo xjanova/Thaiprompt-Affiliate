@@ -1,4 +1,4 @@
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('own-errors', '1')
 
@@ -13,7 +13,7 @@
         'violet' => 'var(--tr-gold-ink)',
         'mute' => 'var(--ink2)',
     ];
-    $pill = fn (string $color) => "background:color-mix(in srgb, {$color} 16%, transparent); color:{$color};";
+    $pill = fn (string $color) => "background:color-mix(in srgb, {$color} 16%, transparent); color:color-mix(in srgb, {$color} 74%, var(--ink));";
     $row = 'display:flex; justify-content:space-between; gap:12px; font-size:13px; padding:7px 0; border-top:1px dashed color-mix(in srgb, var(--ink2) 16%, transparent);';
     $th = 'padding:10px 14px; text-align:left; font-size:11px; font-weight:700; color:var(--ink2); white-space:nowrap;';
     $td = 'padding:10px 14px; font-size:13px; color:var(--ink); vertical-align:middle;';
@@ -46,53 +46,32 @@
 @endphp
 
 @section('content')
-<div style="display:flex; flex-direction:column; gap:18px;">
-
-    {{-- ===== หัวร้าน ===== --}}
-    <div class="tp-card" style="padding:22px;">
-        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:16px; align-items:flex-start;">
-            <div style="display:flex; gap:14px; align-items:center; min-width:0;">
-                @if($store->logo_url)
-                    <img src="{{ $store->logo_url }}" alt="" style="width:64px; height:64px; border-radius:18px; object-fit:cover; box-shadow:var(--inset-sm); flex:none;">
-                @else
-                    <span class="tp-tile" style="width:64px; height:64px; border-radius:18px; font-size:26px;"><i class="fas fa-store" aria-hidden="true"></i></span>
+<x-royal.page-header :title="$store->store_name" icon="fa-store" :back="route('admin.storefront.vendor-stores.index')">
+        @if($store->store_slug && \Illuminate\Support\Facades\Route::has('store.show'))
+                    <a href="{{ route('store.show', $store->store_slug) }}" target="_blank" rel="noopener" class="tr-btn"><i class="fas fa-up-right-from-square" aria-hidden="true"></i> ดูหน้าร้าน</a>
                 @endif
-                <div style="min-width:0;">
-                    <div style="font-size:11px; color:var(--ink2); font-weight:600;">หลังบ้าน · ร้านค้า · #{{ $store->id }}</div>
-                    <h1 style="font-size:clamp(20px,4vw,27px); font-weight:800; margin:2px 0 0; overflow-wrap:anywhere;">{{ $store->store_name }}</h1>
-                    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:7px;">
+                <a href="{{ route('admin.storefront.vendor-stores.edit', $store) }}" class="tr-btn tr-btn-primary"><i class="fas fa-pen" aria-hidden="true"></i> แก้ไข / แพ็กเกจ</a>
+    </x-royal.page-header>
+
+    <div class="flex flex-wrap items-center gap-2 mb-4">
+        @if($store->logo_url)
+            <img src="{{ $store->logo_url }}" alt="" class="w-12 h-12 rounded-xl object-cover flex-none">
+        @endif
                         <span class="tp-pill" style="{{ $pill($sColor) }}">{{ $sLabel }}</span>
                         <span class="tp-pill" style="{{ $pill($store->is_active ? $c['ok'] : $c['mute']) }}">{{ $store->is_active ? 'เปิดขาย' : 'ปิดขาย' }}</span>
                         @if($store->is_verified)<span class="tp-pill" style="{{ $pill($c['info']) }}"><i class="fas fa-check" aria-hidden="true"></i> ยืนยันแล้ว</span>@endif
                         @if($store->is_featured_home)<span class="tp-pill tp-pill-gold"><i class="fas fa-star" aria-hidden="true"></i> ร้านแนะนำ</span>@endif
                         <span class="tp-pill tp-pill-soft tp-num">{{ $store->store_slug }}</span>
-                    </div>
-                </div>
-            </div>
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                @if($store->store_slug && \Illuminate\Support\Facades\Route::has('store.show'))
-                    <a href="{{ route('store.show', $store->store_slug) }}" target="_blank" rel="noopener" class="tp-btn tp-btn-sm"><i class="fas fa-up-right-from-square"></i> ดูหน้าร้าน</a>
-                @endif
-                <a href="{{ route('admin.storefront.vendor-stores.edit', $store) }}" class="tp-btn tp-btn-sm tp-btn-primary"><i class="fas fa-pen"></i> แก้ไข / แพ็กเกจ</a>
-                <a href="{{ route('admin.storefront.vendor-stores.index') }}" class="tp-btn tp-btn-sm"><i class="fas fa-arrow-left"></i> รายการร้าน</a>
-            </div>
-        </div>
     </div>
 
-    @if($errors->any())
-        <div class="tp-card" style="padding:14px 18px; border-left:4px solid {{ $c['bad'] }};">
-            <ul style="margin:0; padding-left:18px; font-size:13px;">
-                @foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach
-            </ul>
-        </div>
-    @endif
+<div class="space-y-4 md:space-y-5">
 
     {{-- ===== คำขอเปิดร้าน (รออนุมัติ) ===== --}}
     @if($store->status === 'pending')
-        <div class="tp-card" style="border-left:4px solid {{ $c['warn'] }};" x-data="{ showReject: false, busy: false }">
+        <div class="tp-card ![border-left:4px_solid_var(--tr-warning)]" x-data="{ showReject: false, busy: false }">
             <div class="tp-section-h">⏳ ร้านนี้รออนุมัติ</div>
-            <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">อนุมัติแล้วเจ้าของจะได้บทบาทผู้ขายและเข้าหลังร้านได้ทันที</div>
-            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">
+            <div class="text-[12.5px] text-tr-muted mt-[4px]">อนุมัติแล้วเจ้าของจะได้บทบาทผู้ขายและเข้าหลังร้านได้ทันที</div>
+            <div class="flex gap-[10px] flex-wrap mt-[12px]">
                 <form method="POST" action="{{ route('admin.seller-applications.approve', $store->id) }}"
                       data-confirm="{{ 'อนุมัติร้าน '.$store->store_name.' ?' }}" @submit="busy = true">
                     @csrf
@@ -100,88 +79,82 @@
                 </form>
                 <button type="button" class="tp-btn tp-btn-sm" @click="showReject = !showReject"><i class="fas fa-xmark"></i> ปฏิเสธ</button>
             </div>
-            <form x-show="showReject" x-cloak method="POST" action="{{ route('admin.seller-applications.reject', $store->id) }}" class="flex"
-                  style="margin-top:12px; gap:10px; flex-wrap:wrap; align-items:flex-start;" @submit="busy = true">
+            <form x-show="showReject" x-cloak method="POST" action="{{ route('admin.seller-applications.reject', $store->id) }}" class="flex mt-[12px] gap-[10px] flex-wrap items-start"
+ @submit="busy = true">
                 @csrf
-                <textarea name="reason" rows="2" maxlength="500" required class="tp-input" style="flex:1; min-width:220px;" placeholder="เหตุผลที่ปฏิเสธ (ผู้สมัครจะเห็น)"></textarea>
-                <button type="submit" class="tp-btn tp-btn-sm" style="background:var(--tr-danger-fill); color:#fff;" :disabled="busy">ยืนยันปฏิเสธ</button>
+                <textarea name="reason" rows="2" maxlength="500" required class="tp-input !flex-1 !min-w-[220px]" placeholder="เหตุผลที่ปฏิเสธ (ผู้สมัครจะเห็น)"></textarea>
+                <button type="submit" class="tp-btn tp-btn-sm ![background:var(--tr-danger-fill)] !text-white" :disabled="busy">ยืนยันปฏิเสธ</button>
             </form>
         </div>
     @endif
 
     {{-- ===== KPI ===== --}}
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:14px;">
-        @foreach([
+    @php
+        $trStats = [];
+        foreach ([
             ['สินค้า', number_format((int) ($stats['products_count'] ?? 0)), 'fa-box', null, route('admin.ecommerce.products.index', ['store_id' => $store->id])],
             ['ออเดอร์', number_format((int) ($stats['orders_count'] ?? 0)), 'fa-receipt', $c['info'], null],
             ['ยอดขาย (ชำระแล้ว)', $money($stats['total_revenue'] ?? 0), 'fa-sack-dollar', $c['ok'], null],
             ['คะแนนรีวิว', number_format((float) ($stats['avg_rating'] ?? 0), 1).' ★ ('.number_format((int) ($stats['reviews_count'] ?? 0)).')', 'fa-star', $c['warn'], null],
-        ] as [$label, $value, $icon, $color, $url])
-            @if($url)<a href="{{ $url }}" class="tp-card tp-card-hover" style="padding:16px; text-decoration:none; color:inherit;">@else<div class="tp-card" style="padding:16px;">@endif
-                <div style="display:flex; align-items:center; gap:12px;">
-                    <div class="tp-tile" style="width:40px; height:40px; font-size:16px; {{ $color ? 'background:'.$color.';' : '' }}"><i class="fas {{ $icon }}"></i></div>
-                    <div style="min-width:0;">
-                        <div class="tp-num" style="font-size:19px; font-weight:800; line-height:1.15; overflow-wrap:anywhere;">{{ $value }}</div>
-                        <div style="font-size:12px; color:var(--ink2); margin-top:2px;">{{ $label }}</div>
-                    </div>
-                </div>
-            @if($url)</a>@else</div>@endif
-        @endforeach
-    </div>
+        ] as [$label, $value, $icon, $color, $url]) {
+            $trStats[] = ['label' => $label, 'value' => $value, 'icon' => $icon, 'href' => $url, 'tone' => collect(['danger', 'warning', 'success', 'info'])->first(fn ($t) => str_contains((string) $color, $t))];
+        }
+    @endphp
+    <x-royal.stats :items="$trStats" />
 
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:16px; align-items:start;">
+    <div class="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-[16px] items-start">
         {{-- ส่วนแบ่งรายได้ --}}
         <div class="tp-card">
-            <div class="tp-section-h" style="margin-bottom:8px;"><i class="fas fa-scale-balanced" style="color:var(--accent1);"></i> GP และรายได้ของร้าน</div>
+            <div class="tp-section-h !mb-[8px]"><i class="fas fa-scale-balanced [color:var(--accent1)]"></i> GP และรายได้ของร้าน</div>
             @if($gpInfo)
-                <div class="tp-well" style="padding:12px 14px; margin-bottom:10px;">
-                    <div style="display:flex; align-items:baseline; gap:10px; flex-wrap:wrap;">
-                        <span class="tp-num" style="font-size:24px; font-weight:800; color:var(--deep1);">{{ rtrim(rtrim(number_format((float) $gpInfo['rate'], 2), '0'), '.') }}%</span>
-                        <span style="font-size:12.5px; color:var(--ink2);">{{ $gpInfo['label_th'] }}</span>
+                <div class="tp-well ![padding:12px_14px] !mb-[10px]">
+                    <div class="flex [align-items:baseline] gap-[10px] flex-wrap">
+                        <span class="tp-num text-[24px] font-extrabold [color:var(--deep1)]">{{ rtrim(rtrim(number_format((float) $gpInfo['rate'], 2), '0'), '.') }}%</span>
+                        <span class="text-[12.5px] text-tr-muted">{{ $gpInfo['label_th'] }}</span>
                     </div>
-                    <div style="font-size:11.5px; color:var(--ink2); margin-top:3px;">อัตรา GP ที่สินค้าทั่วไปของร้านนี้โดนตอนนี้ (สินค้าที่แอดมินตั้งอัตราเฉพาะจะต่างออกไป)</div>
+                    <div class="text-[11.5px] text-tr-muted mt-[3px]">อัตรา GP ที่สินค้าทั่วไปของร้านนี้โดนตอนนี้ (สินค้าที่แอดมินตั้งอัตราเฉพาะจะต่างออกไป)</div>
                 </div>
             @endif
             @if($earnings)
-                <div style="{{ $row }}"><span style="color:var(--ink2);">ยอดขายที่แบ่งเงินแล้ว</span><span class="tp-num">{{ $money($earnings['gross']) }}</span></div>
-                <div style="{{ $row }}"><span style="color:var(--ink2);">GP ที่แพลตฟอร์มได้</span><span class="tp-num" style="color:{{ $c['info'] }};">{{ $money($earnings['gp']) }}</span></div>
-                <div style="{{ $row }}"><span style="color:var(--ink2);">VAT ที่หัก</span><span class="tp-num">{{ $money($earnings['vat']) }}</span></div>
-                <div style="{{ $row }}"><span style="color:var(--ink2);">ค่าแนะนำ (กองทุน)</span><span class="tp-num">{{ $money($earnings['pool']) }}</span></div>
-                <div style="{{ $row }}"><span style="color:var(--ink2);">รอโอนให้ร้าน</span><span class="tp-num" style="color:{{ $c['warn'] }}; font-weight:700;">{{ $money($earnings['pending']) }}</span></div>
-                <div style="{{ $row }}"><span style="color:var(--ink2);">โอนเข้ากระเป๋าแล้ว</span><span class="tp-num" style="color:{{ $c['ok'] }}; font-weight:700;">{{ $money($earnings['paid']) }}</span></div>
+                <div class="flex justify-between gap-[12px] text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)]"><span class="text-tr-muted">ยอดขายที่แบ่งเงินแล้ว</span><span class="tp-num">{{ $money($earnings['gross']) }}</span></div>
+                <div class="flex justify-between gap-[12px] text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)]"><span class="text-tr-muted">GP ที่แพลตฟอร์มได้</span><span class="tp-num [color:var(--tr-info)]">{{ $money($earnings['gp']) }}</span></div>
+                <div class="flex justify-between gap-[12px] text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)]"><span class="text-tr-muted">VAT ที่หัก</span><span class="tp-num">{{ $money($earnings['vat']) }}</span></div>
+                <div class="flex justify-between gap-[12px] text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)]"><span class="text-tr-muted">ค่าแนะนำ (กองทุน)</span><span class="tp-num">{{ $money($earnings['pool']) }}</span></div>
+                <div class="flex justify-between gap-[12px] text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)]"><span class="text-tr-muted">รอโอนให้ร้าน</span><span class="tp-num [color:var(--tr-warning)] font-bold">{{ $money($earnings['pending']) }}</span></div>
+                <div class="flex justify-between gap-[12px] text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)]"><span class="text-tr-muted">โอนเข้ากระเป๋าแล้ว</span><span class="tp-num [color:var(--tr-success)] font-bold">{{ $money($earnings['paid']) }}</span></div>
             @endif
         </div>
 
         {{-- ข้อมูลร้าน --}}
         <div class="tp-card">
-            <div class="tp-section-h" style="margin-bottom:8px;"><i class="fas fa-id-card" style="color:var(--accent1);"></i> ข้อมูลร้านและเจ้าของ</div>
-            <div style="{{ $row }}"><span style="color:var(--ink2);">เจ้าของ</span>
-                <span style="text-align:right;">
+            <div class="tp-section-h !mb-[8px]"><i class="fas fa-id-card [color:var(--accent1)]"></i> ข้อมูลร้านและเจ้าของ</div>
+            <div class="flex justify-between gap-[12px] text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)]"><span class="text-tr-muted">เจ้าของ</span>
+                <span class="text-right">
                     @if($owner)
-                        <a href="{{ route('admin.users.show', $owner->id) }}" style="color:var(--deep1);">{{ $owner->name }}</a>
-                        <div style="font-size:11.5px; color:var(--ink2);">{{ $owner->email }}</div>
+                        <a class="[color:var(--deep1)]" href="{{ route('admin.users.show', $owner->id) }}">{{ $owner->name }}</a>
+                        <div class="text-[11.5px] text-tr-muted">{{ $owner->email }}</div>
                     @else
                         ไม่พบบัญชี
                     @endif
                 </span>
             </div>
             @if($owner)
-                <div style="{{ $row }}"><span style="color:var(--ink2);">KYC เจ้าของ</span><span class="tp-pill {{ $owner->kyc_status === 'approved' ? 'tp-pill-gold' : 'tp-pill-soft' }}">{{ $owner->kyc_status ?? 'ยังไม่ส่ง' }}</span></div>
+                <div class="flex justify-between gap-[12px] text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)]"><span class="text-tr-muted">KYC เจ้าของ</span><span class="tp-pill {{ $owner->kyc_status === 'approved' ? 'tp-pill-gold' : 'tp-pill-soft' }}">{{ $owner->kyc_status ?? 'ยังไม่ส่ง' }}</span></div>
             @endif
-            <div style="{{ $row }}"><span style="color:var(--ink2);">ประเภทธุรกิจ</span><span>{{ $store->business_type === 'company' ? 'นิติบุคคล' : 'บุคคลธรรมดา' }}{{ $store->company_name ? ' · '.$store->company_name : '' }}</span></div>
-            @if($store->tax_id)<div style="{{ $row }}"><span style="color:var(--ink2);">เลขผู้เสียภาษี</span><span class="tp-num">{{ $store->tax_id }}</span></div>@endif
-            <div style="{{ $row }}"><span style="color:var(--ink2);">จด VAT</span><span>{{ $store->vat_registered ? (app(\App\Services\Pricing\PricingEngine::class)->buyerVatEnabled() ? 'จดแล้ว (VAT เก็บจากลูกค้า ไม่หักจากร้าน)' : 'จดแล้ว (หัก VAT 7/107)') : 'ไม่ได้จด' }}</span></div>
-            <div style="{{ $row }}"><span style="color:var(--ink2);">แพ็กเกจ</span><span>{{ $store->package?->display_name ?? $store->package?->package_name ?? 'ไม่มี' }}{{ $store->subscription_status ? ' · '.$store->subscription_status : '' }}</span></div>
-            @if($store->subscription_expires_at)<div style="{{ $row }}"><span style="color:var(--ink2);">หมดอายุแพ็กเกจ</span><span class="tp-num">{{ $store->subscription_expires_at->format('d/m/Y') }}</span></div>@endif
-            <div style="{{ $row }}"><span style="color:var(--ink2);">ติดต่อ</span><span style="text-align:right;">{{ $store->store_phone ?: '-' }}<div style="font-size:11.5px; color:var(--ink2);">{{ $store->store_email }}</div></span></div>
-            <div style="{{ $row }}"><span style="color:var(--ink2);">ที่อยู่</span><span style="text-align:right; max-width:60%;">{{ trim(implode(' ', array_filter([$store->store_address, $store->store_city, $store->store_state, $store->store_postal_code]))) ?: '-' }}</span></div>
-            <div style="{{ $row }}"><span style="color:var(--ink2);">ส่งด้วยไรเดอร์</span>
-                <span style="text-align:right;">
+            <div class="flex justify-between gap-[12px] text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)]"><span class="text-tr-muted">ประเภทธุรกิจ</span><span>{{ $store->business_type === 'company' ? 'นิติบุคคล' : 'บุคคลธรรมดา' }}{{ $store->company_name ? ' · '.$store->company_name : '' }}</span></div>
+            @if($store->tax_id)<div class="flex justify-between gap-[12px] text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)]"><span class="text-tr-muted">เลขผู้เสียภาษี</span><span class="tp-num">{{ $store->tax_id }}</span></div>@endif
+            <div class="flex justify-between gap-[12px] text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)]"><span class="text-tr-muted">จด VAT</span><span>{{ $store->vat_registered ? (app(\App\Services\Pricing\PricingEngine::class)->buyerVatEnabled() ? 'จดแล้ว (VAT เก็บจากลูกค้า ไม่หักจากร้าน)' : 'จดแล้ว (หัก VAT 7/107)') : 'ไม่ได้จด' }}</span></div>
+            <div class="flex justify-between gap-[12px] text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)]"><span class="text-tr-muted">แพ็กเกจ</span><span>{{ $store->package?->display_name ?? $store->package?->package_name ?? 'ไม่มี' }}{{ $store->subscription_status ? ' · '.$store->subscription_status : '' }}</span></div>
+            @if($store->subscription_expires_at)<div class="flex justify-between gap-[12px] text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)]"><span class="text-tr-muted">หมดอายุแพ็กเกจ</span><span class="tp-num">{{ $store->subscription_expires_at->format('d/m/Y') }}</span></div>@endif
+            <div class="flex justify-between gap-[12px] text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)]"><span class="text-tr-muted">ติดต่อ</span><span class="text-right">{{ $store->store_phone ?: '-' }}<div class="text-[11.5px] text-tr-muted">{{ $store->store_email }}</div></span></div>
+            <div class="flex justify-between gap-[12px] text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)]"><span class="text-tr-muted">ที่อยู่</span><span class="text-right max-w-[60%]">{{ trim(implode(' ', array_filter([$store->store_address, $store->store_city, $store->store_state, $store->store_postal_code]))) ?: '-' }}</span></div>
+            <div class="flex justify-between gap-[12px] text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)]"><span class="text-tr-muted">ส่งด้วยไรเดอร์</span>
+                <span class="text-right">
                     {{ $store->rider_delivery_enabled ? 'เปิด' : 'ปิด' }}
-                    <div style="font-size:11.5px; color:var(--ink2);">{{ $store->hasPickupLocation() ? 'ตั้งจุดรับของแล้ว' : 'ยังไม่ตั้งจุดรับของ' }}</div>
+                    <div class="text-[11.5px] text-tr-muted">{{ $store->hasPickupLocation() ? 'ตั้งจุดรับของแล้ว' : 'ยังไม่ตั้งจุดรับของ' }}</div>
                 </span>
             </div>
-            <div style="{{ $row }}"><span style="color:var(--ink2);">สมัครเมื่อ</span><span class="tp-num">{{ $store->created_at?->format('d/m/Y') }}</span></div>
+            <div class="flex justify-between gap-[12px] text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)]"><span class="text-tr-muted">สมัครเมื่อ</span><span class="tp-num">{{ $store->created_at?->format('d/m/Y') }}</span></div>
         </div>
     </div>
 
@@ -189,63 +162,63 @@
     @if($store->status !== 'pending' && ! $store->isPlatformStore())
         <div class="tp-card" style="border-left:4px solid {{ $isBlocked ? $c['bad'] : ($isClosed ? $c['mute'] : 'transparent') }};" x-data="{ open: false, busy: false }">
             @if($isBlocked)
-                <div class="tp-section-h" style="color:{{ $c['bad'] }};"><i class="fas fa-ban" aria-hidden="true"></i> ร้านนี้ถูกระงับอยู่</div>
-                <div style="font-size:13px; margin-top:6px;">เหตุผล: {{ $store->suspension_reason ?: '-' }}</div>
-                <form method="POST" action="{{ route('admin.storefront.vendor-stores.unsuspend', $store) }}" style="margin-top:12px;"
+                <div class="tp-section-h ![color:var(--tr-danger)]"><i class="fas fa-ban" aria-hidden="true"></i> ร้านนี้ถูกระงับอยู่</div>
+                <div class="text-[13px] mt-[6px]">เหตุผล: {{ $store->suspension_reason ?: '-' }}</div>
+                <form class="mt-[12px]" method="POST" action="{{ route('admin.storefront.vendor-stores.unsuspend', $store) }}"
                       data-confirm="{{ 'เปิดร้าน '.$store->store_name.' ให้กลับมาขายได้?' }}" @submit="busy = true">
                     @csrf
                     <button type="submit" class="tp-btn tp-btn-sm tp-btn-primary" :disabled="busy"><i class="fas fa-lock-open"></i> ยกเลิกการระงับ / เปิดร้าน</button>
                 </form>
             @elseif($isClosed)
-                <div class="tp-section-h" style="color:var(--ink2);"><i class="fas fa-store-slash"></i> ร้านนี้ปิดถาวร</div>
+                <div class="tp-section-h !text-tr-muted"><i class="fas fa-store-slash"></i> ร้านนี้ปิดถาวร</div>
                 @if($ownerDeleted)
-                    <div style="font-size:13px; margin-top:6px; line-height:1.6;">เจ้าของร้านลบบัญชีแล้ว (PDPA) — ร้านนี้เปิดขายหรือกลับมาแสดงต่อสาธารณะไม่ได้</div>
+                    <div class="text-[13px] mt-[6px] [line-height:1.6]">เจ้าของร้านลบบัญชีแล้ว (PDPA) — ร้านนี้เปิดขายหรือกลับมาแสดงต่อสาธารณะไม่ได้</div>
                 @else
-                    <div style="font-size:13px; margin-top:6px; line-height:1.6;">ใบสมัครเปิดร้านถูกปฏิเสธ · เหตุผล: {{ $store->suspension_reason ?: '-' }}</div>
-                    <div style="font-size:12px; color:var(--ink2); margin-top:6px; line-height:1.6;">
+                    <div class="text-[13px] mt-[6px] [line-height:1.6]">ใบสมัครเปิดร้านถูกปฏิเสธ · เหตุผล: {{ $store->suspension_reason ?: '-' }}</div>
+                    <div class="text-[12px] text-tr-muted mt-[6px] [line-height:1.6]">
                         ถ้าจะให้เปิดร้าน ผู้สมัครต้องแก้ไขและยื่นคำขอใหม่ แล้วอนุมัติผ่านหน้าคำขอเปิดร้าน (ได้บทบาทผู้ขายและแพ็กเกจครบ)
                     </div>
-                    <a href="{{ route('admin.seller-applications.index') }}" class="tp-btn tp-btn-sm" style="margin-top:10px;"><i class="fas fa-inbox"></i> ไปหน้าคำขอเปิดร้าน</a>
+                    <a href="{{ route('admin.seller-applications.index') }}" class="tp-btn tp-btn-sm !mt-[10px]"><i class="fas fa-inbox"></i> ไปหน้าคำขอเปิดร้าน</a>
                 @endif
             @else
-                <div style="display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; align-items:center;">
+                <div class="flex justify-between gap-[12px] flex-wrap items-center">
                     <div>
-                        <div class="tp-section-h"><i class="fas fa-shield-halved" style="color:var(--accent1);"></i> ระงับร้าน</div>
-                        <div style="font-size:12.5px; color:var(--ink2); margin-top:3px;">ร้านจะขายและเข้าหลังร้านไม่ได้จนกว่าจะเปิดอีกครั้ง เจ้าของร้านได้รับแจ้งพร้อมเหตุผล</div>
+                        <div class="tp-section-h"><i class="fas fa-shield-halved [color:var(--accent1)]"></i> ระงับร้าน</div>
+                        <div class="text-[12.5px] text-tr-muted mt-[3px]">ร้านจะขายและเข้าหลังร้านไม่ได้จนกว่าจะเปิดอีกครั้ง เจ้าของร้านได้รับแจ้งพร้อมเหตุผล</div>
                     </div>
-                    <button type="button" class="tp-btn tp-btn-sm" style="color:{{ $c['bad'] }};" @click="open = !open"><i class="fas fa-ban"></i> ระงับร้านนี้</button>
+                    <button type="button" class="tp-btn tp-btn-sm ![color:var(--tr-danger)]" @click="open = !open"><i class="fas fa-ban"></i> ระงับร้านนี้</button>
                 </div>
-                <form x-show="open" x-cloak method="POST" action="{{ route('admin.storefront.vendor-stores.suspend', $store) }}" class="flex"
-                      style="margin-top:12px; gap:10px; flex-wrap:wrap; align-items:flex-start;"
+                <form x-show="open" x-cloak method="POST" action="{{ route('admin.storefront.vendor-stores.suspend', $store) }}" class="flex mt-[12px] gap-[10px] flex-wrap items-start"
+
                       data-confirm="{{ 'ยืนยันระงับร้าน '.$store->store_name.' ?' }}" data-confirm-tone="danger" @submit="busy = true">
                     @csrf
-                    <textarea name="reason" rows="2" minlength="5" maxlength="500" required class="tp-input" style="flex:1; min-width:220px;" placeholder="เหตุผลที่ระงับ (เจ้าของร้านจะเห็น)">{{ old('reason') }}</textarea>
-                    <button type="submit" class="tp-btn tp-btn-sm" style="background:var(--tr-danger-fill); color:#fff;" :disabled="busy">ยืนยันระงับ</button>
+                    <textarea name="reason" rows="2" minlength="5" maxlength="500" required class="tp-input !flex-1 !min-w-[220px]" placeholder="เหตุผลที่ระงับ (เจ้าของร้านจะเห็น)">{{ old('reason') }}</textarea>
+                    <button type="submit" class="tp-btn tp-btn-sm ![background:var(--tr-danger-fill)] !text-white" :disabled="busy">ยืนยันระงับ</button>
                 </form>
             @endif
         </div>
     @endif
 
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr)); gap:16px;">
+    <div class="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr))] gap-[16px]">
         {{-- ออเดอร์ล่าสุด --}}
-        <div class="tp-card" style="padding:0; overflow:hidden;">
-            <div style="padding:14px 18px; box-shadow:var(--inset-sm);"><div class="tp-section-h">ออเดอร์ล่าสุด</div></div>
-            <div style="overflow-x:auto;">
-                <table style="width:100%; min-width:420px; border-collapse:collapse;">
+        <div class="tp-card !p-0 !overflow-hidden">
+            <div class="[padding:14px_18px] [box-shadow:var(--inset-sm)]"><div class="tp-section-h">ออเดอร์ล่าสุด</div></div>
+            <div class="tr-table-wrap">
+                <table class="tr-table">
                     <tbody>
                         @forelse($recentOrders as $order)
-                            <tr style="border-top:1px solid color-mix(in srgb, var(--ink2) 12%, transparent);">
-                                <td style="{{ $td }}">
-                                    <a href="{{ route('admin.ecommerce.orders.show', $order) }}" class="tp-num" style="font-weight:700; color:var(--deep1); text-decoration:none;">#{{ $order->order_number }}</a>
-                                    <div style="font-size:11.5px; color:var(--ink2);">{{ $order->user?->name ?? '-' }} · {{ $order->created_at?->format('d/m H:i') }}</div>
+                            <tr class="[border-top:1px_solid_color-mix(in_srgb,var(--ink2)_12%,transparent)]">
+                                <td class="[padding:10px_14px] text-[13px] text-tr-ink [vertical-align:middle]">
+                                    <a href="{{ route('admin.ecommerce.orders.show', $order) }}" class="tp-num font-bold [color:var(--deep1)] no-underline">#{{ $order->order_number }}</a>
+                                    <div class="text-[11.5px] text-tr-muted">{{ $order->user?->name ?? '-' }} · {{ $order->created_at?->format('d/m H:i') }}</div>
                                 </td>
-                                <td style="{{ $td }} text-align:right; white-space:nowrap;">
-                                    <div class="tp-num" style="font-weight:700;">{{ $money($order->total_amount) }}</div>
+                                <td class="[padding:10px_14px] text-[13px] text-tr-ink [vertical-align:middle] text-right whitespace-nowrap">
+                                    <div class="tp-num font-bold">{{ $money($order->total_amount) }}</div>
                                     <span class="tp-pill tp-pill-soft">{{ $order->status_label }}</span>
                                 </td>
                             </tr>
                         @empty
-                            <tr><td style="padding:30px; text-align:center; color:var(--ink2);">ร้านนี้ยังไม่มีออเดอร์</td></tr>
+                            <tr><td class="p-[30px] text-center text-tr-muted">ร้านนี้ยังไม่มีออเดอร์</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -253,27 +226,27 @@
         </div>
 
         {{-- สินค้าล่าสุด --}}
-        <div class="tp-card" style="padding:0; overflow:hidden;">
-            <div style="padding:14px 18px; display:flex; justify-content:space-between; align-items:center; box-shadow:var(--inset-sm);">
+        <div class="tp-card !p-0 !overflow-hidden">
+            <div class="[padding:14px_18px] flex justify-between items-center [box-shadow:var(--inset-sm)]">
                 <div class="tp-section-h">สินค้าล่าสุด</div>
-                <a href="{{ route('admin.ecommerce.products.index', ['store_id' => $store->id]) }}" style="font-size:12.5px; color:var(--deep1);">ดูทั้งหมด →</a>
+                <a class="text-[12.5px] [color:var(--deep1)]" href="{{ route('admin.ecommerce.products.index', ['store_id' => $store->id]) }}">ดูทั้งหมด →</a>
             </div>
-            <div style="overflow-x:auto;">
-                <table style="width:100%; min-width:420px; border-collapse:collapse;">
-                    <thead><tr><th style="{{ $th }}">สินค้า</th><th style="{{ $th }} text-align:right;">ราคา</th><th style="{{ $th }}">สถานะ</th></tr></thead>
+            <div class="tr-table-wrap">
+                <table class="tr-table">
+                    <thead><tr><th>สินค้า</th><th class="num">ราคา</th><th>สถานะ</th></tr></thead>
                     <tbody>
                         @forelse($store->products as $product)
-                            <tr style="border-top:1px solid color-mix(in srgb, var(--ink2) 12%, transparent);">
-                                <td style="{{ $td }}">
-                                    <a href="{{ route('admin.ecommerce.products.show', $product) }}" style="color:var(--ink); text-decoration:none; display:flex; align-items:center; gap:8px;">
+                            <tr class="[border-top:1px_solid_color-mix(in_srgb,var(--ink2)_12%,transparent)]">
+                                <td data-label="สินค้า">
+                                    <a class="text-tr-ink no-underline flex items-center gap-[8px]" href="{{ route('admin.ecommerce.products.show', $product) }}">
                                         @if($product->primary_image_url)
-                                            <img src="{{ $product->primary_image_url }}" alt="" loading="lazy" style="width:34px; height:34px; border-radius:9px; object-fit:cover; flex:none;">
+                                            <img class="w-[34px] h-[34px] rounded-[9px] object-cover flex-none" src="{{ $product->primary_image_url }}" alt="" loading="lazy">
                                         @endif
-                                        <span style="max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ $product->name }}</span>
+                                        <span class="max-w-[200px] overflow-hidden [text-overflow:ellipsis] whitespace-nowrap">{{ $product->name }}</span>
                                     </a>
                                 </td>
-                                <td style="{{ $td }} text-align:right;" class="tp-num">{{ $money($product->price) }}</td>
-                                <td style="{{ $td }}">
+                                <td data-label="ราคา" class="num">{{ $money($product->price) }}</td>
+                                <td data-label="สถานะ">
                                     @if($product->is_blocked)
                                         <span class="tp-pill" style="{{ $pill($c['bad']) }}">บล็อก</span>
                                     @else
@@ -282,7 +255,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="3" style="padding:30px; text-align:center; color:var(--ink2);">ยังไม่มีสินค้า</td></tr>
+                            <tr><td colspan="3" class="full"><x-royal.empty title="ยังไม่มีสินค้า" /></td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -292,19 +265,19 @@
 
     @if($store->store_description)
         <div class="tp-card">
-            <div class="tp-section-h" style="margin-bottom:8px;"><i class="fas fa-align-left" style="color:var(--accent1);"></i> คำอธิบายร้าน</div>
-            <div style="font-size:13px; line-height:1.7; white-space:pre-line; overflow-wrap:anywhere;">{{ $store->store_description }}</div>
+            <div class="tp-section-h !mb-[8px]"><i class="fas fa-align-left [color:var(--accent1)]"></i> คำอธิบายร้าน</div>
+            <div class="text-[13px] [line-height:1.7] whitespace-pre-line [overflow-wrap:anywhere]">{{ $store->store_description }}</div>
         </div>
     @endif
 
     {{-- ===== ลบร้าน ===== --}}
     @unless($store->isPlatformStore())
-        <div style="display:flex; justify-content:flex-end;">
+        <div class="flex justify-end">
             <form method="POST" action="{{ route('admin.storefront.vendor-stores.destroy', $store) }}"
                   data-confirm="{{ 'ลบร้าน '.$store->store_name.' ? (ซ่อนร้านออกจากระบบ กู้คืนได้จากฐานข้อมูลเท่านั้น) — ถ้าต้องการหยุดชั่วคราวให้ใช้ ระงับร้าน แทน' }}" data-confirm-tone="danger">
                 @csrf
                 @method('DELETE')
-                <button type="submit" class="tp-btn tp-btn-sm" style="color:{{ $c['bad'] }};"><i class="fas fa-trash"></i> ลบร้าน</button>
+                <button type="submit" class="tp-btn tp-btn-sm ![color:var(--tr-danger)]"><i class="fas fa-trash"></i> ลบร้าน</button>
             </form>
         </div>
     @endunless

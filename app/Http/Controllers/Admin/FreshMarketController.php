@@ -396,7 +396,16 @@ class FreshMarketController extends Controller
 
         $sellers = $query->latest()->paginate(20)->withQueryString();
 
-        return view('admin.fresh-market.sellers', compact('sellers'));
+        // จำนวนต่อแท็บสถานะ (เงื่อนไขเดียวกับตัวกรองด้านบน)
+        $tabCounts = [
+            '' => FreshMarketSeller::count(),
+            'active' => FreshMarketSeller::where('is_active', true)->where('is_suspended', false)->count(),
+            'unverified' => FreshMarketSeller::where('is_verified', false)->count(),
+            'verified' => FreshMarketSeller::where('is_verified', true)->count(),
+            'suspended' => FreshMarketSeller::where('is_suspended', true)->count(),
+        ];
+
+        return view('admin.fresh-market.sellers', compact('sellers', 'tabCounts'));
     }
 
     /**
@@ -536,7 +545,11 @@ class FreshMarketController extends Controller
         $listings = $query->latest()->paginate(20)->withQueryString();
         $categories = FreshMarketCategory::active()->orderBy('sort_order')->get();
 
-        return view('admin.fresh-market.listings', compact('listings', 'categories'));
+        // จำนวนต่อแท็บสถานะ
+        $tabCounts = FreshMarketListing::selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status')->all();
+        $tabCounts[''] = array_sum($tabCounts);
+
+        return view('admin.fresh-market.listings', compact('listings', 'categories', 'tabCounts'));
     }
 
     /**
@@ -625,7 +638,13 @@ class FreshMarketController extends Controller
             ->mapWithKeys(fn ($s) => [$s => FreshMarketOrder::statusLabel($s)])
             ->all();
 
-        return view('admin.fresh-market.orders', compact('orders', 'statuses'));
+        // จำนวนต่อแท็บสถานะ (ใช้ scope เดียวกับตัวกรอง)
+        $tabCounts = ['' => FreshMarketOrder::count()];
+        foreach (FreshMarketOrder::STATUSES as $status) {
+            $tabCounts[$status] = FreshMarketOrder::query()->statusFilter($status)->count();
+        }
+
+        return view('admin.fresh-market.orders', compact('orders', 'statuses', 'tabCounts'));
     }
 
     /**

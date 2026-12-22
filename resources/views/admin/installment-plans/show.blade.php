@@ -23,19 +23,19 @@
     </x-royal.page-header>
 
     <div class="space-y-5">
-        <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-            <x-royal.kpi label="ยอดรวมทั้งหมด" :value="'฿'.number_format($plan->total_amount, 2)" icon="fa-sack-dollar" />
-            <x-royal.kpi label="จ่ายแล้ว" :value="'฿'.number_format($paidTotal, 2)" icon="fa-circle-check" tone="success" />
-            <x-royal.kpi label="คงเหลือ" :value="'฿'.number_format($plan->remaining_amount, 2)" icon="fa-hourglass-half" tone="warning" />
-            <x-royal.kpi label="งวดละ" :value="'฿'.number_format($plan->installment_amount, 2)" icon="fa-calendar-check" tone="info" />
-        </div>
+        <x-royal.stats :items="[
+            ['label' => 'ยอดรวมทั้งหมด', 'value' => '฿'.number_format($plan->total_amount, 2), 'icon' => 'fa-sack-dollar'],
+            ['label' => 'จ่ายแล้ว', 'value' => '฿'.number_format($paidTotal, 2), 'icon' => 'fa-circle-check', 'tone' => 'success'],
+            ['label' => 'คงเหลือ', 'value' => '฿'.number_format($plan->remaining_amount, 2), 'icon' => 'fa-hourglass-half', 'tone' => 'warning'],
+            ['label' => 'งวดละ', 'value' => '฿'.number_format($plan->installment_amount, 2), 'icon' => 'fa-calendar-check', 'tone' => 'info'],
+        ]" />
 
         <x-royal.card title="ความคืบหน้าการชำระ" icon="fa-chart-simple">
             <div class="flex items-center gap-3">
                 <div class="flex-1 h-4 rounded-full overflow-hidden bg-tr-sunken"><div class="h-full bg-tr-gold" style="width: {{ min($percent, 100) }}%"></div></div>
                 <b class="tr-num">{{ number_format($percent, 1) }}%</b>
             </div>
-            <p class="tr-hint" style="margin:10px 0 0;">จ่ายแล้ว {{ $count('paid') }} งวด · รอชำระ {{ $count('pending') }} งวด · เกินกำหนด {{ $count('overdue') }} งวด</p>
+            <p class="tr-hint ![margin:10px_0_0]">จ่ายแล้ว {{ $count('paid') }} งวด · รอชำระ {{ $count('pending') }} งวด · เกินกำหนด {{ $count('overdue') }} งวด</p>
         </x-royal.card>
 
         <div class="grid grid-cols-1 xl:grid-cols-3 gap-5 items-start">

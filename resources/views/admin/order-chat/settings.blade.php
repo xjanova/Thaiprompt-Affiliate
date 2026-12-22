@@ -11,13 +11,13 @@
 
 <div class="space-y-4 md:space-y-5" x-data="{ enabled: @js((bool) old('enabled', $values['enabled'])), calls: @js((bool) old('calls_enabled', $values['calls_enabled'])) }">
     {{-- สถิติ 7 วัน --}}
-    <div class="grid grid-cols-2 xl:grid-cols-5 gap-3 md:gap-4">
-        <x-royal.kpi label="ห้องแชททั้งหมด" :value="number_format((int) $stats['conversations'])" icon="fa-comments" />
-        <x-royal.kpi label="ข้อความ 7 วัน" :value="number_format((int) $stats['messages_7d'])" icon="fa-message" tone="info" />
-        <x-royal.kpi label="สายโทร 7 วัน" :value="number_format((int) $stats['calls_7d'])" icon="fa-phone" tone="success" />
-        <x-royal.kpi label="นาทีโทร 7 วัน" :value="number_format((int) $stats['call_minutes_7d'])" icon="fa-clock" />
-        <x-royal.kpi label="ไฟล์ที่เก็บอยู่" :value="number_format((int) $stats['media_files'])" icon="fa-folder-open" class="col-span-2 xl:col-span-1" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'ห้องแชททั้งหมด', 'value' => number_format((int) $stats['conversations']), 'icon' => 'fa-comments'],
+        ['label' => 'ข้อความ 7 วัน', 'value' => number_format((int) $stats['messages_7d']), 'icon' => 'fa-message', 'tone' => 'info'],
+        ['label' => 'สายโทร 7 วัน', 'value' => number_format((int) $stats['calls_7d']), 'icon' => 'fa-phone', 'tone' => 'success'],
+        ['label' => 'นาทีโทร 7 วัน', 'value' => number_format((int) $stats['call_minutes_7d']), 'icon' => 'fa-clock'],
+        ['label' => 'ไฟล์ที่เก็บอยู่', 'value' => number_format((int) $stats['media_files']), 'icon' => 'fa-folder-open'],
+    ]" />
 
     <form method="POST" action="{{ route('admin.order-chat.settings.save') }}" class="grid grid-cols-1 xl:grid-cols-3 gap-4 md:gap-5 items-start">
         @csrf

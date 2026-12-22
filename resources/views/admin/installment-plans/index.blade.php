@@ -13,40 +13,24 @@
 <x-royal.page-header title="จัดการแผนผ่อนชำระ" icon="fa-calendar-days" sub="ติดตามและจัดการแผนผ่อนชำระของลูกค้าทั้งหมดในระบบ" />
 
 <div class="space-y-5">
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="แผนทั้งหมด" :value="number_format($stats['total'])" icon="fa-clipboard-list" />
-        <x-royal.kpi label="กำลังดำเนินการ" :value="number_format($stats['active'])" icon="fa-spinner" tone="info" :href="route('admin.installment-plans.index', ['status' => 'active'])" />
-        <x-royal.kpi label="ค้างชำระ" :value="number_format($stats['overdue'])" icon="fa-triangle-exclamation" tone="danger" :href="route('admin.installment-plans.index', ['status' => 'overdue'])" />
-        <x-royal.kpi label="ชำระครบ" :value="number_format($stats['completed'])" icon="fa-circle-check" tone="success" :href="route('admin.installment-plans.index', ['status' => 'completed'])" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'แผนทั้งหมด', 'value' => number_format($stats['total']), 'icon' => 'fa-clipboard-list', 'href' => route('admin.installment-plans.index')],
+        ['label' => 'กำลังดำเนินการ', 'value' => number_format($stats['active']), 'icon' => 'fa-spinner', 'tone' => 'info', 'href' => route('admin.installment-plans.index', ['status' => 'active'])],
+        ['label' => 'ค้างชำระ', 'value' => number_format($stats['overdue']), 'icon' => 'fa-triangle-exclamation', 'tone' => 'danger', 'href' => route('admin.installment-plans.index', ['status' => 'overdue'])],
+        ['label' => 'ชำระครบ', 'value' => number_format($stats['completed']), 'icon' => 'fa-circle-check', 'tone' => 'success', 'href' => route('admin.installment-plans.index', ['status' => 'completed'])],
+    ]" />
 
-    <div class="tr-card">
-        <form method="GET" action="{{ route('admin.installment-plans.index') }}" class="tr-filter md:grid-cols-[1fr_16rem_auto]">
-            <div>
-                <label class="tr-label" for="f-search">ค้นหา</label>
-                <input id="f-search" type="text" name="search" value="{{ request('search') }}" placeholder="เลขแผน, ชื่อลูกค้า, อีเมล..." class="tr-input">
-            </div>
-            <div>
-                <label class="tr-label" for="f-status">สถานะ</label>
-                <select id="f-status" name="status" onchange="this.form.submit()" class="tr-select">
-                    <option value="">ทุกสถานะ</option>
-                    <option value="pending" @selected(request('status') === 'pending')>รอชำระเงินดาวน์</option>
-                    <option value="active" @selected(request('status') === 'active')>กำลังผ่อนชำระ</option>
-                    <option value="overdue" @selected(request('status') === 'overdue')>ค้างชำระ</option>
-                    <option value="completed" @selected(request('status') === 'completed')>ชำระครบแล้ว</option>
-                    <option value="cancelled" @selected(request('status') === 'cancelled')>ยกเลิก</option>
-                </select>
-            </div>
-            <div class="flex gap-2">
-                <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</button>
-                @if($hasFilter)
-                    <a href="{{ route('admin.installment-plans.index') }}" class="tr-btn">ล้าง</a>
-                @endif
-            </div>
-        </form>
-    </div>
-
-    <x-royal.card title="รายการแผน" icon="fa-list" flush>
+    <section class="tr-card">
+        <x-royal.toolbar :action="route('admin.installment-plans.index')" search="search" placeholder="เลขแผน, ชื่อลูกค้า, อีเมล...">
+            <select name="status" onchange="this.form.submit()" class="tr-select" aria-label="สถานะ">
+                <option value="">ทุกสถานะ</option>
+                <option value="pending" @selected(request('status') === 'pending')>รอชำระเงินดาวน์</option>
+                <option value="active" @selected(request('status') === 'active')>กำลังผ่อนชำระ</option>
+                <option value="overdue" @selected(request('status') === 'overdue')>ค้างชำระ</option>
+                <option value="completed" @selected(request('status') === 'completed')>ชำระครบแล้ว</option>
+                <option value="cancelled" @selected(request('status') === 'cancelled')>ยกเลิก</option>
+            </select>
+        </x-royal.toolbar>
         @if($plans->count() > 0)
             <div class="tr-table-wrap">
                 <table class="tr-table">
@@ -80,7 +64,7 @@
                                 </div></td>
                                 <td data-label="งวด" class="num">{{ $plan->paid_installments }}/{{ $plan->total_installments }}</td>
                                 <td data-label="ความคืบหน้า">
-                                    <div class="flex items-center gap-2" style="min-width:120px;">
+                                    <div class="flex items-center gap-2 min-w-[120px]">
                                         <div class="flex-1 h-2 rounded-full overflow-hidden bg-tr-sunken"><div class="h-full bg-tr-gold" style="width: {{ min($plan->progress_percentage, 100) }}%"></div></div>
                                         <span class="tr-num tr-hint">{{ number_format($plan->progress_percentage, 0) }}%</span>
                                     </div>
@@ -98,18 +82,22 @@
                                     @endif
                                 </div></td>
                                 <td data-label="จัดการ" class="act">
+                                    <div class="inline-flex items-center justify-end gap-1.5">
                                     <a href="{{ route('admin.installment-plans.show', $plan->id) }}" class="tr-btn tr-btn-sm" title="ดูรายละเอียด" aria-label="ดูรายละเอียด"><i class="fas fa-eye" aria-hidden="true"></i></a>
+                                    @component('admin.users._row-menu')
                                     @if($plan->order)
-                                        <a href="{{ route('admin.ecommerce.orders.show', $plan->order->id) }}" class="tr-btn tr-btn-sm" title="ดูคำสั่งซื้อ" aria-label="ดูคำสั่งซื้อ"><i class="fas fa-cart-shopping" aria-hidden="true"></i></a>
+                                    <a href="{{ route('admin.ecommerce.orders.show', $plan->order->id) }}" class="tr-btn tr-btn-sm tr-btn-ghost"><i class="fas fa-cart-shopping" aria-hidden="true"></i> ดูคำสั่งซื้อ</a>
                                     @endif
                                     @if($plan->status !== 'cancelled' && $plan->status !== 'completed')
-                                        <form action="{{ route('admin.installment-plans.cancel', $plan->id) }}" method="POST" class="inline"
-                                              data-confirm="คุณแน่ใจหรือไม่ว่าต้องการยกเลิกแผนนี้?" data-confirm-title="ยกเลิกแผนผ่อนชำระ" data-confirm-ok="ยกเลิกแผน" data-confirm-tone="danger">
-                                            @csrf
-                                            <button type="submit" class="tr-btn tr-btn-sm tr-btn-danger-outline" title="ยกเลิกแผน" aria-label="ยกเลิกแผน"><i class="fas fa-ban" aria-hidden="true"></i></button>
-                                        </form>
+                                    <form action="{{ route('admin.installment-plans.cancel', $plan->id) }}" method="POST" class="inline"
+                                    data-confirm="คุณแน่ใจหรือไม่ว่าต้องการยกเลิกแผนนี้?" data-confirm-title="ยกเลิกแผนผ่อนชำระ" data-confirm-ok="ยกเลิกแผน" data-confirm-tone="danger">
+                                    @csrf
+                                    <button type="submit" class="tr-btn tr-btn-sm tr-btn-ghost !text-tr-danger"><i class="fas fa-ban" aria-hidden="true"></i> ยกเลิกแผน</button>
+                                    </form>
                                     @endif
-                                </td>
+                                    @endcomponent
+                                    </div>
+                                    </td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -122,7 +110,7 @@
                 @endif
             </x-royal.empty>
         @endif
-    </x-royal.card>
+    </section>
 
     {{ $plans->appends(request()->query())->links('components.royal.pagination') }}
 </div>

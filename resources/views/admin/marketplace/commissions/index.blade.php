@@ -7,353 +7,135 @@
     // 🚨 ด่านตรวจ "ลาซาด้าเคลียร์เงินให้เราหรือยัง" — ใช้ตัวเดียวกับที่ Controller ใช้ตอนกดปุ่ม
     //    หน้าจอกับหลังบ้านจึงตัดสินตรงกันเสมอ (ปุ่มที่กดไม่ได้ = หลังบ้านก็ปฏิเสธ)
     $settlementGuard = new \App\Services\Marketplace\AffiliateSettlementGuard;
+    $commStates = [
+        'pending' => ['รออนุมัติ', 'fa-clock', 'warning'],
+        'approved' => ['อนุมัติแล้ว', 'fa-circle-check', 'info'],
+        'paid' => ['จ่ายแล้ว', 'fa-money-bill-transfer', 'success'],
+        'rejected' => ['ปฏิเสธ', 'fa-circle-xmark', 'danger'],
+    ];
+    $settleStyles = [
+        'settled' => ['success', 'fa-circle-check'],
+        'warn' => ['warning', 'fa-triangle-exclamation'],
+        'blocked' => ['danger', 'fa-lock'],
+        'na' => ['neutral', 'fa-minus'],
+    ];
+    $tabQuery = array_filter(request()->except(['status', 'page']), 'is_scalar');
+    $current = request('status');
+    $tabs = [['label' => 'ทั้งหมด', 'href' => route('admin.marketplace.commissions.index', $tabQuery), 'active' => ! $current, 'count' => $stats['total_commissions'] ?? 0]];
+    foreach ($commStates as $key => [$label, $icon]) {
+        $tabs[] = ['label' => $label, 'icon' => $icon, 'href' => route('admin.marketplace.commissions.index', $tabQuery + ['status' => $key]), 'active' => $current === $key, 'count' => $statusCounts[$key] ?? 0, 'hot' => $key === 'pending'];
+    }
 @endphp
-<div class="space-y-6">
-    <x-royal.page-header title="คอมมิชชั่น Marketplace Affiliate" icon="fa-coins" sub="จัดการคอมมิชชั่นจาก Lazada, Shopee, TikTok Shop" />
 
-    {{-- Stats Cards --}}
-    <div class="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-3 md:gap-4">
-        <x-royal.kpi label="รายการทั้งหมด" :value="number_format($stats['total_commissions'] ?? 0)" icon="fa-list" tone="danger" />
+<x-royal.page-header title="คอมมิชชั่น Marketplace Affiliate" icon="fa-coins" sub="จัดการคอมมิชชั่นจาก Lazada, Shopee, TikTok Shop" />
 
-        <x-royal.kpi label="รออนุมัติ" :value="number_format($stats['pending_commissions'] ?? 0)" icon="fa-clock" tone="warning" />
+<div class="space-y-4 md:space-y-5">
+    <x-royal.stats :items="[
+        ['label' => 'รายการทั้งหมด', 'value' => number_format($stats['total_commissions'] ?? 0), 'icon' => 'fa-list'],
+        ['label' => 'ยอดรออนุมัติ', 'value' => '฿'.number_format($stats['total_pending_amount'] ?? 0, 2), 'icon' => 'fa-hourglass-half', 'tone' => 'warning'],
+        ['label' => 'ยอดจ่ายแล้ว', 'value' => '฿'.number_format($stats['total_paid_amount'] ?? 0, 2), 'icon' => 'fa-wallet', 'tone' => 'success'],
+    ]" />
 
-        <x-royal.kpi label="อนุมัติแล้ว" :value="number_format($stats['approved_commissions'] ?? 0)" icon="fa-check" tone="info" />
-
-        <x-royal.kpi label="จ่ายแล้ว" :value="number_format($stats['paid_commissions'] ?? 0)" icon="fa-check-double" tone="success" />
-
-        <x-royal.kpi label="รอจ่าย" :value="'฿'.number_format($stats['total_pending_amount'] ?? 0, 0)" icon="fa-hourglass-half" tone="warning" />
-
-        <x-royal.kpi label="จ่ายไปแล้ว" :value="'฿'.number_format($stats['total_paid_amount'] ?? 0, 0)" icon="fa-wallet" tone="success" />
-    </div>
-
-    {{-- Filters --}}
-    <div class="p-6 tr-card">
-        <h3 class="text-lg font-semibold text-tr-ink mb-4 flex items-center gap-2">
-            <i class="fas fa-filter text-tr-success"></i>
-            ตัวกรองข้อมูล
-        </h3>
-
-        <form method="GET" action="{{ route('admin.marketplace.commissions.index') }}" class="grid grid-cols-1 md:grid-cols-5 gap-4">
-            <div>
-                <div class="relative">
-                    <input type="text" name="search" value="{{ request('search') }}"
-                           placeholder="ค้นหาชื่อผู้ใช้..."
-                           class="w-full pl-12 pr-4 py-3 border-2 border-tr-field rounded-xl focus:border-tr-gold-line focus:ring-4 focus:ring-tr-gold-line transition-all bg-tr-surface">
-                    <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                        <i class="fas fa-search text-tr-muted"></i>
-                    </div>
-                </div>
-            </div>
-
-            <div>
-                <select name="platform" class="w-full px-4 py-3 border-2 border-tr-field rounded-xl focus:border-tr-gold-line focus:ring-4 focus:ring-tr-gold-line transition-all bg-tr-surface">
-                    <option value="">ทุก Platform</option>
-                    @foreach($platforms ?? [] as $platform)
-                        <option value="{{ $platform->id }}" {{ request('platform') == $platform->id ? 'selected' : '' }}>
-                            {{ $platform->name }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div>
-                <select name="status" class="w-full px-4 py-3 border-2 border-tr-field rounded-xl focus:border-tr-gold-line focus:ring-4 focus:ring-tr-gold-line transition-all bg-tr-surface">
-                    <option value="">ทุกสถานะ</option>
-                    <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>รออนุมัติ</option>
-                    <option value="approved" {{ request('status') == 'approved' ? 'selected' : '' }}>อนุมัติแล้ว</option>
-                    <option value="paid" {{ request('status') == 'paid' ? 'selected' : '' }}>จ่ายแล้ว</option>
-                    <option value="rejected" {{ request('status') == 'rejected' ? 'selected' : '' }}>ปฏิเสธ</option>
-                </select>
-            </div>
-
-            <div>
-                <select name="type" class="w-full px-4 py-3 border-2 border-tr-field rounded-xl focus:border-tr-gold-line focus:ring-4 focus:ring-tr-gold-line transition-all bg-tr-surface">
-                    <option value="">ทุกประเภท</option>
-                    <option value="direct" {{ request('type') == 'direct' ? 'selected' : '' }}>Direct</option>
-                    <option value="mlm" {{ request('type') == 'mlm' ? 'selected' : '' }}>สายงาน</option>
-                </select>
-            </div>
-
-            <div class="flex gap-2">
-                <button type="submit" class="flex-1 px-6 py-3 text-white rounded-xl font-semibold transition-all transform flex items-center justify-center gap-2 bg-tr-success-fill">
-                    <i class="fas fa-search"></i>
-                    ค้นหา
-                </button>
-                <a href="{{ route('admin.marketplace.commissions.index') }}" class="px-4 py-3 hover:bg-tr-sunken text-tr-ink rounded-xl transition-all bg-tr-sunken">
-                    <i class="fas fa-redo"></i>
-                </a>
-            </div>
-        </form>
-    </div>
-
-    {{-- Bulk Actions --}}
-    <div class="p-4 tr-card">
-        <div class="flex items-center gap-4 flex-wrap">
-            <span class="text-tr-ink font-medium">
-                <i class="fas fa-hand-pointer mr-1 text-tr-success"></i>
-                Bulk Actions:
-            </span>
-            <button type="button" onclick="bulkApprove()"
-                    class="px-4 py-2 rounded-xl font-semibold transition-all disabled:opacity-50 bg-tr-primary text-tr-on-primary"
-                    id="bulk-approve-btn" disabled>
-                <i class="fas fa-check mr-1"></i> อนุมัติที่เลือก
-            </button>
-            <button type="button" onclick="bulkPay()"
-                    class="px-4 py-2 text-white rounded-xl font-semibold transition-all disabled:opacity-50 bg-tr-success-fill"
-                    id="bulk-pay-btn" disabled>
-                <i class="fas fa-money-bill mr-1"></i> จ่ายที่เลือก
-            </button>
-            <span id="selected-count" class="text-sm text-tr-muted ml-auto">
-                เลือก 0 รายการ
-            </span>
-        </div>
-
-        {{-- 🚨 คำเตือนกฎการจ่ายเงิน — ให้แอดมินเห็นก่อนกดทุกครั้ง --}}
-        <div class="mt-4 flex items-start gap-3 p-4 rounded-xl border border-tr-warning bg-tr-warning-soft">
-            <i class="fas fa-shield-halved text-tr-warning mt-0.5"></i>
-            <div class="text-sm text-tr-warning leading-relaxed">
-                <p class="font-semibold">กฎการจ่ายค่าคอม Lazada</p>
-                <p>
-                    จ่ายได้เฉพาะรายการที่ขึ้นว่า
-                    <span class="font-semibold">“ลาซาด้ายืนยันแล้ว”</span> เท่านั้น —
-                    รายการที่ขึ้นว่า <span class="font-semibold">“รอลาซาด้ายืนยัน”</span>
-                    แปลว่าลาซาด้ายังไม่โอนค่าคอมงวดนั้นมาให้เรา ปุ่มจึงถูกปิดไว้
-                    และจะถูกข้ามอัตโนมัติเมื่อกดแบบกลุ่ม
-                </p>
-            </div>
+    {{-- 🚨 คำเตือนกฎการจ่ายเงิน — ให้แอดมินเห็นก่อนกดทุกครั้ง --}}
+    <div class="tr-alert is-warning">
+        <i class="fas fa-shield-halved" aria-hidden="true"></i>
+        <div>
+            <strong>กฎการจ่ายค่าคอม Lazada</strong>
+            <p class="m-0">จ่ายได้เฉพาะรายการที่ขึ้นว่า <b>“ลาซาด้ายืนยันแล้ว”</b> เท่านั้น — รายการที่ขึ้นว่า <b>“รอลาซาด้ายืนยัน”</b> แปลว่าลาซาด้ายังไม่โอนค่าคอมงวดนั้นมาให้เรา ปุ่มจึงถูกปิดไว้ และจะถูกข้ามอัตโนมัติเมื่อกดแบบกลุ่ม</p>
         </div>
     </div>
 
-    {{-- Commissions Table --}}
-    <div class="overflow-hidden tr-card">
-        <div class="p-6 border-b border-tr-border bg-tr-raised">
-            <div class="flex items-center justify-between">
-                <h3 class="text-xl font-bold text-tr-ink flex items-center gap-2">
-                    <i class="fas fa-list text-tr-success"></i>
-                    รายการคอมมิชชั่น
-                </h3>
-                <span class="px-4 py-2 text-tr-success rounded-xl text-sm font-semibold bg-tr-success-soft">
-                    {{ number_format(($commissions ?? collect())->total()) }} รายการ
-                </span>
-            </div>
+    <section class="tr-card">
+        <x-royal.tabs label="สถานะคอมมิชชั่น" :items="$tabs" />
+        <x-royal.toolbar :action="route('admin.marketplace.commissions.index')" search="search" placeholder="ค้นหาชื่อ อีเมลผู้รับ" :keep="['status', 'user', 'date_from', 'date_to']">
+            <select name="platform" class="tr-select" aria-label="แพลตฟอร์ม">
+                <option value="">ทุก Platform</option>
+                @foreach($platforms ?? [] as $platform)
+                    <option value="{{ $platform->id }}" @selected(request('platform') == $platform->id)>{{ $platform->name }}</option>
+                @endforeach
+            </select>
+            <select name="type" class="tr-select" aria-label="ประเภท">
+                <option value="">ทุกประเภท</option>
+                <option value="direct" @selected(request('type') === 'direct')>Direct</option>
+                <option value="mlm" @selected(request('type') === 'mlm')>สายงาน</option>
+            </select>
+        </x-royal.toolbar>
+
+        <div class="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-tr-line">
+            <button type="button" onclick="bulkApprove()" class="tr-btn tr-btn-sm tr-btn-primary" id="bulk-approve-btn" disabled><i class="fas fa-check" aria-hidden="true"></i> อนุมัติที่เลือก</button>
+            <button type="button" onclick="bulkPay()" class="tr-btn tr-btn-sm" id="bulk-pay-btn" disabled><i class="fas fa-money-bill" aria-hidden="true"></i> จ่ายที่เลือก</button>
+            <span id="selected-count" class="tr-hint ml-auto">เลือก 0 รายการ</span>
         </div>
 
-        <div class="overflow-x-auto">
-            <table class="w-full">
-                <thead class="bg-tr-raised">
+        <div class="tr-table-wrap">
+            <table class="tr-table">
+                <thead>
                     <tr>
-                        <th class="px-3 py-4 text-left">
-                            <input type="checkbox" id="select-all"
-                                   class="w-5 h-5 rounded border-tr-field text-tr-success focus:ring-tr-gold-line">
-                        </th>
-                        <th class="px-3 py-4 text-left text-xs font-bold text-tr-muted uppercase">
-                            <i class="fas fa-user mr-1 text-tr-info"></i> ผู้รับ
-                        </th>
-                        <th class="px-3 py-4 text-left text-xs font-bold text-tr-muted uppercase">
-                            <i class="fas fa-receipt mr-1 text-tr-warning"></i> ออเดอร์
-                        </th>
-                        <th class="px-3 py-4 text-center text-xs font-bold text-tr-muted uppercase">
-                            <i class="fas fa-tag mr-1 text-tr-gold-ink"></i> ประเภท
-                        </th>
-                        <th class="px-3 py-4 text-right text-xs font-bold text-tr-muted uppercase">
-                            <i class="fas fa-coins mr-1 text-tr-warning"></i> จำนวน
-                        </th>
-                        <th class="px-3 py-4 text-center text-xs font-bold text-tr-muted uppercase">
-                            <i class="fas fa-info-circle mr-1 text-tr-info"></i> สถานะ
-                        </th>
-                        <th class="px-3 py-4 text-center text-xs font-bold text-tr-muted uppercase whitespace-nowrap">
-                            <i class="fas fa-shield-halved mr-1 text-tr-warning"></i> ลาซาด้ายืนยัน
-                        </th>
-                        <th class="px-3 py-4 text-center text-xs font-bold text-tr-muted uppercase">
-                            <i class="fas fa-calendar mr-1 text-tr-muted"></i> วันที่
-                        </th>
-                        <th class="px-3 py-4 text-center text-xs font-bold text-tr-muted uppercase">
-                            <i class="fas fa-cogs mr-1 text-tr-info"></i> จัดการ
-                        </th>
+                        <th><input type="checkbox" id="select-all" class="tr-check" aria-label="เลือกทั้งหมด"></th>
+                        <th>ผู้รับ</th><th>ออเดอร์</th><th>ประเภท</th><th class="num">จำนวน</th><th>สถานะ</th><th>ลาซาด้ายืนยัน</th><th>วันที่</th><th class="act">จัดการ</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-tr-line">
-                    @forelse($commissions ?? [] as $commission)
+                <tbody>
+                    @forelse($commissions as $commission)
                         @php
                             // ผลด่านตรวจของแถวนี้ (settled | warn | blocked | na)
                             $settle = $settlementGuard->settlementBadge($commission);
-                            $settleTone = [
-                                'settled' => 'text-tr-success bg-tr-success-soft',
-                                'warn' => 'text-tr-warning bg-tr-warning-soft',
-                                'blocked' => 'text-tr-danger bg-tr-danger-soft',
-                                'na' => 'text-tr-muted bg-tr-sunken',
-                            ][$settle['state']] ?? 'text-tr-muted bg-tr-sunken';
-                            $settleIcon = [
-                                'settled' => 'fa-circle-check',
-                                'warn' => 'fa-triangle-exclamation',
-                                'blocked' => 'fa-lock',
-                                'na' => 'fa-minus',
-                            ][$settle['state']] ?? 'fa-minus';
+                            $settleStyle = $settleStyles[$settle['state']] ?? $settleStyles['na'];
+                            $state = $commStates[$commission->status] ?? [$commission->status, 'fa-circle', 'neutral'];
                         @endphp
-                        <tr class="hover:to-transparent transition-all duration-200 {{ $settle['blocked'] ? 'opacity-70' : '' }}">
-                            <td class="px-3 py-4">
+                        <tr>
+                            <td data-label="เลือก">
                                 {{-- แถวที่ด่านตรวจไม่ผ่าน = เลือกไม่ได้ กันไปโผล่ในคำสั่งแบบกลุ่ม --}}
-                                <input type="checkbox"
-                                       class="commission-checkbox w-5 h-5 rounded border-tr-field text-tr-success focus:ring-tr-gold-line disabled:cursor-not-allowed disabled:opacity-40"
+                                <input type="checkbox" class="tr-check commission-checkbox disabled:opacity-40" aria-label="เลือกรายการของ {{ $commission->user->name ?? '-' }}"
                                        value="{{ $commission->id }}"
                                        data-status="{{ $commission->status }}"
                                        data-blocked="{{ $settle['blocked'] ? '1' : '0' }}"
                                        @if($settle['blocked']) disabled title="{{ $settle['tooltip'] }}" @endif>
                             </td>
-                            <td class="px-3 py-4">
-                                <div class="flex items-center gap-3">
-                                    <div class="w-10 h-10 rounded-xl flex items-center justify-center text-tr-gold-ink font-bold bg-tr-raised border border-tr-gold-line">
-                                        {{ mb_strtoupper(mb_substr($commission->user->name ?? 'N', 0, 1)) }}
-                                    </div>
-                                    <div>
-                                        <p class="font-semibold text-tr-ink">{{ $commission->user->name ?? '-' }}</p>
-                                        <p class="text-sm text-tr-muted">{{ $commission->user->email ?? '-' }}</p>
-                                    </div>
-                                </div>
+                            <td data-label="ผู้รับ"><b>{{ $commission->user->name ?? '-' }}</b><span class="sub">{{ $commission->user->email ?? '-' }}</span></td>
+                            <td data-label="ออเดอร์">
+                                <a href="{{ route('admin.marketplace.orders.show', $commission->order_id) }}" class="tr-rowlink">{{ $commission->order->external_order_id ?? '-' }}</a>
+                                <span class="sub">{{ $commission->order->platform->name ?? '' }}</span>
                             </td>
-                            <td class="px-3 py-4">
-                                <a href="{{ route('admin.marketplace.orders.show', $commission->order_id) }}"
-                                   class="text-tr-info hover:text-tr-info font-medium hover:underline">
-                                    {{ $commission->order->external_order_id ?? '-' }}
-                                </a>
-                                @if($commission->order && $commission->order->platform)
-                                    @php
-                                        $pColors = [
-                                            'lazada' => 'text-tr-info bg-tr-info-soft',
-                                            'shopee' => 'text-tr-warning bg-tr-warning-soft',
-                                            'tiktok' => 'text-tr-gold-ink bg-tr-raised',
-                                        ];
-                                    @endphp
-                                    <span class="ml-2 px-2 py-0.5 rounded-lg text-xs font-semibold {{ $pColors[$commission->order->platform->slug ?? ''] ?? 'text-tr-ink bg-tr-sunken' }}">
-                                        {{ $commission->order->platform->name }}
-                                    </span>
-                                @endif
-                            </td>
-                            <td class="px-3 py-4 text-center">
-                                @php
-                                    $typeConfig = [
-                                        'direct' => ['bg' => 'bg-tr-info-soft', 'text' => 'text-tr-info'],
-                                        'mlm' => ['bg' => 'bg-tr-raised', 'text' => 'text-tr-gold-ink'],
-                                    ];
-                                    $tConfig = $typeConfig[$commission->commission_type] ?? $typeConfig['direct'];
-                                @endphp
-                                <span class="px-3 py-1.5 rounded-xl text-xs font-semibold {{ $tConfig['bg'] }} {{ $tConfig['text'] }}">
-                                    {{ ['direct' => 'Direct', 'mlm' => 'สายงาน'][$commission->commission_type] ?? $commission->commission_type }}
-                                    @if($commission->mlm_level)
-                                        <span class="ml-1 px-1.5 py-0.5 rounded-lg bg-tr-sunken">L{{ $commission->mlm_level }}</span>
-                                    @endif
-                                </span>
-                            </td>
-                            <td class="px-3 py-4 text-right">
-                                <span class="text-lg font-bold text-tr-ink">
-                                    ฿{{ number_format($commission->commission_amount, 2) }}
-                                </span>
-                            </td>
-                            <td class="px-3 py-4 text-center">
-                                @php
-                                    $statusConfig = [
-                                        'pending' => ['gradient' => '', 'icon' => 'fa-clock', 'label' => 'รออนุมัติ'],
-                                        'approved' => ['gradient' => '', 'icon' => 'fa-check', 'label' => 'อนุมัติแล้ว'],
-                                        'paid' => ['gradient' => '', 'icon' => 'fa-check-double', 'label' => 'จ่ายแล้ว'],
-                                        'rejected' => ['gradient' => '', 'icon' => 'fa-times', 'label' => 'ปฏิเสธ'],
-                                    ];
-                                    $sConfig = $statusConfig[$commission->status] ?? $statusConfig['pending'];
-                                @endphp
-                                <span class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold {{ $sConfig['gradient'] }} text-tr-ink">
-                                    <i class="fas {{ $sConfig['icon'] }}"></i>
-                                    {{ $sConfig['label'] }}
-                                </span>
-                            </td>
+                            <td data-label="ประเภท">{{ ['direct' => 'Direct', 'mlm' => 'สายงาน'][$commission->commission_type] ?? $commission->commission_type }}@if($commission->mlm_level) <span class="tr-count">L{{ $commission->mlm_level }}</span>@endif</td>
+                            <td data-label="จำนวน" class="num">฿{{ number_format($commission->commission_amount, 2) }}</td>
+                            <td data-label="สถานะ"><x-royal.status :tone="$state[2]" :icon="$state[1]" :label="$state[0]" /></td>
                             {{-- สถานะการเคลียร์เงินจากลาซาด้า — ตัวชี้ขาดว่าจ่ายได้หรือยัง --}}
-                            <td class="px-3 py-4 text-center">
-                                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold {{ $settleTone }}"
-                                      title="{{ $settle['tooltip'] }}">
-                                    <i class="fas {{ $settleIcon }}"></i>
-                                    {{ $settle['label'] }}
-                                </span>
-                            </td>
-                            <td class="px-3 py-4 text-center text-sm text-tr-muted">
-                                {{ $commission->created_at->format('d/m/Y') }}
-                            </td>
-                            <td class="px-3 py-4">
-                                <div class="flex items-center justify-center gap-2">
-                                    @if($commission->status === 'pending')
-                                        @if($settle['blocked'])
-                                            {{-- ด่านตรวจไม่ผ่าน = ปุ่มต้องกดไม่ได้ (หลังบ้านก็ปฏิเสธเช่นกัน) --}}
-                                            <button type="button" disabled
-                                                    class="w-9 h-9 rounded-xl text-tr-muted flex items-center justify-center cursor-not-allowed bg-tr-sunken"
-                                                    title="อนุมัติไม่ได้: {{ $settle['tooltip'] }}">
-                                                <i class="fas fa-lock"></i>
-                                            </button>
-                                        @else
-                                            <button type="button"
-                                                    onclick="approveCommission({{ $commission->id }})"
-                                                    class="w-9 h-9 rounded-xl text-tr-info flex items-center justify-center hover:bg-tr-info-soft transition-all bg-tr-info-soft"
-                                                    title="อนุมัติ">
-                                                <i class="fas fa-check"></i>
-                                            </button>
-                                        @endif
+                            <td data-label="ลาซาด้ายืนยัน"><span title="{{ $settle['tooltip'] }}"><x-royal.status :tone="$settleStyle[0]" :icon="$settleStyle[1]" :label="$settle['label']" /></span></td>
+                            <td data-label="วันที่">{{ $commission->created_at->format('d/m/Y') }}<span class="sub">{{ $commission->created_at->format('H:i') }} น.</span></td>
+                            <td class="act">
+                                @if($commission->status === 'pending')
+                                    @if($settle['blocked'])
+                                        {{-- ด่านตรวจไม่ผ่าน = ปุ่มต้องกดไม่ได้ (หลังบ้านก็ปฏิเสธเช่นกัน) --}}
+                                        <button type="button" disabled class="tr-btn tr-btn-sm" title="อนุมัติไม่ได้: {{ $settle['tooltip'] }}" aria-label="อนุมัติไม่ได้"><i class="fas fa-lock" aria-hidden="true"></i></button>
+                                    @else
+                                        <button type="button" onclick="approveCommission({{ $commission->id }})" class="tr-btn tr-btn-sm" title="อนุมัติ" aria-label="อนุมัติ"><i class="fas fa-check" aria-hidden="true"></i></button>
                                     @endif
-                                    @if($commission->status === 'approved')
-                                        @if($settle['blocked'])
-                                            <button type="button" disabled
-                                                    class="w-9 h-9 rounded-xl text-tr-muted flex items-center justify-center cursor-not-allowed bg-tr-sunken"
-                                                    title="จ่ายไม่ได้: {{ $settle['tooltip'] }}">
-                                                <i class="fas fa-lock"></i>
-                                            </button>
-                                        @else
-                                            <button type="button"
-                                                    onclick="payCommission({{ $commission->id }})"
-                                                    class="w-9 h-9 rounded-xl text-tr-success flex items-center justify-center hover:bg-tr-success-soft transition-all bg-tr-success-soft"
-                                                    title="จ่ายเงิน">
-                                                <i class="fas fa-money-bill"></i>
-                                            </button>
-                                        @endif
+                                @endif
+                                @if($commission->status === 'approved')
+                                    @if($settle['blocked'])
+                                        <button type="button" disabled class="tr-btn tr-btn-sm" title="จ่ายไม่ได้: {{ $settle['tooltip'] }}" aria-label="จ่ายไม่ได้"><i class="fas fa-lock" aria-hidden="true"></i></button>
+                                    @else
+                                        <button type="button" onclick="payCommission({{ $commission->id }})" class="tr-btn tr-btn-sm" title="จ่ายเงิน" aria-label="จ่ายเงิน"><i class="fas fa-money-bill" aria-hidden="true"></i></button>
                                     @endif
-                                    <a href="{{ route('admin.marketplace.commissions.show', $commission) }}"
-                                       class="w-9 h-9 rounded-xl text-tr-muted flex items-center justify-center hover:bg-tr-sunken transition-all bg-tr-sunken"
-                                       title="ดูรายละเอียด">
-                                        <i class="fas fa-eye"></i>
-                                    </a>
-                                </div>
+                                @endif
+                                <a href="{{ route('admin.marketplace.commissions.show', $commission) }}" class="tr-btn tr-btn-sm" title="ดูรายละเอียด" aria-label="ดูรายละเอียด"><i class="fas fa-eye" aria-hidden="true"></i></a>
                             </td>
                         </tr>
                     @empty
-                        <tr>
-                            <td colspan="9" class="px-6 py-20 text-center">
-                                <div class="flex flex-col items-center justify-center">
-                                    <div class="w-24 h-24 rounded-full flex items-center justify-center mb-6 bg-tr-success-soft">
-                                        <i class="fas fa-coins text-5xl text-tr-success"></i>
-                                    </div>
-                                    <h4 class="text-2xl font-bold text-tr-ink mb-3">ยังไม่มีคอมมิชชั่น</h4>
-                                    <p class="text-tr-muted">คอมมิชชั่นจะปรากฏเมื่อมีออเดอร์สำเร็จ</p>
-                                </div>
-                            </td>
-                        </tr>
+                        <tr><td colspan="9" class="full"><x-royal.empty icon="fa-coins" title="ยังไม่มีคอมมิชชั่น" text="คอมมิชชั่นจะปรากฏเมื่อมีออเดอร์สำเร็จ" /></td></tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
+    </section>
 
-        @if(($commissions ?? collect())->hasPages())
-            <div class="p-6 border-t border-tr-border">
-                {{ $commissions->links('components.royal.pagination') }}
-            </div>
-        @endif
-    </div>
+    {{ $commissions->links('components.royal.pagination') }}
 </div>
+@endsection
 
 @push('scripts')
 <script>
-    // ถามยืนยันด้วยหน้าต่างกลาง (data-confirm) ก่อนทำรายการที่สั่งจาก JS
-    function trAsk(text, run) {
-        const f = document.createElement('form');
-        f.dataset.confirm = text;
-        f.hidden = true;
-        f.addEventListener('submit', (e) => { e.preventDefault(); f.remove(); run(); });
-        document.body.appendChild(f);
-        f.requestSubmit();
-    }
     // 🚨 แถวที่ด่านตรวจไม่ผ่านจะถูก disabled ไว้ตั้งแต่ฝั่ง Blade
     //    ทุกที่ที่อ่านรายการที่เลือก ต้องใช้ :not(:disabled) เสมอ
     //    (input ที่ disabled ยังถูกตั้ง .checked = true ได้ด้วย JS → ถ้าไม่กรอง จะหลุดไปกับคำสั่งกลุ่ม)
@@ -391,25 +173,23 @@
         return Array.from(checkboxes).map(cb => cb.value);
     }
 
-    function approveCommission(id) {
-        trAsk('ต้องการอนุมัติคอมมิชชั่นนี้?', () => {
+    async function approveCommission(id) {
+        if (! await trAsk('ต้องการอนุมัติคอมมิชชั่นนี้?', { title: 'อนุมัติคอมมิชชั่น', ok: 'อนุมัติ' })) return;
         processAction(`{{ url('admin/marketplace/commissions') }}/${id}/approve`);
-        });
     }
 
-    function payCommission(id) {
-        trAsk('ต้องการจ่ายคอมมิชชั่นนี้?', () => {
+    async function payCommission(id) {
+        if (! await trAsk('ต้องการจ่ายคอมมิชชั่นนี้?', { title: 'จ่ายคอมมิชชั่น', ok: 'จ่ายเงิน' })) return;
         processAction(`{{ url('admin/marketplace/commissions') }}/${id}/pay`);
-        });
     }
 
-    function bulkApprove() {
+    async function bulkApprove() {
         const ids = getSelectedIds('pending');
         if (ids.length === 0) {
             showToast('error', 'กรุณาเลือกรายการที่รออนุมัติ');
             return;
         }
-        trAsk(`ต้องการอนุมัติ ${ids.length} รายการ?`, () => {
+        if (! await trAsk(`ต้องการอนุมัติ ${ids.length} รายการ?`, { title: 'อนุมัติหลายรายการ', ok: 'อนุมัติ' })) return;
 
         fetch(`{{ route('admin.marketplace.commissions.bulk-approve') }}`, {
             method: 'POST',
@@ -425,16 +205,15 @@
             if (data.success) setTimeout(() => location.reload(), 1500);
         })
         .catch(error => showToast('error', 'เกิดข้อผิดพลาด: ' + error.message));
-        });
     }
 
-    function bulkPay() {
+    async function bulkPay() {
         const ids = getSelectedIds('approved');
         if (ids.length === 0) {
             showToast('error', 'กรุณาเลือกรายการที่อนุมัติแล้ว');
             return;
         }
-        trAsk(`ต้องการจ่าย ${ids.length} รายการ?`, () => {
+        if (! await trAsk(`ต้องการจ่าย ${ids.length} รายการ?`, { title: 'จ่ายหลายรายการ', ok: 'จ่ายเงิน' })) return;
 
         fetch(`{{ route('admin.marketplace.commissions.bulk-pay') }}`, {
             method: 'POST',
@@ -450,7 +229,6 @@
             if (data.success) setTimeout(() => location.reload(), 1500);
         })
         .catch(error => showToast('error', 'เกิดข้อผิดพลาด: ' + error.message));
-        });
     }
 
     function processAction(url) {
@@ -475,4 +253,3 @@
     }
 </script>
 @endpush
-@endsection

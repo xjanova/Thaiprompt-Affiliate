@@ -509,50 +509,17 @@
 </div>
 
 {{-- Toast Notification --}}
-<div id="toast" class="fixed bottom-6 right-6 z-50 hidden">
-    <div class="flex items-center gap-3 px-6 py-4 rounded-xl" id="toast-content">
-        <i id="toast-icon" class="fas"></i>
-        <span id="toast-message"></span>
-    </div>
-</div>
-
 @push('scripts')
 <script>
-    // ถามยืนยันด้วยหน้าต่างกลาง (data-confirm) ก่อนทำรายการที่สั่งจาก JS
-    function trAsk(text, run) {
-        const f = document.createElement('form');
-        f.dataset.confirm = text;
-        f.hidden = true;
-        f.addEventListener('submit', (e) => { e.preventDefault(); f.remove(); run(); });
-        document.body.appendChild(f);
-        f.requestSubmit();
-    }
+    // แจ้งผลผ่าน toast กลางของ layout
     function showToast(message, type = 'success') {
-        const toast = document.getElementById('toast');
-        const content = document.getElementById('toast-content');
-        const icon = document.getElementById('toast-icon');
-        const msg = document.getElementById('toast-message');
-
-        content.className = 'flex items-center gap-3 px-6 py-4 rounded-xl shadow-lg ';
-        icon.className = 'fas ';
-
-        if (type === 'success') {
-            content.className += 'text-white bg-tr-success-fill';
-            icon.className += 'fa-check-circle';
-        } else if (type === 'error') {
-            content.className += 'text-white bg-tr-danger-fill';
-            icon.className += 'fa-exclamation-circle';
-        }
-
-        msg.textContent = message;
-        toast.classList.remove('hidden');
-        setTimeout(() => toast.classList.add('hidden'), 4000);
+        window.dispatchEvent(new CustomEvent('notify', { detail: { type, message } }));
     }
 
-    function calculateCommission() {
-        trAsk('ต้องการคำนวณคอมมิชชั่นสำหรับออเดอร์นี้?', () => {
-
+    async function calculateCommission() {
+        // เก็บปุ่มก่อน await เพราะ window.event หายหลังรอคำตอบ
         const btn = event.target.closest('button');
+        if (! await trAsk('ต้องการคำนวณคอมมิชชั่นสำหรับออเดอร์นี้?', { title: 'คำนวณคอมมิชชั่น', ok: 'คำนวณ' })) return;
         const originalHtml = btn.innerHTML;
         btn.disabled = true;
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> <span>กำลังคำนวณ...</span>';
@@ -573,7 +540,6 @@
         .finally(() => {
             btn.disabled = false;
             btn.innerHTML = originalHtml;
-        });
         });
     }
 </script>

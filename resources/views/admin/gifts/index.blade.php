@@ -8,9 +8,7 @@
       $ledger   สมุดบัญชีการส่ง (paginate)
       $stats    count_all / gross_all / fee_all / gross_30d / fee_30d / by_role
 --}}
-@extends('layouts.admin-v4')
-
-@section('own-errors', '1')
+@extends('layouts.admin-royal')
 
 @section('title', $pageTitle ?? 'ทิป & สติ๊กเกอร์ของขวัญ')
 
@@ -35,151 +33,117 @@
 @endphp
 
 @section('content')
-<div style="display:flex; flex-direction:column; gap:18px;">
+<x-royal.page-header title="ทิป & สติ๊กเกอร์ของขวัญ" icon="fa-gift" sub="ทิปและสติ๊กเกอร์จากหน้าออเดอร์และไลฟ์สด · เงินตัดจากกระเป๋าผู้ส่งเข้ากระเป๋าผู้รับทันที · ค่าธรรมเนียมเข้ากระเป๋า Platform (gift_platform_fee) · ไม่ส่งข้อความ LINE" />
 
-    <div>
-        <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · ร้านค้าออนไลน์ · ทิป & ของขวัญ</div>
-        <h1 style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">ทิป & สติ๊กเกอร์ของขวัญ 🎁</h1>
-        <div style="font-size:12.5px; color:var(--ink2); margin-top:4px; max-width:760px;">
-            ลูกค้ากดสติ๊กเกอร์หรือทิปเงินให้ไรเดอร์/ร้านจากหน้าออเดอร์ และส่งของขวัญให้ผู้ไลฟ์สด · เงินตัดจากกระเป๋าผู้ส่ง เข้ากระเป๋าผู้รับทันที
-            ค่าธรรมเนียมเข้ากระเป๋า "ค่าธรรมเนียม Platform" (gift_platform_fee) · ไม่มีการส่งข้อความ LINE
-        </div>
-    </div>
-
-    @if(session('success'))
-        <div class="tp-card" role="status" style="padding:12px 16px; color:var(--tp-good, #2e9d5b);"><i class="fas fa-check-circle"></i> {{ session('success') }}</div>
-    @endif
-    @if($errors->any())
-        <div class="tp-card" role="alert" style="padding:12px 16px; color:var(--tp-bad, #d9534f);">
-            @foreach($errors->all() as $message)
-                <div><i class="fas fa-triangle-exclamation"></i> {{ $message }}</div>
-            @endforeach
-        </div>
-    @endif
+<div class="space-y-4 md:space-y-5">
 
     {{-- ยอดรวม --}}
-    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px;">
-        <div class="tp-card" style="padding:16px;">
-            <div style="font-size:12px; color:var(--ink2);">ส่งทั้งหมด (ครั้ง)</div>
-            <div style="font-size:22px; font-weight:800;">{{ number_format($stats['count_all']) }}</div>
-        </div>
-        <div class="tp-card" style="padding:16px;">
-            <div style="font-size:12px; color:var(--ink2);">ยอดส่งรวมทั้งหมด</div>
-            <div style="font-size:22px; font-weight:800;">฿{{ number_format($stats['gross_all'], 2) }}</div>
-        </div>
-        <div class="tp-card" style="padding:16px;">
-            <div style="font-size:12px; color:var(--ink2);">ยอดส่ง 30 วัน</div>
-            <div style="font-size:22px; font-weight:800;">฿{{ number_format($stats['gross_30d'], 2) }}</div>
-        </div>
-        <div class="tp-card" style="padding:16px;">
-            <div style="font-size:12px; color:var(--ink2);">ค่าธรรมเนียม 30 วัน / ทั้งหมด</div>
-            <div style="font-size:22px; font-weight:800;">฿{{ number_format($stats['fee_30d'], 2) }}</div>
-            <div style="font-size:11.5px; color:var(--ink2);">รวม ฿{{ number_format($stats['fee_all'], 2) }}</div>
-        </div>
-        @foreach($roleLabels as $roleKey => $roleLabel)
-            <div class="tp-card" style="padding:16px;">
-                <div style="font-size:12px; color:var(--ink2);">{{ $roleLabel }}ได้รับ</div>
-                <div style="font-size:20px; font-weight:800;">฿{{ number_format((float) ($stats['by_role'][$roleKey]->received ?? 0), 2) }}</div>
-                <div style="font-size:11.5px; color:var(--ink2);">{{ number_format((int) ($stats['by_role'][$roleKey]->c ?? 0)) }} ครั้ง</div>
-            </div>
-        @endforeach
-    </div>
+    @php
+        $trStats = [
+            ['label' => 'ส่งทั้งหมด (ครั้ง)', 'value' => number_format($stats['count_all']), 'icon' => 'fa-gift'],
+            ['label' => 'ยอดส่งรวมทั้งหมด', 'value' => '฿'.number_format($stats['gross_all'], 2), 'icon' => 'fa-coins', 'note' => '30 วัน ฿'.number_format($stats['gross_30d'], 2)],
+            ['label' => 'ค่าธรรมเนียม 30 วัน', 'value' => '฿'.number_format($stats['fee_30d'], 2), 'icon' => 'fa-percent', 'note' => 'รวม ฿'.number_format($stats['fee_all'], 2)],
+        ];
+        foreach ($roleLabels as $roleKey => $roleLabel) {
+            $trStats[] = ['label' => $roleLabel.'ได้รับ', 'value' => '฿'.number_format((float) ($stats['by_role'][$roleKey]->received ?? 0), 2), 'icon' => 'fa-hand-holding-dollar', 'note' => number_format((int) ($stats['by_role'][$roleKey]->c ?? 0)).' ครั้ง'];
+        }
+    @endphp
+    <x-royal.stats :items="$trStats" />
 
     {{-- ค่าตั้ง --}}
-    <form method="POST" action="{{ route('admin.gifts.settings.update') }}" class="tp-card" style="padding:20px;" autocomplete="off">
+    <form method="POST" action="{{ route('admin.gifts.settings.update') }}" class="tr-card" autocomplete="off">
         @csrf
-        <div class="tp-section-h" style="margin-bottom:14px;"><i class="fas fa-sliders" style="color:var(--accent2);"></i> ค่าตั้ง</div>
+        <x-royal.section title="ค่าตั้ง" icon="fa-sliders">
 
-        <label style="display:flex; align-items:center; gap:10px; min-height:44px; cursor:pointer;">
+        <label class="flex items-center gap-[10px] min-h-[44px] cursor-pointer">
             <input type="hidden" name="enabled" value="0">
             <input type="checkbox" name="enabled" value="1" @checked($v('enabled', 'gifts.enabled'))>
-            <span style="font-weight:700;">เปิดระบบทิป & สติ๊กเกอร์</span>
+            <span class="font-bold">เปิดระบบทิป & สติ๊กเกอร์</span>
         </label>
-        <div style="font-size:11.5px; color:var(--ink2); margin:0 0 12px 28px;">ปิด = ปุ่มทิป/ของขวัญหายจากหน้าออเดอร์และไลฟ์ทันที · ประวัติและเงินที่ส่งไปแล้วไม่เปลี่ยน</div>
+        <div class="text-[11.5px] text-tr-muted [margin:0_0_12px_28px]">ปิด = ปุ่มทิป/ของขวัญหายจากหน้าออเดอร์และไลฟ์ทันที · ประวัติและเงินที่ส่งไปแล้วไม่เปลี่ยน</div>
 
-        <label style="display:flex; align-items:center; gap:10px; min-height:44px; cursor:pointer;">
+        <label class="flex items-center gap-[10px] min-h-[44px] cursor-pointer">
             <input type="hidden" name="pin_required" value="0">
             <input type="checkbox" name="pin_required" value="1" @checked($v('pin_required', 'gifts.pin_required'))>
-            <span style="font-weight:700;">🔐 ต้องใส่ PIN กระเป๋าเงินก่อนส่ง</span>
+            <span class="font-bold"><i class="fas fa-lock" aria-hidden="true"></i> ต้องใส่ PIN กระเป๋าเงินก่อนส่ง</span>
         </label>
-        <div style="font-size:11.5px; color:var(--ink2); margin:0 0 12px 28px;">กันกดส่งพลาด · กรอกผิด 5 ครั้งกระเป๋าล็อก 30 นาที (ตัวนับเดียวกับถอน/โอน) · ผู้ที่ยังไม่มี PIN จะถูกพาไปตั้งก่อน</div>
+        <div class="text-[11.5px] text-tr-muted [margin:0_0_12px_28px]">กันกดส่งพลาด · กรอกผิด 5 ครั้งกระเป๋าล็อก 30 นาที (ตัวนับเดียวกับถอน/โอน) · ผู้ที่ยังไม่มี PIN จะถูกพาไปตั้งก่อน</div>
 
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px;">
+        <div class="grid [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] gap-[14px]">
             @foreach($fields as [$name, $key, $type, $min, $max, $step, $hint])
                 <div>
-                    <label for="gf-{{ $name }}" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">{{ $labels[$key] }}</label>
+                    <label class="block text-[12.5px] font-bold mb-[6px]" for="gf-{{ $name }}">{{ $labels[$key] }}</label>
                     <input id="gf-{{ $name }}" type="{{ $type }}" name="{{ $name }}" min="{{ $min }}" max="{{ $max }}" step="{{ $step }}" required
-                           class="tp-input" style="width:100%; min-height:44px;" value="{{ $v($name, $key) }}">
-                    <div style="font-size:11.5px; color:var(--ink2); margin-top:4px;">{{ $hint }}</div>
+                           class="tr-input" value="{{ $v($name, $key) }}">
+                    <div class="text-[11.5px] text-tr-muted mt-[4px]">{{ $hint }}</div>
                 </div>
             @endforeach
         </div>
 
-        <div style="margin-top:16px;">
-            <button type="submit" class="tp-btn tp-btn-primary" style="min-height:44px; padding:0 22px;"><i class="fas fa-save"></i> บันทึกค่าตั้ง</button>
-        </div>
+        </x-royal.section>
+        <x-royal.savebar label="บันทึกค่าตั้ง" />
     </form>
 
     {{-- แคตตาล็อก --}}
-    <div class="tp-card" style="padding:20px;" x-data="{ adding: false }">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
-            <div class="tp-section-h"><i class="fas fa-icons" style="color:var(--accent2);"></i> แคตตาล็อกสติ๊กเกอร์
-                <a href="{{ route('admin.gifts.cosmetics.index') }}" style="font-size:12px; font-weight:700; margin-left:10px; color:var(--accent2);">🏅 จัดการของแต่งเกียรติยศ →</a></div>
-            <button type="button" class="tp-btn tp-btn-primary" style="min-height:44px; padding:0 18px;" @click="adding = !adding">
+    <div class="tp-card !p-[20px]" x-data="{ adding: false }">
+        <div class="flex justify-between items-center gap-[10px] flex-wrap mb-[12px]">
+            <div class="tp-section-h"><i class="fas fa-icons [color:var(--deep1)]"></i> แคตตาล็อกสติ๊กเกอร์
+                <a class="text-[12px] font-bold ml-[10px] [color:var(--deep1)]" href="{{ route('admin.gifts.cosmetics.index') }}"><i class="fas fa-medal" aria-hidden="true"></i> จัดการของแต่งเกียรติยศ →</a></div>
+            <button type="button" class="tp-btn tp-btn-primary !min-h-[44px] ![padding:0_18px]" @click="adding = !adding">
                 <i class="fas fa-plus"></i> เพิ่มสติ๊กเกอร์
             </button>
         </div>
 
-        <form x-show="adding" x-cloak method="POST" action="{{ route('admin.gifts.items.store') }}"
-              style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:10px; padding:12px; border:1px dashed var(--line, #d8c9a3); border-radius:12px; margin-bottom:14px;">
+        <form class="grid [grid-template-columns:repeat(auto-fit,minmax(140px,1fr))] gap-[10px] p-[12px] [border:1px_dashed_var(--line,#d8c9a3)] rounded-[12px] mb-[14px]" x-show="adding" x-cloak method="POST" action="{{ route('admin.gifts.items.store') }}"
+>
             @csrf
             @include('admin.gifts._item-fields', ['item' => null])
-            <div style="display:flex; align-items:flex-end;">
-                <button type="submit" class="tp-btn tp-btn-primary" style="min-height:44px; width:100%;">บันทึก</button>
+            <div class="flex items-end">
+                <button type="submit" class="tp-btn tp-btn-primary !min-h-[44px] !w-full">บันทึก</button>
             </div>
         </form>
 
-        <div style="overflow-x:auto;">
-            <table class="tp-table" cellpadding="8" style="width:100%; min-width:900px; font-size:13px;">
+        <div class="tr-table-wrap">
+            <table class="tr-table">
                 <thead>
                     <tr>
-                        <th style="text-align:left;">สติ๊กเกอร์</th>
-                        <th style="text-align:left;" colspan="2">แก้ไข</th>
-                        <th style="text-align:right;">ส่งแล้ว</th>
-                        <th style="text-align:right;">จัดการ</th>
+                        <th>สติ๊กเกอร์</th>
+                        <th colspan="2">แก้ไข</th>
+                        <th class="num">ส่งแล้ว</th>
+                        <th class="act">จัดการ</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse($items as $item)
                         <tr style="{{ $item->is_active ? '' : 'opacity:.55;' }}">
-                            <td style="white-space:nowrap; vertical-align:top; padding-top:14px;">
-                                <span style="font-size:26px;">{{ $item->emoji }}</span>
+                            <td class="whitespace-nowrap pt-[14px]" data-label="สติ๊กเกอร์">
+                                <span class="text-[26px]">{{ $item->emoji }}</span>
                                 <strong>{{ $item->name_th }}</strong>
-                                <div style="font-size:11.5px; color:var(--ink2);">{{ $item->code }} · {{ $tierLabels[$item->tier] ?? $item->tier }} · ฿{{ number_format((float) $item->price_thb, 2) }}</div>
+                                <div class="text-[11.5px] text-tr-muted">{{ $item->code }} · {{ $tierLabels[$item->tier] ?? $item->tier }} · ฿{{ number_format((float) $item->price_thb, 2) }}</div>
                             </td>
                             <td colspan="2">
-                                <form id="gift-item-{{ $item->id }}" method="POST" action="{{ route('admin.gifts.items.update', $item) }}"
-                                      style="display:grid; grid-template-columns:repeat(auto-fit, minmax(110px, 1fr)); gap:8px;">
+                                <form class="grid [grid-template-columns:repeat(auto-fit,minmax(110px,1fr))] gap-[8px]" id="gift-item-{{ $item->id }}" method="POST" action="{{ route('admin.gifts.items.update', $item) }}"
+>
                                     @csrf
                                     @method('PUT')
                                     @include('admin.gifts._item-fields', ['item' => $item])
                                 </form>
                             </td>
-                            <td style="text-align:right; vertical-align:top; padding-top:14px;">{{ number_format($item->sends_count) }}</td>
-                            <td style="text-align:right; vertical-align:top; white-space:nowrap;">
-                                <button type="submit" form="gift-item-{{ $item->id }}" class="tp-btn tp-btn-primary" style="min-height:40px; padding:0 14px;">บันทึก</button>
-                                <form method="POST" action="{{ route('admin.gifts.items.destroy', $item) }}" style="display:inline;"
-                                      @submit="if (!confirm(@js($item->sends_count > 0 ? 'สติ๊กเกอร์นี้มีประวัติการส่ง ระบบจะปิดขายแทนการลบ ยืนยันไหม?' : 'ลบสติ๊กเกอร์ '.$item->name_th.' ยืนยันไหม?'))) { $event.preventDefault(); }">
+                            <td data-label="แก้ไข" class="num pt-[14px]">{{ number_format($item->sends_count) }}</td>
+                            <td data-label="ส่งแล้ว" class="num whitespace-nowrap">
+                                <button type="submit" form="gift-item-{{ $item->id }}" class="tp-btn tp-btn-primary !min-h-[40px] ![padding:0_14px]">บันทึก</button>
+                                <form class="inline" method="POST" action="{{ route('admin.gifts.items.destroy', $item) }}"
+                                      data-confirm="{{ $item->sends_count > 0 ? 'สติ๊กเกอร์นี้มีประวัติการส่ง ระบบจะปิดขายแทนการลบ ยืนยันไหม?' : 'ลบสติ๊กเกอร์ '.$item->name_th.' ยืนยันไหม?' }}" data-confirm-tone="danger">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" class="tp-btn" style="min-height:40px; padding:0 14px; color:var(--tp-bad, #d9534f);">
+                                    <button type="submit" class="tp-btn !min-h-[40px] ![padding:0_14px] ![color:var(--tp-bad,var(--tr-danger))]">
                                         {{ $item->sends_count > 0 ? 'ปิดขาย' : 'ลบ' }}
                                     </button>
                                 </form>
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="5" style="text-align:center; padding:24px; color:var(--ink2);">ยังไม่มีสติ๊กเกอร์ — กด "เพิ่มสติ๊กเกอร์"</td></tr>
+                        <tr><td colspan="5" class="full"><x-royal.empty title="ยังไม่มีสติ๊กเกอร์ — กด &quot;เพิ่มสติ๊กเกอร์&quot;" /></td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -187,67 +151,65 @@
     </div>
 
     {{-- สมุดบัญชี --}}
-    <div class="tp-card" style="padding:20px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
-            <div class="tp-section-h"><i class="fas fa-book" style="color:var(--accent2);"></i> ประวัติการส่ง</div>
-            <form method="GET" action="{{ route('admin.gifts.index') }}" style="display:flex; gap:8px; flex-wrap:wrap;">
-                <select name="role" class="tp-input" style="min-height:40px;">
+    <div class="tp-card !p-[20px]">
+        <div class="flex justify-between items-center gap-[10px] flex-wrap mb-[12px]">
+            <div class="tp-section-h"><i class="fas fa-book [color:var(--deep1)]"></i> ประวัติการส่ง</div>
+            <x-royal.toolbar :action="route('admin.gifts.index')" search="q" placeholder="ชื่อผู้ส่ง/ผู้รับ หรือเลขรายการ">
+            <select name="role" class="tr-select">
                     <option value="">ผู้รับทุกประเภท</option>
                     @foreach($roleLabels as $roleKey => $roleLabel)
                         <option value="{{ $roleKey }}" @selected($role === $roleKey)>{{ $roleLabel }}</option>
                     @endforeach
                 </select>
-                <input type="search" name="q" value="{{ $search }}" placeholder="ชื่อผู้ส่ง/ผู้รับ หรือเลขรายการ" class="tp-input" style="min-height:40px; min-width:200px;">
-                <button type="submit" class="tp-btn" style="min-height:40px; padding:0 14px;"><i class="fas fa-search"></i> ค้นหา</button>
-            </form>
+        </x-royal.toolbar>
         </div>
 
-        <div style="overflow-x:auto;">
-            <table class="tp-table" cellpadding="8" style="width:100%; min-width:900px; font-size:13px;">
+        <div class="tr-table-wrap">
+            <table class="tr-table">
                 <thead>
                     <tr>
-                        <th style="text-align:left;">#</th>
-                        <th style="text-align:left;">เวลา</th>
-                        <th style="text-align:left;">ผู้ส่ง → ผู้รับ</th>
-                        <th style="text-align:left;">ของขวัญ</th>
-                        <th style="text-align:left;">บริบท</th>
-                        <th style="text-align:right;">ยอดส่ง</th>
-                        <th style="text-align:right;">ค่าธรรมเนียม</th>
-                        <th style="text-align:right;">ผู้รับได้</th>
+                        <th>#</th>
+                        <th>เวลา</th>
+                        <th>ผู้ส่ง → ผู้รับ</th>
+                        <th>ของขวัญ</th>
+                        <th>บริบท</th>
+                        <th class="num">ยอดส่ง</th>
+                        <th class="num">ค่าธรรมเนียม</th>
+                        <th class="num">ผู้รับได้</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse($ledger as $row)
                         <tr>
-                            <td>{{ $row->id }}</td>
-                            <td style="white-space:nowrap;">{{ $row->created_at?->format('d/m/Y H:i') }}</td>
-                            <td>
-                                {{ $row->sender?->name ?? '—' }} <span style="color:var(--ink2);">→</span>
+                            <td data-label="#">{{ $row->id }}</td>
+                            <td class="whitespace-nowrap" data-label="เวลา">{{ $row->created_at?->format('d/m/Y H:i') }}</td>
+                            <td data-label="ผู้ส่ง → ผู้รับ">
+                                {{ $row->sender?->name ?? '—' }} <span class="text-tr-muted">→</span>
                                 {{ $row->recipient?->name ?? '—' }}
-                                <span class="tp-pill tp-pill-soft" style="padding:2px 8px; font-size:11px;">{{ $roleLabels[$row->recipient_role] ?? $row->recipient_role }}</span>
+                                <span class="tp-pill tp-pill-soft ![padding:2px_8px] !text-[11px]">{{ $roleLabels[$row->recipient_role] ?? $row->recipient_role }}</span>
                             </td>
-                            <td>
+                            <td data-label="ของขวัญ">
                                 @if($row->gift_snapshot)
                                     {{ $row->gift_snapshot['emoji'] ?? '' }} {{ $row->gift_snapshot['name_th'] ?? '' }} x{{ $row->quantity }}
                                 @else
-                                    💸 ทิป
+                                    <i class="fas fa-coins" aria-hidden="true"></i> ทิป
                                 @endif
                                 @if($row->message)
-                                    <div style="font-size:11.5px; color:var(--ink2); max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">“{{ $row->message }}”</div>
+                                    <div class="text-[11.5px] text-tr-muted max-w-[260px] overflow-hidden [text-overflow:ellipsis] whitespace-nowrap">“{{ $row->message }}”</div>
                                 @endif
                             </td>
-                            <td style="white-space:nowrap;">{{ $contextLabels[$row->context_type] ?? $row->context_type }} #{{ $row->context_id }}</td>
-                            <td style="text-align:right;">฿{{ number_format((float) $row->amount_total, 2) }}</td>
-                            <td style="text-align:right;">฿{{ number_format((float) $row->platform_fee, 2) }} <span style="color:var(--ink2); font-size:11px;">({{ rtrim(rtrim(number_format((float) $row->fee_percent, 2), '0'), '.') }}%)</span></td>
-                            <td style="text-align:right; font-weight:700;">฿{{ number_format((float) $row->recipient_amount, 2) }}</td>
+                            <td class="whitespace-nowrap" data-label="บริบท">{{ $contextLabels[$row->context_type] ?? $row->context_type }} #{{ $row->context_id }}</td>
+                            <td data-label="ยอดส่ง" class="num">฿{{ number_format((float) $row->amount_total, 2) }}</td>
+                            <td data-label="ค่าธรรมเนียม" class="num">฿{{ number_format((float) $row->platform_fee, 2) }} <span class="text-tr-muted text-[11px]">({{ rtrim(rtrim(number_format((float) $row->fee_percent, 2), '0'), '.') }}%)</span></td>
+                            <td data-label="ผู้รับได้" class="num font-bold">฿{{ number_format((float) $row->recipient_amount, 2) }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="8" style="text-align:center; padding:24px; color:var(--ink2);">ยังไม่มีการส่งทิปหรือของขวัญ</td></tr>
+                        <tr><td colspan="8" class="full"><x-royal.empty title="ยังไม่มีการส่งทิปหรือของขวัญ" /></td></tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
-        <div style="margin-top:12px;">{{ $ledger->links('components.royal.pagination') }}</div>
+        <div class="mt-[12px]">{{ $ledger->links('components.royal.pagination') }}</div>
     </div>
 </div>
 @endsection

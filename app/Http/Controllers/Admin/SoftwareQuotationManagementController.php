@@ -140,7 +140,9 @@ class SoftwareQuotationManagementController extends Controller
 
             return back()->with('success', 'ส่งใบเสนอราคาทางอีเมลเรียบร้อยแล้ว');
         } catch (\Exception $e) {
-            return back()->with('error', 'ไม่สามารถส่งอีเมลได้: '.$e->getMessage());
+            \Illuminate\Support\Facades\Log::error('Send quotation email failed', ['quotation_id' => $softwareQuotation->id, 'error' => $e->getMessage()]);
+
+            return back()->with('error', 'ส่งอีเมลใบเสนอราคาไม่สำเร็จ กรุณาตรวจการตั้งค่าอีเมลแล้วลองใหม่');
         }
     }
 

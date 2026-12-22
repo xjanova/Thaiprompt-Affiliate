@@ -35,9 +35,12 @@ class SoftwareCategoryController extends Controller
             'is_active' => 'boolean',
         ]);
 
+        // ชื่อภาษาไทยล้วนอาจได้ slug ว่าง → สุ่มให้ กันชนกับ unique
         if (empty($validated['slug'])) {
-            $validated['slug'] = Str::slug($validated['name']);
+            $validated['slug'] = Str::slug($validated['name']) ?: 'category-'.Str::lower(Str::random(8));
         }
+        $validated['is_active'] = $request->boolean('is_active');
+        $validated['sort_order'] = (int) ($validated['sort_order'] ?? 0);
 
         $category = SoftwareProductCategory::create($validated);
 
@@ -62,6 +65,13 @@ class SoftwareCategoryController extends Controller
             'sort_order' => 'nullable|integer|min:0',
             'is_active' => 'boolean',
         ]);
+
+        // เว้น slug ว่าง = ใช้ของเดิม · checkbox ที่ไม่ติ๊กไม่ถูกส่งมา ต้องอ่านเอง ไม่งั้นปิดใช้งานไม่ได้
+        if (empty($validated['slug'])) {
+            unset($validated['slug']);
+        }
+        $validated['is_active'] = $request->boolean('is_active');
+        $validated['sort_order'] = (int) ($validated['sort_order'] ?? 0);
 
         $softwareCategory->update($validated);
 

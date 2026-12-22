@@ -297,50 +297,32 @@
 </div>
 
 {{-- Toast Notification --}}
-<div id="toast" class="fixed bottom-6 right-6 z-50 hidden">
-    <div class="flex items-center gap-3 px-6 py-4 rounded-xl" id="toast-content">
-        <i id="toast-icon" class="fas"></i>
-        <span id="toast-message"></span>
-    </div>
-</div>
+{{-- เหตุผลปฏิเสธ (controller บังคับ ไม่เกิน 500 ตัวอักษร) --}}
+<dialog class="tr-dialog" id="reject-dialog" aria-labelledby="reject-title">
+    <form onsubmit="submitReject(event)">
+        <div class="tr-modal-h is-danger"><i class="fas fa-ban" aria-hidden="true"></i><h2 id="reject-title">ปฏิเสธคอมมิชชั่น</h2></div>
+        <div class="tr-modal-b">
+            <label class="tr-label" for="reject-reason">เหตุผลในการปฏิเสธ</label>
+            <textarea id="reject-reason" class="tr-textarea" rows="3" maxlength="500" required></textarea>
+        </div>
+        <div class="tr-modal-f">
+            <button type="button" class="tr-btn" onclick="this.closest('dialog').close()">ยกเลิก</button>
+            <button type="submit" class="tr-btn tr-btn-danger">ปฏิเสธ</button>
+        </div>
+    </form>
+</dialog>
 
 @push('scripts')
 <script>
-    // ถามยืนยันด้วยหน้าต่างกลาง (data-confirm) ก่อนทำรายการที่สั่งจาก JS
-    function trAsk(text, run) {
-        const f = document.createElement('form');
-        f.dataset.confirm = text;
-        f.hidden = true;
-        f.addEventListener('submit', (e) => { e.preventDefault(); f.remove(); run(); });
-        document.body.appendChild(f);
-        f.requestSubmit();
-    }
+    // แจ้งผลผ่าน toast กลางของ layout
     function showToast(message, type = 'success') {
-        const toast = document.getElementById('toast');
-        const content = document.getElementById('toast-content');
-        const icon = document.getElementById('toast-icon');
-        const msg = document.getElementById('toast-message');
-
-        content.className = 'flex items-center gap-3 px-6 py-4 rounded-xl shadow-lg ';
-        icon.className = 'fas ';
-
-        if (type === 'success') {
-            content.className += 'text-white bg-tr-success-fill';
-            icon.className += 'fa-check-circle';
-        } else if (type === 'error') {
-            content.className += 'text-white bg-tr-danger-fill';
-            icon.className += 'fa-exclamation-circle';
-        }
-
-        msg.textContent = message;
-        toast.classList.remove('hidden');
-        setTimeout(() => toast.classList.add('hidden'), 4000);
+        window.dispatchEvent(new CustomEvent('notify', { detail: { type, message } }));
     }
 
-    function approveCommission() {
-        trAsk('ต้องการอนุมัติคอมมิชชั่นนี้?', () => {
-
+    async function approveCommission() {
+        // เก็บปุ่มก่อน await เพราะ window.event หายหลังรอคำตอบ
         const btn = event.target.closest('button');
+        if (! await trAsk('ต้องการอนุมัติคอมมิชชั่นนี้?', { title: 'อนุมัติคอมมิชชั่น', ok: 'อนุมัติ' })) return;
         const originalHtml = btn.innerHTML;
         btn.disabled = true;
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> <span>กำลังดำเนินการ...</span>';
@@ -362,13 +344,12 @@
             btn.disabled = false;
             btn.innerHTML = originalHtml;
         });
-        });
     }
 
-    function payCommission() {
-        trAsk('ต้องการจ่ายคอมมิชชั่นนี้?', () => {
-
+    async function payCommission() {
+        // เก็บปุ่มก่อน await เพราะ window.event หายหลังรอคำตอบ
         const btn = event.target.closest('button');
+        if (! await trAsk('ต้องการจ่ายคอมมิชชั่นนี้?', { title: 'จ่ายคอมมิชชั่น', ok: 'จ่ายเงิน' })) return;
         const originalHtml = btn.innerHTML;
         btn.disabled = true;
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> <span>กำลังดำเนินการ...</span>';
@@ -390,14 +371,23 @@
             btn.disabled = false;
             btn.innerHTML = originalHtml;
         });
-        });
     }
 
-    function rejectCommission() {
-        const reason = prompt('ระบุเหตุผลในการปฏิเสธ:');
-        if (!reason) return;
+    let rejectButton = null;
 
-        const btn = event.target.closest('button');
+    function rejectCommission() {
+        rejectButton = event.target.closest('button');
+        document.getElementById('reject-dialog').showModal();
+        document.getElementById('reject-reason').focus();
+    }
+
+    function submitReject(e) {
+        e.preventDefault();
+        const reason = document.getElementById('reject-reason').value.trim();
+        if (!reason) return;
+        document.getElementById('reject-dialog').close();
+
+        const btn = rejectButton;
         const originalHtml = btn.innerHTML;
         btn.disabled = true;
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> <span>กำลังดำเนินการ...</span>';
