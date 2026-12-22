@@ -15,6 +15,13 @@
  *   - ไม่ทำตามสักพัก → น้อง Eve เตือน · มีปุ่ม ยกเลิกการสอน ตลอด (ปุ่มย้อนกลับของ Android ก็ออกได้)
  *   - ระหว่างสอน ปุ่มน้อง Eve ถูกซ่อน ไม่บังจุดที่สอน
  *
+ * เจ้าของสั่ง 2026-12-22
+ *   - เปิด/ปิดได้: ตั้งค่า > ระบบสอนน้อง Eve (ปิด = ไม่มีปุ่ม "สอน" และไม่เริ่มสอนเอง) — stores/eveTourPrefsStore
+ *   - ห้ามข้ามขั้น: ไม่มีปุ่ม "ข้ามขั้นนี้" อีกแล้ว · ขั้นที่ต้องแตะ = ต้องแตะจุดจริงเท่านั้น
+ *     ปุ่ม ถัดไป กดได้เมื่อน้อง Eve อ่านจบ (เปิดเสียง) หรือครบเวลาอ่านขั้นต่ำ (ปิดเสียง)
+ *     ยกเว้นจุดที่ไม่ได้แสดงบนจอจริงๆ (หาไม่เจอ) — ให้ไปต่อได้ ไม่งั้นค้างทั้งบท
+ *   - มีเสียงเหมือนเว็บ: อ่านชื่อขั้น + คำอธิบายด้วยเสียงเดียวกับเว็บ (services/eveVoice → /eve/tts) · ปุ่ม เสียง เปิด/ปิด บนการ์ด
+ *
  * ⚠️ ห้ามมีอีโมจิในข้อความใดๆ ของโหมดนี้ (เจ้าของสั่ง)
  */
 
@@ -45,6 +52,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useSegments } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { loadEveTours, toursForScreen, type Tour, type TourStep } from '@/services/api/eveTourApi';
+import { minReadMs, speak, stopSpeaking } from '@/services/eveVoice';
+import { useEveTourPrefs } from '@/stores/eveTourPrefsStore';
 
 const IDLE_MS = 9000;
 const PAD = 8;
@@ -110,7 +119,8 @@ export function EveTourProvider({ children }: { children: React.ReactNode }) {
     loadEveTours()
       .then((t) => { if (alive) setTours(t); })
       .catch(() => undefined);
-    return () => { alive = false; };
+    useEveTourPrefs.getState().load().catch(() => undefined);
+    return () => { alive = false; stopSpeaking(); };
   }, []);
 
   const seenKey = (id: string) => `eve_tour_seen:${id}`;
@@ -118,6 +128,7 @@ export function EveTourProvider({ children }: { children: React.ReactNode }) {
   const stop = useCallback((finished = false) => {
     const cur = activeRef.current;
     if (cur) AsyncStorage.setItem(seenKey(cur.tour.id), finished ? 'done' : 'cancel').catch(() => undefined);
+    stopSpeaking();
     setActive(null);
   }, []);
 
@@ -129,6 +140,10 @@ export function EveTourProvider({ children }: { children: React.ReactNode }) {
   }, [tours]);
 
   const autoStart = useCallback(async (tourId: string) => {
+    // ผู้ใช้ปิดระบบสอนไว้ = ไม่เริ่มสอนเอง (ค่าตั้งอาจยังโหลดไม่เสร็จตอนเปิดแอป → รอโหลดก่อน)
+    const prefs = useEveTourPrefs.getState();
+    if (!prefs.loaded) await prefs.load().catch(() => undefined);
+    if (!useEveTourPrefs.getState().enabled) return;
     try {
       if (await AsyncStorage.getItem(seenKey(tourId))) return;
     } catch { /* อ่านไม่ได้ = ถือว่ายังไม่เคย */ }
@@ -156,6 +171,7 @@ export function EveTourProvider({ children }: { children: React.ReactNode }) {
       if (!cur || index < 0) return cur;
       if (index >= cur.tour.steps.length) {
         AsyncStorage.setItem(seenKey(cur.tour.id), 'done').catch(() => undefined);
+        stopSpeaking();
         return null;
       }
       return { tour: cur.tour, index };
@@ -282,6 +298,10 @@ function EveTourLauncher() {
   const ctx = useContext(TourCtx)!;
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
+  const enabled = useEveTourPrefs((p) => p.enabled);
+  const setEnabled = useEveTourPrefs((p) => p.setEnabled);
+  // ผู้ใช้ปิดระบบสอนไว้ (ตั้งค่า > ระบบสอนน้อง Eve) = ไม่มีปุ่มข้างจอ
+  if (!enabled) return null;
   if (HIDE_LAUNCHER_ON.some((s) => ctx.screen === s || ctx.screen.startsWith(s + '/'))) return null;
   if (!ctx.tours.length) return null;
 
@@ -326,6 +346,13 @@ function EveTourLauncher() {
             <Pressable style={s.sheetClose} onPress={() => setOpen(false)}>
               <Text style={s.sheetCloseTxt}>ปิด</Text>
             </Pressable>
+            <Pressable
+              style={s.sheetOff}
+              onPress={() => { setOpen(false); setEnabled(false); }}
+              accessibilityRole="button"
+            >
+              <Text style={s.sheetOffTxt}>ซ่อนปุ่มสอน (เปิดคืนได้ที่ ตั้งค่า &gt; ระบบสอนน้อง Eve)</Text>
+            </Pressable>
           </Pressable>
         </Pressable>
       </Modal>
@@ -358,11 +385,50 @@ function TourOverlay() {
   const shakeX = useRef(new Animated.Value(0)).current;
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const win = Dimensions.get('window');
+  const sound = useEveTourPrefs((p) => p.sound);
+  const setSound = useEveTourPrefs((p) => p.setSound);
+  // อ่าน/ฟังคำอธิบายขั้นนี้จบแล้วหรือยัง — ยังไม่จบ = กด ถัดไป ไม่ได้ (ห้ามข้ามขั้น)
+  const [readDone, setReadDone] = useState(false);
+  const speakingRef = useRef(false);
+  const stepText = `${step.title}\n${step.body}`;
 
   const entry = step.target ? ctx.targets.current.get(step.target) : undefined;
   const filled = entry?.filled;
   const needsValue = step.require && (step.action === 'input' || step.action === 'select');
-  const canNext = !needsValue || missing || filled !== false;
+  const valueOk = !needsValue || missing || filled !== false;
+  const canNext = valueOk && readDone;
+
+  // เปลี่ยนขั้น: น้อง Eve อ่านออกเสียง (ถ้าเปิดเสียง) + นับเวลาอ่านขั้นต่ำ → ครบทั้งสองอย่างจึงปลดล็อก ถัดไป
+  //   ปิดเสียงกลางคัน = เสียงหยุด แต่ยังต้องครบเวลาอ่านขั้นต่ำ · เสียงโหลดไม่ได้ = ไม่ค้าง (speak resolve เสมอ)
+  useEffect(() => {
+    let alive = true;
+    let timerDone = false;
+    let voiceDone = !useEveTourPrefs.getState().sound;
+    setReadDone(false);
+    const check = () => { if (alive && timerDone && voiceDone) setReadDone(true); };
+    const timer = setTimeout(() => { timerDone = true; check(); }, minReadMs(stepText));
+    if (!voiceDone) {
+      speakingRef.current = true;
+      speak(stepText).finally(() => {
+        speakingRef.current = false;
+        voiceDone = true;
+        check();
+      });
+    } else {
+      stopSpeaking();
+    }
+    return () => { alive = false; clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tour.id, index]);
+
+  const toggleSound = () => {
+    const next = !sound;
+    setSound(next);
+    if (!next) { stopSpeaking(); return; }
+    // เปิดเสียงกลางขั้น = อ่านขั้นนี้ให้ฟังใหม่ (ไม่ล็อกปุ่มซ้ำ)
+    speakingRef.current = true;
+    speak(stepText).finally(() => { speakingRef.current = false; });
+  };
 
   const shake = useCallback(() => {
     shakeX.setValue(0);
@@ -444,6 +510,8 @@ function TourOverlay() {
         : 'อ่านจบแล้วกด ถัดไป ได้เลยค่ะ หรือกด ยกเลิกการสอน เพื่อออก';
       setHint(msg);
       shake();
+      // พูดเตือนด้วย — แต่ห้ามพูดทับคำอธิบายที่ยังอ่านไม่จบ (เหมือนเว็บ)
+      if (useEveTourPrefs.getState().sound && !speakingRef.current) speak(msg).catch(() => undefined);
       armIdle();
     }, IDLE_MS);
   }, [step.action, filled, shake]);
@@ -460,7 +528,12 @@ function TourOverlay() {
   }, [ctx]);
 
   function advance(skipping = false) {
-    if (!skipping && needsValue && !canNext) {
+    if (!skipping && !readDone) {
+      setHint(sound ? 'ฟังน้อง Eve อธิบายให้จบก่อนนะคะ แล้วค่อยกด ถัดไป' : 'อ่านคำอธิบายให้จบก่อนนะคะ แล้วค่อยกด ถัดไป');
+      shake();
+      return;
+    }
+    if (!skipping && needsValue && !valueOk) {
       setHint(step.action === 'input' ? 'กรอกข้อมูลในช่องที่ไฮไลต์ก่อนนะคะ แล้วค่อยกด ถัดไป' : 'เลือกตัวเลือกในกรอบที่ไฮไลต์ก่อนนะคะ');
       shake();
       return;
@@ -488,7 +561,10 @@ function TourOverlay() {
   const cardTop = cardAtTop ? insets.top + 56 : undefined;
   const cardBottom = cardAtTop ? undefined : 12 + insets.bottom;
   const n = tour.steps.length;
-  const nextLabel = index === n - 1 ? 'เสร็จสิ้น' : step.action === 'click' ? 'ข้ามขั้นนี้' : 'ถัดไป';
+  // ห้ามข้ามขั้น (เจ้าของสั่ง 2026-12-22): ขั้นที่ต้องแตะไม่มีปุ่มไปต่อ — ต้องแตะจุดจริง
+  //   ยกเว้นจุดนั้นไม่ได้แสดงบนจอ (หาไม่เจอ) ถึงให้กด ถัดไป ได้ ไม่งั้นค้างทั้งบท
+  const showNext = step.action !== 'click' || missing;
+  const nextLabel = index === n - 1 ? 'เสร็จสิ้น' : 'ถัดไป';
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
@@ -538,6 +614,16 @@ function TourOverlay() {
             <Text style={s.tourName} numberOfLines={1}>{tour.title}</Text>
             <Text style={s.count}>{`ขั้นที่ ${index + 1} จาก ${n}`}</Text>
           </View>
+          <Pressable
+            style={s.sound}
+            onPress={toggleSound}
+            hitSlop={6}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: sound }}
+            accessibilityLabel="เสียงน้อง Eve"
+          >
+            <Text style={[s.soundTxt, !sound && s.soundOffTxt]}>{sound ? 'เสียง: เปิด' : 'เสียง: ปิด'}</Text>
+          </Pressable>
         </View>
         <View style={s.bar}><View style={[s.barFill, { width: `${Math.round(((index + 1) / n) * 100)}%` }]} /></View>
         <Text style={s.title}>{step.title}</Text>
@@ -555,12 +641,17 @@ function TourOverlay() {
               <Text style={s.btnSoftTxt}>ย้อนกลับ</Text>
             </Pressable>
           )}
-          <Pressable
-            style={[s.btn, step.action === 'click' ? s.btnSoft : s.btnMain, !canNext && { opacity: 0.45 }]}
-            onPress={() => advance()}
-          >
-            <Text style={step.action === 'click' ? s.btnSoftTxt : s.btnMainTxt}>{nextLabel}</Text>
-          </Pressable>
+          {showNext ? (
+            <Pressable
+              style={[s.btn, s.btnMain, !canNext && { opacity: 0.45 }]}
+              onPress={() => advance()}
+              accessibilityState={{ disabled: !canNext }}
+            >
+              <Text style={s.btnMainTxt}>{nextLabel}</Text>
+            </Pressable>
+          ) : (
+            <Text style={s.tapNote}>แตะในกรอบที่กระพริบเพื่อไปต่อ</Text>
+          )}
         </View>
       </Animated.View>
     </View>
@@ -615,4 +706,13 @@ const s = StyleSheet.create({
   topicSum: { color: C.muted, fontSize: 12.5, marginTop: 2 },
   sheetClose: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 24 },
   sheetCloseTxt: { color: C.muted, fontWeight: '700' },
+  tapNote: { color: C.hintInk, fontSize: 12, fontWeight: '700', maxWidth: 150, textAlign: 'right' },
+  sheetOff: { alignSelf: 'center', paddingVertical: 6, paddingHorizontal: 12 },
+  sheetOffTxt: { color: C.muted, fontSize: 12, textDecorationLine: 'underline', textAlign: 'center' },
+  sound: {
+    borderWidth: 1, borderColor: '#e2d7f7', backgroundColor: '#fff', borderRadius: 999,
+    paddingHorizontal: 10, paddingVertical: 5,
+  },
+  soundTxt: { color: C.purple, fontSize: 11, fontWeight: '700' },
+  soundOffTxt: { color: C.muted },
 });

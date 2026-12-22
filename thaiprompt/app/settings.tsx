@@ -46,6 +46,7 @@ import {
 } from '@/theme';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
 import { readHideAmounts, writeHideAmounts } from '@/widgets/widgetData';
+import { useEveTourPrefs } from '@/stores/eveTourPrefsStore';
 import { refreshAllWidgets } from '@/widgets/widgetTaskHandler';
 import { AppUpdateBadge, useAppUpdateSummary } from '@/components/appUpdate/AppUpdateBadge';
 
@@ -290,6 +291,64 @@ const WidgetPrivacyRow: React.FC = () => {
   );
 };
 
+/**
+ * ระบบสอนน้อง Eve (เจ้าของสั่ง 2026-12-22: เลือกเปิดปิดได้ + มีเสียงเหมือนเว็บ)
+ * - เปิด/ปิดระบบสอน: ปิด = ไม่มีปุ่ม "สอน" ข้างจอ และไม่เริ่มสอนเองในหน้าที่ตั้งไว้
+ * - เสียง: น้อง Eve อ่านคำอธิบายแต่ละขั้นออกเสียง (ซ่อนเมื่อปิดระบบสอน)
+ */
+const EveTourRows: React.FC = () => {
+  const { colors } = useTheme();
+  const enabled = useEveTourPrefs((p) => p.enabled);
+  const sound = useEveTourPrefs((p) => p.sound);
+  const setEnabled = useEveTourPrefs((p) => p.setEnabled);
+  const setSound = useEveTourPrefs((p) => p.setSound);
+
+  useEffect(() => {
+    if (!useEveTourPrefs.getState().loaded) useEveTourPrefs.getState().load().catch(() => {});
+  }, []);
+
+  return (
+    <MenuGroup title="ระบบสอนการใช้งาน" subtitle="น้อง Eve พาทำทีละขั้นในหน้าที่สอนได้">
+      <MenuRow
+        icon="graduation-cap"
+        title="ระบบสอนน้อง Eve"
+        subtitle={enabled ? 'มีปุ่ม สอน ข้างจอ และเริ่มสอนเองในหน้าสมัคร' : 'ปิดอยู่ ไม่มีปุ่ม สอน และไม่เริ่มสอนเอง'}
+        right={
+          <Switch
+            value={enabled}
+            onValueChange={(next) => {
+              selectionHaptic();
+              setEnabled(next);
+            }}
+            trackColor={{ false: colors.border, true: colors.gold }}
+            thumbColor="#FFFFFF"
+            accessibilityLabel="เปิดหรือปิดระบบสอนน้อง Eve"
+          />
+        }
+      />
+      {enabled && (
+        <MenuRow
+          icon="megaphone"
+          title="เสียงน้อง Eve ตอนสอน"
+          subtitle="อ่านคำอธิบายแต่ละขั้นให้ฟัง เสียงเดียวกับบนเว็บ"
+          right={
+            <Switch
+              value={sound}
+              onValueChange={(next) => {
+                selectionHaptic();
+                setSound(next);
+              }}
+              trackColor={{ false: colors.border, true: colors.gold }}
+              thumbColor="#FFFFFF"
+              accessibilityLabel="เปิดหรือปิดเสียงน้อง Eve ตอนสอน"
+            />
+          }
+        />
+      )}
+    </MenuGroup>
+  );
+};
+
 export default function SettingsScreen() {
   // ข้อมูลส่วนตัว/การเงิน — กันแคปหน้าจอและอัดหน้าจอ (ไรเดอร์รอบ 2)
   useSensitiveScreen('settings');
@@ -459,6 +518,9 @@ export default function SettingsScreen() {
         <MenuRow icon="translate" title="ภาษา" subtitle="ภาษาไทย" right={null} />
         {isAuthenticated && <WidgetPrivacyRow />}
       </MenuGroup>
+
+      {/* ---------- ระบบสอนน้อง Eve ---------- */}
+      <EveTourRows />
 
       {/* ---------- บัญชี / การแจ้งเตือน ---------- */}
       <MenuGroup title={isAuthenticated ? 'บัญชี' : 'การแจ้งเตือน'}>
