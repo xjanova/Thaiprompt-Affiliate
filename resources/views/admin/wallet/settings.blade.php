@@ -1,195 +1,103 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'การตั้งค่ากระเป๋าเงิน')
 
 @section('content')
-<div class="space-y-6">
-    <!-- Header -->
-    <div class="glass-fusion rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-        <div class="flex items-center justify-between">
-            <div>
-                <h2 class="text-2xl font-bold text-gray-900 dark:text-white">การตั้งค่ากระเป๋าเงิน</h2>
-                <p class="text-gray-600 dark:text-gray-400 mt-1">จัดการความปลอดภัยและการตั้งค่าต่างๆ</p>
-            </div>
-            <a href="{{ route('admin.wallet.index') }}" class="inline-flex items-center px-4 py-2 bg-gray-100/50 dark:bg-gray-800/50 hover:bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-xl transition">
-                ← กลับ
-            </a>
-        </div>
-    </div>
+<x-royal.page-header title="การตั้งค่ากระเป๋าเงิน" icon="fa-gear" sub="จัดการความปลอดภัยและการตั้งค่าต่างๆ" :back="route('admin.wallet.index')" />
 
-    <!-- Wallet Info -->
-    <div class="bg-gradient-to-br from-indigo-600 to-purple-600 rounded-xl shadow-lg p-6 text-white">
-        <div class="flex items-center justify-between">
-            <div>
-                <h3 class="text-lg font-semibold mb-2">ข้อมูลกระเป๋าเงิน</h3>
-                <div class="space-y-1">
-                    <p class="text-sm text-indigo-100">ที่อยู่กระเป๋าเงิน</p>
-                    <p class="text-xl font-bold font-mono">{{ $wallet->wallet_address }}</p>
-                </div>
-            </div>
-            <div class="text-right">
-                <div class="inline-flex items-center px-4 py-2 glass-fusion backdrop-blur-sm rounded-full" border border-white/20 dark:border-white/10>
-                    <span class="text-sm font-medium">สถานะ:</span>
-                    <span class="ml-2 text-sm font-bold">
-                        @if($wallet->isActive())
-                            ✅ ใช้งานได้
-                        @elseif($wallet->isLocked())
-                            🔒 ถูกล็อก
-                        @else
-                            ⏸️ ระงับ
-                        @endif
-                    </span>
-                </div>
-            </div>
-        </div>
-    </div>
+<div class="space-y-4 md:space-y-5">
+    <x-royal.stats :items="[
+        ['label' => 'PIN Protection', 'value' => $wallet->hasPIN() ? 'เปิด' : 'ปิด', 'icon' => 'fa-key', 'tone' => $wallet->hasPIN() ? 'success' : 'warning'],
+        ['label' => '2FA (เร็วๆ นี้)', 'value' => $wallet->two_factor_enabled ? 'เปิด' : 'ปิด', 'icon' => 'fa-shield-halved', 'tone' => 'info'],
+        ['label' => 'ธุรกรรมสำเร็จ', 'value' => number_format($wallet->transactions()->where('status', 'completed')->count()), 'icon' => 'fa-circle-check', 'tone' => 'success'],
+        ['label' => 'ความพยายามที่ล้มเหลว', 'value' => number_format($wallet->failed_attempts ?? 0), 'icon' => 'fa-circle-xmark', 'tone' => 'danger'],
+    ]" />
 
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <!-- PIN Settings -->
-        <div class="glass-fusion rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-            <div class="flex items-center mb-6">
-                <span class="text-3xl mr-3">🔑</span>
+    <section class="tr-card">
+        <x-royal.section title="ข้อมูลกระเป๋าเงิน" icon="fa-wallet">
+            <dl class="tr-dl">
+                <div><dt>ที่อยู่กระเป๋าเงิน</dt><dd class="tr-code">{{ $wallet->wallet_address }}</dd></div>
                 <div>
-                    <h3 class="text-lg font-bold text-gray-900 dark:text-white">ตั้งค่า PIN</h3>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">
-                        @if($wallet->hasPIN())
-                            PIN ของคุณถูกตั้งค่าแล้ว
+                    <dt>สถานะ:</dt>
+                    <dd>
+                        @if($wallet->isActive())
+                            <x-royal.status tone="success" icon="fa-circle-check" label="ใช้งานได้" />
+                        @elseif($wallet->isLocked())
+                            <x-royal.status tone="danger" icon="fa-lock" label="ถูกล็อก" />
                         @else
-                            <span class="text-red-600 font-semibold">คุณยังไม่ได้ตั้งค่า PIN</span>
+                            <x-royal.status tone="warning" icon="fa-pause" label="ระงับ" />
                         @endif
-                    </p>
+                    </dd>
                 </div>
-            </div>
+            </dl>
+        </x-royal.section>
+
+        {{-- ตั้งค่า PIN --}}
+        <x-royal.section title="ตั้งค่า PIN" icon="fa-key">
+            <p class="mt-0">
+                @if($wallet->hasPIN())
+                    <span class="text-tr-muted">PIN ของคุณถูกตั้งค่าแล้ว</span>
+                @else
+                    <b class="text-tr-danger">คุณยังไม่ได้ตั้งค่า PIN</b>
+                @endif
+            </p>
 
             <form action="{{ route('admin.wallet.set-pin') }}" method="POST" class="space-y-4">
                 @csrf
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">PIN (4-6 หลัก)</label>
-                    <input type="password" name="pin" maxlength="6" pattern="[0-9]{4,6}" required
-                           class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-                           placeholder="กรอก PIN ตัวเลข 4-6 หลัก">
+                    <label for="pin" class="tr-label">PIN (4-6 หลัก)</label>
+                    <input id="pin" type="password" name="pin" maxlength="6" pattern="[0-9]{4,6}" required class="tr-input" placeholder="กรอก PIN ตัวเลข 4-6 หลัก">
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">ยืนยัน PIN</label>
-                    <input type="password" name="pin_confirmation" maxlength="6" pattern="[0-9]{4,6}" required
-                           class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-                           placeholder="กรอก PIN อีกครั้ง">
+                    <label for="pin_confirmation" class="tr-label">ยืนยัน PIN</label>
+                    <input id="pin_confirmation" type="password" name="pin_confirmation" maxlength="6" pattern="[0-9]{4,6}" required class="tr-input" placeholder="กรอก PIN อีกครั้ง">
                 </div>
-                <button type="submit" class="w-full bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-semibold py-3 px-6 rounded-xl transition-all transform hover:scale-105">
-                    {{ $wallet->hasPIN() ? 'เปลี่ยน PIN' : 'ตั้งค่า PIN' }}
-                </button>
+                <button type="submit" class="tr-btn tr-btn-primary">{{ $wallet->hasPIN() ? 'เปลี่ยน PIN' : 'ตั้งค่า PIN' }}</button>
             </form>
 
-            <div class="mt-4 p-4 bg-yellow-50 border border-yellow-200 rounded-xl">
-                <div class="flex">
-                    <span class="text-yellow-600 mr-2">⚠️</span>
-                    <div class="text-xs text-yellow-800">
-                        <p class="font-semibold mb-1">คำเตือนด้านความปลอดภัย:</p>
-                        <ul class="list-disc list-inside space-y-1">
-                            <li>PIN จะใช้สำหรับยืนยันทุกครั้งที่ถอนเงินหรือโอนเงิน</li>
-                            <li>อย่าแชร์ PIN ให้ผู้อื่นทราบ</li>
-                            <li>ตั้ง PIN ที่ไม่ซ้ำกับรหัสผ่านอื่นๆ</li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-        </div>
+            <x-royal.alert tone="warning" title="คำเตือนด้านความปลอดภัย:" class="mt-4">
+                <ul>
+                    <li>PIN จะใช้สำหรับยืนยันทุกครั้งที่ถอนเงินหรือโอนเงิน</li>
+                    <li>อย่าแชร์ PIN ให้ผู้อื่นทราบ</li>
+                    <li>ตั้ง PIN ที่ไม่ซ้ำกับรหัสผ่านอื่นๆ</li>
+                </ul>
+            </x-royal.alert>
+        </x-royal.section>
 
-        <!-- Wallet Lock/Unlock -->
-        <div class="glass-fusion rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-            <div class="flex items-center mb-6">
-                <span class="text-3xl mr-3">🔒</span>
-                <div>
-                    <h3 class="text-lg font-bold text-gray-900 dark:text-white">ล็อกกระเป๋าเงิน</h3>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">ป้องกันการทำธุรกรรมโดยไม่ได้รับอนุญาต</p>
-                </div>
-            </div>
-
+        {{-- ล็อก / ปลดล็อกกระเป๋า --}}
+        <x-royal.section title="ล็อกกระเป๋าเงิน" icon="fa-lock" hint="ป้องกันการทำธุรกรรมโดยไม่ได้รับอนุญาต">
             @if($wallet->isLocked())
-                <div class="mb-4 p-4 bg-red-50 border border-red-200 rounded-xl">
-                    <div class="flex items-center">
-                        <span class="text-red-600 text-2xl mr-3">🚫</span>
-                        <div>
-                            <p class="text-sm font-semibold text-red-800">กระเป๋าเงินของคุณถูกล็อกอยู่</p>
-                            <p class="text-xs text-red-600 mt-1">
-                                @if($wallet->locked_until)
-                                    ล็อกถึง: {{ $wallet->locked_until->format('d/m/Y H:i') }}
-                                @else
-                                    ล็อกถาวร
-                                @endif
-                            </p>
-                        </div>
-                    </div>
-                </div>
+                <x-royal.alert tone="danger" title="กระเป๋าเงินของคุณถูกล็อกอยู่" class="mb-4">
+                    @if($wallet->locked_until)
+                        ล็อกถึง: {{ $wallet->locked_until->format('d/m/Y H:i') }}
+                    @else
+                        ล็อกถาวร
+                    @endif
+                </x-royal.alert>
 
                 <form action="{{ route('admin.wallet.unlock') }}" method="POST">
                     @csrf
-                    <button type="submit" class="w-full bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white font-semibold py-3 px-6 rounded-xl transition-all transform hover:scale-105">
-                        🔓 ปลดล็อกกระเป๋าเงิน
-                    </button>
+                    <button type="submit" class="tr-btn tr-btn-success tr-btn-block"><i class="fas fa-lock-open" aria-hidden="true"></i> ปลดล็อกกระเป๋าเงิน</button>
                 </form>
             @else
-                <div class="mb-4 p-4 bg-green-50 border border-green-200 rounded-xl">
-                    <div class="flex items-center">
-                        <span class="text-green-600 text-2xl mr-3">✅</span>
-                        <div>
-                            <p class="text-sm font-semibold text-green-800">กระเป๋าเงินของคุณใช้งานได้ปกติ</p>
-                            <p class="text-xs text-green-600 mt-1">คุณสามารถทำธุรกรรมได้ตามปกติ</p>
-                        </div>
-                    </div>
-                </div>
+                <x-royal.alert tone="success" title="กระเป๋าเงินของคุณใช้งานได้ปกติ" class="mb-4">คุณสามารถทำธุรกรรมได้ตามปกติ</x-royal.alert>
 
                 <form action="{{ route('admin.wallet.lock') }}" method="POST"
-                      onsubmit="return confirm('คุณแน่ใจหรือไม่ที่จะล็อกกระเป๋าเงิน? การล็อกจะป้องกันการทำธุรกรรมทั้งหมด')">
+                      data-confirm="คุณแน่ใจหรือไม่ที่จะล็อกกระเป๋าเงิน? การล็อกจะป้องกันการทำธุรกรรมทั้งหมด" data-confirm-tone="danger">
                     @csrf
-                    <button type="submit" class="w-full bg-gradient-to-r from-red-500 to-pink-600 hover:from-red-600 hover:to-pink-700 text-white font-semibold py-3 px-6 rounded-xl transition-all transform hover:scale-105">
-                        🔒 ล็อกกระเป๋าเงิน
-                    </button>
+                    <button type="submit" class="tr-btn tr-btn-danger tr-btn-block"><i class="fas fa-lock" aria-hidden="true"></i> ล็อกกระเป๋าเงิน</button>
                 </form>
             @endif
 
-            <div class="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-xl">
-                <div class="flex">
-                    <span class="text-blue-600 mr-2">ℹ️</span>
-                    <div class="text-xs text-blue-800">
-                        <p class="font-semibold mb-1">เกี่ยวกับการล็อกกระเป๋าเงิน:</p>
-                        <ul class="list-disc list-inside space-y-1">
-                            <li>เมื่อล็อก จะไม่สามารถทำธุรกรรมใดๆ ได้</li>
-                            <li>ยอดเงินจะยังคงอยู่ปลอดภัย</li>
-                            <li>คุณสามารถปลดล็อกได้ตลอดเวลา</li>
-                            <li>ระบบจะล็อกอัตโนมัติหลังพยายามใส่ PIN ผิด 5 ครั้ง</li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Security Statistics -->
-    <div class="glass-fusion rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-        <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-6">📊 สถิติความปลอดภัย</h3>
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
-            <div class="text-center p-4 bg-blue-50 rounded-xl">
-                <span class="text-3xl block mb-2">🔐</span>
-                <p class="text-2xl font-bold text-blue-600">{{ $wallet->hasPIN() ? 'เปิด' : 'ปิด' }}</p>
-                <p class="text-sm text-gray-600 dark:text-gray-400">PIN Protection</p>
-            </div>
-            <div class="text-center p-4 bg-purple-50 rounded-xl">
-                <span class="text-3xl block mb-2">🛡️</span>
-                <p class="text-2xl font-bold text-purple-600">{{ $wallet->two_factor_enabled ? 'เปิด' : 'ปิด' }}</p>
-                <p class="text-sm text-gray-600 dark:text-gray-400">2FA (เร็วๆ นี้)</p>
-            </div>
-            <div class="text-center p-4 bg-green-50 rounded-xl">
-                <span class="text-3xl block mb-2">✅</span>
-                <p class="text-2xl font-bold text-green-600">{{ $wallet->transactions()->where('status', 'completed')->count() }}</p>
-                <p class="text-sm text-gray-600 dark:text-gray-400">ธุรกรรมสำเร็จ</p>
-            </div>
-            <div class="text-center p-4 bg-red-50 rounded-xl">
-                <span class="text-3xl block mb-2">❌</span>
-                <p class="text-2xl font-bold text-red-600">{{ $wallet->failed_attempts }}</p>
-                <p class="text-sm text-gray-600 dark:text-gray-400">ความพยายามที่ล้มเหลว</p>
-            </div>
-        </div>
-    </div>
+            <x-royal.alert tone="info" title="เกี่ยวกับการล็อกกระเป๋าเงิน:" class="mt-4">
+                <ul>
+                    <li>เมื่อล็อก จะไม่สามารถทำธุรกรรมใดๆ ได้</li>
+                    <li>ยอดเงินจะยังคงอยู่ปลอดภัย</li>
+                    <li>คุณสามารถปลดล็อกได้ตลอดเวลา</li>
+                    <li>ระบบจะล็อกอัตโนมัติหลังพยายามใส่ PIN ผิด 5 ครั้ง</li>
+                </ul>
+            </x-royal.alert>
+        </x-royal.section>
+    </section>
 </div>
 @endsection

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\KbArticle;
+use App\Models\Setting;
 use App\Models\Ticket;
 use App\Models\TicketAssignmentRule;
 use App\Models\TicketNotificationLog;
@@ -38,8 +39,10 @@ class TicketService
             // Apply SLA policy
             $ticket->applySlaPolicy();
 
-            // Auto-assign if rules exist
-            TicketAssignmentRule::autoAssignTicket($ticket);
+            // มอบหมายตามกฎ เฉพาะเมื่อเปิดสวิตช์ในหน้าตั้งค่า Ticket
+            if (Setting::get('tickets.auto_assign_enabled', true)) {
+                TicketAssignmentRule::autoAssignTicket($ticket);
+            }
 
             // Handle file attachments
             if (! empty($data['attachments'])) {

@@ -74,8 +74,9 @@ class FortuneResponseTemplatesController extends Controller
 
         // สร้าง slug อัตโนมัติจากชื่อ (ถ้าไม่ระบุ)
         if (empty($validated['slug'])) {
-            $validated['slug'] = Str::slug($validated['name']);
+            $validated['slug'] = $this->makeSlug($validated['name'], $validated['type']);
         }
+        $validated['sort_order'] = $validated['sort_order'] ?? 0;
 
         // แปลง checkbox
         $validated['is_active'] = $request->boolean('is_active');
@@ -110,6 +111,12 @@ class FortuneResponseTemplatesController extends Controller
     public function update(Request $request, FortuneResponseTemplate $response_template)
     {
         $validated = $this->validateTemplate($request, $response_template->id);
+
+        // เว้นว่าง slug = คงของเดิม (คอลัมน์ slug / sort_order ห้ามเป็น null)
+        if (empty($validated['slug'])) {
+            $validated['slug'] = $response_template->slug ?: $this->makeSlug($validated['name'], $validated['type']);
+        }
+        $validated['sort_order'] = $validated['sort_order'] ?? 0;
 
         // แปลง checkbox
         $validated['is_active'] = $request->boolean('is_active');
@@ -191,6 +198,21 @@ class FortuneResponseTemplatesController extends Controller
             'success' => true,
             'preview' => $rendered,
         ]);
+    }
+
+    /**
+     * สร้าง slug ที่ไม่ซ้ำ — ชื่อไทยล้วน Str::slug คืนค่าว่าง จึงใช้ประเภทแทน
+     */
+    protected function makeSlug(string $name, string $type): string
+    {
+        $base = Str::limit(Str::slug($name) ?: $type, 90, '');
+        $slug = $base;
+
+        for ($i = 2; FortuneResponseTemplate::withTrashed()->where('slug', $slug)->exists(); $i++) {
+            $slug = "{$base}-{$i}";
+        }
+
+        return $slug;
     }
 
     /**

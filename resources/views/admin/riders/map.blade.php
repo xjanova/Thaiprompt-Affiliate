@@ -4,72 +4,48 @@
  |   $gpsDataUrl (admin.riders.gps-data JSON), $dispatchMonitorUrl, $pageTitle
  | JSON: {success, data{riders[{id,name,phone,vehicle_type,vehicle_plate,availability,latitude,longitude,last_location_update,is_stale,url,current_job|null}], stats{total,online,busy,offline,stale}, generated_at}}
 --}}
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', $pageTitle ?? 'แผนที่ไรเดอร์')
 
 @section('content')
 @include('admin.riders.partials.v4-kit')
 @include('admin.riders.partials.leaflet')
-<div x-data="w1RiderMap()" x-init="boot()" style="display:flex; flex-direction:column; gap:16px;">
+<x-royal.page-header title="แผนที่ไรเดอร์" icon="fa-map-location-dot" sub="ตำแหน่งล่าสุดของไรเดอร์ที่เปิดรับงานและกำลังส่งงาน" :back="route('admin.riders.index')">
+    <a href="{{ route('admin.riders.monitor') }}" class="tr-btn tr-btn-primary"><i class="fas fa-satellite-dish" aria-hidden="true"></i> มอนิเตอร์งาน</a>
+</x-royal.page-header>
 
-    {{-- ===== หัวเรื่อง ===== --}}
-    <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
-        <div style="display:flex; align-items:center; gap:14px;">
-            <a href="{{ route('admin.riders.index') }}" class="tp-icon-btn" title="กลับหน้ารายชื่อไรเดอร์"><i class="fas fa-arrow-left"></i></a>
-            <div>
-                <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · ไรเดอร์ · แผนที่</div>
-                <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0; display:flex; align-items:center; gap:10px;">
-                    แผนที่ไรเดอร์
-                    <span class="tp-pill" style="background:color-mix(in srgb, var(--w-ok) 18%, transparent); color:color-mix(in srgb, var(--w-ok) 74%, var(--ink));">
-                        <span style="width:7px; height:7px; border-radius:50%; background:var(--w-ok); animation:tpPulse 1.4s infinite;"></span> LIVE
-                    </span>
-                </h1>
-                <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">ตำแหน่งล่าสุดของไรเดอร์ที่เปิดรับงานและกำลังส่งงาน</div>
-            </div>
-        </div>
-        <div style="display:flex; flex-wrap:wrap; gap:9px; align-items:center;">
-            <span style="font-size:12px; color:var(--ink2);">อัปเดต <b class="tp-num" x-text="lastRefresh">-</b></span>
-            <button type="button" class="tp-btn tp-btn-sm" @click="refresh()" :disabled="loading">
-                <i class="fas fa-rotate" :class="loading ? 'fa-spin' : ''"></i> รีเฟรช
-            </button>
-            <a href="{{ route('admin.riders.monitor') }}" class="tp-btn tp-btn-sm tp-btn-primary"><i class="fas fa-satellite-dish"></i> มอนิเตอร์งาน</a>
-        </div>
-    </div>
-
+<div class="space-y-4 md:space-y-5" x-data="w1RiderMap()" x-init="boot()">
     {{-- ===== สรุปตัวเลข ===== --}}
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(165px,1fr)); gap:12px;">
+    <div class="tr-card tr-stats">
         <template x-for="card in statCards" :key="card.key">
-            <div class="tp-card" style="padding:14px 16px; display:flex; align-items:center; gap:11px;">
-                <span class="tp-tile" style="width:38px; height:38px; font-size:15px;"
-                      :style="{ background: 'linear-gradient(135deg, var(' + card.v + '), color-mix(in srgb, var(' + card.v + ') 70%, var(--ink)))' }">
-                    <i class="fas" :class="card.icon"></i>
+            <div class="tr-stat">
+                <i class="fas" :class="card.icon" :style="{ color: 'var(' + card.v + ')' }" aria-hidden="true"></i>
+                <span class="tr-stat-t">
+                    <span class="tr-stat-l" x-text="card.label"></span>
+                    <span class="tr-stat-v"><b x-text="stats[card.key] ?? 0"></b></span>
                 </span>
-                <div>
-                    <div class="tp-num" style="font-size:22px; font-weight:800; line-height:1;" x-text="stats[card.key] ?? 0"></div>
-                    <div style="font-size:11.5px; color:var(--ink2); margin-top:2px;" x-text="card.label"></div>
-                </div>
             </div>
         </template>
     </div>
 
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:16px; align-items:start;">
+    <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-4 items-start">
 
         {{-- ===== แผนที่ ===== --}}
-        <div class="tp-card" style="padding:0; overflow:hidden; grid-column:1 / -1;"
+        <div class="tr-card tp-card !p-0 overflow-hidden min-w-0 xl:row-span-2"
              :style="fullscreen ? { position:'fixed', inset:'0', zIndex:'70', borderRadius:'0' } : {}">
-            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; padding:12px 14px;">
-                <div style="display:flex; flex-wrap:wrap; gap:6px;">
-                    <label class="tp-btn tp-btn-sm" style="cursor:pointer;"><input type="checkbox" x-model="filters.online" @change="refresh()" style="accent-color:var(--w-ok);"> <span style="width:8px; height:8px; border-radius:50%; background:var(--w-ok);"></span> พร้อมรับงาน</label>
-                    <label class="tp-btn tp-btn-sm" style="cursor:pointer;"><input type="checkbox" x-model="filters.busy" @change="refresh()" style="accent-color:var(--w-violet);"> <span style="width:8px; height:8px; border-radius:50%; background:var(--w-violet);"></span> กำลังส่งงาน</label>
-                    <label class="tp-btn tp-btn-sm" style="cursor:pointer;"><input type="checkbox" x-model="filters.offline" @change="refresh()" style="accent-color:var(--ink2);"> <span style="width:8px; height:8px; border-radius:50%; background:var(--ink2);"></span> ออฟไลน์</label>
-                    <select x-model="filters.vehicle" @change="refresh()" class="tp-input" style="width:auto; padding:7px 12px; font-size:12.5px;">
+            <div class="flex flex-wrap gap-2 items-center justify-between py-3 px-3.5">
+                <div class="flex flex-wrap gap-1.5">
+                    <label class="tr-btn tr-btn-sm cursor-pointer"><input class="tr-check" type="checkbox" x-model="filters.online" @change="refresh()"> <span class="bg-tr-success-fill text-white w-2 h-2 rounded-full"></span> พร้อมรับงาน</label>
+                    <label class="tr-btn tr-btn-sm cursor-pointer"><input class="tr-check" type="checkbox" x-model="filters.busy" @change="refresh()"> <span class="bg-tr-info-fill text-white w-2 h-2 rounded-full"></span> กำลังส่งงาน</label>
+                    <label class="tr-btn tr-btn-sm cursor-pointer"><input class="tr-check" type="checkbox" x-model="filters.offline" @change="refresh()"> <span class="w-2 h-2 rounded-full bg-tr-muted"></span> ออฟไลน์</label>
+                    <select x-model="filters.vehicle" @change="refresh()" class="tr-select w-auto py-1.5 px-3 text-xs">
                         <option value="">ยานพาหนะทั้งหมด</option>
                         @foreach (\App\Services\RiderAccountService::VEHICLE_TYPES as $value => $label)
                             <option value="{{ $value }}">{{ $label }}</option>
                         @endforeach
                     </select>
-                    <select x-model.number="filters.every" @change="schedule()" class="tp-input" style="width:auto; padding:7px 12px; font-size:12.5px;">
+                    <select x-model.number="filters.every" @change="schedule()" class="tr-select w-auto py-1.5 px-3 text-xs">
                         <option value="0">ไม่รีเฟรชอัตโนมัติ</option>
                         <option value="10">รีเฟรชทุก 10 วินาที</option>
                         <option value="15">รีเฟรชทุก 15 วินาที</option>
@@ -77,77 +53,80 @@
                         <option value="60">รีเฟรชทุก 1 นาที</option>
                     </select>
                 </div>
-                <div style="display:flex; gap:6px;">
-                    <button type="button" class="tp-icon-btn" style="width:36px; height:36px;" @click="fitAll()" title="ซูมให้เห็นทุกคน"><i class="fas fa-expand"></i></button>
-                    <button type="button" class="tp-icon-btn" style="width:36px; height:36px;" @click="toggleFullscreen()" :title="fullscreen ? 'ออกจากเต็มจอ' : 'เต็มจอ'"><i class="fas" :class="fullscreen ? 'fa-compress' : 'fa-maximize'"></i></button>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="text-xs text-tr-muted">อัปเดต <b class="tr-num" x-text="lastRefresh">-</b></span>
+                    <button type="button" class="tr-btn tr-btn-sm" @click="refresh()" :disabled="loading"><i class="fas fa-rotate" :class="loading ? 'fa-spin' : ''" aria-hidden="true"></i> รีเฟรช</button>
+                    <button type="button" class="tr-btn tr-btn-sm w-9 h-9" @click="fitAll()" title="ซูมให้เห็นทุกคน"><i class="fas fa-expand"></i></button>
+                    <button type="button" class="tr-btn tr-btn-sm w-9 h-9" @click="toggleFullscreen()" :title="fullscreen ? 'ออกจากเต็มจอ' : 'เต็มจอ'"><i class="fas" :class="fullscreen ? 'fa-compress' : 'fa-maximize'"></i></button>
                 </div>
             </div>
-            <div x-ref="map" :style="{ height: fullscreen ? 'calc(100vh - 64px)' : 'min(68vh, 620px)' }" style="width:100%; min-height:360px;"></div>
-            <div x-show="error" x-cloak style="padding:10px 14px; font-size:12.5px; color:var(--w-bad);"><i class="fas fa-triangle-exclamation"></i> <span x-text="error"></span></div>
+            <div class="w-full min-h-[360px]" x-ref="map" :style="{ height: fullscreen ? 'calc(100vh - 64px)' : 'min(78vh, 860px)' }"></div>
+            <div class="text-tr-danger py-2.5 px-3.5 text-xs" x-show="error" x-cloak><i class="fas fa-triangle-exclamation"></i> <span x-text="error"></span></div>
         </div>
 
         {{-- ===== รายชื่อ ===== --}}
-        <div class="tp-card" style="padding:16px;">
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
-                <div class="tp-section-h"><i class="fas fa-list"></i> ไรเดอร์บนแผนที่ (<span class="tp-num" x-text="riders.length"></span>)</div>
-                <input type="search" x-model="q" class="tp-input" style="max-width:190px; padding:8px 12px; font-size:12.5px;" placeholder="ค้นหาชื่อ/ทะเบียน">
+        <div class="tr-card p-4">
+            <div class="flex items-center justify-between gap-2 mb-2.5">
+                <div class="text-base font-semibold"><i class="fas fa-list"></i> ไรเดอร์บนแผนที่ (<span class="tr-num" x-text="riders.length"></span>)</div>
+                <input type="search" x-model="q" class="tr-input max-w-[190px] py-2 px-3 text-xs" placeholder="ค้นหาชื่อ/ทะเบียน">
             </div>
-            <div style="display:flex; flex-direction:column; gap:8px; max-height:420px; overflow-y:auto; padding:2px;">
+            <div class="flex flex-col gap-2 max-h-[420px] overflow-y-auto p-0.5">
                 <template x-for="rider in filtered()" :key="rider.id">
-                    <button type="button" @click="focus(rider)" class="tp-card"
-                            style="padding:10px 12px; text-align:left; cursor:pointer; border:0; font-family:inherit; color:var(--ink); box-shadow:var(--raise);"
-                            :style="selected && selected.id === rider.id ? { boxShadow: 'var(--inset-sm)' } : {}">
-                        <div style="display:flex; justify-content:space-between; gap:8px; align-items:center;">
-                            <span style="font-weight:700; font-size:13px;" x-text="rider.full_name || rider.name"></span>
-                            <span class="tp-pill" :style="pillStyle(rider)" x-text="availabilityLabel(rider)"></span>
+                    <button type="button" @click="focus(rider)" class="tr-card py-2.5 px-3 text-left cursor-pointer text-tr-ink"
+                            
+                            :style="selected && selected.id === rider.id ? { borderColor: 'var(--tr-gold)' } : {}">
+                        <div class="flex justify-between gap-2 items-center">
+                            <span class="font-bold text-sm" x-text="rider.full_name || rider.name"></span>
+                            <span class="tr-pill" :style="pillStyle(rider)" x-text="availabilityLabel(rider)"></span>
                         </div>
-                        <div style="font-size:11.5px; color:var(--ink2); margin-top:3px;">
+                        <div class="text-xs text-tr-muted mt-0.5">
                             <span x-text="vehicleLabel(rider.vehicle_type)"></span>
                             <span x-show="rider.vehicle_plate" x-text="' · ' + rider.vehicle_plate"></span>
                             · <span x-text="ago(rider.last_location_update)"></span>
                         </div>
-                        <div x-show="rider.current_job" style="font-size:11.5px; margin-top:3px; color:color-mix(in srgb, var(--w-violet) 74%, var(--ink));">
+                        <div class="text-tr-info text-xs mt-0.5" x-show="rider.current_job">
                             <i class="fas fa-truck-fast"></i> <span x-text="rider.current_job ? ('#' + rider.current_job.job_number + ' · ' + rider.current_job.status_text) : ''"></span>
                         </div>
                     </button>
                 </template>
-                <div x-show="filtered().length === 0" style="text-align:center; color:var(--ink2); font-size:13px; padding:26px 8px;">
-                    <i class="fas fa-motorcycle" style="font-size:22px; opacity:.5; display:block; margin-bottom:6px;"></i>
+                <div class="text-center text-tr-muted text-sm py-6 px-2" x-show="filtered().length === 0">
+                    <i class="fas fa-motorcycle text-xl opacity-50 block mb-1.5"></i>
                     ยังไม่มีไรเดอร์ที่ส่งตำแหน่งตามตัวกรองนี้
                 </div>
             </div>
         </div>
 
         {{-- ===== รายละเอียดที่เลือก ===== --}}
-        <div class="tp-card" style="padding:16px;">
-            <div class="tp-section-h" style="margin-bottom:10px;"><i class="fas fa-circle-info"></i> ไรเดอร์ที่เลือก</div>
+        <div class="tr-card p-4">
+            <div class="text-base font-semibold mb-2.5"><i class="fas fa-circle-info"></i> ไรเดอร์ที่เลือก</div>
             <template x-if="!selected">
-                <p style="font-size:13px; color:var(--ink2); margin:0;">กดหมุดบนแผนที่หรือรายชื่อด้านซ้ายเพื่อดูรายละเอียด</p>
+                <p class="text-sm text-tr-muted m-0">กดหมุดบนแผนที่หรือรายชื่อด้านซ้ายเพื่อดูรายละเอียด</p>
             </template>
             <template x-if="selected">
-                <div style="display:flex; flex-direction:column; gap:10px; font-size:13px;">
-                    <div style="display:flex; align-items:center; gap:10px;">
-                        <span class="tp-tile" style="width:42px; height:42px; border-radius:50%; font-weight:800;" x-text="(selected.full_name || 'R').substring(0, 1)"></span>
+                <div class="flex flex-col gap-2.5 text-sm">
+                    <div class="flex items-center gap-2.5">
+                        <span class="grid shrink-0 place-items-center border border-tr-gold-line bg-tr-raised text-tr-gold-ink w-[42px] h-[42px] rounded-full font-bold" x-text="(selected.full_name || 'R').substring(0, 1)"></span>
                         <div>
-                            <div style="font-weight:700;" x-text="selected.full_name"></div>
-                            <a class="w1-link" :href="'tel:' + selected.phone" x-text="selected.phone"></a>
+                            <div class="font-bold" x-text="selected.full_name"></div>
+                            <a class="tr-link" :href="'tel:' + selected.phone" x-text="selected.phone"></a>
                         </div>
                     </div>
-                    <div class="tp-well" style="padding:10px 12px; display:grid; grid-template-columns:auto 1fr; gap:5px 10px;">
-                        <span style="color:var(--ink2);">สถานะ</span><span x-text="availabilityLabel(selected)"></span>
-                        <span style="color:var(--ink2);">ยานพาหนะ</span><span x-text="vehicleLabel(selected.vehicle_type) + (selected.vehicle_plate ? ' · ' + selected.vehicle_plate : '')"></span>
-                        <span style="color:var(--ink2);">ตำแหน่งล่าสุด</span><span x-text="ago(selected.last_location_update)"></span>
+                    <div class="gap-x-3 gap-y-1.5 rounded-lg border border-tr-border bg-tr-sunken py-2.5 px-3 grid grid-cols-[auto_1fr]">
+                        <span class="text-tr-muted">สถานะ</span><span x-text="availabilityLabel(selected)"></span>
+                        <span class="text-tr-muted">ยานพาหนะ</span><span x-text="vehicleLabel(selected.vehicle_type) + (selected.vehicle_plate ? ' · ' + selected.vehicle_plate : '')"></span>
+                        <span class="text-tr-muted">ตำแหน่งล่าสุด</span><span x-text="ago(selected.last_location_update)"></span>
                     </div>
                     <template x-if="selected.current_job">
-                        <a :href="selected.current_job.url" class="tp-card tp-card-hover" style="padding:10px 12px; text-decoration:none; color:var(--ink); border-left:3px solid var(--w-violet);">
-                            <div style="font-weight:700;" x-text="'งาน #' + selected.current_job.job_number"></div>
-                            <div style="font-size:12px; color:var(--ink2);" x-text="selected.current_job.status_text"></div>
-                            <div style="font-size:12px; color:var(--ink2); margin-top:3px;" x-text="'ส่งที่: ' + (selected.current_job.delivery_address || '-')"></div>
-                        </a>
+                        <div class="tr-card border-l-4 border-l-tr-info py-2.5 px-3">
+                            <div class="font-bold" x-text="'งาน #' + selected.current_job.job_number"></div>
+                            <div class="text-xs text-tr-muted" x-text="selected.current_job.status_text"></div>
+                            <div class="text-xs text-tr-muted mt-0.5" x-text="'ส่งที่: ' + (selected.current_job.delivery_address || '-')"></div>
+                            <a :href="selected.current_job.url" class="tr-btn tr-btn-sm mt-2">ดูงานนี้</a>
+                        </div>
                     </template>
-                    <div style="display:flex; gap:8px;">
-                        <a :href="selected.url" class="tp-btn tp-btn-sm tp-btn-primary" style="flex:1;"><i class="fas fa-eye"></i> โปรไฟล์</a>
-                        <a :href="selected.url + '/locations'" class="tp-btn tp-btn-sm" style="flex:1;"><i class="fas fa-route"></i> เส้นทาง</a>
+                    <div class="flex gap-2">
+                        <a :href="selected.url" class="tr-btn tr-btn-sm tr-btn-primary flex-1"><i class="fas fa-eye"></i> โปรไฟล์</a>
+                        <a :href="selected.url + '/locations'" class="tr-btn tr-btn-sm flex-1"><i class="fas fa-route"></i> เส้นทาง</a>
                     </div>
                 </div>
             </template>
@@ -269,7 +248,7 @@
             },
             pillStyle(rider) {
                 const v = W1Map.toneVar(this.tone(rider));
-                return { background: 'color-mix(in srgb, var(' + v + ') 17%, transparent)', color: 'color-mix(in srgb, var(' + v + ') 74%, var(--ink))' };
+                return { color: 'var(' + v + ')' };
             },
             availabilityLabel(rider) {
                 const label = { online: 'พร้อมรับงาน', busy: 'กำลังส่งงาน', offline: 'ออฟไลน์' }[rider.availability] || 'ไม่ทราบ';

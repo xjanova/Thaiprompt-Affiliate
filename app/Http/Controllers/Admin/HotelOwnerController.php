@@ -62,12 +62,13 @@ class HotelOwnerController extends Controller
         }
 
         // เรียงลำดับ
-        $sortBy = $request->get('sort_by', 'created_at');
-        $sortOrder = $request->get('sort_order', 'desc');
+        // รับเฉพาะคอลัมน์ที่กำหนด — ค่าจาก URL ห้ามต่อเข้า ORDER BY ตรง ๆ
+        $sortBy = in_array($request->get('sort_by'), ['created_at', 'name', 'email'], true) ? $request->get('sort_by') : 'created_at';
+        $sortOrder = $request->get('sort_order') === 'asc' ? 'asc' : 'desc';
 
         $query->orderBy($sortBy, $sortOrder);
 
-        $hotelOwners = $query->paginate($request->get('per_page', 20));
+        $hotelOwners = $query->paginate($request->get('per_page', 20))->withQueryString();
 
         // เพิ่มสถิติสำหรับแต่ละเจ้าของ
         $hotelOwners->getCollection()->transform(function ($owner) {
@@ -181,14 +182,14 @@ class HotelOwnerController extends Controller
             'name' => 'required|string|max:255',
             'email' => ['required', 'email', 'unique:users,email', new NotReservedEmailDomain],
             'phone' => 'nullable|string|max:50',
-            'password' => 'required|string|min:8',
+            'password' => 'required|string|min:8|confirmed',
             'managed_hotel_id' => 'nullable|exists:hotels,id',
         ]);
 
         $validated['password'] = Hash::make($validated['password']);
-        $validated['is_hotel_admin'] = true;
-
         $hotelOwner = User::create($validated);
+        // is_hotel_admin อยู่ใน $guarded — ต้อง forceFill ไม่เช่นนั้นบัญชีที่สร้างจะไม่เป็นเจ้าของโรงแรม
+        $hotelOwner->forceFill(['is_hotel_admin' => true])->save();
 
         // อัพเดท hotel owner_id ถ้ามีการกำหนดโรงแรม
         if (isset($validated['managed_hotel_id'])) {
@@ -216,7 +217,7 @@ class HotelOwnerController extends Controller
             'name' => 'required|string|max:255',
             'email' => ['required', 'email', Rule::unique('users')->ignore($hotelOwner->id), new NotReservedEmailDomain],
             'phone' => 'nullable|string|max:50',
-            'password' => 'nullable|string|min:8',
+            'password' => 'nullable|string|min:8|confirmed',
             'managed_hotel_id' => 'nullable|exists:hotels,id',
         ]);
 
@@ -267,9 +268,16 @@ class HotelOwnerController extends Controller
             ], 422);
         }
 
-        $hotelOwner->update([
-            'blocked_at' => now(),
-        ]);
+        // กันระงับบัญชีตัวเองหรือบัญชีผู้ดูแลระบบจากหน้านี้
+        if ($hotelOwner->id === auth()->id() || $hotelOwner->role === 'admin' || $hotelOwner->is_super_admin) {
+            return response()->json([
+                'success' => false,
+                'message' => 'ระงับบัญชีผู้ดูแลระบบจากหน้านี้ไม่ได้',
+            ], 422);
+        }
+
+        // blocked_at อยู่ใน $guarded — update() จะไม่บันทึก ต้องใช้ suspend() ของ User
+        $hotelOwner->suspend(auth()->user(), 'บล็อกจากหน้าเจ้าของโรงแรม');
 
         // Also deactivate the managed hotel
         if ($hotelOwner->managedHotel) {
@@ -298,9 +306,7 @@ class HotelOwnerController extends Controller
             ], 422);
         }
 
-        $hotelOwner->update([
-            'blocked_at' => null,
-        ]);
+        $hotelOwner->unsuspend();
 
         return response()->json([
             'success' => true,

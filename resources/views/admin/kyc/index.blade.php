@@ -1,323 +1,162 @@
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', 'จัดการการยืนยันตัวตน (KYC)')
 
+@php
+    // สถานะคำขอ → [โทนป้าย, ไอคอน, ข้อความ]
+    $statusMap = [
+        'pending' => ['warning', 'fa-clock', 'รอตรวจสอบ'],
+        'approved' => ['success', 'fa-circle-check', 'อนุมัติแล้ว'],
+        'rejected' => ['danger', 'fa-circle-xmark', 'ปฏิเสธ'],
+        'retake' => ['info', 'fa-camera', 'ให้ถ่ายใหม่'],
+        'superseded' => ['neutral', 'fa-circle-check', 'ยืนยันด้วย eKYC แล้ว'],
+    ];
+    $aiOnly = request('ai') === 'review';
+    $tab = fn (string $label, string $icon, string $key, int $count, bool $hot = false) => [
+        'label' => $label, 'icon' => $icon, 'count' => $count, 'hot' => $hot,
+        'active' => ! $aiOnly && $status === $key,
+        'href' => route('admin.kyc.index', $key === 'pending' ? [] : ['status' => $key]),
+    ];
+    $tabs = [
+        $tab('รอตรวจสอบ', 'fa-clock', 'pending', $stats['pending'], true),
+        ['label' => 'AI ส่งตรวจ', 'icon' => 'fa-robot', 'count' => $stats['ai_review'], 'active' => $aiOnly, 'href' => route('admin.kyc.index', ['ai' => 'review'])],
+        $tab('อนุมัติแล้ว', 'fa-circle-check', 'approved', $stats['approved']),
+        $tab('ปฏิเสธ', 'fa-circle-xmark', 'rejected', $stats['rejected']),
+        $tab('ให้ถ่ายใหม่', 'fa-camera', 'retake', $stats['retake']),
+        $tab('ทั้งหมด', 'fa-list', 'all', $stats['total']),
+    ];
+@endphp
+
 @section('content')
-{{-- 🪪 จัดการการยืนยันตัวตน KYC (ธีม V4 นวลทองคำ) — คงตัวกรอง/ตาราง/ลิงก์เดิม 100% --}}
-<div style="display:flex; flex-direction:column; gap:18px;">
+<x-royal.page-header title="การยืนยันตัวตน (KYC)" icon="fa-id-card" sub="ตรวจสอบเอกสารและอนุมัติการยืนยันตัวตนของสมาชิก" />
 
-    {{-- ===== Header ===== --}}
-    <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
-        <div>
-            <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · สมาชิก · ยืนยันตัวตน</div>
-            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">การยืนยันตัวตน (KYC) 🪪</h1>
-            <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">ตรวจสอบเอกสารและอนุมัติการยืนยันตัวตนของสมาชิก</div>
-        </div>
-        <div style="display:flex; align-items:center; gap:9px; flex-wrap:wrap;">
-            @if(($stats['ai_review'] ?? 0) > 0)
-                <a href="{{ route('admin.kyc.index', ['ai' => 'review']) }}" class="tp-btn tp-btn-sm tp-btn-primary">
-                    <i class="fas fa-robot"></i> AI ส่งตรวจ {{ number_format($stats['ai_review']) }} รายการ
-                </a>
-            @endif
-            @if($stats['pending'] > 0)
-                <a href="{{ route('admin.kyc.index', ['status' => 'pending']) }}" class="tp-btn tp-btn-sm" style="color:#a87d1e;">
-                    <i class="fas fa-clock"></i> รอตรวจสอบ {{ number_format($stats['pending']) }} รายการ
-                </a>
-            @endif
-        </div>
-    </div>
+<div class="space-y-4 md:space-y-5">
+    <x-royal.stats :items="[
+        ['label' => 'รอตรวจสอบ', 'value' => number_format($stats['pending']), 'unit' => 'รายการ', 'icon' => 'fa-clock', 'tone' => 'info'],
+        ['label' => 'AI ส่งตรวจ', 'value' => number_format($stats['ai_review']), 'unit' => 'รายการ', 'icon' => 'fa-robot', 'href' => route('admin.kyc.index', ['ai' => 'review'])],
+        ['label' => 'AI อนุมัติเองวันนี้', 'value' => number_format($stats['ai_approved_today']), 'unit' => 'ราย', 'icon' => 'fa-wand-magic-sparkles'],
+        ['label' => 'อนุมัติแล้วทั้งหมด', 'value' => number_format($stats['approved']), 'unit' => 'ราย', 'icon' => 'fa-circle-check', 'tone' => 'success'],
+    ]" />
 
-    {{-- ===== Flash messages ===== --}}
-    @if(session('success'))
-        <div class="tp-card" style="padding:16px 18px; border-left:4px solid #5aa07e;">
-            <div style="display:flex; align-items:center; gap:10px; font-size:13.5px; color:var(--ink);">
-                <i class="fas fa-circle-check" style="color:#5aa07e;"></i>{{ session('success') }}
+    @if($kycVerifications->isEmpty())
+        <section class="tr-card">
+            <x-royal.tabs label="สถานะคำขอยืนยันตัวตน" :items="$tabs" />
+            @include('admin.kyc._filters')
+            <x-royal.empty title="ไม่พบข้อมูลการยืนยันตัวตน" icon="fa-id-card" />
+        </section>
+        {{ $kycVerifications->links('components.royal.pagination') }}
+    @else
+    <x-royal.desk :ids="$kycVerifications->pluck('id')" title="สรุปคำขอ" icon="fa-id-card">
+        <section class="tr-card">
+            <x-royal.tabs label="สถานะคำขอยืนยันตัวตน" :items="$tabs" />
+            @include('admin.kyc._filters')
+            <div class="tr-table-wrap">
+                <table class="tr-table">
+                    <thead><tr><th>ผู้ใช้</th><th>เอกสาร</th><th>สถานะ</th><th>วันที่ส่ง</th></tr></thead>
+                    <tbody>
+                        @foreach($kycVerifications as $kyc)
+                            @php
+                                [$tone, $icon, $label] = $statusMap[$kyc->status] ?? ['neutral', 'fa-circle', $kyc->status];
+                            @endphp
+                            <tr data-row="{{ $kyc->id }}">
+                                <td data-label="ผู้ใช้"><span><button type="button" class="tr-rowlink" data-open="{{ $kyc->id }}">{{ $kyc->user?->name ?: 'ไม่ระบุชื่อ' }}</button><span class="sub break-all">{{ $kyc->user?->email ?: '-' }}</span></span></td>
+                                {{-- เอกสาร — เตือนตั้งแต่หน้ารายการว่าไฟล์เปิดไม่ขึ้น --}}
+                                <td data-label="เอกสาร">
+                                    @if($kyc->isEkyc())
+                                        @php
+                                            $ekycDecision = ['approved' => 'AI อนุมัติ', 'review' => 'AI ส่งตรวจ', 'retake' => 'AI ให้ถ่ายใหม่'][$kyc->ai_decision] ?? 'AI';
+                                        @endphp
+                                        <span class="tr-pill is-info" title="ใบหน้าตรงกับบัตร (cosine)"><i class="fas fa-robot" aria-hidden="true"></i>{{ $ekycDecision }} · cos {{ $kyc->ai_face_match !== null ? number_format($kyc->ai_face_match, 2) : '-' }}</span>
+                                    @else
+                                        @php
+                                            $hasIdCard = $kyc->hasIdCardImage();
+                                            $hasSelfie = $kyc->hasSelfieImage();
+                                        @endphp
+                                        @if($hasIdCard && $hasSelfie)
+                                            <span class="tr-pill is-success"><i class="fas fa-images" aria-hidden="true"></i>ครบ 2 รูป</span>
+                                        @elseif($hasIdCard || $hasSelfie)
+                                            <span class="tr-pill is-warning" title="มีรูปเดียว อีกรูปไม่พบไฟล์"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i>มี 1 รูป</span>
+                                        @else
+                                            <span class="tr-pill is-danger" title="ไม่พบไฟล์รูปภาพบนเซิร์ฟเวอร์"><i class="fas fa-image" aria-hidden="true"></i>ไม่พบไฟล์</span>
+                                        @endif
+                                    @endif
+                                </td>
+                                <td data-label="สถานะ"><x-royal.status :tone="$tone" :icon="$icon" :label="$label" /></td>
+                                <td data-label="วันที่ส่ง" class="whitespace-nowrap">
+                                    @if($kyc->submitted_at)<span>{{ $kyc->submitted_at->format('d/m/Y') }}<span class="sub">{{ $kyc->submitted_at->format('H:i') }} น.</span></span>@else - @endif
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
             </div>
-        </div>
-    @endif
+        </section>
+        <div class="mt-4">{{ $kycVerifications->links('components.royal.pagination') }}</div>
 
-    @if(session('error'))
-        <div class="tp-card" style="padding:16px 18px; border-left:4px solid #d9534f;">
-            <div style="display:flex; align-items:center; gap:10px; font-size:13.5px; color:var(--ink);">
-                <i class="fas fa-circle-exclamation" style="color:#d9534f;"></i>{{ session('error') }}
-            </div>
-        </div>
-    @endif
+        <x-slot:panel>
+            @foreach($kycVerifications as $kyc)
+                @php
+                    [$tone, $icon, $label] = $statusMap[$kyc->status] ?? ['neutral', 'fa-circle', $kyc->status];
+                    $isLicense = ($kyc->extracted_data['document_type'] ?? null) === 'driver_license';
+                    $ocrName = trim(($kyc->extracted_data['thai_first_name'] ?? '').' '.($kyc->extracted_data['thai_last_name'] ?? ''));
+                    $reasons = $kyc->isEkyc() ? \App\Services\Ekyc\EkycService::reasonTexts((array) ($kyc->ai_reasons ?? [])) : [];
+                    $docUrls = $kyc->isEkyc() ? [] : array_filter([
+                        $kyc->hasIdCardImage() ? $kyc->idCardImageUrl('admin') : null,
+                        $kyc->hasSelfieImage() ? $kyc->selfieImageUrl('admin') : null,
+                    ]);
+                @endphp
+                <div data-detail="{{ $kyc->id }}" hidden x-data="{ showDocs: false }">
+                    <div class="tr-desk-b space-y-4">
+                        <div class="flex items-center justify-between gap-3">
+                            <b class="tr-code">#{{ $kyc->id }}</b>
+                            <x-royal.status :tone="$tone" :icon="$icon" :label="$label" />
+                        </div>
 
-    {{-- ===== KPI grid ===== --}}
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:16px;">
-        {{-- ทั้งหมด (ไทล์ทองคำ default) --}}
-        <div class="tp-card" style="padding:18px;">
-            <div style="display:flex; align-items:center; gap:12px;">
-                <div class="tp-tile" style="width:42px; height:42px; border-radius:12px; font-size:18px; display:flex; align-items:center; justify-content:center;">
-                    <i class="fas fa-layer-group"></i>
-                </div>
-                <div>
-                    <div class="tp-num" style="font-size:26px; font-weight:800; line-height:1;">{{ number_format($stats['total']) }}</div>
-                    <div style="font-size:12px; color:var(--ink2); margin-top:3px;">ทั้งหมด</div>
-                </div>
-            </div>
-        </div>
+                        <dl class="tr-dl">
+                            <div><dt>ผู้ใช้</dt><dd>{{ $kyc->user?->name ?: 'ไม่ระบุชื่อ' }}<span class="block tr-hint">{{ $kyc->user?->email ?: '-' }}</span></dd></div>
+                            <div><dt>วิธียืนยัน</dt><dd>{{ $kyc->isEkyc() ? 'AI eKYC (บัตร + ใบหน้า)' : 'แบบเดิม (อัปโหลดรูป)' }}</dd></div>
+                            @if($kyc->isEkyc())
+                                <div><dt>ชื่อตามบัตร</dt><dd>{{ $kyc->name_th ?: '-' }}</dd></div>
+                                <div><dt>ใบหน้าตรงกับบัตร</dt><dd class="tr-num">{{ $kyc->ai_face_match !== null ? number_format($kyc->ai_face_match, 2) : '-' }}</dd></div>
+                            @else
+                                <div><dt>เอกสาร</dt><dd>{{ $isLicense ? 'ใบขับขี่' : 'บัตรประชาชน' }}</dd></div>
+                                <div><dt>ชื่อที่อ่านจากบัตร</dt><dd>{{ $ocrName !== '' ? $ocrName : '-' }}</dd></div>
+                            @endif
+                            <div><dt>วันที่ส่ง</dt><dd>{{ $kyc->submitted_at?->format('d/m/Y H:i') ?? '-' }}</dd></div>
+                            @if($kyc->reviewer)<div><dt>ผู้ตรวจสอบ</dt><dd>{{ $kyc->reviewer->name }}</dd></div>@endif
+                        </dl>
 
-        {{-- รอตรวจสอบ --}}
-        <div class="tp-card" style="padding:18px;">
-            <div style="display:flex; align-items:center; gap:12px;">
-                <div class="tp-tile" style="width:42px; height:42px; border-radius:12px; font-size:18px; display:flex; align-items:center; justify-content:center; background:#e0a52e;">
-                    <i class="fas fa-clock"></i>
-                </div>
-                <div>
-                    <div class="tp-num" style="font-size:26px; font-weight:800; line-height:1;">{{ number_format($stats['pending']) }}</div>
-                    <div style="font-size:12px; color:var(--ink2); margin-top:3px;">รอตรวจสอบ</div>
-                </div>
-            </div>
-        </div>
+                        @if($reasons && $kyc->status === 'pending')
+                            <x-royal.alert tone="warning" title="AI ส่งให้ตรวจเพราะ">{{ implode(' · ', $reasons) }}</x-royal.alert>
+                        @endif
+                        @if($kyc->status === 'rejected' && $kyc->rejection_reason)
+                            <x-royal.alert tone="danger" title="เหตุผลในการปฏิเสธ">{{ $kyc->rejection_reason }}</x-royal.alert>
+                        @endif
 
-        {{-- อนุมัติแล้ว --}}
-        <div class="tp-card" style="padding:18px;">
-            <div style="display:flex; align-items:center; gap:12px;">
-                <div class="tp-tile" style="width:42px; height:42px; border-radius:12px; font-size:18px; display:flex; align-items:center; justify-content:center; background:#5aa07e;">
-                    <i class="fas fa-circle-check"></i>
-                </div>
-                <div>
-                    <div class="tp-num" style="font-size:26px; font-weight:800; line-height:1;">{{ number_format($stats['approved']) }}</div>
-                    <div style="font-size:12px; color:var(--ink2); margin-top:3px;">อนุมัติแล้ว</div>
-                </div>
-            </div>
-        </div>
-
-        {{-- 🪪 AI eKYC: ส่งให้คนตรวจ / อนุมัติเองวันนี้ --}}
-        <a href="{{ route('admin.kyc.index', ['ai' => 'review']) }}" class="tp-card" style="padding:18px; text-decoration:none; color:inherit;">
-            <div style="display:flex; align-items:center; gap:12px;">
-                <div class="tp-tile" style="width:42px; height:42px; border-radius:12px; font-size:18px; display:flex; align-items:center; justify-content:center; background:#c9a24a;">
-                    <i class="fas fa-robot"></i>
-                </div>
-                <div>
-                    <div class="tp-num" style="font-size:26px; font-weight:800; line-height:1;">{{ number_format($stats['ai_review'] ?? 0) }}</div>
-                    <div style="font-size:12px; color:var(--ink2); margin-top:3px;">AI ส่งตรวจ · อนุมัติเองวันนี้ {{ number_format($stats['ai_approved_today'] ?? 0) }}</div>
-                </div>
-            </div>
-        </a>
-
-        {{-- ปฏิเสธ --}}
-        <div class="tp-card" style="padding:18px;">
-            <div style="display:flex; align-items:center; gap:12px;">
-                <div class="tp-tile" style="width:42px; height:42px; border-radius:12px; font-size:18px; display:flex; align-items:center; justify-content:center; background:#d9534f;">
-                    <i class="fas fa-circle-xmark"></i>
-                </div>
-                <div>
-                    <div class="tp-num" style="font-size:26px; font-weight:800; line-height:1;">{{ number_format($stats['rejected']) }}</div>
-                    <div style="font-size:12px; color:var(--ink2); margin-top:3px;">ปฏิเสธ</div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- ===== Filters ===== --}}
-    <div class="tp-card" style="padding:20px;">
-        <div class="tp-section-h" style="margin-bottom:14px;"><i class="fas fa-filter"></i> ตัวกรองข้อมูล</div>
-        <form method="GET" action="{{ route('admin.kyc.index') }}"
-              style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px;">
-            {{-- ค้นหา (ชื่อ / อีเมล) --}}
-            <div>
-                <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                    🔍 ค้นหา (ชื่อ / อีเมล)
-                </label>
-                <div class="tp-well tp-input" style="padding:0;">
-                    <input type="text" name="search" value="{{ request('search') }}"
-                           placeholder="ชื่อ หรือ อีเมลสมาชิก"
-                           style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px;">
-                </div>
-            </div>
-
-            {{-- สถานะ --}}
-            <div>
-                <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                    สถานะ
-                </label>
-                <div class="tp-well tp-input" style="padding:0;">
-                    <select name="status" style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px;">
-                        <option value="">ทั้งหมด</option>
-                        <option value="pending" {{ request('status') === 'pending' ? 'selected' : '' }}>⏳ รอตรวจสอบ</option>
-                        <option value="approved" {{ request('status') === 'approved' ? 'selected' : '' }}>✅ อนุมัติแล้ว</option>
-                        <option value="rejected" {{ request('status') === 'rejected' ? 'selected' : '' }}>❌ ปฏิเสธ</option>
-                        <option value="retake" {{ request('status') === 'retake' ? 'selected' : '' }}>📸 ให้ถ่ายใหม่ (eKYC)</option>
-                    </select>
-                </div>
-            </div>
-
-            {{-- 🪪 ช่องทาง: AI ส่งตรวจ / AI eKYC / แบบเดิม --}}
-            <div>
-                <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                    ช่องทาง
-                </label>
-                <div class="tp-well tp-input" style="padding:0;">
-                    <select name="ai" style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px;">
-                        <option value="">ทั้งหมด</option>
-                        <option value="review" {{ request('ai') === 'review' ? 'selected' : '' }}>🤖 AI ส่งตรวจ</option>
-                    </select>
-                </div>
-            </div>
-
-            <div>
-                <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                    วิธียืนยัน
-                </label>
-                <div class="tp-well tp-input" style="padding:0;">
-                    <select name="method" style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px;">
-                        <option value="">ทั้งหมด</option>
-                        <option value="ekyc" {{ request('method') === 'ekyc' ? 'selected' : '' }}>AI eKYC (บัตร + ใบหน้า)</option>
-                        <option value="manual" {{ request('method') === 'manual' ? 'selected' : '' }}>แบบเดิม (อัปโหลดรูป)</option>
-                    </select>
-                </div>
-            </div>
-
-            {{-- จำนวนต่อหน้า --}}
-            <div>
-                <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                    จำนวนต่อหน้า
-                </label>
-                <div class="tp-well tp-input" style="padding:0;">
-                    <select name="per_page" style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px;">
-                        <option value="15" {{ request('per_page') == 15 ? 'selected' : '' }}>15</option>
-                        <option value="25" {{ request('per_page') == 25 ? 'selected' : '' }}>25</option>
-                        <option value="50" {{ request('per_page') == 50 ? 'selected' : '' }}>50</option>
-                        <option value="100" {{ request('per_page') == 100 ? 'selected' : '' }}>100</option>
-                    </select>
-                </div>
-            </div>
-
-            {{-- ปุ่ม action --}}
-            <div style="grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:10px; padding-top:4px;">
-                <button type="submit" class="tp-btn tp-btn-primary">
-                    <i class="fas fa-magnifying-glass"></i> กรองข้อมูล
-                </button>
-                <a href="{{ route('admin.kyc.index') }}" class="tp-btn">
-                    <i class="fas fa-rotate-left"></i> ล้างตัวกรอง
-                </a>
-            </div>
-        </form>
-    </div>
-
-    {{-- ===== KYC Table ===== --}}
-    <div class="tp-card" style="padding:0; overflow:hidden;">
-        <div style="overflow-x:auto;">
-            <table style="min-width:100%; border-collapse:collapse;">
-                <thead>
-                    <tr>
-                        <th style="padding:14px 16px; text-align:left; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px;">ผู้ใช้</th>
-                        <th style="padding:14px 16px; text-align:left; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px; white-space:nowrap;">วันที่ส่ง</th>
-                        <th style="padding:14px 16px; text-align:left; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px;">เอกสาร</th>
-                        <th style="padding:14px 16px; text-align:left; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px;">สถานะ</th>
-                        <th style="padding:14px 16px; text-align:left; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px;">ผู้ตรวจสอบ</th>
-                        <th style="padding:14px 16px; text-align:right; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px;">จัดการ</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($kycVerifications as $kyc)
-                        <tr style="box-shadow:var(--inset-sm); transition:background .15s;"
-                            onmouseover="this.style.background='var(--bg)'" onmouseout="this.style.background='transparent'">
-                            {{-- ผู้ใช้ --}}
-                            <td style="padding:14px 16px; font-size:13.5px; color:var(--ink);">
-                                <div style="display:flex; align-items:center; gap:10px;">
-                                    <span class="tp-tile" style="width:34px; height:34px; border-radius:50%; font-size:13px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
-                                        {{ mb_strtoupper(mb_substr($kyc->user?->name ?: '?', 0, 1)) }}
-                                    </span>
-                                    <div style="min-width:0;">
-                                        <div style="font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:200px;">{{ $kyc->user?->name ?: 'ไม่ระบุชื่อ' }}</div>
-                                        <div style="font-size:11.5px; color:var(--ink2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:200px;">{{ $kyc->user?->email ?: '-' }}</div>
+                        {{-- รูปเอกสารเป็นข้อมูลอ่อนไหว: โหลดเมื่อแอดมินกดดูเท่านั้น (การเปิดดูถูกบันทึกทุกครั้ง) --}}
+                        @if($docUrls)
+                            @can('viewImages', $kyc)
+                                <button type="button" class="tr-btn tr-btn-block" x-show="! showDocs" @click="showDocs = true"><i class="fas fa-eye" aria-hidden="true"></i> แสดงรูปเอกสาร (บันทึกการเปิดดู)</button>
+                                <template x-if="showDocs && open === '{{ $kyc->id }}'">
+                                    <div class="space-y-2">
+                                        @foreach($docUrls as $url)
+                                            <button type="button" class="block w-full min-h-[120px] rounded-lg overflow-hidden border border-tr-border bg-tr-sunken cursor-zoom-in" @click="$dispatch('desk-zoom', @js($url))" aria-label="ขยายรูปเอกสาร">
+                                                <img src="{{ $url }}" alt="รูปเอกสาร" class="w-full object-contain" style="max-height:260px;">
+                                            </button>
+                                        @endforeach
                                     </div>
-                                </div>
-                            </td>
-
-                            {{-- วันที่ส่ง --}}
-                            <td style="padding:14px 16px; font-size:13.5px; color:var(--ink); white-space:nowrap;">
-                                @if($kyc->submitted_at)
-                                    <div>{{ $kyc->submitted_at->format('d/m/Y') }}</div>
-                                    <div style="font-size:11.5px; color:var(--ink2);">{{ $kyc->submitted_at->format('H:i') }}</div>
-                                @else
-                                    <span style="color:var(--ink2);">-</span>
-                                @endif
-                            </td>
-
-                            {{-- เอกสาร — เตือนตั้งแต่หน้ารายการว่าไฟล์เปิดไม่ขึ้น --}}
-                            <td style="padding:14px 16px; white-space:nowrap;">
-                                @php
-                                    $isEkycRow = $kyc->isEkyc();
-                                    $hasIdCard = $isEkycRow ? false : $kyc->hasIdCardImage();
-                                    $hasSelfie = $isEkycRow ? false : $kyc->hasSelfieImage();
-                                    $ekycCos = $kyc->ai_face_match !== null ? number_format($kyc->ai_face_match, 2) : '-';
-                                    $ekycDecision = ['approved' => 'AI อนุมัติ', 'review' => 'AI ส่งตรวจ', 'retake' => 'AI ให้ถ่ายใหม่'][$kyc->ai_decision] ?? 'AI';
-                                @endphp
-                                @if($isEkycRow)
-                                    <span class="tp-pill" style="background:rgba(201,162,74,.18); color:#8a6514;" title="ใบหน้าตรงกับบัตร (cosine)">
-                                        <i class="fas fa-robot"></i> {{ $ekycDecision }} · cos {{ $ekycCos }}
-                                    </span>
-                                @elseif($hasIdCard && $hasSelfie)
-                                    <span class="tp-pill" style="background:rgba(90,160,126,.18); color:#3f7a5c;">
-                                        <i class="fas fa-images"></i> ครบ 2 รูป
-                                    </span>
-                                @elseif($hasIdCard || $hasSelfie)
-                                    <span class="tp-pill" style="background:rgba(224,165,46,.18); color:#a87d1e;" title="มีรูปเดียว อีกรูปไม่พบไฟล์">
-                                        <i class="fas fa-triangle-exclamation"></i> มี 1 รูป
-                                    </span>
-                                @else
-                                    <span class="tp-pill" style="background:rgba(217,83,79,.16); color:#d9534f;" title="ไม่พบไฟล์รูปภาพบนเซิร์ฟเวอร์">
-                                        <i class="fas fa-image"></i> ไม่พบไฟล์
-                                    </span>
-                                @endif
-                            </td>
-
-                            {{-- สถานะ --}}
-                            <td style="padding:14px 16px; white-space:nowrap;">
-                                @if($kyc->status === 'pending')
-                                    <span class="tp-pill" style="background:rgba(224,165,46,.18); color:#a87d1e;">⏳ รอตรวจสอบ</span>
-                                @elseif($kyc->status === 'approved')
-                                    <span class="tp-pill" style="background:rgba(90,160,126,.18); color:#3f7a5c;">✅ อนุมัติแล้ว</span>
-                                @elseif($kyc->status === 'rejected')
-                                    <span class="tp-pill" style="background:rgba(217,83,79,.16); color:#d9534f;">❌ ปฏิเสธ</span>
-                                @elseif($kyc->status === 'retake')
-                                    <span class="tp-pill" style="background:rgba(86,137,184,.18); color:#3f6a96;">📸 ให้ถ่ายใหม่</span>
-                                @elseif($kyc->status === 'superseded')
-                                    <span class="tp-pill tp-pill-soft">ยืนยันด้วย eKYC แล้ว</span>
-                                @else
-                                    <span class="tp-pill tp-pill-soft">{{ $kyc->status }}</span>
-                                @endif
-                            </td>
-
-                            {{-- ผู้ตรวจสอบ --}}
-                            <td style="padding:14px 16px; font-size:13.5px; color:var(--ink2); white-space:nowrap;">
-                                {{ $kyc->reviewer->name ?? '-' }}
-                            </td>
-
-                            {{-- จัดการ --}}
-                            <td style="padding:14px 16px; text-align:right; white-space:nowrap;">
-                                <a href="{{ route('admin.kyc.show', $kyc) }}" class="tp-btn tp-btn-sm tp-btn-primary">
-                                    <i class="fas fa-eye"></i> ดูรายละเอียด
-                                </a>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="6" style="padding:0;">
-                                {{-- Empty state --}}
-                                <div style="text-align:center; color:var(--ink2); padding:40px 0;">
-                                    <i class="fas fa-inbox" style="font-size:32px; display:block; margin-bottom:8px; opacity:.5;"></i>
-                                    ไม่พบข้อมูลการยืนยันตัวตน
-                                </div>
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    {{-- ===== Pagination ===== --}}
-    @if($kycVerifications->hasPages())
-        <div>
-            {{ $kycVerifications->appends(request()->query())->links() }}
-        </div>
+                                </template>
+                            @endcan
+                        @endif
+                    </div>
+                    <div class="tr-desk-f">
+                        <a href="{{ route('admin.kyc.show', $kyc) }}" class="tr-btn tr-btn-primary"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> {{ $kyc->status === 'pending' ? 'เปิดหน้าตรวจเต็ม' : 'ดูรายละเอียด' }}</a>
+                    </div>
+                </div>
+            @endforeach
+        </x-slot:panel>
+    </x-royal.desk>
+    @include('admin.partials.desk-zoom')
     @endif
-
 </div>
 @endsection

@@ -118,9 +118,11 @@ class CacheSettingsController extends Controller
                 'message' => 'ไม่สามารถล้างแคชได้',
             ], 500);
         } catch (Exception $e) {
+            \Illuminate\Support\Facades\Log::error('admin: เกิดข้อผิดพลาด', ['error' => $e->getMessage()]);
+
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
+                'message' => 'เกิดข้อผิดพลาด — ดูรายละเอียดใน log ระบบ',
             ], 500);
         }
     }
@@ -162,9 +164,11 @@ class CacheSettingsController extends Controller
                 'driver' => $driver,
             ]);
         } catch (Exception $e) {
+            \Illuminate\Support\Facades\Log::error('admin: เกิดข้อผิดพลาด', ['error' => $e->getMessage()]);
+
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
+                'message' => 'เกิดข้อผิดพลาด — ดูรายละเอียดใน log ระบบ',
             ], 500);
         }
     }
@@ -234,9 +238,11 @@ class CacheSettingsController extends Controller
                 'message' => 'ปรับแต่งแคชสำเร็จ (Config, Routes, Views ถูก cache แล้ว)',
             ]);
         } catch (Exception $e) {
+            \Illuminate\Support\Facades\Log::error('admin: เกิดข้อผิดพลาด', ['error' => $e->getMessage()]);
+
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
+                'message' => 'เกิดข้อผิดพลาด — ดูรายละเอียดใน log ระบบ',
             ], 500);
         }
     }
@@ -284,9 +290,11 @@ class CacheSettingsController extends Controller
                 'message' => $message,
             ]);
         } catch (Exception $e) {
+            \Illuminate\Support\Facades\Log::error('admin: เกิดข้อผิดพลาด', ['error' => $e->getMessage()]);
+
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
+                'message' => 'เกิดข้อผิดพลาด — ดูรายละเอียดใน log ระบบ',
             ], 500);
         }
     }

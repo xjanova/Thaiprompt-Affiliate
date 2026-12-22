@@ -11,8 +11,18 @@
     "file": "assets/threejs-CuOWkSyT.js",
     "name": "threejs"
   },
+  "resources/css/admin-royal-skin.css": {
+    "file": "assets/admin-royal-skin-C_5Huipe.css",
+    "src": "resources/css/admin-royal-skin.css",
+    "isEntry": true
+  },
+  "resources/css/admin-royal.css": {
+    "file": "assets/admin-royal-B2l7uhlk.css",
+    "src": "resources/css/admin-royal.css",
+    "isEntry": true
+  },
   "resources/css/app.css": {
-    "file": "assets/app-D_5A-R-o.css",
+    "file": "assets/app-4gZyri_Z.css",
     "src": "resources/css/app.css",
     "isEntry": true
   },
@@ -22,7 +32,7 @@
     "isEntry": true
   },
   "resources/css/theme-v4.css": {
-    "file": "assets/theme-v4-CvKnDhwl.css",
+    "file": "assets/theme-v4-MnGxUld7.css",
     "src": "resources/css/theme-v4.css",
     "isEntry": true
   },

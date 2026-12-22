@@ -40,6 +40,27 @@ class PaymentGateway extends Model
         'metadata',
     ];
 
+    /**
+     * คีย์ลับของแต่ละช่องทาง — ห้ามส่งออกหน้าจอ (ค่าอื่นใน credentials เช่น publishable key / merchant id แสดงได้)
+     */
+    public const SECRET_KEYS = [
+        'stripe' => ['secret_key', 'webhook_secret'],
+        'paypal' => ['client_secret'],
+        'razorpay' => ['key_secret', 'webhook_secret'],
+        'truemoney' => ['app_secret', 'app_token'],
+        'thaiepay' => ['secret_key'],
+        'omise' => ['secret_key'],
+        'paysolutions' => ['api_key', 'secret_key'],
+    ];
+
+    /**
+     * ไม่ให้คีย์ติดไปกับ JSON ถ้าโมเดลถูกส่งออก API หรือฝังในหน้าเว็บ
+     */
+    protected $hidden = [
+        'credentials',
+        'test_credentials',
+    ];
+
     protected $casts = [
         'is_active' => 'boolean',
         'is_available' => 'boolean',
@@ -362,6 +383,16 @@ class PaymentGateway extends Model
 
             return $default;
         }
+    }
+
+    /**
+     * คีย์ลับช่องนี้ถูกตั้งไว้แล้วหรือยัง (ใช้แสดงสถานะแทนตัวคีย์)
+     *
+     * @param  string  $group  credentials หรือ test_credentials
+     */
+    public function hasSecret(string $group, string $key): bool
+    {
+        return filled(data_get($group === 'test_credentials' ? $this->test_credentials : $this->credentials, $key));
     }
 
     /**

@@ -38,7 +38,7 @@ class PricingSettingsAdminTest extends TestCase
         $this->actingAs($this->admin)
             ->get(route('admin.pricing.settings'))
             ->assertOk()
-            ->assertSee('tp-card', false)
+            ->assertSee('tr-card', false)
             ->assertSee('ส่วนแบ่งรายได้')
             ->assertSee('โปรโมชันเปิดตัว')
             ->assertSee(route('admin.riders.settings'), false);

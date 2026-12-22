@@ -175,7 +175,7 @@ class WithdrawalProcessingService
             $withdrawal->update([
                 'status' => 'approved',
                 'approved_at' => now(),
-                'approved_by' => 'system', // or admin user ID
+                'approved_by' => auth()->id(), // null = ระบบอนุมัติอัตโนมัติ
             ]);
 
             Log::info('Withdrawal approved', [
@@ -269,7 +269,8 @@ class WithdrawalProcessingService
             $withdrawal->update([
                 'status' => 'rejected',
                 'rejected_at' => now(),
-                'rejected_reason' => $reason,
+                'rejected_by' => auth()->id(),
+                'rejection_reason' => $reason,
             ]);
 
             // Notify user

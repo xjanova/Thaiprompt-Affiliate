@@ -12,91 +12,76 @@
       - ส่งไม่ผ่านแล้วกลับมา ต้องค้นหาใหม่หมด → เติมค่าที่เลือกไว้คืน
       - กดปุ่มซ้ำได้ / ไม่มีการยืนยัน → ยืนยันพร้อมสรุปชื่อ + ปุ่มค้าง "กำลังย้าย" ระหว่างส่ง
 --}}
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
+
+@section('own-errors', '1')
 
 @section('title', 'ย้ายทีมโดยตรง')
-
-@push('styles')
-    @include('admin.mlm.partials.styles')
-@endpush
 
 @php
     $noteStep = $binaryEnabled ? 4 : 3;
 @endphp
 
 @section('content')
-<div class="mld" x-data="mldDirectTransfer(@js([
+<div class="min-w-0 space-y-4 md:space-y-5" x-data="mldDirectTransfer(@js([
         'binary' => $binaryEnabled,
         'searchUrl' => route('admin.team-transfer.direct.search-members'),
         'positionsUrl' => route('admin.team-transfer.direct.binary-positions', '__ID__'),
         'picked' => $picked,
     ]))">
-    <div class="mld-head">
-        <div>
-            <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · ย้ายทีม · ย้ายโดยตรง</div>
-            <h1 class="mld-title">ย้ายทีมโดยตรง ↔️</h1>
-            <p class="mld-sub">แอดมินย้ายสมาชิกไปอยู่ใต้แม่ทีมใหม่ในผังผู้บริโภคได้ทันที ไม่ต้องรอคำขอ · ลูกทีมทั้งสายย้ายตาม · ผังผู้บริหารไม่เปลี่ยน</p>
-        </div>
-        <div class="mld-actions">
-            <a href="{{ route('admin.team-transfer.index') }}" class="tp-btn"><i class="fas fa-arrow-left"></i> รายการคำขอย้ายทีม</a>
-        </div>
-    </div>
+    <x-royal.page-header icon="fa-right-left" :back="route('admin.team-transfer.index')" class="!mb-0" title="ย้ายทีมโดยตรง">
+        <x-slot:sub>แอดมินย้ายสมาชิกไปอยู่ใต้แม่ทีมใหม่ในผังผู้บริโภคได้ทันที ไม่ต้องรอคำขอ · ลูกทีมทั้งสายย้ายตาม · ผังผู้บริหารไม่เปลี่ยน</x-slot:sub>
+    </x-royal.page-header>
 
-    @if(session('success'))
-        <div class="mld-alert mld-alert--ok" role="status"><i class="fas fa-circle-check"></i><div>{{ session('success') }}</div></div>
-    @endif
-    @if(session('error'))
-        <div class="mld-alert mld-alert--bad" role="alert"><i class="fas fa-circle-exclamation"></i><div>{{ session('error') }}</div></div>
-    @endif
     @if($errors->any())
-        <div class="mld-alert mld-alert--bad" role="alert">
+        <div class="tr-alert is-danger" role="alert">
             <i class="fas fa-circle-exclamation"></i>
             <div>ย้ายไม่สำเร็จ ตรวจข้อมูลอีกครั้ง<ul>@foreach($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul></div>
         </div>
     @endif
 
-    <form method="POST" action="{{ route('admin.team-transfer.direct.process') }}" class="mld-gp" @submit="submit($event)" @pageshow.window="busy = false">
+    <form method="POST" action="{{ route('admin.team-transfer.direct.process') }}" class="grid gap-4 md:gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] items-start" :data-confirm="confirmText()" data-confirm-title="ยืนยันการย้ายทีม" data-confirm-ok="ย้ายทีม" @submit="submit($event)" @pageshow.window="busy = false">
         @csrf
         <input type="hidden" name="member_id" :value="member ? member.id : ''">
 
-        <div class="mld-col">
+        <div class="flex flex-col gap-4 min-w-0">
             {{-- ===== 1. สมาชิกที่จะย้าย ===== --}}
-            <section class="tp-card mld-card" aria-labelledby="dt-member-h">
-                <div class="mld-h"><span id="dt-member-h"><span class="mld-step">1</span> สมาชิกที่จะย้าย</span></div>
+            <section class="tr-card tr-card-body" aria-labelledby="dt-member-h">
+                <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3 text-base font-bold [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span>i]:text-tr-gold-ink [&>i]:text-tr-gold-ink [&>small]:text-xs [&>small]:font-medium [&>small]:text-tr-muted"><span id="dt-member-h"><span class="flex-none w-7 h-7 rounded-full grid place-items-center text-xs font-bold bg-tr-raised border border-tr-gold-line">1</span> สมาชิกที่จะย้าย</span></div>
 
                 @include('admin.team-transfer.partials.member-picker', ['key' => 'member', 'label' => 'ค้นหาสมาชิก', 'placeholder' => 'ชื่อ · อีเมล · รหัสสมาชิก'])
 
                 <template x-if="member">
-                    <div class="mld-people">
-                        <div class="mld-person is-picked">
-                            <span class="mld-av mld-av--lg" :class="member.is_business ? 'mld-av--mg' : 'mld-av--pv'" x-text="initial(member.user_name)" aria-hidden="true"></span>
-                            <div class="mld-person__txt mld-wrap">
+                    <div class="flex flex-col gap-2.5">
+                        <div class="flex items-center gap-3 p-2.5 rounded-lg border border-tr-border [&.is-bad]:border-dashed [&.is-bad]:border-tr-danger [&.is-picked]:border-tr-gold-line is-picked">
+                            <span class="flex-none w-[38px] h-[38px] rounded-lg grid place-items-center font-bold text-white bg-[var(--ac,var(--tr-navy))] !w-16 !h-16 !text-2xl" :class="member.is_business ? '[--ac:var(--tr-violet-fill)]' : '[--ac:var(--tr-success-fill)]'" x-text="initial(member.user_name)" aria-hidden="true"></span>
+                            <div class="flex-1 min-w-0 [&>b]:block [&>b]:truncate [&>small]:block [&>small]:truncate [&>small]:text-xs [&>small]:text-tr-muted [&_b]:!whitespace-normal [&_small]:!whitespace-normal">
                                 <b x-text="member.user_name"></b>
                                 <small x-text="member.member_code + (member.user_email ? ' · ' + member.user_email : '')"></small>
-                                <span class="mld-tag" :class="member.is_business ? 'mld-tag--mg' : 'mld-tag--pv'" x-text="member.is_business ? 'นักธุรกิจ' : 'ผู้บริโภค'"></span>
+                                <span class="tr-pill" :class="member.is_business ? 'is-info' : 'is-success'" x-text="member.is_business ? 'นักธุรกิจ' : 'ผู้บริโภค'"></span>
                             </div>
-                            <button type="button" class="tp-btn tp-btn-sm mld-person__go" @click="clear('member')"><i class="fas fa-rotate"></i> เปลี่ยน</button>
+                            <button type="button" class="tr-btn tr-btn-sm flex-none" @click="clear('member')"><i class="fas fa-rotate"></i> เปลี่ยน</button>
                         </div>
-                        <ul class="mld-rows mld-rows--kv">
-                            <li><span><i class="fas fa-leaf mld-ink2"></i> แม่ทีมตอนนี้ (ผังผู้บริโภค)</span><span x-text="member.sponsor_id ? member.sponsor_name + ' · ' + member.sponsor_code : 'ไม่มีแม่ทีม (บนสุดของผัง)'"></span></li>
+                        <ul class="list-none m-0 p-0 divide-y divide-tr-border [&>li]:flex [&>li]:items-center [&>li]:justify-between [&>li]:gap-2.5 [&>li]:py-2 [&>li.is-stack]:flex-col [&>li.is-stack]:items-stretch [&_.amt]:font-bold [&_.amt]:whitespace-nowrap [&_.amt]:text-right [&_.amt_small]:block [&_.amt_small]:text-xs [&_.amt_small]:text-tr-muted [&>li>span:first-child]:flex-none [&>li>span:first-child]:text-tr-muted [&>li>:last-child]:min-w-0 [&>li>:last-child]:text-right [&>li>:last-child]:break-words">
+                            <li><span><i class="fas fa-leaf text-tr-muted"></i> แม่ทีมตอนนี้ (ผังผู้บริโภค)</span><span x-text="member.sponsor_id ? member.sponsor_name + ' · ' + member.sponsor_code : 'ไม่มีแม่ทีม (บนสุดของผัง)'"></span></li>
                             @if($binaryEnabled)
-                                <li><span><i class="fas fa-code-branch mld-ink2"></i> แม่ทีมตอนนี้ (ผัง Binary)</span><span x-text="member.binary_parent_code ? member.binary_parent_name + ' · ' + member.binary_parent_code + ' ' + sideTh(member.binary_position) : 'ไม่มี (บนสุดของผัง)'"></span></li>
+                                <li><span><i class="fas fa-code-branch text-tr-muted"></i> แม่ทีมตอนนี้ (ผัง Binary)</span><span x-text="member.binary_parent_code ? member.binary_parent_name + ' · ' + member.binary_parent_code + ' ' + sideTh(member.binary_position) : 'ไม่มี (บนสุดของผัง)'"></span></li>
                             @endif
                         </ul>
-                        <p class="mld-muted" x-show="member.is_business">
+                        <p class="text-xs text-tr-muted" x-show="member.is_business">
                             สมาชิกนี้เป็นนักธุรกิจ — ตำแหน่งในผังผู้บริหารไม่ย้ายตาม ถ้าต้องการย้ายแม่ในผังผู้บริหาร ไปที่
-                            <a class="mld-link" :href="memberUrl(member.id)">หน้ารายละเอียดสมาชิก</a>
+                            <a class="tr-link inline-flex items-center gap-1.5 min-h-[32px] font-semibold" :href="memberUrl(member.id)">หน้ารายละเอียดสมาชิก</a>
                         </p>
                     </div>
                 </template>
             </section>
 
             {{-- ===== 2. แม่ทีมใหม่ในผังผู้บริโภค ===== --}}
-            <section class="tp-card mld-card mld-card--pv" aria-labelledby="dt-pv-h">
-                <div class="mld-h">
-                    <span id="dt-pv-h"><span class="mld-step">2</span> แม่ทีมใหม่ในผังผู้บริโภค</span>
+            <section class="tr-card tr-card-body border-t-[3px] border-t-tr-success-fill" aria-labelledby="dt-pv-h">
+                <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3 text-base font-bold [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span>i]:text-tr-gold-ink [&>i]:text-tr-gold-ink [&>small]:text-xs [&>small]:font-medium [&>small]:text-tr-muted">
+                    <span id="dt-pv-h"><span class="flex-none w-7 h-7 rounded-full grid place-items-center text-xs font-bold bg-tr-raised border border-tr-gold-line">2</span> แม่ทีมใหม่ในผังผู้บริโภค</span>
                     @if($binaryEnabled)
-                        <label class="mld-check"><input type="checkbox" name="transfer_unilevel" value="1" x-model="moveConsumer"> <span>ย้ายในผังนี้</span></label>
+                        <label class="flex items-center gap-2.5 min-h-[40px] cursor-pointer [&>input]:w-[18px] [&>input]:h-[18px]"><input type="checkbox" name="transfer_unilevel" value="1" x-model="moveConsumer"> <span>ย้ายในผังนี้</span></label>
                     @else
                         <input type="hidden" name="transfer_unilevel" value="1">
                         <small>ลูกทีมทั้งสายย้ายตาม</small>
@@ -104,64 +89,64 @@
                 </div>
                 <input type="hidden" name="new_unilevel_sponsor_id" :value="sponsor ? sponsor.id : ''" :disabled="!moveConsumer">
 
-                <fieldset class="mld-fieldset" :disabled="!member || !moveConsumer">
-                    <legend class="mld-muted" x-show="!member">เลือกสมาชิกที่จะย้ายก่อน</legend>
+                <fieldset class="border-0 m-0 min-w-0 disabled:opacity-50" :disabled="!member || !moveConsumer">
+                    <legend class="text-xs text-tr-muted" x-show="!member">เลือกสมาชิกที่จะย้ายก่อน</legend>
                     @include('admin.team-transfer.partials.member-picker', ['key' => 'sponsor', 'label' => 'ค้นหาแม่ทีมใหม่', 'placeholder' => 'ชื่อ · อีเมล · รหัสสมาชิกของแม่ทีมใหม่'])
 
                     <template x-if="sponsor">
-                        <div class="mld-move">
-                            <div class="mld-person">
-                                <span class="mld-av mld-av--pv" x-text="member && member.sponsor_id ? initial(member.sponsor_name) : '–'" aria-hidden="true"></span>
-                                <div class="mld-person__txt mld-wrap">
+                        <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2.5">
+                            <div class="flex items-center gap-3 p-2.5 rounded-lg border border-tr-border [&.is-bad]:border-dashed [&.is-bad]:border-tr-danger [&.is-picked]:border-tr-gold-line">
+                                <span class="flex-none w-[38px] h-[38px] rounded-lg grid place-items-center font-bold text-white bg-[var(--ac,var(--tr-navy))] [--ac:var(--tr-success-fill)]" x-text="member && member.sponsor_id ? initial(member.sponsor_name) : '–'" aria-hidden="true"></span>
+                                <div class="flex-1 min-w-0 [&>b]:block [&>b]:truncate [&>small]:block [&>small]:truncate [&>small]:text-xs [&>small]:text-tr-muted [&_b]:!whitespace-normal [&_small]:!whitespace-normal">
                                     <small>แม่ทีมเดิม</small>
                                     <b x-text="member && member.sponsor_id ? member.sponsor_name : 'ไม่มีแม่ทีม'"></b>
                                     <small x-text="member && member.sponsor_code ? member.sponsor_code : 'บนสุดของผัง'"></small>
                                 </div>
                             </div>
-                            <i class="fas fa-arrow-right mld-move__arrow" aria-label="ย้ายไป"></i>
-                            <div class="mld-person is-picked">
-                                <span class="mld-av" :class="sponsor.is_business ? 'mld-av--mg' : 'mld-av--pv'" x-text="initial(sponsor.user_name)" aria-hidden="true"></span>
-                                <div class="mld-person__txt mld-wrap">
+                            <i class="fas fa-arrow-right text-lg text-center text-tr-gold-ink" aria-label="ย้ายไป"></i>
+                            <div class="flex items-center gap-3 p-2.5 rounded-lg border border-tr-border [&.is-bad]:border-dashed [&.is-bad]:border-tr-danger [&.is-picked]:border-tr-gold-line is-picked">
+                                <span class="flex-none w-[38px] h-[38px] rounded-lg grid place-items-center font-bold text-white bg-[var(--ac,var(--tr-navy))]" :class="sponsor.is_business ? '[--ac:var(--tr-violet-fill)]' : '[--ac:var(--tr-success-fill)]'" x-text="initial(sponsor.user_name)" aria-hidden="true"></span>
+                                <div class="flex-1 min-w-0 [&>b]:block [&>b]:truncate [&>small]:block [&>small]:truncate [&>small]:text-xs [&>small]:text-tr-muted [&_b]:!whitespace-normal [&_small]:!whitespace-normal">
                                     <small>แม่ทีมใหม่</small>
                                     <b x-text="sponsor.user_name"></b>
                                     <small x-text="sponsor.member_code"></small>
                                 </div>
-                                <button type="button" class="tp-btn tp-btn-sm mld-person__go" @click="clear('sponsor')" aria-label="เปลี่ยนแม่ทีมใหม่"><i class="fas fa-rotate"></i></button>
+                                <button type="button" class="tr-btn tr-btn-sm flex-none" @click="clear('sponsor')" aria-label="เปลี่ยนแม่ทีมใหม่"><i class="fas fa-rotate"></i></button>
                             </div>
                         </div>
                     </template>
-                    <p class="mld-hint mld-gap-t">แม่ทีมใหม่ต้องไม่ใช่ลูกทีมในสายของสมาชิกเอง — ระบบตรวจให้ตอนกดย้าย</p>
+                    <p class="tr-help mt-3">แม่ทีมใหม่ต้องไม่ใช่ลูกทีมในสายของสมาชิกเอง — ระบบตรวจให้ตอนกดย้าย</p>
                 </fieldset>
             </section>
 
             @if($binaryEnabled)
                 {{-- ===== 3. ผัง Binary (เฉพาะเมื่อเปิดใช้) ===== --}}
-                <section class="tp-card mld-card mld-card--mg" aria-labelledby="dt-bin-h">
-                    <div class="mld-h">
-                        <span id="dt-bin-h"><span class="mld-step">3</span> ตำแหน่งใหม่ในผัง Binary</span>
-                        <label class="mld-check"><input type="checkbox" name="transfer_binary" value="1" x-model="moveBinary"> <span>ย้ายในผังนี้</span></label>
+                <section class="tr-card tr-card-body border-t-[3px] border-t-tr-violet-fill" aria-labelledby="dt-bin-h">
+                    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3 text-base font-bold [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span>i]:text-tr-gold-ink [&>i]:text-tr-gold-ink [&>small]:text-xs [&>small]:font-medium [&>small]:text-tr-muted">
+                        <span id="dt-bin-h"><span class="flex-none w-7 h-7 rounded-full grid place-items-center text-xs font-bold bg-tr-raised border border-tr-gold-line">3</span> ตำแหน่งใหม่ในผัง Binary</span>
+                        <label class="flex items-center gap-2.5 min-h-[40px] cursor-pointer [&>input]:w-[18px] [&>input]:h-[18px]"><input type="checkbox" name="transfer_binary" value="1" x-model="moveBinary"> <span>ย้ายในผังนี้</span></label>
                     </div>
                     <input type="hidden" name="new_binary_parent_id" :value="parent ? parent.id : ''" :disabled="!moveBinary">
 
-                    <fieldset class="mld-fieldset" :disabled="!member || !moveBinary">
+                    <fieldset class="border-0 m-0 min-w-0 disabled:opacity-50" :disabled="!member || !moveBinary">
                         @include('admin.team-transfer.partials.member-picker', ['key' => 'parent', 'label' => 'ค้นหาแม่ทีมใหม่ในผัง Binary', 'placeholder' => 'ชื่อ · อีเมล · รหัสสมาชิก'])
 
                         <template x-if="parent">
-                            <div class="mld-people">
-                                <div class="mld-person is-picked">
-                                    <span class="mld-av" :class="parent.is_business ? 'mld-av--mg' : 'mld-av--pv'" x-text="initial(parent.user_name)" aria-hidden="true"></span>
-                                    <div class="mld-person__txt mld-wrap">
+                            <div class="flex flex-col gap-2.5">
+                                <div class="flex items-center gap-3 p-2.5 rounded-lg border border-tr-border [&.is-bad]:border-dashed [&.is-bad]:border-tr-danger [&.is-picked]:border-tr-gold-line is-picked">
+                                    <span class="flex-none w-[38px] h-[38px] rounded-lg grid place-items-center font-bold text-white bg-[var(--ac,var(--tr-navy))]" :class="parent.is_business ? '[--ac:var(--tr-violet-fill)]' : '[--ac:var(--tr-success-fill)]'" x-text="initial(parent.user_name)" aria-hidden="true"></span>
+                                    <div class="flex-1 min-w-0 [&>b]:block [&>b]:truncate [&>small]:block [&>small]:truncate [&>small]:text-xs [&>small]:text-tr-muted [&_b]:!whitespace-normal [&_small]:!whitespace-normal">
                                         <small>อยู่ใต้</small>
                                         <b x-text="parent.user_name"></b>
                                         <small x-text="parent.member_code"></small>
                                     </div>
-                                    <button type="button" class="tp-btn tp-btn-sm mld-person__go" @click="clear('parent')" aria-label="เปลี่ยนแม่ทีมในผัง Binary"><i class="fas fa-rotate"></i></button>
+                                    <button type="button" class="tr-btn tr-btn-sm flex-none" @click="clear('parent')" aria-label="เปลี่ยนแม่ทีมในผัง Binary"><i class="fas fa-rotate"></i></button>
                                 </div>
-                                <p class="mld-muted" x-show="posState === 'loading'"><i class="fas fa-spinner fa-spin"></i> กำลังตรวจขาที่ว่าง…</p>
-                                <p class="mld-err" x-show="posState === 'error'" role="alert">ตรวจขาที่ว่างไม่สำเร็จ — <button type="button" class="tp-btn tp-btn-sm" @click="loadPositions()">ลองอีกครั้ง</button></p>
-                                <div class="mld-radio-cards" role="radiogroup" aria-label="เลือกขา">
+                                <p class="text-xs text-tr-muted" x-show="posState === 'loading'"><i class="fas fa-spinner fa-spin"></i> กำลังตรวจขาที่ว่าง…</p>
+                                <p class="tr-error" x-show="posState === 'error'" role="alert">ตรวจขาที่ว่างไม่สำเร็จ — <button type="button" class="tr-btn tr-btn-sm" @click="loadPositions()">ลองอีกครั้ง</button></p>
+                                <div class="grid gap-2.5 grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))]" role="radiogroup" aria-label="เลือกขา">
                                     @foreach(['left' => ['ขาซ้าย', 'fa-arrow-left'], 'right' => ['ขาขวา', 'fa-arrow-right']] as $side => [$sideLabel, $sideIcon])
-                                        <label class="mld-radio-card">
+                                        <label class="flex gap-2.5 items-start p-3 rounded-lg border border-tr-border cursor-pointer has-[:checked]:border-tr-gold-line has-[:checked]:bg-tr-raised has-[:disabled]:opacity-50 [&_input]:mt-1 [&_b]:block [&_small]:block [&_small]:text-xs [&_small]:text-tr-muted">
                                             <input type="radio" name="new_binary_position" value="{{ $side }}" x-model="position"
                                                    :disabled="!moveBinary || posState !== 'ready' || !positions.{{ $side }}.available">
                                             <span>
@@ -178,12 +163,12 @@
             @endif
         </div>
 
-        <div class="mld-col">
+        <div class="flex flex-col gap-4 min-w-0">
             {{-- ===== หมายเหตุ + ยืนยัน ===== --}}
-            <section class="tp-card mld-card mld-panel" aria-labelledby="dt-go-h">
-                <div class="mld-h"><span id="dt-go-h"><span class="mld-step">{{ $noteStep }}</span> ตรวจแล้วย้าย</span></div>
+            <section class="tr-card tr-card-body space-y-4" aria-labelledby="dt-go-h">
+                <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3 text-base font-bold [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span>i]:text-tr-gold-ink [&>i]:text-tr-gold-ink [&>small]:text-xs [&>small]:font-medium [&>small]:text-tr-muted"><span id="dt-go-h"><span class="flex-none w-7 h-7 rounded-full grid place-items-center text-xs font-bold bg-tr-raised border border-tr-gold-line">{{ $noteStep }}</span> ตรวจแล้วย้าย</span></div>
 
-                <ul class="mld-rows mld-rows--kv">
+                <ul class="list-none m-0 p-0 divide-y divide-tr-border [&>li]:flex [&>li]:items-center [&>li]:justify-between [&>li]:gap-2.5 [&>li]:py-2 [&>li.is-stack]:flex-col [&>li.is-stack]:items-stretch [&_.amt]:font-bold [&_.amt]:whitespace-nowrap [&_.amt]:text-right [&_.amt_small]:block [&_.amt_small]:text-xs [&_.amt_small]:text-tr-muted [&>li>span:first-child]:flex-none [&>li>span:first-child]:text-tr-muted [&>li>:last-child]:min-w-0 [&>li>:last-child]:text-right [&>li>:last-child]:break-words">
                     <li><span>สมาชิก</span><span x-text="member ? member.user_name + ' · ' + member.member_code : 'ยังไม่เลือก'"></span></li>
                     <li><span>ผังผู้บริโภค</span><span x-text="!moveConsumer ? 'ไม่ย้าย' : (sponsor ? 'ไปอยู่ใต้ ' + sponsor.user_name + ' · ' + sponsor.member_code : 'ยังไม่เลือกแม่ทีมใหม่')"></span></li>
                     @if($binaryEnabled)
@@ -192,7 +177,7 @@
                     <li><span>ผังผู้บริหาร</span><span>ไม่เปลี่ยน</span></li>
                 </ul>
 
-                <div class="mld-alert mld-alert--warn" role="note">
+                <div class="tr-alert is-warning" role="note">
                     <i class="fas fa-triangle-exclamation"></i>
                     <ul>
                         <li>มีผลทันที — ย้อนกลับต้องย้ายกลับเองที่หน้านี้</li>
@@ -202,24 +187,24 @@
                     </ul>
                 </div>
 
-                <label class="mld-field">
-                    <span class="mld-label">หมายเหตุ (ไม่บังคับ)</span>
-                    <textarea name="admin_notes" rows="3" maxlength="1000" class="mld-input mld-input--area" placeholder="เหตุผลที่ย้าย — เก็บไว้ในบันทึกระบบ สมาชิกไม่เห็น">{{ old('admin_notes') }}</textarea>
-                    @error('admin_notes')<span class="mld-err">{{ $message }}</span>@enderror
+                <label class="flex flex-col gap-1.5 min-w-0">
+                    <span class="tr-label">หมายเหตุ (ไม่บังคับ)</span>
+                    <textarea name="admin_notes" rows="3" maxlength="1000" class="tr-textarea" placeholder="เหตุผลที่ย้าย — เก็บไว้ในบันทึกระบบ สมาชิกไม่เห็น">{{ old('admin_notes') }}</textarea>
+                    @error('admin_notes')<span class="tr-error">{{ $message }}</span>@enderror
                 </label>
 
-                <ul class="mld-list" x-show="problems.length > 0" aria-live="polite">
+                <ul class="space-y-2 [&>li]:flex [&>li]:gap-2 [&>li]:items-start [&>li>i]:mt-1 [&>li>i]:text-tr-success" x-show="problems.length > 0" aria-live="polite">
                     <template x-for="text in problems" :key="text">
-                        <li><i class="fas fa-circle-info mld-ink2"></i><span x-text="text"></span></li>
+                        <li><i class="fas fa-circle-info text-tr-muted"></i><span x-text="text"></span></li>
                     </template>
                 </ul>
 
-                <div class="mld-actions">
-                    <button type="submit" class="tp-btn tp-btn-primary" :disabled="busy || problems.length > 0">
+                <div class="flex flex-wrap gap-2">
+                    <button type="submit" class="tr-btn tr-btn-primary" :disabled="busy || problems.length > 0">
                         <i class="fas" :class="busy ? 'fa-spinner fa-spin' : 'fa-right-left'"></i>
                         <span x-text="busy ? 'กำลังย้ายทีม…' : 'ย้ายทีม'">ย้ายทีม</span>
                     </button>
-                    <a href="{{ route('admin.team-transfer.index') }}" class="tp-btn">ยกเลิก</a>
+                    <a href="{{ route('admin.team-transfer.index') }}" class="tr-btn">ยกเลิก</a>
                 </div>
             </section>
         </div>
@@ -372,12 +357,17 @@
 
             submit(event) {
                 if (this.busy || this.problems.length > 0) { event.preventDefault(); return; }
+                this.busy = true;
+            },
+
+            // ข้อความในกล่องยืนยัน — ว่างเมื่อข้อมูลยังไม่ครบ (ปุ่มย้ายถูกปิดอยู่แล้ว)
+            confirmText() {
+                if (this.problems.length > 0 || !this.member) return '';
                 const lines = ['ยืนยันย้ายทีมของ ' + this.member.user_name + ' (' + this.member.member_code + ') ?', ''];
                 if (this.moveConsumer) lines.push('• ผังผู้บริโภค: ไปอยู่ใต้ ' + this.sponsor.user_name + ' (' + this.sponsor.member_code + ') — ลูกทีมย้ายตามทั้งสาย');
                 if (cfg.binary && this.moveBinary) lines.push('• ผัง Binary: ไปอยู่ใต้ ' + this.parent.user_name + ' ' + this.sideTh(this.position));
                 lines.push('', 'มีผลทันที · ผังผู้บริหารไม่เปลี่ยน');
-                if (!window.confirm(lines.join('\n'))) { event.preventDefault(); return; }
-                this.busy = true;
+                return lines.join('\n');
             },
         };
     }

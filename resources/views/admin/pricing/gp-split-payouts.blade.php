@@ -8,7 +8,7 @@
       $roleLabels    [role => ชื่อไทย]
       $statusLabels  [status => ชื่อไทย]
 --}}
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', $pageTitle ?? 'ประวัติส่วนแบ่ง GP')
 
@@ -19,124 +19,83 @@
 @endphp
 
 @section('content')
-<div style="display:flex; flex-direction:column; gap:18px;">
+<div class="space-y-4 md:space-y-5">
+    <x-royal.page-header title="ประวัติส่วนแบ่ง GP" icon="fa-list" sub="ทุกก้อนที่ระบบแบ่งจาก GP ของออเดอร์ที่ส่งสำเร็จ — แพลตฟอร์ม / CEO / คีย์แมน / ค่าบริหารสายงาน / กระเป๋ากลาง" :back="route('admin.pricing.gp-split')">
+        <a href="{{ route('admin.pricing.gp-split.payouts', array_merge(array_filter($filters, fn ($v) => $v !== ''), ['export' => 'csv'])) }}" class="tr-btn">
+            <i class="fas fa-file-csv" aria-hidden="true"></i> ส่งออก CSV (ตามตัวกรอง)
+        </a>
+    </x-royal.page-header>
 
-    <div>
-        <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">
-            หลังบ้าน · การเงินแพลตฟอร์ม · <a href="{{ route('admin.pricing.gp-split') }}" style="color:inherit;">แบ่งค่า GP</a> · ประวัติส่วนแบ่ง
-        </div>
-        <h1 style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">ประวัติส่วนแบ่ง GP</h1>
-        <div style="font-size:12.5px; color:var(--ink2); margin-top:4px; max-width:720px;">
-            ทุกก้อนที่ระบบแบ่งจาก GP ของออเดอร์ที่ส่งสำเร็จ — แพลตฟอร์ม / CEO / คีย์แมน (ฝ่ายบริหาร) / ค่าบริหารสายงาน / กระเป๋ากลาง
-        </div>
-    </div>
+    <x-royal.stats :items="[
+        ['label' => $hasFilter ? 'รายการตามตัวกรอง' : 'รายการทั้งหมด', 'value' => number_format($payouts->total()), 'unit' => 'รายการ', 'icon' => 'fa-list'],
+        ['label' => 'ยอดรวม (ไม่รวมที่ดึงคืน)', 'value' => '฿'.number_format($sum, 2), 'icon' => 'fa-sack-dollar', 'tone' => 'success'],
+    ]" />
 
-    {{-- ตัวกรอง (GET) --}}
-    <form method="GET" action="{{ route('admin.pricing.gp-split.payouts') }}" class="tp-card" style="padding:20px;">
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px;">
-            <div>
-                <label for="gp-f-order" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">ออเดอร์ (ไอดี/เลขออเดอร์)</label>
-                <input id="gp-f-order" type="text" name="order" maxlength="64" value="{{ $filters['order'] }}" class="tp-input" style="width:100%; min-height:44px;">
-            </div>
-            <div>
-                <label for="gp-f-user" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">ผู้รับ (ไอดี/ชื่อ/อีเมล/เบอร์)</label>
-                <input id="gp-f-user" type="search" name="user" maxlength="100" value="{{ $filters['user'] }}" class="tp-input" style="width:100%; min-height:44px;">
-            </div>
-            <div>
-                <label for="gp-f-role" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">ส่วน</label>
-                <select id="gp-f-role" name="role" class="tp-input" style="width:100%; min-height:44px;">
-                    <option value="">ทั้งหมด</option>
-                    @foreach($roleLabels as $value => $label)
-                        <option value="{{ $value }}" @selected($filters['role'] === $value)>{{ $label }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label for="gp-f-status" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">สถานะ</label>
-                <select id="gp-f-status" name="status" class="tp-input" style="width:100%; min-height:44px;">
-                    <option value="">ทั้งหมด</option>
-                    @foreach($statusLabels as $value => $label)
-                        <option value="{{ $value }}" @selected($filters['status'] === $value)>{{ $label }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label for="gp-f-from" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">ตั้งแต่วันที่</label>
-                <input id="gp-f-from" type="date" name="from" value="{{ $filters['from'] }}" class="tp-input" style="width:100%; min-height:44px;">
-            </div>
-            <div>
-                <label for="gp-f-to" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">ถึงวันที่</label>
-                <input id="gp-f-to" type="date" name="to" value="{{ $filters['to'] }}" class="tp-input" style="width:100%; min-height:44px;">
-            </div>
-        </div>
-        <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:14px;">
-            <button type="submit" class="tp-btn tp-btn-primary" style="min-height:44px;"><i class="fas fa-filter"></i> กรอง</button>
-            @if($hasFilter)
-                <a href="{{ route('admin.pricing.gp-split.payouts') }}" class="tp-btn tp-btn-sm" style="min-height:44px;"><i class="fas fa-xmark"></i> ล้างตัวกรอง</a>
-            @endif
-            <a href="{{ route('admin.pricing.gp-split.payouts', array_merge(array_filter($filters, fn ($v) => $v !== ''), ['export' => 'csv'])) }}" class="tp-btn tp-btn-sm" style="min-height:44px;">
-                <i class="fas fa-file-csv"></i> ส่งออก CSV (ตามตัวกรอง)
-            </a>
-        </div>
-    </form>
+    <section class="tr-card">
+        <x-royal.toolbar :action="route('admin.pricing.gp-split.payouts')" search="user" placeholder="ผู้รับ (ไอดี/ชื่อ/อีเมล/เบอร์)">
+            <input type="text" name="order" maxlength="64" value="{{ $filters['order'] }}" class="tr-input" placeholder="ออเดอร์ (ไอดี/เลข)" aria-label="ออเดอร์ (ไอดี/เลขออเดอร์)">
+            <select name="role" class="tr-select" aria-label="ส่วน">
+                <option value="">ทุกส่วน</option>
+                @foreach($roleLabels as $value => $label)
+                    <option value="{{ $value }}" @selected($filters['role'] === $value)>{{ $label }}</option>
+                @endforeach
+            </select>
+            <select name="status" class="tr-select" aria-label="สถานะ">
+                <option value="">ทุกสถานะ</option>
+                @foreach($statusLabels as $value => $label)
+                    <option value="{{ $value }}" @selected($filters['status'] === $value)>{{ $label }}</option>
+                @endforeach
+            </select>
+            <input type="date" name="from" value="{{ $filters['from'] }}" class="tr-input" aria-label="ตั้งแต่วันที่" title="ตั้งแต่วันที่">
+            <input type="date" name="to" value="{{ $filters['to'] }}" class="tr-input" aria-label="ถึงวันที่" title="ถึงวันที่">
+        </x-royal.toolbar>
 
-    <div class="tp-card" style="padding:20px;">
-        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; margin-bottom:14px;">
-            <div class="tp-section-h"><i class="fas fa-list" style="color:var(--accent2);"></i> {{ number_format($payouts->total()) }} รายการ</div>
-            <div style="font-size:13px; font-weight:700;">ยอดรวม (ไม่รวมที่ดึงคืน) ฿{{ number_format($sum, 2) }}</div>
-        </div>
-        <div style="overflow-x:auto;">
-            <table style="width:100%; border-collapse:collapse; font-size:13px; min-width:820px;">
-                <thead>
-                    <tr style="text-align:left; color:var(--ink2);">
-                        <th style="padding:8px;">วันที่</th>
-                        <th style="padding:8px;">ออเดอร์</th>
-                        <th style="padding:8px;">ส่วน</th>
-                        <th style="padding:8px;">ผู้รับ</th>
-                        <th style="padding:8px; text-align:right;">GP ออเดอร์</th>
-                        <th style="padding:8px; text-align:right;">จำนวนเงิน</th>
-                        <th style="padding:8px;">สถานะ</th>
-                        <th style="padding:8px;">หมายเหตุ</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($payouts as $row)
-                        <tr style="border-top:1px dashed color-mix(in srgb, var(--ink2) 22%, transparent);">
-                            <td style="padding:8px; white-space:nowrap;">{{ $row->created_at?->format('d/m/Y H:i') }}</td>
-                            <td style="padding:8px;">
-                                @if($row->order_id && $row->order && $orderRoute)
-                                    <a href="{{ route('admin.ecommerce.orders.show', $row->order_id) }}" style="color:var(--accent2); font-weight:700;">#{{ $row->order->order_number ?? $row->order_id }}</a>
-                                @elseif($row->order_id)
-                                    #{{ $row->order->order_number ?? $row->order_id }}
-                                @else
-                                    <span style="color:var(--ink2);">ออเดอร์ถูกลบ</span>
-                                @endif
-                            </td>
-                            <td style="padding:8px;">{{ $row->roleLabel() }}</td>
-                            <td style="padding:8px;">
-                                @if($row->user_id)
-                                    @if($row->mlm_member_id && $memberRoute)
-                                        <a href="{{ route('admin.mlm.members.show', $row->mlm_member_id) }}" style="color:var(--accent2); font-weight:700;">#{{ $row->user_id }} {{ $row->user?->name }}</a>
+        @if($payouts->isEmpty())
+            <x-royal.empty :title="$hasFilter ? 'ไม่พบรายการตามตัวกรอง' : 'ยังไม่มีออเดอร์ที่แบ่ง GP'" />
+        @else
+            <div class="tr-table-wrap">
+                <table class="tr-table">
+                    <thead>
+                        <tr><th>วันที่</th><th>ออเดอร์</th><th>ส่วน</th><th>ผู้รับ</th><th class="num">GP ออเดอร์</th><th class="num">จำนวนเงิน</th><th>สถานะ</th><th>หมายเหตุ</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach($payouts as $row)
+                            <tr>
+                                <td data-label="วันที่" class="whitespace-nowrap"><span>{{ $row->created_at?->format('d/m/Y') }}<span class="sub">{{ $row->created_at?->format('H:i') }} น.</span></span></td>
+                                <td data-label="ออเดอร์">
+                                    @if($row->order_id && $row->order && $orderRoute)
+                                        <a href="{{ route('admin.ecommerce.orders.show', $row->order_id) }}" class="tr-link">#{{ $row->order->order_number ?? $row->order_id }}</a>
+                                    @elseif($row->order_id)
+                                        #{{ $row->order->order_number ?? $row->order_id }}
                                     @else
-                                        #{{ $row->user_id }} {{ $row->user?->name }}
+                                        <span class="tr-hint">ออเดอร์ถูกลบ</span>
                                     @endif
-                                    @if($row->user?->trashed()) <span style="color:var(--tp-bad, #d9534f);">(ถูกลบ)</span> @endif
-                                @else
-                                    —
-                                @endif
-                            </td>
-                            <td style="padding:8px; text-align:right;">฿{{ number_format((float) $row->gp_amount, 2) }}</td>
-                            <td style="padding:8px; text-align:right; font-weight:700;">฿{{ number_format((float) $row->amount, 2) }}</td>
-                            <td style="padding:8px;">{{ $statusLabels[$row->status] ?? $row->status }}</td>
-                            <td style="padding:8px; font-size:12px; color:var(--ink2); overflow-wrap:anywhere; max-width:280px;">{{ $row->note }}</td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="8" style="padding:24px; text-align:center; color:var(--ink2);">{{ $hasFilter ? 'ไม่พบรายการตามตัวกรอง' : 'ยังไม่มีออเดอร์ที่แบ่ง GP' }}</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-        <div style="margin-top:12px;">{{ $payouts->links() }}</div>
-    </div>
+                                </td>
+                                <td data-label="ส่วน">{{ $row->roleLabel() }}</td>
+                                <td data-label="ผู้รับ">
+                                    @if($row->user_id)
+                                        @if($row->mlm_member_id && $memberRoute)
+                                            <a href="{{ route('admin.mlm.members.show', $row->mlm_member_id) }}" class="tr-link">#{{ $row->user_id }} {{ $row->user?->name }}</a>
+                                        @else
+                                            #{{ $row->user_id }} {{ $row->user?->name }}
+                                        @endif
+                                        @if($row->user?->trashed()) <span class="text-tr-danger">(ถูกลบ)</span> @endif
+                                    @else
+                                        —
+                                    @endif
+                                </td>
+                                <td data-label="GP ออเดอร์" class="num">฿{{ number_format((float) $row->gp_amount, 2) }}</td>
+                                <td data-label="จำนวนเงิน" class="num"><b>฿{{ number_format((float) $row->amount, 2) }}</b></td>
+                                <td data-label="สถานะ">{{ $statusLabels[$row->status] ?? $row->status }}</td>
+                                <td data-label="หมายเหตุ" class="tr-hint max-w-[280px]" style="overflow-wrap:anywhere">{{ $row->note }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    </section>
+
+    {{ $payouts->links('components.royal.pagination') }}
 </div>
 @endsection

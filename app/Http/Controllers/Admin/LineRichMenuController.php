@@ -7,6 +7,7 @@ use App\Http\Requests\StoreLineRichMenuRequest;
 use App\Http\Requests\UpdateLineRichMenuRequest;
 use App\Models\LineRichMenu;
 use App\Services\LineRichMenuImageService;
+use App\Support\AdminErrorText;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 
@@ -57,7 +58,7 @@ class LineRichMenuController extends Controller
             } catch (\Exception $e) {
                 return back()
                     ->withInput()
-                    ->withErrors(['image' => 'เกิดข้อผิดพลาดในการประมวลผลภาพ: '.$e->getMessage()]);
+                    ->withErrors(['image' => AdminErrorText::from($e, 'เกิดข้อผิดพลาดในการประมวลผลภาพ')]);
             }
         }
 
@@ -124,7 +125,7 @@ class LineRichMenuController extends Controller
             } catch (\Exception $e) {
                 return back()
                     ->withInput()
-                    ->withErrors(['image' => 'เกิดข้อผิดพลาดในการประมวลผลภาพ: '.$e->getMessage()]);
+                    ->withErrors(['image' => AdminErrorText::from($e, 'เกิดข้อผิดพลาดในการประมวลผลภาพ')]);
             }
         }
 

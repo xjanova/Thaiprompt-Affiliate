@@ -1,133 +1,65 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'Push Notifications')
 
 @section('content')
-<div class="container mx-auto px-4 py-6">
-    {{-- Header --}}
-    <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-8">
-        <div>
-            <h1 class="text-3xl font-bold text-gray-900 dark:text-white flex items-center gap-3">
-                <span class="text-4xl">📢</span>
-                Push Notifications
-            </h1>
-            <p class="text-gray-500 dark:text-gray-400 mt-2">
-                ส่งข้อความถึงผู้ใช้แอพมือถือ
-            </p>
-        </div>
-        <div class="mt-4 md:mt-0 flex gap-3">
-            <a href="{{ route('admin.mobile-app.push.create') }}"
-               class="inline-flex items-center gap-2 px-4 py-2 bg-purple-500 hover:bg-purple-600 text-white rounded-lg transition">
-                <span>➕</span>
-                <span>ส่ง Push ใหม่</span>
-            </a>
-            <a href="{{ route('admin.mobile-app.index') }}"
-               class="inline-flex items-center gap-2 px-4 py-2 bg-gray-500 hover:bg-gray-600 text-white rounded-lg transition">
-                <span>←</span>
-                <span>กลับ</span>
-            </a>
-        </div>
-    </div>
+<x-royal.page-header title="Push Notifications" icon="fa-bullhorn" sub="ส่งข้อความถึงผู้ใช้แอปมือถือ" :back="route('admin.mobile-app.index')">
+    <a href="{{ route('admin.mobile-app.push.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> ส่ง Push ใหม่</a>
+</x-royal.page-header>
 
-    {{-- Stats --}}
-    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
-        <div class="bg-white dark:bg-gray-800 rounded-xl p-4 border border-gray-200 dark:border-gray-700">
-            <div class="text-sm text-gray-500 dark:text-gray-400">ทั้งหมด</div>
-            <div class="text-2xl font-bold text-gray-900 dark:text-white">{{ number_format($stats['total']) }}</div>
-        </div>
-        <div class="bg-white dark:bg-gray-800 rounded-xl p-4 border border-gray-200 dark:border-gray-700">
-            <div class="text-sm text-gray-500 dark:text-gray-400">ส่งแล้ว</div>
-            <div class="text-2xl font-bold text-green-500">{{ number_format($stats['sent']) }}</div>
-        </div>
-        <div class="bg-white dark:bg-gray-800 rounded-xl p-4 border border-gray-200 dark:border-gray-700">
-            <div class="text-sm text-gray-500 dark:text-gray-400">รอส่ง</div>
-            <div class="text-2xl font-bold text-yellow-500">{{ number_format($stats['pending']) }}</div>
-        </div>
-        <div class="bg-white dark:bg-gray-800 rounded-xl p-4 border border-gray-200 dark:border-gray-700">
-            <div class="text-sm text-gray-500 dark:text-gray-400">ล้มเหลว</div>
-            <div class="text-2xl font-bold text-red-500">{{ number_format($stats['failed']) }}</div>
-        </div>
-    </div>
+<div class="space-y-4 md:space-y-5">
+    <x-royal.stats :items="[
+        ['label' => 'ทั้งหมด', 'value' => number_format($stats['total']), 'icon' => 'fa-bell'],
+        ['label' => 'ส่งแล้ว', 'value' => number_format($stats['sent']), 'icon' => 'fa-circle-check', 'tone' => 'success'],
+        ['label' => 'รอส่ง / ตั้งเวลาไว้', 'value' => number_format($stats['pending']), 'icon' => 'fa-clock', 'tone' => 'warning'],
+        ['label' => 'ล้มเหลว', 'value' => number_format($stats['failed']), 'icon' => 'fa-circle-xmark', 'tone' => 'danger'],
+    ]" />
 
-    {{-- Table --}}
-    <div class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-        <div class="overflow-x-auto">
-            <table class="w-full">
-                <thead class="bg-gray-50 dark:bg-gray-700">
-                    <tr>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
-                            ข้อความ
-                        </th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
-                            Platform
-                        </th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
-                            สถานะ
-                        </th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
-                            ผลลัพธ์
-                        </th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
-                            วันที่ส่ง
-                        </th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
-                    @forelse($notifications as $notification)
-                        <tr class="hover:bg-gray-50 dark:hover:bg-gray-700">
-                            <td class="px-6 py-4">
-                                <div class="font-medium text-gray-900 dark:text-white">
-                                    {{ $notification->title }}
-                                </div>
-                                <div class="text-sm text-gray-500 dark:text-gray-400">
-                                    {{ Str::limit($notification->body, 50) }}
-                                </div>
-                            </td>
-                            <td class="px-6 py-4">
-                                <span class="inline-flex px-2 py-1 rounded-full text-xs font-medium
-                                    {{ $notification->target_platform === 'all' ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400' : '' }}
-                                    {{ $notification->target_platform === 'ios' ? 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300' : '' }}
-                                    {{ $notification->target_platform === 'android' ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' : '' }}">
-                                    {{ strtoupper($notification->target_platform) }}
-                                </span>
-                            </td>
-                            <td class="px-6 py-4">
-                                <span class="inline-flex px-2 py-1 rounded-full text-xs font-medium
-                                    bg-{{ $notification->status_color }}-100 text-{{ $notification->status_color }}-800
-                                    dark:bg-{{ $notification->status_color }}-900/30 dark:text-{{ $notification->status_color }}-400">
-                                    {{ $notification->status_text }}
-                                </span>
-                            </td>
-                            <td class="px-6 py-4 text-gray-600 dark:text-gray-400">
-                                @if($notification->status === 'sent')
-                                    <span class="text-green-500">✓ {{ number_format($notification->success_count) }}</span>
-                                    @if($notification->failure_count > 0)
-                                        <span class="text-red-500">✗ {{ number_format($notification->failure_count) }}</span>
+    <x-royal.card title="รายการที่ส่ง" icon="fa-list" flush>
+        @if($notifications->count())
+            <div class="tr-table-wrap">
+                <table class="tr-table">
+                    <thead><tr><th>ข้อความ</th><th>ส่งถึง</th><th>สถานะ</th><th>ผลลัพธ์</th><th>วันที่</th><th class="act">จัดการ</th></tr></thead>
+                    <tbody>
+                        @foreach($notifications as $notification)
+                            <tr>
+                                <td data-label="ข้อความ"><span><b>{{ $notification->title }}</b><span class="sub">{{ Str::limit($notification->body, 80) }}</span></span></td>
+                                <td data-label="ส่งถึง">
+                                    <span class="tr-pill"><i class="{{ ['ios' => 'fab fa-apple', 'android' => 'fab fa-android'][$notification->target_platform] ?? 'fas fa-mobile-screen' }}" aria-hidden="true"></i>{{ $notification->target_platform === 'all' ? 'ทุกเครื่อง' : strtoupper($notification->target_platform) }}</span>
+                                </td>
+                                <td data-label="สถานะ">
+                                    <x-royal.status :value="$notification->status"
+                                        :tone="['sent' => 'success', 'failed' => 'danger', 'scheduled' => 'info', 'pending' => 'warning'][$notification->status] ?? 'neutral'"
+                                        :icon="['sent' => 'fa-circle-check', 'failed' => 'fa-circle-xmark', 'scheduled' => 'fa-calendar', 'pending' => 'fa-clock'][$notification->status] ?? null"
+                                        :label="$notification->status_text" />
+                                </td>
+                                <td data-label="ผลลัพธ์">
+                                    @if($notification->status === 'sent')
+                                        <span>
+                                            <span class="text-tr-success"><i class="fas fa-check" aria-hidden="true"></i> สำเร็จ {{ number_format($notification->success_count) }}</span>
+                                            @if($notification->failure_count > 0)
+                                                <span class="text-tr-danger ml-2"><i class="fas fa-xmark" aria-hidden="true"></i> พลาด {{ number_format($notification->failure_count) }}</span>
+                                            @endif
+                                        </span>
+                                    @else
+                                        -
                                     @endif
-                                @else
-                                    -
-                                @endif
-                            </td>
-                            <td class="px-6 py-4 text-gray-600 dark:text-gray-400">
-                                {{ $notification->sent_at?->format('d/m/Y H:i') ?? $notification->created_at->format('d/m/Y H:i') }}
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="5" class="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
-                                ยังไม่มี Push Notification
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-
-        @if($notifications->hasPages())
-            <div class="px-6 py-4 border-t border-gray-200 dark:border-gray-700">
-                {{ $notifications->links() }}
+                                </td>
+                                <td data-label="วันที่">{{ ($notification->sent_at ?? $notification->scheduled_at ?? $notification->created_at)->format('d/m/Y H:i') }}</td>
+                                <td class="act">
+                                    <a href="{{ route('admin.mobile-app.push.show', $notification->id) }}" class="tr-btn tr-btn-sm"><i class="fas fa-eye" aria-hidden="true"></i> ดู</a>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
             </div>
+            @if($notifications->hasPages())
+                <div class="p-4 border-t border-tr-border">{{ $notifications->links('components.royal.pagination') }}</div>
+            @endif
+        @else
+            <x-royal.empty icon="fa-bell" title="ยังไม่มี Push Notification" />
         @endif
-    </div>
+    </x-royal.card>
 </div>
 @endsection

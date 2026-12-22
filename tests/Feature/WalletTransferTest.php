@@ -17,7 +17,7 @@ use Tests\TestCase;
  * - หักค่าธรรมเนียม + เช็คยอดขั้นต่ำตาม WalletSetting เหมือนหน้าโอน QR
  *   (บั๊กเดิม: เรียก transfer() ตรง ๆ → โอนฟรีและโอนต่ำกว่าขั้นต่ำได้)
  * - โทเคนฟอร์มเดิมส่งซ้ำ ต้องไม่โอนซ้ำ
- * - กระเป๋าที่ไม่ได้ตั้ง PIN ไม่ต้องกรอก PIN · ตั้งไว้แล้วต้องกรอกถูก
+ * - (2026-12-22) ทุกกระเป๋าต้องมี PIN ก่อนโอน และต้องกรอกถูก
  *
  * @group wallet
  */
@@ -33,7 +33,7 @@ class WalletTransferTest extends TestCase
     }
 
     /** @return array{0: User, 1: Wallet, 2: Wallet} */
-    private function makePair(float $balance = 1000, ?string $pin = null): array
+    private function makePair(float $balance = 1000, ?string $pin = '123456'): array
     {
         $sender = User::factory()->create(['role' => 'user']);
         $receiver = User::factory()->create(['role' => 'user']);
@@ -54,6 +54,7 @@ class WalletTransferTest extends TestCase
         $this->actingAs($sender)->post(route('user.wallet.transfer.submit'), [
             'wallet_address' => $to->wallet_address,
             'amount' => 200,
+            'pin' => '123456',
             'transfer_token' => (string) Str::uuid(),
         ])->assertRedirect(route('user.wallet.index'));
 
@@ -69,6 +70,7 @@ class WalletTransferTest extends TestCase
         $this->actingAs($sender)->from(route('user.wallet.transfer'))->post(route('user.wallet.transfer.submit'), [
             'wallet_address' => $to->wallet_address,
             'amount' => 5,
+            'pin' => '123456',
         ])->assertRedirect(route('user.wallet.transfer'))->assertSessionHas('error');
 
         $this->assertEquals(1000.0, (float) $from->fresh()->balance);
@@ -78,7 +80,7 @@ class WalletTransferTest extends TestCase
     {
         $this->setFee(0, 0);
         [$sender, $from, $to] = $this->makePair(1000);
-        $payload = ['wallet_address' => $to->wallet_address, 'amount' => 100, 'transfer_token' => (string) Str::uuid()];
+        $payload = ['wallet_address' => $to->wallet_address, 'amount' => 100, 'pin' => '123456', 'transfer_token' => (string) Str::uuid()];
 
         $this->actingAs($sender)->post(route('user.wallet.transfer.submit'), $payload);
         $this->actingAs($sender)->post(route('user.wallet.transfer.submit'), $payload)

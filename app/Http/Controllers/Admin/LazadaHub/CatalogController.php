@@ -199,7 +199,8 @@ class CatalogController extends Controller
                 }
             } catch (\Throwable $e) {
                 Log::warning('Lazada Hub: นำเข้าแคตตาล็อกล้มเหลว', ['url' => $row['url'], 'error' => $e->getMessage()]);
-                $errors[] = ['url' => $row['url'], 'error' => $e->getMessage()];
+                // ข้อความไทยจากตัวนำเข้าบอกสาเหตุได้ · ข้อความดิบจากระบบ (SQL/HTTP) ไม่ส่งถึงหน้าจอ
+                $errors[] = ['url' => $row['url'], 'error' => preg_match('/^\p{Thai}/u', $e->getMessage()) ? $e->getMessage() : 'นำเข้าไม่สำเร็จ (รายละเอียดอยู่ใน log)'];
             }
         }
 
@@ -292,7 +293,7 @@ class CatalogController extends Controller
         } catch (\Throwable $e) {
             Log::warning('Lazada Hub: sync ราคาล้มเหลว', ['product_id' => $product->id, 'error' => $e->getMessage()]);
 
-            return response()->json(['success' => false, 'message' => 'sync ไม่สำเร็จ: '.$e->getMessage()], 200);
+            return response()->json(['success' => false, 'message' => 'อัปเดตราคาจาก Lazada ไม่สำเร็จ กรุณาลองใหม่ (รายละเอียดอยู่ใน log)'], 200);
         }
     }
 

@@ -54,8 +54,26 @@ class UnifiedReportExport implements WithMultipleSheets
     public function __construct(string $type, array $data, string $period = 'month')
     {
         $this->type = $type;
+        // รายงานมีทั้ง Eloquent และ stdClass (จาก DB::table) ปนกัน — แปลงเป็น array ล้วนก่อน
+        // และกันข้อความจากผู้ใช้ที่ขึ้นต้นด้วย = + - @ ถูก Excel ตีความเป็นสูตร
+        $data = json_decode(json_encode($data), true) ?: [];
+        array_walk_recursive($data, function (&$value) {
+            $value = self::safeCell($value);
+        });
         $this->data = $data;
         $this->period = $period;
+    }
+
+    /**
+     * กัน formula injection: เติม ' หน้าข้อความที่ขึ้นต้นด้วยอักขระสูตร (ตัวเลขติดลบไม่แตะ)
+     */
+    public static function safeCell(mixed $value): mixed
+    {
+        if (is_string($value) && $value !== '-' && ! is_numeric($value) && preg_match('/^[=+\-@\t\r]/', $value)) {
+            return "'".$value;
+        }
+
+        return $value;
     }
 
     /**

@@ -255,6 +255,14 @@ class WalletSetting extends Model
     }
 
     /**
+     * เพดานโอนระหว่างกระเป๋ารวมต่อคนต่อวัน (0 = ไม่จำกัด)
+     */
+    public static function transferDailyLimit(): float
+    {
+        return max(0.0, round((float) static::get('transfer_daily_limit', 50000), 2));
+    }
+
+    /**
      * Validate deposit amount
      */
     public static function validateDepositAmount(float $amount): array

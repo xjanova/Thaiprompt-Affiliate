@@ -301,7 +301,8 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             // ค้นหากระเป๋าเงินจาก wallet address (สำหรับ QR scan)
             Route::get('/lookup', [\App\Http\Controllers\Api\V1\MobileApiController::class, 'lookupWalletAddress']);
             // โอนเงินระหว่างกระเป๋า (ต้องใช้ PIN)
-            Route::post('/transfer', [\App\Http\Controllers\Api\V1\MobileApiController::class, 'transferMoney']);
+            Route::post('/transfer', [\App\Http\Controllers\Api\V1\MobileApiController::class, 'transferMoney'])
+                ->middleware(['throttle:10,1,api-wallet-transfer', 'idempotency']); // กันโอนซ้ำ (แตะ 2 ที/แอปส่งใหม่ตอนเน็ตหลุด)
 
             // 💸 (2026-09-25) CC-06: ถอนเงิน + บัญชีรับเงิน + PIN กระเป๋า (WithdrawalService ตัวเดียวกับเว็บ)
             Route::get('/withdraw/info', [\App\Http\Controllers\Api\V1\WalletWithdrawalApiController::class, 'info'])

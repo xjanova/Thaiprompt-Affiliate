@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\ServiceProvider;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * ServiceProviderController - จัดการผู้ให้บริการ (Admin)
@@ -20,7 +21,7 @@ class ServiceProviderController extends Controller
      */
     public function index(Request $request)
     {
-        $query = ServiceProvider::with(['user', 'services']);
+        $query = ServiceProvider::with(['user', 'categories']);
 
         // กรองตามสถานะการยืนยัน
         if ($request->filled('status')) {
@@ -45,7 +46,7 @@ class ServiceProviderController extends Controller
             });
         }
 
-        $providers = $query->latest()->paginate(20);
+        $providers = $query->latest()->paginate(20)->withQueryString();
 
         // สถิติ
         $stats = [
@@ -84,15 +85,16 @@ class ServiceProviderController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'user_id' => 'required|exists:users,id',
+            'user_id' => ['required', 'exists:users,id', Rule::unique('service_providers', 'user_id')->withoutTrashed()],
             'name' => 'required|string|max:255',
             'email' => 'nullable|email|max:255',
             'phone' => 'required|string|max:20',
-            'address' => 'nullable|string',
             'description' => 'nullable|string',
             'id_card_number' => 'nullable|string|max:20',
         ]);
 
+        // แอดมินเพิ่มให้ = เจ้าตัวเป็นเจ้าของบัญชีเอง เหมือนตอนสมัครเอง (owner_id บังคับกรอกในตาราง)
+        $validated['owner_id'] = $validated['user_id'];
         $validated['verification_status'] = 'approved';
         $validated['is_active'] = true;
 
@@ -112,7 +114,6 @@ class ServiceProviderController extends Controller
     {
         $serviceProvider->load([
             'user',
-            'services',
             'bookings' => fn ($q) => $q->latest()->limit(10),
         ]);
 
@@ -146,7 +147,6 @@ class ServiceProviderController extends Controller
             'name' => 'required|string|max:255',
             'email' => 'nullable|email|max:255',
             'phone' => 'required|string|max:20',
-            'address' => 'nullable|string',
             'description' => 'nullable|string',
         ]);
 

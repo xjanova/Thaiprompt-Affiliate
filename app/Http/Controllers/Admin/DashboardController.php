@@ -11,6 +11,7 @@ use App\Models\MlmCommission;
 use App\Models\MlmMember;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\AdminWorkQueueService;
 use Illuminate\Support\Facades\Cache;
 
 class DashboardController extends Controller
@@ -18,7 +19,7 @@ class DashboardController extends Controller
     /**
      * Show the admin dashboard
      */
-    public function index()
+    public function index(AdminWorkQueueService $workQueueService)
     {
         $stats = [
             'total_users' => User::count(),
@@ -61,7 +62,7 @@ class DashboardController extends Controller
             ->get();
 
         // Get recent commissions
-        $recentCommissions = MlmCommission::with(['mlmMember.user'])
+        $recentCommissions = MlmCommission::with(['member.user'])
             ->latest()
             ->limit(10)
             ->get();
@@ -132,11 +133,9 @@ class DashboardController extends Controller
             'unassigned' => Ticket::open()->whereNull('assigned_to')->count(),
         ];
 
-        // Recent tickets
-        $recentTickets = Ticket::with(['user', 'category'])
-            ->latest()
-            ->limit(5)
-            ->get();
+        // งานที่รอแอดมิน: จำนวน + รายการต้นคิว (เงื่อนไขอยู่ที่ AdminWorkQueueService ที่เดียว)
+        $workQueue = $workQueueService->counts();
+        $queueRows = $workQueueService->previews(auth()->user());
 
         // Page View Analytics
         $pageViewStats = [];
@@ -146,7 +145,7 @@ class DashboardController extends Controller
             $pageViewStats = $this->cachedPageViewStats();
         }
 
-        // ใช้ dashboard view (ธีม V4 นวลทองคำ) — เดิมชี้ dashboard-v3 (Arrow X)
+        // ใช้ dashboard view (แนว C กรมท่า-ทอง: layouts/admin-royal)
         return view('admin.dashboard', compact(
             'stats',
             'monthlyRevenue',
@@ -162,7 +161,8 @@ class DashboardController extends Controller
             'cryptoTransactionsCount',
             'kycStats',
             'ticketStats',
-            'recentTickets',
+            'workQueue',
+            'queueRows',
             'pageViewStats'
         ));
     }

@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Notification;
+use App\Models\NotificationTemplate;
 use App\Models\User;
 use App\Services\NotificationService;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 
 class NotificationManagementController extends Controller
@@ -40,7 +42,7 @@ class NotificationManagementController extends Controller
             $query->where('priority', $request->priority);
         }
 
-        $notifications = $query->paginate(20);
+        $notifications = $query->paginate(20)->withQueryString();
 
         return view('admin.notifications.index', compact('notifications'));
     }
@@ -52,7 +54,12 @@ class NotificationManagementController extends Controller
     {
         $users = User::select('id', 'name', 'email')->get();
 
-        return view('admin.notifications.create', compact('users'));
+        // ปุ่ม "ใช้เทมเพลตนี้" ในหน้าเทมเพลตส่ง ?template=ID มา → เติมฟอร์มให้
+        $prefill = request()->filled('template')
+            ? NotificationTemplate::find(request()->integer('template'))
+            : null;
+
+        return view('admin.notifications.create', compact('users', 'prefill'));
     }
 
     /**
@@ -143,7 +150,7 @@ class NotificationManagementController extends Controller
             return redirect()
                 ->back()
                 ->withInput()
-                ->with('error', 'เกิดข้อผิดพลาดในการส่งการแจ้งเตือน: '.$e->getMessage());
+                ->with('error', AdminErrorText::from($e, 'เกิดข้อผิดพลาดในการส่งการแจ้งเตือน'));
         }
     }
 

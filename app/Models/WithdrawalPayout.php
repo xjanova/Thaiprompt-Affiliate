@@ -90,6 +90,22 @@ class WithdrawalPayout extends Model
     }
 
     /**
+     * รายการทดสอบ (Sandbox) — ไม่มีเงินออกจริง ห้ามใช้ปิด/ล็อกคำขอถอน
+     */
+    public function isSandbox(): bool
+    {
+        return $this->environment === BankPayoutSetting::ENV_SANDBOX;
+    }
+
+    /**
+     * เฉพาะรายการเงินจริง (ไม่นับ Sandbox)
+     */
+    public function scopeRealMoney($query)
+    {
+        return $query->where('environment', '!=', BankPayoutSetting::ENV_SANDBOX);
+    }
+
+    /**
      * คำขอถอนนี้มีการโอนที่ยังไม่ล้มอยู่หรือไม่ (กำลังโอน หรือโอนสำเร็จแล้ว)
      */
     public static function blocksWithdrawal(int $withdrawalId): bool
@@ -99,6 +115,10 @@ class WithdrawalPayout extends Model
 
     public function getStatusLabelAttribute(): string
     {
+        if ($this->isSandbox() && $this->isCompleted()) {
+            return 'ทดสอบสำเร็จ (ไม่มีเงินออก)';
+        }
+
         return match ($this->status) {
             self::STATUS_INITIATING => 'กำลังเริ่มรายการ',
             self::STATUS_INITIATED => 'ธนาคารรับรายการแล้ว รอยืนยัน',

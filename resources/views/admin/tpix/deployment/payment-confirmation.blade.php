@@ -1,16 +1,16 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'ยืนยันการชำระเงิน - TPIX Deployment')
 
 @section('content')
-<div class="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 py-8">
-    <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+<div class="">
+    <div class="">
         {{-- Header --}}
         <div class="mb-8 text-center">
-            <h1 class="text-4xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent mb-2">
-                💳 ยืนยันการชำระเงิน
+            <h1 class="text-2xl font-bold mb-2 text-tr-ink">
+                <i class="fas fa-credit-card text-tr-gold-ink mr-2" aria-hidden="true"></i>ยืนยันการชำระเงิน
             </h1>
-            <p class="text-gray-600 dark:text-gray-400">
+            <p class="text-tr-muted">
                 กรุณาตรวจสอบรายละเอียดและยืนยันการชำระเงินก่อน Deploy Token
             </p>
         </div>
@@ -31,42 +31,42 @@
 
         <div x-data="paymentConfirmation({{ json_encode($pricing) }}, {{ $requiredTPIX }})">
             {{-- Token Information Card --}}
-            <div class="bg-white dark:bg-gray-800 rounded-3xl shadow-xl p-8 mb-6 border border-gray-200 dark:border-gray-700">
-                <h2 class="text-2xl font-bold text-gray-900 dark:text-white mb-6 flex items-center gap-3">
-                    <span class="text-3xl">🪙</span>
+            <div class="rounded-lg p-8 mb-6 border border-tr-border bg-tr-surface">
+                <h2 class="text-2xl font-bold text-tr-ink mb-6 flex items-center gap-3">
+                    <span class="text-3xl"><i class="fas fa-coins text-tr-gold-ink" aria-hidden="true"></i></span>
                     ข้อมูล Token ที่จะ Deploy
                 </h2>
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <p class="text-sm text-gray-500 dark:text-gray-400">ชื่อ Token</p>
-                        <p class="text-lg font-semibold text-gray-900 dark:text-white">{{ $config->token_name }}</p>
+                        <p class="text-sm text-tr-muted">ชื่อ Token</p>
+                        <p class="text-lg font-semibold text-tr-ink">{{ $config->token_name }}</p>
                     </div>
                     <div>
-                        <p class="text-sm text-gray-500 dark:text-gray-400">Symbol</p>
-                        <p class="text-lg font-semibold text-gray-900 dark:text-white">{{ $config->token_symbol }}</p>
+                        <p class="text-sm text-tr-muted">Symbol</p>
+                        <p class="text-lg font-semibold text-tr-ink">{{ $config->token_symbol }}</p>
                     </div>
                     <div>
-                        <p class="text-sm text-gray-500 dark:text-gray-400">Total Supply</p>
-                        <p class="text-lg font-semibold text-gray-900 dark:text-white">
+                        <p class="text-sm text-tr-muted">Total Supply</p>
+                        <p class="text-lg font-semibold text-tr-ink">
                             {{ number_format($config->total_supply) }}
                         </p>
                     </div>
                     <div>
-                        <p class="text-sm text-gray-500 dark:text-gray-400">Network</p>
-                        <p class="text-lg font-semibold text-gray-900 dark:text-white">
-                            TPIX Chain ({{ $config->network }})
+                        <p class="text-sm text-tr-muted">Network</p>
+                        <p class="text-lg font-semibold text-tr-ink">
+                            TPIX Chain
                         </p>
                     </div>
                 </div>
 
                 @if($config->contract_features && count($config->contract_features) > 0)
-                <div class="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
-                    <p class="text-sm text-gray-500 dark:text-gray-400 mb-3">Features ที่เลือก</p>
+                <div class="mt-6 pt-6 border-t border-tr-border">
+                    <p class="text-sm text-tr-muted mb-3">Features ที่เลือก</p>
                     <div class="flex flex-wrap gap-2">
                         @foreach($config->contract_features as $feature)
-                        <span class="px-4 py-2 bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded-full text-sm font-medium">
-                            ✓ {{ ucfirst($feature) }}
+                        <span class="px-4 py-2 text-tr-info rounded-full text-sm font-medium bg-tr-info-soft">
+                            <i class="fas fa-check text-tr-gold-ink mr-2" aria-hidden="true"></i>{{ ucfirst($feature) }}
                         </span>
                         @endforeach
                     </div>
@@ -75,9 +75,9 @@
             </div>
 
             {{-- Pricing Breakdown Card --}}
-            <div class="bg-white dark:bg-gray-800 rounded-3xl shadow-xl p-8 mb-6 border border-gray-200 dark:border-gray-700">
-                <h2 class="text-2xl font-bold text-gray-900 dark:text-white mb-6 flex items-center gap-3">
-                    <span class="text-3xl">💰</span>
+            <div class="rounded-lg p-8 mb-6 border border-tr-border bg-tr-surface">
+                <h2 class="text-2xl font-bold text-tr-ink mb-6 flex items-center gap-3">
+                    <span class="text-3xl"><i class="fas fa-coins text-tr-gold-ink" aria-hidden="true"></i></span>
                     สรุปค่าบริการ
                 </h2>
 
@@ -88,15 +88,15 @@
             </div>
 
             {{-- Payment Agreement --}}
-            <div class="bg-gradient-to-r from-yellow-50 to-orange-50 dark:from-yellow-900/20 dark:to-orange-900/20 rounded-3xl p-6 mb-6 border-2 border-yellow-500">
-                <h3 class="text-lg font-bold text-yellow-900 dark:text-yellow-200 mb-4 flex items-center gap-2">
-                    ⚠️ ข้อตกลงการชำระเงิน
+            <div class="rounded-lg p-6 mb-6 border border-tr-warning bg-tr-warning-soft">
+                <h3 class="text-lg font-bold text-tr-warning mb-4 flex items-center gap-2">
+                    <i class="fas fa-triangle-exclamation text-tr-gold-ink mr-2" aria-hidden="true"></i>ข้อตกลงการชำระเงิน
                 </h3>
-                <div class="space-y-3 text-sm text-yellow-800 dark:text-yellow-300">
+                <div class="space-y-3 text-sm text-tr-warning">
                     <label class="flex items-start gap-3 cursor-pointer">
                         <input type="checkbox"
                                x-model="agreedToTerms"
-                               class="mt-1 w-5 h-5 text-blue-600 rounded focus:ring-2 focus:ring-blue-500">
+                               class="mt-1 w-5 h-5 text-tr-info rounded focus:ring-2 focus:ring-tr-gold-line">
                         <span>
                             ฉันเข้าใจและยอมรับว่า:
                             <ul class="mt-2 ml-5 space-y-1 list-disc">
@@ -112,30 +112,30 @@
             </div>
 
             {{-- Payment Action Buttons --}}
-            <div class="bg-white dark:bg-gray-800 rounded-3xl shadow-xl p-8 border border-gray-200 dark:border-gray-700">
+            <div class="rounded-lg p-8 border border-tr-border bg-tr-surface">
                 {{-- Status Messages --}}
                 <div x-show="statusMessage" x-cloak class="mb-6">
                     <div :class="{
-                        'bg-green-50 dark:bg-green-900/20 border-green-500 text-green-800 dark:text-green-200': statusType === 'success',
-                        'bg-red-50 dark:bg-red-900/20 border-red-500 text-red-800 dark:text-red-200': statusType === 'error',
-                        'bg-blue-50 dark:bg-blue-900/20 border-blue-500 text-blue-800 dark:text-blue-200': statusType === 'info'
-                    }" class="p-4 rounded-xl border-l-4">
+                        'border-tr-success text-tr-success bg-tr-success-soft': statusType === 'success',
+                        'border-tr-danger text-tr-danger bg-tr-danger-soft': statusType === 'error',
+                        'border-tr-info text-tr-info bg-tr-info-soft': statusType === 'info'
+                    }" class="p-4 rounded-lg border-l-4">
                         <p x-text="statusMessage"></p>
                     </div>
                 </div>
 
                 {{-- Transaction Hash Display --}}
                 <div x-show="txHash" x-cloak class="mb-6">
-                    <div class="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-xl border border-blue-500">
-                        <p class="text-sm text-blue-800 dark:text-blue-200 mb-2">Transaction Hash:</p>
+                    <div class="p-4 rounded-lg border border-tr-info bg-tr-info-soft">
+                        <p class="text-sm text-tr-info mb-2">Transaction Hash:</p>
                         <div class="flex items-center gap-2">
-                            <code class="text-xs bg-white dark:bg-gray-900 px-3 py-2 rounded flex-1 overflow-x-auto" x-text="txHash"></code>
-                            <button @click="copyTxHash()" class="px-3 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition text-sm">
+                            <code class="text-xs px-3 py-2 rounded flex-1 overflow-x-auto bg-tr-surface" x-text="txHash"></code>
+                            <button @click="copyTxHash()" class="px-3 py-2 rounded hover:bg-tr-primary-hover transition text-sm bg-tr-primary text-tr-on-primary">
                                 Copy
                             </button>
                         </div>
                         <a :href="`https://explorer.tpix.io/tx/${txHash}`" target="_blank"
-                           class="text-sm text-blue-600 dark:text-blue-400 hover:underline mt-2 inline-block">
+                           class="text-sm text-tr-info hover:underline mt-2 inline-block">
                             ดูบน Block Explorer →
                         </a>
                     </div>
@@ -145,22 +145,22 @@
                 <div class="flex flex-col sm:flex-row gap-4">
                     <button @click="cancelPayment()"
                             :disabled="processing"
-                            class="flex-1 px-8 py-4 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-xl font-semibold hover:bg-gray-300 dark:hover:bg-gray-600 transition disabled:opacity-50 disabled:cursor-not-allowed">
+                            class="flex-1 px-8 py-4 text-tr-ink rounded-lg font-semibold hover:bg-tr-sunken transition disabled:opacity-50 disabled:cursor-not-allowed bg-tr-sunken">
                         ← ย้อนกลับ
                     </button>
 
                     {{-- ต้องซ่อนปุ่มตั้งแต่หน้านี้ เพราะ processPayment โอนเงินบนเชนก่อนแล้วค่อยบันทึกลงระบบ --}}
                     @if($blockedReason)
-                        <div class="flex-1 p-4 bg-yellow-50 dark:bg-yellow-900/20 border-l-4 border-yellow-500 rounded-r-xl text-sm text-yellow-800 dark:text-yellow-200">
+                        <div class="flex-1 p-4 border-l-4 border-tr-warning rounded-lg text-sm text-tr-warning bg-tr-warning-soft">
                             {{ $blockedReason }}
                         </div>
                     @else
                     <button @click="processPayment()"
                             :disabled="!canProceedPayment()"
-                            class="flex-1 px-8 py-4 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-xl font-semibold hover:from-blue-700 hover:to-purple-700 transition disabled:opacity-50 disabled:cursor-not-allowed shadow-lg">
-                        <span x-show="!processing">💳 ชำระเงิน {{ number_format($requiredTPIX, 2) }} TPIX</span>
+                            class="flex-1 px-8 py-4 rounded-lg font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed bg-tr-primary text-tr-on-primary">
+                        <span x-show="!processing"><i class="fas fa-credit-card text-tr-gold-ink mr-2" aria-hidden="true"></i>ชำระเงิน {{ number_format($requiredTPIX, 2) }} TPIX</span>
                         <span x-show="processing" class="flex items-center justify-center gap-2">
-                            <svg class="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <svg class="animate-spin h-5 w-5 text-tr-ink" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                             </svg>
@@ -172,8 +172,8 @@
 
                 {{-- Helper Text --}}
                 <div class="mt-6 text-center">
-                    <p class="text-sm text-gray-500 dark:text-gray-400">
-                        💡 <strong>คำแนะนำ:</strong>
+                    <p class="text-sm text-tr-muted">
+                        <i class="fas fa-lightbulb text-tr-gold-ink mr-2" aria-hidden="true"></i><strong>คำแนะนำ:</strong>
                         <span x-show="!window.ethereum">กรุณาเชื่อมต่อ Web3 Wallet ก่อนชำระเงิน</span>
                         <template x-if="window.ethereum && !agreedToTerms">
                             กรุณายอมรับข้อตกลงด้านบนก่อนดำเนินการ
@@ -303,7 +303,7 @@ function paymentConfirmation(pricing, requiredAmount) {
                 const result = await response.json();
 
                 if (result.success) {
-                    this.statusMessage = '✅ ชำระเงินสำเร็จ! กำลัง Redirect ไปหน้า Deploy...';
+                    this.statusMessage = 'ชำระเงินสำเร็จ! กำลัง Redirect ไปหน้า Deploy...';
                     this.statusType = 'success';
 
                     // Redirect ไปหน้า Deploy หลัง 2 วินาที
@@ -316,7 +316,7 @@ function paymentConfirmation(pricing, requiredAmount) {
 
             } catch (error) {
                 console.error('Payment Error:', error);
-                this.statusMessage = '❌ เกิดข้อผิดพลาด: ' + (error.message || 'Unknown error');
+                this.statusMessage = 'เกิดข้อผิดพลาด: ' + (error.message || 'Unknown error');
                 this.statusType = 'error';
                 this.processing = false;
             }
@@ -325,8 +325,8 @@ function paymentConfirmation(pricing, requiredAmount) {
         /**
          * ยกเลิกการชำระเงิน
          */
-        cancelPayment() {
-            if (confirm('ยืนยันการยกเลิกการชำระเงิน?')) {
+        async cancelPayment() {
+            if (await trAsk('ยืนยันการยกเลิกการชำระเงิน?')) {
                 window.location.href = '{{ route("admin.tpix.deployment.step4", $config->slug) }}';
             }
         },
@@ -337,7 +337,7 @@ function paymentConfirmation(pricing, requiredAmount) {
         async copyTxHash() {
             try {
                 await navigator.clipboard.writeText(this.txHash);
-                alert('Copy Transaction Hash สำเร็จ!');
+                window.dispatchEvent(new CustomEvent('notify', { detail: { type: 'success', message: 'Copy Transaction Hash สำเร็จ!' } }));
             } catch (err) {
                 console.error('Failed to copy:', err);
             }

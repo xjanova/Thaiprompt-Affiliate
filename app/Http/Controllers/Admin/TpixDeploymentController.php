@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\TpixConfiguration;
 use App\Services\TPIX\TpixDeploymentService;
+use App\Support\AdminErrorText;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -128,7 +129,7 @@ class TpixDeploymentController extends Controller
             ]);
 
             return back()
-                ->with('error', 'ไม่สามารถสร้าง Configuration ได้: '.$e->getMessage())
+                ->with('error', AdminErrorText::from($e, 'ไม่สามารถสร้าง Configuration ได้'))
                 ->withInput();
         }
     }
@@ -198,7 +199,7 @@ class TpixDeploymentController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -266,7 +267,7 @@ class TpixDeploymentController extends Controller
             ]);
 
             return back()
-                ->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage())
+                ->with('error', AdminErrorText::from($e))
                 ->withInput();
         }
     }
@@ -320,7 +321,7 @@ class TpixDeploymentController extends Controller
             ]);
 
             return back()
-                ->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage())
+                ->with('error', AdminErrorText::from($e))
                 ->withInput();
         }
     }
@@ -385,7 +386,7 @@ class TpixDeploymentController extends Controller
             ]);
 
             return back()
-                ->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage())
+                ->with('error', AdminErrorText::from($e))
                 ->withInput();
         }
     }
@@ -492,7 +493,7 @@ class TpixDeploymentController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
+                'message' => AdminErrorText::from($e),
             ], 500);
         }
     }
@@ -557,7 +558,7 @@ class TpixDeploymentController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาดในการตรวจสอบ: '.$e->getMessage(),
+                'message' => AdminErrorText::from($e, 'เกิดข้อผิดพลาดในการตรวจสอบ'),
             ], 500);
         }
     }
@@ -608,7 +609,7 @@ class TpixDeploymentController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return back()->with('error', 'คืนเงินล้มเหลว: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e, 'คืนเงินล้มเหลว'));
         }
     }
 
@@ -790,7 +791,7 @@ class TpixDeploymentController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return back()->with('error', 'เปิดการซื้อขายล้มเหลว: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e, 'เปิดการซื้อขายล้มเหลว'));
         }
     }
 
@@ -907,7 +908,7 @@ class TpixDeploymentController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -951,7 +952,7 @@ class TpixDeploymentController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return back()->with('error', 'ลบไม่สำเร็จ: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e, 'ลบไม่สำเร็จ'));
         }
     }
 
@@ -972,7 +973,7 @@ class TpixDeploymentController extends Controller
         } catch (Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => $e->getMessage(),
+                'message' => AdminErrorText::from($e),
             ], 500);
         }
     }

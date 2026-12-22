@@ -9,6 +9,7 @@ use App\Models\CryptoWallet;
 use App\Models\CryptoWithdrawalRequest;
 use App\Services\Crypto\DepositDetectionService;
 use App\Services\Crypto\WithdrawalProcessingService;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 
 class CryptoManagementController extends Controller
@@ -98,15 +99,15 @@ class CryptoManagementController extends Controller
         $query = CryptoWithdrawalRequest::with(['user', 'currency', 'cryptoWallet']);
 
         // Filters
-        if ($request->has('status')) {
+        if ($request->filled('status')) {
             $query->where('status', $request->status);
         }
 
-        if ($request->has('user_id')) {
+        if ($request->filled('user_id')) {
             $query->where('user_id', $request->user_id);
         }
 
-        if ($request->has('currency')) {
+        if ($request->filled('currency')) {
             $currency = CryptoCurrency::where('code', $request->currency)->first();
             if ($currency) {
                 $query->where('crypto_currency_id', $currency->id);
@@ -118,6 +119,7 @@ class CryptoManagementController extends Controller
         $currencies = CryptoCurrency::active()->get();
 
         $stats = $this->withdrawalService->getWithdrawalStats();
+        $stats['rejected'] = CryptoWithdrawalRequest::where('status', 'rejected')->count();
 
         return view('admin.crypto.withdrawals', compact('withdrawals', 'currencies', 'stats'));
     }
@@ -134,12 +136,18 @@ class CryptoManagementController extends Controller
         }
 
         try {
-            $this->withdrawalService->approveWithdrawal($withdrawal);
-            $this->withdrawalService->executeWithdrawal($withdrawal);
+            // บริการคืน false เมื่อยอดไม่พอหรือส่งไม่สำเร็จ ห้ามทำขั้นถัดไปหรือแจ้งว่าสำเร็จ
+            if (! $this->withdrawalService->approveWithdrawal($withdrawal)) {
+                return back()->with('error', 'อนุมัติไม่ได้: ยอดในกระเป๋าไม่พอสำหรับจำนวนที่ถอนรวมค่าธรรมเนียม');
+            }
+
+            if (! $this->withdrawalService->executeWithdrawal($withdrawal)) {
+                return back()->with('error', 'ส่งธุรกรรมไม่สำเร็จ ระบบคืนยอดเข้ากระเป๋าผู้ใช้แล้ว: '.$withdrawal->error_message);
+            }
 
             return back()->with('success', 'อนุมัติและดำเนินการถอนเงินสำเร็จ');
         } catch (\Exception $e) {
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -154,12 +162,17 @@ class CryptoManagementController extends Controller
 
         $withdrawal = CryptoWithdrawalRequest::findOrFail($id);
 
+        // ปฏิเสธได้เฉพาะรายการที่ยังไม่ได้ส่งเหรียญออกไป
+        if (! in_array($withdrawal->status, ['pending', 'verifying', 'reviewing', 'approved'], true)) {
+            return back()->with('error', 'ไม่สามารถปฏิเสธคำขอนี้ได้ เพราะสถานะเปลี่ยนไปแล้ว');
+        }
+
         try {
             $this->withdrawalService->rejectWithdrawal($withdrawal, $request->reason);
 
             return back()->with('success', 'ปฏิเสธคำขอถอนเงินสำเร็จ');
         } catch (\Exception $e) {
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -171,22 +184,22 @@ class CryptoManagementController extends Controller
         $query = CryptoTransaction::with(['user', 'currency', 'cryptoWallet']);
 
         // Filters
-        if ($request->has('type')) {
+        if ($request->filled('type')) {
             $query->where('type', $request->type);
         }
 
-        if ($request->has('status')) {
+        if ($request->filled('status')) {
             $query->where('status', $request->status);
         }
 
-        if ($request->has('currency')) {
+        if ($request->filled('currency')) {
             $currency = CryptoCurrency::where('code', $request->currency)->first();
             if ($currency) {
                 $query->where('crypto_currency_id', $currency->id);
             }
         }
 
-        if ($request->has('tx_hash')) {
+        if ($request->filled('tx_hash')) {
             $query->where('tx_hash', 'like', '%'.$request->tx_hash.'%');
         }
 
@@ -204,15 +217,15 @@ class CryptoManagementController extends Controller
     {
         $query = CryptoWallet::with(['user', 'cryptoAddresses.currency']);
 
-        if ($request->has('type')) {
-            $query->where('type', $request->type);
+        if ($request->filled('type')) {
+            $query->where('wallet_type', $request->type);
         }
 
-        if ($request->has('status')) {
+        if ($request->filled('status')) {
             $query->where('status', $request->status);
         }
 
-        if ($request->has('user_id')) {
+        if ($request->filled('user_id')) {
             $query->where('user_id', $request->user_id);
         }
 
@@ -272,7 +285,7 @@ class CryptoManagementController extends Controller
                 "สแกนเสร็จสิ้น: ตรวจพบ {$results['detected']} รายการ, ประมวลผล {$results['processed']} รายการ"
             );
         } catch (\Exception $e) {
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -288,7 +301,7 @@ class CryptoManagementController extends Controller
                 "ประมวลผลเสร็จสิ้น: อนุมัติ {$results['approved']} รายการ, ส่ง {$results['sent']} รายการ"
             );
         } catch (\Exception $e) {
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -319,9 +332,8 @@ class CryptoManagementController extends Controller
             'withdrawal_process_interval' => 'required|integer|min:30',
         ]);
 
-        // Save to database settings or config file
-        // For now, just return success
-        return back()->with('success', 'บันทึกการตั้งค่าสำเร็จ');
+        // ยังไม่มีที่เก็บค่า (หน้านี้อ่านจาก config/crypto) — ต้องบอกตรงๆ ว่าไม่ได้บันทึก
+        return back()->withInput()->with('warning', 'ค่าที่กรอกยังไม่ถูกบันทึก: หน้านี้ยังไม่มีระบบเก็บการตั้งค่า ต้องแก้ที่ไฟล์ตั้งค่าของเซิร์ฟเวอร์');
     }
 
     /**

@@ -235,12 +235,14 @@ class DebtCollectionService
      */
     protected function getAvailableBalance(int $userId): float
     {
-        $user = User::find($userId);
-        if (! $user || ! $user->wallet) {
+        // อ่านภายใต้ล็อก (เรียกใน transaction ของ createDebtFromRefund) — ยอดต้องไม่ขยับก่อนถึงตอนหัก
+        $wallet = \App\Models\Wallet::where('user_id', $userId)->lockForUpdate()->first();
+        // กระเป๋าถูกระงับ/ล็อกหักเงินไม่ได้ → ถือว่าไม่มีเงินให้หัก ทั้งยอดกลายเป็นหนี้
+        if (! $wallet || ! $wallet->isActive()) {
             return 0;
         }
 
-        return max(0, $user->wallet->balance ?? 0);
+        return max(0, (float) $wallet->balance);
     }
 
     /**
@@ -248,24 +250,14 @@ class DebtCollectionService
      */
     protected function deductFromWallet(User $user, float $amount, string $sourceType, int $sourceId, string $reason): void
     {
-        if (! $user->wallet) {
+        $amount = round($amount, 2);
+        if (! $user->wallet || $amount <= 0) {
             return;
         }
 
-        $user->wallet->decrement('balance', $amount);
-
-        // บันทึก transaction
-        if (method_exists($user->wallet, 'transactions')) {
-            $user->wallet->transactions()->create([
-                'user_id' => $user->id,
-                'type' => 'refund_deduction',
-                'amount' => -$amount,
-                'balance_after' => $user->wallet->fresh()->balance,
-                'description' => $reason,
-                'reference_type' => $sourceType,
-                'reference_id' => $sourceId,
-            ]);
-        }
+        // 🐛 แก้ 2026-12-22: เดิมใช้ประเภท 'refund_deduction' (ไม่มีใน enum) ยอดติดลบ และไม่ใส่ balance_before
+        //    → ล้มทุกครั้ง · ตอนนี้หักภายใต้ล็อกแถวผ่าน WalletService (ยอดไม่พอ = โยน error ให้ย้อนทั้งรายการ)
+        app(WalletService::class)->deductForService($user->wallet, $amount, $reason, $sourceType, $sourceId, ['purpose' => 'refund_deduction']);
     }
 
     /**

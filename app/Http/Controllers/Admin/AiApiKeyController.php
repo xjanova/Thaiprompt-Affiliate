@@ -433,9 +433,11 @@ class AiApiKeyController extends Controller
                 ],
             ]);
         } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('AiApiKeyController: '.\App\Support\SafeLog::exceptionMessage($e));
+
             return response()->json([
                 'success' => false,
-                'message' => 'Probe exception: '.$e->getMessage(),
+                'message' => 'ทดสอบคีย์ไม่สำเร็จ',
             ], 500);
         }
     }

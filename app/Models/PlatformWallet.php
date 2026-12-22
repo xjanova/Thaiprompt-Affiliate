@@ -198,6 +198,21 @@ class PlatformWallet extends Model
     }
 
     /**
+     * ดึงหรือสร้างกระเป๋าภาษีหัก ณ ที่จ่าย (เงินของสรรพากรที่รอนำส่ง — ไม่ใช่รายได้แพลตฟอร์ม)
+     */
+    public static function getWithholdingTaxWallet(): self
+    {
+        return static::firstOrCreate(
+            ['slug' => 'withholding_tax'],
+            [
+                'name' => 'ภาษีหัก ณ ที่จ่าย (รอนำส่ง)',
+                'type' => self::TYPE_OTHER,
+                'description' => 'ภาษีที่หักจากการถอนเงินของสมาชิก รอนำส่งสรรพากร',
+            ]
+        );
+    }
+
+    /**
      * เพิ่มเงินเข้ากระเป๋า
      *
      * @param  float  $amount  จำนวนเงิน

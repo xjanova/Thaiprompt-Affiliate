@@ -10,6 +10,7 @@ use App\Services\Ekyc\EkycException;
 use App\Services\Ekyc\EkycService;
 use App\Services\Kyc\KycDocumentStorage;
 use App\Services\KycAutoCheckService;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -36,9 +37,10 @@ class KycController extends Controller
                     ->orWhere('status', '!=', 'draft');
             });
 
-        // Status filter
-        if ($request->filled('status')) {
-            $query->where('status', $request->get('status'));
+        // หน้าคิว: ไม่ระบุสถานะ = เฉพาะที่รอตรวจ (เงื่อนไขเดียวกับ AdminWorkQueueService) · status=all = ทุกสถานะ
+        $status = $request->filled('status') ? (string) $request->get('status') : ($request->get('ai') === 'review' ? '' : 'pending');
+        if ($status !== '' && $status !== 'all') {
+            $query->where('status', $status);
         }
 
         // 🪪 AI ส่งตรวจ = eKYC ที่ AI ไม่มั่นใจและยังรอแอดมิน
@@ -69,6 +71,7 @@ class KycController extends Controller
             'pending' => KycVerification::pending()->count(),
             'approved' => KycVerification::approved()->count(),
             'rejected' => KycVerification::rejected()->count(),
+            'retake' => KycVerification::where('status', 'retake')->count(),
             'total' => KycVerification::where(function ($q) {
                 $q->where('method', '!=', KycVerification::METHOD_EKYC)->orWhereNull('method')->orWhere('status', '!=', 'draft');
             })->count(),
@@ -79,7 +82,7 @@ class KycController extends Controller
                 ->count(),
         ];
 
-        return view('admin.kyc.index', compact('kycVerifications', 'stats'));
+        return view('admin.kyc.index', compact('kycVerifications', 'stats', 'status'));
     }
 
     /**
@@ -285,7 +288,7 @@ class KycController extends Controller
             return back()->with('error', 'การยืนยันตัวตนนี้ได้ถูกดำเนินการไปแล้ว');
         }
 
-        return back()->with('success', 'อนุมัติการยืนยันตัวตนเรียบร้อยแล้ว และข้อมูลโปรไฟล์ได้ถูกอัปเดตอัตโนมัติ');
+        return $this->decided($request, 'อนุมัติการยืนยันตัวตนเรียบร้อยแล้ว และข้อมูลโปรไฟล์ได้ถูกอัปเดตอัตโนมัติ');
     }
 
     /**
@@ -361,7 +364,7 @@ class KycController extends Controller
             return back()->with('error', 'การยืนยันตัวตนนี้ได้ถูกดำเนินการไปแล้ว');
         }
 
-        return back()->with('success', 'ปฏิเสธการยืนยันตัวตนเรียบร้อยแล้ว');
+        return $this->decided($request, 'ปฏิเสธการยืนยันตัวตนเรียบร้อยแล้ว');
     }
 
     /**
@@ -409,13 +412,22 @@ class KycController extends Controller
         try {
             app(EkycService::class)->adminDecide($kyc, $request->user(), $decision, $note);
         } catch (EkycException $e) {
-            return back()->with('error', $e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         } catch (\Throwable $e) {
             Log::error('Admin eKYC: decide failed', ['kyc_id' => $kyc->id, 'error' => class_basename($e)]);
 
             return back()->with('error', 'บันทึกผลไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
         }
 
-        return back()->with('success', $success);
+        return $this->decided($request, $success);
+    }
+
+    /**
+     * ตัดสินสำเร็จแล้ว: ฟอร์มจากหน้าตรวจส่ง return=queue มา → กลับหน้าคิว ไม่ค้างที่หน้ารายละเอียด
+     */
+    private function decided(Request $request, string $success)
+    {
+        return ($request->input('return') === 'queue' ? redirect()->route('admin.kyc.index') : back())
+            ->with('success', $success);
     }
 }

@@ -56,605 +56,839 @@ return [
         [
             'id' => 'dashboard',
             'label' => 'แดชบอร์ด',
-            'icon' => '📊',
+            'icon' => 'fas fa-gauge-high',
             'route' => 'admin.dashboard',
             'order' => 0,
             'permissions' => [],
         ],
 
+        // ───────────────────────────── งานประจำวัน — คิวที่รอแอดมินทำ (counter = ตัวเลขงานค้าง ดู AdminWorkQueueService) ─────────────────────────────
+
         [
-            'id' => 'users',
-            'label' => 'ผู้ใช้งาน',
-            'icon' => '👥',
-            'route' => null,
-            'order' => 1,
+            'id' => 'withdrawals-pending',
+            'section' => 'daily',
+            'label' => 'คำขอถอนเงิน',
+            'route' => 'admin.withdrawals.pending',
+            'icon' => 'fas fa-money-bill-transfer',
+            'order' => 100,
             'permissions' => [],
-            'submenu' => [
-                ['label' => 'รายชื่อผู้ใช้', 'route' => 'admin.users.index', 'icon' => 'fas fa-list'],
-                ['label' => 'บทบาท (Roles)', 'route' => 'admin.roles.index', 'icon' => 'fas fa-user-shield'],
-                // 🏪 (2026-09-25) SELLER-07: คิวอนุมัติคำขอเปิดร้านจากสมาชิกทั่วไป
-            ],
+            'counter' => 'withdrawals',
+        ],
+
+        [
+            'id' => 'topup-slips',
+            'section' => 'daily',
+            'label' => 'ตรวจสลิปเติมเงิน',
+            'route' => 'admin.wallet-topup-slips.index',
+            'icon' => 'fas fa-receipt',
+            'description' => 'โอนธนาคาร + แนบสลิป ที่ SlipOK ตรวจเองไม่ได้ · อนุมัติ/ปฏิเสธ/ตรวจซ้ำ · ยอดโอนเกิน',
+            'order' => 101,
+            'permissions' => [],
+            'counter' => 'topup_slips',
+        ],
+
+        [
+            'id' => 'payout-accounts',
+            'section' => 'daily',
+            'label' => 'ตรวจบัญชีรับเงิน',
+            'route' => 'admin.payout-accounts.index',
+            'icon' => 'fas fa-building-columns',
+            'description' => 'ตรวจรูปหน้าสมุดบัญชีก่อนให้ถอนเงิน · เทียบชื่อกับ KYC',
+            'order' => 102,
+            'permissions' => [],
+            'counter' => 'payout_accounts',
         ],
 
         [
             'id' => 'kyc',
-            'label' => 'ยืนยันตัวตน KYC',
-            'icon' => '🪪',
+            'section' => 'daily',
+            'label' => 'ตรวจ KYC',
             'route' => 'admin.kyc.index',
-            'order' => 2,
+            'icon' => 'fas fa-id-card',
+            'order' => 103,
             'permissions' => [],
+            'counter' => 'kyc',
         ],
 
         [
             'id' => 'tickets',
-            'label' => 'Ticket Support',
-            'icon' => '🎫',
+            'section' => 'daily',
+            'label' => 'Ticket แจ้งปัญหา',
             'route' => 'admin.tickets.index',
-            'order' => 3,
+            'icon' => 'fas fa-headset',
+            'order' => 104,
             'permissions' => [],
-        ],
-
-        // =============================================
-        // 🔑 (2026-11-04) Account AI Pools — key ของทุกผู้ให้บริการ AI รวมไว้ที่เดียว
-        // เดิมหน้า ai-api-keys ไม่มีในเมนู ต้องกดลิงก์จากหน้าตั้งค่าดูดวงเข้าไป — เจ้าของขอให้ยกออกมาเป็นเมนูด้านนอก
-        // =============================================
-        [
-            'id' => 'ai-account-pools',
-            'label' => 'Account AI Pools',
-            'icon' => '🔑',
-            'route' => null,
-            'order' => 49.5,
-            'permissions' => [],
-            'submenu' => [
-                ['label' => '🔑 คีย์ AI ทั้งหมด (Pool)', 'route' => 'admin.ai-api-keys.index', 'description' => 'เพิ่ม/ปิด/ทดสอบ key ของ Gemini, OpenAI, Claude, Groq ฯลฯ — ระบบหมุนใช้อัตโนมัติ'],
-                ['label' => '📊 การใช้งาน & ค่าใช้จ่าย', 'route' => 'admin.ai-api-keys.usage-dashboard', 'description' => 'กราฟการใช้ token และค่าใช้จ่ายของแต่ละ key'],
-                ['label' => '📜 Log การเรียก AI', 'route' => 'admin.ai-api-keys.logs', 'description' => 'ประวัติการเรียกแต่ละครั้ง สำเร็จ/ล้มเหลว'],
-                ['label' => '🎙️ ElevenLabs (เสียงตัวละคร)', 'route' => 'admin.fortune.character-voices.index', 'description' => 'key ElevenLabs + เลือกโมเดลเสียง (v4 / v4 Turbo / v3)'],
-            ],
+            'counter' => 'tickets',
         ],
 
         [
-            'id' => 'ai-bots',
-            'label' => 'AI Bots & ผู้ช่วย',
-            'icon' => '🤖',
-            'route' => null,
-            'order' => 50,
+            'id' => 'moderation',
+            'section' => 'daily',
+            'label' => 'รายงานและแบน',
+            'route' => 'admin.moderation.reports.index', 'covers' => ['admin.moderation.'],
+            'icon' => 'fas fa-flag',
+            'description' => 'รายงานข้ามฝ่าย ตัดสิน ปลดคะแนน แบน และดูการบล็อกทั้งหมด',
+            'order' => 105,
             'permissions' => [],
-            'submenu' => [
-                ['label' => 'จัดการ AI Bots', 'route' => 'admin.ai-bots.index', 'icon' => 'fas fa-robot'],
-                ['label' => 'AI Providers', 'route' => 'admin.ai-providers.index', 'icon' => 'fas fa-plug'],
-                ['label' => 'AI Monitoring', 'route' => 'admin.ai-monitoring.index', 'icon' => 'fas fa-heartbeat'],
-                ['label' => '🎨 ผู้ให้บริการสร้างภาพ (AI Gen)', 'route' => 'admin.ai-gen.providers.index', 'description' => 'ใช้กับระบบโพสต์ดวงอัตโนมัติ'],
-                ['label' => '⚙️ ตั้งค่า AI Gen', 'route' => 'admin.ai-gen.settings'],
-                // Knowledge Bases - ต้องระบุ botId จึงไม่สามารถลิงก์ตรงได้ (removed)
-            ],
         ],
 
-        // ระบบบอทแชท - ย้ายไปที่เมนู user แล้ว (ไม่ใช่ admin route)
-
-        [
-            'id' => 'hotels',
-            'label' => 'จัดการโรงแรม',
-            'icon' => '🏨',
-            'route' => null,
-            'order' => 15,
-            'permissions' => [],
-            'submenu' => [
-                ['label' => 'โรงแรมทั้งหมด', 'route' => 'admin.hotels.index', 'icon' => 'fas fa-building'],
-                ['label' => 'การจองทั้งหมด', 'route' => 'admin.hotels.bookings.index', 'icon' => 'fas fa-calendar-check'],
-                ['label' => 'สถิติการจอง', 'route' => 'admin.hotels.bookings.analytics', 'icon' => 'fas fa-chart-bar'],
-                ['label' => 'จัดการรีวิว', 'route' => 'admin.hotels.reviews.index', 'icon' => 'fas fa-star'],
-                ['label' => 'เจ้าของโรงแรม', 'route' => 'admin.hotel-owners.index', 'icon' => 'fas fa-user-tie'],
-                ['label' => 'สิ่งอำนวยความสะดวก', 'route' => 'admin.hotels.facilities.index', 'icon' => 'fas fa-concierge-bell'],
-                ['label' => 'โปรโมชั่นพิเศษ', 'route' => 'admin.hotels.special-offers.index', 'icon' => 'fas fa-gift'],
-            ],
-        ],
-
-        [
-            'id' => 'service-booking',
-            'label' => 'จองบริการ (Service)',
-            'icon' => '🔧',
-            'route' => null,
-            'order' => 16,
-            'permissions' => [],
-            'badge' => 'NEW',
-            'badge_color' => 'bg-gradient-to-r from-purple-500 to-pink-500',
-            'submenu' => [
-                ['label' => '📊 Dashboard', 'route' => 'admin.service-bookings.index'],
-                ['label' => '🗂️ หมวดหมู่บริการ', 'route' => 'admin.service-categories.index'],
-                ['label' => '🔧 จัดการบริการ', 'route' => 'admin.services.index'],
-                ['label' => '👷 ผู้ให้บริการ', 'route' => 'admin.service-providers.index', 'description' => 'จัดการผู้ให้บริการ'],
-                ['label' => '📈 รายงานและสถิติ', 'route' => 'admin.service-bookings.analytics'],
-                ['label' => '📍 ติดตาม GPS', 'route' => 'admin.gps-monitoring.index', 'description' => 'ตำแหน่งผู้ให้บริการระหว่างงาน'],
-            ],
-        ],
-
-        [
-            'id' => 'fresh-market',
-            'label' => 'ตลาดสดไทยพร๊อม',
-            'icon' => '🏪',
-            'route' => null,
-            'order' => 10,
-            'permissions' => [],
-            'badge' => 'NEW',
-            'badge_color' => 'bg-gradient-to-r from-green-500 to-emerald-500',
-            'submenu' => [
-                ['label' => '📊 แดชบอร์ด', 'route' => 'admin.fresh-market.dashboard'],
-                ['label' => '⚙️ ตั้งค่าระบบ', 'route' => 'admin.fresh-market.settings'],
-                ['label' => '📂 หมวดหมู่สินค้า', 'route' => 'admin.fresh-market.categories'],
-                ['label' => '👨‍🌾 ผู้ขาย', 'route' => 'admin.fresh-market.sellers'],
-                ['label' => '🥬 รายการสินค้า', 'route' => 'admin.fresh-market.listings'],
-                ['label' => '📦 ออเดอร์', 'route' => 'admin.fresh-market.orders'],
-                ['label' => '💰 ค่าธรรมเนียม & GP', 'route' => 'admin.fresh-market.commissions'],
-                ['label' => '🤖 ทดสอบ LINE Bot', 'route' => 'admin.fresh-market.test-line'],
-            ],
-        ],
-
-        // 🛵 (2026-09-25) ระบบไรเดอร์ — audit RIDER-24 / GAP-12: เดิมเข้าคิวอนุมัติได้ทางเดียวคือพิมพ์ URL เอง
-        [
-            'id' => 'riders',
-            'label' => 'ไรเดอร์',
-            'icon' => '🛵',
-            'route' => null,
-            'order' => 11,
-            'permissions' => [],
-            'badge' => 'NEW',
-            'badge_color' => 'bg-gradient-to-r from-amber-500 to-orange-500',
-            'submenu' => [
-                ['label' => '⏳ รออนุมัติ', 'route' => 'admin.riders.pending', 'description' => 'ใบสมัครไรเดอร์ที่รอตรวจเอกสาร'],
-                ['label' => '🛵 ไรเดอร์ทั้งหมด', 'route' => 'admin.riders.index'],
-                ['label' => '📦 งานไรเดอร์', 'route' => 'admin.rider-jobs.index'],
-                ['label' => '🛍️ ฝากซื้อร้านแบรนด์', 'route' => 'admin.brand-errands.index', 'description' => 'รายการฝากซื้อ และตัดสินงานที่ส่งไม่สำเร็จ'],
-                ['label' => '📡 มอนิเตอร์สด', 'route' => 'admin.riders.monitor', 'description' => 'งานรอไรเดอร์ + ไรเดอร์ออนไลน์บนแผนที่ รีเฟรชทุก 15 วินาที'],
-                ['label' => '🗺️ แผนที่ไรเดอร์', 'route' => 'admin.riders.map'],
-                ['label' => '📈 สถิติงาน', 'route' => 'admin.rider-jobs.statistics'],
-                ['label' => '⚙️ ตั้งค่าค่าส่ง', 'route' => 'admin.riders.settings', 'description' => 'ค่าส่ง ส่วนแบ่งไรเดอร์ การกระจายงาน COD GPS'],
-                ['label' => '🚩 รายงาน & แบน (ผู้ซื้อ/ร้าน/ไรเดอร์)', 'route' => 'admin.moderation.reports.index', 'description' => 'รายงานข้ามฝ่าย ตัดสิน ปลดคะแนน แบน และดูการบล็อกทั้งหมด'],
-                ['label' => '💬 แชท & โทรระหว่างออเดอร์', 'route' => 'admin.order-chat.settings', 'description' => 'เปิด/ปิดแชท-โทรในระบบ วันเก็บรูป/เสียง เวลาโทรสูงสุด'],
-            ],
-        ],
-
-        // 🎓 (2026-10-13) ห้องเรียน — อบรมผู้ขาย/ไรเดอร์/ผู้ซื้อ (วิดีโอ YouTube + แบบทดสอบ) → ป้าย "ผ่านการอบรม"
-        // (2026-12-20) + หลักสูตรทั่วไป · หมวด · ตราสัญลักษณ์ · ใบประกาศ
-        [
-            'id' => 'classroom',
-            'label' => 'ห้องเรียน',
-            'icon' => '🎓',
-            'route' => null,
-            'order' => 5.85,
-            'permissions' => [],
-            'badge' => 'NEW',
-            'badge_color' => 'bg-gradient-to-r from-blue-700 to-amber-500',
-            'submenu' => [
-                ['label' => '📚 คอร์สทั้งหมด', 'route' => 'admin.classroom.index', 'description' => 'อบรมตามบทบาท + หลักสูตรทั่วไป'],
-                ['label' => '➕ สร้างหลักสูตรใหม่', 'route' => 'admin.classroom.courses.create'],
-                ['label' => '🗂️ หมวดหลักสูตร', 'route' => 'admin.classroom.categories.index'],
-                ['label' => '🏅 ตราสัญลักษณ์', 'route' => 'admin.classroom.badges.index'],
-                ['label' => '📜 ใบประกาศ', 'route' => 'admin.classroom.certificates.index'],
-            ],
-        ],
-
-        [
-            'id' => 'ecommerce',
-            'label' => 'อีคอมเมิร์ซ',
-            'icon' => '🛒',
-            'route' => null,
-            'order' => 12,
-            'permissions' => [],
-            'submenu' => [
-                ['label' => 'แดชบอร์ด', 'route' => 'admin.ecommerce.dashboard', 'icon' => 'fas fa-tachometer-alt'],
-                ['label' => 'สินค้าทั้งหมด', 'route' => 'admin.ecommerce.products.index', 'icon' => 'fas fa-box'],
-                ['label' => 'นำเข้าจาก Lazada', 'route' => 'admin.ecommerce.lazada-import.form', 'icon' => 'fas fa-cloud-download-alt', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-blue-500 to-cyan-500'],
-                ['label' => 'สินค้าที่ถูกบล็อก', 'route' => 'admin.ecommerce.products.blocked', 'icon' => 'fas fa-ban', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-red-500 to-orange-500'],
-                ['label' => 'คำสั่งซื้อ', 'route' => 'admin.ecommerce.orders.index', 'icon' => 'fas fa-shopping-cart'],
-                ['label' => 'รายงานยอดขาย', 'route' => 'admin.ecommerce.reports', 'icon' => 'fas fa-chart-column'],
-                // 🎥 (2026-12-16) ไลฟ์สดขายของ — สวิตช์เปิด/ปิด, Cloudflare Stream, ค่าบริการส่งต่อ, สั่งจบไลฟ์
-                ['label' => 'ไลฟ์สดขายของ', 'route' => 'admin.live.index', 'icon' => 'fas fa-video', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-red-500 to-orange-500', 'description' => 'เปิด/ปิดระบบ · Cloudflare Stream · ค่าบริการส่งต่อ · ไลฟ์ที่กำลังออกอากาศ'],
-                // 🎁 (2026-12-19) ทิปไรเดอร์/ร้าน + ของขวัญไลฟ์สด — ค่าธรรมเนียม เพดาน แคตตาล็อกสติ๊กเกอร์ สมุดบัญชี
-                ['label' => 'ทิป & สติ๊กเกอร์ของขวัญ', 'route' => 'admin.gifts.index', 'icon' => 'fas fa-gift', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-pink-500 to-amber-500', 'description' => 'ค่าธรรมเนียม · เพดานต่อครั้ง/ต่อวัน · แคตตาล็อกสติ๊กเกอร์ · ประวัติการส่ง'],
-                // 🏅 (2026-12-20) ของแต่งเกียรติยศ — สีชื่อ/ป้าย/กรอบรูป ที่ซื้อมอบให้คนอื่น · ใครมีอะไร · เพิกถอน
-                ['label' => 'ของแต่งเกียรติยศ', 'route' => 'admin.gifts.cosmetics.index', 'icon' => 'fas fa-crown', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-amber-500 to-pink-500', 'description' => 'สีชื่อ · ป้ายข้างชื่อ · กรอบรูป · ราคา/วันใช้งาน · เพิกถอน'],
-                ['label' => 'หมวดหมู่', 'route' => 'admin.ecommerce.categories.index', 'icon' => 'fas fa-tags'],
-                ['label' => 'รีวิวสินค้า', 'route' => 'admin.ecommerce.reviews.index', 'icon' => 'fas fa-star'],
-                // 🏪 (2026-09-25) GAP-12: ร้านค้า vendor / คำขอเปิดร้าน / ร้านแนะนำ / ตั้งค่าหน้าร้าน (เดิมเข้าได้แค่พิมพ์ URL)
-                ['label' => 'ร้านค้าทั้งหมด', 'route' => 'admin.storefront.vendor-stores.index', 'icon' => 'fas fa-store'],
-                ['label' => 'คำขอเปิดร้าน', 'route' => 'admin.seller-applications.index', 'icon' => 'fas fa-inbox'],
-                ['label' => 'ร้านแนะนำหน้าแรก', 'route' => 'admin.featured-stores.index', 'icon' => 'fas fa-award'],
-                ['label' => 'ตั้งค่าหน้าร้าน', 'route' => 'admin.storefront.index', 'icon' => 'fas fa-sliders'],
-                ['label' => 'Official Shop', 'route' => 'admin.official-shop.dashboard', 'icon' => 'fas fa-crown', 'badge' => 'Premium', 'badge_color' => 'bg-gradient-to-r from-amber-500 to-yellow-500'],
-            ],
-        ],
-
-        [
-            'id' => 'lazada-hub',
-            'label' => 'Lazada Hub',
-            'icon' => '🛒',
-            'route' => null,
-            'order' => 13,
-            'permissions' => [],
-            'submenu' => [
-                ['label' => '📊 แดชบอร์ด', 'route' => 'admin.lazada-hub.dashboard', 'icon' => 'fas fa-gauge-high', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-orange-500 to-amber-500'],
-                ['label' => '🔌 การเชื่อมต่อ API', 'route' => 'admin.lazada-hub.connections.index', 'icon' => 'fas fa-plug'],
-                ['label' => '🗂️ แคตตาล็อก', 'route' => 'admin.lazada-hub.catalog.index', 'icon' => 'fas fa-layer-group'],
-                ['label' => '⬇️ นำเข้าสินค้า', 'route' => 'admin.lazada-hub.catalog.import', 'icon' => 'fas fa-cloud-download-alt'],
-                ['label' => '🤖 นำเข้าอัตโนมัติ', 'route' => 'admin.lazada-hub.auto-import.index', 'icon' => 'fas fa-robot', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-violet-500 to-purple-500'],
-                ['label' => '⚡ Flash Deals หน้าแรก', 'route' => 'admin.lazada-hub.flash-deals.index', 'icon' => 'fas fa-bolt', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-red-500 to-orange-500'],
-                ['label' => '🛒 แม่หมอเสนอสินค้า', 'route' => 'admin.lazada-hub.mu-offer.index', 'icon' => 'fas fa-basket-shopping', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-pink-500 to-rose-500'],
-                ['label' => '📈 อนาไลติก', 'route' => 'admin.lazada-hub.analytics.index', 'icon' => 'fas fa-chart-line'],
-                ['label' => '🖱️ บันทึกการคลิก', 'route' => 'admin.lazada-hub.analytics.clicks', 'icon' => 'fas fa-hand-pointer'],
-                ['label' => '🎯 ของที่ลูกค้าอยากได้', 'route' => 'admin.lazada-hub.wishes.index', 'icon' => 'fas fa-lightbulb', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-emerald-500 to-teal-500'],
-            ],
-        ],
-
-        [
-            'id' => 'eve-assistant',
-            'label' => 'น้อง Eve ผู้ช่วย AI',
-            'icon' => '🤖',
-            'route' => null,
-            'order' => 14,
-            'permissions' => [],
-            'submenu' => [
-                ['label' => '⚙️ ตั้งค่าน้อง Eve', 'route' => 'admin.eve.settings.index', 'icon' => 'fas fa-sliders', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-purple-500 to-pink-500'],
-            ],
-        ],
-
-        [
-            'id' => 'nfc-system',
-            'label' => 'บัตร NFC',
-            'icon' => '💳',
-            'route' => null,
-            'order' => 24,
-            'permissions' => [],
-            'badge' => 'NEW',
-            'badge_color' => 'bg-gradient-to-r from-blue-500 to-purple-500',
-            'submenu' => [
-                ['label' => '📊 Dashboard', 'route' => 'admin.nfc.dashboard'],
-                ['label' => '💳 จัดการบัตร', 'route' => 'admin.nfc-cards.index'],
-                ['label' => '➕ ออกบัตรใหม่', 'route' => 'admin.nfc-cards.create'],
-                ['label' => '✏️ NFC Writer', 'route' => 'admin.nfc-cards.writer', 'badge' => 'NEW', 'badge_color' => 'bg-green-500'],
-                ['label' => '📜 ธุรกรรมทั้งหมด', 'route' => 'admin.nfc.transactions'],
-                ['label' => '📥 ส่งออกข้อมูล', 'route' => 'admin.nfc-cards.export'],
-                ['label' => '---', 'route' => null], // Divider
-                ['label' => '📡 เครื่องอ่าน NFC', 'route' => 'admin.nfc-readers.index'],
-            ],
-        ],
-
-        // =============================================
-        // 📱 SMS Payment Checker - ระบบตรวจสอบ SMS ชำระเงินอัตโนมัติ
-        // =============================================
-        [
-            'id' => 'sms-payment',
-            'label' => 'SMS Payment',
-            'icon' => '📱',
-            'route' => null,
-            'order' => 21,
-            'permissions' => [],
-            'badge' => 'NEW',
-            'badge_color' => 'bg-gradient-to-r from-green-500 to-emerald-500',
-            'submenu' => [
-                ['label' => '📊 Dashboard', 'route' => 'admin.smschecker.index', 'description' => 'ภาพรวมระบบ SMS Payment'],
-                ['label' => '⚙️ ตั้งค่าการเชื่อมต่อ', 'route' => 'admin.smschecker.settings', 'description' => 'การตั้งค่าและคู่มือเชื่อมต่อ'],
-                ['label' => '📱 อุปกรณ์', 'route' => 'admin.smschecker.devices', 'description' => 'จัดการอุปกรณ์ Android'],
-                ['label' => '📨 SMS Notifications', 'route' => 'admin.smschecker.notifications', 'description' => 'ประวัติ SMS ที่ได้รับ'],
-                ['label' => '⏳ รอตรวจสอบ', 'route' => 'admin.smschecker.pending-orders', 'description' => 'คำสั่งซื้อรอยืนยันการชำระเงิน'],
-            ],
-        ],
+        // ───────────────────────────── การเงิน ─────────────────────────────
 
         [
             'id' => 'wallet-thb',
-            'label' => 'กระเป๋าเงิน THB',
-            'icon' => '💰',
+            'section' => 'finance',
+            'label' => 'กระเป๋าเงินบาท',
+            'icon' => 'fas fa-wallet',
             'route' => null,
-            'order' => 20,
+            'order' => 200,
             'permissions' => [],
             'submenu' => [
-                // (2026-11-04) เดิมป้าย "กระเป๋าเงินทั้งหมด" ชี้ไปกระเป๋าของแอดมินเอง — แก้ป้ายให้ตรง + เพิ่มทางเข้าหน้าจัดการกระเป๋าผู้ใช้
                 ['label' => 'จัดการกระเป๋าผู้ใช้', 'route' => 'admin.wallet.all', 'icon' => 'fas fa-users-cog', 'description' => 'ค้นหากระเป๋า · เติม/หัก/คืนเงิน/ย้อนรายการ/โอนโดยแอดมิน'],
-                ['label' => 'ประวัติปรับยอดโดยแอดมิน', 'route' => 'admin.wallet.adjustments', 'icon' => 'fas fa-clipboard-list', 'description' => 'ใครทำ · เมื่อไร · ยอดก่อน/หลัง · เหตุผล'],
-                ['label' => 'กระเป๋าของฉัน (แอดมิน)', 'route' => 'admin.wallet.index', 'icon' => 'fas fa-wallet'],
                 ['label' => 'ประวัติธุรกรรม', 'route' => 'admin.wallet.transactions', 'icon' => 'fas fa-history'],
-                ['label' => 'คำขอถอนเงิน', 'route' => 'admin.withdrawals.pending', 'icon' => 'fas fa-clock'],
-                ['label' => 'ประวัติการถอน', 'route' => 'admin.withdrawals.index', 'icon' => 'fas fa-money-bill-wave'],
-                ['label' => 'สลิปเติมเงินรอตรวจ', 'route' => 'admin.wallet-topup-slips.index', 'icon' => 'fas fa-receipt', 'description' => 'โอนธนาคาร + แนบสลิป ที่ SlipOK ตรวจเองไม่ได้ · อนุมัติ/ปฏิเสธ/ตรวจซ้ำ · ยอดโอนเกิน'],
-                ['label' => 'ยืนยันบัญชีรับเงิน', 'route' => 'admin.payout-accounts.index', 'icon' => 'fas fa-user-check', 'description' => 'ตรวจรูปหน้าสมุดบัญชีก่อนให้ถอนเงิน · เทียบชื่อกับ KYC'],
+                ['label' => 'ประวัติปรับยอดโดยแอดมิน', 'route' => 'admin.wallet.adjustments', 'icon' => 'fas fa-clipboard-list', 'description' => 'ใครทำ · เมื่อไร · ยอดก่อน/หลัง · เหตุผล'],
+                ['label' => 'ประวัติการถอน', 'route' => 'admin.withdrawals.index', 'icon' => 'fas fa-clock-rotate-left'],
+                ['label' => 'กระเป๋าของฉัน (แอดมิน)', 'route' => 'admin.wallet.index', 'icon' => 'fas fa-wallet'],
+                ['label' => '---', 'route' => null],
+                ['label' => 'ตั้งค่ากระเป๋าเงิน', 'route' => 'admin.wallet-settings.index', 'icon' => 'fas fa-cog'],
+                ['label' => 'ตั้งค่า Cashback', 'route' => 'admin.cashback.index', 'icon' => 'fas fa-hand-holding-dollar'],
+            ],
+        ],
+
+        // ช่องทางรับ-จ่ายเงิน: บัญชีบริษัท, โอนถอนผ่าน SCB, เกตเวย์, เหรียญ TPIX
+        [
+            'id' => 'bank-channels',
+            'section' => 'finance',
+            'label' => 'ธนาคารและช่องทางชำระ',
+            'icon' => 'fas fa-building-columns',
+            'route' => null,
+            'order' => 201,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'บัญชีธนาคารบริษัท', 'route' => 'admin.payment-bank-accounts.index', 'icon' => 'fas fa-building-columns', 'description' => 'จัดการบัญชีธนาคารรับชำระเงิน + PromptPay + SMS Checker'],
                 ['label' => 'โอนเงินถอนผ่าน SCB', 'route' => 'admin.bank-payout.index', 'icon' => 'fas fa-university', 'description' => 'กรอก API SCB · โอนอัตโนมัติหลังอนุมัติ · ดูผลการโอนล่าสุด'],
                 ['label' => 'ตั้งค่า Payment Gateway', 'route' => 'admin.payment-gateways.index', 'icon' => 'fas fa-credit-card'],
                 ['label' => 'รับชำระด้วยเหรียญ TPIX', 'route' => 'admin.tpix-pay.index', 'icon' => 'fas fa-coins', 'description' => 'กระเป๋ารับเงิน · ราคาจริงจาก TPIX DEX · รายการชำระบนเชน 4289'],
-                ['label' => 'รายงาน TPIX', 'route' => 'admin.tpix-pay.reports', 'icon' => 'fas fa-chart-line', 'description' => 'ยอดรับรายวัน · ราคา/สภาพคล่องพูล · ผู้จ่ายสูงสุด · ส่งออก CSV'],
-                ['label' => 'บัญชีธนาคาร', 'route' => 'admin.payment-bank-accounts.index', 'icon' => 'fas fa-university', 'description' => 'จัดการบัญชีธนาคารรับชำระเงิน + PromptPay + SMS Checker'],
-                ['label' => 'ตั้งค่ากระเป๋าเงิน', 'route' => 'admin.wallet-settings.index', 'icon' => 'fas fa-cog'],
-                ['label' => 'ตั้งค่า Cashback', 'route' => 'admin.cashback.index', 'icon' => 'fas fa-percentage'],
+                ['label' => 'รายงานรับชำระ TPIX', 'route' => 'admin.tpix-pay.reports', 'icon' => 'fas fa-chart-line', 'description' => 'ยอดรับรายวัน · ราคา/สภาพคล่องพูล · ผู้จ่ายสูงสุด · ส่งออก CSV'],
+            ],
+        ],
+
+        // 📱 ตรวจสอบ SMS ชำระเงินอัตโนมัติ
+        [
+            'id' => 'sms-payment',
+            'section' => 'finance',
+            'label' => 'ตรวจเงินเข้าจาก SMS',
+            'icon' => 'fas fa-comment-sms',
+            'route' => null,
+            'order' => 202,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'ภาพรวม', 'route' => 'admin.smschecker.index', 'icon' => 'fas fa-gauge-high', 'description' => 'ภาพรวมระบบ SMS Payment'],
+                ['label' => 'รายการรอตรวจสอบ', 'route' => 'admin.smschecker.pending-orders', 'icon' => 'fas fa-clock', 'description' => 'คำสั่งซื้อรอยืนยันการชำระเงิน'],
+                ['label' => 'ข้อความ SMS ที่ได้รับ', 'route' => 'admin.smschecker.notifications', 'icon' => 'fas fa-comment-sms', 'description' => 'ประวัติ SMS ที่ได้รับ'],
+                ['label' => 'อุปกรณ์', 'route' => 'admin.smschecker.devices', 'icon' => 'fas fa-mobile-screen', 'description' => 'จัดการอุปกรณ์ Android'],
+                ['label' => '---', 'route' => null],
+                ['label' => 'ตั้งค่าการเชื่อมต่อ', 'route' => 'admin.smschecker.settings', 'icon' => 'fas fa-gear', 'description' => 'การตั้งค่าและคู่มือเชื่อมต่อ'],
+            ],
+        ],
+
+        // 💼 เงินของแพลตฟอร์ม + เงินที่ต้องจ่ายผู้ขาย
+        [
+            'id' => 'platform-finance',
+            'section' => 'finance',
+            'label' => 'รายได้แพลตฟอร์ม',
+            'icon' => 'fas fa-chart-line',
+            'route' => null,
+            'order' => 203,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'ภาพรวมรายได้', 'route' => 'admin.platform-revenue.index', 'icon' => 'fas fa-chart-line', 'description' => 'ดูรายได้ Platform Fee, VAT, กองทุนสายงาน'],
+                ['label' => 'ธุรกรรมแพลตฟอร์ม', 'route' => 'admin.platform-revenue.transactions', 'icon' => 'fas fa-right-left', 'description' => 'ประวัติการเงินเข้า-ออก'],
+                ['label' => 'กระเป๋าแพลตฟอร์ม', 'route' => 'admin.platform-revenue.wallets.index', 'icon' => 'fas fa-wallet', 'description' => 'ดูยอดเงินใน Platform Wallets'],
+                ['label' => 'รายได้ผู้ขายรอจ่าย', 'route' => 'admin.platform-revenue.earnings.index', 'icon' => 'fas fa-hand-holding-dollar'],
+                ['label' => 'จัดการหนี้สิน', 'route' => 'admin.platform-revenue.debts.index', 'icon' => 'fas fa-file-invoice-dollar', 'description' => 'ติดตามหนี้ที่ต้องเรียกคืน'],
+                ['label' => 'รายงานการเงิน', 'route' => 'admin.platform-revenue.reports', 'icon' => 'fas fa-file-lines', 'description' => 'รายงานรายได้รายวัน/เดือน'],
+                ['label' => '---', 'route' => null],
+                ['label' => 'ตั้งค่าพักเงินผู้ขาย', 'route' => 'admin.platform-revenue.payouts.settings', 'icon' => 'fas fa-gear', 'description' => 'ระยะพักเงิน (holding days) ก่อนรายได้ผู้ขายเข้ากระเป๋า · คำขอถอนเงินอยู่ที่เมนูประวัติการถอน'],
+            ],
+        ],
+
+        [
+            'id' => 'gp-tax',
+            'section' => 'finance',
+            'label' => 'ส่วนแบ่ง GP และภาษี',
+            'icon' => 'fas fa-percent',
+            'route' => null,
+            'order' => 204,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'ส่วนแบ่งรายได้ & GP', 'route' => 'admin.pricing.settings', 'icon' => 'fas fa-percent', 'description' => 'โปรฯ GP ฟรี · GP ร้านค้า/ตลาดสด · ส่วนแบ่งไรเดอร์ · VAT · ตัวจำลองการแบ่งเงิน'],
+                ['label' => 'แบ่ง GP · CEO · คีย์แมน', 'route' => 'admin.pricing.gp-split', 'icon' => 'fas fa-sitemap', 'description' => 'ตั้งสัดส่วน GP ของแพลตฟอร์ม · CEO · คีย์แมน · ผังผู้บริหาร · ประวัติส่วนแบ่ง · กระเป๋ากลาง'],
+                ['label' => 'ประวัติแบ่ง GP', 'route' => 'admin.pricing.gp-split.payouts', 'icon' => 'fas fa-list-check'],
+                ['label' => 'คำขอใบกำกับภาษี', 'route' => 'admin.tax-invoices.index', 'icon' => 'fas fa-file-invoice', 'description' => 'ร้านที่จด VAT ขอเอกสาร VAT ที่แพลตฟอร์มชำระแทนแล้ว · ตรวจ/ออกเลขที่เอกสาร'],
             ],
         ],
 
         [
             'id' => 'wallet-crypto',
+            'section' => 'finance',
             'label' => 'กระเป๋าคริปโต',
-            'icon' => '₿',
+            'icon' => 'fab fa-bitcoin',
             'route' => null,
-            'order' => 23,
+            'order' => 205,
             'permissions' => [],
             'submenu' => [
-                ['label' => 'แดชบอร์ด', 'route' => 'admin.crypto.dashboard', 'icon' => 'fas fa-tachometer-alt'],
-                ['label' => 'จัดการ Wallets', 'route' => 'admin.crypto.wallets', 'icon' => 'fas fa-wallet'],
+                ['label' => 'ภาพรวม', 'route' => 'admin.crypto.dashboard', 'icon' => 'fas fa-gauge-high'],
+                ['label' => 'กระเป๋าสมาชิก', 'route' => 'admin.crypto.wallets', 'icon' => 'fas fa-wallet'],
                 ['label' => 'ธุรกรรม', 'route' => 'admin.crypto.transactions', 'icon' => 'fas fa-exchange-alt'],
-                ['label' => 'คำขอถอน', 'route' => 'admin.crypto.withdrawals', 'icon' => 'fas fa-arrow-circle-up'],
-                ['label' => 'คิวถอน TPIX', 'route' => 'admin.tpix.withdrawals.index', 'icon' => 'fas fa-coins', 'description' => 'บันทึก tx hash หลังโอนเหรียญ · ปฏิเสธพร้อมคืนยอด'],
+                ['label' => 'คำขอถอนคริปโต', 'route' => 'admin.crypto.withdrawals', 'icon' => 'fas fa-circle-arrow-up'],
+                ['label' => 'คิวถอน TPIX', 'route' => 'admin.tpix.withdrawals.index', 'icon' => 'fas fa-hourglass-half', 'description' => 'บันทึก tx hash หลังโอนเหรียญ · ปฏิเสธพร้อมคืนยอด'],
                 ['label' => 'จัดการเหรียญ/สกุลเงิน', 'route' => 'admin.crypto.currencies', 'icon' => 'fas fa-coins'],
+                ['label' => 'HD Wallets', 'route' => 'admin.crypto.hd-wallets.index', 'icon' => 'fas fa-key', 'description' => 'Hierarchical Deterministic'],
+                ['label' => '---', 'route' => null],
                 ['label' => 'ตั้งค่าคริปโต', 'route' => 'admin.crypto.settings', 'icon' => 'fas fa-sliders-h'],
             ],
         ],
 
-        // =============================================
-        // 💼 Platform Finance - กระเป๋าเงินพิเศษของแพลตฟอร์ม
-        // =============================================
         [
-            'id' => 'platform-finance',
-            'label' => '💼 การเงินแพลตฟอร์ม',
-            'icon' => '💼',
+            'id' => 'tpix',
+            'section' => 'finance',
+            'label' => 'เหรียญ TPIX และโทเคน',
+            'icon' => 'fas fa-coins',
             'route' => null,
-            'order' => 22,
+            'order' => 206,
             'permissions' => [],
-            'badge' => 'ADMIN',
-            'badge_color' => 'bg-gradient-to-r from-emerald-500 to-teal-500',
             'submenu' => [
-                ['label' => 'ส่วนแบ่งรายได้ & GP', 'route' => 'admin.pricing.settings', 'icon' => 'fas fa-percent', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-amber-500 to-yellow-500', 'description' => 'โปรฯ GP ฟรี · GP ร้านค้า/ตลาดสด · ส่วนแบ่งไรเดอร์ · VAT · ตัวจำลองการแบ่งเงิน'],
-                ['label' => 'คำขอใบกำกับภาษี', 'route' => 'admin.tax-invoices.index', 'icon' => 'fas fa-file-invoice', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-amber-500 to-yellow-500', 'description' => 'ร้านที่จด VAT ขอเอกสาร VAT ที่แพลตฟอร์มชำระแทนแล้ว · ตรวจ/ออกเลขที่เอกสาร'],
-                ['label' => 'แบ่ง GP ผู้บริหาร', 'route' => 'admin.pricing.gp-split', 'icon' => 'fas fa-sitemap', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-amber-500 to-yellow-500', 'description' => 'ตั้งสัดส่วน GP ของแพลตฟอร์ม · CEO · คีย์แมน · ผังผู้บริหาร · ประวัติส่วนแบ่ง · กระเป๋ากลาง'],
-                ['label' => '📊 รายได้แพลตฟอร์ม', 'route' => 'admin.platform-revenue.index', 'description' => 'ดูรายได้ Platform Fee, VAT, กองทุนสายงาน'],
-                ['label' => '💰 กระเป๋าเงินแพลตฟอร์ม', 'route' => 'admin.platform-revenue.wallets.index', 'description' => 'ดูยอดเงินใน Platform Wallets'],
-                ['label' => '📝 ธุรกรรมแพลตฟอร์ม', 'route' => 'admin.platform-revenue.transactions', 'description' => 'ประวัติการเงินเข้า-ออก'],
-                ['label' => '📈 รายงานการเงิน', 'route' => 'admin.platform-revenue.reports', 'description' => 'รายงานรายได้รายวัน/เดือน'],
+                ['label' => 'ภาพรวม TPIX', 'route' => 'admin.tpix.dashboard', 'covers' => ['admin.tpix.network-status'], 'icon' => 'fas fa-gauge-high'],
+                ['label' => 'กระเป๋า TPIX', 'route' => 'admin.tpix.wallets', 'icon' => 'fas fa-wallet'],
+                ['label' => 'ธุรกรรม TPIX', 'route' => 'admin.tpix.transactions', 'icon' => 'fas fa-right-left'],
+                ['label' => 'รายการโทเคน', 'route' => 'admin.tokens.index', 'icon' => 'fas fa-layer-group'],
                 ['label' => '---', 'route' => null],
-                ['label' => '⚙️ ตั้งค่าพักเงินผู้ขาย', 'route' => 'admin.platform-revenue.payouts.settings', 'description' => 'ระยะพักเงิน (holding days) ก่อนรายได้ผู้ขายเข้ากระเป๋า · คำขอถอนเงินอยู่ที่เมนูประวัติการถอน'],
-                ['label' => '📝 จัดการหนี้สิน', 'route' => 'admin.platform-revenue.debts.index', 'description' => 'ติดตามหนี้ที่ต้องเรียกคืน'],
-                ['label' => '🔑 HD Wallets', 'route' => 'admin.crypto.hd-wallets.index', 'description' => 'Hierarchical Deterministic'],
+                ['label' => 'ติดตั้งสัญญาบนเชน', 'route' => 'admin.tpix.deployment.index', 'icon' => 'fas fa-cubes'],
+                ['label' => 'ตั้งค่า TPIX', 'route' => 'admin.tpix.settings', 'icon' => 'fas fa-gear'],
             ],
         ],
 
         [
-            'id' => 'email',
-            'label' => 'จัดการอีเมล',
-            'icon' => '📧',
-            'route' => 'admin.email.index',
-            'order' => 52,
+            'id' => 'nfc-system',
+            'section' => 'finance',
+            'label' => 'บัตร NFC',
+            'icon' => 'fas fa-credit-card',
+            'route' => null,
+            'order' => 207,
             'permissions' => [],
             'submenu' => [
-                ['label' => '📊 Dashboard', 'route' => 'admin.email.index'],
-                ['label' => '📝 เทมเพลต', 'route' => 'admin.email.templates.index'],
-                ['label' => '📡 ผู้ให้บริการ', 'route' => 'admin.email.providers'],
-                ['label' => '📋 ประวัติการส่ง', 'route' => 'admin.email.logs'],
+                ['label' => 'ภาพรวม', 'route' => 'admin.nfc.dashboard', 'icon' => 'fas fa-gauge-high'],
+                ['label' => 'บัตรทั้งหมด', 'route' => 'admin.nfc-cards.index', 'icon' => 'fas fa-id-card'],
+                ['label' => 'ออกบัตรใหม่', 'route' => 'admin.nfc-cards.create', 'icon' => 'fas fa-plus'],
+                ['label' => 'เขียนบัตร (NFC Writer)', 'route' => 'admin.nfc-cards.writer', 'icon' => 'fas fa-pen'],
+                ['label' => 'ธุรกรรมทั้งหมด', 'route' => 'admin.nfc-transactions.index', 'icon' => 'fas fa-right-left'],
+                ['label' => 'เครื่องอ่าน NFC', 'route' => 'admin.nfc-readers.index', 'icon' => 'fas fa-tower-broadcast'],
+                ['label' => 'ส่งออกข้อมูล', 'route' => 'admin.nfc-cards.export', 'icon' => 'fas fa-file-export'],
             ],
         ],
+
+        // ───────────────────────────── สมาชิกและเครือข่าย ─────────────────────────────
+
+        [
+            'id' => 'users',
+            'section' => 'members',
+            'label' => 'ผู้ใช้และสิทธิ์',
+            'icon' => 'fas fa-users',
+            'route' => null,
+            'order' => 300,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'รายชื่อผู้ใช้', 'route' => 'admin.users.index', 'icon' => 'fas fa-list'],
+                ['label' => 'บทบาทและสิทธิ์', 'route' => 'admin.roles.index', 'icon' => 'fas fa-user-shield'],
+                ['label' => 'อนุมัตินักพัฒนา', 'route' => 'admin.developers.index', 'icon' => 'fas fa-user-gear'],
+                ['label' => 'แบบบัตรสมาชิก', 'route' => 'admin.id-card.index', 'icon' => 'fas fa-address-card'],
+            ],
+        ],
+
+        // สองผังแยกกัน (บอสสั่ง 2026-12-17) — ใบไม้ = ผังผู้บริโภค PV · มงกุฎ = ผังผู้บริหาร GP · แต่งตั้งผู้จัดการเขตเห็นเฉพาะซูเปอร์แอดมินและ CEO
+        [
+            'id' => 'mlm',
+            'section' => 'members',
+            'label' => 'สายงาน',
+            'icon' => 'fas fa-sitemap',
+            'route' => null,
+            'order' => 301,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'สมาชิกและระดับ', 'route' => 'admin.mlm.members.index', 'icon' => 'fas fa-users-cog', 'description' => 'ผู้บริโภค / นักธุรกิจ · เลื่อนระดับ · ย้ายแม่ในผังผู้บริหาร'],
+                ['label' => 'ผังผู้บริโภค (PV)', 'route' => 'admin.mlm.genealogy.index', 'icon' => 'fas fa-leaf', 'description' => 'คอมจากคะแนน PV 5 ชั้น · ผังหลัก · ผังงาน · สายเลือด'],
+                ['label' => 'ผังผู้บริหาร', 'route' => 'admin.mlm.genealogy.management', 'covers' => ['admin.mlm.reports.management'], 'icon' => 'fas fa-crown', 'description' => 'นักธุรกิจ · ค่าบริหารสายงานจาก GP 20 ชั้น'],
+                ['label' => 'ผู้มุ่งหวัง', 'route' => 'admin.mlm-prospects.index', 'icon' => 'fas fa-user-plus'],
+                ['label' => 'คำขอโอนย้ายทีม', 'route' => 'admin.team-transfer.index', 'icon' => 'fas fa-exchange-alt', 'description' => 'ย้ายสายงาน'],
+                ['label' => 'ย้ายทีมโดยตรง', 'route' => 'admin.team-transfer.direct', 'icon' => 'fas fa-random', 'description' => 'ย้ายทีมแบบตรง'],
+                ['label' => 'แม่แบบรับสมัคร', 'route' => 'admin.recruit-templates.index', 'icon' => 'fas fa-file-alt', 'description' => 'Templates สำหรับรับสมาชิก'],
+                ['label' => 'รับสมัครผ่าน LINE', 'route' => 'admin.line-recruitment.index', 'icon' => 'fab fa-line'],
+                ['label' => 'แต่งตั้งผู้จัดการเขต', 'route' => 'user.zone-appointments.index', 'icon' => 'fas fa-certificate', 'description' => 'ออกหนังสือแต่งตั้ง · ใบประกาศ · ลิงก์ตรวจสอบออนไลน์', 'condition' => 'canIssueZoneAppointments', 'strict_condition' => true],
+            ],
+        ],
+
+        // ชื่อเดิม "ระดับสมาชิก" ชนกับระดับใหม่ (ผู้บริโภค/นักธุรกิจ/คีย์แมน/CEO) → เรียกว่า "ยศ"
+        [
+            'id' => 'mlm-commission',
+            'section' => 'members',
+            'label' => 'คอมมิชชันและยศ',
+            'icon' => 'fas fa-hand-holding-dollar',
+            'route' => null,
+            'order' => 302,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'ภาพรวมสายงาน', 'route' => 'admin.mlm.reports.dashboard', 'icon' => 'fas fa-chart-pie', 'description' => 'ระดับสมาชิก · ผังผู้บริโภค (PV) · ผังผู้บริหาร (GP)'],
+                ['label' => 'คอมมิชชัน PV', 'route' => 'admin.mlm.commissions.index', 'icon' => 'fas fa-money-bill-wave'],
+                ['label' => 'PV ของสินค้า', 'route' => 'admin.mlm.product-pv.index', 'icon' => 'fas fa-tags'],
+                ['label' => 'เครื่องคิดเลขคอม PV', 'route' => 'admin.mlm.calculator', 'icon' => 'fas fa-calculator'],
+                ['label' => 'ยศสมาชิก', 'route' => 'admin.ranks.index', 'icon' => 'fas fa-medal'],
+                ['label' => 'การเลื่อนยศ', 'route' => 'admin.ranks.promotions.index', 'icon' => 'fas fa-arrow-up', 'description' => 'คำขอเลื่อนยศ (ไม่ใช่ระดับผู้บริโภค/นักธุรกิจ)'],
+                ['label' => '---', 'route' => null],
+                ['label' => 'แผนสายงาน', 'route' => 'admin.mlm.plans.index', 'icon' => 'fas fa-diagram-project'],
+                ['label' => 'ตั้งค่าสายงาน', 'route' => 'admin.mlm.settings.index', 'icon' => 'fas fa-cogs'],
+            ],
+        ],
+
+        // 🎓 (2026-10-13) ห้องเรียน — อบรมผู้ขาย/ไรเดอร์/ผู้ซื้อ + หลักสูตรทั่วไป · ตราสัญลักษณ์ · ใบประกาศ
+        [
+            'id' => 'classroom',
+            'section' => 'members',
+            'label' => 'ห้องเรียน',
+            'icon' => 'fas fa-graduation-cap',
+            'route' => null,
+            'order' => 303,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'คอร์สทั้งหมด', 'route' => 'admin.classroom.index', 'icon' => 'fas fa-book-open', 'description' => 'อบรมตามบทบาท + หลักสูตรทั่วไป'],
+                ['label' => 'สร้างหลักสูตรใหม่', 'route' => 'admin.classroom.courses.create', 'icon' => 'fas fa-plus'],
+                ['label' => 'หมวดหลักสูตร', 'route' => 'admin.classroom.categories.index', 'icon' => 'fas fa-folder'],
+                ['label' => 'ตราสัญลักษณ์', 'route' => 'admin.classroom.badges.index', 'icon' => 'fas fa-medal'],
+                ['label' => 'ใบประกาศ', 'route' => 'admin.classroom.certificates.index', 'icon' => 'fas fa-certificate'],
+            ],
+        ],
+
+        // ───────────────────────────── ร้านค้าและสินค้า ─────────────────────────────
+
+        [
+            'id' => 'ecommerce',
+            'section' => 'shops',
+            'label' => 'สินค้าและคำสั่งซื้อ',
+            'icon' => 'fas fa-cart-shopping',
+            'route' => null,
+            'order' => 400,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'ภาพรวม', 'route' => 'admin.ecommerce.dashboard', 'icon' => 'fas fa-gauge-high'],
+                ['label' => 'คำสั่งซื้อ', 'route' => 'admin.ecommerce.orders.index', 'icon' => 'fas fa-shopping-cart'],
+                ['label' => 'สินค้าทั้งหมด', 'route' => 'admin.ecommerce.products.index', 'icon' => 'fas fa-box'],
+                ['label' => 'หมวดหมู่สินค้า', 'route' => 'admin.ecommerce.categories.index', 'icon' => 'fas fa-tags'],
+                ['label' => 'รีวิวสินค้า', 'route' => 'admin.ecommerce.reviews.index', 'icon' => 'fas fa-star'],
+                ['label' => 'สินค้าที่ถูกบล็อก', 'route' => 'admin.ecommerce.products.blocked', 'icon' => 'fas fa-ban'],
+                ['label' => 'รายงานยอดขาย', 'route' => 'admin.ecommerce.reports', 'icon' => 'fas fa-chart-column'],
+            ],
+        ],
+
+        // 🏪 ร้านค้า vendor / คำขอเปิดร้าน / ร้านแนะนำ / หน้าร้าน
+        [
+            'id' => 'stores',
+            'section' => 'shops',
+            'label' => 'ร้านค้าและหน้าร้าน',
+            'icon' => 'fas fa-store',
+            'route' => null,
+            'order' => 401,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'คำขอเปิดร้าน', 'route' => 'admin.seller-applications.index', 'icon' => 'fas fa-inbox'],
+                ['label' => 'ร้านค้าทั้งหมด', 'route' => 'admin.storefront.vendor-stores.index', 'icon' => 'fas fa-store'],
+                ['label' => 'ร้านแนะนำหน้าแรก', 'route' => 'admin.featured-stores.index', 'icon' => 'fas fa-award'],
+                ['label' => 'Official Shop', 'route' => 'admin.official-shop.dashboard', 'icon' => 'fas fa-crown'],
+                ['label' => 'แบนเนอร์หน้าร้าน', 'route' => 'admin.storefront.banners.index', 'icon' => 'fas fa-image'],
+                ['label' => '---', 'route' => null],
+                ['label' => 'ตั้งค่าหน้าร้าน', 'route' => 'admin.storefront.index', 'icon' => 'fas fa-sliders'],
+            ],
+        ],
+
+        [
+            'id' => 'lazada-hub',
+            'section' => 'shops',
+            'label' => 'Lazada Hub',
+            'icon' => 'fas fa-bag-shopping',
+            'route' => null,
+            'order' => 402,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'ภาพรวม', 'route' => 'admin.lazada-hub.dashboard', 'icon' => 'fas fa-gauge-high'],
+                ['label' => 'แคตตาล็อก', 'route' => 'admin.lazada-hub.catalog.index', 'icon' => 'fas fa-layer-group'],
+                ['label' => 'นำเข้าสินค้าเข้าแคตตาล็อก', 'route' => 'admin.lazada-hub.catalog.import', 'icon' => 'fas fa-cloud-download-alt'],
+                ['label' => 'นำเข้าอัตโนมัติ', 'route' => 'admin.lazada-hub.auto-import.index', 'icon' => 'fas fa-robot'],
+                ['label' => 'นำเข้าเป็นสินค้าขายเอง', 'route' => 'admin.ecommerce.lazada-import.form', 'icon' => 'fas fa-cloud-download-alt'],
+                ['label' => 'Flash Deals หน้าแรก', 'route' => 'admin.lazada-hub.flash-deals.index', 'icon' => 'fas fa-bolt'],
+                ['label' => 'แม่หมอเสนอสินค้า', 'route' => 'admin.lazada-hub.mu-offer.index', 'icon' => 'fas fa-basket-shopping'],
+                ['label' => 'ของที่ลูกค้าอยากได้', 'route' => 'admin.lazada-hub.wishes.index', 'icon' => 'fas fa-lightbulb'],
+                // หน้าข้อมูลจาก API ร้าน (ก่อนหน้านี้ไม่มีเมนู เข้าได้จากหน้าสถิติเท่านั้น)
+                ['label' => 'ออเดอร์จากมาร์เก็ตเพลส', 'route' => 'admin.marketplace.orders.index', 'icon' => 'fas fa-receipt'],
+                ['label' => 'คอมมิชชันจากออเดอร์', 'route' => 'admin.marketplace.commissions.index', 'icon' => 'fas fa-hand-holding-dollar'],
+                ['label' => 'สินค้าที่ซิงค์มา', 'route' => 'admin.marketplace.products.index', 'icon' => 'fas fa-boxes-stacked'],
+                ['label' => 'บัญชีร้านมาร์เก็ตเพลส', 'route' => 'admin.marketplace.accounts.index', 'icon' => 'fas fa-store'],
+                ['label' => 'สถิติ', 'route' => 'admin.lazada-hub.analytics.index', 'icon' => 'fas fa-chart-line'],
+                ['label' => 'บันทึกการคลิก', 'route' => 'admin.lazada-hub.analytics.clicks', 'icon' => 'fas fa-hand-pointer'],
+                ['label' => '---', 'route' => null],
+                ['label' => 'การเชื่อมต่อ API', 'route' => 'admin.lazada-hub.connections.index', 'icon' => 'fas fa-plug'],
+            ],
+        ],
+
+        [
+            'id' => 'fresh-market',
+            'section' => 'shops',
+            'label' => 'ตลาดสดไทยพร๊อม',
+            'icon' => 'fas fa-carrot',
+            'route' => null,
+            'order' => 403,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'ภาพรวม', 'route' => 'admin.fresh-market.dashboard', 'icon' => 'fas fa-gauge-high'],
+                ['label' => 'ออเดอร์', 'route' => 'admin.fresh-market.orders', 'icon' => 'fas fa-box'],
+                ['label' => 'รายการสินค้า', 'route' => 'admin.fresh-market.listings', 'icon' => 'fas fa-carrot'],
+                ['label' => 'หมวดหมู่สินค้า', 'route' => 'admin.fresh-market.categories', 'icon' => 'fas fa-folder'],
+                ['label' => 'ผู้ขาย', 'route' => 'admin.fresh-market.sellers', 'icon' => 'fas fa-store'],
+                ['label' => 'ค่าธรรมเนียม & GP', 'route' => 'admin.fresh-market.commissions', 'icon' => 'fas fa-percent'],
+                ['label' => 'ทดสอบบอท LINE', 'route' => 'admin.fresh-market.test-line', 'icon' => 'fas fa-robot'],
+                ['label' => '---', 'route' => null],
+                ['label' => 'ตั้งค่าตลาดสด', 'route' => 'admin.fresh-market.settings', 'icon' => 'fas fa-gear'],
+            ],
+        ],
+
+        // 🎥 ไลฟ์สดขายของ · 🎁 ทิปและของขวัญ · 🏅 ของแต่งเกียรติยศ · วิดีโอรางวัล
+        [
+            'id' => 'live-gifts',
+            'section' => 'shops',
+            'label' => 'ไลฟ์ ของขวัญ วิดีโอ',
+            'icon' => 'fas fa-video',
+            'route' => null,
+            'order' => 404,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'ไลฟ์สดขายของ', 'route' => 'admin.live.index', 'icon' => 'fas fa-video', 'description' => 'เปิด/ปิดระบบ · Cloudflare Stream · ค่าบริการส่งต่อ · ไลฟ์ที่กำลังออกอากาศ'],
+                ['label' => 'ทิป & สติ๊กเกอร์ของขวัญ', 'route' => 'admin.gifts.index', 'icon' => 'fas fa-gift', 'description' => 'ค่าธรรมเนียม · เพดานต่อครั้ง/ต่อวัน · แคตตาล็อกสติ๊กเกอร์ · ประวัติการส่ง'],
+                ['label' => 'ของแต่งเกียรติยศ', 'route' => 'admin.gifts.cosmetics.index', 'icon' => 'fas fa-crown', 'description' => 'สีชื่อ · ป้ายข้างชื่อ · กรอบรูป · ราคา/วันใช้งาน · เพิกถอน'],
+                ['label' => 'วิดีโอรางวัล', 'route' => 'admin.video-rewards.dashboard', 'covers' => ['admin.video-rewards.'], 'icon' => 'fas fa-circle-play'],
+            ],
+        ],
+
+        [
+            'id' => 'software',
+            'section' => 'shops',
+            'label' => 'ขายซอฟต์แวร์',
+            'icon' => 'fas fa-laptop-code',
+            'route' => null,
+            'order' => 405,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'ซอฟต์แวร์ทั้งหมด', 'route' => 'admin.software-products.index', 'icon' => 'fas fa-box'],
+                ['label' => 'หมวดหมู่ซอฟต์แวร์', 'route' => 'admin.software-categories.index', 'icon' => 'fas fa-folder'],
+                ['label' => 'ใบเสนอราคา', 'route' => 'admin.software-quotations.index', 'icon' => 'fas fa-file-invoice'],
+                ['label' => 'แผนผ่อนชำระ', 'route' => 'admin.installment-plans.index', 'icon' => 'fas fa-calendar-check'],
+            ],
+        ],
+
+        // ───────────────────────────── ไรเดอร์และบริการ ─────────────────────────────
+
+        // 🛵 (2026-09-25) ระบบไรเดอร์
+        [
+            'id' => 'riders',
+            'section' => 'services',
+            'label' => 'ไรเดอร์',
+            'icon' => 'fas fa-motorcycle',
+            'route' => null,
+            'order' => 500,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'ใบสมัครรออนุมัติ', 'route' => 'admin.riders.pending', 'icon' => 'fas fa-clock', 'description' => 'ใบสมัครไรเดอร์ที่รอตรวจเอกสาร'],
+                ['label' => 'ไรเดอร์ทั้งหมด', 'route' => 'admin.riders.index', 'icon' => 'fas fa-motorcycle'],
+                ['label' => 'งานส่งของ', 'route' => 'admin.rider-jobs.index', 'icon' => 'fas fa-box'],
+                ['label' => 'ฝากซื้อร้านแบรนด์', 'route' => 'admin.brand-errands.index', 'icon' => 'fas fa-bag-shopping', 'description' => 'รายการฝากซื้อ และตัดสินงานที่ส่งไม่สำเร็จ'],
+                ['label' => 'ติดตามงานสด', 'route' => 'admin.riders.monitor', 'icon' => 'fas fa-tower-broadcast', 'description' => 'งานรอไรเดอร์ + ไรเดอร์ออนไลน์บนแผนที่ รีเฟรชทุก 15 วินาที'],
+                ['label' => 'แผนที่ไรเดอร์', 'route' => 'admin.riders.map', 'icon' => 'fas fa-map-location-dot'],
+                ['label' => 'สถิติงาน', 'route' => 'admin.rider-jobs.statistics', 'icon' => 'fas fa-chart-line'],
+                ['label' => 'แชทและโทรระหว่างออเดอร์', 'route' => 'admin.order-chat.settings', 'icon' => 'fas fa-comments', 'description' => 'เปิด/ปิดแชท-โทรในระบบ วันเก็บรูป/เสียง เวลาโทรสูงสุด'],
+                ['label' => '---', 'route' => null],
+                ['label' => 'ตั้งค่าค่าส่ง', 'route' => 'admin.riders.settings', 'icon' => 'fas fa-gear', 'description' => 'ค่าส่ง ส่วนแบ่งไรเดอร์ การกระจายงาน COD GPS'],
+            ],
+        ],
+
+        [
+            'id' => 'service-booking',
+            'section' => 'services',
+            'label' => 'จองบริการ',
+            'icon' => 'fas fa-screwdriver-wrench',
+            'route' => null,
+            'order' => 501,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'การจองทั้งหมด', 'route' => 'admin.service-bookings.index', 'icon' => 'fas fa-calendar-check'],
+                ['label' => 'บริการทั้งหมด', 'route' => 'admin.services.index', 'icon' => 'fas fa-screwdriver-wrench'],
+                ['label' => 'หมวดหมู่บริการ', 'route' => 'admin.service-categories.index', 'icon' => 'fas fa-folder'],
+                ['label' => 'ผู้ให้บริการ', 'route' => 'admin.service-providers.index', 'icon' => 'fas fa-user-gear', 'description' => 'จัดการผู้ให้บริการ'],
+                ['label' => 'ติดตาม GPS', 'route' => 'admin.gps-monitoring.index', 'icon' => 'fas fa-location-dot', 'description' => 'ตำแหน่งผู้ให้บริการระหว่างงาน'],
+                ['label' => 'รายงานและสถิติ', 'route' => 'admin.service-bookings.analytics', 'icon' => 'fas fa-chart-line'],
+            ],
+        ],
+
+        [
+            'id' => 'hotels',
+            'section' => 'services',
+            'label' => 'โรงแรม',
+            'icon' => 'fas fa-hotel',
+            'route' => null,
+            'order' => 502,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'การจองทั้งหมด', 'route' => 'admin.hotels.bookings.index', 'icon' => 'fas fa-calendar-check'],
+                ['label' => 'โรงแรมทั้งหมด', 'route' => 'admin.hotels.index', 'icon' => 'fas fa-building'],
+                ['label' => 'เจ้าของโรงแรม', 'route' => 'admin.hotel-owners.index', 'icon' => 'fas fa-user-tie'],
+                ['label' => 'สิ่งอำนวยความสะดวก', 'route' => 'admin.hotels.facilities.index', 'icon' => 'fas fa-concierge-bell'],
+                ['label' => 'โปรโมชั่นพิเศษ', 'route' => 'admin.hotels.special-offers.index', 'icon' => 'fas fa-gift'],
+                ['label' => 'รีวิวโรงแรม', 'route' => 'admin.hotels.reviews.index', 'icon' => 'fas fa-star'],
+                ['label' => 'สถิติการจอง', 'route' => 'admin.hotels.bookings.analytics', 'icon' => 'fas fa-chart-bar'],
+            ],
+        ],
+
+        // ───────────────────────────── ดูดวง (แม่หมอจันทรา) ─────────────────────────────
+
+        // 🔮 สิ่งที่แอดมินเปิดทุกวัน
+        [
+            'id' => 'fortune-telling',
+            'section' => 'fortune',
+            'label' => 'งานดูดวงประจำวัน',
+            'icon' => 'fas fa-wand-magic-sparkles',
+            'route' => null,
+            'order' => 600,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'ภาพรวม', 'route' => 'admin.fortune.dashboard', 'icon' => 'fas fa-gauge-high', 'description' => 'สถิติภาพรวม กราฟ รายได้'],
+                ['label' => 'ศูนย์รวมบิล', 'route' => 'admin.fortune.bills.index', 'covers' => ['admin.fortune.billing.', 'admin.fortune.readings.'], 'icon' => 'fas fa-receipt', 'description' => 'บิลทุกแพคเกจ ทุกช่องทาง ที่เดียว — Deep 39 / Celtic 99 / ฟรี · กรอง Facebook-LINE · ยืนยัน/ยกเลิก/อนุมัติ/คืนเงิน ครบในหน้าเดียว'],
+                ['label' => 'แม่หมอคุยเอง (เทคโอเวอร์)', 'route' => 'admin.fortune.takeover.index', 'icon' => 'fas fa-headset', 'description' => 'หยุด AI ให้แม่หมอ/แอดมินคุยเอง — LINE + Facebook'],
+                ['label' => 'คำถามรอตอบ', 'route' => 'admin.fortune.saved-questions.index', 'icon' => 'fas fa-circle-question', 'description' => 'คำถามที่ AI ตอบไม่ได้ รอแอดมินตอบกลับ'],
+                ['label' => 'กู้คำทำนาย Celtic', 'route' => 'admin.fortune.celtic-cross.emergency-recover', 'icon' => 'fas fa-triangle-exclamation', 'description' => 'กู้บิล Celtic ด่วน — ใส่เลขบิลแล้วระบบ re-push prompt ทันที'],
+                ['label' => 'ประวัติตรวจสลิป', 'route' => 'admin.fortune.slip-logs.index', 'icon' => 'fas fa-clock-rotate-left', 'description' => 'ประวัติการตรวจสลิปทุกครั้ง — ส่งไปเช็คจริงไหม / สลิปซ้ำไหม / บิลไหน + กรอง'],
+                ['label' => 'ยอดเข้าห้องจากเฟซบุ๊ก', 'route' => 'admin.fortune.web-funnel.index', 'icon' => 'fas fa-filter', 'description' => 'ลูกค้าจากแชทเพจ ได้กล่องลิงก์ → แตะเข้าเว็บ → คุยกับแม่หมอ → ซื้อคำทำนาย นับทีละขั้น รายวัน แยกสาขา'],
+                ['label' => 'เครื่องมือตรวจปัญหา', 'route' => 'admin.fortune.debug-tools.index', 'icon' => 'fas fa-bug', 'description' => 'Tail laravel.log + ทดสอบ AI sync + สลับแพ็กเกจบิล 39/99'],
+            ],
+        ],
+
+        [
+            'id' => 'fortune-customers',
+            'section' => 'fortune',
+            'label' => 'ลูกค้าและคอมมิชชันดูดวง',
+            'icon' => 'fas fa-user-group',
+            'route' => null,
+            'order' => 601,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'ผู้ใช้ดูดวง', 'route' => 'admin.fortune.users.index', 'icon' => 'fas fa-users', 'description' => 'จัดการผู้ใช้ที่เคยดูดวง ส่งข้อความ เพิ่มเครดิต'],
+                ['label' => 'บุคลิกลูกค้า', 'route' => 'admin.fortune.personas.index', 'icon' => 'fas fa-masks-theater', 'description' => 'ระบบจดจำบุคลิกลูกค้า — RPG card, radar chart, level, rarity tier'],
+                ['label' => 'เครดิตฟรีรายคน', 'route' => 'admin.fortune.credits.index', 'icon' => 'fas fa-gift', 'description' => 'เพิ่ม/รีเซ็ตเครดิตดูฟรีเป็นรายคน'],
+                ['label' => 'ลูกค้าที่ถูกระงับ', 'route' => 'admin.fortune.bans.index', 'icon' => 'fas fa-ban', 'description' => 'แบน user ไม่ให้บอทคุยด้วย (สแปม/ก่อกวน) — แอดมินยังคุยผ่าน Inbox ได้'],
+                ['label' => 'บล็อกคอมเมนต์แปะลิงก์', 'route' => 'admin.fortune.comment-link-blocks.index', 'icon' => 'fas fa-link-slash', 'description' => 'บอทเจอลิงก์ในคอมเมนต์ → บล็อกคนโพสต์ทันที + รวมลิงก์ตำแหน่งคอมเมนต์ให้แอดมินกดไปลบเอง · ปลดบล็อกได้ถ้าพลาด'],
+                ['label' => '---', 'route' => null],
+                ['label' => 'ภาพรวมคอมมิชชัน', 'route' => 'admin.fortune.commissions.index', 'icon' => 'fas fa-chart-line', 'description' => 'สถิติคอมมิชชั่นดูดวง L1/L2'],
+                ['label' => 'จัดการคอมมิชชัน', 'route' => 'admin.fortune.commissions.manage', 'icon' => 'fas fa-coins', 'description' => 'อนุมัติ ปฏิเสธ จ่ายเงิน ปรับจำนวน'],
+                ['label' => 'ผังสายงานดูดวง', 'route' => 'admin.fortune.referral-tree.index', 'icon' => 'fas fa-sitemap', 'description' => 'ดูโครงสร้างสายงาน L1/L2'],
+            ],
+        ],
+
+        [
+            'id' => 'fortune-content',
+            'section' => 'fortune',
+            'label' => 'คอนเทนต์และการตลาด',
+            'icon' => 'fas fa-bullhorn',
+            'route' => null,
+            'order' => 602,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'การตลาดอัตโนมัติ', 'route' => 'admin.fortune.marketing.index', 'icon' => 'fas fa-bullhorn', 'description' => 'AI สร้างข้อความ + ตั้งเวลาส่งอัตโนมัติ'],
+                ['label' => 'ดวงรายวันอัตโนมัติ', 'route' => 'admin.fortune.horoscope.index', 'icon' => 'fas fa-sun', 'description' => 'AI สร้างดวง 7 วันเกิด + โพส FB/LINE อัตโนมัติ'],
+                ['label' => 'คอนเทนต์สายมูอัตโนมัติ', 'route' => 'admin.fortune.mystic.index', 'icon' => 'fas fa-moon', 'description' => 'โพส FB อัตโนมัติ — สายมู/แก้เคล็ด/ปัญหาชีวิต/สิ่งลี้ลับ'],
+                ['label' => 'แคมเปญคอนเทนต์', 'route' => 'admin.fortune.content-campaigns.index', 'icon' => 'fas fa-calendar-days', 'description' => 'โพส FB หลายแคมเปญอิสระ คนละเวลา คนละเรื่อง'],
+                ['label' => 'รีโพสลงเพจสาขา', 'route' => 'admin.fortune.reposts.index', 'icon' => 'fas fa-retweet', 'description' => 'เอาโพสของเพจหลักไปลงเพจสาขาอัตโนมัติ เวลาเหลื่อมกัน (เช่น +30 นาที) ไม่ซ้ำกับเพจหลักในวันเดียวกัน — เปิด/ปิดรายสาขา'],
+                ['label' => 'แบนเนอร์ DM', 'route' => 'admin.fortune.banners.index', 'icon' => 'fas fa-image', 'description' => 'อัพโหลด/จัดการแบนเนอร์ที่ส่งให้ลูกค้าใน DM (reaction/comment/welcome)'],
+                ['label' => 'แบนเนอร์ชำระเงิน (QR)', 'route' => 'admin.fortune.payment-banner.index', 'icon' => 'fas fa-qrcode', 'description' => 'ฝัง Dynamic QR ใน banner ธนาคาร — anti-FB-detection + SMS checker จับคู่ได้'],
+                ['label' => 'ข้อความชวนดูดวง', 'route' => 'admin.fortune.invite-messages.index', 'icon' => 'fas fa-envelope-open-text', 'description' => 'คลังข้อความเชิญชวนแบบเนียน — ส่งแทนรูปเมื่อลูกค้าได้รูปในสัปดาห์นี้แล้ว'],
+            ],
+        ],
+
+        [
+            'id' => 'fortune-knowledge',
+            'section' => 'fortune',
+            'label' => 'คำทำนายและความรู้',
+            'icon' => 'fas fa-book-open',
+            'route' => null,
+            'order' => 603,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'หมวดหมู่คำทำนาย', 'route' => 'admin.fortune.categories.index', 'icon' => 'fas fa-folder', 'description' => 'ความรัก, การเงิน, สุขภาพ'],
+                ['label' => 'Celtic Cross', 'route' => 'admin.fortune.celtic-cross.index', 'icon' => 'fas fa-clover', 'description' => 'toggle, ราคา, prompt, กติกา/รหัสเสียง — รายการบิลย้ายไปศูนย์รวมบิลแล้ว'],
+                ['label' => 'ไพ่ทาโรต์', 'route' => 'admin.tarot.index', 'icon' => 'fas fa-layer-group', 'description' => 'จัดการไพ่และความหมาย'],
+                ['label' => 'โหราศาสตร์', 'route' => 'admin.fortune.astrology.index', 'icon' => 'fas fa-star', 'description' => 'ตารางเจ้าชนะ ดาวเคราะห์ ทดสอบ Birth Chart'],
+                ['label' => 'คลังความรู้แม่หมอ', 'route' => 'admin.fortune.knowledge.index', 'icon' => 'fas fa-book', 'description' => 'ตำราสุขภาพ/ฮวงจุ้ย/เจ้าที่/องค์เทพ/ไสยศาสตร์ ที่ AI ดึงไปทำนายตามไพ่'],
+                ['label' => 'ถามตอบสอน AI', 'route' => 'admin.fortune.admin-qa.index', 'icon' => 'fas fa-comments', 'description' => 'จับคู่ Q&A จาก FB Page Inbox → AI เลียนสไตล์แอดมินตอบ chat ลูกค้า'],
+                ['label' => 'เทมเพลตตอบกลับ', 'route' => 'admin.fortune.response-templates.index', 'icon' => 'fas fa-reply', 'description' => 'จัดการเทมเพลตคำตอบ รูปภาพ QR Code'],
+                ['label' => 'กติกาก่อนจองคิว', 'route' => 'admin.fortune.consent.index', 'icon' => 'fas fa-file-signature', 'description' => 'แก้ข้อความกติกา + คลังรูปเตือน เด้งให้ลูกค้ายืนยันก่อนออก QR ค่าครู'],
+            ],
+        ],
+
+        // 🔎 ช่องทาง FB / LINE / Telegram ตั้งในกลุ่มนี้ — เพิ่มช่องทางใหม่ต้องแก้ป้ายเมนูด้วย
+        [
+            'id' => 'fortune-channels',
+            'section' => 'fortune',
+            'label' => 'ช่องทาง เสียง และตั้งค่า',
+            'icon' => 'fas fa-sliders',
+            'route' => null,
+            'order' => 604,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'ช่องทาง FB / LINE / Telegram', 'route' => 'admin.fortune.channels.index', 'icon' => 'fas fa-inbox', 'description' => 'Facebook Messenger, LINE Official Account, Telegram — ใส่ Bot Token, ตั้ง Webhook, ทดสอบส่ง'],
+                ['label' => 'สาขา / เพจแม่หมอ', 'route' => 'admin.fortune.pages.index', 'icon' => 'fas fa-store', 'description' => 'เพิ่มเพจแม่หมอหลายเพจแบบระบบสาขา — แต่ละเพจมี token/แบรนด์/ราคาของตัวเอง และบิลจะรู้ว่ามาจากเพจไหน'],
+                ['label' => 'ออกแบบ Rich Menu', 'route' => 'admin.fortune.rich-menu.editor', 'icon' => 'fas fa-pen', 'description' => 'แก้ไขปุ่ม สี ข้อความ Rich Menu + อัปโหลดภาพเอง'],
+                ['label' => 'ติดตั้ง Rich Menu', 'route' => 'admin.fortune.rich-menu.index', 'icon' => 'fas fa-cloud-arrow-up', 'description' => 'Deploy Rich Menu ไป LINE'],
+                ['label' => 'ระบบเสียง', 'route' => 'admin.fortune.voice.index', 'icon' => 'fas fa-volume-high', 'description' => 'ตั้งค่าโมเดล/เสียง · คลังเสียงระบบ · เสียงทำนาย · ตรวจระบบ'],
+                ['label' => 'ElevenLabs (เสียงตัวละคร)', 'route' => 'admin.fortune.character-voices.index', 'icon' => 'fas fa-microphone', 'description' => 'key ElevenLabs + เลือกโมเดลเสียง (v4 / v4 Turbo / v3)'],
+                ['label' => 'บัญชีตรวจสลิป SlipOK', 'route' => 'admin.fortune.slipok-accounts.index', 'icon' => 'fas fa-building-columns', 'description' => 'หลายบัญชี SlipOK หมุนเวียนกัน quota ฟรีตัน — failover + balance'],
+                ['label' => '---', 'route' => null],
+                ['label' => 'ตั้งค่าระบบดูดวง', 'route' => 'admin.fortune.settings.index', 'covers' => ['admin.fortune.playground'], 'icon' => 'fas fa-gear', 'description' => 'ตั้งค่า Facebook, AI, ระบบ Freemium'],
+            ],
+        ],
+
+        [
+            'id' => 'fortune-public',
+            'section' => 'fortune',
+            'label' => 'ดูดวงหน้าเว็บ',
+            'icon' => 'fas fa-globe',
+            'route' => null,
+            'order' => 605,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'ดวงรายวันตามวันเกิด', 'route' => 'admin.fortune.horoscope-public.daily.index', 'icon' => 'fas fa-calendar-day', 'description' => 'ตรวจดวง 7+1 วันเกิด + สั่งสร้างซ้ำ'],
+                ['label' => 'พจนานุกรมฝัน', 'route' => 'admin.fortune.horoscope-public.dream.index', 'icon' => 'fas fa-bed', 'description' => 'สัญลักษณ์ฝัน หมวดหมู่ ผลทำนาย'],
+                ['label' => 'สถิติผู้เข้าดูดวง', 'route' => 'admin.fortune.horoscope-public.analytics', 'icon' => 'fas fa-chart-line', 'description' => 'กราฟ สถิติ Top ฝัน/เลขศาสตร์'],
+                ['label' => '---', 'route' => null],
+                ['label' => 'ตั้งค่าดูดวงหน้าเว็บ', 'route' => 'admin.fortune.horoscope-public.settings', 'icon' => 'fas fa-gear', 'description' => 'เปิด/ปิด จำกัดฟรี SEO'],
+            ],
+        ],
+
+        // ───────────────────────────── สื่อสารและ AI ─────────────────────────────
 
         [
             'id' => 'line-oa',
-            'label' => 'LINE OA & AI',
-            'icon' => '💚',
+            'section' => 'comms',
+            'label' => 'LINE OA',
+            'icon' => 'fab fa-line',
             'route' => null,
-            'order' => 51,
-            'permissions' => [],
-            'badge' => 'PRO',
-            'badge_color' => 'bg-gradient-to-r from-green-500 to-emerald-500',
-            'submenu' => [
-                // ═══════════════════════════════════════
-                // 🎯 Dashboard & Settings
-                // ═══════════════════════════════════════
-                ['label' => '⚙️ ตั้งค่า LINE OA', 'route' => 'admin.line-oa.index', 'description' => 'Access Token, Webhook, Config'],
-                ['label' => '---', 'route' => null], // Divider
-
-                // ═══════════════════════════════════════
-                // 💬 AI Chat Bot
-                // ═══════════════════════════════════════
-                ['label' => '💬 AI Chat Bot', 'route' => 'admin.line-bot.ai.index', 'description' => 'AI Settings & Conversations'],
-                ['label' => '🎨 Rich Menus', 'route' => 'admin.line-bot.rich-menu.index', 'description' => 'จัดการเมนูด่วน LINE'],                ['label' => '---', 'route' => null], // Divider
-
-                // ═══════════════════════════════════════
-                // 🤖 Keywords & Automation
-                // ═══════════════════════════════════════
-                ['label' => '🤖 Hybrid Bot Keywords', 'route' => 'admin.line-bot.keywords.index', 'description' => 'คีย์เวิร์ดอัตโนมัติ'],
-                ['label' => '   ├─ 📊 Activity Logs', 'route' => 'admin.line-bot.keywords.activity.index'],                ['label' => '---', 'route' => null], // Divider
-
-                // ═══════════════════════════════════════
-                // 📢 Broadcast
-                // ═══════════════════════════════════════
-                ['label' => '📢 Broadcast', 'route' => 'admin.line-bot.broadcast.index', 'description' => 'ส่งข้อความแบบรอบ'],
-            ],
-        ],
-
-        [
-            'id' => 'mlm',
-            'label' => 'ระบบสายงาน',
-            'icon' => '💎',
-            'route' => null,
-            'order' => 30,
+            'order' => 700,
             'permissions' => [],
             'submenu' => [
-                ['label' => '📊 Dashboard', 'route' => 'admin.mlm.reports.dashboard', 'icon' => 'fas fa-chart-pie', 'description' => 'ระดับสมาชิก · ผังผู้บริโภค (PV) · ผังผู้บริหาร (GP)'],
-                // CEO / คีย์แมน = ตำแหน่งที่แอดมินแต่งตั้ง (ตั้งในหน้าแบ่งค่า GP) — ให้หาเจอจากกลุ่ม MLM ด้วย
-                // หนังสือแต่งตั้ง + ใบประกาศผู้จัดการเขต — เฉพาะซูเปอร์แอดมิน (และไอดี CEO) · หน้าอยู่ในพื้นที่สมาชิก
-                ['label' => '📜 แต่งตั้งผู้จัดการเขต', 'route' => 'user.zone-appointments.index', 'icon' => 'fas fa-certificate', 'description' => 'ออกหนังสือแต่งตั้ง · ใบประกาศ · ลิงก์ตรวจสอบออนไลน์', 'condition' => 'canIssueZoneAppointments', 'strict_condition' => true],
-                ['label' => '👑 CEO · คีย์แมน · แบ่ง GP', 'route' => 'admin.pricing.gp-split', 'icon' => 'fas fa-user-tie', 'description' => 'ตั้ง CEO · คีย์แมน · รากกลางผังผู้บริหาร · % ต่อชั้น'],
-                ['label' => '👥 สมาชิก · ตั้งระดับสมาชิก', 'route' => 'admin.mlm.members.index', 'icon' => 'fas fa-users-cog', 'description' => 'ผู้บริโภค / นักธุรกิจ · เลื่อนระดับ · ย้ายแม่ในผังผู้บริหาร'],
-                // สองผังแยกกัน (บอสสั่ง 2026-12-17) — ใบไม้ = ผังผู้บริโภค PV · มงกุฎ = ผังผู้บริหาร GP
-                ['label' => '🌳 ผังผู้บริโภค (PV)', 'route' => 'admin.mlm.genealogy.index', 'icon' => 'fas fa-leaf', 'description' => 'คอมจากคะแนน PV 5 ชั้น · ผังหลัก · ผังงาน · สายเลือด'],
-                ['label' => '👑 ผังผู้บริหาร', 'route' => 'admin.mlm.genealogy.management', 'icon' => 'fas fa-crown', 'description' => 'นักธุรกิจ · ค่าบริหารสายงานจาก GP 20 ชั้น'],
-                ['label' => '💰 คอมมิชชั่น PV', 'route' => 'admin.mlm.commissions.index', 'icon' => 'fas fa-money-bill-wave'],
-                ['label' => '🏷️ Product PV', 'route' => 'admin.mlm.product-pv.index', 'icon' => 'fas fa-tags'],
-                // ชื่อเดิม "ระดับสมาชิก" ชนกับระดับใหม่ (ผู้บริโภค/นักธุรกิจ/คีย์แมน/CEO) → เรียกว่า "ยศ"
-                ['label' => '🏅 ยศสมาชิก (Ranks)', 'route' => 'admin.ranks.index', 'icon' => 'fas fa-medal'],
-                ['label' => '🎯 ผู้มุ่งหวัง (Prospects)', 'route' => 'admin.mlm-prospects.index', 'icon' => 'fas fa-user-plus'],
-                ['label' => '🧮 เครื่องคิดเลขคอม PV', 'route' => 'admin.mlm.calculator', 'icon' => 'fas fa-calculator'],
-                // (2026-12-18) เอาออก: แผน MLM (ใช้แผนเดียว → หน้าตั้งค่า) · รายงาน (ตัวเลขปลอม → แดชบอร์ด) · ตัวอย่าง Placement (Binary ล้วน)
-                ['label' => '---', 'route' => null], // Divider
-                ['label' => '🔄 โอนย้ายทีม', 'route' => 'admin.team-transfer.index', 'icon' => 'fas fa-exchange-alt', 'description' => 'ย้ายสายงาน'],
-                ['label' => '↔️ ย้ายทีมโดยตรง', 'route' => 'admin.team-transfer.direct', 'icon' => 'fas fa-random', 'description' => 'ย้ายทีมแบบตรง'],
-                ['label' => '📄 แม่แบบรับสมัคร', 'route' => 'admin.recruit-templates.index', 'icon' => 'fas fa-file-alt', 'description' => 'Templates สำหรับรับสมาชิก'],
-                ['label' => '⚙️ ตั้งค่าสายงาน', 'route' => 'admin.mlm.settings.index', 'icon' => 'fas fa-cogs'],
-                ['label' => '🏅 การเลื่อนยศ', 'route' => 'admin.ranks.promotions.index', 'icon' => 'fas fa-arrow-up', 'description' => 'คำขอเลื่อนยศ (ไม่ใช่ระดับผู้บริโภค/นักธุรกิจ)'],
+                ['label' => 'บอทตอบแชท AI', 'route' => 'admin.line-bot.ai.index', 'icon' => 'fas fa-robot', 'description' => 'AI Settings & Conversations'],
+                ['label' => 'คีย์เวิร์ดตอบอัตโนมัติ', 'route' => 'admin.line-bot.keywords.index', 'icon' => 'fas fa-tags', 'description' => 'คีย์เวิร์ดอัตโนมัติ'],
+                ['label' => 'ประวัติคีย์เวิร์ด', 'route' => 'admin.line-bot.keywords.activity.index', 'icon' => 'fas fa-clock-rotate-left'],
+                ['label' => 'Rich Menu', 'route' => 'admin.line-bot.rich-menu.index', 'icon' => 'fas fa-table-cells-large', 'description' => 'จัดการเมนูด่วน LINE'],
+                ['label' => 'ส่งข้อความถึงทุกคน', 'route' => 'admin.line-bot.broadcast.index', 'icon' => 'fas fa-bullhorn', 'description' => 'ส่งข้อความแบบรอบ'],
+                ['label' => 'บัญชีที่เชื่อม LINE', 'route' => 'admin.line-connections.index', 'icon' => 'fas fa-link'],
+                ['label' => '---', 'route' => null],
+                ['label' => 'ตั้งค่า LINE OA', 'route' => 'admin.line-oa.index', 'icon' => 'fas fa-gear', 'description' => 'Access Token, Webhook, Config'],
             ],
         ],
 
         [
             'id' => 'notifications',
+            'section' => 'comms',
             'label' => 'การแจ้งเตือน',
-            'icon' => '🔔',
+            'icon' => 'fas fa-bell',
             'route' => null,
-            'order' => 53,
+            'order' => 701,
             'permissions' => [],
             'submenu' => [
                 ['label' => 'ส่งการแจ้งเตือน', 'route' => 'admin.notifications.create', 'icon' => 'fas fa-paper-plane'],
-                ['label' => 'ประวัติ', 'route' => 'admin.notifications.index', 'icon' => 'fas fa-history'],
-                ['label' => 'เทมเพลต', 'route' => 'admin.notification-templates.index', 'icon' => 'fas fa-file-alt'],
-                ['label' => 'สถิติ', 'route' => 'admin.notifications.statistics', 'icon' => 'fas fa-chart-pie'],
+                ['label' => 'ประวัติการแจ้งเตือน', 'route' => 'admin.notifications.index', 'icon' => 'fas fa-history'],
+                ['label' => 'เทมเพลตแจ้งเตือน', 'route' => 'admin.notification-templates.index', 'icon' => 'fas fa-file-alt'],
+                ['label' => 'สถิติการแจ้งเตือน', 'route' => 'admin.notifications.statistics', 'icon' => 'fas fa-chart-pie'],
+            ],
+        ],
+
+        [
+            'id' => 'email',
+            'section' => 'comms',
+            'label' => 'อีเมล',
+            'icon' => 'fas fa-envelope',
+            'route' => null,
+            'order' => 702,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'ภาพรวม', 'route' => 'admin.email.index', 'icon' => 'fas fa-envelope'],
+                ['label' => 'เทมเพลตอีเมล', 'route' => 'admin.email.templates.index', 'icon' => 'fas fa-file-lines'],
+                ['label' => 'ประวัติการส่ง', 'route' => 'admin.email.logs', 'icon' => 'fas fa-clock-rotate-left'],
+                ['label' => '---', 'route' => null],
+                ['label' => 'ผู้ให้บริการอีเมล', 'route' => 'admin.email.providers', 'icon' => 'fas fa-server'],
+            ],
+        ],
+
+        [
+            'id' => 'ai-bots',
+            'section' => 'comms',
+            'label' => 'บอทและผู้ช่วย AI',
+            'icon' => 'fas fa-robot',
+            'route' => null,
+            'order' => 703,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'บอท AI ทั้งหมด', 'route' => 'admin.ai-bots.index', 'icon' => 'fas fa-robot'],
+                ['label' => 'น้อง Eve ผู้ช่วย', 'route' => 'admin.eve.settings.index', 'icon' => 'fas fa-comment-dots'],
+                ['label' => 'ติดตามการทำงาน AI', 'route' => 'admin.ai-monitoring.index', 'icon' => 'fas fa-heartbeat'],
+                ['label' => 'ผู้ให้บริการ AI', 'route' => 'admin.ai-providers.index', 'icon' => 'fas fa-plug'],
+                ['label' => 'ผู้ให้บริการสร้างภาพ', 'route' => 'admin.ai-gen.providers.index', 'icon' => 'fas fa-palette', 'description' => 'ใช้กับระบบโพสต์ดวงอัตโนมัติ'],
+                ['label' => '---', 'route' => null],
+                ['label' => 'ตั้งค่าสร้างภาพ', 'route' => 'admin.ai-gen.settings', 'icon' => 'fas fa-gear'],
+            ],
+        ],
+
+        // 🔑 (2026-11-04) key ของทุกผู้ให้บริการ AI รวมไว้ที่เดียว — เจ้าของขอให้เป็นเมนูด้านนอก
+        [
+            'id' => 'ai-account-pools',
+            'section' => 'comms',
+            'label' => 'คีย์ AI (Account Pools)',
+            'icon' => 'fas fa-key',
+            'route' => null,
+            'order' => 704,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'คีย์ AI ทั้งหมด', 'route' => 'admin.ai-api-keys.index', 'icon' => 'fas fa-key', 'description' => 'เพิ่ม/ปิด/ทดสอบ key ของ Gemini, OpenAI, Claude, Groq ฯลฯ — ระบบหมุนใช้อัตโนมัติ'],
+                ['label' => 'การใช้งานและค่าใช้จ่าย', 'route' => 'admin.ai-api-keys.usage-dashboard', 'icon' => 'fas fa-chart-line', 'description' => 'กราฟการใช้ token และค่าใช้จ่ายของแต่ละ key'],
+                ['label' => 'ประวัติการเรียก AI', 'route' => 'admin.ai-api-keys.logs', 'icon' => 'fas fa-clock-rotate-left', 'description' => 'ประวัติการเรียกแต่ละครั้ง สำเร็จ/ล้มเหลว'],
+                ['label' => 'ElevenLabs (เสียงตัวละคร)', 'route' => 'admin.fortune.character-voices.index', 'icon' => 'fas fa-microphone', 'description' => 'key ElevenLabs + เลือกโมเดลเสียง (v4 / v4 Turbo / v3)'],
+            ],
+        ],
+
+        // ───────────────────────────── ระบบ ─────────────────────────────
+
+        [
+            'id' => 'analytics',
+            'section' => 'system',
+            'label' => 'สถิติและรายงาน',
+            'icon' => 'fas fa-chart-column',
+            'route' => null,
+            'order' => 800,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'ภาพรวมระบบ', 'route' => 'admin.analytics.index', 'icon' => 'fas fa-gauge-high', 'description' => 'System Analytics'],
+                ['label' => 'รายงานรวมทุกฝ่าย', 'route' => 'admin.unified-reports.index', 'icon' => 'fas fa-file-lines'],
+                ['label' => 'สถิติการเข้าชม', 'route' => 'admin.analytics.page-views.index', 'icon' => 'fas fa-eye', 'description' => 'Page Views Analytics'],
+                ['label' => 'ผู้เข้าชมตอนนี้', 'route' => 'admin.analytics.page-views.realtime', 'icon' => 'fas fa-bolt', 'description' => 'ดูการเข้าชมแบบเรียลไทม์'],
+                ['label' => 'หน้าที่ถูกเปิด', 'route' => 'admin.analytics.page-views.pages', 'icon' => 'fas fa-file-lines', 'description' => 'รายละเอียดแต่ละหน้า'],
+                ['label' => 'ที่มาของผู้เข้าชม', 'route' => 'admin.analytics.page-views.sources', 'icon' => 'fas fa-link', 'description' => 'แหล่งที่มาของผู้เยี่ยมชม'],
+                ['label' => 'อุปกรณ์ผู้เข้าชม', 'route' => 'admin.analytics.page-views.devices', 'icon' => 'fas fa-mobile-screen', 'description' => 'สถิติตามอุปกรณ์/Browser'],
+                ['label' => '---', 'route' => null],
+                ['label' => 'ตั้งค่า SEO', 'route' => 'admin.seo.index', 'icon' => 'fas fa-magnifying-glass', 'description' => 'ตั้งค่า Meta Tags และ SEO'],
+            ],
+        ],
+
+        // 📱 แอปเป็น standalone — แอดมินคุมได้เฉพาะ push, แบนเนอร์, สถิติเครื่อง + 🔗 จับคู่แอปแอดมิน
+        [
+            'id' => 'mobile-app',
+            'section' => 'system',
+            'label' => 'แอปมือถือ',
+            'icon' => 'fas fa-mobile-screen',
+            'route' => null,
+            'order' => 801,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'ภาพรวมแอป', 'route' => 'admin.mobile-app.index', 'icon' => 'fas fa-mobile-alt', 'description' => 'จัดการแอพมือถือ'],
+                ['label' => 'ส่ง Push', 'route' => 'admin.mobile-app.push.index', 'icon' => 'fas fa-bell', 'description' => 'ส่งข้อความถึงผู้ใช้'],
+                ['label' => 'แบนเนอร์แคมเปญแอป', 'route' => 'admin.app-banners.index', 'icon' => 'fas fa-ad', 'description' => 'แบนเนอร์หน้าแรก/ตลาดสด/ไรเดอร์/ร้านค้าในแอป พร้อมพรีวิว'],
+                ['label' => 'จับคู่แอปแอดมิน', 'route' => 'admin.mobile-pair.index', 'icon' => 'fas fa-qrcode', 'description' => 'สแกน QR เข้าแอปไทยพร้อม แอดมิน · ดู/ถอดเครื่องที่จับคู่แล้ว'],
+                ['label' => 'สถิติเครื่องที่ใช้แอป', 'route' => 'admin.mobile-app.analytics.index', 'icon' => 'fas fa-chart-bar', 'description' => 'สถิติเครื่องที่ลงทะเบียน'],
+            ],
+        ],
+
+        // 🔑 เข้าสู่ระบบด้วยบัญชีภายนอก (ใช้ทั้งเว็บและแอป) — LINE ตั้งที่ LINE OA → ตั้งค่า LINE OA
+        [
+            'id' => 'login-auth',
+            'section' => 'system',
+            'label' => 'การเข้าสู่ระบบ',
+            'icon' => 'fas fa-right-to-bracket',
+            'route' => null,
+            'order' => 802,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'เข้าสู่ระบบด้วย Facebook', 'route' => 'admin.auth.facebook-oauth.index', 'icon' => 'fab fa-facebook', 'description' => 'App ID / App Secret ของ Facebook Login'],
+                ['label' => 'เข้าสู่ระบบด้วย Google', 'route' => 'admin.auth.google-oauth.index', 'icon' => 'fab fa-google', 'description' => 'Client ID / Client secret จาก Google Cloud'],
+                ['label' => 'ตั้งค่า OTP', 'route' => 'admin.otp.settings', 'icon' => 'fas fa-mobile-alt'],
+                ['label' => 'ตั้งค่า 2FA', 'route' => 'admin.two-factor.settings', 'icon' => 'fas fa-key'],
             ],
         ],
 
         [
             'id' => 'security',
+            'section' => 'system',
             'label' => 'ความปลอดภัย',
-            'icon' => '🔒',
+            'icon' => 'fas fa-shield-halved',
             'route' => null,
-            'order' => 61,
+            'order' => 803,
             'permissions' => [],
             'submenu' => [
-                ['label' => 'ภาพรวม', 'route' => 'admin.security.index', 'icon' => 'fas fa-shield-alt'],
-                ['label' => 'Threat Intelligence', 'route' => 'admin.security.threat-intelligence', 'icon' => 'fas fa-bug'],
-                ['label' => 'Analytics', 'route' => 'admin.security.analytics', 'icon' => 'fas fa-chart-line'],
-                ['label' => 'ตั้งค่า OTP', 'route' => 'admin.otp.settings', 'icon' => 'fas fa-mobile-alt'],
-                ['label' => 'ตั้งค่า 2FA', 'route' => 'admin.two-factor.settings', 'icon' => 'fas fa-key'],
-                ['label' => '---', 'route' => null], // Divider
+                ['label' => 'ภาพรวมความปลอดภัย', 'route' => 'admin.security.index', 'icon' => 'fas fa-shield-alt'],
+                ['label' => 'ภัยคุกคามและ IP เสี่ยง', 'route' => 'admin.security.threat-intelligence', 'icon' => 'fas fa-bug'],
+                ['label' => 'สถิติความปลอดภัย', 'route' => 'admin.security.analytics', 'icon' => 'fas fa-chart-line'],
                 ['label' => 'ป้องกันการละเมิด', 'route' => 'admin.anti-abuse.dashboard', 'icon' => 'fas fa-user-shield', 'description' => 'Anti-Abuse System'],
-                ['label' => 'รายงาน & แบน ข้ามฝ่าย', 'route' => 'admin.moderation.reports.index', 'icon' => 'fas fa-flag', 'description' => 'ผู้ซื้อ · ร้าน · ไรเดอร์ รายงาน/บล็อก/แบนกัน'],
-            ],
-        ],
-
-        [
-            'id' => 'analytics',
-            'label' => 'Analytics & SEO',
-            'icon' => '📉',
-            'route' => null,
-            'order' => 60,
-            'permissions' => [],
-            'badge' => 'NEW',
-            'badge_color' => 'bg-gradient-to-r from-blue-500 to-cyan-500',
-            'submenu' => [
-                ['label' => '📊 ภาพรวมระบบ', 'route' => 'admin.analytics.index', 'description' => 'System Analytics'],
-                ['label' => '---', 'route' => null], // Divider
-                ['label' => '👁️ สถิติการเข้าชม', 'route' => 'admin.analytics.page-views.index', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-green-500 to-emerald-500', 'description' => 'Page Views Analytics'],
-                ['label' => '   ├─ ⚡ Real-time', 'route' => 'admin.analytics.page-views.realtime', 'description' => 'ดูการเข้าชมแบบเรียลไทม์'],
-                ['label' => '   ├─ 📄 หน้าทั้งหมด', 'route' => 'admin.analytics.page-views.pages', 'description' => 'รายละเอียดแต่ละหน้า'],
-                ['label' => '   ├─ 🔗 Traffic Sources', 'route' => 'admin.analytics.page-views.sources', 'description' => 'แหล่งที่มาของผู้เยี่ยมชม'],
-                ['label' => '   └─ 📱 อุปกรณ์', 'route' => 'admin.analytics.page-views.devices', 'description' => 'สถิติตามอุปกรณ์/Browser'],
-                ['label' => '---', 'route' => null], // Divider
-                ['label' => '🔍 SEO Settings', 'route' => 'admin.seo.index', 'description' => 'ตั้งค่า Meta Tags และ SEO'],
-            ],
-        ],
-
-        // =============================================
-        // 🔮 ระบบดูดวง Multi-Channel - Fortune Telling
-        // =============================================
-        [
-            'id' => 'fortune-telling',
-            'label' => 'ระบบดูดวง',
-            'icon' => '🔮',
-            'route' => null,
-            'order' => 40,
-            'permissions' => [],
-            'badge' => 'NEW',
-            'badge_color' => 'bg-gradient-to-r from-purple-500 to-indigo-600',
-            'submenu' => [
-                // ═══ งานประจำวัน — สิ่งที่แอดมินเปิดทุกวัน ═══
-                ['label' => '🧾 ศูนย์รวมบิลดูดวง', 'route' => 'admin.fortune.bills.index', 'description' => 'บิลทุกแพคเกจ ทุกช่องทาง ที่เดียว — Deep 39 / Celtic 99 / ฟรี · กรอง Facebook-LINE · ยืนยัน/ยกเลิก/อนุมัติ/คืนเงิน ครบในหน้าเดียว'],
-                ['label' => '📊 Dashboard', 'route' => 'admin.fortune.dashboard', 'description' => 'สถิติภาพรวม กราฟ รายได้'],
-                ['label' => '🌙 ยอดเข้าห้องแม่หมอ (FB → เว็บ)', 'route' => 'admin.fortune.web-funnel.index', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-indigo-500 to-purple-600', 'description' => 'ลูกค้าจากแชทเพจ ได้กล่องลิงก์ → แตะเข้าเว็บ → คุยกับแม่หมอ → ซื้อคำทำนาย นับทีละขั้น รายวัน แยกสาขา'],
-                ['label' => '🎯 เทคโอเวอร์ (แม่หมอคุยเอง)', 'route' => 'admin.fortune.takeover.index', 'description' => 'หยุด AI ให้แม่หมอ/แอดมินคุยเอง — LINE + Facebook'],
-                ['label' => '❓ คำถามรอตอบ', 'route' => 'admin.fortune.saved-questions.index', 'description' => 'คำถามที่ AI ตอบไม่ได้ รอแอดมินตอบกลับ'],
-                ['label' => '👥 ผู้ใช้ดูดวง', 'route' => 'admin.fortune.users.index', 'description' => 'จัดการผู้ใช้ที่เคยดูดวง ส่งข้อความ เพิ่มเครดิต'],
-                ['label' => '🎴 บุคลิกลูกค้า (RPG)', 'route' => 'admin.fortune.personas.index', 'description' => 'ระบบจดจำบุคลิกลูกค้า — RPG card, radar chart, level, rarity tier'],
-                ['label' => '🚫 ระบบคุก (แบน user)', 'route' => 'admin.fortune.bans.index', 'description' => 'แบน user ไม่ให้บอทคุยด้วย (สแปม/ก่อกวน) — แอดมินยังคุยผ่าน Inbox ได้'],
-                ['label' => '🔗 คอมเมนต์แปะลิงก์ (บล็อกอัตโนมัติ)', 'route' => 'admin.fortune.comment-link-blocks.index', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-red-500 to-orange-500', 'description' => 'บอทเจอลิงก์ในคอมเมนต์ → บล็อกคนโพสต์ทันที + รวมลิงก์ตำแหน่งคอมเมนต์ให้แอดมินกดไปลบเอง · ปลดบล็อกได้ถ้าพลาด'],
-                ['label' => '🧾 ประวัติตรวจสลิป (SlipOK)', 'route' => 'admin.fortune.slip-logs.index', 'description' => 'ประวัติการตรวจสลิปทุกครั้ง — ส่งไปเช็คจริงไหม / สลิปซ้ำไหม / บิลไหน + กรอง'],
-                ['label' => '🚨 Emergency Recover (Celtic)', 'route' => 'admin.fortune.celtic-cross.emergency-recover', 'description' => 'กู้บิล Celtic ด่วน — ใส่เลขบิลแล้วระบบ re-push prompt ทันที'],
-                ['label' => '🐛 Debug Tools', 'route' => 'admin.fortune.debug-tools.index', 'description' => 'Tail laravel.log + ทดสอบ AI sync + สลับแพ็กเกจบิล 39/99'],
-                ['label' => '---', 'route' => null],
-                // ═══ เงิน & สายงาน ═══
-                ['label' => '📊 ภาพรวมคอมมิชชั่น', 'route' => 'admin.fortune.commissions.index', 'description' => 'สถิติคอมมิชชั่นดูดวง L1/L2'],
-                ['label' => '⚙️ จัดการคอมมิชชั่น', 'route' => 'admin.fortune.commissions.manage', 'description' => 'อนุมัติ ปฏิเสธ จ่ายเงิน ปรับจำนวน'],
-                ['label' => '🌳 ผังสายงานดูดวง', 'route' => 'admin.fortune.referral-tree.index', 'description' => 'ดูโครงสร้างสายงาน L1/L2'],
-                ['label' => '🎁 เครดิตฟรีรายคน', 'route' => 'admin.fortune.credits.index', 'description' => 'เพิ่ม/รีเซ็ตเครดิตดูฟรีเป็นรายคน'],
-                ['label' => '---', 'route' => null],
-                // ═══ คอนเทนต์ & การตลาดอัตโนมัติ ═══
-                ['label' => '📣 การตลาดอัตโนมัติ', 'route' => 'admin.fortune.marketing.index', 'description' => 'AI สร้างข้อความ + ตั้งเวลาส่งอัตโนมัติ'],
-                ['label' => '🌟 ดวงรายวันอัตโนมัติ', 'route' => 'admin.fortune.horoscope.index', 'description' => 'AI สร้างดวง 7 วันเกิด + โพส FB/LINE อัตโนมัติ'],
-                ['label' => '🌙 คอนเทนต์สายมูอัตโนมัติ', 'route' => 'admin.fortune.mystic.index', 'description' => 'โพส FB อัตโนมัติ — สายมู/แก้เคล็ด/ปัญหาชีวิต/สิ่งลี้ลับ'],
-                ['label' => '📣 แคมเปญคอนเทนต์อัตโนมัติ', 'route' => 'admin.fortune.content-campaigns.index', 'description' => 'โพส FB หลายแคมเปญอิสระ คนละเวลา คนละเรื่อง'],
-                ['label' => '🖼️ แบนเนอร์ DM', 'route' => 'admin.fortune.banners.index', 'description' => 'อัพโหลด/จัดการแบนเนอร์ที่ส่งให้ลูกค้าใน DM (reaction/comment/welcome)'],
-                ['label' => '💬 ข้อความชวนดูดวง (สุ่ม)', 'route' => 'admin.fortune.invite-messages.index', 'description' => 'คลังข้อความเชิญชวนแบบเนียน — ส่งแทนรูปเมื่อลูกค้าได้รูปในสัปดาห์นี้แล้ว'],
-                ['label' => '🎨 Payment Banner (QR+ธนาคาร)', 'route' => 'admin.fortune.payment-banner.index', 'description' => 'ฝัง Dynamic QR ใน banner ธนาคาร — anti-FB-detection + SMS checker จับคู่ได้'],
-                ['label' => '---', 'route' => null],
-                // ═══ ⚙️ ตั้งค่า — ตั้งครั้งเดียวแล้วแทบไม่แตะ (แยกออกจากงานประจำวันชัดเจน) ═══
-                ['label' => '⚙️ ตั้งค่าระบบดูดวง', 'route' => 'admin.fortune.settings.index', 'description' => 'ตั้งค่า Facebook, AI, ระบบ Freemium'],
-                ['label' => '⚙️ ตั้งค่า Celtic Cross (99฿)', 'route' => 'admin.fortune.celtic-cross.index', 'description' => 'toggle, ราคา, prompt, กติกา/รหัสเสียง — รายการบิลย้ายไปศูนย์รวมบิลแล้ว'],
-                ['label' => '🏬 สาขา / เพจแม่หมอ', 'route' => 'admin.fortune.pages.index', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-amber-500 to-orange-500', 'description' => 'เพิ่มเพจแม่หมอหลายเพจแบบระบบสาขา — แต่ละเพจมี token/แบรนด์/ราคาของตัวเอง และบิลจะรู้ว่ามาจากเพจไหน'],
-                // 🔁 (2026-11-07) รีโพสจากเพจหลักลงเพจสาขาอัตโนมัติ — ตารางเหลื่อมเวลา
-                ['label' => '🔁 รีโพสลงเพจสาขา', 'route' => 'admin.fortune.reposts.index', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-amber-500 to-orange-500', 'description' => 'เอาโพสของเพจหลักไปลงเพจสาขาอัตโนมัติ เวลาเหลื่อมกัน (เช่น +30 นาที) ไม่ซ้ำกับเพจหลักในวันเดียวกัน — เปิด/ปิดรายสาขา'],
-                // 🔎 (2026-09-19) เจ้าของหาหน้าตั้งค่า Telegram ไม่เจอ — หน้ามีมาตั้งแต่ v4.0.486
-                //    แต่ป้าย/คำอธิบายยังเขียนแค่ FB+LINE ⇒ กวาดสายตาหาเท่าไหร่ก็ไม่เจอ
-                //    บทเรียน: เพิ่มช่องทางใหม่ในหน้าเดิม ต้องแก้ป้ายเมนูด้วย ไม่งั้นของที่ทำเสร็จแล้วเหมือนไม่มี
-                ['label' => '⚙️ ช่องทางรับข้อความ (FB / LINE / Telegram)', 'route' => 'admin.fortune.channels.index', 'description' => 'Facebook Messenger, LINE Official Account, Telegram — ใส่ Bot Token, ตั้ง Webhook, ทดสอบส่ง'],
-                ['label' => '⚙️ หมวดหมู่การทำนาย', 'route' => 'admin.fortune.categories.index', 'description' => 'ความรัก, การเงิน, สุขภาพ'],
-                ['label' => '⚙️ กติกาก่อนจองคิว', 'route' => 'admin.fortune.consent.index', 'description' => 'แก้ข้อความกติกา + คลังรูปเตือน เด้งให้ลูกค้ายืนยันก่อนออก QR ค่าครู'],
-                ['label' => '⚙️ เทมเพลตตอบกลับ', 'route' => 'admin.fortune.response-templates.index', 'description' => 'จัดการเทมเพลตคำตอบ รูปภาพ QR Code'],
-                ['label' => '⚙️ คลังความรู้แม่หมอ (RAG)', 'route' => 'admin.fortune.knowledge.index', 'description' => 'ตำราสุขภาพ/ฮวงจุ้ย/เจ้าที่/องค์เทพ/ไสยศาสตร์ ที่ AI ดึงไปทำนายตามไพ่'],
-                ['label' => '⚙️ RAG Admin Q&A', 'route' => 'admin.fortune.admin-qa.index', 'description' => 'จับคู่ Q&A จาก FB Page Inbox → AI เลียนสไตล์แอดมินตอบ chat ลูกค้า'],
-                ['label' => '⚙️ โหราศาสตร์', 'route' => 'admin.fortune.astrology.index', 'description' => 'ตารางเจ้าชนะ ดาวเคราะห์ ทดสอบ Birth Chart'],
-                ['label' => '⚙️ ระบบไพ่ทาโรต์', 'route' => 'admin.tarot.index', 'description' => 'จัดการไพ่และความหมาย'],
-                ['label' => '⚙️ จัดการเสียง (Voice)', 'route' => 'admin.fortune.voice.index', 'description' => 'ตั้งค่าโมเดล/เสียง · คลังเสียงระบบ · เสียงทำนาย · ตรวจระบบ'],
-                ['label' => '🎭 เสียงพากย์ตัวละคร', 'route' => 'admin.fortune.character-voices.index', 'description' => 'แม่หมอจันทรา / น้องบุษบา — ElevenLabs V3 ผ่าน X-DREAMER · ฟังเสียงตัวอย่างแล้วเลือก'],
-                ['label' => '⚙️ SlipOK Account Pool', 'route' => 'admin.fortune.slipok-accounts.index', 'description' => 'หลายบัญชี SlipOK หมุนเวียนกัน quota ฟรีตัน — failover + balance'],
-                ['label' => '⚙️ Rich Menu Editor', 'route' => 'admin.fortune.rich-menu.editor', 'description' => 'แก้ไขปุ่ม สี ข้อความ Rich Menu + อัปโหลดภาพเอง'],
-                ['label' => '⚙️ Rich Menu Deploy', 'route' => 'admin.fortune.rich-menu.index', 'description' => 'Deploy Rich Menu ไป LINE'],
-                ['label' => '---', 'route' => null],
-                // ═══ ดูดวงสาธารณะ (หน้าเว็บ) ═══
-                ['label' => '🌙 ตั้งค่าดูดวงสาธารณะ', 'route' => 'admin.fortune.horoscope-public.settings', 'description' => 'เปิด/ปิด จำกัดฟรี SEO'],
-                ['label' => '🗓️ ดวงรายวัน (วันเกิด)', 'route' => 'admin.fortune.horoscope-public.daily.index', 'description' => 'ตรวจดวง 7+1 วันเกิด + สั่งสร้างซ้ำ'],
-                ['label' => '💤 พจนานุกรมฝัน', 'route' => 'admin.fortune.horoscope-public.dream.index', 'description' => 'สัญลักษณ์ฝัน หมวดหมู่ ผลทำนาย'],
-                ['label' => '📈 สถิติดูดวงสาธารณะ', 'route' => 'admin.fortune.horoscope-public.analytics', 'description' => 'กราฟ สถิติ Top ฝัน/เลขศาสตร์'],
+                ['label' => 'Cloudflare', 'route' => 'admin.cloudflare.index', 'icon' => 'fas fa-cloud', 'description' => 'จัดการ CDN'],
             ],
         ],
 
         [
             'id' => 'settings',
+            'section' => 'system',
             'label' => 'ตั้งค่าระบบ',
-            'icon' => '⚙️',
+            'icon' => 'fas fa-gear',
             'route' => null,
-            'order' => 70,
+            'order' => 804,
             'permissions' => [],
             'submenu' => [
                 ['label' => 'ตั้งค่าทั่วไป', 'route' => 'admin.settings.index', 'icon' => 'fas fa-cog'],
-                // 🔑 เข้าสู่ระบบด้วยบัญชีภายนอก (ใช้ทั้งเว็บและแอป) — LINE ตั้งที่ LINE OA & AI → ตั้งค่า LINE OA
-                ['label' => 'เข้าสู่ระบบด้วย Facebook', 'route' => 'admin.auth.facebook-oauth.index', 'icon' => 'fab fa-facebook', 'description' => 'App ID / App Secret ของ Facebook Login'],
-                ['label' => 'เข้าสู่ระบบด้วย Google', 'route' => 'admin.auth.google-oauth.index', 'icon' => 'fab fa-google', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-blue-500 to-cyan-500', 'description' => 'Client ID / Client secret จาก Google Cloud'],
-                // =====================================================
-                // 📱 Mobile App Management (3 อย่างเท่านั้น)
-                // แอพเป็น Standalone - Admin ควบคุมได้เฉพาะ:
-                // 1. Push Notifications
-                // 2. Banner โฆษณา
-                // 3. Device Analytics
-                // =====================================================
-                ['label' => 'Mobile App', 'route' => 'admin.mobile-app.index', 'icon' => 'fas fa-mobile-alt', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-blue-500 to-cyan-500', 'description' => 'จัดการแอพมือถือ'],
-                // 🔗 แอปไทยพร้อม แอดมิน — สแกน QR จับคู่ + ดู/ถอดเครื่องที่จับคู่แล้วของทุกแอดมิน
-                ['label' => 'จับคู่แอปแอดมิน', 'route' => 'admin.mobile-pair.index', 'icon' => 'fas fa-qrcode', 'description' => 'สแกน QR เข้าแอปไทยพร้อม แอดมิน · ดู/ถอดเครื่องที่จับคู่แล้ว'],
-                ['label' => 'Push Notifications', 'route' => 'admin.mobile-app.push.index', 'icon' => 'fas fa-bell', 'description' => 'ส่งข้อความถึงผู้ใช้'],
-                ['label' => 'แบนเนอร์แคมเปญแอป', 'route' => 'admin.app-banners.index', 'icon' => 'fas fa-ad', 'badge' => 'NEW', 'badge_color' => 'bg-gradient-to-r from-amber-500 to-yellow-500', 'description' => 'แบนเนอร์หน้าแรก/ตลาดสด/ไรเดอร์/ร้านค้าในแอป พร้อมพรีวิว'],
-                ['label' => 'Device Analytics', 'route' => 'admin.mobile-app.analytics.index', 'icon' => 'fas fa-chart-bar', 'description' => 'สถิติเครื่องที่ลงทะเบียน'],
-                ['label' => 'ตั้งค่า OCR', 'route' => 'admin.settings.ocr', 'icon' => 'fas fa-file-image'],
-                ['label' => '---', 'route' => null], // Divider
-                ['label' => 'ไอคอน', 'route' => 'admin.icons.index', 'icon' => 'fas fa-icons', 'description' => 'จัดการไอคอนระบบ'],
+                ['label' => 'ข้อมูลเว็บไซต์', 'route' => 'admin.site-settings.index', 'icon' => 'fas fa-globe'],
+                ['label' => 'แถบหัวเว็บ', 'route' => 'admin.header-settings.index', 'icon' => 'fas fa-window-maximize'],
+                ['label' => 'Google Maps', 'route' => 'admin.settings.google-maps', 'icon' => 'fas fa-map-location-dot'],
+                ['label' => 'ตั้งค่าอ่านเอกสาร (OCR)', 'route' => 'admin.settings.ocr', 'icon' => 'fas fa-file-image'],
+                ['label' => 'สโลแกน', 'route' => 'admin.slogans.index', 'icon' => 'fas fa-quote-left'],
+                ['label' => 'คลังไอคอน', 'route' => 'admin.icons.index', 'icon' => 'fas fa-icons', 'description' => 'จัดการไอคอนระบบ'],
                 ['label' => 'เครื่องมือลอย', 'route' => 'admin.floating-tools.index', 'icon' => 'fas fa-toolbox', 'description' => 'Floating Widgets'],
-                ['label' => 'Cloudflare', 'route' => 'admin.cloudflare.index', 'icon' => 'fas fa-cloud', 'description' => 'จัดการ CDN'],
+                ['label' => 'แคช', 'route' => 'admin.cache.index', 'icon' => 'fas fa-database'],
+                ['label' => 'คู่มือผู้ดูแลระบบ', 'route' => 'admin.user-guide.index', 'icon' => 'fas fa-book-open'],
             ],
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | หมวดของเมนูแอดมิน (หัวข้อใหญ่ใน sidebar) — เรียงตามลำดับที่แสดง
+    |--------------------------------------------------------------------------
+    |
+    | กติกาจัดหมวด (2026-12-22 เจ้าของสั่ง "จัดหมวดหมู่ใหม่ให้ดี ไม่มั่ว"):
+    |   1. ทุกกลุ่มใน 'admin' ต้องมี 'section' ตรงกับคีย์ด้านล่าง (ยกเว้นลิงก์บนสุด 2 อัน)
+    |   2. หน้าหนึ่งอยู่ในเมนูที่เดียว — ห้ามใส่ซ้ำสองกลุ่ม (ยกเว้นเสียงตัวละครที่อยู่ในคีย์ AI ด้วย)
+    |   3. ในกลุ่ม: ภาพรวม → งานที่ใช้บ่อย → รายงาน → เส้นคั่น → ตั้งค่า
+    |   4. กลุ่มละไม่เกิน ~11 รายการ ป้ายภาษาไทย ไม่มีอีโมจิ ใช้ไอคอน Font Awesome
+    |   ตรวจโดย tests/Feature/Admin/AdminMenuStructureTest.php
+    |
+    */
+
+    'sections' => [
+        'admin' => [
+            'daily' => ['label' => 'งานประจำวัน', 'icon' => 'fas fa-inbox'],
+            'finance' => ['label' => 'การเงิน', 'icon' => 'fas fa-coins'],
+            'members' => ['label' => 'สมาชิกและเครือข่าย', 'icon' => 'fas fa-users'],
+            'shops' => ['label' => 'ร้านค้าและสินค้า', 'icon' => 'fas fa-store'],
+            'services' => ['label' => 'ไรเดอร์และบริการ', 'icon' => 'fas fa-motorcycle'],
+            'fortune' => ['label' => 'ดูดวง', 'icon' => 'fas fa-moon'],
+            'comms' => ['label' => 'สื่อสารและ AI', 'icon' => 'fas fa-comments'],
+            'system' => ['label' => 'ระบบ', 'icon' => 'fas fa-gear'],
         ],
     ],
 

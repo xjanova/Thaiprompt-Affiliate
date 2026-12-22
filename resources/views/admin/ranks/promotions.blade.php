@@ -1,29 +1,20 @@
 {{--
-    การเลื่อนยศ — ธีม V4 (2026-12-18 ยกจาก v3)
+    การเลื่อนยศ — โต๊ะอนุมัติ
     ข้อมูล: RankController::promotions ส่ง $promotions (กรอง ?status= ได้) · $statusCounts นับทั้งตาราง · $status ที่เลือก
     อนุมัติ  POST admin.ranks.promotions.approve · ปฏิเสธ POST admin.ranks.promotions.reject (ช่อง reason)
-    สิ่งที่เปลี่ยน:
-      - สถิติเดิมนับจากหน้าปัจจุบัน 20 แถว → ตอนนี้นับทั้งตาราง (controller)
-      - สถานะ "ใช้งานอยู่ / หมดอายุ" เดิมแสดงเป็น "ปฏิเสธ" → แยกป้ายตามจริง
-      - ป๊อปอัปปฏิเสธเดิมต่อ URL เอง → ใช้ route() ของแต่ละแถว เปิดเป็นฟอร์มในแถว
-      - ปุ่มอนุมัติ/ปฏิเสธมี confirm + กันกดซ้ำ (controller กันคำขอที่ไม่ใช่ "รออนุมัติ" อีกชั้น)
     คำศัพท์: "การเลื่อนยศ" = Rank promotion (ไม่ใช่การเปลี่ยนระดับผู้บริโภค/นักธุรกิจ)
 --}}
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', 'การเลื่อนยศ')
 
-@push('styles')
-    @include('admin.mlm.partials.styles')
-@endpush
-
 @php
     $statusMeta = [
-        'pending' => ['รออนุมัติ', 'warn', 'fa-hourglass-half'],
-        'approved' => ['อนุมัติแล้ว', 'ok', 'fa-circle-check'],
-        'active' => ['ใช้งานอยู่', 'ok', 'fa-bolt'],
-        'rejected' => ['ปฏิเสธ', 'bad', 'fa-circle-xmark'],
-        'expired' => ['หมดอายุ', 'off', 'fa-clock'],
+        'pending' => ['รออนุมัติ', 'warning', 'fa-hourglass-half'],
+        'approved' => ['อนุมัติแล้ว', 'success', 'fa-circle-check'],
+        'active' => ['ใช้งานอยู่', 'success', 'fa-bolt'],
+        'rejected' => ['ปฏิเสธ', 'danger', 'fa-circle-xmark'],
+        'expired' => ['หมดอายุ', 'neutral', 'fa-clock'],
     ];
     $typeTh = [
         'auto' => 'เลื่อนอัตโนมัติ',
@@ -31,163 +22,121 @@
         'purchase' => 'ซื้อยศ',
         'admin' => 'แอดมินตั้ง',
     ];
-    $thDate = fn ($d, string $fmt = 'j M y H:i') => $d ? \Illuminate\Support\Carbon::parse($d)->locale('th')->translatedFormat($fmt) : '-';
-    $initial = fn (?string $name) => mb_strtoupper(mb_substr(trim((string) $name) ?: '?', 0, 1));
     $count = fn (string $key) => (int) ($statusCounts[$key] ?? 0);
     $total = (int) $statusCounts->sum();
+    $tabs = [['label' => 'ทั้งหมด', 'icon' => 'fa-list', 'href' => route('admin.ranks.promotions.index'), 'active' => $status === '', 'count' => $total]];
+    foreach ($statusMeta as $key => [$label, $tone, $icon]) {
+        $tabs[] = ['label' => $label, 'icon' => $icon, 'href' => route('admin.ranks.promotions.index', ['status' => $key]), 'active' => $status === $key, 'count' => $count($key), 'hot' => $key === 'pending'];
+    }
+    $rankName = fn ($rank, string $fallback) => $rank ? ($rank->name_th ?: $rank->name) : $fallback;
+    $emptyTitle = $status !== '' ? 'ไม่มีคำขอสถานะ “'.($statusMeta[$status][0] ?? $status).'”' : 'ยังไม่มีคำขอเลื่อนยศ';
 @endphp
 
 @section('content')
-<div class="mld">
-    <div class="mld-head">
-        <div>
-            <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · ยศสมาชิก · การเลื่อนยศ</div>
-            <h1 class="mld-title">การเลื่อนยศ ⬆️</h1>
-            <p class="mld-sub">ตรวจและอนุมัติคำขอเลื่อนยศของสมาชิก — อนุมัติแล้วยศของสมาชิกเปลี่ยนทันที (คนละเรื่องกับการเปลี่ยนระดับผู้บริโภค/นักธุรกิจ)</p>
-        </div>
-        <div class="mld-actions">
-            <a href="{{ route('admin.ranks.index') }}" class="tp-btn"><i class="fas fa-arrow-left"></i> กลับรายการยศ</a>
-        </div>
-    </div>
+<x-royal.page-header title="การเลื่อนยศ" icon="fa-circle-up" sub="อนุมัติแล้วยศของสมาชิกเปลี่ยนทันที (คนละเรื่องกับการเปลี่ยนระดับผู้บริโภค/นักธุรกิจ)" :back="route('admin.ranks.index')" />
 
-    @foreach(['success' => 'ok', 'error' => 'bad'] as $key => $tone)
-        @if(session($key))
-            <div class="mld-alert mld-alert--{{ $tone }}" role="{{ $tone === 'ok' ? 'status' : 'alert' }}"><i class="fas {{ $tone === 'ok' ? 'fa-circle-check' : 'fa-circle-exclamation' }}"></i><div>{{ session($key) }}</div></div>
-        @endif
-    @endforeach
+<div class="space-y-4 md:space-y-5">
+    <x-royal.stats :items="[
+        ['label' => 'รออนุมัติ', 'value' => number_format($count('pending')), 'unit' => 'คำขอ', 'icon' => 'fa-hourglass-half', 'tone' => 'info'],
+        ['label' => 'อนุมัติแล้ว / ใช้งานอยู่', 'value' => number_format($count('approved') + $count('active')), 'unit' => 'คำขอ', 'icon' => 'fa-circle-check', 'tone' => 'success'],
+        ['label' => 'ปฏิเสธ', 'value' => number_format($count('rejected')), 'unit' => 'คำขอ', 'icon' => 'fa-circle-xmark'],
+    ]" />
 
-    <div class="mld-kpis">
-        @foreach([
-            ['คำขอทั้งหมด', $total, 'fa-chart-simple', 'mld-tc-info'],
-            ['รออนุมัติ', $count('pending'), 'fa-hourglass-half', 'mld-tc-warn'],
-            ['อนุมัติแล้ว / ใช้งานอยู่', $count('approved') + $count('active'), 'fa-circle-check', 'mld-tree-pv'],
-            ['ปฏิเสธ', $count('rejected'), 'fa-circle-xmark', 'mld-tree-mg'],
-        ] as [$label, $val, $icon, $tone])
-            <div class="tp-card mld-kpi {{ $tone }}">
-                <div class="mld-kpi__ic"><i class="fas {{ $icon }}"></i></div>
-                <div><div class="mld-kpi__lbl">{{ $label }}</div><div class="mld-kpi__val">{{ number_format($val) }}</div></div>
+    @if($promotions->isEmpty())
+        <section class="tr-card">
+            <x-royal.tabs label="สถานะคำขอเลื่อนยศ" :items="$tabs" />
+            <x-royal.empty :title="$emptyTitle" icon="fa-circle-up">
+                @if($status !== '')<a href="{{ route('admin.ranks.promotions.index') }}" class="tr-btn">ดูทั้งหมด</a>@endif
+            </x-royal.empty>
+        </section>
+        {{ $promotions->links('components.royal.pagination') }}
+    @else
+    <x-royal.desk :ids="$promotions->pluck('id')" title="ตรวจคำขอเลื่อนยศ" icon="fa-circle-up">
+        <section class="tr-card">
+            <x-royal.tabs label="สถานะคำขอเลื่อนยศ" :items="$tabs" />
+            <div class="tr-table-wrap">
+                <table class="tr-table">
+                    <thead><tr><th>สมาชิก</th><th>เลื่อนเป็น</th><th>ประเภท</th><th>สถานะ</th></tr></thead>
+                    <tbody>
+                        @foreach($promotions as $promotion)
+                            @php [$stTh, $stTone, $stIcon] = $statusMeta[$promotion->status] ?? [$promotion->status, 'neutral', 'fa-circle']; @endphp
+                            <tr data-row="{{ $promotion->id }}">
+                                <td data-label="สมาชิก"><span><button type="button" class="tr-rowlink" data-open="{{ $promotion->id }}">{{ $promotion->user?->name ?? 'ไม่พบบัญชีผู้ใช้' }}</button><span class="sub">{{ $promotion->created_at?->format('d/m/Y H:i') }} น.</span></span></td>
+                                <td data-label="เลื่อนเป็น"><span class="inline-flex items-center gap-2"><x-rank-icon :rank="$promotion->toRank" size="sm" /><span>{{ $rankName($promotion->toRank, 'ยศที่ถูกลบ') }}<span class="sub">จาก {{ $rankName($promotion->fromRank, 'ยังไม่มียศ') }}</span></span></span></td>
+                                <td data-label="ประเภท"><span>{{ $typeTh[$promotion->promotion_type] ?? ($promotion->promotion_type ?: '-') }}@if((float) $promotion->purchase_amount > 0)<span class="sub tr-num">฿{{ number_format((float) $promotion->purchase_amount, 2) }}</span>@endif</span></td>
+                                <td data-label="สถานะ"><x-royal.status :tone="$stTone" :icon="$stIcon" :label="$stTh" /></td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
             </div>
-        @endforeach
-    </div>
+        </section>
+        <div class="mt-4">{{ $promotions->links('components.royal.pagination') }}</div>
 
-    <div class="tp-card mld-card">
-        {{-- ===== กรองสถานะ ===== --}}
-        <nav class="mld-tabs mld-tabs--lg" aria-label="กรองตามสถานะ">
-            <a href="{{ route('admin.ranks.promotions.index') }}" class="{{ $status === '' ? 'is-on' : '' }}" @if($status === '') aria-current="page" @endif>ทั้งหมด</a>
-            @foreach($statusMeta as $key => [$label, $tone, $icon])
-                <a href="{{ route('admin.ranks.promotions.index', ['status' => $key]) }}" class="{{ $status === $key ? 'is-on' : '' }}" @if($status === $key) aria-current="page" @endif>
-                    <i class="fas {{ $icon }}"></i> {{ $label }}
-                    @if($count($key) > 0)<span class="mld-tag mld-tag--{{ $tone }}">{{ number_format($count($key)) }}</span>@endif
-                </a>
+        <x-slot:panel>
+            @foreach($promotions as $promotion)
+                @php
+                    [$stTh, $stTone, $stIcon] = $statusMeta[$promotion->status] ?? [$promotion->status, 'neutral', 'fa-circle'];
+                    $user = $promotion->user;
+                    $userName = $user?->name ?? 'ไม่พบบัญชีผู้ใช้';
+                    $toName = $rankName($promotion->toRank, 'ยศที่ถูกลบ');
+                @endphp
+                <div data-detail="{{ $promotion->id }}" hidden x-data="{ rejecting: false }">
+                    <div class="tr-desk-b space-y-4">
+                        <div class="flex items-center justify-between gap-3">
+                            <b class="tr-code">#{{ $promotion->id }}</b>
+                            <x-royal.status :tone="$stTone" :icon="$stIcon" :label="$stTh" />
+                        </div>
+
+                        <div class="flex items-center justify-center gap-4 rounded-lg border border-tr-border bg-tr-sunken p-4 text-center">
+                            <div class="min-w-0 flex flex-col items-center gap-1"><x-rank-icon :rank="$promotion->fromRank" size="sm" /><span class="tr-hint">{{ $rankName($promotion->fromRank, 'ยังไม่มียศ') }}</span></div>
+                            <i class="fas fa-arrow-right text-tr-gold-ink" aria-label="เป็น"></i>
+                            <div class="min-w-0 flex flex-col items-center gap-1"><x-rank-icon :rank="$promotion->toRank" size="sm" /><b>{{ $toName }}</b></div>
+                        </div>
+
+                        <dl class="tr-dl">
+                            <div><dt>สมาชิก</dt><dd>
+                                @if($user)<a class="tr-link" href="{{ route('admin.users.show', $user) }}">{{ $userName }}</a>@else {{ $userName }} @endif
+                                <span class="block tr-hint break-all">{{ $user?->email ?? '-' }}</span>
+                            </dd></div>
+                            <div><dt>ประเภท</dt><dd>{{ $typeTh[$promotion->promotion_type] ?? ($promotion->promotion_type ?: '-') }}</dd></div>
+                            @if((float) $promotion->purchase_amount > 0)<div><dt>ยอดซื้อยศ</dt><dd class="tr-num">฿{{ number_format((float) $promotion->purchase_amount, 2) }}</dd></div>@endif
+                            <div><dt>ส่งคำขอ</dt><dd>{{ $promotion->created_at?->format('d/m/Y H:i') ?? '-' }}</dd></div>
+                            @if($promotion->status === 'rejected')
+                                <div><dt>ปฏิเสธเมื่อ</dt><dd>{{ $promotion->rejected_at ? \Illuminate\Support\Carbon::parse($promotion->rejected_at)->format('d/m/Y H:i') : '-' }}</dd></div>
+                                @if($promotion->rejection_reason)<div><dt>เหตุผล</dt><dd>{{ $promotion->rejection_reason }}</dd></div>@endif
+                            @elseif($promotion->approved_by)
+                                <div><dt>ผู้ดำเนินการ</dt><dd>{{ $promotion->approver?->name ?? 'ผู้ดูแล #'.$promotion->approved_by }}<span class="block tr-hint">{{ $promotion->approved_at ? \Illuminate\Support\Carbon::parse($promotion->approved_at)->format('d/m/Y H:i') : '-' }}</span></dd></div>
+                            @endif
+                        </dl>
+
+                        @if($promotion->status === 'pending')
+                            <form id="reject-{{ $promotion->id }}" method="POST" action="{{ route('admin.ranks.promotions.reject', $promotion) }}" x-show="rejecting" x-cloak
+                                  data-confirm="{{ 'ปฏิเสธคำขอเลื่อนยศของ '.$userName.' ?' }}" data-confirm-tone="danger" data-confirm-ok="ปฏิเสธ">
+                                @csrf
+                                <label class="tr-label" for="reason-{{ $promotion->id }}">เหตุผลที่ปฏิเสธ (ไม่บังคับ)</label>
+                                <textarea id="reason-{{ $promotion->id }}" name="reason" rows="3" maxlength="1000" class="tr-textarea" placeholder="เช่น ยอดขายยังไม่ถึงเกณฑ์" x-ref="reason"></textarea>
+                            </form>
+                        @endif
+                    </div>
+                    @if($promotion->status === 'pending')
+                        <div class="tr-desk-f" x-show="! rejecting">
+                            <button type="button" class="tr-btn tr-btn-danger-outline" @click="rejecting = true; $nextTick(() => { $refs.reason.focus(); $refs.reason.scrollIntoView({ block: 'center' }); })"><i class="fas fa-ban" aria-hidden="true"></i> ปฏิเสธ</button>
+                            <form method="POST" action="{{ route('admin.ranks.promotions.approve', $promotion) }}"
+                                  data-confirm="{{ 'อนุมัติให้ '.$userName.' เลื่อนเป็นยศ '.$toName.' ? ยศของสมาชิกจะเปลี่ยนทันที' }}" data-confirm-ok="อนุมัติ">
+                                @csrf
+                                <button type="submit" class="tr-btn tr-btn-success"><i class="fas fa-check" aria-hidden="true"></i> อนุมัติ</button>
+                            </form>
+                        </div>
+                        <div class="tr-desk-f" x-show="rejecting" x-cloak>
+                            <button type="button" class="tr-btn" @click="rejecting = false">ยกเลิก</button>
+                            <button type="submit" form="reject-{{ $promotion->id }}" class="tr-btn tr-btn-danger">ยืนยันปฏิเสธ</button>
+                        </div>
+                    @endif
+                </div>
             @endforeach
-        </nav>
-
-        <div class="mld-scroll mld-gap-t">
-            <table class="mld-table">
-                <thead>
-                    <tr><th>วันที่</th><th>สมาชิก</th><th>เลื่อนจาก → เป็น</th><th>ประเภท</th><th>สถานะ</th><th>ผู้ดำเนินการ</th><th class="r">จัดการ</th></tr>
-                </thead>
-                <tbody>
-                    @forelse($promotions as $promotion)
-                        @php
-                            [$stTh, $stTone, $stIcon] = $statusMeta[$promotion->status] ?? [$promotion->status, 'off', 'fa-circle'];
-                            $user = $promotion->user;
-                            $toName = $promotion->toRank ? ($promotion->toRank->name_th ?: $promotion->toRank->name) : 'ยศที่ถูกลบ';
-                            $userName = $user?->name ?? 'ไม่พบบัญชีผู้ใช้';
-                        @endphp
-                        <tr>
-                            <td class="mld-nowrap">{{ $thDate($promotion->created_at) }}</td>
-                            <td>
-                                <div class="mld-person mld-person--flat mld-maxw">
-                                    <span class="mld-av" aria-hidden="true">{{ $initial($user?->name) }}</span>
-                                    <div class="mld-person__txt">
-                                        @if($user)
-                                            <b><a class="mld-link" href="{{ route('admin.users.show', $user) }}">{{ $userName }}</a></b>
-                                        @else
-                                            <b>{{ $userName }}</b>
-                                        @endif
-                                        <small>{{ $user?->email ?? '-' }}</small>
-                                    </div>
-                                </div>
-                            </td>
-                            <td>
-                                <div class="mld-flow">
-                                    @foreach([$promotion->fromRank, $promotion->toRank] as $i => $r)
-                                        @if($i === 1)<i class="fas fa-arrow-right" aria-label="เป็น"></i>@endif
-                                        <span class="mld-flow">
-                                            <x-rank-icon :rank="$r" size="sm" />
-                                            <span class="mld-nowrap">{{ $r ? ($r->name_th ?: $r->name) : ($i === 0 ? 'ยังไม่มียศ' : 'ยศที่ถูกลบ') }}</span>
-                                        </span>
-                                    @endforeach
-                                </div>
-                            </td>
-                            <td>
-                                {{ $typeTh[$promotion->promotion_type] ?? ($promotion->promotion_type ?: '-') }}
-                                @if((float) $promotion->purchase_amount > 0)<small>฿{{ number_format((float) $promotion->purchase_amount, 2) }}</small>@endif
-                            </td>
-                            <td><span class="mld-tag mld-tag--{{ $stTone }}"><i class="fas {{ $stIcon }}"></i> {{ $stTh }}</span></td>
-                            <td>
-                                @if($promotion->status === 'rejected')
-                                    <span class="mld-nowrap">{{ $thDate($promotion->rejected_at) }}</span>
-                                    @if($promotion->rejection_reason)<small>เหตุผล: {{ \Illuminate\Support\Str::limit($promotion->rejection_reason, 80) }}</small>@endif
-                                @elseif($promotion->approved_by)
-                                    {{ $promotion->approver?->name ?? 'ผู้ดูแล #'.$promotion->approved_by }}
-                                    <small>{{ $thDate($promotion->approved_at) }}</small>
-                                @else
-                                    <span class="mld-ink2">—</span>
-                                @endif
-                            </td>
-                            <td class="r">
-                                @if($promotion->status === 'pending')
-                                    <div x-data="{ rejecting: false, busy: false }" @pageshow.window="busy = false">
-                                        <div class="mld-actions mld-actions--end">
-                                            <form method="POST" action="{{ route('admin.ranks.promotions.approve', $promotion) }}"
-                                                  @submit="if (busy || !confirm(@js('อนุมัติให้ '.$userName.' เลื่อนเป็นยศ '.$toName.' ? ยศของสมาชิกจะเปลี่ยนทันที'))) { $event.preventDefault(); return; } busy = true">
-                                                @csrf
-                                                <button type="submit" class="tp-btn tp-btn-sm tp-btn-primary" :disabled="busy"><i class="fas fa-check"></i> อนุมัติ</button>
-                                            </form>
-                                            <button type="button" class="tp-btn tp-btn-sm" @click="rejecting = !rejecting" :disabled="busy" :aria-expanded="rejecting.toString()">
-                                                <i class="fas fa-xmark"></i> ปฏิเสธ
-                                            </button>
-                                        </div>
-                                        <form method="POST" action="{{ route('admin.ranks.promotions.reject', $promotion) }}" class="mld-inline-form"
-                                              x-show="rejecting" x-cloak
-                                              @submit="if (busy || !confirm(@js('ปฏิเสธคำขอเลื่อนยศของ '.$userName.' ?'))) { $event.preventDefault(); return; } busy = true">
-                                            @csrf
-                                            <label class="mld-field">
-                                                <span class="mld-label">เหตุผลที่ปฏิเสธ (ไม่บังคับ)</span>
-                                                <textarea name="reason" rows="2" maxlength="1000" class="mld-input" placeholder="เช่น ยอดขายยังไม่ถึงเกณฑ์"></textarea>
-                                            </label>
-                                            <div class="mld-actions mld-actions--end">
-                                                <button type="button" class="tp-btn tp-btn-sm" @click="rejecting = false" :disabled="busy">ยกเลิก</button>
-                                                <button type="submit" class="tp-btn tp-btn-sm" :disabled="busy"><i class="fas" :class="busy ? 'fa-spinner fa-spin' : 'fa-ban'"></i> ยืนยันปฏิเสธ</button>
-                                            </div>
-                                        </form>
-                                    </div>
-                                @else
-                                    <span class="mld-ink2">—</span>
-                                @endif
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="7">
-                                <p class="mld-empty">
-                                    @if($status !== '')
-                                        ไม่มีคำขอสถานะ “{{ $statusMeta[$status][0] ?? $status }}” — <a class="mld-link" href="{{ route('admin.ranks.promotions.index') }}">ดูทั้งหมด</a>
-                                    @else
-                                        ยังไม่มีคำขอเลื่อนยศ
-                                    @endif
-                                </p>
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-        @if($promotions->hasPages())
-            <div class="mld-gap-t">{{ $promotions->links() }}</div>
-        @endif
-    </div>
+        </x-slot:panel>
+    </x-royal.desk>
+    @endif
 </div>
 @endsection

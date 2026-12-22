@@ -6,8 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\BankPayoutSetting;
 use App\Models\WithdrawalPayout;
 use App\Models\WithdrawalRequest;
+use App\Services\DebtCollectionService;
 use App\Services\Payout\WithdrawalPayoutService;
+use App\Services\PayoutAccountVerificationService;
 use App\Services\WithdrawalService;
+use App\Support\AdminErrorText;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -43,7 +46,9 @@ class WithdrawalController extends Controller
             'completed_today' => WithdrawalRequest::completed()->whereDate('transfer_completed_at', today())->count(),
         ];
 
-        return view('admin.withdrawals.index', compact('withdrawals', 'filters', 'stats'));
+        $statusCounts = $this->statusCounts();
+
+        return view('admin.withdrawals.index', compact('withdrawals', 'filters', 'stats', 'statusCounts'));
     }
 
     /**
@@ -53,7 +58,54 @@ class WithdrawalController extends Controller
     {
         $withdrawals = $this->withdrawalService->getPendingWithdrawals(20);
 
-        return view('admin.withdrawals.pending', compact('withdrawals'));
+        // สรุปทั้งคิว (ไม่ใช่เฉพาะหน้าที่เปิด)
+        $summary = [
+            'count' => $withdrawals->total(),
+            'net' => (float) WithdrawalRequest::pending()->sum('net_amount'),
+            'unverified' => WithdrawalRequest::pending()->whereDoesntHave('paymentMethod', fn ($q) => $q->where('is_verified', true))->count(),
+        ];
+        $statusCounts = $this->statusCounts();
+
+        $blocked = $this->blockedReasons($withdrawals->getCollection());
+
+        return view('admin.withdrawals.pending', compact('withdrawals', 'summary', 'statusCounts', 'blocked'));
+    }
+
+    /**
+     * เหตุผลที่กฎฝั่งเซิร์ฟเวอร์ (WithdrawalService::approveWithdrawal) จะไม่ให้อนุมัติ → ปิดปุ่มไว้ก่อน ไม่ต้องกดแล้วเจอ error
+     *
+     * @return array<int, string>
+     */
+    private function blockedReasons(\Illuminate\Support\Collection $withdrawals): array
+    {
+        $debtors = $withdrawals->pluck('user_id')->unique()->filter(fn ($userId) => DebtCollectionService::hasActiveDebt((int) $userId));
+
+        return $withdrawals->mapWithKeys(fn ($w) => [$w->id => match (true) {
+            (int) $w->user_id === (int) auth()->id() => 'เป็นคำขอของคุณเอง ต้องให้แอดมินคนอื่นอนุมัติ',
+            $debtors->contains($w->user_id) => 'ผู้ใช้มียอดค้างชำระ อนุมัติไม่ได้ ให้ปฏิเสธเพื่อคืนเงินเข้ากระเป๋า',
+            default => PayoutAccountVerificationService::approvalBlockedReason($w->paymentMethod, $w),
+        }])->filter()->all();
+    }
+
+    /**
+     * จำนวนคำขอแยกตามสถานะ (ป้ายบนแท็บ)
+     *
+     * @return array<string, int>
+     */
+    private function statusCounts(): array
+    {
+        return WithdrawalRequest::selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status')
+            ->map(fn ($n) => (int) $n)->all();
+    }
+
+    /**
+     * หลังอนุมัติ/ปฏิเสธ: กดมาจากหน้าคิว (return=queue) กลับไปทำรายการถัดไป ไม่งั้นไปหน้ารายละเอียด
+     */
+    private function afterDecision(Request $request, $id)
+    {
+        return $request->input('return') === 'queue'
+            ? redirect()->route('admin.withdrawals.pending')
+            : redirect()->route('admin.withdrawals.show', $id);
     }
 
     /**
@@ -69,7 +121,9 @@ class WithdrawalController extends Controller
         $bankPayoutSettings = BankPayoutSetting::current();
         $bankPayoutStuckMinutes = WithdrawalPayoutService::STUCK_MINUTES;
 
-        return view('admin.withdrawals.show', compact('withdrawal', 'bankPayouts', 'bankPayoutSettings', 'bankPayoutStuckMinutes'));
+        $approveBlocked = $withdrawal->isPending() ? ($this->blockedReasons(collect([$withdrawal]))[$withdrawal->id] ?? null) : null;
+
+        return view('admin.withdrawals.show', compact('withdrawal', 'approveBlocked', 'bankPayouts', 'bankPayoutSettings', 'bankPayoutStuckMinutes'));
     }
 
     /**
@@ -85,10 +139,10 @@ class WithdrawalController extends Controller
             $withdrawal = WithdrawalRequest::findOrFail($id);
             $this->withdrawalService->approveWithdrawal($withdrawal, auth()->user());
 
-            return redirect()->route('admin.withdrawals.show', $id)
+            return $this->afterDecision($request, $id)
                 ->with('success', 'อนุมัติคำขอถอนเงินเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -113,10 +167,10 @@ class WithdrawalController extends Controller
                 $request->rejection_reason
             );
 
-            return redirect()->route('admin.withdrawals.show', $id)
+            return $this->afterDecision($request, $id)
                 ->with('success', 'ปฏิเสธคำขอถอนเงินเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -146,7 +200,7 @@ class WithdrawalController extends Controller
             return redirect()->route('admin.withdrawals.show', $id)
                 ->with('success', 'ดำเนินการโอนเงินเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -169,6 +223,7 @@ class WithdrawalController extends Controller
             $payout = $payouts->start($withdrawal, 'manual', auth()->user());
 
             $flash = match (true) {
+                $payout->isCompleted() && $payout->isSandbox() => ['success', 'ทดสอบกับ SCB Sandbox สำเร็จ · ไม่มีเงินออกจริง คำขอนี้ยังรอโอน'],
                 $payout->isCompleted() => ['success', 'โอนผ่าน SCB สำเร็จ · เลขอ้างอิง '.$payout->partner_transaction_id],
                 $payout->isFailed() => ['error', 'โอนผ่าน SCB ไม่สำเร็จ: '.$payout->error_message],
                 default => ['success', 'ส่งคำสั่งโอนแล้ว กำลังรอผลจากธนาคาร (ระบบจะเช็กสถานะให้ทุก 5 นาที)'],
@@ -176,7 +231,7 @@ class WithdrawalController extends Controller
 
             return redirect()->route('admin.withdrawals.show', $id)->with($flash[0], $flash[1]);
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e));
         } finally {
             $lock->release();
         }
@@ -223,7 +278,7 @@ class WithdrawalController extends Controller
 
             return redirect()->route('admin.withdrawals.show', $id)->with('success', 'ปิดผลการโอนเรียบร้อย');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -253,7 +308,7 @@ class WithdrawalController extends Controller
                 }
             } catch (Exception $e) {
                 // แสดงเหตุผลให้แอดมินเห็น (เช่น ผู้ใช้มียอดค้างชำระ) แทนที่จะบอกแค่จำนวนที่ล้มเหลว
-                $failures[] = ($withdrawal?->request_id ?? "#{$id}").': '.$e->getMessage();
+                $failures[] = ($withdrawal?->request_id ?? "#{$id}").': '.AdminErrorText::from($e);
             }
         }
 

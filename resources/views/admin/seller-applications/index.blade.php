@@ -1,162 +1,176 @@
 {{--
- | คิวอนุมัติคำขอเปิดร้านค้า (SELLER-07)
+ | คิวอนุมัติคำขอเปิดร้านค้า (SELLER-07) — โต๊ะอนุมัติ
  | ตัวแปร: $applications (paginator ของ VendorStore status=pending พร้อม user), $recent (Collection ร้านที่เพิ่งอนุมัติ/ปฏิเสธ 30 วัน), $stats ['pending','active']
  | action: POST admin.seller-applications.approve / admin.seller-applications.reject (reason)
  --}}
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', 'คำขอเปิดร้านค้า')
 
+@php
+    $tab = request('tab') === 'recent' ? 'recent' : 'pending';
+    $tabs = [
+        ['label' => 'รออนุมัติ', 'icon' => 'fa-clock', 'href' => route('admin.seller-applications.index'), 'active' => $tab === 'pending', 'count' => $stats['pending'], 'hot' => true],
+        ['label' => 'ความเคลื่อนไหว 30 วันล่าสุด', 'icon' => 'fa-clock-rotate-left', 'href' => route('admin.seller-applications.index', ['tab' => 'recent']), 'active' => $tab === 'recent'],
+    ];
+    $bizLabel = fn ($store) => $store->business_type === 'company' ? 'นิติบุคคล' : 'บุคคลธรรมดา';
+@endphp
+
 @section('content')
-<div style="display:flex; flex-direction:column; gap:18px;">
+<x-royal.page-header title="คำขอเปิดร้านค้า" icon="fa-store" sub="อนุมัติแล้วผู้ใช้จะกลายเป็นผู้ขาย และเข้าหลังร้านเพื่อทำ KYC/ลงสินค้าต่อได้ทันที">
+    <a href="{{ route('admin.storefront.vendor-stores.index') }}" class="tr-btn"><i class="fas fa-shop" aria-hidden="true"></i> ร้านค้าทั้งหมด</a>
+</x-royal.page-header>
 
-    {{-- ── Header ── --}}
-    <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:16px; flex-wrap:wrap;">
-        <div>
-            <div class="tp-muted" style="font-size:.72rem; letter-spacing:.08em; text-transform:uppercase; margin-bottom:4px;">หลังบ้าน · ผู้ใช้งาน · ร้านค้า</div>
-            <h1 class="tp-num" style="font-size:1.6rem; font-weight:800; color:var(--ink); margin:0;">คำขอเปิดร้านค้า</h1>
-            <p class="tp-muted" style="margin:4px 0 0; font-size:.9rem;">อนุมัติแล้วผู้ใช้จะกลายเป็นผู้ขาย และเข้าหลังร้านเพื่อทำ KYC/ลงสินค้าต่อได้ทันที</p>
+<div class="space-y-4 md:space-y-5"
+     @click="const d = $event.target.closest('[data-detail]'); if (d) { const u = new URL(location); u.searchParams.set('open', d.dataset.detail); history.replaceState(null, '', u); }">
+    <x-royal.stats :items="[
+        ['label' => 'รออนุมัติ', 'value' => number_format($stats['pending']), 'unit' => 'คำขอ', 'icon' => 'fa-clock', 'tone' => 'info'],
+        ['label' => 'ร้านที่เปิดอยู่', 'value' => number_format($stats['active']), 'unit' => 'ร้าน', 'icon' => 'fa-store', 'tone' => 'success'],
+    ]" />
+
+    {{-- โหมดอนุมัติ: อัตโนมัติ / รอแอดมิน (มีผลกับคำขอใหม่เท่านั้น) --}}
+    <section class="tr-card p-4 md:px-[22px] flex flex-wrap items-center justify-between gap-3" x-data="{ busy: false }" @pageshow.window="busy = false">
+        <div class="flex-1 min-w-[240px]">
+            <h2 class="m-0 text-base font-semibold"><i class="fas fa-sliders text-tr-gold-ink" aria-hidden="true"></i> โหมดอนุมัติคำขอเปิดร้าน</h2>
+            <p class="tr-hint m-0 mt-1">
+                @if($autoApprove)
+                    <strong>อนุมัติอัตโนมัติ</strong> — สมาชิกที่ยื่นคำขอจะเปิดร้านได้ทันที (ยังต้องผ่าน KYC ก่อนลงสินค้า) และแอดมินจะได้รับแจ้งเตือนที่กระดิ่ง
+                @else
+                    <strong>รอแอดมินอนุมัติ</strong> — คำขอใหม่จะเข้าคิวด้านล่างจนกว่าแอดมินจะกดอนุมัติ
+                @endif
+                <br>การเปลี่ยนโหมดมีผลกับคำขอที่ยื่นหลังจากนี้ ส่วนคำขอที่ค้างอยู่ต้องกดอนุมัติเอง
+            </p>
         </div>
-        <a href="{{ route('admin.storefront.vendor-stores.index') }}" class="tp-btn tp-btn-sm" style="text-decoration:none;">
-            <i class="fas fa-store"></i> <span>ร้านค้าทั้งหมด</span>
-        </a>
-    </div>
+        <form method="POST" action="{{ route('admin.seller-applications.settings') }}" @submit="busy = true" class="flex flex-wrap gap-2">
+            @csrf
+            <button type="submit" name="auto_approve" value="0" :disabled="busy" class="tr-btn {{ $autoApprove ? '' : 'tr-btn-primary' }}" @disabled(! $autoApprove)>
+                <i class="fas fa-user-check" aria-hidden="true"></i> รอแอดมินอนุมัติ
+            </button>
+            <button type="submit" name="auto_approve" value="1" :disabled="busy" class="tr-btn {{ $autoApprove ? 'tr-btn-primary' : '' }}" @disabled($autoApprove)>
+                <i class="fas fa-bolt" aria-hidden="true"></i> อนุมัติอัตโนมัติ
+            </button>
+        </form>
+    </section>
 
-    {{-- ── โหมดอนุมัติ: อัตโนมัติ / รอแอดมิน (มีผลกับคำขอใหม่เท่านั้น) ── --}}
-    <div class="tp-card" x-data="{ busy: false }">
-        <div style="display:flex; gap:16px; flex-wrap:wrap; align-items:center; justify-content:space-between;">
-            <div style="flex:1; min-width:240px;">
-                <div class="tp-section-h">โหมดอนุมัติคำขอเปิดร้าน</div>
-                <p class="tp-muted" style="margin:4px 0 0; font-size:.86rem; line-height:1.6;">
-                    @if($autoApprove)
-                        <strong style="color:var(--ink);">อนุมัติอัตโนมัติ</strong> — สมาชิกที่ยื่นคำขอจะเปิดร้านได้ทันที (ยังต้องผ่าน KYC ก่อนลงสินค้า) และแอดมินจะได้รับแจ้งเตือนที่กระดิ่ง
-                    @else
-                        <strong style="color:var(--ink);">รอแอดมินอนุมัติ</strong> — คำขอใหม่จะเข้าคิวด้านล่างจนกว่าแอดมินจะกดอนุมัติ
-                    @endif
-                    <br>การเปลี่ยนโหมดมีผลกับคำขอที่ยื่นหลังจากนี้ ส่วนคำขอที่ค้างอยู่ต้องกดอนุมัติเอง
-                </p>
+    @if($tab === 'recent')
+        <section class="tr-card">
+            <x-royal.tabs label="คำขอเปิดร้าน" :items="$tabs" />
+            <div class="tr-table-wrap">
+                <table class="tr-table">
+                    <thead><tr><th>ร้าน</th><th>เจ้าของ</th><th>ผล</th><th>เมื่อ</th></tr></thead>
+                    <tbody>
+                        @forelse($recent as $store)
+                            <tr>
+                                <td data-label="ร้าน"><a href="{{ route('admin.storefront.vendor-stores.show', $store->id) }}" class="tr-link font-semibold">{{ $store->store_name }}</a></td>
+                                <td data-label="เจ้าของ">{{ $store->user?->name ?? '-' }}</td>
+                                <td data-label="ผล">
+                                    @if($store->status === 'active')
+                                        <x-royal.status tone="success" icon="fa-circle-check" label="เปิดอยู่" />
+                                    @else
+                                        <x-royal.status tone="neutral" icon="fa-ban" label="ปิด/ปฏิเสธ" :title="$store->suspension_reason" />
+                                    @endif
+                                </td>
+                                <td data-label="เมื่อ" class="whitespace-nowrap"><span>{{ $store->updated_at?->format('d/m/Y') }}<span class="sub">{{ $store->updated_at?->format('H:i') }} น.</span></span></td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="4" class="full"><x-royal.empty title="ยังไม่มีความเคลื่อนไหวใน 30 วันล่าสุด" /></td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
             </div>
-            <form method="POST" action="{{ route('admin.seller-applications.settings') }}" @submit="busy = true"
-                  style="display:flex; gap:8px; flex-wrap:wrap;">
-                @csrf
-                <button type="submit" name="auto_approve" value="0" :disabled="busy"
-                        class="tp-btn tp-btn-sm {{ $autoApprove ? '' : 'tp-btn-primary' }}" @disabled(! $autoApprove)>
-                    <i class="fas fa-user-check"></i> <span>รอแอดมินอนุมัติ</span>
-                </button>
-                <button type="submit" name="auto_approve" value="1" :disabled="busy"
-                        class="tp-btn tp-btn-sm {{ $autoApprove ? 'tp-btn-primary' : '' }}" @disabled($autoApprove)>
-                    <i class="fas fa-bolt"></i> <span>อนุมัติอัตโนมัติ</span>
-                </button>
-            </form>
-        </div>
-    </div>
+        </section>
+    @elseif($applications->isEmpty())
+        <section class="tr-card">
+            <x-royal.tabs label="คำขอเปิดร้าน" :items="$tabs" />
+            <x-royal.empty icon="fa-circle-check" title="ไม่มีคำขอที่รออนุมัติ" />
+        </section>
+        {{ $applications->links('components.royal.pagination') }}
+    @else
+    <x-royal.desk :ids="$applications->pluck('id')" title="ตรวจคำขอเปิดร้าน" icon="fa-store">
+        <section class="tr-card">
+            <x-royal.tabs label="คำขอเปิดร้าน" :items="$tabs" />
+            <div class="tr-table-wrap">
+                <table class="tr-table">
+                    <thead><tr><th>ร้าน</th><th>เจ้าของ</th><th>KYC</th><th>ยื่นเมื่อ</th></tr></thead>
+                    <tbody>
+                        @foreach($applications as $store)
+                            <tr data-row="{{ $store->id }}">
+                                <td data-label="ร้าน"><span><button type="button" class="tr-rowlink" data-open="{{ $store->id }}">{{ $store->store_name }}</button><span class="sub">{{ $bizLabel($store) }}</span></span></td>
+                                <td data-label="เจ้าของ"><span>{{ $store->user?->name ?? 'ไม่พบบัญชีเจ้าของ' }}<span class="sub break-all">{{ $store->user?->email }}</span></span></td>
+                                <td data-label="KYC">
+                                    @if($store->user?->kyc_status === 'approved')<x-royal.status tone="success" icon="fa-circle-check" label="ผ่านแล้ว" />
+                                    @else<x-royal.status tone="warning" icon="fa-clock" :label="$store->user?->kyc_status ?? 'ยังไม่ส่ง'" />@endif
+                                </td>
+                                <td data-label="ยื่นเมื่อ" class="whitespace-nowrap"><span>{{ $store->updated_at?->format('d/m/Y') }}<span class="sub">{{ $store->updated_at?->format('H:i') }} น.</span></span></td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        <div class="mt-4">{{ $applications->links('components.royal.pagination') }}</div>
 
-    {{-- ── KPI ── --}}
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px;">
-        <div class="tp-card">
-            <div class="tp-num" style="font-size:1.7rem; font-weight:800; color:var(--ink); line-height:1;">{{ number_format($stats['pending']) }}</div>
-            <div class="tp-muted" style="font-size:.78rem; margin-top:3px;">รออนุมัติ</div>
-        </div>
-        <div class="tp-card">
-            <div class="tp-num" style="font-size:1.7rem; font-weight:800; color:var(--ink); line-height:1;">{{ number_format($stats['active']) }}</div>
-            <div class="tp-muted" style="font-size:.78rem; margin-top:3px;">ร้านที่เปิดอยู่</div>
-        </div>
-    </div>
-
-    {{-- ── รายการรออนุมัติ ── --}}
-    <div class="tp-card" style="padding:0; overflow:hidden;">
-        <div style="padding:16px 20px; box-shadow:var(--inset-sm);">
-            <div class="tp-section-h">รออนุมัติ</div>
-        </div>
-
-        @forelse($applications as $store)
-            @php $owner = $store->user; @endphp
-            <div style="padding:16px 20px; border-top:1px solid color-mix(in srgb, var(--ink2) 12%, transparent);"
-                 x-data="{ showReject: false, busy: false }">
-                <div style="display:flex; gap:16px; flex-wrap:wrap; justify-content:space-between;">
-                    <div style="flex:1; min-width:240px;">
-                        <div style="font-weight:800; color:var(--ink); font-size:1.02rem;">{{ $store->store_name }}</div>
-                        <div class="tp-muted" style="font-size:.82rem; margin-top:2px;">
-                            {{ $store->business_type === 'company' ? 'นิติบุคคล' : 'บุคคลธรรมดา' }}
-                            @if($store->business_type === 'company' && $store->company_name) · {{ $store->company_name }} ({{ $store->tax_id }}) @endif
-                            · ยื่นเมื่อ {{ $store->updated_at?->format('d/m/Y H:i') }}
+        <x-slot:panel>
+            @foreach($applications as $store)
+                @php $owner = $store->user; @endphp
+                <div data-detail="{{ $store->id }}" hidden x-data="{ rejecting: false }">
+                    <div class="tr-desk-b space-y-4">
+                        <div class="flex items-start justify-between gap-3">
+                            <b class="text-base">{{ $store->store_name }}</b>
+                            <x-royal.status value="pending" label="รออนุมัติ" />
                         </div>
-                        <div style="font-size:.86rem; color:var(--ink2); margin-top:8px; line-height:1.6;">
-                            📍 {{ $store->store_address }} {{ $store->store_city }} {{ $store->store_state }} {{ $store->store_postal_code }}<br>
-                            📞 {{ $store->store_phone ?? '-' }}
-                            @if($store->store_description)<br>📝 {{ \Illuminate\Support\Str::limit($store->store_description, 200) }}@endif
+
+                        @if($owner?->blocked_at)<x-royal.alert tone="danger">บัญชีเจ้าของถูกระงับ</x-royal.alert>@endif
+                        @if($owner?->trashed())<x-royal.alert tone="danger">บัญชีเจ้าของถูกลบแล้ว</x-royal.alert>@endif
+
+                        <dl class="tr-dl">
+                            <div><dt>ประเภท</dt><dd>{{ $bizLabel($store) }}</dd></div>
+                            @if($store->business_type === 'company' && $store->company_name)
+                                <div><dt>ชื่อบริษัท</dt><dd>{{ $store->company_name }} ({{ $store->tax_id }})</dd></div>
+                            @endif
+                            <div><dt>ที่อยู่ร้าน</dt><dd>{{ $store->store_address }} {{ $store->store_city }} {{ $store->store_state }} {{ $store->store_postal_code }}</dd></div>
+                            <div><dt>โทรร้าน</dt><dd class="tr-num">{{ $store->store_phone ?? '-' }}</dd></div>
+                            @if($store->store_description)
+                                <div><dt>รายละเอียด</dt><dd>{{ \Illuminate\Support\Str::limit($store->store_description, 200) }}</dd></div>
+                            @endif
+                            <div><dt>ยื่นเมื่อ</dt><dd>{{ $store->updated_at?->format('d/m/Y H:i') }}</dd></div>
+                        </dl>
+
+                        <dl class="tr-dl border-t border-tr-gold-line">
+                            @if($owner)
+                                <div><dt>เจ้าของ</dt><dd>{{ $owner->name }}<span class="block tr-hint">{{ $owner->email }} · {{ $owner->member_number }}</span></dd></div>
+                                <div><dt>บทบาท</dt><dd>{{ $owner->role }}</dd></div>
+                                <div><dt>KYC</dt><dd>{{ $owner->kyc_status ?? 'ยังไม่ส่ง' }}</dd></div>
+                            @else
+                                <div><dt>เจ้าของ</dt><dd>ไม่พบบัญชีเจ้าของ</dd></div>
+                            @endif
+                        </dl>
+                        <div class="flex flex-wrap gap-x-4 gap-y-2">
+                            <a href="{{ route('admin.storefront.vendor-stores.show', $store->id) }}" class="tr-link"><i class="fas fa-store" aria-hidden="true"></i> รายละเอียดร้าน</a>
+                            @if($owner)<a href="{{ route('admin.users.show', $owner->id) }}" class="tr-link"><i class="fas fa-user" aria-hidden="true"></i> ดูข้อมูลผู้ใช้</a>@endif
                         </div>
+
+                        <form id="reject-{{ $store->id }}" method="POST" action="{{ route('admin.seller-applications.reject', $store->id) }}" x-show="rejecting" x-cloak data-once>
+                            @csrf
+                            <label class="tr-label" for="reason-{{ $store->id }}">เหตุผลที่ปฏิเสธ (ผู้สมัครจะเห็นข้อความนี้) <span class="req">*</span></label>
+                            <textarea id="reason-{{ $store->id }}" name="reason" rows="3" maxlength="500" required class="tr-textarea" x-ref="reason"></textarea>
+                        </form>
                     </div>
-                    <div style="min-width:220px;">
-                        @if($owner)
-                            <div style="font-weight:700; color:var(--ink);">{{ $owner->name }}</div>
-                            <div class="tp-muted" style="font-size:.8rem;">{{ $owner->email }} · {{ $owner->member_number }}</div>
-                            <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">
-                                <span class="tp-pill tp-pill-soft">บทบาท: {{ $owner->role }}</span>
-                                <span class="tp-pill {{ $owner->kyc_status === 'approved' ? 'tp-pill-gold' : 'tp-pill-soft' }}">KYC: {{ $owner->kyc_status ?? 'ยังไม่ส่ง' }}</span>
-                                @if($owner->blocked_at)<span class="tp-pill" style="background:var(--tp-bad,#d9534f); color:var(--tp-on-accent,#fff);">ถูกระงับ</span>@endif
-                                @if($owner->trashed())<span class="tp-pill" style="background:var(--ink2); color:var(--tp-on-accent,#fff);">ลบบัญชีแล้ว</span>@endif
-                            </div>
-                            <a href="{{ route('admin.users.show', $owner->id) }}" style="display:inline-block; margin-top:6px; font-size:.8rem; color:var(--deep1);">ดูข้อมูลผู้ใช้</a>
-                        @else
-                            <div class="tp-muted">ไม่พบบัญชีเจ้าของ</div>
-                        @endif
+                    <div class="tr-desk-f" x-show="! rejecting">
+                        <button type="button" class="tr-btn tr-btn-danger-outline" @click="rejecting = true; $nextTick(() => { $refs.reason.focus(); $refs.reason.scrollIntoView({ block: 'center' }); })"><i class="fas fa-ban" aria-hidden="true"></i> ปฏิเสธ</button>
+                        <form method="POST" action="{{ route('admin.seller-applications.approve', $store->id) }}" data-confirm="อนุมัติร้าน {{ $store->store_name }} ?">
+                            @csrf
+                            <button type="submit" class="tr-btn tr-btn-success"><i class="fas fa-check" aria-hidden="true"></i> อนุมัติ</button>
+                        </form>
                     </div>
-                </div>
-
-                <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;">
-                    <form method="POST" action="{{ route('admin.seller-applications.approve', $store->id) }}"
-                          @submit="if (!confirm(@js('อนุมัติร้าน '.$store->store_name.' ?'))) { $event.preventDefault(); return; } busy = true">
-                        @csrf
-                        <button type="submit" class="tp-btn tp-btn-primary tp-btn-sm" :disabled="busy"><i class="fas fa-check"></i> <span>อนุมัติ</span></button>
-                    </form>
-                    <button type="button" class="tp-btn tp-btn-sm" @click="showReject = !showReject"><i class="fas fa-xmark"></i> <span>ปฏิเสธ</span></button>
-                    <a href="{{ route('admin.storefront.vendor-stores.show', $store->id) }}" class="tp-btn tp-btn-sm" style="text-decoration:none;"><i class="fas fa-store"></i> <span>รายละเอียดร้าน</span></a>
-                </div>
-
-                <form x-show="showReject" x-cloak method="POST" action="{{ route('admin.seller-applications.reject', $store->id) }}" class="flex"
-                      style="margin-top:12px; gap:10px; flex-wrap:wrap; align-items:flex-start;"
-                      @submit="busy = true">
-                    @csrf
-                    <textarea name="reason" class="tp-input" rows="2" maxlength="500" required style="flex:1; min-width:240px;"
-                              placeholder="เหตุผลที่ปฏิเสธ (ผู้สมัครจะเห็นข้อความนี้)"></textarea>
-                    <button type="submit" class="tp-btn tp-btn-sm" style="background:var(--tp-bad,#d9534f); color:var(--tp-on-accent,#fff);" :disabled="busy">
-                        <span>ยืนยันปฏิเสธ</span>
-                    </button>
-                </form>
-            </div>
-        @empty
-            <div style="padding:40px 20px; text-align:center;" class="tp-muted">ไม่มีคำขอที่รออนุมัติ</div>
-        @endforelse
-
-        @if($applications->hasPages())
-            <div style="padding:14px 20px;">{{ $applications->links() }}</div>
-        @endif
-    </div>
-
-    {{-- ── ดำเนินการล่าสุด ── --}}
-    @if($recent->isNotEmpty())
-        <div class="tp-card" style="padding:0; overflow:hidden;">
-            <div style="padding:16px 20px; box-shadow:var(--inset-sm);">
-                <div class="tp-section-h">ความเคลื่อนไหว 30 วันล่าสุด</div>
-            </div>
-            @foreach($recent as $store)
-                <div style="padding:12px 20px; border-top:1px solid color-mix(in srgb, var(--ink2) 12%, transparent); display:flex; gap:12px; justify-content:space-between; flex-wrap:wrap; font-size:.88rem;">
-                    <div style="color:var(--ink);">
-                        <strong>{{ $store->store_name }}</strong>
-                        <span class="tp-muted">· {{ $store->user?->name ?? '-' }}</span>
-                    </div>
-                    <div>
-                        @if($store->status === 'active')
-                            <span class="tp-pill tp-pill-gold">เปิดอยู่</span>
-                        @else
-                            <span class="tp-pill tp-pill-soft" title="{{ $store->suspension_reason }}">ปิด/ปฏิเสธ</span>
-                        @endif
-                        <span class="tp-muted" style="margin-left:6px;">{{ $store->updated_at?->format('d/m/Y H:i') }}</span>
+                    <div class="tr-desk-f" x-show="rejecting" x-cloak>
+                        <button type="button" class="tr-btn" @click="rejecting = false">ยกเลิก</button>
+                        <button type="submit" form="reject-{{ $store->id }}" class="tr-btn tr-btn-danger">ยืนยันปฏิเสธ</button>
                     </div>
                 </div>
             @endforeach
-        </div>
+        </x-slot:panel>
+    </x-royal.desk>
     @endif
 </div>
 @endsection

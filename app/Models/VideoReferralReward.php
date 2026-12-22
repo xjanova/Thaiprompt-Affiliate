@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Services\WalletService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class VideoReferralReward extends Model
 {
@@ -51,67 +53,64 @@ class VideoReferralReward extends Model
     }
 
     /**
-     * Claim reward
+     * รับรางวัลชวนเพื่อน (transaction เดียว + ล็อกแถว — รับซ้ำไม่ได้)
+     *
+     * 🐛 แก้ 2026-12-22: เดิมตั้ง claimed ก่อนแล้วสร้างรายการกระเป๋าด้วยประเภท 'credit' ที่ไม่มีใน enum
+     *    → รางวัลขึ้นว่ารับแล้วแต่เงินไม่เข้า
      */
     public function claim()
     {
-        if ($this->claimed) {
-            return null;
-        }
-
-        $this->claimed = true;
-        $this->claimed_at = now();
-        $this->save();
-
-        $rewards = [];
-
-        // Award coins
-        if ($this->coins_amount > 0) {
-            $videoCoin = VideoCoin::firstOrCreate(['user_id' => $this->referrer_id]);
-            $videoCoin->addCoins(
-                $this->coins_amount,
-                'earned_referral',
-                'VideoReferralReward',
-                $this->id,
-                "Referral reward: {$this->reward_type}"
-            );
-            $rewards['coins'] = $this->coins_amount;
-        }
-
-        // Award experience
-        if ($this->exp_amount > 0) {
-            $userLevel = UserVideoLevel::where('user_id', $this->referrer_id)->first();
-            if ($userLevel) {
-                $userLevel->addExp($this->exp_amount);
+        return DB::transaction(function () {
+            $locked = static::whereKey($this->id)->lockForUpdate()->first();
+            if (! $locked || $locked->claimed) {
+                return null;
             }
-            $rewards['exp'] = $this->exp_amount;
-        }
 
-        // Award money directly to wallet
-        if ($this->money_amount > 0) {
-            $wallet = Wallet::firstOrCreate(['user_id' => $this->referrer_id]);
+            $locked->claimed = true;
+            $locked->claimed_at = now();
+            $locked->save();
 
-            WalletTransaction::create([
-                'user_id' => $this->referrer_id,
-                'wallet_id' => $wallet->id,
-                'type' => 'credit',
-                'amount' => $this->money_amount,
-                'balance_before' => $wallet->balance,
-                'balance_after' => $wallet->balance + $this->money_amount,
-                'description' => "Video referral reward: {$this->reward_type}",
-                'reference_type' => 'VideoReferralReward',
-                'reference_id' => $this->id,
-                'status' => 'completed',
-            ]);
+            $rewards = [];
 
-            $wallet->balance += $this->money_amount;
-            $wallet->total_income += $this->money_amount;
-            $wallet->save();
+            // เหรียญ
+            if ($locked->coins_amount > 0) {
+                VideoCoin::firstOrCreate(['user_id' => $locked->referrer_id]);
+                VideoCoin::where('user_id', $locked->referrer_id)->lockForUpdate()->first()->addCoins(
+                    $locked->coins_amount,
+                    'earned_referral',
+                    'VideoReferralReward',
+                    $locked->id,
+                    "Referral reward: {$locked->reward_type}"
+                );
+                $rewards['coins'] = $locked->coins_amount;
+            }
 
-            $rewards['money'] = $this->money_amount;
-        }
+            // ค่าประสบการณ์
+            if ($locked->exp_amount > 0) {
+                UserVideoLevel::where('user_id', $locked->referrer_id)->first()?->addExp($locked->exp_amount);
+                $rewards['exp'] = $locked->exp_amount;
+            }
 
-        return $rewards;
+            // เงินเข้ากระเป๋า
+            if ($locked->money_amount > 0) {
+                $wallets = app(WalletService::class);
+                $wallets->deposit(
+                    $wallets->getOrCreateWallet($locked->referrer),
+                    (float) $locked->money_amount,
+                    'รางวัลชวนเพื่อนดูวิดีโอ',
+                    'VideoReferralReward',
+                    (int) $locked->id,
+                    ['reward_type' => $locked->reward_type],
+                    'bonus',
+                    true
+                );
+                $rewards['money'] = $locked->money_amount;
+            }
+
+            $this->setRawAttributes($locked->getAttributes(), true);
+
+            return $rewards;
+        });
     }
 
     /**

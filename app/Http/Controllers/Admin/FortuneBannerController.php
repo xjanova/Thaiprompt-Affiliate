@@ -298,6 +298,11 @@ class FortuneBannerController extends Controller
     {
         $banner->update(['is_active' => ! $banner->is_active]);
 
+        // หน้ารายการส่งเป็นฟอร์มธรรมดา — ต้องกลับหน้าเดิม ไม่ใช่โชว์ JSON ดิบ
+        if (! request()->expectsJson()) {
+            return back()->with('success', $banner->is_active ? '✅ เปิดแบนเนอร์แล้ว' : '✅ ปิดแบนเนอร์แล้ว');
+        }
+
         return response()->json([
             'success' => true,
             'is_active' => $banner->is_active,

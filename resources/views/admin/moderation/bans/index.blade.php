@@ -2,108 +2,115 @@
     แอดมิน: แบนรายบทบาท (admin.moderation.bans.index)
     ตัวแปร: bans (paginator), showLifted, role
 --}}
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'แบนผู้ซื้อ/ร้าน/ไรเดอร์')
 
+@section('own-errors', '1')
+
 @section('content')
 @php $modCatalog = \App\Services\Moderation\PartyCatalog::class; @endphp
-<div class="container mx-auto px-4 py-8">
-    @include('admin.moderation.partials.nav', ['heading' => '⛔ แบนรายบทบาท'])
+<div class="">
+    @include('admin.moderation.partials.nav', ['heading' => 'แบนรายบทบาท', 'icon' => 'fa-ban'])
 
-    <div class="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+    <div class="grid grid-cols-1 gap-4 md:gap-5 lg:grid-cols-3 items-start">
         {{-- แบนใหม่ --}}
-        <section class="rounded-xl bg-white p-6 shadow-lg dark:bg-gray-800 lg:col-span-1" x-data="{ busy: false }">
-            <h2 class="mb-3 text-lg font-bold text-gray-900 dark:text-white">แบนผู้ใช้</h2>
+        <section class="tr-card p-4 md:p-6">
+            <h2 class="mb-3 text-lg font-bold text-tr-ink"><i class="fas fa-ban mr-2 text-tr-danger" aria-hidden="true"></i>แบนผู้ใช้</h2>
             <form method="POST" action="{{ route('admin.moderation.bans.store') }}" class="space-y-3"
-                  @submit="if (busy || ! confirm('ยืนยันแบนผู้ใช้นี้?')) { $event.preventDefault(); return; } busy = true">
+                  data-confirm="ยืนยันแบนผู้ใช้นี้?" data-confirm-ok="แบน" data-confirm-tone="danger" data-once>
                 @csrf
                 <div>
-                    <label class="mb-1 block text-sm text-gray-600 dark:text-gray-300" for="ban-user">User ID</label>
-                    <input id="ban-user" type="number" name="user_id" min="1" required value="{{ old('user_id') }}" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white">
+                    <label class="mb-1 block text-sm text-tr-muted" for="ban-user">User ID</label>
+                    <input id="ban-user" type="number" name="user_id" min="1" required value="{{ old('user_id') }}" class="tr-input">
                 </div>
                 <div>
-                    <label class="mb-1 block text-sm text-gray-600 dark:text-gray-300" for="ban-role">บทบาท</label>
-                    <select id="ban-role" name="role" required class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white">
+                    <label class="mb-1 block text-sm text-tr-muted" for="ban-role">บทบาท</label>
+                    <select id="ban-role" name="role" required class="tr-select">
                         @foreach($modCatalog::ROLE_LABELS as $modRole => $modLabel)
                             <option value="{{ $modRole }}" @selected(old('role') === $modRole)>{{ $modLabel }}</option>
                         @endforeach
                     </select>
                 </div>
                 <div>
-                    <label class="mb-1 block text-sm text-gray-600 dark:text-gray-300" for="ban-reason">เหตุผล</label>
-                    <input id="ban-reason" type="text" name="reason" required minlength="3" maxlength="500" value="{{ old('reason') }}" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white">
+                    <label class="mb-1 block text-sm text-tr-muted" for="ban-reason">เหตุผล</label>
+                    <input id="ban-reason" type="text" name="reason" required minlength="3" maxlength="500" value="{{ old('reason') }}" class="tr-input">
                 </div>
                 <div>
-                    <label class="mb-1 block text-sm text-gray-600 dark:text-gray-300" for="ban-days">จำนวนวัน (เว้นว่าง = ถาวร)</label>
-                    <input id="ban-days" type="number" name="days" min="1" max="3650" value="{{ old('days') }}" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white">
+                    <label class="mb-1 block text-sm text-tr-muted" for="ban-days">จำนวนวัน (เว้นว่าง = ถาวร)</label>
+                    <input id="ban-days" type="number" name="days" min="1" max="3650" value="{{ old('days') }}" class="tr-input">
                 </div>
                 @if($errors->any())
-                    <p class="rounded-lg bg-rose-50 p-2 text-sm text-rose-700 dark:bg-rose-900/30 dark:text-rose-200">{{ $errors->first() }}</p>
+                    <p class="rounded-lg p-2 text-sm text-tr-danger bg-tr-danger-soft">{{ $errors->first() }}</p>
                 @endif
-                <button type="submit" :disabled="busy" class="min-h-[44px] w-full rounded-lg bg-gradient-to-r from-rose-500 to-red-600 px-4 py-2 font-semibold text-white shadow-lg disabled:opacity-60">แบน</button>
+                <button type="submit" class="tr-btn tr-btn-danger tr-btn-block"><i class="fas fa-ban" aria-hidden="true"></i> แบน</button>
             </form>
         </section>
 
         {{-- รายการ --}}
-        <section class="rounded-xl bg-white shadow-lg dark:bg-gray-800 lg:col-span-2">
-            <div class="flex flex-wrap items-center gap-2 border-b border-gray-100 p-4 dark:border-gray-700">
-                <a href="{{ route('admin.moderation.bans.index', ['role' => $role]) }}" class="rounded-lg px-3 py-1.5 text-sm font-semibold {{ ! $showLifted ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200' }}">ที่มีผลอยู่</a>
-                <a href="{{ route('admin.moderation.bans.index', ['role' => $role, 'history' => 1]) }}" class="rounded-lg px-3 py-1.5 text-sm font-semibold {{ $showLifted ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200' }}">ทั้งหมด (รวมที่ปลดแล้ว)</a>
-                <span class="mx-2 text-gray-300 dark:text-gray-600">|</span>
-                @foreach(['' => 'ทุกบทบาท'] + $modCatalog::ROLE_LABELS as $modRole => $modLabel)
-                    <a href="{{ route('admin.moderation.bans.index', array_filter(['role' => $modRole, 'history' => $showLifted ? 1 : null])) }}"
-                       class="rounded-lg px-3 py-1.5 text-xs {{ (string) $role === (string) $modRole ? 'bg-purple-100 font-semibold text-purple-700 dark:bg-purple-900/40 dark:text-purple-200' : 'text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700' }}">{{ $modLabel }}</a>
-                @endforeach
-            </div>
-            <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-gray-200 text-sm dark:divide-gray-700">
-                    <thead class="bg-gray-50 dark:bg-gray-700">
-                        <tr class="text-left text-xs font-medium uppercase text-gray-500 dark:text-gray-300">
-                            <th class="px-4 py-3">ผู้ใช้</th>
-                            <th class="px-4 py-3">บทบาท</th>
-                            <th class="px-4 py-3">เหตุผล</th>
-                            <th class="px-4 py-3">ถึง</th>
-                            <th class="px-4 py-3">สถานะ</th>
-                            <th class="px-4 py-3 text-right">จัดการ</th>
+        <section class="tr-card min-w-0 lg:col-span-2">
+            @php
+                $banTabs = [
+                    ['label' => 'ที่มีผลอยู่', 'icon' => 'fa-ban', 'href' => route('admin.moderation.bans.index', array_filter(['role' => $role])), 'active' => ! $showLifted],
+                    ['label' => 'ทั้งหมด (รวมที่ปลดแล้ว)', 'icon' => 'fa-clock-rotate-left', 'href' => route('admin.moderation.bans.index', array_filter(['role' => $role, 'history' => 1])), 'active' => (bool) $showLifted],
+                ];
+            @endphp
+            <x-royal.tabs label="สถานะการแบน" :items="$banTabs" />
+            <x-royal.toolbar :action="route('admin.moderation.bans.index')" :keep="['history']">
+                <select name="role" class="tr-select" aria-label="บทบาท">
+                    @foreach(['' => 'ทุกบทบาท'] + $modCatalog::ROLE_LABELS as $modRole => $modLabel)
+                        <option value="{{ $modRole }}" @selected((string) $role === (string) $modRole)>{{ $modLabel }}</option>
+                    @endforeach
+                </select>
+            </x-royal.toolbar>
+            <div class="tr-table-wrap">
+                <table class="tr-table">
+                    <thead>
+                    <tr>
+                            <th>ผู้ใช้</th>
+                            <th>บทบาท</th>
+                            <th>เหตุผล</th>
+                            <th>ถึง</th>
+                            <th>สถานะ</th>
+                            <th class="act">จัดการ</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                    <tbody>
                         @forelse($bans as $modBan)
                             <tr>
-                                <td class="px-4 py-3">
-                                    <a class="font-semibold text-gray-900 hover:underline dark:text-gray-100" href="{{ route('admin.moderation.party', [$modBan->role, $modBan->user_id]) }}">{{ $modBan->user?->name ?? '#'.$modBan->user_id }}</a>
-                                    <p class="text-xs text-gray-500">ID {{ $modBan->user_id }} · โดย {{ $modBan->admin?->name ?? '-' }}</p>
+                                <td data-label="ผู้ใช้">
+                                    <a class="font-semibold text-tr-ink hover:underline" href="{{ route('admin.moderation.party', [$modBan->role, $modBan->user_id]) }}">{{ $modBan->user?->name ?? '#'.$modBan->user_id }}</a>
+                                    <p class="text-xs text-tr-muted">ID {{ $modBan->user_id }} · โดย {{ $modBan->admin?->name ?? '-' }}</p>
                                 </td>
-                                <td class="px-4 py-3 text-gray-700 dark:text-gray-200">{{ $modCatalog::roleLabel($modBan->role) }}</td>
-                                <td class="px-4 py-3 text-gray-700 dark:text-gray-200">{{ $modBan->reason }}</td>
-                                <td class="px-4 py-3 text-xs text-gray-500 dark:text-gray-400">{{ $modBan->banned_until?->format('d/m/Y H:i') ?? 'ถาวร' }}</td>
-                                <td class="px-4 py-3 text-xs">
+                                <td data-label="บทบาท">{{ $modCatalog::roleLabel($modBan->role) }}</td>
+                                <td data-label="เหตุผล">{{ $modBan->reason }}</td>
+                                <td data-label="ถึง">{{ $modBan->banned_until?->format('d/m/Y H:i') ?? 'ถาวร' }}</td>
+                                <td data-label="สถานะ">
                                     @if($modBan->isActive())
-                                        <span class="rounded-full bg-rose-100 px-2 py-0.5 font-semibold text-rose-700 dark:bg-rose-900/40 dark:text-rose-200">มีผล</span>
+                                        <x-royal.status tone="danger" icon="fa-ban" label="มีผล" />
                                     @else
-                                        <span class="rounded-full bg-gray-100 px-2 py-0.5 text-gray-600 dark:bg-gray-700 dark:text-gray-300">ปลดแล้ว {{ $modBan->lifted_at?->format('d/m/Y') }} {{ $modBan->lifter?->name ? 'โดย '.$modBan->lifter->name : '' }}</span>
+                                        <span class="rounded-full px-2 py-0.5 text-tr-muted bg-tr-sunken">ปลดแล้ว {{ $modBan->lifted_at?->format('d/m/Y') }} {{ $modBan->lifter?->name ? 'โดย '.$modBan->lifter->name : '' }}</span>
                                     @endif
                                 </td>
-                                <td class="px-4 py-3 text-right">
+                                <td class="act">
                                     @if($modBan->isActive())
-                                        <form method="POST" action="{{ route('admin.moderation.bans.lift') }}" x-data="{ busy: false }"
-                                              @submit="if (busy || ! confirm('ยืนยันปลดแบน?')) { $event.preventDefault(); return; } busy = true">
+                                        <form method="POST" action="{{ route('admin.moderation.bans.lift') }}"
+                                              data-confirm="ยืนยันปลดแบน?" data-confirm-ok="ปลดแบน" data-once>
                                             @csrf
                                             <input type="hidden" name="user_id" value="{{ $modBan->user_id }}">
                                             <input type="hidden" name="role" value="{{ $modBan->role }}">
-                                            <button type="submit" :disabled="busy" class="font-semibold text-emerald-600 hover:underline disabled:opacity-60 dark:text-emerald-400">ปลดแบน</button>
+                                            <button type="submit" class="tr-btn tr-btn-sm"><i class="fas fa-unlock" aria-hidden="true"></i> ปลดแบน</button>
                                         </form>
                                     @endif
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="px-4 py-12 text-center text-gray-500 dark:text-gray-400">ไม่มีรายการแบน</td></tr>
+                            <tr><td colspan="6"><x-royal.empty icon="fa-ban" title="ไม่มีรายการแบน" /></td></tr>
                         @endforelse
                     </tbody>
                 </table>
             </div>
-            <div class="p-4">{{ $bans->links() }}</div>
+            <div class="p-4">{{ $bans->links('components.royal.pagination') }}</div>
         </section>
     </div>
 </div>

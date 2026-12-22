@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Jobs\ProcessDeepFortuneReadingJob;
 use App\Models\FortuneReading;
 use App\Models\User;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
@@ -19,60 +20,6 @@ use Illuminate\Support\Facades\Log;
  */
 class FortuneBillingController extends Controller
 {
-    /**
-     * แสดง Dashboard บิลดูดวง + สถิติรายได้
-     *
-     * @return \Illuminate\View\View
-     */
-    public function index(Request $request)
-    {
-        // กรองตามช่วงวันที่
-        // 🗓️ (2026-07-05) ไม่มี default "เดือนนี้" แล้ว — ว่าง = แสดงทุกช่วงเวลา
-        //    เดิม default เดือนนี้บังคับ whereDate created_at ทุก query รวม filter สถานะ
-        //    ทำให้ status=paid/floating เห็นแค่บิลเดือนนี้ (บิลเก่าหาย + KPI ≠ ตาราง)
-        $dateFrom = $request->input('date_from');
-        $dateTo = $request->input('date_to');
-        $status = $request->input('status'); // all, paid, pending, floating, free
-
-        // Query พื้นฐาน — ใส่ช่วงวันที่เฉพาะเมื่อระบุ (กันวันที่สลับ/ว่าง)
-        $query = FortuneReading::query()
-            ->with(['user', 'smsNotification'])
-            ->when($dateFrom, fn ($q) => $q->whereDate('created_at', '>=', $dateFrom))
-            ->when($dateTo, fn ($q) => $q->whereDate('created_at', '<=', $dateTo));
-
-        // กรองตามสถานะ
-        if ($status === 'paid') {
-            $query->where('is_paid', true)->where('is_floating', false);
-        } elseif ($status === 'pending') {
-            // 🗓️ (2026-07-05) ใช้ลิสต์กว้าง — รวม awaiting_payment_method + Stripe pending
-            //    (Deep 39฿ + Celtic 99฿ + ทุกขั้นก่อนจ่ายเสร็จ)
-            $query->where('is_paid', false)->whereIn('conversation_status', FortuneReading::PENDING_DISPLAY_STATUSES);
-        } elseif ($status === 'floating') {
-            $query->where('is_floating', true);
-        } elseif ($status === 'free') {
-            // 🗓️ (2026-07-05) ฟรี = ไพ่ฟรี (free_card) + ดูดวงพื้นฐานที่ยังไม่จ่าย (basic)
-            $query->where('is_paid', false)->whereIn('reading_type', ['basic', 'free_card']);
-        }
-
-        $bills = $query->orderBy('created_at', 'desc')->paginate(20);
-
-        // สถิติรายได้
-        $stats = $this->calculateStats($dateFrom, $dateTo);
-
-        // รายได้รายวัน (7 วันล่าสุด)
-        $dailyRevenue = $this->getDailyRevenue(7);
-
-        return view('admin.fortune.billing.index', [
-            'bills' => $bills,
-            'stats' => $stats,
-            'dailyRevenue' => $dailyRevenue,
-            'dateFrom' => $dateFrom,
-            'dateTo' => $dateTo,
-            'status' => $status,
-            'pageTitle' => 'จัดการบิลดูดวง',
-        ]);
-    }
-
     /**
      * แสดงหน้าจัดการบิลลอย (floating bills)
      *
@@ -97,12 +44,6 @@ class FortuneBillingController extends Controller
 
         $floatingBills = $query->paginate(20);
 
-        // รายชื่อ users สำหรับ assign
-        $users = User::select('id', 'name', 'email')
-            ->orderBy('name')
-            ->limit(500)
-            ->get();
-
         // สถิติบิลลอย
         $floatingStats = [
             'total_count' => FortuneReading::where('is_floating', true)->count(),
@@ -113,10 +54,28 @@ class FortuneBillingController extends Controller
 
         return view('admin.fortune.billing.floating-bills', [
             'floatingBills' => $floatingBills,
-            'users' => $users,
             'stats' => $floatingStats,
             'pageTitle' => 'จัดการบิลลอย',
         ]);
+    }
+
+    /**
+     * ค้นหาผู้ใช้เพื่อจับคู่บิล — ชื่อ อีเมล หรือรหัสสมาชิก (ไม่เกิน 20 คน)
+     */
+    public function searchUsers(Request $request): JsonResponse
+    {
+        $request->validate(['q' => 'required|string|min:2|max:100']);
+        $like = '%'.addcslashes($request->string('q')->trim()->value(), '%_\\').'%';
+
+        return response()->json(
+            User::where('name', 'like', $like)
+                ->orWhere('email', 'like', $like)
+                ->orWhere('member_number', 'like', $like)
+                ->orderBy('name')
+                ->limit(20)
+                ->get(['id', 'name', 'email', 'member_number'])
+                ->map(fn (User $user) => $user->only(['id', 'name', 'email', 'member_number']))
+        );
     }
 
     /**

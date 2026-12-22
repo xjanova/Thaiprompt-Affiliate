@@ -157,6 +157,11 @@ class FortuneConsentController extends Controller
                 $updateData['file_size'] = $info['size'];
             } else {
                 @unlink($tmpPath);
+
+                // รูปใหม่ใช้ไม่ได้ต้องบอก ไม่ใช่ขึ้นว่าบันทึกสำเร็จทั้งที่ยังเป็นรูปเดิม
+                return redirect()->back()
+                    ->withInput()
+                    ->with('error', 'ไม่สามารถประมวลผลรูปได้ กรุณาลองรูปอื่น');
             }
         }
 
@@ -183,6 +188,12 @@ class FortuneConsentController extends Controller
     public function toggle(FortuneConsentImage $consent)
     {
         $consent->update(['is_active' => ! $consent->is_active]);
+
+        // ฟอร์มปกติในหน้าแอดมินต้องกลับมาหน้าเดิม — เดิมตอบ JSON ดิบให้ผู้ใช้เห็นทั้งหน้า
+        if (! request()->expectsJson()) {
+            return redirect()->route('admin.fortune.consent.index')
+                ->with('success', $consent->is_active ? 'เปิดใช้รูปแล้ว' : 'ปิดใช้รูปแล้ว');
+        }
 
         return response()->json([
             'success' => true,

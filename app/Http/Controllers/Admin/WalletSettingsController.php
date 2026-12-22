@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Wallet;
 use App\Models\WalletSetting;
+use App\Support\AdminErrorText;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -116,7 +117,7 @@ class WalletSettingsController extends Controller
                 return redirect()->back()->with('error', 'ไม่พบการตั้งค่านี้');
             }
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -143,7 +144,7 @@ class WalletSettingsController extends Controller
 
             return redirect()->back()->with('success', "อัพเดทการตั้งค่า {$count} รายการเรียบร้อยแล้ว");
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -241,6 +242,7 @@ class WalletSettingsController extends Controller
             WalletSetting::set('tax_threshold', 1000);
             WalletSetting::set('transfer_fee_amount', 5);
             WalletSetting::set('transfer_min_amount', 10);
+            WalletSetting::set('transfer_daily_limit', 50000);
             WalletSetting::set('deposit_min_amount', 1);
             WalletSetting::set('withdrawal_requires_approval', 1);
             WalletSetting::set('auto_approve_threshold', 0);
@@ -249,7 +251,7 @@ class WalletSettingsController extends Controller
 
             return redirect()->back()->with('success', 'รีเซ็ตการตั้งค่าเป็นค่าเริ่มต้นเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e));
         }
     }
 }

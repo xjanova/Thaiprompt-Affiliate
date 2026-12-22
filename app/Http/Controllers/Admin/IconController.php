@@ -16,6 +16,10 @@ class IconController extends Controller
     {
         $category = $request->get('category', 'system');
         $categories = IconHelper::categories();
+        // หมวดถูกนำไปต่อเป็น path ต้องเป็นหมวดที่รู้จักเท่านั้น
+        if (! is_string($category) || ! array_key_exists($category, $categories)) {
+            $category = 'system';
+        }
         $icons = IconHelper::list($category);
 
         return view('admin.icons.index', compact('category', 'categories', 'icons'));
@@ -40,6 +44,15 @@ class IconController extends Controller
         }
 
         $file = $request->file('icon');
+
+        // ไอคอน SVG ถูกแสดงแบบ inline ในหน้าเว็บ ห้ามมีสคริปต์ปนมา
+        if (strtolower($file->getClientOriginalExtension()) === 'svg'
+            && preg_match('/<script|<foreignObject|\son[a-z]+\s*=|javascript:/i', (string) $file->get())) {
+            return response()->json([
+                'success' => false,
+                'message' => 'ไฟล์ SVG มีสคริปต์ปนอยู่ อัปโหลดไม่ได้',
+            ], 422);
+        }
         $category = $request->input('category');
         $name = $request->input('name');
 
@@ -85,7 +98,8 @@ class IconController extends Controller
             ], 422);
         }
 
-        $name = $request->input('name');
+        // basename กันการไล่ path ออกนอกโฟลเดอร์ไอคอน
+        $name = basename(str_replace('\\', '/', $request->input('name')));
         $category = $request->input('category');
 
         // Only allow deleting from custom category for safety

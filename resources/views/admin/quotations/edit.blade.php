@@ -1,24 +1,32 @@
-@extends('layouts.admin-v3')
-@section('title', 'Edit Quotation')
+@extends('layouts.admin-royal')
+
+@section('title', 'แก้ไขใบเสนอราคา '.$softwareQuotation->quotation_number)
+
+@php($q = $softwareQuotation)
+
 @section('content')
-<div class="container mx-auto px-4 py-8">
-    <div class="bg-gradient-to-r from-yellow-600 to-yellow-800 rounded-lg shadow-lg p-6 mb-6">
-        <div class="flex items-center justify-between">
-            <div><h1 class="text-3xl font-bold text-white">Edit Quotation</h1></div>
-            <a href="{{ route('admin.software-quotations.index') }}" class="bg-white text-yellow-600 px-4 py-2 rounded-lg">Back</a>
-        </div>
-    </div>
-    <div class="bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-6"><p class="text-sm text-yellow-700"><strong>Under Development:</strong> Edit quotation functionality.</p></div>
-    <div class="bg-white rounded-lg shadow p-6">
-        <form>
-            <div class="grid grid-cols-2 gap-6">
-                <div><label class="block text-sm font-medium text-gray-700 mb-2">Status</label><select class="w-full px-4 py-2 border rounded-lg"><option>Draft</option><option>Sent</option><option>Accepted</option></select></div>
+<x-royal.page-header :title="'แก้ไข '.$q->quotation_number" icon="fa-pen" :sub="$q->customer_name" :back="route('admin.software-quotations.show', $q)" />
+
+<form method="POST" action="{{ route('admin.software-quotations.update', $q) }}" data-once class="grid grid-cols-1 xl:grid-cols-3 gap-5 items-start">
+    @csrf
+    @method('PUT')
+    <div class="xl:col-span-2">
+        <x-royal.card title="ส่วนลด ภาษี และระยะยืนราคา" icon="fa-percent">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div><label class="tr-label" for="e-discount">ส่วนลด (%)</label><input id="e-discount" type="number" name="discount_percentage" min="0" max="100" step="0.01" value="{{ old('discount_percentage', $q->discount_percentage) }}" class="tr-input"></div>
+                <div><label class="tr-label" for="e-tax">อัตราภาษี (%)</label><input id="e-tax" type="number" name="tax_rate" min="0" max="100" step="0.01" value="{{ old('tax_rate', $q->tax_rate) }}" class="tr-input"></div>
+                <div><label class="tr-label" for="e-valid">ยืนราคาถึง</label><input id="e-valid" type="date" name="valid_until" value="{{ old('valid_until', $q->valid_until?->format('Y-m-d')) }}" class="tr-input"></div>
             </div>
-            <div class="flex justify-end space-x-3 mt-6">
-                <a href="{{ route('admin.software-quotations.index') }}" class="px-6 py-2 border rounded-lg">Cancel</a>
-                <button type="submit" class="px-6 py-2 bg-yellow-600 text-white rounded-lg">Update</button>
+            <div class="mt-4">
+                <label class="tr-label" for="e-notes">หมายเหตุของแอดมิน</label>
+                <textarea id="e-notes" name="admin_notes" rows="5" class="tr-textarea">{{ old('admin_notes', $q->admin_notes) }}</textarea>
             </div>
-        </form>
+        </x-royal.card>
     </div>
-</div>
+    <div class="space-y-4">
+        <div class="tr-total"><span class="tr-hint">ยอดสุทธิปัจจุบัน</span><b>฿{{ number_format($q->total_amount, 2) }}</b><span class="tr-hint">บันทึกแล้วระบบคำนวณยอดใหม่จากส่วนลดและภาษี</span></div>
+        <button type="submit" class="tr-btn tr-btn-primary tr-btn-block"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึก</button>
+        <a href="{{ route('admin.software-quotations.show', $q) }}" class="tr-btn tr-btn-block">ยกเลิก</a>
+    </div>
+</form>
 @endsection

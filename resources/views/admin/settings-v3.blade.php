@@ -1,192 +1,90 @@
-{{--
-/**
- * Admin Settings V3 - หน้าการตั้งค่าระบบพร้อม V3 Components
- *
- * @uses layouts/admin-v3.blade.php - Layout หลัก
- * @uses arrow-x/forms/*.blade.php - Form Components
- *
- * @data จาก Admin\SettingsController:
- * - $settings - การตั้งค่าทั้งหมดแบ่งกลุ่ม
- * - $availablePermissions - Permissions ที่มี
- *
- * @tip View นี้ใช้ V3 Coding Guidelines 100%
- * @tip รองรับ dark mode อัตโนมัติ
- * @tip Responsive ทุก breakpoint
- */
---}}
-
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'การตั้งค่าระบบ')
-@section('page-title', 'การตั้งค่า')
+
+@php
+    $links = [
+        ['admin.mlm.settings.index', 'fa-sitemap', 'การตั้งค่าสายงาน', 'คอมมิชชั่น, ระดับ, แผนการตลาด'],
+        ['admin.security.index', 'fa-shield-halved', 'ความปลอดภัย', 'Turnstile, IP Ban, Rate Limit'],
+        ['admin.cloudflare.index', 'fa-cloud', 'Cloudflare CDN', 'Cache, Optimization, API'],
+        ['admin.cache.index', 'fa-database', 'ระบบแคช', 'Cache Driver และการล้างแคช'],
+        ['admin.two-factor.settings', 'fa-user-shield', 'ยืนยันตัวตน 2 ชั้น', 'การกระทำที่ต้องยืนยันเพิ่ม'],
+        ['admin.otp.settings', 'fa-comment-sms', 'OTP', 'ผู้ให้บริการ SMS และกติกา'],
+    ];
+@endphp
 
 @section('content')
-<div class="space-y-6" x-data="settingsManager()">
-    {{-- Header --}}
-    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-            <h1 class="text-3xl font-bold text-white drop-shadow-lg">
-                <i class="fas fa-cogs mr-2"></i>
-                การตั้งค่าระบบ
-            </h1>
-            <p class="text-white/70 text-sm mt-1">จัดการการตั้งค่าทั่วไปของระบบ</p>
-        </div>
-        <div class="flex gap-3">
-            <button @click="resetForm" class="btn-secondary">
-                <i class="fas fa-undo mr-2"></i>
-                รีเซ็ต
-            </button>
-            <button @click="saveSettings" class="btn-primary" :disabled="saving">
-                <i class="fas fa-save mr-2"></i>
-                <span x-text="saving ? 'กำลังบันทึก...' : 'บันทึกการตั้งค่า'"></span>
-            </button>
-        </div>
-    </div>
+<div class="space-y-5" x-data="settingsManager()">
+    <x-royal.page-header title="การตั้งค่าระบบ" icon="fa-gears" sub="จัดการการตั้งค่าทั่วไปของระบบ" />
 
-    {{-- General Settings Card --}}
-    <div class="glass-fusion rounded-2xl overflow-hidden border border-white/30 shadow-2xl">
-        <div class="p-6">
-            <div class="space-y-6">
-                <h3 class="text-xl font-bold text-white mb-4">
-                    <i class="fas fa-sliders-h mr-2"></i>
-                    การตั้งค่าทั่วไป
-                </h3>
+    <div class="grid xl:grid-cols-3 gap-4 items-start">
+        <x-royal.card title="การตั้งค่าทั่วไป" icon="fa-sliders">
+            <form @submit.prevent="saveSettings()" class="space-y-4">
+                <div>
+                    <label for="app_name" class="tr-label">ชื่อแอปพลิเคชัน</label>
+                    <input type="text" id="app_name" x-model="form.app_name" maxlength="255" class="tr-input" placeholder="TP-Affiliate">
+                </div>
+                <div class="flex gap-2 justify-end">
+                    <button type="button" class="tr-btn" @click="location.reload()"><i class="fas fa-rotate-left"></i> รีเซ็ต</button>
+                    <button type="submit" class="tr-btn tr-btn-primary" :disabled="saving">
+                        <i class="fas fa-floppy-disk"></i> <span x-text="saving ? 'กำลังบันทึก...' : 'บันทึกการตั้งค่า'">บันทึกการตั้งค่า</span>
+                    </button>
+                </div>
+            </form>
+        </x-royal.card>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {{-- App Name --}}
-                    <div>
-                        <label class="block text-white/90 font-medium mb-2">
-                            <i class="fas fa-heading mr-1"></i>
-                            ชื่อแอปพลิเคชัน
-                        </label>
-                        <input
-                            type="text"
-                            x-model="form.app_name"
-                            class="input-glass w-full"
-                            placeholder="TP-Affiliate"
-                        >
+        <div class="xl:col-span-2 grid md:grid-cols-2 gap-3">
+            @foreach($links as [$route, $icon, $title, $desc])
+                <a href="{{ route($route) }}" class="tr-card">
+                    <div class="tr-card-body flex items-center gap-3">
+                        <i class="fas {{ $icon }} text-2xl text-tr-gold-ink w-8 text-center"></i>
+                        <span class="flex-1 min-w-0">
+                            <span class="block font-semibold">{{ $title }}</span>
+                            <span class="tr-hint">{{ $desc }}</span>
+                        </span>
+                        <i class="fas fa-chevron-right text-tr-muted"></i>
                     </div>
-                </div>
-
-                {{-- Quick Links --}}
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
-                    {{-- MLM Settings --}}
-                    <a href="{{ route('admin.mlm.settings.index') }}" class="card-glass p-4 hover:bg-white/20 transition group">
-                        <div class="flex items-center gap-3">
-                            <div class="w-10 h-10 rounded-lg bg-purple-500/30 flex items-center justify-center">
-                                <i class="fas fa-sitemap text-purple-300"></i>
-                            </div>
-                            <div>
-                                <h4 class="text-white font-medium group-hover:text-purple-300 transition">การตั้งค่าสายงาน</h4>
-                                <p class="text-white/50 text-xs">คอมมิชชั่น, ระดับ, แผนการตลาด</p>
-                            </div>
-                            <i class="fas fa-chevron-right text-white/30 ml-auto"></i>
-                        </div>
-                    </a>
-
-                    {{-- Security Settings (Turnstile) --}}
-                    <a href="{{ route('admin.security.index') }}" class="card-glass p-4 hover:bg-white/20 transition group">
-                        <div class="flex items-center gap-3">
-                            <div class="w-10 h-10 rounded-lg bg-red-500/30 flex items-center justify-center">
-                                <i class="fas fa-shield-alt text-red-300"></i>
-                            </div>
-                            <div>
-                                <h4 class="text-white font-medium group-hover:text-red-300 transition">ความปลอดภัย</h4>
-                                <p class="text-white/50 text-xs">Turnstile, IP Ban, Rate Limit</p>
-                            </div>
-                            <i class="fas fa-chevron-right text-white/30 ml-auto"></i>
-                        </div>
-                    </a>
-
-                    {{-- Cloudflare Settings --}}
-                    <a href="{{ route('admin.cloudflare.index') }}" class="card-glass p-4 hover:bg-white/20 transition group">
-                        <div class="flex items-center gap-3">
-                            <div class="w-10 h-10 rounded-lg bg-orange-500/30 flex items-center justify-center">
-                                <i class="fab fa-cloudflare text-orange-300"></i>
-                            </div>
-                            <div>
-                                <h4 class="text-white font-medium group-hover:text-orange-300 transition">Cloudflare CDN</h4>
-                                <p class="text-white/50 text-xs">Cache, Optimization, API</p>
-                            </div>
-                            <i class="fas fa-chevron-right text-white/30 ml-auto"></i>
-                        </div>
-                    </a>
-                </div>
-            </div>
+                </a>
+            @endforeach
         </div>
     </div>
 </div>
-@endsection
 
-@push('scripts')
 <script>
 function settingsManager() {
+    const say = (type, message) => window.dispatchEvent(new CustomEvent('notify', { detail: { type, message } }));
+
     return {
         saving: false,
-        form: {
-            app_name: '{{ \App\Models\Setting::get('app_name', 'TP-Affiliate') }}'
-        },
-
-        resetForm() {
-            location.reload();
-        },
+        form: { app_name: @js(\App\Models\Setting::get('app_name', 'TP-Affiliate')) },
 
         async saveSettings() {
             this.saving = true;
 
             try {
-                const response = await fetch('{{ route('admin.settings.update') }}', {
+                const response = await fetch(@js(route('admin.settings.update')), {
                     method: 'PUT',
                     headers: {
                         'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                        'Accept': 'application/json'
+                        'X-CSRF-TOKEN': @js(csrf_token()),
+                        'Accept': 'application/json',
                     },
-                    body: JSON.stringify(this.form)
+                    body: JSON.stringify(this.form),
                 });
-
                 const data = await response.json();
 
                 if (response.ok && data.success) {
-                    alert('✅ ' + (data.message || 'บันทึกการตั้งค่าสำเร็จ!'));
-                    setTimeout(() => location.reload(), 1000);
+                    say('success', data.message || 'บันทึกการตั้งค่าสำเร็จ');
                 } else {
-                    alert('❌ เกิดข้อผิดพลาด: ' + (data.message || 'Unknown error'));
+                    say('error', data.message || 'บันทึกการตั้งค่าไม่สำเร็จ');
                 }
             } catch (error) {
-                console.error('Error saving settings:', error);
-                alert('❌ เกิดข้อผิดพลาดในการบันทึก: ' + error.message);
+                say('error', 'เกิดข้อผิดพลาดในการบันทึก: ' + error.message);
             } finally {
                 this.saving = false;
             }
-        }
-    }
+        },
+    };
 }
 </script>
-@endpush
-
-<style>
-.input-glass {
-    @apply bg-white/10 backdrop-blur-sm border border-white/20 rounded-lg px-4 py-2 text-white placeholder-white/50 transition;
-}
-
-.input-glass:focus {
-    @apply outline-none border-blue-400 bg-white/20;
-}
-
-.checkbox-glass {
-    @apply w-5 h-5 rounded bg-white/10 border-2 border-white/30 cursor-pointer;
-}
-
-.card-glass {
-    @apply bg-white/10 backdrop-blur-sm rounded-xl border border-white/20;
-}
-
-.btn-primary {
-    @apply px-6 py-3 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-lg font-medium hover:from-blue-600 hover:to-purple-700 transition shadow-lg disabled:opacity-50 disabled:cursor-not-allowed;
-}
-
-.btn-secondary {
-    @apply px-6 py-3 bg-white/10 backdrop-blur-sm text-white rounded-lg font-medium hover:bg-white/20 transition border border-white/20;
-}
-</style>
+@endsection

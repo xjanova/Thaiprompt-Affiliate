@@ -56,13 +56,21 @@ class ScbWithdrawalPayoutTest extends TestCase
     // ตัวช่วย
     // =====================================================================
 
+    /**
+     * ค่าเริ่มต้น = เงินจริง (production) ที่ผ่านปุ่มทดสอบแล้ว — Sandbox ไม่ปิดคำขอถอนจริง (2026-12-22)
+     */
     private function configure(array $overrides = []): BankPayoutSetting
     {
         $settings = BankPayoutSetting::current();
         $settings->fill(array_merge([
             'is_enabled' => true,
             'auto_payout_on_approve' => false,
-            'environment' => 'sandbox',
+            'environment' => 'production',
+            'cert_path' => 'bank-payout/test.crt',
+            'key_path' => 'bank-payout/test.key',
+            'last_test_ok' => true,
+            'max_auto_amount' => 1000,
+            'max_auto_daily_amount' => 5000,
             'api_key' => 'key-'.Str::random(6),
             'api_secret' => 'secret-'.Str::random(6),
             'corporate_id' => 'CORP001',
@@ -106,9 +114,14 @@ class ScbWithdrawalPayoutTest extends TestCase
             'bank_name' => 'ธนาคารกสิกรไทย',
         ], $details);
 
+        // บัญชีรับเงินที่ยืนยันแล้ว ข้อมูลชุดเดียวกับคำขอ (กฎ 2026-12-22: บัญชีไม่ยืนยันอนุมัติไม่ได้)
+        $method = $user->paymentMethods()->create(collect($details)->only(['type', 'name', 'account_name', 'account_number', 'bank_name'])->all() + ['is_active' => true]);
+        $method->forceFill(['is_verified' => true, 'verified_at' => now(), 'verification_status' => 'verified'])->save();
+
         return WithdrawalRequest::create([
             'user_id' => $user->id,
             'wallet_id' => $wallet->id,
+            'payment_method_id' => $method->id,
             'amount' => 500,
             'fee' => 10,
             'tax' => 0,
@@ -288,9 +301,16 @@ class ScbWithdrawalPayoutTest extends TestCase
 
         $payout = app(WithdrawalPayoutService::class)->start($w, 'manual', $admin);
 
+        // ก่อนครบ 45 นาที สถานะของ SCB ยังไม่สิ้นสุด → ต้องล็อกไว้ก่อน
+        $this->assertSame(WithdrawalPayout::STATUS_PROCESSING, $payout->status);
+        $this->assertSame((int) $w->id, (int) $payout->active_withdrawal_id);
+        $this->assertStringContainsString('Account Not Found', (string) $payout->error_message);
+        $this->assertStringContainsString('SCB', $this->errorOf(fn () => app(WithdrawalService::class)->rejectWithdrawal($w->fresh(), $admin, 'ลองตีกลับ')));
+
+        $this->travel(46)->minutes();
+        $payout = app(WithdrawalPayoutService::class)->reconcile($payout->fresh());
         $this->assertSame(WithdrawalPayout::STATUS_FAILED, $payout->status);
         $this->assertNull($payout->active_withdrawal_id);
-        $this->assertStringContainsString('Account Not Found', (string) $payout->error_message);
         $this->assertTrue(Notification::where('user_id', $admin->id)->where('title', 'โอนเงินถอนผ่าน SCB ต้องตรวจ')->exists());
 
         app(WithdrawalService::class)->rejectWithdrawal($w->fresh(), $admin, 'บัญชีปลายทางไม่มีอยู่');
@@ -343,7 +363,7 @@ class ScbWithdrawalPayoutTest extends TestCase
             'partner_transaction_id' => 'TPTEST'.Str::upper(Str::random(10)),
             'tokenizer_id' => 'TKZ-8',
             'status' => WithdrawalPayout::STATUS_PROCESSING,
-            'environment' => 'sandbox',
+            'environment' => 'production',
             'amount' => 490,
             'payee_bank_code' => '004',
             'payee_account_no' => '1234567890',
@@ -391,7 +411,7 @@ class ScbWithdrawalPayoutTest extends TestCase
 
     public function test_reconcile_skips_inquiry_when_environment_was_switched(): void
     {
-        $this->configure(['environment' => 'production', 'cert_path' => 'x', 'key_path' => 'y']);
+        $this->configure(['environment' => 'sandbox']);
         $w = $this->withdrawal();
 
         $payout = WithdrawalPayout::create([
@@ -400,7 +420,7 @@ class ScbWithdrawalPayoutTest extends TestCase
             'partner_transaction_id' => 'TPTEST'.Str::upper(Str::random(10)),
             'tokenizer_id' => 'TKZ-7',
             'status' => WithdrawalPayout::STATUS_PROCESSING,
-            'environment' => 'sandbox',
+            'environment' => 'production',
             'amount' => 490,
             'initiated_at' => now()->subMinutes(5),
             'confirmed_at' => now()->subMinutes(5),
@@ -557,6 +577,7 @@ class ScbWithdrawalPayoutTest extends TestCase
             'is_enabled' => '1',
             'auto_payout_on_approve' => '1',
             'max_auto_amount' => '5000',
+            'max_auto_daily_amount' => '20000',
         ])->assertSessionHas('success');
 
         $raw = DB::table('bank_payout_settings')->first();
@@ -566,8 +587,7 @@ class ScbWithdrawalPayoutTest extends TestCase
         $settings = BankPayoutSetting::current();
         $this->assertSame('my-api-key-123', $settings->api_key);
         $this->assertTrue($settings->isReady());
-        $this->assertTrue($settings->allowsAutoPayout(5000));
-        $this->assertFalse($settings->allowsAutoPayout(5000.01));
+        $this->assertFalse($settings->allowsAutoPayout(100), 'Sandbox ห้ามโอนอัตโนมัติ');
 
         // เว้นช่องความลับว่าง = คงค่าเดิม
         $this->actingAs($admin)->post(route('admin.bank-payout.update'), [
@@ -618,14 +638,14 @@ class ScbWithdrawalPayoutTest extends TestCase
             'partner_transaction_id' => 'TPTEST'.Str::upper(Str::random(10)),
             'tokenizer_id' => 'TKZ-6',
             'status' => WithdrawalPayout::STATUS_PROCESSING,
-            'environment' => 'sandbox',
+            'environment' => 'production',
             'amount' => 490,
         ]);
 
         $this->actingAs($admin)->post(route('admin.bank-payout.update'), [
-            'environment' => 'production',
+            'environment' => 'sandbox',
         ])->assertSessionHas('error');
-        $this->assertSame('sandbox', BankPayoutSetting::current()->environment);
+        $this->assertSame('production', BankPayoutSetting::current()->environment);
     }
 
     public function test_enabling_with_missing_fields_is_refused(): void
@@ -674,5 +694,135 @@ class ScbWithdrawalPayoutTest extends TestCase
 
         $this->assertSame('completed', $w->fresh()->status);
         $this->actingAs($admin)->get(route('admin.withdrawals.show', $w->id))->assertOk()->assertSee('ประวัติโอนผ่าน SCB')->assertSee('โอนสำเร็จ');
+    }
+
+    // =====================================================================
+    // 2026-12-22 — ช่องโหว่ที่ตรวจพบก่อนเปิดใช้เงินจริง
+    // =====================================================================
+
+    /**
+     * รหัสที่แปลว่า "ไม่แน่ใจ" (000 สำเร็จ / 020 รายการซ้ำ / 040 timeout) ห้ามปลดล็อกเอง ไม่ว่าจะรอนานแค่ไหน
+     */
+    public function test_ambiguous_bank_failure_codes_never_unlock_a_second_transfer(): void
+    {
+        $this->configure();
+        $admin = $this->superAdmin();
+
+        foreach (['000', '020', '040', '9900', ''] as $code) {
+            Http::swap(new \Illuminate\Http\Client\Factory);
+            Http::fake([
+                self::TOKEN => Http::response($this->tokenOk()),
+                self::INITIATE => Http::response($this->ok(['tokenizerId' => 'TKZ-A'])),
+                self::CONFIRM => Http::response(['status' => ['code' => 9900, 'description' => 'Timeout']], 504),
+                self::INQUIRY => Http::response($this->inquiryStatus('CONFIRM_FAILED', ['code' => $code, 'description' => 'x'])),
+            ]);
+            $w = $this->withdrawal();
+            $payout = app(WithdrawalPayoutService::class)->start($w, 'manual', $admin);
+
+            $this->travel(70)->minutes();
+            $payout = app(WithdrawalPayoutService::class)->reconcile($payout->fresh());
+
+            $this->assertSame(WithdrawalPayout::STATUS_PROCESSING, $payout->status, "รหัส '{$code}' ต้องยังล็อกอยู่");
+            $this->assertStringContainsString('มีรายการโอน', $this->errorOf(fn () => app(WithdrawalPayoutService::class)->start($w->fresh(), 'manual', $admin)));
+            $this->assertStringContainsString('SCB', $this->errorOf(fn () => app(WithdrawalService::class)->rejectWithdrawal($w->fresh(), $admin, 'ลองตีกลับ')));
+            $this->travelBack();
+        }
+    }
+
+    public function test_sandbox_transfer_never_closes_or_locks_a_real_withdrawal(): void
+    {
+        $this->configure(['environment' => 'sandbox']);
+        $admin = $this->superAdmin();
+        $w = $this->withdrawal();
+
+        Http::fake([
+            self::TOKEN => Http::response($this->tokenOk()),
+            self::INITIATE => Http::response($this->ok(['tokenizerId' => 'TKZ-S'])),
+            self::CONFIRM => Http::response($this->ok(['tokenizerId' => 'TKZ-S'])),
+        ]);
+
+        $payout = app(WithdrawalPayoutService::class)->start($w, 'manual', $admin);
+
+        $this->assertSame(WithdrawalPayout::STATUS_COMPLETED, $payout->status);
+        $this->assertSame('approved', $w->fresh()->status, 'ไม่มีเงินออกจริง คำขอต้องยังรอโอน');
+        $this->assertNull($payout->active_withdrawal_id);
+        $this->assertFalse(Notification::where('user_id', $w->user_id)->where('title', 'การถอนเงินเสร็จสมบูรณ์')->exists());
+        $this->assertDatabaseMissing('platform_transactions', ['source_type' => 'WithdrawalRequest', 'source_id' => $w->id]);
+
+        // เปลี่ยนเป็นเงินจริงแล้วยังโอนคำขอเดิมได้
+        $this->configure();
+        $real = app(WithdrawalPayoutService::class)->start($w->fresh(), 'manual', $admin);
+        $this->assertSame(WithdrawalPayout::STATUS_COMPLETED, $real->status);
+        $this->assertSame('completed', $w->fresh()->status);
+    }
+
+    public function test_auto_payout_needs_both_caps_a_passed_test_and_stays_under_the_daily_total(): void
+    {
+        $on = ['auto_payout_on_approve' => true];
+
+        $this->assertFalse($this->configure($on + ['max_auto_amount' => null])->allowsAutoPayout(1), 'เพดานว่างต้องไม่ใช่ "ไม่จำกัด"');
+        $this->assertFalse($this->configure($on + ['max_auto_daily_amount' => null])->allowsAutoPayout(1));
+        $this->assertFalse($this->configure($on + ['last_test_ok' => null])->allowsAutoPayout(1));
+        $this->assertFalse($this->configure($on + ['environment' => 'sandbox'])->allowsAutoPayout(1));
+
+        $settings = $this->configure($on + ['max_auto_amount' => 600, 'max_auto_daily_amount' => 900]);
+        $this->assertTrue($settings->allowsAutoPayout(600));
+        $this->assertFalse($settings->allowsAutoPayout(600.01));
+
+        // รายการแรก 490 ผ่าน · รายการที่สองรวมเป็น 980 เกิน 900 → ไม่ยิงธนาคาร
+        Http::fake([
+            self::TOKEN => Http::response($this->tokenOk()),
+            self::INITIATE => Http::response($this->ok(['tokenizerId' => 'TKZ-D'])),
+            self::CONFIRM => Http::response($this->ok(['tokenizerId' => 'TKZ-D'])),
+        ]);
+        $this->assertSame(WithdrawalPayout::STATUS_COMPLETED, app(WithdrawalPayoutService::class)->start($this->withdrawal(), 'auto')->status);
+
+        $second = $this->withdrawal();
+        $this->assertStringContainsString('เพดานรวมต่อวัน', $this->errorOf(fn () => app(WithdrawalPayoutService::class)->start($second, 'auto')));
+        $this->assertSame('approved', $second->fresh()->status);
+        $this->assertSame(1, $this->countCalls('/credit/initiate'));
+    }
+
+    public function test_settings_refuse_auto_without_caps_and_production_without_a_passed_test(): void
+    {
+        $admin = $this->superAdmin();
+        $this->configure(['is_enabled' => false, 'last_test_ok' => null]);
+        $form = ['environment' => 'production', 'corporate_id' => 'CORP001', 'payer_account_no' => '1112223334', 'is_enabled' => '1'];
+
+        $this->actingAs($admin)->post(route('admin.bank-payout.update'), $form + ['auto_payout_on_approve' => '1'])
+            ->assertSessionHasErrors(['max_auto_amount', 'max_auto_daily_amount']);
+        $this->actingAs($admin)->post(route('admin.bank-payout.update'), $form + ['auto_payout_on_approve' => '1', 'max_auto_amount' => '500', 'max_auto_daily_amount' => '100'])
+            ->assertSessionHasErrors('max_auto_daily_amount');
+
+        $this->actingAs($admin)->post(route('admin.bank-payout.update'), $form)->assertSessionHas('error');
+        $this->assertFalse(BankPayoutSetting::current()->is_enabled, 'ยังไม่ผ่านปุ่มทดสอบ ห้ามเปิดเงินจริง');
+
+        // เปลี่ยนคีย์ = ผลทดสอบเดิมใช้ไม่ได้
+        BankPayoutSetting::current()->update(['last_test_ok' => true]);
+        $this->actingAs($admin)->post(route('admin.bank-payout.update'), $form + ['api_key' => 'new-key-999']);
+        $this->assertNull(BankPayoutSetting::current()->last_test_ok);
+        $this->assertFalse(BankPayoutSetting::current()->is_enabled);
+    }
+
+    public function test_paid_withdrawal_books_fee_and_tax_in_the_platform_ledger_once(): void
+    {
+        $this->configure();
+        $w = $this->withdrawal();
+        $w->update(['tax' => 15, 'net_amount' => 475]);
+
+        Http::fake([
+            self::TOKEN => Http::response($this->tokenOk()),
+            self::INITIATE => Http::response($this->ok(['tokenizerId' => 'TKZ-F'])),
+            self::CONFIRM => Http::response($this->ok(['tokenizerId' => 'TKZ-F'])),
+        ]);
+        app(WithdrawalPayoutService::class)->start($w->fresh(), 'manual', $this->superAdmin());
+        app(\App\Services\Wallet\WalletFeeLedger::class)->recordWithdrawal($w->fresh());
+
+        $rows = \App\Models\PlatformTransaction::where('source_type', 'WithdrawalRequest')->where('source_id', $w->id)->get()->keyBy('sub_type');
+        $this->assertCount(2, $rows, 'ค่าธรรมเนียม 1 + ภาษี 1 บันทึกซ้ำไม่ได้');
+        $this->assertEquals(10.0, (float) $rows['withdrawal_fee']->amount);
+        $this->assertEquals(15.0, (float) $rows['withholding_tax']->amount);
+        $this->assertSame((int) $w->user_id, (int) $rows['withdrawal_fee']->related_user_id);
+        $this->assertNotSame((int) $rows['withdrawal_fee']->platform_wallet_id, (int) $rows['withholding_tax']->platform_wallet_id, 'ภาษีรอนำส่งต้องแยกจากรายได้');
     }
 }

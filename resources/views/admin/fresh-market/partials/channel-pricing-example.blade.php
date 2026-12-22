@@ -21,19 +21,19 @@
     ];
 @endphp
 @if (! empty($cpePreview))
-    <div class="mt-3 rounded-2xl border border-gray-200 dark:border-gray-700 bg-white/60 dark:bg-gray-800/60 p-4" aria-label="ตัวอย่างราคาแต่ละช่องทาง">
-        <div class="text-sm font-semibold text-gray-900 dark:text-gray-100">ตัวอย่าง: ร้านตั้งราคาร้าน ฿{{ number_format($cpeStore, 2) }}</div>
+    <div class="mt-3 rounded-xl border border-tr-border p-4 bg-tr-sunken" aria-label="ตัวอย่างราคาแต่ละช่องทาง">
+        <div class="text-sm font-semibold text-tr-ink">ตัวอย่าง: ร้านตั้งราคาร้าน ฿{{ number_format($cpeStore, 2) }}</div>
         <div class="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
             @foreach ($cpePreview as $cpeChannel => $cpeRow)
-                <dl class="rounded-xl bg-gray-50 dark:bg-gray-900/40 p-3 text-sm text-gray-600 dark:text-gray-300 space-y-1">
-                    <div class="font-semibold text-gray-900 dark:text-gray-100">{{ $cpeLabels[$cpeChannel] ?? $cpeRow['label_th'] }}</div>
+                <dl class="rounded-xl p-3 text-sm text-tr-muted space-y-1 bg-tr-sunken">
+                    <div class="font-semibold text-tr-ink">{{ $cpeLabels[$cpeChannel] ?? $cpeRow['label_th'] }}</div>
                     <div class="flex justify-between gap-2"><dt>ลูกค้าจ่าย</dt><dd class="tabular-nums">฿{{ number_format((float) $cpeRow['customer_pays'], 2) }}</dd></div>
                     <div class="flex justify-between gap-2"><dt>ค่า GP แพลตฟอร์ม</dt><dd class="tabular-nums">฿{{ number_format((float) $cpeRow['gp_amount'], 2) }}</dd></div>
                     <div class="flex justify-between gap-2"><dt>VAT</dt><dd>ไม่มี</dd></div>
-                    <div class="flex justify-between gap-2 font-semibold text-emerald-700 dark:text-emerald-400"><dt>ร้านได้จริง</dt><dd class="tabular-nums">฿{{ number_format((float) $cpeRow['seller_net'], 2) }}</dd></div>
+                    <div class="flex justify-between gap-2 font-semibold text-tr-success"><dt>ร้านได้จริง</dt><dd class="tabular-nums">฿{{ number_format((float) $cpeRow['seller_net'], 2) }}</dd></div>
                 </dl>
             @endforeach
         </div>
-        <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">เปลี่ยนค่า GP แล้วระบบปรับราคาออนไลน์ของทุกสินค้าให้อัตโนมัติ (ราคาร้านไม่เปลี่ยน · ออเดอร์ที่สั่งไปแล้วไม่กระทบ)</p>
+        <p class="mt-2 text-xs text-tr-muted">เปลี่ยนค่า GP แล้วระบบปรับราคาออนไลน์ของทุกสินค้าให้อัตโนมัติ (ราคาร้านไม่เปลี่ยน · ออเดอร์ที่สั่งไปแล้วไม่กระทบ)</p>
     </div>
 @endif

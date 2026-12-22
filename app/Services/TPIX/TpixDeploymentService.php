@@ -158,7 +158,7 @@ class TpixDeploymentService
                 'running' => true,
                 'message' => 'Redis ทำงานปกติ',
             ];
-        } catch (Exception $e) {
+        } catch (\Throwable $e) {
             $services['redis'] = [
                 'running' => false,
                 'message' => 'Redis ไม่ทำงาน: '.$e->getMessage(),
@@ -172,7 +172,7 @@ class TpixDeploymentService
                 'running' => true,
                 'message' => 'Database เชื่อมต่อสำเร็จ',
             ];
-        } catch (Exception $e) {
+        } catch (\Throwable $e) {
             $services['database'] = [
                 'running' => false,
                 'message' => 'Database เชื่อมต่อไม่สำเร็จ: '.$e->getMessage(),

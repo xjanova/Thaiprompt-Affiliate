@@ -22,9 +22,9 @@ return [
     |
     */
     'login' => [
-        'max_attempts' => env('RATE_LIMIT_LOGIN_MAX_ATTEMPTS', 5),
-        'decay_minutes' => env('RATE_LIMIT_LOGIN_DECAY_MINUTES', 15),
-        'lockout_minutes' => env('RATE_LIMIT_LOGIN_LOCKOUT_MINUTES', 30),
+        'max_attempts' => (int) env('RATE_LIMIT_LOGIN_MAX_ATTEMPTS', 5) ?: 5,
+        'decay_minutes' => (int) env('RATE_LIMIT_LOGIN_DECAY_MINUTES', 15) ?: 15,
+        'lockout_minutes' => (int) env('RATE_LIMIT_LOGIN_LOCKOUT_MINUTES', 30) ?: 30,
     ],
 
     /*

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\DeveloperProfile;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +23,9 @@ class DeveloperApprovalController extends Controller
      */
     public function index(Request $request)
     {
-        $status = $request->get('status', 'all');
+        // เลือก "ทุกสถานะ" ส่งค่าว่างมา (กลายเป็น null) ต้องถือว่าไม่กรอง
+        $status = $request->get('status') ?: 'all';
+        $search = trim((string) $request->get('search'));
 
         $query = DeveloperProfile::with(['user', 'approver'])
             ->latest();
@@ -32,7 +35,17 @@ class DeveloperApprovalController extends Controller
             $query->where('status', $status);
         }
 
-        $developers = $query->paginate(20);
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $like = '%'.$search.'%';
+                $q->where('display_name', 'like', $like)
+                    ->orWhere('email', 'like', $like)
+                    ->orWhere('line_id', 'like', $like)
+                    ->orWhereHas('user', fn ($u) => $u->where('name', 'like', $like));
+            });
+        }
+
+        $developers = $query->paginate(20)->withQueryString();
 
         // สถิติ
         $stats = [
@@ -103,7 +116,7 @@ class DeveloperApprovalController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
 
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -147,7 +160,7 @@ class DeveloperApprovalController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
 
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -189,7 +202,7 @@ class DeveloperApprovalController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
 
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -226,7 +239,7 @@ class DeveloperApprovalController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
 
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -265,7 +278,7 @@ class DeveloperApprovalController extends Controller
             return back()->with('success', 'อัพเดทค่าคอมมิชชั่นสำเร็จ');
 
         } catch (\Exception $e) {
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -278,7 +291,7 @@ class DeveloperApprovalController extends Controller
     {
         try {
             // ตรวจสอบว่ามีสินค้าที่กำลังขายอยู่หรือไม่
-            $activeProducts = $developer->products()->where('status', 'active')->count();
+            $activeProducts = $developer->products()->where('is_active', true)->count();
             if ($activeProducts > 0) {
                 return back()->with('error', 'ไม่สามารถลบนักพัฒนาที่มีสินค้ากำลังขายอยู่ได้');
             }
@@ -296,7 +309,7 @@ class DeveloperApprovalController extends Controller
                 ->with('success', 'ลบนักพัฒนาสำเร็จ');
 
         } catch (\Exception $e) {
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 }

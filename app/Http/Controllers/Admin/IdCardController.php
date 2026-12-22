@@ -7,6 +7,7 @@ use App\Models\IdCardSetting;
 use App\Models\Rank;
 use App\Models\User;
 use App\Services\ImageUploadService;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
@@ -45,7 +46,8 @@ class IdCardController extends Controller
      */
     public function designer(Request $request)
     {
-        $rankLevel = $request->get('rank_level', 1);
+        // บังคับเป็นตัวเลข: ค่านี้ถูกแทรกลงใน <script> ของหน้า designer
+        $rankLevel = max(1, (int) $request->get('rank_level', 1));
 
         // ดึง setting สำหรับ rank นี้ หรือสร้างใหม่
         $setting = IdCardSetting::where('rank_level', $rankLevel)->first();
@@ -179,7 +181,7 @@ class IdCardController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาดในการอัพโหลด: '.$e->getMessage(),
+                'message' => AdminErrorText::from($e, 'เกิดข้อผิดพลาดในการอัพโหลด'),
             ], 500);
         }
     }

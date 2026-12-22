@@ -13,11 +13,12 @@ class InstallmentPlanController extends Controller
     {
         $query = InstallmentPlan::with(['user', 'order']);
 
-        if ($request->has('status')) {
+        // filled() ไม่ใช่ has() — ฟอร์มส่ง status="" เมื่อเลือก "ทุกสถานะ" (เดิมกรอง status='' แล้วไม่เจออะไรเลย)
+        if ($request->filled('status')) {
             $query->where('status', $request->status);
         }
 
-        if ($request->has('search')) {
+        if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('plan_number', 'like', "%{$search}%")

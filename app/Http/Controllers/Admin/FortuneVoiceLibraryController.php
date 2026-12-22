@@ -192,7 +192,7 @@ class FortuneVoiceLibraryController extends FortuneCharacterVoiceController
         ]);
 
         return redirect()->route('admin.fortune.character-voices.library', ['persona' => $line->persona])
-            ->with('success', 'เพิ่มบท '.$line->line_key.' แล้ว — กด 🎙️ สร้าง เพื่อสร้างไฟล์เสียง');
+            ->with('success', 'เพิ่มบท '.$line->line_key.' แล้ว — กด สร้าง เพื่อสร้างไฟล์เสียง');
     }
 
     /** แก้บท/เสียง/โมเดลของบรรทัด (AJAX จากตาราง) — แก้ข้อความแล้วไฟล์เดิมไม่ตรงบท จึงปลดออก */

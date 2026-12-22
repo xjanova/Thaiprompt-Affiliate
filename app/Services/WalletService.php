@@ -7,7 +7,9 @@ use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletAdminAdjustment;
 use App\Models\WalletLog;
+use App\Models\WalletSetting;
 use App\Models\WalletTransaction;
+use App\Services\Wallet\WalletFeeLedger;
 use Exception;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +17,9 @@ use Illuminate\Support\Facades\Log;
 
 class WalletService
 {
+    /** ข้อความเมื่อกระเป๋าผู้โอนยังไม่มี PIN — API จับข้อความนี้เป็นรหัส PIN_NOT_SET */
+    public const PIN_NOT_SET_MESSAGE = 'กรุณาตั้ง PIN กระเป๋าเงินก่อนโอนเงิน';
+
     /**
      * Create a new wallet for user
      */
@@ -684,6 +689,45 @@ class WalletService
     }
 
     /**
+     * ยอดที่โอนให้สมาชิกคนอื่นไปแล้ววันนี้ (ไม่รวมของขวัญ/แอดมินย้ายยอด ซึ่งมี reference_type และเพดานของตัวเอง)
+     */
+    public function transferredToday(Wallet $wallet): float
+    {
+        return round((float) WalletTransaction::where('wallet_id', $wallet->id)
+            ->where('type', 'transfer_out')
+            ->where('status', 'completed')
+            ->whereNull('reference_type')
+            ->where('created_at', '>=', today())
+            ->sum('amount'), 2);
+    }
+
+    /**
+     * ยอดที่ยังโอนได้วันนี้ตามเพดาน (null = ไม่จำกัด)
+     */
+    public function transferRemainingToday(Wallet $wallet): ?float
+    {
+        $limit = WalletSetting::transferDailyLimit();
+
+        return $limit > 0 ? round(max(0.0, $limit - $this->transferredToday($wallet)), 2) : null;
+    }
+
+    /**
+     * เพดานโอนต่อวัน — จำกัดความเสียหายถ้าบัญชีถูกยึด
+     *
+     * @throws Exception ข้อความไทยบอกยอดที่ยังโอนได้
+     */
+    protected function assertDailyTransferLimit(Wallet $wallet, float $amount): void
+    {
+        $remaining = $this->transferRemainingToday($wallet);
+        if ($remaining !== null && round($amount, 2) > $remaining) {
+            throw new Exception(
+                'เกินเพดานโอนต่อวัน '.number_format(WalletSetting::transferDailyLimit(), 2)
+                .' บาท (วันนี้ยังโอนได้อีก '.number_format($remaining, 2).' บาท)'
+            );
+        }
+    }
+
+    /**
      * Transfer with fee calculation
      *
      * @param  bool  $pinVerified  true = ผู้เรียกตรวจ PIN ไปแล้วด้วย verifyPinOrCountFailure() ก่อนเปิด DB transaction ของตัวเอง
@@ -719,6 +763,12 @@ class WalletService
             throw new Exception('ยอดเงินไม่เพียงพอ (รวมค่าธรรมเนียม '.number_format($fee, 2).' บาท)');
         }
 
+        // 🔐 (2026-12-22) โอนออกต้องมี PIN ทุกกระเป๋า — เดิมกระเป๋าที่ไม่ได้ตั้ง PIN ข้ามด่านนี้
+        //    ใครได้เครื่อง/เซสชันที่ล็อกอินค้างไว้ก็โอนเงินออกหมดได้เลย
+        if (! $fromWallet->hasPIN()) {
+            throw new Exception(self::PIN_NOT_SET_MESSAGE);
+        }
+
         // 🐛 แก้ 2026-12-18: ตรวจ PIN + นับครั้งที่ผิด "ก่อน" เปิด DB transaction
         //    เดิม transfer() ข้างล่างตรวจ PIN ใน transaction นี้ → throw แล้วตัวนับ failed_attempts
         //    และ log pin_failed ถูก rollback ทั้งหมด = เดา PIN ได้ไม่จำกัด กระเป๋าไม่เคยล็อก
@@ -740,6 +790,10 @@ class WalletService
         }
 
         return DB::transaction(function () use ($fromWallet, $toWallet, $amount, $fee, $totalAmount, $pin, $description) {
+            // ล็อกทั้งสองใบเรียงตาม id (ลำดับเดียวกับ transfer()) แล้วค่อยรวมยอดวันนี้ — โอนพร้อมกันหลายรายการต้องไม่หลุดเพดาน
+            Wallet::whereIn('id', [$fromWallet->id, $toWallet->id])->orderBy('id')->lockForUpdate()->get(['id']);
+            $this->assertDailyTransferLimit($fromWallet, $amount);
+
             // Transfer main amount (PIN ตรวจแล้วข้างบน/โดยผู้เรียก — ไม่ตรวจซ้ำใน transaction)
             $result = $this->transfer($fromWallet, $toWallet, $amount, $pin, $description, true);
 
@@ -753,6 +807,9 @@ class WalletService
                     'transfer_fee',
                     $result['out_transaction']->id
                 );
+
+                // 🧾 ค่าธรรมเนียมเป็นรายได้แพลตฟอร์ม → ลงบัญชีระบบใน transaction เดียวกัน
+                app(WalletFeeLedger::class)->recordTransferFee($feeTransaction);
 
                 $result['fee_transaction'] = $feeTransaction;
                 $result['total_amount'] = $totalAmount;

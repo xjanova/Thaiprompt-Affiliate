@@ -1,495 +1,196 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
-@section('title', $token->name . ' - Token Details')
+@section('title', $token->name . ' - รายละเอียด Token')
 
 @section('content')
-<div class="space-y-6">
-    {{-- Header --}}
-    <div class="backdrop-blur-xl bg-white/80 dark:bg-gray-800/80 border border-white/20 dark:border-gray-700/30 rounded-2xl shadow-2xl p-6">
-        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-            <div class="flex items-center gap-4">
-                <a href="{{ route('admin.tokens.index') }}"
-                   class="px-4 py-2 rounded-xl
-                          bg-gray-200 hover:bg-gray-300
-                          dark:bg-gray-700 dark:hover:bg-gray-600
-                          text-gray-700 dark:text-gray-300
-                          shadow-md hover:shadow-lg
-                          transform hover:scale-105
-                          transition-all">
-                    <i class="fas fa-arrow-left mr-2"></i> Back
-                </a>
-                @if($token->logo)
-                    <img src="{{ asset('storage/' . $token->logo) }}"
-                         class="w-16 h-16 rounded-full ring-4 ring-purple-500/30"
-                         alt="{{ $token->name }}">
-                @endif
-                <div>
-                    <h1 class="text-3xl font-bold text-gray-900 dark:text-white">
-                        {{ $token->name }}
-                    </h1>
-                    <span class="text-lg text-gray-500 dark:text-gray-400">
-                        {{ $token->symbol }}
-                    </span>
-                </div>
-            </div>
-            <div class="flex items-center gap-3">
-                <span class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold
-                             {{ $token->status == 'active' ? 'bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-400' : '' }}
-                             {{ $token->status == 'pending' ? 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-400' : '' }}
-                             {{ $token->status == 'rejected' ? 'bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-400' : '' }}
-                             {{ $token->status == 'draft' ? 'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-300' : '' }}">
-                    {{ ucfirst($token->status) }}
-                </span>
-                @if($token->is_verified)
-                    <i class="fas fa-check-circle text-green-600 dark:text-green-400 text-2xl"
-                       title="Verified"></i>
-                @endif
-            </div>
-        </div>
+@php($links = array_filter([
+    ['เว็บไซต์', 'fas fa-globe', $token->website],
+    ['Twitter', 'fab fa-x-twitter', $token->twitter ? (\Illuminate\Support\Str::startsWith($token->twitter, 'http') ? $token->twitter : 'https://twitter.com/'.ltrim($token->twitter, '@')) : null],
+    ['Telegram', 'fab fa-telegram', $token->telegram ? (\Illuminate\Support\Str::startsWith($token->telegram, 'http') ? $token->telegram : 'https://t.me/'.ltrim($token->telegram, '@')) : null],
+], fn ($l) => $l[2] && \Illuminate\Support\Str::startsWith($l[2], ['http://', 'https://'])))
+<div class="space-y-4 md:space-y-5">
+    <x-royal.page-header :title="$token->name" icon="fa-cubes" :sub="$token->symbol" :back="route('admin.tokens.index')" class="!mb-0">
+        @include('admin.tokens._status')
+        @if($token->is_verified)<x-royal.status tone="success" icon="fa-shield-halved" label="ยืนยันแล้ว" />@endif
+        <a href="{{ route('admin.tokens.edit', $token->id) }}" class="tr-btn"><i class="fas fa-pen" aria-hidden="true"></i> แก้ไขข้อมูล</a>
+    </x-royal.page-header>
+
+    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
+        <x-royal.kpi label="ราคาปัจจุบัน" :value="number_format($token->current_price_tpix ?? 0, 8)" unit="TPIX" icon="fa-tag" />
+        <x-royal.kpi label="มูลค่าตลาด" :value="number_format($token->market_cap_tpix ?? 0, 2)" unit="TPIX" icon="fa-chart-line" />
+        <x-royal.kpi label="ผู้ถือ" :value="number_format($token->holders_count ?? 0)" icon="fa-users" />
+        <x-royal.kpi label="ปริมาณ 24 ชม." :value="number_format($token->volume_24h_tpix ?? 0, 2)" unit="TPIX" icon="fa-right-left" />
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {{-- Left Column (2/3) --}}
-        <div class="lg:col-span-2 space-y-6">
-            {{-- Token Information --}}
-            <div class="backdrop-blur-xl bg-white/80 dark:bg-gray-800/80 border border-white/20 dark:border-gray-700/30 rounded-2xl shadow-2xl overflow-hidden">
-                <div class="bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 px-6 py-4">
-                    <h2 class="text-xl font-bold text-white flex items-center gap-2">
-                        <i class="fas fa-info-circle"></i>
-                        Token Information
-                    </h2>
-                </div>
-                <div class="p-6">
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div>
-                            <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                                Contract Address
-                            </label>
-                            <div class="mt-2 flex items-center gap-2">
-                                <code class="px-3 py-2 bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-gray-100 rounded-lg text-sm flex-1 truncate">
-                                    {{ $token->contract_address ?? 'Not deployed' }}
-                                </code>
-                                @if($token->contract_address)
-                                    <button class="px-3 py-2 rounded-lg
-                                                   bg-blue-500 hover:bg-blue-600
-                                                   dark:bg-blue-600 dark:hover:bg-blue-700
-                                                   text-white
-                                                   shadow-md hover:shadow-lg
-                                                   transform hover:scale-105
-                                                   transition-all"
-                                            onclick="copyToClipboard('{{ $token->contract_address }}')">
-                                        <i class="fas fa-copy"></i>
-                                    </button>
-                                @endif
-                            </div>
-                        </div>
-                        <div>
-                            <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                                Total Supply
-                            </label>
-                            <div class="mt-2 text-lg font-bold text-gray-900 dark:text-white">
-                                {{ number_format($token->total_supply, 2) }} {{ $token->symbol }}
-                            </div>
-                        </div>
-                        <div>
-                            <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                                Decimals
-                            </label>
-                            <div class="mt-2 text-lg font-medium text-gray-900 dark:text-white">
-                                {{ $token->decimals }}
-                            </div>
-                        </div>
-                        <div>
-                            <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                                Current Price
-                            </label>
-                            <div class="mt-2 text-lg font-bold text-gray-900 dark:text-white">
-                                {{ number_format($token->current_price_tpix ?? 0, 8) }} TPIX
-                            </div>
-                        </div>
-                        <div>
-                            <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                                Market Cap
-                            </label>
-                            <div class="mt-2 text-lg font-bold text-gray-900 dark:text-white">
-                                {{ number_format($token->market_cap ?? 0, 2) }} TPIX
-                            </div>
-                        </div>
-                        <div>
-                            <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                                Holders
-                            </label>
-                            <div class="mt-2 text-lg font-bold text-gray-900 dark:text-white">
-                                {{ number_format($token->holders_count ?? 0) }}
-                            </div>
-                        </div>
-                        <div class="md:col-span-2">
-                            <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                                Description
-                            </label>
-                            <div class="mt-2 text-gray-700 dark:text-gray-300">
-                                {{ $token->description }}
-                            </div>
-                        </div>
+    <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 md:gap-5 items-start">
+        <div class="xl:col-span-2 space-y-4 md:space-y-5 min-w-0">
+            <x-royal.card title="ข้อมูล Token" icon="fa-circle-info">
+                <dl class="tr-dl">
+                    <div>
+                        <dt>Contract Address</dt>
+                        <dd>
+                            <span class="tr-code">{{ $token->contract_address ?? 'ยังไม่ได้ Deploy' }}</span>
+                            @if($token->contract_address)
+                                <button type="button" class="tr-btn tr-btn-sm ml-2" x-data aria-label="คัดลอก Contract Address" title="คัดลอก"
+                                        @click="navigator.clipboard.writeText(@js($token->contract_address)).then(() => $dispatch('notify', { type: 'success', message: 'คัดลอกแล้ว' }))"><i class="fas fa-copy" aria-hidden="true"></i></button>
+                            @endif
+                        </dd>
                     </div>
-
-                    {{-- Features --}}
-                    <div class="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
-                        <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                            Features
-                        </label>
-                        <div class="mt-3 flex flex-wrap gap-2">
-                            @if($token->is_mintable)
-                                <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-400">
-                                    <i class="fas fa-plus-circle"></i> Mintable
-                                </span>
-                            @endif
-                            @if($token->is_burnable)
-                                <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-400">
-                                    <i class="fas fa-fire"></i> Burnable
-                                </span>
-                            @endif
-                            @if($token->is_pausable)
-                                <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-400">
-                                    <i class="fas fa-pause-circle"></i> Pausable
-                                </span>
-                            @endif
-                            @if($token->is_freezable)
-                                <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-purple-100 dark:bg-purple-900/30 text-purple-800 dark:text-purple-400">
-                                    <i class="fas fa-snowflake"></i> Freezable
-                                </span>
-                            @endif
-                        </div>
+                    <div><dt>จำนวนเหรียญทั้งหมด</dt><dd class="tr-num">{{ number_format((float) $token->total_supply, 2) }} {{ $token->symbol }}</dd></div>
+                    <div><dt>ทศนิยม (Decimals)</dt><dd class="tr-num">{{ $token->decimals }}</dd></div>
+                    <div><dt>สร้างเพิ่มแล้ว (Minted)</dt><dd class="tr-num">{{ number_format($token->total_minted ?? 0, 2) }}</dd></div>
+                    <div><dt>เผาแล้ว (Burned)</dt><dd class="tr-num">{{ number_format($token->total_burned ?? 0, 2) }}</dd></div>
+                    <div><dt>ความสามารถ</dt><dd class="flex flex-wrap justify-end gap-2">
+                        @if($token->is_mintable)<x-royal.status tone="info" icon="fa-circle-plus" label="สร้างเพิ่มได้" />@endif
+                        @if($token->is_burnable)<x-royal.status tone="danger" icon="fa-fire" label="เผาได้" />@endif
+                        @if($token->is_pausable)<x-royal.status tone="warning" icon="fa-circle-pause" label="หยุดชั่วคราวได้" />@endif
+                        @if($token->is_freezable)<x-royal.status tone="neutral" icon="fa-snowflake" label="อายัดที่อยู่ได้" />@endif
+                        @if(! $token->is_mintable && ! $token->is_burnable && ! $token->is_pausable && ! $token->is_freezable)-@endif
+                    </dd></div>
+                </dl>
+                @if($token->description)
+                    <p class="mt-4 mb-0 whitespace-pre-line max-w-3xl">{{ $token->description }}</p>
+                @endif
+                @if($links)
+                    <div class="flex flex-wrap gap-2 mt-4">
+                        @foreach($links as $link)
+                            <a href="{{ $link[2] }}" target="_blank" rel="noopener noreferrer" class="tr-btn tr-btn-sm"><i class="{{ $link[1] }}" aria-hidden="true"></i> {{ $link[0] }}</a>
+                        @endforeach
                     </div>
+                @endif
+            </x-royal.card>
 
-                    {{-- Social Links --}}
-                    @if($token->website || $token->twitter_handle || $token->telegram_group)
-                    <div class="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
-                        <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                            Social Links
-                        </label>
-                        <div class="mt-3 flex flex-wrap gap-2">
-                            @if($token->website)
-                                <a href="{{ $token->website }}" target="_blank"
-                                   class="px-4 py-2 rounded-lg bg-blue-500 hover:bg-blue-600 dark:bg-blue-600 dark:hover:bg-blue-700 text-white shadow-md hover:shadow-lg transform hover:scale-105 transition-all">
-                                    <i class="fas fa-globe mr-2"></i> Website
-                                </a>
-                            @endif
-                            @if($token->twitter_handle)
-                                <a href="https://twitter.com/{{ $token->twitter_handle }}" target="_blank"
-                                   class="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 dark:bg-sky-600 dark:hover:bg-sky-700 text-white shadow-md hover:shadow-lg transform hover:scale-105 transition-all">
-                                    <i class="fab fa-twitter mr-2"></i> Twitter
-                                </a>
-                            @endif
-                            @if($token->telegram_group)
-                                <a href="{{ $token->telegram_group }}" target="_blank"
-                                   class="px-4 py-2 rounded-lg bg-blue-500 hover:bg-blue-600 dark:bg-blue-600 dark:hover:bg-blue-700 text-white shadow-md hover:shadow-lg transform hover:scale-105 transition-all">
-                                    <i class="fab fa-telegram mr-2"></i> Telegram
-                                </a>
-                            @endif
-                        </div>
-                    </div>
-                    @endif
-                </div>
-            </div>
-
-            {{-- Coin Control Actions --}}
-            @if($token->status == 'active')
-            <div class="backdrop-blur-xl bg-white/80 dark:bg-gray-800/80 border border-white/20 dark:border-gray-700/30 rounded-2xl shadow-2xl overflow-hidden">
-                <div class="bg-gradient-to-r from-red-600 via-pink-600 to-orange-600 px-6 py-4">
-                    <h2 class="text-xl font-bold text-white flex items-center gap-2">
-                        <i class="fas fa-shield-alt"></i>
-                        Coin Control Actions
-                    </h2>
-                </div>
-                <div class="p-6">
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        @if($token->is_mintable)
-                        <button class="px-6 py-4 rounded-xl bg-green-500 hover:bg-green-600 dark:bg-green-600 dark:hover:bg-green-700 text-white font-semibold shadow-lg hover:shadow-xl transform hover:scale-105 transition-all"
-                                data-bs-toggle="modal" data-bs-target="#mintModal">
-                            <i class="fas fa-plus-circle mr-2"></i> Mint Tokens
-                        </button>
-                        @endif
-                        @if($token->is_burnable)
-                        <button class="px-6 py-4 rounded-xl bg-red-500 hover:bg-red-600 dark:bg-red-600 dark:hover:bg-red-700 text-white font-semibold shadow-lg hover:shadow-xl transform hover:scale-105 transition-all"
-                                data-bs-toggle="modal" data-bs-target="#burnModal">
-                            <i class="fas fa-fire mr-2"></i> Burn Tokens
-                        </button>
-                        @endif
-                        @if($token->is_freezable)
-                        <button class="px-6 py-4 rounded-xl bg-yellow-500 hover:bg-yellow-600 dark:bg-yellow-600 dark:hover:bg-yellow-700 text-white font-semibold shadow-lg hover:shadow-xl transform hover:scale-105 transition-all"
-                                data-bs-toggle="modal" data-bs-target="#freezeModal">
-                            <i class="fas fa-snowflake mr-2"></i> Freeze Address
-                        </button>
-                        @endif
-                        @if($token->is_pausable)
-                        <button class="px-6 py-4 rounded-xl bg-blue-500 hover:bg-blue-600 dark:bg-blue-600 dark:hover:bg-blue-700 text-white font-semibold shadow-lg hover:shadow-xl transform hover:scale-105 transition-all"
-                                data-bs-toggle="modal" data-bs-target="#pauseModal">
-                            <i class="fas fa-pause-circle mr-2"></i> Pause Contract
-                        </button>
-                        @endif
-                    </div>
-                </div>
-            </div>
-            @endif
-
-            {{-- Recent Transactions --}}
-            <div class="backdrop-blur-xl bg-white/80 dark:bg-gray-800/80 border border-white/20 dark:border-gray-700/30 rounded-2xl shadow-2xl overflow-hidden">
-                <div class="bg-gradient-to-r from-green-600 via-teal-600 to-cyan-600 px-6 py-4">
-                    <h2 class="text-xl font-bold text-white flex items-center gap-2">
-                        <i class="fas fa-exchange-alt"></i>
-                        Recent Transactions
-                    </h2>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                        <thead class="bg-gray-50 dark:bg-gray-900">
-                            <tr>
-                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                                    TX Hash
-                                </th>
-                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                                    From
-                                </th>
-                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                                    To
-                                </th>
-                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                                    Amount
-                                </th>
-                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                                    Time
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody class="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-700">
-                            @forelse($token->transfers()->latest()->limit(10)->get() as $transfer)
-                            <tr class="hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
-                                <td class="px-6 py-4 whitespace-nowrap">
-                                    <code class="text-xs text-gray-900 dark:text-gray-100">
-                                        {{ substr($transfer->tx_hash, 0, 10) }}...
-                                    </code>
-                                </td>
-                                <td class="px-6 py-4 whitespace-nowrap text-xs text-gray-600 dark:text-gray-400">
-                                    {{ substr($transfer->from_address, 0, 10) }}...
-                                </td>
-                                <td class="px-6 py-4 whitespace-nowrap text-xs text-gray-600 dark:text-gray-400">
-                                    {{ substr($transfer->to_address, 0, 10) }}...
-                                </td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">
-                                    {{ number_format($transfer->amount, 4) }}
-                                </td>
-                                <td class="px-6 py-4 whitespace-nowrap text-xs text-gray-500 dark:text-gray-400">
-                                    {{ $transfer->created_at->diffForHumans() }}
-                                </td>
-                            </tr>
-                            @empty
-                            <tr>
-                                <td colspan="5" class="px-6 py-12 text-center">
-                                    <div class="flex flex-col items-center gap-3">
-                                        <div class="text-4xl">📊</div>
-                                        <div class="text-lg font-medium text-gray-500 dark:text-gray-400">
-                                            No transactions yet
-                                        </div>
-                                    </div>
-                                </td>
-                            </tr>
-                            @endforelse
+            <x-royal.card title="ผู้ถือสูงสุด" icon="fa-ranking-star" flush>
+                @if($topHolders->isEmpty())
+                    <x-royal.empty icon="fa-users" title="ยังไม่มีผู้ถือ" />
+                @else
+                    <div class="tr-table-wrap"><table class="tr-table">
+                        <thead><tr><th>ผู้ใช้</th><th>ที่อยู่กระเป๋า</th><th class="num">ยอดคงเหลือ</th></tr></thead>
+                        <tbody>
+                            @foreach($topHolders as $holder)
+                                <tr>
+                                    <td data-label="ผู้ใช้">{{ $holder->user->name ?? 'ไม่ระบุ' }}</td>
+                                    <td data-label="ที่อยู่กระเป๋า"><span class="tr-code">{{ $holder->wallet_address }}</span></td>
+                                    <td data-label="ยอดคงเหลือ" class="num">{{ number_format($holder->balance, 4) }}</td>
+                                </tr>
+                            @endforeach
                         </tbody>
-                    </table>
-                </div>
-            </div>
+                    </table></div>
+                @endif
+            </x-royal.card>
+
+            <x-royal.card title="การโอนล่าสุด" icon="fa-right-left" flush>
+                @if($recentTransfers->isEmpty())
+                    <x-royal.empty title="ยังไม่มีรายการโอน" />
+                @else
+                    <div class="tr-table-wrap"><table class="tr-table">
+                        <thead><tr><th>TX Hash</th><th>จาก</th><th>ถึง</th><th class="num">จำนวน</th><th>เวลา</th></tr></thead>
+                        <tbody>
+                            @foreach($recentTransfers as $transfer)
+                                <tr>
+                                    <td data-label="TX Hash"><span class="tr-code" title="{{ $transfer->tx_hash }}">{{ substr($transfer->tx_hash, 0, 10) }}...</span></td>
+                                    <td data-label="จาก"><span class="tr-code" title="{{ $transfer->from_address }}">{{ substr($transfer->from_address, 0, 10) }}...</span></td>
+                                    <td data-label="ถึง"><span class="tr-code" title="{{ $transfer->to_address }}">{{ substr($transfer->to_address, 0, 10) }}...</span></td>
+                                    <td data-label="จำนวน" class="num">{{ number_format($transfer->amount, 4) }}</td>
+                                    <td data-label="เวลา" class="whitespace-nowrap">{{ $transfer->created_at->diffForHumans() }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table></div>
+                @endif
+            </x-royal.card>
+
+            <x-royal.card title="ประวัติคำสั่งควบคุมเหรียญ" icon="fa-clock-rotate-left" flush>
+                @if($controlActions->isEmpty())
+                    <x-royal.empty icon="fa-clock-rotate-left" title="ยังไม่มีคำสั่งควบคุม" text="การสร้างเพิ่ม เผา อายัด หรือหยุดเหรียญจะแสดงที่นี่" />
+                @else
+                    <div class="tr-table-wrap"><table class="tr-table">
+                        <thead><tr><th>คำสั่ง</th><th class="num">จำนวน</th><th>เหตุผล</th><th>ผู้ดูแล</th><th>สถานะ</th><th>เวลา</th></tr></thead>
+                        <tbody>
+                            @foreach($controlActions as $action)
+                                @php($actionLabel = ['mint' => 'สร้างเพิ่ม', 'burn' => 'เผา', 'freeze_address' => 'อายัดที่อยู่', 'unfreeze_address' => 'ปลดอายัดที่อยู่', 'pause' => 'หยุดเหรียญ', 'unpause' => 'เปิดเหรียญ'][$action->action_type] ?? $action->action_type)
+                                <tr>
+                                    <td data-label="คำสั่ง">{{ $actionLabel }}@if($action->target_address)<span class="sub tr-code">{{ \Illuminate\Support\Str::limit($action->target_address, 14) }}</span>@endif</td>
+                                    <td data-label="จำนวน" class="num">{{ $action->amount !== null ? number_format((float) $action->amount, 4) : '-' }}</td>
+                                    <td data-label="เหตุผล">{{ $action->reason ?: '-' }}</td>
+                                    <td data-label="ผู้ดูแล">{{ $action->admin->name ?? 'ไม่ระบุ' }}</td>
+                                    <td data-label="สถานะ"><x-royal.status :tone="['success' => 'success', 'failed' => 'danger'][$action->status] ?? 'warning'" :label="['success' => 'สำเร็จ', 'failed' => 'ไม่สำเร็จ'][$action->status] ?? 'รอดำเนินการ'" /></td>
+                                    <td data-label="เวลา" class="whitespace-nowrap">{{ $action->created_at->format('d/m/Y H:i') }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table></div>
+                @endif
+            </x-royal.card>
         </div>
 
-        {{-- Right Column (1/3) --}}
-        <div class="space-y-6">
-            {{-- Creator Info --}}
-            @if($token->creator)
-            <div class="backdrop-blur-xl bg-white/80 dark:bg-gray-800/80 border border-white/20 dark:border-gray-700/30 rounded-2xl shadow-2xl overflow-hidden">
-                <div class="bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 px-6 py-4">
-                    <h2 class="text-xl font-bold text-white flex items-center gap-2">
-                        <i class="fas fa-user"></i>
-                        Creator
-                    </h2>
-                </div>
-                <div class="p-6">
-                    <div class="flex items-center gap-4 mb-4">
-                        <img src="https://ui-avatars.com/api/?name={{ urlencode($token->creator->name) }}"
-                             class="w-16 h-16 rounded-full ring-4 ring-purple-500/30"
-                             alt="{{ $token->creator->name }}">
-                        <div>
-                            <div class="font-bold text-gray-900 dark:text-white">
-                                {{ $token->creator->name }}
-                            </div>
-                            <div class="text-sm text-gray-500 dark:text-gray-400">
-                                {{ $token->creator->email }}
-                            </div>
-                        </div>
-                    </div>
-                    <a href="{{ route('admin.users.show', $token->creator_id) }}"
-                       class="block w-full px-4 py-2 rounded-xl text-center
-                              bg-blue-500 hover:bg-blue-600
-                              dark:bg-blue-600 dark:hover:bg-blue-700
-                              text-white font-semibold
-                              shadow-md hover:shadow-lg
-                              transform hover:scale-105
-                              transition-all">
-                        View Profile
-                    </a>
-                </div>
-            </div>
-            @else
-            <div class="backdrop-blur-xl bg-white/80 dark:bg-gray-800/80 border border-white/20 dark:border-gray-700/30 rounded-2xl shadow-2xl overflow-hidden">
-                <div class="bg-gradient-to-r from-gray-500 via-gray-600 to-gray-700 px-6 py-4">
-                    <h2 class="text-xl font-bold text-white flex items-center gap-2">
-                        <i class="fas fa-user"></i>
-                        Creator
-                    </h2>
-                </div>
-                <div class="p-6">
-                    <div class="text-center text-gray-500 dark:text-gray-400">
-                        <i class="fas fa-user-slash text-4xl mb-2"></i>
-                        <p>ไม่พบข้อมูลผู้สร้าง</p>
-                        <p class="text-sm">ผู้ใช้อาจถูกลบไปแล้ว</p>
-                    </div>
-                </div>
-            </div>
-            @endif
+        <div class="space-y-4 md:space-y-5">
+            <x-royal.card title="ผู้สร้าง" icon="fa-user">
+                @if($token->creator)
+                    <b class="block">{{ $token->creator->name }}</b>
+                    <span class="tr-hint block mb-3">{{ $token->creator->email }}</span>
+                    <a href="{{ route('admin.users.show', $token->creator_id) }}" class="tr-btn tr-btn-block"><i class="fas fa-eye" aria-hidden="true"></i> ดูโปรไฟล์</a>
+                @else
+                    <x-royal.empty icon="fa-user-slash" title="ไม่พบข้อมูลผู้สร้าง" text="ผู้ใช้อาจถูกลบไปแล้ว" />
+                @endif
+            </x-royal.card>
 
-            {{-- Admin Actions --}}
-            <div class="backdrop-blur-xl bg-white/80 dark:bg-gray-800/80 border border-white/20 dark:border-gray-700/30 rounded-2xl shadow-2xl overflow-hidden">
-                <div class="bg-gradient-to-r from-orange-600 via-red-600 to-pink-600 px-6 py-4">
-                    <h2 class="text-xl font-bold text-white flex items-center gap-2">
-                        <i class="fas fa-tools"></i>
-                        Admin Actions
-                    </h2>
-                </div>
-                <div class="p-6 space-y-3">
+            <x-royal.card title="การจัดการ" icon="fa-screwdriver-wrench">
+                <div class="space-y-3">
                     @if($token->status == 'pending')
-                    <form action="{{ route('admin.tokens.approve', $token->id) }}" method="POST">
-                        @csrf
-                        <button type="submit"
-                                class="w-full px-4 py-3 rounded-xl bg-green-500 hover:bg-green-600 dark:bg-green-600 dark:hover:bg-green-700 text-white font-semibold shadow-lg hover:shadow-xl transform hover:scale-105 transition-all"
-                                onclick="return confirm('Approve this token?')">
-                            <i class="fas fa-check mr-2"></i> Approve Token
-                        </button>
-                    </form>
-                    <button class="w-full px-4 py-3 rounded-xl bg-red-500 hover:bg-red-600 dark:bg-red-600 dark:hover:bg-red-700 text-white font-semibold shadow-lg hover:shadow-xl transform hover:scale-105 transition-all"
-                            data-bs-toggle="modal" data-bs-target="#rejectModal">
-                        <i class="fas fa-times mr-2"></i> Reject Token
-                    </button>
+                        <form action="{{ route('admin.tokens.approve', $token->id) }}" method="POST" data-confirm="อนุมัติ Token {{ $token->name }} ใช่ไหม" data-confirm-ok="อนุมัติ">
+                            @csrf
+                            <button type="submit" class="tr-btn tr-btn-success tr-btn-block"><i class="fas fa-check" aria-hidden="true"></i> อนุมัติ Token</button>
+                        </form>
+                        <form action="{{ route('admin.tokens.reject', $token->id) }}" method="POST" class="space-y-2" data-confirm="ปฏิเสธ Token {{ $token->name }} ใช่ไหม" data-confirm-ok="ปฏิเสธ" data-confirm-tone="danger">
+                            @csrf
+                            <label class="tr-label" for="reason">เหตุผลที่ปฏิเสธ <span class="req">*</span></label>
+                            <textarea id="reason" name="reason" required maxlength="500" rows="3" class="tr-textarea"></textarea>
+                            <button type="submit" class="tr-btn tr-btn-danger-outline tr-btn-block"><i class="fas fa-ban" aria-hidden="true"></i> ปฏิเสธ Token</button>
+                        </form>
                     @endif
 
                     @if(!$token->is_verified && $token->status == 'active')
-                    <form action="{{ route('admin.tokens.verify', $token->id) }}" method="POST">
-                        @csrf
-                        <button type="submit"
-                                class="w-full px-4 py-3 rounded-xl bg-blue-500 hover:bg-blue-600 dark:bg-blue-600 dark:hover:bg-blue-700 text-white font-semibold shadow-lg hover:shadow-xl transform hover:scale-105 transition-all">
-                            <i class="fas fa-check-circle mr-2"></i> Verify Token
-                        </button>
-                    </form>
+                        <form action="{{ route('admin.tokens.verify', $token->id) }}" method="POST" data-confirm="ยืนยันว่าตรวจสอบ Token นี้แล้วใช่ไหม">
+                            @csrf
+                            <button type="submit" class="tr-btn tr-btn-primary tr-btn-block"><i class="fas fa-shield-halved" aria-hidden="true"></i> ยืนยันการตรวจสอบ</button>
+                        </form>
                     @endif
 
                     @if(!$token->is_featured)
-                    <form action="{{ route('admin.tokens.feature', $token->id) }}" method="POST">
-                        @csrf
-                        <button type="submit"
-                                class="w-full px-4 py-3 rounded-xl bg-yellow-500 hover:bg-yellow-600 dark:bg-yellow-600 dark:hover:bg-yellow-700 text-white font-semibold shadow-lg hover:shadow-xl transform hover:scale-105 transition-all">
-                            <i class="fas fa-star mr-2"></i> Feature Token
-                        </button>
-                    </form>
+                        <form action="{{ route('admin.tokens.feature', $token->id) }}" method="POST" data-once>
+                            @csrf
+                            <button type="submit" class="tr-btn tr-btn-gold tr-btn-block"><i class="fas fa-star" aria-hidden="true"></i> ตั้งเป็น Token แนะนำ</button>
+                        </form>
                     @else
-                    <form action="{{ route('admin.tokens.unfeature', $token->id) }}" method="POST">
-                        @csrf
-                        <button type="submit"
-                                class="w-full px-4 py-3 rounded-xl bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 font-semibold shadow-lg hover:shadow-xl transform hover:scale-105 transition-all">
-                            <i class="far fa-star mr-2"></i> Unfeature Token
-                        </button>
-                    </form>
+                        <form action="{{ route('admin.tokens.unfeature', $token->id) }}" method="POST" data-once>
+                            @csrf
+                            <button type="submit" class="tr-btn tr-btn-block"><i class="far fa-star" aria-hidden="true"></i> เลิกแนะนำ Token</button>
+                        </form>
                     @endif
-
-                    <a href="{{ route('admin.tokens.edit', $token->id) }}"
-                       class="block w-full px-4 py-3 rounded-xl text-center bg-purple-500 hover:bg-purple-600 dark:bg-purple-600 dark:hover:bg-purple-700 text-white font-semibold shadow-lg hover:shadow-xl transform hover:scale-105 transition-all">
-                        <i class="fas fa-edit mr-2"></i> Edit Token
-                    </a>
 
                     @if($token->cmc_id)
-                    <form action="{{ route('admin.tokens.sync-cmc', $token->id) }}" method="POST">
-                        @csrf
-                        <button type="submit"
-                                class="w-full px-4 py-3 rounded-xl bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700 text-white font-semibold shadow-lg hover:shadow-xl transform hover:scale-105 transition-all">
-                            <i class="fas fa-sync mr-2"></i> Sync with CMC
-                        </button>
-                    </form>
+                        <p class="tr-hint m-0">CMC ID: <b>{{ $token->cmc_id }}</b></p>
+                        <form action="{{ route('admin.tokens.sync-cmc', $token->id) }}" method="POST" data-once>
+                            @csrf
+                            <button type="submit" class="tr-btn tr-btn-block"><i class="fas fa-rotate" aria-hidden="true"></i> ซิงก์ข้อมูลจาก CMC</button>
+                        </form>
                     @else
-                    <button class="w-full px-4 py-3 rounded-xl bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700 text-white font-semibold shadow-lg hover:shadow-xl transform hover:scale-105 transition-all"
-                            data-bs-toggle="modal" data-bs-target="#linkCMCModal">
-                        <i class="fas fa-link mr-2"></i> Link to CMC
-                    </button>
+                        <form action="{{ route('admin.tokens.link-cmc', $token->id) }}" method="POST" class="space-y-2" data-once>
+                            @csrf
+                            <label class="tr-label" for="cmc_id">เชื่อมกับ CoinMarketCap ID</label>
+                            <input id="cmc_id" type="text" name="cmc_id" required class="tr-input">
+                            <button type="submit" class="tr-btn tr-btn-block"><i class="fas fa-link" aria-hidden="true"></i> เชื่อมโยง</button>
+                        </form>
                     @endif
                 </div>
-            </div>
+            </x-royal.card>
 
-            {{-- Statistics --}}
-            <div class="backdrop-blur-xl bg-white/80 dark:bg-gray-800/80 border border-white/20 dark:border-gray-700/30 rounded-2xl shadow-2xl overflow-hidden">
-                <div class="bg-gradient-to-r from-teal-600 via-green-600 to-emerald-600 px-6 py-4">
-                    <h2 class="text-xl font-bold text-white flex items-center gap-2">
-                        <i class="fas fa-chart-line"></i>
-                        Statistics
-                    </h2>
-                </div>
-                <div class="p-6 space-y-4">
-                    <div>
-                        <div class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                            24h Volume
-                        </div>
-                        <div class="mt-1 text-lg font-bold text-gray-900 dark:text-white">
-                            {{ number_format($token->volume_24h ?? 0, 2) }} TPIX
-                        </div>
-                    </div>
-                    <div>
-                        <div class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                            24h Transactions
-                        </div>
-                        <div class="mt-1 text-lg font-bold text-gray-900 dark:text-white">
-                            {{ number_format($token->tx_count_24h ?? 0) }}
-                        </div>
-                    </div>
-                    <div>
-                        <div class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                            Total Minted
-                        </div>
-                        <div class="mt-1 text-lg font-bold text-gray-900 dark:text-white">
-                            {{ number_format($token->total_minted ?? 0, 2) }}
-                        </div>
-                    </div>
-                    <div>
-                        <div class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                            Total Burned
-                        </div>
-                        <div class="mt-1 text-lg font-bold text-gray-900 dark:text-white">
-                            {{ number_format($token->total_burned ?? 0, 2) }}
-                        </div>
-                    </div>
-                </div>
-            </div>
+            {{-- คำสั่งบนเชน (mint/burn/freeze/pause) ปุ่มเดิมเปิด modal ที่ไม่มีอยู่จริง จึงยังไม่เปิดให้สั่งจากหน้านี้ --}}
+            @if($token->status == 'active' && ($token->is_mintable || $token->is_burnable || $token->is_freezable || $token->is_pausable))
+                <x-royal.alert tone="info">หน้านี้ยังไม่มีแบบฟอร์มสั่งสร้างเพิ่ม เผา อายัด หรือหยุดเหรียญ</x-royal.alert>
+            @endif
         </div>
     </div>
 </div>
-
-<script>
-/**
- * คัดลอกข้อความไปยัง clipboard
- *
- * @param {string} text - ข้อความที่ต้องการคัดลอก
- */
-function copyToClipboard(text) {
-    navigator.clipboard.writeText(text).then(() => {
-        // แสดงข้อความสำเร็จ
-        alert('Copied to clipboard!');
-    }).catch(err => {
-        console.error('Failed to copy:', err);
-    });
-}
-</script>
 @endsection

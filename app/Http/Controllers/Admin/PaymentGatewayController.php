@@ -3,10 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\PaymentBankAccount;
 use App\Models\PaymentGateway;
-use App\Models\SmsCheckerDevice;
-use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 
@@ -57,34 +54,11 @@ class PaymentGatewayController extends Controller
                 'coming_soon' => PaymentGateway::where('is_coming_soon', true)->count(),
             ];
 
-            // ดึงข้อมูลบัญชีธนาคารและ SMS Checker devices
-            $bankAccounts = PaymentBankAccount::orderByDesc('is_default')
-                ->orderBy('sort_order')
-                ->orderBy('bank_name')
-                ->get();
-
-            $smsDevices = SmsCheckerDevice::where('status', 'active')
-                ->orderByDesc('last_active_at')
-                ->get();
-
-            $bankStats = [
-                'total' => $bankAccounts->count(),
-                'active' => $bankAccounts->where('is_active', true)->count(),
-                'sms_enabled' => $bankAccounts->where('sms_checker_enabled', true)->count(),
-                'promptpay' => $bankAccounts->whereNotNull('promptpay_id')->count(),
-            ];
-
-            return view('admin.payment-gateways.index', compact(
-                'gateways', 'stats',
-                'bankAccounts', 'smsDevices', 'bankStats'
-            ));
+            return view('admin.payment-gateways.index', compact('gateways', 'stats'));
         } catch (\Throwable $e) {
-            \Log::error('Critical error in PaymentGatewayController::index', [
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
-            ]);
+            $this->logFailure('Critical error in PaymentGatewayController::index', $e);
 
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาดในการโหลดข้อมูล Payment Gateway: '.$e->getMessage());
+            return redirect()->back()->with('error', 'โหลดข้อมูลช่องทางชำระเงินไม่สำเร็จ กรุณาลองใหม่');
         }
     }
 
@@ -136,15 +110,15 @@ class PaymentGatewayController extends Controller
 
             // Update credentials based on gateway type
             $credentials = $this->buildCredentials($request, $paymentGateway->code);
-            if (! empty($credentials)) {
-                $data['credentials'] = $credentials;
+            if (! empty($credentials) && $request->has('credentials')) {
+                $data['credentials'] = $this->keepUnsentKeys($request, 'credentials', $credentials, $paymentGateway);
             }
 
             // Update test credentials if in test mode
             if ($request->boolean('test_mode')) {
                 $testCredentials = $this->buildTestCredentials($request, $paymentGateway->code);
-                if (! empty($testCredentials)) {
-                    $data['test_credentials'] = $testCredentials;
+                if (! empty($testCredentials) && $request->has('test_credentials')) {
+                    $data['test_credentials'] = $this->keepUnsentKeys($request, 'test_credentials', $testCredentials, $paymentGateway);
                 }
             }
 
@@ -175,14 +149,9 @@ class PaymentGatewayController extends Controller
 
             return redirect()->back()->with('success', 'อัพเดทการตั้งค่าเรียบร้อยแล้ว');
         } catch (\Throwable $e) {
-            \Log::error('Error updating payment gateway', [
-                'gateway_id' => $paymentGateway->id ?? null,
-                'gateway_code' => $paymentGateway->code ?? 'unknown',
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
-            ]);
+            $this->logFailure('Error updating payment gateway', $e, $paymentGateway);
 
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return redirect()->back()->with('error', 'บันทึกไม่สำเร็จ ยังใช้ค่าเดิมอยู่ กรุณาลองใหม่');
         }
     }
 
@@ -207,8 +176,10 @@ class PaymentGatewayController extends Controller
                 'is_active' => $paymentGateway->is_active,
                 'message' => $paymentGateway->is_active ? 'เปิดใช้งานแล้ว' : 'ปิดใช้งานแล้ว',
             ]);
-        } catch (Exception $e) {
-            return response()->json(['error' => $e->getMessage()], 500);
+        } catch (\Throwable $e) {
+            $this->logFailure('Payment gateway request failed', $e);
+
+            return response()->json(['error' => 'ทำรายการไม่สำเร็จ กรุณาลองใหม่'], 500);
         }
     }
 
@@ -230,16 +201,11 @@ class PaymentGatewayController extends Controller
                 'data' => $result['data'] ?? null,
             ]);
         } catch (\Throwable $e) {
-            \Log::error('Error testing payment gateway connection', [
-                'gateway_id' => $paymentGateway->id ?? null,
-                'gateway_code' => $paymentGateway->code ?? 'unknown',
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
-            ]);
+            $this->logFailure('Error testing payment gateway connection', $e, $paymentGateway);
 
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
+                'message' => 'ทดสอบการเชื่อมต่อไม่สำเร็จ กรุณาลองใหม่',
             ], 500);
         }
     }
@@ -263,9 +229,90 @@ class PaymentGatewayController extends Controller
             Cache::forget('payment_gateways');
 
             return response()->json(['success' => true, 'message' => 'อัพเดทลำดับเรียบร้อยแล้ว']);
-        } catch (Exception $e) {
-            return response()->json(['error' => $e->getMessage()], 500);
+        } catch (\Throwable $e) {
+            $this->logFailure('Payment gateway request failed', $e);
+
+            return response()->json(['error' => 'ทำรายการไม่สำเร็จ กรุณาลองใหม่'], 500);
         }
+    }
+
+    /**
+     * ลบคีย์ลับทีละช่อง (ปุ่มแยก มียืนยัน) — การเว้นช่องว่างตอนบันทึกไม่ถือเป็นการลบ
+     */
+    public function destroySecret(Request $request, PaymentGateway $paymentGateway)
+    {
+        if (! auth()->user()->hasPermission('manage_payment_gateways')) {
+            return redirect()->back()->with('error', 'คุณไม่มีสิทธิ์ในการดำเนินการนี้');
+        }
+
+        [$group, $key] = array_pad(explode('.', (string) $request->string('field'), 2), 2, '');
+        if (! in_array($group, ['credentials', 'test_credentials'], true)
+            || ! in_array($key, PaymentGateway::SECRET_KEYS[$paymentGateway->code] ?? [], true)) {
+            return redirect()->back()->with('error', 'ไม่พบคีย์ที่ต้องการลบ');
+        }
+
+        try {
+            $values = $paymentGateway->{$group} ?? [];
+            unset($values[$key]);
+            $paymentGateway->update([$group => $values ?: null]);
+
+            Cache::forget('payment_gateways');
+            Cache::forget('active_payment_gateways');
+        } catch (\Throwable $e) {
+            $this->logFailure('Error clearing payment gateway secret', $e, $paymentGateway);
+
+            return redirect()->back()->with('error', 'ลบคีย์ไม่สำเร็จ กรุณาลองใหม่');
+        }
+
+        // เก็บว่าใครลบช่องไหน (ไม่มีตัวคีย์)
+        \Log::info('Payment gateway secret cleared', [
+            'gateway_code' => $paymentGateway->code, 'field' => "{$group}.{$key}", 'admin_id' => auth()->id(),
+        ]);
+
+        return redirect()->back()->with('success', 'ลบคีย์แล้ว กรอกคีย์ใหม่เมื่อต้องการใช้งานอีกครั้ง');
+    }
+
+    /**
+     * คงค่าคีย์เดิมของช่องที่ฟอร์มไม่ได้ส่งมา และของคีย์ลับที่เว้นว่างไว้
+     *
+     * - ช่องที่ไม่มีในฟอร์ม (เช่น bank_code หรือเกตเวย์ที่ใช้ฟอร์มกลาง) เดิมถูกเขียนทับเป็น null ทุกครั้งที่กดบันทึก
+     * - คีย์ลับไม่ถูกส่งไปหน้าจอ ช่องจึงว่างเสมอ — ว่าง/มีแต่จุดหรือดอกจัน = ใช้คีย์เดิม (ลบคีย์ใช้ destroySecret)
+     * - ช่องทั่วไปที่ส่งมาเป็นค่าว่างยังถือว่าตั้งใจลบ
+     *
+     * @param  string  $group  credentials หรือ test_credentials
+     * @param  array<string, mixed>  $built  ค่าที่สร้างจากฟอร์ม
+     * @return array<string, mixed>
+     */
+    protected function keepUnsentKeys(Request $request, string $group, array $built, PaymentGateway $gateway): array
+    {
+        $existing = $gateway->{$group} ?? [];
+        $secrets = PaymentGateway::SECRET_KEYS[$gateway->code] ?? [];
+
+        foreach ($built as $key => $value) {
+            $untouched = in_array($key, $secrets, true)
+                ? (! is_string($value) || preg_match('/^[\s•●*.]*$/u', $value) === 1)
+                : ! $request->has("{$group}.{$key}");
+
+            if ($untouched) {
+                $built[$key] = $existing[$key] ?? (in_array($key, $secrets, true) ? null : $value);
+            }
+        }
+
+        return $built;
+    }
+
+    /**
+     * บันทึกข้อผิดพลาดโดยไม่ให้ค่าที่กรอก/คีย์ติดไป — ข้อความ SQL ของ Laravel มีค่าที่บันทึกฝังอยู่ และ trace มี argument
+     */
+    protected function logFailure(string $message, \Throwable $e, ?PaymentGateway $gateway = null): void
+    {
+        \Log::error($message, [
+            'gateway_id' => $gateway?->id,
+            'gateway_code' => $gateway?->code,
+            'exception' => $e::class,
+            'error' => $e instanceof \Illuminate\Database\QueryException ? $e->getPrevious()?->getMessage() : $e->getMessage(),
+            'at' => basename($e->getFile()).':'.$e->getLine(),
+        ]);
     }
 
     /**

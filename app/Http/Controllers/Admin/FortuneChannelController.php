@@ -9,6 +9,7 @@ use App\Models\FortuneTellingSetting;
 use App\Services\AiGen\CloudflareAiProvider;
 use App\Services\FacebookWebhookService;
 use App\Services\LineFortuneService;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
@@ -260,7 +261,7 @@ class FortuneChannelController extends Controller
 
         return redirect()
             ->route('admin.fortune.channels.index')
-            ->with('success', 'บันทึกบอทแจ้งเตือนแล้ว — ส่งข้อความทดสอบไปที่ Telegram ของคุณเรียบร้อย ✈️');
+            ->with('success', 'บันทึกบอทแจ้งเตือนแล้ว — ส่งข้อความทดสอบไปที่ Telegram ของคุณเรียบร้อย');
     }
 
     /**
@@ -522,7 +523,7 @@ class FortuneChannelController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
+                'message' => AdminErrorText::from($e),
             ]);
         }
     }
@@ -652,7 +653,7 @@ class FortuneChannelController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
+                'message' => AdminErrorText::from($e),
             ]);
         }
     }
@@ -683,7 +684,7 @@ class FortuneChannelController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
+                'message' => AdminErrorText::from($e),
             ]);
         }
     }
@@ -727,7 +728,7 @@ class FortuneChannelController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
+                'message' => AdminErrorText::from($e),
             ]);
         }
     }
@@ -812,7 +813,7 @@ class FortuneChannelController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
+                'message' => AdminErrorText::from($e),
             ]);
         }
     }

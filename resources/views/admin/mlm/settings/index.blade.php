@@ -11,12 +11,8 @@
 
 @section('title', 'ตั้งค่าระบบสายงาน')
 
-@push('styles')
-    @include('admin.mlm.partials.styles')
-@endpush
-
 @section('content')
-<div class="mld" x-data="mldSettings(@js([
+<div class="min-w-0 space-y-4 md:space-y-5" x-data="mldSettings(@js([
         'initial' => $initial,
         'binaryOn' => $binaryOn,
         'max' => $maxCommissionPercentage,
@@ -27,152 +23,140 @@
     ]))">
 
     {{-- ===== หัวหน้า ===== --}}
-    <div class="mld-head">
-        <div>
-            <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · ตั้งค่า</div>
-            <h1 class="mld-title">ตั้งค่าระบบสายงาน ⚙️</h1>
-            <p class="mld-sub">อัตราคอม PV ของผังผู้บริโภค · ค่าแนะนำตรง · ระบบรักษายอด — ระบบใช้แผนคอมมิชชันเดียวทั้งระบบ ส่วนค่าบริหารสายงานของผังผู้บริหาร (จาก GP) ตั้งที่หน้าแบ่ง GP</p>
-        </div>
-        <div class="mld-actions">
-            <a href="{{ route('admin.mlm.calculator') }}" class="tp-btn"><i class="fas fa-calculator"></i> เครื่องคิดเลขคอม PV</a>
-            <a href="{{ route('admin.pricing.gp-split') }}" class="tp-btn"><i class="fas fa-crown"></i> แบ่ง GP · ผังผู้บริหาร</a>
-        </div>
-    </div>
+    <x-royal.page-header title="ตั้งค่าระบบสายงาน" icon="fa-gear" class="!mb-0" sub="อัตราคอม PV ของผังผู้บริโภค · ค่าแนะนำตรง · ระบบรักษายอด — ระบบใช้แผนคอมมิชชันเดียวทั้งระบบ ส่วนค่าบริหารสายงานของผังผู้บริหาร (จาก GP) ตั้งที่หน้าแบ่ง GP">
+        <a href="{{ route('admin.mlm.calculator') }}" class="tr-btn"><i class="fas fa-calculator" aria-hidden="true"></i> เครื่องคิดเลขคอม PV</a>
+        <a href="{{ route('admin.pricing.gp-split') }}" class="tr-btn"><i class="fas fa-crown" aria-hidden="true"></i> แบ่ง GP · ผังผู้บริหาร</a>
+    </x-royal.page-header>
 
-    @foreach(['info' => 'warn', 'success' => 'ok', 'error' => 'bad'] as $key => $tone)
-        @if(session($key))
-            <div class="mld-alert mld-alert--{{ $tone }}"><i class="fas {{ $tone === 'ok' ? 'fa-circle-check' : ($tone === 'bad' ? 'fa-circle-exclamation' : 'fa-circle-info') }}"></i><div>{{ session($key) }}</div></div>
-        @endif
-    @endforeach
 
     {{-- ===== สรุปสัดส่วนคอม ===== --}}
-    <div class="tp-card mld-card">
-        <div class="mld-h">
+    <div class="tr-card tr-card-body">
+        <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3 text-base font-bold [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span>i]:text-tr-gold-ink [&>i]:text-tr-gold-ink [&>small]:text-xs [&>small]:font-medium [&>small]:text-tr-muted">
             <span><i class="fas fa-gauge-high"></i> สัดส่วนคอมรวมเทียบเพดาน</span>
             <small x-text="pct(total()) + '% จากเพดาน ' + pct(cfg.max) + '%'"></small>
         </div>
-        <div class="mld-bar" :class="{ 'is-warn': tone() === 'warn', 'is-bad': tone() === 'bad' }"><span :style="'--p:' + barWidth() + '%'"></span></div>
-        <div class="mld-strip">
+        <div class="h-2.5 rounded-full overflow-hidden bg-tr-sunken [&>span]:block [&>span]:h-full [&>span]:rounded-full [&>span]:w-[var(--p)] [&>span]:bg-[var(--bc,var(--tr-success-fill))] [&.is-warn]:[--bc:var(--tr-warning)] [&.is-bad]:[--bc:var(--tr-danger)] [&.is-pv]:[--bc:var(--tr-success-fill)] [&.is-mg]:[--bc:var(--tr-violet-fill)] [&.is-info]:[--bc:var(--tr-info-fill)] [&.is-off]:[--bc:var(--tr-muted)]" :class="{ 'is-warn': tone() === 'warn', 'is-bad': tone() === 'bad' }"><span :style="'--p:' + barWidth() + '%'"></span></div>
+        <div class="flex flex-wrap gap-x-4 gap-y-2 mt-3 text-xs text-tr-muted [&_b]:text-tr-ink">
             <span>คอม PV ผังผู้บริโภค <b x-text="pct(uniTotal() * cpv()) + '%'"></b></span>
             <span>ค่าแนะนำตรง <b x-text="s.genealogy_enabled && s.direct_referral_bonus_type === 'percentage' ? pct(s.direct_referral_commission) + '%' : (s.genealogy_enabled ? '฿' + num(s.direct_referral_bonus_amount) + '/ออเดอร์' : 'ปิด')"></b></span>
             <template x-if="cfg.binaryOn"><span>ไบนารี <b x-text="s.binary_enabled ? pct(s.binary_match_commission * cpv()) + '%' : 'ปิด'"></b></span></template>
         </div>
-        <p class="mld-alert mld-alert--bad mld-gap-t" x-show="tone() === 'bad'" x-cloak><i class="fas fa-triangle-exclamation"></i> คอมรวมเกินเพดาน — ลดอัตราต่อชั้นหรือคอมต่อ PV ลง (ระบบอาจไม่ยอมบันทึก)</p>
+        <p class="tr-alert is-danger mt-3" x-show="tone() === 'bad'" x-cloak><i class="fas fa-triangle-exclamation"></i> คอมรวมเกินเพดาน — ลดอัตราต่อชั้นหรือคอมต่อ PV ลง (ระบบอาจไม่ยอมบันทึก)</p>
     </div>
 
-    <div class="mld-gp">
-        <div class="mld-col">
+    <div class="grid gap-4 md:gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] items-start">
+        <div class="flex flex-col gap-4 min-w-0">
             {{-- ===== คอม PV ผังผู้บริโภค (ยูนิเลเวล) ===== --}}
-            <div class="tp-card mld-card mld-card--pv">
-                <div class="mld-h"><span><i class="fas fa-leaf"></i> คอม PV ผังผู้บริโภค</span><small>ยูนิเลเวล · จ่ายตามชั้น</small></div>
-                <label class="mld-check"><input type="checkbox" x-model="s.unilevel_enabled"><span>เปิดจ่ายคอม PV ตามชั้น</span></label>
+            <div class="tr-card tr-card-body border-t-[3px] border-t-tr-success-fill">
+                <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3 text-base font-bold [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span>i]:text-tr-gold-ink [&>i]:text-tr-gold-ink [&>small]:text-xs [&>small]:font-medium [&>small]:text-tr-muted"><span><i class="fas fa-leaf"></i> คอม PV ผังผู้บริโภค</span><small>ยูนิเลเวล · จ่ายตามชั้น</small></div>
+                <label class="flex items-center gap-2.5 min-h-[40px] cursor-pointer [&>input]:w-[18px] [&>input]:h-[18px]"><input type="checkbox" x-model="s.unilevel_enabled"><span>เปิดจ่ายคอม PV ตามชั้น</span></label>
 
-                <div class="mld-form mld-gap-t">
-                    <label class="mld-field">
-                        <span class="mld-label">จ่ายลึกกี่ชั้น</span>
-                        <select class="mld-input" x-model.number="s.unilevel_levels" @change="resizeLevels()" :disabled="!s.unilevel_enabled">
+                <div class="grid gap-3.5 items-end grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] mt-3">
+                    <label class="flex flex-col gap-1.5 min-w-0">
+                        <span class="tr-label">จ่ายลึกกี่ชั้น</span>
+                        <select class="tr-select" x-model.number="s.unilevel_levels" @change="resizeLevels()" :disabled="!s.unilevel_enabled">
                             @for($i = 1; $i <= $consumerLevels; $i++)
                                 <option value="{{ $i }}">{{ $i }} ชั้น</option>
                             @endfor
                         </select>
-                        <span class="mld-hint">ผังผู้บริโภคจ่ายคอม PV ได้ลึกสุด {{ $consumerLevels }} ชั้น</span>
+                        <span class="tr-help">ผังผู้บริโภคจ่ายคอม PV ได้ลึกสุด {{ $consumerLevels }} ชั้น</span>
                     </label>
-                    <label class="mld-field">
-                        <span class="mld-label">ลูกทีมตรงสูงสุดต่อคน</span>
-                        <input type="number" class="mld-input" x-model.number="s.unilevel_max_width" min="0" max="100" step="1" :disabled="!s.unilevel_enabled">
-                        <span class="mld-hint" x-text="s.unilevel_max_width > 0 ? 'ครบ ' + s.unilevel_max_width + ' คนแล้ว คนใหม่ที่ใช้รหัสเขาจะไหลไปอยู่ใต้ลูกทีมที่ยังมีที่ว่าง' : '0 = ไม่จำกัด ทุกคนอยู่ใต้ผู้แนะนำตรง'"></span>
+                    <label class="flex flex-col gap-1.5 min-w-0">
+                        <span class="tr-label">ลูกทีมตรงสูงสุดต่อคน</span>
+                        <input type="number" class="tr-input" x-model.number="s.unilevel_max_width" min="0" max="100" step="1" :disabled="!s.unilevel_enabled">
+                        <span class="tr-help" x-text="s.unilevel_max_width > 0 ? 'ครบ ' + s.unilevel_max_width + ' คนแล้ว คนใหม่ที่ใช้รหัสเขาจะไหลไปอยู่ใต้ลูกทีมที่ยังมีที่ว่าง' : '0 = ไม่จำกัด ทุกคนอยู่ใต้ผู้แนะนำตรง'"></span>
                     </label>
                 </div>
 
-                <div class="mld-sublbl mld-gap-t">อัตราคอมต่อชั้น (% ของกองคอม)</div>
-                <div class="mld-form">
+                <div class="text-xs font-bold text-tr-muted mt-3">อัตราคอมต่อชั้น (% ของกองคอม)</div>
+                <div class="grid gap-3.5 items-end grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))]">
                     <template x-for="(p, i) in levels" :key="i">
-                        <label class="mld-field">
-                            <span class="mld-label" x-text="'ชั้น ' + (i + 1)"></span>
-                            <input type="number" class="mld-input" x-model.number="levels[i]" min="0" max="100" step="0.5" inputmode="decimal" :disabled="!s.unilevel_enabled">
+                        <label class="flex flex-col gap-1.5 min-w-0">
+                            <span class="tr-label" x-text="'ชั้น ' + (i + 1)"></span>
+                            <input type="number" class="tr-input" x-model.number="levels[i]" min="0" max="100" step="0.5" inputmode="decimal" :disabled="!s.unilevel_enabled">
                         </label>
                     </template>
                 </div>
-                <p class="mld-muted mld-gap-t">รวมทุกชั้น <b x-text="pct(uniTotal()) + '%'"></b> × คอมต่อ PV ฿<span x-text="num(cpv())"></span> = <b x-text="pct(uniTotal() * cpv()) + '%'"></b> ของยอด PV</p>
+                <p class="text-xs text-tr-muted mt-3">รวมทุกชั้น <b x-text="pct(uniTotal()) + '%'"></b> × คอมต่อ PV ฿<span x-text="num(cpv())"></span> = <b x-text="pct(uniTotal() * cpv()) + '%'"></b> ของยอด PV</p>
                 {{-- ปุ่ม "จัดเรียงผังใหม่" ถูกถอดออก (claude/Main) — การจัดเรียงใหม่ไม่ตรงกับการวางตำแหน่งตอนสมัคร (ReferralShareService) --}}
             </div>
 
             {{-- ===== PV ===== --}}
-            <div class="tp-card mld-card">
-                <div class="mld-h"><span><i class="fas fa-coins"></i> PV และกองคอม</span></div>
-                <div class="mld-form">
-                    <label class="mld-field">
-                        <span class="mld-label">คอมต่อ 1 PV (บาท)</span>
-                        <input type="number" class="mld-input" x-model.number="s.commission_per_pv" min="0" max="1000" step="0.01" inputmode="decimal">
-                        <span class="mld-hint">1 PV = กองคอมกี่บาท ก่อนแบ่งตามอัตราต่อชั้น</span>
+            <div class="tr-card tr-card-body">
+                <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3 text-base font-bold [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span>i]:text-tr-gold-ink [&>i]:text-tr-gold-ink [&>small]:text-xs [&>small]:font-medium [&>small]:text-tr-muted"><span><i class="fas fa-coins"></i> PV และกองคอม</span></div>
+                <div class="grid gap-3.5 items-end grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))]">
+                    <label class="flex flex-col gap-1.5 min-w-0">
+                        <span class="tr-label">คอมต่อ 1 PV (บาท)</span>
+                        <input type="number" class="tr-input" x-model.number="s.commission_per_pv" min="0" max="1000" step="0.01" inputmode="decimal">
+                        <span class="tr-help">1 PV = กองคอมกี่บาท ก่อนแบ่งตามอัตราต่อชั้น</span>
                     </label>
-                    <label class="mld-field">
-                        <span class="mld-label">PV ต่อยอดขาย 1 บาท</span>
-                        <input type="number" class="mld-input" x-model.number="s.global_pv_rate" min="0.01" max="1000" step="0.01" inputmode="decimal">
-                        <span class="mld-hint">ใช้กับสินค้าที่ไม่ได้กำหนด PV เอง: PV = ยอดขาย × ค่านี้ · <a class="mld-link" href="{{ route('admin.mlm.product-pv.index') }}">PV สินค้า</a></span>
+                    <label class="flex flex-col gap-1.5 min-w-0">
+                        <span class="tr-label">PV ต่อยอดขาย 1 บาท</span>
+                        <input type="number" class="tr-input" x-model.number="s.global_pv_rate" min="0.01" max="1000" step="0.01" inputmode="decimal">
+                        <span class="tr-help">ใช้กับสินค้าที่ไม่ได้กำหนด PV เอง: PV = ยอดขาย × ค่านี้ · <a class="tr-link inline-flex items-center gap-1.5 min-h-[32px] font-semibold" href="{{ route('admin.mlm.product-pv.index') }}">PV สินค้า</a></span>
                     </label>
                 </div>
-                <p class="mld-note"><i class="fas fa-calculator"></i> ตัวอย่าง: สินค้า 100 PV → กองคอม <b x-text="'฿' + num(100 * cpv())"></b> → ชั้น 1 ได้ <b x-text="'฿' + num(100 * cpv() * (parseFloat(levels[0]) || 0) / 100)"></b></p>
+                <p class="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 my-3 p-3 rounded-lg border border-tr-border bg-tr-raised [&>i]:text-tr-gold-ink [&_.y]:text-tr-success [&_.y]:font-semibold [&_.n]:text-tr-danger [&_.n]:font-semibold"><i class="fas fa-calculator"></i> ตัวอย่าง: สินค้า 100 PV → กองคอม <b x-text="'฿' + num(100 * cpv())"></b> → ชั้น 1 ได้ <b x-text="'฿' + num(100 * cpv() * (parseFloat(levels[0]) || 0) / 100)"></b></p>
             </div>
 
             {{-- ===== ค่าแนะนำตรง ===== --}}
-            <div class="tp-card mld-card">
-                <div class="mld-h"><span><i class="fas fa-user-plus"></i> ค่าแนะนำตรง</span><small>จ่ายผู้แนะนำจริงคนเดียว ไม่ไหลตามผัง</small></div>
-                <label class="mld-check"><input type="checkbox" x-model="s.genealogy_enabled"><span>เปิดจ่ายค่าแนะนำตรง</span></label>
-                <div x-show="s.genealogy_enabled" x-cloak class="mld-gap-t">
-                    <div class="mld-radio-cards">
-                        <label class="mld-radio-card">
+            <div class="tr-card tr-card-body">
+                <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3 text-base font-bold [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span>i]:text-tr-gold-ink [&>i]:text-tr-gold-ink [&>small]:text-xs [&>small]:font-medium [&>small]:text-tr-muted"><span><i class="fas fa-user-plus"></i> ค่าแนะนำตรง</span><small>จ่ายผู้แนะนำจริงคนเดียว ไม่ไหลตามผัง</small></div>
+                <label class="flex items-center gap-2.5 min-h-[40px] cursor-pointer [&>input]:w-[18px] [&>input]:h-[18px]"><input type="checkbox" x-model="s.genealogy_enabled"><span>เปิดจ่ายค่าแนะนำตรง</span></label>
+                <div x-show="s.genealogy_enabled" x-cloak class="mt-3">
+                    <div class="grid gap-2.5 grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))]">
+                        <label class="flex gap-2.5 items-start p-3 rounded-lg border border-tr-border cursor-pointer has-[:checked]:border-tr-gold-line has-[:checked]:bg-tr-raised has-[:disabled]:opacity-50 [&_input]:mt-1 [&_b]:block [&_small]:block [&_small]:text-xs [&_small]:text-tr-muted">
                             <input type="radio" value="percentage" x-model="s.direct_referral_bonus_type">
                             <span><b>เปอร์เซ็นต์</b><small>% ของยอดสั่งซื้อ</small></span>
                         </label>
-                        <label class="mld-radio-card">
+                        <label class="flex gap-2.5 items-start p-3 rounded-lg border border-tr-border cursor-pointer has-[:checked]:border-tr-gold-line has-[:checked]:bg-tr-raised has-[:disabled]:opacity-50 [&_input]:mt-1 [&_b]:block [&_small]:block [&_small]:text-xs [&_small]:text-tr-muted">
                             <input type="radio" value="fixed" x-model="s.direct_referral_bonus_type">
                             <span><b>จำนวนคงที่</b><small>บาทต่อออเดอร์ที่ชำระแล้ว</small></span>
                         </label>
                     </div>
-                    <div class="mld-form mld-gap-t">
-                        <label class="mld-field" x-show="s.direct_referral_bonus_type === 'percentage'">
-                            <span class="mld-label">ค่าแนะนำตรง (%)</span>
-                            <input type="number" class="mld-input" x-model.number="s.direct_referral_commission" min="0" max="100" step="0.5" inputmode="decimal">
+                    <div class="grid gap-3.5 items-end grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] mt-3">
+                        <label class="flex flex-col gap-1.5 min-w-0" x-show="s.direct_referral_bonus_type === 'percentage'">
+                            <span class="tr-label">ค่าแนะนำตรง (%)</span>
+                            <input type="number" class="tr-input" x-model.number="s.direct_referral_commission" min="0" max="100" step="0.5" inputmode="decimal">
                         </label>
-                        <label class="mld-field" x-show="s.direct_referral_bonus_type === 'fixed'">
-                            <span class="mld-label">ค่าแนะนำตรง (บาท/ออเดอร์)</span>
-                            <input type="number" class="mld-input" x-model.number="s.direct_referral_bonus_amount" min="0" max="100000" step="1" inputmode="decimal">
+                        <label class="flex flex-col gap-1.5 min-w-0" x-show="s.direct_referral_bonus_type === 'fixed'">
+                            <span class="tr-label">ค่าแนะนำตรง (บาท/ออเดอร์)</span>
+                            <input type="number" class="tr-input" x-model.number="s.direct_referral_bonus_amount" min="0" max="100000" step="1" inputmode="decimal">
                         </label>
                     </div>
                 </div>
             </div>
 
             {{-- ===== รักษายอด ===== --}}
-            <div class="tp-card mld-card">
-                <div class="mld-h"><span><i class="fas fa-heart-pulse"></i> ระบบรักษายอด</span><small>PV ส่วนตัวรายเดือน</small></div>
-                <label class="mld-check"><input type="checkbox" x-model="s.volume_retention_enabled"><span>ต้องมี PV ตามเกณฑ์จึงรับคอมได้</span></label>
+            <div class="tr-card tr-card-body">
+                <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3 text-base font-bold [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span>i]:text-tr-gold-ink [&>i]:text-tr-gold-ink [&>small]:text-xs [&>small]:font-medium [&>small]:text-tr-muted"><span><i class="fas fa-heart-pulse"></i> ระบบรักษายอด</span><small>PV ส่วนตัวรายเดือน</small></div>
+                <label class="flex items-center gap-2.5 min-h-[40px] cursor-pointer [&>input]:w-[18px] [&>input]:h-[18px]"><input type="checkbox" x-model="s.volume_retention_enabled"><span>ต้องมี PV ตามเกณฑ์จึงรับคอมได้</span></label>
                 <div x-show="s.volume_retention_enabled" x-cloak>
-                    <div class="mld-form mld-gap-t">
-                        <label class="mld-field">
-                            <span class="mld-label">PV ขั้นต่ำต่อเดือน</span>
-                            <input type="number" class="mld-input" x-model.number="s.volume_retention_monthly_pv" min="0" max="1000000" step="10" inputmode="decimal">
+                    <div class="grid gap-3.5 items-end grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] mt-3">
+                        <label class="flex flex-col gap-1.5 min-w-0">
+                            <span class="tr-label">PV ขั้นต่ำต่อเดือน</span>
+                            <input type="number" class="tr-input" x-model.number="s.volume_retention_monthly_pv" min="0" max="1000000" step="10" inputmode="decimal">
                         </label>
-                        <label class="mld-field">
-                            <span class="mld-label">ผ่อนผันหลังซื้อครั้งล่าสุด (วัน)</span>
-                            <input type="number" class="mld-input" x-model.number="s.volume_retention_grace_days" min="0" max="90" step="1" inputmode="numeric">
+                        <label class="flex flex-col gap-1.5 min-w-0">
+                            <span class="tr-label">ผ่อนผันหลังซื้อครั้งล่าสุด (วัน)</span>
+                            <input type="number" class="tr-input" x-model.number="s.volume_retention_grace_days" min="0" max="90" step="1" inputmode="numeric">
                         </label>
                     </div>
-                    <ul class="mld-rows mld-gap-t">
-                        <li><span>PV เดือนนี้ ≥ <b x-text="num(s.volume_retention_monthly_pv)"></b></span><span class="mld-tag mld-tag--ok">ใช้งาน · รับคอม</span></li>
-                        <li><span>ไม่ถึง แต่ซื้อล่าสุดไม่เกิน <b x-text="s.volume_retention_grace_days"></b> วัน</span><span class="mld-tag mld-tag--warn">ผ่อนผัน · ยังรับได้</span></li>
-                        <li><span>ไม่ถึงทั้งสองข้อ</span><span class="mld-tag mld-tag--bad">ไม่ใช้งาน · คอมไหลขึ้นคนที่ใช้งาน</span></li>
+                    <ul class="list-none m-0 p-0 divide-y divide-tr-border [&>li]:flex [&>li]:items-center [&>li]:justify-between [&>li]:gap-2.5 [&>li]:py-2 [&>li.is-stack]:flex-col [&>li.is-stack]:items-stretch [&_.amt]:font-bold [&_.amt]:whitespace-nowrap [&_.amt]:text-right [&_.amt_small]:block [&_.amt_small]:text-xs [&_.amt_small]:text-tr-muted mt-3">
+                        <li><span>PV เดือนนี้ ≥ <b x-text="num(s.volume_retention_monthly_pv)"></b></span><span class="tr-pill is-success">ใช้งาน · รับคอม</span></li>
+                        <li><span>ไม่ถึง แต่ซื้อล่าสุดไม่เกิน <b x-text="s.volume_retention_grace_days"></b> วัน</span><span class="tr-pill is-warning">ผ่อนผัน · ยังรับได้</span></li>
+                        <li><span>ไม่ถึงทั้งสองข้อ</span><span class="tr-pill is-danger">ไม่ใช้งาน · คอมไหลขึ้นคนที่ใช้งาน</span></li>
                     </ul>
                 </div>
             </div>
 
             {{-- ===== ค่าธรรมเนียมย้ายทีม (ข้อ 13 เจ้าของตัดสิน 2026-12-19 — เดิม 100 บาทตายตัว) ===== --}}
-            <div class="tp-card mld-card">
-                <div class="mld-h"><span><i class="fas fa-people-arrows"></i> ค่าธรรมเนียมย้ายทีม</span><small>ใช้กับคำขอที่ส่งหลังบันทึก</small></div>
-                <div class="mld-form">
-                    <label class="mld-field">
-                        <span class="mld-label">ค่าธรรมเนียม (บาท)</span>
-                        <input type="number" class="mld-input" x-model.number="s.team_transfer_fee" min="0" max="100000" step="1" inputmode="decimal">
+            <div class="tr-card tr-card-body">
+                <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3 text-base font-bold [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span>i]:text-tr-gold-ink [&>i]:text-tr-gold-ink [&>small]:text-xs [&>small]:font-medium [&>small]:text-tr-muted"><span><i class="fas fa-people-arrows"></i> ค่าธรรมเนียมย้ายทีม</span><small>ใช้กับคำขอที่ส่งหลังบันทึก</small></div>
+                <div class="grid gap-3.5 items-end grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))]">
+                    <label class="flex flex-col gap-1.5 min-w-0">
+                        <span class="tr-label">ค่าธรรมเนียม (บาท)</span>
+                        <input type="number" class="tr-input" x-model.number="s.team_transfer_fee" min="0" max="100000" step="1" inputmode="decimal">
                     </label>
                 </div>
             </div>
@@ -182,51 +166,51 @@
 
             @if($binaryOn)
                 {{-- ===== ไบนารี — แสดงเฉพาะตอนเปิดอยู่ ให้ปิดได้ ===== --}}
-                <div class="tp-card mld-card">
-                    <div class="mld-h"><span><i class="fas fa-code-branch"></i> ระบบไบนารี (เปิดอยู่)</span><small>ไม่ได้อยู่ในแผนปัจจุบัน</small></div>
-                    <div class="mld-alert mld-alert--warn"><i class="fas fa-triangle-exclamation"></i><div>ระบบตอนนี้ใช้ผังผู้บริโภค (PV) + ผังผู้บริหาร (GP) — แนะนำให้ปิดไบนารี ปิดแล้วการ์ดนี้จะหายไป</div></div>
-                    <label class="mld-check mld-gap-t"><input type="checkbox" x-model="s.binary_enabled"><span>เปิดไบนารี</span></label>
-                    <div class="mld-form" x-show="s.binary_enabled">
-                        <label class="mld-field">
-                            <span class="mld-label">คอมจับคู่ (%)</span>
-                            <input type="number" class="mld-input" x-model.number="s.binary_match_commission" min="0" max="100" step="0.5">
+                <div class="tr-card tr-card-body">
+                    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3 text-base font-bold [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span>i]:text-tr-gold-ink [&>i]:text-tr-gold-ink [&>small]:text-xs [&>small]:font-medium [&>small]:text-tr-muted"><span><i class="fas fa-code-branch"></i> ระบบไบนารี (เปิดอยู่)</span><small>ไม่ได้อยู่ในแผนปัจจุบัน</small></div>
+                    <div class="tr-alert is-warning"><i class="fas fa-triangle-exclamation"></i><div>ระบบตอนนี้ใช้ผังผู้บริโภค (PV) + ผังผู้บริหาร (GP) — แนะนำให้ปิดไบนารี ปิดแล้วการ์ดนี้จะหายไป</div></div>
+                    <label class="flex items-center gap-2.5 min-h-[40px] cursor-pointer [&>input]:w-[18px] [&>input]:h-[18px] mt-3"><input type="checkbox" x-model="s.binary_enabled"><span>เปิดไบนารี</span></label>
+                    <div class="grid gap-3.5 items-end grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))]" x-show="s.binary_enabled">
+                        <label class="flex flex-col gap-1.5 min-w-0">
+                            <span class="tr-label">คอมจับคู่ (%)</span>
+                            <input type="number" class="tr-input" x-model.number="s.binary_match_commission" min="0" max="100" step="0.5">
                         </label>
-                        <label class="mld-field">
-                            <span class="mld-label">คอมต่อคู่ (บาท)</span>
-                            <input type="number" class="mld-input" x-model.number="s.binary_pair_commission" min="0" max="100000" step="1">
+                        <label class="flex flex-col gap-1.5 min-w-0">
+                            <span class="tr-label">คอมต่อคู่ (บาท)</span>
+                            <input type="number" class="tr-input" x-model.number="s.binary_pair_commission" min="0" max="100000" step="1">
                         </label>
                     </div>
                 </div>
             @endif
 
-            <div class="mld-actions">
-                <button type="button" class="tp-btn tp-btn-primary" @click="save()" :disabled="saving">
+            <div class="flex flex-wrap gap-2">
+                <button type="button" class="tr-btn tr-btn-primary" @click="save()" :disabled="saving">
                     <i class="fas" :class="saving ? 'fa-spinner fa-spin' : 'fa-floppy-disk'"></i>
                     <span x-text="saving ? 'กำลังบันทึก…' : 'บันทึกการตั้งค่า'"></span>
                 </button>
-                <span class="mld-err" x-show="err" x-text="err" x-cloak></span>
-                <span class="mld-muted" x-show="savedAt" x-text="'บันทึกแล้ว ' + savedAt" x-cloak></span>
+                <span class="tr-error" x-show="err" x-text="err" x-cloak></span>
+                <span class="text-xs text-tr-muted" x-show="savedAt" x-text="'บันทึกแล้ว ' + savedAt" x-cloak></span>
             </div>
         </div>
 
         {{-- ===== ข้าง: ทางลัด ===== --}}
-        <div class="mld-col">
-            <div class="tp-card mld-card mld-card--mg">
-                <div class="mld-h"><span><i class="fas fa-crown"></i> ผังผู้บริหาร</span></div>
-                <p class="mld-muted">ค่าบริหารสายงานของนักธุรกิจมาจาก GP ของออเดอร์ แบ่งตามสัดส่วนแพลตฟอร์ม · CEO · คีย์แมน · ผังผู้บริหาร 20 ชั้น — ตั้งที่หน้าแบ่ง GP</p>
-                <div class="mld-actions mld-gap-t">
-                    <a class="tp-btn tp-btn-sm" href="{{ route('admin.pricing.gp-split') }}"><i class="fas fa-sliders"></i> แบ่ง GP</a>
-                    <a class="tp-btn tp-btn-sm" href="{{ route('admin.mlm.genealogy.management') }}"><i class="fas fa-crown"></i> ดูผังผู้บริหาร</a>
+        <div class="flex flex-col gap-4 min-w-0">
+            <div class="tr-card tr-card-body border-t-[3px] border-t-tr-violet-fill">
+                <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3 text-base font-bold [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span>i]:text-tr-gold-ink [&>i]:text-tr-gold-ink [&>small]:text-xs [&>small]:font-medium [&>small]:text-tr-muted"><span><i class="fas fa-crown"></i> ผังผู้บริหาร</span></div>
+                <p class="text-xs text-tr-muted">ค่าบริหารสายงานของนักธุรกิจมาจาก GP ของออเดอร์ แบ่งตามสัดส่วนแพลตฟอร์ม · CEO · คีย์แมน · ผังผู้บริหาร 20 ชั้น — ตั้งที่หน้าแบ่ง GP</p>
+                <div class="flex flex-wrap gap-2 mt-3">
+                    <a class="tr-btn tr-btn-sm" href="{{ route('admin.pricing.gp-split') }}"><i class="fas fa-sliders"></i> แบ่ง GP</a>
+                    <a class="tr-btn tr-btn-sm" href="{{ route('admin.mlm.genealogy.management') }}"><i class="fas fa-crown"></i> ดูผังผู้บริหาร</a>
                 </div>
             </div>
-            <div class="tp-card mld-card">
-                <div class="mld-h"><span><i class="fas fa-bolt"></i> ทางลัด</span></div>
-                <ul class="mld-rows">
-                    <li><a class="mld-link" href="{{ route('admin.mlm.reports.dashboard') }}"><i class="fas fa-chart-pie"></i> แดชบอร์ดสายงาน</a></li>
-                    <li><a class="mld-link" href="{{ route('admin.mlm.members.index') }}"><i class="fas fa-users"></i> สมาชิก · ตั้งระดับสมาชิก</a></li>
-                    <li><a class="mld-link" href="{{ route('admin.mlm.commissions.index') }}"><i class="fas fa-money-bill-wave"></i> คอมมิชชั่น PV</a></li>
-                    <li><a class="mld-link" href="{{ route('admin.mlm.product-pv.index') }}"><i class="fas fa-gem"></i> PV สินค้า</a></li>
-                    <li><a class="mld-link" href="{{ route('admin.mlm.calculator') }}"><i class="fas fa-calculator"></i> เครื่องคิดเลขคอม PV</a></li>
+            <div class="tr-card tr-card-body">
+                <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3 text-base font-bold [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span>i]:text-tr-gold-ink [&>i]:text-tr-gold-ink [&>small]:text-xs [&>small]:font-medium [&>small]:text-tr-muted"><span><i class="fas fa-bolt"></i> ทางลัด</span></div>
+                <ul class="list-none m-0 p-0 divide-y divide-tr-border [&>li]:flex [&>li]:items-center [&>li]:justify-between [&>li]:gap-2.5 [&>li]:py-2 [&>li.is-stack]:flex-col [&>li.is-stack]:items-stretch [&_.amt]:font-bold [&_.amt]:whitespace-nowrap [&_.amt]:text-right [&_.amt_small]:block [&_.amt_small]:text-xs [&_.amt_small]:text-tr-muted">
+                    <li><a class="tr-link inline-flex items-center gap-1.5 min-h-[32px] font-semibold" href="{{ route('admin.mlm.reports.dashboard') }}"><i class="fas fa-chart-pie"></i> แดชบอร์ดสายงาน</a></li>
+                    <li><a class="tr-link inline-flex items-center gap-1.5 min-h-[32px] font-semibold" href="{{ route('admin.mlm.members.index') }}"><i class="fas fa-users"></i> สมาชิก · ตั้งระดับสมาชิก</a></li>
+                    <li><a class="tr-link inline-flex items-center gap-1.5 min-h-[32px] font-semibold" href="{{ route('admin.mlm.commissions.index') }}"><i class="fas fa-money-bill-wave"></i> คอมมิชชั่น PV</a></li>
+                    <li><a class="tr-link inline-flex items-center gap-1.5 min-h-[32px] font-semibold" href="{{ route('admin.mlm.product-pv.index') }}"><i class="fas fa-gem"></i> PV สินค้า</a></li>
+                    <li><a class="tr-link inline-flex items-center gap-1.5 min-h-[32px] font-semibold" href="{{ route('admin.mlm.calculator') }}"><i class="fas fa-calculator"></i> เครื่องคิดเลขคอม PV</a></li>
                 </ul>
             </div>
         </div>

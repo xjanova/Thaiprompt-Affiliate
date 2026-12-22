@@ -3,10 +3,10 @@
     ต้องอยู่ใน x-data="mldDirectTransfer(...)" · ซ่อนตัวเองเมื่อเลือกสมาชิกช่องนี้แล้ว
     พารามิเตอร์: $key = member|sponsor|parent (ชื่อกล่องใน boxes และชื่อค่าที่เลือก) · $label · $placeholder
 --}}
-<div class="mld-picker" x-show="!{{ $key }}">
-    <label class="mld-field">
-        <span class="mld-label">{{ $label }}</span>
-        <span class="tp-card mld-search">
+<div class="relative" x-show="!{{ $key }}">
+    <label class="flex flex-col gap-1.5 min-w-0">
+        <span class="tr-label">{{ $label }}</span>
+        <span class="tr-card tr-card-body flex items-center gap-2.5">
             <i class="fas fa-magnifying-glass" aria-hidden="true"></i>
             <input type="search" data-picker="{{ $key }}" x-model="boxes.{{ $key }}.q" @input.debounce.300ms="search('{{ $key }}')" @keydown.enter.prevent="search('{{ $key }}')"
                    placeholder="{{ $placeholder }}" autocomplete="off" maxlength="100">
@@ -14,19 +14,19 @@
         </span>
     </label>
 
-    <p class="mld-muted mld-picker__state" x-show="boxes.{{ $key }}.state === 'idle'">พิมพ์อย่างน้อย 2 ตัวอักษร — ชื่อ · อีเมล · รหัสสมาชิก</p>
-    <p class="mld-muted mld-picker__state" x-show="boxes.{{ $key }}.state === 'empty'" role="status">ไม่พบสมาชิกที่ใช้งานอยู่ที่ตรงกับคำค้นนี้</p>
-    <p class="mld-err mld-picker__state" x-show="boxes.{{ $key }}.state === 'error'" role="alert">ค้นหาไม่สำเร็จ — ลองอีกครั้ง หรือรีเฟรชหน้า (อาจหมดเวลาเข้าสู่ระบบ)</p>
+    <p class="text-xs text-tr-muted mt-2 mx-0.5" x-show="boxes.{{ $key }}.state === 'idle'">พิมพ์อย่างน้อย 2 ตัวอักษร — ชื่อ · อีเมล · รหัสสมาชิก</p>
+    <p class="text-xs text-tr-muted mt-2 mx-0.5" x-show="boxes.{{ $key }}.state === 'empty'" role="status">ไม่พบสมาชิกที่ใช้งานอยู่ที่ตรงกับคำค้นนี้</p>
+    <p class="tr-error mt-2 mx-0.5" x-show="boxes.{{ $key }}.state === 'error'" role="alert">ค้นหาไม่สำเร็จ — ลองอีกครั้ง หรือรีเฟรชหน้า (อาจหมดเวลาเข้าสู่ระบบ)</p>
 
-    <div class="mld-picklist" x-show="boxes.{{ $key }}.results.length > 0">
+    <div class="flex flex-col gap-2 mt-2.5 max-h-[340px] overflow-y-auto p-0.5" x-show="boxes.{{ $key }}.results.length > 0">
         <template x-for="row in boxes.{{ $key }}.results" :key="row.id">
-            <button type="button" class="mld-pick mld-person" @click="pick('{{ $key }}', row)" :disabled="isSelf('{{ $key }}', row)">
-                <span class="mld-av" :class="row.is_business ? 'mld-av--mg' : 'mld-av--pv'" x-text="initial(row.user_name)" aria-hidden="true"></span>
-                <span class="mld-person__txt">
+            <button type="button" class="w-full min-h-[52px] text-left cursor-pointer rounded-lg border border-tr-border bg-tr-surface hover:border-tr-gold-line disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-3 p-2.5 [&.is-bad]:border-dashed [&.is-bad]:border-tr-danger [&.is-picked]:border-tr-gold-line" @click="pick('{{ $key }}', row)" :disabled="isSelf('{{ $key }}', row)">
+                <span class="flex-none w-[38px] h-[38px] rounded-lg grid place-items-center font-bold text-white bg-[var(--ac,var(--tr-navy))]" :class="row.is_business ? '[--ac:var(--tr-violet-fill)]' : '[--ac:var(--tr-success-fill)]'" x-text="initial(row.user_name)" aria-hidden="true"></span>
+                <span class="flex-1 min-w-0 [&>b]:block [&>b]:truncate [&>small]:block [&>small]:truncate [&>small]:text-xs [&>small]:text-tr-muted">
                     <b x-text="row.user_name"></b>
                     <small x-text="row.member_code + (row.user_email ? ' · ' + row.user_email : '')"></small>
                 </span>
-                <span class="mld-tag" :class="row.is_business ? 'mld-tag--mg' : 'mld-tag--pv'" x-text="row.is_business ? 'นักธุรกิจ' : 'ผู้บริโภค'"></span>
+                <span class="tr-pill" :class="row.is_business ? 'is-info' : 'is-success'" x-text="row.is_business ? 'นักธุรกิจ' : 'ผู้บริโภค'"></span>
             </button>
         </template>
     </div>

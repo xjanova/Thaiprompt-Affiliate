@@ -12,6 +12,14 @@ class MarketplaceAccount extends Model
 {
     use HasFactory;
 
+    /** สถานะที่ตารางเก็บได้จริง (enum) — ใช้ชุดเดียวทั้งฟอร์ม รายการ และหน้ารายละเอียด: [ป้าย, ไอคอน, โทน] */
+    public const STATES = [
+        'active' => ['เปิดใช้งาน', 'fa-circle-check', 'success'],
+        'inactive' => ['ปิดใช้งาน', 'fa-circle-pause', 'neutral'],
+        'error' => ['เชื่อมต่อมีปัญหา', 'fa-triangle-exclamation', 'danger'],
+        'expired' => ['โทเคนหมดอายุ', 'fa-clock', 'warning'],
+    ];
+
     protected $fillable = [
         'user_id',
         'platform_id',

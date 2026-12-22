@@ -3054,13 +3054,14 @@ class MobileApiController extends Controller
 
         $validator = Validator::make($request->all(), [
             'wallet_address' => 'required|string|min:10',
-            'amount' => 'required|numeric|min:10',
+            'amount' => 'required|numeric|min:10|decimal:0,2',
             'pin' => 'required|string|size:6',
             'note' => 'nullable|string|max:200',
         ], [
             'wallet_address.required' => 'กรุณาระบุ Wallet Address ผู้รับ',
             'amount.required' => 'กรุณาระบุจำนวนเงิน',
             'amount.min' => 'โอนขั้นต่ำ 10 บาท',
+            'amount.decimal' => 'จำนวนเงินมีทศนิยมได้ไม่เกิน 2 ตำแหน่ง',
             'pin.required' => 'กรุณาระบุ PIN',
             'pin.size' => 'PIN ต้องเป็น 6 หลัก',
         ]);
@@ -3086,7 +3087,8 @@ class MobileApiController extends Controller
         if (! $senderWallet->hasPIN()) {
             return response()->json([
                 'success' => false,
-                'message' => 'PIN ไม่ถูกต้อง',
+                'code' => 'PIN_NOT_SET',
+                'message' => \App\Services\WalletService::PIN_NOT_SET_MESSAGE,
             ], 403);
         }
 

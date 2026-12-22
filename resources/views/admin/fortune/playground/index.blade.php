@@ -1,497 +1,240 @@
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
-@section('title', 'AI Playground - ทดสอบดูดวง')
+@section('title', 'ทดสอบดูดวง AI')
 
 @section('content')
-{{-- หน้า AI Playground — ธีม V4 นวลทองคำ. คงฟังก์ชัน/AJAX/Alpine เดิม 100% เปลี่ยนแค่เปลือก UI --}}
-<div class="tp-pg" x-data="fortunePlayground()" style="display:flex;flex-direction:column;gap:18px;">
+{{-- ห้องทดลองคุยกับ AI หมอดู — ยิง AI จริง ใช้ tokens จริง แต่ไม่แตะบิลลูกค้า --}}
+<x-royal.page-header title="ทดสอบดูดวง AI" icon="fa-flask" sub="ลองคุยและสร้างคำทำนายก่อนใช้จริง · ใช้ tokens จริง">
+    @if(Route::has('admin.ai-api-keys.index'))
+        <a href="{{ route('admin.ai-api-keys.index') }}" class="tr-btn" title="ลำดับ AI Provider: ค่า priority สูง = ใช้ก่อน"><i class="fas fa-bullseye" aria-hidden="true"></i> จัดลำดับ Provider</a>
+    @endif
+    @if(Route::has('admin.fortune.settings.index'))
+        <a href="{{ route('admin.fortune.settings.index') }}" class="tr-btn"><i class="fas fa-gear" aria-hidden="true"></i> ตั้งค่าดูดวง</a>
+    @endif
+</x-royal.page-header>
 
-    {{-- ส่วนหัว: eyebrow + ชื่อหน้า + ปุ่มลัด --}}
-    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;">
-        <div>
-            <div class="tp-muted" style="font-size:12px;letter-spacing:.04em;text-transform:uppercase;margin-bottom:6px;">
-                หลังบ้าน · ระบบดูดวง · AI Playground
-            </div>
-            <h1 class="tp-num" style="font-size:26px;margin:0;display:flex;align-items:center;gap:10px;">
-                <i class="fas fa-wand-magic-sparkles" style="color:var(--accent2);"></i>
-                ทดสอบดูดวง AI
-            </h1>
-            <div class="tp-muted" style="font-size:13px;margin-top:6px;">
-                สนทนากับ AI หมอดู ตรวจสอบคุณภาพคำทำนายก่อนใช้งานจริง
-            </div>
-        </div>
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-            @if(Route::has('admin.ai-api-keys.index'))
-            <a href="{{ route('admin.ai-api-keys.index') }}" class="tp-btn"
-               title="จัดลำดับความสำคัญของ AI Provider (priority field) — ค่าสูง = ใช้ก่อน"
-               style="display:inline-flex;align-items:center;gap:8px;">
-                <i class="fas fa-bullseye" style="color:var(--accent2);"></i>
-                <span>จัด Priority Provider</span>
-            </a>
-            @endif
-            @if(Route::has('admin.fortune.settings.index'))
-            <a href="{{ route('admin.fortune.settings.index') }}" class="tp-btn"
-               style="display:inline-flex;align-items:center;gap:8px;">
-                <i class="fas fa-gear"></i>
-                <span>กลับหน้าตั้งค่า</span>
-            </a>
-            @endif
-        </div>
-    </div>
+<div class="space-y-4 md:space-y-5" x-data="fortunePlayground()">
 
-    {{-- การ์ดเลือก Provider + Model ทดสอบ --}}
-    <div class="tp-card tp-raise">
-        <div style="display:flex;flex-direction:column;gap:14px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;">
-                <div style="display:flex;align-items:flex-start;gap:12px;min-width:280px;flex:1;">
-                    <span style="font-size:26px;line-height:1;color:var(--accent2);"><i class="fas fa-hat-wizard"></i></span>
-                    <div style="flex:1;">
-                        <div class="tp-section-h" style="margin-bottom:8px;">เลือก AI Provider ทดสอบ</div>
-                        <div class="tp-well tp-input" style="padding:0;">
-                            <select x-model="selectedProviderIndex" @change="onProviderChange()"
-                                    style="width:100%;background:transparent;border:0;outline:0;padding:11px 14px;color:var(--ink);font-size:14px;cursor:pointer;">
-                                @foreach($availableProviders as $index => $p)
-                                <option value="{{ $index }}">{{ $p['label'] }}</option>
-                                @endforeach
-                                @if(count($availableProviders) === 0)
-                                <option value="-1">ไม่มี Provider ที่พร้อมใช้</option>
-                                @endif
-                            </select>
-                        </div>
-                    </div>
-                </div>
-                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                    <span class="tp-pill" style="--st:#5aa07e;border-color:#5aa07e;color:#5aa07e;"
-                          x-text="'✓ ' + currentProvider + ' / ' + currentModel"></span>
-                    <span class="tp-pill" style="--st:#e0a52e;border-color:#e0a52e;color:#e0a52e;"
-                          x-text="'📦 ' + providerSource"></span>
-                    <span x-show="currentPurpose && currentPurpose !== 'any'" class="tp-pill"
-                          style="--st:#b79ae8;border-color:#b79ae8;color:#b79ae8;"
-                          x-text="'🔒 ' + currentPurpose"></span>
-                </div>
+    {{-- เลือก Provider + Model ที่จะทดสอบ (ใช้กับทั้งแชทและคำทำนายเชิงลึก) --}}
+    <x-royal.card title="AI ที่ใช้ทดสอบ" icon="fa-sliders">
+        <div class="grid gap-3 md:grid-cols-2">
+            <div>
+                <label class="tr-label" for="pg-provider">Provider</label>
+                <select id="pg-provider" x-model="selectedProviderIndex" @change="onProviderChange()" class="tr-select">
+                    @foreach($availableProviders as $index => $p)
+                        <option value="{{ $index }}">{{ $p['label'] }}</option>
+                    @endforeach
+                    @if(count($availableProviders) === 0)
+                        <option value="-1">ไม่มี Provider ที่พร้อมใช้</option>
+                    @endif
+                </select>
             </div>
-
-            {{-- Model picker — ทดสอบ model อื่นของ provider เดียวกันได้ --}}
-            <div class="tp-divider"></div>
-            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-                <div style="display:flex;align-items:center;gap:8px;">
-                    <span style="color:var(--accent2);"><i class="fas fa-sliders"></i></span>
-                    <span class="tp-section-h" style="margin:0;">Model ทดสอบ:</span>
-                </div>
-                <div class="tp-well tp-input" style="padding:0;min-width:240px;flex:1;max-width:340px;">
-                    <select x-model="currentModel"
-                            style="width:100%;background:transparent;border:0;outline:0;padding:11px 14px;color:var(--ink);font-size:14px;cursor:pointer;">
+            <div>
+                <label class="tr-label" for="pg-model">Model</label>
+                <div class="flex gap-2">
+                    <select id="pg-model" x-model="currentModel" class="tr-select">
                         <template x-for="m in availableModelsForCurrentProvider" :key="m">
-                            <option :value="m" x-text="m"></option>
+                            <option :value="m" :selected="m === currentModel" x-text="m"></option>
                         </template>
                     </select>
+                    <button type="button" @click="resetModelToDefault()" class="tr-btn" title="กลับไปใช้ model เริ่มต้นของ key นี้"><i class="fas fa-rotate-left" aria-hidden="true"></i> ค่าเดิม</button>
                 </div>
-                <button @click="resetModelToDefault()" class="tp-btn tp-btn-sm"
-                        title="กลับไปใช้ model เริ่มต้นของ key นี้">
-                    <i class="fas fa-rotate-left"></i> Reset
-                </button>
-                <span class="tp-muted" style="font-size:12px;">
-                    เลือกต่างจากค่าเริ่มต้นเพื่อทดสอบ — ไม่กระทบการใช้งานจริง
-                </span>
+                <p class="tr-help">เลือกต่างจากค่าเริ่มต้นได้ ไม่กระทบการใช้งานจริง</p>
             </div>
         </div>
-    </div>
+        <div class="mt-3 flex flex-wrap gap-2">
+            <span x-show="currentProvider" class="tr-pill"><i class="fas fa-check" aria-hidden="true"></i> <span x-text="currentProvider + ' / ' + currentModel"></span></span>
+            <span x-show="providerSource" class="tr-pill"><i class="fas fa-box" aria-hidden="true"></i> <span x-text="providerSource"></span></span>
+            <span x-show="currentPurpose && currentPurpose !== 'any'" class="tr-pill"><i class="fas fa-lock" aria-hidden="true"></i> <span x-text="currentPurpose"></span></span>
+        </div>
+    </x-royal.card>
 
-    {{-- เนื้อหาหลัก: แชท (ซ้าย) + sidebar (ขวา) --}}
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;align-items:start;">
+    <div class="grid gap-4 md:gap-5 xl:grid-cols-3">
 
         {{-- พื้นที่แชท --}}
-        <div style="grid-column:1/-1;" class="tp-pg-chatcol">
-            <div class="tp-card tp-raise" style="padding:0;display:flex;flex-direction:column;height:600px;overflow:hidden;">
-                {{-- หัวแชท --}}
-                <div style="padding:14px 16px;border-bottom:1px solid var(--sd);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-                    <div style="display:flex;align-items:center;gap:8px;">
-                        <span style="font-size:18px;color:var(--accent2);"><i class="fas fa-crystal-ball"></i></span>
-                        <span style="font-weight:700;color:var(--ink);">หมอดูประจำเพจ</span>
-                        <span class="tp-spark" style="width:9px;height:9px;border-radius:50%;background:#5aa07e;"></span>
-                    </div>
-                    <div style="display:flex;align-items:center;gap:8px;">
-                        <div class="tp-well tp-input" style="padding:0;">
-                            <select x-model="readingType"
-                                    style="background:transparent;border:0;outline:0;padding:7px 12px;color:var(--ink);font-size:12px;cursor:pointer;">
-                                <option value="basic">ทำนายพื้นฐาน</option>
-                                <option value="deep">ทำนายเชิงลึก</option>
-                            </select>
-                        </div>
-                        <button @click="clearChat()" class="tp-btn tp-btn-sm"
-                                style="color:#d9534f;border-color:#d9534f;">
-                            <i class="fas fa-trash-can"></i> ล้างแชท
-                        </button>
-                    </div>
-                </div>
-
-                {{-- ข้อความแชท --}}
-                <div style="flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:14px;" x-ref="chatContainer">
-                    {{-- ข้อความต้อนรับ --}}
-                    <div x-show="messages.length === 0" style="text-align:center;padding:48px 12px;" class="tp-muted">
-                        <span style="font-size:48px;display:block;margin-bottom:14px;color:var(--accent2);"><i class="fas fa-crystal-ball"></i></span>
-                        <p style="font-size:17px;font-weight:600;margin:0 0 6px;color:var(--ink2);">ลองสนทนากับ AI หมอดู</p>
-                        <p style="font-size:13px;margin:0;">พิมพ์ข้อความด้านล่าง หรือกดปุ่มตัวอย่างทางขวา</p>
-                    </div>
-
-                    {{-- รายการข้อความ --}}
-                    <template x-for="(msg, index) in messages" :key="index">
-                        <div :style="msg.role === 'user' ? 'display:flex;justify-content:flex-end;' : 'display:flex;justify-content:flex-start;'">
-                            <div :style="msg.role === 'user'
-                                ? 'background:linear-gradient(135deg,var(--accent1),var(--accent2));color:#3a2c10;border-radius:16px 16px 4px 16px;padding:12px 16px;max-width:80%;box-shadow:var(--raise);'
-                                : 'background:var(--inset);color:var(--ink);border-radius:16px 16px 16px 4px;padding:12px 16px;max-width:80%;'">
-                                <div x-show="msg.role === 'assistant'" style="display:flex;align-items:center;gap:6px;margin-bottom:5px;">
-                                    <span style="font-size:13px;color:var(--accent2);"><i class="fas fa-crystal-ball"></i></span>
-                                    <span style="font-size:12px;font-weight:700;color:var(--accent2);">หมอดูประจำเพจ</span>
-                                </div>
-                                <div style="font-size:14px;white-space:pre-wrap;line-height:1.55;" x-text="msg.content"></div>
-                                <div x-show="msg.debug" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--sd);">
-                                    <div class="tp-muted" style="font-size:11px;display:flex;flex-direction:column;gap:2px;">
-                                        <div x-show="msg.debug?.provider" x-text="'Provider: ' + msg.debug?.provider"></div>
-                                        <div x-show="msg.debug?.model" x-text="'Model: ' + msg.debug?.model"></div>
-                                        <div x-show="msg.debug?.tokens_used" x-text="'Tokens: ' + msg.debug?.tokens_used"></div>
-                                        <div x-show="msg.debug?.response_time_ms" x-text="'เวลาตอบ: ' + msg.debug?.response_time_ms + 'ms'"></div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </template>
-
-                    {{-- ตัวบ่งชี้กำลังพิมพ์ --}}
-                    <div x-show="loading" style="display:flex;justify-content:flex-start;">
-                        <div style="background:var(--inset);border-radius:16px 16px 16px 4px;padding:12px 16px;">
-                            <div style="display:flex;align-items:center;gap:6px;margin-bottom:5px;">
-                                <span style="font-size:13px;color:var(--accent2);"><i class="fas fa-crystal-ball"></i></span>
-                                <span style="font-size:12px;font-weight:700;color:var(--accent2);">หมอดูประจำเพจ</span>
-                            </div>
-                            <div style="display:flex;align-items:center;gap:5px;">
-                                <span class="tp-pg-dot" style="animation-delay:0ms"></span>
-                                <span class="tp-pg-dot" style="animation-delay:150ms"></span>
-                                <span class="tp-pg-dot" style="animation-delay:300ms"></span>
-                            </div>
-                        </div>
-                    </div>
-
-                    {{-- ข้อความผิดพลาด --}}
-                    <div x-show="error" x-transition style="display:flex;justify-content:center;">
-                        <div style="background:rgba(217,83,79,.12);border:1px solid #d9534f;border-radius:14px;padding:12px 16px;max-width:90%;">
-                            <div style="display:flex;align-items:flex-start;gap:8px;">
-                                <span style="font-size:18px;color:#d9534f;"><i class="fas fa-circle-exclamation"></i></span>
-                                <div>
-                                    <p style="font-size:13px;font-weight:700;color:#d9534f;margin:0;">เกิดข้อผิดพลาด</p>
-                                    <p style="font-size:12px;color:#d9534f;margin:4px 0 0;" x-text="error"></p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                {{-- ช่องพิมพ์ --}}
-                <div style="padding:14px 16px;border-top:1px solid var(--sd);">
-                    <div style="display:flex;align-items:flex-end;gap:12px;">
-                        <div class="tp-well tp-input" style="flex:1;padding:0;">
-                            <textarea x-model="inputMessage"
-                                      @keydown.enter.prevent="if (!$event.shiftKey) sendMessage()"
-                                      :disabled="loading"
-                                      rows="2"
-                                      style="width:100%;background:transparent;border:0;outline:0;resize:none;padding:10px 14px;color:var(--ink);font-size:14px;font-family:inherit;"
-                                      placeholder="พิมพ์ข้อความ... (Enter เพื่อส่ง, Shift+Enter เพื่อขึ้นบรรทัดใหม่)"></textarea>
-                        </div>
-                        <button @click="sendMessage()"
-                                :disabled="loading || !inputMessage.trim()"
-                                class="tp-btn tp-btn-primary"
-                                style="padding:11px 22px;display:inline-flex;align-items:center;gap:8px;">
-                            <span x-show="!loading">ส่ง <i class="fas fa-paper-plane"></i></span>
-                            <span x-show="loading"><i class="fas fa-spinner fa-spin"></i></span>
-                        </button>
-                    </div>
+        <section class="tr-card xl:col-span-2 flex flex-col self-start">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-4 md:px-5 py-3">
+                <strong><i class="fas fa-comments" aria-hidden="true"></i> หมอดูประจำเพจ</strong>
+                <div class="flex items-center gap-2">
+                    <select x-model="readingType" class="tr-select w-auto" aria-label="ระดับคำทำนาย">
+                        <option value="basic">ทำนายพื้นฐาน</option>
+                        <option value="deep">ทำนายเชิงลึก</option>
+                    </select>
+                    <button type="button" @click="clearChat()" class="tr-btn"><i class="fas fa-trash-can" aria-hidden="true"></i> ล้างแชท</button>
                 </div>
             </div>
-        </div>
 
-        {{-- Sidebar — ตัวอย่างคำถาม + สถิติ + คำแนะนำ --}}
-        <div style="grid-column:1/-1;display:flex;flex-direction:column;gap:18px;" class="tp-pg-sidecol">
-            {{-- ตัวอย่างคำถาม --}}
-            <div class="tp-card">
-                <h3 class="tp-section-h" style="margin:0 0 12px;display:flex;align-items:center;gap:6px;">
-                    <i class="fas fa-comment-dots" style="color:var(--accent2);"></i> ตัวอย่างคำถาม
-                </h3>
-                <div style="display:flex;flex-direction:column;gap:8px;">
-                    <button @click="sendQuick('สวัสดีค่ะ')" class="tp-tile tp-pg-quick">
-                        👋 สวัสดีค่ะ
+            <div x-ref="chatContainer" class="overflow-y-auto border-t border-tr-border px-4 md:px-5 py-4 space-y-3" style="height:clamp(300px, calc(100vh - 420px), 620px);">
+                <div x-show="messages.length === 0">
+                    <x-royal.empty icon="fa-comments" title="ยังไม่ได้เริ่มคุย" text="พิมพ์ข้อความด้านล่าง หรือกดคำถามตัวอย่าง" />
+                </div>
+
+                <template x-for="(msg, index) in messages" :key="index">
+                    <div class="flex" :class="msg.role === 'user' ? 'justify-end' : 'justify-start'">
+                        <div class="max-w-[85%] rounded-xl py-2.5 px-3.5 border border-tr-border"
+                             :style="{ background: msg.role === 'user' ? 'var(--tr-gold)' : 'var(--tr-sunken)', color: msg.role === 'user' ? '#3a2c10' : 'var(--tr-ink)' }">
+                            <div x-show="msg.role === 'assistant'" class="tr-hint">หมอดูประจำเพจ</div>
+                            <div class="break-words whitespace-pre-wrap" x-text="msg.content"></div>
+                            <div x-show="msg.debug" class="tr-hint mt-2">
+                                <div x-show="msg.debug?.provider" x-text="'Provider: ' + msg.debug?.provider"></div>
+                                <div x-show="msg.debug?.model" x-text="'Model: ' + msg.debug?.model"></div>
+                                <div x-show="msg.debug?.tokens_used" x-text="'Tokens: ' + msg.debug?.tokens_used"></div>
+                                <div x-show="msg.debug?.response_time_ms" x-text="'เวลาตอบ: ' + msg.debug?.response_time_ms + 'ms'"></div>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+
+                <div x-show="loading" x-cloak class="tr-hint" role="status"><i class="fas fa-spinner fa-spin" aria-hidden="true"></i> หมอดูกำลังพิมพ์...</div>
+
+                <div x-show="error" x-cloak x-transition class="tr-alert is-danger" role="alert">
+                    <i class="fas fa-circle-xmark" aria-hidden="true"></i>
+                    <div><strong class="block">เกิดข้อผิดพลาด</strong><span x-text="error"></span></div>
+                </div>
+            </div>
+
+            <div class="border-t border-tr-border px-4 md:px-5 py-3">
+                <div class="flex items-end gap-2">
+                    <textarea x-model="inputMessage"
+                              @keydown.enter="if (!$event.shiftKey) { $event.preventDefault(); sendMessage() }"
+                              :disabled="loading" rows="2" class="tr-textarea flex-1" aria-label="ข้อความ"
+                              placeholder="พิมพ์ข้อความ..."></textarea>
+                    <button type="button" @click="sendMessage()" :disabled="loading || !inputMessage.trim()" class="tr-btn tr-btn-primary">
+                        <span x-show="!loading">ส่ง <i class="fas fa-paper-plane" aria-hidden="true"></i></span>
+                        <span x-show="loading" x-cloak><i class="fas fa-spinner fa-spin" aria-label="กำลังส่ง"></i></span>
                     </button>
+                </div>
+                <p class="tr-help">Enter = ส่ง · Shift+Enter = ขึ้นบรรทัดใหม่</p>
+            </div>
+        </section>
 
-                    <div style="padding-top:4px;">
-                        <p style="font-size:12px;font-weight:700;color:#b79ae8;margin:0 0 6px;">💕 ความรัก</p>
-                        <button @click="sendQuick('ปีนี้จะมีคู่ครองไหมคะ อยากรู้ว่าดวงความรักเป็นอย่างไร')"
-                                class="tp-tile tp-pg-quick" style="margin-bottom:6px;">
-                            ปีนี้จะมีคู่ครองไหมคะ
-                        </button>
-                        <button @click="sendQuick('แฟนรักจริงหรือเปล่าคะ รู้สึกไม่มั่นใจ')" class="tp-tile tp-pg-quick">
-                            แฟนรักจริงหรือเปล่า
-                        </button>
+        {{-- คำถามตัวอย่าง + สถิติ --}}
+        <div class="space-y-4 md:space-y-5">
+            <x-royal.card title="คำถามตัวอย่าง" icon="fa-comment-dots">
+                <div class="space-y-3">
+                    <div>
+                        <p class="tr-label"><i class="fas fa-hand" aria-hidden="true"></i> ทักทาย</p>
+                        <div class="flex flex-wrap gap-2">
+                        <button type="button" @click="sendQuick('สวัสดีค่ะ')" :disabled="loading" class="tr-btn tr-btn-sm">สวัสดีค่ะ</button>
+                        </div>
                     </div>
-
-                    <div style="padding-top:4px;">
-                        <p style="font-size:12px;font-weight:700;color:#5689b8;margin:0 0 6px;">💼 การงาน</p>
-                        <button @click="sendQuick('ควรเปลี่ยนงานดีไหมคะ ทำงานที่นี่มา 3 ปีแล้ว')"
-                                class="tp-tile tp-pg-quick" style="margin-bottom:6px;">
-                            ควรเปลี่ยนงานดีไหม
-                        </button>
-                        <button @click="sendQuick('ปีนี้จะได้เลื่อนตำแหน่งไหมคะ')" class="tp-tile tp-pg-quick">
-                            จะได้เลื่อนตำแหน่งไหม
-                        </button>
+                    <div>
+                        <p class="tr-label"><i class="fas fa-heart" aria-hidden="true"></i> ความรัก</p>
+                        <div class="flex flex-wrap gap-2">
+                        <button type="button" @click="sendQuick('ปีนี้จะมีคู่ครองไหมคะ อยากรู้ว่าดวงความรักเป็นอย่างไร')" :disabled="loading" class="tr-btn tr-btn-sm">ปีนี้จะมีคู่ครองไหมคะ</button>
+                        <button type="button" @click="sendQuick('แฟนรักจริงหรือเปล่าคะ รู้สึกไม่มั่นใจ')" :disabled="loading" class="tr-btn tr-btn-sm">แฟนรักจริงหรือเปล่า</button>
+                        </div>
                     </div>
-
-                    <div style="padding-top:4px;">
-                        <p style="font-size:12px;font-weight:700;color:#5aa07e;margin:0 0 6px;">💰 การเงิน</p>
-                        <button @click="sendQuick('ดวงการเงินปีนี้เป็นอย่างไรคะ ลงทุนได้ไหม')" class="tp-tile tp-pg-quick">
-                            ดวงการเงินปีนี้เป็นอย่างไร
-                        </button>
+                    <div>
+                        <p class="tr-label"><i class="fas fa-briefcase" aria-hidden="true"></i> การงาน</p>
+                        <div class="flex flex-wrap gap-2">
+                        <button type="button" @click="sendQuick('ควรเปลี่ยนงานดีไหมคะ ทำงานที่นี่มา 3 ปีแล้ว')" :disabled="loading" class="tr-btn tr-btn-sm">ควรเปลี่ยนงานดีไหม</button>
+                        <button type="button" @click="sendQuick('ปีนี้จะได้เลื่อนตำแหน่งไหมคะ')" :disabled="loading" class="tr-btn tr-btn-sm">จะได้เลื่อนตำแหน่งไหม</button>
+                        </div>
                     </div>
-
-                    <div style="padding-top:4px;">
-                        <p style="font-size:12px;font-weight:700;color:#d6824a;margin:0 0 6px;">🔮 ทั่วไป</p>
-                        <button @click="sendQuick('ดูดวงภาพรวมปีนี้ให้หน่อยค่ะ เกิดวันที่ 15 มีนาคม 2533')"
-                                class="tp-tile tp-pg-quick" style="margin-bottom:6px;">
-                            ดูดวงพร้อมวันเกิด (มีนาคม 2533)
-                        </button>
-                        <button @click="sendQuick('เช็คสิทธิ์')" class="tp-tile tp-pg-quick" style="margin-bottom:6px;">
-                            เช็คสิทธิ์
-                        </button>
-                        <button @click="sendQuick('คุณเป็น AI หรือเปล่า')" class="tp-tile tp-pg-quick">
-                            ทดสอบถามว่าเป็น AI
-                        </button>
+                    <div>
+                        <p class="tr-label"><i class="fas fa-coins" aria-hidden="true"></i> การเงิน</p>
+                        <div class="flex flex-wrap gap-2">
+                        <button type="button" @click="sendQuick('ดวงการเงินปีนี้เป็นอย่างไรคะ ลงทุนได้ไหม')" :disabled="loading" class="tr-btn tr-btn-sm">ดวงการเงินปีนี้เป็นอย่างไร</button>
+                        </div>
+                    </div>
+                    <div>
+                        <p class="tr-label"><i class="fas fa-star" aria-hidden="true"></i> ทั่วไป</p>
+                        <div class="flex flex-wrap gap-2">
+                        <button type="button" @click="sendQuick('ดูดวงภาพรวมปีนี้ให้หน่อยค่ะ เกิดวันที่ 15 มีนาคม 2533')" :disabled="loading" class="tr-btn tr-btn-sm">ดูดวงพร้อมวันเกิด (มีนาคม 2533)</button>
+                        <button type="button" @click="sendQuick('เช็คสิทธิ์')" :disabled="loading" class="tr-btn tr-btn-sm">เช็คสิทธิ์</button>
+                        <button type="button" @click="sendQuick('คุณเป็น AI หรือเปล่า')" :disabled="loading" class="tr-btn tr-btn-sm">ทดสอบถามว่าเป็น AI</button>
+                        </div>
                     </div>
                 </div>
-            </div>
+                <p class="tr-help">กดแล้วส่งถึง AI จริงทันที ใช้ tokens จริง · ลองสลับ "พื้นฐาน" กับ "เชิงลึก" เพื่อเทียบคุณภาพ และลองถามนอกเรื่องดูด้วย</p>
+            </x-royal.card>
 
-            {{-- สถิติเซสชั่น --}}
-            <div class="tp-card">
-                <h3 class="tp-section-h" style="margin:0 0 12px;display:flex;align-items:center;gap:6px;">
-                    <i class="fas fa-chart-simple" style="color:var(--accent2);"></i> สถิติเซสชั่นนี้
-                </h3>
-                <div style="display:flex;flex-direction:column;gap:10px;font-size:13px;">
-                    <div style="display:flex;justify-content:space-between;" class="tp-muted">
-                        <span>ข้อความทั้งหมด</span>
-                        <span class="tp-num" style="color:var(--ink);" x-text="messages.length"></span>
-                    </div>
-                    <div style="display:flex;justify-content:space-between;" class="tp-muted">
-                        <span>Tokens ใช้ไป</span>
-                        <span class="tp-num" style="color:var(--ink);" x-text="totalTokens.toLocaleString()"></span>
-                    </div>
-                    <div style="display:flex;justify-content:space-between;" class="tp-muted">
-                        <span>เวลาตอบเฉลี่ย</span>
-                        <span class="tp-num" style="color:var(--ink);" x-text="avgResponseTime + 'ms'"></span>
-                    </div>
+            <x-royal.card title="สถิติรอบทดสอบนี้" icon="fa-chart-simple">
+                <div class="space-y-2">
+                    <div class="flex justify-between gap-3"><span class="tr-hint">ข้อความทั้งหมด</span><b class="tabular-nums" x-text="messages.length">0</b></div>
+                    <div class="flex justify-between gap-3"><span class="tr-hint">Tokens ที่ใช้</span><b class="tabular-nums" x-text="totalTokens.toLocaleString()">0</b></div>
+                    <div class="flex justify-between gap-3"><span class="tr-hint">เวลาตอบเฉลี่ย</span><b class="tabular-nums" x-text="avgResponseTime + 'ms'">0ms</b></div>
                 </div>
-            </div>
-
-            {{-- คำแนะนำ --}}
-            <div class="tp-card" style="border:1px solid #e0a52e;">
-                <h3 class="tp-section-h" style="margin:0 0 10px;color:#e0a52e;display:flex;align-items:center;gap:6px;">
-                    <i class="fas fa-lightbulb"></i> คำแนะนำ
-                </h3>
-                <ul style="font-size:12px;color:var(--ink2);margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;">
-                    <li>ทดสอบทั้งคำถามดูดวงและคำถามนอกเรื่อง</li>
-                    <li>ลองถามว่าเป็น AI เพื่อดูว่า bot ตอบถูกต้อง</li>
-                    <li>ทดสอบส่งวันเดือนปีเกิดเพื่อดูการวิเคราะห์ราศี</li>
-                    <li>สลับระหว่าง "พื้นฐาน" กับ "เชิงลึก" เพื่อเทียบคุณภาพ</li>
-                    <li>ข้อความนี้ส่งตรงไป AI จริง ใช้ tokens จริง</li>
-                </ul>
-            </div>
+            </x-royal.card>
         </div>
     </div>
 
-    {{-- ทดสอบสร้างคำทำนายเชิงลึก (Deep) — ใช้ Alpine state เดียวกับ fortunePlayground() --}}
-    {{-- เดิมใช้ x-data deepPredictionTest() → $root ไม่ส่ง provider ที่เลือก รวม state เข้าอันเดียว --}}
-    <div class="tp-card tp-raise" style="border:1px solid var(--accent2);">
-        <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:16px;gap:14px;flex-wrap:wrap;">
-            <div>
-                <h2 class="tp-num" style="font-size:20px;margin:0;display:flex;align-items:center;gap:8px;color:var(--ink);">
-                    <i class="fas fa-flask" style="color:var(--accent2);"></i>
-                    ทดสอบสร้างคำทำนายเชิงลึก (Deep)
-                </h2>
-                <p class="tp-muted" style="font-size:13px;margin:6px 0 0;">
-                    ใช้ <b>prompt จริง</b> ที่ส่งให้ AI เวลาลูกค้าจ่ายเงิน — เปลี่ยน provider ดรอปดาวน์ด้านบน → มีผลที่นี่ด้วย
-                </p>
-            </div>
-            <div class="tp-inset-sm tp-muted" style="font-size:12px;text-align:right;padding:8px 12px;border-radius:10px;">
-                Provider ที่จะใช้:<br>
-                <span class="tp-num" style="font-size:15px;color:var(--accent2);" x-text="currentProvider + ' / ' + currentModel"></span>
-            </div>
-        </div>
-
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;align-items:start;">
-            {{-- ฟอร์ม (ซ้าย) --}}
-            <div style="display:flex;flex-direction:column;gap:12px;">
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+    {{-- คำทำนายเชิงลึก: ใช้ state เดียวกับแชท เพื่อให้ Provider ด้านบนมีผลด้วย --}}
+    <x-royal.card title="ทดสอบคำทำนายเชิงลึก" icon="fa-wand-magic-sparkles">
+        <p class="tr-help mb-3">ใช้ <b>prompt จริง</b> ที่ส่งให้ AI ตอนลูกค้าจ่ายเงิน · ใช้ Provider ด้านบน: <b x-text="currentProvider + ' / ' + currentModel"></b> · <b>ไม่กระทบบิลลูกค้า</b></p>
+        <div class="grid gap-4 md:gap-5 xl:grid-cols-2">
+            <div class="space-y-3">
+                <div class="grid gap-3 md:grid-cols-2">
                     <div>
-                        <label class="tp-section-h" style="display:block;margin-bottom:5px;">ชื่อเล่น (ทดสอบ)</label>
-                        <div class="tp-well tp-input">
-                            <input type="text" x-model="deepForm.name" placeholder="เช่น สมหญิง"
-                                   style="width:100%;background:transparent;border:0;outline:0;color:var(--ink);font-size:14px;">
-                        </div>
+                        <label class="tr-label" for="pg-name">ชื่อเล่น (ทดสอบ)</label>
+                        <input id="pg-name" type="text" x-model="deepForm.name" placeholder="เช่น สมหญิง" class="tr-input">
                     </div>
                     <div>
-                        <label class="tp-section-h" style="display:block;margin-bottom:5px;">เพศ</label>
-                        <div class="tp-well tp-input" style="padding:0;">
-                            <select x-model="deepForm.gender"
-                                    style="width:100%;background:transparent;border:0;outline:0;padding:11px 14px;color:var(--ink);font-size:14px;cursor:pointer;">
-                                <option value="female">หญิง</option>
-                                <option value="male">ชาย</option>
-                                <option value="">ไม่ระบุ</option>
-                            </select>
-                        </div>
+                        <label class="tr-label" for="pg-gender">เพศ</label>
+                        <select id="pg-gender" x-model="deepForm.gender" class="tr-select">
+                            <option value="female">หญิง</option>
+                            <option value="male">ชาย</option>
+                            <option value="">ไม่ระบุ</option>
+                        </select>
                     </div>
                 </div>
                 <div>
-                    <label class="tp-section-h" style="display:block;margin-bottom:5px;">วันเกิด *</label>
-                    <div class="tp-well tp-input">
-                        <input type="date" x-model="deepForm.birth_date" :max="maxBirthDate"
-                               style="width:100%;background:transparent;border:0;outline:0;color:var(--ink);font-size:14px;">
-                    </div>
+                    <label class="tr-label" for="pg-birth">วันเกิด *</label>
+                    <input id="pg-birth" type="date" x-model="deepForm.birth_date" :max="maxBirthDate" class="tr-input">
                 </div>
                 <div>
-                    <label class="tp-section-h" style="display:block;margin-bottom:5px;">คำถามที่จะทำนาย *</label>
-                    <div class="tp-well tp-input">
-                        <textarea x-model="deepForm.question" rows="2"
-                                  placeholder="เช่น ความรักปีนี้จะเป็นอย่างไร / ถูกหวยงวดนี้ไหม / จะได้เลื่อนตำแหน่งไหม"
-                                  style="width:100%;background:transparent;border:0;outline:0;resize:vertical;color:var(--ink);font-size:14px;font-family:inherit;"></textarea>
+                    <label class="tr-label" for="pg-q">คำถามที่จะทำนาย *</label>
+                    <textarea id="pg-q" x-model="deepForm.question" rows="2" class="tr-textarea" placeholder="เช่น ความรักปีนี้จะเป็นอย่างไร"></textarea>
+                    <div class="mt-2 flex flex-wrap gap-2">
+                            <button type="button" @click="deepForm.question='ปีนี้ความรักจะเป็นอย่างไรคะ จะได้แฟนใหม่ไหม'" class="tr-btn tr-btn-sm"><i class="fas fa-heart" aria-hidden="true"></i> ความรัก</button>
+                            <button type="button" @click="deepForm.question='ถูกหวยงวดนี้ไหมคะ ลองเสี่ยงโชคได้ไหม'" class="tr-btn tr-btn-sm"><i class="fas fa-dice" aria-hidden="true"></i> หวย</button>
+                            <button type="button" @click="deepForm.question='งานที่ทำอยู่ควรเปลี่ยนไหม จะได้เลื่อนขั้นไหม'" class="tr-btn tr-btn-sm"><i class="fas fa-briefcase" aria-hidden="true"></i> งาน</button>
+                            <button type="button" @click="deepForm.question='สุขภาพปีนี้เป็นอย่างไร ต้องระวังอะไรบ้าง'" class="tr-btn tr-btn-sm"><i class="fas fa-heart-pulse" aria-hidden="true"></i> สุขภาพ</button>
                     </div>
                 </div>
-                <div>
-                    <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2);cursor:pointer;">
-                        <input type="checkbox" x-model="deepForm.show_prompt">
-                        แสดง prompt ที่ส่งให้ AI (debug)
-                    </label>
-                </div>
-
-                {{-- ตัวอย่างคำถามด่วน --}}
-                <div class="tp-divider"></div>
-                <div>
-                    <p class="tp-section-h" style="margin:0 0 8px;">ตัวอย่างคำถาม:</p>
-                    <div style="display:flex;flex-wrap:wrap;gap:6px;">
-                        <button @click="deepForm.question='ปีนี้ความรักจะเป็นอย่างไรคะ จะได้แฟนใหม่ไหม'"
-                                class="tp-btn tp-btn-sm" style="color:#b79ae8;border-color:#b79ae8;">💕 ความรัก</button>
-                        <button @click="deepForm.question='ถูกหวยงวดนี้ไหมคะ ลองเสี่ยงโชคได้ไหม'"
-                                class="tp-btn tp-btn-sm" style="color:#e0a52e;border-color:#e0a52e;">🎰 หวย</button>
-                        <button @click="deepForm.question='งานที่ทำอยู่ควรเปลี่ยนไหม จะได้เลื่อนขั้นไหม'"
-                                class="tp-btn tp-btn-sm" style="color:#5689b8;border-color:#5689b8;">💼 งาน</button>
-                        <button @click="deepForm.question='สุขภาพปีนี้เป็นอย่างไร ต้องระวังอะไรบ้าง'"
-                                class="tp-btn tp-btn-sm" style="color:#5aa07e;border-color:#5aa07e;">🏥 สุขภาพ</button>
-                    </div>
-                </div>
-
-                <button @click="runDeepTest()" :disabled="deepLoading || !deepForm.birth_date || !deepForm.question"
-                        class="tp-btn tp-btn-primary"
-                        style="width:100%;margin-top:6px;padding:13px;display:flex;align-items:center;justify-content:center;gap:8px;">
-                    <span x-show="!deepLoading"><i class="fas fa-flask"></i> ทดสอบสร้างคำทำนาย (ใช้ <span style="text-decoration:underline;" x-text="currentProvider"></span>)</span>
-                    <span x-show="deepLoading" style="display:flex;align-items:center;gap:8px;">
-                        <i class="fas fa-spinner fa-spin"></i> กำลังเรียก AI... (30-60 วิ)
-                    </span>
+                <label class="tr-check-row"><input type="checkbox" class="tr-check" x-model="deepForm.show_prompt"> <span>แสดง prompt ที่ส่งให้ AI (debug)</span></label>
+                <button type="button" @click="runDeepTest()" :disabled="deepLoading || !deepForm.birth_date || !deepForm.question" class="tr-btn tr-btn-primary tr-btn-block">
+                    <span x-show="!deepLoading"><i class="fas fa-flask" aria-hidden="true"></i> สร้างคำทำนายทดสอบ (ใช้ tokens จริง)</span>
+                    <span x-show="deepLoading" x-cloak><i class="fas fa-spinner fa-spin" aria-hidden="true"></i> กำลังเรียก AI... (30-60 วิ)</span>
                 </button>
-
-                <p class="tp-muted" style="font-size:12px;margin:0;">
-                    ⚠️ ใช้ tokens จริง + ใช้ provider ที่เลือกด้านบน + <b>ไม่กระทบ FortuneReading</b> ของลูกค้า
-                </p>
             </div>
 
-            {{-- ผลลัพธ์ (ขวา) --}}
-            <div style="display:flex;flex-direction:column;gap:12px;">
-                <div x-show="!deepResult && !deepError && !deepLoading"
-                     class="tp-inset" style="min-height:300px;display:flex;align-items:center;justify-content:center;text-align:center;border-radius:14px;padding:24px;">
-                    <div class="tp-muted">
-                        <span style="font-size:42px;display:block;margin-bottom:12px;color:var(--accent2);"><i class="fas fa-crystal-ball"></i></span>
-                        <p style="font-size:13px;margin:0;">ใส่ข้อมูลแล้วกด "ทดสอบสร้างคำทำนาย"<br>คำทำนายจะปรากฏที่นี่</p>
-                    </div>
+            <div class="space-y-3 min-w-0">
+                <div x-show="!deepResult && !deepError && !deepLoading">
+                    <x-royal.empty icon="fa-scroll" title="ยังไม่มีผลลัพธ์" text="ใส่ข้อมูลแล้วกดสร้างคำทำนาย ผลจะแสดงที่นี่" />
                 </div>
-
-                <div x-show="deepError" style="background:rgba(217,83,79,.12);border:1px solid #d9534f;border-radius:14px;padding:16px;">
-                    <p style="font-size:13px;font-weight:700;color:#d9534f;margin:0 0 4px;">❌ เกิดข้อผิดพลาด</p>
-                    <p style="font-size:12px;color:#d9534f;margin:0;" x-text="deepError"></p>
+                <div x-show="deepError" x-cloak class="tr-alert is-danger" role="alert">
+                    <i class="fas fa-circle-xmark" aria-hidden="true"></i>
+                    <div><strong class="block">เกิดข้อผิดพลาด</strong><span x-text="deepError"></span></div>
                 </div>
-
-                <div x-show="deepResult" x-transition>
-                    {{-- Metrics --}}
-                    <div class="tp-inset" style="border-radius:12px;padding:14px;margin-bottom:12px;display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;">
-                        <div>
-                            <span class="tp-muted">Provider:</span>
-                            <span class="tp-num" style="color:var(--accent2);display:block;" x-text="deepResult?.debug?.provider"></span>
-                        </div>
-                        <div>
-                            <span class="tp-muted">Model:</span>
-                            <span class="tp-num" style="color:#5689b8;display:block;" x-text="deepResult?.debug?.model"></span>
-                        </div>
-                        <div>
-                            <span class="tp-muted">Tokens:</span>
-                            <span class="tp-num" style="color:#d6824a;display:block;" x-text="(deepResult?.debug?.tokens_used || 0).toLocaleString()"></span>
-                        </div>
-                        <div>
-                            <span class="tp-muted">เวลา:</span>
-                            <span class="tp-num" style="color:#5aa07e;display:block;" x-text="(deepResult?.debug?.response_time_ms || 0) + 'ms'"></span>
-                        </div>
+                <div x-show="deepResult" x-cloak x-transition class="space-y-3">
+                    <dl class="tr-dl">
+                        <dt>Provider</dt><dd x-text="deepResult?.debug?.provider"></dd>
+                        <dt>Model</dt><dd x-text="deepResult?.debug?.model"></dd>
+                        <dt>Tokens</dt><dd class="tabular-nums" x-text="(deepResult?.debug?.tokens_used || 0).toLocaleString()"></dd>
+                        <dt>เวลา</dt><dd class="tabular-nums" x-text="(deepResult?.debug?.response_time_ms || 0) + 'ms'"></dd>
+                    </dl>
+                    <div>
+                        <p class="tr-label">คำทำนาย</p>
+                        <div class="break-words whitespace-pre-wrap" x-text="deepResult?.response"></div>
                     </div>
-
-                    {{-- คำทำนาย --}}
-                    <div class="tp-inset" style="border-radius:14px;padding:16px;max-height:500px;overflow-y:auto;">
-                        <h4 class="tp-section-h" style="margin:0 0 8px;color:var(--accent2);">📜 คำทำนาย</h4>
-                        <div style="font-size:14px;color:var(--ink);white-space:pre-wrap;line-height:1.6;" x-text="deepResult?.response"></div>
-                    </div>
-
-                    {{-- จำนวนคำ/ตัวอักษร --}}
-                    <div class="tp-muted" style="font-size:12px;margin-top:8px;text-align:right;" x-show="deepResult?.response">
+                    <p class="tr-hint" x-show="deepResult?.response">
                         ตัวอักษร: <span x-text="(deepResult?.response || '').length"></span> | คำ: <span x-text="(deepResult?.response || '').split(/\s+/).filter(w => w).length"></span>
-                    </div>
-
-                    {{-- Prompt (collapsible) --}}
-                    <details x-show="deepResult?.prompt" class="tp-inset" style="margin-top:12px;border-radius:12px;padding:14px;">
-                        <summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--ink2);">
-                            🔍 ดู prompt ที่ส่งให้ AI (<span x-text="deepResult?.prompt_length"></span> ตัวอักษร)
-                        </summary>
-                        <pre style="margin-top:8px;font-size:12px;color:var(--ink2);white-space:pre-wrap;font-family:monospace;max-height:400px;overflow-y:auto;" x-text="deepResult?.prompt"></pre>
+                    </p>
+                    <details x-show="deepResult?.prompt">
+                        <summary class="tr-link cursor-pointer">ดู prompt ที่ส่งให้ AI (<span x-text="deepResult?.prompt_length"></span> ตัวอักษร)</summary>
+                        <pre class="mt-2 overflow-auto break-words whitespace-pre-wrap max-h-[360px] text-xs" x-text="deepResult?.prompt"></pre>
                     </details>
-
-                    <button @click="deepResult=null; deepError=null" class="tp-btn tp-btn-sm" style="margin-top:12px;">
-                        <i class="fas fa-trash-can"></i> ล้างผลลัพธ์
-                    </button>
+                    <button type="button" @click="deepResult=null; deepError=null" class="tr-btn"><i class="fas fa-trash-can" aria-hidden="true"></i> ล้างผลลัพธ์</button>
                 </div>
             </div>
         </div>
-    </div>
+    </x-royal.card>
 </div>
+@endsection
 
-{{-- style stack: สไตล์เฉพาะหน้า (inline ใน scripts stack ตามกติกา V4 ห้าม push styles) --}}
 @push('scripts')
-<style>
-    /* ปุ่มตัวอย่างคำถามใน sidebar — จัดข้อความชิดซ้าย ตัวเล็ก */
-    .tp-pg-quick {
-        width: 100%;
-        text-align: left;
-        font-size: 12px;
-        color: var(--ink2);
-        padding: 9px 12px;
-        cursor: pointer;
-        transition: transform .12s ease, box-shadow .12s ease;
-    }
-    .tp-pg-quick:hover { color: var(--ink); box-shadow: var(--raise); }
-    /* จุดกระพริบ typing indicator */
-    .tp-pg-dot {
-        width: 8px; height: 8px; border-radius: 50%;
-        background: var(--accent2);
-        display: inline-block;
-        animation: tp-pg-bounce 1.2s infinite ease-in-out;
-    }
-    @keyframes tp-pg-bounce {
-        0%, 80%, 100% { opacity: .35; transform: translateY(0); }
-        40% { opacity: 1; transform: translateY(-4px); }
-    }
-    /* layout: จอกว้าง → แชท 2 ส่วน + sidebar 1 ส่วน */
-    @media (min-width: 1024px) {
-        .tp-pg .tp-pg-chatcol { grid-column: span 2 !important; }
-        .tp-pg .tp-pg-sidecol { grid-column: span 1 !important; }
-    }
-</style>
 <script>
 function fortunePlayground() {
     const providers = @json($availableProviders);
@@ -708,4 +451,3 @@ function fortunePlayground() {
 }
 </script>
 @endpush
-@endsection

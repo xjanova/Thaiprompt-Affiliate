@@ -1,0 +1,99 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\KycVerification;
+use App\Models\PaymentMethod;
+use App\Models\PaymentTransaction;
+use App\Models\Ticket;
+use App\Models\User;
+use App\Models\WithdrawalRequest;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Cache;
+
+/**
+ * คิวงานที่รอแอดมิน (ถอนเงิน / สลิปเติมเงิน / บัญชีรับเงิน / KYC / Ticket)
+ *
+ * แหล่งเดียวของเงื่อนไข "งานค้าง" — ใช้ทั้งหน้าแดชบอร์ดและตัวเลขใน sidebar
+ * เงื่อนไขต้องตรงกับหน้าคิวจริงของแต่ละเรื่อง ไม่งั้นตัวเลขกับรายการจะไม่เท่ากัน
+ */
+class AdminWorkQueueService
+{
+    /** คิวที่หน้าจริงบังคับสิทธิ์ approve_withdrawals — คนไม่มีสิทธิ์เห็นแค่จำนวน */
+    public const RESTRICTED = ['topup_slips', 'payout_accounts'];
+
+    /**
+     * query ของแต่ละคิว (ยังไม่ดึงข้อมูล)
+     *
+     * @return array<string, Builder>
+     */
+    public function queries(): array
+    {
+        return [
+            'withdrawals' => WithdrawalRequest::pending(),
+            'topup_slips' => PaymentTransaction::where('type', 'wallet_topup')
+                ->where('payment_method', PaymentGatewayService::BANK_SLIP_METHOD)
+                ->whereIn('status', ['pending', 'processing']),
+            'payout_accounts' => PaymentMethod::pendingVerification(),
+            'kyc' => KycVerification::pending(),
+            'tickets' => Ticket::open(),
+        ];
+    }
+
+    /**
+     * จำนวนงานค้างแบบสด (หน้าแดชบอร์ด)
+     *
+     * @return array<string, int>
+     */
+    public function counts(): array
+    {
+        return array_map(fn (Builder $q) => $q->count(), $this->queries());
+    }
+
+    /**
+     * จำนวนงานค้างสำหรับป้ายใน sidebar — แคช 60 วินาที เพราะถูกเรียกทุกหน้า
+     *
+     * แคชหรือฐานข้อมูลมีปัญหา = ไม่โชว์ป้าย (เมนูต้องไม่ทำให้ทั้งหน้า 500)
+     *
+     * @return array<string, int>
+     */
+    public function badgeCounts(): array
+    {
+        try {
+            return Cache::remember('admin:work-queue:badges', 60, fn () => $this->counts());
+        } catch (\Throwable $e) {
+            report($e);
+
+            return [];
+        }
+    }
+
+    /**
+     * รายการตัวอย่างต้นคิว (เก่าสุดก่อน = มาก่อนได้ตรวจก่อน เรียงเหมือนหน้าคิวจริง)
+     *
+     * คิวที่ต้องมีสิทธิ์ approve_withdrawals จะไม่ถูกดึงให้คนที่ไม่มีสิทธิ์ (null = ไม่มีสิทธิ์ดู)
+     *
+     * @return array<string, \Illuminate\Support\Collection|null>
+     */
+    public function previews(User $viewer, int $limit = 8): array
+    {
+        $allowed = $viewer->hasPermission('approve_withdrawals');
+        $with = [
+            'withdrawals' => ['user:id,name,email', 'paymentMethod'],
+            'topup_slips' => ['user:id,name,email'],
+            'payout_accounts' => ['user:id,name,email'],
+            'kyc' => ['user:id,name,email'],
+            'tickets' => ['user:id,name,email', 'category'],
+        ];
+        $orderBy = ['payout_accounts' => 'verification_submitted_at'];
+
+        $rows = [];
+        foreach ($this->queries() as $key => $query) {
+            $rows[$key] = in_array($key, self::RESTRICTED, true) && ! $allowed
+                ? null
+                : $query->with($with[$key])->orderBy($orderBy[$key] ?? 'created_at')->limit($limit)->get();
+        }
+
+        return $rows;
+    }
+}

@@ -227,7 +227,7 @@ class DeveloperRegistrationController extends Controller
             'total_products' => $developerProfile->total_products,
             'total_sales' => $developerProfile->total_sales,
             'total_earnings' => $developerProfile->total_earnings,
-            'pending_products' => $developerProfile->products()->where('status', 'pending')->count(),
+            'pending_products' => $developerProfile->products()->where('is_active', false)->count(),
         ];
 
         // ดึงสินค้าล่าสุด

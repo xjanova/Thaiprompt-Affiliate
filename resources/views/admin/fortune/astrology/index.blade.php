@@ -1,352 +1,210 @@
-@extends('layouts.admin-v4')
+{{-- โหราศาสตร์ไทย (เจ้าชนะ) — ตารางอ้างอิง + ทดสอบคำนวณ / พรีวิว Birth Chart --}}
+@extends('layouts.admin-royal')
 
-@section('title', 'ตั้งค่าโหราศาสตร์ไทย')
+@section('title', 'โหราศาสตร์')
 
 @section('content')
-{{-- หน้าตั้งค่าโหราศาสตร์ไทย (เจ้าชนะ) — ธีม V4 นวลทองคำ --}}
-<div x-data="astrologySettings()" style="display:flex;flex-direction:column;gap:18px;">
+<x-royal.page-header title="โหราศาสตร์" icon="fa-star-and-crescent" sub="ตารางเจ้าชนะ ดาวเคราะห์ ภพ และทดสอบ Birth Chart">
+    @if(Route::has('admin.fortune.dashboard'))
+        <a href="{{ route('admin.fortune.dashboard') }}" class="tr-btn"><i class="fas fa-gauge-high" aria-hidden="true"></i> แดชบอร์ด</a>
+    @endif
+</x-royal.page-header>
 
-    {{-- ส่วนหัวของหน้า --}}
-    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;">
-        <div>
-            <div class="tp-muted" style="font-size:12px;letter-spacing:.04em;margin-bottom:4px;">
-                หลังบ้าน · ระบบดูดวง · โหราศาสตร์ไทย
+<div class="space-y-4 md:space-y-5" x-data="astrologySettings()">
+    <x-royal.stats :items="[
+        ['label' => 'ดาวเคราะห์', 'value' => count($planets), 'icon' => 'fa-circle-nodes'],
+        ['label' => 'ภพ (เรือนชะตา)', 'value' => count($houses), 'icon' => 'fa-house-chimney-window'],
+        ['label' => 'วันเจ้าชนะ', 'value' => count($chaochana), 'icon' => 'fa-shield-halved'],
+    ]" />
+
+    {{-- ส่วนทดสอบ + พรีวิว --}}
+    <div class="grid lg:grid-cols-2 gap-4 md:gap-5 items-start">
+        <x-royal.card title="ทดสอบคำนวณดาว" icon="fa-calculator" class="min-w-0">
+            <div class="space-y-3">
+                <div>
+                    <label class="tr-label" for="as-test-date">วันเกิด</label>
+                    <input id="as-test-date" type="date" x-model="testDate" class="tr-input">
+                </div>
+                <button type="button" @click="testCalc()" :disabled="!testDate || testLoading" class="tr-btn tr-btn-primary tr-btn-block">
+                    <span x-show="!testLoading"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> คำนวณ</span>
+                    <span x-show="testLoading" x-cloak><i class="fas fa-spinner fa-spin" aria-hidden="true"></i> กำลังคำนวณ...</span>
+                </button>
+
+                {{-- ผลลัพธ์การคำนวณ --}}
+                <div x-show="testResult" x-cloak x-transition class="space-y-2 pt-3 border-t border-t-tr-line">
+                    <p><i class="fas fa-calendar-day" aria-hidden="true"></i> <span x-text="testResult?.birth_date"></span> — วัน<span x-text="testResult?.day_of_week"></span></p>
+                    <p>
+                        <i class="fas fa-star" aria-hidden="true"></i> ดาวเจ้าชนะ:
+                        <span x-text="testResult?.ruling_planet?.symbol"></span>
+                        <b x-text="testResult?.ruling_planet?.name"></b>
+                        (<span x-text="testResult?.ruling_planet?.element"></span>)
+                    </p>
+                    <p><i class="fas fa-palette" aria-hidden="true"></i> สีมงคล: <span x-text="testResult?.lucky_color"></span></p>
+                    <div class="flex flex-wrap items-center gap-1">
+                        <span><i class="fas fa-circle-check text-tr-success" aria-hidden="true"></i> ดาวมิตร:</span>
+                        <template x-for="f in (testResult?.friends || [])" :key="f"><span class="tr-pill is-success" x-text="f"></span></template>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1">
+                        <span><i class="fas fa-circle-xmark text-tr-danger" aria-hidden="true"></i> ดาวศัตรู:</span>
+                        <template x-for="e in (testResult?.enemies || [])" :key="e"><span class="tr-pill is-danger" x-text="e"></span></template>
+                    </div>
+
+                    {{-- ตำแหน่งดาวในภพ --}}
+                    <template x-if="testResult?.planet_positions?.length > 0">
+                        <div>
+                            <p class="font-semibold mb-2"><i class="fas fa-landmark-dome" aria-hidden="true"></i> ตำแหน่งดาวในภพ:</p>
+                            <div class="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                                <template x-for="pos in testResult.planet_positions" :key="pos.house_number">
+                                    <div class="rounded-lg p-2 text-center border border-tr-line">
+                                        <div class="tr-hint" x-text="pos.house_name"></div>
+                                        <template x-if="pos.planets.length > 0">
+                                            <div>
+                                                <template x-for="pl in pos.planets" :key="pl.key">
+                                                    {{-- สีประจำดาว (ข้อมูลโหราศาสตร์จริง) --}}
+                                                    <span :style="'color:' + pl.color" x-text="pl.symbol" :title="pl.name"></span>
+                                                </template>
+                                                <div class="tr-hint">
+                                                    <template x-for="pl in pos.planets" :key="pl.key + '_name'">
+                                                        <span class="inline-block mr-1" x-text="pl.name"></span>
+                                                    </template>
+                                                </div>
+                                            </div>
+                                        </template>
+                                        <template x-if="pos.planets.length === 0"><div class="tr-hint">—</div></template>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+                </div>
             </div>
-            <h1 class="tp-num" style="font-size:26px;font-weight:800;margin:0;display:flex;align-items:center;gap:10px;">
-                <i class="fas fa-star-and-crescent" style="color:var(--accent2);"></i>
-                ตั้งค่าโหราศาสตร์ไทย (เจ้าชนะ)
-            </h1>
-            <p class="tp-muted" style="margin:6px 0 0;font-size:14px;">
-                ตารางเจ้าชนะ ดาวเคราะห์ ภพ และทดสอบ Birth Chart
-            </p>
-        </div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;">
-            @if(Route::has('admin.fortune.dashboard'))
-                <a href="{{ route('admin.fortune.dashboard') }}" class="tp-btn">
-                    <i class="fas fa-gauge-high"></i> แดชบอร์ด
-                </a>
-            @endif
-        </div>
+        </x-royal.card>
+
+        <x-royal.card title="พรีวิว Birth Chart" icon="fa-image" class="min-w-0">
+            <div class="space-y-3">
+                <div>
+                    <label class="tr-label" for="as-chart-name">ชื่อ</label>
+                    <input id="as-chart-name" type="text" x-model="chartName" placeholder="ชื่อตัวอย่าง" class="tr-input">
+                </div>
+                <div>
+                    <label class="tr-label" for="as-chart-date">วันเกิด</label>
+                    <input id="as-chart-date" type="date" x-model="chartDate" class="tr-input">
+                </div>
+                <div>
+                    <label class="tr-label" for="as-chart-gender">เพศ</label>
+                    <select id="as-chart-gender" x-model="chartGender" class="tr-select">
+                        <option value="">ไม่ระบุ</option>
+                        <option value="male">ชาย</option>
+                        <option value="female">หญิง</option>
+                    </select>
+                </div>
+                <button type="button" @click="previewChart()" :disabled="!chartName || !chartDate || chartLoading" class="tr-btn tr-btn-primary tr-btn-block">
+                    <span x-show="!chartLoading"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> สร้าง Birth Chart</span>
+                    <span x-show="chartLoading" x-cloak><i class="fas fa-spinner fa-spin" aria-hidden="true"></i> กำลังสร้าง...</span>
+                </button>
+
+                {{-- พรีวิวภาพ Chart --}}
+                <div x-show="chartUrl" x-cloak x-transition>
+                    <img :src="chartUrl" alt="Birth Chart Preview" class="max-w-full mx-auto rounded-lg">
+                    <p class="tr-help text-center">ภาพ Birth Chart ที่จะส่งให้ผู้ใช้ก่อนคำทำนาย</p>
+                </div>
+                {{-- ข้อความข้อผิดพลาด --}}
+                <div x-show="chartError" x-cloak x-transition class="tr-alert is-danger">
+                    <i class="fas fa-triangle-exclamation" aria-hidden="true"></i> <span x-text="chartError"></span>
+                </div>
+            </div>
+        </x-royal.card>
     </div>
 
-    {{-- KPI สรุปข้อมูลโหราศาสตร์ --}}
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;">
-        <div class="tp-card tp-raise" style="padding:18px;">
-            <div style="display:flex;align-items:center;gap:12px;">
-                <div class="tp-tile" style="color:var(--accent2);"><i class="fas fa-circle-nodes"></i></div>
-                <div>
-                    <div class="tp-num" style="font-size:24px;font-weight:800;">{{ count($planets) }}</div>
-                    <div class="tp-muted" style="font-size:12px;">ดาวเคราะห์</div>
-                </div>
-            </div>
+    {{-- ตารางอ้างอิง แบ่งแท็บ --}}
+    <section class="tr-card" x-data="{ tab: 'chaochana' }">
+        <div class="tr-tabs" role="tablist" aria-label="ตารางอ้างอิงโหราศาสตร์">
+            @foreach(['chaochana' => ['fa-shield-halved', 'ตารางเจ้าชนะ'], 'planets' => ['fa-circle-nodes', 'ดาวเคราะห์ 9 ดวง'], 'houses' => ['fa-house-chimney-window', 'ภพ 12 ภพ']] as $key => [$icon, $label])
+                <button type="button" role="tab" class="tr-tab" :aria-selected="tab === '{{ $key }}' ? 'true' : 'false'" @click="tab = '{{ $key }}'"><i class="fas {{ $icon }}" aria-hidden="true"></i> {{ $label }}</button>
+            @endforeach
         </div>
-        <div class="tp-card tp-raise" style="padding:18px;">
-            <div style="display:flex;align-items:center;gap:12px;">
-                <div class="tp-tile" style="color:#5689b8;"><i class="fas fa-house-chimney-window"></i></div>
-                <div>
-                    <div class="tp-num" style="font-size:24px;font-weight:800;">{{ count($houses) }}</div>
-                    <div class="tp-muted" style="font-size:12px;">ภพ (เรือนชะตา)</div>
-                </div>
-            </div>
-        </div>
-        <div class="tp-card tp-raise" style="padding:18px;">
-            <div style="display:flex;align-items:center;gap:12px;">
-                <div class="tp-tile" style="color:#d6824a;"><i class="fas fa-shield-halved"></i></div>
-                <div>
-                    <div class="tp-num" style="font-size:24px;font-weight:800;">{{ count($chaochana) }}</div>
-                    <div class="tp-muted" style="font-size:12px;">วันเจ้าชนะ</div>
-                </div>
-            </div>
-        </div>
-    </div>
 
-    {{-- ตารางดาวเคราะห์ 9 ดวง --}}
-    <div class="tp-card" style="padding:22px;">
-        <div class="tp-section-h" style="display:flex;align-items:center;gap:8px;margin-bottom:16px;">
-            <i class="fas fa-circle-nodes" style="color:var(--accent2);"></i>
-            <span>ดาวเคราะห์ 9 ดวง</span>
+        {{-- ตารางเจ้าชนะ (ดาวมิตร / ดาวศัตรู) --}}
+        <div x-show="tab === 'chaochana'" class="tr-table-wrap">
+            <table class="tr-table">
+                <thead><tr><th>วัน</th><th>ดาวเจ้าชนะ</th><th>ธาตุ</th><th>สีมงคล</th><th>ดาวมิตร</th><th>ดาวศัตรู</th></tr></thead>
+                <tbody>
+                    @foreach($chaochana as $dayNum => $data)
+                        @php
+                            $rulingPlanet = $planets[$data['planet']] ?? null;
+                        @endphp
+                        <tr>
+                            <td data-label="วัน"><b>วัน{{ $dayNames[$dayNum] ?? '?' }}</b></td>
+                            <td data-label="ดาวเจ้าชนะ">
+                                @if($rulingPlanet)
+                                    <span aria-hidden="true">{{ $rulingPlanet['symbol'] }}</span> {{ $rulingPlanet['name'] }}
+                                @endif
+                            </td>
+                            <td data-label="ธาตุ">{{ $data['element'] ?? '-' }}</td>
+                            <td data-label="สีมงคล">{{ $data['lucky_color'] ?? '-' }}</td>
+                            <td data-label="ดาวมิตร">
+                                <span class="inline-flex flex-wrap gap-1">
+                                    @foreach(($data['friends'] ?? []) as $friend)
+                                        @php $fp = $planets[$friend] ?? null; @endphp
+                                        @if($fp)<span class="tr-pill is-success"><span aria-hidden="true">{{ $fp['symbol'] }}</span> {{ $fp['name'] }}</span>@endif
+                                    @endforeach
+                                </span>
+                            </td>
+                            <td data-label="ดาวศัตรู">
+                                <span class="inline-flex flex-wrap gap-1">
+                                    @foreach(($data['enemies'] ?? []) as $enemy)
+                                        @php $ep = $planets[$enemy] ?? null; @endphp
+                                        @if($ep)<span class="tr-pill is-danger"><span aria-hidden="true">{{ $ep['symbol'] }}</span> {{ $ep['name'] }}</span>@endif
+                                    @endforeach
+                                </span>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
         </div>
-        <div style="overflow-x:auto;">
-            <table style="width:100%;border-collapse:collapse;min-width:560px;">
-                <thead>
-                    <tr style="text-align:left;">
-                        <th class="tp-muted" style="padding:10px 12px;font-size:12px;font-weight:600;">สัญลักษณ์</th>
-                        <th class="tp-muted" style="padding:10px 12px;font-size:12px;font-weight:600;">ชื่อ</th>
-                        <th class="tp-muted" style="padding:10px 12px;font-size:12px;font-weight:600;">วัน</th>
-                        <th class="tp-muted" style="padding:10px 12px;font-size:12px;font-weight:600;text-align:center;">สี</th>
-                        <th class="tp-muted" style="padding:10px 12px;font-size:12px;font-weight:600;">รหัส</th>
-                    </tr>
-                </thead>
+
+        {{-- ดาวเคราะห์ 9 ดวง --}}
+        <div x-show="tab === 'planets'" x-cloak class="tr-table-wrap">
+            <table class="tr-table">
+                <thead><tr><th>สัญลักษณ์</th><th>ชื่อ</th><th>วัน</th><th>สี</th><th>รหัส</th></tr></thead>
                 <tbody>
                     @foreach($planets as $key => $planet)
-                        <tr style="border-top:1px solid var(--sd);">
-                            <td style="padding:12px;">
-                                <span style="font-size:24px;color: {{ $planet['color'] }};">{{ $planet['symbol'] }}</span>
-                            </td>
-                            <td style="padding:12px;font-weight:600;color:var(--ink);">{{ $planet['name'] }}</td>
-                            <td style="padding:12px;font-size:14px;color:var(--ink2);">
+                        <tr>
+                            <td data-label="สัญลักษณ์"><span class="text-xl">{{ $planet['symbol'] }}</span></td>
+                            <td data-label="ชื่อ"><b>{{ $planet['name'] }}</b></td>
+                            <td data-label="วัน">
                                 @if(isset($planet['day']))
                                     {{ $dayNames[$planet['day']] ?? '-' }}
                                 @else
                                     -
                                 @endif
                             </td>
-                            <td style="padding:12px;text-align:center;">
-                                <span style="display:inline-block;width:22px;height:22px;border-radius:50%;box-shadow:var(--inset-sm);background-color: {{ $planet['color'] }};"></span>
-                            </td>
-                            <td style="padding:12px;font-size:13px;color:var(--ink2);font-family:ui-monospace,monospace;">{{ $key }}</td>
+                            {{-- สีประจำดาว (ข้อมูลโหราศาสตร์จริง) --}}
+                            <td data-label="สี"><span class="inline-block w-5 h-5 rounded-full align-middle border border-tr-border" style="background:{{ $planet['color'] }}" title="{{ $planet['color'] }}"></span></td>
+                            <td data-label="รหัส"><span class="tr-code">{{ $key }}</span></td>
                         </tr>
                     @endforeach
                 </tbody>
             </table>
         </div>
-    </div>
 
-    {{-- ภพ 12 ภพ (เรือนชะตา) --}}
-    <div class="tp-card" style="padding:22px;">
-        <div class="tp-section-h" style="display:flex;align-items:center;gap:8px;margin-bottom:16px;">
-            <i class="fas fa-house-chimney-window" style="color:#5689b8;"></i>
-            <span>ภพ 12 ภพ (เรือนชะตา)</span>
-        </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;">
-            @foreach($houses as $key => $house)
-                <div class="tp-inset" style="padding:14px;border-left:3px solid {{ $house['color'] }};">
-                    <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
-                        <span style="width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:700;box-shadow:var(--inset-sm);background-color: {{ $house['color'] }};">
-                            {{ $key }}
-                        </span>
-                        <span style="font-weight:700;color:var(--ink);">{{ $house['name'] }}</span>
-                    </div>
-                    <p class="tp-muted" style="margin:0;font-size:13px;">{{ $house['meaning'] }}</p>
-                </div>
-            @endforeach
-        </div>
-    </div>
-
-    {{-- ตารางเจ้าชนะ (ดาวมิตร / ดาวศัตรู) --}}
-    <div class="tp-card" style="padding:22px;">
-        <div class="tp-section-h" style="display:flex;align-items:center;gap:8px;margin-bottom:16px;">
-            <i class="fas fa-shield-halved" style="color:#d6824a;"></i>
-            <span>ตารางเจ้าชนะ (ดาวมิตร / ดาวศัตรู)</span>
-        </div>
-        <div style="overflow-x:auto;">
-            <table style="width:100%;border-collapse:collapse;min-width:720px;">
-                <thead>
-                    <tr style="text-align:left;">
-                        <th class="tp-muted" style="padding:10px 12px;font-size:12px;font-weight:600;">วัน</th>
-                        <th class="tp-muted" style="padding:10px 12px;font-size:12px;font-weight:600;">ดาวเจ้าชนะ</th>
-                        <th class="tp-muted" style="padding:10px 12px;font-size:12px;font-weight:600;">ธาตุ</th>
-                        <th class="tp-muted" style="padding:10px 12px;font-size:12px;font-weight:600;">สีมงคล</th>
-                        <th class="tp-muted" style="padding:10px 12px;font-size:12px;font-weight:600;">ดาวมิตร</th>
-                        <th class="tp-muted" style="padding:10px 12px;font-size:12px;font-weight:600;">ดาวศัตรู</th>
-                    </tr>
-                </thead>
+        {{-- ภพ 12 ภพ (เรือนชะตา) --}}
+        <div x-show="tab === 'houses'" x-cloak class="tr-table-wrap">
+            <table class="tr-table">
+                <thead><tr><th class="num">ภพที่</th><th>ชื่อภพ</th><th>ความหมาย</th></tr></thead>
                 <tbody>
-                    @foreach($chaochana as $dayNum => $data)
-                        @php
-                            $rulingPlanet = $planets[$data['planet']] ?? null;
-                        @endphp
-                        <tr style="border-top:1px solid var(--sd);">
-                            <td style="padding:12px;font-weight:600;color:var(--ink);">
-                                วัน{{ $dayNames[$dayNum] ?? '?' }}
-                            </td>
-                            <td style="padding:12px;">
-                                @if($rulingPlanet)
-                                    <span style="display:inline-flex;align-items:center;gap:6px;">
-                                        <span style="color: {{ $rulingPlanet['color'] }};font-size:18px;">{{ $rulingPlanet['symbol'] }}</span>
-                                        <span style="font-size:14px;color:var(--ink);">{{ $rulingPlanet['name'] }}</span>
-                                    </span>
-                                @endif
-                            </td>
-                            <td style="padding:12px;font-size:14px;color:var(--ink2);">
-                                {{ $data['element'] ?? '-' }}
-                            </td>
-                            <td style="padding:12px;">
-                                <span class="tp-pill" style="background: {{ ($rulingPlanet['color'] ?? '#9a8f7c') }}22; color: {{ $rulingPlanet['color'] ?? '#9a8f7c' }};border:0;">
-                                    {{ $data['lucky_color'] ?? '-' }}
-                                </span>
-                            </td>
-                            <td style="padding:12px;">
-                                <div style="display:flex;flex-wrap:wrap;gap:6px;">
-                                    @foreach(($data['friends'] ?? []) as $friend)
-                                        @php $fp = $planets[$friend] ?? null; @endphp
-                                        @if($fp)
-                                            <span class="tp-pill" style="background:rgba(90,160,126,.14);color:#5aa07e;border:0;display:inline-flex;align-items:center;gap:4px;">
-                                                <span style="color: {{ $fp['color'] }};">{{ $fp['symbol'] }}</span>
-                                                {{ $fp['name'] }}
-                                            </span>
-                                        @endif
-                                    @endforeach
-                                </div>
-                            </td>
-                            <td style="padding:12px;">
-                                <div style="display:flex;flex-wrap:wrap;gap:6px;">
-                                    @foreach(($data['enemies'] ?? []) as $enemy)
-                                        @php $ep = $planets[$enemy] ?? null; @endphp
-                                        @if($ep)
-                                            <span class="tp-pill" style="background:rgba(217,83,79,.14);color:#d9534f;border:0;display:inline-flex;align-items:center;gap:4px;">
-                                                <span style="color: {{ $ep['color'] }};">{{ $ep['symbol'] }}</span>
-                                                {{ $ep['name'] }}
-                                            </span>
-                                        @endif
-                                    @endforeach
-                                </div>
-                            </td>
+                    @foreach($houses as $key => $house)
+                        <tr>
+                            <td class="num" data-label="ภพที่">{{ $key }}</td>
+                            <td data-label="ชื่อภพ"><b>{{ $house['name'] }}</b></td>
+                            <td data-label="ความหมาย">{{ $house['meaning'] }}</td>
                         </tr>
                     @endforeach
                 </tbody>
             </table>
         </div>
-    </div>
-
-    {{-- ส่วนทดสอบ + พรีวิว --}}
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;">
-
-        {{-- ทดสอบคำนวณดาว --}}
-        <div class="tp-card" style="padding:22px;">
-            <div class="tp-section-h" style="display:flex;align-items:center;gap:8px;margin-bottom:16px;">
-                <i class="fas fa-calculator" style="color:var(--accent2);"></i>
-                <span>ทดสอบคำนวณดาว</span>
-            </div>
-            <div style="display:flex;flex-direction:column;gap:14px;">
-                <div>
-                    <label class="tp-muted" style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">วันเกิด</label>
-                    <div class="tp-well tp-input" style="padding:0;">
-                        <input type="date" x-model="testDate"
-                               style="width:100%;background:transparent;border:0;outline:0;padding:11px 14px;color:var(--ink);font-size:14px;">
-                    </div>
-                </div>
-                <button @click="testCalc()"
-                        :disabled="!testDate || testLoading"
-                        class="tp-btn tp-btn-primary"
-                        :style="(!testDate || testLoading) ? 'opacity:.5;cursor:not-allowed;' : ''"
-                        style="justify-content:center;">
-                    <span x-show="!testLoading"><i class="fas fa-magnifying-glass"></i> คำนวณ</span>
-                    <span x-show="testLoading" style="display:none;"><i class="fas fa-spinner fa-spin"></i> กำลังคำนวณ...</span>
-                </button>
-
-                {{-- ผลลัพธ์การคำนวณ --}}
-                <div x-show="testResult" x-transition class="tp-inset" style="padding:16px;display:none;">
-                    <div style="display:flex;flex-direction:column;gap:8px;">
-                        <p style="margin:0;font-weight:700;color:var(--ink);">
-                            <i class="fas fa-calendar-day" style="color:var(--accent2);"></i>
-                            <span x-text="testResult?.birth_date"></span> — วัน<span x-text="testResult?.day_of_week"></span>
-                        </p>
-                        <p style="margin:0;font-size:14px;color:var(--ink2);">
-                            <i class="fas fa-star" style="color:var(--accent2);"></i>
-                            ดาวเจ้าชนะ:
-                            <span x-text="testResult?.ruling_planet?.symbol"></span>
-                            <span x-text="testResult?.ruling_planet?.name" style="font-weight:600;color:var(--ink);"></span>
-                            (<span x-text="testResult?.ruling_planet?.element"></span>)
-                        </p>
-                        <p style="margin:0;font-size:14px;color:var(--ink2);">
-                            <i class="fas fa-palette" style="color:var(--accent2);"></i>
-                            สีมงคล: <span x-text="testResult?.lucky_color" style="font-weight:600;color:var(--ink);"></span>
-                        </p>
-                        <div style="font-size:14px;color:var(--ink2);">
-                            <i class="fas fa-circle-check" style="color:#5aa07e;"></i> ดาวมิตร:
-                            <template x-for="f in (testResult?.friends || [])" :key="f">
-                                <span class="tp-pill" style="background:rgba(90,160,126,.14);color:#5aa07e;border:0;margin:2px 2px 0 0;" x-text="f"></span>
-                            </template>
-                        </div>
-                        <div style="font-size:14px;color:var(--ink2);">
-                            <i class="fas fa-circle-xmark" style="color:#d9534f;"></i> ดาวศัตรู:
-                            <template x-for="e in (testResult?.enemies || [])" :key="e">
-                                <span class="tp-pill" style="background:rgba(217,83,79,.14);color:#d9534f;border:0;margin:2px 2px 0 0;" x-text="e"></span>
-                            </template>
-                        </div>
-
-                        {{-- ตำแหน่งดาวในภพ --}}
-                        <template x-if="testResult?.planet_positions?.length > 0">
-                            <div style="margin-top:8px;padding-top:12px;border-top:1px solid var(--sd);">
-                                <p style="margin:0 0 8px;font-weight:600;color:var(--ink);">
-                                    <i class="fas fa-landmark-dome" style="color:var(--accent2);"></i> ตำแหน่งดาวในภพ:
-                                </p>
-                                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:6px;">
-                                    <template x-for="pos in testResult.planet_positions" :key="pos.house_number">
-                                        <div class="tp-well" style="padding:8px;text-align:center;">
-                                            <div class="tp-muted" style="font-size:10px;" x-text="pos.house_name"></div>
-                                            <template x-if="pos.planets.length > 0">
-                                                <div>
-                                                    <template x-for="pl in pos.planets" :key="pl.key">
-                                                        <span style="font-size:18px;margin:0 2px;" :style="'color:' + pl.color" x-text="pl.symbol" :title="pl.name"></span>
-                                                    </template>
-                                                    <div style="font-size:10px;font-weight:600;color:var(--ink2);">
-                                                        <template x-for="pl in pos.planets" :key="pl.key + '_name'">
-                                                            <span style="margin-right:2px;" x-text="pl.name"></span>
-                                                        </template>
-                                                    </div>
-                                                </div>
-                                            </template>
-                                            <template x-if="pos.planets.length === 0">
-                                                <div class="tp-muted" style="font-size:18px;">—</div>
-                                            </template>
-                                        </div>
-                                    </template>
-                                </div>
-                            </div>
-                        </template>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        {{-- พรีวิว Birth Chart --}}
-        <div class="tp-card" style="padding:22px;">
-            <div class="tp-section-h" style="display:flex;align-items:center;gap:8px;margin-bottom:16px;">
-                <i class="fas fa-image" style="color:#5689b8;"></i>
-                <span>พรีวิว Birth Chart</span>
-            </div>
-            <div style="display:flex;flex-direction:column;gap:14px;">
-                <div>
-                    <label class="tp-muted" style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">ชื่อ</label>
-                    <div class="tp-well tp-input" style="padding:0;">
-                        <input type="text" x-model="chartName" placeholder="ชื่อตัวอย่าง"
-                               style="width:100%;background:transparent;border:0;outline:0;padding:11px 14px;color:var(--ink);font-size:14px;">
-                    </div>
-                </div>
-                <div>
-                    <label class="tp-muted" style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">วันเกิด</label>
-                    <div class="tp-well tp-input" style="padding:0;">
-                        <input type="date" x-model="chartDate"
-                               style="width:100%;background:transparent;border:0;outline:0;padding:11px 14px;color:var(--ink);font-size:14px;">
-                    </div>
-                </div>
-                <div>
-                    <label class="tp-muted" style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">เพศ</label>
-                    <div class="tp-well tp-input" style="padding:0;">
-                        <select x-model="chartGender"
-                                style="width:100%;background:transparent;border:0;outline:0;padding:11px 14px;color:var(--ink);font-size:14px;cursor:pointer;">
-                            <option value="">ไม่ระบุ</option>
-                            <option value="male">ชาย</option>
-                            <option value="female">หญิง</option>
-                        </select>
-                    </div>
-                </div>
-                <button @click="previewChart()"
-                        :disabled="!chartName || !chartDate || chartLoading"
-                        class="tp-btn tp-btn-primary"
-                        :style="(!chartName || !chartDate || chartLoading) ? 'opacity:.5;cursor:not-allowed;' : ''"
-                        style="justify-content:center;">
-                    <span x-show="!chartLoading"><i class="fas fa-wand-magic-sparkles"></i> สร้าง Birth Chart</span>
-                    <span x-show="chartLoading" style="display:none;"><i class="fas fa-spinner fa-spin"></i> กำลังสร้าง...</span>
-                </button>
-
-                {{-- พรีวิวภาพ Chart --}}
-                <div x-show="chartUrl" x-transition style="text-align:center;display:none;">
-                    <img :src="chartUrl" alt="Birth Chart Preview"
-                         class="tp-raise"
-                         style="max-width:100%;margin:0 auto;border-radius:14px;">
-                    <p class="tp-muted" style="font-size:12px;margin-top:8px;">ภาพ Birth Chart ที่จะส่งให้ผู้ใช้ก่อนคำทำนาย</p>
-                </div>
-
-                {{-- ข้อความข้อผิดพลาด --}}
-                <div x-show="chartError" x-transition class="tp-inset" style="padding:14px;color:#d9534f;font-size:14px;display:none;">
-                    <i class="fas fa-triangle-exclamation"></i> <span x-text="chartError"></span>
-                </div>
-            </div>
-        </div>
-    </div>
+    </section>
 </div>
 @endsection
 

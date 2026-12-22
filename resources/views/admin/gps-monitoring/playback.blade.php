@@ -2,274 +2,129 @@
     GPS Playback View
     แสดงการเล่นย้อนหลังประวัติ GPS ของ booking
 --}}
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
-@section('title', 'GPS Playback - #' . $booking->booking_number)
+@section('title', 'เล่นย้อนเส้นทาง #'.$booking->booking_number)
 
 @push('styles')
 <style>
-    #playback-map {
-        height: calc(100vh - 280px);
-        min-height: 500px;
-    }
-
-    /* Timeline slider */
-    .timeline-slider {
-        -webkit-appearance: none;
-        height: 8px;
-        border-radius: 4px;
-        background: linear-gradient(to right, #10b981 0%, #3b82f6 50%, #8b5cf6 100%);
-    }
-    .timeline-slider::-webkit-slider-thumb {
-        -webkit-appearance: none;
-        width: 20px;
-        height: 20px;
-        border-radius: 50%;
-        background: white;
-        box-shadow: 0 0 10px rgba(139, 92, 246, 0.5);
-        cursor: pointer;
-    }
-
-    /* Playback controls */
-    .control-btn {
-        transition: all 0.2s;
-    }
-    .control-btn:hover {
-        transform: scale(1.1);
-    }
+    #playback-map { height: calc(100vh - 360px); min-height: 420px; }
 </style>
 @endpush
 
 @section('content')
-<div class="min-h-screen bg-gradient-to-br from-gray-900 via-purple-900 to-gray-900 p-6" x-data="gpsPlayback()">
-    {{-- Header --}}
-    <div class="mb-6 flex items-center justify-between">
-        <div class="flex items-center gap-4">
-            <a href="{{ route('admin.gps-monitoring.index') }}"
-               class="p-3 bg-white/10 hover:bg-white/20 rounded-xl transition">
-                <i class="fas fa-arrow-left text-white"></i>
-            </a>
-            <div>
-                <h1 class="text-2xl font-bold text-white flex items-center gap-2">
-                    <i class="fas fa-history text-purple-400"></i>
-                    GPS Playback
-                </h1>
-                <p class="text-gray-400 text-sm">
-                    การจอง #{{ $booking->booking_number }} | {{ $booking->service->name ?? 'ไม่ระบุบริการ' }}
-                </p>
+<div x-data="gpsPlayback()">
+    <x-royal.page-header :title="'เล่นย้อนเส้นทาง #'.$booking->booking_number" icon="fa-clock-rotate-left" :sub="$booking->service->name ?? 'ไม่ระบุบริการ'" :back="route('admin.gps-monitoring.index')">
+        <span class="tr-pill"><i class="fas fa-location-dot" aria-hidden="true"></i>{{ number_format($logs->count()) }} จุด</span>
+        <span class="tr-pill"><i class="fas fa-clock" aria-hidden="true"></i><span x-text="formatDuration(totalDuration)">-</span></span>
+    </x-royal.page-header>
+
+    <div class="tr-card tr-stats mb-4 md:mb-5">
+            <div class="tr-stat">
+                <i class="fas fa-user" aria-hidden="true"></i>
+                <span class="tr-stat-t"><span class="tr-stat-l">ผู้ใช้บริการ</span><span class="tr-stat-v"><b>{{ $booking->user->name ?? 'ไม่ระบุ' }}</b></span></span>
             </div>
-        </div>
-        <div class="flex items-center gap-4">
-            <span class="px-4 py-2 bg-white/10 rounded-lg text-gray-300">
-                <i class="fas fa-map-marker-alt mr-2"></i>
-                <span x-text="totalPoints">{{ $logs->count() }}</span> จุด
-            </span>
-            <span class="px-4 py-2 bg-white/10 rounded-lg text-gray-300">
-                <i class="fas fa-clock mr-2"></i>
-                <span x-text="formatDuration(totalDuration)">-</span>
-            </span>
-        </div>
+            <div class="tr-stat">
+                <i class="fas fa-motorcycle" aria-hidden="true"></i>
+                <span class="tr-stat-t"><span class="tr-stat-l">ผู้ให้บริการ</span><span class="tr-stat-v"><b>{{ $booking->provider->display_name ?? 'ไม่ระบุ' }}</b></span></span>
+            </div>
+            <div class="tr-stat">
+                <i class="fas fa-circle-info" aria-hidden="true"></i>
+                <span class="tr-stat-t"><span class="tr-stat-l">สถานะ</span><span class="tr-stat-v"><b>{{ $booking->status_text ?? $booking->status }}</b></span></span>
+            </div>
+            <div class="tr-stat">
+                <i class="fas fa-route" aria-hidden="true"></i>
+                <span class="tr-stat-t"><span class="tr-stat-l">ระยะทางรวม</span><span class="tr-stat-v"><b x-text="formatDistance(totalDistance)">-</b></span></span>
+            </div>
     </div>
 
-    {{-- Booking Info Card --}}
-    <div class="mb-6 grid grid-cols-4 gap-4">
-        <div class="bg-white/10 backdrop-blur-lg rounded-xl p-4 border border-white/10">
-            <p class="text-gray-400 text-sm mb-1">ผู้ใช้บริการ</p>
-            <p class="text-white font-medium">{{ $booking->user->name ?? 'ไม่ระบุ' }}</p>
-        </div>
-        <div class="bg-white/10 backdrop-blur-lg rounded-xl p-4 border border-white/10">
-            <p class="text-gray-400 text-sm mb-1">ผู้ให้บริการ</p>
-            <p class="text-white font-medium">{{ $booking->provider->display_name ?? 'ไม่ระบุ' }}</p>
-        </div>
-        <div class="bg-white/10 backdrop-blur-lg rounded-xl p-4 border border-white/10">
-            <p class="text-gray-400 text-sm mb-1">สถานะ</p>
-            <span class="px-3 py-1 bg-{{ $booking->status === 'completed' ? 'green' : 'blue' }}-500/20 text-{{ $booking->status === 'completed' ? 'green' : 'blue' }}-400 rounded-full text-sm">
-                {{ $booking->status_text ?? $booking->status }}
-            </span>
-        </div>
-        <div class="bg-white/10 backdrop-blur-lg rounded-xl p-4 border border-white/10">
-            <p class="text-gray-400 text-sm mb-1">ระยะทางรวม</p>
-            <p class="text-white font-medium">
-                <span x-text="formatDistance(totalDistance)">คำนวณ...</span>
-            </p>
-        </div>
-    </div>
+    <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px] gap-4 md:gap-5 items-start">
+        <section class="tr-card overflow-hidden min-w-0">
+            <div id="playback-map" class="w-full"></div>
 
-    <div class="flex gap-6">
-        {{-- Map --}}
-        <div class="flex-1">
-            <div class="bg-white/10 backdrop-blur-lg rounded-2xl overflow-hidden border border-white/10">
-                <div id="playback-map" class="w-full"></div>
-
-                {{-- Playback Controls --}}
-                <div class="p-4 bg-gray-900/50 border-t border-white/10">
-                    {{-- Timeline --}}
-                    <div class="mb-4">
-                        <div class="flex items-center justify-between text-sm text-gray-400 mb-2">
-                            <span x-text="formatTime(startTime)">-</span>
-                            <span x-text="formatTime(currentTime)">-</span>
-                            <span x-text="formatTime(endTime)">-</span>
-                        </div>
-                        <input type="range"
-                               x-model="currentIndex"
-                               min="0"
-                               :max="points.length - 1"
-                               @input="seekTo($event.target.value)"
-                               class="w-full timeline-slider">
+            <div class="p-4 border-t border-tr-border">
+                @if($logs->isEmpty())
+                    <x-royal.empty icon="fa-location-dot" title="ยังไม่มีประวัติตำแหน่งของการจองนี้" />
+                @else
+                    <div class="flex items-center justify-between tr-hint mb-1">
+                        <span x-text="formatTime(startTime)">-</span>
+                        <b x-text="formatTime(currentTime)">-</b>
+                        <span x-text="formatTime(endTime)">-</span>
                     </div>
+                    <input type="range" x-model="currentIndex" min="0" :max="points.length - 1" @input="seekTo($event.target.value)" class="w-full" aria-label="เลื่อนตำแหน่งเวลา">
 
-                    {{-- Controls --}}
-                    <div class="flex items-center justify-center gap-4">
-                        <button @click="seekTo(0)"
-                                class="control-btn p-3 bg-white/10 hover:bg-white/20 rounded-xl text-white">
-                            <i class="fas fa-fast-backward"></i>
+                    <div class="flex flex-wrap items-center justify-center gap-2 mt-3">
+                        <button type="button" @click="seekTo(0)" class="tr-btn" aria-label="ไปจุดแรก" title="ไปจุดแรก"><i class="fas fa-backward-fast" aria-hidden="true"></i></button>
+                        <button type="button" @click="stepBackward()" class="tr-btn" aria-label="ถอยหนึ่งจุด" title="ถอยหนึ่งจุด"><i class="fas fa-backward-step" aria-hidden="true"></i></button>
+                        <button type="button" @click="togglePlay()" class="tr-btn tr-btn-primary">
+                            <i class="fas" :class="isPlaying ? 'fa-pause' : 'fa-play'" aria-hidden="true"></i>
+                            <span x-text="isPlaying ? 'หยุด' : 'เล่น'">เล่น</span>
                         </button>
-                        <button @click="stepBackward()"
-                                class="control-btn p-3 bg-white/10 hover:bg-white/20 rounded-xl text-white">
-                            <i class="fas fa-step-backward"></i>
-                        </button>
-                        <button @click="togglePlay()"
-                                class="control-btn p-4 bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 rounded-xl text-white">
-                            <i :class="isPlaying ? 'fas fa-pause' : 'fas fa-play'" class="text-xl"></i>
-                        </button>
-                        <button @click="stepForward()"
-                                class="control-btn p-3 bg-white/10 hover:bg-white/20 rounded-xl text-white">
-                            <i class="fas fa-step-forward"></i>
-                        </button>
-                        <button @click="seekTo(points.length - 1)"
-                                class="control-btn p-3 bg-white/10 hover:bg-white/20 rounded-xl text-white">
-                            <i class="fas fa-fast-forward"></i>
-                        </button>
-
-                        {{-- Speed Control --}}
-                        <div class="ml-4 flex items-center gap-2 bg-white/10 rounded-xl px-3 py-2">
-                            <span class="text-gray-400 text-sm">ความเร็ว:</span>
-                            <select x-model="playbackSpeed"
-                                    class="bg-transparent text-white border-none focus:ring-0 text-sm">
+                        <button type="button" @click="stepForward()" class="tr-btn" aria-label="เดินหน้าหนึ่งจุด" title="เดินหน้าหนึ่งจุด"><i class="fas fa-forward-step" aria-hidden="true"></i></button>
+                        <button type="button" @click="seekTo(points.length - 1)" class="tr-btn" aria-label="ไปจุดสุดท้าย" title="ไปจุดสุดท้าย"><i class="fas fa-forward-fast" aria-hidden="true"></i></button>
+                        <label class="flex items-center gap-2 tr-hint"><i class="fas fa-gauge" aria-hidden="true"></i> ความเร็ว
+                            <select x-model="playbackSpeed" @change="restartIfPlaying()" class="tr-select w-24">
                                 <option value="0.5">0.5x</option>
                                 <option value="1">1x</option>
                                 <option value="2">2x</option>
                                 <option value="5">5x</option>
                                 <option value="10">10x</option>
                             </select>
-                        </div>
+                        </label>
                     </div>
-                </div>
+                @endif
             </div>
-        </div>
+        </section>
 
-        {{-- Sidebar - Point Details --}}
-        <div class="w-80 flex-shrink-0">
-            <div class="bg-white/10 backdrop-blur-lg rounded-2xl p-4 border border-white/10 sticky top-6">
-                <h3 class="text-white font-semibold mb-4 flex items-center gap-2">
-                    <i class="fas fa-info-circle text-blue-400"></i>
-                    รายละเอียดจุด
-                </h3>
+        <x-royal.card title="รายละเอียดจุด" icon="fa-circle-info">
+            <template x-if="currentPoint">
+                <dl class="tr-dl">
+                    <div><dt>ประเภท</dt><dd x-text="currentPoint.actor_type === 'user' ? 'ผู้ใช้' : 'ผู้ให้บริการ'"></dd></div>
+                    <div><dt>แหล่งที่มา</dt><dd x-text="currentPoint.source || '-'"></dd></div>
+                    <div><dt>พิกัด</dt><dd class="tr-num" x-text="currentPoint.latitude.toFixed(6) + ', ' + currentPoint.longitude.toFixed(6)"></dd></div>
+                    {{-- คอลัมน์ decimal ถูกส่งมาเป็นข้อความ ต้องแปลงเป็นตัวเลขก่อน toFixed --}}
+                    <div><dt>ความแม่นยำ</dt><dd x-text="currentPoint.accuracy ? Number(currentPoint.accuracy).toFixed(0) + ' ม.' : '-'"></dd></div>
+                    <div><dt>ความเร็ว</dt><dd x-text="currentPoint.speed ? Number(currentPoint.speed).toFixed(1) + ' กม./ชม.' : '-'"></dd></div>
+                    <div><dt>เวลา</dt><dd x-text="formatDateTime(currentPoint.recorded_at)"></dd></div>
+                    <div x-show="currentPoint.battery_level !== null"><dt>แบตเตอรี่</dt><dd><span x-text="(currentPoint.battery_level || 0) + '%'"></span> <i x-show="currentPoint.is_charging" class="fas fa-bolt text-tr-gold-ink" title="กำลังชาร์จ"></i></dd></div>
+                </dl>
+            </template>
+            <template x-if="!currentPoint">
+                <p class="tr-hint text-center py-6">ไม่มีจุดให้แสดง</p>
+            </template>
 
-                <template x-if="currentPoint">
-                    <div class="space-y-4">
-                        <div class="grid grid-cols-2 gap-3">
-                            <div class="bg-white/5 rounded-lg p-3">
-                                <p class="text-gray-400 text-xs mb-1">ประเภท</p>
-                                <p class="text-white font-medium text-sm" x-text="currentPoint.actor_type === 'user' ? 'ผู้ใช้' : 'ผู้ให้บริการ'"></p>
-                            </div>
-                            <div class="bg-white/5 rounded-lg p-3">
-                                <p class="text-gray-400 text-xs mb-1">แหล่งที่มา</p>
-                                <p class="text-white font-medium text-sm" x-text="currentPoint.source || '-'"></p>
-                            </div>
-                        </div>
-
-                        <div class="bg-white/5 rounded-lg p-3">
-                            <p class="text-gray-400 text-xs mb-1">พิกัด</p>
-                            <p class="text-white font-mono text-sm">
-                                <span x-text="currentPoint.latitude.toFixed(6)"></span>,
-                                <span x-text="currentPoint.longitude.toFixed(6)"></span>
-                            </p>
-                        </div>
-
-                        <div class="grid grid-cols-2 gap-3">
-                            <div class="bg-white/5 rounded-lg p-3">
-                                <p class="text-gray-400 text-xs mb-1">ความแม่นยำ</p>
-                                <p class="text-white font-medium text-sm" x-text="currentPoint.accuracy ? currentPoint.accuracy.toFixed(0) + ' m' : '-'"></p>
-                            </div>
-                            <div class="bg-white/5 rounded-lg p-3">
-                                <p class="text-gray-400 text-xs mb-1">ความเร็ว</p>
-                                <p class="text-white font-medium text-sm" x-text="currentPoint.speed ? currentPoint.speed.toFixed(1) + ' km/h' : '-'"></p>
-                            </div>
-                        </div>
-
-                        <div class="bg-white/5 rounded-lg p-3">
-                            <p class="text-gray-400 text-xs mb-1">เวลา</p>
-                            <p class="text-white font-medium text-sm" x-text="formatDateTime(currentPoint.recorded_at)"></p>
-                        </div>
-
-                        <div x-show="currentPoint.battery_level !== null" class="bg-white/5 rounded-lg p-3">
-                            <p class="text-gray-400 text-xs mb-1">แบตเตอรี่</p>
-                            <div class="flex items-center gap-2">
-                                <div class="flex-1 h-2 bg-gray-700 rounded-full overflow-hidden">
-                                    <div class="h-full rounded-full"
-                                         :class="currentPoint.battery_level > 20 ? 'bg-green-500' : 'bg-red-500'"
-                                         :style="'width: ' + (currentPoint.battery_level || 0) + '%'"></div>
-                                </div>
-                                <span class="text-white text-sm" x-text="(currentPoint.battery_level || 0) + '%'"></span>
-                                <i x-show="currentPoint.is_charging" class="fas fa-bolt text-yellow-400"></i>
-                            </div>
-                        </div>
-                    </div>
-                </template>
-
-                <template x-if="!currentPoint">
-                    <div class="text-center text-gray-500 py-8">
-                        <i class="fas fa-map-marker-alt text-3xl mb-2"></i>
-                        <p class="text-sm">เลือกจุดเพื่อดูรายละเอียด</p>
-                    </div>
-                </template>
-
-                {{-- Legend --}}
-                <div class="mt-6 pt-4 border-t border-white/10">
-                    <h4 class="text-gray-400 text-sm mb-3">สัญลักษณ์</h4>
-                    <div class="space-y-2">
-                        <div class="flex items-center gap-2">
-                            <div class="w-4 h-4 rounded-full bg-green-500"></div>
-                            <span class="text-gray-300 text-sm">ผู้ให้บริการ</span>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <div class="w-4 h-4 rounded-full bg-blue-500"></div>
-                            <span class="text-gray-300 text-sm">ผู้ใช้บริการ</span>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <div class="w-4 h-0.5 bg-gradient-to-r from-green-500 to-blue-500"></div>
-                            <span class="text-gray-300 text-sm">เส้นทาง</span>
-                        </div>
-                    </div>
-                </div>
+            <div class="mt-4 pt-3 border-t border-tr-border space-y-2 text-sm">
+                <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-tr-success"></span>ผู้ให้บริการ</div>
+                <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-tr-info"></span>ผู้ใช้บริการ</div>
             </div>
-        </div>
+        </x-royal.card>
     </div>
 </div>
 @endsection
 
 @push('scripts')
+{{-- เตรียมข้อมูลในบล็อก PHP ก่อน: ส่งนิพจน์หลายบรรทัดที่มี comma เข้า json directive จะคอมไพล์ผิด (หน้านี้เคย 500) --}}
+@php
+    $points = $logs->map(fn ($log) => [
+        'id' => $log->id,
+        'latitude' => (float) $log->latitude,
+        'longitude' => (float) $log->longitude,
+        'accuracy' => $log->accuracy,
+        'speed' => $log->speed,
+        'heading' => $log->heading,
+        'altitude' => $log->altitude,
+        'source' => $log->source,
+        'battery_level' => $log->battery_level,
+        'is_charging' => $log->is_charging,
+        'actor_type' => $log->actor_type,
+        'recorded_at' => $log->recorded_at?->toISOString(),
+    ])->values();
+@endphp
 <script>
 function gpsPlayback() {
     return {
         // Data
-        points: @json($logs->map(function($log) {
-            return [
-                'id' => $log->id,
-                'latitude' => (float)$log->latitude,
-                'longitude' => (float)$log->longitude,
-                'accuracy' => $log->accuracy,
-                'speed' => $log->speed,
-                'heading' => $log->heading,
-                'altitude' => $log->altitude,
-                'source' => $log->source,
-                'battery_level' => $log->battery_level,
-                'is_charging' => $log->is_charging,
-                'actor_type' => $log->actor_type,
-                'recorded_at' => $log->recorded_at->toISOString(),
-            ];
-        })),
+        points: @json($points),
 
         // Map
         map: null,
@@ -339,15 +194,6 @@ function gpsPlayback() {
         },
 
         initMap() {
-            // Dark style
-            const darkStyle = [
-                { elementType: "geometry", stylers: [{ color: "#1a1a2e" }] },
-                { elementType: "labels.text.fill", stylers: [{ color: "#8b5cf6" }] },
-                { elementType: "labels.text.stroke", stylers: [{ color: "#1a1a2e" }] },
-                { featureType: "road", elementType: "geometry", stylers: [{ color: "#374151" }] },
-                { featureType: "water", elementType: "geometry", stylers: [{ color: "#0f172a" }] },
-            ];
-
             // Calculate center
             let centerLat = 13.7563, centerLng = 100.5018;
             if (this.points.length > 0) {
@@ -358,7 +204,6 @@ function gpsPlayback() {
             this.map = new google.maps.Map(document.getElementById('playback-map'), {
                 center: { lat: centerLat, lng: centerLng },
                 zoom: 15,
-                styles: darkStyle,
                 disableDefaultUI: true,
                 zoomControl: true,
             });
@@ -438,7 +283,7 @@ function gpsPlayback() {
 
         updateCurrentPosition() {
             const point = this.currentPoint;
-            if (!point) return;
+            if (!point || !this.map) return;
 
             const position = { lat: point.latitude, lng: point.longitude };
             const color = point.actor_type === 'user' ? '#3B82F6' : '#10B981';
@@ -503,6 +348,12 @@ function gpsPlayback() {
                 clearInterval(this.playIntervalId);
                 this.playIntervalId = null;
             }
+        },
+
+        restartIfPlaying() {
+            if (!this.isPlaying) return;
+            clearInterval(this.playIntervalId);
+            this.play();
         },
 
         seekTo(index) {

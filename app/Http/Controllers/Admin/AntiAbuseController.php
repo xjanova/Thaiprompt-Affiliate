@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Models\UserBlock;
 use App\Models\UserTrustScore;
 use App\Services\AntiAbuseService;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -120,7 +121,7 @@ class AntiAbuseController extends Controller
             });
         }
 
-        $disputes = $query->latest()->paginate(20);
+        $disputes = $query->latest()->paginate(20)->withQueryString();
 
         return view('admin.anti-abuse.disputes.index', [
             'disputes' => $disputes,
@@ -337,6 +338,14 @@ class AntiAbuseController extends Controller
             $query->where('trust_score', '<', 60);
         }
 
+        // กรองตามช่วงคะแนน (ตัวเลือกในหน้า)
+        match ($request->input('score_range')) {
+            'high' => $query->where('trust_score', '>=', 80),
+            'medium' => $query->where('trust_score', '>=', 50)->where('trust_score', '<', 80),
+            'low' => $query->where('trust_score', '<', 50),
+            default => null,
+        };
+
         // ค้นหา
         if ($request->filled('search')) {
             $search = $request->search;
@@ -350,11 +359,13 @@ class AntiAbuseController extends Controller
             });
         }
 
-        $trustScores = $query->orderBy('trust_score', 'asc')->paginate(20);
+        $trustScores = $query->orderBy('trust_score', 'asc')->paginate(20)->withQueryString();
 
         return view('admin.anti-abuse.trust-scores.index', [
             'trustScores' => $trustScores,
             'trustLevels' => UserTrustScore::TRUST_LEVELS,
+            // นับทุกรายการ ไม่ใช่เฉพาะหน้าที่แสดง
+            'levelCounts' => UserTrustScore::selectRaw('trust_level, COUNT(*) as total')->groupBy('trust_level')->pluck('total', 'trust_level'),
             'pageTitle' => 'จัดการคะแนนความน่าเชื่อถือ',
         ]);
     }
@@ -406,61 +417,47 @@ class AntiAbuseController extends Controller
 
     /**
      * ปรับคะแนน Trust Score
+     *
+     * ปรับที่คะแนนย่อย แล้วให้คะแนนรวมคำนวณใหม่จากน้ำหนัก (ปรับคะแนนรวมตรง ๆ จะถูกคำนวณทับ)
      */
     public function adjustTrustScore(Request $request, UserTrustScore $trustScore)
     {
         $validated = $request->validate([
-            'action' => 'required|in:adjust_score,suspend,ban,unban,reset',
-            'score_adjustment' => 'nullable|numeric|between:-100,100',
-            'suspension_days' => 'nullable|integer|min:1|max:365',
+            'category' => 'required|in:'.implode(',', array_keys(UserTrustScore::SCORE_WEIGHTS)),
+            'adjustment_type' => 'required|in:add,subtract,set',
+            'amount' => 'required|numeric|between:0,100',
             'reason' => 'required|string|max:500',
         ]);
 
-        switch ($validated['action']) {
-            case 'adjust_score':
-                $trustScore->trust_score = max(0, min(100, $trustScore->trust_score + ($validated['score_adjustment'] ?? 0)));
-                $trustScore->recalculateTrustScore();
-                $message = 'ปรับคะแนนเรียบร้อยแล้ว';
-                break;
+        $field = $validated['category'];
+        $current = (float) ($trustScore->$field ?? 100);
+        $amount = (float) $validated['amount'];
 
-            case 'suspend':
-                $trustScore->suspend($validated['suspension_days'] ?? 7, $validated['reason']);
-                $message = 'ระงับการใช้งาน '.($validated['suspension_days'] ?? 7).' วัน';
-                break;
+        $new = match ($validated['adjustment_type']) {
+            'add' => $current + $amount,
+            'subtract' => $current - $amount,
+            'set' => $amount,
+        };
 
-            case 'ban':
-                $trustScore->ban($validated['reason']);
-                $message = 'แบนเรียบร้อยแล้ว';
-                break;
-
-            case 'unban':
-                $trustScore->unban();
-                $message = 'ปลดแบนเรียบร้อยแล้ว';
-                break;
-
-            case 'reset':
-                $trustScore->update([
-                    'trust_score' => 80,
-                    'payment_score' => 100,
-                    'cancellation_score' => 100,
-                    'punctuality_score' => 100,
-                    'behavior_score' => 100,
-                ]);
-                $trustScore->recalculateTrustScore();
-                $message = 'รีเซ็ตคะแนนเรียบร้อยแล้ว';
-                break;
-        }
+        $trustScore->$field = max(0, min(100, $new));
+        $trustScore->recalculateTrustScore();
 
         // บันทึก Log
         activity()
             ->performedOn($trustScore)
             ->causedBy(auth()->user())
-            ->withProperties(['action' => $validated['action'], 'reason' => $validated['reason']])
+            ->withProperties([
+                'action' => 'adjust_score',
+                'category' => $field,
+                'from' => $current,
+                'to' => (float) $trustScore->$field,
+                'reason' => $validated['reason'],
+            ])
             ->log('admin_trust_score_action');
 
         return redirect()
             ->route('admin.anti-abuse.trust-scores.show', $trustScore)
-            ->with('success', $message);
+            ->with('success', 'ปรับคะแนนเรียบร้อยแล้ว');
     }
 
     /**
@@ -555,7 +552,12 @@ class AntiAbuseController extends Controller
             $query->where('penalized_type', $request->penalized_type);
         }
 
-        $penalties = $query->latest()->paginate(20);
+        // กรองตั้งแต่วันที่
+        if ($request->filled('date_from')) {
+            $query->whereDate('created_at', '>=', $request->date_from);
+        }
+
+        $penalties = $query->latest()->paginate(20)->withQueryString();
 
         // สรุปยอดรวม
         $summary = [
@@ -568,6 +570,8 @@ class AntiAbuseController extends Controller
             'penalties' => $penalties,
             'penaltyTypes' => ServiceBookingPenalty::PENALTY_TYPES,
             'summary' => $summary,
+            'statusCounts' => ServiceBookingPenalty::selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status'),
+            'totalAmount' => ServiceBookingPenalty::sum('penalty_amount'),
             'pageTitle' => 'จัดการค่าปรับ',
         ]);
     }
@@ -582,7 +586,7 @@ class AntiAbuseController extends Controller
         } catch (\DomainException $e) {
             return redirect()
                 ->route('admin.anti-abuse.penalties')
-                ->with('error', $e->getMessage());
+                ->with('error', AdminErrorText::from($e));
         } catch (\Exception $e) {
             Log::error('Failed to charge penalty', [
                 'penalty_id' => $penalty->id,
@@ -673,17 +677,47 @@ class AntiAbuseController extends Controller
                 ->get();
         }
 
+        $this->markSuspectedSpoofing($locationLogs);
+
         // กรองเฉพาะที่สงสัย Spoofing
-        if ($request->boolean('show_suspected') && $locationLogs->isNotEmpty()) {
-            $locationLogs = $locationLogs->filter(function ($log) {
-                return $log->suspected_spoofing || $log->is_mock_location;
-            });
+        if ($request->boolean('show_suspected')) {
+            $locationLogs = $locationLogs->filter(fn ($log) => $log->suspected_spoofing)->values();
         }
 
         return view('admin.anti-abuse.location-history', [
             'locationLogs' => $locationLogs,
             'pageTitle' => 'ประวัติตำแหน่ง GPS',
         ]);
+    }
+
+    /**
+     * ติดธง "สงสัยปลอม GPS" ในหน่วยความจำ
+     *
+     * ใช้เกณฑ์เดียวกับ ServiceBookingLocationLog::detectSpoofing() แต่เทียบจุดก่อนหน้าจากชุดที่โหลดมาแล้ว
+     * จะได้ไม่ยิง query ทีละจุด
+     */
+    private function markSuspectedSpoofing($logs): void
+    {
+        $previous = [];
+
+        foreach ($logs as $log) {
+            $key = $log->service_booking_id.'|'.$log->actor_type;
+            $suspected = ($log->speed && $log->speed > 200) || ($log->accuracy && $log->accuracy < 1);
+
+            if (! $suspected && isset($previous[$key]) && $log->recorded_at && $previous[$key]->recorded_at) {
+                $seconds = abs($log->recorded_at->diffInSeconds($previous[$key]->recorded_at));
+                if ($seconds > 0) {
+                    $a = sin(deg2rad($log->latitude - $previous[$key]->latitude) / 2) ** 2
+                        + cos(deg2rad($previous[$key]->latitude)) * cos(deg2rad($log->latitude))
+                        * sin(deg2rad($log->longitude - $previous[$key]->longitude) / 2) ** 2;
+                    $km = 6371 * 2 * atan2(sqrt($a), sqrt(1 - $a));
+                    $suspected = ($km / $seconds) * 3600 > 300;
+                }
+            }
+
+            $log->setAttribute('suspected_spoofing', (bool) $suspected);
+            $previous[$key] = $log;
+        }
     }
 
     /**
@@ -724,16 +758,24 @@ class AntiAbuseController extends Controller
             $query->where('block_type', $request->block_type);
         }
 
-        // กรองเฉพาะที่ยังมีผล
-        if ($request->boolean('active_only')) {
-            $query->active();
+        // กรองตามฝั่งผู้ Block
+        if ($request->filled('blocker_type')) {
+            $query->where('blocker_type', $request->blocker_type);
         }
 
-        $blocks = $query->latest()->paginate(20);
+        // กรองสถานะ (active_only = ลิงก์แบบเดิม)
+        if ($request->boolean('active_only') || $request->input('status') === 'active') {
+            $query->active();
+        } elseif ($request->input('status') === 'expired') {
+            $query->whereNotNull('expires_at')->where('expires_at', '<=', now());
+        }
+
+        $blocks = $query->latest()->paginate(20)->withQueryString();
 
         return view('admin.anti-abuse.blocks.index', [
             'blocks' => $blocks,
             'blockTypes' => UserBlock::BLOCK_TYPES,
+            'typeCounts' => UserBlock::selectRaw('block_type, COUNT(*) as total')->groupBy('block_type')->pluck('total', 'block_type'),
             'pageTitle' => 'จัดการการ Block',
         ]);
     }

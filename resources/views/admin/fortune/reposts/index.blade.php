@@ -1,54 +1,45 @@
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', $pageTitle)
 
 @section('content')
 {{-- 🔁 รีโพสลงเพจสาขา (2026-11-07)
-     ทุกเพจ Facebook ในระบบสาขาโผล่ที่นี่เอง — เพิ่มสาขาใหม่ในหน้า "สาขา / เพจแม่หมอ" แล้วมาเปิดสวิตช์ที่นี่ได้เลย
-     ใช้สไตล์เดียวกับหน้าสาขา (layouts.admin-v4 + คลาส tp-*) เพื่อให้หน้าตาเข้าชุดกัน --}}
+     ทุกเพจ Facebook ในระบบสาขาโผล่ที่นี่เอง — เพิ่มสาขาใหม่ในหน้า "สาขา / เพจแม่หมอ" แล้วมาเปิดสวิตช์ที่นี่ได้เลย --}}
 @php
     $statusTone = [
-        'sending' => '#c98a3a',
-        'scheduled' => 'var(--accent1)',
-        'published' => '#3f9b5a',
-        'failed' => '#d9534f',
-        'cancelled' => 'var(--ink2)',
+        'sending' => ['warning', 'fa-paper-plane'],
+        'scheduled' => ['info', 'fa-clock'],
+        'published' => ['success', 'fa-circle-check'],
+        'failed' => ['danger', 'fa-circle-xmark'],
+        'cancelled' => ['neutral', 'fa-ban'],
     ];
 @endphp
-<div style="display:flex; flex-direction:column; gap:18px;">
 
-    {{-- ===== Header ===== --}}
-    <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
-        <div>
-            <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · ระบบดูดวง · สาขา</div>
-            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">รีโพสลงเพจสาขา 🔁</h1>
-            <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">
-                เอาโพสของเพจหลักไปลงเพจสาขาอัตโนมัติ เวลาเหลื่อมกันตามที่ตั้ง — วันเดียวกันสองเพจไม่มีโพสซ้ำกัน
-            </div>
-        </div>
-        <a href="{{ route('admin.fortune.pages.index') }}" class="tp-btn">
-            <i class="fas fa-store"></i> จัดการสาขา / เพจ
-        </a>
-    </div>
+<x-royal.page-header title="รีโพสลงเพจสาขา" icon="fa-retweet" sub="เอาโพสของเพจหลักไปลงเพจสาขาอัตโนมัติ เวลาเหลื่อมกันตามที่ตั้ง — วันเดียวกันสองเพจไม่มีโพสซ้ำกัน">
+    <a href="{{ route('admin.fortune.pages.index') }}" class="tr-btn"><i class="fas fa-store" aria-hidden="true"></i> จัดการสาขา / เพจ</a>
+</x-royal.page-header>
 
+<div class="space-y-4 md:space-y-5">
     {{-- ===== วิธีทำงาน ===== --}}
-    <div class="tp-card" style="padding:18px 20px;" x-data="{ open: false }">
-        <button type="button" @click="open = !open" style="all:unset; cursor:pointer; display:flex; align-items:center; gap:8px; width:100%;">
-            <span class="tp-section-h"><i class="fas fa-circle-info"></i> ระบบนี้ทำงานยังไง</span>
-            <i class="fas" :class="open ? 'fa-chevron-up' : 'fa-chevron-down'" style="margin-left:auto; color:var(--ink2);"></i>
+    <div class="tr-card p-4" x-data="{ open: false }">
+        <button type="button" @click="open = !open" :aria-expanded="open" class="flex w-full items-center gap-2 text-left font-semibold text-tr-ink">
+            <i class="fas fa-circle-info text-tr-gold-strong" aria-hidden="true"></i> ระบบนี้ทำงานยังไง
+            <i class="fas ml-auto text-tr-muted" :class="open ? 'fa-chevron-up' : 'fa-chevron-down'" aria-hidden="true"></i>
         </button>
-        <div x-show="open" style="font-size:12.5px; color:var(--ink); line-height:1.75; margin-top:10px;">
-            <div>1. <b>เวลาโพส</b> = เวลาที่เพจต้นทางโพส + เวลาเหลื่อมของสาขา (เช่น ต้นทาง 07:00 → สาขา 07:30) ต้นทางเปลี่ยนตารางวันไหน สาขาตามเอง</div>
-            <div>2. <b>คอนเทนต์</b> = โพสที่ต้นทางลงไว้ <b>ก่อนวันนั้น</b> เท่านั้น → วันเดียวกันสองเพจไม่ซ้ำกัน · โพสต้นฉบับ 1 ใบลงสาขาเดียวกันได้ครั้งเดียว</div>
-            <div>3. <b>ตัดทิ้งอัตโนมัติ</b>: โพสที่มีวันที่ในข้อความ (เช่น ดวงรายวัน 06/11/2569) และคำที่ตั้งห้ามไว้ · อัลบั้มหลายรูป · โพสแชร์</div>
-            <div>4. ระบบตั้งเวลาไว้ใน Facebook ล่วงหน้า ทำงานทุก 15 นาที · <b>ปิดสวิตช์ = ยกเลิกโพสที่ตั้งเวลาไว้ทั้งหมดของสาขานั้น</b></div>
-            <div>5. โพสรูปที่ตั้งเวลาผ่านระบบ <b>ไม่โผล่ในหน้า "กำหนดเวลาไว้" ของ Business Suite</b> แต่ขึ้นตรงเวลา — ดู/ยกเลิกได้จากประวัติด้านล่าง</div>
-        </div>
+        <ol x-show="open" x-cloak class="list-decimal pl-5 mt-3 text-sm leading-relaxed">
+            <li><b>เวลาโพส</b> = เวลาที่เพจต้นทางโพส + เวลาเหลื่อมของสาขา (เช่น ต้นทาง 07:00 → สาขา 07:30) ต้นทางเปลี่ยนตารางวันไหน สาขาตามเอง</li>
+            <li><b>คอนเทนต์</b> = โพสที่ต้นทางลงไว้ <b>ก่อนวันนั้น</b> เท่านั้น → วันเดียวกันสองเพจไม่ซ้ำกัน · โพสต้นฉบับ 1 ใบลงสาขาเดียวกันได้ครั้งเดียว</li>
+            <li><b>ตัดทิ้งอัตโนมัติ</b>: โพสที่มีวันที่ในข้อความ (เช่น ดวงรายวัน 06/11/2569) และคำที่ตั้งห้ามไว้ · อัลบั้มหลายรูป · โพสแชร์</li>
+            <li>ระบบตั้งเวลาไว้ใน Facebook ล่วงหน้า ทำงานทุก 15 นาที · <b>ปิดสวิตช์ = ยกเลิกโพสที่ตั้งเวลาไว้ทั้งหมดของสาขานั้น</b></li>
+            <li>โพสรูปที่ตั้งเวลาผ่านระบบ <b>ไม่โผล่ในหน้า "กำหนดเวลาไว้" ของ Business Suite</b> แต่ขึ้นตรงเวลา — ดู/ยกเลิกได้จากประวัติด้านล่าง</li>
+        </ol>
     </div>
 
     @if($pages->isEmpty())
-        <div class="tp-card" style="padding:28px; text-align:center; color:var(--ink2); font-size:13px;">
-            ยังไม่มีเพจ Facebook ในระบบสาขา — เพิ่มเพจในหน้า “สาขา / เพจแม่หมอ” ก่อน
+        <div class="tr-card">
+            <x-royal.empty title="ยังไม่มีเพจ Facebook ในระบบสาขา" text="เพิ่มเพจในหน้า “สาขา / เพจแม่หมอ” ก่อน" icon="fa-store">
+                <a href="{{ route('admin.fortune.pages.index') }}" class="tr-btn tr-btn-primary">ไปหน้าสาขา</a>
+            </x-royal.empty>
         </div>
     @endif
 
@@ -62,69 +53,63 @@
             $sourceName = $page->repostSource?->display_label
                 ?? ($defaultSource && $defaultSource->id !== $page->id ? $defaultSource->display_label.' (สาขาหลัก)' : '— ยังไม่มี —');
         @endphp
-        <div class="tp-card" style="padding:18px 20px; {{ $page->is_active ? '' : 'opacity:.6;' }}"
-             x-data="tpRepostCard(@js(route('admin.fortune.reposts.preview', $page)), {{ ($page->repost_enabled || $filterPageId === $page->id) ? 'true' : 'false' }})">
+        <section class="tr-card p-4 md:p-5"
+                 x-data="tpRepostCard(@js(route('admin.fortune.reposts.preview', $page)), {{ ($page->repost_enabled || $filterPageId === $page->id) ? 'true' : 'false' }})">
 
             {{-- หัวการ์ด --}}
-            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px;">
-                <div style="flex:1; min-width:200px;">
-                    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px;">
-                        <span style="font-weight:800; font-size:15px;">{{ $page->display_label }}</span>
-                        @if($page->is_default)<span class="tp-pill tp-pill-gold" style="font-size:10.5px;">สาขาหลัก</span>@endif
-                        @if($branchNo !== null)<span class="tp-pill tp-pill-soft" style="font-size:10.5px;">สาขา {{ $branchNo }}</span>@endif
-                        @unless($page->is_active)<span class="tp-pill" style="font-size:10.5px;">ปิดใช้งาน</span>@endunless
-                        @if(empty($page->page_access_token))<span class="tp-pill" style="font-size:10.5px; color:#d9534f;">ไม่มี token</span>@endif
+            <div class="flex flex-wrap items-center gap-3">
+                <div class="flex-1 min-w-[200px] {{ $page->is_active ? '' : 'opacity-60' }}">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="font-semibold text-tr-ink">{{ $page->display_label }}</span>
+                        @if($page->is_default)<x-royal.status tone="warning" icon="fa-star" label="สาขาหลัก" />@endif
+                        @if($branchNo !== null)<x-royal.status tone="neutral" icon="fa-code-branch" :label="'สาขา '.$branchNo" />@endif
+                        @unless($page->is_active)<x-royal.status tone="neutral" icon="fa-circle-minus" label="ปิดใช้งาน" />@endunless
+                        @if(empty($page->page_access_token))<x-royal.status tone="danger" icon="fa-key" label="ไม่มี token" />@endif
                     </div>
-                    <div style="font-size:12px; color:var(--ink2); margin-top:4px;">
+                    <div class="tr-hint mt-1">
                         ต้นทาง: {{ $sourceName }} · เหลื่อม +{{ (int) $page->repost_offset_minutes }} นาที
                         · {{ (int) $page->repost_max_per_day > 0 ? 'สูงสุด '.(int) $page->repost_max_per_day.' โพส/วัน' : 'ทุกช่องของต้นทาง' }}
                     </div>
-                    <div style="font-size:12px; margin-top:4px; display:flex; flex-wrap:wrap; gap:4px 12px;">
-                        <span style="color:var(--ink2);">7 วันล่าสุด:</span>
-                        <span style="color:{{ $statusTone['scheduled'] }};">ตั้งเวลา {{ $pageStats['scheduled'] ?? 0 }}</span>
-                        <span style="color:{{ $statusTone['published'] }};">ขึ้นแล้ว {{ $pageStats['published'] ?? 0 }}</span>
-                        <span style="color:{{ $statusTone['failed'] }};">ไม่ผ่าน {{ $pageStats['failed'] ?? 0 }}</span>
-                        @if($next)<span style="color:var(--ink);">· โพสถัดไป {{ \Illuminate\Support\Carbon::parse($next)->format('d/m H:i') }}</span>@endif
+                    <div class="flex flex-wrap gap-x-3 gap-y-1 mt-1 text-sm">
+                        <span class="text-tr-muted">7 วันล่าสุด:</span>
+                        <span>ตั้งเวลา <b class="num">{{ $pageStats['scheduled'] ?? 0 }}</b></span>
+                        <span class="text-tr-success">ขึ้นแล้ว <b class="num">{{ $pageStats['published'] ?? 0 }}</b></span>
+                        <span class="{{ ($pageStats['failed'] ?? 0) ? 'text-tr-danger' : 'text-tr-muted' }}">ไม่ผ่าน <b class="num">{{ $pageStats['failed'] ?? 0 }}</b></span>
+                        @if($next)<span>· โพสถัดไป {{ \Illuminate\Support\Carbon::parse($next)->format('d/m/Y H:i') }} น.</span>@endif
                     </div>
                 </div>
 
                 {{-- 🔘 สวิตช์เปิด/ปิด --}}
                 <form method="POST" action="{{ route('admin.fortune.reposts.toggle', $page) }}"
-                      @submit.prevent="if (confirm(@js($page->repost_enabled
-                            ? 'ปิดรีโพสของ “'.$page->display_label.'” ?\n\nโพสที่ตั้งเวลาไว้ล่วงหน้าทั้งหมดของสาขานี้จะถูกยกเลิกด้วย'
-                            : 'เปิดรีโพสลง “'.$page->display_label.'” ?\n\nระบบจะเริ่มตั้งเวลาโพสลงหน้าเพจนี้จริงภายใน 15 นาที'))) $el.submit()">
+                      data-confirm="{{ $page->repost_enabled
+                            ? 'ปิดรีโพสของ “'.$page->display_label.'” ?'."\n\n".'โพสที่ตั้งเวลาไว้ล่วงหน้าทั้งหมดของสาขานี้จะถูกยกเลิกด้วย'
+                            : 'เปิดรีโพสลง “'.$page->display_label.'” ?'."\n\n".'ระบบจะเริ่มตั้งเวลาโพสลงหน้าเพจนี้จริงภายใน 15 นาที' }}">
                     @csrf
                     @method('PATCH')
-                    <button type="submit" class="tp-btn {{ $page->repost_enabled ? 'tp-btn-primary' : '' }}"
-                            style="min-width:132px; min-height:44px;"
-                            aria-pressed="{{ $page->repost_enabled ? 'true' : 'false' }}">
-                        <i class="fas {{ $page->repost_enabled ? 'fa-toggle-on' : 'fa-toggle-off' }}"></i>
+                    <button type="submit" class="tr-btn {{ $page->repost_enabled ? 'tr-btn-primary' : '' }}" aria-pressed="{{ $page->repost_enabled ? 'true' : 'false' }}">
+                        <i class="fas {{ $page->repost_enabled ? 'fa-toggle-on' : 'fa-toggle-off' }}" aria-hidden="true"></i>
                         {{ $page->repost_enabled ? 'เปิดรีโพสอยู่' : 'ปิดรีโพสอยู่' }}
                     </button>
                 </form>
 
-                <button type="button" class="tp-btn" style="min-height:44px;" @click="open = !open">
-                    <i class="fas fa-sliders"></i> <span x-text="open ? 'ซ่อนการตั้งค่า' : 'ตั้งค่า'"></span>
+                <button type="button" class="tr-btn" @click="open = !open" :aria-expanded="open">
+                    <i class="fas fa-sliders" aria-hidden="true"></i> <span x-text="open ? 'ซ่อนการตั้งค่า' : 'ตั้งค่า'">ตั้งค่า</span>
                 </button>
             </div>
 
-            <div x-show="open" x-cloak>
-                <hr class="tp-divider" style="margin:16px 0;">
-
+            <div x-show="open" x-cloak class="mt-4 pt-4 border-t border-tr-border space-y-4">
                 @if($page->is_default)
-                    <div style="font-size:12px; color:var(--ink2); margin-bottom:12px;">
-                        ℹ️ เพจนี้เป็นสาขาหลัก = เพจต้นทางของสาขาอื่น ปกติไม่ต้องเปิดรีโพส
-                    </div>
+                    <p class="tr-hint"><i class="fas fa-circle-info" aria-hidden="true"></i> เพจนี้เป็นสาขาหลัก = เพจต้นทางของสาขาอื่น ปกติไม่ต้องเปิดรีโพส</p>
                 @endif
 
                 {{-- ⚙️ ฟอร์มตั้งค่า --}}
-                <form method="POST" action="{{ route('admin.fortune.reposts.update', $page) }}">
+                <form method="POST" action="{{ route('admin.fortune.reposts.update', $page) }}" class="space-y-4" data-once>
                     @csrf
                     @method('PUT')
-                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px;">
-                        <label style="display:flex; flex-direction:column; gap:6px; font-size:12.5px; font-weight:600;">
+                    <div class="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
+                        <label class="tr-label">
                             เพจต้นทาง (เอาโพสมาจากเพจไหน)
-                            <select name="repost_source_page_id" class="tp-input">
+                            <select name="repost_source_page_id" class="tr-select w-full mt-1">
                                 <option value="">สาขาหลัก{{ $defaultSource ? ' — '.$defaultSource->display_label : '' }}</option>
                                 @foreach($pages as $opt)
                                     @continue($opt->id === $page->id || $opt->is_default)
@@ -133,107 +118,98 @@
                             </select>
                         </label>
 
-                        <label style="display:flex; flex-direction:column; gap:6px; font-size:12.5px; font-weight:600;">
+                        <label class="tr-label">
                             เหลื่อมจากต้นทาง (นาที)
-                            <input type="number" name="repost_offset_minutes" min="5" max="720" required class="tp-input"
+                            <input type="number" name="repost_offset_minutes" min="5" max="720" required class="tr-input w-full mt-1"
                                    value="{{ old('repost_offset_minutes', (int) ($page->repost_offset_minutes ?: 30)) }}">
                         </label>
 
-                        <label style="display:flex; flex-direction:column; gap:6px; font-size:12.5px; font-weight:600;">
+                        <label class="tr-label">
                             สูงสุดกี่โพสต่อวัน (0 = ทุกช่องของต้นทาง)
-                            <input type="number" name="repost_max_per_day" min="0" max="50" required class="tp-input"
+                            <input type="number" name="repost_max_per_day" min="0" max="50" required class="tr-input w-full mt-1"
                                    value="{{ old('repost_max_per_day', (int) $page->repost_max_per_day) }}">
                         </label>
 
-                        <label style="display:flex; flex-direction:column; gap:6px; font-size:12.5px; font-weight:600;">
+                        <label class="tr-label">
                             เลือกโพสแบบไหนก่อน
-                            <select name="pick_order" class="tp-input">
+                            <select name="pick_order" class="tr-select w-full mt-1">
                                 <option value="newest" @selected($cfg['pick_order'] === 'newest')>ใหม่สุดก่อน (ตามหลังต้นทาง ~1 วัน)</option>
                                 <option value="oldest" @selected($cfg['pick_order'] === 'oldest')>เก่าสุดก่อน (ไล่คลังจากของเก่า)</option>
                                 <option value="random" @selected($cfg['pick_order'] === 'random')>สุ่ม (หลายสาขาจะได้คนละโพส)</option>
                             </select>
                         </label>
 
-                        <label style="display:flex; flex-direction:column; gap:6px; font-size:12.5px; font-weight:600;">
+                        <label class="tr-label">
                             ดึงคลังโพสต้นทางย้อนหลัง (วัน)
-                            <input type="number" name="lookback_days" min="1" max="180" required class="tp-input"
+                            <input type="number" name="lookback_days" min="1" max="180" required class="tr-input w-full mt-1"
                                    value="{{ old('lookback_days', $cfg['lookback_days']) }}">
                         </label>
 
-                        <label style="display:flex; flex-direction:column; gap:6px; font-size:12.5px; font-weight:600;">
+                        <label class="tr-label">
                             ตั้งเวลาล่วงหน้า (ชั่วโมง)
-                            <input type="number" name="lookahead_hours" min="1" max="48" required class="tp-input"
+                            <input type="number" name="lookahead_hours" min="1" max="48" required class="tr-input w-full mt-1"
                                    value="{{ old('lookahead_hours', $cfg['lookahead_hours']) }}">
                         </label>
                     </div>
 
-                    <div style="margin-top:14px; font-size:12.5px; font-weight:600;">ประเภทโพสที่รีโพส</div>
-                    <div style="display:flex; flex-wrap:wrap; gap:8px 18px; margin-top:6px; font-size:13px;">
-                        @foreach(['photo' => 'รูปภาพ (บทความ)', 'video' => 'วิดีโอ / คลิป', 'text' => 'ข้อความล้วน'] as $type => $label)
-                            <label style="display:flex; align-items:center; gap:6px; min-height:32px; cursor:pointer;">
-                                <input type="checkbox" name="media_types[]" value="{{ $type }}" @checked(in_array($type, $cfg['media_types'], true))>
-                                {{ $label }}
-                            </label>
-                        @endforeach
-                    </div>
+                    <fieldset>
+                        <legend class="tr-label">ประเภทโพสที่รีโพส</legend>
+                        <div class="flex flex-wrap gap-x-5 gap-y-2 mt-1">
+                            @foreach(['photo' => 'รูปภาพ (บทความ)', 'video' => 'วิดีโอ / คลิป', 'text' => 'ข้อความล้วน'] as $type => $label)
+                                <label class="flex items-center gap-2 cursor-pointer">
+                                    <input type="checkbox" name="media_types[]" value="{{ $type }}" class="tr-check" @checked(in_array($type, $cfg['media_types'], true))>
+                                    {{ $label }}
+                                </label>
+                            @endforeach
+                        </div>
+                    </fieldset>
 
-                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:14px; margin-top:14px;">
-                        <label style="display:flex; flex-direction:column; gap:6px; font-size:12.5px; font-weight:600;">
+                    <div class="grid md:grid-cols-2 gap-4">
+                        <label class="tr-label">
                             ข้อความต่อท้ายทุกโพส (เว้นว่างได้)
-                            <textarea name="caption_suffix" rows="3" maxlength="500" class="tp-input" style="resize:vertical;"
+                            <textarea name="caption_suffix" rows="3" maxlength="500" class="tr-textarea w-full mt-1"
                                       placeholder="เช่น แม่หมอจันทรา สาขาจังหวัดเลย">{{ old('caption_suffix', $cfg['caption_suffix']) }}</textarea>
                         </label>
-                        <label style="display:flex; flex-direction:column; gap:6px; font-size:12.5px; font-weight:600;">
+                        <label class="tr-label">
                             คำที่ห้ามรีโพส (บรรทัดละคำ)
-                            <textarea name="exclude_keywords" rows="3" maxlength="2000" class="tp-input" style="resize:vertical;"
+                            <textarea name="exclude_keywords" rows="3" maxlength="2000" class="tr-textarea w-full mt-1"
                                       placeholder="ดวงรายวัน">{{ old('exclude_keywords', implode("\n", $cfg['exclude_keywords'])) }}</textarea>
-                            <span class="tp-muted" style="font-weight:400; font-size:11.5px;">โพสที่มีวันที่ในข้อความถูกตัดทิ้งเสมอ ไม่ต้องใส่</span>
+                            <span class="tr-hint block">โพสที่มีวันที่ในข้อความถูกตัดทิ้งเสมอ ไม่ต้องใส่</span>
                         </label>
                     </div>
 
-                    <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:16px;">
-                        <button type="submit" class="tp-btn tp-btn-primary" style="min-height:44px;">
-                            <i class="fas fa-floppy-disk"></i> บันทึกการตั้งค่า
-                        </button>
-                        <button type="button" class="tp-btn" style="min-height:44px;" @click="loadPreview()" :disabled="loading">
-                            <i class="fas" :class="loading ? 'fa-spinner fa-spin' : 'fa-eye'"></i> ดูตัวอย่างแผน (ไม่โพสจริง)
+                    <div class="flex flex-wrap gap-2">
+                        <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึกการตั้งค่า</button>
+                        <button type="button" class="tr-btn" @click="loadPreview()" :disabled="loading">
+                            <i class="fas" :class="loading ? 'fa-spinner fa-spin' : 'fa-eye'" aria-hidden="true"></i> ดูตัวอย่างแผน (ไม่โพสจริง)
                         </button>
                     </div>
                 </form>
 
                 @if($page->repost_enabled)
-                    <form method="POST" action="{{ route('admin.fortune.reposts.run', $page) }}" style="margin-top:10px;"
-                          @submit.prevent="if (confirm(@js('ตั้งเวลาโพสลง “'.$page->display_label.'” เดี๋ยวนี้?\n\nระบบจะสร้างโพสตั้งเวลาไว้ใน Facebook จริง'))) { running = true; $el.submit(); }">
+                    <form method="POST" action="{{ route('admin.fortune.reposts.run', $page) }}"
+                          data-confirm="{{ 'ตั้งเวลาโพสลง “'.$page->display_label.'” เดี๋ยวนี้?'."\n\n".'ระบบจะสร้างโพสตั้งเวลาไว้ใน Facebook จริง' }}">
                         @csrf
-                        <button type="submit" class="tp-btn" style="min-height:44px;" :disabled="running">
-                            <i class="fas" :class="running ? 'fa-spinner fa-spin' : 'fa-bolt'"></i> ตั้งเวลาเดี๋ยวนี้ (ไม่ต้องรอรอบ 15 นาที)
-                        </button>
+                        <button type="submit" class="tr-btn"><i class="fas fa-bolt" aria-hidden="true"></i> ตั้งเวลาเดี๋ยวนี้ (ไม่ต้องรอรอบ 15 นาที)</button>
                     </form>
                 @endif
 
                 {{-- 👁️ ผลดูตัวอย่าง --}}
                 <template x-if="preview">
-                    <div class="tp-well" style="margin-top:14px; padding:14px; border-radius:14px; font-size:12.5px;">
-                        <div style="font-weight:700;" :style="preview.ok ? '' : 'color:#d9534f'" x-text="preview.message"></div>
+                    <div class="rounded-tr border border-tr-border p-3 text-sm">
+                        <div class="font-semibold" :class="preview.ok ? '' : 'text-tr-danger'" x-text="preview.message"></div>
                         <template x-if="preview.planned && preview.planned.length">
-                            <div style="overflow-x:auto; margin-top:8px;">
-                                <table style="width:100%; border-collapse:collapse; min-width:520px;">
-                                    <thead>
-                                        <tr style="text-align:left; color:var(--ink2); font-size:11.5px;">
-                                            <th style="padding:6px 8px;">เวลาโพส</th>
-                                            <th style="padding:6px 8px;">ประเภท</th>
-                                            <th style="padding:6px 8px;">ต้นฉบับลงเมื่อ</th>
-                                            <th style="padding:6px 8px;">ข้อความ</th>
-                                        </tr>
-                                    </thead>
+                            <div class="tr-table-wrap mt-2">
+                                <table class="tr-table">
+                                    <thead><tr><th>เวลาโพส</th><th>ประเภท</th><th>ต้นฉบับลงเมื่อ</th><th>ข้อความ</th></tr></thead>
                                     <tbody>
                                         <template x-for="row in preview.planned" :key="row.source_post_id">
-                                            <tr style="border-top:1px solid color-mix(in srgb, var(--ink2) 18%, transparent);">
-                                                <td style="padding:6px 8px; white-space:nowrap;" x-text="row.slot_at"></td>
-                                                <td style="padding:6px 8px;" x-text="mediaLabel(row.media_type)"></td>
-                                                <td style="padding:6px 8px; white-space:nowrap; color:var(--ink2);" x-text="row.source_created_at"></td>
-                                                <td style="padding:6px 8px;">
-                                                    <a :href="'https://www.facebook.com/' + row.source_post_id" target="_blank" rel="noopener" style="color:inherit;" x-text="row.caption || '(ไม่มีข้อความ)'"></a>
+                                            <tr>
+                                                <td data-label="เวลาโพส" class="whitespace-nowrap" x-text="row.slot_at"></td>
+                                                <td data-label="ประเภท" x-text="mediaLabel(row.media_type)"></td>
+                                                <td data-label="ต้นฉบับลงเมื่อ" class="whitespace-nowrap text-tr-muted" x-text="row.source_created_at"></td>
+                                                <td data-label="ข้อความ">
+                                                    <a :href="'https://www.facebook.com/' + row.source_post_id" target="_blank" rel="noopener" class="underline" x-text="row.caption || '(ไม่มีข้อความ)'"></a>
                                                 </td>
                                             </tr>
                                         </template>
@@ -242,80 +218,76 @@
                             </div>
                         </template>
                         <template x-if="preview.skipped && preview.skipped.length">
-                            <div style="margin-top:8px; color:var(--ink2);">
+                            <div class="tr-hint mt-2">
                                 <template x-for="why in preview.skipped" :key="why"><div x-text="'· ' + why"></div></template>
                             </div>
                         </template>
                     </div>
                 </template>
             </div>
-        </div>
+        </section>
     @endforeach
 
     {{-- ===== ประวัติ ===== --}}
-    <div class="tp-card" style="padding:18px 20px;">
-        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px;">
-            <div class="tp-section-h"><i class="fas fa-clock-rotate-left"></i> ประวัติรีโพส</div>
-            <form method="GET" action="{{ route('admin.fortune.reposts.index') }}" style="display:flex; flex-wrap:wrap; gap:8px;">
-                <select name="page_id" class="tp-input" style="width:auto; min-width:180px;" onchange="this.form.submit()">
-                    <option value="">ทุกสาขา</option>
-                    @foreach($pages as $opt)
-                        <option value="{{ $opt->id }}" @selected($filterPageId === $opt->id)>{{ $opt->display_label }}</option>
-                    @endforeach
-                </select>
-                <select name="status" class="tp-input" style="width:auto; min-width:140px;" onchange="this.form.submit()">
-                    <option value="">ทุกสถานะ</option>
-                    @foreach(['scheduled' => 'ตั้งเวลาแล้ว', 'published' => 'ขึ้นหน้าเพจแล้ว', 'failed' => 'ส่งไม่ผ่าน', 'cancelled' => 'ยกเลิกแล้ว', 'sending' => 'กำลังส่ง'] as $value => $label)
-                        <option value="{{ $value }}" @selected($filterStatus === $value)>{{ $label }}</option>
-                    @endforeach
-                </select>
-            </form>
-        </div>
+    <section class="tr-card">
+        <form method="GET" action="{{ route('admin.fortune.reposts.index') }}" class="tr-toolbar">
+            <h2 class="font-semibold text-tr-ink mr-auto"><i class="fas fa-clock-rotate-left text-tr-gold-strong" aria-hidden="true"></i> ประวัติรีโพส</h2>
+            <select name="page_id" class="tr-select" aria-label="สาขา" onchange="this.form.submit()">
+                <option value="">ทุกสาขา</option>
+                @foreach($pages as $opt)
+                    <option value="{{ $opt->id }}" @selected($filterPageId === $opt->id)>{{ $opt->display_label }}</option>
+                @endforeach
+            </select>
+            <select name="status" class="tr-select" aria-label="สถานะ" onchange="this.form.submit()">
+                <option value="">ทุกสถานะ</option>
+                @foreach(['scheduled' => 'ตั้งเวลาแล้ว', 'published' => 'ขึ้นหน้าเพจแล้ว', 'failed' => 'ส่งไม่ผ่าน', 'cancelled' => 'ยกเลิกแล้ว', 'sending' => 'กำลังส่ง'] as $value => $label)
+                    <option value="{{ $value }}" @selected($filterStatus === $value)>{{ $label }}</option>
+                @endforeach
+            </select>
+        </form>
 
         @if($history->isEmpty())
-            <div style="padding:24px; text-align:center; color:var(--ink2); font-size:13px;">ยังไม่มีประวัติรีโพส</div>
+            <x-royal.empty title="ยังไม่มีประวัติรีโพส" icon="fa-clock-rotate-left" />
         @else
-            <div style="overflow-x:auto;">
-                <table style="width:100%; border-collapse:collapse; font-size:12.5px; min-width:720px;">
+            <div class="tr-table-wrap">
+                <table class="tr-table">
                     <thead>
-                        <tr style="text-align:left; color:var(--ink2); font-size:11.5px;">
-                            <th style="padding:8px;">เวลาโพส</th>
-                            <th style="padding:8px;">สาขา</th>
-                            <th style="padding:8px;">ประเภท</th>
-                            <th style="padding:8px;">ข้อความ / ต้นฉบับ</th>
-                            <th style="padding:8px;">สถานะ</th>
-                            <th style="padding:8px; text-align:right;">จัดการ</th>
-                        </tr>
+                        <tr><th>เวลาโพส</th><th>สาขา</th><th>ประเภท</th><th>ข้อความ / ต้นฉบับ</th><th>สถานะ</th><th class="act">จัดการ</th></tr>
                     </thead>
                     <tbody>
                         @foreach($history as $row)
-                            <tr style="border-top:1px solid color-mix(in srgb, var(--ink2) 18%, transparent); vertical-align:top;">
-                                <td style="padding:8px; white-space:nowrap;" class="tp-num">{{ $row->slot_at?->format('d/m/y H:i') }}</td>
-                                <td style="padding:8px;">{{ $row->page?->display_label ?? '—' }}</td>
-                                <td style="padding:8px; white-space:nowrap;">{{ $row->media_label }}</td>
-                                <td style="padding:8px; max-width:360px;">
-                                    <div style="overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;">
-                                        {{ $row->caption_preview ?: '(ไม่มีข้อความ)' }}
-                                    </div>
-                                    <a href="{{ $row->source_url }}" target="_blank" rel="noopener" style="font-size:11.5px; color:var(--ink2);">
-                                        ต้นฉบับ{{ $row->source_created_at ? ' '.$row->source_created_at->format('d/m H:i') : '' }} ↗
-                                    </a>
-                                    @if($row->error)
-                                        <div style="font-size:11.5px; color:#d9534f; margin-top:2px;">{{ $row->error }}</div>
-                                    @endif
+                            <tr>
+                                <td data-label="เวลาโพส" class="whitespace-nowrap">
+                                    <div>{{ $row->slot_at?->format('d/m/Y') }}<span class="sub">{{ $row->slot_at?->format('H:i') }} น.</span></div>
                                 </td>
-                                <td style="padding:8px; white-space:nowrap; color:{{ $statusTone[$row->status] ?? 'var(--ink)' }}; font-weight:600;">{{ $row->status_label }}</td>
-                                <td style="padding:8px; text-align:right; white-space:nowrap;">
+                                <td data-label="สาขา">{{ $row->page?->display_label ?? '—' }}</td>
+                                <td data-label="ประเภท" class="whitespace-nowrap">{{ $row->media_label }}</td>
+                                <td data-label="ข้อความ / ต้นฉบับ">
+                                    <div class="min-w-0 max-w-md">
+                                        <div class="line-clamp-2">{{ $row->caption_preview ?: '(ไม่มีข้อความ)' }}</div>
+                                        <a href="{{ $row->source_url }}" target="_blank" rel="noopener" class="sub underline">
+                                            ต้นฉบับ{{ $row->source_created_at ? ' '.$row->source_created_at->format('d/m/Y H:i') : '' }}
+                                            <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i>
+                                        </a>
+                                        @if($row->error)
+                                            <div class="text-sm text-tr-danger">{{ $row->error }}</div>
+                                        @endif
+                                    </div>
+                                </td>
+                                <td data-label="สถานะ">
+                                    <x-royal.status :tone="$statusTone[$row->status][0] ?? 'neutral'" :icon="$statusTone[$row->status][1] ?? 'fa-circle'" :label="$row->status_label" />
+                                </td>
+                                <td data-label="จัดการ" class="act">
                                     @if($row->target_post_id && $row->status === 'published')
-                                        <a href="https://www.facebook.com/{{ $row->target_post_id }}" target="_blank" rel="noopener" class="tp-btn tp-btn-sm">ดูโพส</a>
+                                        <a href="https://www.facebook.com/{{ $row->target_post_id }}" target="_blank" rel="noopener" class="tr-btn tr-btn-sm">ดูโพส</a>
                                     @endif
                                     @if($row->isCancellable())
-                                        <form method="POST" action="{{ route('admin.fortune.reposts.cancel', $row) }}" style="display:inline;"
-                                              @submit.prevent="if (confirm(@js('ยกเลิกโพสเวลา '.$row->slot_at->format('d/m H:i').' ?\n\nโพสนี้จะถูกลบออกจากคิวตั้งเวลาของ Facebook และจะไม่ถูกเลือกมาลงสาขานี้อีก'))) $el.submit()"
-                                              x-data>
+                                        <form method="POST" action="{{ route('admin.fortune.reposts.cancel', $row) }}" class="inline"
+                                              data-confirm="{{ 'ยกเลิกโพสเวลา '.$row->slot_at->format('d/m/Y H:i').' ?'."\n\n".'โพสนี้จะถูกลบออกจากคิวตั้งเวลาของ Facebook และจะไม่ถูกเลือกมาลงสาขานี้อีก' }}"
+                                              data-confirm-tone="danger">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="tp-btn tp-btn-sm" style="color:#d9534f;">ยกเลิก</button>
+                                            <button type="submit" class="tr-btn tr-btn-sm tr-btn-danger-outline">ยกเลิก</button>
                                         </form>
                                     @endif
                                 </td>
@@ -324,9 +296,12 @@
                     </tbody>
                 </table>
             </div>
-            <div style="margin-top:12px;">{{ $history->links() }}</div>
         @endif
-    </div>
+    </section>
+
+    @if(! $history->isEmpty())
+        {{ $history->links('components.royal.pagination') }}
+    @endif
 </div>
 
 <script>
@@ -335,7 +310,6 @@
         Alpine.data('tpRepostCard', (previewUrl, startOpen) => ({
             open: startOpen,
             loading: false,
-            running: false,
             preview: null,
             mediaLabel(type) {
                 return { photo: 'รูปภาพ', video: 'วิดีโอ', text: 'ข้อความ' }[type] || type;

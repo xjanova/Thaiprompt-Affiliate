@@ -13,12 +13,12 @@
 @push('styles')
 <style>
     :root {
-        --w-ok: var(--tp-ok, #5aa07e);
-        --w-warn: var(--tp-warn, #e0a52e);
-        --w-bad: var(--tp-bad, #d9534f);
-        --w-info: var(--tp-info, #5689b8);
-        --w-violet: var(--tp-violet, #8c6fd6);
-        --w-on: var(--tp-on-accent, #fff);
+        --w-ok: var(--tr-success);
+        --w-warn: var(--tr-warning);
+        --w-bad: var(--tr-danger);
+        --w-info: var(--tr-info);
+        --w-violet: var(--tr-violet, var(--tr-info));
+        --w-on: #fff;
     }
     .w1-row { transition: background .15s ease; }
     .w1-row:hover { background: color-mix(in srgb, var(--accent1) 7%, transparent); }
@@ -31,59 +31,59 @@
 <div x-data="w1ActionModal()" x-show="open" x-cloak
      @w1-action.window="show($event.detail)"
      @keydown.escape.window="close()">
-    <div style="position:fixed; inset:0; z-index:90; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(0,0,0,.52); -webkit-backdrop-filter:blur(2px); backdrop-filter:blur(2px);"
+    <div class="fixed flex items-center justify-center p-4" style="inset:0; z-index:90; background:rgba(0,0,0,.52); -webkit-backdrop-filter:blur(2px); backdrop-filter:blur(2px)"
          @click.self="close()">
-        <form method="POST" :action="url" class="tp-card" style="width:100%; max-width:480px; padding:22px; max-height:calc(100vh - 32px); overflow-y:auto;"
+        <form method="POST" :action="url" class="tr-card w-full max-w-[480px] p-5 overflow-y-auto" style="max-height:calc(100vh - 32px)"
               @submit="if (submitting) { $event.preventDefault(); return; } submitting = true">
             @csrf
             <template x-for="(value, name) in fields" :key="name">
                 <input type="hidden" :name="name" :value="value">
             </template>
 
-            <div style="display:flex; align-items:flex-start; gap:12px; margin-bottom:14px;">
-                <span class="tp-tile" style="width:40px; height:40px; font-size:17px;"
-                      :style="{ background: 'linear-gradient(135deg, var(' + toneVar() + '), color-mix(in srgb, var(' + toneVar() + ') 70%, var(--ink)))' }">
+            <div class="flex items-start gap-3 mb-3.5">
+                <span class="grid shrink-0 place-items-center rounded-xl border border-tr-gold-line bg-tr-raised text-tr-gold-ink w-10 h-10 text-base"
+                      :style="{ color: 'var(' + toneVar() + ')' }">
                     <i class="fas" :class="icon"></i>
                 </span>
-                <div style="flex:1; min-width:0;">
-                    <div class="tp-section-h" style="font-size:16px;" x-text="title"></div>
-                    <p style="margin:6px 0 0; font-size:13px; color:var(--ink2); line-height:1.6; white-space:pre-line;" x-text="message"></p>
+                <div class="flex-1 min-w-0">
+                    <div class="font-semibold text-base" x-text="title"></div>
+                    <p class="mt-1.5 text-sm text-tr-muted leading-relaxed whitespace-pre-line" x-text="message"></p>
                 </div>
-                <button type="button" class="tp-icon-btn" style="width:34px; height:34px;" @click="close()" title="ปิด">
+                <button type="button" class="tr-btn tr-btn-sm w-[34px] h-[34px]" @click="close()" title="ปิด">
                     <i class="fas fa-xmark"></i>
                 </button>
             </div>
 
             <template x-if="reasonMode !== 'none'">
-                <div style="margin-bottom:14px;">
-                    <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
+                <div class="mb-3.5">
+                    <label class="block text-xs text-tr-muted font-semibold mb-1.5">
                         <span x-text="reasonLabel"></span>
-                        <span x-show="reasonMode === 'required'" style="color:var(--w-bad);">*</span>
+                        <span x-show="reasonMode === 'required'" class="text-tr-danger">*</span>
                     </label>
-                    <textarea name="reason" rows="3" class="tp-input" style="resize:vertical;"
+                    <textarea name="reason" rows="3" class="tr-textarea resize-y"
                               x-model="reason"
                               :required="reasonMode === 'required'"
                               :minlength="reasonMode === 'required' ? 3 : null"
                               maxlength="500"
                               :placeholder="placeholder"></textarea>
-                    <div style="font-size:11px; color:var(--ink2); margin-top:4px; text-align:right;" x-text="reason.length + ' / 500'"></div>
+                    <div class="text-xs text-tr-muted mt-1 text-right" x-text="reason.length + ' / 500'"></div>
                 </div>
             </template>
 
             <template x-if="checkbox">
-                <label style="display:flex; align-items:flex-start; gap:10px; padding:11px 13px; border-radius:13px; box-shadow:var(--inset-sm); margin-bottom:14px; cursor:pointer; font-size:13px;">
-                    <input type="checkbox" value="1" :name="checkbox.name" x-model="checkboxChecked" style="margin-top:3px; accent-color:var(--accent1); width:17px; height:17px;">
+                <label class="flex items-start gap-2.5 py-2.5 px-3 rounded-xl mb-3.5 cursor-pointer text-sm border border-tr-line">
+                    <input class="tr-check mt-0.5" type="checkbox" value="1" :name="checkbox.name" x-model="checkboxChecked">
                     <span>
-                        <span style="font-weight:600;" x-text="checkbox.label"></span>
-                        <span x-show="checkbox.hint" style="display:block; color:var(--ink2); font-size:12px; margin-top:2px;" x-text="checkbox.hint"></span>
+                        <span class="font-semibold" x-text="checkbox.label"></span>
+                        <span class="block text-tr-muted text-xs mt-0.5" x-show="checkbox.hint" x-text="checkbox.hint"></span>
                     </span>
                 </label>
             </template>
 
-            <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                <button type="button" class="tp-btn" style="flex:1; min-width:120px;" @click="close()">ยกเลิก</button>
-                <button type="submit" class="tp-btn" style="flex:1; min-width:120px; color:var(--w-on);"
-                        :style="{ background: 'linear-gradient(135deg, var(' + toneVar() + '), color-mix(in srgb, var(' + toneVar() + ') 72%, var(--ink)))', opacity: blocked() ? .5 : 1, cursor: blocked() ? 'not-allowed' : 'pointer' }"
+            <div class="flex gap-2.5 flex-wrap">
+                <button type="button" class="tr-btn flex-1 min-w-[120px]" @click="close()">ยกเลิก</button>
+                <button type="submit" class="tr-btn flex-1 min-w-[120px] disabled:opacity-50 disabled:cursor-not-allowed"
+                        :class="tone === 'bad' ? 'tr-btn-danger' : (tone === 'ok' ? 'tr-btn-success' : 'tr-btn-primary')"
                         :disabled="blocked()">
                     <i class="fas" :class="submitting ? 'fa-spinner fa-spin' : icon"></i>
                     <span x-text="submitting ? 'กำลังดำเนินการ...' : confirmLabel"></span>

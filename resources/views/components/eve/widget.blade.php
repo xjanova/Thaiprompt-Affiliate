@@ -118,7 +118,8 @@
 </style>
 @endonce
 
-<div class="eve-w" x-data="eveWidget()" x-cloak style="--eve-b-mobile:{{ (int) $mobileOffset }}px">
+{{-- eve-open: เปิดจากปุ่มภายนอก (แถบบนหลังบ้าน ซึ่งซ่อนปุ่มลอยเพราะทับข้อมูล) --}}
+<div class="eve-w" x-data="eveWidget()" @eve-open.window="open || toggle()" x-cloak style="--eve-b-mobile:{{ (int) $mobileOffset }}px">
     {{-- ปุ่มลอย --}}
     {{-- ทางลัด: กดสอนการใช้งานหน้านี้ได้เลยโดยไม่ต้องเปิดแชทก่อน --}}
     <button class="eve-tour-fab" x-show="!open && pageTourCount() > 0" @click="openTourMenu(true)" type="button">สอนการใช้งานหน้านี้</button>

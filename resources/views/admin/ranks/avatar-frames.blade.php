@@ -13,11 +13,9 @@
 --}}
 @extends('layouts.admin-v4')
 
-@section('title', 'กรอบอวาต้าร์ประจำยศ')
+@section('own-errors', '1')
 
-@push('styles')
-    @include('admin.mlm.partials.styles')
-@endpush
+@section('title', 'กรอบอวาต้าร์ประจำยศ')
 
 @php
     $animations = [
@@ -33,28 +31,14 @@
 @endphp
 
 @section('content')
-<div class="mld">
-    <div class="mld-head">
-        <div>
-            <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · ยศสมาชิก · กรอบอวาต้าร์</div>
-            <h1 class="mld-title">กรอบอวาต้าร์ประจำยศ 🖼️</h1>
-            <p class="mld-sub">กรอบรอบรูปโปรไฟล์ของสมาชิกตามยศที่ถือ — ยศที่ไม่ได้อัปโหลดกรอบเองจะใช้กรอบสำเร็จรูปของระบบ</p>
-        </div>
-        <div class="mld-actions">
-            <a href="{{ route('admin.ranks.index') }}" class="tp-btn"><i class="fas fa-arrow-left"></i> กลับรายการยศ</a>
-        </div>
-    </div>
+<div class="min-w-0 space-y-4 md:space-y-5">
+    <x-royal.page-header title="กรอบอวาต้าร์ประจำยศ" icon="fa-image-portrait" class="!mb-0" sub="กรอบรอบรูปโปรไฟล์ของสมาชิกตามยศที่ถือ — ยศที่ไม่ได้อัปโหลดกรอบเองจะใช้กรอบสำเร็จรูปของระบบ" :back="route('admin.ranks.index')" />
 
-    @foreach(['success' => 'ok', 'error' => 'bad'] as $key => $tone)
-        @if(session($key))
-            <div class="mld-alert mld-alert--{{ $tone }}" role="{{ $tone === 'ok' ? 'status' : 'alert' }}"><i class="fas {{ $tone === 'ok' ? 'fa-circle-check' : 'fa-circle-exclamation' }}"></i><div>{{ session($key) }}</div></div>
-        @endif
-    @endforeach
     @if($errors->any() && ! $uploadFailedRank)
-        <div class="mld-alert mld-alert--bad" role="alert"><i class="fas fa-circle-exclamation"></i><ul>@foreach($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul></div>
+        <div class="tr-alert is-danger" role="alert"><i class="fas fa-circle-exclamation"></i><ul>@foreach($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul></div>
     @endif
 
-    <div class="mld-alert mld-alert--warn">
+    <div class="tr-alert is-warning">
         <i class="fas fa-circle-info"></i>
         <div>
             <b>คำแนะนำไฟล์กรอบ</b>
@@ -67,11 +51,11 @@
     </div>
 
     @if($ranks->isEmpty())
-        <div class="tp-card mld-card">
-            <p class="mld-empty">ยังไม่มียศในระบบ — <a class="mld-link" href="{{ route('admin.ranks.create') }}">สร้างยศก่อน</a> แล้วค่อยมาตั้งกรอบ</p>
+        <div class="tr-card tr-card-body">
+            <p class="text-center text-tr-muted py-4 px-2">ยังไม่มียศในระบบ — <a class="tr-link inline-flex items-center gap-1.5 min-h-[32px] font-semibold" href="{{ route('admin.ranks.create') }}">สร้างยศก่อน</a> แล้วค่อยมาตั้งกรอบ</p>
         </div>
     @else
-        <div class="mld-frames">
+        <div class="grid gap-4 grid-cols-[repeat(auto-fill,minmax(250px,1fr))]">
             @foreach($ranks as $rank)
                 @php
                     $rankName = $rank->name_th ?: $rank->name;
@@ -79,89 +63,89 @@
                     $curAnim = array_key_exists((string) $rank->frame_animation, $animations) ? (string) $rank->frame_animation : 'none';
                     $failedHere = $uploadFailedRank === (int) $rank->id;
                 @endphp
-                <div class="tp-card mld-card mld-panel" @pageshow.window="uploading = false"
+                <div class="tr-card tr-card-body space-y-4" @pageshow.window="uploading = false"
                      x-data="mldFrameCard(@js([
                          'rankId' => $rank->id,
                          'anim' => $curAnim,
                          'openUpload' => $failedHere,
                          'url' => route('admin.ranks.update-animation', $rank),
                      ]))">
-                    <div class="mld-person mld-person--flat">
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg border border-tr-border [&.is-bad]:border-dashed [&.is-bad]:border-tr-danger [&.is-picked]:border-tr-gold-line !p-0 !border-0">
                         <x-rank-icon :rank="$rank" size="md" />
-                        <div class="mld-person__txt">
+                        <div class="flex-1 min-w-0 [&>b]:block [&>b]:truncate [&>small]:block [&>small]:truncate [&>small]:text-xs [&>small]:text-tr-muted">
                             <b>{{ $rankName }}</b>
                             <small>ลำดับยศ {{ $rank->level }}{{ $rank->is_active ? '' : ' · ปิดใช้งาน' }}</small>
                         </div>
-                        <span class="mld-tag {{ $hasCustom ? 'mld-tag--ok' : 'mld-tag--off' }}">{{ $hasCustom ? 'อัปโหลดเอง' : 'สำเร็จรูป' }}</span>
+                        <span class="tr-pill {{ $hasCustom ? 'is-success' : '' }}">{{ $hasCustom ? 'อัปโหลดเอง' : 'สำเร็จรูป' }}</span>
                     </div>
 
-                    <div class="mld-frame__preview" data-rank-frame="{{ $rank->id }}">
+                    <div class="flex justify-center items-center min-h-[150px] py-2" data-rank-frame="{{ $rank->id }}">
                         @if($canPreview($rank))
                             <x-rank-avatar :rank-level="$rank->level" :rank="$rank" size="xl"
                                            src="https://ui-avatars.com/api/?name={{ urlencode($rank->name) }}&background=random" />
                         @else
-                            <p class="mld-empty">ยังไม่มีกรอบสำเร็จรูปสำหรับยศลำดับ {{ $rank->level }} — อัปโหลดกรอบเองได้</p>
+                            <p class="text-center text-tr-muted py-4 px-2">ยังไม่มีกรอบสำเร็จรูปสำหรับยศลำดับ {{ $rank->level }} — อัปโหลดกรอบเองได้</p>
                         @endif
                     </div>
 
-                    <p class="mld-muted">
+                    <p class="text-xs text-tr-muted">
                         @if($hasCustom)
-                            <i class="fas fa-image"></i> ไฟล์: <span class="mld-code">{{ basename((string) $rank->avatar_frame) }}</span>
+                            <i class="fas fa-image"></i> ไฟล์: <span class="tr-code">{{ basename((string) $rank->avatar_frame) }}</span>
                         @else
                             <i class="fas fa-wand-magic-sparkles"></i> ใช้กรอบสำเร็จรูปของระบบ
                         @endif
                     </p>
 
-                    <label class="mld-field">
-                        <span class="mld-label">การเคลื่อนไหวของกรอบ</span>
-                        <select class="mld-input" x-model="anim" @change="saveAnimation()" :disabled="saving">
+                    <label class="flex flex-col gap-1.5 min-w-0">
+                        <span class="tr-label">การเคลื่อนไหวของกรอบ</span>
+                        <select class="tr-select" x-model="anim" @change="saveAnimation()" :disabled="saving">
                             @foreach($animations as $animKey => $animLabel)
                                 <option value="{{ $animKey }}">{{ $animLabel }}</option>
                             @endforeach
                         </select>
-                        <span class="mld-hint" x-show="saving" x-cloak><i class="fas fa-spinner fa-spin"></i> กำลังบันทึก…</span>
+                        <span class="tr-help" x-show="saving" x-cloak><i class="fas fa-spinner fa-spin"></i> กำลังบันทึก…</span>
                         @unless($hasCustom)
-                            <span class="mld-hint">เห็นผลเมื่ออัปโหลดกรอบเองแล้ว</span>
+                            <span class="tr-help">เห็นผลเมื่ออัปโหลดกรอบเองแล้ว</span>
                         @endunless
                     </label>
 
-                    <div class="mld-actions">
-                        <button type="button" class="tp-btn" @click="showUpload = !showUpload" :aria-expanded="showUpload.toString()">
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" class="tr-btn" @click="showUpload = !showUpload" :aria-expanded="showUpload.toString()">
                             <i class="fas fa-upload"></i> <span x-text="showUpload ? 'ปิด' : '{{ $hasCustom ? 'เปลี่ยนกรอบ' : 'อัปโหลดกรอบ' }}'">{{ $hasCustom ? 'เปลี่ยนกรอบ' : 'อัปโหลดกรอบ' }}</span>
                         </button>
                         @if($hasCustom)
                             <form method="POST" action="{{ route('admin.ranks.delete-frame', $rank) }}"
                                   x-data="{ busy: false }" @pageshow.window="busy = false"
-                                  @submit="if (busy || !confirm(@js('ลบกรอบที่อัปโหลดของยศ '.$rankName.' ? ยศนี้จะกลับไปใช้กรอบสำเร็จรูป'))) { $event.preventDefault(); return; } busy = true">
+                                  data-confirm="{{ 'ลบกรอบที่อัปโหลดของยศ '.$rankName.' ? ยศนี้จะกลับไปใช้กรอบสำเร็จรูป' }}" data-confirm-tone="danger" data-confirm-ok="ลบ">
                                 @csrf
                                 @method('DELETE')
-                                <button type="submit" class="tp-btn" :disabled="busy"><i class="fas" :class="busy ? 'fa-spinner fa-spin' : 'fa-trash'"></i> ลบกรอบ</button>
+                                <button type="submit" class="tr-btn" :disabled="busy"><i class="fas" :class="busy ? 'fa-spinner fa-spin' : 'fa-trash'"></i> ลบกรอบ</button>
                             </form>
                         @endif
                     </div>
 
-                    <form method="POST" action="{{ route('admin.ranks.upload-frame', $rank) }}" enctype="multipart/form-data" class="mld-panel"
+                    <form method="POST" action="{{ route('admin.ranks.upload-frame', $rank) }}" enctype="multipart/form-data" class="space-y-4"
                           x-show="showUpload" x-cloak
                           @submit="if (uploading) { $event.preventDefault(); return; } uploading = true">
                         @csrf
                         <input type="hidden" name="_rank" value="{{ $rank->id }}">
                         @if($failedHere && $errors->any())
-                            <div class="mld-alert mld-alert--bad" role="alert"><i class="fas fa-circle-exclamation"></i><ul>@foreach($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul></div>
+                            <div class="tr-alert is-danger" role="alert"><i class="fas fa-circle-exclamation"></i><ul>@foreach($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul></div>
                         @endif
-                        <label class="mld-field">
-                            <span class="mld-label">ไฟล์กรอบ (PNG / SVG / WebP ≤ 2MB) *</span>
-                            <input type="file" name="avatar_frame" accept=".png,.svg,.webp,image/png,image/svg+xml,image/webp" class="mld-input mld-input--file" required>
+                        <label class="flex flex-col gap-1.5 min-w-0">
+                            <span class="tr-label">ไฟล์กรอบ (PNG / SVG / WebP ≤ 2MB) *</span>
+                            <input type="file" name="avatar_frame" accept=".png,.svg,.webp,image/png,image/svg+xml,image/webp" class="tr-input" required>
                         </label>
-                        <label class="mld-field">
-                            <span class="mld-label">การเคลื่อนไหว</span>
-                            <select name="frame_animation" class="mld-input">
+                        <label class="flex flex-col gap-1.5 min-w-0">
+                            <span class="tr-label">การเคลื่อนไหว</span>
+                            <select name="frame_animation" class="tr-select">
                                 @foreach($animations as $animKey => $animLabel)
                                     <option value="{{ $animKey }}" @selected(($failedHere ? old('frame_animation', $curAnim) : $curAnim) === $animKey)>{{ $animLabel }}</option>
                                 @endforeach
                             </select>
                         </label>
-                        <div class="mld-actions">
-                            <button type="submit" class="tp-btn tp-btn-primary" :disabled="uploading"><i class="fas" :class="uploading ? 'fa-spinner fa-spin' : 'fa-floppy-disk'"></i> <span x-text="uploading ? 'กำลังอัปโหลด…' : 'บันทึกกรอบ'">บันทึกกรอบ</span></button>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="submit" class="tr-btn tr-btn-primary" :disabled="uploading"><i class="fas" :class="uploading ? 'fa-spinner fa-spin' : 'fa-floppy-disk'"></i> <span x-text="uploading ? 'กำลังอัปโหลด…' : 'บันทึกกรอบ'">บันทึกกรอบ</span></button>
                         </div>
                     </form>
                 </div>
@@ -169,28 +153,28 @@
         </div>
 
         {{-- ===== ตัวอย่างทุกขนาด ===== --}}
-        <div class="tp-card mld-card">
-            <div class="mld-h"><span><i class="fas fa-eye"></i> ตัวอย่างกรอบทุกขนาด</span><small>ใช้รูปโปรไฟล์ของคุณเป็นตัวอย่าง</small></div>
-            <div class="mld-scroll">
-                <table class="mld-table">
+        <div class="tr-card tr-card-body">
+            <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3 text-base font-bold [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span>i]:text-tr-gold-ink [&>i]:text-tr-gold-ink [&>small]:text-xs [&>small]:font-medium [&>small]:text-tr-muted"><span><i class="fas fa-eye"></i> ตัวอย่างกรอบทุกขนาด</span><small>ใช้รูปโปรไฟล์ของคุณเป็นตัวอย่าง</small></div>
+            <div class="tr-table-wrap">
+                <table class="tr-table [&_td_small]:block [&_td_small]:text-xs [&_td_small]:text-tr-muted">
                     <thead>
                         <tr><th>ยศ</th><th class="r">XS</th><th class="r">SM</th><th class="r">MD</th><th class="r">LG</th><th class="r">XL</th></tr>
                     </thead>
                     <tbody>
                         @foreach($ranks as $rank)
                             <tr data-rank-frame="{{ $rank->id }}">
-                                <td>
-                                    <div class="mld-person mld-person--flat mld-maxw">
+                                <td data-label="ยศ">
+                                    <div class="flex items-center gap-3 p-2.5 rounded-lg border border-tr-border [&.is-bad]:border-dashed [&.is-bad]:border-tr-danger [&.is-picked]:border-tr-gold-line !p-0 !border-0 max-w-[260px]">
                                         <x-rank-icon :rank="$rank" size="sm" />
-                                        <div class="mld-person__txt"><b>{{ $rank->name_th ?: $rank->name }}</b></div>
+                                        <div class="flex-1 min-w-0 [&>b]:block [&>b]:truncate [&>small]:block [&>small]:truncate [&>small]:text-xs [&>small]:text-tr-muted"><b>{{ $rank->name_th ?: $rank->name }}</b></div>
                                     </div>
                                 </td>
                                 @if($canPreview($rank))
                                     @foreach(['xs', 'sm', 'md', 'lg', 'xl'] as $size)
-                                        <td class="r"><x-rank-avatar :rank-level="$rank->level" :rank="$rank" :size="$size" :show-badge="! in_array($size, ['xs', 'sm'], true)" /></td>
+                                        <td data-label="XS" class="r"><x-rank-avatar :rank-level="$rank->level" :rank="$rank" :size="$size" :show-badge="! in_array($size, ['xs', 'sm'], true)" /></td>
                                     @endforeach
                                 @else
-                                    <td colspan="5"><span class="mld-ink2">ยังไม่มีกรอบสำหรับยศลำดับ {{ $rank->level }}</span></td>
+                                    <td colspan="5"><span class="text-tr-muted">ยังไม่มีกรอบสำหรับยศลำดับ {{ $rank->level }}</span></td>
                                 @endif
                             </tr>
                         @endforeach

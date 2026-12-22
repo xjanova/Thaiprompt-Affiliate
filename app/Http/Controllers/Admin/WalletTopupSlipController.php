@@ -68,7 +68,15 @@ class WalletTopupSlipController extends Controller
             ->limit(15)
             ->get();
 
+        // ยอดที่แจ้งรวมของคิวรอตรวจทั้งหมด (ไม่ใช่เฉพาะหน้าปัจจุบัน) — โชว์ในแถบตัวเลขสรุป
+        $pendingSum = $this->slipBills()
+            ->whereIn('status', ['pending', 'processing'])
+            ->get(['id', 'amount', 'metadata'])
+            ->sum(fn (PaymentTransaction $t) => (float) data_get($t->metadata, 'original_amount', $t->amount));
+
         return view('admin.wallet.topup-slips', [
+            'tab' => in_array($request->query('tab'), ['overpaid', 'recent'], true) ? $request->query('tab') : 'pending',
+            'pendingSum' => $pendingSum,
             'pending' => $pending,
             'overpaid' => $overpaid,
             'recent' => $recent,

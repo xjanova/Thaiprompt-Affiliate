@@ -131,7 +131,6 @@ use App\Http\Controllers\Admin\SiteSettingsController;
 use App\Http\Controllers\Admin\SloganController;
 use App\Http\Controllers\Admin\SmsCheckerAdminController;
 use App\Http\Controllers\Admin\StorefrontSettingsController;
-use App\Http\Controllers\Admin\SuperAdminHotelController;
 use App\Http\Controllers\Admin\TarotManagementController;
 use App\Http\Controllers\Admin\TeamTransferController;
 use App\Http\Controllers\Admin\ThaipromptRichMenuController;
@@ -467,6 +466,7 @@ Route::prefix('payment-gateways')->name('payment-gateways.')->group(function () 
     Route::get('/', [PaymentGatewayController::class, 'index'])->name('index');
     Route::get('/{paymentGateway}/edit', [PaymentGatewayController::class, 'edit'])->name('edit');
     Route::put('/{paymentGateway}', [PaymentGatewayController::class, 'update'])->name('update');
+    Route::delete('/{paymentGateway}/secret', [PaymentGatewayController::class, 'destroySecret'])->name('secret.destroy');
     Route::post('/{paymentGateway}/toggle', [PaymentGatewayController::class, 'toggle'])->name('toggle');
     Route::post('/{paymentGateway}/test', [PaymentGatewayController::class, 'testConnection'])->name('test');
     Route::post('/update-order', [PaymentGatewayController::class, 'updateOrder'])->name('update-order');
@@ -565,7 +565,8 @@ Route::prefix('nfc-cards')->name('nfc-cards.')->group(function () {
 // 🆕 NFC System Dashboard & Analytics
 Route::prefix('nfc')->name('nfc.')->group(function () {
     Route::get('/dashboard', [NFCCardController::class, 'dashboard'])->name('dashboard');
-    Route::get('/transactions', [NFCCardController::class, 'transactions'])->name('transactions');
+    // รวมกับหน้า nfc-transactions แล้ว คงลิงก์เดิมไว้ให้เด้งไปหน้าใหม่พร้อมตัวกรอง
+    Route::get('/transactions', fn (\Illuminate\Http\Request $request) => redirect()->route('admin.nfc-transactions.index', $request->query()))->name('transactions');
 });
 
 // NFC Reader Management
@@ -587,10 +588,11 @@ Route::prefix('nfc-readers')->name('nfc-readers.')->group(function () {
 // NFC Transaction Management
 Route::prefix('nfc-transactions')->name('nfc-transactions.')->group(function () {
     Route::get('/', [NFCTransactionController::class, 'index'])->name('index');
-    Route::get('/{nfcTransaction}', [NFCTransactionController::class, 'show'])->name('show');
     Route::get('/export', [NFCTransactionController::class, 'export'])->name('export');
     Route::get('/statistics/chart', [NFCTransactionController::class, 'statistics'])->name('statistics');
     Route::get('/feed/realtime', [NFCTransactionController::class, 'feed'])->name('feed');
+    // ต้องอยู่หลังสุด ไม่งั้นบัง /export
+    Route::get('/{nfcTransaction}', [NFCTransactionController::class, 'show'])->name('show');
 });
 
 // Language Settings
@@ -748,7 +750,6 @@ Route::prefix('auth')->name('auth.')->group(function () {
 Route::prefix('line-oa')->name('line-oa.')->group(function () {
     Route::get('/', [LineOaController::class, 'index'])->name('index');
     Route::put('/update', [LineOaController::class, 'update'])->name('update');
-    Route::patch('/quick-update', [LineOaController::class, 'quickUpdate'])->name('quick-update'); // Quick Settings Panel API
     Route::post('/test-message', [LineOaController::class, 'testMessage'])->name('test-message');
     Route::post('/test-connection', [LineOaController::class, 'testConnection'])->name('test-connection');
     Route::get('/line-users', [LineOaController::class, 'getLineUsers'])->name('line-users');
@@ -791,7 +792,6 @@ Route::prefix('line-bot')->name('line-bot.')->group(function () {
 
         // Knowledge Base
         Route::get('/{aiSettingId}/knowledge', [LineBotAiController::class, 'knowledgeIndex'])->name('knowledge.index');
-        Route::get('/{aiSettingId}/knowledge/create', [LineBotAiController::class, 'knowledgeCreate'])->name('knowledge.create');
         Route::post('/{aiSettingId}/knowledge', [LineBotAiController::class, 'knowledgeStore'])->name('knowledge.store');
         Route::post('/{aiSettingId}/knowledge/{knowledgeId}/sync', [LineBotAiController::class, 'knowledgeSync'])->name('knowledge.sync');
         Route::delete('/{aiSettingId}/knowledge/{knowledgeId}', [LineBotAiController::class, 'knowledgeDestroy'])->name('knowledge.destroy');
@@ -1577,6 +1577,9 @@ Route::prefix('tpix-pay')->name('tpix-pay.')->group(function () {
 Route::prefix('tokens')->name('tokens.')->group(function () {
     // Token List & Overview
     Route::get('/', [TokenManagementController::class, 'index'])->name('index');
+    // นำเข้าจาก CoinMarketCap (ต้องอยู่ก่อน /{id})
+    Route::get('/import-cmc', [TokenManagementController::class, 'showImportCMC'])->name('import-cmc');
+    Route::post('/import-cmc', [TokenManagementController::class, 'importFromCMC'])->name('import-cmc.store');
     Route::get('/{id}', [TokenManagementController::class, 'show'])->name('show');
 
     // Token Approval & Verification
@@ -1597,14 +1600,6 @@ Route::prefix('tokens')->name('tokens.')->group(function () {
     // CoinMarketCap Integration
     Route::post('/{id}/sync-cmc', [TokenManagementController::class, 'syncWithCMC'])->name('sync-cmc');
     Route::post('/{id}/link-cmc', [TokenManagementController::class, 'linkCMC'])->name('link-cmc');
-    Route::get('/{id}/cmc-logs', [TokenManagementController::class, 'cmcLogs'])->name('cmc-logs');
-
-    // Import from CoinMarketCap
-    Route::get('/import-cmc', [TokenManagementController::class, 'showImportCMC'])->name('import-cmc');
-    Route::post('/import-cmc', [TokenManagementController::class, 'importFromCMC'])->name('import-cmc.store');
-
-    // Control Actions History
-    Route::get('/{id}/control-actions', [TokenManagementController::class, 'controlActions'])->name('control-actions');
 
     // Token Settings
     Route::get('/{id}/edit', [TokenManagementController::class, 'edit'])->name('edit');
@@ -1772,17 +1767,6 @@ Route::prefix('hotel-owners')->name('hotel-owners.')->group(function () {
     Route::post('/{id}/assign-hotel', [HotelOwnerController::class, 'assignHotel'])->name('assign-hotel');
     Route::delete('/{id}/unassign-hotel', [HotelOwnerController::class, 'unassignHotel'])->name('unassign-hotel');
     Route::get('/api/statistics', [HotelOwnerController::class, 'statistics'])->name('api.statistics');
-});
-
-// Hotel Management API (Super Admin) - Provides additional endpoints for hotel management
-// Note: These routes extend the main hotels routes defined above (line 1069)
-Route::prefix('hotels')->name('hotels.api.')->group(function () {
-    Route::get('/statistics', [SuperAdminHotelController::class, 'statistics'])->name('statistics');
-    Route::get('/cities', [SuperAdminHotelController::class, 'getCities'])->name('cities');
-    Route::get('/available-owners', [SuperAdminHotelController::class, 'getAvailableOwners'])->name('available-owners');
-    Route::patch('/{id}/toggle-active', [SuperAdminHotelController::class, 'toggleActive'])->name('toggle-active');
-    Route::patch('/{id}/toggle-featured', [SuperAdminHotelController::class, 'toggleFeatured'])->name('toggle-featured');
-    Route::delete('/{id}/gallery-image', [SuperAdminHotelController::class, 'removeGalleryImage'])->name('remove-gallery-image');
 });
 
 // ========================================
@@ -2500,16 +2484,6 @@ Route::prefix('cloudflare')->name('cloudflare.')->group(function () {
 });
 
 // ============================================
-// Documentation Routes (เอกสารระบบ)
-// ============================================
-Route::prefix('documentation')->name('documentation.')->group(function () {
-    // Registration Flow Documentation
-    Route::get('/registration-flow', function () {
-        return view('admin.documentation.registration-flow');
-    })->name('registration-flow');
-});
-
-// ============================================
 // Slogan Management Routes (จัดการคำขวัญ)
 // ============================================
 Route::prefix('slogans')->name('slogans.')->group(function () {
@@ -2606,7 +2580,6 @@ Route::prefix('fortune')->name('fortune.')->group(function () {
     Route::post('/settings/run-migrations', [FortuneSettingsController::class, 'runMigrations'])->name('settings.run-migrations');
     if (config('app.debug')) {
         Route::get('/settings/debug-engagement', [FortuneSettingsController::class, 'debugEngagement'])->name('settings.debug-engagement');
-        Route::get('/settings/debug-webhook-ai', [FortuneSettingsController::class, 'debugWebhookAI'])->name('settings.debug-webhook-ai');
     }
 
     // Affiliate Commission Preview (AJAX)
@@ -2938,6 +2911,7 @@ Route::prefix('fortune')->name('fortune.')->group(function () {
         //    status key ตรงกันอยู่แล้ว: paid / pending / floating / free
         Route::get('/', fn () => redirect()->route('admin.fortune.bills.index', request()->query()))->name('index');
         Route::get('/floating-bills', [FortuneBillingController::class, 'floatingBills'])->name('floating-bills');
+        Route::get('/search-users', [FortuneBillingController::class, 'searchUsers'])->name('search-users');
         Route::post('/{reading}/assign', [FortuneBillingController::class, 'assignToUser'])->name('assign');
         Route::post('/{reading}/manual-confirm', [FortuneBillingController::class, 'manualConfirm'])->name('manual-confirm');
         Route::post('/{reading}/void', [FortuneBillingController::class, 'void'])->name('void');
@@ -3011,7 +2985,7 @@ Route::prefix('fortune')->name('fortune.')->group(function () {
         Route::post('/{campaign}/publish-now', [FortuneHoroscopeController::class, 'publishNow'])->name('publish-now');
         Route::get('/{campaign}/content-history', [FortuneHoroscopeController::class, 'contentHistory'])->name('content-history');
         Route::get('/{campaign}/post-history', [FortuneHoroscopeController::class, 'postHistory'])->name('post-history');
-        Route::get('/{campaign}/preview/{date?}', [FortuneHoroscopeController::class, 'previewContent'])->name('preview');
+        Route::get('/{campaign}/preview/{date?}', [FortuneHoroscopeController::class, 'previewContent'])->where('date', '\d{4}-\d{2}-\d{2}')->name('preview');
     });
 
     // ========================================

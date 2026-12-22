@@ -22,6 +22,7 @@ use App\Services\Shop\ShopCartService;
 use App\Services\Shop\ShopCheckoutService;
 use App\Services\Shop\ShopOrderNotifier;
 use App\Services\Shop\WebCartLines;
+use App\Services\Wallet\WalletTopupPackageService;
 use App\Services\WalletService;
 use App\Support\Shop\PaymentMethod;
 use Illuminate\Http\JsonResponse;
@@ -1095,78 +1096,14 @@ class CheckoutController extends Controller
     private function processWalletTopupIfApplicable(Order $order): void
     {
         try {
-            // ดึง order items และตรวจสอบว่ามี virtual products (wallet topup) หรือไม่
-            $walletTopupItems = $order->items()->with('product')->get()->filter(function ($item) {
-                return $item->product && $item->product->is_virtual && $item->product->category
-                    && $item->product->category->slug === 'wallet-topup';
-            });
-
-            if ($walletTopupItems->isEmpty()) {
-                return; // ไม่มี topup packages
-            }
-
-            $user = $order->user;
-            $wallet = Wallet::firstOrCreate(
-                ['user_id' => $user->id],
-                ['balance' => 0]
-            );
-
-            // เพิ่มยอดเงินเข้า wallet สำหรับแต่ละ topup package
-            foreach ($walletTopupItems as $item) {
-                $topupAmount = $item->product->price * $item->quantity;
-                $balanceBefore = $wallet->balance;
-
-                // เพิ่มยอดเข้า wallet
-                $wallet->balance += $topupAmount;
-                $wallet->save();
-
-                // สร้างคำอธิบายที่ละเอียด
-                $description = sprintf(
-                    "💰 เติมเงิน Wallet จำนวน ฿%s\nผ่านแพ็คเกจ: %s\nOrder: #%s\nวันที่: %s",
-                    number_format($topupAmount, 2),
-                    $item->product->name,
-                    $order->id,
-                    now()->format('d/m/Y H:i:s')
-                );
-
-                // บันทึก transaction พร้อมรายละเอียดครบถ้วน
-                $wallet->transactions()->create([
-                    'type' => 'topup',
-                    'amount' => $topupAmount,
-                    'balance_before' => $balanceBefore,
-                    'balance_after' => $wallet->balance,
-                    'status' => 'completed',
-                    'description' => $description,
-                    'reference_type' => 'order',
-                    'reference_id' => $order->id,
-                    'metadata' => json_encode([
-                        'transaction_type' => 'wallet_topup',
-                        'purpose' => 'เติมเงินเข้า Wallet',
-                        'order_id' => $order->id,
-                        'order_number' => $order->id,
-                        'product_id' => $item->product->id,
-                        'product_name' => $item->product->name,
-                        'product_sku' => $item->product->sku,
-                        'quantity' => $item->quantity,
-                        'unit_price' => $item->product->price,
-                        'total_amount' => $topupAmount,
-                        'payment_method' => $order->payment_method,
-                        'payment_status' => $order->payment_status,
-                        'user_id' => $user->id,
-                        'user_name' => $user->name,
-                        'user_email' => $user->email,
-                        'timestamp' => now()->toIso8601String(),
-                        'ip_address' => request()->ip(),
-                        'user_agent' => request()->userAgent(),
-                    ]),
-                ]);
-
-                \Log::info("[Wallet Topup] เพิ่มยอดเงิน ฿{$topupAmount} เข้า wallet ของ {$user->name} (User #{$user->id}, Order #{$order->id})");
-            }
-
-        } catch (\Exception $e) {
-            \Log::error('[Wallet Topup] เกิดข้อผิดพลาด: '.$e->getMessage());
-            // ไม่ throw exception เพื่อไม่ให้กระทบกับการทำงานของ order
+            // กติกาเงิน (กันเติมซ้ำ/ประเภทรายการ/ยอดที่จ่ายจริง) อยู่ที่ service เดียว
+            app(WalletTopupPackageService::class)->creditForOrder($order);
+        } catch (\Throwable $e) {
+            // ออเดอร์จ่ายสำเร็จแล้ว ไม่ทำให้หน้าชำระเงินล้ม — แต่ต้องดังพอให้ตามแก้ (ลูกค้าจ่ายแล้วเงินยังไม่เข้า)
+            \Log::critical('[Wallet Topup] ลูกค้าจ่ายแล้วแต่เติมเงินเข้ากระเป๋าไม่สำเร็จ', [
+                'order_id' => $order->id,
+                'error' => $e->getMessage(),
+            ]);
         }
     }
 }

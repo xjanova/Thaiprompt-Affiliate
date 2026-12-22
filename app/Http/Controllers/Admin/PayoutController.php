@@ -58,6 +58,13 @@ class PayoutController extends Controller
             'schedule' => 'nullable|array',
         ]);
 
+        // ช่องที่เว้นว่างถูกแปลงเป็น null แต่คอลัมน์พวกนี้ห้ามว่าง (เดิมบันทึกแล้ว 500) → คงค่าเดิมไว้
+        foreach (['fee_fixed', 'fee_percentage', 'holding_days'] as $key) {
+            if (array_key_exists($key, $validated) && $validated[$key] === null) {
+                unset($validated[$key]);
+            }
+        }
+
         $setting->update($validated);
 
         return redirect()
@@ -108,7 +115,7 @@ class PayoutController extends Controller
             'paid_count' => (clone $statsQuery)->where('status', EarningsLedger::STATUS_PAID)->count(),
         ];
 
-        $earnings = $query->latest()->paginate(30);
+        $earnings = $query->latest()->paginate(30)->withQueryString();
 
         return view('admin.platform-revenue.earnings.index', [
             'earnings' => $earnings,

@@ -1,411 +1,314 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'รายละเอียดคำขอถอนเงิน')
 
 @section('content')
-<div class="space-y-6">
-    <!-- Header -->
-    <div class="flex items-center justify-between">
-        <div>
-            <h2 class="text-3xl font-bold text-gray-900">รายละเอียดคำขอถอนเงิน</h2>
-            <p class="text-gray-600 dark:text-gray-400 mt-1">รหัสคำขอ: {{ $withdrawal->request_id }}</p>
-        </div>
-        <a href="{{ route('admin.withdrawals.index') }}" class="text-indigo-600 hover:text-indigo-800 font-semibold">
-            ← กลับ
-        </a>
-    </div>
+<x-royal.page-header title="รายละเอียดคำขอถอนเงิน" icon="fa-building-columns" sub="รหัสคำขอ: {{ $withdrawal->request_id }}"
+                     :back="route('admin.withdrawals.index')">
+    <x-royal.status :value="$withdrawal->status" :label="$withdrawal->status_label" />
+</x-royal.page-header>
 
-    <!-- Status Banner -->
-    <div class="rounded-xl p-6
-        @if($withdrawal->status == 'pending') bg-gradient-to-r from-yellow-400 to-orange-500
-        @elseif($withdrawal->status == 'approved') bg-gradient-to-r from-green-400 to-emerald-500
-        @elseif($withdrawal->status == 'completed') bg-gradient-to-r from-blue-400 to-indigo-500
-        @elseif($withdrawal->status == 'rejected') bg-gradient-to-r from-red-400 to-pink-500
-        @else bg-gradient-to-r from-gray-400 to-gray-500
-        @endif text-white shadow-lg">
-        <div class="flex items-center justify-between">
-            <div>
-                <h3 class="text-2xl font-bold mb-2">สถานะ: {{ $withdrawal->status_label }}</h3>
-                <p class="text-sm opacity-90">
-                    @if($withdrawal->status == 'pending')
-                        รอการอนุมัติจากแอดมิน
-                    @elseif($withdrawal->status == 'approved')
-                        อนุมัติแล้ว รอดำเนินการโอนเงิน
-                    @elseif($withdrawal->status == 'completed')
-                        โอนเงินเรียบร้อยแล้ว
-                    @elseif($withdrawal->status == 'rejected')
-                        คำขอถูกปฏิเสธ
-                    @endif
-                </p>
-            </div>
-            <div class="text-6xl">
-                @if($withdrawal->status == 'pending') ⏳
-                @elseif($withdrawal->status == 'approved') ✅
-                @elseif($withdrawal->status == 'completed') ✨
-                @elseif($withdrawal->status == 'rejected') ❌
-                @endif
-            </div>
-        </div>
-    </div>
+@php
+    // 🏦 (2026-12-21) โอนผ่าน SCB API — รายการที่ยังไม่ล้ม (กำลังโอน/สำเร็จ) ล็อกปุ่มโอนเอง + ตีกลับ
+    $activePayout = ($bankPayouts ?? collect())->first(fn ($p) => ! $p->isFailed() && ! $p->isSandbox());
+    $payoutSettings = $bankPayoutSettings ?? null;
+    $bannerTone = ['pending' => 'warning', 'approved' => 'info', 'completed' => 'success', 'rejected' => 'danger'][$withdrawal->status] ?? 'gold';
+@endphp
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <!-- Main Info -->
-        <div class="lg:col-span-2 space-y-6">
-            <!-- Amount Details -->
-            <div class="glass-fusion rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-                <h3 class="text-lg font-bold text-gray-900 mb-4">รายละเอียดจำนวนเงิน</h3>
-                <div class="space-y-3">
-                    <div class="flex justify-between items-center py-2">
-                        <span class="text-gray-600 dark:text-gray-400">จำนวนที่ขอถอน</span>
-                        <span class="text-2xl font-bold text-indigo-600">{{ number_format($withdrawal->amount, 2) }} THB</span>
-                    </div>
-                    <div class="flex justify-between items-center py-2 border-t">
-                        <span class="text-gray-600 dark:text-gray-400">ค่าธรรมเนียม</span>
-                        <span class="text-lg font-semibold text-red-600">- {{ number_format($withdrawal->fee, 2) }} THB</span>
-                    </div>
-                    <div class="flex justify-between items-center py-2 border-t">
-                        <span class="text-gray-600 dark:text-gray-400">ภาษี ({{ (float) $withdrawal->amount > 0 ? rtrim(rtrim(number_format((float) $withdrawal->tax / (float) $withdrawal->amount * 100, 2), "0"), ".") : 0 }}%)</span>
-                        <span class="text-lg font-semibold text-red-600">- {{ number_format($withdrawal->tax, 2) }} THB</span>
-                    </div>
-                    <div class="flex justify-between items-center py-3 border-t-2 border-gray-300 dark:border-gray-600 bg-green-50 -mx-6 px-6">
-                        <span class="text-gray-900 font-bold">จำนวนสุทธิที่จะได้รับ</span>
-                        <span class="text-3xl font-bold text-green-600">{{ number_format($withdrawal->net_amount, 2) }} THB</span>
-                    </div>
+<div class="space-y-4 md:space-y-5">
+    <x-royal.alert :tone="$bannerTone" title="สถานะ: {{ $withdrawal->status_label }}">
+        @if($withdrawal->status == 'pending')
+            รอการอนุมัติจากแอดมิน
+        @elseif($withdrawal->status == 'approved')
+            อนุมัติแล้ว รอดำเนินการโอนเงิน
+        @elseif($withdrawal->status == 'completed')
+            โอนเงินเรียบร้อยแล้ว
+        @elseif($withdrawal->status == 'rejected')
+            คำขอถูกปฏิเสธ
+        @endif
+    </x-royal.alert>
+
+    <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)] gap-4 md:gap-5 items-start">
+        {{-- ซ้าย: ข้อมูลสำหรับตรวจ --}}
+        <div class="min-w-0 space-y-4 md:space-y-5">
+            <x-royal.card title="รายละเอียดจำนวนเงิน" icon="fa-coins">
+                <div class="tr-total mb-3">
+                    <span class="text-tr-muted">จำนวนสุทธิที่จะได้รับ</span>
+                    <b class="text-tr-success">฿{{ number_format($withdrawal->net_amount, 2) }}</b>
                 </div>
-            </div>
+                <dl class="tr-dl">
+                    <div><dt>จำนวนที่ขอถอน</dt><dd class="tr-num">฿{{ number_format($withdrawal->amount, 2) }}</dd></div>
+                    <div><dt>ค่าธรรมเนียม</dt><dd class="tr-num text-tr-danger">− ฿{{ number_format($withdrawal->fee, 2) }}</dd></div>
+                    <div>
+                        <dt>ภาษี ({{ (float) $withdrawal->amount > 0 ? rtrim(rtrim(number_format((float) $withdrawal->tax / (float) $withdrawal->amount * 100, 2), "0"), ".") : 0 }}%)</dt>
+                        <dd class="tr-num text-tr-danger">− ฿{{ number_format($withdrawal->tax, 2) }}</dd>
+                    </div>
+                </dl>
+            </x-royal.card>
 
-            <!-- User Info -->
-            <div class="glass-fusion rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-                <h3 class="text-lg font-bold text-gray-900 mb-4">ข้อมูลผู้ขอถอน</h3>
-                <div class="space-y-3">
-                    <div>
-                        <span class="text-sm text-gray-500 dark:text-gray-400">ชื่อ</span>
-                        <p class="font-semibold text-gray-900">{{ $withdrawal->user->name }}</p>
-                    </div>
-                    <div>
-                        <span class="text-sm text-gray-500 dark:text-gray-400">อีเมล</span>
-                        <p class="font-semibold text-gray-900">{{ $withdrawal->user->email }}</p>
-                    </div>
-                    <div>
-                        <span class="text-sm text-gray-500 dark:text-gray-400">กระเป๋าเงิน</span>
-                        <p class="font-semibold text-gray-900">{{ $withdrawal->wallet->wallet_address }}</p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Payment Method -->
             @if($withdrawal->paymentMethod)
-            <div class="glass-fusion rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-                <h3 class="text-lg font-bold text-gray-900 mb-4">ช่องทางรับเงิน</h3>
-                <div class="bg-gradient-to-r from-indigo-50 to-purple-50 rounded-xl p-4 space-y-2">
-                    <div>
-                        <span class="text-sm text-gray-600 dark:text-gray-400">ประเภท</span>
-                        <p class="font-bold text-gray-900">{{ $withdrawal->paymentMethod->type_label }}</p>
-                    </div>
-                    @if($withdrawal->paymentMethod->bank_name)
-                    <div>
-                        <span class="text-sm text-gray-600 dark:text-gray-400">ธนาคาร</span>
-                        <p class="font-semibold text-gray-900">{{ $withdrawal->paymentMethod->bank_name }}</p>
-                    </div>
-                    @endif
-                    @if($withdrawal->paymentMethod->account_number)
-                    <div>
-                        <span class="text-sm text-gray-600 dark:text-gray-400">เลขที่บัญชี</span>
-                        <p class="font-semibold text-gray-900">{{ $withdrawal->paymentMethod->account_number }}</p>
-                    </div>
-                    @endif
-                    @if($withdrawal->paymentMethod->account_name)
-                    <div>
-                        <span class="text-sm text-gray-600 dark:text-gray-400">ชื่อบัญชี</span>
-                        <p class="font-semibold text-gray-900">{{ $withdrawal->paymentMethod->account_name }}</p>
-                    </div>
-                    @endif
-                </div>
-            </div>
+                <x-royal.card title="ช่องทางรับเงิน" icon="fa-money-check">
+                    <dl class="tr-dl">
+                        <div><dt>ประเภท</dt><dd>{{ $withdrawal->paymentMethod->type_label }}</dd></div>
+                        @if($withdrawal->paymentMethod->bank_name)
+                            <div><dt>ธนาคาร</dt><dd>{{ $withdrawal->paymentMethod->bank_name }}</dd></div>
+                        @endif
+                        @if($withdrawal->paymentMethod->account_number)
+                            <div><dt>เลขที่บัญชี</dt><dd class="tr-num text-lg">{{ $withdrawal->paymentMethod->account_number }}</dd></div>
+                        @endif
+                        @if($withdrawal->paymentMethod->account_name)
+                            <div><dt>ชื่อบัญชี</dt><dd>{{ $withdrawal->paymentMethod->account_name }}</dd></div>
+                        @endif
+                    </dl>
+                </x-royal.card>
             @endif
 
             {{-- เทียบชื่อบัญชีรับเงินกับชื่อจากบัตร (KYC) — กติกา: ต้องชื่อเดียวกัน --}}
             @php
                 $kycOwner = $withdrawal->user;
                 $latestKyc = $kycOwner?->latestKycVerification;
-                $kycName = trim(($kycOwner->thai_first_name ?? '').' '.($kycOwner->thai_last_name ?? ''));
                 $accName = (string) ($withdrawal->paymentMethod->account_name ?? '');
-                // ตัดคำนำหน้า/ช่องว่าง ก่อนเทียบ — สูตรกลางเดียวกับ KycAutoCheckService
-                $normalizeName = fn (string $s): string => str_replace(' ', '', \App\Services\KycAutoCheckService::normalizeName($s));
-                $kycNameMatched = $kycName !== '' && $accName !== ''
-                    && $normalizeName($kycName) === $normalizeName($accName);
+                ['kyc_name' => $kycName, 'matched' => $kycNameMatched] = $withdrawal->accountNameCheck();
             @endphp
-            <div class="glass-fusion rounded-xl shadow-lg p-6 border border-white/20 dark:border-white/10">
-                <h3 class="text-lg font-bold text-gray-900 mb-4">ตรวจชื่อบัญชีกับ KYC</h3>
-                <div class="space-y-2">
+            <x-royal.card title="ตรวจชื่อบัญชีกับ KYC" icon="fa-id-card">
+                <dl class="tr-dl">
                     <div>
-                        <span class="text-sm text-gray-600 dark:text-gray-400">สถานะ KYC</span>
-                        <p class="font-semibold {{ $kycOwner->isKycVerified() ? 'text-green-600' : 'text-red-600' }}">
-                            {{ $kycOwner->isKycVerified() ? '✅ ยืนยันตัวตนแล้ว' : '⚠️ ยังไม่ผ่านการยืนยันตัวตน' }}
-                        </p>
+                        <dt>สถานะ KYC</dt>
+                        <dd>
+                            @if($kycOwner->isKycVerified())
+                                <x-royal.status tone="success" icon="fa-circle-check" label="ยืนยันตัวตนแล้ว" />
+                            @else
+                                <x-royal.status tone="danger" icon="fa-triangle-exclamation" label="ยังไม่ผ่านการยืนยันตัวตน" />
+                            @endif
+                        </dd>
                     </div>
                     <div>
-                        <span class="text-sm text-gray-600 dark:text-gray-400">ชื่อจากบัตรประชาชน (OCR)</span>
-                        <p class="font-semibold text-gray-900">{{ $kycName !== '' ? $kycName : '— อ่านจากบัตรไม่ได้ กรุณาเปิดดูรูปบัตร —' }}</p>
+                        <dt>ชื่อจากบัตรประชาชน (OCR)</dt>
+                        <dd>{{ $kycName !== '' ? $kycName : '— อ่านจากบัตรไม่ได้ กรุณาเปิดดูรูปบัตร —' }}</dd>
                     </div>
-                    @if($kycName !== '' && $accName !== '')
-                        <div class="{{ $kycNameMatched ? 'bg-green-50 border-green-500' : 'bg-amber-50 border-amber-500' }} border-l-4 p-3 rounded">
-                            <p class="font-bold {{ $kycNameMatched ? 'text-green-700' : 'text-amber-700' }}">
-                                {{ $kycNameMatched ? '✅ ชื่อบัญชีตรงกับบัตร' : '⚠️ ชื่อบัญชีไม่ตรงกับบัตร — ตรวจด้วยตนเองก่อนอนุมัติ' }}
-                            </p>
-                        </div>
-                    @endif
-                    @if($latestKyc)
-                        <a href="{{ route('admin.kyc.show', $latestKyc) }}" class="inline-block text-sm text-indigo-600 hover:underline">เปิดดูเอกสาร KYC (บัตร + เซลฟี่) →</a>
-                    @endif
-                </div>
-            </div>
+                </dl>
+                @if($kycName !== '' && $accName !== '')
+                    <x-royal.alert :tone="$kycNameMatched ? 'success' : 'warning'" class="mt-3">
+                        <strong>{{ $kycNameMatched ? 'ชื่อบัญชีตรงกับบัตร' : 'ชื่อบัญชีไม่ตรงกับบัตร — ตรวจด้วยตนเองก่อนอนุมัติ' }}</strong>
+                    </x-royal.alert>
+                @endif
+                @if($latestKyc)
+                    <a href="{{ route('admin.kyc.show', $latestKyc) }}" class="tr-btn tr-btn-sm mt-3"><i class="fas fa-address-card" aria-hidden="true"></i> เปิดดูเอกสาร KYC (บัตร + เซลฟี่)</a>
+                @endif
+            </x-royal.card>
 
-            <!-- Notes -->
+            <x-royal.card title="ข้อมูลผู้ขอถอน" icon="fa-user">
+                <dl class="tr-dl">
+                    <div><dt>ชื่อ</dt><dd>{{ $withdrawal->user->name }}</dd></div>
+                    <div><dt>อีเมล</dt><dd>{{ $withdrawal->user->email }}</dd></div>
+                    <div><dt>กระเป๋าเงิน</dt><dd class="tr-code">{{ $withdrawal->wallet->wallet_address }}</dd></div>
+                </dl>
+            </x-royal.card>
+
             @if($withdrawal->user_note)
-            <div class="glass-fusion rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-                <h3 class="text-lg font-bold text-gray-900 mb-4">หมายเหตุจากผู้ขอ</h3>
-                <div class="bg-blue-50 border-l-4 border-blue-500 p-4">
-                    <p class="text-gray-900">{{ $withdrawal->user_note }}</p>
-                </div>
-            </div>
+                <x-royal.card title="หมายเหตุจากผู้ขอ" icon="fa-comment">
+                    <p class="m-0 break-words">{{ $withdrawal->user_note }}</p>
+                </x-royal.card>
             @endif
 
-            <!-- Rejection Info -->
             @if($withdrawal->status == 'rejected')
-            <div class="glass-fusion rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-                <h3 class="text-lg font-bold text-red-600 mb-4">เหตุผลในการปฏิเสธ</h3>
-                <div class="bg-red-50 border-l-4 border-red-500 p-4">
-                    <p class="text-gray-900 mb-2">{{ $withdrawal->rejection_reason }}</p>
-                    @if($withdrawal->rejectedBy)
-                    <p class="text-sm text-gray-600 dark:text-gray-400">ปฏิเสธโดย: {{ $withdrawal->rejectedBy->name }}</p>
-                    <p class="text-xs text-gray-500 dark:text-gray-400">{{ $withdrawal->rejected_at->format('d/m/Y H:i') }}</p>
-                    @endif
-                </div>
-            </div>
+                <x-royal.card title="เหตุผลในการปฏิเสธ" icon="fa-ban">
+                    <x-royal.alert tone="danger">
+                        <span class="block break-words">{{ $withdrawal->rejection_reason }}</span>
+                        @if($withdrawal->rejectedBy)
+                            <span class="block mt-2 text-tr-muted text-sm">ปฏิเสธโดย: {{ $withdrawal->rejectedBy->name }}</span>
+                            <span class="block text-tr-muted text-xs">{{ $withdrawal->rejected_at->format('d/m/Y H:i') }}</span>
+                        @endif
+                    </x-royal.alert>
+                </x-royal.card>
             @endif
 
-            <!-- Transfer Info -->
             @if($withdrawal->status == 'completed')
-            <div class="glass-fusion rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-                <h3 class="text-lg font-bold text-green-600 mb-4">ข้อมูลการโอนเงิน</h3>
-                @if($withdrawal->transfer_slip)
-                <div class="mb-4">
-                    <span class="text-sm text-gray-600 dark:text-gray-400 block mb-2">สลิปการโอน</span>
-                    <img src="{{ asset($withdrawal->transfer_slip) }}" alt="Transfer Slip" class="max-w-md rounded-xl shadow-md">
-                </div>
-                @endif
-                @if($withdrawal->transfer_note)
-                <div class="bg-green-50 border-l-4 border-green-500 p-4">
-                    <p class="text-sm text-gray-600 dark:text-gray-400 mb-1">หมายเหตุจากแอดมิน</p>
-                    <p class="text-gray-900">{{ $withdrawal->transfer_note }}</p>
-                </div>
-                @endif
-                <p class="text-sm text-gray-600 dark:text-gray-400 mt-4">
-                    โอนเรียบร้อยเมื่อ: {{ $withdrawal->transfer_completed_at->format('d/m/Y H:i') }}
-                </p>
-            </div>
-            @endif
-        </div>
-
-        <!-- Sidebar Actions -->
-        <div class="space-y-6">
-            <!-- Timeline -->
-            <div class="glass-fusion rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-                <h3 class="text-lg font-bold text-gray-900 mb-4">ไทม์ไลน์</h3>
-                <div class="space-y-4">
-                    <div class="flex items-start space-x-3">
-                        <div class="flex-shrink-0 w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
-                            <span class="text-sm">📝</span>
-                        </div>
-                        <div class="flex-1">
-                            <p class="text-sm font-semibold text-gray-900">ส่งคำขอ</p>
-                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ $withdrawal->created_at->format('d/m/Y H:i') }}</p>
-                        </div>
-                    </div>
-
-                    @if($withdrawal->approved_at)
-                    <div class="flex items-start space-x-3">
-                        <div class="flex-shrink-0 w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">
-                            <span class="text-sm">✅</span>
-                        </div>
-                        <div class="flex-1">
-                            <p class="text-sm font-semibold text-gray-900">อนุมัติ</p>
-                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ $withdrawal->approved_at->format('d/m/Y H:i') }}</p>
-                            @if($withdrawal->approvedBy)
-                            <p class="text-xs text-gray-600 dark:text-gray-400">โดย: {{ $withdrawal->approvedBy->name }}</p>
-                            @endif
-                        </div>
-                    </div>
+                <x-royal.card title="ข้อมูลการโอนเงิน" icon="fa-money-bill-transfer">
+                    @if($withdrawal->transfer_slip)
+                        <p class="tr-label">สลิปการโอน</p>
+                        <img src="{{ asset($withdrawal->transfer_slip) }}" alt="สลิปการโอน" class="w-full max-w-md rounded-xl border border-tr-border mb-4">
                     @endif
-
-                    @if($withdrawal->transfer_completed_at)
-                    <div class="flex items-start space-x-3">
-                        <div class="flex-shrink-0 w-8 h-8 bg-indigo-100 rounded-full flex items-center justify-center">
-                            <span class="text-sm">✨</span>
-                        </div>
-                        <div class="flex-1">
-                            <p class="text-sm font-semibold text-gray-900">โอนเรียบร้อย</p>
-                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ $withdrawal->transfer_completed_at->format('d/m/Y H:i') }}</p>
-                        </div>
-                    </div>
+                    @if($withdrawal->transfer_note)
+                        <x-royal.alert tone="success" title="หมายเหตุจากแอดมิน">{{ $withdrawal->transfer_note }}</x-royal.alert>
                     @endif
-
-                    @if($withdrawal->rejected_at)
-                    <div class="flex items-start space-x-3">
-                        <div class="flex-shrink-0 w-8 h-8 bg-red-100 rounded-full flex items-center justify-center">
-                            <span class="text-sm">❌</span>
-                        </div>
-                        <div class="flex-1">
-                            <p class="text-sm font-semibold text-gray-900">ปฏิเสธ</p>
-                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ $withdrawal->rejected_at->format('d/m/Y H:i') }}</p>
-                            @if($withdrawal->rejectedBy)
-                            <p class="text-xs text-gray-600 dark:text-gray-400">โดย: {{ $withdrawal->rejectedBy->name }}</p>
-                            @endif
-                        </div>
-                    </div>
-                    @endif
-                </div>
-            </div>
-
-            <!-- Actions -->
-            @if($withdrawal->isPending())
-            <div class="glass-fusion rounded-xl shadow-lg p-6 space-y-3" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-                <h3 class="text-lg font-bold text-gray-900 mb-4">การจัดการ</h3>
-
-                <form action="{{ route('admin.withdrawals.approve', $withdrawal->id) }}" method="POST">
-                    @csrf
-                    <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-3 px-4 rounded-xl transition">
-                        ✅ อนุมัติคำขอ
-                    </button>
-                </form>
-
-                <button x-on:click="$dispatch('show-reject-modal')" class="w-full bg-red-600 hover:bg-red-700 text-white font-semibold py-3 px-4 rounded-xl transition">
-                    ❌ ปฏิเสธคำขอ
-                </button>
-            </div>
-            @endif
-
-            @php
-                // 🏦 (2026-12-21) โอนผ่าน SCB API — รายการที่ยังไม่ล้ม (กำลังโอน/สำเร็จ) ล็อกปุ่มโอนเอง + ตีกลับ
-                $activePayout = ($bankPayouts ?? collect())->first(fn ($p) => ! $p->isFailed());
-                $payoutSettings = $bankPayoutSettings ?? null;
-            @endphp
-
-            @if($withdrawal->isApproved() && $payoutSettings && $payoutSettings->is_enabled && ! $activePayout)
-            <div class="glass-fusion rounded-xl shadow-lg p-6 border border-white/20 dark:border-white/10 space-y-3">
-                <h3 class="text-lg font-bold text-gray-900 dark:text-white">🏦 โอนผ่าน SCB</h3>
-                @if($payoutSettings->isReady())
-                    <p class="text-sm text-gray-600 dark:text-gray-400">โอนยอดสุทธิ {{ number_format($withdrawal->net_amount, 2) }} บาท จากบัญชีบริษัทเข้าบัญชีผู้ถอนทันที{{ $payoutSettings->isSandbox() ? ' (Sandbox ทดสอบ)' : '' }}</p>
-                    <form action="{{ route('admin.withdrawals.bank-payout', $withdrawal->id) }}" method="POST"
-                          x-data="{ busy: false }"
-                          @submit="if (! confirm('ยืนยันโอน {{ number_format($withdrawal->net_amount, 2) }} บาท ผ่าน SCB?')) { $event.preventDefault(); return; } busy = true">
-                        @csrf
-                        <button type="submit" :disabled="busy" class="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-semibold py-3 px-4 rounded-xl transition">
-                            <span x-show="!busy">🏦 โอนผ่าน SCB</span><span x-show="busy" x-cloak>กำลังโอน…</span>
-                        </button>
-                    </form>
-                @else
-                    <p class="text-sm text-amber-700 dark:text-amber-300">ตั้งค่า SCB ยังไม่ครบ: {{ implode(', ', $payoutSettings->missingFields()) }}</p>
-                    <a href="{{ route('admin.bank-payout.index') }}" class="text-sm text-indigo-600 dark:text-indigo-400 hover:underline">ไปหน้าตั้งค่า →</a>
-                @endif
-            </div>
+                    <p class="tr-help">โอนเรียบร้อยเมื่อ: {{ $withdrawal->transfer_completed_at->format('d/m/Y H:i') }}</p>
+                </x-royal.card>
             @endif
 
             @if(($bankPayouts ?? collect())->isNotEmpty())
-            <div class="glass-fusion rounded-xl shadow-lg p-6 border border-white/20 dark:border-white/10 space-y-4">
-                <h3 class="text-lg font-bold text-gray-900 dark:text-white">ประวัติโอนผ่าน SCB</h3>
-                @foreach($bankPayouts as $p)
-                    <div class="rounded-xl p-3 border {{ $p->isCompleted() ? 'border-green-300 bg-green-50 dark:bg-green-900/20 dark:border-green-700' : ($p->isFailed() ? 'border-red-300 bg-red-50 dark:bg-red-900/20 dark:border-red-700' : 'border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-700') }}">
-                        <p class="font-semibold text-gray-900 dark:text-gray-100">{{ $p->status_label }} · {{ number_format((float) $p->amount, 2) }} บาท</p>
-                        <p class="text-xs text-gray-600 dark:text-gray-400 font-mono break-all">{{ $p->partner_transaction_id }}{{ $p->tokenizer_id ? ' / '.$p->tokenizer_id : '' }}</p>
-                        <p class="text-xs text-gray-500 dark:text-gray-400">{{ $p->created_at->format('d/m/Y H:i') }} · {{ $p->trigger === 'auto' ? 'อัตโนมัติ' : 'แอดมินกด' }} · {{ $p->environment }}</p>
-                        @if($p->error_message)
-                            <p class="text-sm mt-1 {{ $p->isFailed() ? 'text-red-700 dark:text-red-300' : 'text-amber-700 dark:text-amber-300' }}">{{ $p->error_message }}</p>
-                        @endif
+                <x-royal.card title="ประวัติโอนผ่าน SCB" icon="fa-clock-rotate-left">
+                    <div class="space-y-3">
+                        @foreach($bankPayouts as $p)
+                            <div class="rounded-xl p-3 border {{ $p->isCompleted() ? 'border-tr-success' : ($p->isFailed() ? 'border-tr-danger' : 'border-tr-border') }}">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <x-royal.status :tone="$p->isCompleted() ? 'success' : ($p->isFailed() ? 'danger' : 'warning')"
+                                                    :icon="$p->isCompleted() ? 'fa-circle-check' : ($p->isFailed() ? 'fa-circle-xmark' : 'fa-clock')"
+                                                    :label="$p->status_label" />
+                                    <b class="tr-num">฿{{ number_format((float) $p->amount, 2) }}</b>
+                                </div>
+                                <p class="tr-code text-tr-muted break-all mt-2 mb-0">{{ $p->partner_transaction_id }}{{ $p->tokenizer_id ? ' / '.$p->tokenizer_id : '' }}</p>
+                                <p class="tr-hint m-0">{{ $p->created_at->format('d/m/Y H:i') }} · {{ $p->trigger === 'auto' ? 'อัตโนมัติ' : 'แอดมินกด' }} · {{ $p->environment }}</p>
+                                @if($p->error_message)
+                                    <p class="text-sm mt-1 mb-0 break-words {{ $p->isFailed() ? 'text-tr-danger' : 'text-tr-gold-ink' }}">{{ $p->error_message }}</p>
+                                @endif
 
-                        @if($p->isOpen())
-                            <form action="{{ route('admin.withdrawals.bank-payout.reconcile', [$withdrawal->id, $p->id]) }}" method="POST" class="mt-2">
-                                @csrf
-                                <button type="submit" class="w-full bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold py-2 px-3 rounded-xl transition">🔄 ถามสถานะกับ SCB ตอนนี้</button>
-                            </form>
-                            @php $startedAt = $p->initiated_at ?? $p->created_at; @endphp
-                            @if($startedAt && $startedAt->diffInMinutes(now(), true) >= ($bankPayoutStuckMinutes ?? 60))
-                                <form action="{{ route('admin.withdrawals.bank-payout.resolve', [$withdrawal->id, $p->id]) }}" method="POST" class="mt-3 space-y-2"
-                                      @submit="if (! confirm('ยืนยันปิดผลการโอนเอง? ตรวจรายการเดินบัญชีบริษัทแล้วใช่ไหม')) $event.preventDefault()">
-                                    @csrf
-                                    <p class="text-xs text-gray-700 dark:text-gray-300">ธนาคารไม่ตอบสถานะนานเกินไป ตรวจรายการเดินบัญชีบริษัทแล้วปิดผลเอง</p>
-                                    <select name="outcome" required class="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm">
-                                        <option value="">— ผลที่ตรวจพบ —</option>
-                                        <option value="completed">เงินออกจากบัญชีแล้ว (ปิดคำขอเป็นโอนแล้ว)</option>
-                                        <option value="failed">ไม่มีเงินออก (ปลดให้สั่งใหม่/ตีกลับได้)</option>
-                                    </select>
-                                    <input type="text" name="note" required minlength="5" maxlength="300" placeholder="สิ่งที่เห็นในรายการเดินบัญชี เช่น วันเวลา ยอด" class="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm">
-                                    <button type="submit" class="w-full bg-gray-700 hover:bg-gray-800 text-white text-sm font-semibold py-2 px-3 rounded-xl transition">ปิดผลเอง</button>
-                                </form>
+                                @if($p->isOpen())
+                                    <form action="{{ route('admin.withdrawals.bank-payout.reconcile', [$withdrawal->id, $p->id]) }}" method="POST" class="mt-3" data-once>
+                                        @csrf
+                                        <button type="submit" class="tr-btn tr-btn-block"><i class="fas fa-rotate" aria-hidden="true"></i> ถามสถานะกับ SCB ตอนนี้</button>
+                                    </form>
+                                    @php $startedAt = $p->initiated_at ?? $p->created_at; @endphp
+                                    @if($startedAt && $startedAt->diffInMinutes(now(), true) >= ($bankPayoutStuckMinutes ?? 60))
+                                        <form action="{{ route('admin.withdrawals.bank-payout.resolve', [$withdrawal->id, $p->id]) }}" method="POST" class="mt-3 space-y-2"
+                                              data-confirm="ยืนยันปิดผลการโอนเอง? ตรวจรายการเดินบัญชีบริษัทแล้วใช่ไหม">
+                                            @csrf
+                                            <p class="tr-help m-0">ธนาคารไม่ตอบสถานะนานเกินไป ตรวจรายการเดินบัญชีบริษัทแล้วปิดผลเอง</p>
+                                            <select name="outcome" required class="tr-select" aria-label="ผลที่ตรวจพบ">
+                                                <option value="">— ผลที่ตรวจพบ —</option>
+                                                <option value="completed">เงินออกจากบัญชีแล้ว (ปิดคำขอเป็นโอนแล้ว)</option>
+                                                <option value="failed">ไม่มีเงินออก (ปลดให้สั่งใหม่/ตีกลับได้)</option>
+                                            </select>
+                                            <input type="text" name="note" required minlength="5" maxlength="300" class="tr-input" aria-label="สิ่งที่เห็นในรายการเดินบัญชี"
+                                                   placeholder="สิ่งที่เห็นในรายการเดินบัญชี เช่น วันเวลา ยอด">
+                                            <button type="submit" class="tr-btn tr-btn-primary tr-btn-block">ปิดผลเอง</button>
+                                        </form>
+                                    @endif
+                                @endif
+                            </div>
+                        @endforeach
+                    </div>
+                </x-royal.card>
+            @endif
+        </div>
+
+        {{-- ขวา: ดำเนินการ + ลำดับขั้น --}}
+        <div class="min-w-0 space-y-4 md:space-y-5">
+            @if($withdrawal->isPending())
+                <x-royal.card title="การจัดการ" icon="fa-gavel">
+                    <div class="space-y-3">
+                        @if($approveBlocked)
+                            <x-royal.alert tone="danger" title="อนุมัติรายการนี้ไม่ได้">{{ $approveBlocked }}
+                                @if($withdrawal->paymentMethod && ! $withdrawal->paymentMethod->is_verified)<a href="{{ route('admin.payout-accounts.index', ['q' => $withdrawal->paymentMethod->account_number, 'status' => ['needs_proof' => 'needs_proof', 'rejected' => 'rejected'][$withdrawal->paymentMethod->verification_state] ?? 'pending']) }}" class="tr-link block mt-1"><i class="fas fa-user-check" aria-hidden="true"></i> ไปยืนยันบัญชีนี้</a>@endif
+                            </x-royal.alert>
+                        @endif
+                        <form action="{{ route('admin.withdrawals.approve', $withdrawal->id) }}" method="POST" data-once
+                              data-confirm-title="อนุมัติคำขอ {{ $withdrawal->request_id }}"
+                              data-confirm-amount="฿{{ number_format($withdrawal->net_amount, 2) }}"
+                              data-confirm="ผู้ขอ: {{ $withdrawal->user->name ?? '-' }} · ตรวจบัญชีปลายทางแล้วใช่ไหม"
+                              data-confirm-ok="อนุมัติ">
+                            @csrf
+                            <button type="submit" class="tr-btn tr-btn-success tr-btn-block" @disabled($approveBlocked)><i class="fas fa-check" aria-hidden="true"></i> อนุมัติคำขอ</button>
+                        </form>
+                        <button type="button" x-data x-on:click="$dispatch('show-reject-modal')" class="tr-btn tr-btn-danger-outline tr-btn-block"><i class="fas fa-ban" aria-hidden="true"></i> ปฏิเสธคำขอ</button>
+                    </div>
+                </x-royal.card>
+            @endif
+
+            @if($withdrawal->isApproved() && $payoutSettings && $payoutSettings->is_enabled && ! $activePayout)
+                <x-royal.card title="โอนผ่าน SCB" icon="fa-building-columns">
+                    <div class="space-y-3">
+                        @if($payoutSettings->isReady())
+                            @if($payoutSettings->isSandbox())
+                                <x-royal.alert tone="warning" icon="fa-flask">
+                                    <strong>โหมดทดสอบ (Sandbox) — ไม่มีเงินออกจริง และคำขอนี้จะยังรอโอนเหมือนเดิม</strong>
+                                </x-royal.alert>
+                            @else
+                                <p class="text-tr-muted m-0">โอนยอดสุทธิ <b class="tr-num">{{ number_format($withdrawal->net_amount, 2) }}</b> บาท จากบัญชีบริษัทเข้าบัญชีผู้ถอนทันที</p>
                             @endif
+                            <form action="{{ route('admin.withdrawals.bank-payout', $withdrawal->id) }}" method="POST"
+                                  x-data="{ busy: false }" @submit="busy = true"
+                                  data-confirm="{{ $payoutSettings->isSandbox() ? 'ทดสอบสั่งโอน (ไม่มีเงินออกจริง)' : 'ยืนยันโอนเงินจริง' }} {{ number_format($withdrawal->net_amount, 2) }} บาท ผ่าน SCB?"
+                                  data-confirm-amount="฿{{ number_format($withdrawal->net_amount, 2) }}">
+                                @csrf
+                                <button type="submit" :disabled="busy" class="tr-btn tr-btn-success tr-btn-block">
+                                    <span x-show="!busy">{{ $payoutSettings->isSandbox() ? 'ทดสอบโอนผ่าน SCB' : 'โอนผ่าน SCB' }}</span><span x-show="busy" x-cloak>กำลังโอน…</span>
+                                </button>
+                            </form>
+                        @else
+                            <x-royal.alert tone="warning">ตั้งค่า SCB ยังไม่ครบ: {{ implode(', ', $payoutSettings->missingFields()) }}</x-royal.alert>
+                            <a href="{{ route('admin.bank-payout.index') }}" class="tr-btn tr-btn-block">ไปหน้าตั้งค่า <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
                         @endif
                     </div>
-                @endforeach
-            </div>
+                </x-royal.card>
             @endif
 
             @if($withdrawal->isApproved() && ! $activePayout)
-            <div class="glass-fusion rounded-xl shadow-lg p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-                <h3 class="text-lg font-bold text-gray-900 mb-4">ดำเนินการโอนเงิน</h3>
-                <form action="{{ route('admin.withdrawals.complete', $withdrawal->id) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
-                    @csrf
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">อัปโหลดสลิปการโอน <span class="text-red-500">*</span></label>
-                        <input type="file" name="transfer_slip" accept="image/*" required class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-indigo-500">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">หมายเหตุ</label>
-                        <textarea name="transfer_note" rows="3" class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-indigo-500" placeholder="หมายเหตุเพิ่มเติม (ถ้ามี)"></textarea>
-                    </div>
-                    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-4 rounded-xl transition">
-                        ✨ ยืนยันการโอนเงิน
-                    </button>
-                </form>
+                <x-royal.card title="ดำเนินการโอนเงิน" icon="fa-file-arrow-up">
+                    <form action="{{ route('admin.withdrawals.complete', $withdrawal->id) }}" method="POST" enctype="multipart/form-data" class="space-y-4" data-once>
+                        @csrf
+                        <div>
+                            <label class="tr-label" for="transfer_slip">อัปโหลดสลิปการโอน <span class="req">*</span></label>
+                            <input id="transfer_slip" type="file" name="transfer_slip" accept="image/*" required class="tr-input">
+                            @error('transfer_slip')<p class="tr-error">{{ $message }}</p>@enderror
+                        </div>
+                        <div>
+                            <label class="tr-label" for="transfer_note">หมายเหตุ</label>
+                            <textarea id="transfer_note" name="transfer_note" rows="3" class="tr-textarea" placeholder="หมายเหตุเพิ่มเติม (ถ้ามี)"></textarea>
+                            @error('transfer_note')<p class="tr-error">{{ $message }}</p>@enderror
+                        </div>
+                        <button type="submit" class="tr-btn tr-btn-primary tr-btn-block"><i class="fas fa-circle-check" aria-hidden="true"></i> ยืนยันการโอนเงิน</button>
+                    </form>
 
-                {{-- ข้อ 13 (เจ้าของตัดสิน 2026-12-19): โอนไม่สำเร็จ (บัญชีผิด/ธนาคารตีกลับ) → ตีกลับคำขอ เงินคืนกระเป๋าผู้ใช้ --}}
-                <button type="button" x-on:click="$dispatch('show-reject-modal')" class="w-full mt-3 bg-red-600 hover:bg-red-700 text-white font-semibold py-3 px-4 rounded-xl transition">
-                    ↩️ โอนไม่สำเร็จ ตีกลับและคืนเงินเข้ากระเป๋า
-                </button>
-            </div>
+                    {{-- ข้อ 13 (เจ้าของตัดสิน 2026-12-19): โอนไม่สำเร็จ (บัญชีผิด/ธนาคารตีกลับ) → ตีกลับคำขอ เงินคืนกระเป๋าผู้ใช้ --}}
+                    <button type="button" x-data x-on:click="$dispatch('show-reject-modal')" class="tr-btn tr-btn-danger-outline tr-btn-block mt-3 !whitespace-normal">
+                        <i class="fas fa-rotate-left" aria-hidden="true"></i> โอนไม่สำเร็จ ตีกลับและคืนเงินเข้ากระเป๋า
+                    </button>
+                </x-royal.card>
             @endif
+
+            <x-royal.card title="ไทม์ไลน์" icon="fa-list-check">
+                <ol class="tr-steps">
+                    <li class="is-done">
+                        <b class="block">ส่งคำขอ</b>
+                        <span class="tr-hint block">{{ $withdrawal->created_at->format('d/m/Y H:i') }}</span>
+                    </li>
+                    @if($withdrawal->approved_at)
+                        <li class="is-done">
+                            <b class="block">อนุมัติ</b>
+                            <span class="tr-hint block">{{ $withdrawal->approved_at->format('d/m/Y H:i') }}</span>
+                            @if($withdrawal->approvedBy)<span class="tr-hint block">โดย: {{ $withdrawal->approvedBy->name }}</span>@endif
+                        </li>
+                    @endif
+                    @if($withdrawal->transfer_completed_at)
+                        <li class="is-done">
+                            <b class="block">โอนเรียบร้อย</b>
+                            <span class="tr-hint block">{{ $withdrawal->transfer_completed_at->format('d/m/Y H:i') }}</span>
+                        </li>
+                    @endif
+                    @if($withdrawal->rejected_at)
+                        <li class="is-bad">
+                            <b class="block">ปฏิเสธ</b>
+                            <span class="tr-hint block">{{ $withdrawal->rejected_at->format('d/m/Y H:i') }}</span>
+                            @if($withdrawal->rejectedBy)<span class="tr-hint block">โดย: {{ $withdrawal->rejectedBy->name }}</span>@endif
+                        </li>
+                    @endif
+                    @if($withdrawal->isPending() || $withdrawal->isApproved())
+                        <li class="is-now"><b class="block">{{ $withdrawal->isPending() ? 'รอการอนุมัติจากแอดมิน' : 'รอดำเนินการโอนเงิน' }}</b></li>
+                    @endif
+                </ol>
+            </x-royal.card>
         </div>
     </div>
 </div>
 
-<!-- Reject Modal -->
+{{-- ปฏิเสธ: ต้องระบุเหตุผล --}}
 <div x-data="{ showModal: false }"
-     x-on:show-reject-modal.window="showModal = true"
-     x-show="showModal"
-     x-cloak
-     class="fixed inset-0 z-50 overflow-y-auto"
-     style="display: none;">
-    <div class="flex items-center justify-center min-h-screen px-4">
-        <div class="fixed inset-0 bg-black opacity-50" x-on:click="showModal = false"></div>
-
-        <div class="relative glass-fusion rounded-xl shadow-2xl max-w-md w-full p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-            <h3 class="text-xl font-bold text-gray-900 mb-4">ปฏิเสธคำขอถอนเงิน</h3>
-            <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">รหัสคำขอ: {{ $withdrawal->request_id }}</p>
-
-            <form action="{{ route('admin.withdrawals.reject', $withdrawal->id) }}" method="POST">
+     x-on:show-reject-modal.window="showModal = true; $nextTick(() => $refs.reason.focus())"
+     x-on:keydown.escape.window="showModal = false">
+    <div class="tr-modal" x-show="showModal" x-cloak x-transition.opacity @click.self="showModal = false">
+        <div class="tr-modal-box" role="dialog" aria-modal="true" aria-labelledby="reject-title">
+            <div class="tr-modal-h is-danger"><i class="fas fa-ban" aria-hidden="true"></i><h2 id="reject-title">ปฏิเสธคำขอถอนเงิน</h2></div>
+            <form action="{{ route('admin.withdrawals.reject', $withdrawal->id) }}" method="POST" data-once>
                 @csrf
-                <div class="mb-4">
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">เหตุผลในการปฏิเสธ <span class="text-red-500">*</span></label>
-                    <textarea name="rejection_reason" rows="4" required class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-red-500" placeholder="กรุณาระบุเหตุผล..."></textarea>
+                <div class="tr-modal-b">
+                    <p class="mt-0">รหัสคำขอ: <b>{{ $withdrawal->request_id }}</b></p>
+                    <label class="tr-label" for="rejection_reason">เหตุผลในการปฏิเสธ <span class="req">*</span></label>
+                    <textarea id="rejection_reason" name="rejection_reason" rows="4" maxlength="500" required class="tr-textarea" x-ref="reason" placeholder="กรุณาระบุเหตุผล..."></textarea>
                 </div>
-
-                <div class="flex space-x-3">
-                    <button type="button" x-on:click="showModal = false" class="flex-1 bg-gray-100/50 dark:bg-gray-800/50 hover:bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 font-semibold py-2 px-4 rounded-xl transition">
-                        ยกเลิก
-                    </button>
-                    <button type="submit" class="flex-1 bg-red-600 hover:bg-red-700 text-white font-semibold py-2 px-4 rounded-xl transition">
-                        ยืนยันการปฏิเสธ
-                    </button>
+                <div class="tr-modal-f">
+                    <button type="button" class="tr-btn" x-on:click="showModal = false">ยกเลิก</button>
+                    <button type="submit" class="tr-btn tr-btn-danger">ยืนยันการปฏิเสธ</button>
                 </div>
             </form>
         </div>

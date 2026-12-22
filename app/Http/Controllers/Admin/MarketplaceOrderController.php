@@ -84,7 +84,11 @@ class MarketplaceOrderController extends Controller
             'paid_commissions' => MarketplaceOrder::where('commission_status', 'paid')->count(),
         ];
 
+        // จำนวนต่อแท็บสถานะ (นับทั้งระบบ)
+        $statusCounts = MarketplaceOrder::selectRaw('order_status, COUNT(*) as total')->groupBy('order_status')->pluck('total', 'order_status');
+
         return view('admin.marketplace.orders.index', compact(
+            'statusCounts',
             'orders',
             'platforms',
             'accounts',
@@ -153,7 +157,7 @@ class MarketplaceOrderController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'คำนวณคอมมิชชั่นล้มเหลว: '.$e->getMessage(),
+                'message' => 'คำนวณคอมมิชชั่นไม่สำเร็จ กรุณาลองใหม่ (รายละเอียดอยู่ใน log)',
             ], 500);
         }
     }

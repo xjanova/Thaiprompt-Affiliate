@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\WithdrawalPayout;
 use App\Models\WithdrawalRequest;
 use App\Services\NotificationService;
+use App\Services\Wallet\WalletFeeLedger;
 use App\Services\WalletService;
 use App\Support\ThaiBankCodes;
 use Exception;
@@ -26,6 +27,8 @@ use Illuminate\Support\Str;
  *   - initiate ล้ม = ธนาคารยังไม่ตัดเงิน → failed สั่งใหม่ได้
  *   - confirm ไม่ได้คำตอบชัด = "ไม่รู้ผล" → ห้ามยิงซ้ำ ถาม inquiry จนได้สถานะสุดท้าย (SCB: ภายใน 45 นาที)
  *   - ระหว่างโอน/หลังโอนสำเร็จ ห้ามตีกลับ (คืนเงิน) หรือปิดรายการด้วยสลิป — WithdrawalService ตรวจ blocksWithdrawal()
+ *   - (2026-12-22) "โอนไม่สำเร็จ" จาก inquiry เชื่อได้หลังครบ 45 นาทีและเป็นรหัสที่ปฏิเสธชัดเจนเท่านั้น — นอกนั้นรอคนตรวจรายการเดินบัญชี
+ *   - (2026-12-22) Sandbox = ทดสอบล้วน: ไม่ปิดคำขอถอนจริง ไม่ล็อกคำขอ ไม่แจ้งสมาชิก
  */
 class WithdrawalPayoutService
 {
@@ -35,9 +38,43 @@ class WithdrawalPayoutService
     /** รอผลเกินนี้ แจ้งแอดมินให้ตรวจกับธนาคาร และเปิดให้ปิดผลเองได้ */
     public const STUCK_MINUTES = 60;
 
+    /** SCB: สถานะเป็นที่สิ้นสุดหลังครบ 45 นาที — ก่อนนั้น CONFIRM_FAILED ยังเปลี่ยนเป็นสำเร็จได้ */
+    public const BANK_FINAL_MINUTES = 45;
+
+    /**
+     * รหัส CONFIRM_FAILED ที่ธนาคาร "ปฏิเสธรายการชัดเจน" (เงินไม่ออก) ตามตาราง Inquiry Response Code ของ SCB
+     *
+     * รหัสที่ไม่อยู่ในนี้ เช่น 000 (success) · 020 (รายการซ้ำ) · 040/041 (timeout) · 111 · 999 · 9xxx
+     * แปลว่า "ระบบไม่แน่ใจ" — ห้ามปลดล็อกให้โอนใหม่เอง ต้องให้แอดมินตรวจรายการเดินบัญชีก่อน
+     */
+    public const DEFINITE_FAILURE_CODES = [
+        '112', // รายการไม่ถูกต้อง
+        '113', // ยอดเงินไม่ถูกต้อง
+        '114', // ฝากผ่านช่องทางนี้ไม่ได้
+        '117', // ช่องทางไม่ถูกต้อง
+        '125', // ธนาคารปลายทางไม่ถูกต้อง
+        '137', // ธนาคารไม่รองรับบริการนี้
+        '152', // ข้อมูล AMLO ไม่ครบ
+        '165', // เกินวงเงิน/จำนวนรายการ
+        '171', // ไม่รองรับรายการนี้
+        '176', // เลขบัญชีปลายทางไม่ถูกต้อง
+        '182', // ไม่พบบัญชี
+        '189', // รายการถูกยกเลิก
+        '195', // ปลายทางทำรายการไม่ได้
+        '270', // บัญชีผู้รับไม่ใช้งาน
+        '330', // บัญชีผู้จ่ายไม่ใช้งาน
+        '340', // เงินในบัญชีบริษัทไม่พอ
+        '410', // ยืนยันช้าเกินไป
+        '460', // ยืนยันตัวตนไม่ผ่าน
+        '901', // บัญชีต้นทาง/ปลายทางไม่ถูกต้อง
+        '902', // บัญชีถูกอายัด
+        '906', // บัญชีถูกระงับ
+    ];
+
     public function __construct(
         protected NotificationService $notifications,
         protected WalletService $walletService,
+        protected WalletFeeLedger $feeLedger,
     ) {}
 
     // ================================================================
@@ -50,11 +87,21 @@ class WithdrawalPayoutService
      */
     public function queueAfterApproval(WithdrawalRequest $withdrawal): void
     {
-        if (! BankPayoutSetting::current()->allowsAutoPayout((float) $withdrawal->net_amount)) {
+        $settings = BankPayoutSetting::current();
+        if (! $settings->wantsAutoPayout()) {
             return;
         }
 
         $id = (int) $withdrawal->id;
+        if (($reason = $settings->autoPayoutBlockReason((float) $withdrawal->net_amount)) !== null) {
+            // ระบบอนุมัติเอง (ไม่มีแอดมินเห็นหน้าคำขอ) แต่โอนอัตโนมัติไม่ได้ → ต้องบอกแอดมิน ไม่งั้นคำขอค้างเงียบ
+            if ($withdrawal->approved_by === null) {
+                DB::afterCommit(fn () => $this->notifyAutoSkipped($id, $reason));
+            }
+
+            return;
+        }
+
         DB::afterCommit(function () use ($id) {
             ProcessWithdrawalPayoutJob::dispatchAfterResponse($id, 'auto', null);
         });
@@ -74,6 +121,10 @@ class WithdrawalPayoutService
         if ($missing = $settings->missingFields()) {
             throw new Exception('ตั้งค่า SCB ยังไม่ครบ: '.implode(', ', $missing));
         }
+        $sandbox = $settings->isSandbox();
+        if ($sandbox && $trigger === 'auto') {
+            throw new Exception('โหมดทดสอบ (Sandbox) ไม่โอนอัตโนมัติ');
+        }
 
         // 🛡️ แยกหน้าที่: แอดมินห้ามสั่งโอนคำขอของตัวเอง
         if ($by && (int) $by->id === (int) $withdrawal->user_id) {
@@ -81,7 +132,12 @@ class WithdrawalPayoutService
         }
 
         try {
-            $payout = DB::transaction(function () use ($withdrawal, $trigger, $by, $settings) {
+            $payout = DB::transaction(function () use ($withdrawal, $trigger, $by, $settings, $sandbox) {
+                // โอนอัตโนมัติ: ล็อกแถวค่าตั้งก่อนอ่านอย่างอื่น — คำขอหลายรายการพร้อมกันต้องต่อคิวคิดเพดานรวมต่อวัน
+                $capSettings = $trigger === 'auto'
+                    ? BankPayoutSetting::whereKey($settings->id)->lockForUpdate()->first()
+                    : null;
+
                 $locked = WithdrawalRequest::whereKey($withdrawal->id)->lockForUpdate()->first();
                 if (! $locked || ! $locked->isApproved()) {
                     throw new Exception('คำขอนี้ไม่ได้อยู่ในสถานะ "อนุมัติแล้ว รอโอน"');
@@ -91,12 +147,15 @@ class WithdrawalPayoutService
                 }
 
                 $amount = round((float) $locked->net_amount, 2);
+                if ($trigger === 'auto' && ($reason = $capSettings?->autoPayoutBlockReason($amount) ?? null) !== null) {
+                    throw new Exception('ไม่ได้โอนอัตโนมัติ: '.$reason);
+                }
                 $payee = $this->resolvePayee($locked);
 
                 $base = [
                     'withdrawal_request_id' => $locked->id,
                     'provider' => 'scb',
-                    'environment' => $settings->isSandbox() ? BankPayoutSetting::ENV_SANDBOX : BankPayoutSetting::ENV_PRODUCTION,
+                    'environment' => $sandbox ? BankPayoutSetting::ENV_SANDBOX : BankPayoutSetting::ENV_PRODUCTION,
                     'partner_transaction_id' => $this->newPartnerTransactionId(),
                     'amount' => $amount,
                     'currency' => 'THB',
@@ -121,7 +180,8 @@ class WithdrawalPayoutService
 
                 return WithdrawalPayout::create($base + [
                     'status' => WithdrawalPayout::STATUS_INITIATING,
-                    'active_withdrawal_id' => $locked->id,
+                    // Sandbox ไม่มีเงินออกจริง → ไม่ล็อกคำขอ (แอดมินยังโอนจริง/แนบสลิป/ตีกลับได้ตามปกติ)
+                    'active_withdrawal_id' => $sandbox ? null : $locked->id,
                 ]);
             });
         } catch (UniqueConstraintViolationException) {
@@ -263,6 +323,12 @@ class WithdrawalPayoutService
             }
 
             $settings ??= BankPayoutSetting::current();
+            if ($payout->isSandbox() && ! $settings->isSandbox()) {
+                // เปลี่ยนไปใช้เงินจริงแล้ว รายการทดสอบที่ค้างไม่มีความหมาย — ปิดทิ้ง (ไม่มีเงินเกี่ยวข้อง)
+                $this->markFailed($payout, 'sandbox_closed', 'ปิดรายการทดสอบ เพราะเปลี่ยนไปใช้ Production แล้ว');
+
+                return $payout->fresh();
+            }
             if ($payout->environment && $settings->environment !== $payout->environment) {
                 // ตั้งค่าถูกสลับ sandbox/production ระหว่างรอผล — ห้ามถามผิดเซิร์ฟเวอร์ (คำตอบ "ไม่พบ/ล้ม" จะหลอกให้คืนเงินผิด)
                 $payout->appendLog('inquiry_skipped', ['reason' => 'environment_changed', 'current' => $settings->environment]);
@@ -283,11 +349,15 @@ class WithdrawalPayoutService
             if ($bankStatus === 'CONFIRM_COMPLETED') {
                 $this->markCompleted($payout);
             } elseif (in_array($bankStatus, ['CONFIRM_FAILED', 'CANCELED', 'CANCELLED'], true)) {
-                $reason = trim(($res['error_message'] ?? '').(isset($res['error_code']) ? " (code {$res['error_code']})" : ''));
-                $this->markFailed($payout, (string) ($res['error_code'] ?? $bankStatus), 'ธนาคารแจ้งว่าโอนไม่สำเร็จ'.($reason !== '' ? ': '.$reason : ''));
-            } elseif ($ageMinutes >= self::STUCK_MINUTES && ! $this->hasLogStep($payout, 'stuck_notified')) {
+                $this->handleBankFailure($payout, $bankStatus, $res, $startedAt);
+            }
+
+            if ($payout->isOpen() && $ageMinutes >= self::STUCK_MINUTES && ! $this->hasLogStep($payout, 'stuck_notified')) {
                 $payout->appendLog('stuck_notified');
-                $payout->error_message = $this->clip('รอผลจากธนาคารเกิน '.self::STUCK_MINUTES.' นาที — ตรวจรายการเดินบัญชีบริษัทแล้วปิดผลเองในหน้าคำขอ', 500);
+                // ธนาคารตอบอะไรมาแล้ว (เช่น timeout/รายการซ้ำ) → คงข้อความนั้นไว้ให้แอดมินเห็น
+                if (! in_array($bankStatus, ['CONFIRM_FAILED', 'CANCELED', 'CANCELLED'], true)) {
+                    $payout->error_message = $this->clip('รอผลจากธนาคารเกิน '.self::STUCK_MINUTES.' นาที — ตรวจรายการเดินบัญชีบริษัทแล้วปิดผลเองในหน้าคำขอ', 500);
+                }
                 $payout->save();
                 $this->notifyProblem($payout, 'โอนผ่าน SCB ยังไม่ทราบผลเกิน '.self::STUCK_MINUTES.' นาที — กรุณาตรวจรายการเดินบัญชีแล้วปิดผลเอง');
             }
@@ -301,11 +371,61 @@ class WithdrawalPayoutService
     }
 
     /**
+     * ธนาคารตอบว่า "ไม่สำเร็จ" — ตัดสินว่าเชื่อได้แล้วหรือยัง
+     *
+     * 🐛 แก้ 2026-12-22: เดิมปิดเป็นล้มทันทีที่เห็น CONFIRM_FAILED → ปลดล็อกให้โอนใหม่/คืนเงินได้เลย
+     *    แต่ SCB ระบุว่าสถานะเป็นที่สิ้นสุดหลัง 45 นาที และรหัส timeout/รายการซ้ำอาจตัดเงินไปแล้ว = จ่ายสองรอบ
+     *
+     * @param  array<string, mixed>  $res  คำตอบจาก ScbPayoutClient::inquiry()
+     */
+    protected function handleBankFailure(WithdrawalPayout $payout, string $bankStatus, array $res, ?\DateTimeInterface $startedAt): void
+    {
+        $code = trim((string) ($res['error_code'] ?? ''));
+        $reason = trim(($res['error_message'] ?? '').($code !== '' ? " (code {$code})" : ''));
+        $text = 'ธนาคารแจ้งว่าโอนไม่สำเร็จ'.($reason !== '' ? ': '.$reason : '');
+
+        $confirmedAt = $payout->confirmed_at ?? $startedAt;
+        $isFinal = $confirmedAt && \Illuminate\Support\Carbon::instance($confirmedAt)->diffInMinutes(now(), true) >= self::BANK_FINAL_MINUTES;
+        $isDefinite = $bankStatus !== 'CONFIRM_FAILED' || in_array($code, self::DEFINITE_FAILURE_CODES, true);
+
+        // Sandbox ไม่มีเงินจริง ไม่ต้องรอ
+        if ($payout->isSandbox() || ($isFinal && $isDefinite)) {
+            $this->markFailed($payout, $code !== '' ? $code : $bankStatus, $text);
+
+            return;
+        }
+
+        $payout->error_code = $this->clip($code !== '' ? $code : $bankStatus, 50);
+        $payout->error_message = $this->clip($text.($isDefinite
+            ? ' — รอครบ '.self::BANK_FINAL_MINUTES.' นาทีให้ผลเป็นที่สิ้นสุดก่อน ระบบจะปลดให้สั่งใหม่เอง (กันจ่ายซ้ำ)'
+            : ' — รหัสนี้ยืนยันไม่ได้ว่าเงินไม่ออก ต้องตรวจรายการเดินบัญชีบริษัทแล้วปิดผลเอง (กันจ่ายซ้ำ)'), 500);
+        $payout->save();
+    }
+
+    /**
      * แอดมินปิดผลเอง หลังตรวจรายการเดินบัญชีบริษัท — ใช้เมื่อธนาคารไม่ตอบสถานะเกิน STUCK_MINUTES
      *
      * @param  string  $outcome  completed | failed
      */
     public function resolveManually(WithdrawalPayout $payout, string $outcome, User $admin, string $note): WithdrawalPayout
+    {
+        // ล็อกตัวเดียวกับ runTransfer/reconcile — ห้ามปิดผลเองทับรายการที่กำลังคุยกับธนาคารอยู่
+        $lock = Cache::lock('withdrawal-payout:'.$payout->id, 60);
+        if (! $lock->get()) {
+            throw new Exception('ระบบกำลังถามสถานะรายการนี้กับธนาคาร กรุณารอสักครู่แล้วลองใหม่');
+        }
+
+        try {
+            return $this->resolveLocked($payout, $outcome, $admin, $note);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * ปิดผลเอง (ถือล็อกของรายการไว้แล้ว)
+     */
+    protected function resolveLocked(WithdrawalPayout $payout, string $outcome, User $admin, string $note): WithdrawalPayout
     {
         $payout->refresh();
         if (! $payout->isOpen()) {
@@ -359,6 +479,12 @@ class WithdrawalPayoutService
                 'confirmed_at' => $payout->confirmed_at ?? $p->confirmed_at,
             ])->save();
 
+            // 🐛 แก้ 2026-12-22: เดิมผลจาก Sandbox ปิดคำขอถอนจริงเป็น "โอนแล้ว" ทั้งที่ไม่มีเงินออก
+            //    ตอนนี้บันทึกผลไว้ที่รายการทดสอบอย่างเดียว คำขอยังรอโอนจริง
+            if ($p->isSandbox()) {
+                return;
+            }
+
             $w = WithdrawalRequest::whereKey($p->withdrawal_request_id)->lockForUpdate()->first();
             if (! $w || ! $w->isApproved()) {
                 // ไม่ควรเกิด (ตีกลับ/ปิดด้วยสลิปถูกกันไว้ระหว่างโอน) — เงินออกแล้วแต่คำขอไม่อยู่ในสถานะรอโอน
@@ -392,6 +518,9 @@ class WithdrawalPayoutService
                 ]),
             ]);
 
+            // 🧾 ค่าธรรมเนียม/ภาษีที่หักไว้ → ลงบัญชีระบบ (transaction เดียวกับการปิดคำขอ)
+            $this->feeLedger->recordWithdrawal($w);
+
             $this->walletService->logAction(
                 $w->wallet,
                 'transaction_success',
@@ -416,15 +545,25 @@ class WithdrawalPayoutService
 
     protected function markFailed(WithdrawalPayout $payout, string $code, string $message, bool $notify = true): void
     {
-        $payout->fill([
-            'status' => WithdrawalPayout::STATUS_FAILED,
-            'active_withdrawal_id' => null,
-            'failed_at' => now(),
-            'error_code' => $this->clip($code, 50),
-            'error_message' => $this->clip($message, 500),
-        ])->save();
+        // 🔒 (2026-12-22) ล็อกแถว + ปิดเป็นล้มได้เฉพาะรายการที่ยังเปิดอยู่ — ห้ามทับรายการที่ปิดเป็น "สำเร็จ" ไปแล้ว
+        $closed = DB::transaction(function () use ($payout, $code, $message) {
+            $p = WithdrawalPayout::whereKey($payout->id)->lockForUpdate()->first();
+            if (! $p || ! $p->isOpen()) {
+                return false;
+            }
 
-        if ($notify) {
+            return $p->fill([
+                'status' => WithdrawalPayout::STATUS_FAILED,
+                'active_withdrawal_id' => null,
+                'failed_at' => now(),
+                'error_code' => $this->clip($code, 50),
+                'error_message' => $this->clip($message, 500),
+                'log' => $payout->log,
+            ])->save();
+        });
+        $payout->refresh();
+
+        if ($closed && $notify) {
             $this->notifyProblem($payout, 'โอนผ่าน SCB ไม่สำเร็จ: '.$message.' — คำขอยังรอโอน (สั่งโอนใหม่ / โอนเองแนบสลิป / ตีกลับคืนเงิน)');
         }
     }
@@ -508,8 +647,27 @@ class WithdrawalPayoutService
         return false;
     }
 
+    /**
+     * แจ้งแอดมินว่าคำขอที่ระบบอนุมัติเองไม่ได้ถูกโอนอัตโนมัติ (เกินเพดาน/ยังไม่ผ่านทดสอบ)
+     */
+    protected function notifyAutoSkipped(int $withdrawalId, string $reason): void
+    {
+        try {
+            if ($withdrawal = WithdrawalRequest::find($withdrawalId)) {
+                $this->notifications->notifyAdminPayoutProblem($withdrawal, 'ไม่ได้โอนอัตโนมัติ: '.$reason.' — กรุณาเปิดคำขอแล้วสั่งโอนเอง');
+            }
+        } catch (\Throwable $e) {
+            Log::warning('WithdrawalPayoutService: แจ้งแอดมินไม่สำเร็จ', ['withdrawal_id' => $withdrawalId, 'error' => $e->getMessage()]);
+        }
+    }
+
     protected function notifyProblem(WithdrawalPayout $payout, string $message): void
     {
+        // รายการทดสอบไม่มีเงินเกี่ยวข้อง — แอดมินเห็นผลในหน้าคำขอแล้ว ไม่ต้องแจ้งเตือน
+        if ($payout->isSandbox()) {
+            return;
+        }
+
         try {
             $withdrawal = $payout->withdrawalRequest;
             if ($withdrawal) {

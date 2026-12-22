@@ -62,10 +62,10 @@
             const o = Object.assign({ size: 34, pulse: false, label: '' }, opts || {});
             const v = this.toneVar(tone);
             const ring = o.pulse ? 'box-shadow:0 0 0 6px color-mix(in srgb, var(' + v + ') 30%, transparent), 0 6px 14px rgba(0,0,0,.28);' : 'box-shadow:0 6px 14px rgba(0,0,0,.28);';
-            const label = o.label ? '<span style="position:absolute; top:100%; left:50%; transform:translate(-50%,3px); white-space:nowrap; font-size:10.5px; font-weight:700; padding:2px 7px; border-radius:10px; background:var(--surf); color:var(--ink); box-shadow:var(--card-shadow-sm);">' + this.esc(o.label) + '</span>' : '';
-            const html = '<span style="position:relative; display:grid; place-items:center; width:' + o.size + 'px; height:' + o.size + 'px; border-radius:50%;'
-                + ' background:linear-gradient(135deg, var(' + v + '), color-mix(in srgb, var(' + v + ') 70%, var(--ink)));'
-                + ' color:var(--w-on); border:3px solid var(--surf); ' + ring + ' font-size:' + Math.round(o.size * 0.4) + 'px;">'
+            const label = o.label ? '<span style="position:absolute; top:100%; left:50%; transform:translate(-50%,3px); white-space:nowrap; font-size:10.5px; font-weight:700; padding:2px 7px; border-radius:10px; background:var(--surf); color:var(--ink); box-shadow:var(--card-shadow-sm)">' + this.esc(o.label) + '</span>' : '';
+            const html = '<span style="position:relative; display:grid; place-items:center; width:' + o.size + 'px; height:' + o.size + 'px; border-radius:50%; '
+                + ' background:var(' + v + '); '
+                + ' color:var(--w-on); border:3px solid var(--surf); ' + ring + ' font-size:' + Math.round(o.size * 0.4) + 'px">'
                 + '<i class="fas ' + (icon || 'fa-location-dot') + '"></i>' + label + '</span>';
             return L.divIcon({ className: 'w1-pin', html: html, iconSize: [o.size, o.size], iconAnchor: [o.size / 2, o.size / 2], popupAnchor: [0, -o.size / 2] });
         },

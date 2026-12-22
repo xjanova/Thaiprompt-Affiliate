@@ -1,595 +1,310 @@
-{{-- resources/views/admin/fortune/horoscope/form.blade.php --}}
-{{-- ฟอร์มสร้าง/แก้ไขแคมเปญดวงรายวัน — ธีม V4 นวลทองคำ (create+edit ร่วมไฟล์) --}}
-
-@extends('layouts.admin-v4')
+{{-- ฟอร์มสร้าง/แก้ไขแคมเปญดวงรายวัน — โครง "ฟอร์ม" (create + edit ร่วมไฟล์) --}}
+@extends('layouts.admin-royal')
 
 @section('title', $pageTitle)
 
-@php
-    // ค่าคงที่สไตล์ field V4 (อ้าง var ทั้งหมด ห้าม hardcode เทา/ขาว)
-    // label ของ field
-    $lblStyle = 'display:block; font-size:13px; font-weight:600; color:var(--ink); margin-bottom:6px;';
-    // คำอธิบายย่อย
-    $hintStyle = 'font-size:12px; color:var(--ink2); margin-top:6px; line-height:1.5;';
-    // กล่อง input (.tp-well .tp-input) — input/textarea วางข้างใน transparent
-    $fieldInner = 'width:100%; background:transparent; border:0; outline:0; padding:11px 14px; color:var(--ink); font-size:14px;';
-    // select ข้างใน well
-    $selInner = 'width:100%; background:transparent; border:0; outline:0; padding:11px 14px; color:var(--ink); font-size:14px; cursor:pointer;';
-@endphp
-
 @section('content')
-<div style="display:flex; flex-direction:column; gap:18px;" x-data="horoscopeCampaignForm()">
+<x-royal.page-header :title="$pageTitle" icon="fa-calendar-day" sub="แพลตฟอร์ม · AI · เวลาโพส · prompt" :back="route('admin.fortune.horoscope.index')" />
 
-    {{-- หัวข้อ --}}
-    <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
-        <div>
-            <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · ระบบดูดวง · ดวงรายวันอัตโนมัติ</div>
-            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">🔮 {{ $pageTitle }}</h1>
-            <p class="tp-muted" style="margin:6px 0 0; font-size:13px;">ตั้งค่าแพลตฟอร์ม · AI provider · เวลาโพส · prompt template</p>
-        </div>
-        <a href="{{ route('admin.fortune.horoscope.index') }}" class="tp-btn">
-            <i class="fas fa-arrow-left"></i> กลับ
-        </a>
-    </div>
-
-    {{-- แจ้งข้อผิดพลาด validation --}}
-    @if($errors->any())
-        <div class="tp-card" style="border-left:4px solid #d9534f;">
-            <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
-                <i class="fas fa-circle-exclamation" style="color:#d9534f;"></i>
-                <span style="font-weight:700; color:#d9534f;">กรุณาแก้ไขข้อผิดพลาด</span>
-            </div>
-            <ul style="margin:0; padding-left:20px; color:var(--ink2); font-size:13px; line-height:1.7;">
-                @foreach($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
+<form method="POST" action="{{ $isEdit ? route('admin.fortune.horoscope.update', $campaign) : route('admin.fortune.horoscope.store') }}" x-data="horoscopeCampaignForm()" data-once>
+    @csrf
+    @if($isEdit)
+        @method('PUT')
     @endif
 
-    <form method="POST"
-          action="{{ $isEdit ? route('admin.fortune.horoscope.update', $campaign) : route('admin.fortune.horoscope.store') }}">
-        @csrf
-        @if($isEdit)
-            @method('PUT')
-        @endif
-
-        <div style="display:flex; flex-direction:column; gap:18px;">
-
-            {{-- ============================================================ --}}
-            {{-- Section 1: ข้อมูลทั่วไป --}}
-            {{-- ============================================================ --}}
-            <div class="tp-card">
-                <div class="tp-section-h" style="margin-bottom:16px;">
-                    <i class="fas fa-pen-to-square" style="color:var(--accent2);"></i>
-                    <span>ข้อมูลทั่วไป</span>
+    <div class="space-y-4 md:space-y-5">
+        <section class="tr-card">
+            <x-royal.section title="ข้อมูลทั่วไป" icon="fa-pen">
+            <div class="grid md:grid-cols-2 gap-4">
+                <div>
+                    <label class="tr-label" for="f-name">ชื่อแคมเปญ <span class="req">*</span></label>
+                    <input id="f-name" type="text" name="name" value="{{ old('name', $campaign->name) }}" placeholder="เช่น ดวงรายวัน หน้าเพจหลัก" class="tr-input" required>
+                    @error('name')<p class="tr-help text-tr-danger">{{ $message }}</p>@enderror
                 </div>
-
-                <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px;">
-                    {{-- ชื่อแคมเปญ --}}
-                    <div>
-                        <label style="{{ $lblStyle }}">ชื่อแคมเปญ <span style="color:#d9534f;">*</span></label>
-                        <div class="tp-well tp-input" style="padding:0;">
-                            <input type="text" name="name"
-                                   value="{{ old('name', $campaign->name) }}"
-                                   style="{{ $fieldInner }}"
-                                   placeholder="เช่น ดวงรายวัน หน้าเพจหลัก"
-                                   required>
-                        </div>
-                    </div>
-
-                    {{-- คำอธิบาย --}}
-                    <div>
-                        <label style="{{ $lblStyle }}">คำอธิบาย</label>
-                        <div class="tp-well tp-input" style="padding:0;">
-                            <input type="text" name="description"
-                                   value="{{ old('description', $campaign->description) }}"
-                                   style="{{ $fieldInner }}"
-                                   placeholder="คำอธิบายสั้นๆ">
-                        </div>
-                    </div>
+                <div>
+                    <label class="tr-label" for="f-description">คำอธิบาย</label>
+                    <input id="f-description" type="text" name="description" value="{{ old('description', $campaign->description) }}" placeholder="คำอธิบายสั้นๆ" class="tr-input" >
+                    @error('description')<p class="tr-help text-tr-danger">{{ $message }}</p>@enderror
                 </div>
             </div>
-
-            {{-- ============================================================ --}}
-            {{-- Section 2: แพลตฟอร์มที่จะโพส --}}
-            {{-- ============================================================ --}}
-            <div class="tp-card">
-                <div class="tp-section-h" style="margin-bottom:16px;">
-                    <i class="fas fa-tower-broadcast" style="color:var(--accent2);"></i>
-                    <span>แพลตฟอร์มที่จะโพส</span>
-                </div>
-
-                {{-- Toggle: ใช้ Token จากการตั้งค่าดูดวง --}}
-                <label class="tp-inset-sm" style="display:flex; align-items:flex-start; gap:12px; cursor:pointer; padding:14px; border-left:3px solid #5689b8; margin-bottom:18px;">
-                    <input type="hidden" name="use_fortune_settings_tokens" value="0">
-                    <input type="checkbox" name="use_fortune_settings_tokens" value="1"
-                           x-model="useFortuneTokens"
-                           style="width:18px; height:18px; margin-top:2px; accent-color:#5689b8; cursor:pointer;"
-                           {{ old('use_fortune_settings_tokens', $campaign->use_fortune_settings_tokens ?? true) ? 'checked' : '' }}>
-                    <div>
-                        <span style="font-weight:700; color:var(--ink);">ใช้ Token จากการตั้งค่าดูดวง</span>
-                        <p style="{{ $hintStyle }}">ดึง Facebook Page Token / LINE Channel Access Token จากหน้าตั้งค่าระบบดูดวงอัตโนมัติ</p>
-                    </div>
+            </x-royal.section>
+        </section>
+        <section class="tr-card">
+            <x-royal.section title="แพลตฟอร์มที่จะโพส" icon="fa-tower-broadcast">
+                <input type="hidden" name="use_fortune_settings_tokens" value="0">
+                <label class="tr-option">
+                    <input type="checkbox" class="tr-check" name="use_fortune_settings_tokens" value="1" x-model="useFortuneTokens" @checked(old('use_fortune_settings_tokens', $campaign->use_fortune_settings_tokens ?? true))>
+                    <span><span class="block font-semibold">ใช้ Token จากการตั้งค่าดูดวง</span><span class="tr-help block">ดึง Facebook Page Token / LINE Channel Access Token จากหน้าตั้งค่าระบบดูดวงอัตโนมัติ</span></span>
                 </label>
+            <div class="grid lg:grid-cols-2 gap-4 mt-4 items-start">
+                <div class="rounded-xl border border-tr-border p-4 space-y-3 min-w-0">
+                <input type="hidden" name="post_to_facebook" value="0">
+                <label class="tr-option">
+                    <input type="checkbox" class="tr-check" name="post_to_facebook" value="1" x-model="postToFacebook" @checked(old('post_to_facebook', $campaign->post_to_facebook))>
+                    <span><span class="block font-semibold">โพสลง Facebook Page</span></span>
+                </label>
+                <div x-show="postToFacebook && !useFortuneTokens" x-cloak class="space-y-3">
+                <div>
+                    <label class="tr-label" for="f-facebook_page_id">Facebook Page ID</label>
+                    <input id="f-facebook_page_id" type="text" name="facebook_page_id" value="{{ old('facebook_page_id', $campaign->facebook_page_id) }}" placeholder="123456789" class="tr-input" >
+                    @error('facebook_page_id')<p class="tr-help text-tr-danger">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label class="tr-label" for="f-facebook_page_token">Page Access Token</label>
+                    <input id="f-facebook_page_token" type="password" name="facebook_page_token" value="{{ old('facebook_page_token') }}" placeholder="{{ $isEdit && $campaign->facebook_page_token ? '••••••• (มีค่าอยู่แล้ว เว้นว่าง = ใช้ค่าเดิม)' : 'EAAx...' }}" class="tr-input" autocomplete="new-password">
+                    @error('facebook_page_token')<p class="tr-help text-tr-danger">{{ $message }}</p>@enderror
+                </div>
+                </div>
+                <p class="tr-hint" x-show="postToFacebook && useFortuneTokens" x-cloak><i class="fas fa-circle-info" aria-hidden="true"></i> จะใช้ Token จากหน้าตั้งค่าดูดวงอัตโนมัติ</p>
+                </div>
 
-                <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px;">
-                    {{-- Facebook --}}
-                    <div class="tp-inset" style="padding:16px;">
-                        <label style="display:flex; align-items:center; gap:10px; cursor:pointer; margin-bottom:14px;">
-                            <input type="hidden" name="post_to_facebook" value="0">
-                            <input type="checkbox" name="post_to_facebook" value="1"
-                                   x-model="postToFacebook"
-                                   style="width:18px; height:18px; accent-color:#5689b8; cursor:pointer;"
-                                   {{ old('post_to_facebook', $campaign->post_to_facebook) ? 'checked' : '' }}>
-                            <span style="font-weight:700; color:var(--ink);">📘 โพสลง Facebook Page</span>
+                <div class="rounded-xl border border-tr-border p-4 space-y-3 min-w-0">
+                <input type="hidden" name="post_to_line" value="0">
+                <label class="tr-option">
+                    <input type="checkbox" class="tr-check" name="post_to_line" value="1" x-model="postToLine" @checked(old('post_to_line', $campaign->post_to_line))>
+                    <span><span class="block font-semibold">โพสลง LINE OA (Broadcast)</span></span>
+                </label>
+                <div x-show="postToLine" x-cloak class="space-y-3">
+                    <div class="tr-alert is-warning">
+                        <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+                        <div>
+                            <strong>ข้อจำกัดโควต้า LINE Broadcast</strong>
+                            <ul class="list-disc pl-5">
+                                <li><strong>แพลนฟรี</strong>: ส่งได้ 500 ข้อความ/เดือน</li>
+                                <li><strong>Light</strong>: 5,000 ข้อความ/เดือน</li>
+                                <li><strong>Standard</strong>: 30,000 ข้อความ/เดือน</li>
+                                <li>1 broadcast = จำนวนผู้ติดตาม × 1 ข้อความ</li>
+                            </ul>
+                            @if($isEdit && $campaign->post_to_line)
+                                <p class="mt-1">ใช้ไปเดือนนี้: {{ $campaign->line_used_this_month }}/{{ $campaign->line_monthly_quota }} (เหลือ {{ $campaign->line_quota_remaining }})</p>
+                            @endif
+                        </div>
+                    </div>
+                    <div class="grid sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="tr-label" for="f-line_monthly_quota">โควต้าต่อเดือน</label>
+                    <input id="f-line_monthly_quota" type="number" name="line_monthly_quota" value="{{ old('line_monthly_quota', $campaign->line_monthly_quota ?? 500) }}" placeholder="500" class="tr-input" min="0" step="1">
+                    @error('line_monthly_quota')<p class="tr-help text-tr-danger">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label class="tr-label" for="f-line_quota_warning_threshold">เตือนเมื่อเหลือน้อยกว่า</label>
+                    <input id="f-line_quota_warning_threshold" type="number" name="line_quota_warning_threshold" value="{{ old('line_quota_warning_threshold', $campaign->line_quota_warning_threshold ?? 50) }}" placeholder="50" class="tr-input" min="0" step="1">
+                    @error('line_quota_warning_threshold')<p class="tr-help text-tr-danger">{{ $message }}</p>@enderror
+                </div>
+                    </div>
+                </div>
+                <div x-show="postToLine && !useFortuneTokens" x-cloak>
+                <div>
+                    <label class="tr-label" for="f-line_channel_access_token">LINE Channel Access Token</label>
+                    <input id="f-line_channel_access_token" type="password" name="line_channel_access_token" value="{{ old('line_channel_access_token') }}" placeholder="{{ $isEdit && $campaign->line_channel_access_token ? '••••••• (มีค่าอยู่แล้ว เว้นว่าง = ใช้ค่าเดิม)' : 'Token...' }}" class="tr-input" autocomplete="new-password">
+                    @error('line_channel_access_token')<p class="tr-help text-tr-danger">{{ $message }}</p>@enderror
+                </div>
+                </div>
+                <p class="tr-hint" x-show="postToLine && useFortuneTokens" x-cloak><i class="fas fa-circle-info" aria-hidden="true"></i> จะใช้ Token จากหน้าตั้งค่าดูดวงอัตโนมัติ</p>
+                </div>
+            </div>
+            </x-royal.section>
+        </section>
+        <section class="tr-card">
+            <x-royal.section title="AI สร้างคำทำนายและรูป" icon="fa-robot">
+            <div class="grid md:grid-cols-2 gap-4">
+                <div>
+                    <label class="tr-label" for="f-ai_text_provider">AI สร้างคำทำนาย</label>
+                    <select id="f-ai_text_provider" name="ai_text_provider" class="tr-select">
+                        <option value="auto" @selected(old('ai_text_provider', $campaign->ai_text_provider) === 'auto')>อัตโนมัติ (ลอง key ทุกตัว)</option>
+                        <option value="openai" @selected(old('ai_text_provider', $campaign->ai_text_provider) === 'openai')>OpenAI (GPT)</option>
+                        <option value="gemini" @selected(old('ai_text_provider', $campaign->ai_text_provider) === 'gemini')>Google Gemini</option>
+                        <option value="typhoon" @selected(old('ai_text_provider', $campaign->ai_text_provider) === 'typhoon')>Typhoon (ไทย)</option>
+                        <option value="deepseek" @selected(old('ai_text_provider', $campaign->ai_text_provider) === 'deepseek')>DeepSeek</option>
+                    </select>
+                    <p class="tr-help">"อัตโนมัติ" จะ rotate key ตามที่ตั้งค่าในระบบ FortuneAI</p>
+                </div>
+                <div>
+                    <label class="tr-label" for="f-ai_image_provider">AI สร้างรูปภาพ</label>
+                    <select id="f-ai_image_provider" name="ai_image_provider" class="tr-select">
+                        <option value="pollinations" @selected(old('ai_image_provider', $campaign->ai_image_provider) === 'pollinations')>Pollinations (ฟรี)</option>
+                        <option value="openai" @selected(old('ai_image_provider', $campaign->ai_image_provider) === 'openai')>OpenAI DALL-E</option>
+                        <option value="huggingface" @selected(old('ai_image_provider', $campaign->ai_image_provider) === 'huggingface')>Hugging Face (ฟรี)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="tr-label" for="f-ai_image_model">Image Model</label>
+                    <input id="f-ai_image_model" type="text" name="ai_image_model" value="{{ old('ai_image_model', $campaign->ai_image_model ?? 'flux') }}" placeholder="flux" class="tr-input" >
+                    @error('ai_image_model')<p class="tr-help text-tr-danger">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label class="tr-label" for="f-image_size">ขนาดรูป</label>
+                    <select id="f-image_size" name="image_size" class="tr-select">
+                        <option value="1024x1024" @selected(old('image_size', $campaign->image_size) === '1024x1024')>1024x1024 (สี่เหลี่ยม)</option>
+                        <option value="1024x768" @selected(old('image_size', $campaign->image_size) === '1024x768')>1024x768 (แนวนอน)</option>
+                        <option value="768x1024" @selected(old('image_size', $campaign->image_size) === '768x1024')>768x1024 (แนวตั้ง)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="tr-label" for="f-image_style">สไตล์รูปภาพ</label>
+                    <input id="f-image_style" type="text" name="image_style" value="{{ old('image_style', $campaign->image_style) }}" placeholder="เช่น thai-zodiac, mystical, anime" class="tr-input" >
+                    @error('image_style')<p class="tr-help text-tr-danger">{{ $message }}</p>@enderror
+                </div>
+            </div>
+            <div class="grid md:grid-cols-2 gap-3 mt-4">
+                <div>
+                <input type="hidden" name="include_image" value="0">
+                <label class="tr-option">
+                    <input type="checkbox" class="tr-check" name="include_image" value="1" @checked(old('include_image', $campaign->include_image ?? true))>
+                    <span><span class="block font-semibold">สร้างรูปภาพ AI</span></span>
+                </label>
+                </div>
+                <div>
+                <input type="hidden" name="include_lucky_info" value="0">
+                <label class="tr-option">
+                    <input type="checkbox" class="tr-check" name="include_lucky_info" value="1" @checked(old('include_lucky_info', $campaign->include_lucky_info ?? true))>
+                    <span><span class="block font-semibold">แทรกสีมงคล / เลขมงคล / ทิศมงคล</span></span>
+                </label>
+                </div>
+            </div>
+            </x-royal.section>
+        </section>
+        <section class="tr-card">
+            <x-royal.section title="เวลาและกำหนดการ" icon="fa-clock">
+            <div class="grid md:grid-cols-2 gap-4">
+                <div>
+                    <label class="tr-label" for="f-schedule_time">เวลาโพส</label>
+                    <input id="f-schedule_time" type="time" name="schedule_time" value="{{ old('schedule_time', $campaign->schedule_time ?? '06:00') }}" placeholder="" class="tr-input" >
+                    @error('schedule_time')<p class="tr-help text-tr-danger">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label class="tr-label" for="f-timezone">Timezone</label>
+                    <select id="f-timezone" name="timezone" class="tr-select">
+                        <option value="Asia/Bangkok" @selected(old('timezone', $campaign->timezone) === 'Asia/Bangkok')>Asia/Bangkok (ICT +7)</option>
+                        <option value="UTC" @selected(old('timezone', $campaign->timezone) === 'UTC')>UTC</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="tr-label" for="f-post_format">รูปแบบโพส</label>
+                    <select id="f-post_format" name="post_format" class="tr-select">
+                        <option value="combined" @selected(old('post_format', $campaign->post_format) === 'combined')>รวม 7 วันเป็น 1 โพส</option>
+                        <option value="single" @selected(old('post_format', $campaign->post_format) === 'single')>แยก 7 โพส (แต่ละวันเกิด)</option>
+                    </select>
+                </div>
+            </div>
+            <div class="mt-4">
+                <span class="tr-label">วันที่โพส (เว้นว่าง = ทุกวัน)</span>
+                @php $activeDays = old('active_days', $campaign->active_days ?? []); @endphp
+                <div class="flex flex-wrap gap-2">
+                    @foreach(\App\Models\FortuneHoroscopeCampaign::THAI_DAYS as $idx => $dayName)
+                        @continue($idx > 6){{-- วันที่โพสคือวันตามปฏิทิน 0-6 (พุธกลางคืนใช้กับวันเกิดเท่านั้น) --}}
+                        <label class="tr-option w-auto">
+                            <input type="checkbox" class="tr-check" name="active_days[]" value="{{ $idx }}" @checked(is_array($activeDays) && in_array($idx, $activeDays))>
+                            <span>{{ $dayName }}</span>
                         </label>
-
-                        <div x-show="postToFacebook && !useFortuneTokens" x-transition style="display:flex; flex-direction:column; gap:12px;">
-                            <div>
-                                <label style="{{ $lblStyle }}">Facebook Page ID</label>
-                                <div class="tp-well tp-input" style="padding:0;">
-                                    <input type="text" name="facebook_page_id"
-                                           value="{{ old('facebook_page_id', $campaign->facebook_page_id) }}"
-                                           style="{{ $fieldInner }}"
-                                           placeholder="123456789">
-                                </div>
-                            </div>
-                            <div>
-                                <label style="{{ $lblStyle }}">Page Access Token</label>
-                                <div class="tp-well tp-input" style="padding:0;">
-                                    <input type="password" name="facebook_page_token"
-                                           value="{{ old('facebook_page_token') }}"
-                                           style="{{ $fieldInner }}"
-                                           placeholder="{{ $isEdit && $campaign->facebook_page_token ? '••••••• (มีค่าอยู่แล้ว)' : 'EAAx...' }}">
-                                </div>
-                            </div>
-                        </div>
-                        <div x-show="postToFacebook && useFortuneTokens" x-transition>
-                            <p style="{{ $hintStyle }} color:#5689b8;">ℹ️ จะใช้ Token จากหน้าตั้งค่าดูดวงอัตโนมัติ</p>
-                        </div>
-                    </div>
-
-                    {{-- LINE --}}
-                    <div class="tp-inset" style="padding:16px;">
-                        <label style="display:flex; align-items:center; gap:10px; cursor:pointer; margin-bottom:14px;">
-                            <input type="hidden" name="post_to_line" value="0">
-                            <input type="checkbox" name="post_to_line" value="1"
-                                   x-model="postToLine"
-                                   style="width:18px; height:18px; accent-color:#5aa07e; cursor:pointer;"
-                                   {{ old('post_to_line', $campaign->post_to_line) ? 'checked' : '' }}>
-                            <span style="font-weight:700; color:var(--ink);">💚 โพสลง LINE OA (Broadcast)</span>
+                    @endforeach
+                </div>
+            </div>
+            <div class="mt-4">
+                <span class="tr-label">วันเกิดที่สร้างคำทำนาย (เว้นว่าง = ทุกวันเกิด)</span>
+                @php $targetBirthDays = old('target_birth_days', $campaign->target_birth_days ?? []); @endphp
+                <div class="flex flex-wrap gap-2">
+                    @foreach(\App\Models\FortuneHoroscopeCampaign::THAI_DAYS as $idx => $dayName)
+                        <label class="tr-option w-auto">
+                            <input type="checkbox" class="tr-check" name="target_birth_days[]" value="{{ $idx }}" @checked(is_array($targetBirthDays) && in_array($idx, $targetBirthDays))>
+                            <span>{{ $dayName }}</span>
                         </label>
-
-                        {{-- LINE Quota Warning --}}
-                        <div x-show="postToLine" x-transition
-                             class="tp-inset-sm" style="padding:12px; border-left:3px solid #e0a52e; margin-bottom:14px;">
-                            <div style="display:flex; align-items:flex-start; gap:8px;">
-                                <span style="color:#e0a52e; font-size:16px;">⚠️</span>
-                                <div style="font-size:12px;">
-                                    <p style="font-weight:700; color:#e0a52e; margin:0 0 4px;">ข้อจำกัดโควต้า LINE Broadcast</p>
-                                    <ul style="margin:0; padding-left:18px; color:var(--ink2); line-height:1.7;">
-                                        <li><strong>แพลนฟรี</strong>: ส่งได้ 500 ข้อความ/เดือน</li>
-                                        <li><strong>Light</strong>: 5,000 ข้อความ/เดือน</li>
-                                        <li><strong>Standard</strong>: 30,000 ข้อความ/เดือน</li>
-                                        <li>1 broadcast = จำนวนผู้ติดตาม × 1 ข้อความ</li>
-                                    </ul>
-                                    @if($isEdit && $campaign->post_to_line)
-                                        <div style="margin-top:8px; padding-top:8px; border-top:1px solid var(--sd);">
-                                            <p style="font-weight:700; color:var(--ink); margin:0;">
-                                                📊 ใช้ไปเดือนนี้: {{ $campaign->line_used_this_month }}/{{ $campaign->line_monthly_quota }}
-                                                <span style="color:{{ $campaign->isLineQuotaLow() ? '#d9534f' : '#5aa07e' }};">
-                                                    (เหลือ {{ $campaign->line_quota_remaining }})
-                                                </span>
-                                            </p>
-                                        </div>
-                                    @endif
-                                </div>
-                            </div>
-                        </div>
-
-                        {{-- LINE Quota Settings --}}
-                        <div x-show="postToLine" x-transition style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px;">
-                            <div>
-                                <label style="{{ $lblStyle }}">โควต้าต่อเดือน</label>
-                                <div class="tp-well tp-input" style="padding:0;">
-                                    <input type="number" name="line_monthly_quota"
-                                           value="{{ old('line_monthly_quota', $campaign->line_monthly_quota ?? 500) }}"
-                                           style="{{ $fieldInner }}"
-                                           min="0" step="1" placeholder="500">
-                                </div>
-                            </div>
-                            <div>
-                                <label style="{{ $lblStyle }}">เตือนเมื่อเหลือน้อยกว่า</label>
-                                <div class="tp-well tp-input" style="padding:0;">
-                                    <input type="number" name="line_quota_warning_threshold"
-                                           value="{{ old('line_quota_warning_threshold', $campaign->line_quota_warning_threshold ?? 50) }}"
-                                           style="{{ $fieldInner }}"
-                                           min="0" step="1" placeholder="50">
-                                </div>
-                            </div>
-                        </div>
-
-                        <div x-show="postToLine && !useFortuneTokens" x-transition>
-                            <label style="{{ $lblStyle }}">LINE Channel Access Token</label>
-                            <div class="tp-well tp-input" style="padding:0;">
-                                <input type="password" name="line_channel_access_token"
-                                       value="{{ old('line_channel_access_token') }}"
-                                       style="{{ $fieldInner }}"
-                                       placeholder="{{ $isEdit && $campaign->line_channel_access_token ? '••••••• (มีค่าอยู่แล้ว)' : 'Token...' }}">
-                            </div>
-                        </div>
-                        <div x-show="postToLine && useFortuneTokens" x-transition>
-                            <p style="{{ $hintStyle }} color:#5aa07e;">ℹ️ จะใช้ Token จากหน้าตั้งค่าดูดวงอัตโนมัติ</p>
-                        </div>
-                    </div>
+                    @endforeach
                 </div>
             </div>
-
-            {{-- ============================================================ --}}
-            {{-- Section 3: ตั้งค่า AI Provider --}}
-            {{-- ============================================================ --}}
-            <div class="tp-card">
-                <div class="tp-section-h" style="margin-bottom:16px;">
-                    <i class="fas fa-robot" style="color:var(--accent2);"></i>
-                    <span>ตั้งค่า AI Provider</span>
+            </x-royal.section>
+        </section>
+        <section class="tr-card">
+            <x-royal.section title="การตลาดอัจฉริยะ" icon="fa-bullhorn" hint="AI สร้าง hashtags, CTA และข้อความชวนมีส่วนร่วมให้ทุกโพส">
+            <div class="grid md:grid-cols-2 gap-4">
+                <div>
+                    <label class="tr-label" for="f-page_name">ชื่อเพจ / แบรนด์</label>
+                    <input id="f-page_name" type="text" name="page_name" value="{{ old('page_name', $campaign->page_name) }}" placeholder="เช่น แม่หมอจันทรา" class="tr-input" >
+                    <p class="tr-help">ใช้สร้าง #hashtag แบรนด์อัตโนมัติ</p>
+                    @error('page_name')<p class="tr-help text-tr-danger">{{ $message }}</p>@enderror
                 </div>
-
-                <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px;">
-                    {{-- AI Text Provider --}}
-                    <div>
-                        <label style="{{ $lblStyle }}">AI สร้างคำทำนาย</label>
-                        <div class="tp-well tp-input" style="padding:0;">
-                            <select name="ai_text_provider" style="{{ $selInner }}">
-                                <option value="auto" {{ old('ai_text_provider', $campaign->ai_text_provider) === 'auto' ? 'selected' : '' }}>🔄 อัตโนมัติ (ลอง key ทุกตัว)</option>
-                                <option value="openai" {{ old('ai_text_provider', $campaign->ai_text_provider) === 'openai' ? 'selected' : '' }}>OpenAI (GPT)</option>
-                                <option value="gemini" {{ old('ai_text_provider', $campaign->ai_text_provider) === 'gemini' ? 'selected' : '' }}>Google Gemini</option>
-                                <option value="typhoon" {{ old('ai_text_provider', $campaign->ai_text_provider) === 'typhoon' ? 'selected' : '' }}>Typhoon (ไทย)</option>
-                                <option value="deepseek" {{ old('ai_text_provider', $campaign->ai_text_provider) === 'deepseek' ? 'selected' : '' }}>DeepSeek</option>
-                            </select>
-                        </div>
-                        <p style="{{ $hintStyle }}">"อัตโนมัติ" จะ rotate key ตามที่ตั้งค่าในระบบ FortuneAI</p>
-                    </div>
-
-                    {{-- AI Image Provider --}}
-                    <div>
-                        <label style="{{ $lblStyle }}">AI สร้างรูปภาพ</label>
-                        <div class="tp-well tp-input" style="padding:0;">
-                            <select name="ai_image_provider" style="{{ $selInner }}">
-                                <option value="pollinations" {{ old('ai_image_provider', $campaign->ai_image_provider) === 'pollinations' ? 'selected' : '' }}>🆓 Pollinations (ฟรี)</option>
-                                <option value="openai" {{ old('ai_image_provider', $campaign->ai_image_provider) === 'openai' ? 'selected' : '' }}>OpenAI DALL-E</option>
-                                <option value="huggingface" {{ old('ai_image_provider', $campaign->ai_image_provider) === 'huggingface' ? 'selected' : '' }}>🤗 Hugging Face (ฟรี)</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    {{-- Image Model --}}
-                    <div>
-                        <label style="{{ $lblStyle }}">Image Model</label>
-                        <div class="tp-well tp-input" style="padding:0;">
-                            <input type="text" name="ai_image_model"
-                                   value="{{ old('ai_image_model', $campaign->ai_image_model ?? 'flux') }}"
-                                   style="{{ $fieldInner }}"
-                                   placeholder="flux">
-                        </div>
-                    </div>
-
-                    {{-- Image Size --}}
-                    <div>
-                        <label style="{{ $lblStyle }}">ขนาดรูป</label>
-                        <div class="tp-well tp-input" style="padding:0;">
-                            <select name="image_size" style="{{ $selInner }}">
-                                <option value="1024x1024" {{ old('image_size', $campaign->image_size) === '1024x1024' ? 'selected' : '' }}>1024x1024 (สี่เหลี่ยม)</option>
-                                <option value="1024x768" {{ old('image_size', $campaign->image_size) === '1024x768' ? 'selected' : '' }}>1024x768 (แนวนอน)</option>
-                                <option value="768x1024" {{ old('image_size', $campaign->image_size) === '768x1024' ? 'selected' : '' }}>768x1024 (แนวตั้ง)</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    {{-- Image Style --}}
-                    <div style="grid-column:1/-1;">
-                        <label style="{{ $lblStyle }}">สไตล์รูปภาพ</label>
-                        <div class="tp-well tp-input" style="padding:0;">
-                            <input type="text" name="image_style"
-                                   value="{{ old('image_style', $campaign->image_style) }}"
-                                   style="{{ $fieldInner }}"
-                                   placeholder="เช่น thai-zodiac, mystical, anime">
-                        </div>
-                    </div>
-                </div>
-
-                {{-- ตัวเลือก --}}
-                <div style="margin-top:18px; display:flex; flex-wrap:wrap; gap:20px;">
-                    <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
-                        <input type="hidden" name="include_image" value="0">
-                        <input type="checkbox" name="include_image" value="1"
-                               style="width:18px; height:18px; accent-color:var(--accent2); cursor:pointer;"
-                               {{ old('include_image', $campaign->include_image ?? true) ? 'checked' : '' }}>
-                        <span style="color:var(--ink);">🖼 สร้างรูปภาพ AI</span>
-                    </label>
-
-                    <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
-                        <input type="hidden" name="include_lucky_info" value="0">
-                        <input type="checkbox" name="include_lucky_info" value="1"
-                               style="width:18px; height:18px; accent-color:var(--accent2); cursor:pointer;"
-                               {{ old('include_lucky_info', $campaign->include_lucky_info ?? true) ? 'checked' : '' }}>
-                        <span style="color:var(--ink);">🍀 แทรกสีมงคล/เลขมงคล/ทิศมงคล</span>
-                    </label>
+                <div>
+                    <label class="tr-label" for="f-page_mention">@mention เพจ (สำหรับ CTA)</label>
+                    <input id="f-page_mention" type="text" name="page_mention" value="{{ old('page_mention', $campaign->page_mention) }}" placeholder="เช่น @แม่หมอจันทรา" class="tr-input" >
+                    @error('page_mention')<p class="tr-help text-tr-danger">{{ $message }}</p>@enderror
                 </div>
             </div>
-
-            {{-- ============================================================ --}}
-            {{-- Section 4: เวลาและกำหนดการ --}}
-            {{-- ============================================================ --}}
-            <div class="tp-card">
-                <div class="tp-section-h" style="margin-bottom:16px;">
-                    <i class="fas fa-clock" style="color:var(--accent2);"></i>
-                    <span>เวลาและกำหนดการ</span>
+            <div class="space-y-3 mt-4">
+                <div>
+                <input type="hidden" name="enable_auto_hashtags" value="0">
+                <label class="tr-option">
+                    <input type="checkbox" class="tr-check" name="enable_auto_hashtags" value="1" x-model="enableAutoHashtags" @checked(old('enable_auto_hashtags', $campaign->enable_auto_hashtags ?? true))>
+                    <span><span class="block font-semibold">Smart Hashtags อัตโนมัติ</span><span class="tr-help block">AI สร้าง hashtags ตามวัน/เดือน/เทรนด์ เช่น #ดวงรายวัน #คนเกิดวันจันทร์ #ดวง2569</span></span>
+                </label>
+                <div x-show="enableAutoHashtags" x-cloak class="mt-2">
+                <div>
+                    <label class="tr-label" for="f-custom_hashtags">Custom Hashtags เพิ่มเติม (ใส่ทุกโพส)</label>
+                    <textarea id="f-custom_hashtags" name="custom_hashtags" rows="2" class="tr-textarea" placeholder="#แม่หมอจันทรา #ดูดวงออนไลน์ #หมอดูAI">{{ old('custom_hashtags', $campaign->custom_hashtags) }}</textarea>
+                    <p class="tr-help">คั่นด้วยช่องว่างหรือเครื่องหมาย , (จะเติม # ให้อัตโนมัติ)</p>
                 </div>
-
-                <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px;">
-                    {{-- เวลาโพส --}}
-                    <div>
-                        <label style="{{ $lblStyle }}">เวลาโพส</label>
-                        <div class="tp-well tp-input" style="padding:0;">
-                            <input type="time" name="schedule_time"
-                                   value="{{ old('schedule_time', $campaign->schedule_time ?? '06:00') }}"
-                                   style="{{ $fieldInner }}">
-                        </div>
-                    </div>
-
-                    {{-- Timezone --}}
-                    <div>
-                        <label style="{{ $lblStyle }}">Timezone</label>
-                        <div class="tp-well tp-input" style="padding:0;">
-                            <select name="timezone" style="{{ $selInner }}">
-                                <option value="Asia/Bangkok" {{ old('timezone', $campaign->timezone) === 'Asia/Bangkok' ? 'selected' : '' }}>Asia/Bangkok (ICT +7)</option>
-                                <option value="UTC" {{ old('timezone', $campaign->timezone) === 'UTC' ? 'selected' : '' }}>UTC</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    {{-- Post Format --}}
-                    <div>
-                        <label style="{{ $lblStyle }}">รูปแบบโพส</label>
-                        <div class="tp-well tp-input" style="padding:0;">
-                            <select name="post_format" style="{{ $selInner }}">
-                                <option value="combined" {{ old('post_format', $campaign->post_format) === 'combined' ? 'selected' : '' }}>รวม 7 วันเป็น 1 โพส</option>
-                                <option value="single" {{ old('post_format', $campaign->post_format) === 'single' ? 'selected' : '' }}>แยก 7 โพส (แต่ละวันเกิด)</option>
-                            </select>
-                        </div>
-                    </div>
                 </div>
-
-                {{-- วันที่ใช้งาน --}}
-                <div style="margin-top:18px;">
-                    <label style="{{ $lblStyle }}">วันที่โพส (เว้นว่าง = ทุกวัน)</label>
-                    <div style="display:flex; flex-wrap:wrap; gap:10px;">
-                        @php
-                            $activeDays = old('active_days', $campaign->active_days ?? []);
-                        @endphp
-                        @foreach(\App\Models\FortuneHoroscopeCampaign::THAI_DAYS as $idx => $dayName)
-                            <label class="tp-inset-sm" style="display:flex; align-items:center; gap:8px; cursor:pointer; padding:9px 14px;">
-                                <input type="checkbox" name="active_days[]" value="{{ $idx }}"
-                                       style="width:16px; height:16px; accent-color:var(--accent2); cursor:pointer;"
-                                       {{ is_array($activeDays) && in_array($idx, $activeDays) ? 'checked' : '' }}>
-                                <span style="font-size:13px; color:var(--ink);">{{ $dayName }}</span>
-                            </label>
-                        @endforeach
-                    </div>
                 </div>
-
-                {{-- วันเกิดที่สร้าง --}}
-                <div style="margin-top:18px;">
-                    <label style="{{ $lblStyle }}">วันเกิดที่สร้างคำทำนาย (เว้นว่าง = ทุกวันเกิด)</label>
-                    <div style="display:flex; flex-wrap:wrap; gap:10px;">
-                        @php
-                            $targetBirthDays = old('target_birth_days', $campaign->target_birth_days ?? []);
-                        @endphp
-                        @foreach(\App\Models\FortuneHoroscopeCampaign::THAI_DAYS as $idx => $dayName)
-                            <label class="tp-inset-sm" style="display:flex; align-items:center; gap:8px; cursor:pointer; padding:9px 14px;">
-                                <input type="checkbox" name="target_birth_days[]" value="{{ $idx }}"
-                                       style="width:16px; height:16px; accent-color:var(--accent2); cursor:pointer;"
-                                       {{ is_array($targetBirthDays) && in_array($idx, $targetBirthDays) ? 'checked' : '' }}>
-                                <span style="font-size:13px; color:var(--ink);">{{ $dayName }}</span>
-                            </label>
-                        @endforeach
-                    </div>
+                <div>
+                <input type="hidden" name="enable_engagement_hooks" value="0">
+                <label class="tr-option">
+                    <input type="checkbox" class="tr-check" name="enable_engagement_hooks" value="1" @checked(old('enable_engagement_hooks', $campaign->enable_engagement_hooks ?? true))>
+                    <span><span class="block font-semibold">Engagement Hooks (ข้อความกระตุ้น)</span><span class="tr-help block">เพิ่มข้อความชวนคอมเมนต์/แชร์/แท็กเพื่อน เช่น "คนเกิดวันจันทร์ คอมเมนต์บอกหน่อย ตรงไหม?"</span></span>
+                </label>
+                </div>
+                <div>
+                <input type="hidden" name="enable_cta" value="0">
+                <label class="tr-option">
+                    <input type="checkbox" class="tr-check" name="enable_cta" value="1" x-model="enableCta" @checked(old('enable_cta', $campaign->enable_cta ?? true))>
+                    <span><span class="block font-semibold">Call-to-Action (CTA)</span><span class="tr-help block">เพิ่มข้อความชวนทักมาดูดวงส่วนตัว เช่น "อยากรู้ดวงละเอียดกว่านี้? ทักมาเลย"</span></span>
+                </label>
+                <div x-show="enableCta" x-cloak class="mt-2">
+                <div>
+                    <label class="tr-label" for="f-cta_text">ข้อความ CTA กำหนดเอง (เว้นว่าง = ใช้ default)</label>
+                    <textarea id="f-cta_text" name="cta_text" rows="2" class="tr-textarea" placeholder="อยากรู้ดวงละเอียดกว่านี้? ทักมาเลย @เพจ">{{ old('cta_text', $campaign->cta_text) }}</textarea>
+                </div>
+                </div>
                 </div>
             </div>
-
-            {{-- ============================================================ --}}
-            {{-- Section 5: การตลาดอัจฉริยะ (Smart Marketing) --}}
-            {{-- ============================================================ --}}
-            <div class="tp-card">
-                <div class="tp-section-h" style="margin-bottom:6px;">
-                    <i class="fas fa-rocket" style="color:var(--accent2);"></i>
-                    <span>การตลาดอัจฉริยะ (Smart Marketing)</span>
-                </div>
-                <p style="{{ $hintStyle }} margin-bottom:18px;">ระบบจะใช้ AI สร้าง hashtags, CTA, engagement hooks อัตโนมัติทุกโพส เพื่อเพิ่ม reach และ engagement</p>
-
-                {{-- Page/Brand Info --}}
-                <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; margin-bottom:18px;">
-                    <div>
-                        <label style="{{ $lblStyle }}">ชื่อเพจ/แบรนด์</label>
-                        <div class="tp-well tp-input" style="padding:0;">
-                            <input type="text" name="page_name"
-                                   value="{{ old('page_name', $campaign->page_name) }}"
-                                   style="{{ $fieldInner }}"
-                                   placeholder="เช่น แม่หมอจันทรา">
-                        </div>
-                        <p style="{{ $hintStyle }}">ใช้สร้าง #hashtag แบรนด์อัตโนมัติ</p>
-                    </div>
-                    <div>
-                        <label style="{{ $lblStyle }}">@mention เพจ (สำหรับ CTA)</label>
-                        <div class="tp-well tp-input" style="padding:0;">
-                            <input type="text" name="page_mention"
-                                   value="{{ old('page_mention', $campaign->page_mention) }}"
-                                   style="{{ $fieldInner }}"
-                                   placeholder="เช่น @แม่หมอจันทรา">
-                        </div>
-                    </div>
-                </div>
-
-                {{-- Toggle Options --}}
-                <div style="display:flex; flex-direction:column; gap:14px; margin-bottom:18px;">
-                    {{-- Auto Hashtags --}}
-                    <div class="tp-inset" style="padding:16px;">
-                        <label style="display:flex; align-items:flex-start; gap:12px; cursor:pointer;">
-                            <input type="hidden" name="enable_auto_hashtags" value="0">
-                            <input type="checkbox" name="enable_auto_hashtags" value="1"
-                                   x-model="enableAutoHashtags"
-                                   style="width:18px; height:18px; margin-top:2px; accent-color:var(--accent2); cursor:pointer;"
-                                   {{ old('enable_auto_hashtags', $campaign->enable_auto_hashtags ?? true) ? 'checked' : '' }}>
-                            <div>
-                                <span style="font-weight:700; color:var(--ink);">#️⃣ Smart Hashtags อัตโนมัติ</span>
-                                <p style="{{ $hintStyle }}">AI สร้าง hashtags อัจฉริยะตามวัน/เดือน/เทรนด์ เช่น #ดวงรายวัน #คนเกิดวันจันทร์ #ดวง2569</p>
-                            </div>
-                        </label>
-
-                        <div x-show="enableAutoHashtags" x-transition style="margin-top:14px;">
-                            <label style="{{ $lblStyle }}">Custom Hashtags เพิ่มเติม (ใส่ทุกโพส)</label>
-                            <div class="tp-well tp-input" style="padding:0;">
-                                <textarea name="custom_hashtags" rows="2"
-                                          style="{{ $fieldInner }} resize:vertical;"
-                                          placeholder="#แม่หมอจันทรา #ดูดวงออนไลน์ #หมอดูAI">{{ old('custom_hashtags', $campaign->custom_hashtags) }}</textarea>
-                            </div>
-                            <p style="{{ $hintStyle }}">คั่นด้วยช่องว่างหรือเครื่องหมาย , (จะเติม # ให้อัตโนมัติ)</p>
-                        </div>
-                    </div>
-
-                    {{-- Engagement Hooks --}}
-                    <div class="tp-inset" style="padding:16px;">
-                        <label style="display:flex; align-items:flex-start; gap:12px; cursor:pointer;">
-                            <input type="hidden" name="enable_engagement_hooks" value="0">
-                            <input type="checkbox" name="enable_engagement_hooks" value="1"
-                                   style="width:18px; height:18px; margin-top:2px; accent-color:var(--accent2); cursor:pointer;"
-                                   {{ old('enable_engagement_hooks', $campaign->enable_engagement_hooks ?? true) ? 'checked' : '' }}>
-                            <div>
-                                <span style="font-weight:700; color:var(--ink);">💬 Engagement Hooks (ข้อความกระตุ้น)</span>
-                                <p style="{{ $hintStyle }}">เพิ่มข้อความชวนคอมเมนต์/แชร์/แท็กเพื่อน เช่น "คนเกิดวันจันทร์ คอมเมนต์บอกหน่อย ตรงไหม?"</p>
-                            </div>
-                        </label>
-                    </div>
-
-                    {{-- CTA --}}
-                    <div class="tp-inset" style="padding:16px;">
-                        <label style="display:flex; align-items:flex-start; gap:12px; cursor:pointer;">
-                            <input type="hidden" name="enable_cta" value="0">
-                            <input type="checkbox" name="enable_cta" value="1"
-                                   x-model="enableCta"
-                                   style="width:18px; height:18px; margin-top:2px; accent-color:var(--accent2); cursor:pointer;"
-                                   {{ old('enable_cta', $campaign->enable_cta ?? true) ? 'checked' : '' }}>
-                            <div>
-                                <span style="font-weight:700; color:var(--ink);">📢 Call-to-Action (CTA)</span>
-                                <p style="{{ $hintStyle }}">เพิ่มข้อความชวนทักมาดูดวงส่วนตัว เช่น "อยากรู้ดวงละเอียดกว่านี้? ทักมาเลย"</p>
-                            </div>
-                        </label>
-
-                        <div x-show="enableCta" x-transition style="margin-top:14px;">
-                            <label style="{{ $lblStyle }}">ข้อความ CTA กำหนดเอง (เว้นว่าง = ใช้ default)</label>
-                            <div class="tp-well tp-input" style="padding:0;">
-                                <textarea name="cta_text" rows="2"
-                                          style="{{ $fieldInner }} resize:vertical;"
-                                          placeholder="🔮 อยากรู้ดวงละเอียดกว่านี้? ทักมาเลย @เพจ">{{ old('cta_text', $campaign->cta_text) }}</textarea>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                {{-- Preview Smart Tags Example --}}
-                <div class="tp-inset-sm" style="padding:14px; border-left:3px solid var(--accent2);">
-                    <p style="font-weight:700; color:var(--accent2); margin:0 0 6px; font-size:13px;">🔮 ตัวอย่าง Hashtags ที่จะถูกสร้างอัตโนมัติ:</p>
-                    <p style="font-size:12px; color:var(--ink2); line-height:1.7; margin:0;">
-                        #ดวงรายวัน #ดูดวง #โหราศาสตร์ไทย #หมอดู #คนเกิดวันจันทร์ #ดวงวันจันทร์ #วันศุกร์
-                        #ดวงกุมภาพันธ์ #ดวง2569 #ดวงดี #โชคลาภ #สีมงคล #ดูดวงฟรี #TGIF
-                    </p>
-                    <p style="font-size:12px; color:var(--ink2); margin:8px 0 0;">* Hashtags จะเปลี่ยนตามวัน/เดือน/เทรนด์อัตโนมัติทุกโพส (สูงสุด 30 tags)</p>
+            <div class="tr-alert mt-4">
+                <i class="fas fa-hashtag" aria-hidden="true"></i>
+                <div>
+                    <strong>ตัวอย่าง Hashtags ที่จะถูกสร้างอัตโนมัติ</strong>
+                    <p>#ดวงรายวัน #ดูดวง #โหราศาสตร์ไทย #หมอดู #คนเกิดวันจันทร์ #ดวงวันจันทร์ #วันศุกร์ #ดวงกุมภาพันธ์ #ดวง2569 #ดวงดี #โชคลาภ #สีมงคล #ดูดวงฟรี #TGIF</p>
+                    <p class="tr-hint">Hashtags จะเปลี่ยนตามวัน/เดือน/เทรนด์อัตโนมัติทุกโพส (สูงสุด 30 tags)</p>
                 </div>
             </div>
-
-            {{-- ============================================================ --}}
-            {{-- Section 6: Prompt Templates --}}
-            {{-- ============================================================ --}}
-            <div class="tp-card">
-                <div class="tp-section-h" style="margin-bottom:16px;">
-                    <i class="fas fa-file-lines" style="color:var(--accent2);"></i>
-                    <span>Prompt Templates</span>
+            </x-royal.section>
+        </section>
+        <section class="tr-card">
+            <x-royal.section title="Prompt Templates" icon="fa-file-lines">
+                <div>
+                    <label class="tr-label" for="f-text_prompt_template">Prompt สร้างคำทำนาย (Text)</label>
+                    <textarea id="f-text_prompt_template" name="text_prompt_template" rows="8" class="tr-textarea" placeholder="สร้างคำทำนายดวงรายวัน...">{{ old('text_prompt_template', $campaign->text_prompt_template) }}</textarea>
+                    <p class="tr-help">ตัวแปรที่ใช้ได้: <code class="tr-code">{target_date}</code> วันที่เป้าหมาย, <code class="tr-code">{birth_day_name}</code> ชื่อวันเกิด, <code class="tr-code">{main_planet}</code> ดาวประจำวัน, <code class="tr-code">{element}</code> ธาตุ, <code class="tr-code">{lucky_color}</code> สีมงคล, <code class="tr-code">{friend_planets}</code> ดาวมิตร, <code class="tr-code">{enemy_planets}</code> ดาวศัตรู, <code class="tr-code">{planet_positions}</code> ตำแหน่งดาว</p>
                 </div>
-
-                {{-- Text Prompt --}}
-                <div style="margin-bottom:18px;">
-                    <label style="{{ $lblStyle }}">Prompt สร้างคำทำนาย (Text)</label>
-                    <div class="tp-well tp-input" style="padding:0;">
-                        <textarea name="text_prompt_template" rows="8"
-                                  style="{{ $fieldInner }} font-family:monospace; resize:vertical;"
-                                  placeholder="สร้างคำทำนายดวงรายวัน...">{{ old('text_prompt_template', $campaign->text_prompt_template) }}</textarea>
-                    </div>
-                    <div class="tp-inset-sm" style="margin-top:10px; padding:12px; font-size:12px; color:var(--ink2); line-height:1.8;">
-                        <p style="font-weight:700; margin:0 0 4px; color:var(--ink);">ตัวแปรที่ใช้ได้:</p>
-                        <code style="color:var(--accent2);">{target_date}</code> วันที่เป้าหมาย,
-                        <code style="color:var(--accent2);">{birth_day_name}</code> ชื่อวันเกิด,
-                        <code style="color:var(--accent2);">{main_planet}</code> ดาวประจำวัน,
-                        <code style="color:var(--accent2);">{element}</code> ธาตุ,
-                        <code style="color:var(--accent2);">{lucky_color}</code> สีมงคล,
-                        <code style="color:var(--accent2);">{friend_planets}</code> ดาวมิตร,
-                        <code style="color:var(--accent2);">{enemy_planets}</code> ดาวศัตรู,
-                        <code style="color:var(--accent2);">{planet_positions}</code> ตำแหน่งดาว
-                    </div>
-                </div>
-
-                {{-- Image Prompt --}}
-                <div style="margin-bottom:18px;">
-                    <label style="{{ $lblStyle }}">Prompt สร้างรูปภาพ (Image)</label>
-                    <div class="tp-well tp-input" style="padding:0;">
-                        <textarea name="image_prompt_template" rows="4"
-                                  style="{{ $fieldInner }} font-family:monospace; resize:vertical;"
-                                  placeholder="Thai astrology zodiac card...">{{ old('image_prompt_template', $campaign->image_prompt_template) }}</textarea>
-                    </div>
-                    <div class="tp-inset-sm" style="margin-top:10px; padding:12px; font-size:12px; color:var(--ink2); line-height:1.8;">
-                        <p style="font-weight:700; margin:0 0 4px; color:var(--ink);">ตัวแปรที่ใช้ได้:</p>
-                        <code style="color:var(--accent2);">{birth_day_name}</code>,
-                        <code style="color:var(--accent2);">{main_planet}</code>,
-                        <code style="color:var(--accent2);">{element}</code>,
-                        <code style="color:var(--accent2);">{lucky_color}</code>,
-                        <code style="color:var(--accent2);">{image_style}</code>
-                    </div>
-                </div>
-
-                {{-- Post Header/Footer --}}
-                <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px;">
-                    <div>
-                        <label style="{{ $lblStyle }}">Header โพส</label>
-                        <div class="tp-well tp-input" style="padding:0;">
-                            <textarea name="post_header_template" rows="3"
-                                      style="{{ $fieldInner }} resize:vertical;"
-                                      placeholder="🔮✨ ดวงรายวัน {target_date} ✨🔮">{{ old('post_header_template', $campaign->post_header_template) }}</textarea>
-                        </div>
-                    </div>
-                    <div>
-                        <label style="{{ $lblStyle }}">Footer โพส</label>
-                        <div class="tp-well tp-input" style="padding:0;">
-                            <textarea name="post_footer_template" rows="3"
-                                      style="{{ $fieldInner }} resize:vertical;"
-                                      placeholder="#ดวงรายวัน #ดูดวง">{{ old('post_footer_template', $campaign->post_footer_template) }}</textarea>
-                        </div>
-                    </div>
+            <div class="mt-4">
+                <div>
+                    <label class="tr-label" for="f-image_prompt_template">Prompt สร้างรูปภาพ (Image)</label>
+                    <textarea id="f-image_prompt_template" name="image_prompt_template" rows="4" class="tr-textarea" placeholder="Thai astrology zodiac card...">{{ old('image_prompt_template', $campaign->image_prompt_template) }}</textarea>
+                    <p class="tr-help">ตัวแปรที่ใช้ได้: <code class="tr-code">{birth_day_name}</code>, <code class="tr-code">{main_planet}</code>, <code class="tr-code">{element}</code>, <code class="tr-code">{lucky_color}</code>, <code class="tr-code">{image_style}</code></p>
                 </div>
             </div>
-
-            {{-- ============================================================ --}}
-            {{-- ปุ่มบันทึก --}}
-            {{-- ============================================================ --}}
-            <div style="display:flex; flex-wrap:wrap; justify-content:flex-end; gap:12px;">
-                <a href="{{ route('admin.fortune.horoscope.index') }}" class="tp-btn">ยกเลิก</a>
-                <button type="submit" class="tp-btn tp-btn-primary">
-                    {{ $isEdit ? '💾 บันทึกการแก้ไข' : '✨ สร้างแคมเปญ' }}
-                </button>
+            <div class="grid md:grid-cols-2 gap-4 mt-4">
+                <div>
+                    <label class="tr-label" for="f-post_header_template">Header โพส</label>
+                    <textarea id="f-post_header_template" name="post_header_template" rows="3" class="tr-textarea" placeholder="ดวงรายวัน {target_date}">{{ old('post_header_template', $campaign->post_header_template) }}</textarea>
+                </div>
+                <div>
+                    <label class="tr-label" for="f-post_footer_template">Footer โพส</label>
+                    <textarea id="f-post_footer_template" name="post_footer_template" rows="3" class="tr-textarea" placeholder="#ดวงรายวัน #ดูดวง">{{ old('post_footer_template', $campaign->post_footer_template) }}</textarea>
+                </div>
             </div>
+            </x-royal.section>
+        </section>
+    </div>
 
-        </div>
-    </form>
-</div>
+    <x-royal.savebar :label="$isEdit ? 'บันทึกการแก้ไข' : 'สร้างแคมเปญ'" :cancel="route('admin.fortune.horoscope.index')" />
+</form>
 @endsection
 
 @push('scripts')

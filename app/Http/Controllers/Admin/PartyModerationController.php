@@ -12,6 +12,7 @@ use App\Services\Moderation\PartyCatalog;
 use App\Services\Moderation\PartyModerationService;
 use App\Services\Moderation\PartyReputationService;
 use App\Services\Moderation\PartyResolver;
+use App\Support\AdminErrorText;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -123,7 +124,7 @@ class PartyModerationController extends Controller
                 $data['admin_note'] ?? null,
             );
         } catch (ModerationException $e) {
-            return back()->with('error', $e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         } catch (\Throwable $e) {
             Log::error('Admin moderation: resolve failed', ['report_id' => $report->id, 'error' => $e->getMessage()]);
 
@@ -184,7 +185,7 @@ class PartyModerationController extends Controller
             $until = ! empty($data['days']) ? Carbon::now()->addDays((int) $data['days']) : null;
             $this->moderation->ban((int) $data['user_id'], $data['role'], Auth::user(), $data['reason'], $until);
         } catch (ModerationException $e) {
-            return back()->with('error', $e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         } catch (\Throwable $e) {
             Log::error('Admin moderation: ban failed', ['user_id' => $data['user_id'], 'error' => $e->getMessage()]);
 

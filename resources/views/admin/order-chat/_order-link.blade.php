@@ -15,7 +15,7 @@
 @endphp
 @if($chatConversation)
     <a href="{{ route('admin.order-chat.thread', ['type' => $chatType, 'order' => $chatOrderId]) }}"
-       class="tp-btn tp-btn-sm"
+       class="tr-btn tr-btn-sm"
        title="ดูแชท/บันทึกการโทรระหว่างผู้ซื้อ ร้าน และไรเดอร์">
         <i class="fas fa-comments"></i> แชทออเดอร์ ({{ number_format((int) $chatConversation->message_count) }})
     </a>

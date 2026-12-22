@@ -1,79 +1,51 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
-@section('title', 'Rich Menu Management')
+@section('title', 'จัดการ Rich Menu')
 
 @section('content')
-<div class="container-fluid px-4 py-6">
-    <div class="relative mb-8 overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-500 via-purple-600 to-pink-700 p-8 shadow-2xl">
-        <div class="relative flex items-center justify-between">
-            <div>
-                <h1 class="text-3xl font-bold text-white mb-1">Rich Menu Management</h1>
-                <p class="text-purple-100">Create interactive menus for LINE chat</p>
-            </div>
-            <a href="{{ route('admin.line-bot.rich-menu.create') }}"
-               class="px-6 py-3 glass-fusion backdrop-blur-md border border-white/30 text-white rounded-xl hover:glass-fusion transition">
-                <i class="fas fa-plus mr-2"></i>New Rich Menu
-            </a>
-        </div>
-    </div>
+<div class="space-y-4 md:space-y-5">
+    <x-royal.page-header title="Rich Menu" icon="fa-table-cells-large" sub="เมนูกดในห้องแชท LINE">
+        <a href="{{ route('admin.line-bot.rich-menu.thaiprompt') }}" class="tr-btn"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> Rich Menu Thaiprompt</a>
+        <a href="{{ route('admin.line-bot.rich-menu.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> สร้าง Rich Menu</a>
+    </x-royal.page-header>
 
-    @if(session('success'))
-        <div class="mb-6 p-4 rounded-xl bg-green-50 border border-green-200">
-            <p class="text-green-800"><i class="fas fa-check-circle mr-2"></i>{{ session('success') }}</p>
-        </div>
-    @endif
-
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 md:gap-5">
         @forelse($richMenus as $menu)
-            <div class="glass-fusion rounded-2xl shadow-lg border overflow-hidden border border-white/20 dark:border-white/10">
-                @if($menu->menu_image_url)
-                    <img src="{{ $menu->menu_image_url }}" alt="{{ $menu->name }}" class="w-full h-48 object-cover">
+            <article class="tr-card overflow-hidden flex flex-col">
+                @if($menu->image_path)
+                    <img src="{{ asset('storage/'.$menu->image_path) }}" alt="{{ $menu->name }}" loading="lazy" class="w-full h-44 object-contain bg-tr-sunken">
                 @else
-                    <div class="w-full h-48 bg-gradient-to-br from-purple-100 to-pink-100 flex items-center justify-center">
-                        <i class="fas fa-image text-4xl text-purple-300"></i>
-                    </div>
+                    <div class="w-full h-44 grid place-items-center bg-tr-sunken text-tr-muted"><i class="fas fa-image text-3xl" aria-hidden="true"></i></div>
                 @endif
-
-                <div class="p-6">
-                    <div class="flex items-center justify-between mb-2">
-                        <h3 class="text-lg font-bold text-gray-900">{{ $menu->name }}</h3>
-                        @if($menu->is_default)
-                            <span class="px-3 py-1 bg-green-100 text-green-800 rounded-full text-xs font-bold">
-                                <i class="fas fa-check-circle mr-1"></i>Default
-                            </span>
-                        @endif
+                <div class="p-4 flex-1 flex flex-col gap-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <h2 class="font-bold truncate m-0">{{ $menu->name }}</h2>
+                        @if($menu->is_default)<x-royal.status tone="success" icon="fa-star" label="เมนูหลัก" />@endif
                     </div>
-
-                    <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">{{ $menu->chat_bar_text }}</p>
-
-                    <div class="flex gap-2">
-                        @if(!$menu->is_default)
-                            <form method="POST" action="{{ route('admin.line-bot.rich-menu.set-default', $menu->id) }}" class="flex-1">
+                    <p class="tr-hint m-0"><i class="fas fa-comment" aria-hidden="true"></i> {{ $menu->chat_bar_text }}</p>
+                    <div class="flex flex-wrap gap-2 mt-auto pt-2">
+                        @unless($menu->is_default)
+                            <form method="POST" action="{{ route('admin.line-bot.rich-menu.set-default', $menu->id) }}" data-once>
                                 @csrf
-                                <button type="submit" class="w-full px-4 py-2 bg-green-100 text-green-700 rounded-xl hover:bg-green-200 transition text-sm font-semibold">
-                                    <i class="fas fa-star mr-1"></i>Set Default
-                                </button>
+                                <button type="submit" class="tr-btn tr-btn-sm"><i class="fas fa-star" aria-hidden="true"></i> ตั้งเป็นเมนูหลัก</button>
                             </form>
-                        @endif
-                        <a href="{{ route('admin.line-bot.rich-menu.edit', $menu->id) }}"
-                           class="flex-1 px-4 py-2 bg-purple-100 text-purple-700 rounded-xl hover:bg-purple-200 transition text-sm font-semibold text-center">
-                            <i class="fas fa-edit mr-1"></i>Edit
-                        </a>
+                        @endunless
+                        <a href="{{ route('admin.line-bot.rich-menu.edit', $menu->id) }}" class="tr-btn tr-btn-sm"><i class="fas fa-pen" aria-hidden="true"></i> แก้ไข</a>
+                        <form method="POST" action="{{ route('admin.line-bot.rich-menu.destroy', $menu->id) }}" class="ml-auto"
+                              data-confirm="ลบ Rich Menu “{{ $menu->name }}” ใช่หรือไม่?" data-confirm-tone="danger" data-confirm-ok="ลบ">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="tr-btn tr-btn-sm tr-btn-danger-outline"><i class="fas fa-trash" aria-hidden="true"></i> ลบ</button>
+                        </form>
                     </div>
                 </div>
-            </div>
+            </article>
         @empty
-            <div class="col-span-3 glass-fusion rounded-2xl shadow-lg p-12 text-center border border-white/20 dark:border-white/10">
-                <div class="w-24 h-24 rounded-full bg-purple-100 flex items-center justify-center mx-auto mb-6">
-                    <i class="fas fa-th-large text-purple-500 text-4xl"></i>
-                </div>
-                <h3 class="text-2xl font-bold text-gray-900 mb-2">No Rich Menus Yet</h3>
-                <p class="text-gray-600 dark:text-gray-400 mb-6">Create your first rich menu</p>
-                <a href="{{ route('admin.line-bot.rich-menu.create') }}"
-                   class="inline-block px-6 py-3 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-xl">
-                    <i class="fas fa-plus mr-2"></i>Create First Menu
-                </a>
-            </div>
+            <x-royal.card class="md:col-span-2 xl:col-span-3">
+                <x-royal.empty icon="fa-table-cells-large" title="ยังไม่มี Rich Menu" text="สร้างเมนูแรกของคุณ">
+                    <a href="{{ route('admin.line-bot.rich-menu.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> สร้าง Rich Menu</a>
+                </x-royal.empty>
+            </x-royal.card>
         @endforelse
     </div>
 </div>

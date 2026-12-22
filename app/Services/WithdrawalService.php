@@ -8,6 +8,7 @@ use App\Models\Wallet;
 use App\Models\WalletDebt;
 use App\Models\WalletSetting;
 use App\Models\WithdrawalRequest;
+use App\Services\Wallet\WalletFeeLedger;
 use App\Support\AccountEmail;
 use Exception;
 use Illuminate\Support\Facades\DB;
@@ -208,7 +209,9 @@ class WithdrawalService
             );
 
             // Check if auto-approve is enabled
-            if (! WalletSetting::withdrawalRequiresApproval($amount)) {
+            //    บัญชียังไม่ยืนยัน (ยื่นได้เพราะปิดสวิตช์ไว้) → ระบบอนุมัติเองไม่ได้ ส่งเข้าคิวแอดมินแทน
+            if (! WalletSetting::withdrawalRequiresApproval($amount)
+                && PayoutAccountVerificationService::approvalBlockedReason($paymentMethod, $request) === null) {
                 $this->approveWithdrawal($request, null);
             } else {
                 // Notify user
@@ -257,6 +260,12 @@ class WithdrawalService
             // 🧾 F14/M7: หนี้เกิดหลังยื่นคำขอ (ถูกดึงคืนคอมระหว่างรออนุมัติ) → ห้ามอนุมัติ ให้ปฏิเสธเพื่อคืนเงินเข้ากระเป๋า
             if (DebtCollectionService::hasActiveDebt((int) $locked->user_id)) {
                 throw new Exception('อนุมัติไม่ได้: ผู้ใช้มียอดค้างชำระ '.number_format((float) WalletDebt::getTotalDebtForUser((int) $locked->user_id), 2).' บาท กรุณาปฏิเสธคำขอนี้ (เงินจะคืนเข้ากระเป๋า)');
+            }
+
+            // 🏦 (2026-12-22) กฎเจ้าของ: บัญชีปลายทางยังไม่ยืนยัน = ห้ามอนุมัติ (lock แถวบัญชี กันถูกเพิกถอน/แก้ระหว่างกดอนุมัติ)
+            $method = $locked->payment_method_id ? PaymentMethod::whereKey($locked->payment_method_id)->lockForUpdate()->first() : null;
+            if ($reason = PayoutAccountVerificationService::approvalBlockedReason($method, $locked)) {
+                throw new Exception('อนุมัติไม่ได้: '.$reason);
             }
 
             $request->update([
@@ -395,6 +404,9 @@ class WithdrawalService
                 'transfer_completed_at' => now(),
             ]);
 
+            // 🧾 ค่าธรรมเนียม/ภาษีที่หักไว้ → ลงบัญชีระบบ (transaction เดียวกับการปิดคำขอ)
+            app(WalletFeeLedger::class)->recordWithdrawal($request);
+
             // Notify user
             $this->notificationService->notifyWithdrawalCompleted($request->user, $request);
 
@@ -492,7 +504,7 @@ class WithdrawalService
         return WithdrawalRequest::where('user_id', $user->id)
             ->with(['paymentMethod', 'approvedBy', 'rejectedBy'])
             ->orderBy('created_at', 'desc')
-            ->paginate($perPage);
+            ->paginate($perPage)->withQueryString();
     }
 
     /**
@@ -503,7 +515,7 @@ class WithdrawalService
         return WithdrawalRequest::pending()
             ->with(['user', 'wallet', 'paymentMethod'])
             ->orderBy('created_at', 'asc')
-            ->paginate($perPage);
+            ->paginate($perPage)->withQueryString();
     }
 
     /**
@@ -534,7 +546,7 @@ class WithdrawalService
             $query->where('payment_type', $filters['payment_type']);
         }
 
-        return $query->orderBy('created_at', 'desc')->paginate($perPage);
+        return $query->orderBy('created_at', 'desc')->paginate($perPage)->withQueryString();
     }
 
     /**

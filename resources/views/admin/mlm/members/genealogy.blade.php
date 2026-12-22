@@ -1,27 +1,28 @@
 {{--
-    ผังผู้บริโภค (PV) ของสมาชิกคนเดียว (แอดมิน) — MlmMemberController::genealogy · ธีม V4 (คลาส mld-* ใน public/theme-v4/admin-mlm.css)
-    ตัววาดผัง: public/assets/js/org-chart-viewer.js (รองรับโหมดมืดผ่าน html.dark ของธีม V4)
+    ผังผู้บริโภค (PV) ของสมาชิกคนเดียว (แอดมิน) — MlmMemberController::genealogy · ธีม admin-royal (tr-*)
+    ตัววาดผัง: public/assets/js/org-chart-viewer.js (รองรับโหมดมืดผ่าน html.dark)
 
     (2026-12-18) ยกจาก admin-v3 → V4 · ป้ายภาษาไทย · ไม่มีชื่อแผน/รายได้รวม · Binary เฉพาะเมื่อเปิด binary_enabled
                  · แตะโหนด = หน้าต่างรายละเอียดของตัววาดผัง · ผังผู้บริหารของคนนี้ = ลิงก์ไปหน้าผังผู้บริหาร
     ตัวแปร: $member, $treeData, $treeType ('unilevel'|'binary'), $maxDepth, $binaryEnabled,
            $directReferrals · $consumerTeamTotal (นับจากผังจริง ไม่ใช้ตัวนับที่เก็บไว้ซึ่งอาจค้าง)
 --}}
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', 'ผังผู้บริโภค · '.($member->user?->name ?? $member->member_code))
 
 @push('styles')
-@include('admin.mlm.partials.styles')
 <style>
 /* กล่องผัง — ความสูงตามจอ (ตัววาดผังต้องการกล่องที่มีความสูงแน่นอน) */
 .mlg-chart { height:calc(100vh - 360px); min-height:460px; max-height:820px; padding:0; overflow:hidden; }
 @media (max-width: 768px) { .mlg-chart { height:calc(100vh - 280px); min-height:380px; } }
 .mlg-chart > div { width:100%; height:100%; }
+/* ตัวเลขจำนวนคน/ชั้นของตัววาดผัง ซ้ำกับการ์ดสรุปด้านล่าง → ซ่อน */
+.mlg-chart .n8n-stats { display:none !important; }
 .mlg-ctrl { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:14px 16px; }
-.mlg-ctrl label { font-size:12px; font-weight:700; color:var(--ink2); display:flex; align-items:center; gap:8px; }
-.mlg-ctrl select { min-width:130px; }
-.mlg-legend { display:flex; flex-wrap:wrap; gap:8px 14px; font-size:11.5px; color:var(--ink2); }
+.mlg-ctrl label { font-size:12px; font-weight:700; color:var(--tr-muted); display:flex; align-items:center; gap:8px; }
+.mlg-ctrl select { width:auto; min-width:130px; }
+.mlg-legend { display:flex; flex-wrap:wrap; gap:8px 14px; font-size:11.5px; color:var(--tr-muted); }
 .mlg-legend i { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; vertical-align:middle; }
 </style>
 @endpush
@@ -34,50 +35,34 @@
 @endphp
 
 @section('content')
-<div class="mld">
+<div class="space-y-4 md:space-y-5">
 
-    <header class="mld-head">
-        <div>
-            <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · สมาชิก · ผัง</div>
-            <h1 class="mld-title">{{ $isBinary ? 'ผัง Binary' : 'ผังผู้บริโภค (PV)' }} ของ {{ $name }}</h1>
-            <p class="mld-sub">
-                {{ $member->member_code }} ·
-                @if($isBiz)
-                    <span class="mld-tag mld-tag--mg"><i class="fas fa-crown"></i> นักธุรกิจ</span>
-                @else
-                    <span class="mld-tag mld-tag--pv"><i class="fas fa-leaf"></i> ผู้บริโภค</span>
-                @endif
-                · แตะกล่องสมาชิกเพื่อดูรายละเอียด
-            </p>
-        </div>
-        <div class="mld-actions">
-            <a href="{{ route('admin.mlm.members.show', $member) }}" class="tp-btn"><i class="fas fa-id-card"></i> หน้าสมาชิก</a>
-            <a href="{{ route('admin.mlm.members.index') }}" class="tp-btn"><i class="fas fa-arrow-left"></i> กลับรายชื่อ</a>
-        </div>
-    </header>
+    <x-royal.page-header :title="($isBinary ? 'ผัง Binary' : 'ผังผู้บริโภค (PV)').' ของ '.$name" icon="fa-sitemap" class="!mb-0" :sub="$member->member_code.' · '.($isBiz ? 'นักธุรกิจ' : 'ผู้บริโภค').' · แตะกล่องสมาชิกเพื่อดูรายละเอียด'" :back="route('admin.mlm.members.index')">
+        <a href="{{ route('admin.mlm.members.show', $member) }}" class="tr-btn"><i class="fas fa-id-card" aria-hidden="true"></i> หน้าสมาชิก</a>
+    </x-royal.page-header>
 
-    <nav class="mld-tabs" aria-label="เลือกผัง">
-        <a href="{{ route('admin.mlm.members.genealogy', ['member' => $member, 'depth' => $maxDepth]) }}" class="{{ $isBinary ? '' : 'is-on' }}" @if(! $isBinary) aria-current="page" @endif>
+    <nav class="tr-tabs" aria-label="เลือกผัง">
+        <a href="{{ route('admin.mlm.members.genealogy', ['member' => $member, 'depth' => $maxDepth]) }}" class="tr-tab" @if(! $isBinary) aria-current="page" @endif>
             <i class="fas fa-leaf"></i> ผังผู้บริโภค (PV)
         </a>
         @if($isBiz)
-            <a href="{{ route('admin.mlm.genealogy.management', ['member' => $member->id]) }}"><i class="fas fa-crown"></i> ผังผู้บริหาร</a>
+            <a class="tr-tab" href="{{ route('admin.mlm.genealogy.management', ['member' => $member->id]) }}"><i class="fas fa-crown"></i> ผังผู้บริหาร</a>
         @endif
         @if($binaryEnabled)
-            <a href="{{ route('admin.mlm.members.genealogy', ['member' => $member, 'type' => 'binary', 'depth' => $maxDepth]) }}" class="{{ $isBinary ? 'is-on' : '' }}" @if($isBinary) aria-current="page" @endif>
+            <a href="{{ route('admin.mlm.members.genealogy', ['member' => $member, 'type' => 'binary', 'depth' => $maxDepth]) }}" class="tr-tab" @if($isBinary) aria-current="page" @endif>
                 <i class="fas fa-code-branch"></i> Binary
             </a>
         @endif
     </nav>
 
     @unless($isBiz)
-        <p class="mld-muted"><i class="fas fa-circle-info"></i> สมาชิกนี้เป็นผู้บริโภค จึงไม่มีผังผู้บริหาร — เลื่อนเป็นนักธุรกิจได้ที่หน้าสมาชิก</p>
+        <p class="tr-hint"><i class="fas fa-circle-info"></i> สมาชิกนี้เป็นผู้บริโภค จึงไม่มีผังผู้บริหาร — เลื่อนเป็นนักธุรกิจได้ที่หน้าสมาชิก</p>
     @endunless
 
-    <div class="tp-card mlg-ctrl">
+    <div class="tr-card mlg-ctrl">
         <label for="mlg-depth">
             <i class="fas fa-layer-group"></i> แสดงลึก
-            <select id="mlg-depth" class="mld-input" aria-label="ความลึกของผัง">
+            <select id="mlg-depth" class="tr-select" aria-label="ความลึกของผัง">
                 {{-- ค่าที่ส่งมาทาง URL (1–10) ที่ไม่อยู่ในชุดปกติ ให้มีในรายการด้วย ไม่งั้นช่องจะโชว์ค่าผิด --}}
                 @foreach(collect([3, 5, 7, 10, (int) $maxDepth])->unique()->sort()->values() as $d)
                     <option value="{{ $d }}" @selected($maxDepth === $d)>{{ $d }} ชั้น</option>
@@ -85,50 +70,35 @@
             </select>
         </label>
         <div class="mlg-legend" aria-label="ความหมายของสี">
-            <span><i style="background:#10b981"></i>ใช้งาน</span>{{-- สีต้องตรงกับที่ org-chart-viewer.js ใช้ --}}
-            <span><i style="background:#f59e0b"></i>ช่วงผ่อนผัน</span>
-            <span><i style="background:#6b7280"></i>ไม่ใช้งาน</span>
-            <span><i style="background:#ef4444"></i>ระงับ</span>
+            <span><i class="bg-tr-success-fill"></i>ใช้งาน</span>{{-- สีต้องตรงกับที่ org-chart-viewer.js ใช้ --}}
+            <span><i class="bg-tr-warning-fill"></i>ช่วงผ่อนผัน</span>
+            <span><i style="background:var(--tr-muted)"></i>ไม่ใช้งาน</span>
+            <span><i class="bg-tr-danger-fill"></i>ระงับ</span>
         </div>
     </div>
 
     @if($treeData)
-        <div class="tp-card mlg-chart"><div id="org-chart-viewer" role="img" aria-label="ผังสายงานของ {{ $name }}"></div></div>
+        <div class="tr-card mlg-chart"><div id="org-chart-viewer" role="img" aria-label="ผังสายงานของ {{ $name }}"></div></div>
     @else
-        <div class="tp-card mld-card">
-            <p class="mld-empty"><i class="fas fa-triangle-exclamation"></i> โหลดผังไม่สำเร็จ — ลองรีเฟรชหน้า หรือเลือกความลึกน้อยลง (ระบบบันทึกสาเหตุไว้แล้ว)</p>
+        <div class="tr-card tr-card-body">
+            <p class="tr-empty"><i class="fas fa-triangle-exclamation"></i> โหลดผังไม่สำเร็จ — ลองรีเฟรชหน้า หรือเลือกความลึกน้อยลง (ระบบบันทึกสาเหตุไว้แล้ว)</p>
         </div>
     @endif
 
-    <div class="mld-kpis">
-        <div class="tp-card mld-kpi mld-tree-pv">
-            <span class="mld-kpi__ic"><i class="fas fa-users"></i></span>
-            <div><div class="mld-kpi__lbl">คนในผังที่แสดง</div><div class="mld-kpi__val" id="mlg-node-count">-</div><div class="mld-kpi__sub">ลึกสุด {{ $maxDepth }} ชั้น</div></div>
-        </div>
-        @if($isBinary)
-            <div class="tp-card mld-kpi mld-tree-pv">
-                <span class="mld-kpi__ic"><i class="fas fa-arrow-left"></i></span>
-                <div><div class="mld-kpi__lbl">ขาซ้าย</div><div class="mld-kpi__val">{{ $num($member->left_leg_members) }}</div><div class="mld-kpi__sub">คน</div></div>
-            </div>
-            <div class="tp-card mld-kpi mld-tree-pv">
-                <span class="mld-kpi__ic"><i class="fas fa-arrow-right"></i></span>
-                <div><div class="mld-kpi__lbl">ขาขวา</div><div class="mld-kpi__val">{{ $num($member->right_leg_members) }}</div><div class="mld-kpi__sub">คน</div></div>
-            </div>
-        @else
-            <div class="tp-card mld-kpi mld-tree-pv">
-                <span class="mld-kpi__ic"><i class="fas fa-user-plus"></i></span>
-                <div><div class="mld-kpi__lbl">แนะนำตรง</div><div class="mld-kpi__val">{{ $num($directReferrals) }}</div><div class="mld-kpi__sub">สมัครด้วยรหัสของคนนี้</div></div>
-            </div>
-            <div class="tp-card mld-kpi mld-tree-pv">
-                <span class="mld-kpi__ic"><i class="fas fa-users"></i></span>
-                <div><div class="mld-kpi__lbl">ทีมผังผู้บริโภค</div><div class="mld-kpi__val">{{ $num($consumerTeamTotal) }}</div><div class="mld-kpi__sub">5 ชั้นที่ได้คอม PV</div></div>
-            </div>
-            <div class="tp-card mld-kpi mld-tree-pv">
-                <span class="mld-kpi__ic"><i class="fas fa-layer-group"></i></span>
-                <div><div class="mld-kpi__lbl">ชั้นลึกสุดที่มีคน</div><div class="mld-kpi__val" id="mlg-max-depth">-</div><div class="mld-kpi__sub">ในช่วงที่แสดง</div></div>
-            </div>
-        @endif
-    </div>
+    @php
+        // ตัวเลขสองช่องเติมด้วย JS หลังวาดผังเสร็จ (คง id เดิม)
+        $live = fn (string $id) => new \Illuminate\Support\HtmlString('<span id="'.$id.'">-</span>');
+        $kpis = [['label' => 'คนในผังที่แสดง', 'value' => $live('mlg-node-count'), 'icon' => 'fa-users', 'note' => 'ลึกสุด '.$maxDepth.' ชั้น']];
+        if ($isBinary) {
+            $kpis[] = ['label' => 'ขาซ้าย', 'value' => $num($member->left_leg_members), 'icon' => 'fa-arrow-left', 'unit' => 'คน'];
+            $kpis[] = ['label' => 'ขาขวา', 'value' => $num($member->right_leg_members), 'icon' => 'fa-arrow-right', 'unit' => 'คน'];
+        } else {
+            $kpis[] = ['label' => 'แนะนำตรง', 'value' => $num($directReferrals), 'icon' => 'fa-user-plus', 'note' => 'สมัครด้วยรหัสของคนนี้'];
+            $kpis[] = ['label' => 'ทีมผังผู้บริโภค', 'value' => $num($consumerTeamTotal), 'icon' => 'fa-users', 'note' => '5 ชั้นที่ได้คอม PV'];
+            $kpis[] = ['label' => 'ชั้นลึกสุดที่มีคน', 'value' => $live('mlg-max-depth'), 'icon' => 'fa-layer-group', 'note' => 'ในช่วงที่แสดง'];
+        }
+    @endphp
+    <x-royal.stats :items="$kpis" />
 </div>
 @endsection
 

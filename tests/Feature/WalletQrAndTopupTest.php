@@ -32,6 +32,8 @@ class WalletQrAndTopupTest extends TestCase
     {
         $user = User::factory()->create(['role' => 'user', 'kyc_status' => 'approved']);
         $wallet = Wallet::factory()->create(['user_id' => $user->id, 'balance' => $balance, 'status' => 'active']);
+        // 🔐 (2026-12-22) โอนเงินต้องมี PIN ทุกกระเป๋า
+        $wallet->forceFill(['pin_hash' => password_hash('123456', PASSWORD_DEFAULT)])->save();
 
         return [$user, $wallet];
     }
@@ -61,6 +63,7 @@ class WalletQrAndTopupTest extends TestCase
             $this->actingAs($user)->postJson(route('user.wallet.qr-transfer.process'), [
                 'wallet_address' => $to->wallet_address,
                 'amount' => 100,
+                'pin' => '123456',
             ])->assertOk()->assertJsonPath('success', true)->assertHeaderMissing('X-Idempotent-Replay');
         }
 

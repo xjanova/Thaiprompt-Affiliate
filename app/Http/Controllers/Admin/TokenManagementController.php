@@ -7,6 +7,7 @@ use App\Models\TPIXToken;
 use App\Services\TPIX\CMCIntegrationService;
 use App\Services\TPIX\CoinControlService;
 use App\Services\TPIX\TokenFactoryService;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
@@ -228,22 +229,6 @@ class TokenManagementController extends Controller
     }
 
     /**
-     * Coin Control Page
-     */
-    public function coinControl($id)
-    {
-        $token = TPIXToken::findOrFail($id);
-
-        // Get control actions history
-        $actions = $token->controlActions()
-            ->with('admin')
-            ->orderBy('created_at', 'desc')
-            ->paginate(20);
-
-        return view('admin.tokens.coin-control', compact('token', 'actions'));
-    }
-
-    /**
      * Mint Tokens (Admin Action)
      */
     public function mint(Request $request, $id)
@@ -267,7 +252,7 @@ class TokenManagementController extends Controller
 
             return redirect()->back()->with('success', 'Tokens minted successfully! TX: '.$result['tx_hash']);
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Failed to mint: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e, 'สร้างเหรียญเพิ่มไม่สำเร็จ'));
         }
     }
 
@@ -295,7 +280,7 @@ class TokenManagementController extends Controller
 
             return redirect()->back()->with('success', 'Tokens burned successfully! TX: '.$result['tx_hash']);
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Failed to burn: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e, 'เผาเหรียญไม่สำเร็จ'));
         }
     }
 
@@ -321,7 +306,7 @@ class TokenManagementController extends Controller
 
             return redirect()->back()->with('success', 'Address frozen successfully!');
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Failed to freeze: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e, 'อายัดไม่สำเร็จ'));
         }
     }
 
@@ -347,7 +332,7 @@ class TokenManagementController extends Controller
 
             return redirect()->back()->with('success', 'Address unfrozen successfully!');
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Failed to unfreeze: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e, 'ปลดอายัดไม่สำเร็จ'));
         }
     }
 
@@ -371,7 +356,7 @@ class TokenManagementController extends Controller
 
             return redirect()->back()->with('success', 'Token paused successfully!');
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Failed to pause: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e, 'หยุดเหรียญไม่สำเร็จ'));
         }
     }
 
@@ -395,18 +380,8 @@ class TokenManagementController extends Controller
 
             return redirect()->back()->with('success', 'Token unpaused successfully!');
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Failed to unpause: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e, 'เปิดใช้งานเหรียญไม่สำเร็จ'));
         }
-    }
-
-    /**
-     * CMC Integration Page
-     */
-    public function cmcIntegration()
-    {
-        $tokens = TPIXToken::whereNotNull('cmc_id')->with('creator')->paginate(20);
-
-        return view('admin.tokens.cmc-integration', compact('tokens'));
     }
 
     /**
@@ -440,7 +415,7 @@ class TokenManagementController extends Controller
 
             return redirect()->back()->with('success', 'Token imported from CMC: '.$listing->name.' ('.$listing->symbol.')');
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Failed to import: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e, 'นำเข้าไม่สำเร็จ'));
         }
     }
 
@@ -460,7 +435,7 @@ class TokenManagementController extends Controller
 
             return redirect()->back()->with('success', 'Token synced with CMC successfully! New price: '.$token->fresh()->current_price_tpix.' TPIX');
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Failed to sync: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e, 'ซิงก์ข้อมูลไม่สำเร็จ'));
         }
     }
 
@@ -484,50 +459,6 @@ class TokenManagementController extends Controller
             ->log('เชื่อมโยง token กับ CMC ID: '.$request->cmc_id);
 
         return redirect()->back()->with('success', 'Token linked to CMC ID: '.$request->cmc_id);
-    }
-
-    /**
-     * แสดง CMC Sync Logs
-     *
-     * แสดง logs การ sync ข้อมูลกับ CoinMarketCap
-     *
-     * @param  int  $id  Token ID
-     * @return \Illuminate\View\View
-     */
-    public function cmcLogs($id)
-    {
-        $token = TPIXToken::findOrFail($id);
-
-        // ดึง logs จาก activity log
-        $logs = activity()
-            ->performedOn($token)
-            ->where('description', 'like', '%CMC%')
-            ->orWhere('description', 'like', '%sync%')
-            ->orderBy('created_at', 'desc')
-            ->paginate(20);
-
-        return view('admin.tokens.cmc-logs', compact('token', 'logs'));
-    }
-
-    /**
-     * แสดง Control Actions History
-     *
-     * แสดงประวัติการควบคุม token (mint, burn, freeze, pause)
-     *
-     * @param  int  $id  Token ID
-     * @return \Illuminate\View\View
-     */
-    public function controlActions($id)
-    {
-        $token = TPIXToken::findOrFail($id);
-
-        // ดึง control actions จาก activity log
-        $actions = activity()
-            ->performedOn($token)
-            ->orderBy('created_at', 'desc')
-            ->paginate(20);
-
-        return view('admin.tokens.control-actions', compact('token', 'actions'));
     }
 
     /**
@@ -556,15 +487,15 @@ class TokenManagementController extends Controller
     public function update(Request $request, $id)
     {
         $request->validate([
-            'name' => 'required|string|max:255',
-            'symbol' => 'required|string|max:10',
+            'name' => 'required|string|max:100',
+            'symbol' => 'required|string|max:20',
             'description' => 'nullable|string',
             'website' => 'nullable|url|max:255',
             'whitepaper_url' => 'nullable|url|max:255',
             'is_verified' => 'boolean',
             'is_listed' => 'boolean',
             'is_featured' => 'boolean',
-            'status' => 'in:draft,deploying,deployed,verified,active,paused,suspended',
+            'status' => 'in:draft,deploying,deployed,verified,active,paused,suspended,failed',
         ]);
 
         $token = TPIXToken::findOrFail($id);
@@ -588,24 +519,5 @@ class TokenManagementController extends Controller
 
         return redirect()->route('admin.tokens.show', $token->id)
             ->with('success', 'อัพเดทข้อมูล Token สำเร็จ!');
-    }
-
-    /**
-     * Update Token Settings
-     */
-    public function updateSettings(Request $request, $id)
-    {
-        $request->validate([
-            'is_verified' => 'boolean',
-            'is_listed' => 'boolean',
-            'is_featured' => 'boolean',
-            'status' => 'in:draft,deploying,deployed,verified,active,paused,suspended',
-        ]);
-
-        $token = TPIXToken::findOrFail($id);
-
-        $token->update($request->only(['is_verified', 'is_listed', 'is_featured', 'status']));
-
-        return redirect()->back()->with('success', 'Token settings updated!');
     }
 }
