@@ -1479,6 +1479,11 @@ Route::prefix('v1/maps')->middleware(['auth:sanctum', 'throttle:api'])->name('ap
     Route::post('/search-nearby', [\App\Http\Controllers\Api\GoogleMapsController::class, 'searchNearby'])
         ->name('search-nearby');
 
+    // สาขาแบรนด์ใกล้จุดส่งที่เปิดอยู่ตอนนี้ (Google Places แบบคิดเงิน → จำกัดถี่กว่ากลุ่ม + มีเพดานต่อวันทั้งระบบ)
+    Route::post('/live-branches', [\App\Http\Controllers\Api\GoogleMapsController::class, 'liveBranches'])
+        ->middleware('throttle:5,1,maps-live-branches')
+        ->name('live-branches');
+
     // รายละเอียดสถานที่
     Route::get('/place/{placeId}', [\App\Http\Controllers\Api\GoogleMapsController::class, 'getPlaceDetails'])
         ->name('place.details');

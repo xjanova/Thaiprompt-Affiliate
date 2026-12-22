@@ -3,9 +3,14 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\ShippingAddress;
+use App\Services\DeliveryFeeCalculator;
 use App\Services\GoogleMapsService;
+use App\Services\LiveBranchException;
+use App\Services\LiveBranchFinder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * Google Maps API Controller
@@ -190,6 +195,57 @@ class GoogleMapsController extends Controller
                 'error' => \App\Support\SafeLog::exceptionMessage($e),
             ], 500);
         }
+    }
+
+    /**
+     * สาขาแบรนด์ที่ใกล้จุดส่งที่สุดและเปิดอยู่ตอนนี้ (เช็คสดจาก Google ไม่บันทึกผล)
+     *
+     * POST /api/v1/maps/live-branches
+     * ส่ง shipping_address_id (ที่อยู่จัดส่งของตัวเอง) หรือ lat + lng
+     */
+    public function liveBranches(Request $request, LiveBranchFinder $finder): JsonResponse
+    {
+        $validated = $request->validate([
+            'brand' => ['required', 'string', Rule::in(array_keys(LiveBranchFinder::BRANDS))],
+            'shipping_address_id' => 'nullable|integer',
+            'lat' => 'required_without:shipping_address_id|nullable|numeric|between:-90,90',
+            'lng' => 'required_without:shipping_address_id|nullable|numeric|between:-180,180',
+            'radius_km' => 'nullable|numeric|min:1|max:50',
+        ], [
+            'brand.*' => 'ยังไม่รองรับแบรนด์นี้',
+            'lat.*' => 'กรุณาเลือกที่อยู่จัดส่งหรือปักหมุดตำแหน่ง',
+            'lng.*' => 'กรุณาเลือกที่อยู่จัดส่งหรือปักหมุดตำแหน่ง',
+            'radius_km.*' => 'รัศมีค้นหาต้องอยู่ระหว่าง 1-50 กม.',
+        ]);
+
+        $lat = $validated['lat'] ?? null;
+        $lng = $validated['lng'] ?? null;
+
+        // ที่อยู่จัดส่งมาก่อน GPS (ลูกค้าอาจสั่งให้คนอื่น) และต้องเป็นของผู้เรียกเท่านั้น
+        if (! empty($validated['shipping_address_id'])) {
+            $address = ShippingAddress::where('user_id', $request->user()->id)->find($validated['shipping_address_id']);
+            if ($address === null) {
+                return response()->json(['success' => false, 'message' => 'ไม่พบที่อยู่จัดส่งนี้'], 404);
+            }
+            $lat = $address->latitude;
+            $lng = $address->longitude;
+        }
+
+        if (! DeliveryFeeCalculator::isValidCoordinate($lat, $lng)) {
+            return response()->json(['success' => false, 'message' => 'กรุณาปักหมุดตำแหน่งจัดส่งก่อน'], 422);
+        }
+
+        try {
+            $result = $finder->find($validated['brand'], (float) $lat, (float) $lng, (float) ($validated['radius_km'] ?? 15));
+        } catch (LiveBranchException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], $e->getCode());
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => $result,
+            'message' => $result['nearest_open'] ? 'พบสาขาที่เปิดอยู่ใกล้จุดส่ง' : 'ไม่พบสาขาที่ยืนยันได้ว่าเปิดอยู่ในระยะนี้',
+        ]);
     }
 
     /**
