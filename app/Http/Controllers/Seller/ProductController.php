@@ -8,6 +8,7 @@ use App\Models\ProductCategory;
 use App\Models\ProductImage;
 use App\Services\ImageUploadService;
 use App\Services\Pricing\PricingEngine;
+use App\Services\ProductSafety\ProductContentGuard;
 use App\Services\Seller\ProductVariantService;
 use App\Services\Seller\SellerProductService;
 use App\Services\ShippingService;
@@ -137,6 +138,11 @@ class ProductController extends Controller
         // ตัวเลือกสินค้า (สี/ขนาด) — ตรวจก่อนเริ่มบันทึก
         $variantService = app(ProductVariantService::class);
         $variants = $variantService->parsePayload($request->input('variants_json'), $storePrice);
+
+        // 🛡️ AI ตรวจรูป/สินค้าผิดกฎหมาย ก่อนเก็บไฟล์และก่อนเปิด transaction
+        if ($denied = $products->contentDenied((int) auth()->id(), 'web', $request->all(), $this->newImages($request), null, $variants)) {
+            return back()->withInput()->with('error', $denied['message']);
+        }
 
         DB::beginTransaction();
 
@@ -343,6 +349,11 @@ class ProductController extends Controller
         $variants = $request->has('variants_json')
             ? $variantService->parsePayload($request->input('variants_json'), $storePrice)
             : null;
+
+        // 🛡️ AI ตรวจเฉพาะเมื่อชื่อ/รายละเอียด/ตัวเลือก/รูปเปลี่ยน (แก้ราคา สต็อก ไม่ต้องรอ)
+        if ($denied = $products->contentDenied((int) auth()->id(), 'web', $request->all(), $this->newImages($request), $product, $variants)) {
+            return back()->withInput()->with('error', $denied['message']);
+        }
 
         DB::beginTransaction();
 
@@ -687,6 +698,16 @@ class ProductController extends Controller
                 'rider_enabled' => (bool) ($store?->rider_delivery_enabled ?? false),
             ],
         ];
+    }
+
+    /**
+     * รูปที่ส่งมาใหม่ทั้งหมด (รูปหลัก + รูปเพิ่มเติม)
+     *
+     * @return array<int, \Illuminate\Http\UploadedFile>
+     */
+    private function newImages(Request $request): array
+    {
+        return ProductContentGuard::uploadedFiles([$request->file('main_image'), $request->file('images')]);
     }
 
     /**

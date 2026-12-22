@@ -2374,6 +2374,12 @@ class FreshMarketChannelManager
                 $seller->update(['latitude' => $ctx['latitude'], 'longitude' => $ctx['longitude']]);
             }
 
+            // 🛡️ AI ตรวจรูป/สินค้าผิดกฎหมาย (ไม่ผ่าน = FreshMarketException → ตอบเหตุผลให้ผู้ขายด้านล่าง)
+            $this->marketService->assertListingContent($seller, 'line', [
+                'title' => $ctx['title'],
+                'description' => $ctx['description'] ?? '',
+            ], (array) ($ctx['images'] ?? []));
+
             // สร้าง listing ผ่าน service (created_via: คอลัมน์ varchar(10) → 'line')
             $listing = $this->marketService->createListing($seller, [
                 'title' => $ctx['title'],
