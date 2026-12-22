@@ -31,7 +31,7 @@
 
         <div x-data="paymentConfirmation({{ json_encode($pricing) }}, {{ $requiredTPIX }})">
             {{-- Token Information Card --}}
-            <div class="rounded-xl p-8 mb-6 border border-tr-border bg-tr-surface">
+            <div class="rounded-lg p-8 mb-6 border border-tr-border bg-tr-surface">
                 <h2 class="text-2xl font-bold text-tr-ink mb-6 flex items-center gap-3">
                     <span class="text-3xl"><i class="fas fa-coins text-tr-gold-ink" aria-hidden="true"></i></span>
                     ข้อมูล Token ที่จะ Deploy
@@ -75,7 +75,7 @@
             </div>
 
             {{-- Pricing Breakdown Card --}}
-            <div class="rounded-xl p-8 mb-6 border border-tr-border bg-tr-surface">
+            <div class="rounded-lg p-8 mb-6 border border-tr-border bg-tr-surface">
                 <h2 class="text-2xl font-bold text-tr-ink mb-6 flex items-center gap-3">
                     <span class="text-3xl"><i class="fas fa-coins text-tr-gold-ink" aria-hidden="true"></i></span>
                     สรุปค่าบริการ
@@ -88,7 +88,7 @@
             </div>
 
             {{-- Payment Agreement --}}
-            <div class="rounded-xl p-6 mb-6 border-2 border-tr-warning bg-tr-warning-soft">
+            <div class="rounded-lg p-6 mb-6 border border-tr-warning bg-tr-warning-soft">
                 <h3 class="text-lg font-bold text-tr-warning mb-4 flex items-center gap-2">
                     <i class="fas fa-triangle-exclamation text-tr-gold-ink mr-2" aria-hidden="true"></i>ข้อตกลงการชำระเงิน
                 </h3>
@@ -112,21 +112,21 @@
             </div>
 
             {{-- Payment Action Buttons --}}
-            <div class="rounded-xl p-8 border border-tr-border bg-tr-surface">
+            <div class="rounded-lg p-8 border border-tr-border bg-tr-surface">
                 {{-- Status Messages --}}
                 <div x-show="statusMessage" x-cloak class="mb-6">
                     <div :class="{
                         'border-tr-success text-tr-success bg-tr-success-soft': statusType === 'success',
                         'border-tr-danger text-tr-danger bg-tr-danger-soft': statusType === 'error',
                         'border-tr-info text-tr-info bg-tr-info-soft': statusType === 'info'
-                    }" class="p-4 rounded-xl border-l-4">
+                    }" class="p-4 rounded-lg border-l-4">
                         <p x-text="statusMessage"></p>
                     </div>
                 </div>
 
                 {{-- Transaction Hash Display --}}
                 <div x-show="txHash" x-cloak class="mb-6">
-                    <div class="p-4 rounded-xl border border-tr-info bg-tr-info-soft">
+                    <div class="p-4 rounded-lg border border-tr-info bg-tr-info-soft">
                         <p class="text-sm text-tr-info mb-2">Transaction Hash:</p>
                         <div class="flex items-center gap-2">
                             <code class="text-xs px-3 py-2 rounded flex-1 overflow-x-auto bg-tr-surface" x-text="txHash"></code>
@@ -145,19 +145,19 @@
                 <div class="flex flex-col sm:flex-row gap-4">
                     <button @click="cancelPayment()"
                             :disabled="processing"
-                            class="flex-1 px-8 py-4 text-tr-ink rounded-xl font-semibold hover:bg-tr-sunken transition disabled:opacity-50 disabled:cursor-not-allowed bg-tr-sunken">
+                            class="flex-1 px-8 py-4 text-tr-ink rounded-lg font-semibold hover:bg-tr-sunken transition disabled:opacity-50 disabled:cursor-not-allowed bg-tr-sunken">
                         ← ย้อนกลับ
                     </button>
 
                     {{-- ต้องซ่อนปุ่มตั้งแต่หน้านี้ เพราะ processPayment โอนเงินบนเชนก่อนแล้วค่อยบันทึกลงระบบ --}}
                     @if($blockedReason)
-                        <div class="flex-1 p-4 border-l-4 border-tr-warning rounded-r-xl text-sm text-tr-warning bg-tr-warning-soft">
+                        <div class="flex-1 p-4 border-l-4 border-tr-warning rounded-lg text-sm text-tr-warning bg-tr-warning-soft">
                             {{ $blockedReason }}
                         </div>
                     @else
                     <button @click="processPayment()"
                             :disabled="!canProceedPayment()"
-                            class="flex-1 px-8 py-4 rounded-xl font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed bg-tr-primary text-tr-on-primary">
+                            class="flex-1 px-8 py-4 rounded-lg font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed bg-tr-primary text-tr-on-primary">
                         <span x-show="!processing"><i class="fas fa-credit-card text-tr-gold-ink mr-2" aria-hidden="true"></i>ชำระเงิน {{ number_format($requiredTPIX, 2) }} TPIX</span>
                         <span x-show="processing" class="flex items-center justify-center gap-2">
                             <svg class="animate-spin h-5 w-5 text-tr-ink" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">

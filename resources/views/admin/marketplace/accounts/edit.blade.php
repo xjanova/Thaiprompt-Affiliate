@@ -91,25 +91,11 @@
                             <div class="md:col-span-2">
                                 <label class="block text-sm font-medium text-tr-ink mb-2">สถานะ</label>
                                 <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-                                    @php
-                                        $statuses = [
-                                            'active' => ['label' => 'ใช้งาน', 'color' => 'emerald', 'icon' => 'fa-check-circle'],
-                                            'inactive' => ['label' => 'ไม่ใช้งาน', 'color' => 'gray', 'icon' => 'fa-pause-circle'],
-                                            'pending' => ['label' => 'รอตรวจสอบ', 'color' => 'amber', 'icon' => 'fa-clock'],
-                                            'suspended' => ['label' => 'ระงับ', 'color' => 'red', 'icon' => 'fa-ban'],
-                                        ];
-                                    @endphp
-                                    @foreach($statuses as $value => $config)
-                                        <label class="relative cursor-pointer">
-                                            <input type="radio" name="status" value="{{ $value }}"
-                                                   {{ $account->status == $value ? 'checked' : '' }}
-                                                   class="peer sr-only">
-                                            <div class="p-4 rounded-xl border-2 border-tr-border peer-checked:border-{{ $config['color'] }}-500  peer-checked:bg-{{ $config['color'] }}-50  dark:peer-checked:bg-{{ $config['color'] }}-900/30 transition-all hover:border-tr-border">
-                                                <div class="flex flex-col items-center gap-2 text-center">
-                                                    <i class="fas {{ $config['icon'] }} text-xl text-{{ $config['color'] }}-500 "></i>
-                                                    <span class="text-sm font-medium text-tr-ink">{{ $config['label'] }}</span>
-                                                </div>
-                                            </div>
+                                    @foreach(\App\Models\MarketplaceAccount::STATES as $value => [$label, $icon])
+                                        <label class="flex items-center gap-2 p-3 rounded-lg border border-tr-border cursor-pointer has-[:checked]:border-tr-gold-line has-[:checked]:bg-tr-raised">
+                                            <input type="radio" name="status" value="{{ $value }}" class="tr-check" @checked(old('status', $account->status) === $value)>
+                                            <i class="fas {{ $icon }} text-tr-gold-ink" aria-hidden="true"></i>
+                                            <span class="text-sm font-medium text-tr-ink">{{ $label }}</span>
                                         </label>
                                     @endforeach
                                 </div>

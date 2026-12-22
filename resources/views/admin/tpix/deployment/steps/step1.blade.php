@@ -23,7 +23,7 @@
     {{-- Header --}}
     <div class="mb-8">
         <h2 class="text-xl font-bold mb-2 text-tr-ink">
-            Step 1: ตรวจสอบความพร้อม
+            ขั้นที่ 1: ตรวจสอบความพร้อม
         </h2>
         <p class="text-tr-muted">
             ระบบจะตรวจสอบความพร้อมของ RPC Node, Wallet, Services และ Environment อัตโนมัติ
@@ -39,7 +39,7 @@
     {{-- Results --}}
     <div x-show="!checking && results" class="space-y-6">
         {{-- RPC Node --}}
-        <div class="p-6 rounded-xl border-2 transition-colors duration-300"
+        <div class="p-6 rounded-lg border transition-colors duration-300"
              :class="results?.rpc_node?.passed ? 'border-tr-success bg-tr-success-soft' : 'border-tr-danger bg-tr-danger-soft'">
             <div class="flex items-start gap-4">
                 <div class="flex-shrink-0">
@@ -73,7 +73,7 @@
         </div>
 
         {{-- Wallet --}}
-        <div class="p-6 rounded-xl border-2 transition-colors duration-300"
+        <div class="p-6 rounded-lg border transition-colors duration-300"
              :class="results?.wallet?.passed ? 'border-tr-success bg-tr-success-soft' : 'border-tr-danger bg-tr-danger-soft'">
             <div class="flex items-start gap-4">
                 <div class="flex-shrink-0">
@@ -106,7 +106,7 @@
         </div>
 
         {{-- Services --}}
-        <div class="p-6 rounded-xl border-2 transition-colors duration-300"
+        <div class="p-6 rounded-lg border transition-colors duration-300"
              :class="results?.services?.passed ? 'border-tr-success bg-tr-success-soft' : 'border-tr-danger bg-tr-danger-soft'">
             <div class="flex items-start gap-4">
                 <div class="flex-shrink-0">
@@ -139,7 +139,7 @@
         </div>
 
         {{-- Environment --}}
-        <div class="p-6 rounded-xl border-2 transition-colors duration-300"
+        <div class="p-6 rounded-lg border transition-colors duration-300"
              :class="results?.environment?.passed ? 'border-tr-success bg-tr-success-soft' : 'border-tr-danger bg-tr-danger-soft'">
             <div class="flex items-start gap-4">
                 <div class="flex-shrink-0">
@@ -176,7 +176,7 @@
             @csrf
 
             <button type="button" @click="checkPrerequisites()"
-                    class="px-6 py-3 text-tr-ink font-semibold rounded-xl hover:bg-tr-sunken transition flex items-center gap-2 bg-tr-sunken">
+                    class="tr-btn">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
                 </svg>
@@ -185,14 +185,14 @@
 
             <button type="submit"
                     :disabled="!results?.all_passed"
-                    class="flex-1 px-8 py-3 font-semibold rounded-xl transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed bg-tr-primary text-tr-on-primary"
+                    class="tr-btn tr-btn-primary flex-1 justify-center"
                     :class="results?.all_passed ? 'hover:shadow-xl hover:scale-105' : ''">
                 ถัดไป: Token Configuration →
             </button>
         </form>
 
         {{-- Warning if not all passed --}}
-        <div x-show="!results?.all_passed" class="p-4 border-l-4 border-tr-warning rounded-r-xl bg-tr-warning-soft">
+        <div x-show="!results?.all_passed" class="p-4 border-l-4 border-tr-warning rounded-lg bg-tr-warning-soft">
             <p class="text-tr-warning text-sm">
                 <i class="fas fa-triangle-exclamation text-tr-gold-ink mr-2" aria-hidden="true"></i><strong>กรุณาแก้ไขปัญหาก่อนดำเนินการต่อ</strong> - Prerequisites ต้องผ่านทั้งหมดก่อนจึงจะสามารถไปขั้นตอนถัดไปได้
             </p>

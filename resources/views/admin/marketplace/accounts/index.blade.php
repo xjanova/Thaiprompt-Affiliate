@@ -4,12 +4,7 @@
 
 @section('content')
 @php
-    $accountStates = [
-        'active' => ['เปิดใช้งาน', 'fa-circle-check', 'success'],
-        'inactive' => ['ปิดใช้งาน', 'fa-circle-pause', 'neutral'],
-        'pending' => ['รอตรวจสอบ', 'fa-clock', 'warning'],
-        'suspended' => ['ระงับ', 'fa-ban', 'danger'],
-    ];
+    $accountStates = \App\Models\MarketplaceAccount::STATES;
     $platformIcons = ['lazada' => 'fas fa-bag-shopping', 'shopee' => 'fas fa-store', 'tiktok' => 'fab fa-tiktok'];
     $tabQuery = array_filter(request()->except(['status', 'page']), 'is_scalar');
     $current = request('status');

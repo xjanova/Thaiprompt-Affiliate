@@ -9,13 +9,13 @@
         <a href="{{ route('admin.nfc-cards.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> ออกบัตรใหม่</a>
     </x-royal.page-header>
 
-    <div class="grid grid-cols-2 xl:grid-cols-5 gap-3 md:gap-4">
-        <x-royal.kpi label="บัตรทั้งหมด" :value="number_format($statistics['total_cards'])" icon="fa-credit-card" />
-        <x-royal.kpi label="บัตรใช้งานอยู่" :value="number_format($statistics['active_cards'])" icon="fa-circle-check" tone="success" />
-        <x-royal.kpi label="บัตรที่จับคู่แล้ว" :value="number_format($statistics['paired_cards'])" icon="fa-link" />
-        <x-royal.kpi label="บัตรที่ถูกบล็อก" :value="number_format($statistics['blocked_cards'])" icon="fa-ban" tone="danger" />
-        <x-royal.kpi label="ยอดเงินรวม" :value="'฿'.number_format($statistics['total_balance'], 2)" icon="fa-wallet" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'บัตรทั้งหมด', 'value' => number_format($statistics['total_cards']), 'icon' => 'fa-credit-card'],
+        ['label' => 'บัตรใช้งานอยู่', 'value' => number_format($statistics['active_cards']), 'icon' => 'fa-circle-check', 'tone' => 'success'],
+        ['label' => 'บัตรที่จับคู่แล้ว', 'value' => number_format($statistics['paired_cards']), 'icon' => 'fa-link'],
+        ['label' => 'บัตรที่ถูกบล็อก', 'value' => number_format($statistics['blocked_cards']), 'icon' => 'fa-ban', 'tone' => 'danger'],
+        ['label' => 'ยอดเงินรวม', 'value' => '฿'.number_format($statistics['total_balance'], 2), 'icon' => 'fa-wallet'],
+    ]" />
 
     <form method="GET" action="{{ route('admin.nfc-cards.index') }}" class="tr-card p-4 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3 items-end">
         <label class="block"><span class="tr-label"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</span>

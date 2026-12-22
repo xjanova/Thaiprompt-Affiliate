@@ -94,9 +94,9 @@ class MarketplaceAccountController extends Controller
         $validated = $request->validate([
             'user_id' => 'nullable|exists:users,id',
             'platform_id' => 'required|exists:marketplace_platforms,id',
-            'account_name' => 'required|string|max:255',
-            'shop_id' => 'nullable|string|max:255',
-            'shop_name' => 'nullable|string|max:255',
+            'account_name' => 'required|string|max:100',
+            'shop_id' => 'nullable|string|max:100',
+            'shop_name' => 'nullable|string|max:200',
             'app_key' => 'required|string|max:500',
             'app_secret' => 'required|string|max:500',
             'access_token' => 'nullable|string|max:2000',
@@ -107,8 +107,8 @@ class MarketplaceAccountController extends Controller
             'sync_frequency' => 'nullable|in:hourly,daily,weekly',
         ]);
 
-        // ตั้งค่าเริ่มต้น
-        $validated['status'] = 'pending';
+        // ยังไม่มีโทเคน = ยังดึงข้อมูลไม่ได้ เก็บเป็นปิดใช้งานไว้ก่อน (ตารางไม่มีสถานะ pending)
+        $validated['status'] = $request->filled('access_token') ? 'active' : 'inactive';
         $validated['auto_sync_products'] = $request->boolean('auto_sync_products');
         $validated['auto_sync_orders'] = $request->boolean('auto_sync_orders');
 
@@ -174,9 +174,9 @@ class MarketplaceAccountController extends Controller
     {
         $validated = $request->validate([
             'user_id' => 'nullable|exists:users,id',
-            'account_name' => 'required|string|max:255',
-            'shop_id' => 'nullable|string|max:255',
-            'shop_name' => 'nullable|string|max:255',
+            'account_name' => 'required|string|max:100',
+            'shop_id' => 'nullable|string|max:100',
+            'shop_name' => 'nullable|string|max:200',
             'app_key' => 'nullable|string|max:500',
             'app_secret' => 'nullable|string|max:500',
             'access_token' => 'nullable|string|max:2000',
@@ -185,7 +185,7 @@ class MarketplaceAccountController extends Controller
             'auto_sync_products' => 'boolean',
             'auto_sync_orders' => 'boolean',
             'sync_frequency' => 'nullable|in:hourly,daily,weekly',
-            'status' => 'nullable|in:pending,active,inactive,suspended',
+            'status' => 'nullable|in:'.implode(',', array_keys(MarketplaceAccount::STATES)),
         ]);
 
         // อัพเดทเฉพาะ credentials ที่มีการส่งมา

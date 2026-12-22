@@ -73,7 +73,7 @@
     {{-- Header --}}
     <div class="mb-8">
         <h2 class="text-xl font-bold mb-2 text-tr-ink">
-            Step 7: Listing & Marketing
+            ขั้นที่ 7: Listing & Marketing
         </h2>
         <p class="text-tr-muted">
             เตรียมข้อมูลสำหรับ List บน CoinMarketCap, CoinGecko และตั้งค่า Marketing
@@ -81,7 +81,7 @@
     </div>
 
     {{-- Deployment Summary --}}
-    <div class="p-6 rounded-xl border-2 border-tr-success bg-tr-success-soft">
+    <div class="p-6 rounded-lg border-2 border-tr-success bg-tr-success-soft">
         <h3 class="text-xl font-semibold text-tr-success mb-6 flex items-center gap-2">
             <svg class="w-6 h-6 text-tr-success" fill="currentColor" viewBox="0 0 20 20">
                 <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
@@ -90,19 +90,19 @@
         </h3>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div class="p-4 rounded-xl bg-tr-surface">
+            <div class="p-4 rounded-lg bg-tr-sunken">
                 <div class="text-sm text-tr-muted mb-1">Token</div>
                 <div class="font-semibold text-tr-ink">{{ $config->token_name }} ({{ $config->token_symbol }})</div>
             </div>
-            <div class="p-4 rounded-xl bg-tr-surface">
+            <div class="p-4 rounded-lg bg-tr-sunken">
                 <div class="text-sm text-tr-muted mb-1">Total Supply</div>
                 <div class="font-semibold text-tr-ink">{{ number_format($config->total_supply) }}</div>
             </div>
-            <div class="p-4 rounded-xl bg-tr-surface">
+            <div class="p-4 rounded-lg bg-tr-sunken">
                 <div class="text-sm text-tr-muted mb-1">Contract Address</div>
                 <div class="text-xs font-mono text-tr-ink truncate">{{ $config->contract_address }}</div>
             </div>
-            <div class="p-4 rounded-xl bg-tr-surface">
+            <div class="p-4 rounded-lg bg-tr-sunken">
                 <div class="text-sm text-tr-muted mb-1">DEX Pool</div>
                 <div class="text-xs font-mono text-tr-ink truncate">{{ $config->dex_pool_address }}</div>
             </div>
@@ -123,7 +123,7 @@
     </div>
 
     {{-- CoinMarketCap Listing --}}
-    <div class="p-6 rounded-xl bg-tr-info-soft">
+    <div class="pt-6 border-t border-tr-border">
         <h3 class="text-xl font-semibold text-tr-ink mb-6 flex items-center gap-2">
             <svg class="w-6 h-6 text-tr-info" fill="currentColor" viewBox="0 0 20 20">
                 <path d="M2 11a1 1 0 011-1h2a1 1 0 011 1v5a1 1 0 01-1 1H3a1 1 0 01-1-1v-5zM8 7a1 1 0 011-1h2a1 1 0 011 1v9a1 1 0 01-1 1H9a1 1 0 01-1-1V7zM14 4a1 1 0 011-1h2a1 1 0 011 1v12a1 1 0 01-1 1h-2a1 1 0 01-1-1V4z"></path>
@@ -132,7 +132,7 @@
         </h3>
 
         @if($config->cmc_listing_status === 'listed')
-            <div class="p-4 border-l-4 border-tr-success rounded-r-xl mb-6 bg-tr-success-soft">
+            <div class="p-4 border-l-4 border-tr-success rounded-lg mb-6 bg-tr-success-soft">
                 <div class="flex items-center gap-3">
                     <svg class="w-6 h-6 text-tr-success" fill="currentColor" viewBox="0 0 20 20">
                         <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
@@ -148,14 +148,14 @@
                 </div>
             </div>
         @elseif($config->cmc_listing_status === 'pending')
-            <div class="p-4 border-l-4 border-tr-warning rounded-r-xl mb-6 bg-tr-warning-soft">
+            <div class="p-4 border-l-4 border-tr-warning rounded-lg mb-6 bg-tr-warning-soft">
                 <p class="text-tr-warning">
                     <i class="fas fa-hourglass-half text-tr-gold-ink mr-2" aria-hidden="true"></i>รอการอนุมัติจาก CoinMarketCap (โดยปกติใช้เวลา 3-7 วัน)
                 </p>
             </div>
         @else
             <div class="space-y-4">
-                <div class="p-4 rounded-xl bg-tr-surface">
+                <div class="p-4 rounded-lg bg-tr-sunken">
                     <h4 class="font-semibold text-tr-ink mb-3">ข้อมูลที่ต้องเตรียม</h4>
                     <ul class="space-y-2 text-sm text-tr-ink">
                         <li class="flex items-start gap-2">
@@ -193,7 +193,7 @@
 
                 <button type="button" @click="submitToCMC()"
                         :disabled="submittingCMC"
-                        class="w-full px-6 py-3 font-semibold rounded-xl transition flex items-center justify-center gap-2 bg-tr-primary text-tr-on-primary">
+                        class="tr-btn tr-btn-primary w-full justify-center">
                     <svg x-show="!submittingCMC" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path>
                     </svg>
@@ -206,18 +206,18 @@
         {{-- CMC Result --}}
         <div x-show="cmcResult" class="mt-4">
             <div x-show="cmcResult?.success"
-                 class="p-4 border-l-4 border-tr-success rounded-r-xl bg-tr-success-soft">
+                 class="p-4 border-l-4 border-tr-success rounded-lg bg-tr-success-soft">
                 <p class="text-sm text-tr-success" x-text="cmcResult?.message"></p>
             </div>
             <div x-show="cmcResult && !cmcResult?.success"
-                 class="p-4 border-l-4 border-tr-danger rounded-r-xl bg-tr-danger-soft">
+                 class="p-4 border-l-4 border-tr-danger rounded-lg bg-tr-danger-soft">
                 <p class="text-sm text-tr-danger" x-text="cmcResult?.message"></p>
             </div>
         </div>
     </div>
 
     {{-- CoinGecko Listing --}}
-    <div class="p-6 rounded-xl bg-tr-raised">
+    <div class="pt-6 border-t border-tr-border">
         <h3 class="text-xl font-semibold text-tr-ink mb-6 flex items-center gap-2">
             <svg class="w-6 h-6 text-tr-gold-ink" fill="currentColor" viewBox="0 0 20 20">
                 <path fill-rule="evenodd" d="M6 2a2 2 0 00-2 2v12a2 2 0 002 2h8a2 2 0 002-2V7.414A2 2 0 0015.414 6L12 2.586A2 2 0 0010.586 2H6zm5 6a1 1 0 10-2 0v3.586l-1.293-1.293a1 1 0 10-1.414 1.414l3 3a1 1 0 001.414 0l3-3a1 1 0 00-1.414-1.414L11 11.586V8z" clip-rule="evenodd"></path>
@@ -226,7 +226,7 @@
         </h3>
 
         @if($config->coingecko_listing_status === 'listed')
-            <div class="p-4 border-l-4 border-tr-success rounded-r-xl mb-6 bg-tr-success-soft">
+            <div class="p-4 border-l-4 border-tr-success rounded-lg mb-6 bg-tr-success-soft">
                 <div class="flex items-center gap-3">
                     <svg class="w-6 h-6 text-tr-success" fill="currentColor" viewBox="0 0 20 20">
                         <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
@@ -242,14 +242,14 @@
                 </div>
             </div>
         @elseif($config->coingecko_listing_status === 'pending')
-            <div class="p-4 border-l-4 border-tr-warning rounded-r-xl mb-6 bg-tr-warning-soft">
+            <div class="p-4 border-l-4 border-tr-warning rounded-lg mb-6 bg-tr-warning-soft">
                 <p class="text-tr-warning">
                     <i class="fas fa-hourglass-half text-tr-gold-ink mr-2" aria-hidden="true"></i>รอการอนุมัติจาก CoinGecko (โดยปกติใช้เวลา 7-14 วัน)
                 </p>
             </div>
         @else
             <div class="space-y-4">
-                <div class="p-4 rounded-xl bg-tr-surface">
+                <div class="p-4 rounded-lg bg-tr-sunken">
                     <h4 class="font-semibold text-tr-ink mb-3">ข้อกำหนดของ CoinGecko</h4>
                     <ul class="space-y-2 text-sm text-tr-ink">
                         <li class="flex items-start gap-2">
@@ -281,7 +281,7 @@
 
                 <button type="button" @click="submitToCG()"
                         :disabled="submittingCG"
-                        class="w-full px-6 py-3 font-semibold rounded-xl transition flex items-center justify-center gap-2 bg-tr-primary text-tr-on-primary">
+                        class="tr-btn tr-btn-primary w-full justify-center">
                     <svg x-show="!submittingCG" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path>
                     </svg>
@@ -294,18 +294,18 @@
         {{-- CG Result --}}
         <div x-show="cgResult" class="mt-4">
             <div x-show="cgResult?.success"
-                 class="p-4 border-l-4 border-tr-success rounded-r-xl bg-tr-success-soft">
+                 class="p-4 border-l-4 border-tr-success rounded-lg bg-tr-success-soft">
                 <p class="text-sm text-tr-success" x-text="cgResult?.message"></p>
             </div>
             <div x-show="cgResult && !cgResult?.success"
-                 class="p-4 border-l-4 border-tr-danger rounded-r-xl bg-tr-danger-soft">
+                 class="p-4 border-l-4 border-tr-danger rounded-lg bg-tr-danger-soft">
                 <p class="text-sm text-tr-danger" x-text="cgResult?.message"></p>
             </div>
         </div>
     </div>
 
     {{-- Marketing Checklist --}}
-    <div class="p-6 rounded-xl bg-tr-warning-soft">
+    <div class="pt-6 border-t border-tr-border">
         <h3 class="text-xl font-semibold text-tr-ink mb-6 flex items-center gap-2">
             <svg class="w-6 h-6 text-tr-warning" fill="currentColor" viewBox="0 0 20 20">
                 <path d="M2 5a2 2 0 012-2h7a2 2 0 012 2v4a2 2 0 01-2 2H9l-3 3v-3H4a2 2 0 01-2-2V5z"></path>
@@ -316,7 +316,7 @@
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             {{-- Social Media --}}
-            <div class="p-4 rounded-xl bg-tr-surface">
+            <div class="p-4 rounded-lg bg-tr-sunken">
                 <h4 class="font-semibold text-tr-ink mb-3 flex items-center gap-2">
                     <svg class="w-5 h-5 text-tr-info" fill="currentColor" viewBox="0 0 20 20">
                         <path d="M2 5a2 2 0 012-2h7a2 2 0 012 2v4a2 2 0 01-2 2H9l-3 3v-3H4a2 2 0 01-2-2V5z"></path>
@@ -355,7 +355,7 @@
             </div>
 
             {{-- Resources --}}
-            <div class="p-4 rounded-xl bg-tr-surface">
+            <div class="p-4 rounded-lg bg-tr-sunken">
                 <h4 class="font-semibold text-tr-ink mb-3 flex items-center gap-2">
                     <svg class="w-5 h-5 text-tr-gold-ink" fill="currentColor" viewBox="0 0 20 20">
                         <path fill-rule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z" clip-rule="evenodd"></path>
@@ -394,7 +394,7 @@
             </div>
         </div>
 
-        <div class="mt-6 p-4 rounded-xl bg-tr-surface">
+        <div class="mt-6 p-4 rounded-lg bg-tr-sunken">
             <h4 class="font-semibold text-tr-ink mb-3">Marketing Checklist</h4>
             <div class="space-y-2 text-sm">
                 <label class="flex items-center gap-2">
@@ -433,7 +433,7 @@
 
     {{-- Success Celebration --}}
     @if($config->status === 'listed')
-        <div class="p-8 rounded-xl border-2 border-tr-gold-line text-center bg-tr-raised">
+        <div class="p-8 rounded-lg border-2 border-tr-gold-line text-center bg-tr-raised">
             <div class="text-6xl mb-4"><i class="fas fa-champagne-glasses text-tr-gold-ink" aria-hidden="true"></i><i class="fas fa-rocket text-tr-gold-ink" aria-hidden="true"></i><i class="fas fa-star text-tr-gold-ink" aria-hidden="true"></i></div>
             <h2 class="text-xl font-bold mb-2 text-tr-ink">
                 ยินดีด้วย! คุณสร้าง Native Coin สำเร็จแล้ว!
@@ -443,12 +443,12 @@
             </p>
             <div class="flex gap-4 justify-center">
                 <a href="{{ route('admin.tpix.deployment.index') }}"
-                   class="px-6 py-3 font-semibold rounded-xl transition bg-tr-primary text-tr-on-primary">
+                   class="px-6 py-3 font-semibold rounded-lg transition bg-tr-primary text-tr-on-primary">
                     กลับสู่หน้ารายการ
                 </a>
                 <a href="{{ config('tpix.dex_url') }}/swap?outputCurrency={{ $config->contract_address }}"
                    target="_blank"
-                   class="px-6 py-3 text-white font-semibold rounded-xl transition bg-tr-success-fill">
+                   class="px-6 py-3 text-white font-semibold rounded-lg transition bg-tr-success-fill">
                     เริ่มเทรดเลย!
                 </a>
             </div>
@@ -458,12 +458,12 @@
     {{-- Action Buttons --}}
     <div class="flex gap-4 pt-6">
         <a href="{{ route('admin.tpix.deployment.step6', $config->slug) }}"
-           class="px-6 py-3 text-tr-ink font-semibold rounded-xl hover:bg-tr-sunken transition bg-tr-sunken">
+           class="tr-btn">
             ← ย้อนกลับ
         </a>
 
         <button type="submit"
-                class="flex-1 px-8 py-3 text-white font-semibold rounded-xl transition-all duration-300 flex items-center justify-center gap-2 bg-tr-success-fill">
+                class="flex-1 px-8 py-3 text-white font-semibold rounded-lg transition-all duration-300 flex items-center justify-center gap-2 bg-tr-success-fill">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
             </svg>

@@ -88,7 +88,7 @@
     {{-- Header --}}
     <div class="mb-8">
         <h2 class="text-xl font-bold mb-2 text-tr-ink">
-            Step 5: Deploy & Verify
+            ขั้นที่ 5: Deploy & Verify
         </h2>
         <p class="text-tr-muted">
             Deploy Smart Contract ไปยัง TPIX Blockchain และทำการ Verify
@@ -96,7 +96,7 @@
     </div>
 
     {{-- Deployment Summary --}}
-    <div class="p-6 rounded-xl mb-8 bg-tr-info-soft">
+    <div class="pt-6 border-t border-tr-border mb-8">
         <h3 class="text-xl font-semibold text-tr-ink mb-6 flex items-center gap-2">
             <svg class="w-6 h-6 text-tr-info" fill="currentColor" viewBox="0 0 20 20">
                 <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"></path>
@@ -105,19 +105,19 @@
         </h3>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div class="p-4 rounded-xl bg-tr-surface">
+            <div class="p-4 rounded-lg bg-tr-sunken">
                 <div class="text-sm text-tr-muted mb-1">ชื่อเหรียญ</div>
                 <div class="text-lg font-semibold text-tr-ink">{{ $config->token_name }}</div>
             </div>
-            <div class="p-4 rounded-xl bg-tr-surface">
+            <div class="p-4 rounded-lg bg-tr-sunken">
                 <div class="text-sm text-tr-muted mb-1">สัญลักษณ์</div>
                 <div class="text-lg font-semibold text-tr-ink">{{ $config->token_symbol }}</div>
             </div>
-            <div class="p-4 rounded-xl bg-tr-surface">
+            <div class="p-4 rounded-lg bg-tr-sunken">
                 <div class="text-sm text-tr-muted mb-1">Total Supply</div>
                 <div class="text-lg font-semibold text-tr-ink">{{ number_format($config->total_supply) }}</div>
             </div>
-            <div class="p-4 rounded-xl bg-tr-surface">
+            <div class="p-4 rounded-lg bg-tr-sunken">
                 <div class="text-sm text-tr-muted mb-1">Decimals</div>
                 <div class="text-lg font-semibold text-tr-ink">{{ $config->decimals }}</div>
             </div>
@@ -149,7 +149,7 @@
     </div>
 
     {{-- Gas Estimation --}}
-    <div class="p-6 rounded-xl mb-8 bg-tr-warning-soft">
+    <div class="pt-6 border-t border-tr-border mb-8">
         <h3 class="text-xl font-semibold text-tr-ink mb-4 flex items-center gap-2">
             <svg class="w-6 h-6 text-tr-warning" fill="currentColor" viewBox="0 0 20 20">
                 <path d="M8.433 7.418c.155-.103.346-.196.567-.267v1.698a2.305 2.305 0 01-.567-.267C8.07 8.34 8 8.114 8 8c0-.114.07-.34.433-.582zM11 12.849v-1.698c.22.071.412.164.567.267.364.243.433.468.433.582 0 .114-.07.34-.433.582a2.305 2.305 0 01-.567.267z"></path>
@@ -167,7 +167,7 @@
                 <span class="text-tr-muted">Gas Price</span>
                 <span class="font-semibold text-tr-ink" x-text="estimatedGas?.gasPrice || '-'"></span>
             </div>
-            <div class="flex justify-between items-center p-3 rounded-lg border-2 border-tr-warning bg-tr-surface">
+            <div class="flex justify-between items-center p-3 rounded-lg border border-tr-warning bg-tr-surface">
                 <span class="text-tr-muted font-semibold">Total Cost (TPIX)</span>
                 <span class="font-bold text-tr-warning text-lg" x-text="estimatedGas?.totalCost || '-'"></span>
             </div>
@@ -179,7 +179,7 @@
     </div>
 
     {{-- Deployer Wallet Info --}}
-    <div class="p-6 rounded-xl mb-8 bg-tr-success-soft">
+    <div class="pt-6 border-t border-tr-border mb-8">
         <h3 class="text-xl font-semibold text-tr-ink mb-4 flex items-center gap-2">
             <svg class="w-6 h-6 text-tr-success" fill="currentColor" viewBox="0 0 20 20">
                 <path d="M4 4a2 2 0 00-2 2v1h16V6a2 2 0 00-2-2H4z"></path>
@@ -190,7 +190,7 @@
 
         @if($config->deployer_address)
             <div class="space-y-3">
-                <div class="p-4 rounded-xl bg-tr-surface">
+                <div class="p-4 rounded-lg bg-tr-sunken">
                     <div class="text-sm text-tr-muted mb-2">Address</div>
                     <div class="flex items-center gap-2">
                         <code class="flex-1 text-sm font-mono text-tr-ink break-all">{{ $config->deployer_address }}</code>
@@ -204,7 +204,7 @@
                 </div>
 
                 @if($config->deployer_private_key)
-                    <div class="p-4 rounded-xl bg-tr-surface">
+                    <div class="p-4 rounded-lg bg-tr-sunken">
                         <div class="text-sm text-tr-muted mb-2">Private Key</div>
                         <div class="flex items-center gap-2">
                             <code class="flex-1 text-sm font-mono text-tr-ink">{{ str_repeat('•', 60) }}</code>
@@ -220,7 +220,7 @@
                 @endif
             </div>
         @else
-            <div class="p-4 border border-tr-warning rounded-xl bg-tr-warning-soft">
+            <div class="p-4 border border-tr-warning rounded-lg bg-tr-warning-soft">
                 <p class="text-sm text-tr-warning">
                     <i class="fas fa-triangle-exclamation text-tr-gold-ink mr-2" aria-hidden="true"></i>ยังไม่มี Deployer Wallet กรุณาตั้งค่าใน Prerequisites (Step 1)
                 </p>
@@ -230,7 +230,7 @@
 
     {{-- Deployment Status --}}
     @if($config->status === 'deployed' && $config->contract_address)
-        <div class="p-6 rounded-xl mb-8 border-2 border-tr-success bg-tr-success-soft">
+        <div class="p-6 rounded-lg mb-8 border-2 border-tr-success bg-tr-success-soft">
             <h3 class="text-xl font-semibold text-tr-success mb-4 flex items-center gap-2">
                 <svg class="w-6 h-6 text-tr-success" fill="currentColor" viewBox="0 0 20 20">
                     <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
@@ -239,7 +239,7 @@
             </h3>
 
             <div class="space-y-4">
-                <div class="p-4 rounded-xl bg-tr-surface">
+                <div class="p-4 rounded-lg bg-tr-sunken">
                     <div class="text-sm text-tr-muted mb-2">Contract Address</div>
                     <div class="flex items-center gap-2">
                         <code class="flex-1 text-sm font-mono text-tr-ink break-all">{{ $config->contract_address }}</code>
@@ -253,7 +253,7 @@
                 </div>
 
                 @if($config->deployment_tx_hash)
-                    <div class="p-4 rounded-xl bg-tr-surface">
+                    <div class="p-4 rounded-lg bg-tr-sunken">
                         <div class="text-sm text-tr-muted mb-2">Transaction Hash</div>
                         <div class="flex items-center gap-2">
                             <code class="flex-1 text-sm font-mono text-tr-ink break-all">{{ $config->deployment_tx_hash }}</code>
@@ -271,7 +271,7 @@
                 <div class="flex gap-3">
                     <a href="{{ config('tpix.explorer_url') }}/address/{{ $config->contract_address }}"
                        target="_blank"
-                       class="flex-1 px-6 py-3 hover:bg-tr-primary-hover rounded-xl text-center font-semibold transition flex items-center justify-center gap-2 bg-tr-primary text-tr-on-primary">
+                       class="flex-1 px-6 py-3 hover:bg-tr-primary-hover rounded-lg text-center font-semibold transition flex items-center justify-center gap-2 bg-tr-primary text-tr-on-primary">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
@@ -285,12 +285,12 @@
 
     {{-- Deploy Button --}}
     @if($blockedReason)
-        <div class="p-6 border-l-4 border-tr-warning rounded-r-xl mb-8 bg-tr-warning-soft">
+        <div class="p-6 border-l-4 border-tr-warning rounded-lg mb-8 bg-tr-warning-soft">
             <h4 class="font-semibold text-tr-warning mb-1">ยังไม่สามารถ Deploy ได้</h4>
             <p class="text-sm text-tr-warning">{{ $blockedReason }}</p>
         </div>
     @elseif($config->status !== 'deployed')
-        <div class="p-6 rounded-xl mb-8 bg-tr-danger-soft">
+        <div class="p-6 rounded-lg mb-8 bg-tr-danger-soft">
             <div class="flex items-start gap-4 mb-6">
                 <svg class="w-6 h-6 text-tr-danger flex-shrink-0 mt-1" fill="currentColor" viewBox="0 0 20 20">
                     <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path>
@@ -308,7 +308,7 @@
 
             <button @click="deployContract()"
                     :disabled="deploying || !estimatedGas"
-                    class="w-full px-8 py-4 text-white font-bold rounded-xl transition-all duration-300 flex items-center justify-center gap-3 bg-tr-danger-fill">
+                    class="w-full px-8 py-4 text-white font-bold rounded-lg transition-all duration-300 flex items-center justify-center gap-3 bg-tr-danger-fill">
                 <svg x-show="!deploying" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
                 </svg>
@@ -321,7 +321,7 @@
     {{-- Deployment Result --}}
     <div x-show="deploymentResult" class="mb-8">
         <div x-show="deploymentResult?.success"
-             class="p-6 border-l-4 border-tr-success rounded-r-xl bg-tr-success-soft">
+             class="p-6 border-l-4 border-tr-success rounded-lg bg-tr-success-soft">
             <div class="flex items-center gap-3">
                 <svg class="w-6 h-6 text-tr-success flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
                     <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
@@ -334,7 +334,7 @@
         </div>
 
         <div x-show="deploymentResult && !deploymentResult?.success"
-             class="p-6 border-l-4 border-tr-danger rounded-r-xl bg-tr-danger-soft">
+             class="p-6 border-l-4 border-tr-danger rounded-lg bg-tr-danger-soft">
             <div class="flex items-center gap-3">
                 <svg class="w-6 h-6 text-tr-danger flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
                     <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"></path>
@@ -349,7 +349,7 @@
 
     {{-- Verify Contract Section --}}
     @if($config->status === 'deployed' && !$config->is_verified)
-        <div class="p-6 rounded-xl mb-8 bg-tr-raised">
+        <div class="pt-6 border-t border-tr-border mb-8">
             <h3 class="text-xl font-semibold text-tr-ink mb-4 flex items-center gap-2">
                 <svg class="w-6 h-6 text-tr-gold-ink" fill="currentColor" viewBox="0 0 20 20">
                     <path fill-rule="evenodd" d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.252a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
@@ -363,7 +363,7 @@
 
             <button @click="verifyContract()"
                     :disabled="verifying"
-                    class="w-full px-8 py-4 font-bold rounded-xl transition-all duration-300 flex items-center justify-center gap-3 bg-tr-primary text-tr-on-primary">
+                    class="tr-btn tr-btn-primary w-full justify-center">
                 <svg x-show="!verifying" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                 </svg>
@@ -376,7 +376,7 @@
     {{-- Verification Result --}}
     <div x-show="verificationResult" class="mb-8">
         <div x-show="verificationResult?.success"
-             class="p-6 border-l-4 border-tr-success rounded-r-xl bg-tr-success-soft">
+             class="p-6 border-l-4 border-tr-success rounded-lg bg-tr-success-soft">
             <div class="flex items-center gap-3">
                 <svg class="w-6 h-6 text-tr-success flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
                     <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
@@ -389,7 +389,7 @@
         </div>
 
         <div x-show="verificationResult && !verificationResult?.success"
-             class="p-6 border-l-4 border-tr-danger rounded-r-xl bg-tr-danger-soft">
+             class="p-6 border-l-4 border-tr-danger rounded-lg bg-tr-danger-soft">
             <div class="flex items-center gap-3">
                 <svg class="w-6 h-6 text-tr-danger flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
                     <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"></path>
@@ -405,18 +405,18 @@
     {{-- Action Buttons --}}
     <div class="flex gap-4 pt-6">
         <a href="{{ route('admin.tpix.deployment.step4', $config->slug) }}"
-           class="px-6 py-3 text-tr-ink font-semibold rounded-xl hover:bg-tr-sunken transition bg-tr-sunken">
+           class="tr-btn">
             ← ย้อนกลับ
         </a>
 
         @if($config->status === 'deployed' && $config->is_verified)
             <a href="{{ route('admin.tpix.deployment.step6', $config->slug) }}"
-               class="flex-1 px-8 py-3 font-semibold rounded-xl transition-all duration-300 flex items-center justify-center gap-2 bg-tr-primary text-tr-on-primary">
+               class="tr-btn tr-btn-primary flex-1 justify-center">
                 ถัดไป: DEX Integration →
             </a>
         @else
             <button disabled
-                    class="flex-1 px-8 py-3 text-tr-muted font-semibold rounded-xl cursor-not-allowed bg-tr-border">
+                    class="flex-1 px-8 py-3 text-tr-muted font-semibold rounded-lg cursor-not-allowed bg-tr-border">
                 กรุณา Deploy และ Verify ก่อน
             </button>
         @endif

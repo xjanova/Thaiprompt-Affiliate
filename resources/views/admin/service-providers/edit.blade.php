@@ -37,11 +37,6 @@
         <x-royal.section title="รายละเอียด" icon="fa-align-left">
             <div class="grid gap-4">
                 <div>
-                    <label class="tr-label" for="sp-address">ที่อยู่</label>
-                    <textarea id="sp-address" name="address" rows="3" class="tr-textarea" @error('address') aria-invalid="true" @enderror>{{ old('address', $provider->address) }}</textarea>
-                    @error('address')<p class="tr-error">{{ $message }}</p>@enderror
-                </div>
-                <div>
                     <label class="tr-label" for="sp-desc">รายละเอียด/แนะนำตัว</label>
                     <textarea id="sp-desc" name="description" rows="5" class="tr-textarea" @error('description') aria-invalid="true" @enderror>{{ old('description', $provider->description) }}</textarea>
                     @error('description')<p class="tr-error">{{ $message }}</p>@enderror

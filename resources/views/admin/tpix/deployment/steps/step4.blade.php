@@ -7,7 +7,7 @@
     {{-- Header --}}
     <div class="mb-8">
         <h2 class="text-xl font-bold mb-2 text-tr-ink">
-            Step 4: Smart Contract
+            ขั้นที่ 4: Smart Contract
         </h2>
         <p class="text-tr-muted">
             ปรับแต่ง Smart Contract และเลือกฟีเจอร์เพิ่มเติม
@@ -15,7 +15,7 @@
     </div>
 
     {{-- Contract Features --}}
-    <div class="p-6 rounded-xl bg-tr-raised">
+    <div class="pt-6 border-t border-tr-border">
         <h3 class="text-xl font-semibold text-tr-ink mb-6 flex items-center gap-2">
             <svg class="w-6 h-6 text-tr-gold-ink" fill="currentColor" viewBox="0 0 20 20">
                 <path d="M9 2a1 1 0 000 2h2a1 1 0 100-2H9z"></path>
@@ -27,7 +27,7 @@
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             @foreach($availableFeatures as $key => $label)
                 <label x-data="{ enabled: {{ in_array($key, old('contract_features', $config->contract_features ?? [])) ? 'true' : 'false' }} }"
-                       class="flex items-center justify-between p-4 border-2 rounded-xl cursor-pointer transition-all duration-300 bg-tr-surface"
+                       class="flex items-center justify-between p-4 border rounded-lg cursor-pointer transition-all duration-300 bg-tr-surface"
                        :class="enabled ? 'border-tr-gold-line bg-tr-raised' : 'border-tr-border'">
                     <span class="text-sm font-semibold text-tr-ink">{{ $label }}</span>
                     <div @click="enabled = !enabled" class="relative">
@@ -45,7 +45,7 @@
     </div>
 
     {{-- Access Control --}}
-    <div class="p-6 rounded-xl bg-tr-info-soft">
+    <div class="pt-6 border-t border-tr-border">
         <h3 class="text-xl font-semibold text-tr-ink mb-6 flex items-center gap-2">
             <svg class="w-6 h-6 text-tr-info" fill="currentColor" viewBox="0 0 20 20">
                 <path fill-rule="evenodd" d="M18 8a6 6 0 01-7.743 5.743L10 14l-1 1-1 1H6v2H2v-4l4.257-4.257A6 6 0 1118 8zm-6-4a1 1 0 100 2 2 2 0 012 2 1 1 0 102 0 4 4 0 00-4-4z" clip-rule="evenodd"></path>
@@ -59,7 +59,7 @@
                     <input type="radio" name="access_control" value="{{ $key }}"
                            {{ old('access_control', $config->access_control) === $key ? 'checked' : '' }}
                            class="peer sr-only" required />
-                    <div class="p-4 border-2 border-tr-border rounded-xl peer-checked:border-tr-info peer-checked:bg-tr-info-soft hover:border-tr-info transition-all duration-300 text-center bg-tr-surface">
+                    <div class="p-4 border border-tr-border rounded-lg peer-checked:border-tr-info peer-checked:bg-tr-info-soft hover:border-tr-info transition-all duration-300 text-center bg-tr-surface">
                         <span class="text-sm font-medium text-tr-ink peer-checked:text-tr-info">
                             {{ $label }}
                         </span>
@@ -73,7 +73,7 @@
     </div>
 
     {{-- Contract Code Preview --}}
-    <div class="p-6 rounded-xl bg-tr-raised">
+    <div class="pt-6 border-t border-tr-border">
         <h3 class="text-xl font-semibold text-tr-ink mb-6 flex items-center gap-2">
             <svg class="w-6 h-6 text-tr-muted" fill="currentColor" viewBox="0 0 20 20">
                 <path fill-rule="evenodd" d="M12.316 3.051a1 1 0 01.633 1.265l-4 12a1 1 0 11-1.898-.632l4-12a1 1 0 011.265-.633zM5.707 6.293a1 1 0 010 1.414L3.414 10l2.293 2.293a1 1 0 11-1.414 1.414l-3-3a1 1 0 010-1.414l3-3a1 1 0 011.414 0zm8.586 0a1 1 0 011.414 0l3 3a1 1 0 010 1.414l-3 3a1 1 0 11-1.414-1.414L16.586 10l-2.293-2.293a1 1 0 010-1.414z" clip-rule="evenodd"></path>
@@ -83,7 +83,7 @@
 
         <div class="relative">
             <textarea name="contract_code" rows="20"
-                      class="w-full px-4 py-3 rounded-xl border-2 border-tr-field focus:border-tr-gold-line focus:ring-4 focus:ring-tr-gold-line transition font-mono text-sm resize-none"
+                      class="tr-input font-mono text-sm resize-none"
                       placeholder="// Contract code will be generated based on your configuration..."
                       required>{{ old('contract_code', $config->contract_code) }}</textarea>
             @error('contract_code')
@@ -96,7 +96,7 @@
     </div>
 
     {{-- Upgradeable Option --}}
-    <div class="p-6 rounded-xl bg-tr-warning-soft">
+    <div class="pt-6 border-t border-tr-border">
         <label x-data="{ enabled: {{ old('is_upgradeable', $config->is_upgradeable) ? 'true' : 'false' }} }"
                class="flex items-center justify-between cursor-pointer">
             <div class="flex-1">
@@ -125,11 +125,11 @@
     {{-- Action Buttons --}}
     <div class="flex gap-4 pt-6">
         <a href="{{ route('admin.tpix.deployment.step3', $config->slug) }}"
-           class="px-6 py-3 text-tr-ink font-semibold rounded-xl hover:bg-tr-sunken transition bg-tr-sunken">
+           class="tr-btn">
             ← ย้อนกลับ
         </a>
         <button type="submit"
-                class="flex-1 px-8 py-3 font-semibold rounded-xl transition-all duration-300 flex items-center justify-center gap-2 bg-tr-primary text-tr-on-primary">
+                class="tr-btn tr-btn-primary flex-1 justify-center">
             ถัดไป: Deploy & Verify →
         </button>
     </div>

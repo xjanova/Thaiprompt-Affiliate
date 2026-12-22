@@ -21,7 +21,7 @@
     {{-- Header --}}
     <div class="mb-8">
         <h2 class="text-xl font-bold mb-2 text-tr-ink">
-            Step 3: Tokenomics
+            ขั้นที่ 3: Tokenomics
         </h2>
         <p class="text-tr-muted">
             กำหนดเศรษฐศาสตร์และการกระจายเหรียญ
@@ -29,7 +29,7 @@
     </div>
 
     {{-- Supply Distribution --}}
-    <div class="p-6 rounded-xl bg-tr-raised">
+    <div class="pt-6 border-t border-tr-border">
         <h3 class="text-xl font-semibold text-tr-ink mb-6 flex items-center gap-2">
             <svg class="w-6 h-6 text-tr-gold-ink" fill="currentColor" viewBox="0 0 20 20">
                 <path fill-rule="evenodd" d="M3 3a1 1 0 000 2v8a2 2 0 002 2h2.586l-1.293 1.293a1 1 0 101.414 1.414L10 15.414l2.293 2.293a1 1 0 001.414-1.414L12.414 15H15a2 2 0 002-2V5a1 1 0 100-2H3zm11.707 4.707a1 1 0 00-1.414-1.414L10 9.586 8.707 8.293a1 1 0 00-1.414 0l-2 2a1 1 0 101.414 1.414L8 10.414l1.293 1.293a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
@@ -38,7 +38,7 @@
         </h3>
 
         {{-- Total Percentage Indicator --}}
-        <div class="mb-6 p-4 rounded-xl transition-colors"
+        <div class="mb-6 p-4 rounded-lg transition-colors"
              :class="isValid ? 'bg-tr-success-soft' : 'bg-tr-danger-soft'">
             <div class="flex items-center justify-between">
                 <span class="font-semibold" :class="isValid ? 'text-tr-success' : 'text-tr-danger'">
@@ -62,7 +62,7 @@
                     </label>
                     <input type="number" name="supply_distribution[{{ $key }}][percentage]"
                            x-model.number="distribution.{{ $key }}"
-                           class="w-full px-4 py-3 rounded-xl border-2 border-tr-field focus:border-tr-gold-line focus:ring-4 focus:ring-tr-gold-line transition"
+                           class="tr-input"
                            min="0" max="100" required />
                     <p class="mt-1 text-xs text-tr-muted">
                         = <span x-text="Math.round(totalSupply * distribution.{{ $key }} / 100).toLocaleString()"></span> tokens
@@ -73,7 +73,7 @@
     </div>
 
     {{-- Pricing --}}
-    <div class="p-6 rounded-xl bg-tr-info-soft">
+    <div class="pt-6 border-t border-tr-border">
         <h3 class="text-xl font-semibold text-tr-ink mb-6 flex items-center gap-2">
             <svg class="w-6 h-6 text-tr-info" fill="currentColor" viewBox="0 0 20 20">
                 <path d="M8.433 7.418c.155-.103.346-.196.567-.267v1.698a2.305 2.305 0 01-.567-.267C8.07 8.34 8 8.114 8 8c0-.114.07-.34.433-.582zM11 12.849v-1.698c.22.071.412.164.567.267.364.243.433.468.433.582 0 .114-.07.34-.433.582a2.305 2.305 0 01-.567.267z"></path>
@@ -89,7 +89,7 @@
                 </label>
                 <input type="number" step="0.00000001" name="initial_price_tpix"
                        value="{{ old('initial_price_tpix', $config->initial_price_tpix) }}"
-                       class="w-full px-4 py-3 rounded-xl border-2 border-tr-field focus:border-tr-gold-line focus:ring-4 focus:ring-tr-gold-line transition"
+                       class="tr-input"
                        placeholder="0.01" min="0" />
             </div>
 
@@ -99,7 +99,7 @@
                 </label>
                 <input type="number" step="0.00000001" name="initial_price_usd"
                        value="{{ old('initial_price_usd', $config->initial_price_usd) }}"
-                       class="w-full px-4 py-3 rounded-xl border-2 border-tr-field focus:border-tr-gold-line focus:ring-4 focus:ring-tr-gold-line transition"
+                       class="tr-input"
                        placeholder="0.20" min="0" />
             </div>
 
@@ -109,14 +109,14 @@
                 </label>
                 <input type="number" step="0.01" name="market_cap_target"
                        value="{{ old('market_cap_target', $config->market_cap_target) }}"
-                       class="w-full px-4 py-3 rounded-xl border-2 border-tr-field focus:border-tr-gold-line focus:ring-4 focus:ring-tr-gold-line transition"
+                       class="tr-input"
                        placeholder="200000" min="0" />
             </div>
         </div>
     </div>
 
     {{-- Token Features --}}
-    <div class="p-6 rounded-xl bg-tr-success-soft">
+    <div class="pt-6 border-t border-tr-border">
         <h3 class="text-xl font-semibold text-tr-ink mb-6 flex items-center gap-2">
             <svg class="w-6 h-6 text-tr-success" fill="currentColor" viewBox="0 0 20 20">
                 <path fill-rule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd"></path>
@@ -132,7 +132,7 @@
                 'is_freezable' => ['label' => 'Freezable', 'desc' => 'สามารถแช่แข็ง address', 'default' => false]
             ] as $key => $feature)
                 <label x-data="{ enabled: {{ old($key, $config->$key ?? $feature['default']) ? 'true' : 'false' }} }"
-                       class="flex items-center justify-between p-4 border-2 rounded-xl cursor-pointer transition-all duration-300 bg-tr-surface"
+                       class="flex items-center justify-between p-4 border rounded-lg cursor-pointer transition-all duration-300 bg-tr-surface"
                        :class="enabled ? 'border-tr-success bg-tr-success-soft' : 'border-tr-border'">
                     <div>
                         <span class="text-sm font-semibold text-tr-ink">{{ $feature['label'] }}</span>
@@ -158,7 +158,7 @@
             </label>
             <input type="number" name="max_supply"
                    value="{{ old('max_supply', $config->max_supply) }}"
-                   class="w-full px-4 py-3 rounded-xl border-2 border-tr-field focus:border-tr-gold-line focus:ring-4 focus:ring-tr-gold-line transition"
+                   class="tr-input"
                    placeholder="10000000" min="0" />
         </div>
     </div>
@@ -166,11 +166,11 @@
     {{-- Action Buttons --}}
     <div class="flex gap-4 pt-6">
         <a href="{{ route('admin.tpix.deployment.step2', $config->slug) }}"
-           class="px-6 py-3 text-tr-ink font-semibold rounded-xl hover:bg-tr-sunken transition bg-tr-sunken">
+           class="tr-btn">
             ← ย้อนกลับ
         </a>
         <button type="submit" :disabled="!isValid"
-                class="flex-1 px-8 py-3 font-semibold rounded-xl transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed bg-tr-primary text-tr-on-primary"
+                class="tr-btn tr-btn-primary flex-1 justify-center"
                 :class="isValid ? 'hover:shadow-xl hover:scale-105' : ''">
             ถัดไป: Smart Contract →
         </button>

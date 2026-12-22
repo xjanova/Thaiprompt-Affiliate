@@ -5,23 +5,8 @@
 @section('content')
 <div class="space-y-6">
     <x-royal.page-header :title="$account->account_name" icon="fa-store" :sub="$account->shop_name ?? $account->shop_id ?? 'ไม่ระบุร้านค้า'" :back="route('admin.marketplace.accounts.index')">
-        @php
-                            $statusColors = [
-                                'active' => 'bg-tr-success-fill',
-                                'inactive' => 'bg-tr-navy',
-                                'pending' => 'bg-tr-warning-fill',
-                                'suspended' => 'bg-tr-danger-fill',
-                            ];
-                            $statusLabels = [
-                                'active' => 'ใช้งาน',
-                                'inactive' => 'ไม่ใช้งาน',
-                                'pending' => 'รอตรวจสอบ',
-                                'suspended' => 'ระงับ',
-                            ];
-                        @endphp
-                        <span class="px-3 py-1 {{ $statusColors[$account->status] ?? 'bg-tr-navy' }} text-white rounded-full text-sm font-medium">
-                            {{ $statusLabels[$account->status] ?? $account->status }}
-                        </span>
+        @php $st = \App\Models\MarketplaceAccount::STATES[$account->status] ?? ['ไม่ใช้งาน', 'fa-circle-pause', 'neutral']; @endphp
+        <x-royal.status :tone="$st[2]" :icon="$st[1]" :label="$st[0]" />
 
                         @if($account->platform)
                             <span class="px-3 py-1 text-white rounded-full text-sm font-medium bg-tr-navy">

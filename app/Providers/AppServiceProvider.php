@@ -226,6 +226,7 @@ class AppServiceProvider extends ServiceProvider
 
         // ฟอร์มหลังบ้าน: เว้นว่างช่องที่คอลัมน์บังคับมีค่า = คงค่าเดิม ไม่ใช่หน้า 500
         \App\Support\BlankFields::guardAdminForms();
+        \App\Support\AutoSlug::guardAdminForms();
 
         // เพิ่ม Carbon macro สำหรับแสดงวันที่ภาษาไทย
         Carbon::macro('thaidate', function (string $format = 'j M Y') {
