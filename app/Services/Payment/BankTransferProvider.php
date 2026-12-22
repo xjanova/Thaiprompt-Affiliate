@@ -46,12 +46,13 @@ class BankTransferProvider implements PaymentProviderInterface
 
         // ตรวจสอบ limits ถ้ามี gateway config
         [$minDeposit, $maxDeposit] = $this->amountLimits();
+        $amount = $transaction->billAmount();
 
-        if ($minDeposit !== null && $transaction->amount < $minDeposit) {
+        if ($minDeposit !== null && $amount < $minDeposit) {
             throw new Exception("จำนวนเงินขั้นต่ำคือ {$minDeposit} บาท");
         }
 
-        if ($maxDeposit !== null && $transaction->amount > $maxDeposit) {
+        if ($maxDeposit !== null && $amount > $maxDeposit) {
             throw new Exception("จำนวนเงินสูงสุดคือ {$maxDeposit} บาท");
         }
 

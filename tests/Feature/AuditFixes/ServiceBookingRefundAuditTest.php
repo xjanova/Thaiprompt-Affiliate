@@ -11,6 +11,7 @@ use App\Services\WalletService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /**
@@ -108,7 +109,7 @@ class ServiceBookingRefundAuditTest extends TestCase
     {
         $customer = User::factory()->create();
         $wallet = app(WalletService::class)->getOrCreateWallet($customer);
-        $booking = $this->paidBooking($customer, 'wallet', now()->addDays(5), 800.0, 'paid');
+        $booking = $this->paidBooking($customer, 'wallet', now()->addDays(5), 800.0);
 
         $wallet->forceFill(['status' => 'suspended'])->save();
         try {
@@ -119,6 +120,13 @@ class ServiceBookingRefundAuditTest extends TestCase
         }
         $this->assertSame('paid', $booking->fresh()->payment_status);
         $this->assertEquals(0.0, $this->balance($customer));
+
+        // ยกเลิกผ่านแอป (มีค่าปรับ) = ตอบเหตุผล ไม่ใช่ error 500 และการจองยังอยู่
+        Sanctum::actingAs($customer);
+        $response = $this->postJson("/api/v1/bookings/{$booking->id}/cancel-with-penalty", ['reason' => 'เปลี่ยนใจ']);
+        $this->assertSame(400, $response->status(), (string) $response->getContent());
+        $this->assertStringContainsString('ระงับ', (string) $response->json('message'));
+        $this->assertSame('provider_accepted', $booking->fresh()->status);
 
         $wallet->forceFill(['status' => 'active'])->save();
         $wallet->lockTemporary(30);

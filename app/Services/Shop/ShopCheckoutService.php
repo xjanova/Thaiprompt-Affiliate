@@ -194,7 +194,7 @@ class ShopCheckoutService
     }
 
     /**
-     * ยอดต่ำสุด/สูงสุดต่อออเดอร์ของวิธีชำระที่จ่ายต่อบนหน้าเว็บ (null = ไม่จำกัด / ตรวจที่จุดอื่น)
+     * ยอดต่ำสุด/สูงสุดต่อออเดอร์ของวิธีชำระที่ออกบิลให้จ่ายทีหลัง (null = ไม่จำกัด / ตรวจที่จุดอื่น)
      *
      * @return array{0: float|int|null, 1: float|int|null}
      */
@@ -202,7 +202,7 @@ class ShopCheckoutService
     {
         return match ($paymentMethod) {
             PaymentMethod::CREDIT_CARD => [\App\Services\Payment\OrderStripeService::MIN_ORDER_BAHT, null],
-            PaymentMethod::BANK_TRANSFER, PaymentMethod::PAYSOLUTIONS => app(\App\Services\Payment\PaymentService::class)
+            PaymentMethod::PROMPTPAY, PaymentMethod::BANK_TRANSFER, PaymentMethod::PAYSOLUTIONS => app(\App\Services\Payment\PaymentService::class)
                 ->getProvider(PaymentMethod::providerKey($paymentMethod))->amountLimits(),
             default => [null, null],
         };
@@ -364,7 +364,7 @@ class ShopCheckoutService
         }
         $grandTotal = round($grandTotal, 2);
 
-        // 💳 บัตร/โอนธนาคารจ่ายแยกทีละร้าน: ร้านไหนยอดต่ำ/สูงกว่าที่ช่องทางนั้นรับ = จ่ายไม่ได้ → บอกก่อนสร้างออเดอร์
+        // 💳 บัตร/โอนธนาคาร/พร้อมเพย์จ่ายแยกทีละร้าน: ร้านไหนยอดต่ำ/สูงกว่าที่ช่องทางนั้นรับ = จ่ายไม่ได้ → บอกก่อนสร้างออเดอร์
         [$min, $max] = $this->paymentAmountLimits($paymentMethod);
         foreach ($plans as $plan) {
             $total = (float) $plan['total'];

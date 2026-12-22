@@ -194,6 +194,119 @@ class WebCardCheckoutTest extends TestCase
         $this->submit($buyer, [], 'credit_card', ['idempotency_key' => 'form-1'])->assertRedirect(route('checkout.payment', $order->id));
     }
 
+    /** ตะกร้าหลายร้าน = หลายใบ: กดสั่งซ้ำต้องบอกสถานะของทั้งชุด ไม่ใช่แค่ใบแรก */
+    public function test_repeating_a_multi_store_checkout_describes_every_order(): void
+    {
+        $this->bankGateway();
+        $buyer = $this->makeBuyer(0);
+        $again = fn (string $method) => $this->submit($buyer, [], $method, ['idempotency_key' => 'form-2']);
+        $this->submit($buyer, [$this->product(200), $this->product(300)], 'bank_transfer', ['idempotency_key' => 'form-2']);
+        [$a, $b] = Order::orderBy('id')->get()->all();
+
+        // ใบแรกจ่ายแล้ว ใบสองยังค้าง → พาไปใบที่ยังจ่ายได้
+        $a->forceFill(['payment_status' => 'paid', 'status' => 'paid', 'paid_at' => now()])->save();
+        $again('bank_transfer')->assertRedirect(route('checkout.payment', $b->id));
+
+        // ใบแรกถูกยกเลิก ใบสองยังค้าง
+        $a->forceFill(['payment_status' => 'refunded', 'status' => 'cancelled'])->save();
+        foreach (['bank_transfer', 'wallet'] as $method) {
+            $again($method)->assertRedirect(route('orders.show', $b->id))->assertSessionHas('info', fn ($m) => str_contains($m, 'ชำระต่อได้'));
+        }
+
+        // ใบแรกถูกยกเลิก ใบสองจ่ายแล้ว → ไม่เหมารวมว่าจ่ายแล้วหรือปิดแล้ว
+        $b->forceFill(['payment_status' => 'paid', 'status' => 'paid', 'paid_at' => now()])->save();
+        foreach (['bank_transfer', 'wallet'] as $method) {
+            $again($method)->assertRedirect(route('orders.index'))->assertSessionHas('info', fn ($m) => str_contains($m, 'ไม่ได้สั่งซ้ำ'));
+        }
+
+        $b->forceFill(['payment_status' => 'failed', 'status' => 'cancelled'])->save();
+        $again('bank_transfer')->assertRedirect(route('orders.show', $a->id))->assertSessionHas('info', fn ($m) => str_contains($m, 'ปิดไปแล้ว'));
+        $this->assertSame(2, Order::count());
+    }
+
+    public function test_repeating_a_wallet_checkout_after_a_refund_does_not_say_it_was_paid(): void
+    {
+        $buyer = $this->makeBuyer(1000);
+        $this->submit($buyer, [$this->product(200)], 'wallet', ['idempotency_key' => 'form-3']);
+        $order = Order::firstOrFail();
+        $this->assertSame('paid', $order->payment_status);
+        $this->submit($buyer, [], 'wallet', ['idempotency_key' => 'form-3'])->assertRedirect(route('checkout.success', $order->id));
+
+        $order->forceFill(['payment_status' => 'refunded', 'status' => 'cancelled'])->save();
+        $this->submit($buyer, [], 'wallet', ['idempotency_key' => 'form-3'])
+            ->assertRedirect(route('orders.show', $order->id))
+            ->assertSessionMissing('success')
+            ->assertSessionHas('info', fn ($m) => str_contains($m, 'ปิดไปแล้ว'));
+        $this->get(route('checkout.success', $order->id))->assertRedirect(route('orders.show', $order->id));
+    }
+
+    private function promptPayGateway(): void
+    {
+        $this->seed(PaymentGatewaySeeder::class);
+        PaymentGateway::findByCode('promptpay')->forceFill([
+            'is_active' => true, 'credentials' => ['promptpay_id' => '0812345678', 'promptpay_name' => 'บริษัท ทดสอบ จำกัด'],
+        ])->save();
+        PaymentBankAccount::create([
+            'bank_code' => 'KBANK', 'bank_name' => 'ธนาคารกสิกรไทย', 'account_number' => '123-4-55514-6', 'account_name' => 'บริษัท ทดสอบ จำกัด',
+            'promptpay_id' => '0812345678', 'promptpay_type' => 'phone', 'is_active' => true, 'is_default' => true,
+        ]);
+    }
+
+    /** ตั้งเพดานของช่องทาง (อ่านค่าใหม่ทุกคำขอ — ตัวให้บริการชำระเงินจำค่าไว้ในอินสแตนซ์) */
+    private function setMaximum(string $gateway, float $max): void
+    {
+        $row = PaymentGateway::findByCode($gateway);
+        $row->forceFill(['limits' => ['max_deposit' => $max] + $row->limits])->save();
+        $this->app->forgetInstance(PaymentService::class);
+    }
+
+    /** พอดีเพดาน = จ่ายได้ (เศษสตางค์ที่ระบบเติมเพื่อจับคู่ SMS ต้องไม่ทำให้บิลเกินเพดาน) · เกินบาทเดียว = บอกก่อนมีออเดอร์ */
+    public function test_the_maximum_of_promptpay_and_transfer_is_exact(): void
+    {
+        $this->bankGateway();
+        $this->promptPayGateway();
+        $buyer = $this->makeBuyer(0);
+        $product = $this->product(500);
+
+        foreach (['promptpay' => 'พร้อมเพย์', 'bank_transfer' => 'โอนเงินผ่านธนาคาร'] as $method => $label) {
+            $this->submit($buyer, [$product], $method);
+            $total = (float) Order::latest('id')->firstOrFail()->total_amount;
+
+            $count = Order::count();
+            $this->setMaximum($method, $total - 1);
+            $this->submit($buyer, [$product], $method)->assertRedirect(route('checkout.index'))
+                ->assertSessionHas('error', fn ($m) => str_contains($m, $label) && str_contains($m, 'เกินยอดสูงสุด'));
+            $this->assertSame($count, Order::count(), $method);
+
+            $this->setMaximum($method, $total);
+            ShoppingCart::where('user_id', $buyer->id)->delete();
+            $this->submit($buyer, [$product], $method);
+            $order = Order::latest('id')->firstOrFail();
+            $this->assertSame($count + 1, Order::count(), $method);
+            if ($method === 'bank_transfer') {
+                $this->get(route('checkout.payment', $order->id))->assertOk();
+                $this->post(route('checkout.payment.process', $order->id))->assertRedirect(route('checkout.processing', $order->id));
+            }
+            $bill = PaymentTransaction::where('order_id', $order->id)->latest('id')->firstOrFail();
+            $this->assertSame('processing', $bill->status, $method);
+            $this->assertGreaterThan($total, (float) $bill->amount, 'บิลมีเศษสตางค์จริง');
+        }
+    }
+
+    public function test_a_bill_that_cannot_be_issued_shows_the_reason_instead_of_a_qr(): void
+    {
+        $this->promptPayGateway();
+        $buyer = $this->makeBuyer(0);
+        $this->submit($buyer, [$this->product(500)], 'promptpay');
+        $order = Order::firstOrFail();
+        PaymentTransaction::query()->update(['status' => 'failed']);
+        $this->setMaximum('promptpay', 100);
+
+        $this->get(route('checkout.processing', $order->id))
+            ->assertRedirect(route('orders.show', $order->id))
+            ->assertSessionHas('error', fn ($m) => str_contains($m, 'จำนวนเงินสูงสุด'));
+    }
+
     public function test_web_only_methods_stay_out_of_the_app_checkout_and_unknown_methods_are_refused(): void
     {
         $buyer = $this->makeBuyer(1000);

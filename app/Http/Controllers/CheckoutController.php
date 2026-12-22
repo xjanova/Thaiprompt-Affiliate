@@ -322,17 +322,18 @@ class CheckoutController extends Controller
             return redirect()->route('orders.index')->with('success', 'สั่งซื้อเรียบร้อยแล้ว');
         }
 
-        // กดสั่งซ้ำจากหน้าเดิม (ปุ่มย้อนกลับ) ด้วยวิธีชำระอื่น = ได้ออเดอร์เดิมที่เลือกวิธีชำระไว้แล้ว → บอกตามจริง ห้ามบอกว่าจ่ายแล้ว/ให้สแกน QR
-        $placed = Order::find($firstOrderId);
-        $placedMethod = PaymentMethod::normalize((string) $placed?->payment_method) ?? $paymentMethod;
-        if ($placedMethod !== $paymentMethod) {
-            $label = PaymentMethod::labelTh($placedMethod);
+        // กดสั่งซ้ำจากหน้าเดิม (ปุ่มย้อนกลับ) = ได้ออเดอร์ชุดเดิม → ถ้าเลือกวิธีชำระอื่น หรือมีใบที่ปิดไปแล้ว ต้องบอกตามจริง
+        // ห้ามบอกว่าจ่ายแล้ว/ให้สแกน QR
+        $placed = Order::whereIn('id', $orderIds)->where('user_id', $user->id)->orderBy('id')->get();
+        $sameMethod = $placed->every(fn (Order $o) => (PaymentMethod::normalize((string) $o->payment_method) ?? $paymentMethod) === $paymentMethod);
+        $stillToPay = $placed->first(fn (Order $o) => $o->canRetryPayment());
+        if (! $sameMethod || $placed->contains(fn (Order $o) => $this->isClosedOrder($o))) {
+            return $this->redirectRepeatedCheckout($placed, $stillToPay);
+        }
 
-            return redirect()->route('orders.show', $firstOrderId)->with('info', match (true) {
-                $placed->payment_status === 'paid' => "คุณสั่งซื้อรายการนี้และชำระด้วย{$label}ไปแล้ว ระบบไม่ได้สั่งซ้ำ",
-                $placed->canRetryPayment() => "คุณสั่งซื้อรายการนี้ไว้แล้วโดยเลือกชำระด้วย{$label} ชำระต่อได้จากหน้านี้ หรือยกเลิกแล้วสั่งใหม่หากต้องการเปลี่ยนวิธีชำระ",
-                default => 'คำสั่งซื้อนี้ถูกสร้างไว้แล้วและปิดไปแล้ว ระบบไม่ได้สั่งซ้ำ กรุณาเลือกสินค้าแล้วสั่งใหม่',
-            });
+        // จ่ายใบแรกไปแล้วแต่ยังมีร้านอื่นค้างจ่าย → พาไปใบที่ยังจ่ายได้
+        if ($paymentMethod !== PaymentMethod::TPIX && $stillToPay) {
+            $firstOrderId = $stillToPay->id;
         }
 
         $splitNote = count($orderIds) > 1
@@ -358,6 +359,42 @@ class CheckoutController extends Controller
             default => redirect()->route('checkout.processing', $firstOrderId)
                 ->with('success', 'สร้างคำสั่งซื้อแล้ว กรุณาสแกน QR เพื่อชำระเงิน'.$splitNote),
         };
+    }
+
+    /**
+     * ออเดอร์ที่ยกเลิก/คืนเงินไปแล้ว (จ่ายต่อไม่ได้ และห้ามขึ้นหน้า "สั่งซื้อสำเร็จ")
+     */
+    private function isClosedOrder(Order $order): bool
+    {
+        return in_array($order->status, ['cancelled', 'refunded'], true) || $order->payment_status === 'refunded';
+    }
+
+    /**
+     * กดสั่งซ้ำจากหน้าเดิมแล้วได้ออเดอร์ชุดเดิมกลับมา → บอกสถานะจริงของทั้งชุด (ตะกร้าหลายร้าน = หลายใบ สถานะต่างกันได้)
+     *
+     * @param  \Illuminate\Support\Collection<int, Order>  $placed
+     */
+    private function redirectRepeatedCheckout($placed, ?Order $stillToPay)
+    {
+        if ($stillToPay) {
+            $label = PaymentMethod::labelTh((string) $stillToPay->payment_method);
+
+            return redirect()->route('orders.show', $stillToPay->id)
+                ->with('info', "คุณสั่งซื้อรายการนี้ไว้แล้วโดยเลือกชำระด้วย{$label} ชำระต่อได้จากหน้านี้ หรือยกเลิกแล้วสั่งใหม่หากต้องการเปลี่ยนวิธีชำระ");
+        }
+
+        $closed = $placed->filter(fn (Order $o) => $this->isClosedOrder($o))->count();
+        if ($closed > 0 && $closed < $placed->count()) {
+            return redirect()->route('orders.index')
+                ->with('info', 'คุณสั่งซื้อรายการนี้ไว้แล้ว ระบบไม่ได้สั่งซ้ำ บางร้านถูกยกเลิกไปแล้ว ดูสถานะของแต่ละคำสั่งซื้อได้จากหน้านี้');
+        }
+
+        $first = $placed->first();
+        $label = PaymentMethod::labelTh((string) $first->payment_method);
+
+        return redirect()->route('orders.show', $first->id)->with('info', $first->payment_status === 'paid' && $closed === 0
+            ? "คุณสั่งซื้อรายการนี้และชำระด้วย{$label}ไปแล้ว ระบบไม่ได้สั่งซ้ำ"
+            : 'คำสั่งซื้อนี้ถูกสร้างไว้แล้วและปิดไปแล้ว ระบบไม่ได้สั่งซ้ำ กรุณาเลือกสินค้าแล้วสั่งใหม่');
     }
 
     /**
@@ -691,6 +728,14 @@ class CheckoutController extends Controller
                 );
                 // Process payment ใหม่เพื่อสร้าง unique amount + QR Code
                 $result = $this->paymentService->processPayment($transaction, []);
+                // ออกบิลใหม่ไม่ได้ (เช่นยอดเกินเพดานของช่องทาง) → บอกเหตุผล ห้ามแสดง QR ของบิลที่ใช้ไม่ได้
+                if (! $result['success']) {
+                    // แสดงเฉพาะข้อความไทยที่ระบบเขียนเอง (ข้อความ exception ดิบอาจมีรายละเอียดระบบ/SQL)
+                    $reason = (string) ($result['message'] ?? '');
+
+                    return redirect()->route('orders.show', $order->id)->with('error', 'ออกรายการชำระเงินใหม่ไม่สำเร็จ '
+                        .(preg_match('/^\p{Thai}/u', $reason) ? $reason : 'กรุณาลองใหม่อีกครั้งหรือติดต่อเจ้าหน้าที่'));
+                }
                 $transaction = $result['transaction'];
             } else {
                 return redirect()->route('orders.show', $order->id)
@@ -866,6 +911,11 @@ class CheckoutController extends Controller
             ->where('id', $orderId)
             ->where('user_id', auth()->id())
             ->firstOrFail();
+
+        // ออเดอร์ที่ยกเลิก/คืนเงินไปแล้ว ห้ามขึ้น "สั่งซื้อสำเร็จ" (เปิดหน้าเดิมซ้ำ/บุ๊กมาร์กไว้)
+        if ($this->isClosedOrder($order)) {
+            return redirect()->route('orders.show', $order->id)->with('info', 'คำสั่งซื้อนี้ถูกยกเลิกไปแล้ว');
+        }
 
         return view('shop.order-success', compact('order'));
     }
