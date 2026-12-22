@@ -1,88 +1,43 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'เพิ่มอุปกรณ์ SMS Checker')
 
 @section('content')
-<div class="space-y-6">
-    {{-- Header --}}
-    <div class="flex items-center justify-between">
-        <div>
-            <h1 class="text-2xl font-bold text-tr-ink">
-                ➕ เพิ่มอุปกรณ์ SMS Checker
-            </h1>
-            <p class="text-tr-muted mt-1">
-                ลงทะเบียนอุปกรณ์ Android ใหม่เพื่อรับ SMS notifications
-            </p>
-        </div>
-        <a href="{{ route('admin.smschecker.devices') }}"
-           class="px-4 py-2 text-tr-ink rounded-lg hover:bg-tr-sunken transition bg-tr-sunken">
-            ← กลับ
-        </a>
-    </div>
+<div class="space-y-4 md:space-y-5">
+    <x-royal.page-header title="เพิ่มอุปกรณ์ SMS Checker" icon="fa-mobile-screen" sub="ลงทะเบียนอุปกรณ์ Android ใหม่เพื่อรับ SMS แจ้งเตือน" :back="route('admin.smschecker.devices')" class="!mb-0" />
 
-    {{-- ฟอร์ม --}}
-    <div class="rounded-xl p-6 max-w-2xl bg-tr-surface">
-        <form method="POST" action="{{ route('admin.smschecker.device-store') }}">
-            @csrf
-
-            <div class="space-y-6">
-                {{-- ชื่ออุปกรณ์ --}}
-                <div>
-                    <label for="device_name" class="block text-sm font-medium text-tr-ink mb-1">
-                        ชื่ออุปกรณ์ <span class="text-tr-danger">*</span>
-                    </label>
-                    <input type="text" id="device_name" name="device_name"
-                           value="{{ old('device_name') }}" required
-                           placeholder='เช่น "Samsung Galaxy S24" หรือ "เครื่องสำนักงาน"'
-                           class="w-full px-4 py-2 border border-tr-field rounded-lg focus:ring-2 focus:ring-tr-gold-line @error('device_name') border-tr-danger @enderror">
-                    @error('device_name')
-                        <p class="text-tr-danger text-sm mt-1">{{ $message }}</p>
-                    @enderror
+    <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 md:gap-5 items-start">
+        <x-royal.card title="ข้อมูลอุปกรณ์" icon="fa-pen" class="xl:col-span-2">
+            <form method="POST" action="{{ route('admin.smschecker.device-store') }}" class="space-y-4" data-once>
+                @csrf
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label for="device_name" class="tr-label"><i class="fas fa-mobile-screen text-tr-gold-ink" aria-hidden="true"></i> ชื่ออุปกรณ์ <span class="req">*</span></label>
+                        <input type="text" id="device_name" name="device_name" value="{{ old('device_name') }}" required class="tr-input" placeholder='เช่น "Samsung Galaxy S24" หรือ "เครื่องสำนักงาน"'>
+                        @error('device_name')<p class="tr-error">{{ $message }}</p>@enderror
+                    </div>
+                    <div>
+                        <label for="user_id" class="tr-label"><i class="fas fa-user text-tr-gold-ink" aria-hidden="true"></i> User ID เจ้าของ (ไม่บังคับ)</label>
+                        <input type="number" id="user_id" name="user_id" value="{{ old('user_id') }}" class="tr-input" placeholder="เช่น 1">
+                        <p class="tr-help">ID ของผู้ใช้ที่เป็นเจ้าของอุปกรณ์</p>
+                        @error('user_id')<p class="tr-error">{{ $message }}</p>@enderror
+                    </div>
                 </div>
-
-                {{-- เจ้าของ (ไม่บังคับ) --}}
-                <div>
-                    <label for="user_id" class="block text-sm font-medium text-tr-ink mb-1">
-                        User ID เจ้าของ (ไม่บังคับ)
-                    </label>
-                    <input type="number" id="user_id" name="user_id"
-                           value="{{ old('user_id') }}"
-                           placeholder="เช่น 1"
-                           class="w-full px-4 py-2 border border-tr-field rounded-lg focus:ring-2 focus:ring-tr-gold-line @error('user_id') border-tr-danger @enderror">
-                    @error('user_id')
-                        <p class="text-tr-danger text-sm mt-1">{{ $message }}</p>
-                    @enderror
-                    <p class="text-xs text-tr-muted mt-1">
-                        ระบุ User ID ของผู้ใช้ที่เป็นเจ้าของอุปกรณ์ (ไม่จำเป็นต้องระบุ)
-                    </p>
+                <div class="flex flex-wrap gap-2">
+                    <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> สร้างอุปกรณ์</button>
+                    <a href="{{ route('admin.smschecker.devices') }}" class="tr-btn">ยกเลิก</a>
                 </div>
+            </form>
+        </x-royal.card>
 
-                {{-- ข้อมูลที่จะสร้างอัตโนมัติ --}}
-                <div class="rounded-lg p-4 bg-tr-info-soft">
-                    <h3 class="text-sm font-medium text-tr-info mb-2">ข้อมูลที่สร้างอัตโนมัติ</h3>
-                    <ul class="text-sm text-tr-info space-y-1">
-                        <li>• <strong>Device ID</strong> - SMSCHK-XXXXXXXX (สุ่มอัตโนมัติ)</li>
-                        <li>• <strong>API Key</strong> - 64-char hex string (สุ่มอัตโนมัติ)</li>
-                        <li>• <strong>Secret Key</strong> - 64-char hex string (สุ่มอัตโนมัติ)</li>
-                    </ul>
-                    <p class="text-xs text-tr-info mt-2">
-                        หลังสร้างเสร็จ นำ API Key และ Secret Key ไปตั้งค่าในแอพ Android SMS Checker
-                    </p>
-                </div>
-
-                {{-- ปุ่มบันทึก --}}
-                <div class="flex items-center space-x-3">
-                    <button type="submit"
-                            class="px-6 py-3 rounded-lg hover:bg-tr-primary-hover transition font-medium bg-tr-primary text-tr-on-primary">
-                        📱 สร้างอุปกรณ์
-                    </button>
-                    <a href="{{ route('admin.smschecker.devices') }}"
-                       class="px-6 py-3 text-tr-ink rounded-lg hover:bg-tr-sunken transition bg-tr-sunken">
-                        ยกเลิก
-                    </a>
-                </div>
-            </div>
-        </form>
+        <x-royal.card title="ข้อมูลที่สร้างอัตโนมัติ" icon="fa-key">
+            <dl class="tr-dl">
+                <div><dt>Device ID</dt><dd>SMSCHK-XXXXXXXX</dd></div>
+                <div><dt>API Key</dt><dd>ข้อความสุ่ม 64 ตัว</dd></div>
+                <div><dt>Secret Key</dt><dd>ข้อความสุ่ม 64 ตัว</dd></div>
+            </dl>
+            <p class="tr-hint mb-0">หลังสร้างเสร็จ นำ API Key และ Secret Key ไปตั้งค่าในแอป Android SMS Checker</p>
+        </x-royal.card>
     </div>
 </div>
 @endsection

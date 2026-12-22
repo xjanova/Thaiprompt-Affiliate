@@ -1,4 +1,4 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'ยืนยันการชำระเงิน - TPIX Deployment')
 
@@ -8,7 +8,7 @@
         {{-- Header --}}
         <div class="mb-8 text-center">
             <h1 class="text-2xl font-bold mb-2 text-tr-ink">
-                💳 ยืนยันการชำระเงิน
+                <i class="fas fa-credit-card text-tr-gold-ink mr-2" aria-hidden="true"></i>ยืนยันการชำระเงิน
             </h1>
             <p class="text-tr-muted">
                 กรุณาตรวจสอบรายละเอียดและยืนยันการชำระเงินก่อน Deploy Token
@@ -33,7 +33,7 @@
             {{-- Token Information Card --}}
             <div class="rounded-xl p-8 mb-6 border border-tr-border bg-tr-surface">
                 <h2 class="text-2xl font-bold text-tr-ink mb-6 flex items-center gap-3">
-                    <span class="text-3xl">🪙</span>
+                    <span class="text-3xl"><i class="fas fa-coins text-tr-gold-ink" aria-hidden="true"></i></span>
                     ข้อมูล Token ที่จะ Deploy
                 </h2>
 
@@ -55,7 +55,7 @@
                     <div>
                         <p class="text-sm text-tr-muted">Network</p>
                         <p class="text-lg font-semibold text-tr-ink">
-                            TPIX Chain ({{ $config->network }})
+                            TPIX Chain
                         </p>
                     </div>
                 </div>
@@ -66,7 +66,7 @@
                     <div class="flex flex-wrap gap-2">
                         @foreach($config->contract_features as $feature)
                         <span class="px-4 py-2 text-tr-info rounded-full text-sm font-medium bg-tr-info-soft">
-                            ✓ {{ ucfirst($feature) }}
+                            <i class="fas fa-check text-tr-gold-ink mr-2" aria-hidden="true"></i>{{ ucfirst($feature) }}
                         </span>
                         @endforeach
                     </div>
@@ -77,7 +77,7 @@
             {{-- Pricing Breakdown Card --}}
             <div class="rounded-xl p-8 mb-6 border border-tr-border bg-tr-surface">
                 <h2 class="text-2xl font-bold text-tr-ink mb-6 flex items-center gap-3">
-                    <span class="text-3xl">💰</span>
+                    <span class="text-3xl"><i class="fas fa-coins text-tr-gold-ink" aria-hidden="true"></i></span>
                     สรุปค่าบริการ
                 </h2>
 
@@ -90,7 +90,7 @@
             {{-- Payment Agreement --}}
             <div class="rounded-xl p-6 mb-6 border-2 border-tr-warning bg-tr-warning-soft">
                 <h3 class="text-lg font-bold text-tr-warning mb-4 flex items-center gap-2">
-                    ⚠️ ข้อตกลงการชำระเงิน
+                    <i class="fas fa-triangle-exclamation text-tr-gold-ink mr-2" aria-hidden="true"></i>ข้อตกลงการชำระเงิน
                 </h3>
                 <div class="space-y-3 text-sm text-tr-warning">
                     <label class="flex items-start gap-3 cursor-pointer">
@@ -158,9 +158,9 @@
                     <button @click="processPayment()"
                             :disabled="!canProceedPayment()"
                             class="flex-1 px-8 py-4 rounded-xl font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed bg-tr-primary text-tr-on-primary">
-                        <span x-show="!processing">💳 ชำระเงิน {{ number_format($requiredTPIX, 2) }} TPIX</span>
+                        <span x-show="!processing"><i class="fas fa-credit-card text-tr-gold-ink mr-2" aria-hidden="true"></i>ชำระเงิน {{ number_format($requiredTPIX, 2) }} TPIX</span>
                         <span x-show="processing" class="flex items-center justify-center gap-2">
-                            <svg class="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <svg class="animate-spin h-5 w-5 text-tr-ink" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                             </svg>
@@ -173,7 +173,7 @@
                 {{-- Helper Text --}}
                 <div class="mt-6 text-center">
                     <p class="text-sm text-tr-muted">
-                        💡 <strong>คำแนะนำ:</strong>
+                        <i class="fas fa-lightbulb text-tr-gold-ink mr-2" aria-hidden="true"></i><strong>คำแนะนำ:</strong>
                         <span x-show="!window.ethereum">กรุณาเชื่อมต่อ Web3 Wallet ก่อนชำระเงิน</span>
                         <template x-if="window.ethereum && !agreedToTerms">
                             กรุณายอมรับข้อตกลงด้านบนก่อนดำเนินการ
@@ -303,7 +303,7 @@ function paymentConfirmation(pricing, requiredAmount) {
                 const result = await response.json();
 
                 if (result.success) {
-                    this.statusMessage = '✅ ชำระเงินสำเร็จ! กำลัง Redirect ไปหน้า Deploy...';
+                    this.statusMessage = 'ชำระเงินสำเร็จ! กำลัง Redirect ไปหน้า Deploy...';
                     this.statusType = 'success';
 
                     // Redirect ไปหน้า Deploy หลัง 2 วินาที
@@ -316,7 +316,7 @@ function paymentConfirmation(pricing, requiredAmount) {
 
             } catch (error) {
                 console.error('Payment Error:', error);
-                this.statusMessage = '❌ เกิดข้อผิดพลาด: ' + (error.message || 'Unknown error');
+                this.statusMessage = 'เกิดข้อผิดพลาด: ' + (error.message || 'Unknown error');
                 this.statusType = 'error';
                 this.processing = false;
             }
@@ -337,7 +337,7 @@ function paymentConfirmation(pricing, requiredAmount) {
         async copyTxHash() {
             try {
                 await navigator.clipboard.writeText(this.txHash);
-                alert('Copy Transaction Hash สำเร็จ!');
+                window.dispatchEvent(new CustomEvent('notify', { detail: { type: 'success', message: 'Copy Transaction Hash สำเร็จ!' } }));
             } catch (err) {
                 console.error('Failed to copy:', err);
             }

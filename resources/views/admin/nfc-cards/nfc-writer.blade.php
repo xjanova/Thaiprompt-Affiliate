@@ -1,28 +1,10 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'NFC Writer - เขียนข้อมูลลงบัตร')
 
 @section('content')
 <div class="" x-data="nfcWriter()">
-    {{-- Header --}}
-    <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-6">
-        <div>
-            <h1 class="text-2xl font-bold text-tr-ink flex items-center gap-2">
-                <i class="fas fa-edit text-tr-info"></i>
-                NFC Writer - เขียนข้อมูลลงบัตร
-            </h1>
-            <p class="text-tr-muted mt-1">
-                เลือกประเภทข้อมูลและเขียนลงบัตร NFC
-            </p>
-        </div>
-        <div class="mt-4 md:mt-0">
-            <a href="{{ route('admin.nfc-cards.index') }}"
-               class="inline-flex items-center px-4 py-2 hover:bg-tr-sunken rounded-lg transition bg-tr-surface border border-tr-border text-tr-ink">
-                <i class="fas fa-arrow-left mr-2"></i>
-                กลับ
-            </a>
-        </div>
-    </div>
+    <x-royal.page-header title="NFC Writer - เขียนข้อมูลลงบัตร" icon="fa-pen-to-square" sub="เลือกประเภทข้อมูลและเขียนลงบัตร NFC" :back="route('admin.nfc-cards.index')" />
 
     {{-- Web NFC Support Check --}}
     <template x-if="!isNfcSupported">
@@ -59,8 +41,8 @@
                                     'hover:bg-tr-sunken': selectedTemplate !== '{{ $key }}'
                                 }"
                                 class="p-4 rounded-xl border border-tr-border transition-all text-center group">
-                            <div class="w-12 h-12 mx-auto mb-3 rounded-full bg-{{ $template['color'] }}-100  dark:bg-{{ $template['color'] }}-900/30 flex items-center justify-center">
-                                <i class="fas {{ $template['icon'] }}  text-{{ $template['color'] }}-500 text-xl"></i>
+                            <div class="w-12 h-12 mx-auto mb-3 rounded-full bg-tr-raised border border-tr-gold-line flex items-center justify-center">
+                                <i class="fas {{ $template['icon'] }}  text-tr-gold-ink text-xl"></i>
                             </div>
                             <h3 class="font-medium text-tr-ink text-sm">{{ $template['name'] }}</h3>
                             <p class="text-xs text-tr-muted mt-1">{{ $template['name_en'] }}</p>

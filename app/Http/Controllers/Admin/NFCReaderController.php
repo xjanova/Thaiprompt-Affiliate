@@ -78,6 +78,8 @@ class NFCReaderController extends Controller
         // ✅ ตรวจสอบสิทธิ์ในการสร้าง
         $this->authorize('create', NFCReader::class);
 
+        $this->decodeSettings($request);
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'reader_id' => 'required|string|unique:nfc_readers,reader_id',
@@ -163,6 +165,8 @@ class NFCReaderController extends Controller
     {
         // ✅ ตรวจสอบสิทธิ์ก่อนอัพเดท
         $this->authorize('update', $nfcReader);
+
+        $this->decodeSettings($request);
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
@@ -303,5 +307,20 @@ class NFCReaderController extends Controller
             'last_heartbeat' => $nfcReader->last_heartbeat,
             'location' => $nfcReader->location,
         ]);
+    }
+
+    /**
+     * ฟอร์มส่งการตั้งค่าเป็นข้อความ JSON ต้องแปลงเป็น array ก่อน validate
+     * (ถ้า JSON ผิดรูปแบบจะปล่อยเป็นข้อความ ให้กติกา array แจ้ง error)
+     */
+    private function decodeSettings(Request $request): void
+    {
+        $raw = $request->input('settings');
+        if (is_string($raw)) {
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                $request->merge(['settings' => $decoded]);
+            }
+        }
     }
 }

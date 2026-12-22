@@ -1,43 +1,13 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'สร้าง TPIX Configuration ใหม่')
 
 @section('content')
 <div class="">
     <div class="">
-        {{-- Back Button --}}
-        <div class="mb-6">
-            <a href="{{ route('admin.tpix.deployment.index') }}"
-               class="inline-flex items-center gap-2 text-tr-muted hover:text-tr-ink transition">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
-                </svg>
-                กลับไปรายการ
-            </a>
-        </div>
+        <x-royal.page-header title="สร้าง TPIX Configuration ใหม่" icon="fa-plus" sub="เริ่มต้นสร้าง Native Coin บน TPIX Blockchain ด้วย Wizard แบบ Step-by-Step" :back="route('admin.tpix.deployment.index')" />
 
-        {{-- Header --}}
-        <div class="text-center mb-12">
-            <div class="inline-flex items-center justify-center w-20 h-20 rounded-full mb-6 bg-tr-raised border border-tr-gold-line text-tr-gold-ink">
-                <svg class="w-10 h-10 text-tr-gold-ink" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
-                </svg>
-            </div>
-            <h1 class="text-2xl font-bold mb-4 text-tr-ink">
-                สร้าง TPIX Configuration ใหม่
-            </h1>
-            <p class="text-lg text-tr-muted max-w-2xl mx-auto">
-                เริ่มต้นสร้าง Native Coin บน TPIX Blockchain ด้วย Wizard แบบ Step-by-Step
-            </p>
-        </div>
-
-        {{-- Card --}}
-        <div class="relative group">
-            {{-- Glow Effect --}}
-            <div class="absolute -inset-1 rounded-xl blur-lg opacity-25 group-hover:opacity-40 transition duration-300 bg-tr-navy"></div>
-
-            {{-- Card Content --}}
-            <div class="relative rounded-xl p-8 md:p-12 border border-tr-border bg-tr-surface">
+        <div class="tr-card p-5 md:p-7 mt-5">
                 {{-- Info Box --}}
                 <div class="mb-8 p-6 border-l-4 border-tr-info rounded-r-xl bg-tr-info-soft">
                     <div class="flex items-start gap-4">
@@ -51,22 +21,22 @@
                                 ข้อมูลที่ต้องเตรียม
                             </h3>
                             <ul class="space-y-1 text-sm text-tr-info">
-                                <li>✅ ชื่อโครงการ (Project Name)</li>
-                                <li>✅ Logo และ Branding Materials</li>
-                                <li>✅ Whitepaper (ถ้ามี)</li>
-                                <li>✅ Social Media Accounts</li>
-                                <li>✅ TPIX สำหรับ Gas Fee (≥1 TPIX)</li>
+                                <li><i class="fas fa-circle-check text-tr-gold-ink mr-2" aria-hidden="true"></i>ชื่อโครงการ (Project Name)</li>
+                                <li><i class="fas fa-circle-check text-tr-gold-ink mr-2" aria-hidden="true"></i>Logo และ Branding Materials</li>
+                                <li><i class="fas fa-circle-check text-tr-gold-ink mr-2" aria-hidden="true"></i>Whitepaper (ถ้ามี)</li>
+                                <li><i class="fas fa-circle-check text-tr-gold-ink mr-2" aria-hidden="true"></i>Social Media Accounts</li>
+                                <li><i class="fas fa-circle-check text-tr-gold-ink mr-2" aria-hidden="true"></i>TPIX สำหรับ Gas Fee (≥1 TPIX)</li>
                             </ul>
                         </div>
                     </div>
                 </div>
 
                 {{-- Form --}}
-                <form method="POST" action="{{ route('admin.tpix.deployment.store') }}" class="space-y-8">
+                <form method="POST" action="{{ route('admin.tpix.deployment.store') }}" class="grid grid-cols-1 xl:grid-cols-2 gap-5">
                     @csrf
 
                     {{-- Configuration Name --}}
-                    <div x-data="{ focused: false }">
+                    <div x-data="{ focused: false }" class="xl:col-span-2">
                         <label class="block text-sm font-medium text-tr-ink mb-3">
                             ชื่อ Configuration <span class="text-tr-danger">*</span>
                         </label>
@@ -95,7 +65,7 @@
                             <p class="mt-2 text-sm text-tr-danger">{{ $message }}</p>
                         @enderror
                         <p class="mt-2 text-sm text-tr-muted">
-                            💡 ใช้ชื่อที่สื่อความหมายและจดจำง่าย เช่น "DeFi Token 2024", "My GameFi Coin"
+                            <i class="fas fa-lightbulb text-tr-gold-ink mr-2" aria-hidden="true"></i>ใช้ชื่อที่สื่อความหมายและจดจำง่าย เช่น "DeFi Token 2024", "My GameFi Coin"
                         </p>
                     </div>
 
@@ -134,7 +104,7 @@
                     {{-- 7 Steps Preview --}}
                     <div class="p-6 rounded-xl bg-tr-sunken">
                         <h3 class="text-lg font-semibold text-tr-ink mb-6">
-                            📋 ขั้นตอนการ Deploy (7 Steps)
+                            <i class="fas fa-clipboard-list text-tr-gold-ink mr-2" aria-hidden="true"></i>ขั้นตอนการ Deploy (7 Steps)
                         </h3>
                         <div class="space-y-3">
                             @foreach([
@@ -160,23 +130,23 @@
                     </div>
 
                     {{-- Estimated Time --}}
-                    <div class="flex items-center justify-center gap-2 p-4 border border-tr-warning rounded-xl bg-tr-warning-soft">
+                    <div class="xl:col-span-2 flex items-center justify-center gap-2 p-4 border border-tr-warning rounded-xl bg-tr-warning-soft">
                         <svg class="w-5 h-5 text-tr-warning" fill="currentColor" viewBox="0 0 20 20">
                             <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clip-rule="evenodd"></path>
                         </svg>
                         <span class="text-sm font-medium text-tr-warning">
-                            ⏱️ เวลาโดยประมาณ: <strong>20-30 นาที</strong> (ถ้าเตรียมข้อมูลครบ)
+                            <i class="fas fa-stopwatch text-tr-gold-ink mr-2" aria-hidden="true"></i>เวลาโดยประมาณ: <strong>20-30 นาที</strong> (ถ้าเตรียมข้อมูลครบ)
                         </span>
                     </div>
 
                     {{-- Action Buttons --}}
-                    <div class="flex gap-4 pt-6">
+                    <div class="xl:col-span-2 flex justify-end gap-3">
                         <a href="{{ route('admin.tpix.deployment.index') }}"
-                           class="flex-1 px-6 py-4 text-center text-tr-ink font-semibold rounded-xl hover:bg-tr-sunken transition bg-tr-sunken">
+                           class="tr-btn">
                             ยกเลิก
                         </a>
                         <button type="submit"
-                                class="flex-1 px-6 py-4 font-semibold rounded-xl transition-all duration-300 flex items-center justify-center gap-2 bg-tr-primary text-tr-on-primary">
+                                class="tr-btn tr-btn-primary">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"></path>
                             </svg>
@@ -184,27 +154,13 @@
                         </button>
                     </div>
                 </form>
-            </div>
         </div>
 
         {{-- Help Box --}}
         <div class="mt-8 text-center text-sm text-tr-muted">
-            <p>💡 <strong>Tip:</strong> คุณสามารถบันทึกและกลับมาทำต่อได้ทุกเมื่อ ไม่ต้องทำให้เสร็จในครั้งเดียว</p>
+            <p><i class="fas fa-lightbulb text-tr-gold-ink mr-2" aria-hidden="true"></i><strong>Tip:</strong> คุณสามารถบันทึกและกลับมาทำต่อได้ทุกเมื่อ ไม่ต้องทำให้เสร็จในครั้งเดียว</p>
         </div>
     </div>
 </div>
 
-{{-- Error Messages --}}
-@if(session('error'))
-    <div x-data="{ show: true }" x-show="show" x-transition
-         class="fixed top-4 right-4 z-50 max-w-md">
-        <div class="flex items-center gap-3 p-4 border-l-4 border-tr-danger rounded-r-xl bg-tr-danger-soft">
-            <svg class="w-6 h-6 text-tr-danger flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"></path>
-            </svg>
-            <p class="text-tr-danger font-medium">{{ session('error') }}</p>
-            <button @click="show = false" class="ml-auto text-tr-danger hover:text-tr-danger text-2xl leading-none">&times;</button>
-        </div>
-    </div>
-@endif
 @endsection

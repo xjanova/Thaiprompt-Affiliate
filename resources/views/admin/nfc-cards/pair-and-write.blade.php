@@ -1,44 +1,10 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'จับคู่และเขียนบัตร NFC')
 
 @section('content')
 <div class="" x-data="nfcPairAndWrite()">
-    {{-- Header --}}
-    <div class="flex items-center gap-3 mb-6">
-        <a href="{{ route('admin.nfc-cards.show', $nfcCard) }}"
-           class="text-tr-muted hover:text-tr-ink transition-colors">
-            <i class="fas fa-arrow-left text-xl"></i>
-        </a>
-        <div>
-            <h1 class="text-2xl font-bold text-tr-ink flex items-center gap-3">
-                <i class="fas fa-wifi text-tr-gold-ink"></i>
-                จับคู่และเขียนบัตร NFC
-            </h1>
-            <p class="text-sm text-tr-muted mt-1">
-                เขียนข้อมูลลงบัตร NFC และจับคู่กับผู้ใช้
-            </p>
-        </div>
-    </div>
-
-    {{-- Alert Messages --}}
-    @if(session('success'))
-        <div class="border-l-4 border-tr-success text-tr-success px-6 py-4 rounded-lg mb-6 bg-tr-success-soft">
-            <div class="flex items-center gap-3">
-                <i class="fas fa-check-circle text-xl"></i>
-                <span>{{ session('success') }}</span>
-            </div>
-        </div>
-    @endif
-
-    @if(session('error'))
-        <div class="border-l-4 border-tr-danger text-tr-danger px-6 py-4 rounded-lg mb-6 bg-tr-danger-soft">
-            <div class="flex items-center gap-3">
-                <i class="fas fa-exclamation-circle text-xl"></i>
-                <span>{{ session('error') }}</span>
-            </div>
-        </div>
-    @endif
+    <x-royal.page-header title="จับคู่และเขียนบัตร NFC" icon="fa-wifi" :sub="'บัตร '.$nfcCard->card_number.' · เขียนข้อมูลลงบัตร NFC และจับคู่กับผู้ใช้'" :back="route('admin.nfc-cards.show', $nfcCard)" />
 
     {{-- Web NFC Support Check --}}
     <template x-if="!nfcSupported">
@@ -298,7 +264,7 @@
                         <div class="p-4 rounded-lg border border-tr-success mb-6 bg-tr-success-soft">
                             <div class="flex items-center gap-4">
                                 <div class="w-12 h-12 rounded-full flex items-center justify-center text-tr-gold-ink font-bold bg-tr-raised border border-tr-gold-line">
-                                    {{ substr($nfcCard->user?->name ?? '?', 0, 2) }}
+                                    {{ mb_substr($nfcCard->user?->name ?? '?', 0, 2) }}
                                 </div>
                                 <div class="flex-1">
                                     <p class="font-semibold text-tr-ink">{{ $nfcCard->user?->name ?? 'Unknown' }}</p>
@@ -308,10 +274,9 @@
                             </div>
                         </div>
 
-                        <form action="{{ route('admin.nfc-cards.unpair', $nfcCard) }}" method="POST">
+                        <form action="{{ route('admin.nfc-cards.unpair', $nfcCard) }}" method="POST" data-confirm="ยืนยันยกเลิกการจับคู่บัตรนี้?" data-confirm-tone="danger">
                             @csrf
                             <button type="submit"
-                                    onclick="return confirm('ยืนยันยกเลิกการจับคู่บัตรนี้?')"
                                     class="w-full px-6 py-3 hover:opacity-90 text-white rounded-lg font-semibold transition-all flex items-center justify-center gap-2 bg-tr-danger-fill">
                                 <i class="fas fa-unlink"></i>
                                 ยกเลิกการจับคู่
@@ -609,7 +574,7 @@ function nfcPairAndWrite() {
 
         // Read State
         readState: 'idle', // idle, reading, success, error
-        cardUID: '{{ $nfcCard->nfc_uid }}' || null,
+        cardUID: @js($nfcCard->nfc_uid ?: null),
         cardInfo: null,
         ndefReader: null,
         readAbortController: null,
@@ -619,13 +584,13 @@ function nfcPairAndWrite() {
         writeError: '',
         selectedTemplate: 'member_card',
         writeData: {
-            url: '{{ route("nfc.verify", ["card" => $nfcCard->card_number]) }}',
+            url: '{{ route("nfc.verify", ["cardNumber" => $nfcCard->card_number]) }}',
             customText: '',
         },
 
         // Anti-Counterfeit
-        antiCounterfeitCode: '{{ $nfcCard->anti_counterfeit_code }}' || null,
-        signature: '{{ $nfcCard->nfc_signature }}' || null,
+        antiCounterfeitCode: @js($nfcCard->anti_counterfeit_code ?: null),
+        signature: @js($nfcCard->nfc_signature ?: null),
 
         // Save State
         saveState: 'idle', // idle, saving, success, error
@@ -654,8 +619,8 @@ function nfcPairAndWrite() {
             if (!this.userSearch) return this.users;
             const query = this.userSearch.toLowerCase();
             return this.users.filter(user =>
-                user.name.toLowerCase().includes(query) ||
-                user.email.toLowerCase().includes(query) ||
+                (user.name || '').toLowerCase().includes(query) ||
+                (user.email || '').toLowerCase().includes(query) ||
                 (user.id + '').includes(query)
             );
         },
@@ -671,7 +636,7 @@ function nfcPairAndWrite() {
         // Methods
         async startReading() {
             if (!this.nfcSupported) {
-                alert('เบราว์เซอร์ไม่รองรับ Web NFC');
+                window.dispatchEvent(new CustomEvent('notify', { detail: { type: 'error', message: 'เบราว์เซอร์ไม่รองรับ Web NFC' } }));
                 return;
             }
 
@@ -712,9 +677,9 @@ function nfcPairAndWrite() {
                 this.readState = 'error';
 
                 if (error.name === 'NotAllowedError') {
-                    alert('กรุณาอนุญาตการใช้งาน NFC');
+                    window.dispatchEvent(new CustomEvent('notify', { detail: { type: 'error', message: 'กรุณาอนุญาตการใช้งาน NFC' } }));
                 } else if (error.name === 'NotSupportedError') {
-                    alert('อุปกรณ์ไม่รองรับ NFC');
+                    window.dispatchEvent(new CustomEvent('notify', { detail: { type: 'error', message: 'อุปกรณ์ไม่รองรับ NFC' } }));
                 }
             }
         },
@@ -739,7 +704,7 @@ function nfcPairAndWrite() {
 
         async generateAndWrite() {
             if (!this.nfcSupported || !this.cardUID) {
-                alert('กรุณาอ่านบัตรก่อน');
+                window.dispatchEvent(new CustomEvent('notify', { detail: { type: 'error', message: 'กรุณาอ่านบัตรก่อน' } }));
                 return;
             }
 
@@ -754,7 +719,7 @@ function nfcPairAndWrite() {
                         'X-CSRF-TOKEN': '{{ csrf_token() }}',
                     },
                     body: JSON.stringify({
-                        card_number: '{{ $nfcCard->card_number }}',
+                        card_number: @js($nfcCard->card_number),
                         uid: this.cardUID,
                     }),
                 });
@@ -782,7 +747,7 @@ function nfcPairAndWrite() {
                     primaryUrl = this.getReferralUrl();
                 } else {
                     // Verification URL - ตรวจสอบบัตร
-                    primaryUrl = `{{ route("nfc.verify", ["card" => $nfcCard->card_number]) }}?code=${this.antiCounterfeitCode.substring(0, 16)}`;
+                    primaryUrl = `{{ route("nfc.verify", ["cardNumber" => $nfcCard->card_number]) }}?code=${this.antiCounterfeitCode.substring(0, 16)}`;
                 }
                 records.push({
                     recordType: 'url',
@@ -864,7 +829,7 @@ function nfcPairAndWrite() {
 
         async saveToDatabase() {
             if (!this.cardUID || !this.antiCounterfeitCode) {
-                alert('กรุณาอ่านและเขียนบัตรก่อน');
+                window.dispatchEvent(new CustomEvent('notify', { detail: { type: 'error', message: 'กรุณาอ่านและเขียนบัตรก่อน' } }));
                 return;
             }
 

@@ -263,7 +263,7 @@ class NFCCardController extends Controller
         // ดึงรายชื่อผู้ใช้สำหรับจับคู่ พร้อมข้อมูลสำหรับทำนามบัตร
         $users = User::whereNull('blocked_at')
             ->orderBy('name')
-            ->get(['id', 'name', 'email', 'phone', 'member_number', 'line_id', 'address', 'city']);
+            ->get(['id', 'name', 'email', 'phone', 'member_number', 'address', 'city']); // users ไม่มีคอลัมน์ line_id
 
         // สร้าง Referral URL base
         $referralBaseUrl = route('register');
@@ -1156,9 +1156,10 @@ class NFCCardController extends Controller
             }
 
             $updateData['last_read_at'] = now();
-            $updateData['read_count'] = DB::raw('read_count + 1');
 
             $nfcCard->update($updateData);
+            // นับแยกด้วย increment (คอลัมน์ cast เป็น int รับ DB::raw ไม่ได้ ทำให้บันทึกล้มทุกครั้ง)
+            $nfcCard->increment('read_count');
 
             Log::info('NFC card info saved', [
                 'card_id' => $nfcCard->id,

@@ -1,189 +1,73 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'จัดการเหรียญ/สกุลเงินดิจิทัล')
 
 @section('content')
-<div class="space-y-6">
-    <!-- Header -->
-    <div class="rounded-xl p-8 text-white relative overflow-hidden bg-tr-navy">
-        <div class="absolute top-0 right-0 -mt-4 -mr-4 w-40 h-40 opacity-10 rounded-full bg-tr-surface"></div>
-        <div class="absolute bottom-0 left-0 -mb-4 -ml-4 w-32 h-32 opacity-10 rounded-full bg-tr-surface"></div>
-        <div class="relative z-10">
-            <h1 class="text-2xl font-bold mb-2">💰 จัดการเหรียญ/สกุลเงินดิจิทัล</h1>
-            <p class="text-white/85">ตั้งค่าและจัดการ Cryptocurrency ที่รองรับในระบบ</p>
-        </div>
-    </div>
+@php($coin = fn ($v) => str_contains((string) $v, '.') ? rtrim(rtrim((string) $v, '0'), '.') : (string) $v)
+<div class="space-y-4 md:space-y-5">
+    <x-royal.page-header title="จัดการเหรียญ/สกุลเงินดิจิทัล" icon="fa-coins" sub="ตั้งค่าสกุลเงินที่รองรับในระบบ" :back="route('admin.crypto.dashboard')" class="!mb-0" />
 
-    <!-- Success/Error Messages -->
-    @if(session('success'))
-        <div class="border-l-4 border-tr-success text-tr-success p-4 rounded-lg bg-tr-success-soft" role="alert">
-            <div class="flex items-center">
-                <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                </svg>
-                <p class="font-semibold">{{ session('success') }}</p>
-            </div>
-        </div>
-    @endif
-
-    @if(session('error'))
-        <div class="border-l-4 border-tr-danger text-tr-danger p-4 rounded-lg bg-tr-danger-soft" role="alert">
-            <div class="flex items-center">
-                <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                </svg>
-                <p class="font-semibold">{{ session('error') }}</p>
-            </div>
-        </div>
-    @endif
-
-    <!-- Currencies Grid -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4 md:gap-5">
         @forelse($currencies as $currency)
-        <div class="rounded-xl overflow-hidden border-2 bg-tr-surface {{ $currency->is_active ? 'border-tr-success' : 'border-tr-border' }}">
-            <div class="p-6">
-                <!-- Currency Header -->
-                <div class="flex items-center justify-between mb-6">
-                    <div class="flex items-center space-x-4">
-                        <div class="w-16 h-16 rounded-full from-{{ $currency->color ?? 'blue' }}-400  to-{{ $currency->color ?? 'blue' }}-600 flex items-center justify-center text-tr-ink text-2xl font-bold">
-                            {{ $currency->symbol ?? substr($currency->code, 0, 1) }}
-                        </div>
-                        <div>
-                            <h3 class="text-2xl font-bold text-tr-ink">{{ $currency->code }}</h3>
-                            <p class="text-sm text-tr-muted">{{ $currency->name }}</p>
-                            @if($currency->network)
-                                <p class="text-xs text-tr-muted mt-1">
-                                    🌐 {{ $currency->network }}
-                                </p>
-                            @endif
-                        </div>
-                    </div>
-                    <div class="text-right">
-                        @if($currency->is_active)
-                            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold text-tr-success bg-tr-success-soft">
-                                <span class="w-2 h-2 mr-2 rounded-full animate-pulse bg-tr-success-fill"></span>
-                                เปิดใช้งาน
-                            </span>
+            @php($iconFile = 'icons/cryptocurrency/'.strtolower($currency->code).'.svg')
+            <section class="tr-card">
+                <div class="tr-card-body">
+                    <div class="flex items-center gap-3 mb-4">
+                        @if(file_exists(public_path($iconFile)))
+                            <img src="{{ asset($iconFile) }}" alt="" class="w-11 h-11">
                         @else
-                            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold text-tr-danger bg-tr-danger-soft">
-                                <span class="w-2 h-2 mr-2 rounded-full bg-tr-danger-fill"></span>
-                                ปิดใช้งาน
-                            </span>
+                            <span class="w-11 h-11 grid place-items-center rounded-full border border-tr-gold-line text-tr-gold-ink font-bold">{{ $currency->symbol ?? substr($currency->code, 0, 1) }}</span>
                         @endif
-                        <div class="text-xs text-tr-muted mt-2">
-                            {{ number_format($currency->transactions_count ?? 0) }} ธุรกรรม
+                        <div class="min-w-0 flex-1">
+                            <h2 class="m-0 text-lg font-bold">{{ $currency->code }}</h2>
+                            <span class="tr-hint block truncate">{{ $currency->name }}@if($currency->network) · เครือข่าย {{ $currency->network }}@endif</span>
+                        </div>
+                        <div class="text-right">
+                            <x-royal.status :value="$currency->is_active ? 'active' : 'inactive'" />
+                            <span class="tr-hint block">{{ number_format($currency->transactions_count ?? 0) }} ธุรกรรม</span>
                         </div>
                     </div>
+
+                    <form action="{{ route('admin.crypto.currencies.update', $currency->id) }}" method="POST" data-once>
+                        @csrf
+                        @method('PUT')
+
+                        <div class="grid grid-cols-3 gap-2 p-3 mb-4 rounded-[10px] bg-tr-sunken">
+                            @foreach(['is_active' => 'เปิดใช้งาน', 'deposit_enabled' => 'ฝากได้', 'withdrawal_enabled' => 'ถอนได้'] as $field => $label)
+                                <label class="flex flex-col sm:flex-row items-center gap-2 cursor-pointer text-[13px] font-semibold text-center">
+                                    {{-- ส่ง 0 เมื่อปิดสวิตช์ ไม่อย่างนั้นค่าจะไม่เปลี่ยน --}}
+                                    <input type="hidden" name="{{ $field }}" value="0">
+                                    <input type="checkbox" name="{{ $field }}" value="1" class="tr-switch" @checked($currency->{$field})>
+                                    <span>{{ $label }}</span>
+                                </label>
+                            @endforeach
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            @foreach([
+                                'min_deposit' => ['ฝากขั้นต่ำ', $currency->code, 'fa-circle-down'],
+                                'withdrawal_fee' => ['ค่าธรรมเนียมถอน', $currency->withdrawal_fee_type === 'percentage' ? '%' : $currency->code, 'fa-percent'],
+                                'min_withdrawal' => ['ถอนขั้นต่ำ', $currency->code, 'fa-arrow-down-short-wide'],
+                                'max_withdrawal' => ['ถอนสูงสุด', $currency->code, 'fa-arrow-up-wide-short'],
+                            ] as $field => $meta)
+                                <div>
+                                    <label class="tr-label" for="{{ $field }}-{{ $currency->id }}"><i class="fas {{ $meta[2] }} text-tr-gold-ink" aria-hidden="true"></i> {{ $meta[0] }} ({{ $meta[1] }})</label>
+                                    <input id="{{ $field }}-{{ $currency->id }}" type="number" step="0.00000001" min="0" name="{{ $field }}" value="{{ $coin($currency->{$field} ?? 0) }}" class="tr-input tr-num">
+                                </div>
+                            @endforeach
+                        </div>
+
+                        <div class="flex justify-end mt-4">
+                            <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึกการตั้งค่า</button>
+                        </div>
+                    </form>
                 </div>
-
-                <!-- Currency Settings Form -->
-                <form action="{{ route('admin.crypto.currencies.update', $currency->id) }}" method="POST" class="space-y-4">
-                    @csrf
-                    @method('PUT')
-
-                    <!-- Toggle Switches -->
-                    <div class="grid grid-cols-3 gap-4 p-4 rounded-lg bg-tr-sunken">
-                        <!-- Active Status -->
-                        <label class="flex items-center cursor-pointer group">
-                            <input type="checkbox" name="is_active" value="1" {{ $currency->is_active ? 'checked' : '' }}
-                                   class="sr-only peer">
-                            <div class="relative w-11 h-6 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-tr-gold-line rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-tr-border after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-tr-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-tr-success-fill bg-tr-sunken"></div>
-                            <span class="ms-3 text-sm font-medium text-tr-ink">เปิดใช้งาน</span>
-                        </label>
-
-                        <!-- Deposit Enabled -->
-                        <label class="flex items-center cursor-pointer group">
-                            <input type="checkbox" name="deposit_enabled" value="1" {{ $currency->deposit_enabled ? 'checked' : '' }}
-                                   class="sr-only peer">
-                            <div class="relative w-11 h-6 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-tr-gold-line rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-tr-border after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-tr-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-tr-info-fill bg-tr-sunken"></div>
-                            <span class="ms-3 text-sm font-medium text-tr-ink">ฝากได้</span>
-                        </label>
-
-                        <!-- Withdrawal Enabled -->
-                        <label class="flex items-center cursor-pointer group">
-                            <input type="checkbox" name="withdrawal_enabled" value="1" {{ $currency->withdrawal_enabled ? 'checked' : '' }}
-                                   class="sr-only peer">
-                            <div class="relative w-11 h-6 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-tr-gold-line rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-tr-border after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-tr-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-tr-navy bg-tr-sunken"></div>
-                            <span class="ms-3 text-sm font-medium text-tr-ink">ถอนได้</span>
-                        </label>
-                    </div>
-
-                    <!-- Limits & Fees -->
-                    <div class="grid grid-cols-2 gap-4">
-                        <!-- Min Deposit -->
-                        <div>
-                            <label class="block text-sm font-semibold text-tr-ink mb-2">
-                                ฝากขั้นต่ำ ({{ $currency->code }})
-                            </label>
-                            <input type="number" step="0.00000001" name="min_deposit" value="{{ $currency->min_deposit ?? 0 }}"
-                                   class="w-full px-4 py-2 border border-tr-field rounded-lg focus:ring-2 focus:ring-tr-gold-line">
-                        </div>
-
-                        <!-- Withdrawal Fee -->
-                        <div>
-                            <label class="block text-sm font-semibold text-tr-ink mb-2">
-                                ค่าธรรมเนียมถอน ({{ $currency->code }})
-                            </label>
-                            <input type="number" step="0.00000001" name="withdrawal_fee" value="{{ $currency->withdrawal_fee ?? 0 }}"
-                                   class="w-full px-4 py-2 border border-tr-field rounded-lg focus:ring-2 focus:ring-tr-gold-line">
-                        </div>
-
-                        <!-- Min Withdrawal -->
-                        <div>
-                            <label class="block text-sm font-semibold text-tr-ink mb-2">
-                                ถอนขั้นต่ำ ({{ $currency->code }})
-                            </label>
-                            <input type="number" step="0.00000001" name="min_withdrawal" value="{{ $currency->min_withdrawal ?? 0 }}"
-                                   class="w-full px-4 py-2 border border-tr-field rounded-lg focus:ring-2 focus:ring-tr-gold-line">
-                        </div>
-
-                        <!-- Max Withdrawal -->
-                        <div>
-                            <label class="block text-sm font-semibold text-tr-ink mb-2">
-                                ถอนสูงสุด ({{ $currency->code }})
-                            </label>
-                            <input type="number" step="0.00000001" name="max_withdrawal" value="{{ $currency->max_withdrawal ?? 0 }}"
-                                   class="w-full px-4 py-2 border border-tr-field rounded-lg focus:ring-2 focus:ring-tr-gold-line">
-                        </div>
-                    </div>
-
-                    <!-- Save Button -->
-                    <div class="flex justify-end pt-4">
-                        <button type="submit" class="px-6 py-2.5 font-semibold rounded-lg transform transition duration-200 flex items-center bg-tr-primary text-tr-on-primary">
-                            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
-                            </svg>
-                            บันทึกการตั้งค่า
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
+            </section>
         @empty
-        <div class="col-span-2">
-            <div class="rounded-xl p-12 bg-tr-surface">
-                <div class="flex flex-col items-center justify-center text-center">
-                    <svg class="w-20 h-20 text-tr-muted mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                    </svg>
-                    <p class="text-tr-muted text-xl font-semibold">ไม่พบสกุลเงินดิจิทัล</p>
-                    <p class="text-tr-muted text-sm mt-2">กรุณาเพิ่มสกุลเงินใหม่ในระบบ</p>
-                </div>
+            <div class="col-span-full">
+                <x-royal.card><x-royal.empty icon="fa-coins" title="ไม่พบสกุลเงินดิจิทัล" text="กรุณาเพิ่มสกุลเงินใหม่ในระบบ" /></x-royal.card>
             </div>
-        </div>
         @endforelse
     </div>
 </div>
-
-@push('scripts')
-<script>
-    // Auto-submit form on toggle change (optional)
-    document.querySelectorAll('input[type="checkbox"]').forEach(checkbox => {
-        checkbox.addEventListener('change', function() {
-            // Optional: Auto-save on toggle
-            // this.closest('form').submit();
-        });
-    });
-</script>
-@endpush
 @endsection

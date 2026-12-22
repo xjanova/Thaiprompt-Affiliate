@@ -1,214 +1,106 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'คำสั่งซื้อรอตรวจสอบ')
 
 @section('content')
-<div class="space-y-6">
-    {{-- Header --}}
-    <div class="flex items-center justify-between">
-        <div>
-            <h1 class="text-2xl font-bold text-tr-ink">
-                ⏳ คำสั่งซื้อรอตรวจสอบ
-            </h1>
-            <p class="text-tr-muted mt-1">
-                คำสั่งซื้อที่รอการยืนยันชำระเงินผ่าน SMS Payment
-            </p>
-        </div>
-        <a href="{{ route('admin.smschecker.index') }}"
-           class="px-4 py-2 text-tr-ink rounded-lg hover:bg-tr-sunken transition bg-tr-sunken">
-            ← กลับ Dashboard
-        </a>
-    </div>
+<div class="space-y-4 md:space-y-5">
+    <x-royal.page-header title="คำสั่งซื้อรอตรวจสอบ" icon="fa-clock" sub="คำสั่งซื้อที่รอการยืนยันชำระเงินผ่าน SMS Payment" :back="route('admin.smschecker.index')" class="!mb-0" />
 
-    {{-- Search --}}
-    <div class="rounded-xl p-4 bg-tr-surface">
-        <form method="GET" class="flex flex-wrap gap-4">
-            <div class="flex-1 min-w-[200px]">
-                <input type="text" name="search" value="{{ request('search') }}"
-                       placeholder="ค้นหา Order ID, ชื่อ, อีเมล..."
-                       class="w-full px-4 py-2 border border-tr-field rounded-lg focus:ring-2 focus:ring-tr-gold-line">
+    <section class="tr-card">
+        <form method="GET" class="tr-filter grid-cols-1 md:grid-cols-[1fr_auto]">
+            <div>
+                <label class="tr-label" for="f-search">ค้นหา</label>
+                <input id="f-search" type="text" name="search" value="{{ request('search') }}" class="tr-input" placeholder="Order ID, ชื่อ, อีเมล">
             </div>
-            <button type="submit"
-                    class="px-6 py-2 rounded-lg hover:bg-tr-primary-hover transition bg-tr-primary text-tr-on-primary">
-                🔍 ค้นหา
-            </button>
+            <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</button>
         </form>
-    </div>
+    </section>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {{-- Pending Orders --}}
-        <div class="lg:col-span-2">
-            <div class="rounded-xl overflow-hidden bg-tr-surface">
-                <div class="px-6 py-4 border-b border-tr-border">
-                    <h2 class="text-lg font-semibold text-tr-ink">📦 คำสั่งซื้อรอชำระเงิน</h2>
-                </div>
-
+    <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 md:gap-5 items-start">
+        <div class="xl:col-span-2 space-y-4 min-w-0">
+            <x-royal.card title="คำสั่งซื้อรอชำระเงิน" icon="fa-box" :hint="number_format($orders->total()).' รายการ'" flush>
                 @if($orders->isEmpty())
-                <div class="p-12 text-center">
-                    <div class="text-6xl mb-4">🎉</div>
-                    <h3 class="text-lg font-medium text-tr-ink mb-2">ไม่มีคำสั่งซื้อรอตรวจสอบ</h3>
-                    <p class="text-tr-muted">คำสั่งซื้อทั้งหมดได้รับการชำระเงินเรียบร้อยแล้ว</p>
-                </div>
+                    <x-royal.empty icon="fa-circle-check" title="ไม่มีคำสั่งซื้อรอตรวจสอบ" />
                 @else
-                <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-tr-line">
-                        <thead class="bg-tr-sunken">
-                            <tr>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">Order</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">ลูกค้า</th>
-                                <th class="px-6 py-3 text-right text-xs font-medium text-tr-muted uppercase">ยอดชำระ</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">วิธีชำระ</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase">เวลา</th>
-                                <th class="px-6 py-3 text-center text-xs font-medium text-tr-muted uppercase">จัดการ</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-tr-line">
+                    <div class="tr-table-wrap"><table class="tr-table">
+                        <thead><tr><th>Order</th><th>ลูกค้า</th><th class="num">ยอดชำระ</th><th>วิธีชำระ</th><th>เวลา</th><th class="act">จัดการ</th></tr></thead>
+                        <tbody>
                             @foreach($orders as $order)
-                            <tr class="hover:bg-tr-sunken transition">
-                                <td class="px-6 py-4">
-                                    <a href="{{ route('admin.ecommerce.orders.show', $order) }}"
-                                       class="text-tr-info hover:underline font-medium">
-                                        #{{ $order->id }}
-                                    </a>
-                                </td>
-                                <td class="px-6 py-4">
-                                    <div class="font-medium text-tr-ink">{{ $order->user->name ?? 'Guest' }}</div>
-                                    <div class="text-sm text-tr-muted">{{ $order->user->email ?? '' }}</div>
-                                </td>
-                                <td class="px-6 py-4 text-right">
-                                    @php
-                                        $uniqueAmount = $order->paymentTransaction?->amount ?? $order->total_amount;
-                                    @endphp
-                                    <div class="font-bold text-lg text-tr-success">
-                                        ฿{{ number_format($uniqueAmount, 2) }}
-                                    </div>
-                                    @if($order->paymentTransaction?->metadata['decimal_suffix'] ?? false)
-                                    <div class="text-xs text-tr-muted">
-                                        (ยอดจริง: ฿{{ number_format($order->total_amount, 2) }})
-                                    </div>
-                                    @endif
-                                </td>
-                                <td class="px-6 py-4">
-                                    @if($order->payment_method === 'promptpay')
-                                    <span class="px-2 py-1 text-xs font-medium text-tr-info rounded-full bg-tr-info-soft">📱 PromptPay</span>
-                                    @else
-                                    <span class="px-2 py-1 text-xs font-medium text-tr-gold-ink rounded-full bg-tr-raised">🏦 โอนเงิน</span>
-                                    @endif
-                                </td>
-                                <td class="px-6 py-4 text-sm text-tr-muted">
-                                    <div>{{ $order->created_at->format('d/m/Y') }}</div>
-                                    <div class="text-xs">{{ $order->created_at->format('H:i') }}</div>
-                                </td>
-                                <td class="px-6 py-4">
-                                    <div class="flex items-center justify-center gap-2">
-                                        {{-- Confirm Button --}}
-                                        <form method="POST" action="{{ route('admin.smschecker.order-confirm', $order) }}"
-                                              onsubmit="return confirm('ยืนยันการชำระเงินคำสั่งซื้อ #{{ $order->id }}?')">
+                                <tr>
+                                    <td data-label="Order"><a href="{{ route('admin.ecommerce.orders.show', $order) }}" class="tr-link">#{{ $order->id }}</a></td>
+                                    <td data-label="ลูกค้า"><span>{{ $order->user->name ?? 'Guest' }}<span class="sub">{{ $order->user->email ?? '' }}</span></span></td>
+                                    <td data-label="ยอดชำระ" class="num">
+                                        <span><b>฿{{ number_format($order->paymentTransaction?->amount ?? $order->total_amount, 2) }}</b>
+                                            @if($order->paymentTransaction?->metadata['decimal_suffix'] ?? false)
+                                                <span class="sub">(ยอดจริง: ฿{{ number_format($order->total_amount, 2) }})</span>
+                                            @endif
+                                        </span>
+                                    </td>
+                                    <td data-label="วิธีชำระ">
+                                        @if($order->payment_method === 'promptpay')
+                                            <x-royal.status tone="info" icon="fa-qrcode" label="PromptPay" />
+                                        @else
+                                            <x-royal.status tone="neutral" icon="fa-building-columns" label="โอนเงิน" />
+                                        @endif
+                                    </td>
+                                    <td data-label="เวลา">{{ $order->created_at->format('d/m/Y H:i') }}</td>
+                                    <td class="act">
+                                        <form method="POST" action="{{ route('admin.smschecker.order-confirm', $order) }}" class="inline-block"
+                                              data-confirm="ยืนยันการชำระเงินคำสั่งซื้อ #{{ $order->id }}?" data-confirm-ok="ยืนยันรับเงิน"
+                                              data-confirm-amount="฿{{ number_format($order->paymentTransaction?->amount ?? $order->total_amount, 2) }}">
                                             @csrf
-                                            <button type="submit"
-                                                    class="px-3 py-1.5 text-white text-sm rounded-lg hover:opacity-90 transition bg-tr-success-fill"
-                                                    title="ยืนยันการชำระเงิน">
-                                                ✅ ยืนยัน
-                                            </button>
+                                            <button type="submit" class="tr-btn tr-btn-sm tr-btn-success"><i class="fas fa-check" aria-hidden="true"></i> ยืนยัน</button>
                                         </form>
-
-                                        {{-- Reject Button --}}
-                                        <button type="button"
-                                                onclick="showRejectModal({{ $order->id }})"
-                                                class="px-3 py-1.5 text-white text-sm rounded-lg hover:opacity-90 transition bg-tr-danger-fill"
-                                                title="ปฏิเสธ">
-                                            ❌
-                                        </button>
-                                    </div>
-                                </td>
-                            </tr>
+                                        <button type="button" onclick="showRejectModal({{ $order->id }})" class="tr-btn tr-btn-sm tr-btn-danger-outline"><i class="fas fa-ban" aria-hidden="true"></i> ปฏิเสธ</button>
+                                    </td>
+                                </tr>
                             @endforeach
                         </tbody>
-                    </table>
-                </div>
-
-                {{-- Pagination --}}
-                <div class="px-6 py-4 border-t border-tr-border">
-                    {{ $orders->links('components.royal.pagination') }}
-                </div>
+                    </table></div>
                 @endif
-            </div>
+            </x-royal.card>
+            {{ $orders->links('components.royal.pagination') }}
         </div>
 
-        {{-- Unmatched SMS Notifications --}}
-        <div class="lg:col-span-1">
-            <div class="rounded-xl overflow-hidden sticky top-6 bg-tr-surface">
-                <div class="px-6 py-4 border-b border-tr-border">
-                    <h2 class="text-lg font-semibold text-tr-ink">📨 SMS ยังไม่จับคู่</h2>
-                    <p class="text-sm text-tr-muted">SMS ที่ได้รับแต่ยังไม่มี Order ที่ตรงกัน</p>
-                </div>
-
-                @if($unmatchedNotifications->isEmpty())
-                <div class="p-8 text-center">
-                    <div class="text-4xl mb-2">📭</div>
-                    <p class="text-tr-muted text-sm">ไม่มี SMS ที่รอจับคู่</p>
-                </div>
-                @else
+        <x-royal.card title="SMS ยังไม่จับคู่" icon="fa-envelope" flush>
+            @if($unmatchedNotifications->isEmpty())
+                <x-royal.empty icon="fa-envelope-open" title="ไม่มี SMS ที่รอจับคู่" />
+            @else
                 <div class="divide-y divide-tr-line max-h-[600px] overflow-y-auto">
                     @foreach($unmatchedNotifications as $notification)
-                    <div class="p-4 hover:bg-tr-sunken transition">
-                        <div class="flex items-start justify-between mb-2">
-                            <span class="px-2 py-1 text-xs font-medium text-tr-warning rounded-full bg-tr-warning-soft">
-                                {{ $notification->bank }}
-                            </span>
-                            <span class="text-xs text-tr-muted">
-                                {{ $notification->created_at->diffForHumans() }}
-                            </span>
+                        <div class="px-4 py-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <span><i class="fas fa-building-columns text-tr-gold-ink" aria-hidden="true"></i> {{ $notification->bank }}</span>
+                                <span class="tr-hint">{{ $notification->created_at->diffForHumans() }}</span>
+                            </div>
+                            <b class="block text-lg tr-num {{ $notification->type === 'credit' ? 'text-tr-success' : 'text-tr-danger' }}">{{ $notification->type === 'credit' ? '+' : '-' }}฿{{ number_format($notification->amount, 2) }}</b>
+                            @if($notification->sender_or_receiver)<div class="tr-hint truncate">{{ $notification->sender_or_receiver }}</div>@endif
+                            @if($notification->reference_number)<div class="tr-hint tr-code">Ref: {{ $notification->reference_number }}</div>@endif
                         </div>
-                        <div class="text-lg font-bold {{ $notification->type === 'credit' ? 'text-tr-success' : 'text-tr-danger' }}">
-                            {{ $notification->type === 'credit' ? '+' : '-' }}฿{{ number_format($notification->amount, 2) }}
-                        </div>
-                        @if($notification->sender_or_receiver)
-                        <div class="text-sm text-tr-muted mt-1 truncate">
-                            {{ $notification->sender_or_receiver }}
-                        </div>
-                        @endif
-                        @if($notification->reference_number)
-                        <div class="text-xs text-tr-muted mt-1 font-mono">
-                            Ref: {{ $notification->reference_number }}
-                        </div>
-                        @endif
-                    </div>
                     @endforeach
                 </div>
-                <div class="px-4 py-3 border-t border-tr-border text-center">
-                    <a href="{{ route('admin.smschecker.notifications') }}"
-                       class="text-sm text-tr-info hover:underline">
-                        ดูทั้งหมด →
-                    </a>
+                <div class="px-4 py-3 text-center border-t border-tr-border">
+                    <a href="{{ route('admin.smschecker.notifications') }}" class="tr-link">ดูทั้งหมด</a>
                 </div>
-                @endif
-            </div>
-        </div>
+            @endif
+        </x-royal.card>
     </div>
 </div>
 
-{{-- Reject Modal --}}
-<div id="rejectModal" class="bg-black/50 fixed inset-0 hidden items-center justify-center z-50">
-    <div class="rounded-xl max-w-md w-full mx-4 p-6 bg-tr-surface">
-        <h3 class="text-lg font-semibold text-tr-ink mb-4">❌ ปฏิเสธการชำระเงิน</h3>
-        <form id="rejectForm" method="POST">
+{{-- หน้าต่างปฏิเสธการชำระเงิน --}}
+<div id="rejectModal" class="tr-modal" style="display:none">
+    <div class="tr-modal-box" role="dialog" aria-modal="true" aria-labelledby="reject-title">
+        <div class="tr-modal-h is-danger"><i class="fas fa-ban" aria-hidden="true"></i><h2 id="reject-title">ปฏิเสธการชำระเงิน</h2></div>
+        <form id="rejectForm" method="POST" data-once>
             @csrf
-            <div class="mb-4">
-                <label class="block text-sm font-medium text-tr-ink mb-2">เหตุผล (ไม่บังคับ)</label>
-                <textarea name="reason" rows="3"
-                          class="w-full px-4 py-2 border border-tr-field rounded-lg"
-                          placeholder="ระบุเหตุผลที่ปฏิเสธ..."></textarea>
+            <div class="tr-modal-b">
+                <p class="mt-0">คำสั่งซื้อ <b id="rejectOrderLabel"></b> จะถูกยกเลิก</p>
+                <label class="tr-label" for="reject-reason">เหตุผล (ไม่บังคับ)</label>
+                <textarea id="reject-reason" name="reason" rows="3" maxlength="500" class="tr-textarea" placeholder="ระบุเหตุผลที่ปฏิเสธ..."></textarea>
             </div>
-            <div class="flex gap-3">
-                <button type="button" onclick="hideRejectModal()"
-                        class="flex-1 px-4 py-2 text-tr-ink rounded-lg hover:bg-tr-sunken transition bg-tr-sunken">
-                    ยกเลิก
-                </button>
-                <button type="submit"
-                        class="flex-1 px-4 py-2 text-white rounded-lg hover:opacity-90 transition bg-tr-danger-fill">
-                    ยืนยันปฏิเสธ
-                </button>
+            <div class="tr-modal-f">
+                <button type="button" onclick="hideRejectModal()" class="tr-btn">ยกเลิก</button>
+                <button type="submit" class="tr-btn tr-btn-danger"><i class="fas fa-ban" aria-hidden="true"></i> ยืนยันปฏิเสธ</button>
             </div>
         </form>
     </div>
@@ -217,24 +109,20 @@
 @push('scripts')
 <script>
 function showRejectModal(orderId) {
-    const modal = document.getElementById('rejectModal');
-    const form = document.getElementById('rejectForm');
-    form.action = `/admin/smschecker/orders/${orderId}/reject`;
-    modal.classList.remove('hidden');
-    modal.classList.add('flex');
+    document.getElementById('rejectForm').action = `{{ url('admin/smschecker/orders') }}/${orderId}/reject`;
+    document.getElementById('rejectOrderLabel').textContent = '#' + orderId;
+    document.getElementById('rejectModal').style.display = '';
 }
 
 function hideRejectModal() {
-    const modal = document.getElementById('rejectModal');
-    modal.classList.add('hidden');
-    modal.classList.remove('flex');
+    document.getElementById('rejectModal').style.display = 'none';
 }
 
-// Close modal on backdrop click
-document.getElementById('rejectModal').addEventListener('click', function(e) {
-    if (e.target === this) {
-        hideRejectModal();
-    }
+document.getElementById('rejectModal').addEventListener('click', function (e) {
+    if (e.target === this) hideRejectModal();
+});
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') hideRejectModal();
 });
 </script>
 @endpush

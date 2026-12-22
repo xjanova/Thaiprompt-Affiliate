@@ -1,4 +1,4 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'TPIX Blockchain Deployment Tutorial')
 
@@ -6,7 +6,7 @@
 <style>
     /* โค้ด Syntax Highlighting */
     .code-block {
-        background: linear-gradient(135deg, #1e1e2e 0%, #2d2d44 100%);
+        background: #1e1e2e;
         border-radius: 12px;
         overflow: hidden;
         position: relative;
@@ -66,7 +66,7 @@
         top: 40px;
         bottom: -20px;
         width: 2px;
-        background: linear-gradient(to bottom, #3b82f6, #8b5cf6);
+        background: var(--tr-line);
     }
     .timeline-step:last-child::before {
         display: none;
@@ -99,65 +99,34 @@
     }
 }" class="">
 
-    {{-- Hero Header --}}
-    <div class="relative overflow-hidden bg-tr-navy">
-        <div class="bg-black/20 absolute inset-0"></div>
-        <div class="absolute inset-0 bg-[url('data:image/svg+xml,%3Csvg width=\"60\" height=\"60\" viewBox=\"0 0 60 60\" xmlns=\"http://www.w3.org/2000/svg\"%3E%3Cg fill=\"none\" fill-rule=\"evenodd\"%3E%3Cg fill=\"%23ffffff\" fill-opacity=\"0.05\"%3E%3Cpath d=\"M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z\"/%3E%3C/g%3E%3C/g%3E%3C/svg%3E')]"></div>
+    <x-royal.page-header title="คู่มือ TPIX Blockchain Deployment" icon="fa-book-open" sub="คู่มือการ Deploy TPIX สู่ Blockchain จริง พร้อม Source Code และคำอธิบายภาษาไทยทุกขั้นตอน" :back="route('admin.tpix.deployment.index')">
+        <a href="#step1" class="tr-btn"><i class="fas fa-book-open" aria-hidden="true"></i>อ่าน Tutorial</a>
+        <a href="{{ route('admin.tpix.deployment.index') }}" class="tr-btn tr-btn-primary"><i class="fas fa-screwdriver-wrench" aria-hidden="true"></i>เริ่ม Deploy จริง</a>
+    </x-royal.page-header>
 
-        <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-            <div class="text-center">
-                <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full text-white/80 text-sm mb-6 bg-white/15">
-                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                        <path d="M10.394 2.08a1 1 0 00-.788 0l-7 3a1 1 0 000 1.84L5.25 8.051a.999.999 0 01.356-.257l4-1.714a1 1 0 11.788 1.838L7.667 9.088l1.94.831a1 1 0 00.787 0l7-3a1 1 0 000-1.838l-7-3zM3.31 9.397L5 10.12v4.102a8.969 8.969 0 00-1.05-.174 1 1 0 01-.89-.89 11.115 11.115 0 01.25-3.762zM9.3 16.573A9.026 9.026 0 007 14.935v-3.957l1.818.78a3 3 0 002.364 0l5.508-2.361a11.026 11.026 0 01.25 3.762 1 1 0 01-.89.89 8.968 8.968 0 00-5.35 2.524 1 1 0 01-1.4 0zM6 18a1 1 0 001-1v-2.065a8.935 8.935 0 00-2-.712V17a1 1 0 001 1z"/>
-                    </svg>
-                    คู่มือการ Deploy TPIX สู่ Blockchain จริง
-                </div>
-
-                <h1 class="text-2xl font-bold text-white mb-4">
-                    🚀 TPIX Blockchain Deployment
-                </h1>
-                <p class="text-xl text-white/80 max-w-3xl mx-auto mb-8">
-                    เรียนรู้ขั้นตอนการนำเหรียญ TPIX เข้าสู่ Blockchain จริงตั้งแต่เริ่มต้นจนสมบูรณ์
-                    พร้อม Source Code และคำอธิบายภาษาไทยทุกขั้นตอน
-                </p>
-
-                <div class="flex flex-wrap justify-center gap-4">
-                    <a href="{{ route('admin.tpix.deployment.index') }}"
-                       class="px-6 py-3 text-tr-gold-ink font-semibold rounded-xl hover:bg-tr-sunken transition bg-tr-surface">
-                        🛠️ เริ่ม Deploy จริง
-                    </a>
-                    <a href="#step1"
-                       class="px-6 py-3 text-white font-semibold rounded-xl hover:bg-white/20 transition border border-white/20 bg-white/15">
-                        📖 อ่าน Tutorial
-                    </a>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+    <div class="pt-5">
         {{-- Navigation Tabs --}}
-        <div class="mb-12">
-            <div class="flex flex-wrap gap-2 p-2 rounded-xl bg-tr-surface">
+        <div class="mb-6">
+            <div class="grid grid-cols-2 xl:grid-cols-4 gap-2 p-2 rounded-xl bg-tr-surface border border-tr-border">
                 <button @click="activeSection = 'overview'"
-                        :class="activeSection === 'overview' ? 'text-white bg-tr-navy' : 'text-tr-muted hover:bg-tr-sunken'"
+                        :class="activeSection === 'overview' ? 'bg-tr-primary text-tr-on-primary' : 'text-tr-muted hover:bg-tr-sunken'"
                         class="flex-1 px-6 py-3 rounded-xl font-semibold transition-all">
-                    📋 ภาพรวม
+                    <i class="fas fa-clipboard-list mr-2" aria-hidden="true"></i>ภาพรวม
                 </button>
                 <button @click="activeSection = 'contracts'"
-                        :class="activeSection === 'contracts' ? 'text-white bg-tr-navy' : 'text-tr-muted hover:bg-tr-sunken'"
+                        :class="activeSection === 'contracts' ? 'bg-tr-primary text-tr-on-primary' : 'text-tr-muted hover:bg-tr-sunken'"
                         class="flex-1 px-6 py-3 rounded-xl font-semibold transition-all">
-                    📄 Smart Contracts
+                    <i class="fas fa-file-lines mr-2" aria-hidden="true"></i>Smart Contracts
                 </button>
                 <button @click="activeSection = 'deployment'"
-                        :class="activeSection === 'deployment' ? 'text-white bg-tr-navy' : 'text-tr-muted hover:bg-tr-sunken'"
+                        :class="activeSection === 'deployment' ? 'bg-tr-primary text-tr-on-primary' : 'text-tr-muted hover:bg-tr-sunken'"
                         class="flex-1 px-6 py-3 rounded-xl font-semibold transition-all">
-                    🚀 การ Deploy
+                    <i class="fas fa-rocket mr-2" aria-hidden="true"></i>การ Deploy
                 </button>
                 <button @click="activeSection = 'integration'"
-                        :class="activeSection === 'integration' ? 'text-white bg-tr-navy' : 'text-tr-muted hover:bg-tr-sunken'"
+                        :class="activeSection === 'integration' ? 'bg-tr-primary text-tr-on-primary' : 'text-tr-muted hover:bg-tr-sunken'"
                         class="flex-1 px-6 py-3 rounded-xl font-semibold transition-all">
-                    🔗 Laravel Integration
+                    <i class="fas fa-link mr-2" aria-hidden="true"></i>Laravel Integration
                 </button>
             </div>
         </div>
@@ -167,7 +136,7 @@
             {{-- Architecture Diagram --}}
             <div class="rounded-xl p-8 border border-tr-border bg-tr-surface">
                 <h2 class="text-2xl font-bold text-tr-ink mb-6 flex items-center gap-3">
-                    <span class="w-10 h-10 rounded-xl flex items-center justify-center text-tr-gold-ink bg-tr-raised border border-tr-gold-line">🏗️</span>
+                    <span class="w-10 h-10 rounded-xl flex items-center justify-center text-tr-gold-ink bg-tr-raised border border-tr-gold-line"><i class="fas fa-cubes" aria-hidden="true"></i></span>
                     สถาปัตยกรรมระบบ TPIX Blockchain
                 </h2>
 
@@ -176,7 +145,7 @@
                     <div class="p-6 rounded-xl border-2 border-tr-gold-line bg-tr-raised">
                         <div class="text-center mb-4">
                             <div class="inline-flex w-16 h-16 rounded-xl items-center justify-center text-3xl text-tr-gold-ink mb-3 bg-tr-raised border border-tr-gold-line">
-                                ⛓️
+                                <i class="fas fa-cubes text-tr-gold-ink" aria-hidden="true"></i>
                             </div>
                             <h3 class="text-lg font-bold text-tr-gold-ink">Layer 1: Blockchain</h3>
                             <p class="text-sm text-tr-gold-ink">Polygon Edge Network</p>
@@ -205,7 +174,7 @@
                     <div class="p-6 rounded-xl border-2 border-tr-info bg-tr-info-soft">
                         <div class="text-center mb-4">
                             <div class="inline-flex w-16 h-16 rounded-xl items-center justify-center text-3xl text-tr-gold-ink mb-3 bg-tr-raised border border-tr-gold-line">
-                                📄
+                                <i class="fas fa-file-lines text-tr-gold-ink" aria-hidden="true"></i>
                             </div>
                             <h3 class="text-lg font-bold text-tr-info">Layer 2: Smart Contracts</h3>
                             <p class="text-sm text-tr-info">Solidity Contracts</p>
@@ -234,7 +203,7 @@
                     <div class="p-6 rounded-xl border-2 border-tr-danger bg-tr-danger-soft">
                         <div class="text-center mb-4">
                             <div class="inline-flex w-16 h-16 rounded-xl items-center justify-center text-3xl text-tr-gold-ink mb-3 bg-tr-raised border border-tr-gold-line">
-                                🔧
+                                <i class="fas fa-wrench text-tr-gold-ink" aria-hidden="true"></i>
                             </div>
                             <h3 class="text-lg font-bold text-tr-danger">Layer 3: Laravel Backend</h3>
                             <p class="text-sm text-tr-danger">Application Layer</p>
@@ -262,7 +231,7 @@
 
                 {{-- Connection Flow --}}
                 <div class="mt-8 p-6 rounded-xl bg-tr-sunken">
-                    <h4 class="font-semibold text-tr-ink mb-4">🔄 Data Flow</h4>
+                    <h4 class="font-semibold text-tr-ink mb-4"><i class="fas fa-rotate text-tr-gold-ink mr-2" aria-hidden="true"></i>Data Flow</h4>
                     <div class="flex items-center justify-center gap-4 flex-wrap text-sm">
                         <span class="px-4 py-2 text-tr-gold-ink rounded-lg font-medium bg-tr-raised">User</span>
                         <span class="text-tr-muted">→</span>
@@ -278,27 +247,25 @@
             {{-- Deployment Steps Overview --}}
             <div class="rounded-xl p-8 border border-tr-border bg-tr-surface">
                 <h2 class="text-2xl font-bold text-tr-ink mb-6 flex items-center gap-3">
-                    <span class="w-10 h-10 rounded-xl flex items-center justify-center text-tr-gold-ink bg-tr-raised border border-tr-gold-line">📋</span>
+                    <span class="w-10 h-10 rounded-xl flex items-center justify-center text-tr-gold-ink bg-tr-raised border border-tr-gold-line"><i class="fas fa-clipboard-list text-tr-gold-ink" aria-hidden="true"></i></span>
                     ขั้นตอนการ Deploy (7 Steps)
                 </h2>
 
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                     @foreach([
-                        ['step' => 1, 'title' => 'ติดตั้ง Polygon Edge', 'desc' => 'ติดตั้ง Node และสร้าง Validators', 'icon' => '⚡', 'color' => 'blue'],
-                        ['step' => 2, 'title' => 'เตรียม Environment', 'desc' => 'ตั้งค่า .env และ Dependencies', 'icon' => '⚙️', 'color' => 'purple'],
-                        ['step' => 3, 'title' => 'Compile Contracts', 'desc' => 'Compile Smart Contracts ด้วย Hardhat', 'icon' => '🔨', 'color' => 'pink'],
-                        ['step' => 4, 'title' => 'Deploy Contracts', 'desc' => 'Deploy ลง Blockchain จริง', 'icon' => '🚀', 'color' => 'red'],
-                        ['step' => 5, 'title' => 'Verify Contracts', 'desc' => 'ยืนยันบน Block Explorer', 'icon' => '✅', 'color' => 'green'],
-                        ['step' => 6, 'title' => 'Setup Liquidity', 'desc' => 'สร้าง Liquidity Pools เริ่มต้น', 'icon' => '💧', 'color' => 'cyan'],
-                        ['step' => 7, 'title' => 'Laravel Integration', 'desc' => 'เชื่อมต่อกับ Laravel Backend', 'icon' => '🔗', 'color' => 'orange'],
-                        ['step' => 8, 'title' => 'Testing & Launch', 'desc' => 'ทดสอบและเปิดใช้งานจริง', 'icon' => '🎉', 'color' => 'yellow'],
+                        ['step' => 1, 'title' => 'ติดตั้ง Polygon Edge', 'desc' => 'ติดตั้ง Node และสร้าง Validators', 'icon' => 'fa-bolt', 'color' => 'blue'],
+                        ['step' => 2, 'title' => 'เตรียม Environment', 'desc' => 'ตั้งค่า .env และ Dependencies', 'icon' => 'fa-gear', 'color' => 'purple'],
+                        ['step' => 3, 'title' => 'Compile Contracts', 'desc' => 'Compile Smart Contracts ด้วย Hardhat', 'icon' => 'fa-hammer', 'color' => 'pink'],
+                        ['step' => 4, 'title' => 'Deploy Contracts', 'desc' => 'Deploy ลง Blockchain จริง', 'icon' => 'fa-rocket', 'color' => 'red'],
+                        ['step' => 5, 'title' => 'Verify Contracts', 'desc' => 'ยืนยันบน Block Explorer', 'icon' => 'fa-circle-check', 'color' => 'green'],
+                        ['step' => 6, 'title' => 'Setup Liquidity', 'desc' => 'สร้าง Liquidity Pools เริ่มต้น', 'icon' => 'fa-droplet', 'color' => 'cyan'],
+                        ['step' => 7, 'title' => 'Laravel Integration', 'desc' => 'เชื่อมต่อกับ Laravel Backend', 'icon' => 'fa-link', 'color' => 'orange'],
+                        ['step' => 8, 'title' => 'Testing & Launch', 'desc' => 'ทดสอบและเปิดใช้งานจริง', 'icon' => 'fa-champagne-glasses', 'color' => 'yellow'],
                     ] as $step)
-                    <div class="p-4 bg-{{ $step['color'] }}-50  dark:bg-{{ $step['color'] }}-900/20 rounded-xl border border-{{ $step['color'] }}-200  dark:border-{{ $step['color'] }}-800 transition">
+                    <div class="p-4 rounded-xl border border-tr-border bg-tr-raised">
                         <div class="flex items-center gap-3 mb-2">
-                            <span class="text-2xl">{{ $step['icon'] }}</span>
-                            <span class="text-xs font-bold text-{{ $step['color'] }}-600  dark:text-{{ $step['color'] }}-400  bg-{{ $step['color'] }}-100  dark:bg-{{ $step['color'] }}-900/50 px-2 py-1 rounded">
-                                Step {{ $step['step'] }}
-                            </span>
+                            <i class="fas {{ $step['icon'] }} text-xl text-tr-gold-ink" aria-hidden="true"></i>
+                            <span class="tr-pill">Step {{ $step['step'] }}</span>
                         </div>
                         <h4 class="font-semibold text-tr-ink mb-1">{{ $step['title'] }}</h4>
                         <p class="text-xs text-tr-muted">{{ $step['desc'] }}</p>
@@ -312,27 +279,27 @@
                 {{-- Software Requirements --}}
                 <div class="rounded-xl p-8 border border-tr-border bg-tr-surface">
                     <h3 class="text-xl font-bold text-tr-ink mb-4 flex items-center gap-2">
-                        💻 Software Requirements
+                        <i class="fas fa-laptop-code text-tr-gold-ink mr-2" aria-hidden="true"></i>Software Requirements
                     </h3>
                     <ul class="space-y-3">
                         <li class="flex items-center gap-3 text-tr-ink">
-                            <span class="w-8 h-8 rounded-lg flex items-center justify-center text-tr-success bg-tr-success-soft">✓</span>
+                            <span class="w-8 h-8 rounded-lg flex items-center justify-center text-tr-success bg-tr-success-soft"><i class="fas fa-check text-tr-gold-ink" aria-hidden="true"></i></span>
                             <span><strong>Node.js</strong> >= 18.0.0</span>
                         </li>
                         <li class="flex items-center gap-3 text-tr-ink">
-                            <span class="w-8 h-8 rounded-lg flex items-center justify-center text-tr-success bg-tr-success-soft">✓</span>
+                            <span class="w-8 h-8 rounded-lg flex items-center justify-center text-tr-success bg-tr-success-soft"><i class="fas fa-check text-tr-gold-ink" aria-hidden="true"></i></span>
                             <span><strong>npm</strong> >= 9.0.0</span>
                         </li>
                         <li class="flex items-center gap-3 text-tr-ink">
-                            <span class="w-8 h-8 rounded-lg flex items-center justify-center text-tr-success bg-tr-success-soft">✓</span>
+                            <span class="w-8 h-8 rounded-lg flex items-center justify-center text-tr-success bg-tr-success-soft"><i class="fas fa-check text-tr-gold-ink" aria-hidden="true"></i></span>
                             <span><strong>Polygon Edge</strong> >= 1.0.0</span>
                         </li>
                         <li class="flex items-center gap-3 text-tr-ink">
-                            <span class="w-8 h-8 rounded-lg flex items-center justify-center text-tr-success bg-tr-success-soft">✓</span>
+                            <span class="w-8 h-8 rounded-lg flex items-center justify-center text-tr-success bg-tr-success-soft"><i class="fas fa-check text-tr-gold-ink" aria-hidden="true"></i></span>
                             <span><strong>PHP</strong> >= 8.1 (Laravel 11)</span>
                         </li>
                         <li class="flex items-center gap-3 text-tr-ink">
-                            <span class="w-8 h-8 rounded-lg flex items-center justify-center text-tr-success bg-tr-success-soft">✓</span>
+                            <span class="w-8 h-8 rounded-lg flex items-center justify-center text-tr-success bg-tr-success-soft"><i class="fas fa-check text-tr-gold-ink" aria-hidden="true"></i></span>
                             <span><strong>Linux/MacOS</strong> (แนะนำ Ubuntu 22.04)</span>
                         </li>
                     </ul>
@@ -341,23 +308,23 @@
                 {{-- Hardware Requirements --}}
                 <div class="rounded-xl p-8 border border-tr-border bg-tr-surface">
                     <h3 class="text-xl font-bold text-tr-ink mb-4 flex items-center gap-2">
-                        🖥️ Hardware Requirements (Validator Node)
+                        <i class="fas fa-server text-tr-gold-ink mr-2" aria-hidden="true"></i>Hardware Requirements (Validator Node)
                     </h3>
                     <ul class="space-y-3">
                         <li class="flex items-center gap-3 text-tr-ink">
-                            <span class="w-8 h-8 rounded-lg flex items-center justify-center text-tr-info bg-tr-info-soft">⚡</span>
+                            <span class="w-8 h-8 rounded-lg flex items-center justify-center text-tr-info bg-tr-info-soft"><i class="fas fa-bolt text-tr-gold-ink" aria-hidden="true"></i></span>
                             <span><strong>CPU:</strong> 4 cores (8 cores แนะนำ)</span>
                         </li>
                         <li class="flex items-center gap-3 text-tr-ink">
-                            <span class="w-8 h-8 rounded-lg flex items-center justify-center text-tr-info bg-tr-info-soft">💾</span>
+                            <span class="w-8 h-8 rounded-lg flex items-center justify-center text-tr-info bg-tr-info-soft"><i class="fas fa-memory text-tr-gold-ink" aria-hidden="true"></i></span>
                             <span><strong>RAM:</strong> 8GB minimum (16GB แนะนำ)</span>
                         </li>
                         <li class="flex items-center gap-3 text-tr-ink">
-                            <span class="w-8 h-8 rounded-lg flex items-center justify-center text-tr-info bg-tr-info-soft">💿</span>
+                            <span class="w-8 h-8 rounded-lg flex items-center justify-center text-tr-info bg-tr-info-soft"><i class="fas fa-hard-drive text-tr-gold-ink" aria-hidden="true"></i></span>
                             <span><strong>Storage:</strong> 100GB SSD</span>
                         </li>
                         <li class="flex items-center gap-3 text-tr-ink">
-                            <span class="w-8 h-8 rounded-lg flex items-center justify-center text-tr-info bg-tr-info-soft">🌐</span>
+                            <span class="w-8 h-8 rounded-lg flex items-center justify-center text-tr-info bg-tr-info-soft"><i class="fas fa-globe text-tr-gold-ink" aria-hidden="true"></i></span>
                             <span><strong>Network:</strong> 100 Mbps</span>
                         </li>
                     </ul>
@@ -373,7 +340,7 @@
                     <div class="flex items-center justify-between">
                         <div class="flex items-center gap-4">
                             <div class="w-12 h-12 rounded-xl flex items-center justify-center text-tr-gold-ink text-xl bg-tr-raised border border-tr-gold-line">
-                                🪙
+                                <i class="fas fa-coins text-tr-gold-ink" aria-hidden="true"></i>
                             </div>
                             <div>
                                 <h3 class="text-xl font-bold text-tr-ink">TPIXERC20.sol</h3>
@@ -388,7 +355,7 @@
 
                 <div class="p-6">
                     <div class="mb-6">
-                        <h4 class="font-semibold text-tr-ink mb-3">📝 คำอธิบาย</h4>
+                        <h4 class="font-semibold text-tr-ink mb-3"><i class="fas fa-pen-to-square text-tr-gold-ink mr-2" aria-hidden="true"></i>คำอธิบาย</h4>
                         <p class="text-tr-muted leading-relaxed">
                             TPIXERC20 เป็น Smart Contract หลักสำหรับเหรียญ TPIX ที่ใช้มาตรฐาน ERC-20
                             รองรับฟังก์ชันพื้นฐานทั้งหมด เช่น transfer, approve, transferFrom รวมถึง mint และ burn tokens
@@ -396,7 +363,7 @@
                     </div>
 
                     <div class="mb-6">
-                        <h4 class="font-semibold text-tr-ink mb-3">🔧 ฟังก์ชันหลัก</h4>
+                        <h4 class="font-semibold text-tr-ink mb-3"><i class="fas fa-wrench text-tr-gold-ink mr-2" aria-hidden="true"></i>ฟังก์ชันหลัก</h4>
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                             <div class="p-3 rounded-lg bg-tr-sunken">
                                 <code class="text-tr-info font-mono text-sm">totalSupply()</code>
@@ -431,42 +398,11 @@
                             <div class="code-dot bg-tr-danger-fill"></div>
                             <div class="code-dot bg-tr-warning-fill"></div>
                             <div class="code-dot bg-tr-success-fill"></div>
-                            <span class="text-tr-muted text-xs ml-3">TPIXERC20.sol</span>
-                            <button @click="copyCode(`// SPDX-License-Identifier: MIT
-pragma solidity ^0.8.20;
-
-contract TPIXERC20 is IERC20 {
-    mapping(address => uint256) private _balances;
-    mapping(address => mapping(address => uint256)) private _allowances;
-
-    uint256 private _totalSupply;
-    string private _name;
-    string private _symbol;
-    uint8 private _decimals;
-
-    constructor(string memory name_, string memory symbol_, uint8 decimals_) {
-        _name = name_;
-        _symbol = symbol_;
-        _decimals = decimals_;
-    }
-
-    function transfer(address to, uint256 amount) public virtual override returns (bool) {
-        address owner = msg.sender;
-        _transfer(owner, to, amount);
-        return true;
-    }
-
-    function _mint(address account, uint256 amount) internal virtual {
-        require(account != address(0), \"ERC20: mint to the zero address\");
-        _totalSupply += amount;
-        unchecked {
-            _balances[account] += amount;
-        }
-        emit Transfer(address(0), account, amount);
-    }
-}`, 'erc20')"
-                                    class="ml-auto px-3 py-1 text-xs hover:bg-tr-sunken rounded transition flex items-center gap-1 bg-tr-surface border border-tr-border text-tr-ink">
-                                <span x-text="copiedCode === 'erc20' ? '✓ Copied!' : '📋 Copy'"></span>
+                            <span class="text-xs ml-3" style="color:#a1a1aa">TPIXERC20.sol</span>
+                            <button type="button" @click="copyCode($el.closest('.code-block').querySelector('pre').innerText, 'erc20')"
+                                    class="ml-auto tr-btn tr-btn-sm">
+                                <i class="fas" :class="copiedCode === 'erc20' ? 'fa-check' : 'fa-copy'" aria-hidden="true"></i>
+                                <span x-text="copiedCode === 'erc20' ? 'Copied!' : 'Copy'"></span>
                             </button>
                         </div>
                         <div class="code-content">
@@ -526,7 +462,7 @@ contract TPIXERC20 is IERC20 {
                     <div class="flex items-center justify-between">
                         <div class="flex items-center gap-4">
                             <div class="w-12 h-12 rounded-xl flex items-center justify-center text-tr-gold-ink text-xl bg-tr-raised border border-tr-gold-line">
-                                🏭
+                                <i class="fas fa-industry text-tr-gold-ink" aria-hidden="true"></i>
                             </div>
                             <div>
                                 <h3 class="text-xl font-bold text-tr-ink">TPIXDEXFactory.sol</h3>
@@ -541,7 +477,7 @@ contract TPIXERC20 is IERC20 {
 
                 <div class="p-6">
                     <div class="mb-6">
-                        <h4 class="font-semibold text-tr-ink mb-3">📝 คำอธิบาย</h4>
+                        <h4 class="font-semibold text-tr-ink mb-3"><i class="fas fa-pen-to-square text-tr-gold-ink mr-2" aria-hidden="true"></i>คำอธิบาย</h4>
                         <p class="text-tr-muted leading-relaxed">
                             TPIXDEXFactory ใช้สำหรับสร้าง Trading Pairs (คู่เหรียญสำหรับ Swap)
                             โดยใช้ CREATE2 opcode เพื่อให้ได้ address ของ pair ที่คาดเดาได้ล่วงหน้า
@@ -549,7 +485,7 @@ contract TPIXERC20 is IERC20 {
                     </div>
 
                     <div class="mb-6">
-                        <h4 class="font-semibold text-tr-ink mb-3">🔧 ฟังก์ชันหลัก</h4>
+                        <h4 class="font-semibold text-tr-ink mb-3"><i class="fas fa-wrench text-tr-gold-ink mr-2" aria-hidden="true"></i>ฟังก์ชันหลัก</h4>
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                             <div class="p-3 rounded-lg bg-tr-sunken">
                                 <code class="text-tr-info font-mono text-sm">createPair(tokenA, tokenB)</code>
@@ -576,7 +512,7 @@ contract TPIXERC20 is IERC20 {
                             <div class="code-dot bg-tr-danger-fill"></div>
                             <div class="code-dot bg-tr-warning-fill"></div>
                             <div class="code-dot bg-tr-success-fill"></div>
-                            <span class="text-tr-muted text-xs ml-3">TPIXDEXFactory.sol</span>
+                            <span class="text-xs ml-3" style="color:#a1a1aa">TPIXDEXFactory.sol</span>
                         </div>
                         <div class="code-content">
 <pre><span class="comment">// SPDX-License-Identifier: MIT</span>
@@ -642,7 +578,7 @@ contract TPIXERC20 is IERC20 {
             {{-- Contract Files Summary --}}
             <div class="rounded-xl p-8 border border-tr-border bg-tr-surface">
                 <h3 class="text-xl font-bold text-tr-ink mb-6 flex items-center gap-2">
-                    📁 รายการ Smart Contract ทั้งหมด
+                    <i class="fas fa-folder-open text-tr-gold-ink mr-2" aria-hidden="true"></i>รายการ Smart Contract ทั้งหมด
                 </h3>
 
                 <div class="overflow-x-auto">
@@ -660,25 +596,25 @@ contract TPIXERC20 is IERC20 {
                                 <td class="py-3 px-4 font-mono text-tr-info">TPIXERC20.sol</td>
                                 <td class="py-3 px-4 text-tr-muted">Native Token (ERC-20)</td>
                                 <td class="py-3 px-4 text-center">218</td>
-                                <td class="py-3 px-4"><span class="px-2 py-1 text-tr-success rounded text-xs bg-tr-success-soft">✅ พร้อม</span></td>
+                                <td class="py-3 px-4"><span class="px-2 py-1 text-tr-success rounded text-xs bg-tr-success-soft"><i class="fas fa-circle-check text-tr-gold-ink mr-2" aria-hidden="true"></i>พร้อม</span></td>
                             </tr>
                             <tr class="hover:bg-tr-sunken">
                                 <td class="py-3 px-4 font-mono text-tr-info">TPIXDEXFactory.sol</td>
                                 <td class="py-3 px-4 text-tr-muted">DEX Factory (สร้าง Pairs)</td>
                                 <td class="py-3 px-4 text-center">107</td>
-                                <td class="py-3 px-4"><span class="px-2 py-1 text-tr-success rounded text-xs bg-tr-success-soft">✅ พร้อม</span></td>
+                                <td class="py-3 px-4"><span class="px-2 py-1 text-tr-success rounded text-xs bg-tr-success-soft"><i class="fas fa-circle-check text-tr-gold-ink mr-2" aria-hidden="true"></i>พร้อม</span></td>
                             </tr>
                             <tr class="hover:bg-tr-sunken">
                                 <td class="py-3 px-4 font-mono text-tr-info">TPIXDEXPair.sol</td>
                                 <td class="py-3 px-4 text-tr-muted">Liquidity Pair (AMM)</td>
                                 <td class="py-3 px-4 text-center">246</td>
-                                <td class="py-3 px-4"><span class="px-2 py-1 text-tr-success rounded text-xs bg-tr-success-soft">✅ พร้อม</span></td>
+                                <td class="py-3 px-4"><span class="px-2 py-1 text-tr-success rounded text-xs bg-tr-success-soft"><i class="fas fa-circle-check text-tr-gold-ink mr-2" aria-hidden="true"></i>พร้อม</span></td>
                             </tr>
                             <tr class="hover:bg-tr-sunken">
                                 <td class="py-3 px-4 font-mono text-tr-info">TPIXDEXRouter02.sol</td>
                                 <td class="py-3 px-4 text-tr-muted">DEX Router (Swap Interface)</td>
                                 <td class="py-3 px-4 text-center">298</td>
-                                <td class="py-3 px-4"><span class="px-2 py-1 text-tr-success rounded text-xs bg-tr-success-soft">✅ พร้อม</span></td>
+                                <td class="py-3 px-4"><span class="px-2 py-1 text-tr-success rounded text-xs bg-tr-success-soft"><i class="fas fa-circle-check text-tr-gold-ink mr-2" aria-hidden="true"></i>พร้อม</span></td>
                             </tr>
                         </tbody>
                         <tfoot>
@@ -700,7 +636,7 @@ contract TPIXERC20 is IERC20 {
                 <div class="timeline-dot bg-tr-navy">1</div>
                 <div class="rounded-xl p-8 border border-tr-border bg-tr-surface">
                     <h3 class="text-2xl font-bold text-tr-ink mb-4 flex items-center gap-3">
-                        ⚡ Step 1: ติดตั้ง Polygon Edge
+                        <i class="fas fa-bolt text-tr-gold-ink mr-2" aria-hidden="true"></i>Step 1: ติดตั้ง Polygon Edge
                     </h3>
                     <p class="text-tr-muted mb-6">
                         Polygon Edge คือ Blockchain framework สำหรับสร้าง Private/Permissioned blockchain
@@ -711,7 +647,7 @@ contract TPIXERC20 is IERC20 {
                             <div class="code-dot bg-tr-danger-fill"></div>
                             <div class="code-dot bg-tr-warning-fill"></div>
                             <div class="code-dot bg-tr-success-fill"></div>
-                            <span class="text-tr-muted text-xs ml-3">Terminal</span>
+                            <span class="text-xs ml-3" style="color:#a1a1aa">Terminal</span>
                         </div>
                         <div class="code-content">
 <pre><span class="comment"># ดาวน์โหลด Polygon Edge Binary</span>
@@ -731,7 +667,7 @@ polygon-edge version
 
                     <div class="p-4 rounded-xl border-l-4 border-tr-info bg-tr-info-soft">
                         <p class="text-tr-info text-sm">
-                            💡 <strong>Tip:</strong> สำหรับ Production แนะนำใช้ Docker หรือ Kubernetes เพื่อจัดการ Nodes
+                            <i class="fas fa-lightbulb text-tr-gold-ink mr-2" aria-hidden="true"></i><strong>Tip:</strong> สำหรับ Production แนะนำใช้ Docker หรือ Kubernetes เพื่อจัดการ Nodes
                         </p>
                     </div>
                 </div>
@@ -742,7 +678,7 @@ polygon-edge version
                 <div class="timeline-dot bg-tr-navy">2</div>
                 <div class="rounded-xl p-8 border border-tr-border bg-tr-surface">
                     <h3 class="text-2xl font-bold text-tr-ink mb-4 flex items-center gap-3">
-                        🔑 Step 2: สร้าง Validator Nodes (4 Nodes)
+                        <i class="fas fa-key text-tr-gold-ink mr-2" aria-hidden="true"></i>Step 2: สร้าง Validator Nodes (4 Nodes)
                     </h3>
                     <p class="text-tr-muted mb-6">
                         IBFT Consensus ต้องการ 4 Validators เป็นอย่างน้อยเพื่อ Byzantine Fault Tolerance
@@ -753,7 +689,7 @@ polygon-edge version
                             <div class="code-dot bg-tr-danger-fill"></div>
                             <div class="code-dot bg-tr-warning-fill"></div>
                             <div class="code-dot bg-tr-success-fill"></div>
-                            <span class="text-tr-muted text-xs ml-3">Terminal</span>
+                            <span class="text-xs ml-3" style="color:#a1a1aa">Terminal</span>
                         </div>
                         <div class="code-content">
 <pre><span class="comment"># สร้าง directory สำหรับ nodes</span>
@@ -775,7 +711,7 @@ polygon-edge secrets output --data-dir node-4</pre>
 
                     <div class="p-4 rounded-xl border-l-4 border-tr-danger bg-tr-danger-soft">
                         <p class="text-tr-danger text-sm">
-                            ⚠️ <strong>สำคัญ:</strong> เก็บ Private Keys ไว้ในที่ปลอดภัย! ห้าม commit เข้า Git
+                            <i class="fas fa-triangle-exclamation text-tr-gold-ink mr-2" aria-hidden="true"></i><strong>สำคัญ:</strong> เก็บ Private Keys ไว้ในที่ปลอดภัย! ห้าม commit เข้า Git
                         </p>
                     </div>
                 </div>
@@ -786,7 +722,7 @@ polygon-edge secrets output --data-dir node-4</pre>
                 <div class="timeline-dot bg-tr-navy">3</div>
                 <div class="rounded-xl p-8 border border-tr-border bg-tr-surface">
                     <h3 class="text-2xl font-bold text-tr-ink mb-4 flex items-center gap-3">
-                        📜 Step 3: สร้าง Genesis File
+                        <i class="fas fa-scroll text-tr-gold-ink mr-2" aria-hidden="true"></i>Step 3: สร้าง Genesis File
                     </h3>
                     <p class="text-tr-muted mb-6">
                         Genesis กำหนดค่าเริ่มต้นของ blockchain รวมถึง Chain ID, Premine และ Consensus
@@ -797,7 +733,7 @@ polygon-edge secrets output --data-dir node-4</pre>
                             <div class="code-dot bg-tr-danger-fill"></div>
                             <div class="code-dot bg-tr-warning-fill"></div>
                             <div class="code-dot bg-tr-success-fill"></div>
-                            <span class="text-tr-muted text-xs ml-3">Terminal</span>
+                            <span class="text-xs ml-3" style="color:#a1a1aa">Terminal</span>
                         </div>
                         <div class="code-content">
 <pre><span class="comment"># สร้าง genesis.json</span>
@@ -816,7 +752,7 @@ polygon-edge genesis \
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div class="p-4 rounded-xl bg-tr-sunken">
-                            <h4 class="font-semibold text-tr-ink mb-2">🔧 Genesis Configuration</h4>
+                            <h4 class="font-semibold text-tr-ink mb-2"><i class="fas fa-wrench text-tr-gold-ink mr-2" aria-hidden="true"></i>Genesis Configuration</h4>
                             <ul class="text-sm text-tr-muted space-y-1">
                                 <li>• <strong>Chain ID:</strong> 7000 (TPIX Mainnet)</li>
                                 <li>• <strong>Consensus:</strong> IBFT 2.0</li>
@@ -825,7 +761,7 @@ polygon-edge genesis \
                             </ul>
                         </div>
                         <div class="p-4 rounded-xl bg-tr-sunken">
-                            <h4 class="font-semibold text-tr-ink mb-2">💰 Premine Allocation</h4>
+                            <h4 class="font-semibold text-tr-ink mb-2"><i class="fas fa-coins text-tr-gold-ink mr-2" aria-hidden="true"></i>Premine Allocation</h4>
                             <ul class="text-sm text-tr-muted space-y-1">
                                 <li>• <strong>Total Supply:</strong> 7 Billion TPIX</li>
                                 <li>• <strong>Decimals:</strong> 18</li>
@@ -841,7 +777,7 @@ polygon-edge genesis \
                 <div class="timeline-dot bg-tr-navy">4</div>
                 <div class="rounded-xl p-8 border border-tr-border bg-tr-surface">
                     <h3 class="text-2xl font-bold text-tr-ink mb-4 flex items-center gap-3">
-                        🚀 Step 4: เริ่ม Validator Nodes
+                        <i class="fas fa-rocket text-tr-gold-ink mr-2" aria-hidden="true"></i>Step 4: เริ่ม Validator Nodes
                     </h3>
                     <p class="text-tr-muted mb-6">
                         เริ่มการทำงานของ 4 Validator Nodes (แต่ละ node ใน terminal แยกกัน)
@@ -852,7 +788,7 @@ polygon-edge genesis \
                             <div class="code-dot bg-tr-danger-fill"></div>
                             <div class="code-dot bg-tr-warning-fill"></div>
                             <div class="code-dot bg-tr-success-fill"></div>
-                            <span class="text-tr-muted text-xs ml-3">Terminal (4 terminals)</span>
+                            <span class="text-xs ml-3" style="color:#a1a1aa">Terminal (4 terminals)</span>
                         </div>
                         <div class="code-content">
 <pre><span class="comment"># Terminal 1 - Node 1 (RPC port: 8545)</span>
@@ -884,7 +820,7 @@ polygon-edge server --data-dir ./node-4 --chain genesis.json \
                 <div class="timeline-dot bg-tr-navy">5</div>
                 <div class="rounded-xl p-8 border border-tr-border bg-tr-surface">
                     <h3 class="text-2xl font-bold text-tr-ink mb-4 flex items-center gap-3">
-                        📄 Step 5: Deploy Smart Contracts
+                        <i class="fas fa-file-lines text-tr-gold-ink mr-2" aria-hidden="true"></i>Step 5: Deploy Smart Contracts
                     </h3>
                     <p class="text-tr-muted mb-6">
                         ใช้ Hardhat deploy script เพื่อ deploy contracts ทั้งหมดลง blockchain
@@ -895,7 +831,7 @@ polygon-edge server --data-dir ./node-4 --chain genesis.json \
                             <div class="code-dot bg-tr-danger-fill"></div>
                             <div class="code-dot bg-tr-warning-fill"></div>
                             <div class="code-dot bg-tr-success-fill"></div>
-                            <span class="text-tr-muted text-xs ml-3">Terminal</span>
+                            <span class="text-xs ml-3" style="color:#a1a1aa">Terminal</span>
                         </div>
                         <div class="code-content">
 <pre><span class="comment"># เข้าไปยัง tpix-blockchain directory</span>
@@ -922,22 +858,22 @@ npm run deploy:mainnet</pre>
 
                     {{-- Deploy Script Explanation --}}
                     <div class="mt-6">
-                        <h4 class="font-semibold text-tr-ink mb-4">📜 deploy-all.js - Deployment Script</h4>
+                        <h4 class="font-semibold text-tr-ink mb-4"><i class="fas fa-scroll text-tr-gold-ink mr-2" aria-hidden="true"></i>deploy-all.js - Deployment Script</h4>
                         <div class="code-block">
                             <div class="code-header">
                                 <div class="code-dot bg-tr-danger-fill"></div>
                                 <div class="code-dot bg-tr-warning-fill"></div>
                                 <div class="code-dot bg-tr-success-fill"></div>
-                                <span class="text-tr-muted text-xs ml-3">scripts/deploy-all.js</span>
+                                <span class="text-xs ml-3" style="color:#a1a1aa">scripts/deploy-all.js</span>
                             </div>
                             <div class="code-content">
 <pre><span class="keyword">const</span> hre = <span class="function">require</span>(<span class="string">"hardhat"</span>);
 
 <span class="keyword">async function</span> <span class="function">main</span>() {
-  <span class="function">console.log</span>(<span class="string">"🚀 Starting TPIX Blockchain Deployment..."</span>);
+  <span class="function">console.log</span>(<span class="string">"Starting TPIX Blockchain Deployment..."</span>);
 
   <span class="keyword">const</span> [deployer] = <span class="keyword">await</span> hre.ethers.<span class="function">getSigners</span>();
-  <span class="function">console.log</span>(<span class="string">`📍 Deployer: ${deployer.address}`</span>);
+  <span class="function">console.log</span>(<span class="string">`Deployer: ${deployer.address}`</span>);
 
   <span class="comment">// ========================================</span>
   <span class="comment">// STEP 1: Deploy TPIX Token (ERC20)</span>
@@ -946,7 +882,7 @@ npm run deploy:mainnet</pre>
   <span class="keyword">const</span> totalSupply = hre.ethers.utils.<span class="function">parseEther</span>(<span class="string">"7000000000"</span>); <span class="comment">// 7 billion</span>
   <span class="keyword">const</span> tpixToken = <span class="keyword">await</span> TPIXERC20.<span class="function">deploy</span>(<span class="string">"TPIX"</span>, <span class="string">"TPIX"</span>, totalSupply);
   <span class="keyword">await</span> tpixToken.<span class="function">deployed</span>();
-  <span class="function">console.log</span>(<span class="string">`✅ TPIX Token: ${tpixToken.address}`</span>);
+  <span class="function">console.log</span>(<span class="string">`TPIX Token: ${tpixToken.address}`</span>);
 
   <span class="comment">// ========================================</span>
   <span class="comment">// STEP 2: Deploy DEX Factory</span>
@@ -954,7 +890,7 @@ npm run deploy:mainnet</pre>
   <span class="keyword">const</span> TPIXDEXFactory = <span class="keyword">await</span> hre.ethers.<span class="function">getContractFactory</span>(<span class="string">"TPIXDEXFactory"</span>);
   <span class="keyword">const</span> dexFactory = <span class="keyword">await</span> TPIXDEXFactory.<span class="function">deploy</span>(deployer.address);
   <span class="keyword">await</span> dexFactory.<span class="function">deployed</span>();
-  <span class="function">console.log</span>(<span class="string">`✅ DEX Factory: ${dexFactory.address}`</span>);
+  <span class="function">console.log</span>(<span class="string">`DEX Factory: ${dexFactory.address}`</span>);
 
   <span class="comment">// ========================================</span>
   <span class="comment">// STEP 3: Deploy DEX Router</span>
@@ -965,7 +901,7 @@ npm run deploy:mainnet</pre>
     tpixToken.address <span class="comment">// WETH equivalent</span>
   );
   <span class="keyword">await</span> dexRouter.<span class="function">deployed</span>();
-  <span class="function">console.log</span>(<span class="string">`✅ DEX Router: ${dexRouter.address}`</span>);
+  <span class="function">console.log</span>(<span class="string">`DEX Router: ${dexRouter.address}`</span>);
 
   <span class="comment">// ========================================</span>
   <span class="comment">// STEP 4: Create Initial Liquidity Pool</span>
@@ -975,9 +911,9 @@ npm run deploy:mainnet</pre>
     tpixToken.address
   );
   <span class="keyword">await</span> createPairTx.<span class="function">wait</span>();
-  <span class="function">console.log</span>(<span class="string">"✅ Liquidity Pool created!"</span>);
+  <span class="function">console.log</span>(<span class="string">"Liquidity Pool created!"</span>);
 
-  <span class="function">console.log</span>(<span class="string">"🎉 Deployment Complete!"</span>);
+  <span class="function">console.log</span>(<span class="string">"Deployment Complete!"</span>);
 }
 
 <span class="function">main</span>().<span class="function">catch</span>((error) => {
@@ -995,7 +931,7 @@ npm run deploy:mainnet</pre>
                 <div class="timeline-dot bg-tr-navy">6</div>
                 <div class="rounded-xl p-8 border border-tr-border bg-tr-surface">
                     <h3 class="text-2xl font-bold text-tr-ink mb-4 flex items-center gap-3">
-                        ✅ Step 6: Verify & Test Deployment
+                        <i class="fas fa-circle-check text-tr-gold-ink mr-2" aria-hidden="true"></i>Step 6: Verify & Test Deployment
                     </h3>
                     <p class="text-tr-muted mb-6">
                         ทดสอบการ deploy และ verify contracts บน Block Explorer
@@ -1006,7 +942,7 @@ npm run deploy:mainnet</pre>
                             <div class="code-dot bg-tr-danger-fill"></div>
                             <div class="code-dot bg-tr-warning-fill"></div>
                             <div class="code-dot bg-tr-success-fill"></div>
-                            <span class="text-tr-muted text-xs ml-3">Terminal</span>
+                            <span class="text-xs ml-3" style="color:#a1a1aa">Terminal</span>
                         </div>
                         <div class="code-content">
 <pre><span class="comment"># ทดสอบ RPC connection</span>
@@ -1032,7 +968,7 @@ npm run test-deployment</pre>
             {{-- Update .env --}}
             <div class="rounded-xl p-8 border border-tr-border bg-tr-surface">
                 <h3 class="text-2xl font-bold text-tr-ink mb-4 flex items-center gap-3">
-                    <span class="w-10 h-10 rounded-xl flex items-center justify-center text-tr-gold-ink bg-tr-raised border border-tr-gold-line">⚙️</span>
+                    <span class="w-10 h-10 rounded-xl flex items-center justify-center text-tr-gold-ink bg-tr-raised border border-tr-gold-line"><i class="fas fa-gear text-tr-gold-ink" aria-hidden="true"></i></span>
                     Step 1: Update Laravel .env
                 </h3>
                 <p class="text-tr-muted mb-6">
@@ -1044,7 +980,7 @@ npm run test-deployment</pre>
                         <div class="code-dot bg-tr-danger-fill"></div>
                         <div class="code-dot bg-tr-warning-fill"></div>
                         <div class="code-dot bg-tr-success-fill"></div>
-                        <span class="text-tr-muted text-xs ml-3">.env</span>
+                        <span class="text-xs ml-3" style="color:#a1a1aa">.env</span>
                     </div>
                     <div class="code-content">
 <pre><span class="comment"># TPIX Blockchain Configuration</span>
@@ -1067,7 +1003,7 @@ npm run test-deployment</pre>
             {{-- Run Migrations --}}
             <div class="rounded-xl p-8 border border-tr-border bg-tr-surface">
                 <h3 class="text-2xl font-bold text-tr-ink mb-4 flex items-center gap-3">
-                    <span class="w-10 h-10 rounded-xl flex items-center justify-center text-tr-gold-ink bg-tr-raised border border-tr-gold-line">🗃️</span>
+                    <span class="w-10 h-10 rounded-xl flex items-center justify-center text-tr-gold-ink bg-tr-raised border border-tr-gold-line"><i class="fas fa-database" aria-hidden="true"></i></span>
                     Step 2: Run Database Migrations
                 </h3>
 
@@ -1076,7 +1012,7 @@ npm run test-deployment</pre>
                         <div class="code-dot bg-tr-danger-fill"></div>
                         <div class="code-dot bg-tr-warning-fill"></div>
                         <div class="code-dot bg-tr-success-fill"></div>
-                        <span class="text-tr-muted text-xs ml-3">Terminal</span>
+                        <span class="text-xs ml-3" style="color:#a1a1aa">Terminal</span>
                     </div>
                     <div class="code-content">
 <pre><span class="comment"># Run all migrations</span>
@@ -1094,7 +1030,7 @@ php artisan db:seed --class=TpixSeeder</pre>
             {{-- Web3Service --}}
             <div class="rounded-xl p-8 border border-tr-border bg-tr-surface">
                 <h3 class="text-2xl font-bold text-tr-ink mb-4 flex items-center gap-3">
-                    <span class="w-10 h-10 rounded-xl flex items-center justify-center text-tr-gold-ink bg-tr-raised border border-tr-gold-line">🔗</span>
+                    <span class="w-10 h-10 rounded-xl flex items-center justify-center text-tr-gold-ink bg-tr-raised border border-tr-gold-line"><i class="fas fa-link text-tr-gold-ink" aria-hidden="true"></i></span>
                     Step 3: Web3Service - เชื่อมต่อกับ Blockchain
                 </h3>
                 <p class="text-tr-muted mb-6">
@@ -1106,7 +1042,7 @@ php artisan db:seed --class=TpixSeeder</pre>
                         <div class="code-dot bg-tr-danger-fill"></div>
                         <div class="code-dot bg-tr-warning-fill"></div>
                         <div class="code-dot bg-tr-success-fill"></div>
-                        <span class="text-tr-muted text-xs ml-3">app/Services/TPIX/Web3Service.php</span>
+                        <span class="text-xs ml-3" style="color:#a1a1aa">app/Services/TPIX/Web3Service.php</span>
                     </div>
                     <div class="code-content">
 <pre><span class="keyword">&lt;?php</span>
@@ -1185,7 +1121,7 @@ php artisan db:seed --class=TpixSeeder</pre>
             {{-- Test Connection --}}
             <div class="rounded-xl p-8 border border-tr-border bg-tr-surface">
                 <h3 class="text-2xl font-bold text-tr-ink mb-4 flex items-center gap-3">
-                    <span class="w-10 h-10 rounded-xl flex items-center justify-center text-tr-gold-ink bg-tr-raised border border-tr-gold-line">🧪</span>
+                    <span class="w-10 h-10 rounded-xl flex items-center justify-center text-tr-gold-ink bg-tr-raised border border-tr-gold-line"><i class="fas fa-plug" aria-hidden="true"></i></span>
                     Step 4: ทดสอบการเชื่อมต่อ
                 </h3>
 
@@ -1194,7 +1130,7 @@ php artisan db:seed --class=TpixSeeder</pre>
                         <div class="code-dot bg-tr-danger-fill"></div>
                         <div class="code-dot bg-tr-warning-fill"></div>
                         <div class="code-dot bg-tr-success-fill"></div>
-                        <span class="text-tr-muted text-xs ml-3">php artisan tinker</span>
+                        <span class="text-xs ml-3" style="color:#a1a1aa">php artisan tinker</span>
                     </div>
                     <div class="code-content">
 <pre><span class="comment">// Test Web3 connection</span>
@@ -1216,40 +1152,40 @@ php artisan db:seed --class=TpixSeeder</pre>
             </div>
 
             {{-- Summary --}}
-            <div class="rounded-xl p-8 text-white bg-tr-navy">
+            <div class="rounded-xl p-8 text-tr-ink bg-tr-navy">
                 <h3 class="text-2xl font-bold mb-4 flex items-center gap-3">
-                    🎉 Deployment Complete!
+                    <i class="fas fa-champagne-glasses text-tr-gold-ink mr-2" aria-hidden="true"></i>Deployment Complete!
                 </h3>
-                <p class="text-white/80 mb-6">
+                <p class="text-tr-muted mb-6">
                     ยินดีด้วย! ระบบ TPIX Blockchain พร้อมใช้งานแล้ว
                 </p>
 
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div class="rounded-xl p-4 text-center bg-white/15">
-                        <div class="text-3xl mb-2">⛓️</div>
+                    <div class="rounded-xl p-4 text-center bg-tr-sunken">
+                        <div class="text-3xl mb-2"><i class="fas fa-cubes text-tr-gold-ink" aria-hidden="true"></i></div>
                         <div class="font-semibold">Blockchain</div>
-                        <div class="text-sm text-white/70">4 Validators Running</div>
+                        <div class="text-sm text-tr-muted">4 Validators Running</div>
                     </div>
-                    <div class="rounded-xl p-4 text-center bg-white/15">
-                        <div class="text-3xl mb-2">📄</div>
+                    <div class="rounded-xl p-4 text-center bg-tr-sunken">
+                        <div class="text-3xl mb-2"><i class="fas fa-file-lines text-tr-gold-ink" aria-hidden="true"></i></div>
                         <div class="font-semibold">Smart Contracts</div>
-                        <div class="text-sm text-white/70">4 Contracts Deployed</div>
+                        <div class="text-sm text-tr-muted">4 Contracts Deployed</div>
                     </div>
-                    <div class="rounded-xl p-4 text-center bg-white/15">
-                        <div class="text-3xl mb-2">🔗</div>
+                    <div class="rounded-xl p-4 text-center bg-tr-sunken">
+                        <div class="text-3xl mb-2"><i class="fas fa-link text-tr-gold-ink" aria-hidden="true"></i></div>
                         <div class="font-semibold">Laravel</div>
-                        <div class="text-sm text-white/70">Fully Integrated</div>
+                        <div class="text-sm text-tr-muted">Fully Integrated</div>
                     </div>
                 </div>
 
                 <div class="mt-6 flex flex-wrap gap-4">
                     <a href="{{ route('admin.tpix.deployment.index') }}"
                        class="px-6 py-3 text-tr-success font-semibold rounded-xl hover:bg-tr-sunken transition bg-tr-surface">
-                        🛠️ ไปหน้า Deployment Wizard
+                        <i class="fas fa-screwdriver-wrench text-tr-gold-ink mr-2" aria-hidden="true"></i>ไปหน้า Deployment Wizard
                     </a>
                     <a href="{{ route('admin.tpix.dashboard') }}"
-                       class="px-6 py-3 text-white font-semibold rounded-xl hover:bg-white/20 transition border border-white/30 bg-white/15">
-                        📊 TPIX Dashboard
+                       class="px-6 py-3 text-tr-ink font-semibold rounded-xl hover:bg-tr-sunken transition border border-tr-border bg-tr-sunken">
+                        <i class="fas fa-chart-simple text-tr-gold-ink mr-2" aria-hidden="true"></i>TPIX Dashboard
                     </a>
                 </div>
             </div>
