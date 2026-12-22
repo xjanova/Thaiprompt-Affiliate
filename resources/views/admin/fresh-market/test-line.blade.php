@@ -25,7 +25,7 @@
             <a href="{{ route('admin.fresh-market.settings') }}#line" class="tp-icon-btn" title="กลับตั้งค่า LINE OA"><i class="fas fa-arrow-left"></i></a>
             <div>
                 <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · ตลาดสด · ทดสอบ LINE</div>
-                <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">ทดสอบ LINE OA 💬</h1>
+                <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">ทดสอบ LINE OA</h1>
                 <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">ตรวจว่า Access Token ใช้งานได้ และลองส่งข้อความหาบัญชีทดสอบ</div>
             </div>
         </div>

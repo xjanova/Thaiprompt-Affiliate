@@ -6,9 +6,9 @@
 
 @php
     $c = [
-        'ok' => 'var(--tp-ok,#5aa07e)',
-        'bad' => 'var(--tp-bad,#d9534f)',
-        'info' => 'var(--tp-info,#5689b8)',
+        'ok' => 'var(--tr-success)',
+        'bad' => 'var(--tr-danger)',
+        'info' => 'var(--tr-info)',
     ];
     $lbl = 'display:block; font-size:12px; color:var(--ink2); font-weight:600; margin-bottom:6px;';
     $row = 'display:flex; justify-content:space-between; gap:12px; font-size:13px; padding:6px 0;';
@@ -149,7 +149,7 @@
                 <div class="tp-section-h" style="margin-bottom:12px;"><i class="fas fa-plus" style="color:var(--accent1);"></i> เพิ่มประวัติการจัดส่ง</div>
                 <form method="POST" action="{{ route('admin.ecommerce.orders.tracking.history', $order) }}"
                       x-data="{ st: 'in_transit', busy: false }"
-                      @submit="if (st === 'delivered' && !confirm('ยืนยันว่าสินค้าส่งถึงลูกค้าแล้ว? ระบบจะเปลี่ยนสถานะออเดอร์เป็น ส่งถึงแล้ว')) { $event.preventDefault(); return; } busy = true">
+                      :data-confirm="st === 'delivered' ? 'ยืนยันว่าสินค้าส่งถึงลูกค้าแล้ว? ระบบจะเปลี่ยนสถานะออเดอร์เป็น ส่งถึงแล้ว' : null" @submit="busy = true">
                     @csrf
                     <label style="{{ $lbl }}">สถานะ <span style="color:{{ $c['bad'] }};">*</span></label>
                     <select name="status" x-model="st" class="tp-input" required>
@@ -177,7 +177,7 @@
                         <div style="flex:1; padding-bottom:14px; min-width:0;">
                             <div style="font-weight:700; font-size:13.5px;">{{ $history->status_icon }} {{ $history->title }}</div>
                             @if($history->description)<div style="font-size:13px; overflow-wrap:anywhere;">{{ $history->description }}</div>@endif
-                            @if($history->location)<div style="font-size:12px; color:var(--ink2);">📍 {{ $history->location }}</div>@endif
+                            @if($history->location)<div style="font-size:12px; color:var(--ink2);"><i class="fas fa-location-dot" aria-hidden="true"></i> {{ $history->location }}</div>@endif
                             <div style="font-size:11.5px; color:var(--ink2); margin-top:2px;">
                                 <span class="tp-num">{{ ($history->tracked_at ?? $history->created_at)?->format('d/m/Y H:i') }}</span>
                                 @if($history->creator) · {{ $history->creator->name }} @endif
@@ -198,7 +198,7 @@
             @forelse($order->messages as $message)
                 @php $mine = $message->sender_type === 'admin'; @endphp
                 <div style="display:flex; justify-content:{{ $mine ? 'flex-end' : 'flex-start' }};">
-                    <div style="max-width:78%; padding:10px 14px; border-radius:16px; {{ $mine ? 'background:var(--tr-gold); color:var(--tp-on-accent,#fff);' : 'background:var(--card-bg); box-shadow:var(--raise); color:var(--ink);' }}">
+                    <div style="max-width:78%; padding:10px 14px; border-radius:16px; {{ $mine ? 'background:var(--tr-gold); color:#10223F;' : 'background:var(--card-bg); box-shadow:var(--raise); color:var(--ink);' }}">
                         @unless($mine)
                             <div style="font-size:11px; font-weight:700; color:var(--ink2); margin-bottom:3px;">{{ $message->sender_name }}</div>
                         @endunless

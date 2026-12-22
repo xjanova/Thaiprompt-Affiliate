@@ -1,166 +1,31 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'จัดการบัญชี Marketplace API')
 
 @section('content')
 <div class="space-y-6">
-    {{-- Premium Hero Header with Gradient & Animations --}}
-    <div class="relative overflow-hidden rounded-xl p-8 bg-tr-navy">
-        {{-- Animated Background Orbs --}}
-        <div class="absolute inset-0 opacity-10">
-            <div class="absolute top-0 right-0 w-96 h-96 rounded-full blur-3xl animate-pulse bg-tr-surface"></div>
-            <div class="absolute bottom-0 left-0 w-96 h-96 rounded-full blur-3xl animate-pulse bg-tr-surface" style="animation-delay: 0.5s"></div>
-            <div class="absolute top-1/2 left-1/3 w-64 h-64 rounded-full blur-3xl animate-pulse bg-tr-surface" style="animation-delay: 1s"></div>
-        </div>
-
-        {{-- Floating Platform Icons --}}
-        <div class="absolute inset-0 overflow-hidden pointer-events-none">
-            <div class="absolute text-white/10 text-8xl top-10 right-20" style="animation: float 6s ease-in-out infinite">
-                <i class="fas fa-shopping-bag"></i>
-            </div>
-            <div class="absolute text-white/10 text-6xl bottom-10 right-40" style="animation: float 6s ease-in-out infinite; animation-delay: 0.3s">
-                <i class="fab fa-tiktok"></i>
-            </div>
-            <div class="absolute text-white/10 text-7xl top-20 left-1/4" style="animation: float 6s ease-in-out infinite; animation-delay: 0.5s">
-                <i class="fas fa-store"></i>
-            </div>
-        </div>
-
-        {{-- Header Content --}}
-        <div class="relative z-10">
-            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-                {{-- Title Section --}}
-                <div class="flex-1">
-                    <div class="flex items-center gap-4 mb-3">
-                        <div class="p-4 tr-card">
-                            <i class="fas fa-store text-4xl text-tr-ink drop-shadow-lg"></i>
-                        </div>
-                        <div>
-                            <h1 class="text-2xl font-bold text-white drop-shadow-lg">Marketplace Affiliate</h1>
-                            <p class="text-white/85 text-lg mt-1">จัดการบัญชี API สำหรับ Lazada, Shopee, TikTok Shop</p>
-                        </div>
-                    </div>
-                </div>
-
-                {{-- Add Account Button --}}
-                <div>
-                    <a href="{{ route('admin.marketplace.accounts.create') }}"
-                       class="hover:bg-white/20 text-white px-6 py-3 rounded-xl text-sm font-semibold flex items-center gap-2 transition-all duration-300 border border-white/30 group bg-white/15">
-                        <i class="fas fa-plus transition-transform duration-300"></i>
-                        เพิ่มบัญชีใหม่
-                    </a>
-                </div>
-            </div>
-        </div>
-    </div>
+    <x-royal.page-header title="Marketplace Affiliate" icon="fa-store" sub="จัดการบัญชี API สำหรับ Lazada, Shopee, TikTok Shop">
+        <a href="{{ route('admin.marketplace.accounts.create') }}" class="tr-btn tr-btn-primary"> <i class="fas fa-plus transition-transform duration-300"></i> เพิ่มบัญชีใหม่ </a>
+    </x-royal.page-header>
 
     {{-- Statistics Cards --}}
     <div>
-        <h2 class="text-2xl font-bold text-tr-ink mb-4 flex items-center gap-2">
-            <i class="fas fa-chart-pie text-tr-warning"></i>
-            สถิติภาพรวม
-        </h2>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
+        <div class="grid grid-cols-2 xl:grid-cols-5 gap-3 md:gap-4">
             {{-- Total Accounts --}}
-            <div class="group relative overflow-hidden rounded-xl p-6 text-white transform transition-all duration-300 cursor-pointer bg-tr-navy">
-                <div class="absolute -right-8 -top-8 opacity-10">
-                    <i class="fas fa-key text-9xl"></i>
-                </div>
-                <div class="relative z-10">
-                    <div class="flex items-center justify-between mb-3">
-                        <p class="text-sm font-medium opacity-90">บัญชีทั้งหมด</p>
-                        <div class="p-3 tr-card">
-                            <i class="fas fa-link text-2xl"></i>
-                        </div>
-                    </div>
-                    <h3 class="text-4xl font-bold mb-2">{{ number_format($stats['total_accounts'] ?? 0) }}</h3>
-                    <div class="flex items-center text-sm gap-1">
-                        <i class="fas fa-database text-white/85"></i>
-                        <span class="opacity-90">Total Accounts</span>
-                    </div>
-                </div>
-            </div>
+            <x-royal.kpi label="บัญชีทั้งหมด" :value="number_format($stats['total_accounts'] ?? 0)" icon="fa-key" tone="danger" />
 
             {{-- Active Accounts --}}
-            <div class="group relative overflow-hidden rounded-xl p-6 text-white transform transition-all duration-300 cursor-pointer bg-tr-navy">
-                <div class="absolute -right-8 -top-8 opacity-10">
-                    <i class="fas fa-check-circle text-9xl"></i>
-                </div>
-                <div class="relative z-10">
-                    <div class="flex items-center justify-between mb-3">
-                        <p class="text-sm font-medium opacity-90">บัญชี Active</p>
-                        <div class="p-3 tr-card">
-                            <i class="fas fa-plug text-2xl"></i>
-                        </div>
-                    </div>
-                    <h3 class="text-4xl font-bold mb-2">{{ number_format($stats['active_accounts'] ?? 0) }}</h3>
-                    <div class="flex items-center text-sm gap-1">
-                        <i class="fas fa-signal text-white/85"></i>
-                        <span class="opacity-90">Connected</span>
-                    </div>
-                </div>
-            </div>
+            <x-royal.kpi label="บัญชี Active" :value="number_format($stats['active_accounts'] ?? 0)" icon="fa-check-circle" tone="success" />
 
             {{-- Total Products --}}
-            <div class="group relative overflow-hidden rounded-xl p-6 text-white transform transition-all duration-300 cursor-pointer bg-tr-navy">
-                <div class="absolute -right-8 -top-8 opacity-10">
-                    <i class="fas fa-boxes text-9xl"></i>
-                </div>
-                <div class="relative z-10">
-                    <div class="flex items-center justify-between mb-3">
-                        <p class="text-sm font-medium opacity-90">สินค้าทั้งหมด</p>
-                        <div class="p-3 tr-card">
-                            <i class="fas fa-cube text-2xl"></i>
-                        </div>
-                    </div>
-                    <h3 class="text-4xl font-bold mb-2">{{ number_format($stats['total_products'] ?? 0) }}</h3>
-                    <div class="flex items-center text-sm gap-1">
-                        <i class="fas fa-sync text-white/85"></i>
-                        <span class="opacity-90">Synced Products</span>
-                    </div>
-                </div>
-            </div>
+            <x-royal.kpi label="สินค้าทั้งหมด" :value="number_format($stats['total_products'] ?? 0)" icon="fa-boxes" tone="danger" />
 
             {{-- Total Orders --}}
-            <div class="group relative overflow-hidden rounded-xl p-6 text-white transform transition-all duration-300 cursor-pointer bg-tr-navy">
-                <div class="absolute -right-8 -top-8 opacity-10">
-                    <i class="fas fa-shopping-cart text-9xl"></i>
-                </div>
-                <div class="relative z-10">
-                    <div class="flex items-center justify-between mb-3">
-                        <p class="text-sm font-medium opacity-90">ออเดอร์ทั้งหมด</p>
-                        <div class="p-3 tr-card">
-                            <i class="fas fa-receipt text-2xl"></i>
-                        </div>
-                    </div>
-                    <h3 class="text-4xl font-bold mb-2">{{ number_format($stats['total_orders'] ?? 0) }}</h3>
-                    <div class="flex items-center text-sm gap-1">
-                        <i class="fas fa-chart-line text-white/85"></i>
-                        <span class="opacity-90">Total Orders</span>
-                    </div>
-                </div>
-            </div>
+            <x-royal.kpi label="ออเดอร์ทั้งหมด" :value="number_format($stats['total_orders'] ?? 0)" icon="fa-shopping-cart" tone="danger" />
 
             {{-- Total Commission --}}
-            <div class="group relative overflow-hidden rounded-xl p-6 text-white transform transition-all duration-300 cursor-pointer bg-tr-navy">
-                <div class="absolute -right-8 -top-8 opacity-10">
-                    <i class="fas fa-coins text-9xl"></i>
-                </div>
-                <div class="relative z-10">
-                    <div class="flex items-center justify-between mb-3">
-                        <p class="text-sm font-medium opacity-90">คอมมิชชั่นรวม</p>
-                        <div class="p-3 tr-card">
-                            <i class="fas fa-money-bill-wave text-2xl"></i>
-                        </div>
-                    </div>
-                    <h3 class="text-3xl font-bold mb-2">฿{{ number_format($stats['total_commission'] ?? 0, 2) }}</h3>
-                    <div class="flex items-center text-sm gap-1">
-                        <i class="fas fa-trophy text-white/85"></i>
-                        <span class="opacity-90">Total Earnings</span>
-                    </div>
-                </div>
-            </div>
+            <x-royal.kpi label="คอมมิชชั่นรวม" :value="'฿'.number_format($stats['total_commission'] ?? 0, 2)" icon="fa-coins" />
         </div>
     </div>
 
@@ -201,9 +66,6 @@
                             {{ $platform->name }}
                         </option>
                     @endforeach
-                    <option value="lazada" {{ request('platform') == 'lazada' ? 'selected' : '' }}>Lazada</option>
-                    <option value="shopee" {{ request('platform') == 'shopee' ? 'selected' : '' }}>Shopee</option>
-                    <option value="tiktok" {{ request('platform') == 'tiktok' ? 'selected' : '' }}>TikTok Shop</option>
                 </select>
             </div>
 
@@ -296,7 +158,7 @@
                                         $gradient = $platformColors[$platformSlug] ?? '';
                                     @endphp
                                     <div class="w-12 h-12 rounded-xl {{ $gradient }} flex items-center justify-center text-tr-ink font-bold transform transition-transform">
-                                        {{ strtoupper(substr($account->account_name, 0, 2)) }}
+                                        {{ mb_strtoupper(mb_substr($account->account_name, 0, 2)) }}
                                     </div>
                                     <div>
                                         <p class="font-semibold text-tr-ink">{{ $account->account_name }}</p>
@@ -327,19 +189,8 @@
 
                             {{-- Status --}}
                             <td class="px-6 py-4 text-center">
-                                @php
-                                    $statusConfig = [
-                                        'active' => ['gradient' => '', 'icon' => 'fa-check-circle', 'label' => 'ใช้งาน'],
-                                        'inactive' => ['gradient' => '', 'icon' => 'fa-pause-circle', 'label' => 'ไม่ใช้งาน'],
-                                        'pending' => ['gradient' => '', 'icon' => 'fa-clock', 'label' => 'รอตรวจสอบ'],
-                                        'suspended' => ['gradient' => '', 'icon' => 'fa-ban', 'label' => 'ระงับ'],
-                                    ];
-                                    $sConfig = $statusConfig[$account->status] ?? $statusConfig['inactive'];
-                                @endphp
-                                <span class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold {{ $sConfig['gradient'] }} text-tr-ink">
-                                    <i class="fas {{ $sConfig['icon'] }}"></i>
-                                    {{ $sConfig['label'] }}
-                                </span>
+                                @php($st = ['active' => ['success', 'fa-circle-check', 'ใช้งาน'], 'pending' => ['warning', 'fa-clock', 'รอตรวจสอบ'], 'suspended' => ['danger', 'fa-ban', 'ระงับ']][$account->status] ?? ['neutral', 'fa-circle-pause', 'ไม่ใช้งาน'])
+                                <x-royal.status :tone="$st[0]" :icon="$st[1]" :label="$st[2]" />
                             </td>
 
                             {{-- Products Count --}}
@@ -405,12 +256,12 @@
                                     </button>
 
                                     {{-- Delete --}}
-                                    <button type="button"
-                                            onclick="confirmDelete({{ $account->id }})"
-                                            class="w-10 h-10 rounded-xl text-tr-danger flex items-center justify-center hover:bg-tr-danger-soft transition-all shadow-sm bg-tr-danger-soft"
-                                            title="ลบ">
-                                        <i class="fas fa-trash"></i>
-                                    </button>
+                                    <form method="POST" action="{{ route('admin.marketplace.accounts.destroy', $account) }}" class="inline"
+                                          data-confirm="ลบบัญชี {{ $account->account_name }}? สินค้า ออเดอร์ และประวัติ Sync ของบัญชีนี้จะถูกลบด้วย ย้อนกลับไม่ได้" data-confirm-tone="danger" data-confirm-ok="ลบบัญชี">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="tr-btn tr-btn-sm tr-btn-outline-danger" title="ลบ" aria-label="ลบ"><i class="fas fa-trash" aria-hidden="true"></i></button>
+                                    </form>
                                 </div>
                             </td>
                         </tr>
@@ -444,48 +295,6 @@
         @endif
     </div>
 </div>
-
-{{-- Delete Confirmation Modal --}}
-<div id="deleteModal" class="bg-black/50 fixed inset-0 z-50 hidden items-center justify-center backdrop-blur-sm">
-    <div class="rounded-xl p-8 max-w-md w-full mx-4 transform transition-all bg-tr-surface">
-        <div class="text-center">
-            <div class="w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6 bg-tr-danger-soft">
-                <i class="fas fa-exclamation-triangle text-4xl text-tr-danger"></i>
-            </div>
-            <h3 class="text-2xl font-bold text-tr-ink mb-3">ยืนยันการลบ?</h3>
-            <p class="text-tr-muted mb-6">คุณแน่ใจหรือไม่ที่จะลบบัญชีนี้? การกระทำนี้ไม่สามารถยกเลิกได้</p>
-            <div class="flex gap-4 justify-center">
-                <button onclick="closeDeleteModal()" class="px-6 py-3 text-tr-ink rounded-xl hover:bg-tr-sunken transition-all bg-tr-sunken">
-                    ยกเลิก
-                </button>
-                <form id="deleteForm" method="POST" class="inline">
-                    @csrf
-                    @method('DELETE')
-                    <button type="submit" class="px-6 py-3 text-white rounded-xl transition-all bg-tr-danger-fill">
-                        <i class="fas fa-trash mr-2"></i>
-                        ลบบัญชี
-                    </button>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
-
-@push('styles')
-<style>
-    @keyframes float {
-        0%, 100% { transform: translateY(0px) rotate(0deg); }
-        50% { transform: translateY(-20px) rotate(5deg); }
-    }
-    .glass-card {
-        background: rgba(255, 255, 255, 0.8);
-        backdrop-filter: blur(20px);
-    }
-    .dark .glass-card {
-        background: rgba(31, 41, 55, 0.8);
-    }
-</style>
-@endpush
 
 @push('scripts')
 <script>
@@ -523,45 +332,10 @@
         });
     }
 
-    // Delete confirmation
-    function confirmDelete(accountId) {
-        const modal = document.getElementById('deleteModal');
-        const form = document.getElementById('deleteForm');
-        form.action = `{{ url('admin/marketplace/accounts') }}/${accountId}`;
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-    }
-
-    function closeDeleteModal() {
-        const modal = document.getElementById('deleteModal');
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-    }
-
-    // Toast notification
+    // แจ้งผลผ่าน toast กลางของ layout
     function showToast(type, message) {
-        const toast = document.createElement('div');
-        const bgColor = type === 'success' ? '' : '';
-        const icon = type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle';
-
-        toast.className = `fixed top-4 right-4 z-50 px-6 py-4 bg-gradient-to-r ${bgColor} text-white rounded-xl shadow-2xl transform transition-all duration-300 flex items-center gap-3`;
-        toast.innerHTML = `<i class="fas ${icon} text-xl"></i><span>${message}</span>`;
-
-        document.body.appendChild(toast);
-
-        setTimeout(() => {
-            toast.style.opacity = '0';
-            toast.style.transform = 'translateX(100%)';
-            setTimeout(() => toast.remove(), 300);
-        }, 3000);
+        window.dispatchEvent(new CustomEvent('notify', { detail: { type, message } }));
     }
-
-    // Close modal on outside click
-    document.getElementById('deleteModal').addEventListener('click', function(e) {
-        if (e.target === this) {
-            closeDeleteModal();
-        }
-    });
 </script>
 @endpush
 @endsection

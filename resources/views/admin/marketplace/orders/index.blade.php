@@ -1,102 +1,24 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'ออเดอร์ Marketplace')
 
 @section('content')
 <div class="space-y-6">
-    {{-- Premium Hero Header --}}
-    <div class="relative overflow-hidden rounded-xl p-8 bg-tr-navy">
-        {{-- Animated Background --}}
-        <div class="absolute inset-0 opacity-10">
-            <div class="absolute top-0 right-0 w-96 h-96 rounded-full blur-3xl animate-pulse bg-tr-surface"></div>
-            <div class="absolute bottom-0 left-0 w-96 h-96 rounded-full blur-3xl animate-pulse bg-tr-surface" style="animation-delay: 0.5s"></div>
-        </div>
-
-        {{-- Floating Icons --}}
-        <div class="absolute inset-0 overflow-hidden pointer-events-none">
-            <div class="absolute text-white/10 text-8xl top-10 right-20" style="animation: float 6s ease-in-out infinite">
-                <i class="fas fa-shopping-cart"></i>
-            </div>
-            <div class="absolute text-white/10 text-6xl bottom-10 right-40" style="animation: float 6s ease-in-out infinite; animation-delay: 0.3s">
-                <i class="fas fa-receipt"></i>
-            </div>
-        </div>
-
-        {{-- Header Content --}}
-        <div class="relative z-10">
-            <div class="flex items-center gap-4 mb-3">
-                <div class="p-4 tr-card">
-                    <i class="fas fa-shopping-cart text-4xl text-tr-ink drop-shadow-lg"></i>
-                </div>
-                <div>
-                    <h1 class="text-2xl font-bold text-white drop-shadow-lg">ออเดอร์ Marketplace</h1>
-                    <p class="text-white/85 text-lg mt-1">ออเดอร์ที่ Sync มาจาก Lazada, Shopee, TikTok Shop</p>
-                </div>
-            </div>
-        </div>
-    </div>
+    <x-royal.page-header title="ออเดอร์ Marketplace" icon="fa-receipt" sub="ออเดอร์ที่ Sync มาจาก Lazada, Shopee, TikTok Shop" />
 
     {{-- Stats Cards --}}
-    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-        <div class="group relative overflow-hidden rounded-xl p-5 text-white transform transition-all duration-300 bg-tr-navy">
-            <div class="absolute -right-6 -top-6 opacity-10">
-                <i class="fas fa-shopping-cart text-7xl"></i>
-            </div>
-            <div class="relative z-10">
-                <p class="text-3xl font-bold mb-1">{{ number_format($stats['total_orders'] ?? 0) }}</p>
-                <p class="text-sm opacity-90">ออเดอร์ทั้งหมด</p>
-            </div>
-        </div>
+    <div class="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-3 md:gap-4">
+        <x-royal.kpi label="ออเดอร์ทั้งหมด" :value="number_format($stats['total_orders'] ?? 0)" icon="fa-shopping-cart" tone="danger" />
 
-        <div class="group relative overflow-hidden rounded-xl p-5 text-white transform transition-all duration-300 bg-tr-navy">
-            <div class="absolute -right-6 -top-6 opacity-10">
-                <i class="fas fa-clock text-7xl"></i>
-            </div>
-            <div class="relative z-10">
-                <p class="text-3xl font-bold mb-1">{{ number_format($stats['pending_orders'] ?? 0) }}</p>
-                <p class="text-sm opacity-90">รอดำเนินการ</p>
-            </div>
-        </div>
+        <x-royal.kpi label="รอดำเนินการ" :value="number_format($stats['pending_orders'] ?? 0)" icon="fa-clock" tone="warning" />
 
-        <div class="group relative overflow-hidden rounded-xl p-5 text-white transform transition-all duration-300 bg-tr-navy">
-            <div class="absolute -right-6 -top-6 opacity-10">
-                <i class="fas fa-check-circle text-7xl"></i>
-            </div>
-            <div class="relative z-10">
-                <p class="text-3xl font-bold mb-1">{{ number_format($stats['completed_orders'] ?? 0) }}</p>
-                <p class="text-sm opacity-90">สำเร็จ</p>
-            </div>
-        </div>
+        <x-royal.kpi label="สำเร็จ" :value="number_format($stats['completed_orders'] ?? 0)" icon="fa-check-circle" tone="success" />
 
-        <div class="group relative overflow-hidden rounded-xl p-5 text-white transform transition-all duration-300 bg-tr-navy">
-            <div class="absolute -right-6 -top-6 opacity-10">
-                <i class="fas fa-money-bill-wave text-7xl"></i>
-            </div>
-            <div class="relative z-10">
-                <p class="text-2xl font-bold mb-1">฿{{ number_format($stats['total_sales'] ?? 0, 0) }}</p>
-                <p class="text-sm opacity-90">ยอดขายรวม</p>
-            </div>
-        </div>
+        <x-royal.kpi label="ยอดขายรวม" :value="'฿'.number_format($stats['total_sales'] ?? 0, 0)" icon="fa-money-bill-wave" />
 
-        <div class="group relative overflow-hidden rounded-xl p-5 text-white transform transition-all duration-300 bg-tr-navy">
-            <div class="absolute -right-6 -top-6 opacity-10">
-                <i class="fas fa-calculator text-7xl"></i>
-            </div>
-            <div class="relative z-10">
-                <p class="text-3xl font-bold mb-1">{{ number_format($stats['pending_commissions'] ?? 0) }}</p>
-                <p class="text-sm opacity-90">รอคำนวณคอมฯ</p>
-            </div>
-        </div>
+        <x-royal.kpi label="รอคำนวณคอมฯ" :value="number_format($stats['pending_commissions'] ?? 0)" icon="fa-calculator" tone="warning" />
 
-        <div class="group relative overflow-hidden rounded-xl p-5 text-white transform transition-all duration-300 bg-tr-navy">
-            <div class="absolute -right-6 -top-6 opacity-10">
-                <i class="fas fa-coins text-7xl"></i>
-            </div>
-            <div class="relative z-10">
-                <p class="text-3xl font-bold mb-1">{{ number_format($stats['paid_commissions'] ?? 0) }}</p>
-                <p class="text-sm opacity-90">จ่ายคอมฯแล้ว</p>
-            </div>
-        </div>
+        <x-royal.kpi label="จ่ายคอมฯแล้ว" :value="number_format($stats['paid_commissions'] ?? 0)" icon="fa-coins" tone="success" />
     </div>
 
     {{-- Filters --}}
@@ -311,26 +233,19 @@
     </div>
 </div>
 
-@push('styles')
-<style>
-    @keyframes float {
-        0%, 100% { transform: translateY(0px) rotate(0deg); }
-        50% { transform: translateY(-20px) rotate(5deg); }
-    }
-    .glass-card {
-        background: rgba(255, 255, 255, 0.8);
-        backdrop-filter: blur(20px);
-    }
-    .dark .glass-card {
-        background: rgba(31, 41, 55, 0.8);
-    }
-</style>
-@endpush
-
 @push('scripts')
 <script>
+    // ถามยืนยันด้วยหน้าต่างกลาง (data-confirm) ก่อนทำรายการที่สั่งจาก JS
+    function trAsk(text, run) {
+        const f = document.createElement('form');
+        f.dataset.confirm = text;
+        f.hidden = true;
+        f.addEventListener('submit', (e) => { e.preventDefault(); f.remove(); run(); });
+        document.body.appendChild(f);
+        f.requestSubmit();
+    }
     function calculateCommission(orderId) {
-        if (!confirm('ต้องการคำนวณคอมมิชชั่นสำหรับออเดอร์นี้?')) return;
+        trAsk('ต้องการคำนวณคอมมิชชั่นสำหรับออเดอร์นี้?', () => {
 
         fetch(`{{ url('admin/marketplace/orders') }}/${orderId}/calculate-commission`, {
             method: 'POST',
@@ -345,22 +260,12 @@
             if (data.success) setTimeout(() => location.reload(), 1500);
         })
         .catch(error => showToast('error', 'เกิดข้อผิดพลาด: ' + error.message));
+        });
     }
 
+    // แจ้งผลผ่าน toast กลางของ layout
     function showToast(type, message) {
-        const toast = document.createElement('div');
-        const bgColor = type === 'success' ? '' : '';
-        const icon = type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle';
-
-        toast.className = `fixed top-4 right-4 z-50 px-6 py-4 bg-gradient-to-r ${bgColor} text-white rounded-xl shadow-2xl transform transition-all duration-300 flex items-center gap-3`;
-        toast.innerHTML = `<i class="fas ${icon} text-xl"></i><span>${message}</span>`;
-
-        document.body.appendChild(toast);
-        setTimeout(() => {
-            toast.style.opacity = '0';
-            toast.style.transform = 'translateX(100%)';
-            setTimeout(() => toast.remove(), 300);
-        }, 3000);
+        window.dispatchEvent(new CustomEvent('notify', { detail: { type, message } }));
     }
 </script>
 @endpush

@@ -6,11 +6,11 @@
 
 @php
     $c = [
-        'ok' => 'var(--tp-ok,#5aa07e)',
-        'bad' => 'var(--tp-bad,#d9534f)',
-        'warn' => 'var(--tp-warn,#e0a52e)',
-        'info' => 'var(--tp-info,#5689b8)',
-        'violet' => 'var(--tp-violet,#8c6fd6)',
+        'ok' => 'var(--tr-success)',
+        'bad' => 'var(--tr-danger)',
+        'warn' => 'var(--tr-warning)',
+        'info' => 'var(--tr-info)',
+        'violet' => 'var(--tr-gold-ink)',
         'mute' => 'var(--ink2)',
     ];
     $pill = fn (string $color) => "background:color-mix(in srgb, {$color} 16%, transparent); color:{$color};";
@@ -66,8 +66,8 @@
             <h1 class="tp-num" style="font-size:clamp(20px,4vw,27px); font-weight:800; margin:4px 0 0; overflow-wrap:anywhere;">#{{ $order->order_number }}</h1>
             <div style="display:flex; flex-wrap:wrap; gap:7px; margin-top:8px;">
                 <span class="tp-pill" style="{{ $pill($statusColor[$order->status] ?? $c['mute']) }}">{{ $order->status_label }}</span>
-                <span class="tp-pill" style="{{ $pill($paymentColor[$order->payment_status] ?? $c['mute']) }}">💳 {{ \App\Services\Shop\ShopPresenter::paymentStatusLabel($order->payment_status) }}</span>
-                <span class="tp-pill tp-pill-soft">{{ $isRider ? '🛵 ส่งด้วยไรเดอร์' : '📦 ส่งพัสดุ' }}</span>
+                <span class="tp-pill" style="{{ $pill($paymentColor[$order->payment_status] ?? $c['mute']) }}"><i class="fas fa-credit-card" aria-hidden="true"></i> {{ \App\Services\Shop\ShopPresenter::paymentStatusLabel($order->payment_status) }}</span>
+                <span class="tp-pill tp-pill-soft"><i class="fas {{ $isRider ? 'fa-motorcycle' : 'fa-box' }}" aria-hidden="true"></i> {{ $isRider ? 'ส่งด้วยไรเดอร์' : 'ส่งพัสดุ' }}</span>
                 @if($order->has_unread_messages)
                     <span class="tp-pill" style="{{ $pill($c['bad']) }}"><i class="fas fa-comment-dots"></i> มีข้อความใหม่</span>
                 @endif
@@ -122,20 +122,20 @@
                 <div style="font-size:13px; line-height:1.7;">
                     <div style="font-weight:700;">{{ $shipping['name'] ?? '-' }} <span class="tp-num" style="font-weight:500; color:var(--ink2);">{{ $shipping['phone'] ?? '' }}</span></div>
                     <div>{{ $shipping['full_address'] ?? trim(implode(' ', array_filter([$shipping['address'] ?? null, $shipping['address_line_2'] ?? null, $shipping['subdistrict'] ?? null, $shipping['district'] ?? null, $shipping['province'] ?? null, $shipping['postal_code'] ?? null]))) }}</div>
-                    @if(!empty($shipping['notes']))<div style="color:var(--ink2); font-style:italic;">📝 {{ $shipping['notes'] }}</div>@endif
+                    @if(!empty($shipping['notes']))<div style="color:var(--ink2); font-style:italic;"><i class="fas fa-note-sticky" aria-hidden="true"></i> {{ $shipping['notes'] }}</div>@endif
                 </div>
             @elseif($order->shippingAddress)
                 <div style="font-size:13px; line-height:1.7;">
                     <div style="font-weight:700;">{{ $order->shippingAddress->recipient_name }} <span class="tp-num" style="font-weight:500; color:var(--ink2);">{{ $order->shippingAddress->phone_number }}</span></div>
                     <div>{{ $order->shippingAddress->full_address }}</div>
-                    @if($order->shippingAddress->notes)<div style="color:var(--ink2); font-style:italic;">📝 {{ $order->shippingAddress->notes }}</div>@endif
+                    @if($order->shippingAddress->notes)<div style="color:var(--ink2); font-style:italic;"><i class="fas fa-note-sticky" aria-hidden="true"></i> {{ $order->shippingAddress->notes }}</div>@endif
                 </div>
             @else
                 <div style="color:var(--ink2); font-size:13px;">ไม่มีข้อมูลที่อยู่จัดส่ง</div>
             @endif
             @if($order->tracking_number)
                 <div class="tp-divider" style="margin:10px 0;"></div>
-                <div style="font-size:12.5px;">📦 {{ $order->shippingProvider?->name ?? $order->shipping_provider ?? 'ขนส่ง' }} · <span class="tp-num" style="font-weight:700;">{{ $order->tracking_number }}</span></div>
+                <div style="font-size:12.5px;"><i class="fas fa-box" aria-hidden="true"></i> {{ $order->shippingProvider?->name ?? $order->shipping_provider ?? 'ขนส่ง' }} · <span class="tp-num" style="font-weight:700;">{{ $order->tracking_number }}</span></div>
             @endif
         </div>
     </div>
@@ -144,7 +144,7 @@
     @if($isRider && $riderSummary)
         <div class="tp-card" style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px; align-items:center;">
             <div style="display:flex; align-items:center; gap:12px;">
-                <span class="tp-tile" style="width:42px; height:42px; font-size:20px;">🛵</span>
+                <span class="tp-tile" style="width:42px; height:42px; font-size:20px;"><i class="fas fa-motorcycle" aria-hidden="true"></i></span>
                 <div>
                     <div class="tp-section-h">งานไรเดอร์ {{ $riderSummary['job_number'] ?? '' }}</div>
                     <div style="font-size:12.5px; color:var(--ink2);">
@@ -164,7 +164,7 @@
         </div>
     @endif
 
-    {{-- 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์คนโปรด: ใคร/เมื่อไร/สถานะล่าสุด (ไม่ได้ล็อก = ไม่แสดง) --}}
+    {{-- (2026-12-20) ลูกค้าล็อกไรเดอร์คนโปรด: ใคร/เมื่อไร/สถานะล่าสุด (ไม่ได้ล็อก = ไม่แสดง) --}}
     @include('admin.partials.customer-rider-lock', ['order' => $order])
 
     {{-- ===== รายการสินค้า ===== --}}
@@ -329,10 +329,9 @@
             <div class="tp-section-h" style="margin-bottom:12px;"><i class="fas fa-list-check" style="color:var(--accent1);"></i> อัปเดตสถานะคำสั่งซื้อ</div>
             <form method="POST" action="{{ route('admin.ecommerce.orders.status.update', $order) }}"
                   x-data="{ selected: @js(array_key_exists($order->status, $statusChoices) ? $order->status : ''), busy: false }"
-                  @submit="
-                    if (selected === 'cancelled' && !confirm(@js('ยืนยันยกเลิกคำสั่งซื้อ #'.$order->order_number.' ?'."\n".($order->payment_status === 'paid' ? '- คืนเงิน '.$money($order->total_amount).' เข้ากระเป๋าลูกค้า'."\n".'- ดึงค่าคอม/เงินคืนที่จ่ายไปแล้วกลับ'."\n" : '').'- คืนสต็อกสินค้า'))) { $event.preventDefault(); return; }
-                    if (selected === 'refunded' && !confirm(@js('ยืนยันคืนเงินเต็มจำนวน '.$money($order->total_amount).' ?'."\n".'- เงินเข้ากระเป๋าลูกค้า'."\n".'- ดึงรายได้ผู้ขาย/ค่าคอมกลับ (อาจเกิดหนี้ถ้าผู้ขายถอนไปแล้ว)'))) { $event.preventDefault(); return; }
-                    busy = true">
+                  :data-confirm="selected === 'cancelled' ? @js('ยืนยันยกเลิกคำสั่งซื้อ #'.$order->order_number.' ?'."\n".($order->payment_status === 'paid' ? '- คืนเงิน '.$money($order->total_amount).' เข้ากระเป๋าลูกค้า'."\n".'- ดึงค่าคอม/เงินคืนที่จ่ายไปแล้วกลับ'."\n" : '').'- คืนสต็อกสินค้า') : (selected === 'refunded' ? @js('ยืนยันคืนเงินเต็มจำนวน '.$money($order->total_amount).' ?'."\n".'- เงินเข้ากระเป๋าลูกค้า'."\n".'- ดึงรายได้ผู้ขาย/ค่าคอมกลับ (อาจเกิดหนี้ถ้าผู้ขายถอนไปแล้ว)') : null)"
+                  data-confirm-tone="danger"
+                  @submit="busy = true">
                 @csrf
                 <label style="{{ $lbl }}">สถานะใหม่</label>
                 <select name="status" x-model="selected" class="tp-input" required>
@@ -362,7 +361,7 @@
                           :placeholder="(selected === 'cancelled' || selected === 'refunded') ? 'กรุณาระบุเหตุผล (ลูกค้าจะเห็นในประวัติ)' : 'หมายเหตุเพิ่มเติม (ไม่บังคับ)'"></textarea>
 
                 <button type="submit" class="tp-btn tp-btn-primary" style="width:100%; margin-top:12px;" :disabled="busy || !selected"
-                        :style="{ background: selected === 'cancelled' ? 'var(--tp-bad,#d9534f)' : '' }">
+                        :style="{ background: selected === 'cancelled' ? 'var(--tr-danger)' : '' }">
                     <i class="fas fa-floppy-disk"></i>
                     <span x-text="selected === 'cancelled' ? 'ยกเลิกคำสั่งซื้อ' : (selected === 'refunded' ? 'คืนเงินคำสั่งซื้อ' : 'บันทึกสถานะ')"></span>
                 </button>
@@ -374,10 +373,9 @@
             <div class="tp-section-h" style="margin-bottom:12px;"><i class="fas fa-money-check-dollar" style="color:var(--accent1);"></i> สถานะการชำระเงิน</div>
             <form method="POST" action="{{ route('admin.ecommerce.orders.payment-status.update', $order) }}"
                   x-data="{ ps: @js(old('payment_status', $order->payment_status)), busy: false }"
-                  @submit="
-                    if (ps === 'paid' && !confirm(@js('ยืนยันว่าได้รับเงิน '.$money($order->total_amount).' แล้ว?'."\n".'ระบบจะแบ่งเงินให้ผู้ขายทันที (เงินจริง)'))) { $event.preventDefault(); return; }
-                    if (ps === 'refunded' && !confirm(@js('ยืนยันคืนเงิน '.$money($order->total_amount).' เข้ากระเป๋าลูกค้า?'))) { $event.preventDefault(); return; }
-                    busy = true">
+                  :data-confirm="ps === 'paid' ? @js('ยืนยันว่าได้รับเงิน '.$money($order->total_amount).' แล้ว?'."\n".'ระบบจะแบ่งเงินให้ผู้ขายทันที (เงินจริง)') : (ps === 'refunded' ? @js('ยืนยันคืนเงิน '.$money($order->total_amount).' เข้ากระเป๋าลูกค้า?') : null)"
+                  data-confirm-tone="danger"
+                  @submit="busy = true">
                 @csrf
                 <label style="{{ $lbl }}">สถานะการชำระเงิน</label>
                 <select name="payment_status" x-model="ps" class="tp-input" required>
@@ -421,12 +419,12 @@
             </div>
             <form x-show="open" x-cloak method="POST" action="{{ route('admin.ecommerce.orders.status.update', $order) }}" class="flex"
                   style="margin-top:12px; gap:10px; flex-wrap:wrap; align-items:flex-start;"
-                  @submit="if (!confirm(@js('ยืนยันคืนเงิน '.$money($order->total_amount).' ให้ออเดอร์ #'.$order->order_number.' ? ย้อนกลับไม่ได้'))) { $event.preventDefault(); return; } busy = true">
+                  data-confirm="{{ 'ยืนยันคืนเงิน '.$money($order->total_amount).' ให้ออเดอร์ #'.$order->order_number.' ? ย้อนกลับไม่ได้' }}" data-confirm-tone="danger" @submit="busy = true">
                 @csrf
                 <input type="hidden" name="status" value="refunded">
                 <textarea name="admin_notes" rows="2" class="tp-input" required minlength="5" maxlength="1000" style="flex:1; min-width:240px;"
                           placeholder="เหตุผลการคืนเงิน (บังคับ)"></textarea>
-                <button type="submit" class="tp-btn tp-btn-sm" style="background:{{ $c['warn'] }}; color:var(--tp-on-accent,#fff);" :disabled="busy">ยืนยันคืนเงิน</button>
+                <button type="submit" class="tp-btn tp-btn-sm" style="background:var(--tr-gold); color:#10223F;" :disabled="busy">ยืนยันคืนเงิน</button>
             </form>
         </div>
     @endif

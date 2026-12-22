@@ -71,7 +71,7 @@
             <a href="{{ route('admin.fresh-market.listings', ['seller_id' => $seller->id]) }}" class="tp-btn tp-btn-sm"><i class="fas fa-carrot"></i> สินค้าทั้งหมด</a>
             <a href="{{ route('admin.fresh-market.orders', ['search' => $seller->shop_name]) }}" class="tp-btn tp-btn-sm"><i class="fas fa-receipt"></i> ออเดอร์ทั้งหมด</a>
             @if (! $seller->is_verified)
-                <button type="button" class="tp-btn tp-btn-sm" style="color:var(--w-on); background:linear-gradient(135deg, var(--w-ok), color-mix(in srgb, var(--w-ok) 72%, var(--ink)));"
+                <button type="button" class="tp-btn tp-btn-sm" style="color:#fff; background:var(--tr-success-fill);"
                         @click="$dispatch('w1-action', @js(['url' => route('admin.fresh-market.sellers.verify', $seller), 'title' => 'ยืนยันร้าน '.$seller->shop_name, 'message' => 'ร้านจะได้รับแจ้งเตือน และสินค้าจะแสดงให้ผู้ซื้อเห็น', 'reason' => 'none', 'confirm' => 'ยืนยันร้าน', 'tone' => 'ok', 'icon' => 'fa-certificate']))">
                     <i class="fas fa-certificate"></i> ยืนยันร้าน
                 </button>

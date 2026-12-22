@@ -34,7 +34,7 @@
     $details = [
         ['หมวดหมู่', $listing->category ? trim(($listing->category->icon ?? '').' '.$listing->category->name) : 'ไม่มีหมวด'],
         ['ความสด', $listing->freshness_level ?: '-'],
-        ['ออร์แกนิก', $listing->is_organic ? 'ใช่ 🌱' : 'ไม่ใช่'],
+        ['ออร์แกนิก', $listing->is_organic ? 'ใช่' : 'ไม่ใช่'],
         ['ช่วงเวลาขาย', ($listing->available_from || $listing->available_until) ? trim(($listing->available_from ?? '').' – '.($listing->available_until ?? '')) : 'ตลอดวัน'],
         ['รัศมีส่ง', $listing->delivery_radius_km ? number_format((float) $listing->delivery_radius_km, 1).' กม.' : '-'],
         ['ลงขายผ่าน', ['web' => 'เว็บ', 'line' => 'LINE', 'app' => 'แอป', 'api' => 'แอป'][$listing->created_via] ?? ($listing->created_via ?: '-')],
@@ -64,7 +64,7 @@
         </div>
         <div style="display:flex; flex-wrap:wrap; gap:8px;">
             @if ($listing->status !== 'active')
-                <button type="button" class="tp-btn tp-btn-sm" style="color:var(--w-on); background:linear-gradient(135deg, var(--w-ok), color-mix(in srgb, var(--w-ok) 72%, var(--ink)));"
+                <button type="button" class="tp-btn tp-btn-sm" style="color:#fff; background:var(--tr-success-fill);"
                         @click="$dispatch('w1-action', @js(['url' => route('admin.fresh-market.listings.approve', $listing), 'title' => 'อนุมัติ / เปิดขาย', 'message' => (int) $listing->quantity_available > 0 ? 'สินค้าจะกลับมาแสดงให้ผู้ซื้อเห็น' : 'สินค้าหมดสต็อก ระบบจะตั้งเป็น "สินค้าหมด" จนกว่าร้านจะเติมของ', 'reason' => 'none', 'confirm' => 'อนุมัติ', 'tone' => 'ok', 'icon' => 'fa-circle-check']))">
                     <i class="fas fa-check"></i> อนุมัติ / เปิดขาย
                 </button>

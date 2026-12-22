@@ -44,7 +44,7 @@
 
     <div>
         <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · การเงินแพลตฟอร์ม · แบ่งค่า GP</div>
-        <h1 style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">แบ่งค่า GP 🧩</h1>
+        <h1 style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">แบ่งค่า GP</h1>
         <div style="font-size:12.5px; color:var(--ink2); margin-top:4px; max-width:720px;">
             GP คือค่าที่ร้านจ่าย (อยู่ในราคาสินค้า ลูกค้าไม่เห็น) — เมื่อออเดอร์ส่งสำเร็จและพ้นระยะคืนสินค้าแล้ว (วันเดียวกับที่ปล่อยเงินร้าน) ระบบแบ่ง GP ตามสัดส่วนนี้แล้วโอนเข้ากระเป๋าผู้รับ
             ส่วนที่ไม่มีผู้รับคืนแพลตฟอร์มผ่านกระเป๋ากลาง · ผังบริหารสายงานแยกจากผังบริโภค (ที่คิดจาก PV ที่ร้านตั้ง)
@@ -52,20 +52,20 @@
     </div>
 
     @if(session('success'))
-        <div class="tp-card" style="padding:12px 16px; color:var(--tp-ok, #4f9e7e); font-weight:700;"><i class="fas fa-check-circle"></i> {{ session('success') }}</div>
+        <div class="tp-card" style="padding:12px 16px; color:var(--tr-success); font-weight:700;"><i class="fas fa-check-circle"></i> {{ session('success') }}</div>
     @endif
     @if(session('error'))
-        <div class="tp-card" style="padding:12px 16px; color:var(--tp-bad, #d9534f); font-weight:700;"><i class="fas fa-triangle-exclamation"></i> {{ session('error') }}</div>
+        <div class="tp-card" style="padding:12px 16px; color:var(--tr-danger); font-weight:700;"><i class="fas fa-triangle-exclamation"></i> {{ session('error') }}</div>
     @endif
     @if($errors->any())
-        <div class="tp-card" style="padding:12px 16px; color:var(--tp-bad, #d9534f);">
+        <div class="tp-card" style="padding:12px 16px; color:var(--tr-danger);">
             @foreach($errors->all() as $message)
                 <div><i class="fas fa-triangle-exclamation"></i> {{ $message }}</div>
             @endforeach
         </div>
     @endif
     @foreach($configErrors as $message)
-        <div class="tp-card" style="padding:12px 16px; color:var(--tp-warn, #d99a2b);"><i class="fas fa-circle-exclamation"></i> ค่าตั้งปัจจุบัน: {{ $message }} — ระบบจะยังไม่แบ่ง GP จนกว่าจะแก้</div>
+        <div class="tp-card" style="padding:12px 16px; color:var(--tr-warning);"><i class="fas fa-circle-exclamation"></i> ค่าตั้งปัจจุบัน: {{ $message }} — ระบบจะยังไม่แบ่ง GP จนกว่าจะแก้</div>
     @endforeach
 
     {{-- สรุปยอด --}}
@@ -105,7 +105,7 @@
                     </div>
                 @endforeach
             </div>
-            <div style="margin-top:10px; font-size:13px; font-weight:700;" :style="Math.abs(partsSum() - 100) < 0.001 ? 'color:var(--tp-ok, #4f9e7e)' : 'color:var(--tp-bad, #d9534f)'">
+            <div style="margin-top:10px; font-size:13px; font-weight:700;" :style="{ color: Math.abs(partsSum() - 100) < 0.001 ? 'var(--tr-success)' : 'var(--tr-danger)' }">
                 รวม <span x-text="fmt(partsSum())"></span>% <span x-show="Math.abs(partsSum() - 100) >= 0.001">— ต้องรวมได้ 100%</span>
             </div>
         </div>
@@ -120,7 +120,7 @@
             <div style="font-size:11.5px; color:var(--ink2); margin-top:6px;">
                 @if($rootMember)
                     ตอนนี้: {{ $rootMember->member_code }} {{ $rootMember->user?->name }}
-                    @unless($rootMember->isBusiness()) <span style="color:var(--tp-bad, #d9534f);">(ยังไม่ใช่นักธุรกิจ — ไม่ถูกใช้เป็นราก)</span> @endunless
+                    @unless($rootMember->isBusiness()) <span style="color:var(--tr-danger);">(ยังไม่ใช่นักธุรกิจ — ไม่ถูกใช้เป็นราก)</span> @endunless
                 @else
                     ยังไม่ได้ตั้ง — นักธุรกิจที่หานักธุรกิจด้านบนไม่เจอจะอยู่บนสุดของผัง
                 @endif
@@ -145,13 +145,13 @@
                 @endfor
             </div>
             @error('levels')
-                <div style="margin-top:8px; font-size:12px; color:var(--tp-bad, #d9534f);"><i class="fas fa-triangle-exclamation"></i> {{ $message }}</div>
+                <div style="margin-top:8px; font-size:12px; color:var(--tr-danger);"><i class="fas fa-triangle-exclamation"></i> {{ $message }}</div>
             @enderror
             <label style="display:inline-flex; align-items:center; gap:10px; min-height:44px; cursor:pointer; margin-top:8px;">
                 <input type="checkbox" name="clear_levels" value="1" x-model="clearLevels" @checked(old('clear_levels'))>
                 <span style="font-size:12.5px;">ล้างตารางชั้น — ไม่จ่ายผังผู้บริหาร ค่าบริหารสายงานทั้งก้อนเข้ากระเป๋ากลาง</span>
             </label>
-            <div style="margin-top:10px; font-size:13px; font-weight:700;" :style="levelsSum() > 0 ? 'color:var(--tp-ok, #4f9e7e)' : 'color:var(--tp-bad, #d9534f)'">
+            <div style="margin-top:10px; font-size:13px; font-weight:700;" :style="{ color: levelsSum() > 0 ? 'var(--tr-success)' : 'var(--tr-danger)' }">
                 ผลรวมสัดส่วน <span x-text="fmt(levelsSum())"></span> · ชั้น 1 ได้ <span x-text="fmt(levelsSum() > 0 ? (levels[0] || 0) * 100 / levelsSum() : 0)"></span>% ของก้อน
             </div>
             <div style="margin-top:6px; font-size:12px; color:var(--ink2);">
@@ -169,7 +169,7 @@
     {{-- ออเดอร์ที่ cron แบ่งไม่สำเร็จ (gp_split_attempts) --}}
     @if($stuckOrders->isNotEmpty())
         <div class="tp-card" style="padding:20px;">
-            <div class="tp-section-h" style="margin-bottom:6px;"><i class="fas fa-triangle-exclamation" style="color:var(--tp-warn, #d99a2b);"></i> ออเดอร์ที่แบ่ง GP ไม่สำเร็จ ({{ $stuckOrders->count() }})</div>
+            <div class="tp-section-h" style="margin-bottom:6px;"><i class="fas fa-triangle-exclamation" style="color:var(--tr-warning);"></i> ออเดอร์ที่แบ่ง GP ไม่สำเร็จ ({{ $stuckOrders->count() }})</div>
             <div style="font-size:12px; color:var(--ink2); margin-bottom:12px;">
                 ระบบลองแบ่งใหม่ทุกรอบ cron · ล้มครบ {{ \App\Services\GpSplitService::ATTEMPT_BACKOFF_AFTER }} ครั้งขึ้นไป → เว้นช่วง (จำนวนครั้ง × 1 ชั่วโมง) ก่อนลองใหม่ ไม่ให้ค้างหัวคิว
             </div>
@@ -248,6 +248,17 @@
 @endsection
 
 @push('scripts')
+<script>
+    // ถามยืนยันด้วยหน้าต่างกลาง (data-confirm) ก่อนทำรายการที่สั่งจาก JS
+    function trAsk(text, run) {
+        const f = document.createElement('form');
+        f.dataset.confirm = text;
+        f.hidden = true;
+        f.addEventListener('submit', (e) => { e.preventDefault(); f.remove(); run(); });
+        document.body.appendChild(f);
+        f.requestSubmit();
+    }
+</script>
 <script>
     const GP_USER_SEARCH_URL = @js(route('admin.pricing.gp-split.users'));
 
@@ -424,19 +435,17 @@
             // ติ๊ก/เอาติ๊กออก: เอาสิทธิ์ที่บันทึกไว้ออก = ยืนยันก่อน · ติ๊ก CEO คนใหม่ = ยืนยันย้าย CEO จากคนเดิม
             toggleRole(r, role, ev) {
                 const on = !r.roles[role];
-                if (!on && r.saved[role]
-                    && !confirm('เอาสิทธิ์ "' + this.roleLabel(role) + '" ของ ' + this.label(r) + ' ออก?\n' + this.loseText(role) + '\n(มีผลเมื่อกดบันทึก)')) {
+                if (!on && r.saved[role]) {
                     ev.preventDefault();
+                    trAsk('เอาสิทธิ์ "' + this.roleLabel(role) + '" ของ ' + this.label(r) + ' ออก?\n' + this.loseText(role) + '\n(มีผลเมื่อกดบันทึก)', () => { r.roles[role] = false; });
                     return;
                 }
                 if (on && role === 'ceo') {
                     const old = this.ceoRow();
                     if (old && old !== r) {
-                        if (!confirm('CEO มีได้ 1 คน — ย้าย CEO จาก ' + this.label(old) + ' ไปเป็น ' + this.label(r) + '?\n(มีผลเมื่อกดบันทึก)')) {
-                            ev.preventDefault();
-                            return;
-                        }
-                        old.roles.ceo = false;
+                        ev.preventDefault();
+                        trAsk('CEO มีได้ 1 คน — ย้าย CEO จาก ' + this.label(old) + ' ไปเป็น ' + this.label(r) + '?\n(มีผลเมื่อกดบันทึก)', () => { old.roles.ceo = false; r.roles.ceo = true; });
+                        return;
                     }
                 }
                 r.roles[role] = on;
@@ -450,11 +459,12 @@
             },
             removeRow(r) {
                 const had = ['ceo', 'keyman', 'zone'].filter(k => r.roles[k] || r.saved[k]);
-                if (had.length && !confirm('ลบ ' + this.label(r) + ' ออกจากตาราง?\nจะเอาสิทธิ์ออก: ' + had.map(k => this.roleLabel(k)).join(', ') + '\n(มีผลเมื่อกดบันทึก)')) {
-                    return;
-                }
-                if (['ceo', 'keyman', 'zone'].some(k => r.saved[k])) this.removedSaved.push(r.id);
-                this.rows = this.rows.filter(x => x !== r);
+                const drop = () => {
+                    if (['ceo', 'keyman', 'zone'].some(k => r.saved[k])) this.removedSaved.push(r.id);
+                    this.rows = this.rows.filter(x => x !== r);
+                };
+                if (had.length) trAsk('ลบ ' + this.label(r) + ' ออกจากตาราง?\nจะเอาสิทธิ์ออก: ' + had.map(k => this.roleLabel(k)).join(', ') + '\n(มีผลเมื่อกดบันทึก)', drop);
+                else drop();
             },
             // เพิ่มจากผลค้นหา: มีแล้ว = กระพริบแถวเดิม · ไม่มี = เพิ่มแถวใหม่ยังไม่มีบทบาท (ให้แอดมินติ๊กเอง)
             addRow(u) {

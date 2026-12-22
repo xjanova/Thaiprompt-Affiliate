@@ -4,10 +4,10 @@
 
 @php
     $c = [
-        'ok' => 'var(--tp-ok,#5aa07e)',
-        'bad' => 'var(--tp-bad,#d9534f)',
-        'warn' => 'var(--tp-warn,#e0a52e)',
-        'info' => 'var(--tp-info,#5689b8)',
+        'ok' => 'var(--tr-success)',
+        'bad' => 'var(--tr-danger)',
+        'warn' => 'var(--tr-warning)',
+        'info' => 'var(--tr-info)',
         'mute' => 'var(--ink2)',
     ];
     $pill = fn (string $color) => "background:color-mix(in srgb, {$color} 16%, transparent); color:{$color};";
@@ -19,7 +19,7 @@
 @endphp
 
 @section('content')
-{{-- 👑 รายละเอียดสินค้าร้านทางการ (OfficialShopAdminController::show — เดิมไม่มีไฟล์ view → 500) --}}
+{{-- รายละเอียดสินค้าร้านทางการ (OfficialShopAdminController::show — เดิมไม่มีไฟล์ view → 500) --}}
 <div style="display:flex; flex-direction:column; gap:18px;">
 
     <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
@@ -28,8 +28,8 @@
             <h1 style="font-size:clamp(20px,4vw,27px); font-weight:800; margin:4px 0 0; overflow-wrap:anywhere;">{{ $product->name }}</h1>
             <div style="display:flex; gap:7px; flex-wrap:wrap; margin-top:8px;">
                 <span class="tp-pill" style="{{ $pill($product->is_active ? $c['ok'] : $c['mute']) }}">{{ $product->is_active ? 'เปิดขาย' : 'ปิดขาย' }}</span>
-                @if($product->is_featured)<span class="tp-pill tp-pill-gold">⭐ แนะนำ</span>@endif
-                @if($product->allow_coin_purchase)<span class="tp-pill tp-pill-soft">🪙 ซื้อด้วยเหรียญได้</span>@endif
+                @if($product->is_featured)<span class="tp-pill tp-pill-gold"><i class="fas fa-star" aria-hidden="true"></i> แนะนำ</span>@endif
+                @if($product->allow_coin_purchase)<span class="tp-pill tp-pill-soft"><i class="fas fa-coins" aria-hidden="true"></i> ซื้อด้วยเหรียญได้</span>@endif
                 <span class="tp-pill tp-pill-soft tp-num">SKU: {{ $product->sku ?: '-' }}</span>
             </div>
         </div>
@@ -108,7 +108,7 @@
                     <button type="submit" class="tp-btn tp-btn-sm"><i class="{{ $product->is_featured ? 'far' : 'fas' }} fa-star"></i> {{ $product->is_featured ? 'เลิกแนะนำ' : 'ตั้งเป็นสินค้าแนะนำ' }}</button>
                 </form>
                 <form method="POST" action="{{ route('admin.official-shop.products.destroy', $product) }}"
-                      @submit="if (!confirm(@js('ลบสินค้า "'.$product->name.'" ?'))) $event.preventDefault()">
+                      data-confirm="{{ 'ลบสินค้า "'.$product->name.'" ?' }}" data-confirm-tone="danger">
                     @csrf
                     @method('DELETE')
                     <button type="submit" class="tp-btn tp-btn-sm" style="color:{{ $c['bad'] }};"><i class="fas fa-trash"></i> ลบ</button>

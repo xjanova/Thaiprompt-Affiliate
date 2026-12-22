@@ -3,7 +3,7 @@
 @section('title', 'สินค้าที่ถูกบล็อก')
 
 @php
-    $bad = 'var(--tp-bad,#d9534f)';
+    $bad = 'var(--tr-danger)';
     $th = 'padding:12px 14px; text-align:left; font-size:11px; font-weight:700; color:var(--ink2); letter-spacing:.3px; white-space:nowrap;';
     $td = 'padding:12px 14px; font-size:13px; color:var(--ink); vertical-align:middle;';
     $lbl = 'display:block; font-size:12px; color:var(--ink2); font-weight:600; margin-bottom:6px;';
@@ -15,7 +15,7 @@
     <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
         <div>
             <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · อีคอมเมิร์ซ · สินค้า</div>
-            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">สินค้าที่ถูกบล็อก 🚫</h1>
+            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">สินค้าที่ถูกบล็อก</h1>
             <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">สินค้าที่ถูกระงับการขาย — ปลดบล็อกแล้วร้านต้องเปิดขายเอง</div>
         </div>
         <a href="{{ route('admin.ecommerce.products.index') }}" class="tp-btn tp-btn-sm"><i class="fas fa-arrow-left"></i> สินค้าทั้งหมด</a>
@@ -37,7 +37,7 @@
         <form method="GET" action="{{ route('admin.ecommerce.products.blocked') }}"
               style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px; align-items:end;">
             <div>
-                <label style="{{ $lbl }}">🔍 ค้นหา</label>
+                <label style="{{ $lbl }}"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</label>
                 <input type="text" name="search" value="{{ request('search') }}" class="tp-input" placeholder="ชื่อ SKU หรือเหตุผล">
             </div>
             <div>
@@ -94,7 +94,7 @@
                                 <div style="display:inline-flex; gap:6px;">
                                     <a href="{{ route('admin.ecommerce.products.show', $product) }}" class="tp-btn tp-btn-sm"><i class="fas fa-eye"></i> ดู</a>
                                     <form method="POST" action="{{ route('admin.ecommerce.products.unblock', $product) }}"
-                                          @submit="if (!confirm(@js('ปลดบล็อก "'.$product->name.'" ? ร้านค้าจะได้รับแจ้งเตือน'))) $event.preventDefault()">
+                                          data-confirm="{{ 'ปลดบล็อก "'.$product->name.'" ? ร้านค้าจะได้รับแจ้งเตือน' }}">
                                         @csrf
                                         <button type="submit" class="tp-btn tp-btn-sm tp-btn-primary"><i class="fas fa-lock-open"></i> ปลดบล็อก</button>
                                     </form>

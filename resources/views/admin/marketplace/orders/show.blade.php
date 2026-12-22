@@ -1,48 +1,11 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'รายละเอียดออเดอร์ - ' . $order->external_order_id)
 
-@push('styles')
-<style>
-    @keyframes float {
-        0%, 100% { transform: translateY(0px) rotate(0deg); }
-        50% { transform: translateY(-20px) rotate(5deg); }
-    }
-    .float-animation {
-        animation: float 6s ease-in-out infinite;
-    }
-</style>
-@endpush
-
 @section('content')
 <div class="space-y-6">
-    {{-- Premium Hero Header --}}
-    <div class="relative overflow-hidden rounded-xl p-8 bg-tr-navy">
-        {{-- Animated Background Orbs --}}
-        <div class="absolute top-0 right-0 w-64 h-64 rounded-full blur-3xl animate-pulse bg-white/15"></div>
-        <div class="absolute bottom-0 left-0 w-48 h-48 rounded-full blur-3xl animate-pulse bg-tr-info-soft" style="animation-delay: 2s;"></div>
-
-        {{-- Floating Icon --}}
-        <div class="absolute right-8 top-1/2 -translate-y-1/2 hidden lg:block">
-            <div class="w-32 h-32 rounded-xl flex items-center justify-center float-animation bg-white/15">
-                <i class="fas fa-receipt text-5xl text-white/80"></i>
-            </div>
-        </div>
-
-        <div class="relative">
-            {{-- Back Button --}}
-            <a href="{{ route('admin.marketplace.orders.index') }}"
-               class="inline-flex items-center gap-2 text-white/80 hover:text-white transition mb-4">
-                <i class="fas fa-arrow-left"></i>
-                <span>กลับไปรายการ</span>
-            </a>
-
-            <h1 class="text-2xl font-bold text-white mb-2">ออเดอร์ #{{ $order->external_order_id }}</h1>
-            <p class="text-white/80 font-mono">{{ $order->order_number }}</p>
-
-            {{-- Status Badges --}}
-            <div class="flex flex-wrap items-center gap-2 mt-4">
-                @php
+    <x-royal.page-header :title="'ออเดอร์ #'.($order->external_order_id)" icon="fa-receipt" :sub="$order->order_number" :back="route('admin.marketplace.orders.index')">
+        @php
                     $statusConfig = [
                         'pending' => ['bg' => 'bg-tr-warning-fill', 'label' => 'รอดำเนินการ'],
                         'processing' => ['bg' => 'bg-tr-info-fill', 'label' => 'กำลังดำเนินการ'],
@@ -58,7 +21,7 @@
                 </span>
 
                 @if($order->platform)
-                    <span class="px-4 py-1.5 rounded-full text-sm font-medium @if($order->platform->slug == 'lazada') text-white bg-tr-warning-fill @elseif($order->platform->slug == 'shopee') text-white bg-tr-danger-fill @elseif($order->platform->slug == 'tiktok') text-white bg-tr-navy @else text-white bg-white/15 @endif">
+                    <span class="px-4 py-1.5 rounded-full text-sm font-medium @if($order->platform->slug == 'lazada') text-white bg-tr-warning-fill @elseif($order->platform->slug == 'shopee') text-white bg-tr-danger-fill @elseif($order->platform->slug == 'tiktok') text-white bg-tr-navy @else text-white bg-tr-navy @endif">
                         {{ $order->platform->name }}
                     </span>
                 @endif
@@ -66,7 +29,7 @@
                 @if($order->commission_status)
                     @php
                         $commissionConfig = [
-                            'pending' => ['bg' => 'bg-tr-surface', 'label' => 'รอคำนวณ'],
+                            'pending' => ['bg' => 'bg-tr-navy', 'label' => 'รอคำนวณ'],
                             'calculated' => ['bg' => 'bg-tr-warning-fill', 'label' => 'คำนวณแล้ว'],
                             'approved' => ['bg' => 'bg-tr-info-fill', 'label' => 'อนุมัติแล้ว'],
                             'paid' => ['bg' => 'bg-tr-success-fill', 'label' => 'จ่ายแล้ว'],
@@ -77,9 +40,7 @@
                         คอมมิชชั่น: {{ $commStatus['label'] }}
                     </span>
                 @endif
-            </div>
-        </div>
-    </div>
+    </x-royal.page-header>
 
     @php
         // ── หลักฐานจากลาซาด้า ─────────────────────────────────────────────
@@ -196,7 +157,7 @@
                                 <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
                                     @foreach($gateChecks as $checkKey => $checkOk)
                                         <div class="flex items-start gap-2 p-3 rounded-xl bg-tr-sunken">
-                                            <span class="mt-0.5">{{ $checkOk ? '✅' : '❌' }}</span>
+                                            <span class="mt-0.5"><i class="fas {{ $checkOk ? 'fa-circle-check text-tr-success' : 'fa-circle-xmark text-tr-danger' }}" aria-hidden="true"></i></span>
                                             <span class="text-sm {{ $checkOk ? 'text-tr-ink' : 'text-tr-danger font-medium' }}">
                                                 {{ $gateLabels[$checkKey] ?? $checkKey }}
                                             </span>
@@ -406,7 +367,7 @@
                                         <td class="px-6 py-4">
                                             <div class="flex items-center gap-3">
                                                 <div class="w-8 h-8 rounded-full flex items-center justify-center text-tr-gold-ink text-xs font-bold bg-tr-raised border border-tr-gold-line">
-                                                    {{ strtoupper(substr($commission->user->name ?? 'U', 0, 1)) }}
+                                                    {{ mb_strtoupper(mb_substr($commission->user->name ?? 'U', 0, 1)) }}
                                                 </div>
                                                 <span class="text-sm text-tr-ink">{{ $commission->user->name ?? '-' }}</span>
                                             </div>
@@ -502,7 +463,7 @@
                                 <p class="text-sm text-tr-muted mb-1">ผู้แนะนำ</p>
                                 <div class="flex items-center gap-3">
                                     <div class="w-10 h-10 rounded-full flex items-center justify-center text-tr-gold-ink text-sm font-bold bg-tr-raised border border-tr-gold-line">
-                                        {{ strtoupper(substr($order->affiliateUser->name, 0, 1)) }}
+                                        {{ mb_strtoupper(mb_substr($order->affiliateUser->name, 0, 1)) }}
                                     </div>
                                     <span class="font-semibold text-tr-ink">{{ $order->affiliateUser->name }}</span>
                                 </div>
@@ -557,6 +518,15 @@
 
 @push('scripts')
 <script>
+    // ถามยืนยันด้วยหน้าต่างกลาง (data-confirm) ก่อนทำรายการที่สั่งจาก JS
+    function trAsk(text, run) {
+        const f = document.createElement('form');
+        f.dataset.confirm = text;
+        f.hidden = true;
+        f.addEventListener('submit', (e) => { e.preventDefault(); f.remove(); run(); });
+        document.body.appendChild(f);
+        f.requestSubmit();
+    }
     function showToast(message, type = 'success') {
         const toast = document.getElementById('toast');
         const content = document.getElementById('toast-content');
@@ -580,7 +550,7 @@
     }
 
     function calculateCommission() {
-        if (!confirm('ต้องการคำนวณคอมมิชชั่นสำหรับออเดอร์นี้?')) return;
+        trAsk('ต้องการคำนวณคอมมิชชั่นสำหรับออเดอร์นี้?', () => {
 
         const btn = event.target.closest('button');
         const originalHtml = btn.innerHTML;
@@ -603,6 +573,7 @@
         .finally(() => {
             btn.disabled = false;
             btn.innerHTML = originalHtml;
+        });
         });
     }
 </script>

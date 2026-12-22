@@ -7,7 +7,7 @@
     $b = $banner ?? null;
     $lbl = 'display:block; font-size:12px; color:var(--ink2); font-weight:600; margin-bottom:6px;';
     $hint = 'font-size:11.5px; color:var(--ink2); margin-top:5px;';
-    $bad = 'var(--tp-bad,#d9534f)';
+    $bad = 'var(--tr-danger)';
     $currentGradient = old('gradient', $b?->gradient ?? '');
     $location = old('location', $b?->location ?? 'homepage');
 @endphp
@@ -25,7 +25,7 @@
       style="display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start;"
       x-data="{ busy: false, location: @js($location), preview: null, removeImage: false, grad: @js((string) $currentGradient),
                 title: @js((string) old('title', $b?->title ?? '')), subtitle: @js((string) old('subtitle', $b?->subtitle ?? '')), cta: @js((string) old('cta_text', $b?->cta_text ?? '')),
-                pick(e) { const f = e.target.files[0]; if (f && f.size > 5 * 1024 * 1024) { alert('ขนาดไฟล์ต้องไม่เกิน 5MB'); e.target.value = ''; return; } this.preview = f ? URL.createObjectURL(f) : null; if (f) this.removeImage = false; } }"
+                pick(e) { const f = e.target.files[0]; if (f && f.size > 5 * 1024 * 1024) { this.$dispatch('notify', { type: 'error', message: 'ขนาดไฟล์ต้องไม่เกิน 5MB' }); e.target.value = ''; return; } this.preview = f ? URL.createObjectURL(f) : null; if (f) this.removeImage = false; } }"
       @submit="busy = true">
     @csrf
     @if(($method ?? 'POST') === 'PUT')

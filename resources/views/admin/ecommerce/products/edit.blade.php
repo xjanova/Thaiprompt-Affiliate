@@ -6,10 +6,10 @@
 
 @php
     $c = [
-        'ok' => 'var(--tp-ok,#5aa07e)',
-        'bad' => 'var(--tp-bad,#d9534f)',
-        'warn' => 'var(--tp-warn,#e0a52e)',
-        'info' => 'var(--tp-info,#5689b8)',
+        'ok' => 'var(--tr-success)',
+        'bad' => 'var(--tr-danger)',
+        'warn' => 'var(--tr-warning)',
+        'info' => 'var(--tr-info)',
     ];
     $lbl = 'display:block; font-size:12px; color:var(--ink2); font-weight:600; margin-bottom:6px;';
     $hint = 'font-size:11.5px; color:var(--ink2); margin-top:5px; line-height:1.5;';
@@ -57,7 +57,7 @@
               style="flex:2 1 460px; min-width:0; display:flex; flex-direction:column; gap:16px;"
               x-data="{ busy: false, shipping: @js(old('shipping_method', $product->shipping_method ?? 'store_default')),
                         mainPreview: null, gallery: [], deleted: [],
-                        pickMain(e) { const f = e.target.files[0]; if (f && f.size > 5 * 1024 * 1024) { alert('ขนาดไฟล์ต้องไม่เกิน 5MB'); e.target.value = ''; return; } this.mainPreview = f ? URL.createObjectURL(f) : null; },
+                        pickMain(e) { const f = e.target.files[0]; if (f && f.size > 5 * 1024 * 1024) { this.$dispatch('notify', { type: 'error', message: 'ขนาดไฟล์ต้องไม่เกิน 5MB' }); e.target.value = ''; return; } this.mainPreview = f ? URL.createObjectURL(f) : null; },
                         pickGallery(e) { this.gallery = Array.from(e.target.files).slice(0, 10).map(f => URL.createObjectURL(f)); },
                         toggleDelete(id) { this.deleted.includes(id) ? this.deleted = this.deleted.filter(x => x !== id) : this.deleted.push(id); } }"
               @submit="busy = true">
@@ -192,7 +192,7 @@
                         <label style="{{ $lbl }}">เพิ่มรูปเพิ่มเติม</label>
                         <input type="file" name="images[]" accept="image/*" multiple class="tp-input" style="padding:9px 12px;" @change="pickGallery($event)">
                         <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
-                            <template x-for="(src, i) in gallery" :key="i"><img :src="src" alt="" style="width:52px; height:52px; object-fit:cover; border-radius:10px; box-shadow:0 0 0 2px var(--tp-ok,#5aa07e);"></template>
+                            <template x-for="(src, i) in gallery" :key="i"><img :src="src" alt="" style="width:52px; height:52px; object-fit:cover; border-radius:10px; box-shadow:0 0 0 2px var(--tr-success);"></template>
                         </div>
                     </div>
                 </div>
@@ -203,9 +203,9 @@
                             @foreach($product->images as $image)
                                 <button type="button" @click="toggleDelete({{ $image->id }})"
                                         style="position:relative; width:72px; height:72px; border:0; padding:0; border-radius:12px; overflow:hidden; cursor:pointer;"
-                                        :style="{ opacity: deleted.includes({{ $image->id }}) ? '.35' : '1', boxShadow: deleted.includes({{ $image->id }}) ? '0 0 0 2px var(--tp-bad,#d9534f)' : 'var(--raise)' }">
+                                        :style="{ opacity: deleted.includes({{ $image->id }}) ? '.35' : '1', boxShadow: deleted.includes({{ $image->id }}) ? '0 0 0 2px var(--tr-danger)' : 'var(--raise)' }">
                                     <img src="{{ $image->url }}" alt="" loading="lazy" style="width:100%; height:100%; object-fit:cover;">
-                                    <span x-show="deleted.includes({{ $image->id }})" x-cloak class="grid" style="position:absolute; inset:0; place-items:center; color:var(--tp-bad,#d9534f); font-size:22px;"><i class="fas fa-trash"></i></span>
+                                    <span x-show="deleted.includes({{ $image->id }})" x-cloak class="grid" style="position:absolute; inset:0; place-items:center; color:var(--tr-danger); font-size:22px;"><i class="fas fa-trash"></i></span>
                                 </button>
                             @endforeach
                         </div>
@@ -247,7 +247,7 @@
                 <div class="tp-section-h" style="margin-bottom:10px;"><i class="fas fa-toggle-on" style="color:var(--accent1);"></i> การแสดงผล</div>
                 <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:8px;">
                     <label class="tp-well" style="{{ $check }}"><input type="checkbox" name="is_active" value="1" @checked(old('is_active', $product->is_active)) style="accent-color:var(--accent1); width:17px; height:17px;"> เปิดขาย</label>
-                    <label class="tp-well" style="{{ $check }}"><input type="checkbox" name="is_featured" value="1" @checked(old('is_featured', $product->is_featured)) style="accent-color:var(--accent1); width:17px; height:17px;"> ⭐ สินค้าแนะนำ</label>
+                    <label class="tp-well" style="{{ $check }}"><input type="checkbox" name="is_featured" value="1" @checked(old('is_featured', $product->is_featured)) style="accent-color:var(--accent1); width:17px; height:17px;"> <i class="fas fa-star" style="color:var(--tr-gold);" aria-hidden="true"></i> สินค้าแนะนำ</label>
                     <label class="tp-well" style="{{ $check }}"><input type="checkbox" name="is_hidden" value="1" @checked(old('is_hidden', $product->is_hidden ?? false)) style="accent-color:var(--accent1); width:17px; height:17px;"> ซ่อนจากหน้าร้าน</label>
                     <label class="tp-well" style="{{ $check }}"><input type="checkbox" name="track_inventory" value="1" @checked(old('track_inventory', $product->track_inventory)) style="accent-color:var(--accent1); width:17px; height:17px;"> นับสต็อก</label>
                 </div>
@@ -268,12 +268,12 @@
                 <div class="tp-section-h" style="margin-bottom:10px;"><i class="fas fa-shield-halved" style="color:var(--accent1);"></i> การบล็อกสินค้า</div>
                 @if($product->is_blocked)
                     <div style="font-size:13px; margin-bottom:10px;">
-                        <span class="tp-pill" style="background:color-mix(in srgb, {{ $c['bad'] }} 16%, transparent); color:{{ $c['bad'] }};">🚫 ถูกบล็อกอยู่</span>
+                        <span class="tp-pill" style="background:color-mix(in srgb, {{ $c['bad'] }} 16%, transparent); color:{{ $c['bad'] }};"><i class="fas fa-ban" aria-hidden="true"></i> ถูกบล็อกอยู่</span>
                         <div style="margin-top:8px;">เหตุผล: {{ $product->block_reason ?: '-' }}</div>
                         @if($product->blocked_at)<div style="font-size:12px; color:var(--ink2);">เมื่อ {{ $product->blocked_at->format('d/m/Y H:i') }}{{ $product->blockedByUser ? ' โดย '.$product->blockedByUser->name : '' }}</div>@endif
                     </div>
                     <form method="POST" action="{{ route('admin.ecommerce.products.unblock', $product) }}"
-                          @submit="if (!confirm('ปลดบล็อกสินค้านี้? ร้านค้าจะได้รับแจ้งเตือน และต้องเปิดขายเอง')) { $event.preventDefault(); return; } busy = true">
+                          data-confirm="ปลดบล็อกสินค้านี้? ร้านค้าจะได้รับแจ้งเตือน และต้องเปิดขายเอง" @submit="busy = true">
                         @csrf
                         <button type="submit" class="tp-btn tp-btn-primary" style="width:100%;" :disabled="busy"><i class="fas fa-lock-open"></i> ปลดบล็อกสินค้า</button>
                     </form>
@@ -281,11 +281,11 @@
                     <div style="font-size:12.5px; color:var(--ink2); margin-bottom:10px;">บล็อกแล้วสินค้าจะถูกปิดขายทันที และร้านค้าได้รับแจ้งเตือนพร้อมเหตุผล</div>
                     <button type="button" class="tp-btn" style="width:100%; color:{{ $c['bad'] }};" @click="open = !open"><i class="fas fa-ban"></i> บล็อกสินค้านี้</button>
                     <form x-show="open" x-cloak method="POST" action="{{ route('admin.ecommerce.products.block', $product) }}" style="margin-top:12px;"
-                          @submit="if (!confirm('ยืนยันบล็อกสินค้านี้?')) { $event.preventDefault(); return; } busy = true">
+                          data-confirm="ยืนยันบล็อกสินค้านี้?" data-confirm-tone="danger" @submit="busy = true">
                         @csrf
                         <label style="{{ $lbl }}">เหตุผล (ร้านค้าจะเห็น) <span style="color:{{ $c['bad'] }};">*</span></label>
                         <textarea name="block_reason" rows="3" maxlength="1000" required class="tp-input" placeholder="เช่น ละเมิดลิขสิทธิ์ รูปไม่เหมาะสม ข้อมูลไม่ถูกต้อง"></textarea>
-                        <button type="submit" class="tp-btn" style="width:100%; margin-top:10px; background:{{ $c['bad'] }}; color:var(--tp-on-accent,#fff);" :disabled="busy">ยืนยันการบล็อก</button>
+                        <button type="submit" class="tp-btn" style="width:100%; margin-top:10px; background:var(--tr-danger-fill); color:#fff;" :disabled="busy">ยืนยันการบล็อก</button>
                     </form>
                 @endif
             </div>

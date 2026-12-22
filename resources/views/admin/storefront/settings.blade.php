@@ -4,7 +4,7 @@
 
 @php
     $c = [
-        'ok' => 'var(--tp-ok,#5aa07e)',
+        'ok' => 'var(--tr-success)',
         'mute' => 'var(--ink2)',
     ];
     $pill = fn (string $color) => "background:color-mix(in srgb, {$color} 16%, transparent); color:{$color};";
@@ -35,7 +35,7 @@
     <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
         <div>
             <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · ร้านค้า · หน้าร้าน</div>
-            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">ตั้งค่าหน้าร้าน 🏬</h1>
+            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">ตั้งค่าหน้าร้าน</h1>
             <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">สี แบนเนอร์ หมวดหมู่ และการจัดวางของหน้าตลาดรวมร้านค้า</div>
         </div>
         <div style="display:flex; gap:9px; flex-wrap:wrap;">

@@ -1,44 +1,10 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'เพิ่มบัญชี Marketplace')
 
 @section('content')
 <div class="space-y-6">
-    {{-- Premium Hero Header --}}
-    <div class="relative overflow-hidden rounded-xl p-8 bg-tr-navy">
-        {{-- Animated Background --}}
-        <div class="absolute inset-0 opacity-10">
-            <div class="absolute top-0 right-0 w-96 h-96 rounded-full blur-3xl animate-pulse bg-tr-surface"></div>
-            <div class="absolute bottom-0 left-0 w-96 h-96 rounded-full blur-3xl animate-pulse bg-tr-surface" style="animation-delay: 0.5s"></div>
-        </div>
-
-        {{-- Floating Icons --}}
-        <div class="absolute inset-0 overflow-hidden pointer-events-none">
-            <div class="absolute text-white/10 text-8xl top-10 right-20" style="animation: float 6s ease-in-out infinite">
-                <i class="fas fa-link"></i>
-            </div>
-            <div class="absolute text-white/10 text-6xl bottom-10 right-40" style="animation: float 6s ease-in-out infinite; animation-delay: 0.3s">
-                <i class="fas fa-key"></i>
-            </div>
-        </div>
-
-        {{-- Header Content --}}
-        <div class="relative z-10">
-            <div class="flex items-center gap-4">
-                <a href="{{ route('admin.marketplace.accounts.index') }}"
-                   class="p-3 hover:bg-tr-sunken transition-all tr-card">
-                    <i class="fas fa-arrow-left text-xl text-tr-ink"></i>
-                </a>
-                <div class="p-4 tr-card">
-                    <i class="fas fa-plus text-3xl text-tr-ink drop-shadow-lg"></i>
-                </div>
-                <div>
-                    <h1 class="text-2xl font-bold text-white drop-shadow-lg">เพิ่มบัญชี Marketplace</h1>
-                    <p class="text-white/85 mt-1">เชื่อมต่อบัญชี Lazada, Shopee, TikTok Shop</p>
-                </div>
-            </div>
-        </div>
-    </div>
+    <x-royal.page-header title="เพิ่มบัญชี Marketplace" icon="fa-store" sub="เชื่อมต่อบัญชี Lazada, Shopee, TikTok Shop" :back="route('admin.marketplace.accounts.index')" />
 
     {{-- Form --}}
     <form action="{{ route('admin.marketplace.accounts.store') }}" method="POST" class="space-y-6">
@@ -370,22 +336,6 @@
         </div>
     </form>
 </div>
-
-@push('styles')
-<style>
-    @keyframes float {
-        0%, 100% { transform: translateY(0px) rotate(0deg); }
-        50% { transform: translateY(-20px) rotate(5deg); }
-    }
-    .glass-card {
-        background: rgba(255, 255, 255, 0.8);
-        backdrop-filter: blur(20px);
-    }
-    .dark .glass-card {
-        background: rgba(31, 41, 55, 0.8);
-    }
-</style>
-@endpush
 
 @push('scripts')
 <script>

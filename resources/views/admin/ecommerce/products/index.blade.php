@@ -6,11 +6,11 @@
 
 @php
     $c = [
-        'ok' => 'var(--tp-ok,#5aa07e)',
-        'bad' => 'var(--tp-bad,#d9534f)',
-        'warn' => 'var(--tp-warn,#e0a52e)',
-        'info' => 'var(--tp-info,#5689b8)',
-        'violet' => 'var(--tp-violet,#8c6fd6)',
+        'ok' => 'var(--tr-success)',
+        'bad' => 'var(--tr-danger)',
+        'warn' => 'var(--tr-warning)',
+        'info' => 'var(--tr-info)',
+        'violet' => 'var(--tr-gold-ink)',
         'mute' => 'var(--ink2)',
     ];
     $pill = fn (string $color) => "background:color-mix(in srgb, {$color} 16%, transparent); color:{$color};";
@@ -28,7 +28,7 @@
     <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
         <div>
             <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · อีคอมเมิร์ซ · สินค้า</div>
-            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">สินค้าทั้งหมด 📦</h1>
+            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">สินค้าทั้งหมด</h1>
             <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">สินค้าของทุกร้านในระบบ — แก้ไข บล็อก หรือกำหนดอัตรา GP รายสินค้าได้จากหน้าแก้ไข</div>
         </div>
         <div style="display:flex; gap:9px; flex-wrap:wrap;">
@@ -52,7 +52,7 @@
         <form method="GET" action="{{ route('admin.ecommerce.products.index') }}"
               style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px; align-items:end;">
             <div style="grid-column:1 / -1;">
-                <label style="{{ $lbl }}">🔍 ค้นหา</label>
+                <label style="{{ $lbl }}"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</label>
                 <input type="text" name="search" value="{{ request('search') }}" class="tp-input" placeholder="ชื่อสินค้า รหัส SKU หรือคำอธิบาย">
             </div>
             <div>
@@ -158,13 +158,13 @@
                             <td style="{{ $td }}">
                                 <div style="display:flex; gap:5px; flex-wrap:wrap;">
                                     @if($product->is_blocked)
-                                        <span class="tp-pill" style="{{ $pill($c['bad']) }}">🚫 ถูกบล็อก</span>
+                                        <span class="tp-pill" style="{{ $pill($c['bad']) }}"><i class="fas fa-ban" aria-hidden="true"></i> ถูกบล็อก</span>
                                     @elseif($product->is_active)
                                         <span class="tp-pill" style="{{ $pill($c['ok']) }}">เปิดขาย</span>
                                     @else
                                         <span class="tp-pill" style="{{ $pill($c['mute']) }}">ปิดขาย</span>
                                     @endif
-                                    @if($product->is_featured)<span class="tp-pill tp-pill-gold">⭐ แนะนำ</span>@endif
+                                    @if($product->is_featured)<span class="tp-pill tp-pill-gold"><i class="fas fa-star" aria-hidden="true"></i> แนะนำ</span>@endif
                                     @if($product->is_hidden)<span class="tp-pill tp-pill-soft">ซ่อน</span>@endif
                                     @if($product->admin_gp_rate !== null)<span class="tp-pill" style="{{ $pill($c['info']) }}" title="อัตรา GP ที่แอดมินกำหนด">GP {{ rtrim(rtrim(number_format((float) $product->admin_gp_rate, 2), '0'), '.') }}%</span>@endif
                                 </div>
@@ -174,7 +174,7 @@
                                     <a href="{{ route('admin.ecommerce.products.show', $product) }}" class="tp-icon-btn" style="width:34px; height:34px;" title="ดูรายละเอียด"><i class="fas fa-eye"></i></a>
                                     <a href="{{ route('admin.ecommerce.products.edit', $product) }}" class="tp-icon-btn" style="width:34px; height:34px;" title="แก้ไข"><i class="fas fa-pen"></i></a>
                                     <form method="POST" action="{{ route('admin.ecommerce.products.delete', $product) }}"
-                                          @submit="if (!confirm(@js('ลบสินค้า "'.$product->name.'" ? การลบซ่อนสินค้าออกจากร้าน'))) $event.preventDefault()">
+                                          data-confirm="{{ 'ลบสินค้า "'.$product->name.'" ? การลบซ่อนสินค้าออกจากร้าน' }}" data-confirm-tone="danger">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="tp-icon-btn" style="width:34px; height:34px; color:{{ $c['bad'] }};" title="ลบ"><i class="fas fa-trash"></i></button>
@@ -207,7 +207,7 @@
              x-data="{ busy: false, shipping: @js(old('shipping_method', 'store_default')), mainPreview: null, gallery: [],
                        pickMain(e) { const f = e.target.files[0]; this.mainPreview = f ? URL.createObjectURL(f) : null; },
                        pickGallery(e) { this.gallery = Array.from(e.target.files).slice(0, 10).map(f => URL.createObjectURL(f)); } }">
-            <div style="padding:16px 20px; display:flex; justify-content:space-between; align-items:center; background:var(--tr-gold); color:var(--tp-on-accent,#fff);">
+            <div style="padding:16px 20px; display:flex; justify-content:space-between; align-items:center; background:var(--tr-gold); color:#10223F;">
                 <div>
                     <div style="font-weight:800; font-size:17px;">เพิ่มสินค้าใหม่</div>
                     <div style="font-size:12px; opacity:.9;">สินค้าที่แอดมินเพิ่มจากหน้านี้จะอยู่ในบัญชีของคุณ — สินค้าของแพลตฟอร์มควรเพิ่มที่ Official Shop</div>
@@ -255,7 +255,7 @@
                 </div>
 
                 <div class="tp-well" style="padding:14px;">
-                    <label style="{{ $lbl }}">🚚 การจัดส่ง</label>
+                    <label style="{{ $lbl }}">การจัดส่ง</label>
                     <select name="shipping_method" x-model="shipping" class="tp-input">
                         <option value="store_default">ใช้ค่าตั้งต้นของร้าน</option>
                         <option value="free">ส่งฟรี</option>

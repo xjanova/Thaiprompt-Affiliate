@@ -24,7 +24,7 @@
             <a href="{{ route('admin.fresh-market.dashboard') }}" class="tp-icon-btn" title="กลับแดชบอร์ดตลาดสด"><i class="fas fa-arrow-left"></i></a>
             <div>
                 <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · ตลาดสด · ออเดอร์</div>
-                <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">ออเดอร์ตลาดสด 📦</h1>
+                <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">ออเดอร์ตลาดสด</h1>
                 <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">ติดตามทุกออเดอร์ และเข้าไปยกเลิก/คืนเงิน ปิดออเดอร์ หรือเรียกไรเดอร์ใหม่ได้ที่หน้ารายละเอียด</div>
             </div>
         </div>

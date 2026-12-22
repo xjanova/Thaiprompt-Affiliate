@@ -79,7 +79,7 @@
             <a href="{{ route('admin.fresh-market.dashboard') }}" class="tp-icon-btn" title="กลับแดชบอร์ดตลาดสด"><i class="fas fa-arrow-left"></i></a>
             <div>
                 <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · ตลาดสด · ตั้งค่า</div>
-                <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">ตั้งค่าตลาดสด ⚙️</h1>
+                <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">ตั้งค่าตลาดสด</h1>
                 <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">ค่าธรรมเนียม ระบบออเดอร์ LINE OA และบอท AI — บันทึกครั้งเดียวทุกแท็บ</div>
             </div>
         </div>
@@ -116,7 +116,7 @@
                     · <a href="{{ route('admin.pricing.settings') }}" class="w1-link">ไปหน้า ส่วนแบ่งรายได้ & GP →</a>
                 @endif
             </div>
-            @include('admin.fresh-market.partials.channel-pricing-example', ['exampleGpRate' => $currentGpRate])
+            <div style="margin-bottom:16px;">@include('admin.fresh-market.partials.channel-pricing-example', ['exampleGpRate' => $currentGpRate])</div>
             <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:14px;">
                 <label>
                     <span style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">ค่า GP ตลาดสด (%)</span>
@@ -406,7 +406,7 @@
         </section>
 
         {{-- ===== แถบบันทึก ===== --}}
-        <div class="tp-card" style="padding:14px 18px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; position:sticky; bottom:12px; z-index:5;">
+        <div class="tp-card px-4 py-3.5 lg:pr-60" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; position:sticky; bottom:12px; z-index:5;">
             <span style="font-size:12.5px; color:var(--ink2);">บันทึกทุกแท็บพร้อมกัน — ช่อง Secret/Token ที่เว้นว่างจะคงค่าเดิม</span>
             <button type="submit" class="tp-btn tp-btn-primary" :disabled="saving">
                 <i class="fas" :class="saving ? 'fa-spinner fa-spin' : 'fa-floppy-disk'"></i>

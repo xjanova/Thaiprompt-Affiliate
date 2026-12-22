@@ -1,55 +1,11 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'รายละเอียดคอมมิชชั่น')
 
-@push('styles')
-<style>
-    @keyframes float {
-        0%, 100% { transform: translateY(0px) rotate(0deg); }
-        50% { transform: translateY(-20px) rotate(5deg); }
-    }
-    .float-animation {
-        animation: float 6s ease-in-out infinite;
-    }
-    @keyframes pulse-glow {
-        0%, 100% { box-shadow: 0 0 20px rgba(16, 185, 129, 0.3); }
-        50% { box-shadow: 0 0 40px rgba(16, 185, 129, 0.6); }
-    }
-    .glow-animation {
-        animation: pulse-glow 2s ease-in-out infinite;
-    }
-</style>
-@endpush
-
 @section('content')
 <div class="space-y-6">
-    {{-- Premium Hero Header --}}
-    <div class="relative overflow-hidden rounded-xl p-8 bg-tr-navy">
-        {{-- Animated Background Orbs --}}
-        <div class="absolute top-0 right-0 w-64 h-64 rounded-full blur-3xl animate-pulse bg-white/15"></div>
-        <div class="absolute bottom-0 left-0 w-48 h-48 rounded-full blur-3xl animate-pulse bg-tr-success-soft" style="animation-delay: 2s;"></div>
-
-        {{-- Floating Icon --}}
-        <div class="absolute right-8 top-1/2 -translate-y-1/2 hidden lg:block">
-            <div class="w-32 h-32 rounded-xl flex items-center justify-center float-animation bg-white/15">
-                <i class="fas fa-coins text-5xl text-white/80"></i>
-            </div>
-        </div>
-
-        <div class="relative">
-            {{-- Back Button --}}
-            <a href="{{ route('admin.marketplace.commissions.index') }}"
-               class="inline-flex items-center gap-2 text-white/80 hover:text-white transition mb-4">
-                <i class="fas fa-arrow-left"></i>
-                <span>กลับไปรายการ</span>
-            </a>
-
-            <h1 class="text-2xl font-bold text-white mb-2">รายละเอียดคอมมิชชั่น</h1>
-            <p class="text-white/80">#{{ $commission->id }}</p>
-
-            {{-- Status Badge --}}
-            <div class="mt-4">
-                @php
+    <x-royal.page-header title="รายละเอียดคอมมิชชั่น" icon="fa-coins" :sub="'#'.($commission->id)" :back="route('admin.marketplace.commissions.index')">
+        @php
                     $statusConfig = [
                         'pending' => ['bg' => 'bg-tr-warning-fill', 'label' => 'รอดำเนินการ', 'icon' => 'fa-clock'],
                         'approved' => ['bg' => 'bg-tr-info-fill', 'label' => 'อนุมัติแล้ว', 'icon' => 'fa-check'],
@@ -62,9 +18,7 @@
                     <i class="fas {{ $currentStatus['icon'] }}"></i>
                     {{ $currentStatus['label'] }}
                 </span>
-            </div>
-        </div>
-    </div>
+    </x-royal.page-header>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {{-- Main Content --}}
@@ -116,7 +70,7 @@
                     @if($commission->user)
                         <div class="flex items-center gap-5">
                             <div class="w-20 h-20 rounded-xl flex items-center justify-center text-tr-gold-ink text-2xl font-bold bg-tr-raised border border-tr-gold-line">
-                                {{ strtoupper(substr($commission->user->name, 0, 2)) }}
+                                {{ mb_strtoupper(mb_substr($commission->user->name, 0, 2)) }}
                             </div>
                             <div>
                                 <p class="text-xl font-bold text-tr-ink">{{ $commission->user->name }}</p>
@@ -260,7 +214,7 @@
 
                     @if($commission->status !== 'paid')
                         <form action="{{ route('admin.marketplace.commissions.destroy', $commission) }}" method="POST"
-                              onsubmit="return confirm('⚠️ ต้องการลบคอมมิชชั่นนี้?');">
+                              data-confirm="ต้องการลบคอมมิชชั่นนี้?" data-confirm-tone="danger">
                             @csrf
                             @method('DELETE')
                             <button type="submit"
@@ -311,7 +265,7 @@
 
                         @if($commission->paid_at)
                             <div class="relative flex gap-4">
-                                <div class="w-5 h-5 rounded-full flex items-center justify-center z-10 shadow glow-animation bg-tr-navy">
+                                <div class="w-5 h-5 rounded-full flex items-center justify-center z-10 shadow bg-tr-navy">
                                     <i class="fas fa-money-bill text-white text-[8px]"></i>
                                 </div>
                                 <div>
@@ -352,6 +306,15 @@
 
 @push('scripts')
 <script>
+    // ถามยืนยันด้วยหน้าต่างกลาง (data-confirm) ก่อนทำรายการที่สั่งจาก JS
+    function trAsk(text, run) {
+        const f = document.createElement('form');
+        f.dataset.confirm = text;
+        f.hidden = true;
+        f.addEventListener('submit', (e) => { e.preventDefault(); f.remove(); run(); });
+        document.body.appendChild(f);
+        f.requestSubmit();
+    }
     function showToast(message, type = 'success') {
         const toast = document.getElementById('toast');
         const content = document.getElementById('toast-content');
@@ -375,7 +338,7 @@
     }
 
     function approveCommission() {
-        if (!confirm('ต้องการอนุมัติคอมมิชชั่นนี้?')) return;
+        trAsk('ต้องการอนุมัติคอมมิชชั่นนี้?', () => {
 
         const btn = event.target.closest('button');
         const originalHtml = btn.innerHTML;
@@ -399,10 +362,11 @@
             btn.disabled = false;
             btn.innerHTML = originalHtml;
         });
+        });
     }
 
     function payCommission() {
-        if (!confirm('ต้องการจ่ายคอมมิชชั่นนี้?')) return;
+        trAsk('ต้องการจ่ายคอมมิชชั่นนี้?', () => {
 
         const btn = event.target.closest('button');
         const originalHtml = btn.innerHTML;
@@ -425,6 +389,7 @@
         .finally(() => {
             btn.disabled = false;
             btn.innerHTML = originalHtml;
+        });
         });
     }
 

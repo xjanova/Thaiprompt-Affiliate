@@ -1,357 +1,129 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
-@section('title', 'จัดการแผนผ่อนชำระ - ผู้ดูแลระบบ')
+@section('title', 'จัดการแผนผ่อนชำระ')
+
+@php
+    // สถานะแผน → โทนสีป้าย
+    $tones = ['pending' => 'warning', 'active' => 'info', 'completed' => 'success', 'overdue' => 'danger', 'defaulted' => 'danger', 'cancelled' => 'neutral'];
+    $icons = ['pending' => 'fa-clock', 'active' => 'fa-spinner', 'completed' => 'fa-circle-check', 'overdue' => 'fa-triangle-exclamation', 'defaulted' => 'fa-triangle-exclamation', 'cancelled' => 'fa-ban'];
+    $hasFilter = request()->filled('search') || request()->filled('status');
+@endphp
 
 @section('content')
-<div class="">
+<x-royal.page-header title="จัดการแผนผ่อนชำระ" icon="fa-calendar-days" sub="ติดตามและจัดการแผนผ่อนชำระของลูกค้าทั้งหมดในระบบ" />
 
-    <!-- Hero Header -->
-    <div class="relative overflow-hidden bg-tr-navy">
-        <div class="absolute inset-0 opacity-10">
-            <div class="absolute inset-0" style="background-image: radial-gradient(circle at 2px 2px, white 1px, transparent 0); background-size: 40px 40px;"></div>
-        </div>
-
-        <div class="container mx-auto px-4 py-12 relative z-10">
-            <div class="max-w-6xl">
-                <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full mb-4 border border-white/30 bg-white/15">
-                    <svg class="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 20 20">
-                        <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-6-3a2 2 0 11-4 0 2 2 0 014 0zm-2 4a5 5 0 00-4.546 2.916A5.986 5.986 0 0010 16a5.986 5.986 0 004.546-2.084A5 5 0 0010 11z" clip-rule="evenodd"/>
-                    </svg>
-                    <span class="font-semibold text-white">ผู้ดูแลระบบ</span>
-                </div>
-
-                <h1 class="text-2xl font-bold text-white mb-3 tracking-tight drop-shadow-lg">
-                    จัดการแผนผ่อนชำระ
-                </h1>
-                <p class="text-xl text-white/85 font-medium">
-                    ติดตาม อนุมัติ และจัดการแผนผ่อนชำระของลูกค้าทั้งหมดในระบบ
-                </p>
-            </div>
-        </div>
-
-        <!-- Wave Divider -->
-        <div class="absolute bottom-0 left-0 right-0">
-            <svg viewBox="0 0 1440 48" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full dark:hidden">
-                <path d="M0 48h1440V24C1440 24 1200 0 720 0S0 24 0 24v24z" fill="rgb(249, 250, 251)"/>
-            </svg>
-            <svg viewBox="0 0 1440 48" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full hidden dark:block">
-                <path d="M0 48h1440V24C1440 24 1200 0 720 0S0 24 0 24v24z" fill="rgb(17, 24, 39)"/>
-            </svg>
-        </div>
+<div class="space-y-5">
+    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
+        <x-royal.kpi label="แผนทั้งหมด" :value="number_format($stats['total'])" icon="fa-clipboard-list" />
+        <x-royal.kpi label="กำลังดำเนินการ" :value="number_format($stats['active'])" icon="fa-spinner" tone="info" :href="route('admin.installment-plans.index', ['status' => 'active'])" />
+        <x-royal.kpi label="ค้างชำระ" :value="number_format($stats['overdue'])" icon="fa-triangle-exclamation" tone="danger" :href="route('admin.installment-plans.index', ['status' => 'overdue'])" />
+        <x-royal.kpi label="ชำระครบ" :value="number_format($stats['completed'])" icon="fa-circle-check" tone="success" :href="route('admin.installment-plans.index', ['status' => 'completed'])" />
     </div>
 
-    <!-- Main Content -->
-    <div class="container mx-auto px-4 py-8 -mt-6 relative z-10">
-
-        <!-- Stats Cards -->
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-            <!-- Total -->
-            <div class="rounded-xl border border-tr-border overflow-hidden bg-tr-surface">
-                <div class="text-white p-6 bg-tr-navy">
-                    <div class="flex items-center justify-between mb-3">
-                        <div class="w-12 h-12 rounded-xl flex items-center justify-center bg-white/15">
-                            <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20">
-                                <path d="M9 2a1 1 0 000 2h2a1 1 0 100-2H9z"/>
-                                <path fill-rule="evenodd" d="M4 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm3 4a1 1 0 000 2h.01a1 1 0 100-2H7zm3 0a1 1 0 000 2h3a1 1 0 100-2h-3zm-3 4a1 1 0 100 2h.01a1 1 0 100-2H7zm3 0a1 1 0 100 2h3a1 1 0 100-2h-3z" clip-rule="evenodd"/>
-                            </svg>
-                        </div>
-                        <div class="text-right">
-                            <div class="text-3xl font-bold">{{ $stats['total'] }}</div>
-                        </div>
-                    </div>
-                    <div class="font-semibold">แผนทั้งหมด</div>
-                </div>
+    <div class="tr-card">
+        <form method="GET" action="{{ route('admin.installment-plans.index') }}" class="tr-filter md:grid-cols-[1fr_16rem_auto]">
+            <div>
+                <label class="tr-label" for="f-search">ค้นหา</label>
+                <input id="f-search" type="text" name="search" value="{{ request('search') }}" placeholder="เลขแผน, ชื่อลูกค้า, อีเมล..." class="tr-input">
             </div>
-
-            <!-- Active -->
-            <div class="rounded-xl border border-tr-border overflow-hidden bg-tr-surface">
-                <div class="text-white p-6 bg-tr-navy">
-                    <div class="flex items-center justify-between mb-3">
-                        <div class="w-12 h-12 rounded-xl flex items-center justify-center bg-white/15">
-                            <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20">
-                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
-                            </svg>
-                        </div>
-                        <div class="text-right">
-                            <div class="text-3xl font-bold">{{ $stats['active'] }}</div>
-                        </div>
-                    </div>
-                    <div class="font-semibold">กำลังดำเนินการ</div>
-                </div>
+            <div>
+                <label class="tr-label" for="f-status">สถานะ</label>
+                <select id="f-status" name="status" onchange="this.form.submit()" class="tr-select">
+                    <option value="">ทุกสถานะ</option>
+                    <option value="pending" @selected(request('status') === 'pending')>รอชำระเงินดาวน์</option>
+                    <option value="active" @selected(request('status') === 'active')>กำลังผ่อนชำระ</option>
+                    <option value="overdue" @selected(request('status') === 'overdue')>ค้างชำระ</option>
+                    <option value="completed" @selected(request('status') === 'completed')>ชำระครบแล้ว</option>
+                    <option value="cancelled" @selected(request('status') === 'cancelled')>ยกเลิก</option>
+                </select>
             </div>
-
-            <!-- Overdue -->
-            <div class="rounded-xl border border-tr-border overflow-hidden bg-tr-surface">
-                <div class="text-white p-6 bg-tr-navy">
-                    <div class="flex items-center justify-between mb-3">
-                        <div class="w-12 h-12 rounded-xl flex items-center justify-center bg-white/15">
-                            <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20">
-                                <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
-                            </svg>
-                        </div>
-                        <div class="text-right">
-                            <div class="text-3xl font-bold">{{ $stats['overdue'] }}</div>
-                        </div>
-                    </div>
-                    <div class="font-semibold">ค้างชำระ</div>
-                </div>
-            </div>
-
-            <!-- Completed -->
-            <div class="rounded-xl border border-tr-border overflow-hidden bg-tr-surface">
-                <div class="text-white p-6 bg-tr-navy">
-                    <div class="flex items-center justify-between mb-3">
-                        <div class="w-12 h-12 rounded-xl flex items-center justify-center bg-white/15">
-                            <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20">
-                                <path d="M9 2a1 1 0 000 2h2a1 1 0 100-2H9z"/>
-                                <path fill-rule="evenodd" d="M4 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm9.707 5.707a1 1 0 00-1.414-1.414L9 12.586l-1.293-1.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
-                            </svg>
-                        </div>
-                        <div class="text-right">
-                            <div class="text-3xl font-bold">{{ $stats['completed'] }}</div>
-                        </div>
-                    </div>
-                    <div class="font-semibold">ชำระครบ</div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Filters & Search -->
-        <div class="rounded-xl border border-tr-border p-6 mb-6 bg-tr-surface">
-            <form method="GET" action="{{ route('admin.installment-plans.index') }}" class="flex flex-col md:flex-row gap-4">
-                <!-- Search -->
-                <div class="flex-1">
-                    <div class="relative">
-                        <input type="text"
-                               name="search"
-                               value="{{ request('search') }}"
-                               placeholder="ค้นหาเลขแผน, ชื่อลูกค้า, อีเมล..."
-                               class="w-full pl-12 pr-4 py-3 rounded-xl border-2 border-tr-field text-tr-ink focus:border-tr-gold-line focus:ring-4 focus:ring-tr-gold-line transition-all placeholder-tr-muted bg-tr-surface">
-                        <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-tr-muted" fill="currentColor" viewBox="0 0 20 20">
-                            <path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/>
-                        </svg>
-                    </div>
-                </div>
-
-                <!-- Status Filter -->
-                <div class="md:w-64">
-                    <select name="status"
-                            onchange="this.form.submit()"
-                            class="w-full px-4 py-3 rounded-xl border-2 border-tr-field text-tr-ink focus:border-tr-gold-line focus:ring-4 focus:ring-tr-gold-line transition-all font-medium bg-tr-surface">
-                        <option value="">ทุกสถานะ</option>
-                        <option value="pending" {{ request('status') === 'pending' ? 'selected' : '' }}>รอชำระเงินดาวน์</option>
-                        <option value="active" {{ request('status') === 'active' ? 'selected' : '' }}>กำลังผ่อนชำระ</option>
-                        <option value="overdue" {{ request('status') === 'overdue' ? 'selected' : '' }}>ค้างชำระ</option>
-                        <option value="completed" {{ request('status') === 'completed' ? 'selected' : '' }}>ชำระครบแล้ว</option>
-                        <option value="cancelled" {{ request('status') === 'cancelled' ? 'selected' : '' }}>ยกเลิก</option>
-                    </select>
-                </div>
-
-                <!-- Search Button -->
-                <button type="submit"
-                        class="px-6 py-3 font-bold rounded-xl transition-all flex items-center justify-center gap-2 bg-tr-primary text-tr-on-primary">
-                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                        <path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/>
-                    </svg>
-                    ค้นหา
-                </button>
-
-                @if(request()->hasAny(['search', 'status']))
-                <a href="{{ route('admin.installment-plans.index') }}"
-                   class="px-6 py-3 border-2 border-tr-border hover:border-tr-danger text-tr-ink hover:text-tr-danger font-bold rounded-xl transition-all flex items-center justify-center gap-2">
-                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                        <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/>
-                    </svg>
-                    ล้าง
-                </a>
+            <div class="flex gap-2">
+                <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</button>
+                @if($hasFilter)
+                    <a href="{{ route('admin.installment-plans.index') }}" class="tr-btn">ล้าง</a>
                 @endif
-            </form>
-        </div>
+            </div>
+        </form>
+    </div>
 
-        <!-- Plans Table -->
+    <x-royal.card title="รายการแผน" icon="fa-list" flush>
         @if($plans->count() > 0)
-        <div class="rounded-xl border border-tr-border overflow-hidden mb-8 bg-tr-surface">
-            <div class="overflow-x-auto">
-                <table class="w-full">
-                    <thead class="text-white bg-tr-navy">
+            <div class="tr-table-wrap">
+                <table class="tr-table">
+                    <thead>
                         <tr>
-                            <th class="px-6 py-4 text-left font-bold">เลขแผน</th>
-                            <th class="px-6 py-4 text-left font-bold">ลูกค้า</th>
-                            <th class="px-6 py-4 text-center font-bold">สถานะ</th>
-                            <th class="px-6 py-4 text-right font-bold">ยอดรวม</th>
-                            <th class="px-6 py-4 text-center font-bold">งวด</th>
-                            <th class="px-6 py-4 text-center font-bold">ความคืบหน้า</th>
-                            <th class="px-6 py-4 text-center font-bold">กำหนดชำระถัดไป</th>
-                            <th class="px-6 py-4 text-center font-bold">จัดการ</th>
+                            <th>เลขแผน</th>
+                            <th>ลูกค้า</th>
+                            <th>สถานะ</th>
+                            <th class="num">ยอดรวม</th>
+                            <th class="num">งวด</th>
+                            <th>ความคืบหน้า</th>
+                            <th>ชำระถัดไป</th>
+                            <th class="act">จัดการ</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-tr-line">
+                    <tbody>
                         @foreach($plans as $plan)
-                        <tr class="hover:bg-tr-sunken transition-colors">
-                            <!-- Plan Number -->
-                            <td class="px-6 py-4">
-                                <div class="font-bold text-tr-ink">
-                                    {{ $plan->plan_number }}
-                                </div>
-                                <div class="text-xs text-tr-muted">
-                                    {{ $plan->created_at->format('d/m/Y') }}
-                                </div>
-                            </td>
-
-                            <!-- Customer -->
-                            <td class="px-6 py-4">
-                                <div class="flex items-center gap-3">
-                                    <div class="w-10 h-10 rounded-full flex items-center justify-center bg-tr-raised">
-                                        <svg class="w-5 h-5 text-tr-gold-ink" fill="currentColor" viewBox="0 0 20 20">
-                                            <path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd"/>
-                                        </svg>
-                                    </div>
-                                    <div>
-                                        <div class="font-semibold text-tr-ink">
-                                            {{ $plan->user->name }}
-                                        </div>
-                                        <div class="text-xs text-tr-muted">
-                                            {{ $plan->user->email }}
-                                        </div>
-                                    </div>
-                                </div>
-                            </td>
-
-                            <!-- Status -->
-                            <td class="px-6 py-4 text-center">
-                                <span class="inline-flex px-3 py-1 rounded-full text-xs font-bold bg-{{ $plan->status_color }}-100  text-{{ $plan->status_color }}-800  dark:bg-{{ $plan->status_color }}-900/30  dark:text-{{ $plan->status_color }}-400 ">
-                                    {{ $plan->status_label }}
-                                </span>
-                            </td>
-
-                            <!-- Total Amount -->
-                            <td class="px-6 py-4 text-right">
-                                <div class="font-bold text-tr-ink">
+                            <tr>
+                                <td data-label="เลขแผน"><div>
+                                    <a href="{{ route('admin.installment-plans.show', $plan->id) }}" class="tr-link">{{ $plan->plan_number }}</a>
+                                    <span class="sub">{{ $plan->created_at->format('d/m/Y') }}</span>
+                                </div></td>
+                                <td data-label="ลูกค้า"><div>
+                                    {{ $plan->user?->name ?? 'ไม่พบผู้ใช้' }}
+                                    <span class="sub">{{ $plan->user?->email }}</span>
+                                </div></td>
+                                <td data-label="สถานะ"><x-royal.status :tone="$tones[$plan->status] ?? 'neutral'" :icon="$icons[$plan->status] ?? 'fa-circle'" :label="$plan->status_label" /></td>
+                                <td data-label="ยอดรวม" class="num"><div>
                                     ฿{{ number_format($plan->total_amount, 2) }}
-                                </div>
-                                <div class="text-xs text-tr-muted">
-                                    ชำระแล้ว ฿{{ number_format($plan->total_paid, 2) }}
-                                </div>
-                            </td>
-
-                            <!-- Installments -->
-                            <td class="px-6 py-4 text-center">
-                                <div class="font-semibold text-tr-ink">
-                                    {{ $plan->paid_installments }}/{{ $plan->total_installments }}
-                                </div>
-                            </td>
-
-                            <!-- Progress -->
-                            <td class="px-6 py-4">
-                                <div class="flex items-center gap-2">
-                                    <div class="flex-1 rounded-full h-2 overflow-hidden bg-tr-sunken">
-                                        <div class="h-full rounded-full transition-all duration-500 bg-tr-navy"
-                                             style="width: {{ $plan->progress_percentage }}%"></div>
+                                    <span class="sub">ชำระแล้ว ฿{{ number_format($plan->total_paid, 2) }}</span>
+                                </div></td>
+                                <td data-label="งวด" class="num">{{ $plan->paid_installments }}/{{ $plan->total_installments }}</td>
+                                <td data-label="ความคืบหน้า">
+                                    <div class="flex items-center gap-2" style="min-width:120px;">
+                                        <div class="flex-1 h-2 rounded-full overflow-hidden bg-tr-sunken"><div class="h-full bg-tr-gold" style="width: {{ min($plan->progress_percentage, 100) }}%"></div></div>
+                                        <span class="tr-num tr-hint">{{ number_format($plan->progress_percentage, 0) }}%</span>
                                     </div>
-                                    <span class="text-xs font-bold text-tr-muted min-w-[3rem] text-right">
-                                        {{ number_format($plan->progress_percentage, 0) }}%
-                                    </span>
-                                </div>
-                            </td>
-
-                            <!-- Next Payment -->
-                            <td class="px-6 py-4 text-center">
-                                @if($plan->next_payment_date && $plan->status !== 'completed')
-                                    <div class="text-sm font-semibold text-tr-ink">
+                                </td>
+                                <td data-label="ชำระถัดไป"><div>
+                                    @if($plan->next_payment_date && $plan->status !== 'completed')
                                         {{ $plan->next_payment_date->format('d/m/Y') }}
-                                    </div>
-                                    @if($plan->next_payment_date->isPast())
-                                        <div class="text-xs text-tr-danger font-semibold">
-                                            เลยกำหนด
-                                        </div>
+                                        @if($plan->next_payment_date->isPast())
+                                            <span class="sub text-tr-danger">เลยกำหนด</span>
+                                        @else
+                                            <span class="sub">{{ $plan->next_payment_date->diffForHumans() }}</span>
+                                        @endif
                                     @else
-                                        <div class="text-xs text-tr-muted">
-                                            {{ $plan->next_payment_date->diffForHumans() }}
-                                        </div>
+                                        -
                                     @endif
-                                @else
-                                    <span class="text-sm text-tr-muted">-</span>
-                                @endif
-                            </td>
-
-                            <!-- Actions -->
-                            <td class="px-6 py-4">
-                                <div class="flex items-center justify-center gap-2">
-                                    <a href="{{ route('admin.installment-plans.show', $plan->id) }}"
-                                       class="p-2 hover:bg-tr-primary-hover rounded-lg transition-all bg-tr-primary text-tr-on-primary"
-                                       title="ดูรายละเอียด">
-                                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                                            <path d="M10 12a2 2 0 100-4 2 2 0 000 4z"/>
-                                            <path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd"/>
-                                        </svg>
-                                    </a>
-
+                                </div></td>
+                                <td data-label="จัดการ" class="act">
+                                    <a href="{{ route('admin.installment-plans.show', $plan->id) }}" class="tr-btn tr-btn-sm" title="ดูรายละเอียด" aria-label="ดูรายละเอียด"><i class="fas fa-eye" aria-hidden="true"></i></a>
                                     @if($plan->order)
-                                    <a href="{{ route('orders.show', $plan->order->id) }}"
-                                       class="p-2 hover:bg-tr-primary-hover rounded-lg transition-all bg-tr-primary text-tr-on-primary"
-                                       title="ดูคำสั่งซื้อ">
-                                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                                            <path d="M3 1a1 1 0 000 2h1.22l.305 1.222a.997.997 0 00.01.042l1.358 5.43-.893.892C3.74 11.846 4.632 14 6.414 14H15a1 1 0 000-2H6.414l1-1H14a1 1 0 00.894-.553l3-6A1 1 0 0017 3H6.28l-.31-1.243A1 1 0 005 1H3zM16 16.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM6.5 18a1.5 1.5 0 100-3 1.5 1.5 0 000 3z"/>
-                                        </svg>
-                                    </a>
+                                        <a href="{{ route('admin.ecommerce.orders.show', $plan->order->id) }}" class="tr-btn tr-btn-sm" title="ดูคำสั่งซื้อ" aria-label="ดูคำสั่งซื้อ"><i class="fas fa-cart-shopping" aria-hidden="true"></i></a>
                                     @endif
-
                                     @if($plan->status !== 'cancelled' && $plan->status !== 'completed')
-                                    <form action="{{ route('admin.installment-plans.cancel', $plan->id) }}"
-                                          method="POST"
-                                          onsubmit="return confirm('คุณแน่ใจหรือไม่ว่าต้องการยกเลิกแผนนี้?')">
-                                        @csrf
-                                        <button type="submit"
-                                                class="p-2 hover:opacity-90 text-white rounded-lg transition-all bg-tr-danger-fill"
-                                                title="ยกเลิกแผน">
-                                            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/>
-                                            </svg>
-                                        </button>
-                                    </form>
+                                        <form action="{{ route('admin.installment-plans.cancel', $plan->id) }}" method="POST" class="inline"
+                                              data-confirm="คุณแน่ใจหรือไม่ว่าต้องการยกเลิกแผนนี้?" data-confirm-title="ยกเลิกแผนผ่อนชำระ" data-confirm-ok="ยกเลิกแผน" data-confirm-tone="danger">
+                                            @csrf
+                                            <button type="submit" class="tr-btn tr-btn-sm tr-btn-danger-outline" title="ยกเลิกแผน" aria-label="ยกเลิกแผน"><i class="fas fa-ban" aria-hidden="true"></i></button>
+                                        </form>
                                     @endif
-                                </div>
-                            </td>
-                        </tr>
+                                </td>
+                            </tr>
                         @endforeach
                     </tbody>
                 </table>
             </div>
-        </div>
-
-        <!-- Pagination -->
-        <div class="flex justify-center">
-            <div class="rounded-xl p-4 border border-tr-border bg-tr-surface">
-                {{ $plans->appends(request()->query())->links('components.royal.pagination') }}
-            </div>
-        </div>
         @else
-        <!-- Empty State -->
-        <div class="rounded-xl p-12 text-center border border-tr-border bg-tr-surface">
-            <div class="inline-flex items-center justify-center w-24 h-24 rounded-full mb-6 bg-tr-raised">
-                <svg class="w-12 h-12 text-tr-gold-ink" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                </svg>
-            </div>
-            <h3 class="text-2xl font-bold text-tr-ink mb-3">ไม่พบแผนผ่อนชำระ</h3>
-            <p class="text-tr-muted mb-6 max-w-md mx-auto">
-                @if(request()->hasAny(['search', 'status']))
-                    ไม่พบแผนผ่อนชำระที่ตรงกับเงื่อนไขการค้นหา ลองปรับเปลี่ยนเงื่อนไข
-                @else
-                    ยังไม่มีแผนผ่อนชำระในระบบ
+            <x-royal.empty title="ไม่พบแผนผ่อนชำระ" icon="fa-file-lines" :text="$hasFilter ? 'ไม่มีแผนที่ตรงกับเงื่อนไข ลองเปลี่ยนคำค้นหรือสถานะ' : 'ยังไม่มีแผนผ่อนชำระในระบบ'">
+                @if($hasFilter)
+                    <a href="{{ route('admin.installment-plans.index') }}" class="tr-btn">ล้างตัวกรอง</a>
                 @endif
-            </p>
-            @if(request()->hasAny(['search', 'status']))
-            <a href="{{ route('admin.installment-plans.index') }}"
-               class="inline-flex items-center gap-2 px-8 py-4 font-bold rounded-xl transform transition-all bg-tr-primary text-tr-on-primary">
-                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                    <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/>
-                </svg>
-                ล้างตัวกรอง
-            </a>
-            @endif
-        </div>
+            </x-royal.empty>
         @endif
-    </div>
+    </x-royal.card>
+
+    {{ $plans->appends(request()->query())->links('components.royal.pagination') }}
 </div>
 @endsection

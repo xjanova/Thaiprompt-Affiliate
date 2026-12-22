@@ -4,11 +4,11 @@
 
 @php
     $c = [
-        'ok' => 'var(--tp-ok,#5aa07e)',
-        'bad' => 'var(--tp-bad,#d9534f)',
-        'warn' => 'var(--tp-warn,#e0a52e)',
-        'info' => 'var(--tp-info,#5689b8)',
-        'violet' => 'var(--tp-violet,#8c6fd6)',
+        'ok' => 'var(--tr-success)',
+        'bad' => 'var(--tr-danger)',
+        'warn' => 'var(--tr-warning)',
+        'info' => 'var(--tr-info)',
+        'violet' => 'var(--tr-gold-ink)',
         'mute' => 'var(--ink2)',
     ];
     $pill = fn (string $color) => "background:color-mix(in srgb, {$color} 16%, transparent); color:{$color};";
@@ -59,7 +59,7 @@
     <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
         <div>
             <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · อีคอมเมิร์ซ</div>
-            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">แดชบอร์ดอีคอมเมิร์ซ 🛒</h1>
+            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">แดชบอร์ดอีคอมเมิร์ซ</h1>
             <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">ภาพรวมสินค้า ออเดอร์ ยอดขาย และส่วนแบ่งรายได้ของแพลตฟอร์ม</div>
         </div>
         <div style="display:flex; gap:9px; flex-wrap:wrap;">
@@ -92,7 +92,7 @@
 
     {{-- ===== ส่วนแบ่งรายได้แพลตฟอร์ม ===== --}}
     @if($moneySplit)
-        <div class="tp-card" style="background:linear-gradient(120deg, color-mix(in srgb, var(--accent1) 14%, var(--card-bg)), var(--card-bg) 70%);">
+        <div class="tp-card">
             <div style="display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px;">
                 <div>
                     <div class="tp-section-h"><i class="fas fa-scale-balanced" style="color:var(--accent1);"></i> เงินที่แบ่งจากออเดอร์ร้านค้า (สะสม)</div>
@@ -101,7 +101,7 @@
                 <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
                     @if($gpInfo)
                         @if($gpInfo['promo_active'])
-                            <span class="tp-pill" style="{{ $pill($c['ok']) }}">🎉 โปรฯ GP ฟรี{{ $gpInfo['promo_ends_at'] ? ' ถึง '.$gpInfo['promo_ends_at']->format('d/m/Y') : '' }}</span>
+                            <span class="tp-pill" style="{{ $pill($c['ok']) }}"><i class="fas fa-gift" aria-hidden="true"></i> โปรฯ GP ฟรี{{ $gpInfo['promo_ends_at'] ? ' ถึง '.$gpInfo['promo_ends_at']->format('d/m/Y') : '' }}</span>
                         @else
                             <span class="tp-pill tp-pill-soft">GP กลาง {{ rtrim(rtrim(number_format($gpInfo['default_rate'], 2), '0'), '.') }}% · ขั้นต่ำ {{ rtrim(rtrim(number_format($gpInfo['min_rate'], 2), '0'), '.') }}%</span>
                         @endif
@@ -253,7 +253,7 @@
                                 <td style="{{ $td }} text-align:right;"><a href="{{ route('admin.ecommerce.products.show', $product) }}" class="tp-btn tp-btn-sm">ดู</a></td>
                             </tr>
                         @empty
-                            <tr><td colspan="3" style="padding:34px; text-align:center; color:var(--ink2);">สต็อกสินค้าปกติทุกรายการ 👍</td></tr>
+                            <tr><td colspan="3" style="padding:34px; text-align:center; color:var(--ink2);">สต็อกสินค้าปกติทุกรายการ</td></tr>
                         @endforelse
                     </tbody>
                 </table>

@@ -4,8 +4,8 @@
 
 @php
     $c = [
-        'ok' => 'var(--tp-ok,#5aa07e)',
-        'bad' => 'var(--tp-bad,#d9534f)',
+        'ok' => 'var(--tr-success)',
+        'bad' => 'var(--tr-danger)',
         'mute' => 'var(--ink2)',
     ];
     $pill = fn (string $color) => "background:color-mix(in srgb, {$color} 16%, transparent); color:{$color};";
@@ -65,7 +65,7 @@
     <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
         <div>
             <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · ร้านค้า · หน้าร้าน</div>
-            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">แบนเนอร์หน้าร้าน 🖼️</h1>
+            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">แบนเนอร์หน้าร้าน</h1>
             <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">ลาก <i class="fas fa-grip-vertical"></i> เพื่อเรียงลำดับ ระบบบันทึกให้อัตโนมัติ</div>
         </div>
         <div style="display:flex; gap:9px; flex-wrap:wrap; align-items:center;">
@@ -110,7 +110,7 @@
                         </label>
                         <a href="{{ route('admin.storefront.banners.edit', $banner->id) }}" class="tp-icon-btn" style="width:36px; height:36px;" title="แก้ไข"><i class="fas fa-pen"></i></a>
                         <form method="POST" action="{{ route('admin.storefront.banners.destroy', $banner->id) }}"
-                              @submit="if (!confirm('ลบแบนเนอร์นี้ถาวร (รวมไฟล์รูป)?')) $event.preventDefault()">
+                              data-confirm="ลบแบนเนอร์นี้ถาวร (รวมไฟล์รูป)?" data-confirm-tone="danger">
                             @csrf
                             @method('DELETE')
                             <button type="submit" class="tp-icon-btn" style="width:36px; height:36px; color:{{ $c['bad'] }};" title="ลบ"><i class="fas fa-trash"></i></button>

@@ -8,7 +8,7 @@
     $lbl = 'display:block; font-size:12px; color:var(--ink2); font-weight:600; margin-bottom:6px;';
     $hint = 'font-size:11.5px; color:var(--ink2); margin-top:5px; line-height:1.5;';
     $check = 'display:flex; align-items:flex-start; gap:10px; font-size:13px; cursor:pointer; padding:11px 13px; border-radius:13px;';
-    $bad = 'var(--tp-bad,#d9534f)';
+    $bad = 'var(--tr-danger)';
     $flags = [
         ['is_active', 'เปิดขาย', 'แสดงในหน้า Official Shop', (bool) old('is_active', $p?->is_active ?? true)],
         ['is_featured', 'สินค้าแนะนำ', 'ขึ้นโซนแนะนำของร้านทางการ', (bool) old('is_featured', $p?->is_featured ?? false)],
@@ -28,7 +28,7 @@
 <form method="POST" action="{{ $action }}" enctype="multipart/form-data"
       style="display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start;"
       x-data="{ busy: false, coins: @js((bool) old('allow_coin_purchase', $p?->allow_coin_purchase ?? false)), mainPreview: null, gallery: [], removed: [],
-                pickMain(e) { const f = e.target.files[0]; if (f && f.size > 5 * 1024 * 1024) { alert('ขนาดไฟล์ต้องไม่เกิน 5MB'); e.target.value = ''; return; } this.mainPreview = f ? URL.createObjectURL(f) : null; },
+                pickMain(e) { const f = e.target.files[0]; if (f && f.size > 5 * 1024 * 1024) { this.$dispatch('notify', { type: 'error', message: 'ขนาดไฟล์ต้องไม่เกิน 5MB' }); e.target.value = ''; return; } this.mainPreview = f ? URL.createObjectURL(f) : null; },
                 pickGallery(e) { this.gallery = Array.from(e.target.files).slice(0, 10).map(f => URL.createObjectURL(f)); },
                 toggleRemove(id) { this.removed.includes(id) ? this.removed = this.removed.filter(x => x !== id) : this.removed.push(id); } }"
       @submit="busy = true">
@@ -102,7 +102,7 @@
                 </div>
             </div>
 
-            {{-- 🪙 ราคา TPIX คงที่ — มีเฉพาะฟอร์ม Official Shop (ห้ามเพิ่มในฟอร์มผู้ขายทั่วไป) --}}
+            {{-- ราคา TPIX คงที่ — มีเฉพาะฟอร์ม Official Shop (ห้ามเพิ่มในฟอร์มผู้ขายทั่วไป) --}}
             @php
                 $pTpix = $p?->price_tpix !== null && $p?->price_tpix !== '' ? rtrim(rtrim((string) $p->price_tpix, '0'), '.') : null;
             @endphp
@@ -153,7 +153,7 @@
                         @foreach($p->images as $image)
                             <button type="button" @click="toggleRemove({{ $image->id }})"
                                     style="position:relative; width:72px; height:72px; border:0; padding:0; border-radius:12px; overflow:hidden; cursor:pointer;"
-                                    :style="{ opacity: removed.includes({{ $image->id }}) ? '.35' : '1', boxShadow: removed.includes({{ $image->id }}) ? '0 0 0 2px var(--tp-bad,#d9534f)' : 'var(--raise)' }">
+                                    :style="{ opacity: removed.includes({{ $image->id }}) ? '.35' : '1', boxShadow: removed.includes({{ $image->id }}) ? '0 0 0 2px var(--tr-danger)' : 'var(--raise)' }">
                                 <img src="{{ $image->url }}" alt="" loading="lazy" style="width:100%; height:100%; object-fit:cover;">
                             </button>
                         @endforeach

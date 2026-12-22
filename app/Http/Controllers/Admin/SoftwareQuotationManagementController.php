@@ -18,20 +18,20 @@ class SoftwareQuotationManagementController extends Controller
         $query = SoftwareQuotation::with(['user', 'softwareProduct']);
 
         // Filter by status
-        if ($request->has('status')) {
+        if ($request->filled('status')) {
             $query->where('status', $request->status);
         }
 
         // Filter by date range
-        if ($request->has('date_from')) {
+        if ($request->filled('date_from')) {
             $query->whereDate('created_at', '>=', $request->date_from);
         }
-        if ($request->has('date_to')) {
+        if ($request->filled('date_to')) {
             $query->whereDate('created_at', '<=', $request->date_to);
         }
 
         // Search
-        if ($request->has('search')) {
+        if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('quotation_number', 'like', "%{$search}%")
@@ -107,11 +107,11 @@ class SoftwareQuotationManagementController extends Controller
             $softwareQuotation->total_amount = $amountAfterDiscount + $softwareQuotation->tax_amount;
         }
 
-        if (isset($validated['admin_notes'])) {
+        if (array_key_exists('admin_notes', $validated)) { // ส่งค่าว่างมา = ล้างค่าได้
             $softwareQuotation->admin_notes = $validated['admin_notes'];
         }
 
-        if (isset($validated['valid_until'])) {
+        if (array_key_exists('valid_until', $validated)) { // ส่งค่าว่างมา = ล้างค่าได้
             $softwareQuotation->valid_until = $validated['valid_until'];
         }
 

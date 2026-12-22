@@ -19,7 +19,7 @@
             <a href="{{ route('admin.fresh-market.dashboard') }}" class="tp-icon-btn" title="กลับแดชบอร์ดตลาดสด"><i class="fas fa-arrow-left"></i></a>
             <div>
                 <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · ตลาดสด · หมวดหมู่</div>
-                <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">หมวดหมู่สินค้า 📂</h1>
+                <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">หมวดหมู่สินค้า</h1>
                 <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">ลากที่ <i class="fas fa-grip-vertical"></i> เพื่อเรียงลำดับที่ผู้ซื้อเห็น</div>
             </div>
         </div>
@@ -52,7 +52,7 @@
                             <td style="padding:12px 8px 12px 18px; color:var(--ink2); cursor:grab;" class="w1-handle" title="ลากเพื่อเรียงลำดับ"><i class="fas fa-grip-vertical"></i></td>
                             <td style="padding:12px;">
                                 <div style="display:flex; align-items:center; gap:10px;">
-                                    <span class="tp-well" style="width:40px; height:40px; border-radius:12px; display:grid; place-items:center; font-size:20px; flex:none;">{{ $category->icon ?: '🏷️' }}</span>
+                                    <span class="tp-well" style="width:40px; height:40px; border-radius:12px; display:grid; place-items:center; font-size:20px; flex:none;">@if($category->icon){{ $category->icon }}@else<i class="fas fa-tag" aria-hidden="true"></i>@endif</span>
                                     <div>
                                         <div style="font-weight:700;">{{ $category->name }}</div>
                                         @if ($category->slug)<div style="font-size:11.5px; color:var(--ink2);">{{ $category->slug }}</div>@endif

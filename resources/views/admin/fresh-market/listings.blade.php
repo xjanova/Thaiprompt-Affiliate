@@ -24,7 +24,7 @@
             <a href="{{ route('admin.fresh-market.dashboard') }}" class="tp-icon-btn" title="กลับแดชบอร์ดตลาดสด"><i class="fas fa-arrow-left"></i></a>
             <div>
                 <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · ตลาดสด · สินค้า</div>
-                <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">สินค้าตลาดสด 🥬</h1>
+                <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">สินค้าตลาดสด</h1>
                 <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">ตรวจสินค้า อนุมัติเปิดขาย หรือระงับสินค้าที่ไม่เหมาะสม</div>
             </div>
         </div>
@@ -97,7 +97,7 @@
                                         <a href="{{ route('admin.fresh-market.listings.show', $listing) }}" class="w1-link" style="color:var(--ink); display:block; max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ $listing->title }}</a>
                                         <div style="font-size:11.5px; color:var(--ink2);">
                                             {{ $listing->category ? trim(($listing->category->icon ?? '').' '.$listing->category->name) : 'ไม่มีหมวด' }}
-                                            @if ($listing->is_organic) · 🌱 ออร์แกนิก @endif
+                                            @if ($listing->is_organic) · <i class="fas fa-seedling" aria-hidden="true"></i> ออร์แกนิก @endif
                                         </div>
                                     </div>
                                 </div>

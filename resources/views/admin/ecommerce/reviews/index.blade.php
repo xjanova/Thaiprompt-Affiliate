@@ -4,9 +4,9 @@
 
 @php
     $c = [
-        'ok' => 'var(--tp-ok,#5aa07e)',
-        'bad' => 'var(--tp-bad,#d9534f)',
-        'warn' => 'var(--tp-warn,#e0a52e)',
+        'ok' => 'var(--tr-success)',
+        'bad' => 'var(--tr-danger)',
+        'warn' => 'var(--tr-warning)',
         'mute' => 'var(--ink2)',
     ];
     $pill = fn (string $color) => "background:color-mix(in srgb, {$color} 16%, transparent); color:{$color};";
@@ -20,7 +20,7 @@
 
     <div>
         <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · อีคอมเมิร์ซ · รีวิว</div>
-        <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">รีวิวสินค้า ⭐</h1>
+        <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">รีวิวสินค้า</h1>
         <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">อนุมัติ ซ่อน หรือลบรีวิวที่ไม่เหมาะสม</div>
     </div>
 
@@ -28,7 +28,7 @@
         <form method="GET" action="{{ route('admin.ecommerce.reviews.index') }}"
               style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px; align-items:end;">
             <div>
-                <label style="{{ $lbl }}">🔍 ค้นหา</label>
+                <label style="{{ $lbl }}"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</label>
                 <input type="text" name="search" value="{{ request('search') }}" class="tp-input" placeholder="ข้อความรีวิวหรือชื่อสินค้า">
             </div>
             <div>
@@ -102,7 +102,7 @@
                                         </button>
                                     </form>
                                     <form method="POST" action="{{ route('admin.ecommerce.reviews.delete', $review) }}"
-                                          @submit="if (!confirm('ลบรีวิวนี้ถาวร?')) $event.preventDefault()">
+                                          data-confirm="ลบรีวิวนี้ถาวร?" data-confirm-tone="danger">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="tp-icon-btn" style="width:34px; height:34px; color:{{ $c['bad'] }};" title="ลบ"><i class="fas fa-trash"></i></button>

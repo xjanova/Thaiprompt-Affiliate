@@ -147,7 +147,7 @@
                     </div>
                     @if ($riderJob)
                         <a href="{{ route('admin.rider-jobs.show', $riderJob) }}" class="tp-card tp-card-hover" style="margin-top:14px; padding:14px; display:flex; align-items:center; gap:12px; text-decoration:none; color:var(--ink); border-left:4px solid var(--w-violet);">
-                            <span class="tp-tile" style="width:40px; height:40px; background:linear-gradient(135deg, var(--w-violet), color-mix(in srgb, var(--w-violet) 70%, var(--ink)));"><i class="fas fa-motorcycle"></i></span>
+                            <span class="tp-tile" style="width:40px; height:40px; background:var(--tr-primary); color:var(--tr-on-primary);"><i class="fas fa-motorcycle"></i></span>
                             <span style="flex:1; min-width:0;">
                                 <b class="tp-num">งานไรเดอร์ #{{ $riderJob->job_number }}</b>
                                 <span style="display:block; font-size:12px; color:var(--ink2);">{{ $riderJob->rider?->full_name ?? 'ยังไม่มีไรเดอร์รับงาน' }}{{ $riderJob->rider?->phone ? ' · '.$riderJob->rider->phone : '' }}</span>
@@ -157,7 +157,7 @@
                     @else
                         <p style="font-size:12.5px; color:var(--ink2); margin:12px 0 0;">ยังไม่มีงานไรเดอร์ — ระบบสร้างงานเมื่อร้านกด "พร้อมส่ง"</p>
                     @endif
-                    {{-- 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์คนโปรด: ใคร/เมื่อไร/สถานะล่าสุด --}}
+                    {{-- (2026-12-20) ลูกค้าล็อกไรเดอร์คนโปรด: ใคร/เมื่อไร/สถานะล่าสุด --}}
                     @include('admin.partials.customer-rider-lock', ['order' => $order, 'crlStyle' => 'margin-top:14px;'])
                 @else
                     <p style="font-size:13px; color:var(--ink2); margin:0;">ผู้ซื้อมารับที่ร้านเอง — ร้านกด "ส่งมอบสินค้าแล้ว" เมื่อผู้ซื้อรับของ</p>
@@ -240,7 +240,7 @@
                 <div class="tp-section-h" style="margin-bottom:12px;"><i class="fas fa-screwdriver-wrench"></i> จัดการออเดอร์</div>
                 <div style="display:flex; flex-direction:column; gap:9px;">
                     @if (in_array('complete', $allowedActions, true))
-                        <button type="button" class="tp-btn" style="width:100%; color:var(--w-on); background:linear-gradient(135deg, var(--w-ok), color-mix(in srgb, var(--w-ok) 72%, var(--ink)));"
+                        <button type="button" class="tp-btn" style="width:100%; color:#fff; background:var(--tr-success-fill);"
                                 @click="$dispatch('w1-action', @js(['url' => route('admin.fresh-market.orders.complete', $order), 'title' => 'ปิดออเดอร์แทนผู้ซื้อ', 'message' => 'ระบบจะปล่อยเงินให้ร้าน ฿'.number_format((float) $order->seller_earning, 2).' (หลังหัก GP) และจ่ายแคชแบ็ค/ค่าแนะนำตามเงื่อนไข — ทำซ้ำไม่ได้', 'reason' => 'optional', 'reasonLabel' => 'หมายเหตุ (บันทึกในประวัติ)', 'reasonValue' => 'แอดมินปิดออเดอร์แทนผู้ซื้อ', 'confirm' => 'ปิดออเดอร์', 'tone' => 'ok', 'icon' => 'fa-circle-check']))">
                             <i class="fas fa-circle-check"></i> ปิดออเดอร์ (ปล่อยเงินให้ร้าน)
                         </button>

@@ -1,61 +1,17 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'รายละเอียดสินค้า - ' . $product->name)
 
-@push('styles')
-<style>
-    @keyframes float {
-        0%, 100% { transform: translateY(0px) rotate(0deg); }
-        50% { transform: translateY(-20px) rotate(5deg); }
-    }
-    .float-animation {
-        animation: float 6s ease-in-out infinite;
-    }
-    @keyframes pulse-slow {
-        0%, 100% { opacity: 0.4; }
-        50% { opacity: 0.8; }
-    }
-    .pulse-slow {
-        animation: pulse-slow 4s ease-in-out infinite;
-    }
-</style>
-@endpush
-
 @section('content')
 <div class="space-y-6">
-    {{-- Premium Hero Header --}}
-    <div class="relative overflow-hidden rounded-xl p-8 bg-tr-navy">
-        {{-- Animated Background Orbs --}}
-        <div class="absolute top-0 right-0 w-64 h-64 rounded-full blur-3xl pulse-slow bg-white/15"></div>
-        <div class="absolute bottom-0 left-0 w-48 h-48 rounded-full blur-3xl pulse-slow bg-tr-raised" style="animation-delay: 2s;"></div>
-
-        {{-- Floating Icon --}}
-        <div class="absolute right-8 top-1/2 -translate-y-1/2 hidden lg:block">
-            <div class="w-32 h-32 rounded-xl flex items-center justify-center float-animation bg-white/15">
-                <i class="fas fa-box-open text-5xl text-white/80"></i>
-            </div>
-        </div>
-
-        <div class="relative">
-            {{-- Back Button --}}
-            <a href="{{ route('admin.marketplace.products.index') }}"
-               class="inline-flex items-center gap-2 text-white/80 hover:text-white transition mb-4">
-                <i class="fas fa-arrow-left"></i>
-                <span>กลับไปรายการ</span>
-            </a>
-
-            <h1 class="text-2xl font-bold text-white mb-2">รายละเอียดสินค้า</h1>
-            <p class="text-white/80 font-mono">{{ $product->external_product_id }}</p>
-
-            {{-- Status Badges --}}
-            <div class="flex flex-wrap items-center gap-2 mt-4">
-                @if($product->platform)
-                    <span class="px-3 py-1.5 rounded-full text-sm font-medium @if($product->platform->slug == 'lazada') text-white bg-tr-warning-fill @elseif($product->platform->slug == 'shopee') text-white bg-tr-danger-fill @elseif($product->platform->slug == 'tiktok') text-white bg-tr-navy @else text-white bg-white/15 @endif">
+    <x-royal.page-header title="รายละเอียดสินค้า" icon="fa-box-open" :sub="$product->external_product_id" :back="route('admin.marketplace.products.index')">
+        @if($product->platform)
+                    <span class="px-3 py-1.5 rounded-full text-sm font-medium @if($product->platform->slug == 'lazada') text-white bg-tr-warning-fill @elseif($product->platform->slug == 'shopee') text-white bg-tr-danger-fill @elseif($product->platform->slug == 'tiktok') text-white bg-tr-navy @else text-white bg-tr-navy @endif">
                         {{ $product->platform->name }}
                     </span>
                 @endif
 
-                <span class="px-3 py-1.5 rounded-full text-sm font-medium {{ $product->is_active ? 'text-white bg-tr-success-fill' : 'text-white bg-white/15' }}">
+                <span class="px-3 py-1.5 rounded-full text-sm font-medium {{ $product->is_active ? 'text-white bg-tr-success-fill' : 'text-white bg-tr-navy' }}">
                     <i class="fas {{ $product->is_active ? 'fa-check-circle' : 'fa-pause-circle' }} mr-1"></i>
                     {{ $product->is_active ? 'ใช้งาน' : 'ปิดใช้งาน' }}
                 </span>
@@ -64,9 +20,7 @@
                     <i class="fas {{ $product->is_available ? 'fa-box' : 'fa-box-open' }} mr-1"></i>
                     {{ $product->is_available ? 'มีสินค้า' : 'หมดสต็อก' }}
                 </span>
-            </div>
-        </div>
-    </div>
+    </x-royal.page-header>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {{-- Main Content --}}
@@ -248,7 +202,7 @@
                     @endif
 
                     <form action="{{ route('admin.marketplace.products.destroy', $product) }}" method="POST" class="mt-4"
-                          onsubmit="return confirm('⚠️ ต้องการลบสินค้านี้?');">
+                          data-confirm="ต้องการลบสินค้านี้?" data-confirm-tone="danger">
                         @csrf
                         @method('DELETE')
                         <button type="submit"

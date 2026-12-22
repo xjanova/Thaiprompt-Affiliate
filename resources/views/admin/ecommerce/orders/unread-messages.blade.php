@@ -8,12 +8,12 @@
 @endphp
 
 @section('content')
-{{-- 💬 ออเดอร์ที่ลูกค้า/ร้านส่งข้อความมาแล้วแอดมินยังไม่เปิดอ่าน (ECommerceController@ordersWithUnreadMessages) --}}
+{{-- ออเดอร์ที่ลูกค้า/ร้านส่งข้อความมาแล้วแอดมินยังไม่เปิดอ่าน (ECommerceController@ordersWithUnreadMessages) --}}
 <div style="display:flex; flex-direction:column; gap:18px;">
     <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
         <div>
             <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · อีคอมเมิร์ซ · ข้อความ</div>
-            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">ข้อความยังไม่อ่าน 💬</h1>
+            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">ข้อความยังไม่อ่าน</h1>
             <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">ออเดอร์ที่มีข้อความจากลูกค้าหรือร้านค้ารอให้ทีมงานตอบ</div>
         </div>
         <a href="{{ route('admin.ecommerce.orders.index') }}" class="tp-btn tp-btn-sm"><i class="fas fa-arrow-left"></i> รายการออเดอร์</a>

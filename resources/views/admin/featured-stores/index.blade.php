@@ -3,12 +3,12 @@
 @section('title', 'ร้านแนะนำหน้าแรก')
 
 @php
-    $bad = 'var(--tp-bad,#d9534f)';
-    $warn = 'var(--tp-warn,#e0a52e)';
+    $bad = 'var(--tr-danger)';
+    $warn = 'var(--tr-warning)';
 @endphp
 
 @section('content')
-{{-- ⭐ ร้านแนะนำหน้าแรก (GAP-20) — เดิมใช้ Bootstrap + ปลั๊กอินลากวางรุ่นเก่าที่ layout ไม่ได้โหลด → ย้ายเป็น V4 + SortableJS --}}
+{{-- ร้านแนะนำหน้าแรก (GAP-20) — เดิมใช้ Bootstrap + ปลั๊กอินลากวางรุ่นเก่าที่ layout ไม่ได้โหลด → ย้ายเป็น V4 + SortableJS --}}
 <div style="display:flex; flex-direction:column; gap:18px;"
      x-data="{
         saving: false,
@@ -54,7 +54,7 @@
     <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
         <div>
             <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · ร้านค้า · หน้าแรก</div>
-            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">ร้านแนะนำหน้าแรก ⭐</h1>
+            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">ร้านแนะนำหน้าแรก</h1>
             <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">เลือกร้านที่จะแสดงบนหน้าแรก แล้วลาก <i class="fas fa-grip-vertical"></i> เพื่อเรียงลำดับ (บันทึกอัตโนมัติ)</div>
         </div>
         <div style="display:flex; gap:9px; flex-wrap:wrap; align-items:center;">
@@ -97,7 +97,7 @@
                                 </div>
                             </div>
                             <form method="POST" action="{{ route('admin.featured-stores.remove', $store->id) }}"
-                                  @submit="if (!confirm(@js('นำร้าน '.$store->store_name.' ออกจากหน้าแรก?'))) $event.preventDefault()">
+                                  data-confirm="{{ 'นำร้าน '.$store->store_name.' ออกจากหน้าแรก?' }}" data-confirm-tone="danger">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="tp-icon-btn" style="width:34px; height:34px; color:{{ $bad }};" title="นำออก"><i class="fas fa-xmark"></i></button>

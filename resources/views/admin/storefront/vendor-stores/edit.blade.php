@@ -5,7 +5,7 @@
 @section('title', 'แก้ไขร้าน ' . $store->store_name)
 
 @php
-    $bad = 'var(--tp-bad,#d9534f)';
+    $bad = 'var(--tr-danger)';
     $lbl = 'display:block; font-size:12px; color:var(--ink2); font-weight:600; margin-bottom:6px;';
     $hint = 'font-size:11.5px; color:var(--ink2); margin-top:5px; line-height:1.5;';
     $check = 'display:flex; align-items:flex-start; gap:10px; font-size:13px; cursor:pointer; padding:12px 13px; border-radius:13px;';
@@ -21,7 +21,7 @@
     $buyerVatOn = app(\App\Services\Pricing\PricingEngine::class)->buyerVatEnabled();
     $switches = array_values(array_filter([
         $activeLocked ? null : ['is_active', 'เปิดขาย', 'ร้านรับออเดอร์ได้ (ปิดชั่วคราวได้ที่นี่ ถ้าต้องการระงับพร้อมเหตุผลใช้หน้ารายละเอียดร้าน)', (bool) $store->is_active],
-        ['is_verified', 'ร้านยืนยันแล้ว', 'แสดงป้าย ✓ ยืนยันแล้ว บนหน้าร้าน', (bool) $store->is_verified],
+        ['is_verified', 'ร้านยืนยันแล้ว', 'แสดงป้าย "ยืนยันแล้ว" บนหน้าร้าน', (bool) $store->is_verified],
         ['is_featured_home', 'ร้านแนะนำหน้าแรก', 'เรียงลำดับได้ที่หน้า "ร้านแนะนำ"', (bool) $store->is_featured_home],
         ['vat_registered', 'จดทะเบียน VAT', $buyerVatOn
             ? 'บันทึกสถานะภาษีของร้าน — ตอนนี้ VAT เก็บจากลูกค้าบนยอดชำระ ไม่หักจากยอดขายของร้าน — ต้องมีเลขผู้เสียภาษี 13 หลัก'

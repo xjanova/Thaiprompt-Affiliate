@@ -23,19 +23,19 @@
 @push('styles')
 <style>
     .ps-page {
-        --ps-ok: var(--tp-ok, #4f9e7e);
-        --ps-bad: var(--tp-bad, #d9534f);
-        --ps-warn: var(--tp-warn, #d99a2b);
-        --ps-info: var(--tp-info, #5b87c9);
-        --ps-on: var(--tp-on-accent, #fff);
+        --ps-ok: var(--tr-success);
+        --ps-bad: var(--tr-danger);
+        --ps-warn: var(--tr-warning);
+        --ps-info: var(--tr-info);
+        --ps-on: #10223F;
     }
     .ps-label { display:block; font-size:12.5px; font-weight:700; color:var(--ink); margin-bottom:6px; }
     .ps-help { font-size:11.5px; color:var(--ink2); margin-top:6px; line-height:1.55; }
     .ps-err { font-size:12px; color:var(--ps-bad); margin-top:6px; font-weight:600; }
     .ps-switch { position:relative; display:inline-flex; align-items:center; gap:12px; cursor:pointer; min-height:44px; user-select:none; }
     .ps-switch input { position:absolute; opacity:0; width:1px; height:1px; }
-    .ps-track { width:54px; height:30px; flex:none; border-radius:20px; position:relative; background:var(--surf); box-shadow:var(--inset-sm); transition:background .2s ease; }
-    .ps-knob { position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%; background:var(--sl); box-shadow:var(--raise); transition:transform .2s ease; }
+    .ps-track { width:54px; height:30px; flex:none; border-radius:20px; position:relative; background:var(--tr-field); transition:background .2s ease; }
+    .ps-knob { position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%; background:#fff; box-shadow:0 1px 3px #0005; transition:transform .2s ease; }
     .ps-switch input:checked + .ps-track { background:var(--tr-gold); }
     .ps-switch input:checked + .ps-track .ps-knob { transform:translateX(24px); }
     .ps-switch input:focus-visible + .ps-track { outline:2px solid var(--accent1); outline-offset:2px; }
@@ -47,7 +47,8 @@
     .ps-dot { width:10px; height:10px; border-radius:50%; flex:none; display:inline-block; }
     .ps-line { display:flex; justify-content:space-between; align-items:baseline; gap:10px; padding:8px 0; border-bottom:1px dashed color-mix(in srgb, var(--ink2) 22%, transparent); font-size:13px; }
     .ps-line:last-child { border-bottom:0; }
-    .ps-3d { background:linear-gradient(180deg, color-mix(in srgb, var(--sl) 55%, var(--surf)), var(--surf)); box-shadow:var(--card-shadow), inset 0 1px 0 color-mix(in srgb, var(--sl) 80%, transparent); }
+    .ps-3d { background:var(--tr-surface); }
+    .ps-page .tp-range { background:var(--tr-sunken); border:1px solid var(--tr-border); box-shadow:none; }
     .ps-sticky-bar { position:sticky; bottom:12px; z-index:20; }
 </style>
 @endpush
@@ -59,7 +60,7 @@
     <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
         <div>
             <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · การเงินแพลตฟอร์ม · ส่วนแบ่งรายได้</div>
-            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">ส่วนแบ่งรายได้ &amp; GP 💰</h1>
+            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">ส่วนแบ่งรายได้ &amp; GP</h1>
             <div style="font-size:12.5px; color:var(--ink2); margin-top:4px; max-width:680px;">
                 ตั้งว่าเงินทุกออเดอร์แบ่งให้ร้านค้า ไรเดอร์ และแพลตฟอร์มอย่างไร — มีผลกับออเดอร์ใหม่ทันทีหลังบันทึก ออเดอร์เก่าใช้ตัวเลข ณ ตอนสั่งซื้อ
             </div>
@@ -129,7 +130,7 @@
                     </div>
                     <div style="font-size:12px; color:var(--ink2); margin:3px 0 6px;">ออเดอร์สำเร็จ (เป้าก่อนเริ่มเก็บ GP)</div>
                     <div class="ps-seg" style="height:8px;">
-                        <i style="width:{{ max(2, $advice['milestone']['percent']) }}%; background:linear-gradient(90deg,var(--accent1),var(--deep1));"></i>
+                        <i style="width:{{ max(2, $advice['milestone']['percent']) }}%; background:var(--tr-gold);"></i>
                     </div>
                 </div>
             </div>
@@ -423,9 +424,9 @@
                 <div class="tp-section-h" style="margin-bottom:12px;"><i class="fas fa-lightbulb" style="color:var(--accent1);"></i> คำแนะนำสำหรับแพลตฟอร์ม</div>
                 <div style="display:flex; flex-direction:column; gap:10px;">
                     <template x-for="(item, idx) in result.advice.items" :key="idx">
-                        <div class="tp-inset-sm" style="display:flex; gap:12px; padding:12px 14px; border-radius:14px;" :style="'border-left:4px solid ' + levelColor(item.level)">
+                        <div style="display:flex; gap:12px; padding:12px 14px; border-radius:12px; background:var(--tr-raised); border:1px solid var(--tr-line);" :style="{ borderLeft: '4px solid ' + levelColor(item.level) }">
                             <div style="width:34px; height:34px; flex:none; border-radius:11px; display:grid; place-items:center;"
-                                 :style="'background:color-mix(in srgb, ' + levelColor(item.level) + ' 16%, transparent); color:' + levelColor(item.level)">
+                                 :style="{ background: 'color-mix(in srgb, ' + levelColor(item.level) + ' 16%, transparent)', color: levelColor(item.level) }">
                                 <i class="fas" :class="item.icon"></i>
                             </div>
                             <div style="min-width:0;">

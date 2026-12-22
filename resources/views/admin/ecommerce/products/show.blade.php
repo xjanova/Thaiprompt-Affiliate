@@ -4,10 +4,10 @@
 
 @php
     $c = [
-        'ok' => 'var(--tp-ok,#5aa07e)',
-        'bad' => 'var(--tp-bad,#d9534f)',
-        'warn' => 'var(--tp-warn,#e0a52e)',
-        'info' => 'var(--tp-info,#5689b8)',
+        'ok' => 'var(--tr-success)',
+        'bad' => 'var(--tr-danger)',
+        'warn' => 'var(--tr-warning)',
+        'info' => 'var(--tr-info)',
         'mute' => 'var(--ink2)',
     ];
     $pill = fn (string $color) => "background:color-mix(in srgb, {$color} 16%, transparent); color:{$color};";
@@ -36,13 +36,13 @@
             <h1 style="font-size:clamp(20px,4vw,27px); font-weight:800; margin:4px 0 0; overflow-wrap:anywhere;">{{ $product->name }}</h1>
             <div style="display:flex; gap:7px; flex-wrap:wrap; margin-top:8px;">
                 @if($product->is_blocked)
-                    <span class="tp-pill" style="{{ $pill($c['bad']) }}">🚫 ถูกบล็อก</span>
+                    <span class="tp-pill" style="{{ $pill($c['bad']) }}"><i class="fas fa-ban" aria-hidden="true"></i> ถูกบล็อก</span>
                 @elseif($product->is_active)
                     <span class="tp-pill" style="{{ $pill($c['ok']) }}">เปิดขาย</span>
                 @else
                     <span class="tp-pill" style="{{ $pill($c['mute']) }}">ปิดขาย</span>
                 @endif
-                @if($product->is_featured)<span class="tp-pill tp-pill-gold">⭐ สินค้าแนะนำ</span>@endif
+                @if($product->is_featured)<span class="tp-pill tp-pill-gold"><i class="fas fa-star" aria-hidden="true"></i> สินค้าแนะนำ</span>@endif
                 @if($product->is_hidden)<span class="tp-pill tp-pill-soft">ซ่อนจากหน้าร้าน</span>@endif
                 <span class="tp-pill tp-pill-soft tp-num">SKU: {{ $product->sku ?: '-' }}</span>
             </div>
@@ -148,7 +148,7 @@
 
     @if($product->is_blocked)
         <div class="tp-card" style="border-left:4px solid {{ $c['bad'] }};">
-            <div class="tp-section-h" style="color:{{ $c['bad'] }};">🚫 สินค้านี้ถูกบล็อก</div>
+            <div class="tp-section-h" style="color:{{ $c['bad'] }};"><i class="fas fa-ban" aria-hidden="true"></i> สินค้านี้ถูกบล็อก</div>
             <div style="font-size:13px; margin-top:6px;">เหตุผล: {{ $product->block_reason ?: '-' }}</div>
             @if($product->blocked_at)<div style="font-size:12px; color:var(--ink2);">เมื่อ {{ $product->blocked_at->format('d/m/Y H:i') }}</div>@endif
         </div>
@@ -184,7 +184,7 @@
     {{-- ===== ลบสินค้า ===== --}}
     <div style="display:flex; justify-content:flex-end;">
         <form method="POST" action="{{ route('admin.ecommerce.products.delete', $product) }}"
-              @submit="if (!confirm(@js('ลบสินค้า "'.$product->name.'" ?'))) $event.preventDefault()">
+              data-confirm="{{ 'ลบสินค้า "'.$product->name.'" ?' }}" data-confirm-tone="danger">
             @csrf
             @method('DELETE')
             <button type="submit" class="tp-btn tp-btn-sm" style="color:{{ $c['bad'] }};"><i class="fas fa-trash"></i> ลบสินค้านี้</button>

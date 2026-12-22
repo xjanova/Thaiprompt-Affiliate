@@ -4,10 +4,10 @@
 
 @php
     $c = [
-        'ok' => 'var(--tp-ok,#5aa07e)',
-        'bad' => 'var(--tp-bad,#d9534f)',
-        'warn' => 'var(--tp-warn,#e0a52e)',
-        'info' => 'var(--tp-info,#5689b8)',
+        'ok' => 'var(--tr-success)',
+        'bad' => 'var(--tr-danger)',
+        'warn' => 'var(--tr-warning)',
+        'info' => 'var(--tr-info)',
         'mute' => 'var(--ink2)',
     ];
     $pill = fn (string $color) => "background:color-mix(in srgb, {$color} 16%, transparent); color:{$color};";
@@ -58,7 +58,7 @@
     <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
         <div>
             <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · ร้านค้า</div>
-            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">ร้านค้าทั้งหมด 🏪</h1>
+            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">ร้านค้าทั้งหมด</h1>
             <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">ดูข้อมูลร้าน เปลี่ยนแพ็กเกจ/GP ตั้งค่า VAT ระงับหรือเปิดร้าน</div>
         </div>
         <div style="display:flex; gap:9px; flex-wrap:wrap;">
@@ -99,7 +99,7 @@
         <form method="GET" action="{{ route('admin.storefront.vendor-stores.index') }}"
               style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px; align-items:end;">
             <div style="grid-column:1 / -1;">
-                <label style="{{ $lbl }}">🔍 ค้นหา</label>
+                <label style="{{ $lbl }}"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</label>
                 <input type="text" name="search" value="{{ request('search') }}" class="tp-input" placeholder="ชื่อร้าน slug ชื่อหรืออีเมลเจ้าของ">
             </div>
             <div>
@@ -164,9 +164,9 @@
                                         <a href="{{ route('admin.storefront.vendor-stores.show', $store) }}" style="font-weight:700; color:var(--ink); text-decoration:none; display:block; max-width:210px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ $store->store_name }}</a>
                                         <div style="font-size:11.5px; color:var(--ink2);" class="tp-num">{{ $store->store_slug }}</div>
                                         <div style="display:flex; gap:4px; flex-wrap:wrap; margin-top:3px;">
-                                            @if($store->is_verified)<span class="tp-pill" style="{{ $pill($c['info']) }}">✓ ยืนยันแล้ว</span>@endif
+                                            @if($store->is_verified)<span class="tp-pill" style="{{ $pill($c['info']) }}"><i class="fas fa-check" aria-hidden="true"></i> ยืนยันแล้ว</span>@endif
                                             @if($store->vat_registered)<span class="tp-pill tp-pill-soft">VAT</span>@endif
-                                            @if($store->rider_delivery_enabled)<span class="tp-pill tp-pill-soft">🛵 ไรเดอร์</span>@endif
+                                            @if($store->rider_delivery_enabled)<span class="tp-pill tp-pill-soft"><i class="fas fa-motorcycle" aria-hidden="true"></i> ไรเดอร์</span>@endif
                                         </div>
                                     </div>
                                 </div>
@@ -204,7 +204,7 @@
                                 @else
                                     <button type="button" class="tp-icon-btn" style="width:34px; height:34px; margin:auto; color:{{ $store->is_active ? $c['ok'] : $c['mute'] }};"
                                             title="{{ $store->is_active ? 'ปิดการขายชั่วคราว' : 'เปิดการขาย' }}"
-                                            @click="if (confirm(@js(($store->is_active ? 'ปิด' : 'เปิด').'การขายของร้าน "'.$store->store_name.'" ?'))) flip('status', {{ $store->id }})" :disabled="busy[{{ $store->id }}]">
+                                            @click="trAsk(@js(($store->is_active ? 'ปิด' : 'เปิด').'การขายของร้าน "'.$store->store_name.'" ?'), () => flip('status', {{ $store->id }}))" :disabled="busy[{{ $store->id }}]">
                                         <i class="fas {{ $store->is_active ? 'fa-toggle-on' : 'fa-toggle-off' }}" style="font-size:18px;"></i>
                                     </button>
                                 @endif
@@ -240,4 +240,15 @@
         <div>{{ $stores->links('components.royal.pagination') }}</div>
     @endif
 </div>
+<script>
+    // ถามยืนยันด้วยหน้าต่างกลาง (data-confirm) ก่อนทำรายการที่สั่งจาก JS
+    function trAsk(text, run) {
+        const f = document.createElement('form');
+        f.dataset.confirm = text;
+        f.hidden = true;
+        f.addEventListener('submit', (e) => { e.preventDefault(); f.remove(); run(); });
+        document.body.appendChild(f);
+        f.requestSubmit();
+    }
+</script>
 @endsection

@@ -120,7 +120,7 @@
                                     @else
                                         #{{ $row->user_id }} {{ $row->user?->name }}
                                     @endif
-                                    @if($row->user?->trashed()) <span style="color:var(--tp-bad, #d9534f);">(ถูกลบ)</span> @endif
+                                    @if($row->user?->trashed()) <span style="color:var(--tr-danger);">(ถูกลบ)</span> @endif
                                 @else
                                     —
                                 @endif

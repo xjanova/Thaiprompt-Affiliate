@@ -4,9 +4,9 @@
 
 @php
     $c = [
-        'ok' => 'var(--tp-ok,#5aa07e)',
-        'bad' => 'var(--tp-bad,#d9534f)',
-        'warn' => 'var(--tp-warn,#e0a52e)',
+        'ok' => 'var(--tr-success)',
+        'bad' => 'var(--tr-danger)',
+        'warn' => 'var(--tr-warning)',
         'mute' => 'var(--ink2)',
     ];
     $pill = fn (string $color) => "background:color-mix(in srgb, {$color} 16%, transparent); color:{$color};";
@@ -21,7 +21,7 @@
     <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
         <div>
             <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · Official Shop · สินค้า</div>
-            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">สินค้าร้านทางการ 👑</h1>
+            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">สินค้าร้านทางการ</h1>
             <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">สินค้าที่แพลตฟอร์มขายเอง (ไม่มีค่า GP)</div>
         </div>
         <div style="display:flex; gap:9px; flex-wrap:wrap;">
@@ -53,7 +53,7 @@
         <form method="GET" action="{{ route('admin.official-shop.products.index') }}"
               style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px; align-items:end;">
             <div style="grid-column:1 / -1;">
-                <label style="{{ $lbl }}">🔍 ค้นหา</label>
+                <label style="{{ $lbl }}"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</label>
                 <input type="text" name="search" value="{{ request('search') }}" class="tp-input" placeholder="ชื่อ SKU หรือคำอธิบาย">
             </div>
             <div>
@@ -157,7 +157,7 @@
                                         <a href="{{ route('official-shop.show', $product->slug) }}" target="_blank" rel="noopener" class="tp-icon-btn" style="width:34px; height:34px;" title="ดูหน้าสินค้า"><i class="fas fa-up-right-from-square"></i></a>
                                     @endif
                                     <form method="POST" action="{{ route('admin.official-shop.products.destroy', $product) }}"
-                                          @submit="if (!confirm(@js('ลบสินค้า "'.$product->name.'" ?'))) $event.preventDefault()">
+                                          data-confirm="{{ 'ลบสินค้า "'.$product->name.'" ?' }}" data-confirm-tone="danger">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="tp-icon-btn" style="width:34px; height:34px; color:{{ $c['bad'] }};" title="ลบ"><i class="fas fa-trash"></i></button>

@@ -1,75 +1,14 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'รายละเอียดบัญชี - ' . $account->account_name)
 
-@push('styles')
-<style>
-    @keyframes float {
-        0%, 100% { transform: translateY(0px) rotate(0deg); }
-        50% { transform: translateY(-20px) rotate(5deg); }
-    }
-    .float-animation {
-        animation: float 6s ease-in-out infinite;
-    }
-    @keyframes pulse-slow {
-        0%, 100% { opacity: 0.4; }
-        50% { opacity: 0.8; }
-    }
-    .pulse-slow {
-        animation: pulse-slow 4s ease-in-out infinite;
-    }
-</style>
-@endpush
-
 @section('content')
 <div class="space-y-6">
-    {{-- Premium Hero Header --}}
-    <div class="relative overflow-hidden rounded-xl p-8 bg-tr-navy">
-        {{-- Animated Background Orbs --}}
-        <div class="absolute top-0 right-0 w-64 h-64 rounded-full blur-3xl pulse-slow bg-white/15"></div>
-        <div class="absolute bottom-0 left-0 w-48 h-48 rounded-full blur-3xl pulse-slow bg-tr-raised" style="animation-delay: 2s;"></div>
-
-        {{-- Floating Icon --}}
-        <div class="absolute right-8 top-1/2 -translate-y-1/2 hidden lg:block">
-            <div class="w-32 h-32 rounded-xl flex items-center justify-center float-animation bg-white/15">
-                @if($account->platform)
-                    @if($account->platform->slug == 'lazada')
-                        <span class="text-5xl font-bold text-white/85">L</span>
-                    @elseif($account->platform->slug == 'shopee')
-                        <span class="text-5xl font-bold text-white/85">S</span>
-                    @elseif($account->platform->slug == 'tiktok')
-                        <span class="text-5xl font-bold text-white/85">T</span>
-                    @else
-                        <i class="fas fa-store text-5xl text-white/80"></i>
-                    @endif
-                @else
-                    <i class="fas fa-store text-5xl text-white/80"></i>
-                @endif
-            </div>
-        </div>
-
-        <div class="relative">
-            {{-- Back Button --}}
-            <a href="{{ route('admin.marketplace.accounts.index') }}"
-               class="inline-flex items-center gap-2 text-white/80 hover:text-white transition mb-4">
-                <i class="fas fa-arrow-left"></i>
-                <span>กลับไปรายการ</span>
-            </a>
-
-            <div class="flex items-center gap-4">
-                <div class="w-20 h-20 rounded-xl flex items-center justify-center text-white text-2xl font-bold bg-white/15">
-                    {{ strtoupper(substr($account->account_name, 0, 2)) }}
-                </div>
-                <div>
-                    <h1 class="text-2xl font-bold text-white">{{ $account->account_name }}</h1>
-                    <p class="text-white/80 mt-1">{{ $account->shop_name ?? $account->shop_id ?? 'ไม่ระบุร้านค้า' }}</p>
-
-                    {{-- Status Badges --}}
-                    <div class="flex items-center gap-2 mt-3">
-                        @php
+    <x-royal.page-header :title="$account->account_name" icon="fa-store" :sub="$account->shop_name ?? $account->shop_id ?? 'ไม่ระบุร้านค้า'" :back="route('admin.marketplace.accounts.index')">
+        @php
                             $statusColors = [
                                 'active' => 'bg-tr-success-fill',
-                                'inactive' => 'bg-tr-surface',
+                                'inactive' => 'bg-tr-navy',
                                 'pending' => 'bg-tr-warning-fill',
                                 'suspended' => 'bg-tr-danger-fill',
                             ];
@@ -80,45 +19,25 @@
                                 'suspended' => 'ระงับ',
                             ];
                         @endphp
-                        <span class="px-3 py-1 {{ $statusColors[$account->status] ?? 'bg-white/15' }} text-white rounded-full text-sm font-medium">
+                        <span class="px-3 py-1 {{ $statusColors[$account->status] ?? 'bg-tr-navy' }} text-white rounded-full text-sm font-medium">
                             {{ $statusLabels[$account->status] ?? $account->status }}
                         </span>
 
                         @if($account->platform)
-                            <span class="px-3 py-1 text-white rounded-full text-sm font-medium bg-white/15">
+                            <span class="px-3 py-1 text-white rounded-full text-sm font-medium bg-tr-navy">
                                 {{ $account->platform->name }}
                             </span>
                         @endif
 
                         @if($account->last_error)
-                            <span class="px-3 py-1 text-white rounded-full text-sm font-medium animate-pulse bg-tr-danger-fill">
+                            <span class="px-3 py-1 text-white rounded-full text-sm font-medium bg-tr-danger-fill">
                                 <i class="fas fa-exclamation-triangle mr-1"></i>มีข้อผิดพลาด
                             </span>
                         @endif
-                    </div>
-                </div>
-            </div>
-
-            {{-- Action Buttons --}}
-            <div class="flex flex-wrap items-center gap-3 mt-6">
-                <button type="button" onclick="testConnection()"
-                        class="px-5 py-2.5 text-white rounded-xl hover:bg-white/20 transition flex items-center gap-2 bg-white/15">
-                    <i class="fas fa-plug"></i>
-                    <span>ทดสอบ API</span>
-                </button>
-                <button type="button" onclick="syncAll()"
-                        class="px-5 py-2.5 text-tr-info rounded-xl hover:bg-tr-sunken transition font-medium flex items-center gap-2 bg-tr-surface">
-                    <i class="fas fa-sync"></i>
-                    <span>Sync ทั้งหมด</span>
-                </button>
-                <a href="{{ route('admin.marketplace.accounts.edit', $account) }}"
-                   class="px-5 py-2.5 text-white rounded-xl hover:opacity-90 transition flex items-center gap-2 bg-tr-warning-fill">
-                    <i class="fas fa-edit"></i>
-                    <span>แก้ไข</span>
-                </a>
-            </div>
-        </div>
-    </div>
+        <button type="button" onclick="testConnection()" class="tr-btn"> <i class="fas fa-plug"></i> <span>ทดสอบ API</span> </button>
+        <button type="button" onclick="syncAll()" class="tr-btn tr-btn-primary"> <i class="fas fa-sync"></i> <span>Sync ทั้งหมด</span> </button>
+        <a href="{{ route('admin.marketplace.accounts.edit', $account) }}" class="tr-btn"> <i class="fas fa-edit"></i> <span>แก้ไข</span> </a>
+    </x-royal.page-header>
 
     {{-- Stats Cards --}}
     <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
@@ -225,7 +144,7 @@
                             <p class="font-semibold {{ $account->isTokenExpired() ? 'text-tr-danger' : 'text-tr-ink' }}">
                                 {{ $account->token_expires_at ? $account->token_expires_at->format('d/m/Y H:i') : '-' }}
                                 @if($account->isTokenExpired())
-                                    <span class="text-tr-danger text-sm ml-1 animate-pulse">(หมดอายุ!)</span>
+                                    <span class="text-tr-danger text-sm ml-1">(หมดอายุ!)</span>
                                 @endif
                             </p>
                         </div>
@@ -281,7 +200,7 @@
                                         @elseif($log->sync_status == 'partial')
                                             <span class="px-3 py-1 text-white rounded-full text-xs font-medium bg-tr-navy">บางส่วน</span>
                                         @else
-                                            <span class="px-3 py-1 text-white rounded-full text-xs font-medium animate-pulse bg-tr-navy">กำลังทำงาน</span>
+                                            <span class="px-3 py-1 text-white rounded-full text-xs font-medium bg-tr-navy">กำลังทำงาน</span>
                                         @endif
                                     </td>
                                     <td class="px-6 py-4 text-center text-sm text-tr-muted">
@@ -293,7 +212,7 @@
                                         {{ $log->duration_seconds ?? 0 }}s
                                     </td>
                                     <td class="px-6 py-4 text-right text-sm text-tr-muted">
-                                        {{ $log->created_at->diffForHumans() }}
+                                        {{ $log->started_at?->diffForHumans() ?? '-' }}
                                     </td>
                                 </tr>
                             @empty
@@ -395,7 +314,7 @@
                         การลบบัญชีจะลบข้อมูลสินค้าและออเดอร์ทั้งหมดที่เกี่ยวข้อง
                     </p>
                     <form action="{{ route('admin.marketplace.accounts.destroy', $account) }}" method="POST"
-                          onsubmit="return confirm('⚠️ คุณแน่ใจหรือไม่?\n\nการลบบัญชีนี้จะลบข้อมูลสินค้าและออเดอร์ทั้งหมดอย่างถาวร!');">
+                          data-confirm="คุณแน่ใจหรือไม่?&#10;&#10;การลบบัญชีนี้จะลบข้อมูลสินค้าและออเดอร์ทั้งหมดอย่างถาวร!" data-confirm-tone="danger">
                         @csrf
                         @method('DELETE')
                         <button type="submit"

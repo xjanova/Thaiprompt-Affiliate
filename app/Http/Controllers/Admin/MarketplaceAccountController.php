@@ -131,7 +131,8 @@ class MarketplaceAccountController extends Controller
     public function show(MarketplaceAccount $account)
     {
         $account->load(['platform', 'user', 'products', 'orders', 'syncLogs' => function ($q) {
-            $q->latest()->limit(10);
+            // ตาราง sync log ไม่มี created_at (timestamps ปิด) จึงเรียงตามเวลาเริ่มงาน
+            $q->latest('started_at')->limit(10);
         }]);
 
         // สถิติบัญชี

@@ -15,9 +15,9 @@
     .gpr-table { container-type:inline-size; }
     .gpr-head, .gpr-row { display:grid; grid-template-columns:minmax(0,2.1fr) repeat(3, 124px) minmax(0,2.4fr) 48px; gap:10px; align-items:center; }
     .gpr-head { font-size:11.5px; font-weight:700; color:var(--ink2); padding:0 12px 4px; }
-    .gpr-row { padding:10px 12px; border-radius:14px; background:var(--surf); box-shadow:var(--raise); }
-    .gpr-role { display:flex; align-items:center; justify-content:center; gap:6px; min-height:44px; padding:0 8px; border-radius:11px; cursor:pointer; font-size:12px; font-weight:700; color:var(--ink2); box-shadow:var(--inset-sm); user-select:none; }
-    .gpr-role.is-on { color:#fff; background:linear-gradient(135deg,var(--accent1),var(--accent2)); box-shadow:var(--raise); }
+    .gpr-row { padding:10px 12px; border-radius:14px; background:var(--tr-raised); border:1px solid var(--tr-line); }
+    .gpr-role { display:flex; align-items:center; justify-content:center; gap:6px; min-height:44px; padding:0 8px; border-radius:11px; cursor:pointer; font-size:12px; font-weight:700; color:var(--ink2); background:var(--tr-surface); border:1px solid var(--tr-border); user-select:none; }
+    .gpr-role.is-on { color:#10223F; background:var(--tr-gold); border-color:var(--tr-gold-line); }
     .gpr-role input { width:18px; height:18px; margin:0; accent-color:var(--accent2); }
     @container (max-width: 879px) {
         .gpr-head { display:none; }
@@ -48,7 +48,7 @@
         <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
             <span style="font-weight:800; font-size:13px;"><i class="fas fa-map-location-dot" style="color:var(--accent2);"></i> การจองเขตบนแผนที่ ตอนนี้:</span>
             <span class="tp-pill" :class="zoneOpenSaved ? 'tp-pill-gold' : 'tp-pill-soft'" x-text="zoneOpenSaved ? 'เปิดให้สมาชิกทุกคน' : 'เฉพาะผู้จัดการเขตในตาราง'">{{ $zoneOpenToAll ? 'เปิดให้สมาชิกทุกคน' : 'เฉพาะผู้จัดการเขตในตาราง' }}</span>
-            <span x-show="zoneOpen !== zoneOpenSaved" x-cloak class="tp-pill tp-pill-soft" style="color:var(--tp-warn, #d99a2b);">ยังไม่บันทึก</span>
+            <span x-show="zoneOpen !== zoneOpenSaved" x-cloak class="tp-pill tp-pill-soft" style="color:var(--tr-warning);">ยังไม่บันทึก</span>
         </div>
         <label style="display:inline-flex; align-items:center; gap:10px; min-height:44px; cursor:pointer; margin-top:4px;">
             <input type="hidden" name="zone_open_to_all" value="0">
@@ -74,7 +74,7 @@
 
     @foreach(['ceo_user_id', 'keymen_user_ids', 'zone_manager_user_ids'] as $field)
         @error($field)
-            <div style="font-size:12.5px; color:var(--tp-bad, #d9534f); margin-bottom:8px;"><i class="fas fa-triangle-exclamation"></i> {{ $message }}</div>
+            <div style="font-size:12.5px; color:var(--tr-danger); margin-bottom:8px;"><i class="fas fa-triangle-exclamation"></i> {{ $message }}</div>
         @enderror
     @endforeach
 
@@ -93,7 +93,7 @@
             <div style="max-height:300px; overflow-y:auto; overscroll-behavior:contain; padding:6px; border-radius:13px; box-shadow:var(--inset-sm); display:flex; flex-direction:column; gap:6px;">
                 <div x-show="search.add.q.trim().length < 2" style="padding:10px 12px; font-size:12.5px; color:var(--ink2);">พิมพ์อย่างน้อย 2 ตัวอักษร</div>
                 <div x-show="search.add.loading" style="padding:10px 12px; font-size:12.5px; color:var(--ink2);"><i class="fas fa-spinner fa-spin"></i> กำลังค้นหา…</div>
-                <div x-show="!search.add.loading && search.add.error" style="padding:10px 12px; font-size:12.5px; color:var(--tp-bad, #d9534f);" x-text="search.add.error"></div>
+                <div x-show="!search.add.loading && search.add.error" style="padding:10px 12px; font-size:12.5px; color:var(--tr-danger);" x-text="search.add.error"></div>
                 <div x-show="!search.add.loading && !search.add.error && search.add.searchedQ !== null && search.add.results.length === 0"
                      style="padding:10px 12px; font-size:12.5px; color:var(--ink2);">ไม่พบผู้ใช้ที่ตรงกับคำค้น</div>
                 <template x-for="u in search.add.results" :key="u.id">
@@ -101,7 +101,7 @@
                             style="width:100%; min-height:44px; display:flex; align-items:center; justify-content:space-between; gap:10px; text-align:left; padding:8px 12px; border:0; border-radius:11px; background:var(--surf); box-shadow:var(--raise); color:var(--ink); font-family:inherit; cursor:pointer;">
                         <span style="min-width:0; overflow-wrap:anywhere;">
                             <span style="font-weight:700; font-size:13px;" x-text="'#' + u.id + ' ' + (u.name || '-')"></span>
-                            <span x-show="u.blocked" style="font-size:11.5px; font-weight:700; color:var(--tp-bad, #d9534f);">· ถูกระงับ</span>
+                            <span x-show="u.blocked" style="font-size:11.5px; font-weight:700; color:var(--tr-danger);">· ถูกระงับ</span>
                             <br x-show="userSub(u, true)">
                             <span x-show="userSub(u, true)" style="font-size:11.5px; color:var(--ink2);" x-text="userSub(u, true)"></span>
                         </span>
@@ -116,7 +116,7 @@
         <div x-show="notice" x-cloak style="margin-top:6px; font-size:12px; color:var(--accent2); font-weight:700;" x-text="notice"></div>
     </div>
 
-    <div x-show="anyDirty()" x-cloak style="margin-bottom:10px; font-size:12.5px; font-weight:700; color:var(--tp-warn, #d99a2b);">
+    <div x-show="anyDirty()" x-cloak style="margin-bottom:10px; font-size:12.5px; font-weight:700; color:var(--tr-warning);">
         <i class="fas fa-circle-exclamation"></i> มีการแก้ในตารางที่ยังไม่บันทึก — กด "บันทึก" ด้านล่างเพื่อให้มีผล
     </div>
 
@@ -143,12 +143,12 @@
                         <img :src="r.avatar" alt="" loading="lazy" referrerpolicy="no-referrer" style="width:40px; height:40px; flex:none; border-radius:50%; object-fit:cover; box-shadow:var(--raise);">
                     </template>
                     <template x-if="!r.avatar">
-                        <span aria-hidden="true" style="width:40px; height:40px; flex:none; border-radius:50%; display:grid; place-items:center; font-weight:800; color:#fff; background:linear-gradient(135deg,var(--accent1),var(--accent2));" x-text="initial(r)"></span>
+                        <span aria-hidden="true" style="width:40px; height:40px; flex:none; border-radius:50%; display:grid; place-items:center; font-weight:800; color:#10223F; background:var(--tr-gold);" x-text="initial(r)"></span>
                     </template>
                     <span style="min-width:0; overflow-wrap:anywhere; line-height:1.35;">
                         <span style="font-weight:800; font-size:13px;" x-text="'#' + r.id + ' ' + (r.found === false ? 'ไม่พบผู้ใช้' : (r.name || '-'))"></span>
-                        <span x-show="r.blocked" style="font-size:11.5px; font-weight:700; color:var(--tp-bad, #d9534f);">(ถูกระงับ)</span>
-                        <span x-show="isDirty(r)" class="tp-pill tp-pill-soft" style="font-size:10.5px; color:var(--tp-warn, #d99a2b);">ยังไม่บันทึก</span>
+                        <span x-show="r.blocked" style="font-size:11.5px; font-weight:700; color:var(--tr-danger);">(ถูกระงับ)</span>
+                        <span x-show="isDirty(r)" class="tp-pill tp-pill-soft" style="font-size:10.5px; color:var(--tr-warning);">ยังไม่บันทึก</span>
                         <br>
                         <span style="font-size:11.5px; color:var(--ink2);" x-text="userSub(r, true) || (r.found === false ? 'ลบแถวนี้ก่อนบันทึก' : '')"></span>
                     </span>
@@ -165,7 +165,7 @@
                 {{-- ได้อะไร --}}
                 <div class="gpr-gets" role="cell" style="display:flex; flex-direction:column; gap:3px; font-size:12px; min-width:0;">
                     <template x-for="(g, i) in gets(r)" :key="i">
-                        <span :style="'color:' + ({ok:'var(--tp-ok, #4f9e7e)', warn:'var(--tp-warn, #d99a2b)', bad:'var(--tp-bad, #d9534f)'}[g.tone] || 'var(--ink)')">
+                        <span :style="'color:' + ({ok:'var(--tr-success)', warn:'var(--tr-warning)', bad:'var(--tr-danger)'}[g.tone] || 'var(--ink)')">
                             <i class="fas" :class="g.icon" style="width:16px; text-align:center;"></i> <span x-text="g.text"></span>
                         </span>
                     </template>
@@ -174,7 +174,7 @@
                 {{-- ลบแถว --}}
                 <div class="gpr-del" role="cell" style="display:flex; justify-content:center;">
                     <button type="button" class="tp-icon-btn" @click="removeRow(r)" :aria-label="'ลบแถว #' + r.id" title="ลบแถว"
-                            style="min-width:44px; min-height:44px; color:var(--tp-bad, #d9534f);"><i class="fas fa-trash-can"></i></button>
+                            style="min-width:44px; min-height:44px; color:var(--tr-danger);"><i class="fas fa-trash-can"></i></button>
                 </div>
             </div>
         </template>

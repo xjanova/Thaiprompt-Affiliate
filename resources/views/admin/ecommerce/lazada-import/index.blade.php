@@ -99,11 +99,11 @@
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;">
             <template x-for="item in items" :key="item.item_id">
                 <div class="tp-card" style="padding:0;overflow:hidden;display:flex;flex-direction:column;"
-                     :style="item.selected ? 'box-shadow: var(--card-shadow), 0 0 0 2px var(--accent1);' : ''">
+                     :style="{ boxShadow: item.selected ? '0 0 0 2px var(--tr-gold-line)' : '' }">
                     {{-- รูป + checkbox + badges --}}
                     <div style="position:relative;">
                         <label style="position:absolute;top:10px;left:10px;z-index:5;"
-                               :style="item.already_imported ? 'opacity:.45;cursor:not-allowed;' : 'cursor:pointer;'">
+                               :style="{ opacity: item.already_imported ? .45 : 1, cursor: item.already_imported ? 'not-allowed' : 'pointer' }">
                             <input type="checkbox" x-model="item.selected" :disabled="item.already_imported"
                                    style="width:22px;height:22px;accent-color:var(--accent1);cursor:pointer;">
                         </label>
@@ -153,7 +153,7 @@
         {{-- ปุ่มนำเข้า --}}
         <div style="position:sticky;bottom:16px;display:flex;justify-content:center;">
             <button @click="importSelected()" :disabled="importing || selectedItems.length === 0" type="button"
-                    class="tp-btn" style="background:linear-gradient(135deg,#5aa07e,#4f9e7e);color:#fff;height:50px;padding:0 30px;font-size:.95rem;font-weight:700;border-radius:25px;box-shadow:var(--raise);">
+                    class="tp-btn" style="background:var(--tr-success-fill);color:#fff;height:50px;padding:0 30px;font-size:.95rem;font-weight:700;border-radius:25px;box-shadow:var(--raise);">
                 <i class="fas" :class="importing ? 'fa-spinner fa-spin' : 'fa-download'"></i>
                 <span x-text="importing ? 'กำลังนำเข้า...' : ('นำเข้าสินค้าที่เลือก (' + selectedItems.length + ')')"></span>
             </button>
@@ -168,7 +168,7 @@
         <p style="font-weight:600;color:var(--ink);font-size:.9rem;margin:0;" x-text="results?.summary"></p>
 
         <div x-show="results?.imported?.length" style="font-size:.85rem;">
-            <div style="font-weight:700;color:var(--tr-success);margin-bottom:5px;">✅ นำเข้าสำเร็จ</div>
+            <div style="font-weight:700;color:var(--tr-success);margin-bottom:5px;"><i class="fas fa-circle-check" aria-hidden="true"></i> นำเข้าสำเร็จ</div>
             <ul style="margin:0;padding:0;list-style:none;color:var(--ink2);">
                 <template x-for="(p, idx) in (results?.imported || [])" :key="idx">
                     <li style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid color-mix(in srgb, var(--ink2) 16%, transparent);">
@@ -180,7 +180,7 @@
         </div>
 
         <div x-show="results?.skipped?.length" style="font-size:.85rem;">
-            <div style="font-weight:700;color:var(--tr-warning);margin-bottom:5px;">⏭️ ข้าม</div>
+            <div style="font-weight:700;color:var(--tr-warning);margin-bottom:5px;"><i class="fas fa-forward" aria-hidden="true"></i> ข้าม</div>
             <ul style="margin:0;padding-left:18px;color:var(--ink2);">
                 <template x-for="(s, idx) in (results?.skipped || [])" :key="idx">
                     <li><span style="color:var(--ink);" x-text="s.name"></span> — <span x-text="s.reason"></span></li>
@@ -189,7 +189,7 @@
         </div>
 
         <div x-show="results?.errors?.length" style="font-size:.8rem;">
-            <div style="font-weight:700;color:var(--tr-danger);margin-bottom:5px;">⚠️ ผิดพลาด</div>
+            <div style="font-weight:700;color:var(--tr-danger);margin-bottom:5px;"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> ผิดพลาด</div>
             <ul style="margin:0;padding-left:18px;color:var(--tr-danger);">
                 <template x-for="(e, idx) in (results?.errors || [])" :key="idx">
                     <li style="word-break:break-all;"><span x-text="e.url"></span> — <span x-text="e.error"></span></li>

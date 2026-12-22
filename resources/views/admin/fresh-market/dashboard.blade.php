@@ -15,11 +15,10 @@
 
     {{-- ===== หัวเรื่อง ===== --}}
     <div class="tp-card" style="padding:22px; position:relative; overflow:hidden;">
-        <div style="position:absolute; right:-40px; top:-60px; width:220px; height:220px; border-radius:50%; background:radial-gradient(circle, color-mix(in srgb, var(--w-ok) 30%, transparent), transparent 70%); pointer-events:none;"></div>
         <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px; position:relative;">
             <div>
                 <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · ตลาดสด</div>
-                <h1 class="tp-num" style="font-size:clamp(22px,4vw,30px); font-weight:800; margin:4px 0 0;">ตลาดสดไทยพร๊อม 🥬</h1>
+                <h1 class="tp-num" style="font-size:clamp(22px,4vw,30px); font-weight:800; margin:4px 0 0;">ตลาดสดไทยพร๊อม</h1>
                 <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">ภาพรวมร้าน สินค้า ออเดอร์ และค่าธรรมเนียมของตลาดสด</div>
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:9px;">

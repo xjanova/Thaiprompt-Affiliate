@@ -4,12 +4,12 @@
 
 @php
     $c = [
-        'ok' => 'var(--tp-ok,#5aa07e)',
-        'bad' => 'var(--tp-bad,#d9534f)',
-        'warn' => 'var(--tp-warn,#e0a52e)',
-        'info' => 'var(--tp-info,#5689b8)',
-        'violet' => 'var(--tp-violet,#8c6fd6)',
-        'teal' => 'var(--tp-teal,#4d97a6)',
+        'ok' => 'var(--tr-success)',
+        'bad' => 'var(--tr-danger)',
+        'warn' => 'var(--tr-warning)',
+        'info' => 'var(--tr-info)',
+        'violet' => 'var(--tr-gold-ink)',
+        'teal' => 'var(--tr-chart)',
         'mute' => 'var(--ink2)',
     ];
     $th = 'padding:11px 14px; text-align:left; font-size:11px; font-weight:700; color:var(--ink2); letter-spacing:.3px; white-space:nowrap;';
@@ -56,7 +56,7 @@
     <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
         <div>
             <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · อีคอมเมิร์ซ · รายงาน</div>
-            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">รายงานยอดขาย 📈</h1>
+            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">รายงานยอดขาย</h1>
             <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">ช่วง <span class="tp-num">{{ \Illuminate\Support\Carbon::parse($dateFrom)->format('d/m/Y') }} – {{ \Illuminate\Support\Carbon::parse($dateTo)->format('d/m/Y') }}</span></div>
         </div>
         <div style="display:flex; gap:9px; flex-wrap:wrap;">

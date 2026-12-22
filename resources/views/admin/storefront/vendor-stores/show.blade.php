@@ -6,11 +6,11 @@
 
 @php
     $c = [
-        'ok' => 'var(--tp-ok,#5aa07e)',
-        'bad' => 'var(--tp-bad,#d9534f)',
-        'warn' => 'var(--tp-warn,#e0a52e)',
-        'info' => 'var(--tp-info,#5689b8)',
-        'violet' => 'var(--tp-violet,#8c6fd6)',
+        'ok' => 'var(--tr-success)',
+        'bad' => 'var(--tr-danger)',
+        'warn' => 'var(--tr-warning)',
+        'info' => 'var(--tr-info)',
+        'violet' => 'var(--tr-gold-ink)',
         'mute' => 'var(--ink2)',
     ];
     $pill = fn (string $color) => "background:color-mix(in srgb, {$color} 16%, transparent); color:{$color};";
@@ -49,13 +49,13 @@
 <div style="display:flex; flex-direction:column; gap:18px;">
 
     {{-- ===== หัวร้าน ===== --}}
-    <div class="tp-card" style="padding:22px; background:linear-gradient(120deg, color-mix(in srgb, var(--accent1) 18%, var(--card-bg)), var(--card-bg) 70%);">
+    <div class="tp-card" style="padding:22px;">
         <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:16px; align-items:flex-start;">
             <div style="display:flex; gap:14px; align-items:center; min-width:0;">
                 @if($store->logo_url)
                     <img src="{{ $store->logo_url }}" alt="" style="width:64px; height:64px; border-radius:18px; object-fit:cover; box-shadow:var(--inset-sm); flex:none;">
                 @else
-                    <span class="tp-tile" style="width:64px; height:64px; border-radius:18px; font-size:26px;">🏪</span>
+                    <span class="tp-tile" style="width:64px; height:64px; border-radius:18px; font-size:26px;"><i class="fas fa-store" aria-hidden="true"></i></span>
                 @endif
                 <div style="min-width:0;">
                     <div style="font-size:11px; color:var(--ink2); font-weight:600;">หลังบ้าน · ร้านค้า · #{{ $store->id }}</div>
@@ -63,8 +63,8 @@
                     <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:7px;">
                         <span class="tp-pill" style="{{ $pill($sColor) }}">{{ $sLabel }}</span>
                         <span class="tp-pill" style="{{ $pill($store->is_active ? $c['ok'] : $c['mute']) }}">{{ $store->is_active ? 'เปิดขาย' : 'ปิดขาย' }}</span>
-                        @if($store->is_verified)<span class="tp-pill" style="{{ $pill($c['info']) }}">✓ ยืนยันแล้ว</span>@endif
-                        @if($store->is_featured_home)<span class="tp-pill tp-pill-gold">⭐ ร้านแนะนำ</span>@endif
+                        @if($store->is_verified)<span class="tp-pill" style="{{ $pill($c['info']) }}"><i class="fas fa-check" aria-hidden="true"></i> ยืนยันแล้ว</span>@endif
+                        @if($store->is_featured_home)<span class="tp-pill tp-pill-gold"><i class="fas fa-star" aria-hidden="true"></i> ร้านแนะนำ</span>@endif
                         <span class="tp-pill tp-pill-soft tp-num">{{ $store->store_slug }}</span>
                     </div>
                 </div>
@@ -94,7 +94,7 @@
             <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">อนุมัติแล้วเจ้าของจะได้บทบาทผู้ขายและเข้าหลังร้านได้ทันที</div>
             <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">
                 <form method="POST" action="{{ route('admin.seller-applications.approve', $store->id) }}"
-                      @submit="if (!confirm(@js('อนุมัติร้าน '.$store->store_name.' ?'))) { $event.preventDefault(); return; } busy = true">
+                      data-confirm="{{ 'อนุมัติร้าน '.$store->store_name.' ?' }}" @submit="busy = true">
                     @csrf
                     <button type="submit" class="tp-btn tp-btn-sm tp-btn-primary" :disabled="busy"><i class="fas fa-check"></i> อนุมัติ</button>
                 </form>
@@ -104,7 +104,7 @@
                   style="margin-top:12px; gap:10px; flex-wrap:wrap; align-items:flex-start;" @submit="busy = true">
                 @csrf
                 <textarea name="reason" rows="2" maxlength="500" required class="tp-input" style="flex:1; min-width:220px;" placeholder="เหตุผลที่ปฏิเสธ (ผู้สมัครจะเห็น)"></textarea>
-                <button type="submit" class="tp-btn tp-btn-sm" style="background:{{ $c['bad'] }}; color:var(--tp-on-accent,#fff);" :disabled="busy">ยืนยันปฏิเสธ</button>
+                <button type="submit" class="tp-btn tp-btn-sm" style="background:var(--tr-danger-fill); color:#fff;" :disabled="busy">ยืนยันปฏิเสธ</button>
             </form>
         </div>
     @endif
@@ -189,10 +189,10 @@
     @if($store->status !== 'pending' && ! $store->isPlatformStore())
         <div class="tp-card" style="border-left:4px solid {{ $isBlocked ? $c['bad'] : ($isClosed ? $c['mute'] : 'transparent') }};" x-data="{ open: false, busy: false }">
             @if($isBlocked)
-                <div class="tp-section-h" style="color:{{ $c['bad'] }};">⛔ ร้านนี้ถูกระงับอยู่</div>
+                <div class="tp-section-h" style="color:{{ $c['bad'] }};"><i class="fas fa-ban" aria-hidden="true"></i> ร้านนี้ถูกระงับอยู่</div>
                 <div style="font-size:13px; margin-top:6px;">เหตุผล: {{ $store->suspension_reason ?: '-' }}</div>
                 <form method="POST" action="{{ route('admin.storefront.vendor-stores.unsuspend', $store) }}" style="margin-top:12px;"
-                      @submit="if (!confirm(@js('เปิดร้าน '.$store->store_name.' ให้กลับมาขายได้?'))) { $event.preventDefault(); return; } busy = true">
+                      data-confirm="{{ 'เปิดร้าน '.$store->store_name.' ให้กลับมาขายได้?' }}" @submit="busy = true">
                     @csrf
                     <button type="submit" class="tp-btn tp-btn-sm tp-btn-primary" :disabled="busy"><i class="fas fa-lock-open"></i> ยกเลิกการระงับ / เปิดร้าน</button>
                 </form>
@@ -217,10 +217,10 @@
                 </div>
                 <form x-show="open" x-cloak method="POST" action="{{ route('admin.storefront.vendor-stores.suspend', $store) }}" class="flex"
                       style="margin-top:12px; gap:10px; flex-wrap:wrap; align-items:flex-start;"
-                      @submit="if (!confirm(@js('ยืนยันระงับร้าน '.$store->store_name.' ?'))) { $event.preventDefault(); return; } busy = true">
+                      data-confirm="{{ 'ยืนยันระงับร้าน '.$store->store_name.' ?' }}" data-confirm-tone="danger" @submit="busy = true">
                     @csrf
                     <textarea name="reason" rows="2" minlength="5" maxlength="500" required class="tp-input" style="flex:1; min-width:220px;" placeholder="เหตุผลที่ระงับ (เจ้าของร้านจะเห็น)">{{ old('reason') }}</textarea>
-                    <button type="submit" class="tp-btn tp-btn-sm" style="background:{{ $c['bad'] }}; color:var(--tp-on-accent,#fff);" :disabled="busy">ยืนยันระงับ</button>
+                    <button type="submit" class="tp-btn tp-btn-sm" style="background:var(--tr-danger-fill); color:#fff;" :disabled="busy">ยืนยันระงับ</button>
                 </form>
             @endif
         </div>
@@ -301,7 +301,7 @@
     @unless($store->isPlatformStore())
         <div style="display:flex; justify-content:flex-end;">
             <form method="POST" action="{{ route('admin.storefront.vendor-stores.destroy', $store) }}"
-                  @submit="if (!confirm(@js('ลบร้าน '.$store->store_name.' ? (ซ่อนร้านออกจากระบบ กู้คืนได้จากฐานข้อมูลเท่านั้น) — ถ้าต้องการหยุดชั่วคราวให้ใช้ ระงับร้าน แทน'))) $event.preventDefault()">
+                  data-confirm="{{ 'ลบร้าน '.$store->store_name.' ? (ซ่อนร้านออกจากระบบ กู้คืนได้จากฐานข้อมูลเท่านั้น) — ถ้าต้องการหยุดชั่วคราวให้ใช้ ระงับร้าน แทน' }}" data-confirm-tone="danger">
                 @csrf
                 @method('DELETE')
                 <button type="submit" class="tp-btn tp-btn-sm" style="color:{{ $c['bad'] }};"><i class="fas fa-trash"></i> ลบร้าน</button>

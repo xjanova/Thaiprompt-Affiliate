@@ -17,10 +17,10 @@
         <div style="display:flex; gap:9px; flex-wrap:wrap;">
             <a href="{{ route('admin.storefront.banners.index') }}" class="tp-btn tp-btn-sm"><i class="fas fa-arrow-left"></i> กลับรายการแบนเนอร์</a>
             <form method="POST" action="{{ route('admin.storefront.banners.destroy', $banner->id) }}"
-                  @submit="if (!confirm('ลบแบนเนอร์นี้ถาวร (รวมไฟล์รูป)?')) $event.preventDefault()">
+                  data-confirm="ลบแบนเนอร์นี้ถาวร (รวมไฟล์รูป)?" data-confirm-tone="danger">
                 @csrf
                 @method('DELETE')
-                <button type="submit" class="tp-btn tp-btn-sm" style="color:var(--tp-bad,#d9534f);"><i class="fas fa-trash"></i> ลบ</button>
+                <button type="submit" class="tp-btn tp-btn-sm" style="color:var(--tr-danger);"><i class="fas fa-trash"></i> ลบ</button>
             </form>
         </div>
     </div>

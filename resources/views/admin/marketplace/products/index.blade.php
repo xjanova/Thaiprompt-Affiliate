@@ -1,106 +1,24 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'สินค้า Marketplace')
 
 @section('content')
 <div class="space-y-6">
-    {{-- Premium Hero Header --}}
-    <div class="relative overflow-hidden rounded-xl p-8 bg-tr-navy">
-        {{-- Animated Background Orbs --}}
-        <div class="absolute inset-0 opacity-10">
-            <div class="absolute top-0 right-0 w-96 h-96 rounded-full blur-3xl animate-pulse bg-tr-surface"></div>
-            <div class="absolute bottom-0 left-0 w-96 h-96 rounded-full blur-3xl animate-pulse bg-tr-surface" style="animation-delay: 0.5s"></div>
-        </div>
-
-        {{-- Floating Icons --}}
-        <div class="absolute inset-0 overflow-hidden pointer-events-none">
-            <div class="absolute text-white/10 text-8xl top-10 right-20" style="animation: float 6s ease-in-out infinite">
-                <i class="fas fa-boxes"></i>
-            </div>
-            <div class="absolute text-white/10 text-6xl bottom-10 right-40" style="animation: float 6s ease-in-out infinite; animation-delay: 0.3s">
-                <i class="fas fa-cube"></i>
-            </div>
-        </div>
-
-        {{-- Header Content --}}
-        <div class="relative z-10">
-            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-                <div class="flex-1">
-                    <div class="flex items-center gap-4 mb-3">
-                        <div class="p-4 tr-card">
-                            <i class="fas fa-boxes text-4xl text-tr-ink drop-shadow-lg"></i>
-                        </div>
-                        <div>
-                            <h1 class="text-2xl font-bold text-white drop-shadow-lg">สินค้า Marketplace</h1>
-                            <p class="text-white/85 text-lg mt-1">สินค้าที่ Sync มาจาก Lazada, Shopee, TikTok Shop</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+    <x-royal.page-header title="สินค้า Marketplace" icon="fa-boxes-stacked" sub="สินค้าที่ Sync มาจาก Lazada, Shopee, TikTok Shop" />
 
     {{-- Stats Cards --}}
-    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-        <div class="group relative overflow-hidden rounded-xl p-5 text-white transform transition-all duration-300 bg-tr-navy">
-            <div class="absolute -right-6 -top-6 opacity-10">
-                <i class="fas fa-boxes text-7xl"></i>
-            </div>
-            <div class="relative z-10">
-                <p class="text-3xl font-bold mb-1">{{ number_format($stats['total_products'] ?? 0) }}</p>
-                <p class="text-sm opacity-90">สินค้าทั้งหมด</p>
-            </div>
-        </div>
+    <div class="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-3 md:gap-4">
+        <x-royal.kpi label="สินค้าทั้งหมด" :value="number_format($stats['total_products'] ?? 0)" icon="fa-boxes" tone="danger" />
 
-        <div class="group relative overflow-hidden rounded-xl p-5 text-white transform transition-all duration-300 bg-tr-navy">
-            <div class="absolute -right-6 -top-6 opacity-10">
-                <i class="fas fa-check-circle text-7xl"></i>
-            </div>
-            <div class="relative z-10">
-                <p class="text-3xl font-bold mb-1">{{ number_format($stats['active_products'] ?? 0) }}</p>
-                <p class="text-sm opacity-90">ใช้งาน</p>
-            </div>
-        </div>
+        <x-royal.kpi label="ใช้งาน" :value="number_format($stats['active_products'] ?? 0)" icon="fa-check-circle" tone="success" />
 
-        <div class="group relative overflow-hidden rounded-xl p-5 text-white transform transition-all duration-300 bg-tr-navy">
-            <div class="absolute -right-6 -top-6 opacity-10">
-                <i class="fas fa-warehouse text-7xl"></i>
-            </div>
-            <div class="relative z-10">
-                <p class="text-3xl font-bold mb-1">{{ number_format($stats['available_products'] ?? 0) }}</p>
-                <p class="text-sm opacity-90">มีสินค้า</p>
-            </div>
-        </div>
+        <x-royal.kpi label="มีสินค้า" :value="number_format($stats['available_products'] ?? 0)" icon="fa-warehouse" />
 
-        <div class="group relative overflow-hidden rounded-xl p-5 text-white transform transition-all duration-300 bg-tr-navy">
-            <div class="absolute -right-6 -top-6 opacity-10">
-                <i class="fas fa-exclamation-triangle text-7xl"></i>
-            </div>
-            <div class="relative z-10">
-                <p class="text-3xl font-bold mb-1">{{ number_format($stats['out_of_stock'] ?? 0) }}</p>
-                <p class="text-sm opacity-90">หมดสต็อก</p>
-            </div>
-        </div>
+        <x-royal.kpi label="หมดสต็อก" :value="number_format($stats['out_of_stock'] ?? 0)" icon="fa-exclamation-triangle" tone="danger" />
 
-        <div class="group relative overflow-hidden rounded-xl p-5 text-white transform transition-all duration-300 bg-tr-navy">
-            <div class="absolute -right-6 -top-6 opacity-10">
-                <i class="fas fa-mouse-pointer text-7xl"></i>
-            </div>
-            <div class="relative z-10">
-                <p class="text-3xl font-bold mb-1">{{ number_format($stats['total_clicks'] ?? 0) }}</p>
-                <p class="text-sm opacity-90">คลิกทั้งหมด</p>
-            </div>
-        </div>
+        <x-royal.kpi label="คลิกทั้งหมด" :value="number_format($stats['total_clicks'] ?? 0)" icon="fa-mouse-pointer" tone="danger" />
 
-        <div class="group relative overflow-hidden rounded-xl p-5 text-white transform transition-all duration-300 bg-tr-navy">
-            <div class="absolute -right-6 -top-6 opacity-10">
-                <i class="fas fa-shopping-cart text-7xl"></i>
-            </div>
-            <div class="relative z-10">
-                <p class="text-3xl font-bold mb-1">{{ number_format($stats['total_sales'] ?? 0) }}</p>
-                <p class="text-sm opacity-90">ยอดขาย</p>
-            </div>
-        </div>
+        <x-royal.kpi label="ยอดขาย" :value="number_format($stats['total_sales'] ?? 0)" icon="fa-shopping-cart" />
     </div>
 
     {{-- Filters --}}
@@ -237,7 +155,7 @@
                             <i class="fas fa-eye mr-1"></i>ดูรายละเอียด
                         </a>
                         <form action="{{ route('admin.marketplace.products.destroy', $product) }}" method="POST"
-                              onsubmit="return confirm('ต้องการลบสินค้านี้?');">
+                              data-confirm="ต้องการลบสินค้านี้?" data-confirm-tone="danger">
                             @csrf
                             @method('DELETE')
                             <button type="submit"
@@ -274,19 +192,4 @@
     @endif
 </div>
 
-@push('styles')
-<style>
-    @keyframes float {
-        0%, 100% { transform: translateY(0px) rotate(0deg); }
-        50% { transform: translateY(-20px) rotate(5deg); }
-    }
-    .glass-card {
-        background: rgba(255, 255, 255, 0.8);
-        backdrop-filter: blur(20px);
-    }
-    .dark .glass-card {
-        background: rgba(31, 41, 55, 0.8);
-    }
-</style>
-@endpush
 @endsection

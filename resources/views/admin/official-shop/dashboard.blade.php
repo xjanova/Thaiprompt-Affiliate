@@ -4,11 +4,11 @@
 
 @php
     $c = [
-        'ok' => 'var(--tp-ok,#5aa07e)',
-        'bad' => 'var(--tp-bad,#d9534f)',
-        'warn' => 'var(--tp-warn,#e0a52e)',
-        'info' => 'var(--tp-info,#5689b8)',
-        'violet' => 'var(--tp-violet,#8c6fd6)',
+        'ok' => 'var(--tr-success)',
+        'bad' => 'var(--tr-danger)',
+        'warn' => 'var(--tr-warning)',
+        'info' => 'var(--tr-info)',
+        'violet' => 'var(--tr-gold-ink)',
         'mute' => 'var(--ink2)',
     ];
     $pill = fn (string $color) => "background:color-mix(in srgb, {$color} 16%, transparent); color:{$color};";
@@ -19,11 +19,11 @@
 <div style="display:flex; flex-direction:column; gap:18px;">
 
     {{-- ===== หัว ===== --}}
-    <div class="tp-card" style="padding:22px; background:linear-gradient(120deg, color-mix(in srgb, var(--accent1) 22%, var(--card-bg)), var(--card-bg) 72%);">
+    <div class="tp-card" style="padding:22px;">
         <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:14px; align-items:flex-end;">
             <div>
                 <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · อีคอมเมิร์ซ · ร้านทางการ</div>
-                <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">Official Shop 👑</h1>
+                <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">Official Shop</h1>
                 <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">สินค้าที่แพลตฟอร์มขายเอง — ไม่มีค่า GP รายได้เข้ากระเป๋าร้านทางการ</div>
             </div>
             <div style="display:flex; gap:9px; flex-wrap:wrap;">

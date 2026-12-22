@@ -1,4 +1,4 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'คอมมิชชั่น Marketplace')
 
@@ -9,99 +9,21 @@
     $settlementGuard = new \App\Services\Marketplace\AffiliateSettlementGuard;
 @endphp
 <div class="space-y-6">
-    {{-- Premium Hero Header --}}
-    <div class="relative overflow-hidden rounded-xl p-8 bg-tr-navy">
-        {{-- Animated Background --}}
-        <div class="absolute inset-0 opacity-10">
-            <div class="absolute top-0 right-0 w-96 h-96 rounded-full blur-3xl animate-pulse bg-tr-surface"></div>
-            <div class="absolute bottom-0 left-0 w-96 h-96 rounded-full blur-3xl animate-pulse bg-tr-surface" style="animation-delay: 0.5s"></div>
-        </div>
-
-        {{-- Floating Icons --}}
-        <div class="absolute inset-0 overflow-hidden pointer-events-none">
-            <div class="absolute text-white/10 text-8xl top-10 right-20" style="animation: float 6s ease-in-out infinite">
-                <i class="fas fa-coins"></i>
-            </div>
-            <div class="absolute text-white/10 text-6xl bottom-10 right-40" style="animation: float 6s ease-in-out infinite; animation-delay: 0.3s">
-                <i class="fas fa-money-bill-wave"></i>
-            </div>
-        </div>
-
-        {{-- Header Content --}}
-        <div class="relative z-10">
-            <div class="flex items-center gap-4 mb-3">
-                <div class="p-4 tr-card">
-                    <i class="fas fa-coins text-4xl text-tr-ink drop-shadow-lg"></i>
-                </div>
-                <div>
-                    <h1 class="text-2xl font-bold text-white drop-shadow-lg">คอมมิชชั่น Marketplace Affiliate</h1>
-                    <p class="text-white/85 text-lg mt-1">จัดการคอมมิชชั่นจาก Lazada, Shopee, TikTok Shop</p>
-                </div>
-            </div>
-        </div>
-    </div>
+    <x-royal.page-header title="คอมมิชชั่น Marketplace Affiliate" icon="fa-coins" sub="จัดการคอมมิชชั่นจาก Lazada, Shopee, TikTok Shop" />
 
     {{-- Stats Cards --}}
-    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-        <div class="group relative overflow-hidden rounded-xl p-5 text-white transform transition-all duration-300 bg-tr-navy">
-            <div class="absolute -right-6 -top-6 opacity-10">
-                <i class="fas fa-list text-7xl"></i>
-            </div>
-            <div class="relative z-10">
-                <p class="text-3xl font-bold mb-1">{{ number_format($stats['total_commissions'] ?? 0) }}</p>
-                <p class="text-sm opacity-90">รายการทั้งหมด</p>
-            </div>
-        </div>
+    <div class="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-3 md:gap-4">
+        <x-royal.kpi label="รายการทั้งหมด" :value="number_format($stats['total_commissions'] ?? 0)" icon="fa-list" tone="danger" />
 
-        <div class="group relative overflow-hidden rounded-xl p-5 text-white transform transition-all duration-300 bg-tr-navy">
-            <div class="absolute -right-6 -top-6 opacity-10">
-                <i class="fas fa-clock text-7xl"></i>
-            </div>
-            <div class="relative z-10">
-                <p class="text-3xl font-bold mb-1">{{ number_format($stats['pending_commissions'] ?? 0) }}</p>
-                <p class="text-sm opacity-90">รออนุมัติ</p>
-            </div>
-        </div>
+        <x-royal.kpi label="รออนุมัติ" :value="number_format($stats['pending_commissions'] ?? 0)" icon="fa-clock" tone="warning" />
 
-        <div class="group relative overflow-hidden rounded-xl p-5 text-white transform transition-all duration-300 bg-tr-navy">
-            <div class="absolute -right-6 -top-6 opacity-10">
-                <i class="fas fa-check text-7xl"></i>
-            </div>
-            <div class="relative z-10">
-                <p class="text-3xl font-bold mb-1">{{ number_format($stats['approved_commissions'] ?? 0) }}</p>
-                <p class="text-sm opacity-90">อนุมัติแล้ว</p>
-            </div>
-        </div>
+        <x-royal.kpi label="อนุมัติแล้ว" :value="number_format($stats['approved_commissions'] ?? 0)" icon="fa-check" tone="info" />
 
-        <div class="group relative overflow-hidden rounded-xl p-5 text-white transform transition-all duration-300 bg-tr-navy">
-            <div class="absolute -right-6 -top-6 opacity-10">
-                <i class="fas fa-check-double text-7xl"></i>
-            </div>
-            <div class="relative z-10">
-                <p class="text-3xl font-bold mb-1">{{ number_format($stats['paid_commissions'] ?? 0) }}</p>
-                <p class="text-sm opacity-90">จ่ายแล้ว</p>
-            </div>
-        </div>
+        <x-royal.kpi label="จ่ายแล้ว" :value="number_format($stats['paid_commissions'] ?? 0)" icon="fa-check-double" tone="success" />
 
-        <div class="group relative overflow-hidden rounded-xl p-5 text-white transform transition-all duration-300 bg-tr-navy">
-            <div class="absolute -right-6 -top-6 opacity-10">
-                <i class="fas fa-hourglass-half text-7xl"></i>
-            </div>
-            <div class="relative z-10">
-                <p class="text-2xl font-bold mb-1">฿{{ number_format($stats['total_pending_amount'] ?? 0, 0) }}</p>
-                <p class="text-sm opacity-90">รอจ่าย</p>
-            </div>
-        </div>
+        <x-royal.kpi label="รอจ่าย" :value="'฿'.number_format($stats['total_pending_amount'] ?? 0, 0)" icon="fa-hourglass-half" tone="warning" />
 
-        <div class="group relative overflow-hidden rounded-xl p-5 text-white transform transition-all duration-300 bg-tr-navy">
-            <div class="absolute -right-6 -top-6 opacity-10">
-                <i class="fas fa-wallet text-7xl"></i>
-            </div>
-            <div class="relative z-10">
-                <p class="text-2xl font-bold mb-1">฿{{ number_format($stats['total_paid_amount'] ?? 0, 0) }}</p>
-                <p class="text-sm opacity-90">จ่ายไปแล้ว</p>
-            </div>
-        </div>
+        <x-royal.kpi label="จ่ายไปแล้ว" :value="'฿'.number_format($stats['total_paid_amount'] ?? 0, 0)" icon="fa-wallet" tone="success" />
     </div>
 
     {{-- Filters --}}
@@ -220,32 +142,32 @@
             <table class="w-full">
                 <thead class="bg-tr-raised">
                     <tr>
-                        <th class="px-6 py-4 text-left">
+                        <th class="px-3 py-4 text-left">
                             <input type="checkbox" id="select-all"
                                    class="w-5 h-5 rounded border-tr-field text-tr-success focus:ring-tr-gold-line">
                         </th>
-                        <th class="px-6 py-4 text-left text-xs font-bold text-tr-muted uppercase">
+                        <th class="px-3 py-4 text-left text-xs font-bold text-tr-muted uppercase">
                             <i class="fas fa-user mr-1 text-tr-info"></i> ผู้รับ
                         </th>
-                        <th class="px-6 py-4 text-left text-xs font-bold text-tr-muted uppercase">
+                        <th class="px-3 py-4 text-left text-xs font-bold text-tr-muted uppercase">
                             <i class="fas fa-receipt mr-1 text-tr-warning"></i> ออเดอร์
                         </th>
-                        <th class="px-6 py-4 text-center text-xs font-bold text-tr-muted uppercase">
+                        <th class="px-3 py-4 text-center text-xs font-bold text-tr-muted uppercase">
                             <i class="fas fa-tag mr-1 text-tr-gold-ink"></i> ประเภท
                         </th>
-                        <th class="px-6 py-4 text-right text-xs font-bold text-tr-muted uppercase">
+                        <th class="px-3 py-4 text-right text-xs font-bold text-tr-muted uppercase">
                             <i class="fas fa-coins mr-1 text-tr-warning"></i> จำนวน
                         </th>
-                        <th class="px-6 py-4 text-center text-xs font-bold text-tr-muted uppercase">
+                        <th class="px-3 py-4 text-center text-xs font-bold text-tr-muted uppercase">
                             <i class="fas fa-info-circle mr-1 text-tr-info"></i> สถานะ
                         </th>
-                        <th class="px-6 py-4 text-center text-xs font-bold text-tr-muted uppercase whitespace-nowrap">
+                        <th class="px-3 py-4 text-center text-xs font-bold text-tr-muted uppercase whitespace-nowrap">
                             <i class="fas fa-shield-halved mr-1 text-tr-warning"></i> ลาซาด้ายืนยัน
                         </th>
-                        <th class="px-6 py-4 text-center text-xs font-bold text-tr-muted uppercase">
+                        <th class="px-3 py-4 text-center text-xs font-bold text-tr-muted uppercase">
                             <i class="fas fa-calendar mr-1 text-tr-muted"></i> วันที่
                         </th>
-                        <th class="px-6 py-4 text-center text-xs font-bold text-tr-muted uppercase">
+                        <th class="px-3 py-4 text-center text-xs font-bold text-tr-muted uppercase">
                             <i class="fas fa-cogs mr-1 text-tr-info"></i> จัดการ
                         </th>
                     </tr>
@@ -269,7 +191,7 @@
                             ][$settle['state']] ?? 'fa-minus';
                         @endphp
                         <tr class="hover:to-transparent transition-all duration-200 {{ $settle['blocked'] ? 'opacity-70' : '' }}">
-                            <td class="px-6 py-4">
+                            <td class="px-3 py-4">
                                 {{-- แถวที่ด่านตรวจไม่ผ่าน = เลือกไม่ได้ กันไปโผล่ในคำสั่งแบบกลุ่ม --}}
                                 <input type="checkbox"
                                        class="commission-checkbox w-5 h-5 rounded border-tr-field text-tr-success focus:ring-tr-gold-line disabled:cursor-not-allowed disabled:opacity-40"
@@ -278,10 +200,10 @@
                                        data-blocked="{{ $settle['blocked'] ? '1' : '0' }}"
                                        @if($settle['blocked']) disabled title="{{ $settle['tooltip'] }}" @endif>
                             </td>
-                            <td class="px-6 py-4">
+                            <td class="px-3 py-4">
                                 <div class="flex items-center gap-3">
                                     <div class="w-10 h-10 rounded-xl flex items-center justify-center text-tr-gold-ink font-bold bg-tr-raised border border-tr-gold-line">
-                                        {{ strtoupper(substr($commission->user->name ?? 'N', 0, 1)) }}
+                                        {{ mb_strtoupper(mb_substr($commission->user->name ?? 'N', 0, 1)) }}
                                     </div>
                                     <div>
                                         <p class="font-semibold text-tr-ink">{{ $commission->user->name ?? '-' }}</p>
@@ -289,7 +211,7 @@
                                     </div>
                                 </div>
                             </td>
-                            <td class="px-6 py-4">
+                            <td class="px-3 py-4">
                                 <a href="{{ route('admin.marketplace.orders.show', $commission->order_id) }}"
                                    class="text-tr-info hover:text-tr-info font-medium hover:underline">
                                     {{ $commission->order->external_order_id ?? '-' }}
@@ -307,7 +229,7 @@
                                     </span>
                                 @endif
                             </td>
-                            <td class="px-6 py-4 text-center">
+                            <td class="px-3 py-4 text-center">
                                 @php
                                     $typeConfig = [
                                         'direct' => ['bg' => 'bg-tr-info-soft', 'text' => 'text-tr-info'],
@@ -322,12 +244,12 @@
                                     @endif
                                 </span>
                             </td>
-                            <td class="px-6 py-4 text-right">
+                            <td class="px-3 py-4 text-right">
                                 <span class="text-lg font-bold text-tr-ink">
                                     ฿{{ number_format($commission->commission_amount, 2) }}
                                 </span>
                             </td>
-                            <td class="px-6 py-4 text-center">
+                            <td class="px-3 py-4 text-center">
                                 @php
                                     $statusConfig = [
                                         'pending' => ['gradient' => '', 'icon' => 'fa-clock', 'label' => 'รออนุมัติ'],
@@ -343,17 +265,17 @@
                                 </span>
                             </td>
                             {{-- สถานะการเคลียร์เงินจากลาซาด้า — ตัวชี้ขาดว่าจ่ายได้หรือยัง --}}
-                            <td class="px-6 py-4 text-center">
+                            <td class="px-3 py-4 text-center">
                                 <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold {{ $settleTone }}"
                                       title="{{ $settle['tooltip'] }}">
                                     <i class="fas {{ $settleIcon }}"></i>
                                     {{ $settle['label'] }}
                                 </span>
                             </td>
-                            <td class="px-6 py-4 text-center text-sm text-tr-muted">
+                            <td class="px-3 py-4 text-center text-sm text-tr-muted">
                                 {{ $commission->created_at->format('d/m/Y') }}
                             </td>
-                            <td class="px-6 py-4">
+                            <td class="px-3 py-4">
                                 <div class="flex items-center justify-center gap-2">
                                     @if($commission->status === 'pending')
                                         @if($settle['blocked'])
@@ -421,24 +343,17 @@
     </div>
 </div>
 
-@push('styles')
-<style>
-    @keyframes float {
-        0%, 100% { transform: translateY(0px) rotate(0deg); }
-        50% { transform: translateY(-20px) rotate(5deg); }
-    }
-    .glass-card {
-        background: rgba(255, 255, 255, 0.8);
-        backdrop-filter: blur(20px);
-    }
-    .dark .glass-card {
-        background: rgba(31, 41, 55, 0.8);
-    }
-</style>
-@endpush
-
 @push('scripts')
 <script>
+    // ถามยืนยันด้วยหน้าต่างกลาง (data-confirm) ก่อนทำรายการที่สั่งจาก JS
+    function trAsk(text, run) {
+        const f = document.createElement('form');
+        f.dataset.confirm = text;
+        f.hidden = true;
+        f.addEventListener('submit', (e) => { e.preventDefault(); f.remove(); run(); });
+        document.body.appendChild(f);
+        f.requestSubmit();
+    }
     // 🚨 แถวที่ด่านตรวจไม่ผ่านจะถูก disabled ไว้ตั้งแต่ฝั่ง Blade
     //    ทุกที่ที่อ่านรายการที่เลือก ต้องใช้ :not(:disabled) เสมอ
     //    (input ที่ disabled ยังถูกตั้ง .checked = true ได้ด้วย JS → ถ้าไม่กรอง จะหลุดไปกับคำสั่งกลุ่ม)
@@ -477,13 +392,15 @@
     }
 
     function approveCommission(id) {
-        if (!confirm('ต้องการอนุมัติคอมมิชชั่นนี้?')) return;
+        trAsk('ต้องการอนุมัติคอมมิชชั่นนี้?', () => {
         processAction(`{{ url('admin/marketplace/commissions') }}/${id}/approve`);
+        });
     }
 
     function payCommission(id) {
-        if (!confirm('ต้องการจ่ายคอมมิชชั่นนี้?')) return;
+        trAsk('ต้องการจ่ายคอมมิชชั่นนี้?', () => {
         processAction(`{{ url('admin/marketplace/commissions') }}/${id}/pay`);
+        });
     }
 
     function bulkApprove() {
@@ -492,7 +409,7 @@
             showToast('error', 'กรุณาเลือกรายการที่รออนุมัติ');
             return;
         }
-        if (!confirm(`ต้องการอนุมัติ ${ids.length} รายการ?`)) return;
+        trAsk(`ต้องการอนุมัติ ${ids.length} รายการ?`, () => {
 
         fetch(`{{ route('admin.marketplace.commissions.bulk-approve') }}`, {
             method: 'POST',
@@ -508,6 +425,7 @@
             if (data.success) setTimeout(() => location.reload(), 1500);
         })
         .catch(error => showToast('error', 'เกิดข้อผิดพลาด: ' + error.message));
+        });
     }
 
     function bulkPay() {
@@ -516,7 +434,7 @@
             showToast('error', 'กรุณาเลือกรายการที่อนุมัติแล้ว');
             return;
         }
-        if (!confirm(`ต้องการจ่าย ${ids.length} รายการ?`)) return;
+        trAsk(`ต้องการจ่าย ${ids.length} รายการ?`, () => {
 
         fetch(`{{ route('admin.marketplace.commissions.bulk-pay') }}`, {
             method: 'POST',
@@ -532,6 +450,7 @@
             if (data.success) setTimeout(() => location.reload(), 1500);
         })
         .catch(error => showToast('error', 'เกิดข้อผิดพลาด: ' + error.message));
+        });
     }
 
     function processAction(url) {
@@ -550,20 +469,9 @@
         .catch(error => showToast('error', 'เกิดข้อผิดพลาด: ' + error.message));
     }
 
+    // แจ้งผลผ่าน toast กลางของ layout
     function showToast(type, message) {
-        const toast = document.createElement('div');
-        const bgColor = type === 'success' ? '' : '';
-        const icon = type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle';
-
-        toast.className = `fixed top-4 right-4 z-50 px-6 py-4 bg-gradient-to-r ${bgColor} text-white rounded-xl shadow-2xl transform transition-all duration-300 flex items-center gap-3`;
-        toast.innerHTML = `<i class="fas ${icon} text-xl"></i><span>${message}</span>`;
-
-        document.body.appendChild(toast);
-        setTimeout(() => {
-            toast.style.opacity = '0';
-            toast.style.transform = 'translateX(100%)';
-            setTimeout(() => toast.remove(), 300);
-        }, 3000);
+        window.dispatchEvent(new CustomEvent('notify', { detail: { type, message } }));
     }
 </script>
 @endpush
