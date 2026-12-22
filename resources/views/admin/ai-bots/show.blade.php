@@ -13,17 +13,17 @@
         @endif
     </x-royal.page-header>
 
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4 mb-4">
-        <x-royal.kpi label="บทสนทนา" :value="number_format($stats['total_conversations'])" icon="fa-comments" />
-        <x-royal.kpi label="ข้อความ" :value="number_format($stats['total_messages'])" icon="fa-paper-plane" />
-        <x-royal.kpi label="โทเคนที่ใช้" :value="number_format($stats['total_tokens'])" icon="fa-microchip" />
-        <x-royal.kpi label="ค่าใช้จ่ายรวม" :value="'$' . number_format($stats['total_cost'], 4)" icon="fa-dollar-sign" />
-    </div>
+    <x-royal.stats class="mb-4" :items="[
+        ['label' => 'บทสนทนา', 'value' => number_format($stats['total_conversations']), 'icon' => 'fa-comments'],
+        ['label' => 'ข้อความ', 'value' => number_format($stats['total_messages']), 'icon' => 'fa-paper-plane'],
+        ['label' => 'โทเคนที่ใช้', 'value' => number_format($stats['total_tokens']), 'icon' => 'fa-microchip'],
+        ['label' => 'ค่าใช้จ่ายรวม', 'value' => '$' . number_format($stats['total_cost'], 4), 'icon' => 'fa-dollar-sign'],
+    ]" />
 
     <div class="grid xl:grid-cols-3 gap-4 items-start">
         <div class="xl:col-span-2 space-y-4 min-w-0">
             <x-royal.card title="ทดสอบ Bot" icon="fa-vial">
-                <div x-show="messages.length" x-cloak class="space-y-2 mb-3 overflow-y-auto" style="max-height: 400px;" x-ref="history">
+                <div x-show="messages.length" x-cloak class="space-y-2 mb-3 overflow-y-auto max-h-[400px]" x-ref="history">
                     <template x-for="(m, i) in messages" :key="i">
                         <div class="rounded-lg p-3 whitespace-pre-line break-words"
                              :class="m.type === 'user' ? 'bg-tr-sunken ml-8' : (m.type === 'error' ? 'bg-tr-danger-soft text-tr-danger mr-8' : 'bg-tr-raised border border-tr-border mr-8')"
@@ -31,7 +31,7 @@
                     </template>
                 </div>
                 <div class="flex flex-wrap items-end gap-2">
-                    <textarea x-model="testMessage" class="tr-textarea flex-1" style="min-width: 220px;" rows="3" maxlength="1000" placeholder="พิมพ์ข้อความที่ต้องการทดสอบ..." @keydown.ctrl.enter="testBot()"></textarea>
+                    <textarea x-model="testMessage" class="tr-textarea flex-1 min-w-[220px]" rows="3" maxlength="1000" placeholder="พิมพ์ข้อความที่ต้องการทดสอบ..." @keydown.ctrl.enter="testBot()"></textarea>
                     <button type="button" class="tr-btn tr-btn-primary" @click="testBot()" :disabled="testing || !testMessage">
                         <i class="fas" :class="testing ? 'fa-spinner fa-spin' : 'fa-paper-plane'" aria-hidden="true"></i> ส่ง
                     </button>
@@ -41,7 +41,7 @@
 
             @if($bot->system_prompt)
                 <x-royal.card title="System Prompt" icon="fa-terminal">
-                    <div class="tr-code whitespace-pre-wrap bg-tr-sunken rounded-lg p-4 overflow-y-auto" style="max-height: 420px;">{{ $bot->system_prompt }}</div>
+                    <div class="tr-code whitespace-pre-wrap bg-tr-sunken rounded-lg p-4 overflow-y-auto max-h-[420px]">{{ $bot->system_prompt }}</div>
                 </x-royal.card>
             @endif
         </div>

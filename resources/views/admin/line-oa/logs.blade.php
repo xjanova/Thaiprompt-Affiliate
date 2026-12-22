@@ -15,32 +15,22 @@
 <div class="space-y-4 md:space-y-5" x-data="{ meta: null }" @keydown.escape.window="meta = null">
     <x-royal.page-header title="ประวัติการใช้งาน LINE" icon="fa-clock-rotate-left" sub="การล็อกอิน สมัคร และเชื่อมต่อบัญชี LINE" :back="route('admin.line-oa.index')" />
 
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="ล็อกอินทั้งหมด" :value="number_format(\App\Models\LineLoginLog::where('action', 'login')->count())" icon="fa-right-to-bracket" tone="info" />
-        <x-royal.kpi label="สมัครทั้งหมด" :value="number_format(\App\Models\LineLoginLog::where('action', 'register')->count())" icon="fa-user-plus" tone="success" />
-        <x-royal.kpi label="บัญชีที่เชื่อม LINE" :value="number_format(\App\Models\User::whereNotNull('line_user_id')->count())" icon="fa-link" />
-        <x-royal.kpi label="วันนี้" :value="number_format(\App\Models\LineLoginLog::whereDate('created_at', today())->count())" icon="fa-calendar-day" tone="warning" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'ล็อกอินทั้งหมด', 'value' => number_format(\App\Models\LineLoginLog::where('action', 'login')->count()), 'icon' => 'fa-right-to-bracket', 'tone' => 'info'],
+        ['label' => 'สมัครทั้งหมด', 'value' => number_format(\App\Models\LineLoginLog::where('action', 'register')->count()), 'icon' => 'fa-user-plus', 'tone' => 'success'],
+        ['label' => 'บัญชีที่เชื่อม LINE', 'value' => number_format(\App\Models\User::whereNotNull('line_user_id')->count()), 'icon' => 'fa-link'],
+        ['label' => 'วันนี้', 'value' => number_format(\App\Models\LineLoginLog::whereDate('created_at', today())->count()), 'icon' => 'fa-calendar-day', 'tone' => 'warning'],
+    ]" />
 
-    <form method="GET" action="{{ route('admin.line-oa.logs') }}" class="tr-card p-4 flex flex-wrap items-end gap-3">
-        <div class="flex-1 min-w-[14rem]">
-            <label for="search" class="tr-label">ค้นหา</label>
-            <input type="search" name="search" id="search" value="{{ request('search') }}" class="tr-input" placeholder="ชื่อ, อีเมล, LINE User ID">
-        </div>
-        <div class="w-full sm:w-56">
-            <label for="action" class="tr-label">ประเภทการกระทำ</label>
-            <select name="action" id="action" class="tr-select">
-                <option value="">ทั้งหมด</option>
+    <section class="tr-card">
+        <x-royal.toolbar :action="route('admin.line-oa.logs')" search="search" placeholder="ค้นหาชื่อ อีเมล LINE User ID">
+            <select name="action" class="tr-select" aria-label="ประเภทการกระทำ">
+                <option value="">ทุกการกระทำ</option>
                 @foreach($actions as $value => [$label])
                     <option value="{{ $value }}" @selected(request('action') === $value)>{{ $label }}</option>
                 @endforeach
             </select>
-        </div>
-        <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-filter" aria-hidden="true"></i> กรอง</button>
-        <a href="{{ route('admin.line-oa.logs') }}" class="tr-btn"><i class="fas fa-rotate" aria-hidden="true"></i> ล้าง</a>
-    </form>
-
-    <section class="tr-card">
+        </x-royal.toolbar>
         @if($logs->count())
             <div class="tr-table-wrap">
                 <table class="tr-table">

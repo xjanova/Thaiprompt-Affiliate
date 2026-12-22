@@ -9,43 +9,23 @@
         <a href="{{ route('admin.line-connections.export', request()->query()) }}" class="tr-btn"><i class="fas fa-file-export" aria-hidden="true"></i> ส่งออก CSV</a>
     </x-royal.page-header>
 
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="เชื่อมต่อทั้งหมด" :value="number_format($stats['total_connected'])" icon="fa-link" />
-        <x-royal.kpi label="ยืนยันแล้ว" :value="number_format($stats['verified'])" icon="fa-circle-check" tone="success" />
-        <x-royal.kpi label="เชื่อมต่อวันนี้" :value="number_format($stats['today'])" icon="fa-calendar-day" tone="info" />
-        <x-royal.kpi label="เชื่อมต่อสัปดาห์นี้" :value="number_format($stats['this_week'])" icon="fa-calendar-week" tone="warning" />
-    </div>
-
-    <x-royal.card title="ค้นหาและกรอง" icon="fa-filter">
-        <form method="GET" action="{{ route('admin.line-connections.index') }}" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr_auto] gap-3 items-end">
-            <div>
-                <label class="tr-label" for="f-search">ค้นหา</label>
-                <input id="f-search" type="text" name="search" value="{{ request('search') }}" placeholder="ชื่อ, อีเมล, เบอร์โทร, ชื่อ LINE, LINE User ID" class="tr-input">
-            </div>
-            <div>
-                <label class="tr-label" for="f-verified">สถานะการยืนยัน</label>
-                <select id="f-verified" name="verified" class="tr-select">
-                    <option value="">ทั้งหมด</option>
-                    <option value="1" @selected(request('verified') === '1')>ยืนยันแล้ว</option>
-                    <option value="0" @selected(request('verified') === '0')>ยังไม่ยืนยัน</option>
-                </select>
-            </div>
-            <div>
-                <label class="tr-label" for="f-from">เชื่อมต่อตั้งแต่วันที่</label>
-                <input id="f-from" type="date" name="date_from" value="{{ request('date_from') }}" class="tr-input">
-            </div>
-            <div>
-                <label class="tr-label" for="f-to">ถึงวันที่</label>
-                <input id="f-to" type="date" name="date_to" value="{{ request('date_to') }}" class="tr-input">
-            </div>
-            <div class="flex gap-2">
-                <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</button>
-                <a href="{{ route('admin.line-connections.index') }}" class="tr-btn"><i class="fas fa-rotate-left" aria-hidden="true"></i> ล้าง</a>
-            </div>
-        </form>
-    </x-royal.card>
+    <x-royal.stats :items="[
+        ['label' => 'เชื่อมต่อทั้งหมด', 'value' => number_format($stats['total_connected']), 'icon' => 'fa-link'],
+        ['label' => 'ยืนยันแล้ว', 'value' => number_format($stats['verified']), 'icon' => 'fa-circle-check', 'tone' => 'success'],
+        ['label' => 'เชื่อมต่อวันนี้', 'value' => number_format($stats['today']), 'icon' => 'fa-calendar-day', 'tone' => 'info'],
+        ['label' => 'เชื่อมต่อสัปดาห์นี้', 'value' => number_format($stats['this_week']), 'icon' => 'fa-calendar-week', 'tone' => 'warning'],
+    ]" />
 
     <section class="tr-card">
+        <x-royal.toolbar :action="route('admin.line-connections.index')" search="search" placeholder="ค้นหาชื่อ อีเมล เบอร์โทร ชื่อ LINE LINE User ID">
+            <select name="verified" class="tr-select" aria-label="สถานะการยืนยัน">
+                <option value="">ทุกสถานะการยืนยัน</option>
+                <option value="1" @selected(request('verified') === '1')>ยืนยันแล้ว</option>
+                <option value="0" @selected(request('verified') === '0')>ยังไม่ยืนยัน</option>
+            </select>
+            <input type="date" name="date_from" value="{{ request('date_from') }}" class="tr-input" aria-label="เชื่อมต่อตั้งแต่วันที่" title="เชื่อมต่อตั้งแต่วันที่">
+            <input type="date" name="date_to" value="{{ request('date_to') }}" class="tr-input" aria-label="ถึงวันที่" title="ถึงวันที่">
+        </x-royal.toolbar>
         @if($users->count())
             <label class="md:hidden flex items-center gap-3 px-4 py-3 border-b border-tr-border">
                 <input type="checkbox" class="tr-check" :checked="isAllSelected" @change="toggleSelectAll($event.target.checked)"> เลือกทั้งหมดในหน้านี้
@@ -103,7 +83,7 @@
     {{-- แถบทำรายการหลายคน --}}
     <div class="tr-bulk" x-show="selectedIds.length > 0" x-cloak>
         <span class="flex-1 min-w-[160px]">เลือก <b x-text="selectedIds.length"></b> รายการ</span>
-        <button type="button" class="tr-btn" style="background:transparent; color:#fff; border-color:#ffffff59;" @click="selectedIds = []">ล้าง</button>
+        <button type="button" class="tr-btn bg-transparent text-white" style="border-color:#ffffff59" @click="selectedIds = []">ล้าง</button>
         <button type="button" class="tr-btn tr-btn-danger" @click="openBulkConfirm()"><i class="fas fa-link-slash" aria-hidden="true"></i> ตัดการเชื่อมต่อที่เลือก</button>
     </div>
 

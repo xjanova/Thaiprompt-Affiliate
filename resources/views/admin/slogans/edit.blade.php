@@ -12,11 +12,11 @@
     </form>
 </x-royal.page-header>
 
-<div class="grid grid-cols-3 gap-3 md:gap-4 mb-4 md:mb-5">
-    <x-royal.kpi label="แสดงแล้ว" :value="number_format($slogan->display_count)" icon="fa-eye" />
-    <x-royal.kpi label="ลำดับความสำคัญ" :value="$slogan->priority.'/10'" icon="fa-star" tone="info" />
-    <x-royal.kpi label="สถานะ" :value="$slogan->is_active ? 'เปิด' : 'ปิด'" :icon="$slogan->is_active ? 'fa-circle-check' : 'fa-circle-minus'" :tone="$slogan->is_active ? 'success' : 'warning'" />
-</div>
+<x-royal.stats :items="[
+    ['label' => 'แสดงแล้ว', 'value' => number_format($slogan->display_count), 'icon' => 'fa-eye'],
+    ['label' => 'ลำดับความสำคัญ', 'value' => $slogan->priority.'/10', 'icon' => 'fa-star', 'tone' => 'info'],
+    ['label' => 'สถานะ', 'value' => $slogan->is_active ? 'เปิด' : 'ปิด', 'icon' => $slogan->is_active ? 'fa-circle-check' : 'fa-circle-minus', 'tone' => $slogan->is_active ? 'success' : 'warning'],
+]" />
 
 @include('admin.slogans._form', ['slogan' => $slogan, 'action' => route('admin.slogans.update', $slogan)])
 @endsection

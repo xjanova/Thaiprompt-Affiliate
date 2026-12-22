@@ -11,12 +11,12 @@
         <x-royal.status :tone="$tone" :icon="$icon" :label="$label" />
     </x-royal.page-header>
 
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="ผู้รับเป้าหมาย" :value="number_format($broadcast->total_recipients ?? 0)" unit="คน" icon="fa-users" />
-        <x-royal.kpi label="ส่งสำเร็จ" :value="number_format($broadcast->sent_count)" icon="fa-circle-check" tone="success" />
-        <x-royal.kpi label="ส่งไม่สำเร็จ" :value="number_format($broadcast->failed_count)" icon="fa-circle-xmark" tone="danger" />
-        <x-royal.kpi label="ความคืบหน้า" :value="number_format($broadcast->total_recipients > 0 ? $broadcast->sent_count / $broadcast->total_recipients * 100 : 0, 1)" unit="%" icon="fa-gauge-high" tone="info" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'ผู้รับเป้าหมาย', 'value' => number_format($broadcast->total_recipients ?? 0), 'unit' => 'คน', 'icon' => 'fa-users'],
+        ['label' => 'ส่งสำเร็จ', 'value' => number_format($broadcast->sent_count), 'icon' => 'fa-circle-check', 'tone' => 'success'],
+        ['label' => 'ส่งไม่สำเร็จ', 'value' => number_format($broadcast->failed_count), 'icon' => 'fa-circle-xmark', 'tone' => 'danger'],
+        ['label' => 'ความคืบหน้า', 'value' => number_format($broadcast->total_recipients > 0 ? $broadcast->sent_count / $broadcast->total_recipients * 100 : 0, 1), 'unit' => '%', 'icon' => 'fa-gauge-high', 'tone' => 'info'],
+    ]" />
 
     <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 md:gap-5 items-start">
         <x-royal.card title="เนื้อหาข้อความ" icon="fa-comment-dots" class="xl:col-span-2">

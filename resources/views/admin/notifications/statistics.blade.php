@@ -12,18 +12,12 @@
 @endphp
 
 <div class="space-y-4 md:space-y-5">
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="การแจ้งเตือนทั้งหมด" icon="fa-bell" :value="number_format($stats['total'])" />
-        <x-royal.kpi label="ยังไม่ได้อ่าน" icon="fa-envelope" tone="warning" :value="number_format($stats['unread'])" :note="$share($stats['unread'])" />
-        <x-royal.kpi label="อ่านแล้ว" icon="fa-envelope-open" tone="success" :value="number_format($stats['read'])" :note="'อัตราการอ่าน '.$stats['read_rate'].'%'" />
-        <x-royal.kpi label="ประกาศทั่วไป" icon="fa-bullhorn" tone="info" :value="number_format($stats['broadcast'])" :note="$share($stats['broadcast'])" />
-    </div>
-
-    <div class="grid grid-cols-3 gap-3 md:gap-4">
-        <x-royal.kpi label="วันนี้" icon="fa-clock" :value="number_format($stats['today'])" />
-        <x-royal.kpi label="สัปดาห์นี้" icon="fa-calendar-week" :value="number_format($stats['this_week'])" />
-        <x-royal.kpi label="เดือนนี้" icon="fa-calendar" :value="number_format($stats['this_month'])" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'การแจ้งเตือนทั้งหมด', 'value' => number_format($stats['total']), 'icon' => 'fa-bell', 'note' => 'วันนี้ '.number_format($stats['today']).' · สัปดาห์นี้ '.number_format($stats['this_week']).' · เดือนนี้ '.number_format($stats['this_month'])],
+        ['label' => 'ยังไม่ได้อ่าน', 'value' => number_format($stats['unread']), 'icon' => 'fa-envelope', 'note' => $share($stats['unread']), 'tone' => 'warning'],
+        ['label' => 'อ่านแล้ว', 'value' => number_format($stats['read']), 'icon' => 'fa-envelope-open', 'note' => 'อัตราการอ่าน '.$stats['read_rate'].'%', 'tone' => 'success'],
+        ['label' => 'ประกาศทั่วไป', 'value' => number_format($stats['broadcast']), 'icon' => 'fa-bullhorn', 'note' => $share($stats['broadcast']), 'tone' => 'info'],
+    ]" />
 
     <div class="grid xl:grid-cols-2 gap-4 md:gap-5 items-start">
         @include('admin.unified-reports._chart', ['title' => 'การแจ้งเตือนตามประเภท', 'icon' => 'fa-shapes', 'cfg' => [

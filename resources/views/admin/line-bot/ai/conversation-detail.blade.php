@@ -10,12 +10,12 @@
 <div class="space-y-4 md:space-y-5">
     <x-royal.page-header :title="'การสนทนา #'.$conversation->id" icon="fa-comments" :sub="($u->line_display_name ?? $u->name ?? 'ผู้ใช้ไม่ระบุชื่อ').' · '.($conversation->aiSetting->name ?? 'ไม่ระบุ AI')" :back="route('admin.line-bot.ai.conversations')" />
 
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="ข้อความ" :value="number_format($msgs->count())" icon="fa-envelope" />
-        <x-royal.kpi label="รวม Token" :value="number_format($msgs->sum('tokens_used'))" icon="fa-coins" tone="warning" />
-        <x-royal.kpi label="เวลาตอบเฉลี่ย" :value="number_format((float) $msgs->where('role', 'assistant')->avg('response_time'), 2)" unit="วินาที" icon="fa-gauge-high" tone="info" />
-        <x-royal.kpi label="ระยะเวลาสนทนา" :value="$conversation->created_at->diffForHumans($conversation->updated_at, true)" icon="fa-hourglass-half" tone="success" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'ข้อความ', 'value' => number_format($msgs->count()), 'icon' => 'fa-envelope'],
+        ['label' => 'รวม Token', 'value' => number_format($msgs->sum('tokens_used')), 'icon' => 'fa-coins', 'tone' => 'warning'],
+        ['label' => 'เวลาตอบเฉลี่ย', 'value' => number_format((float) $msgs->where('role', 'assistant')->avg('response_time'), 2), 'unit' => 'วินาที', 'icon' => 'fa-gauge-high', 'tone' => 'info'],
+        ['label' => 'ระยะเวลาสนทนา', 'value' => $conversation->created_at->diffForHumans($conversation->updated_at, true), 'icon' => 'fa-hourglass-half', 'tone' => 'success'],
+    ]" />
 
     <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 md:gap-5 items-start">
         <x-royal.card title="ข้อความในบทสนทนา" icon="fa-comment-dots" class="xl:col-span-2">

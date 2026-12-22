@@ -3,7 +3,7 @@
 @section('title', 'ตั้งค่าระบบ AI Gen')
 
 @section('content')
-<div x-data="aiGenSettings()" x-init="init()" class="space-y-6">
+<div x-data="aiGenSettings()" class="space-y-6">
 
     <x-royal.page-header title="ตั้งค่าระบบ AI Gen" icon="fa-gear" sub="จัดการ Wallet, ราคา, โปรโมชั่น และการตั้งค่าทั่วไป">
         <button type="button" @click="saveAll()" :disabled="saving" class="tr-btn tr-btn-primary">
@@ -326,7 +326,7 @@ function aiGenSettings() {
 
         async cleanupOldFiles() {
             const days = this.settings.auto_cleanup_days || 30;
-            if (!confirm('ต้องการลบภาพที่เก่ากว่า ' + days + ' วัน?')) return;
+            if (! await trAsk('ต้องการลบภาพที่เก่ากว่า ' + days + ' วัน?', { title: 'ล้างภาพเก่า', ok: 'ลบภาพ', tone: 'danger' })) return;
             try {
                 this.showToast('กำลังล้างภาพเก่า...', 'info');
                 const res = await fetch('{{ route("admin.ai-gen.storage.cleanup") }}', {

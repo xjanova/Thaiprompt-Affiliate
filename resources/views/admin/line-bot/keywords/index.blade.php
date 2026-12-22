@@ -11,30 +11,24 @@
         <a href="{{ route('admin.line-bot.keywords.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> สร้าง Keyword</a>
     </x-royal.page-header>
 
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="Keywords ทั้งหมด" :value="number_format($stats['total_keywords'])" icon="fa-tags" />
-        <x-royal.kpi label="เปิดใช้งาน" :value="number_format($stats['active_keywords'])" icon="fa-circle-check" tone="success" />
-        <x-royal.kpi label="ปิดใช้งาน" :value="number_format($stats['inactive_keywords'])" icon="fa-ban" tone="warning" />
-        <x-royal.kpi label="หมวดหมู่" :value="number_format($stats['by_category']->count())" icon="fa-folder" tone="info" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'Keywords ทั้งหมด', 'value' => number_format($stats['total_keywords']), 'icon' => 'fa-tags'],
+        ['label' => 'เปิดใช้งาน', 'value' => number_format($stats['active_keywords']), 'icon' => 'fa-circle-check', 'tone' => 'success'],
+        ['label' => 'ปิดใช้งาน', 'value' => number_format($stats['inactive_keywords']), 'icon' => 'fa-ban', 'tone' => 'warning'],
+        ['label' => 'หมวดหมู่', 'value' => number_format($stats['by_category']->count()), 'icon' => 'fa-folder', 'tone' => 'info'],
+    ]" />
 
     <div class="grid grid-cols-1 2xl:grid-cols-3 gap-4 md:gap-5 items-start">
         <div class="2xl:col-span-2 space-y-4">
-            <form method="GET" class="tr-card p-4 flex flex-wrap gap-2">
-                <input type="search" name="search" value="{{ request('search') }}" placeholder="ค้นหา Keyword..." class="tr-input flex-1 min-w-[12rem]" aria-label="ค้นหา Keyword">
-                <select name="category" class="tr-select w-full sm:w-48" aria-label="หมวดหมู่">
-                    <option value="">ทุกหมวดหมู่</option>
-                    @foreach($catLabel as $value => $label)
-                        <option value="{{ $value }}" @selected(request('category') === $value)>{{ $label }}</option>
-                    @endforeach
-                </select>
-                <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</button>
-                @if(request('search') || request('category'))
-                    <a href="{{ route('admin.line-bot.keywords.index') }}" class="tr-btn">ล้างตัวกรอง</a>
-                @endif
-            </form>
-
             <section class="tr-card">
+                <x-royal.toolbar :action="route('admin.line-bot.keywords.index')" search="search" placeholder="ค้นหา Keyword">
+                    <select name="category" class="tr-select" aria-label="หมวดหมู่">
+                        <option value="">ทุกหมวดหมู่</option>
+                        @foreach($catLabel as $value => $label)
+                            <option value="{{ $value }}" @selected(request('category') === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </x-royal.toolbar>
                 @if($keywords->count())
                     <div class="tr-table-wrap">
                         <table class="tr-table">

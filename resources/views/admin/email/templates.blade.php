@@ -44,9 +44,9 @@
         </div>
     @endif
 
-    <dialog x-ref="dlg" class="tr-dialog" style="width:min(900px, 94vw); max-width:94vw;" @click.self="close()" aria-label="ตัวอย่างเทมเพลตอีเมล">
+    <dialog x-ref="dlg" class="tr-dialog w-[min(900px,94vw)]" style="max-width:94vw" @click.self="close()" aria-label="ตัวอย่างเทมเพลตอีเมล">
         <div class="tr-modal-h"><i class="fas fa-envelope-open-text" aria-hidden="true"></i><h2>ตัวอย่างเทมเพลต</h2></div>
-        <div class="tr-modal-b space-y-3" style="max-height:70vh; overflow:auto;">
+        <div class="tr-modal-b space-y-3 max-h-[70vh] overflow-auto">
             <p x-show="loading" class="text-center text-tr-muted py-8"><i class="fas fa-spinner fa-spin" aria-hidden="true"></i> กำลังโหลดตัวอย่าง...</p>
             <div x-show="error" class="tr-alert is-danger"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i><div x-text="error"></div></div>
             <div x-show="data" class="space-y-3">
@@ -61,7 +61,7 @@
                     <button type="button" class="tr-btn tr-btn-sm" :class="tab === 'text' && 'tr-btn-primary'" @click="tab = 'text'">ข้อความล้วน</button>
                 </div>
                 {{-- sandbox ว่าง = สคริปต์ในเทมเพลตไม่ทำงาน --}}
-                <iframe x-show="tab === 'html'" sandbox="" :srcdoc="data?.body_html || ''" title="ตัวอย่าง HTML" class="w-full border border-tr-border rounded-lg" style="height:420px; background:#fff;"></iframe>
+                <iframe x-show="tab === 'html'" sandbox="" :srcdoc="data?.body_html || ''" title="ตัวอย่าง HTML" class="w-full border border-tr-border rounded-lg h-[420px] bg-white"></iframe>
                 <pre x-show="tab === 'text'" class="whitespace-pre-wrap text-sm text-tr-ink bg-tr-sunken rounded-lg p-4" x-text="data?.body_text || 'ไม่มีข้อความแบบ Plain Text'"></pre>
             </div>
         </div>

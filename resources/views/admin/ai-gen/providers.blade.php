@@ -3,7 +3,7 @@
 @section('title', 'จัดการ AI Providers')
 
 @section('content')
-<div x-data="aiProviders()" x-init="init()" class="space-y-6">
+<div x-data="aiProviders()" class="space-y-6">
 
     <x-royal.page-header title="ผู้ให้บริการสร้างภาพ / วิดีโอ" icon="fa-wand-magic-sparkles" sub="จัดการ AI Providers และการเชื่อมต่อ API">
         <button type="button" @click="openAddModal()" class="tr-btn tr-btn-primary">
@@ -11,15 +11,35 @@
         </button>
     </x-royal.page-header>
 
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="ทั้งหมด" value="0" icon="fa-server" tone="gold"
-            x-effect="$el.querySelector('.tr-kpi-value').textContent = providers.length" />
-        <x-royal.kpi label="ใช้งานอยู่" value="0" icon="fa-circle-check" tone="success"
-            x-effect="$el.querySelector('.tr-kpi-value').textContent = providers.filter(p => p.is_active).length" />
-        <x-royal.kpi label="รองรับภาพ" value="0" icon="fa-image" tone="info"
-            x-effect="$el.querySelector('.tr-kpi-value').textContent = providers.filter(p => p.type === 'image' || p.type === 'both').length" />
-        <x-royal.kpi label="รองรับวิดีโอ" value="0" icon="fa-film" tone="warning"
-            x-effect="$el.querySelector('.tr-kpi-value').textContent = providers.filter(p => p.type === 'video' || p.type === 'both').length" />
+    <div class="tr-card tr-stats">
+        <div class="tr-stat">
+            <i class="fas fa-server" aria-hidden="true"></i>
+            <span class="tr-stat-t">
+                <span class="tr-stat-l">ทั้งหมด</span>
+                <span class="tr-stat-v"><b x-text="providers.length">0</b></span>
+            </span>
+        </div>
+        <div class="tr-stat is-success">
+            <i class="fas fa-circle-check" aria-hidden="true"></i>
+            <span class="tr-stat-t">
+                <span class="tr-stat-l">ใช้งานอยู่</span>
+                <span class="tr-stat-v"><b x-text="providers.filter(p => p.is_active).length">0</b></span>
+            </span>
+        </div>
+        <div class="tr-stat is-info">
+            <i class="fas fa-image" aria-hidden="true"></i>
+            <span class="tr-stat-t">
+                <span class="tr-stat-l">รองรับภาพ</span>
+                <span class="tr-stat-v"><b x-text="providers.filter(p => p.type === 'image' || p.type === 'both').length">0</b></span>
+            </span>
+        </div>
+        <div class="tr-stat is-warning">
+            <i class="fas fa-film" aria-hidden="true"></i>
+            <span class="tr-stat-t">
+                <span class="tr-stat-l">รองรับวิดีโอ</span>
+                <span class="tr-stat-v"><b x-text="providers.filter(p => p.type === 'video' || p.type === 'both').length">0</b></span>
+            </span>
+        </div>
     </div>
 
     {{-- Loading --}}
@@ -549,7 +569,7 @@ function aiProviders() {
         },
 
         async deleteProvider(id) {
-            if (!confirm('ต้องการลบ Provider นี้?')) return;
+            if (! await trAsk('ต้องการลบ Provider นี้?', { title: 'ลบ Provider', ok: 'ลบ', tone: 'danger' })) return;
             try {
                 const res = await fetch(`/admin/ai-gen/providers/${id}`, {
                     method: 'DELETE',

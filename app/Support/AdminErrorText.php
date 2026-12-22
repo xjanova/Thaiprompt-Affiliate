@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
@@ -23,7 +24,8 @@ class AdminErrorText
             return $prefix === 'ทำรายการไม่สำเร็จ' ? $message : $prefix.': '.$message;
         }
 
-        report($e);
+        // SafeLog ตัดคีย์/โทเคนที่อาจติดมากับ URL ออกก่อนลง log
+        Log::error('admin: '.$prefix.' — '.SafeLog::exceptionMessage($e), ['at' => $e->getFile().':'.$e->getLine(), 'type' => $e::class]);
 
         return $prefix.' กรุณาลองใหม่ (รายละเอียดอยู่ใน log)';
     }

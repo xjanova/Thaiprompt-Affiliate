@@ -7,12 +7,12 @@
         <a href="{{ route('admin.ai-bots.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> สร้าง Bot ใหม่</a>
     </x-royal.page-header>
 
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4 mb-4">
-        <x-royal.kpi label="บอทของฉัน" :value="number_format($stats['total_bots'])" icon="fa-robot" />
-        <x-royal.kpi label="เปิดใช้งาน" :value="number_format($stats['active_bots'])" icon="fa-circle-check" tone="success" />
-        <x-royal.kpi label="บทสนทนา" :value="number_format($stats['total_conversations'])" icon="fa-comments" />
-        <x-royal.kpi label="ข้อความทั้งหมด" :value="number_format($stats['total_messages'])" icon="fa-paper-plane" />
-    </div>
+    <x-royal.stats class="mb-4" :items="[
+        ['label' => 'บอทของฉัน', 'value' => number_format($stats['total_bots']), 'icon' => 'fa-robot'],
+        ['label' => 'เปิดใช้งาน', 'value' => number_format($stats['active_bots']), 'icon' => 'fa-circle-check', 'tone' => 'success'],
+        ['label' => 'บทสนทนา', 'value' => number_format($stats['total_conversations']), 'icon' => 'fa-comments'],
+        ['label' => 'ข้อความทั้งหมด', 'value' => number_format($stats['total_messages']), 'icon' => 'fa-paper-plane'],
+    ]" />
 
     @if($bots->isEmpty())
         <x-royal.card>

@@ -129,11 +129,6 @@
 
     <x-royal.confirm />
 
-    {{-- ปุ่มตั้งค่าด่วน LINE OA: เฉพาะหน้าในหมวด LINE จะได้ไม่บังหน้าอื่น --}}
-    @if(request()->is('admin/line*'))
-        <x-line.quick-settings-panel />
-    @endif
-
     {{-- 🌸 น้อง Eve — ผู้ช่วย AI (หลังบ้านแอดมิน) --}}
     <x-eve.widget surface="admin" />
 

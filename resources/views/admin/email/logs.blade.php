@@ -6,36 +6,21 @@
 <x-royal.page-header title="ประวัติการส่งอีเมล" icon="fa-clock-rotate-left" sub="ตรวจสอบและติดตามสถานะการส่ง" :back="route('admin.email.index')" />
 
 <div class="space-y-4 md:space-y-5">
-    <x-royal.card>
-        <form method="GET" action="{{ route('admin.email.logs') }}" class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
-            <div>
-                <label class="tr-label" for="f-status">สถานะ</label>
-                <select id="f-status" name="status" class="tr-select w-full">
-                    <option value="">ทั้งหมด</option>
-                    <option value="sent" @selected(request('status') === 'sent')>ส่งแล้ว</option>
-                    <option value="failed" @selected(request('status') === 'failed')>ล้มเหลว</option>
-                    <option value="pending" @selected(request('status') === 'pending')>รอส่ง</option>
-                    <option value="bounced" @selected(request('status') === 'bounced')>ตีกลับ</option>
-                </select>
-            </div>
-            <div>
-                <label class="tr-label" for="f-provider">ผู้ให้บริการ</label>
-                <select id="f-provider" name="provider" class="tr-select w-full">
-                    <option value="">ทั้งหมด</option>
-                    <option value="gmail_api" @selected(request('provider') === 'gmail_api')>Gmail API</option>
-                    <option value="gmail_smtp" @selected(request('provider') === 'gmail_smtp')>Gmail SMTP</option>
-                    <option value="smtp" @selected(request('provider') === 'smtp')>SMTP</option>
-                </select>
-            </div>
-            <div>
-                <label class="tr-label" for="f-search">ค้นหา</label>
-                <input id="f-search" type="text" name="search" value="{{ request('search') }}" placeholder="อีเมล, เรื่อง..." class="tr-input w-full">
-            </div>
-            <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-filter" aria-hidden="true"></i> กรอง</button>
-        </form>
-    </x-royal.card>
-
     <x-royal.card flush>
+        <x-royal.toolbar :action="route('admin.email.logs')" search="search" placeholder="ค้นหาอีเมล เรื่อง">
+            <select name="status" class="tr-select" aria-label="สถานะ">
+                <option value="">ทุกสถานะ</option>
+                @foreach(['sent' => 'ส่งแล้ว', 'failed' => 'ล้มเหลว', 'pending' => 'รอส่ง', 'bounced' => 'ตีกลับ'] as $value => $label)
+                    <option value="{{ $value }}" @selected(request('status') === $value)>{{ $label }}</option>
+                @endforeach
+            </select>
+            <select name="provider" class="tr-select" aria-label="ผู้ให้บริการ">
+                <option value="">ทุกผู้ให้บริการ</option>
+                @foreach(['gmail_api' => 'Gmail API', 'gmail_smtp' => 'Gmail SMTP', 'smtp' => 'SMTP'] as $value => $label)
+                    <option value="{{ $value }}" @selected(request('provider') === $value)>{{ $label }}</option>
+                @endforeach
+            </select>
+        </x-royal.toolbar>
         <div class="tr-table-wrap">
             <table class="tr-table">
                 <thead><tr><th>ถึง</th><th>เรื่อง</th><th>ผู้ให้บริการ</th><th>สถานะ</th><th class="num">ความพยายาม</th><th>เวลา</th><th class="num">ดู</th></tr></thead>
@@ -56,9 +41,8 @@
                 </tbody>
             </table>
         </div>
-        @if($logs->hasPages())
-            <div class="p-4">{{ $logs->links('components.royal.pagination') }}</div>
-        @endif
     </x-royal.card>
+
+    {{ $logs->links('components.royal.pagination') }}
 </div>
 @endsection

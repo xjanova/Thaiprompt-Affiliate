@@ -28,12 +28,12 @@
         </form>
     </x-royal.page-header>
 
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="Driver ที่ใช้งาน" :value="strtoupper($currentDriver)" icon="fa-server" />
-        <x-royal.kpi label="สถานะ" :value="$current['status'] ? 'พร้อมใช้งาน' : 'ไม่พร้อม'" icon="fa-circle-check" :tone="$current['status'] ? 'success' : 'danger'" />
-        <x-royal.kpi label="ขนาดแคช" :value="$size ?? '-'" icon="fa-hard-drive" tone="info" />
-        <x-royal.kpi label="จำนวนรายการ" :value="is_numeric($items) ? number_format($items) : ($items ?? '-')" icon="fa-layer-group" tone="info" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'Driver ที่ใช้งาน', 'value' => strtoupper($currentDriver), 'icon' => 'fa-server'],
+        ['label' => 'สถานะ', 'value' => $current['status'] ? 'พร้อมใช้งาน' : 'ไม่พร้อม', 'icon' => 'fa-circle-check', 'tone' => $current['status'] ? 'success' : 'danger'],
+        ['label' => 'ขนาดแคช', 'value' => $size ?? '-', 'icon' => 'fa-hard-drive', 'tone' => 'info'],
+        ['label' => 'จำนวนรายการ', 'value' => is_numeric($items) ? number_format($items) : ($items ?? '-'), 'icon' => 'fa-layer-group', 'tone' => 'info'],
+    ]" />
 
     @if(!empty($currentStats['error']))
         <div class="tr-alert is-danger"><i class="fas fa-triangle-exclamation"></i><div>{{ $currentStats['error'] }}</div></div>
@@ -64,7 +64,7 @@
                         </span>
                     </div>
                     @if(!$status['status'])
-                        <p class="tr-help" style="color:var(--tr-danger);">{{ preg_replace('/^[^\p{L}\p{N}]+/u', '', $status['message'] ?? 'ไม่สามารถใช้งานได้') }}</p>
+                        <p class="tr-help text-tr-danger">{{ preg_replace('/^[^\p{L}\p{N}]+/u', '', $status['message'] ?? 'ไม่สามารถใช้งานได้') }}</p>
                     @endif
                     <div class="flex gap-2 mt-auto">
                         <button type="button" class="tr-btn tr-btn-sm flex-1" @click="test('{{ $key }}')" :disabled="testing === '{{ $key }}'">
@@ -112,7 +112,7 @@
                     <i class="fas fa-book" aria-hidden="true"></i>
                     <h2>คู่มือติดตั้ง <span x-text="guide.title"></span></h2>
                 </div>
-                <div class="tr-modal-b space-y-3" style="max-height:65vh; overflow:auto;">
+                <div class="tr-modal-b space-y-3 max-h-[65vh] overflow-auto">
                     <div>
                         <div class="font-semibold">สิ่งที่ต้องมี</div>
                         <ul class="list-disc pl-5">

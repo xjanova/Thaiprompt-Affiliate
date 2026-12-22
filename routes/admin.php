@@ -751,7 +751,6 @@ Route::prefix('auth')->name('auth.')->group(function () {
 Route::prefix('line-oa')->name('line-oa.')->group(function () {
     Route::get('/', [LineOaController::class, 'index'])->name('index');
     Route::put('/update', [LineOaController::class, 'update'])->name('update');
-    Route::patch('/quick-update', [LineOaController::class, 'quickUpdate'])->name('quick-update'); // Quick Settings Panel API
     Route::post('/test-message', [LineOaController::class, 'testMessage'])->name('test-message');
     Route::post('/test-connection', [LineOaController::class, 'testConnection'])->name('test-connection');
     Route::get('/line-users', [LineOaController::class, 'getLineUsers'])->name('line-users');
@@ -794,7 +793,6 @@ Route::prefix('line-bot')->name('line-bot.')->group(function () {
 
         // Knowledge Base
         Route::get('/{aiSettingId}/knowledge', [LineBotAiController::class, 'knowledgeIndex'])->name('knowledge.index');
-        Route::get('/{aiSettingId}/knowledge/create', [LineBotAiController::class, 'knowledgeCreate'])->name('knowledge.create');
         Route::post('/{aiSettingId}/knowledge', [LineBotAiController::class, 'knowledgeStore'])->name('knowledge.store');
         Route::post('/{aiSettingId}/knowledge/{knowledgeId}/sync', [LineBotAiController::class, 'knowledgeSync'])->name('knowledge.sync');
         Route::delete('/{aiSettingId}/knowledge/{knowledgeId}', [LineBotAiController::class, 'knowledgeDestroy'])->name('knowledge.destroy');
@@ -1603,10 +1601,6 @@ Route::prefix('tokens')->name('tokens.')->group(function () {
     // CoinMarketCap Integration
     Route::post('/{id}/sync-cmc', [TokenManagementController::class, 'syncWithCMC'])->name('sync-cmc');
     Route::post('/{id}/link-cmc', [TokenManagementController::class, 'linkCMC'])->name('link-cmc');
-    Route::get('/{id}/cmc-logs', [TokenManagementController::class, 'cmcLogs'])->name('cmc-logs');
-
-    // Control Actions History
-    Route::get('/{id}/control-actions', [TokenManagementController::class, 'controlActions'])->name('control-actions');
 
     // Token Settings
     Route::get('/{id}/edit', [TokenManagementController::class, 'edit'])->name('edit');
@@ -2920,8 +2914,8 @@ Route::prefix('fortune')->name('fortune.')->group(function () {
         //    (config/menus.php, dashboard, settings, floating-bills, sidebar) ถ้าลบชื่อจะพังหมด
         //    status key ตรงกันอยู่แล้ว: paid / pending / floating / free
         Route::get('/', fn () => redirect()->route('admin.fortune.bills.index', request()->query()))->name('index');
-        Route::get('/search-users', [FortuneBillingController::class, 'searchUsers'])->name('search-users');
         Route::get('/floating-bills', [FortuneBillingController::class, 'floatingBills'])->name('floating-bills');
+        Route::get('/search-users', [FortuneBillingController::class, 'searchUsers'])->name('search-users');
         Route::post('/{reading}/assign', [FortuneBillingController::class, 'assignToUser'])->name('assign');
         Route::post('/{reading}/manual-confirm', [FortuneBillingController::class, 'manualConfirm'])->name('manual-confirm');
         Route::post('/{reading}/void', [FortuneBillingController::class, 'void'])->name('void');

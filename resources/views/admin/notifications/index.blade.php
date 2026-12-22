@@ -10,39 +10,26 @@
 </x-royal.page-header>
 
 <div class="space-y-4 md:space-y-5">
-    <x-royal.card>
-        <form method="GET" action="{{ route('admin.notifications.index') }}" class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
-            <div>
-                <label class="tr-label" for="f-type">ประเภท</label>
-                <select id="f-type" name="type" class="tr-select w-full">
-                    <option value="">ทั้งหมด</option>
-                    @foreach(['system' => 'ระบบ', 'announcement' => 'ประกาศ', 'alert' => 'แจ้งเตือน', 'wallet' => 'กระเป๋าเงิน', 'withdrawal' => 'ถอนเงิน', 'commission' => 'คอมมิชชั่น'] as $value => $label)
-                        <option value="{{ $value }}" @selected(request('type') === $value)>{{ $label }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label class="tr-label" for="f-priority">ระดับความสำคัญ</label>
-                <select id="f-priority" name="priority" class="tr-select w-full">
-                    <option value="">ทั้งหมด</option>
-                    @foreach(['low' => 'ต่ำ', 'normal' => 'ปกติ', 'high' => 'สูง', 'urgent' => 'เร่งด่วน'] as $value => $label)
-                        <option value="{{ $value }}" @selected(request('priority') === $value)>{{ $label }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label class="tr-label" for="f-broadcast">ประเภทการส่ง</label>
-                <select id="f-broadcast" name="is_broadcast" class="tr-select w-full">
-                    <option value="">ทั้งหมด</option>
-                    <option value="1" @selected(request('is_broadcast') === '1')>ประกาศทั่วไป</option>
-                    <option value="0" @selected(request('is_broadcast') === '0')>รายบุคคล</option>
-                </select>
-            </div>
-            <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</button>
-        </form>
-    </x-royal.card>
-
     <x-royal.card flush>
+        <x-royal.toolbar :action="route('admin.notifications.index')">
+            <select name="type" class="tr-select" aria-label="ประเภท">
+                <option value="">ทุกประเภท</option>
+                @foreach(['system' => 'ระบบ', 'announcement' => 'ประกาศ', 'alert' => 'แจ้งเตือน', 'wallet' => 'กระเป๋าเงิน', 'withdrawal' => 'ถอนเงิน', 'commission' => 'คอมมิชชั่น'] as $value => $label)
+                    <option value="{{ $value }}" @selected(request('type') === $value)>{{ $label }}</option>
+                @endforeach
+            </select>
+            <select name="priority" class="tr-select" aria-label="ระดับความสำคัญ">
+                <option value="">ทุกระดับความสำคัญ</option>
+                @foreach(['low' => 'ต่ำ', 'normal' => 'ปกติ', 'high' => 'สูง', 'urgent' => 'เร่งด่วน'] as $value => $label)
+                    <option value="{{ $value }}" @selected(request('priority') === $value)>{{ $label }}</option>
+                @endforeach
+            </select>
+            <select name="is_broadcast" class="tr-select" aria-label="ประเภทการส่ง">
+                <option value="">ทุกการส่ง</option>
+                <option value="1" @selected(request('is_broadcast') === '1')>ประกาศทั่วไป</option>
+                <option value="0" @selected(request('is_broadcast') === '0')>รายบุคคล</option>
+            </select>
+        </x-royal.toolbar>
         <div class="tr-table-wrap">
             <table class="tr-table">
                 <thead><tr><th>หัวข้อ</th><th>ผู้รับ</th><th>ประเภท</th><th>ความสำคัญ</th><th>สถานะ</th><th>วันที่สร้าง</th><th class="num">จัดการ</th></tr></thead>
@@ -96,9 +83,8 @@
                 </tbody>
             </table>
         </div>
-        @if($notifications->hasPages())
-            <div class="p-4">{{ $notifications->links('components.royal.pagination') }}</div>
-        @endif
     </x-royal.card>
+
+    {{ $notifications->links('components.royal.pagination') }}
 </div>
 @endsection

@@ -340,7 +340,7 @@ class EmailController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to preview template: '.$e->getMessage(),
+                'message' => 'แสดงตัวอย่างเทมเพลตไม่สำเร็จ',
             ], 500);
         }
     }

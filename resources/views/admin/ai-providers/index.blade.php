@@ -20,12 +20,12 @@
     </x-royal.page-header>
 
     @if($providers->count() > 0)
-        <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4 mb-4">
-            <x-royal.kpi label="ผู้ให้บริการทั้งหมด" :value="$providers->count()" icon="fa-server" />
-            <x-royal.kpi label="เปิดใช้งาน" :value="$providers->where('is_active', true)->count()" icon="fa-circle-check" tone="success" />
-            <x-royal.kpi label="โมเดลทั้งหมด" :value="$providers->sum(fn ($p) => $p->models->count())" icon="fa-robot" />
-            <x-royal.kpi label="ตั้งค่า API Key แล้ว" :value="$providers->filter(fn ($p) => ! empty($p->config['api_key']))->count()" icon="fa-key" tone="info" />
-        </div>
+        <x-royal.stats class="mb-4" :items="[
+            ['label' => 'ผู้ให้บริการทั้งหมด', 'value' => $providers->count(), 'icon' => 'fa-server'],
+            ['label' => 'เปิดใช้งาน', 'value' => $providers->where('is_active', true)->count(), 'icon' => 'fa-circle-check', 'tone' => 'success'],
+            ['label' => 'โมเดลทั้งหมด', 'value' => $providers->sum(fn ($p) => $p->models->count()), 'icon' => 'fa-robot'],
+            ['label' => 'ตั้งค่า API Key แล้ว', 'value' => $providers->filter(fn ($p) => ! empty($p->config['api_key']))->count(), 'icon' => 'fa-key', 'tone' => 'info'],
+        ]" />
 
         <div class="grid 2xl:grid-cols-2 gap-4 items-start">
             @foreach($providers as $provider)
@@ -145,7 +145,7 @@
 
     {{-- ทดสอบแชท --}}
     <div class="tr-modal" x-show="chat.show" x-cloak @keydown.escape.window="chat.show = false" @click.self="chat.show = false">
-        <div class="tr-modal-box" style="width: min(600px, 100%);" role="dialog" aria-modal="true" aria-label="ทดสอบ AI Chat">
+        <div class="tr-modal-box w-[min(600px,100%)]" role="dialog" aria-modal="true" aria-label="ทดสอบ AI Chat">
             <div class="tr-modal-h">
                 <i class="fas fa-comments" aria-hidden="true"></i>
                 <h2>ทดสอบแชท · <span x-text="chat.name"></span></h2>
@@ -156,7 +156,7 @@
                     <option value="">เลือก Model</option>
                     <template x-for="m in chat.models" :key="m.id"><option :value="m.id" x-text="m.display_name" :selected="m.id == chat.model"></option></template>
                 </select>
-                <div class="overflow-y-auto space-y-2 bg-tr-sunken rounded-lg p-3" style="height: 300px;" x-ref="messages">
+                <div class="overflow-y-auto space-y-2 bg-tr-sunken rounded-lg p-3 h-[300px]" x-ref="messages">
                     <template x-for="(msg, i) in chat.messages" :key="i">
                         <div class="rounded-lg p-3 whitespace-pre-line break-words border border-tr-border"
                              :class="msg.role === 'user' ? 'bg-tr-raised ml-8' : (msg.role === 'error' ? 'bg-tr-danger-soft text-tr-danger mr-8' : 'bg-tr-surface mr-8')">

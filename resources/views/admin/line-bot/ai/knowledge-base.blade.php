@@ -58,7 +58,7 @@
             <div class="tr-modal-h"><i class="fas fa-plus" aria-hidden="true"></i><h2 id="kb-title">เพิ่มฐานความรู้</h2></div>
             <form method="POST" action="{{ route('admin.line-bot.ai.knowledge.store', $aiSetting->id) }}" enctype="multipart/form-data" data-once>
                 @csrf
-                <div class="tr-modal-b" style="max-height:65vh; overflow-y:auto;">@include('admin.line-bot.ai.knowledge._form')</div>
+                <div class="tr-modal-b max-h-[65vh] overflow-y-auto">@include('admin.line-bot.ai.knowledge._form')</div>
                 <div class="tr-modal-f">
                     <button type="button" class="tr-btn" @click="showAddModal = false">ยกเลิก</button>
                     <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่ม</button>

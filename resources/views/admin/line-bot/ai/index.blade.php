@@ -11,12 +11,12 @@
         <a href="{{ route('admin.line-bot.ai.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่ม AI ใหม่</a>
     </x-royal.page-header>
 
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="การตั้งค่า AI ทั้งหมด" :value="number_format($aiSettings->count())" icon="fa-robot" />
-        <x-royal.kpi label="AI ที่เปิดใช้งาน" :value="number_format($aiSettings->where('is_active', true)->count())" icon="fa-circle-check" tone="success" />
-        <x-royal.kpi label="ฐานความรู้" :value="number_format($aiSettings->sum(fn ($s) => $s->knowledgeBases->count()))" icon="fa-book" tone="info" />
-        <x-royal.kpi label="บทสนทนาวันนี้" :value="number_format($todayConversations)" icon="fa-comments" tone="warning" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'การตั้งค่า AI ทั้งหมด', 'value' => number_format($aiSettings->count()), 'icon' => 'fa-robot'],
+        ['label' => 'AI ที่เปิดใช้งาน', 'value' => number_format($aiSettings->where('is_active', true)->count()), 'icon' => 'fa-circle-check', 'tone' => 'success'],
+        ['label' => 'ฐานความรู้', 'value' => number_format($aiSettings->sum(fn ($s) => $s->knowledgeBases->count())), 'icon' => 'fa-book', 'tone' => 'info'],
+        ['label' => 'บทสนทนาวันนี้', 'value' => number_format($todayConversations), 'icon' => 'fa-comments', 'tone' => 'warning'],
+    ]" />
 
     <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 md:gap-5">
         @forelse($aiSettings as $setting)

@@ -11,19 +11,36 @@
         </span>
     </x-royal.page-header>
 
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4 mb-4">
-        <x-royal.kpi label="การใช้งาน CPU" :value="number_format($summary['cpu_usage'], 1) . '%'" icon="fa-microchip" x-ref="cpu">
-            <span class="tr-pill" :class="level(data.cpu_usage).tone" x-text="level(data.cpu_usage).text"></span>
-        </x-royal.kpi>
-        <x-royal.kpi label="การใช้หน่วยความจำ" :value="number_format($summary['memory_usage'], 1) . '%'" icon="fa-memory" x-ref="memory">
-            <span class="tr-pill" :class="level(data.memory_usage).tone" x-text="level(data.memory_usage).text"></span>
-        </x-royal.kpi>
-        <x-royal.kpi label="คำขอต่อนาที" :value="number_format($summary['requests_per_minute'])" icon="fa-right-left" x-ref="requests">
-            <span class="tr-kpi-note block" x-text="trend.requests">คงที่</span>
-        </x-royal.kpi>
-        <x-royal.kpi label="การสนทนาที่ใช้งานอยู่" :value="number_format($summary['active_conversations'])" icon="fa-comments" x-ref="conversations">
-            <span class="tr-kpi-note block" x-text="trend.conversations">คงที่</span>
-        </x-royal.kpi>
+    {{-- ตัวเลขสด: JS เขียนทับ [data-value] จึงใช้โครง tr-stats ตรง ๆ --}}
+    <div class="tr-card tr-stats mb-4">
+        <div class="tr-stat" x-ref="cpu">
+            <i class="fas fa-microchip" aria-hidden="true"></i>
+            <span class="tr-stat-t">
+                <span class="tr-stat-l">การใช้งาน CPU</span>
+                <span class="tr-stat-v"><b data-value>{{ number_format($summary['cpu_usage'], 1) }}%</b><span class="tr-pill" :class="level(data.cpu_usage).tone" x-text="level(data.cpu_usage).text"></span></span>
+            </span>
+        </div>
+        <div class="tr-stat" x-ref="memory">
+            <i class="fas fa-memory" aria-hidden="true"></i>
+            <span class="tr-stat-t">
+                <span class="tr-stat-l">การใช้หน่วยความจำ</span>
+                <span class="tr-stat-v"><b data-value>{{ number_format($summary['memory_usage'], 1) }}%</b><span class="tr-pill" :class="level(data.memory_usage).tone" x-text="level(data.memory_usage).text"></span></span>
+            </span>
+        </div>
+        <div class="tr-stat" x-ref="requests">
+            <i class="fas fa-right-left" aria-hidden="true"></i>
+            <span class="tr-stat-t">
+                <span class="tr-stat-l">คำขอต่อนาที</span>
+                <span class="tr-stat-v"><b data-value>{{ number_format($summary['requests_per_minute']) }}</b><span class="tr-hint" x-text="trend.requests">คงที่</span></span>
+            </span>
+        </div>
+        <div class="tr-stat" x-ref="conversations">
+            <i class="fas fa-comments" aria-hidden="true"></i>
+            <span class="tr-stat-t">
+                <span class="tr-stat-l">การสนทนาที่ใช้งานอยู่</span>
+                <span class="tr-stat-v"><b data-value>{{ number_format($summary['active_conversations']) }}</b><span class="tr-hint" x-text="trend.conversations">คงที่</span></span>
+            </span>
+        </div>
     </div>
 
     <div class="grid xl:grid-cols-2 gap-4">
@@ -34,7 +51,7 @@
             'memoryChart' => ['แนวโน้มการใช้หน่วยความจำ (%)', 'fa-memory'],
         ] as $canvas => [$label, $icon])
             <x-royal.card :title="$label" :icon="$icon" hint="24 ชั่วโมงที่ผ่านมา">
-                <div class="relative" style="height: 260px;"><canvas id="{{ $canvas }}" aria-label="{{ $label }}" role="img"></canvas></div>
+                <div class="relative h-[260px]"><canvas id="{{ $canvas }}" aria-label="{{ $label }}" role="img"></canvas></div>
             </x-royal.card>
         @endforeach
     </div>
@@ -61,7 +78,7 @@ function aiMonitor() {
             if (Math.abs(d) < 0.1) return 'คงที่';
             return (d > 0 ? 'เพิ่มขึ้น +' : 'ลดลง ') + d.toFixed(1);
         },
-        set(ref, text) { this.$refs[ref].querySelector('.tr-kpi-value').textContent = text; },
+        set(ref, text) { this.$refs[ref].querySelector('[data-value]').textContent = text; },
 
         init() {
             // รอให้สคริปต์ Chart.js ท้ายหน้าโหลดเสร็จก่อน

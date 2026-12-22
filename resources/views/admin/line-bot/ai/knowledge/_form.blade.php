@@ -1,4 +1,4 @@
-{{-- ฟอร์มเพิ่มฐานความรู้ ใช้ร่วมกันระหว่าง modal ในหน้า knowledge-base และหน้า knowledge/create
+{{-- ฟอร์มเพิ่มฐานความรู้ ใช้ร่วมกันระหว่าง modal ในหน้า knowledge-base
      ชื่อ field ต้องตรงกับ LineBotAiController@knowledgeStore: name, type, source, content, file, priority, is_active --}}
 <div class="space-y-4" x-data="{ type: @js(old('type', 'text')) }">
     <fieldset>

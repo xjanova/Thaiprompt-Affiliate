@@ -6,11 +6,11 @@
 <x-royal.page-header title="ส่ง Push Notification" icon="fa-paper-plane" sub="ส่งข้อความถึงผู้ใช้แอปมือถือ" :back="route('admin.mobile-app.push.index')" />
 
 <div class="space-y-4 md:space-y-5">
-    <div class="grid grid-cols-3 gap-3 md:gap-4">
-        <x-royal.kpi label="เครื่องที่รับได้" :value="number_format($totalDevices)" icon="fa-mobile-screen" />
-        <x-royal.kpi label="iOS" :value="number_format($iosDevices)" icon="fa-mobile" tone="info" />
-        <x-royal.kpi label="Android" :value="number_format($androidDevices)" icon="fa-robot" tone="success" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'เครื่องที่รับได้', 'value' => number_format($totalDevices), 'icon' => 'fa-mobile-screen'],
+        ['label' => 'iOS', 'value' => number_format($iosDevices), 'icon' => 'fa-mobile', 'tone' => 'info'],
+        ['label' => 'Android', 'value' => number_format($androidDevices), 'icon' => 'fa-robot', 'tone' => 'success'],
+    ]" />
 
     <form action="{{ route('admin.mobile-app.push.store') }}" method="POST" class="grid grid-cols-1 xl:grid-cols-3 gap-4 md:gap-5 items-start"
           data-confirm-title="ยืนยันการส่ง Push" data-confirm="ส่งข้อความนี้ถึงผู้ใช้แอปตามกลุ่มที่เลือก? (ถ้าตั้งเวลาไว้จะส่งตามเวลานั้น) ส่งแล้วเรียกคืนไม่ได้" data-confirm-ok="ส่ง">

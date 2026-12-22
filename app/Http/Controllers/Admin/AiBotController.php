@@ -303,9 +303,11 @@ class AiBotController extends Controller
                 ], 500);
             }
         } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error('AiBotController: '.\App\Support\SafeLog::exceptionMessage($e));
+
             return response()->json([
                 'success' => false,
-                'error' => $e->getMessage(),
+                'error' => 'ทดสอบบอทไม่สำเร็จ กรุณาตรวจการตั้งค่า AI',
             ], 500);
         }
     }

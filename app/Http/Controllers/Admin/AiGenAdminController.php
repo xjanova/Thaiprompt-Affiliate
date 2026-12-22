@@ -42,11 +42,11 @@ class AiGenAdminController extends Controller
             if ($request->wantsJson() || $request->ajax()) {
                 return response()->json([
                     'success' => false,
-                    'error' => $e->getMessage(),
+                    'error' => \App\Support\AdminErrorText::from($e),
                 ], 500);
             }
 
-            return back()->with('error', $e->getMessage());
+            return back()->with('error', \App\Support\AdminErrorText::from($e));
         }
     }
 
@@ -81,7 +81,7 @@ class AiGenAdminController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'error' => $e->getMessage(),
+                'error' => \App\Support\AdminErrorText::from($e),
             ], 500);
         }
     }
@@ -114,7 +114,7 @@ class AiGenAdminController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'error' => $e->getMessage(),
+                'error' => \App\Support\AdminErrorText::from($e),
             ], 500);
         }
     }
@@ -149,7 +149,7 @@ class AiGenAdminController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'error' => $e->getMessage(),
+                'error' => \App\Support\AdminErrorText::from($e),
             ], 500);
         }
     }
@@ -183,7 +183,7 @@ class AiGenAdminController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'error' => $e->getMessage(),
+                'error' => \App\Support\AdminErrorText::from($e),
             ], 500);
         }
     }
@@ -204,7 +204,7 @@ class AiGenAdminController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'error' => $e->getMessage(),
+                'error' => \App\Support\AdminErrorText::from($e),
             ], 500);
         }
     }
@@ -304,7 +304,7 @@ class AiGenAdminController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'error' => $e->getMessage(),
+                'error' => \App\Support\AdminErrorText::from($e),
             ], 500);
         }
     }
@@ -388,7 +388,7 @@ class AiGenAdminController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'error' => $e->getMessage(),
+                'error' => \App\Support\AdminErrorText::from($e),
             ], 500);
         }
     }

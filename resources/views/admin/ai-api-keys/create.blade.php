@@ -1,114 +1,100 @@
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', $pageTitle)
 
 @section('content')
-{{-- ════════════════════════════════════════════════════════════
-     หน้า: เพิ่ม AI API Key (ธีม V4 "นวลทองคำ")
-     ── ฟอร์มเพิ่ม key พร้อม cascading model/base-url ตาม provider
-     ── คงฟังก์ชัน/field/route/AJAX/Alpine เดิม 100%
-     ════════════════════════════════════════════════════════════ --}}
-<div x-data="createApiKey()" style="display:flex;flex-direction:column;gap:18px;">
+<div x-data="createApiKey()">
 
-    <x-royal.page-header :title="$pageTitle" icon="fa-key" :back="route('admin.ai-api-keys.index')" />
+    <x-royal.page-header :title="$pageTitle" icon="fa-key" sub="เพิ่มคีย์ของผู้ให้บริการ AI เข้าระบบ" :back="route('admin.ai-api-keys.index')" />
 
-    {{-- ── ฟอร์มหลัก ── --}}
-    <div class="tp-card">
-        <form @submit.prevent="submitForm()" class="grid grid-cols-1 lg:grid-cols-2 items-start" style="gap:18px;">
-
-            {{-- ชื่อ Key --}}
+    <form @submit.prevent="submitForm()">
+        <section class="tr-card">
+            <x-royal.section title="ข้อมูลคีย์" icon="fa-key" hint="API Key ถูกเข้ารหัสก่อนบันทึก">
+                <div class="grid md:grid-cols-2 gap-4">
             <div>
-                <label class="tp-muted" style="display:block;font-weight:700;font-size:.82rem;margin-bottom:6px;color:var(--ink);">
-                    ชื่อ Key <span style="color:var(--tr-danger);">*</span>
+                <label class="block font-bold text-sm mb-1.5 text-tr-ink">
+                    ชื่อ Key <span class="text-tr-danger">*</span>
                 </label>
                 <input type="text" x-model="form.name" required
                        placeholder="เช่น Grok Key #1, Production Key"
-                       class="tp-input" style="width:100%;">
+                       class="tr-input w-full">
             </div>
-
-            {{-- Provider --}}
             <div>
-                <label class="tp-muted" style="display:block;font-weight:700;font-size:.82rem;margin-bottom:6px;color:var(--ink);">
-                    Provider <span style="color:var(--tr-danger);">*</span>
+                <label class="block font-bold text-sm mb-1.5 text-tr-ink">
+                    Provider <span class="text-tr-danger">*</span>
                 </label>
-                <select x-model="form.provider" @change="onProviderChange()" required class="tp-input" style="width:100%;">
+                <select x-model="form.provider" @change="onProviderChange()" required class="tr-select w-full">
                     <option value="">-- เลือก Provider --</option>
                     @foreach($providers as $key => $name)
                     <option value="{{ $key }}" {{ $provider === $key ? 'selected' : '' }}>{{ $name }}</option>
                     @endforeach
                 </select>
             </div>
-
-            {{-- Model — cascading dropdown ตาม provider --}}
             <div x-show="form.provider && availableModels.length > 0" x-cloak>
-                <label class="tp-muted" style="display:block;font-weight:700;font-size:.82rem;margin-bottom:6px;color:var(--ink);">
-                    Model <span class="tp-muted" style="font-weight:400;font-size:.72rem;">(ค่า default ของ provider จะใช้ตัวแรก)</span>
+                <label class="block font-bold text-sm mb-1.5 text-tr-ink">
+                    Model <span class="text-tr-muted font-normal text-xs">(ค่า default ของ provider จะใช้ตัวแรก)</span>
                 </label>
-                <select x-model="form.model" class="tp-input" style="width:100%;">
+                <select x-model="form.model" class="tr-select w-full">
                     <option value="">-- ใช้ค่า default ของ provider --</option>
                     <template x-for="m in availableModels" :key="m">
                         <option :value="m" x-text="(modelLabels[form.provider] || {})[m] || m"></option>
                     </template>
                 </select>
-                <p class="tp-muted" style="margin-top:6px;font-size:.76rem;">
+                <p class="text-tr-muted mt-1.5 text-xs">
                     เลือก model ที่จะใช้กับ key นี้ — ถ้าไม่เลือก จะใช้ตัวแรก:
-                    <span style="font-family:monospace;color:var(--ink);" x-text="availableModels[0] || '—'"></span>
+                    <span class="font-mono text-tr-ink" x-text="availableModels[0] || '—'"></span>
                 </p>
             </div>
-
-            {{-- Base URL — สำหรับ provider ที่มี endpoint ต่างกัน (Xiaomi, custom proxy) --}}
             <div x-show="form.provider" x-cloak>
-                <label class="tp-muted" style="display:block;font-weight:700;font-size:.82rem;margin-bottom:6px;color:var(--ink);">
+                <label class="block font-bold text-sm mb-1.5 text-tr-ink">
                     Custom Base URL
-                    <span class="tp-muted" style="font-weight:400;font-size:.72rem;">(เลือกใช้ — ปล่อยว่างเพื่อใช้ default)</span>
+                    <span class="text-tr-muted font-normal text-xs">(เลือกใช้ — ปล่อยว่างเพื่อใช้ default)</span>
                 </label>
                 {{-- ช่องนี้อยู่ติดก่อนช่อง API Key เบราว์เซอร์จึงเดาว่าเป็นช่องอีเมล — readonly จนกว่าจะคลิก กันเติมอัตโนมัติตอนเปิดหน้า --}}
                 <input type="url" x-model="form.base_url"
                        autocomplete="off" data-lpignore="true" data-1p-ignore
                        readonly @focus="$el.readOnly = false"
                        :placeholder="defaultBaseUrl || 'https://api.example.com/v1'"
-                       class="tp-input" style="width:100%;font-family:monospace;font-size:.82rem;">
-                <p class="tp-muted" style="margin-top:6px;font-size:.76rem;">
+                       class="tr-input w-full font-mono text-sm">
+                <p class="text-tr-muted mt-1.5 text-xs">
                     Default ของ provider:
-                    <span style="font-family:monospace;color:var(--ink);" x-text="defaultBaseUrl || '—'"></span>
+                    <span class="font-mono text-tr-ink" x-text="defaultBaseUrl || '—'"></span>
                 </p>
             </div>
-
-            {{-- API Key --}}
+                </div>
             <div>
-                <label class="tp-muted" style="display:block;font-weight:700;font-size:.82rem;margin-bottom:6px;color:var(--ink);">
-                    API Key <span style="color:var(--tr-danger);">*</span>
+                <label class="block font-bold text-sm mb-1.5 text-tr-ink">
+                    API Key <span class="text-tr-danger">*</span>
                 </label>
-                <div style="position:relative;">
+                <div class="relative">
                     <input :type="showApiKey ? 'text' : 'password'" x-model="form.api_key" required
                            autocomplete="new-password" data-lpignore="true" data-1p-ignore
                            readonly @focus="$el.readOnly = false"
                            placeholder="sk-xxxx... หรือ gsk_xxxx..."
-                           class="tp-input" style="width:100%;padding-right:42px;font-family:monospace;font-size:.82rem;">
+                           class="tr-input w-full pr-10 font-mono text-sm">
                     {{-- ปุ่มตา: แสดง/ซ่อน api key --}}
-                    <button type="button" @click="showApiKey = !showApiKey"
-                            style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--ink2);">
+                    <button class="absolute right-3 top-1/2 -translate-y-1/2 bg-transparent border-0 cursor-pointer text-tr-muted" type="button" @click="showApiKey = !showApiKey"
+                            aria-label="แสดง/ซ่อน API Key" title="แสดง/ซ่อน API Key">
                         <i class="fas" :class="showApiKey ? 'fa-eye-slash' : 'fa-eye'"></i>
                     </button>
                 </div>
-                <p class="tp-muted" style="margin-top:6px;font-size:.76rem;">API Key จะถูกเข้ารหัสก่อนบันทึก</p>
+                <p class="text-tr-muted mt-1.5 text-xs">API Key จะถูกเข้ารหัสก่อนบันทึก</p>
             </div>
+            </x-royal.section>
 
-            {{-- Priority --}}
+            <x-royal.section title="การเลือกใช้" icon="fa-sliders" hint="ลำดับและงานที่คีย์นี้รับ">
             <div>
-                <label class="tp-muted" style="display:block;font-weight:700;font-size:.82rem;margin-bottom:6px;color:var(--ink);">Priority</label>
+                <label class="block font-bold text-sm mb-1.5 text-tr-ink">Priority</label>
                 <input type="number" x-model="form.priority" min="0" max="100"
                        placeholder="0-100 (สูง = ใช้ก่อน)"
-                       class="tp-input" style="width:100%;">
-                <p class="tp-muted" style="margin-top:6px;font-size:.76rem;">ค่า priority สูงจะถูกเลือกใช้ก่อนในโหมด Priority และ Failover</p>
+                       class="tr-input w-full">
+                <p class="text-tr-muted mt-1.5 text-xs">ค่า priority สูงจะถูกเลือกใช้ก่อนในโหมด Priority และ Failover</p>
             </div>
-
-            {{-- (2026-05-02) Purpose — จำกัดการใช้ key ตามวัตถุประสงค์ --}}
             <div>
-                <label class="tp-muted" style="display:block;font-weight:700;font-size:.82rem;margin-bottom:6px;color:var(--ink);">
+                <label class="block font-bold text-sm mb-1.5 text-tr-ink">
                     วัตถุประสงค์ (Purpose)
                 </label>
-                <select x-model="form.purpose" class="tp-input" style="width:100%;">
+                <select x-model="form.purpose" class="tr-select w-full">
                     {{-- (2026-05-24) ลบ 'any' ออกจาก PURPOSES — บังคับ admin เลือก purpose เจาะจง --}}
                     <option value="">— กรุณาเลือกวัตถุประสงค์ —</option>
                     @foreach(\App\Models\AiApiKey::PURPOSES as $val => $label)
@@ -116,71 +102,58 @@
                     @endforeach
                 </select>
                 {{-- บล็อกอธิบาย Hierarchy การเลือก key --}}
-                <div class="tp-inset-sm" style="border-radius:12px;padding:12px;margin-top:8px;">
-                    <p class="tp-muted" style="margin:0;font-size:.76rem;line-height:1.7;">
-                        <strong style="color:var(--ink);">Hierarchy การเลือก key</strong> (เจาะจง → ทั่วไป):<br>
-                        <strong style="color:var(--ink);">prediction_celtic</strong> → Celtic 99฿ ก่อน, fallback → prediction<br>
-                        <strong style="color:var(--ink);">prediction_deep</strong> → Deep 39฿ ก่อน, fallback → prediction<br>
-                        <strong style="color:var(--ink);">prediction</strong> = legacy — ใช้ทั้ง Deep + Celtic (ถ้าไม่อยากแยก)<br>
-                        <strong style="color:var(--ink);">free_card</strong> → ทำนายฟรี (boost +1000 — สงวน paid keys)<br>
-                        <strong style="color:var(--ink);">chat</strong> → แชทสนทนา (FREE) — ไม่กระทบ pool ทำนาย<br>
-                        <span style="color:var(--ink);"><strong>chat_paid</strong> → แชทพิเศษ (สีฟ้า, paid) — LAST RESORT หลัง free หมด</span><br>
-                        <strong style="color:var(--ink);">sensitive</strong> = STRICT — Pro Session (Bill / Celtic Premium) ไม่ fallback<br>
-                        <strong style="color:var(--ink);">tts</strong> = STRICT — เฉพาะสังเคราะห์เสียง<br>
-                        <strong style="color:var(--ink);">Priority</strong> สูง = เลือกก่อนใน purpose เดียวกัน (100 = สูงสุด)
+                <div class="border border-tr-border bg-tr-sunken rounded-xl p-3 mt-2">
+                    <p class="text-tr-muted m-0 text-xs leading-relaxed">
+                        <strong class="text-tr-ink">Hierarchy การเลือก key</strong> (เจาะจง → ทั่วไป):<br>
+                        <strong class="text-tr-ink">prediction_celtic</strong> → Celtic 99฿ ก่อน, fallback → prediction<br>
+                        <strong class="text-tr-ink">prediction_deep</strong> → Deep 39฿ ก่อน, fallback → prediction<br>
+                        <strong class="text-tr-ink">prediction</strong> = legacy — ใช้ทั้ง Deep + Celtic (ถ้าไม่อยากแยก)<br>
+                        <strong class="text-tr-ink">free_card</strong> → ทำนายฟรี (boost +1000 — สงวน paid keys)<br>
+                        <strong class="text-tr-ink">chat</strong> → แชทสนทนา (FREE) — ไม่กระทบ pool ทำนาย<br>
+                        <span class="text-tr-ink"><strong>chat_paid</strong> → แชทพิเศษ (สีฟ้า, paid) — LAST RESORT หลัง free หมด</span><br>
+                        <strong class="text-tr-ink">sensitive</strong> = STRICT — Pro Session (Bill / Celtic Premium) ไม่ fallback<br>
+                        <strong class="text-tr-ink">tts</strong> = STRICT — เฉพาะสังเคราะห์เสียง<br>
+                        <strong class="text-tr-ink">Priority</strong> สูง = เลือกก่อนใน purpose เดียวกัน (100 = สูงสุด)
                     </p>
                 </div>
             </div>
+            </x-royal.section>
 
-            {{-- Limits — grid 2 คอลัมน์ --}}
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;">
+            <x-royal.section title="ขีดจำกัด" icon="fa-gauge-high" hint="เว้นว่าง = ไม่จำกัด">
+            <div class="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3.5">
                 <div>
-                    <label class="tp-muted" style="display:block;font-weight:700;font-size:.82rem;margin-bottom:6px;color:var(--ink);">Daily Token Limit</label>
+                    <label class="block font-bold text-sm mb-1.5 text-tr-ink">Daily Token Limit</label>
                     <input type="number" x-model="form.tokens_limit_daily" min="0"
                            placeholder="ว่าง = ไม่จำกัด"
-                           class="tp-input" style="width:100%;">
+                           class="tr-input w-full">
                 </div>
                 <div>
-                    <label class="tp-muted" style="display:block;font-weight:700;font-size:.82rem;margin-bottom:6px;color:var(--ink);">Monthly Token Limit</label>
+                    <label class="block font-bold text-sm mb-1.5 text-tr-ink">Monthly Token Limit</label>
                     <input type="number" x-model="form.tokens_limit_monthly" min="0"
                            placeholder="ว่าง = ไม่จำกัด"
-                           class="tp-input" style="width:100%;">
+                           class="tr-input w-full">
                 </div>
             </div>
-
-            {{-- Rate Limit --}}
             <div>
-                <label class="tp-muted" style="display:block;font-weight:700;font-size:.82rem;margin-bottom:6px;color:var(--ink);">Rate Limit (requests/minute)</label>
+                <label class="block font-bold text-sm mb-1.5 text-tr-ink">Rate Limit (requests/minute)</label>
                 <input type="number" x-model="form.rate_limit_per_minute" min="0"
                        placeholder="ว่าง = ไม่จำกัด"
-                       class="tp-input" style="width:100%;">
+                       class="tr-input w-full">
             </div>
+            </x-royal.section>
 
-            {{-- Notes --}}
+            <x-royal.section title="หมายเหตุ" icon="fa-note-sticky">
             <div>
-                <label class="tp-muted" style="display:block;font-weight:700;font-size:.82rem;margin-bottom:6px;color:var(--ink);">หมายเหตุ</label>
+                <label class="block font-bold text-sm mb-1.5 text-tr-ink">หมายเหตุ</label>
                 <textarea x-model="form.notes" rows="3"
                           placeholder="หมายเหตุเพิ่มเติม..."
-                          class="tp-input" style="width:100%;resize:vertical;"></textarea>
+                          class="tr-textarea w-full resize-y"></textarea>
             </div>
+            </x-royal.section>
+        </section>
 
-            {{-- Submit --}}
-            <div class="tp-divider lg:col-span-2"></div>
-            <div class="lg:col-span-2" style="display:flex;align-items:center;gap:12px;">
-                <button type="submit" :disabled="submitting"
-                        class="tp-btn tp-btn-primary"
-                        style="flex:1;justify-content:center;">
-                    <i class="fas fa-circle-notch fa-spin" x-show="submitting" x-cloak></i>
-                    <i class="fas fa-floppy-disk" x-show="!submitting"></i>
-                    <span x-text="submitting ? 'กำลังบันทึก...' : 'บันทึก API Key'"></span>
-                </button>
-                <a href="{{ route('admin.ai-api-keys.index') }}" class="tp-btn">
-                    <i class="fas fa-xmark"></i>
-                    <span>ยกเลิก</span>
-                </a>
-            </div>
-        </form>
-    </div>
+        <x-royal.savebar label="บันทึก API Key" :cancel="route('admin.ai-api-keys.index')" />
+    </form>
 </div>
 @endsection
 
@@ -230,6 +203,8 @@ function createApiKey() {
                 window.dispatchEvent(new CustomEvent('notify', { detail: { type: 'error', message: 'กรุณากรอกข้อมูลที่จำเป็น' } }));
                 return;
             }
+            // ปุ่มบันทึกอยู่ในแถบกลาง จึงกันกดซ้ำตรงนี้
+            if (this.submitting) return;
 
             this.submitting = true;
             try {

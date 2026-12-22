@@ -11,12 +11,12 @@
         </form>
     </x-royal.page-header>
 
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="บันทึกทั้งหมด" :value="number_format($stats['total_logs'])" icon="fa-list" :note="'วันนี้ '.number_format($stats['today_logs'])" />
-        <x-royal.kpi label="ตรง Keyword" :value="number_format($stats['total_matches'])" icon="fa-circle-check" tone="success" :note="'วันนี้ '.number_format($stats['today_matches'])" />
-        <x-royal.kpi label="ส่งต่อ AI" :value="number_format($stats['total_no_match'])" icon="fa-robot" tone="info" />
-        <x-royal.kpi label="อัตราตรง Keyword" :value="$stats['match_rate']" unit="%" icon="fa-percent" tone="warning" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'บันทึกทั้งหมด', 'value' => number_format($stats['total_logs']), 'icon' => 'fa-list', 'note' => 'วันนี้ '.number_format($stats['today_logs'])],
+        ['label' => 'ตรง Keyword', 'value' => number_format($stats['total_matches']), 'icon' => 'fa-circle-check', 'note' => 'วันนี้ '.number_format($stats['today_matches']), 'tone' => 'success'],
+        ['label' => 'ส่งต่อ AI', 'value' => number_format($stats['total_no_match']), 'icon' => 'fa-robot', 'tone' => 'info'],
+        ['label' => 'อัตราตรง Keyword', 'value' => $stats['match_rate'], 'unit' => '%', 'icon' => 'fa-percent', 'tone' => 'warning'],
+    ]" />
 
     <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 md:gap-5">
         <x-royal.card title="กิจกรรมรายวัน (30 วัน)" icon="fa-chart-line" class="xl:col-span-2">
@@ -31,48 +31,25 @@
         </x-royal.card>
     </div>
 
-    <form method="GET" action="{{ route('admin.line-bot.keywords.activity.index') }}" class="tr-card p-4 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-6 gap-3 items-end">
-        <div>
-            <label class="tr-label" for="f-kw">Keyword</label>
-            <select id="f-kw" name="keyword" class="tr-select">
-                <option value="">ทั้งหมด</option>
+    <section class="tr-card">
+        <x-royal.toolbar :action="route('admin.line-bot.keywords.activity.index')">
+            <select name="keyword" class="tr-select" aria-label="Keyword">
+                <option value="">ทุก Keyword</option>
                 @foreach($keywords as $kw)<option value="{{ $kw }}" @selected(request('keyword') == $kw)>{{ $kw }}</option>@endforeach
             </select>
-        </div>
-        <div>
-            <label class="tr-label" for="f-type">ประเภท</label>
-            <select id="f-type" name="action_type" class="tr-select">
-                <option value="">ทั้งหมด</option>
+            <select name="action_type" class="tr-select" aria-label="ประเภท">
+                <option value="">ทุกประเภท</option>
                 <option value="matched" @selected(request('action_type') == 'matched')>ตรง Keyword</option>
                 <option value="no_match" @selected(request('action_type') == 'no_match')>ส่งต่อ AI</option>
             </select>
-        </div>
-        <div>
-            <label class="tr-label" for="f-cat">หมวดหมู่</label>
-            <select id="f-cat" name="category" class="tr-select">
-                <option value="">ทั้งหมด</option>
+            <select name="category" class="tr-select" aria-label="หมวดหมู่">
+                <option value="">ทุกหมวดหมู่</option>
                 @foreach($categories as $cat)<option value="{{ $cat }}" @selected(request('category') == $cat)>{{ ucfirst($cat) }}</option>@endforeach
             </select>
-        </div>
-        <div>
-            <label class="tr-label" for="f-line">LINE User ID</label>
-            <input id="f-line" type="text" name="line_user_id" value="{{ request('line_user_id') }}" class="tr-input" placeholder="ตรงทั้งรหัส">
-        </div>
-        <div>
-            <label class="tr-label" for="f-from">ตั้งแต่วันที่</label>
-            <input id="f-from" type="date" name="date_from" value="{{ request('date_from') }}" class="tr-input">
-        </div>
-        <div>
-            <label class="tr-label" for="f-to">ถึงวันที่</label>
-            <input id="f-to" type="date" name="date_to" value="{{ request('date_to') }}" class="tr-input">
-        </div>
-        <div class="flex gap-2 sm:col-span-2 xl:col-span-6 justify-end">
-            <a href="{{ route('admin.line-bot.keywords.activity.index') }}" class="tr-btn"><i class="fas fa-rotate" aria-hidden="true"></i> รีเซ็ต</a>
-            <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</button>
-        </div>
-    </form>
-
-    <section class="tr-card">
+            <input type="text" name="line_user_id" value="{{ request('line_user_id') }}" class="tr-input" placeholder="LINE User ID (ตรงทั้งรหัส)" aria-label="LINE User ID">
+            <input type="date" name="date_from" value="{{ request('date_from') }}" class="tr-input" aria-label="ตั้งแต่วันที่" title="ตั้งแต่วันที่">
+            <input type="date" name="date_to" value="{{ request('date_to') }}" class="tr-input" aria-label="ถึงวันที่" title="ถึงวันที่">
+        </x-royal.toolbar>
         @if($logs->count())
             <div class="tr-table-wrap">
                 <table class="tr-table">

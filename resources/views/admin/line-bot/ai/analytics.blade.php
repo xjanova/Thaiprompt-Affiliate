@@ -6,12 +6,12 @@
 <div class="space-y-4 md:space-y-5">
     <x-royal.page-header title="สถิติแชทบอท AI" icon="fa-chart-line" sub="การใช้งาน AI Chatbot" :back="route('admin.line-bot.ai.index')" />
 
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="การตั้งค่า AI" :value="number_format($stats['total_ai_settings'])" icon="fa-robot" :note="$stats['active_ai_settings'].' เปิดใช้งาน'" />
-        <x-royal.kpi label="ฐานความรู้" :value="number_format($stats['total_knowledge_bases'])" icon="fa-book" tone="info" note="แหล่งข้อมูลทั้งหมด" />
-        <x-royal.kpi label="บทสนทนา" :value="number_format($stats['total_conversations'])" icon="fa-comments" tone="success" :note="$stats['today_conversations'].' วันนี้'" />
-        <x-royal.kpi label="ข้อความ" :value="number_format($stats['total_messages'])" icon="fa-envelope" tone="warning" :note="$stats['today_messages'].' วันนี้'" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'การตั้งค่า AI', 'value' => number_format($stats['total_ai_settings']), 'icon' => 'fa-robot', 'note' => $stats['active_ai_settings'].' เปิดใช้งาน'],
+        ['label' => 'ฐานความรู้', 'value' => number_format($stats['total_knowledge_bases']), 'icon' => 'fa-book', 'note' => 'แหล่งข้อมูลทั้งหมด', 'tone' => 'info'],
+        ['label' => 'บทสนทนา', 'value' => number_format($stats['total_conversations']), 'icon' => 'fa-comments', 'note' => $stats['today_conversations'].' วันนี้', 'tone' => 'success'],
+        ['label' => 'ข้อความ', 'value' => number_format($stats['total_messages']), 'icon' => 'fa-envelope', 'note' => $stats['today_messages'].' วันนี้', 'tone' => 'warning'],
+    ]" />
 
     <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 md:gap-5">
         <x-royal.card title="บทสนทนาย้อนหลัง 7 วัน" icon="fa-chart-column" class="xl:col-span-2">

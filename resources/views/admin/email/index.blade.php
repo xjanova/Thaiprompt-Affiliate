@@ -11,12 +11,12 @@
 @php $successRate = $stats['total'] > 0 ? ($stats['sent'] / $stats['total']) * 100 : 0; @endphp
 
 <div class="space-y-4 md:space-y-5">
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="ส่งทั้งหมด" icon="fa-envelope" :value="number_format($stats['total'])" />
-        <x-royal.kpi label="ส่งสำเร็จ" icon="fa-circle-check" tone="success" :value="number_format($stats['sent'])" :note="number_format($successRate, 1).'%'" />
-        <x-royal.kpi label="ล้มเหลว" icon="fa-circle-xmark" tone="danger" :value="number_format($stats['failed'])" />
-        <x-royal.kpi label="รอส่ง" icon="fa-hourglass-half" tone="warning" :value="number_format($stats['pending'])" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'ส่งทั้งหมด', 'value' => number_format($stats['total']), 'icon' => 'fa-envelope'],
+        ['label' => 'ส่งสำเร็จ', 'value' => number_format($stats['sent']), 'icon' => 'fa-circle-check', 'note' => number_format($successRate, 1).'%', 'tone' => 'success'],
+        ['label' => 'ล้มเหลว', 'value' => number_format($stats['failed']), 'icon' => 'fa-circle-xmark', 'tone' => 'danger'],
+        ['label' => 'รอส่ง', 'value' => number_format($stats['pending']), 'icon' => 'fa-hourglass-half', 'tone' => 'warning'],
+    ]" />
 
     <div class="grid xl:grid-cols-3 gap-4 md:gap-5 items-start">
         <x-royal.card title="ผู้ให้บริการอีเมล" icon="fa-server" class="xl:col-span-2" flush>

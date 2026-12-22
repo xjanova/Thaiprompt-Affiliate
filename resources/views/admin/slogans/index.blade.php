@@ -8,42 +8,27 @@
 </x-royal.page-header>
 
 <div class="space-y-4 md:space-y-5" x-data="sloganManager()">
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="ทั้งหมด" :value="number_format($stats['total'] ?? 0)" icon="fa-quote-left" />
-        <x-royal.kpi label="เปิดใช้งาน" :value="number_format($stats['active'] ?? 0)" icon="fa-circle-check" tone="success" />
-        <x-royal.kpi label="ปิดใช้งาน" :value="number_format($stats['inactive'] ?? 0)" icon="fa-circle-minus" tone="warning" />
-        <x-royal.kpi label="แสดงรวม" :value="number_format($stats['total_displays'] ?? 0)" icon="fa-eye" tone="info" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'ทั้งหมด', 'value' => number_format($stats['total'] ?? 0), 'icon' => 'fa-quote-left'],
+        ['label' => 'เปิดใช้งาน', 'value' => number_format($stats['active'] ?? 0), 'icon' => 'fa-circle-check', 'tone' => 'success'],
+        ['label' => 'ปิดใช้งาน', 'value' => number_format($stats['inactive'] ?? 0), 'icon' => 'fa-circle-minus', 'tone' => 'warning'],
+        ['label' => 'แสดงรวม', 'value' => number_format($stats['total_displays'] ?? 0), 'icon' => 'fa-eye', 'tone' => 'info'],
+    ]" />
 
-    <form action="{{ route('admin.slogans.index') }}" method="GET" class="tr-card tr-filter md:grid-cols-[minmax(0,1fr)_200px_160px_auto]">
-        <div>
-            <label class="tr-label" for="search">ค้นหา</label>
-            <input type="search" name="search" id="search" value="{{ request('search') }}" placeholder="ค้นหาคำขวัญหรือผู้แต่ง..." class="tr-input">
-        </div>
-        <div>
-            <label class="tr-label" for="f-category">หมวดหมู่</label>
-            <select name="category" id="f-category" class="tr-select">
+    <section class="tr-card">
+        <x-royal.toolbar :action="route('admin.slogans.index')" search="search" placeholder="ค้นหาคำขวัญหรือผู้แต่ง...">
+            <select name="category" class="tr-select" aria-label="หมวดหมู่">
                 <option value="">ทุกหมวดหมู่</option>
                 @foreach($categories as $key => $name)
-                    <option value="{{ $key }}" {{ request('category') == $key ? 'selected' : '' }}>{{ $name }}</option>
+                    <option value="{{ $key }}" @selected(request('category') == $key)>{{ $name }}</option>
                 @endforeach
             </select>
-        </div>
-        <div>
-            <label class="tr-label" for="f-status">สถานะ</label>
-            <select name="status" id="f-status" class="tr-select">
+            <select name="status" class="tr-select" aria-label="สถานะ">
                 <option value="">ทุกสถานะ</option>
-                <option value="active" {{ request('status') == 'active' ? 'selected' : '' }}>เปิดใช้งาน</option>
-                <option value="inactive" {{ request('status') == 'inactive' ? 'selected' : '' }}>ปิดใช้งาน</option>
+                <option value="active" @selected(request('status') == 'active')>เปิดใช้งาน</option>
+                <option value="inactive" @selected(request('status') == 'inactive')>ปิดใช้งาน</option>
             </select>
-        </div>
-        <div class="flex gap-2">
-            <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</button>
-            <a href="{{ route('admin.slogans.index') }}" class="tr-btn"><i class="fas fa-rotate" aria-hidden="true"></i> รีเซ็ต</a>
-        </div>
-    </form>
-
-    <x-royal.card title="รายการคำขวัญ" icon="fa-list" flush>
+        </x-royal.toolbar>
         @if($slogans->count())
             <div class="tr-table-wrap">
                 <table class="tr-table">
@@ -79,9 +64,6 @@
                     </tbody>
                 </table>
             </div>
-            @if($slogans->hasPages())
-                <div class="p-4 border-t border-tr-border">{{ $slogans->links('components.royal.pagination') }}</div>
-            @endif
         @else
             @if(request()->hasAny(['search', 'category', 'status']))
                 <x-royal.empty icon="fa-magnifying-glass" title="ไม่พบคำขวัญตามเงื่อนไข" />
@@ -91,7 +73,11 @@
                 </x-royal.empty>
             @endif
         @endif
-    </x-royal.card>
+    </section>
+
+    @if($slogans->hasPages())
+        {{ $slogans->withQueryString()->links('components.royal.pagination') }}
+    @endif
 
     @if(!empty($stats['by_category']))
         <x-royal.card title="สถิติตามหมวดหมู่" icon="fa-chart-simple">

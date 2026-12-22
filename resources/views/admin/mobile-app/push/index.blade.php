@@ -8,12 +8,12 @@
 </x-royal.page-header>
 
 <div class="space-y-4 md:space-y-5">
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="ทั้งหมด" :value="number_format($stats['total'])" icon="fa-bell" />
-        <x-royal.kpi label="ส่งแล้ว" :value="number_format($stats['sent'])" icon="fa-circle-check" tone="success" />
-        <x-royal.kpi label="รอส่ง / ตั้งเวลาไว้" :value="number_format($stats['pending'])" icon="fa-clock" tone="warning" />
-        <x-royal.kpi label="ล้มเหลว" :value="number_format($stats['failed'])" icon="fa-circle-xmark" tone="danger" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'ทั้งหมด', 'value' => number_format($stats['total']), 'icon' => 'fa-bell'],
+        ['label' => 'ส่งแล้ว', 'value' => number_format($stats['sent']), 'icon' => 'fa-circle-check', 'tone' => 'success'],
+        ['label' => 'รอส่ง / ตั้งเวลาไว้', 'value' => number_format($stats['pending']), 'icon' => 'fa-clock', 'tone' => 'warning'],
+        ['label' => 'ล้มเหลว', 'value' => number_format($stats['failed']), 'icon' => 'fa-circle-xmark', 'tone' => 'danger'],
+    ]" />
 
     <x-royal.card title="รายการที่ส่ง" icon="fa-list" flush>
         @if($notifications->count())

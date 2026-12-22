@@ -8,12 +8,12 @@
 </x-royal.page-header>
 
 <div class="space-y-4 md:space-y-5">
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="เครื่องทั้งหมด" :value="number_format($totalDevices)" icon="fa-mobile-screen" />
-        <x-royal.kpi label="ใช้งานใน 7 วัน" :value="number_format($activeDevices)" icon="fa-circle-check" tone="success" />
-        <x-royal.kpi label="อัตราคงอยู่ (7 วัน)" :value="$retentionRate.'%'" icon="fa-rotate" tone="info" />
-        <x-royal.kpi label="iOS / Android" :value="number_format($byPlatform['ios'] ?? 0).' / '.number_format($byPlatform['android'] ?? 0)" icon="fa-layer-group" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'เครื่องทั้งหมด', 'value' => number_format($totalDevices), 'icon' => 'fa-mobile-screen'],
+        ['label' => 'ใช้งานใน 7 วัน', 'value' => number_format($activeDevices), 'icon' => 'fa-circle-check', 'tone' => 'success'],
+        ['label' => 'อัตราคงอยู่ (7 วัน)', 'value' => $retentionRate.'%', 'icon' => 'fa-rotate', 'tone' => 'info'],
+        ['label' => 'iOS / Android', 'value' => number_format($byPlatform['ios'] ?? 0).' / '.number_format($byPlatform['android'] ?? 0), 'icon' => 'fa-layer-group'],
+    ]" />
 
     <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 md:gap-5">
         <x-royal.card title="ผู้ใช้งานรายวัน (30 วัน)" icon="fa-calendar">

@@ -6,13 +6,13 @@
 <div class="space-y-4 md:space-y-5">
     <x-royal.page-header title="วิเคราะห์ Keywords" icon="fa-chart-line" sub="ภาพรวม Keyword ของ Hybrid Bot และนำเข้า/ส่งออก" :back="route('admin.line-bot.keywords.index')" />
 
-    <div class="grid grid-cols-2 xl:grid-cols-5 gap-3 md:gap-4">
-        <x-royal.kpi label="Keywords ทั้งหมด" :value="number_format($stats['total_keywords'])" icon="fa-tags" />
-        <x-royal.kpi label="ใช้งานอยู่" :value="number_format($stats['active_keywords'])" icon="fa-circle-check" tone="success" />
-        <x-royal.kpi label="ลำดับเฉลี่ย" :value="number_format((float) $stats['avg_priority'], 1)" icon="fa-arrow-up-wide-short" tone="warning" />
-        <x-royal.kpi label="หมวดหมู่" :value="$stats['by_category']->count()" icon="fa-folder" tone="info" />
-        <x-royal.kpi label="ประเภทการตอบ" :value="$stats['by_response_type']->count()" icon="fa-comment-dots" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'Keywords ทั้งหมด', 'value' => number_format($stats['total_keywords']), 'icon' => 'fa-tags'],
+        ['label' => 'ใช้งานอยู่', 'value' => number_format($stats['active_keywords']), 'icon' => 'fa-circle-check', 'tone' => 'success'],
+        ['label' => 'ลำดับเฉลี่ย', 'value' => number_format((float) $stats['avg_priority'], 1), 'icon' => 'fa-arrow-up-wide-short', 'tone' => 'warning'],
+        ['label' => 'หมวดหมู่', 'value' => $stats['by_category']->count(), 'icon' => 'fa-folder', 'tone' => 'info'],
+        ['label' => 'ประเภทการตอบ', 'value' => $stats['by_response_type']->count(), 'icon' => 'fa-comment-dots'],
+    ]" />
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-5">
         @foreach([['categoryChart', 'ตามหมวดหมู่', 'fa-folder', $categoryData], ['responseTypeChart', 'ตามประเภทการตอบ', 'fa-comment-dots', $responseTypeData], ['priorityChart', 'ตามลำดับความสำคัญ', 'fa-arrow-up-wide-short', $priorityData]] as [$id, $title, $icon, $data])

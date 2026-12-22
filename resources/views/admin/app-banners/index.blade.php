@@ -19,88 +19,49 @@
 
 @push('styles')
 <style>
-    .ab-page {
-        --ab-ok: var(--tp-ok, var(--tr-success));
-        --ab-bad: var(--tp-bad, var(--tr-danger));
-        --ab-warn: var(--tp-warn, var(--tr-warning));
-        --ab-info: var(--tp-info, var(--tr-info));
-        --ab-on: var(--tp-on-accent, #fff);
-    }
-    .ab-tab { display:inline-flex; align-items:center; gap:7px; min-height:40px; padding:0 14px; border-radius:13px; font-size:12.5px; font-weight:700; text-decoration:none; color:var(--ink2); background:var(--surf); box-shadow:var(--raise); white-space:nowrap; }
-    .ab-tab.on { color:#10223F; background:var(--tr-gold); }
-    .ab-tab .n { font-family:var(--tp-font-num); font-size:11px; padding:2px 7px; border-radius:10px; background:color-mix(in srgb, var(--ink2) 16%, transparent); }
-    .ab-tab.on .n { background:rgba(255,255,255,.55); }
-    .ab-thumb { position:relative; flex:0 0 260px; max-width:100%; aspect-ratio:2 / 1; overflow:hidden; background:var(--surf); }
+    /* ภาพย่อแบนเนอร์ = ตัวอย่างหน้าตาจริงในแอป (ตัวหนังสือขาวทับภาพ ไม่ตามธีม) */
+    .ab-thumb { position:relative; flex:1 0 260px; max-width:100%; aspect-ratio:2 / 1; overflow:hidden; background:#24324A; }
+    @media (min-width: 768px) { .ab-thumb { flex-grow:0; } }
     .ab-thumb img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
     .ab-thumb .scrim { position:absolute; inset:0; background:linear-gradient(90deg, rgba(0,0,0,.62), rgba(0,0,0,.18) 60%, rgba(0,0,0,0)); }
-    .ab-thumb .copy { position:absolute; left:12px; right:30%; top:10px; bottom:10px; display:flex; flex-direction:column; justify-content:center; gap:3px; color:var(--ab-on); text-shadow:0 1px 3px rgba(0,0,0,.45); }
-    .ab-state { display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:700; padding:4px 10px; border-radius:20px; }
-    .ab-state.showing { color:var(--ab-ok); background:color-mix(in srgb, var(--ab-ok) 16%, transparent); }
-    .ab-state.scheduled { color:var(--ab-info); background:color-mix(in srgb, var(--ab-info) 16%, transparent); }
-    .ab-state.expired { color:var(--ab-warn); background:color-mix(in srgb, var(--ab-warn) 18%, transparent); }
-    .ab-state.inactive { color:var(--ink2); background:color-mix(in srgb, var(--ink2) 14%, transparent); }
-    .ab-metric { display:flex; flex-direction:column; gap:2px; min-width:70px; }
-    .ab-metric b { font-family:var(--tp-font-num); font-size:15px; }
-    .ab-metric span { font-size:11px; color:var(--ink2); }
-    .ab-act { min-width:44px; min-height:44px; }
-    .ab-modal-bg { position:fixed; inset:0; z-index:60; background:rgba(0,0,0,.45); display:grid; place-items:center; padding:16px; }
+    .ab-thumb .copy { position:absolute; left:12px; right:30%; top:10px; bottom:10px; display:flex; flex-direction:column; justify-content:center; gap:3px; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.45); }
 </style>
 @endpush
 
 @section('content')
-<div class="ab-page" x-data="bannerIndex()" style="display:flex; flex-direction:column; gap:18px;">
+@php
+    $createUrl = route('admin.app-banners.create', $placement !== 'all' ? ['placement' => $placement] : []);
+    $stateTone = ['showing' => 'success', 'scheduled' => 'info', 'expired' => 'warning', 'inactive' => 'neutral'];
+    $tabs = collect(['all' => 'ทั้งหมด'] + $placements)->map(fn ($label, $key) => [
+        'label' => $label,
+        'href' => route('admin.app-banners.index', $key === 'all' ? [] : ['placement' => $key]),
+        'count' => $key === 'all' ? $stats['total'] : ($counts[$key] ?? 0),
+        'active' => $placement === $key,
+    ])->values()->all();
+@endphp
+<div x-data="bannerIndex()">
 
-    {{-- ===== Header ===== --}}
-    <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
-        <div>
-            <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · แอปมือถือ · แบนเนอร์แคมเปญ</div>
-            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;"><i class="fas fa-bullhorn" aria-hidden="true" style="color:var(--deep1);"></i> แบนเนอร์แคมเปญแอป</h1>
-            <div style="font-size:12.5px; color:var(--ink2); margin-top:4px; max-width:640px;">
-                แบนเนอร์บนหน้าแรก ตลาดสด ไรเดอร์ และร้านค้าในแอป — รูปไม่มีตัวหนังสือ แอปวางหัวข้อ ข้อความ และปุ่มทับให้เอง
-            </div>
-        </div>
-        <a href="{{ route('admin.app-banners.create', $placement !== 'all' ? ['placement' => $placement] : []) }}" class="tp-btn tp-btn-primary" style="min-height:44px;">
-            <i class="fas fa-plus"></i> สร้างแบนเนอร์
-        </a>
-    </div>
+    <x-royal.page-header title="แบนเนอร์แคมเปญแอป" icon="fa-bullhorn"
+        sub="แบนเนอร์บนหน้าแรก ตลาดสด ไรเดอร์ และร้านค้าในแอป — รูปไม่มีตัวหนังสือ แอปวางหัวข้อ ข้อความ และปุ่มทับให้เอง">
+        <a href="{{ $createUrl }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> สร้างแบนเนอร์</a>
+    </x-royal.page-header>
 
+    <div class="space-y-4 md:space-y-5">
+    <x-royal.stats :items="[
+        ['label' => 'แบนเนอร์ทั้งหมด', 'value' => number_format($stats['total']), 'icon' => 'fa-images'],
+        ['label' => 'กำลังแสดงในแอป', 'value' => number_format($stats['showing']), 'icon' => 'fa-eye', 'tone' => 'success'],
+        ['label' => 'ตั้งเวลาไว้ล่วงหน้า', 'value' => number_format($stats['scheduled']), 'icon' => 'fa-calendar-days', 'tone' => 'info'],
+        ['label' => 'คลิกรวม', 'value' => number_format($stats['clicks']), 'icon' => 'fa-hand-pointer', 'note' => 'CTR '.rtrim(rtrim(number_format($stats['ctr'], 2), '0'), '.').'%'],
+    ]" />
 
-    {{-- ===== KPI ===== --}}
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:16px;">
-        @foreach([
-            ['icon' => 'fa-images', 'value' => number_format($stats['total']), 'label' => 'แบนเนอร์ทั้งหมด'],
-            ['icon' => 'fa-eye', 'value' => number_format($stats['showing']), 'label' => 'กำลังแสดงในแอป'],
-            ['icon' => 'fa-calendar-days', 'value' => number_format($stats['scheduled']), 'label' => 'ตั้งเวลาไว้ล่วงหน้า'],
-            ['icon' => 'fa-hand-pointer', 'value' => number_format($stats['clicks']), 'label' => 'คลิกรวม · CTR '.rtrim(rtrim(number_format($stats['ctr'], 2), '0'), '.').'%'],
-        ] as $kpi)
-            <div class="tp-card" style="padding:18px;">
-                <div style="display:flex; align-items:center; gap:12px;">
-                    <div class="tp-tile" style="width:44px; height:44px; font-size:18px;"><i class="fas {{ $kpi['icon'] }}"></i></div>
-                    <div>
-                        <div class="tp-num" style="font-size:26px; font-weight:800; line-height:1;">{{ $kpi['value'] }}</div>
-                        <div style="font-size:12px; color:var(--ink2); margin-top:3px;">{{ $kpi['label'] }}</div>
-                    </div>
-                </div>
-            </div>
-        @endforeach
-    </div>
+    <section class="tr-card tp-card">
+        <x-royal.tabs label="ตำแหน่งแบนเนอร์" :items="$tabs" />
+    </section>
 
-    {{-- ===== แท็บตำแหน่ง ===== --}}
-    <div style="display:flex; gap:10px; overflow-x:auto; padding:4px 2px 8px;">
-        <a href="{{ route('admin.app-banners.index') }}" class="ab-tab {{ $placement === 'all' ? 'on' : '' }}">
-            ทั้งหมด <span class="n">{{ $stats['total'] }}</span>
-        </a>
-        @foreach($placements as $key => $label)
-            <a href="{{ route('admin.app-banners.index', ['placement' => $key]) }}" class="ab-tab {{ $placement === $key ? 'on' : '' }}">
-                {{ $label }} <span class="n">{{ $counts[$key] ?? 0 }}</span>
-            </a>
-        @endforeach
-    </div>
-
-    <div style="display:flex; flex-wrap:wrap; gap:18px; align-items:flex-start;">
+    <div class="grid xl:grid-cols-3 gap-4 items-start">
 
         {{-- ===== รายการแบนเนอร์ ===== --}}
-        <div style="flex:1 1 520px; min-width:0; display:flex; flex-direction:column; gap:14px;">
+        <div class="xl:col-span-2 min-w-0 flex flex-col gap-4">
             @forelse($banners as $banner)
                 @php
                     $state = $banner->scheduleState();
@@ -108,7 +69,7 @@
                     $siblings = $banners->where('position', $banner->position)->values();
                     $posIndex = $siblings->search(fn ($b) => $b->id === $banner->id);
                 @endphp
-                <div class="tp-card tp-card-hover" style="padding:0; overflow:hidden; display:flex; flex-wrap:wrap;">
+                <article class="tr-card overflow-hidden flex flex-wrap">
                     {{-- ภาพย่อ + ข้อความทับ --}}
                     <div class="ab-thumb">
                         @if($banner->imageUrl())
@@ -116,139 +77,104 @@
                         @endif
                         <div class="scrim"></div>
                         <div class="copy">
-                            <div style="font-weight:800; font-size:13.5px; line-height:1.25;">{{ $banner->title }}</div>
+                            <div class="font-bold text-sm leading-tight">{{ $banner->title }}</div>
                             @if($banner->subtitle)
-                                <div style="font-size:11px; line-height:1.35;">{{ $banner->subtitle }}</div>
+                                <div class="text-xs leading-snug">{{ $banner->subtitle }}</div>
                             @endif
                             @if($banner->cta_label)
-                                <span class="tp-pill tp-pill-gold" style="align-self:flex-start; margin-top:3px;">{{ $banner->cta_label }}</span>
+                                <span class="tr-pill is-warning self-start mt-0.5">{{ $banner->cta_label }}</span>
                             @endif
                         </div>
                     </div>
 
                     {{-- รายละเอียด --}}
-                    <div style="flex:1 1 260px; min-width:0; padding:14px 16px; display:flex; flex-direction:column; gap:10px;">
-                        <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
-                            <span class="ab-state {{ $state }}"><i class="fas fa-circle" style="font-size:7px;"></i> {{ $banner->scheduleStateLabel() }}</span>
-                            <span class="tp-pill tp-pill-soft"><i class="fas fa-location-dot"></i> {{ $banner->placementLabel() }}</span>
-                            <span class="tp-pill tp-pill-soft"><i class="fas fa-users"></i> {{ $audiences[$banner->audience ?: 'all'] ?? $banner->audience }}</span>
-                            <span class="tp-pill" style="color:var(--ink2);">ลำดับ {{ $banner->sort_order }}</span>
+                    <div class="min-w-0 py-3.5 px-4 flex flex-col gap-2.5 flex-[1_1_260px]">
+                        <div class="flex flex-wrap gap-1.5 items-center">
+                            <x-royal.status :value="$state" :tone="$stateTone[$state] ?? 'neutral'" icon="fa-circle" :label="$banner->scheduleStateLabel()" />
+                            <span class="tr-pill"><i class="fas fa-location-dot"></i> {{ $banner->placementLabel() }}</span>
+                            <span class="tr-pill"><i class="fas fa-users"></i> {{ $audiences[$banner->audience ?: 'all'] ?? $banner->audience }}</span>
+                            <span class="tr-pill text-tr-muted">ลำดับ {{ $banner->sort_order }}</span>
                         </div>
 
-                        <div style="font-size:12px; color:var(--ink2); line-height:1.6;">
+                        <div class="text-xs text-tr-muted leading-relaxed">
                             <div>
                                 <i class="fas fa-calendar"></i>
                                 {{ $banner->start_date ? $banner->start_date->format('d/m/Y H:i') : 'เริ่มทันที' }}
                                 →
                                 {{ $banner->end_date ? $banner->end_date->format('d/m/Y H:i') : 'ไม่มีกำหนดสิ้นสุด' }}
                             </div>
-                            <div style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                            <div class="overflow-hidden text-ellipsis whitespace-nowrap">
                                 <i class="fas fa-arrow-pointer"></i>
                                 @if($banner->cta_type === 'screen')
-                                    เปิดหน้าจอแอป: <span class="tp-num" style="color:var(--ink);">{{ $banner->cta_value }}</span>
+                                    เปิดหน้าจอแอป: <span class="tr-num text-tr-ink">{{ $banner->cta_value }}</span>
                                 @elseif($banner->cta_type === 'url')
-                                    เปิดลิงก์: <span class="tp-num" style="color:var(--ink);">{{ $banner->cta_value }}</span>
+                                    เปิดลิงก์: <span class="tr-num text-tr-ink">{{ $banner->cta_value }}</span>
                                 @elseif($banner->link)
-                                    ลิงก์เดิม: <span class="tp-num" style="color:var(--ink);">{{ $banner->link }}</span>
+                                    ลิงก์เดิม: <span class="tr-num text-tr-ink">{{ $banner->link }}</span>
                                 @else
                                     ไม่มีปุ่ม
                                 @endif
                             </div>
                         </div>
 
-                        <div style="display:flex; gap:16px; flex-wrap:wrap;">
-                            <div class="ab-metric"><b>{{ number_format($banner->view_count) }}</b><span>แสดงผล</span></div>
-                            <div class="ab-metric"><b>{{ number_format($banner->click_count) }}</b><span>คลิก</span></div>
-                            <div class="ab-metric"><b>{{ rtrim(rtrim(number_format($ctr, 2), '0'), '.') }}%</b><span>CTR</span></div>
-                        </div>
+                        <dl class="flex flex-wrap gap-x-5 gap-y-1 m-0">
+                            <div><dt class="tr-hint">แสดงผล</dt><dd class="tr-num font-bold m-0">{{ number_format($banner->view_count) }}</dd></div>
+                            <div><dt class="tr-hint">คลิก</dt><dd class="tr-num font-bold m-0">{{ number_format($banner->click_count) }}</dd></div>
+                            <div><dt class="tr-hint">CTR</dt><dd class="tr-num font-bold m-0">{{ rtrim(rtrim(number_format($ctr, 2), '0'), '.') }}%</dd></div>
+                        </dl>
 
-                        <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:auto;">
-                            <form method="POST" action="{{ route('admin.app-banners.move', $banner) }}">
-                                @csrf
-                                <input type="hidden" name="direction" value="up">
-                                <button type="submit" class="tp-icon-btn ab-act" title="เลื่อนขึ้น" aria-label="เลื่อนขึ้น" @disabled($posIndex === 0)><i class="fas fa-arrow-up"></i></button>
-                            </form>
-                            <form method="POST" action="{{ route('admin.app-banners.move', $banner) }}">
-                                @csrf
-                                <input type="hidden" name="direction" value="down">
-                                <button type="submit" class="tp-icon-btn ab-act" title="เลื่อนลง" aria-label="เลื่อนลง" @disabled($posIndex === $siblings->count() - 1)><i class="fas fa-arrow-down"></i></button>
-                            </form>
-                            <form method="POST" action="{{ route('admin.app-banners.toggle', $banner) }}">
-                                @csrf
-                                <button type="submit" class="tp-btn tp-btn-sm ab-act" style="min-height:44px;">
-                                    <i class="fas {{ $banner->is_active ? 'fa-toggle-on' : 'fa-toggle-off' }}" style="color:{{ $banner->is_active ? 'var(--ab-ok)' : 'var(--ink2)' }};"></i>
-                                    {{ $banner->is_active ? 'ปิดแบนเนอร์' : 'เปิดแบนเนอร์' }}
-                                </button>
-                            </form>
-                            <button type="button" class="tp-btn tp-btn-sm ab-act" style="min-height:44px;" @click="showPreview(@js($banner->position))">
-                                <i class="fas fa-mobile-screen"></i> ดูในแอป
-                            </button>
-                            <a href="{{ route('admin.app-banners.edit', $banner) }}" class="tp-btn tp-btn-sm tp-btn-primary ab-act" style="min-height:44px;">
-                                <i class="fas fa-pen"></i> แก้ไข
-                            </a>
-                            <button type="button" class="tp-btn tp-btn-sm ab-act" style="min-height:44px; color:var(--ab-bad);"
-                                    @click="askDelete(@js($banner->title), @js(route('admin.app-banners.destroy', $banner)))">
-                                <i class="fas fa-trash"></i> ลบ
-                            </button>
+                        <div class="flex items-center justify-end gap-2 mt-auto">
+                            <a href="{{ route('admin.app-banners.edit', $banner) }}" class="tr-btn tr-btn-sm tr-btn-primary"><i class="fas fa-pen" aria-hidden="true"></i> แก้ไข</a>
+                            @component('admin.users._row-menu')
+                                <button type="button" class="tr-btn tr-btn-sm tr-btn-ghost" @click="showPreview(@js($banner->position))"><i class="fas fa-mobile-screen" aria-hidden="true"></i> ดูในแอป</button>
+                                @foreach(['up' => ['fa-arrow-up', 'เลื่อนขึ้น', $posIndex === 0], 'down' => ['fa-arrow-down', 'เลื่อนลง', $posIndex === $siblings->count() - 1]] as $direction => [$icon, $label, $off])
+                                    <form method="POST" action="{{ route('admin.app-banners.move', $banner) }}" data-once>
+                                        @csrf
+                                        <input type="hidden" name="direction" value="{{ $direction }}">
+                                        <button type="submit" class="tr-btn tr-btn-sm tr-btn-ghost" @disabled($off)><i class="fas {{ $icon }}" aria-hidden="true"></i> {{ $label }}</button>
+                                    </form>
+                                @endforeach
+                                <form method="POST" action="{{ route('admin.app-banners.toggle', $banner) }}" data-once>
+                                    @csrf
+                                    <button type="submit" class="tr-btn tr-btn-sm tr-btn-ghost"><i class="fas {{ $banner->is_active ? 'fa-toggle-off' : 'fa-toggle-on' }}" aria-hidden="true"></i> {{ $banner->is_active ? 'ปิดแบนเนอร์' : 'เปิดแบนเนอร์' }}</button>
+                                </form>
+                                <form method="POST" action="{{ route('admin.app-banners.destroy', $banner) }}" data-once
+                                      data-confirm="ลบแบนเนอร์ &quot;{{ $banner->title }}&quot;? จะหายจากแอปทันทีและกู้คืนไม่ได้ ถ้าแค่อยากหยุดชั่วคราว ให้กด &quot;ปิดแบนเนอร์&quot; แทน"
+                                      data-confirm-ok="ลบถาวร" data-confirm-tone="danger">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="tr-btn tr-btn-sm tr-btn-ghost text-tr-danger"><i class="fas fa-trash" aria-hidden="true"></i> ลบ</button>
+                                </form>
+                            @endcomponent
                         </div>
                     </div>
-                </div>
+                </article>
             @empty
-                <div class="tp-card" style="text-align:center; padding:40px 20px; color:var(--ink2);">
-                    <i class="fas fa-images" style="font-size:34px; opacity:.5; display:block; margin-bottom:10px;"></i>
-                    ยังไม่มีแบนเนอร์ในตำแหน่งนี้
-                    <div style="margin-top:14px;">
-                        <a href="{{ route('admin.app-banners.create', $placement !== 'all' ? ['placement' => $placement] : []) }}" class="tp-btn tp-btn-primary" style="min-height:44px;">
-                            <i class="fas fa-plus"></i> สร้างแบนเนอร์แรก
-                        </a>
-                    </div>
-                </div>
+                <section class="tr-card">
+                    <x-royal.empty icon="fa-images" title="ยังไม่มีแบนเนอร์ในตำแหน่งนี้">
+                        <a href="{{ $createUrl }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> สร้างแบนเนอร์แรก</a>
+                    </x-royal.empty>
+                </section>
             @endforelse
         </div>
 
         {{-- ===== พรีวิวในแอป ===== --}}
-        <div style="flex:0 1 340px; min-width:0; display:flex; flex-direction:column; gap:14px; position:sticky; top:84px;">
-            <div class="tp-card" style="padding:18px;">
-                <div class="tp-section-h" style="margin-bottom:10px;"><i class="fas fa-mobile-screen" style="color:var(--deep1);"></i> ตัวอย่างในแอป</div>
-                <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px;">
+        <div class="min-w-0 flex flex-col gap-4 xl:sticky xl:top-20">
+            <x-royal.card title="ตัวอย่างในแอป" icon="fa-mobile-screen" hint="แสดงเฉพาะแบนเนอร์ที่กำลังแสดง ตามลำดับเหมือนที่แอปได้รับ">
+                <div class="flex flex-wrap gap-1.5 mb-3.5">
                     @foreach($placements as $key => $label)
-                        <button type="button" class="tp-btn tp-btn-sm" style="min-height:36px;"
-                                :class="placementKey === @js($key) ? 'tp-btn-primary' : ''"
-                                @click="showPreview(@js($key))">{{ $label }}</button>
+                        <button type="button" class="tr-btn tr-btn-sm" :class="placementKey === @js($key) ? 'tr-btn-primary' : ''" @click="showPreview(@js($key))">{{ $label }}</button>
                     @endforeach
                 </div>
                 @include('admin.app-banners._phone')
-                <div style="font-size:11.5px; color:var(--ink2); margin-top:12px; text-align:center;">แสดงเฉพาะแบนเนอร์ที่ "กำลังแสดง" ตามลำดับ เหมือนที่แอปได้รับ</div>
-            </div>
+            </x-royal.card>
 
-            <div class="tp-card" style="padding:16px;">
-                <div style="font-weight:700; font-size:13px; margin-bottom:6px;"><i class="fas fa-plug" style="color:var(--deep1);"></i> API สำหรับแอป</div>
-                <div class="tp-inset-sm tp-num" style="padding:10px 12px; border-radius:12px; font-size:11.5px; word-break:break-all;">
-                    GET {{ $apiUrl }}?placement=home
-                </div>
-                <div style="font-size:11.5px; color:var(--ink2); margin-top:6px; line-height:1.55;">
-                    placement: home · taladsod · rider · merchant — ข้อมูลอัปเดตในแอปภายใน 5 นาที (แก้ในหน้านี้ล้าง cache ทันที)
-                </div>
-            </div>
+            <x-royal.card title="API สำหรับแอป" icon="fa-plug">
+                <div class="border border-tr-border bg-tr-sunken tr-code py-2.5 px-3 rounded-xl break-all">GET {{ $apiUrl }}?placement=home</div>
+                <p class="tr-hint mt-2 mb-0">placement: home · taladsod · rider · merchant — ข้อมูลอัปเดตในแอปภายใน 5 นาที (แก้ในหน้านี้ล้าง cache ทันที)</p>
+            </x-royal.card>
         </div>
     </div>
-
-    {{-- ===== กล่องยืนยันการลบ ===== --}}
-    <div class="ab-modal-bg" x-show="deleteTarget" x-cloak style="display:none;" @keydown.escape.window="deleteTarget = null" @click.self="deleteTarget = null">
-        <div class="tp-card" style="width:min(420px,100%); padding:22px;" role="dialog" aria-modal="true" aria-labelledby="ab-del-title">
-            <div id="ab-del-title" style="font-weight:800; font-size:16px; margin-bottom:8px;"><i class="fas fa-triangle-exclamation" style="color:var(--ab-bad);"></i> ลบแบนเนอร์นี้?</div>
-            <div style="font-size:13px; color:var(--ink2); line-height:1.6;">
-                "<span style="color:var(--ink); font-weight:700;" x-text="deleteTarget ? deleteTarget.title : ''"></span>" จะหายจากแอปทันทีและกู้คืนไม่ได้ ถ้าแค่อยากหยุดชั่วคราว ให้กด "ปิดแบนเนอร์" แทน
-            </div>
-            <form method="POST" :action="deleteTarget ? deleteTarget.action : '#'" style="display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap; margin-top:18px;">
-                @csrf
-                @method('DELETE')
-                <button type="button" class="tp-btn" style="min-height:44px;" @click="deleteTarget = null">ยกเลิก</button>
-                <button type="submit" class="tp-btn" style="min-height:44px; color:var(--ab-on); background:var(--ab-bad);">
-                    <i class="fas fa-trash"></i> ลบถาวร
-                </button>
-            </form>
-        </div>
     </div>
 </div>
 @endsection
@@ -262,7 +188,6 @@ function bannerIndex() {
         placementKey: @js($previewPlacement),
         current: 0,
         timer: null,
-        deleteTarget: null,
 
         get slides() {
             return this.preview[this.placementKey] || [];
@@ -294,10 +219,6 @@ function bannerIndex() {
             this.placementKey = key;
             this.current = 0;
             this.startAuto();
-        },
-
-        askDelete(title, action) {
-            this.deleteTarget = { title, action };
         },
     };
 }

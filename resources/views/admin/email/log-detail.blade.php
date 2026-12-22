@@ -50,7 +50,7 @@
                     </div>
                     @if($isHtml)
                         {{-- sandbox ว่าง = สคริปต์ในอีเมลไม่ทำงาน และแตะหน้าแอดมินไม่ได้ --}}
-                        <iframe x-show="tab === 'html'" sandbox="" srcdoc="{{ $body }}" title="ตัวอย่างอีเมล" class="w-full border border-tr-border rounded-lg" style="height:480px; background:#fff;"></iframe>
+                        <iframe x-show="tab === 'html'" sandbox="" srcdoc="{{ $body }}" title="ตัวอย่างอีเมล" class="w-full border border-tr-border rounded-lg h-[480px] bg-white"></iframe>
                     @endif
                     <pre x-ref="src" x-show="tab === 'text'" class="whitespace-pre-wrap break-all text-sm text-tr-ink bg-tr-sunken rounded-lg p-4 max-h-[480px] overflow-auto">{{ $body }}</pre>
                 </div>

@@ -268,7 +268,7 @@ class LineBotKeywordController extends Controller
 
             return response()->json([
                 'success' => false,
-                'error' => $e->getMessage(),
+                'error' => 'ทดสอบ keyword ไม่สำเร็จ',
             ], 500);
         }
     }

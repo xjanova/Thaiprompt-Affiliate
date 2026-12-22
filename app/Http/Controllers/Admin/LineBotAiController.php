@@ -111,13 +111,6 @@ class LineBotAiController extends Controller
         return view('admin.line-bot.ai.knowledge-base', compact('aiSetting', 'knowledgeBases'));
     }
 
-    public function knowledgeCreate($aiSettingId)
-    {
-        $setting = LineBotAiSetting::findOrFail($aiSettingId);
-
-        return view('admin.line-bot.ai.knowledge.create', compact('setting'));
-    }
-
     public function knowledgeStore(Request $request, $aiSettingId)
     {
         $setting = LineBotAiSetting::findOrFail($aiSettingId);

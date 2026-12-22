@@ -10,20 +10,30 @@
         <button type="button" class="tr-btn" @click="openMessage()"><i class="fas fa-paper-plane" aria-hidden="true"></i> ส่งข้อความทดสอบ</button>
     </x-royal.page-header>
 
-    <div class="grid grid-cols-2 xl:grid-cols-5 gap-3 md:gap-4">
-        <x-royal.kpi label="ระบบ LINE OA" :value="$settings->is_active ? 'เปิด' : 'ปิด'" icon="fa-power-off" :tone="$settings->is_active ? 'success' : 'danger'" />
-        <x-royal.kpi label="LINE Login" :value="$settings->login_channel_id ? 'ตั้งค่าแล้ว' : 'ยังไม่ตั้ง'" icon="fa-right-to-bracket" :tone="$settings->login_channel_id ? 'success' : 'warning'" />
-        <x-royal.kpi label="ส่งข้อความ" :value="$settings->enable_line_messaging ? 'เปิด' : 'ปิด'" icon="fa-comments" :tone="$settings->enable_line_messaging ? 'success' : 'warning'" />
-        <x-royal.kpi label="บังคับสมัครผ่าน LINE" :value="$settings->require_line_registration ? 'บังคับ' : 'ไม่บังคับ'" icon="fa-user-shield" tone="info" />
-        <x-royal.kpi label="Login แอปมือถือ" :value="$settings->mobile_login_channel_id ? 'ตั้งค่าแล้ว' : 'ยังไม่ตั้ง'" icon="fa-mobile-screen" :tone="$settings->mobile_login_channel_id ? 'success' : 'warning'" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'ระบบ LINE OA', 'value' => $settings->is_active ? 'เปิด' : 'ปิด', 'icon' => 'fa-power-off', 'tone' => $settings->is_active ? 'success' : 'danger'],
+        ['label' => 'LINE Login', 'value' => $settings->login_channel_id ? 'ตั้งค่าแล้ว' : 'ยังไม่ตั้ง', 'icon' => 'fa-right-to-bracket', 'tone' => $settings->login_channel_id ? 'success' : 'warning'],
+        ['label' => 'ส่งข้อความ', 'value' => $settings->enable_line_messaging ? 'เปิด' : 'ปิด', 'icon' => 'fa-comments', 'tone' => $settings->enable_line_messaging ? 'success' : 'warning'],
+        ['label' => 'บังคับสมัครผ่าน LINE', 'value' => $settings->require_line_registration ? 'บังคับ' : 'ไม่บังคับ', 'icon' => 'fa-user-shield', 'tone' => 'info'],
+        ['label' => 'Login แอปมือถือ', 'value' => $settings->mobile_login_channel_id ? 'ตั้งค่าแล้ว' : 'ยังไม่ตั้ง', 'icon' => 'fa-mobile-screen', 'tone' => $settings->mobile_login_channel_id ? 'success' : 'warning'],
+    ]" />
 
-    <form method="POST" action="{{ route('admin.line-oa.update') }}" class="grid grid-cols-1 xl:grid-cols-3 gap-4 md:gap-5 items-start" data-once>
+    <form method="POST" action="{{ route('admin.line-oa.update') }}" data-once>
         @csrf
         @method('PUT')
 
-        <div class="xl:col-span-2 space-y-4 md:space-y-5 min-w-0">
-            <x-royal.card title="LINE Login Channel (OAuth)" icon="fa-right-to-bracket" hint="ใช้ให้ผู้ใช้เข้าสู่ระบบ/สมัคร (คนละ Channel กับ Messaging API)">
+        <section class="tr-card">
+            <x-royal.section title="การเปิดใช้งาน" icon="fa-toggle-on" hint="ทดสอบการเชื่อมต่อก่อนเปิดใช้งานจริง">
+                    @foreach([['is_active', 'เปิดระบบ LINE OA', 'เปิดใช้การเชื่อมต่อ LINE'], ['enable_line_messaging', 'เปิดส่งข้อความ', 'ให้ระบบส่งข้อความผ่าน Messaging API'], ['require_line_registration', 'บังคับสมัครผ่าน LINE', 'ต้องล็อกอิน LINE ก่อนสมัคร (KYC ระดับ 1)']] as [$field, $label, $hint])
+                        <label class="flex items-start gap-3">
+                            <input type="hidden" name="{{ $field }}" value="0">
+                            <input type="checkbox" id="{{ $field }}" class="tr-switch shrink-0" name="{{ $field }}" value="1" @checked(old($field, $settings->{$field}))>
+                            <span><b>{{ $label }}</b><span class="block tr-hint">{{ $hint }}</span></span>
+                        </label>
+                    @endforeach
+            </x-royal.section>
+
+            <x-royal.section title="LINE Login Channel (OAuth)" icon="fa-right-to-bracket" hint="ใช้ให้ผู้ใช้เข้าสู่ระบบ/สมัคร (คนละ Channel กับ Messaging API)">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                         <label class="tr-label" for="login_channel_id">Channel ID <span class="req">*</span></label>
@@ -32,7 +42,11 @@
                     </div>
                     <div>
                         <label class="tr-label" for="channel_secret"><i class="fas fa-key text-tr-gold-ink" aria-hidden="true"></i> Channel Secret <span class="req">*</span></label>
-                        <input id="channel_secret" type="password" name="channel_secret" value="{{ old('channel_secret', $settings->channel_secret) }}" class="tr-input" autocomplete="new-password">
+                        <input id="channel_secret" type="password" name="channel_secret" class="tr-input" placeholder="{{ $settings->channel_secret ? 'ตั้งค่าไว้แล้ว เว้นว่างเพื่อคงค่าเดิม' : 'ยังไม่ได้ตั้งค่า' }}" autocomplete="new-password">
+                        @if($settings->channel_secret)
+                            <p class="tr-help"><i class="fas fa-circle-check text-tr-success" aria-hidden="true"></i> ตั้งค่าไว้แล้ว กรอกเฉพาะเมื่อต้องการเปลี่ยน</p>
+                            <label class="flex items-center gap-2 mt-1 tr-hint"><input type="checkbox" name="clear_channel_secret" value="1" class="tr-check"> ลบค่าที่ตั้งไว้เมื่อบันทึก</label>
+                        @endif
                     </div>
                     <div class="md:col-span-2">
                         <label class="tr-label" for="redirect_uri">Callback URL (Redirect URI) <span class="req">*</span></label>
@@ -50,9 +64,9 @@
                         <p class="tr-help">เว้นว่าง = ใช้ชื่อจาก LINE API อัตโนมัติ</p>
                     </div>
                 </div>
-            </x-royal.card>
+            </x-royal.section>
 
-            <x-royal.card title="Login สำหรับแอปมือถือ" icon="fa-mobile-screen" hint="แยก Channel เพื่อให้แอปล็อกอินแบบ native ได้">
+            <x-royal.section title="Login สำหรับแอปมือถือ" icon="fa-mobile-screen" hint="แยก Channel เพื่อให้แอปล็อกอินแบบ native ได้">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                         <label class="tr-label" for="mobile_login_channel_id">Mobile Channel ID</label>
@@ -60,7 +74,11 @@
                     </div>
                     <div>
                         <label class="tr-label" for="mobile_login_channel_secret"><i class="fas fa-key text-tr-gold-ink" aria-hidden="true"></i> Mobile Channel Secret</label>
-                        <input id="mobile_login_channel_secret" type="password" name="mobile_login_channel_secret" value="{{ old('mobile_login_channel_secret', $settings->mobile_login_channel_secret) }}" class="tr-input" autocomplete="new-password">
+                        <input id="mobile_login_channel_secret" type="password" name="mobile_login_channel_secret" class="tr-input" placeholder="{{ $settings->mobile_login_channel_secret ? 'ตั้งค่าไว้แล้ว เว้นว่างเพื่อคงค่าเดิม' : 'ยังไม่ได้ตั้งค่า' }}" autocomplete="new-password">
+                        @if($settings->mobile_login_channel_secret)
+                            <p class="tr-help"><i class="fas fa-circle-check text-tr-success" aria-hidden="true"></i> ตั้งค่าไว้แล้ว กรอกเฉพาะเมื่อต้องการเปลี่ยน</p>
+                            <label class="flex items-center gap-2 mt-1 tr-hint"><input type="checkbox" name="clear_mobile_login_channel_secret" value="1" class="tr-check"> ลบค่าที่ตั้งไว้เมื่อบันทึก</label>
+                        @endif
                     </div>
                 </div>
                 <ol class="list-decimal pl-5 mt-3 mb-0 space-y-1 text-tr-muted">
@@ -70,9 +88,9 @@
                 @if($settings->mobile_login_channel_id)
                     <p class="tr-help mt-2 mb-0">API: <code class="tr-code break-all">{{ url('/api/v1/auth/line-native/config') }}</code></p>
                 @endif
-            </x-royal.card>
+            </x-royal.section>
 
-            <x-royal.card title="Messaging API Channel" icon="fa-comments" hint="ใช้ส่งข้อความหาผู้ใช้">
+            <x-royal.section title="Messaging API Channel" icon="fa-comments" hint="ใช้ส่งข้อความหาผู้ใช้">
                 <div class="space-y-4">
                     <div>
                         <label class="tr-label" for="messaging_channel_id">Channel ID (ไว้อ้างอิง)</label>
@@ -80,14 +98,18 @@
                     </div>
                     <div>
                         <label class="tr-label" for="channel_access_token"><i class="fas fa-key text-tr-gold-ink" aria-hidden="true"></i> Channel Access Token (Long-lived)</label>
-                        <textarea id="channel_access_token" name="channel_access_token" rows="3" class="tr-textarea tr-code">{{ old('channel_access_token', $settings->channel_access_token) }}</textarea>
+                        <textarea id="channel_access_token" name="channel_access_token" rows="3" class="tr-textarea tr-code" placeholder="{{ $settings->channel_access_token ? 'ตั้งค่าไว้แล้ว เว้นว่างเพื่อคงค่าเดิม' : 'ยังไม่ได้ตั้งค่า' }}" autocomplete="off" spellcheck="false"></textarea>
+                        @if($settings->channel_access_token)
+                            <p class="tr-help"><i class="fas fa-circle-check text-tr-success" aria-hidden="true"></i> ตั้งค่าไว้แล้ว กรอกเฉพาะเมื่อต้องการเปลี่ยน</p>
+                            <label class="flex items-center gap-2 mt-1 tr-hint"><input type="checkbox" name="clear_channel_access_token" value="1" class="tr-check"> ลบค่าที่ตั้งไว้เมื่อบันทึก</label>
+                        @endif
                         <p class="tr-help">LINE Developers Console → Messaging API Channel → แท็บ Messaging API</p>
                     </div>
                     <div class="tr-alert is-info"><i class="fas fa-link" aria-hidden="true"></i><div>Webhook URL: <code class="tr-code break-all">{{ url('/api/webhook/line') }}</code><br>ลงทะเบียนใน Messaging API Channel → Webhook settings</div></div>
                 </div>
-            </x-royal.card>
+            </x-royal.section>
 
-            <x-royal.card title="ข้อความอัตโนมัติ" icon="fa-envelope-open-text">
+            <x-royal.section title="ข้อความอัตโนมัติ" icon="fa-envelope-open-text">
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     <div>
                         <label class="tr-label" for="welcome_message">ข้อความต้อนรับ</label>
@@ -100,25 +122,9 @@
                         <p class="tr-help">ตัวแปร: <code class="tr-code">{name}</code> <code class="tr-code">{email}</code> <code class="tr-code">{referral_code}</code></p>
                     </div>
                 </div>
-            </x-royal.card>
-        </div>
+            </x-royal.section>
 
-        <div class="space-y-4 md:space-y-5 xl:sticky xl:top-20 min-w-0">
-            <x-royal.card title="การเปิดใช้งาน" icon="fa-toggle-on">
-                <div class="space-y-4">
-                    @foreach([['is_active', 'เปิดระบบ LINE OA', 'เปิดใช้การเชื่อมต่อ LINE'], ['enable_line_messaging', 'เปิดส่งข้อความ', 'ให้ระบบส่งข้อความผ่าน Messaging API'], ['require_line_registration', 'บังคับสมัครผ่าน LINE', 'ต้องล็อกอิน LINE ก่อนสมัคร (KYC ระดับ 1)']] as [$field, $label, $hint])
-                        <label class="flex items-start gap-3">
-                            <input type="hidden" name="{{ $field }}" value="0">
-                            <input type="checkbox" id="{{ $field }}" class="tr-switch shrink-0" name="{{ $field }}" value="1" @checked(old($field, $settings->{$field}))>
-                            <span><b>{{ $label }}</b><span class="block tr-hint">{{ $hint }}</span></span>
-                        </label>
-                    @endforeach
-                </div>
-                <button type="submit" class="tr-btn tr-btn-primary tr-btn-block mt-4"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึกการตั้งค่า</button>
-                <p class="tr-help mb-0">ทดสอบการเชื่อมต่อก่อนเปิดใช้งานจริง</p>
-            </x-royal.card>
-
-            <x-royal.card title="ขั้นตอนติดตั้ง" icon="fa-book">
+            <x-royal.section title="ขั้นตอนติดตั้ง" icon="fa-book">
                 <ol class="list-decimal pl-5 m-0 space-y-1 text-tr-muted">
                     <li>สร้าง LINE Provider</li>
                     <li>สร้าง LINE Login Channel</li>
@@ -132,15 +138,17 @@
                     <a href="https://developers.line.biz/console/" target="_blank" rel="noopener" class="tr-btn tr-btn-sm"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i> LINE Console</a>
                     <a href="https://developers.line.biz/en/docs/line-login/" target="_blank" rel="noopener" class="tr-btn tr-btn-sm"><i class="fas fa-book-open" aria-hidden="true"></i> เอกสาร</a>
                 </div>
-            </x-royal.card>
-        </div>
+            </x-royal.section>
+        </section>
+
+        <x-royal.savebar />
     </form>
 
     {{-- ผลทดสอบการเชื่อมต่อ --}}
     <div class="tr-modal" x-show="conn.open" x-cloak x-transition.opacity @click.self="conn.open = false">
         <div class="tr-modal-box" role="dialog" aria-modal="true" aria-labelledby="conn-title">
             <div class="tr-modal-h"><i class="fas fa-plug" aria-hidden="true"></i><h2 id="conn-title">ผลการทดสอบการเชื่อมต่อ</h2></div>
-            <div class="tr-modal-b space-y-3" style="max-height:65vh; overflow-y:auto;">
+            <div class="tr-modal-b space-y-3 max-h-[65vh] overflow-y-auto">
                 <p x-show="conn.busy" class="m-0"><i class="fas fa-spinner fa-spin" aria-hidden="true"></i> กำลังทดสอบ...</p>
                 <div class="tr-alert is-danger" x-show="conn.error" role="alert"><i class="fas fa-circle-xmark" aria-hidden="true"></i><div x-text="conn.error"></div></div>
                 <template x-for="t in conn.tests" :key="t.key">
@@ -161,7 +169,7 @@
             <div class="tr-modal-h"><i class="fas fa-paper-plane" aria-hidden="true"></i><h2 id="msg-title">ส่งข้อความทดสอบ</h2></div>
             <form method="POST" action="{{ route('admin.line-oa.test-message') }}" data-confirm="ส่งข้อความจริงไปยังผู้รับนี้? นับโควต้าข้อความ LINE ของเดือนนี้" data-confirm-ok="ส่ง">
                 @csrf
-                <div class="tr-modal-b space-y-3" style="max-height:65vh; overflow-y:auto;">
+                <div class="tr-modal-b space-y-3 max-h-[65vh] overflow-y-auto">
                     <div>
                         <label class="tr-label" for="msg-to">LINE User ID ผู้รับ <span class="req">*</span></label>
                         <input id="msg-to" type="text" name="line_user_id" x-model="msg.to" required class="tr-input tr-code" placeholder="U1234567890abcdef...">

@@ -5,6 +5,7 @@
 @section('content')
 <div class="space-y-4 md:space-y-5">
     <x-royal.page-header title="Rich Menu" icon="fa-table-cells-large" sub="เมนูกดในห้องแชท LINE">
+        <a href="{{ route('admin.line-bot.rich-menu.thaiprompt') }}" class="tr-btn"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> Rich Menu Thaiprompt</a>
         <a href="{{ route('admin.line-bot.rich-menu.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> สร้าง Rich Menu</a>
     </x-royal.page-header>
 

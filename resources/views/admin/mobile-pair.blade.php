@@ -22,7 +22,7 @@
                 <template x-if="!loading && status === 'pending' && qrPayload">
                     <div class="flex flex-col items-center text-center">
                         {{-- พื้นขาวเสมอ ให้กล้องอ่าน QR ได้ --}}
-                        <div class="p-4 rounded-lg border border-tr-border" style="background:#fff;"><div id="qrcode"></div></div>
+                        <div class="p-4 rounded-lg border border-tr-border bg-white"><div id="qrcode"></div></div>
                         <p class="tr-hint mt-4">หรือกรอกรหัสด้วยมือ</p>
                         <div class="tr-num text-3xl font-bold text-tr-gold-ink tracking-[0.4em] mt-1" x-text="pairCode"></div>
                         <p class="mt-4 text-tr-muted">กำลังรอแอปจับคู่ · หมดอายุใน <span class="tr-num" x-text="countdown"></span> วินาที</p>
