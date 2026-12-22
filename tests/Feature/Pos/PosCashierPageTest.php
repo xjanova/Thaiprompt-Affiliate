@@ -368,6 +368,41 @@ class PosCashierPageTest extends TestCase
     }
 
     /**
+     * หัวใบเสร็จ ขนาดกระดาษ และพิมพ์อัตโนมัติ ต้องเป็นไปตามหน้าตั้งค่า POS
+     */
+    public function test_receipt_follows_the_print_settings_of_the_store(): void
+    {
+        $transaction = $this->makeTransaction($this->makeDevice($this->store));
+        $receipt = fn () => $this->actingAs($this->seller)->get(route('pos.receipt', $transaction))->assertOk();
+        $autoPrint = "window.addEventListener('load', () => setTimeout(() => window.print(), 300));";
+
+        // ไม่มีแถวตั้งค่า → กระดาษ 80 มม. และไม่เปิดหน้าต่างพิมพ์เอง
+        $receipt()
+            ->assertSee('size: 80mm auto;', false)
+            ->assertDontSee('58mm')
+            ->assertDontSee($autoPrint, false);
+
+        $settings = PosSetting::create([
+            'store_id' => $this->store->id,
+            'receipt_header' => 'สาขาตลาดเช้า <b>',
+            'receipt_size' => '58mm',
+            'auto_print_receipt' => true,
+        ]);
+        $receipt()
+            ->assertSee('สาขาตลาดเช้า <b>')
+            ->assertSee('size: 58mm auto;', false)
+            ->assertSee('width: 58mm;', false)
+            ->assertDontSee('80mm')
+            ->assertSee($autoPrint, false);
+
+        $settings->update(['receipt_header' => null, 'receipt_size' => '80mm', 'auto_print_receipt' => false]);
+        $receipt()
+            ->assertDontSee('สาขาตลาดเช้า')
+            ->assertSee('size: 80mm auto;', false)
+            ->assertDontSee($autoPrint, false);
+    }
+
+    /**
      * มีระบบ PIN จริงแล้ว (PosStaffClockTest) → ปุ่มลงเวลากลับมา · ร้านที่ไม่ใช้พนักงานยังขายได้ตามเดิม
      */
     public function test_staff_pin_clock_is_shown_and_selling_works_without_staff(): void

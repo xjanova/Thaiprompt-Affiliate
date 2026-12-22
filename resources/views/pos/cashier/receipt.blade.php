@@ -1,3 +1,8 @@
+{{-- ขนาดกระดาษและการพิมพ์อัตโนมัติมาจากหน้าตั้งค่า POS (เหมือน seller/pos/receipt) · ไม่มีแถวตั้งค่า = 80 มม. ไม่พิมพ์เอง --}}
+@php
+    $paper = $settings?->receipt_size === '58mm' ? '58mm' : '80mm';
+    $autoPrint = (bool) $settings?->auto_print_receipt;
+@endphp
 <!DOCTYPE html>
 <html lang="th">
 <head>
@@ -21,9 +26,9 @@
         }
 
         .receipt {
-            width: 80mm;
+            width: {{ $paper }};
             margin: 0 auto;
-            padding: 10mm;
+            padding: {{ $paper === '58mm' ? '4mm' : '10mm' }};
         }
 
         .text-center {
@@ -79,6 +84,28 @@
             vertical-align: top;
         }
 
+        /* กระดาษแคบ: ตัวเลขเงินห้ามถูกตัดกลางจำนวน ให้ช่องข้อความเป็นฝ่ายขึ้นบรรทัดใหม่ */
+        td.text-right,
+        th.text-right {
+            white-space: nowrap;
+            padding-left: 4px;
+        }
+
+        td:not(.text-right) {
+            overflow-wrap: anywhere;
+        }
+
+        @if($paper === '58mm')
+        /* 4 คอลัมน์ต้องไม่ล้นขอบกระดาษ 58 มม. */
+        .items-table {
+            font-size: 10px;
+        }
+
+        .items-table .small {
+            font-size: 9px;
+        }
+        @endif
+
         .mt-1 { margin-top: 4px; }
         .mt-2 { margin-top: 8px; }
         .mt-3 { margin-top: 12px; }
@@ -103,9 +130,9 @@
             }
 
             .receipt {
-                width: 80mm;
+                width: {{ $paper }};
                 margin: 0;
-                padding: 5mm;
+                padding: {{ $paper === '58mm' ? '3mm' : '5mm' }};
             }
 
             .no-print {
@@ -113,7 +140,7 @@
             }
 
             @page {
-                size: 80mm auto;
+                size: {{ $paper }} auto;
                 margin: 0;
             }
         }
@@ -173,6 +200,9 @@
             @endif
             @if($storeTaxId)
                 <div class="small">เลขประจำตัวผู้เสียภาษี: {{ $storeTaxId }}</div>
+            @endif
+            @if($settings?->receipt_header)
+                <div class="small mt-1">{{ $settings->receipt_header }}</div>
             @endif
         </div>
 
@@ -401,12 +431,10 @@
         }
         @endif
 
-        // Auto print on load (optional - comment out if not needed)
-        // window.onload = function() {
-        //     setTimeout(() => {
-        //         window.print();
-        //     }, 500);
-        // };
+        @if($autoPrint)
+        // ร้านเปิด "พิมพ์ใบเสร็จอัตโนมัติ" ไว้ — รอโลโก้และบาร์โค้ดโหลดครบก่อน
+        window.addEventListener('load', () => setTimeout(() => window.print(), 300));
+        @endif
     </script>
 </body>
 </html>
