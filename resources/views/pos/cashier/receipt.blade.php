@@ -154,18 +154,19 @@
 
     <div class="receipt">
         <!-- Store Logo -->
-        @if($transaction->store->logo ?? false)
-            <img src="{{ asset($transaction->store->logo) }}" alt="Logo" class="logo">
+        @php($storeLogoUrl = \App\Services\Shop\ShopPresenter::imageUrl($transaction->store?->store_logo))
+        @if($storeLogoUrl)
+            <img src="{{ $storeLogoUrl }}" alt="โลโก้ร้าน" class="logo">
         @endif
 
         <!-- Store Header -->
         <div class="text-center mb-2">
             <div class="large bold">{{ $transaction->store->store_name ?? 'ร้านค้า' }}</div>
-            @if($transaction->store->address ?? false)
-                <div class="small">{{ $transaction->store->address }}</div>
+            @if($transaction->store->store_address ?? false)
+                <div class="small">{{ $transaction->store->store_address }}</div>
             @endif
-            @if($transaction->store->phone ?? false)
-                <div class="small">โทร: {{ $transaction->store->phone }}</div>
+            @if($transaction->store->store_phone ?? false)
+                <div class="small">โทร: {{ $transaction->store->store_phone }}</div>
             @endif
             @if($transaction->store->tax_id ?? false)
                 <div class="small">เลขประจำตัวผู้เสียภาษี: {{ $transaction->store->tax_id }}</div>

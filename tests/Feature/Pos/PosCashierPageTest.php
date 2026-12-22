@@ -264,6 +264,63 @@ class PosCashierPageTest extends TestCase
     }
 
     /**
+     * โลโก้ ที่อยู่ เบอร์ร้าน ต้องอ่านจาก store_logo / store_address / store_phone (ไม่มีคอลัมน์ logo/address/phone)
+     */
+    public function test_receipt_and_customer_display_show_the_store_contact_info(): void
+    {
+        // เครื่องหมายคำพูด ขึ้นบรรทัดใหม่ และ </script> ต้องไม่ทำให้สคริปต์ของจอลูกค้าพัง
+        $address = "99/1 ซอยป้า'แดง \\ ชั้น 2\nเขตบางรัก </script><b>";
+        $this->store->update([
+            'store_logo' => 'storage/stores/logos/shop.webp',
+            'store_address' => $address,
+            'store_phone' => '02-123-4567',
+        ]);
+        $logoUrl = url('/storage/stores/logos/shop.webp');
+        $device = $this->makeDevice($this->store, "เครื่อง 'หน้าร้าน'");
+        $transaction = $this->makeTransaction($device);
+
+        $this->actingAs($this->seller)->get(route('pos.receipt', $transaction))
+            ->assertOk()
+            ->assertSee('<img src="'.$logoUrl.'"', false)
+            ->assertSee($address)
+            ->assertSee('โทร: 02-123-4567');
+
+        $this->get(route('pos.customer-display', ['device_code' => $device->device_code]))
+            ->assertOk()
+            ->assertSee('logo: '.Js::from($logoUrl).',', false)
+            ->assertSee('phone: '.Js::from('02-123-4567').',', false)
+            ->assertSee('address: '.Js::from($address).',', false)
+            ->assertSee('name: '.Js::from("เครื่อง 'หน้าร้าน'").',', false)
+            ->assertDontSee('</script><b>', false);
+
+        $this->getJson(route('pos.api.display.settings', ['device_code' => $device->device_code]))
+            ->assertOk()
+            ->assertJsonPath('data.store.logo', $logoUrl)
+            ->assertJsonPath('data.store.phone', '02-123-4567')
+            ->assertJsonPath('data.store.address', $address);
+    }
+
+    public function test_receipt_and_customer_display_open_when_store_info_is_missing(): void
+    {
+        $this->store->update(['store_logo' => null, 'store_address' => null, 'store_phone' => null]);
+        $device = $this->makeDevice($this->store);
+        $transaction = $this->makeTransaction($device);
+
+        $this->actingAs($this->seller)->get(route('pos.receipt', $transaction))
+            ->assertOk()
+            ->assertSee($this->store->store_name)
+            ->assertDontSee('class="logo"', false)
+            ->assertDontSee('โทร:');
+        $this->assertDisplayHasNoStoreInfo($device);
+
+        // เครื่องที่ยังไม่ผูกร้าน หรือร้านถูกลบไปแล้ว → จอลูกค้าต้องยังเปิดได้
+        $device->update(['store_id' => null]);
+        $this->assertDisplayHasNoStoreInfo($device);
+        $this->get(route('pos.customer-display', ['device_code' => $device->device_code]))
+            ->assertOk()->assertSee('name: '.Js::from('ร้านค้า').',', false);
+    }
+
+    /**
      * มีระบบ PIN จริงแล้ว (PosStaffClockTest) → ปุ่มลงเวลากลับมา · ร้านที่ไม่ใช้พนักงานยังขายได้ตามเดิม
      */
     public function test_staff_pin_clock_is_shown_and_selling_works_without_staff(): void
@@ -334,10 +391,34 @@ class PosCashierPageTest extends TestCase
         return json_decode($match[1], true, flags: JSON_THROW_ON_ERROR);
     }
 
-    private function makeDevice(VendorStore $store): PosDevice
+    private function assertDisplayHasNoStoreInfo(PosDevice $device): void
+    {
+        $this->get(route('pos.customer-display', ['device_code' => $device->device_code]))
+            ->assertOk()
+            ->assertSee("logo: '',", false)
+            ->assertSee("phone: '',", false)
+            ->assertSee("address: '',", false);
+
+        $this->getJson(route('pos.api.display.settings', ['device_code' => $device->device_code]))
+            ->assertOk()
+            ->assertJsonPath('data.store.logo', null)
+            ->assertJsonPath('data.store.phone', null)
+            ->assertJsonPath('data.store.address', null);
+    }
+
+    private function makeTransaction(PosDevice $device): PosTransaction
+    {
+        return PosTransaction::create([
+            'pos_device_id' => $device->id, 'pos_session_id' => $this->openSession($device, $this->seller)->id,
+            'store_id' => $this->store->id, 'user_id' => $this->seller->id, 'subtotal' => 100, 'total_amount' => 100,
+            'amount_paid' => 100, 'payment_method' => 'cash',
+        ]);
+    }
+
+    private function makeDevice(VendorStore $store, string $name = 'เครื่องหน้าร้าน'): PosDevice
     {
         return PosDevice::create([
-            'store_id' => $store->id, 'device_name' => 'เครื่องหน้าร้าน', 'device_type' => 'web',
+            'store_id' => $store->id, 'device_name' => $name, 'device_type' => 'web',
             'subscription_status' => 'active', 'is_active' => true,
         ]);
     }
