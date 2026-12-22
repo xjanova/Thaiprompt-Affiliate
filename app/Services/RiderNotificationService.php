@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Jobs\SendRiderPushJob;
+use App\Models\BrandErrand;
 use App\Models\FreshMarketOrder;
 use App\Models\Order;
 use App\Models\Rider;
@@ -325,7 +326,7 @@ class RiderNotificationService
             'source_type' => $job->source_type ? class_basename($job->source_type) : null,
             'source_id' => $job->source_id ? (int) $job->source_id : null,
             'source' => self::sourceKey($job),
-            'order_id' => $job->source_id ? (int) $job->source_id : null,
+            'order_id' => self::appOrderId($job),
         ];
 
         $trackingUrl = $job->tracking_url;
@@ -359,12 +360,22 @@ class RiderNotificationService
         $sellerVoice = $event === 'accepted' ? ['voice' => 'seller_rider_coming'] : [];
 
         if ($buyers !== []) {
-            $this->notifyUsers($buyers, 'delivery_update', $title, $message, array_merge($base, ['role' => 'buyer', 'screen' => 'order'], $buyerVoice), $trackingUrl);
+            $source = $job->deliverableSource();
+            $buyerUrl = $source instanceof BrandErrand ? route('taladsod.errands.show', $source) : $trackingUrl;
+            $this->notifyUsers($buyers, 'delivery_update', $title, $message, array_merge($base, ['role' => 'buyer', 'screen' => 'order'], $buyerVoice), $buyerUrl);
         }
 
         if ($sellers !== []) {
             $this->notifyUsers($sellers, 'delivery_update', $sellerTitle, $sellerMessage, array_merge($base, ['role' => 'seller', 'screen' => 'merchant-order'], $sellerVoice), $trackingUrl);
         }
+    }
+
+    /**
+     * เลขออเดอร์ให้แอปเปิดหน้า — งานฝากซื้อไม่มีหน้าออเดอร์ในแอป (ส่งเลขไปแอปจะเปิดออเดอร์ร้านค้าเลขเดียวกันผิดใบ)
+     */
+    public static function appOrderId(RiderJob $job): ?int
+    {
+        return $job->source_id && $job->job_type !== BrandErrand::JOB_TYPE ? (int) $job->source_id : null;
     }
 
     /**

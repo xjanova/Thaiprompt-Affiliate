@@ -99,6 +99,10 @@
 
     {{-- ════════ HERO (เฉพาะหน้าแรกของร้านค้า — ธีม V4 เดิม เมื่อปิดธีมโนวา) ════════ --}}
 
+    @if($sfNova)
+        @include('storefront.partials.brand-band')
+    @endif
+
     {{-- ════════ หัวหมวด (เมื่อเลือกดูหมวด) ════════ --}}
     @if($browseMode === 'browse' && $activeCategory)
         @php

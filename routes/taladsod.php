@@ -37,6 +37,13 @@ Route::prefix('taladsod')->name('taladsod.')->group(function () {
     // whereNumber: กัน /seller/orders, /seller/profile ถูกจับเป็นโปรไฟล์ร้าน
     Route::get('/seller/{id}', [HomeController::class, 'seller'])->whereNumber('id')->name('seller');
 
+    // สาขาแบรนด์ดังใกล้คุณ — แสดงตำแหน่งเท่านั้น ยังไม่รับออเดอร์ (2026-12-22)
+    Route::redirect('/brands', '/taladsod/brands/kfc')->name('brands.index');
+    Route::get('/brands/{slug}', [\App\Http\Controllers\FreshMarket\BrandShopController::class, 'show'])->name('brands.show');
+    Route::get('/brands/{slug}/branches', [\App\Http\Controllers\FreshMarket\BrandShopController::class, 'branches'])
+        ->middleware('throttle:60,1,web-fm-brand-branches')
+        ->name('brands.branches');
+
     // ===== AJAX Endpoints (ไม่ต้อง login) =====
     Route::get('/api/nearby', [HomeController::class, 'nearby'])->name('api.nearby');
     Route::get('/api/listings', [HomeController::class, 'apiListings'])->name('api.listings');
@@ -69,6 +76,20 @@ Route::prefix('taladsod')->name('taladsod.')->group(function () {
         Route::put('/orders/{order}/confirm', [HomeController::class, 'confirmOrder'])->name('orders.confirm');
         Route::put('/orders/{order}/cancel', [HomeController::class, 'cancelOrder'])->name('orders.cancel');
         Route::post('/orders/{order}/review', [HomeController::class, 'storeReview'])->name('orders.review');
+
+        // ฝากไรเดอร์ซื้อจากสาขาแบรนด์ (2026-12-22) — สวิตช์ rider.errand_enabled
+        Route::prefix('errands')->name('errands.')->controller(\App\Http\Controllers\FreshMarket\BrandErrandController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/new/{branch}', 'create')->whereNumber('branch')->name('create');
+            Route::post('/quote/{branch}', 'quote')->whereNumber('branch')->middleware('throttle:10,1,web-errand-quote')->name('quote');
+            Route::post('/', 'store')->middleware('throttle:10,1,web-errand-store')->name('store');
+            Route::get('/{errand}', 'show')->whereNumber('errand')->name('show');
+            Route::get('/{errand}/status', 'status')->whereNumber('errand')->middleware('throttle:60,1,web-errand-status')->name('status');
+            Route::post('/{errand}/approve', 'approve')->whereNumber('errand')->middleware('throttle:20,1,web-errand-action')->name('approve');
+            Route::post('/{errand}/cancel', 'cancel')->whereNumber('errand')->middleware('throttle:20,1,web-errand-action')->name('cancel');
+            Route::post('/{errand}/received', 'received')->whereNumber('errand')->middleware('throttle:20,1,web-errand-action')->name('received');
+            Route::post('/{errand}/dispute', 'dispute')->whereNumber('errand')->middleware('throttle:20,1,web-errand-action')->name('dispute');
+        });
 
         // ตะกร้าหลายรายการ (แยกตามร้าน) + ชำระเงินทีละร้าน (2026-09-26)
         Route::get('/cart', [\App\Http\Controllers\FreshMarket\CartController::class, 'index'])->name('cart');

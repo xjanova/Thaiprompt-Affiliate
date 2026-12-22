@@ -38,6 +38,9 @@
         // ===== น้ำหนักของ (2026-12-20) =====
         'weight' => ['title' => 'น้ำหนักของและค่าของหนัก', 'icon' => 'fa-weight-hanging', 'hint' => 'ของหนักเกินน้ำหนักที่ไม่คิดเงิน ร้านต้องเพิ่มโบนัสให้ไรเดอร์อย่างน้อย "ค่าของหนัก" (นับเศษเป็นกิโลเต็ม · ขั้นต่ำ ฿10) — ไรเดอร์ได้เต็ม หักจากรายได้ร้าน · เกินน้ำหนักสูงสุด = เตือนร้านแรง ๆ และไรเดอร์เห็นป้ายหนักมาก',
             'fields' => ['weight_free_kg', 'weight_fee_per_kg', 'weight_max_kg']],
+        // ===== ฝากซื้อจากสาขาแบรนด์ (2026-12-22) =====
+        'errand' => ['title' => 'ฝากซื้อจากสาขาแบรนด์', 'icon' => 'fa-bag-shopping', 'hint' => 'ผู้ซื้อจ่ายเต็มก่อน ไรเดอร์ออกเงินซื้อแล้วได้คืนเมื่อส่งถึง — เปิดหลังไรเดอร์อัปเดตแอปรุ่นที่แจ้งราคาได้แล้วเท่านั้น · ค่าเสียเวลาจ่ายเฉพาะเมื่อ GPS ยืนยันว่าไรเดอร์เดินทางจริง',
+            'fields' => ['errand_enabled', 'errand_min_fee', 'errand_detour_free_km', 'errand_detour_per_km', 'errand_max_budget', 'errand_max_km', 'errand_far_min_tip', 'errand_approve_minutes', 'errand_cancel_percent']],
     ];
     $grouped = collect($groups)->flatMap(fn ($g) => $g['fields'])->all();
     $others = array_values(array_diff(array_keys($spec), $grouped));

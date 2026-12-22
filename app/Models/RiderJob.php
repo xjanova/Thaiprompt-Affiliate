@@ -420,7 +420,14 @@ class RiderJob extends Model
             return false;
         }
 
-        return $this->deliverableSource() instanceof Model;
+        $source = $this->deliverableSource();
+
+        // ต้นทางที่ไม่มีร้านในระบบให้แสดง QR (เช่น ฝากซื้อจากสาขาแบรนด์) ใช้ปุ่ม + รูปใบเสร็จแทน
+        if ($source && method_exists($source, 'riderSkipsPickupScan') && $source->riderSkipsPickupScan()) {
+            return false;
+        }
+
+        return $source instanceof Model;
     }
 
     /**
@@ -959,6 +966,7 @@ class RiderJob extends Model
             'document' => 'ส่งเอกสาร',
             'service' => 'ให้บริการ',
             'pickup' => 'รับของ',
+            BrandErrand::JOB_TYPE => 'ฝากซื้อของ',
             default => 'ส่งของ',
         };
     }
@@ -1388,6 +1396,8 @@ class RiderJob extends Model
                     ? max(10, (int) app(DeliveryFeeCalculator::class)->intSetting('rider.handover_geofence_m'))
                     : null,
             ],
+            // งานฝากซื้อจากสาขาแบรนด์: งบ/ราคา/ปุ่มที่ไรเดอร์กดได้ (งานอื่น = null)
+            'errand' => ($errand = $this->deliverableSource()) instanceof BrandErrand ? $errand->riderPayload($isMine) : null,
             'customer_live_location' => ($viewer === null || $isMine) ? $this->customerLiveLocation() : null,
             'gps_active' => (bool) $this->gps_active,
             'release_count' => (int) $this->release_count,

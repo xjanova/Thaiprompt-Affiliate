@@ -89,6 +89,7 @@ export const jobTypeIcon = (jobType: string | null | undefined): IconName => {
     case 'fresh_market':
       return 'basket';
     case 'shop_delivery':
+    case 'brand_errand':
       return 'storefront';
     case 'document':
       return 'file-text';

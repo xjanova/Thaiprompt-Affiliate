@@ -71,7 +71,7 @@
                 <!-- Report Header -->
                 <div class="bg-gradient-to-r from-green-600 to-green-700 p-6 text-white">
                     <div class="text-center">
-                        <h2 class="text-2xl font-bold mb-2">{{ $session->posDevice->store->name ?? 'ร้านค้า' }}</h2>
+                        <h2 class="text-2xl font-bold mb-2">{{ $session->posDevice->store->store_name ?? 'ร้านค้า' }}</h2>
                         <p class="text-green-100">รายงานการขาย - {{ $session->posDevice->device_name }}</p>
                     </div>
                 </div>

@@ -1034,6 +1034,14 @@ Schedule::command('rider:handover-release --limit=100')
     ->name('rider-handover-release')
     ->runInBackground();
 
+// 🛍️ ฝากซื้อจากสาขาแบรนด์ (2026-12-22): ลูกค้าไม่ตอบราคา → ยกเลิกคืนเงิน · จ่ายเงินที่ค้าง · แจ้งงานค้างนาน
+Schedule::command('brand-errand:sweep')
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->onOneServer()
+    ->name('brand-errand-sweep')
+    ->runInBackground();
+
 // 🔊 เสียงน้องพร้อม (2026-12-19): ร้านยังไม่กดรับออเดอร์ → เตือนร้านเป็นระยะ, ใกล้/ครบเวลาแจ้งผู้ซื้อ
 //    (รอบละขั้นเดียวต่อออเดอร์ กันซ้ำด้วยแคช — ดู OrderVoiceAlertService)
 Schedule::command('voice-alerts:remind-unaccepted --limit=200')

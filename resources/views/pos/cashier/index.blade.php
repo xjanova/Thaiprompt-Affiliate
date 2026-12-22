@@ -2,6 +2,28 @@
     // ราคาขายหน้าร้าน = ราคาร้าน (ไม่มี GP) · VAT รวมในราคา แพลตฟอร์มนำส่งแทนร้าน (ตลาดสดไม่มี) — เจ้าของสั่ง 2026-12-19
     $posVat = app(\App\Services\Pos\PosPlatformVatService::class);
     $posVatCfg = $posVat->displayConfig($device->store_id);
+
+    // ข้อมูลสินค้าที่หน้านี้ส่งให้ addToCart() — ใช้ทั้งการ์ดสินค้าและการค้นด้วยบาร์โค้ด/SKU (คีย์ = id สินค้า)
+    // ⚠️ ห้ามเขียน array นี้ใน @json([...]) ตรง ๆ: Blade แยก argument ของ @json ด้วยจุลภาค → compile เป็น PHP ผิดไวยากรณ์
+    $posProducts = $categories->flatMap->products->keyBy('id')->map(function ($p) use ($posVat) {
+        $unitPrice = $posVat->unitPrice($p);
+
+        return [
+            'id' => $p->id,
+            'name' => $p->name,
+            'sku' => $p->sku,
+            'barcode' => $p->barcode ?? $p->sku,
+            'price' => $unitPrice,
+            'image' => $p->image_urls[0] ?? null,
+            'stock_quantity' => $p->stock_quantity,
+            'track_inventory' => $p->track_inventory,
+            'pv' => $p->pv ?? 0,
+            'points' => $p->points ?? floor($unitPrice * 0.01),
+        ];
+    });
+    $posScanProducts = $posProducts->values();
+    // หมวด → id สินค้าในหมวด (ใช้นับว่ามีการ์ดแสดงอยู่ไหมหลังกรองหมวด + คำค้น)
+    $posCategoryProductIds = $categories->mapWithKeys(fn ($c) => [$c->id => $c->products->pluck('id')->values()]);
 @endphp
 <!DOCTYPE html>
 <html lang="th" class="dark">
@@ -15,7 +37,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     <!-- ZXing Library สำหรับ Barcode/QR Scanning -->
-    <script src="https://unpkg.com/@AziCode/browser@0.0.10/dist/umd/index.min.js"></script>
+    <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js" integrity="sha384-BzBxP10ZE72aitqj5UMmUsbKFliP/DZqA8Wq+BNNhlIJDGoEd1tpkMYXOg9+n6sB" crossorigin="anonymous"></script>
 
     {{-- Dark Mode System --}}
     <x-dark-mode-init />
@@ -62,6 +84,17 @@
             backdrop-filter: blur(20px);
             -webkit-backdrop-filter: blur(20px);
             border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* หน้านี้เป็นพื้นเข้มอย่างเดียว — กัน dark-mode-styles เปลี่ยน header เป็นพื้นขาวในโหมดสว่าง (ตัวหนังสือขาวจะหาย) */
+        header.glass-panel {
+            background-color: rgba(255, 255, 255, 0.05) !important;
+            border-color: rgba(255, 255, 255, 0.1) !important;
+        }
+
+        /* จอเตี้ย (เช่น 1366×768): รายการสินค้ายังเห็นได้ และเลื่อนคอลัมน์ลงไปถึงปุ่มชำระเงินได้ */
+        .cart-items {
+            min-height: 10rem;
         }
 
         .glass-panel-light {
@@ -365,7 +398,7 @@
     </style>
 </head>
 <body class="pos-bg-gradient pos-grid-pattern min-h-screen text-white overflow-hidden">
-    <div class="h-screen flex flex-col" x-data="posSystem()" x-init="init()">
+    <div class="h-screen flex flex-col" x-data="posSystem()">
 
         <!-- ========================================
              SIDEBAR OVERLAY
@@ -401,18 +434,18 @@
                         </div>
                         <div class="flex-1 min-w-0">
                             <p class="font-bold text-white truncate" x-text="staffName || 'ยังไม่ได้ลงเวลา'"></p>
-                            <p class="text-xs text-gray-400" x-text="staffCode || 'กรุณา Clock-In'"></p>
+                            <p class="text-xs text-gray-400" x-text="staffCode || (staffList.length ? 'กรุณาลงเวลาเข้างาน' : 'ร้านยังไม่ได้ตั้ง PIN พนักงาน')"></p>
                         </div>
                     </div>
 
                     <!-- Clock In/Out Button -->
-                    <button @click="showClockModal = true"
+                    <button @click="openClockModal()" data-testid="pos-clock-button"
                             class="w-full py-3 rounded-xl font-bold text-sm transition-all touch-btn"
                             :class="isClockedIn ? 'bg-red-500/20 text-red-400 border border-red-500/30 hover:bg-red-500/30' : 'bg-green-500/20 text-green-400 border border-green-500/30 hover:bg-green-500/30 clock-pulse'">
                         <svg class="w-5 h-5 inline mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                         </svg>
-                        <span x-text="isClockedIn ? 'Clock-Out' : 'Clock-In'"></span>
+                        <span x-text="isClockedIn ? 'ออกงาน / เปลี่ยนคน' : 'ลงเวลาเข้างาน'"></span>
                     </button>
                 </div>
             </div>
@@ -421,7 +454,7 @@
             <nav class="flex-1 py-4 overflow-y-auto custom-scrollbar">
                 <div class="space-y-1 px-3">
                     <!-- Main POS -->
-                    <a href="{{ route('pos.cashier') }}" class="menu-item active flex items-center gap-3 px-4 py-4 rounded-xl text-white bg-white/5 touch-btn">
+                    <a href="{{ route('pos.cashier', ['device_code' => $device->device_code]) }}" class="menu-item active flex items-center gap-3 px-4 py-4 rounded-xl text-white bg-white/5 touch-btn">
                         <svg class="w-6 h-6 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
                         </svg>
@@ -429,7 +462,7 @@
                     </a>
 
                     <!-- Orders History -->
-                    <a href="#" @click.prevent="hasPermission('reports') ? window.location.href = '/admin/pos/transactions' : showPermissionDenied()"
+                    <a href="#" @click.prevent="hasPermission('reports') ? window.location.href = '{{ route('seller.pos.transactions') }}' : showPermissionDenied()"
                        class="menu-item flex items-center gap-3 px-4 py-4 rounded-xl text-gray-300 hover:text-white hover:bg-white/5 transition touch-btn">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path>
@@ -438,7 +471,7 @@
                     </a>
 
                     <!-- Inventory -->
-                    <a href="#" @click.prevent="hasPermission('inventory') ? window.location.href = '/admin/products' : showPermissionDenied()"
+                    <a href="#" @click.prevent="hasPermission('inventory') ? window.location.href = '{{ route('seller.products.index') }}' : showPermissionDenied()"
                        class="menu-item flex items-center gap-3 px-4 py-4 rounded-xl text-gray-300 hover:text-white hover:bg-white/5 transition touch-btn">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path>
@@ -446,17 +479,8 @@
                         <span>สินค้าคงคลัง</span>
                     </a>
 
-                    <!-- Customers -->
-                    <a href="#" @click.prevent="hasPermission('customers') ? window.location.href = '/admin/customers' : showPermissionDenied()"
-                       class="menu-item flex items-center gap-3 px-4 py-4 rounded-xl text-gray-300 hover:text-white hover:bg-white/5 transition touch-btn">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"></path>
-                        </svg>
-                        <span>ลูกค้า</span>
-                    </a>
-
                     <!-- Reports -->
-                    <a href="#" @click.prevent="hasPermission('reports') ? window.location.href = '/admin/pos/reports' : showPermissionDenied()"
+                    <a href="#" @click.prevent="hasPermission('reports') ? window.location.href = '{{ route('seller.pos.analytics') }}' : showPermissionDenied()"
                        class="menu-item flex items-center gap-3 px-4 py-4 rounded-xl text-gray-300 hover:text-white hover:bg-white/5 transition touch-btn">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
@@ -465,7 +489,7 @@
                     </a>
 
                     <!-- Settings -->
-                    <a href="#" @click.prevent="hasPermission('settings') ? window.location.href = '/admin/pos/settings' : showPermissionDenied()"
+                    <a href="#" @click.prevent="hasPermission('settings') ? window.location.href = '{{ route('seller.pos.settings') }}' : showPermissionDenied()"
                        class="menu-item flex items-center gap-3 px-4 py-4 rounded-xl text-gray-300 hover:text-white hover:bg-white/5 transition touch-btn">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
@@ -485,12 +509,12 @@
                         <span>เปิดลิ้นชักเก็บเงิน</span>
                     </button>
 
-                    <!-- Back to Admin -->
-                    <a href="/admin" class="menu-item flex items-center gap-3 px-4 py-4 rounded-xl text-gray-300 hover:text-white hover:bg-white/5 transition touch-btn">
+                    <!-- กลับหลังบ้านร้าน -->
+                    <a href="{{ route('seller.pos.index') }}" class="menu-item flex items-center gap-3 px-4 py-4 rounded-xl text-gray-300 hover:text-white hover:bg-white/5 transition touch-btn">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path>
                         </svg>
-                        <span>กลับหน้าแอดมิน</span>
+                        <span>กลับหลังบ้านร้าน</span>
                     </a>
                 </div>
             </nav>
@@ -528,7 +552,7 @@
                         </div>
                         <div>
                             <h1 class="text-lg font-bold text-white">{{ $device->device_name }}</h1>
-                            <p class="text-xs text-gray-400">{{ $device->store->name ?? 'ร้านค้า' }}</p>
+                            <p class="text-xs text-gray-400">{{ $device->store->store_name ?? 'ร้านค้า' }}</p>
                         </div>
                     </div>
 
@@ -635,9 +659,10 @@
                     <div class="flex gap-3">
                         <div class="flex-1 relative">
                             <input type="text"
+                                   x-ref="searchInput"
                                    x-model="searchQuery"
-                                   @input.debounce.300ms="searchProducts()"
-                                   @keydown.enter="handleBarcodeInput()"
+                                   @keydown.enter.prevent="handleBarcodeInput()"
+                                   aria-label="ค้นหาสินค้าหรือสแกนบาร์โค้ด"
                                    placeholder="🔍 ค้นหาสินค้า หรือ สแกนบาร์โค้ด..."
                                    class="w-full px-4 py-3.5 pl-12 rounded-xl glass-panel-light text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-green-500/50 border border-white/10">
                             <svg class="absolute left-4 top-4 w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -699,23 +724,23 @@
 
                 <!-- Products Grid -->
                 <div class="flex-1 overflow-y-auto custom-scrollbar">
+                    <!-- ไม่มีการ์ดให้แสดง (คำค้น/หมวดที่เลือกไม่มีสินค้า) -->
+                    <template x-if="visibleProductCount === 0">
+                        <div class="text-center py-12 px-4" data-testid="pos-no-products">
+                            <p class="text-gray-300 font-medium break-words" x-text="noProductsMessage"></p>
+                            <button x-show="selectedCategory !== null && searchMatches !== null && searchMatches.size > 0"
+                                    @click="selectedCategory = null"
+                                    class="mt-4 px-4 py-2 rounded-xl glass-panel-light text-sm text-green-400 hover:text-white transition touch-btn">
+                                ดูผลการค้นหาจากทุกหมวด
+                            </button>
+                        </div>
+                    </template>
+
                     <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 product-grid">
                         @foreach($categories as $category)
                             @foreach($category->products as $product)
-                            <div x-show="selectedCategory === null || selectedCategory === {{ $category->id }}"
-                                 x-transition
-                                 @click="addToCart({{ json_encode([
-                                     'id' => $product->id,
-                                     'name' => $product->name,
-                                     'sku' => $product->sku,
-                                     'barcode' => $product->barcode ?? $product->sku,
-                                     'price' => $posVat->unitPrice($product),
-                                     'image' => $product->image_urls[0] ?? null,
-                                     'stock_quantity' => $product->stock_quantity,
-                                     'track_inventory' => $product->track_inventory,
-                                     'pv' => $product->pv ?? 0,
-                                     'points' => $product->points ?? floor($posVat->unitPrice($product) * 0.01)
-                                 ]) }})"
+                            <div x-show="isProductVisible({{ $category->id }}, {{ $product->id }})"
+                                 @click="addToCart({{ json_encode($posProducts[$product->id]) }})"
                                  class="product-card glass-panel rounded-xl overflow-hidden cursor-pointer group">
 
                                 <!-- Product Image -->
@@ -766,7 +791,7 @@
             <!-- ========================================
                  RIGHT: CART SECTION
                  ======================================== -->
-            <div class="w-80 lg:w-96 glass-panel border-l border-white/10 flex flex-col">
+            <div class="w-80 lg:w-96 glass-panel border-l border-white/10 flex flex-col overflow-y-auto custom-scrollbar">
 
                 <!-- Cart Header with PV Summary (Mobile) -->
                 <div class="p-4 border-b border-white/10">
@@ -800,7 +825,7 @@
                 </div>
 
                 <!-- Cart Items -->
-                <div class="flex-1 overflow-y-auto p-4 space-y-2 custom-scrollbar">
+                <div class="cart-items flex-1 overflow-y-auto p-4 space-y-2 custom-scrollbar">
                     <template x-if="cart.length === 0">
                         <div class="text-center py-12">
                             <div class="w-20 h-20 mx-auto mb-4 rounded-full glass-panel-light flex items-center justify-center">
@@ -866,14 +891,16 @@
                 <div class="border-t border-white/10 p-4 space-y-3">
                     <!-- Discount -->
                     <div class="flex items-center justify-between">
-                        <span class="text-sm text-gray-400">ส่วนลด (%)</span>
+                        <span class="text-sm text-gray-400">ส่วนลด (%) <span x-show="!canDiscount" class="text-xs text-amber-400">ไม่มีสิทธิ์</span></span>
                         <input type="number"
                                x-model.number="discountPercentage"
+                               :disabled="!canDiscount"
+                               :title="canDiscount ? '' : 'พนักงานคนนี้ไม่มีสิทธิ์ให้ส่วนลด'"
                                @input="calculateTotals()"
                                min="0"
                                max="100"
                                step="0.01"
-                               class="w-20 px-2 py-1.5 text-right rounded-lg glass-panel text-white text-sm focus:outline-none focus:ring-1 focus:ring-green-500">
+                               class="disabled:opacity-50 disabled:cursor-not-allowed w-20 px-2 py-1.5 text-right rounded-lg glass-panel text-white text-sm focus:outline-none focus:ring-1 focus:ring-green-500">
                     </div>
 
                     <!-- Totals -->
@@ -1009,7 +1036,7 @@
              FULLSCREEN TOGGLE BUTTON (Floating)
              ======================================== -->
         <button @click="toggleFullscreen()"
-                class="fixed bottom-6 right-6 w-14 h-14 rounded-2xl bg-gradient-to-r from-green-500 to-emerald-500 text-white shadow-lg transition-all hover:scale-110 no-print z-50 neon-green"
+                class="fixed bottom-6 left-6 w-14 h-14 rounded-2xl bg-gradient-to-r from-green-500 to-emerald-500 text-white shadow-lg transition-all hover:scale-110 no-print z-50 neon-green"
                 :title="isFullscreen ? 'ออกจากโหมดเต็มจอ' : 'เต็มจอ'">
             <svg x-show="!isFullscreen" class="w-6 h-6 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path>
@@ -1069,54 +1096,100 @@
              x-transition:leave-start="opacity-100"
              x-transition:leave-end="opacity-0"
              class="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4"
-             @click.self="showClockModal = false">
-            <div class="glass-panel rounded-3xl p-6 w-full max-w-sm success-pop">
+             @click.self="closeClockModal()">
+            <div class="glass-panel rounded-3xl p-6 w-full max-w-sm max-h-full overflow-y-auto success-pop">
                 <!-- Header -->
                 <div class="text-center mb-6">
-                    <div class="w-20 h-20 mx-auto mb-4 rounded-full flex items-center justify-center"
-                         :class="isClockedIn ? 'bg-red-500/20 border-2 border-red-500/50' : 'bg-green-500/20 border-2 border-green-500/50'">
-                        <svg class="w-10 h-10" :class="isClockedIn ? 'text-red-400' : 'text-green-400'" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                        </svg>
-                    </div>
-                    <h3 class="text-xl font-bold text-white" x-text="isClockedIn ? 'Clock-Out' : 'Clock-In'"></h3>
-                    <p class="text-gray-400 text-sm mt-1">กรุณาใส่รหัส PIN 4-6 หลัก</p>
+                    <h3 class="text-xl font-bold text-white" x-text="clockStaff ? clockStaff.name : 'ลงเวลาพนักงาน'"></h3>
+                    <p class="text-gray-400 text-sm mt-1"
+                       x-text="clockStaff ? 'กรุณาใส่รหัส PIN 4-6 หลัก' : 'เลือกชื่อของคุณ'"></p>
                 </div>
 
-                <!-- PIN Display -->
-                <div class="mb-6">
-                    <div class="flex justify-center gap-2 mb-4">
-                        <template x-for="i in 6" :key="i">
-                            <div class="w-10 h-12 rounded-xl glass-panel-light flex items-center justify-center text-2xl font-bold"
-                                 :class="pinCode.length >= i ? 'text-green-400' : 'text-gray-600'">
-                                <span x-text="pinCode.length >= i ? '●' : ''"></span>
-                            </div>
-                        </template>
-                    </div>
-                    <p x-show="pinError" class="text-center text-red-400 text-sm" x-text="pinError"></p>
-                </div>
-
-                <!-- Numpad -->
-                <div class="grid grid-cols-3 gap-3 mb-6">
-                    <template x-for="num in ['1','2','3','4','5','6','7','8','9','⌫','0','✓']" :key="num">
-                        <button @click="handleNumpad(num)"
-                                class="numpad-btn h-16 rounded-xl glass-panel-light hover:bg-white/10 transition touch-btn"
-                                :class="{
-                                    'bg-red-500/20 text-red-400': num === '⌫',
-                                    'bg-green-500/20 text-green-400': num === '✓',
-                                    'text-white': num !== '⌫' && num !== '✓'
-                                }">
-                            <span x-text="num"></span>
+                <!-- ขั้นที่ 1: เลือกชื่อ (PIN ของสองคนซ้ำกันได้ จึงต้องรู้ก่อนว่าเป็นใคร) -->
+                <div x-show="!clockStaff" class="space-y-2 mb-6 max-h-96 overflow-y-auto custom-scrollbar">
+                    <template x-for="person in staffList" :key="person.id">
+                        <button @click="selectClockStaff(person)" data-testid="pos-clock-staff"
+                                class="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl glass-panel-light hover:bg-white/10 transition touch-btn text-left">
+                            <span class="min-w-0">
+                                <span class="block font-medium text-white truncate" x-text="person.name"></span>
+                                <span class="block text-xs text-gray-400" x-text="person.code"></span>
+                            </span>
+                            <span class="shrink-0 text-xs" :class="person.since ? 'text-green-400' : 'text-gray-400'"
+                                  x-text="person.since ? `เข้างาน ${person.since} น.` : 'ยังไม่เข้างาน'"></span>
                         </button>
                     </template>
+                    <div x-show="staffList.length === 0" class="text-center text-gray-400 text-sm py-4">
+                        <p>ร้านยังไม่มีพนักงานที่ตั้ง PIN ไว้สำหรับเครื่องนี้</p>
+                        <a href="{{ route('seller.staff.index') }}" class="inline-block mt-3 text-blue-300 underline">ไปตั้ง PIN พนักงาน</a>
+                    </div>
                 </div>
 
-                <!-- Cancel Button -->
-                <button @click="showClockModal = false; pinCode = ''; pinError = ''"
-                        class="w-full py-3 rounded-xl glass-panel-light text-gray-400 hover:text-white transition">
-                    ยกเลิก
-                </button>
+                <!-- ขั้นที่ 2: ใส่ PIN -->
+                <div x-show="clockStaff">
+                    <!-- เข้างานอยู่แล้ว: เลือกว่าจะออกงาน หรือกลับมาใช้เครื่องนี้ -->
+                    <div x-show="clockStaff?.since && clockStaff?.id !== staffId" class="grid grid-cols-2 gap-2 mb-4">
+                        <button @click="clockAction = 'in'" class="py-3 rounded-xl text-sm font-medium transition touch-btn"
+                                :class="clockAction === 'in' ? 'bg-green-500/20 text-green-400 border border-green-500/30' : 'glass-panel-light text-gray-400'">สลับมาใช้เครื่องนี้</button>
+                        <button @click="clockAction = 'out'" class="py-3 rounded-xl text-sm font-medium transition touch-btn"
+                                :class="clockAction === 'out' ? 'bg-red-500/20 text-red-400 border border-red-500/30' : 'glass-panel-light text-gray-400'">ออกงาน</button>
+                    </div>
+
+                    <!-- PIN Display -->
+                    <div class="mb-6">
+                        <div class="flex justify-center gap-2 mb-4">
+                            <template x-for="i in 6" :key="i">
+                                <div class="w-10 h-12 rounded-xl glass-panel-light flex items-center justify-center text-2xl font-bold"
+                                     :class="pinCode.length >= i ? 'text-green-400' : 'text-gray-600'">
+                                    <span x-text="pinCode.length >= i ? '●' : ''"></span>
+                                </div>
+                            </template>
+                        </div>
+                        <p x-show="pinError" role="alert" data-testid="pos-pin-error" class="text-center text-red-400 text-sm" x-text="pinError"></p>
+                    </div>
+
+                    <!-- Numpad -->
+                    <div class="grid grid-cols-3 gap-3 mb-4">
+                        <template x-for="num in ['1','2','3','4','5','6','7','8','9','⌫','0','✓']" :key="num">
+                            <button @click="handleNumpad(num)" :disabled="clockBusy"
+                                    class="numpad-btn h-14 rounded-xl glass-panel-light hover:bg-white/10 transition touch-btn disabled:opacity-50"
+                                    :class="{
+                                        'bg-red-500/20 text-red-400': num === '⌫',
+                                        'bg-green-500/20 text-green-400': num === '✓',
+                                        'text-white': num !== '⌫' && num !== '✓'
+                                    }">
+                                <span x-text="num"></span>
+                            </button>
+                        </template>
+                    </div>
+
+                    <button @click="submitPin()" :disabled="clockBusy" data-testid="pos-clock-submit"
+                            class="w-full py-3 mb-3 rounded-xl font-bold transition touch-btn disabled:opacity-50"
+                            :class="clockAction === 'out' ? 'bg-red-500/20 text-red-400 border border-red-500/30' : 'bg-green-500/20 text-green-400 border border-green-500/30'"
+                            x-text="clockBusy ? 'กำลังตรวจสอบ...' : clockAction === 'out' ? 'ลงเวลาออกงาน' : clockStaff?.since ? 'สลับมาใช้เครื่องนี้' : 'ลงเวลาเข้างาน'"></button>
+                </div>
+
+                <div class="flex gap-3">
+                    <button x-show="clockStaff && staffList.length > 1" @click="resetClockForm()" :disabled="clockBusy"
+                            class="flex-1 py-3 rounded-xl glass-panel-light text-gray-300 hover:text-white transition">
+                        เลือกคนอื่น
+                    </button>
+                    <button @click="closeClockModal()"
+                            class="flex-1 py-3 rounded-xl glass-panel-light text-gray-400 hover:text-white transition">
+                        ยกเลิก
+                    </button>
+                </div>
             </div>
+        </div>
+
+        <!-- ========================================
+             NOTICE TOAST (ผลการค้นหา/สแกน และข้อความจากหน้าก่อน)
+             ======================================== -->
+        <div role="status" aria-live="polite" class="fixed bottom-8 left-1/2 -translate-x-1/2 z-50 w-max max-w-[90vw]">
+            <template x-if="notice">
+                <div class="rounded-xl px-6 py-4 border shadow-lg bg-gray-900 font-medium break-words"
+                     :class="notice.type === 'error' ? 'border-red-500/50 text-red-400' : 'border-blue-500/50 text-blue-300'"
+                     x-text="notice.message"></div>
+            </template>
         </div>
 
         <!-- ========================================
@@ -1129,7 +1202,7 @@
              x-transition:leave="transition ease-in duration-200"
              x-transition:leave-start="opacity-100 transform translate-y-0"
              x-transition:leave-end="opacity-0 transform translate-y-4"
-             class="fixed bottom-24 left-1/2 -translate-x-1/2 z-50">
+             class="fixed bottom-24 left-1/2 -translate-x-1/2 z-[110]">
             <div class="glass-panel rounded-xl px-6 py-4 flex items-center gap-3 border border-red-500/30">
                 <svg class="w-6 h-6 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
@@ -1140,6 +1213,10 @@
     </div>
 
     <script>
+        // สินค้าทั้งหมดที่ขายได้ในหน้านี้ — ใช้ทั้งค้นด้วยบาร์โค้ด/SKU และกรองการ์ด
+        const productsData = @json($posScanProducts);
+        const categoryProductIds = @json($posCategoryProductIds);
+
         /**
          * POS System Alpine.js Component
          *
@@ -1157,6 +1234,9 @@
 
                 cart: [],
                 searchQuery: '',
+                searchMatches: null, // Set ของ id สินค้าที่ตรงคำค้น · null = ไม่ได้ค้นหา
+                notice: null, // { type: 'info' | 'error', message }
+                noticeTimer: null,
                 selectedCategory: null,
                 paymentMethod: 'cash',
                 discountPercentage: 0,
@@ -1170,12 +1250,12 @@
 
                 // Staff / Clock System
                 showClockModal: false,
-                isClockedIn: false,
-                staffId: null,
-                staffName: null,
-                staffCode: null,
-                staffPermissions: ['sales', 'clock'], // Default permissions
-                clockInTime: null,
+                staffList: [], // [{ id, name, code, since }] · since = เวลาเข้างาน (null = ยังไม่เข้างาน)
+                staffId: null, // คนที่กำลังใช้เครื่องนี้
+                staffPermissions: [],
+                clockStaff: null, // คนที่เลือกในหน้าต่างลงเวลา
+                clockAction: 'in',
+                clockBusy: false,
                 pinCode: '',
                 pinError: '',
                 showPermissionToast: false,
@@ -1221,11 +1301,18 @@
                 async init() {
                     this.calculateTotals();
 
+                    // กรองการ์ดสินค้าทุกครั้งที่คำค้นเปลี่ยน (รวมตอนล้างช่องหลังสแกนเจอ)
+                    this.$watch('searchQuery', () => this.searchProducts());
+
+                    const flashInfo = @json(session('info'));
+                    if (flashInfo) this.showNotice(flashInfo);
+
                     // เริ่มต้น BroadcastChannel สำหรับ Dual Screen
                     this.initBroadcastChannel();
 
-                    // โหลดข้อมูลพนักงานจาก localStorage
-                    this.loadStaffFromStorage();
+                    // พนักงาน + สิทธิ์มาจากเซิร์ฟเวอร์เท่านั้น (ลบข้อมูลลงเวลาแบบเก่าที่เคยเก็บในเบราว์เซอร์)
+                    this.applyStaffState(@js($staffState));
+                    localStorage.removeItem('pos_staff');
 
                     // Listen for fullscreen changes
                     const fullscreenHandler = () => {
@@ -1251,11 +1338,7 @@
                     document.addEventListener('keydown', (e) => {
                         if (e.key === 'Escape') {
                             if (this.menuOpen) this.menuOpen = false;
-                            if (this.showClockModal) {
-                                this.showClockModal = false;
-                                this.pinCode = '';
-                                this.pinError = '';
-                            }
+                            if (this.showClockModal) this.closeClockModal();
                         }
                     });
 
@@ -1416,19 +1499,6 @@
                     if (!query) return;
 
                     // ค้นหาจาก products ที่โหลดไว้
-                    const productsData = @json($categories->flatMap->products->map(fn($p) => [
-                        'id' => $p->id,
-                        'name' => $p->name,
-                        'sku' => $p->sku,
-                        'barcode' => $p->barcode ?? $p->sku,
-                        'price' => $posVat->unitPrice($p),
-                        'image' => $p->image_urls[0] ?? null,
-                        'stock_quantity' => $p->stock_quantity,
-                        'track_inventory' => $p->track_inventory,
-                        'pv' => $p->pv ?? 0,
-                        'points' => $p->points ?? floor($posVat->unitPrice($p) * 0.01)
-                    ]));
-
                     const found = productsData.find(p =>
                         p.sku?.toLowerCase() === query ||
                         p.barcode?.toLowerCase() === query
@@ -1437,6 +1507,22 @@
                     if (found) {
                         this.addToCart(found);
                         this.searchQuery = '';
+                        this.notice = null;
+                        return;
+                    }
+
+                    // ไม่มีรหัสตรงตัว — บอกแคชเชียร์เสมอ ห้ามเงียบ
+                    this.searchProducts();
+                    const label = this.searchQuery.trim();
+                    if (this.searchMatches.size > 0) {
+                        this.showNotice(`ไม่มีรหัสที่ตรงกับ "${label}" พอดี — แตะเลือกจาก ${this.searchMatches.size} รายการที่พบ`);
+                    } else {
+                        this.showNotice(`ไม่พบสินค้า "${label}" — อาจหมดสต็อกหรือยังไม่ได้จัดเข้าหมวดของ POS`, 'error');
+                    }
+
+                    // เลือกข้อความเดิมไว้ ให้การสแกนครั้งถัดไปพิมพ์ทับ ไม่ต่อท้ายรหัสที่ไม่พบ
+                    if (document.activeElement === this.$refs.searchInput) {
+                        this.$refs.searchInput.select();
                     }
                 },
 
@@ -1767,9 +1853,43 @@
                 // SEARCH
                 // ========================================
 
-                async searchProducts() {
-                    // Client-side filtering is already handled via x-show
-                    // This method can be extended for server-side search
+                // หาสินค้าที่ชื่อ / SKU / บาร์โค้ด มีคำค้นอยู่ (ไม่สนตัวพิมพ์เล็กใหญ่)
+                searchProducts() {
+                    const query = this.searchQuery.trim().toLowerCase();
+
+                    this.searchMatches = query === '' ? null : new Set(
+                        productsData
+                            .filter(p => [p.name, p.sku, p.barcode].some(value => value?.toLowerCase().includes(query)))
+                            .map(p => p.id)
+                    );
+                },
+
+                // การ์ดแสดงเมื่ออยู่ในหมวดที่เลือก และตรงคำค้น
+                isProductVisible(categoryId, productId) {
+                    return (this.selectedCategory === null || this.selectedCategory === categoryId)
+                        && (this.searchMatches === null || this.searchMatches.has(productId));
+                },
+
+                get visibleProductCount() {
+                    const ids = this.selectedCategory === null
+                        ? productsData.map(p => p.id)
+                        : (categoryProductIds[this.selectedCategory] ?? []);
+
+                    return ids.filter(id => this.searchMatches === null || this.searchMatches.has(id)).length;
+                },
+
+                get noProductsMessage() {
+                    if (this.searchMatches === null) {
+                        return this.selectedCategory === null ? 'ยังไม่มีสินค้าให้ขายในเครื่องนี้' : 'ยังไม่มีสินค้าในหมวดนี้';
+                    }
+
+                    return `ไม่พบสินค้า "${this.searchQuery.trim()}"` + (this.selectedCategory === null ? '' : ' ในหมวดนี้');
+                },
+
+                showNotice(message, type = 'info') {
+                    clearTimeout(this.noticeTimer);
+                    this.notice = { type, message };
+                    this.noticeTimer = setTimeout(() => { this.notice = null; }, 4000);
                 },
 
                 // ========================================
@@ -1860,11 +1980,68 @@
                 // STAFF / CLOCK SYSTEM
                 // ========================================
 
+                get currentStaff() {
+                    return this.staffList.find(person => person.id === this.staffId) || null;
+                },
+
+                get isClockedIn() {
+                    return this.currentStaff !== null;
+                },
+
+                get staffName() {
+                    return this.currentStaff?.name || null;
+                },
+
+                get staffCode() {
+                    return this.currentStaff?.code || null;
+                },
+
                 get staffInitial() {
-                    if (this.staffName) {
-                        return this.staffName.charAt(0).toUpperCase();
+                    return this.staffName ? this.staffName.charAt(0).toUpperCase() : '?';
+                },
+
+                // ยังไม่มีใครลงเวลา = ร้านใช้เครื่องเอง ให้ส่วนลดได้
+                get canDiscount() {
+                    return !this.isClockedIn || this.hasPermission('discount');
+                },
+
+                applyStaffState(state) {
+                    this.staffList = state.staff;
+                    this.staffId = state.current_id;
+                    this.staffPermissions = state.permissions;
+
+                    // เปลี่ยนเป็นคนที่ให้ส่วนลดไม่ได้ → ส่วนลดที่คนก่อนใส่ค้างไว้ต้องหาย (เซิร์ฟเวอร์ตรวจซ้ำตอนชำระเงิน)
+                    if (!this.canDiscount && this.discountPercentage > 0) {
+                        this.discountPercentage = 0;
+                        this.calculateTotals();
                     }
-                    return '?';
+                },
+
+                openClockModal() {
+                    this.resetClockForm();
+                    this.notice = null; // ข้อความครั้งก่อนลอยทับปุ่มล่างของหน้าต่าง
+                    this.menuOpen = false; // แถบเมนูอยู่ชั้นบนกว่า ถ้าไม่ปิดจะบังหน้าต่าง PIN
+                    // มีพนักงานคนเดียวไม่ต้องให้เลือกชื่อ
+                    if (this.staffList.length === 1) this.selectClockStaff(this.staffList[0]);
+                    this.showClockModal = true;
+                },
+
+                closeClockModal() {
+                    this.showClockModal = false;
+                    this.resetClockForm();
+                },
+
+                resetClockForm() {
+                    this.clockStaff = null;
+                    this.pinCode = '';
+                    this.pinError = '';
+                },
+
+                selectClockStaff(person) {
+                    this.resetClockForm();
+                    this.clockStaff = person;
+                    // คนที่ใช้เครื่องนี้อยู่ = จะออกงาน · คนอื่น = เข้างาน หรือสลับมาใช้เครื่อง
+                    this.clockAction = person.id === this.staffId ? 'out' : 'in';
                 },
 
                 handleNumpad(key) {
@@ -1885,127 +2062,64 @@
                 },
 
                 async submitPin() {
+                    if (this.clockBusy || !this.clockStaff) return;
+
                     if (this.pinCode.length < 4) {
                         this.pinError = 'กรุณาใส่ PIN อย่างน้อย 4 หลัก';
                         return;
                     }
 
+                    const person = this.clockStaff;
+                    const action = this.clockAction;
+                    this.clockBusy = true;
+                    this.pinError = '';
+
+                    let error = null;
                     try {
-                        // ในการใช้งานจริง จะส่งไปตรวจสอบ PIN กับ server
-                        // ตัวอย่างนี้จำลองการทำงาน
-                        const response = await this.verifyPin(this.pinCode);
-
-                        if (response.success) {
-                            if (this.isClockedIn) {
-                                // Clock Out
-                                await this.clockOut();
-                            } else {
-                                // Clock In
-                                await this.clockIn(response.staff);
-                            }
-                            this.showClockModal = false;
-                            this.pinCode = '';
-                        } else {
-                            this.pinError = response.message || 'รหัส PIN ไม่ถูกต้อง';
-                            this.pinCode = '';
-                        }
-                    } catch (error) {
-                        console.error('PIN verification error:', error);
-                        this.pinError = 'เกิดข้อผิดพลาด กรุณาลองใหม่';
-                        this.pinCode = '';
-                    }
-                },
-
-                async verifyPin(pin) {
-                    // ในการใช้งานจริง จะเรียก API
-                    // Demo: ใช้ PIN "1234" สำหรับทดสอบ
-                    if (pin === '1234') {
-                        return {
-                            success: true,
-                            staff: {
-                                id: 1,
-                                name: '{{ auth()->user()->name }}',
-                                code: 'POS-001',
-                                permissions: ['sales', 'refund', 'discount', 'reports', 'inventory', 'customers', 'settings', 'drawer', 'clock']
-                            }
-                        };
-                    }
-
-                    // ลองเรียก API จริง (ถ้ามี)
-                    try {
-                        const response = await fetch('/pos/api/staff/verify-pin', {
+                        const response = await fetch(@js(route('pos.api.staff.clock')), {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',
+                                'Accept': 'application/json',
                                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
                             },
                             body: JSON.stringify({
-                                pin: pin,
-                                device_id: this.deviceId
+                                device_id: this.deviceId,
+                                staff_id: person.id,
+                                action: action,
+                                pin: this.pinCode
                             })
                         });
 
-                        return await response.json();
-                    } catch (e) {
-                        // Fallback for demo
-                        return { success: false, message: 'รหัส PIN ไม่ถูกต้อง' };
-                    }
-                },
+                        if (response.status === 401 || response.status === 419) {
+                            error = 'หมดเวลาการเข้าสู่ระบบ กรุณารีเฟรชหน้านี้';
+                        } else {
+                            const data = await response.json();
+                            if (data.state) this.applyStaffState(data.state);
 
-                async clockIn(staff) {
-                    this.isClockedIn = true;
-                    this.staffId = staff.id;
-                    this.staffName = staff.name;
-                    this.staffCode = staff.code;
-                    this.staffPermissions = staff.permissions || ['sales'];
-                    this.clockInTime = new Date();
-
-                    // บันทึกลง localStorage
-                    localStorage.setItem('pos_staff', JSON.stringify({
-                        id: staff.id,
-                        name: staff.name,
-                        code: staff.code,
-                        permissions: staff.permissions,
-                        clockInTime: this.clockInTime.toISOString()
-                    }));
-
-                    // เสียง feedback
-                    this.playSuccessSound();
-
-                    console.log('✅ Clock-In:', staff.name);
-                },
-
-                async clockOut() {
-                    this.isClockedIn = false;
-                    this.staffId = null;
-                    this.staffName = null;
-                    this.staffCode = null;
-                    this.staffPermissions = ['sales', 'clock'];
-                    this.clockInTime = null;
-
-                    // ลบจาก localStorage
-                    localStorage.removeItem('pos_staff');
-
-                    // เสียง feedback
-                    this.playBeepSound();
-
-                    console.log('👋 Clock-Out');
-                },
-
-                loadStaffFromStorage() {
-                    const stored = localStorage.getItem('pos_staff');
-                    if (stored) {
-                        try {
-                            const staff = JSON.parse(stored);
-                            this.isClockedIn = true;
-                            this.staffId = staff.id;
-                            this.staffName = staff.name;
-                            this.staffCode = staff.code;
-                            this.staffPermissions = staff.permissions || ['sales'];
-                            this.clockInTime = new Date(staff.clockInTime);
-                        } catch (e) {
-                            localStorage.removeItem('pos_staff');
+                            if (response.ok && data.success) {
+                                this.closeClockModal();
+                                this.showNotice(data.message);
+                                action === 'in' ? this.playSuccessSound() : this.playBeepSound();
+                            } else {
+                                error = response.status < 500 && data.message ? data.message : 'ระบบขัดข้อง กรุณาลองใหม่';
+                            }
                         }
+                    } catch (e) {
+                        console.error('Clock request failed:', e);
+                        error = 'เชื่อมต่อไม่ได้ ยังไม่แน่ใจว่าลงเวลาสำเร็จ กรุณารีเฟรชหน้านี้เพื่อตรวจสอบ';
+                    } finally {
+                        this.clockBusy = false;
+                    }
+
+                    if (!error) return;
+
+                    this.pinCode = '';
+                    if (this.showClockModal) {
+                        this.pinError = error;
+                    } else {
+                        // ปิดหน้าต่างไปก่อนผลกลับมา — ต้องยังรู้ผล
+                        this.showNotice(error, 'error');
                     }
                 },
 

@@ -506,6 +506,7 @@ return [
                 ['label' => 'ใบสมัครรออนุมัติ', 'route' => 'admin.riders.pending', 'icon' => 'fas fa-clock', 'description' => 'ใบสมัครไรเดอร์ที่รอตรวจเอกสาร'],
                 ['label' => 'ไรเดอร์ทั้งหมด', 'route' => 'admin.riders.index', 'icon' => 'fas fa-motorcycle'],
                 ['label' => 'งานส่งของ', 'route' => 'admin.rider-jobs.index', 'icon' => 'fas fa-box'],
+                ['label' => 'ฝากซื้อร้านแบรนด์', 'route' => 'admin.brand-errands.index', 'icon' => 'fas fa-bag-shopping', 'description' => 'รายการฝากซื้อ และตัดสินงานที่ส่งไม่สำเร็จ'],
                 ['label' => 'ติดตามงานสด', 'route' => 'admin.riders.monitor', 'icon' => 'fas fa-tower-broadcast', 'description' => 'งานรอไรเดอร์ + ไรเดอร์ออนไลน์บนแผนที่ รีเฟรชทุก 15 วินาที'],
                 ['label' => 'แผนที่ไรเดอร์', 'route' => 'admin.riders.map', 'icon' => 'fas fa-map-location-dot'],
                 ['label' => 'สถิติงาน', 'route' => 'admin.rider-jobs.statistics', 'icon' => 'fas fa-chart-line'],
