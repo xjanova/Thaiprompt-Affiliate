@@ -1275,6 +1275,7 @@ return [
                 ['label' => '🛍️ ผังผู้บริโภค (PV)', 'route' => 'user.mlm.genealogy', 'description' => 'คอมจากคะแนน PV 5 ชั้น'],
                 ['label' => '👑 ผังผู้บริหาร', 'route' => 'user.mlm.management', 'description' => 'ค่าบริหารสายงานจาก GP 20 ชั้น'],
                 ['label' => 'ลีดเดอร์บอร์ด', 'route' => 'user.ranks.leaderboard', 'icon' => '🏆'],
+                ['label' => '💼 บัตรแนะนำตัว', 'route' => 'user.business-card.index', 'description' => 'นามบัตรพร้อม QR ชวนต่อสายงาน'],
                 ['label' => '---', 'route' => null],
                 ['label' => '📝 รับสมัครสมาชิก', 'route' => 'user.marketing.recruit.index', 'description' => 'ชวนเพื่อนสมัคร'],
                 ['label' => '🔄 โอนย้ายทีม', 'route' => 'user.team-transfer.index', 'description' => 'จัดการสายงาน'],

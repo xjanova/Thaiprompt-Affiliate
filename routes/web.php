@@ -60,6 +60,14 @@ Route::prefix('certificates/zone-manager')->name('zone-certificate.')->middlewar
         ->whereIn('type', ['letter', 'certificate'])->name('print');
 });
 
+// 💼 บัตรแนะนำตัวของสมาชิกแบบลิงก์สาธารณะ — รหัสสุ่มในลิงก์ ปิดลิงก์แล้วเป็น 404 ทันที
+Route::prefix('business-card/{token}')->name('business-card.')->middleware('throttle:120,1')
+    ->where(['token' => '[a-z0-9]{20}'])->group(function () {
+        Route::get('/', [\App\Http\Controllers\BusinessCardShareController::class, 'show'])->name('show');
+        Route::get('/photo', [\App\Http\Controllers\BusinessCardShareController::class, 'photo'])->name('photo');
+        Route::get('/preview', [\App\Http\Controllers\BusinessCardShareController::class, 'preview'])->name('preview');
+    });
+
 // Language Switching
 Route::get('/lang/{locale}', [LanguageController::class, 'switch'])->name('lang.switch');
 
