@@ -565,7 +565,8 @@ Route::prefix('nfc-cards')->name('nfc-cards.')->group(function () {
 // 🆕 NFC System Dashboard & Analytics
 Route::prefix('nfc')->name('nfc.')->group(function () {
     Route::get('/dashboard', [NFCCardController::class, 'dashboard'])->name('dashboard');
-    Route::get('/transactions', [NFCCardController::class, 'transactions'])->name('transactions');
+    // รวมกับหน้า nfc-transactions แล้ว คงลิงก์เดิมไว้ให้เด้งไปหน้าใหม่พร้อมตัวกรอง
+    Route::get('/transactions', fn (\Illuminate\Http\Request $request) => redirect()->route('admin.nfc-transactions.index', $request->query()))->name('transactions');
 });
 
 // NFC Reader Management
@@ -587,10 +588,11 @@ Route::prefix('nfc-readers')->name('nfc-readers.')->group(function () {
 // NFC Transaction Management
 Route::prefix('nfc-transactions')->name('nfc-transactions.')->group(function () {
     Route::get('/', [NFCTransactionController::class, 'index'])->name('index');
-    Route::get('/{nfcTransaction}', [NFCTransactionController::class, 'show'])->name('show');
     Route::get('/export', [NFCTransactionController::class, 'export'])->name('export');
     Route::get('/statistics/chart', [NFCTransactionController::class, 'statistics'])->name('statistics');
     Route::get('/feed/realtime', [NFCTransactionController::class, 'feed'])->name('feed');
+    // ต้องอยู่หลังสุด ไม่งั้นบัง /export
+    Route::get('/{nfcTransaction}', [NFCTransactionController::class, 'show'])->name('show');
 });
 
 // Language Settings
@@ -1577,6 +1579,9 @@ Route::prefix('tpix-pay')->name('tpix-pay.')->group(function () {
 Route::prefix('tokens')->name('tokens.')->group(function () {
     // Token List & Overview
     Route::get('/', [TokenManagementController::class, 'index'])->name('index');
+    // นำเข้าจาก CoinMarketCap (ต้องอยู่ก่อน /{id})
+    Route::get('/import-cmc', [TokenManagementController::class, 'showImportCMC'])->name('import-cmc');
+    Route::post('/import-cmc', [TokenManagementController::class, 'importFromCMC'])->name('import-cmc.store');
     Route::get('/{id}', [TokenManagementController::class, 'show'])->name('show');
 
     // Token Approval & Verification
@@ -1598,10 +1603,6 @@ Route::prefix('tokens')->name('tokens.')->group(function () {
     Route::post('/{id}/sync-cmc', [TokenManagementController::class, 'syncWithCMC'])->name('sync-cmc');
     Route::post('/{id}/link-cmc', [TokenManagementController::class, 'linkCMC'])->name('link-cmc');
     Route::get('/{id}/cmc-logs', [TokenManagementController::class, 'cmcLogs'])->name('cmc-logs');
-
-    // Import from CoinMarketCap
-    Route::get('/import-cmc', [TokenManagementController::class, 'showImportCMC'])->name('import-cmc');
-    Route::post('/import-cmc', [TokenManagementController::class, 'importFromCMC'])->name('import-cmc.store');
 
     // Control Actions History
     Route::get('/{id}/control-actions', [TokenManagementController::class, 'controlActions'])->name('control-actions');
@@ -2489,16 +2490,6 @@ Route::prefix('cloudflare')->name('cloudflare.')->group(function () {
     Route::get('/auto-under-attack/status', [CloudflareController::class, 'getAutoUnderAttackStatus'])->name('auto-under-attack.status');
     Route::post('/auto-under-attack/toggle', [CloudflareController::class, 'toggleUnderAttackMode'])->name('auto-under-attack.toggle');
     Route::get('/auto-under-attack/test', [CloudflareController::class, 'testAutoUnderAttack'])->name('auto-under-attack.test');
-});
-
-// ============================================
-// Documentation Routes (เอกสารระบบ)
-// ============================================
-Route::prefix('documentation')->name('documentation.')->group(function () {
-    // Registration Flow Documentation
-    Route::get('/registration-flow', function () {
-        return view('admin.documentation.registration-flow');
-    })->name('registration-flow');
 });
 
 // ============================================

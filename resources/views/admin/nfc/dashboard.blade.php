@@ -48,7 +48,7 @@
         </x-royal.card>
 
         <x-royal.card title="ธุรกรรมล่าสุด" icon="fa-clock-rotate-left" flush>
-            <x-slot:actions><a href="{{ route('admin.nfc.transactions') }}" class="tr-btn tr-btn-sm">ดูทั้งหมด <i class="fas fa-arrow-right" aria-hidden="true"></i></a></x-slot:actions>
+            <x-slot:actions><a href="{{ route('admin.nfc-transactions.index') }}" class="tr-btn tr-btn-sm">ดูทั้งหมด <i class="fas fa-arrow-right" aria-hidden="true"></i></a></x-slot:actions>
             @if($recentTransactions->isEmpty())
                 <x-royal.empty icon="fa-receipt" title="ยังไม่มีธุรกรรม" />
             @else

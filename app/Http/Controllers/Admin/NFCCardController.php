@@ -564,58 +564,6 @@ class NFCCardController extends Controller
     }
 
     /**
-     * แสดงรายการธุรกรรมทั้งหมด
-     *
-     * @return \Illuminate\View\View
-     */
-    public function transactions(Request $request)
-    {
-        $query = NFCTransaction::with(['card', 'user', 'nfcReader']);
-
-        // Filter by card
-        if ($request->filled('card_id')) {
-            $query->where('nfc_card_id', $request->card_id);
-        }
-
-        // Filter by user
-        if ($request->filled('user_id')) {
-            $query->where('user_id', $request->user_id);
-        }
-
-        // Filter by type
-        if ($request->filled('type')) {
-            $query->where('type', $request->type);
-        }
-
-        // Filter by status
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        }
-
-        // Filter by date range
-        if ($request->filled('date_from')) {
-            $query->whereDate('created_at', '>=', $request->date_from);
-        }
-
-        if ($request->filled('date_to')) {
-            $query->whereDate('created_at', '<=', $request->date_to);
-        }
-
-        // Search
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('transaction_id', 'like', "%{$search}%")
-                    ->orWhere('location', 'like', "%{$search}%");
-            });
-        }
-
-        $transactions = $query->latest()->paginate(50)->appends($request->except('page'));
-
-        return view('admin.nfc.transactions', compact('transactions'));
-    }
-
-    /**
      * พักการใช้งานบัตร
      *
      * @return \Illuminate\Http\RedirectResponse

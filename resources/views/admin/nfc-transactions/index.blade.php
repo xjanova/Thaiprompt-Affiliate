@@ -56,6 +56,7 @@
         <div class="flex gap-2">
             <button type="submit" class="tr-btn tr-btn-primary flex-1"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</button>
             <a href="{{ route('admin.nfc-transactions.index') }}" class="tr-btn"><i class="fas fa-rotate" aria-hidden="true"></i> รีเซ็ต</a>
+            <a href="{{ route('admin.nfc-transactions.export', request()->only(['status', 'type', 'date_from', 'date_to'])) }}" class="tr-btn"><i class="fas fa-file-csv" aria-hidden="true"></i> ส่งออก CSV</a>
         </div>
     </form>
 

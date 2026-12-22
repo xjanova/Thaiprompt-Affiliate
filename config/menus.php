@@ -281,7 +281,7 @@ return [
                 ['label' => 'บัตรทั้งหมด', 'route' => 'admin.nfc-cards.index', 'icon' => 'fas fa-id-card'],
                 ['label' => 'ออกบัตรใหม่', 'route' => 'admin.nfc-cards.create', 'icon' => 'fas fa-plus'],
                 ['label' => 'เขียนบัตร (NFC Writer)', 'route' => 'admin.nfc-cards.writer', 'icon' => 'fas fa-pen'],
-                ['label' => 'ธุรกรรมทั้งหมด', 'route' => 'admin.nfc.transactions', 'icon' => 'fas fa-right-left'],
+                ['label' => 'ธุรกรรมทั้งหมด', 'route' => 'admin.nfc-transactions.index', 'icon' => 'fas fa-right-left'],
                 ['label' => 'เครื่องอ่าน NFC', 'route' => 'admin.nfc-readers.index', 'icon' => 'fas fa-tower-broadcast'],
                 ['label' => 'ส่งออกข้อมูล', 'route' => 'admin.nfc-cards.export', 'icon' => 'fas fa-file-export'],
             ],
