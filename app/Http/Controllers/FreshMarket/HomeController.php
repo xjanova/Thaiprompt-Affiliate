@@ -1263,6 +1263,13 @@ class HomeController extends Controller
         unset($validated['option_groups']);
         $validated['track_stock'] = $tracksStock;
 
+        // 🛡️ AI ตรวจรูป/สินค้าผิดกฎหมาย ก่อนเก็บไฟล์
+        try {
+            $this->marketService->assertListingContent($seller, 'web', $validated, \App\Services\ProductSafety\ProductContentGuard::uploadedFiles($request->file('images')), (array) $optionGroups, \App\Services\ProductSafety\ProductContentGuard::uploadedFiles($request->file('option_groups')));
+        } catch (FreshMarketException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
+
         $imageUrls = [];
         if ($request->hasFile('images')) {
             foreach ($request->file('images') as $image) {
@@ -1405,6 +1412,9 @@ class HomeController extends Controller
         $uploaded = [];
 
         try {
+            // 🛡️ AI ตรวจเฉพาะเมื่อชื่อ/รายละเอียด/ตัวเลือก/รูปเปลี่ยน (ก่อนเก็บไฟล์)
+            $this->marketService->assertListingContent($seller, 'web', $validated, $newFiles, $syncGroups ? (array) $optionGroups : null, \App\Services\ProductSafety\ProductContentGuard::uploadedFiles($request->file('option_groups')), $listing, $keptImages);
+
             foreach ($newFiles as $file) {
                 $uploaded[] = '/storage/'.$file->store('fresh-market', 'public');
             }

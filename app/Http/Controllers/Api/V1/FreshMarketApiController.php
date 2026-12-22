@@ -941,6 +941,13 @@ class FreshMarketApiController extends Controller
         unset($data['option_groups']);
         $data['track_stock'] = $tracksStock;
 
+        // 🛡️ AI ตรวจรูป/สินค้าผิดกฎหมาย ก่อนเก็บไฟล์
+        try {
+            $this->marketService->assertListingContent($seller, 'api', $data, \App\Services\ProductSafety\ProductContentGuard::uploadedFiles($request->file('images')), $optionGroups ?? [], \App\Services\ProductSafety\ProductContentGuard::uploadedFiles($request->file('option_groups')));
+        } catch (FreshMarketException $e) {
+            return $this->error($e->errorCode(), $e->getMessage(), $e->httpStatus());
+        }
+
         $imageUrls = [];
         if ($request->hasFile('images')) {
             foreach ($request->file('images') as $image) {
@@ -1067,8 +1074,11 @@ class FreshMarketApiController extends Controller
         // ราคาที่กรอก = ราคาร้าน → store_price (price = ราคาออนไลน์ ซิงก์หลังบันทึก)
         $data = FreshMarketService::normalizePriceUpdate($data);
 
-        return $this->handle(function () use ($listing, $data, $hasGroups, $optionGroups, $request) {
+        return $this->handle(function () use ($seller, $listing, $data, $hasGroups, $optionGroups, $request) {
             $optionService = app(\App\Services\FreshMarketOptionService::class);
+
+            // 🛡️ AI ตรวจเฉพาะเมื่อชื่อ/รายละเอียด/ตัวเลือก/รูปเปลี่ยน
+            $this->marketService->assertListingContent($seller, 'api', $data, [], $hasGroups ? (array) $optionGroups : null, \App\Services\ProductSafety\ProductContentGuard::uploadedFiles($request->file('option_groups')), $listing);
 
             \Illuminate\Support\Facades\DB::transaction(function () use ($listing, $data, $hasGroups, $optionGroups, $request, $optionService) {
                 $listing->update($data);
