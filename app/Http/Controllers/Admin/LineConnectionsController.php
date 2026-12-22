@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Policies\UserPolicy;
 use App\Services\LineTokenService;
 use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
@@ -47,7 +48,12 @@ class LineConnectionsController extends Controller
                 'line_linked_at',
                 'line_verified',
                 'created_at',
-            ]);
+                // ใช้ตรวจสิทธิ์รายแถว (@can update) — ขาดแล้วบัญชีทีมงานจะดูเหมือนสมาชิกทั่วไป
+                'role',
+                'role_id',
+                'is_super_admin',
+            ])
+            ->with('roleModel');
 
         // ค้นหา
         if ($request->filled('search')) {
@@ -115,6 +121,9 @@ class LineConnectionsController extends Controller
      */
     public function disconnect(Request $request, User $user)
     {
+        // 🔒 LINE เป็นช่องทางล็อกอิน → ตัดของทีมงานคนอื่นได้เฉพาะ super admin (UserPolicy)
+        $this->authorize('update', $user);
+
         if (! $user->line_user_id) {
             if ($request->expectsJson()) {
                 return response()->json([
@@ -207,6 +216,14 @@ class LineConnectionsController extends Controller
 
                 if (! $user || ! $user->line_user_id) {
                     $failedCount++;
+
+                    continue;
+                }
+
+                // 🔒 กฎเดียวกับการตัดทีละคน — ข้ามบัญชีทีมงานที่ผู้สั่งไม่มีสิทธิ์
+                if ($request->user()->cannot('update', $user)) {
+                    $failedCount++;
+                    $errors[] = $user->name.': '.UserPolicy::STAFF_DENIED_MESSAGE;
 
                     continue;
                 }

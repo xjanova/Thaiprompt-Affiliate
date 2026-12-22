@@ -31,7 +31,7 @@
                     @include('admin.users._role-field', [
                         'current' => $currentRoleId,
                         'keepLabel' => $currentRoleId ? null : $user->getRoleDisplayName(),
-                        'locked' => (bool) $user->is_super_admin,
+                        'locked' => $user->is_super_admin || Gate::denies('changeRole', $user),
                     ])
                 </div>
 
@@ -64,7 +64,7 @@
                 </div>
             </div>
 
-            @if(!$user->is_super_admin)
+            @if(! $user->is_super_admin && Gate::allows('delete', $user))
                 <x-royal.card title="โซนอันตราย" icon="fa-triangle-exclamation">
                     <p class="font-semibold text-tr-danger">ลบผู้ใช้</p>
                     <p class="text-tr-muted mt-1">การลบผู้ใช้จะไม่สามารถกู้คืนได้ โปรดใช้ความระมัดระวัง</p>
@@ -79,7 +79,7 @@
                         <button type="submit" class="tr-btn tr-btn-danger tr-btn-block"><i class="fas fa-trash"></i> ลบผู้ใช้</button>
                     </form>
                 </x-royal.card>
-            @else
+            @elseif($user->is_super_admin)
                 <div class="tr-alert is-info">
                     <i class="fas fa-circle-info" aria-hidden="true"></i>
                     <div>ไม่สามารถเปลี่ยนบทบาทหรือลบบัญชี Super Admin ได้ เพื่อความปลอดภัยของระบบ</div>

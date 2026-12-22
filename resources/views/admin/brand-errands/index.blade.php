@@ -77,7 +77,7 @@
                 <form method="POST" action="{{ route('admin.brand-errands.resolve', $errand) }}" class="flex flex-wrap items-center gap-2"
                       data-confirm="เงินจะเข้ากระเป๋าทันทีและแก้ไม่ได้" data-confirm-title="ยืนยันผลการตัดสิน #{{ $errand->order_number }}">
                     @csrf
-                    <input type="text" name="note" class="tr-input flex-1 min-w-0" maxlength="300" placeholder="หมายเหตุ" aria-label="หมายเหตุ">
+                    <input type="text" name="note" class="tr-input flex-1 min-w-[180px]" maxlength="300" placeholder="หมายเหตุ" aria-label="หมายเหตุ">
                     <button class="tr-btn tr-btn-primary" name="decision" value="pay_rider" data-confirm-ok="จ่ายไรเดอร์">จ่ายค่าสินค้าให้ไรเดอร์ คืนที่เหลือ</button>
                     <button class="tr-btn" name="decision" value="refund" data-confirm-ok="คืนผู้ซื้อ" data-confirm-tone="danger">คืนผู้ซื้อ ไม่จ่ายค่าสินค้า</button>
                 </form>
@@ -85,7 +85,7 @@
                 <form method="POST" action="{{ route('admin.brand-errands.cancel', $errand) }}" class="flex flex-wrap items-center gap-2"
                       data-confirm="ยกเลิกและคืนเงินผู้ซื้อเต็มจำนวน ถ้าไรเดอร์ซื้อของไปแล้วจะไม่ได้ค่าสินค้าคืน" data-confirm-title="ยกเลิกรายการ #{{ $errand->order_number }}" data-confirm-ok="ยกเลิกรายการ" data-confirm-tone="danger">
                     @csrf
-                    <input type="text" name="reason" class="tr-input flex-1 min-w-0" maxlength="300" required placeholder="เหตุผลที่ยกเลิก" aria-label="เหตุผลที่ยกเลิก">
+                    <input type="text" name="reason" class="tr-input flex-1 min-w-[180px]" maxlength="300" required placeholder="เหตุผลที่ยกเลิก" aria-label="เหตุผลที่ยกเลิก">
                     <button class="tr-btn tr-btn-danger">ยกเลิก คืนเงินเต็ม</button>
                 </form>
             @endif

@@ -9,6 +9,7 @@ use App\Services\CelticCrossService;
 use App\Services\FortuneAIService;
 use App\Services\FortuneChannelManager;
 use App\Services\FortuneConversationService;
+use App\Support\SafeLog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
@@ -21,7 +22,7 @@ use Illuminate\Support\Facades\Log;
  * ตอนนี้: admin เปิดหน้า /admin/fortune/debug-tools → tail log + ทดสอบ AI sync ในเบราว์เซอร์
  *
  * Features:
- *   1. Tail laravel.log แบบ realtime (auto-poll 3s) — กรองด้วย keyword ได้
+ *   1. Tail laravel.log แบบ realtime (auto-poll 3s) — กรองด้วย keyword ได้ (🔒 เฉพาะ Super Admin: gate view-system-log)
  *   2. ทดสอบ AI ทำนาย (sync) — เลือก reading + พิมพ์คำถาม → เรียก AI ตรงๆ → แสดง response/error
  *   3. ทดสอบ push LINE/FB — ส่ง test message ไปยังลูกค้าจริง
  */
@@ -227,7 +228,7 @@ class FortuneDebugToolsController extends Controller
                 'pushed' => $pushToCustomer,
             ]);
         } catch (\Throwable $e) {
-            $result['error'] = $e->getMessage();
+            $result['error'] = SafeLog::exceptionMessage($e);
             $result['trace'] = collect(explode("\n", $e->getTraceAsString()))->take(8)->implode("\n");
 
             Log::error('🐛 Debug Test AI exception', [
@@ -372,7 +373,7 @@ class FortuneDebugToolsController extends Controller
                 'name' => $name,
                 'success' => false,
                 'elapsed_ms' => $elapsed,
-                'error' => $e->getMessage(),
+                'error' => SafeLog::exceptionMessage($e),
             ];
         }
     }

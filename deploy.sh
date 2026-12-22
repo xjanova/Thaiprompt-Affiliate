@@ -2306,7 +2306,8 @@ print_header "🔍 Post-Deployment Verification"
 print_step 22 22 "Verifying Deployment"
 
 # Check if application is accessible (non-critical check)
-if php artisan route:list >/dev/null 2>&1; then
+# route ทั้งระบบใช้หน่วยความจำเกิน 128M แล้ว
+if php -d memory_limit=512M artisan route:list >/dev/null 2>&1; then
     print_success "✓ Routes are accessible"
 else
     print_warning "⚠ Routes check skipped (cache warming up)"
