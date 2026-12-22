@@ -22,6 +22,10 @@
         ];
     });
     $posScanProducts = $posProducts->values();
+
+    // เจ้าของสั่ง 2026-12-22: ซ่อนการลงเวลาด้วย PIN จนกว่าจะมีระบบจริง (ของเดิมเป็นตัวอย่าง ไม่บันทึกเวลา)
+    // เมนูที่ต้องปลดล็อกด้วย PIN ซ่อนไปด้วยกัน — การขายและเซสชันไม่ใช้ข้อมูลส่วนนี้
+    $staffPinEnabled = false;
 @endphp
 <!DOCTYPE html>
 <html lang="th" class="dark">
@@ -424,6 +428,7 @@
                     </button>
                 </div>
 
+                @if($staffPinEnabled)
                 <!-- Staff Info Card -->
                 <div class="glass-panel-light rounded-xl p-4">
                     <div class="flex items-center gap-3 mb-3">
@@ -446,6 +451,7 @@
                         <span x-text="isClockedIn ? 'Clock-Out' : 'Clock-In'"></span>
                     </button>
                 </div>
+                @endif
             </div>
 
             <!-- Menu Items -->
@@ -459,6 +465,7 @@
                         <span class="font-medium">หน้าขาย</span>
                     </a>
 
+                    @if($staffPinEnabled)
                     <!-- Orders History -->
                     <a href="#" @click.prevent="hasPermission('reports') ? window.location.href = '/admin/pos/transactions' : showPermissionDenied()"
                        class="menu-item flex items-center gap-3 px-4 py-4 rounded-xl text-gray-300 hover:text-white hover:bg-white/5 transition touch-btn">
@@ -516,6 +523,7 @@
                         <span>เปิดลิ้นชักเก็บเงิน</span>
                     </button>
 
+                    @endif
                     <!-- Back to Admin -->
                     <a href="/admin" class="menu-item flex items-center gap-3 px-4 py-4 rounded-xl text-gray-300 hover:text-white hover:bg-white/5 transition touch-btn">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1078,6 +1086,7 @@
             </div>
         </div>
 
+        @if($staffPinEnabled)
         <!-- ========================================
              CLOCK-IN/OUT MODAL
              ======================================== -->
@@ -1138,6 +1147,7 @@
                 </button>
             </div>
         </div>
+        @endif
 
         <!-- ========================================
              PERMISSION DENIED TOAST
@@ -1926,20 +1936,6 @@
                 },
 
                 async verifyPin(pin) {
-                    // ในการใช้งานจริง จะเรียก API
-                    // Demo: ใช้ PIN "1234" สำหรับทดสอบ
-                    if (pin === '1234') {
-                        return {
-                            success: true,
-                            staff: {
-                                id: 1,
-                                name: '{{ auth()->user()->name }}',
-                                code: 'POS-001',
-                                permissions: ['sales', 'refund', 'discount', 'reports', 'inventory', 'customers', 'settings', 'drawer', 'clock']
-                            }
-                        };
-                    }
-
                     // ลองเรียก API จริง (ถ้ามี)
                     try {
                         const response = await fetch('/pos/api/staff/verify-pin', {
