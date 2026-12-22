@@ -458,10 +458,6 @@ input.tr-switch:not(:checked), input.tr-switch:not(:checked):hover, input.tr-swi
 html.dark .tr-bulk { background: #192943; }
 .tr-bulk b { font-family: var(--tr-font-num); font-size: 18px; color: #F0C96A; }
 
-/* น้อง Eve: มือถือเหลือรูปอย่างเดียว · มีแถบเลือกหลายรายการเมื่อไหร่ให้ลอยขึ้นพ้นแถบ */
-@media (max-width: 767px) { .tr-theme .eve-fab > span:last-child { display: none; } .tr-theme .eve-fab { padding: 6px; } }
-.tr-theme:has(.tr-bulk:not([style*="display: none"]):not([x-cloak])) .eve-w { bottom: 100px; }
-
 /* ---------------------------------------------------------------------------
  * 9) หน้าต่างซ้อน — <dialog class="tr-dialog"> หรือ Alpine: .tr-modal > .tr-modal-box
  * ------------------------------------------------------------------------- */
@@ -571,6 +567,12 @@ a.tr-stat:hover { background: var(--tr-raised); }
   .tr-desk-panel { inset: auto 0 0 0; width: 100%; max-height: 90dvh; border-radius: 18px 18px 0 0; transform: translateY(100%); padding-bottom: env(safe-area-inset-bottom); }
 }
 
+/* จอแคบมาก: ปุ่มแถบบนแคบลงไม่ให้ล้นขอบ (ความสูงกดยังเท่าเดิม) */
+@media (max-width: 400px) { .tr-main > header .tp-icon-btn { width: 34px; } }
+
+/* น้อง Eve เปิดจากแถบบน — ปุ่มลอยทับข้อมูลในตาราง */
+.tr-theme :is(.eve-fab, .eve-tour-fab) { display: none !important; }
+
 /* หน้าตั้งค่า: แถบบันทึกติดล่าง */
 .tr-savebar { position: sticky; bottom: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 20px; padding: 12px 18px; border: 1px solid var(--tr-border); border-radius: 12px 12px 0 0; background: var(--tr-surface); box-shadow: 0 -6px 18px #17233A12; }
 
@@ -600,11 +602,6 @@ a.tr-stat:hover { background: var(--tr-raised); }
 .tr-fset-h p { margin: 6px 0 0; font-size: 13px; line-height: 1.6; color: var(--tr-muted); }
 .tr-fset-b { min-width: 0; }
 @media (max-width: 1023px) { .tr-fset { grid-template-columns: minmax(0, 1fr); padding: 18px 16px; } }
-
-/* น้อง Eve ต้องไม่ทับปุ่มอนุมัติในแผงขวา หรือปุ่มบันทึกในแถบล่าง */
-@media (min-width: 1280px) { html.tr-theme:has(.tr-desk) .eve-w { right: 446px; } }
-@media (max-width: 1279px) { html.tr-theme:has(.tr-desk-panel.is-open) .eve-w { display: none; } }
-html.tr-theme:has(.tr-savebar) .eve-w { bottom: 92px; }
 
 /* แถบสัดส่วน (แทนวงกลม): ช่องละสี มีช่องไฟ 2px */
 .tr-share { display: flex; gap: 2px; height: 30px; }

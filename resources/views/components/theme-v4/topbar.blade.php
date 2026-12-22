@@ -23,7 +23,7 @@
     // ปลายทาง/ป้ายตามประเภทแดชบอร์ด
     $tpDashRoute = $type === 'seller' ? 'seller.dashboard' : ($type === 'user' ? 'user.dashboard' : 'admin.dashboard');
     $tpBrandSub  = $type === 'seller' ? 'THAI PROMPT · ร้านค้า' : ($type === 'user' ? 'THAI PROMPT · บัญชีของฉัน' : 'THAI PROMPT · หลังบ้าน');
-    $tpSearchPh  = $type === 'admin' ? 'ค้นหาสมาชิก · รหัส · ออเดอร์…' : 'ค้นหาเมนู · บริการ…';
+    $tpSearchPh  = $type === 'admin' ? 'ค้นหาสมาชิก · ชื่อ · อีเมล · รหัส…' : 'ค้นหาเมนู · บริการ…';
 
     // กระเป๋าเงิน: แอดมินชี้ห้องแอดมินก่อน, ผู้ใช้/ร้านค้าชี้ห้องผู้ใช้ (กัน user เด้งไปห้องแอดมิน → 403)
     $tpWalletUrl = $type === 'admin'
@@ -47,10 +47,10 @@
     </a>
 
     {{-- ค้นหา --}}
-    <div class="tp-well" style="flex:1; min-width:140px; max-width:420px; display:flex; align-items:center; gap:10px; padding:10px 15px;">
-        <i class="fas fa-magnifying-glass" style="color:var(--ink2); font-size:13px;"></i>
-        <input type="text" placeholder="{{ $tpSearchPh }}" class="tp-input" style="box-shadow:none; background:transparent; padding:0;">
-    </div>
+    <form method="GET" action="{{ route('admin.users.index') }}" role="search" class="tp-well" style="flex:1; min-width:140px; max-width:420px; display:flex; align-items:center; gap:10px; padding:10px 15px;">
+        <i class="fas fa-magnifying-glass" style="color:var(--ink2); font-size:13px;" aria-hidden="true"></i>
+        <input type="search" name="search" maxlength="100" value="{{ request()->routeIs('admin.users.index') ? (is_string(request('search')) ? request('search') : '') : '' }}" placeholder="{{ $tpSearchPh }}" aria-label="ค้นหาสมาชิก" class="tp-input" style="box-shadow:none; background:transparent; padding:0;">
+    </form>
 
     {{-- ปุ่มขวา --}}
     <div style="display:flex; align-items:center; gap:8px; margin-left:auto;">
@@ -73,7 +73,7 @@
         <x-theme-v4.notification-bell :prefix="$isSeller ? 'seller' : ($isUser ? 'user' : (($isAdmin || $hasAdminAccess) ? 'admin' : 'user'))" />
         {{-- ตะกร้าสินค้า (จำนวนดึงสดจาก cart.count) --}}
         @if($tpCartUrl)
-            <a href="{{ $tpCartUrl }}" class="tp-icon-btn" style="position:relative;" title="ตะกร้าสินค้า"
+            <a href="{{ $tpCartUrl }}" class="tp-icon-btn {{ $type === 'admin' ? 'hidden md:inline-flex' : '' }}" style="position:relative;" title="ตะกร้าสินค้า"
                x-data="{ c: 0 }"
                x-init="@if($tpCartCountUrl) fetch('{{ $tpCartCountUrl }}', { headers: { 'X-Requested-With':'XMLHttpRequest', 'Accept':'application/json' } }).then(r => r.ok ? r.json() : null).then(d => { if (d) c = d.count || 0 }).catch(() => {}) @endif">
                 <i class="fas fa-cart-shopping"></i>
@@ -83,6 +83,13 @@
             </a>
         @endif
         @endauth
+        {{-- 🌸 น้อง Eve ของหลังบ้านอยู่ตรงนี้แทนปุ่มลอย จะได้ไม่ทับตารางและตัวเลข --}}
+        @if($type === 'admin' && \App\Services\Eve\EveConfig::enabledFor('admin'))
+            @php $tpEveName = (string) \App\Services\Eve\EveConfig::get('assistant_name'); @endphp
+            <button @click="$dispatch('eve-open')" type="button" class="tp-icon-btn" title="{{ $tpEveName }} — ถามวิธีใช้งาน" aria-label="เปิดแชต {{ $tpEveName }}">
+                <x-eve.avatar :size="30" crop />
+            </button>
+        @endif
         {{-- สลับสว่าง/มืด --}}
         <button @click="$store.tp.toggleDark()" type="button" class="tp-icon-btn" title="สลับโหมดสว่าง/มืด" style="color:var(--deep2);">
             <i class="fas fa-moon" x-show="!$store.tp.dark"></i>
