@@ -407,6 +407,9 @@ class OrderChatTest extends TestCase
 
     public function test_call_signaling_state_machine_and_call_log(): void
     {
+        // หยุดนาฬิกาที่ต้นวินาที: DB เก็บเวลาแค่ระดับวินาที ถ้ารันคร่อมวินาทีพอดี ระยะโทรจะเพี้ยนเป็น 205
+        $this->freezeSecond();
+
         ['order' => $order, 'buyer' => $buyer, 'rider' => $rider, 'store' => $store] = $this->activeFreshOrder();
 
         $start = $this->startCall($rider, $buyer, $order)->assertStatus(201)->assertJsonPath('data.status', 'ringing');
