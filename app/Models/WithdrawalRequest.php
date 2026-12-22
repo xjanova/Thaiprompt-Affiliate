@@ -265,4 +265,23 @@ class WithdrawalRequest extends Model
     {
         return $query->where('status', 'rejected');
     }
+
+    /**
+     * เทียบชื่อบัญชีรับเงินกับชื่อจากบัตร (KYC) — กติกา: ต้องเป็นชื่อเดียวกัน
+     *
+     * ตัดคำนำหน้า/ช่องว่างก่อนเทียบ ด้วยสูตรกลางเดียวกับ KycAutoCheckService
+     *
+     * @return array{kyc_name: string, matched: bool|null} matched = null เมื่อขาดชื่อฝั่งใดฝั่งหนึ่ง (เทียบไม่ได้)
+     */
+    public function accountNameCheck(): array
+    {
+        $kycName = trim(($this->user->thai_first_name ?? '').' '.($this->user->thai_last_name ?? ''));
+        $accountName = (string) ($this->paymentMethod->account_name ?? '');
+        $normalize = fn (string $s): string => str_replace(' ', '', \App\Services\KycAutoCheckService::normalizeName($s));
+
+        return [
+            'kyc_name' => $kycName,
+            'matched' => $kycName !== '' && $accountName !== '' ? $normalize($kycName) === $normalize($accountName) : null,
+        ];
+    }
 }

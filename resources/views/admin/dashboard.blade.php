@@ -13,14 +13,16 @@
         ? null
         : ($pct > 0 ? 'เพิ่มขึ้น ' : 'ลดลง ').number_format(abs($pct), 1).'% จากเดือนก่อน';
 
-    // งานที่รอแอดมิน: [ชื่อ, ไอคอน, จำนวน, ลิงก์]
-    $queue = [
-        ['คำขอถอนเงิน', 'fa-building-columns', $workQueue['withdrawals'], route('admin.withdrawals.pending')],
-        ['สลิปรอตรวจ', 'fa-receipt', $workQueue['topup_slips'], route('admin.wallet-topup-slips.index')],
-        ['ยืนยันบัญชี', 'fa-id-card', $workQueue['payout_accounts'], route('admin.payout-accounts.index')],
-        ['ตรวจ KYC', 'fa-shield-halved', $workQueue['kyc'], route('admin.kyc.index')],
-        ['Ticket เปิดอยู่', 'fa-headset', $workQueue['tickets'], route('admin.tickets.index')],
+    // คิวงานที่รอแอดมิน (ลำดับ = ลำดับแท็บ)
+    $queues = [
+        'withdrawals'     => ['label' => 'ถอนเงิน', 'icon' => 'fa-money-bill-transfer', 'url' => route('admin.withdrawals.pending'), 'empty' => 'ไม่มีคำขอถอนเงินรออนุมัติ'],
+        'topup_slips'     => ['label' => 'สลิปเติมเงิน', 'icon' => 'fa-receipt', 'url' => route('admin.wallet-topup-slips.index'), 'empty' => 'ไม่มีสลิปรอตรวจ'],
+        'payout_accounts' => ['label' => 'บัญชีรับเงิน', 'icon' => 'fa-building-columns', 'url' => route('admin.payout-accounts.index'), 'empty' => 'ไม่มีบัญชีรอยืนยัน'],
+        'kyc'             => ['label' => 'KYC', 'icon' => 'fa-id-card', 'url' => route('admin.kyc.index'), 'empty' => 'ไม่มี KYC รอตรวจ'],
+        'tickets'         => ['label' => 'Ticket', 'icon' => 'fa-headset', 'url' => route('admin.tickets.index'), 'empty' => 'ไม่มี Ticket ที่เปิดอยู่'],
     ];
+    $firstQueue = collect($queues)->keys()->first(fn ($k) => $workQueue[$k] > 0) ?? 'withdrawals';
+    $waiting = array_sum($workQueue);
 
     // กราฟคอมมิชชันที่จ่าย: เรียงครบ 12 เดือนปฏิทิน เดือนที่ไม่มีรายการ = 0
     $paidByMonth = $monthlyRevenue->pluck('total', 'month');
@@ -29,19 +31,33 @@
 
         return ['label' => $d->translatedFormat('M'), 'full' => $d->translatedFormat('F').' '.($d->year + 543), 'total' => (float) ($paidByMonth[$d->format('Y-m')] ?? 0)];
     });
-    $peak = (float) $months->max('total');
+
+    // 30 วันล่าสุด: คอมมิชชันที่เกิดขึ้นรายวัน (ทุกสถานะ) วันที่ไม่มีรายการ = 0
+    $byDay = $dailyCommissions->pluck('total', 'date');
+    $days = collect(range(29, 0))->map(function ($ago) use ($byDay) {
+        $d = now()->startOfDay()->subDays($ago)->locale('th');
+
+        return ['label' => $d->format('j'), 'full' => $d->translatedFormat('j F').' '.($d->year + 543), 'total' => (float) ($byDay[$d->format('Y-m-d')] ?? 0)];
+    });
+
     // ปัดเพดานแกนเป็นเลขกลม (1, 2, 5 × 10^n ต่อช่อง) แบ่ง 4 ช่อง
-    $rough = max($peak, 4) / 4;
-    $mag = 10 ** floor(log10($rough));
-    $step = collect([1, 2, 2.5, 5, 10])->map(fn ($m) => $m * $mag)->first(fn ($v) => $v >= $rough);
-    $axisMax = $step * 4;
+    $axis = function ($rows) {
+        $rough = max((float) $rows->max('total'), 4) / 4;
+        $mag = 10 ** floor(log10($rough));
+
+        return collect([1, 2, 2.5, 5, 10])->map(fn ($m) => $m * $mag)->first(fn ($v) => $v >= $rough);
+    };
+    $charts = [
+        '12m' => ['tab' => '12 เดือน', 'title' => 'คอมมิชชันที่จ่ายแล้ว รายเดือน', 'rows' => $months, 'step' => $axis($months), 'every' => 2, 'none' => 'ยังไม่มีคอมมิชชันที่จ่ายแล้วใน 12 เดือนนี้'],
+        '30d' => ['tab' => '30 วัน', 'title' => 'คอมมิชชันที่เกิดขึ้น รายวัน', 'rows' => $days, 'step' => $axis($days), 'every' => 5, 'none' => 'ยังไม่มีคอมมิชชันใน 30 วันนี้'],
+    ];
 
     // สัดส่วนสถานะคอมมิชชัน
     $segs = [
-        ['label' => 'รอจ่าย',     'icon' => 'fa-clock',        'val' => (int) $commissionStatus['pending'],  'color' => 'var(--tr-gold-line)'],
-        ['label' => 'อนุมัติแล้ว', 'icon' => 'fa-circle-check', 'val' => (int) $commissionStatus['approved'], 'color' => 'var(--tr-chart)'],
-        ['label' => 'จ่ายแล้ว',    'icon' => 'fa-money-bill-transfer', 'val' => (int) $commissionStatus['paid'], 'color' => 'var(--tr-success)'],
-        ['label' => 'ปฏิเสธ',      'icon' => 'fa-circle-xmark', 'val' => (int) $commissionStatus['rejected'], 'color' => 'var(--tr-danger)'],
+        ['label' => 'รอจ่าย',     'icon' => 'fa-clock',        'val' => (int) $commissionStatus['pending'],  'color' => 'var(--tr-gold-line)', 'status' => 'pending'],
+        ['label' => 'อนุมัติแล้ว', 'icon' => 'fa-circle-check', 'val' => (int) $commissionStatus['approved'], 'color' => 'var(--tr-chart)', 'status' => 'approved'],
+        ['label' => 'จ่ายแล้ว',    'icon' => 'fa-money-bill-transfer', 'val' => (int) $commissionStatus['paid'], 'color' => 'var(--tr-success)', 'status' => 'paid'],
+        ['label' => 'ปฏิเสธ',      'icon' => 'fa-circle-xmark', 'val' => (int) $commissionStatus['rejected'], 'color' => 'var(--tr-danger)', 'status' => 'rejected'],
     ];
     $segTotal = array_sum(array_column($segs, 'val'));
 
@@ -56,101 +72,173 @@
 @endphp
 
 @section('content')
-<x-royal.page-header :title="'สวัสดี '.auth()->user()->name" :sub="'ภาพรวมระบบ · '.$thMonth.' '.$thYear">
-    <a href="{{ route('admin.mlm.commissions.index', ['status' => 'pending']) }}" class="tr-btn tr-btn-primary">
+<x-royal.page-header title="งานที่รอดำเนินการ" icon="fa-inbox" :sub="'สวัสดี '.auth()->user()->name.' · '.$thMonth.' '.$thYear">
+    <a href="{{ route('admin.mlm.commissions.index', ['status' => 'pending']) }}" class="tr-btn">
         <i class="fas fa-coins" aria-hidden="true"></i> ออกรอบจ่ายคอมมิชชัน
     </a>
+    @if($waiting)
+        <a href="{{ $queues[$firstQueue]['url'] }}" class="tr-btn tr-btn-gold"><i class="fas fa-play" aria-hidden="true"></i> เริ่มตรวจงาน ({{ number_format($waiting) }})</a>
+    @endif
 </x-royal.page-header>
 
 <div class="space-y-4 md:space-y-5">
 
-    {{-- ตัวเลขหลัก --}}
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <x-royal.kpi label="ผู้ใช้ทั้งหมด" :value="number_format($stats['total_users'])" unit="คน" icon="fa-users"
-                     :note="$deltaNote($userGrowth)" :href="route('admin.users.index')" />
-        <x-royal.kpi label="สมาชิกสายงาน" :value="number_format($stats['total_affiliates'])" unit="คน" icon="fa-sitemap"
-                     :note="'ผ่านคุณสมบัติ '.number_format($stats['active_affiliates']).' คน'" :href="route('admin.mlm.members.index')" />
-        <x-royal.kpi label="คอมมิชชันที่จ่ายแล้ว" :value="'฿'.number_format($stats['paid_commissions'], 2)" icon="fa-coins"
-                     :note="$deltaNote($revenueGrowth)" :href="route('admin.mlm.commissions.index', ['status' => 'paid'])" />
-        <x-royal.kpi label="คอมมิชชันรอจ่าย" :value="number_format($stats['pending_commissions'])" unit="รายการ" icon="fa-clock"
-                     :note="'อนุมัติแล้ว '.number_format($stats['approved_commissions']).' รายการ'" :href="route('admin.mlm.commissions.index', ['status' => 'pending'])" />
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'ผู้ใช้', 'value' => number_format($stats['total_users']), 'icon' => 'fa-users', 'note' => $deltaNote($userGrowth), 'href' => route('admin.users.index')],
+        ['label' => 'สมาชิกสายงาน', 'value' => number_format($stats['total_affiliates']), 'icon' => 'fa-sitemap', 'note' => 'ผ่านคุณสมบัติ '.number_format($stats['active_affiliates']).' คน', 'href' => route('admin.mlm.members.index')],
+        ['label' => 'จ่ายคอมมิชชันแล้ว', 'value' => '฿'.number_format($stats['paid_commissions'], 2), 'icon' => 'fa-coins', 'note' => $deltaNote($revenueGrowth), 'href' => route('admin.mlm.commissions.index', ['status' => 'paid'])],
+        ['label' => 'คอมมิชชันรอจ่าย', 'value' => number_format($stats['pending_commissions']), 'unit' => 'รายการ', 'icon' => 'fa-clock', 'note' => 'อนุมัติแล้ว '.number_format($stats['approved_commissions']).' รายการ', 'href' => route('admin.mlm.commissions.index', ['status' => 'pending'])],
+    ]" />
 
-    {{-- งานที่ต้องทำ --}}
-    <x-royal.card title="งานที่ต้องทำ" icon="fa-clipboard-list">
-        <div class="grid sm:grid-cols-2 xl:grid-cols-5 gap-2 sm:gap-3">
-            @foreach($queue as [$label, $icon, $count, $href])
-                <a href="{{ $href }}" class="tr-option" style="text-decoration:none; color:inherit; align-items:center;">
-                    <i class="fas {{ $icon }} text-tr-gold-ink text-xl w-7 text-center" aria-hidden="true"></i>
-                    <span class="flex-1 min-w-0">{{ $label }}</span>
-                    <span class="whitespace-nowrap"><b class="tr-num text-lg">{{ number_format($count) }}</b> <span class="tr-hint">รายการ</span></span>
-                    <i class="fas fa-chevron-right text-xs text-tr-muted" aria-hidden="true"></i>
-                </a>
+    {{-- คิวงาน: แท็บละเรื่อง เก่าสุดก่อน --}}
+    <section class="tr-card" x-data="{ tab: @js($firstQueue) }">
+        <div class="tr-tabs" role="tablist" aria-label="คิวงานที่รอตรวจ">
+            @foreach($queues as $key => $q)
+                <button type="button" role="tab" class="tr-tab" id="tab-{{ $key }}" aria-controls="queue-{{ $key }}" :aria-selected="tab === '{{ $key }}'" aria-selected="{{ $key === $firstQueue ? 'true' : 'false' }}" @click="tab = '{{ $key }}'">
+                    <i class="fas {{ $q['icon'] }}" aria-hidden="true"></i> {{ $q['label'] }}
+                    <span class="tr-count{{ $workQueue[$key] > 0 ? ' is-hot' : '' }}">{{ number_format($workQueue[$key]) }}</span>
+                </button>
             @endforeach
         </div>
-    </x-royal.card>
+        @foreach($queues as $key => $q)
+            @php($rows = $queueRows[$key])
+            <div role="tabpanel" id="queue-{{ $key }}" aria-labelledby="tab-{{ $key }}" x-show="tab === '{{ $key }}'" @if($key !== $firstQueue) x-cloak @endif>
+                @if($rows === null)
+                    <x-royal.empty icon="fa-lock" title="ต้องมีสิทธิ์อนุมัติการเงินจึงจะเห็นรายการ" :text="'มีงานรออยู่ '.number_format($workQueue[$key]).' รายการ'" />
+                @elseif($rows->isEmpty())
+                    <x-royal.empty icon="fa-circle-check" :title="$q['empty']" text="ทำครบแล้ว" />
+                @else
+                    <div class="tr-table-wrap">
+                        <table class="tr-table">
+                            <thead>
+                                <tr>
+                                    @switch($key)
+                                        @case('withdrawals')<th>เลขคำขอ</th><th>ผู้ขอ</th><th>บัญชีปลายทาง</th><th>การยืนยัน</th><th class="num">ยอดสุทธิ</th><th>เวลาที่ขอ</th>@break
+                                        @case('topup_slips')<th>เลขรายการ</th><th>ผู้เติม</th><th>สถานะ</th><th class="num">ยอดเติม</th><th>เวลาที่ส่ง</th>@break
+                                        @case('payout_accounts')<th>เจ้าของบัญชี</th><th>บัญชี</th><th>ชื่อบัญชี</th><th>เวลาที่ส่ง</th>@break
+                                        @case('kyc')<th>ผู้ยื่น</th><th>วิธียืนยัน</th><th>เวลาที่ยื่น</th>@break
+                                        @case('tickets')<th>หัวข้อ</th><th>ผู้แจ้ง</th><th>ความสำคัญ</th><th>เวลาที่แจ้ง</th>@break
+                                    @endswitch
+                                    <th class="act">ดำเนินการ</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($rows as $r)
+                                    @php($href = $q['url'])
+                                    <tr>
+                                        @switch($key)
+                                            @case('withdrawals')
+                                                @php($href = route('admin.withdrawals.pending', ['open' => $r->id]))
+                                                <td data-label="เลขคำขอ"><b title="{{ $r->request_id }}">{{ Str::limit($r->request_id, 14) }}</b></td>
+                                                <td data-label="ผู้ขอ">{{ $r->user->name ?? '—' }}</td>
+                                                <td data-label="บัญชีปลายทาง">{{ $r->paymentMethod ? ($r->paymentMethod->bank_name ?: $r->paymentMethod->type_label) : '—' }} <span class="tr-num text-tr-muted">{{ $r->paymentMethod?->account_number ? $r->paymentMethod->masked_account_number : '' }}</span></td>
+                                                <td data-label="การยืนยัน">@if($r->paymentMethod?->is_verified)<x-royal.status value="verified" />@else<x-royal.status tone="danger" icon="fa-circle-xmark" label="ยังไม่ยืนยัน" />@endif</td>
+                                                <td data-label="ยอดสุทธิ" class="num"><b>฿{{ number_format($r->net_amount, 2) }}</b></td>
+                                                <td data-label="เวลาที่ขอ" class="whitespace-nowrap">{{ $r->created_at?->format('d/m/Y H:i') }}</td>
+                                                @break
+                                            @case('topup_slips')
+                                                @php($href = route('admin.wallet-topup-slips.index', ['open' => $r->id]))
+                                                <td data-label="เลขรายการ"><b title="{{ $r->transaction_id }}">{{ Str::limit($r->transaction_id, 18) }}</b></td>
+                                                <td data-label="ผู้เติม">{{ $r->user->name ?? '—' }}</td>
+                                                <td data-label="สถานะ"><x-royal.status :value="$r->status" label="รอตรวจ" tone="warning" icon="fa-clock" /></td>
+                                                <td data-label="ยอดเติม" class="num"><b>฿{{ number_format($r->amount, 2) }}</b></td>
+                                                <td data-label="เวลาที่ส่ง" class="whitespace-nowrap">{{ $r->created_at?->format('d/m/Y H:i') }}</td>
+                                                @break
+                                            @case('payout_accounts')
+                                                @php($href = route('admin.payout-accounts.index', ['open' => $r->id]))
+                                                <td data-label="เจ้าของบัญชี"><b>{{ $r->user->name ?? '—' }}</b></td>
+                                                <td data-label="บัญชี">{{ $r->bank_name ?: $r->type_label }} <span class="tr-num text-tr-muted">{{ $r->account_number ? $r->masked_account_number : '' }}</span></td>
+                                                <td data-label="ชื่อบัญชี">{{ $r->account_name ?: '—' }}</td>
+                                                <td data-label="เวลาที่ส่ง" class="whitespace-nowrap">{{ ($r->verification_submitted_at ?? $r->created_at)?->format('d/m/Y H:i') }}</td>
+                                                @break
+                                            @case('kyc')
+                                                @php($href = route('admin.kyc.show', $r->id))
+                                                <td data-label="ผู้ยื่น"><b>{{ $r->user->name ?? '—' }}</b></td>
+                                                <td data-label="วิธียืนยัน">{{ $r->isEkyc() ? 'ถ่ายผ่านแอป (eKYC)' : 'ส่งเอกสาร' }}</td>
+                                                <td data-label="เวลาที่ยื่น" class="whitespace-nowrap">{{ ($r->submitted_at ?? $r->created_at)?->format('d/m/Y H:i') }}</td>
+                                                @break
+                                            @case('tickets')
+                                                @php($href = route('admin.tickets.show', $r->id))
+                                                @php($pr = $priority[$r->priority] ?? ['neutral', 'fa-circle', $r->priority])
+                                                <td data-label="หัวข้อ"><b>{{ Str::limit($r->subject, 60) }}</b></td>
+                                                <td data-label="ผู้แจ้ง">{{ $r->user->name ?? '—' }}</td>
+                                                <td data-label="ความสำคัญ"><x-royal.status :tone="$pr[0]" :icon="$pr[1]" :label="$pr[2]" /></td>
+                                                <td data-label="เวลาที่แจ้ง" class="whitespace-nowrap">{{ $r->created_at?->format('d/m/Y H:i') }}</td>
+                                                @break
+                                        @endswitch
+                                        <td class="act"><a href="{{ $href }}" class="tr-btn tr-btn-sm"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ตรวจ</a></td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
+                <div class="px-5 py-3 border-t border-tr-line text-right"><a class="tr-link" href="{{ $q['url'] }}">เปิดหน้า{{ $q['label'] }}ทั้งหมด <i class="fas fa-arrow-right" aria-hidden="true"></i></a></div>
+            </div>
+        @endforeach
+    </section>
 
-    {{-- กราฟ --}}
+    {{-- กราฟ + สถานะคอมมิชชัน --}}
     <div class="grid lg:grid-cols-5 gap-4 md:gap-5">
-        <x-royal.card title="คอมมิชชันที่จ่ายรายเดือน" hint="(12 เดือน)" icon="fa-chart-column" class="lg:col-span-3">
-            @if($peak > 0)
-                <div class="pt-3" role="group" aria-label="กราฟแท่งคอมมิชชันที่จ่ายรายเดือน 12 เดือนล่าสุด">
-                    <div class="tr-bars">
-                        @foreach([4, 3, 2, 1] as $n)
-                            <span class="grid-l" style="top:{{ 100 - $n * 25 }}%" aria-hidden="true"><span>{{ number_format($step * $n) }}</span></span>
-                        @endforeach
-                        @foreach($months as $m)
-                            <div class="tr-bar" tabindex="0" aria-label="{{ $m['full'] }} ฿{{ number_format($m['total'], 2) }}">
-                                <i style="height:{{ round($m['total'] / $axisMax * 100, 2) }}%"></i>
-                                <span class="tip" aria-hidden="true">{{ $m['full'] }}<br><b class="tr-num">฿{{ number_format($m['total'], 2) }}</b></span>
+        <section class="tr-card lg:col-span-3" x-data="{ range: '12m' }">
+            <div class="tr-card-h">
+                <i class="fas fa-chart-column" aria-hidden="true"></i>
+                @foreach($charts as $k => $c)<h2 x-show="range === '{{ $k }}'" @if($k !== '12m') x-cloak @endif>{{ $c['title'] }}</h2>@endforeach
+                <div class="tr-card-act" role="group" aria-label="ช่วงเวลา">
+                    @foreach($charts as $k => $c)<button type="button" class="tr-btn tr-btn-sm" :class="{ 'tr-btn-primary': range === '{{ $k }}' }" :aria-pressed="range === '{{ $k }}'" @click="range = '{{ $k }}'">{{ $c['tab'] }}</button>@endforeach
+                </div>
+            </div>
+            <div class="tr-card-body">
+                @foreach($charts as $k => $c)
+                    <div x-show="range === '{{ $k }}'" @if($k !== '12m') x-cloak @endif>
+                        @if($c['rows']->sum('total') > 0)
+                            <div class="pt-3" role="group" aria-label="กราฟแท่ง {{ $c['title'] }}">
+                                <div class="tr-bars">
+                                    @foreach([4, 3, 2, 1] as $n)
+                                        <span class="grid-l" style="top:{{ 100 - $n * 25 }}%" aria-hidden="true"><span>{{ number_format($c['step'] * $n) }}</span></span>
+                                    @endforeach
+                                    @foreach($c['rows'] as $m)
+                                        <div class="tr-bar" tabindex="0" aria-label="{{ $m['full'] }} ฿{{ number_format($m['total'], 2) }}">
+                                            <i style="height:{{ round($m['total'] / ($c['step'] * 4) * 100, 2) }}%"></i>
+                                            <span class="tip" aria-hidden="true">{{ $m['full'] }}<br><b class="tr-num">฿{{ number_format($m['total'], 2) }}</b></span>
+                                        </div>
+                                    @endforeach
+                                </div>
+                                <div class="tr-bars-x" aria-hidden="true">
+                                    @foreach($c['rows'] as $i => $m)<span class="{{ ($c['rows']->count() - 1 - $i) % $c['every'] === 0 ? '' : ($k === '12m' ? 'invisible sm:visible' : 'invisible') }}">{{ $m['label'] }}</span>@endforeach
+                                </div>
+                                <p class="tr-hint mt-3 mb-0">รวม {{ $c['tab'] }} <b class="tr-num text-tr-ink">฿{{ number_format($c['rows']->sum('total'), 2) }}</b></p>
                             </div>
-                        @endforeach
+                        @else
+                            <x-royal.empty icon="fa-chart-column" :title="$c['none']" />
+                        @endif
                     </div>
-                    <div class="tr-bars-x" aria-hidden="true">
-                        @foreach($months as $i => $m)<span class="{{ $i % 2 ? '' : 'invisible sm:visible' }}">{{ $m['label'] }}</span>@endforeach
-                    </div>
-                    <p class="tr-hint mt-3 mb-0">รวม 12 เดือน <b class="tr-num text-tr-ink">฿{{ number_format($months->sum('total'), 2) }}</b></p>
-                </div>
-            @else
-                <x-royal.empty icon="fa-chart-column" title="ยังไม่มีคอมมิชชันที่จ่ายแล้วใน 12 เดือนนี้" />
-            @endif
-        </x-royal.card>
+                @endforeach
+            </div>
+        </section>
 
-        <x-royal.card title="สถานะคอมมิชชัน" icon="fa-chart-pie" class="lg:col-span-2">
-            <div class="flex flex-wrap items-center justify-center gap-6">
-                <div class="relative w-40 h-40 flex-none">
-                    <svg viewBox="0 0 42 42" class="w-full h-full -rotate-90" aria-hidden="true">
-                        <circle cx="21" cy="21" r="16" fill="none" stroke="var(--tr-line)" stroke-width="6" />
-                        @php($offset = 0)
-                        @foreach($segs as $s)
-                            @continue($s['val'] === 0)
-                            @php($pct = $s['val'] / $segTotal * 100)
-                            <circle cx="21" cy="21" r="16" fill="none" stroke="{{ $s['color'] }}" stroke-width="6" pathLength="100"
-                                    stroke-dasharray="{{ round(max($pct - ($pct < 100 ? 0.9 : 0), 0.4), 2) }} 100" stroke-dashoffset="{{ round(-$offset, 2) }}" />
-                            @php($offset += $pct)
-                        @endforeach
-                    </svg>
-                    <div class="absolute inset-0 flex flex-col items-center justify-center">
-                        <span class="tr-hint">รวม</span>
-                        <b class="tr-num text-xl leading-tight">{{ number_format($segTotal) }}</b>
-                        <span class="tr-hint">รายการ</span>
-                    </div>
+        <x-royal.card title="สถานะคอมมิชชัน" icon="fa-layer-group" class="lg:col-span-2">
+            @if($segTotal)
+                <div class="tr-share mt-2" aria-hidden="true">
+                    @foreach($segs as $s)@if($s['val'])<i style="--c:{{ $s['color'] }}; flex:{{ $s['val'] }} 1 0"></i>@endif @endforeach
                 </div>
-                <ul class="flex-1 min-w-[190px] space-y-2.5" style="list-style:none; margin:0; padding:0;">
-                    @foreach($segs as $s)
-                        <li class="flex items-center gap-2.5">
+            @endif
+            <ul class="mt-4 space-y-1" style="list-style:none; margin-bottom:0; padding:0;">
+                @foreach($segs as $s)
+                    <li>
+                        <a href="{{ route('admin.mlm.commissions.index', ['status' => $s['status']]) }}" class="flex items-center gap-2.5 min-h-[40px] px-2 rounded-lg hover:bg-tr-raised" style="color:inherit; text-decoration:none;">
                             <i class="fas {{ $s['icon'] }} w-4 text-center" style="color:{{ $s['color'] }}" aria-hidden="true"></i>
                             <span class="flex-1">{{ $s['label'] }}</span>
                             <b class="tr-num">{{ number_format($s['val']) }}</b>
                             <span class="tr-num tr-hint w-14 text-right">{{ $segTotal ? number_format($s['val'] / $segTotal * 100, 1) : '0.0' }}%</span>
-                        </li>
-                    @endforeach
-                </ul>
-            </div>
+                        </a>
+                    </li>
+                @endforeach
+            </ul>
+            <p class="tr-hint mt-3 mb-0">รวมทุกสถานะ <b class="tr-num text-tr-ink">{{ number_format($segTotal) }}</b> รายการ</p>
         </x-royal.card>
     </div>
 
-    {{-- รายการล่าสุด --}}
     <div class="grid xl:grid-cols-2 gap-4 md:gap-5">
         <x-royal.card title="คอมมิชชันล่าสุด" icon="fa-coins" flush>
             <x-slot:actions><a class="tr-link" href="{{ route('admin.mlm.commissions.index') }}">ดูทั้งหมด</a></x-slot:actions>
@@ -176,34 +264,6 @@
             @endif
         </x-royal.card>
 
-        <x-royal.card title="Ticket ล่าสุด" icon="fa-headset" flush>
-            <x-slot:actions><a class="tr-link" href="{{ route('admin.tickets.index') }}">ดูทั้งหมด</a></x-slot:actions>
-            @if($recentTickets->isEmpty())
-                <x-royal.empty icon="fa-headset" title="ยังไม่มี Ticket" />
-            @else
-                <div class="tr-table-wrap">
-                    <table class="tr-table">
-                        <thead><tr><th>หัวข้อ</th><th>ผู้แจ้ง</th><th>ความสำคัญ</th><th>แจ้งเมื่อ</th></tr></thead>
-                        <tbody>
-                            @foreach($recentTickets as $t)
-                                @php($pr = $priority[$t->priority] ?? ['neutral', 'fa-circle', $t->priority])
-                                <tr>
-                                    <td data-label="หัวข้อ">
-                                        <a class="tr-link" href="{{ route('admin.tickets.show', $t->id) }}">{{ Str::limit($t->subject, 42) }}<span class="sub">#{{ $t->ticket_number }}</span></a>
-                                    </td>
-                                    <td data-label="ผู้แจ้ง">{{ $t->user->name ?? '—' }}</td>
-                                    <td data-label="ความสำคัญ"><x-royal.status :tone="$pr[0]" :icon="$pr[1]" :label="$pr[2]" /></td>
-                                    <td data-label="แจ้งเมื่อ" class="whitespace-nowrap">{{ $t->created_at->diffForHumans() }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            @endif
-        </x-royal.card>
-    </div>
-
-    <div class="grid xl:grid-cols-2 gap-4 md:gap-5">
         {{-- สมาชิกยอดสูงสุด (เรียงตาม PV) --}}
         <x-royal.card title="สมาชิกสายงานยอดสูงสุด" icon="fa-trophy" flush>
             @if($topAffiliates->isEmpty())
@@ -227,9 +287,10 @@
             @endif
         </x-royal.card>
 
-        {{-- เมนูลัด --}}
-        <x-royal.card title="เมนูลัด" icon="fa-bolt">
-            <div class="grid grid-cols-2 md:grid-cols-3 gap-2 sm:gap-3">
+    </div>
+
+    <x-royal.card title="เมนูลัด" icon="fa-bolt">
+            <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2 sm:gap-3">
                 @foreach([
                     ['fa-user-plus', 'เพิ่มผู้ใช้', route('admin.users.create')],
                     ['fa-circle-check', 'อนุมัติคอมมิชชัน', route('admin.mlm.commissions.index', ['status' => 'pending'])],
@@ -244,7 +305,6 @@
                 @endforeach
             </div>
         </x-royal.card>
-    </div>
 
     {{-- ราคาคริปโต (เมื่อมีข้อมูล) --}}
     @if(! empty($cryptoRates))

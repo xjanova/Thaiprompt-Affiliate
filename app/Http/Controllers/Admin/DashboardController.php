@@ -9,12 +9,9 @@ use App\Models\CryptoWithdrawalRequest;
 use App\Models\KycVerification;
 use App\Models\MlmCommission;
 use App\Models\MlmMember;
-use App\Models\PaymentMethod;
-use App\Models\PaymentTransaction;
 use App\Models\Ticket;
 use App\Models\User;
-use App\Models\WithdrawalRequest;
-use App\Services\PaymentGatewayService;
+use App\Services\AdminWorkQueueService;
 use Illuminate\Support\Facades\Cache;
 
 class DashboardController extends Controller
@@ -22,7 +19,7 @@ class DashboardController extends Controller
     /**
      * Show the admin dashboard
      */
-    public function index()
+    public function index(AdminWorkQueueService $workQueueService)
     {
         $stats = [
             'total_users' => User::count(),
@@ -136,23 +133,9 @@ class DashboardController extends Controller
             'unassigned' => Ticket::open()->whereNull('assigned_to')->count(),
         ];
 
-        // งานที่ต้องทำ — นับอย่างเดียว เงื่อนไขเดียวกับหน้าคิวของแต่ละเรื่อง
-        $workQueue = [
-            'withdrawals' => WithdrawalRequest::pending()->count(),
-            'topup_slips' => PaymentTransaction::where('type', 'wallet_topup')
-                ->where('payment_method', PaymentGatewayService::BANK_SLIP_METHOD)
-                ->whereIn('status', ['pending', 'processing'])
-                ->count(),
-            'payout_accounts' => PaymentMethod::pendingVerification()->count(),
-            'kyc' => $kycStats['pending'],
-            'tickets' => $ticketStats['open'],
-        ];
-
-        // Recent tickets
-        $recentTickets = Ticket::with(['user', 'category'])
-            ->latest()
-            ->limit(5)
-            ->get();
+        // งานที่รอแอดมิน: จำนวน + รายการต้นคิว (เงื่อนไขอยู่ที่ AdminWorkQueueService ที่เดียว)
+        $workQueue = $workQueueService->counts();
+        $queueRows = $workQueueService->previews(auth()->user());
 
         // Page View Analytics
         $pageViewStats = [];
@@ -179,7 +162,7 @@ class DashboardController extends Controller
             'kycStats',
             'ticketStats',
             'workQueue',
-            'recentTickets',
+            'queueRows',
             'pageViewStats'
         ));
     }

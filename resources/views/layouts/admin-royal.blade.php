@@ -13,6 +13,15 @@
  |
  | การใช้งาน:  @extends('layouts.admin-royal')  →  @section('content') ... @endsection
  --}}
+@php
+    // เมนูชุดเดียวใช้ทั้ง sidebar และทางเดินหน้า (หมวด › กลุ่ม › หน้า)
+    $trMenuService = app(\App\Services\MenuService::class);
+    $trMenus = $trMenuService->getMenuForRole('admin', auth()->user());
+    $trHit = $trMenuService->findActive($trMenus, request()->route()?->getName(), rtrim(parse_url(url()->current(), PHP_URL_PATH) ?? '', '/'));
+    $trGroup = $trHit['group'] !== null ? $trMenus[$trHit['group']] : null;
+    $trItem = $trGroup !== null && $trHit['sub'] !== null ? $trGroup['submenu'][$trHit['sub']] : $trGroup;
+    $trSection = config('menus.sections.admin.'.($trGroup['section'] ?? '-').'.label');
+@endphp
 <!DOCTYPE html>
 <html lang="th" class="tr-theme">
 <head>
@@ -49,7 +58,7 @@
             <a href="{{ route('admin.dashboard') }}" class="tr-side-brand" title="ไทยพร๊อมท์">
                 <x-theme-v4.brand-logo :height="38" variant="dark" />
             </a>
-            <x-theme-v4.sidebar />
+            <x-theme-v4.sidebar :menus="$trMenus" />
         </div>
 
         {{-- ฉากมืดตอนเปิด drawer (มือถือ) --}}
@@ -59,6 +68,20 @@
             <x-theme-v4.topbar />
 
             <main class="tr-content">
+                {{-- ทางเดินหน้า: มาจาก config/menus.php อัตโนมัติ หน้าลูกไม่ต้องเขียนเอง --}}
+                @if($trSection)
+                    <nav class="tr-crumb" aria-label="ตำแหน่งหน้า">
+                        <a href="{{ route('admin.dashboard') }}" aria-label="แดชบอร์ด"><i class="fas fa-house" aria-hidden="true"></i></a>
+                        <span>{{ $trSection }}</span>
+                        @if($trHit['sub'] !== null)<span>{{ $trGroup['label'] }}</span>@endif
+                        @if(rtrim((string) ($trItem['url'] ?? ''), '/') !== rtrim(url()->current(), '/'))
+                            <a href="{{ $trItem['url'] ?? '#' }}">{{ $trItem['label'] }}</a>
+                        @else
+                            <span aria-current="page">{{ $trItem['label'] }}</span>
+                        @endif
+                    </nav>
+                @endif
+
                 {{-- ผลของการทำรายการล่าสุด --}}
                 @php $trFlashToast = trim($__env->yieldContent('flash')) === 'toast'; @endphp
                 @foreach(['success' => 'fa-circle-check', 'error' => 'fa-circle-xmark', 'warning' => 'fa-triangle-exclamation', 'info' => 'fa-circle-info'] as $trFlash => $trFlashIcon)

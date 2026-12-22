@@ -403,6 +403,79 @@ class MenuService
     }
 
     /**
+     * หาเมนูที่ตรงกับหน้าปัจจุบันที่สุด "ตัวเดียว" จากเมนูทั้งชุด
+     *
+     * ใช้ร่วมกันทั้งไฮไลต์/เลื่อน sidebar และทางเดินหน้า (breadcrumb) ของหลังบ้าน
+     *
+     * ⚠️ ใช้ "คะแนนความตรง" ไม่ใช่ true/false — กฎ "URL เป็น prefix = active" ทำให้เมนูติดพร้อมกันหลายอัน
+     *    (เช่น /admin/fortune/commissions กับ /admin/fortune/commissions/manage) ตัวที่เจาะจงที่สุดต้องชนะ
+     *
+     * @param  array  $menus  ผลจาก getMenuForRole()
+     * @param  string|null  $route  ชื่อ route ปัจจุบัน
+     * @param  string  $path  path ปัจจุบัน (ไม่มี / ท้าย)
+     * @return array{group: int|null, sub: int|null} ตำแหน่งในอาร์เรย์ (null = ไม่พบ)
+     */
+    public function findActive(array $menus, ?string $route, string $path): array
+    {
+        $best = 0;
+        $hit = ['group' => null, 'sub' => null];
+        foreach ($menus as $gi => $group) {
+            if (($score = $this->matchScore($group, $route, $path)) > $best) {
+                $best = $score;
+                $hit = ['group' => $gi, 'sub' => null];
+            }
+            foreach (($group['submenu'] ?? []) as $si => $sub) {
+                if (is_array($sub) && ($score = $this->matchScore($sub, $route, $path)) > $best) {
+                    $best = $score;
+                    $hit = ['group' => $gi, 'sub' => $si];
+                }
+            }
+        }
+
+        return $hit;
+    }
+
+    /**
+     * คะแนนความตรงของเมนู 1 รายการกับหน้าปัจจุบัน (0 = ไม่ใช่หน้านี้)
+     */
+    protected function matchScore(array $item, ?string $route, string $path): int
+    {
+        // ลิงก์ออกนอกเว็บ (เว็บจันทรา ฯลฯ) ไม่มีวันเป็นหน้าปัจจุบัน
+        if (! empty($item['external'])) {
+            return 0;
+        }
+
+        $best = 0;
+
+        // 1) เทียบชื่อ route — แม่นที่สุด และรองรับหน้าย่อย เช่น admin.fortune.users.show
+        $itemRoute = $item['route'] ?? null;
+        if ($itemRoute && $route) {
+            $base = preg_replace('/\.(index|show|edit|create)$/', '', $itemRoute);
+            if ($route === $itemRoute) {
+                $best = 300000;
+            } elseif ($base !== '' && str_starts_with($route, $base.'.')) {
+                $best = 200000 + strlen($base);
+            }
+        }
+
+        // 2) เทียบ path ของ URL — ตัดโฮสต์/คิวรีทิ้งก่อน (config บางรายการเก็บ url แบบ relative)
+        $url = $item['url'] ?? null;
+        if ($url && $url !== '#') {
+            $itemPath = rtrim(parse_url($url, PHP_URL_PATH) ?? '', '/');
+            if ($itemPath !== '' && $path !== '') {
+                if ($itemPath === $path) {
+                    $best = max($best, 100000 + strlen($itemPath));
+                } elseif (str_starts_with($path.'/', $itemPath.'/')) {
+                    // หน้าปัจจุบันอยู่ "ใต้" เมนูนี้ — prefix ที่ยาวกว่า = เจาะจงกว่า = ชนะ
+                    $best = max($best, strlen($itemPath));
+                }
+            }
+        }
+
+        return $best;
+    }
+
+    /**
      * ค้นหาเมนูจาก keyword
      *
      * @param  array  $menus  รายการเมนู

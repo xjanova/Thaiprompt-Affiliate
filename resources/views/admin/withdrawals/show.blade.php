@@ -67,12 +67,8 @@
             @php
                 $kycOwner = $withdrawal->user;
                 $latestKyc = $kycOwner?->latestKycVerification;
-                $kycName = trim(($kycOwner->thai_first_name ?? '').' '.($kycOwner->thai_last_name ?? ''));
                 $accName = (string) ($withdrawal->paymentMethod->account_name ?? '');
-                // ตัดคำนำหน้า/ช่องว่าง ก่อนเทียบ — สูตรกลางเดียวกับ KycAutoCheckService
-                $normalizeName = fn (string $s): string => str_replace(' ', '', \App\Services\KycAutoCheckService::normalizeName($s));
-                $kycNameMatched = $kycName !== '' && $accName !== ''
-                    && $normalizeName($kycName) === $normalizeName($accName);
+                ['kyc_name' => $kycName, 'matched' => $kycNameMatched] = $withdrawal->accountNameCheck();
             @endphp
             <x-royal.card title="ตรวจชื่อบัญชีกับ KYC" icon="fa-id-card">
                 <dl class="tr-dl">

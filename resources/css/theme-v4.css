@@ -319,6 +319,8 @@ html.tp-brand {
 
 /* ---- sidebar: คลาสแทน inline style ที่เคยซ้ำทุกแถว (~200 แถว ทุกหน้า → HTML บวม 400KB+) ---- */
 /* กล่องรายการเมนูที่เลื่อนได้ */
+/* แถวที่ถูกกรองออกตอนค้นหาเมนู (ชนะ display:flex ของแถว) */
+.tp-side-list [hidden] { display:none !important; }
 .tp-side-list { position:relative; flex:1; min-height:0; overflow-y:auto; overflow-x:visible; display:flex; flex-direction:column; gap:7px; padding:2px; }
 
 /* หัวกลุ่ม (ปุ่ม accordion) และเมนูเดี่ยว (ลิงก์) — ใช้คู่กับ .tp-card */

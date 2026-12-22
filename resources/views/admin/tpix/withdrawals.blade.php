@@ -28,7 +28,7 @@
 
     <x-royal.stats :items="[
         ['label' => 'รอดำเนินการ', 'value' => number_format($stats['pending_count']), 'unit' => 'รายการ', 'icon' => 'fa-clock', 'tone' => 'warning'],
-        ['label' => 'ยอดที่ต้องส่ง', 'value' => $money($stats['pending_amount']), 'unit' => 'TPIX', 'icon' => 'fa-coins'],
+        ['label' => 'ยอดที่ต้องส่ง', 'value' => $money($stats['pending_amount']).' TPIX', 'icon' => 'fa-coins'],
         ['label' => 'ส่งแล้ว', 'value' => number_format($stats['confirmed_count']), 'unit' => 'รายการ', 'icon' => 'fa-circle-check', 'tone' => 'success'],
         ['label' => 'ปฏิเสธและคืนยอด', 'value' => number_format($stats['cancelled_count']), 'unit' => 'รายการ', 'icon' => 'fa-ban', 'tone' => 'info'],
     ]" />
@@ -101,7 +101,7 @@
         @else
             <div class="tr-table-wrap">
                 <table class="tr-table">
-                    <thead><tr><th>สมาชิก</th><th class="num">จำนวน</th><th>ปลายทาง / tx hash</th><th>สถานะ</th><th>ตรวจโดย</th></tr></thead>
+                    <thead><tr><th>สมาชิก</th><th class="num">จำนวน</th><th>ปลายทาง / tx hash</th><th>สถานะ</th><th>ผู้ตรวจ</th></tr></thead>
                     <tbody>
                         @foreach($history as $withdrawal)
                             @php [$badgeTone, $badgeIcon, $badgeLabel] = $statusBadge[$withdrawal->status] ?? ['neutral', 'fa-circle', $withdrawal->status]; @endphp
@@ -111,7 +111,7 @@
                                 <td data-label="ปลายทาง"><span class="tr-code break-all">{{ $withdrawal->to_address }}@if($withdrawal->tx_hash)<span class="sub break-all">{{ $withdrawal->tx_hash }}</span>@endif</span></td>
                                 <td data-label="สถานะ"><span><x-royal.status :tone="$badgeTone" :icon="$badgeIcon" :label="$badgeLabel" />
                                     @if($withdrawal->status === 'cancelled' && $withdrawal->error_message)<span class="sub">เหตุผล: {{ $withdrawal->error_message }}</span>@endif</span></td>
-                                <td data-label="ตรวจโดย"><span>{{ $withdrawal->reviewer?->name ?? 'ระบบ' }}<span class="sub">{{ $withdrawal->reviewed_at?->format('d/m/Y H:i') ?? '—' }}</span></span></td>
+                                <td data-label="ผู้ตรวจ"><span>โดย {{ $withdrawal->reviewer?->name ?? 'ระบบ' }}<span class="sub">{{ $withdrawal->reviewed_at?->format('d/m/Y H:i') ?? '—' }}</span></span></td>
                             </tr>
                         @endforeach
                     </tbody>

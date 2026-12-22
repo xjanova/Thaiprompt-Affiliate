@@ -43,7 +43,9 @@ class WithdrawalController extends Controller
             'completed_today' => WithdrawalRequest::completed()->whereDate('transfer_completed_at', today())->count(),
         ];
 
-        return view('admin.withdrawals.index', compact('withdrawals', 'filters', 'stats'));
+        $statusCounts = $this->statusCounts();
+
+        return view('admin.withdrawals.index', compact('withdrawals', 'filters', 'stats', 'statusCounts'));
     }
 
     /**
@@ -53,7 +55,36 @@ class WithdrawalController extends Controller
     {
         $withdrawals = $this->withdrawalService->getPendingWithdrawals(20);
 
-        return view('admin.withdrawals.pending', compact('withdrawals'));
+        // สรุปทั้งคิว (ไม่ใช่เฉพาะหน้าที่เปิด)
+        $summary = [
+            'count' => $withdrawals->total(),
+            'net' => (float) WithdrawalRequest::pending()->sum('net_amount'),
+            'unverified' => WithdrawalRequest::pending()->whereDoesntHave('paymentMethod', fn ($q) => $q->where('is_verified', true))->count(),
+        ];
+        $statusCounts = $this->statusCounts();
+
+        return view('admin.withdrawals.pending', compact('withdrawals', 'summary', 'statusCounts'));
+    }
+
+    /**
+     * จำนวนคำขอแยกตามสถานะ (ป้ายบนแท็บ)
+     *
+     * @return array<string, int>
+     */
+    private function statusCounts(): array
+    {
+        return WithdrawalRequest::selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status')
+            ->map(fn ($n) => (int) $n)->all();
+    }
+
+    /**
+     * หลังอนุมัติ/ปฏิเสธ: กดมาจากหน้าคิว (return=queue) กลับไปทำรายการถัดไป ไม่งั้นไปหน้ารายละเอียด
+     */
+    private function afterDecision(Request $request, $id)
+    {
+        return $request->input('return') === 'queue'
+            ? redirect()->route('admin.withdrawals.pending')
+            : redirect()->route('admin.withdrawals.show', $id);
     }
 
     /**
@@ -85,7 +116,7 @@ class WithdrawalController extends Controller
             $withdrawal = WithdrawalRequest::findOrFail($id);
             $this->withdrawalService->approveWithdrawal($withdrawal, auth()->user());
 
-            return redirect()->route('admin.withdrawals.show', $id)
+            return $this->afterDecision($request, $id)
                 ->with('success', 'อนุมัติคำขอถอนเงินเรียบร้อยแล้ว');
         } catch (Exception $e) {
             return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
@@ -113,7 +144,7 @@ class WithdrawalController extends Controller
                 $request->rejection_reason
             );
 
-            return redirect()->route('admin.withdrawals.show', $id)
+            return $this->afterDecision($request, $id)
                 ->with('success', 'ปฏิเสธคำขอถอนเงินเรียบร้อยแล้ว');
         } catch (Exception $e) {
             return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
