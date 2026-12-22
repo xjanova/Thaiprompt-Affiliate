@@ -22,6 +22,8 @@
         ];
     });
     $posScanProducts = $posProducts->values();
+    // หมวด → id สินค้าในหมวด (ใช้นับว่ามีการ์ดแสดงอยู่ไหมหลังกรองหมวด + คำค้น)
+    $posCategoryProductIds = $categories->mapWithKeys(fn ($c) => [$c->id => $c->products->pluck('id')->values()]);
 @endphp
 <!DOCTYPE html>
 <html lang="th" class="dark">
@@ -666,9 +668,10 @@
                     <div class="flex gap-3">
                         <div class="flex-1 relative">
                             <input type="text"
+                                   x-ref="searchInput"
                                    x-model="searchQuery"
-                                   @input.debounce.300ms="searchProducts()"
-                                   @keydown.enter="handleBarcodeInput()"
+                                   @keydown.enter.prevent="handleBarcodeInput()"
+                                   aria-label="ค้นหาสินค้าหรือสแกนบาร์โค้ด"
                                    placeholder="🔍 ค้นหาสินค้า หรือ สแกนบาร์โค้ด..."
                                    class="w-full px-4 py-3.5 pl-12 rounded-xl glass-panel-light text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-green-500/50 border border-white/10">
                             <svg class="absolute left-4 top-4 w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -730,11 +733,22 @@
 
                 <!-- Products Grid -->
                 <div class="flex-1 overflow-y-auto custom-scrollbar">
+                    <!-- ไม่มีการ์ดให้แสดง (คำค้น/หมวดที่เลือกไม่มีสินค้า) -->
+                    <template x-if="visibleProductCount === 0">
+                        <div class="text-center py-12 px-4" data-testid="pos-no-products">
+                            <p class="text-gray-300 font-medium break-words" x-text="noProductsMessage"></p>
+                            <button x-show="selectedCategory !== null && searchMatches !== null && searchMatches.size > 0"
+                                    @click="selectedCategory = null"
+                                    class="mt-4 px-4 py-2 rounded-xl glass-panel-light text-sm text-green-400 hover:text-white transition touch-btn">
+                                ดูผลการค้นหาจากทุกหมวด
+                            </button>
+                        </div>
+                    </template>
+
                     <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 product-grid">
                         @foreach($categories as $category)
                             @foreach($category->products as $product)
-                            <div x-show="selectedCategory === null || selectedCategory === {{ $category->id }}"
-                                 x-transition
+                            <div x-show="isProductVisible({{ $category->id }}, {{ $product->id }})"
                                  @click="addToCart({{ json_encode($posProducts[$product->id]) }})"
                                  class="product-card glass-panel rounded-xl overflow-hidden cursor-pointer group">
 
@@ -1140,6 +1154,17 @@
         </div>
 
         <!-- ========================================
+             NOTICE TOAST (ผลการค้นหา/สแกน และข้อความจากหน้าก่อน)
+             ======================================== -->
+        <div role="status" aria-live="polite" class="fixed bottom-8 left-1/2 -translate-x-1/2 z-50 w-max max-w-[90vw]">
+            <template x-if="notice">
+                <div class="rounded-xl px-6 py-4 border shadow-lg bg-gray-900 font-medium break-words"
+                     :class="notice.type === 'error' ? 'border-red-500/50 text-red-400' : 'border-blue-500/50 text-blue-300'"
+                     x-text="notice.message"></div>
+            </template>
+        </div>
+
+        <!-- ========================================
              PERMISSION DENIED TOAST
              ======================================== -->
         <div x-show="showPermissionToast"
@@ -1160,6 +1185,10 @@
     </div>
 
     <script>
+        // สินค้าทั้งหมดที่ขายได้ในหน้านี้ — ใช้ทั้งค้นด้วยบาร์โค้ด/SKU และกรองการ์ด
+        const productsData = @json($posScanProducts);
+        const categoryProductIds = @json($posCategoryProductIds);
+
         /**
          * POS System Alpine.js Component
          *
@@ -1177,6 +1206,9 @@
 
                 cart: [],
                 searchQuery: '',
+                searchMatches: null, // Set ของ id สินค้าที่ตรงคำค้น · null = ไม่ได้ค้นหา
+                notice: null, // { type: 'info' | 'error', message }
+                noticeTimer: null,
                 selectedCategory: null,
                 paymentMethod: 'cash',
                 discountPercentage: 0,
@@ -1240,6 +1272,12 @@
 
                 async init() {
                     this.calculateTotals();
+
+                    // กรองการ์ดสินค้าทุกครั้งที่คำค้นเปลี่ยน (รวมตอนล้างช่องหลังสแกนเจอ)
+                    this.$watch('searchQuery', () => this.searchProducts());
+
+                    const flashInfo = @json(session('info'));
+                    if (flashInfo) this.showNotice(flashInfo);
 
                     // เริ่มต้น BroadcastChannel สำหรับ Dual Screen
                     this.initBroadcastChannel();
@@ -1436,8 +1474,6 @@
                     if (!query) return;
 
                     // ค้นหาจาก products ที่โหลดไว้
-                    const productsData = @json($posScanProducts);
-
                     const found = productsData.find(p =>
                         p.sku?.toLowerCase() === query ||
                         p.barcode?.toLowerCase() === query
@@ -1446,6 +1482,22 @@
                     if (found) {
                         this.addToCart(found);
                         this.searchQuery = '';
+                        this.notice = null;
+                        return;
+                    }
+
+                    // ไม่มีรหัสตรงตัว — บอกแคชเชียร์เสมอ ห้ามเงียบ
+                    this.searchProducts();
+                    const label = this.searchQuery.trim();
+                    if (this.searchMatches.size > 0) {
+                        this.showNotice(`ไม่มีรหัสที่ตรงกับ "${label}" พอดี — แตะเลือกจาก ${this.searchMatches.size} รายการที่พบ`);
+                    } else {
+                        this.showNotice(`ไม่พบสินค้า "${label}" — อาจหมดสต็อกหรือยังไม่ได้จัดเข้าหมวดของ POS`, 'error');
+                    }
+
+                    // เลือกข้อความเดิมไว้ ให้การสแกนครั้งถัดไปพิมพ์ทับ ไม่ต่อท้ายรหัสที่ไม่พบ
+                    if (document.activeElement === this.$refs.searchInput) {
+                        this.$refs.searchInput.select();
                     }
                 },
 
@@ -1776,9 +1828,43 @@
                 // SEARCH
                 // ========================================
 
-                async searchProducts() {
-                    // Client-side filtering is already handled via x-show
-                    // This method can be extended for server-side search
+                // หาสินค้าที่ชื่อ / SKU / บาร์โค้ด มีคำค้นอยู่ (ไม่สนตัวพิมพ์เล็กใหญ่)
+                searchProducts() {
+                    const query = this.searchQuery.trim().toLowerCase();
+
+                    this.searchMatches = query === '' ? null : new Set(
+                        productsData
+                            .filter(p => [p.name, p.sku, p.barcode].some(value => value?.toLowerCase().includes(query)))
+                            .map(p => p.id)
+                    );
+                },
+
+                // การ์ดแสดงเมื่ออยู่ในหมวดที่เลือก และตรงคำค้น
+                isProductVisible(categoryId, productId) {
+                    return (this.selectedCategory === null || this.selectedCategory === categoryId)
+                        && (this.searchMatches === null || this.searchMatches.has(productId));
+                },
+
+                get visibleProductCount() {
+                    const ids = this.selectedCategory === null
+                        ? productsData.map(p => p.id)
+                        : (categoryProductIds[this.selectedCategory] ?? []);
+
+                    return ids.filter(id => this.searchMatches === null || this.searchMatches.has(id)).length;
+                },
+
+                get noProductsMessage() {
+                    if (this.searchMatches === null) {
+                        return this.selectedCategory === null ? 'ยังไม่มีสินค้าให้ขายในเครื่องนี้' : 'ยังไม่มีสินค้าในหมวดนี้';
+                    }
+
+                    return `ไม่พบสินค้า "${this.searchQuery.trim()}"` + (this.selectedCategory === null ? '' : ' ในหมวดนี้');
+                },
+
+                showNotice(message, type = 'info') {
+                    clearTimeout(this.noticeTimer);
+                    this.notice = { type, message };
+                    this.noticeTimer = setTimeout(() => { this.notice = null; }, 4000);
                 },
 
                 // ========================================

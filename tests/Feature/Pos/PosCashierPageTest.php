@@ -6,6 +6,7 @@ use App\Models\PosCategory;
 use App\Models\PosDevice;
 use App\Models\PosSession;
 use App\Models\PosSetting;
+use App\Models\PosTransaction;
 use App\Models\Product;
 use App\Models\User;
 use App\Models\VendorStore;
@@ -14,6 +15,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Js;
 use Tests\Feature\Shop\Concerns\BuildsShopFixtures;
 use Tests\TestCase;
 
@@ -139,6 +141,128 @@ class PosCashierPageTest extends TestCase
         $this->assertFalse((bool) $foreignDevice->fresh()->is_online, 'สถานะเครื่องของร้านอื่นต้องไม่เปลี่ยน');
     }
 
+    // =====================================================
+    // เปิดเซสชัน
+    // =====================================================
+
+    public function test_opening_a_session_is_limited_to_the_own_store(): void
+    {
+        [$otherSeller, $otherStore] = $this->makeSellerWithStore();
+        $foreignDevice = $this->makeDevice($otherStore);
+        $url = route('pos.session.open', ['device_code' => $foreignDevice->device_code]);
+
+        $this->actingAs($this->seller)->get($url)->assertForbidden();
+        $this->actingAs($this->seller)->post($url, ['opening_cash' => 100])->assertForbidden();
+
+        // ผู้ใช้ที่ไม่มีร้านเลย — middleware ของกลุ่ม /pos กันไว้ก่อนถึง controller
+        $this->actingAs(User::factory()->create())->post($url, ['opening_cash' => 100])->assertRedirect();
+        // บัญชีผู้ขายที่ยังไม่มีร้าน ผ่าน middleware ได้ → controller ต้องกันเอง
+        $this->actingAs($this->makeUserWithRole('seller'))->post($url, ['opening_cash' => 100])->assertForbidden();
+
+        $this->assertSame(0, PosSession::count(), 'ต้องไม่มีเซสชันถูกสร้างบนเครื่องของร้านอื่น');
+
+        // เจ้าของร้านและแอดมินเปิดได้
+        $this->actingAs($otherSeller)->post($url, ['opening_cash' => 100])
+            ->assertRedirect(route('pos.cashier', ['device_code' => $foreignDevice->device_code]));
+        $this->actingAs($this->makeUserWithRole('admin'))->get($url)->assertOk();
+    }
+
+    public function test_opening_a_session_twice_keeps_the_first_one(): void
+    {
+        $device = $this->makeDevice($this->store);
+        $url = route('pos.session.open', ['device_code' => $device->device_code]);
+        $cashier = route('pos.cashier', ['device_code' => $device->device_code]);
+
+        $this->actingAs($this->seller)->post($url, ['opening_cash' => 500])->assertRedirect($cashier);
+
+        // กดปุ่มซ้ำ / แท็บเก่าส่งฟอร์มอีกรอบ → ใช้เซสชันเดิม ยอดเงินสดเดิมไม่ถูกทับ และบอกผู้ใช้
+        $this->actingAs($this->seller)->post($url, ['opening_cash' => 900])
+            ->assertRedirect($cashier)
+            ->assertSessionHas('info', fn (string $message) => str_contains($message, '฿500.00'));
+        $this->actingAs($this->seller)->get($url)->assertRedirect($cashier)->assertSessionHas('info');
+
+        $session = PosSession::sole();
+        $this->assertEquals(500, $session->opening_cash);
+
+        // ปิดเซสชันแล้วเปิดรอบใหม่ได้
+        $session->closeSession(500);
+        $this->actingAs($this->seller)->get($url)->assertOk();
+        $this->actingAs($this->seller)->post($url, ['opening_cash' => 900])->assertRedirect($cashier);
+        $this->assertSame(2, PosSession::count());
+        $this->assertEquals(900, PosSession::open()->sole()->opening_cash);
+    }
+
+    public function test_open_session_of_another_cashier_or_device_is_not_reused(): void
+    {
+        $device = $this->makeDevice($this->store);
+        $this->openSession($device, $this->makeUserWithRole('admin'));
+        $this->openSession($this->makeDevice($this->store), $this->seller);
+
+        $this->actingAs($this->seller)
+            ->post(route('pos.session.open', ['device_code' => $device->device_code]), ['opening_cash' => 300])
+            ->assertRedirect();
+
+        $this->assertEquals(300, PosSession::forDevice($device->id)->forUser($this->seller->id)->open()->sole()->opening_cash);
+    }
+
+    // =====================================================
+    // ค้นหาสินค้า
+    // =====================================================
+
+    public function test_product_search_is_limited_to_the_own_store(): void
+    {
+        [$otherSeller, $otherStore] = $this->makeSellerWithStore();
+        $mine = $this->makeProduct($this->seller, $this->store, ['name' => 'ชาเขียวของฉัน']);
+        $foreign = $this->makeProduct($otherSeller, $otherStore, ['name' => 'ชาเขียวร้านอื่น']);
+
+        $search = fn (User $user, array $query = []) => $this->actingAs($user)
+            ->getJson(route('pos.products.search', ['q' => 'ชาเขียว'] + $query))
+            ->assertOk()
+            ->collect()->pluck('id')->sort()->values()->all();
+
+        $this->assertSame([$mine->id], $search($this->seller));
+        $this->assertSame([$mine->id], $search($this->seller, ['store_id' => $otherStore->id]), 'store_id ที่ส่งมาต้องไม่มีผลกับผู้ขาย');
+        $this->assertSame([], $search($this->makeUserWithRole('seller'), ['store_id' => $otherStore->id]), 'ผู้ขายที่ยังไม่มีร้านต้องไม่เห็นสินค้าร้านไหน');
+        $this->actingAs(User::factory()->create())
+            ->getJson(route('pos.products.search', ['q' => 'ชาเขียว', 'store_id' => $otherStore->id]))
+            ->assertForbidden();
+
+        // แอดมิน: ทุกร้าน หรือเลือกร้านเอง
+        $admin = $this->makeUserWithRole('admin');
+        $this->assertSame([$mine->id, $foreign->id], $search($admin));
+        $this->assertSame([$foreign->id], $search($admin, ['store_id' => $otherStore->id]));
+    }
+
+    // =====================================================
+    // ชื่อร้าน (VendorStore มีแต่ store_name ไม่มี name)
+    // =====================================================
+
+    public function test_pos_pages_show_the_real_store_name(): void
+    {
+        // เครื่องหมายคำพูดในชื่อต้องไม่ทำให้สคริปต์ของจอลูกค้าพัง
+        $name = "ร้านป้า'แดง \\ สาขา 2";
+        $this->store->update(['store_name' => $name]);
+        $device = $this->makeDevice($this->store);
+
+        $this->actingAs($this->seller)
+            ->get(route('pos.session.open', ['device_code' => $device->device_code]))
+            ->assertOk()->assertSee($name);
+
+        $session = $this->openSession($device, $this->seller);
+        $transaction = PosTransaction::create([
+            'pos_device_id' => $device->id, 'pos_session_id' => $session->id, 'store_id' => $this->store->id,
+            'user_id' => $this->seller->id, 'subtotal' => 100, 'total_amount' => 100, 'amount_paid' => 100,
+            'payment_method' => 'cash',
+        ]);
+
+        $this->get(route('pos.receipt', $transaction))->assertOk()->assertSee($name);
+        $this->get(route('pos.session.report', $session))->assertOk()->assertSee($name);
+        $this->get(route('pos.customer-display', ['device_code' => $device->device_code]))
+            ->assertOk()->assertSee('name: '.Js::from($name).',', false);
+        $this->getJson(route('pos.api.display.settings', ['device_code' => $device->device_code]))
+            ->assertOk()->assertJsonPath('data.store.name', $name);
+    }
+
     /**
      * ทุก view ของ POS ต้อง compile เป็น PHP ที่ถูกไวยากรณ์ (กันบั๊ก @json หลายบรรทัดกลับมาในหน้าอื่น)
      */
@@ -179,6 +303,15 @@ class PosCashierPageTest extends TestCase
             'store_id' => $store->id, 'device_name' => 'เครื่องหน้าร้าน', 'device_type' => 'web',
             'subscription_status' => 'active', 'is_active' => true,
         ]);
+    }
+
+    private function makeUserWithRole(string $role): User
+    {
+        $user = User::factory()->create();
+        $user->role = $role;
+        $user->save();
+
+        return $user->fresh();
     }
 
     private function openSession(PosDevice $device, User $user): PosSession

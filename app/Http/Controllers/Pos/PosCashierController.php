@@ -17,6 +17,7 @@ use App\Models\PosTransactionItem;
 use App\Models\Product;
 use App\Services\Pos\PosPlatformVatService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -119,7 +120,13 @@ class PosCashierController extends Controller
     public function openSession(Request $request)
     {
         $deviceCode = $request->get('device_code');
-        $device = PosDevice::where('device_code', $deviceCode)->firstOrFail();
+        $device = PosDevice::where('device_code', $deviceCode)->with('store')->firstOrFail();
+
+        // เปิดเซสชันได้เฉพาะเครื่องของร้านตัวเอง — กติกาเดียวกับ index()
+        abort_unless($this->callerOwnsStore($request, $device->store_id), 403, 'ไม่มีสิทธิ์เข้าถึงข้อมูลนี้');
+
+        // เซสชันผูกกับ "เครื่อง + แคชเชียร์" เหมือนที่ index() ค้น — มีเปิดค้างอยู่แล้วต้องใช้อันเดิม
+        $findOpenSession = fn () => PosSession::forDevice($device->id)->forUser(auth()->id())->open()->first();
 
         if ($request->isMethod('post')) {
             $validated = $request->validate([
@@ -127,19 +134,46 @@ class PosCashierController extends Controller
                 'opening_notes' => 'nullable|string|max:500',
             ]);
 
-            $session = PosSession::create([
-                'pos_device_id' => $device->id,
-                'user_id' => auth()->id(),
-                'opening_cash' => $validated['opening_cash'],
-                'opening_notes' => $validated['opening_notes'] ?? null,
-                'opened_at' => now(),
-            ]);
+            // ล็อกแถวเครื่องก่อนเช็ก — กดปุ่มซ้ำ/เปิดสองแท็บพร้อมกันต้องได้เซสชันเดียว
+            [$session, $created] = DB::transaction(function () use ($device, $validated, $findOpenSession) {
+                PosDevice::whereKey($device->id)->lockForUpdate()->first();
 
-            return redirect()->route('pos.cashier', ['device_code' => $deviceCode])
-                ->with('success', 'Session opened successfully!');
+                if ($existing = $findOpenSession()) {
+                    return [$existing, false];
+                }
+
+                return [PosSession::create([
+                    'pos_device_id' => $device->id,
+                    'user_id' => auth()->id(),
+                    'opening_cash' => $validated['opening_cash'],
+                    'opening_notes' => $validated['opening_notes'] ?? null,
+                    'opened_at' => now(),
+                ]), true];
+            });
+
+            return $created
+                ? redirect()->route('pos.cashier', ['device_code' => $deviceCode])
+                    ->with('success', 'เปิดเซสชันการขายแล้ว')
+                : $this->redirectToOpenSession($deviceCode, $session);
+        }
+
+        if ($existing = $findOpenSession()) {
+            return $this->redirectToOpenSession($deviceCode, $existing);
         }
 
         return view('pos.cashier.open-session', compact('device'));
+    }
+
+    /**
+     * พากลับหน้าขายพร้อมบอกว่าใช้เซสชันเดิมอยู่ (ยอดเงินสดเริ่มต้นเดิมไม่ถูกแก้)
+     */
+    private function redirectToOpenSession(string $deviceCode, PosSession $session): RedirectResponse
+    {
+        return redirect()->route('pos.cashier', ['device_code' => $deviceCode])->with('info', sprintf(
+            'มีเซสชันเปิดอยู่แล้วตั้งแต่ %s เงินสดเริ่มต้น ฿%s — ใช้เซสชันเดิมต่อ',
+            $session->opened_at->format('d/m/Y H:i'),
+            number_format((float) $session->opening_cash, 2),
+        ));
     }
 
     public function closeSession(Request $request, PosSession $session)
@@ -181,10 +215,13 @@ class PosCashierController extends Controller
     public function searchProducts(Request $request)
     {
         $search = $request->get('q');
-        $storeId = $request->get('store_id');
+        // ผู้ขายค้นได้เฉพาะสินค้าร้านตัวเอง (ไม่สนใจ store_id ที่ส่งมา · ไม่มีร้าน = 0 → ไม่พบสินค้า)
+        // แอดมินค้นได้ทุกร้าน และเลือกร้านด้วย store_id ได้
+        $callerStoreId = $this->callerStoreId($request);
+        $storeId = $callerStoreId ?? ($request->integer('store_id') ?: null);
 
         $products = Product::where('is_active', true)
-            ->when($storeId, fn ($q) => $q->where('store_id', $storeId))
+            ->when($storeId !== null, fn ($q) => $q->where('store_id', $storeId))
             ->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                     ->orWhere('sku', 'like', "%{$search}%")
@@ -547,7 +584,7 @@ class PosCashierController extends Controller
                 ],
                 'store' => [
                     'id' => $device->store->id ?? null,
-                    'name' => $device->store->name ?? 'ร้านค้า',
+                    'name' => $device->store->store_name ?? 'ร้านค้า',
                     'logo' => $device->store->logo ? asset($device->store->logo) : null,
                     'phone' => $device->store->phone ?? null,
                     'address' => $device->store->address ?? null,
