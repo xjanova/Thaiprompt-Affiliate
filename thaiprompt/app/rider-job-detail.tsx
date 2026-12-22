@@ -69,6 +69,7 @@ import { useAcceptJob } from '@/components/rider/useAcceptJob';
 import { RiderSheet } from '@/components/rider/RiderSheet';
 import { JobCompleteCelebration } from '@/components/rider/JobCompleteCelebration';
 import { RiderHandoverPanel } from '@/components/rider/RiderHandoverPanel';
+import { RiderErrandCard } from '@/components/rider/RiderErrandCard';
 import { RiderPickupScanSheet } from '@/components/rider/RiderPickupScanSheet';
 import { CargoWeightPills, JobCargoList, hasCargo, hasCargoItems } from '@/components/rider/JobCargoList';
 import { PartyModerationPanel } from '@/components/moderation/PartyModerationPanel';
@@ -138,6 +139,13 @@ const STEP_HINT: Record<string, string> = {
   picking_up: 'ถึงร้านแล้วตรวจของให้ครบ จากนั้นกด "รับของแล้ว"',
   picked_up: 'ได้ของแล้ว กด "เริ่มไปส่ง" แล้วนำทางไปหาลูกค้า',
   delivering: 'ถึงลูกค้าแล้ว ส่งของ ถ่ายรูป แล้วกด "ส่งสำเร็จ"',
+};
+
+/** คำแนะนำงานฝากซื้อ — ตามขั้นของการแจ้งราคา ไม่ใช่ขั้นของงานส่ง */
+const STEP_HINT_ERRAND: Record<string, string> = {
+  accepted: 'ไปที่ร้าน ดูราคา แล้วแจ้งราคาในการ์ด "ฝากซื้อ" ก่อนซื้อ',
+  priced: 'รอลูกค้ายืนยันราคา อย่าเพิ่งซื้อ',
+  buying: 'ลูกค้ายืนยันแล้ว ซื้อของแล้วกด "รับของแล้ว" พร้อมถ่ายรูปใบเสร็จ',
 };
 
 /** คำแนะนำเมื่อต้องสแกนรับของที่ร้าน (แทนข้อความ "กดรับของแล้ว") */
@@ -955,12 +963,18 @@ export default function RiderJobDetailScreen() {
       allowed.has('waited_photo') ||
       job.status === 'delivering' ||
       job.status === 'awaiting_release');
-  const flowActions = FLOW_ORDER.filter((a) => allowed.has(a) && !(handoverRequired && a === 'deliver'));
+  // งานฝากซื้อ: กดรับของได้หลังลูกค้ายืนยันราคาแล้วเท่านั้น
+  const errandWaiting = !!job.errand && !job.errand.can_pick_up;
+  const flowActions = FLOW_ORDER.filter(
+    (a) => allowed.has(a) && !(handoverRequired && a === 'deliver') && !(errandWaiting && a === 'picked_up')
+  );
   const primary = flowActions[0];
   const secondary = flowActions[1];
   const hasSideActions = allowed.has('fail') || allowed.has('release');
   /** คำแนะนำขั้นนี้ — ต้องสแกนรับของที่ร้าน = บอกให้สแกน (ไม่ใช่กดรับของแล้ว) */
-  const stepHint = (allowed.has('pickup_scan') ? STEP_HINT_SCAN[job.status] : undefined) ?? STEP_HINT[job.status];
+  const stepHint =
+    (isMine && job.errand ? STEP_HINT_ERRAND[job.errand.status] : undefined) ??
+    (allowed.has('pickup_scan') ? STEP_HINT_SCAN[job.status] : undefined) ?? STEP_HINT[job.status];
   const showActionBar = !goneWhileViewing && (flowActions.length > 0 || hasSideActions || (isMine && finished));
   const tripKm = formatKm(job.distance_km);
   const toPickup = formatKm(job.distance_to_pickup_km);
@@ -1239,7 +1253,19 @@ export default function RiderJobDetailScreen() {
         </TourTarget>
 
         {/* ---------- รายการของ / ค่าส่ง ---------- */}
-        {(!!job.items_summary || !!job.description || hasCargo(job.cargo)) && (
+        {!!job.errand && (
+          <RiderErrandCard
+            jobId={job.id}
+            errand={job.errand}
+            onJob={(next) => {
+              setJob(next);
+              syncTracking(next).catch(() => {});
+            }}
+            onError={handleActionError}
+          />
+        )}
+
+        {!job.errand && (!!job.items_summary || !!job.description || hasCargo(job.cargo)) && (
           <Card3D style={styles.block} padding={spacing.lg}>
             <CardHead icon="receipt" title="รายการ" />
             {/* ของที่ต้องส่ง + รูป + น้ำหนัก/ค่าของหนัก (2026-12-20) · ไม่มีรายการ = ข้อความสรุปแบบเดิม */}
@@ -1369,7 +1395,7 @@ export default function RiderJobDetailScreen() {
             shadowStyle('lg', colors.shadowDark),
           ]}
         >
-          {!!stepHint && flowActions.length > 0 && (
+          {!!stepHint && (flowActions.length > 0 || (isMine && !!job.errand && !finished)) && (
             <View style={styles.hintRow}>
               <Icon name="info" size={15} color={colors.goldDeep} weight="fill" />
               <Text style={[typography.caption, styles.hintText, { color: colors.textMuted }]}>{stepHint}</Text>
@@ -1450,17 +1476,32 @@ export default function RiderJobDetailScreen() {
         visible={sheet === 'pickup'}
         icon="package"
         title="ได้ของครบแล้วใช่ไหม?"
-        subtitle="ถ่ายรูปของที่รับมาได้ (ไม่บังคับ) ช่วยยืนยันถ้ามีปัญหาภายหลัง"
+        subtitle={
+          job.errand
+            ? 'ถ่ายรูปใบเสร็จพร้อมสินค้า ใช้เป็นหลักฐานรับค่าสินค้าคืน'
+            : 'ถ่ายรูปของที่รับมาได้ (ไม่บังคับ) ช่วยยืนยันถ้ามีปัญหาภายหลัง'
+        }
         busy={sheetBusy}
         onClose={closeSheet}
         footer={
           <>
-            <Button3D title="ยืนยันรับของแล้ว" icon="check-circle" size="lg" fullWidth onPress={submitPickup} />
+            <Button3D
+              title="ยืนยันรับของแล้ว"
+              icon="check-circle"
+              size="lg"
+              fullWidth
+              disabled={!!job.errand && !photoUri}
+              onPress={submitPickup}
+            />
             <Button3D title="ยังก่อน" variant="ghost" size="sm" onPress={closeSheet} disabled={sheetBusy} />
           </>
         }
       >
-        <PhotoSlot uri={photoUri} label="ถ่ายรูปของที่รับ" onTake={shootPhoto} onClear={() => setPhotoUri(null)} />
+        <PhotoSlot
+          uri={photoUri}
+          label={job.errand ? 'ถ่ายรูปใบเสร็จและของ' : 'ถ่ายรูปของที่รับ'}
+          required={!!job.errand}
+          onTake={shootPhoto} onClear={() => setPhotoUri(null)} />
       </RiderSheet>
 
       {/* ---------- sheet: ส่งสำเร็จ ---------- */}

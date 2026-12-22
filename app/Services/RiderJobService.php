@@ -283,6 +283,12 @@ class RiderJobService
             return null;
         }
 
+        // ไรเดอร์อาจออกเงินซื้อของไปแล้ว (ฝากซื้อ) → ไม่ดึงงานคืนเอง แอดมินได้แจ้งเตือนเมื่อค้างนาน
+        $source = $job->deliverableSource();
+        if ($source && method_exists($source, 'riderHoldsDuringGpsLoss') && $source->riderHoldsDuringGpsLoss()) {
+            return null;
+        }
+
         // ตรวจซ้ำด้วยข้อมูลล่าสุด: ตำแหน่งเพิ่งเข้ามา / เพิ่งรับงาน → GPS ไม่ได้หายครบเวลา
         $cutoff = now()->subMinutes($minutes);
         foreach ([$rider->last_location_update, $job->accepted_at] as $signal) {

@@ -23,3 +23,13 @@ Route::post('rider/jobs/{id}/pickup/scan', [PickupScanApiController::class, 'rid
     ->where(['id' => '[0-9]+'])
     ->middleware(['throttle:30,1,api-pickup-rider-scan', EnsureRiderAppBuild::class])
     ->name('api.v1.rider.jobs.pickup.scan');
+
+// ===== งานฝากซื้อจากสาขาแบรนด์ (2026-12-22): แจ้งราคา / แจ้งซื้อไม่ได้ =====
+Route::post('rider/jobs/{id}/errand/price', [\App\Http\Controllers\Api\V1\RiderErrandApiController::class, 'price'])
+    ->where(['id' => '[0-9]+'])
+    ->middleware(['throttle:20,1,api-errand-price', EnsureRiderAppBuild::class])
+    ->name('api.v1.rider.jobs.errand.price');
+Route::post('rider/jobs/{id}/errand/unavailable', [\App\Http\Controllers\Api\V1\RiderErrandApiController::class, 'unavailable'])
+    ->where(['id' => '[0-9]+'])
+    ->middleware(['throttle:10,1,api-errand-unavailable', EnsureRiderAppBuild::class])
+    ->name('api.v1.rider.jobs.errand.unavailable');

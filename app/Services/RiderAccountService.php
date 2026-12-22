@@ -74,6 +74,7 @@ class RiderAccountService
         'shop_delivery' => 'ส่งสินค้าร้านค้า',
         'food' => 'ส่งอาหาร',
         'document' => 'ส่งเอกสาร',
+        'brand_errand' => 'ฝากซื้อของจากร้านแบรนด์',
     ];
 
     public function __construct(private readonly RiderNotificationService $notifier) {}
