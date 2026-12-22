@@ -142,7 +142,11 @@ class CryptoManagementController extends Controller
             }
 
             if (! $this->withdrawalService->executeWithdrawal($withdrawal)) {
-                return back()->with('error', 'ส่งธุรกรรมไม่สำเร็จ ระบบคืนยอดเข้ากระเป๋าผู้ใช้แล้ว: '.$withdrawal->error_message);
+                return back()->with('error', match ($withdrawal->status) {
+                    'failed' => 'ส่งธุรกรรมไม่สำเร็จ ระบบคืนยอดเข้ากระเป๋าผู้ใช้แล้ว: '.$withdrawal->error_message,
+                    'sending', 'send_review' => 'ห้ามส่งซ้ำ: ธุรกรรมนี้ส่งไปแล้วหรืออาจส่งไปแล้ว ระบบยังไม่คืนยอด กรุณาตรวจบนบล็อกเชนก่อน',
+                    default => 'คำขอนี้ถูกดำเนินการไปแล้ว ระบบไม่ได้ส่งซ้ำ',
+                });
             }
 
             return back()->with('success', 'อนุมัติและดำเนินการถอนเงินสำเร็จ');

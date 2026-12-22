@@ -12,6 +12,7 @@
         'confirming' => ['info', 'fa-spinner', 'รอการยืนยัน'], 'completed' => ['success', 'fa-circle-check', 'เสร็จสิ้น'],
         'rejected' => ['danger', 'fa-ban', 'ปฏิเสธ'], 'cancelled' => ['neutral', 'fa-ban', 'ยกเลิก'],
         'failed' => ['danger', 'fa-circle-xmark', 'ล้มเหลว'],
+        'sending' => ['info', 'fa-spinner', 'กำลังส่ง'], 'send_review' => ['danger', 'fa-triangle-exclamation', 'ต้องตรวจการส่ง'],
     ];
 @endphp
 <x-royal.page-header title="คำขอถอนคริปโต" icon="fa-circle-arrow-up" sub="ตรวจที่อยู่ปลายทางก่อนอนุมัติ อนุมัติแล้วระบบส่งธุรกรรมขึ้นบล็อกเชนทันที" />
@@ -25,6 +26,7 @@
                 ['label' => 'รอดำเนินการ', 'icon' => 'fa-clock', 'href' => route('admin.crypto.withdrawals', ['status' => 'pending']), 'active' => $cur === 'pending', 'count' => $stats['pending'] ?? 0, 'hot' => true],
                 ['label' => 'อนุมัติแล้ว', 'icon' => 'fa-circle-check', 'href' => route('admin.crypto.withdrawals', ['status' => 'approved']), 'active' => $cur === 'approved', 'count' => $stats['approved'] ?? 0],
                 ['label' => 'กำลังดำเนินการ', 'icon' => 'fa-spinner', 'href' => route('admin.crypto.withdrawals', ['status' => 'processing']), 'active' => $cur === 'processing', 'count' => $stats['processing'] ?? 0],
+                ['label' => 'ต้องตรวจการส่ง', 'icon' => 'fa-triangle-exclamation', 'href' => route('admin.crypto.withdrawals', ['status' => 'send_review']), 'active' => $cur === 'send_review', 'count' => $stats['send_review'] ?? 0, 'hot' => true],
                 ['label' => 'ปฏิเสธ', 'icon' => 'fa-ban', 'href' => route('admin.crypto.withdrawals', ['status' => 'rejected']), 'active' => $cur === 'rejected', 'count' => $stats['rejected'] ?? 0],
             ]" />
             <x-royal.toolbar :action="route('admin.crypto.withdrawals')">
@@ -78,6 +80,9 @@
                 <div data-detail="{{ $withdrawal->id }}" hidden x-data="{ rejecting: false }">
                     <div class="tr-desk-b space-y-4">
                         <div class="flex items-center justify-between gap-3"><b>คำขอ #{{ $withdrawal->id }}</b><x-royal.status :tone="$st[0]" :icon="$st[1]" :label="$st[2]" /></div>
+                        @if($withdrawal->status === 'send_review')
+                            <p class="text-tr-danger" role="alert"><b>ห้ามส่งซ้ำและห้ามคืนยอดจนกว่าจะตรวจบนบล็อกเชน</b><br>{{ $withdrawal->tx_hash ? 'เหรียญถูกส่งออกไปแล้ว แต่ระบบบันทึกผลไม่ครบ ตรวจจาก tx hash ด้านล่าง' : 'ระบบไม่ได้รับผลการส่ง เหรียญอาจออกไปแล้ว ตรวจรายการขาออกของกระเป๋าผู้ใช้ไปยังที่อยู่ปลายทาง' }}</p>
+                        @endif
                         <div class="tr-total"><span class="text-tr-muted">จำนวนที่ต้องส่ง</span><b class="break-all">{{ $coin($withdrawal->amount) }} {{ $code }}</b></div>
                         <div>
                             <span class="tr-label">ที่อยู่ปลายทาง</span>
@@ -89,6 +94,7 @@
                             <div><dt>ผู้ใช้</dt><dd>{{ $userName }}<span class="block tr-hint">ID: {{ $withdrawal->user_id }}{{ $withdrawal->user?->email ? ' · '.$withdrawal->user->email : '' }}</span></dd></div>
                             <div><dt>เวลาที่ขอ</dt><dd>{{ $withdrawal->created_at->format('d/m/Y H:i') }}<span class="block tr-hint">{{ $withdrawal->created_at->locale('th')->diffForHumans() }}</span></dd></div>
                             @if($withdrawal->tx_hash)<div><dt>tx hash</dt><dd class="tr-code break-all">{{ $withdrawal->tx_hash }}</dd></div>@endif
+                            @if($withdrawal->error_message && in_array($withdrawal->status, ['failed', 'send_review'], true))<div><dt>รายละเอียดข้อผิดพลาด</dt><dd class="break-all">{{ $withdrawal->error_message }}</dd></div>@endif
                             @if($withdrawal->rejection_reason)<div><dt>เหตุผลที่ปฏิเสธ</dt><dd class="text-tr-danger">{{ $withdrawal->rejection_reason }}</dd></div>@endif
                         </dl>
                         <a href="{{ route('admin.crypto.wallets', ['user_id' => $withdrawal->user_id]) }}" class="tr-link"><i class="fas fa-wallet" aria-hidden="true"></i> ดูกระเป๋าของผู้ใช้</a>
