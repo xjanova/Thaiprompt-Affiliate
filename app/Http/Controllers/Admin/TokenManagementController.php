@@ -7,6 +7,7 @@ use App\Models\TPIXToken;
 use App\Services\TPIX\CMCIntegrationService;
 use App\Services\TPIX\CoinControlService;
 use App\Services\TPIX\TokenFactoryService;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
@@ -267,7 +268,7 @@ class TokenManagementController extends Controller
 
             return redirect()->back()->with('success', 'Tokens minted successfully! TX: '.$result['tx_hash']);
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Failed to mint: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e, 'สร้างเหรียญเพิ่มไม่สำเร็จ'));
         }
     }
 
@@ -295,7 +296,7 @@ class TokenManagementController extends Controller
 
             return redirect()->back()->with('success', 'Tokens burned successfully! TX: '.$result['tx_hash']);
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Failed to burn: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e, 'เผาเหรียญไม่สำเร็จ'));
         }
     }
 
@@ -321,7 +322,7 @@ class TokenManagementController extends Controller
 
             return redirect()->back()->with('success', 'Address frozen successfully!');
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Failed to freeze: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e, 'อายัดไม่สำเร็จ'));
         }
     }
 
@@ -347,7 +348,7 @@ class TokenManagementController extends Controller
 
             return redirect()->back()->with('success', 'Address unfrozen successfully!');
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Failed to unfreeze: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e, 'ปลดอายัดไม่สำเร็จ'));
         }
     }
 
@@ -371,7 +372,7 @@ class TokenManagementController extends Controller
 
             return redirect()->back()->with('success', 'Token paused successfully!');
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Failed to pause: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e, 'หยุดเหรียญไม่สำเร็จ'));
         }
     }
 
@@ -395,7 +396,7 @@ class TokenManagementController extends Controller
 
             return redirect()->back()->with('success', 'Token unpaused successfully!');
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Failed to unpause: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e, 'เปิดใช้งานเหรียญไม่สำเร็จ'));
         }
     }
 
@@ -440,7 +441,7 @@ class TokenManagementController extends Controller
 
             return redirect()->back()->with('success', 'Token imported from CMC: '.$listing->name.' ('.$listing->symbol.')');
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Failed to import: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e, 'นำเข้าไม่สำเร็จ'));
         }
     }
 
@@ -460,7 +461,7 @@ class TokenManagementController extends Controller
 
             return redirect()->back()->with('success', 'Token synced with CMC successfully! New price: '.$token->fresh()->current_price_tpix.' TPIX');
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Failed to sync: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e, 'ซิงก์ข้อมูลไม่สำเร็จ'));
         }
     }
 

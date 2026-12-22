@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\DeveloperProfile;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -115,7 +116,7 @@ class DeveloperApprovalController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
 
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -159,7 +160,7 @@ class DeveloperApprovalController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
 
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -201,7 +202,7 @@ class DeveloperApprovalController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
 
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -238,7 +239,7 @@ class DeveloperApprovalController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
 
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -277,7 +278,7 @@ class DeveloperApprovalController extends Controller
             return back()->with('success', 'อัพเดทค่าคอมมิชชั่นสำเร็จ');
 
         } catch (\Exception $e) {
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -308,7 +309,7 @@ class DeveloperApprovalController extends Controller
                 ->with('success', 'ลบนักพัฒนาสำเร็จ');
 
         } catch (\Exception $e) {
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 }

@@ -9,6 +9,7 @@ use App\Models\CryptoWallet;
 use App\Models\CryptoWithdrawalRequest;
 use App\Services\Crypto\DepositDetectionService;
 use App\Services\Crypto\WithdrawalProcessingService;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 
 class CryptoManagementController extends Controller
@@ -146,7 +147,7 @@ class CryptoManagementController extends Controller
 
             return back()->with('success', 'อนุมัติและดำเนินการถอนเงินสำเร็จ');
         } catch (\Exception $e) {
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -171,7 +172,7 @@ class CryptoManagementController extends Controller
 
             return back()->with('success', 'ปฏิเสธคำขอถอนเงินสำเร็จ');
         } catch (\Exception $e) {
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -284,7 +285,7 @@ class CryptoManagementController extends Controller
                 "สแกนเสร็จสิ้น: ตรวจพบ {$results['detected']} รายการ, ประมวลผล {$results['processed']} รายการ"
             );
         } catch (\Exception $e) {
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -300,7 +301,7 @@ class CryptoManagementController extends Controller
                 "ประมวลผลเสร็จสิ้น: อนุมัติ {$results['approved']} รายการ, ส่ง {$results['sent']} รายการ"
             );
         } catch (\Exception $e) {
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 

@@ -655,9 +655,11 @@ function nfcWriter() {
                 const result = await response.json();
                 if (!result.success) {
                     console.error('Save error:', result.message);
+                    this.showToast(result.message || 'เขียนบัตรแล้ว แต่บันทึกประวัติไม่สำเร็จ', 'error');
                 }
             } catch (error) {
                 console.error('Save error:', error);
+                this.showToast('เขียนบัตรแล้ว แต่บันทึกประวัติไม่สำเร็จ', 'error');
             }
         },
 

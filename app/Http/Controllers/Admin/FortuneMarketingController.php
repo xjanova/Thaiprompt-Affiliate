@@ -9,6 +9,7 @@ use App\Models\FortuneTellingSetting;
 use App\Services\FortuneAIService;
 use App\Services\FortuneChannelManager;
 use App\Services\FortuneChartService;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -239,7 +240,7 @@ class FortuneMarketingController extends Controller
 
             return back()->with('success', "ส่งสำเร็จ {$result['sent']} คน (ล้มเหลว {$result['failed']} คน)");
         } catch (\Exception $e) {
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 

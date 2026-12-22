@@ -7,6 +7,7 @@ use App\Models\IdCardSetting;
 use App\Models\Rank;
 use App\Models\User;
 use App\Services\ImageUploadService;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
@@ -180,7 +181,7 @@ class IdCardController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาดในการอัพโหลด: '.$e->getMessage(),
+                'message' => AdminErrorText::from($e, 'เกิดข้อผิดพลาดในการอัพโหลด'),
             ], 500);
         }
     }

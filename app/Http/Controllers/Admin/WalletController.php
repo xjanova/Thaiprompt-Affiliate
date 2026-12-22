@@ -9,6 +9,7 @@ use App\Models\Wallet;
 use App\Models\WalletAdminAdjustment;
 use App\Models\WalletTransaction;
 use App\Services\WalletService;
+use App\Support\AdminErrorText;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -296,7 +297,7 @@ class WalletController extends Controller
     private function adminMoneyFailed(\Throwable $e, string $action, int $walletId)
     {
         if ($e instanceof WalletAdminException) {
-            return redirect()->route('admin.wallet.show', $walletId)->withInput()->with('error', $e->getMessage());
+            return redirect()->route('admin.wallet.show', $walletId)->withInput()->with('error', AdminErrorText::from($e));
         }
 
         Log::error('Admin wallet action failed', [
@@ -328,7 +329,7 @@ class WalletController extends Controller
 
             return redirect()->back()->with('success', 'ล็อกกระเป๋าเงินเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -350,7 +351,7 @@ class WalletController extends Controller
 
             return redirect()->back()->with('success', 'ปลดล็อกกระเป๋าเงินเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -445,7 +446,7 @@ class WalletController extends Controller
 
             return redirect()->back()->with('success', 'PIN ถูกตั้งค่าเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -537,7 +538,7 @@ class WalletController extends Controller
 
             return redirect()->back()->with('success', 'โอนเงินสำเร็จ: '.number_format($request->amount, 2).' บาท ไปยัง '.$toWallet->wallet_address);
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -555,7 +556,7 @@ class WalletController extends Controller
 
             return redirect()->back()->with('success', 'กระเป๋าเงินถูกล็อกเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -573,7 +574,7 @@ class WalletController extends Controller
 
             return redirect()->back()->with('success', 'กระเป๋าเงินถูกปลดล็อกเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -727,7 +728,7 @@ class WalletController extends Controller
 
             return redirect()->back()->with('success', 'ระงับกระเป๋าเงินเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -755,7 +756,7 @@ class WalletController extends Controller
 
             return redirect()->back()->with('success', 'ยกเลิกการระงับกระเป๋าเงินเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -929,7 +930,7 @@ class WalletController extends Controller
 
             return redirect()->back()->with('success', 'รีเซ็ต PIN สำเร็จ ผู้ใช้สามารถตั้ง PIN ใหม่ได้');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e));
         }
     }
 

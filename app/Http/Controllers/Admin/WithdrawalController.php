@@ -10,6 +10,7 @@ use App\Services\DebtCollectionService;
 use App\Services\Payout\WithdrawalPayoutService;
 use App\Services\PayoutAccountVerificationService;
 use App\Services\WithdrawalService;
+use App\Support\AdminErrorText;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -141,7 +142,7 @@ class WithdrawalController extends Controller
             return $this->afterDecision($request, $id)
                 ->with('success', 'อนุมัติคำขอถอนเงินเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -169,7 +170,7 @@ class WithdrawalController extends Controller
             return $this->afterDecision($request, $id)
                 ->with('success', 'ปฏิเสธคำขอถอนเงินเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -199,7 +200,7 @@ class WithdrawalController extends Controller
             return redirect()->route('admin.withdrawals.show', $id)
                 ->with('success', 'ดำเนินการโอนเงินเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -230,7 +231,7 @@ class WithdrawalController extends Controller
 
             return redirect()->route('admin.withdrawals.show', $id)->with($flash[0], $flash[1]);
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e));
         } finally {
             $lock->release();
         }
@@ -277,7 +278,7 @@ class WithdrawalController extends Controller
 
             return redirect()->route('admin.withdrawals.show', $id)->with('success', 'ปิดผลการโอนเรียบร้อย');
         } catch (Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -307,7 +308,7 @@ class WithdrawalController extends Controller
                 }
             } catch (Exception $e) {
                 // แสดงเหตุผลให้แอดมินเห็น (เช่น ผู้ใช้มียอดค้างชำระ) แทนที่จะบอกแค่จำนวนที่ล้มเหลว
-                $failures[] = ($withdrawal?->request_id ?? "#{$id}").': '.$e->getMessage();
+                $failures[] = ($withdrawal?->request_id ?? "#{$id}").': '.AdminErrorText::from($e);
             }
         }
 

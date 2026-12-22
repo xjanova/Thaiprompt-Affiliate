@@ -7,6 +7,7 @@ use App\Models\CryptoCurrency;
 use App\Models\CryptoTransaction;
 use App\Models\CryptoWallet;
 use App\Services\Crypto\TPIXBlockchainService;
+use App\Support\AdminErrorText;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -115,7 +116,7 @@ class TPIXController extends Controller
             // ถ้ามี currency แต่ blockchain error ให้แสดง dashboard พร้อม warning
             $networkInfo = [
                 'error' => true,
-                'message' => $e->getMessage(),
+                'message' => AdminErrorText::from($e),
             ];
 
             $stats = [
@@ -199,7 +200,7 @@ class TPIXController extends Controller
 
             $networkInfo = [
                 'error' => true,
-                'message' => 'Failed to connect to TPIX blockchain: '.$e->getMessage(),
+                'message' => AdminErrorText::from($e, 'เชื่อมต่อ TPIX blockchain ไม่สำเร็จ'),
             ];
 
             return view('admin.tpix.network-status', compact('status', 'networkInfo'))

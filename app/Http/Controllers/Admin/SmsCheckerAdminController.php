@@ -11,6 +11,7 @@ use App\Models\SmsPaymentNotification;
 use App\Models\UniquePaymentAmount;
 use App\Models\VendorStore;
 use App\Services\FcmNotificationService;
+use App\Support\AdminErrorText;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
@@ -575,7 +576,7 @@ class SmsCheckerAdminController extends Controller
         } catch (\Exception $e) {
             Log::error('FCM Test: Exception', ['error' => $e->getMessage()]);
 
-            $errorMsg = 'เกิดข้อผิดพลาด: '.$e->getMessage();
+            $errorMsg = AdminErrorText::from($e);
 
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json([
@@ -824,7 +825,7 @@ class SmsCheckerAdminController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
+                'message' => AdminErrorText::from($e),
             ], 500);
         }
     }

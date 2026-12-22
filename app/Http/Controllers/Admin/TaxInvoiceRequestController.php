@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\TaxInvoiceRequest;
 use App\Services\Tax\TaxInvoiceRequestService;
+use App\Support\AdminErrorText;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -59,7 +60,7 @@ class TaxInvoiceRequestController extends Controller
         try {
             $issued = $this->service->issue($taxInvoice, $request->user(), $data['admin_note'] ?? null);
         } catch (RuntimeException $e) {
-            return back()->with('error', $e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
 
         return back()->with('success', 'ออกเอกสารเลขที่ '.$issued->document_number.' แล้ว');
@@ -78,7 +79,7 @@ class TaxInvoiceRequestController extends Controller
         try {
             $this->service->reject($taxInvoice, $request->user(), $data['reject_reason']);
         } catch (RuntimeException $e) {
-            return back()->with('error', $e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
 
         return back()->with('success', 'ไม่อนุมัติคำขอแล้ว ร้านขอใหม่ได้');

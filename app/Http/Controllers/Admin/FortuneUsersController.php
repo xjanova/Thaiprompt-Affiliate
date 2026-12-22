@@ -12,6 +12,7 @@ use App\Services\Fortune\FbWebOnlyAdminMessageFilter;
 use App\Services\Fortune\FortuneBotMode;
 use App\Services\Fortune\FortunePageContext;
 use App\Services\FortuneChannelManager;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -211,7 +212,7 @@ class FortuneUsersController extends Controller
                 'user_id' => $validated['facebook_user_id'],
             ]);
 
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -349,7 +350,7 @@ class FortuneUsersController extends Controller
         } catch (\Exception $e) {
             Log::error('Admin broadcast message failed', ['error' => $e->getMessage()]);
 
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 

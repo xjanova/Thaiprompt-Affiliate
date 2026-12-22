@@ -7,6 +7,7 @@ use App\Jobs\ProcessDeepFortuneReadingJob;
 use App\Models\FortuneReading;
 use App\Models\FortuneTellingSetting;
 use App\Services\FortuneChannelManager;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
@@ -444,7 +445,7 @@ class FortuneReadingsController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return redirect()->back()->with('error', 'ส่งไม่สำเร็จ: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e, 'ส่งไม่สำเร็จ'));
         }
     }
 
@@ -499,7 +500,7 @@ class FortuneReadingsController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return redirect()->back()->with('error', 'Recover ล้มเหลว: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e, 'Recover ล้มเหลว'));
         }
     }
 

@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\NFC\NFCCardEncryptionService;
 use App\Services\NFC\NFCCardService;
 use App\Services\NfcTemplateRecordsBuilder;
+use App\Support\AdminErrorText;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -124,7 +125,7 @@ class NFCCardController extends Controller
 
             return back()
                 ->withInput()
-                ->with('error', 'ไม่สามารถออกบัตรได้: '.$e->getMessage());
+                ->with('error', AdminErrorText::from($e, 'ไม่สามารถออกบัตรได้'));
         }
     }
 
@@ -203,7 +204,7 @@ class NFCCardController extends Controller
         } catch (Exception $e) {
             return back()
                 ->withInput()
-                ->with('error', 'ไม่สามารถอัพเดทข้อมูลได้: '.$e->getMessage());
+                ->with('error', AdminErrorText::from($e, 'ไม่สามารถอัพเดทข้อมูลได้'));
         }
     }
 
@@ -224,7 +225,7 @@ class NFCCardController extends Controller
                 ->route('admin.nfc-cards.index')
                 ->with('success', 'ลบบัตรสำเร็จ');
         } catch (Exception $e) {
-            return back()->with('error', 'ไม่สามารถลบบัตรได้: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e, 'ไม่สามารถลบบัตรได้'));
         }
     }
 
@@ -289,7 +290,7 @@ class NFCCardController extends Controller
                 ->route('admin.nfc-cards.show', $nfcCard)
                 ->with('success', 'จับคู่บัตรกับผู้ใช้สำเร็จ');
         } catch (Exception $e) {
-            return back()->with('error', 'ไม่สามารถจับคู่บัตรได้: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e, 'ไม่สามารถจับคู่บัตรได้'));
         }
     }
 
@@ -303,7 +304,7 @@ class NFCCardController extends Controller
 
             return back()->with('success', 'ยกเลิกการจับคู่บัตรสำเร็จ');
         } catch (Exception $e) {
-            return back()->with('error', 'ไม่สามารถยกเลิกการจับคู่ได้: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e, 'ไม่สามารถยกเลิกการจับคู่ได้'));
         }
     }
 
@@ -317,7 +318,7 @@ class NFCCardController extends Controller
 
             return back()->with('success', 'เปิดใช้งานบัตรสำเร็จ');
         } catch (Exception $e) {
-            return back()->with('error', 'ไม่สามารถเปิดใช้งานบัตรได้: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e, 'ไม่สามารถเปิดใช้งานบัตรได้'));
         }
     }
 
@@ -331,7 +332,7 @@ class NFCCardController extends Controller
 
             return back()->with('success', 'ปิดการใช้งานบัตรสำเร็จ');
         } catch (Exception $e) {
-            return back()->with('error', 'ไม่สามารถปิดการใช้งานบัตรได้: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e, 'ไม่สามารถปิดการใช้งานบัตรได้'));
         }
     }
 
@@ -354,7 +355,7 @@ class NFCCardController extends Controller
 
             return back()->with('success', 'บล็อกบัตรสำเร็จ');
         } catch (Exception $e) {
-            return back()->with('error', 'ไม่สามารถบล็อกบัตรได้: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e, 'ไม่สามารถบล็อกบัตรได้'));
         }
     }
 
@@ -368,7 +369,7 @@ class NFCCardController extends Controller
 
             return back()->with('success', 'ปลดบล็อกบัตรสำเร็จ');
         } catch (Exception $e) {
-            return back()->with('error', 'ไม่สามารถปลดบล็อกบัตรได้: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e, 'ไม่สามารถปลดบล็อกบัตรได้'));
         }
     }
 
@@ -407,7 +408,7 @@ class NFCCardController extends Controller
         } catch (Exception $e) {
             return back()
                 ->withInput()
-                ->with('error', 'ไม่สามารถเติมเงินได้: '.$e->getMessage());
+                ->with('error', AdminErrorText::from($e, 'ไม่สามารถเติมเงินได้'));
         }
     }
 
@@ -579,7 +580,7 @@ class NFCCardController extends Controller
 
             return back()->with('success', 'พักการใช้งานบัตรเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return back()->with('error', 'ไม่สามารถพักการใช้งานบัตรได้: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e, 'ไม่สามารถพักการใช้งานบัตรได้'));
         }
     }
 
@@ -605,7 +606,7 @@ class NFCCardController extends Controller
 
             return back()->with('success', 'อัพเดทวงเงินเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return back()->with('error', 'ไม่สามารถอัพเดทวงเงินได้: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e, 'ไม่สามารถอัพเดทวงเงินได้'));
         }
     }
 
@@ -625,7 +626,7 @@ class NFCCardController extends Controller
 
             return back()->with('success', 'ผูกการ์ดกับ Wallet เรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return back()->with('error', 'ไม่สามารถผูกการ์ดกับ Wallet ได้: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e, 'ไม่สามารถผูกการ์ดกับ Wallet ได้'));
         }
     }
 
@@ -641,7 +642,7 @@ class NFCCardController extends Controller
 
             return back()->with('success', 'ยกเลิกการผูกการ์ดเรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return back()->with('error', 'ไม่สามารถยกเลิกการผูกได้: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e, 'ไม่สามารถยกเลิกการผูกได้'));
         }
     }
 
@@ -673,7 +674,7 @@ class NFCCardController extends Controller
 
             return back()->with('success', $message);
         } catch (Exception $e) {
-            return back()->with('error', 'ไม่สามารถตั้งค่า Auto Top-up ได้: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e, 'ไม่สามารถตั้งค่า Auto Top-up ได้'));
         }
     }
 
@@ -693,7 +694,7 @@ class NFCCardController extends Controller
 
             return back()->with('success', 'เปิดใช้งาน TPIX เรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return back()->with('error', 'ไม่สามารถเปิดใช้งาน TPIX ได้: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e, 'ไม่สามารถเปิดใช้งาน TPIX ได้'));
         }
     }
 
@@ -709,7 +710,7 @@ class NFCCardController extends Controller
 
             return back()->with('success', 'ปิดใช้งาน TPIX เรียบร้อยแล้ว');
         } catch (Exception $e) {
-            return back()->with('error', 'ไม่สามารถปิดใช้งาน TPIX ได้: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e, 'ไม่สามารถปิดใช้งาน TPIX ได้'));
         }
     }
 
@@ -787,7 +788,7 @@ class NFCCardController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'ไม่สามารถสร้างรหัสป้องกันปลอมได้: '.$e->getMessage(),
+                'message' => AdminErrorText::from($e, 'ไม่สามารถสร้างรหัสป้องกันปลอมได้'),
             ], 500);
         }
     }
@@ -893,7 +894,7 @@ class NFCCardController extends Controller
             return response()->json([
                 'success' => false,
                 'verified' => false,
-                'message' => 'ไม่สามารถตรวจสอบได้: '.$e->getMessage(),
+                'message' => AdminErrorText::from($e, 'ไม่สามารถตรวจสอบได้'),
             ], 500);
         }
     }
@@ -948,7 +949,7 @@ class NFCCardController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'ไม่สามารถบันทึกข้อมูลได้: '.$e->getMessage(),
+                'message' => AdminErrorText::from($e, 'ไม่สามารถบันทึกข้อมูลได้'),
             ], 500);
         }
     }
@@ -1001,7 +1002,7 @@ class NFCCardController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'ไม่สามารถล็อคบัตรได้: '.$e->getMessage(),
+                'message' => AdminErrorText::from($e, 'ไม่สามารถล็อคบัตรได้'),
             ], 500);
         }
     }
@@ -1052,7 +1053,7 @@ class NFCCardController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'ไม่สามารถปลดล็อคบัตรได้: '.$e->getMessage(),
+                'message' => AdminErrorText::from($e, 'ไม่สามารถปลดล็อคบัตรได้'),
             ], 500);
         }
     }
@@ -1142,7 +1143,7 @@ class NFCCardController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'ไม่สามารถบันทึกข้อมูลได้: '.$e->getMessage(),
+                'message' => AdminErrorText::from($e, 'ไม่สามารถบันทึกข้อมูลได้'),
             ], 500);
         }
     }
@@ -1229,7 +1230,7 @@ class NFCCardController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'ไม่สามารถสร้าง records ได้: '.$e->getMessage(),
+                'message' => AdminErrorText::from($e, 'ไม่สามารถสร้าง records ได้'),
             ], 500);
         }
     }
@@ -1277,15 +1278,12 @@ class NFCCardController extends Controller
             $nfcCard = NFCCard::where('nfc_uid', $nfcUid)->first();
 
             if (! $nfcCard) {
-                // สร้างบัตรใหม่อัตโนมัติ
-                $nfcCard = NFCCard::create([
-                    'card_number' => 'NFC-'.strtoupper(substr(md5($nfcUid.time()), 0, 8)),
+                // แท็กที่ยังไม่มีในระบบ: ออกบัตรผ่านบริการกลาง (มีการเข้ารหัสครบ) สถานะรอเปิดใช้ จนกว่าแอดมินจะเปิดเอง
+                $nfcCard = app(NFCCardService::class)->issueCard([
+                    'card_number' => 'NFC-'.strtoupper(\Illuminate\Support\Str::random(8)),
                     'card_name' => 'NFC Card - '.$template,
-                    'nfc_uid' => $nfcUid,
-                    'status' => NFCCard::STATUS_ACTIVE,
-                    'issued_by' => auth()->id(),
-                    'issued_at' => now(),
-                ]);
+                ], (int) auth()->id());
+                $nfcCard->update(['nfc_uid' => $nfcUid]);
             }
 
             // อัพเดทข้อมูลบัตร
@@ -1298,10 +1296,16 @@ class NFCCardController extends Controller
             ]);
 
             // บันทึก Transaction
+            // การเขียนบัตรไม่ขยับยอดเงิน: ใช้ชนิด verification และยอดก่อน/หลังเท่ากัน
+            $balance = $nfcCard->fresh()->balance ?? 0;
             NFCTransaction::create([
                 'nfc_card_id' => $nfcCard->id,
                 'user_id' => auth()->id(),
-                'transaction_type' => 'nfc_write',
+                'type' => NFCTransaction::TYPE_VERIFICATION,
+                'balance_before' => $balance,
+                'balance_after' => $balance,
+                'card_data_hash' => hash('sha256', (string) json_encode($records)),
+                'completed_at' => now(),
                 'amount' => 0,
                 'description' => "เขียนข้อมูล NFC ประเภท: {$template}",
                 'metadata' => [
@@ -1344,7 +1348,7 @@ class NFCCardController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'ไม่สามารถบันทึกข้อมูลได้: '.$e->getMessage(),
+                'message' => AdminErrorText::from($e, 'ไม่สามารถบันทึกข้อมูลได้'),
             ], 500);
         }
     }

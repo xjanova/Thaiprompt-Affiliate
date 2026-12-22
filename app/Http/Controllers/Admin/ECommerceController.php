@@ -15,6 +15,7 @@ use App\Models\ShippingProvider;
 use App\Models\User;
 use App\Services\ImageUploadService;
 use App\Services\RefundService;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -827,7 +828,7 @@ class ECommerceController extends Controller
                 $order->cancel($adminNotes ?? 'ยกเลิกโดย Admin', auth()->id(), 'admin');
             } catch (\App\Exceptions\ShopException $e) {
                 // ข้อความไทยจากระบบ (เงินพักรอตัดสินการส่งมอบ / คืนเงินไม่สำเร็จ) — ไม่มีอะไรเปลี่ยน
-                return redirect()->back()->with('error', $e->getMessage());
+                return redirect()->back()->with('error', AdminErrorText::from($e));
             }
             $appendNote('ยกเลิกคำสั่งซื้อ');
 
@@ -847,10 +848,10 @@ class ECommerceController extends Controller
                 return redirect()->back()->with('success', 'คืนเงินคำสั่งซื้อเรียบร้อยแล้ว');
             } catch (\App\Exceptions\ShopException $e) {
                 // ข้อความไทยจาก Order::cancel (เงินพักรอตัดสินการส่งมอบ / คืนเงินไม่สำเร็จ) — ไม่มีอะไรเปลี่ยน
-                return redirect()->back()->with('error', $e->getMessage());
+                return redirect()->back()->with('error', AdminErrorText::from($e));
             } catch (\DomainException $e) {
                 // ข้อความไทยจาก RefundService (ยังไม่จ่ายเงิน / กระเป๋าลูกค้าถูกระงับ ฯลฯ)
-                return redirect()->back()->with('error', $e->getMessage());
+                return redirect()->back()->with('error', AdminErrorText::from($e));
             } catch (\Throwable $e) {
                 \Illuminate\Support\Facades\Log::error('Admin refund failed', [
                     'order_id' => $order->id,
@@ -934,9 +935,9 @@ class ECommerceController extends Controller
             try {
                 $this->refundOrderByAdmin($order, (int) $admin->id, $reason);
             } catch (\App\Exceptions\ShopException $e) {
-                return redirect()->back()->with('error', $e->getMessage());
+                return redirect()->back()->with('error', AdminErrorText::from($e));
             } catch (\DomainException $e) {
-                return redirect()->back()->with('error', $e->getMessage());
+                return redirect()->back()->with('error', AdminErrorText::from($e));
             } catch (\Throwable $e) {
                 \Illuminate\Support\Facades\Log::error('Admin payment-status refund failed', [
                     'order_id' => $order->id,
@@ -984,7 +985,7 @@ class ECommerceController extends Controller
                 $order->setRawAttributes($locked->getAttributes(), true);
             });
         } catch (\DomainException $e) {
-            return redirect()->back()->with('error', $e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e));
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::error('Admin payment-status update failed', [
                 'order_id' => $order->id,
