@@ -268,3 +268,17 @@ describe('routeForNotification — แชท/โทรระหว่างอ�
     expect(routeForNotification({ type: 'order_call', order_type: 'shop' })).toBe('/notifications');
   });
 });
+
+describe('routeForNotification — แชทผู้จัดการเขต (ในแอป ไม่ส่งไปเว็บ)', () => {
+  it('ข้อความใหม่ → ห้องแชทกับผู้ส่ง', () => {
+    expect(routeForNotification({ type: 'zone_chat', sender_id: 42, message_id: 7, amp_code: '1001' })).toBe('/zone-map/chat/42');
+    expect(routeForNotification({ type: 'zone_chat', sender_id: '8', url: 'https://main.thaiprompt.online/user/zone-map?chat=8' })).toBe(
+      '/zone-map/chat/8'
+    );
+  });
+
+  it('ไม่มีผู้ส่ง / ผู้ส่งผิดรูป → รายการแชท', () => {
+    expect(routeForNotification({ type: 'zone_chat' })).toBe('/zone-map/chat');
+    expect(routeForNotification({ type: 'zone_chat', sender_id: '../x' })).toBe('/zone-map/chat');
+  });
+});

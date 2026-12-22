@@ -34,8 +34,8 @@ final class EkycGate
     /** แอปรุ่นเก่าที่ยังไม่มีหน้ายืนยันตัวตน */
     public const UPDATE_APP_MESSAGE = 'กรุณาอัปเดตแอปเป็นรุ่นล่าสุด แล้วยืนยันตัวตนก่อนสั่งซื้อ';
 
-    /** ร้านตลาดสดที่เจ้าของยังไม่ยืนยันตัวตน */
-    public const SELLER_PENDING_KYC_MESSAGE = 'ร้านจะเริ่มขายได้เมื่อยืนยันตัวตนในแอปแล้ว';
+    /** ร้านตลาดสดที่เจ้าของยังไม่ยืนยันตัวตน (ยืนยันได้ทั้งในแอปและบนเว็บ — ไม่ระบุช่องทางในข้อความกลาง) */
+    public const SELLER_PENDING_KYC_MESSAGE = 'ร้านจะเริ่มขายได้เมื่อยืนยันตัวตนแล้ว';
 
     /** คีย์ flash ของเว็บ — layout แสดงแถบ "ยืนยันตัวตนในแอป" พร้อมปุ่มดาวน์โหลด (components/ekyc-required-banner) */
     public const FLASH_KEY = 'ekyc_required';
@@ -66,6 +66,24 @@ final class EkycGate
         } catch (\Throwable $e) {
             return url('/app/download');
         }
+    }
+
+    /**
+     * ลิงก์ยืนยันตัวตนบนเว็บ (ส่งรูปบัตร + รูปคู่บัตร → แอดมินตรวจ) — ทางเลือกของคนที่ไม่มีแอป เช่น ผู้ใช้ iPhone
+     *
+     * ผลเท่ากับยืนยันในแอป (users.kyc_status = approved) ต่างกันที่ต้องรอแอดมินตรวจ
+     */
+    public static function webVerifyUrl(): string
+    {
+        return route('user.kyc.index');
+    }
+
+    /**
+     * เปิดหน้าเว็บจาก iPhone/iPad ไหม (แอปมีเฉพาะ Android → ไม่ชวนโหลด APK ที่ติดตั้งไม่ได้)
+     */
+    public static function isIosBrowser(?string $userAgent): bool
+    {
+        return $userAgent !== null && preg_match('/iPhone|iPad|iPod/i', $userAgent) === 1;
     }
 
     /**

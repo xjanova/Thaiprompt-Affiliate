@@ -55,6 +55,9 @@
     'required' => true,
 ])
 
+{{-- หลังบ้านใช้ช่องกรอกของธีมกรมท่า-ทอง หน้าฝั่งสมาชิก/ร้านคงหน้าตาเดิม --}}
+@php($inAdmin = request()->is('admin/*'))
+
 <div x-data="thaiAddressPicker({
         provinceField: @js((string) $provinceField),
         districtField: @js((string) $districtField),
@@ -74,7 +77,7 @@
     @if($countryField)
     <div class="md:col-span-2">
         <label :for="'tap-country-' + _uid"
-               class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+               class="{{ $inAdmin ? 'tr-label' : 'block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2' }}">
             <i class="fas fa-globe mr-1 {{ request()->is('admin/*') ? 'text-tr-gold-ink' : 'text-blue-500' }}"></i>
             ประเทศ @if($required)<span class="{{ request()->is('admin/*') ? 'text-tr-danger' : 'text-red-500' }}">*</span>@endif
         </label>
@@ -82,13 +85,7 @@
                 :id="'tap-country-' + _uid"
                 x-model="selectedCountry"
                 @change="onCountryChange()"
-                class="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600
-                       bg-white dark:bg-gray-700
-                       text-gray-900 dark:text-gray-100
-                       rounded-xl appearance-none
-                       focus:border-indigo-500 dark:focus:border-indigo-400
-                       focus:ring-4 focus:ring-indigo-500/20
-                       transition-all duration-200"
+                class="{{ $inAdmin ? 'tr-input !pr-11 !bg-none' : 'w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-xl appearance-none focus:border-indigo-500 dark:focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/20 transition-all duration-200' }}"
                 @required($required)>
             <option value="TH">ประเทศไทย</option>
             <option value="US">United States</option>
@@ -112,7 +109,7 @@
         {{-- จังหวัด --}}
         <div>
             <label :for="'tap-province-' + _uid"
-                   class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                   class="{{ $inAdmin ? 'tr-label' : 'block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2' }}">
                 จังหวัด @if($required)<span class="{{ request()->is('admin/*') ? 'text-tr-danger' : 'text-red-500' }}">*</span>@endif
             </label>
             <div class="relative">
@@ -120,13 +117,7 @@
                         :id="'tap-province-' + _uid"
                         x-model="selectedProvince"
                         @change="onProvinceChange()"
-                        class="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600
-                               bg-white dark:bg-gray-700
-                               text-gray-900 dark:text-gray-100
-                               rounded-xl appearance-none
-                               focus:border-indigo-500 dark:focus:border-indigo-400
-                               focus:ring-4 focus:ring-indigo-500/20
-                               transition-all duration-200"
+                        class="{{ $inAdmin ? 'tr-input !pr-11 !bg-none' : 'w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-xl appearance-none focus:border-indigo-500 dark:focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/20 transition-all duration-200' }}"
                         @required($required)>
                     <option value="">-- เลือกจังหวัด --</option>
                     <template x-for="province in provinces" :key="province.provinceCode">
@@ -139,13 +130,13 @@
                 </select>
                 <div class="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
                     <template x-if="loadingProvinces">
-                        <svg class="animate-spin h-5 w-5 text-indigo-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <svg class="{{ $inAdmin ? 'animate-spin h-5 w-5 text-tr-gold-ink' : 'animate-spin h-5 w-5 text-indigo-500' }}" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                         </svg>
                     </template>
                     <template x-if="!loadingProvinces">
-                        <svg class="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg class="{{ $inAdmin ? 'h-5 w-5 text-tr-muted' : 'h-5 w-5 text-gray-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
                         </svg>
                     </template>
@@ -158,7 +149,7 @@
         {{-- อำเภอ/เขต --}}
         <div>
             <label :for="'tap-district-' + _uid"
-                   class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                   class="{{ $inAdmin ? 'tr-label' : 'block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2' }}">
                 อำเภอ/เขต @if($required)<span class="{{ request()->is('admin/*') ? 'text-tr-danger' : 'text-red-500' }}">*</span>@endif
             </label>
             <div class="relative">
@@ -167,14 +158,7 @@
                         x-model="selectedDistrict"
                         @change="onDistrictChange()"
                         :disabled="!selectedProvince || districts.length === 0"
-                        class="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600
-                               bg-white dark:bg-gray-700
-                               text-gray-900 dark:text-gray-100
-                               rounded-xl appearance-none
-                               focus:border-indigo-500 dark:focus:border-indigo-400
-                               focus:ring-4 focus:ring-indigo-500/20
-                               disabled:opacity-50 disabled:cursor-not-allowed
-                               transition-all duration-200"
+                        class="{{ $inAdmin ? 'tr-input !pr-11 !bg-none' : 'w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-xl appearance-none focus:border-indigo-500 dark:focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/20 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200' }}"
                         @required($required)>
                     <option value="">-- เลือกอำเภอ/เขต --</option>
                     <template x-for="district in districts" :key="district.districtCode">
@@ -187,13 +171,13 @@
                 </select>
                 <div class="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
                     <template x-if="loadingDistricts">
-                        <svg class="animate-spin h-5 w-5 text-indigo-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <svg class="{{ $inAdmin ? 'animate-spin h-5 w-5 text-tr-gold-ink' : 'animate-spin h-5 w-5 text-indigo-500' }}" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                         </svg>
                     </template>
                     <template x-if="!loadingDistricts">
-                        <svg class="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg class="{{ $inAdmin ? 'h-5 w-5 text-tr-muted' : 'h-5 w-5 text-gray-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
                         </svg>
                     </template>
@@ -206,7 +190,7 @@
     <template x-if="isThailand && showSubDistrict">
         <div>
             <label :for="'tap-subdistrict-' + _uid"
-                   class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                   class="{{ $inAdmin ? 'tr-label' : 'block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2' }}">
                 ตำบล/แขวง @if($required)<span class="{{ request()->is('admin/*') ? 'text-tr-danger' : 'text-red-500' }}">*</span>@endif
             </label>
             <div class="relative">
@@ -215,14 +199,7 @@
                         x-model="selectedSubDistrict"
                         @change="onSubDistrictChange()"
                         :disabled="!selectedDistrict || subDistricts.length === 0"
-                        class="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600
-                               bg-white dark:bg-gray-700
-                               text-gray-900 dark:text-gray-100
-                               rounded-xl appearance-none
-                               focus:border-indigo-500 dark:focus:border-indigo-400
-                               focus:ring-4 focus:ring-indigo-500/20
-                               disabled:opacity-50 disabled:cursor-not-allowed
-                               transition-all duration-200"
+                        class="{{ $inAdmin ? 'tr-input !pr-11 !bg-none' : 'w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-xl appearance-none focus:border-indigo-500 dark:focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/20 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200' }}"
                         @required($required)>
                     <option value="">-- เลือกตำบล/แขวง --</option>
                     <template x-for="sub in subDistricts" :key="sub.subdistrictCode">
@@ -235,13 +212,13 @@
                 </select>
                 <div class="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
                     <template x-if="loadingSubDistricts">
-                        <svg class="animate-spin h-5 w-5 text-indigo-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <svg class="{{ $inAdmin ? 'animate-spin h-5 w-5 text-tr-gold-ink' : 'animate-spin h-5 w-5 text-indigo-500' }}" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                         </svg>
                     </template>
                     <template x-if="!loadingSubDistricts">
-                        <svg class="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg class="{{ $inAdmin ? 'h-5 w-5 text-tr-muted' : 'h-5 w-5 text-gray-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
                         </svg>
                     </template>
@@ -254,7 +231,7 @@
     <template x-if="isThailand">
         <div>
             <label :for="'tap-postal-' + _uid"
-                   class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                   class="{{ $inAdmin ? 'tr-label' : 'block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2' }}">
                 รหัสไปรษณีย์ @if($required)<span class="{{ request()->is('admin/*') ? 'text-tr-danger' : 'text-red-500' }}">*</span>@endif
             </label>
             <div class="relative">
@@ -263,25 +240,18 @@
                        :id="'tap-postal-' + _uid"
                        x-model="postalCode"
                        readonly
-                       class="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600
-                              bg-gray-50 dark:bg-gray-600
-                              text-gray-900 dark:text-gray-100
-                              rounded-xl
-                              focus:border-indigo-500 dark:focus:border-indigo-400
-                              focus:ring-4 focus:ring-indigo-500/20
-                              cursor-default
-                              transition-all duration-200"
+                       class="{{ $inAdmin ? 'tr-input !pr-11 !bg-none' : 'w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-600 text-gray-900 dark:text-gray-100 rounded-xl focus:border-indigo-500 dark:focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/20 cursor-default transition-all duration-200' }}"
                        placeholder="เลือกตำบลเพื่อเติมอัตโนมัติ"
                        @required($required)>
                 <div class="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
                     <template x-if="postalCode">
-                        <svg class="h-5 w-5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg class="{{ $inAdmin ? 'h-5 w-5 text-tr-success' : 'h-5 w-5 text-green-500' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
                         </svg>
                     </template>
                 </div>
             </div>
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+            <p class="{{ $inAdmin ? 'tr-help' : 'mt-1 text-xs text-gray-500 dark:text-gray-400' }}">
                 รหัสไปรษณีย์จะเติมอัตโนมัติเมื่อเลือก<span x-text="showSubDistrict ? 'ตำบล' : 'อำเภอ'"></span>
             </p>
         </div>
@@ -291,20 +261,14 @@
     <template x-if="!isThailand">
         <div>
             <label :for="'tap-province-manual-' + _uid"
-                   class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                   class="{{ $inAdmin ? 'tr-label' : 'block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2' }}">
                 จังหวัด/รัฐ @if($required)<span class="{{ request()->is('admin/*') ? 'text-tr-danger' : 'text-red-500' }}">*</span>@endif
             </label>
             <input type="text"
                    :name="provinceField"
                    :id="'tap-province-manual-' + _uid"
                    x-model="selectedProvince"
-                   class="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600
-                          bg-white dark:bg-gray-700
-                          text-gray-900 dark:text-gray-100
-                          rounded-xl
-                          focus:border-indigo-500 dark:focus:border-indigo-400
-                          focus:ring-4 focus:ring-indigo-500/20
-                          transition-all duration-200"
+                   class="{{ $inAdmin ? 'tr-input !pr-11 !bg-none' : 'w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-xl focus:border-indigo-500 dark:focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/20 transition-all duration-200' }}"
                    placeholder="State / Province"
                    @required($required)>
         </div>
@@ -313,20 +277,14 @@
     <template x-if="!isThailand">
         <div>
             <label :for="'tap-district-manual-' + _uid"
-                   class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                   class="{{ $inAdmin ? 'tr-label' : 'block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2' }}">
                 เมือง/อำเภอ @if($required)<span class="{{ request()->is('admin/*') ? 'text-tr-danger' : 'text-red-500' }}">*</span>@endif
             </label>
             <input type="text"
                    :name="districtField"
                    :id="'tap-district-manual-' + _uid"
                    x-model="selectedDistrict"
-                   class="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600
-                          bg-white dark:bg-gray-700
-                          text-gray-900 dark:text-gray-100
-                          rounded-xl
-                          focus:border-indigo-500 dark:focus:border-indigo-400
-                          focus:ring-4 focus:ring-indigo-500/20
-                          transition-all duration-200"
+                   class="{{ $inAdmin ? 'tr-input !pr-11 !bg-none' : 'w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-xl focus:border-indigo-500 dark:focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/20 transition-all duration-200' }}"
                    placeholder="City / District"
                    @required($required)>
         </div>
@@ -335,20 +293,14 @@
     <template x-if="!isThailand && showSubDistrict">
         <div>
             <label :for="'tap-subdistrict-manual-' + _uid"
-                   class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                   class="{{ $inAdmin ? 'tr-label' : 'block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2' }}">
                 ตำบล/แขวง
             </label>
             <input type="text"
                    :name="subDistrictField"
                    :id="'tap-subdistrict-manual-' + _uid"
                    x-model="selectedSubDistrict"
-                   class="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600
-                          bg-white dark:bg-gray-700
-                          text-gray-900 dark:text-gray-100
-                          rounded-xl
-                          focus:border-indigo-500 dark:focus:border-indigo-400
-                          focus:ring-4 focus:ring-indigo-500/20
-                          transition-all duration-200"
+                   class="{{ $inAdmin ? 'tr-input !pr-11 !bg-none' : 'w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-xl focus:border-indigo-500 dark:focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/20 transition-all duration-200' }}"
                    placeholder="Sub-district">
         </div>
     </template>
@@ -356,20 +308,14 @@
     <template x-if="!isThailand">
         <div>
             <label :for="'tap-postal-manual-' + _uid"
-                   class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                   class="{{ $inAdmin ? 'tr-label' : 'block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2' }}">
                 รหัสไปรษณีย์ @if($required)<span class="{{ request()->is('admin/*') ? 'text-tr-danger' : 'text-red-500' }}">*</span>@endif
             </label>
             <input type="text"
                    :name="postalCodeField"
                    :id="'tap-postal-manual-' + _uid"
                    x-model="postalCode"
-                   class="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600
-                          bg-white dark:bg-gray-700
-                          text-gray-900 dark:text-gray-100
-                          rounded-xl
-                          focus:border-indigo-500 dark:focus:border-indigo-400
-                          focus:ring-4 focus:ring-indigo-500/20
-                          transition-all duration-200"
+                   class="{{ $inAdmin ? 'tr-input !pr-11 !bg-none' : 'w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-xl focus:border-indigo-500 dark:focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/20 transition-all duration-200' }}"
                    placeholder="Postal / Zip Code"
                    @required($required)>
         </div>

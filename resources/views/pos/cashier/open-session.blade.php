@@ -44,7 +44,7 @@
                         <div class="flex items-start gap-3">
                             <i class="fas fa-store text-2xl text-green-600 mt-1"></i>
                             <div class="flex-1">
-                                <h3 class="font-semibold text-gray-900 dark:text-white mb-1">{{ $device->store->name ?? 'ร้านค้า' }}</h3>
+                                <h3 class="font-semibold text-gray-900 dark:text-white mb-1">{{ $device->store->store_name ?? 'ร้านค้า' }}</h3>
                                 <p class="text-sm text-gray-600 dark:text-gray-400">
                                     <i class="fas fa-user text-green-600"></i>
                                     แคชเชียร์: {{ auth()->user()->name }}

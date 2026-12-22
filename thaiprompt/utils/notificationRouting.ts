@@ -356,6 +356,12 @@ export const routeForNotification = (data: PushData | null | undefined): string 
       // ผลยืนยันตัวตน (อนุมัติ/ไม่ผ่าน/ให้ถ่ายใหม่) — หน้าผลดึง GET /ekyc/status เอง ไม่เชื่อค่าจาก payload
       path = '/ekyc/result';
       break;
+    case 'zone_chat': {
+      // 🗺️ ข้อความแชทผู้จัดการเขต (ZoneMapService::notifyNewMessage) → ห้องแชทกับผู้ส่งในแอป (ไม่มีผู้ส่ง = รายการแชท)
+      const senderId = toId(data.sender_id);
+      path = senderId ? `/zone-map/chat/${senderId}` : '/zone-map/chat';
+      break;
+    }
     default:
       path = null;
   }

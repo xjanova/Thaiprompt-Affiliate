@@ -26,6 +26,7 @@ use App\Models\WalletTransaction;
 use App\Services\Ekyc\EkycGate;
 use App\Services\Marketplace\MarketTimeouts;
 use App\Services\Pricing\PricingEngine;
+use App\Services\ProductSafety\ProductContentGuard;
 use App\Services\Rider\HandoverService;
 use App\Services\Rider\RiderSenderBoostService;
 use App\Support\Shop\PaymentMethod;
@@ -330,6 +331,61 @@ class FreshMarketService
 
             return $listing;
         });
+    }
+
+    /**
+     * 🛡️ ด่าน AI ก่อนบันทึกสินค้าตลาดสด (เว็บ / แอป / LINE): รูปตรงกับสินค้าไหม / ผิดกฎหมายไหม
+     *
+     * แก้สินค้าเดิมโดยไม่เปลี่ยนข้อความหรือรูป (เช่น แก้ราคา สต็อก) = ไม่เรียก AI
+     * เรียกก่อนเปิด transaction และก่อนเก็บไฟล์รูปเสมอ
+     *
+     * @param  array<string, mixed>  $data  ฟิลด์ที่ส่งมา (ไม่ส่ง = ใช้ค่าเดิมของสินค้า)
+     * @param  array<int, mixed>  $newImages  ไฟล์ใหม่ (หรือ URL ในระบบ — ช่องทาง LINE)
+     * @param  array<int, mixed>|null  $optionGroups  ตัวเลือกทั้งชุดที่จะบันทึก (null = ไม่แตะ)
+     * @param  array<int, mixed>  $optionImages  ไฟล์รูปตัวเลือกใหม่
+     * @param  array<int, string>|null  $keptImages  รูปเดิมที่ยังอยู่หลังบันทึก (null = ทุกรูปเดิม)
+     *
+     * @throws FreshMarketException
+     */
+    public function assertListingContent(
+        FreshMarketSeller $seller,
+        string $channel,
+        array $data,
+        array $newImages = [],
+        ?array $optionGroups = null,
+        array $optionImages = [],
+        ?FreshMarketListing $existing = null,
+        ?array $keptImages = null,
+    ): void {
+        $clean = fn (mixed $v) => trim((string) preg_replace('/\s+/u', ' ', is_array($v) ? implode(', ', array_filter($v, 'is_scalar')) : (string) $v));
+        $before = [];
+        $after = [];
+        foreach (['title', 'description', 'tags'] as $field) {
+            $before[$field] = $clean($existing?->getAttribute($field));
+            $after[$field] = array_key_exists($field, $data) ? $clean($data[$field]) : $before[$field];
+        }
+
+        $currentGroups = $existing ? app(FreshMarketOptionService::class)->groupsForApi($existing, true) : [];
+        $before['options'] = ProductContentGuard::optionText($currentGroups);
+        $after['options'] = $optionGroups === null ? $before['options'] : ProductContentGuard::optionText($optionGroups);
+
+        $newImages = array_values(array_filter($newImages));
+        if ($existing !== null && $newImages === [] && $optionImages === [] && $before === $after) {
+            return;
+        }
+
+        // ข้อความเปลี่ยน → เทียบกับรูปเดิมด้วย (กันเปลี่ยนชื่อเป็นสินค้าอื่นหลังผ่านการตรวจ)
+        if ($existing !== null && $before !== $after) {
+            $newImages = array_merge($newImages, $keptImages ?? (array) ($existing->images ?: [$existing->main_image_url]));
+        }
+
+        app(ProductContentGuard::class)->assertFreshMarket((int) $seller->user_id ?: null, $channel, [
+            'name' => $after['title'],
+            'description' => $after['description'],
+            'tags' => $after['tags'],
+            'options' => $after['options'],
+            'category' => FreshMarketCategory::whereKey($data['category_id'] ?? $existing?->category_id)->value('name'),
+        ], $newImages, $optionImages);
     }
 
     /**

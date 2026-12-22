@@ -204,6 +204,11 @@ class SellerProductApiController extends Controller
                 fn ($f) => $f instanceof UploadedFile
             ));
 
+            // 🛡️ AI ตรวจรูป/สินค้าผิดกฎหมาย ก่อนบันทึก
+            if ($rejected = $this->products->contentDenied((int) $user->id, 'app', $data, [$main instanceof UploadedFile ? $main : null, ...$gallery], null, $variants)) {
+                return $this->fail($rejected['code'], $rejected['message'], $rejected['status']);
+            }
+
             $product = $this->products->create($user, $data, $main instanceof UploadedFile ? $main : null, $gallery, $variants);
 
             if ($cacheKey) {
@@ -238,6 +243,11 @@ class SellerProductApiController extends Controller
         $variants = $this->parseVariants($data);
         if ($variants instanceof JsonResponse) {
             return $variants;
+        }
+
+        // 🛡️ AI ตรวจเฉพาะเมื่อชื่อ/รายละเอียด/ตัวเลือกเปลี่ยน
+        if ($rejected = $this->products->contentDenied((int) $user->id, 'app', $data, [], $product, $variants)) {
+            return $this->fail($rejected['code'], $rejected['message'], $rejected['status']);
         }
 
         try {
@@ -345,6 +355,11 @@ class SellerProductApiController extends Controller
         }
 
         $files = array_values(array_filter((array) $request->file('images', []), fn ($f) => $f instanceof UploadedFile));
+
+        // 🛡️ AI ตรวจรูปใหม่เทียบกับสินค้าเดิม
+        if ($rejected = $this->products->contentDenied((int) $user->id, 'app', [], $files, $product)) {
+            return $this->fail($rejected['code'], $rejected['message'], $rejected['status']);
+        }
 
         try {
             $result = $this->products->addImages($product, $files);

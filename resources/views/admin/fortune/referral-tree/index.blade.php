@@ -52,7 +52,7 @@
 {{-- ซ่อนอีโมจิของตัววาดผังกลาง (มีข้อความกำกับอยู่แล้ว) --}}
 <style>#fortune-tree-container .n8n-stat-icon, #fortune-tree-container .wf-stat-icon { display:none; }</style>
 {{-- org-tree viz lib เดิม (เก็บ logic 100% — เป็น org tree ไม่ใช่ data chart) --}}
-<script src="{{ asset('assets/js/org-chart-viewer.js') }}"></script>
+<script src="{{ asset('assets/js/org-chart-viewer.js') }}?v={{ @filemtime(public_path('assets/js/org-chart-viewer.js')) ?: '1' }}"></script>
 <style>
     /* ปรับความสูง container ผังให้ responsive (ย้ายมาจาก styles stack เดิม) */
     @media (max-width: 768px) {

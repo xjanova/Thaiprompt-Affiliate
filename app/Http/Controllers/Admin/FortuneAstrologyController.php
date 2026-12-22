@@ -176,10 +176,10 @@ class FortuneAstrologyController extends Controller
         if (empty($results['chart_url'])) {
             $results['note'] = 'chart_url is null — error ถูก catch ภายใน generateBirthChart() แล้ว return null. ดู Laravel log สำหรับ error จริง';
 
-            // ลอง read ไฟล์ log ล่าสุด
+            // ลอง read ไฟล์ log ล่าสุด (🔒 เนื้อ log ดูได้เฉพาะ Super Admin)
             try {
                 $logFile = \App\Support\LaravelLogFile::current(); // (2026-09-07) รองรับ LOG_CHANNEL=daily
-                if (@file_exists($logFile)) {
+                if (auth()->user()?->can('view-system-log') && @file_exists($logFile)) {
                     // อ่าน 5000 bytes สุดท้าย
                     $fh = @fopen($logFile, 'r');
                     if ($fh) {

@@ -13,10 +13,15 @@
         ['label' => 'ล่าสุด', 'value' => $settings->last_login_at ? $settings->last_login_at->diffForHumans() : '-', 'icon' => 'fa-clock', 'tone' => 'info'],
     ]" />
 
+    @cannot('manage-login-security')
+        @include('admin.settings._login-security-locked')
+    @endcannot
+
     <div class="grid xl:grid-cols-3 gap-4 items-start">
         <form method="POST" action="{{ route('admin.auth.google-oauth.update') }}" class="xl:col-span-2 space-y-4 min-w-0">
             @csrf
             @method('PUT')
+            <fieldset class="space-y-4 min-w-0" @disabled(! Gate::allows('manage-login-security'))>
 
             <div class="tr-card">
                 <label class="tr-card-body flex items-center justify-between gap-4 cursor-pointer">
@@ -68,13 +73,17 @@
                 </div>
             </x-royal.card>
 
+            </fieldset>
+
             <div class="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3">
                 <button type="button" class="tr-btn" @click="testConfig()" :disabled="testing">
                     <i class="fas fa-plug"></i>
                     <span x-show="!testing">ตรวจการตั้งค่า</span>
                     <span x-show="testing" x-cloak>กำลังตรวจ...</span>
                 </button>
-                <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-floppy-disk"></i> บันทึกการตั้งค่า</button>
+                @can('manage-login-security')
+                    <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-floppy-disk"></i> บันทึกการตั้งค่า</button>
+                @endcan
             </div>
 
             <div x-show="testResult" x-cloak x-transition class="tr-alert" :class="testResult?.success ? 'is-success' : 'is-danger'">

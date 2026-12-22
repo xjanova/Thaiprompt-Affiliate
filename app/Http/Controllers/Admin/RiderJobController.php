@@ -695,6 +695,8 @@ class RiderJobController extends Controller
             $url = $this->safeRoute('admin.fresh-market.orders.show', $source->getKey());
         } elseif ($source instanceof Order) {
             $url = $this->safeRoute('admin.ecommerce.orders.show', $source->getKey());
+        } elseif ($source instanceof \App\Models\BrandErrand) {
+            $url = $this->safeRoute('admin.brand-errands.index', ['q' => $source->order_number]);
         }
 
         return [

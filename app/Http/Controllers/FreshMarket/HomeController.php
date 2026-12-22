@@ -810,8 +810,9 @@ class HomeController extends Controller
 
         $message = match (true) {
             (bool) $seller->is_verified => 'สมัครเป็นผู้ขายสำเร็จ! 🎉',
-            // 🪪 สมัครได้ทุกช่องทาง แต่ขายได้เมื่อเจ้าของร้านยืนยันตัวตนในแอปแล้ว
-            $seller->needsOwnerKyc() => 'สมัครเป็นผู้ขายสำเร็จ! '.EkycGate::SELLER_PENDING_KYC_MESSAGE.' ดาวน์โหลดแอปได้ที่ '.EkycGate::downloadUrl(),
+            // 🪪 สมัครได้ทุกช่องทาง แต่ขายได้เมื่อเจ้าของร้านยืนยันตัวตนแล้ว (ในแอปหรือบนเว็บ)
+            $seller->needsOwnerKyc() => 'สมัครเป็นผู้ขายสำเร็จ! '.EkycGate::SELLER_PENDING_KYC_MESSAGE
+                .' ทำในแอป (Android) ที่ '.EkycGate::downloadUrl().' หรือส่งเอกสารบนเว็บที่ '.EkycGate::webVerifyUrl(),
             default => 'สมัครเป็นผู้ขายสำเร็จ! ร้านของคุณรอแอดมินยืนยันก่อนสินค้าจะแสดงต่อผู้ซื้อ',
         };
 
@@ -1262,6 +1263,13 @@ class HomeController extends Controller
         unset($validated['option_groups']);
         $validated['track_stock'] = $tracksStock;
 
+        // 🛡️ AI ตรวจรูป/สินค้าผิดกฎหมาย ก่อนเก็บไฟล์
+        try {
+            $this->marketService->assertListingContent($seller, 'web', $validated, \App\Services\ProductSafety\ProductContentGuard::uploadedFiles($request->file('images')), (array) $optionGroups, \App\Services\ProductSafety\ProductContentGuard::uploadedFiles($request->file('option_groups')));
+        } catch (FreshMarketException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
+
         $imageUrls = [];
         if ($request->hasFile('images')) {
             foreach ($request->file('images') as $image) {
@@ -1404,6 +1412,9 @@ class HomeController extends Controller
         $uploaded = [];
 
         try {
+            // 🛡️ AI ตรวจเฉพาะเมื่อชื่อ/รายละเอียด/ตัวเลือก/รูปเปลี่ยน (ก่อนเก็บไฟล์)
+            $this->marketService->assertListingContent($seller, 'web', $validated, $newFiles, $syncGroups ? (array) $optionGroups : null, \App\Services\ProductSafety\ProductContentGuard::uploadedFiles($request->file('option_groups')), $listing, $keptImages);
+
             foreach ($newFiles as $file) {
                 $uploaded[] = '/storage/'.$file->store('fresh-market', 'public');
             }

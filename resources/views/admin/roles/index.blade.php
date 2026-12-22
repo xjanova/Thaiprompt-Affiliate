@@ -5,8 +5,14 @@
 @section('content')
 <div class="space-y-5">
     <x-royal.page-header title="บทบาทและสิทธิ์" icon="fa-user-shield" sub="กำหนดและจัดการบทบาทและสิทธิ์ของผู้ใช้ในระบบ">
-        <a href="{{ route('admin.roles.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus"></i> สร้างบทบาทใหม่</a>
+        @can('create', \App\Models\Role::class)
+            <a href="{{ route('admin.roles.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus"></i> สร้างบทบาทใหม่</a>
+        @endcan
     </x-royal.page-header>
+
+    @cannot('create', \App\Models\Role::class)
+        @include('admin.roles._locked')
+    @endcannot
 
     <x-royal.stats :items="[
         ['label' => 'จำนวนบทบาท', 'value' => number_format($roles->count()), 'icon' => 'fa-user-tag'],
@@ -35,6 +41,7 @@
                             </td>
                             <td class="act">
                                 <a href="{{ route('admin.roles.show', $role) }}" class="tr-btn tr-btn-sm" title="ดูรายละเอียด"><i class="fas fa-eye"></i><span class="md:sr-only">ดู</span></a>
+                                @can('update', $role)
                                 @component('admin.users._row-menu')
                                     <a href="{{ route('admin.roles.edit', $role) }}" class="tr-btn tr-btn-sm tr-btn-ghost" title="แก้ไข"><i class="fas fa-pen"></i><span>แก้ไข</span></a>
                                 <a href="{{ route('admin.roles.permissions', $role) }}" class="tr-btn tr-btn-sm tr-btn-ghost" title="จัดการสิทธิ์"><i class="fas fa-key"></i><span>สิทธิ์</span></a>
@@ -47,12 +54,15 @@
                                     </form>
                                 @endif
                                 @endcomponent
+                                @endcan
 </td>
                         </tr>
                     @empty
                         <tr><td colspan="6" class="full">
                             <x-royal.empty title="ยังไม่มีบทบาทในระบบ" text="เริ่มต้นสร้างบทบาทเพื่อกำหนดสิทธิ์ให้กับผู้ใช้" icon="fa-user-shield">
-                                <a href="{{ route('admin.roles.create') }}" class="tr-btn tr-btn-primary">สร้างบทบาทแรก</a>
+                                @can('create', \App\Models\Role::class)
+                                    <a href="{{ route('admin.roles.create') }}" class="tr-btn tr-btn-primary">สร้างบทบาทแรก</a>
+                                @endcan
                             </x-royal.empty>
                         </td></tr>
                     @endforelse

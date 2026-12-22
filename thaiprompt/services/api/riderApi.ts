@@ -136,6 +136,8 @@ export interface RiderStatus {
   last_location: { latitude: number; longitude: number; updated_at: string; is_fresh: boolean } | null;
   can_go_online: boolean;
   online_block_reason: RiderBlockReason | null;
+  /** สิ่งที่ผู้สมัครต้องทำเองก่อนทีมงานอนุมัติได้ (เฉพาะสถานะ pending) — server รุ่นเก่าไม่ส่งมา */
+  approval_blockers?: ('KYC_REQUIRED' | 'PDPA_REQUIRED')[];
   can_accept_jobs: boolean;
   block_reason: RiderBlockReason | null;
   active_job_id: number | null;
@@ -248,7 +250,7 @@ export interface RiderProfileBody {
 }
 
 /** ประเภทงานที่ไรเดอร์เลือกรับได้ (ตรงกับ RiderAccountService::JOB_TYPE_OPTIONS) */
-export type RiderJobType = 'delivery' | 'fresh_market' | 'shop_delivery' | 'food' | 'document';
+export type RiderJobType = 'delivery' | 'fresh_market' | 'shop_delivery' | 'food' | 'document' | 'brand_errand';
 
 export interface RiderAvailabilityResponse {
   availability: RiderAvailability;
@@ -412,8 +414,24 @@ export interface RiderJobBuyer {
   training_badge?: unknown;
 }
 
+/** งานฝากซื้อจากสาขาแบรนด์ (2026-12-22): ไรเดอร์แจ้งราคา → ลูกค้ายืนยัน → ซื้อ → ถ่ายใบเสร็จ → ส่ง */
+export interface RiderErrand {
+  status: string;
+  status_text: string;
+  items: { name: string; qty: number; note?: string | null }[];
+  buyer_note: string | null;
+  budget: number;
+  item_price: number | null;
+  tip: number;
+  can_set_price: boolean;
+  can_report_unavailable: boolean;
+  can_pick_up: boolean;
+}
+
 export interface RiderJobDetail extends RiderJobSummary {
   description: string | null;
+  /** มีเฉพาะงานฝากซื้อ · server รุ่นเก่าไม่ส่ง */
+  errand?: RiderErrand | null;
   /**
    * สแกนรับของที่ร้าน (2026-12-17) — required = ต้องสแกน QR ของร้าน (ไม่มีปุ่ม "รับของแล้ว")
    * method = รับของด้วยวิธีไหน (qr | code | button | admin) · server รุ่นเก่าไม่ส่ง
@@ -740,6 +758,17 @@ export const updateRiderJobStatus = (
     return apiUpload<{ job: RiderJobDetail }>(`/rider/jobs/${jobId}/status`, form);
   }
   return apiPost<{ job: RiderJobDetail }>(`/rider/jobs/${jobId}/status`, { status });
+};
+
+/** POST /rider/jobs/{id}/errand/price — แจ้งราคาสินค้า (ไม่เกินงบ) ให้ลูกค้ายืนยันก่อนซื้อ */
+export const setErrandPrice = (jobId: number, price: number): Promise<ApiResult<{ job: RiderJobDetail }>> =>
+  apiPost<{ job: RiderJobDetail }>(`/rider/jobs/${jobId}/errand/price`, { price });
+
+/** POST /rider/jobs/{id}/errand/unavailable (multipart) — ซื้อไม่ได้ ต้องอยู่ที่ร้านและแนบรูป → ปิดงาน คืนเงินลูกค้า */
+export const reportErrandUnavailable = (jobId: number, photoUri: string): Promise<ApiResult<{ job: RiderJobDetail }>> => {
+  const form = new FormData();
+  form.append('photo', fileFromUri(photoUri, `job-${jobId}-unavailable`) as unknown as Blob);
+  return apiUpload<{ job: RiderJobDetail }>(`/rider/jobs/${jobId}/errand/unavailable`, form);
 };
 
 /** POST /rider/jobs/{id}/deliver (multipart) — ส่งซ้ำได้ปลอดภัย (ไม่จ่ายซ้ำ) */

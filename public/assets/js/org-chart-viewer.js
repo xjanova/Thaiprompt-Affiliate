@@ -106,8 +106,8 @@ class OrgChartViewer {
 
                             <!-- Connection Gradient -->
                             <linearGradient id="conn-gradient-default" x1="0%" y1="0%" x2="100%" y2="0%">
-                                <stop offset="0%" style="stop-color:#a855f7"/>
-                                <stop offset="100%" style="stop-color:#6366f1"/>
+                                <stop offset="0%" style="stop-color:var(--n8n-link, #a855f7)"/>
+                                <stop offset="100%" style="stop-color:var(--n8n-link, #6366f1)"/>
                             </linearGradient>
                             <linearGradient id="conn-gradient-left" x1="0%" y1="0%" x2="100%" y2="0%">
                                 <stop offset="0%" style="stop-color:#10b981"/>
@@ -1009,11 +1009,7 @@ class OrgChartViewer {
         this.nodesGroup.innerHTML = '';
 
         // คำนวณตำแหน่งทั้งหมดก่อน
-        if (this.options.treeType === 'binary') {
-            this.calculateBinaryPositions(this.data, 0, 0, 0);
-        } else {
-            this.calculateUnilevelPositions(this.data, 0, 0, 0);
-        }
+        this.placeTree(this.measureTree(this.data, 0), 0);
 
         // Render connections ก่อน (อยู่ด้านหลัง)
         this.renderConnections();
@@ -1029,95 +1025,77 @@ class OrgChartViewer {
     }
 
     /**
-     * คำนวณตำแหน่ง Binary Tree
+     * วัดพื้นที่ที่แต่ละกิ่งต้องใช้ (จากใบขึ้นมาหาราก) เพื่อไม่ให้การ์ดของกิ่งข้างกันซ้อนกัน
+     *
+     * left / right = ระยะจากกึ่งกลางการ์ดนี้ไปขอบซ้าย/ขวาสุดของทั้งกิ่ง (รวมช่องไฟแล้ว)
      */
-    calculateBinaryPositions(node, x, y, depth) {
-        if (!node || depth > this.options.maxDepth) return;
+    measureTree(node, depth) {
+        if (!node || depth > this.options.maxDepth) return null;
 
-        this.nodeCount++;
-        this.maxDepthReached = Math.max(this.maxDepthReached, depth);
+        const half = (this.options.nodeWidth + this.options.horizontalSpacing) / 2;
+        const box = { node, depth, left: half, right: half, kids: [] };
+        const isBinary = this.options.treeType === 'binary';
+        const sources = isBinary
+            ? [[node.left, 'left'], [node.right, 'right']]
+            : (node.children || []).map(child => [child, 'default']);
+        const kids = sources
+            .map(([child, side]) => ({ box: this.measureTree(child, depth + 1), side }))
+            .filter(kid => kid.box);
 
-        const nodeY = depth * this.options.verticalSpacing;
-        const baseOffset = 300;
-        const offset = baseOffset / Math.pow(1.6, depth);
+        if (isBinary && kids.length === 1) {
+            // มีขาเดียว: เยื้องไปข้างของตัวเอง ให้ยังเห็นว่าเป็นขาซ้ายหรือขวา
+            kids[0].offset = kids[0].side === 'left' ? -half : half;
+        } else if (kids.length) {
+            // วางกิ่งเรียงชิดกัน แล้วจัดการ์ดแม่ให้อยู่กลางระหว่างลูกคนแรกกับคนสุดท้าย
+            let edge = 0;
+            kids.forEach(kid => {
+                kid.offset = edge + kid.box.left;
+                edge += kid.box.left + kid.box.right;
+            });
+            const middle = (kids[0].offset + kids[kids.length - 1].offset) / 2;
+            kids.forEach(kid => { kid.offset -= middle; });
+        }
 
-        // เก็บตำแหน่ง
-        this.nodePositions.set(node.id || `node-${this.nodeCount}`, {
-            node,
-            x,
-            y: nodeY,
-            depth,
-            leftChild: node.left ? (node.left.id || `node-${this.nodeCount + 1}`) : null,
-            rightChild: node.right ? (node.right.id || `node-${this.nodeCount + 2}`) : null
+        kids.forEach(kid => {
+            box.left = Math.max(box.left, kid.box.left - kid.offset);
+            box.right = Math.max(box.right, kid.box.right + kid.offset);
         });
+        box.kids = kids;
 
-        if (node.left) {
-            this.calculateBinaryPositions(node.left, x - offset, y, depth + 1);
-        }
-        if (node.right) {
-            this.calculateBinaryPositions(node.right, x + offset, y, depth + 1);
-        }
+        return box;
     }
 
     /**
-     * คำนวณตำแหน่ง Unilevel Tree
+     * วางตำแหน่งจริงจากผลที่วัดไว้ คืนรหัสของโหนดเพื่อลากเส้นเชื่อม
      */
-    calculateUnilevelPositions(node, x, y, depth) {
-        if (!node || depth > this.options.maxDepth) return;
+    placeTree(box, x) {
+        if (!box) return null;
 
         this.nodeCount++;
-        this.maxDepthReached = Math.max(this.maxDepthReached, depth);
+        this.maxDepthReached = Math.max(this.maxDepthReached, box.depth);
 
-        const nodeY = depth * this.options.verticalSpacing;
-        const children = node.children || [];
+        // แถวต้องห่างกว่าความสูงการ์ดเสมอ (หน้าเรียกใช้ตั้งระยะแถวน้อยกว่าความสูงการ์ดได้)
+        const rowHeight = Math.max(this.options.verticalSpacing, this.options.nodeHeight + 48);
+        const id = box.node.id || `node-${this.nodeCount}`;
+        const pos = { node: box.node, x, y: box.depth * rowHeight, depth: box.depth, links: [] };
 
-        // เก็บตำแหน่ง
-        this.nodePositions.set(node.id || `node-${this.nodeCount}`, {
-            node,
-            x,
-            y: nodeY,
-            depth,
-            children: children.map((c, i) => c.id || `child-${this.nodeCount}-${i}`)
+        this.nodePositions.set(id, pos);
+        box.kids.forEach(kid => {
+            pos.links.push([this.placeTree(kid.box, x + kid.offset), kid.side]);
         });
 
-        if (children.length > 0) {
-            const spacing = this.options.nodeWidth + this.options.horizontalSpacing;
-            const totalWidth = (children.length - 1) * spacing;
-            const startX = x - totalWidth / 2;
-
-            children.forEach((child, index) => {
-                const childX = startX + index * spacing;
-                this.calculateUnilevelPositions(child, childX, y, depth + 1);
-            });
-        }
+        return id;
     }
 
     /**
      * Render Connections
      */
     renderConnections() {
-        this.nodePositions.forEach((pos, nodeId) => {
-            if (this.options.treeType === 'binary') {
-                // Binary connections
-                if (pos.leftChild && this.nodePositions.has(pos.leftChild)) {
-                    const childPos = this.nodePositions.get(pos.leftChild);
-                    this.drawConnection(pos.x, pos.y, childPos.x, childPos.y, 'left');
-                }
-                if (pos.rightChild && this.nodePositions.has(pos.rightChild)) {
-                    const childPos = this.nodePositions.get(pos.rightChild);
-                    this.drawConnection(pos.x, pos.y, childPos.x, childPos.y, 'right');
-                }
-            } else {
-                // Unilevel connections
-                if (pos.children) {
-                    pos.children.forEach(childId => {
-                        if (this.nodePositions.has(childId)) {
-                            const childPos = this.nodePositions.get(childId);
-                            this.drawConnection(pos.x, pos.y, childPos.x, childPos.y, 'default');
-                        }
-                    });
-                }
-            }
+        this.nodePositions.forEach(pos => {
+            pos.links.forEach(([childId, side]) => {
+                const childPos = this.nodePositions.get(childId);
+                this.drawConnection(pos.x, pos.y, childPos.x, childPos.y, side);
+            });
         });
     }
 
@@ -1161,33 +1139,28 @@ class OrgChartViewer {
 
         // สีตามสถานะ
         const status = node.retention_status || node.status || 'active';
-        let accentColor, statusText, statusEmoji;
+        let accentColor, statusText;
 
         switch (status) {
             case 'active':
                 accentColor = '#10b981';
                 statusText = 'ใช้งาน';
-                statusEmoji = '✓';
                 break;
             case 'grace_period':
                 accentColor = '#f59e0b';
                 statusText = 'ผ่อนผัน';
-                statusEmoji = '⏳';
                 break;
             case 'inactive':
                 accentColor = '#6b7280';
                 statusText = 'ไม่ใช้งาน';
-                statusEmoji = '○';
                 break;
             case 'suspended':
                 accentColor = '#ef4444';
                 statusText = 'ระงับ';
-                statusEmoji = '✕';
                 break;
             default:
                 accentColor = '#10b981';
                 statusText = 'ใช้งาน';
-                statusEmoji = '✓';
         }
 
         const nodeWidth = this.options.nodeWidth;
@@ -1199,14 +1172,14 @@ class OrgChartViewer {
                 <div xmlns="http://www.w3.org/1999/xhtml" style="
                     width: ${nodeWidth}px;
                     height: ${nodeHeight}px;
-                    background: white;
-                    border: 2px solid #e2e8f0;
+                    background: var(--n8n-node-bg);
+                    border: 2px solid var(--n8n-border);
                     border-radius: 12px;
                     display: flex;
                     overflow: hidden;
                     transition: all 0.2s ease;
                     box-shadow: 0 4px 12px rgba(0,0,0,0.08);
-                " class="n8n-node-card" onmouseover="this.style.transform='translateY(-2px)';this.style.boxShadow='0 8px 24px rgba(0,0,0,0.12)';this.style.borderColor='${accentColor}'" onmouseout="this.style.transform='';this.style.boxShadow='0 4px 12px rgba(0,0,0,0.08)';this.style.borderColor='#e2e8f0'">
+                " class="n8n-node-card" onmouseover="this.style.transform='translateY(-2px)';this.style.boxShadow='0 8px 24px rgba(0,0,0,0.12)';this.style.borderColor='${accentColor}'" onmouseout="this.style.transform='';this.style.boxShadow='0 4px 12px rgba(0,0,0,0.08)';this.style.borderColor=''">
                     <!-- Color Bar -->
                     <div style="width: 6px; background: ${accentColor}; flex-shrink: 0;"></div>
 
@@ -1228,24 +1201,24 @@ class OrgChartViewer {
                                 flex-shrink: 0;
                             ">${this.escapeHtml((node.name || 'U').substring(0, 2).toUpperCase())}</div>
                             <div style="min-width: 0; flex: 1;">
-                                <div style="font-size: 13px; font-weight: 600; color: #1e293b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                <div style="font-size: 13px; font-weight: 600; color: var(--n8n-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                                     ${this.escapeHtml(node.name || 'ไม่ทราบชื่อ')}
                                 </div>
-                                <div style="font-size: 10px; color: #64748b;">
+                                <div style="font-size: 10px; color: var(--n8n-text-muted);">
                                     ${this.escapeHtml(node.member_code || '')}
                                 </div>
                             </div>
                         </div>
 
                         <!-- Stats Row -->
-                        <div style="display: flex; align-items: center; gap: 12px; font-size: 10px;">
-                            <div style="display: flex; align-items: center; gap: 3px; color: #64748b;">
-                                <span style="color: #a855f7; font-weight: 700;">${this.formatNumber(node.monthly_pv || node.total_pv || 0)}</span>
+                        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 10px; white-space: nowrap;">
+                            <div style="display: flex; align-items: center; gap: 3px; color: var(--n8n-text-muted);">
+                                <span style="color: var(--n8n-primary); font-weight: 700;">${this.formatNumber(node.monthly_pv || node.total_pv || 0)}</span>
                                 PV
                             </div>
-                            <div style="display: flex; align-items: center; gap: 3px; color: #64748b;">
+                            <div style="display: flex; align-items: center; gap: 3px; color: var(--n8n-text-muted);">
                                 <span style="font-weight: 600;">${node.direct_referrals || node.total_direct_referrals || 0}</span>
-                                refs
+                                แนะนำ
                             </div>
                             <div style="
                                 margin-left: auto;
@@ -1253,12 +1226,12 @@ class OrgChartViewer {
                                 align-items: center;
                                 gap: 3px;
                                 padding: 2px 6px;
-                                background: ${accentColor}15;
-                                color: ${accentColor};
+                                background: ${accentColor}22;
+                                color: color-mix(in srgb, ${accentColor} 35%, var(--n8n-text));
                                 border-radius: 4px;
                                 font-weight: 600;
                             ">
-                                ${statusEmoji} ${statusText}
+                                <span style="width: 6px; height: 6px; border-radius: 50%; background: ${accentColor};"></span> ${statusText}
                             </div>
                         </div>
                     </div>
@@ -1266,10 +1239,10 @@ class OrgChartViewer {
             </foreignObject>
 
             <!-- Input Connector (Top) -->
-            <circle cx="${nodeWidth / 2}" cy="0" r="5" fill="white" stroke="${accentColor}" stroke-width="2"/>
+            <circle cx="${nodeWidth / 2}" cy="0" r="5" style="fill: var(--n8n-node-bg)" stroke="${accentColor}" stroke-width="2"/>
 
             <!-- Output Connector (Bottom) -->
-            <circle cx="${nodeWidth / 2}" cy="${nodeHeight}" r="5" fill="${accentColor}" stroke="white" stroke-width="2"/>
+            <circle cx="${nodeWidth / 2}" cy="${nodeHeight}" r="5" fill="${accentColor}" style="stroke: var(--n8n-node-bg)" stroke-width="2"/>
         `;
 
         // Click handler — แสดงรายละเอียดเฉพาะเมื่อไม่ได้ลาก
@@ -1368,8 +1341,8 @@ class OrgChartViewer {
                         align-items: center;
                         gap: 6px;
                         padding: 6px 12px;
-                        background: ${accentColor}15;
-                        color: ${accentColor};
+                        background: ${accentColor}22;
+                        color: color-mix(in srgb, ${accentColor} 35%, var(--n8n-text));
                         border-radius: 8px;
                         font-size: 13px;
                         font-weight: 600;
@@ -1381,21 +1354,21 @@ class OrgChartViewer {
 
                     <!-- Stats Grid -->
                     <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 24px;">
-                        <div style="background: #f8fafc; padding: 16px; border-radius: 12px;">
-                            <div style="font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">PV สะสม</div>
-                            <div style="font-size: 24px; font-weight: 700; color: #a855f7;">${this.formatNumber(node.total_pv || 0)}</div>
+                        <div style="background: var(--n8n-bg); padding: 16px; border-radius: 12px;">
+                            <div style="font-size: 11px; color: var(--n8n-text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">PV สะสม</div>
+                            <div style="font-size: 24px; font-weight: 700; color: var(--n8n-primary);">${this.formatNumber(node.total_pv || 0)}</div>
                         </div>
-                        <div style="background: #f8fafc; padding: 16px; border-radius: 12px;">
-                            <div style="font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">PV เดือนนี้</div>
-                            <div style="font-size: 24px; font-weight: 700; color: #6366f1;">${this.formatNumber(node.monthly_pv || 0)}</div>
+                        <div style="background: var(--n8n-bg); padding: 16px; border-radius: 12px;">
+                            <div style="font-size: 11px; color: var(--n8n-text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">PV เดือนนี้</div>
+                            <div style="font-size: 24px; font-weight: 700; color: var(--n8n-primary);">${this.formatNumber(node.monthly_pv || 0)}</div>
                         </div>
-                        <div style="background: #f8fafc; padding: 16px; border-radius: 12px;">
-                            <div style="font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">แนะนำตรง</div>
-                            <div style="font-size: 24px; font-weight: 700; color: #10b981;">${node.direct_referrals || node.total_direct_referrals || 0}</div>
+                        <div style="background: var(--n8n-bg); padding: 16px; border-radius: 12px;">
+                            <div style="font-size: 11px; color: var(--n8n-text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">แนะนำตรง</div>
+                            <div style="font-size: 24px; font-weight: 700; color: var(--n8n-text);">${node.direct_referrals || node.total_direct_referrals || 0}</div>
                         </div>
-                        <div style="background: #f8fafc; padding: 16px; border-radius: 12px;">
-                            <div style="font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">ขนาดทีม</div>
-                            <div style="font-size: 24px; font-weight: 700; color: #f59e0b;">${node.total_team_members || 0}</div>
+                        <div style="background: var(--n8n-bg); padding: 16px; border-radius: 12px;">
+                            <div style="font-size: 11px; color: var(--n8n-text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">ขนาดทีม</div>
+                            <div style="font-size: 24px; font-weight: 700; color: var(--n8n-text);">${node.total_team_members || 0}</div>
                         </div>
                     </div>
 
@@ -1409,8 +1382,8 @@ class OrgChartViewer {
                             justify-content: center;
                             gap: 8px;
                             padding: 12px;
-                            background: linear-gradient(135deg, #a855f7, #6366f1);
-                            color: white;
+                            background: var(--n8n-action, linear-gradient(135deg, #a855f7, #6366f1));
+                            color: var(--n8n-on-action, white);
                             border-radius: 10px;
                             font-weight: 600;
                             font-size: 14px;
@@ -1426,14 +1399,14 @@ class OrgChartViewer {
                             justify-content: center;
                             gap: 8px;
                             padding: 12px;
-                            background: #f1f5f9;
-                            color: #475569;
+                            background: var(--n8n-bg);
+                            color: var(--n8n-text);
                             border-radius: 10px;
                             font-weight: 600;
                             font-size: 14px;
                             text-decoration: none;
                             transition: all 0.2s;
-                        " onmouseover="this.style.background='#e2e8f0'" onmouseout="this.style.background='#f1f5f9'">
+                        " onmouseover="this.style.opacity='.8'" onmouseout="this.style.opacity=''">
                             ดูผังของคนนี้
                         </a>
                     </div>
@@ -1494,7 +1467,8 @@ class OrgChartViewer {
         canvas.height = 100;
 
         // Clear
-        ctx.fillStyle = '#f8fafc';
+        const chartColors = getComputedStyle(this.canvas);
+        ctx.fillStyle = chartColors.getPropertyValue('--n8n-bg').trim() || '#f8fafc';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
         // Calculate bounds
@@ -1506,7 +1480,7 @@ class OrgChartViewer {
         ) * 0.8;
 
         // Draw nodes
-        ctx.fillStyle = '#a855f7';
+        ctx.fillStyle = chartColors.getPropertyValue('--n8n-primary').trim() || '#a855f7';
         this.nodePositions.forEach(pos => {
             const x = (pos.x - bounds.centerX) * scale + canvas.width / 2;
             const y = (pos.y - bounds.minY) * scale + padding;

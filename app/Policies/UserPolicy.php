@@ -3,14 +3,20 @@
 namespace App\Policies;
 
 use App\Models\User;
+use Illuminate\Auth\Access\Response;
 
 /**
  * User Authorization Policy
  *
  * ตรวจสอบสิทธิ์การจัดการผู้ใช้
+ *
+ * 🔒 กฎบัญชีทีมงาน: แอดมินธรรมดาแก้ไข/ลบ/กู้คืนบัญชีของแอดมินคนอื่น ผู้ดูแล หรือ super admin ไม่ได้
+ *    ทุกหน้าที่เขียนข้อมูลบัญชีของ "คนอื่น" ต้องผ่าน policy นี้
  */
 class UserPolicy
 {
+    public const STAFF_DENIED_MESSAGE = 'บัญชีทีมงาน (แอดมิน/ผู้ดูแล) จัดการได้เฉพาะ Super Admin เท่านั้น';
+
     /**
      * ตรวจสอบก่อนการ authorize ทุกครั้ง
      *
@@ -56,17 +62,16 @@ class UserPolicy
     }
 
     /**
-     * ตรวจสอบสิทธิ์ในการแก้ไขผู้ใช้
+     * ตรวจสอบสิทธิ์ในการแก้ไขผู้ใช้ (ชื่อ อีเมล รหัสผ่าน สถานะ ช่องทางล็อกอิน)
      */
-    public function update(User $user, User $model): bool
+    public function update(User $user, User $model): Response
     {
-        // Admin แก้ไขได้ทั้งหมด
-        if ($user->role === 'admin' || $user->is_super_admin) {
-            return true;
+        // ทุกคนแก้ไขข้อมูลตัวเองได้
+        if ($user->id === $model->id) {
+            return Response::allow();
         }
 
-        // User แก้ไขได้เฉพาะข้อมูลตัวเอง
-        return $user->id === $model->id;
+        return $this->manageOther($user, $model);
     }
 
     /**
@@ -74,23 +79,22 @@ class UserPolicy
      *
      * ⚠️ CRITICAL: ลบผู้ใช้เป็นการกระทำที่ไม่อาจย้อนกลับได้
      */
-    public function delete(User $user, User $model): bool
+    public function delete(User $user, User $model): Response
     {
         // ห้ามลบตัวเอง
         if ($user->id === $model->id) {
-            return false;
+            return Response::deny('ไม่สามารถลบบัญชีของตัวเองได้');
         }
 
-        // เฉพาะ Admin เท่านั้น
-        return $user->role === 'admin' || $user->is_super_admin;
+        return $this->manageOther($user, $model);
     }
 
     /**
      * ตรวจสอบสิทธิ์ในการ restore ผู้ใช้
      */
-    public function restore(User $user, User $model): bool
+    public function restore(User $user, User $model): Response
     {
-        return $user->role === 'admin' || $user->is_super_admin;
+        return $this->manageOther($user, $model);
     }
 
     /**
@@ -98,7 +102,7 @@ class UserPolicy
      */
     public function forceDelete(User $user, User $model): bool
     {
-        return $user->is_super_admin;
+        return (bool) $user->is_super_admin;
     }
 
     /**
@@ -114,11 +118,14 @@ class UserPolicy
         }
 
         // เฉพาะ Super Admin เท่านั้น
-        return $user->is_super_admin;
+        return (bool) $user->is_super_admin;
     }
 
     /**
      * ตรวจสอบสิทธิ์ในการ block/unblock ผู้ใช้
+     *
+     * บัญชีทีมงานถูกกันต่อที่ UserSuspensionService (ผู้เรียกทุกทางต้องระงับผ่าน service นั้น)
+     * เพราะแอปแอดมินใช้ error_code เฉพาะจากที่นั่น เช่น STAFF_REQUIRES_SUPER_ADMIN
      */
     public function block(User $user, User $model): bool
     {
@@ -145,6 +152,20 @@ class UserPolicy
     public function changePermissions(User $user, User $model): bool
     {
         // เฉพาะ Super Admin เท่านั้น
-        return $user->is_super_admin;
+        return (bool) $user->is_super_admin;
+    }
+
+    /**
+     * แอดมินธรรมดาจัดการบัญชีคนอื่นได้เฉพาะที่ไม่ใช่ทีมงาน (super admin ผ่าน before() ไปแล้ว)
+     */
+    private function manageOther(User $user, User $model): Response
+    {
+        if ($user->role !== 'admin') {
+            return Response::deny('ไม่มีสิทธิ์จัดการบัญชีนี้');
+        }
+
+        return $model->isStaffAccount()
+            ? Response::deny(self::STAFF_DENIED_MESSAGE)
+            : Response::allow();
     }
 }

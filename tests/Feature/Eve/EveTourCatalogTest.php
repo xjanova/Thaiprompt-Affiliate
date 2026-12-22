@@ -9,6 +9,7 @@ use App\Services\Eve\EveTourCatalog;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
+use Symfony\Component\Finder\Finder;
 use Tests\TestCase;
 
 /**
@@ -109,11 +110,9 @@ class EveTourCatalogTest extends TestCase
     {
         // แอป (thaiprompt/) ชี้เป้าด้วย <TourTarget id="..."> — บทสอนชี้ไปจุดที่ไม่มีในแอป = การ์ดลอยกลางจอ ไม่มีสปอตไลต์
         $have = [];
-        foreach (File::allFiles(base_path('thaiprompt')) as $f) {
-            $path = $f->getPathname();
-            if (! str_ends_with($path, '.tsx') || str_contains($path, 'node_modules')) {
-                continue;
-            }
+        // ไม่เข้า node_modules ตั้งแต่แรก (ไล่ทั้งโฟลเดอร์แล้วค่อยคัดทิ้ง = ช้าเป็นนาที) · จุดชี้จำลองใน __tests__ ไม่นับ
+        $files = Finder::create()->files()->name('*.tsx')->in(base_path('thaiprompt'))->exclude(['node_modules', '__tests__']);
+        foreach ($files as $f) {
             if (preg_match_all('/<TourTarget[^>]*?\bid="([^"]+)"/s', $f->getContents(), $m)) {
                 foreach ($m[1] as $k) {
                     $have[$k] = true;

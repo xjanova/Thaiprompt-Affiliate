@@ -960,6 +960,8 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         require __DIR__.'/api_v1/classroom.php';
         // 🔴 ไลฟ์สดขายของ (2026-12-17) — ผู้ขายไลฟ์จากแอป · คนดูดู/คอมเมนต์/สั่งซื้อ
         require __DIR__.'/api_v1/live.php';
+        // 🗺️ แผนที่เขตผู้จัดการในแอป (2026-12-22) — จองอำเภอ ปักหมุดออฟฟิศ แชท
+        require __DIR__.'/api_v1/zone_map.php';
         // 🎁 ทิป / สติ๊กเกอร์ของขวัญ (2026-12-19) — ทิปไรเดอร์/ร้าน + ของขวัญไลฟ์สด
         require __DIR__.'/api_v1/gifts.php';
         // 💬📞 แชท + โทรในระบบระหว่างออเดอร์ (2026-12-20) — ผู้ซื้อ · ร้าน · ไรเดอร์
@@ -1477,6 +1479,11 @@ Route::prefix('v1/maps')->middleware(['auth:sanctum', 'throttle:api'])->name('ap
     // ค้นหาสถานที่ใกล้เคียง
     Route::post('/search-nearby', [\App\Http\Controllers\Api\GoogleMapsController::class, 'searchNearby'])
         ->name('search-nearby');
+
+    // สาขาแบรนด์ใกล้จุดส่งที่เปิดอยู่ตอนนี้ (Google Places แบบคิดเงิน → จำกัดถี่กว่ากลุ่ม + มีเพดานต่อวันทั้งระบบ)
+    Route::post('/live-branches', [\App\Http\Controllers\Api\GoogleMapsController::class, 'liveBranches'])
+        ->middleware('throttle:5,1,maps-live-branches')
+        ->name('live-branches');
 
     // รายละเอียดสถานที่
     Route::get('/place/{placeId}', [\App\Http\Controllers\Api\GoogleMapsController::class, 'getPlaceDetails'])

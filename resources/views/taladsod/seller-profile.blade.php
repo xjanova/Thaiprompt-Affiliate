@@ -44,13 +44,13 @@
 
 @include('taladsod.partials.seller-nav', ['seller' => $seller, 'active' => 'profile'])
 
-{{-- 🪪 ร้านยังขายไม่ได้ (รอยืนยันตัวตนในแอป / รอแอดมิน / ถูกระงับ) — ข้อความเดียวกับแดชบอร์ด แอป และ LINE --}}
+{{-- 🪪 ร้านยังขายไม่ได้ (รอยืนยันตัวตนในแอปหรือบนเว็บ / รอแอดมิน / ถูกระงับ) — ข้อความเดียวกับแดชบอร์ด แอป และ LINE --}}
 @if($statusMessage)
     <section class="nvm-card nvm-alert" role="status">
         <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg></span>
         <div class="nvm-alert__txt"><b>ร้านยังขายไม่ได้</b><p>{{ $statusMessage }}</p></div>
         @if($seller->needsOwnerKyc())
-            <a class="nvm-btn nvm-btn--gold nvm-btn--sm" href="{{ \App\Services\Ekyc\EkycGate::downloadUrl() }}"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg>ดาวน์โหลดแอปเพื่อยืนยันตัวตน</a>
+            <x-ekyc-verify-actions />
         @endif
     </section>
 @endif

@@ -74,6 +74,7 @@ class RiderAccountService
         'shop_delivery' => 'ส่งสินค้าร้านค้า',
         'food' => 'ส่งอาหาร',
         'document' => 'ส่งเอกสาร',
+        'brand_errand' => 'ฝากซื้อของจากร้านแบรนด์',
     ];
 
     public function __construct(private readonly RiderNotificationService $notifier) {}
@@ -761,6 +762,8 @@ class RiderAccountService
             ] : null,
             'can_go_online' => $onlineBlock === null && $activeJob === null,
             'online_block_reason' => $onlineBlock,
+            // สิ่งที่ผู้สมัครต้องทำเองก่อนทีมงานอนุมัติได้ (นอกจากเอกสาร): KYC_REQUIRED | PDPA_REQUIRED · [] = ไม่มีอะไรค้าง (2026-12-22)
+            'approval_blockers' => $rider->status === 'pending' ? array_keys($this->approvalBlockers($rider)) : [],
             'can_accept_jobs' => $acceptBlock === null,
             'block_reason' => $acceptBlock,
             'active_job_id' => $activeJob ? (int) $activeJob->id : null,

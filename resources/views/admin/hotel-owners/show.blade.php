@@ -6,13 +6,19 @@
 <div x-data="ownerBlock()">
     <x-royal.page-header :title="$hotelOwner->name" icon="fa-user-tie" :sub="'เจ้าของโรงแรม #'.$hotelOwner->id" :back="route('admin.hotel-owners.index')">
         <x-royal.status :value="$hotelOwner->blocked_at ? 'suspended' : 'active'" :label="$hotelOwner->blocked_at ? 'ถูกบล็อก' : 'ใช้งานปกติ'" />
+        @can('update', $hotelOwner)
         <a href="{{ route('admin.hotel-owners.edit', $hotelOwner->id) }}" class="tr-btn tr-btn-primary"><i class="fas fa-pen" aria-hidden="true"></i> แก้ไขข้อมูล</a>
         @if($hotelOwner->blocked_at)
             <button type="button" class="tr-btn tr-btn-success" :disabled="busy" @click="ask('unblock')"><i class="fas fa-lock-open" aria-hidden="true"></i> ยกเลิกบล็อก</button>
         @else
             <button type="button" class="tr-btn tr-btn-danger-outline" :disabled="busy" @click="ask('block')"><i class="fas fa-ban" aria-hidden="true"></i> บล็อกบัญชี</button>
         @endif
+        @endcan
     </x-royal.page-header>
+
+    @cannot('update', $hotelOwner)
+        <div class="mb-5">@include('admin.users._staff-locked')</div>
+    @endcannot
 
     <div class="grid xl:grid-cols-3 gap-5 items-start">
         <x-royal.card title="ข้อมูลบัญชี" icon="fa-address-card">
@@ -54,7 +60,9 @@
             @else
                 <x-royal.card>
                     <x-royal.empty title="ยังไม่มีโรงแรมที่ดูแล" text="เจ้าของโรงแรมท่านนี้ยังไม่ได้รับมอบหมายโรงแรม" icon="fa-hotel">
-                        <a href="{{ route('admin.hotel-owners.edit', $hotelOwner->id) }}" class="tr-btn tr-btn-primary">กำหนดโรงแรม</a>
+                        @can('update', $hotelOwner)
+                            <a href="{{ route('admin.hotel-owners.edit', $hotelOwner->id) }}" class="tr-btn tr-btn-primary">กำหนดโรงแรม</a>
+                        @endcan
                     </x-royal.empty>
                 </x-royal.card>
             @endif

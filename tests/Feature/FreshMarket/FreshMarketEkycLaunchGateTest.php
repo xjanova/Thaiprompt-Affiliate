@@ -322,6 +322,10 @@ class FreshMarketEkycLaunchGateTest extends TestCase
         $this->assertTrue($shop->needsOwnerKyc());
         $this->assertStringContainsString(EkycGate::SELLER_PENDING_KYC_MESSAGE, (string) $shop->sellingStatusMessage());
         $this->assertStringContainsString('ยืนยันตัวตน', (string) session('success'));
+        // มีทางยืนยันบนเว็บด้วย (ผู้ใช้ iPhone ไม่มีแอป) — ทั้งข้อความหลังสมัครและปุ่มบนแดชบอร์ดร้าน
+        $this->assertStringContainsString(route('user.kyc.index'), (string) session('success'));
+        $this->actingAs($owner)->get(route('taladsod.seller.dashboard'))
+            ->assertOk()->assertSee('ยืนยันบนเว็บ')->assertSee(route('user.kyc.index'), false);
 
         // ลงสินค้าเตรียมไว้ได้ แต่ผู้ซื้อมองไม่เห็นและสั่งไม่ได้
         $listing = $this->service->createListing($shop, [

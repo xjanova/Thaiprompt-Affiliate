@@ -10,6 +10,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import time
 from datetime import date, datetime, timedelta, timezone
 
@@ -24,8 +25,8 @@ from .imaging import BadImage, decode_image, probe_image
 from .liveness import TURN_LABELS, FrameMeasure, evaluate, match_score, same_person_ok
 from .mrz import find_mrz
 from .ocr import OcrEngine
-from .tess import Tesseract, prep
-from .thai_id import Box, complete, extract_fields, merge_results
+from .tess import Tesseract, prep, word_spans
+from .thai_id import Box, complete, extract_fields, merge_results, normalize_text, with_english_name, with_name_row
 
 log = logging.getLogger('ekyc')
 BKK = timezone(timedelta(hours=7))   # ประเทศไทยไม่มี DST
@@ -135,7 +136,63 @@ class Engine:
     # ------------------------------------------------------------------ อ่านข้อความ
     # โซนเลขประจำตัวประชาชนบนบัตรประชาชนด้านหน้า (x0, x1, y0, y1) — อ่านซ้ำแบบตัวเลขล้วนเมื่อ checksum ไม่ผ่าน
     ID_ZONE = (0.36, 1.00, 0.06, 0.27)
+    # แถบชื่อ-สกุลภาษาไทย (ไม่รวมป้าย "ชื่อตัวและชื่อสกุล" ทางซ้าย) — ตำแหน่งจากแม่แบบบัตรจริงชุดเดียวกับ KEY_ZONES
+    NAME_ZONE = (0.275, 0.94, 0.183, 0.308)
+    NAME_EN_ZONES = ((0.30, 0.80, 0.298, 0.376), (0.30, 0.80, 0.372, 0.446))   # Name / Last name
+    NAME_SCALES = (1.0, 0.75, 0.55)   # แถบชื่อสูง 140 / 105 / 77 px
     MRZ_WHITELIST = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<'
+
+    def _read_name_row(self, cardimg: np.ndarray, res: dict) -> tuple[dict | None, list]:
+        """
+        อ่านซ้ำเฉพาะแถบชื่อไทย (อ่านทั้งใบแล้วป้าย+คำนำหน้า+ชื่อติดกันเป็นก้อนเดียว — prod 2026-11 ชื่อว่างทุกใบที่ตรวจ)
+        1. แบ่งคำจากช่องว่างในภาพ แล้วเรียงใหม่ให้ช่องว่างกว้างชัด (ตัดลายพื้นหลังหัวท้ายบรรทัดไปด้วย)
+        2. อ่านทั้งบรรทัดหลายขนาด ยังไม่ได้ค่าที่ตรงกับชื่ออังกฤษ → อ่านทีละคำ
+        with_name_row เป็นคนตัดสินว่าใช้ได้ไหม · คืน (ผลที่เติมชื่อแล้วหรือ None, ผลอ่านทุกคำ)
+        """
+        H, W = cardimg.shape[:2]
+        x0, x1, y0, y1 = self.NAME_ZONE
+        zone = cardimg[int(y0 * H):int(y1 * H), int(x0 * W):int(x1 * W)]
+        base, _ = prep(zone, target_h=140)
+        spans = word_spans(base)
+        if not spans:
+            return None, []
+        words: list[list[tuple[str, float]]] = [[] for _ in spans]
+        gap = np.full((base.shape[0], base.shape[0] // 2), 235, np.uint8)
+        crops = [np.hstack([gap, base[:, max(0, a - 3):b + 3], gap]) for a, b in spans]
+        line = np.hstack(crops)
+
+        def read(im: np.ndarray, k: float) -> tuple[str, float]:
+            im = cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k != 1.0 else im
+            text, conf = self.tess.line_text(im, 'tha', psm=7)
+            text = re.sub(r'[^ก-ฺเ-๎.\s]', '', normalize_text(text))
+            return re.sub(r'\s+', ' ', text).strip(), conf
+
+        en = (res['name_parts'] or {}).get('en') or {}
+        if not (en.get('title') and en.get('first') and en.get('last')):
+            res = with_english_name(res, [self._read_zone(cardimg, z, 'eng', 90) for z in self.NAME_EN_ZONES])
+        named = None
+        for n, k in enumerate(self.NAME_SCALES):
+            text, conf = read(line, k)
+            toks = text.split(' ')
+            if len(toks) == len(spans):
+                for w, tok in zip(words, toks):
+                    w.append((tok, conf))
+            named = with_name_row(res, words) if n > 0 else None     # อย่างน้อยสองขนาดก่อนตัดสิน (สระ/วรรณยุกต์)
+            if named:
+                break
+        if not named:
+            for w, crop in zip(words, crops):
+                for k in self.NAME_SCALES[:2]:
+                    text, conf = read(crop, k)
+                    w.append((text.replace(' ', ''), conf))
+            named = with_name_row(res, words)
+        return named, words
+
+    def _read_zone(self, cardimg: np.ndarray, zone: tuple, lang: str, target_h: int) -> tuple[str, float]:
+        H, W = cardimg.shape[:2]
+        x0, x1, y0, y1 = zone
+        g, _ = prep(cardimg[int(y0 * H):int(y1 * H), int(x0 * W):int(x1 * W)], target_h=target_h)
+        return self.tess.line_text(g, lang, psm=7)
 
     def _read_thai(self, cardimg: np.ndarray, layout: str, card_like: bool) -> tuple[dict, dict]:
         """
@@ -162,6 +219,13 @@ class Engine:
                     extra = Box(text, conf, x0 * W, y0 * H, x1 * W, y1 * H)
                     results.append(extract_fields(tboxes + [extra], W, H, today, layout))
         merged = merge_results(results, today) if results else _empty_result()
+        name_words: list = []
+        if results and layout == 'thai_id' and card_like and not merged['fields']['name_th']:
+            named, name_words = self._read_name_row(cardimg, merged)
+            if named:
+                merged = named
+                results.append(named)
+                stats['name_row'] = True
         if complete(merged):
             return merged, stats
 
@@ -175,7 +239,14 @@ class Engine:
             stats['ocr_second_pass'] = True
         stats['engines'].append('easyocr')
         stats['ocr_boxes'] += len(eboxes)
-        return merge_results(results + [eres], today), stats
+        merged = merge_results(results + [eres], today)
+        if not merged['fields']['name_th']:
+            # คำนำหน้าอังกฤษเพิ่งอ่านได้จาก EasyOCR → ลองแยกแถบชื่อที่อ่านไว้แล้วอีกครั้ง (ไม่อ่านภาพซ้ำ)
+            named = with_name_row(merged, name_words)
+            if named:
+                merged = named
+                stats['name_row'] = True
+        return merged, stats
 
     def _mrz_lines(self, im: np.ndarray) -> list[str]:
         g, _ = prep(im, target_h=max(300, min(1400, im.shape[0] * 2)))
@@ -321,7 +392,7 @@ class Engine:
                 'quad_found': view.quad_found, 'precropped': view.precropped, 'rotation': view.rotation,
                 'laplacian_var': round(lapvar, 1), 'glare_ratio': round(glare_ratio, 4), **real_dbg,
                 'ocr_boxes': stats['ocr_boxes'], 'ocr_second_pass': stats['ocr_second_pass'],
-                'ocr_engines': stats['engines'],
+                'ocr_engines': stats['engines'], 'name_row': bool(stats.get('name_row')),
             },
             'timing': timing,
         }

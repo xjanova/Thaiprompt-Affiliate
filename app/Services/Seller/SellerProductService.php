@@ -13,6 +13,7 @@ use App\Models\VendorStore;
 use App\Services\ImageUploadService;
 use App\Services\Pricing\OnlinePriceSync;
 use App\Services\Pricing\PricingEngine;
+use App\Services\ProductSafety\ProductContentGuard;
 use App\Services\Shop\ShopPresenter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
@@ -635,6 +636,56 @@ class SellerProductService
 
             throw $e;
         }
+    }
+
+    /**
+     * 🛡️ ด่าน AI ก่อนบันทึก (เว็บ + แอป): รูปตรงกับสินค้าไหม / ผิดกฎหมายไหม — null = บันทึกได้
+     *
+     * แก้สินค้าเดิมโดยไม่เปลี่ยนชื่อ/รายละเอียด/ตัวเลือก/รูป (เช่น แก้ราคา สต็อก) = ไม่เรียก AI
+     * เรียกก่อนเปิด transaction เสมอ (รอ AI หลายวินาที)
+     *
+     * @param  array<string, mixed>  $data
+     * @param  array<int, UploadedFile|null>  $newImages
+     * @param  array<string, mixed>|null  $variants  ผลจาก parsePayload (null = ไม่แตะตัวเลือก)
+     * @return array{code: string, message: string, status: int}|null
+     */
+    public function contentDenied(int $userId, string $channel, array $data, array $newImages, ?Product $existing = null, ?array $variants = null): ?array
+    {
+        $newImages = array_values(array_filter($newImages));
+        $optionText = fn (mixed $options) => collect(is_array($options) ? $options : [])
+            ->map(fn ($g) => ($g['name'] ?? '').': '.implode(', ', (array) ($g['values'] ?? [])))
+            ->implode(' | ');
+        $clean = fn (mixed $v) => trim((string) preg_replace('/\s+/u', ' ', (string) $v));
+
+        $before = [];
+        $after = [];
+        foreach (['name', 'short_description', 'description', 'brand'] as $field) {
+            $before[$field] = $clean($existing?->getAttribute($field));
+            $after[$field] = array_key_exists($field, $data) ? $clean($data[$field]) : $before[$field];
+        }
+        $before['options'] = $clean($optionText($existing?->variant_options));
+        $after['options'] = $variants === null ? $before['options'] : $clean($optionText($variants['options'] ?? []));
+
+        if ($existing !== null && $newImages === [] && $before === $after) {
+            return null;
+        }
+
+        // แก้แค่ข้อความ → เทียบกับรูปเดิมทุกรูป (กันเปลี่ยนชื่อเป็นสินค้าอื่นหลังผ่านการตรวจ)
+        $images = $newImages;
+        if ($existing !== null && $before !== $after) {
+            // เปลี่ยนรูปหลักพร้อมกัน → รูปหลักเดิมกำลังจะถูกแทนที่ ไม่ต้องเทียบ
+            if (! (($data['main_image'] ?? null) instanceof UploadedFile)) {
+                $images[] = $existing->getRawOriginal('main_image_url');
+            }
+            $removed = array_filter(explode(',', (string) ($data['deleted_images'] ?? '')));
+            $images = array_merge($images, ProductImage::where('product_id', $existing->id)
+                ->when($removed !== [], fn ($q) => $q->whereNotIn('id', $removed))
+                ->pluck('image_url')->all());
+        }
+
+        $after['category'] = ProductCategory::whereKey($data['category_id'] ?? $existing?->category_id)->value('name');
+
+        return app(ProductContentGuard::class)->inspect($userId, $channel, $after, $images);
     }
 
     /**

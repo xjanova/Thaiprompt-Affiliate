@@ -41,7 +41,11 @@
                     <tbody>
                         @foreach($users as $user)
                             <tr>
-                                <td><input type="checkbox" class="tr-check" value="{{ $user->id }}" x-model.number="selectedIds" aria-label="เลือก {{ $user->name }}"></td>
+                                <td>
+                                    @can('update', $user)
+                                        <input type="checkbox" class="tr-check" value="{{ $user->id }}" x-model.number="selectedIds" aria-label="เลือก {{ $user->name }}">
+                                    @endcan
+                                </td>
                                 <td data-label="ผู้ใช้">
                                     <span class="flex items-center gap-3 min-w-0">
                                         @if($user->line_picture_url)
@@ -66,7 +70,11 @@
                                 <td data-label="วันที่เชื่อมต่อ">{{ $user->line_linked_at?->format('d/m/Y H:i') ?? '-' }}</td>
                                 <td class="act">
                                     <button type="button" class="tr-btn tr-btn-sm" @click="showUserDetail({{ $user->id }})"><i class="fas fa-eye" aria-hidden="true"></i> รายละเอียด</button>
-                                    <button type="button" class="tr-btn tr-btn-sm tr-btn-danger-outline" @click="confirmDisconnect({{ $user->id }}, @js($user->name))"><i class="fas fa-link-slash" aria-hidden="true"></i> ตัดการเชื่อมต่อ</button>
+                                    @can('update', $user)
+                                        <button type="button" class="tr-btn tr-btn-sm tr-btn-danger-outline" @click="confirmDisconnect({{ $user->id }}, @js($user->name))"><i class="fas fa-link-slash" aria-hidden="true"></i> ตัดการเชื่อมต่อ</button>
+                                    @else
+                                        <span class="tr-hint" title="{{ \App\Policies\UserPolicy::STAFF_DENIED_MESSAGE }}"><i class="fas fa-lock" aria-hidden="true"></i> เฉพาะ Super Admin</span>
+                                    @endcan
                                 </td>
                             </tr>
                         @endforeach
@@ -145,7 +153,8 @@ function lineConnectionsManager() {
 
     return {
         selectedIds: [],
-        allUserIds: @js($users->pluck('id')->values()),
+        // เฉพาะบัญชีที่ผู้ดูมีสิทธิ์ตัดการเชื่อมต่อ (บัญชีทีมงานต้องเป็น Super Admin)
+        allUserIds: @js($users->getCollection()->filter(fn ($u) => Gate::allows('update', $u))->pluck('id')->values()),
         showDetailModal: false,
         showConfirmModal: false,
         detailLoading: false,

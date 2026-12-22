@@ -93,14 +93,19 @@
                             <td class="act">
                                 <a href="{{ route('admin.users.show', $u) }}" class="tr-btn tr-btn-sm" title="ดูรายละเอียด"><i class="fas fa-id-card"></i><span class="md:sr-only">ดู</span></a>
                                 @component('admin.users._row-menu')
+                                @can('update', $u)
                                     <a href="{{ route('admin.users.edit', $u) }}" class="tr-btn tr-btn-sm tr-btn-ghost" title="แก้ไข"><i class="fas fa-pen"></i><span>แก้ไข</span></a>
-                                @if(Route::has('admin.users.permissions'))
+                                @else
+                                    <span class="tr-hint px-2 py-1 max-w-[220px]"><i class="fas fa-lock" aria-hidden="true"></i> {{ \App\Policies\UserPolicy::STAFF_DENIED_MESSAGE }}</span>
+                                @endcan
+                                @can('changePermissions', $u)
                                     <a href="{{ route('admin.users.permissions', $u) }}" class="tr-btn tr-btn-sm tr-btn-ghost" title="สิทธิ์"><i class="fas fa-key"></i><span>สิทธิ์</span></a>
-                                @endif
+                                @endcan
                                 @if(Route::has('admin.users.dashboard'))
                                     <a href="{{ route('admin.users.dashboard', $u) }}" class="tr-btn tr-btn-sm tr-btn-ghost" title="แดชบอร์ด"><i class="fas fa-gauge"></i><span>แดชบอร์ด</span></a>
                                 @endif
-                                @unless($u->is_super_admin)
+                                {{-- ระงับ/ลบ: ซ่อนกับตัวเอง super admin และทีมงานที่ผู้ดูไม่มีสิทธิ์ --}}
+                                @if(! $u->is_super_admin && Gate::allows('delete', $u))
                                     {{-- 🔒 ระงับ (ย้อนกลับได้ — เด้งออกจากแอป/เว็บทันที) / ยกเลิกระงับ --}}
                                     @if($u->blocked_at)
                                         <form action="{{ route('admin.users.unsuspend', $u) }}" method="POST" class="inline" data-confirm="ยกเลิกการระงับบัญชีนี้?">
@@ -119,7 +124,7 @@
                                         @method('DELETE')
                                         <button type="submit" class="tr-btn tr-btn-sm tr-btn-ghost text-tr-danger" title="ลบ"><i class="fas fa-trash"></i><span>ลบ</span></button>
                                     </form>
-                                @endunless
+                                @endif
                                 @endcomponent
 </td>
                         </tr>

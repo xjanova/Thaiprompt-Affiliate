@@ -5,7 +5,8 @@ from datetime import date
 import pytest
 
 from app.thai_id import (Box, extract_fields, id_candidates, id_checksum_ok, is_lifelong, parse_english_date,
-                         parse_english_name_line, parse_thai_date, parse_thai_name)
+                         parse_english_name_line, parse_thai_date, parse_thai_name, parse_thai_name_fuzzy, thai_matches_latin,
+                         with_english_name, with_name_row)
 from synth import make_id
 
 TODAY = date(2026, 10, 4)
@@ -105,6 +106,23 @@ def test_parse_thai_name_none():
     assert parse_thai_name('ศาสนา พุทธ') is None
 
 
+@pytest.mark.parametrize('text,en_title,expected', [
+    ('นาบ สมชาย ใจดี', 'Mr.', ('นาย', 'สมชาย', 'ใจดี')),            # เปลี่ยน 1 ตัว
+    ('นาาง มาลี ศรีสุข', 'Mrs.', ('นาง', 'มาลี', 'ศรีสุข')),           # เกิน 1 ตัว
+    ('นางสา มาลี ศรีสุข', 'Miss', ('นางสาว', 'มาลี', 'ศรีสุข')),       # ขาด 1 ตัว (ห้ามกลายเป็น "นาง")
+    ('ชือตัวและชือสกุล นาบ สมชาย ณ อยุธยา', 'Mr.', None),            # นามสกุลหลายคำที่มีคำ 1 ตัวอักษร = ไม่เดา
+    ('นาบ สมชาย ใจดี', None, None),                                # ไม่มีคำนำหน้าอังกฤษยืนยัน
+    ('นาบ สมชาย ใจดี', 'Miss', None),                              # ขัดกับคำนำหน้าอังกฤษ
+    ('นาบ สมชาย', 'Mr.', None),                                   # ไม่มีนามสกุล
+    ('นาบสมชาย ใจดี', 'Mr.', None),                               # คำนำหน้าติดชื่อ ไม่รู้ว่าตัดตรงไหน
+    ('นาบ สมxชาย ใจดี', 'Mr.', None),                             # อักษรอังกฤษปน
+    ('ศาสนา พุทธ ไทย', 'Mr.', None),
+])
+def test_parse_thai_name_fuzzy_needs_english_title(text, en_title, expected):
+    p = parse_thai_name_fuzzy(text, en_title)
+    assert (p and (p['title'], p['first'], p['last'])) == expected
+
+
 def test_parse_english_name_lines():
     assert parse_english_name_line('Name Mr. Somchai') == ('name', {'title': 'Mr.', 'first': 'Somchai'})
     assert parse_english_name_line('Name Miss Malee') == ('name', {'title': 'Miss', 'first': 'Malee'})
@@ -158,6 +176,120 @@ def test_extract_fields_full_card():
     # ไทย/อังกฤษตรงกัน + checksum ผ่าน → ความมั่นใจสูง
     assert r['ocr_confidence'] >= 0.85
     assert r['name_parts']['th'] == {'title': 'นาย', 'first': 'สมชาย', 'last': 'ใจดี'}
+
+
+def _with_name(text, conf=0.9, en_title='Mr.', en_first='Somchai'):
+    """บัตรเต็มใบที่บรรทัดชื่อไทยอ่านได้เป็น text (None = ไม่มีบรรทัดนั้น)"""
+    boxes, W, H = _card_boxes(make_id('110370207181'))
+    out = []
+    for b in boxes:
+        if b.text == 'นาย สมชาย ใจดี':
+            if text is None:
+                continue
+            b = Box(text, conf, b.x0, b.y0, b.x1, b.y1)
+        elif b.text == 'Name Mr. Somchai':
+            b = Box(f'Name {en_title} {en_first}', b.conf, b.x0, b.y0, b.x1, b.y1)
+        out.append(b)
+    return extract_fields(out, W, H, TODAY)
+
+
+def test_missing_thai_name_can_never_reach_the_auto_approve_line():
+    """ที่มาของ 1.1.3: ชื่อไทยว่าง = ocr_confidence ไม่เกิน 0.75 เสมอ (backend ต้องการ 0.80)"""
+    r = _with_name(None, conf=1.0)
+    assert r['fields']['name_th'] is None and r['ocr_confidence'] <= 0.75
+
+
+def test_title_off_by_one_is_accepted_only_with_enough_confidence():
+    r = _with_name('นาบ สมชาย ใจดี')
+    assert r['fields']['name_th'] == 'นาย สมชาย ใจดี' and r['ocr_confidence'] >= 0.80
+    low = _with_name('นาบ สมชาย ใจดี', conf=0.30)         # EasyOCR บนบัตรจริงได้ ~0.3
+    assert low['fields']['name_th'] is None and low['ocr_confidence'] <= 0.75
+
+
+def test_off_by_one_title_still_needs_the_name_to_match_english():
+    assert _with_name('นาบ สบชาย ใจดี', conf=0.95)['fields']['name_th'] is None      # สบชาย ≠ Somchai
+
+
+def test_miss_is_not_shortened_to_mrs():
+    r = _with_name('นางสาา สมหญิง ใจดี', en_title='Miss', en_first='Somying')
+    assert r['fields']['name_th'] == 'นางสาว สมหญิง ใจดี'
+
+
+def test_exact_title_is_unchanged_even_when_english_title_differs():
+    assert _with_name('นาย สมชาย ใจดี', en_title='Miss')['fields']['name_th'] == 'นาย สมชาย ใจดี'
+
+
+def _row(*words):
+    """ผลอ่านแถบชื่อ: แต่ละคำอ่านสองครั้งได้ค่าเดียวกัน (หรือส่ง list เองเพื่อให้อ่านได้ต่างกัน)"""
+    return [w if isinstance(w, list) else [(w, 0.9), (w, 0.85)] for w in words]
+
+
+def test_name_row_fills_only_the_name():
+    base = _with_name(None)
+    r = with_name_row(base, _row('นาย', 'สมชาย', 'ใจดี'))
+    assert r['fields']['name_th'] == 'นาย สมชาย ใจดี' and r['name_parts']['th']['last'] == 'ใจดี'
+    assert {k: v for k, v in r['fields'].items() if k != 'name_th'} == \
+        {k: v for k, v in base['fields'].items() if k != 'name_th'}
+    assert r['ocr_confidence'] >= 0.80 and base['fields']['name_th'] is None      # ผลเดิมไม่ถูกแก้
+
+
+def test_name_row_picks_the_read_that_matches_english():
+    # อ่านผิดบ่อยกว่าและมั่นใจกว่า แต่ออกเสียงไม่ตรงกับ Somchai Jaidee (เจอจริงกับบัตรจำลอง)
+    r = with_name_row(_with_name(None), _row('นาบ', [('สบชาย', 0.94), ('สบชาย', 0.93), ('สมชาย', 0.80)],
+                                             [('ใจถี', 0.94), ('ใจดี', 0.75)]))
+    assert r['fields']['name_th'] == 'นาย สมชาย ใจดี'
+
+
+@pytest.mark.parametrize('words', [
+    _row('นาย', 'สบชาย', 'ใจดี'),                       # ไม่ตรงอังกฤษเลยสักครั้ง ถึงจะอ่านซ้ำได้เหมือนกัน
+    _row('นาย', 'สมชาย', 'ใจถี'),
+    _row('นางสาว', 'สมชาย', 'ใจดี'),                    # คำนำหน้าขัดกับ Mr.
+    _row('นาย', 'สมชาย'),                              # ไม่มีนามสกุล
+    _row('นาย', 'สมชาย', [('ใจดี', 0.59)]),              # มั่นใจไม่พอ
+    [],
+])
+def test_name_row_rejects_weak_evidence(words):
+    assert with_name_row(_with_name(None), words) is None
+
+
+def test_name_row_needs_a_full_english_name():
+    base = _with_name(None)
+    for k in ('title', 'first', 'last'):
+        en = {**base['name_parts']['en'], k: None}
+        res = {**base, 'name_parts': {'th': None, 'en': en}}
+        assert with_name_row(res, _row('นาย', 'สมชาย', 'ใจดี')) is None
+
+
+def test_english_name_fills_only_missing_parts():
+    base = _with_name(None)
+    res = {**base, 'name_parts': {'th': None, 'en': {'title': None, 'first': None, 'last': 'Jaidee'}}}
+    r = with_english_name(res, [('Name Mr. Somchai', 0.9), ('Last name Xxxxxx', 0.9)])
+    assert r['name_parts']['en'] == {'title': 'Mr.', 'first': 'Somchai', 'last': 'Jaidee'}
+    assert r['fields']['name_en'] == 'Mr. Somchai Jaidee'
+    assert with_english_name(res, [('Name Mr. Somchai', 0.4)]) is res
+
+
+@pytest.mark.parametrize('thai,latin', [
+    ('สมชาย', 'Somchai'), ('ใจดี', 'Jaidee'), ('ณัฐวุฒิ', 'Natthawut'), ('พงษ์พิทักษ์', 'Phongphithak'),
+    ('กัญญารัตน์', 'Kanyarat'), ('สุวรรณภูมิ', 'Suwannaphum'), ('จันทร์เพ็ญ', 'Chanpen'), ('ธีรศักดิ์', 'Theerasak'),
+    ('เจริญรุ่งเรือง', 'Charoenrungrueang'), ('ทองคำ', 'Thongkham'), ('ศิริพร', 'Siriporn'), ('ทรงพล', 'Songpon'),
+    ('หทัยรัตน์', 'Hathairat'), ('วงศ์สุวรรณ', 'Wongsuwan'), ('อรุณ', 'Arun'), ('กิตติศักดิ์', 'Kittisak'),
+])
+def test_thai_matches_latin(thai, latin):
+    assert thai_matches_latin(thai, latin)
+
+
+@pytest.mark.parametrize('thai,latin', [
+    ('สบชาย', 'Somchai'), ('ใจถี', 'Jaidee'), ('บาลี', 'Malee'), ('ภัญญารัตน์', 'Kanyarat'), ('ทองกำ', 'Thongkham'),
+    ('ธีศักดิ์', 'Theerasak'), ('พบงษ์พิทักษ์', 'Phongphithak'), ('สุวรรณภูบิ', 'Suwannaphum'), ('มาลี', 'Somchai'),
+    ('ญณ์ัชฐวุฒิ', 'Natthawut'), ('สมชาย', None), ('', 'Somchai'), ('Somchai', 'Somchai'),
+])
+def test_thai_matches_latin_rejects_lookalikes(thai, latin):
+    assert not thai_matches_latin(thai, latin)
+
+
+def test_split_sara_am_is_composed():
+    assert parse_thai_name('นาง บุญเรือน ทองค\u0e4d\u0e32')['last'] == 'ทองคำ'
 
 
 def test_extract_fields_lifelong():
