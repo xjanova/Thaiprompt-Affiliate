@@ -33,11 +33,11 @@
         </div>
     @endif
 
-    <form action="{{ route('admin.seo.store') }}" method="POST" style="display:flex; flex-direction:column; gap:18px;">
+    <form action="{{ route('admin.seo.store') }}" method="POST" class="grid xl:grid-cols-2 gap-4 items-start">
         @csrf
 
         {{-- ═══ ส่วนที่ 1: ระบุหน้า ═══ --}}
-        <div class="tp-card">
+        <div class="tp-card xl:col-span-2">
             <div class="tp-section-h" style="display:flex; align-items:center; gap:9px; font-size:14px; font-weight:700; margin-bottom:16px;">
                 <i class="fas fa-file-lines" style="color:var(--accent1);"></i> ระบุหน้า
             </div>
@@ -173,7 +173,7 @@
             </div>
             <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px;">
                 <label class="tp-well" style="display:flex; align-items:center; gap:12px; padding:14px; border-radius:14px; cursor:pointer;">
-                    <input type="checkbox" name="index" value="1" @checked(old('index', true))
+                    <input type="checkbox" name="index" value="1" @checked($errors->any() ? old('index') : true)
                            style="accent-color:var(--accent1); width:18px; height:18px; flex:0 0 auto;">
                     <span>
                         <span style="display:block; font-weight:700; font-size:13px; color:var(--ink);">Index</span>
@@ -181,7 +181,7 @@
                     </span>
                 </label>
                 <label class="tp-well" style="display:flex; align-items:center; gap:12px; padding:14px; border-radius:14px; cursor:pointer;">
-                    <input type="checkbox" name="follow" value="1" @checked(old('follow', true))
+                    <input type="checkbox" name="follow" value="1" @checked($errors->any() ? old('follow') : true)
                            style="accent-color:var(--accent1); width:18px; height:18px; flex:0 0 auto;">
                     <span>
                         <span style="display:block; font-weight:700; font-size:13px; color:var(--ink);">Follow</span>
@@ -192,7 +192,7 @@
         </div>
 
         {{-- ── ปุ่ม ── --}}
-        <div style="display:flex; align-items:center; gap:12px;">
+        <div class="xl:col-span-2" style="display:flex; align-items:center; gap:12px;">
             <button type="submit" class="tp-btn tp-btn-primary" style="flex:1; justify-content:center;">
                 <i class="fas fa-floppy-disk"></i> บันทึก SEO Meta
             </button>

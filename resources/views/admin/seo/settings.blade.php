@@ -40,7 +40,7 @@
         </div>
     @endif
 
-    <form action="{{ route('admin.seo.settings.update') }}" method="POST" style="display:flex; flex-direction:column; gap:18px;">
+    <form action="{{ route('admin.seo.settings.update') }}" method="POST" class="grid xl:grid-cols-2 gap-4 items-start">
         @csrf
         @method('PUT')
 
@@ -121,7 +121,7 @@
         </div>
 
         {{-- ── ปุ่ม ── --}}
-        <div style="display:flex; align-items:center; gap:12px;">
+        <div class="xl:col-span-2" style="display:flex; align-items:center; gap:12px;">
             <button type="submit" class="tp-btn tp-btn-primary" style="flex:1; justify-content:center;">
                 <i class="fas fa-floppy-disk"></i> บันทึกการตั้งค่า
             </button>

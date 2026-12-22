@@ -1,80 +1,54 @@
 {{-- รายงาน POS --}}
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
+
 @section('title', $pageTitle ?? 'รายงาน POS')
 
 @section('content')
-<div class="">
-    <div class="">
-        <div class="mb-8 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-            <div>
-                <nav class="flex mb-3 text-sm">
-                    <a href="{{ route('admin.unified-reports.index') }}" class="text-tr-muted hover:text-tr-info">ศูนย์รายงาน</a>
-                    <span class="mx-2 text-tr-muted">/</span>
-                    <span class="text-tr-ink font-medium">POS</span>
-                </nav>
-                <h1 class="text-2xl font-bold text-tr-ink flex items-center gap-3">
-                    <div class="p-2 rounded-xl bg-tr-navy">
-                        <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>
-                        </svg>
-                    </div>
-                    {{ $pageTitle }}
-                </h1>
-            </div>
-            <a href="{{ route('admin.unified-reports.export', ['type' => 'pos', 'period' => $period]) }}"
-               class="inline-flex items-center px-4 py-2 hover:opacity-90 text-white font-medium rounded-lg shadow bg-tr-success-fill">Export Excel</a>
-        </div>
+@include('admin.unified-reports._head', ['title' => 'รายงาน POS', 'icon' => 'fa-cash-register', 'sub' => 'ยอดขายหน้าร้าน', 'type' => 'pos'])
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-8">
-            <div class="rounded-xl p-6 border border-tr-border bg-tr-surface">
-                <p class="text-sm font-medium text-tr-muted">Transaction ทั้งหมด</p>
-                <p class="text-3xl font-bold text-tr-ink mt-2">{{ number_format($report['summary']['total_transactions'] ?? 0) }}</p>
-            </div>
-            <div class="rounded-xl p-6 border border-tr-border bg-tr-surface">
-                <p class="text-sm font-medium text-tr-muted">รายได้รวม</p>
-                <p class="text-3xl font-bold text-tr-success mt-2">฿{{ number_format($report['summary']['total_revenue'] ?? 0, 2) }}</p>
-            </div>
-            <div class="rounded-xl p-6 border border-tr-border bg-tr-surface">
-                <p class="text-sm font-medium text-tr-muted">เฉลี่ย/Transaction</p>
-                <p class="text-3xl font-bold text-tr-ink mt-2">฿{{ number_format($report['summary']['average_transaction'] ?? 0, 2) }}</p>
-            </div>
-        </div>
+@php
+    $s = $report['summary'] ?? [];
+    $hours = collect($report['peak_hours'] ?? []);
+    $hourLabels = $hours->map(fn ($h) => sprintf('%02d:00', data_get($h, 'hour', 0)))->all();
+    $methodLabels = ['cash' => 'เงินสด', 'card' => 'บัตร', 'credit_card' => 'บัตรเครดิต', 'debit_card' => 'บัตรเดบิต', 'qr' => 'สแกน QR', 'qr_code' => 'สแกน QR', 'promptpay' => 'พร้อมเพย์', 'transfer' => 'โอนเงิน', 'bank_transfer' => 'โอนเงิน', 'wallet' => 'กระเป๋าเงิน'];
+@endphp
 
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div class="rounded-xl p-6 border border-tr-border bg-tr-surface">
-                <h3 class="text-lg font-semibold text-tr-ink mb-4">ชั่วโมงขายดี</h3>
-                <div class="space-y-2 max-h-80 overflow-y-auto">
-                    @forelse(($report['peak_hours'] ?? []) as $hour)
-                    <div class="flex items-center justify-between p-3 rounded-lg bg-tr-sunken">
-                        <span class="text-tr-ink">{{ sprintf('%02d:00', $hour['hour'] ?? 0) }}</span>
-                        <div class="text-right">
-                            <span class="font-semibold text-tr-ink">{{ $hour['transactions'] ?? 0 }} tx</span>
-                            <span class="text-tr-success text-sm ml-2">฿{{ number_format($hour['revenue'] ?? 0, 0) }}</span>
-                        </div>
-                    </div>
-                    @empty
-                    <p class="text-tr-muted text-center py-4">ไม่มีข้อมูล</p>
-                    @endforelse
-                </div>
-            </div>
-
-            <div class="rounded-xl p-6 border border-tr-border bg-tr-surface">
-                <h3 class="text-lg font-semibold text-tr-ink mb-4">วิธีชำระเงิน</h3>
-                <div class="space-y-3">
-                    @forelse(($report['payment_methods'] ?? []) as $method)
-                    <div class="flex items-center justify-between p-3 rounded-lg bg-tr-sunken">
-                        <span class="text-tr-ink capitalize">{{ $method['payment_method'] ?? 'N/A' }}</span>
-                        <div class="text-right">
-                            <span class="font-semibold text-tr-ink">฿{{ number_format($method['total'] ?? 0, 2) }}</span>
-                            <span class="text-tr-muted text-sm ml-2">({{ $method['count'] ?? 0 }})</span>
-                        </div>
-                    </div>
-                    @empty
-                    <p class="text-tr-muted text-center py-4">ไม่มีข้อมูล</p>
-                    @endforelse
-                </div>
-            </div>
-        </div>
+<div class="space-y-4 md:space-y-5">
+    <div class="grid grid-cols-2 xl:grid-cols-3 gap-3 md:gap-4">
+        <x-royal.kpi label="ธุรกรรมทั้งหมด" icon="fa-receipt" :value="number_format($s['total_transactions'] ?? 0)" />
+        <x-royal.kpi label="รายได้รวม" icon="fa-baht-sign" tone="success" :value="'฿'.number_format($s['total_revenue'] ?? 0, 2)" />
+        <x-royal.kpi label="เฉลี่ย/ธุรกรรม" icon="fa-calculator" tone="info" class="col-span-2 xl:col-span-1" :value="'฿'.number_format($s['average_transaction'] ?? 0, 2)" />
     </div>
+
+    {{-- จำนวนธุรกรรมกับยอดเงินคนละหน่วย จึงแยกเป็นสองกราฟ --}}
+    <div class="grid xl:grid-cols-2 gap-4 md:gap-5">
+        @include('admin.unified-reports._chart', ['title' => 'ธุรกรรมตามชั่วโมง', 'icon' => 'fa-clock', 'cfg' => [
+            'type' => 'bar', 'labels' => $hourLabels,
+            'series' => [['label' => 'ธุรกรรม', 'data' => $hours->map(fn ($h) => data_get($h, 'transactions', 0))->all(), 'color' => '--tr-chart']],
+        ]])
+        @include('admin.unified-reports._chart', ['title' => 'ยอดขายตามชั่วโมง', 'icon' => 'fa-baht-sign', 'cfg' => [
+            'type' => 'bar', 'money' => true, 'labels' => $hourLabels,
+            'series' => [['label' => 'ยอดขาย', 'data' => $hours->map(fn ($h) => data_get($h, 'revenue', 0))->all(), 'color' => '--tr-gold-line']],
+        ]])
+    </div>
+
+    <x-royal.card title="วิธีชำระเงิน" icon="fa-credit-card" flush>
+        <div class="tr-table-wrap">
+            <table class="tr-table">
+                <thead><tr><th>วิธีชำระ</th><th class="num">รายการ</th><th class="num">ยอดรวม</th></tr></thead>
+                <tbody>
+                    @forelse(($report['payment_methods'] ?? []) as $row)
+                        <tr>
+                            <td data-label="วิธีชำระ">{{ $methodLabels[data_get($row, 'payment_method')] ?? data_get($row, 'payment_method') ?? '—' }}</td>
+                            <td data-label="รายการ" class="num">{{ number_format(data_get($row, 'count', 0)) }}</td>
+                            <td data-label="ยอดรวม" class="num">฿{{ number_format(data_get($row, 'total', 0), 2) }}</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="3" class="full"><x-royal.empty /></td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </x-royal.card>
 </div>
 @endsection

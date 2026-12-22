@@ -89,66 +89,50 @@
             <span class="tp-muted" style="font-size:12px;">ทั้งหมด {{ number_format($stats['total']) }} รายการ</span>
         </div>
 
-        <div style="overflow-x:auto;">
-            <table style="min-width:100%; border-collapse:collapse;">
+        <div class="tr-table-wrap">
+            <table class="tr-table">
                 <thead>
-                    <tr style="text-align:left;">
-                        <th style="padding:11px 18px; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px;">ประเภทหน้า</th>
-                        <th style="padding:11px 16px; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px;">ภาษา</th>
-                        <th style="padding:11px 16px; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px;">Meta Title</th>
-                        <th style="padding:11px 16px; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px;">Robots</th>
-                        <th style="padding:11px 16px; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px; text-align:center;">JSON-LD</th>
-                        <th style="padding:11px 18px; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px; text-align:right;">จัดการ</th>
+                    <tr>
+                        <th>ประเภทหน้า</th>
+                        <th>ภาษา</th>
+                        <th>Meta Title</th>
+                        <th>Robots</th>
+                        <th class="text-center">JSON-LD</th>
+                        <th class="num">จัดการ</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse($seoMetas as $seo)
-                        <tr style="box-shadow:var(--inset-sm);">
-                            <td style="padding:12px 18px; font-size:13px; font-weight:700; color:var(--ink);">
-                                {{ $seo->page_type }}
-                            </td>
-                            <td style="padding:12px 16px;">
-                                <span class="tp-pill tp-pill-soft" style="font-size:11px; padding:2px 9px; text-transform:uppercase;">{{ $seo->language }}</span>
-                            </td>
-                            <td style="padding:12px 16px; font-size:13px; color:var(--ink2); max-width:360px;">
-                                {{ Str::limit($seo->meta_title, 64) ?: '—' }}
-                            </td>
-                            <td style="padding:12px 16px;">
-                                <span class="tp-pill" style="font-size:11px; padding:2px 9px; {{ $seo->index ? 'background:rgba(90,160,126,.16); color:#4f9e7e;' : 'background:rgba(217,83,79,.14); color:var(--tr-danger);' }}">
-                                    {{ $seo->robots }}
-                                </span>
-                            </td>
-                            <td style="padding:12px 16px; text-align:center;">
+                        <tr>
+                            <td data-label="ประเภทหน้า"><strong>{{ $seo->page_type }}</strong></td>
+                            <td data-label="ภาษา"><span class="tp-pill tp-pill-soft" style="text-transform:uppercase;">{{ $seo->language }}</span></td>
+                            <td data-label="Meta Title">{{ Str::limit($seo->meta_title, 64) ?: '—' }}</td>
+                            <td data-label="Robots"><span class="{{ $seo->index ? 'text-tr-success' : 'text-tr-danger' }}">{{ $seo->robots }}</span></td>
+                            <td data-label="JSON-LD" class="text-center">
                                 @if(filled($seo->structured_data))
-                                    <i class="fas fa-circle-check" style="color:var(--tr-success);" title="มี Structured Data"></i>
+                                    <i class="fas fa-circle-check text-tr-success" title="มี Structured Data"></i>
                                 @else
-                                    <i class="fas fa-minus" style="color:var(--ink2); opacity:.5;" title="ยังไม่มี"></i>
+                                    <i class="fas fa-minus text-tr-muted" title="ยังไม่มี"></i>
                                 @endif
                             </td>
-                            <td style="padding:12px 18px; text-align:right; white-space:nowrap;">
-                                <a href="{{ route('admin.seo.edit', $seo) }}" class="tp-icon-btn" title="แก้ไข" style="margin-left:auto;">
-                                    <i class="fas fa-pen"></i>
-                                </a>
-                                <form action="{{ route('admin.seo.destroy', $seo) }}" method="POST" style="display:inline-block; margin-left:6px;"
-                                      onsubmit="return confirm('ยืนยันการลบ SEO Meta ของหน้า {{ $seo->page_type }} ({{ $seo->language }})?');">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="tp-icon-btn" title="ลบ" style="color:var(--tr-danger);">
-                                        <i class="fas fa-trash-can"></i>
-                                    </button>
-                                </form>
+                            <td data-label="จัดการ" class="num">
+                                <div class="inline-flex gap-2">
+                                    <a href="{{ route('admin.seo.edit', $seo) }}" class="tp-icon-btn" title="แก้ไข" aria-label="แก้ไข"><i class="fas fa-pen"></i></a>
+                                    <form action="{{ route('admin.seo.destroy', $seo) }}" method="POST"
+                                          data-confirm="ยืนยันการลบ SEO Meta ของหน้า {{ $seo->page_type }} ({{ $seo->language }})?" data-confirm-tone="danger">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="tp-icon-btn text-tr-danger" title="ลบ" aria-label="ลบ"><i class="fas fa-trash-can"></i></button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" style="padding:48px 18px; text-align:center;">
-                                <div style="color:var(--ink2); font-size:14px;">
-                                    <i class="fas fa-inbox" style="font-size:26px; display:block; margin-bottom:10px; opacity:.5;"></i>
-                                    ยังไม่มีข้อมูล SEO Meta
-                                </div>
-                                <a href="{{ route('admin.seo.create') }}" class="tp-btn tp-btn-primary" style="margin-top:14px;">
-                                    <i class="fas fa-plus"></i> เพิ่ม SEO Meta แรก
-                                </a>
+                            <td colspan="6" class="full">
+                                <x-royal.empty title="ยังไม่มีข้อมูล SEO Meta">
+                                    <a href="{{ route('admin.seo.create') }}" class="tp-btn tp-btn-primary"><i class="fas fa-plus"></i> เพิ่ม SEO Meta แรก</a>
+                                </x-royal.empty>
                             </td>
                         </tr>
                     @endforelse

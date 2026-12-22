@@ -1,293 +1,139 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'ส่งการแจ้งเตือนใหม่')
 
 @section('content')
-<div class="space-y-6">
-    <!-- Header -->
-    <div class="flex items-center gap-4">
-        <a href="{{ route('admin.notifications.index') }}" class="text-tr-muted hover:text-tr-ink">
-            ← กลับ
-        </a>
-        <div>
-            <h1 class="text-2xl font-bold text-tr-ink">ส่งการแจ้งเตือนใหม่</h1>
-            <p class="text-sm text-tr-muted mt-1">ส่งการแจ้งเตือนให้กับสมาชิกรายบุคคลหรือทั้งหมด</p>
+<x-royal.page-header title="ส่งการแจ้งเตือนใหม่" icon="fa-paper-plane" sub="ส่งการแจ้งเตือนให้กับสมาชิกรายบุคคลหรือทั้งหมด" :back="route('admin.notifications.index')" />
+
+@php
+    // ค่าเริ่มต้นจากเทมเพลตที่เลือกมา (?template=ID) — ค่าที่พิมพ์ไว้ก่อน validate ไม่ผ่านชนะเสมอ
+    $val = fn ($key, $default = null) => old($key, $prefill?->{$key} ?? $default);
+    $on = fn ($key) => $errors->any() || old('_token') ? old($key) : $prefill?->{$key};
+    $recipient = old('recipient_type', 'all');
+    $selectedUsers = array_map('intval', (array) old('user_ids', []));
+    $types = ['system' => 'ระบบ', 'announcement' => 'ประกาศ', 'alert' => 'แจ้งเตือน', 'wallet' => 'กระเป๋าเงิน', 'commission' => 'คอมมิชชั่น'];
+    // เทมเพลตมีประเภทที่ฟอร์มหลักไม่มี (ถอน/ฝากเงิน) — เติมตัวเลือกให้ ไม่ให้ค่าถูกเปลี่ยนเงียบ ๆ
+    if ($prefill && ! isset($types[$prefill->type])) {
+        $types[$prefill->type] = $prefill->type_label;
+    }
+@endphp
+
+<div class="space-y-4 md:space-y-5">
+    <x-royal.card title="เทมเพลตสำเร็จรูป" icon="fa-wand-magic-sparkles" hint="เลือกเทมเพลตเพื่อกรอกข้อมูลอัตโนมัติ">
+        <div class="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-3">
+            @foreach([
+                ['system_update', 'fa-gear', 'อัปเดตระบบ', 'แจ้งเตือนการอัปเดตระบบ'],
+                ['promotion', 'fa-gift', 'โปรโมชั่น', 'ประกาศโปรโมชั่นพิเศษ'],
+                ['maintenance', 'fa-screwdriver-wrench', 'ปรับปรุงระบบ', 'แจ้งปิดปรับปรุงระบบ'],
+                ['welcome', 'fa-hand', 'ต้อนรับสมาชิกใหม่', 'ข้อความต้อนรับ'],
+                ['payment_success', 'fa-circle-check', 'การเงินสำเร็จ', 'แจ้งเตือนธุรกรรมสำเร็จ'],
+                ['important_alert', 'fa-triangle-exclamation', 'แจ้งเตือนสำคัญ', 'ข้อความสำคัญเร่งด่วน'],
+            ] as [$key, $icon, $name, $desc])
+                <button type="button" onclick="useTemplate('{{ $key }}')" class="tr-card p-4 text-left hover:bg-tr-sunken">
+                    <i class="fas {{ $icon }} text-tr-gold-ink text-xl" aria-hidden="true"></i>
+                    <span class="block mt-2 font-semibold text-tr-ink">{{ $name }}</span>
+                    <span class="block text-sm text-tr-muted">{{ $desc }}</span>
+                </button>
+            @endforeach
         </div>
-    </div>
+    </x-royal.card>
 
-    <!-- Templates Section -->
-    <div class="rounded-lg p-6 bg-tr-surface" x-data="{ selectedTemplate: null }">
-        <h3 class="text-lg font-semibold text-tr-ink mb-4">📋 เทมเพลตสำเร็จรูป</h3>
-        <p class="text-sm text-tr-muted mb-4">เลือกเทมเพลตเพื่อกรอกข้อมูลอัตโนมัติ</p>
-
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <!-- Template 1: System Update -->
-            <button type="button" @click="useTemplate('system_update')"
-                    class="p-4 border-2 border-tr-border hover:border-tr-info rounded-lg text-left transition">
-                <div class="text-3xl mb-2">⚙️</div>
-                <h4 class="font-semibold text-tr-ink">อัปเดตระบบ</h4>
-                <p class="text-sm text-tr-muted mt-1">แจ้งเตือนการอัปเดตระบบ</p>
-            </button>
-
-            <!-- Template 2: Promotion -->
-            <button type="button" @click="useTemplate('promotion')"
-                    class="p-4 border-2 border-tr-border hover:border-tr-info rounded-lg text-left transition">
-                <div class="text-3xl mb-2">🎉</div>
-                <h4 class="font-semibold text-tr-ink">โปรโมชั่น</h4>
-                <p class="text-sm text-tr-muted mt-1">ประกาศโปรโมชั่นพิเศษ</p>
-            </button>
-
-            <!-- Template 3: Maintenance -->
-            <button type="button" @click="useTemplate('maintenance')"
-                    class="p-4 border-2 border-tr-border hover:border-tr-info rounded-lg text-left transition">
-                <div class="text-3xl mb-2">🔧</div>
-                <h4 class="font-semibold text-tr-ink">ปรับปรุงระบบ</h4>
-                <p class="text-sm text-tr-muted mt-1">แจ้งปิดปรับปรุงระบบ</p>
-            </button>
-
-            <!-- Template 4: Welcome -->
-            <button type="button" @click="useTemplate('welcome')"
-                    class="p-4 border-2 border-tr-border hover:border-tr-info rounded-lg text-left transition">
-                <div class="text-3xl mb-2">👋</div>
-                <h4 class="font-semibold text-tr-ink">ต้อนรับสมาชิกใหม่</h4>
-                <p class="text-sm text-tr-muted mt-1">ข้อความต้อนรับ</p>
-            </button>
-
-            <!-- Template 5: Payment Success -->
-            <button type="button" @click="useTemplate('payment_success')"
-                    class="p-4 border-2 border-tr-border hover:border-tr-info rounded-lg text-left transition">
-                <div class="text-3xl mb-2">💰</div>
-                <h4 class="font-semibold text-tr-ink">การเงินสำเร็จ</h4>
-                <p class="text-sm text-tr-muted mt-1">แจ้งเตือนธุรกรรมสำเร็จ</p>
-            </button>
-
-            <!-- Template 6: Important Alert -->
-            <button type="button" @click="useTemplate('important_alert')"
-                    class="p-4 border-2 border-tr-border hover:border-tr-info rounded-lg text-left transition">
-                <div class="text-3xl mb-2">⚠️</div>
-                <h4 class="font-semibold text-tr-ink">แจ้งเตือนสำคัญ</h4>
-                <p class="text-sm text-tr-muted mt-1">ข้อความสำคัญเร่งด่วน</p>
-            </button>
-        </div>
-    </div>
-
-    <!-- Form -->
-    <form action="{{ route('admin.notifications.store') }}" method="POST" class="rounded-lg p-6 bg-tr-surface" id="notificationForm">
+    <form action="{{ route('admin.notifications.store') }}" method="POST" id="notificationForm" class="grid xl:grid-cols-3 gap-4 md:gap-5 items-start" data-once>
         @csrf
 
-        <div class="space-y-6">
-            <!-- Recipient Type -->
-            <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">
-                    ผู้รับ <span class="text-tr-danger">*</span>
-                </label>
-                <div class="space-y-2">
-                    <label class="flex items-center">
-                        <input type="radio" name="recipient_type" value="all" checked
-                               class="w-4 h-4 text-tr-info border-tr-field focus:ring-tr-gold-line"
-                               onchange="toggleUserSelect()">
-                        <span class="ml-2 text-sm text-tr-ink">สมาชิกทั้งหมด (ประกาศ)</span>
-                    </label>
-                    <label class="flex items-center">
-                        <input type="radio" name="recipient_type" value="single"
-                               class="w-4 h-4 text-tr-info border-tr-field focus:ring-tr-gold-line"
-                               onchange="toggleUserSelect()">
-                        <span class="ml-2 text-sm text-tr-ink">สมาชิกรายบุคคล</span>
-                    </label>
-                    <label class="flex items-center">
-                        <input type="radio" name="recipient_type" value="multiple"
-                               class="w-4 h-4 text-tr-info border-tr-field focus:ring-tr-gold-line"
-                               onchange="toggleUserSelect()">
-                        <span class="ml-2 text-sm text-tr-ink">หลายคน</span>
-                    </label>
-                </div>
-            </div>
-
-            <!-- User Selection -->
-            <div id="userSelectDiv" style="display: none;">
-                <label class="block text-sm font-medium text-tr-ink mb-2">
-                    เลือกสมาชิก <span class="text-tr-danger">*</span>
-                </label>
-                <select name="user_ids[]" id="userSelect" multiple
-                        class="w-full px-4 py-2 border border-tr-field rounded-lg focus:ring-2 focus:ring-tr-gold-line @error('user_ids') border-tr-danger @enderror"
-                        size="10">
-                    @foreach($users as $user)
-                        <option value="{{ $user->id }}">{{ $user->name }} ({{ $user->email }})</option>
-                    @endforeach
-                </select>
-                <p class="mt-1 text-xs text-tr-muted">กด Ctrl/Cmd + คลิก เพื่อเลือกหลายคน</p>
-                @error('user_ids')
-                    <p class="mt-1 text-sm text-tr-danger">{{ $message }}</p>
-                @enderror
-            </div>
-
-            <!-- Type -->
-            <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">
-                    ประเภท <span class="text-tr-danger">*</span>
-                </label>
-                <select name="type" required
-                        class="w-full px-4 py-2 border border-tr-field rounded-lg focus:ring-2 focus:ring-tr-gold-line @error('type') border-tr-danger @enderror"
-                        onchange="updateIcon()">
-                    <option value="system">ระบบ</option>
-                    <option value="announcement" selected>ประกาศ</option>
-                    <option value="alert">แจ้งเตือน</option>
-                    <option value="wallet">กระเป๋าเงิน</option>
-                    <option value="commission">คอมมิชชั่น</option>
-                </select>
-                @error('type')
-                    <p class="mt-1 text-sm text-tr-danger">{{ $message }}</p>
-                @enderror
-            </div>
-
-            <!-- Title -->
-            <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">
-                    หัวข้อ <span class="text-tr-danger">*</span>
-                </label>
-                <input type="text" name="title" value="{{ old('title') }}" required
-                       class="w-full px-4 py-2 border border-tr-field rounded-lg focus:ring-2 focus:ring-tr-gold-line @error('title') border-tr-danger @enderror"
-                       placeholder="เช่น ประกาศสำคัญ">
-                @error('title')
-                    <p class="mt-1 text-sm text-tr-danger">{{ $message }}</p>
-                @enderror
-            </div>
-
-            <!-- Message -->
-            <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">
-                    ข้อความ <span class="text-tr-danger">*</span>
-                </label>
-                <textarea name="message" rows="5" required
-                          class="w-full px-4 py-2 border border-tr-field rounded-lg focus:ring-2 focus:ring-tr-gold-line @error('message') border-tr-danger @enderror"
-                          placeholder="รายละเอียดการแจ้งเตือน">{{ old('message') }}</textarea>
-                @error('message')
-                    <p class="mt-1 text-sm text-tr-danger">{{ $message }}</p>
-                @enderror
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <!-- Action URL -->
+        <x-royal.card title="ข้อความ" icon="fa-message" class="xl:col-span-2">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-sm font-medium text-tr-ink mb-2">
-                        URL ปุ่มดำเนินการ
-                    </label>
-                    <input type="text" name="action_url" value="{{ old('action_url') }}"
-                           class="w-full px-4 py-2 border border-tr-field rounded-lg focus:ring-2 focus:ring-tr-gold-line @error('action_url') border-tr-danger @enderror"
-                           placeholder="https://example.com">
-                    <p class="mt-1 text-xs text-tr-muted">URL ที่จะเปิดเมื่อคลิกปุ่ม (ถ้ามี)</p>
-                    @error('action_url')
-                        <p class="mt-1 text-sm text-tr-danger">{{ $message }}</p>
-                    @enderror
+                    <label class="tr-label">ประเภท <span class="req">*</span></label>
+                    <select name="type" required class="tr-select w-full" onchange="updateIcon()">
+                        @foreach($types as $value => $label)
+                            <option value="{{ $value }}" @selected($val('type', 'announcement') === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
                 </div>
-
-                <!-- Action Text -->
                 <div>
-                    <label class="block text-sm font-medium text-tr-ink mb-2">
-                        ข้อความปุ่ม
-                    </label>
-                    <input type="text" name="action_text" value="{{ old('action_text') }}"
-                           class="w-full px-4 py-2 border border-tr-field rounded-lg focus:ring-2 focus:ring-tr-gold-line @error('action_text') border-tr-danger @enderror"
-                           placeholder="เช่น ดูเพิ่มเติม">
-                    @error('action_text')
-                        <p class="mt-1 text-sm text-tr-danger">{{ $message }}</p>
-                    @enderror
+                    <label class="tr-label">ระดับความสำคัญ <span class="req">*</span></label>
+                    <select name="priority" required class="tr-select w-full">
+                        @foreach(['low' => 'ต่ำ', 'normal' => 'ปกติ', 'high' => 'สูง', 'urgent' => 'เร่งด่วน'] as $value => $label)
+                            <option value="{{ $value }}" @selected($val('priority', 'normal') === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
                 </div>
-            </div>
-
-            <!-- Priority -->
-            <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">
-                    ระดับความสำคัญ <span class="text-tr-danger">*</span>
-                </label>
-                <select name="priority" required
-                        class="w-full px-4 py-2 border border-tr-field rounded-lg focus:ring-2 focus:ring-tr-gold-line @error('priority') border-tr-danger @enderror">
-                    <option value="low">ต่ำ</option>
-                    <option value="normal" selected>ปกติ</option>
-                    <option value="high">สูง</option>
-                    <option value="urgent">เร่งด่วน</option>
-                </select>
-                @error('priority')
-                    <p class="mt-1 text-sm text-tr-danger">{{ $message }}</p>
-                @enderror
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <!-- Icon -->
-                <div>
-                    <label class="block text-sm font-medium text-tr-ink mb-2">
-                        ไอคอน
-                    </label>
-                    <input type="text" name="icon" id="iconInput" value="{{ old('icon') }}"
-                           class="w-full px-4 py-2 border border-tr-field rounded-lg focus:ring-2 focus:ring-tr-gold-line"
-                           placeholder="🔔">
-                    <p class="mt-1 text-xs text-tr-muted">ใส่ emoji เช่น 🔔 📢 ⚠️ 💰</p>
+                <div class="md:col-span-2">
+                    <label class="tr-label">หัวข้อ <span class="req">*</span></label>
+                    <input type="text" name="title" value="{{ $val('title') }}" required class="tr-input w-full" placeholder="เช่น ประกาศสำคัญ">
                 </div>
-
-                <!-- Color -->
+                <div class="md:col-span-2">
+                    <label class="tr-label">ข้อความ <span class="req">*</span></label>
+                    <textarea name="message" rows="6" required class="tr-textarea w-full" placeholder="รายละเอียดการแจ้งเตือน">{{ $val('message') }}</textarea>
+                </div>
                 <div>
-                    <label class="block text-sm font-medium text-tr-ink mb-2">
-                        สี
-                    </label>
-                    <select name="color"
-                            class="w-full px-4 py-2 border border-tr-field rounded-lg focus:ring-2 focus:ring-tr-gold-line">
-                        <option value="gray">เทา</option>
-                        <option value="blue" selected>น้ำเงิน</option>
-                        <option value="green">เขียว</option>
-                        <option value="yellow">เหลือง</option>
-                        <option value="orange">ส้ม</option>
-                        <option value="red">แดง</option>
-                        <option value="purple">ม่วง</option>
+                    <label class="tr-label">URL ปุ่มดำเนินการ</label>
+                    <input type="text" name="action_url" value="{{ $val('action_url') }}" class="tr-input w-full" placeholder="https://example.com">
+                    <p class="tr-hint mt-1">URL ที่จะเปิดเมื่อคลิกปุ่ม (ถ้ามี)</p>
+                </div>
+                <div>
+                    <label class="tr-label">ข้อความปุ่ม</label>
+                    <input type="text" name="action_text" value="{{ $val('action_text') }}" class="tr-input w-full" placeholder="เช่น ดูเพิ่มเติม">
+                </div>
+                <div>
+                    <label class="tr-label">ไอคอน</label>
+                    <input type="text" name="icon" id="iconInput" value="{{ $val('icon') }}" class="tr-input w-full">
+                    <p class="tr-hint mt-1">ใส่อีโมจิ 1 ตัว (เว้นว่างได้)</p>
+                </div>
+                <div>
+                    <label class="tr-label">สี</label>
+                    <select name="color" class="tr-select w-full">
+                        @foreach(['gray' => 'เทา', 'blue' => 'น้ำเงิน', 'green' => 'เขียว', 'yellow' => 'เหลือง', 'orange' => 'ส้ม', 'red' => 'แดง', 'purple' => 'ม่วง'] as $value => $label)
+                            <option value="{{ $value }}" @selected(($val('color') ?: 'blue') === $value)>{{ $label }}</option>
+                        @endforeach
                     </select>
                 </div>
             </div>
+        </x-royal.card>
 
-            <!-- Options -->
-            <div class="space-y-3">
-                <div class="flex items-center">
-                    <input type="checkbox" name="is_important" value="1" id="is_important"
-                           {{ old('is_important') ? 'checked' : '' }}
-                           class="w-4 h-4 text-tr-info border-tr-field rounded focus:ring-tr-gold-line">
-                    <label for="is_important" class="ml-2 text-sm text-tr-ink">
-                        ทำเครื่องหมายเป็นสำคัญ
+        <div class="space-y-4 md:space-y-5 min-w-0">
+            <x-royal.card title="ผู้รับและการส่ง" icon="fa-users">
+                <div class="space-y-4">
+                    <fieldset class="space-y-2">
+                        <legend class="tr-label">ผู้รับ <span class="req">*</span></legend>
+                        @foreach(['all' => 'สมาชิกทั้งหมด (ประกาศ)', 'single' => 'สมาชิกรายบุคคล', 'multiple' => 'หลายคน'] as $value => $label)
+                            <label class="flex items-center gap-2">
+                                <input type="radio" name="recipient_type" value="{{ $value }}" class="tr-check" @checked($recipient === $value) onchange="toggleUserSelect()">
+                                <span>{{ $label }}</span>
+                            </label>
+                        @endforeach
+                    </fieldset>
+
+                    <div id="userSelectDiv" style="display: none;">
+                        <label class="tr-label" for="userSelect">เลือกสมาชิก <span class="req">*</span></label>
+                        <select name="user_ids[]" id="userSelect" multiple size="10" class="tr-select w-full" style="height:auto;">
+                            @foreach($users as $user)
+                                <option value="{{ $user->id }}" @selected(in_array($user->id, $selectedUsers, true))>{{ $user->name }} ({{ $user->email }})</option>
+                            @endforeach
+                        </select>
+                        <p class="tr-hint mt-1">กด Ctrl/Cmd + คลิก เพื่อเลือกหลายคน</p>
+                    </div>
+
+                    <label class="flex items-center gap-2">
+                        <input type="checkbox" name="is_important" value="1" id="is_important" class="tr-check" @checked($on('is_important'))>
+                        <span>ทำเครื่องหมายเป็นสำคัญ</span>
                     </label>
-                </div>
-
-                <div class="flex items-center">
-                    <input type="checkbox" name="show_immediately" value="1" id="show_immediately"
-                           {{ old('show_immediately') ? 'checked' : '' }}
-                           class="w-4 h-4 text-tr-info border-tr-field rounded focus:ring-tr-gold-line">
-                    <label for="show_immediately" class="ml-2 text-sm text-tr-ink">
-                        <strong>แสดงป๊อบอัพทันที</strong> (ถ้าสมาชิกอยู่ในระบบจะเห็นทันที)
+                    <label class="flex items-start gap-2">
+                        <input type="checkbox" name="show_immediately" value="1" id="show_immediately" class="tr-check" @checked($on('show_immediately'))>
+                        <span><strong>แสดงป๊อบอัพทันที</strong> (ถ้าสมาชิกอยู่ในระบบจะเห็นทันที)</span>
                     </label>
-                </div>
-            </div>
 
-            <!-- Schedule Notification -->
-            <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">
-                    ⏰ กำหนดเวลาส่ง (ถ้าต้องการ)
-                </label>
-                <div class="max-w-md">
-                    <input type="datetime-local" name="scheduled_at" id="scheduled_at"
-                           value="{{ old('scheduled_at') }}"
-                           class="w-full px-4 py-2 border border-tr-field rounded-lg focus:ring-2 focus:ring-tr-gold-line focus:border-tr-gold-line">
-                    <p class="text-xs text-tr-muted mt-1">
-                        ⚠️ ถ้าไม่ระบุจะส่งทันที / ถ้าระบุเวลาในอนาคตจะเก็บไว้ส่งตามเวลาที่กำหนด
-                    </p>
+                    <div>
+                        <label class="tr-label" for="scheduled_at">กำหนดเวลาส่ง (ถ้าต้องการ)</label>
+                        <input type="datetime-local" name="scheduled_at" id="scheduled_at" value="{{ old('scheduled_at') }}" class="tr-input w-full">
+                        <p class="tr-hint mt-1">ถ้าไม่ระบุจะส่งทันที / ถ้าระบุเวลาในอนาคตจะเก็บไว้ส่งตามเวลาที่กำหนด</p>
+                    </div>
                 </div>
-            </div>
-
-            <!-- Actions -->
-            <div class="flex justify-end gap-4 pt-6 border-t border-tr-border">
-                <a href="{{ route('admin.notifications.index') }}"
-                   class="px-6 py-2 border border-tr-border text-tr-ink rounded-lg hover:bg-tr-sunken">
-                    ยกเลิก
-                </a>
-                <button type="submit"
-                        class="px-6 py-2 rounded-lg hover:bg-tr-primary-hover bg-tr-primary text-tr-on-primary">
-                    ส่งการแจ้งเตือน
-                </button>
+            </x-royal.card>
+            <div class="flex flex-wrap gap-2">
+                <button type="submit" class="tr-btn tr-btn-primary flex-1"><i class="fas fa-paper-plane" aria-hidden="true"></i> ส่งการแจ้งเตือน</button>
+                <a href="{{ route('admin.notifications.index') }}" class="tr-btn">ยกเลิก</a>
             </div>
         </div>
     </form>

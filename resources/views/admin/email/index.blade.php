@@ -1,202 +1,113 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
-@section('title', 'Email Dashboard')
+@section('title', 'ระบบส่งอีเมล')
 
 @section('content')
-<div class="space-y-6">
-    <!-- Header -->
-    <div class="flex items-center justify-between">
-        <div>
-            <h1 class="text-2xl font-bold text-tr-ink">📧 Email Delivery System</h1>
-            <p class="mt-1 text-sm text-tr-muted">ระบบควบคุมการส่งอีเมลแบบ Multi-Provider</p>
-        </div>
-        <button onclick="sendTestEmail()" class="px-4 py-2 rounded-xl hover:bg-tr-primary-hover transition-colors bg-tr-primary text-tr-on-primary">
-            ส่งอีเมลทดสอบ
-        </button>
+<x-royal.page-header title="ระบบส่งอีเมล" icon="fa-envelope" sub="ส่งอีเมลหลายผู้ให้บริการ · สถิติ 30 วันล่าสุด">
+    <a href="{{ route('admin.email.providers') }}" class="tr-btn"><i class="fas fa-plug" aria-hidden="true"></i> ผู้ให้บริการ</a>
+    <a href="{{ route('admin.email.templates.index') }}" class="tr-btn"><i class="fas fa-file-lines" aria-hidden="true"></i> เทมเพลต</a>
+</x-royal.page-header>
+
+@php $successRate = $stats['total'] > 0 ? ($stats['sent'] / $stats['total']) * 100 : 0; @endphp
+
+<div class="space-y-4 md:space-y-5">
+    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
+        <x-royal.kpi label="ส่งทั้งหมด" icon="fa-envelope" :value="number_format($stats['total'])" />
+        <x-royal.kpi label="ส่งสำเร็จ" icon="fa-circle-check" tone="success" :value="number_format($stats['sent'])" :note="number_format($successRate, 1).'%'" />
+        <x-royal.kpi label="ล้มเหลว" icon="fa-circle-xmark" tone="danger" :value="number_format($stats['failed'])" />
+        <x-royal.kpi label="รอส่ง" icon="fa-hourglass-half" tone="warning" :value="number_format($stats['pending'])" />
     </div>
 
-    <!-- Stats Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <!-- Total Sent -->
-        <div class="p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm text-tr-muted">ส่งทั้งหมด</p>
-                    <p class="mt-1 text-3xl font-bold text-tr-ink">{{ number_format($stats['total']) }}</p>
-                </div>
-                <div class="p-3 rounded-full bg-tr-info-soft">
-                    <span class="text-2xl">📧</span>
-                </div>
+    <div class="grid xl:grid-cols-3 gap-4 md:gap-5 items-start">
+        <x-royal.card title="ผู้ให้บริการอีเมล" icon="fa-server" class="xl:col-span-2" flush>
+            <div class="tr-table-wrap">
+                <table class="tr-table">
+                    <thead><tr><th>ชื่อ</th><th>ประเภท</th><th>สถานะ</th><th class="num">ส่งวันนี้</th><th class="num">จัดการ</th></tr></thead>
+                    <tbody>
+                        @forelse($providers as $provider)
+                            <tr>
+                                <td data-label="ชื่อ"><strong>{{ $provider->display_name }}</strong></td>
+                                <td data-label="ประเภท">{{ $provider->type === 'api' ? 'API' : 'SMTP' }} · ลำดับ {{ $provider->priority }}</td>
+                                <td data-label="สถานะ"><x-royal.status :value="$provider->is_active ? 'active' : 'inactive'" /></td>
+                                <td data-label="ส่งวันนี้" class="num">{{ $provider->daily_limit ? $provider->sent_today.' / '.$provider->daily_limit : $provider->sent_today }}</td>
+                                <td data-label="จัดการ" class="num"><a href="{{ route('admin.email.providers.edit', $provider) }}" class="tr-btn tr-btn-sm">แก้ไข</a></td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="5" class="full">
+                                    <x-royal.empty title="ยังไม่มีผู้ให้บริการอีเมล">
+                                        <a href="{{ route('admin.email.providers.create') }}" class="tr-btn tr-btn-primary">เพิ่มผู้ให้บริการแรก</a>
+                                    </x-royal.empty>
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
             </div>
-        </div>
+        </x-royal.card>
 
-        <!-- Success Rate -->
-        <div class="p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm text-tr-muted">ส่งสำเร็จ</p>
-                    <p class="mt-1 text-3xl font-bold text-tr-success">{{ number_format($stats['sent']) }}</p>
-                    @php
-                        $successRate = $stats['total'] > 0 ? ($stats['sent'] / $stats['total']) * 100 : 0;
-                    @endphp
-                    <p class="text-xs text-tr-muted">{{ number_format($successRate, 1) }}%</p>
-                </div>
-                <div class="p-3 rounded-full bg-tr-success-soft">
-                    <span class="text-2xl">✅</span>
-                </div>
-            </div>
-        </div>
-
-        <!-- Failed -->
-        <div class="p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm text-tr-muted">ล้มเหลว</p>
-                    <p class="mt-1 text-3xl font-bold text-tr-danger">{{ number_format($stats['failed']) }}</p>
-                </div>
-                <div class="p-3 rounded-full bg-tr-danger-soft">
-                    <span class="text-2xl">❌</span>
-                </div>
-            </div>
-        </div>
-
-        <!-- Pending -->
-        <div class="p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm text-tr-muted">รอส่ง</p>
-                    <p class="mt-1 text-3xl font-bold text-tr-warning">{{ number_format($stats['pending']) }}</p>
-                </div>
-                <div class="p-3 rounded-full bg-tr-warning-soft">
-                    <span class="text-2xl">⏳</span>
-                </div>
-            </div>
-        </div>
+        <x-royal.card title="ส่งอีเมลทดสอบ" icon="fa-paper-plane">
+            <form x-data="testMail()" @submit.prevent="send()" class="space-y-3">
+                <label class="tr-label" for="test-to">อีเมลปลายทาง</label>
+                <input id="test-to" type="email" class="tr-input w-full" x-model="to" required>
+                <button type="submit" class="tr-btn tr-btn-primary w-full" :disabled="busy">
+                    <i class="fas" :class="busy ? 'fa-spinner fa-spin' : 'fa-paper-plane'" aria-hidden="true"></i> ส่งอีเมลทดสอบ
+                </button>
+            </form>
+        </x-royal.card>
     </div>
 
-    <!-- Providers Status -->
-    <div class="p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-        <h2 class="text-lg font-semibold text-tr-ink mb-4">📡 Email Providers</h2>
-        <div class="space-y-4">
-            @forelse($providers as $provider)
-                <div class="flex items-center justify-between p-4 border border-tr-border rounded-xl">
-                    <div class="flex items-center space-x-4">
-                        <div class="flex-shrink-0">
-                            @if($provider->is_active)
-                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium text-tr-success bg-tr-success-soft">
-                                    ใช้งาน
-                                </span>
-                            @else
-                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium text-tr-ink bg-tr-sunken">
-                                    ปิด
-                                </span>
-                            @endif
-                        </div>
-                        <div>
-                            <h3 class="text-sm font-medium text-tr-ink">{{ $provider->display_name }}</h3>
-                            <p class="text-xs text-tr-muted">
-                                {{ $provider->type === 'api' ? 'API' : 'SMTP' }} • Priority: {{ $provider->priority }}
-                            </p>
-                        </div>
-                    </div>
-                    <div class="flex items-center space-x-4">
-                        @if($provider->daily_limit)
-                            <div class="text-right">
-                                <p class="text-xs text-tr-muted">วันนี้</p>
-                                <p class="text-sm font-medium text-tr-ink">
-                                    {{ $provider->sent_today }} / {{ $provider->daily_limit }}
-                                </p>
-                            </div>
-                        @endif
-                        <a href="{{ route('admin.email.providers.edit', $provider) }}" class="text-tr-info hover:text-tr-info">
-                            แก้ไข
-                        </a>
-                    </div>
-                </div>
-            @empty
-                <div class="text-center py-8">
-                    <p class="text-tr-muted">ยังไม่มี Email Provider</p>
-                    <a href="{{ route('admin.email.providers.create') }}" class="mt-2 inline-block text-tr-info hover:text-tr-info">
-                        เพิ่ม Provider แรก
-                    </a>
-                </div>
-            @endforelse
-        </div>
-    </div>
-
-    <!-- Recent Logs -->
-    <div class="p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-        <div class="flex items-center justify-between mb-4">
-            <h2 class="text-lg font-semibold text-tr-ink">📝 ประวัติการส่งล่าสุด</h2>
-            <a href="{{ route('admin.email.logs') }}" class="text-sm text-tr-info hover:text-tr-info">
-                ดูทั้งหมด →
-            </a>
-        </div>
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-tr-line">
-                <thead class="dark:bg-gray-800/50/50 bg-tr-sunken">
-                    <tr>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">ถึง</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">เรื่อง</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">Provider</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">สถานะ</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">เวลา</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-tr-line tr-card">
+    <x-royal.card title="ประวัติการส่งล่าสุด" icon="fa-clock-rotate-left" flush>
+        <x-slot:actions>
+            <a href="{{ route('admin.email.logs') }}" class="tr-btn tr-btn-sm">ดูทั้งหมด</a>
+        </x-slot:actions>
+        <div class="tr-table-wrap">
+            <table class="tr-table">
+                <thead><tr><th>ถึง</th><th>เรื่อง</th><th>ผู้ให้บริการ</th><th>สถานะ</th><th>เวลา</th></tr></thead>
+                <tbody>
                     @forelse($recentLogs as $log)
                         <tr>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-tr-ink">{{ $log->to_email }}</td>
-                            <td class="px-6 py-4 text-sm text-tr-ink">{{ Str::limit($log->subject, 50) }}</td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-tr-muted">{{ $log->provider }}</td>
-                            <td class="px-6 py-4 whitespace-nowrap">
-                                @if($log->status === 'sent')
-                                    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full text-tr-success bg-tr-success-soft">ส่งแล้ว</span>
-                                @elseif($log->status === 'failed')
-                                    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full text-tr-danger bg-tr-danger-soft">ล้มเหลว</span>
-                                @else
-                                    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full text-tr-warning bg-tr-warning-soft">{{ $log->status }}</span>
-                                @endif
-                            </td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-tr-muted">{{ $log->created_at->diffForHumans() }}</td>
+                            <td data-label="ถึง"><a href="{{ route('admin.email.logs.show', $log) }}" class="break-all underline">{{ $log->to_email }}</a></td>
+                            <td data-label="เรื่อง">{{ Str::limit($log->subject, 50) }}</td>
+                            <td data-label="ผู้ให้บริการ">{{ $log->provider }}</td>
+                            <td data-label="สถานะ">@include('admin.email._log-status', ['status' => $log->status])</td>
+                            <td data-label="เวลา">{{ $log->created_at->diffForHumans() }}</td>
                         </tr>
                     @empty
-                        <tr>
-                            <td colspan="5" class="px-6 py-4 text-center text-sm text-tr-muted">
-                                ยังไม่มีประวัติการส่งอีเมล
-                            </td>
-                        </tr>
+                        <tr><td colspan="5" class="full"><x-royal.empty title="ยังไม่มีประวัติการส่งอีเมล" /></td></tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
-    </div>
+    </x-royal.card>
 </div>
+@endsection
 
+@push('scripts')
 <script>
-function sendTestEmail() {
-    const email = prompt('กรุณาใส่อีเมลสำหรับทดสอบ:');
-    if (!email) return;
-
-    fetch('{{ route('admin.email.test') }}', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRF-TOKEN': '{{ csrf_token() }}'
+function testMail() {
+    return {
+        to: '', busy: false,
+        async send() {
+            if (this.busy || !this.to) return;
+            this.busy = true;
+            const say = (type, message) => window.dispatchEvent(new CustomEvent('notify', { detail: { type, message } }));
+            try {
+                const res = await fetch(@js(route('admin.email.test')), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': @js(csrf_token()) },
+                    body: JSON.stringify({ to: this.to }),
+                });
+                const data = await res.json();
+                if (data.success) say('success', 'ส่งอีเมลทดสอบสำเร็จ');
+                else say('error', 'ส่งไม่สำเร็จ: ' + (data.error || data.message || 'ไม่ทราบสาเหตุ'));
+            } catch (e) {
+                say('error', 'ส่งไม่สำเร็จ กรุณาลองใหม่');
+            } finally {
+                this.busy = false;
+            }
         },
-        body: JSON.stringify({ to: email })
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            alert('✅ ส่งอีเมลทดสอบสำเร็จ!');
-        } else {
-            alert('❌ เกิดข้อผิดพลาด: ' + (data.error || 'Unknown error'));
-        }
-    })
-    .catch(error => {
-        alert('❌ เกิดข้อผิดพลาด: ' + error.message);
-    });
+    };
 }
 </script>
-@endsection
+@endpush

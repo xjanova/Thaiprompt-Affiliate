@@ -1,152 +1,70 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
-@section('title', 'สร้าง Email Template')
+@section('title', 'สร้างเทมเพลตอีเมล')
 
 @section('content')
-<div class="space-y-6">
-    <!-- Header -->
-    <div class="flex items-center justify-between">
-        <div>
-            <h1 class="text-2xl font-bold text-tr-ink">สร้าง Email Template</h1>
-            <p class="mt-1 text-sm text-tr-muted">สร้าง Template อีเมลสำหรับใช้งานในระบบ</p>
+<x-royal.page-header title="สร้างเทมเพลตอีเมล" icon="fa-file-lines" sub="เทมเพลตอีเมลสำหรับใช้งานในระบบ" :back="route('admin.email.templates.index')" />
+
+<form action="{{ route('admin.email.templates.store') }}" method="POST" class="grid xl:grid-cols-3 gap-4 md:gap-5 items-start" data-once>
+    @csrf
+
+    <x-royal.card title="เนื้อหา" icon="fa-pen" class="xl:col-span-2">
+        <div class="space-y-4">
+            <div>
+                <label class="tr-label">หัวข้ออีเมล (Subject) <span class="req">*</span></label>
+                <input type="text" name="subject" value="{{ old('subject') }}" placeholder="ยินดีต้อนรับสู่ @{{app_name}}" class="tr-input w-full" required>
+            </div>
+            <div>
+                <label class="tr-label">เนื้อหา HTML <span class="req">*</span></label>
+                <textarea name="body_html" rows="16" class="tr-textarea w-full font-mono text-sm" required>{{ old('body_html') }}</textarea>
+                <p class="tr-hint mt-1">ใช้ HTML และตัวแปรได้</p>
+            </div>
+            <div>
+                <label class="tr-label">เนื้อหา Plain Text</label>
+                <textarea name="body_text" rows="7" class="tr-textarea w-full font-mono text-sm" placeholder="สำหรับโปรแกรมอีเมลที่ไม่รองรับ HTML">{{ old('body_text') }}</textarea>
+            </div>
         </div>
-        <a href="{{ route('admin.email.templates.index') }}" class="px-4 py-2 rounded-xl hover:bg-tr-sunken bg-tr-surface border border-tr-border text-tr-ink">
-            ← กลับ
-        </a>
+    </x-royal.card>
+
+    <div class="space-y-4 md:space-y-5 min-w-0">
+        <x-royal.card title="การตั้งค่า" icon="fa-sliders">
+            <div class="space-y-4">
+                <div>
+                    <label class="tr-label">ชื่อ Template <span class="req">*</span></label>
+                    <input type="text" name="name" value="{{ old('name') }}" placeholder="welcome_email" class="tr-input w-full" required>
+                <p class="tr-hint mt-1">ใช้ snake_case เช่น welcome_email, password_reset</p>
+                </div>
+                <div>
+                    <label class="tr-label">หมวดหมู่ <span class="req">*</span></label>
+                    <select name="category" class="tr-select w-full" required>
+                        <option value="system" @selected(old('category') === 'system')>System - ระบบ</option>
+                        <option value="transactional" @selected(old('category') === 'transactional')>Transactional - ธุรกรรม</option>
+                        <option value="marketing" @selected(old('category') === 'marketing')>Marketing - การตลาด</option>
+                    </select>
+                </div>
+            <div>
+                <label class="tr-label">ภาษา <span class="req">*</span></label>
+                <select name="language" class="tr-select w-full" required>
+                    <option value="th" @selected(old('language') === 'th')>ไทย (TH)</option>
+                    <option value="en" @selected(old('language') === 'en')>English (EN)</option>
+                </select>
+            </div>
+                <label class="flex items-center gap-2"><input type="checkbox" name="is_active" value="1" class="tr-check" @checked($errors->any() ? old('is_active') : true)> <span>เปิดใช้งาน</span></label>
+                <div>
+                    <label class="tr-label">Variables (คั่นด้วยจุลภาค)</label>
+                    <input type="text" name="variables" value="{{ old('variables') }}" placeholder="user_name, app_name, activation_link" class="tr-input w-full">
+                    <p class="tr-hint mt-1">ตัวแปรที่ใช้บ่อย: user_name, user_email, app_name, app_url, amount, action_url (ในเนื้อหาเขียนเป็น @{{user_name}})</p>
+                </div>
+                <div>
+                    <label class="tr-label">คำอธิบาย</label>
+                    <textarea name="description" rows="3" class="tr-textarea w-full">{{ old('description') }}</textarea>
+                </div>
+            </div>
+        </x-royal.card>
+        <div class="flex flex-wrap gap-2">
+            <button type="submit" class="tr-btn tr-btn-primary flex-1"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึก Template</button>
+            <a href="{{ route('admin.email.templates.index') }}" class="tr-btn">ยกเลิก</a>
+        </div>
     </div>
-
-    <!-- Form -->
-    <form action="{{ route('admin.email.templates.store') }}" method="POST" class="p-6 space-y-6 tr-card">
-        @csrf
-
-        <!-- Basic Info -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">
-                    ชื่อ Template <span class="text-tr-danger">*</span>
-                </label>
-                <input type="text" name="name" value="{{ old('name') }}"
-                       placeholder="welcome_email"
-                       class="w-full rounded-md border-tr-field @error('name') border-tr-danger @enderror"
-                       required>
-                @error('name')
-                    <p class="mt-1 text-sm text-tr-danger">{{ $message }}</p>
-                @enderror
-                <p class="mt-1 text-xs text-tr-muted">ใช้ snake_case เช่น welcome_email, password_reset</p>
-            </div>
-
-            <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">
-                    หมวดหมู่ <span class="text-tr-danger">*</span>
-                </label>
-                <select name="category" class="w-full rounded-md border-tr-field" required>
-                    <option value="system">System - ระบบ</option>
-                    <option value="transactional">Transactional - ธุรกรรม</option>
-                    <option value="marketing">Marketing - การตลาด</option>
-                </select>
-            </div>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">
-                    ภาษา <span class="text-tr-danger">*</span>
-                </label>
-                <select name="language" class="w-full rounded-md border-tr-field" required>
-                    <option value="th">ไทย (TH)</option>
-                    <option value="en">English (EN)</option>
-                </select>
-            </div>
-
-            <div class="flex items-center">
-                <label class="flex items-center cursor-pointer">
-                    <input type="checkbox" name="is_active" value="1" checked class="rounded border-tr-field text-tr-info shadow-sm focus:border-tr-gold-line focus:ring focus:ring-tr-gold-line focus:ring-opacity-50">
-                    <span class="ml-2 text-sm text-tr-ink">เปิดใช้งาน</span>
-                </label>
-            </div>
-        </div>
-
-        <!-- Subject -->
-        <div>
-            <label class="block text-sm font-medium text-tr-ink mb-2">
-                หัวข้ออีเมล (Subject) <span class="text-tr-danger">*</span>
-            </label>
-            <input type="text" name="subject" value="{{ old('subject') }}"
-                   placeholder="ยินดีต้อนรับสู่ @{{app_name}}"
-                   class="w-full rounded-md border-tr-field @error('subject') border-tr-danger @enderror"
-                   required>
-            @error('subject')
-                <p class="mt-1 text-sm text-tr-danger">{{ $message }}</p>
-            @enderror
-        </div>
-
-        <!-- Body HTML -->
-        <div>
-            <label class="block text-sm font-medium text-tr-ink mb-2">
-                เนื้อหา HTML <span class="text-tr-danger">*</span>
-            </label>
-            <textarea name="body_html" rows="10"
-                      class="w-full rounded-md border-tr-field font-mono text-sm @error('body_html') border-tr-danger @enderror"
-                      required>{{ old('body_html') }}</textarea>
-            @error('body_html')
-                <p class="mt-1 text-sm text-tr-danger">{{ $message }}</p>
-            @enderror
-            <p class="mt-1 text-xs text-tr-muted">สามารถใช้ HTML Tags และ Variables ได้</p>
-        </div>
-
-        <!-- Body Text -->
-        <div>
-            <label class="block text-sm font-medium text-tr-ink mb-2">
-                เนื้อหา Plain Text
-            </label>
-            <textarea name="body_text" rows="6"
-                      class="w-full rounded-md border-tr-field font-mono text-sm"
-                      placeholder="ใช้สำหรับ email client ที่ไม่รองรับ HTML">{{ old('body_text') }}</textarea>
-            <p class="mt-1 text-xs text-tr-muted">Optional - สำหรับ email client ที่ไม่รองรับ HTML</p>
-        </div>
-
-        <!-- Variables -->
-        <div>
-            <label class="block text-sm font-medium text-tr-ink mb-2">
-                Variables (คั่นด้วยจุลภาค)
-            </label>
-            <input type="text" name="variables" value="{{ old('variables') }}"
-                   placeholder="user_name, app_name, activation_link"
-                   class="w-full rounded-md border-tr-field">
-            <p class="mt-1 text-xs text-tr-muted">ตัวแปรที่ใช้ใน Template เช่น user_name, app_name</p>
-        </div>
-
-        <!-- Description -->
-        <div>
-            <label class="block text-sm font-medium text-tr-ink mb-2">
-                คำอธิบาย
-            </label>
-            <textarea name="description" rows="3"
-                      class="w-full rounded-md border-tr-field">{{ old('description') }}</textarea>
-        </div>
-
-        <!-- Variables Help -->
-        <div class="border border-tr-info rounded-xl p-4 bg-tr-info-soft">
-            <h4 class="font-medium text-tr-info mb-2">💡 Variables ที่ใช้ได้</h4>
-            <div class="grid grid-cols-2 md:grid-cols-3 gap-2 text-sm text-tr-info">
-                <code class="px-2 py-1 rounded bg-tr-info-soft">@{{user_name}}</code>
-                <code class="px-2 py-1 rounded bg-tr-info-soft">@{{user_email}}</code>
-                <code class="px-2 py-1 rounded bg-tr-info-soft">@{{app_name}}</code>
-                <code class="px-2 py-1 rounded bg-tr-info-soft">@{{app_url}}</code>
-                <code class="px-2 py-1 rounded bg-tr-info-soft">@{{amount}}</code>
-                <code class="px-2 py-1 rounded bg-tr-info-soft">@{{action_url}}</code>
-            </div>
-        </div>
-
-        <!-- Actions -->
-        <div class="flex items-center justify-end space-x-4 pt-6 border-t border-tr-border">
-            <a href="{{ route('admin.email.templates.index') }}" class="px-6 py-2 text-tr-ink rounded-xl hover:bg-tr-sunken bg-tr-sunken">
-                ยกเลิก
-            </a>
-            <button type="submit" class="px-6 py-2 rounded-xl hover:bg-tr-primary-hover bg-tr-primary text-tr-on-primary">
-                บันทึก Template
-            </button>
-        </div>
-    </form>
-</div>
+</form>
 @endsection

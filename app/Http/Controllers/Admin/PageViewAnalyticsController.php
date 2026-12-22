@@ -76,7 +76,8 @@ class PageViewAnalyticsController extends Controller
         $lastHour = PageView::human()
             ->where('viewed_at', '>=', now()->subHour())
             ->select(
-                DB::raw('MINUTE(viewed_at) as minute'),
+                // รวมรายนาทีแบบมีวันและชั่วโมง ไม่ให้นาที 59 กับ 00 สลับลำดับตอนข้ามชั่วโมง
+                DB::raw("DATE_FORMAT(viewed_at, '%Y-%m-%d %H:%i') as minute"),
                 DB::raw('COUNT(*) as views')
             )
             ->groupBy('minute')

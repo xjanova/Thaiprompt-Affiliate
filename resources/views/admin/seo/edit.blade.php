@@ -35,7 +35,7 @@
         </div>
     @endif
 
-    <form action="{{ route('admin.seo.update', $seo) }}" method="POST" style="display:flex; flex-direction:column; gap:18px;">
+    <form action="{{ route('admin.seo.update', $seo) }}" method="POST" class="grid xl:grid-cols-2 gap-4 items-start">
         @csrf
         @method('PUT')
 
@@ -149,7 +149,7 @@
             </div>
             <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px;">
                 <label class="tp-well" style="display:flex; align-items:center; gap:12px; padding:14px; border-radius:14px; cursor:pointer;">
-                    <input type="checkbox" name="index" value="1" @checked(old('index', $seo->index))
+                    <input type="checkbox" name="index" value="1" @checked($errors->any() ? old('index') : $seo->index)
                            style="accent-color:var(--accent1); width:18px; height:18px; flex:0 0 auto;">
                     <span>
                         <span style="display:block; font-weight:700; font-size:13px; color:var(--ink);">Index</span>
@@ -157,7 +157,7 @@
                     </span>
                 </label>
                 <label class="tp-well" style="display:flex; align-items:center; gap:12px; padding:14px; border-radius:14px; cursor:pointer;">
-                    <input type="checkbox" name="follow" value="1" @checked(old('follow', $seo->follow))
+                    <input type="checkbox" name="follow" value="1" @checked($errors->any() ? old('follow') : $seo->follow)
                            style="accent-color:var(--accent1); width:18px; height:18px; flex:0 0 auto;">
                     <span>
                         <span style="display:block; font-weight:700; font-size:13px; color:var(--ink);">Follow</span>
@@ -168,7 +168,7 @@
         </div>
 
         {{-- ── ปุ่ม ── --}}
-        <div style="display:flex; align-items:center; gap:12px;">
+        <div class="xl:col-span-2" style="display:flex; align-items:center; gap:12px;">
             <button type="submit" class="tp-btn tp-btn-primary" style="flex:1; justify-content:center;">
                 <i class="fas fa-floppy-disk"></i> บันทึกการแก้ไข
             </button>

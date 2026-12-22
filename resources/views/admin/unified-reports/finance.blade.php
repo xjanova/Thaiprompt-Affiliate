@@ -1,95 +1,73 @@
 {{-- รายงานการเงิน/กระเป๋าเงิน --}}
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
+
 @section('title', $pageTitle ?? 'รายงานการเงิน')
 
 @section('content')
-<div class="">
-    <div class="">
-        <div class="mb-8 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-            <div>
-                <nav class="flex mb-3 text-sm">
-                    <a href="{{ route('admin.unified-reports.index') }}" class="text-tr-muted hover:text-tr-info">ศูนย์รายงาน</a>
-                    <span class="mx-2 text-tr-muted">/</span>
-                    <span class="text-tr-ink font-medium">การเงิน</span>
-                </nav>
-                <h1 class="text-2xl font-bold text-tr-ink flex items-center gap-3">
-                    <div class="p-2 rounded-xl bg-tr-navy">
-                        <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/>
-                        </svg>
-                    </div>
-                    {{ $pageTitle }}
-                </h1>
-            </div>
-            <a href="{{ route('admin.unified-reports.export', ['type' => 'finance', 'period' => $period]) }}"
-               class="inline-flex items-center px-4 py-2 hover:opacity-90 text-white font-medium rounded-lg shadow bg-tr-success-fill">
-                Export Excel
-            </a>
-        </div>
+@include('admin.unified-reports._head', ['title' => 'รายงานการเงิน', 'icon' => 'fa-wallet', 'sub' => 'กระเป๋าเงิน การฝากและการถอน', 'type' => 'finance'])
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-            <div class="rounded-xl p-6 border border-tr-border bg-tr-surface">
-                <p class="text-sm font-medium text-tr-muted">ยอดคงเหลือรวม</p>
-                <p class="text-3xl font-bold text-tr-ink mt-2">฿{{ number_format($report['summary']['total_balance'] ?? 0, 2) }}</p>
-            </div>
-            <div class="rounded-xl p-6 border border-tr-border bg-tr-surface">
-                <p class="text-sm font-medium text-tr-muted">ฝากรวม</p>
-                <p class="text-3xl font-bold text-tr-info mt-2">฿{{ number_format($report['summary']['total_deposits'] ?? 0, 2) }}</p>
-            </div>
-            <div class="rounded-xl p-6 border border-tr-border bg-tr-surface">
-                <p class="text-sm font-medium text-tr-muted">ถอนรวม</p>
-                <p class="text-3xl font-bold text-tr-danger mt-2">฿{{ number_format($report['summary']['total_withdrawals'] ?? 0, 2) }}</p>
-            </div>
-            <div class="rounded-xl p-6 border border-tr-border bg-tr-surface">
-                <p class="text-sm font-medium text-tr-muted">Net Flow</p>
-                <p class="text-3xl font-bold {{ ($report['summary']['net_flow'] ?? 0) >= 0 ? 'text-tr-success' : 'text-tr-danger' }} mt-2">
-                    ฿{{ number_format($report['summary']['net_flow'] ?? 0, 2) }}
-                </p>
-            </div>
-        </div>
+@php
+    $s = $report['summary'] ?? [];
+    $net = $s['net_flow'] ?? 0;
+    $flow = collect($report['daily_flow'] ?? []);
+    $typeLabels = ['deposit' => 'ฝาก', 'withdrawal' => 'ถอน', 'withdraw' => 'ถอน', 'transfer' => 'โอน', 'transfer_in' => 'รับโอน', 'transfer_out' => 'โอนออก', 'commission' => 'คอมมิชชั่น', 'payment' => 'ชำระเงิน', 'purchase' => 'ซื้อสินค้า', 'refund' => 'คืนเงิน', 'bonus' => 'โบนัส'];
+@endphp
 
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div class="rounded-xl p-6 border border-tr-border bg-tr-surface">
-                <h3 class="text-lg font-semibold text-tr-ink mb-4">ประเภท Transaction</h3>
-                <div class="space-y-3">
-                    @forelse(($report['transaction_types'] ?? []) as $type)
-                    <div class="flex items-center justify-between p-3 rounded-lg bg-tr-sunken">
-                        <span class="text-tr-ink capitalize">{{ $type['type'] ?? 'N/A' }}</span>
-                        <div class="text-right">
-                            <span class="font-semibold text-tr-ink">฿{{ number_format($type['total'] ?? 0, 2) }}</span>
-                            <span class="text-tr-muted text-sm ml-2">({{ $type['count'] ?? 0 }})</span>
-                        </div>
-                    </div>
-                    @empty
-                    <p class="text-tr-muted text-center py-4">ไม่มีข้อมูล</p>
-                    @endforelse
-                </div>
-            </div>
+<div class="space-y-4 md:space-y-5">
+    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
+        <x-royal.kpi label="ยอดคงเหลือรวม" icon="fa-wallet" :value="'฿'.number_format($s['total_balance'] ?? 0, 2)" />
+        <x-royal.kpi label="ฝากรวม" icon="fa-arrow-down" tone="success" :value="'฿'.number_format($s['total_deposits'] ?? 0, 2)" />
+        <x-royal.kpi label="ถอนรวม" icon="fa-arrow-up" tone="danger" :value="'฿'.number_format($s['total_withdrawals'] ?? 0, 2)" />
+        <x-royal.kpi label="Net Flow" icon="fa-scale-balanced" :tone="$net >= 0 ? 'success' : 'danger'" :value="'฿'.number_format($net, 2)" note="ฝากลบถอน" />
+    </div>
 
-            <div class="rounded-xl p-6 border border-tr-border bg-tr-surface">
-                <h3 class="text-lg font-semibold text-tr-ink mb-4">กระเป๋าเงินยอดสูงสุด</h3>
-                <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-tr-line">
-                        <thead><tr>
-                            <th class="px-4 py-3 text-left text-xs font-medium text-tr-muted uppercase">#</th>
-                            <th class="px-4 py-3 text-left text-xs font-medium text-tr-muted uppercase">ผู้ใช้</th>
-                            <th class="px-4 py-3 text-right text-xs font-medium text-tr-muted uppercase">ยอดคงเหลือ</th>
-                        </tr></thead>
-                        <tbody class="divide-y divide-tr-line">
-                            @forelse(($report['top_wallets'] ?? []) as $i => $wallet)
-                            <tr class="hover:bg-tr-sunken">
-                                <td class="px-4 py-3 text-sm text-tr-muted">{{ $i + 1 }}</td>
-                                <td class="px-4 py-3 text-sm text-tr-ink">{{ $wallet['user']['name'] ?? 'N/A' }}</td>
-                                <td class="px-4 py-3 text-sm text-right text-tr-success font-semibold">฿{{ number_format($wallet['balance'] ?? 0, 2) }}</td>
+    @include('admin.unified-reports._chart', ['title' => 'ฝาก / ถอน รายวัน', 'icon' => 'fa-chart-column', 'cfg' => [
+        'type' => 'bar', 'money' => true,
+        'labels' => $flow->pluck('date')->all(),
+        'series' => [
+            ['label' => 'ฝาก', 'data' => $flow->pluck('deposits')->all(), 'color' => '--tr-success'],
+            ['label' => 'ถอน', 'data' => $flow->pluck('withdrawals')->all(), 'color' => '--tr-danger'],
+        ],
+    ]])
+
+    <div class="grid xl:grid-cols-3 gap-4 md:gap-5">
+        <x-royal.card title="ประเภทรายการ" icon="fa-list" flush>
+            <div class="tr-table-wrap">
+                <table class="tr-table">
+                    <thead><tr><th>ประเภท</th><th class="num">รายการ</th><th class="num">ยอดรวม</th></tr></thead>
+                    <tbody>
+                        @forelse(($report['transaction_types'] ?? []) as $row)
+                            <tr>
+                                <td data-label="ประเภท">{{ $typeLabels[data_get($row, 'type')] ?? data_get($row, 'type', '—') }}</td>
+                                <td data-label="รายการ" class="num">{{ number_format(data_get($row, 'count', 0)) }}</td>
+                                <td data-label="ยอดรวม" class="num">฿{{ number_format(data_get($row, 'total', 0), 2) }}</td>
                             </tr>
-                            @empty
-                            <tr><td colspan="3" class="px-4 py-8 text-center text-tr-muted">ไม่มีข้อมูล</td></tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
+                        @empty
+                            <tr><td colspan="3" class="full"><x-royal.empty /></td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
             </div>
-        </div>
+        </x-royal.card>
+
+        <x-royal.card title="กระเป๋าเงินยอดสูงสุด" icon="fa-trophy" class="xl:col-span-2" flush>
+            <div class="tr-table-wrap">
+                <table class="tr-table">
+                    <thead><tr><th>#</th><th>สมาชิก</th><th class="num">ยอดคงเหลือ</th></tr></thead>
+                    <tbody>
+                        @forelse(($report['top_wallets'] ?? []) as $i => $wallet)
+                            <tr>
+                                <td data-label="#">{{ $i + 1 }}</td>
+                                <td data-label="สมาชิก">{{ data_get($wallet, 'user.name') ?? '—' }}</td>
+                                <td data-label="ยอดคงเหลือ" class="num">฿{{ number_format(data_get($wallet, 'balance', 0), 2) }}</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="3" class="full"><x-royal.empty /></td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </x-royal.card>
     </div>
 </div>
 @endsection

@@ -1,121 +1,64 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
-@section('title', 'Email Logs')
+@section('title', 'ประวัติการส่งอีเมล')
 
 @section('content')
-<div class="space-y-6">
-    <!-- Header with Filters -->
-    <div class="flex items-center justify-between">
-        <div>
-            <h1 class="text-2xl font-bold text-tr-ink">📝 ประวัติการส่งอีเมล</h1>
-            <p class="mt-1 text-sm text-tr-muted">ตรวจสอบและติดตามสถานะการส่งอีเมล</p>
-        </div>
-    </div>
+<x-royal.page-header title="ประวัติการส่งอีเมล" icon="fa-clock-rotate-left" sub="ตรวจสอบและติดตามสถานะการส่ง" :back="route('admin.email.index')" />
 
-    <!-- Filters -->
-    <div class="p-6 tr-card" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-        <form method="GET" action="{{ route('admin.email.logs') }}" class="grid grid-cols-1 md:grid-cols-4 gap-4">
+<div class="space-y-4 md:space-y-5">
+    <x-royal.card>
+        <form method="GET" action="{{ route('admin.email.logs') }}" class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
             <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">สถานะ</label>
-                <select name="status" class="w-full rounded-md border-tr-field">
+                <label class="tr-label" for="f-status">สถานะ</label>
+                <select id="f-status" name="status" class="tr-select w-full">
                     <option value="">ทั้งหมด</option>
-                    <option value="sent" {{ request('status') === 'sent' ? 'selected' : '' }}>ส่งแล้ว</option>
-                    <option value="failed" {{ request('status') === 'failed' ? 'selected' : '' }}>ล้มเหลว</option>
-                    <option value="pending" {{ request('status') === 'pending' ? 'selected' : '' }}>รอส่ง</option>
-                    <option value="bounced" {{ request('status') === 'bounced' ? 'selected' : '' }}>Bounced</option>
+                    <option value="sent" @selected(request('status') === 'sent')>ส่งแล้ว</option>
+                    <option value="failed" @selected(request('status') === 'failed')>ล้มเหลว</option>
+                    <option value="pending" @selected(request('status') === 'pending')>รอส่ง</option>
+                    <option value="bounced" @selected(request('status') === 'bounced')>ตีกลับ</option>
                 </select>
             </div>
-
             <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">Provider</label>
-                <select name="provider" class="w-full rounded-md border-tr-field">
+                <label class="tr-label" for="f-provider">ผู้ให้บริการ</label>
+                <select id="f-provider" name="provider" class="tr-select w-full">
                     <option value="">ทั้งหมด</option>
-                    <option value="gmail_api" {{ request('provider') === 'gmail_api' ? 'selected' : '' }}>Gmail API</option>
-                    <option value="gmail_smtp" {{ request('provider') === 'gmail_smtp' ? 'selected' : '' }}>Gmail SMTP</option>
-                    <option value="smtp" {{ request('provider') === 'smtp' ? 'selected' : '' }}>SMTP</option>
+                    <option value="gmail_api" @selected(request('provider') === 'gmail_api')>Gmail API</option>
+                    <option value="gmail_smtp" @selected(request('provider') === 'gmail_smtp')>Gmail SMTP</option>
+                    <option value="smtp" @selected(request('provider') === 'smtp')>SMTP</option>
                 </select>
             </div>
-
             <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">ค้นหา</label>
-                <input type="text" name="search" value="{{ request('search') }}" placeholder="อีเมล, เรื่อง..." class="w-full rounded-md border-tr-field">
+                <label class="tr-label" for="f-search">ค้นหา</label>
+                <input id="f-search" type="text" name="search" value="{{ request('search') }}" placeholder="อีเมล, เรื่อง..." class="tr-input w-full">
             </div>
-
-            <div class="flex items-end">
-                <button type="submit" class="w-full px-4 py-2 rounded-md hover:bg-tr-primary-hover bg-tr-primary text-tr-on-primary">
-                    กรอง
-                </button>
-            </div>
+            <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-filter" aria-hidden="true"></i> กรอง</button>
         </form>
-    </div>
+    </x-royal.card>
 
-    <!-- Logs Table -->
-    <div class="overflow-hidden tr-card" border border-white/20 dark:border-white/10>
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-tr-line">
-                <thead class="dark:bg-gray-800/50/50 bg-tr-sunken">
-                    <tr>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">ถึง</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">เรื่อง</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">Provider</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">สถานะ</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">ความพยายาม</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-tr-muted uppercase tracking-wider">เวลา</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-tr-line tr-card">
+    <x-royal.card flush>
+        <div class="tr-table-wrap">
+            <table class="tr-table">
+                <thead><tr><th>ถึง</th><th>เรื่อง</th><th>ผู้ให้บริการ</th><th>สถานะ</th><th class="num">ความพยายาม</th><th>เวลา</th><th class="num">ดู</th></tr></thead>
+                <tbody>
                     @forelse($logs as $log)
-                        <tr class="hover:bg-tr-sunken dark:bg-gray-800/50/50">
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-tr-ink">
-                                {{ $log->to_email }}
-                                @if($log->user)
-                                    <br><span class="text-xs text-tr-muted">{{ $log->user->name }}</span>
-                                @endif
-                            </td>
-                            <td class="px-6 py-4 text-sm text-tr-ink">
-                                {{ Str::limit($log->subject, 50) }}
-                            </td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-tr-muted">
-                                {{ $log->provider }}
-                            </td>
-                            <td class="px-6 py-4 whitespace-nowrap">
-                                @if($log->status === 'sent')
-                                    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full text-tr-success bg-tr-success-soft">✅ ส่งแล้ว</span>
-                                @elseif($log->status === 'failed')
-                                    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full text-tr-danger bg-tr-danger-soft">❌ ล้มเหลว</span>
-                                @elseif($log->status === 'bounced')
-                                    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full text-tr-warning bg-tr-warning-soft">📭 Bounced</span>
-                                @elseif($log->status === 'opened')
-                                    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full text-tr-info bg-tr-info-soft">👁️ เปิดแล้ว</span>
-                                @else
-                                    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full text-tr-warning bg-tr-warning-soft">⏳ {{ $log->status }}</span>
-                                @endif
-                            </td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-tr-muted">
-                                {{ $log->retry_count }} / 3
-                            </td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-tr-muted">
-                                {{ $log->created_at->format('d/m/Y H:i') }}
-                                <br><span class="text-xs">{{ $log->created_at->diffForHumans() }}</span>
-                            </td>
+                        <tr>
+                            <td data-label="ถึง"><span class="block break-all">{{ $log->to_email }}@if($log->user)<span class="sub">{{ $log->user->name }}</span>@endif</span></td>
+                            <td data-label="เรื่อง">{{ Str::limit($log->subject, 50) }}</td>
+                            <td data-label="ผู้ให้บริการ">{{ $log->provider }}</td>
+                            <td data-label="สถานะ">@include('admin.email._log-status', ['status' => $log->status])</td>
+                            <td data-label="ความพยายาม" class="num">{{ $log->retry_count }} / 3</td>
+                            <td data-label="เวลา"><span class="block">{{ $log->created_at->format('d/m/Y H:i') }}<span class="sub">{{ $log->created_at->diffForHumans() }}</span></span></td>
+                            <td data-label="ดู" class="num"><a href="{{ route('admin.email.logs.show', $log) }}" class="tr-btn tr-btn-sm" aria-label="ดูรายละเอียด"><i class="fas fa-eye" aria-hidden="true"></i></a></td>
                         </tr>
                     @empty
-                        <tr>
-                            <td colspan="6" class="px-6 py-12 text-center text-sm text-tr-muted">
-                                ไม่พบประวัติการส่งอีเมล
-                            </td>
-                        </tr>
+                        <tr><td colspan="7" class="full"><x-royal.empty title="ไม่พบประวัติการส่งอีเมล" /></td></tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
-
-        <!-- Pagination -->
         @if($logs->hasPages())
-            <div class="px-6 py-4 border-t border-tr-border">
-                {{ $logs->links('components.royal.pagination') }}
-            </div>
+            <div class="p-4">{{ $logs->links('components.royal.pagination') }}</div>
         @endif
-    </div>
+    </x-royal.card>
 </div>
 @endsection

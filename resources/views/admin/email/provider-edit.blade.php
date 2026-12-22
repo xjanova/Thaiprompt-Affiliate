@@ -1,298 +1,162 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
-@section('title', 'แก้ไข Email Provider')
+@section('title', 'แก้ไขผู้ให้บริการอีเมล')
 
 @section('content')
-<div class="space-y-6" x-data="providerForm()">
-    <!-- Header -->
-    <div class="flex items-center justify-between">
-        <div>
-            <h1 class="text-2xl font-bold text-tr-ink">แก้ไข Email Provider</h1>
-            <p class="mt-1 text-sm text-tr-muted">แก้ไขการตั้งค่าผู้ให้บริการส่งอีเมล</p>
-        </div>
-        <a href="{{ route('admin.email.providers') }}" class="px-4 py-2 rounded-lg hover:bg-tr-sunken bg-tr-surface border border-tr-border text-tr-ink">
-            ← กลับ
-        </a>
-    </div>
+<x-royal.page-header title="แก้ไขผู้ให้บริการอีเมล" icon="fa-plug" :sub="$provider->name" :back="route('admin.email.providers')" />
 
-    <!-- Form -->
-    <form action="{{ route('admin.email.providers.update', $provider) }}" method="POST" class="rounded-lg p-6 space-y-6 bg-tr-surface">
-        @csrf
-        @method('PUT')
+<form action="{{ route('admin.email.providers.update', $provider) }}" method="POST" class="grid xl:grid-cols-3 gap-4 md:gap-5 items-start" data-once>
+    @csrf
+    @method('PUT')
 
-        <!-- Basic Info -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">
-                    ชื่อ Provider
-                </label>
-                <input type="text" value="{{ $provider->name }}" disabled
-                       class="w-full rounded-md border-tr-field text-tr-muted bg-tr-sunken">
-                <p class="mt-1 text-xs text-tr-muted">ชื่อไม่สามารถเปลี่ยนแปลงได้</p>
+    <div class="xl:col-span-2 space-y-4 md:space-y-5 min-w-0">
+        <x-royal.card title="ข้อมูลพื้นฐาน" icon="fa-circle-info">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="tr-label">ชื่อ Provider</label>
+                    <input type="text" value="{{ $provider->name }}" disabled class="tr-input w-full">
+                    <p class="tr-hint mt-1">ชื่อไม่สามารถเปลี่ยนแปลงได้</p>
+                </div>
+                <div>
+                    <label class="tr-label">ชื่อแสดง <span class="req">*</span></label>
+                    <input type="text" name="display_name" value="{{ old('display_name', $provider->display_name) }}" required class="tr-input w-full">
+                </div>
+                <div class="md:col-span-2">
+                    <label class="tr-label">ประเภท Provider</label>
+                    <input type="text" value="{{ $provider->type === 'api' ? 'API' : 'SMTP' }}" disabled class="tr-input w-full">
+                    <p class="tr-hint mt-1">ประเภทไม่สามารถเปลี่ยนแปลงได้</p>
+                </div>
             </div>
+        </x-royal.card>
 
-            <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">
-                    ชื่อแสดง <span class="text-tr-danger">*</span>
-                </label>
-                <input type="text" name="display_name" value="{{ old('display_name', $provider->display_name) }}"
-                       class="w-full rounded-md border-tr-field @error('display_name') border-tr-danger @enderror"
-                       required>
-                @error('display_name')
-                    <p class="mt-1 text-sm text-tr-danger">{{ $message }}</p>
-                @enderror
-            </div>
-        </div>
-
-        <!-- Type (read-only) -->
-        <div>
-            <label class="block text-sm font-medium text-tr-ink mb-2">
-                ประเภท Provider
-            </label>
-            <input type="text" value="{{ ucfirst($provider->type) }}" disabled
-                   class="w-full rounded-md border-tr-field text-tr-muted bg-tr-sunken">
-            <p class="mt-1 text-xs text-tr-muted">ประเภทไม่สามารถเปลี่ยนแปลงได้</p>
-        </div>
-
-        <!-- Priority & Limits -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">
-                    ลำดับความสำคัญ
-                </label>
-                <input type="number" name="priority" value="{{ old('priority', $provider->priority) }}" min="0" max="100"
-                       class="w-full rounded-md border-tr-field">
-                <p class="mt-1 text-xs text-tr-muted">0-100 (เลขสูง = ใช้ก่อน)</p>
-            </div>
-
-            <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">
-                    จำกัดรายวัน
-                </label>
-                <input type="number" name="daily_limit" value="{{ old('daily_limit', $provider->daily_limit) }}" min="1"
-                       class="w-full rounded-md border-tr-field">
-            </div>
-
-            <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">
-                    จำกัดรายชั่วโมง
-                </label>
-                <input type="number" name="hourly_limit" value="{{ old('hourly_limit', $provider->hourly_limit) }}" min="1"
-                       class="w-full rounded-md border-tr-field">
-            </div>
-        </div>
-
-        <!-- Configuration: SMTP -->
         @if($provider->type === 'smtp')
-        <div class="space-y-4">
-            <h3 class="text-lg font-semibold text-tr-ink border-b pb-2">
-                🔧 การตั้งค่า SMTP
-            </h3>
+        <fieldset class="min-w-0">
+          <x-royal.card title="การตั้งค่า SMTP" icon="fa-gear">
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-sm font-medium text-tr-ink mb-2">
-                        SMTP Host <span class="text-tr-danger">*</span>
-                    </label>
-                    <input type="text" name="configuration[host]" value="{{ old('configuration.host', $provider->configuration['host'] ?? '') }}"
-                           class="w-full rounded-md border-tr-field">
+                    <label class="tr-label">SMTP Host <span class="req">*</span></label>
+                    <input type="text" name="configuration[host]" value="{{ old('configuration.host', $provider->configuration['host'] ?? '') }}" placeholder="smtp.gmail.com หรือ mail.example.com" class="tr-input w-full">
+                    <p class="tr-hint mt-1">Gmail: smtp.gmail.com | Office365: smtp.office365.com</p>
                 </div>
-
                 <div>
-                    <label class="block text-sm font-medium text-tr-ink mb-2">
-                        Port <span class="text-tr-danger">*</span>
-                    </label>
-                    <input type="number" name="configuration[port]" value="{{ old('configuration.port', $provider->configuration['port'] ?? 587) }}"
-                           class="w-full rounded-md border-tr-field">
+                    <label class="tr-label">Port <span class="req">*</span></label>
+                    <input type="number" name="configuration[port]" value="{{ old('configuration.port', $provider->configuration['port'] ?? 587) }}"  class="tr-input w-full">
+                    <p class="tr-hint mt-1">587 (TLS) หรือ 465 (SSL)</p>
                 </div>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                    <label class="block text-sm font-medium text-tr-ink mb-2">
-                        Username <span class="text-tr-danger">*</span>
-                    </label>
-                    <input type="text" name="configuration[username]" value="{{ old('configuration.username', $provider->configuration['username'] ?? '') }}"
-                           class="w-full rounded-md border-tr-field">
+                    <label class="tr-label">Username <span class="req">*</span></label>
+                    <input type="text" name="configuration[username]" value="{{ old('configuration.username', $provider->configuration['username'] ?? '') }}" placeholder="your-email@gmail.com" autocomplete="off" class="tr-input w-full">
                 </div>
-
                 <div>
-                    <label class="block text-sm font-medium text-tr-ink mb-2">
-                        Password / App Password
-                    </label>
-                    <input type="password" name="configuration[password]" value="{{ old('configuration.password', $provider->configuration['password'] ?? '') }}"
-                           placeholder="ไม่เปลี่ยนแปลงหากไม่กรอก"
-                           class="w-full rounded-md border-tr-field">
-                    <p class="mt-1 text-xs text-tr-muted">เว้นว่างไว้หากไม่ต้องการเปลี่ยน</p>
+                    <label class="tr-label">Password / App Password</label>
+                    <input type="password" name="configuration[password]" autocomplete="new-password" class="tr-input w-full">
+                    <p class="tr-hint mt-1">เว้นว่างไว้ = ใช้ค่าเดิม</p>
                 </div>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                    <label class="block text-sm font-medium text-tr-ink mb-2">
-                        Encryption
-                    </label>
-                    <select name="configuration[encryption]" class="w-full rounded-md border-tr-field">
-                        <option value="tls" {{ ($provider->configuration['encryption'] ?? 'tls') === 'tls' ? 'selected' : '' }}>TLS</option>
-                        <option value="ssl" {{ ($provider->configuration['encryption'] ?? 'tls') === 'ssl' ? 'selected' : '' }}>SSL</option>
+                    <label class="tr-label">Encryption</label>
+                    <select name="configuration[encryption]" class="tr-select w-full">
+                        <option value="tls" @selected(old('configuration.encryption', $provider->configuration['encryption'] ?? 'tls') === 'tls')>TLS (แนะนำ)</option>
+                        <option value="ssl" @selected(old('configuration.encryption', $provider->configuration['encryption'] ?? 'tls') === 'ssl')>SSL</option>
                     </select>
                 </div>
-
                 <div>
-                    <label class="block text-sm font-medium text-tr-ink mb-2">
-                        From Email
-                    </label>
-                    <input type="email" name="configuration[from_email]" value="{{ old('configuration.from_email', $provider->configuration['from_email'] ?? '') }}"
-                           class="w-full rounded-md border-tr-field">
+                    <label class="tr-label">From Email</label>
+                    <input type="email" name="configuration[from_email]" value="{{ old('configuration.from_email', $provider->configuration['from_email'] ?? '') }}" placeholder="noreply@example.com" class="tr-input w-full">
+                </div>
+                <div>
+                    <label class="tr-label">From Name</label>
+                    <input type="text" name="configuration[from_name]" value="{{ old('configuration.from_name', $provider->configuration['from_name'] ?? '') }}" placeholder="ThaiPrompt Affiliate" class="tr-input w-full">
                 </div>
             </div>
-
-            <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">
-                    From Name
-                </label>
-                <input type="text" name="configuration[from_name]" value="{{ old('configuration.from_name', $provider->configuration['from_name'] ?? '') }}"
-                       class="w-full rounded-md border-tr-field">
-            </div>
-        </div>
+          </x-royal.card>
+        </fieldset>
         @endif
 
-        <!-- Configuration: Gmail API -->
         @if($provider->type === 'api')
-        <div class="space-y-4">
-            <h3 class="text-lg font-semibold text-tr-ink border-b pb-2">
-                🔧 การตั้งค่า Gmail API
-            </h3>
-
-            <div class="border border-tr-info rounded-lg p-4 bg-tr-info-soft">
-                <p class="text-sm text-tr-info">
-                    💡 <strong>ขั้นตอนการตั้งค่า Gmail API:</strong><br>
-                    ดูคู่มือละเอียด: <code class="px-1 rounded bg-tr-info-soft">docs/EMAIL_SETUP_GUIDE.md</code>
-                </p>
-            </div>
-
-            <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">
-                    Client ID <span class="text-tr-danger">*</span>
-                </label>
-                <input type="text" name="configuration[client_id]" value="{{ old('configuration.client_id', $provider->configuration['client_id'] ?? '') }}"
-                       class="w-full rounded-md border-tr-field">
-            </div>
-
-            <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">
-                    Client Secret
-                </label>
-                <input type="password" name="configuration[client_secret]" value="{{ old('configuration.client_secret', $provider->configuration['client_secret'] ?? '') }}"
-                       placeholder="ไม่เปลี่ยนแปลงหากไม่กรอก"
-                       class="w-full rounded-md border-tr-field">
-                <p class="mt-1 text-xs text-tr-muted">เว้นว่างไว้หากไม่ต้องการเปลี่ยน</p>
-            </div>
-
-            <div>
-                <label class="block text-sm font-medium text-tr-ink mb-2">
-                    Redirect URI <span class="text-tr-danger">*</span>
-                </label>
-                <input type="text" name="configuration[redirect_uri]" value="{{ old('configuration.redirect_uri', $provider->configuration['redirect_uri'] ?? '') }}"
-                       class="w-full rounded-md border-tr-field">
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <fieldset class="min-w-0">
+          <x-royal.card title="การตั้งค่า Gmail API" icon="fa-gear">
+            <div class="tr-alert is-warning mb-4">
+                <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
                 <div>
-                    <label class="block text-sm font-medium text-tr-ink mb-2">
-                        From Email
-                    </label>
-                    <input type="email" name="configuration[from_email]" value="{{ old('configuration.from_email', $provider->configuration['from_email'] ?? '') }}"
-                           class="w-full rounded-md border-tr-field">
-                </div>
-
-                <div>
-                    <label class="block text-sm font-medium text-tr-ink mb-2">
-                        From Name
-                    </label>
-                    <input type="text" name="configuration[from_name]" value="{{ old('configuration.from_name', $provider->configuration['from_name'] ?? '') }}"
-                           class="w-full rounded-md border-tr-field">
+                    <strong>ระบบยังไม่รองรับการอนุญาต Gmail API (OAuth)</strong>
+                    <p>ยังไม่มีหน้ารับ callback จาก Google จึงเชื่อมบัญชีจากหน้านี้ไม่ได้ และไม่ต้องนำ URL ของระบบไปตั้งค่าใน Google Cloud Console — แนะนำให้ใช้ประเภท SMTP (Gmail SMTP + App Password)</p>
                 </div>
             </div>
-        </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="tr-label">Client ID <span class="req">*</span></label>
+                    <input type="text" name="configuration[client_id]" value="{{ old('configuration.client_id', $provider->configuration['client_id'] ?? '') }}" placeholder="xxxxx.apps.googleusercontent.com" autocomplete="off" class="tr-input w-full">
+                </div>
+                <div>
+                    <label class="tr-label">Client Secret</label>
+                    <input type="password" name="configuration[client_secret]" autocomplete="new-password" class="tr-input w-full">
+                    <p class="tr-hint mt-1">เว้นว่างไว้ = ใช้ค่าเดิม</p>
+                </div>
+                <div>
+                    <label class="tr-label">Redirect URI</label>
+                    <input type="text" name="configuration[redirect_uri]" value="{{ old('configuration.redirect_uri', $provider->configuration['redirect_uri'] ?? '') }}"  class="tr-input w-full">
+                    <p class="tr-hint mt-1">ยังไม่มีผลใช้งาน (ดูคำเตือนด้านบน)</p>
+                </div>
+                <div>
+                    <label class="tr-label">From Email</label>
+                    <input type="email" name="configuration[from_email]" value="{{ old('configuration.from_email', $provider->configuration['from_email'] ?? '') }}" placeholder="your-email@gmail.com" class="tr-input w-full">
+                </div>
+                <div>
+                    <label class="tr-label">From Name</label>
+                    <input type="text" name="configuration[from_name]" value="{{ old('configuration.from_name', $provider->configuration['from_name'] ?? '') }}" placeholder="ThaiPrompt Affiliate" class="tr-input w-full">
+                </div>
+            </div>
+          </x-royal.card>
+        </fieldset>
         @endif
+    </div>
 
-        <!-- Usage Statistics -->
-        <div class="rounded-lg p-4 bg-tr-raised">
-            <h4 class="text-sm font-semibold text-tr-ink mb-2">📊 สถิติการใช้งาน</h4>
-            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+    <div class="space-y-4 md:space-y-5 min-w-0">
+        <x-royal.card title="ลำดับและขีดจำกัด" icon="fa-gauge-high">
+            <div class="space-y-4">
                 <div>
-                    <span class="text-tr-muted">ส่งวันนี้:</span>
-                    <strong class="ml-1 text-tr-ink">{{ $provider->sent_today }}</strong>
+                    <label class="tr-label">ลำดับความสำคัญ</label>
+                    <input type="number" name="priority" value="{{ old('priority', $provider->priority) }}" min="0" max="100" class="tr-input w-full">
+                    <p class="tr-hint mt-1">0-100 (เลขสูง = ใช้ก่อน)</p>
                 </div>
                 <div>
-                    <span class="text-tr-muted">ส่งชั่วโมงนี้:</span>
-                    <strong class="ml-1 text-tr-ink">{{ $provider->sent_this_hour }}</strong>
+                    <label class="tr-label">จำกัดรายวัน</label>
+                    <input type="number" name="daily_limit" value="{{ old('daily_limit', $provider->daily_limit) }}" min="1" class="tr-input w-full">
                 </div>
                 <div>
-                    <span class="text-tr-muted">สำเร็จ:</span>
-                    <strong class="ml-1 text-tr-success">{{ $provider->success_count }}</strong>
+                    <label class="tr-label">จำกัดรายชั่วโมง</label>
+                    <input type="number" name="hourly_limit" value="{{ old('hourly_limit', $provider->hourly_limit) }}" min="1" class="tr-input w-full">
                 </div>
-                <div>
-                    <span class="text-tr-muted">ล้มเหลว:</span>
-                    <strong class="ml-1 text-tr-danger">{{ $provider->failed_count }}</strong>
-                </div>
+                <label class="flex items-center gap-2"><input type="checkbox" name="is_active" value="1" class="tr-check" @checked($errors->any() ? old('is_active') : old('is_active', $provider->is_active))> <span>เปิดใช้งาน</span></label>
+                <label class="flex items-center gap-2"><input type="checkbox" name="is_default" value="1" class="tr-check" @checked($errors->any() ? old('is_default') : old('is_default', $provider->is_default))> <span>ตั้งเป็น Default Provider</span></label>
             </div>
+        </x-royal.card>
+        <x-royal.card title="สถิติการใช้งาน" icon="fa-chart-simple">
+            <dl class="tr-dl">
+                <div><dt>ส่งวันนี้</dt><dd class="tr-num">{{ number_format($provider->sent_today ?? 0) }}</dd></div>
+                <div><dt>ส่งชั่วโมงนี้</dt><dd class="tr-num">{{ number_format($provider->sent_this_hour ?? 0) }}</dd></div>
+                <div><dt>ส่งล่าสุด</dt><dd>{{ $provider->last_sent_at?->format('d/m/Y H:i') ?? '—' }}</dd></div>
+            </dl>
+        </x-royal.card>
+        <div class="flex flex-wrap gap-2">
+            <button type="submit" class="tr-btn tr-btn-primary flex-1"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึกการเปลี่ยนแปลง</button>
+            <a href="{{ route('admin.email.providers') }}" class="tr-btn">ยกเลิก</a>
         </div>
+        @if(!$provider->is_default)
+            {{-- ฟอร์มลบอยู่นอกฟอร์มแก้ไข (ฟอร์มซ้อนกันไม่ได้) จึงผูกปุ่มด้วย form= --}}
+            <button type="submit" form="delete-provider" class="tr-btn tr-btn-danger w-full"><i class="fas fa-trash-can" aria-hidden="true"></i> ลบ Provider</button>
+        @else
+            <p class="tr-hint">ไม่สามารถลบ Default Provider ได้</p>
+        @endif
+    </div>
+</form>
 
-        <!-- Status -->
-        <div class="flex items-center space-x-6">
-            <label class="flex items-center">
-                <input type="checkbox" name="is_active" value="1" {{ old('is_active', $provider->is_active) ? 'checked' : '' }}
-                       class="rounded border-tr-field text-tr-info focus:ring-tr-gold-line">
-                <span class="ml-2 text-sm text-tr-ink">เปิดใช้งาน</span>
-            </label>
-
-            <label class="flex items-center">
-                <input type="checkbox" name="is_default" value="1" {{ old('is_default', $provider->is_default) ? 'checked' : '' }}
-                       class="rounded border-tr-field text-tr-info focus:ring-tr-gold-line">
-                <span class="ml-2 text-sm text-tr-ink">ตั้งเป็น Default Provider</span>
-            </label>
-        </div>
-
-        <!-- Buttons -->
-        <div class="flex justify-between pt-4 border-t">
-            <!-- Delete Button -->
-            @if(!$provider->is_default)
-            <form action="{{ route('admin.email.providers.destroy', $provider) }}" method="POST"
-                  onsubmit="return confirm('คุณแน่ใจหรือไม่ที่จะลบ Provider นี้?');">
-                @csrf
-                @method('DELETE')
-                <button type="submit" class="px-6 py-2 text-white rounded-lg hover:opacity-90 bg-tr-danger-fill">
-                    🗑️ ลบ Provider
-                </button>
-            </form>
-            @else
-            <div class="text-sm text-tr-muted">
-                ⚠️ ไม่สามารถลบ Default Provider ได้
-            </div>
-            @endif
-
-            <!-- Save Buttons -->
-            <div class="flex space-x-3">
-                <a href="{{ route('admin.email.providers') }}" class="px-6 py-2 border border-tr-border text-tr-ink rounded-lg hover:bg-tr-sunken">
-                    ยกเลิก
-                </a>
-                <button type="submit" class="px-6 py-2 rounded-lg bg-tr-primary text-tr-on-primary">
-                    💾 บันทึกการเปลี่ยนแปลง
-                </button>
-            </div>
-        </div>
+@if(!$provider->is_default)
+    <form id="delete-provider" action="{{ route('admin.email.providers.destroy', $provider) }}" method="POST"
+          data-confirm="คุณแน่ใจหรือไม่ที่จะลบ Provider นี้?" data-confirm-tone="danger">
+        @csrf
+        @method('DELETE')
     </form>
-</div>
-
-@push('scripts')
-<script>
-function providerForm() {
-    return {
-        // Provider form logic can be added here if needed
-    }
-}
-</script>
-@endpush
+@endif
 @endsection

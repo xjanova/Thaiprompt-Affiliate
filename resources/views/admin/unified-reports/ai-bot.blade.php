@@ -1,68 +1,48 @@
 {{-- รายงาน AI Bot --}}
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
+
 @section('title', $pageTitle ?? 'รายงาน AI Bot')
 
 @section('content')
-<div class="">
-    <div class="">
-        <div class="mb-8 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-            <div>
-                <nav class="flex mb-3 text-sm">
-                    <a href="{{ route('admin.unified-reports.index') }}" class="text-tr-muted hover:text-tr-info">ศูนย์รายงาน</a>
-                    <span class="mx-2 text-tr-muted">/</span>
-                    <span class="text-tr-ink font-medium">AI Bot</span>
-                </nav>
-                <h1 class="text-2xl font-bold text-tr-ink flex items-center gap-3">
-                    <div class="p-2 rounded-xl bg-tr-navy">
-                        <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
-                        </svg>
-                    </div>
-                    {{ $pageTitle }}
-                </h1>
-            </div>
-            <a href="{{ route('admin.unified-reports.export', ['type' => 'ai_bot', 'period' => $period]) }}"
-               class="inline-flex items-center px-4 py-2 hover:opacity-90 text-white font-medium rounded-lg shadow bg-tr-success-fill">Export Excel</a>
-        </div>
+@include('admin.unified-reports._head', ['title' => 'รายงาน AI Bot', 'icon' => 'fa-robot', 'sub' => 'จำนวนบอทและข้อความ', 'type' => 'ai_bot'])
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-8">
-            <div class="rounded-xl p-6 border border-tr-border bg-tr-surface">
-                <p class="text-sm font-medium text-tr-muted">Bot ทั้งหมด</p>
-                <p class="text-3xl font-bold text-tr-ink mt-2">{{ number_format($report['summary']['total_bots'] ?? 0) }}</p>
-            </div>
-            <div class="rounded-xl p-6 border border-tr-border bg-tr-surface">
-                <p class="text-sm font-medium text-tr-muted">Bot Active</p>
-                <p class="text-3xl font-bold text-tr-success mt-2">{{ number_format($report['summary']['active_bots'] ?? 0) }}</p>
-            </div>
-            <div class="rounded-xl p-6 border border-tr-border bg-tr-surface">
-                <p class="text-sm font-medium text-tr-muted">ข้อความทั้งหมด</p>
-                <p class="text-3xl font-bold text-tr-ink mt-2">{{ number_format($report['summary']['total_messages'] ?? 0) }}</p>
-            </div>
-        </div>
+@php
+    $s = $report['summary'] ?? [];
+    $bots = collect($report['popular_bots'] ?? []);
+@endphp
 
-        <div class="rounded-xl p-6 border border-tr-border bg-tr-surface">
-            <h3 class="text-lg font-semibold text-tr-ink mb-4">Bot ยอดนิยม</h3>
-            <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-tr-line">
-                    <thead><tr>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-tr-muted uppercase">#</th>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-tr-muted uppercase">ชื่อ Bot</th>
-                        <th class="px-4 py-3 text-right text-xs font-medium text-tr-muted uppercase">ข้อความ</th>
-                    </tr></thead>
-                    <tbody class="divide-y divide-tr-line">
-                        @forelse(($report['popular_bots'] ?? []) as $i => $bot)
-                        <tr class="hover:bg-tr-sunken">
-                            <td class="px-4 py-3 text-sm text-tr-muted">{{ $i + 1 }}</td>
-                            <td class="px-4 py-3 text-sm text-tr-ink">{{ $bot['name'] ?? 'N/A' }}</td>
-                            <td class="px-4 py-3 text-sm text-right text-tr-info font-semibold">{{ number_format($bot['messages_count'] ?? 0) }}</td>
-                        </tr>
+<div class="space-y-4 md:space-y-5">
+    <div class="grid grid-cols-2 xl:grid-cols-3 gap-3 md:gap-4">
+        <x-royal.kpi label="Bot ทั้งหมด" icon="fa-robot" :value="number_format($s['total_bots'] ?? 0)" />
+        <x-royal.kpi label="Bot ที่ใช้งาน" icon="fa-circle-check" tone="success" :value="number_format($s['active_bots'] ?? 0)" />
+        <x-royal.kpi label="ข้อความทั้งหมด" icon="fa-comments" tone="info" class="col-span-2 xl:col-span-1" :value="number_format($s['total_messages'] ?? 0)" />
+    </div>
+
+    <div class="grid xl:grid-cols-2 gap-4 md:gap-5">
+        @include('admin.unified-reports._chart', ['title' => 'ข้อความต่อบอท', 'icon' => 'fa-chart-bar', 'height' => 360, 'cfg' => [
+            'type' => 'bar', 'horizontal' => true,
+            'labels' => $bots->map(fn ($b) => data_get($b, 'name') ?? '—')->all(),
+            'series' => [['label' => 'ข้อความ', 'data' => $bots->map(fn ($b) => data_get($b, 'messages_count', 0))->all(), 'color' => '--tr-chart']],
+        ]])
+
+        <x-royal.card title="Bot ยอดนิยม" icon="fa-ranking-star" flush>
+            <div class="tr-table-wrap">
+                <table class="tr-table">
+                    <thead><tr><th>#</th><th>ชื่อ Bot</th><th class="num">ข้อความ</th></tr></thead>
+                    <tbody>
+                        @forelse($bots as $i => $bot)
+                            <tr>
+                                <td data-label="#">{{ $i + 1 }}</td>
+                                <td data-label="ชื่อ Bot">{{ data_get($bot, 'name') ?? '—' }}</td>
+                                <td data-label="ข้อความ" class="num">{{ number_format(data_get($bot, 'messages_count', 0)) }}</td>
+                            </tr>
                         @empty
-                        <tr><td colspan="3" class="px-4 py-8 text-center text-tr-muted">ไม่มีข้อมูล</td></tr>
+                            <tr><td colspan="3" class="full"><x-royal.empty /></td></tr>
                         @endforelse
                     </tbody>
                 </table>
             </div>
-        </div>
+        </x-royal.card>
     </div>
 </div>
 @endsection
