@@ -201,6 +201,7 @@ class RiderController extends Controller
             'documentsByRider' => $documentsByRider,
             'pageTitle' => 'ไรเดอร์รอตรวจสอบ',
             'pendingCount' => Rider::where('status', 'pending')->count(),
+            'waitingCount' => Rider::where('status', 'pending')->where('created_at', '<=', now()->subDays(2))->count(),
         ]);
     }
 

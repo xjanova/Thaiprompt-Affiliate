@@ -137,6 +137,7 @@
                         <form action="{{ route('admin.kyc.approve', $kycVerification) }}" method="POST"
                               data-confirm="คุณแน่ใจหรือไม่ว่าต้องการอนุมัติการยืนยันตัวตนนี้?" data-confirm-ok="อนุมัติ">
                             @csrf
+                            <input type="hidden" name="return" value="queue">
                             <button type="submit" class="tr-btn tr-btn-success tr-btn-block"><i class="fas fa-circle-check"></i> อนุมัติการยืนยันตัวตน</button>
                         </form>
                         <button type="button" class="tr-btn tr-btn-danger tr-btn-block" @click="reject = true"><i class="fas fa-circle-xmark"></i> ปฏิเสธการยืนยันตัวตน</button>
@@ -205,6 +206,7 @@
     <div class="tr-modal" x-show="reject" x-cloak @click.self="reject = false">
         <form class="tr-modal-box" action="{{ route('admin.kyc.reject', $kycVerification) }}" method="POST" data-once role="dialog" aria-modal="true" aria-labelledby="reject-title">
             @csrf
+            <input type="hidden" name="return" value="queue">
             <div class="tr-modal-h is-danger">
                 <i class="fas fa-circle-xmark" aria-hidden="true"></i>
                 <h2 id="reject-title">ปฏิเสธการยืนยันตัวตน</h2>

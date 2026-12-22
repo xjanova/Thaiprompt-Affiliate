@@ -18,8 +18,13 @@ class VideoRewardAdminController extends Controller
     /**
      * Dashboard statistics
      */
-    public function dashboard()
+    public function dashboard(Request $request)
     {
+        // เปิดจากเบราว์เซอร์ = หน้าเว็บ (หน้านั้นค่อย fetch ข้อมูลจาก URL เดิมแบบ JSON)
+        if (! $request->expectsJson()) {
+            return view('admin.video-rewards.dashboard');
+        }
+
         $stats = [
             'total_users' => UserVideoLevel::count(),
             'total_videos' => VideoContent::count(),
@@ -47,12 +52,30 @@ class VideoRewardAdminController extends Controller
      */
     public function exchangeRequests(Request $request)
     {
+        if (! $request->expectsJson()) {
+            $status = in_array($request->query('status'), ['pending', 'approved', 'rejected', 'completed'], true)
+                ? $request->query('status')
+                : 'pending';
+
+            return view('admin.video-rewards.exchange-requests', [
+                'status' => $status,
+                'requests' => CoinExchangeRequest::with('user')->where('status', $status)->latest()->paginate(20)->withQueryString(),
+                'counts' => CoinExchangeRequest::selectRaw('status, count(*) as c')->groupBy('status')->pluck('c', 'status'),
+                'pendingSum' => (float) CoinExchangeRequest::where('status', 'pending')->sum('money_amount'),
+            ]);
+        }
+
         $status = $request->input('status', 'pending');
 
         $requests = CoinExchangeRequest::with(['user', 'exchangeRate'])
             ->where('status', $status)
             ->orderBy('created_at', 'desc')
             ->paginate(20);
+
+        // ความสัมพันธ์ exchangeRate ทับคีย์ exchange_rate ตอนแปลงเป็น JSON จึงส่งอัตราที่ใช้จริงแยกไว้
+        $requests->getCollection()->each(function ($item) {
+            $item->setAttribute('applied_rate', $item->exchange_rate);
+        });
 
         return response()->json([
             'success' => true,
@@ -72,6 +95,10 @@ class VideoRewardAdminController extends Controller
             $exchangeRequest->approve($request->user()->id, $request->input('note'));
         } catch (\Throwable $e) {
             return $this->exchangeFailed($e, (int) $exchangeRequest->id);
+        }
+
+        if (! $request->expectsJson()) {
+            return back()->with('success', 'อนุมัติแล้ว เงินเข้ากระเป๋าสมาชิกเรียบร้อย');
         }
 
         return response()->json([
@@ -94,6 +121,10 @@ class VideoRewardAdminController extends Controller
             return $this->exchangeFailed($e, (int) $exchangeRequest->id);
         }
 
+        if (! $request->expectsJson()) {
+            return back()->with('success', 'ปฏิเสธคำขอแล้ว คืนเหรียญให้สมาชิกเรียบร้อย');
+        }
+
         return response()->json([
             'success' => true,
             'message' => 'ปฏิเสธคำขอแล้ว คืนเหรียญให้สมาชิกเรียบร้อย',
@@ -106,16 +137,17 @@ class VideoRewardAdminController extends Controller
      */
     private function exchangeFailed(\Throwable $e, int $requestId)
     {
-        if ($e instanceof \DomainException) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 400);
+        $known = $e instanceof \DomainException;
+        if (! $known) {
+            \Illuminate\Support\Facades\Log::error('Coin exchange failed', ['request_id' => $requestId, 'error' => $e->getMessage()]);
+        }
+        $message = $known ? $e->getMessage() : 'ทำรายการไม่สำเร็จ ยังไม่มีการเปลี่ยนแปลงใด ๆ กรุณาลองใหม่';
+
+        if (! request()->expectsJson()) {
+            return back()->with('error', $message);
         }
 
-        \Illuminate\Support\Facades\Log::error('Coin exchange failed', ['request_id' => $requestId, 'error' => $e->getMessage()]);
-
-        return response()->json([
-            'success' => false,
-            'message' => 'ทำรายการไม่สำเร็จ ยังไม่มีการเปลี่ยนแปลงใด ๆ กรุณาลองใหม่',
-        ], 500);
+        return response()->json(['success' => false, 'message' => $message], $known ? 400 : 500);
     }
 
     /**

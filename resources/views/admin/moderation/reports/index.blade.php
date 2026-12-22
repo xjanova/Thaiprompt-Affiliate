@@ -1,112 +1,108 @@
 {{--
-    แอดมิน: รายงานข้ามฝ่ายทั้งหมด (admin.moderation.reports.index)
+    แอดมิน: รายงานข้ามฝ่ายทั้งหมด (admin.moderation.reports.index) — โต๊ะอนุมัติ
     ตัวแปร: reports (paginator), filters, counts (status => จำนวน), activeBans, blocksTotal
+    การตัดสิน/แบนทำในหน้ารายละเอียด (รายละเอียดมากเกินแผง)
 --}}
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'รายงานข้ามฝ่าย')
 
-@section('content')
 @php
     $modCatalog = \App\Services\Moderation\PartyCatalog::class;
     $modAllCategories = collect($modCatalog::CATEGORIES)
         ->flatMap(fn ($cats, $role) => collect($cats)->map(fn ($c, $key) => ['key' => $key, 'label' => $c[0]]))
         ->unique('key')->values();
+    $statusTone = [
+        'open' => ['warning', 'fa-clock'],
+        'upheld' => ['danger', 'fa-circle-check'],
+        'dismissed' => ['neutral', 'fa-circle-xmark'],
+        'voided' => ['success', 'fa-rotate-left'],
+    ];
+    $keep = array_filter(\Illuminate\Support\Arr::only($filters, ['role', 'category', 'user_id']));
+    $tabs = [['label' => 'ทั้งหมด', 'icon' => 'fa-list', 'href' => route('admin.moderation.reports.index', $keep), 'active' => ! $filters['status'], 'count' => array_sum($counts)]];
+    foreach ($modCatalog::STATUS_LABELS as $modStatus => $modLabel) {
+        $tabs[] = [
+            'label' => $modLabel, 'icon' => $statusTone[$modStatus][1] ?? 'fa-circle-info',
+            'href' => route('admin.moderation.reports.index', $keep + ['status' => $modStatus]),
+            'active' => $filters['status'] === $modStatus, 'count' => $counts[$modStatus] ?? 0, 'hot' => $modStatus === 'open',
+        ];
+    }
 @endphp
-<div class="">
-    @include('admin.moderation.partials.nav', ['heading' => '🚩 รายงานข้ามฝ่าย'])
 
-    {{-- สรุป --}}
-    <div class="mb-6 grid grid-cols-2 gap-4 md:grid-cols-6">
-        @foreach($modCatalog::STATUS_LABELS as $modStatus => $modLabel)
-            <a href="{{ route('admin.moderation.reports.index', array_merge(request()->except('page'), ['status' => $modStatus])) }}"
-               class="rounded-xl p-4 ring-1 ring-tr-border transition bg-tr-surface {{ $filters['status'] === $modStatus ? 'ring-2 ring-tr-gold-line' : '' }}">
-                <p class="text-xs text-tr-muted">{{ $modLabel }}</p>
-                <p class="text-2xl font-bold text-tr-ink">{{ number_format($counts[$modStatus] ?? 0) }}</p>
-            </a>
-        @endforeach
-        <a href="{{ route('admin.moderation.bans.index') }}" class="rounded-xl p-4 ring-1 ring-tr-border bg-tr-surface">
-            <p class="text-xs text-tr-muted">แบนที่มีผล</p>
-            <p class="text-2xl font-bold text-tr-danger">{{ number_format($activeBans) }}</p>
-        </a>
-        <a href="{{ route('admin.moderation.blocks.index') }}" class="rounded-xl p-4 ring-1 ring-tr-border bg-tr-surface">
-            <p class="text-xs text-tr-muted">การบล็อก</p>
-            <p class="text-2xl font-bold text-tr-ink">{{ number_format($blocksTotal) }}</p>
-        </a>
-    </div>
+@section('content')
+<x-royal.page-header title="รายงานข้ามฝ่าย" icon="fa-flag" sub="ผู้ซื้อ · ร้าน · ไรเดอร์ รายงาน/บล็อกกันได้ แอดมินตัดสิน ปลดคะแนน และแบนรายบทบาท">
+    <a href="{{ route('admin.moderation.bans.index') }}" class="tr-btn"><i class="fas fa-ban" aria-hidden="true"></i> แบน</a>
+    <a href="{{ route('admin.moderation.blocks.index') }}" class="tr-btn"><i class="fas fa-user-slash" aria-hidden="true"></i> การบล็อก</a>
+</x-royal.page-header>
 
-    {{-- ตัวกรอง --}}
-    <form method="GET" action="{{ route('admin.moderation.reports.index') }}" class="mb-6 grid grid-cols-1 gap-3 rounded-xl p-4 md:grid-cols-5 bg-tr-surface">
-        <select name="status" class="rounded-lg border-tr-field text-sm">
-            <option value="">ทุกสถานะ</option>
-            @foreach($modCatalog::STATUS_LABELS as $modStatus => $modLabel)
-                <option value="{{ $modStatus }}" @selected($filters['status'] === $modStatus)>{{ $modLabel }}</option>
+<div class="space-y-4 md:space-y-5">
+    <x-royal.stats :items="[
+        ['label' => $modCatalog::STATUS_LABELS['open'] ?? 'รอตัดสิน', 'value' => number_format($counts['open'] ?? 0), 'unit' => 'รายงาน', 'icon' => 'fa-clock', 'tone' => 'info'],
+        ['label' => 'แบนที่มีผล', 'value' => number_format($activeBans), 'unit' => 'ราย', 'icon' => 'fa-ban', 'tone' => 'danger', 'href' => route('admin.moderation.bans.index')],
+        ['label' => 'การบล็อก', 'value' => number_format($blocksTotal), 'unit' => 'รายการ', 'icon' => 'fa-user-slash', 'href' => route('admin.moderation.blocks.index')],
+    ]" />
+
+    @if($reports->isEmpty())
+        <section class="tr-card">
+            <x-royal.tabs label="สถานะรายงาน" :items="$tabs" />
+            @include('admin.moderation.reports._filters')
+            <x-royal.empty icon="fa-flag" title="ไม่มีรายงาน" />
+        </section>
+        {{ $reports->links('components.royal.pagination') }}
+    @else
+    <x-royal.desk :ids="$reports->pluck('id')" title="สรุปรายงาน" icon="fa-flag">
+        <section class="tr-card">
+            <x-royal.tabs label="สถานะรายงาน" :items="$tabs" />
+            @include('admin.moderation.reports._filters')
+            <div class="tr-table-wrap">
+                <table class="tr-table">
+                    <thead><tr><th>ผู้ถูกรายงาน</th><th>หัวข้อ</th><th class="num">คะแนน</th><th>สถานะ</th></tr></thead>
+                    <tbody>
+                        @foreach($reports as $modReport)
+                            <tr data-row="{{ $modReport->id }}">
+                                <td data-label="ผู้ถูกรายงาน"><span><button type="button" class="tr-rowlink" data-open="{{ $modReport->id }}">{{ $modReport->target?->name ?? '#'.$modReport->target_user_id }}</button><span class="sub">{{ $modCatalog::roleLabel($modReport->target_role) }} · {{ $modReport->created_at?->format('d/m/Y H:i') }}</span></span></td>
+                                <td data-label="หัวข้อ">{{ $modReport->category_label }}</td>
+                                <td data-label="คะแนน" class="num">-{{ $modReport->penalty_points }}</td>
+                                <td data-label="สถานะ"><x-royal.status :tone="$statusTone[$modReport->status][0] ?? 'neutral'" :icon="$statusTone[$modReport->status][1] ?? 'fa-circle-info'" :label="$modCatalog::STATUS_LABELS[$modReport->status] ?? $modReport->status" /></td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        <div class="mt-4">{{ $reports->links('components.royal.pagination') }}</div>
+
+        <x-slot:panel>
+            @foreach($reports as $modReport)
+                <div data-detail="{{ $modReport->id }}" hidden>
+                    <div class="tr-desk-b space-y-4">
+                        <div class="flex items-center justify-between gap-3">
+                            <b class="tr-code">#{{ $modReport->id }}</b>
+                            <x-royal.status :tone="$statusTone[$modReport->status][0] ?? 'neutral'" :icon="$statusTone[$modReport->status][1] ?? 'fa-circle-info'" :label="$modCatalog::STATUS_LABELS[$modReport->status] ?? $modReport->status" />
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="tr-pill is-danger">{{ $modReport->category_label }}</span>
+                            <span class="tr-hint">หัก {{ $modReport->penalty_points }} คะแนน</span>
+                        </div>
+                        <dl class="tr-dl">
+                            <div><dt>ผู้รายงาน</dt><dd><a class="tr-link" href="{{ route('admin.moderation.party', [$modReport->reporter_role, $modReport->reporter_user_id]) }}">{{ $modReport->reporter?->name ?? '#'.$modReport->reporter_user_id }}</a><span class="block tr-hint">{{ $modCatalog::roleLabel($modReport->reporter_role) }}</span></dd></div>
+                            <div><dt>ผู้ถูกรายงาน</dt><dd><a class="tr-link" href="{{ route('admin.moderation.party', [$modReport->target_role, $modReport->target_user_id]) }}">{{ $modReport->target?->name ?? '#'.$modReport->target_user_id }}</a><span class="block tr-hint">{{ $modCatalog::roleLabel($modReport->target_role) }}</span></dd></div>
+                            <div><dt>ส่งเมื่อ</dt><dd>{{ $modReport->created_at?->format('d/m/Y H:i') }}</dd></div>
+                            <div><dt>หลักฐาน</dt><dd>{{ empty($modReport->evidence) ? 'ไม่มี' : count((array) $modReport->evidence).' รายการ' }}</dd></div>
+                            @if($modReport->resolved_at)<div><dt>ตัดสินโดย</dt><dd>{{ $modReport->admin?->name ?? '-' }}<span class="block tr-hint">{{ $modReport->resolved_at->format('d/m/Y H:i') }}</span></dd></div>@endif
+                        </dl>
+                        <div class="rounded-lg bg-tr-sunken p-3">
+                            <div class="tr-hint mb-1">รายละเอียดจากผู้รายงาน</div>
+                            <p class="m-0 whitespace-pre-line break-words">{{ \Illuminate\Support\Str::limit($modReport->detail ?: '— ไม่ได้ระบุ —', 400) }}</p>
+                        </div>
+                    </div>
+                    <div class="tr-desk-f">
+                        <a href="{{ route('admin.moderation.reports.show', $modReport) }}" class="tr-btn tr-btn-primary"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> {{ $modReport->status === 'open' ? 'ตรวจและตัดสิน' : 'ดูรายละเอียด' }}</a>
+                    </div>
+                </div>
             @endforeach
-        </select>
-        <select name="role" class="rounded-lg border-tr-field text-sm">
-            <option value="">ผู้ถูกรายงาน: ทุกบทบาท</option>
-            @foreach($modCatalog::ROLE_LABELS as $modRole => $modLabel)
-                <option value="{{ $modRole }}" @selected($filters['role'] === $modRole)>{{ $modLabel }}</option>
-            @endforeach
-        </select>
-        <select name="category" class="rounded-lg border-tr-field text-sm">
-            <option value="">ทุกหัวข้อ</option>
-            @foreach($modAllCategories as $modCat)
-                <option value="{{ $modCat['key'] }}" @selected($filters['category'] === $modCat['key'])>{{ $modCat['label'] }}</option>
-            @endforeach
-        </select>
-        <input type="number" name="user_id" min="1" value="{{ $filters['user_id'] }}" placeholder="User ID (ผู้รายงาน/ผู้ถูกรายงาน)"
-               class="rounded-lg border-tr-field text-sm">
-        <div class="flex gap-2">
-            <button type="submit" class="flex-1 rounded-lg px-4 py-2 text-sm font-semibold hover:bg-tr-primary-hover bg-tr-primary text-tr-on-primary">กรอง</button>
-            <a href="{{ route('admin.moderation.reports.index') }}" class="rounded-lg px-4 py-2 text-sm text-tr-ink hover:bg-tr-sunken bg-tr-sunken">ล้าง</a>
-        </div>
-    </form>
-
-    {{-- ตาราง --}}
-    <div class="overflow-hidden rounded-xl bg-tr-surface">
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-tr-line text-sm">
-                <thead class="bg-tr-sunken">
-                    <tr class="text-left text-xs font-medium uppercase text-tr-muted">
-                        <th class="px-4 py-3">#</th>
-                        <th class="px-4 py-3">ผู้รายงาน</th>
-                        <th class="px-4 py-3">ผู้ถูกรายงาน</th>
-                        <th class="px-4 py-3">หัวข้อ</th>
-                        <th class="px-4 py-3">คะแนน</th>
-                        <th class="px-4 py-3">สถานะ</th>
-                        <th class="px-4 py-3">เมื่อ</th>
-                        <th class="px-4 py-3 text-right">จัดการ</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-tr-line">
-                    @forelse($reports as $modReport)
-                        <tr class="hover:bg-tr-sunken">
-                            <td class="px-4 py-3 text-tr-muted">{{ $modReport->id }}</td>
-                            <td class="px-4 py-3 text-tr-ink">
-                                <span class="text-xs text-tr-muted">{{ $modCatalog::roleLabel($modReport->reporter_role) }}</span><br>
-                                <a class="hover:underline" href="{{ route('admin.moderation.party', [$modReport->reporter_role, $modReport->reporter_user_id]) }}">{{ $modReport->reporter?->name ?? '#'.$modReport->reporter_user_id }}</a>
-                            </td>
-                            <td class="px-4 py-3 text-tr-ink">
-                                <span class="text-xs text-tr-muted">{{ $modCatalog::roleLabel($modReport->target_role) }}</span><br>
-                                <a class="font-semibold hover:underline" href="{{ route('admin.moderation.party', [$modReport->target_role, $modReport->target_user_id]) }}">{{ $modReport->target?->name ?? '#'.$modReport->target_user_id }}</a>
-                            </td>
-                            <td class="px-4 py-3 text-tr-ink">{{ $modReport->category_label }}</td>
-                            <td class="px-4 py-3 text-tr-ink">-{{ $modReport->penalty_points }}</td>
-                            <td class="px-4 py-3">@include('admin.moderation.partials.status-pill', ['status' => $modReport->status])</td>
-                            <td class="px-4 py-3 text-xs text-tr-muted">{{ $modReport->created_at?->format('d/m/Y H:i') }}</td>
-                            <td class="px-4 py-3 text-right">
-                                <a href="{{ route('admin.moderation.reports.show', $modReport) }}" class="font-semibold text-tr-info hover:underline">ตรวจ</a>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="8" class="px-4 py-12 text-center text-tr-muted">ไม่มีรายงาน</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    <div class="mt-6">{{ $reports->links('components.royal.pagination') }}</div>
+        </x-slot:panel>
+    </x-royal.desk>
+    @endif
 </div>
 @endsection

@@ -2,7 +2,7 @@
     แอดมิน: รายละเอียดรายงาน + ตัดสิน + แบน (admin.moderation.reports.show)
     ตัวแปร: report, targetReputation, reporterReputation, targetBanned, otherReports, defaultPoints
 --}}
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'รายงาน #'.$report->id)
 
@@ -19,12 +19,12 @@
     $modSourceLabel = ['shop' => 'ออเดอร์ร้านค้า', 'fresh-market' => 'ออเดอร์ตลาดสด', 'rider-job' => 'งานไรเดอร์'][$report->source_alias] ?? 'ธุรกรรม';
 @endphp
 <div class="">
-    @include('admin.moderation.partials.nav', ['heading' => '🚩 รายงาน #'.$report->id])
+    @include('admin.moderation.partials.nav', ['heading' => 'รายงาน #'.$report->id, 'icon' => 'fa-flag'])
 
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {{-- รายละเอียด --}}
         <div class="space-y-6 lg:col-span-2">
-            <section class="rounded-xl p-6 bg-tr-surface">
+            <section class="tr-card p-4 md:p-6">
                 <div class="mb-4 flex flex-wrap items-center gap-3">
                     @include('admin.moderation.partials.status-pill', ['status' => $report->status])
                     <span class="rounded-full px-3 py-1 text-sm font-semibold text-tr-danger bg-tr-danger-soft">{{ $report->category_label }}</span>
@@ -91,8 +91,8 @@
                 @endif
             </section>
 
-            <section class="rounded-xl p-6 bg-tr-surface">
-                <h2 class="mb-3 text-lg font-bold text-tr-ink">รายงานอื่นถึงคนนี้ (บทบาทเดียวกัน)</h2>
+            <section class="tr-card p-4 md:p-6">
+                <h2 class="mb-3 text-lg font-bold text-tr-ink"><i class="fas fa-clock-rotate-left mr-2 text-tr-gold-ink" aria-hidden="true"></i>รายงานอื่นถึงคนนี้ (บทบาทเดียวกัน)</h2>
                 @forelse($otherReports as $modOther)
                     <a href="{{ route('admin.moderation.reports.show', $modOther) }}" class="flex items-center justify-between border-b border-tr-border py-2 text-sm last:border-0 hover:bg-tr-sunken">
                         <span class="text-tr-ink">#{{ $modOther->id }} · {{ $modOther->category_label }} · {{ $modOther->created_at?->format('d/m/Y') }}</span>
@@ -106,34 +106,34 @@
 
         {{-- ตัดสิน + แบน --}}
         <div class="space-y-6">
-            <section class="rounded-xl p-6 bg-tr-surface"
-                     x-data="{ status: @js(old('status', $report->status === 'open' ? 'upheld' : $report->status)), busy: false }">
-                <h2 class="mb-3 text-lg font-bold text-tr-ink">ตัดสินรายงาน</h2>
+            <section class="tr-card p-4 md:p-6"
+                     x-data="{ status: @js(old('status', $report->status === 'open' ? 'upheld' : $report->status)) }">
+                <h2 class="mb-3 text-lg font-bold text-tr-ink"><i class="fas fa-gavel mr-2 text-tr-gold-ink" aria-hidden="true"></i>ตัดสินรายงาน</h2>
                 <form method="POST" action="{{ route('admin.moderation.reports.resolve', $report) }}" class="space-y-3"
-                      @submit="if (busy || (status !== 'upheld' && ! confirm(status === 'voided' ? 'ยืนยันปลดคะแนนของรายงานนี้?' : 'ยืนยันว่ารายงานนี้ไม่ผิด?'))) { $event.preventDefault(); return; } busy = true">
+                      :data-confirm="status === 'upheld' ? false : (status === 'voided' ? 'ยืนยันปลดคะแนนของรายงานนี้?' : 'ยืนยันว่ารายงานนี้ไม่ผิด?')" data-once>
                     @csrf
                     <div class="grid grid-cols-1 gap-2">
-                        @foreach(['upheld' => '✅ ยืนยัน (หักคะแนน)', 'dismissed' => '🙅 ไม่ผิด (ไม่หัก)', 'voided' => '♻️ ปลดคะแนน'] as $modValue => $modLabel)
+                        @foreach(['upheld' => ['fa-circle-check', 'ยืนยัน (หักคะแนน)'], 'dismissed' => ['fa-circle-xmark', 'ไม่ผิด (ไม่หัก)'], 'voided' => ['fa-rotate-left', 'ปลดคะแนน']] as $modValue => [$modIcon, $modLabel])
                             <label class="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg px-3 ring-1 ring-tr-border"
                                    :class="status === @js($modValue) ? 'ring-tr-gold-line bg-tr-info-soft' : ''">
                                 <input type="radio" name="status" value="{{ $modValue }}" x-model="status" class="text-tr-info">
-                                <span class="text-sm text-tr-ink">{{ $modLabel }}</span>
+                                <span class="text-sm text-tr-ink"><i class="fas {{ $modIcon }} mr-1" aria-hidden="true"></i>{{ $modLabel }}</span>
                             </label>
                         @endforeach
                     </div>
                     <div x-show="status === 'upheld'">
                         <label class="mb-1 block text-sm text-tr-muted" for="mod-points">คะแนนที่หัก (ค่าเริ่มของหัวข้อ {{ $defaultPoints }})</label>
                         <input id="mod-points" type="number" name="penalty_points" min="0" max="100" value="{{ old('penalty_points', $report->penalty_points) }}"
-                               class="w-full rounded-lg border-tr-field">
+                               class="tr-input">
                     </div>
                     <div>
                         <label class="mb-1 block text-sm text-tr-muted" for="mod-note">บันทึกของแอดมิน (ไม่บังคับ)</label>
-                        <textarea id="mod-note" name="admin_note" rows="3" maxlength="1000" class="w-full rounded-lg border-tr-field">{{ old('admin_note', $report->admin_note) }}</textarea>
+                        <textarea id="mod-note" name="admin_note" rows="3" maxlength="1000" class="tr-textarea">{{ old('admin_note', $report->admin_note) }}</textarea>
                     </div>
                     @if($errors->any())
                         <p class="rounded-lg p-2 text-sm text-tr-danger bg-tr-danger-soft">{{ $errors->first() }}</p>
                     @endif
-                    <button type="submit" :disabled="busy" class="min-h-[44px] w-full rounded-lg px-4 py-2 font-semibold disabled:opacity-60 bg-tr-primary text-tr-on-primary">บันทึกผล</button>
+                    <button type="submit" class="tr-btn tr-btn-primary tr-btn-block"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึกผล</button>
                 </form>
             </section>
 

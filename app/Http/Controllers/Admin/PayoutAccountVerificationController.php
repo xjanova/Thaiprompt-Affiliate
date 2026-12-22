@@ -89,6 +89,7 @@ class PayoutAccountVerificationController extends Controller
                 ->where('verification_status', PaymentMethod::STATUS_PENDING)->whereNull('verification_proof_path')->count(),
             'rejected' => PaymentMethod::where('is_active', true)->where('is_verified', false)
                 ->where('verification_status', PaymentMethod::STATUS_REJECTED)->count(),
+            'verified' => PaymentMethod::where('is_active', true)->where('is_verified', true)->count(),
         ];
 
         return view('admin.payout-accounts.index', [

@@ -68,401 +68,281 @@
     ];
 @endphp
 
-<div class="grid items-start gap-[18px] lg:grid-cols-[280px_minmax(0,1fr)]">
+@php
+    $scores = [
+        // [หัวข้อ, ตัวเลขที่โชว์, สี, สัดส่วนแถบ 0-1]
+        'match' => ['ใบหน้าตรงกับบัตร', $matchDisplay !== null ? number_format($matchDisplay, 2) : '-', $matchTone[0], $matchDisplay],
+        'live' => ['เป็นคนจริง (liveness)', $ekyc['liveness'] !== null ? number_format($ekyc['liveness'], 2) : '-', $liveTone[0], $ekyc['liveness']],
+        'ocr' => ['อ่านบัตร (OCR)', $ekyc['ocr'] !== null ? number_format($ekyc['ocr'] * 100).'%' : '-', $ocrTone[0], $ekyc['ocr']],
+        'card' => ['บัตรของจริง', $ekyc['card_real'] !== null ? number_format($ekyc['card_real'], 2) : '-', $cardTone[0], $ekyc['card_real']],
+    ];
+@endphp
 
-    {{-- ===== คิวตรวจ eKYC (ซ้ายบนจอใหญ่ · ล่างสุดบนมือถือ) ===== --}}
-    <aside class="tp-card order-2 lg:order-1" style="padding:18px; min-width:0;">
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
-            <div class="tp-section-h" style="margin:0;"><i class="fas fa-list-check"></i> คิวตรวจ eKYC</div>
-            <span class="tp-pill tp-pill-gold">{{ number_format($queue->count()) }} รอตรวจ</span>
-        </div>
-        <div style="font-size:12px; color:var(--ink2); margin:6px 0 14px;">
-            AI อนุมัติเองวันนี้ {{ number_format($aiApprovedToday) }} ราย · รอคน {{ number_format($queue->count()) }} ราย
-        </div>
+<div class="space-y-4 md:space-y-5" x-data="{ reject: @js($errors->has('rejection_reason')), retake: false, zoom: null }" @keydown.escape.window="reject = false; retake = false; zoom = null">
 
-        <div style="display:flex; flex-direction:column; gap:8px;">
-            @forelse($queue as $item)
-                @php
-                    $active = $item->id === $kyc->id;
-                    $itemReason = \App\Services\Ekyc\EkycService::reasonTexts((array) ($item->ai_reasons ?? []))[0] ?? 'รอตรวจ';
-                    $itemCos = $item->ai_face_match !== null ? number_format($item->ai_face_match, 2) : '-';
-                @endphp
-                <a href="{{ route('admin.kyc.show', $item) }}" class="tp-well"
-                   style="display:flex; align-items:center; gap:10px; padding:10px 12px; text-decoration:none; color:var(--ink); border:1px solid {{ $active ? 'var(--tr-gold-line)' : 'var(--tr-border)' }};">
-                    <span class="tp-tile" style="width:34px; height:34px; border-radius:50%; font-size:13px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
-                        {{ mb_strtoupper(mb_substr($item->user?->name ?: '?', 0, 1)) }}
-                    </span>
-                    <span style="min-width:0;">
-                        <span style="display:block; font-weight:700; font-size:13.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ $item->user?->name ?: 'ไม่ระบุชื่อ' }}</span>
-                        <span style="display:block; font-size:11.5px; color:var(--ink2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-                            {{ $itemReason }} · cos {{ $itemCos }} · {{ $item->processed_at?->diffForHumans() }}
-                        </span>
-                    </span>
-                </a>
-            @empty
-                <div style="text-align:center; color:var(--ink2); font-size:13px; padding:18px 0;">
-                    <i class="fas fa-mug-hot" style="display:block; font-size:22px; opacity:.5; margin-bottom:6px;"></i>
-                    ไม่มีเคสค้างตรวจ
-                </div>
-            @endforelse
-        </div>
+    <x-royal.page-header :title="'ตรวจยืนยันตัวตน · '.($user?->name ?: 'ไม่ระบุชื่อ')" icon="fa-id-card" sub="ผลตรวจจาก AI eKYC — เทียบรูปบัตรกับใบหน้าก่อนตัดสิน" :back="route('admin.kyc.index')">
+        <x-royal.status :tone="$statusPill[0]" :icon="$statusPill[1]" :label="$statusPill[2]" />
+        <span class="tr-pill">{{ $decisionLabel }}</span>
+    </x-royal.page-header>
 
-        <div class="tp-divider" style="margin:14px 0;"></div>
-        <a href="{{ route('admin.kyc.index', ['ai' => 'review']) }}" class="tp-btn tp-btn-sm" style="width:100%; justify-content:center;">
-            <i class="fas fa-filter"></i> ดูทั้งหมดที่ AI ส่งตรวจ
-        </a>
-    </aside>
+    @if($kyc->status === 'pending' && $mainReason)
+        <x-royal.alert tone="warning">AI ไม่มั่นใจ: {{ $mainReason }}</x-royal.alert>
+    @endif
+    {{-- เช็คบัตรซ้ำสด ณ ตอนเปิดหน้า (อีกบัญชีอาจยืนยันด้วยบัตรนี้ระหว่างรอตรวจ — อนุมัติซ้ำไม่ได้) --}}
+    @if(! empty($ekyc['duplicate_now']))
+        <x-royal.alert tone="danger">ตอนนี้เลขบัตรนี้ยืนยันตัวตนกับบัญชีอื่นแล้ว — อนุมัติบัญชีนี้ไม่ได้</x-royal.alert>
+    @endif
 
-    {{-- ===== รายละเอียด (ขวา) ===== --}}
-    <div class="order-1 lg:order-2" style="display:flex; flex-direction:column; gap:16px; min-width:0;">
+    <div class="grid xl:grid-cols-3 gap-4 md:gap-5 items-start">
+        <div class="xl:col-span-2 space-y-4 min-w-0">
 
-        {{-- หัวเรื่อง --}}
-        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
-            <div style="display:flex; align-items:center; gap:12px; min-width:0;">
-                <a href="{{ route('admin.kyc.index') }}" class="tp-icon-btn" title="กลับไปหน้ารายการ"><i class="fas fa-arrow-left"></i></a>
-                <div style="min-width:0;">
-                    <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · ยืนยันตัวตน · AI eKYC</div>
-                    <h1 class="tp-num" style="font-size:clamp(20px,3.6vw,26px); font-weight:800; margin:4px 0 0;">
-                        ตรวจยืนยันตัวตน · {{ $user?->name ?: 'ไม่ระบุชื่อ' }}
-                    </h1>
-                </div>
-            </div>
-            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-                @if($kyc->status === 'pending' && $mainReason)
-                    <span class="tp-pill" style="background:rgba(224,165,46,.18); color:var(--tr-warning); font-weight:700;">
-                        <i class="fas fa-circle-info"></i> AI ไม่มั่นใจ: {{ $mainReason }}
-                    </span>
-                @endif
-                <x-royal.status :tone="$statusPill[0]" :icon="$statusPill[1]" :label="$statusPill[2]" />
-                <span class="tp-pill tp-pill-soft">{{ $decisionLabel }}</span>
-            </div>
-        </div>
-
-        {{-- รูป: หน้าจากบัตร · ใบหน้าตอนยืนยัน · บัตร --}}
-        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:14px;">
-            @foreach($imageCards as [$label, $src, $ratio])
-                <div class="tp-card" style="padding:14px;">
-                    <div style="font-size:12.5px; color:var(--ink2); margin-bottom:10px;">{{ $label }}</div>
-                    @if($src)
-                        <div style="border-radius:12px; overflow:hidden; background:var(--bg); box-shadow:var(--inset-sm); aspect-ratio:{{ $ratio }}; display:flex; align-items:center; justify-content:center; cursor:zoom-in;"
-                             onclick="openEkycImage(this.querySelector('img').src)">
-                            <img src="{{ $src }}" alt="{{ $label }}" loading="lazy" referrerpolicy="no-referrer"
-                                 style="max-width:100%; max-height:100%; object-fit:contain; display:block;">
+            {{-- รูป: หน้าจากบัตร · ใบหน้าตอนยืนยัน · บัตร --}}
+            <x-royal.card title="รูปสำหรับเทียบ" icon="fa-images">
+                <div class="grid sm:grid-cols-3 gap-3">
+                    @foreach($imageCards as [$label, $src, $ratio])
+                        <div class="min-w-0">
+                            <div class="tr-hint mb-2">{{ $label }}</div>
+                            @if($src)
+                                <button type="button" class="flex w-full items-center justify-center rounded-lg overflow-hidden border border-tr-border bg-tr-sunken cursor-zoom-in" style="aspect-ratio:{{ $ratio }};" @click="zoom = @js($src)">
+                                    <img src="{{ $src }}" alt="{{ $label }}" loading="lazy" referrerpolicy="no-referrer" class="max-w-full max-h-full object-contain">
+                                </button>
+                            @else
+                                <div class="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-tr-border text-tr-muted" style="aspect-ratio:{{ $ratio }};">
+                                    <i class="fas fa-image" aria-hidden="true"></i> ไม่มีรูปนี้
+                                </div>
+                            @endif
                         </div>
-                    @else
-                        <div class="tp-well" style="aspect-ratio:{{ $ratio }}; display:flex; flex-direction:column; align-items:center; justify-content:center; color:var(--ink2); font-size:12.5px; gap:6px;">
-                            <i class="fas fa-image" style="font-size:22px; opacity:.5;"></i> ไม่มีรูปนี้
-                        </div>
-                    @endif
-                </div>
-            @endforeach
-        </div>
-
-        {{-- คะแนน AI --}}
-        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr)); gap:14px;">
-            {{-- ใบหน้าตรงกับบัตร --}}
-            <div class="tp-card" style="padding:16px;">
-                <div style="font-size:12.5px; color:var(--ink2);">ใบหน้าตรงกับบัตร</div>
-                <div class="tp-num" style="font-size:30px; font-weight:800; color:{{ $matchTone[0] }}; margin:4px 0 8px;">
-                    {{ $matchDisplay !== null ? number_format($matchDisplay, 2) : '-' }}
-                </div>
-                <div style="height:8px; border-radius:99px; background:var(--bg); box-shadow:var(--inset-sm); overflow:hidden;">
-                    <div style="height:100%; width:{{ (int) round(max(0, min(1, (float) ($matchDisplay ?? 0))) * 100) }}%; background:{{ $matchTone[0] }};"></div>
-                </div>
-                <div style="font-size:11.5px; color:var(--ink2); margin-top:8px; line-height:1.5;">
-                    cosine {{ $cosine !== null ? number_format($cosine, 3) : '-' }} · อนุมัติเองเมื่อ ≥ {{ number_format($t['auto_approve_match'], 2) }} · ให้ถ่ายใหม่เมื่อ &lt; {{ number_format($t['retake_match'], 2) }}
-                </div>
-            </div>
-
-            {{-- เป็นคนจริง --}}
-            <div class="tp-card" style="padding:16px;">
-                <div style="font-size:12.5px; color:var(--ink2);">เป็นคนจริง (liveness)</div>
-                <div class="tp-num" style="font-size:30px; font-weight:800; color:{{ $liveTone[0] }}; margin:4px 0 8px;">
-                    {{ $ekyc['liveness'] !== null ? number_format($ekyc['liveness'], 2) : '-' }}
-                </div>
-                <div style="height:8px; border-radius:99px; background:var(--bg); box-shadow:var(--inset-sm); overflow:hidden;">
-                    <div style="height:100%; width:{{ (int) round(max(0, min(1, (float) ($ekyc['liveness'] ?? 0))) * 100) }}%; background:{{ $liveTone[0] }};"></div>
-                </div>
-                <div style="font-size:11.5px; color:var(--ink2); margin-top:8px; line-height:1.5;">
-                    ทำครบ {{ $challengePassed }}/{{ $challengeTotal }} คำสั่ง · หน้าจริง {{ $ekyc['real'] !== null ? number_format($ekyc['real'], 2) : '-' }}
-                    <span style="color:{{ $realTone[0] }};">({{ ($ekyc['real'] ?? 0) >= $t['min_real'] ? 'ไม่พบจอ/กระดาษ' : 'สงสัยรูปจากจอ/กระดาษ' }})</span>
-                </div>
-                @if($challengeTotal > 0)
-                    <div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:8px;">
-                        @foreach($ekyc['challenges'] as $label => $passed)
-                            <span class="tp-pill" style="font-size:11px; background:var(--tr-{{ $passed ? 'success' : 'danger' }}-soft); color:var(--tr-{{ $passed ? 'success' : 'danger' }});">
-                                <i class="fas {{ $passed ? 'fa-check' : 'fa-xmark' }}"></i> {{ $challengeNames[$label] ?? $label }}
-                            </span>
-                        @endforeach
-                    </div>
-                @endif
-            </div>
-
-            {{-- อ่านบัตร --}}
-            <div class="tp-card" style="padding:16px;">
-                <div style="font-size:12.5px; color:var(--ink2);">อ่านบัตร (OCR)</div>
-                <div class="tp-num" style="font-size:30px; font-weight:800; color:{{ $ocrTone[0] }}; margin:4px 0 8px;">
-                    {{ $ekyc['ocr'] !== null ? number_format($ekyc['ocr'] * 100).'%' : '-' }}
-                </div>
-                <div style="height:8px; border-radius:99px; background:var(--bg); box-shadow:var(--inset-sm); overflow:hidden;">
-                    <div style="height:100%; width:{{ (int) round(max(0, min(1, (float) ($ekyc['ocr'] ?? 0))) * 100) }}%; background:{{ $ocrTone[0] }};"></div>
-                </div>
-                <div style="font-size:11.5px; color:var(--ink2); margin-top:8px;">
-                    @if($ekyc['checksum_ok'] === true)
-                        เลข 13 หลักผ่านหลักตรวจสอบ
-                    @elseif($ekyc['checksum_ok'] === false)
-                        <span style="color:var(--tr-danger);">เลข 13 หลักไม่ผ่านหลักตรวจสอบ</span>
-                    @else
-                        อ่านเลขบัตรไม่ได้
-                    @endif
-                </div>
-            </div>
-
-            {{-- บัตรของจริง --}}
-            <div class="tp-card" style="padding:16px;">
-                <div style="font-size:12.5px; color:var(--ink2);">บัตรของจริง</div>
-                <div class="tp-num" style="font-size:30px; font-weight:800; color:{{ $cardTone[0] }}; margin:4px 0 8px;">
-                    {{ $ekyc['card_real'] !== null ? number_format($ekyc['card_real'], 2) : '-' }}
-                </div>
-                <div style="height:8px; border-radius:99px; background:var(--bg); box-shadow:var(--inset-sm); overflow:hidden;">
-                    <div style="height:100%; width:{{ (int) round(max(0, min(1, (float) ($ekyc['card_real'] ?? 0))) * 100) }}%; background:{{ $cardTone[0] }};"></div>
-                </div>
-                <div style="font-size:11.5px; color:var(--ink2); margin-top:8px;">
-                    {{ ($ekyc['card_real'] ?? 0) >= $t['min_card_real'] ? 'ไม่พบแสงจอ/ขอบกระดาษ' : 'สงสัยถ่ายจากจอหรือสำเนา' }}
-                </div>
-            </div>
-        </div>
-
-        {{-- ข้อมูลจากบัตร --}}
-        <div class="tp-card" style="padding:18px;">
-            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr)); gap:14px;">
-                <div>
-                    <div style="font-size:12px; color:var(--ink2);">เอกสารที่ใช้</div>
-                    <div style="font-weight:800; font-size:15px; margin-top:3px;">{{ $ekyc['document_label'] ?: '-' }}</div>
-                    <div style="font-size:12px; color:var(--ink2); margin-top:2px;">ประเทศผู้ออก: {{ $ekyc['document_country'] ?: '-' }}</div>
-                </div>
-                <div>
-                    <div style="font-size:12px; color:var(--ink2);">ชื่อตามบัตร</div>
-                    <div style="font-weight:800; font-size:15px; margin-top:3px;">{{ $kyc->name_th ?: '-' }}</div>
-                    @foreach(['name_th', 'name_en'] as $nameField)
-                        @if(isset($corrections[$nameField]))
-                            <div style="font-size:11.5px; color:var(--tr-warning); margin-top:3px;">
-                                <i class="fas fa-pen"></i> ผู้ใช้แก้เอง{{ ($corrections[$nameField]['minor'] ?? false) ? ' เล็กน้อย' : '' }} (AI อ่านได้: {{ $corrections[$nameField]['ocr'] ?? '-' }})
-                            </div>
-                        @endif
                     @endforeach
-                    @if($kyc->name_en)
-                        <div style="font-size:12px; color:var(--ink2); margin-top:2px;">{{ $kyc->name_en }}</div>
-                    @endif
                 </div>
-                <div>
-                    <div style="font-size:12px; color:var(--ink2);">ชื่อบัญชี</div>
-                    <div style="font-weight:800; font-size:15px; margin-top:3px;">
-                        {{ $user?->name ?: '-' }}
-                        <span style="font-size:12px; font-weight:700; color:var(--tr-{{ $ekyc['name_matches_account'] ? 'success' : 'warning' }});">
-                            · {{ $ekyc['name_matches_account'] ? 'ตรงกัน' : 'ไม่ตรงกัน' }}
-                        </span>
-                    </div>
-                </div>
-                <div>
-                    <div style="font-size:12px; color:var(--ink2);">วันเกิด</div>
-                    <div style="font-weight:800; font-size:15px; margin-top:3px;">{{ $thaiDate($kyc->birth_date) }}</div>
-                    @if(isset($corrections['birth_date']))
-                        <div style="font-size:11.5px; color:var(--tr-warning); margin-top:3px;"><i class="fas fa-pen"></i> ผู้ใช้แก้เอง (AI อ่านได้: {{ $corrections['birth_date']['ocr'] ?? '-' }})</div>
-                    @endif
-                </div>
-                <div>
-                    <div style="font-size:12px; color:var(--ink2);">บัตรหมดอายุ</div>
-                    <div style="font-weight:800; font-size:15px; margin-top:3px;">
-                        {{ $ekyc['lifelong'] && ! $kyc->card_expiry ? 'ตลอดชีพ' : $thaiDate($kyc->card_expiry) }}
-                    </div>
-                </div>
-                <div>
-                    <div style="font-size:12px; color:var(--ink2);">เลขบัตร (ปิดบางส่วน)</div>
-                    <div class="tp-num" style="font-weight:800; font-size:15px; margin-top:3px; letter-spacing:.5px;">{{ $ekyc['id_masked'] ?: '-' }}</div>
-                </div>
-            </div>
-        </div>
+                <p class="tr-help mt-3"><i class="fas fa-shield-halved" aria-hidden="true"></i> เปิดดูรูปถูกบันทึกในประวัติการเข้าถึง (PDPA)</p>
+            </x-royal.card>
 
-        {{-- เหตุผลของ AI + ตัวช่วยตรวจตัวตน --}}
-        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:14px;">
-            <div class="tp-card" style="padding:18px;">
-                <div class="tp-section-h" style="margin-bottom:12px;"><i class="fas fa-robot"></i> เหตุผลจาก AI</div>
-                @if(empty($ekyc['reason_texts']))
-                    <div style="font-size:13px; color:var(--ink2);">ไม่มีข้อสังเกต</div>
-                @else
-                    <div style="display:flex; flex-wrap:wrap; gap:6px;">
-                        @foreach($ekyc['reason_texts'] as $text)
-                            <span class="tp-pill" style="background:var(--tr-warning-soft); color:var(--tr-warning);">{{ $text }}</span>
-                        @endforeach
-                    </div>
-                @endif
-                {{-- เช็คบัตรซ้ำสด ณ ตอนเปิดหน้า (อีกบัญชีอาจยืนยันด้วยบัตรนี้ระหว่างรอตรวจ — อนุมัติซ้ำไม่ได้) --}}
-                @if(! empty($ekyc['duplicate_now']))
-                    <div style="margin-top:12px; padding:10px 12px; border-radius:10px; background:var(--tr-danger-soft); color:var(--tr-danger); font-size:12.5px; font-weight:700;">
-                        <i class="fas fa-triangle-exclamation"></i> ตอนนี้เลขบัตรนี้ยืนยันตัวตนกับบัญชีอื่นแล้ว — อนุมัติบัญชีนี้ไม่ได้
-                    </div>
-                @endif
-                <div style="font-size:11.5px; color:var(--ink2); margin-top:12px;">
-                    ประมวลผล {{ $kyc->processed_at ? $kyc->processed_at->format('d/m/Y H:i') : '-' }}
-                    · ยินยอม PDPA {{ $kyc->consent_at ? $kyc->consent_at->format('d/m/Y H:i') : '-' }} (ฉบับ {{ $kyc->consent_version ?: '-' }})
-                    @if($kyc->ai_model_version)
-                        · โมเดล {{ $kyc->ai_model_version }}
-                    @endif
-                </div>
-            </div>
-
-            <div class="tp-card" style="padding:18px;">
-                <div class="tp-section-h" style="margin-bottom:12px;"><i class="fas fa-user-check"></i> ชื่อบนบัตรเทียบข้อมูลการเงิน</div>
-                @forelse($identityChecks as $check)
-                    @php
-                        $checkIcon = ['pass' => 'fa-circle-check text-tr-success', 'warn' => 'fa-triangle-exclamation text-tr-warning', 'fail' => 'fa-circle-xmark text-tr-danger'][$check['status']] ?? 'fa-circle-question text-tr-muted';
-                    @endphp
-                    <div class="tp-well" style="display:flex; gap:10px; padding:10px 12px; margin-bottom:8px;">
-                        <span><i class="fas {{ $checkIcon }}"></i></span>
-                        <div style="min-width:0;">
-                            <div style="font-size:13px; font-weight:700;">{{ $check['label'] }}</div>
-                            <div style="font-size:11.5px; color:var(--ink2);">{{ $check['detail'] }}</div>
+            {{-- คะแนน AI --}}
+            <x-royal.card title="คะแนนจาก AI" icon="fa-robot">
+                <div class="grid sm:grid-cols-2 gap-x-6 gap-y-5">
+                    @foreach($scores as $key => [$label, $value, $color, $ratio])
+                        <div class="min-w-0">
+                            <div class="flex items-baseline justify-between gap-3">
+                                <span class="text-tr-muted">{{ $label }}</span>
+                                <b class="tr-num" style="font-size:24px; color:{{ $color }};">{{ $value }}</b>
+                            </div>
+                            <div class="h-2 rounded-full bg-tr-sunken overflow-hidden my-1"><div class="h-full" style="width:{{ (int) round(max(0, min(1, (float) ($ratio ?? 0))) * 100) }}%; background:{{ $color }};"></div></div>
+                            <div class="tr-hint">
+                                @if($key === 'match')
+                                    cosine {{ $cosine !== null ? number_format($cosine, 3) : '-' }} · อนุมัติเองเมื่อ ≥ {{ number_format($t['auto_approve_match'], 2) }} · ให้ถ่ายใหม่เมื่อ &lt; {{ number_format($t['retake_match'], 2) }}
+                                @elseif($key === 'live')
+                                    ทำครบ {{ $challengePassed }}/{{ $challengeTotal }} คำสั่ง · หน้าจริง {{ $ekyc['real'] !== null ? number_format($ekyc['real'], 2) : '-' }}
+                                    <span style="color:{{ $realTone[0] }};">({{ ($ekyc['real'] ?? 0) >= $t['min_real'] ? 'ไม่พบจอ/กระดาษ' : 'สงสัยรูปจากจอ/กระดาษ' }})</span>
+                                @elseif($key === 'ocr')
+                                    @if($ekyc['checksum_ok'] === true)
+                                        เลข 13 หลักผ่านหลักตรวจสอบ
+                                    @elseif($ekyc['checksum_ok'] === false)
+                                        <span class="text-tr-danger">เลข 13 หลักไม่ผ่านหลักตรวจสอบ</span>
+                                    @else
+                                        อ่านเลขบัตรไม่ได้
+                                    @endif
+                                @else
+                                    {{ ($ekyc['card_real'] ?? 0) >= $t['min_card_real'] ? 'ไม่พบแสงจอ/ขอบกระดาษ' : 'สงสัยถ่ายจากจอหรือสำเนา' }}
+                                @endif
+                            </div>
+                            @if($key === 'live' && $challengeTotal > 0)
+                                <div class="flex flex-wrap gap-1.5 mt-2">
+                                    @foreach($ekyc['challenges'] as $challenge => $passed)
+                                        <span class="tr-pill is-{{ $passed ? 'success' : 'danger' }}"><i class="fas {{ $passed ? 'fa-check' : 'fa-xmark' }}" aria-hidden="true"></i>{{ $challengeNames[$challenge] ?? $challenge }}</span>
+                                    @endforeach
+                                </div>
+                            @endif
                         </div>
-                    </div>
-                @empty
-                    <div style="font-size:13px; color:var(--ink2);">ไม่มีข้อมูลบัญชีธนาคารหรือสลิปให้เทียบ</div>
-                @endforelse
-            </div>
-        </div>
-
-        {{-- การดำเนินการ --}}
-        @if($kyc->status === 'pending')
-            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:12px;">
-                <form action="{{ route('admin.kyc.approve', $kyc) }}" method="POST"
-                      data-confirm="ยืนยันอนุมัติการยืนยันตัวตนของผู้ใช้นี้?" data-confirm-ok="อนุมัติ">
-                    @csrf
-                    <button type="submit" class="tp-btn tp-btn-primary" style="padding:12px 26px; font-weight:800;">
-                        <i class="fas fa-circle-check"></i> อนุมัติ
-                    </button>
-                </form>
-                <button type="button" class="tp-btn" onclick="toggleEkycModal('ekycRejectModal', true)"
-                        style="padding:12px 22px; color:var(--tr-danger); border-color:rgba(192,57,43,.45); font-weight:700;">
-                    <i class="fas fa-circle-xmark"></i> ปฏิเสธพร้อมเหตุผล
-                </button>
-                <button type="button" class="tp-btn" onclick="toggleEkycModal('ekycRetakeModal', true)"
-                        style="padding:12px 22px; font-weight:700;">
-                    <i class="fas fa-camera-rotate"></i> ขอให้ถ่ายหน้าใหม่
-                </button>
-                <span style="margin-left:auto; font-size:12px; color:var(--ink2);">
-                    <i class="fas fa-shield-halved"></i> เปิดดูรูปถูกบันทึกในประวัติการเข้าถึง (PDPA)
-                </span>
-            </div>
-        @else
-            <div class="tp-card" style="padding:16px 18px; font-size:13px; color:var(--ink2);">
-                ตัดสินแล้ว{{ $kyc->reviewer ? 'โดย '.$kyc->reviewer->name : 'โดย AI' }}
-                {{ $kyc->reviewed_at ? ' เมื่อ '.$kyc->reviewed_at->format('d/m/Y H:i') : '' }}
-                @if($kyc->rejection_reason)
-                    · หมายเหตุ: {{ $kyc->rejection_reason }}
-                @endif
-            </div>
-        @endif
-
-        {{-- ประวัติการเปิดดูรูป (PDPA) --}}
-        <div class="tp-card" style="padding:18px;">
-            <div class="tp-section-h" style="margin-bottom:10px;"><i class="fas fa-clock-rotate-left"></i> ประวัติการเปิดดูรูปล่าสุด</div>
-            @forelse($accessLogs as $log)
-                <div style="display:flex; justify-content:space-between; gap:10px; font-size:12.5px; padding:6px 0; border-bottom:1px dashed rgba(138,143,152,.25);">
-                    <span>{{ $log->viewer?->name ?? 'ไม่ทราบ' }} · {{ ['card' => 'รูปบัตร', 'card_face' => 'หน้าจากบัตร', 'best_frame' => 'ใบหน้า'][$log->kind] ?? $log->kind }}</span>
-                    <span style="color:var(--ink2); white-space:nowrap;">{{ $log->created_at?->format('d/m/Y H:i') }}</span>
+                    @endforeach
                 </div>
-            @empty
-                <div style="font-size:12.5px; color:var(--ink2);">ยังไม่มีการเปิดดู (การเปิดหน้านี้จะถูกบันทึก)</div>
-            @endforelse
+            </x-royal.card>
+
+            {{-- ข้อมูลจากบัตร --}}
+            <x-royal.card title="ข้อมูลจากบัตร" icon="fa-address-card">
+                <dl class="grid sm:grid-cols-2 2xl:grid-cols-3 gap-x-6 gap-y-4 m-0">
+                    <div>
+                        <dt class="tr-hint">เอกสารที่ใช้</dt>
+                        <dd class="font-bold m-0">{{ $ekyc['document_label'] ?: '-' }}</dd>
+                        <dd class="tr-hint m-0">ประเทศผู้ออก: {{ $ekyc['document_country'] ?: '-' }}</dd>
+                    </div>
+                    <div>
+                        <dt class="tr-hint">ชื่อตามบัตร</dt>
+                        <dd class="font-bold m-0">{{ $kyc->name_th ?: '-' }}</dd>
+                        @foreach(['name_th', 'name_en'] as $nameField)
+                            @if(isset($corrections[$nameField]))
+                                <dd class="m-0 text-tr-warning"><i class="fas fa-pen" aria-hidden="true"></i> ผู้ใช้แก้เอง{{ ($corrections[$nameField]['minor'] ?? false) ? ' เล็กน้อย' : '' }} (AI อ่านได้: {{ $corrections[$nameField]['ocr'] ?? '-' }})</dd>
+                            @endif
+                        @endforeach
+                        @if($kyc->name_en)<dd class="tr-hint m-0">{{ $kyc->name_en }}</dd>@endif
+                    </div>
+                    <div>
+                        <dt class="tr-hint">ชื่อบัญชี</dt>
+                        <dd class="font-bold m-0">{{ $user?->name ?: '-' }}
+                            <span class="text-tr-{{ $ekyc['name_matches_account'] ? 'success' : 'warning' }}">· {{ $ekyc['name_matches_account'] ? 'ตรงกัน' : 'ไม่ตรงกัน' }}</span>
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="tr-hint">วันเกิด</dt>
+                        <dd class="font-bold m-0">{{ $thaiDate($kyc->birth_date) }}</dd>
+                        @if(isset($corrections['birth_date']))
+                            <dd class="m-0 text-tr-warning"><i class="fas fa-pen" aria-hidden="true"></i> ผู้ใช้แก้เอง (AI อ่านได้: {{ $corrections['birth_date']['ocr'] ?? '-' }})</dd>
+                        @endif
+                    </div>
+                    <div>
+                        <dt class="tr-hint">บัตรหมดอายุ</dt>
+                        <dd class="font-bold m-0">{{ $ekyc['lifelong'] && ! $kyc->card_expiry ? 'ตลอดชีพ' : $thaiDate($kyc->card_expiry) }}</dd>
+                    </div>
+                    <div>
+                        <dt class="tr-hint">เลขบัตร (ปิดบางส่วน)</dt>
+                        <dd class="font-bold m-0 tr-num">{{ $ekyc['id_masked'] ?: '-' }}</dd>
+                    </div>
+                </dl>
+            </x-royal.card>
+
+            {{-- เหตุผลของ AI + ตัวช่วยตรวจตัวตน --}}
+            <div class="grid md:grid-cols-2 gap-4">
+                <x-royal.card title="เหตุผลจาก AI" icon="fa-comment-dots">
+                    @if(empty($ekyc['reason_texts']))
+                        <p class="text-tr-muted m-0">ไม่มีข้อสังเกต</p>
+                    @else
+                        <div class="flex flex-wrap gap-1.5">
+                            @foreach($ekyc['reason_texts'] as $text)
+                                <span class="tr-pill is-warning">{{ $text }}</span>
+                            @endforeach
+                        </div>
+                    @endif
+                    <p class="tr-help mt-3">
+                        ประมวลผล {{ $kyc->processed_at ? $kyc->processed_at->format('d/m/Y H:i') : '-' }}
+                        · ยินยอม PDPA {{ $kyc->consent_at ? $kyc->consent_at->format('d/m/Y H:i') : '-' }} (ฉบับ {{ $kyc->consent_version ?: '-' }})
+                        @if($kyc->ai_model_version) · โมเดล {{ $kyc->ai_model_version }}@endif
+                    </p>
+                </x-royal.card>
+
+                <x-royal.card title="ชื่อบนบัตรเทียบข้อมูลการเงิน" icon="fa-user-check">
+                    <div class="space-y-2">
+                        @forelse($identityChecks as $check)
+                            @php
+                                [$checkTone, $checkIcon] = ['pass' => ['success', 'fa-circle-check'], 'warn' => ['warning', 'fa-triangle-exclamation'], 'fail' => ['danger', 'fa-circle-xmark']][$check['status']] ?? ['gold', 'fa-circle-question'];
+                            @endphp
+                            <x-royal.alert :tone="$checkTone" :icon="$checkIcon" :title="$check['label']">{{ $check['detail'] }}</x-royal.alert>
+                        @empty
+                            <p class="text-tr-muted m-0">ไม่มีข้อมูลบัญชีธนาคารหรือสลิปให้เทียบ</p>
+                        @endforelse
+                    </div>
+                </x-royal.card>
+            </div>
+
+            {{-- ประวัติการเปิดดูรูป (PDPA) --}}
+            <x-royal.card title="ประวัติการเปิดดูรูปล่าสุด" icon="fa-clock-rotate-left">
+                <dl class="tr-dl">
+                    @forelse($accessLogs as $log)
+                        <div>
+                            <dt>{{ $log->viewer?->name ?? 'ไม่ทราบ' }} · {{ ['card' => 'รูปบัตร', 'card_face' => 'หน้าจากบัตร', 'best_frame' => 'ใบหน้า'][$log->kind] ?? $log->kind }}</dt>
+                            <dd class="tr-num">{{ $log->created_at?->format('d/m/Y H:i') }}</dd>
+                        </div>
+                    @empty
+                        <div><dt>ยังไม่มีการเปิดดู (การเปิดหน้านี้จะถูกบันทึก)</dt></div>
+                    @endforelse
+                </dl>
+            </x-royal.card>
         </div>
 
-        {{-- ลบข้อมูล --}}
-        @if($canManage)
-            <div class="tp-card" style="padding:18px; border-left:4px solid var(--tr-danger);">
-                <div class="tp-section-h" style="margin-bottom:8px; color:var(--tr-danger);"><i class="fas fa-trash"></i> ลบข้อมูล</div>
-                <p style="font-size:12.5px; color:var(--ink2); margin:0 0 12px;">ลบแถวนี้พร้อมรูปบัตรและใบหน้าที่เข้ารหัสไว้ (ย้อนกลับไม่ได้)</p>
-                <form action="{{ route('admin.kyc.destroy', $kyc) }}" method="POST"
-                      data-confirm="ลบข้อมูลการยืนยันตัวตนนี้พร้อมรูปทั้งหมด? การดำเนินการนี้ย้อนกลับไม่ได้"
-                      data-confirm-ok="ลบข้อมูล" data-confirm-tone="danger">
-                    @csrf
-                    @method('DELETE')
-                    <button type="submit" class="tp-btn tp-btn-sm" style="background:var(--tr-danger-fill); color:#fff; border-color:var(--tr-danger); font-weight:700;">
-                        <i class="fas fa-trash"></i> ลบข้อมูลการยืนยันตัวตน
-                    </button>
-                </form>
-            </div>
-        @endif
-    </div>
-</div>
+        <div class="space-y-4 min-w-0">
+            {{-- การดำเนินการ --}}
+            <x-royal.card title="การดำเนินการ" icon="fa-gavel">
+                @if($kyc->status === 'pending')
+                    <div class="space-y-3">
+                        <form action="{{ route('admin.kyc.approve', $kyc) }}" method="POST"
+                              data-confirm="ยืนยันอนุมัติการยืนยันตัวตนของผู้ใช้นี้?" data-confirm-ok="อนุมัติ">
+                            @csrf
+                            <input type="hidden" name="return" value="queue">
+                            <button type="submit" class="tr-btn tr-btn-success tr-btn-block"><i class="fas fa-circle-check" aria-hidden="true"></i> อนุมัติ</button>
+                        </form>
+                        <button type="button" class="tr-btn tr-btn-danger-outline tr-btn-block" @click="reject = true"><i class="fas fa-circle-xmark" aria-hidden="true"></i> ปฏิเสธพร้อมเหตุผล</button>
+                        <button type="button" class="tr-btn tr-btn-block" @click="retake = true"><i class="fas fa-camera-rotate" aria-hidden="true"></i> ขอให้ถ่ายหน้าใหม่</button>
+                    </div>
+                @else
+                    <p class="m-0 text-tr-muted">
+                        ตัดสินแล้ว{{ $kyc->reviewer ? 'โดย '.$kyc->reviewer->name : 'โดย AI' }}
+                        {{ $kyc->reviewed_at ? ' เมื่อ '.$kyc->reviewed_at->format('d/m/Y H:i') : '' }}
+                        @if($kyc->rejection_reason) · หมายเหตุ: {{ $kyc->rejection_reason }}@endif
+                    </p>
+                @endif
+            </x-royal.card>
 
-{{-- โมดัลปฏิเสธ --}}
-<div id="ekycRejectModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4" style="background:rgba(0,0,0,.55);"
-     onclick="if (event.target === this) toggleEkycModal('ekycRejectModal', false)">
-    <div class="tp-card" style="max-width:460px; width:100%; padding:22px;">
-        <div class="tp-section-h" style="margin-bottom:14px;"><i class="fas fa-circle-xmark"></i> ปฏิเสธการยืนยันตัวตน</div>
-        <form action="{{ route('admin.kyc.reject', $kyc) }}" method="POST">
+            {{-- คิวตรวจ eKYC --}}
+            <x-royal.card title="คิวตรวจ eKYC" icon="fa-list-check" :hint="'('.number_format($queue->count()).' รอตรวจ)'">
+                <p class="tr-help mt-0">AI อนุมัติเองวันนี้ {{ number_format($aiApprovedToday) }} ราย · รอคน {{ number_format($queue->count()) }} ราย</p>
+                <div class="space-y-2 overflow-y-auto" style="max-height:360px;">
+                    @forelse($queue as $item)
+                        @php
+                            $itemReason = \App\Services\Ekyc\EkycService::reasonTexts((array) ($item->ai_reasons ?? []))[0] ?? 'รอตรวจ';
+                        @endphp
+                        <a href="{{ route('admin.kyc.show', $item) }}" class="block rounded-lg border p-3 {{ $item->id === $kyc->id ? 'border-tr-gold-line bg-tr-raised' : 'border-tr-border' }}" @if($item->id === $kyc->id) aria-current="page" @endif>
+                            <span class="block font-semibold">{{ $item->user?->name ?: 'ไม่ระบุชื่อ' }}</span>
+                            <span class="block tr-hint">{{ $itemReason }} · cos {{ $item->ai_face_match !== null ? number_format($item->ai_face_match, 2) : '-' }} · {{ $item->processed_at?->diffForHumans() }}</span>
+                        </a>
+                    @empty
+                        <p class="text-tr-muted m-0">ไม่มีเคสค้างตรวจ</p>
+                    @endforelse
+                </div>
+                <a href="{{ route('admin.kyc.index', ['ai' => 'review']) }}" class="tr-btn tr-btn-block mt-3"><i class="fas fa-filter" aria-hidden="true"></i> ดูทั้งหมดที่ AI ส่งตรวจ</a>
+            </x-royal.card>
+
+            {{-- ลบข้อมูล --}}
+            @if($canManage)
+                <x-royal.card title="ลบข้อมูล" icon="fa-trash">
+                    <p class="text-tr-muted mb-3">ลบแถวนี้พร้อมรูปบัตรและใบหน้าที่เข้ารหัสไว้ (ย้อนกลับไม่ได้)</p>
+                    <form action="{{ route('admin.kyc.destroy', $kyc) }}" method="POST"
+                          data-confirm="ลบข้อมูลการยืนยันตัวตนนี้พร้อมรูปทั้งหมด? การดำเนินการนี้ย้อนกลับไม่ได้"
+                          data-confirm-ok="ลบข้อมูล" data-confirm-tone="danger">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="tr-btn tr-btn-danger-outline tr-btn-block"><i class="fas fa-trash" aria-hidden="true"></i> ลบข้อมูลการยืนยันตัวตน</button>
+                    </form>
+                </x-royal.card>
+            @endif
+        </div>
+    </div>
+
+    {{-- หน้าต่างปฏิเสธ --}}
+    <div class="tr-modal" x-show="reject" x-cloak @click.self="reject = false">
+        <form class="tr-modal-box" action="{{ route('admin.kyc.reject', $kyc) }}" method="POST" data-once role="dialog" aria-modal="true" aria-labelledby="ekyc-reject-title">
             @csrf
-            <label for="ekyc_rejection_reason" style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                เหตุผล (ผู้ใช้จะเห็นข้อความนี้) <span style="color:var(--tr-danger);">*</span>
-            </label>
-            <div class="tp-well tp-input" style="padding:0;">
-                <textarea name="rejection_reason" id="ekyc_rejection_reason" rows="4" required maxlength="1000"
-                          placeholder="เช่น บัตรไม่ใช่ของเจ้าของบัญชี"
-                          style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px; resize:vertical; font-family:inherit;"></textarea>
+            <input type="hidden" name="return" value="queue">
+            <div class="tr-modal-h is-danger"><i class="fas fa-circle-xmark" aria-hidden="true"></i><h2 id="ekyc-reject-title">ปฏิเสธการยืนยันตัวตน</h2></div>
+            <div class="tr-modal-b">
+                <label for="ekyc_rejection_reason" class="tr-label">เหตุผล (ผู้ใช้จะเห็นข้อความนี้) <span class="req">*</span></label>
+                <textarea name="rejection_reason" id="ekyc_rejection_reason" rows="4" required maxlength="1000" placeholder="เช่น บัตรไม่ใช่ของเจ้าของบัญชี" class="tr-textarea">{{ old('rejection_reason') }}</textarea>
+                @error('rejection_reason')<p class="tr-error">{{ $message }}</p>@enderror
             </div>
-            @error('rejection_reason')
-                <p style="font-size:12px; color:var(--tr-danger); margin:6px 0 0;">{{ $message }}</p>
-            @enderror
-            <div style="display:flex; gap:10px; margin-top:16px;">
-                <button type="button" class="tp-btn" style="flex:1; justify-content:center;" onclick="toggleEkycModal('ekycRejectModal', false)">ยกเลิก</button>
-                <button type="submit" class="tp-btn" style="flex:1; justify-content:center; background:var(--tr-danger-fill); color:#fff; border-color:var(--tr-danger); font-weight:700;">ปฏิเสธ</button>
+            <div class="tr-modal-f">
+                <button type="button" class="tr-btn" @click="reject = false">ยกเลิก</button>
+                <button type="submit" class="tr-btn tr-btn-danger">ปฏิเสธ</button>
             </div>
         </form>
     </div>
-</div>
 
-{{-- โมดัลขอให้ถ่ายใหม่ --}}
-<div id="ekycRetakeModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4" style="background:rgba(0,0,0,.55);"
-     onclick="if (event.target === this) toggleEkycModal('ekycRetakeModal', false)">
-    <div class="tp-card" style="max-width:460px; width:100%; padding:22px;">
-        <div class="tp-section-h" style="margin-bottom:14px;"><i class="fas fa-camera-rotate"></i> ขอให้ถ่ายบัตรและใบหน้าใหม่</div>
-        <form action="{{ route('admin.kyc.request-retake', $kyc) }}" method="POST">
+    {{-- หน้าต่างขอให้ถ่ายใหม่ --}}
+    <div class="tr-modal" x-show="retake" x-cloak @click.self="retake = false">
+        <form class="tr-modal-box" action="{{ route('admin.kyc.request-retake', $kyc) }}" method="POST" data-once role="dialog" aria-modal="true" aria-labelledby="ekyc-retake-title">
             @csrf
-            <label for="ekyc_retake_note" style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                ข้อความถึงผู้ใช้ (ไม่บังคับ)
-            </label>
-            <div class="tp-well tp-input" style="padding:0;">
-                <textarea name="retake_note" id="ekyc_retake_note" rows="3" maxlength="500"
-                          placeholder="เช่น ถ่ายในที่สว่างขึ้น และไม่สวมแว่นกันแดด"
-                          style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px; resize:vertical; font-family:inherit;"></textarea>
+            <input type="hidden" name="return" value="queue">
+            <div class="tr-modal-h"><i class="fas fa-camera-rotate" aria-hidden="true"></i><h2 id="ekyc-retake-title">ขอให้ถ่ายบัตรและใบหน้าใหม่</h2></div>
+            <div class="tr-modal-b">
+                <label for="ekyc_retake_note" class="tr-label">ข้อความถึงผู้ใช้ (ไม่บังคับ)</label>
+                <textarea name="retake_note" id="ekyc_retake_note" rows="3" maxlength="500" placeholder="เช่น ถ่ายในที่สว่างขึ้น และไม่สวมแว่นกันแดด" class="tr-textarea"></textarea>
             </div>
-            <div style="display:flex; gap:10px; margin-top:16px;">
-                <button type="button" class="tp-btn" style="flex:1; justify-content:center;" onclick="toggleEkycModal('ekycRetakeModal', false)">ยกเลิก</button>
-                <button type="submit" class="tp-btn tp-btn-primary" style="flex:1; justify-content:center; font-weight:700;">ส่งคำขอ</button>
+            <div class="tr-modal-f">
+                <button type="button" class="tr-btn" @click="retake = false">ยกเลิก</button>
+                <button type="submit" class="tr-btn tr-btn-primary">ส่งคำขอ</button>
             </div>
         </form>
     </div>
+
+    {{-- ดูรูปเต็ม --}}
+    <div class="tr-modal" x-show="zoom" x-cloak @click="zoom = null">
+        <img :src="zoom || null" alt="รูปเต็ม" style="max-width:100%; max-height:92vh; border-radius:12px;">
+    </div>
 </div>
-
-{{-- โมดัลดูรูปเต็ม --}}
-<div id="ekycImageModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4" style="background:rgba(0,0,0,.9);"
-     onclick="toggleEkycModal('ekycImageModal', false)">
-    <img id="ekycImageFull" src="" alt="รูปเต็ม" style="max-width:100%; max-height:92vh; border-radius:12px; display:block;">
-</div>
-
-@push('scripts')
-<script>
-function toggleEkycModal(id, open) {
-    const modal = document.getElementById(id);
-    if (!modal) return;
-    modal.classList.toggle('hidden', !open);
-    modal.classList.toggle('flex', open);
-}
-
-function openEkycImage(src) {
-    document.getElementById('ekycImageFull').src = src;
-    toggleEkycModal('ekycImageModal', true);
-}
-</script>
-@endpush
 @endsection
