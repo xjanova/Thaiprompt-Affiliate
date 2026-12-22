@@ -146,7 +146,8 @@
             {{-- ===== ยืนยัน ===== --}}
             <form method="POST" action="{{ route('admin.team-transfer.process', $request) }}" class="tp-card mld-card mld-panel"
                   x-data="{ busy: false }" @pageshow.window="busy = false"
-                  @submit="if (busy || !confirm(@js($confirmText))) { $event.preventDefault(); return; } busy = true">
+                  data-confirm="{{ $confirmText }}" data-confirm-title="ยืนยันการย้ายทีม" data-confirm-ok="ย้ายทีม"
+                  @submit="if (busy) { $event.preventDefault(); return; } busy = true">
                 @csrf
                 <div class="mld-h"><span><i class="fas fa-clipboard-check"></i> ยืนยันการย้าย</span></div>
 

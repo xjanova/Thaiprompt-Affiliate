@@ -175,19 +175,18 @@ class SettingsController extends Controller
         // สำหรับ JSON request ใช้ค่า boolean โดยตรง
         // สำหรับ form request ใช้ $request->has()
         if ($isJsonRequest) {
-            // JSON: ใช้ค่าที่ส่งมาโดยตรง (true/false)
-            // Turnstile checkboxes
-            $validated['turnstile_enabled'] = (bool) ($validated['turnstile_enabled'] ?? false);
-            $validated['turnstile_bypass_admin'] = (bool) ($validated['turnstile_bypass_admin'] ?? false);
-            $validated['turnstile_login'] = (bool) ($validated['turnstile_login'] ?? false);
-            $validated['turnstile_register'] = (bool) ($validated['turnstile_register'] ?? false);
-            $validated['turnstile_password_change'] = (bool) ($validated['turnstile_password_change'] ?? false);
-            $validated['turnstile_profile_update'] = (bool) ($validated['turnstile_profile_update'] ?? false);
-            $validated['turnstile_withdrawal'] = (bool) ($validated['turnstile_withdrawal'] ?? false);
-            $validated['turnstile_affiliate_app'] = (bool) ($validated['turnstile_affiliate_app'] ?? false);
-
-            // Page Loader
-            $validated['page_loader_enabled'] = (bool) ($validated['page_loader_enabled'] ?? false);
+            // JSON: ใช้ค่าที่ส่งมาโดยตรง (true/false) เฉพาะคีย์ที่ส่งมาจริง
+            // แก้บั๊ก: เดิมคีย์ที่ไม่ได้ส่งถูกตั้งเป็น false ทั้งหมด → กดบันทึก "ชื่อแอป" ในหน้าตั้งค่าทั่วไป
+            // แล้ว Turnstile ถูกปิด + คีย์ใน .env ถูกล้าง
+            foreach ([
+                'turnstile_enabled', 'turnstile_bypass_admin', 'turnstile_login', 'turnstile_register',
+                'turnstile_password_change', 'turnstile_profile_update', 'turnstile_withdrawal',
+                'turnstile_affiliate_app', 'page_loader_enabled',
+            ] as $key) {
+                if (array_key_exists($key, $validated)) {
+                    $validated[$key] = (bool) $validated[$key];
+                }
+            }
         } else {
             // Form Data: ใช้ $request->has()
             // Handle Turnstile checkbox values
@@ -304,6 +303,11 @@ class SettingsController extends Controller
         ];
 
         foreach ($envSettings as $key => $value) {
+            // ช่องที่ไม่ได้ส่งมา = คงค่าเดิมใน .env (ไม่ล้างคีย์ Turnstile เมื่อบันทึกแค่บางช่อง)
+            if (! array_key_exists(strtolower(substr($key, strlen('CLOUDFLARE_'))), $validated)) {
+                continue;
+            }
+
             // Check if key exists in .env
             if (preg_match("/^{$key}=/m", $envContent)) {
                 // Update existing value

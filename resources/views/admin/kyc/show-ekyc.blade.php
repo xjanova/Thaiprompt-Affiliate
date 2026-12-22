@@ -1,4 +1,4 @@
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', 'ตรวจยืนยันตัวตน eKYC')
 
@@ -17,16 +17,16 @@
     // สีตามคะแนน: ผ่านเกณฑ์ = เขียว · ใกล้เกณฑ์ = ทอง · ต่ำ = แดง
     $tone = function ($value, $pass, $warn = null) {
         if ($value === null) {
-            return ['#8a8f98', 'rgba(138,143,152,.18)'];
+            return ['var(--tr-muted)'];
         }
         if ($value >= $pass) {
-            return ['#2f8a5f', 'rgba(47,138,95,.16)'];
+            return ['var(--tr-success)'];
         }
         if ($warn !== null && $value >= $warn) {
-            return ['#b7791f', 'rgba(183,121,31,.16)'];
+            return ['var(--tr-warning)'];
         }
 
-        return ['#c0392b', 'rgba(192,57,43,.14)'];
+        return ['var(--tr-danger)'];
     };
 
     $cosine = $ekyc['cosine'];
@@ -41,12 +41,13 @@
     $challengePassed = count(array_filter($ekyc['challenges']));
     $challengeNames = \App\Services\Ekyc\EkycService::CHALLENGE_LABELS;
 
+    // [โทนป้าย, ไอคอน, ข้อความ]
     $statusPill = match ($kyc->status) {
-        'pending' => ['⏳ รอตรวจ', 'rgba(224,165,46,.18)', '#a87d1e'],
-        'approved' => ['✅ อนุมัติแล้ว', 'rgba(90,160,126,.18)', '#3f7a5c'],
-        'rejected' => ['❌ ปฏิเสธ', 'rgba(217,83,79,.16)', '#d9534f'],
-        'retake' => ['📸 ให้ถ่ายใหม่', 'rgba(86,137,184,.18)', '#3f6a96'],
-        default => [$kyc->status, 'rgba(138,143,152,.18)', '#6b7280'],
+        'pending' => ['warning', 'fa-clock', 'รอตรวจ'],
+        'approved' => ['success', 'fa-circle-check', 'อนุมัติแล้ว'],
+        'rejected' => ['danger', 'fa-circle-xmark', 'ปฏิเสธ'],
+        'retake' => ['info', 'fa-camera', 'ให้ถ่ายใหม่'],
+        default => ['neutral', 'fa-circle', $kyc->status],
     };
     $decisionLabel = match ($kyc->ai_decision) {
         'approved' => 'AI อนุมัติเอง',
@@ -87,7 +88,7 @@
                     $itemCos = $item->ai_face_match !== null ? number_format($item->ai_face_match, 2) : '-';
                 @endphp
                 <a href="{{ route('admin.kyc.show', $item) }}" class="tp-well"
-                   style="display:flex; align-items:center; gap:10px; padding:10px 12px; text-decoration:none; color:var(--ink); border:1px solid {{ $active ? '#d4a73a' : 'transparent' }};">
+                   style="display:flex; align-items:center; gap:10px; padding:10px 12px; text-decoration:none; color:var(--ink); border:1px solid {{ $active ? 'var(--tr-gold-line)' : 'var(--tr-border)' }};">
                     <span class="tp-tile" style="width:34px; height:34px; border-radius:50%; font-size:13px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                         {{ mb_strtoupper(mb_substr($item->user?->name ?: '?', 0, 1)) }}
                     </span>
@@ -132,22 +133,10 @@
                         <i class="fas fa-circle-info"></i> AI ไม่มั่นใจ: {{ $mainReason }}
                     </span>
                 @endif
-                <span class="tp-pill" style="background:{{ $statusPill[1] }}; color:{{ $statusPill[2] }}; font-weight:700;">{{ $statusPill[0] }}</span>
+                <x-royal.status :tone="$statusPill[0]" :icon="$statusPill[1]" :label="$statusPill[2]" />
                 <span class="tp-pill tp-pill-soft">{{ $decisionLabel }}</span>
             </div>
         </div>
-
-        {{-- ข้อความแจ้งผล --}}
-        @if(session('success'))
-            <div class="tp-card" style="padding:14px 18px; border-left:4px solid var(--tr-success); font-size:13.5px;">
-                <i class="fas fa-circle-check" style="color:var(--tr-success);"></i> {{ session('success') }}
-            </div>
-        @endif
-        @if(session('error'))
-            <div class="tp-card" style="padding:14px 18px; border-left:4px solid var(--tr-danger); font-size:13.5px;">
-                <i class="fas fa-circle-exclamation" style="color:var(--tr-danger);"></i> {{ session('error') }}
-            </div>
-        @endif
 
         {{-- รูป: หน้าจากบัตร · ใบหน้าตอนยืนยัน · บัตร --}}
         <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:14px;">
@@ -201,8 +190,8 @@
                 @if($challengeTotal > 0)
                     <div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:8px;">
                         @foreach($ekyc['challenges'] as $label => $passed)
-                            <span class="tp-pill" style="font-size:11px; background:{{ $passed ? 'rgba(47,138,95,.14)' : 'rgba(192,57,43,.12)' }}; color:{{ $passed ? '#2f8a5f' : '#c0392b' }};">
-                                {{ $passed ? '✓' : '✗' }} {{ $challengeNames[$label] ?? $label }}
+                            <span class="tp-pill" style="font-size:11px; background:var(--tr-{{ $passed ? 'success' : 'danger' }}-soft); color:var(--tr-{{ $passed ? 'success' : 'danger' }});">
+                                <i class="fas {{ $passed ? 'fa-check' : 'fa-xmark' }}"></i> {{ $challengeNames[$label] ?? $label }}
                             </span>
                         @endforeach
                     </div>
@@ -258,7 +247,7 @@
                     @foreach(['name_th', 'name_en'] as $nameField)
                         @if(isset($corrections[$nameField]))
                             <div style="font-size:11.5px; color:var(--tr-warning); margin-top:3px;">
-                                ✎ ผู้ใช้แก้เอง{{ ($corrections[$nameField]['minor'] ?? false) ? ' เล็กน้อย' : '' }} (AI อ่านได้: {{ $corrections[$nameField]['ocr'] ?? '-' }})
+                                <i class="fas fa-pen"></i> ผู้ใช้แก้เอง{{ ($corrections[$nameField]['minor'] ?? false) ? ' เล็กน้อย' : '' }} (AI อ่านได้: {{ $corrections[$nameField]['ocr'] ?? '-' }})
                             </div>
                         @endif
                     @endforeach
@@ -270,7 +259,7 @@
                     <div style="font-size:12px; color:var(--ink2);">ชื่อบัญชี</div>
                     <div style="font-weight:800; font-size:15px; margin-top:3px;">
                         {{ $user?->name ?: '-' }}
-                        <span style="font-size:12px; font-weight:700; color:{{ $ekyc['name_matches_account'] ? '#2f8a5f' : '#b7791f' }};">
+                        <span style="font-size:12px; font-weight:700; color:var(--tr-{{ $ekyc['name_matches_account'] ? 'success' : 'warning' }});">
                             · {{ $ekyc['name_matches_account'] ? 'ตรงกัน' : 'ไม่ตรงกัน' }}
                         </span>
                     </div>
@@ -279,7 +268,7 @@
                     <div style="font-size:12px; color:var(--ink2);">วันเกิด</div>
                     <div style="font-weight:800; font-size:15px; margin-top:3px;">{{ $thaiDate($kyc->birth_date) }}</div>
                     @if(isset($corrections['birth_date']))
-                        <div style="font-size:11.5px; color:var(--tr-warning); margin-top:3px;">✎ ผู้ใช้แก้เอง (AI อ่านได้: {{ $corrections['birth_date']['ocr'] ?? '-' }})</div>
+                        <div style="font-size:11.5px; color:var(--tr-warning); margin-top:3px;"><i class="fas fa-pen"></i> ผู้ใช้แก้เอง (AI อ่านได้: {{ $corrections['birth_date']['ocr'] ?? '-' }})</div>
                     @endif
                 </div>
                 <div>
@@ -304,13 +293,13 @@
                 @else
                     <div style="display:flex; flex-wrap:wrap; gap:6px;">
                         @foreach($ekyc['reason_texts'] as $text)
-                            <span class="tp-pill" style="background:rgba(224,165,46,.16); color:#8a6514;">{{ $text }}</span>
+                            <span class="tp-pill" style="background:var(--tr-warning-soft); color:var(--tr-warning);">{{ $text }}</span>
                         @endforeach
                     </div>
                 @endif
                 {{-- เช็คบัตรซ้ำสด ณ ตอนเปิดหน้า (อีกบัญชีอาจยืนยันด้วยบัตรนี้ระหว่างรอตรวจ — อนุมัติซ้ำไม่ได้) --}}
                 @if(! empty($ekyc['duplicate_now']))
-                    <div style="margin-top:12px; padding:10px 12px; border-radius:10px; background:rgba(220,38,38,.10); color:#b42318; font-size:12.5px; font-weight:700;">
+                    <div style="margin-top:12px; padding:10px 12px; border-radius:10px; background:var(--tr-danger-soft); color:var(--tr-danger); font-size:12.5px; font-weight:700;">
                         <i class="fas fa-triangle-exclamation"></i> ตอนนี้เลขบัตรนี้ยืนยันตัวตนกับบัญชีอื่นแล้ว — อนุมัติบัญชีนี้ไม่ได้
                     </div>
                 @endif
@@ -327,10 +316,10 @@
                 <div class="tp-section-h" style="margin-bottom:12px;"><i class="fas fa-user-check"></i> ชื่อบนบัตรเทียบข้อมูลการเงิน</div>
                 @forelse($identityChecks as $check)
                     @php
-                        $checkIcon = ['pass' => '✅', 'warn' => '⚠️', 'fail' => '⛔'][$check['status']] ?? '❔';
+                        $checkIcon = ['pass' => 'fa-circle-check text-tr-success', 'warn' => 'fa-triangle-exclamation text-tr-warning', 'fail' => 'fa-circle-xmark text-tr-danger'][$check['status']] ?? 'fa-circle-question text-tr-muted';
                     @endphp
                     <div class="tp-well" style="display:flex; gap:10px; padding:10px 12px; margin-bottom:8px;">
-                        <span>{{ $checkIcon }}</span>
+                        <span><i class="fas {{ $checkIcon }}"></i></span>
                         <div style="min-width:0;">
                             <div style="font-size:13px; font-weight:700;">{{ $check['label'] }}</div>
                             <div style="font-size:11.5px; color:var(--ink2);">{{ $check['detail'] }}</div>
@@ -346,7 +335,7 @@
         @if($kyc->status === 'pending')
             <div style="display:flex; flex-wrap:wrap; align-items:center; gap:12px;">
                 <form action="{{ route('admin.kyc.approve', $kyc) }}" method="POST"
-                      onsubmit="return confirm('ยืนยันอนุมัติการยืนยันตัวตนของผู้ใช้นี้?')">
+                      data-confirm="ยืนยันอนุมัติการยืนยันตัวตนของผู้ใช้นี้?" data-confirm-ok="อนุมัติ">
                     @csrf
                     <button type="submit" class="tp-btn tp-btn-primary" style="padding:12px 26px; font-weight:800;">
                         <i class="fas fa-circle-check"></i> อนุมัติ
@@ -393,7 +382,8 @@
                 <div class="tp-section-h" style="margin-bottom:8px; color:var(--tr-danger);"><i class="fas fa-trash"></i> ลบข้อมูล</div>
                 <p style="font-size:12.5px; color:var(--ink2); margin:0 0 12px;">ลบแถวนี้พร้อมรูปบัตรและใบหน้าที่เข้ารหัสไว้ (ย้อนกลับไม่ได้)</p>
                 <form action="{{ route('admin.kyc.destroy', $kyc) }}" method="POST"
-                      onsubmit="return confirm('ลบข้อมูลการยืนยันตัวตนนี้พร้อมรูปทั้งหมด? การดำเนินการนี้ย้อนกลับไม่ได้')">
+                      data-confirm="ลบข้อมูลการยืนยันตัวตนนี้พร้อมรูปทั้งหมด? การดำเนินการนี้ย้อนกลับไม่ได้"
+                      data-confirm-ok="ลบข้อมูล" data-confirm-tone="danger">
                     @csrf
                     @method('DELETE')
                     <button type="submit" class="tp-btn tp-btn-sm" style="background:var(--tr-danger-fill); color:#fff; border-color:var(--tr-danger); font-weight:700;">

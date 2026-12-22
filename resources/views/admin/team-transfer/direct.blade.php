@@ -36,7 +36,7 @@
     <div class="mld-head">
         <div>
             <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · ย้ายทีม · ย้ายโดยตรง</div>
-            <h1 class="mld-title">ย้ายทีมโดยตรง ↔️</h1>
+            <h1 class="mld-title">ย้ายทีมโดยตรง</h1>
             <p class="mld-sub">แอดมินย้ายสมาชิกไปอยู่ใต้แม่ทีมใหม่ในผังผู้บริโภคได้ทันที ไม่ต้องรอคำขอ · ลูกทีมทั้งสายย้ายตาม · ผังผู้บริหารไม่เปลี่ยน</p>
         </div>
         <div class="mld-actions">
@@ -57,7 +57,7 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('admin.team-transfer.direct.process') }}" class="mld-gp" @submit="submit($event)" @pageshow.window="busy = false">
+    <form method="POST" action="{{ route('admin.team-transfer.direct.process') }}" class="mld-gp" :data-confirm="confirmText()" data-confirm-title="ยืนยันการย้ายทีม" data-confirm-ok="ย้ายทีม" @submit="submit($event)" @pageshow.window="busy = false">
         @csrf
         <input type="hidden" name="member_id" :value="member ? member.id : ''">
 
@@ -374,12 +374,17 @@
 
             submit(event) {
                 if (this.busy || this.problems.length > 0) { event.preventDefault(); return; }
+                this.busy = true;
+            },
+
+            // ข้อความในกล่องยืนยัน — ว่างเมื่อข้อมูลยังไม่ครบ (ปุ่มย้ายถูกปิดอยู่แล้ว)
+            confirmText() {
+                if (this.problems.length > 0 || !this.member) return '';
                 const lines = ['ยืนยันย้ายทีมของ ' + this.member.user_name + ' (' + this.member.member_code + ') ?', ''];
                 if (this.moveConsumer) lines.push('• ผังผู้บริโภค: ไปอยู่ใต้ ' + this.sponsor.user_name + ' (' + this.sponsor.member_code + ') — ลูกทีมย้ายตามทั้งสาย');
                 if (cfg.binary && this.moveBinary) lines.push('• ผัง Binary: ไปอยู่ใต้ ' + this.parent.user_name + ' ' + this.sideTh(this.position));
                 lines.push('', 'มีผลทันที · ผังผู้บริหารไม่เปลี่ยน');
-                if (!window.confirm(lines.join('\n'))) { event.preventDefault(); return; }
-                this.busy = true;
+                return lines.join('\n');
             },
         };
     }

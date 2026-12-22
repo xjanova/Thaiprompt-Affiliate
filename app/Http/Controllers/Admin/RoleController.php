@@ -63,10 +63,11 @@ class RoleController extends Controller
                 ->with('success', 'สร้างบทบาทสำเร็จ');
         } catch (\Exception $e) {
             DB::rollBack();
+            report($e);
 
             return back()
                 ->withInput()
-                ->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+                ->with('error', 'บันทึกบทบาทไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
         }
     }
 
@@ -75,9 +76,11 @@ class RoleController extends Controller
      */
     public function show(Role $role)
     {
-        $role->load('permissions', 'users');
+        $role->load('permissions');
+        // บทบาท "ผู้ใช้ทั่วไป" มีสมาชิกจำนวนมาก → แบ่งหน้า ไม่โหลดทั้งหมด
+        $users = $role->users()->latest()->paginate(25);
 
-        return view('admin.roles.show', compact('role'));
+        return view('admin.roles.show', compact('role', 'users'));
     }
 
     /**
@@ -104,6 +107,11 @@ class RoleController extends Controller
             'permissions.*' => 'exists:permissions,id',
         ]);
 
+        // บทบาทระบบถูกอ้างอิงด้วยชื่อในโค้ดหลายจุด → ห้ามเปลี่ยนชื่อ
+        if ($role->is_system_role && $validated['name'] !== $role->name) {
+            return back()->withInput()->with('error', 'เปลี่ยนชื่อของบทบาทระบบไม่ได้');
+        }
+
         DB::beginTransaction();
         try {
             $role->update([
@@ -121,10 +129,11 @@ class RoleController extends Controller
                 ->with('success', 'อัพเดทบทบาทสำเร็จ');
         } catch (\Exception $e) {
             DB::rollBack();
+            report($e);
 
             return back()
                 ->withInput()
-                ->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+                ->with('error', 'บันทึกบทบาทไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
         }
     }
 

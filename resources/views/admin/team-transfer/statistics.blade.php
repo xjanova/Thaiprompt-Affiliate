@@ -48,7 +48,7 @@
     <div class="mld-head">
         <div>
             <div class="mld-crumb">หลังบ้าน · ระบบสายงาน · ย้ายทีม · สถิติ</div>
-            <h1 class="mld-title">สถิติการย้ายทีม 📊</h1>
+            <h1 class="mld-title">สถิติการย้ายทีม</h1>
             <p class="mld-sub">นับจากคำขอย้ายทีมที่สมาชิกส่งเข้ามา ช่วง {{ $thDate($startDate) }} – {{ $thDate($endDate) }} · การย้ายทีมโดยตรงของแอดมินไม่มีคำขอ จึงไม่นับในหน้านี้</p>
         </div>
         <div class="mld-actions">
