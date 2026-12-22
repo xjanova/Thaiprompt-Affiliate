@@ -1027,9 +1027,7 @@ class Order extends Model implements RiderDeliverable
                 return false;
             }
 
-            // รายการซอฟต์แวร์จากใบเสนอราคาไม่มี product_id และไม่มีสต็อก → ไม่ต้องตัด
             $quantities = OrderItem::where('order_id', $fresh->id)
-                ->whereNotNull('product_id')
                 ->whereNotIn('status', ['cancelled', 'refunded'])
                 ->get(['product_id', 'quantity', 'product_name'])
                 ->groupBy('product_id')
@@ -1138,7 +1136,6 @@ class Order extends Model implements RiderDeliverable
                 // ออเดอร์ที่ตัดก่อนมีคอลัมน์นี้: ใช้เงื่อนไขเดียวกับตอนตัด (ข้ามรายการที่ยกเลิก/คืนเงิน)
                 // และคืนสต็อกเฉพาะสินค้าที่นับสต็อก — ไม่รู้ยอดขายเกินย้อนหลัง จึงคืนตามจำนวนสั่ง
                 $plan = OrderItem::where('order_id', $fresh->id)
-                    ->whereNotNull('product_id')
                     ->whereNotIn('status', ['cancelled', 'refunded'])
                     ->get(['product_id', 'quantity'])
                     ->groupBy('product_id')

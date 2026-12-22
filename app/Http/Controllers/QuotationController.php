@@ -2,17 +2,15 @@
 
 namespace App\Http\Controllers;
 
-use App\Exceptions\ShopException;
+use App\Models\Order;
 use App\Models\SoftwareProduct;
 use App\Models\SoftwareQuotation;
 use App\Models\User;
 use App\Notifications\NewQuotationNotification;
 use App\Services\Ekyc\EkycGate;
 use App\Services\QuotationCalculatorService;
-use App\Services\Shop\QuotationOrderService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 
 class QuotationController extends Controller
@@ -51,6 +49,8 @@ class QuotationController extends Controller
             'company_address' => 'nullable|string',
             'tax_id' => 'nullable|string|max:20',
             'notes' => 'nullable|string|max:1000',
+            'tax_rate' => 'nullable|numeric|min:0|max:100',
+            'discount_percentage' => 'nullable|numeric|min:0|max:100',
         ]);
 
         $customerInfo = [
@@ -67,9 +67,9 @@ class QuotationController extends Controller
             $product,
             $validated['selections'],
             $customerInfo,
-            // 🔒 ภาษีและส่วนลดเป็นของแอดมินเท่านั้น (แก้ได้ในหน้าจัดการใบเสนอราคา) — เดิมรับจากคำขอของลูกค้า
-            //    ลูกค้าส่ง discount_percentage=100 เองแล้วยอมรับเองได้ = ซื้อซอฟต์แวร์ราคา 0 บาท
-            notes: $validated['notes'] ?? null
+            $validated['tax_rate'] ?? 7,
+            $validated['discount_percentage'] ?? 0,
+            $validated['notes'] ?? null
         );
 
         // Update status to pending
@@ -88,7 +88,7 @@ class QuotationController extends Controller
     /**
      * Display the specified quotation
      */
-    public function show(SoftwareQuotation $quotation, QuotationOrderService $orders)
+    public function show(SoftwareQuotation $quotation)
     {
         // Check authorization
         if ($quotation->user_id !== Auth::id() && ! Auth::user()->is_admin) {
@@ -97,15 +97,7 @@ class QuotationController extends Controller
 
         $quotation->load(['softwareProduct', 'items.selectedOptions', 'order', 'installmentPlan']);
 
-        // วิธีจ่ายของปุ่มสั่งซื้อ — เฉพาะเจ้าของใบที่ยอมรับแล้วและยังไม่ได้สั่ง
-        $canConvert = $quotation->user_id === Auth::id()
-            && $quotation->status === 'accepted'
-            && ! $quotation->order_id;
-        $paymentOptions = $canConvert
-            ? $orders->paymentOptions(Auth::user(), (float) $quotation->total_amount)
-            : [];
-
-        return view('quotations.show', compact('quotation', 'canConvert', 'paymentOptions'));
+        return view('quotations.show', compact('quotation'));
     }
 
     /**
@@ -147,24 +139,23 @@ class QuotationController extends Controller
     }
 
     /**
-     * แปลงใบเสนอราคาที่ยอมรับแล้วเป็นคำสั่งซื้อ แล้วพาไปหน้าชำระเงิน
-     *
-     * กติกาและการสร้างออเดอร์อยู่ใน QuotationOrderService (กติกาเดียวกับหน้าร้าน: จ่ายก่อนเสมอ ใบเดียวได้ออเดอร์เดียว)
+     * Convert quotation to order
      */
-    public function convertToOrder(Request $request, SoftwareQuotation $quotation, QuotationOrderService $orders)
+    public function convertToOrder(Request $request, SoftwareQuotation $quotation)
     {
-        // เฉพาะเจ้าของใบเสนอราคา
+        // Check authorization
         if ($quotation->user_id !== Auth::id()) {
             abort(403);
         }
 
-        // แปลงไปแล้ว → พาไปออเดอร์เดิม (ต้องตรวจก่อนสถานะ เพราะแปลงแล้วสถานะเป็น converted ไม่ใช่ accepted)
-        if ($quotation->order_id) {
-            return $this->redirectToExistingOrder((int) $quotation->order_id);
-        }
-
         if ($quotation->status !== 'accepted') {
             return back()->with('error', 'กรุณายอมรับใบเสนอราคาก่อนสั่งซื้อ');
+        }
+
+        if ($quotation->order_id) {
+            return redirect()
+                ->route('orders.show', $quotation->order_id)
+                ->with('info', 'ใบเสนอราคานี้ถูกแปลงเป็นคำสั่งซื้อแล้ว');
         }
 
         // 🪪 ผู้ซื้อต้องยืนยันตัวตน (AI eKYC ในแอป) ก่อนสั่งซื้อ — ด่านเดียวกับ ShopCheckoutService::checkout (2026-10-13)
@@ -172,35 +163,36 @@ class QuotationController extends Controller
             return back()->with('error', EkycGate::buyerWebMessage())->with(EkycGate::FLASH_KEY, true);
         }
 
-        $method = $request->input('payment_method');
+        // Create order
+        $order = Order::create([
+            'user_id' => Auth::id(),
+            'order_number' => 'ORD-'.date('Ymd').'-'.strtoupper(\Illuminate\Support\Str::random(6)),
+            'status' => 'pending',
+            'payment_status' => 'pending',
+            'subtotal' => $quotation->subtotal,
+            'discount_amount' => $quotation->discount_amount,
+            'tax_amount' => $quotation->tax_amount,
+            'total_amount' => $quotation->total_amount,
+            'payment_method' => 'pending',
+        ]);
 
-        try {
-            $order = $orders->convert(Auth::user(), $quotation, is_string($method) ? $method : null);
-        } catch (ShopException $e) {
-            return back()->with('error', $e->getMessage());
-        } catch (\Throwable $e) {
-            Log::error('Quotation conversion failed', ['quotation_id' => $quotation->id, 'exception' => $e]);
-
-            return back()->with('error', 'สร้างคำสั่งซื้อไม่สำเร็จ กรุณาลองใหม่อีกครั้ง หากยังไม่ได้กรุณาติดต่อเจ้าหน้าที่');
+        // Create order items from quotation items
+        foreach ($quotation->items as $item) {
+            $order->items()->create([
+                'product_id' => $item->software_product_id,
+                'product_name' => $item->item_name,
+                'product_description' => $item->item_description,
+                'quantity' => $item->quantity,
+                'unit_price' => $item->unit_price,
+                'total_price' => $item->subtotal,
+            ]);
         }
 
-        // กดพร้อมกันสองครั้ง: คำขอที่สองได้ออเดอร์เดิมกลับมา
-        if (! $order->wasRecentlyCreated) {
-            return $this->redirectToExistingOrder((int) $order->id);
-        }
+        // Mark quotation as converted
+        $quotation->markAsConverted($order);
 
         return redirect()
-            ->route('checkout.payment', $order->id)
+            ->route('orders.show', $order->id)
             ->with('success', 'สร้างคำสั่งซื้อเรียบร้อยแล้ว กรุณาดำเนินการชำระเงิน');
-    }
-
-    /**
-     * ใบเสนอราคาที่แปลงไปแล้ว → หน้าออเดอร์เดิม (มีปุ่มชำระเงินต่อถ้ายังไม่จ่าย)
-     */
-    private function redirectToExistingOrder(int $orderId)
-    {
-        return redirect()
-            ->route('orders.show', $orderId)
-            ->with('info', 'ใบเสนอราคานี้ถูกแปลงเป็นคำสั่งซื้อแล้ว');
     }
 }

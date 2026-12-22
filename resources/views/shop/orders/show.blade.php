@@ -325,7 +325,7 @@
                             <span class="nvm-num">{{ (int) $item->quantity }} × ฿{{ number_format((float) $item->unit_price, 2) }}</span>
                             <b class="nvm-num">฿{{ number_format((float) $item->total, 2) }}</b>
                         </div>
-                        @if($item->isReviewable() && in_array($order->status, ['delivered', 'completed'], true))
+                        @if(in_array($order->status, ['delivered', 'completed'], true))
                             <div class="nvm-os-acts">
                                 @if($odReviewed)
                                     <span class="nvm-chip nvm-chip--ok"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>รีวิวแล้ว</span>

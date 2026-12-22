@@ -72,11 +72,17 @@
                 </form>
             @endif
 
-            @if($quotation->order_id && $quotation->user_id === Auth::id())
-                <a href="{{ route('orders.show', $quotation->order_id) }}"
-                   class="inline-flex items-center px-6 py-3 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 dark:from-indigo-500 dark:to-blue-500 dark:hover:from-indigo-600 dark:hover:to-blue-600 text-white font-semibold rounded-xl shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-200">
-                    ดูคำสั่งซื้อ
-                </a>
+            @if($quotation->status === 'accepted' && !$quotation->order_id)
+                <form action="{{ route('quotations.convert', $quotation) }}" method="POST" class="inline">
+                    @csrf
+                    <button type="submit"
+                            class="inline-flex items-center px-6 py-3 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 dark:from-indigo-500 dark:to-blue-500 dark:hover:from-indigo-600 dark:hover:to-blue-600 text-white font-semibold rounded-xl shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-200">
+                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
+                        </svg>
+                        ดำเนินการสั่งซื้อ
+                    </button>
+                </form>
             @endif
 
             <a href="{{ route('quotations.index') }}"
@@ -87,61 +93,6 @@
                 กลับไปรายการ
             </a>
         </div>
-
-        {{-- เลือกวิธีชำระเงิน + สั่งซื้อ (จ่ายก่อนเสมอ ไม่มีเก็บเงินปลายทาง) — ขั้นนี้ยังไม่ตัดเงิน ไปยืนยันจ่ายที่หน้าถัดไป --}}
-        @if($canConvert)
-            @php
-                $defaultPayment = collect($paymentOptions)->firstWhere('enabled', true)['value'] ?? null;
-                $needsTopup = collect($paymentOptions)->contains(fn ($option) => $option['needs_topup'] ?? false);
-            @endphp
-            <form action="{{ route('quotations.convert', $quotation) }}" method="POST"
-                  x-data="{ busy: false }"
-                  @submit="if (busy) { $event.preventDefault(); } busy = true"
-                  @pageshow.window="busy = false"
-                  class="mb-6 print:hidden bg-white dark:bg-gray-800 rounded-2xl shadow-lg border border-gray-200 dark:border-gray-700 p-6">
-                @csrf
-                <h3 class="text-lg font-bold text-gray-900 dark:text-gray-100">เลือกวิธีชำระเงิน</h3>
-                <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
-                    ยอดชำระ <span class="font-semibold text-gray-900 dark:text-gray-100">{{ number_format($quotation->total_amount, 2) }} บาท</span>
-                    · ยังไม่ตัดเงินในขั้นนี้ ระบบจะพาไปหน้ายืนยันการชำระเงิน
-                </p>
-                <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
-                    กรุณาชำระภายในเวลาที่กำหนด หากคำสั่งซื้อหมดเวลาหรือถูกยกเลิก ต้องขอใบเสนอราคาใหม่
-                </p>
-
-                <fieldset class="mt-4 grid gap-3 md:grid-cols-3">
-                    <legend class="sr-only">วิธีชำระเงิน</legend>
-                    @foreach($paymentOptions as $option)
-                        <label class="relative flex items-start gap-3 rounded-xl border p-4 transition-colors has-[:checked]:border-blue-500 has-[:focus-visible]:ring-2
-                            {{ $option['enabled']
-                                ? 'cursor-pointer border-gray-300 hover:border-blue-500 dark:border-gray-600 dark:hover:border-blue-400'
-                                : 'cursor-not-allowed border-gray-200 opacity-60 dark:border-gray-700' }}">
-                            {{-- CSS กลางของเว็บทับสีพื้น input ทุกตัว ปุ่มวงกลมที่เลือกแล้วจึงดูเหมือนว่าง → ใช้จุดสีของเราเอง --}}
-                            <input type="radio" name="payment_method" value="{{ $option['value'] }}" required class="peer sr-only"
-                                   @checked($option['value'] === $defaultPayment) @disabled(! $option['enabled'])>
-                            <span aria-hidden="true" class="mt-1 h-4 w-4 shrink-0 rounded-full border-2 border-gray-300 dark:border-gray-600 peer-checked:bg-indigo-600"></span>
-                            <span class="min-w-0">
-                                <span class="block font-semibold text-gray-900 dark:text-gray-100">{{ $option['label'] }}</span>
-                                <span class="block text-sm text-gray-600 dark:text-gray-400">{{ $option['hint'] }}</span>
-                            </span>
-                        </label>
-                    @endforeach
-                </fieldset>
-
-                <div class="mt-4 flex flex-col sm:flex-row sm:items-center gap-3">
-                    <button type="submit" :disabled="busy || {{ $defaultPayment === null ? 'true' : 'false' }}" @disabled($defaultPayment === null)
-                            class="w-full sm:w-auto inline-flex items-center justify-center px-6 py-3 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 dark:from-indigo-500 dark:to-blue-500 dark:hover:from-indigo-600 dark:hover:to-blue-600 text-white font-semibold rounded-xl shadow-lg transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed">
-                        <span x-show="!busy">ดำเนินการสั่งซื้อ</span>
-                        <span x-show="busy" x-cloak>กำลังสร้างคำสั่งซื้อ...</span>
-                    </button>
-                    @if($needsTopup)
-                        <a href="{{ route('user.wallet.topup') }}" class="text-sm font-semibold text-blue-600 dark:text-cyan-400 hover:underline">
-                            ยอดในกระเป๋าไม่พอ เติมเงินที่นี่
-                        </a>
-                    @endif
-                </div>
-            </form>
-        @endif
 
         <!-- Quotation Document -->
         <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl overflow-hidden border border-gray-200 dark:border-gray-700 transition-colors duration-300">

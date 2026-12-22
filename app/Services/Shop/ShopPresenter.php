@@ -292,7 +292,7 @@ class ShopPresenter
             'discount' => round((float) $item->discount_amount, 2),
             'total' => round((float) $item->total, 2),
             'status' => (string) $item->status,
-            'can_review' => $item->isReviewable() && in_array($item->status, ['delivered', 'completed'], true)
+            'can_review' => in_array($item->status, ['delivered', 'completed'], true)
                 ? ($item->relationLoaded('reviews') ? $item->reviews->isEmpty() : ! $item->hasReview())
                 : false,
         ];

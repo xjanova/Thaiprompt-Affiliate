@@ -265,14 +265,6 @@ class OrderApiController extends Controller
             return $this->notFound('ไม่พบสินค้านี้ในคำสั่งซื้อ');
         }
 
-        if (! $item->isReviewable()) {
-            return response()->json([
-                'success' => false,
-                'code' => 'REVIEW_NOT_AVAILABLE',
-                'message' => 'รายการนี้ยังไม่เปิดให้รีวิว',
-            ], 422);
-        }
-
         if ($item->hasReview()) {
             return response()->json([
                 'success' => false,
