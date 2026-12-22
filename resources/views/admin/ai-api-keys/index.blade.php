@@ -1,4 +1,4 @@
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', $pageTitle)
 
@@ -10,123 +10,33 @@
      ════════════════════════════════════════════════════════════ --}}
 <div x-data="aiApiKeysDashboard()" x-init="init()" style="display:flex;flex-direction:column;gap:18px;">
 
-    {{-- ── Header: eyebrow + h1 + ปุ่ม action ── --}}
-    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;">
-        <div>
-            <div class="tp-muted" style="font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px;">
-                หลังบ้าน · AI · API Keys
-            </div>
-            <h1 class="tp-num" style="font-size:1.6rem;font-weight:800;color:var(--ink);margin:0;">{{ $pageTitle }}</h1>
-            <p class="tp-muted" style="margin:4px 0 0;font-size:.9rem;">จัดการ API Keys สำหรับ AI Providers ทั้งหมด</p>
-        </div>
+    <x-royal.page-header :title="$pageTitle" icon="fa-key" sub="จัดการ API Keys สำหรับ AI Providers ทั้งหมด">
+        {{-- รีเฟรชสถิติ (AJAX → stats) --}}
+        <button @click="refreshStats()" class="tr-btn" type="button">
+            <i class="fas fa-rotate" :class="{ 'fa-spin': loading }"></i> รีเฟรช
+        </button>
+        <a href="{{ route('admin.ai-api-keys.usage-dashboard') }}" class="tr-btn">
+            <i class="fas fa-chart-line"></i> Usage Dashboard
+        </a>
+        <a href="{{ route('admin.ai-api-keys.create') }}" class="tr-btn tr-btn-primary">
+            <i class="fas fa-plus"></i> เพิ่ม API Key
+        </a>
+    </x-royal.page-header>
 
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-            {{-- รีเฟรชสถิติ (AJAX → stats) --}}
-            <button @click="refreshStats()" class="tp-btn tp-btn-sm" type="button">
-                <i class="fas fa-rotate" :class="{ 'fa-spin': loading }"></i>
-                <span>รีเฟรช</span>
-            </button>
-
-            {{-- Usage Dashboard --}}
-            <a href="{{ route('admin.ai-api-keys.usage-dashboard') }}" class="tp-btn tp-btn-sm">
-                <i class="fas fa-chart-line" style="color:var(--accent2);"></i>
-                <span>Usage Dashboard</span>
-            </a>
-
-            {{-- เพิ่ม API Key --}}
-            <a href="{{ route('admin.ai-api-keys.create') }}" class="tp-btn tp-btn-primary tp-btn-sm">
-                <i class="fas fa-plus"></i>
-                <span>เพิ่ม API Key</span>
-            </a>
-        </div>
-    </div>
-
-    {{-- ── KPI Grid: สรุปรวมทุก provider ── --}}
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;">
-
-        {{-- Keys ทั้งหมด --}}
-        <div class="tp-card tp-card-hover">
-            <div style="display:flex;align-items:center;gap:14px;">
-                <div class="tp-tile" style="width:46px;height:46px;border-radius:13px;font-size:18px;background:var(--accent2);">
-                    <i class="fas fa-key"></i>
-                </div>
-                <div>
-                    <div class="tp-num" style="font-size:1.7rem;font-weight:800;color:var(--ink);line-height:1;"
-                         x-text="formatNumber(summary.total_keys)">{{ number_format($summary['total_keys']) }}</div>
-                    <div class="tp-muted" style="font-size:.78rem;margin-top:3px;">Keys ทั้งหมด</div>
-                </div>
-            </div>
-        </div>
-
-        {{-- Active --}}
-        <div class="tp-card tp-card-hover">
-            <div style="display:flex;align-items:center;gap:14px;">
-                <div class="tp-tile" style="width:46px;height:46px;border-radius:13px;font-size:18px;background:var(--tr-success-fill);">
-                    <i class="fas fa-circle-check"></i>
-                </div>
-                <div>
-                    <div class="tp-num" style="font-size:1.7rem;font-weight:800;color:var(--tr-success);line-height:1;"
-                         x-text="formatNumber(summary.active_keys)">{{ number_format($summary['active_keys']) }}</div>
-                    <div class="tp-muted" style="font-size:.78rem;margin-top:3px;">Active</div>
-                </div>
-            </div>
-        </div>
-
-        {{-- พร้อมใช้ --}}
-        <div class="tp-card tp-card-hover">
-            <div style="display:flex;align-items:center;gap:14px;">
-                <div class="tp-tile" style="width:46px;height:46px;border-radius:13px;font-size:18px;background:var(--tr-violet-fill);">
-                    <i class="fas fa-bolt"></i>
-                </div>
-                <div>
-                    <div class="tp-num" style="font-size:1.7rem;font-weight:800;color:var(--tr-violet);line-height:1;"
-                         x-text="formatNumber(summary.available_keys)">{{ number_format($summary['available_keys']) }}</div>
-                    <div class="tp-muted" style="font-size:.78rem;margin-top:3px;">พร้อมใช้</div>
-                </div>
-            </div>
-        </div>
-
-        {{-- Tokens วันนี้ --}}
-        <div class="tp-card tp-card-hover">
-            <div style="display:flex;align-items:center;gap:14px;">
-                <div class="tp-tile" style="width:46px;height:46px;border-radius:13px;font-size:18px;background:var(--tr-warning-fill);">
-                    <i class="fas fa-coins"></i>
-                </div>
-                <div>
-                    <div class="tp-num" style="font-size:1.7rem;font-weight:800;color:var(--ink);line-height:1;"
-                         x-text="formatNumber(summary.tokens_used_today)">{{ number_format($summary['tokens_used_today']) }}</div>
-                    <div class="tp-muted" style="font-size:.78rem;margin-top:3px;">Tokens วันนี้</div>
-                </div>
-            </div>
-        </div>
-
-        {{-- Tokens เดือนนี้ --}}
-        <div class="tp-card tp-card-hover">
-            <div style="display:flex;align-items:center;gap:14px;">
-                <div class="tp-tile" style="width:46px;height:46px;border-radius:13px;font-size:18px;background:var(--tr-info-fill);">
-                    <i class="fas fa-calendar-days"></i>
-                </div>
-                <div>
-                    <div class="tp-num" style="font-size:1.7rem;font-weight:800;color:var(--ink);line-height:1;"
-                         x-text="formatNumber(summary.tokens_used_month)">{{ number_format($summary['tokens_used_month']) }}</div>
-                    <div class="tp-muted" style="font-size:.78rem;margin-top:3px;">Tokens เดือนนี้</div>
-                </div>
-            </div>
-        </div>
-
-        {{-- Requests วันนี้ --}}
-        <div class="tp-card tp-card-hover">
-            <div style="display:flex;align-items:center;gap:14px;">
-                <div class="tp-tile" style="width:46px;height:46px;border-radius:13px;font-size:18px;background:var(--tr-warning-fill);">
-                    <i class="fas fa-arrow-trend-up"></i>
-                </div>
-                <div>
-                    <div class="tp-num" style="font-size:1.7rem;font-weight:800;color:var(--ink);line-height:1;"
-                         x-text="formatNumber(summary.requests_today)">{{ number_format($summary['requests_today']) }}</div>
-                    <div class="tp-muted" style="font-size:.78rem;margin-top:3px;">Requests วันนี้</div>
-                </div>
-            </div>
-        </div>
+    {{-- KPI สรุปรวมทุก provider (ตัวเลขอัปเดตจาก Alpine) --}}
+    <div class="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-3 md:gap-4">
+        @foreach([
+            ['Keys ทั้งหมด', 'total_keys', 'fa-key', 'gold'],
+            ['Active', 'active_keys', 'fa-circle-check', 'success'],
+            ['พร้อมใช้', 'available_keys', 'fa-bolt', 'info'],
+            ['Tokens วันนี้', 'tokens_used_today', 'fa-coins', 'warning'],
+            ['Tokens เดือนนี้', 'tokens_used_month', 'fa-calendar-days', 'info'],
+            ['Requests วันนี้', 'requests_today', 'fa-arrow-trend-up', 'gold'],
+        ] as [$label, $field, $icon, $tone])
+            <x-royal.kpi :label="$label" :icon="$icon" :tone="$tone"
+                :value="number_format($summary[$field])"
+                x-effect="$el.querySelector('.tr-kpi-value').textContent = formatNumber(summary.{{ $field }})" />
+        @endforeach
     </div>
 
     {{-- ── Providers ── --}}
@@ -145,8 +55,7 @@
                     <div style="display:flex;align-items:center;gap:12px;min-width:0;">
                         <div class="tp-num" style="width:44px;height:44px;border-radius:12px;flex:none;
                                     display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.95rem;
-                                    background:linear-gradient(135deg,var(--deep1),var(--deep2));color:#fff;
-                                    box-shadow:var(--raise);">
+                                    border:1px solid var(--tr-gold); color:var(--tr-gold-ink);">
                             {{ strtoupper(substr($provider, 0, 2)) }}
                         </div>
                         <div style="min-width:0;">
@@ -163,8 +72,8 @@
 
                 {{-- badge สถานะ --}}
                 <div style="display:flex;flex-wrap:wrap;gap:8px;">
-                    <span class="tp-pill" style="color:var(--tr-success);background:color-mix(in srgb,#5aa07e 16%,transparent);">{{ $stats['active_keys'] }} active</span>
-                    <span class="tp-pill" style="color:var(--tr-violet);background:color-mix(in srgb,#b79ae8 16%,transparent);">{{ $stats['available_keys'] }} พร้อมใช้</span>
+                    <span class="tr-pill is-success">{{ $stats['active_keys'] }} active</span>
+                    <span class="tr-pill is-info">{{ $stats['available_keys'] }} พร้อมใช้</span>
                 </div>
 
                 {{-- การใช้งาน token / request --}}
@@ -225,7 +134,7 @@
                 <h4 style="margin:0 0 4px;font-weight:700;color:var(--ink);font-size:.92rem;">
                     {{ ucfirst(str_replace('_', ' ', $mode)) }}
                 </h4>
-                <p class="tp-muted" style="margin:0;font-size:.82rem;line-height:1.45;">{{ $description }}</p>
+                <p class="tp-muted" style="margin:0;font-size:.82rem;line-height:1.45;">{{ trim(preg_replace('/\x{2B50}\s*/u', '', $description)) }}</p>
             </div>
             @endforeach
         </div>

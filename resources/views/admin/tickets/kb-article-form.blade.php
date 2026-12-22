@@ -6,7 +6,7 @@
 
 @section('content')
 {{--
-    📝 ฟอร์มบทความฐานความรู้ (ธีม V4 นวลทองคำ)
+    ฟอร์มบทความฐานความรู้ (ธีม V4 นวลทองคำ)
     ใช้ร่วมกันทั้งสร้างและแก้ไข — คง route/ฟิลด์/old() เดิม 100%
 --}}
 @php $isEdit = isset($article); @endphp
@@ -14,37 +14,11 @@
 <div style="display:flex; flex-direction:column; gap:18px;">
 
     {{-- ===== Header ===== --}}
-    <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
-        <div style="display:flex; align-items:center; gap:14px;">
-            <a href="{{ route('admin.tickets.kb-articles.index') }}" class="tp-icon-btn" title="กลับไปรายการบทความ">
-                <i class="fas fa-arrow-left"></i>
-            </a>
-            <div>
-                <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · ศูนย์ช่วยเหลือ · ฐานความรู้</div>
-                <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">
-                    {{ $isEdit ? 'แก้ไขบทความ' : 'เขียนบทความใหม่' }} 📝
-                </h1>
-                <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">บทความช่วยเหลือที่ผู้ใช้ค้นหาอ่านเองได้</div>
-            </div>
-        </div>
-        <button type="submit" form="kbArticleForm" class="tp-btn tp-btn-sm tp-btn-primary" style="font-weight:700;">
+    <x-royal.page-header :title="$isEdit ? 'แก้ไขบทความ' : 'เขียนบทความใหม่'" icon="fa-pen-to-square" sub="บทความช่วยเหลือที่ผู้ใช้ค้นหาอ่านเองได้" :back="route('admin.tickets.kb-articles.index')">
+        <button type="submit" form="kbArticleForm" class="tr-btn tr-btn-primary">
             <i class="fas fa-save"></i> {{ $isEdit ? 'บันทึกการแก้ไข' : 'เผยแพร่บทความ' }}
         </button>
-    </div>
-
-    {{-- ===== ข้อผิดพลาด ===== --}}
-    @if($errors->any())
-        <div class="tp-card" style="padding:16px 18px; border-left:4px solid var(--tr-danger);">
-            <div style="font-size:13.5px; font-weight:700; color:var(--tr-danger); margin-bottom:6px;">
-                <i class="fas fa-circle-exclamation"></i> ตรวจสอบข้อมูลอีกครั้ง
-            </div>
-            <ul style="margin:0; padding-left:20px; font-size:12.5px; color:var(--ink2);">
-                @foreach($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
+    </x-royal.page-header>
 
     {{-- ===== ฟอร์ม ===== --}}
     <form id="kbArticleForm" method="POST"

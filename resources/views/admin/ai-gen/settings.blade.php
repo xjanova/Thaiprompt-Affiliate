@@ -1,24 +1,16 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'ตั้งค่าระบบ AI Gen')
 
 @section('content')
 <div x-data="aiGenSettings()" x-init="init()" class="space-y-6">
 
-    {{-- Header --}}
-    <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div>
-            <h1 class="text-2xl font-bold text-tr-ink">
-                <i class="fas fa-cog text-tr-gold-ink mr-2"></i>ตั้งค่าระบบ AI Gen
-            </h1>
-            <p class="text-sm text-tr-muted mt-1">จัดการ Wallet, ราคา, โปรโมชั่น และการตั้งค่าทั่วไป</p>
-        </div>
-        <button @click="saveAll()" :disabled="saving"
-            class="inline-flex items-center gap-2 px-6 py-2.5 hover:bg-tr-primary-hover rounded-xl font-semibold text-sm shadow transition disabled:opacity-50 bg-tr-primary text-tr-on-primary">
+    <x-royal.page-header title="ตั้งค่าระบบ AI Gen" icon="fa-gear" sub="จัดการ Wallet, ราคา, โปรโมชั่น และการตั้งค่าทั่วไป">
+        <button type="button" @click="saveAll()" :disabled="saving" class="tr-btn tr-btn-primary">
             <i :class="saving ? 'fas fa-spinner fa-spin' : 'fas fa-save'"></i>
             <span x-text="saving ? 'กำลังบันทึก...' : 'บันทึกทั้งหมด'"></span>
         </button>
-    </div>
+    </x-royal.page-header>
 
     {{-- แท็บ --}}
     <div class="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-hide">
@@ -214,17 +206,6 @@
         </div>
     </div>
 
-    {{-- Toast --}}
-    <div x-show="toast.show" x-cloak
-        x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-4" x-transition:enter-end="opacity-100 translate-y-0"
-        x-transition:leave="transition ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0 translate-y-4"
-        class="fixed bottom-6 right-6 z-[60] max-w-sm">
-        <div :class="{'bg-tr-success-fill': toast.type==='success', 'bg-tr-danger-fill': toast.type==='error', 'bg-tr-info-fill': toast.type==='info'}"
-            class="flex items-center gap-3 px-5 py-3 rounded-xl text-tr-ink">
-            <i :class="{'fas fa-check-circle': toast.type==='success', 'fas fa-exclamation-circle': toast.type==='error'}"></i>
-            <span class="text-sm" x-text="toast.message"></span>
-        </div>
-    </div>
 </div>
 @endsection
 
@@ -245,7 +226,6 @@ function aiGenSettings() {
     return {
         activeSettingsTab: 'wallet',
         saving: false,
-        toast: { show: false, message: '', type: 'info' },
 
         settingsTabs: [
             { id: 'wallet', label: 'Wallet & ราคา', icon: 'fas fa-wallet' },
@@ -316,7 +296,7 @@ function aiGenSettings() {
                 if (data.success) {
                     this.showToast('บันทึกตั้งค่าสำเร็จ', 'success');
                 } else {
-                    this.showToast(data.error || 'บันทึกไม่สำเร็จ', 'error');
+                    this.showToast(data.error || data.message || 'บันทึกไม่สำเร็จ', 'error');
                 }
             } catch (e) {
                 this.showToast('เกิดข้อผิดพลาด: ' + e.message, 'error');
@@ -328,7 +308,7 @@ function aiGenSettings() {
         // ===== จัดการพื้นที่เก็บภาพ =====
         async refreshStorageInfo() {
             try {
-                this.showToast('🔄 กำลังคำนวณพื้นที่...', 'info');
+                this.showToast('กำลังคำนวณพื้นที่...', 'info');
                 const res = await fetch('{{ route("admin.ai-gen.storage.info") }}', {
                     headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content }
                 });
@@ -337,7 +317,7 @@ function aiGenSettings() {
                     this.storageUsed = data.data.used_display;
                     this.storagePercent = data.data.percent;
                     this.storageFileCount = data.data.file_count;
-                    this.showToast('✅ อัพเดทข้อมูลพื้นที่สำเร็จ', 'success');
+                    this.showToast('อัพเดทข้อมูลพื้นที่สำเร็จ', 'success');
                 }
             } catch (e) {
                 this.showToast('เกิดข้อผิดพลาด', 'error');
@@ -348,7 +328,7 @@ function aiGenSettings() {
             const days = this.settings.auto_cleanup_days || 30;
             if (!confirm('ต้องการลบภาพที่เก่ากว่า ' + days + ' วัน?')) return;
             try {
-                this.showToast('🧹 กำลังล้างภาพเก่า...', 'info');
+                this.showToast('กำลังล้างภาพเก่า...', 'info');
                 const res = await fetch('{{ route("admin.ai-gen.storage.cleanup") }}', {
                     method: 'POST',
                     headers: {
@@ -360,10 +340,10 @@ function aiGenSettings() {
                 });
                 const data = await res.json();
                 if (data.success) {
-                    this.showToast('✅ ลบภาพเก่าสำเร็จ ' + data.deleted_count + ' ไฟล์ (' + data.freed_display + ')', 'success');
+                    this.showToast('ลบภาพเก่าสำเร็จ ' + data.deleted_count + ' ไฟล์ (' + data.freed_display + ')', 'success');
                     await this.refreshStorageInfo();
                 } else {
-                    this.showToast(data.error || 'ลบไม่สำเร็จ', 'error');
+                    this.showToast(data.error || data.message || 'ลบไม่สำเร็จ', 'error');
                 }
             } catch (e) {
                 this.showToast('เกิดข้อผิดพลาด', 'error');
@@ -372,8 +352,7 @@ function aiGenSettings() {
 
         // Helpers
         showToast(message, type = 'info') {
-            this.toast = { show: true, message, type };
-            setTimeout(() => { this.toast.show = false; }, 4000);
+            window.dispatchEvent(new CustomEvent('notify', { detail: { type, message } }));
         }
     }
 }

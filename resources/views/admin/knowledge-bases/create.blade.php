@@ -1,258 +1,95 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
-@section('title', 'เพิ่ม Knowledge Base - ' . $bot->name)
+@section('title', 'เพิ่มคลังความรู้ - ' . $bot->name)
 
 @section('content')
-<div class="container-fluid">
-    <!-- Header -->
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <div>
-            <h4 class="mb-1">📚 เพิ่ม Knowledge Base</h4>
-            <p class="text-tr-muted mb-0">สำหรับ Bot: <strong>{{ $bot->name }}</strong></p>
-        </div>
-        <a href="{{ route('admin.knowledge-bases.index', $bot->id) }}" class="btn btn-secondary">
-            <i class="fas fa-arrow-left"></i> กลับ
-        </a>
-    </div>
+<x-royal.page-header title="เพิ่มคลังความรู้" icon="fa-book" :sub="'สำหรับ ' . ($bot->display_name ?: $bot->name)" :back="route('admin.knowledge-bases.index', $bot->id)" />
 
-    <!-- Form Card -->
-    <div class="row">
-        <div class="col-lg-8 mx-auto">
-            <div class="card shadow-sm">
-                <div class="card-header tr-card" border border-white/20 dark:border-white/10>
-                    <h5 class="mb-0">ข้อมูล Knowledge Base</h5>
-                </div>
-                <div class="card-body">
-                    <form action="{{ route('admin.knowledge-bases.store', $bot->id) }}"
-                          method="POST"
-                          enctype="multipart/form-data"
-                          id="knowledgeBaseForm">
-                        @csrf
+@unless($embeddingReady)
+    <x-royal.alert tone="warning" title="ต้องตั้งค่า OpenAI ก่อน" class="mb-4">
+        ยังบันทึกไม่ได้จนกว่าจะเพิ่มหรือเปิดใช้งานผู้ให้บริการ OpenAI ที่
+        <a href="{{ route('admin.ai-providers.index') }}" class="text-tr-link underline">หน้า AI Providers</a>
+    </x-royal.alert>
+@endunless
 
-                        <!-- Name -->
-                        <div class="mb-3">
-                            <label class="form-label">ชื่อ Knowledge Base <span class="text-danger">*</span></label>
-                            <input type="text"
-                                   name="name"
-                                   class="form-control @error('name') is-invalid @enderror"
-                                   value="{{ old('name') }}"
-                                   placeholder="เช่น: คู่มือการใช้งานผลิตภัณฑ์"
-                                   required>
-                            @error('name')
-                                <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
+<form action="{{ route('admin.knowledge-bases.store', $bot->id) }}" method="POST" enctype="multipart/form-data" data-once
+      x-data="{ type: @js(old('type', 'text')), fileName: '' }" class="grid xl:grid-cols-3 gap-4 items-start">
+    @csrf
 
-                        <!-- Description -->
-                        <div class="mb-3">
-                            <label class="form-label">คำอธิบาย</label>
-                            <textarea name="description"
-                                      class="form-control @error('description') is-invalid @enderror"
-                                      rows="2"
-                                      placeholder="คำอธิบายสั้นๆ เกี่ยวกับเนื้อหาในเอกสาร">{{ old('description') }}</textarea>
-                            @error('description')
-                                <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
-
-                        <!-- Type Selector -->
-                        <div class="mb-4">
-                            <label class="form-label">ประเภทเอกสาร <span class="text-danger">*</span></label>
-                            <div class="row g-2">
-                                <div class="col-md-3">
-                                    <div class="card type-selector" onclick="selectType('text')">
-                                        <div class="card-body text-center py-3">
-                                            <div style="font-size: 2rem;">📝</div>
-                                            <div class="fw-bold mt-2">Text</div>
-                                            <small class="text-muted">พิมพ์ข้อความ</small>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="col-md-3">
-                                    <div class="card type-selector" onclick="selectType('pdf')">
-                                        <div class="card-body text-center py-3">
-                                            <div style="font-size: 2rem;">📄</div>
-                                            <div class="fw-bold mt-2">PDF</div>
-                                            <small class="text-muted">อัพโหลด PDF</small>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="col-md-3">
-                                    <div class="card type-selector" onclick="selectType('docx')">
-                                        <div class="card-body text-center py-3">
-                                            <div style="font-size: 2rem;">📘</div>
-                                            <div class="fw-bold mt-2">DOCX</div>
-                                            <small class="text-muted">อัพโหลด Word</small>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="col-md-3">
-                                    <div class="card type-selector" onclick="selectType('url')">
-                                        <div class="card-body text-center py-3">
-                                            <div style="font-size: 2rem;">🔗</div>
-                                            <div class="fw-bold mt-2">URL</div>
-                                            <small class="text-muted">จาก Website</small>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            <input type="hidden" name="type" id="typeInput" value="{{ old('type', 'text') }}">
-                            @error('type')
-                                <div class="text-danger small mt-1">{{ $message }}</div>
-                            @enderror
-                        </div>
-
-                        <!-- Text Input (for type=text) -->
-                        <div class="mb-3 content-field" id="textField">
-                            <label class="form-label">เนื้อหา <span class="text-danger">*</span></label>
-                            <textarea name="content"
-                                      class="form-control @error('content') is-invalid @enderror"
-                                      rows="10"
-                                      placeholder="พิมพ์หรือวางเนื้อหาที่นี่...">{{ old('content') }}</textarea>
-                            <small class="text-muted">แนะนำ: ใช้ข้อความที่มีความยาวอย่างน้อย 100 ตัวอักษร</small>
-                            @error('content')
-                                <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
-
-                        <!-- URL Input (for type=url) -->
-                        <div class="mb-3 content-field" id="urlField" style="display: none;">
-                            <label class="form-label">URL <span class="text-danger">*</span></label>
-                            <input type="url"
-                                   name="url"
-                                   class="form-control @error('url') is-invalid @enderror"
-                                   value="{{ old('url') }}"
-                                   placeholder="https://example.com/article">
-                            <small class="text-muted">ระบบจะดึงเนื้อหาจาก URL โดยอัตโนมัติ</small>
-                            @error('url')
-                                <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
-
-                        <!-- File Upload (for type=pdf, docx, file) -->
-                        <div class="mb-3 content-field" id="fileField" style="display: none;">
-                            <label class="form-label">อัพโหลดไฟล์ <span class="text-danger">*</span></label>
-                            <input type="file"
-                                   name="file"
-                                   class="form-control @error('file') is-invalid @enderror"
-                                   accept=".pdf,.docx,.doc,.txt,.md"
-                                   onchange="showFileName(this)">
-                            <small class="text-muted">รองรับ: PDF, DOCX, DOC, TXT, MD (สูงสุด 10MB)</small>
-                            @error('file')
-                                <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                            <div id="fileNameDisplay" class="mt-2"></div>
-                        </div>
-
-                        <!-- Submit Button -->
-                        <div class="d-flex justify-content-end gap-2 mt-4">
-                            <a href="{{ route('admin.knowledge-bases.index', $bot->id) }}" class="btn btn-secondary">
-                                ยกเลิก
-                            </a>
-                            <button type="submit" class="btn btn-primary" id="submitBtn">
-                                <i class="fas fa-check"></i> สร้าง Knowledge Base
-                            </button>
-                        </div>
-                    </form>
-                </div>
+    <x-royal.card title="ข้อมูลคลังความรู้" icon="fa-pen" class="xl:col-span-2">
+        <div class="space-y-4">
+            <div>
+                <label class="tr-label" for="kb-name">ชื่อคลังความรู้ <span class="req">*</span></label>
+                <input id="kb-name" type="text" name="name" class="tr-input" value="{{ old('name') }}" placeholder="เช่น คู่มือการใช้งานผลิตภัณฑ์" required @error('name') aria-invalid="true" @enderror>
+                @error('name')<p class="tr-error">{{ $message }}</p>@enderror
             </div>
 
-            <!-- Info Card -->
-            <div class="card mt-3 bg-light border-0">
-                <div class="card-body">
-                    <h6 class="mb-2"><i class="fas fa-info-circle"></i> ข้อมูลเพิ่มเติม</h6>
-                    <ul class="mb-0 small">
-                        <li>ระบบจะแบ่งเอกสารเป็น chunks อัตโนมัติเพื่อการค้นหาที่มีประสิทธิภาพ</li>
-                        <li>Embeddings จะถูกสร้างด้วย OpenAI หรือ Local AI (ถ้าเปิดใช้งาน)</li>
-                        <li>เวลาประมวลผลขึ้นอยู่กับขนาดเอกสาร (โดยปกติ 1-5 นาที)</li>
-                        <li>Knowledge Base จะพร้อมใช้งานเมื่อสถานะเป็น "เสร็จสมบูรณ์"</li>
-                    </ul>
+            <div>
+                <label class="tr-label" for="kb-desc">คำอธิบาย</label>
+                <textarea id="kb-desc" name="description" class="tr-textarea" rows="2" placeholder="คำอธิบายสั้น ๆ เกี่ยวกับเนื้อหาในเอกสาร">{{ old('description') }}</textarea>
+                @error('description')<p class="tr-error">{{ $message }}</p>@enderror
+            </div>
+
+            <fieldset class="m-0 p-0 border-0">
+                <legend class="tr-label">ประเภทเอกสาร <span class="req">*</span></legend>
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                    @foreach([
+                        'text' => ['fa-align-left', 'ข้อความ', 'พิมพ์เอง'],
+                        'pdf' => ['fa-file-pdf', 'PDF', 'อัปโหลด PDF'],
+                        'docx' => ['fa-file-word', 'DOCX', 'อัปโหลด Word'],
+                        'url' => ['fa-link', 'URL', 'จากเว็บไซต์'],
+                    ] as $value => [$icon, $label, $hint])
+                        <label class="tr-option">
+                            <input type="radio" class="tr-check" name="type" value="{{ $value }}" x-model="type">
+                            <span>
+                                <b class="block"><i class="fas {{ $icon }} text-tr-gold-ink" aria-hidden="true"></i> {{ $label }}</b>
+                                <span class="tr-hint">{{ $hint }}</span>
+                            </span>
+                        </label>
+                    @endforeach
                 </div>
+                @error('type')<p class="tr-error">{{ $message }}</p>@enderror
+            </fieldset>
+
+            <div x-show="type === 'text'">
+                <label class="tr-label" for="kb-content">เนื้อหา <span class="req">*</span></label>
+                <textarea id="kb-content" name="content" class="tr-textarea" rows="12" placeholder="พิมพ์หรือวางเนื้อหาที่นี่...">{{ old('content') }}</textarea>
+                <p class="tr-help">แนะนำให้มีความยาวอย่างน้อย 100 ตัวอักษร</p>
+                @error('content')<p class="tr-error">{{ $message }}</p>@enderror
+            </div>
+
+            <div x-show="type === 'url'" x-cloak>
+                <label class="tr-label" for="kb-url">URL <span class="req">*</span></label>
+                <input id="kb-url" type="url" name="url" class="tr-input" value="{{ old('url') }}" placeholder="https://example.com/article" :disabled="type !== 'url'">
+                <p class="tr-help">ระบบจะดึงเนื้อหาจาก URL ให้อัตโนมัติ</p>
+                @error('url')<p class="tr-error">{{ $message }}</p>@enderror
+            </div>
+
+            <div x-show="type === 'pdf' || type === 'docx'" x-cloak>
+                <label class="tr-label" for="kb-file">อัปโหลดไฟล์ <span class="req">*</span></label>
+                <input id="kb-file" type="file" name="file" class="tr-input" accept=".pdf,.docx,.doc,.txt,.md" @change="fileName = $event.target.files[0] ? $event.target.files[0].name + ' (' + ($event.target.files[0].size / 1048576).toFixed(2) + ' MB)' : ''">
+                <p class="tr-help">รองรับ PDF, DOCX, DOC, TXT, MD (สูงสุด 10MB)</p>
+                <p class="tr-help" x-show="fileName" x-text="fileName"></p>
+                @error('file')<p class="tr-error">{{ $message }}</p>@enderror
             </div>
         </div>
+    </x-royal.card>
+
+    <div class="space-y-4">
+        <x-royal.card title="ข้อมูลเพิ่มเติม" icon="fa-circle-info">
+            <ul class="list-disc pl-5 space-y-1 text-tr-muted">
+                <li>ระบบจะแบ่งเอกสารเป็นชิ้นส่วน (chunks) อัตโนมัติเพื่อให้ค้นหาได้ดี</li>
+                <li>Embeddings สร้างด้วย OpenAI หรือ Local AI (ถ้าเปิดใช้งาน)</li>
+                <li>เวลาประมวลผลขึ้นกับขนาดเอกสาร (โดยปกติ 1-5 นาที)</li>
+                <li>ใช้งานได้เมื่อสถานะเป็น "เสร็จสมบูรณ์"</li>
+            </ul>
+        </x-royal.card>
+        <div class="flex gap-2">
+            <a href="{{ route('admin.knowledge-bases.index', $bot->id) }}" class="tr-btn flex-1">ยกเลิก</a>
+            <button type="submit" class="tr-btn tr-btn-primary flex-1" @disabled(! $embeddingReady)>
+                <i class="fas fa-check" aria-hidden="true"></i> สร้างคลังความรู้
+            </button>
+        </div>
     </div>
-</div>
-
-@push('scripts')
-<script>
-// Initialize on page load
-document.addEventListener('DOMContentLoaded', function() {
-    const initialType = document.getElementById('typeInput').value || 'text';
-    selectType(initialType, false);
-});
-
-function selectType(type, updateInput = true) {
-    // Update hidden input
-    if (updateInput) {
-        document.getElementById('typeInput').value = type;
-    }
-
-    // Update card selection
-    document.querySelectorAll('.type-selector').forEach(card => {
-        card.classList.remove('border-primary', 'bg-primary', 'text-tr-ink');
-        card.style.cursor = 'pointer';
-    });
-
-    const selectedCard = event?.currentTarget || document.querySelector(`.type-selector:nth-child(${getTypeIndex(type)})`);
-    if (selectedCard) {
-        selectedCard.classList.add('border-primary', 'bg-light');
-    }
-
-    // Hide all content fields
-    document.querySelectorAll('.content-field').forEach(field => {
-        field.style.display = 'none';
-    });
-
-    // Show relevant field
-    if (type === 'text') {
-        document.getElementById('textField').style.display = 'block';
-    } else if (type === 'url') {
-        document.getElementById('urlField').style.display = 'block';
-    } else {
-        document.getElementById('fileField').style.display = 'block';
-    }
-}
-
-function getTypeIndex(type) {
-    const types = { 'text': 1, 'pdf': 2, 'docx': 3, 'url': 4 };
-    return types[type] || 1;
-}
-
-function showFileName(input) {
-    const display = document.getElementById('fileNameDisplay');
-    if (input.files && input.files[0]) {
-        const file = input.files[0];
-        const size = (file.size / 1024 / 1024).toFixed(2);
-        display.innerHTML = `<div class="alert alert-info mb-0">
-            <i class="fas fa-file"></i> <strong>${file.name}</strong> (${size} MB)
-        </div>`;
-    }
-}
-
-// Form submission
-document.getElementById('knowledgeBaseForm').addEventListener('submit', function() {
-    const btn = document.getElementById('submitBtn');
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังประมวลผล...';
-});
-</script>
-
-<style>
-.type-selector {
-    cursor: pointer;
-    transition: all 0.2s;
-    border: 2px solid transparent;
-}
-
-.type-selector:hover {
-    border-color: #3B82F6;
-    transform: translateY(-2px);
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-}
-
-.type-selector.border-primary {
-    border-color: #3B82F6 !important;
-}
-</style>
-@endpush
+</form>
 @endsection

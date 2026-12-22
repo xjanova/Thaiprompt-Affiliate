@@ -1,42 +1,25 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'จัดการ AI Providers')
 
 @section('content')
 <div x-data="aiProviders()" x-init="init()" class="space-y-6">
 
-    {{-- Header --}}
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-            <h1 class="text-2xl font-bold text-tr-ink flex items-center gap-2">
-                🤖 จัดการ AI Providers
-            </h1>
-            <p class="text-sm text-tr-muted mt-1">จัดการ AI Providers และการเชื่อมต่อ API</p>
-        </div>
-        <button @click="openAddModal()" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium transition-all bg-tr-primary text-tr-on-primary">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-            เพิ่ม Provider
+    <x-royal.page-header title="ผู้ให้บริการสร้างภาพ / วิดีโอ" icon="fa-wand-magic-sparkles" sub="จัดการ AI Providers และการเชื่อมต่อ API">
+        <button type="button" @click="openAddModal()" class="tr-btn tr-btn-primary">
+            <i class="fas fa-plus"></i> เพิ่ม Provider
         </button>
-    </div>
+    </x-royal.page-header>
 
-    {{-- Stats Cards --}}
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div class="rounded-xl p-4 border border-tr-border bg-tr-surface">
-            <div class="text-2xl font-bold text-tr-gold-ink" x-text="providers.length">0</div>
-            <div class="text-xs text-tr-muted">ทั้งหมด</div>
-        </div>
-        <div class="rounded-xl p-4 border border-tr-border bg-tr-surface">
-            <div class="text-2xl font-bold text-tr-success" x-text="providers.filter(p => p.is_active).length">0</div>
-            <div class="text-xs text-tr-muted">ใช้งานอยู่</div>
-        </div>
-        <div class="rounded-xl p-4 border border-tr-border bg-tr-surface">
-            <div class="text-2xl font-bold text-tr-info" x-text="providers.filter(p => p.type === 'image' || p.type === 'both').length">0</div>
-            <div class="text-xs text-tr-muted">รองรับภาพ</div>
-        </div>
-        <div class="rounded-xl p-4 border border-tr-border bg-tr-surface">
-            <div class="text-2xl font-bold text-tr-gold-ink" x-text="providers.filter(p => p.type === 'video' || p.type === 'both').length">0</div>
-            <div class="text-xs text-tr-muted">รองรับวิดีโอ</div>
-        </div>
+    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
+        <x-royal.kpi label="ทั้งหมด" value="0" icon="fa-server" tone="gold"
+            x-effect="$el.querySelector('.tr-kpi-value').textContent = providers.length" />
+        <x-royal.kpi label="ใช้งานอยู่" value="0" icon="fa-circle-check" tone="success"
+            x-effect="$el.querySelector('.tr-kpi-value').textContent = providers.filter(p => p.is_active).length" />
+        <x-royal.kpi label="รองรับภาพ" value="0" icon="fa-image" tone="info"
+            x-effect="$el.querySelector('.tr-kpi-value').textContent = providers.filter(p => p.type === 'image' || p.type === 'both').length" />
+        <x-royal.kpi label="รองรับวิดีโอ" value="0" icon="fa-film" tone="warning"
+            x-effect="$el.querySelector('.tr-kpi-value').textContent = providers.filter(p => p.type === 'video' || p.type === 'both').length" />
     </div>
 
     {{-- Loading --}}
@@ -46,7 +29,7 @@
 
     {{-- Empty State --}}
     <div x-show="!loading && providers.length === 0" class="rounded-xl p-12 text-center border border-tr-border bg-tr-surface">
-        <div class="text-6xl mb-4">🤖</div>
+        <div class="text-4xl mb-4 text-tr-muted"><i class="fas fa-robot"></i></div>
         <h3 class="text-lg font-semibold text-tr-ink">ยังไม่มี Provider</h3>
         <p class="text-sm text-tr-muted mt-1">คลิก "เพิ่ม Provider" เพื่อเริ่มต้น</p>
     </div>
@@ -54,7 +37,7 @@
     {{-- Providers Grid --}}
     <div x-show="!loading && providers.length > 0" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
         <template x-for="provider in providers" :key="provider.id">
-            <div class="group rounded-xl border border-tr-border hover:border-tr-gold-line transition-all duration-300 overflow-hidden bg-tr-surface"
+            <div class="group rounded-xl border border-tr-border hover:border-tr-gold-line transition-colors bg-tr-surface"
                  :class="{ 'opacity-50': !provider.is_active }">
 
                 {{-- Card Header --}}
@@ -68,14 +51,15 @@
                                     <img :src="provider.logo_url" class="w-8 h-8 rounded-lg object-contain" :alt="provider.name">
                                 </template>
                                 <template x-if="!provider.logo_url">
-                                    <span>🤖</span>
+                                    <i class="fas fa-robot text-tr-muted"></i>
                                 </template>
                             </div>
                             <div>
                                 <h3 class="font-bold text-tr-ink" x-text="provider.name"></h3>
                                 <div class="flex items-center gap-1.5 mt-0.5">
-                                    <span class="w-2 h-2 rounded-full" :class="provider.is_active ? 'animate-pulse bg-tr-success-fill' : 'bg-tr-danger-fill'"></span>
+                                    <span class="w-2 h-2 rounded-full" :class="provider.is_active ? 'bg-tr-success-fill' : 'bg-tr-danger-fill'"></span>
                                     <span class="text-xs" :class="provider.is_active ? 'text-tr-success' : 'text-tr-danger'" x-text="provider.is_active ? 'Active' : 'Inactive'"></span>
+                                    <span x-show="hasKey(provider)" class="tr-pill is-info ml-1"><i class="fas fa-key"></i>ตั้งคีย์แล้ว</span>
                                 </div>
                             </div>
                         </div>
@@ -85,22 +69,23 @@
                             <button @click="open = !open" class="p-1.5 rounded-lg hover:bg-tr-sunken transition">
                                 <svg class="w-5 h-5 text-tr-muted" fill="currentColor" viewBox="0 0 20 20"><path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z"/></svg>
                             </button>
-                            <div x-show="open" @click.away="open = false" x-transition class="absolute right-0 mt-1 w-48 rounded-xl shadow-xl border border-tr-border py-1 z-50 bg-tr-surface">
+                            <div x-show="open" @click.away="open = false" x-transition class="absolute right-0 mt-1 w-48 rounded-xl border border-tr-border py-1 z-50 bg-tr-surface">
                                 <button @click="openConfigModal(provider); open = false" class="w-full text-left px-4 py-2 text-sm hover:bg-tr-sunken text-tr-ink flex items-center gap-2">
-                                    ⚙️ ตั้งค่า API
+                                    <i class="fas fa-gear w-4"></i> ตั้งค่า API
                                 </button>
                                 <button @click="testConnection(provider.id); open = false" class="w-full text-left px-4 py-2 text-sm hover:bg-tr-sunken text-tr-ink flex items-center gap-2">
-                                    🔌 ทดสอบเชื่อมต่อ
+                                    <i class="fas fa-plug w-4"></i> ทดสอบเชื่อมต่อ
                                 </button>
                                 <button @click="toggleActive(provider); open = false" class="w-full text-left px-4 py-2 text-sm hover:bg-tr-sunken text-tr-ink flex items-center gap-2">
-                                    <span x-text="provider.is_active ? '⏸️ ปิดใช้งาน' : '▶️ เปิดใช้งาน'"></span>
+                                    <i class="fas w-4" :class="provider.is_active ? 'fa-pause' : 'fa-play'"></i>
+                                    <span x-text="provider.is_active ? 'ปิดใช้งาน' : 'เปิดใช้งาน'"></span>
                                 </button>
                                 <button @click="openEditModal(provider); open = false" class="w-full text-left px-4 py-2 text-sm hover:bg-tr-sunken text-tr-ink flex items-center gap-2">
-                                    ✏️ แก้ไข
+                                    <i class="fas fa-pen w-4"></i> แก้ไข
                                 </button>
                                 <div class="border-t border-tr-border my-1"></div>
                                 <button @click="deleteProvider(provider.id); open = false" class="w-full text-left px-4 py-2 text-sm hover:bg-tr-danger-soft text-tr-danger flex items-center gap-2">
-                                    🗑️ ลบ
+                                    <i class="fas fa-trash w-4"></i> ลบ
                                 </button>
                             </div>
                         </div>
@@ -113,7 +98,7 @@
                     {{-- API Docs Link --}}
                     <a x-show="provider.api_docs_url" :href="provider.api_docs_url" target="_blank" rel="noopener"
                        class="inline-flex items-center gap-1 mt-2 text-xs text-tr-gold-ink hover:text-tr-gold-ink font-medium hover:underline transition">
-                        🔑 ไปเอา API Key
+                        ไปเอา API Key
                         <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
                     </a>
                 </div>
@@ -126,7 +111,7 @@
                               'text-tr-info bg-tr-info-soft': provider.type === 'image',
                               'text-tr-gold-ink bg-tr-raised': provider.type === 'video'
                           }"
-                          x-text="provider.type === 'both' ? '🖼️ ภาพ+วิดีโอ' : (provider.type === 'image' ? '🖼️ ภาพ' : '🎬 วิดีโอ')">
+                          x-text="provider.type === 'both' ? 'ภาพ+วิดีโอ' : (provider.type === 'image' ? 'ภาพ' : 'วิดีโอ')">
                     </span>
                     <template x-for="feat in (provider.supported_features || [])" :key="feat">
                         <span class="px-2.5 py-0.5 rounded-full text-xs text-tr-muted bg-tr-sunken" x-text="feat"></span>
@@ -147,7 +132,7 @@
 
                 {{-- Wallet Pricing --}}
                 <div x-show="provider.wallet_cost_per_image || provider.wallet_cost_per_video" class="px-5 py-2 border-t border-tr-warning flex items-center gap-3 text-xs bg-tr-warning-soft">
-                    <span class="text-tr-warning font-medium">💰 ราคา:</span>
+                    <span class="text-tr-warning font-medium">ราคา:</span>
                     <span x-show="provider.wallet_cost_per_image" class="text-tr-warning" x-text="'ภาพ ' + provider.wallet_cost_per_image + '฿'"></span>
                     <span x-show="provider.wallet_cost_per_video" class="text-tr-warning" x-text="'วิดีโอ ' + provider.wallet_cost_per_video + '฿'"></span>
                 </div>
@@ -156,10 +141,10 @@
     </div>
 
     {{-- Add/Edit Provider Modal --}}
-    <div x-show="showModal" x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" x-transition:leave="transition ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" class="bg-black/50 fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm" @click.self="showModal = false">
+    <div x-show="showModal" x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" x-transition:leave="transition ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" class="bg-black/50 fixed inset-0 z-50 flex items-center justify-center p-4" @click.self="showModal = false">
         <div class="rounded-xl w-full max-w-lg max-h-[90vh] overflow-y-auto bg-tr-surface" @click.stop>
             <div class="px-6 py-4 border-b border-tr-border flex items-center justify-between">
-                <h3 class="text-lg font-bold text-tr-ink" x-text="editingProvider ? '✏️ แก้ไข Provider' : '➕ เพิ่ม Provider ใหม่'"></h3>
+                <h3 class="text-lg font-bold text-tr-ink" x-text="editingProvider ? 'แก้ไข Provider' : 'เพิ่ม Provider ใหม่'"></h3>
                 <button @click="showModal = false" class="p-1 rounded-lg hover:bg-tr-sunken">
                     <svg class="w-5 h-5 text-tr-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
@@ -176,9 +161,9 @@
                 <div>
                     <label class="block text-sm font-medium text-tr-ink mb-1">ประเภท *</label>
                     <select x-model="form.type" required class="w-full px-4 py-2.5 rounded-xl border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent bg-tr-sunken">
-                        <option value="image">🖼️ ภาพอย่างเดียว</option>
-                        <option value="video">🎬 วิดีโออย่างเดียว</option>
-                        <option value="both">🖼️🎬 ทั้งภาพและวิดีโอ</option>
+                        <option value="image">ภาพอย่างเดียว</option>
+                        <option value="video">วิดีโออย่างเดียว</option>
+                        <option value="both">ทั้งภาพและวิดีโอ</option>
                     </select>
                 </div>
                 <div>
@@ -226,20 +211,20 @@
     </div>
 
     {{-- Config Modal (Dynamic per provider) --}}
-    <div x-show="showConfigModal" x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" x-transition:leave="transition ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" class="bg-black/50 fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm" @click.self="showConfigModal = false">
+    <div x-show="showConfigModal" x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" x-transition:leave="transition ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" class="bg-black/50 fixed inset-0 z-50 flex items-center justify-center p-4" @click.self="showConfigModal = false">
         <div class="rounded-xl w-full max-w-lg max-h-[90vh] overflow-y-auto bg-tr-surface" @click.stop>
             <div class="px-6 py-4 border-b border-tr-border">
-                <h3 class="text-lg font-bold text-tr-ink">⚙️ ตั้งค่า API - <span x-text="configProvider?.name"></span></h3>
+                <h3 class="text-lg font-bold text-tr-ink">ตั้งค่า API - <span x-text="configProvider?.name"></span></h3>
             </div>
             <form @submit.prevent="saveConfig()" class="p-6 space-y-4">
                 <div class="border border-tr-info rounded-xl p-3 text-sm text-tr-info bg-tr-info-soft">
-                    ℹ️ กำหนด API credentials สำหรับเชื่อมต่อกับ provider
+                    กำหนด API credentials สำหรับเชื่อมต่อกับ provider
                 </div>
                 {{-- API Docs Link ใน Config Modal --}}
                 <div x-show="configProvider?.api_docs_url" class="border border-tr-gold-line rounded-xl p-3 bg-tr-raised">
                     <a :href="configProvider?.api_docs_url" target="_blank" rel="noopener"
                        class="flex items-center gap-2 text-sm text-tr-gold-ink hover:text-tr-gold-ink font-medium">
-                        🔑 ไปเอา API Key ที่นี่
+                        ไปเอา API Key ที่นี่
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
                     </a>
                     <p class="text-xs text-tr-gold-ink mt-1" x-text="configProvider?.api_docs_url"></p>
@@ -250,16 +235,17 @@
                     <div>
                         <label class="block text-sm font-medium text-tr-ink mb-1">
                             <span x-text="field.label"></span>
-                            <span x-show="field.required" class="text-tr-danger">*</span>
+                            <span x-show="fieldRequired(field)" class="text-tr-danger">*</span>
+                            <span x-show="field.key === 'api_key' && hasKey(configProvider)" class="text-xs text-tr-muted font-normal">(ตั้งไว้แล้ว — เว้นว่าง = คงเดิม)</span>
                         </label>
                         <div class="relative" x-show="field.type === 'password'">
-                            <input :type="showApiKey ? 'text' : 'password'" x-model="configForm[field.key]" :required="field.required" :placeholder="field.placeholder || ''" class="w-full px-4 py-2.5 pr-12 rounded-xl border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent bg-tr-sunken">
+                            <input :type="showApiKey ? 'text' : 'password'" x-model="configForm[field.key]" :required="fieldRequired(field)" :placeholder="field.placeholder || ''" class="w-full px-4 py-2.5 pr-12 rounded-xl border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent bg-tr-sunken">
                             <button type="button" @click="showApiKey = !showApiKey" class="absolute right-3 top-1/2 -translate-y-1/2 text-tr-muted hover:text-tr-ink">
                                 <svg x-show="!showApiKey" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                                 <svg x-show="showApiKey" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.878 9.878L3 3m6.878 6.878L21 21"/></svg>
                             </button>
                         </div>
-                        <input x-show="field.type !== 'password'" :type="field.type || 'text'" x-model="configForm[field.key]" :required="field.required" :placeholder="field.placeholder || ''" class="w-full px-4 py-2.5 rounded-xl border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent bg-tr-sunken">
+                        <input x-show="field.type !== 'password'" :type="field.type || 'text'" x-model="configForm[field.key]" :required="fieldRequired(field)" :placeholder="field.placeholder || ''" class="w-full px-4 py-2.5 rounded-xl border border-tr-field text-tr-ink focus:ring-2 focus:ring-tr-gold-line focus:border-transparent bg-tr-sunken">
                         <p x-show="field.hint" class="text-xs text-tr-muted mt-1" x-text="field.hint"></p>
                     </div>
                 </template>
@@ -267,21 +253,13 @@
                 <div class="flex gap-3 pt-2">
                     <button type="button" @click="showConfigModal = false" class="px-4 py-2.5 border border-tr-border text-tr-ink rounded-xl hover:bg-tr-sunken transition">ยกเลิก</button>
                     <button type="button" @click="testConnection(configProvider?.id)" class="px-4 py-2.5 hover:opacity-90 text-white rounded-xl transition flex items-center gap-1 bg-tr-warning-fill">
-                        🔌 ทดสอบ
+                        ทดสอบ
                     </button>
                     <button type="submit" :disabled="saving" class="flex-1 px-4 py-2.5 rounded-xl transition disabled:opacity-50 font-medium bg-tr-primary text-tr-on-primary">
-                        💾 บันทึก
+                        บันทึก
                     </button>
                 </div>
             </form>
-        </div>
-    </div>
-
-    {{-- Toast --}}
-    <div x-show="toast.show" x-transition class="fixed bottom-6 right-6 z-50 max-w-sm">
-        <div class="rounded-xl p-4 flex items-center gap-3" :class="toast.type === 'success' ? 'text-white bg-tr-success-fill' : 'text-white bg-tr-danger-fill'">
-            <span x-text="toast.type === 'success' ? '✅' : '❌'" class="text-xl"></span>
-            <span x-text="toast.message" class="text-sm font-medium"></span>
         </div>
     </div>
 </div>
@@ -297,67 +275,66 @@ function aiProviders() {
         showApiKey: false,
         editingProvider: null,
         configProvider: null,
-        toast: { show: false, message: '', type: 'success' },
         form: { name: '', slug: '', type: 'image', description: '', logo_url: '', supported_features: [], is_active: true },
         configForm: {},
 
         // กำหนด config fields เฉพาะ provider
         providerConfigDefs: {
             'together-ai': [
-                { key: 'api_key', label: 'API Key', type: 'password', required: true, encrypted: true, hint: '🔒 จะถูกเข้ารหัสในฐานข้อมูล', placeholder: 'xxx...' },
+                { key: 'api_key', label: 'API Key', type: 'password', required: true, encrypted: true, hint: 'จะถูกเข้ารหัสในฐานข้อมูล', placeholder: 'xxx...' },
                 { key: 'api_endpoint', label: 'API Endpoint', type: 'url', required: false, encrypted: false, hint: 'ค่าเริ่มต้น: https://api.together.xyz/v1', placeholder: 'https://api.together.xyz/v1' }
             ],
             'cloudflare-ai': [
-                { key: 'api_key', label: 'API Token', type: 'password', required: true, encrypted: true, hint: '🔒 จะถูกเข้ารหัสในฐานข้อมูล', placeholder: 'xxx...' },
+                { key: 'api_key', label: 'API Token', type: 'password', required: true, encrypted: true, hint: 'จะถูกเข้ารหัสในฐานข้อมูล', placeholder: 'xxx...' },
                 { key: 'account_id', label: 'Account ID', type: 'text', required: true, encrypted: false, hint: 'อยู่ในหน้า Dashboard ของ Cloudflare', placeholder: 'เช่น 1a2b3c4d5e...' },
                 { key: 'api_endpoint', label: 'API Endpoint', type: 'url', required: false, encrypted: false, hint: 'ค่าเริ่มต้น: https://api.cloudflare.com/client/v4', placeholder: 'https://api.cloudflare.com/client/v4' }
             ],
             'grok': [
-                { key: 'api_key', label: 'API Key (xAI)', type: 'password', required: true, encrypted: true, hint: '🔒 จะถูกเข้ารหัสในฐานข้อมูล', placeholder: 'xai-xxx...' },
+                { key: 'api_key', label: 'API Key (xAI)', type: 'password', required: true, encrypted: true, hint: 'จะถูกเข้ารหัสในฐานข้อมูล', placeholder: 'xai-xxx...' },
                 { key: 'api_endpoint', label: 'API Endpoint', type: 'url', required: false, encrypted: false, hint: 'ค่าเริ่มต้น: https://api.x.ai/v1', placeholder: 'https://api.x.ai/v1' }
             ],
             'openai': [
-                { key: 'api_key', label: 'API Key', type: 'password', required: true, encrypted: true, hint: '🔒 จะถูกเข้ารหัสในฐานข้อมูล', placeholder: 'sk-xxx...' },
+                { key: 'api_key', label: 'API Key', type: 'password', required: true, encrypted: true, hint: 'จะถูกเข้ารหัสในฐานข้อมูล', placeholder: 'sk-xxx...' },
                 { key: 'api_endpoint', label: 'API Endpoint', type: 'url', required: false, encrypted: false, hint: 'ค่าเริ่มต้น: https://api.openai.com/v1', placeholder: 'https://api.openai.com/v1' }
             ],
             'stability-ai': [
-                { key: 'api_key', label: 'API Key', type: 'password', required: true, encrypted: true, hint: '🔒 จะถูกเข้ารหัสในฐานข้อมูล', placeholder: 'sk-xxx...' },
+                { key: 'api_key', label: 'API Key', type: 'password', required: true, encrypted: true, hint: 'จะถูกเข้ารหัสในฐานข้อมูล', placeholder: 'sk-xxx...' },
                 { key: 'api_endpoint', label: 'API Endpoint', type: 'url', required: false, encrypted: false, placeholder: 'https://api.stability.ai/v2beta' }
             ],
             'fal-ai': [
-                { key: 'api_key', label: 'API Key', type: 'password', required: true, encrypted: true, hint: '🔒 จะถูกเข้ารหัสในฐานข้อมูล', placeholder: 'xxx...' },
+                { key: 'api_key', label: 'API Key', type: 'password', required: true, encrypted: true, hint: 'จะถูกเข้ารหัสในฐานข้อมูล', placeholder: 'xxx...' },
                 { key: 'api_endpoint', label: 'API Endpoint', type: 'url', required: false, encrypted: false, placeholder: 'https://fal.run' }
             ],
             'bfl': [
-                { key: 'api_key', label: 'API Key (X-Key)', type: 'password', required: true, encrypted: true, hint: '🔒 จะถูกเข้ารหัสในฐานข้อมูล', placeholder: 'xxx...' }
+                { key: 'api_key', label: 'API Key (X-Key)', type: 'password', required: true, encrypted: true, hint: 'จะถูกเข้ารหัสในฐานข้อมูล', placeholder: 'xxx...' }
             ],
             'replicate': [
-                { key: 'api_key', label: 'API Token', type: 'password', required: true, encrypted: true, hint: '🔒 จะถูกเข้ารหัสในฐานข้อมูล', placeholder: 'r8_xxx...' },
+                { key: 'api_key', label: 'API Token', type: 'password', required: true, encrypted: true, hint: 'จะถูกเข้ารหัสในฐานข้อมูล', placeholder: 'r8_xxx...' },
                 { key: 'api_endpoint', label: 'API Endpoint', type: 'url', required: false, encrypted: false, placeholder: 'https://api.replicate.com/v1' }
             ],
             'ideogram': [
-                { key: 'api_key', label: 'API Key', type: 'password', required: true, encrypted: true, hint: '🔒 จะถูกเข้ารหัสในฐานข้อมูล', placeholder: 'xxx...' }
+                { key: 'api_key', label: 'API Key', type: 'password', required: true, encrypted: true, hint: 'จะถูกเข้ารหัสในฐานข้อมูล', placeholder: 'xxx...' }
             ],
             'leonardo-ai': [
-                { key: 'api_key', label: 'API Key', type: 'password', required: true, encrypted: true, hint: '🔒 จะถูกเข้ารหัสในฐานข้อมูล', placeholder: 'xxx...' }
+                { key: 'api_key', label: 'API Key', type: 'password', required: true, encrypted: true, hint: 'จะถูกเข้ารหัสในฐานข้อมูล', placeholder: 'xxx...' }
             ],
             'runway-ml': [
-                { key: 'api_key', label: 'API Key', type: 'password', required: true, encrypted: true, hint: '🔒 จะถูกเข้ารหัสในฐานข้อมูล', placeholder: 'xxx...' }
+                { key: 'api_key', label: 'API Key', type: 'password', required: true, encrypted: true, hint: 'จะถูกเข้ารหัสในฐานข้อมูล', placeholder: 'xxx...' }
             ],
             'luma-ai': [
-                { key: 'api_key', label: 'API Key', type: 'password', required: true, encrypted: true, hint: '🔒 จะถูกเข้ารหัสในฐานข้อมูล', placeholder: 'xxx...' }
+                { key: 'api_key', label: 'API Key', type: 'password', required: true, encrypted: true, hint: 'จะถูกเข้ารหัสในฐานข้อมูล', placeholder: 'xxx...' }
             ],
             'kling-ai': [
-                { key: 'api_key', label: 'API Key', type: 'password', required: true, encrypted: true, hint: '🔒 จะถูกเข้ารหัสในฐานข้อมูล', placeholder: 'xxx...' }
+                { key: 'api_key', label: 'API Key', type: 'password', required: true, encrypted: true, hint: 'จะถูกเข้ารหัสในฐานข้อมูล', placeholder: 'xxx...' }
             ],
             'minimax': [
-                { key: 'api_key', label: 'API Key', type: 'password', required: true, encrypted: true, hint: '🔒 จะถูกเข้ารหัสในฐานข้อมูล', placeholder: 'xxx...' }
+                { key: 'api_key', label: 'API Key', type: 'password', required: true, encrypted: true, hint: 'จะถูกเข้ารหัสในฐานข้อมูล', placeholder: 'xxx...' }
             ],
             'pollinations': [
-                { key: 'api_key', label: 'API Key', type: 'password', required: true, encrypted: true, hint: '🔒 สมัครฟรีที่ enter.pollinations.ai แล้วนำ key มาใส่', placeholder: 'sk_...' }
+                { key: 'api_key', label: 'API Key', type: 'password', required: true, encrypted: true, hint: 'สมัครฟรีที่ enter.pollinations.ai แล้วนำ key มาใส่', placeholder: 'sk_...' }
             ],
             'huggingface': [
-                { key: 'api_key', label: 'API Token', type: 'password', required: true, encrypted: true, hint: '🔒 สมัครฟรีที่ huggingface.co → Settings → Access Tokens → สร้าง token ใหม่', placeholder: 'hf_...' }
+                { key: 'api_key', label: 'API Token', type: 'password', required: true, encrypted: true, hint: 'สมัครฟรีที่ huggingface.co → Settings → Access Tokens → สร้าง token ใหม่', placeholder: 'hf_...' }
             ],
         },
 
@@ -411,6 +388,7 @@ function aiProviders() {
                     method,
                     headers: {
                         'Content-Type': 'application/json',
+                        'Accept': 'application/json',
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
                     },
                     body: JSON.stringify(this.form)
@@ -421,7 +399,7 @@ function aiProviders() {
                     await this.loadProviders();
                     this.showToast(this.editingProvider ? 'อัพเดทสำเร็จ' : 'สร้าง Provider สำเร็จ', 'success');
                 } else {
-                    this.showToast(data.error || 'เกิดข้อผิดพลาด', 'error');
+                    this.showToast(data.error || data.message || 'เกิดข้อผิดพลาด', 'error');
                 }
             } catch (e) {
                 this.showToast('เกิดข้อผิดพลาด', 'error');
@@ -434,7 +412,7 @@ function aiProviders() {
             if (!this.configProvider) return [];
             const slug = this.configProvider.slug;
             return this.providerConfigDefs[slug] || [
-                { key: 'api_key', label: 'API Key', type: 'password', required: true, encrypted: true, hint: '🔒 จะถูกเข้ารหัสในฐานข้อมูล' },
+                { key: 'api_key', label: 'API Key', type: 'password', required: true, encrypted: true, hint: 'จะถูกเข้ารหัสในฐานข้อมูล' },
                 { key: 'api_endpoint', label: 'API Endpoint', type: 'url', required: false, encrypted: false, placeholder: 'https://api.example.com/v1' }
             ];
         },
@@ -489,6 +467,7 @@ function aiProviders() {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
+                        'Accept': 'application/json',
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
                     },
                     body: JSON.stringify({ configs })
@@ -499,7 +478,7 @@ function aiProviders() {
                     await this.loadProviders();
                     this.showToast('บันทึกตั้งค่าสำเร็จ', 'success');
                 } else {
-                    this.showToast(data.error || 'เกิดข้อผิดพลาด', 'error');
+                    this.showToast(data.error || data.message || 'เกิดข้อผิดพลาด', 'error');
                 }
             } catch (e) {
                 this.showToast('เกิดข้อผิดพลาด', 'error');
@@ -510,8 +489,8 @@ function aiProviders() {
         async testConnection(providerId) {
             try {
                 // บันทึก config ก่อนทดสอบ (ถ้ากรอกไว้)
-                const fields = this.getConfigFields();
-                const configs = fields
+                const fromModal = this.showConfigModal && this.configProvider?.id === providerId;
+                const configs = (fromModal ? this.getConfigFields() : [])
                     .filter(f => this.configForm[f.key] !== '' && this.configForm[f.key] !== undefined)
                     .map(f => ({
                         key: f.key,
@@ -520,27 +499,29 @@ function aiProviders() {
                     }));
 
                 if (configs.length > 0) {
-                    this.showToast('💾 กำลังบันทึกแล้วทดสอบ...', 'success');
+                    this.showToast('กำลังบันทึกแล้วทดสอบ...', 'success');
                     await fetch(`/admin/ai-gen/providers/${providerId}/config`, {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
+                            'Accept': 'application/json',
                             'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
                         },
                         body: JSON.stringify({ configs })
                     });
                 }
 
-                this.showToast('🔌 กำลังทดสอบเชื่อมต่อ...', 'success');
+                this.showToast('กำลังทดสอบเชื่อมต่อ...', 'success');
                 const res = await fetch(`/admin/ai-gen/providers/${providerId}/test`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
+                        'Accept': 'application/json',
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
                     }
                 });
                 const data = await res.json();
-                this.showToast(data.success ? '✅ เชื่อมต่อสำเร็จ!' : (data.message || data.error || 'เชื่อมต่อไม่สำเร็จ'), data.success ? 'success' : 'error');
+                this.showToast(data.success ? 'เชื่อมต่อสำเร็จ!' : (data.message || data.error || 'เชื่อมต่อไม่สำเร็จ'), data.success ? 'success' : 'error');
             } catch (e) {
                 this.showToast('ไม่สามารถทดสอบได้', 'error');
             }
@@ -552,6 +533,7 @@ function aiProviders() {
                     method: 'PUT',
                     headers: {
                         'Content-Type': 'application/json',
+                        'Accept': 'application/json',
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
                     },
                     body: JSON.stringify({ is_active: !provider.is_active })
@@ -572,6 +554,7 @@ function aiProviders() {
                 const res = await fetch(`/admin/ai-gen/providers/${id}`, {
                     method: 'DELETE',
                     headers: {
+                        'Accept': 'application/json',
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
                     }
                 });
@@ -588,8 +571,16 @@ function aiProviders() {
         },
 
         showToast(message, type = 'success') {
-            this.toast = { show: true, message, type };
-            setTimeout(() => this.toast.show = false, 3000);
+            window.dispatchEvent(new CustomEvent('notify', { detail: { type, message } }));
+        },
+
+        // มี API key บันทึกไว้แล้วหรือยัง (ค่าจริงไม่ถูกส่งมาที่หน้า)
+        hasKey(provider) {
+            return !!(provider && (provider.configs || []).some(c => c.config_key === 'api_key'));
+        },
+
+        fieldRequired(field) {
+            return !!field.required && !(field.key === 'api_key' && this.hasKey(this.configProvider));
         }
     }
 }

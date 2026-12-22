@@ -10,23 +10,11 @@
      ════════════════════════════════════════════════════════════ --}}
 <div x-data="createApiKey()" style="display:flex;flex-direction:column;gap:18px;">
 
-    {{-- ── Header: eyebrow + h1 + ปุ่มกลับ ── --}}
-    <div style="display:flex;align-items:center;gap:14px;">
-        {{-- ปุ่มกลับไปหน้า index --}}
-        <a href="{{ route('admin.ai-api-keys.index') }}" class="tp-icon-btn" title="กลับ">
-            <i class="fas fa-arrow-left"></i>
-        </a>
-        <div>
-            <div class="tp-muted" style="font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px;">
-                หลังบ้าน · AI · API Keys · เพิ่มใหม่
-            </div>
-            <h1 class="tp-num" style="font-size:1.6rem;font-weight:800;color:var(--ink);margin:0;">{{ $pageTitle }}</h1>
-        </div>
-    </div>
+    <x-royal.page-header :title="$pageTitle" icon="fa-key" :back="route('admin.ai-api-keys.index')" />
 
     {{-- ── ฟอร์มหลัก ── --}}
     <div class="tp-card">
-        <form @submit.prevent="submitForm()" style="display:flex;flex-direction:column;gap:18px;">
+        <form @submit.prevent="submitForm()" class="grid grid-cols-1 lg:grid-cols-2 items-start" style="gap:18px;">
 
             {{-- ชื่อ Key --}}
             <div>
@@ -64,7 +52,7 @@
                 </select>
                 <p class="tp-muted" style="margin-top:6px;font-size:.76rem;">
                     เลือก model ที่จะใช้กับ key นี้ — ถ้าไม่เลือก จะใช้ตัวแรก:
-                    <span style="font-family:monospace;color:var(--accent1);" x-text="availableModels[0] || '—'"></span>
+                    <span style="font-family:monospace;color:var(--ink);" x-text="availableModels[0] || '—'"></span>
                 </p>
             </div>
 
@@ -74,7 +62,7 @@
                     Custom Base URL
                     <span class="tp-muted" style="font-weight:400;font-size:.72rem;">(เลือกใช้ — ปล่อยว่างเพื่อใช้ default)</span>
                 </label>
-                {{-- 🔐 ช่องนี้อยู่ติดก่อนช่อง API Key เบราว์เซอร์จึงเดาว่าเป็นช่องอีเมล — readonly จนกว่าจะคลิก กันเติมอัตโนมัติตอนเปิดหน้า --}}
+                {{-- ช่องนี้อยู่ติดก่อนช่อง API Key เบราว์เซอร์จึงเดาว่าเป็นช่องอีเมล — readonly จนกว่าจะคลิก กันเติมอัตโนมัติตอนเปิดหน้า --}}
                 <input type="url" x-model="form.base_url"
                        autocomplete="off" data-lpignore="true" data-1p-ignore
                        readonly @focus="$el.readOnly = false"
@@ -82,7 +70,7 @@
                        class="tp-input" style="width:100%;font-family:monospace;font-size:.82rem;">
                 <p class="tp-muted" style="margin-top:6px;font-size:.76rem;">
                     Default ของ provider:
-                    <span style="font-family:monospace;color:var(--accent1);" x-text="defaultBaseUrl || '—'"></span>
+                    <span style="font-family:monospace;color:var(--ink);" x-text="defaultBaseUrl || '—'"></span>
                 </p>
             </div>
 
@@ -115,13 +103,13 @@
                 <p class="tp-muted" style="margin-top:6px;font-size:.76rem;">ค่า priority สูงจะถูกเลือกใช้ก่อนในโหมด Priority และ Failover</p>
             </div>
 
-            {{-- 🎯 (2026-05-02) Purpose — จำกัดการใช้ key ตามวัตถุประสงค์ --}}
+            {{-- (2026-05-02) Purpose — จำกัดการใช้ key ตามวัตถุประสงค์ --}}
             <div>
                 <label class="tp-muted" style="display:block;font-weight:700;font-size:.82rem;margin-bottom:6px;color:var(--ink);">
-                    🎯 วัตถุประสงค์ (Purpose)
+                    วัตถุประสงค์ (Purpose)
                 </label>
                 <select x-model="form.purpose" class="tp-input" style="width:100%;">
-                    {{-- 🚫 (2026-05-24) ลบ 'any' ออกจาก PURPOSES — บังคับ admin เลือก purpose เจาะจง --}}
+                    {{-- (2026-05-24) ลบ 'any' ออกจาก PURPOSES — บังคับ admin เลือก purpose เจาะจง --}}
                     <option value="">— กรุณาเลือกวัตถุประสงค์ —</option>
                     @foreach(\App\Models\AiApiKey::PURPOSES as $val => $label)
                         <option value="{{ $val }}">{{ $label }}</option>
@@ -130,16 +118,16 @@
                 {{-- บล็อกอธิบาย Hierarchy การเลือก key --}}
                 <div class="tp-inset-sm" style="border-radius:12px;padding:12px;margin-top:8px;">
                     <p class="tp-muted" style="margin:0;font-size:.76rem;line-height:1.7;">
-                        📋 <strong style="color:var(--ink);">Hierarchy การเลือก key</strong> (เจาะจง → ทั่วไป):<br>
-                        💎 <strong style="color:var(--ink);">prediction_celtic</strong> → Celtic 99฿ ก่อน, fallback → prediction<br>
-                        🌟 <strong style="color:var(--ink);">prediction_deep</strong> → Deep 39฿ ก่อน, fallback → prediction<br>
-                        🔮 <strong style="color:var(--ink);">prediction</strong> = legacy — ใช้ทั้ง Deep + Celtic (ถ้าไม่อยากแยก)<br>
-                        🎁 <strong style="color:var(--ink);">free_card</strong> → ทำนายฟรี (boost +1000 — สงวน paid keys)<br>
-                        💬 <strong style="color:var(--ink);">chat</strong> → แชทสนทนา (FREE) — ไม่กระทบ pool ทำนาย<br>
-                        <span style="color:var(--accent1);">💙 <strong>chat_paid</strong> → แชทพิเศษ (สีฟ้า, paid) — LAST RESORT หลัง free หมด</span><br>
-                        🌟 <strong style="color:var(--ink);">sensitive</strong> = STRICT — Pro Session (Bill / Celtic Premium) ไม่ fallback<br>
-                        🎙️ <strong style="color:var(--ink);">tts</strong> = STRICT — เฉพาะสังเคราะห์เสียง<br>
-                        🔼 <strong style="color:var(--ink);">Priority</strong> สูง = เลือกก่อนใน purpose เดียวกัน (100 = สูงสุด)
+                        <strong style="color:var(--ink);">Hierarchy การเลือก key</strong> (เจาะจง → ทั่วไป):<br>
+                        <strong style="color:var(--ink);">prediction_celtic</strong> → Celtic 99฿ ก่อน, fallback → prediction<br>
+                        <strong style="color:var(--ink);">prediction_deep</strong> → Deep 39฿ ก่อน, fallback → prediction<br>
+                        <strong style="color:var(--ink);">prediction</strong> = legacy — ใช้ทั้ง Deep + Celtic (ถ้าไม่อยากแยก)<br>
+                        <strong style="color:var(--ink);">free_card</strong> → ทำนายฟรี (boost +1000 — สงวน paid keys)<br>
+                        <strong style="color:var(--ink);">chat</strong> → แชทสนทนา (FREE) — ไม่กระทบ pool ทำนาย<br>
+                        <span style="color:var(--ink);"><strong>chat_paid</strong> → แชทพิเศษ (สีฟ้า, paid) — LAST RESORT หลัง free หมด</span><br>
+                        <strong style="color:var(--ink);">sensitive</strong> = STRICT — Pro Session (Bill / Celtic Premium) ไม่ fallback<br>
+                        <strong style="color:var(--ink);">tts</strong> = STRICT — เฉพาะสังเคราะห์เสียง<br>
+                        <strong style="color:var(--ink);">Priority</strong> สูง = เลือกก่อนใน purpose เดียวกัน (100 = สูงสุด)
                     </p>
                 </div>
             </div>
@@ -177,8 +165,8 @@
             </div>
 
             {{-- Submit --}}
-            <div class="tp-divider"></div>
-            <div style="display:flex;align-items:center;gap:12px;">
+            <div class="tp-divider lg:col-span-2"></div>
+            <div class="lg:col-span-2" style="display:flex;align-items:center;gap:12px;">
                 <button type="submit" :disabled="submitting"
                         class="tp-btn tp-btn-primary"
                         style="flex:1;justify-content:center;">
@@ -203,7 +191,7 @@ function createApiKey() {
     return {
         showApiKey: false,
         submitting: false,
-        // 🎯 (2026-05-01) provider → models map (cascading dropdown)
+        // (2026-05-01) provider → models map (cascading dropdown)
         modelsByProvider: @json($modelsByProvider),
         modelLabels: @json($modelLabels),
         defaultBaseUrls: @json($defaultBaseUrls),
@@ -239,7 +227,7 @@ function createApiKey() {
 
         async submitForm() {
             if (!this.form.name || !this.form.provider || !this.form.api_key) {
-                alert('กรุณากรอกข้อมูลที่จำเป็น');
+                window.dispatchEvent(new CustomEvent('notify', { detail: { type: 'error', message: 'กรุณากรอกข้อมูลที่จำเป็น' } }));
                 return;
             }
 
@@ -249,6 +237,7 @@ function createApiKey() {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
+                        'Accept': 'application/json',
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
                     },
                     body: JSON.stringify(this.form)
@@ -258,11 +247,11 @@ function createApiKey() {
                 if (data.success) {
                     window.location.href = '{{ route('admin.ai-api-keys.provider', '') }}/' + this.form.provider;
                 } else {
-                    alert(data.message || 'เกิดข้อผิดพลาด');
+                    window.dispatchEvent(new CustomEvent('notify', { detail: { type: 'error', message: data.message || 'เกิดข้อผิดพลาด' } }));
                 }
             } catch (error) {
                 console.error('Error:', error);
-                alert('เกิดข้อผิดพลาดในการบันทึก');
+                window.dispatchEvent(new CustomEvent('notify', { detail: { type: 'error', message: 'เกิดข้อผิดพลาดในการบันทึก' } }));
             } finally {
                 this.submitting = false;
             }

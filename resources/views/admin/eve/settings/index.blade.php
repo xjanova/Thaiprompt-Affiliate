@@ -1,6 +1,4 @@
-@extends('layouts.admin-v4')
-
-@section('own-errors', '1')
+@extends('layouts.admin-royal')
 
 @section('title', $pageTitle ?? 'ตั้งค่าน้อง Eve')
 
@@ -12,34 +10,16 @@
      ════════════════════════════════════════════════════════════ --}}
 <div class="space-y-5" x-data="eveSettings()">
 
-    {{-- หัวเรื่อง --}}
-    <div class="tp-card" style="padding:18px 20px;">
-        <h1 style="font-size:1.35rem;font-weight:800;margin:0;">🤖 ตั้งค่าน้อง Eve</h1>
-        <p class="tp-muted" style="margin:6px 0 0;font-size:.85rem;line-height:1.6;">
-            ผู้ช่วย AI หน้าเว็บ — ปรับบุคลิก โมเดล AI และขอบเขตการทำงานได้จากหน้านี้
-            การตั้งค่ามีผลภายใน ~1 นาที (ไม่ต้อง deploy ใหม่)
-        </p>
-    </div>
+    <x-royal.page-header :title="$pageTitle ?? 'ตั้งค่าน้อง Eve'" icon="fa-robot"
+        sub="ผู้ช่วย AI หน้าเว็บ — ปรับบุคลิก โมเดล AI และขอบเขตการทำงาน การตั้งค่ามีผลภายใน ~1 นาที (ไม่ต้อง deploy ใหม่)" />
 
-    @if (session('success'))
-        <div class="tp-card" style="padding:12px 16px;border-left:4px solid #2e8b57;">
-            ✅ {{ session('success') }}
-        </div>
-    @endif
-
-    {{-- isset() กันไว้ — render นอก web middleware (เช่น render-test ใน tinker) จะไม่มี $errors --}}
-    @if (isset($errors) && $errors->any())
-        <div class="tp-card" style="padding:12px 16px;border-left:4px solid var(--tr-danger);">
-            ❌ {{ $errors->first() }}
-        </div>
-    @endif
-
-    <form method="POST" action="{{ route('admin.eve.settings.update') }}" class="space-y-5">
+    <form method="POST" action="{{ route('admin.eve.settings.update') }}" class="grid xl:grid-cols-3 gap-4 items-start">
         @csrf
 
+        <div class="xl:col-span-2 space-y-4">
         {{-- ── ตัวตนและบุคลิก ── --}}
         <div class="tp-card" style="padding:18px 20px;">
-            <h2 style="font-size:1.05rem;font-weight:800;margin:0 0 14px;">🎭 ตัวตนและบุคลิก</h2>
+            <h2 style="font-size:1.05rem;font-weight:800;margin:0 0 14px;"><i class="fas fa-masks-theater text-tr-gold-ink mr-2"></i>ตัวตนและบุคลิก</h2>
 
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;">
                 <label style="display:block;">
@@ -62,7 +42,7 @@
                 <span class="tp-muted" style="font-size:.8rem;">ข้อความทักทายตอนเปิดแชท (เว้นว่าง = ใช้ข้อความมาตรฐาน)</span>
                 <input type="text" name="greeting" value="{{ $config['greeting'] }}" maxlength="300"
                        class="tp-input" style="width:100%;margin-top:4px;"
-                       placeholder="เช่น สวัสดีค่า น้อง Eve เองน้า วันนี้อยากได้อะไรบอกได้เลยค่ะ 😉">
+                       placeholder="เช่น สวัสดีค่า น้อง Eve เองน้า วันนี้อยากได้อะไรบอกได้เลยค่ะ">
             </label>
 
             <label style="display:block;margin-top:14px;">
@@ -76,7 +56,7 @@
 
         {{-- ── AI ── --}}
         <div class="tp-card" style="padding:18px 20px;">
-            <h2 style="font-size:1.05rem;font-weight:800;margin:0 0 6px;">🧠 โมเดล AI</h2>
+            <h2 style="font-size:1.05rem;font-weight:800;margin:0 0 6px;"><i class="fas fa-brain text-tr-gold-ink mr-2"></i>โมเดล AI</h2>
             <p class="tp-muted" style="font-size:.8rem;margin:0 0 14px;line-height:1.6;">
                 ค่าแนะนำ: Gemini + เว้นโมเดล/คีย์ว่างไว้ = ใช้คีย์ฟรีในพูลอัตโนมัติ
                 (พูลตอนนี้:
@@ -108,7 +88,7 @@
                     <span class="tp-muted" style="font-size:.8rem;">
                         API Key ส่วนตัว
                         @if ($config['ai_api_key'] !== '')
-                            (ตั้งไว้แล้ว: {{ mb_substr($config['ai_api_key'], 0, 6) }}••••• — เว้นว่าง=คงเดิม, พิมพ์ "-"=ล้างทิ้ง)
+                            (ตั้งไว้แล้ว: {{ mb_substr($config['ai_api_key'], 0, min(4, intdiv(mb_strlen($config['ai_api_key']), 3))) }}••••• — เว้นว่าง=คงเดิม, พิมพ์ "-"=ล้างทิ้ง)
                         @else
                             (เว้นว่าง = ใช้พูลอัตโนมัติ)
                         @endif
@@ -130,26 +110,29 @@
                 </div>
                 <template x-if="testResult">
                     <div style="margin-top:10px;font-size:.85rem;line-height:1.7;">
-                        <div :style="testResult.success ? 'color:#2e8b57' : 'color:var(--tr-danger)'" x-text="testResult.reply"></div>
+                        <div :style="testResult.success ? 'color:var(--tr-success)' : 'color:var(--tr-danger)'" x-text="testResult.reply"></div>
                         <div class="tp-muted" style="font-size:.75rem;margin-top:4px;"
                              x-text="'ใช้ ' + testResult.provider + ' / ' + testResult.model + ' · ' + testResult.ms + 'ms'"></div>
                     </div>
                 </template>
                 <p class="tp-muted" style="font-size:.72rem;margin:8px 0 0;">
-                    ⚠️ ถ้าเปลี่ยนโมเดล ต้องกดทดสอบให้ผ่านก่อนบันทึกเสมอ — โมเดลผิด = Eve ตอบไม่ได้ทั้งเว็บ
+                    <i class="fas fa-triangle-exclamation"></i> ถ้าเปลี่ยนโมเดล ต้องกดทดสอบให้ผ่านก่อนบันทึกเสมอ — โมเดลผิด = Eve ตอบไม่ได้ทั้งเว็บ
                 </p>
             </div>
         </div>
 
+        </div>
+
+        <div class="space-y-4">
         {{-- ── เปิด/ปิดรายพื้นที่ ── --}}
         <div class="tp-card" style="padding:18px 20px;">
-            <h2 style="font-size:1.05rem;font-weight:800;margin:0 0 14px;">📍 เปิดใช้งานรายพื้นที่</h2>
+            <h2 style="font-size:1.05rem;font-weight:800;margin:0 0 14px;"><i class="fas fa-location-dot text-tr-gold-ink mr-2"></i>เปิดใช้งานรายพื้นที่</h2>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
                 @foreach ([
-                    'enabled_storefront' => '🏪 หน้าร้าน (ลูกค้า/ผู้เยี่ยมชม)',
-                    'enabled_user' => '👤 หน้าสมาชิก',
-                    'enabled_seller' => '👔 หน้าผู้ขาย',
-                    'enabled_admin' => '🛠️ หลังบ้านแอดมิน',
+                    'enabled_storefront' => 'หน้าร้าน (ลูกค้า/ผู้เยี่ยมชม)',
+                    'enabled_user' => 'หน้าสมาชิก',
+                    'enabled_seller' => 'หน้าผู้ขาย',
+                    'enabled_admin' => 'หลังบ้านแอดมิน',
                 ] as $field => $label)
                     <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
                         <input type="checkbox" name="{{ $field }}" value="1" @checked($config[$field])>
@@ -161,7 +144,7 @@
 
         {{-- ── โควตา ── --}}
         <div class="tp-card" style="padding:18px 20px;">
-            <h2 style="font-size:1.05rem;font-weight:800;margin:0 0 6px;">🎟️ โควตาข้อความต่อวัน</h2>
+            <h2 style="font-size:1.05rem;font-weight:800;margin:0 0 6px;"><i class="fas fa-ticket text-tr-gold-ink mr-2"></i>โควตาข้อความต่อวัน</h2>
             <p class="tp-muted" style="font-size:.8rem;margin:0 0 14px;">
                 กันคีย์ AI ถูกเผา — Eve ใช้พูลก้อนเดียวกับระบบดูดวงที่ลูกค้าจ่ายเงิน
             </p>
@@ -181,10 +164,9 @@
             </div>
         </div>
 
-        <div style="display:flex;gap:10px;justify-content:flex-end;">
-            <button type="submit" class="tp-btn" style="font-weight:700;">
-                <i class="fas fa-save"></i> บันทึกการตั้งค่า
-            </button>
+        <button type="submit" class="tr-btn tr-btn-primary w-full">
+            <i class="fas fa-save"></i> บันทึกการตั้งค่า
+        </button>
         </div>
     </form>
 </div>
@@ -224,7 +206,7 @@ function eveSettings() {
                 });
                 this.testResult = await res.json();
             } catch (e) {
-                this.testResult = { success: false, reply: '❌ เชื่อมต่อไม่ได้: ' + e.message, provider: '-', model: '-', ms: 0 };
+                this.testResult = { success: false, reply: 'เชื่อมต่อไม่ได้: ' + e.message, provider: '-', model: '-', ms: 0 };
             } finally {
                 this.testing = false;
             }

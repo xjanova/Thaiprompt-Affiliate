@@ -21,6 +21,13 @@ class AiGenAdminController extends Controller
         try {
             $providers = AiGenProvider::with('configs')->get();
 
+            // ไม่ส่งค่าความลับ (แม้เป็นค่าที่เข้ารหัสแล้ว) ออกไปกับ JSON — หน้าเว็บต้องรู้แค่ว่า "ตั้งไว้แล้ว"
+            $providers->each(fn ($provider) => $provider->configs->each(function ($config) {
+                if ($config->is_encrypted || preg_match('/key|token|secret|password/i', $config->config_key)) {
+                    $config->makeHidden('config_value');
+                }
+            }));
+
             if ($request->wantsJson() || $request->ajax()) {
                 return response()->json([
                     'success' => true,
@@ -435,21 +442,21 @@ class AiGenAdminController extends Controller
     /**
      * แปลง bytes เป็นหน่วยที่อ่านง่าย
      *
-     * @param int $bytes จำนวน bytes
+     * @param  int  $bytes  จำนวน bytes
      * @return string เช่น "12.5 MB", "1.2 GB"
      */
     protected function formatBytes(int $bytes): string
     {
         if ($bytes >= 1073741824) {
-            return number_format($bytes / 1073741824, 2) . ' GB';
+            return number_format($bytes / 1073741824, 2).' GB';
         }
         if ($bytes >= 1048576) {
-            return number_format($bytes / 1048576, 2) . ' MB';
+            return number_format($bytes / 1048576, 2).' MB';
         }
         if ($bytes >= 1024) {
-            return number_format($bytes / 1024, 2) . ' KB';
+            return number_format($bytes / 1024, 2).' KB';
         }
 
-        return $bytes . ' B';
+        return $bytes.' B';
     }
 }

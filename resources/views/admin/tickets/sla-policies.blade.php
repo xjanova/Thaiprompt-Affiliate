@@ -4,7 +4,7 @@
 
 @section('content')
 {{--
-    ⏱️ นโยบาย SLA (ธีม V4 นวลทองคำ)
+    นโยบาย SLA (ธีม V4 นวลทองคำ)
 
     ปรับปรุงเพิ่มจากของเดิม:
     - ปุ่มแก้ไขเดิมแค่ alert("will be implemented") ทั้งที่ route PUT มีอยู่จริง
@@ -30,19 +30,11 @@
 <div x-data="slaPolicies()" style="display:flex; flex-direction:column; gap:18px;">
 
     {{-- ===== Header ===== --}}
-    <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
-        <div>
-            <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · ศูนย์ช่วยเหลือ · SLA</div>
-            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">นโยบาย SLA ⏱️</h1>
-            <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">กำหนดเวลาตอบกลับและเวลาปิดงานที่รับประกัน</div>
-        </div>
-        <div style="display:flex; flex-wrap:wrap; gap:9px;">
-            <a href="{{ route('admin.tickets.index') }}" class="tp-btn tp-btn-sm"><i class="fas fa-arrow-left"></i> กลับหน้าหลัก</a>
-            <button type="button" class="tp-btn tp-btn-sm tp-btn-primary" @click="openCreate()">
-                <i class="fas fa-plus"></i> เพิ่มนโยบาย
-            </button>
-        </div>
-    </div>
+    <x-royal.page-header title="นโยบาย SLA" icon="fa-clock" sub="กำหนดเวลาตอบกลับและเวลาปิดงานที่รับประกัน" :back="route('admin.tickets.index')">
+        <button type="button" class="tr-btn tr-btn-primary" @click="openCreate()">
+            <i class="fas fa-plus"></i> เพิ่มนโยบาย
+        </button>
+    </x-royal.page-header>
 
     {{-- ===== KPI ===== --}}
     @php
@@ -71,36 +63,36 @@
 
     {{-- ===== ตาราง ===== --}}
     <div class="tp-card" style="padding:0; overflow:hidden;">
-        <div style="overflow-x:auto;">
-            <table style="min-width:100%; border-collapse:collapse;">
+        <div class="tr-table-wrap">
+            <table class="tr-table">
                 <thead>
                     <tr>
                         @foreach(['ชื่อนโยบาย','หมวดหมู่','ความสำคัญ','ตอบกลับแรก','ปิดงาน','เวลาทำการ','สถานะ'] as $th)
-                            <th style="padding:14px 16px; text-align:left; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px; white-space:nowrap;">{{ $th }}</th>
+                            <th>{{ $th }}</th>
                         @endforeach
-                        <th style="padding:14px 16px; text-align:right; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px;">จัดการ</th>
+                        <th class="act">จัดการ</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse($polList as $policy)
                         @php $pc = $prioColors[$policy->priority] ?? '#9a8f7c'; @endphp
-                        <tr style="box-shadow:var(--inset-sm); transition:background .15s;"
-                            onmouseover="this.style.background='var(--bg)'" onmouseout="this.style.background='transparent'">
+                        <tr
+                           >
                             {{-- ชื่อ --}}
-                            <td style="padding:14px 16px;">
+                            <td data-label="ชื่อนโยบาย">
                                 <div style="font-size:13.5px; font-weight:700; color:var(--ink);">{{ $policy->name }}</div>
                                 @if($policy->description)
                                     <div style="font-size:11.5px; color:var(--ink2); margin-top:2px;">{{ Str::limit($policy->description, 50) }}</div>
                                 @endif
                             </td>
                             {{-- หมวดหมู่ --}}
-                            <td style="padding:14px 16px; white-space:nowrap;">
+                            <td data-label="หมวดหมู่">
                                 <span class="tp-pill tp-pill-soft"><i class="fas fa-folder"></i> {{ $policy->category->name ?? 'ทุกหมวดหมู่' }}</span>
                             </td>
                             {{-- ความสำคัญ --}}
-                            <td style="padding:14px 16px; white-space:nowrap;">
+                            <td data-label="ความสำคัญ">
                                 @if($policy->priority)
-                                    <span class="tp-pill" style="background:color-mix(in srgb, {{ $pc }} 18%, transparent); color:{{ $pc }}; font-weight:700;">
+                                    <span class="tr-pill is-{{ ['critical' => 'danger', 'high' => 'warning', 'medium' => 'info'][$policy->priority] ?? 'neutral' }}">
                                         <i class="fas fa-flag"></i> {{ $prioLabels[$policy->priority] ?? ucfirst($policy->priority) }}
                                     </span>
                                 @else
@@ -108,19 +100,19 @@
                                 @endif
                             </td>
                             {{-- ตอบกลับแรก --}}
-                            <td style="padding:14px 16px; white-space:nowrap; font-size:13.5px;">
+                            <td data-label="ตอบกลับแรก" style="font-size:13.5px;">
                                 <i class="fas fa-hourglass-start" style="color:var(--tr-info); margin-right:6px;"></i>
                                 <strong style="color:var(--ink);">{{ number_format($policy->first_response_time) }}</strong>
                                 <span style="color:var(--ink2); font-size:12px;"> นาที</span>
                             </td>
                             {{-- ปิดงาน --}}
-                            <td style="padding:14px 16px; white-space:nowrap; font-size:13.5px;">
+                            <td data-label="ปิดงาน" style="font-size:13.5px;">
                                 <i class="fas fa-hourglass-end" style="color:var(--tr-success); margin-right:6px;"></i>
                                 <strong style="color:var(--ink);">{{ number_format($policy->resolution_time) }}</strong>
                                 <span style="color:var(--ink2); font-size:12px;"> นาที</span>
                             </td>
                             {{-- เวลาทำการ --}}
-                            <td style="padding:14px 16px; white-space:nowrap;">
+                            <td data-label="เวลาทำการ">
                                 @if($policy->business_hours_only)
                                     <span class="tp-pill" style="background:rgba(224,165,46,.18); color:var(--tr-warning);"><i class="fas fa-business-time"></i> เฉพาะเวลาทำการ</span>
                                 @else
@@ -128,7 +120,7 @@
                                 @endif
                             </td>
                             {{-- สถานะ --}}
-                            <td style="padding:14px 16px; white-space:nowrap;">
+                            <td data-label="สถานะ">
                                 @if($policy->is_active ?? true)
                                     <span class="tp-pill" style="background:rgba(90,160,126,.18); color:var(--tr-success);">● เปิดใช้งาน</span>
                                 @else
@@ -136,13 +128,13 @@
                                 @endif
                             </td>
                             {{-- จัดการ --}}
-                            <td style="padding:14px 16px; text-align:right; white-space:nowrap;">
+                            <td class="act">
                                 <div style="display:inline-flex; gap:7px;">
                                     <button type="button" class="tp-btn tp-btn-sm" title="แก้ไข" @click="openEdit({{ $policy->id }})">
                                         <i class="fas fa-pen"></i>
                                     </button>
                                     <form action="{{ route('admin.tickets.sla-policies.destroy', $policy->id) }}" method="POST" style="display:inline;"
-                                          onsubmit="return confirm('ลบนโยบาย &quot;{{ $policy->name }}&quot; ใช่หรือไม่?')">
+                                          data-confirm="ลบนโยบาย &quot;{{ $policy->name }}&quot; ใช่หรือไม่?" data-confirm-tone="danger" data-confirm-ok="ลบ">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="tp-btn tp-btn-sm" title="ลบ" style="color:var(--tr-danger);">
@@ -154,7 +146,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" style="padding:0;">
+                            <td class="full" colspan="8">
                                 <div style="text-align:center; color:var(--ink2); padding:44px 0;">
                                     <i class="fas fa-file-contract" style="font-size:34px; display:block; margin-bottom:10px; opacity:.5;"></i>
                                     <div style="font-size:14px; font-weight:600;">ยังไม่มีนโยบาย SLA</div>
@@ -258,6 +250,8 @@
                         </div>
 
                         <label class="tp-well" style="display:flex; align-items:center; gap:10px; padding:12px 14px; cursor:pointer;">
+                            {{-- ส่งค่า 0 เมื่อไม่ติ๊ก ไม่งั้นปิดตัวเลือกนี้ไม่ได้ --}}
+                            <input type="hidden" name="business_hours_only" value="0">
                             <input type="checkbox" name="business_hours_only" value="1" x-model="form.business_hours_only"
                                    style="accent-color:var(--tr-warning); width:16px; height:16px; cursor:pointer;">
                             <span style="font-size:13px; font-weight:600; color:var(--ink);">

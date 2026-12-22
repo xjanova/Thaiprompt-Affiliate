@@ -10,130 +10,25 @@
      ════════════════════════════════════════════════════════════ --}}
 <div x-data="providerDashboard()" x-init="init()" style="display:flex;flex-direction:column;gap:18px;">
 
-    {{-- ── Header: ปุ่มย้อนกลับ + eyebrow + h1 + ปุ่ม action ── --}}
-    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;">
-        <div style="display:flex;align-items:flex-start;gap:14px;min-width:0;">
-            {{-- ปุ่มย้อนกลับไปหน้า index --}}
-            <a href="{{ route('admin.ai-api-keys.index') }}" class="tp-icon-btn" title="ย้อนกลับ" style="margin-top:18px;">
-                <i class="fas fa-arrow-left"></i>
-            </a>
-            <div style="min-width:0;">
-                <div class="tp-muted" style="font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px;">
-                    หลังบ้าน · AI · Provider
-                </div>
-                <h1 class="tp-num" style="font-size:1.6rem;font-weight:800;color:var(--ink);margin:0;">{{ $providerName }}</h1>
-                <p class="tp-muted" style="margin:4px 0 0;font-size:.9rem;">จัดการ API Keys สำหรับ {{ $providerName }}</p>
-            </div>
-        </div>
+    <x-royal.page-header :title="$providerName" icon="fa-server" :sub="'จัดการ API Keys สำหรับ '.$providerName" :back="route('admin.ai-api-keys.index')">
+        {{-- รีเฟรชสถิติ (AJAX → provider.stats → reload) --}}
+        <button @click="refreshStats()" class="tr-btn" type="button">
+            <i class="fas fa-rotate" :class="{ 'fa-spin': loading }"></i> รีเฟรช
+        </button>
+        <a href="{{ route('admin.ai-api-keys.create', $provider) }}" class="tr-btn tr-btn-primary">
+            <i class="fas fa-plus"></i> เพิ่ม API Key
+        </a>
+    </x-royal.page-header>
 
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-            {{-- รีเฟรชสถิติ (AJAX → provider.stats → reload) --}}
-            <button @click="refreshStats()" class="tp-btn tp-btn-sm" type="button">
-                <i class="fas fa-rotate" :class="{ 'fa-spin': loading }"></i>
-                <span>รีเฟรช</span>
-            </button>
-
-            {{-- เพิ่ม API Key --}}
-            <a href="{{ route('admin.ai-api-keys.create', $provider) }}" class="tp-btn tp-btn-primary tp-btn-sm">
-                <i class="fas fa-plus"></i>
-                <span>เพิ่ม API Key</span>
-            </a>
-        </div>
-    </div>
-
-    {{-- ── 7 Stat Cards ── --}}
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;">
-
-        {{-- Keys ทั้งหมด --}}
-        <div class="tp-card tp-card-hover">
-            <div style="display:flex;align-items:center;gap:14px;">
-                <div class="tp-tile" style="width:44px;height:44px;font-size:17px;">
-                    <i class="fas fa-key"></i>
-                </div>
-                <div>
-                    <div class="tp-num" style="font-size:1.6rem;font-weight:800;color:var(--ink);line-height:1;">{{ $stats['total_keys'] }}</div>
-                    <div class="tp-muted" style="font-size:.76rem;margin-top:3px;">Keys ทั้งหมด</div>
-                </div>
-            </div>
-        </div>
-
-        {{-- Active --}}
-        <div class="tp-card tp-card-hover">
-            <div style="display:flex;align-items:center;gap:14px;">
-                <div class="tp-tile" style="width:44px;height:44px;font-size:17px;background:var(--tr-success-fill);">
-                    <i class="fas fa-circle-check"></i>
-                </div>
-                <div>
-                    <div class="tp-num" style="font-size:1.6rem;font-weight:800;color:var(--tr-success);line-height:1;">{{ $stats['active_keys'] }}</div>
-                    <div class="tp-muted" style="font-size:.76rem;margin-top:3px;">Active</div>
-                </div>
-            </div>
-        </div>
-
-        {{-- พร้อมใช้ --}}
-        <div class="tp-card tp-card-hover">
-            <div style="display:flex;align-items:center;gap:14px;">
-                <div class="tp-tile" style="width:44px;height:44px;font-size:17px;background:var(--tr-violet-fill);">
-                    <i class="fas fa-bolt"></i>
-                </div>
-                <div>
-                    <div class="tp-num" style="font-size:1.6rem;font-weight:800;color:var(--tr-violet);line-height:1;">{{ $stats['available_keys'] }}</div>
-                    <div class="tp-muted" style="font-size:.76rem;margin-top:3px;">พร้อมใช้</div>
-                </div>
-            </div>
-        </div>
-
-        {{-- Tokens วันนี้ --}}
-        <div class="tp-card tp-card-hover">
-            <div style="display:flex;align-items:center;gap:14px;">
-                <div class="tp-tile" style="width:44px;height:44px;font-size:17px;background:var(--tr-warning-fill);">
-                    <i class="fas fa-coins"></i>
-                </div>
-                <div>
-                    <div class="tp-num" style="font-size:1.4rem;font-weight:800;color:var(--ink);line-height:1;">{{ number_format($stats['tokens_used_today']) }}</div>
-                    <div class="tp-muted" style="font-size:.76rem;margin-top:3px;">Tokens วันนี้</div>
-                </div>
-            </div>
-        </div>
-
-        {{-- Tokens เดือนนี้ --}}
-        <div class="tp-card tp-card-hover">
-            <div style="display:flex;align-items:center;gap:14px;">
-                <div class="tp-tile" style="width:44px;height:44px;font-size:17px;background:var(--tr-info-fill);">
-                    <i class="fas fa-calendar-days"></i>
-                </div>
-                <div>
-                    <div class="tp-num" style="font-size:1.4rem;font-weight:800;color:var(--ink);line-height:1;">{{ number_format($stats['tokens_used_month']) }}</div>
-                    <div class="tp-muted" style="font-size:.76rem;margin-top:3px;">Tokens เดือนนี้</div>
-                </div>
-            </div>
-        </div>
-
-        {{-- Tokens รวม --}}
-        <div class="tp-card tp-card-hover">
-            <div style="display:flex;align-items:center;gap:14px;">
-                <div class="tp-tile" style="width:44px;height:44px;font-size:17px;background:var(--tr-info-fill);">
-                    <i class="fas fa-database"></i>
-                </div>
-                <div>
-                    <div class="tp-num" style="font-size:1.4rem;font-weight:800;color:var(--ink);line-height:1;">{{ number_format($stats['tokens_used_total']) }}</div>
-                    <div class="tp-muted" style="font-size:.76rem;margin-top:3px;">Tokens รวม</div>
-                </div>
-            </div>
-        </div>
-
-        {{-- Requests วันนี้ --}}
-        <div class="tp-card tp-card-hover">
-            <div style="display:flex;align-items:center;gap:14px;">
-                <div class="tp-tile" style="width:44px;height:44px;font-size:17px;background:var(--tr-warning-fill);">
-                    <i class="fas fa-arrow-trend-up"></i>
-                </div>
-                <div>
-                    <div class="tp-num" style="font-size:1.4rem;font-weight:800;color:var(--ink);line-height:1;">{{ number_format($stats['requests_today']) }}</div>
-                    <div class="tp-muted" style="font-size:.76rem;margin-top:3px;">Requests วันนี้</div>
-                </div>
-            </div>
-        </div>
+    {{-- สถิติของ provider --}}
+    <div class="grid grid-cols-2 md:grid-cols-4 2xl:grid-cols-7 gap-3 md:gap-4">
+        <x-royal.kpi label="Keys ทั้งหมด" :value="$stats['total_keys']" icon="fa-key" />
+        <x-royal.kpi label="Active" :value="$stats['active_keys']" icon="fa-circle-check" tone="success" />
+        <x-royal.kpi label="พร้อมใช้" :value="$stats['available_keys']" icon="fa-bolt" tone="info" />
+        <x-royal.kpi label="Tokens วันนี้" :value="number_format($stats['tokens_used_today'])" icon="fa-coins" tone="warning" />
+        <x-royal.kpi label="Tokens เดือนนี้" :value="number_format($stats['tokens_used_month'])" icon="fa-calendar-days" />
+        <x-royal.kpi label="Tokens รวม" :value="number_format($stats['tokens_used_total'])" icon="fa-database" />
+        <x-royal.kpi label="Requests วันนี้" :value="number_format($stats['requests_today'])" icon="fa-arrow-trend-up" />
     </div>
 
     {{-- ── ฟอร์มตั้งค่าการวนใช้ Keys ── --}}
@@ -174,43 +69,43 @@
 
     {{-- ── ตาราง Keys ── --}}
     <div class="tp-card" style="padding:0;overflow:hidden;">
-        <div style="overflow-x:auto;">
-            <table style="width:100%;border-collapse:collapse;min-width:1200px;">
+        <div class="tr-table-wrap">
+            <table class="tr-table">
                 <thead>
                     <tr>
-                        <th style="text-align:left;padding:12px 16px;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2);border-bottom:1px solid var(--sd);">ชื่อ / Key</th>
-                        <th style="text-align:left;padding:12px 16px;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2);border-bottom:1px solid var(--sd);">สถานะ</th>
-                        <th style="text-align:left;padding:12px 16px;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2);border-bottom:1px solid var(--sd);">Priority</th>
-                        <th style="text-align:left;padding:12px 16px;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2);border-bottom:1px solid var(--sd);">Tokens วันนี้</th>
-                        <th style="text-align:left;padding:12px 16px;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2);border-bottom:1px solid var(--sd);">Tokens เดือนนี้</th>
-                        {{-- 💰 (2026-10-30) ราคาโมเดล + ค่าใช้จ่ายเดือนนี้ --}}
-                        <th style="text-align:left;padding:12px 16px;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2);border-bottom:1px solid var(--sd);" title="ราคาทางการของค่าย (USD) — เข้า = input, ออก = output, cache = input ที่ cache ไว้">ราคา (USD / 1M)</th>
-                        <th style="text-align:left;padding:12px 16px;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2);border-bottom:1px solid var(--sd);" title="ประมาณจาก input/output tokens ใน usage logs เดือนนี้ × ราคาโมเดล (ไม่รวมส่วนลด cache)">ค่าใช้จ่ายเดือนนี้</th>
-                        <th style="text-align:left;padding:12px 16px;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2);border-bottom:1px solid var(--sd);">Requests</th>
-                        <th style="text-align:left;padding:12px 16px;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2);border-bottom:1px solid var(--sd);">ใช้ล่าสุด</th>
-                        <th style="text-align:right;padding:12px 16px;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2);border-bottom:1px solid var(--sd);">จัดการ</th>
+                        <th>ชื่อ / Key</th>
+                        <th>สถานะ</th>
+                        <th>Priority</th>
+                        <th>Tokens วันนี้</th>
+                        <th>Tokens เดือนนี้</th>
+                        {{-- (2026-10-30) ราคาโมเดล + ค่าใช้จ่ายเดือนนี้ --}}
+                        <th title="ราคาทางการของค่าย (USD) — เข้า = input, ออก = output, cache = input ที่ cache ไว้">ราคา (USD / 1M)</th>
+                        <th title="ประมาณจาก input/output tokens ใน usage logs เดือนนี้ × ราคาโมเดล (ไม่รวมส่วนลด cache)">ค่าใช้จ่ายเดือนนี้</th>
+                        <th>Requests</th>
+                        <th>ใช้ล่าสุด</th>
+                        <th class="act">จัดการ</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse($keys as $key)
                     <tr x-data="{ showActions: false }">
                         {{-- ชื่อ / Key --}}
-                        <td style="padding:12px 16px;border-bottom:1px solid var(--sd);color:var(--ink);">
+                        <td data-label="ชื่อ / Key" style="border-bottom:1px solid var(--sd); color:var(--ink);">
                             <div style="display:flex;flex-direction:column;">
                                 <span style="font-weight:600;color:var(--ink);">{{ $key['name'] }}</span>
                                 <span class="tp-muted" style="font-size:.75rem;font-family:monospace;">{{ $key['masked_key'] }}</span>
                             </div>
                         </td>
                         {{-- สถานะ + badge ต่างๆ --}}
-                        <td style="padding:12px 16px;border-bottom:1px solid var(--sd);color:var(--ink);">
+                        <td data-label="สถานะ" style="border-bottom:1px solid var(--sd); color:var(--ink);">
                             <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;">
-                                {{-- 🔴 (2026-05-01) Critical state — สูงสุด priority --}}
+                                {{-- (2026-05-01) Critical state — สูงสุด priority --}}
                                 @if(!empty($key['is_critical']))
-                                <span class="tp-pill" style="background:var(--tr-danger-fill);color:#fff;font-weight:700;">🔴 CRITICAL</span>
+                                <span class="tr-pill is-danger">CRITICAL</span>
                                 @elseif($key['is_available'])
-                                <span class="tp-pill" style="background:color-mix(in srgb, #5aa07e 18%, transparent);color:#3f7a5e;">พร้อมใช้</span>
+                                <span class="tr-pill is-success">พร้อมใช้</span>
                                 @elseif($key['is_active'])
-                                <span class="tp-pill" style="background:color-mix(in srgb, #e0a52e 20%, transparent);color:#a87916;">
+                                <span class="tr-pill is-warning">
                                     @if($key['disabled_until'])
                                         Disabled {{ $key['disabled_until'] }}
                                     @elseif($key['daily_usage_percent'] >= 100)
@@ -220,49 +115,49 @@
                                     @endif
                                 </span>
                                 @else
-                                <span class="tp-pill" style="background:color-mix(in srgb, #d46a6a 18%, transparent);color:var(--tr-danger);">ปิดใช้งาน</span>
+                                <span class="tr-pill is-danger">ปิดใช้งาน</span>
                                 @endif
 
-                                {{-- 🩺 Health-check attempts (1/3, 2/3, 3/3) --}}
+                                {{-- Health-check attempts (1/3, 2/3, 3/3) --}}
                                 @if(!empty($key['error_check_attempts']) && $key['error_check_attempts'] > 0)
-                                <span class="tp-pill" style="background:color-mix(in srgb, #d6824a 18%, transparent);color:var(--tr-warning);" title="Health-check attempts ก่อน critical">
-                                    🩺 {{ $key['error_check_attempts'] }}/3
+                                <span class="tr-pill is-warning" title="Health-check attempts ก่อน critical">
+                                    {{ $key['error_check_attempts'] }}/3
                                 </span>
                                 @endif
 
-                                {{-- 🎯 Per-key model badge --}}
+                                {{-- Per-key model badge --}}
                                 @if(!empty($key['model']))
-                                <span class="tp-pill" style="background:color-mix(in srgb, #5689b8 18%, transparent);color:#3f6a92;font-family:monospace;" title="Model สำหรับ key นี้">
-                                    🎯 {{ $key['model'] }}
+                                <span class="tr-pill is-info" style="font-family:monospace;" title="Model สำหรับ key นี้">
+                                    {{ $key['model'] }}
                                 </span>
                                 @endif
 
-                                {{-- 🌟 (2026-05-05) Purpose badge — แสดงวัตถุประสงค์ของ key --}}
+                                {{-- (2026-05-05) Purpose badge — แสดงวัตถุประสงค์ของ key --}}
                                 @php
                                     $purposeBadges = [
-                                        'free_card' => ['emoji' => '🎁', 'label' => 'ฟรี', 'color' => '#d46a9e'],
-                                        'prediction' => ['emoji' => '💎', 'label' => 'ทำนายเสีย', 'color' => '#b79ae8'],
-                                        'prediction_deep' => ['emoji' => '🌟', 'label' => 'Deep 39', 'color' => '#b79ae8'],
-                                        'prediction_celtic' => ['emoji' => '💎', 'label' => 'Celtic 99', 'color' => '#b79ae8'],
-                                        'chat' => ['emoji' => '💬', 'label' => 'แชท', 'color' => '#5689b8'],
-                                        // 💙 (2026-05-23) Paid chat — LAST RESORT badge สีฟ้าเข้ม
-                                        'chat_paid' => ['emoji' => '💙', 'label' => 'แชทพิเศษ', 'color' => '#5689b8'],
-                                        'sensitive' => ['emoji' => '🌟', 'label' => 'Sensitive', 'color' => '#e0a52e'],
-                                        'tts' => ['emoji' => '🎙️', 'label' => 'TTS', 'color' => '#9aa0a6'],
-                                        // 🚫 (2026-05-23) purpose='any' = DEPRECATED — Pool ไม่ pick
-                                        'any' => ['emoji' => '⚠️', 'label' => 'any (DEPRECATED)', 'color' => '#d46a6a'],
+                                        'free_card' => ['label' => 'ฟรี'],
+                                        'prediction' => ['label' => 'ทำนายเสีย'],
+                                        'prediction_deep' => ['label' => 'Deep 39'],
+                                        'prediction_celtic' => ['label' => 'Celtic 99'],
+                                        'chat' => ['label' => 'แชท'],
+                                        // (2026-05-23) Paid chat — LAST RESORT badge สีฟ้าเข้ม
+                                        'chat_paid' => ['label' => 'แชทพิเศษ'],
+                                        'sensitive' => ['label' => 'Sensitive'],
+                                        'tts' => ['label' => 'TTS'],
+                                        // (2026-05-23) purpose='any' = DEPRECATED — Pool ไม่ pick
+                                        'any' => ['label' => 'any (DEPRECATED)'],
                                     ];
-                                    // 🚫 (2026-05-23) ห้าม default 'any' — ถ้าไม่ระบุ ให้เป็น null
+                                    // (2026-05-23) ห้าม default 'any' — ถ้าไม่ระบุ ให้เป็น null
                                     $purpose = $key['purpose'] ?? null;
                                 @endphp
                                 @if($purpose && isset($purposeBadges[$purpose]))
-                                <span class="tp-pill" style="background:color-mix(in srgb, {{ $purposeBadges[$purpose]['color'] }} 18%, transparent);color:{{ $purposeBadges[$purpose]['color'] }};" title="วัตถุประสงค์: {{ $purpose }}">
-                                    {{ $purposeBadges[$purpose]['emoji'] }} {{ $purposeBadges[$purpose]['label'] }}
+                                <span class="tr-pill" title="วัตถุประสงค์: {{ $purpose }}">
+                                    {{ $purposeBadges[$purpose]['label'] }}
                                 </span>
                                 @endif
 
                                 @if($key['consecutive_errors'] > 0)
-                                {{-- 🔍 Clickable error badge — เปิด modal แสดง last_error + ปุ่มไปดู logs ทั้งหมด --}}
+                                {{-- Clickable error badge — เปิด modal แสดง last_error + ปุ่มไปดู logs ทั้งหมด --}}
                                 <button type="button"
                                         @click="showErrorDetail({
                                             id: {{ $key['id'] }},
@@ -280,11 +175,11 @@
                             </div>
                         </td>
                         {{-- Priority --}}
-                        <td style="padding:12px 16px;border-bottom:1px solid var(--sd);color:var(--ink);">
+                        <td data-label="Priority" style="border-bottom:1px solid var(--sd); color:var(--ink);">
                             <span style="font-size:.88rem;color:var(--ink);">{{ $key['priority'] }}</span>
                         </td>
                         {{-- Tokens วันนี้ + progress bar --}}
-                        <td style="padding:12px 16px;border-bottom:1px solid var(--sd);color:var(--ink);">
+                        <td data-label="Tokens วันนี้" style="border-bottom:1px solid var(--sd); color:var(--ink);">
                             <div style="display:flex;flex-direction:column;">
                                 <span style="font-size:.88rem;color:var(--ink);">{{ number_format($key['tokens_used_today']) }}</span>
                                 @if($key['tokens_limit_daily'])
@@ -296,7 +191,7 @@
                             </div>
                         </td>
                         {{-- Tokens เดือนนี้ + progress bar --}}
-                        <td style="padding:12px 16px;border-bottom:1px solid var(--sd);color:var(--ink);">
+                        <td data-label="Tokens เดือนนี้" style="border-bottom:1px solid var(--sd); color:var(--ink);">
                             <div style="display:flex;flex-direction:column;">
                                 <span style="font-size:.88rem;color:var(--ink);">{{ number_format($key['tokens_used_month']) }}</span>
                                 @if($key['tokens_limit_monthly'])
@@ -307,13 +202,13 @@
                                 @endif
                             </div>
                         </td>
-                        {{-- 💰 ราคาโมเดลที่ key นี้ใช้จริง --}}
-                        <td style="padding:12px 16px;border-bottom:1px solid var(--sd);color:var(--ink);white-space:nowrap;">
+                        {{-- ราคาโมเดลที่ key นี้ใช้จริง --}}
+                        <td data-label="ราคา (USD / 1M)" style="border-bottom:1px solid var(--sd); color:var(--ink);">
                             @php $price = $key['pricing'] ?? null; @endphp
                             @if($price === null)
                                 <span class="tp-muted" style="font-size:.8rem;" title="{{ $key['resolved_model'] ?? '-' }}">ไม่ทราบราคา</span>
                             @elseif($price['free'])
-                                <span class="tp-pill" style="background:color-mix(in srgb, #5aa07e 18%, transparent);color:#3f7a5e;">ฟรี</span>
+                                <span class="tr-pill is-success">ฟรี</span>
                             @elseif($price['unit'] === 'chars')
                                 <div style="font-size:.85rem;font-family:monospace;">${{ rtrim(rtrim(number_format($price['input'], 2), '0'), '.') }}</div>
                                 <div class="tp-muted" style="font-size:.72rem;">ต่อ 1M ตัวอักษร</div>
@@ -329,23 +224,23 @@
                                 </div>
                             @endif
                         </td>
-                        {{-- 💰 ค่าใช้จ่ายเดือนนี้ (ประมาณ) --}}
-                        <td style="padding:12px 16px;border-bottom:1px solid var(--sd);color:var(--ink);white-space:nowrap;">
+                        {{-- ค่าใช้จ่ายเดือนนี้ (ประมาณ) --}}
+                        <td data-label="ค่าใช้จ่ายเดือนนี้" style="border-bottom:1px solid var(--sd); color:var(--ink);">
                             <span class="tp-num" style="font-size:.88rem;font-weight:700;color:var(--ink);">≈ ${{ number_format($key['cost_month_usd'] ?? 0, 2) }}</span>
                             @if(!empty($key['cost_month_partial']))
                                 <div style="font-size:.72rem;color:var(--tr-warning);" title="มี token ของโมเดลที่ไม่รู้ราคา — ยอดจริงสูงกว่านี้">+ บางส่วนไม่ทราบราคา</div>
                             @endif
                         </td>
                         {{-- Requests --}}
-                        <td style="padding:12px 16px;border-bottom:1px solid var(--sd);color:var(--ink);">
+                        <td data-label="Requests" style="border-bottom:1px solid var(--sd); color:var(--ink);">
                             <span style="font-size:.88rem;color:var(--ink);">{{ number_format($key['requests_today']) }}</span>
                         </td>
                         {{-- ใช้ล่าสุด --}}
-                        <td style="padding:12px 16px;border-bottom:1px solid var(--sd);color:var(--ink);">
+                        <td data-label="ใช้ล่าสุด" style="border-bottom:1px solid var(--sd); color:var(--ink);">
                             <span class="tp-muted" style="font-size:.84rem;">{{ $key['last_used_at'] ?? 'ยังไม่ใช้งาน' }}</span>
                         </td>
                         {{-- จัดการ --}}
-                        <td style="padding:12px 16px;border-bottom:1px solid var(--sd);text-align:right;">
+                        <td class="act" style="border-bottom:1px solid var(--sd);">
                             <div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;">
                                 {{-- toggle เปิด/ปิด --}}
                                 <button @click="toggleKey({{ $key['id'] }})" type="button" class="tp-icon-btn"
@@ -366,7 +261,7 @@
                                     <i class="fas fa-rotate" style="color:var(--tr-warning);"></i>
                                 </button>
                                 @endif
-                                {{-- 📜 ดู logs ของ key นี้ทั้งหมด — รองรับทุก provider --}}
+                                {{-- ดู logs ของ key นี้ทั้งหมด — รองรับทุก provider --}}
                                 <a href="{{ route('admin.ai-api-keys.key.logs', $key['id']) }}" class="tp-icon-btn" title="ดู Usage Logs">
                                     <i class="fas fa-clipboard-list" style="color:var(--tr-violet);"></i>
                                 </a>
@@ -383,7 +278,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="10" style="padding:48px 16px;text-align:center;">
+                        <td class="full" colspan="10">
                             <div style="display:flex;flex-direction:column;align-items:center;gap:12px;">
                                 <i class="fas fa-key" style="font-size:2.2rem;color:var(--ink2);opacity:.5;"></i>
                                 <p class="tp-muted" style="margin:0;">ยังไม่มี API Key สำหรับ {{ $providerName }}</p>
@@ -400,7 +295,7 @@
         </div>
     </div>
 
-    {{-- 🚨 Error Detail Modal — ดูรายละเอียด error ของ key ที่คลิก --}}
+    {{-- Error Detail Modal — ดูรายละเอียด error ของ key ที่คลิก --}}
     <div x-show="errorModal.open"
          x-cloak
          x-transition.opacity
@@ -457,7 +352,7 @@
 
                 <div class="tp-inset-sm" style="border-radius:12px;padding:12px;">
                     <p class="tp-muted" style="margin:0;font-size:.8rem;">
-                        💡 ดู usage logs ทั้งหมดของ key นี้เพื่อตรวจประวัติ error และคำขอที่สำเร็จ/ล้มเหลว
+                        ดู usage logs ทั้งหมดของ key นี้เพื่อตรวจประวัติ error และคำขอที่สำเร็จ/ล้มเหลว
                     </p>
                 </div>
             </div>
@@ -494,7 +389,7 @@ function providerDashboard() {
         savingSettings: false,
         currentSettings: @json($settings),
 
-        // 🚨 Error detail modal state
+        // Error detail modal state
         errorModal: {
             open: false,
             id: null,
@@ -504,7 +399,7 @@ function providerDashboard() {
             last_error_at: '',
         },
 
-        // 📋 เปิด modal แสดง error detail (เรียกจาก clickable badge)
+        // เปิด modal แสดง error detail (เรียกจาก clickable badge)
         showErrorDetail(payload) {
             this.errorModal = {
                 open: true,
@@ -543,17 +438,18 @@ function providerDashboard() {
                     method: 'PUT',
                     headers: {
                         'Content-Type': 'application/json',
+                        'Accept': 'application/json',
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
                     },
                     body: JSON.stringify(this.currentSettings)
                 });
                 const data = await response.json();
                 if (data.success) {
-                    alert('บันทึก Settings สำเร็จ');
+                    window.dispatchEvent(new CustomEvent('notify', { detail: { type: 'success', message: 'บันทึก Settings สำเร็จ' } }));
                 }
             } catch (error) {
                 console.error('Error:', error);
-                alert('เกิดข้อผิดพลาด');
+                window.dispatchEvent(new CustomEvent('notify', { detail: { type: 'error', message: 'เกิดข้อผิดพลาด' } }));
             } finally {
                 this.savingSettings = false;
             }
@@ -564,6 +460,7 @@ function providerDashboard() {
                 const response = await fetch(`/admin/ai-api-keys/${id}/toggle`, {
                     method: 'POST',
                     headers: {
+                        'Accept': 'application/json',
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
                     }
                 });
@@ -581,14 +478,15 @@ function providerDashboard() {
                 const response = await fetch(`/admin/ai-api-keys/${id}/test`, {
                     method: 'POST',
                     headers: {
+                        'Accept': 'application/json',
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
                     }
                 });
                 const data = await response.json();
-                alert(data.message);
+                window.dispatchEvent(new CustomEvent('notify', { detail: { type: data.success ? 'success' : 'error', message: data.message } }));
             } catch (error) {
                 console.error('Error:', error);
-                alert('เกิดข้อผิดพลาดในการทดสอบ');
+                window.dispatchEvent(new CustomEvent('notify', { detail: { type: 'error', message: 'เกิดข้อผิดพลาดในการทดสอบ' } }));
             }
         },
 
@@ -597,6 +495,7 @@ function providerDashboard() {
                 const response = await fetch(`/admin/ai-api-keys/${id}/reset-errors`, {
                     method: 'POST',
                     headers: {
+                        'Accept': 'application/json',
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
                     }
                 });
@@ -616,6 +515,7 @@ function providerDashboard() {
                 const response = await fetch(`/admin/ai-api-keys/${id}`, {
                     method: 'DELETE',
                     headers: {
+                        'Accept': 'application/json',
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
                     }
                 });

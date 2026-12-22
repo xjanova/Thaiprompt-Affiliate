@@ -1,360 +1,79 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 @section('title', 'จัดการ AI Bots')
 
-@push('styles')
-<style>
-    .bot-card {
-        transition: all 0.3s ease;
-        border-left: 4px solid transparent;
-    }
-    .bot-card:hover {
-        transform: translateY(-4px);
-        box-shadow: 0 10px 25px rgba(0,0,0,0.1);
-    }
-    .dark .bot-card:hover {
-        box-shadow: 0 10px 25px rgba(0,0,0,0.5);
-    }
-    .bot-card.active {
-        border-left-color: #10b981;
-    }
-    .bot-card.inactive {
-        border-left-color: #ef4444;
-    }
-    .stat-card {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        color: white;
-        border-radius: 12px;
-        transition: transform 0.3s ease;
-    }
-    .dark .stat-card {
-        background: linear-gradient(135deg, #5568d3 0%, #6941a0 100%);
-    }
-    .stat-card.dark-stat-pink {
-        background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
-    }
-    .dark .stat-card.dark-stat-pink {
-        background: linear-gradient(135deg, #d87fe8 0%, #d94a5f 100%);
-    }
-    .stat-card.dark-stat-blue {
-        background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
-    }
-    .dark .stat-card.dark-stat-blue {
-        background: linear-gradient(135deg, #3d92e5 0%, #00d9e5 100%);
-    }
-    .stat-card.dark-stat-green {
-        background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
-    }
-    .dark .stat-card.dark-stat-green {
-        background: linear-gradient(135deg, #36d066 0%, #2de0be 100%);
-    }
-    .stat-card:hover {
-        transform: scale(1.05);
-    }
-    .status-badge {
-        display: inline-flex;
-        align-items: center;
-        padding: 6px 12px;
-        border-radius: 20px;
-        font-size: 12px;
-        font-weight: 600;
-    }
-    .status-badge.active {
-        background: linear-gradient(135deg, #10b981, #059669);
-        color: white;
-    }
-    .status-badge.inactive {
-        background: #e5e7eb;
-        color: #6b7280;
-    }
-    .status-indicator {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        display: inline-block;
-        margin-right: 6px;
-        animation: pulse 2s ease-in-out infinite;
-    }
-    .status-indicator.online {
-        background-color: #10b981;
-        box-shadow: 0 0 10px rgba(16, 185, 129, 0.5);
-    }
-    .status-indicator.offline {
-        background-color: #ef4444;
-    }
-    @keyframes pulse {
-        0%, 100% {
-            opacity: 1;
-        }
-        50% {
-            opacity: 0.5;
-        }
-    }
-    .toast {
-        position: fixed;
-        top: 20px;
-        right: 20px;
-        min-width: 300px;
-        z-index: 9999;
-        animation: slideInRight 0.3s ease;
-    }
-    @keyframes slideInRight {
-        from {
-            transform: translateX(400px);
-            opacity: 0;
-        }
-        to {
-            transform: translateX(0);
-            opacity: 1;
-        }
-    }
-    .action-btn {
-        padding: 8px 16px;
-        border-radius: 8px;
-        font-size: 14px;
-        font-weight: 600;
-        transition: all 0.2s ease;
-        border: none;
-        cursor: pointer;
-    }
-    .action-btn:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-    }
-    .bot-icon {
-        width: 60px;
-        height: 60px;
-        border-radius: 12px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 28px;
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        color: white;
-    }
-    .bot-meta {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        margin-top: 12px;
-        flex-wrap: wrap;
-    }
-    .bot-meta-item {
-        display: flex;
-        align-items: center;
-        gap: 4px;
-        font-size: 13px;
-        color: #6b7280;
-    }
-    .dark .bot-meta-item {
-        color: #9ca3af;
-    }
-    .bot-meta-item i {
-        font-size: 12px;
-    }
-</style>
-@endpush
-
 @section('content')
-<div class="container-fluid" x-data="aiBotsManager()">
+<div x-data="aiBotsManager()">
+    <x-royal.page-header title="AI Bots" icon="fa-robot" sub="จัดการ AI Bot ทั้งหมดของคุณ">
+        <a href="{{ route('admin.ai-bots.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> สร้าง Bot ใหม่</a>
+    </x-royal.page-header>
 
-    <!-- Toast Notification Container -->
-    <div id="toast-container"></div>
-
-    <!-- Page Header -->
-    <div class="flex justify-between items-center mb-6">
-        <div>
-            <h2 class="text-3xl font-bold text-tr-ink">
-                <i class="fas fa-robot mr-3"></i>AI Bots
-            </h2>
-            <p class="text-tr-muted mt-1">จัดการ AI Bot ทั้งหมดของคุณ</p>
-        </div>
-        <a href="{{ route('admin.ai-bots.create') }}" class="action-btn text-white bg-tr-navy">
-            <i class="fas fa-plus mr-2"></i>สร้าง Bot ใหม่
-        </a>
+    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4 mb-4">
+        <x-royal.kpi label="บอทของฉัน" :value="number_format($stats['total_bots'])" icon="fa-robot" />
+        <x-royal.kpi label="เปิดใช้งาน" :value="number_format($stats['active_bots'])" icon="fa-circle-check" tone="success" />
+        <x-royal.kpi label="บทสนทนา" :value="number_format($stats['total_conversations'])" icon="fa-comments" />
+        <x-royal.kpi label="ข้อความทั้งหมด" :value="number_format($stats['total_messages'])" icon="fa-paper-plane" />
     </div>
 
-    <!-- Summary Stats -->
-    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-        <div class="stat-card p-6">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm opacity-90">Total Bots</p>
-                    <h3 class="text-3xl font-bold mt-2">{{ $stats['total_bots'] }}</h3>
-                </div>
-                <div class="text-4xl opacity-80">
-                    <i class="fas fa-robot"></i>
-                </div>
-            </div>
-        </div>
-
-        <div class="stat-card p-6 dark-stat-pink">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm opacity-90">Active Bots</p>
-                    <h3 class="text-3xl font-bold mt-2">{{ $stats['active_bots'] }}</h3>
-                </div>
-                <div class="text-4xl opacity-80">
-                    <i class="fas fa-check-circle"></i>
-                </div>
-            </div>
-        </div>
-
-        <div class="stat-card p-6 dark-stat-blue">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm opacity-90">Conversations</p>
-                    <h3 class="text-3xl font-bold mt-2">{{ number_format($stats['total_conversations']) }}</h3>
-                </div>
-                <div class="text-4xl opacity-80">
-                    <i class="fas fa-comments"></i>
-                </div>
-            </div>
-        </div>
-
-        <div class="stat-card p-6 dark-stat-green">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm opacity-90">Total Messages</p>
-                    <h3 class="text-3xl font-bold mt-2">{{ number_format($stats['total_messages']) }}</h3>
-                </div>
-                <div class="text-4xl opacity-80">
-                    <i class="fas fa-paper-plane"></i>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Bots Grid -->
-    <div class="grid grid-cols-1 gap-6">
-        @forelse($bots as $bot)
-        <div class="bot-card {{ $bot->is_active ? 'active' : 'inactive' }} overflow-hidden tr-card" border border-white/20 dark:border-white/10>
-            <div class="p-6">
-                <!-- Bot Header -->
-                <div class="flex items-start justify-between">
-                    <div class="flex items-start gap-4 flex-1">
-                        <div class="bot-icon">
-                            <i class="fas fa-robot"></i>
-                        </div>
-                        <div class="flex-1">
-                            <div class="flex items-center gap-3 mb-2">
-                                <h3 class="text-2xl font-bold text-tr-ink">{{ $bot->display_name }}</h3>
-                                <span class="status-badge {{ $bot->is_active ? 'active' : 'inactive' }}">
-                                    <span class="status-indicator {{ $bot->is_active ? 'online' : 'offline' }}"></span>
-                                    {{ $bot->is_active ? 'เปิดใช้งาน' : 'ปิดใช้งาน' }}
-                                </span>
-                                @if($bot->is_public)
-                                <span class="px-3 py-1 text-tr-info rounded-full text-xs font-semibold bg-tr-info-soft">
-                                    <i class="fas fa-globe mr-1"></i>Public
-                                </span>
-                                @endif
+    @if($bots->isEmpty())
+        <x-royal.card>
+            <x-royal.empty title="ยังไม่มี Bot" text="เริ่มสร้าง AI Bot แรกของคุณ" icon="fa-robot">
+                <a href="{{ route('admin.ai-bots.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> สร้าง Bot ใหม่</a>
+            </x-royal.empty>
+        </x-royal.card>
+    @else
+        <div class="grid 2xl:grid-cols-2 gap-4">
+            @foreach($bots as $bot)
+            <article class="tr-card tr-card-body min-w-0">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div class="flex items-start gap-3 min-w-0">
+                        <span class="tr-page-ic" aria-hidden="true"><i class="fas fa-robot"></i></span>
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h2 class="m-0 text-lg font-semibold break-words">{{ $bot->display_name ?: $bot->name }}</h2>
+                                <x-royal.status :value="$bot->is_active ? 'active' : 'inactive'" :label="$bot->is_active ? 'เปิดใช้งาน' : 'ปิดใช้งาน'" />
+                                @if($bot->is_public)<x-royal.status tone="info" icon="fa-globe" label="Public" />@endif
                             </div>
-                            <p class="text-sm text-tr-muted mb-1">
-                                <span class="font-mono px-2 py-1 rounded bg-tr-sunken">{{ $bot->name }}</span>
-                            </p>
-                            @if($bot->description)
-                            <p class="text-sm text-tr-muted mt-2">{{ $bot->description }}</p>
-                            @endif
-
-                            <!-- Bot Meta Info -->
-                            <div class="bot-meta">
-                                <div class="bot-meta-item">
-                                    <i class="fas fa-server"></i>
-                                    <span>{{ $bot->provider->display_name }}</span>
-                                </div>
-                                <div class="bot-meta-item">
-                                    <i class="fas fa-brain"></i>
-                                    <span>{{ $bot->model->display_name }}</span>
-                                </div>
-                                <div class="bot-meta-item">
-                                    <i class="fas fa-user"></i>
-                                    <span>{{ $bot->owner->name }}</span>
-                                </div>
-                                <div class="bot-meta-item">
-                                    <i class="fas fa-clock"></i>
-                                    <span>{{ $bot->created_at->diffForHumans() }}</span>
-                                </div>
-                            </div>
+                            <p class="tr-code text-tr-muted m-0">{{ $bot->name }}</p>
                         </div>
                     </div>
-
-                    <!-- Actions -->
-                    <div class="flex items-center gap-2 ml-4">
-                        <!-- Toggle Status -->
+                    <div class="flex flex-wrap items-center gap-2">
                         @if($bot->owner_id === Auth::id())
-                        <button @click="toggleBot({{ $bot->id }})"
-                                class="action-btn transition-all"
-                                :class="bots[{{ $bot->id }}]?.is_active ? 'text-white hover:opacity-90 bg-tr-success-fill' : 'text-tr-ink hover:bg-tr-sunken bg-tr-border'">
-                            <i class="fas" :class="bots[{{ $bot->id }}]?.is_active ? 'fa-toggle-on' : 'fa-toggle-off'"></i>
+                        <button type="button" class="tr-btn" @click="toggleBot({{ $bot->id }})" title="{{ $bot->is_active ? 'ปิดใช้งาน' : 'เปิดใช้งาน' }}" aria-label="{{ $bot->is_active ? 'ปิดใช้งาน' : 'เปิดใช้งาน' }}">
+                            <i class="fas {{ $bot->is_active ? 'fa-toggle-on text-tr-success' : 'fa-toggle-off' }}" aria-hidden="true"></i>
                         </button>
                         @endif
-
-                        <!-- View Details -->
-                        <a href="{{ route('admin.ai-bots.show', $bot->id) }}"
-                           class="action-btn text-white hover:opacity-90 bg-tr-info-fill">
-                            <i class="fas fa-eye"></i>
-                        </a>
-
+                        <a href="{{ route('admin.ai-bots.show', $bot->id) }}" class="tr-btn" title="ดูรายละเอียด" aria-label="ดูรายละเอียด"><i class="fas fa-eye" aria-hidden="true"></i></a>
                         @if($bot->owner_id === Auth::id())
-                        <!-- Edit -->
-                        <a href="{{ route('admin.ai-bots.edit', $bot->id) }}"
-                           class="action-btn text-white hover:opacity-90 bg-tr-warning-fill">
-                            <i class="fas fa-edit"></i>
-                        </a>
-
-                        <!-- Duplicate -->
-                        <button @click="duplicateBot({{ $bot->id }})"
-                                class="action-btn text-white hover:opacity-90 bg-tr-navy">
-                            <i class="fas fa-copy"></i>
-                        </button>
-
-                        <!-- Delete -->
-                        <button @click="deleteBot({{ $bot->id }})"
-                                class="action-btn text-white hover:opacity-90 bg-tr-danger-fill">
-                            <i class="fas fa-trash"></i>
-                        </button>
+                        <a href="{{ route('admin.ai-bots.edit', $bot->id) }}" class="tr-btn" title="แก้ไข" aria-label="แก้ไข"><i class="fas fa-pen" aria-hidden="true"></i></a>
+                        <button type="button" class="tr-btn" @click="duplicateBot({{ $bot->id }})" title="คัดลอก" aria-label="คัดลอก"><i class="fas fa-copy" aria-hidden="true"></i></button>
+                        <button type="button" class="tr-btn tr-btn-danger-outline" @click="askDelete({{ $bot->id }}, @js($bot->display_name ?: $bot->name))" title="ลบ" aria-label="ลบ"><i class="fas fa-trash" aria-hidden="true"></i></button>
                         @endif
                     </div>
                 </div>
 
-                <!-- Bot Stats -->
-                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mt-6">
-                    <div class="rounded-xl p-4 border border-tr-info bg-tr-info-soft">
-                        <p class="text-xs text-tr-info font-semibold mb-1">Conversations</p>
-                        <p class="text-2xl font-bold text-tr-info">{{ number_format($bot->conversations()->count()) }}</p>
-                    </div>
-                    <div class="rounded-xl p-4 border border-tr-success bg-tr-success-soft">
-                        <p class="text-xs text-tr-success font-semibold mb-1">Messages</p>
-                        <p class="text-2xl font-bold text-tr-success">{{ number_format($bot->conversations()->sum('total_messages')) }}</p>
-                    </div>
-                    <div class="rounded-xl p-4 border border-tr-gold-line bg-tr-raised">
-                        <p class="text-xs text-tr-gold-ink font-semibold mb-1">Tokens</p>
-                        <p class="text-2xl font-bold text-tr-gold-ink">{{ number_format($bot->usageLogs()->sum('total_tokens')) }}</p>
-                    </div>
-                    <div class="rounded-xl p-4 border border-tr-gold-line bg-tr-raised">
-                        <p class="text-xs text-tr-gold-ink font-semibold mb-1">Cost</p>
-                        <p class="text-2xl font-bold text-tr-gold-ink">${{ number_format($bot->usageLogs()->sum('cost'), 4) }}</p>
-                    </div>
+                @if($bot->description)<p class="text-tr-muted mt-3 mb-0">{{ $bot->description }}</p>@endif
+                <div class="flex flex-wrap gap-x-4 gap-y-1 mt-3 tr-hint">
+                    <span><i class="fas fa-server" aria-hidden="true"></i> {{ $bot->provider?->display_name ?? '-' }}</span>
+                    <span><i class="fas fa-brain" aria-hidden="true"></i> {{ $bot->model?->display_name ?? '-' }}</span>
+                    <span><i class="fas fa-user" aria-hidden="true"></i> {{ $bot->owner?->name ?? '-' }}</span>
+                    <span><i class="fas fa-clock" aria-hidden="true"></i> {{ $bot->created_at->diffForHumans() }}</span>
                 </div>
-            </div>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4 pt-4 border-t border-tr-line">
+                    <div><div class="tr-hint">บทสนทนา</div><b class="tr-num text-lg">{{ number_format($bot->conversations_count) }}</b></div>
+                    <div><div class="tr-hint">ข้อความ</div><b class="tr-num text-lg">{{ number_format($bot->conversations_sum_total_messages ?? 0) }}</b></div>
+                    <div><div class="tr-hint">โทเคน</div><b class="tr-num text-lg">{{ number_format($bot->usage_logs_sum_total_tokens ?? 0) }}</b></div>
+                    <div><div class="tr-hint">ค่าใช้จ่าย</div><b class="tr-num text-lg">${{ number_format($bot->usage_logs_sum_cost ?? 0, 4) }}</b></div>
+                </div>
+            </article>
+            @endforeach
         </div>
-        @empty
-        <div class="p-12 text-center tr-card" border border-white/20 dark:border-white/10>
-            <i class="fas fa-robot text-6xl text-tr-muted mb-4"></i>
-            <h3 class="text-xl font-semibold text-tr-muted mb-2">ยังไม่มี Bot</h3>
-            <p class="text-tr-muted mb-4">เริ่มสร้าง AI Bot แรกของคุณ</p>
-            <a href="{{ route('admin.ai-bots.create') }}" class="action-btn text-white inline-block bg-tr-navy">
-                <i class="fas fa-plus mr-2"></i>สร้าง Bot ใหม่
-            </a>
-        </div>
-        @endforelse
-    </div>
-
-    <!-- Pagination -->
-    @if($bots->hasPages())
-    <div class="mt-6">
-        {{ $bots->links('components.royal.pagination') }}
-    </div>
     @endif
+
+    @if($bots->hasPages())
+        <div class="mt-4">{{ $bots->links('components.royal.pagination') }}</div>
+    @endif
+
+    @include('admin.ai-bots._delete-dialog')
 </div>
 @endsection
 
@@ -362,104 +81,27 @@
 <script>
 function aiBotsManager() {
     return {
-        bots: @json($bots->pluck('is_active', 'id')),
-
-        async toggleBot(botId) {
+        deleting: null,
+        notify(message, type = 'success') { window.dispatchEvent(new CustomEvent('notify', { detail: { type, message } })); },
+        async send(url, method, fallback) {
             try {
-                const response = await fetch(`/admin/ai-bots/${botId}/toggle`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
-                    }
-                });
-                const data = await response.json();
-
-                if (data.success) {
-                    this.bots[botId] = data.is_active;
-                    this.showToast(data.message, 'success');
-                    setTimeout(() => location.reload(), 1000);
-                } else {
-                    this.showToast(data.message || 'เกิดข้อผิดพลาด', 'error');
-                }
-            } catch (error) {
-                this.showToast('เกิดข้อผิดพลาดในการเชื่อมต่อ', 'error');
+                const res = await fetch(url, { method, headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': @js(csrf_token()) } });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || data.success === false) { this.notify(data.error || data.message || 'เกิดข้อผิดพลาด', 'error'); return; }
+                this.notify(data.message || fallback);
+                setTimeout(() => location.reload(), 900);
+            } catch (e) {
+                this.notify('เกิดข้อผิดพลาดในการเชื่อมต่อ', 'error');
             }
         },
-
-        async duplicateBot(botId) {
-            if (!confirm('ต้องการคัดลอก Bot นี้?')) return;
-
-            try {
-                const response = await fetch(`/admin/ai-bots/${botId}/duplicate`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
-                    }
-                });
-
-                if (response.ok) {
-                    this.showToast('คัดลอก Bot สำเร็จ', 'success');
-                    setTimeout(() => location.reload(), 1000);
-                } else {
-                    this.showToast('เกิดข้อผิดพลาด', 'error');
-                }
-            } catch (error) {
-                this.showToast('เกิดข้อผิดพลาด', 'error');
-            }
+        toggleBot(id) { this.send(`/admin/ai-bots/${id}/toggle`, 'POST', 'บันทึกแล้ว'); },
+        duplicateBot(id) { this.send(`/admin/ai-bots/${id}/duplicate`, 'POST', 'คัดลอก Bot สำเร็จ'); },
+        askDelete(id, name) { this.deleting = { id, name }; },
+        confirmDelete() {
+            const bot = this.deleting; this.deleting = null;
+            if (bot) this.send(`/admin/ai-bots/${bot.id}`, 'DELETE', 'ลบ Bot สำเร็จ');
         },
-
-        async deleteBot(botId) {
-            if (!confirm('ต้องการลบ Bot นี้? การกระทำนี้ไม่สามารถย้อนกลับได้')) return;
-
-            try {
-                const response = await fetch(`/admin/ai-bots/${botId}`, {
-                    method: 'DELETE',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
-                    }
-                });
-
-                if (response.ok) {
-                    this.showToast('ลบ Bot สำเร็จ', 'success');
-                    setTimeout(() => location.reload(), 1000);
-                } else {
-                    const data = await response.json();
-                    this.showToast(data.error || 'เกิดข้อผิดพลาด', 'error');
-                }
-            } catch (error) {
-                this.showToast('เกิดข้อผิดพลาด', 'error');
-            }
-        },
-
-        showToast(message, type = 'info') {
-            const colors = {
-                success: { bg: '#10b981', icon: 'check-circle' },
-                error: { bg: '#ef4444', icon: 'times-circle' },
-                warning: { bg: '#f59e0b', icon: 'exclamation-triangle' },
-                info: { bg: '#3b82f6', icon: 'info-circle' }
-            };
-
-            const color = colors[type] || colors.info;
-            const toast = document.createElement('div');
-            toast.className = 'toast';
-            toast.innerHTML = `
-                <div class="rounded-xl shadow-xl p-4 flex items-center gap-3" style="background: ${color.bg}; color: white;">
-                    <i class="fas fa-${color.icon} text-xl"></i>
-                    <span class="font-semibold">${message}</span>
-                </div>
-            `;
-
-            document.getElementById('toast-container').appendChild(toast);
-
-            setTimeout(() => {
-                toast.style.animation = 'slideOutRight 0.3s ease';
-                setTimeout(() => toast.remove(), 300);
-            }, 3000);
-        }
-    }
+    };
 }
 </script>
 @endpush

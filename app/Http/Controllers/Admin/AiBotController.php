@@ -9,6 +9,7 @@ use App\Models\AiProvider;
 use App\Services\AI\AiServiceFactory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 
 class AiBotController extends Controller
 {
@@ -17,7 +18,12 @@ class AiBotController extends Controller
      */
     public function index()
     {
-        $bots = AiBotProfile::with(['provider', 'model', 'owner', 'conversations', 'usageLogs'])
+        // รวมยอดในคิวรีเดียว ไม่โหลดบทสนทนา/ล็อกทุกแถวและไม่ยิงคิวรีซ้ำรายบอท
+        $bots = AiBotProfile::with(['provider', 'model', 'owner'])
+            ->withCount('conversations')
+            ->withSum('conversations', 'total_messages')
+            ->withSum('usageLogs', 'total_tokens')
+            ->withSum('usageLogs', 'cost')
             ->where(function ($query) {
                 $query->where('owner_id', Auth::id())
                     ->orWhere('is_public', true);
@@ -26,15 +32,20 @@ class AiBotController extends Controller
             ->paginate(20);
 
         // สถิติรวม
-        $myBots = AiBotProfile::where('owner_id', Auth::id())->get();
+        $myBots = AiBotProfile::where('owner_id', Auth::id())
+            ->withCount('conversations')
+            ->withSum('conversations', 'total_messages')
+            ->withSum('usageLogs', 'total_tokens')
+            ->withSum('usageLogs', 'cost')
+            ->get();
 
         $stats = [
             'total_bots' => $myBots->count(),
             'active_bots' => $myBots->where('is_active', true)->count(),
-            'total_conversations' => $myBots->sum(fn ($bot) => $bot->conversations()->count()),
-            'total_messages' => $myBots->sum(fn ($bot) => $bot->conversations()->sum('total_messages')),
-            'total_tokens' => $myBots->sum(fn ($bot) => $bot->usageLogs()->sum('total_tokens')),
-            'total_cost' => $myBots->sum(fn ($bot) => $bot->usageLogs()->sum('cost')),
+            'total_conversations' => (int) $myBots->sum('conversations_count'),
+            'total_messages' => (int) $myBots->sum('conversations_sum_total_messages'),
+            'total_tokens' => (int) $myBots->sum('usage_logs_sum_total_tokens'),
+            'total_cost' => (float) $myBots->sum('usage_logs_sum_cost'),
         ];
 
         return view('admin.ai-bots.index', compact('bots', 'stats'));
@@ -78,6 +89,10 @@ class AiBotController extends Controller
             'line_oa_channel_secret' => 'nullable|string|max:255',
             'line_oa_access_token' => 'nullable|string',
         ]);
+
+        if ($error = $this->schemaError($validated)) {
+            return back()->withInput()->with('error', $error);
+        }
 
         $validated['owner_id'] = Auth::id();
         $validated['is_active'] = true;
@@ -166,6 +181,19 @@ class AiBotController extends Controller
             'line_oa_access_token' => 'nullable|string',
         ]);
 
+        // ช่องความลับของ LINE ไม่ถูกพิมพ์กลับลงหน้า — เว้นว่าง = ใช้ค่าเดิม, ติ๊กล้าง = ลบทิ้ง
+        foreach (['line_oa_channel_secret', 'line_oa_access_token'] as $field) {
+            if ($request->boolean('clear_line_credentials')) {
+                $validated[$field] = null;
+            } elseif (blank($validated[$field] ?? null)) {
+                unset($validated[$field]);
+            }
+        }
+
+        if ($error = $this->schemaError($validated)) {
+            return back()->withInput()->with('error', $error);
+        }
+
         $bot->update($validated);
 
         return redirect()->route('admin.ai-bots.show', $bot->id)
@@ -185,10 +213,19 @@ class AiBotController extends Controller
 
         // ตรวจสอบว่ามีการใช้งานหรือไม่
         if ($bot->conversations()->where('status', 'active')->count() > 0) {
+            // หน้าเว็บลบด้วย fetch — ตอบ JSON ไม่งั้น fetch ตาม redirect ด้วย method DELETE แล้วได้ 405
+            if (request()->expectsJson()) {
+                return response()->json(['success' => false, 'error' => 'ไม่สามารถลบ Bot ที่มีบทสนทนาที่กำลังใช้งานอยู่'], 422);
+            }
+
             return back()->with('error', 'ไม่สามารถลบ Bot ที่มีบทสนทนาที่กำลังใช้งานอยู่');
         }
 
         $bot->delete();
+
+        if (request()->expectsJson()) {
+            return response()->json(['success' => true, 'message' => 'ลบ Bot สำเร็จ!']);
+        }
 
         return redirect()->route('admin.ai-bots.index')
             ->with('success', 'ลบ Bot สำเร็จ!');
@@ -289,6 +326,20 @@ class AiBotController extends Controller
     }
 
     /**
+     * ตาราง ai_bot_profiles ยังขาดคอลัมน์ที่ฟอร์มนี้ใช้ (display_name, line_oa_*) — ต้องมี migration
+     * แจ้งเป็นข้อความแทนหน้า 500 และไม่บันทึกแบบทิ้งค่าที่ผู้ใช้กรอก
+     */
+    private function schemaError(array $data): ?string
+    {
+        $columns = Schema::getColumnListing((new AiBotProfile)->getTable());
+        $missing = array_keys(array_diff_key(array_filter($data, fn ($v) => filled($v)), array_flip($columns)));
+
+        return $missing
+            ? 'บันทึกไม่ได้: ฐานข้อมูลยังไม่มีคอลัมน์ '.implode(', ', $missing).' (ต้องเพิ่ม migration ก่อน)'
+            : null;
+    }
+
+    /**
      * คำนวณ success rate
      */
     private function calculateSuccessRate(AiBotProfile $bot): float
@@ -317,10 +368,21 @@ class AiBotController extends Controller
 
         $newBot = $bot->replicate();
         $newBot->name = $bot->name.' (Copy)';
-        $newBot->display_name = $bot->display_name.' (Copy)';
+        // บางฐานข้อมูลไม่มีคอลัมน์ display_name — ตั้งเฉพาะเมื่อมี ไม่งั้นคัดลอกแล้ว SQL error
+        if (array_key_exists('display_name', $bot->getAttributes())) {
+            $newBot->display_name = $bot->display_name.' (Copy)';
+        }
         $newBot->is_public = false;
         $newBot->is_rentable = false;
         $newBot->save();
+
+        if (request()->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'คัดลอก Bot สำเร็จ!',
+                'redirect' => route('admin.ai-bots.edit', $newBot->id),
+            ]);
+        }
 
         return redirect()->route('admin.ai-bots.edit', $newBot->id)
             ->with('success', 'คัดลอก Bot สำเร็จ!');

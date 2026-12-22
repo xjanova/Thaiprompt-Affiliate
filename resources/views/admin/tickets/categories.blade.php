@@ -4,7 +4,7 @@
 
 @section('content')
 {{--
-    📂 หมวดหมู่ Ticket (ธีม V4 นวลทองคำ)
+    หมวดหมู่ Ticket (ธีม V4 นวลทองคำ)
 
     ปรับปรุงเพิ่มจากของเดิม:
     - ปุ่มแก้ไขเดิมแค่ alert("will be implemented") ทั้งที่ route PUT มีอยู่จริง
@@ -30,21 +30,11 @@
 <div x-data="ticketCategories()" style="display:flex; flex-direction:column; gap:18px;">
 
     {{-- ===== Header ===== --}}
-    <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
-        <div>
-            <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · ศูนย์ช่วยเหลือ · หมวดหมู่</div>
-            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">หมวดหมู่ Ticket 📂</h1>
-            <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">จัดการหมวดหมู่สำหรับระบบ Ticket Support</div>
-        </div>
-        <div style="display:flex; flex-wrap:wrap; gap:9px;">
-            <a href="{{ route('admin.tickets.index') }}" class="tp-btn tp-btn-sm">
-                <i class="fas fa-arrow-left"></i> กลับหน้าหลัก
-            </a>
-            <button type="button" class="tp-btn tp-btn-sm tp-btn-primary" @click="openCreate()">
-                <i class="fas fa-plus"></i> เพิ่มหมวดหมู่
-            </button>
-        </div>
-    </div>
+    <x-royal.page-header title="หมวดหมู่ Ticket" icon="fa-folder" sub="จัดการหมวดหมู่สำหรับระบบ Ticket Support" :back="route('admin.tickets.index')">
+        <button type="button" class="tr-btn tr-btn-primary" @click="openCreate()">
+            <i class="fas fa-plus"></i> เพิ่มหมวดหมู่
+        </button>
+    </x-royal.page-header>
 
     {{-- ===== KPI ===== --}}
     <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:16px;">
@@ -99,26 +89,26 @@
 
     {{-- ===== ตาราง ===== --}}
     <div class="tp-card" style="padding:0; overflow:hidden;">
-        <div style="overflow-x:auto;">
-            <table style="min-width:100%; border-collapse:collapse;">
+        <div class="tr-table-wrap">
+            <table class="tr-table">
                 <thead>
                     <tr>
                         @foreach(['ID','ชื่อหมวดหมู่','คำอธิบาย','ไอคอน','จำนวน Ticket','สถานะ'] as $th)
-                            <th style="padding:14px 16px; text-align:left; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px; white-space:nowrap;">{{ $th }}</th>
+                            <th>{{ $th }}</th>
                         @endforeach
-                        <th style="padding:14px 16px; text-align:right; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px;">จัดการ</th>
+                        <th class="act">จัดการ</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse($catList as $category)
-                        <tr style="box-shadow:var(--inset-sm); transition:background .15s;"
-                            onmouseover="this.style.background='var(--bg)'" onmouseout="this.style.background='transparent'">
+                        <tr
+                           >
                             {{-- ID --}}
-                            <td style="padding:14px 16px; white-space:nowrap;">
+                            <td data-label="ID">
                                 <span class="tp-tile" style="width:30px; height:30px; border-radius:50%; font-size:12px; font-weight:800; display:inline-flex; align-items:center; justify-content:center;">{{ $category->id }}</span>
                             </td>
                             {{-- ชื่อ --}}
-                            <td style="padding:14px 16px;">
+                            <td data-label="ชื่อหมวดหมู่">
                                 <div style="display:flex; align-items:center; gap:9px;">
                                     @if($category->color ?? null)
                                         <span style="width:11px; height:11px; border-radius:50%; background:{{ $category->color }}; flex-shrink:0;"></span>
@@ -127,11 +117,11 @@
                                 </div>
                             </td>
                             {{-- คำอธิบาย --}}
-                            <td style="padding:14px 16px; font-size:13px; color:var(--ink2);">
+                            <td data-label="คำอธิบาย" style="font-size:13px; color:var(--ink2);">
                                 {{ Str::limit($category->description ?: 'ไม่มีคำอธิบาย', 50) }}
                             </td>
                             {{-- ไอคอน --}}
-                            <td style="padding:14px 16px; white-space:nowrap;">
+                            <td data-label="ไอคอน">
                                 @if($category->icon ?? null)
                                     <span class="tp-tile" style="width:36px; height:36px; border-radius:10px; font-size:14px; display:inline-flex; align-items:center; justify-content:center; background:{{ $category->color ?: '#e0a52e' }};">
                                         <i class="{{ $category->icon }}" style="color:#fff;"></i>
@@ -141,13 +131,13 @@
                                 @endif
                             </td>
                             {{-- จำนวน Ticket --}}
-                            <td style="padding:14px 16px; white-space:nowrap;">
+                            <td data-label="จำนวน Ticket">
                                 <span class="tp-pill" style="background:rgba(86,137,184,.18); color:var(--tr-info);">
                                     <i class="fas fa-ticket"></i> {{ number_format($category->tickets_count ?? 0) }}
                                 </span>
                             </td>
                             {{-- สถานะ --}}
-                            <td style="padding:14px 16px; white-space:nowrap;">
+                            <td data-label="สถานะ">
                                 @if($category->is_active ?? true)
                                     <span class="tp-pill" style="background:rgba(90,160,126,.18); color:var(--tr-success);">● เปิดใช้งาน</span>
                                 @else
@@ -155,14 +145,14 @@
                                 @endif
                             </td>
                             {{-- จัดการ --}}
-                            <td style="padding:14px 16px; text-align:right; white-space:nowrap;">
+                            <td class="act">
                                 <div style="display:inline-flex; gap:7px;">
                                     <button type="button" class="tp-btn tp-btn-sm" title="แก้ไข"
                                             @click="openEdit({{ $category->id }})">
                                         <i class="fas fa-pen"></i>
                                     </button>
                                     <form method="POST" action="{{ route('admin.tickets.categories.destroy', $category->id) }}" style="display:inline;"
-                                          onsubmit="return confirm('ลบหมวดหมู่ &quot;{{ $category->name }}&quot; ใช่หรือไม่? Ticket ที่อยู่ในหมวดนี้จะไม่มีหมวดหมู่')">
+                                          data-confirm="ลบหมวดหมู่ &quot;{{ $category->name }}&quot; ใช่หรือไม่? Ticket ที่อยู่ในหมวดนี้จะไม่มีหมวดหมู่" data-confirm-tone="danger" data-confirm-ok="ลบ">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="tp-btn tp-btn-sm" title="ลบ" style="color:var(--tr-danger);">
@@ -174,7 +164,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" style="padding:0;">
+                            <td class="full" colspan="7">
                                 <div style="text-align:center; color:var(--ink2); padding:44px 0;">
                                     <i class="fas fa-folder-open" style="font-size:34px; display:block; margin-bottom:10px; opacity:.5;"></i>
                                     <div style="font-size:14px; font-weight:600;">ยังไม่มีหมวดหมู่</div>

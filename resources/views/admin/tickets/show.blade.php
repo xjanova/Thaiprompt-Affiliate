@@ -4,56 +4,43 @@
 
 @section('content')
 {{--
-    🎫 รายละเอียด Ticket (ธีม V4 นวลทองคำ)
+    รายละเอียด Ticket (ธีม V4 นวลทองคำ)
     คง route/ฟอร์ม/Alpine auto-submit เดิม 100%
     ของเดิมมี HTML พังหลายจุด (style="..." ซ้อนอยู่ใน class="...", attribute หลุดนอก class) — แก้หมดในรอบนี้
 --}}
 @php
     $prioMeta = [
-        'critical' => ['#d9534f', '🔴 วิกฤต'],
-        'high'     => ['#d6824a', '🟠 สูง'],
-        'medium'   => ['#5689b8', '🟡 ปานกลาง'],
-        'low'      => ['#9a8f7c', '⚪ ต่ำ'],
+        'critical' => ['danger', 'วิกฤต'],
+        'high'     => ['warning', 'สูง'],
+        'medium'   => ['info', 'ปานกลาง'],
+        'low'      => ['neutral', 'ต่ำ'],
     ];
     $statusMeta = [
-        'open'             => ['#5689b8', '🟢 เปิด'],
-        'in_progress'      => ['#e0a52e', '🔵 กำลังดำเนินการ'],
-        'waiting_customer' => ['#b79ae8', '🟣 รอลูกค้า'],
-        'resolved'         => ['#5aa07e', '✅ แก้ไขแล้ว'],
-        'closed'           => ['#9a8f7c', '⚫ ปิด'],
+        'open'             => ['info', 'เปิด'],
+        'in_progress'      => ['warning', 'กำลังดำเนินการ'],
+        'waiting_customer' => ['neutral', 'รอลูกค้า'],
+        'resolved'         => ['success', 'แก้ไขแล้ว'],
+        'closed'           => ['neutral', 'ปิด'],
     ];
-    [$prioColor, $prioLabel] = $prioMeta[$ticket->priority] ?? ['#9a8f7c', $ticket->priority];
-    [$statColor, $statLabel] = $statusMeta[$ticket->status] ?? ['#9a8f7c', $ticket->status];
+    [$prioTone, $prioLabel] = $prioMeta[$ticket->priority] ?? ['neutral', $ticket->priority];
+    [$statTone, $statLabel] = $statusMeta[$ticket->status] ?? ['neutral', $ticket->status];
 @endphp
 
 <div style="display:flex; flex-direction:column; gap:18px;">
 
     {{-- ===== Header ===== --}}
-    <div class="tp-card" style="padding:0; overflow:hidden;">
-        <div style="padding:22px 24px; background:linear-gradient(120deg, color-mix(in srgb, {{ $prioColor }} 20%, transparent), transparent 70%);">
-            <div style="display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:14px;">
-                <div style="min-width:0;">
-                    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-                        <span class="tp-pill tp-pill-gold" style="font-family:monospace; font-weight:700;">#{{ $ticket->ticket_number }}</span>
-                        <span class="tp-pill" style="background:color-mix(in srgb, {{ $prioColor }} 18%, transparent); color:{{ $prioColor }}; font-weight:700;">{{ $prioLabel }}</span>
-                        <span class="tp-pill" style="background:color-mix(in srgb, {{ $statColor }} 18%, transparent); color:{{ $statColor }}; font-weight:700;">{{ $statLabel }}</span>
-                    </div>
-                    <h1 style="font-size:clamp(19px,3.5vw,26px); font-weight:800; margin:0; color:var(--ink);">{{ $ticket->subject }}</h1>
-                    <div style="font-size:12.5px; color:var(--ink2); margin-top:6px;">
-                        สร้างโดย {{ $ticket->user?->name ?: 'ไม่ระบุชื่อ' }} • {{ $ticket->created_at->format('d/m/Y H:i') }} • {{ $ticket->created_at->diffForHumans() }}
-                    </div>
-                </div>
-                <a href="{{ route('admin.tickets.index') }}" class="tp-btn tp-btn-sm">
-                    <i class="fa-solid fa-arrow-left"></i> กลับ
-                </a>
-            </div>
-        </div>
-    </div>
+    <x-royal.page-header :title="$ticket->subject" icon="fa-ticket" :back="route('admin.tickets.index')"
+        :sub="'สร้างโดย '.($ticket->user?->name ?: 'ไม่ระบุชื่อ').' · '.$ticket->created_at->format('d/m/Y H:i').' · '.$ticket->created_at->diffForHumans()">
+        <span class="tr-pill" style="font-family:monospace;">#{{ $ticket->ticket_number }}</span>
+        <span class="tr-pill is-{{ $prioTone }}">ความสำคัญ: {{ $prioLabel }}</span>
+        <span class="tr-pill is-{{ $statTone }}">สถานะ: {{ $statLabel }}</span>
+    </x-royal.page-header>
 
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:18px; align-items:start;">
+    <div class="grid xl:grid-cols-3 items-start" style="gap:18px;">
+
 
         {{-- ===================== คอลัมน์ซ้าย: บทสนทนา ===================== --}}
-        <div style="display:flex; flex-direction:column; gap:16px; grid-column:span 2; min-width:0;">
+        <div class="xl:col-span-2" style="display:flex; flex-direction:column; gap:16px; min-width:0;">
 
             {{-- ข้อความต้นเรื่อง --}}
             <div class="tp-card" style="padding:20px; border-left:4px solid var(--tr-info);">
@@ -183,7 +170,7 @@
                             <div class="tp-well tp-input" style="padding:0;">
                                 <select name="status" @change="$el.form.submit()"
                                         style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px; font-weight:600;">
-                                    @foreach($statusMeta as $key => [$c, $label])
+                                    @foreach($statusMeta as $key => [$tone, $label])
                                         <option value="{{ $key }}" {{ $ticket->status === $key ? 'selected' : '' }}>{{ $label }}</option>
                                     @endforeach
                                 </select>
@@ -299,7 +286,7 @@
             <div class="tp-card" style="padding:20px; border-left:4px solid var(--tr-danger);">
                 <div class="tp-section-h" style="margin-bottom:14px;"><i class="fa-solid fa-bolt"></i> การดำเนินการ</div>
                 <form method="POST" action="{{ route('admin.tickets.destroy', $ticket->id) }}"
-                      onsubmit="return confirm('คุณแน่ใจหรือไม่ว่าต้องการลบ Ticket นี้?')">
+                      data-confirm="คุณแน่ใจหรือไม่ว่าต้องการลบ Ticket นี้?" data-confirm-tone="danger" data-confirm-ok="ลบ">
                     @csrf
                     @method('DELETE')
                     <button type="submit" class="tp-btn"

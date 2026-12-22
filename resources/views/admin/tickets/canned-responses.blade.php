@@ -4,7 +4,7 @@
 
 @section('content')
 {{--
-    💬 ข้อความสำเร็จรูป (ธีม V4 นวลทองคำ)
+    ข้อความสำเร็จรูป (ธีม V4 นวลทองคำ)
 
     ปรับปรุงเพิ่มจากของเดิม:
     - ปุ่มแก้ไขเดิมแค่ alert("coming soon") ทั้งที่ route PUT มีอยู่จริง
@@ -28,19 +28,11 @@
 <div x-data="cannedResponses()" style="display:flex; flex-direction:column; gap:18px;">
 
     {{-- ===== Header ===== --}}
-    <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
-        <div>
-            <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · ศูนย์ช่วยเหลือ · ข้อความสำเร็จรูป</div>
-            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">ข้อความสำเร็จรูป 💬</h1>
-            <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">จัดการข้อความสำเร็จรูปสำหรับตอบกลับอย่างรวดเร็ว</div>
-        </div>
-        <div style="display:flex; flex-wrap:wrap; gap:9px;">
-            <a href="{{ route('admin.tickets.index') }}" class="tp-btn tp-btn-sm"><i class="fas fa-arrow-left"></i> กลับหน้าหลัก</a>
-            <button type="button" class="tp-btn tp-btn-sm tp-btn-primary" @click="openCreate()">
-                <i class="fas fa-plus"></i> เพิ่มข้อความ
-            </button>
-        </div>
-    </div>
+    <x-royal.page-header title="ข้อความสำเร็จรูป" icon="fa-comment-dots" sub="จัดการข้อความสำเร็จรูปสำหรับตอบกลับอย่างรวดเร็ว" :back="route('admin.tickets.index')">
+        <button type="button" class="tr-btn tr-btn-primary" @click="openCreate()">
+            <i class="fas fa-plus"></i> เพิ่มข้อความ
+        </button>
+    </x-royal.page-header>
 
     {{-- ===== KPI ===== --}}
     @php
@@ -69,31 +61,31 @@
 
     {{-- ===== ตาราง ===== --}}
     <div class="tp-card" style="padding:0; overflow:hidden;">
-        <div style="overflow-x:auto;">
-            <table style="min-width:100%; border-collapse:collapse;">
+        <div class="tr-table-wrap">
+            <table class="tr-table">
                 <thead>
                     <tr>
                         @foreach(['หัวข้อ','ชอร์ตโค้ด','หมวดหมู่','แท็ก','สาธารณะ','สถานะ'] as $th)
-                            <th style="padding:14px 16px; text-align:left; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px; white-space:nowrap;">{{ $th }}</th>
+                            <th>{{ $th }}</th>
                         @endforeach
-                        <th style="padding:14px 16px; text-align:right; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px;">จัดการ</th>
+                        <th class="act">จัดการ</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse($respList as $response)
-                        <tr style="box-shadow:var(--inset-sm); transition:background .15s;"
-                            onmouseover="this.style.background='var(--bg)'" onmouseout="this.style.background='transparent'">
+                        <tr
+                           >
                             {{-- หัวข้อ --}}
-                            <td style="padding:14px 16px;">
+                            <td data-label="หัวข้อ">
                                 <div style="font-size:13.5px; font-weight:700; color:var(--ink);">{{ $response->title }}</div>
                                 <div style="font-size:11.5px; color:var(--ink2); margin-top:2px;">{{ $response->created_at?->format('d/m/Y') }}</div>
                             </td>
                             {{-- ชอร์ตโค้ด --}}
-                            <td style="padding:14px 16px; white-space:nowrap;">
+                            <td data-label="ชอร์ตโค้ด">
                                 <span class="tp-pill tp-pill-gold" style="font-family:monospace;">{{ $response->shortcode }}</span>
                             </td>
                             {{-- หมวดหมู่ --}}
-                            <td style="padding:14px 16px; white-space:nowrap;">
+                            <td data-label="หมวดหมู่">
                                 @if($response->category)
                                     <span class="tp-pill tp-pill-soft">{{ $response->category->name }}</span>
                                 @else
@@ -101,7 +93,7 @@
                                 @endif
                             </td>
                             {{-- แท็ก --}}
-                            <td style="padding:14px 16px; font-size:12.5px; color:var(--ink2);">
+                            <td data-label="แท็ก" style="font-size:12.5px; color:var(--ink2);">
                                 @php $tags = is_array($response->tags) ? $response->tags : array_filter(explode(',', (string) $response->tags)); @endphp
                                 @forelse(array_slice($tags, 0, 3) as $tag)
                                     <span class="tp-pill tp-pill-soft" style="margin-right:3px;">{{ trim($tag) }}</span>
@@ -110,7 +102,7 @@
                                 @endforelse
                             </td>
                             {{-- สาธารณะ --}}
-                            <td style="padding:14px 16px; white-space:nowrap;">
+                            <td data-label="สาธารณะ">
                                 @if($response->is_public)
                                     <span class="tp-pill" style="background:rgba(90,160,126,.18); color:var(--tr-success);"><i class="fas fa-globe"></i> ใช่</span>
                                 @else
@@ -118,7 +110,7 @@
                                 @endif
                             </td>
                             {{-- สถานะ --}}
-                            <td style="padding:14px 16px; white-space:nowrap;">
+                            <td data-label="สถานะ">
                                 @if($response->is_active ?? true)
                                     <span class="tp-pill" style="background:rgba(90,160,126,.18); color:var(--tr-success);">● เปิดใช้งาน</span>
                                 @else
@@ -126,7 +118,7 @@
                                 @endif
                             </td>
                             {{-- จัดการ --}}
-                            <td style="padding:14px 16px; text-align:right; white-space:nowrap;">
+                            <td class="act">
                                 <div style="display:inline-flex; gap:7px;">
                                     <button type="button" class="tp-btn tp-btn-sm" title="ดูเนื้อหา" @click="openView({{ $response->id }})">
                                         <i class="fas fa-eye"></i>
@@ -135,7 +127,7 @@
                                         <i class="fas fa-pen"></i>
                                     </button>
                                     <form action="{{ route('admin.tickets.canned-responses.destroy', $response->id) }}" method="POST" style="display:inline;"
-                                          onsubmit="return confirm('ลบข้อความ &quot;{{ $response->title }}&quot; ใช่หรือไม่?')">
+                                          data-confirm="ลบข้อความ &quot;{{ $response->title }}&quot; ใช่หรือไม่?" data-confirm-tone="danger" data-confirm-ok="ลบ">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="tp-btn tp-btn-sm" title="ลบ" style="color:var(--tr-danger);">
@@ -147,7 +139,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" style="padding:0;">
+                            <td class="full" colspan="7">
                                 <div style="text-align:center; color:var(--ink2); padding:44px 0;">
                                     <i class="fas fa-inbox" style="font-size:34px; display:block; margin-bottom:10px; opacity:.5;"></i>
                                     <div style="font-size:14px; font-weight:600;">ยังไม่มีข้อความสำเร็จรูป</div>
@@ -228,6 +220,8 @@
                         </div>
 
                         <label class="tp-well" style="display:flex; align-items:center; gap:10px; padding:12px 14px; cursor:pointer;">
+                            {{-- ส่งค่า 0 เมื่อไม่ติ๊ก ไม่งั้นปิดตัวเลือกนี้ไม่ได้ --}}
+                            <input type="hidden" name="is_public" value="0">
                             <input type="checkbox" name="is_public" value="1" x-model="form.is_public"
                                    style="accent-color:var(--tr-success); width:16px; height:16px; cursor:pointer;">
                             <span style="font-size:13px; font-weight:600; color:var(--ink);">

@@ -6,9 +6,9 @@
 
 @section('content')
 {{--
-    ⚙️ ตั้งค่าระบบ Ticket (ธีม V4 นวลทองคำ)
+    ตั้งค่าระบบ Ticket (ธีม V4 นวลทองคำ)
 
-    ⚠️ ของเดิมหน้านี้เป็น "ฟอร์มหลอก" ทั้งหน้า:
+    ของเดิมหน้านี้เป็น "ฟอร์มหลอก" ทั้งหน้า:
        - controller settings() ไม่ส่งข้อมูลอะไรมาเลย ทุกช่อง hardcode ค่าไว้ในหน้า
        - controller updateSettings() เป็นเมธอดว่าง แต่ redirect พร้อมข้อความ
          "อัปเดตการตั้งค่าเรียบร้อยแล้ว"
@@ -39,19 +39,11 @@
 <div style="display:flex; flex-direction:column; gap:18px;">
 
     {{-- ===== Header ===== --}}
-    <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
-        <div>
-            <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · ศูนย์ช่วยเหลือ · ตั้งค่า</div>
-            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">ตั้งค่าระบบ Ticket ⚙️</h1>
-            <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">ค่าเหล่านี้ถูกบันทึกลงฐานข้อมูลจริง (กลุ่ม tickets)</div>
-        </div>
-        <div style="display:flex; flex-wrap:wrap; gap:9px;">
-            <a href="{{ route('admin.tickets.index') }}" class="tp-btn tp-btn-sm"><i class="fas fa-arrow-left"></i> กลับหน้าหลัก</a>
-            <button type="submit" form="ticketSettingsForm" class="tp-btn tp-btn-sm tp-btn-primary" style="font-weight:700;">
-                <i class="fas fa-save"></i> บันทึกการตั้งค่า
-            </button>
-        </div>
-    </div>
+    <x-royal.page-header title="ตั้งค่าระบบ Ticket" icon="fa-gear" sub="ค่าเหล่านี้ถูกบันทึกลงฐานข้อมูลจริง (กลุ่ม tickets)" :back="route('admin.tickets.index')">
+        <button type="submit" form="ticketSettingsForm" class="tr-btn tr-btn-primary">
+            <i class="fas fa-save"></i> บันทึกการตั้งค่า
+        </button>
+    </x-royal.page-header>
 
     {{-- ===== Flash ===== --}}
     @if(session('success'))

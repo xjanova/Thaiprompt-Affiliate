@@ -4,7 +4,7 @@
 
 @section('content')
 {{--
-    📊 Analytics ระบบ Ticket (ธีม V4 นวลทองคำ)
+    Analytics ระบบ Ticket (ธีม V4 นวลทองคำ)
     กราฟใช้แถบ CSS ล้วน ไม่พึ่ง Chart.js — คงตัวกรองช่วงวันที่และข้อมูลเดิม 100%
 --}}
 @php
@@ -30,16 +30,7 @@
 <div style="display:flex; flex-direction:column; gap:18px;">
 
     {{-- ===== Header ===== --}}
-    <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
-        <div>
-            <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · ศูนย์ช่วยเหลือ · Analytics</div>
-            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">Analytics ระบบ Ticket 📊</h1>
-            <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">
-                ช่วง {{ $dateFrom->format('d/m/Y') }} – {{ $dateTo->format('d/m/Y') }}
-            </div>
-        </div>
-        <a href="{{ route('admin.tickets.index') }}" class="tp-btn tp-btn-sm"><i class="fas fa-arrow-left"></i> กลับหน้าหลัก</a>
-    </div>
+    <x-royal.page-header title="Analytics ระบบ Ticket" icon="fa-chart-line" :sub="'ช่วง '.$dateFrom->format('d/m/Y').' – '.$dateTo->format('d/m/Y')" :back="route('admin.tickets.index')" />
 
     {{-- ===== ตัวกรองช่วงวันที่ ===== --}}
     <div class="tp-card" style="padding:20px;">

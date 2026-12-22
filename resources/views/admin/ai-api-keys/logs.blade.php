@@ -14,31 +14,9 @@
 @endphp
 <div x-data="logsView()" style="display:flex;flex-direction:column;gap:18px;">
 
-    {{-- ── Header: ปุ่มย้อนกลับ + eyebrow + h1 + สรุปจำนวน ── --}}
-    <div style="display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap;">
-        {{-- ปุ่มย้อนกลับ → provider ของ key (ถ้ามี) หรือ index --}}
-        <a href="{{ ($keyId && $currentKey) ? route('admin.ai-api-keys.provider', $currentKey->provider) : route('admin.ai-api-keys.index') }}"
-           class="tp-icon-btn" title="ย้อนกลับ" style="margin-top:4px;">
-            <i class="fas fa-arrow-left"></i>
-        </a>
-        <div>
-            <div class="tp-muted" style="font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px;">
-                หลังบ้าน · AI · Usage Logs
-            </div>
-            <h1 class="tp-num" style="font-size:1.6rem;font-weight:800;color:var(--ink);margin:0;">
-                Usage Logs
-                @if($keyId && $currentKey)
-                    <span class="tp-muted" style="font-size:1rem;font-weight:500;">— {{ $currentKey->name }}</span>
-                @endif
-            </h1>
-            <p class="tp-muted" style="margin:4px 0 0;font-size:.9rem;">
-                ประวัติการใช้งาน API Keys
-                @if($logs->total() > 0)
-                    ({{ number_format($logs->total()) }} รายการ)
-                @endif
-            </p>
-        </div>
-    </div>
+    <x-royal.page-header :title="($keyId && $currentKey) ? 'Usage Logs · '.$currentKey->name : 'Usage Logs'" icon="fa-clock-rotate-left"
+        :sub="'ประวัติการใช้งาน API Keys'.($logs->total() > 0 ? ' ('.number_format($logs->total()).' รายการ)' : '')"
+        :back="($keyId && $currentKey) ? route('admin.ai-api-keys.provider', $currentKey->provider) : route('admin.ai-api-keys.index')" />
 
     {{-- ── Filter Bar ── --}}
     <div class="tp-card">
@@ -79,35 +57,35 @@
 
     {{-- ── Logs Table ── --}}
     <div class="tp-card" style="padding:0;overflow:hidden;">
-        <div style="overflow-x:auto;">
-            <table style="width:100%;border-collapse:collapse;">
+        <div class="tr-table-wrap">
+            <table class="tr-table">
                 <thead>
                     <tr>
-                        <th style="text-align:left;padding:12px 16px;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2);border-bottom:1px solid var(--sd);white-space:nowrap;">เวลา</th>
+                        <th>เวลา</th>
                         @unless($keyId)
-                        <th style="text-align:left;padding:12px 16px;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2);border-bottom:1px solid var(--sd);white-space:nowrap;">Key</th>
+                        <th>Key</th>
                         @endunless
-                        <th style="text-align:left;padding:12px 16px;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2);border-bottom:1px solid var(--sd);white-space:nowrap;">Type</th>
-                        <th style="text-align:left;padding:12px 16px;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2);border-bottom:1px solid var(--sd);white-space:nowrap;">Model</th>
-                        <th style="text-align:left;padding:12px 16px;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2);border-bottom:1px solid var(--sd);white-space:nowrap;">สถานะ</th>
-                        <th style="text-align:right;padding:12px 16px;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2);border-bottom:1px solid var(--sd);white-space:nowrap;">Tokens</th>
-                        <th style="text-align:right;padding:12px 16px;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2);border-bottom:1px solid var(--sd);white-space:nowrap;">เวลาตอบ</th>
-                        <th style="text-align:left;padding:12px 16px;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2);border-bottom:1px solid var(--sd);white-space:nowrap;">Error</th>
+                        <th>Type</th>
+                        <th>Model</th>
+                        <th>สถานะ</th>
+                        <th>Tokens</th>
+                        <th>เวลาตอบ</th>
+                        <th>Error</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse($logs as $log)
-                    <tr style="{{ ! $log->is_success ? 'background:var(--a1soft);' : '' }}"
-                        onmouseover="this.style.background='var(--surf)'"
-                        onmouseout="this.style.background='{{ ! $log->is_success ? 'var(--a1soft)' : 'transparent' }}'">
+                    <tr
+                       
+                       >
                         {{-- เวลา --}}
-                        <td style="padding:12px 16px;border-bottom:1px solid var(--sd);white-space:nowrap;">
+                        <td data-label="เวลา" style="border-bottom:1px solid var(--sd);">
                             <div class="tp-num" style="font-size:.85rem;color:var(--ink);">{{ $log->created_at->format('Y-m-d H:i:s') }}</div>
                             <div class="tp-muted" style="font-size:.72rem;">{{ $log->created_at->diffForHumans() }}</div>
                         </td>
                         {{-- Key (เฉพาะหน้ารวม) --}}
                         @unless($keyId)
-                        <td style="padding:12px 16px;border-bottom:1px solid var(--sd);">
+                        <td data-label="Key" style="border-bottom:1px solid var(--sd);">
                             @if($log->apiKey)
                                 <div style="display:flex;flex-direction:column;">
                                     <span style="font-size:.85rem;font-weight:600;color:var(--ink);">{{ $log->apiKey->name }}</span>
@@ -121,15 +99,15 @@
                         </td>
                         @endunless
                         {{-- Type --}}
-                        <td style="padding:12px 16px;border-bottom:1px solid var(--sd);">
+                        <td data-label="Type" style="border-bottom:1px solid var(--sd);">
                             <span style="font-size:.72rem;font-family:monospace;color:var(--ink2);">{{ $log->request_type ?? '-' }}</span>
                         </td>
                         {{-- Model --}}
-                        <td style="padding:12px 16px;border-bottom:1px solid var(--sd);">
+                        <td data-label="Model" style="border-bottom:1px solid var(--sd);">
                             <span style="font-size:.78rem;color:var(--ink);">{{ $log->model ?? '-' }}</span>
                         </td>
                         {{-- สถานะ --}}
-                        <td style="padding:12px 16px;border-bottom:1px solid var(--sd);">
+                        <td data-label="สถานะ" style="border-bottom:1px solid var(--sd);">
                             @if($log->is_success)
                                 <span class="tp-pill" style="color:var(--tr-success);background:color-mix(in srgb,#5aa07e 16%,transparent);">
                                     <i class="fas fa-circle-check"></i> สำเร็จ
@@ -141,7 +119,7 @@
                             @endif
                         </td>
                         {{-- Tokens --}}
-                        <td style="padding:12px 16px;border-bottom:1px solid var(--sd);text-align:right;">
+                        <td data-label="Tokens" style="border-bottom:1px solid var(--sd);">
                             <div class="tp-num" style="font-size:.85rem;color:var(--ink);font-weight:600;">{{ number_format($log->total_tokens) }}</div>
                             @if($log->input_tokens || $log->output_tokens)
                                 <div class="tp-muted" style="font-size:.72rem;font-family:monospace;">
@@ -150,7 +128,7 @@
                             @endif
                         </td>
                         {{-- เวลาตอบ --}}
-                        <td style="padding:12px 16px;border-bottom:1px solid var(--sd);text-align:right;">
+                        <td data-label="เวลาตอบ" style="border-bottom:1px solid var(--sd);">
                             @if($log->response_time_ms !== null)
                                 <span class="tp-num" style="font-size:.85rem;color:var(--ink2);">{{ number_format($log->response_time_ms) }} ms</span>
                             @else
@@ -158,7 +136,7 @@
                             @endif
                         </td>
                         {{-- Error (คลิกเพื่อ expand เต็ม) --}}
-                        <td style="padding:12px 16px;border-bottom:1px solid var(--sd);max-width:24rem;">
+                        <td data-label="Error" style="border-bottom:1px solid var(--sd); max-width:24rem;">
                             @if(! empty($log->error_message))
                                 {{-- คลิกเพื่อ expand เต็ม (long messages) --}}
                                 <button type="button"
@@ -180,7 +158,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="{{ $keyId ? 7 : 8 }}" style="padding:48px 24px;text-align:center;">
+                        <td class="full" colspan="{{ $keyId ? 7 : 8 }}">
                             <div style="display:flex;flex-direction:column;align-items:center;">
                                 <i class="fas fa-file-lines" style="font-size:2.4rem;color:var(--ink2);opacity:.4;margin-bottom:12px;"></i>
                                 <p class="tp-muted" style="margin:0;">ยังไม่มี usage logs</p>
@@ -199,7 +177,7 @@
         @endif
     </div>
 
-    {{-- ── 🔍 Log Detail Modal — ดูเต็ม error message ── --}}
+    {{-- ── Log Detail Modal — ดูเต็ม error message ── --}}
     <div x-show="logModal.open"
          x-cloak
          x-transition.opacity
@@ -268,9 +246,9 @@ function logsView() {
         async copyError() {
             try {
                 await navigator.clipboard.writeText(this.logModal.error);
-                alert('คัดลอกแล้ว');
+                window.dispatchEvent(new CustomEvent('notify', { detail: { type: 'success', message: 'คัดลอกแล้ว' } }));
             } catch (e) {
-                alert('คัดลอกไม่สำเร็จ');
+                window.dispatchEvent(new CustomEvent('notify', { detail: { type: 'error', message: 'คัดลอกไม่สำเร็จ' } }));
             }
         },
     };

@@ -7,23 +7,7 @@
 {{-- container หลัก: เว้นระยะแนวตั้งสม่ำเสมอ + Alpine root เดิม --}}
 <div x-data="aiUsageDashboard()" x-init="init()" style="display:flex; flex-direction:column; gap:18px;">
 
-    {{-- ===== Header: eyebrow + ชื่อหน้า + ปุ่มกลับ ===== --}}
-    <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
-        <div>
-            <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">
-                หลังบ้าน · AI · สถิติการใช้งาน API
-            </div>
-            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0; display:flex; align-items:center; gap:10px;">
-                <i class="fas fa-chart-line" style="color:var(--accent1);"></i> {{ $pageTitle }}
-            </h1>
-            <p class="tp-muted" style="margin:6px 0 0; font-size:13px; max-width:680px; line-height:1.55;">
-                การใช้ AI ของระบบดูดวง — token / requests / failed ตามจริงต่อคีย์
-            </p>
-        </div>
-        <a href="{{ route('admin.ai-api-keys.index') }}" class="tp-btn">
-            <i class="fas fa-arrow-left"></i> กลับไปจัดการคีย์
-        </a>
-    </div>
+    <x-royal.page-header :title="$pageTitle" icon="fa-chart-line" sub="การใช้ AI ของระบบดูดวง — token / requests / failed ตามจริงต่อคีย์" :back="route('admin.ai-api-keys.index')" />
 
     {{-- ===== ตัวกรอง ===== --}}
     <div class="tp-card">
@@ -47,7 +31,7 @@
                            style="width:100%; background:transparent; border:0; padding:9px 12px;">
                 </div>
             </div>
-            <div style="grid-column:span 2 / span 2; min-width:240px;">
+            <div class="sm:col-span-2" style="min-width:0;">
                 <label style="display:block; font-size:12px; font-weight:600; color:var(--ink2); margin-bottom:6px;">ช่วงเวลาด่วน</label>
                 <div style="display:flex; flex-wrap:wrap; gap:8px;">
                     <button @click="setRange(1)" class="tp-btn tp-btn-sm">วันนี้</button>
@@ -66,7 +50,7 @@
         <div style="margin-top:14px; display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px;">
             <div>
                 <label style="display:block; font-size:12px; font-weight:600; color:var(--ink2); margin-bottom:6px;">
-                    🌐 Provider
+                    Provider
                 </label>
                 <div class="tp-well" style="padding:0;">
                     <select x-model="filterProvider" @change="applyKeyFilters()"
@@ -80,7 +64,7 @@
             </div>
             <div>
                 <label style="display:block; font-size:12px; font-weight:600; color:var(--ink2); margin-bottom:6px;">
-                    🎯 Purpose (จุดประสงค์การใช้)
+                    Purpose (จุดประสงค์การใช้)
                 </label>
                 <div class="tp-well" style="padding:0;">
                     <select x-model="filterPurpose" @change="applyKeyFilters()"
@@ -125,7 +109,7 @@
                                 <span class="tp-pill tp-pill-soft" style="font-size:11px; padding:1px 7px;">{{ $key->purpose }}</span>
                             @elseif ($key->purpose === 'any')
                                 {{-- (2026-05-23) purpose='any' ถูก deprecate — Pool จะไม่ pick key นี้ --}}
-                                <span class="tp-pill" style="font-size:11px; padding:1px 7px; background:rgba(217,83,79,.14); color:var(--tr-danger);" title="purpose='any' ถูกห้ามใช้แล้ว — เปลี่ยนเป็น specific purpose">⚠️ any (deprecated)</span>
+                                <span class="tp-pill" style="font-size:11px; padding:1px 7px; background:rgba(217,83,79,.14); color:var(--tr-danger);" title="purpose='any' ถูกห้ามใช้แล้ว — เปลี่ยนเป็น specific purpose">any (deprecated)</span>
                             @endif
                         </span>
                     </label>
@@ -152,7 +136,7 @@
     </div>
 
     {{-- ===== KPI สรุป ===== --}}
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:16px;" x-show="summary">
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 md:gap-4" x-show="summary">
         {{-- Total Tokens --}}
         <div class="tp-card" style="display:flex; align-items:center; gap:14px;">
             <div class="tp-tile" style="width:46px; height:46px; border-radius:14px; font-size:20px; flex:0 0 auto;">
@@ -193,7 +177,7 @@
                 <div style="font-size:12px; color:var(--ink2); margin-top:3px;">Failed Requests (ล้มเหลว / error)</div>
             </div>
         </div>
-        {{-- 💰 (2026-10-30) ค่าใช้จ่ายรวมโดยประมาณ --}}
+        {{-- (2026-10-30) ค่าใช้จ่ายรวมโดยประมาณ --}}
         <div class="tp-card" style="display:flex; align-items:center; gap:14px;" title="ประมาณจาก input/output tokens × ราคาทางการของโมเดล (ไม่รวมส่วนลด cache / batch)">
             <div style="width:46px; height:46px; border-radius:14px; font-size:20px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:#fff; background:var(--tr-warning-fill); box-shadow:var(--raise);">
                 <i class="fas fa-sack-dollar"></i>
@@ -224,11 +208,11 @@
             <canvas id="usageChart"></canvas>
             <div x-show="!chartReady" style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:0 16px; color:var(--ink2); pointer-events:none;">
                 <div style="pointer-events:auto;">
-                    <span x-show="loading">⏳ กำลังโหลด...</span>
+                    <span x-show="loading">กำลังโหลด...</span>
                     <span x-show="!loading && !chartReady && !chartError">กดปุ่ม "โหลดข้อมูล" เพื่อแสดงกราฟ</span>
                     <span x-show="!loading && !chartReady && chartError" style="color:var(--tr-danger);" x-text="chartError"></span>
                     <div x-show="!loading && !chartReady && chartError" style="margin-top:10px;">
-                        <button @click="fetchData()" class="tp-btn tp-btn-sm tp-btn-primary">🔄 ลองใหม่</button>
+                        <button @click="fetchData()" class="tp-btn tp-btn-sm tp-btn-primary">ลองใหม่</button>
                     </div>
                 </div>
             </div>
@@ -246,36 +230,36 @@
                 <i class="fas fa-table-list" style="color:var(--accent1);"></i> Breakdown ตามคีย์ (เรียงจากใช้มากสุด)
             </div>
         </div>
-        <div style="overflow-x:auto;">
-            <table style="min-width:100%; border-collapse:collapse;">
+        <div class="tr-table-wrap">
+            <table class="tr-table">
                 <thead>
                     <tr style="text-align:left;">
-                        <th style="padding:11px 16px; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px;">คีย์</th>
-                        <th style="padding:11px 16px; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px;">Model</th>
-                        <th style="padding:11px 16px; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px;">Purpose</th>
-                        <th style="padding:11px 16px; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px; text-align:right;">Total Tokens</th>
-                        <th style="padding:11px 16px; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px; text-align:right;">Input</th>
-                        <th style="padding:11px 16px; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px; text-align:right;">Output</th>
-                        <th style="padding:11px 16px; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px; text-align:right;">Requests</th>
-                        <th style="padding:11px 16px; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px; text-align:right;">Failed</th>
-                        <th style="padding:11px 16px; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px; text-align:right;" title="input/output tokens × ราคาโมเดล (USD)">ค่าใช้จ่าย (USD)</th>
+                        <th>คีย์</th>
+                        <th>Model</th>
+                        <th>Purpose</th>
+                        <th>Total Tokens</th>
+                        <th>Input</th>
+                        <th>Output</th>
+                        <th>Requests</th>
+                        <th>Failed</th>
+                        <th title="input/output tokens × ราคาโมเดล (USD)">ค่าใช้จ่าย (USD)</th>
                     </tr>
                 </thead>
                 <tbody>
                     <template x-for="row in breakdown" :key="row.key_id + '|' + row.model">
-                        <tr style="box-shadow:var(--inset-sm);">
-                            <td style="padding:11px 16px; font-size:13px; font-weight:600; color:var(--ink);" x-text="row.name"></td>
-                            <td style="padding:11px 16px; font-size:13px; color:var(--ink2);" x-text="row.model"></td>
-                            <td style="padding:11px 16px; font-size:13px;">
+                        <tr>
+                            <td data-label="คีย์" style="font-size:13px; font-weight:600; color:var(--ink);" x-text="row.name"></td>
+                            <td data-label="Model" style="font-size:13px; color:var(--ink2);" x-text="row.model"></td>
+                            <td data-label="Purpose" style="font-size:13px;">
                                 <span class="tp-pill tp-pill-soft" style="font-size:11px; padding:2px 8px;" x-text="row.purpose"></span>
                             </td>
-                            <td style="padding:11px 16px; font-size:13px; text-align:right; font-family:ui-monospace,monospace; font-weight:700; color:var(--deep1);" x-text="formatNumber(row.total_tokens)"></td>
-                            <td style="padding:11px 16px; font-size:13px; text-align:right; font-family:ui-monospace,monospace; color:var(--ink2);" x-text="formatNumber(row.input_tokens)"></td>
-                            <td style="padding:11px 16px; font-size:13px; text-align:right; font-family:ui-monospace,monospace; color:var(--ink2);" x-text="formatNumber(row.output_tokens)"></td>
-                            <td style="padding:11px 16px; font-size:13px; text-align:right; font-family:ui-monospace,monospace; color:var(--ink);" x-text="formatNumber(row.requests)"></td>
-                            <td style="padding:11px 16px; font-size:13px; text-align:right; font-family:ui-monospace,monospace;" :style="row.failed > 0 ? 'color:var(--tr-danger);' : 'color:var(--ink2);'" x-text="formatNumber(row.failed)"></td>
-                            {{-- 💰 null = โมเดลนี้ไม่อยู่ในตารางราคา --}}
-                            <td style="padding:11px 16px; font-size:13px; text-align:right; font-family:ui-monospace,monospace; font-weight:700; color:var(--ink);"
+                            <td data-label="Total Tokens" style="font-size:13px; font-family:ui-monospace,monospace; font-weight:700; color:var(--deep1);" x-text="formatNumber(row.total_tokens)"></td>
+                            <td data-label="Input" style="font-size:13px; font-family:ui-monospace,monospace; color:var(--ink2);" x-text="formatNumber(row.input_tokens)"></td>
+                            <td data-label="Output" style="font-size:13px; font-family:ui-monospace,monospace; color:var(--ink2);" x-text="formatNumber(row.output_tokens)"></td>
+                            <td data-label="Requests" style="font-size:13px; font-family:ui-monospace,monospace; color:var(--ink);" x-text="formatNumber(row.requests)"></td>
+                            <td data-label="Failed" style="font-size:13px; font-family:ui-monospace,monospace;" :style="row.failed > 0 ? 'color:var(--tr-danger);' : 'color:var(--ink2);'" x-text="formatNumber(row.failed)"></td>
+                            {{-- null = โมเดลนี้ไม่อยู่ในตารางราคา --}}
+                            <td data-label="ค่าใช้จ่าย (USD)" style="font-size:13px; font-family:ui-monospace,monospace; font-weight:700; color:var(--ink);"
                                 x-text="row.cost_usd === null ? 'ไม่ทราบราคา' : '$' + formatUsd(row.cost_usd)"></td>
                         </tr>
                     </template>
@@ -301,12 +285,12 @@ function aiUsageDashboard() {
         start: '',
         end: '',
         selectedKeyIds: [],
-        // 🆕 (2026-05-19) Filter ตาม provider + purpose
+        // (2026-05-19) Filter ตาม provider + purpose
         filterProvider: '',
         filterPurpose: '',
         summary: null,
         breakdown: [],
-        // 🆕 (2026-05-19) Re-entrance guard + diagnostics — กัน "เห็นบ้างไม่เห็นบ้าง"
+        // (2026-05-19) Re-entrance guard + diagnostics — กัน "เห็นบ้างไม่เห็นบ้าง"
         _rendering: false,
         _fetching: false,
         renderDiag: '',
@@ -332,20 +316,20 @@ function aiUsageDashboard() {
             this.fetchData();
         },
 
-        // 🆕 (2026-05-19) เช็คว่า key ตรงกับ filter ที่เลือกหรือไม่
+        // (2026-05-19) เช็คว่า key ตรงกับ filter ที่เลือกหรือไม่
         keyMatchesFilter(provider, purpose) {
             if (this.filterProvider && this.filterProvider !== provider) return false;
             if (this.filterPurpose && this.filterPurpose !== purpose) return false;
             return true;
         },
 
-        // 🆕 (2026-05-19) ตอนเปลี่ยน filter — ลบ key ที่เลือกอยู่ออกถ้าไม่ match แล้ว
+        // (2026-05-19) ตอนเปลี่ยน filter — ลบ key ที่เลือกอยู่ออกถ้าไม่ match แล้ว
         applyKeyFilters() {
             const visibleKeyIds = this.getVisibleKeyIds();
             this.selectedKeyIds = this.selectedKeyIds.filter(id => visibleKeyIds.includes(id));
         },
 
-        // 🆕 ดึง key IDs ของ checkbox ที่ visible ตาม filter
+        // ดึง key IDs ของ checkbox ที่ visible ตาม filter
         getVisibleKeyIds() {
             const labels = document.querySelectorAll('label[data-key-id]');
             const visible = [];
@@ -363,7 +347,7 @@ function aiUsageDashboard() {
             return this.getVisibleKeyIds().length;
         },
 
-        // 🆕 เลือกทั้งหมด เฉพาะที่ visible (รองรับ filter)
+        // เลือกทั้งหมด เฉพาะที่ visible (รองรับ filter)
         selectAllVisibleKeys() {
             this.selectedKeyIds = this.getVisibleKeyIds();
         },
@@ -373,7 +357,7 @@ function aiUsageDashboard() {
         },
 
         async fetchData() {
-            // 🆕 (2026-05-19) Re-entrance guard — ถ้า fetch อยู่แล้ว ข้าม
+            // (2026-05-19) Re-entrance guard — ถ้า fetch อยู่แล้ว ข้าม
             if (this._fetching) {
                 this.renderDiag = `[skip] fetch กำลังทำงานอยู่`;
                 return;
@@ -386,7 +370,7 @@ function aiUsageDashboard() {
                 params.append('start', this.start);
                 params.append('end', this.end);
 
-                // 🆕 (2026-05-19) ถ้า user ตั้ง filter (provider/purpose) แต่ยังไม่กดเลือก
+                // (2026-05-19) ถ้า user ตั้ง filter (provider/purpose) แต่ยังไม่กดเลือก
                 //   → ใช้ visible keys ทั้งหมดที่ผ่าน filter
                 //   ไม่มี filter + ไม่เลือก = ทั้งหมด (เดิม)
                 let keyIds = this.selectedKeyIds;
@@ -402,7 +386,7 @@ function aiUsageDashboard() {
                 const data = await resp.json();
 
                 if (!data.success) {
-                    this.chartError = '⚠️ API ตอบกลับ success=false';
+                    this.chartError = 'API ตอบกลับ success=false';
                     return;
                 }
 
@@ -411,14 +395,14 @@ function aiUsageDashboard() {
                 await this.renderChart(data.chart);
             } catch (e) {
                 console.error('fetchData error', e);
-                this.chartError = '⚠️ โหลดข้อมูลล้มเหลว: ' + e.message;
+                this.chartError = 'โหลดข้อมูลล้มเหลว: ' + e.message;
             } finally {
                 this.loading = false;
                 this._fetching = false;
             }
         },
 
-        // 🆕 (2026-05-19 v2) Wait for Chart.js — เพิ่ม timeout เป็น 15s (CDN ช้าบ่อยกว่า 5s)
+        // (2026-05-19 v2) Wait for Chart.js — เพิ่ม timeout เป็น 15s (CDN ช้าบ่อยกว่า 5s)
         //   ถ้า AdBlock บล็อค → 15s ก็ไม่ช่วย แต่ user มีเวลาเห็น diag
         async waitForChartJs(timeoutMs = 15000) {
             if (typeof window.Chart !== 'undefined') return true;
@@ -430,7 +414,7 @@ function aiUsageDashboard() {
             return false;
         },
 
-        // 🆕 (2026-05-19) Wait for canvas to have non-zero dimensions
+        // (2026-05-19) Wait for canvas to have non-zero dimensions
         //   Chart.js v4 ถ้า canvas width/height = 0 จะวาดเปล่า — กราฟไม่ขึ้น
         //   เกิดตอน parent layout ยังไม่ stable (CSS เพิ่งโหลด, transition active)
         async waitForCanvasLayout(canvas, timeoutMs = 3000) {
@@ -443,7 +427,7 @@ function aiUsageDashboard() {
             return false;
         },
 
-        // 🆕 (V4) ทาสีทองนวลให้ dataset ทุกเส้น — re-skin เฉพาะสี ไม่แตะ label/data จาก server
+        // (V4) ทาสีทองนวลให้ dataset ทุกเส้น — re-skin เฉพาะสี ไม่แตะ label/data จาก server
         applyGoldPalette(datasets) {
             if (!Array.isArray(datasets)) return datasets;
             datasets.forEach((ds, i) => {
@@ -457,7 +441,7 @@ function aiUsageDashboard() {
         },
 
         async renderChart(chartData) {
-            // 🆕 (2026-05-19) Re-entrance guard
+            // (2026-05-19) Re-entrance guard
             if (this._rendering) {
                 this.renderDiag = `[skip] render กำลังทำงานอยู่`;
                 return;
@@ -467,7 +451,7 @@ function aiUsageDashboard() {
             try {
                 const ctx = document.getElementById('usageChart');
                 if (!ctx) {
-                    this.chartError = '⚠️ ไม่พบ canvas element (DOM ไม่พร้อม)';
+                    this.chartError = 'ไม่พบ canvas element (DOM ไม่พร้อม)';
                     this.renderDiag = '[fail] canvas not found';
                     return;
                 }
@@ -476,7 +460,7 @@ function aiUsageDashboard() {
                 this.renderDiag = '[step 1/4] รอ Chart.js โหลด...';
                 const ready = await this.waitForChartJs();
                 if (!ready) {
-                    this.chartError = '⚠️ Chart.js โหลดไม่สำเร็จใน 15 วินาที (อาจถูก AdBlocker บล็อค) — refresh หน้า / ปิด AdBlocker';
+                    this.chartError = 'Chart.js โหลดไม่สำเร็จใน 15 วินาที (อาจถูก AdBlocker บล็อค) — refresh หน้า / ปิด AdBlocker';
                     this.renderDiag = '[fail] Chart.js timeout';
                     return;
                 }
@@ -485,7 +469,7 @@ function aiUsageDashboard() {
                 this.renderDiag = '[step 2/4] รอ canvas layout...';
                 const layoutOk = await this.waitForCanvasLayout(ctx);
                 if (!layoutOk) {
-                    this.chartError = '⚠️ Canvas ไม่มีขนาด (layout ผิดปกติ) — refresh หน้าใหม่';
+                    this.chartError = 'Canvas ไม่มีขนาด (layout ผิดปกติ) — refresh หน้าใหม่';
                     this.renderDiag = '[fail] canvas dimensions = 0';
                     return;
                 }
@@ -493,7 +477,7 @@ function aiUsageDashboard() {
                 // 3) กันข้อมูลเปล่า
                 const hasData = chartData?.datasets?.some(ds => ds.data?.some(v => v > 0));
                 if (!hasData) {
-                    this.chartError = '📭 ไม่มีข้อมูล token usage ในช่วงเวลาที่เลือก';
+                    this.chartError = 'ไม่มีข้อมูล token usage ในช่วงเวลาที่เลือก';
                     this.renderDiag = '[done] empty data';
                     if (this.chart) { try { this.chart.destroy(); } catch (e) {} this.chart = null; }
                     const stale = window.Chart?.getChart?.(ctx);
@@ -501,7 +485,7 @@ function aiUsageDashboard() {
                     return;
                 }
 
-                // 🆕 (V4) ทาสีทองนวลให้ทุกเส้นก่อนวาด
+                // (V4) ทาสีทองนวลให้ทุกเส้นก่อนวาด
                 this.applyGoldPalette(chartData.datasets);
 
                 // 4) Destroy chart เก่า — รวม "stale instance" ที่ Chart.js attach กับ canvas
@@ -565,7 +549,7 @@ function aiUsageDashboard() {
                 this.renderDiag = `[done] วาดกราฟสำเร็จ (${chartData.datasets?.length || 0} datasets)`;
             } catch (e) {
                 console.error('Chart render error:', e);
-                this.chartError = '⚠️ สร้างกราฟล้มเหลว: ' + e.message;
+                this.chartError = 'สร้างกราฟล้มเหลว: ' + e.message;
                 this.renderDiag = `[fail] new Chart error: ${e.message}`;
             }
             } finally {
@@ -577,7 +561,7 @@ function aiUsageDashboard() {
             return Number(n || 0).toLocaleString();
         },
 
-        // 💰 USD — ยอดเล็กกว่า $1 แสดง 4 ตำแหน่ง (ค่าใช้จ่ายต่อคีย์มักเป็นเศษเซนต์)
+        // USD — ยอดเล็กกว่า $1 แสดง 4 ตำแหน่ง (ค่าใช้จ่ายต่อคีย์มักเป็นเศษเซนต์)
         formatUsd(n) {
             const v = Number(n || 0);
             return v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: v < 1 ? 4 : 2 });

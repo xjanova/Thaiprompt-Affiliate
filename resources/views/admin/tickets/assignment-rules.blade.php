@@ -4,7 +4,7 @@
 
 @section('content')
 {{--
-    🎯 กฎการมอบหมาย Ticket อัตโนมัติ (ธีม V4 นวลทองคำ)
+    กฎการมอบหมาย Ticket อัตโนมัติ (ธีม V4 นวลทองคำ)
 
     ปรับปรุงเพิ่มจากของเดิม:
     - ปุ่มแก้ไขเดิมแค่ alert("will be implemented") ทั้งที่ route PUT มีอยู่จริง
@@ -29,19 +29,11 @@
 <div x-data="assignmentRules()" style="display:flex; flex-direction:column; gap:18px;">
 
     {{-- ===== Header ===== --}}
-    <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
-        <div>
-            <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · ศูนย์ช่วยเหลือ · กฎการมอบหมาย</div>
-            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">กฎการมอบหมาย 🎯</h1>
-            <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">มอบหมาย Ticket ให้เจ้าหน้าที่โดยอัตโนมัติตามเงื่อนไข</div>
-        </div>
-        <div style="display:flex; flex-wrap:wrap; gap:9px;">
-            <a href="{{ route('admin.tickets.index') }}" class="tp-btn tp-btn-sm"><i class="fas fa-arrow-left"></i> กลับหน้าหลัก</a>
-            <button type="button" class="tp-btn tp-btn-sm tp-btn-primary" @click="openCreate()">
-                <i class="fas fa-plus"></i> เพิ่มกฎ
-            </button>
-        </div>
-    </div>
+    <x-royal.page-header title="กฎการมอบหมาย" icon="fa-user-check" sub="มอบหมาย Ticket ให้เจ้าหน้าที่โดยอัตโนมัติตามเงื่อนไข" :back="route('admin.tickets.index')">
+        <button type="button" class="tr-btn tr-btn-primary" @click="openCreate()">
+            <i class="fas fa-plus"></i> เพิ่มกฎ
+        </button>
+    </x-royal.page-header>
 
     {{-- ===== KPI ===== --}}
     @php
@@ -70,31 +62,31 @@
 
     {{-- ===== ตาราง ===== --}}
     <div class="tp-card" style="padding:0; overflow:hidden;">
-        <div style="overflow-x:auto;">
-            <table style="min-width:100%; border-collapse:collapse;">
+        <div class="tr-table-wrap">
+            <table class="tr-table">
                 <thead>
                     <tr>
                         @foreach(['ชื่อกฎ','เงื่อนไข: หมวดหมู่','เงื่อนไข: ความสำคัญ','มอบหมายให้','ลำดับ','สถานะ'] as $th)
-                            <th style="padding:14px 16px; text-align:left; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px; white-space:nowrap;">{{ $th }}</th>
+                            <th>{{ $th }}</th>
                         @endforeach
-                        <th style="padding:14px 16px; text-align:right; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px;">จัดการ</th>
+                        <th class="act">จัดการ</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse($ruleList as $rule)
                         @php $pc = $prioColors[$rule->priority_filter] ?? '#9a8f7c'; @endphp
-                        <tr style="box-shadow:var(--inset-sm); transition:background .15s;"
-                            onmouseover="this.style.background='var(--bg)'" onmouseout="this.style.background='transparent'">
+                        <tr
+                           >
                             {{-- ชื่อกฎ --}}
-                            <td style="padding:14px 16px;">
+                            <td data-label="ชื่อกฎ">
                                 <div style="font-size:13.5px; font-weight:700; color:var(--ink);">{{ $rule->name }}</div>
                             </td>
                             {{-- หมวดหมู่ --}}
-                            <td style="padding:14px 16px; white-space:nowrap;">
+                            <td data-label="เงื่อนไข: หมวดหมู่">
                                 <span class="tp-pill tp-pill-soft"><i class="fas fa-folder"></i> {{ $rule->category->name ?? 'ทุกหมวดหมู่' }}</span>
                             </td>
                             {{-- ความสำคัญ --}}
-                            <td style="padding:14px 16px; white-space:nowrap;">
+                            <td data-label="เงื่อนไข: ความสำคัญ">
                                 @if($rule->priority_filter)
                                     <span class="tp-pill" style="background:color-mix(in srgb, {{ $pc }} 18%, transparent); color:{{ $pc }}; font-weight:700;">
                                         <i class="fas fa-flag"></i> {{ $prioLabels[$rule->priority_filter] ?? ucfirst($rule->priority_filter) }}
@@ -104,7 +96,7 @@
                                 @endif
                             </td>
                             {{-- มอบหมายให้ --}}
-                            <td style="padding:14px 16px; white-space:nowrap;">
+                            <td data-label="มอบหมายให้">
                                 @if($rule->assignTo)
                                     <div style="display:flex; align-items:center; gap:9px;">
                                         <span class="tp-tile" style="width:28px; height:28px; border-radius:50%; font-size:11px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; background:var(--tr-info-fill);">
@@ -117,11 +109,11 @@
                                 @endif
                             </td>
                             {{-- ลำดับ --}}
-                            <td style="padding:14px 16px; white-space:nowrap;">
+                            <td data-label="ลำดับ">
                                 <span class="tp-pill tp-pill-gold">{{ $rule->priority ?? 0 }}</span>
                             </td>
                             {{-- สถานะ --}}
-                            <td style="padding:14px 16px; white-space:nowrap;">
+                            <td data-label="สถานะ">
                                 @if($rule->is_active)
                                     <span class="tp-pill" style="background:rgba(90,160,126,.18); color:var(--tr-success);">● เปิดใช้งาน</span>
                                 @else
@@ -129,7 +121,7 @@
                                 @endif
                             </td>
                             {{-- จัดการ --}}
-                            <td style="padding:14px 16px; text-align:right; white-space:nowrap;">
+                            <td class="act">
                                 <div style="display:inline-flex; gap:7px;">
                                     @if(Route::has('admin.tickets.assignment-rules.toggle'))
                                         <form action="{{ route('admin.tickets.assignment-rules.toggle', $rule->id) }}" method="POST" style="display:inline;">
@@ -144,7 +136,7 @@
                                         <i class="fas fa-pen"></i>
                                     </button>
                                     <form action="{{ route('admin.tickets.assignment-rules.destroy', $rule->id) }}" method="POST" style="display:inline;"
-                                          onsubmit="return confirm('ลบกฎ &quot;{{ $rule->name }}&quot; ใช่หรือไม่?')">
+                                          data-confirm="ลบกฎ &quot;{{ $rule->name }}&quot; ใช่หรือไม่?" data-confirm-tone="danger" data-confirm-ok="ลบ">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="tp-btn tp-btn-sm" title="ลบ" style="color:var(--tr-danger);">
@@ -156,7 +148,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" style="padding:0;">
+                            <td class="full" colspan="7">
                                 <div style="text-align:center; color:var(--ink2); padding:44px 0;">
                                     <i class="fas fa-user-check" style="font-size:34px; display:block; margin-bottom:10px; opacity:.5;"></i>
                                     <div style="font-size:14px; font-weight:600;">ยังไม่มีกฎการมอบหมาย</div>

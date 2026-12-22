@@ -3,7 +3,7 @@
 @section('title', 'ความพึงพอใจ Ticket')
 
 @section('content')
-{{-- ⭐ ความพึงพอใจและ Feedback (ธีม V4 นวลทองคำ) — คงลิงก์/ข้อมูลเดิม 100% --}}
+{{-- ความพึงพอใจและ Feedback (ธีม V4 นวลทองคำ) — คงลิงก์/ข้อมูลเดิม 100% --}}
 @php
     $avg = (float) ($stats['average_rating'] ?? 0);
     $subScores = [
@@ -15,14 +15,7 @@
 <div style="display:flex; flex-direction:column; gap:18px;">
 
     {{-- ===== Header ===== --}}
-    <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
-        <div>
-            <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · ศูนย์ช่วยเหลือ · ความพึงพอใจ</div>
-            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">ความพึงพอใจ &amp; Feedback ⭐</h1>
-            <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">ติดตามคะแนนและความคิดเห็นจากผู้ใช้งาน</div>
-        </div>
-        <a href="{{ route('admin.tickets.index') }}" class="tp-btn tp-btn-sm"><i class="fas fa-arrow-left"></i> กลับหน้าหลัก</a>
-    </div>
+    <x-royal.page-header title="ความพึงพอใจและ Feedback" icon="fa-star" sub="ติดตามคะแนนและความคิดเห็นจากผู้ใช้งาน" :back="route('admin.tickets.index')" />
 
     {{-- ===== KPI ===== --}}
     <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px;">
@@ -86,27 +79,27 @@
         </div>
 
         <div style="overflow-x:auto; margin-top:14px;">
-            <table style="min-width:100%; border-collapse:collapse;">
+            <table class="tr-table">
                 <thead>
                     <tr>
                         @foreach(['Ticket','ผู้ใช้','คะแนนรวม','ความเร็วตอบ','คุณภาพแก้ปัญหา','ความเป็นมิตร','ความคิดเห็น','วันที่'] as $th)
-                            <th style="padding:14px 16px; text-align:left; font-size:11px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px; white-space:nowrap;">{{ $th }}</th>
+                            <th>{{ $th }}</th>
                         @endforeach
                     </tr>
                 </thead>
                 <tbody>
                     @forelse($ratings as $rating)
-                        <tr style="box-shadow:var(--inset-sm); transition:background .15s;"
-                            onmouseover="this.style.background='var(--bg)'" onmouseout="this.style.background='transparent'">
+                        <tr
+                           >
                             {{-- Ticket --}}
-                            <td style="padding:14px 16px; white-space:nowrap;">
+                            <td data-label="Ticket">
                                 <a href="{{ route('admin.tickets.show', $rating->ticket_id) }}"
                                    style="color:var(--deep1); font-weight:700; font-family:monospace; font-size:13px; text-decoration:none;">
                                     <i class="fas fa-ticket"></i> {{ $rating->ticket->ticket_number ?? '—' }}
                                 </a>
                             </td>
                             {{-- ผู้ใช้ --}}
-                            <td style="padding:14px 16px; white-space:nowrap;">
+                            <td data-label="ผู้ใช้">
                                 <div style="display:flex; align-items:center; gap:9px;">
                                     <span class="tp-tile" style="width:30px; height:30px; border-radius:50%; font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; background:var(--tr-violet-fill);">
                                         {{ mb_strtoupper(mb_substr($rating->user?->name ?: '?', 0, 1)) }}
@@ -115,7 +108,7 @@
                                 </div>
                             </td>
                             {{-- คะแนนรวม --}}
-                            <td style="padding:14px 16px; white-space:nowrap;">
+                            <td data-label="คะแนนรวม">
                                 <div style="display:flex; align-items:center; gap:7px;">
                                     <span>
                                         @for($i = 1; $i <= 5; $i++)
@@ -126,19 +119,19 @@
                                 </div>
                             </td>
                             {{-- ความเร็วตอบ --}}
-                            <td style="padding:14px 16px; white-space:nowrap;">
+                            <td data-label="ความเร็วตอบ">
                                 <span class="tp-pill" style="background:rgba(90,160,126,.18); color:var(--tr-success);">{{ $rating->response_speed ?? '-' }}/5</span>
                             </td>
                             {{-- คุณภาพแก้ปัญหา --}}
-                            <td style="padding:14px 16px; white-space:nowrap;">
+                            <td data-label="คุณภาพแก้ปัญหา">
                                 <span class="tp-pill" style="background:rgba(86,137,184,.18); color:var(--tr-info);">{{ $rating->solution_quality ?? '-' }}/5</span>
                             </td>
                             {{-- ความเป็นมิตร --}}
-                            <td style="padding:14px 16px; white-space:nowrap;">
+                            <td data-label="ความเป็นมิตร">
                                 <span class="tp-pill" style="background:rgba(183,154,232,.18); color:var(--tr-violet);">{{ $rating->staff_friendliness ?? '-' }}/5</span>
                             </td>
                             {{-- ความคิดเห็น --}}
-                            <td style="padding:14px 16px; font-size:13px; color:var(--ink);">
+                            <td data-label="ความคิดเห็น" style="font-size:13px; color:var(--ink);">
                                 @if($rating->feedback)
                                     {{ Str::limit($rating->feedback, 50) }}
                                 @else
@@ -146,14 +139,14 @@
                                 @endif
                             </td>
                             {{-- วันที่ --}}
-                            <td style="padding:14px 16px; white-space:nowrap;">
+                            <td data-label="วันที่">
                                 <div style="font-size:13px; color:var(--ink);">{{ $rating->created_at->format('d/m/Y') }}</div>
                                 <div style="font-size:11.5px; color:var(--ink2);">{{ $rating->created_at->format('H:i') }}</div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" style="padding:0;">
+                            <td class="full" colspan="8">
                                 <div style="text-align:center; color:var(--ink2); padding:44px 0;">
                                     <i class="fas fa-star" style="font-size:34px; display:block; margin-bottom:10px; opacity:.5;"></i>
                                     <div style="font-size:14px; font-weight:600;">ยังไม่มีรีวิว</div>
