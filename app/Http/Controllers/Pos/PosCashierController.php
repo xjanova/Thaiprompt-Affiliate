@@ -71,6 +71,9 @@ class PosCashierController extends Controller
             ->with('store')
             ->firstOrFail();
 
+        // เปิดหน้าขายได้เฉพาะเครื่องของร้านตัวเอง — กติกาเดียวกับ checkout / ใบเสร็จ / เซสชัน
+        abort_unless($this->callerOwnsStore($request, $device->store_id), 403, 'ไม่มีสิทธิ์เข้าถึงข้อมูลนี้');
+
         // Check if device can operate
         if (! $device->canOperate()) {
             abort(403, 'Device is not active or subscription has expired');
@@ -88,8 +91,8 @@ class PosCashierController extends Controller
         // Get POS settings
         $settings = PosSetting::where('store_id', $device->store_id)->first();
 
-        // If session required but none exists, redirect to open session
-        if (! $activeSession && $settings?->require_cash_management) {
+        // ต้องมีเซสชันก่อนขาย — ร้านที่ยังไม่มีแถวตั้งค่าใช้ค่าเริ่มต้นของคอลัมน์ (true) ไม่งั้นเปิดหน้าได้แต่ชำระเงินไม่ได้
+        if (! $activeSession && ($settings?->require_cash_management ?? true)) {
             return redirect()->route('pos.session.open', ['device_code' => $deviceCode]);
         }
 

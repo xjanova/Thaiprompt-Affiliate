@@ -2,6 +2,26 @@
     // ราคาขายหน้าร้าน = ราคาร้าน (ไม่มี GP) · VAT รวมในราคา แพลตฟอร์มนำส่งแทนร้าน (ตลาดสดไม่มี) — เจ้าของสั่ง 2026-12-19
     $posVat = app(\App\Services\Pos\PosPlatformVatService::class);
     $posVatCfg = $posVat->displayConfig($device->store_id);
+
+    // ข้อมูลสินค้าที่หน้านี้ส่งให้ addToCart() — ใช้ทั้งการ์ดสินค้าและการค้นด้วยบาร์โค้ด/SKU (คีย์ = id สินค้า)
+    // ⚠️ ห้ามเขียน array นี้ใน @json([...]) ตรง ๆ: Blade แยก argument ของ @json ด้วยจุลภาค → compile เป็น PHP ผิดไวยากรณ์
+    $posProducts = $categories->flatMap->products->keyBy('id')->map(function ($p) use ($posVat) {
+        $unitPrice = $posVat->unitPrice($p);
+
+        return [
+            'id' => $p->id,
+            'name' => $p->name,
+            'sku' => $p->sku,
+            'barcode' => $p->barcode ?? $p->sku,
+            'price' => $unitPrice,
+            'image' => $p->image_urls[0] ?? null,
+            'stock_quantity' => $p->stock_quantity,
+            'track_inventory' => $p->track_inventory,
+            'pv' => $p->pv ?? 0,
+            'points' => $p->points ?? floor($unitPrice * 0.01),
+        ];
+    });
+    $posScanProducts = $posProducts->values();
 @endphp
 <!DOCTYPE html>
 <html lang="th" class="dark">
@@ -15,7 +35,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     <!-- ZXing Library สำหรับ Barcode/QR Scanning -->
-    <script src="https://unpkg.com/@AziCode/browser@0.0.10/dist/umd/index.min.js"></script>
+    <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js" integrity="sha384-BzBxP10ZE72aitqj5UMmUsbKFliP/DZqA8Wq+BNNhlIJDGoEd1tpkMYXOg9+n6sB" crossorigin="anonymous"></script>
 
     {{-- Dark Mode System --}}
     <x-dark-mode-init />
@@ -62,6 +82,17 @@
             backdrop-filter: blur(20px);
             -webkit-backdrop-filter: blur(20px);
             border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* หน้านี้เป็นพื้นเข้มอย่างเดียว — กัน dark-mode-styles เปลี่ยน header เป็นพื้นขาวในโหมดสว่าง (ตัวหนังสือขาวจะหาย) */
+        header.glass-panel {
+            background-color: rgba(255, 255, 255, 0.05) !important;
+            border-color: rgba(255, 255, 255, 0.1) !important;
+        }
+
+        /* จอเตี้ย (เช่น 1366×768): รายการสินค้ายังเห็นได้ และเลื่อนคอลัมน์ลงไปถึงปุ่มชำระเงินได้ */
+        .cart-items {
+            min-height: 10rem;
         }
 
         .glass-panel-light {
@@ -365,7 +396,7 @@
     </style>
 </head>
 <body class="pos-bg-gradient pos-grid-pattern min-h-screen text-white overflow-hidden">
-    <div class="h-screen flex flex-col" x-data="posSystem()" x-init="init()">
+    <div class="h-screen flex flex-col" x-data="posSystem()">
 
         <!-- ========================================
              SIDEBAR OVERLAY
@@ -421,7 +452,7 @@
             <nav class="flex-1 py-4 overflow-y-auto custom-scrollbar">
                 <div class="space-y-1 px-3">
                     <!-- Main POS -->
-                    <a href="{{ route('pos.cashier') }}" class="menu-item active flex items-center gap-3 px-4 py-4 rounded-xl text-white bg-white/5 touch-btn">
+                    <a href="{{ route('pos.cashier', ['device_code' => $device->device_code]) }}" class="menu-item active flex items-center gap-3 px-4 py-4 rounded-xl text-white bg-white/5 touch-btn">
                         <svg class="w-6 h-6 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
                         </svg>
@@ -528,7 +559,7 @@
                         </div>
                         <div>
                             <h1 class="text-lg font-bold text-white">{{ $device->device_name }}</h1>
-                            <p class="text-xs text-gray-400">{{ $device->store->name ?? 'ร้านค้า' }}</p>
+                            <p class="text-xs text-gray-400">{{ $device->store->store_name ?? 'ร้านค้า' }}</p>
                         </div>
                     </div>
 
@@ -704,18 +735,7 @@
                             @foreach($category->products as $product)
                             <div x-show="selectedCategory === null || selectedCategory === {{ $category->id }}"
                                  x-transition
-                                 @click="addToCart({{ json_encode([
-                                     'id' => $product->id,
-                                     'name' => $product->name,
-                                     'sku' => $product->sku,
-                                     'barcode' => $product->barcode ?? $product->sku,
-                                     'price' => $posVat->unitPrice($product),
-                                     'image' => $product->image_urls[0] ?? null,
-                                     'stock_quantity' => $product->stock_quantity,
-                                     'track_inventory' => $product->track_inventory,
-                                     'pv' => $product->pv ?? 0,
-                                     'points' => $product->points ?? floor($posVat->unitPrice($product) * 0.01)
-                                 ]) }})"
+                                 @click="addToCart({{ json_encode($posProducts[$product->id]) }})"
                                  class="product-card glass-panel rounded-xl overflow-hidden cursor-pointer group">
 
                                 <!-- Product Image -->
@@ -766,7 +786,7 @@
             <!-- ========================================
                  RIGHT: CART SECTION
                  ======================================== -->
-            <div class="w-80 lg:w-96 glass-panel border-l border-white/10 flex flex-col">
+            <div class="w-80 lg:w-96 glass-panel border-l border-white/10 flex flex-col overflow-y-auto custom-scrollbar">
 
                 <!-- Cart Header with PV Summary (Mobile) -->
                 <div class="p-4 border-b border-white/10">
@@ -800,7 +820,7 @@
                 </div>
 
                 <!-- Cart Items -->
-                <div class="flex-1 overflow-y-auto p-4 space-y-2 custom-scrollbar">
+                <div class="cart-items flex-1 overflow-y-auto p-4 space-y-2 custom-scrollbar">
                     <template x-if="cart.length === 0">
                         <div class="text-center py-12">
                             <div class="w-20 h-20 mx-auto mb-4 rounded-full glass-panel-light flex items-center justify-center">
@@ -1009,7 +1029,7 @@
              FULLSCREEN TOGGLE BUTTON (Floating)
              ======================================== -->
         <button @click="toggleFullscreen()"
-                class="fixed bottom-6 right-6 w-14 h-14 rounded-2xl bg-gradient-to-r from-green-500 to-emerald-500 text-white shadow-lg transition-all hover:scale-110 no-print z-50 neon-green"
+                class="fixed bottom-6 left-6 w-14 h-14 rounded-2xl bg-gradient-to-r from-green-500 to-emerald-500 text-white shadow-lg transition-all hover:scale-110 no-print z-50 neon-green"
                 :title="isFullscreen ? 'ออกจากโหมดเต็มจอ' : 'เต็มจอ'">
             <svg x-show="!isFullscreen" class="w-6 h-6 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path>
@@ -1416,18 +1436,7 @@
                     if (!query) return;
 
                     // ค้นหาจาก products ที่โหลดไว้
-                    const productsData = @json($categories->flatMap->products->map(fn($p) => [
-                        'id' => $p->id,
-                        'name' => $p->name,
-                        'sku' => $p->sku,
-                        'barcode' => $p->barcode ?? $p->sku,
-                        'price' => $posVat->unitPrice($p),
-                        'image' => $p->image_urls[0] ?? null,
-                        'stock_quantity' => $p->stock_quantity,
-                        'track_inventory' => $p->track_inventory,
-                        'pv' => $p->pv ?? 0,
-                        'points' => $p->points ?? floor($posVat->unitPrice($p) * 0.01)
-                    ]));
+                    const productsData = @json($posScanProducts);
 
                     const found = productsData.find(p =>
                         p.sku?.toLowerCase() === query ||
